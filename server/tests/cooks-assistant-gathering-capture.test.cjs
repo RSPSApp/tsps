@@ -166,3 +166,169 @@ test("picking wheat, milling flour and milking the cow play as recording 1718 sh
   assert.deepEqual(unexplained.map((d) => `${d.window}: ${describe(d)}`), [], "differences from live not in KNOWN");
   assert.deepEqual(gone.map((k) => `${k.window}: ${k.type} ${k.event} ${k.t ?? `live ${k.live}, ours ${k.ours}`}`), [], "KNOWN lists a difference that is gone");
 });
+
+// The cow itself. Live fills the bucket two ticks after the op (above; also rsprox 3179, rev 232, world 367) and goes on to
+// the next one 8 ticks later without a click (3179 ticks 11611 and 11619; 90, a Leagues V world, ticks 8593 and 8601).
+// No recording shows a bucket used on the cow, so it shares the Milk op's ticks. No recording shows a cowbell amulet with empty
+// buckets, so they keep their 8: its 6 ticks instead of 7 are the bottomless milk bucket's.
+const COW = capture.windows[1].actions.findLast((a) => a.type === "loc");
+const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
+// Where the recording's player clicked the cow from.
+const MILK_FROM = [capture.windows[1].actions.at(-2).x, capture.windows[1].actions.at(-2).z, 0];
+const MILK_SOUND = 372, MILKING = 2305;
+
+function milker(t, items, amulet = null) {
+  const f = h.actor(t, { done: [], items, at: MILK_FROM });
+  if (amulet) f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(amulet, 1));
+  for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
+  h.ticks(f, 2);
+  return f;
+}
+const milk = (f) => f.connection.dispatch([{ type: "object_option", id: COW.loc, x: COW.x, y: COW.z, clickType: COW.op }]);
+const amount = (f, id) => f.player.getInventory().getAmount(id);
+/** Walks to the cow and milks: the Milk op runs the tick after the arrival (1718 ticks 2208-2209). */
+function milkFor(f, ticks) {
+  for (let i = 0, at = f.player.getLocation(); i < ticks; i++) {
+    worldTick(h, f);
+    if (!f.player.getLocation().equals(at)) f.op = f.tick + 1;
+    at = f.player.getLocation().clone();
+  }
+}
+/** The ticks buckets filled on, counted from the op; the milking animation plays on those ticks (3179 tick 11866, 1718 tick 2211). */
+const fills = (f) => {
+  const ticks = f.messages.filter((m) => m.text === "You milk the cow.").map((m) => m.tick - f.op);
+  assert.deepEqual(f.animations.filter((a) => a.id === MILKING).map((a) => a.tick - f.op), ticks);
+  return ticks;
+};
+const sounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect" && c.args[0] === MILK_SOUND).length;
+
+test("one click fills every bucket: after 2 ticks, then every 8, with or without a cowbell amulet", async (t) => {
+  for (const [amulet, expected] of [[null, [2, 10, 18]], [I.COWBELL_AMULET, [2, 10, 18]], [I.COWBELL_AMULET_2, [2, 10, 18]]]) {
+    const f = milker(t, [I.BUCKET, I.BUCKET, I.BUCKET], amulet);
+    await milk(f);
+    milkFor(f, 30);
+    assert.deepEqual(fills(f), expected);
+    assert.equal(sounds(f), 3);
+    assert.deepEqual([amount(f, I.BUCKET), amount(f, I.BUCKET_OF_MILK)], [0, 3]);
+  }
+});
+
+test("a bucket used on the cow fills every bucket too", async (t) => {
+  const f = milker(t, [I.BUCKET, I.BUCKET]);
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: I.BUCKET, target: { kind: "loc", id: COW.loc, x: COW.x, y: COW.z } }]);
+  milkFor(f, 25);
+  assert.deepEqual(fills(f), [2, 10]);
+});
+
+/** A click on a widget of the interface, as the client sends it. */
+const widget = (f, widgetId, buttonNum) => f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot: -1, buttonNum }]);
+/** The worn cowbell amulet's option on the worn equipment tab: op 1 is Remove, the cache's own options (params 451+) follow. */
+function wornAmulet(f, option) {
+  const { EquipPacketListener } = require("../dist/net/packet/impl/EquipPacketListener");
+  const WORN_TAB = 387, FIRST_OPTION = 451;
+  const child = [...Array(64).keys()].find((id) => EquipPacketListener.resolveEquipmentSlot(WORN_TAB, id) === h.core.Equipment.AMULET_SLOT);
+  const params = CacheDefinitions.getItem(I.COWBELL_AMULET_2).params;
+  const op = [...Array(8).keys()].find((i) => params.get(FIRST_OPTION + i) === option);
+  assert.ok(op >= 0, `worn option ${option}`);
+  return widget(f, (WORN_TAB << 16) | child, op + 2);
+}
+/** A player with two empty buckets, a pot and a charged cowbell amulet on, one bucket filled and the next due in `left` ticks. */
+async function midMilking(t, left, extra = []) {
+  const f = milker(t, [I.BUCKET, I.BUCKET, I.POT, ...extra], I.COWBELL_AMULET_2);
+  f.player.getEquipment().getItems()[h.core.Equipment.AMULET_SLOT].setMetaValue("cowbell-amulet:charges", 5);
+  await milk(f);
+  for (let i = 0; i < 12 && !amount(f, I.BUCKET_OF_MILK); i++) worldTick(h, f);
+  assert.equal(amount(f, I.BUCKET_OF_MILK), 1);
+  for (let i = 0; i < 8 - left; i++) worldTick(h, f);
+  return f;
+}
+const worldTicks = (f, count) => { for (let i = 0; i < count; i++) worldTick(h, f); };
+const milked = (f) => [f.messages.filter((m) => m.text === "You milk the cow.").length, f.animations.filter((a) => a.id === MILKING).length];
+/** Left alone, the second bucket does fill: without this the tests below would pass where nothing goes on. */
+async function fillsWhenLeftAlone(t) {
+  const f = await midMilking(t, 2);
+  worldTicks(f, 2);
+  assert.deepEqual(milked(f), [2, 2], "left alone");
+}
+const tile = (f) => [f.player.getLocation().getX(), f.player.getLocation().getY()];
+
+test("walking away, an inventory action, a logout, a death, a move or an attack ends the milking", async (t) => {
+  const stops = {
+    nothing: () => {}, // left alone, the second bucket fills
+    walk: (f) => f.connection.dispatch([{ type: "move", worldX: f.player.getLocation().getX() + 2, worldY: f.player.getLocation().getY(), modifierFlags: 0 }]),
+    "inventory action": (f) => f.connection.dispatch([{ type: "inventory_action", widgetId: 149 << 16, slot: f.player.getInventory().getSlotForItemId(I.POT), itemId: I.POT, option: "Drop", optionIndex: 5 }]),
+    logout: (f) => h.core.World.getPlayers().remove(f.player),
+    death: (f) => f.player.setHitpoints(0),
+    // Moved off the tile and back before the next bucket is due.
+    moved: (f) => {
+      const from = f.player.getLocation().clone();
+      f.player.moveTo(new h.core.Location(from.getX(), from.getY() - 3, 0));
+      worldTick(h, f);
+      f.player.moveTo(from);
+    },
+    attack: (f) => {
+      const goblin = h.spawn(f, 3029, [MILK_FROM[0], MILK_FROM[1] - 1, 0]);
+      return f.connection.dispatch([{ type: "npc_option", index: goblin.getIndex(), clickType: 2 }]);
+    },
+  };
+  for (const [name, stop] of Object.entries(stops)) {
+    const f = await midMilking(t, 5);
+    await stop(f);
+    if (name === "logout") h.ticks(f, 20); // no longer in the world: only its tasks could still run
+    else worldTicks(f, 20);
+    assert.deepEqual(milked(f), name === "nothing" ? [2, 2] : [1, 1], name);
+    if (name === "inventory action") assert.equal(amount(f, I.POT), 0, "the pot was dropped");
+  }
+});
+
+test("a teleport ends the milking: no bucket fills during the cast", async (t) => {
+  await fillsWhenLeftAlone(t);
+  const teleports = {
+    "Lumbridge Teleport": (f) => widget(f, CacheDefinitions.getSpellByName("Lumbridge Teleport").widgetId, 1),
+    "cowbell amulet": (f) => wornAmulet(f, "Teleport"),
+  };
+  for (const [name, teleport] of Object.entries(teleports)) {
+    const f = await midMilking(t, 2, [I.LAW_RUNE, I.AIR_RUNE, I.AIR_RUNE, I.AIR_RUNE, I.EARTH_RUNE]);
+    f.player.getSkillManager().setMaxLevels(h.core.Skill.MAGIC, 99);
+    f.player.getSkillManager().setCurrentLevel(h.core.Skill.MAGIC, 99, false);
+    const from = tile(f);
+    await teleport(f);
+    worldTicks(f, 2);
+    assert.equal(f.player.isTeleportingReturn(), true, `${name}: still casting when the bucket was due`);
+    assert.deepEqual(tile(f), from);
+    assert.deepEqual(milked(f), [1, 1], name);
+    worldTicks(f, 15);
+    assert.notDeepEqual(tile(f), from, `${name}: landed`);
+    assert.deepEqual([amount(f, I.BUCKET), amount(f, I.BUCKET_OF_MILK)], [1, 1], name);
+  }
+});
+
+test("a dialogue ends the milking, even one closed before the next bucket is due", async (t) => {
+  await fillsWhenLeftAlone(t);
+  for (const close of [false, true]) {
+    const f = await midMilking(t, 5);
+    await wornAmulet(f, "Ring");
+    worldTicks(f, 2);
+    assert.equal(h.shown(f)?.text, "You ring the bell.");
+    if (close) {
+      await h.continueLine(f);
+      assert.equal(f.player.hasBlockingInterface(), false, "closed");
+    }
+    worldTicks(f, 20);
+    assert.deepEqual(milked(f), [1, 1], close ? "closed again" : "left open");
+    assert.deepEqual([amount(f, I.BUCKET), amount(f, I.BUCKET_OF_MILK)], [1, 1]);
+  }
+});
+
+test("clicking the cow again restarts the wait, and the milking goes on after the last click", async (t) => {
+  // 3179: a click on every tick from 11624 to 11632 fills nothing until 11634, two ticks after the last.
+  const f = await midMilking(t, 5, [I.BUCKET]);
+  for (let i = 0; i < 9; i++) {
+    await milk(f);
+    worldTick(h, f);
+  }
+  assert.deepEqual(milked(f), [1, 1], "nothing fills while clicking");
+  const last = f.tick;
+  worldTicks(f, 20);
+  assert.deepEqual(f.messages.filter((m) => m.text === "You milk the cow.").slice(1).map((m) => m.tick - last), [2, 10]);
+});

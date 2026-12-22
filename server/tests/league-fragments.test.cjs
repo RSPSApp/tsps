@@ -122,6 +122,7 @@ function character(name, { league = 3 } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile: "league" });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   worldLeague = previous;
   const loginTasks = tasks.splice(0);
   return Object.assign(player, { sent, loginTasks });

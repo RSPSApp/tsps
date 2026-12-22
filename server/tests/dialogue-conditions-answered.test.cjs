@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/dialogue-conditions-answered.test.cjs
 // Every condition ("If the player has 20 coins:") on a dialogue page an NPC plays is put to the real condition hooks
-// for a handful of players. One that nothing answers must be on data/dialogue-conditions-unanswered.json, with its
-// reason; one on that list that is answered, or is not on a page that plays, must come off it.
+// for a handful of players. One that nothing answers must be on tests/data/dialogue-conditions-unanswered.json, with
+// its reason; one on that list that is answered, or is not on a page that plays, must come off it. With
+// UPDATE_DIALOGUE_CONDITIONS=1 the test writes that file instead (see updatedList).
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -13,6 +14,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const dialogues = require("../plugins/npcs/NpcDialogues.plugin");
+const { commonCondition } = require("../plugins/npcs/npcdialogues/CommonConditions.NpcDialogues");
 const { getRegisteredQuests } = require("../plugins/quests/QuestRuntime");
 
 const LIST = path.join(__dirname, "data", "dialogue-conditions-unanswered.json");
@@ -159,6 +161,7 @@ function conditionsOf(record, variant) {
 
 /** Every condition that plays: whether something answered it, and an NPC it was asked of. */
 function askEveryCondition() {
+  const api = { core, emitCustomEvent: (name, payload) => PM.emitCustomEvent(name, payload) };
   const data = definitions("npc-dialogues.json");
   const all = players();
   const asked = new Map();
@@ -177,7 +180,8 @@ function askEveryCondition() {
           // One of many of a name (every banker) is asked for one player.
           for (const who of names.get(name) > 4 ? all.slice(2, 3) : all) {
             const answer = PM.emitNpcDialogueCondition({ player: who, ...event, playing: { page, variant: variant || undefined }, text, stepId })
-              ?? dialogues.combatLevelCondition(who, text) ?? dialogues.skillLevelCondition(who, text);
+              ?? dialogues.combatLevelCondition(who, text) ?? dialogues.skillLevelCondition(who, text)
+              ?? commonCondition(api, who, page, stepId, text);
             if (typeof answer === "boolean") { entry.answered = true; break; }
           }
         }
@@ -198,9 +202,95 @@ function tally(entries) {
   return pages;
 }
 
+const byKey = ([a], [b]) => (a < b ? -1 : a > b ? 1 : 0);
+
+/**
+ * The list for what is unanswered now, in a fixed order. A listed condition keeps its reason. Every condition that was not
+ * listed is `unsorted`, whatever its page or wording: one that used to be answered and is not now is what a broken handler
+ * looks like, so it is never filed for you. The ordinary run fails until `unsorted` is empty.
+ */
+function updatedList({ reasons, pages }, found) {
+  const made = [...found].map(([page, conditions]) => {
+    const old = pages[page] ?? {}, now = Object.fromEntries(Object.keys(reasons).map((reason) => [reason, []]));
+    for (const [text, steps] of conditions) {
+      let left = steps;
+      for (const reason of Object.keys(old).filter((name) => old[name][text]).reverse()) {
+        const kept = Math.min(old[reason][text], left);
+        if (kept > 0) now[reason].push([text, kept]);
+        left -= kept;
+      }
+      if (left > 0) now.unsorted.push([text, left]);
+    }
+    return [page, Object.fromEntries(Object.entries(now).filter(([, entries]) => entries.length)
+      .map(([reason, entries]) => [reason, Object.fromEntries(entries.sort(byKey))]))];
+  });
+  return { reasons, pages: Object.fromEntries(made.sort(byKey)) };
+}
+
+/** What the update changed, per page, as lines: the count and the first conditions named. */
+function changesOf(before, after) {
+  const flat = (pages) => {
+    const all = new Map();
+    for (const [page, byReason] of Object.entries(pages)) {
+      for (const [reason, conditions] of Object.entries(byReason)) {
+        for (const [text, steps] of Object.entries(conditions)) all.set([page, reason, text].join("\0"), steps);
+      }
+    }
+    return all;
+  };
+  const was = flat(before), now = flat(after), lines = [];
+  const per = (from, to, label) => {
+    const pages = new Map();
+    for (const [key, steps] of from) {
+      const left = steps - (to.get(key) ?? 0);
+      if (left <= 0) continue;
+      const [page, reason, text] = key.split("\0");
+      const entry = pages.get(page) ?? { steps: 0, named: [] };
+      entry.steps += left;
+      entry.named.push(`${text} (${reason})`);
+      pages.set(page, entry);
+    }
+    for (const [page, { steps, named }] of [...pages].sort(byKey)) {
+      lines.push(`${label} ${page}: ${steps}, first: ${named.slice(0, 3).join("; ")}`);
+    }
+    return [...pages.values()].reduce((sum, entry) => sum + entry.steps, 0);
+  };
+  const added = per(now, was, "added  "), removed = per(was, now, "removed");
+  return `${added} added, ${removed} removed\n${lines.join("\n")}`;
+}
+
+test("the update keeps reasons, drops what is answered and files every other condition as unsorted", () => {
+  const list = {
+    reasons: { own: "", items: "", quest: "", unsorted: "" },
+    pages: { B: { items: { coins: 2, gone: 1 }, quest: { coins: 1 } }, A: { own: { talk: 1 } }, C: { quest: { done: 1 } } },
+  };
+  const found = new Map([
+    ["D", new Map([["new", 1], ["done", 2], ["coins", 1]])],
+    ["B", new Map([["coins", 4]])],
+    ["A", new Map([["talk", 1], ["done", 1]])],
+  ]);
+  const updated = updatedList(list, found);
+  // Neither the page being an `own` one nor the same wording on page B files an added condition for you.
+  assert.equal(JSON.stringify(updated.pages), JSON.stringify({
+    A: { own: { talk: 1 }, unsorted: { done: 1 } },
+    B: { items: { coins: 2 }, quest: { coins: 1 }, unsorted: { coins: 1 } },
+    D: { unsorted: { coins: 1, done: 2, new: 1 } },
+  }));
+  assert.equal(JSON.stringify(updatedList(updated, found)), JSON.stringify(updated));
+  assert.equal(changesOf(list.pages, updated.pages).split("\n")[0], "6 added, 2 removed");
+  assert.match(changesOf(list.pages, updated.pages), /added   D: 4, first: coins \(unsorted\); done \(unsorted\); new \(unsorted\)/);
+});
+
 test("a dialogue condition that plays is answered, or is on the list with its reason", { timeout: 180000 }, () => {
-  const { reasons, pages } = JSON.parse(fs.readFileSync(LIST, "utf8"));
+  const list = JSON.parse(fs.readFileSync(LIST, "utf8"));
   const unanswered = askEveryCondition().filter((entry) => !entry.answered);
+  if (process.env.UPDATE_DIALOGUE_CONDITIONS === "1") {
+    const updated = updatedList(list, tally(unanswered));
+    fs.writeFileSync(LIST, `${JSON.stringify(updated, null, 1)}\n`);
+    console.log(`dialogue-conditions-unanswered.json: ${changesOf(list.pages, updated.pages)}`);
+    return;
+  }
+  const { reasons, pages } = list;
   const found = tally(unanswered), listed = new Map(), problems = [];
   for (const [page, byReason] of Object.entries(pages)) {
     listed.set(page, new Map());
@@ -219,6 +309,10 @@ test("a dialogue condition that plays is answered, or is on the list with its re
     const allowed = listed.get(page)?.get(text) ?? 0;
     if (found.get(page).get(text) <= allowed) continue;
     problems.push(`${page}${variant ? ` (${variant})` : ""}, ${npc}: nothing answers "${text}" (${stepId})${option ? `, on the option "${option}"` : ""}${allowed ? `; ${allowed} listed` : ""}`);
+  }
+  const unsorted = Object.entries(pages).flatMap(([page, byReason]) => Object.entries(byReason.unsorted ?? {}).map(([text, steps]) => `${page}: "${text}" (${steps})`));
+  if (unsorted.length) {
+    problems.push(`${unsorted.length} unsorted: check whether a handler broke (a plugin that used to answer these), or file each under its reason:\n  ${unsorted.join("\n  ")}`);
   }
   assert.ok(problems.length === 0, `${problems.length} to fix, or to put on ${path.basename(LIST)} with a reason:\n${problems.join("\n")}`);
 });

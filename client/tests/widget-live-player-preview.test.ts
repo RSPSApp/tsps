@@ -134,6 +134,30 @@ async function main() {
     assert.deepEqual(manager.getPreciseDirtyRects(), [], "closed");
     manager.rootInterface = GROUP;
 
+    // A script that rebuilds the same preview doesn't redraw it, so the new widget keeps the area.
+    let nextUid = root.uid | 0x8000;
+    const layer: any = { ...root, uid: root.uid | 5, id: root.uid | 5, parentUid: root.uid, rootIndex: undefined, children: null };
+    const build = () => {
+        const child: any = { uid: nextUid++, id: layer.uid, parentUid: layer.uid, groupId: GROUP, type: 6, childIndex: 0, modelType: 7,
+            rawX: 0, rawY: 0, rawWidth: 136, rawHeight: 168, sequenceId: -1, sequenceId2: -1 };
+        layer.children = [child];
+        manager.registerWidget(child);
+        return child;
+    };
+    manager.registerWidget(layer);
+    const area = { x: 10, y: 10, width: 50, height: 90, boxX: 0, boxY: 60, boxWidth: 136, boxHeight: 168 };
+    build()._liveModelBounds = area;
+    endFrame();
+    manager.beginChildRebuild(layer);
+    manager.unregisterWidgetTree(layer.children[0]);
+    const rebuilt = build();
+    manager.flushChildRebuilds();
+    assert.deepEqual(rebuilt._liveModelBounds, area);
+    tick();
+    assert.ok(manager.getPreciseDirtyRects().some((r: any) => r.x === 4 && r.w === 62), "and goes on moving");
+    manager.unregisterWidgetTree(layer);
+    endFrame();
+
     // Animation Smoothing blends the pose from the same state as the player in the world.
     draw();
     const length = seqTypeLoader.load(IDLE).getFrameLength(seqFrameLoader, 3);

@@ -83,7 +83,7 @@ const REBUILD_SIGNATURE_SKIP = new Set([
 /** Where the renderer last drew a widget and its text. */
 const DRAWN_POSITION = [
     "_absX", "_absY", "_absLogicalX", "_absLogicalY", "_absWidth", "_absHeight", "_absScaleX", "_absScaleY",
-    "_textBounds",
+    "_textBounds", "_liveModelBounds",
 ] as const;
 
 /** Computed layout, which hit testing reads; a rebuilt child is 0x0 until it is laid out. */

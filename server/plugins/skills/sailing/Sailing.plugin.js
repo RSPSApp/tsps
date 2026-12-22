@@ -5,7 +5,7 @@ module.exports = {
   config: {
     "Sailing:tickRateMultiplier": require("../SkillActions").tickRateConfig("salvaging and sorting"),
   },
-  description: "Sailing boats, travel, shipyards, crews, port tasks, sea charting and combat.",
+  description: "Sailing boats, travel, shipyards, crews, port tasks, sea charting, deep sea trawling and combat.",
   members: true,
   register(api) {
     require("./Death.Sailing").register(api);
@@ -39,5 +39,6 @@ module.exports = {
     require("./StaticShipHooks.Sailing").register(api);
     require("./SummonBoat.Sailing").register(api);
     require("./TeleportWarning.Sailing").register(api);
+    require("./Trawling.Sailing").register(api);
   },
 };

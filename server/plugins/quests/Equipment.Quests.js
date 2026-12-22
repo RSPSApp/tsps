@@ -9,6 +9,7 @@
  *
  * `alsoNeeds` is a custom event `{ player, complete }` asked once the quest is done, for an item that
  * needs something after it (the heavy ballista: Duke's combat training).
+ * Account setup can grant that unlock through the matching `<alsoNeeds>-setup` event after quest completion.
  *
  * world.json pluginConfig `"quests:equipment-requirements": false` disables the check;
  * it defaults to true when the Quests plugin is active, independently of PvP mode.
@@ -75,6 +76,16 @@ function checkEquipment(event) {
   event.messages = refusalMessages(itemId, entry);
 }
 
+// Account setup only. The quest owns the extra unlock, including how it is saved.
+function setupEquipment({ player, items }) {
+  const entries = new Set(items.map(({ id }) => requirements().get(id)));
+  for (const entry of entries) {
+    if (entry?.alsoNeeds && questComplete(player, entry.quest) && !furtherNeedMet(player, entry)) {
+      pluginApi.emitCustomEvent(`${entry.alsoNeeds}-setup`, { player });
+    }
+  }
+}
+
 function canEquip(event) {
   const request = { player: event.player, item: event.item, allow: true, messages: [] };
   checkEquipment(request);
@@ -86,6 +97,7 @@ function canEquip(event) {
 module.exports = function attachEquipment(api) {
   pluginApi = api;
   api.onCanEquip(canEquip);
+  api.onCustomEvent("quest:setup-equipment", setupEquipment);
   api.onCustomEvent("quest:can-equip", checkEquipment);
 };
 

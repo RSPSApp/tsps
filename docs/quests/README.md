@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 18 · ⚠️ passed with issues: 28 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 89 · untested: 52
+202 quests · ✅ passed: 19 · ⚠️ passed with issues: 27 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 91 · untested: 50
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -48,7 +48,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Death to the Dorgeshuun](death-to-the-dorgeshuun/README.md) | 🔁 needs recheck | 2026-12-13 | agent | claude-opus-5-5 | 1 |
 | [Defender of Varrock](defender-of-varrock/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-fable-5-2 | 5 |
 | [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 6 |
-| [Desert Treasure I](desert-treasure-i/README.md) | ⚠️ passed with issues | 2026-12-19 | agent | claude-opus-5-5 | 2 |
+| [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-19 | agent | claude-opus-5-5 | 2 |
 | [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-12-10 | agent | claude-opus-5-5 | 13 |
 | [Devious Minds](devious-minds/README.md) | untested |  |  |  |  |
 | [Doric's Quest](dorics-quest/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 |  |
@@ -91,7 +91,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Imp Catcher](imp-catcher/README.md) | 🔁 needs recheck | 2026-12-05 | agent | claude-opus-5-5 |  |
 | [In Aid of the Myreque](in-aid-of-the-myreque/README.md) | untested |  |  |  |  |
 | [In Search of Knowledge](in-search-of-knowledge/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 | 1 |
-| [In Search of the Myreque](in-search-of-the-myreque/README.md) | 🔁 needs recheck | 2026-11-20 | agent | claude-opus-5-5 | 1 |
+| [In Search of the Myreque](in-search-of-the-myreque/README.md) | ⚠️ passed with issues | 2026-11-20 | agent | claude-opus-5-5 | 1 |
 | [Jungle Potion](jungle-potion/README.md) | ✅ passed |  | agent |  |  |
 | [King's Ransom](kings-ransom/README.md) | untested |  |  |  | 1 |
 | [Lair of Tarn Razorlor](lair-of-tarn-razorlor/README.md) | ⚠️ passed with issues | 2026-12-07 | agent | claude-opus-5-5 | 2 |
@@ -127,7 +127,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Prying Times](prying-times/README.md) | untested |  |  |  |  |
 | [Rag and Bone Man I](rag-and-bone-man-i/README.md) | untested |  |  |  |  |
 | [Rag and Bone Man II](rag-and-bone-man-ii/README.md) | untested |  |  |  |  |
-| [Ratcatchers](ratcatchers/README.md) | untested |  |  |  |  |
+| [Ratcatchers](ratcatchers/README.md) | 🔁 needs recheck | 2026-12-22 | agent | claude-opus-5-6 | 4 |
 | [Recipe for Disaster](recipe-for-disaster/README.md) | 🔁 needs recheck | 2026-12-17 | agent | claude-opus-5-5 | 3 |
 | [Recruitment Drive](recruitment-drive/README.md) | 🔁 needs recheck | 2026-11-12 | agent | claude-opus-5-5 | 4 |
 | [Regicide](regicide/README.md) | ⚠️ passed with issues | 2026-12-08 | agent | claude-opus-5-5 | 1 |
@@ -143,8 +143,8 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Shades of Mort'ton | untested |  |  |  |  |
 | [Shadow of the Storm](shadow-of-the-storm/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [Shadows of Custodia](shadows-of-custodia/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 2 |
-| [Sheep Herder](sheep-herder/README.md) | untested |  |  |  |  |
-| [Sheep Shearer](sheep-shearer/README.md) | ⚠️ passed with issues | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
+| [Sheep Herder](sheep-herder/README.md) | ✅ passed | 2026-12-22 | agent | claude-opus-5-6 | 3 |
+| [Sheep Shearer](sheep-shearer/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Shield of Arrav](shield-of-arrav/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 |  |
 | [Shilo Village](shilo-village/README.md) | 🔁 needs recheck | 2026-11-16 | agent | claude-opus-5-5 |  |
 | [Sins of the Father](sins-of-the-father/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |

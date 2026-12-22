@@ -33,6 +33,8 @@
  * items the captures do not show (only coal and law runes do), and the Wiki's unspecified behaviour when the
  * Medium diary is not complete (here: nothing happens past the line "The chest is empty.", our wording).
  */
+const awardClue = require("../treasuretrails/Award.ClueCapacity");
+
 const DIARY = "wilderness";
 const MUDDY_TASK = "open-the-muddy-chest-in-the-lava-maze";
 const ROGUES_TASK = "steal-from-the-rogues-chest";
@@ -133,21 +135,14 @@ function muddyLoot(random = Math.random, members = membersWorld()) {
   return loot;
 }
 
-function holds(player, tier) {
-  const names = new Set(["clue scroll", "clue bottle", "clue nest", "scroll box"].map((kind) => `${kind} (${tier})`));
-  const has = (container) => container?.getItems?.().some((item) => item?.getAmount?.() > 0 && item.getId() > 0
-    && names.has(String(core.ItemDefinition.forId(item.getId())?.getName?.() ?? "").toLowerCase()));
-  return has(player.getInventory()) || Array.from({ length: core.Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab)).some(has);
-}
-
 /** One roll of the table: { loot: [Item], text } (and the clue, when it comes). */
 function roguesLoot(player, hard, random = Math.random) {
   const [id, medium, hardAmount, , text] = pick(roguesTable(), 3, random);
   const loot = [new core.Item(id, hard ? hardAmount : medium)];
   const imbued = require("./RingOfWealth.plugin").isWearingImbuedRingOfWealth(player);
   if (random() < (imbued ? HARD_CLUE_CHANCE_IMBUED : HARD_CLUE_CHANCE)) {
-    // Wiki: a hard clue rolled while one is already held gives a prayer potion(2) instead.
-    loot.push(holds(player, "hard") ? new core.Item(ids().PRAYER_POTION_2_, 1) : new core.Item(ids().CLUE_SCROLL_HARD_, 1));
+    // Wiki: a hard clue the player already has (or can hold no more of) is a prayer potion(2) instead.
+    loot.push(new core.Item(awardClue(api, player, "hard", ids().CLUE_SCROLL_HARD_) ?? ids().PRAYER_POTION_2_, 1));
   }
   return { loot, text };
 }

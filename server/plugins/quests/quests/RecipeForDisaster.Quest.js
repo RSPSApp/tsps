@@ -5290,7 +5290,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(GUIDE_STATE_ATTRIBUTE);
   api.persistAttribute(GUIDE_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(GUIDE_QUIZ_ATTRIBUTE, null);
-  api.persistAttribute(GUIDE_VISION_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(GUIDE_VISION_EXIT_ATTRIBUTE, null, { boundToPlace: true });
   api.persistAttribute(DAVE_STATE_ATTRIBUTE);
   api.persistAttribute(DAVE_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(DAVE_RECIPE_ATTRIBUTE);
@@ -5301,7 +5301,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(AWOWOGEI_STATE_ATTRIBUTE);
   api.persistAttribute(AWOWOGEI_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(AWOWOGEI_COOKING_ATTRIBUTE, null);
-  api.persistAttribute(ALL_FREED_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(ALL_FREED_EXIT_ATTRIBUTE, null, { boundToPlace: true });
   api.persistAttribute(AWOWOGEI_STUFFING_ATTRIBUTE, 0);
   api.persistAttribute(AMIK_STATE_ATTRIBUTE);
   api.persistAttribute(AMIK_STAGE_ATTRIBUTE, 0);

@@ -481,11 +481,22 @@ function enterOnArrival(player, entry) {
   api.emitCustomEvent("diary:task", { player, diary: "wilderness", task: "enter-the-king-black-dragon-s-lair" });
 }
 
-function payPrivate(event, position, area) {
+function payPrivate(event, position, area, confirmed = false) {
   const { player, object } = event;
   if (!sameContext(event, position, area)) return;
   const destination = new core.Location(...KING_BLACK_DRAGON_LAIR);
   if (!core.TeleportHandler.checkReqs(player, destination, Infinity)) return;
+  // Content may delay or refuse the teleport: ask before the fee is taken, and take it only when the pull goes ahead.
+  if (!confirmed) {
+    const request = {
+      player, handled: false, refused: () => {},
+      recheck: () => sameContext(event, position, area) && core.TeleportHandler.checkReqs(player, destination, Infinity),
+      proceed: () => payPrivate(event, position, area, true),
+    };
+    api.emitCustomEvent("teleport:confirm", request);
+    if (!request.handled) request.proceed();
+    return;
+  }
 
   const coinId = core.ItemIdentifiers.COINS;
   const inv = player.getInventory();
@@ -528,6 +539,7 @@ function payPrivate(event, position, area) {
       object,
       message: null,
       landed: null,
+      confirmed: true,
       destination,
       onArrival: () => enterOnArrival(player, pullEntry),
     });
@@ -736,7 +748,7 @@ function init(pluginApi, { hasOtherSession: checkOtherSession } = {}) {
   core = pluginApi.core;
   if (checkOtherSession) hasOtherSession = checkOtherSession;
   ObstacleRunner.init(api);
-  api.persistAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(PRIVATE_INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(PRIVATE_FEE_OWED_ATTRIBUTE, 0);
   api.onObjectInteraction("Lever", { Private: privateEntry });
   api.onItemDropPolicy(onItemDropPolicy);

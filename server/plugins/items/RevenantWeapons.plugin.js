@@ -283,11 +283,11 @@ const meleeBoost = (attacker, value) => (passiveApplies(attacker, core.hitTarget
 
 function deathItemDrop(event) {
   const { player, killer, item, location } = event;
-  if (!event.shouldDropItems || !killer || killer === player || !weaponFor(item) || !activated(item) || restricted(item)
-      || !core.Wilderness.isInLocation(location)) return;
+  if (!event.shouldDropItems || !weaponFor(item) || !activated(item) || restricted(item)
+      || !core.PlayerDeathTask.isPvpDeath(player, killer, location)) return;
   const lost = depositOf(item) + chargesOf(item);
   // Wiki: in the Wilderness all ether is lost, even when the weapon is protected.
-  if (lost > 0) core.ItemOnGroundManager.registerLocation(killer, new core.Item(core.ItemIdentifiers.REVENANT_ETHER, lost), location);
+  if (lost > 0) core.PlayerDeathTask.dropLoot(event, new core.Item(core.ItemIdentifiers.REVENANT_ETHER, lost));
   emptyWeapon(item);
   paidOn.delete(item);
   // Core already returns kept items; report the ether drop without dropping the weapon as well.

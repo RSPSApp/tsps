@@ -15,6 +15,7 @@
  * Combat.GrotesqueGuardians.js picks each attack; this runs the phases and the roof's hazards.
  */
 const Common = require("./Common.GrotesqueGuardians");
+const CombatAchievements = require("./CombatAchievements.GrotesqueGuardians");
 
 class Fight {
   constructor(roof, dusk, dawn, random = Math.random) {
@@ -32,13 +33,20 @@ class Fight {
     this.spheres = [];
     this.prison = null;
     this.prisons = 0;
+    /** The tick from which Dusk's next attack is another prison. */
+    this.nextPrison = Infinity;
     this.lightningUntil = 0;
     this.stopped = false;
     this.attacks = { dusk: 0, dawn: 0 };
     this.lastTrample = -Infinity;
+    /** Ticks from the statues coming down to Dusk finished (Kills.GrotesqueGuardians.js). */
+    this.duration = -1;
+    /** What CombatAchievements.GrotesqueGuardians.js holds against this fight, and the tasks already told lost. */
+    this.specialsLanded = new Set();
+    this.toldLost = new Set();
     dusk.__ggFight = this;
     dawn.__ggFight = this;
-    this.lockHitpoints();
+    this.shelter();
   }
 
   // --- Who can be hurt
@@ -51,11 +59,11 @@ class Fight {
   }
 
   /**
-   * A Guardian that can't be hurt keeps its hitpoints whatever reaches it - recoil, vengeance and
-   * thralls skip the hit hook (Roof.GrotesqueGuardians.js) that blocks ordinary hits.
+   * A Guardian that can't be hurt takes nothing - recoil, vengeance and thralls included, which no
+   * roll decides (guardianImmune, Roof.GrotesqueGuardians.js) - but what was already on its way.
    */
-  lockHitpoints() {
-    for (const npc of [this.dusk, this.dawn]) npc.setHitpointsLocked?.(!this.stopped && !this.vulnerable(npc));
+  shelter() {
+    for (const npc of [this.dusk, this.dawn]) npc.setTakesNoDamage?.(!this.stopped && !this.vulnerable(npc));
   }
 
   // --- Phases
@@ -68,7 +76,6 @@ class Fight {
       this.dawnLeft = this.tickCount;
       this.nextRockfall = this.tickCount + data.rockfall.firstAfter;
       this.dawn.getCombat?.().reset?.();
-      this.dawn.setUntargetable?.(true);
       this.changeForm(this.dawn, "dawnFlying");
       this.changeForm(this.dusk, "duskPhase2");
       return true;
@@ -91,13 +98,19 @@ class Fight {
     npc.setNpcTransformationId(Common.ids.npcs[ordinary]);
   }
 
-  /** Phase 2: Dawn climbs into the sky and is gone from the roof until she comes back. */
+  /**
+   * Phase 2: Dawn climbs into the sky and is gone from the roof until she comes back. Nobody attacks her from the
+   * start of it (flownOff, Roof), but what was on its way still reaches her (rsprox_transcripts/228/02202.txt).
+   */
   tickDawnFlight() {
     if (this.phase !== 2) return;
     const { upAfter, goneAfter } = Common.data.dawnFlight;
     const since = this.tickCount - this.dawnLeft;
     if (since === upAfter) this.dawn.performAnimation(new Common.core.Animation(Common.ids.seqs.dawnFlyUp));
-    if (since === goneAfter) this.dawn.setVisible?.(false);
+    if (since === goneAfter) {
+      this.dawn.setVisible?.(false);
+      this.dawn.setUntargetable?.(true);
+    }
   }
 
   /** Back down on the spot she took off from, in view and open to attack again. */
@@ -144,7 +157,7 @@ class Fight {
     this.tickVortices(players);
     this.tickSpheres(players);
     this.tickPrison(players);
-    this.lockHitpoints();
+    this.shelter();
   }
 
   // --- Phase 2: rockfall
@@ -193,7 +206,7 @@ class Fight {
       for (const player of players) {
         const distance = Common.chebyshev(player.getLocation(), rock.tile);
         if (distance > 1) continue;
-        Common.hurtPlayer(player, Common.randomInt(0, rockfall.max));
+        if (Common.hurtPlayer(player, Common.randomInt(0, rockfall.max)) > 0) CombatAchievements.specialLanded(this, "rockfall");
         if (distance === 0) knockOut(player);
       }
     }
@@ -244,7 +257,9 @@ class Fight {
     for (const vortex of this.vortices.filter((v) => v.lands <= this.tickCount)) {
       Common.tileGraphic(players, vortex.tile, Common.ids.spotanims.lightning);
       for (const player of players) {
-        if (Common.chebyshev(player.getLocation(), vortex.tile) <= 1) Common.hurtPlayer(player, Common.randomInt(lightning.min, lightning.max));
+        if (Common.chebyshev(player.getLocation(), vortex.tile) > 1) continue;
+        Common.hurtPlayer(player, Common.randomInt(lightning.min, lightning.max));
+        CombatAchievements.specialLanded(this, "lightning");
       }
     }
     this.vortices = this.vortices.filter((v) => v.lands > this.tickCount);
@@ -277,6 +292,7 @@ class Fight {
         if (this.dawn.getHitpoints() > 0) {
           const max = this.dawn.getMaxHitpoints?.() ?? 450;
           this.dawn.setHitpoints(Math.min(max, this.dawn.getHitpoints() + Common.data.spheres.heal));
+          CombatAchievements.specialLanded(this, "spheres");
         }
         continue;
       }
@@ -295,6 +311,8 @@ class Fight {
     for (let dx = -2; dx <= 2; dx++) for (let dy = -2; dy <= 2; dy++) if (Math.max(Math.abs(dx), Math.abs(dy)) === 2) ring.push([dx, dy]);
     const gap = ring[Math.floor(this.random() * ring.length)];
     this.prisons += 1;
+    this.nextPrison = this.tickCount + Common.randomInt(...(this.prisons === 1 ? prison.second : prison.later));
+    if (this.prisons === 2) CombatAchievements.specialLanded(this, "secondPrison");
     this.prison = { centre, gap: centre.transform(gap[0], gap[1]), closes: this.tickCount + prison.escapeTicks, target };
     this.dusk.performAnimation(new Common.core.Animation(Common.ids.seqs.forcefield));
     for (const [dx, dy] of ring) if (dx !== gap[0] || dy !== gap[1]) Common.tileGraphic(this.roof.players(), centre.transform(dx, dy), Common.ids.spotanims.enragedLightning);
@@ -308,6 +326,7 @@ class Fight {
     const at = prison.target.getLocation();
     if (Common.chebyshev(at, prison.centre) > 2 || (at.getX() === prison.gap.getX() && at.getY() === prison.gap.getY())) return;
     const damage = Common.hurtPlayer(prison.target, Common.randomInt(0, Common.data.prison.max));
+    if (damage > 0) CombatAchievements.specialLanded(this, "prison");
     // Down to the hammer, he takes nothing back.
     if (this.dusk.getHitpoints() <= 0) return;
     const max = this.dusk.getMaxHitpoints?.() ?? 450;
@@ -320,7 +339,7 @@ class Fight {
     this.vortices = [];
     this.spheres = [];
     this.prison = null;
-    this.lockHitpoints();
+    this.shelter();
     if (this.dusk.__ggFight === this) this.dusk.__ggFight = null;
     if (this.dawn.__ggFight === this) this.dawn.__ggFight = null;
   }

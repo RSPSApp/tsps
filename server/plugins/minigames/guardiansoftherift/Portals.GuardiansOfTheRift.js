@@ -18,6 +18,7 @@
  * Wiki: the rubble needs 56 Agility, unboostable. Tamara's line is from her transcript.
  */
 
+const agilityWaived = require("../../skills/AgilityWaiver");
 const Shared = require("./Shared.GuardiansOfTheRift");
 const Game = require("./Game.GuardiansOfTheRift");
 const Records = require("./Records.GuardiansOfTheRift");
@@ -116,7 +117,7 @@ function leaveMine({ player }) {
 function climbRubble({ player, objectId }) {
   if (!Shared.isLoc(objectId, "gotr_agility_shortcut_top", "gotr_agility_shortcut_bottom")) return false;
   if (!Shared.inTemple(player.getLocation())) return false;
-  if (player.getSkillManager().getMaxLevel(Shared.core().Skill.AGILITY) < RUBBLE_AGILITY) {
+  if (player.getSkillManager().getMaxLevel(Shared.core().Skill.AGILITY) < RUBBLE_AGILITY && !agilityWaived(Shared.core(), player)) {
     Shared.statement(player, `You need an Agility level of ${RUBBLE_AGILITY} to climb this rubble.`);
     return true;
   }

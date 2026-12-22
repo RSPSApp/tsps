@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
 const { encodeNpcSync, createNpcSyncState } = require("../dist/net/protocol/ClientProtocol");
-const { NpcUpdateDecoder } = require("../plugins/player-sdk/Sync.PlayerSdk.js");
+const { NpcUpdateDecoder } = require("../plugins/player-sdk/client/mirror/Sync.PlayerSdk.js");
 
 const TILE = { x: 1830, y: 3103, level: 0 };
 const npc = (index, extra) => ({ ...TILE, index, typeId: 12808, rotation: 0, walkDirection: -1, runDirection: -1, ...extra });

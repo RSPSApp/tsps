@@ -59,7 +59,7 @@ const COORDINATES = {
 };
 const ENTRY_KEYS = new Set([
   "name", "object", "at", "level", "levelMessage", "refusalTiming", "xp", "option", "start", "end", "render", "route", "refuse", "keepAnimation", "busy", "confirm", "refuseFirst",
-  "steps", "between", "stile", "script", "params", "fail", "requires", "unverified", "note",
+  "shortcut", "steps", "between", "stile", "script", "params", "fail", "requires", "unverified", "note",
 ]);
 const FAIL_KEYS = new Set([
   "low", "high", "baseChance", "neverFailLevel", "fromLevel", "xp", "start", "end", "render", "steps", "cross", "hit", "hits",
@@ -279,6 +279,8 @@ function build(raw, index) {
   if (raw.keepAnimation === true) entry.keepAnimation = true;
   // The client's BUSY varbit is on while the crossing plays (a course obstacle always sets it).
   if (raw.busy === true) entry.busy = true;
+  // `shortcut: false`: a course entrance, which no charm waives (`agility:waive-level`).
+  if (raw.shortcut === false) entry.shortcut = false;
   // Check the entry's precondition (where it can be used from) before its level and gear requirements.
   if (raw.refuseFirst === true) entry.refuseFirst = true;
   const fail = failOf(raw.fail, where);

@@ -6,7 +6,7 @@ const assert = require("node:assert/strict");
 const fs = require("fs");
 const path = require("path");
 const { scenario } = require("./helpers/scenario.cjs");
-const WorldLocations = require("../plugins/player-sdk/WorldLocations.PlayerSdk");
+const WorldLocations = require("../plugins/player-sdk/data/WorldLocations.PlayerSdk");
 
 test("objectSites: Doric's anvils carry their quest, an ordinary anvil none", async (t) => {
   const bot = await scenario(t, { at: [2950, 3448, 0] });

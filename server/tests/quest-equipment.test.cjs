@@ -14,7 +14,7 @@ attachEquipment({
     CacheDefinitions: { getItem: (id) => ({ inventoryActions: [null, WIELD.has(id) ? "Wield" : "Wear"] }) },
   },
   onCanEquip: (handler) => { world.canEquip = handler; },
-  onCustomEvent: (_name, handler) => { world.checkEquipment = handler; },
+  onCustomEvent: (name, handler) => { if (name === "quest:can-equip") world.checkEquipment = handler; },
   getPluginConfig: (key, fallback) => world.pluginConfig[key] ?? fallback,
   emitCustomEvent(name, request) {
     if (name === "pvp-mode:is-enabled" && world.pvpMode) request.enabled = true;

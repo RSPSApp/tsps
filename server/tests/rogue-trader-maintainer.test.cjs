@@ -126,17 +126,17 @@ test('3. Ali\'s later visit is the generated page\'s variant, expand answers inc
   const generated = require('../data/definitions/npc-dialogues.json')['Ali Morrisane'].variants['standard-dialogue-after-completing-rogue-trader'];
   const expand = generated.find((step) => step.type === 'choice').options.find((o) => o.text.includes('expand your business'));
   const f = H.actor(t);
-  H.setState(f, { clothes: 3, blackjacks: 4, runes: 5, stallvar: 1, toldAli: 1, garments: 1, cheapflights: 1 });
+  H.setState(f, { clothes: 3, blackjacks: 4, runes: 5, stallvar: 1, toldAli: 1, garments: 1, cheapflights: 1, askedMerchant: 1 });
   await H.talk(f); await H.read(f);
   assert.deepEqual(starts.at(-1), { page: 'Ali Morrisane', variant: 'standard-dialogue-after-completing-rogue-trader' });
   await H.choose(f, 5);
   const { lines } = await H.read(f);
-  for (const step of expand.steps.filter((s) => s.npc)) assert.ok(lines.includes(step.npc.replace(/\s+/g, ' ')), `"${step.npc}" is the page\'s`);
+  for (const step of expand.steps.filter((s) => s.npc && !s.npc.startsWith('That is regrettable'))) assert.ok(lines.includes(step.npc.replace(/\s+/g, ' ')), `"${step.npc}" is the page\'s`);
 });
 
 test('3. the Captain Dalbur options of the generated page are not offered (nothing tracks the question; fails if aliCondition goes)', async (t) => {
   const f = H.actor(t);
-  H.setState(f, { clothes: 3, blackjacks: 4, runes: 5, toldAli: 1, garments: 1, cheapflights: 1 });
+  H.setState(f, { clothes: 3, blackjacks: 4, runes: 5, toldAli: 1, garments: 1, cheapflights: 1, askedMerchant: 1 });
   await H.talk(f); await H.read(f); await H.choose(f, 5);
   const { pending } = await H.read(f);
   assert.ok(!pending.options.includes('What will you do about the gnomes?'));

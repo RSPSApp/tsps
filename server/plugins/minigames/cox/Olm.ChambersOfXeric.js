@@ -168,6 +168,8 @@ const HUMIDIFY = { LEVEL: 68, RUNES: [[9075, 1], [555, 3], [554, 1]], ANIMATION:
 const DOUSE_REACH = 10;
 /** The Fire's Douse is its op1 (cache). */
 const DOUSE_OP = 1;
+/** The tick each player was last told they have nothing to douse a flame with. */
+const refusedAt = new WeakMap();
 
 /** Cache tiles. */
 const T = {
@@ -321,7 +323,7 @@ class OlmRoom extends Raid.Room {
       return;
     }
     const pass = () => {
-      if (!this.raid.completed) player.sendMessage("As you pass through the barrier, a sense of dread washes over you.");
+      if (!this.raid.completed) Shared.spam(player, "As you pass through the barrier, a sense of dread washes over you.");
       const { Location } = Shared.core();
       const at = player.getLocation();
       Shared.balanceWalk(player, new Location(at.getX(), at.getY() + (inside ? -2 : 2), at.getZ()), -1, null);
@@ -446,6 +448,7 @@ class OlmRoom extends Raid.Room {
     if (!left?.isRegistered()) return;
     if (left.__coxClench > 0 && --left.__coxClench === 0) {
       left.__coxClenched = false;
+      left.setTakesNoDamage(false);
       this.animate(this.objects.leftClaw, this.isLastPhase() ? ANIM.LEFT_CLAW_DEFAULT : ANIM.LEFT_CLAW_UNCLENCH);
       if (!this.isLastPhase()) Shared.later(this.raid, TIMING.UNCLENCHED, () => this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_DEFAULT));
     }
@@ -891,7 +894,7 @@ class OlmRoom extends Raid.Room {
     });
     Shared.later(this.raid, 10, () => {
       for (const fire of fires) {
-        fire.__coxFireWall = false;
+        fire.__coxFireOut = true;
         this.removeNpc(fire);
       }
       for (const loc of locs.values()) ObjectManager.deregister(loc, true);
@@ -949,7 +952,12 @@ class OlmRoom extends Raid.Room {
     const humidify = !vessel && !spell && this.canHumidify(player);
     const item = vessel ?? (spell || humidify ? null : [WATER_GOURD, ...WATERING_CANS].find((id) => Shared.has(player, id)));
     if (!spell && !humidify && !item) {
-      player.sendMessage("Only water, ice spells or humidify can douse this flame!");
+      // rsprox 227/910501 tick 4552 and 227/910547, 910565, 910599, 236/911325: this game message,
+      // once a tick however many clicks (three there, on two flames at 4634).
+      const tick = Shared.cycle();
+      if (refusedAt.get(player) === tick) return;
+      refusedAt.set(player, tick);
+      player.sendMessage("The magical fire doesn't seem likely to be affected by anything you're carrying.");
       return;
     }
     player.setPositionToFace(tile);
@@ -969,9 +977,9 @@ class OlmRoom extends Raid.Room {
 
   /** rsprox captures: the message at once, the fire's loc a tick later, the NPC a tick after that. */
   extinguish(player, fire) {
-    if (!fire.__coxFireWall) return;
-    fire.__coxFireWall = false;
-    player.sendMessage("You douse the flame.");
+    if (fire.__coxFireOut) return;
+    fire.__coxFireOut = true;
+    Shared.spam(player, "You douse the flame.");
     Shared.later(this.raid, 1, () => fire.__coxFireLoc?.());
     Shared.later(this.raid, 2, () => this.removeNpc(fire));
   }
@@ -1245,6 +1253,11 @@ class OlmRoom extends Raid.Room {
 
   // ---------------------------------------------------------------- damage and the claws
 
+  /** A fallen claw, and the left one clenched or under its infinity sign. */
+  immune(npc) {
+    return npc.__coxOlm === true && (npc.__coxDown === true || (npc === this.leftClaw && npc.__coxClenched === true));
+  }
+
   modifyHit(npc, hit) {
     if (!npc.__coxOlm) return;
     if (npc.__coxDown) {
@@ -1254,20 +1267,12 @@ class OlmRoom extends Raid.Room {
     }
     const attacker = hit.getAttacker?.()?.isPlayer?.() ? hit.getAttacker().getAsPlayer() : null;
     // A third against some styles: already taken off the rolled hitsplats (Room.resistance).
-    let factor = hit.rolledResistance ? 1 : this.resistance(npc, hit);
-    if (npc === this.leftClaw) {
-      if (npc.__coxClenched) {
-        if (this.isLastPhase()) {
-          // The infinity sign: the damage heals it.
-          const healed = hit.getTotalDamage();
-          for (const part of hit.getHits()) part.setDamage(0);
-          hit.updateTotalDamage();
-          npc.heal(healed);
-          return;
-        }
-        factor = 0;
-        attacker?.sendMessage("The Great Olm is currently protecting its left claw! You cannot see a way to attack it successfully.");
-      }
+    const factor = hit.rolledResistance ? 1 : this.resistance(npc, hit);
+    if (npc === this.leftClaw && hit.getBlockedDamage() !== undefined) {
+      // The infinity sign: the damage heals it.
+      if (this.isLastPhase()) npc.heal(hit.getBlockedDamage());
+      else attacker?.sendMessage("The Great Olm is currently protecting its left claw! You cannot see a way to attack it successfully.");
+      return;
     }
     if (factor !== 1) {
       for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() * factor));
@@ -1298,6 +1303,7 @@ class OlmRoom extends Raid.Room {
     if (damage < threshold) return;
     claw.__coxClenched = true;
     claw.__coxClench = TIMING.CLENCH;
+    claw.setTakesNoDamage(true);
     for (const player of this.raiders()) player.sendMessage("The Great Olm's left claw clenches to protect itself temporarily.");
     this.animate(this.objects.leftClaw, ANIM.LEFT_CLAW_CLENCH);
     Shared.later(this.raid, TIMING.TWITCH, () => {
@@ -1622,10 +1628,15 @@ function useBarrier(event) {
   return true;
 }
 
-/** The Olm's room when this NPC is a burning fire wall; false when the player is out of the chamber. */
+/**
+ * The Olm's room when this NPC is a burning flame, null when it is no flame. False when there is
+ * nothing to do: the player is out of the chamber, or the flame is out and its NPC still there
+ * (rsprox 227/910534 ticks 5777-5778: eight clicks, one message and no step).
+ */
 function fireRoomOf(npc, player) {
   const room = npc?.__coxRoom;
   if (!(room instanceof OlmRoom) || !npc.__coxFireWall) return null;
+  if (npc.__coxFireOut) return false;
   if (room.inChamber(player.getLocation())) return room;
   player.sendMessage("You can't reach that.");
   return false;

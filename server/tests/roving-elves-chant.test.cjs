@@ -46,11 +46,23 @@ test("Ilfeen's shield price drops by 150,000 after each chant and the first quot
   assert.notEqual(first.skip, true);
   chant(p);
   assert.equal(coins(), 1_250_000);
-  assert.equal(p.getInventory().getAmount(I.NEW_CRYSTAL_SHIELD), 1);
+  assert.equal(p.getInventory().getAmount(I.CRYSTAL_SHIELD_3), 1);
   const later = { player: p, npcId: ILFEEN, text: FIRST_SHIELD };
   PluginManager.emitCustomEvent("npc-dialogue:line", later);
   assert.equal(later.text, "That will be 600,000 coins.");
   chant(p);
   assert.equal(coins(), 650_000, "the second shield is 600,000");
   assert.equal(p.getInventory().getAmount(I.CRYSTAL_WEAPON_SEED), 0);
+});
+
+test("the quest's reward is today's crystal bow or shield with 500 charges (Wiki, Roving Elves)", () => {
+  const I = core.ItemIdentifiers;
+  const Quests = require("../plugins/quests/QuestRuntime");
+  for (const [choice, id, key] of [[1, I.CRYSTAL_BOW, "crystal-bow"], [2, I.CRYSTAL_SHIELD, "crystal-shield"]]) {
+    const p = player();
+    p.setAttribute("quest.roving_elves.reward-choice", choice);
+    Quests.getRegisteredQuests().find((quest) => quest.key === "roving_elves").onReward(p, {});
+    const reward = p.getInventory().getItems().find((item) => item?.getId() === id);
+    assert.deepEqual(reward?.getMetaValue(key), { charges: 500 });
+  }
 });

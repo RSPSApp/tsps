@@ -1,13 +1,31 @@
 "use strict";
 
 /**
- * Shared by the permanent-Deadman content units (death rules, entry gates): who takes part, what protection a
- * character has left, and what a death would cost. All of it is inert unless the world opted in.
+ * Shared by the permanent-Deadman content units (death rules, entry gates, charms, loot): who takes part, what
+ * protection a character has left, what a death would cost, and which charms it holds. All of it is inert unless
+ * the world opted in.
  */
 const PROFILE = "deadman";
 const CONFIG = "DeadmanMode:enabled";
+const LOOTING_BAG = "Looting bag";
+
+/** Charm item ids (cache: deadman_nimbleness_charm, _stockpiling_, _accumulation_, _vulnerability_). */
+const CHARM = { NIMBLENESS: 30676, STOCKPILING: 30679, ACCUMULATION: 30682, VULNERABILITY: 30685 };
+
+const ITERATIONS = require("./data/iterations.json");
 
 let api = null;
+
+/** Whether the selected iteration (DeadmanMode:iteration) has this unit: one with no `units` list has them all. */
+function iteration(pluginApi = api) {
+  const rows = ITERATIONS.iterations;
+  const id = pluginApi.getPluginConfig("DeadmanMode:iteration", "permanent");
+  return rows[Object.hasOwn(rows, id) ? id : ITERATIONS.default];
+}
+
+function includes(unit, pluginApi = api) {
+  return iteration(pluginApi).units?.includes(unit) ?? true;
+}
 
 /** Whether the world opted in; remembers the api for the queries below. */
 function enabled(pluginApi) {
@@ -37,4 +55,17 @@ function riskOf(player) {
   return risk;
 }
 
-module.exports = { enabled, participant, protectedPlayer, riskOf };
+/** A charm works from the inventory, or from a looting bag in the inventory (Wiki: Deadman Mode#Charms). */
+function holds(player, charm) {
+  if (!participant(player)) return false;
+  for (const item of player.getInventory().getValidItems()) {
+    if (item.getId() === charm) return true;
+    if (item.getDefinition?.()?.getName?.() !== LOOTING_BAG) continue;
+    const request = { player, item, contents: [], handled: false };
+    api.emitCustomEvent("storage:contents", request);
+    if (request.contents.some((entry) => entry?.id === charm)) return true;
+  }
+  return false;
+}
+
+module.exports = { CHARM, ITERATIONS, iteration, includes, enabled, participant, protectedPlayer, riskOf, holds };

@@ -479,7 +479,7 @@ module.exports = {
     pluginApi.onObjectFirstClick(KBD_ENTRANCE_LEVER_OBJECT_ID, pullEntranceLever);
     pluginApi.onObjectFirstClick(KBD_LAIR_LEVER_OBJECT_ID, pullLairLever);
     Instance.init(pluginApi, { hasOtherSession: hasEchoSession });
-    pluginApi.persistAttribute(ECHO_INSIDE_ATTRIBUTE);
+    pluginApi.persistAttribute(ECHO_INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
     pluginApi.onCustomEvent("echo-boss:start", startEcho);
     pluginApi.onNpcDeath(echoDeath);
     pluginApi.onPlayerLogout(echoLogout);

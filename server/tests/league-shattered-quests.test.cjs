@@ -77,7 +77,7 @@ test("completing every pack hands out the final rewards but no experience item, 
   assert.deepEqual(data.experienceItems.filter((id) => held(id) > 0), [], "no lamp or tome is left");
   assert.deepEqual(prompts, [], "The Fremennik Isles offers no combat XP");
   assert.deepEqual(opened, [], "no completion scroll (153) or jingle");
-  for (const [id, label] of [[19564, "Monkey Madness II's royal seed pod"], [22400, "A Taste of Hope's Drakan's medallion"], [4212, "Roving Elves' crystal bow"]]) {
+  for (const [id, label] of [[19564, "Monkey Madness II's royal seed pod"], [22400, "A Taste of Hope's Drakan's medallion"], [core.ItemIdentifiers.CRYSTAL_BOW, "Roving Elves' crystal bow"]]) {
     assert.equal(held(id) > 0, true, `${label}: rewards past a full inventory go to the bank`);
   }
   assert.equal(player.getInventory().getFreeSlots(), 0, "the inventory filled up on the way");

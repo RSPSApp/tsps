@@ -258,12 +258,12 @@ function loot(player, state) {
         clue = tier; break;
       }
       if (clue) {
-        const boxes = require("./Context.Hunter").questComplete(player,"x_marks_the_spot");
-        result.push([I[`${boxes ? "SCROLL_BOX" : "CLUE_NEST"}_${clue}_`],1]);
+        const nest = I[`CLUE_NEST_${clue}_`], id = require("./Context.Hunter").clueItem(player, nest);
+        result.push([id,1]);
         // Rev 241-242 rsprox.com captures (3a01727a t2659/t22950, f25e2442 t588, b5d86f7d t5609):
-        // when X Marks the Spot gives a scroll box, the accompanying empty bird nest enters the
+        // when the clue comes as a scroll box, the accompanying empty bird nest enters the
         // inventory (falling back to the ground only when full) and counts once in the summary.
-        if (boxes) result.push([I.BIRD_NEST_6,1]);
+        if (id !== nest) result.push([I.BIRD_NEST_6,1]);
         clueGiven = true; continue;
       }
     }

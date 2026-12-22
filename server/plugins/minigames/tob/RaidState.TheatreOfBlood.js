@@ -958,6 +958,11 @@ class Raid {
     // Their own items must not fall in the instance they are leaving.
     Shared.removeDawnbringer(player, { overflowAt: this.isInside(player) ? Shared.loc(Shared.OUTSIDE) : undefined });
     Shared.removeBandages(player);
+    // One whose connection is gone can't pick anything up: an open window closes while they are still inside, where what
+    // doesn't fit waits for the next login.
+    if (this.isInside(player) && player.isHeldInInstance?.()) {
+      Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: Shared.loc(Shared.OUTSIDE) });
+    }
     if (member?.jailed) {
       member.jailed = false;
       player.getMovementQueue().setBlockMovement(false);

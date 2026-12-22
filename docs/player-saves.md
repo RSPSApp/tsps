@@ -64,6 +64,17 @@ A raid that fails for good takes what is in an open window with the rest of the 
 `{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit
 into `inventory:window-items`; the Tombs' `storeLost` and the Theatre's `storeAfterWipe` then send both to their chest.
 `window-items:return` `{ player }` gives back what the raid let them keep and the inventory still has no room for.
+A death does the same as it begins, and so does `PlayerDeathTask.loseItemsAsDeath` (a wipe in the Fractured Archive): the
+items beside the inventory count for the kept slots, the grave, the floor or a retrieval service as the carried ones do
+([items kept on death](items-kept-on-death.md)). A death that loses nothing gives them back after the respawn. Inside an
+instance, where the floor goes with it, they wait for room in the inventory or for the player to leave.
+A window that closes between the killing blow and the death's start (the trade partner declines or dies in the same tick)
+leaves what doesn't fit beside the inventory for that death.
+
+A player whose connection is gone while a fight, a death or a kill's rewards hold them in an instance
+(`Player.isHeldInInstance`) keeps the same way what a closing window has no room for. A death or a failed raid takes it
+from there with the rest; otherwise it comes back at the next login. When either side of a trade logs out, loses their
+connection or dies, a partner in an instance gets what doesn't fit once there is room, or outside the instance.
 
 `persistence:snapshot` `{ player, save }` runs last. A handler that sets another inventory (the PvP Arena, which
 lends a character) replaces the window items with it. One that only takes items out edits the array it finds.
@@ -94,6 +105,27 @@ While a shutdown runs, the world stands still and everyone is saved once, as the
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
 A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
+
+## Plugin attributes
+
+A plugin's saved state is the player attributes it registers with `api.persistAttribute(key, default)`. A world loads
+the attributes its own plugins register. The others in the save (members content on a free world, a disabled plugin,
+another league or Deadman iteration) aren't on the player, and every save of that player writes them back as they were,
+for the next world that registers them.
+
+- A registered attribute is saved from the player: a value equal to its default, or removed, isn't in the save.
+- An attribute registered after the login is saved from the player once it has been set on them. Set and then
+  removed, it stays removed.
+- A value content sets for an attribute nothing registers isn't saved.
+- `PlayerSave.unmake` keeps only the login tokens, and each profile (main, league, Deadman, Hardcore) has its own save.
+- `{ boundToPlace: true }` as the third argument is for the mark of being in a room or a scene, which moves the player
+  out at login. The save has the tile it was saved at (`attributePlaces`), and a login more than 32 tiles from there, or
+  on another plane, starts at the default: the player stays where they are and the mark is cleared. A mark saved
+  without a tile holds everywhere. Content that lends items or owes something back settles that with
+  `api.displacedAttribute(player, key)`, the value left out at this login.
+- A login handler that puts belongings back takes only the content's own items; what else the player has by then is
+  theirs and stays, or comes back beside them.
+- An attribute whose plugin is gone for good stays in the save. To drop it, register it and set it to its default.
 
 ## Development restarts on Windows
 
@@ -199,3 +231,5 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 ## Testing
 
 `tests/player-saves.test.cjs`: copies and their reasons, identical saves and bots, retention, offline and online restores, the commands, the autosave's interval, staggering and budget, the script (dry run, refusal under a running server, `--apply`), and the writer thread (a re-login before a write lands, a refused save, a writer that dies).
+
+`tests/player-save-unused-attributes.test.cjs`: attributes a world doesn't register, across server processes that share one SQLite database.

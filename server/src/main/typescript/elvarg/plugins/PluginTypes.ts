@@ -353,6 +353,20 @@ export interface PluginNpcHitModifyEvent {
   hit: any;
 }
 
+/**
+ * A hit being rolled at an NPC, before any of its hitsplats, burns and other status damage included
+ * (hit.isStatusDamage()): set `immune` when nothing of it can hurt the
+ * NPC now. Every hitsplat is then a 0 from the roll, so it pays no damage XP; the hit keeps what they would
+ * have done (PendingHit.getBlockedDamage). A hit rolled before the immunity began still lands in full.
+ */
+export interface PluginNpcImmuneEvent {
+  npc: any;
+  hit: any;
+  combatType: any;
+  attacker: any;
+  immune: boolean;
+}
+
 /** A hit about to land on a player; handlers may change `hit` (e.g. setTotalDamage) as for NPCs. */
 export interface PluginPlayerHitModifyEvent {
   player: any;
@@ -588,6 +602,8 @@ export interface PluginShouldDropItemsOnDeathEvent {
 export interface PluginShouldKeepItemOnDeathEvent {
   player: any;
   item: any;
+  /** The death's player killer, null for a death to no player (PvM), undefined when the caller doesn't say. */
+  killer?: any;
   keep: boolean | null;
 }
 
@@ -598,6 +614,8 @@ export interface PluginPlayerDeathItemDropEvent {
   /** Whether the item is one the death keeps (protected), rather than one it loses. */
   kept: boolean;
   location: any;
+  /** The area the death's drops lie in with `location` (PlayerDeathTask.dropArea); null is the open world. Set by core. */
+  area?: any;
   shouldDropItems: boolean;
   /** Whether core would create a normal floor item for this item. */
   dropEligible: boolean;
@@ -1243,6 +1261,8 @@ export interface PluginApi {
    * as flat armour) run before all others, so content that reads or spends the damage sees it.
    */
   onNpcHitModify(handler: (event: PluginNpcHitModifyEvent) => void, options?: { stage?: "base" }): void;
+  /** Asked as a hit is rolled at an NPC whose present id (its form's, when transformed) is one of `npcIds`. */
+  onNpcImmune(npcIds: number | readonly number[], handler: (event: PluginNpcImmuneEvent) => void): void;
   onPlayerHitModify(handler: (event: PluginPlayerHitModifyEvent) => void): void;
   onCanAttack(handler: (event: PluginCanAttackEvent) => void): void;
   onCanTeleport(handler: (event: PluginCanTeleportEvent) => void): void;
@@ -1485,8 +1505,16 @@ export interface PluginApi {
   /**
    * Save and restore this player attribute; values must be JSON-compatible.
    * With a default, a value equal to it isn't saved, and a save without the key loads it.
+   * A saved attribute no plugin registers on this world isn't loaded, and stays in the save as it is.
+   * `boundToPlace` is for the mark of being in a room or a scene, which moves the player out at login:
+   * a player who loads away from where it was saved doesn't get it (see displacedAttribute).
    */
-  persistAttribute(key: string, defaultValue?: unknown): void;
+  persistAttribute(key: string, defaultValue?: unknown, options?: { boundToPlace?: boolean }): void;
+  /**
+   * The value of a `boundToPlace` attribute this login left out, because the player loaded somewhere
+   * else than it was saved: content that lends items or takes a fee settles it without moving them.
+   */
+  displacedAttribute(player: any, key: string): unknown;
   setPlayerPersistence(persistence: PlayerPersistence): void;
   setExperienceRate(rate: number): void;
   /**
@@ -1534,7 +1562,7 @@ export interface PluginApi {
   emitCanDrink(player: any, itemId: number): boolean | null;
   emitCanBank(player: any, source?: string): boolean | null;
   emitCanBankItem(player: any, item: any, options?: { quiet?: boolean; container?: any; slot?: number; bulk?: boolean; emptyAll?: boolean }): boolean | null;
-  emitShouldKeepItemOnDeath(player: any, item: any): boolean | null;
+  emitShouldKeepItemOnDeath(player: any, item: any, killer?: any): boolean | null;
   emitFiremakingBlocked(event: PluginFiremakingBlockedEvent): boolean;
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */
@@ -1676,10 +1704,11 @@ export interface PluginApi {
   registerCombatSpecial(definition: PluginCombatSpecialDefinition): void;
   registerCombatMethodResolver(resolver: PluginCombatMethodResolver): void;
   /**
-   * Makes an NPC menu option start a fight as "Attack" does, for every NPC that has it (the
-   * Nightmare's totems' "Charge"): clicking it attacks, and spells can be cast on them.
+   * Makes an NPC menu option start a fight as "Attack" does on the NPCs with these ids (the
+   * Nightmare's totems' "Charge"): clicking it attacks, and spells can be cast on them. Any other
+   * NPC's option of the same name stays an ordinary one.
    */
-  registerNpcCombatOption(option: string): void;
+  registerNpcCombatOption(option: string, npcIds: number | number[]): void;
   /**
    * Registers a combat method provider for one or more NPC IDs.
    * @param npcIds identifiers to bring under this method

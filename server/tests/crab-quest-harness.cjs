@@ -156,6 +156,7 @@ function setup() {
       setBlockMovement(value) { player.held = value; return this; },
       addFirstStep() { return true; },
       stepWhileHeld() { return true; },
+      clearHeldStep() { return this; },
       setScriptedRun() { return this; },
       canWalk(dx, dy) { const at = player.getLocation(); return !blocked.has(`${at.getX() + dx},${at.getY() + dy}`); },
       walkStep(dx, dy) { const at = player.getLocation(); location = { x: at.getX() + dx, y: at.getY() + dy, z: at.getZ() }; },

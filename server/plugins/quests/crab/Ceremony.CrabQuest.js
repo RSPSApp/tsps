@@ -104,6 +104,7 @@ module.exports = function createCrabCeremony(api) {
   /**
    * The scene's own step for the player, who is otherwise held still (a held player refuses ordinary
    * steps). Their one run of two tiles (tick 4653) needs the hold off for its tick; the next tick puts it back.
+   * Clicks in between are refused by `ignoreInput`.
    */
   function walkPlayer(ceremony, to) {
     const queue = ceremony.player.getMovementQueue();
@@ -118,6 +119,11 @@ module.exports = function createCrabCeremony(api) {
     queue.setBlockMovement(false);
     queue.setScriptedRun(true);
     queue.addFirstStep(to);
+  }
+
+  /** "player:world-input": while the hold is off for the scene's run, a click would take its place. */
+  function ignoreInput(event) {
+    if (ceremonies.get(event.player)?.running) event.handled = true;
   }
 
   function holdPlayer(ceremony) {
@@ -335,6 +341,7 @@ module.exports = function createCrabCeremony(api) {
     if (ceremonies.get(player) !== ceremony) return;
     ceremonies.delete(player);
     holdPlayer(ceremony);
+    player.getMovementQueue().clearHeldStep();
     TaskManager.cancelTasks(ceremony);
     const played = ceremony.starts.length > LAST_SEGMENT;
     for (const key of [...ceremony.actors.keys()]) removeActor(ceremony, key);
@@ -361,6 +368,8 @@ module.exports = function createCrabCeremony(api) {
     }
     ceremony.done?.(player, logout, played);
   }
+
+  api.onCustomEvent("player:world-input", ignoreInput);
 
   return { active, end, play };
 };

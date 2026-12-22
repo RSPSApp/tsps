@@ -22,7 +22,12 @@ const owned = (f, id) => {
 /** A player who drank the bottle at `stage`; `f.src()` is where they stand on the real island's tiles. */
 async function dreaming(t, stage, options = {}) {
   const f = h.actor(t, { at: [3054, 2639, 0], done: ['pandemonium'], stage, ...options });
+  for (const skill of [h.core.Skill.SAILING, h.core.Skill.FISHING]) f.player.getSkillManager().setMaxLevels(skill, 40);
   await h.clickObject(f, BOTTLE, [3055, 2639]);
+  if (stage === 0) {
+    for (let i = 0; i < 5 && h.shown(f)?.who !== 'menu'; i++) h.tick(f);
+    await h.choose(f, 'Yes.');
+  }
   for (let i = 0; i < 18 && area(f) !== 'Crab Quest dream'; i++) h.tick(f);
   assert.equal(area(f), 'Crab Quest dream');
   const at = f.player.getLocation();
@@ -52,6 +57,17 @@ test('the player goes over to the crab as the talk goes on (tick 1230)', async (
   assert.ok(h.shown(f), 'and the talk stays open');
 });
 
+test('the player goes over to the crab after the first words of all (ticks 660-661)', async (t) => {
+  const f = await dreaming(t, 0);
+  await until(f, "I feel like I've just been kicked off Entrana.");
+  const crab = owned(f, 16469)[0].getLocation();
+  const away = () => Math.abs(crab.getX() - f.player.getLocation().getX()) + Math.abs(crab.getY() - f.player.getLocation().getY());
+  assert.ok(away() > 1, 'not before');
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  assert.equal(away(), 1, 'straight beside him');
+});
+
 test('Board and its other options at the dream\'s mooring point answer with the headache (tick 1145)', async (t) => {
   const f = await dreaming(t, 30);
   h.ticks(f, 12);
@@ -63,7 +79,8 @@ test('Board and its other options at the dream\'s mooring point answer with the 
   }
 });
 
-test('the ceremony walks the player down to the crabs, to the penguin and back, and over to the couple', async (t) => {
+/** A player at the start of the ceremony; `f.start` is where they stand then, live's 3047,2648. */
+async function atCeremony(t) {
   const f = await dreaming(t, 60);
   h.ticks(f, 12);
   while (h.shown(f)) await h.continueLine(f);
@@ -73,10 +90,16 @@ test('the ceremony walks the player down to the crabs, to the penguin and back, 
   await h.continueLine(f);
   for (let i = 0; i < 10 && area(f) !== 'Crab Quest ceremony'; i++) h.tick(f);
   assert.equal(area(f), 'Crab Quest ceremony');
-  const start = f.player.getLocation();
+  f.start = f.player.getLocation();
+  return f;
+}
+
+test('the ceremony walks the player down to the crabs, to the penguin and back, and over to the couple', async (t) => {
+  const f = await atCeremony(t);
+  const start = f.start;
   const src = () => { const at = f.player.getLocation(); return `${at.getX() - start.getX() + 3047},${at.getY() - start.getY() + 2648}`; };
   const stood = [src()];
-  const click = async () => { await f.connection.dispatch([{ type: 'walk', x: start.getX(), y: start.getY(), modifier: 0 }]); };
+  const click = async () => { await f.connection.dispatch([{ type: 'move', worldX: start.getX(), worldY: start.getY(), modifierFlags: 0, run: false }]); };
   let blushing = 0;
   for (let i = 0; i < 600 && area(f) === 'Crab Quest ceremony'; i++) {
     await click(); // a player who keeps clicking to walk changes nothing
@@ -95,4 +118,40 @@ test('the ceremony walks the player down to the crabs, to the penguin and back, 
   h.ticks(f, 8);
   assert.equal(h.quest().isComplete(f.player), true);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, 'and the player can walk again');
+});
+
+/** Plays on until `when()`. */
+async function playUntil(f, when) {
+  for (let i = 0; i < 300 && !when(); i++) {
+    if (h.shown(f) && h.shown(f).who !== 'menu') await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.ok(when(), 'never got there');
+}
+
+test('a player taken out of the ceremony on its run keeps neither the hold nor the forced run', async (t) => {
+  const f = await atCeremony(t);
+  const queue = f.player.getMovementQueue();
+  await playUntil(f, () => queue.scriptedRun);
+  f.player.moveTo(new h.core.Location(3056, 2639, 0));
+  h.ticks(f, 3);
+  assert.notEqual(area(f), 'Crab Quest ceremony');
+  assert.equal(queue.scriptedRun, false);
+  assert.equal(queue.isMovementBlocked(), false);
+});
+
+test('a step the ceremony had ready is dropped when the player is taken out of it', async (t) => {
+  const f = await atCeremony(t);
+  const queue = f.player.getMovementQueue();
+  const step = queue.stepWhileHeld;
+  let out = false;
+  queue.stepWhileHeld = function (...args) {
+    const taken = step.apply(this, args);
+    if (!out) { out = true; f.player.moveTo(new h.core.Location(3056, 2639, 0)); }
+    return taken;
+  };
+  await playUntil(f, () => out);
+  h.ticks(f, 3);
+  const at = f.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY()], [3056, 2639]);
 });

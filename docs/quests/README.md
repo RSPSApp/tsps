@@ -5,7 +5,7 @@ Every quest the server registers, with the latest result recorded in its page he
 test a quest is in [server/docs/agents/quest-testing.md](https://github.com/RSPSApp/tsps/blob/main/server/docs/agents/quest-testing.md);
 how to record the result is in [_template/README.md](_template/README.md).
 
-202 quests · ✅ passed: 18 · ⚠️ passed with issues: 24 · 🔄 in progress: 16 · ❌ failed: 0 · 🔁 needs recheck: 91 · untested: 53
+202 quests · ✅ passed: 18 · ⚠️ passed with issues: 25 · 🔄 in progress: 15 · ❌ failed: 0 · 🔁 needs recheck: 91 · untested: 53
 
 "Needs recheck" means the quest's plugin has changed since the commit its result was proven on.
 
@@ -37,7 +37,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Cold War](cold-war/README.md) | 🔁 needs recheck | 2026-12-18 | agent | claude-opus-5-5 | 1 |
 | [Contact!](contact/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 |  |
 | [Cook's Assistant](cooks-assistant/README.md) | 🔁 needs recheck | 2026-12-09 | agent | claude-opus-5-5 | 3 |
-| [Crab Quest](crab-quest/README.md) | 🔄 in progress | 2026-12-22 | agent | claude-opus-5-6 |  |
+| [Crab Quest](crab-quest/README.md) | ⚠️ passed with issues | 2026-12-22 | agent | claude-opus-5-6 | 1 |
 | [Creature of Fenkenstrain](creature-of-fenkenstrain/README.md) | 🔁 needs recheck | 2026-11-28 | agent | claude-opus-5-5 | 2 |
 | [Current Affairs](current-affairs/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 1 |
 | [Curse of the Empty Lord](curse-of-the-empty-lord/README.md) | ✅ passed | 2026-11-29 | agent | claude-sonnet-5-5 |  |

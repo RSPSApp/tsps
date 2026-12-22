@@ -1,7 +1,7 @@
 ---
 quest: Crab Quest
 key: crab_quest
-status: in-progress
+status: passed-with-issues
 tested: 2026-12-22
 tester: agent
 model: claude-opus-5-6
@@ -62,9 +62,11 @@ Ticks are 1003242's unless a line says otherwise.
   north; the crab appears 11 ticks after the kick.
 - **The dance** (stage 55, 4408-4543): under skybox 61359 on 3062,2642, a sand circle a line, the
   penguin's visit, the spin onto the crab and back; stage 60 at the end.
-- **The ceremony** (4543-4888): a second instance whose scene waits for the player at six boxes.
-  After the last Continue: the beach two ticks later, `crab_main` 63 and
-  `quest_lunar_stand_from_face_down` 4191 two after that, the scroll two after that.
+- **The ceremony** (4543-4888): a second instance whose scene waits for the player at six boxes. The
+  player walks to the crabs, to the penguin and on to the couple (4562-4787); the boy crab goes over
+  by in-view teleports (4747-4780) and both crabs blush (4791). After the last Continue: the beach
+  two ticks later, `crab_main` 63 and `quest_lunar_stand_from_face_down` 4191 two after that, the
+  scroll two after that.
 - **Closing the scroll** gives the shell collection and the waking lines. The empty bottle gives
   another to a player without one.
 - **The shell collection** unpacks into seven shells (34591-34597), each with a note and an
@@ -78,8 +80,18 @@ Ticks are 1003242's unless a line says otherwise.
 - The full-inventory Unpack message, and journal wording at the stages the recording never opened it.
 - The north-eastern tree crab's tile.
 
+- A big net the player brings into another dream, or picks up there and carries out, counts as their own.
+- The journal at stage 47 once enough leaders are found: "I should see how the practice is going."
+
 ## Findings
 
+- **open** Three ceremony shots (4579, 4608, 4678) look up steeply enough to show only sky. The
+  recording holds the camera's target, not the picture, so whether live's tilt stops sooner is unknown.
+- **fixed** The ceremony left the player standing still: a held player refused the scene's own steps.
+- **fixed** The crabs vanished late in the ceremony: the WebGL client dropped the NPCs of an instance
+  scene that starts on a map square's corner whenever it rebuilt the scene.
+- **fixed** The dream's mooring point ignored Board; investigating elsewhere while the penguin flew
+  off mixed up two crabs; netting into a full inventory lost the catch.
 - **fixed** The scroll closed with Escape or by walking off gave no shell collection.
 - **fixed** The new recording's hand-in, respawns, drifting flotsam, leader rules, dance pacing,
   ceremony waits, waking and shell collection replace the older approximations.
@@ -87,6 +99,19 @@ Ticks are 1003242's unless a line says otherwise.
 - **fixed** (issue 6916) A crab at practice asked "Start Crab Quest?"; the crab had no instrument.
 
 ## Runs
+
+### 2026-12-22 · agent · claude-opus-5-6
+
+- **Start:** fresh account placed by the bottle with Pandemonium complete, 40 Sailing and 30 Fishing;
+  played through by an agent that had not written the code, following Quest Helper.
+- **Route:** the bottle, seven shells, the flotsam, the instrument, all eleven leaders and the shy
+  crab, the dance and the ceremony, with clips of each scene; then relogs and an offline save.
+- **Result:** no blocker; stages 5-63 as recorded, rewards given once, and all 382 lines are live's or
+  the Wiki's. It found the ceremony, mooring and walk-up faults above. After the fixes the ceremony
+  was replayed from stage 60: the player walks, both crabs stay in view and blush, and the beach,
+  the camera and the panels come back.
+- **Not checked:** the three sky shots against live, music volume and fades by ear, the WebGPU
+  renderer, a mouse click on the destroy box, and a full inventory at the reward (tests cover it).
 
 ### 2026-11-28 · agent · claude-opus-5-5 (issue 6916)
 

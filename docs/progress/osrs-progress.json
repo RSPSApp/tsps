@@ -22277,7 +22277,7 @@
             "Synced with tsps main e811aff0c: Bottle start, shells, instrument, crab investigations, ceremony and rewards are implemented; dream/travel restrictions and the shy-crab scene remain absent.",
             "PR #715 (c51f50ea): reworked against the pinned RSProx and Quest Helper sources; dialogue, stages, rewards, recovery and post-quest checks are aligned.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4037 Crab Quest: play the dream and the ceremony in instances, as live does. #3059 Restrict travel during the Crab Quest dream.",
-            "22 December 2026: aligned with a full revision 243 recording: one-at-a-time shell hand-in, shells that wash up again, drifting flotsam, the leader rules, the dance, a ceremony that waits for the player, the completion scroll, the shell collection's Unpack, Sound and Collapse (Wiki: https://oldschool.runescape.wiki/w/Shell_collection) and the journal. Limits: dying in the dream, unpacking with a full inventory and some journal stages have no recording."
+            "22 December 2026: aligned with a full revision 243 recording: one-at-a-time shell hand-in, shells that wash up again, drifting flotsam, the leader rules, the dance, a ceremony that waits for the player, the completion scroll, the shell collection's Unpack, Sound and Collapse (Wiki: https://oldschool.runescape.wiki/w/Shell_collection) and the journal. Played through by a fresh agent (docs/quests/crab-quest/README.md, PR #8977). Limits: dying in the dream, unpacking with a full inventory and some journal stages have no recording."
           ],
           "taskDetails": [
             {

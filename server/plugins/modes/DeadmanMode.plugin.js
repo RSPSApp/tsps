@@ -25,6 +25,8 @@ module.exports = {
     require("./deadman/Gathering.DeadmanMode")(api);
     require("./deadman/CharmLoot.DeadmanMode")(api);
     require("./deadman/Chest.DeadmanMode")(api);
+    require("./deadman/Rules.DeadmanMode")(api);
+    require("./deadman/Consume.DeadmanMode")(api);
     require("./deadman/Perks.DeadmanMode")(api);
     require("./deadman/Fees.DeadmanMode")(api);
     require("./deadman/Death.DeadmanMode")(api);

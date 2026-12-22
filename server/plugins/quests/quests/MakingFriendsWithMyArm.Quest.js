@@ -86,6 +86,10 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   const PAGE = "Making Friends with My Arm";
   const LARRY_COAST_BOATS = new Set(["peng_boat_rell", "peng_boat_3ops"]);
   const LARRY_COAST_TILE = [2708, 3732];
+  // The boat at Weiss (the same boat as the iceberg's, standing at Weiss) takes anyone back to the pier at Rellekka. Cold War's boat
+  // handler leaves this tile to us; the capture times no fade for it, so the move is as direct as the old Cold War code made it.
+  const WEISS_BOAT_TILE = [2843, 3967];
+  const RELLEKKA_PIER_LOCATION = new Location(2707, 3735, 0);
   // Recordings 1767 and 1768 show all three lines; their selection weights are not known.
   const LARRY_ICEBERG_LINES = [
     "Did I ever tell you about this one time...",
@@ -1153,6 +1157,12 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (!player) return;
+    if (CacheDefinitions.getLocNames().get(objectId) === "peng_boat_ice"
+      && event.location?.x === WEISS_BOAT_TILE[0] && event.location?.y === WEISS_BOAT_TILE[1]) {
+      event.handled = true;
+      player.moveTo(RELLEKKA_PIER_LOCATION);
+      return;
+    }
     if (objectId === WRECKED_BOAT_OBJECT_ID) {
       event.handled = true;
       searchWreck(player);

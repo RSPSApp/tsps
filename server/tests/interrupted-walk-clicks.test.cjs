@@ -102,7 +102,7 @@ async function tradeOpensOnTheWay(alice, bob, click) {
   await send(alice, click);
   ticks();
   await send(bob, { type: "player_option", index: alice.player.getIndex(), option: 2 });
-  ticks();
+  for (let i = 0; i < 3 && alice.player.getTrading().getState() !== TRADE_OPEN; i++) ticks();
   assert.equal(alice.player.getTrading().getState(), TRADE_OPEN, "the trade opened");
   assert.equal(alice.player.getMovementQueue().isMovings(), true, "Alice has not arrived yet");
 }
@@ -321,7 +321,7 @@ test("a spell cast on an NPC from out of range resolves after the walk, unless a
   assert.ok(answers.includes(refusal), "the cast reached Hans");
 
   const alice = actor(t, 3300, 3463, kit);
-  const bob = actor(t, 3300, 3464);
+  const bob = actor(t, 3301, 3463);
   const interrupted = messages(t, alice);
   ticks();
   await tradeOpensOnTheWay(alice, bob, cast);

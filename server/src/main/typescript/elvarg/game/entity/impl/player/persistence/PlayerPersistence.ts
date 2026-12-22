@@ -21,6 +21,13 @@ export interface PlayerSaveRestore {
     pending: boolean;
 }
 
+/** A character whose save was refused for what it holds (not for the disk): their unsaved state, for a recovery file. */
+export interface RefusedSave {
+    key: string;
+    json: string;
+    refusal: string;
+}
+
 export abstract class PlayerPersistence {
     /** The profiles, for the backends in plugins/persistence (which reach core through this class). */
     public static readonly MAIN_PROFILE: PlayerProfile = MAIN_PROFILE;
@@ -34,6 +41,9 @@ export abstract class PlayerPersistence {
     /** Offline writes, counted (offlineWriteMark), and the count at each account name's last one. One server, one count. */
     private static offlineWrites = 0;
     private static readonly lastOfflineWrite = new Map<string, number>();
+
+    /** The plugins are loaded and this backend is the world's: another may have replaced one set before it. */
+    public opened(): void {}
 
     /** The account's save for `profile` (its main character unless asked for another), or null. */
     abstract load(username: string, profile?: PlayerProfile): PlayerSave;
@@ -265,6 +275,26 @@ export abstract class PlayerPersistence {
         }
         if (this.heldSaves?.size) throw new Error("Saves are held: the server is shutting down");
         if (this.requestErrors.size > 0) throw this.requestErrors.values().next().value;
+    }
+
+    /**
+     * For a shutdown: waits as `flush` does, but characters whose own save was refused don't fail it; they are returned,
+     * for `writeRecoveryFiles`. A backend without recovery files fails for them too.
+     */
+    public async refusedAtShutdown(): Promise<RefusedSave[]> {
+        await this.flush();
+        return [];
+    }
+
+    /** Writes a recovery file for each and returns the files; when one can't be written it throws and leaves none. */
+    public writeRecoveryFiles(_refused: RefusedSave[]): string[] {
+        return [];
+    }
+
+    /** Makes the saves still asked for. A backend that keeps its own record of failed saves needs none of these errors. */
+    protected settleRequests(): void {
+        this.saveRequested();
+        this.requestErrors.clear();
     }
 
     /** Whether this backend keeps a history of saves to roll back to. */

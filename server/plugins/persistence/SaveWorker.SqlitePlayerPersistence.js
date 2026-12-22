@@ -2,7 +2,8 @@
  * The SQLite backend's writer, on its own thread (worker_threads) so the game tick never waits on
  * the disk. It owns the only connection that writes: each message is the writes (save row and history
  * copies) of one player, or of several whose items changed hands, validated, then committed in one
- * transaction, so all of it is stored or none, and answered with `{ seq, ok, error? }`. Messages are handled in the order they were sent.
+ * transaction, so all of it is stored or none, and answered with `{ seq, ok, error?, refused? }`:
+ * `refused` when the save itself failed validation, not the disk. Messages are handled in the order they were sent.
  * See SqlitePlayerPersistence.plugin.js and docs/player-saves.md.
  */
 const { isMainThread, parentPort, workerData } = require("worker_threads");
@@ -34,12 +35,14 @@ function createWriter(database, skillCount) {
       updated_at = excluded.updated_at
   `);
   const deleteRow = database.prepare("DELETE FROM player_saves WHERE username = ?");
-  function commit({ savedAt, players }) {
+  function validate({ players }) {
     for (const { username, writes } of players) {
       for (const write of writes) {
         if (write.kind === "row") validateSerializedSave(write.json, username, skillCount);
       }
     }
+  }
+  function commit({ savedAt, players }) {
     database.exec("BEGIN");
     try {
       for (const { username, writes } of players) {
@@ -58,6 +61,11 @@ function createWriter(database, skillCount) {
     }
   }
   return (message) => {
+    try {
+      validate(message);
+    } catch (error) {
+      return { seq: message.seq, ok: false, refused: true, error: error?.message ?? String(error) };
+    }
     try {
       commit(message);
       return { seq: message.seq, ok: true };

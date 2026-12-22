@@ -42,8 +42,9 @@ Content requests a save with `api.emitCustomEvent("persistence:save", { player, 
 `SaveEvents` forwards that request to the backend's `requestSave`. Requests in the same operation
 share one snapshot, taken after the operation completes, including its item, currency and attribute
 changes. The snapshot is captured on the game thread; disk writes remain asynchronous. Shutdown
-drains pending requests and waits for player and punishment writes. A failed snapshot or disk write
-cancels shutdown and logs an error; the operator must fix the failure and retry. Save reasons are combined when
+drains pending requests and waits for player and punishment writes. A failed disk write
+cancels shutdown and logs an error; the operator must fix the failure and retry. A character whose own
+save is refused doesn't: see [recovery files](#recovery-files). Save reasons are combined when
 several events share a snapshot. An ordinary coin purchase or cheap tradeable discard adds no write.
 
 A player who has left the world is not saved again: the `logout` save, made even if a logout step fails, is their last
@@ -102,12 +103,40 @@ While a shutdown runs, the world stands still and everyone is saved once, as the
 - Plugins' `onServerShutdown` hooks run before the save and must finish on the spot: no task or later tick follows.
 - After that save the backend holds any other save of a player (`PlayerPersistence.holdSaves`) until the process ends. A password change is refused; `updateOffline` still works.
 - A second signal or shutdown request is ignored.
-- If a save fails, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`). The systemd unit (`server/deploy/systemd/elvarg-web-server.service`) allows a stop 60 seconds, so it doesn't end the process first; keep any other supervisor's limit above 30 seconds too.
+- If a character's save is refused for what it holds, their unsaved progress goes in a [recovery file](#recovery-files) and the shutdown goes on.
+- If the disk or the writer fails, a recovery file can't be written, or the writes take longer than 30 seconds, the shutdown is cancelled: the world ticks and accepts logins again, and saves asked for meanwhile are written (`resumeSaves`). The systemd unit (`server/deploy/systemd/elvarg-web-server.service`) allows a stop 60 seconds, so it doesn't end the process first; keep any other supervisor's limit above 30 seconds too.
 
 `checkSave(player)` throws when a save of the player as they are now would be refused, and writes nothing.
 A backend's `save` must return at once when `this.holdBack(player, reason)` is true, and `flush()` fails while a held save is missing.
 
 A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
+
+## Recovery files
+
+A save can be refused for what it holds: an item amount that isn't a number, a missing skill level. That character's stored save then stays the previous one. When the server stops with such a character, everyone else is saved and the refused state is written to `data/saves/recovery/<time>-<random>.json` (beside the SQLite database, or beside the JSON backend's `characters` folder). It covers characters who are online and those whose logout save was refused. The log says `COULD NOT BE SAVED`, with the character and the file.
+
+- **The file** is written to a temporary name, flushed, then renamed, and never replaces an earlier one. It has a checksum. It holds what a save holds, the password hash included: it is readable only by the server's user, git ignores it and nothing serves it. Don't share it.
+- **Every way of stopping** does this: Ctrl+C, `::gameUpdate`, the panel, and `systemctl restart` (SIGTERM), as in a deploy. The files are written after the saves, within the same 30 seconds, so systemd's 60 seconds cover them. A shutdown cancelled later removes them again; one that can't be removed is named in the log, to be removed by hand.
+- **At startup** the log names each file not restored yet.
+- **The browser (IndexedDB) backend** has no recovery files: a refused save still cancels its shutdown.
+
+To restore one, from `server/`:
+
+```sh
+systemctl stop rsps-game-server                 # stop the server first, however it runs
+yarn saves:recover                              # the files not restored yet
+yarn saves:recover data/saves/recovery/<file>   # what would change
+yarn saves:recover data/saves/recovery/<file> --apply
+```
+
+- **Do it before the character plays again.** Any save after the file was written, an autosave included, makes the script refuse: they may have used or passed on those items since, and would have them twice. So does an update to their stored save (a delivery while they were away), which a restore would undo. `--force` overrides this; compare the listed items first.
+- **`--repair`** is needed when the state can't be stored as it is, which is usual. The first run lists each change: an invalid item slot is emptied, and an invalid position or skill value comes from the stored save. Give an emptied item back by hand if it was real.
+- **The password and remembered logins** stay the stored ones.
+- **`--apply`** first copies what it replaces: the database to `players-before-recovery-<time>.sqlite`, with the old save in the history as `pre-recovery`, or the JSON file to `recovery/before-recovery-<time>.json.bak`. It then renames the file to `.json.used`, so it can't be restored twice.
+- **It refuses to run under a running server** (`players.sqlite.pid`, or `characters.pid` for the JSON backend).
+- **`--database <path>`** or **`--characters <folder>`** points it at other saves.
+
+A character that isn't restored keeps their previous save. Anything they traded or were given since then is only in the file, so restore it or check with the other player.
 
 ## Plugin attributes
 
@@ -150,7 +179,7 @@ failed writes or queued snapshots can extend it. This is not a guaranteed maximu
 For an intentional restart, use **Stop/Restart in the online local panel** and wait for it to finish.
 Those buttons already ask the backend to save and exit through its local HTTP endpoint, then the
 runner starts it again only after the child exits. They do not use the forced file-watch restart
-path. If saving or flushing fails, shutdown is cancelled: fix the error and retry. A real terminal
+path. If the disk or the writer fails, shutdown is cancelled: fix the error and retry. A real terminal
 Ctrl+C can also reach the shutdown handler; wait for shutdown to finish. Closing a Windows console
 or programmatically killing its process is not equivalent: see [Node's platform-specific signal
 behavior](https://nodejs.org/api/process.html#signal-events).
@@ -191,7 +220,7 @@ The SQLite backend (`plugins/persistence/SqlitePlayerPersistence.plugin.js`, the
 | --- | --- |
 | `username` | As in `player_saves` |
 | `saved_at` | ISO time (UTC) |
-| `reason` | The save's reason, or `pre-rollback` / `rollback` / `character-delete` |
+| `reason` | The save's reason, or `pre-rollback` / `rollback` / `pre-recovery` / `recovery` / `character-delete` |
 | `save_hash` | SHA-1 of the save JSON |
 | `save_gz` | The save JSON, gzipped (about 1.5 KB against 5–6 KB) |
 

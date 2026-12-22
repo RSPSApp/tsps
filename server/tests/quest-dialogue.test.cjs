@@ -83,6 +83,7 @@ function fakePlayer(stage, attributes = {}) {
       isFull: () => false,
       contains: () => false,
       adds: () => true,
+      forceAdd: () => {},
       deleteNumber: () => true,
       addItem: () => true,
     }),
@@ -125,6 +126,7 @@ function loadQuest(name) {
     onNpcDialogueVariant: (h) => handlers.variant.push(h),
     onNpcDialogueCondition: (h) => handlers.condition.push(h),
     onCustomEvent: noop,
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     persistAttribute: (key) => {
       if (!targetStageKey && /^quest\..+\.stage$/.test(String(key))) targetStageKey = key;
     },

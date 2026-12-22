@@ -1,0 +1,550 @@
+"use strict";
+
+/**
+ * Olaf's Quest inside the Brine Rat Cavern: the picture wall, the broken walkway, the rusty gate and
+ * the shipwreck's chest.
+ *
+ * Every id, tile, message and tick below comes from three rsprox recordings:
+ *   OA 5c233a3a07df4e2fa5e7d38ec2bddf4c, OB 262fc23ac5d74db8bb3016c683aefb16 and
+ *   OL 9834b296c050474f88565f5f718f2e42 (https://rsprox.com/recordings/<id>).
+ * "Ours" marks what none of them shows.
+ */
+const PassThroughLoc = require("../../objects/PassThroughLoc");
+
+module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
+  const {
+    CountdownTask,
+    Direction,
+    ForceMovement,
+    GameObject,
+    Item,
+    ItemIdentifiers,
+    Location,
+    MapObjects,
+    NpcIdentifiers,
+    ObjectIdentifiers,
+    TaskManager,
+    TimedObjectReplacementTask,
+  } = api.core;
+  const groundItems = api.getItemOnGroundManager();
+
+  const varbit = (player, id, value) => player.getPacketSender().sendVarbit(id, value | 0);
+  const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+
+  /** Runs `then` in `ticks`; dropped if the player logs out. */
+  const later = (player, ticks, then) => TaskManager.submit(new CountdownTask(player, ticks, then));
+
+  // ---------------------------------------------------------------------------------- walls that open
+
+  /** inviswall: the blank wall left on the tile while the leaf stands open. */
+  const BLANK_WALL_ID = 38848;
+  const OPEN_SOUND = 62;
+  const OPEN_TICKS = 2;
+
+  /**
+   * Swings a wall open, walks the player to the other side and shuts it two ticks later: the picture
+   * wall (OA t2535, OB t11292) and the rusty gate (OB t11795) both do exactly this, without a message.
+   */
+  function walkThrough(player, wall, openId) {
+    const at = wall.getLocation();
+    const here = player.getLocation();
+    const face = wall.getFace() & 3;
+    const [dx, dy] = PassThroughLoc.PAST_EDGE[face];
+    const [x, y, z] = [at.getX(), at.getY(), at.getZ()];
+    const destination = PassThroughLoc.wallDoorDestination(wall, here);
+    const restore = PassThroughLoc.swapLocs(api.core, [[wall.getId(), x, y, z]], [
+      [BLANK_WALL_ID, x, y, z, 0, face],
+      [openId, x + dx, y + dy, z, 0, (face + 1) & 3],
+    ]);
+    scenes.sound(player, OPEN_SOUND);
+    const inLine = (here.getX() - x) * dy === 0 && (here.getY() - y) * dx === 0;
+    PassThroughLoc.walk(api, player, inLine ? [destination] : [[x, y], destination]);
+    // No key: the wall shuts even if the player has logged out.
+    TaskManager.submit(new CountdownTask(null, OPEN_TICKS, restore));
+  }
+
+  // ---------------------------------------------------------------------------------- picture wall
+
+  const PICTURE_WALL_ID = ObjectIdentifiers.PICTURE_WALL; // 23156
+  const PICTURE_WALL_OPEN_ID = 14198;
+  const WALL_INTERFACE_ID = 253;
+  const WALL_ATTRIBUTE = "olafs-quest:wall";
+  const WALL_SOLVED_VARBIT = 3545;
+  const WALL_TEXT =
+    "This 'wall' has some disks set into it showing a picture and some levers. I should try pulling the levers to see what happens.";
+  const WALL_OPENS_TEXT = "Something in the wall goes 'clunk'.";
+  const LEVER_ANIMATION_ID = 6125;
+  const LEVER_SOUND = 2400;
+  /** Script 2524 runs as either puzzle opens, with the window's own number and 0 (OB t11241, t11791). */
+  const OPEN_SCRIPT_ID = 2524;
+  const WALL_OPEN_SCRIPT_ARGS = [1447435, 0];
+
+  /** The four disks in the order live sends their varbits; 4 is upright, and a lever adds one (4 -> 1). */
+  const DISKS = [
+    { key: "right", component: 4, varbit: 3541, initial: 3 },
+    { key: "bottom", component: 7, varbit: 3542, initial: 2 },
+    { key: "left", component: 6, varbit: 3543, initial: 1 },
+    { key: "top", component: 5, varbit: 3544, initial: 2 },
+  ];
+  /** The order live sends their angles. */
+  const DISK_ANGLE_COMPONENTS = [4, 7, 6, 5];
+  const LEVERS = {
+    8: ["left", "right"],
+    9: ["top", "left"],
+    10: ["left", "bottom"],
+    11: ["top", "bottom"],
+  };
+  const CONFIRM_COMPONENT = 12;
+  const WALL_BUTTONS = [8, 9, 10, 11, 12].map((component) => (WALL_INTERFACE_ID << 16) | component);
+
+  const packDisks = (state) => DISKS.reduce((packed, disk, index) => packed | (state[disk.key] << (index * 3)), 0);
+  const WALL_INITIAL = packDisks(Object.fromEntries(DISKS.map((disk) => [disk.key, disk.initial])));
+  /** Players whose lever is still moving. */
+  const pulling = new WeakSet();
+
+  function diskState(player) {
+    const packed = Number(player.getAttribute(WALL_ATTRIBUTE)) || WALL_INITIAL;
+    return Object.fromEntries(DISKS.map((disk, index) => [disk.key, (packed >> (index * 3)) & 7]));
+  }
+
+  function showDisks(player, state) {
+    const sender = player.getPacketSender();
+    for (const disk of DISKS) varbit(player, disk.varbit, state[disk.key]);
+    for (const component of DISK_ANGLE_COMPONENTS) {
+      const value = state[DISKS.find((disk) => disk.component === component).key];
+      sender.sendInterfaceAngle((WALL_INTERFACE_ID << 16) | component, 512, ((4 - value) & 3) * 512, 420);
+    }
+  }
+
+  function openWallPuzzle(player) {
+    showDisks(player, diskState(player));
+    player.getPacketSender()
+      .sendInterfaceScript(OPEN_SCRIPT_ID, WALL_OPEN_SCRIPT_ARGS)
+      .sendInterface(WALL_INTERFACE_ID);
+  }
+
+  function searchPictureWall(event) {
+    const { player, object } = event;
+    if (event.objectId !== PICTURE_WALL_ID || quest().getStage(player) < stages.IN_CAVE) return false;
+    // The text box shows at once, but the solved wall takes a tick more to swing (OA t2533-2535,
+    // OB t11290-11292, 9834b296c050474f88565f5f718f2e42 t736-738).
+    if (bits.has(player, bits.WALL_OPEN)) {
+      scenes.play(player, { 1: () => walkThrough(player, object, PICTURE_WALL_OPEN_ID) });
+    } else scenes.textBox(player, WALL_TEXT, () => openWallPuzzle(player));
+    return true;
+  }
+
+  /** A lever moves for a tick, then the disks turn (OB t11243-11262). */
+  function wallButton(event) {
+    const { player, buttonId } = event;
+    if (event.action !== 1) return;
+    event.handled = true;
+    if (quest().getStage(player) < stages.IN_CAVE || bits.has(player, bits.WALL_OPEN) || pulling.has(player)) return;
+    const sender = player.getPacketSender();
+    const component = buttonId & 0xffff;
+    pulling.add(player);
+    sender.sendInterfaceAnimation(buttonId, LEVER_ANIMATION_ID);
+    scenes.sound(player, LEVER_SOUND);
+    later(player, 1, () => {
+      pulling.delete(player);
+      const state = diskState(player);
+      if (component !== CONFIRM_COMPONENT) {
+        for (const key of LEVERS[component]) state[key] = (state[key] % 4) + 1;
+        player.setAttribute(WALL_ATTRIBUTE, packDisks(state));
+        showDisks(player, state);
+      } else if (DISKS.every((disk) => state[disk.key] === 4)) {
+        bits.set(player, bits.WALL_OPEN);
+        varbit(player, WALL_SOLVED_VARBIT, 1);
+        player.sendMessage(WALL_OPENS_TEXT);
+        later(player, 1, () => {
+          for (const disk of DISKS) varbit(player, disk.varbit, 0);
+          player.setAttribute(WALL_ATTRIBUTE, WALL_INITIAL);
+          sender.closeInterface(WALL_INTERFACE_ID);
+        });
+      }
+      sender.sendInterfaceAnimation(buttonId, -1);
+    });
+  }
+
+  // ---------------------------------------------------------------------------------- walkway
+
+  const WALKWAY_Y = 10168;
+  /** The two broken sections: barrel hotspot, tile, the bit that keeps it mended and its varbit. */
+  const SECTIONS = new Map([
+    [ObjectIdentifiers.WALKWAY, { x: 2722, bit: bits.WALKWAY_1, varbit: 3547, falls: true }], // 23213
+    [ObjectIdentifiers.WALKWAY_2, { x: 2724, bit: bits.WALKWAY_2, varbit: 3548, falls: false }], // 23214
+  ]);
+  const SECTION_TILES = new Set([...SECTIONS.values()].map((section) => section.x));
+  const NO_RUNNING_TEXT = "You can't run on this walkway - it is far, far too slippery.";
+  const BARREL_GROUND_ID = ItemIdentifiers.ROTTEN_BARREL; // 11044
+  const BARREL_ID = ItemIdentifiers.ROTTEN_BARREL_2; // 11045
+  const ROPE_GROUND_ID = ItemIdentifiers.ROPE_6; // 11046
+  const ROPE_ID = ItemIdentifiers.ROPE; // 954
+  const ROPES_NEEDED = 3;
+  const REPAIR_ANIMATION_ID = 827;
+  const REPAIR_SOUND = 3555;
+
+  const FALLS_ATTRIBUTE = "quest.olafs_quest.falls";
+  const FALLS_VARBIT = 3549;
+  /** Ours: OB falls on two of four tries, both at the first section; nothing shows the real odds. */
+  const FALL_CHANCE = 0.5;
+  const MOST_FALLS = 2;
+  const FALL_ANIMATION_ID = 6124;
+  /** ForceMovement's own direction number; live sends the angle, 1024 (OB t11355, t11581). */
+  const FACING_NORTH = 2;
+  const SPLASH_SOUND = 1436;
+  const WASHED_UP = { x: 2729, y: 3749 };
+
+  const falls = (player) => Number(player.getAttribute(FALLS_ATTRIBUTE)) || 0;
+
+  /** Running stops on a broken section (OL t768 shows the first). */
+  function stopRunning({ player, location }) {
+    if (location.getY() !== WALKWAY_Y || !SECTION_TILES.has(location.getX()) || !player.isRunningReturn()) return;
+    player.setRunning(false);
+    player.getPacketSender().sendRunStatus();
+    player.sendMessage(NO_RUNNING_TEXT);
+  }
+
+  /** Off the walkway and out to sea, washing up north of Olaf's camp (OB t11354-11364, t11580-11590). */
+  function fallOff(player) {
+    const wash = () => player.moveTo(new Location(WASHED_UP.x, WASHED_UP.y, 0));
+    player.setAttribute(FALLS_ATTRIBUTE, falls(player) + 1);
+    varbit(player, FALLS_VARBIT, falls(player));
+    let inWater = false;
+    scenes.play(player, {
+      1: () => {
+        player.sendMessage("You slip and fall off the slippery, rotten walkway!");
+        const from = player.getLocation().clone();
+        inWater = true;
+        player.moveTo(new Location(from.getX(), from.getY() + 2, 0));
+        player.setForceMovement(new ForceMovement(from, new Location(0, 2), 0, 20, FACING_NORTH, FALL_ANIMATION_ID));
+      },
+      2: () => {
+        player.setForceMovement(null);
+        scenes.sound(player, SPLASH_SOUND);
+        scenes.fade(player, true);
+      },
+      5: () => {
+        inWater = false;
+        wash();
+      },
+      7: () => scenes.fade(player, false),
+      10: () => {
+        player.sendMessage("You end up washed up on the coast a little north of Olaf Hradson's camp.");
+        scenes.closeFade(player);
+      },
+    }, {
+      cancel: () => {
+        player.setForceMovement(null);
+        scenes.closeFade(player);
+        // Logging out mid-fall must not leave them in the water.
+        const at = player.getLocation();
+        if (inWater && at.getX() === 2721 && at.getY() === WALKWAY_Y + 2) wash();
+      },
+    });
+  }
+
+  /** The ropes lying about turn into ordinary rope when taken; an older save may hold the ground kind. */
+  const heldRopes = (player) =>
+    player.getInventory().getAmount(ROPE_ID) + player.getInventory().getAmount(ROPE_GROUND_ID);
+
+  function takeRopes(player) {
+    const old = Math.min(ROPES_NEEDED, player.getInventory().getAmount(ROPE_GROUND_ID));
+    if (old > 0) player.getInventory().deleteNumber(ROPE_GROUND_ID, old);
+    if (old < ROPES_NEEDED) player.getInventory().deleteNumber(ROPE_ID, ROPES_NEEDED - old);
+  }
+
+  /** A barrel and three ropes on a broken section; nothing is said when it works (OB t11622, OL). */
+  function repairWalkway(player, objectId, barrelId) {
+    const section = SECTIONS.get(objectId);
+    if (quest().getStage(player) < stages.IN_CAVE || scenes.isPlaying(player)) return;
+    if (bits.has(player, section.bit)) {
+      player.sendMessage("This section of the walkway is already repaired."); // ours
+      return;
+    }
+    if (heldRopes(player) < ROPES_NEEDED) {
+      player.sendMessage("You need three ropes to secure the barrel in place."); // ours
+      return;
+    }
+    if (section.falls && player.getLocation().getX() < section.x && falls(player) < MOST_FALLS && Math.random() < FALL_CHANCE) {
+      fallOff(player);
+      return;
+    }
+    scenes.play(player, {
+      0: () => {
+        scenes.animate(player, REPAIR_ANIMATION_ID);
+        scenes.sound(player, REPAIR_SOUND);
+      },
+      1: () => {
+        if (!held(player, barrelId) || heldRopes(player) < ROPES_NEEDED) return;
+        player.getInventory().deleteNumber(barrelId, 1);
+        takeRopes(player);
+        bits.set(player, section.bit);
+        varbit(player, section.varbit, 1);
+      },
+    });
+  }
+
+  const PICKUPS = new Map([
+    [BARREL_GROUND_ID, { itemId: BARREL_ID, text: "You pick up a barrel." }],
+    [ROPE_GROUND_ID, { itemId: ROPE_ID, text: "You pick up some rope." }],
+  ]);
+  const PICKUP_ANIMATION_ID = 827;
+  const PICKUP_SOUND = 2581;
+  const PICKUP_TICKS = 2;
+
+  /** The wreckage's barrels and ropes never run out: each take gives the item and leaves the pile (OB t11329-11335). */
+  function takeWreckage(event) {
+    const { player, groundItem } = event;
+    const pickup = PICKUPS.get(event.groundItemId);
+    if (!pickup || event.handled || groundItem.isStaticSpawn?.() !== true) return;
+    event.handled = true;
+    if (scenes.isPlaying(player)) return;
+    if (player.getInventory().getFreeSlots() <= 0) {
+      player.sendMessage("You do not have enough free space for that.");
+      return;
+    }
+    scenes.play(player, {
+      0: () => {
+        scenes.animate(player, PICKUP_ANIMATION_ID);
+        scenes.sound(player, PICKUP_SOUND);
+      },
+      [PICKUP_TICKS]: () => {
+        player.getInventory().adds(pickup.itemId, 1);
+        player.sendMessage(pickup.text);
+      },
+    });
+  }
+
+  // ---------------------------------------------------------------------------------- rusty gate
+
+  const GATE_ID = ObjectIdentifiers.GATE_163; // 23216
+  const GATE_OPEN_ID = 23217;
+  const GATE_INTERFACE_ID = 252;
+  const GATE_KEY_COMPONENT = 14;
+  const GATE_TEXT = "This gate has several locks, which seem to match with the rusty key's handle.";
+  const GATE_OPEN_SCRIPT_ARGS = [2762262, 0];
+  /** The five keys, 11039-11043; the window shows models 24144-24148 in the same order. */
+  const FIRST_KEY_ID = ItemIdentifiers.KEY_12;
+  const FIRST_KEY_MODEL_ID = 24144;
+  const KEY_IDS = [0, 1, 2, 3, 4].map((offset) => FIRST_KEY_ID + offset);
+  /** Lock component to the key it takes: square, cross, triangle, circle, star. */
+  const LOCKS = new Map([[9, 11040], [10, 11039], [11, 11041], [12, 11042], [13, 11043]]);
+  const GATE_BUTTONS = [...LOCKS.keys()].map((component) => (GATE_INTERFACE_ID << 16) | component);
+  const KEY_DESPAWN_TICKS = 500;
+  /** The gate each player is trying to unlock. */
+  const gateByPlayer = new WeakMap();
+
+  const heldKey = (player) => KEY_IDS.find((itemId) => held(player, itemId)) ?? null;
+
+  function openGate(player, gate, usedKeyId = null) {
+    if (bits.has(player, bits.GATE_OPEN)) {
+      walkThrough(player, gate, GATE_OPEN_ID); // ours: no recording goes back through it
+      return;
+    }
+    const keyId = usedKeyId ?? heldKey(player);
+    if (keyId === null) {
+      player.sendMessage("The gate is locked. One of the skeletons here must carry a key."); // ours
+      return;
+    }
+    scenes.textBox(player, GATE_TEXT, () => {
+      const uid = (GATE_INTERFACE_ID << 16) | GATE_KEY_COMPONENT;
+      gateByPlayer.set(player, { gate, keyId });
+      player.getPacketSender()
+        .sendInterfaceRawModel(uid, FIRST_KEY_MODEL_ID + (keyId - FIRST_KEY_ID))
+        .sendInterfaceAngle(uid, 500, 510, 247)
+        .sendInterfaceScript(OPEN_SCRIPT_ID, GATE_OPEN_SCRIPT_ARGS)
+        .sendInterface(GATE_INTERFACE_ID);
+    });
+  }
+
+  /** The matching lock takes the key and the gate swings open at once, without a word (OB t11794-11797). */
+  function gateButton(event) {
+    const { player, buttonId } = event;
+    if (event.action !== 1) return;
+    event.handled = true;
+    const attempt = gateByPlayer.get(player);
+    if (!attempt || quest().getStage(player) < stages.IN_CAVE || bits.has(player, bits.GATE_OPEN)) return;
+    // Ours: a wrong lock does nothing.
+    if (LOCKS.get(buttonId & 0xffff) !== attempt.keyId || !held(player, attempt.keyId)) return;
+    gateByPlayer.delete(player);
+    player.getInventory().deleteNumber(attempt.keyId, 1);
+    bits.set(player, bits.GATE_OPEN);
+    player.getPacketSender().closeInterface(GATE_INTERFACE_ID);
+    walkThrough(player, attempt.gate, GATE_OPEN_ID);
+  }
+
+  function clickGate(event) {
+    if (event.objectId !== GATE_ID || quest().getStage(event.player) < stages.IN_CAVE) return false;
+    const gate = event.object ?? MapObjects.get(GATE_ID, new Location(2725, WALKWAY_Y, 0), null);
+    if (gate) openGate(event.player, gate);
+    return true;
+  }
+
+  /** The key only its finder can see, gone after five minutes (OB t11740). */
+  function dropKey(player, npc) {
+    if (quest().getStage(player) < stages.IN_CAVE) return;
+    if (bits.has(player, bits.GATE_OPEN) || heldKey(player) !== null) return;
+    const itemId = KEY_IDS[Math.floor(Math.random() * KEY_IDS.length)];
+    groundItems.registerLocation(player, new Item(itemId, 1), npc.getLocation(), player.getPrivateArea(), {
+      goesGlobal: false,
+      despawnDelay: KEY_DESPAWN_TICKS,
+    });
+    api.emitCustomEvent("drops:received", { player, npc, drops: [{ itemId, amount: 1 }] });
+  }
+
+  // ---------------------------------------------------------------------------------- the chest
+
+  const CHEST_ID = ObjectIdentifiers.CHEST_54; // 14197
+  const CHEST_OPEN_ID = ObjectIdentifiers.CHEST_53; // 14196
+  const CHEST_OPEN_TICKS = 9;
+  const CHEST_SOUND = 52;
+  const ULFRIC_ID = NpcIdentifiers.ULFRIC; // 4500
+  const ULFRIC_RISING_ID = NpcIdentifiers.ULFRIC_2; // 4505
+  const ULFRIC_TILE = { x: 2744, y: 10161, z: 0 };
+  const ULFRIC_SOUND = 3556;
+  const PARCHMENT_ID = ItemIdentifiers.PARCHMENT_2; // 11036
+  const ULFRIC_KILLED_VARBIT = 3539;
+  const TREASURE_VARBIT = 3540;
+  const ulfricByPlayer = new Map();
+
+  /** The rising spirit faces south (OL t829, OB t11842), the captain north-west (OL t834). */
+  function spawnUlfric(player, id, face) {
+    return api.spawnNpc({ id, ...ULFRIC_TILE, face: face.getId(), wanderRadius: 0, owner: player, ownerOnly: true });
+  }
+
+  function removeUlfric(player) {
+    const npc = ulfricByPlayer.get(player);
+    ulfricByPlayer.delete(player);
+    if (npc) api.removeNpc(npc);
+  }
+
+  /** The captain rises beside the chest, speaks and attacks (OA t2713-2722, OB t11842, OL t829). */
+  function wakeUlfric(player) {
+    const sender = player.getPacketSender();
+    scenes.play(player, {
+      2: () => {
+        player.sendMessage("You open the chest and the vengeful spirit of a fremennik captain appears!");
+        sender.sendCameraMoveTo(2740, 10163, 300, { rate: 232, rate2: 0 });
+        sender.sendCameraLookAt(2744, 10161, 10, { rate: 232, rate2: 0 });
+        scenes.sound(player, ULFRIC_SOUND);
+        const rising = spawnUlfric(player, ULFRIC_RISING_ID, Direction.SOUTH);
+        rising?.setUntargetable?.(true);
+        ulfricByPlayer.set(player, rising);
+      },
+      7: () => {
+        removeUlfric(player);
+        const ulfric = spawnUlfric(player, ULFRIC_ID, Direction.NORTH_WEST);
+        if (ulfric) {
+          ulfricByPlayer.set(player, ulfric);
+          ulfric.forceChat("Slay... Outlander... Intruder!");
+          sender.clearHintArrow().sendEntityHint(ulfric);
+        }
+        sender.sendCameraReset();
+      },
+      8: () => ulfricByPlayer.get(player)?.getCombat().attack(player),
+    }, {
+      cancel: () => {
+        removeUlfric(player);
+        sender.sendCameraReset();
+        sender.clearHintArrow();
+      },
+    });
+  }
+
+  function claimTreasure(player) {
+    player.sendMessage("You find a note in the chest...");
+    if (!bits.owns(player, PARCHMENT_ID)) player.getInventory().forceAdd(player, new Item(PARCHMENT_ID, 1));
+    scenes.play(player, {
+      2: () => {
+        player.sendMessage("...and a huge heap of treasure!");
+        varbit(player, TREASURE_VARBIT, 1);
+        quest().complete(player);
+      },
+    });
+  }
+
+  function openChest(event) {
+    const { player, object } = event;
+    if (event.objectId !== CHEST_ID || !object) return false;
+    if (quest().getStage(player) < stages.IN_CAVE || quest().isComplete(player)) return false;
+    event.handled = true;
+    const killed = bits.has(player, bits.ULFRIC_KILLED);
+    if (!killed && ulfricByPlayer.get(player)?.isRegistered?.() === true) {
+      player.sendMessage("Ulfric guards the chest!"); // ours
+      return true;
+    }
+    const open = new GameObject(CHEST_OPEN_ID, object.getLocation(), object.getType(), object.getFace(), object.getPrivateArea());
+    TaskManager.submit(new TimedObjectReplacementTask(object, open, CHEST_OPEN_TICKS, true));
+    scenes.sound(player, CHEST_SOUND);
+    if (killed) claimTreasure(player);
+    else wakeUlfric(player);
+    return true;
+  }
+
+  function ulfricDied(npc) {
+    const owner = npc.getOwner?.();
+    if (!owner) return;
+    ulfricByPlayer.delete(owner);
+    bits.set(owner, bits.ULFRIC_KILLED);
+    varbit(owner, ULFRIC_KILLED_VARBIT, 1);
+    owner.getPacketSender().clearHintArrow();
+  }
+
+  // ---------------------------------------------------------------------------------- wiring
+
+  function itemOnObject(event, objectId) {
+    const { player, itemId } = event;
+    if (quest().getStage(player) < stages.IN_CAVE) return;
+    if (objectId === GATE_ID && KEY_IDS.includes(itemId)) {
+      event.handled = true;
+      const gate = event.object ?? MapObjects.get(GATE_ID, new Location(2725, WALKWAY_Y, 0), null);
+      if (gate) openGate(player, gate, itemId);
+    } else if (SECTIONS.has(objectId) && (itemId === BARREL_ID || itemId === BARREL_GROUND_ID)) {
+      event.handled = true;
+      repairWalkway(player, objectId, itemId);
+    }
+  }
+
+  function syncVarbits(player) {
+    if (quest().isComplete(player)) varbit(player, TREASURE_VARBIT, 1);
+    if (bits.has(player, bits.ULFRIC_KILLED)) varbit(player, ULFRIC_KILLED_VARBIT, 1);
+    if (bits.has(player, bits.WALL_OPEN)) varbit(player, WALL_SOLVED_VARBIT, 1);
+    else if ((Number(player.getAttribute(WALL_ATTRIBUTE)) || WALL_INITIAL) !== WALL_INITIAL) {
+      const state = diskState(player);
+      for (const disk of DISKS) varbit(player, disk.varbit, state[disk.key]);
+    }
+    for (const section of SECTIONS.values()) {
+      if (bits.has(player, section.bit)) varbit(player, section.varbit, 1);
+    }
+    if (falls(player) > 0) varbit(player, FALLS_VARBIT, falls(player));
+  }
+
+  /** The quest was set back to its start. */
+  function reset(player) {
+    player.setAttribute(WALL_ATTRIBUTE, WALL_INITIAL);
+    if (falls(player) > 0) player.setAttribute(FALLS_ATTRIBUTE, 0);
+  }
+
+  api.persistAttribute(WALL_ATTRIBUTE, WALL_INITIAL);
+  api.persistAttribute(FALLS_ATTRIBUTE);
+  api.onObjectInteraction("Picture wall", { Search: searchPictureWall });
+  api.onObjectInteraction("Gate", { Open: clickGate });
+  api.onObjectInteraction("Chest", { Open: openChest });
+  api.onCustomEvent("door:toggle", (request) => {
+    if (!request.handled && clickGate(request)) request.handled = true;
+  });
+  api.onInterfaceActionButton(WALL_BUTTONS, wallButton);
+  api.onInterfaceActionButton(GATE_BUTTONS, gateButton);
+  api.onPlayerLocationChange(stopRunning);
+  api.onGroundItemPickup(takeWreckage);
+  api.onNpcDeath(({ npc, npcId, killer }) => {
+    if (npcId === ULFRIC_ID) ulfricDied(npc);
+    // The nine Fremennik skeletons, 4491-4499.
+    else if (npcId >= NpcIdentifiers.SKELETON_FREMENNIK && npcId <= NpcIdentifiers.SKELETON_FREMENNIK_9 && killer?.isPlayer?.() === true) {
+      dropKey(killer, npc);
+    }
+  });
+
+  return { ULFRIC_ID, itemOnObject, syncVarbits, reset, logout: removeUlfric };
+};

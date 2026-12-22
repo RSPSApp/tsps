@@ -1393,8 +1393,6 @@
   {"id":11046,"location":{"x":2718,"y":10163,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
   {"id":1984,"location":{"x":2535,"y":3333,"z":0},"amt":1,"respawn":100,"members":true,"description":"West Ardougne"},
   {"id":1984,"location":{"x":2549,"y":3332,"z":0},"amt":1,"respawn":100,"members":true,"description":"West Ardougne"},
-  {"id":11045,"location":{"x":2710,"y":10157,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
-  {"id":11045,"location":{"x":2711,"y":10157,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
   {"id":11044,"location":{"x":2710,"y":10157,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
   {"id":11044,"location":{"x":2711,"y":10157,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
   {"id":2959,"location":{"x":3752,"y":3297,"z":1},"amt":1,"respawn":0,"description":"Slepe"},

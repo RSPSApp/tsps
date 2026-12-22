@@ -1611,7 +1611,8 @@ icon, Zulrah's magic fang, the four Desert Treasure II vestiges) and Doom of Mok
 descent then asks nothing: the warning is for the delve's own uniques), and
 the rollers that emit `drops:rolled { player, source, drops }` (the Theatre of Blood's avernic hilt,
 the Chambers of Xeric's kodai insignia, the Colosseum's echo crystal, the brimstone chest's broken
-hasta, a Frozen Cache's ancient icon). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
+hasta, a Frozen Cache's ancient icon,
+and, in Raging Echoes only, the Volcanic Mine ore pack's broken dragon pickaxe, which comes repaired). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
 crystals give one pair of echo boots). Boosted drops still match the parts' names, as they roll.
 
 Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved between clues (the trail

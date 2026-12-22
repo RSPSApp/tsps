@@ -56,6 +56,10 @@ function goUp(event) {
  */
 function enterArena(player, { echoToken = null, asked = false } = {}) {
   if (Run.runOf(player)) return;
+  // `colosseum:enter` { player, refused }: asked on the warning's "Yes" too (Deadman: the skulled).
+  const request = { player, refused: false };
+  Shared.api().emitCustomEvent("colosseum:enter", request);
+  if (request.refused) return;
   if (!echoToken && !asked) {
     const entry = { player, boss: "sol-heredit", enter: () => enterArena(player, { asked: true }), handled: false };
     Shared.api().emitCustomEvent("echo-boss:entry", entry);

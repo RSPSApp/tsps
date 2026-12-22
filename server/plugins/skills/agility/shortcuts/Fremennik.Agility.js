@@ -98,10 +98,27 @@ module.exports = {
     };
   },
 
-  /** Neitiznot: the rope bridges, `length` tiles to the far side. */
-  neitiznotRopeBridge: ({ length }) => ({
-    steps: ({ pos, obj }) => [{ walk: [[pos.x, pos.y + (pos.y > obj.y ? -length : length)]] }],
-  }),
+  /**
+   * Neitiznot's rope bridges, from the tile beside the clicked end to the one past the other end: three tiles a tick
+   * apart, two pairs of tiles over the middle (still at a walk) and two more tiles, then the player faces along the bridge.
+   * Capture 3026 (rev 231), four crossings northwards; the way south is the same steps.
+   */
+  neitiznotRopeBridge: () => {
+    const northwards = ({ pos, obj }) => pos.y <= obj.y;
+    const step = (context) => (northwards(context) ? 1 : -1);
+    return {
+      route: (context) => [context.obj.x, context.obj.y - step(context), context.obj.z],
+      steps: (context) => {
+        const tile = (n) => [context.obj.x, context.obj.y + n * step(context)];
+        return [
+          { walk: [tile(0), tile(1), tile(2)], traversalType: 1 },
+          { walk: [tile(4), tile(6)], tilesPerTick: 2, traversalType: 1 },
+          { walk: [tile(7), tile(8)], traversalType: 1 },
+          { faceDir: northwards(context) ? "north" : "south" },
+        ];
+      },
+    };
+  },
 
   /**
    * One pair of the Lighthouse basalt rocks: the player jumps from the end of `pair` nearest them to

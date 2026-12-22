@@ -465,6 +465,7 @@ test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2
     const farBystander = makeActor(3058, 2850);
 
     const cannoneerGraphics = [];
+    const cannoneerAnims = [];
     const areaSounds = [];
     const cannonAt = { getX: () => 3054, getY: () => 2851 };
     const crateAt = { getX: () => 3056, getY: () => 2850 };
@@ -472,7 +473,7 @@ test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2
       data: { cannon: 41240, tile: [3056, 2850] },
       npc: { getLocation: () => crateAt },
       cannonLoc: { getLocation: () => cannonAt },
-      cannoneer: { performGraphic: (graphic) => cannoneerGraphics.push(graphic) },
+      cannoneer: { performGraphic: (graphic) => cannoneerGraphics.push(graphic), performAnimation: (animation) => cannoneerAnims.push(animation.id) },
       stunTask: null,
     };
     const fight = Object.create(Fight.prototype);
@@ -507,6 +508,7 @@ test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2
     assert.deepEqual(farBystander.msgs, []);
     assert.deepEqual(diagonalIdle.msgs, ["The surge of lightning arcs from the cannon into you..."]);
     assert.deepEqual(areaSounds, [[Shared.SOUND.TORRENT_IMPACT, cannonAt, 6]]);
+    assert.deepEqual(cannoneerAnims, [Shared.ANIM.KNOCKDOWN], "the cannoneer is knocked down on the impact tick (7211)");
     assert.deepEqual(loaderAnims, [-1, Shared.ANIM.ELECTRIC_SHOCK], "loading stops (-1), then electric shock 3170 on tick +0");
     assert.deepEqual(loaderGfxs, [[Shared.GFX.ELECTRIC_SHOCK, 0]]);
     assert.deepEqual(diagonalIdle.anims, [Shared.ANIM.ELECTRIC_SHOCK]);

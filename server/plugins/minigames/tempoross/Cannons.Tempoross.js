@@ -127,6 +127,8 @@ class Cannons {
     crate.cannonLoc = this.cove.replaceLoc(crate.cannonLoc, crate.data.cannon + 4);
     const impactAt = crate.cannonLoc?.getLocation?.();
     if (impactAt) this.cove.areaSound?.(SOUND.TORRENT_IMPACT, impactAt, TORRENT_IMPACT_SOUND_RANGE);
+    // The cannoneer is knocked down on the impact tick (human_knockdown_loop 7211; rsprox 241/911514 and others).
+    if (crate.cannoneer) Shared.animate(crate.cannoneer, ANIM.KNOCKDOWN);
     crate.stunTask?.stop();
     let offset = 0;
     crate.stunTask = Shared.repeat(this.fight, 1, () => {

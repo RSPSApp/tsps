@@ -3,7 +3,7 @@
 /**
  * Clue scrolls (Wiki: Accumulation charm, "Clue scroll drop rates ... are tripled"; Stockpiling charm, "Clue scroll
  * drops become stackable as scroll boxes. (The player can continue to acquire scroll boxes in excess of the standard
- * clue scroll cap.)"). Accumulation triples what a kill's tertiary clue entries, an impling jar's clue, and a clue
+ * clue scroll cap.)"). Accumulation triples what a kill's tertiary clue entries, an impling jar's clue, and a clue geode,
  * nest or bottle come to; Stockpiling answers `treasure-trails:scroll-boxes` with boxes and no cap.
  */
 const Common = require("./Common.DeadmanMode");

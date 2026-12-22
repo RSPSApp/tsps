@@ -72,3 +72,10 @@ test("no charm, or not a Deadman character, changes nothing", (t) => {
     assert.deepEqual(Object.values(emit("treasure-trails:scroll-boxes", { player: p, unlocked: false, capacity: null })).slice(1), [false, null]);
   }
 });
+
+test("sources that pick the clue's form themselves give a box with Stockpiling, quest or not", (t) => {
+  const C = require("../plugins/skills/hunter/Context.Hunter");
+  const I = core.ItemIdentifiers;
+  assert.equal(C.clueItem(character(t, [STOCKPILING]), I.CLUE_SCROLL_HARD_), I.SCROLL_BOX_HARD_);
+  assert.equal(C.clueItem(character(t), I.CLUE_SCROLL_HARD_), I.CLUE_SCROLL_HARD_);
+});

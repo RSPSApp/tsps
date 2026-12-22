@@ -196,4 +196,6 @@ Iteration: permanent Deadman (world 345). With the charm held, a shortcut skips 
 
 ## Charms: clue scrolls (`deadman/Clues.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). Wiki: Accumulation charm (clue scroll drop rates tripled: kill tertiary rolls, impling jars, clue nests and bottles) and Stockpiling charm (clue drops become stackable scroll boxes past the clue cap).
+Iteration: permanent Deadman (world 345). Wiki: Accumulation charm (clue scroll drop rates tripled: kill tertiary rolls, impling jars, clue geodes, nests and bottles) and Stockpiling charm (clue drops become stackable scroll boxes past the clue cap).
+
+Not built, so at the normal rate (the choice of sources is ours): pickpocketing, salvaging, the Agility dispenser, thieving chests (Rogues', picklocked, Dorgesh-Kaan, soul), Barrows, the Gauntlet, Doom of Mokhaiotl, raids and the Barbarian Assault gamble. Also not built (Wiki: Stockpiling charm, without the charm): picking a box stack back up reduced by one, and direct sources giving boxes past the cap.

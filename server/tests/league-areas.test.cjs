@@ -246,6 +246,20 @@ test("a Demonic Pacts character whose diary tasks were already done is not re-se
   assert.equal(old.getAttribute("fremennik-diary:tiara-stage"), 2);
 });
 
+test("Demonic Pacts completes Thurgo's pie, the rum and the aether runes with their areas, at login too (Wiki, 23 April 2026)", () => {
+  worldLeague = 6;
+  const old = character("pactstasks", "league", { login: false });
+  old.setAttribute("league:areas", [3, 5, 20]);
+  old.setAttribute("league:area-content", [3, 5, 20]);
+  hooks.onPlayerLogin({ player: old, username: "pactstasks", isNewAccount: false, profile: "league" });
+  worldLeague = 4;
+  const done = emitted.filter(([name, payload]) => name === "league:complete-task" && payload.player === old).map(([, payload]) => payload.id);
+  assert.deepEqual(done.sort(), ["craft-100-aether-runes", "give-thurgo-a-redberry-pie", "smuggle-some-rum"]);
+  const tasks = require("../plugins/modes/data/league-tasks.json").leagues["6"].tasks.map((task) => task.id);
+  for (const id of done) assert.ok(tasks.includes(id), id);
+  assert.ok(require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["5"].some(([, , task]) => task === "use-an-ectophial-to-return-to-port-phasmatys"));
+});
+
 test("Raging Echoes completes its starting area's quests with the area (Wiki, Areas)", () => {
   worldLeague = 5;
   const league = character("echoesquests");

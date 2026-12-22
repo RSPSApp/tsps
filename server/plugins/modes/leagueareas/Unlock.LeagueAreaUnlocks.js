@@ -57,11 +57,13 @@ function listOf(player, key) {
 const contentGiven = (player) => listOf(player, CONTENT_ATTRIBUTE);
 
 /**
- * What a league completes with an area (Demonic Pacts): its diary tasks (`diary:task`), its Combat
+ * What a league completes with an area (Demonic Pacts): its league tasks (`league:complete-task`), its diary tasks (`diary:task`), its Combat
  * Achievements (`combat-achievements:complete`) and its quests (LeagueMode's `league:complete-quests`).
  */
 function completeAreaContent(player, type, areaId) {
   const rules = Common.league(type);
+  // League tasks first: completing one twice does nothing, so an area unlocked before the league named them is caught up.
+  for (const id of rules?.tasks?.[areaId] ?? []) Common.api.emitCustomEvent("league:complete-task", { player, id });
   if (!rules?.quests && !rules?.diaryTasks && !rules?.combatAchievements) return;
   const diaries = listOf(player, DIARIES_ATTRIBUTE);
   if (rules?.diaryTasks?.[areaId] && !diaries.includes(areaId)) {

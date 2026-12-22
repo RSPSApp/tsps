@@ -638,7 +638,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `RoamScript` | RoamScript | bots | yes | Bot script: hang around a place, walking about it now and then. |
 | `StressTestScript` | StressTestScript | bots | yes | Bot script: bots that load-test player updates. |
 | `WalkToScript` | WalkToScript | bots | yes | Bot script that walks a bot to a tile. |
-| `AnimationOverrides` | AnimationOverrides | combat | yes | The Trailblazer Reloaded scrolls' death, Vengeance and alchemy animation overrides, and their animation picker. |
+| `AnimationOverrides` | AnimationOverrides | combat | yes | The league reward scrolls' death, Vengeance, alchemy and Astral Contact animation overrides, and their animation picker. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |
 | `Bleed` | Bleed | combat | yes | Bleed on players: Vardorvis's and the Emissary Enforcer's bleeding and its cures. (members only) |

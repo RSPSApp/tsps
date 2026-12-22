@@ -69,6 +69,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
     ActionDialogue,
     CacheDefinitions,
     DialogueChainBuilder,
+    Item,
     ItemIdentifiers,
     Location,
     NpcDialogue,
@@ -848,7 +849,7 @@ module.exports = function registerMakingFriendsWithMyArmQuest(api) {
       if (stepId === ACTION_APOTHECARY_BREW_DUPLICATE) event.handled = true;
       if (!potionObtained(player)) {
         setPotionObtained(player, true);
-        give(player, REDUCED_CADAVA_POTION_ITEM_ID);
+        if (!held(player, REDUCED_CADAVA_POTION_ITEM_ID)) player.getInventory().forceAdd(player, new Item(REDUCED_CADAVA_POTION_ITEM_ID, 1));
         advanceTo(player, coffinBuilt(player) ? STAGE_WOM_READY : STAGE_POTION);
       }
       return;

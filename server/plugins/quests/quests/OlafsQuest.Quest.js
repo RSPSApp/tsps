@@ -497,7 +497,7 @@ module.exports = function registerOlafsQuestQuest(api) {
         player.getInventory().adds(CRUDER_CARVING_ITEM_ID, 1);
       }
     } else if (stage === STAGE_PLANKS_GIVEN && !owned(player, DAMP_PLANKS_ITEM_ID)) {
-      player.getInventory().adds(DAMP_PLANKS_ITEM_ID, 1);
+      player.getInventory().forceAdd(player, new Item(DAMP_PLANKS_ITEM_ID, 1)); // under the player if the bag is full
     }
   }
 
@@ -735,7 +735,7 @@ module.exports = function registerOlafsQuestQuest(api) {
       if (quest.getStage(player) >= STAGE_PLANKS_GIVEN || quest.getStage(player) < STAGE_PRESENTS_DELIVERED) {
         return;
       }
-      player.getInventory().adds(DAMP_PLANKS_ITEM_ID, 1);
+      player.getInventory().forceAdd(player, new Item(DAMP_PLANKS_ITEM_ID, 1)); // under the player if the bag is full
       sendVarbit(player, OLAF_FIRE_VARBIT, 1); // The campfire burns down to embers.
       quest.setStage(player, STAGE_PLANKS_GIVEN);
       return;

@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const { after, before, test } = require('node:test');
 const h = require('./shilo-village-harness.cjs');
+const { encodePlaySong } = require('../dist/net/protocol/ClientProtocol');
 
 const KET_RAK = 10626;
 const EXIT = 30283;
@@ -10,6 +11,9 @@ const MENU_ROWS = (187 << 16) | 3;
 const OVERLAY = (161 << 16) | 1;
 const LANDING = [2271, 5344];
 const OUTSIDE = [2544, 5111];
+const MENU = 187;
+const [AREA, SHUFFLE, SINGLE] = [0, 1, 2];
+const [SILENCE, INFERNO, MOR_UL_REK] = [147, 500, 502];
 let Challenge, busy, minimap, inInferno;
 
 before(async () => {
@@ -21,7 +25,8 @@ before(async () => {
 });
 after(() => h.teardown());
 
-const sent = (f, id) => f.calls.filter((c) => c.name === 'sendVarbit' && c.args[0] === id).map((c) => [c.tick - f.pick, c.args[1]]);
+/** Every varbit sent, those from inside another send (a menu closing) too: the harness's own list leaves them out. */
+const sent = (f, id) => f.varbits.filter((c) => c.id === id).map((c) => [c.tick - f.pick, c.value]);
 /** The values alone, a repeat counted once: other plugins send busy and the minimap again on a logout. */
 const changes = (f, id) => sent(f, id).map(([, value]) => value).filter((value, i, all) => value !== all[i - 1]);
 const overlay = (f) => f.calls.filter((c) => /^(send|close)SubInterface$/.test(c.name) && c.args[0] === OVERLAY)
@@ -29,23 +34,52 @@ const overlay = (f) => f.calls.filter((c) => /^(send|close)SubInterface$/.test(c
 const click = (f, option) => f.connection.dispatch([{ type: 'object_option', id: EXIT, x: 2269, y: 5325, clickType: option }]);
 const to = (f, tick) => { while (f.tick - f.pick < tick) h.tick(f); };
 
-/** His Challenge option, then the First Challenge on the menu: `f.pick` is that click's tick. */
-async function enter(t, { clicks = 1, items = [] } = {}) {
+/** His Challenge option, to the menu: `f.pick` is the tick it opened, until a pick (`enter`) makes it that click's. */
+async function openMenu(t, { items = [], mode = AREA, precise = false } = {}) {
   const f = h.actor(t, { items, at: [...OUTSIDE, 0], attributes: { 'tzhaar-ket-rak:met': true } });
   const sender = f.player.getPacketSender();
   // As his login hook sends it from the attribute: it turns him into the form with the Challenge option.
   sender.sendVarbit(h.core.CacheDefinitions.getVarbitId('jad_challenge_master_met'), 1);
   const close = sender.closeSubInterface.bind(sender);
   sender.closeSubInterface = (uid, ...rest) => { f.calls.push({ tick: f.tick, name: 'closeSubInterface', args: [uid] }); return close(uid, ...rest); };
-  const npc = h.spawn(f, KET_RAK, [2545, 5110, 0]);
+  if (precise) sender.sendVarbit(h.core.CacheDefinitions.getVarbitId('option_precise_timing'), 1);
+  if (mode !== AREA) f.player.setAudioSetting(h.core.Music.MODE_VARP, mode);
+  f.varbits = [];
+  const varbit = sender.sendVarbit.bind(sender);
+  sender.sendVarbit = (id, value) => { f.varbits.push({ tick: f.tick, id, value }); return varbit(id, value); };
+  f.hidden = [];
+  const display = sender.sendInterfaceDisplayState.bind(sender);
+  sender.sendInterfaceDisplayState = (uid, hide) => { if (uid === ((303 << 16) | 5)) f.hidden.push([f.tick, hide]); return display(uid, hide); };
+  // Songs as the client is sent them: [tick, track, fade out delay and speed, fade in delay and speed].
+  f.songs = [];
+  const session = f.player.getSession();
+  const send = session.sendClientPacket.bind(session);
+  const opcode = encodePlaySong(0)[0];
+  session.sendClientPacket = (packet) => {
+    if (packet[0] === opcode) f.songs.push([f.tick, ...[10, 8, 6, 4, 2].map((back) => packet.readUInt16BE(packet.length - back))]);
+    return send(packet);
+  };
+  const npc = f.ketRak = h.spawn(f, KET_RAK, [2545, 5110, 0]);
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   await f.connection.dispatch([{ type: 'npc_option', index: npc.getIndex(), clickType: 3 }]);
-  for (let i = 0; i < 10 && f.player.getInterfaceId() !== 187; i++) h.tick(f);
-  assert.equal(f.player.getInterfaceId(), 187, `his menu (busy ${f.player.busy()}, at ${h.at(f)}, his options ${npc.getCurrentDefinition(f.player).getActions()})`);
-  f.calls.length = 0;
+  for (let i = 0; i < 10 && f.player.getInterfaceId() !== MENU; i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), MENU, `his menu (busy ${f.player.busy()}, at ${h.at(f)}, his options ${npc.getCurrentDefinition(f.player).getActions()})`);
+  f.pick = f.tick;
+  return f;
+}
+
+const pickRow = (f, childIndex) => f.connection.dispatch([{ type: 'dialogue_continue', widgetId: MENU_ROWS, childIndex }]);
+const walk = (f, x = 2271, y = 5335) => f.connection.dispatch([{ type: 'move', worldX: x, worldY: y, modifierFlags: 0 }]);
+/** The tick the player is back outside. */
+const outsideAt = (f) => sent(f, inInferno).at(-1)[0];
+const songs = (f) => f.songs.map(([tick, ...song]) => [tick - f.pick, ...song]);
+
+async function enter(t, { clicks = 1, ...options } = {}) {
+  const f = await openMenu(t, options);
+  f.calls.length = f.varbits.length = 0;
   // Clicks are taken on the next tick.
   f.pick = f.tick + 1;
-  for (let i = 0; i < clicks; i++) await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: MENU_ROWS, childIndex: 0 }]);
+  for (let i = 0; i < clicks; i++) await pickRow(f, 0);
   h.tick(f);
   assert.equal(Challenge.challengeOf(f.player)?.number, 1);
   return f;
@@ -130,3 +164,149 @@ for (const [how, leave] of INTERRUPTS) for (const when of [2, 4, 9]) {
     assert.deepEqual(h.at(f), OUTSIDE);
   });
 }
+
+for (const [clicked, first] of [[[12], null], [[13], null], [[14], 14], [[12, 13], null], [[13, 15], 15]]) {
+  test(`walk clicks on ${clicked.join(' and ')}: ${first ? `the first step comes on ${first}` : 'dropped'}`, async (t) => {
+    const f = await enter(t);
+    let moved = null;
+    while (f.tick - f.pick < 18) {
+      if (clicked.includes(f.tick + 1 - f.pick)) await walk(f);
+      h.tick(f);
+      if (moved === null && f.tick - f.pick > 3 && String(h.at(f)) !== String(LANDING)) moved = f.tick - f.pick;
+    }
+    assert.equal(moved, first);
+    Challenge.end(f.player);
+  });
+}
+
+test('busy comes on the tick after the menu opens, and off as it closes without a pick', async (t) => {
+  const f = await openMenu(t);
+  assert.deepEqual(sent(f, busy), []);
+  h.ticks(f, 3);
+  assert.deepEqual(sent(f, busy), [[1, 1]]);
+  await f.connection.dispatch([{ type: 'interface_close' }]);
+  h.ticks(f, 3);
+  assert.notEqual(f.player.getInterfaceId(), MENU);
+  assert.deepEqual(sent(f, busy).map(([, value]) => value), [1, 0]);
+  assert.equal(Challenge.challengeOf(f.player), null);
+});
+
+test('closed again on the tick it opened, the menu never makes the player busy', async (t) => {
+  const f = await openMenu(t);
+  await f.connection.dispatch([{ type: 'interface_close' }]);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 3);
+  assert.deepEqual(sent(f, busy), []);
+});
+
+for (const [how, act] of [
+  ['(Cancel)', (f) => pickRow(f, 6)],
+  ['a challenge still locked', (f) => pickRow(f, 1)],
+  ['walking off', (f) => walk(f, 2541, 5111)],
+]) {
+  test(`${how} with the menu open ends busy`, async (t) => {
+    const f = await openMenu(t);
+    h.ticks(f, 2);
+    await act(f);
+    h.ticks(f, 3);
+    assert.deepEqual(sent(f, busy).map(([, value]) => value), [1, 0]);
+    assert.equal(Challenge.challengeOf(f.player), null);
+  });
+}
+
+test('a pick keeps busy on from the menu to 13 ticks after it', async (t) => {
+  const f = await openMenu(t);
+  h.ticks(f, 2);
+  f.pick = f.tick + 1;
+  await pickRow(f, 0);
+  to(f, 20);
+  assert.deepEqual(sent(f, busy), [[-2, 1], [13, 0]]);
+  Challenge.end(f.player);
+});
+
+test('the scoreboard clicked with the menu open: the menu ends busy, the board starts it again', async (t) => {
+  const f = await openMenu(t);
+  h.ticks(f, 2);
+  const Scoreboard = require('../plugins/minigames/tzhaarketrak/Scoreboard.TzHaarKetRak');
+  const id = h.core.CacheDefinitions.getLocId(Scoreboard.SCOREBOARD_LOC);
+  const board = [...h.core.MapObjects.mapObjects.values()].flat().find((object) => object.getId() === id).getLocation();
+  await f.connection.dispatch([{ type: 'object_option', id, x: board.getX(), y: board.getY(), clickType: 1 }]);
+  for (let i = 0; i < 20 && f.player.getInterfaceId() !== h.core.CacheDefinitions.getInterfaceId(Scoreboard.INTERFACE_NAME); i++) h.tick(f);
+  assert.equal(f.player.getInterfaceId(), h.core.CacheDefinitions.getInterfaceId(Scoreboard.INTERFACE_NAME));
+  assert.deepEqual(sent(f, busy).map(([, value]) => value), [1, 0, 1]);
+});
+
+test('in Shuffle mode, the recorded one: silence at the pick, the Inferno track at 17, the city track outside', async (t) => {
+  const f = await enter(t, { mode: SHUFFLE });
+  f.songs = f.songs.filter(([tick]) => tick >= f.pick);
+  to(f, 13);
+  await click(f, 2);
+  for (let i = 0; i < 30 && Challenge.challengeOf(f.player); i++) h.tick(f);
+  h.ticks(f, 10);
+  assert.deepEqual(songs(f), [[0, SILENCE, 0, 50, 0, 0], [17, INFERNO, 0, 0, 0, 0], [outsideAt(f), MOR_UL_REK, 0, 60, 60, 0]]);
+  assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
+});
+
+test('in Shuffle mode, out during the silence: the city track, and the area music no longer held', async (t) => {
+  const f = await enter(t, { mode: SHUFFLE });
+  to(f, 9);
+  h.PM.emitCustomEvent('escape-crystal:escape', { player: f.player, handled: false });
+  h.ticks(f, 20);
+  assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([, track]) => track), [SILENCE, MOR_UL_REK]);
+  assert.equal(f.player.getAttribute(h.core.PlayerSession.MUSIC_HOLD_ATTRIBUTE), false);
+});
+
+test('in Shuffle mode, switched to Area during the silence: the area music comes at 17 by itself', async (t) => {
+  const f = await enter(t, { mode: SHUFFLE });
+  to(f, 9);
+  f.player.setAudioSetting(h.core.Music.MODE_VARP, AREA);
+  to(f, 20);
+  assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), [[0, SILENCE], [17, INFERNO]]);
+  Challenge.end(f.player);
+});
+
+for (const [name, mode, expected] of [['Area', AREA, [[3, INFERNO]]], ['Single', SINGLE, []]]) {
+  test(`in ${name} mode the music is left as it was`, async (t) => {
+    const f = await enter(t, { mode });
+    to(f, 20);
+    assert.deepEqual(songs(f).filter(([tick]) => tick >= 0).map(([tick, track]) => [tick, track]), expected);
+    Challenge.end(f.player);
+  });
+}
+
+for (const [precise, time] of [[true, '0:03.00'], [false, '0:03.0']]) {
+  test(`out by the exit, precise timing ${precise ? 'on' : 'off'}: the line and his talk come the tick after (rsprox.net 3886 t390-391)`, async (t) => {
+    const f = await enter(t, { precise });
+    to(f, 13);
+    await click(f, 2);
+    for (let i = 0; i < 30 && Challenge.challengeOf(f.player); i++) h.tick(f);
+    assert.deepEqual(h.at(f), OUTSIDE);
+    const out = f.tick - f.pick;
+    assert.deepEqual(sent(f, inInferno), [[3, 1], [out, 0]]);
+    assert.equal(f.messages.some((m) => m.text.startsWith('You survived')), false);
+    assert.equal(h.shown(f), null);
+    h.ticks(f, 3);
+    assert.deepEqual(f.messages.filter((m) => m.text.startsWith('You survived')).map((m) => [m.tick - f.pick, m.text]),
+      [[out + 1, `You survived for <col=ff0000>${time}</col> but failed to kill JalTok-Jad.`]]);
+    assert.deepEqual(f.said.filter((s) => s.tick >= f.pick).map((s) => [s.tick - f.pick, s.text]), [[out + 1, 'Failure. Maybe the challenge is not for you.']]);
+  });
+}
+
+test('gone from the world on the tick after leaving: no line, no talk', async (t) => {
+  const f = await enter(t);
+  to(f, 13);
+  await click(f, 2);
+  for (let i = 0; i < 30 && Challenge.challengeOf(f.player); i++) h.tick(f);
+  t.mock.method(f.player, 'isRegistered', () => false);
+  h.ticks(f, 3);
+  assert.equal(f.messages.some((m) => m.text.startsWith('You survived')), false);
+  assert.equal(h.shown(f), null);
+});
+
+test('each fade blanks its message and hides the health bar', async (t) => {
+  const f = await enter(t);
+  to(f, 17);
+  assert.deepEqual(f.calls.filter((c) => c.name === 'sendString' && c.args[1] === ((174 << 16) | 4)).map((c) => [c.tick - f.pick, c.args[0]]), [[0, ''], [6, '']]);
+  assert.deepEqual(f.hidden.map(([tick, hide]) => [tick - f.pick, hide]).filter(([tick]) => tick >= 0), [[0, true], [6, true]]);
+  Challenge.end(f.player);
+});

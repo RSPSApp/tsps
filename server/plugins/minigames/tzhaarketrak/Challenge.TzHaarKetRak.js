@@ -5,7 +5,7 @@
  *   before it completed.
  * - The entry is staged as recorded (rsprox, data/tzhaar-ket-rak.json): the screen fades as the
  *   challenge is picked, the player lands in the arena 3 ticks later, the screen clears at 6, the
- *   player is held until 13 and the Jads come at 18, each challenge's on its own tiles.
+ *   player is held through 13 and the Jads come at 18, each challenge's on its own tiles.
  * - The Jads fight as the Inferno's (Monsters.Inferno.js), each first attacking on its own recorded
  *   tick: clockwise round the arena from the northernmost, spread over the 8-tick attack cycle.
  *   Each brings five Yt-HurKot at half health: they walk to it and heal it until drawn off, do
@@ -71,6 +71,9 @@ class Challenge {
     this.staging = false;
     this.landed = false;
     this.minimapHidden = false;
+    /** The entry's own songs play (Shuffle mode only), and the arena's is still to come. */
+    this.ownMusic = false;
+    this.silent = false;
     /** For Combat Achievements: styles dealt, per Jad and overall, and the inventory kept empty. */
     this.styles = new Map();
     this.nonMelee = false;
@@ -379,6 +382,7 @@ function end(player) {
   release(player, challenge);
   if (challenge.landed) Common.sendVarbit(player, "inInferno", 0);
   Common.closeFade(player);
+  endMusic(player, challenge);
   player.getCombat?.().reset?.();
   player.moveTo(Common.toLocation(Common.data.outside));
   return challenge;
@@ -425,10 +429,11 @@ function start(player, number) {
   player.setAttribute(CHALLENGE_ATTRIBUTE, challenge);
   player.sendMessage(Common.message("enter", { ordinal: Common.ordinal(number) }));
   Common.fade(player, true);
-  // Held still, busy, until `releaseTicks`.
+  // Held still, and busy until `readyTicks`; clicks made on that tick are still dropped.
   player.getMovementQueue?.()?.setBlockMovement(true).reset();
-  Common.sendVarbit(player, "busy", 1);
+  Common.setBusy(player, true);
   challenge.staging = true;
+  startMusic(player, challenge);
   const live = () => challengeOf(player) === challenge;
   Common.later(data.arena.minimapOffTicks, () => {
     if (live()) setMinimap(player, challenge, false);
@@ -441,15 +446,46 @@ function start(player, number) {
     setMinimap(player, challenge, true);
     Common.fade(player, false);
   });
-  Common.later(data.arena.releaseTicks, () => {
+  Common.later(data.arena.readyTicks, () => {
     if (!live()) return;
-    release(player, challenge);
+    Common.setBusy(player, false);
     Common.closeFade(player);
+  });
+  Common.later(data.arena.releaseTicks, () => {
+    if (live()) release(player, challenge);
+  });
+  Common.later(data.music.arenaTicks, () => {
+    if (live()) arenaMusic(player, challenge);
   });
   Common.later(data.arena.jadTicks, () => {
     if (live()) challenge.spawnJads();
   });
   return challenge;
+}
+
+/** Silent from the pick. Recorded in Shuffle mode only: in the others the area's music changes as anywhere else. */
+function startMusic(player, challenge) {
+  if (!Common.inShuffleMode(player)) return;
+  challenge.ownMusic = true;
+  challenge.silent = true;
+  Common.holdMusic(player, true);
+  Common.silence(player);
+}
+
+function arenaMusic(player, challenge) {
+  if (!challenge.silent) return;
+  challenge.silent = false;
+  Common.holdMusic(player, false);
+  // Switched to another mode meanwhile: that mode picks the music up again by itself.
+  if (Common.inShuffleMode(player)) Common.playSong(player, Common.data.music.arena, Common.data.music.arenaFades);
+}
+
+/** Outside again: the city's track, in place of the arena's or the silence. */
+function endMusic(player, challenge) {
+  if (!challenge.ownMusic) return;
+  challenge.silent = false;
+  Common.holdMusic(player, false);
+  if (Common.inShuffleMode(player)) Common.playSong(player, Common.data.music.outside);
 }
 
 /** The minimap goes dark while the screen fades. */
@@ -464,7 +500,7 @@ function release(player, challenge) {
   if (!challenge.staging) return;
   challenge.staging = false;
   setMinimap(player, challenge, true);
-  Common.sendVarbit(player, "busy", 0);
+  Common.setBusy(player, false);
   player.getMovementQueue?.()?.setBlockMovement(false);
 }
 
@@ -479,6 +515,8 @@ function land(player, challenge) {
   challenge.clearSupports();
   challenge.landed = true;
   Common.sendVarbit(player, "inInferno", 1);
+  // The held area music would have unlocked its track here.
+  if (challenge.silent) Common.api.emitCustomEvent("music:unlock-track", { player, trackId: data.music.arena });
   player.setPositionToFace?.(new core.Location(x, y - 1, 0));
   player.performAnimation?.(new core.Animation(data.arena.landSeq));
 }

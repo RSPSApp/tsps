@@ -125,6 +125,7 @@ function fakePlayer({ levels = {}, zuk = false } = {}) {
     getPacketSender: () => ({
       sendConfig: (id, v) => { player.varps[id] = v; },
       sendVarbit: (id, v) => { player.varbits[id] = v; },
+      sendString: () => {},
       sendInterfaceRemoval: () => { player.interface = -1; },
       sendInterface: (id) => { player.interface = id; },
       sendClientScript: (...args) => player.scripts.push(args),
@@ -259,7 +260,7 @@ test('the entry is staged: the line and the fade at the pick, landing at 3, the 
   assert.deepEqual(at(player), [2541, 5111], 'still outside');
   assert.equal(spawned.length, 0);
   assert.deepEqual([Common.data.arena.landTicks, Common.data.arena.fadeInTicks, Common.data.arena.jadTicks], [3, 6, 18]);
-  const [, land, fadeIn, release, jads] = tasks;
+  const [, land, fadeIn, ready, release, , jads] = tasks;
   tasks = [];
   land.execute();
   assert.deepEqual(at(player), [2271, 5344]);
@@ -269,8 +270,10 @@ test('the entry is staged: the line and the fade at the pick, landing at 3, the 
   fadeIn.execute();
   assert.deepEqual(player.fades.at(-1), [174, [0, 0, 0, 255, 50]]);
   assert.equal(player.blocked, true, 'held past the fade (rsprox.net 3886; tzhaar-ket-rak-entry.test.cjs)');
-  release.execute();
+  ready.execute();
   assert.equal(player.fades.at(-1), 'closed');
+  assert.equal(player.blocked, true);
+  release.execute();
   assert.equal(player.blocked, false);
   tick(challenge);
   assert.equal(challenge.elapsedTicks(), 0, 'the clock waits for the Jads');
@@ -566,6 +569,8 @@ test('dying, the cave exit and logging out fail it: nothing lost, the copy gone,
   assert.equal(death.handled, true);
   assert.equal(Scoreboard.worldRecords().deaths[1], deathsBefore + 1, 'a death in the challenge reaches the scoreboard');
   assert.equal(Challenge.challengeOf(player), null);
+  assert.deepEqual(player.messages, [], 'the line comes the tick after');
+  flush();
   assert.match(player.messages.at(-1), /^You survived for <col=ff0000>\d:\d\d\.\d<\/col> but failed to kill JalTok-Jad before perishing\.$/);
   assert.deepEqual(player.fades.at(-1), 'closed');
   assert.ok(spawned.every((npc) => !npc.registered || npc.getId() !== Common.ids.npcs.healer));
@@ -575,6 +580,7 @@ test('dying, the cave exit and logging out fail it: nothing lost, the copy gone,
   events = [];
   begin(player, 1);
   assert.equal(Challenge.exitCave({ player }), true);
+  flush();
   assert.deepEqual(said(), [Dialogue.VARIANT.failed]);
   assert.match(player.messages.at(-1), /but failed to kill JalTok-Jad\.$/, 'the exit: no perishing');
   assert.equal(Challenge.exitCave({ player }), false, "outside a challenge it is the Inferno's exit");
@@ -582,6 +588,7 @@ test('dying, the cave exit and logging out fail it: nothing lost, the copy gone,
   events = [];
   Challenge.start(player, 1);
   Challenge.leaveWorld({ player });
+  flush();
   assert.equal(Challenge.challengeOf(player), null);
   assert.equal(Scoreboard.worldRecords().deaths[1], deathsBefore + 1, 'the cave exit and logging out are not deaths');
   assert.deepEqual(said(), [], 'no line to a player logging out');
@@ -603,6 +610,7 @@ test('a failure with kills: how many fell, and the TokKul of the challenge with 
   tick(challenge);
   player.messages = [];
   Challenge.onDeath({ player, handled: false });
+  flush();
   assert.match(player.messages.at(-1), /^You survived for <col=ff0000>[\d:.]+<\/col> and killed two JalTok-Jads before perishing\.$/);
   assert.equal(player.getInventory().amount(core.ItemIdentifiers.TOKKUL), 190);
   assert.deepEqual(said(), [Dialogue.VARIANT.completed], 'the reward line');
@@ -619,9 +627,11 @@ test('a failure with kills: how many fell, and the TokKul of the challenge with 
   const one = begin(player, 2);
   spawned.at(-1).hp = 0;
   tick(one);
+  player.messages = [];
   Challenge.leaveWorld({ player });
+  flush();
   assert.equal(player.getInventory().amount(core.ItemIdentifiers.TOKKUL), 190 + 80);
-  assert.match(player.messages.at(-1), /and killed one JalTok-Jad\.$/);
+  assert.deepEqual(player.messages, []);
   assert.deepEqual(said(), []);
 });
 
@@ -808,6 +818,7 @@ test('the Infinite Challenge: the Sixth six Jads, each killed one back on its ti
 
   player.messages = [];
   atCycle(1038, () => Challenge.onDeath({ player, handled: false }));
+  flush();
   assert.equal(player.messages.at(-1), 'Challenge time: <col=ff0000>0:22.80</col>. JalTok-Jads killed: <col=ff0000>7</col> (new personal best)', 'from the Jads to the death (rsprox 227/00227)');
   assert.equal(player.getInventory().amount(core.ItemIdentifiers.TOKKUL), 7430, "past six, the Sixth's TokKul");
   assert.deepEqual(said(), [Dialogue.VARIANT.completed]);
@@ -824,6 +835,7 @@ test('the Infinite Challenge: the Sixth six Jads, each killed one back on its ti
   const second = atCycle(2000, () => begin(player, Common.INFINITE));
   second.startTick = 2000;
   atCycle(2037, () => Challenge.onDeath({ player, handled: false }));
+  flush();
   assert.equal(player.messages.at(-1), 'Challenge time: <col=ff0000>0:22.20</col>. JalTok-Jads killed: <col=ff0000>0</col>. Personal best: <col=ff0000>7</col>', 'rsprox 227/00232');
   assert.deepEqual(said(), [Dialogue.VARIANT.failed]);
 
@@ -831,6 +843,7 @@ test('the Infinite Challenge: the Sixth six Jads, each killed one back on its ti
   events = [];
   atCycle(3000, () => begin(player, Common.INFINITE));
   atCycle(3050, () => Challenge.onDeath({ player, handled: false }));
+  flush();
   assert.equal(player.messages.at(-1), 'Challenge time: <col=ff0000>0:30</col>. JalTok-Jads killed: <col=ff0000>0</col>. Personal best: <col=ff0000>7</col>');
   const board = Scoreboard.text(player);
   assert.match(board, /TzHaar-Ket-Rak's Infinite Challenge<br><br>Personal Best Kills: 7<br>Global Best Kills: [\d,]+<br><br>Personal Deaths: 3<br>Global Deaths: [\d,]+$/);

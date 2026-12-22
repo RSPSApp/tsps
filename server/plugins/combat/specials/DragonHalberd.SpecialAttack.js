@@ -32,7 +32,8 @@ function dragonHalberdSpecial({ Animation, CombatSpecial, Graphic, GraphicHeight
       CombatSpecial.drain(character, DRAIN);
       character.performAnimation(ANIMATION);
       character.performGraphic(GRAPHIC);
-      Sounds.playAreaSoundAt(character, Sound.DRAGON_HALBERD_SPECIAL);
+      // Private on npcs and on players alike: every recorded sweep (rsprox 241/900140, 228/640).
+      Sounds.sendSound(character, Sound.DRAGON_HALBERD_SPECIAL);
     }
   }
 

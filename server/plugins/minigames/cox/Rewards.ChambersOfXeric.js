@@ -551,6 +551,8 @@ function claimCape(event) {
     return true;
   }
   Shared.give(player, cape);
+  // A lost cape is given again, so it counts once.
+  Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: cape, ensure: true });
   player.sendMessage(`Captain Rimor hands you ${itemName(cape)}.`);
   return true;
 }

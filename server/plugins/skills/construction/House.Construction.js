@@ -61,6 +61,13 @@ const NAIL_IDS = ConstructionCore.nailIds(ItemIdentifiers);
 const TOOL_STORES = ["TOOL_STORE_1", "TOOL_STORE_2", "TOOL_STORE_3", "TOOL_STORE_4", "TOOL_STORE_5"];
 const BUILD_ANIMATION = Ids.seq("human_poh_build");
 const BUILD_SOUND = 938;
+// Spaces where the part clicked decides the build animation, over the piece's own: the combat ring's wall parts
+// (poh_gr_1_wall_*; its floor parts play human_poh_build_floor, rsprox 2770, 2772 and 2773) and the halls' stair spaces, where
+// a rug plays human_poh_build (252 tick 790 and 2620 tick 13504; no recording places one from the hall's rug spaces).
+const PART_ANIMATIONS = new Map([
+  ...Array.from({ length: 11 }, (_, i) => [15277 + i, Ids.seq("human_poh_build_wall")]),
+  ...[15380, 15381, 15390, 15391].map(id => [id, BUILD_ANIMATION]),
+]);
 // poh_portal_op: Yanille's portal once the Ardougne diary has changed it.
 const DIARY_PORTAL_ID = Ids.loc("poh_portal_op");
 const YANILLE_HOUSE_LOCATION_ID = 6;
@@ -173,6 +180,8 @@ const lastVisited = new WeakMap();
 /** A teleport on its way to a group mate's house (Teleport to House's Group options): player -> owner. */
 const groupVisits = new WeakMap();
 const pendingFurnitureMenus = new WeakMap();
+/** House to the nail tasks of the pieces being hammered in there, by space. */
+const hammeringIn = new WeakMap();
 
 function defaultHouse() {
   return require("./StorageState.Construction").defaultHouse();
@@ -1224,11 +1233,15 @@ function houseTablet(request) {
 /** The house's own spirit trees: the Spirit tree and the Spiritual fairy tree (superior garden). */
 const SPIRIT_TREE_KEYS = new Set(["SPIRIT_TREE", "SPIRIT_TREE_AND_FAIRY_RING"]);
 
-const isSpiritTree = (furniture) => SPIRIT_TREE_KEYS.has(furniture?.buildableKey ?? furniture);
+/** The house's own fairy rings: the Fairy ring and the Spiritual fairy tree (superior garden). */
+const FAIRY_RING_KEYS = new Set(["FAIRY_RING", "SPIRIT_TREE_AND_FAIRY_RING"]);
 
-function hasSpiritTree(save) {
-  return save.rooms.flat(2).some((room) => room && (Object.values(room.furniture ?? {}).some(isSpiritTree)
-    || Object.values(room.furnitureByLocation ?? {}).some(isSpiritTree)));
+const isOneOf = (keys) => (furniture) => keys.has(furniture?.buildableKey ?? furniture);
+
+/** Whether a saved house has any of the furniture `keys` built. */
+function hasBuilt(save, keys) {
+  return save.rooms.flat(2).some((room) => room && (Object.values(room.furniture ?? {}).some(isOneOf(keys))
+    || Object.values(room.furnitureByLocation ?? {}).some(isOneOf(keys))));
 }
 
 /**
@@ -1242,17 +1255,22 @@ function spiritTreeHouse(request) {
   request.owns = save.owned !== false;
   if (!request.owns) return;
   request.location = Estate.houseLocation(save).name;
-  request.built = hasSpiritTree(save);
+  request.built = hasBuilt(save, SPIRIT_TREE_KEYS);
 }
 
-/** The tile beside the house's spirit tree: east of its footprint, on its south row. A spade turn does not move the footprint. */
-function spiritTreeLanding(house) {
-  const entry = house.furnitureEntries().find(({ furniture, room }) => isSpiritTree(furniture) && house.furnitureObjectId(room, furniture) >= 0);
+/** The tile beside one of the house's `keys`: east of its footprint, `row` tiles up from its south row. A spade turn does not move the footprint. */
+function landingBeside(house, keys, row = 0) {
+  const entry = house.furnitureEntries().find(({ furniture, room }) => isOneOf(keys)(furniture) && house.furnitureObjectId(room, furniture) >= 0);
   if (!entry) return null;
   const definition = api.core.CacheDefinitions.getObject(house.furnitureObjectId(entry.room, entry.furniture));
   const width = (entry.face & 1) ? definition?.sizeY ?? 1 : definition?.sizeX ?? 1;
-  return new api.core.Location(entry.location.getX() + width, entry.location.getY(), entry.location.getZ());
+  return new api.core.Location(entry.location.getX() + width, entry.location.getY() + row, entry.location.getZ());
 }
+
+const spiritTreeLanding = (house) => landingBeside(house, SPIRIT_TREE_KEYS);
+
+/** Beside the fairy ring, on its north row (rsprox 230/02879 tick 6487: 1965,5700 by the ring at 1963,5699). */
+const fairyRingLanding = (house) => landingBeside(house, FAIRY_RING_KEYS, 1);
 
 /**
  * "construction:spirit-tree-travel" { player }: a spirit tree's trip into the house.
@@ -1262,8 +1280,33 @@ function spiritTreeTravel(request) {
   const { player } = request ?? {};
   if (!player) return;
   const saved = houseStateFor(player);
-  if (saved.owned === false || !hasSpiritTree(saved)) return;
+  if (saved.owned === false || !hasBuilt(saved, SPIRIT_TREE_KEYS)) return;
   teleportIntoHouse(player, saved.defaultBuildingMode, spiritTreeLanding);
+}
+
+/**
+ * "construction:fairy-ring" { player, owns, location, region, built, exit, landing }: the house for the fairy
+ * rings' code DIQ. `location` and `region` name its portal's town, `built` is whether a fairy ring stands in it,
+ * `exit` its portal, and `landing` the tile beside its ring while the player is in that house.
+ */
+function fairyRingHouse(request) {
+  if (!request?.player) return;
+  const save = houseStateFor(request.player);
+  request.owns = save.owned !== false;
+  if (!request.owns) return;
+  const { name, region } = Estate.houseLocation(save);
+  Object.assign(request, { location: name, region, built: hasBuilt(save, FAIRY_RING_KEYS), exit: Estate.houseExit(save) });
+  const house = houseFor(request.player);
+  if (house?.owner === request.player) request.landing = fairyRingLanding(house);
+}
+
+/** "construction:fairy-ring-travel" { player }: code DIQ's trip into the house, as a house teleport's, to beside its ring. */
+function fairyRingTravel(request) {
+  const { player } = request ?? {};
+  if (!player) return;
+  const saved = houseStateFor(player);
+  if (saved.owned === false || !hasBuilt(saved, FAIRY_RING_KEYS)) return;
+  teleportIntoHouse(player, saved.defaultBuildingMode, fairyRingLanding);
 }
 
 /**
@@ -1558,19 +1601,25 @@ function hammer(player, animationId = BUILD_ANIMATION, sound = true) {
  * rsprox captures (poh_furniture_creation:contents, rev 226-239): a piece without nails takes its
  * materials and gives its XP on the pick, and shows a tick later. With nails, nothing goes on the
  * pick; each tick after it hammers in one nail (see hammerNails), and the last nail takes the rest
- * and gives the XP. No build sentence.
+ * and gives the XP. No build sentence. Ours: a pick for a space whose nails are still going in does nothing,
+ * so they aren't used twice for one piece.
  */
 function buildFurniture(player, house, target, buildable) {
   if (houseFor(player) !== house || !isBuildingMode(player)) return;
+  const { plane, x, y } = target.position, space = `${plane}:${x}:${y}:${target.hotspotKey}`;
+  const nailing = hammeringIn.get(house) ?? new Map();
+  if (nailing.get(space)?.isRunning()) return;
   const materials = getBuildMaterials(player, house, target, buildable);
   if (!(materials instanceof Map)) return Menu.refuse(player, materials);
-  if (!GardenPlants.animate(player, buildable)) hammer(player, buildable.buildAnimationId, buildable.buildSound !== false);
-  if (nailsOf(buildable) === 0 || isCreative(player)) return completeFurniture(player, house, target, buildable, materials);
-  hammerNails(player, buildable, {
+  const nailed = nailsOf(buildable) > 0 && !isCreative(player);
+  if (!GardenPlants.animate(player, buildable)) hammer(player, nailed ? BUILD_ANIMATION : PART_ANIMATIONS.get(target.sourceObjectId) ?? buildable.buildAnimationId, buildable.buildSound !== false);
+  if (!nailed) return completeFurniture(player, house, target, buildable, materials);
+  nailing.set(space, hammerNails(player, buildable, {
     building: () => houseFor(player) === house && isBuildingMode(player),
     rest: (withoutNails) => getBuildMaterials(player, house, target, withoutNails),
     complete: (rest) => completeFurniture(player, house, target, buildable, rest),
-  });
+  }));
+  hammeringIn.set(house, nailing);
 }
 
 function nailsOf(buildable) {
@@ -1579,16 +1628,17 @@ function nailsOf(buildable) {
 
 /**
  * Hammers a piece's nails in, one a tick from the tick after the pick: "You use a nail." (spam), the
- * best nails first (Wiki: Nails), the build animation each time and the hammer sound on every
- * second nail and on the last. A workbench's last nail (`lastNail: false`) is silent and has no
- * animation of its own: the workbench takes over from it. Once the last nail is in, `rest` checks
- * the other materials again and `complete` uses them. Nails also bend in live OSRS, at a rate neither
- * the captures nor the Wiki give, so they don't here.
+ * best nails first (Wiki: Nails), human_poh_build each time and the hammer sound on every second
+ * nail and on the last. The last nail plays the piece's own build animation (rsprox: torn curtains
+ * 258, wooden shelves 268, cat basket 265, shuttered window 2851). A workbench's last nail
+ * (`lastNail: false`) is silent and has no animation of its own: the workbench takes over from it.
+ * Once the last nail is in, `rest` checks the other materials again and `complete` uses them. Nails
+ * also bend in live OSRS, at a rate neither the captures nor the Wiki give, so they don't here. Returns the task.
  */
-function hammerNails(player, buildable, { building, rest, complete, lastNail = true }) {
+function hammerNails(player, buildable, { building, rest, complete, lastNail = true, nailAnimation = BUILD_ANIMATION }) {
   const nails = nailsOf(buildable);
   let used = 0;
-  TaskManager.submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() { super(1, player.getIndex(), false); }
     execute() {
       if (!player.isRegistered() || !building()) return this.stop();
@@ -1602,7 +1652,8 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
       used++;
       const last = used >= nails;
       if (!last || lastNail) {
-        if (buildable.buildAnimationId >= 0) player.performAnimation(new Animation(buildable.buildAnimationId));
+        const animation = last ? buildable.buildAnimationId : nailAnimation;
+        if (animation >= 0) player.performAnimation(new Animation(animation));
         if (used % 2 === 0 || last) player.getPacketSender().sendSound(BUILD_SOUND, 0, 0);
       }
       if (!last) return;
@@ -1611,7 +1662,9 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
       if (!(materials instanceof Map)) return Menu.refuse(player, materials);
       complete(materials);
     }
-  })());
+  })();
+  TaskManager.submit(task);
+  return task;
 }
 
 function completeFurniture(player, house, target, buildable, materials) {
@@ -2258,6 +2311,8 @@ function attach(api) {
   api.onCustomEvent("construction:grant-house", grantHouse);
   api.onCustomEvent("construction:spirit-tree", spiritTreeHouse);
   api.onCustomEvent("construction:spirit-tree-travel", spiritTreeTravel);
+  api.onCustomEvent("construction:fairy-ring", fairyRingHouse);
+  api.onCustomEvent("construction:fairy-ring-travel", fairyRingTravel);
   api.onCustomEvent("construction:exit-house", exitHouseTo);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);

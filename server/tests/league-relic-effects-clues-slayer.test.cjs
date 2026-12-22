@@ -70,7 +70,7 @@ before(async () => {
     spawnNpc: (spawn) => {
       const definition = core.NpcDefinition.forId(spawn.id);
       const at = new Location(spawn.x, spawn.y, spawn.z ?? 0);
-      return { getCombat: () => ({ attack() {} }), getId: () => spawn.id, getDefinition: () => definition, getCurrentDefinition: () => definition, getLocation: () => at, isPlayer: () => false };
+      return { getOwner: () => spawn.owner, isRegistered: () => false, isDyingFunction: () => false, getId: () => spawn.id, getDefinition: () => definition, getCurrentDefinition: () => definition, getLocation: () => at, isPlayer: () => false };
     },
     onItemAction() {},
     onInterfaceActionButton() {},

@@ -74,9 +74,12 @@ function refusal(player, buildable) {
   return needsWater(buildable) && !water(player, true) ? NO_WATER : null;
 }
 
-/** The pick's animation: watering for a plant. False for the superior garden's pieces and other furniture (the hammer plays). */
+/**
+ * The pick's animation: watering for a plant. False for the superior garden's pieces, the menagerie's habitats
+ * (recordings 2791, ticks 1948 and 6750, and 2792, tick 42) and other furniture (the hammer plays).
+ */
 function animate(player, buildable) {
-  if (!isGardenPlant(buildable) || buildable.tool === "watering-can") return false;
+  if (!needsOnlyWater(buildable) || buildable.tool === "watering-can") return false;
   player.performAnimation(new Animation(WATERING_ANIMATION));
   player.performGraphic(new Graphic(WATERING_GRAPHIC, 0, WATERING_GRAPHIC_HEIGHT));
   player.getPacketSender().sendSound(WATERING_SOUND, 0, 0);

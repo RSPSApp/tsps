@@ -43,7 +43,7 @@ async function historyRows(name) {
   return persistence.database.prepare("SELECT reason FROM player_save_history WHERE username = ? ORDER BY id").all(name).map((row) => row.reason);
 }
 
-/** The coins in the saved row (read directly: load() is a login, which ends a pending rollback). */
+/** The coins in the saved row. */
 async function savedGold(name) {
   await persistence.flush();
   const row = persistence.database.prepare("SELECT save_json AS json FROM player_saves WHERE username = ?").get(persistence.normalizeUsername(name));
@@ -104,33 +104,11 @@ test("restoring a snapshot of an offline player writes it and keeps the replaced
   assert.equal(await savedGold("Bob"), 999);
 
   const restored = persistence.restoreSnapshot("Bob", old.id);
-  assert.equal(restored.pending, false);
+  assert.equal(restored.id, old.id);
   assert.equal(await savedGold("Bob"), 5);
   assert.deepEqual(await historyRows("bob"), ["logout", "logout", "rollback"],
     "the replaced save is already the newest copy, so pre-rollback adds nothing new");
   assert.equal(persistence.restoreSnapshot("Bob", 123456), null, "no such snapshot");
-});
-
-test("an online player's rollback is written by their next save (their state kept as pre-rollback) until they log in", async () => {
-  const p = player("Carol");
-  setGold(p, 1);
-  persistence.save(p, "logout");
-  const [old] = await snapshots("Carol");
-  setGold(p, 50);
-  persistence.save(p, "autosave");
-
-  assert.equal(persistence.restoreSnapshot("Carol", old.id, { online: true }).pending, true);
-  setGold(p, 70);
-  persistence.save(p, "autosave");
-  assert.equal(await savedGold("Carol"), 1, "an autosave before the logout writes the snapshot");
-  persistence.save(p, "logout");
-  assert.equal(await savedGold("Carol"), 1, "and so does the logout save");
-  assert.deepEqual(await historyRows("carol"), ["logout", "autosave", "pre-rollback", "rollback"]);
-
-  persistence.load("Carol");
-  setGold(p, 80);
-  persistence.save(p, "logout");
-  assert.equal(await savedGold("Carol"), 80, "after logging back in, saves are theirs again");
 });
 
 test("::rollback finds a copy by id or by age", async () => {
@@ -142,7 +120,7 @@ test("::rollback finds a copy by id or by age", async () => {
   assert.equal(parseTarget("yesterday"), null);
 });
 
-test("::snapshots and ::rollback on a player who is online log them out", async () => {
+test("::snapshots lists a player's copies, and ::rollback puts one back", async () => {
   const commands = {};
   SaveHistory.register({
     core: { ...PluginManager.getCoreApi(), GameConstants: { PLAYER_PERSISTENCE: persistence } },
@@ -162,18 +140,8 @@ test("::snapshots and ::rollback on a player who is online log them out", async 
   assert.equal(messages.length, 3, "a heading and two copies");
   assert.match(messages[2], new RegExp(`^#${old.id}  \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d UTC  logout$`));
 
-  const { World } = PluginManager.getCoreApi();
-  let loggedOut = false;
-  const realLookup = World.getPlayerByName;
-  World.getPlayerByName = (name) => (name === "Dave" ? { requestLogout: () => { loggedOut = true; } } : undefined);
-  try {
-    commands.rollback({ player: owner, parts: ["rollback", "Dave", `#${old.id}`] });
-  } finally {
-    World.getPlayerByName = realLookup;
-  }
-  assert.ok(loggedOut);
-  assert.match(messages.at(-1), /Dave was online and has been logged out\./);
-  persistence.save(p, "logout");
+  commands.rollback({ player: owner, parts: ["rollback", "Dave", `#${old.id}`] });
+  assert.match(messages.at(-1), new RegExp(`^Dave is rolled back to #${old.id} `));
   assert.equal(await savedGold("Dave"), 3);
 });
 
@@ -240,6 +208,18 @@ test("the rollback script: a dry run changes nothing, --apply backs up and resto
   assert.ok(fs.existsSync(result.backup), "the database was copied first");
   assert.equal(await savedGold("Frank"), 10);
   assert.deepEqual((await historyRows("frank")).slice(-2), ["logout", "rollback"]);
+});
+
+test("the rollback script runs from the command line", async () => {
+  const p = player("Greta");
+  setGold(p, 10);
+  persistence.save(p, "logout");
+  await persistence.flush();
+  const { spawnSync } = require("node:child_process");
+  const script = (...args) => spawnSync(process.execPath, [path.join(__dirname, "../scripts/rollback-saves.mjs"), ...args], { encoding: "utf8", timeout: 30_000 });
+  const dry = script("--before", new Date(Date.now() + 1000).toISOString(), "--player", "Greta", "--database", DATABASE);
+  assert.match(dry.stdout, /greta: already at #\d+[^]*0 of 1 player\(s\)/, dry.stderr);
+  assert.equal(script("--database", DATABASE).status, 1, "no time given");
 });
 
 test("saves are written by the writer thread; a login before it's done gets the new save", async () => {

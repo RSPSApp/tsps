@@ -180,6 +180,8 @@ function finish(player, object, n) {
     core.ItemOnGroundManager.registers(player, new core.Item(reward, 1));
     player.sendMessage("The golem leaves a gift for you on the ground.");
   }
+  // The Jeweller's chisel is in the collection log, wherever the gift went.
+  api.emitCustomEvent("collection-log:obtain", { player, itemId: reward, amount: 1 });
   const count = (Number(player.getAttribute(COUNT_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(COUNT_ATTRIBUTE, count);
   player.getPacketSender().sendVarbit(bit("golem_crafting_count"), Math.min(65535, count));

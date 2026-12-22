@@ -104,7 +104,7 @@ Clue geodes come from the Mining plugin (`server/plugins/skills/mining/ClueGeode
 - **Formula:** 1 in ⌊⌊⌊base × 0.7⌋ / (100 + Mining)⌋ × tier⌋, where base is the rock's golem base.
 - **Tiers:** beginner 0.2, easy 1.7, medium 2, hard 3.3, elite 10.
 - **When:** each tier rolls only if the player doesn't already own a clue of that tier.
-- **Messages:** "You find a clue geode!" is captured. The text for opening a geode isn't.
+- **Messages:** "You find a clue geode!" is captured, and "You find a scroll box!" once the clue comes as a box; both are spam lines. The text for opening a geode isn't.
 
 ## Noticeboard
 

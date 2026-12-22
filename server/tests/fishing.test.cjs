@@ -2427,10 +2427,10 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
         PM.emitCustomEvent = emit;
       }
       assert.equal(policyQueries, 1);
-      assert.equal(inventory.getAmount(I.SCROLL_BOX_MEDIUM_), enabled ? 1 : 0);
+      assert.equal(inventory.getAmount(I.SCROLL_BOX_MEDIUM_), enabled ? 2 : 0, "up to the cap after X Marks the Spot");
       assert.equal(inventory.getAmount(I.OYSTER), enabled ? 0 : 10, "the opted-out clue branch falls back to fish");
-      assert.equal(inventory.getAmount(I.PUFFERFISH), enabled ? 9 : 0, "repeated clue wins become pufferfish");
-      assert.equal(caughtPufferfish, enabled ? 9 : 0, "each collected pufferfish tells Leagues (drift-net:caught)");
+      assert.equal(inventory.getAmount(I.PUFFERFISH), enabled ? 8 : 0, "clue wins past the cap become pufferfish");
+      assert.equal(caughtPufferfish, enabled ? 8 : 0, "each collected pufferfish tells Leagues (drift-net:caught)");
       assert.equal(DriftNets.state(player).nets[anchorId], undefined, "the real take action completes");
     } finally {
       Date.now = originalNow;

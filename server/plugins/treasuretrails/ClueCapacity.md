@@ -44,9 +44,14 @@ Custom events:
   itself after the X Marks the Spot check; a listener may set `unlocked` or a `capacity` of its
   own (a league's tier passive: every clue a box, without a limit).
 - `treasure-trails:capacity`: `{player, tier, capacity:null}`.
-- `treasure-trails:can-receive`: `{player, tier, allowed:null}`.
+- `treasure-trails:can-receive`: `{player, tier, allowed:null}`, with an optional `pending`: clues
+  of the tier already won in the same reward (a drift net's), counted towards the cap.
 - `treasure-trails:clue-item`: `{player, itemId, box:false}` resolves a reward
   into its post-quest box, without granting it.
+- `Award.ClueCapacity.js` asks both for a source that rolls its own clue: the box or scroll to give,
+  or null (after `treasure-trails:missed-clue`) at the cap. A source asks as it rolls the reward, so a
+  raid's chest holds the box: live's cap line comes on the tick the Chambers of Xeric end (rsprox
+  239/930011 tick 4032), and the Tombs of Amascut's chest inventory holds it (234/03280).
 - `treasure-trails:open-vessel`: an item-action event; recognized requests are
   handled even when the clicked item is stale.
 - `treasure-trails:case-eligible`: `{player, itemId, eligible:null}` excludes

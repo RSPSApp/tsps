@@ -35,6 +35,7 @@ const fs = require("fs");
 const Shared = require("./Shared.FracturedArchive");
 const Raid = require("./RaidState.FracturedArchive");
 const Records = require("./Records.FracturedArchive");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const { named, anim } = Shared;
 
@@ -262,7 +263,10 @@ function rollTertiaries(player) {
   const { ItemIdentifiers } = Shared.core();
   const items = [];
   const [clue, clueChance] = LOOT.clue;
-  if (oneIn(clueChance)) items.push([clue, 1]);
+  if (oneIn(clueChance)) {
+    const won = awardClue(Shared.api(), player, "elite", itemId(clue));
+    if (won !== null) items.push([won, 1]);
+  }
   const [folio, folioChance] = LOOT.folio;
   if (oneIn(folioChance) && ![ItemIdentifiers.ARCHIVISTS_FOLIO_INERT_, ItemIdentifiers.ARCHIVISTS_FOLIO].some((id) => owns(player, id))) {
     items.push([folio, 1]);
@@ -293,8 +297,9 @@ function rollLoot(player, getsUnique = false) {
   return { unique, items, pet: oneIn(petChance) ? pet : null };
 }
 
-/** An item by its gameval name (or an ItemIdentifiers constant, for the elite clue). */
+/** An item by its gameval name (or an ItemIdentifiers constant, for the elite clue); an id is itself. */
 function itemId(name) {
+  if (Number.isInteger(name)) return name;
   const { ItemIdentifiers } = Shared.core();
   if (ItemIdentifiers[name] !== undefined) return ItemIdentifiers[name];
   return named("obj", name);

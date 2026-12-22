@@ -15,6 +15,7 @@
  */
 const Common = require("./Common.ShadesOfMortton");
 const Rewards = require("./Rewards.ShadesOfMortton");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const COINS = 995;
 const SWAMP_PASTE = "swamppaste";
@@ -108,8 +109,13 @@ function rollLoot(metal, player, colour = "bloodred") {
   }
   const { denominator, items } = Common.data.chests.loot[metal];
   let roll = Math.random() * denominator;
-  for (const [id, min, max, weight] of items) {
-    if (roll < weight) return { id, amount: Common.randomInt(min, max) };
+  for (const [id, min, max, weight, name] of items) {
+    if (roll < weight) {
+      const tier = /^Clue scroll \((\w+)\)$/.exec(name)?.[1];
+      const won = tier ? awardClue(Common.api, player, tier, id) : id;
+      // Ours: a clue the player can hold no more of leaves only the coins and paste.
+      return won === null ? null : { id: won, amount: Common.randomInt(min, max) };
+    }
     roll -= weight;
   }
   return null;

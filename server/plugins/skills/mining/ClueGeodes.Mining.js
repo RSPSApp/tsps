@@ -5,7 +5,8 @@
  * rock golem base. Anything that emits "mining:success" with a petBase (rocks, crashed stars)
  * rolls them. Opening a geode gives the clue scroll.
  *
- * Capture: "You find a clue geode!" (spam). The text for opening one is not captured.
+ * Captures: "You find a clue geode!" (227/00068), or "You find a scroll box!" once it comes as a box (234), both
+ * spam, after the ore's own line. The text for opening a geode is not captured.
  */
 let core = null;
 let pluginApi = null;
@@ -52,7 +53,7 @@ function giveGeode(player, geodeId) {
   geodeId = request.itemId;
   const inventory = player.getInventory();
   inventory.forceAdd(player, new core.Item(geodeId, 1));
-  player.sendMessage("You find a clue geode!");
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, request.box ? "You find a scroll box!" : "You find a clue geode!");
   // "mining:geode" { player, itemId }: the geode found here (after any box rewrite), for a
   // league's "Obtain a Clue Geode While Mining".
   pluginApi?.emitCustomEvent?.("mining:geode", { player, itemId: geodeId });

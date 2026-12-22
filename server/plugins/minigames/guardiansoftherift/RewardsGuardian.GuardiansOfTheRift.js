@@ -23,6 +23,7 @@ const Records = require("./Records.GuardiansOfTheRift");
 const DATA = require("../data/guardians-of-the-rift-rewards.json");
 const DIARY = require("../data/atlax-diary");
 const { openIndexedBook } = require("../../quests/QuestRuntime");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const BIG_SEARCH = 5;
 const SEARCH_TICKS = 3;
@@ -139,6 +140,9 @@ function rollSearch(player) {
 
 // ------------------------------------------------------------------ giving
 
+/** The intricate pouch's hard clue scroll. */
+const HARD_CLUE = "trail_clue_hard_map001";
+
 /** Free slots a set of rewards needs: none for a stack already held (a pet may need one). */
 function slotsNeeded(player, rewards) {
   const inventory = player.getInventory();
@@ -150,7 +154,11 @@ function slotsNeeded(player, rewards) {
 
 /** Gives one reward the inventory has been checked to hold. */
 function give(player, reward) {
-  const itemId = Shared.obj(reward.item);
+  let itemId = Shared.obj(reward.item);
+  if (reward.item === HARD_CLUE) {
+    itemId = awardClue(Shared.api(), player, "hard", itemId);
+    if (itemId === null) return true;
+  }
   if (reward.pet) {
     const event = { player, drops: [{ itemId, amount: 1 }] };
     Shared.api().emitCustomEvent("npc-drops:roll", event);

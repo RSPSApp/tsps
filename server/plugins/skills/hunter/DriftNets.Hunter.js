@@ -214,7 +214,7 @@ function rewards(player, count) {
   for (const [min, id] of [[50, I.RAW_LOBSTER], [60, I.RAW_SWORDFISH], [70, I.RAW_SHARK],
     [80, I.RAW_SEA_TURTLE], [90, I.RAW_MANTA_RAY]]) if (l >= min) fish.push(id);
   const result = [];
-  const clueId = C.clueItem(player, I[`${C.questComplete(player, "x_marks_the_spot") ? "SCROLL_BOX" : "CLUE_BOTTLE"}_MEDIUM_`]);
+  const clueId = C.clueItem(player, I.CLUE_BOTTLE_MEDIUM_);
   // Content may make clue bottles commoner ("treasure-trails:vessel-chance", a league relic).
   const boost = { player, vessel: "bottle", tier: "medium", multiplier: 1 };
   H.api.emitCustomEvent("treasure-trails:vessel-chance", boost);
@@ -225,8 +225,9 @@ function rewards(player, count) {
   for (let i = 0; i < count; i++) {
     if (C.roll(1, 25) === 1) { const f = fossil(player, 3, 14, fossils.multiplier); if (f) result.push(f); }
     else if (boost.allowed !== false && C.roll(1, bottleOneIn) === 1) {
-      // Wiki Drift net fishing: a won clue becomes pufferfish when another clue cannot be received.
-      const unavailable = C.ownsClue(player, "MEDIUM") || result.some(([id]) => id === clueId);
+      // Wiki Drift net fishing: a won clue becomes pufferfish when another clue cannot be received. The net's
+      // earlier clues count towards the cap too.
+      const unavailable = C.ownsClue(player, "MEDIUM", result.filter(([id]) => id === clueId).length);
       result.push([unavailable ? I.PUFFERFISH : clueId, 1]);
       // The tier's clue scroll warning mentions the lost clue.
       if (unavailable) H.api.emitCustomEvent("treasure-trails:missed-clue", { player, tier: "medium" });

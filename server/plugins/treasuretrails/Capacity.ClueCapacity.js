@@ -69,7 +69,7 @@ function queryCapacity(request) {
 function canReceive(request) {
   const tier = String(request?.tier).toLowerCase();
   if (request?.player && TIERS.includes(tier)) request.allowed = (tier === "beginner" || core.WorldDefinition.isMembersWorld())
-    && count(request.player, tier) < capacity(request.player, tier);
+    && count(request.player, tier) + (request.pending > 0 ? request.pending : 0) < capacity(request.player, tier);
 }
 
 function clueItem(request) {
@@ -143,7 +143,8 @@ function filterDrops(request) {
   const remaining = new Map(TIERS.map(tier => [tier, Math.max(0, capacity(request.player, tier) - count(request.player, tier))]));
   const warned = new Set();
   for (let index = 0; index < request.drops.length; index++) {
-    const drop = request.drops[index], type = classify(drop.itemId);
+    // A minigame's own rows name the item `id` (the Gauntlet, Doom of Mokhaiotl).
+    const drop = request.drops[index], type = classify(drop.itemId ?? drop.id);
     if (!type) continue;
     if (type.tier !== "beginner" && !core.WorldDefinition.isMembersWorld()) { request.drops.splice(index--, 1); continue; }
     const room = remaining.get(type.tier);
@@ -156,7 +157,9 @@ function filterDrops(request) {
     drop.amount = Math.min(drop.amount, room);
     remaining.set(type.tier, room - drop.amount);
     if (type.form === "Clue scroll" || type.form === "Scroll box") {
-      drop.itemId = core.ItemIdentifiers[`${unlocked ? "SCROLL_BOX" : "CLUE_SCROLL"}_${type.tier.toUpperCase()}_`];
+      const id = core.ItemIdentifiers[`${unlocked ? "SCROLL_BOX" : "CLUE_SCROLL"}_${type.tier.toUpperCase()}_`];
+      if (drop.itemId !== undefined) drop.itemId = id;
+      if (drop.id !== undefined) drop.id = id;
     }
   }
 }
@@ -193,7 +196,8 @@ function openBox(event) {
   }
   const inventory = event.player.getInventory();
   if (item.getAmount() > 1 && inventory.isFull()) {
-    event.player.sendMessage("You need an inventory space to open the scroll box.");
+    // rsprox 243/960002 t569: a game message, on the click's own tick.
+    event.player.sendMessage("The clue box refuses to open - you don't have enough space for a clue.");
     return true;
   }
   const clue = core.ItemIdentifiers[`CLUE_SCROLL_${type.tier.toUpperCase()}_`];

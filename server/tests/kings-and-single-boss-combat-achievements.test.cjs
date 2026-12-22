@@ -759,14 +759,15 @@ test("Hot on Your Feet: not once the dark core has been killed, though it fed on
   const { player, npc } = beast(t);
   const { npc: energyCore } = DarkCore.sendOut(npc);
   pause(npc);
-  const corners = [new core.Location(2988, 4377, 2), new core.Location(2988, 4386, 2)];
+  // Three places and a random next one: its flights between two take the same time each way, and it can be gone from every landing before a cast.
+  const places = [new core.Location(2988, 4377, 2), new core.Location(2988, 4381, 2), new core.Location(2988, 4386, 2)];
   until(() => {
     if (energyCore.getHitpoints() <= 0) return true;
     energyCore.setHitpoints(1);
     const state = DarkCore.coreOf(npc);
     // Away from where it lands, and a spell at it while it stands there.
     const lands = new core.Location(state.target.x, state.target.y, 2);
-    if (player.getLocation().getDistance(lands) <= 3) player.moveTo(corners.find((corner) => corner.getDistance(lands) > 3).clone());
+    if (player.getLocation().getDistance(lands) <= 3) player.moveTo(core.Misc.randomElement(places.filter((place) => place.getDistance(lands) > 3)).clone());
     else if (state.landed && player.getCombat().getTarget() !== energyCore) cast(player, energyCore, "FIRE_BLAST");
     return false;
   }, "the core's death", 200, player);

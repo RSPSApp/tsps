@@ -514,6 +514,16 @@ The Wiki pools every league's points. This server knows one league per account, 
 character played. On this server's NPC spawns only `::leagueshop` reaches the shop: the one Leagues
 Tutor spawned (315, Lumbridge) has neither Trade nor Rewards.
 
+### Reloaded animation scrolls
+
+The Trailblazer Reloaded reward scrolls unlock their cosmetic override when read (Wiki "Animation
+overrides"): the home teleport (`combat/HomeTeleports.plugin.js`, picker entry 7, 21 ticks), and
+death, Vengeance and alchemy (`combat/AnimationOverrides.plugin.js`). The cache's picker (525)
+toggles them: the spell's "Animation" option, or "Can I change how I die?" at Death. Sequence ids are
+the cache's; no recording shows one, so timing, the dialogue lines beyond the Wiki's and which
+respawn tick plays are ours. Not done: the rejuvenation pool scroll (the POH pool's theme) and the
+Raging Echoes scrolls.
+
 ## Shattered Relics
 
 Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMode.js`,

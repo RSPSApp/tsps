@@ -55,6 +55,9 @@ export class PlayerSave {
      * is cleaned on load).
      */
     private static readonly TRANSIENT_FLAGS = new Set(["movement:ignore-clipping"]);
+    /** Items of an open window that the saved inventory had no room for: [{ id, amount, meta }], or null. */
+    public static readonly WINDOW_ITEMS_ATTRIBUTE = Player.WINDOW_ITEMS_ATTRIBUTE;
+
     /** Core state kept as attributes: logging out doesn't reset aggression tolerance (Wiki). */
     private static readonly persistentAttributeKeys = new Set<string>([
         ...Object.values(PlayerSave.LEGACY_FIELD_ATTRIBUTES),
@@ -63,6 +66,8 @@ export class PlayerSave {
         LOGIN_TOKENS_ATTRIBUTE,
         Player.STAT_RESTORE_LEFT_ATTRIBUTE,
         COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE,
+        // Known before the first load: the login after a crash is what gives these items back.
+        PlayerSave.WINDOW_ITEMS_ATTRIBUTE,
     ]);
 
     /** JSON of each attribute's default: a value equal to it isn't saved, and a save without the key loads it. */
@@ -71,6 +76,7 @@ export class PlayerSave {
         [LOGIN_TOKENS_ATTRIBUTE, "[]"],
         [Player.STAT_RESTORE_LEFT_ATTRIBUTE, String(Player.STAT_RESTORE_TICKS)],
         [COMBAT_STYLE_BY_CATEGORY_ATTRIBUTE, "{}"],
+        [PlayerSave.WINDOW_ITEMS_ATTRIBUTE, "null"],
     ]);
 
     public static persistAttribute(key: string, defaultValue?: unknown): void {
@@ -810,17 +816,21 @@ export class PlayerSave {
         playerSave.skullTimer = player.getSkullTimer();
         playerSave.skullType = player.getSkullType();
 
-        // Uncompleted trades are cancelled on login: include the player's own escrow
-        // in the snapshot without moving items in the running world.
-        const offered = player.getTrading()?.getContainer()?.getValidItems() ?? [];
+        // Items in an open window have left the inventory but are still the player's: the save has them back in it, as
+        // closing the window would, and the live window is not touched. "persistence:window-items" { player, items }:
+        // content adds the items its window (or bet) holds. A trade's own offer is added here.
+        const { PluginManager } = require("../../../../../plugins/PluginManager") as typeof import("../../../../../plugins/PluginManager");
+        const windowItems: Item[] = [...(player.getTrading()?.getContainer()?.getValidItems() ?? [])];
+        PluginManager.emitCustomEvent("persistence:window-items", { player, items: windowItems });
         const inventory = new Inventory(player).setItems(player.getInventory().getCopiedItems());
-        for (const item of offered) {
-            const stacks = item.getDefinition().isStackable();
-            const sameStack = stacks && inventory.getItems().some(held => held.getId() === item.getId()
-                && JSON.stringify(held.getMeta() ?? null) === JSON.stringify(item.getMeta() ?? null));
-            const slots = sameStack ? 0 : stacks ? 1 : item.getAmount();
-            if (inventory.getFreeSlots() < slots) throw new Error("Cannot snapshot trade escrow: inventory is full");
-            inventory.add(item.clone(), false);
+        // What no longer fits (the inventory filled up meanwhile) is saved beside it, for OpenWindowItems to give back.
+        const unfitted: { id: number, amount: number, meta: unknown }[] = [];
+        for (const item of windowItems) {
+            const fits = inventory.getAddableAmount(item);
+            if (fits > 0) inventory.add(item.clone().setAmount(fits), false);
+            if (fits < item.getAmount()) {
+                unfitted.push({ id: item.getId(), amount: item.getAmount() - fits, meta: item.getMeta() ?? null });
+            }
         }
 
         PlayerSave.persistAttribute(Player.BANK_NOTE_WITHDRAWAL_ATTRIBUTE, false);
@@ -828,7 +838,8 @@ export class PlayerSave {
         PlayerSave.persistAttribute(Player.BANK_QUANTITY_MODE_ATTRIBUTE, 0);
         PlayerSave.persistAttribute(Player.BANK_CUSTOM_QUANTITY_ATTRIBUTE, 0);
         PlayerSave.persistAttribute(Player.BANK_PLACEHOLDERS_ATTRIBUTE, false);
-        playerSave.inventory = inventory.getCopiedItems();
+        const carried = inventory.getCopiedItems();
+        playerSave.inventory = carried;
         playerSave.equipment = player.getEquipment().getCopiedItems();
         playerSave.appearance = PlayerSave.sanitizeAppearance(player.getAppearance().getLook());
         const liveSkills = player.getSkillManager().getSkills();
@@ -885,9 +896,14 @@ export class PlayerSave {
         // "persistence:snapshot" { player, save }: content that lends the player a temporary
         // character (the PvP Arena's fights) writes their own one into the save instead, so a
         // save never holds the lent one. Handlers change `save` (inventory, equipment, skills,
-        // spellBook, position, attributes ...), never the live player.
-        const { PluginManager } = require("../../../../../plugins/PluginManager") as typeof import("../../../../../plugins/PluginManager");
+        // spellBook, position, attributes ...), never the live player. One that sets another inventory replaces
+        // what the player's windows hold with it; one that only takes some items out edits the array it finds.
         PluginManager.emitCustomEvent("persistence:snapshot", { player, save: playerSave });
+        if (unfitted.length > 0 && playerSave.inventory === carried) {
+            const waiting = playerSave.attributes[PlayerSave.WINDOW_ITEMS_ATTRIBUTE];
+            playerSave.attributes[PlayerSave.WINDOW_ITEMS_ATTRIBUTE] = PlayerSave.cloneAttribute(
+                PlayerSave.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(waiting) ? waiting : []), ...unfitted]);
+        }
 
         return playerSave;
     }

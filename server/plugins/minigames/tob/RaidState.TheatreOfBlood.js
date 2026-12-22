@@ -21,6 +21,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Parties = require("./Parties.TheatreOfBlood");
+const { difficultyOf, buffDefence } = require("../RaidDifficulty");
 const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 const { ROOMS, VARBIT, SCRIPT, INTERFACE } = Shared;
@@ -523,13 +524,24 @@ class Raid {
     this.member(player);
   }
 
+  get difficulty() {
+    return difficultyOf(this, Shared.api(), this.players, { raid: "tob", hardMode: this.mode === "hard" });
+  }
+
   /** Wiki: hitpoints by team size (Shared.MODES); the team is whoever started the raid. */
   scale(npc) {
     const base = npc.getDefinition()?.getHitpoints?.() ?? npc.getHitpoints();
     // Rounded down: the Wiki's 11-hitpoint nylocas have 9 for four players and 8 for three.
-    const hitpoints = Math.max(1, Math.floor(base * Shared.MODES[this.mode].hitpoints(this.size)));
-    npc.setMaxHitpoints?.(hitpoints);
-    npc.setHitpoints(hitpoints);
+    this.toughen(npc, Math.max(1, Math.floor(base * Shared.MODES[this.mode].hitpoints(this.size))));
+  }
+
+  /** Sets a monster's hitpoints (the team's share), with the raid's difficulty on top and on its Defence; returns them. */
+  toughen(npc, hitpoints) {
+    const tough = Math.floor(hitpoints * this.difficulty.hitpoints);
+    npc.setMaxHitpoints?.(tough);
+    npc.setHitpoints(tough);
+    buffDefence(npc, this.difficulty, Shared.core().Skill);
+    return tough;
   }
 
   buildRoom(key) {
@@ -877,6 +889,15 @@ class Raid {
     if (this.over || this.failed) return;
     this.failed = true;
     const Retrieval = require("./Retrieval.TheatreOfBlood");
+    // Everyone's first: the Dawnbringer stays behind from an open window too, before a trade closes and gives offers back.
+    for (const player of this.players) {
+      if (player.getArea?.() !== this.area) continue;
+      Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, keepOpen: true, discard: (id) => id === Shared.ITEM.DAWNBRINGER });
+    }
+    // Then what each of the dead has in an open window joins their own items, so no offer falls as its trade closes.
+    for (const player of this.players) {
+      if (player.getArea?.() === this.area && this.member(player).jailed) Shared.api().emitCustomEvent("window-items:hold", { player });
+    }
     for (const player of [...this.players]) {
       if (player.getArea?.() !== this.area) {
         this.letGo(player);
@@ -934,8 +955,14 @@ class Raid {
   /** Takes a player out of the raid and their party. */
   remove(player) {
     const member = this.members.get(player);
-    Shared.removeDawnbringer(player);
+    // Their own items must not fall in the instance they are leaving.
+    Shared.removeDawnbringer(player, { overflowAt: this.isInside(player) ? Shared.loc(Shared.OUTSIDE) : undefined });
     Shared.removeBandages(player);
+    // One whose connection is gone can't pick anything up: an open window closes while they are still inside, where what
+    // doesn't fit waits for the next login.
+    if (this.isInside(player) && player.isHeldInInstance?.()) {
+      Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: Shared.loc(Shared.OUTSIDE) });
+    }
     if (member?.jailed) {
       member.jailed = false;
       player.getMovementQueue().setBlockMovement(false);

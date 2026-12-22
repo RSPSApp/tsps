@@ -339,6 +339,20 @@ function leave(player) {
   CombatAchievements.leftNeypotzli(player);
 }
 
+/**
+ * A death in Neypotzli takes its resources and potions without a word or a vial: they reach neither the floor nor the
+ * grave (rsprox 237/01104 t23713 and t23867). Runs on the respawn tick, before the death's items are sorted.
+ */
+function loseOnDeath({ player }) {
+  if (!inNeypotzli(sourceOf(player, player.getLocation()))) return;
+  const { neypotzli } = Common.data;
+  const inventory = player.getInventory();
+  for (const id of [...neypotzli.resources, ...neypotzli.potions].map(itemId)) {
+    const amount = inventory.getAmount(id);
+    if (amount > 0) inventory.deleteNumber(id, amount);
+  }
+}
+
 function onMapSquare({ player, location }) {
   if (location && !inNeypotzli(sourceOf(player, location))) leave(player);
 }
@@ -370,6 +384,7 @@ module.exports = function attachCamps(api) {
   // time. Leaving is checked per map square crossed (areas.md), not per tick.
   api.onPlayerMapSquareChange(onMapSquare);
   api.onPlayerLogin(onLogin);
+  api.onCustomEvent("player:death-announce", loseOnDeath);
 };
 
 Object.assign(module.exports, { inNeypotzli, fizzle, chance, afterGathering });

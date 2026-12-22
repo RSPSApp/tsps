@@ -1507,10 +1507,13 @@ Tier 1 counts once the character chose its first relic.
   `respawn-point:location` tile, or the league home when that area is locked), so the grave moves to the respawn point. PvM deaths and other worlds are unchanged.
 - **Respawns** (Raging Echoes and Demonic Pacts, always): the rocks and trees measured in league recordings come back in their
   recorded time (`respawn.rocks`, `respawn.trees`, in ticks; depleted to full loc, Leagues V 1858 and 1723, Leagues VI 1098,
-  1102 and 4046): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 14 to 19 (19 half
-  the time, as recorded), oak and willow 2. Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
+  1102 and 4046; teak and mahogany 75, maple 1098, yew 70 and 1098, magic 559 and 1098): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 14 to 19 (19 half
+  the time, as recorded), oak, willow, teak and mahogany 2, maple 14, yew and magic 19 (maple is recorded in Leagues VI only,
+  mahogany in Leagues V only; both leagues use the one time). Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
   "3x in most cases", "much higher" for some, such as runite rocks: the rest is ours, no recording of NPC respawns).
   Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`) and `npc:respawn-ticks`.
+  A tree on a farming patch keeps the main game's wait (`patchTicks` of `woodcutting:deplete-tree`): in Leagues V a magic
+  patch's stump stood at least 96 ticks (rsprox 910435 ticks 4324-4420) and a yew's 43 until it was dug up (910375 ticks 831-874).
   Ground items are not covered. In the Mining Guild's members' area the guild's halving runs first: a
   recorded rock time replaces it (coal stays 11), while an unrecorded rock takes half and then a third
   (ours: no recording of a league character in the guild).
@@ -1663,6 +1666,12 @@ Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved b
 runtime has no per-step save to carry across scrolls); the crystal of memories's recording (none exists).
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
+
+Demonic Pacts' Chambers of Xeric Challenge Mode, Theatre of Blood Hard Mode and Tombs of Amascut at
+level 500 or more have monsters with 50% more hitpoints and 25% more Defence, and hit raiders 25%
+harder (`raidDifficulty`, event `raid:difficulty`, `minigames/RaidDifficulty.js`;
+[Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League)). A raider's own overload damage is
+unchanged.
 
 The Echo home teleport scroll (Raging Echoes reward) unlocks its home teleport animation, picker
 entry 8 (`combat/HomeTeleports.plugin.js`, varbit 17584; ids from the cache, not captured). The

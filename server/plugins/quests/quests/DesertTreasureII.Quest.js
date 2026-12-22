@@ -7628,7 +7628,7 @@ module.exports = function registerDesertTreasureII(api) {
   const lassarCity = require("../dt2/Lassar.DesertTreasureII")(api, {
     LASSAR, setLassar, inChapter, has, talk, nextTicks, showChapterTitle, statement, doubleItemStatement,
     markBossStarted: (p) => markBossStarted(p, "whisperer"), syncWhispererRemains, medallionOpen: whispererMedallionOpen,
-    ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem,
+    ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem, finished: (p) => stage(p) >= S.COMPLETE,
     CISTERN_DRAIN: LASSAR_CISTERN_DRAIN_LOC, KETLA_WORKBENCH: LASSAR_KETLA_WORKBENCH,
   });
   // Read by the finale's handlers above at run time, after registration.

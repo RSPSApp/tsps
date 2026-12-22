@@ -193,9 +193,13 @@ export class Combat {
         if (!location) return this.PVP_TIMER_MS;
         // Multi-combat has no PJ lock; leave its existing retarget hold alone.
         if (Wilderness.isMulti(location.getX(), location.getY(), location.getZ())) return this.PVP_TIMER_MS;
-        if (Wilderness.isGeographicPvp(location)) return this.WILDERNESS_PVP_TIMER_MS;
-        if (pvpWorld) return this.PVP_WORLD_TIMER_MS;
-        return this.PVP_TIMER_MS;
+        const window = Wilderness.isGeographicPvp(location) ? this.WILDERNESS_PVP_TIMER_MS
+            : pvpWorld ? this.PVP_WORLD_TIMER_MS : this.PVP_TIMER_MS;
+        // `pvp:pj-timer` { character, ms }: a game mode's own single-way window (Deadman). Loaded
+        // lazily: PluginManager imports Player, which imports Combat.
+        const query = { character, ms: window };
+        require("../../../plugins/PluginManager").PluginManager.emitCustomEvent("pvp:pj-timer", query);
+        return query.ms;
     }
 
     public preserveMovementForTicks(ticks = 1): void {

@@ -285,6 +285,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const VANLIGGA_ATTRIBUTE = "quest.the_fremennik_isles.vanligga"; // 0 none, 1 collected, 2 paid, 4 refunded
   const BORK_ATTRIBUTE = "quest.the_fremennik_isles.bork";
   const TROLL_KILLS_ATTRIBUTE = "quest.the_fremennik_isles.troll-kills";
+  /** Mawnis has the Troll King's head: live's own stage, 330, from the box that hands it over (rsprox 243/970784 t8048). */
+  const HEAD_GIVEN_ATTRIBUTE = "quest.the_fremennik_isles.head-given";
+  /** How many of the two lots of combat XP are still to be chosen. */
+  const COMBAT_XP_ATTRIBUTE = "quest.the_fremennik_isles.combat-xp-left";
 
   const TAX_FLAG_FLOSI = 1 << 0;
   const TAX_FLAG_KEEPA = 1 << 1;
@@ -553,8 +557,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       .replace(/\[number\]/g, "1");
   }
 
+  /** The coins, on the floor by the player when there is no room: every caller moves the quest on with them. */
   function addCoins(player, amount) {
-    player.getInventory().adds(COINS, amount);
+    player.getInventory().forceAdd(player, new Item(COINS, amount));
   }
 
   // ==========================================================================
@@ -894,12 +899,28 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     play(player, npcId, "starting-off-talking-to-king-sorvott-iv");
   }
 
+  const headGiven = (player) => Number(player.getAttribute(HEAD_GIVEN_ATTRIBUTE)) === 1;
+
+  /** With the head handed over and the talk cut short, it goes on after that box: the helm and the end of the quest. */
+  function returnVictorious(player, npcId) {
+    const variant = "returning-victorious-returning-to-mawnis-victorious";
+    startTranscript(api, player, npcId, PAGE, variant, headGiven(player) ? (steps) => {
+      const withHead = steps.find((step) => step.id === "M7cMyx")?.steps ?? [];
+      return withHead.slice(withHead.findIndex((step) => step.id === "xq4Jp-") + 1);
+    } : undefined);
+    return variant;
+  }
+
   function talkToMawnis(event) {
     const { player, npcId } = event;
     if (!MAWNIS_IDS.has(npcId)) return false;
     const stage = stageOf(player);
+    if (quest.isComplete(player) && combatXpLeft(player) > 0) {
+      offerCombatXp(player);
+      return true;
+    }
     if (quest.isComplete(player)) return play(player, npcId, "post-quest-talking-to-mawnis-burowgar");
-    if (stage >= STAGE_HEAD_TAKEN) return play(player, npcId, "returning-victorious-returning-to-mawnis-victorious");
+    if (stage >= STAGE_HEAD_TAKEN) return returnVictorious(player, npcId);
     if (stage >= STAGE_CHAMPION) return play(player, npcId, "gear-of-a-champion-swearing-your-oaths-talking-to-mawnis");
     if (stage === STAGE_ARMOUR_DONE) {
       if (carriedOrWorn(player, NEITIZNOT_SHIELD)) {
@@ -1209,9 +1230,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
           && yakHideCraftingLevel(player) >= 43;
       // Troll King.
       case "75_TlB":
-        return !hasItem(player, TROLL_HEAD);
+        return !hasItem(player, TROLL_HEAD) && !headGiven(player);
       case "M7cMyx":
-        return hasItem(player, TROLL_HEAD);
+        return hasItem(player, TROLL_HEAD) || headGiven(player);
       // Post-quest helm.
       case "nZc9RC":
         return !hasItem(player, HELM_OF_NEITIZNOT);
@@ -1392,13 +1413,19 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       // coins picture. The blanks fill the event's own text: the step is the shared transcript, so
       // writing it would show the first player's tier to everyone after.
       case "-UQEZy":
-        if (hasTaskOres(player)) takeTaskOres(player);
+        if (stageOf(player) !== STAGE_ORE_TASK || !hasTaskOres(player)) {
+          event.handled = true;
+          event.end = true;
+          return;
+        }
+        takeTaskOres(player);
         event.text = fillText(player, event.text);
         event.box = { statement: true };
+        // The coins come with this box and the stage (rsprox 243/970784 t2778), before the box that shows them.
+        addCoins(player, ORE_REWARD_COINS);
         setStage(player, STAGE_ORES_DELIVERED);
         return;
       case "02jNR_":
-        addCoins(player, ORE_REWARD_COINS);
         event.text = fillText(player, event.text);
         event.box = { items: [COINS] };
         return;
@@ -1518,6 +1545,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       // Head and completion.
       case "xq4Jp-":
         if (hasItem(player, TROLL_HEAD)) player.getInventory().deleteNumber(TROLL_HEAD, 1);
+        player.setAttribute(HEAD_GIVEN_ATTRIBUTE, 1);
         return;
       case "fWsiWT":
         event.handled = true;
@@ -1926,7 +1954,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (npcId === ICE_TROLL_KING) {
       if (stageOf(killer) < STAGE_TEN_TROLLS || quest.isComplete(killer)) return;
       setStage(killer, STAGE_HEAD_TAKEN);
-      killer.getInventory().adds(TROLL_HEAD, 1);
+      killer.setAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
+      killer.getInventory().forceAdd(killer, new Item(TROLL_HEAD, 1));
       killer.sendMessage("You take the Troll King's head as proof of your victory.");
     }
   }
@@ -2009,7 +2038,12 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     ];
   }
 
-  function offerCombatXp(player, round) {
+  const combatXpLeft = (player) => Number(player.getAttribute(COMBAT_XP_ATTRIBUTE)) || 0;
+
+  /** The choice of a combat skill, while a lot is left. A menu closed without an answer keeps it for Mawnis. */
+  function offerCombatXp(player) {
+    const left = combatXpLeft(player);
+    if (left < 1) return;
     const choices = [
       ["Attack", Skill.ATTACK],
       ["Strength", Skill.STRENGTH],
@@ -2017,15 +2051,17 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       ["Hitpoints", Skill.HITPOINTS],
     ];
     const grant = (label, skill) => {
+      if (combatXpLeft(player) !== left) return;
+      player.setAttribute(COMBAT_XP_ATTRIBUTE, left - 1);
       player.getSkillManager().addExperiences(skill, 10000);
       player.sendMessage(`You are awarded 10,000 ${label} experience.`);
-      if (round === 1) offerCombatXp(player, 2);
+      offerCombatXp(player);
     };
     const pairs = [];
     for (const [label, skill] of choices) {
       pairs.push(label, () => grant(label, skill));
     }
-    api.sendMultiChatboxPrompt(player, `Choose a combat skill (${round} of 2)`, ...pairs);
+    api.sendMultiChatboxPrompt(player, `Choose a combat skill (${3 - left} of 2)`, ...pairs);
   }
 
   function grantRewards(player, quest, options = {}) {
@@ -2036,17 +2072,18 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     // A completion without experience (a league's quest pack) offers no combat XP either.
     // `prompts: false` (::quest all): no choice pop-ups, so no combat XP either.
     if (options.experience === false || options.prompts === false) return;
+    player.setAttribute(COMBAT_XP_ATTRIBUTE, 2);
     // NpcDialogues sends sendInterfaceRemoval right after the final action, which
     // would wipe a prompt opened now: open it on the next tick instead.
     const { CountdownTask, TaskManager } = api.core;
     if (!CountdownTask || !TaskManager) {
-      offerCombatXp(player, 1);
+      offerCombatXp(player);
       return;
     }
     TaskManager.submit(
       new CountdownTask(player, 1, () => {
         if (player.isRegistered?.() === false) return;
-        offerCombatXp(player, 1);
+        offerCombatXp(player);
       })
     );
   }
@@ -2069,6 +2106,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(VANLIGGA_ATTRIBUTE);
   api.persistAttribute(BORK_ATTRIBUTE);
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
+  api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
+  api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     combatNpcIds: () => [ICE_TROLL_KING],

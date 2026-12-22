@@ -67,7 +67,7 @@ function login(name) {
   const lines = [];
   const sendMessage = player.sendMessage.bind(player);
   player.sendMessage = (line) => { lines.push(line); return sendMessage(line); };
-  return { name, socket, player, lines };
+  return { name, socket, connection, player, lines };
 }
 
 /** A new character carrying the seven items, unskulled, at full health. */
@@ -594,4 +594,44 @@ test("the Fractured Archive: deaths 0 to 8 ticks apart wipe the party once, as a
       assert.deepEqual(sum(kept, grave(player), floor(player)), ALL, `${gap} ticks apart, the ${who}: the rest in one place, once`);
     }
   }
+});
+
+/** Guide prices holds the raider's own items (LOAD), and the inventory behind it is full of `FILLER`. */
+const FILLER = 1265;
+async function openWindow({ player, connection }) {
+  for (const [groupId, childId] of [[387, 3], [464, 10]]) {
+    await connection.dispatch([{ type: "widget_action", widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
+    connection.processTurnPackets();
+  }
+  assert.equal(player.__priceCheckerContainer.getValidItems().length, LOAD.length);
+  while (player.getInventory().getFreeSlots() > 0) player.getInventory().adds(FILLER, 1);
+}
+
+test("the Fractured Archive: a wipe takes what is in an open window with the rest", async (t) => {
+  const { a, b } = archive(t);
+  for (const client of [a, b]) client.player.setHitpoints(0);
+  until(() => a.player.getHitpoints() > 0 && b.player.getHitpoints() > 0 && !a.player.isFinishingDeath() && !b.player.isFinishingDeath());
+  await openWindow(a);
+  ticks(16);
+  assert.equal(size(carried(a.player)), 3);
+  assert.deepEqual(sum(carried(a.player), grave(a.player), floor(a.player)), ALL);
+  assert.equal(a.player.getAttribute("inventory:window-items") ?? null, null);
+});
+
+test("the Fractured Archive: a member lost to the fight by a closed connection loses an open window's items at the login", async (t) => {
+  const { a, b, raid } = archive(t);
+  await openWindow(a);
+  await logout(a);
+  const waiting = a.player.getAttribute("inventory:window-items");
+  assert.equal(count(waiting.map(({ id, amount }) => [id, amount]))[LOAD[0]], 1);
+  assert.deepEqual(floor(a.player), {});
+  b.player.setHitpoints(0);
+  ticks(24);
+  assert.ok(!Archive.Raid.byId?.(raid.id));
+  const again = login(a.name);
+  t.after(() => { if (online(again)) again.socket.close(); ticks(2); });
+  ticks(4);
+  assert.equal(size(carried(again.player)), 3);
+  assert.deepEqual(sum(carried(again.player), grave(again.player), floor(again.player)), ALL);
+  assert.equal(again.player.getAttribute("inventory:window-items") ?? null, null);
 });

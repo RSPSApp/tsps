@@ -545,6 +545,23 @@ module.exports = function registerLunarDiplomacyQuest(api) {
       || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(itemId));
   }
 
+  /**
+   * The seal is still the player's: carried, worn, in a bank tab, in their grave or with Death, or kept by an item
+   * retrieval service. A placeholder for it in a bank tab counts too (Wiki, Lunar Diplomacy: "If you lose or destroy the
+   * seal and have a placeholder for it in your bank, Brundt won't give you a replacement until you remove the
+   * placeholder"). Brundt replaces a lost one only (Wiki, Seal of Passage: "if they do not have one banked"), and The
+   * Fremennik Exiles' woods ask the same question ("seal-of-passage:owned").
+   */
+  function sealOwned(player) {
+    if (hasSeal(player) || owned(player, SEAL_OF_PASSAGE)) return true;
+    const stored = { player, grave: null, office: [] };
+    api.emitCustomEvent("gravestones:state", stored);
+    if ([...(stored.grave?.items ?? []), ...(stored.office ?? [])].some((item) => item?.id === SEAL_OF_PASSAGE && item.amount > 0)) return true;
+    const kept = { player, items: [] };
+    api.emitCustomEvent("item-retrieval:items", kept);
+    return kept.items.some((item) => item?.itemId === SEAL_OF_PASSAGE && item.amount > 0);
+  }
+
   function stageBetween(player, min, max = Number.POSITIVE_INFINITY) {
     const stage = stageOf(player);
     return stage >= min && stage < max;
@@ -971,13 +988,13 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   function selectBrundt(player) {
     const stage = stageOf(player);
     if (stage >= STAGE_COMPLETE) {
-      if (!hasSeal(player)) {
+      if (!sealOwned(player)) {
         return "getting-started-talking-to-brundt-the-chieftain-after-losing-the-seal-of-passage";
       }
       return "post-quest-talking-to-brundt-the-chieftain-after-the-quest";
     }
     if (stage >= STAGE_SEAL) {
-      return hasSeal(player)
+      return sealOwned(player)
         ? "getting-started-talking-to-brundt-the-chieftain-holding-the-seal-of-passage"
         : "getting-started-talking-to-brundt-the-chieftain-after-losing-the-seal-of-passage";
     }
@@ -1679,7 +1696,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   }
 
   function giveSeal(player) {
-    if (hasSeal(player)) return;
+    if (sealOwned(player)) return;
     if (!hasFreeSlots(player)) {
       reject(player, "You need a free inventory space for the Seal of Passage.");
       return;
@@ -2579,6 +2596,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction(talkToBrundt);
+  api.onCustomEvent("seal-of-passage:owned", (event) => { if (event?.player) event.owned = sealOwned(event.player); });
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);

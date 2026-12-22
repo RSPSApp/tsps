@@ -309,7 +309,9 @@ function declineOrder(player, tier) {
 function checkBox({ player }) {
   const session = sessions.get(player);
   if (!session) {
-    player.sendMessage("You have no delivery to check.");
+    // Wiki (Aluft Aloft box, Trivia): a box with no delivery to its name disappears when checked.
+    player.getInventory().deleteNumber(BOX_ID, player.getInventory().getAmount(BOX_ID));
+    player.sendMessage("You are not currently playing the game, so you don't need this box!");
     return;
   }
   player.sendMessage(`Your delivery box says: ${session.npcName} wants a ${session.itemName}.`);

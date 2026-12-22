@@ -6,7 +6,8 @@
  * nothing is used or dropped); 2 every heal +20% (the core's `stats:heal`, floored); 3 the three
  * attack rolls x2; 4 damage taken x0.85 (the incoming-damage modifier); 5 Prayer restores x1.25
  * (the core's `skills:restore`); 6 60% Prayer penetration: the roll bypasses the target's
- * protection prayer and the damage then takes 40% of the usual reduction.
+ * protection prayer and the damage then takes 40% of the usual reduction; a boss that prays in its own
+ * content asks with `combat:npc-prayer-penetration`.
  */
 const Common = require("./Common.LeagueCombatMasteries");
 
@@ -89,6 +90,26 @@ function penetrateDamage({ attacker, target, combatType, damage }) {
   damage.setDamage(Math.floor(damage.getDamage() * damageFactor(attacker, target, combatType)));
 }
 
+/** Hits a boss's own prayer let through on request -> the share that goes through. */
+const throughNpcPrayer = new WeakMap();
+
+/** "combat:npc-prayer-penetration" { attacker, target, hit, combatType, share }: a boss whose content prays against `hit`. */
+function npcPrayer(request) {
+  const passive = Common.passiveEffect(request.attacker, 6);
+  if (!passive) return;
+  request.share = Math.max(request.share, passive.penetration);
+  throughNpcPrayer.set(request.hit, passive.penetration);
+}
+
+/** "combat:hit-queued": the share is cut from the final damage, before its XP. */
+function cutNpcPrayer({ hit }) {
+  const share = throughNpcPrayer.get(hit);
+  if (share === undefined) return;
+  throughNpcPrayer.delete(hit);
+  for (const part of hit.getHits()) part.multiplyDamage(share);
+  hit.updateTotalDamage();
+}
+
 module.exports = function attach(api) {
   core = api.core;
   api.onCustomEvent("magic:rune-saving", runeSaving);
@@ -102,6 +123,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("skills:restore", restore);
   api.onCombatHitRoll(penetrateRoll);
   api.onCombatHitDamage(penetrateDamage);
+  api.onCustomEvent("combat:npc-prayer-penetration", npcPrayer);
+  api.onCustomEvent("combat:hit-queued", cutNpcPrayer);
 };
 
 

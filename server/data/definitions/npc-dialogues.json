@@ -522380,7 +522380,158 @@
           "type": "choice",
           "options": [
             {
-              "text": "Tell me about the Guild."
+              "text": "Tell me about the Guild.",
+              "steps": [
+                {
+                  "player": "Tell me about the guild."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alec Kincade",
+                  "text": "The Myths' Guild is home to those who wish to uncover the lost secrets of this world. We investigate the myths of these lands to see if any facts may be hidden within them.",
+                  "speaker_ids": [
+                    7950
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alec Kincade",
+                  "text": "Here, we discover things that others only dream of. However, the cost of entry is not insignificant. Only the most worthy may share in our secrets.",
+                  "speaker_ids": [
+                    7950
+                  ]
+                },
+                {
+                  "player": "Am I worthy?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player is in a free-to-play world and has not started Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "steps": [
+                        {
+                          "type": "message",
+                          "text": "Prompt to sign up for membership appears.",
+                          "id": "C5kXUs"
+                        }
+                      ],
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "I'm afraid not. Perhaps that will change one day.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "anYwvn"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has not started Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "Not yet. However, that could well change.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "For as long as history remembers, dragons have roamed these lands, but despite how long they've been here, much of their history remains hidden.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "There are tales of course, but tales are not enough for us. We want you to discover the truth. Where did the dragons come from? Why are they here? Who do they serve?",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "Answer these questions for us. Help us fill our Library of Knowledge. In return, we will grant you access to the guild and you will reap the rewards within.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "So, do you feel up for the challenge?",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "choice",
+                      "prompt": "Start the Dragon Slayer II quest?",
+                      "options": [
+                        {
+                          "text": "Yes.",
+                          "steps": [
+                            {
+                              "player": "Yes. Where should I begin?"
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Alec Kincade",
+                              "text": "Head to Karamja Wines, Spirits, and Beers at Musa Point. There you'll find Dallas Jones. We've heard that he is investigating the destruction of Crandor. This seems like a good place to start.",
+                              "speaker_ids": [
+                                7950
+                              ]
+                            },
+                            {
+                              "type": "line",
+                              "speaker": "Alec Kincade",
+                              "text": "Good luck.",
+                              "speaker_ids": [
+                                7950
+                              ]
+                            },
+                            {
+                              "type": "end"
+                            }
+                          ],
+                          "hook": "quest:dragon-slayer-ii:start",
+                          "quest": "Dragon Slayer II"
+                        },
+                        {
+                          "text": "No.",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "RAgH8t"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "f8udt0"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has finished Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "1xXlmD"
+                    }
+                  ],
+                  "id": "AcDyfE"
+                }
+              ]
             },
             {
               "text": "How can I gain access to the Guild?",
@@ -522528,7 +522679,13 @@
               ]
             },
             {
-              "text": "Goodbye."
+              "text": "Goodbye.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "eGIygO"
+                }
+              ]
             }
           ]
         }
@@ -522546,7 +522703,162 @@
           "type": "choice",
           "options": [
             {
-              "text": "Tell me about the guild."
+              "text": "Tell me about the guild.",
+              "steps": [
+                {
+                  "player": "Tell me about the Guild."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alec Kincade",
+                  "text": "The Myths' Guild is home to those who wish to uncover the lost secrets of this world. We investigate the myths of this land to see if any facts may be hidden within them.",
+                  "speaker_ids": [
+                    7950
+                  ]
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has not finished Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "5WZpkX"
+                    }
+                  ],
+                  "id": "FqjBHO"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has finished Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "W2sOlk"
+                    }
+                  ],
+                  "id": "BcrrSC"
+                },
+                {
+                  "player": "Am I worthy?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player does not have the requirements for Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "TyWQUM"
+                    }
+                  ],
+                  "id": "y8hJD8"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has the requirements but has not started Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "Not yet. However, that could well change.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "For as long as history remembers, dragons have roamed these lands. But despite how long they've been here, much of their history remains hidden.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "There are tales of course but tales are not enough for us. We want you to discover the truth. Where did the dragons come from? Why are they here? Who do they serve?",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "Answer these questions for us. Help us fill our Library of Knowledge. In return, we will grant you access to the Guild and you will reap the rewards within.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "So do you feel up for the challenge?",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "choice",
+                      "prompt": "Start the Dragon Slayer II quest?",
+                      "options": [
+                        {
+                          "text": "Yes.",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "Pv0Z-o"
+                            }
+                          ],
+                          "hook": "quest:dragon-slayer-ii:start",
+                          "quest": "Dragon Slayer II"
+                        },
+                        {
+                          "text": "No.",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "RAgH8t"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "joz2pL"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has started Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "-sCncK"
+                    }
+                  ],
+                  "id": "kEVBP6"
+                },
+                {
+                  "type": "condition",
+                  "text": "Prior to the release of Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "iA8n0P"
+                    }
+                  ],
+                  "id": "_vr5hl"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has completed Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "1xXlmD"
+                    }
+                  ],
+                  "id": "RQ3AoZ"
+                }
+              ]
             },
             {
               "text": "Let's talk about my quest.",
@@ -522670,7 +522982,13 @@
               ]
             },
             {
-              "text": "Goodbye."
+              "text": "Goodbye.",
+              "steps": [
+                {
+                  "type": "call",
+                  "branch": "eGIygO"
+                }
+              ]
             }
           ]
         }
@@ -533375,7 +533693,169 @@
           "type": "choice",
           "options": [
             {
-              "text": "Tell me about the Guild."
+              "text": "Tell me about the Guild.",
+              "steps": [
+                {
+                  "player": "Tell me about the Guild."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alec Kincade",
+                  "text": "The Myths' Guild is home to those who wish to uncover the lost secrets of this world. We investigate the myths of this land to see if any facts may be hidden within them.",
+                  "speaker_ids": [
+                    7950
+                  ]
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has not finished Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "5WZpkX"
+                    }
+                  ],
+                  "id": "FqjBHO"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has finished Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "W2sOlk"
+                    }
+                  ],
+                  "id": "BcrrSC"
+                },
+                {
+                  "player": "Am I worthy?"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player does not have the requirements for Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "TyWQUM"
+                    }
+                  ],
+                  "id": "y8hJD8"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has the requirements but has not started Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "Not yet. However, that could well change.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "For as long as history remembers, dragons have roamed these lands. But despite how long they've been here, much of their history remains hidden.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "There are tales of course but tales are not enough for us. We want you to discover the truth. Where did the dragons come from? Why are they here? Who do they serve?",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "Answer these questions for us. Help us fill our Library of Knowledge. In return, we will grant you access to the Guild and you will reap the rewards within.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "So do you feel up for the challenge?",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "choice",
+                      "prompt": "Start the Dragon Slayer II quest?",
+                      "options": [
+                        {
+                          "text": "Yes.",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "Pv0Z-o"
+                            }
+                          ],
+                          "hook": "quest:dragon-slayer-ii:start",
+                          "quest": "Dragon Slayer II"
+                        },
+                        {
+                          "text": "No.",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "RAgH8t"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "id": "joz2pL"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has started Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "-sCncK"
+                    }
+                  ],
+                  "id": "kEVBP6"
+                },
+                {
+                  "type": "condition",
+                  "text": "Prior to the release of Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "iA8n0P"
+                    }
+                  ],
+                  "id": "_vr5hl"
+                },
+                {
+                  "type": "condition",
+                  "text": "If the player has completed Dragon Slayer II:",
+                  "steps": [
+                    {
+                      "type": "line",
+                      "speaker": "Alec Kincade",
+                      "text": "Absolutely. You've proven your worth to the guild and may enter whenever you please.",
+                      "speaker_ids": [
+                        7950
+                      ]
+                    },
+                    {
+                      "type": "end"
+                    }
+                  ],
+                  "id": "RQ3AoZ"
+                }
+              ]
             },
             {
               "text": "Let's talk about my quest.",
@@ -533522,7 +534002,23 @@
               ]
             },
             {
-              "text": "Goodbye."
+              "text": "Goodbye.",
+              "steps": [
+                {
+                  "player": "Goodbye."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Alec Kincade",
+                  "text": "Farewell, adventurer.",
+                  "speaker_ids": [
+                    7950
+                  ]
+                },
+                {
+                  "type": "end"
+                }
+              ]
             }
           ]
         },
@@ -533701,6 +534197,136 @@
           "type": "jump",
           "reference": "above",
           "id": "0mDWfv"
+        }
+      ],
+      "RAgH8t": [
+        {
+          "player": "No. This is too much for me."
+        },
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "As you wish. If you change your mind, you know where we are.",
+          "speaker_ids": [
+            7950
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "1xXlmD": [
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "Absolutely. You've proven your worth to the guild and may enter whenever you please.",
+          "speaker_ids": [
+            7950
+          ]
+        }
+      ],
+      "eGIygO": [
+        {
+          "player": "Goodbye."
+        },
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "Farewell, adventurer.",
+          "speaker_ids": [
+            7950
+          ]
+        }
+      ],
+      "5WZpkX": [
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "We discover things here that others only dream of. The cost of entry is not insignificant though, only the most worthy may share in our secrets.",
+          "speaker_ids": [
+            7950
+          ]
+        }
+      ],
+      "W2sOlk": [
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "Here you will discover things that others only dream of. The cost of entry is not insignificant though, only the most worthy may share in our secrets.",
+          "speaker_ids": [
+            7950
+          ]
+        }
+      ],
+      "TyWQUM": [
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "Not yet. However, that could well change. Go out and hone your skills then return to us.",
+          "speaker_ids": [
+            7950
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "Pv0Z-o": [
+        {
+          "player": "Yes. Where should I begin?"
+        },
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "Head to Karamja Wines, Spirits, and Beers at Musa Point. There you'll find Dallas Jones. We've heard that he is investigating the destruction of Crandor. This seems like a good place to begin.",
+          "speaker_ids": [
+            7950
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "Good luck.",
+          "speaker_ids": [
+            7950
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "-sCncK": [
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "Not yet. However, you are on the right path. Complete the task we've assigned you and we will allow you entry into the Guild.",
+          "speaker_ids": [
+            7950
+          ]
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "iA8n0P": [
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "I'm afraid the Guild is not currently accepting new members. However, we will soon be opening our doors again.",
+          "speaker_ids": [
+            7950
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Alec Kincade",
+          "text": "When we do, you should return here. We may well have a place for you.",
+          "speaker_ids": [
+            7950
+          ]
+        },
+        {
+          "type": "end"
         }
       ],
       "-fDz0m": [

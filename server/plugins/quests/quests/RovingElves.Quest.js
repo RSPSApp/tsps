@@ -142,9 +142,14 @@ module.exports = function registerRovingElvesQuest(api) {
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const give = (player, itemId, amount = 1) => player.getInventory().adds(itemId, amount);
+  // The seed is the quest's only way on: what does not fit lands under the player, as a quest reward does.
+  const giveSeed = (player) => player.getInventory().forceAdd(player, new Item(ENCHANTED_SEED_ITEM_ID, 1));
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
   const hasOldSeed = (player) => held(player, OLD_SEED_ITEM_ID);
-  const hasEnchantedSeed = (player) => held(player, ENCHANTED_SEED_ITEM_ID);
+  /** Carried, or the player's own on the ground, where a full inventory puts it: it is not lost yet. */
+  const hasEnchantedSeed = (player) => held(player, ENCHANTED_SEED_ITEM_ID)
+    || api.getItemOnGroundManager().ownedBy(player.getUsername())
+      .some((item) => item.getItem().getId() === ENCHANTED_SEED_ITEM_ID);
 
   function questComplete(player, key) {
     const request = { player, key, complete: null };
@@ -228,7 +233,8 @@ module.exports = function registerRovingElvesQuest(api) {
     // The partly used form and its saved count, as CrystalBowAndShield.plugin.js keeps them.
     const reward = new Item(shield ? ItemIdentifiers.CRYSTAL_SHIELD : ItemIdentifiers.CRYSTAL_BOW, 1);
     reward.setMetaValue(shield ? "crystal-shield" : "crystal-bow", { charges: REWARD_CHARGES });
-    player.getInventory().add(reward, true);
+    // What does not fit lands under the player, as every quest reward does (QuestRuntime.giveReward).
+    player.getInventory().forceAdd(player, reward);
   }
 
   function chosenRewardItemId(player) {
@@ -355,12 +361,12 @@ module.exports = function registerRovingElvesQuest(api) {
       return;
     }
     if (stepId === RECEIVE_ENCHANTED_MESSAGE_ID) {
-      if (!hasEnchantedSeed(player)) give(player, ENCHANTED_SEED_ITEM_ID, 1);
+      if (!hasEnchantedSeed(player)) giveSeed(player);
       if (quest.getStage(player) < STAGE_ENCHANTED) quest.setStage(player, STAGE_ENCHANTED);
       return;
     }
     if (stepId === RECEIVE_REPLACEMENT_MESSAGE_ID) {
-      if (!hasEnchantedSeed(player)) give(player, ENCHANTED_SEED_ITEM_ID, 1);
+      if (!hasEnchantedSeed(player)) giveSeed(player);
       return;
     }
     if (stepId === ISLWYN_BOW_MESSAGE_ID || stepId === ISLWYN_SHIELD_MESSAGE_ID) {

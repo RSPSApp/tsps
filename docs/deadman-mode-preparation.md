@@ -220,3 +220,11 @@ Iteration: permanent Deadman (world 345). With the charm held, each altar craft 
 Each Deadman is its own ruleset, keyed in `plugins/modes/deadman/data/iterations.json`. `permanent` (World 345, the default) loads every unit; the others load only what their Wiki page supports (Annihilation: the disabled content, guards and looting bag; Reborn, Apocalypse, Armageddon: character entry only). A new unit is permanent-only until listed; add it to the plugin with `load("Name")`, not `require`.
 
 Missing from Annihilation, because they also hold permanent-only values and are not split yet: `Death` (Protect Item, the items kept on death), `Gates` ("No Peeking! It's Deadman.") and `Attack` (no attacking into or out of guarded towns, brackets and risk). All iterations share one Deadman character, so levels, items, charms and sigils carry over when the setting changes.
+
+**Annihilation's protection and safezones** (Wiki: Deadman: Annihilation, "one hour of PvP protection"; Module:DeadmanAnnihilationSafezones.json): `protectionHours` and `zones` in `data/iterations.json`. Protection: permanent 12 hours, Reborn 15 minutes, the others 1 hour. `data/guarded-zones-annihilation.json` holds the module's own polygons; guards in zones the permanent world lacks use Varrock's (ours). The hour on each new combat bracket is not built.
+
+**Annihilation's closed content** (Wiki: Deadman: Annihilation#Disabled content and restrictions): Pest Control's gangplanks, Temple Trekking's followers, the Arceuus Library customers and pickpocketing inside safezones, keyed in `data/iterations.json` (`closed`, `pickpocketClosedInGuardedZones`). The refusal line for the first three is the minigame one (ours here).
+
+Also missing from Annihilation with `Gates`: the raid and protected-boss entrances, and its 500,000 raid lobby rule.
+
+Using food on a follower or the requested book on a library customer is refused too (`content:closed`), and a refused Hero pickpocket with 80 Thieving still completes the Ardougne diary task (Wiki, 11 February 2026).

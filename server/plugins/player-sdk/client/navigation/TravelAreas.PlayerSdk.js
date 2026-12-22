@@ -1,0 +1,368 @@
+"use strict";
+
+// The coarse travel map: the main map cut into AREA x AREA squares per floor. Each area knows its nodes (the entrances on its
+// borders, where its transports start and land) and the walking cost between them inside it, built once, the first time a route
+// touches it, and shared by every player. A long route is then a search over these nodes, then one small tile search per hop
+// (live 2026-12-21: one search over the whole map took 42 s for a route to Sedridor, and long routes stopped at its 600k bound
+// as "No route" while they existed).
+//
+// Pure: collision (`getFlag`), transports (rows `{ from: [x, y, z], to: [x, y, z], ... }`) and closed doors (`doorAt`) are passed
+// in. The step rules are searchTravel's own (`stepsFrom`), so the coarse map and the tile search agree on what a step is.
+
+const { stepsFrom, key, BLOCKED } = require("../../../agent/mcp/TravelRoutes.AgentMcp");
+
+const UNDERGROUND_DY = 6400;
+// planLong routes around this many hops the player cannot pass before it asks the full search.
+const HOP_RETRIES = 3;
+const unkey = (k) => ({ z: Math.floor(k / 268435456), x: Math.floor(k / 16384) % 16384, y: k % 16384 });
+
+const AREA = 32;
+// No bound on one coarse search by default (a caller may set one): it may use every area of the map, every floor and the underground,
+// so it answers "no way" only when there is none. The map is finite and each node is taken once, so a search always ends.
+const MAX_NODES = Infinity;
+// Areas one coarse search may build: no bound by default. A route whose way runs away from the goal needs many (upstairs in East
+// Ardougne to Kourend: east to the boat while the goal lies west; live 2026-12-22, six bots got "No route" at a bound of 400). Built
+// areas are kept for every player, so each is built once.
+const MAX_NEW_AREAS = Infinity;
+const ENTRANCE_SPACING = 8;
+
+const areaKey = (x, y, z) => `${z}:${x >> 5}:${y >> 5}`;
+const boxOf = (k) => {
+  const [z, ax, ay] = k.split(":").map(Number);
+  return { z, minX: ax * AREA, minY: ay * AREA, maxX: ax * AREA + AREA - 1, maxY: ay * AREA + AREA - 1 };
+};
+const inBox = (box, x, y) => x >= box.minX && x <= box.maxX && y >= box.minY && y <= box.maxY;
+
+/** Binary min-heap of [cost, tileKey]. */
+class Heap {
+  constructor() { this.items = []; }
+  get size() { return this.items.length; }
+  push(cost, k) {
+    const a = this.items;
+    a.push([cost, k]);
+    for (let i = a.length - 1; i > 0;) {
+      const up = (i - 1) >> 1;
+      if (a[up][0] <= a[i][0]) break;
+      [a[up], a[i]] = [a[i], a[up]];
+      i = up;
+    }
+  }
+  pop() {
+    const a = this.items, top = a[0], last = a.pop();
+    if (a.length) {
+      a[0] = last;
+      for (let i = 0; ;) {
+        const l = 2 * i + 1, r = l + 1;
+        let m = i;
+        if (l < a.length && a[l][0] < a[m][0]) m = l;
+        if (r < a.length && a[r][0] < a[m][0]) m = r;
+        if (m === i) break;
+        [a[m], a[i]] = [a[i], a[m]];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+// Where entrances go along a run of crossable tiles from a to b: its middle, or every ENTRANCE_SPACING along a longer run.
+const spots = (a, b) => {
+  if (b - a + 1 <= ENTRANCE_SPACING) return [(a + b) >> 1];
+  const out = [];
+  for (let p = a + ENTRANCE_SPACING / 2; p <= b; p += ENTRANCE_SPACING) out.push(p);
+  return out;
+};
+
+/**
+ * @param getFlag (x, y, z) => collision flags (the static map's: the coarse map is the same for every player)
+ * @param transports iterable of transport rows
+ * @param doorAt (x, y, z) => a closed door on that tile, or null
+ */
+function createAreas({ getFlag, transports = [], doorAt = () => null, approaches = null }) {
+  const built = new Map();
+  // Transports by the area they start in and the area they land in.
+  const starting = new Map(), landing = new Map(), byOrigin = new Map();
+  for (const row of transports) {
+    const [fx, fy, fz] = row.from, [tx, ty, tz] = row.to;
+    const push = (map, k) => { if (!map.has(k)) map.set(k, []); map.get(k).push(row); };
+    push(starting, areaKey(fx, fy, fz));
+    push(landing, areaKey(tx, ty, tz));
+    push(byOrigin, key(fx, fy, fz));
+  }
+  const transportsAt = (x, y, z) => byOrigin.get(key(x, y, z)) ?? [];
+  const walk = (x, y, z) => stepsFrom(x, y, z, { getFlag, transportsAt, doorAt, transports: false });
+  const stepTo = (a, b) => walk(a.x, a.y, a.z).find((s) => s.x === b.x && s.y === b.y && s.z === b.z) ?? null;
+
+  /**
+   * Walking costs from (x, y, z) to every tile of `box` it reaches inside it (Dijkstra over stepsFrom, no transports). `stepsIn`
+   * gives a tile's steps that stay in the box: one area's floods share it, so each tile's steps are worked out once per area, not once
+   * per node.
+   */
+  function floodIn(from, box, stepsIn = (x, y, z) => walk(x, y, z).filter((s) => inBox(box, s.x, s.y))) {
+    const cost = new Map([[key(from.x, from.y, from.z), 0]]);
+    const heap = new Heap();
+    heap.push(0, key(from.x, from.y, from.z));
+    const done = new Set();
+    while (heap.size) {
+      const [c, k] = heap.pop();
+      if (done.has(k)) continue;
+      done.add(k);
+      const z = Math.floor(k / 268435456), x = Math.floor(k / 16384) % 16384, y = k % 16384;
+      for (const s of stepsIn(x, y, z)) {
+        const nk = key(s.x, s.y, s.z), nc = c + s.cost;
+        if (nc < (cost.get(nk) ?? Infinity)) { cost.set(nk, nc); heap.push(nc, nk); }
+      }
+    }
+    return cost;
+  }
+
+  // The crossings of one border line, the same whichever side asks: `vertical` is the line between x = line and line + 1 (west
+  // tile first), else between y = line and line + 1 (south tile first), along t from t0 to t1.
+  function crossings(vertical, line, t0, t1, z) {
+    const pair = (t) => (vertical ? [{ x: line, y: t, z }, { x: line + 1, y: t, z }] : [{ x: t, y: line, z }, { x: t, y: line + 1, z }]);
+    const out = [];
+    let runStart = null, prev = null;
+    const close = (end) => { for (const s of spots(runStart, end)) out.push(pair(s)); runStart = null; };
+    // Both tiles must be stood on: a step out of a blocked tile is allowed (stepsFrom checks where it lands), so a blocked tile would
+    // join runs that are apart and leave a real gap without its entrance.
+    const standable = (p) => !(getFlag(p.x, p.y, p.z) & BLOCKED);
+    const joined = (p, q) => standable(p) && standable(q) && (stepTo(p, q) || stepTo(q, p));
+    for (let t = t0; t <= t1 + 1; t++) {
+      const [a, b] = t <= t1 ? pair(t) : [null, null];
+      const open = Boolean(a && joined(a, b));
+      // A run goes on only while both its sides are one walk (a fence meeting the border splits it: each part gets its entrance).
+      if (open && runStart !== null && !(joined(prev[0], a) && joined(prev[1], b))) close(t - 1);
+      if (open && runStart === null) runStart = t;
+      if (!open && runStart !== null) close(t - 1);
+      prev = [a, b];
+    }
+    return out;
+  }
+
+  function build(k) {
+    const box = boxOf(k), { z } = box;
+    const nodes = new Map(), edges = new Map();
+    const addNode = (x, y, nz) => {
+      const nk = key(x, y, nz);
+      if (!nodes.has(nk)) { nodes.set(nk, { x, y, z: nz }); edges.set(nk, []); }
+      return nk;
+    };
+    const borders = [
+      [true, box.minX - 1, box.minY, box.maxY], [true, box.maxX, box.minY, box.maxY],
+      [false, box.minY - 1, box.minX, box.maxX], [false, box.maxY, box.minX, box.maxX],
+    ];
+    for (const [vertical, line, t0, t1] of borders) {
+      for (const [a, b] of crossings(vertical, line, t0, t1, z)) {
+        const [own, other] = inBox(box, a.x, a.y) ? [a, b] : [b, a];
+        const ok = addNode(own.x, own.y, z);
+        const step = stepTo(own, other);
+        if (step) edges.get(ok).push({ to: key(other.x, other.y, z), cost: step.cost, ...(step.via ? { via: step.via } : {}) });
+      }
+    }
+    for (const row of starting.get(k) ?? []) {
+      const [fx, fy, fz] = row.from, [tx, ty, tz] = row.to;
+      const step = stepsFrom(fx, fy, fz, { getFlag, transportsAt: () => [row], doorAt: () => null }).find((s) => s.via === row);
+      if (!step) continue;
+      // A row whose origin is the blocked loc itself (a manhole, a trapdoor): taken from the tiles beside it it can be worked from
+      // (`approaches(row)`: `[{ x, y, via }]`, the row as worked from there; by default any standable tile beside it).
+      const origins = getFlag(fx, fy, fz) & BLOCKED
+        ? (approaches ? approaches(row) : [[0, 1], [1, 0], [0, -1], [-1, 0]].map(([dx, dy]) => ({ x: fx + dx, y: fy + dy, via: row })).filter((o) => !(getFlag(o.x, o.y, fz) & BLOCKED)))
+          .filter((o) => inBox(box, o.x, o.y))
+        : [{ x: fx, y: fy, via: row }];
+      for (const o of origins) edges.get(addNode(o.x, o.y, fz)).push({ to: key(tx, ty, tz), cost: step.cost, via: o.via });
+    }
+    for (const row of landing.get(k) ?? []) addNode(...row.to);
+    // Inside the area: each node to every other it reaches by walking.
+    const inside = new Map();
+    const stepsIn = (x, y, sz) => {
+      const tk = key(x, y, sz);
+      let out = inside.get(tk);
+      if (!out) { out = walk(x, y, sz).filter((s) => inBox(box, s.x, s.y)); inside.set(tk, out); }
+      return out;
+    };
+    for (const [nk, n] of nodes) {
+      const reached = floodIn(n, box, stepsIn);
+      for (const other of nodes.keys()) {
+        if (other === nk || !reached.has(other)) continue;
+        edges.get(nk).push({ to: other, cost: reached.get(other) });
+      }
+    }
+    return { key: k, box, nodes, edges };
+  }
+
+  const area = (k) => {
+    let a = built.get(k);
+    if (!a) { a = build(k); built.set(k, a); }
+    return a;
+  };
+
+  /**
+   * The coarse route from `from` to within `goalReach` of `to`: A* over the areas' nodes, the start and goal joined by walking inside
+   * their areas, transports only when `usable(transport)`. A generator (yields every `slice` nodes), returning
+   * { hops: [{ from, to, via? }], cost, expansions }, null (no way), or { limited: true } when it stopped at `maxNodes`. A hop with `via` is that transport or door; one without is a walk inside
+   * one area (or a step across a border).
+   *
+   * A "no way" covers every node the search reached: given `explored` (a Set), it is filled with them. Given `known` (such a set, from
+   * an earlier search to the same goal with the same `usable`), a start whose own nodes are all in it has no way either, answered at
+   * once (a bot walks towards its goal while it plans, so it asks again from another tile; review #9192: 8 s every walk).
+   */
+  function* route(from, to, { goalReach = 1, usable = () => true, slice = Infinity, maxNodes = MAX_NODES, maxNewAreas = MAX_NEW_AREAS, blocked = new Set(), known = null, explored = null } = {}) {
+    const cut = (a, b) => blocked.has(a + ">" + b);
+    const areaOfKey = (k) => { const n = unkey(k); return areaKey(n.x, n.y, n.z); };
+    // An area not built yet is built between yields (each takes a few ms, and a long first route builds dozens), so a search spread over
+    // ticks (actions.planRoute) never holds one tick for the lot.
+    let fresh = 0;
+    const areaOf = function* (k) {
+      if (!built.has(k)) { fresh += 1; if (slice !== Infinity) yield 0; }
+      return area(k);
+    };
+    const startArea = yield* areaOf(areaKey(from.x, from.y, from.z));
+    const startCost = floodIn(from, startArea.box);
+    const fromKey = key(from.x, from.y, from.z);
+    const ownNodes = [...startCost.keys()].filter((k) => startArea.nodes.has(k));
+    if (known && !blocked.size && ownNodes.length && ownNodes.every((k) => known.has(k))) return null;
+    // Where it may end: the tiles within reach of the goal someone can stand on (in whichever area: a goal by a border is reached from
+    // either side), and each node's walk, inside the end's area, to the nearest.
+    const toEnd = new Map();
+    for (let dx = -goalReach; dx <= goalReach; dx++) {
+      for (let dy = -goalReach; dy <= goalReach; dy++) {
+        const end = { x: to.x + dx, y: to.y + dy, z: to.z };
+        if (getFlag(end.x, end.y, end.z) & BLOCKED) continue;
+        const endArea = yield* areaOf(areaKey(end.x, end.y, end.z));
+        for (const [k, c] of floodIn(end, endArea.box)) {
+          if (!endArea.nodes.has(k) && !(k === fromKey && endArea === startArea)) continue;
+          if (cut(k, key(end.x, end.y, end.z))) continue;
+          if (c < (toEnd.get(k)?.cost ?? Infinity)) toEnd.set(k, { cost: c, end });
+        }
+      }
+    }
+    // No tile within reach someone can stand on and walk to from any node: no way, known without searching the map.
+    if (!toEnd.size) return null;
+    let best = null;
+    const direct = toEnd.get(fromKey);
+    if (direct) best = { cost: direct.cost, node: null, end: direct.end };
+    const fold = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
+    const h = (k) => { const n = unkey(k); return Math.max(0, Math.max(Math.abs(n.x - to.x), Math.min(Math.abs(n.y - to.y), Math.abs(fold(n.y) - fold(to.y)))) - goalReach); };
+    const g = new Map(), parent = new Map(), viaOf = new Map(), closed = new Set();
+    const heap = new Heap();
+    for (const k of startArea.nodes.keys()) {
+      if (!startCost.has(k) || cut(fromKey, k)) continue;
+      g.set(k, startCost.get(k));
+      heap.push(startCost.get(k) + h(k), k);
+    }
+    let expansions = 0;
+    while (heap.size) {
+      const [f, k] = heap.pop();
+      if (best && f >= best.cost) break;
+      if (closed.has(k)) continue;
+      closed.add(k);
+      if (++expansions % slice === 0) yield expansions;
+      if (expansions > maxNodes || fresh > maxNewAreas) { if (best) break; return { limited: true, expansions }; }
+      const here = g.get(k);
+      const finish = toEnd.get(k);
+      if (finish && here + finish.cost < (best?.cost ?? Infinity)) best = { cost: here + finish.cost, node: k, end: finish.end };
+      const n = unkey(k);
+      const nodeArea = yield* areaOf(areaKey(n.x, n.y, n.z));
+      for (const e of nodeArea.edges.get(k) ?? []) {
+        if ((e.via && !usable(e.via)) || cut(k, e.to)) continue;
+        // A walk across an area the player could not cross (route's `blocked` names it "area:<key>"): around it, by its borders.
+        if (!e.via && blocked.has("area:" + nodeArea.key) && areaOfKey(e.to) === nodeArea.key) continue;
+        const ng = here + e.cost;
+        if (closed.has(e.to) || ng >= (g.get(e.to) ?? Infinity)) continue;
+        g.set(e.to, ng);
+        parent.set(e.to, k);
+        if (e.via) viaOf.set(e.to, e.via); else viaOf.delete(e.to);
+        heap.push(ng + h(e.to), e.to);
+      }
+    }
+    if (!best) {
+      if (explored && !blocked.size) for (const k of closed) explored.add(k);
+      return null;
+    }
+    const chain = [];
+    for (let k = best.node; k !== null && k !== undefined; k = parent.get(k)) chain.push(k);
+    chain.reverse();
+    const hops = [];
+    let at = { x: from.x, y: from.y, z: from.z };
+    for (const k of chain) {
+      const next = unkey(k);
+      const via = viaOf.get(k);
+      if (at.x !== next.x || at.y !== next.y || at.z !== next.z) hops.push({ from: at, to: next, ...(via ? { via } : {}) });
+      at = next;
+    }
+    if (at.x !== best.end.x || at.y !== best.end.y || at.z !== best.end.z) hops.push({ from: at, to: best.end });
+    return { hops, cost: best.cost, expansions };
+  }
+
+  return {
+    area,
+    route,
+    floodIn,
+    transportsAt,
+    size: () => built.size,
+    clear: () => built.clear(),
+  };
+}
+
+/** The box a hop's detail search stays in: the area(s) of its two ends, one tile wider (a step along a border may use it). */
+function hopBox(hop) {
+  const a = boxOf(areaKey(hop.from.x, hop.from.y, hop.from.z)), b = boxOf(areaKey(hop.to.x, hop.to.y, hop.to.z));
+  return { minX: Math.min(a.minX, b.minX) - 1, minY: Math.min(a.minY, b.minY) - 1, maxX: Math.max(a.maxX, b.maxX) + 1, maxY: Math.max(a.maxY, b.maxY) + 1 };
+}
+
+/**
+ * One hop's tiles after its start: a transport's landing (a stile, stairs, a boat: taken as it is), or the tiles of `detail`'s search
+ * (the player's own collision and doors, inside the hop's box). `detail(hop, { box, goalReach })` is a generator returning the steps
+ * from hop.from to hop.to, or null.
+ */
+function* hopSteps(hop, detail) {
+  if (hop.via && hop.via.type !== "map-door") return [{ ...hop.to, via: hop.via }];
+  const found = yield* detail(hop, { box: hop.box ?? hopBox(hop), goalReach: 0 });
+  return found ? found.slice(1) : null;
+}
+
+/**
+ * A long route: the coarse route over `areas`, then one small detail search per hop, joined into one list of steps from `from`
+ * ({ steps, cost, hops }). When the coarse route finds nothing or stops at a bound a caller set, or a hop's detail finds nothing (the
+ * player's client sees something the static map does not: a door shut, a loc it was sent), `full()` (the single search) answers
+ * instead: the coarse map is the static map's, so its "no way" is not the player's. (A goal with no way costs both searches once; the
+ * caller remembers the answer, Sdk.PlayerSdk's noRoutes.)
+ */
+function* planLong({ areas, from, to, goalReach = 1, usable = () => true, slice = Infinity, maxNewAreas = MAX_NEW_AREAS, detail, full, retries = HOP_RETRIES }) {
+  const blocked = new Set();
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const coarse = yield* areas.route(from, to, { goalReach, usable, slice, maxNewAreas, blocked });
+    if (!coarse || coarse.limited) return yield* full();
+    const steps = [{ x: from.x, y: from.y, z: from.z }];
+    let failed = null;
+    for (const hop of coarse.hops) {
+      const part = yield* hopSteps(hop, detail);
+      if (!part) { failed = hop; break; }
+      steps.push(...part);
+    }
+    if (!failed) return { steps, cost: coarse.cost, hops: coarse.hops };
+    // A hop the player cannot pass (a locked door, a toll, a loc its client was sent): routed around on the coarse map.
+    blocked.add(hopKey(failed));
+  }
+  return yield* full();
+}
+
+/** The coarse edge a hop took, as route's `blocked` names it. */
+// A walk inside one area names the area (every walk across it is likely shut the same way: a bridge, a gate); a door, a transport or a
+// step across a border names its edge.
+const hopKey = (hop) => {
+  const a = areaKey(hop.from.x, hop.from.y, hop.from.z);
+  if (!hop.via && a === areaKey(hop.to.x, hop.to.y, hop.to.z)) return "area:" + a;
+  return key(hop.from.x, hop.from.y, hop.from.z) + ">" + key(hop.to.x, hop.to.y, hop.to.z);
+};
+
+/**
+ * Whether a walk from `a` to `b` crosses more than one area on the map as a player sees it (an underground tile counted where it lies
+ * under the surface): actions.walkTo walks such a route a hop at a time while it plans the next.
+ */
+function farApart(a, b) {
+  const fold = (y) => (y >= UNDERGROUND_DY ? y - UNDERGROUND_DY : y);
+  return Math.max(Math.abs((a.x >> 5) - (b.x >> 5)), Math.abs((fold(a.y) >> 5) - (fold(b.y) >> 5))) > 1;
+}
+
+module.exports = { AREA, ENTRANCE_SPACING, areaKey, boxOf, createAreas, farApart, hopBox, hopKey, hopSteps, planLong };

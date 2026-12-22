@@ -224,3 +224,5 @@ Missing from Annihilation, because they also hold permanent-only values and are 
 **Annihilation's protection and safezones** (Wiki: Deadman: Annihilation, "one hour of PvP protection"; Module:DeadmanAnnihilationSafezones.json): `protectionHours` and `zones` in `data/iterations.json`. Protection: permanent 12 hours, Reborn 15 minutes, the others 1 hour. `data/guarded-zones-annihilation.json` holds the module's own polygons; guards in zones the permanent world lacks use Varrock's (ours). The hour on each new combat bracket is not built.
 
 **Annihilation's closed content** (Wiki: Deadman: Annihilation#Disabled content and restrictions): Pest Control's gangplanks, Temple Trekking's followers, the Arceuus Library customers and pickpocketing inside safezones, keyed in `data/iterations.json` (`closed`, `pickpocketClosedInGuardedZones`). The refusal line for the first three is the minigame one (ours here).
+
+Also missing from Annihilation with `Gates`: the raid and protected-boss entrances, and its 500,000 raid lobby rule.

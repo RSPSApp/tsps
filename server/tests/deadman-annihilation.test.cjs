@@ -80,3 +80,11 @@ test("Annihilation also closes Pest Control, Temple Trekking, library turn-ins a
   npc("Man", 1, ["Pickpocket"]);
   assert.ok(!sent.some((m) => m.includes("guarded")));
 });
+
+test("towns both worlds have keep their own guard names and rooftop rule on Annihilation", () => {
+  const zones = require("../plugins/modes/deadman/data/guarded-zones-annihilation.json").zones;
+  const names = new Set(zones.map((zone) => zone.name));
+  for (const name of ["Void Knight's Outpost and Pest Control Island", "Prifddinas (Tower of Voices)", "Catherby Bank", "Seers' Village"]) assert.ok(names.has(name), name);
+  const { zoneAt } = require("../plugins/modes/deadman/Safezones.DeadmanMode");
+  assert.equal(zoneAt(new core.Location(2726, 3493, 3)), null);
+});

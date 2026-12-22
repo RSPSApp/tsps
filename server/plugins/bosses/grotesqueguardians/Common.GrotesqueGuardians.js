@@ -8,7 +8,7 @@ const path = require("path");
 
 const UNLOCKED_ATTRIBUTE = "grotesque-guardians:roof-unlocked";
 const KILLS_ATTRIBUTE = "grotesque-guardians:kills";
-/** The fastest kill, in game ticks from the bell to Dusk's death. */
+/** The fastest kill, in game ticks from the statues coming down to Dusk finished. */
 const BEST_ATTRIBUTE = "grotesque-guardians:best-ticks";
 
 let api = null;

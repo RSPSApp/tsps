@@ -104,6 +104,9 @@ function tick({ player }, ticks = 1) {
   }
 }
 
+/** Time in which nothing happens: only the world's clock moves. */
+const wait = (ticks) => { World.processCycle += ticks; };
+
 /** Out of the world and back, through the save. */
 async function relog(t, client) {
   World.getPlayers().remove(client.player);
@@ -355,14 +358,14 @@ test("eight and six minutes from walking into the first arena", (t) => {
   const client = login(t);
   wield(client, Items.DRAGON_SCIMITAR);
   // The time by the statue, before the arena, is not the run's (rsprox 1104).
-  tick(client, 300);
+  wait(300);
   enter(client, "blood");
   const start = World.getProcessCycle();
   finish(client, "blood");
   land(client);
   kill(client, "blue");
   enter(client, "eclipse");
-  tick(client, 640 - (World.getProcessCycle() - start));
+  wait(640 - (World.getProcessCycle() - start));
   finish(client, "eclipse");
   land(client);
   assert.equal(done(client, "Moons of Peril Speed-Chaser"), false, "over six minutes");
@@ -373,7 +376,7 @@ test("eight and six minutes from walking into the first arena", (t) => {
   wield(slow, Items.DRAGON_SCIMITAR);
   kill(slow, "blood");
   kill(slow, "blue");
-  tick(slow, 800);
+  wait(800);
   kill(slow, "eclipse");
   assert.equal(done(slow, "Moons of Peril Speed-Trialist"), false, "over eight minutes");
 });
@@ -386,7 +389,7 @@ test("walking out before any Moon is down starts the run again", (t) => {
   tick(client);
   hitOnce(client, "blood");
   assert.equal(failures(client, "Back to Our Roots").length, 1);
-  tick(client, 600);
+  wait(600);
   client.player.moveTo(new core.Location(...NEYPOTZLI));
   tick(client);
   wield(client, Items.DRAGON_SCIMITAR);

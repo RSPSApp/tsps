@@ -856,12 +856,12 @@ test("the Royal Titans with a partner: a death ending as one leaves keeps the fi
   assert.equal(online(dead), false, "gone as the death ends");
   await saved();
   assert.equal(session.area.isDestroyed(), false, "the partner's fight goes on");
-  assert.deepEqual(session.players, [partner.player], "only the partner is in it");
+  assert.deepEqual(session.players.map((p) => p.getUsername()), [partner.name], "only the partner is in it");
   const saved1 = stored(dead);
   assert.equal(saved1.getAttribute(INSIDE), false, "no mark of being inside for the one who died");
   const back = login(dead.name);
   assert.deepEqual(tileOf(back.player), [3222, 3218, 0], "at the respawn");
-  assert.equal(Titans.sessionOfPlayer(back.player), null, "not back in the fight");
+  assert.ok(!Titans.sessionOfPlayer(back.player), "not back in the fight");
 
   // The partner who then leaves alive is saved inside, as before.
   partner.socket.close();

@@ -161,9 +161,7 @@ before(async () => {
 after(async () => {
   for (const player of actors) {
     if (player.isRegistered()) {
-      assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true, "cleanup logout phase: input accepted");
-      await new Promise(setImmediate);
-      core.World.process();
+      await requestLogout(player, "cleanup logout phase");
       assert.equal(player.isRegistered(), false, "cleanup logout phase: actor removed by ordinary world tick");
     }
   }
@@ -182,10 +180,30 @@ async function enter(name, password = PASSWORD) {
   return result.player;
 }
 
-async function logout(player) {
-  assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true);
+/**
+ * The logout button, as a client sends it. A Deadman character's logout opens the 7-second timer (interface 228)
+ * first, whatever their skull status (Wiki: Deadman Mode#Skull status), and goes through only when the client
+ * resumes it after the timer has run; this plays that, then lets the world tick remove the player.
+ */
+async function requestLogout(player, phase) {
+  assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true, `${phase}: input accepted`);
   await new Promise(setImmediate);
   core.World.process();
+  const timer = require(path.join(directory, "plugins/modes/deadman/Logout.DeadmanMode"))._test;
+  if (timer.open.has(player)) {
+    for (let tick = 0; tick < timer.TICKS; tick++) core.World.process();
+    assert.equal(dispatchClientMessages(player, [{
+      type: "widget_action", widgetId: (timer.INTERFACE << 16) | 4, groupId: timer.INTERFACE, childId: 4,
+      buttonNum: 1, opId: 1, slot: -1, itemId: -1,
+    }]), true, `${phase}: the timer is resumed`);
+    await new Promise(setImmediate);
+    core.World.process();
+    core.World.process();
+  }
+}
+
+async function logout(player) {
+  await requestLogout(player, "logout phase");
   await backend.flush();
   // World delegates to MobileList.search, which returns null when no actor matches.
   const remaining = core.World.getPlayerByName(player.getUsername());

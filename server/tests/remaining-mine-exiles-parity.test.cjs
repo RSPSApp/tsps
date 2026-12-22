@@ -162,7 +162,7 @@ function setup(pluginPath, questKey, options = {}) {
       addExperiences(skill, amount) { xp.push({ skill, amount }); },
     }),
     getLocation: () => location, moveTo(value) { location = value; },
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }), setUntargetable() {},
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; }, addCheckpoint() {} }), setUntargetable() {},
     getUsername: () => 'tester', getDisplayName: () => 'tester', getAppearance: () => ({ isMale: () => true }), getPositionToFace: () => null,
     setPositionToFace(tile) { player.facing = tile; },
     setEnteredSyntaxAction(action) { player.syntaxAction = action; },

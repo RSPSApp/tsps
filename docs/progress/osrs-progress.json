@@ -59719,7 +59719,8 @@
             "2026-12-22, branch pr/l5-echo-ca-killcounts: Echo boss kills now count towards Combat Achievements kill-count tasks (Wiki, 10 December 2024). Verified by echo-combat-achievement-kills.",
             "2026-12-22, branch pr/l6-cox-cm-scrolls: Chambers of Xeric Challenge Mode weighs the prayer scrolls 5 for Demonic Pacts characters (Wiki). Verified by league-passives.",
             "2026-12-22 (branch feat/league-area-items): unlocking the Fremennik Province banks ice gloves and the Leagues Tutor gives a lost pair back (Wiki). He gives a Dramen staff on every ask and shows two items in one box (rsprox 237/01098, 01107, 01156). Verified by league-sage-reclaim.test.cjs. No recording unlocks it in this league: the line is Raging Echoes' with the tutor's place.",
-            "2026-12-22, branch pr/l6-forestry-events: Demonic Pacts needs a third of the chopping before a Forestry event (the Wiki's 3x); the buffer and falling trees are unchanged, so steady chopping brings only slightly more events. Verified by forestry and league-passives tests."
+            "2026-12-22, branch pr/l6-forestry-events: Demonic Pacts needs a third of the chopping before a Forestry event (the Wiki's 3x); the buffer and falling trees are unchanged, so steady chopping brings only slightly more events. Verified by forestry and league-passives tests.",
+            "2026-12-22, branch pr/l6-hydra-tail: an ordinary hydra's tail drops as a bonecrusher necklace for Demonic Pacts characters (Wiki, 29 April 2026). Verified by league-boosted-drops-rollers."
           ],
           "taskDetails": [
             {

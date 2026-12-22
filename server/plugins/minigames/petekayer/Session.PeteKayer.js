@@ -6,7 +6,8 @@
  */
 const Common = require("./Common.PeteKayer");
 const { createStash, closeWindows } = require("../belongings/Stash.Belongings");
-const { besideInventory, hold } = require("../../interface/WindowItems");
+const { besideInventory, hold, takeOut } = require("../../interface/WindowItems");
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 
 const { data } = Common;
 const STASH_KEY = "pete-kayer:stash";
@@ -196,8 +197,8 @@ function clearCombat(player) {
 }
 
 /**
- * What came into the emptied inventory from outside (the Grand Exchange's collection box opens anywhere): it is the
- * player's own, so it leaves with them. What the challenge itself hands out (`session.handsOut`, item ids) does not.
+ * What came into the emptied inventory from outside is the player's own, so it leaves with them. What the challenge
+ * itself hands out (`session.handsOut`, item ids) does not.
  */
 function gainedItems(player, handsOut) {
   // Guide prices takes items out of the inventory while it is open; a logout keeps what no longer fits beside it.
@@ -214,6 +215,14 @@ function handBack(player, items) {
   else items.forEach((item) => player.getInventory().forceAdd(player, item));
 }
 
+/** What the challenge handed out goes first, from an open window too: closing one puts what doesn't fit on the ground. */
+function takeBack(player, handsOut) {
+  if (!handsOut) return;
+  const discard = (id) => handsOut.has(id);
+  takeOut(player.getInventory(), discard);
+  Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard });
+}
+
 /** Undoes everything a challenge changed, once, wherever the player now is. */
 function finish(player) {
   const session = sessions.get(player);
@@ -223,8 +232,9 @@ function finish(player) {
   const { PrayerHandler } = Common.core;
   PrayerHandler.deactivatePrayers(player);
   clearCombat(player);
+  takeBack(player, session.handsOut);
   closeWindows(player);
-  const gained = gainedItems(player, session.handsOut);
+  const gained = gainedItems(player);
   stash.restore(player);
   handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
@@ -248,6 +258,11 @@ function noExperience(event) {
   if (sessionOf(event.player)) event.allow = false;
 }
 
+/** No shop opens in a challenge: what it hands out is not the player's to sell. */
+function noShops(event) {
+  if (sessionOf(event.player)) event.allow = false;
+}
+
 /** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
 function snapshot({ player, save }) {
   const session = sessionOf(player);
@@ -258,6 +273,8 @@ function attachSession(api) {
   api.onCustomEvent("persistence:snapshot", snapshot);
   api.onCanGainExperience(noExperience);
   api.onPlayerBeforeDeath(neverDie);
+  api.onCanShop(noShops);
+  shutRemoteSupplies(api, (player) => sessionOf(player) !== null);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
 }
 

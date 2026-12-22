@@ -16,6 +16,7 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Combo = require("../plugins/minigames/petekayer/Combo.PeteKayer");
+const { besideInventory } = require("../plugins/interface/WindowItems");
 
 const { data } = Common;
 const { combo } = data;
@@ -30,6 +31,8 @@ const KARAMBWAN = 2;
 const TRIPLE = [SHARK, BREW, KARAMBWAN];
 const CRATE_SLOT = 27;
 const KIT_ROWS = 9;
+const GUIDE_PRICES = [387, 3];
+const ADD_ALL = [464, 10];
 
 let core;
 let cycle = 1000;
@@ -321,6 +324,36 @@ test("a save made in the challenge has none of the kit, and what the player gain
   assert.deepEqual(held(g), [Ids.SHARK, Ids.COAL].sort((a, b) => a - b));
   assert.equal(itemAt(g, 4), Ids.SHARK);
 });
+
+/** The player's own coal and the kit's sharks in Guide prices (it takes no brew or karambwan), and a full kit beside it. */
+async function kitInWindow(t) {
+  const { Item, ItemIdentifiers: Ids } = core;
+  const f = actor(t);
+  begin(f);
+  const shark = itemAt(f, SHARK);
+  f.inv.setItem(SHARK, new Item(Ids.COAL, 1));
+  for (const [group, child] of [GUIDE_PRICES, ADD_ALL]) {
+    await f.c.dispatch([{ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 }]);
+    f.c.processTurnPackets();
+  }
+  const inside = f.p.__priceCheckerContainer.getValidItems().map((item) => item.getId());
+  assert.deepEqual([inside.filter((id) => id === Ids.COAL).length, inside.filter((id) => id === shark).length], [1, KIT_ROWS - 1]);
+  for (const [slot, id] of Combo._test.kit()) f.inv.setItem(slot, new Item(id, 1));
+  assert.equal(f.inv.getFreeSlots(), 0);
+  return f;
+}
+
+for (const [way, leave] of [["Quick-exit", (f) => Session.end(f.p)], ["a logout", (f) => f.p.onLogout()]]) {
+  test(`none of the kit leaves through Guide prices with ${way}, and the player's own item does`, async (t) => {
+    const { ItemIdentifiers: Ids, ItemOnGroundManager } = core;
+    const f = await kitInWindow(t);
+    leave(f);
+    assert.equal(Session.sessionOf(f.p) === null, true);
+    assert.deepEqual(held(f), [Ids.COAL]);
+    assert.equal(besideInventory(f.p).length, 0);
+    assert.equal(ItemOnGroundManager.ownedBy(f.p.getUsername()).length, 0);
+  });
+}
 
 test("brews poured together are still the kit's: the crate takes their place and none leaves", async (t) => {
   const f = actor(t);

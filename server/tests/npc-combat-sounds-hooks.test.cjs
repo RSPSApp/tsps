@@ -269,3 +269,20 @@ test('Spectres, Black Demons, Lesser Demons, Dust Devils, Wyrmlings and Wyrms se
   new NPCDeathTask(shadowWyrm.npc, true).execute();
   assert.deepEqual(shadowWyrm.heardWithDelay, [[4105, 0]], 'shadow wyrm 10399 death must send [[4105, 0]]');
 });
+
+test('Melzar the Mad sends a private hit and death cue without a generic attack sound (#4745)', (t) => {
+  // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4, last hit at 19345 and death at 19346.
+  const f = fighter(t, 823);
+  const def = f.npc.getCurrentDefinition();
+  assert.deepEqual([def.getAttackAnim(), def.getDefenceAnim(), def.getDeathAnim()], [423, 425, 836]);
+  const hit = encodeSound(513, { loops: 1, delay: 0 });
+  const death = encodeSound(512, { loops: 1, delay: 0 });
+  const sounds = () => f.frames.filter(frame => frame[0] === hit[0]);
+  NpcCombatSounds.attack(f.npc, f.player); // The quest handles kick and spell sounds.
+  assert.deepEqual(sounds(), []);
+  CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0));
+  const afterHit = sounds();
+  f.npc.getCombat().addDamage(f.player, 10);
+  new NPCDeathTask(f.npc, true).execute();
+  assert.deepEqual({ afterHit, afterDeath: sounds() }, { afterHit: [hit], afterDeath: [hit, death] });
+});

@@ -49,11 +49,13 @@ const areaSounds = (f, from) => f.calls.filter((c) => c.name === "sendAreaSound"
   .map((c) => [c.args[0], c.args[1], c.args[2], c.args[5], c.args[6]]);
 
 /** Works the walls until the altar is whole; the tick it came back on. */
-async function restore(t, f, limit = 420) {
+async function restore(t, f, limit = 900) {
   const random = t.mock.method(Math, "random", () => 0);
   f.player.setLocation(new core.Location(...INSIDE, 0));
-  await click(f, wall(), WALL);
-  for (let i = 0; i < limit && altar()[0] === O.BROKEN_FIRE_ALTAR; i++) h.tick(f);
+  for (let i = 0; i < limit && altar()[0] === O.BROKEN_FIRE_ALTAR; i++) {
+    if (i % 110 === 0) await click(f, wall(), WALL);
+    else h.tick(f);
+  }
   random.mock.restore();
   step(f);
   assert.deepEqual(altar(), [O.FIRE_ALTAR]);

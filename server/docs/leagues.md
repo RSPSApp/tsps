@@ -515,6 +515,16 @@ The Wiki pools every league's points. This server knows one league per account, 
 character played. On this server's NPC spawns only `::leagueshop` reaches the shop: the one Leagues
 Tutor spawned (315, Lumbridge) has neither Trade nor Rewards.
 
+### Reloaded animation scrolls
+
+The Trailblazer Reloaded reward scrolls unlock their cosmetic override when read (Wiki "Animation
+overrides"): the home teleport (`combat/HomeTeleports.plugin.js`, picker entry 7, 21 ticks), and
+death, Vengeance and alchemy (`combat/AnimationOverrides.plugin.js`). The cache's picker (525)
+toggles them: the spell's "Animation" option, or "Can I change how I die?" at Death. Sequence ids are
+the cache's; no recording shows one, so timing, the dialogue lines beyond the Wiki's and which
+respawn tick plays are ours. Not done: the rejuvenation pool scroll (the POH pool's theme) and the
+Raging Echoes scrolls.
+
 ## Shattered Relics
 
 Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMode.js`,
@@ -917,7 +927,8 @@ this cache has renamed (data/custom-items.json).
 **Crystal of memories** (Trailblazer Reloaded's tier 3 passive, `CrystalOfMemories.LeagueRelics.js`, custom item 50006
 over the Crystal of Echoes): every tier 3 relic grants it (the catalog's tier 2 padding slot too, so that pick is not
 a dead one), and Reloaded's Sage (NPC 14144, Lumbridge courtyard, Wiki; `Sage.LeagueRelics.js` now serves both leagues'
-data `sage`) gives it back once a tier 3 relic is held (the relics' `grants`; the Sage's own `items` is the Dramen staff only). Teleport-back goes to where the character last teleported from
+data `sage`) gives it back once a tier 3 relic is held (the relics' `grants`; the Sage's own `items` is the Dramen staff only). Raging Echoes' Sage hands out the free Dramen staff too
+(Wiki, Raging_Echoes_League, Player restrictions). Teleport-back goes to where the character last teleported from
 (`teleport:landed`, not from an instance nor a Shattered Relics `noRecall` place: Entrana, the essence mine, Pyramid Plunder...; inferred), with a cooldown of 6 minutes less 1 per 300 total levels (Wiki). No
 recording of Trailblazer Reloaded exists; the options and lines are ours.
 

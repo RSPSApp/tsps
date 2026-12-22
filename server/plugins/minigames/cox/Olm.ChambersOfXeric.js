@@ -62,7 +62,7 @@
  *   projectiles 1348 thrown at once (60-90), then nameless blocking locs 26209 and the leap at 2
  *   ticks, the Fire NPCs at 4, all gone at 10. Dousing is the Fire NPC's own option (7558, op1
  *   "Douse", in the cache and all 8 captured douses): the player's spell plays from where they stand
- *   (ice rush, ice burst, water bolt and Humidify's 6294 + projectile 1669 are all seen), sound 1876
+ *   (ice rush, ice blitz, water strike and Humidify's 6294 + projectile 1669 are all seen), sound 1876
  *   60 cycles in beside the spell's own impact sound (its cast sound at once, to the raider only),
  *   "You douse the flame." The loc goes a tick later, the NPC 2. No XP or inventory change in any.
  * - Falling crystals: every 2 ticks gfx 246 on the target and projectile 1352 from a tile beside,

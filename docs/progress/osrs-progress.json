@@ -20097,7 +20097,7 @@
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -20150,19 +20150,15 @@
                   }
                 ],
                 "uncovered": [
-                  "Varbit 537 stays 0 (Hans) for every witness on main, and the quest starts and the Duke's permission counts a line early, until branch fix/the-lost-tribe-rsprox-parity merges.",
-                  "Refused starts (skills or quests missing) and logging out part-way: no recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/the-lost-tribe/README.md",
-                  "date": "2026-12-22"
-                }
+                  "On main: varbit 537 stays 0 (Hans) for every witness, and the quest start and Duke's permission advance one dialogue line early.",
+                  "Refused starts (skills or quests missing) and logging out part-way: no public recording."
+                ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -20215,20 +20211,16 @@
                   }
                 ],
                 "uncovered": [
-                  "After Dragon Slayer I Sigmund vouches twice on main until branch fix/the-lost-tribe-rsprox-parity merges.",
+                  "On main: after Dragon Slayer I Sigmund delivers two vouch lines instead of one.",
                   "Greetings and menu orders of Hans, the Cook, Father Aereck and Bob differ from live (generated dialogue data).",
-                  "Talks to Sigmund and the Duke between steps, the witness's repeat line, the Goblin Salute at Mistag, the brooch on Mistag, and the replacement treaty: no recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/the-lost-tribe/README.md",
-                  "date": "2026-12-22"
-                }
+                  "Talks to Sigmund and the Duke between steps, the witness's repeat line, the Goblin Salute at Mistag, the brooch on Mistag, and the replacement treaty: no public recording."
+                ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -20281,21 +20273,17 @@
                   }
                 ],
                 "uncovered": [
-                  "The treaty comes with the signing box instead of after it, and a teleport over the open book loses its last line, on main until branch fix/the-lost-tribe-rsprox-parity merges.",
+                  "On main: the treaty arrives with the signing box instead of after it; the treaty camera turn rate is slower than live (move 1/1, look 2/2); and with the goblin symbol book (interface 183) open, spell and worn-jewellery teleports are refused (\"You cannot do that right now.\") while a tablet closes the book and loses its last line (live closes and teleports in all 8 recordings).",
                   "The tunnel's darkness overlay is not drawn, and the fades do not follow the light carried.",
                   "How the dismissed Sigmund leaves varies between recordings; ours always stops at the door.",
-                  "Wrong turns in the tunnel, a full inventory at the chest or crate, the brooch for a mining helmet: no recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/the-lost-tribe/README.md",
-                  "date": "2026-12-22"
-                }
+                  "Wrong turns in the tunnel, a full inventory at the chest or crate, the brooch for a mining helmet: no public recording."
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -20324,13 +20312,9 @@
                   }
                 ],
                 "uncovered": [
-                  "The scroll shows the ring and other words on main until branch fix/the-lost-tribe-rsprox-parity merges.",
+                  "On main: the completion scroll shows the ring of life and different wording instead of brooch 5008 (zoom 400, position 78,128) and live's four lines.",
                   "The journal's text is paraphrased; it was not opened in any recording read here."
-                ],
-                "audit": {
-                  "ref": "docs/quests/the-lost-tribe/README.md",
-                  "date": "2026-12-22"
-                }
+                ]
               }
             ]
           }
@@ -22824,11 +22808,11 @@
               "loc:2258",
               "loc:2235"
             ],
-            "verifiedCommit": "51c1eb3aecca537d6a6bdb68fa2e598fe36ac240",
+            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
-              "Cairn Isle's bridge fall: the Wiki says three hits of floor(HP / 11); recordings show floor(HP / 10) (74 HP: 7 each, 64 HP: 6 each).",
-              "Bone beads, Beads of the Dead and bone key: the Wiki says 3, 4 and 3 Crafting XP; recordings show 3.5 each (whole-point drops of 4, 3, 4 and of 3, 4)."
+              "Cairn Isle's bridge fall: the Wiki says three hits of floor(HP / 11); recordings show floor(HP / 10) (74 HP: 7 each, 64 HP: 6 each, 59 HP: 5 each).",
+              "Bone beads and Beads of the Dead: the Wiki says 3 and 4 Crafting XP; recordings show whole-point drops of both 4 then 3 and 3 then 4, so 3.5 each. Bone key: the Wiki says 3; every recorded drop is 4, and 3.5 is an inference."
             ],
             "captureRequest": {
               "needed": true,
@@ -22847,7 +22831,7 @@
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -22864,19 +22848,15 @@
                   }
                 ],
                 "uncovered": [
-                  "A dig before the mound is searched is refused on main until branch fix/shilo-village-rsprox-parity merges.",
-                  "Refusals below the skill levels, and logout part-way through: no recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/shilo-village/README.md",
-                  "date": "2026-12-22"
-                }
+                  "On main: digging before searching the mound is refused instead of advancing varp 116 from 1 to 4.",
+                  "Refusals below the skill levels, and logout part-way through: no public recording."
+                ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -22893,19 +22873,16 @@
                   }
                 ],
                 "uncovered": [
-                  "Lines for the smashed table, raft and waterfall: no recording, Wiki transcript only.",
-                  "Trufitus's stage 9 words that differ from stage 8 are not told apart."
-                ],
-                "audit": {
-                  "ref": "docs/quests/shilo-village/README.md",
-                  "date": "2026-12-22"
-                }
+                  "Lines for the smashed table, raft and waterfall: no public recording, Wiki transcript only.",
+                  "Trufitus's stage 9 words that differ from stage 8 are not told apart.",
+                  "On main: Nazastarool's curse is split over its chat lines at other words than in live (be4024c7 t2412, 59a6ff70 t5577, 961aabd8 t938, 491323d8 t4851)."
+                ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -22916,7 +22893,7 @@
                     "worldActivity": "normal world 563",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The dig, fissure, plaque (t1029-1030), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, Nazastarool's three forms (t2135, t2265, t2326) and the tomb exit's key (t2496-2504)."
+                      "The dig, fissure, plaque (t1029-1030), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, Nazastarool's three forms (t2135, t2265, t2326) and the tomb exit's key (arrival t2497, first line t2498, outside t2504)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/?from=946&to=2726"
                   },
@@ -22928,7 +22905,7 @@
                     "worldActivity": "normal world 610",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The forms' tiles (t5415, t5465, t5512) and the tomb exit's key (t5728-5736)."
+                      "The forms' tiles (t5415, t5465, t5512) and the tomb exit's key (arrival t5729, outside t5736)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/?from=5415&to=5736"
                   },
@@ -22940,7 +22917,7 @@
                     "worldActivity": "normal world 509",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The plaque (t4230-4231), a bridge fall at 64 HP for 6 each (t4769), crafting XP (t5573, t5581)."
+                      "The plaque (t4230-4231), bridge falls at 64 HP for 6 each (t4769) and at 59 HP for 5 each (t5000), crafting XP (t5573, t5581)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/?from=4230&to=5581"
                   },
@@ -22976,27 +22953,23 @@
                     "worldActivity": "normal world 494",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Crafting XP (t4332) and the forms' tiles (t4556, t4789)."
+                      "Crafting XP (t4332) and the forms' tiles (t4556, t4726, t4789)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/?from=4332&to=4789"
                   }
                 ],
                 "uncovered": [
-                  "Bridge damage and fall XP, plaque box and XP, crafting and Agility XP, the forms' fixed tiles and the instant tomb exit differ from live on main until branch fix/shilo-village-rsprox-parity merges.",
-                  "Smashed table, raft and waterfall exit; the loose rocks' and tomb rocks' failures; dropping the crystal, pommel or beads: no recording.",
+                  "On main: bridge damage and fall XP, plaque box and XP, crafting and Agility XP, Nazastarool's fixed spawn tiles, and the instant tomb exit differ from live.",
+                  "Smashed table, raft and waterfall exit; the loose rocks' and tomb rocks' failures; dropping the crystal, pommel or beads: no public recording.",
                   "Live keeps a dead form standing until its box; ours removes it at the death.",
                   "The number of Mosol Rei's undead, the mist's chance and the zombie gas's chance are our choice."
-                ],
-                "audit": {
-                  "ref": "docs/quests/shilo-village/README.md",
-                  "date": "2026-12-22"
-                }
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -23019,7 +22992,7 @@
                     "worldActivity": "normal world 408",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The cart's Pay-fare with Hajedy: 200 coins, fare line, fade, landing at +2, line and fade in at +4."
+                      "The cart's Pay-fare with Hajedy: 200 coins, spam fare line and fade, landing at +2, spam arrival line and fade in at +4 (+2 after landing; live waits for map_build_complete, at least +2: +2 in 8/13 rides, +3 in 4/13, +5 in 1/13 e20d3f86 t981-t986)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/f673928b76b143c5a5ade7db184d28a6/?from=2561&to=2569"
                   },
@@ -23031,20 +23004,16 @@
                     "worldActivity": "normal world 352",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The same ride, with BUSY set until the fade in."
+                      "Hajedy Pay-fare rides: BUSY sets 1 tick after the fare line (t3533) until fade-in; two rides in this recording wait +3 after landing for map_build_complete (t3981->t3984, t4304->t4307)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/?from=3530&to=3538"
                   }
                 ],
                 "uncovered": [
-                  "The cart's Pay-fare has no fare line, fade or delay on main until branch fix/shilo-cart-rsprox-parity merges.",
-                  "Vigroy's Pay-fare, the carts' Board fare and a player without 200 coins: no normal-world recording.",
-                  "The quest journal's text at each stage: no recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/shilo-village/README.md",
-                  "date": "2026-12-22"
-                }
+                  "On main: the cart's Pay-fare teleports instantly with no fare line, fade, BUSY, or delay, and sends the arrival line as a game message instead of spam.",
+                  "Vigroy's Pay-fare (fare line seen in Leagues V rsprox.net 1858), the carts' Board fare and a player without 200 coins: no normal-world public recording.",
+                  "The quest journal's text at each stage: no public recording."
+                ]
               }
             ]
           }
@@ -24496,9 +24465,11 @@
               "npc:5784",
               "seq:2046"
             ],
-            "verifiedCommit": "0cf0279ed7d9f652290898f3a79ccfd34428ed23",
+            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Weekly login reminders: Wiki Juna and Tears of Guthix Changes (23 June 2016) say players speak to Juna to enable reminders, but rev 243 normal-world recordings (609f0313 t0, 133b499a t18, d6035f9f t0, 303ae327 t21) show reminders enabled by default."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
@@ -24515,7 +24486,7 @@
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -24556,19 +24527,15 @@
                   }
                 ],
                 "uncovered": [
-                  "The refusal below 43 Quest Points has no recording; ours is a system line.",
+                  "The refusal below 43 Quest Points has no public recording; ours is a system line.",
                   "The stage after a logout is covered by unit tests, not by a recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/tears-of-guthix/README.md",
-                  "date": "2026-12-22"
-                }
+                ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -24623,18 +24590,14 @@
                 "uncovered": [
                   "cam_lookat 3228,9495 height 500 joins the start pan in two recordings (100229f7 t428, 97d9f5be t541) and is missing from the other five; ours sends none.",
                   "The stories for quests not told in a recording come from the Wiki transcript.",
-                  "Juna's words before the bowl is made, and for the magic stone used on her, have no recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/tears-of-guthix/README.md",
-                  "date": "2026-12-22"
-                }
+                  "Juna's words before the bowl is made, and for the magic stone used on her, have no public recording."
+                ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -24657,7 +24620,7 @@
                     "worldActivity": "normal world 336",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Juna asleep at t555, the beam refused at 9 tiles where the player stands (t575), taken at 4 (t581), and the mining and chisel."
+                      "Juna asleep at t555, lantern on creature at 11 tiles runs 3 tiles before refusal (t569-t571), refused in place at 9 tiles (t575), taken at 4 (t581), and the mining and chisel."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=553&to=628"
                   },
@@ -24669,7 +24632,7 @@
                     "worldActivity": "normal world 493",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The beam refused at 11 tiles twice (t16031, t16039) and taken at 6 (t16046)."
+                      "Lantern on creature at 11 tiles runs to 10 tiles before refusal twice (t16031, t16039) and runs 2 tiles then takes beam at 6 tiles (t16046)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/117ff6dde52a4f38976fa5920a44c288/?from=16031&to=16092"
                   },
@@ -24687,20 +24650,16 @@
                   }
                 ],
                 "uncovered": [
-                  "Main differs, fixed on branch fix/tears-of-guthix-rsprox-parity: beyond 8 tiles the player walks towards the creature instead of being told it is too far away, and Juna never wakes or sleeps.",
+                  "On main: using the lantern beyond 8 tiles walks until within 8 tiles (live runs until within 10 tiles in 97d9f5be t569-t571 and 117ff6dd t16031/t16039, then refuses in place at 9-10 tiles in 100229f7 t456, 97d9f5be t575 and rsprox.net 1698 t6848), and Juna never wakes or sleeps.",
                   "How near a player keeps Juna awake is only bounded: 3 tiles does, 5 does not.",
-                  "The northbound crossing, Attract after the quest, the refusals for missing tools, levels or space, and a logout mid-crossing have no recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/tears-of-guthix/README.md",
-                  "date": "2026-12-22"
-                }
+                  "The northbound crossing, Attract after the quest, the refusals for missing tools, levels or space, and a logout mid-crossing have no public recording."
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -24741,14 +24700,10 @@
                   }
                 ],
                 "uncovered": [
-                  "Main differs, fixed on branch fix/tears-of-guthix-rsprox-parity: the weekly visit runs in a private copy of the cave, and reminders start switched off.",
+                  "On main: the weekly visit runs in a private copy of the cave instead of a shared cave, and weekly login reminders start switched off.",
                   "The quest journal's text was not opened in any recording.",
                   "The weekly game itself is tracked under Minigames."
-                ],
-                "audit": {
-                  "ref": "docs/quests/tears-of-guthix/README.md",
-                  "date": "2026-12-22"
-                }
+                ]
               }
             ],
             "docs": [
@@ -25392,7 +25347,7 @@
               "loc:2183",
               "loc:2185"
             ],
-            "verifiedCommit": "3a17ff57ec2e2b5d8d84a6860d5fc83b23998388",
+            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -25412,7 +25367,7 @@
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -25429,20 +25384,16 @@
                   }
                 ],
                 "uncovered": [
-                  "Logout and login part-way through the quest: no recording.",
-                  "Losing the first orb or the two later orbs, and getting them back: no recording.",
+                  "Logout and login part-way through the quest: no public recording.",
+                  "Losing the first orb or the two later orbs, and getting them back: no public recording.",
                   "The last_quest_id varbits live sends with a quest start are not sent."
-                ],
-                "audit": {
-                  "ref": "docs/quests/tree-gnome-village/README.md",
-                  "date": "2026-12-22"
-                }
+                ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -25459,20 +25410,16 @@
                   }
                 ],
                 "uncovered": [
-                  "Remsai, Kalron, Bolkoy and the local gnomes during and after the quest: no recording, Wiki transcripts only. They say the wrong stage's words on main until branch fix/tree-gnome-village-rsprox-parity merges.",
-                  "Refusals, repeat talks and post-quest talks with Bolren, Montai, the trackers and Elkoy: no recording.",
+                  "Remsai, Kalron, Bolkoy, the local gnomes, Montai once Bolren has the first orb, Elkoy while the player has found the first orb but is not carrying it, and the talking warlord while that orb is still to be returned: no public recording. Their words by stage follow the Wiki's transcripts, which do not say when the warlord's line starts.",
+                  "Refusals, repeat talks and post-quest talks with Bolren, Montai, the trackers and Elkoy: no public recording.",
                   "Elkoy's line waits for the client's map to load in live (4 to 8 ticks after the guide box); a fixed 4 or 5 here."
-                ],
-                "audit": {
-                  "ref": "docs/quests/tree-gnome-village/README.md",
-                  "date": "2026-12-22"
-                }
+                ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -25563,25 +25510,21 @@
                   }
                 ],
                 "uncovered": [
-                  "The commander's chest shouts, the second search's message and the warlord's 10-tile range and retreat differ on main until branch fix/tree-gnome-village-rsprox-parity merges.",
-                  "A wrong ballista coordinate (messages, flight and sounds): no recording.",
+                  "No public recording shows a chest opened with the orb already in hand and the commander alive (no shout on main), or whether the warlord takes the fight up again himself once he is home and his challenger is in range (he does on main).",
+                  "A wrong ballista coordinate (messages, flight and sounds): no public recording.",
                   "Whether the upstairs commander attacks first: recordings disagree. He does in b9e15fc8 (t1051), 885e3d5b (t1540), ca4bb6bb (t6258) and 8fd9be94 (t20669), and does not in c3a9f441 (t2607-t2680) and d115d0cf (t8002-t8009). He waits to be attacked here.",
-                  "The warlord giving up (\"Bah, enough of you!\"): no recording; the Wiki's transcript has it at around 30 seconds without being attacked. Not implemented.",
+                  "The warlord giving up (\"Bah, enough of you!\"): no public recording; the Wiki's transcript has it at around 30 seconds without being attacked. Not implemented.",
                   "Hit every 12 ticks from out of his range, the warlord stands still in live (885e3d5b t1867-t2031) and steps two tiles homewards before each hit here: a retreat is held for 8 ticks.",
-                  "Full inventory at the chest or at the warlord's orbs: no recording.",
+                  "Full inventory at the chest or at the warlord's orbs: no public recording.",
                   "The ground-floor commander attacks 2 ticks later than live after the climb.",
                   "The warlord's home is the tile beside his spawn; live's is the spawn tile."
-                ],
-                "audit": {
-                  "ref": "docs/quests/tree-gnome-village/README.md",
-                  "date": "2026-12-22"
-                }
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -25598,15 +25541,14 @@
                   }
                 ],
                 "uncovered": [
-                  "The quest journal's text at each stage: no recording, no transcript; ours is paraphrased.",
+                  "The quest journal's text at each stage: no public recording, no transcript; ours is paraphrased.",
                   "Buying back a lost gnome amulet from Bolren: Wiki only.",
-                  "Full inventory at the reward: no recording."
-                ],
-                "audit": {
-                  "ref": "docs/quests/tree-gnome-village/README.md",
-                  "date": "2026-12-22"
-                }
+                  "Full inventory at the reward: no public recording."
+                ]
               }
+            ],
+            "docs": [
+              "docs/quests/tree-gnome-village/README.md"
             ]
           }
         },
@@ -36633,7 +36575,7 @@
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -36662,20 +36604,16 @@
                   }
                 ],
                 "uncovered": [
-                  "Refusal without The Grand Tree and Tree Gnome Village: no recording read.",
+                  "Refusal without The Grand Tree and Tree Gnome Village: no public recording read.",
                   "Varp 365 values 4 to 7 were not read again in this audit; the repository's test follows them.",
-                  "Logout and login part-way: no recording read."
-                ],
-                "audit": {
-                  "ref": "docs/quests/monkey-madness-i/README.md",
-                  "date": "2026-12-22"
-                }
+                  "Logout and login part-way: no public recording read."
+                ]
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -36704,20 +36642,16 @@
                   }
                 ],
                 "uncovered": [
-                  "Zooknock gives the items at once, without the four-tick pause and the light, on main until branch fix/monkey-madness-i-rsprox-parity merges.",
+                  "On main: Zooknock gives the items immediately without the 4-tick pause, spotanim 160, and sound 190.",
                   "Zooknock's praise varies in live and is fixed in the Wiki's transcript.",
-                  "Conversations after t2204 were compared only where listed; post-quest, refusal and lost-item talks: no recording read."
-                ],
-                "audit": {
-                  "ref": "docs/quests/monkey-madness-i/README.md",
-                  "date": "2026-12-22"
-                }
+                  "Conversations after t2204 were compared only where listed; post-quest, refusal and lost-item talks: no public recording read."
+                ]
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -36728,7 +36662,7 @@
                     "worldActivity": "normal world 573",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Hangar puzzle's interface (t1049-t1275), glider scenes (t1275-t1386), knock-out, cell and lock (t1738-t1821), warehouse door and both crates (t2113-t2182), tunnel roof and traps (t2600-t2852), the demon's spells at seven tiles (t8902-t9112)."
+                      "Hangar puzzle's interface (t1049-t1275), glider scenes (t1275-t1386), knock-out, cell and lock (t1738-t1821), warehouse door and both crates (t2113-t2182), tunnel roof and traps (t2600-t2852), the demon's 56 magic casts at 7 tiles (end 186, 6 ticks, t8782-t9112)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/317dacf489ae4a2db13f59e894d3a491/?from=1049&to=9112"
                   },
@@ -36740,28 +36674,24 @@
                     "worldActivity": "normal world 591",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Two banana trees picked empty (t4860-t4877, t5139-t5154) and one full again (t5376); tunnel roof and traps (t2835-t2948); the sigil, landing, curtain, squad and demon (t9219-t9259) and its spells at eight tiles (t9260-t9332)."
+                      "Mould crate sound 2582 (t2286-t2294); two banana trees picked empty (t4860-t4877, t5139-t5154) and one full again (t5376); tunnel roof and traps (t2835-t2948); the sigil, landing, curtain, squad and demon (t9219-t9259) and 40 magic casts at 8 tiles (end 206, 6 ticks, t9260-t9494)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/c083e0bca0444119b7e065a14d8b64d3/?from=2835&to=9332"
+                    "excerptRef": "https://rsprox.com/recordings/c083e0bca0444119b7e065a14d8b64d3/?from=2286&to=9494"
                   }
                 ],
                 "uncovered": [
-                  "The tunnel's hurt voices, the mould crate's sound, the tree at 2742,2797 and the flight time of the demon's spells differ on main until branch fix/monkey-madness-i-rsprox-parity merges.",
+                  "On main: tunnel hits always play sound 521 instead of the player's own hurt voice (monkey-form hits have no public recording); the mould crate omits sound 2582; three Marim garden banana trees (2742,2797; 2741,2795; 2744,2792) never empty; and the demon's magic uses constant end 186 / 6 ticks (only 7 tiles 186 and 8 tiles 206, both 6 ticks, are recorded).",
                   "The demon and the squad arrive on other tiles in the two recordings; ours are fixed. The curtain rises 6 ticks after the landing in one and 10 in the other.",
                   "Roof shakes 14 ticks apart (c083e0bc t2884 and t2898); ours come 20 to 30 apart. An emptied tree fills after 499 ticks there, 500 here.",
-                  "The demon's spells at other distances, the spare controls' crate, an empty tree's message: no recording.",
+                  "The demon's spells at distances other than 7 and 8 tiles, tunnel hits in monkey form, the spare controls' crate, and an empty tree's message: no public recording.",
                   "The dungeon plank, Tutab's talismans and the banana clue are not implemented (Wiki only)."
-                ],
-                "audit": {
-                  "ref": "docs/quests/monkey-madness-i/README.md",
-                  "date": "2026-12-22"
-                }
+                ]
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -36790,14 +36720,10 @@
                   }
                 ],
                 "uncovered": [
-                  "The scroll's picture and reward lines differ on main until branch fix/monkey-madness-i-rsprox-parity merges.",
+                  "On main: the completion scroll's item, zoom/position, and reward lines differ from live (item 4033, zoom 400, position 78,128, five lines).",
                   "The quest journal's text is paraphrased. One page is recorded, on reaching Ape Atoll (c083e0bc t1948): it is laid out by chapter, chapter 1 struck through in live's words; ours has no chapters.",
-                  "Daero's training and a full inventory at the reward: no recording read."
-                ],
-                "audit": {
-                  "ref": "docs/quests/monkey-madness-i/README.md",
-                  "date": "2026-12-22"
-                }
+                  "Daero's training and a full inventory at the reward: no public recording read."
+                ]
               }
             ]
           }
@@ -40912,7 +40838,7 @@
                     "visibility": "public",
                     "revision": 232,
                     "captureDate": "2025-09-06",
-                    "worldActivity": "normal world 367",
+                    "worldActivity": "-",
                     "qualifiesForTargetMode": true,
                     "covered": [
                       "Entry refusals through the Grand Exchange recruiter: capes at t80 and t124, non-combat items at t104, each with the message box. Same as ours."
@@ -40969,9 +40895,9 @@
                   }
                 ],
                 "uncovered": [
-                  "Differs on main, fixed on branch fix/castle-wars-rsprox-parity: the Ferox portal text, timing, sound and landing tile. The landing square is an inference from 22 arrivals on 18 of its 49 tiles.",
-                  "Not changed: we refuse blighted supplies in the lobby. The recordings show only varbit 11028, and they disagree on when it turns off: 3238 clears it on teleporting out, while rsprox.net 4005 (revision 237) turns it on at t40 and never clears it, on foot out of the lobby or on later teleports.",
-                  "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Waiting rooms: joining, team balance, the Guthix portal, the countdown, joining while a match runs, and leaving.",
+                  "On main: the Ferox Enclave portal differs from live on warning/question text, timing, sound 200, landing tile (22 recorded arrivals span 18 of 49 tiles within 3 of 2440,3089), and the rev 241-243 busy varbit (varp 3077 bit 16, set 1 tick after the warning opens; absent in rev 232 recording 428).",
+                  "On main: blighted supplies are refused in the lobby. The recordings show only varbit 11028, and they disagree on when it turns off: 3238 clears it on teleporting out, while rsprox.net 4005 (revision 237) turns it on at t40 and never clears it, on foot out of the lobby or on later teleports.",
+                  "No public recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Waiting rooms: joining, team balance, the Guthix portal, the countdown, joining while a match runs, and leaving.",
                   "The lobby double doors stand open in every recorded visit; whether they can be closed is not shown."
                 ]
               },
@@ -40983,7 +40909,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Match start, both status overlays, death and respawn, the end, tickets, early leave and logout recovery."
+                  "No public recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Match start, both status overlays, death and respawn, the end, tickets, early leave and logout recovery."
                 ]
               },
               {
@@ -40994,7 +40920,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Taking, dropping, returning and scoring a standard, and what each team sees and hears."
+                  "No public recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Taking, dropping, returning and scoring a standard, and what each team sees and hears."
                 ]
               },
               {
@@ -41005,7 +40931,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Barricades, catapult, doors, rockfalls, ropes, supply tables, bandages and explosive potions. Door damage, lock odds, catapult mapping, burn time and several messages come from another server, not from live."
+                  "No public recording found on 2026-12-22 (rsprox.net searched by id, rsprox.com by full text only: its id search times out). Barricades, catapult, doors, rockfalls, ropes, supply tables, bandages and explosive potions. Door damage, lock odds, catapult mapping, burn time and several messages come from another server, not from live."
                 ]
               }
             ]
@@ -82057,15 +81983,19 @@
             ],
             "verifiedCommit": "6bd43046386989a73c86cca20d567b7077a39acd",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Fairy ring (revision 15437191): Changes says monsters can attack players standing in the centre of a ring since 28 January 2026, while the article's text calls such attacks a bug. Its talk page (27 June 2026) reports that Goraks still do not attack there and other monsters do."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
                 "On the ring's own tile (just after arriving by ring), use Zanaris, Last-destination and a Favourites sub-menu row, each without moving first.",
+                "Beside a ring, use Zanaris and Last-destination twice each: once by clicking from several tiles away, once after standing beside it for a few ticks.",
                 "Leave AKQ, BIQ, DLQ, DIP, CLR and a house ring at least six times each, to record the creature that comes through.",
                 "Dial a locked code of each kind (quest unfinished, Varlamore not visited), dial AJQ without a light source and answer Yes, and use both one-way exit rings in Zanaris.",
-                "Use a ring with neither the staff nor the Fairy Godfather's permission, to record which refusal comes first."
+                "Use a ring with neither the staff nor the Fairy Godfather's permission, to record which refusal comes first.",
+                "Stand in the centre of a ring near aggressive monsters: at DIR with Goraks and at a ring with others, for example in the Haunted Woods."
               ]
             },
             "aspects": [
@@ -82073,7 +82003,7 @@
                 "id": "add-world-definitions",
                 "name": "Rings and code destinations",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -82126,19 +82056,15 @@
                   }
                 ],
                 "uncovered": [
-                  "The other codes' landing tiles come from the cache table and were not each seen in a recording.",
-                  "The one-way exit ring at the Zanaris market has no recording; its landing tile comes from RuneLite."
-                ],
-                "audit": {
-                  "ref": "docs/fairy-rings.md",
-                  "date": "2026-12-22"
-                }
+                  "The other codes' landing tiles come from the cache table and were not each seen in a public recording.",
+                  "The one-way exit ring at the Zanaris market has no public recording; its landing tile comes from RuneLite."
+                ]
               },
               {
                 "id": "implement-interactions-and-routing",
                 "name": "Options, teleport and refusals",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -82161,9 +82087,10 @@
                     "worldActivity": "normal world 547",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Zanaris from beside the ring: nothing on the option's tick, busy and the step a tick later, the flowers after another, the teleport 3 ticks after those."
+                      "Confirm from beside the ring (3525-3529): the step at once, flowers a tick later, teleport on tick 4. From the ring's own tile (3544-3548): the same without the step.",
+                      "Zanaris after walking up to the ring (arrival 3278): nothing on 3279, busy and the step on 3280, the flowers on 3281, the teleport on 3284."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=3276&to=3286"
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=3276&to=3549"
                   },
                   {
                     "id": "rsprox.com:198fb8ae4fd04782aea349c34375fb6b",
@@ -82173,9 +82100,21 @@
                     "worldActivity": "normal world 317",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Last-destination from beside the ring: the same ticks."
+                      "Last-destination after walking up to the ring: the same ticks as Zanaris in d53c688b."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/198fb8ae4fd04782aea349c34375fb6b/?from=1174&to=1184"
+                  },
+                  {
+                    "id": "rsprox.com:9b4349d8311c466bb6aa4cc912b482c9",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-18",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Last-destination by a player already standing beside the ring: the step on the option's tick (823), busy and the flowers on 824, the teleport on 827."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9b4349d8311c466bb6aa4cc912b482c9/?from=819&to=828"
                   },
                   {
                     "id": "rsprox.com:328523c1f6d14639b3fbeac7b29e1298",
@@ -82203,20 +82142,17 @@
                   }
                 ],
                 "uncovered": [
-                  "Main differs, fixed on branch fix/fairy-rings-rsprox-parity: Zanaris and Last-destination from beside the ring run a tick early, Confirm from the ring's tile shows its flowers at once, Confirm from beside it runs a tick late, and the permission refusal is worded differently.",
-                  "Zanaris, Last-destination and Favourites from the ring's own tile are not on rsprox.com.",
-                  "No recording shows the staff refusal, a locked quest code or the order of the staff and permission checks. The quest locks' lines are our wording."
-                ],
-                "audit": {
-                  "ref": "docs/fairy-rings.md",
-                  "date": "2026-12-22"
-                }
+                  "On main: Confirm from the ring's tile shows its flowers at once and again a tick later (live: once, at T+1), Confirm from beside the ring runs a tick late (flowers T+2, teleport T+5), the permission refusal is worded differently, and a Confirm in the same tick as a step away, or after the dials have closed, still teleports.",
+                  "Recordings disagree on Zanaris and Last-destination from beside the ring: after a walk up to it everything comes a tick later (d53c688b, 198fb8ae) than for a player who stood there already (9b4349d8). On main both have the standing player's ticks. Inference: the extra tick is the delay after arriving on the tile.",
+                  "No public recording found of Zanaris, Last-destination or Favourites from the ring's own tile (all of rsprox.com's named ring recordings read; rsprox.net's not).",
+                  "No public recording shows the staff refusal, a locked quest code or the order of the staff and permission checks. The quest locks' lines are our wording."
+                ]
               },
               {
                 "id": "connect-dialogue-animation-and-ui",
                 "name": "Dials, travel log and favourites",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -82258,19 +82194,15 @@
                 ],
                 "uncovered": [
                   "Live keeps busy at 1 while the \"hardly moved\" line is open; ours clears it as the line opens.",
-                  "Favourites were last recorded on rev 237; the Favourites sub-menu teleport has no recording checked here.",
-                  "Confirming an invalid code other than DJQ: no recording shows whether it becomes the last destination."
-                ],
-                "audit": {
-                  "ref": "docs/fairy-rings.md",
-                  "date": "2026-12-22"
-                }
+                  "Favourites were last recorded on rev 237; the Favourites sub-menu teleport has no public recording checked here.",
+                  "Confirming an invalid code other than DJQ: no public recording shows whether it becomes the last destination."
+                ]
               },
               {
                 "id": "handle-world-state-edge-cases",
                 "name": "Arrival, creatures and protection",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -82281,7 +82213,7 @@
                     "worldActivity": "normal world 547",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "A creature comes through on the tick after landing: badger 2126 from DLR (ticks 3651 and 3701), penguin 2063 from AJS (3732). It walks up to 3 tiles south-west and is gone after 10 ticks."
+                      "A creature comes through on the tick after landing: badger 2126 from DLR (ticks 3651 and 3701), penguin 2063 from AJS (3732). It appears facing south, walks 3 tiles away on the next 3 ticks while facing the player, and is gone 10 ticks after it appeared. The first badger stops facing the player on 3658 and steps east on 3659."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=3650&to=3742"
                   },
@@ -82293,21 +82225,19 @@
                     "worldActivity": "normal world 371",
                     "qualifiesForTargetMode": true,
                     "covered": [
+                      "A badger 2126 comes through at DLR after the no-trip code DJQ (4259-4269).",
                       "busy clears a tick after landing when the client has built its map by then, and a tick later when it has not."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=5957&to=5981"
+                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=4257&to=5981"
                   }
                 ],
                 "uncovered": [
-                  "Main differs, fixed on branch fix/fairy-rings-rsprox-parity: no creature comes through, and monsters cannot attack a player on a ring (live removed that on 28 January 2026, Wiki Changes).",
-                  "The creatures of AKQ, BIQ, DLQ, DIP, CLR and DIQ (Wiki) are not built: no recording.",
+                  "On main: stowaway creatures are not implemented, so none comes through from AJS or DLR.",
+                  "No public recording shows the creatures of AKQ, BIQ, DLQ, DIP, CLR and DIQ (Wiki). They are not built.",
+                  "On main: monsters cannot attack a player on a ring's centre. The Wiki's Fairy ring page documents the Co-ordinator's protection (and tags attacks as a bug), its talk page reports Goraks at DIR still not attacking, and no public recording shows NPC combat on a fairy ring.",
                   "Ours always clears busy a tick after landing: it does not wait for the client's map.",
-                  "Logout, death and combat during the teleport are not recorded."
-                ],
-                "audit": {
-                  "ref": "docs/fairy-rings.md",
-                  "date": "2026-12-22"
-                }
+                  "No public recording shows logout, death or combat during the teleport."
+                ]
               }
             ],
             "docs": [
@@ -82598,7 +82528,7 @@
                 "id": "add-world-definitions",
                 "name": "Add world definitions",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -82641,17 +82571,13 @@
                 "uncovered": [
                   "Only Lumbridge and the Champions' Guild as starts, and Lumbridge, the Champions' Guild and Barbarian Village as landings, are on rsprox.com. Edgeville and the River Dougne rest on rsprox.net 4005 and 4045 as cited in the repository, not reread here.",
                   "The Ferox Enclave and Wilderness pond landing and sinking tiles are not recorded."
-                ],
-                "audit": {
-                  "ref": "server/docs/canoes.md",
-                  "date": "2026-12-22"
-                }
+                ]
               },
               {
                 "id": "implement-interactions-and-routing",
                 "name": "Implement interactions and routing",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -82692,20 +82618,16 @@
                   }
                 ],
                 "uncovered": [
-                  "Main differs, fixed on branch fix/canoes-rsprox-parity: no walk to the chop or shape tile, carving starts and ends a tick early, and a failed attempt takes 4 ticks instead of 6.",
+                  "On main: no walk to the chop or shape tile, carving starts and ends a tick early, and a failed attempt takes 4 ticks instead of 6.",
                   "The chop and shape tiles of the other eight stations are not on rsprox.com.",
-                  "No recording shows a failed Chop-down attempt, a level, axe or distance refusal, or Float and Paddle used away from the shape tile."
-                ],
-                "audit": {
-                  "ref": "server/docs/canoes.md",
-                  "date": "2026-12-22"
-                }
+                  "No public recording shows a failed Chop-down attempt, a level, axe or distance refusal, or Float and Paddle used away from the shape tile."
+                ]
               },
               {
                 "id": "connect-dialogue-animation-and-ui",
                 "name": "Connect dialogue, animation and UI",
                 "state": "rsprox-partial",
-                "provenance": "audited",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [
                   {
@@ -82734,33 +82656,25 @@
                   }
                 ],
                 "uncovered": [
-                  "Main differs, fixed on branch fix/canoes-rsprox-parity: the rowing and arrival come a tick early, the side tabs stay open and the landing does not fade in.",
+                  "On main: the rowing and arrival come a tick early, the side tabs stay open and the landing does not fade in.",
                   "Live moves the player to the landing a tick before the arrival, under the black screen; ours does both on the arrival.",
                   "Live waits for the client's map: in one ride of nine the rowing and the arrival each came a tick later. Ours is fixed.",
                   "Ours does not close the XP drops, send busy, or set the area-sound override during the ride.",
                   "The cave ride, the native Wilderness warning and the assistants' dialogue are not on rsprox.com."
-                ],
-                "audit": {
-                  "ref": "server/docs/canoes.md",
-                  "date": "2026-12-22"
-                }
+                ]
               },
               {
                 "id": "handle-world-state-edge-cases",
                 "name": "Handle world-state edge cases",
-                "state": "wiki-verified",
-                "provenance": "audited",
+                "state": "unverified",
+                "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
                   "Checked against the Wiki (Canoe, Canoe Station): one use, cleared by logout or by starting at another station, kept through teleports, axe storage shared by all assistants.",
-                  "No recording shows a logout or death during the walk, carving or ride.",
+                  "No public recording shows a logout or death during the walk, carving or ride.",
                   "The Wiki says free players can use a stored members' axe at a station, and that a stored axe ignores its Woodcutting requirement; ours refuses both."
-                ],
-                "audit": {
-                  "ref": "server/docs/canoes.md",
-                  "date": "2026-12-22"
-                }
+                ]
               }
             ]
           }

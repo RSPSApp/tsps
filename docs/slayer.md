@@ -191,6 +191,23 @@ matches one of a table's items multiplies that table's chance (a league's booste
 is asked first on `slayer:superior-spawn` { player, npc, unlocked, chance }: Bigger and Badder's
 bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always holds.
 
+### Superiors waiting and leaving
+
+- **Waiting:** a superior stands where it appeared until its player attacks it, except the Basilisk Sentinel and the
+  Dreadborn Araxyte, which attack first (Wiki, Superior slayer monster; `attacksFirst` in `slayer-superiors.json`).
+  In the recordings a King kurask stood 22 ticks (rsprox 971176, tick 28282) and an Abhorrent spectre 87 (921943,
+  tick 1665) before their players swung. A goading potion still turns one on the player.
+- **Ignored:** it leaves after 200 ticks (2 minutes) without a hit from its player: seven that were never attacked
+  left exactly 200 ticks after they appeared (rsprox 911856, 911884, 912038, 912123, 920480, 920866, 921402), and
+  one 200 ticks after the last hit on it (921119, ticks 19429 and 19629).
+- **Left behind:** every 50 ticks (30 seconds) it looks for its player, and leaves if they have logged out, died or
+  gone (Wiki, Mod Ash). A player back before that finds it still there and still theirs, also after logging in again
+  (Wiki, update of 1 November 2017).
+- **One at a time:** while a player's superior stands, their kills bring no other, though two may appear on the same
+  tick (Wiki).
+- **Ours:** the 50 ticks count from when it appeared, and a player more than 15 tiles away, or on another plane, has
+  left it.
+
 ### Kills
 
 - **Counting:** a kill counts when the monster counts for the task. Konar's kills must be in her

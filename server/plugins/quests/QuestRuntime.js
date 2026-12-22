@@ -32,6 +32,8 @@ const JOURNAL_TITLE_CHILD = 5;
 // The text layer the line widgets hang under (InterfaceID.Questjournal.TEXTLAYER, 119:6).
 const JOURNAL_TEXTLAYER_CHILD = 6;
 const JOURNAL_TEXTLAYER = (JOURNAL_GROUP << 16) | JOURNAL_TEXTLAYER_CHILD;
+/** Mount type of an interface that walking and other clicks leave open (IF_OPENSUB). */
+const OVERLAY = 1;
 /** The event mask bit that makes a component a pause button (IF_SETEVENTS). */
 const PAUSE_BUTTON = 1 << 0;
 const JOURNAL_CLOSE_CHILD = 8;
@@ -435,16 +437,16 @@ const openSelectors = new WeakMap();
 
 /**
  * A journal that asks which part of the quest to read (Recipe for Disaster's council portraits), as live
- * opens it (RFD-MountainDwarf ticks 296-300, RFD-LumbridgeGuide ticks 141-148): the journal with no lines, the
- * cache script that draws the choices in the text layer, a pause button on each, and busy until one is picked
- * or the journal goes. `selector` is what the quest's `journalSelector(player, quest, { row })` returned:
+ * opens it (RFD-Start ticks 1186-1216, all eight; RFD-MountainDwarf ticks 296-300): the journal as an overlay with
+ * no lines, the cache script that draws the choices in the text layer, a pause button on each, and busy until one
+ * is picked. `selector` is what the quest's `journalSelector(player, quest, { row })` returned:
  * `script`, and `rows`, the quest table display name each choice opens, by slot.
  */
 function openJournalSelector(player, quest, row, { script, rows }) {
   const packet = player.getPacketSender();
   packet.sendConfig(LATEST_QUEST_JOURNAL_VARP, row.rowId);
   packet.sendConfig(VARP_QJ_LINES, 0);
-  packet.sendSubInterface(FLOATER_OVERLAY_UID, JOURNAL_GROUP, 0);
+  packet.sendSubInterface(FLOATER_OVERLAY_UID, JOURNAL_GROUP, OVERLAY);
   packet.sendInterfaceFlagsRange((JOURNAL_GROUP << 16) | JOURNAL_CLOSE_CHILD, -1, -1, 1 << 1);
   packet.sendInterfaceScript(SCRIPT_QJ_RESET, []);
   player.getFrameUpdater?.()?.clear?.((JOURNAL_GROUP << 16) | JOURNAL_TITLE_CHILD);
@@ -455,7 +457,10 @@ function openJournalSelector(player, quest, row, { script, rows }) {
   packet.sendVarbit(BUSY_VARBIT, 1);
 }
 
-/** The choice is made, or its journal was closed or replaced. */
+/**
+ * The choice is made, or its journal was closed or replaced. Ours on a close: live leaves busy at 1 there (RFD-Start
+ * ticks 1026-1032) and no recording shows what ends it without a pick, so ending it here keeps it from sticking.
+ */
 function endJournalSelector(player) {
   if (openSelectors.delete(player)) player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
 }

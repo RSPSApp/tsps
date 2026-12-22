@@ -2274,6 +2274,7 @@ test("RFD council portraits over real packets: only an open one answers, and eve
   const f = rfdFeastFixture(t), { player } = f, sender = player.getPacketSender();
   f.quest.setStage(player, 4);
   player.setAttribute(RFD_FEAST_PENDING, false);
+  player.setAttribute(RFD_FEAST_SEEN, true);
   const BUSY = 12393, TITLE = (119 << 16) | 5, FLOATER = (161 << 16) | 18;
   let busy = 0, title = null;
   const sendVarbit = sender.sendVarbit, sendString = sender.sendString;
@@ -2307,6 +2308,23 @@ test("RFD council portraits over real packets: only an open one answers, and eve
     assert.equal(sender.isSubInterfaceOpen(119), false, name);
     await pick(0);
     assert.equal(title, PARENT, `a click after the ${name} opens nothing`);
+  }
+  // An overlay, as live mounts it: a walk, an interface close and a click on an NPC leave it open and answering.
+  const spot = player.getLocation().clone();
+  for (const [name, packet] of [
+    ['a walk', { type: 'move', worldX: spot.getX(), worldY: spot.getY() + 1, modifierFlags: 0 }],
+    ['interface_close', { type: 'interface_close' }],
+    ['an NPC click', { type: 'npc_option', index: f.npc.getIndex(), clickType: 1 }],
+  ]) {
+    await openPortraits();
+    await f.connection.dispatch([packet]);
+    f.connection.processTurnPackets(); f.tick();
+    assert.equal(sender.isSubInterfaceOpen(119), true, name);
+    assert.equal(busy, 1, name);
+    await pick(4);
+    assert.equal(title, '<col=7f0000>Recipe for Disaster - Evil Dave</col>', name);
+    assert.equal(busy, 0, name);
+    player.closeInterruptibleInterfaces();
   }
   await openPortraits();
   await button(core.CacheDefinitions.getComponentId('orbs:worldmap'), -1, 2);

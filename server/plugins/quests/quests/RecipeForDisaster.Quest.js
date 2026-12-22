@@ -5059,7 +5059,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   /**
    * From the feast until the last guest is freed, the quest's own row opens the council's portraits and a click
-   * opens that guest's journal (RFD-MountainDwarf ticks 296-310, RFD-LumbridgeGuide ticks 141-148). With all
+   * opens that guest's journal (RFD-Start ticks 1022-1056 and 1186-1216, RFD-MountainDwarf ticks 296-310). With all
    * eight freed it is text again (RFD-Finish tick 63).
    */
   function councilSelector(player, _quest, { row }) {

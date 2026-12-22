@@ -101,8 +101,8 @@ quest journals write plain text with `<col=800000>...</col>` highlights.
 ## A journal that asks which part to read
 
 Recipe for Disaster's own row shows the council's eight portraits while any guest is still frozen
-(rsprox captures RFD-MountainDwarf ticks 296-310, 646-648 and 930-932, RFD-LumbridgeGuide ticks
-141-148; revision 243.1). On the click, live sends:
+(rsprox captures RFD-Start ticks 1022-1056 and 1186-1216 (all eight guests), RFD-MountainDwarf ticks
+296-310, RFD-LumbridgeGuide ticks 141-148; revision 243.1). On the click, live sends:
 
 1. `latest_quest_journal`, `qj_lines` 0 and `busy` (varbit 12393) 1;
 2. the title "Recipe for Disaster", `quest_journal_reset` and the journal (119) on the floater;
@@ -117,6 +117,11 @@ A portrait resumes `questjournal:textlayer` with its slot (0 Mountain Dwarf, 1 W
 
 A quest asks for this with `journalSelector(player, quest, { row })`, which returns
 `{ script, rows }`: the script and the quest table display name each slot opens, or null for the
-ordinary journal. Closing or replacing the journal also clears `busy`; anything that shares its close
-button (119:8, as `::staff` does) must close it with `closeInterface(119)`, which reports the close. No recording closes the
-portraits without picking one, so that part is ours.
+ordinary journal. The portraits are mounted as an overlay, as live does, so walking or talking leaves
+them open.
+
+**Differs from live:** closing the portraits without picking leaves `busy` at 1 on live (RFD-Start: closed
+at tick 1026, still 1 when reopened at tick 1032). No recording shows what ends it without a pick, and
+the client's buff timers read it, so tsps clears it when the journal is closed or replaced. Anything
+that shares the close button (119:8, as `::staff` does) must close it with `closeInterface(119)`, which
+reports the close.

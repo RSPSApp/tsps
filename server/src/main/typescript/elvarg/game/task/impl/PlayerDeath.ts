@@ -58,6 +58,16 @@ export class PlayerDeathTask extends Task {
         };
         this.damagers = entries.map((entry) => entry.player);
         this.killer = player.getCombat().getKiller(true);
+        if (this.killer?.hasLeftWorld?.()) PlayerDeathTask.absentKillers.set(player, this.killer);
+        else PlayerDeathTask.absentKillers.delete(player);
+    }
+
+    /** Who had already left the world when each player's death began. */
+    private static readonly absentKillers = new WeakMap<Player, Player>();
+
+    /** Whether `killer` had left the world before `player`'s death began: nothing is paid to them for it (a coffer, a ring's coins). */
+    public static killerLeftBefore(player: Player, killer: Player | null | undefined): boolean {
+        return !!killer && PlayerDeathTask.absentKillers.get(player) === killer;
     }
 
     /**
@@ -114,7 +124,9 @@ export class PlayerDeathTask extends Task {
                             this.killer ? this.killer : this.player,
                             new Item(ItemIdentifiers.BONES),
                             deathPosition,
-                            PlayerDeathTask.dropArea({ player: this.player })
+                            PlayerDeathTask.dropArea({ player: this.player }),
+                            this.killer && this.killer !== this.player && this.killer.isPlayerBot?.() === true && this.player.isPlayerBot?.() === true
+                                ? { goesGlobal: false } : {}
                         );
                     }
                     // Moved drops lie in the open world, not in the area the player died in.
@@ -343,6 +355,7 @@ export class PlayerDeathTask extends Task {
         // Asked after the item hooks: one can make an item tradeable (an emptied Webweaver bow, an unimbued ring), so it
         // reaches here past the hooks' own eligibility check.
         const owner = PlayerDeathTask.lootOwner(player, killer);
+        const botsOnly = !!killer && killer !== player && killer.isPlayerBot?.() === true && player.isPlayerBot?.() === true;
         const floor = droppedItems.length > 0 ? PlayerDeathTask.floorSpot(player, killer, position, dropArea) : null;
         for (const item of droppedItems) {
             // A mode may give its death drops a different lifetime (Ultimate Ironman's one-hour
@@ -351,8 +364,10 @@ export class PlayerDeathTask extends Task {
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
             // In the area the player died in, not in an instance the killer has gone into since.
             const area = PlayerDeathTask.dropArea({ player, area: floor.area });
+            // What a bot's kill of a bot leaves stays the killer's alone: it never goes public.
             const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, area, {
                 despawnDelay: options.despawnDelay,
+                ...(botsOnly ? { goesGlobal: false } : {}),
             });
             PluginManager.emitCustomEvent("player-death:dropped", { player, item, groundItem });
             dropped = true;

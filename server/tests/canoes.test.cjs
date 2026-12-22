@@ -229,25 +229,34 @@ test("Waka travel from Lumbridge to Edgeville emits the Lumbridge diary task", (
     && event.diary === "lumbridge"
     && event.task === "travel-from-lumbridge-to-edgeville-on-a-waka-can").length;
   const before = credits();
-  advance(2);
-  assert.equal(credits() - before, 0, "not before the rowing starts");
   advance(1);
-  assert.equal(credits() - before, 1, "as the rowing starts, not on arrival (RSProx 227/1723 tick 9331)");
+  assert.equal(credits() - before, 0, "not before the move to the river");
+  advance(1);
+  assert.deepEqual(tile(p), [1817, 4515]);
+  assert.equal(credits() - before, 1, "with the move to the river, a tick before the rowing (RSProx 227/1723 ticks 9331 and 9332)");
   advance(26);
-  assert.equal(credits() - before, 1);
+  assert.deepEqual(spam(p), []);
+  advance(1);
+  assert.equal(spam(p).length, 1, "the arrival, 27 ticks after the credit (RSProx 227/1723 tick 9358)");
+  assert.equal(credits() - before, 1, "once");
 });
 
-test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for the Leagues V deed as the rowing starts (RSProx 227/1710 tick 6860)", () => {
+test("paddling from Lumbridge to the Champions' Guild emits canoe:departed for the Leagues V deed with the move to the river (RSProx 227/1710 tick 6860)", () => {
   const from = stations.find((station) => station.id === 1);
   const p = player(from);
   make(p, from, TYPES[0]);
   plugin._test.paddle({ player: p, object: object(from) });
   events.length = 0;
   choose(p, 953, 12);
-  advance(2);
-  assert.deepEqual(events.filter((event) => event.name === "canoe:departed"), [], "not before the rowing starts");
+  const departed = () => events.filter((event) => event.name === "canoe:departed").map(({ from: a, to: b }) => [a, b]);
   advance(1);
-  assert.deepEqual(events.filter((event) => event.name === "canoe:departed").map(({ from: a, to: b }) => [a, b]), [[1, 2]], "3 ticks after the choice, not at the arrival");
+  assert.deepEqual(departed(), [], "not before the move to the river");
+  advance(1);
+  assert.deepEqual(tile(p), [1817, 4515]);
+  assert.deepEqual(departed(), [[1, 2]], "2 ticks after the choice, a tick before the rowing");
+  advance(27);
+  assert.equal(spam(p).length, 1, "the arrival (RSProx 227/1710 tick 6887)");
+  assert.deepEqual(departed(), [[1, 2]], "once");
 });
 
 test("only trips from or to Ferox Enclave or the Wilderness pond row through the cave (#7630)", () => {
@@ -451,7 +460,7 @@ function at(station, x, y) {
   p.setPositionToFace = (to) => { p.faced = [to.getX(), to.getY()]; };
   return p;
 }
-const [lumbridge, champions, , edgeville, , , castleWars, gnomeVillage, zoo, druidTower, stronghold] = stations;
+const [lumbridge, champions, , edgeville, ferox, , castleWars, gnomeVillage, zoo, druidTower, stronghold] = stations;
 const treeBeside = (station, spot) => [station[spot][0] + station.facing[0], station[spot][1] + station.facing[1]];
 const tile = (p) => [p.location.getX(), p.location.getY()];
 
@@ -461,6 +470,7 @@ test("Chop-down walks to the chop tile and swings 3 ticks after reaching it", ()
     [champions, [3202, 3343], [3204, 3343], 5], // df89a2d4 ticks 492-497
     [lumbridge, [3243, 3236], [3243, 3235], 4], // 08ff605c ticks 2056-2060
     [edgeville, [3132, 3509], [3132, 3508], 4], // rsprox.net 3996 ticks 2893-2897
+    [ferox, [3154, 3630], [3154, 3632], 5], // from recordings the reviewer of #9426 read; not public
     [castleWars, [2437, 3135], [2441, 3135], 7], // 4005 ticks 2151-2158
     [gnomeVillage, [2485, 3190], [2485, 3190], 3], // 4005 ticks 2739-2742
     [zoo, [2577, 3260], [2579, 3260], 5], // 4005 ticks 6874-6879
@@ -486,6 +496,7 @@ test("Shape-Canoe walks to the shape tile and opens the menu on the last step, o
     [lumbridge, [3243, 3235], [3243, 3237], 2], // 08ff605c ticks 2067-2070
     [champions, [3202, 3343], [3202, 3343], 0], // 2548e99e tick 8731
     [edgeville, [3132, 3508], [3132, 3510], 2], // rsprox.net 3996 ticks 2901-2904
+    [ferox, [3154, 3632], [3154, 3630], 2], // from recordings the reviewer of #9426 read; not public
     [castleWars, [2441, 3135], [2439, 3135], 2], // 4005 ticks 2171-2174
     [gnomeVillage, [2485, 3190], [2485, 3192], 2], // 4005 ticks 2745-2748
     [zoo, [2579, 3260], [2577, 3260], 2], // 4005 ticks 3007-3010
@@ -612,13 +623,13 @@ function worldTick(p) {
   p.getMovementQueue().process();
 }
 
-test("on the real map every tile beside the eight recorded stations leads to their chop and shape tiles", () => {
+test("on the real map every tile beside the nine recorded stations leads to their chop and shape tiles", () => {
   const { RegionManager } = require("../dist/game/collision/RegionManager");
   RegionManager.init();
   let walks = 0;
   const cutOff = [];
   const recorded = stations.filter((station) => station.chop);
-  assert.deepEqual(recorded.map((station) => station.id), [1, 2, 4, 6, 7, 8, 9, 10]);
+  assert.deepEqual(recorded.map((station) => station.id), [1, 2, 4, 5, 6, 7, 8, 9, 10]);
   for (const station of recorded) {
     const [sizeX, sizeY] = station.facing[0] ? [2, 5] : [5, 2]; // the tree is 5 by 2, turned per station
     const [treeX, treeY] = station.tree;

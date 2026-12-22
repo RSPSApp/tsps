@@ -39,6 +39,11 @@ does not move the player away from their normal respawn or logout position.
   3199,3344. [RSProx 1723](https://rsprox.net/download/1723), revision 227: Edgeville arrival
   3128,3503. Their sinking canoes sit at 3197,3342 and 3127,3504; 1723 also shows another
   player's log sinking at Lumbridge, 3239,3240 (all rotation 1). Decode errors later in these older recordings do not affect the canoe sections.
+  The league task for the trip to the Champions' Guild (1710) and the Lumbridge Diary's waka (1723) are credited on the tick the
+  player is moved to the river, one before the rowing and 27 before the arrival: 1710 6860, 6861 and 6887; 1723 9331, 9332 and
+  9358 (both on a Leagues V world; the destinations were chosen on 6858 and 9329). The reviewer of
+  [#9426](https://github.com/RSPSApp/tsps/pull/9426) read the same for the league task in two more revision 227 recordings, not
+  public: 910223 (959, 960, 986) and 910396 (9008, 9009, 9035).
 - River Lum on [rsprox.com](https://rsprox.com), revision 243, 18-20 December 2026, normal world 498: nine
   trips from Lumbridge and the Champions' Guild. All four recordings are one world and one account, tagged as a bot. T is the tick
   the click takes effect. The ride's ticks are the shortest seen; the trips below differ.
@@ -92,13 +97,15 @@ does not move the player away from their normal respawn or logout position.
   | Lumbridge | 3243,3235 | 3243,3237 | west | 08ff605c 2056-2070 |
   | Champions' Guild | 3204,3343 | 3202,3343 | south | 9bb0c6e2 1113-1129 |
   | Edgeville | 3132,3508 | 3132,3510 | west | 3996 2893-2904, 4045 125-137 |
+  | Ferox Enclave | 3154,3632 | 3154,3630 | east | from recordings the reviewer of #9426 read; not public |
   | Castle Wars | 2441,3135 | 2439,3135 | south | 4005 2151-2174 |
   | Tree Gnome Village | 2485,3190 | 2485,3192 | west | 4005 2738-2748, 7229-7239 |
   | Ardougne Zoo | 2579,3260 | 2577,3260 | south | 4005 2998-3010, 6874-6887 |
   | Chaos Druid Tower | 2573,3358 | 2575,3358 | north | 4005 1579-1590, 3197-3209, 6506-6517 |
   | Tree Gnome Stronghold | 2525,3408 | 2527,3408 | north | 4005 5191-5196, 6137-6138 |
 
-  Barbarian Village and Ferox Enclave have no public recording of a chop or shape. The Lumbridge
+  At Ferox Enclave the walk, the swing 3 ticks after it, the menu on the last step and the carving ticks are the same as at the
+  other stations, by the same reading. Barbarian Village has no public recording of a chop or shape. The Lumbridge
   landing 3240,3242 and its sinking canoe at 3239,3240: 9bb0c6e2 5223-5224 and df89a2d4 4174-4175.
 - Wilderness cave ride (issue [#7630](https://github.com/RSPSApp/tsps/issues/7630)), rsprox captures
   local 1002252, 1002291 and 1002297, revision 242: five Ferox Enclave -> Edgeville Waka rides, all
@@ -109,6 +116,8 @@ does not move the player away from their normal respawn or logout position.
   1846,4485; +5 `canoeing_cave_scenery_3` at 1846,4481. Each steps one tile north per tick until the
   ride ends; none is deleted or respawned. The fade clears on +1, fades to black on +12, the player
   is moved to the landing on +15 (held there until the end) and the cutscene ends with the usual arrival on +21.
+  From recordings the reviewer of #9426 read, not public, five trips with the destination chosen on T: side tabs, XP drops and area
+  sounds taken at T+2, rowing at T+3, fade clears at T+4, black at T+15, moved to the landing at T+18, arrival at T+24.
 - Current cache `osrs-241_2026-10-20`: `dump:loc` confirms every tree placement, `Gamevals`
   resolves all loc/varbit/animation/NPC identifiers, and `dump:widget 416`, `952`, `953` plus
   clientscripts 3093/3095/3103–3108/7886/7891 confirm native controls, level filtering and
@@ -142,13 +151,15 @@ and leaf 1819,4505 on +10). Every ride in RSProx 4005 is the same 26-tick scene 
 distance. Trips that start or end at Ferox Enclave or the Wilderness pond play the cave scene
 instead (Evidence above). Only Ferox -> Edgeville is recorded; that trips into Ferox and to the pond
 use the cave too comes from the issue's live screenshot and report. The rowing starts a tick after the move to the scene and the arrival 26 ticks later, live's minimum (see the
-trips above). That tick, the closed side
-tabs and XP drops, the area sounds, `busy` and the fade-in at the landing are recorded for the river ride only; the cave ride does the same. The tree falls
-with sound 2734, as captured. The walk to the chop and shape tiles is built for the eight
-stations with a recording; at Barbarian Village and Ferox Enclave the player acts where they stand. Every recorded walk is a
+trips above). The cave ride starts
+on the same tick and takes the side tabs, XP drops and area sounds as the river ride does; the reviewer of #9426 read that on trips from
+Ferox Enclave (Evidence above), and for trips into Ferox and to the pond it is inference. `busy` and the
+fade-in at the landing are recorded for the river ride only; the cave ride does the same by inference. The tree falls
+with sound 2734, as captured. The walk to the chop and shape tiles is built for the nine
+stations with a recording; at Barbarian Village the player acts where they stand. Every recorded walk is a
 straight line of 0 to 4 tiles along one side of the tree. The path search that also leads the player round the tree, from
 up to 8 tiles away, is ours. The refusal without an axe is recorded at Edgeville only (4045 48-54); the walk to it at the other
-seven stations, and keeping a canoe the player has elsewhere, are inference. Live also hides object options for the ride
+eight stations, and keeping a canoe the player has elsewhere, are inference. Live also hides object options for the ride
 (`hidelocops`, 9bb0c6e2 1162 and 1189); the server has no such packet, and the player is held. No public recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.

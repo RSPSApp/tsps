@@ -1,4 +1,5 @@
 // Wiki mechanics and RSProx 4005/4045; current-cache widgets and transforms: docs/canoes.md.
+// Ferox Enclave's chop and shape tiles there come from recordings the reviewer of #9426 read; not public.
 const { stations } = require("../data/canoes.json");
 // shortcut: Ferox/pond arrivals use checked cache-bank tiles; replace with captured landings when available.
 const { createQuestScenes } = require("../../quests/QuestScenes");
@@ -547,6 +548,13 @@ function travel(player, from, to, type) {
   player.setAttribute(RETURN_ATTRIBUTE, [at.getX(), at.getY(), at.getZ()]);
   scenes.fade(player, true);
   later(player, 2, () => {
+    // `canoe:departed` { player, from, to } (station ids of data/canoes.json), with the move to the river: live awards the league task
+    // (Take a Canoe to Champions Guild) on this tick, one before the rowing and 27 before the arrival (RSProx 227/1710 ticks 6860, 6861 and 6887).
+    api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
+    // The Lumbridge Diary's waka counts here too (RSProx 227/1723: tick 9331, the rowing on 9332, the arrival on 9358).
+    if (from.id === LUMBRIDGE && to.id === 4 && type.id === 4) {
+      api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
+    }
     const ride = rideFor(from, to);
     const scene = scenes.open(player, "canoe", [ride.bounds], { allowSummonPet: false, barsFollowers: true });
     player.moveTo(new core.Location(...ride.tile, 0));
@@ -563,13 +571,6 @@ function travel(player, from, to, type) {
  * (docs/canoes.md lists every trip). This server doesn't receive that report, so both take live's minimum of 1 tick.
  */
 function row(player, scene, ride, from, to, type) {
-  // `canoe:departed` { player, from, to } (station ids of data/canoes.json), as the rowing starts: live awards the
-  // league task (Take a Canoe to Champions Guild) on this tick, `ride.arrive` ticks (26 river, 21 cave) before the arrival (RSProx 227/1710 tick 6860).
-  api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
-  // The Lumbridge Diary's waka counts here too, 26 ticks before the landing (RSProx 227/1723 ticks 9331 and 9357).
-  if (from.id === LUMBRIDGE && to.id === 4 && type.id === 4) {
-    api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
-  }
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("canoeing_rowing")));
   scenes.face(player, ride.face);
   scenes.camera(player, ...ride.camera, { rate: 100, rate2: 100 });

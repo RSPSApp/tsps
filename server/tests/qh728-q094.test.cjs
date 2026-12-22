@@ -452,8 +452,11 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
     assertLatestVarbit(p, 1892, 10);
     assertLatestVarbit(p, 1891, 1);
     assertLatestVarbit(p, 1890, 0);
-    h.api.emitCustomEvent('npc-dialogue:line', { player: p, npcId: 6254,
-      text: 'You\'re delusional. Never would old Rohak give away his special recipe, not for all the golden nectar from the Rising Sun!' });
+    const delusional = { player: p, npcId: 6254,
+      text: 'You\'re delusional. Never would old Rohak give away his special recipe, not for all the golden nectar from the Rising Sun!' };
+    h.api.emitCustomEvent('npc-dialogue:line', delusional);
+    assertLatestVarbit(p, 1892, 10, 'not before the line shows');
+    delusional.before();
     // Tick 839: stage 20 and Rohak's name (multi_dad 1) with his first refusal.
     assertLatestVarbit(p, 1892, 20);
     assertLatestVarbit(p, 1890, 1);
@@ -475,7 +478,7 @@ test('Mountain Dwarf QH milestones follow canonical accepted dialogue and replay
     assertLatestVarbit(p, 1892, 40);
 
     const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
-    assertLatestVarbit(p, 1890, 2, 'the paid fee puts Rohak back at his table (tick 1089)');
+    assertLatestVarbit(p, 1890, 1, 'paying alone does not sit Rohak down: his next sobering step does (tick 1089)');
     const wpCexm = { player: p, npcId: core.NpcIdentifiers.ROHAK, stepId: 'wpCexm', handled: false,
       pages: [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }] };
     action(wpCexm);
@@ -543,15 +546,42 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     assertLatestVarbit(p, 1893, 1);
     const aleLine = custom(h, 'npc-dialogue:line').find(handler => handler.name === 'handleDwarfAleLine');
     const playing = { page: 'Recipe for Disaster/Freeing the Mountain Dwarf' };
-    for (let n = 2; n <= 4; n++) aleLine({ player: p, npcId: 6254, text: "Don't mind if I do!", playing });
+    // Ticks 994-1008: the ale goes as his line shows, not as the talk is laid out; he looks drunker once it is continued.
+    for (let n = 2; n <= 4; n++) {
+      const line = { player: p, npcId: 6254, text: "Don't mind if I do!", playing };
+      aleLine(line);
+      assertLatestVarbit(p, 1893, n - 1);
+      line.before();
+      assertLatestVarbit(p, 1893, n);
+      line.after?.();
+    }
+    assert.deepEqual(p.messages.filter(text => /looks a (bit|little more) drunk/.test(text)),
+      ['Rohak the dwarf looks a bit drunk.', 'Rohak the dwarf looks a little more drunk.']);
     assertLatestVarbit(p, 1893, 4);
     assert.equal(p.items.get(core.ItemIdentifiers.ASGOLDIAN_ALE), 0);
     assertLatestVarbit(p, 1890, 1, 'still sober Rohak until the beers box closes');
+    // Ticks 1009-1018: fade out, the box 2 ticks later with no continue, drunk Rohak as it fades in (6), done at 9.
+    const stall = [];
+    p.getCombat = () => ({ holdFullStall: () => stall.push('hold'), releaseFullStall: () => stall.push('release') });
+    p.delayFor = (ticks) => stall.push(ticks);
     const beers = { player: p, npcId: 6254, stepId: 'mP-U6j', kind: 'message', handled: false, pages };
     action(beers);
-    assert.equal(beers.box?.statement, true);
-    beers.after();
+    assert.deepEqual(beers.box, { statement: true, delayTicks: 2, holdTicks: 7, advance: true });
+    const fades = () => p.log.filter(([method, , group]) => method === 'mountSubInterface' && group === 174)
+      .map(([, , , , options]) => options.postScripts[0].args);
+    assert.deepEqual(fades(), [[0, 255, 0, 0, 50]]);
+    const closeAsked = { player: p, handled: false };
+    custom(h, 'interface:close').forEach(handler => handler(closeAsked));
+    assert.equal(closeAsked.handled, true, 'Esc cannot end the scene');
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
+    assertLatestVarbit(p, 1890, 1, 'still standing behind the black screen');
+    core.TaskManager.process();
     assertLatestVarbit(p, 1890, 2, 'drunk Rohak at his table (tick 1015)');
+    assert.deepEqual(fades().at(-1), [0, 0, 0, 255, 50]);
+    assert.ok(!p.messages.includes('Rohak the dwarf looks very drunk.'));
+    for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+    assert.ok(p.messages.includes('Rohak the dwarf looks very drunk.'));
+    assert.deepEqual(stall, ['hold', 9, 'release']);
 
     // rsprox 3250 ticks 7266-7278: the reach (827, sound 1014) on the pickup tick, the cake taken a tick later. Bare
     // hands then juggle it for 11 ticks, held in place, and are burnt for 2 above 3 Hitpoints; it drops on the tile
@@ -688,6 +718,147 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
   } finally {
     h.restoreTranscripts();
   }
+});
+
+test('Mountain Dwarf bake: the Rohak talked to moves to his fire and cooks for 21 ticks (#8301)', () => {
+  const h = harness();
+  try {
+    const p = dialoguePlayer();
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:dwarf-stage', 40);
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x100 | 0x200 | 0x400 | 16);
+    const moves = [];
+    const npc = {
+      setMobileInteraction: mobile => moves.push(['facing', mobile]),
+      teleportInView: tile => moves.push(['teleport', tile.getX(), tile.getY()]),
+      faceTile: tile => moves.push(['face', tile.getX(), tile.getY()]),
+      performAnimation: animation => moves.push(['seq', animation.getId()]),
+      getMovementQueue: () => queue,
+    };
+    let rooted = false;
+    const queue = { reset: () => queue, setBlockMovement: value => { rooted = value; return queue; } };
+    const stall = [];
+    p.getCombat = () => ({ holdFullStall: () => stall.push('hold'), releaseFullStall: () => stall.push('release') });
+    p.delayFor = (ticks) => stall.push(ticks);
+    for (const id of ['BOWL_OF_WATER', 'EGG', 'POT_OF_FLOUR', 'BUCKET_OF_MILK']) p.items.set(core.ItemIdentifiers[id], 1);
+    // The Talk-to itself hands its NPC to the talk: without it he never cooked.
+    const from = h.transcriptCalls.length;
+    const talk = h.npcInteraction.find(([target, options]) => target === 'Rohak' && options?.['Talk-to']?.name === 'handleDwarfNpc')[1]['Talk-to'];
+    talk({ player: p, npc, npcId: core.NpcIdentifiers.ROHAK_2, clickType: 1, definition: { getActions: () => ['Talk-to'], getName: () => 'Rohak' }, handled: false });
+    assert.equal(h.transcriptCalls[from][6], npc);
+
+    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
+    const step = { player: p, npc: h.transcriptCalls[from][6], npcId: core.NpcIdentifiers.ROHAK_2, stepId: 'v6k1zE', kind: 'message', handled: false,
+      pages: [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }] };
+    action(step);
+    assert.deepEqual([step.box.items, step.box.pauseTicks], [[core.ItemIdentifiers.EGG], 21]);
+    step.after();
+    assert.deepEqual(moves, [['facing', null], ['teleport', 2866, 9875]], 'tick 1108');
+    const run = ticks => { for (let tick = 0; tick < ticks; tick++) core.TaskManager.process(); };
+    run(2);
+    assert.equal(moves.length, 2);
+    run(1);
+    assert.deepEqual(moves.slice(2), [['face', 2865, 9875], ['seq', 3398]], 'tick 1111');
+    assert.ok(p.log.some(([method, id]) => method === 'sendSound' && id === 1017));
+    run(17);
+    assert.deepEqual(moves.at(-1), ['face', 2867, 9875], 'tick 1128: he turns to the table');
+    assert.deepEqual(stall, ['hold', 21]);
+    assert.equal(rooted, true, 'he stays at his fire, not walking back to his table');
+    assert.equal(p.items.get(core.ItemIdentifiers.EGG), 1, 'the ingredients go with the cake (tick 1129)');
+    run(1);
+    assert.deepEqual(stall, ['hold', 21, 'release']);
+    assert.equal(rooted, false);
+    // Two players' bakes overlap: the first one's end leaves him to the second.
+    step.after();
+    run(10);
+    step.after();
+    run(11);
+    assert.equal(rooted, true);
+    run(10);
+    assert.equal(rooted, false);
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test('Rohak sobers 100 ticks after his first ale, once the chat is closed, paid or not (#8301)', () => {
+  const h = harness();
+  const { World } = core;
+  const realCycle = World.getProcessCycle;
+  let cycle = 1000;
+  World.getProcessCycle = () => cycle;
+  try {
+    const p = dialoguePlayer();
+    let blocked = false;
+    p.hasBlockingInterface = () => blocked;
+    h.quest.setStage(p, 4);
+    p.setAttribute('recipe-for-disaster:dwarf-stage', 20);
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x100 | 16);
+    p.items.set(core.ItemIdentifiers.ASGOLDIAN_ALE, 1);
+    const action = custom(h, 'npc-dialogue:action').find(handler => handler.name === 'handleAction');
+    action({ player: p, npcId: 6254, stepId: 'dqFo5Y', kind: 'message', handled: false,
+      pages: [{ page: 'Recipe for Disaster/Freeing the Mountain Dwarf' }] });
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x1000 | 0x100 | 16 | 4);
+    const to = target => { while (cycle < target) { cycle++; core.TaskManager.process(); } };
+    to(1070);
+    const deal = { player: p, npcId: 6255, text: "Fer you! Anyfin'! Fer a price of course!" };
+    h.api.emitCustomEvent('npc-dialogue:line', deal);
+    deal.before();
+    assertLatestVarbit(p, 1892, 30);
+    assertLatestVarbit(p, 1890, 1, 'he stands for the deal (tick 1046)');
+    blocked = true;
+    to(1110);
+    assertLatestVarbit(p, 1893, 4, 'due at 1100, but the chat is open');
+    blocked = false;
+    to(1111);
+    assertLatestVarbit(p, 1893, 3);
+    assertLatestVarbit(p, 1890, 2, 'drunk at his table again before any fee');
+    to(1210);
+    assertLatestVarbit(p, 1893, 3);
+    to(1211);
+    assertLatestVarbit(p, 1893, 2);
+    to(1411);
+    assertLatestVarbit(p, 1893, 0);
+  } finally {
+    World.getProcessCycle = realCycle;
+    h.restoreTranscripts();
+  }
+});
+
+test("a rescue's level-ups wait for its scroll and Aris's line (#8301)", () => {
+  const h = harness();
+  try {
+    const p = dialoguePlayer();
+    h.quest.setStage(p, 4);
+    completeQuest(h, p, 'fishing_contest');
+    const held = () => {
+      const request = { player: p, hold: false };
+      h.api.emitCustomEvent('skill-level-up:hold', request);
+      return request.hold;
+    };
+    assert.equal(held(), false);
+    // The level-up fires while the reward is paid, before the scroll opens.
+    const skills = p.getSkillManager();
+    const during = [];
+    p.getSkillManager = () => new Proxy(skills, { get: (target, key) => key === 'addExperiences'
+      ? (...args) => { during.push(held()); return target.addExperiences?.(...args); } : target[key] });
+    p.items.set(core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2, 1);
+    h.itemOnNpc.find(handler => handler.name === 'rescueByItem')({ player: p, npcId: core.NpcIdentifiers.MOUNTAIN_DWARF,
+      itemId: core.ItemIdentifiers.DWARVEN_ROCK_CAKE_2, handled: false });
+    assert.deepEqual(during, [true, true], 'Cooking and Slayer');
+    assert.equal(held(), true, 'the scroll is up');
+    custom(h, 'interface:closed').forEach(handler => handler({ player: p, interfaceId: 153 }));
+    assert.equal(h.transcriptCalls.at(-1)[4], 'finishing-up-freeing-the-dwarf');
+    assert.equal(held(), false, "Aris's own talk holds them from here");
+  } finally {
+    h.restoreTranscripts();
+  }
+});
+
+test("Rohak's two forms wander one tile around his table, as 31 recordings have him", () => {
+  const spawns = require('../data/definitions/npc-spawns.json');
+  const list = (Array.isArray(spawns) ? spawns : spawns.spawns).filter(({ id }) => id === 6254 || id === 6255);
+  assert.deepEqual(list.map(({ id, x, y, wanderRadius }) => [id, x, y, wanderRadius]), [[6254, 2865, 9876, 1], [6255, 2865, 9877, 1]]);
 });
 
 test("the generals' asking-around menus follow the RFD-GoblinGenerals capture", () => {

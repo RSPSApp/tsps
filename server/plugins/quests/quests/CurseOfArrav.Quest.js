@@ -423,7 +423,8 @@ module.exports = function registerCurseOfArravQuest(api) {
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT_LEVER_NORTH, hasBit(player, BIT_LEVER_NORTH_PULLED) ? 2 : 0);
     sender.sendVarbit(VARBIT_LEVER_SOUTH, hasBit(player, BIT_LEVER_SOUTH_PULLED) ? 2 : 0);
-    sender.sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, hasBit(player, BIT_FLOOR_PUZZLE_DISABLED) ? 1 : 0);
+    // Every finished account in the rev 241-243 recordings logs in with 11483 = 1 (143 of 143), pulled here or not.
+    sender.sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, hasBit(player, BIT_FLOOR_PUZZLE_DISABLED) || quest.isComplete(player) ? 1 : 0);
   }
 
   // ==========================================================================

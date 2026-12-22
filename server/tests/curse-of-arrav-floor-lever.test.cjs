@@ -112,3 +112,19 @@ test("the pulled lever stays pulled across a login", async (t) => {
   PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
   assert.equal(f.p.getPacketSender().getVarbit(VARBIT), 1);
 });
+
+// Rev 241-243 recordings (143 of 143 finished accounts): varbit 11483 is 1 at login once the quest is done.
+test("a finished quest logs in with the floor puzzle disabled, pulled or not; an unfinished one without a pull does not", async (t) => {
+  const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "curse_of_arrav");
+  const at = new core.Location(3863, 4718, 0);
+  const done = actor(t, at);
+  quest.setStage(done.p, quest.completionValue);
+  assert.equal(done.p.getAttribute("quest.curse_of_arrav.bits") ?? 0, 0, "control: never pulled");
+  done.p.getPacketSender().sendVarbit(VARBIT, 0);
+  PM.emitPlayerLogin({ player: done.p, username: done.p.getUsername() });
+  assert.equal(done.p.getPacketSender().getVarbit(VARBIT), 1);
+  const underway = actor(t, at);
+  underway.p.getPacketSender().sendVarbit(VARBIT, 0);
+  PM.emitPlayerLogin({ player: underway.p, username: underway.p.getUsername() });
+  assert.equal(underway.p.getPacketSender().getVarbit(VARBIT), 0);
+});

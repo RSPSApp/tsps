@@ -679,8 +679,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   the workbench's flatpacks, through House's `useMaterials`), Enchanted Jeweler
   `magic:enchant-pieces` (jewellery only, not a quest's enchanted rod or sickle),
   Rumple-Bow-String `magic:spell-batch` (Spin Flax) and Alchemaniac `magic:alchemy-policy` (High
-  Alchemy only, by the policy's new `high`). Rune Escape zeroes the Ourania Altar's mind, body and
-  elemental weights (`runecrafting:ourania-weights`), the rest keeping their odds against each
+  Alchemy only, by the policy's new `high`). Rune Escape zeroes the Ourania Altar's mind weight at level 1, body too at 2, and
+  the four elemental weights at 3 (`runecrafting:ourania-weights`), the rest keeping their odds against each
   other (ours; the Wiki only says those runes are no longer received).
 
 - **Skilling effects** (`league/FragmentSkilling.LeagueMode.js`, data `skillingEffects`): the

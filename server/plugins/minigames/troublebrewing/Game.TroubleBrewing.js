@@ -57,6 +57,7 @@ class Game {
     player.moveTo(new Common.core.Location(x, y, z));
     this.contribution.set(player, 0);
     player.setAttribute(Common.OWN_AXE_ATTRIBUTE, wieldsBronzeAxe(player) || player.getInventory().contains(itemIds().axe));
+    player.setAttribute(Common.IN_GAME_ATTRIBUTE, true);
   }
 
   teamOf(player) {
@@ -311,6 +312,7 @@ class Game {
       Common.api.emitCustomEvent("trouble-brewing:completed", {
         player, team, winner, score: scores[team], otherScore: scores[Common.other(team)], pieces,
       });
+      player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
       clearItems(player);
       player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
       this.teams.delete(player);
@@ -335,6 +337,7 @@ class Game {
     this.teams.delete(player);
     this.members[team].delete(player);
     this.contribution.delete(player);
+    player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
     clearItems(player);
   }
 }

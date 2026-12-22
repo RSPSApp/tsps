@@ -47,6 +47,8 @@ function channelView(key) {
 
 /** A test's answer to "group-pvm:can-start" (Group Ironman's rules), or null for none. */
 let groupPvm = null;
+/** A test's answer to "league:boss-locked", or null for none. */
+let lockBoss = null;
 
 function fakeApi() {
   return {
@@ -68,6 +70,8 @@ function fakeApi() {
         payload.mode = modes.get(payload.player) ?? 'none';
       } else if (name === 'group-pvm:can-start') {
         groupPvm?.(payload);
+      } else if (name === 'league:boss-locked') {
+        lockBoss?.(payload);
       }
     },
     sendMultiChatboxPrompt(player, title, ...args) { player.prompts.push({ title, args }); },
@@ -360,6 +364,20 @@ test('team sizes and the completion message are as live has them', () => {
   assert.equal(Rewards.teamSize(3), '3 players');
   assert.equal(Rewards.teamSize(50), '24+ players');
   assert.equal(Shared.formatTicks(905), '9:03');
+});
+
+test('a league with the Chambers locked (Shattered Relics) refuses the entrance, before the warning', (t) => {
+  Parties.clear();
+  const leader = fakePlayer('Locked');
+  channelWith('Locked', leader);
+  Lobby.makeParty(leader);
+  const asked = [];
+  lockBoss = (query) => { asked.push(query.name); query.locked = true; };
+  t.after(() => { lockBoss = null; });
+  Lobby.enterChambers({ player: leader });
+  assert.deepEqual(asked, ['Great Olm']);
+  assert.equal(leader.statements.length, 0);
+  assert.ok(!Parties.partyOf(leader).raid);
 });
 
 test('a raid: in, started by the leader, points, a safe death, and out', () => {

@@ -31,6 +31,8 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   player whose connection closes, or who is kicked, banned, forced out or logged out by a server
   update, stays until the death is done and leaves on that same tick (`Player.heldByDeath`).
   The logout save then holds the death's outcome.
+  A private quest scene does not change that: one left alive is saved at the scene's exit, one died in at the respawn
+  (`QuestScenes.end`).
 - The name stays taken meanwhile, so a new login gets "Your account is already logged in."
 - A death that fails ends at once and holds nobody. One that never ends holds a leaving player for 10
   ticks; then it is dropped and they are saved with the items they are carrying.

@@ -13,9 +13,40 @@ travel: not run
 
 # A Kingdom Divided
 
-Source/cache and Quest Helper audit. **No usable capture exists in the RSProx archive**: no
-recording contains this quest's own start or completion message, and the archive index has no
-hit for its stage varbit or parent varp. A full native route was not replayed.
+Source/cache and Quest Helper audit, and since 22 December 2026 two recordings of the quest on
+rsprox.com (rev 243): `832babad1e2b4c2d95c87d16d32050e7`, from the start (tick 1804) to a death to
+the Judge of Yama (3162), and `9405d6837b8244138374f753124a1f84`, from the Judge's portal (3936) to
+completion (16080). They are two sessions, most likely of one account. rsprox.net has none (search
+note below). A full native route was not replayed.
+
+## The Judge of Yama
+
+`plugins/quests/akd/Judge.AKingdomDivided.js`, from both recordings (fight A ticks 2818-3162, fight B
+3936-4181); each fact below is in both unless it says otherwise.
+
+| What | Recorded |
+| --- | --- |
+| Where | a copy of the pier at 1616,5888; he stands on 1658,5918, the player starts on 1676,5920 |
+| In by his last line | A: continued at 2821, on the pier and able to act at 2822, first wave 2824 |
+| In by the docks' portal | B: "Are you sure you want to enter the portal?" Yes at 3944, on the pier 3947, able to act 3949, first wave and boss bar 3951 |
+| His turn | beside him a swing (9043), then 4 ticks; otherwise a wave (69), then 6 ticks |
+| A wave | three fires (10939) on four rows, one row free; x 1663 to 1688, a tile a tick; gone 27 ticks after they appear |
+| A fire's hit | the tick after it meets the player: 16-20 in 20 of 21 hits (the other took the 5 hitpoints left), through Protect from Melee; then 1 or 2 a tick for 5 ticks |
+| A fire's sounds | 5020 with the hit; 4827 (delay 30) with the hit and each burn but the last, so a tick ahead of every burn. A: they go on while the player dies (3156-3161) |
+| In view | he and every fire, from the arrival tick to the pier's far end (the large NPC update); a fire moves by an in-view teleport each tick |
+| The kill | B: 0 hitpoints 4174, death 9042 at 4175, the quest moves on at 4179 |
+
+**Not modelled: he throws the player back up the pier.** On his next turn once his hitpoints are low
+enough he casts (69, sound 201) and the player is on x 1676 a tick later, three times in each fight.
+The hitpoints he does it at are only bounded: the first between 189 and 211 of 260, the second between
+129 and 134, the third between 64 and 67. These are his hitpoints before a hit that lands on the same tick: fight A's
+third throw (3138) comes as a hit takes him from 64 to 51. A fight with a weak weapon, in which his hitpoints fall in
+small steps, would settle it.
+
+Ours, not recorded: that no prayer but the recorded Protect from Melee softens a fire, that a run
+through the wall is judged on the row of its first step (three passes recorded), what a logout
+does (saved beside the portal), and that he counts as killed when the player dies with him, or dies or teleports away
+during his death animation: the player's own death then runs its course, with the grave beside the portal.
 
 ## Findings
 
@@ -26,8 +57,8 @@ hit for its stage varbit or parent varp. A full native route was not replayed.
   with **no step** (`helperStatus: unavailable`), because its `loadSteps` keys are the even
   values 0-150 and the cache's 12296 transform thresholds are even too. Every even durable
   stage does resolve a helper step. Changing the wire mapping to round those eight states to
-  the next native value would fix the blank panel, but it needs a real AKD capture first
-  (none exists) so the change is not made in this pass.
+  the next native value would fix the blank panel. The two recordings above now show the native
+  values; the change is a follow-up of its own.
 - **checked** `varbitValue` is not defined, so the durable stage is sent straight to varbit
   12296. Every even durable stage matches its helper key; the completion stage 150 equals the
   cache DB row 81 completion threshold 150.
@@ -36,11 +67,20 @@ hit for its stage varbit or parent varp. A full native route was not replayed.
   (12318-12322), the receipt/confirmation/map/order/lie clue bits (12298-12302) and the
   funeral flag (12310). The Quest Helper's conditional steps read these, and the stage sweep
   found no disagreement at an even stage.
-- **unchecked** No capture means the exact wire value at each stage transition, the quest's
-  start/completion chat text, its reward scroll wording, and the shared-NPC transforms over
-  time are not verified against live OSRS.
+- **differs** Varbit 12296 live, by twos: 2 at the start (fight A's recording, tick 1804), 4 (1857), 6 (2030),
+  8 (2043), 10 (2176), 12 (2442), 14 (2460), 16 (2633), 18 (2818); then in B's 20 (4179), 22 (4181), 24 (4298),
+  26 (4488), 28 (4620), 30 (4743), 32 (4879), 34 (4888), 36 (5012), 38 (5045), 40 (5060), 42 (5078), 44 (5268),
+  46 (5346), 48 (5392), 50 (5395), 52 (5399), 54 (5446), 56 (6150), 58 (6205), 60 (6249), 62 (6266), 64 (6294),
+  66 (6301), 68 (6333), 70 (6477), 72 (6516), 74 (6597), 76 (6742), 78 (6759), 80 (6845), 82 (7012), 84 (7185),
+  86 and 88 (7401), 90 (7511), 92 (7640), 94 (7673), 96 (7682), 98 (7733), 100 (7920), 102 (8232), 104 (8272),
+  106 (8302), 108 (8523), 110 (8656), 112 to 120 as each House joins (8816, 8984, 9124, 9330, 9544). 122 to 146 were
+  not read; 148 (15981), 150 (16080). Ours holds only some of these.
+- **differs** At completion (16080) live gives the Book of the Dead and the lamps itself; ours has the player ask
+  Fullore. The scroll reads "2 Quest Points", "The Book of the Dead", "2 Antique Lamps", "Kourend Castle Respawn
+  Point", "Additional Arceuus Spells", with item model 25821 at zoom 400 and 78,128. Jingle 153.
+- **unchecked** The dialogue has not been compared with the two recordings line by line.
 
-## Capture-search note
+## Capture-search note (rsprox.net)
 
 Searched `type 14` text `A Kingdom Divided` (34 submissions, all revision 230, May 2025) and
 `new quest` (the same 34). Every match is the Yama warning sign: submission 2954 decoded to

@@ -216,7 +216,7 @@ Loot is the Wiki table in `npc-drops.json`, plus:
 - A Venator shard comes with no other main-table loot (Wiki).
 - The frozen cache opens into the Wiki's table (pre-roll 1/50: another cache, Ancient icon,
   Venator shard), with "You open the frozen cache and find... another frozen cache inside! How
-  peculiar." for a cache.
+  peculiar." for a cache. The reward fills its collection log slot.
 
 ## The scoreboard
 

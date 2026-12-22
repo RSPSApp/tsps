@@ -455,7 +455,8 @@ Prifddinas rabbit (`plugins/bosses/PrifddinasRabbit.plugin.js`), had no handler 
 Its Cave (`prif_rabbit_cave_entrance`, 36598, 3x2) is in the Gwenith Hunter area, north of the
 city gates. That is the overworld copy at 2264,3418, the tile the Wiki pins. The cache also places it
 in the city map at 3288,6170, but that copy is on the far side of the north gate and can't be walked to.
-Its Steps (`prif_rabbit_cave_exit`, 36597, 3x2 at 3294,12572) lead back.
+Its Steps (`prif_rabbit_cave_exit`, 36597, 3x2 at 3294,12572) lead back. A Demonic Pacts character's cave
+is their own instance (`server/docs/leagues.md`, Tier passives).
 
 Both are captured: one recording (2026-11-15, live world 369, rev 242) holds 9 crossings each way, and
 all of them agree. Ticks count from the player reaching the loc:

@@ -483,7 +483,10 @@ function rollMarkOfGrace(player, course) {
   if (minute < (player.getAttribute(MARK_COOLDOWN_ATTRIBUTE) ?? 0)) return [];
   let chance = marks.chance ?? MARK_LAP_CHANCE;
   const unboosted = player.getSkillManager().getMaxLevel(core.Skill.AGILITY);
-  if (marks.overlevelPenalty !== false && unboosted >= marks.level + MARK_OVERLEVEL_THRESHOLD) {
+  const overlevel = { player, applies: marks.overlevelPenalty !== false && unboosted >= marks.level + MARK_OVERLEVEL_THRESHOLD };
+  // Content may spare the player the cut ("agility:mark-overlevel", Trailblazer Reloaded).
+  if (overlevel.applies) pluginApi.emitCustomEvent("agility:mark-overlevel", overlevel);
+  if (overlevel.applies) {
     chance *= MARK_OVERLEVELLED_MULTIPLIER;
   }
   // Content may set the lap's mark chance ("agility:mark-chance", a league relic's fixed 33%).

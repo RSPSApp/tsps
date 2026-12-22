@@ -221,6 +221,11 @@ class MuttadileRoom extends Raid.Room {
     return npc === this.large && npc.getNpcTransformationId() !== NPC.LARGE;
   }
 
+  /** Its magic from the water hurts raiders; what rebounds from it doesn't hurt it there ("unattackable", Wiki). */
+  blocksRebounds(npc) {
+    return this.immune(npc);
+  }
+
   /** The death hook fires as the NPC goes, 3 ticks after its death animation. */
   onNpcDeath(npc, killer) {
     if (killer && (npc === this.small || npc === this.large)) {

@@ -46,6 +46,8 @@ async function actor(t, items, sanctity) {
   const f = h.actor(t, { stage: 85, done: ["priest_in_peril"], at: [...INSIDE, 0], items: [I.HAMMER, I.TINDERBOX] });
   f.player.getSkillManager().setMaxLevels(core.Skill.CRAFTING, 99);
   f.player.getSkillManager().setCurrentLevel(core.Skill.CRAFTING, 99, false);
+  f.player.getSkillManager().setMaxLevels(core.Skill.FIREMAKING, 99);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.FIREMAKING, 99, false);
   f.player.setAttribute("shades-of-mortton:temple-resources", 100);
   for (let i = 0; i < 10 && f.player.busy(); i++) h.tick(f);
   if (!lit()) {

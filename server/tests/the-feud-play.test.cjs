@@ -244,6 +244,7 @@ test("the whole quest, in the recording's order", async (t) => {
   assert.equal(f.useOn(I.KEYS, 6240, 3370, 2970), true);
   await f.talkOn();
   said(f.log, "I had better stake the place out first");
+  f.player.setLocation(new core.Location(3362, 2966, 0));
   assert.equal(f.operate(6277, 3363, 2967, 0, "Hide-behind"), true);
   await f.talkOn();
   said(f.log, "I need something to cover my hands");
@@ -463,6 +464,40 @@ test("somebody else's beer answers in the chatbox (t4499)", (t) => {
   const f = character(t, { stage: 22 });
   assert.equal(f.operate(6246, 3356, 2957, 0, "Take-beer"), true);
   assert.equal(f.log.at(-1), "msg I'm not going to rob a stranger's beer, I don't want their germs!");
+});
+
+test("a delay cut short: nothing is given for an act that was left", async (t) => {
+  const hider = character(t, { stage: 13, at: [3362, 2966, 0] });
+  hider.wear(core.Equipment.HANDS_SLOT, I.LEATHER_GLOVES);
+  hider.wear(core.Equipment.HEAD_SLOT, I.DESERT_DISGUISE);
+  hider.operate(6277, 3363, 2967, 0, "Hide-behind");
+  hider.turn(1);
+  hider.player.setLocation(new core.Location(3222, 3218, 0));
+  hider.turn(6);
+  assert.equal(hider.stage(), 13);
+
+  const safe = character(t, { stage: 14, at: [3374, 2975, 1] });
+  safe.operate(6276, 3374, 2974, 1, "Search");
+  await safe.talkOn();
+  safe.turn(1);
+  for (const digit of [1, 1, 2, 3, 5, 8]) { safe.press(330, digit + 2); safe.turn(3); }
+  safe.player.getPacketSender().sendInterfaceRemoval();
+  safe.turn(12);
+  assert.deepEqual([safe.stage(), safe.carried(I.JEWELS), safe.varbits.get(varb().SAFE_DIGIT)], [14, 0, 0]);
+
+  // Knocked out by somebody who is gone before the villager wakes.
+  const thug = character(t, { stage: 9, at: [3300, 3100, 0], thieving: 99 });
+  thug.wear(core.Equipment.WEAPON_SLOT, I.OAK_BLACKJACK);
+  const victim = thug.place(6141);
+  for (let n = 0; n < 60 && thug.stage() !== 11; n++) { thug.click(victim, "Knock-Out"); thug.turn(2); }
+  assert.equal(thug.stage(), 11);
+  thug.logout();
+  thug.turn(14);
+  const next = character(t, { stage: 12, at: [3300, 3100, 0] });
+  await next.talk(6141);
+  assert.equal(next.log.includes("msg I can't talk to them. They're unconscious."), false);
+  next.click(victim);
+  assert.notEqual(next.log.at(-1), "msg I can't talk to them. They're unconscious.", "awake again");
 });
 
 test("a fighter left behind is sent again by his leader, and the reward is paid once", async (t) => {

@@ -28,13 +28,15 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
   const { ITEM, LOC, NPC, SEQ, SOUND, INTERFACE } = ids;
   const { Equipment } = core;
   const uid = (component) => (INTERFACE.SAFE << 16) | component;
-  /** player -> the dial while its interface is open: { digits, turnedAt, busy }. */
+  /** player -> the dial while its interface is open: { digits, turnedAt, busy, boxed }. */
   const dials = new Map();
 
   const boxes = (player, ...steps) => script.alone(player, NPC.OPERATOR, steps);
   const worn = (player, slot) => player.getEquipment().getItems()[slot]?.getId?.() ?? -1;
   const carries = (player, id) => player.getInventory().getAmount(id) > 0;
   const free = (player) => player.getInventory().getFreeSlots();
+  /** Still beside `tile` when a delay ends: a teleport in between ends the act. */
+  const beside = (player, x, y) => player.getHitpoints() > 0 && player.getLocation().isWithinDistance(new core.Location(x, y, 0), 5);
   const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
 
   // ------------------------------------------------------------------------------------------- The stake-out
@@ -63,10 +65,12 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
     }
     player.setPositionToFace(new core.Location(CACTUS_TILE.x, CACTUS_TILE.y, 0));
     scenes.later(player, HIDE_TICKS, () => {
+      if (!beside(player, CACTUS_TILE.x, CACTUS_TILE.y)) return;
       player.forceChat("I better be careful, this cactus is prickly!");
       player.performAnimation(new core.Animation(SEQ.CACTUS));
     });
     scenes.later(player, HIDE_TICKS + 1, () => {
+      if (!beside(player, CACTUS_TILE.x, CACTUS_TILE.y)) return;
       state.advance(player, STAGE.BURGLARY, STAGE.STAKED_OUT);
       boxes(player, statement("The coast is clear, nobody's home."));
     });
@@ -195,7 +199,7 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
 
   /** A seventh turn after six wrong ones. */
   function jam(player, dial) {
-    dial.busy = true;
+    dial.boxed = true;
     sound(player, SOUND.SAFE_CLANK);
     player.getPacketSender().sendInterfaceRemoval();
     boxes(player, statement("A rather loud clank reverberates from the safe. It sounds as if you've gotten the combination wrong. You wonder how many more attempts you have before the safe permanently locks itself."),
@@ -214,6 +218,7 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
     });
     scenes.later(player, EMPTIED_TICKS, () => {
       if (!open()) return;
+      dial.boxed = true;
       player.getPacketSender().sendInterfaceRemoval();
       const reset = run((who) => sendDial(who, null));
       if (nothingLeft(player)) {
@@ -231,7 +236,7 @@ module.exports = function createHouse(api, ids, state, script, scenes) {
   /** The dial goes with its interface; its varbits when the box after it does, or at once with no box. */
   function closed({ player, interfaceId }) {
     if (interfaceId !== INTERFACE.SAFE || !dials.has(player)) return;
-    if (!dials.get(player).busy) sendDial(player, null);
+    if (!dials.get(player).boxed) sendDial(player, null);
     dials.delete(player);
   }
 

@@ -27,24 +27,28 @@ function fighter(t, at) {
   return f;
 }
 
-/** Ticks in World.process's order, combat, hits and the NPC queues included. */
-function ticks(f, count) {
+/** Ticks in World.process's order, combat, hits and the NPC queues included; `others` take their turns too. */
+function ticks(f, count, others = []) {
   const { World, TaskManager } = core;
-  const combat = f.player.getCombat();
+  const all = [f, ...others];
   for (let i = 0; i < count; i++) {
-    f.tick++;
+    for (const each of all) each.tick++;
     World.processCycle++;
     for (const npc of World.getAddNPCQueue().splice(0)) World.getNpcs().add(npc);
     TaskManager.process();
-    f.connection.processTurnPackets();
-    TaskManager.processWalkTo(f.player.getIndex());
-    combat.preMovementProcess();
-    f.player.getMovementQueue().process();
-    combat.postMovementProcess();
+    for (const { connection, player } of all) {
+      connection.processTurnPackets();
+      TaskManager.processWalkTo(player.getIndex());
+      player.getCombat().preMovementProcess();
+      player.getMovementQueue().process();
+      player.getCombat().postMovementProcess();
+    }
     HitQueue.processAll(World.processCycle);
     for (const npc of World.getRemoveNPCQueue().splice(0)) World.getNpcs().remove(npc);
-    f.player.getSession().flushClient(World.processCycle);
-    f.player.resetUpdating();
+    for (const { player } of all) {
+      player.getSession().flushClient(World.processCycle);
+      player.resetUpdating();
+    }
   }
 }
 
@@ -55,6 +59,13 @@ async function click(f, npc, option) {
   const clickType = npc.getCurrentDefinition(f.player).getActions().findIndex((each) => each?.toLowerCase() === option) + 1;
   assert.ok(clickType > 0, `NPC ${npc.getId()} has ${option}`);
   await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType }]);
+}
+
+/** Uses the player's first `itemId` on the NPC. */
+async function useItem(f, npc, itemId) {
+  const slot = f.player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+  assert.ok(slot >= 0, `has item ${itemId}`);
+  await f.connection.dispatch([{ type: "item_on_npc", targetIndex: npc.getIndex(), itemId, slot, widgetId: 149 << 16 }]);
 }
 
 /** Casts `name` on the NPC, with its runes in the inventory. */
@@ -112,6 +123,15 @@ function atOlm(t) {
     ticks(f, 1);
     return npc;
   };
+  f.join = () => {
+    const other = fighter(t, [1234, 3566, 0]);
+    raid.players.add(other.player);
+    other.player.setAttribute(Raid.ATTR_RAID, raid);
+    raid.map.enter(other.player);
+    other.player.moveTo(f.player.getLocation().clone());
+    other.player.needsPlacement = false;
+    return other;
+  };
   return f;
 }
 
@@ -139,6 +159,75 @@ test("Douse with nothing to douse with says so, as live does", async (t) => {
   ticks(f, 2);
   assert.deepEqual(said(f, from), ["The magical fire doesn't seem likely to be affected by anything you're carrying."]);
   assert.equal(fire.isRegistered(), true);
+});
+
+// rsprox 227/910534 ticks 5777-5778: five clicks on a flame 9 tiles away and three more a tick later
+// give one message and no step.
+test("more clicks on a flame that is already doused do nothing", async (t) => {
+  const f = atOlm(t);
+  for (const away of [1, 4]) {
+    const fire = f.flame(away);
+    f.player.getInventory().add(new core.Item(WATER_GOURD, 3), false);
+    const from = f.messages.length, at = f.player.getLocation().clone();
+    await click(f, fire, "douse");
+    await click(f, fire, "douse");
+    for (let tick = 1; fire.isRegistered(); tick++) {
+      assert.ok(tick < 5, "the flame goes");
+      ticks(f, 1);
+      if (fire.isRegistered()) await click(f, fire, "douse");
+    }
+    ticks(f, 3);
+    assert.deepEqual(said(f, from), ["You douse the flame."], `${away} away`);
+    assert.ok(f.player.getLocation().equals(at), "no step");
+    assert.equal(f.player.getInventory().getAmount(WATER_GOURD), 2, "one gourd used");
+    f.player.getInventory().deleteNumber(WATER_GOURD, 2);
+  }
+});
+
+test("water or a spell used on a flame that is already doused does nothing, and costs nothing", async (t) => {
+  const f = atOlm(t);
+  const fire = f.flame(1);
+  f.player.getInventory().add(new core.Item(WATER_GOURD, 2), false);
+  const from = f.messages.length, at = f.player.getLocation().clone();
+  await useItem(f, fire, WATER_GOURD);
+  await useItem(f, fire, WATER_GOURD);
+  ticks(f, 1);
+  await cast(f, fire, "Water Bolt");
+  const runes = () => core.CombatSpells.getCombatSpellByName("Water Bolt").itemsRequired(f.player).map((rune) => f.player.getInventory().getAmount(rune.getId()) - rune.getAmount());
+  assert.ok(runes().every((left) => left >= 0), `no runes used: ${runes()}`);
+  ticks(f, 4);
+  assert.deepEqual(said(f, from), ["You douse the flame."]);
+  assert.equal(f.player.getInventory().getAmount(WATER_GOURD), 1, "one gourd used");
+  assert.ok(f.player.getLocation().equals(at), "no step");
+  assert.equal(f.player.getCombat().getTarget(), null, "no fight");
+});
+
+test("two raiders on one flame in the same tick: one douses it, the other keeps their water", async (t) => {
+  const f = atOlm(t);
+  const other = f.join();
+  const fire = f.flame(4);
+  ticks(f, 1, [other]);
+  const at = other.player.getLocation().clone();
+  for (const each of [f, other]) each.player.getInventory().add(new core.Item(WATER_GOURD, 1), false);
+  const from = [f.messages.length, other.messages.length];
+  for (const each of [f, other, f, other]) await click(each, fire, "douse");
+  ticks(f, 4, [other]);
+  assert.deepEqual([said(f, from[0]), said(other, from[1])], [["You douse the flame."], []]);
+  assert.deepEqual([f, other].map((each) => each.player.getInventory().getAmount(WATER_GOURD)), [0, 1]);
+  assert.ok(other.player.getLocation().equals(at), "no step");
+});
+
+// rsprox 227/910501: three clicks on one flame (tick 4552) and on two (tick 4634) are refused once.
+test("several clicks in a tick with nothing to douse with are refused once", async (t) => {
+  const f = atOlm(t);
+  const fires = [f.flame(1), f.flame(2)];
+  const from = f.messages.length;
+  for (const fire of [fires[0], fires[1], fires[1]]) await click(f, fire, "douse");
+  ticks(f, 1);
+  assert.equal(said(f, from).length, 1);
+  await click(f, fires[0], "douse");
+  ticks(f, 1);
+  assert.equal(said(f, from).length, 2, "and again on the next tick");
 });
 
 test("a water spell cast on the Great Olm's flame douses it", async (t) => {

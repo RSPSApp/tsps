@@ -21,6 +21,7 @@ let objects;
 let events;
 let eliteDone;
 let canReceiveEasy;
+let boxes;
 let playerIndex = 28900;
 const startXp = new WeakMap();
 
@@ -67,6 +68,7 @@ before(async () => {
       events.push([name, request]);
       if (name === "diary:is-complete" && request.diary === "lumbridge" && request.tier === "elite") request.complete = eliteDone;
       if (name === "treasure-trails:can-receive" && request.tier === "easy") request.allowed = canReceiveEasy;
+      if (name === "treasure-trails:clue-item" && boxes) request.itemId = I.SCROLL_BOX_EASY_;
       if (name === "quest:is-complete") request.complete = false;
     },
   });
@@ -79,6 +81,7 @@ beforeEach(() => {
   events = [];
   eliteDone = false;
   canReceiveEasy = true;
+  boxes = false;
 });
 
 function playerFixture(t, { level = 52, base = level, lockpick = "LOCKPICK", tile = PLAYER_TILE } = {}) {
@@ -206,6 +209,16 @@ test("Zanik's chests roll their 23-row table; the easy clue is coins once the pl
   pick(free.player, chestObject(ids.chest, zanik[0]));
   advance(4);
   assert.equal(free.player.getInventory().getAmount(I.CLUE_SCROLL_EASY_), 1);
+
+  // The clue services answer a scroll box, whatever unlocked it.
+  Chest._test.reset();
+  tasks = [];
+  boxes = true;
+  rolls(0);
+  const boxed = playerFixture(t, { tile: [2743, 5351, 2] });
+  pick(boxed.player, chestObject(ids.chest, zanik[0]));
+  advance(4);
+  assert.equal(boxed.player.getInventory().getAmount(I.SCROLL_BOX_EASY_), 1);
 
   Chest._test.reset();
   tasks = [];

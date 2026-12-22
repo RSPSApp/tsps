@@ -6,11 +6,14 @@
  * impact graphics, messages and breath side-effects exactly when the hit does. Counters and
  * phases live on NPC attributes (the method is rebuilt every attack); the ticking special
  * tasks live in Specials.Vorkath.js. Damage rules (immunity, halving, Crumble Undead,
- * reflected hits) are enforced in modifyHit below, never here.
+ * reflected hits) are enforced in spawnImmune and modifyHit below, never here.
  */
 const Shared = require("./Shared.Vorkath");
 const Specials = require("./Specials.Vorkath");
 const { getDragonfireProtectionTier, DragonfireProtectionTier, emitDragonfireBreath, sendDragonfireMessages } = require("../../combat/DragonfireProtection");
+
+/** Awake, in the quest's fight and after it. */
+const VORKATH_IDS = new Set([Shared.QUEST_AWAKE_ID, Shared.AWAKE_ID]);
 
 const MELEE_ANIMATION = 7951;
 const RANGED_ANIMATION = 7952;
@@ -33,8 +36,6 @@ const PRAYER_IMPACT_GFX = 1473;
 const BREATH_NAMES = Object.freeze({ dragonfire: "fiery", venom: "venomous", prayer: "corrupting" });
 const PRAYERS_DISABLED_MESSAGE = "@mes_hl_red@Your prayers have been disabled!</col>";
 const IMMUNE_MESSAGE = "The dragon is currently immune to your attacks.";
-const IMMUNE_TOLD_ATTRIBUTE = "vorkath:immune-told";
-const IMMUNE_MESSAGE_SPACING = 5;
 /** Multi-hour poison immunity: Vorkath is immune outright (Wiki) and the engine has no
  * innate NPC immunity, so hits keep the timer topped up (see modifyHit). */
 const POISON_IMMUNITY_SECONDS = 3600;
@@ -210,7 +211,6 @@ function modifyHit(event) {
   keepPoisonImmune(npc);
   const hits = hit.getHits?.() ?? [];
   if (hits.length === 0) return;
-  if (hits.length === 0) return;
   if (hits.some((part) => part.isReflected?.() === true)) {
     zeroHits(hit, hits);
     return;
@@ -225,11 +225,6 @@ function modifyHit(event) {
     return;
   }
   const phase = npc.getAttribute?.(Shared.ATTR_PHASE) ?? Shared.PHASE_ACTIVE;
-  if (phase === Shared.PHASE_SPAWN) {
-    zeroHits(hit, hits);
-    tellImmune(attacker);
-    return;
-  }
   if (phase === Shared.PHASE_ACID) {
     for (const part of hits) {
       part.setDamage(Math.floor((part.getDamage?.() ?? 0) / 2));
@@ -239,17 +234,18 @@ function modifyHit(event) {
 }
 
 /**
- * During the spawn her hits land as 0 with "The dragon is currently immune to your attacks."
- * (rsprox captures). The message shows on about 2 in 5 of those hits; the 5-tick spacing
- * is ours.
+ * An attack made during the spawn does nothing and says so as it is made, each time; a shot already in flight
+ * as the phase began lands in full (rsprox captures, 270-odd spawn phases, e.g. rsprox_transcripts/227/00100.txt).
  */
-function tellImmune(attacker) {
-  const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
-  if (!player) return;
-  const now = core.World.getProcessCycle();
-  if (now < (player.getAttribute(IMMUNE_TOLD_ATTRIBUTE) ?? 0)) return;
-  player.setAttribute(IMMUNE_TOLD_ATTRIBUTE, now + IMMUNE_MESSAGE_SPACING);
-  player.sendMessage(IMMUNE_MESSAGE);
+function spawnImmune(event) {
+  if ((event.npc.getAttribute?.(Shared.ATTR_PHASE) ?? null) !== Shared.PHASE_SPAWN) return;
+  event.immune = true;
+  if (event.attacker?.isPlayer?.() && !event.hit.isStatusDamage?.()) event.attacker.getAsPlayer().sendMessage(IMMUNE_MESSAGE);
+}
+
+/** "magic:thrall-attack": no thrall hurts Vorkath (the Wiki infobox: immunethrall = Yes). */
+function thrallAttack(event) {
+  if (VORKATH_IDS.has(event.target?.getId?.())) event.cancelled = true;
 }
 
 /** Wiki: Crumble Undead hits the spawn only "provided that the player's Magic attack bonus is above -64". */
@@ -416,6 +412,8 @@ function attach(pluginApi) {
   core = pluginApi.core;
   PrayerHandler = pluginApi.getPrayerHandler();
   CombatFactory = pluginApi.getCombatFactory();
+  pluginApi.onNpcImmune([...VORKATH_IDS], spawnImmune);
+  pluginApi.onCustomEvent?.("magic:thrall-attack", thrallAttack);
   pluginApi.onNpcHitModify(modifyHit);
   pluginApi.onCombatHitRoll(crumbleAlwaysHits);
   pluginApi.registerNpcCombatMethodProvider(

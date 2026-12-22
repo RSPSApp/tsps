@@ -50,14 +50,18 @@ let core;
 let zones;
 const states = new Map();
 
-function prepare() {
-  return ZONES.map((zone) => {
-    const xs = zone.points.map((point) => point[0]);
-    const ys = zone.points.map((point) => point[1]);
+/** The iteration's own polygons when data/iterations.json names a file (Annihilation), else the permanent ones. */
+function prepare(file) {
+  const rows = file ? require(`./data/${file}`).zones : ZONES;
+  return rows.map((zone) => {
+    const points = zone.points ?? zone.polygon;
+    const xs = points.map((point) => point[0]);
+    const ys = points.map((point) => point[1]);
     return {
       name: zone.name,
       bounds: { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) },
-      polygon: new core.PolygonalBoundary(zone.points),
+      polygon: new core.PolygonalBoundary(points),
+      holes: (zone.holes ?? []).map((hole) => new core.PolygonalBoundary(hole)),
     };
   });
 }
@@ -71,7 +75,7 @@ function zoneAt(location) {
     if (x < minX || x > maxX || y < minY || y > maxY) continue;
     if (zone.name === "Seers' Village" && location.getZ() !== SEERS_BANK_PLANE) continue;
     if (location.getZ() === ROOFTOP_PLANE && ROOFTOP_TOWNS.has(zone.name)) continue;
-    if (zone.polygon.inside(location)) return zone;
+    if (zone.polygon.inside(location) && !zone.holes.some((hole) => hole.inside(location))) return zone;
   }
   return null;
 }
@@ -98,7 +102,7 @@ function guardHit(player, state) {
 function guardsAct(player, zone, state) {
   const cycle = core.World.getProcessCycle();
   if (!state.guard?.isRegistered?.()) {
-    const ids = GUARDS[zone.name];
+    const ids = GUARDS[zone.name] ?? GUARDS.Varrock; // Annihilation's extra zones (ours)
     state.guard = spawnNear(ids[core.Misc.getRandom(ids.length - 1)], player);
     state.guard?.forceChat(GUARD_SPEAK(player.getUsername()));
     state.nextHit = cycle + GUARD_ATTACK_TICKS;
@@ -137,7 +141,7 @@ module.exports = function attach(pluginApi) {
   if (pluginApi.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
   api = pluginApi;
   core = api.core;
-  zones = prepare();
+  zones = prepare(require("./Common.DeadmanMode").iteration(api).zones);
   // ponytail: a global per-player hook that exits on the first isSkulled(); an Area per town would be
   // shadowed by the towns' own areas, since an actor holds one. Revisit if ::pluginperf shows it.
   api.onPlayerProcess(process);

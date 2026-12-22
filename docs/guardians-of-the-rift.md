@@ -549,6 +549,8 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
 - **Intricate pouch** (Wiki): Open needs two free slots ("You need at least two free inventory
   spaces to open this pouch."). Pre-roll, main and hard-clue tertiary tables. Objectbox "You open
   the intricate pouch and find something inside!" (Leagues capture), showing the first item found.
+  A clue adds "You find a clue scroll at the bottom of the pouch." (spam, for a scroll box too)
+  and stands beside that item in the box (rsprox 243/921873 t12463, 243/923088 t4581).
 - **Atlax's diary** (Wiki): Read opens the book interface from
   `server/plugins/minigames/data/atlax-diary.js`. The text isn't in the cache and isn't
   transcribed yet; until it is, Read says so in the chat.

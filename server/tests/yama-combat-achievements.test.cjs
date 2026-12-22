@@ -437,13 +437,14 @@ class Pilot {
     return this;
   }
 
-  /** One spell on the Judge, from in front of it, so that it prays against magic and no longer against melee. */
+  /** One spell on the Judge, from in front of it, so that it prays against magic and no longer against melee; it has landed. */
   turnPrayers() {
     const { npc } = this.fight.judge;
     this.plan = "wait";
     this.step();
     this.player.getCombat().castSpellOn(npc, core.CombatSpells.INFERIOR_DEMONBANE);
     this.until(() => this.fight.judge.prayers === "rangedMagic", 10);
+    this.until(() => npc.getCombat().getHitQueue().pendingHits.length === 0, 10);
     this.player.getCombat().reset();
     return this;
   }
@@ -652,12 +653,12 @@ test("the Judge attacked with a style it prays against loses Back so soon? and C
   assert.deepEqual(done(client.player), without(BACK, PERFECT));
 });
 
-test("a scythe's swing on the Judge: the first hit turns its prayers, and the other two are no wrong style", (t) => {
+test("a scythe's swing on the Judge is one attack, and only what it prays against as the swing starts counts", (t) => {
   for (const [spell, lost] of [[true, []], [false, [BACK, PERFECT]]]) {
     const client = login(t);
     const pilot = new Pilot(client).exile();
     const { npc } = pilot.fight.judge;
-    // It prays against melee until a spell has hit it.
+    // It prays against melee until a spell is cast on it.
     if (spell) pilot.turnPrayers();
     pilot.wield("SCYTHE_OF_VITUR_UNCHARGED_");
     const full = npc.getHitpoints();
@@ -671,6 +672,24 @@ test("a scythe's swing on the Judge: the first hit turns its prayers, and the ot
     pilot.back().kill();
     assert.deepEqual(done(client.player), without(...lost), `after a spell: ${spell}`);
   }
+});
+
+test("a second spell in a row on the Judge is the wrong style", (t) => {
+  const client = login(t);
+  const pilot = new Pilot(client).exile().turnPrayers();
+  const { npc } = pilot.fight.judge;
+  const left = npc.getHitpoints();
+  assert.ok(left < npc.getDefinition().getHitpoints(), "the first lands");
+  client.player.getCombat().castSpellOn(npc, core.CombatSpells.INFERIOR_DEMONBANE);
+  pilot.until(() => npc.getCombat().getHitQueue().pendingHits.length > 0);
+  pilot.plan = "wait";
+  client.player.getCombat().reset();
+  pilot.until(() => npc.getCombat().getHitQueue().pendingHits.length === 0);
+  assert.equal(npc.getHitpoints(), left, "prayed against");
+  // On with melee: a spell more would be wrong again.
+  pilot.finish(npc);
+  pilot.until(() => pilot.fight.state === "fighting").kill();
+  assert.deepEqual(done(client.player), without(BACK, PERFECT));
 });
 
 for (const plan of ["surge", "fireball"]) {

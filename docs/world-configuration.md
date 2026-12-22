@@ -435,6 +435,7 @@ After changing a plugin's `description` or `config`, run `yarn --cwd server worl
 | Key | Type | Default | Description |
 | --- | --- | --- | --- |
 | `DeadmanMode:enabled` | boolean | `false` | **Deadman source preparation.** Unfinished permanent Deadman world: permanent XP rates, and PvP by combat bracket and risk outside the guarded towns; not yet a playable Deadman world. Restart to change. |
+| `DeadmanMode:iteration` | enum: `permanent` (Permanent (World 345)), `reborn` (Deadman: Reborn), `apocalypse` (Deadman: Apocalypse), `armageddon` (Deadman: Armageddon), `annihilation` (Deadman: Annihilation) | `"permanent"` | **Deadman iteration.** Which Deadman's rules apply while Deadman is enabled; each is its own ruleset (data/iterations.json). Restart to change. |
 | `GridMaster:enabled` | boolean | `false` | **Grid Master world.** Runs this world as Grid Master: every login is the account's Grid Master character, kept apart from its other saves. Restart to change. |
 | `HardcoreWorld:enabled` | boolean | `false` | **Hardcore world.** Every character on this world is Hardcore, with its own save (docs/hardcore-worlds.md). |
 | `league:end` | date | *Not set* | **League end date.** When the league ends, as YYYY-MM-DD. The welcome message then shows how many days remain. |
@@ -631,14 +632,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Zalcano` | Zalcano | bosses | yes | Zalcano under Prifddinas: the platforms and barrier, the shared fight, mining, refining, imbuing and throwing tephra, and contribution rewards. (members only) |
 | `Zulrah` | Zulrah | bosses | yes | Zulrah: the sacrificial boat from Zul-Andra, the fight at its shrine and what it leaves behind. (members only) |
 | `Bots` | Bots | bots | yes | Bots that play through the player SDK alone: each runs one bot script (PvP, skilling, minigames), acting only through client clicks. |
-| `GatherScript` | GatherScript | bots | yes | Bot script that gathers from objects or NPCs for any gathering skill. |
-| `LlmChatScript` | LlmChatScript | bots | yes | Bot script: answers nearby public chat through the model its plan grants. |
-| `MinigameScripts` | MinigameScripts | bots | yes | Bot scripts that play the minigames (Last Man Standing, Bounty Hunter, Castle Wars, Soul Wars, Pest Control). |
-| `PvpFighterScript` | PvpFighterScript | bots | yes | Bot script: the PvP bots' fighting, as a configurable script. |
-| `RoamScript` | RoamScript | bots | yes | Bot script: hang around a place, walking about it now and then. |
-| `StressTestScript` | StressTestScript | bots | yes | Bot script: bots that load-test player updates. |
-| `WalkToScript` | WalkToScript | bots | yes | Bot script that walks a bot to a tile. |
-| `AnimationOverrides` | AnimationOverrides | combat | yes | The Trailblazer Reloaded scrolls' death, Vengeance and alchemy animation overrides, and their animation picker. |
+| `AnimationOverrides` | AnimationOverrides | combat | yes | The league reward scrolls' death, Vengeance, alchemy and Astral Contact animation overrides, and their animation picker. |
 | `AnimationStalls` | AnimationStalls | combat | yes | Holds a place for fully stalling animations, where movement and hits freeze, that the cache cannot express. It has no entries yet. |
 | `ArceuusQuestLock` | ArceuusQuestLock | combat | yes | Blocks the Arceuus combat and utility spells until A Kingdom Divided is done, except Ghostly Grasp, Inferior Demonbane, teleports and reanimation. |
 | `Bleed` | Bleed | combat | yes | Bleed on players: Vardorvis's and the Emissary Enforcer's bleeding and its cures. (members only) |
@@ -1013,6 +1007,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `PvpMode` | PvpMode | modes | yes | Adds the ::presets and ::kits commands, opens presets after a PvP death, and lets accounts that may use presets have their prayers without the unlock quests. |
 | `AggieDyes` | AggieDyes | npcs | yes | Aggie in Draynor Village makes red, yellow and blue dyes from their ingredients and 5 coins, from Talk-to or her Dyes option. |
 | `AggressionToggle` | AggressionToggle | npcs | yes | Adds the ::aggro command, an administrator cheat that keeps monsters aggressive after the ten-minute tolerance, usable by all if commands allow. |
+| `AlecKincadeFreeWorld` | AlecKincadeFreeWorld | npcs | yes | On free worlds Alec Kincade recognises saved Dragon Slayer II progress and shows the membership prompt if a player tries to start the quest. |
 | `AliLeafletDropper` | AliLeafletDropper | npcs | yes | Ali the Leaflet Dropper in Al Kharid hands out the Al kharid flyer (Take-flyer and his Talk-to), and the flyer can be read. |
 | `Alpaca` | Alpaca | npcs | yes | Lets players shear Varlamore's alpacas for wool with shears, as captured: the sheared alpaca grows its wool back 50 ticks later. (members only) |
 | `Amrod` | Amrod | npcs | yes | Amrod exchanges unnoted crystal seeds for crystal shards in Prifddinas. (members only) |

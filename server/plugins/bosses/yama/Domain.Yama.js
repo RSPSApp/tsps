@@ -257,7 +257,7 @@ function respawnByVoice(event) {
 }
 
 function attachDomain(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.persistAttribute(Common.SOUL_DEBT_ATTRIBUTE);
   api.persistAttribute(Common.LAST_RESULT_ATTRIBUTE);
   api.onPlayerLogin(recoverOnLogin);

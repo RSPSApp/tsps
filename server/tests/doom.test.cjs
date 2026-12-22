@@ -28,7 +28,7 @@ const Records = require('../plugins/bosses/doom/Records.DoomOfMokhaiotl');
 const Burrow = require('../plugins/bosses/doom/Burrow.DoomOfMokhaiotl');
 const { chargeTicks } = require('../plugins/bosses/doom/Shield.DoomOfMokhaiotl');
 
-const hooks = { objects: [], prompts: [], hitModify: [], beforeDeath: [], attack: [], timing: [], roll: [], buttons: {}, login: [], zone: [] };
+const hooks = { objects: [], prompts: [], hitModify: [], immune: [], beforeDeath: [], attack: [], timing: [], roll: [], buttons: {}, login: [], zone: [] };
 let nextIndex = 1;
 const SIZES = { [Shared.NPC.DOOM]: 5, [Shared.NPC.EARTHEN_SHIELD]: 3 };
 
@@ -114,6 +114,7 @@ function fakeApi() {
     onObjectInteraction: (handler) => hooks.objects.push(handler),
     onCanAttack: (handler) => hooks.attack.push(handler),
     onNpcBeforeDeath: (handler) => hooks.beforeDeath.push(handler),
+    onNpcImmune: (_id, handler) => hooks.immune.push(handler),
     onNpcHitModify: (handler) => hooks.hitModify.push(handler),
     onObjectRoute: (handler) => (hooks.route ??= []).push(handler),
     onAttackTiming: (handler) => hooks.timing.push(handler),
@@ -765,6 +766,10 @@ function hitBoss(run, player, type, damage) {
   const { HitDamage, HitMask } = PluginManager.getCoreApi();
   const parts = [new HitDamage(damage, HitMask.RED)];
   const hit = { getAttacker: () => player, getCombatType: () => type, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts.reduce((sum, part) => sum + part.getDamage(), 0) };
+  const event = { npc: run.boss, hit, combatType: type, attacker: player, immune: false };
+  if (run.boss.getId() === Shared.NPC.DOOM_SHIELDED) for (const handler of hooks.immune) handler(event);
+  hit.getBlockedDamage = () => (event.immune ? damage : undefined);
+  if (event.immune) parts[0].setDamage(0);
   for (const handler of hooks.hitModify) handler({ npc: run.boss, hit });
   return parts[0].getDamage();
 }

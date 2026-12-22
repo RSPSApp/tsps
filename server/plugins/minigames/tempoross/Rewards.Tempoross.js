@@ -14,6 +14,7 @@
 
 const Shared = require("./Shared.Tempoross");
 const Records = require("./Records.Tempoross");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const { DATA, ITEM, NPC } = Shared;
 const R = DATA.rewards;
@@ -244,8 +245,9 @@ function openCasket(event) {
   inventory.adds(reward.id, reward.amount);
   for (const [tier, numerator, denominator] of DATA.casketLoot.clues) {
     if (Math.random() * denominator >= numerator) continue;
-    const scroll = ids()[`CLUE_SCROLL_${tier.toUpperCase()}_`];
-    if (scroll && inventory.getFreeSlots() > 0) inventory.adds(scroll, 1);
+    const clue = awardClue(Shared.api(), player, tier.toLowerCase(), ids()[`CLUE_SCROLL_${tier.toUpperCase()}_`]);
+    // Without a slot left it falls to the floor, as a fished clue does.
+    if (clue !== null) inventory.forceAdd(player, new (Shared.core().Item)(clue, 1));
   }
   inventory.refreshItems();
   return true;

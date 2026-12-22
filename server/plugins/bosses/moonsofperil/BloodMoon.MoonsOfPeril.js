@@ -122,7 +122,7 @@ function drain(fight) {
   fight.state.initialDrained = true;
   const { player } = fight;
   player.sendMessage(spec().drainMessage);
-  const dealt = fight.hurt(Common.randomInt(1, spec().drainMax));
+  const dealt = fight.hurt(Common.randomInt(1, spec().drainMax), { spared: true });
   fight.heal(dealt);
 }
 

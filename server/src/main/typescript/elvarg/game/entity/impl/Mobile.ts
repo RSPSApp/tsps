@@ -114,6 +114,10 @@ export abstract class Mobile extends Entity {
     public getAttribute(name: Object) {
         return this.attributes?.get(name);
     }
+    /** Whether the attribute was ever set, to undefined included. */
+    public hasAttribute(name: Object): boolean {
+        return this.attributes?.has(name) ?? false;
+    }
     setAttribute(name: any, object: any) {
         (this.attributes ??= new Map()).set(name, object);
     }
@@ -839,6 +843,10 @@ export abstract class Mobile extends Entity {
     decrementHealth(hit: HitDamage): HitDamage {
         hit.setHealthLost(0);
         if (this.getHitpoints() <= 0) {
+            hit.setDamage(0);
+            return hit;
+        }
+        if (this.isNpc() && this.getAsNpc().isTakingNoDamage?.() && !hit.isCounted?.()) {
             hit.setDamage(0);
             return hit;
         }

@@ -474,6 +474,7 @@ test("gravestone outside lever, teleport:landed cleanup, drop suppression, and l
     assert.equal(saved.attributes[Instance.PRIVATE_INSIDE_ATTRIBUTE], true, "recovery flag persisted in PlayerSave");
     // Simulate a crash where saved position was still inside the lair coordinates.
     saved.setPosition(new core.Location(...LAIR_LANDING));
+    saved.attributePlaces = { [Instance.PRIVATE_INSIDE_ATTRIBUTE]: [...LAIR_LANDING] };
 
     const reloaded = makeActor(t, LAIR_LANDING).player;
     saved.applyToPlayer(reloaded);

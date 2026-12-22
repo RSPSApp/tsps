@@ -100,7 +100,7 @@ function returned({ record }) {
   if (record) record.exile = null;
 }
 
-/** The Judge is hit with a style it prays against. */
+/** An attack on the Judge starts in a style it prays against. */
 function wrongStyle({ record }) {
   if (record) record.judgeFailed = true;
 }

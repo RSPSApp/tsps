@@ -7,6 +7,7 @@ import { NPC } from './entity/impl/npc/NPC';
 import { CoordinateState } from './entity/impl/npc/NPCMovementCoordinator';
 import { GameObject } from './entity/impl/object/GameObject';
 import { MapObjects } from './entity/impl/object/MapObjects';
+import { RemovedObjectList } from './entity/impl/object/RemovedObjectList';
 import { Player } from './entity/impl/player/Player';
 import { Graphic } from './model/Graphic';
 import { Location } from './model/Location';
@@ -105,7 +106,7 @@ export class World {
     /**
      * The collection of removed {@link GameObject}s..
      */
-    private static removedObjects: GameObject[] = [];
+    private static removedObjects: RemovedObjectList = new RemovedObjectList();
 
     /**
      * The collection of {@link Players}s waiting to be added to the game.
@@ -1277,7 +1278,7 @@ export class World {
         return this.objects;
     }
 
-    public static getRemovedObjects(): GameObject[] {
+    public static getRemovedObjects(): RemovedObjectList {
         return this.removedObjects;
     }
 

@@ -89,10 +89,16 @@ test('3170 t762-768: the seller after the theft; 916 -> 0, 911 -> 4', async (t) 
 });
 
 test('3170 t1197-1257: the second time the player lets the seller hit twice: 916 1 -> 0, 920 -> 0, 911 4 -> 3', async (t) => {
-  const f = H.actor(t); const seller = npcBeside(f, SELLER, 3351, 2971); constant(t, 0.0);
+  const f = H.actor(t); const seller = npcBeside(f, SELLER, 3351, 2971);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.DEFENCE, 99, true); // every blow holds
+  let cry = 0; t.mock.method(Math, 'random', () => cry);
   H.setState(f, { clothes: 1, blackjacks: 4, toldAli: 1 });
   const sounds = []; t.mock.method(f.p.getPacketSender(), 'sendSound', (id) => { sounds.push(id); return f.p.getPacketSender(); });
-  await H.replay(f, H.fixture('bj-offensive'), { start: () => H.talkTo(f, seller) });
+  const events = H.fixture('bj-offensive');
+  const again = events.findLastIndex((e) => e.k === 'pick');
+  await H.replay(f, events.slice(0, again), { start: () => H.talkTo(f, seller) });
+  cry = 0.6; // the other cry
+  await H.replay(f, events.slice(again), { start: false });
   assert.equal(state(f).blackjacks, 3);
   assert.deepEqual(sounds.filter((id) => id === 2508 || id === 2727), [2508, 2727, 2508, 2727], 'two swings, each with the thud (3170 t1227-1241)');
 });
@@ -101,9 +107,16 @@ test('a hit that knocks the player out costs 3 damage and the talk starts again 
   const f = H.actor(t); const seller = npcBeside(f, SELLER, 3351, 2971); constant(t, 0.99);
   H.setState(f, { clothes: 1, blackjacks: 4, toldAli: 1 });
   f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 10, true);
+  const out = []; const send = f.p.getPacketSender().sendVarbit;
+  t.mock.method(f.p.getPacketSender(), 'sendVarbit', function (id, value, ...r) { if (id === 918) out.push(value); return send.call(this, id, value, ...r); });
   await H.talkTo(f, seller); await H.read(f); await H.choose(f, 1); await H.read(f); await H.choose(f, 2);
   const { lines } = await H.read(f);
-  assert.ok(!lines.some((l) => l.includes("You didn't knock me down")));
+  assert.ok(!lines.some((l) => l.includes('knock me down')));
+  assert.deepEqual(out, [1], 'a tick after the swing the player is out (1003246 t1731)');
+  for (let i = 0; i < 4; i++) H.tick(f);
+  assert.deepEqual(out, [1, 0], 'and up again three ticks later (t1734)');
+  f.p.getCombat().getHitQueue().process(core.World.getCurrentTick?.() ?? 1);
+  assert.equal(f.p.getDialogueManager().getCurrent() ?? null, null, 'nothing is said');
   assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS), 7);
   assert.equal(state(f).blackjacks, 4, 'nothing changed');
 });

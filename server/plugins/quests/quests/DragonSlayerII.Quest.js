@@ -265,6 +265,7 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_MAP_SOLVED = "dragon-slayer-ii:fossil-map-solved";
   const ATTR_MAP_INTRODUCED = "dragon-slayer-ii:fossil-map-introduced";
   const ATTR_ANCIENT_DIARY_READ = "dragon-slayer-ii:ancient-diary-read";
+  const ACTION_QUEST_COMPLETE = "b5j1wa";
   const ACTION_LITHKREN_DIARY_COMPLETE = "dragon-slayer-ii:lithkren-diary-complete";
   const ACTION_LITHKREN_DALLAS_COMPLETE = "dragon-slayer-ii:lithkren-dallas-complete";
   const MAP_PIECES = Array.from({ length: 24 }, (_, index) => (index === 0 ? I.MAP_PIECE : I[`MAP_PIECE_${index + 1}`]));
@@ -605,9 +606,35 @@ module.exports = function registerDragonSlayerII(api) {
     }
     return { met: true };
   }
-  function answerAlecStartRequirements({ player, npcId, stepId }) {
-    if (npcId !== N.ALEC_KINCADE || !["5wzysS", "7iH3Yl"].includes(stepId)) return null;
-    return startRequirements(player).met === (stepId === "7iH3Yl");
+  /**
+   * The conditions in Alec's menus. The Wiki has no answer of its own between Lithkren's locked doors and Aivas'
+   * diary, which sends the player to Bob: he gives the one about the doors.
+   */
+  function answerAlecCondition({ player: p, npcId, text }) {
+    if (npcId !== N.ALEC_KINCADE) return null;
+    const s = stage(p);
+    const started = s > 0 && s < S.COMPLETE;
+    const doorsFound = s > S.TO_LITHKREN || (s === S.TO_LITHKREN && Boolean(p.getAttribute(ATTR_LITHKREN_ARRIVED)));
+    const escaped = s > S.LEADERS || (s === S.LEADERS && Boolean(p.getAttribute(ATTR_VAULT_SCENE_COMPLETE)));
+    switch (text) {
+      case "If the player does not meet all the requirements:":
+      case "If the player does not have the requirements for Dragon Slayer II:": return s === 0 && !startRequirements(p).met;
+      case "If the player meets all the requirements:":
+      case "If the player has the requirements but has not started Dragon Slayer II:": return s === 0 && startRequirements(p).met;
+      case "If the player has not started Dragon Slayer II:": return s === 0;
+      case "If the player has started Dragon Slayer II:": return started;
+      case "If the player has not finished Dragon Slayer II:": return s < S.COMPLETE;
+      case "If the player has finished Dragon Slayer II:":
+      case "If the player has completed Dragon Slayer II:": return s >= S.COMPLETE;
+      case "If the player is in a free-to-play world and has not started Dragon Slayer II:":
+      case "Prior to the release of Dragon Slayer II:": return false;
+      case "Before reaching the Ancient Doors:": return !doorsFound;
+      case "Once the player reaches the point where they must find Bob the Cat:": return doorsFound && s < S.KEYS;
+      case "Once the player recovers Bob's memories as Robert:": return s >= S.KEYS && s < S.LEADERS;
+      case "Once the player opens the Lithkren Vault:": return s === S.LEADERS && !escaped;
+      case "Once Zorgoth and Galvek escape from the vault:": return escaped;
+      default: return null;
+    }
   }
   const ALEC_OFFER = "starting-out-talking-to-alec-kincade";
   /** "Yes." to Alec's challenge starts the quest. The requirements are asked again: they can lapse while he talks. */
@@ -619,15 +646,26 @@ module.exports = function registerDragonSlayerII(api) {
     p.sendMessage(check.message);
     event.end = true;
   }
+  /**
+   * The Wiki writes "Quest complete!" once, below Alec's last menu, while the report itself ends the conversation: the
+   * report completes the quest as it ends, and no other option does. After the quest there is nothing left to report.
+   */
+  function reportToAlec(p) {
+    const report = "Let's talk about my quest.";
+    return (steps) => {
+      const completion = steps.find((step) => step.id === ACTION_QUEST_COMPLETE);
+      const complete = (body) => body.flatMap((step) => step.type === "end" ? [completion, step]
+        : step.steps ? [{ ...step, steps: complete(step.steps) }] : [step]);
+      return steps.filter((step) => step !== completion).map((step) => step.options ? { ...step,
+        options: stage(p) >= S.COMPLETE ? step.options.filter(({ text }) => text !== report)
+          : step.options.map((option) => option.text === report ? { ...option, steps: complete(option.steps) } : option) } : step);
+    };
+  }
   function talkAlec({ player: p, npcId }) {
-    if (stage(p) === 0) {
-      const check = startRequirements(p);
-      if (!check.met) return p.sendMessage(check.message);
-      talk(p, npcId, ALEC_OFFER);
-    }
-    else if (stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) talk(p, npcId, "finishing-up");
+    if (stage(p) === 0) talk(p, npcId, ALEC_OFFER);
+    else if (stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) talk(p, npcId, "finishing-up", reportToAlec(p));
     else if (stage(p) < S.COMPLETE) talk(p, npcId, "starting-out-talking-to-alec-kincade-talking-to-alec-again");
-    else talk(p, npcId, "finishing-up");
+    else talk(p, npcId, "finishing-up", reportToAlec(p));
   }
   function talkDallas({ player: p, npcId }) {
     if (stage(p) < S.START) return false;
@@ -1147,7 +1185,7 @@ module.exports = function registerDragonSlayerII(api) {
       p.moveTo(LUNAR_BOB_TILE);
       return;
     }
-    if (stepId === "b5j1wa" && stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) {
+    if (stepId === ACTION_QUEST_COMPLETE && stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) {
       if (!has(p, I.LOCATOR_ORB) && p.getInventory().getFreeSlots() < 1) {
         p.sendMessage("You need one free inventory space to receive the locator orb.");
         return;
@@ -2921,7 +2959,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onNpcDialogueCondition(answerMapDialogueCondition);
   api.onNpcDialogueCondition(answerDreamDialogueCondition);
   api.onCustomEvent("npc-dialogue:line", handleDreamDialogueLine);
-  api.onNpcDialogueCondition(answerAlecStartRequirements);
+  api.onNpcDialogueCondition(answerAlecCondition);
   api.onCustomEvent("npc-dialogue:choice", acceptQuest);
   onNpcInteractions(["Veos"], { "Port Piscarilius": travelWithVeos, "Land's End": travelWithVeos });
   onNpcInteractions(["Jardric"], { "Talk-to": talkJardric });

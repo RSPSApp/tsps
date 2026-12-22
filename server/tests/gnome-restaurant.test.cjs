@@ -798,7 +798,7 @@ test("registered tutor training gates all Gianne order entry paths", async (t) =
   tokenHolder.getInventory().adds(BOX, 1);
   const beforeControl = messages.get(tokenHolder).length;
   action(tokenHolder, BOX, "Check");
-  assert.ok(messages.get(tokenHolder).slice(beforeControl).includes("You have no delivery to check."));
+  assert.ok(messages.get(tokenHolder).slice(beforeControl).includes("You are not currently playing the game, so you don't need this box!"));
   tokenHolder.setAttribute("gnome-restaurant:credits", 25);
   tokenHolder.getInventory().adds(TOKEN, 1);
   action(tokenHolder, TOKEN, "Check");

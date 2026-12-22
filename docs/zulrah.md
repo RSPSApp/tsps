@@ -206,7 +206,7 @@ Near-Reality's tables were checked against the Wiki and corrected:
 
 ## Sounds
 
-Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and 7 in normal-world [rsprox 241/911521](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/) (Zulrah's projectile cast sounds 213, 162, 790 and 788 emit from `Projectile.centreOf(npc)` to match TSPS's projectile origin, 1 tile inset from live's near-edge `[source]` tile; tail strike 2720 emits at `this.tailTarget` to match `aimTail()`):
+Sound effects verified across 1,223 sampled complete ticks of Kills 1, 2, 5, and 7 in normal-world [rsprox 241/911521](https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/) (Zulrah's projectile cast sounds 213, 162, 790 and 788 emit from `Projectile.centreOf(npc)` to match TSPS's projectile origin, 1 tile inset from live's near-edge `[source]` tile; tail strike 2720 emits from `tailSoundTile()`, beside Zulrah's centre on the player's side, not at the aimed tile (see the table)):
 
 | Event | Live packet(s) in sampled ticks |
 | --- | --- |

@@ -934,17 +934,15 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   /** Muruwoi praises the visitor only once the captive monkey is delivered (the Wiki's two chapter 3 talks). */
   /**
-   * A human at the zoo: the Monkey minder page's introduction the first time, its menu after that, and during the
-   * quest the menu with the Wiki's two extra options (chapter 3, "Talking to the monkey minder"). Greegree and cage
-   * talks are the quest's own (talkTo).
+   * A human at the zoo: the Monkey minder page's introduction the first time, its menu after that. The Wiki no longer
+   * lists a during-quest menu (its two extra options, both refusals, were taken off the page) and no recording shows
+   * one, so the quest plays the same menu. Greegree and cage talks are the quest's own (talkTo).
    */
   function selectMinderVariant({ npcId, player }) {
     if (!MONKEY_MINDER_IDS.has(npcId) || monkeyForm(player) || flag(player, MONKEY_CAPTURED_ATTRIBUTE)) return null;
     if (!flag(player, MINDER_TALKED_ATTRIBUTE)) {
       return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-not-talked-to-a-monkey-minder-before" };
     }
-    const stage = stageOf(player);
-    if (stage >= STAGE_CHAPTERS && stage < STAGE_COMPLETE) return { page: MINDER_PAGE, variant: "during-monkey-madness-i" };
     return { page: MINDER_PAGE, variant: "standard-dialogue-if-the-player-has-talked-with-a-monkey-minder-before" };
   }
 

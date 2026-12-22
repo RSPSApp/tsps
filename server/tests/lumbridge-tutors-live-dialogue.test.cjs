@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/lumbridge-tutors-live-dialogue.test.cjs
 //
-// The revision 242 Lumbridge rework renamed the Crafting, Melee combat and Woodsman tutors (Cadmus, Captain Harlan,
-// Wilfred) and rewrote the Lumbridge Guide; the Wiki moved their transcripts and kept the earlier conversations only
+// The revision 242 Lumbridge rework renamed the Crafting, Melee combat, Woodsman, Fishing and Mining tutors and the
+// Smithing apprentice (Cadmus, Captain Harlan, Wilfred, Finlay, Monlum, Feoras) and rewrote the Lumbridge Guide; the Wiki moved their transcripts and kept the earlier conversations only
 // under "Historical". Each now plays its live standard dialogue, answered from the player's own state: every plugin
 // loaded, a real Player, the NPCs' own spawns and native npc_option / dialogue_continue packets.
 const assert = require('node:assert/strict');
@@ -20,6 +20,11 @@ const { MultiChatboxPrompt } = require('../dist/game/model/menu/MultiChatboxProm
 const WILFRED = { id: 16808, at: [3228, 3245, 0] };
 const CADMUS = { id: 16807, at: [3210, 3212, 1] };
 const GUIDE = { id: 306, at: [3238, 3220, 0] };
+const FINLAY = { id: 16810, at: [3245, 3157, 0] };
+const MONLUM = { id: 16809, at: [3227, 3146, 0] };
+const FEORAS = { id: 16806, at: [3227, 3253, 0] };
+const SANI = { id: 16816, at: [3187, 3423, 0] };
+const MIKASI = { id: 16804, at: [3234, 3214, 0] };
 const WILFRED_MENU = ['Could you give me some advice on chopping trees?', 'Could you give me some advice on lighting fires?',
   'Do you have any tools I could have?', "About that cape you're wearing...", "I'd better be off."];
 let core, next = 9800;
@@ -29,7 +34,9 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();
   core.RegionManager.init();
-  for (const { at } of [WILFRED, CADMUS, GUIDE]) core.RegionManager.loadMapFiles(at[0], at[1]);
+  new (require('../dist/game/definition/loader/impl/ShopDefinitionLoader').ShopDefinitionLoader)().load();
+  require('../dist/game/model/container/shop/ShopManager').ShopManager.initialize();
+  for (const { at } of [WILFRED, CADMUS, GUIDE, FINLAY, MONLUM, FEORAS, SANI, MIKASI]) core.RegionManager.loadMapFiles(at[0], at[1]);
   PM.emitServerStartup({});
 });
 after(() => PM.emitServerShutdown({}));
@@ -39,7 +46,7 @@ function npcOf({ id, at }) {
     ?? PM.spawnNpc({ id, x: at[0], y: at[1], z: at[2], wanderRadius: 0 });
 }
 
-function harness(t, npc, { items = [], woodcutting } = {}) {
+function harness(t, npc, { items = [], woodcutting, full = false } = {}) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setIndex(next++); player.setUsername('tutor' + next); player.setRegistered(true);
@@ -47,6 +54,7 @@ function harness(t, npc, { items = [], woodcutting } = {}) {
   const at = npc.getLocation();
   player.setLocation(new core.Location(at.getX() + 1, at.getY(), at.getZ())); player.needsPlacement = false;
   for (const [id, amount] of items) player.getInventory().add(new core.Item(id, amount), false);
+  if (full) while (player.getInventory().getFreeSlots() > 0) player.getInventory().add(new core.Item(core.ItemIdentifiers.LOGS, 1), false);
   if (woodcutting) {
     player.getSkillManager().setMaxLevel(core.Skill.WOODCUTTING, woodcutting);
     player.getSkillManager().setCurrentLevel(core.Skill.WOODCUTTING, woodcutting, false);
@@ -289,4 +297,118 @@ test('on the tour after Cook\'s Assistant, the Cook shows the menu recording 930
   await cook.menu();
   assert.ok(cook.said.some((line) => line.startsWith('Well, there are a lot of different things you can cook')), JSON.stringify(cook.said));
   assert.equal(questKeyed('death_to_the_dorgeshuun').getStage(cook.player), 2, 'still on the tour');
+});
+
+const FINLAY_MENU = ['Could you give me some advice on catching fish?', 'Do you have any fishing tools I could have?', "I'd better get going."];
+
+test('Finlay plays his own page and gives a small net only to a player without one', async (t) => {
+  const net = core.ItemIdentifiers.SMALL_FISHING_NET;
+  const empty = harness(t, npcOf(FINLAY));
+  await empty.talk();
+  assert.deepEqual(await empty.menu(), FINLAY_MENU);
+  assert.ok(empty.said.includes('Ahoy there. It be a nice day for fishing.'), JSON.stringify(empty.said));
+  await empty.choose('Do you have any fishing tools I could have?');
+  await empty.menu();
+  assert.equal(empty.amount(net), 1);
+  assert.ok(empty.messages.includes('Finlay gives you a small net.'), JSON.stringify(empty.messages));
+
+  const holding = harness(t, npcOf(FINLAY), { items: [[net, 1]] });
+  await holding.talk();
+  await holding.choose('Do you have any fishing tools I could have?');
+  await holding.menu();
+  assert.ok(holding.said.some((line) => line.endsWith('but it looks like you already have one.')), JSON.stringify(holding.said));
+  assert.equal(holding.amount(net), 1);
+  assert.equal(holding.messages.includes('Finlay gives you a small net.'), false);
+
+  // His page has no full-inventory line: nothing is given, and the core's line says why.
+  const full = harness(t, npcOf(FINLAY), { full: true });
+  await full.talk();
+  await full.choose('Do you have any fishing tools I could have?');
+  await full.menu();
+  assert.equal(full.amount(net), 0);
+  assert.equal(full.messages.includes('Finlay gives you a small net.'), false);
+  assert.ok(full.messages.includes("You don't have enough inventory space."), JSON.stringify(full.messages));
+});
+
+test('Monlum plays his own page and gives a bronze pickaxe only to a player without one, carried or worn', async (t) => {
+  const { BRONZE_PICKAXE } = core.ItemIdentifiers;
+  const empty = harness(t, npcOf(MONLUM));
+  await empty.talk();
+  assert.deepEqual(await empty.menu(), ['Could you give me some mining advice?', 'Do you have a pickaxe I could have?', "I'd better be off."]);
+  await empty.choose('Do you have a pickaxe I could have?');
+  await empty.menu();
+  assert.equal(empty.amount(BRONZE_PICKAXE), 1);
+  assert.ok(empty.messages.includes('Monlum gives you a bronze pickaxe.'), JSON.stringify(empty.messages));
+
+  const worn = harness(t, npcOf(MONLUM));
+  worn.player.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(BRONZE_PICKAXE, 1));
+  await worn.talk();
+  await worn.choose('Do you have a pickaxe I could have?');
+  await worn.menu();
+  assert.ok(worn.said.some((line) => line.endsWith('given you already have one on you.')), JSON.stringify(worn.said));
+  assert.equal(worn.amount(BRONZE_PICKAXE), 0, 'no second pickaxe');
+
+  const full = harness(t, npcOf(MONLUM), { full: true });
+  await full.talk();
+  await full.choose('Do you have a pickaxe I could have?');
+  await full.menu();
+  assert.equal(full.amount(BRONZE_PICKAXE), 0);
+  assert.ok(full.messages.includes("You don't have enough inventory space."), JSON.stringify(full.messages));
+});
+
+// Recording 242/930029 t662-682: "Hello there. What can I do for you?", the four-option menu, and the smithing advice
+// as the page has it (its three message boxes between his lines).
+test('Feoras plays his own page: advice as recorded, a hammer only with room, and his shop', async (t) => {
+  const { HAMMER } = core.ItemIdentifiers;
+  const f = harness(t, npcOf(FEORAS));
+  await f.talk();
+  assert.deepEqual(await f.menu(), ['What do you have for sale?', 'Could you give me some smithing advice?', 'Could I have a hammer?', 'Nothing, thanks.']);
+  assert.ok(f.said.includes('Hello there. What can I do for you?'), JSON.stringify(f.said));
+  await f.choose('Could you give me some smithing advice?');
+  await f.menu();
+  for (const line of ['Once you have some ore, you\'ll want to use a furnace, like this one here, to smelt it into bars.',
+    'Anyway, I think that covers everything you need to get started, though I\'m sure you\'ll end up learning plenty more as you progress.',
+    'Great! Thanks for the help.', "Don't mention it. Now, is there anything else I can do for you?"]) {
+    assert.ok(f.said.includes(line), `${line} in ${JSON.stringify(f.said)}`);
+  }
+  await f.choose('Could I have a hammer?');
+  await f.menu();
+  assert.equal(f.amount(HAMMER), 1);
+  assert.ok(f.messages.includes('Feoras gives you a hammer.'), JSON.stringify(f.messages));
+
+  const full = harness(t, npcOf(FEORAS), { full: true });
+  await full.talk();
+  await full.choose('Could I have a hammer?');
+  await full.menu();
+  assert.equal(full.amount(HAMMER), 0);
+  assert.ok(full.said.includes("Well, I do have one spare, but it doesn't look like you have room to carry it."), JSON.stringify(full.said));
+
+  const buyer = harness(t, npcOf(FEORAS));
+  await buyer.talk();
+  await buyer.choose('What do you have for sale?');
+  await buyer.menu();
+  assert.equal(core.ShopManager.getOpenShop(buyer.player)?.name, 'Lumbridge Blacksmith');
+});
+
+test('Sani gives a hammer to a player without one, and none with a full inventory', async (t) => {
+  const { HAMMER } = core.ItemIdentifiers;
+  const f = harness(t, npcOf(SANI));
+  await f.talk();
+  await f.choose('How can I train my smithing?');
+  await f.menu();
+  assert.equal(f.amount(HAMMER), 1);
+  const full = harness(t, npcOf(SANI), { full: true });
+  await full.talk();
+  await full.choose('How can I train my smithing?');
+  await full.menu();
+  assert.equal(full.amount(HAMMER), 0);
+  assert.ok(full.said.includes("To be able to smith anything, you're going to need a hammer."), JSON.stringify(full.said));
+});
+
+test('Mikasi talks as the Lumbridge diary\'s NPC, not the old Magic combat tutor', async (t) => {
+  const f = harness(t, npcOf(MIKASI));
+  await f.talk();
+  const options = await f.menu();
+  assert.ok(options?.includes('I have a question about my Achievement Diary'), JSON.stringify(options));
+  assert.equal(options.includes('Tell me about magic combat please.'), false);
 });

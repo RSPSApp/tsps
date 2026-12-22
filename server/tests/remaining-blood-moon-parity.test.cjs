@@ -248,7 +248,7 @@ test('post-quest Efaritay reclaims a lost Tome once and never duplicates or lose
       { page: 'Efaritay Hallow', variants: ['standard-dialogue', 'if-the-tome-of-experience-was-destroyed'] },
       { page: 'The Blood Moon Rises', variants: ['post-quest-dialogue-efaritay'] },
     ] })).find(Boolean) ?? null;
-  const reclaim = () => ({ player: p, stepId: '8qI8YD', handled: false });
+  const reclaim = () => ({ player: p, stepId: 'zysH8P', handled: false });
   assert.deepEqual(variant(), { page: 'Efaritay Hallow', variant: 'if-the-tome-of-experience-was-destroyed' });
 
   const { PluginManager } = require('../dist/plugins/PluginManager');

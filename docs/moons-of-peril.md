@@ -443,6 +443,7 @@ and the moss lizard traps (below) are the Hunter plugin's.
 | Food | `food.json`: cooked bream heals the lower of Cooking/3 and Fishing/3, to the nearest ("You eat the bream.", capture); cooked moss lizard the lower of Cooking/3 and Hunter/2, rounded down. | Wiki; capture |
 | Moonlight potion (`Potions.plugin.js`) | Prayer: the greater of 7 + 25% Prayer and 7 + 30% Herblore (none below 38 Herblore). Attack, Strength, Defence: 3 + 10% from 33 Herblore, 5 + 15% from 45 / 55 / 66; Defence 7 + 20% from 70, held like a divine potion's for five minutes without its damage. | Wiki |
 | Leaving Neypotzli | Bream, moss lizards, grubs, paste and sulphurous essence go and moonlight potions turn into vials of water: "The resources from Neypotzli fizzle to dust as they are severed from its magic." Checked on every map square crossed and at login; a copy of Neypotzli counts as Neypotzli. Neypotzli is the caverns (x 1344-1535, y 9536-9727, plane 0) and the antechamber (x 1408-1471, y 9600-9663, plane 1). | capture (essence: local 1001301 tick 2048, rev 237); Wiki |
+| Dying in Neypotzli | The same items, potions included, are gone: neither on the floor with the other supplies nor in the grave, no vials of water, no message. | capture 1104 (rev 237) ticks 23713 (the death) and 23867 (the grave emptied) |
 
 Cooking commits at most one action per player per world tick, including a stove re-click after
 the automatic cook on that tick. Re-clicking keeps automatic cooking going. The existing

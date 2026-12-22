@@ -1098,11 +1098,28 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   // ---- Entry points the main file calls ---------------------------------------------------------
+  /**
+   * Once the quest is finished the workbench is the way to a new blackstone fragment (Wiki, Blackstone fragment: "After quest:
+   * You might be able to get another from Ketla's workbench"). It shows the fragment alone, whatever the quest left built
+   * (rsprox 234/03285, 20828-20830: "There's a Blackstone Fragment on the workbench." Take it. | Leave it.), and nothing
+   * when one is carried or banked. Ketla is not there. The sinkhole and the exit are the Whisperer plugin's.
+   */
+  function afterQuest(p, tile, visibleId) {
+    if (![ctx.KETLA_WORKBENCH, 49486].includes(visibleId) || tile.x !== 2645 || tile.y < 6438 || tile.y > 6442) return null;
+    if (FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id))) return true;
+    const item = { itemId: I.BLACKSTONE_FRAGMENT_2, name: "Blackstone Fragment" };
+    const close = () => sender(p).sendInterfaceRemoval?.();
+    api.sendMultiChatboxPrompt(p, "There's a Blackstone Fragment on the workbench.",
+      "Take it.", () => { close(); if (!FRAGMENTS().some((id) => has(p, id) || ctx.hasBanked?.(p, id))) take(p, [item]); }, "Leave it.", close);
+    return true;
+  }
+
   /** Lassar's objects. true/false is the answer; null is "not a Lassar object". */
   function handleObject(event, visibleId, option) {
     const p = event.player;
     const tile = tileOf(event.location);
-    if (!tile || !inChapter(p)) return null;
+    if (!tile) return null;
+    if (!inChapter(p)) return ctx.finished?.(p) ? afterQuest(p, tile, visibleId) : null;
     const { x, y, z } = tile;
     const state = stateOf(p);
     if (x === SINKHOLE[0] && y === SINKHOLE[1] && z === 0 && SINKHOLE_LOCS.includes(visibleId)) {

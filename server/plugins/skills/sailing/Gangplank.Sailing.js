@@ -66,10 +66,27 @@ function boardingAllowed(api, player, dock) {
   return false;
 }
 
+/**
+ * No dock is moored here, such as a copy of a pier in an instance. `sailing:can-board` still goes out, with a null
+ * `dock`, so its owner can answer the click (Crab Quest's dream); otherwise nothing happens.
+ */
+function boardNowhere(api, player) {
+  return !boardingAllowed(api, player, null);
+}
+
+/** Whether the player may come ashore or dock at `dock`: another plugin's rule for the port refuses in a message box. */
+function landingAllowed(api, player, dock) {
+  const event = { player, dock, allow: true, reason: null };
+  api.emitCustomEvent?.("sailing:can-land", event);
+  if (event.allow !== false) return true;
+  if (event.reason) messageBox(player, event.reason);
+  return false;
+}
+
 /** With more than one boat, Board asks which (the boat selection interface, as in OSRS). */
 function boardBoat({ player, location }) {
   const dock = dockAtGangplank(location);
-  if (!dock) return false;
+  if (!dock) return boardNowhere(this, player);
   if (!boardingAllowed(this, player, dock)) return true;
   if (player.getSailing().boats.length > 1) {
     openBoatSelection(player, MODE.BOARD, dock, (slot) => boardSlot(this, player, dock, slot),
@@ -85,7 +102,7 @@ function boardPrevious(event) {
   const last = Sailing.activeBoat(player);
   if (!last) return boardBoat.call(this, event);
   const dock = dockAtGangplank(location);
-  if (!dock) return false;
+  if (!dock) return boardNowhere(this, player);
   if (!boardingAllowed(this, player, dock)) return true;
   const refusal = Sailing.previousBoatRefusal(player, dock.id);
   if (refusal) boardingRefused(player, refusal);
@@ -156,7 +173,7 @@ function portGangplankIds() {
 /** Board-friend: boards somebody else's boat, moored at this dock with them aboard. */
 function boardFriendsBoat({ player, location }) {
   const dock = dockAtGangplank(location);
-  if (!dock) return false;
+  if (!dock) return boardNowhere(this, player);
   if (!boardingAllowed(this, player, dock)) return true;
   askWhoseBoat(this, player, dock);
 }
@@ -218,12 +235,13 @@ function nearDock(player, dock) {
  * A guest steps off somebody else's boat at the port it's moored at. The line isn't captured. A
  * mooring point still needs the guest's own Sailing level.
  */
-function disembarkAsGuest(player, dock) {
+function disembarkAsGuest(api, player, dock) {
   const tooLow = dock.mooringPoint ? levelRefusal(player, dock, "disembark") : null;
   if (tooLow) {
     messageBox(player, tooLow);
     return;
   }
+  if (!landingAllowed(api, player, dock)) return;
   fade(player, true);
   later(player, 1, () => {
     if (Sailing.guestBoat(player)) {
@@ -261,6 +279,7 @@ function dockAtBuoyOp({ player, location }) {
     messageBox(player, tooLow);
     return;
   }
+  if (!landingAllowed(this, player, dock)) return;
   const refusal = Sailing.dock(player, dock.id);
   if (refusal) {
     player.sendMessage(refusal);
@@ -278,7 +297,7 @@ function dockAtBuoyOp({ player, location }) {
  */
 function disembarkBoat({ player, location }) {
   const dock = dockAtGangplank(location);
-  if (dock && Sailing.guestBoat(player)) return disembarkAsGuest(player, dock);
+  if (dock && Sailing.guestBoat(player)) return disembarkAsGuest(this, player, dock);
   if (!dock) return false;
   if (!Sailing.instanceAboard(player)) {
     const supplied = suppliedBoatAboard(player);
@@ -298,8 +317,9 @@ function disembarkBoat({ player, location }) {
   const leave = () => {
     if (!Sailing.instanceAboard(player)) return;
     if (!Sailing.boatNearDock(player, dock.id)) messageBox(player, TOO_FAR);
-    else leaveBoat(player, dock, docked);
+    else if (landingAllowed(this, player, dock)) leaveBoat(player, dock, docked);
   };
+  if (!landingAllowed(this, player, dock)) return;
   if (holdWarning.warn(player, Sailing.activeBoat(player), dock.id, leave)) return;
   leaveBoat(player, dock, docked);
 }
@@ -340,7 +360,7 @@ module.exports = {
     };
     api.onObjectInteraction("Gangplank", options);
     api.onObjectInteraction("Mooring point", options);
-    api.onObjectInteraction("Buoy", { Dock: dockAtBuoyOp });
+    api.onObjectInteraction("Buoy", { Dock: dockAtBuoyOp.bind(api) });
     api.setUsableFromDeck?.(["Gangplank", "Mooring point", "Buoy"]);
     api.onServerStartup?.(() => api.setDeckReach?.(portGangplankIds(), GANGPLANK_DECK_REACH));
   },

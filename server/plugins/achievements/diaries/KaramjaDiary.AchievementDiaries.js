@@ -37,8 +37,11 @@ const BRIMHAVEN_DOCK = { minX: 2760, maxX: 2785, minY: 3215, maxY: 3240 };
 const POTHOLE_DUNGEON = { minX: 2800, maxX: 2870, minY: 9470, maxY: 9570 };
 /** The Shaman Caves' death wing spawns (2796-2811, 9292-9308). */
 const SHAMAN_CAVES = { minX: 2780, maxX: 2830, minY: 9280, maxY: 9320 };
-/** Brimhaven Dungeon's metal dragons (2632-2670, 9418-9459). */
-const BRIMHAVEN_DUNGEON = { minX: 2600, maxX: 2700, minY: 9400, maxY: 9500 };
+/**
+ * Brimhaven Dungeon's metal dragons (2632-2740, 9417-9492), as the noted dragon bones reward bounds it
+ * (NotedDrops). rsprox 227/91 (tick 5120) credited a steel dragon killed from 2717,9466.
+ */
+const BRIMHAVEN_DUNGEON = { minX: 2600, maxX: 2760, minY: 9400, maxY: 9600 };
 /** The TzHaar Fight Cave's cave. */
 const FIGHT_CAVE = { minX: 2368, maxX: 2431, minY: 5056, maxY: 5119 };
 /** Mor Ul Rek and its outskirts, as the Fight Pit plugin bounds them. */
@@ -60,10 +63,11 @@ function onKaramja(location) {
 const METAL_DRAGONS = new Set(["Bronze dragon", "Iron dragon", "Steel dragon"]);
 /** Duradel/Kuradal: slayer_master_task.master_id (skills/data/slayer-masters.json). */
 const SHILO_SLAYER_MASTER = 5;
-const CAIRN_SHORTCUTS = new Set([
-  "Rock slide (Cairn Isle, heading east)",
-  "Rock slide (Cairn Isle, heading west)",
-]);
+/**
+ * Cairn Isle, past its bridge: the task comes on reaching it, not at the rock slide before the bridge (rsprox
+ * 227/73 tick 2844 and 237/1102 tick 15957, both on the step off the bridge from 2775,2979 to 2773,2979).
+ */
+const CAIRN_ISLE = { minX: 2752, maxX: 2773, minY: 2968, maxY: 2990, levels: [0] };
 const MOSS_GIANT_ISLAND_SHORTCUT = "Ropeswing (Moss Giant Island, to the island)";
 const BANANA_TASK = "pick-5-bananas-from-the-plantation-located-east";
 const SEAWEED_TASK = "collect-5-seaweed-from-anywhere-on-karamja";
@@ -197,7 +201,6 @@ function npcKilled({ killer, npc, location }) {
 }
 
 function obstacle({ player, shortcut }) {
-  if (CAIRN_SHORTCUTS.has(shortcut)) complete(player, "explore-cairn-island-to-the-west-of-karamja");
   if (shortcut === MOSS_GIANT_ISLAND_SHORTCUT) complete(player, "use-the-rope-swing-to-travel-to-the-small-island");
 }
 
@@ -217,7 +220,12 @@ function fightPitEntered({ player }) {
   complete(player, "attempt-the-tzhaar-fight-pits-or-fight-cave");
 }
 
-function fightCaveEntered({ player }) {
+function cairnIsleReached({ player }) {
+  complete(player, "explore-cairn-island-to-the-west-of-karamja");
+}
+
+/** "Attempt" the Fight Cave: with the first wave's "Wave: 1", not on the way in (rsprox 73, 1102 and 3276). */
+function fightCaveWaveStarted({ player }) {
   complete(player, "attempt-the-tzhaar-fight-pits-or-fight-cave");
 }
 
@@ -256,7 +264,8 @@ module.exports = {
     api.onCustomEvent("gnome-gliders:arrived", glided);
     api.onCustomEvent("charter-ships:arrived", chartered);
     api.onCustomEvent("fight-pits:entered", fightPitEntered);
-    api.onCustomEvent("fight-caves:entered", fightCaveEntered);
+    api.onCustomEvent("fight-caves:wave-started", fightCaveWaveStarted);
+    api.onZoneEnter(CAIRN_ISLE, cairnIsleReached);
     api.onCustomEvent("fight-pits:champion", fightPitChampion);
     api.onCustomEvent("tai-bwo-wannai-cleanup:favour-gained", taiBwoFavour);
     api.onNpcDeath(npcKilled);
@@ -267,6 +276,6 @@ module.exports = {
     BRIMHAVEN_DUNGEON, FIGHT_CAVE, MOR_UL_REK, KARAMJA_SQUARES, onKaramja,
     bananaPicked, seaweedTaken, mined, caught, cooked, chopped, runecrafted, mixed, eaten,
     equipmentChanged, trapped, slayerAssigned, npcKilled, obstacle, ferried, glided, chartered,
-    fightPitEntered, fightCaveEntered, fightPitChampion, taiBwoFavour,
+    fightPitEntered, fightCaveWaveStarted, cairnIsleReached, CAIRN_ISLE, fightPitChampion, taiBwoFavour,
   },
 };

@@ -341,6 +341,28 @@ test("a confirmed bet is escrowed once and settles to the winner or refunds a dr
   MatchModule.cancelSession(drawSession, null, { notify: false });
 });
 
+test("a save during the match has the player's own bet, and each coin once after it", async (t) => {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const COINS = core.ItemIdentifiers.COINS;
+  const savedCoins = (f) => PlayerSave.fromPlayer(f.p).getInventory().reduce((sum, item) => sum + (item.getId() === COINS ? item.getAmount() : 0), 0);
+  const a = actor(t, "ratpits-save-a", { coins: 1000 });
+  const b = actor(t, "ratpits-save-b", { coins: 100 });
+  const session = await challengePair(t, a, b);
+  const { betting, confirm, bettingComponents: bc, confirmComponents: cc } = ids();
+  assert.deepEqual([savedCoins(a), savedCoins(b)], [1000, 100], "while betting");
+  for (const f of [a, b]) {
+    click(f.p, betting, bc.accept);
+    click(f.p, confirm, cc.yes);
+  }
+  assert.equal(session.phase, "fight");
+  assert.equal(b.p.getInventory().getAmount(COINS), 0);
+  assert.deepEqual([savedCoins(a), savedCoins(b)], [1000, 100], "during the match");
+  Betting.settle(session, { winner: 0 });
+  assert.deepEqual([savedCoins(a), savedCoins(b)], [1100, 0], "after it");
+  MatchModule.cancelSession(session, null, { notify: false });
+  assert.deepEqual([savedCoins(a), savedCoins(b)], [1100, 0]);
+});
+
 test("a full Ardougne match pays the pot, grows both cats, and dead cats are permanently lost", async (t) => {
   const a = actor(t, "ratpits-win-a", { coins: 1000 });
   const b = actor(t, "ratpits-win-b", { coins: 1000 });

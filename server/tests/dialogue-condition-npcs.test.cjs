@@ -133,3 +133,10 @@ test("each ferryman has a longer talk until the player has crossed with him (970
     assert.deepEqual(await talk(), [SHORT, open]);
   }
 });
+
+test("Brugsen Bursen offers the starter pack only on the Deadman: Annihilation season, which is not run here (Wiki: Transcript:Brugsen Bursen)", async (t) => {
+  const f = await converse(t, 2152, {});
+  assert.ok(f.menu.includes("What is this place?"), JSON.stringify(f.menu));
+  assert.deepEqual(f.menu.filter((option) => /starter pack/i.test(option)), []);
+  assert.equal(PM.emitNpcDialogueCondition({ player: f.player, npcId: 2152, text: "In Deadman: Annihilation:" }), false);
+});

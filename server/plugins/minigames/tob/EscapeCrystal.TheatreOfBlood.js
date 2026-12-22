@@ -20,6 +20,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
+const { buffDamage } = require("../RaidDifficulty");
 
 const CRYSTAL = Shared.ITEM.ESCAPE_CRYSTAL;
 const VARBIT = { AFK_MODE: 14838, AFK_DELAY: 14849, RING_OF_LIFE: 14857 };
@@ -180,8 +181,10 @@ function ringFires(player, damage) {
 function damageApplied({ target, hit }) {
   if (!target?.isPlayer?.()) return;
   const player = target.getAsPlayer?.() ?? target;
-  if (player.__tobEscapedCycle === Shared.cycle()) return;
   const raid = raidIn(player);
+  // The raid's extra damage lands first, so the crystal sees it.
+  if (raid?.players.includes(player)) buffDamage(hit, raid.difficulty);
+  if (player.__tobEscapedCycle === Shared.cycle()) return;
   if (!raid || raid.member(player).jailed || !raid.players.includes(player)) return;
   const damage = Math.max(0, hit?.getDamage?.() ?? 0);
   if ((afkFires(player) || ringFires(player, damage)) && escape(player, raid)) player.__tobEscapedCycle = Shared.cycle();

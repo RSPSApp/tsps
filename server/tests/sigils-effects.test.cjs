@@ -197,6 +197,18 @@ test("Gunslinger goes by the base speed, and not for the excluded bows", (t) => 
   assert.equal(PluginManager.emitAttackSpeed(p, monster, RANGED, 4), 4);
 });
 
+test("reductions come off the roll, not off a hit cut to the health left, and follow the prayer's style", (t) => {
+  const capped = () => { const damage = new HitDamage(20, core.HitMask.RED); damage.capTo(1); return damage; };
+  const resist = capped();
+  EquipmentEffects.applyIncomingDamageModifiers(actor(t, "Resistance"), resist, { attacker: monster, type: MELEE });
+  assert.equal(resist.getDamage(), 1);
+  const p = actor(t, "Pious Protection");
+  p.getPrayerActive()[core.PrayerHandler.PROTECT_FROM_MAGIC] = true;
+  const special = new HitDamage(36, core.HitMask.RED);
+  EquipmentEffects.applyIncomingDamageModifiers(p, special, { attacker: monster, type: MELEE, protectionType: MAGIC });
+  assert.equal(special.getDamage(), 23);
+});
+
 test("an unattuned sigil does nothing", (t) => {
   const p = actor(t);
   p.getInventory().add(new core.Item(DATA.sigils.find((entry) => entry.name === "Sigil of Consistency").unattuned, 1), false);

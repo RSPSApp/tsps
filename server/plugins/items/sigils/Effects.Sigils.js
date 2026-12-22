@@ -84,17 +84,22 @@ module.exports = function attach(api) {
   api.registerIncomingDamageModifier((entity, damage, context = {}) => {
     const theirs = has(entity);
     if (theirs.size === 0) return;
-    const before = damage.getDamage();
-    let amount = before;
+    if (!(damage.getDamage() > 0)) return;
+    // multiplyDamage takes the share off the roll, then caps to the health left again (not off the capped amount).
     if (context.attacker?.isNpc?.()) {
-      amount = Math.floor(amount * Math.min(...[...theirs].map((name) => FROM_NPC[name]).filter(Boolean), 1));
+      const keep = Math.min(...[...theirs].map((name) => FROM_NPC[name]).filter(Boolean), 1);
+      if (keep < 1) damage.multiplyDamage(keep);
     }
-    if (theirs.has("Sigil of Pious Protection") && amount > 0 && context.type in protectionFor) {
-      const player = entity.getAsPlayer?.() ?? entity;
-      if (PrayerHandler.isActivated(player, protectionFor[context.type])) amount = Math.floor(amount * 0.65);
-      else if (PrayerHandler.PROTECTION_PRAYERS.some((id) => PrayerHandler.isActivated(player, id))) amount = Math.ceil(amount * 1.05);
+    if (!theirs.has("Sigil of Pious Protection")) return;
+    const type = context.protectionType ?? context.type;
+    if (!(type in protectionFor)) return;
+    const player = entity.getAsPlayer?.() ?? entity;
+    if (PrayerHandler.isActivated(player, protectionFor[type])) damage.multiplyDamage(0.65);
+    else if (PrayerHandler.PROTECTION_PRAYERS.some((id) => PrayerHandler.isActivated(player, id))) {
+      const cap = damage.getUncappedDamage() > damage.getDamage() ? damage.getDamage() : undefined;
+      damage.setDamage(Math.ceil(damage.getUncappedDamage() * 1.05));
+      if (cap !== undefined) damage.capTo(cap);
     }
-    if (amount !== before) damage.setDamage(amount);
   });
 
   const accuracy = (entity, roll) => {

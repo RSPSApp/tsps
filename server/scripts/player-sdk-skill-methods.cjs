@@ -403,11 +403,17 @@ function build(core) {
   }
 
   // The cache's furniture table (Data.Construction: name, level, materials), as the build menu shows it.
+  // A build that needs water takes a watering can, garden plants and the like in place of the saw and hammer (GardenPlants.Construction).
+  const GardenPlants = require("../plugins/skills/construction/GardenPlants.Construction");
+  const cans = [1, 2, 3, 4, 5, 6, 7, 8].map((charges) => named(`watering_can_${charges}`)).filter(Boolean);
   for (const furniture of require("../plugins/skills/construction/Data.Construction").CONSTRUCTION_BUILDABLES ?? []) {
     const inputs = (furniture.materials ?? []).filter((m) => Number.isInteger(m.itemId)).map((m) => ({ name: itemName(m.itemId), count: m.amount }));
     if (furniture.hidden || furniture.invalidLevels || !inputs.length || inputs.some((i) => !i.name)) continue;
     add({ skill: "construction", kind: "make", name: furniture.name, level: furniture.level ?? null, xp: furniture.experience ?? null,
-      tools: [[named("hammer")].filter(Boolean), [named("saw")].filter(Boolean)], inputs, at: { house: true, furniture: furniture.key } });
+      tools: [
+        ...(GardenPlants.needsOnlyWater(furniture) ? [] : [[named("hammer")].filter(Boolean), [named("saw")].filter(Boolean)]),
+        ...(GardenPlants.needsWater(furniture) ? [cans] : []),
+      ], inputs, at: { house: true, furniture: furniture.key } });
   }
 
   const masters = require("../plugins/skills/data/slayer-masters.json").masters ?? {};

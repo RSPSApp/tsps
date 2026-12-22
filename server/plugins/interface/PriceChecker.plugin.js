@@ -1,6 +1,7 @@
 const { ItemContainer } = require("../../src/main/typescript/elvarg/game/model/container/ItemContainer");
 const { StackType } = require("../../src/main/typescript/elvarg/game/model/container/StackType");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
+const { ItemOnGroundManager } = require("../../src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager");
 const { PlayerStatus } = require("../../src/main/typescript/elvarg/game/model/PlayerStatus");
 const { Sound } = require("../../src/main/typescript/elvarg/game/Sound");
 const { Sounds } = require("../../src/main/typescript/elvarg/game/Sounds");
@@ -209,13 +210,46 @@ class PriceCheckerContainer extends ItemContainer {
 
 // Remove temporary items before closing. Returning them first could drop them on
 // the floor if the inventory filled while Guide prices was open.
-function removeTemporaryItems({ player, discard }) {
+// "price-checker:remove-temporary-items" { player, discard(id, item), keepOpen? }: what `discard` accepts is taken out of
+// the window (it may read the item first); the window then closes, unless `keepOpen` (the caller closes it itself, with
+// "price-checker:close", once its own clean-up has made room).
+function removeTemporaryItems({ player, discard, keepOpen }) {
   const checker = player.__priceCheckerContainer;
   if (!checker) return;
   for (const item of checker.getValidItems()) {
-    if (discard(item.getId())) checker.deleteAtSlot(checker.getItems().indexOf(item), item.getAmount(), false);
+    if (discard(item.getId(), item)) checker.deleteAtSlot(checker.getItems().indexOf(item), item.getAmount(), false);
   }
-  if (player.getInterfaceId() === PRICE_CHECKER_INTERFACE_ID) player.getPacketSender().sendInterfaceRemoval();
+  if (!keepOpen && player.getInterfaceId() === PRICE_CHECKER_INTERFACE_ID) player.getPacketSender().sendInterfaceRemoval();
+}
+
+// "price-checker:close" { player, overflowAt? }: closed if it is open, its items back in the inventory. For an activity about
+// to take its own items back; a conversation or another window stays as it is. What the inventory cannot take goes on the
+// ground at `overflowAt` (a place the player can reach after leaving) and not where the player stands. A logout closes the
+// window before the activity hears of it, so `returnItems` asks first, and this then still empties it.
+function closeIfOpen({ player, overflowAt }) {
+  const open = player.getInterfaceId() === PRICE_CHECKER_INTERFACE_ID;
+  if (!open && !player.isLoggingOut?.()) return;
+  const checker = player.__priceCheckerContainer;
+  if (overflowAt && checker) {
+    const inventory = player.getInventory();
+    // Often called before the player has left an instance: outside it, the items must not belong to it.
+    const instance = player.getPrivateArea();
+    const area = instance?.contains?.(overflowAt) ? instance : null;
+    let dropped = false;
+    for (const item of checker.getValidItems()) {
+      const returned = item.clone();
+      const fits = Math.max(0, Math.min(returned.getAmount(), inventory.getAddableAmount(returned)));
+      checker.deleteAtSlot(checker.getItems().indexOf(item), returned.getAmount(), false);
+      if (fits > 0) inventory.add(returned.clone().setAmount(fits), false);
+      if (fits < returned.getAmount()) {
+        ItemOnGroundManager.registerLocation(player, returned.clone().setAmount(returned.getAmount() - fits), overflowAt, area);
+        dropped = true;
+      }
+    }
+    inventory.refreshItems();
+    if (dropped) player.sendMessage("Your inventory is full, so your items from the price checker have been placed on the ground.");
+  }
+  if (open) player.getPacketSender().sendInterfaceRemoval();
 }
 
 // Closing the price checker (or logging out) hands everything back, like OSRS.
@@ -224,6 +258,8 @@ function returnItems({ player, interfaceId }) {
   if (interfaceId !== PRICE_CHECKER_INTERFACE_ID || !priceChecker) {
     return;
   }
+  // "price-checker:logout" { player }: an activity they are in takes its own items back first, as at its other exits.
+  if (player.isLoggingOut?.() && priceChecker.getValidItems().length > 0) pluginApi.emitCustomEvent("price-checker:logout", { player });
   // Closing can't be refused and the checker isn't saved, so what doesn't fit goes on the floor.
   const inventory = player.getInventory();
   let dropped = false;
@@ -344,6 +380,7 @@ module.exports = {
     pluginApi = api;
     api.onCustomEvent("interface:closed", returnItems);
     api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems);
+    api.onCustomEvent("price-checker:close", closeIfOpen);
     api.onInterfaceActionButton(
       [OPEN_PRICE_CHECKER_BUTTON, PRICE_CHECKER_DEPOSIT_ALL_BUTTON],
       ({ player, buttonId }) => handlePriceCheckerButton(player, buttonId)

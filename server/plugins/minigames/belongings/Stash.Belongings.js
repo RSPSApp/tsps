@@ -23,6 +23,11 @@ function closeWindows(player) {
   if (player.getInterfaceId() > 0) player.getPacketSender().sendInterfaceRemoval();
 }
 
+/** A container as the stash holds it: [id, amount, meta] for each slot, or null. */
+function itemsOf(container) {
+  return container.getItems().map((item) => (item && item.getId() > 0 ? [item.getId(), item.getAmount(), item.getMeta()] : null));
+}
+
 /**
  * @param source what holds the plugin api's `core` once the minigame has it
  * @param attribute the saved attribute the belongings are kept in
@@ -30,10 +35,6 @@ function closeWindows(player) {
  * @param onHeld, onReturned what the minigame tells the client as they are taken and given back
  */
 function createStash({ source, attribute, keepEffects = false, onHeld = () => {}, onReturned = () => {} }) {
-  function itemsOf(container) {
-    return container.getItems().map((item) => (item && item.getId() > 0 ? [item.getId(), item.getAmount(), item.getMeta()] : null));
-  }
-
   function skillsOf(player) {
     const skills = player.getSkillManager();
     return COMBAT_SKILLS.map((name) => {
@@ -265,4 +266,4 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   return { save, restore, stashed, clear, snapshot };
 }
 
-module.exports = { createStash, closeWindows, COMBAT_SKILLS };
+module.exports = { createStash, closeWindows, itemsOf, COMBAT_SKILLS };

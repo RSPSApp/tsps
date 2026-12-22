@@ -211,6 +211,11 @@ function end(player) {
 
 const leaveChallenge = ({ player }) => end(player);
 
+/** A logout closes Guide prices before the player leaves the arena: what doesn't fit goes to Pete's side, not in there. */
+function loggingOut({ player }) {
+  if (sessionOf(player)) Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: exitTile() });
+}
+
 function noExperience(event) {
   if (sessionOf(event.player)) event.allow = false;
 }

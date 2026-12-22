@@ -7,6 +7,7 @@
  */
 
 const FoodPlugin = require("../../items/Food.plugin");
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const RewardShop = require("./RewardShop.CastleWars");
 
 let api;
@@ -200,6 +201,8 @@ module.exports = function attachCastleWarsLobby(registry, castleWars) {
     registry.onNpcInteraction(name, { "Join Castle Wars": ({ player }) => recruit(player, team) });
   }
   registry.onCustomEvent("npc-dialogue:line", recruiterLine);
+  // The portals' check on what comes in holds in the waiting rooms and the match.
+  shutRemoteSupplies(registry, (player) => game.getTeamId(player) != null);
   registry.onNpcDialogueCondition?.(answerRecruiterCondition);
 };
 

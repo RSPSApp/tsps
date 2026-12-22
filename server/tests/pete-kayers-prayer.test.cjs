@@ -338,6 +338,33 @@ test("a save made in a challenge is the one made just before it, but for the til
   assert.equal(p.getFightType() === style, true, "the login finds the whip's own style again");
 });
 
+/** Guide prices opened in the arena, with everything carried put in it. */
+async function guidePrices(f) {
+  const press = ([group, child]) => send(f, { type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
+  await press(GUIDE_PRICES);
+  await press(ADD_ALL);
+  assert.equal(f.p.getInterfaceId(), ADD_ALL[0]);
+  assert.equal(f.inv.getValidItems().length, 0, "the window holds it all");
+}
+
+for (const [way, leave] of [["Quick-exit", (f) => Session.end(f.p)], ["a logout", (f) => f.p.onLogout()]]) {
+  test(`what Guide prices holds with a full inventory is on Pete's side after ${way}`, async (t) => {
+    const { Item, ItemIdentifiers: Ids, ItemOnGroundManager } = core;
+    const f = actor(t);
+    await startPrayer(t, f);
+    arrive(f);
+    f.inv.setItem(0, new Item(Ids.RUNE_2H_SWORD, 1));
+    await guidePrices(f);
+    for (let slot = 0; slot < 28; slot++) f.inv.setItem(slot, new Item(Ids.COAL, 1));
+    leave(f);
+    assert.equal(inChallenge(f), false);
+    assert.equal(f.inv.getAmount(Ids.COAL), 28);
+    const dropped = ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((ground) => ground.getItem().getId() === Ids.RUNE_2H_SWORD);
+    t.after(() => dropped.forEach((ground) => ItemOnGroundManager.deregister(ground)));
+    assert.deepEqual(dropped.map((ground) => [ground.getPosition().getX(), ground.getPosition().getY(), ground.getPrivateArea() == null]), [[...data.exit, true]]);
+  });
+}
+
 test("Guide prices open in the arena keeps nothing back, and none of it comes out twice", async (t) => {
   const { Item, ItemIdentifiers: Ids } = core;
   const f = actor(t);
@@ -345,11 +372,7 @@ test("Guide prices open in the arena keeps nothing back, and none of it comes ou
   await startPrayer(t, f);
   arrive(f);
   f.inv.setItem(3, new Item(Ids.COAL, 1));
-  const press = ([group, child]) => send(f, { type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
-  await press(GUIDE_PRICES);
-  await press(ADD_ALL);
-  assert.equal(f.p.getInterfaceId(), ADD_ALL[0]);
-  assert.equal(f.inv.getAmount(Ids.COAL), 0, "the window holds it");
+  await guidePrices(f);
   Session.end(f.p);
   assert.equal(f.p.getInterfaceId() > 0, false);
   f.sender.sendInterfaceRemoval();

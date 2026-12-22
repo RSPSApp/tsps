@@ -208,7 +208,7 @@ test('Shadow of the Storm: the plane-2 exit portal still works once the quest is
 });
 
 test('Shadow of the Storm: Recipe for Disaster does not swallow the exit portal for a finished player (#2158)', () => {
-  // Real hook ordering: RFD registers its named "Portal" hook before Shadow's generic one.
+  // Both quests register as the server loads them, RFD first.
   for (const [name, modulePath] of [
     ['RecipeForDisaster', '../plugins/quests/quests/RecipeForDisaster.Quest'],
     ['ShadowOfTheStorm', '../plugins/quests/quests/ShadowOfTheStorm.Quest'],
@@ -223,7 +223,7 @@ test('Shadow of the Storm: Recipe for Disaster does not swallow the exit portal 
 
   const attrs = new Map(), messages = [];
   let at = new Location(2720, 4900, 2);
-  const sender = new Proxy({}, { get: (target, key) => target[key] ?? (() => sender) });
+  const sender = new Proxy({ getVarbit: () => 0 }, { get: (target, key) => target[key] ?? (() => sender) });
   const player = {
     isPlayer: () => true, getAsPlayer: () => player,
     getAttribute: (key) => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
@@ -250,11 +250,8 @@ test('Shadow of the Storm: Recipe for Disaster does not swallow the exit portal 
   assert.deepEqual([at.x, at.y, at.z], [2721, 4911, 0], 'Shadow handles the exit after RFD declines');
   assert.equal(messages.some((text) => /175 quest points/.test(text)), false, 'no RFD message at the Uzer portal');
 
-  // Control: the real RFD entry portal still shows the requirement message.
-  at = new Location(3209, 3218, 0);
-  assert.equal(click(new Location(3209, 3218, 0)), true);
-  assert.ok(messages.some((text) => /175 quest points/.test(text)), 'entry portal keeps its message');
-  assert.deepEqual([at.x, at.y, at.z], [3209, 3218, 0]);
+  // RFD no longer owns a generic "Portal" hook or a Lumbridge entry portal (its finale portal is the dining
+  // room's own, 12354), so there is no entry-portal control to run here.
 });
 
 test('Shadow: server completion 130 mirrors the native 7-bit varbit as 125 on login', () => {

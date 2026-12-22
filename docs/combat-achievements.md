@@ -29,7 +29,7 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Skotizo | counts, Demonic Weakening, Demonbane Weaponry, Up for the Challenge, Demon Evasion, Precise Positioning |
 | God Wars generals | the 23 that aren't kill counts: Ourg Freezer (I and II), General Showdown, Defence Matters, Keep Away, Ourg Killer; Airborne Showdown, Collateral Damage, Swoop No More, The Worst Ranged Weapon, Feather Hunter; Commander Showdown, Reminisce, Moving Collateral, Animal Whisperer, Peach Conjurer; Yarr No More, Demonic Showdown, Demonbane Weaponry II, Demonic Defence, The Bane of Demons, Demon Whisperer, Ash Collector. See [god-wars-dungeon.md](god-wars-dungeon.md#combat-achievements) |
 
-That's 397 of the 655 tasks: Easy 27/41, Medium 40/64, Hard 42/89, Elite 107/166, Master 102/173, Grandmaster 79/122 (the Chambers of Xeric's 40 and the Theatre of Blood's 50 on the 305 before them). Most of the rest belong to content this server doesn't have yet (the Nightmare, the Desert Treasure II bosses) or need a boss's own mechanics reported (ToA's rooms, Doom's grubs, the GWD instances).
+That's 397 of the 655 tasks: Easy 27/41, Medium 40/64, Hard 42/89, Elite 107/166, Master 102/173, Grandmaster 79/122 (the Chambers of Xeric's 40 and the Theatre of Blood's 50 on the 305 before them). Most of the rest belong to content this server doesn't have yet (the Nightmare, the Desert Treasure II bosses) or need a boss's own mechanics reported (ToA's rooms, Doom's grubs).
 
 From another plugin:
 

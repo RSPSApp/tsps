@@ -11,11 +11,13 @@
  * starts at the first hit between a player and the general, so it misses a bodyguard's hit or an attack on
  * someone else before that, and it doesn't see recoil, Vengeance or thralls, which several of these forbid.
  *
- * When a task finishes, from recordings of other monsters' tasks with the same wording:
- * - "Finish off ..." on the tick the killing hit lands, for whoever dealt it (227/00552 t13831, Not So Great
- *   After All; 227/00083 t21236, Sit Rat).
- * - "Kill ..." at the death, after the kill count line, for the player with the kill (227/00550 t30779,
- *   Sleeping Giant; 227/01856 t3593, A Frozen King).
+ * When a task finishes:
+ * - "Finish off ..." on the tick the killing hit lands, for whoever dealt it. Not recorded for a general; from
+ *   other monsters' tasks with the same wording (227/00552 t13831, Not So Great After All; 227/00083 t21236,
+ *   Sit Rat).
+ * - "Kill ..." at the death, right after the kill count line, for the player with the kill. Recorded for nine of
+ *   these tasks, in a league's private chambers: 227/910356, 910372, 910394, 910414, 910435, 910492 and 910525
+ *   (docs/god-wars-dungeon.md has the ticks).
  * Both are judged on the killing hit: what lands on the player while the general falls doesn't count (Ours).
  *
  * A private chamber has one player and lasts one stay (Chambers.GodWars.js), so its kills are "without

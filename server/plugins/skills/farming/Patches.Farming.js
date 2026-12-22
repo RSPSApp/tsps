@@ -831,10 +831,19 @@ function healthCheck(player, patch) {
     Services.cropRewards(player, crop);
     core.PluginManager.emitCustomEvent("farming:check-health", { player, crop: crop.key, type: crop.type, patch, experience: crop.check });
 }
+function canHold(player, id) {
+    const inventory = player.getInventory();
+    return !inventory.isFull() || (core.CacheDefinitions.getItem(id).stackability !== 0 && inventory.contains(id));
+}
 function hasSpaceFor(player, state) {
     const crop = Data.CROPS.get(state.crop);
     const inventory = player.getInventory();
     if (!inventory.isFull()) return true;
+    // Content may still have somewhere to put it ("storage:room": a noted stack).
+    // `containers` false: an open sack or pouch takes nothing from a harvest (no `storage:gather`).
+    const room = { player, itemId: crop?.produce, skill: core.Skill.FARMING, room: false, containers: false };
+    core.PluginManager.emitCustomEvent("storage:room", room);
+    if (room.room) return true;
     // An open herb sack takes the herbs itself (Guild.storeCrop).
     if (crop?.type === "HERB" && Guild.openHerbSack(player)) return true;
     return crop?.produce > 0 && core.CacheDefinitions.getItem(crop.produce).stackability !== 0 && inventory.contains(crop.produce);
@@ -891,8 +900,18 @@ function harvest(player, patch) {
     const picked = Number.isInteger(pick.itemId) && pick.itemId > 0 ? pick.itemId : produce;
     const pickedAmount = Number.isSafeInteger(pick.amount) && pick.amount > 0 ? pick.amount : amount;
     const left = pickedAmount - (Number.isSafeInteger(pick.stored) ? Math.min(pickedAmount, Math.max(0, pick.stored)) : 0);
-    const sack = crop.type === "HERB" && picked === produce && Guild.openHerbSack(player);
-    if (left > 0 && !(sack && Guild.storeCrop(player, sack, produce, left)) && !give(player, picked, left)) return false;
+    // A noted herb that fits nowhere (Stockpiling, full inventory) still goes into the sack as a herb.
+    const sack = crop.type === "HERB" && (picked === produce || !canHold(player, picked)) && Guild.openHerbSack(player);
+    const sacked = left > 0 && sack ? Guild.storeCrop(player, sack, produce, left) : 0;
+    let rest = left - sacked;
+    // The sack took part of the pick: what the inventory has no room for lies on the floor.
+    if (sacked > 0 && rest > 0) {
+        const fit = !canHold(player, picked) ? 0 : core.CacheDefinitions.getItem(picked).stackability !== 0 ? rest
+            : Math.min(rest, player.getInventory().getFreeSlots());
+        for (let spare = fit; spare < rest; spare++) core.ItemOnGroundManager.registerNonGlobals(player, new core.Item(picked, 1), player.getLocation().clone());
+        rest = fit;
+    }
+    if (rest > 0 && !give(player, picked, rest)) return false;
     // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss"); `experience`: the pick's Farming XP;
     // `baseExperience`: its XP before the `farming:pick` modifiers (Soul Harvest's shards, Wiki: "prior to XP multipliers").
     const harvestXp = Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience;

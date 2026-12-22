@@ -26,6 +26,9 @@ const retrieval = createItemRetrieval({ attribute: ATTR_STORED, fee: 100000, sta
  */
 function storeAfterWipe(player, { free = false } = {}) {
   const { Item, Flag } = Shared.core();
+  // The Theatre's own items stay behind, as with anyone else leaving.
+  Shared.removeDawnbringer(player, { overflowAt: Shared.loc(Shared.OUTSIDE) });
+  Shared.removeBandages(player);
   const lost = [];
   for (const container of [player.getInventory(), player.getEquipment()]) {
     const items = container.getItems();

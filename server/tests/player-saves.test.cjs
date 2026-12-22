@@ -381,6 +381,59 @@ const persistenceBackends = [
 ];
 
 for (const [name, backend] of persistenceBackends) {
+  test(`${name}: one value that can't be stored doesn't stop the rest of the character from saving`, async (t) => {
+    const errors = t.mock.method(console, "error", () => {});
+    const api = PluginManager.createApi("Storing");
+    for (const key of ["house", "coffer", "visits", "quest"]) api.persistAttribute(`storing:${key}`);
+    api.persistAttribute("storing:points", 0);
+    const original = player(`Storing ${name}`);
+    setGold(original, 100);
+    original.setAttribute("storing:quest", { stage: 1 });
+    backend.save(original, "autosave");
+
+    setGold(original, 250);
+    const loop = { id: 5 };
+    loop.self = loop;
+    original.setAttribute("storing:quest", { stage: 2, hint: undefined });
+    original.setAttribute("storing:house", {
+      rooms: [{ id: 1, plain: undefined }, undefined, { id: 2, at: new Map([[1, 2]]) }, loop],
+      owner: original, coins: NaN, big: 5n, open() {}, style: "oak",
+    });
+    original.setAttribute("storing:coffer", new Map([["coins", 5]]));
+    original.setAttribute("storing:points", Infinity);
+    original.setAttribute("storing:visits", [1, 2]);
+    backend.checkSave(original);
+    backend.save(original, "trade");
+    backend.save(original, "logout");
+    await backend.flush();
+
+    const loaded = player(original.getUsername());
+    backend.load(original.getUsername()).applyToPlayer(loaded);
+    assert.equal(loaded.getInventory().getAmount(995), 250);
+    assert.deepEqual(loaded.getAttribute("storing:quest"), { stage: 2 });
+    assert.deepEqual(loaded.getAttribute("storing:visits"), [1, 2]);
+    assert.deepEqual(loaded.getAttribute("storing:house"), {
+      rooms: [{ id: 1 }, null, { id: 2 }, { id: 5 }], coins: null, style: "oak",
+    });
+    assert.equal(loaded.getAttribute("storing:coffer"), undefined);
+    assert.equal(loaded.getAttribute("storing:points"), 0, "its default");
+    const logged = errors.mock.calls.map((call) => call.arguments.join(" ")).sort();
+    assert.equal(logged.length, 3, "each attribute once, however many saves");
+    assert.match(logged[0], /"storing:coffer" \(Storing\) .*: Map\./);
+    assert.match(logged[1], /"storing:house" \(Storing\) .*undefined at "1", Map at "at", a value inside itself at "self", Player at "owner", NaN at "coins"\./);
+    assert.match(logged[2], /"storing:points" \(Storing\) .*: Infinity\./);
+  });
+
+  test(`${name}: a character no save would take is found out without writing anything`, async () => {
+    const p = player(`Unsaved ${name}`);
+    setGold(p, 100);
+    assert.doesNotThrow(() => backend.checkSave(p));
+    setGold(p, NaN);
+    assert.throws(() => backend.checkSave(p), /Refusing to save/);
+    await backend.flush();
+    assert.equal(backend.exists(p.getUsername()), false);
+  });
+
   test(`${name}: account creation time survives committed save and login load`, async () => {
     const original = player(`Account Date ${name}`);
     const created = Date.now() - 36_000_001;

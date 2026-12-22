@@ -131,6 +131,10 @@ class JsonPlayerPersistence extends PlayerPersistence {
     this.saveOffline(player.getUsername(), PlayerSave.fromPlayer(player), undefined, player.getProfile?.() ?? MAIN_PROFILE);
   }
 
+  checkSave(player) {
+    this.validateSerializedSave(JSON.stringify(PlayerSave.fromPlayer(player), this.replacer.bind(this)), player.getUsername());
+  }
+
   saveOffline(username, save, _reason, profile = MAIN_PROFILE) {
     const serialized = JSON.stringify(save, this.replacer.bind(this), 2);
     this.validateSerializedSave(serialized, username);

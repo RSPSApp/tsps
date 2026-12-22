@@ -1503,7 +1503,7 @@ export interface PluginApi {
     options?: { name?: string; aliases?: string[]; unit?: string }
   ): void;
   /**
-   * Save and restore this player attribute; values must be JSON-compatible.
+   * Save and restore this player attribute; values must be JSON-compatible. A part that isn't is left out of the save and logged.
    * With a default, a value equal to it isn't saved, and a save without the key loads it.
    * A saved attribute no plugin registers on this world isn't loaded, and stays in the save as it is.
    * `boundToPlace` is for the mark of being in a room or a scene, which moves the player out at login:

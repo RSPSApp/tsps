@@ -6,9 +6,14 @@
  * Talk-to (the Sage was removed in January 2025), so Collect-items is the first choice of Talk-to here,
  * the other being the Sage's own transcript. What is owed is Collect's `owed`: each item the character's
  * relics hand out that it owns none of, carried, worn or banked, as many as the inventory takes.
+ * The transcript's own openings (League Info, Tasks, Areas and Relics interfaces), its collect box and Reloaded's
+ * "Can you help me smash vials?" (Wiki "Transcript:The Sage (Trailblazer Reloaded League)") work too.
  */
 const Common = require("./Common.LeagueRelics");
 const Collect = require("./Collect.LeagueRelics");
+const Areas = require("../leagueareas/Interface.LeagueAreaUnlocks");
+const Panels = require("../league/Panels.LeagueMode");
+const RelicsInterface = require("./Interface.LeagueRelics");
 
 const LEAGUE_TYPE_CONFIG = "league:type";
 
@@ -71,6 +76,59 @@ function handOver(player) {
   if (given.length < items.length) player.sendMessage(messages.full);
 }
 
+/** The interfaces a tutor's transcript opens, by the words of its direction. */
+const OPENS = [
+  [/task/i, (player) => Common.api.emitCustomEvent("league:open-tasks", { player })],
+  [/area/i, (player) => Areas.open({ player })],
+  [/relic/i, (player) => RelicsInterface.open({ player })],
+  [/info/i, (player) => Panels.openInfo({ player })],
+];
+
+/** "You receive some items from the Sage." and "(League Tasks interface opens.)". */
+function dialogueAction(event) {
+  if (!isSage(event.npcId) || Common.leagueOf(event.player) === null) return;
+  if (event.kind === "message" && event.text === "You receive some items from the Sage.") {
+    event.handled = true;
+    event.end = true;
+    handOver(event.player);
+    return;
+  }
+  if (event.action !== "open_interface") return;
+  const open = OPENS.find(([words]) => words.test(event.target))?.[1];
+  if (!open) return;
+  event.handled = true;
+  // The conversation closes first: opened next tick.
+  const { player } = event;
+  Common.core.TaskManager.submit(new (class extends Common.core.Task {
+    execute() {
+      this.stop();
+      if (player.isRegistered()) open(player);
+    }
+  })(1));
+}
+
+function smashing(player, on) {
+  const request = { player, on, enabled: false };
+  Common.api.emitCustomEvent("vials:auto-smash", request);
+  return request.enabled;
+}
+
+function condition({ player, npcId, text }) {
+  if (!isSage(npcId) || Common.leagueOf(player) === null) return null;
+  if (text === "If the player does not have smashing vials enabled:") return !smashing(player);
+  if (text === "If the player does have smashing vials enabled:") return smashing(player);
+  // The box itself says when nothing fits.
+  if (text === "If the player has insufficient inventory space:") return false;
+  return null;
+}
+
+/** The Sage's "You will now / no longer smash vials" line is what turns it on or off. */
+function dialogueLine({ player, npcId, text }) {
+  if (!isSage(npcId) || Common.leagueOf(player) === null) return;
+  if (/You will now automatically smash vials/.test(text)) smashing(player, true);
+  else if (/You will no longer smash vials automatically/.test(text)) smashing(player, false);
+}
+
 /** Talk-to: the collect question, or the Sage's own transcript. */
 function talk({ player, npc, npcId }) {
   if (!eligible(player, npcId, npc)) return false;
@@ -82,7 +140,9 @@ function talk({ player, npc, npcId }) {
     chosen = true;
     if (option === 1) return handOver(player);
     player.getPacketSender().sendInterfaceRemoval();
-    Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: "standard-dialogue", handled: false });
+    const { page } = config(Common.leagueOf(player));
+    const variant = page ? { page, variant: "standard-dialogue" } : "standard-dialogue";
+    Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant, handled: false });
   } }, config(Common.leagueOf(player)).messages.ask, "Talk.");
   manager.startDialogues(new DialogueChainBuilder().add(menu));
   return true;
@@ -90,6 +150,9 @@ function talk({ player, npc, npcId }) {
 
 module.exports = function attach(api) {
   api.onServerStartup(spawn);
+  api.onNpcDialogueCondition(condition);
+  api.onCustomEvent("npc-dialogue:action", dialogueAction);
+  api.onCustomEvent("npc-dialogue:line", dialogueLine);
   api.onNpcInteraction("The Sage", { "Talk-to": talk });
   api.onNpcInteraction("Leagues Tutor", { "Talk-to": talk });
 };

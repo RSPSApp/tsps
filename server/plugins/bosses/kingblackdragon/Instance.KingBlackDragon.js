@@ -748,7 +748,7 @@ function init(pluginApi, { hasOtherSession: checkOtherSession } = {}) {
   core = pluginApi.core;
   if (checkOtherSession) hasOtherSession = checkOtherSession;
   ObstacleRunner.init(api);
-  api.persistAttribute(PRIVATE_INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(PRIVATE_INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(PRIVATE_FEE_OWED_ATTRIBUTE, 0);
   api.onObjectInteraction("Lever", { Private: privateEntry });
   api.onItemDropPolicy(onItemDropPolicy);

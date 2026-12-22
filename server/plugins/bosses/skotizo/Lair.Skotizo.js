@@ -242,7 +242,7 @@ function graveOutside(request) {
 }
 
 function attachLair(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onItemOnObject("Dark totem", "Altar", useTotem, { noted: false });
   api.onObjectInteraction("Portal", { Use: usePortal });
   api.onPlayerLogin(recoverOnLogin);

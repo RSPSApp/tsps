@@ -322,7 +322,7 @@ function graveOutside(request) {
 function attachChambers(api) {
   loadChamberSpawns();
   api.persistAttribute(Common.ALTAR_ATTRIBUTE);
-  api.persistAttribute(Common.CHAMBER_ATTRIBUTE);
+  api.persistAttribute(Common.CHAMBER_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
   const doors = Common.factions.map((faction) => faction.door.id);

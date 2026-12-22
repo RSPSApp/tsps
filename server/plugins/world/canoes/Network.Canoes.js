@@ -451,7 +451,7 @@ function attach(pluginApi) {
   api = pluginApi;
   scenes = createQuestScenes(api, { onEnd: sceneEnded });
   api.persistAttribute(AXE_ATTRIBUTE, null);
-  api.persistAttribute(RETURN_ATTRIBUTE, null);
+  api.persistAttribute(RETURN_ATTRIBUTE, null, { boundToPlace: true });
   api.onObjectInteraction("Canoe Station", { "Chop-down": chop, "Shape-Canoe": shape, "Float Log": float, "Float Canoe": float, "Paddle Log": paddle, "Paddle Canoe": paddle });
   api.onNpcsInteraction(ASSISTANTS, { "Store-axe": storeAxe });
   api.onNpcDialogueCondition(dialogueCondition);

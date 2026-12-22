@@ -73,6 +73,10 @@ const MARKERS = [
   ["Clan Wars", "clan-wars:in-match", true, COPY, null],
   ["a quest scene", "daddys-home:lecture-exit", [3240, 3395, 0], COPY, [3240, 3395, 0]],
   ["the Tempoross cove", "tempoross:inside", true, COPY, [3137, 2840, 0]],
+  ["Dragon Slayer II's Karamja dungeon", "dragon-slayer-ii:karamja-instance-active", true, [2846, 9292, 0], [2942, 2892, 0]],
+  ["Dragon Slayer II's Ungael laboratory", "dragon-slayer-ii:ungael-lab-active", true, COPY, [2248, 4077, 0]],
+  ["Dragon Slayer II's Kourend crypt", "dragon-slayer-ii:kourend-crypt-active", true, [1503, 9931, 1], [1483, 3548, 0]],
+  ["Dragon Slayer II's ship defence", "dragon-slayer-ii:assault-defense-active", true, COPY, [2640, 3697, 0]],
 ];
 
 for (const [name, key, value, inside, out] of MARKERS) {
@@ -174,13 +178,30 @@ test("the Theatre's Entry Mode reward waits for a player who logs in somewhere e
   assert.equal(Entry.hasRaid(again), true);
 });
 
-test("Theatre of Blood: a member who logs in somewhere else has left the raid", (t) => {
+test("Theatre of Blood: a member who logs in somewhere else is placed there, and the raid's lent items are taken back", (t) => {
   const KEY = "tob:logout";
-  const save = savedInside(t, KEY, { raid: -1, fight: true, dead: false, mode: "normal" }, COPY);
+  const save = savedInside(t, KEY, { raid: -1, fight: true, dead: false, mode: "normal" }, COPY, (inside) => inside.getInventory().adds(h.core.ItemIdentifiers.DAWNBRINGER, 1));
   const player = login(t, elsewhere(t, save, KEY, SPAWN, (away) => away.getInventory().adds(h.core.ItemIdentifiers.LOBSTER, 1)));
   assert.deepEqual(at(player), SPAWN);
   assert.equal(player.getInventory().getAmount(h.core.ItemIdentifiers.LOBSTER), 1);
+  assert.equal(player.getInventory().getAmount(h.core.ItemIdentifiers.DAWNBRINGER), 0);
   assert.ok(!player.getAttribute(KEY));
+});
+
+test("Dragon Slayer II's vault scene: a login inside plays it again, one from somewhere else stays there", (t) => {
+  const { QUEST_KEY, S } = require("../plugins/quests/Progress.DragonSlayerII");
+  const KEY = "dragon-slayer-ii:vault-scene-active";
+  const { player } = h.actor(t, { at: [1566, 5060, 0], done: [] });
+  h.quest(QUEST_KEY).setStage(player, S.LEADERS);
+  player.setAttribute("dragon-slayer-ii:lithkren-arrived", true);
+  player.setAttribute(KEY, true);
+  const save = saved(player);
+  const relogged = login(t, save);
+  assert.deepEqual(at(relogged), [1566, 5060, 0]);
+  assert.ok(relogged.getAttribute(KEY));
+  const moved = login(t, elsewhere(t, save, KEY, SPAWN));
+  assert.deepEqual(at(moved), SPAWN);
+  assert.ok(!moved.getAttribute(KEY));
 });
 
 test("Tutorial Island: a player who left it on another world finishes it where they are, with what they carry", (t) => {

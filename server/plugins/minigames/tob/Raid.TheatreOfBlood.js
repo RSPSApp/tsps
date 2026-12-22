@@ -176,8 +176,8 @@ function leaveTheatreItems(player) {
  * Back after a logout: into the party's room if the raid is still on. If it isn't, a logout
  * mid-fight was a death, and the items go to the retrieval chest; anyone still standing in
  * the theatre (a save made mid-raid, a Blood Moon Rises encounter) is put outside. Whoever
- * doesn't go back in leaves the Theatre's own items behind. One who logs in somewhere else than they
- * left it is no longer in the raid, and stays where they are.
+ * doesn't go back in leaves the Theatre's own items behind. One who logs in somewhere else is placed
+ * where they logged in, and the Theatre's own items are taken back.
  */
 function returnAfterLogout({ player }) {
   const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);

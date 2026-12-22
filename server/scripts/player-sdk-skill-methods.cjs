@@ -333,13 +333,16 @@ function build(core) {
   const darkEssence = core.ItemIdentifiers?.DARK_ESSENCE_FRAGMENTS;
   // The Death Altar crafts only after Mourning's End Part II (Runecrafting.plugin canUseDeathAltar).
   const deathRune = core.ItemIdentifiers?.DEATH_RUNE;
+  const F2P_RUNES = new Set(["Air rune", "Mind rune", "Water rune", "Earth rune", "Fire rune", "Body rune"]);
   for (const [altarId, altar] of Runecrafting.altars()) {
     const quests = altar.runeId === deathRune ? questNamesOf(["mournings_end_part_ii"]) : [];
     const essence = (altar.essence?.ids ?? []).map(itemName).filter(Boolean);
     const ruins = (altar.essence?.ids ?? []).includes(darkEssence) ? null : entries.get(altar.runeId);
     const entry = ruins ? { locs: ["Mysterious ruins"], locIds: ruins.ruinsIds, tile: ruins.outside, use: ruins.talismans.map(itemName).filter(Boolean),
       wear: ruins.tiaras.map(itemName).filter(Boolean) } : null;
+    // Wiki, Runecrafting: only the air, mind, water, earth, fire and body altars are free-to-play.
     add({ skill: "runecrafting", kind: "make", name: itemName(altar.runeId), level: altar.level ?? null, xp: altar.xp ?? null,
+      members: !F2P_RUNES.has(itemName(altar.runeId)),
       inputs: essence.length ? [{ name: essence[0], count: 1, any: essence }] : [], outputs: [itemName(altar.runeId)].filter(Boolean),
       ...(quests.length ? { quests } : {}),
       at: { locs: [core.ObjectDefinition?.forId?.(altarId)?.getName?.() ?? "Altar"], npcs: [], option: "Craft-rune", locId: altarId, ...(entry ? { entry } : {}) } });

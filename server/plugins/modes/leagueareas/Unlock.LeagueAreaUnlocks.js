@@ -77,7 +77,9 @@ function completeAreaContent(player, type, areaId) {
   const given = contentGiven(player);
   if (given.includes(areaId)) return;
   player.setAttribute(CONTENT_ATTRIBUTE, [...given, areaId]);
-  for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
+  // Silent: live shows no "Congratulations" line or popup for them, at the start (237/01098-01100) or on an unlock (237/01107,
+  // Morytania), only the tier-unlock line the points reach.
+  for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task, silent: true, unlockMessages: true });
   const quests = rules?.quests?.[areaId];
   // `questRewards: false` (Raging Echoes): the quests complete quietly, with no item rewards and no per-quest lines.
   const quiet = rules?.questRewards === false;

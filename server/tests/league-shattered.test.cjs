@@ -255,6 +255,30 @@ test("Shattered Relics has the Wiki's 1,260 tasks: points and renown by tier, an
   assert.equal(player.sent.subs.at(-1)[1], 657, "the task list interface");
 });
 
+test("the fragment slots open the league's passives: XP 8x / 12x / 16x, run energy, scroll boxes, boosted drops (Wiki, Tiers)", () => {
+  const Common = require("../plugins/modes/league/Common.LeagueMode");
+  const Passives = require("../plugins/modes/league/Passives.LeagueMode");
+  const BoostedDrops = require("../plugins/modes/league/BoostedDrops.LeagueMode");
+  const player = settled("slot-passives");
+  const state = () => {
+    const boxes = emit("treasure-trails:scroll-boxes", { player, unlocked: false, capacity: 1 });
+    return [Common.xpMultiplier(player), Boolean(Passives.passive(player, "runEnergy")), boxes.unlocked,
+      BoostedDrops.rule(player, "Zulrah")?.multiplier ?? 1];
+  };
+  let earned = 0;
+  for (const [total, expected] of [
+    [0, [5, false, false, 1]], [10, [5, true, true, 1]], [300, [8, true, true, 1]], [1500, [8, true, true, 2]],
+    [3000, [12, true, true, 2]], [7500, [12, true, true, 3]], [15000, [16, true, true, 3]],
+  ]) {
+    if (total > earned) points(player, total - earned);
+    earned = total;
+    assert.deepEqual(state(), expected, `${total} points`);
+  }
+  assert.equal(BoostedDrops.rule(player, "Sarachnis"), null, "a later league's row is not this league's");
+  for (const item of ["Dragon axe", "Burnt page"]) assert.equal(BoostedDrops.rule(player, "Wintertodt").pattern.test(item), true, item);
+  assert.equal(BoostedDrops.rule(player, "Tempoross").pattern.test("Big harpoonfish"), true, "Big harpoonfish");
+});
+
 test("each newly opened slot brings its free fragment once (Wiki, Tiers)", (t) => {
   t.mock.method(Math, "random", () => 0); // the first candidate every time
   const Fragments = require("../plugins/modes/league/Fragments.LeagueMode");
@@ -960,4 +984,40 @@ test("from the sixth slot the Slayer task is the player's choice (Wiki, Tiers)",
   points(player, 4500);
   assert.ok(offer().choices > 100, "every task");
   assert.equal(offer().amount, "master");
+});
+
+test("a locked Wintertodt, Tempoross, Gauntlet or Zulrah refuses the way in", (t) => {
+  // Past the priestess's own quest gate, which comes first.
+  const Access = require("../plugins/bosses/zulrah/Access.Zulrah");
+  const gate = Access.refuseBoarding;
+  Access.refuseBoarding = () => false;
+  t.after(() => { Access.refuseBoarding = gate; });
+  const actions = {};
+  const api = new Proxy({
+    core,
+    emitCustomEvent: emit,
+    // Each plugin's first Enter / Board is its way in (the Gauntlet's portal has its own Enter later).
+    onObjectInteraction: (name, handlers) => {
+      for (const [option, handler] of Object.entries(handlers ?? {})) actions.found[option] ??= handler;
+    },
+  }, { get: (target, key) => target[key] ?? (() => {}) });
+  const enter = (module, option, event) => {
+    actions.found = {};
+    const attach = require(module);
+    (attach.attachLobby ?? attach)(api);
+    const player = settled(`locked-${option}-${module.length}`);
+    for (const skill of [core.Skill.FIREMAKING, core.Skill.FISHING]) {
+      player.getSkillManager().setMaxLevel(skill, 50);
+      player.getSkillManager().setCurrentLevels(skill, 50);
+    }
+    player.sent.messages.length = 0;
+    actions.found[option]({ player, ...event });
+    return player.sent.messages;
+  };
+  require("../plugins/minigames/tempoross/Shared.Tempoross").bind(api); // The plugin's index binds it.
+  const refusal = (name) => [`You need to unlock ${name} with Sage's Renown before you can fight it.`];
+  assert.deepEqual(enter("../plugins/minigames/wintertodt/Doors.Wintertodt", "Enter", {}), refusal("Wintertodt"));
+  assert.deepEqual(enter("../plugins/minigames/tempoross/Lobby.Tempoross", "Solo-start", { objectId: 41305 }), refusal("Tempoross"));
+  assert.deepEqual(enter("../plugins/minigames/gauntlet/Lobby.Gauntlet", "Enter", {}), refusal("The Gauntlet"));
+  assert.deepEqual(enter("../plugins/bosses/zulrah/Shrine.Zulrah", "Board", {}), refusal("Zulrah"));
 });

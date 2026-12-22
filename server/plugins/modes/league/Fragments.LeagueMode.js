@@ -94,6 +94,11 @@ function openSlots(player) {
   return thresholds().filter((needed) => earned >= needed).length;
 }
 
+/** `league:highest-tier`: this league's passive tiers (leagues.json `fromTier`) are its open fragment slots. */
+function slotTier(query) {
+  if (query?.player && isShattered(query.player)) query.tier = openSlots(query.player) - 1;
+}
+
 function sendFragments(player) {
   const sender = player.getPacketSender();
   const xp = owned(player);
@@ -434,6 +439,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("league:grant-fragment", grant);
   api.onCustomEvent("league:open-fragments", open);
   api.onCustomEvent("league:login", login);
+  api.onCustomEvent("league:highest-tier", slotTier);
   api.onCustomEvent("league:fragment-level", levelQuery);
   api.onExperienceGained(experienceGained);
   api.onInterfaceActionButton(buttonIds.list, equip);

@@ -122,7 +122,7 @@
       "npcParam": 1436,
       "entryChildren": 4,
       "selectChild": 0,
-      "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks, so their locks aren't enforced. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
+      "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks: their doors and boat ask `league:boss-locked`, as the Gauntlet's entrance and Zulrah's boat do. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
       "messageCooldownMs": 6000,
       "names": {
         "5888": ["Abyssal Sire"],
@@ -149,11 +149,11 @@
         "7416": ["Obor"],
         "8713": ["Sarachnis"],
         "7286": ["Skotizo"],
-        "10572": [],
+        "10572": ["Tempoross"],
         "8369": ["Verzik Vitur"],
         "499": ["Thermonuclear smoke devil"],
         "8061": ["Vorkath"],
-        "7371": [],
+        "7371": ["Wintertodt"],
         "9049": ["Zalcano"],
         "2042": ["Zulrah"]
       },

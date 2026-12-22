@@ -376,6 +376,9 @@ module.exports = function registerMountainDaughterQuest(api) {
   }
 
   const has = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
+  const guaranteeBanked = (player) => (player.getBanks?.() ?? [])
+    .some((bank) => Number(bank?.getAmount?.(SAFETY_GUARANTEE_ITEM_ID) ?? 0) > 0);
+  const guaranteeLost = (player) => !has(player, SAFETY_GUARANTEE_ITEM_ID) && !guaranteeBanked(player);
   const rockCount = (player) => player.getInventory().getAmount(MUDDY_ROCK_ITEM_ID);
 
   function freeSlots(player) {
@@ -598,6 +601,12 @@ module.exports = function registerMountainDaughterQuest(api) {
         return relationsOf(player) < 60;
       case "mpfkmm":
         return relationsOf(player) >= 60;
+      // Svidi asks to see the guarantee; Brundt replaces a lost one.
+      case "uNsunA":
+        return !has(player, SAFETY_GUARANTEE_ITEM_ID) && guaranteeBanked(player);
+      case "dyJhiP":
+      case "Kg7hP8":
+        return guaranteeLost(player);
       // White pearl bush (also drives the Eat action).
       case "INNns-":
         return wearingGloves(player) && !has(player, WHITE_PEARL_ITEM_ID) && !has(player, WHITE_PEARL_SEED_ITEM_ID);
@@ -725,6 +734,15 @@ module.exports = function registerMountainDaughterQuest(api) {
     if (hasNecklace(player)) return;
     setFlag(player, NECKLACE_ATTRIBUTE, true);
     if (!has(player, NECKLACE_ITEM_ID)) give(player, NECKLACE_ITEM_ID);
+  }
+
+  /** Brundt hands over another guarantee as he says so; the transcript has no step for it. */
+  function handleLine(event) {
+    const { player, npcId, text } = event;
+    if (!BRUNDT_NPC_IDS.has(npcId) || !String(text).startsWith("Okay, here's another")) return;
+    event.before = () => {
+      if (relationsOf(player) === 50 && guaranteeLost(player)) give(player, SAFETY_GUARANTEE_ITEM_ID);
+    };
   }
 
   /** Mud on the tree, the tree climb and the pool transcripts' message hooks. */
@@ -1347,7 +1365,7 @@ module.exports = function registerMountainDaughterQuest(api) {
       playVariant(player, BRUNDT_NPC_ID, "making-peace-talking-to-brundt-the-chieftain-after-obtaining-half-a-rock");
       return true;
     }
-    playVariant(player, BRUNDT_NPC_ID, "making-peace-talking-to-brundt-before-receiving-the-rock");
+    playVariant(player, BRUNDT_NPC_ID, "making-peace-talking-to-brundt-the-chieftain-again");
     return true;
   }
 
@@ -1498,6 +1516,7 @@ module.exports = function registerMountainDaughterQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcInteraction("Brundt the Chieftain", { "Talk-to": talkToBrundt });
   api.onCanAttack(handleCanAttack);

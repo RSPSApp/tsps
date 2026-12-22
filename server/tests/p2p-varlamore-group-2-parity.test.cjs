@@ -168,7 +168,7 @@ function player() {
     setInterfaceId: id => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId ?? -1,
     getSession: () => ({ sendClientPacket: frame => { log.push(['frame',Buffer.from(frame)]); return true; } }), getPacketSender: () => packet, getDialogueManager: () => p.manager, getUpdateFlag: () => ({ flag: noop }),
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(),amount]), getCombatLevel: () => p.combat ?? 3, getCurrentLevel: () => p.magic ?? 99, getMaxLevel: () => p.level ?? 99 }),
-    getMovementQueue: () => ({ handleRegionChange: noop, reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, isBlockMovement: () => Boolean(p.blocked) }),
+    getMovementQueue: () => ({ handleRegionChange: noop, reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; }, addSteps(to) { location = to; return this; }, stepWhileHeld(x, y) { location = location.transform(x, y); return true; }, isBlockMovement: () => Boolean(p.blocked) }),
     setUntargetable: value => { p.untargetable = value; }, setForceMovement: movement => {p.forceMovement=movement;}, getLocation: () => location, moveTo: to => { location = to; },
     getArea: () => area, getPrivateArea: () => area, setArea: value => { area = value; }, getIndex: () => p.index,
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
@@ -482,6 +482,7 @@ function mag() {
   return { h, p };
 }
 const talkMag = (h, p, name, npcId, npc = null) => h.namedNpcs.get(name)['Talk-to']({ player: p, npcId, npc });
+const eatSounds = p => p.log.filter(row => row[0] === 'sendSound' && row[1] === 2393).length;
 const hp = (npc, current, max) => { npc.getHitpoints = () => current; npc.getMaxHitpoints = () => max; };
 
 test('MAG starts at 2, sets the deliveries at 4 and the spice box keypad takes the captured code', () => {
@@ -590,6 +591,7 @@ test('MAG recipe: Emelio sends the player to the connoisseurs (8), native portio
   const renata = { performAnimation: a => { renata.animation = a.getId(); } };
   talkMag(h, p, 'Renata', N.RENATA, renata); assert.equal(p.text, 'What do you make of this?');
   p.manager.advance(); assert.equal(h.quest.getStage(p), 10); assert.equal(p.items.get(I.TEST_KEBAB), 0); assert.equal(renata.animation, 829);
+  assert.equal(eatSounds(p), 1, 'the bite sounds as the verdict opens, on the same tick as live');
   assert.equal(p.text, 'This is brilliant! Amazing stuff!');
 });
 
@@ -624,7 +626,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   p.manager.reset(); at(p, 1820, 9485);
   const lelia = { performAnimation: a => { lelia.animation = a.getId(); } };
   talkMag(h, p, 'Lelia', N.LELIA, lelia); h.continueUntil(p, () => /Lelia eats the kebab/.test(p.text));
-  assert.equal(h.quest.getStage(p), 16); assert.equal(p.items.get(I.TEST_KEBAB_2), 1); assert.equal(lelia.animation, 829);
+  assert.equal(h.quest.getStage(p), 16); assert.equal(p.items.get(I.TEST_KEBAB_2), 1); assert.equal(lelia.animation, 829); assert.equal(eatSounds(p), 1);
   h.continueUntil(p, () => p.text.startsWith('Yup.')); assert.equal(h.quest.getStage(p), 18);
   continueToMenu(h, p); assert.deepEqual(p.prompt.options, ['I think so.', 'I need to prepare first.']);
   h.choose(p, 'I think so.'); h.continueUntil(p, () => p.text === 'Right, get to it then.');
@@ -633,9 +635,15 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).map(row => row.slice(0, 2)), [['sendHideNpcOps', true], ['sendHideObjOps', true]], 'the advert hides ops, as captured');
   const cutscene = h.npcs.find(npc => npc.id === N.MINOTAUR_6); assert.deepEqual([cutscene.x, cutscene.y], [1824, 3111]);
   h.tick(1); assert.deepEqual(p.log.findLast(row => row[0] === 'sendCameraMoveTo').slice(1), [1819, 3099, 600, { rate: 232, rate2: 100 }]);
-  h.tick(3); assert.match(p.text, /^Welcome, one and all/);
-  h.continueUntil(p, () => p.text.startsWith('Indeed, observe')); p.manager.advance(); assert.ok(p.animations.includes(829));
-  assert.equal(p.text, 'Huh? Human... eat... friend?');
+  assert.equal(p.getLocation().getY(), 3099, 'the player walks into view from the tick the camera moves (#8252)');
+  h.tick(3); assert.match(p.text, /^Welcome, one and all/); assert.equal(p.getLocation().getY(), 3102, 'a tile a tick, still walking under the first line');
+  const guarded = name => { const event = { player: p, handled: false }; h.emit(name, event); return event.handled; };
+  assert.deepEqual(['interface:close', 'player:world-input'].map(guarded), [true, true], 'Escape or a click cannot close a line and strand the player');
+  h.tick(3); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]); h.tick(2);
+  assert.equal(p.getLocation().getY(), 3105, 'and stops there'); assert.equal(p.blocked, true, 'held throughout');
+  h.continueUntil(p, () => p.text.startsWith('Indeed, observe')); assert.equal(p.animations.includes(829), false); p.manager.advance();
+  assert.ok(p.animations.includes(829)); assert.equal(eatSounds(p), 2, "the player's bite sounds too"); assert.equal(p.text, '', 'an empty box for the bite');
+  h.tick(1); assert.equal(p.text, 'Huh? Human... eat... friend?');
   h.continueUntil(p, () => p.text === 'Oh boy...'); p.manager.advance();
   assert.equal(h.quest.getStage(p), 20); assert.equal(p.items.get(I.TEST_KEBAB_2), 0);
   h.tick(2); assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1824, 3105]);
@@ -643,6 +651,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 54689));
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
   h.tick(2); assert.equal(p.blocked, false); assert.equal(minotaur.target, p, 'it attacks unprompted (#8252)');
+  assert.deepEqual(['interface:close', 'player:world-input'].map(guarded), [false, false], 'the fight is played with clicks');
   h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
   h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);

@@ -219,6 +219,7 @@ Ours, where neither source says:
 - The distance from a crash's centre is read on the tick its shadows appear.
 - A flare is killed by a special attack when a hit of the special itself takes its last hitpoint. What comes after it doesn't count (the Saradomin sword's lightning, burning claws' burn), nor do the two specials that go off at a press without a swing (the rondache's Shield Slam, the lithic sceptre's Explosive Shatter).
 - Damage the challenger does to themselves (a divine potion, a locator orb) is no instance of damage in an exile.
+- Food eaten before the Challenge is fine (Wiki), but the second heal of a hunter's meat that lands in the fight counts as one there.
 
 Not in, as there are no duo fights: one player's food or potion losing No toppings, no drinks, thanks for both. No message says that a task has been lost: live has one for Contract Choreographer (a player's note on its Wiki talk page, which adds that a flare's explosion gives none), but no recording has its wording, for this or any other of Yama's tasks.
 

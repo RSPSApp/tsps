@@ -323,9 +323,10 @@ function judgeAttacked({ attacker, target, method }) {
   if (!judge || !attacker?.isPlayer?.()) return;
   const { CombatType, World } = Common.core;
   const type = method.type();
-  judge.attack = { at: World.getProcessCycle(), type, met: judge.prayers };
+  judge.attack = { at: World.getProcessCycle(), type };
   const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : judge.prayers;
   if (next === judge.prayers) return;
+  judge.turned = { at: World.getProcessCycle(), from: judge.prayers };
   judge.prayers = next;
   target.setHeadIcon(Common.data.judge.icons[next]);
 }
@@ -341,12 +342,14 @@ function judgeImmune(event) {
   const fight = event.npc?.__yamaJudge;
   const judge = fight?.judge;
   if (!judge || !event.attacker?.isPlayer?.()) return;
-  const attack = judge.attack?.at === Common.core.World.getProcessCycle() ? judge.attack : null;
-  if (!praysAgainst(attack?.met ?? judge.prayers, event.combatType)) return;
+  const now = Common.core.World.getProcessCycle();
+  const met = judge.turned?.at === now ? judge.turned.from : judge.prayers;
+  if (!praysAgainst(met, event.combatType)) return;
   const status = event.hit.isStatusDamage?.();
   if (!status && penetrates(event)) return;
   event.immune = true;
-  if (!status && attack?.type === event.combatType) CombatAchievements.wrongStyle(fight);
+  // Only the attack's own hits: one in another style that comes with it, as Frostweaver's spear, is no choice of style.
+  if (!status && judge.attack?.at === now && judge.attack.type === event.combatType) CombatAchievements.wrongStyle(fight);
 }
 
 /** "combat:npc-prayer-penetration": whether some of this hit goes through the prayer; whoever answers cuts it. */

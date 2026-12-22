@@ -10,15 +10,16 @@
  *
  * A Pay-fare ride on live: the fare line and the fade out, the landing two ticks later, then the
  * "tired" line and the fade in, and the overlay closed two ticks after that. Both lines are spam.
- * The fade in has no fixed delay on live: it waits for the client's map to load, and for at least two
- * ticks after the landing. This server isn't told when the map has loaded (the gateway drops
- * MAP_BUILD_COMPLETE), so ours is always two ticks, live's minimum, and a slow client sees the fade
- * lift early. The 13 rides on rsprox.com (normal worlds), by landing tick and the ticks to the fade in:
+ * The fade in has no fixed delay on live: it waits for the client's map to load, mostly for two ticks
+ * after the landing. This server isn't told when the map has loaded (the gateway drops
+ * MAP_BUILD_COMPLETE), so ours is always those two, and a slow client sees the fade lift early.
+ * The 14 paid rides recorded on normal worlds, by landing tick and the ticks to the fade in:
  *   +2: f673928b t2565, 02057ab8 t9253, face14df t3338, 189a3dd8 t3534, e7f12737 t353,
  *       759e19c9 t1758, fc1f7ab9 t340, 7f3bb30e t6185
  *   +3: 189a3dd8 t3981 and t4304, e3c9417b t337 and t1952
- *   +5: e20d3f86 t981
- * All 13 are Hajedy's; Vigroy's ride is taken to be the same.
+ *   +5: e20d3f86 t981, rsprox 242/930036 t5876
+ * The one recorded free ride (243/950004 t948) and the rides in Leagues took one tick. All 14 are
+ * Hajedy's; Vigroy's ride is taken to be the same.
  *
  * OSRS Wiki: Shilo Village cart system, Travel cart, Hajedy.
  */
@@ -44,7 +45,7 @@ const MAX_FARE = 200;
 const FARE_PERCENT = 0.05;
 /**
  * Pay-fare: from the fade out to the landing, to the fade in, and to the overlay's close. The middle
- * one is live's minimum: live also waits for the client's map to load (see the header).
+ * one is live's usual wait: live waits for the client's map to load (see the header).
  */
 const RIDE_STEP_TICKS = 2;
 const TIRED_LINE = "You feel tired from the journey, but at least you didn't have to walk all that distance.";

@@ -73,6 +73,15 @@ function orePrices() {
   return prices;
 }
 
+/** The pickaxe's chance for this player: content's chance rules ("drops:chance", a league's boosted drops). */
+function pickaxeChance(player) {
+  const rules = [];
+  emit?.("drops:chance", { player, source: "Ore pack (Volcanic Mine)", rules });
+  const name = Common.core.ItemDefinition.forId(BROKEN_PICKAXE_ID)?.getName?.() ?? "";
+  const multiplier = rules.reduce((value, rule) => (rule.pattern.test(name) ? value * rule.multiplier : value), 1);
+  return multiplier / PICKAXE_ONE_IN;
+}
+
 /** One of `entries` by weight: [name, weight] pairs. */
 function pickOre(random, entries = ORES) {
   const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
@@ -95,7 +104,7 @@ function packValue(ores) {
  * until the shop budget or the loot table's per-ore maximum no longer fits, so the shop value
  * never exceeds the Wiki's cap and no quantity exceeds its table.
  */
-function rollPack(random = Math.random) {
+function rollPack(random = Math.random, pickaxeChance = 1 / PICKAXE_ONE_IN) {
   const price = orePrices();
   const ores = new Map();
   let left = BUDGET;
@@ -106,7 +115,7 @@ function rollPack(random = Math.random) {
     ores.set(name, (ores.get(name) ?? 0) + 1);
     left -= price.get(name);
   }
-  return { ores, pickaxe: random() < 1 / PICKAXE_ONE_IN };
+  return { ores, pickaxe: random() < pickaxeChance };
 }
 
 function notedId(name) {
@@ -118,7 +127,7 @@ function notedId(name) {
 function openOrePack({ player, itemId }) {
   if (itemId !== PACK_ID) return false;
   const inventory = player.getInventory();
-  const { ores, pickaxe } = rollPack();
+  const { ores, pickaxe } = rollPack(Math.random, pickaxeChance(player));
   const rewards = [...ores].map(([name, amount]) => [notedId(name), amount]);
   // "drops:rolled" { player, source, drops }: content may change the pickaxe before it is given (Raging Echoes' comes repaired).
   const drops = pickaxe ? [{ id: BROKEN_PICKAXE_ID, amount: 1 }] : [];

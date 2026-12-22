@@ -1642,9 +1642,10 @@ Tier 1 counts once the character chose its first relic.
   (`Vale offerings`; 1/100 times the uniques' boosts averaged by their weights, so each keeps its
   share), each high-tier seed pack roll's Hespori seed (`Seed pack`; its own chance that many
   times, the other seeds sharing the rest), a silver chest's runescroll roll (`Shades of
-  Mort'ton`) and a glory's 1/25,000 at the Fountain of Rune (`Fountain of Rune`).
-  Sources in the data that nothing asks for yet: the Shrine, chewed bones (no dragon full helm
-  from them here) and the Volcanic Mine ore pack.
+  Mort'ton`), a glory's 1/25,000 at the Fountain of Rune (`Fountain of Rune`), the Volcanic Mine
+  ore pack's 1/100 dragon pickaxe (`Ore pack (Volcanic Mine)`) and the 1/256 dragon full helm from
+  chewed bones on a funeral pyre (`Chewed bones`).
+  The one source in the data that nothing asks for yet is the Shrine.
 - **Minigame points** (Trailblazer Reloaded 3x/5x/8x from tiers 2/5/7; Raging Echoes and Demonic
   Pacts 4x/8x from tiers 1/4): a minigame asks `minigame:points { player, minigame, points }` as it awards and
   the league multiplies `points` (floored) when the passive's `minigames` (leagues.json) lists it. Other

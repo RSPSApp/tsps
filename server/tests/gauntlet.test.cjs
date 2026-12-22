@@ -2194,8 +2194,8 @@ test('the lobby chest opens by its multiloc id, and ::gauntletreward fills it', 
   assert.deepEqual(Rewards.waitingReward(player), { mode: 'corrupted', kind: 'completed' });
   // The click carries the multiloc's id (37341), as the server logged.
   hooks.objects['Reward Chest'].Open({ player, objectId: 37341 });
+  TaskManager.process(); // the loot a tick after the open, which takes the reward
   assert.equal(Rewards.waitingReward(player), null, 'opened');
-  TaskManager.process(); // the loot a tick after the open
   assert.ok(player.inventory.contains(Rewards.ID.GAUNTLET_CAPE));
 });
 
@@ -2981,9 +2981,11 @@ test('Echo Hunllef chest preserves normal corrupted rewards and saved uniques wi
   Shared.api().emitCustomEvent=(name,event)=>{if(name==='npc-drops:roll')seen.push(event.source)};
   Rewards.setReward(player,'corrupted','completed',[{itemId:I.CORRUPTED_SCEPTRE,amount:1}]);
   const persisted=JSON.parse(JSON.stringify(Rewards.waitingReward(player)));player.setAttribute(Rewards.ATTR_REWARD,persisted);
-  Rewards.openChest(player,seeded(3)); TaskManager.process(); // the loot a tick after the openassert.ok(player.inventory.contains(I.CORRUPTED_SCEPTRE)||hooks.ground.includes(I.CORRUPTED_SCEPTRE));
+  Rewards.openChest(player,seeded(3)); TaskManager.process(); // the loot a tick after the open
+  assert.ok(player.inventory.contains(I.CORRUPTED_SCEPTRE)||hooks.ground.includes(I.CORRUPTED_SCEPTRE));
   assert.equal(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD),true);assert.deepEqual(seen,[undefined]);
-  assert.equal(Rewards.waitingReward(player),null);Rewards.openChest(player); TaskManager.process(); // the loot a tick after the openassert.equal(seen.length,1);
+  assert.equal(Rewards.waitingReward(player),null);Rewards.openChest(player); TaskManager.process(); // the loot a tick after the open
+  assert.equal(seen.length,1);
 });
 
 test('Gauntlet entry stores a real player\'s carried slots instead of requiring the bank (#6708)', t => {

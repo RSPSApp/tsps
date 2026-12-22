@@ -151,10 +151,14 @@ function ownsItem(player, id) {
 const OPEN_ANIMATION = 536; // human_openchest
 const OPEN_SOUND = 2402;
 const CHEST_TASK_KEY = "gauntlet:reward-chest";
+/** Players whose chest open is waiting for its delivery tick. */
+const OPENING = new WeakSet();
 
 /** Opens the chest: one free slot is needed; whatever doesn't fit goes on the ground. */
 function openChest(player, random = Math.random) {
   const reward = waitingReward(player);
+  // An open in its gap tick is still being delivered: a second click doesn't open it again.
+  if (OPENING.has(player)) return;
   if (!reward) {
     player.sendMessage("There is nothing waiting for you in this chest.");
     return;
@@ -164,17 +168,25 @@ function openChest(player, random = Math.random) {
     player.sendMessage("You need a free inventory space for whatever you may find in the chest.");
     return;
   }
-  setReward(player, null, null);
   // Live: "You open the chest.", human_openchest and sound 2402 on the open tick; the loot, its drop and collection
   // log lines and "You find some treasure in the chest!" one tick later (126 of 126 recorded opens, e.g.
-  // 237/01158 t6313-t6314, 235/03285 t1451-t1452). Not keyed to the player, so a click in that tick can't cancel it.
+  // 237/01158 t6313-t6314, 235/03285 t1451-t1452). Not keyed to the player, so a click in that tick can't cancel it. The reward stays saved until the delivery
+  // takes it, so a player who logs out in that tick keeps it for their next login.
+  const attribute = player.getAttribute(ATTR_REWARD);
   player.sendMessage("You open the chest.");
   player.performAnimation(new (Shared.core().Animation)(OPEN_ANIMATION));
   player.getPacketSender().sendSound?.(OPEN_SOUND, 1, 0);
-  Shared.later(CHEST_TASK_KEY, 1, () => deliverChest(player, reward, random));
+  OPENING.add(player);
+  Shared.later(CHEST_TASK_KEY, 1, () => {
+    OPENING.delete(player);
+    // Gone (logged out) or the reward changed meanwhile: nothing is taken, the saved reward still waits.
+    if (player.isRegistered?.() === false || player.getAttribute(ATTR_REWARD) !== attribute) return;
+    deliverChest(player, reward, random);
+  });
 }
 
 function deliverChest(player, reward, random) {
+  setReward(player, null, null);
   const inventory = player.getInventory();
   const { Item, ItemDefinition } = Shared.core();
   const boost = reward.kind === "completed" ? dropBoost(player, reward.mode) : null;

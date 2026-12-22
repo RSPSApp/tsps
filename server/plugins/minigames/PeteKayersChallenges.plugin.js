@@ -1,8 +1,8 @@
 /**
  * Pete Kayer's Challenges (https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges), the PvP
  * tutorial in the Ferox Enclave (docs/pete-kayers-challenges.md): his menu, the session every
- * challenge runs in (petekayer/) and the crate beside him. Prayer Protection and Combo Eating are the
- * challenges built, so nothing completes the final one yet.
+ * challenge runs in (petekayer/) and the crate beside him. Prayer Protection, Power of Freezes and Combo
+ * Eating are the challenges built, so nothing completes the final one yet.
  *
  * Pete's crate (Wiki, "Pete's crate"): its Loot gives an ancient fabric to a player who has completed
  * the final challenge and has a total level of 750. Completion is the cache's own varbit, which
@@ -44,7 +44,7 @@ function lootCrate({ player }) {
 
 module.exports = {
   name: "PeteKayersChallenges",
-  description: "Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection and Combo Eating challenges, and his crate.",
+  description: "Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection, Power of Freezes and Combo Eating challenges, and his crate.",
   members: true,
   register(api) {
     core = api.core;

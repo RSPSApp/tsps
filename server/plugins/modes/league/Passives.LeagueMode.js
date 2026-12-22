@@ -86,6 +86,13 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
+/** `cox:unique-weights` { player, challenge, weights }: Demonic Pacts' Challenge Mode scrolls are rarer. */
+function coxUniqueWeights(request) {
+  const type = request?.player && request.challenge ? Common.leagueOf(request.player) : null;
+  const rule = type === null ? null : Common.passives(type).coxChallengeWeights;
+  if (rule) Object.assign(request.weights, rule.weights);
+}
+
 /** `forestry:event-odds` { player, multiplier }: Demonic Pacts' chopping before an event counts three times. */
 function forestryEventOdds(request) {
   const type = request?.player ? Common.leagueOf(request.player) : null;
@@ -278,6 +285,7 @@ module.exports = function attach(api) {
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
+  api.onCustomEvent("cox:unique-weights", coxUniqueWeights);
   api.onCustomEvent("forestry:event-odds", forestryEventOdds);
   api.onCustomEvent("minigame:points", minigamePoints);
   api.onCustomEvent("minigame:chance", minigameChance);

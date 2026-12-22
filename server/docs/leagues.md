@@ -1531,6 +1531,8 @@ Tier 1 counts once the character chose its first relic.
 - **Combat XP** (Raging Echoes tier 3 x2; Demonic Pacts tier 3 x1.5): Attack, Strength, Defence,
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
+- **Challenge Mode scrolls** (Demonic Pacts): the Chambers of Xeric Challenge Mode weighs the arcane and
+  dexterous prayer scrolls 5 (`cox:unique-weights`).
 - **Forestry events** (Demonic Pacts, always): the Wiki's "3x more likely" is applied to the chopping before an
   event only (a third is needed, `forestry:event-odds`). The 40-120 s buffer and falling trees are unchanged,
   so steady chopping brings only slightly more events.

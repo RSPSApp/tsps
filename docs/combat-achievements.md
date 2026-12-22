@@ -26,6 +26,7 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake! |
 | Vorkath | speed (timed from her waking), Faithless Encounter, The Walk, Dodging the Dragon and Extended Encounter (kills in a row without leaving her area; her specials' damage) |
 | Araxxor | count, the three speed tasks (N kills in 10:00 in one stay), Perfect Araxxor (I and II), Relaxxor, Let it seep in, Araxyte Betrayal, Arachnid Lover, Swimming in Venom |
+| Moons of Peril | chest counts, Lunar Triplet, the two speed tasks, Back to Our Roots, Perilous Dancer, Fortified, Betrayal, High Hitter, The Clone Zone, Fat of the Land. See [moons-of-peril.md](moons-of-peril.md#combat-achievements) |
 | Skotizo | counts, Demonic Weakening, Demonbane Weaponry, Up for the Challenge, Demon Evasion, Precise Positioning |
 | Grotesque Guardians | the three speed tasks (from the statues coming down to Dusk finished; an Echo kill's time counts too), Don't Look at the Eclipse, Prison Break, Granite Footwork, Heal No More, Static Awareness, Done before Dusk, Perfect Grotesque Guardians (I and II), From Dusk... and ... 'til Dawn (10 and 20 kills in one visit to the roof) |
 

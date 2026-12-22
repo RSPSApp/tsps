@@ -390,7 +390,7 @@ function wakeByPool(event) {
 }
 
 function attachDream(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.persistAttribute(Common.SKIP_WARNING_ATTRIBUTE);
   api.persistAttribute(Common.PHOSANI_SKIP_WARNING_ATTRIBUTE);
   api.persistAttribute(Common.SKIP_LEAVE_WARNING_ATTRIBUTE);

@@ -158,6 +158,7 @@ function graveOutside(request) {
 }
 function died({ player }) { closeRun(player, false); }
 function recover({ player }) {
+  if (S.pluginApi().displacedAttribute(player, VAULT_RETURN_ATTRIBUTE)) clearTemporary(player, false);
   const exit = returnTile(player);
   if (!exit) return;
   clearTemporary(player, false);
@@ -166,7 +167,7 @@ function recover({ player }) {
   S.save(player);
 }
 module.exports = function attach(api) {
-  api.persistAttribute(VAULT_RETURN_ATTRIBUTE, 0);
+  api.persistAttribute(VAULT_RETURN_ATTRIBUTE, 0, { boundToPlace: true });
   api.onObjectInteraction("Vault Door", { Open: door });
   api.onObjectInteraction("Security Barrier", { Enter: barrier });
   api.onObjectInteraction("Simple lockbox", { Take: take });

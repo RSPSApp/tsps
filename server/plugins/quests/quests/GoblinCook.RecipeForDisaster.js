@@ -53,7 +53,7 @@ module.exports = function createGoblinCook(api, { exploded, onCharcoal, onExplos
   // The scene's exit is saved while it plays and restored by the quest's own login handler (`recover`),
   // so the quest keeps one login hook.
   const Scenes = createQuestScenes(api, { onEnd: sceneEnded });
-  api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(SCENE_EXIT_ATTRIBUTE, null, { boundToPlace: true });
   const playing = new WeakSet();
 
   function at(scene, [x, y, z = 0]) { return Scenes.tileFor(scene, [x, y, z]); }

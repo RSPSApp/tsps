@@ -167,7 +167,7 @@ function attachEntry(api) {
   api.persistAttribute(data.attributes.paid, false);
   api.persistAttribute(data.attributes.permanent, false);
   api.persistAttribute(data.attributes.visited, false);
-  api.persistAttribute(data.attributes.return);
+  api.persistAttribute(data.attributes.return, undefined, { boundToPlace: true });
   api.onObjectClick(data.locs.entrance, 1, climbDown);
   api.onObjectClick(data.locs.entrance, 2, payAtEntrance);
   api.onNpcClick(data.npcs.pete, 1, talk);

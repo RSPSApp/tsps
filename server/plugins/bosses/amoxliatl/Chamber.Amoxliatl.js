@@ -328,7 +328,7 @@ function graveOutside(request) {
 }
 
 function attachChamber(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onCustomEvent('amoxliatl:quest-fight', questFight);

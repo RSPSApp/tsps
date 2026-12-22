@@ -779,5 +779,5 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
   api.onItemOnObject(handleItemOnHole);
   api.onPlayerLogout(handleLogout);
   api.onPlayerLogin(handleLogin);
-  api.persistAttribute(SCENE_ATTRIBUTE, 0);
+  api.persistAttribute(SCENE_ATTRIBUTE, 0, { boundToPlace: true });
 };

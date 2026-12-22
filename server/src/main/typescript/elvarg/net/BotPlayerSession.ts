@@ -1,5 +1,6 @@
 import { PlayerSession } from "./PlayerSession";
 import { PacketBuilder } from "./packet/PacketBuilder";
+import { WorldEntitySync } from "../game/content/sailing/WorldEntitySync";
 
 const BOT_CHANNEL = {
   readyState: 1,
@@ -37,8 +38,22 @@ export class BotPlayerSession extends PlayerSession {
     // Bots do not emit outbound packets.
   }
 
-  private lastFlushedLocalPlayers = -1;
-  private lastFlushedLocalNpcs = -1;
+  /**
+   * Who was in view at the last sync, and for each NPC what its sync sends only when it differs from the last (NpcSyncState:
+   * its options and head icon, set without an update flag): a swap of one actor for another, or such a change, is sent at once.
+   */
+  private lastFlushedView: Map<object, string> | null = null;
+
+  private static npcSignature(npc: any): string {
+    return `${npc.getEnabledOps?.() ?? -1}:${npc.getHeadIcon?.() ?? -1}:${npc.getInteractingMobile?.()?.getIndex?.() ?? -1}`;
+  }
+
+  private viewOf(player: any): Map<object, string> {
+    const view = new Map<object, string>();
+    for (const other of player.getLocalPlayers()) view.set(other, "");
+    for (const npc of player.getLocalNpcs()) view.set(npc, BotPlayerSession.npcSignature(npc));
+    return view;
+  }
 
   private shouldFlushThisTick(tick: number): boolean {
     const stride = BotPlayerSession.getIdleFlushStride();
@@ -56,13 +71,18 @@ export class BotPlayerSession extends PlayerSession {
     if (player.getMovementQueue?.()?.hasPendingWork?.()) return true;
     if (player.getInteractingMobile?.() != null) return true;
     if (player.getUpdateFlag?.()?.isUpdateRequired?.()) return true;
+    // Boats are synced by state like NPCs (WorldEntitySync): with one in view, every tick.
+    if (WorldEntitySync.anyInView(player)) return true;
     const localPlayers = player.getLocalPlayers();
     const localNpcs = player.getLocalNpcs();
-    if (localPlayers.length !== this.lastFlushedLocalPlayers || localNpcs.length !== this.lastFlushedLocalNpcs) return true;
+    const last = this.lastFlushedView;
+    if (!last || last.size !== localPlayers.length + localNpcs.length) return true;
     for (const other of localPlayers) {
+      if (!last.has(other)) return true;
       if (other.getUpdateFlag?.()?.isUpdateRequired?.() || other.getMovementQueue?.()?.hasPendingWork?.()) return true;
     }
     for (const npc of localNpcs) {
+      if (last.get(npc) !== BotPlayerSession.npcSignature(npc)) return true;
       if (npc.getUpdateFlag?.()?.isUpdateRequired?.() || npc.getMovementQueue?.()?.hasPendingWork?.()) return true;
     }
     return false;
@@ -72,13 +92,11 @@ export class BotPlayerSession extends PlayerSession {
     // A bot with a frame tap (the SDK's mirror) is sent the per-tick update a client is: the scene, locs, ground items,
     // player and NPC sync and world entities. Its frames go to the tap (sendClientPacket), never to a connection.
     // When nothing in the bot's own state or local view changed, stagger redundant no-op sync encode/decode across
-    // BOT_IDLE_FLUSH_STRIDE ticks; any spawn, movement, combat, or update flag flushes immediately on that tick.
+    // BOT_IDLE_FLUSH_STRIDE ticks; any actor coming or going, movement, combat, update flag, an NPC's options or head icon,
+    // or a boat in view flushes on the tick it happens.
     if (this.hasFrameTap() && this.shouldFlushThisTick(tick)) {
       super.flush(tick);
-      if (this.player) {
-        this.lastFlushedLocalPlayers = this.player.getLocalPlayers().length;
-        this.lastFlushedLocalNpcs = this.player.getLocalNpcs().length;
-      }
+      if (this.player) this.lastFlushedView = this.viewOf(this.player);
     }
   }
 

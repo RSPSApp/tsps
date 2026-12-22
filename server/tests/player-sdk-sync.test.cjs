@@ -188,6 +188,40 @@ test("an idle bot sees a player swap at once: one leaves and another arrives on 
   }
 });
 
+test("an idle bot sees an NPC swap, an NPC's options and its head icon change at once, wherever they fall in the stride (review #9195)", () => {
+  const me = player(-30, 80);
+  const view = ClientView.track(me, core.World);
+  const spawn = (dy) => PM.spawnNpc({ id: 3106, x: AT.x - 32, y: AT.y + 80 + dy, z: 0, wanderRadius: 0 }, "PlayerSdkSyncTest");
+  let npc = spawn(2);
+  try {
+    tick(4);
+    for (let t = 0; t < 3; t++) {
+      // One NPC is removed and another arrives on the same tick: as many NPCs in view as before.
+      const gone = npc;
+      PM.removeNpc(gone);
+      npc = spawn(t % 2 === 0 ? 3 : 2);
+      tick();
+      assert.equal(view.scene.npcs.has(npc.getIndex()), true, `the arrival is in the scene (swap ${t})`);
+      if (gone.getIndex() !== npc.getIndex()) assert.equal(view.scene.npcs.has(gone.getIndex()), false, `the removed NPC is gone (swap ${t})`);
+      assert.deepEqual(sceneTile(view.scene.npcs.get(npc.getIndex())), tileOf(npc), `the scene has the new NPC's tile (swap ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      const mask = [0x01, 0x1f, 0x03][t];
+      npc.setEnabledOps(mask);
+      tick();
+      assert.equal(view.scene.npcs.get(npc.getIndex())?.enabledOps, mask, `its options change at once (tick ${t})`);
+    }
+    for (let t = 0; t < 3; t++) {
+      const before = JSON.stringify(view.scene.npcs.get(npc.getIndex())?.headIcons ?? null);
+      npc.setHeadIcon(t % 2 === 0 ? 1 : 2);
+      tick();
+      assert.notEqual(JSON.stringify(view.scene.npcs.get(npc.getIndex())?.headIcons ?? null), before, `its head icon changes at once (tick ${t})`);
+    }
+  } finally {
+    if (npc?.isRegistered?.()) PM.removeNpc(npc);
+  }
+});
+
 test("a loc added near the client is in its scene's locs, and a removed one is noted removed", () => {
   const me = player(10);
   const view = ClientView.track(me, core.World);

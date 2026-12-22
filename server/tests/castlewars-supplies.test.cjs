@@ -355,3 +355,34 @@ for (const name of ['Energy Transfer', 'Vengeance Other', 'Vengeance', 'Spellboo
     });
   }
 }
+
+test('shops stay shut during a game, and open outside it', (t) => {
+  const { p } = player(t, false);
+  const ask = (name) => {
+    const event = { player: p, shopId: 1001, allow: null, message: null };
+    for (const handler of name === 'shop' ? listeners.get('onCanShop') : events.get('custom-shops:can-open')) handler(event);
+    return event;
+  };
+  for (const name of ['shop', 'custom']) assert.notEqual(ask(name).allow, false, `${name}: outside a game`);
+  playing.add(p);
+  assert.equal(ask('shop').allow, false);
+  const command = ask('custom');
+  assert.equal(command.allow, false);
+  assert.equal(command.message, "You can't open shops here.");
+  playing.delete(p);
+  assert.notEqual(ask('shop').allow, false, 'after the game');
+});
+
+test('a shop left open in the waiting room closes as the game starts', (t) => {
+  const { p } = player(t, false);
+  let closed = 0;
+  t.mock.method(p, 'getPacketSender', () => ({ sendInterfaceRemoval: () => { closed++; } }));
+  const start = () => { for (const handler of events.get('castlewars:started-player')) handler({ player: p }); };
+  t.mock.method(p, 'getInventory', () => ({ getFreeSlots: () => 0, getAmount: () => 0 }));
+  p.setStatus(core.PlayerStatus.NONE);
+  start();
+  assert.equal(closed, 0, 'nothing open');
+  p.setStatus(core.PlayerStatus.SHOPPING);
+  start();
+  assert.equal(closed, 1);
+});

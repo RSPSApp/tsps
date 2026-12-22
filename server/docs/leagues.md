@@ -776,9 +776,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   thrall (its NPC names are in the data, raids by their final boss). Kraken's Disturb and Vorkath's
   Poke ask `league:boss-locked` before waking them. So do Wintertodt's doors, Tempoross' rope
   ladder, the Gauntlet's entrance and Zulrah's boat, which refuse the way in (refusing entry is
-  ours; the Wiki says the content is locked). Raid entries aren't refused, only the final fights
-  inside. The Wiki gives no message for either lock; the boss one is this
-  server's, said once per boss every few seconds.
+  ours; the Wiki says the content is locked). The Wiki gives no message for either lock; the boss
+  one is this server's, said once per boss every few seconds.
 - **Raid locks:** the Chambers of Xeric's entrance and the Theatre of Blood's (party and entry
   mode) ask `league:boss-locked` too, and refuse the way in before any warning (refusing entry is
   ours).
@@ -1662,6 +1661,12 @@ Left out, with why: Raging Echoes' and Demonic Pacts' clue-step progress saved b
 runtime has no per-step save to carry across scrolls); the crystal of memories's recording (none exists).
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
+
+In Raging Echoes and Demonic Pacts a unique in the Theatre of Blood's Hard Mode, or in a Tombs of
+Amascut raid at level 500 or more, gives every raider a unique of their own (`teamUniques`, event
+`raid:team-uniques`; [Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Changes_from_Trailblazer_Reloaded_League);
+rsprox 227/01852 ticks 9421-9439: five raiders, five uniques). In the Tombs a teammate's is in
+their own chest and only the finder's is in the sarcophagus (rsprox 227/01759 ticks 2695-2737).
 
 The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
 (`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):

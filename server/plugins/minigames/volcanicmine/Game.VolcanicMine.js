@@ -346,12 +346,25 @@ class Game {
       if (!blocked) this.setLoc(data.locs.chamberOpen, tile);
     }
     for (const player of this.players) {
+      this.shareWater(player);
       player.sendMessage(Common.message("awakens"));
       Common.varbit(player, "progress", 2);
       Common.varbit(player, "time", this.remaining);
       Common.sound(player, "awaken");
     }
     for (const hook of startHooks) hook(this);
+  }
+
+  /**
+   * The more players as the volcano awakens (varbit 5937), the less water each vessel holds for the game. Recorded (227/1858,
+   * 910571, 910574, 910587: 29 games of 1 to 20 players, all exact): 36 alone, 34 with 5, 30 with 13; upgraded, 70 with 3, 51 with 20.
+   */
+  shareWater(player) {
+    const { water } = Common.data;
+    const full = Number(player.getAttribute(Capacity.INITIAL_THROWS_ATTRIBUTE) ?? water.throws);
+    const lost = Math.floor(full * water.lostPerOtherPlayer * (this.players.size - 1));
+    const left = Number(player.getAttribute("volcanic-mine:throws") ?? 0);
+    player.setAttribute("volcanic-mine:throws", Math.max(0, left - lost));
   }
 
   driftVents() {

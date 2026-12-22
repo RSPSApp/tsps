@@ -2262,3 +2262,30 @@ test('walking Vasilias completes the room only when the engine actually removes 
   room.tickVasilias();
   assert.equal(completions, 1, 'the actual removal releases room completion');
 });
+
+// Wiki, Raging Echoes and Demonic Pacts: a Hard Mode unique gives every raider one (rsprox 227/01852 t9421-9439).
+test('a league Hard Mode unique gives every raider one of their own', (t) => {
+  const core = PluginManager.getCoreApi();
+  const Common = require('../plugins/modes/league/Common.LeagueMode');
+  Common.init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent: () => {} });
+  const handlers = new Map();
+  const api = { core, onCustomEvent: (name, handler) => handlers.set(name, handler) };
+  require('../plugins/modes/league/Passives.LeagueMode')(new Proxy(api, { get: (target, key) => target[key] ?? (() => {}) }));
+  t.mock.method(Shared, 'api', () => ({ core, emitCustomEvent: (name, event) => handlers.get(name)?.(event) }));
+  const roll = (type, mode) => {
+    const { raid, players } = startRaid([`Team${type}${mode}A`, `Team${type}${mode}B`, `Team${type}${mode}C`], mode);
+    for (const player of players) {
+      const attribute = player.getAttribute.bind(player);
+      player.getAttribute = (key) => (key === 'league:type' ? type : attribute(key));
+      player.getProfile = () => (type === null ? 'main' : 'league');
+    }
+    const { uniques } = Rewards.rollRaid(raid, () => 0);
+    raid.dispose();
+    return uniques.size;
+  };
+  assert.equal(roll(5, 'hard'), 3);
+  assert.equal(roll(6, 'hard'), 3);
+  assert.equal(roll(5, 'normal'), 1);
+  assert.equal(roll(4, 'hard'), 1);
+  assert.equal(roll(null, 'hard'), 1);
+});

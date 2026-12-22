@@ -21,6 +21,8 @@ being given out. Type ::rares to claim yours." to each player with something lef
 Claims are refused on a league character ("Seasonal rares can only be claimed on your main
 character.") and while the player is in an area (minigames such as LMS and the Gauntlet replace the
 inventory on exit), busy or in combat ("You can't claim a seasonal rare right now.").
+Other content can refuse a claim through `seasonal-rares:can-claim` `{ player, allow, message }`;
+`interface/RemoteSupplies.js` answers it for places that hold or limit what the player carries.
 
 ## Shops no longer sell the event rares
 

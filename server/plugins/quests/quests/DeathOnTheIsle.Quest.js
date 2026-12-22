@@ -20,6 +20,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     Skill,
   } = api.core;
   const { refreshQuestList, registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
   const { createQuestScenes } = require('../QuestScenes');
   const ObstacleRunner = require('../../skills/agility/ObstacleRunner.Agility');
   const Scenes = createQuestScenes(api);
@@ -1450,11 +1451,11 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   /** The villa and its theatre, and the cellars below both. */
   const VILLA_BOUNDS = [[1395, 2915, 1485, 2975], [1420, 9300, 1485, 9345]];
 
-  /** The Grand Exchange stays shut in the villa while the Head Butler holds the player's things. */
-  function exchangeInVilla(event) {
-    if (!ownGear(event.player)) return;
-    const location = event.player.getLocation(), x = location.getX(), y = location.getY();
-    if (VILLA_BOUNDS.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) event.allow = false;
+  /** In the villa while the Head Butler holds the player's things: the Grand Exchange and the like stay shut. */
+  function heldInVilla(player) {
+    if (!ownGear(player)) return false;
+    const location = player.getLocation(), x = location.getX(), y = location.getY();
+    return VILLA_BOUNDS.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1);
   }
 
   /** Everything the villa issues: it all stays behind when the held gear comes back (1106 tick 6955). */
@@ -2463,7 +2464,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("grand-exchange:can-open", exchangeInVilla);
+  shutRemoteSupplies(api, heldInVilla);
   api.onCustomEvent("npc-dialogue:menu", costumerMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);

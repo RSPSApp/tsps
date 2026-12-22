@@ -28,6 +28,10 @@ const Ids = require("./Ids.Construction");
  * take one charge. Recording 1851 (rev 227, a Leagues world) tick 18562 plants the tree and ring
  * without a saw. The pieces without a bagged plant reuse the garden plants' no-water line; no capture
  * has their own.
+ *
+ * The magical pumpkin (furniture PUMPKIN) waters in like a plant and is kept: recording 2856 (rev 230),
+ * ticks 1404 and 2330, plays farming_watering, takes one charge, sends the seeds line, gives 1 Construction
+ * experience and no Farming, and leaves the pumpkin in the inventory (Wiki: Pumpkin (Construction)).
  */
 const WATERING_ANIMATION = Ids.seq("farming_watering");
 const WATERING_GRAPHIC = Ids.spotanim("farming_wateringcan_water_spotanim");
@@ -36,13 +40,16 @@ const WATERING_SOUND = 2446;
 const NO_WATER = "You need a watering can with water in order to plant garden plants.";
 const NO_FARMING_EXPERIENCE = new Set(["GRASSLAND_HABITAT", "FOREST_HABITAT", "DESERT_HABITAT"]);
 
+const PUMPKIN = "PUMPKIN";
+const PUMPKIN_PLANTED = "You take some seeds from the pumpkin and plant it in the ground. It grows fast and the produce is sweet!";
+
 const BAGGED_PLANTS = new Set([...CacheDefinitions.getObjNames()]
   .filter(([, name]) => name.startsWith("poh_sapling_"))
   .map(([id]) => id));
 
-/** A piece planted from a bagged plant, which waters it in. */
+/** A piece planted from a bagged plant or the magical pumpkin, which waters it in. */
 function isGardenPlant(buildable) {
-  return buildable.materials.some(material => BAGGED_PLANTS.has(material.itemId));
+  return buildable.key === PUMPKIN || buildable.materials.some(material => BAGGED_PLANTS.has(material.itemId));
 }
 
 /** A build that needs a watering can with water, and takes a charge from it. */
@@ -79,8 +86,9 @@ function animate(player, buildable) {
 /** On completion: a charge of water goes, and a plant gives its experience in Farming as well. */
 function complete(player, buildable) {
   if (needsWater(buildable)) water(player, false);
+  if (buildable.key === PUMPKIN) return player.sendMessage(PUMPKIN_PLANTED);
   // The natural teleports' Farming experience is in furniture.json; the other themes give none.
   if (isGardenPlant(buildable) && !NO_FARMING_EXPERIENCE.has(buildable.key)) player.getSkillManager().addExperiences(Skill.FARMING, buildable.experience);
 }
 
-module.exports = { isGardenPlant, needsWater, needsOnlyWater, refusal, animate, complete, NO_WATER };
+module.exports = { isGardenPlant, needsWater, needsOnlyWater, refusal, animate, complete, NO_WATER, PUMPKIN_PLANTED };

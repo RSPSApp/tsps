@@ -60,6 +60,9 @@ export class NPCOptionPacketListener {
     };
     PluginManager.emitNpcRoute(routeEvent);
     player.getMovementQueue().walkToEntity(npc, () => {
+      // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
+      // the option, as clickDropReason refuses the click itself.
+      if (player.busy()) return;
       player.setPositionToFace(npc.getLocation());
 
       const definition = npc.getCurrentDefinition(player);
@@ -234,7 +237,11 @@ export class NPCOptionPacketListener {
       if (approached) return false;
       player.getMovementQueue().walkToEntity(
         npc,
-        () => NPCOptionPacketListener.castSpellOnScriptedNpc(player, index, npc, spell, true),
+        () => {
+          // As for an option: a trade, a teleport or a death on the way ends the cast.
+          if (player.busy()) return;
+          NPCOptionPacketListener.castSpellOnScriptedNpc(player, index, npc, spell, true);
+        },
         10,
         !needsLineOfSight,
         false,

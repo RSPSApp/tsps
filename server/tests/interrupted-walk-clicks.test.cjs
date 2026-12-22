@@ -1,7 +1,8 @@
-// Run after `yarn build`: node --test tests/use-on-object-interrupted.test.cjs
-// An item or a spell used on an object is queued behind the walk to it. If a trade opens or the
-// player dies on the way, the use must not run. Native input: real Players in the World, their
-// ClientConnection and the packets the client sends, advanced with World.process().
+// Run after `yarn build`: node --test tests/interrupted-walk-clicks.test.cjs
+// An item or a spell used on an object or an NPC, and an NPC's own option, are queued behind the
+// walk there. If a trade opens or the player dies on the way, the click must not run. Native input:
+// real Players in the World, their ClientConnection and the packets the client sends, advanced with
+// World.process().
 const previousBots = process.env.DISABLE_PLAYER_BOTS;
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -18,7 +19,9 @@ const EARTH_RUINS = { objectId: 34816, x: 3305, y: 3473 };
 const EARTH_ALTAR = [2657, 4830];
 const EARTH_OBELISK = { objectId: 2150, x: 3086, y: 9932 };
 const WILDERNESS_ALTAR = { objectId: 411, x: 2947, y: 3820 };
+const NPC_TILE = { x: 3306, y: 3454 };
 const TRADE_SCREEN = 335;
+const BANK_SCREEN = 12;
 const TRADE_OPEN = 2;
 let core, nextName = 0;
 
@@ -27,7 +30,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
   core = PM.getCoreApi();
   core.RegionManager.init();
-  for (const { x, y } of [EARTH_RUINS, EARTH_OBELISK, WILDERNESS_ALTAR]) core.RegionManager.loadMapFiles(x, y);
+  for (const { x, y } of [EARTH_RUINS, EARTH_OBELISK, WILDERNESS_ALTAR, NPC_TILE]) core.RegionManager.loadMapFiles(x, y);
   core.RegionManager.loadMapFiles(...EARTH_ALTAR);
   PM.emitServerStartup({});
 });
@@ -42,7 +45,7 @@ after(() => {
 function actor(t, x, y, items = [], hitpoints = 99) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
-  player.setUsername(`useon${++nextName}`);
+  player.setUsername(`walkclick${++nextName}`);
   player.setAttribute("bot-skip-persistence", true);
   assert.equal(core.World.getPlayers().add(player), true);
   for (const skill of [core.Skill.MAGIC, core.Skill.HITPOINTS]) {
@@ -92,7 +95,7 @@ const orbKit = () => [
   [core.ItemIdentifiers.UNPOWERED_ORB, 1], [core.ItemIdentifiers.COSMIC_RUNE, 3], [core.ItemIdentifiers.EARTH_RUNE, 30],
 ];
 
-/** Alice asks Bob to trade, clicks the object, and Bob accepts while Alice is still walking. */
+/** Alice asks Bob to trade, makes her click, and Bob accepts while Alice is still walking. */
 async function tradeOpensOnTheWay(alice, bob, click) {
   await send(alice, { type: "player_option", index: bob.player.getIndex(), option: 2 });
   ticks();
@@ -101,7 +104,7 @@ async function tradeOpensOnTheWay(alice, bob, click) {
   await send(bob, { type: "player_option", index: alice.player.getIndex(), option: 2 });
   ticks();
   assert.equal(alice.player.getTrading().getState(), TRADE_OPEN, "the trade opened");
-  assert.equal(alice.player.getMovementQueue().isMovings(), true, "Alice has not reached the object yet");
+  assert.equal(alice.player.getMovementQueue().isMovings(), true, "Alice has not arrived yet");
 }
 
 function assertStillTrading(...players) {
@@ -111,13 +114,13 @@ function assertStillTrading(...players) {
   }
 }
 
-/** A hit that kills the player on the next tick, before a click made now is answered. */
-function lethalHit(t, { player }) {
+/** A hit that kills the player in `delay` ticks: by default the next, before a click made now is answered. */
+function lethalHit(t, { player }, delay = 1) {
   const npc = core.NPC.create(core.NpcIdentifiers.GOBLIN, player.getLocation().clone().add(3, 0));
   assert.equal(core.World.getNpcs().add(npc), true);
   t.after(() => { if (npc.isRegistered()) core.World.getNpcs().removes(npc); });
   core.CombatFactory.addPendingHit(new core.PendingHit(npc, player, core.CombatFactory.MELEE_COMBAT, {
-    delay: 1, damage: 50, rollAccuracy: false,
+    delay, damage: 50, rollAccuracy: false,
   }));
 }
 
@@ -183,4 +186,146 @@ test("a player killed on the tick an item on an object resolves does not use it"
   assert.equal(alice.player.getHitpoints(), 0);
   assert.equal(held(alice, bones), 1);
   assert.equal(prayerXp(), before);
+});
+
+/** An NPC standing seven tiles south of where the NPC tests' players start. */
+function npcAt(t, npcId, { x, y } = NPC_TILE) {
+  const npc = core.NPC.create(npcId, new core.Location(x, y, 0));
+  assert.equal(core.World.getNpcs().add(npc), true);
+  t.after(() => { if (npc.isRegistered()) core.World.getNpcs().removes(npc); });
+  return npc;
+}
+
+function npcOption({ player }, npc, name) {
+  const option = npc.getCurrentDefinition(player).getActions().findIndex((action) => action?.toLowerCase() === name);
+  assert.notEqual(option, -1, `the NPC has a ${name} option`);
+  return { type: "npc_option", index: npc.getIndex(), clickType: option + 1 };
+}
+
+function itemOnNpc({ player }, npc, itemId) {
+  const slot = player.getInventory().getItems().findIndex((item) => item?.getId() === itemId);
+  return { type: "item_on_npc", widgetId: core.Inventory.INTERFACE_ID, targetIndex: npc.getIndex(), itemId, slot };
+}
+
+/** The chat messages the player is sent from now on. */
+function messages(t, { player }) {
+  const sent = [];
+  const sender = player.getPacketSender();
+  const send = sender.sendMessage.bind(sender);
+  t.mock.method(sender, "sendMessage", (message, ...rest) => { sent.push(message); return send(message, ...rest); });
+  return sent;
+}
+
+const talking = ({ player }) => player.getDialogueManager().isActive();
+const SHEEP = () => core.NpcIdentifiers.SHEEP_5;
+const BANKER = () => core.NpcIdentifiers.BANKER;
+const OAK_NOTE = () => core.ItemDefinition.forId(core.ItemIdentifiers.OAK_LOGS).getNoteId();
+const noteKit = () => [[OAK_NOTE(), 5], [core.ItemIdentifiers.COINS, 100]];
+
+test("an NPC's options still work after a walk", async (t) => {
+  const banker = npcAt(t, BANKER());
+  const talker = actor(t, 3306, 3461);
+  ticks();
+  await send(talker, npcOption(talker, banker, "talk-to"));
+  ticks(8);
+  assert.equal(talking(talker), true, "the banker talks");
+
+  const customer = actor(t, 3306, 3461);
+  ticks();
+  await send(customer, npcOption(customer, banker, "bank"));
+  ticks(8);
+  assert.equal(customer.player.getInterfaceId(), BANK_SCREEN);
+});
+
+test("a trade opened on the way to a banker drops Talk-to", async (t) => {
+  const banker = npcAt(t, BANKER());
+  const alice = actor(t, 3306, 3461);
+  const bob = actor(t, 3307, 3461);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, npcOption(alice, banker, "talk-to"));
+  ticks(8);
+  assert.equal(talking(alice), false, "no conversation opened over the trade");
+  assertStillTrading(alice, bob);
+});
+
+test("a trade opened on the way to a banker is not closed by the bank", async (t) => {
+  const banker = npcAt(t, BANKER());
+  const alice = actor(t, 3306, 3461);
+  const bob = actor(t, 3307, 3461);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, npcOption(alice, banker, "bank"));
+  ticks(8);
+  assertStillTrading(alice, bob);
+});
+
+test("a player killed on the tick they reach a banker opens nothing", async (t) => {
+  const banker = npcAt(t, BANKER());
+  for (const option of ["talk-to", "bank"]) {
+    const alice = actor(t, 3306, 3458, [], 10);
+    ticks();
+    lethalHit(t, alice, 2);
+    await send(alice, npcOption(alice, banker, option));
+    ticks(2);
+    assert.equal(alice.player.getHitpoints(), 0);
+    assert.deepEqual(at(alice), [3306, 3456], "the player reached the banker");
+    assert.equal(talking(alice), false, option);
+    assert.notEqual(alice.player.getInterfaceId(), BANK_SCREEN, option);
+  }
+});
+
+test("a banknote used on Phials after a walk opens the exchange, unless a trade opened on the way", async (t) => {
+  const phials = npcAt(t, core.NpcIdentifiers.PHIALS);
+  const customer = actor(t, 3306, 3461, noteKit());
+  ticks();
+  await send(customer, itemOnNpc(customer, phials, OAK_NOTE()));
+  ticks(10);
+  assert.equal(talking(customer), true, "the exchange menu opened");
+
+  const alice = actor(t, 3306, 3461, noteKit());
+  const bob = actor(t, 3307, 3461);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, itemOnNpc(alice, phials, OAK_NOTE()));
+  ticks(10);
+  assert.equal(talking(alice), false, "no menu opened over the trade");
+  assertStillTrading(alice, bob);
+});
+
+test("shears used on a sheep after a walk give wool, unless a trade opened on the way", async (t) => {
+  const { SHEARS, WOOL } = core.ItemIdentifiers;
+  const shearer = actor(t, 3306, 3461, [[SHEARS, 1]]);
+  ticks();
+  await send(shearer, itemOnNpc(shearer, npcAt(t, SHEEP()), SHEARS));
+  ticks(14);
+  assert.equal(held(shearer, WOOL), 1);
+
+  const alice = actor(t, 3306, 3461, [[SHEARS, 1]]);
+  const bob = actor(t, 3307, 3461);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, itemOnNpc(alice, npcAt(t, SHEEP()), SHEARS));
+  ticks(14);
+  assert.equal(held(alice, WOOL), 0, "no wool arrived behind the trade screen");
+  assertStillTrading(alice, bob);
+});
+
+test("a spell cast on an NPC from out of range resolves after the walk, unless a trade opened on the way", async (t) => {
+  const refusal = "You can't attack this npc.";
+  const spell = core.CacheDefinitions.getSpellByName("Wind Strike");
+  const hans = npcAt(t, core.NpcIdentifiers.HANS, { x: 3316, y: 3463 });
+  const cast = { type: "spell_on_npc", targetIndex: hans.getIndex(), spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId };
+  const kit = [[core.ItemIdentifiers.AIR_RUNE, 10], [core.ItemIdentifiers.MIND_RUNE, 10]];
+  const caster = actor(t, 3300, 3463, kit);
+  const answers = messages(t, caster);
+  ticks();
+  await send(caster, cast);
+  ticks(13);
+  assert.ok(answers.includes(refusal), "the cast reached Hans");
+
+  const alice = actor(t, 3300, 3463, kit);
+  const bob = actor(t, 3300, 3464);
+  const interrupted = messages(t, alice);
+  ticks();
+  await tradeOpensOnTheWay(alice, bob, cast);
+  ticks(13);
+  assert.equal(interrupted.includes(refusal), false, "the cast did not run behind the trade screen");
+  assertStillTrading(alice, bob);
 });

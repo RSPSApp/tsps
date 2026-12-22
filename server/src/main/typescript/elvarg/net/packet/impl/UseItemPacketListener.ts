@@ -192,6 +192,8 @@ export class UseItemPacketListener {
     PluginManager.emitNpcRoute(routeEvent);
     // Item use can target an NPC occupying the player's tile; route geometry governs approach.
     player.getMovementQueue().walkToEntity(target, () => {
+      // As for an object: a trade, a teleport or a death on the way ends the use.
+      if (player.busy()) return;
       // Inventory rearrangement and NPC removal can happen while walking to the target.
       if (player.getInventory().getItems()[slot] !== item || item.getId() !== itemId ||
           item.getAmount() <= 0 || World.getNpcs().get(targetIndex) !== target || !target.canBeObservedBy(player)) return;

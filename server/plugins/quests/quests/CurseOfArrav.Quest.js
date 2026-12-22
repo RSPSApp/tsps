@@ -421,10 +421,13 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   function sendLeverVarbits(player) {
     const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_LEVER_NORTH, hasBit(player, BIT_LEVER_NORTH_PULLED) ? 2 : 0);
-    sender.sendVarbit(VARBIT_LEVER_SOUTH, hasBit(player, BIT_LEVER_SOUTH_PULLED) ? 2 : 0);
-    // Every finished account in the rev 241-243 recordings logs in with 11483 = 1 (143 of 143), pulled here or not.
-    sender.sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, hasBit(player, BIT_FLOOR_PUZZLE_DISABLED) || quest.isComplete(player) ? 1 : 0);
+    // Rev 241-243 recordings: 143 of the 158 accounts that log in finished (coa = 60) get 11481 = 2, 11482 = 2 and
+    // 11483 = 1 at tick 0, pulled here or not; the other 15 (rev 242, no coa_message_read either) look like
+    // stage-set accounts and get none of them.
+    const finished = quest.isComplete(player);
+    sender.sendVarbit(VARBIT_LEVER_NORTH, hasBit(player, BIT_LEVER_NORTH_PULLED) || finished ? 2 : 0);
+    sender.sendVarbit(VARBIT_LEVER_SOUTH, hasBit(player, BIT_LEVER_SOUTH_PULLED) || finished ? 2 : 0);
+    sender.sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, hasBit(player, BIT_FLOOR_PUZZLE_DISABLED) || finished ? 1 : 0);
   }
 
   // ==========================================================================

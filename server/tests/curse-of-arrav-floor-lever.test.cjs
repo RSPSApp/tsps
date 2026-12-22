@@ -128,3 +128,21 @@ test("a finished quest logs in with the floor puzzle disabled, pulled or not; an
   PM.emitPlayerLogin({ player: underway.p, username: underway.p.getUsername() });
   assert.equal(underway.p.getPacketSender().getVarbit(VARBIT), 0);
 });
+
+// Rev 241-243 recordings: 11481 and 11482 are 2 at login for the same finished accounts, pulled or not.
+for (const [name, varbit] of [["north", 11481], ["south", 11482]]) {
+  test(`a finished quest logs in with the ${name} mastaba lever at 2 without a pull; an unfinished one keeps 0`, async (t) => {
+    const quest = QuestRuntime.getRegisteredQuests().find((entry) => entry.key === "curse_of_arrav");
+    const at = new core.Location(3863, 4718, 0);
+    const done = actor(t, at);
+    quest.setStage(done.p, quest.completionValue);
+    assert.equal(done.p.getAttribute("quest.curse_of_arrav.bits") ?? 0, 0, "control: never pulled");
+    done.p.getPacketSender().sendVarbit(varbit, 0);
+    PM.emitPlayerLogin({ player: done.p, username: done.p.getUsername() });
+    assert.equal(done.p.getPacketSender().getVarbit(varbit), 2);
+    const underway = actor(t, at);
+    underway.p.getPacketSender().sendVarbit(varbit, 0);
+    PM.emitPlayerLogin({ player: underway.p, username: underway.p.getUsername() });
+    assert.equal(underway.p.getPacketSender().getVarbit(varbit), 0);
+  });
+}

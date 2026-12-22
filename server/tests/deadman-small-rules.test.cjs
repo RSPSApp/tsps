@@ -73,7 +73,7 @@ test("no food off the floor within 15 ticks of being hit, and no wild yews, magi
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
   const pick = (ticks, groundItemId) => {
-    p.getCombat().ticksSinceAttacked = () => ticks;
+    p.getCombat().ticksSinceAttackedByPlayer = () => ticks;
     const event = { player: p, groundItem: { getItem: () => ({ getId: () => 0 }) }, groundItemId, clickType: 3, location: { x: 3200, y: 3200, z: 0 }, handled: false };
     PM.emitGroundItemPickup(event);
     return sent.splice(0).includes("You can't pick that up so soon after combat.");
@@ -89,7 +89,13 @@ test("no food off the floor within 15 ticks of being hit, and no wild yews, magi
   };
   p.setLocation(new core.Location(3220, 3220, 0));
   for (const name of ["Yew tree", "Magic tree", "Flax"]) assert.equal(click(id(name)), true, name);
-  for (const patch of [8388, 8389, 8390, 8391]) assert.equal(click(patch), false, `tree patch ${patch}`);
+  const Patches = require("../plugins/skills/farming/Patches.Farming");
+  const patch = require("../plugins/skills/farming/Data.Farming").CACHE.patches.find((entry) => entry.id === 8390);
+  p.setLocation(new core.Location(patch.x, patch.y, patch.z));
+  assert.ok(Patches.findPatch(8390, patch));
+  const grown = { player: p, objectId: 8390, clickType: 1, handled: false, location: { x: patch.x, y: patch.y, z: patch.z }, definition: { getName: () => "Yew tree", getInteractions: () => ["Chop down"] }, object: { getId: () => 8390, getLocation: () => new core.Location(patch.x, patch.y, patch.z) } };
+  PM.emitObjectInteraction(grown);
+  assert.ok(!sent.splice(0).includes("That isn't available on this world."), "grown yew");
   p.setLocation(new core.Location(3100, 3500, 0));
   assert.equal(click(id("Yew tree")), false);
 });

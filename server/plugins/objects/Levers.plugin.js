@@ -227,14 +227,21 @@ function pull(player, object, lever, destination, onLanding = () => landed(playe
   if (!core.MapObjects.exists(object)) return;
   const to = new core.Location(destination.to[0], destination.to[1], destination.to[2] ?? 0);
   if (!core.TeleportHandler.checkReqs(player, to, Infinity)) return;
-  ObstacleRunner.run({ player, object }, pullSteps(lever, destination, onLanding, options), {
+  // A pull is a teleport: content may delay or refuse it (`teleport:confirm`, as TeleportHandler.confirm asks).
+  const request = {
+    player, handled: false, refused: () => {},
+    recheck: () => core.MapObjects.exists(object) && core.TeleportHandler.checkReqs(player, to, Infinity),
+    proceed: () => ObstacleRunner.run({ player, object }, pullSteps(lever, destination, onLanding, options), {
     // A pull cut short (death) or landed at once (logout, shutdown) never reaches the landing step's busy 0 and release.
     onFinish: (completed) => {
       if (completed && !player.isTeleportingReturn?.()) return;
       player.getPacketSender().sendVarbit(ids.busy, 0);
       release(player);
     },
-  });
+  }),
+  };
+  api.emitCustomEvent("teleport:confirm", request);
+  if (!request.handled) request.proceed();
 }
 
 function skipsWarning(player) {

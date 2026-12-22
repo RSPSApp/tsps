@@ -31,18 +31,31 @@ module.exports = function attach(api) {
     request.usable = !Safezones.zoneAt(request.player.getLocation());
     if (!request.usable) request.message = "You can't put items in the looting bag in a guarded area.";
   });
-  api.onGroundItemPickup((event) => {
-    const { player } = event;
-    if (event.handled || !Common.participant(player) || player.getCombat().ticksSinceAttacked() >= PICKUP_BLOCK_TICKS) return;
-    const ops = api.core.CacheDefinitions.getItem(event.groundItemId).inventoryActions ?? [];
-    if (!ops.includes("Eat") && !ops.includes("Drink")) return;
+  // Player combat only (recordings 241/911423 pick food up straight after a monster's hit), hitting or being hit,
+  // and not in multi-combat ("Multi-combat zones are unaffected", update of 1 October 2025).
+  const noPickup = (player, itemId) => {
+    if (!Common.participant(player) || api.core.AreaManager.inMulti(player)) return false;
+    const combat = player.getCombat();
+    if (Math.min(combat.ticksSinceAttackedByPlayer(), combat.ticksSinceSwingAtPlayer()) >= PICKUP_BLOCK_TICKS) return false;
+    const ops = api.core.CacheDefinitions.getItem(itemId).inventoryActions ?? [];
+    if (!ops.includes("Eat") && !ops.includes("Drink")) return false;
     player.sendMessage("You can't pick that up so soon after combat.");
-    event.handled = true;
+    return true;
+  };
+  api.onGroundItemPickup((event) => {
+    if (!event.handled && noPickup(event.player, event.groundItemId)) event.handled = true;
+  });
+  api.onCustomEvent("magic:can-telekinetic-grab", (request) => {
+    if (request.allow !== false && noPickup(request.player, request.groundItem.getItem().getId())) request.allow = false;
   });
   api.onBeforeObjectInteraction((event) => {
     const { player } = event;
     if (event.handled || !Common.participant(player) || !Safezones.zoneAt(player.getLocation())) return;
-    if (!WILD_RESOURCES.has(api.core.ObjectDefinition.forId(event.objectId)?.getName?.())) return;
+    // The loc this player sees names it (most are multi-locs); a player-grown tree stands on a farming patch.
+    const definition = event.definition ?? api.core.ObjectDefinition.forPlayer(event.objectId, player);
+    if (!WILD_RESOURCES.has(definition?.getName?.()) ) return;
+    // Required here: the Farming units need the core api their plugin hands them on load.
+    if (require("../../skills/farming/Patches.Farming").findPatch(event.objectId, event.location)) return;
     player.sendMessage("That isn't available on this world.");
     event.handled = true;
   });

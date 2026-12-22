@@ -17,7 +17,8 @@
  * which carries `proceed`, `recheck` and `refused`) is held the same way and goes ahead on the resume (Wiki: "Skulled
  * players will not be able to teleport instantly ... they will receive the 7 second timer interface"). The 11 ticks and
  * the -1 are ours for Deadman (the recording's 2 is not a Deadman value). Unskulled, a teleport
- * within those 11 ticks of being hit answers "You must be out of combat for another X seconds to teleport." Not built:
+ * within those 11 ticks of being hit answers "You must be out of combat for another X seconds to teleport." (rsprox 241/911426
+ * ticks 2000, 2500). Not built:
  * the portal and minecart variants (no recording).
  */
 const PROFILE = "deadman";

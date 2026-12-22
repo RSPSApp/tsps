@@ -137,6 +137,42 @@ test('Dragon Slayer deposits Oracle offerings individually and repairs ship only
   assert.equal(p.configs.get(176),6);assert.deepEqual([1835,1836,1837].map(id=>p.varbits.get(id)),[1,1,1]);
 });
 
+test('Lady Lumbridge repairs play one wood sound per plank and show the recorded box two ticks later', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 3);
+  const repair = () => h.clicks.get(25036)({ player: p });
+  const sounds = () => p.log.filter(row => row[0] === 'sendSoundEffect');
+  const boxes = () => p.log.filter(row => row[0] === 'text' && row[1] === ((229 << 16) | 3)).map(row => row[2]);
+  const lines = [
+    'You nail a plank over the hole, but you still need more planks to<br>close the hole completely.',
+    'You nail a plank over the hole, but you still need one more plank to<br>close the hole completely.',
+    'You nail a final plank over the hole. You have successfully patched<br>the hole in the ship.',
+  ];
+  p.items.set(I.PLANK, 3);
+  p.items.set(I.STEEL_NAILS, 90);
+  repair();
+  assert.deepEqual(sounds(), [], 'no hammer');
+  p.items.set(I.HAMMER, 1);
+  for (const [i, line] of lines.entries()) {
+    repair();
+    assert.equal(p.animations.at(-1), 3676);
+    assert.deepEqual(sounds().slice(i), [['sendSoundEffect', 938, 1, 0]]);
+    h.tick(1);
+    repair();
+    assert.equal(boxes().length, i);
+    h.tick(1);
+    assert.equal(sounds().length, i + 1, 'a retry cannot play another sound');
+    assert.equal(boxes()[i], line);
+    assert.equal(p.items.get(I.PLANK), 2 - i);
+    assert.equal(p.items.get(I.STEEL_NAILS), (2 - i) * 30);
+    p.manager.advance();
+  }
+  repair();
+  assert.equal(sounds().length, 3);
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendTypedMessage').map(row => row[2]),
+    lines.map(line => line.replace('<br>', ' ')));
+});
+
 test('Dragon Slayer sails through the private fire and crash sequence, then collects the head before returning to Oziach', () => {
   const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,8);p.moveTo(new core.Location(3048,3207,1));
   const faces=[];p.setPositionToFace=at=>faces.push([at.getX(),at.getY()]);
@@ -399,12 +435,53 @@ test('legacy completed Dragon Slayer saves finish Oziach congratulations without
 });
 
 
-test('Wormbrain cannot take10000coins when a full backpack cannot receive the map', () => {
-  const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,2);p.full=true;p.items.set(I.COINS,10001);
-  const action=h.action(p,N.WORMBRAIN,'I8YYjs');assert.equal(p.items.get(I.COINS),10001);assert.equal(p.items.get(I.MAP_PART_2),undefined);assert.equal(action.end,true);
-  p.full=false;h.action(p,N.WORMBRAIN,'I8YYjs');assert.equal(p.items.get(I.COINS),1);assert.equal(p.items.get(I.MAP_PART_2),1);
+test('Wormbrain trades the map piece at the item box and thanks the player after Continue', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  p.attrs.set('dragon-slayer:instructions', 0);
+  p.items.set(I.COINS, 10001);
+  h.talk(p, N.WORMBRAIN);
+  for (const option of [
+    "I believe you've got a piece of map that I need.",
+    "I suppose I could pay you for the map piece...",
+    "Alright then, 10,000 it is.",
+  ]) {
+    h.continueUntil(p, () => p.prompt);
+    h.choose(p, option);
+  }
+  assert.match(p.text, /10,000 coins it is/);
+  assert.equal(p.items.get(I.COINS), 10001);
+  p.log.length = 0;
+  p.manager.advance();
+  const receipt = 'You buy the map piece from Wormbrain.';
+  assert.equal(p.text, receipt);
+  assert.equal(p.items.get(I.COINS), 1);
+  assert.equal(p.items.get(I.MAP_PART_2), 1);
+  assert.ok(!p.messages.includes(receipt));
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendTypedMessage'),
+    [['sendTypedMessage', core.ChatType.MESBOX, receipt]]);
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendItemOnInterfaces'),
+    [['sendItemOnInterfaces', (193 << 16) | 1, I.MAP_PART_2, 400]]);
+  p.manager.advance();
+  assert.match(p.text, /Fank you very much/);
+  assert.equal(p.items.get(I.COINS), 1);
+  assert.equal(p.items.get(I.MAP_PART_2), 1);
 });
 
+test('Wormbrain only shows a receipt when payment and delivery succeed', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  for (const [coins, full, owned] of [[10001, true, false], [9999, false, false], [20000, false, true]]) {
+    p.full = full;
+    p.items.set(I.COINS, coins);
+    if (owned) p.items.set(I.MAP_PART_2, 1);
+    const action = h.action(p, N.WORMBRAIN, 'I8YYjs');
+    assert.equal(action.end, true);
+    assert.equal(action.box, undefined);
+    assert.equal(p.items.get(I.COINS), coins);
+    assert.equal(p.items.get(I.MAP_PART_2), owned ? 1 : undefined);
+  }
+});
 
 test('Dragon Slayer replays captured camera commands in order, with dialogue-triggered pans and timed fire shots', () => {
   const h = harness('DragonSlayer'), p = player();
@@ -636,4 +713,45 @@ test('A door walk does not hold the quest action token, so a ship repair clicked
   toggleDoor(h, p, core.ObjectIdentifiers.RED_DOOR, door); assert.ok(p.forceMovement);
   h.clicks.get(25036)({ player: p });
   assert.ok(p.animations.includes(3676), 'the repair began while the door walk was under way');
+});
+
+test('Dragon Slayer assembles the map before Continue and shows the completed map once (rev 243 tick 19594)', () => {
+  const h = harness('DragonSlayer');
+  const parts = [I.MAP_PART, I.MAP_PART_2, I.MAP_PART_3];
+  const line = 'You put the three pieces together and assemble a map<br>that shows the route through the reefs to Crandor.';
+  for (const usedItemId of parts) for (const usedWithItemId of parts) {
+    if (usedItemId === usedWithItemId) continue;
+    const p = player();
+    for (const id of parts) p.items.set(id, 1);
+    const event = { player: p, usedItemId, usedWithItemId, handled: false };
+    h.hooks.onItemOnItem[0](event);
+    assert.equal(event.handled, true);
+    assert.deepEqual(parts.map(id => p.items.get(id)), [0, 0, 0]);
+    assert.equal(p.items.get(I.CRANDOR_MAP), 1);
+    assert.deepEqual(p.messages, []);
+    assert.deepEqual(p.log.filter(row => row[0] === 'sendTypedMessage'),
+      [['sendTypedMessage', core.ChatType.MESBOX, line.replace('<br>', ' ')]]);
+    assert.deepEqual(p.log.filter(row => row[0] === 'sendItemOnInterfaces'),
+      [['sendItemOnInterfaces', (193 << 16) | 1, I.CRANDOR_MAP, 400]]);
+    assert.equal(p.text, line);
+    assert.ok(p.manager.getCurrent());
+    p.manager.advance();
+    assert.ok(!p.manager.getCurrent());
+    assert.equal(p.items.get(I.CRANDOR_MAP), 1);
+  }
+});
+
+test('Dragon Slayer leaves two map pieces intact and ignores self-use', () => {
+  const h = harness('DragonSlayer'), p = player();
+  p.items.set(I.MAP_PART, 1);
+  p.items.set(I.MAP_PART_2, 1);
+  const event = { player: p, usedItemId: I.MAP_PART, usedWithItemId: I.MAP_PART, handled: false };
+  h.hooks.onItemOnItem[0](event);
+  assert.equal(event.handled, false);
+  event.usedWithItemId = I.MAP_PART_2;
+  h.hooks.onItemOnItem[0](event);
+  assert.equal(event.handled, true);
+  assert.deepEqual(p.messages, ['You still need one more piece of map.']);
+  assert.deepEqual([...p.items], [[I.MAP_PART, 1], [I.MAP_PART_2, 1]]);
+  assert.ok(!p.manager.getCurrent());
 });

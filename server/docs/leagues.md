@@ -561,6 +561,9 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   seventh, a random skilling one at the fourth and sixth (data `slotRewards`), on the task award
   that opens it, once; a character already past a slot gets it at login. Random ones come from
   those not mastered, and one already owned gains the duplicate XP.
+- **Choosing the Slayer task:** from the sixth fragment slot a master offers every task he could
+  give, to pick from, the last one included (Wiki /Shattered_Relics_League, Tiers); he rolls the
+  count. The menu is Culling Spree's (ours; no recording).
 - **Fragment XP:** each equipped fragment gains 1 XP for any XP gained in an unlocked skill, at
   most once every 4 ticks (Wiki), through the core `onExperienceGained` hook. Levels 2 and 3 come
   at 2,000 and 8,000 XP (script 5789), where a fragment stops. A set's tier counts the equipped

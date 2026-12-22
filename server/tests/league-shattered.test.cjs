@@ -957,3 +957,13 @@ test("a task's award pays its tier's renown, read from its points", () => {
     worldLeague = 3;
   }
 });
+
+test("from the sixth slot the Slayer task is the player's choice (Wiki, Tiers)", () => {
+  const player = settled("slayer-choice");
+  const offer = () => emit("slayer:task-offer", { player, choices: 0, amount: null, boss: false });
+  points(player, 3000);
+  assert.equal(offer().choices, 0, "five slots");
+  points(player, 4500);
+  assert.ok(offer().choices > 100, "every task");
+  assert.equal(offer().amount, "master");
+});

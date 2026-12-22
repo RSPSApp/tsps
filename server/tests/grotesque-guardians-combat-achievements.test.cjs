@@ -36,7 +36,7 @@ const SPEED = [TRIALIST, CHASER, RUNNER];
 const ALL = [...SPECIALS, PERFECT, PERFECT_II, ...SPEED, TEN, TWENTY];
 const LOST = "You have failed <col=0cc919>";
 
-let core, duskFell;
+let core, duskFell, duskLoot = 0;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   new NpcDefinitionLoader().load();
@@ -47,6 +47,7 @@ before(async () => {
   const api = PM.createApi("GuardiansTest");
   // On task for the roof's door; the Slayer assignment is not what is tested.
   api.onCustomEvent("slayer:on-task", (request) => { request.onTask = true; });
+  api.onCustomEvent("npc-drops:roll-table", ({ npc }) => { if (Common.isDusk(npc)) duskLoot++; });
   api.onNpcDeathAnimation(({ npc }) => { if (Common.isDusk(npc)) duskFell = core.World.getProcessCycle(); });
 });
 after(() => PM.emitServerShutdown({}));
@@ -225,7 +226,6 @@ function kill(f, { take = [], hit = hasLanded(f), duration = null, last = null, 
   const landed = (special) => !take.includes(special) || hit(special);
   until(f, take, () => fight.prisons > 0 && !fight.prison && landed("prison"));
   until(f, take, () => landed("secondPrison"));
-  // Struck last just before the hammer: damage longer ago than Combat remembers would leave the kill nobody's.
   if (duration !== null) until(f, take, () => core.World.getProcessCycle() === roof.startedAt + duration - 3);
   strike(f, dusk, dusk.getHitpoints() - 1);
   tick(f);
@@ -352,15 +352,26 @@ test("leaving the roof while Dusk dies: the kill is still theirs, and so are its
   assert.deepEqual(done(f), [...SPECIALS, PERFECT, ...SPEED]);
 });
 
-test("a hammer so long after the last hit that the kill is nobody's tells and keeps no time", (t) => {
+test("Dusk left at 0 hitpoints for over a minute: the hammer is the kill, told and counted once, and the statues return", (t) => {
   const f = fixture(t);
   goUp(f);
-  let roof;
-  assert.throws(() => kill(f, { last: () => { roof = f.roof; for (let i = 0; i < 110; i++) { step(f, []); tick(f); } } }), /the statues are back/);
-  assert.equal(roof.dusk.getHitpoints(), 0);
-  assert.equal(line(f, "kill count is:"), undefined);
-  assert.equal(line(f, "Fight duration:"), undefined);
-  assert.ok(!f.player.getAttribute(Common.BEST_ATTRIBUTE));
+  duskLoot = 0;
+  kill(f, { last: () => {
+    const { dusk } = f.roof;
+    strike(f, dusk, dusk.getHitpoints());
+    for (let i = 0; i < 110; i++) { step(f, []); tick(f); }
+    assert.equal(dusk.getHitpoints(), 0);
+    assert.ok(!dusk.isDyingFunction(), "he waits");
+  } });
+  tick(f, 12);
+  for (const text of ["Dusk cracks apart.", "Fight duration:", "kill count is:"]) {
+    assert.equal(f.lines.filter((entry) => entry.line.includes(text)).length, 1, text);
+  }
+  // The wait is part of the fight's time.
+  assert.equal(line(f, "Fight duration:").cycle, line(f, "Dusk cracks apart.").cycle + 1);
+  assert.equal(f.player.getAttribute(Common.KILLS_ATTRIBUTE), 1);
+  assert.equal(duskLoot, 1);
+  assert.deepEqual(done(f).filter((name) => SPECIALS.includes(name)), SPECIALS);
 });
 
 test("Dusk's prisons come as far apart as recorded: his first attack from 67-81 ticks after the first, 173-299 after the others", (t) => {

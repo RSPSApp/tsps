@@ -24,7 +24,7 @@ function snapshot({ player, save }) {
     ? [...save.getInventory(), ...save.getEquipment()].filter((item) => item?.getId() > 0).map((item) => [item.getId(), item.getAmount(), item.getMeta()])
     : stash.extra ?? [];
   const inventory = new Common.core.Inventory(player).setItems(itemsOf(stash.inventory));
-  const owed = fit(inventory, extra);
+  const owed = [...(save.attributes?.[Common.ATTRIBUTES.owed] ?? []), ...fit(inventory, extra)];
   save.setInventory(inventory.getCopiedItems());
   save.setEquipment(itemsOf(stash.equipment));
   const skills = save.getSkills();

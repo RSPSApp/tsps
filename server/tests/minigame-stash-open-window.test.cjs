@@ -293,6 +293,87 @@ test("Last Man Standing: a first death that leaves a grave gives everything back
   assert.deepEqual([f.player.getHitpoints(), skills.getCurrentLevel(STRENGTH)], [skills.getMaxLevel(h.core.Skill.HITPOINTS), 50]);
 });
 
+/** Waiting with a full inventory put aside and five whips come by, dead; `first` is a death before they have met Death. */
+async function dieWithMore(t, { first = false } = {}) {
+  const f = actor(t, LOBBY);
+  if (!first) h.PM.emitCustomEvent("gravestones:met-death", { player: f.player });
+  while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().adds(LOBSTER, 1);
+  await barrier(f);
+  h.ticks(f, 4);
+  for (let i = 0; i < 5; i++) f.player.getInventory().adds(WHIP, 1);
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 12 && stashed(f); i++) h.tick(f);
+  assert.ok(!stashed(f));
+  return f;
+}
+
+/** The three whips the death keeps, once each, on open ground within reach; the two others are in the grave. */
+function keptByThem(f, where) {
+  const ground = onFloor(f, WHIP);
+  assert.equal(ground.length, 3, `${where}: three on the floor`);
+  for (const item of ground) {
+    assert.ok(item.getPosition().equals(f.player.getLocation()), `${where}: by them`);
+    assert.equal(item.getPrivateArea() ?? null, null);
+  }
+  assert.equal(f.player.getInventory().getAmount(WHIP), 0);
+}
+
+const OWED = "last-man-standing:owed";
+
+test("Last Man Standing: what a later death keeps and doesn't fit lies where the player respawns, once", async (t) => {
+  const f = await dieWithMore(t);
+  assert.ok(f.player.getLocation().getY() < 3600, "respawned away from the lobby");
+  assert.equal(onFloor(f, WHIP).length, 0, "nothing in the waiting area");
+  h.tick(f);
+  keptByThem(f, "after the respawn");
+  login(f);
+  h.ticks(f, 4);
+  keptByThem(f, "nothing twice");
+});
+
+for (const end of ["logout", "crash"]) {
+  test(`Last Man Standing: a ${end} on the respawn's tick keeps them for the next login`, async (t) => {
+    const f = await dieWithMore(t);
+    if (end === "logout") f.player.onLogout();
+    const back = reload(t, f);
+    if (end === "logout") {
+      h.ticks(f, 3);
+      assert.equal(onFloor(f, WHIP).length, 0, "nothing is put down for a player who has left");
+    } else {
+      f.player.setAttribute(OWED, null); // the crash takes the running world with it
+    }
+    login(back);
+    h.tick(back);
+    keptByThem(back, end);
+    const again = reload(t, back);
+    login(again);
+    h.ticks(again, 3);
+    assert.equal(again.player.getAttribute(OWED) ?? null, null);
+    assert.equal(onFloor(again, WHIP).length + again.player.getInventory().getAmount(WHIP), 0, "given once");
+  });
+}
+
+test("Last Man Standing: after a first death they wait until the player is out of Death's Office", async (t) => {
+  const f = await dieWithMore(t, { first: true });
+  assert.ok(f.player.getPrivateArea(), "in Death's Office");
+  h.ticks(f, 5);
+  assert.equal(onFloor(f, WHIP).length, 0, "not on a floor that goes as they leave");
+  // Logged out there: the next login is in a new copy of the office, and they still wait.
+  const back = reload(t, f);
+  login(back);
+  h.ticks(back, 3);
+  assert.ok(back.player.getPrivateArea());
+  assert.equal(onFloor(back, WHIP).length, 0);
+  for (const each of [f, back]) {
+    each.player.moveTo(new h.core.Location(3222, 3218, 0));
+    h.ticks(each, 3);
+    assert.equal(each.player.getPrivateArea() ?? null, null);
+    keptByThem(each, "outside");
+    for (const item of onFloor(each, WHIP)) h.core.ItemOnGroundManager.deregister(item);
+  }
+});
+
 test("Last Man Standing: a death ends the divine potion put aside, and the antifire runs on", async (t) => {
   const Dragonfire = require("../plugins/combat/DragonfireProtection");
   const f = actor(t, LOBBY);
@@ -333,9 +414,11 @@ test("Last Man Standing: what doesn't fit after a logout from a game waits for t
   assert.equal(onFloor(fs[0], WHIP).length, 0);
   const back = reload(t, fs[0]);
   login(back);
+  h.tick(back);
   allOnce(back, "login");
   const again = reload(t, back);
   login(again);
+  h.tick(again);
   assert.equal(onFloor(again, WHIP).length + again.player.getInventory().getAmount(WHIP), 0, "given once");
 });
 
@@ -346,6 +429,7 @@ for (const place of ["waiting area", "game"]) {
     if (place === "game") startGame(fs);
     const back = reload(t, fs[0]);
     login(back);
+    h.tick(back);
     allOnce(back, place);
     const fits = reload(t, fs[1]);
     assert.deepEqual(carried(fits), WITH_COINS, "in the inventory when it fits, before any login code");

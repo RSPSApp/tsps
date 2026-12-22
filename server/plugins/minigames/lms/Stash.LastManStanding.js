@@ -150,7 +150,7 @@ function fit(container, entries) {
 
 /**
  * What the player came by while waiting, into their inventory. What doesn't fit goes on the floor by them, or at `at`
- * (outside, for a player still in the game's instance); with `later` (a logout) it is saved for their next login.
+ * (outside, for a player still in the game's instance); with `later` (a logout, a death) it is saved for `handOver`.
  */
 function giveExtra(player, entries, { at = null, later = false } = {}) {
   if (!entries?.length) return;
@@ -159,13 +159,30 @@ function giveExtra(player, entries, { at = null, later = false } = {}) {
   player.getInventory().refreshItems();
   if (left.length === 0) return;
   if (later) {
-    player.setAttribute(Common.ATTRIBUTES.owed, left);
+    player.setAttribute(Common.ATTRIBUTES.owed, [...(player.getAttribute(Common.ATTRIBUTES.owed) ?? []), ...left]);
     return;
   }
   const area = at ? null : player.getPrivateArea();
   for (const [id, amount, meta] of left) {
     ItemOnGroundManager.registerLocation(player, new Item(id, amount, meta ? { ...meta } : null), at ?? player.getLocation().clone(), area);
   }
+}
+
+/**
+ * Gives what is still owed (`giveExtra`'s `later`) from the next tick, once the player stands where it can lie: a
+ * respawn has moved them by then, and an instance (Death's Office) takes what lies in it along as they leave. Until
+ * then it stays in the saved attribute, so a logout or a crash leaves it for the next login.
+ */
+function handOver(player) {
+  if (!player.getAttribute(Common.ATTRIBUTES.owed)) return;
+  Common.every(() => {
+    const owed = player.getAttribute(Common.ATTRIBUTES.owed);
+    if (!owed || player.hasLeftWorld()) return false;
+    if (stashed(player) || player.getPrivateArea()) return true;
+    player.setAttribute(Common.ATTRIBUTES.owed, null);
+    giveExtra(player, owed);
+    return false;
+  });
 }
 
 /**
@@ -217,10 +234,7 @@ function login({ player }) {
     player.moveTo(new Common.core.Location(x, y, 0));
     giveBack(player);
   }
-  const owed = player.getAttribute(Common.ATTRIBUTES.owed);
-  if (!owed) return;
-  player.setAttribute(Common.ATTRIBUTES.owed, null);
-  giveExtra(player, owed);
+  handOver(player);
 }
 
 /** What the player carries and wears, as the stash holds items. */
@@ -243,13 +257,13 @@ function saveForGame(player) {
   clear(player);
 }
 
-/** Everything back. A waiting player also keeps what they carry now; what doesn't fit goes on the floor by them. */
-function giveBack(player) {
-  if (!stashed(player)?.waiting) return restore(player);
+/** Everything back. A waiting player also keeps what they carry now (`options`: giveExtra, for what doesn't fit). */
+function giveBack(player, options) {
+  if (!stashed(player)?.waiting) return restore(player, options);
   closeWindows(player);
   const own = carried(player);
   restore(player);
-  giveExtra(player, own);
+  giveExtra(player, own, options);
   return true;
 }
 
@@ -265,4 +279,4 @@ function attachStash(api) {
   api.onPlayerLogin(login);
 }
 
-module.exports = { attachStash, save, saveWaiting, saveForGame, restore, giveBack, stashed, clear, fit, COMBAT_SKILLS };
+module.exports = { attachStash, save, saveWaiting, saveForGame, restore, giveBack, handOver, stashed, clear, fit, COMBAT_SKILLS };

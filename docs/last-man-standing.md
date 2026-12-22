@@ -60,7 +60,8 @@ waiting area is refused with "Please use the door if you need to leave." (captur
 leaves some other way (a staff teleport, a death) gets them back at once. Poison runs on past the barrier
 (Wiki, 17 November 2021). Whatever a player comes by while waiting is theirs: it is returned with the rest,
 or left on the floor by them when it doesn't fit. A game holds it with the rest (`extra` in the stash), and what
-a logout or a save has no room for waits in `last-man-standing:owed` for the next login. A window open as the game starts is closed. Bots wait the same way,
+a logout or a save has no room for waits in `last-man-standing:owed` for the next login. After a death it waits
+there until the respawn has moved the player, and until they are out of Death's Office, whose floor goes as they leave. A window open as the game starts is closed. Bots wait the same way,
 standing still with no brain until their game starts (the PvP brain would wander to the Wilderness and re-gear an empty bot).
 
 ## Load-outs

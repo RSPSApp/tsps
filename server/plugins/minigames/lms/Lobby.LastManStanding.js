@@ -355,7 +355,9 @@ function died({ player }) {
   if (!stash || Match.gameOf(player)) return;
   // A death ends a divine potion (rsprox_transcripts/237/01148.txt), the one put aside too. An antifire runs on.
   if (stash.timers?.divine) player.setAttribute(Common.ATTRIBUTES.stash, { ...stash, timers: { ...stash.timers, divine: null } });
-  Stash.giveBack(player);
+  // The respawn moves the player after this, so what doesn't fit waits for that.
+  Stash.giveBack(player, { later: true });
+  Stash.handOver(player);
   // A death restores the player; the levels and timers put aside are from before it.
   player.resetAttributes();
 }

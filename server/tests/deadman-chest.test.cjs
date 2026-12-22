@@ -65,7 +65,7 @@ test("a chest appears at a pinned place and the world is told", (t) => {
   const watcher = character(t, { at: [3222, 3218, 0] });
   t.mock.method(core.World, "getPlayers", () => [watcher]);
   spawn(0);
-  assert.deepEqual(watcher.messages, ["<col=a53fff>A Deadman's Chest has spawned at East of the Wilderness Bandit Camp!</col>"]);
+  assert.deepEqual(watcher.messages, ["<col=a53fff>A Deadman's Chest has spawned at east of the Wilderness Bandit Camp (multi)!</col>"]);
   assert.deepEqual(Chest._test.state().entry.tile, [3052, 3671, 0]);
   assert.ok(Chest._test.locations.length >= 30 && Chest._test.locations.every((place) => place.tile.length === 3));
 });

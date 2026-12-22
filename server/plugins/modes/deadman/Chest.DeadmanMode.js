@@ -9,7 +9,7 @@
  * Warriors' armour piece.
  *
  * Not known: how long an unopened chest stays, what the refusals say, the armour's rate ("rare chance"; ours is
- * 1 in 10), the location text as the message shows it (the row's words are used), and the dogsword's: its
+ * 1 in 10), the location text as the message shows it (the recorded wording: lower case, " (multi)" in multicombat (rsprox 911423)), and the dogsword's: its
  * "very rare" drop has no item in the cache. Zemouregal, who guards the chest, is not built.
  */
 const Common = require("./Common.DeadmanMode");
@@ -49,7 +49,7 @@ function remove() {
 function spawn(entry = locations[Math.floor(Math.random() * locations.length)]) {
   remove();
   chest = { entry, object: place(CLOSED, entry.tile), openers: new Map(), openedTicks: 0 };
-  for (const player of core.World.getPlayers()) player?.sendMessage(SPAWN_MESSAGE(entry.name));
+  for (const player of core.World.getPlayers()) player?.sendMessage(SPAWN_MESSAGE(entry.multi ? `${entry.name} (multi)` : entry.name));
 }
 
 function signature(player) {

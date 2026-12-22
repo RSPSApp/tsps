@@ -2,7 +2,7 @@
  "$comment": "Permanent Deadman's chest spawn places: the pinned rows of https://oldschool.runescape.wiki/w/Deadman%27s_chest_(scenery)#Locations (rows with no pin are left out; the Fight Arena row repeats the Combat Training Camp's pin and is left out). Multi = a multicombat spot.",
  "locations": [
   {
-   "name": "East of the Wilderness Bandit Camp",
+   "name": "east of the Wilderness Bandit Camp",
    "tile": [
     3052,
     3671,
@@ -11,7 +11,7 @@
    "multi": true
   },
   {
-   "name": "Outside the Al Kharid bank",
+   "name": "outside the Al-Kharid bank",
    "tile": [
     3273,
     3160,
@@ -20,7 +20,7 @@
    "multi": true
   },
   {
-   "name": "At the Tasakaal entrance (Karuulm Slayer Dungeon)",
+   "name": "at the Tasakaal entrance (Karuulm Slayer Dungeon)",
    "tile": [
     1312,
     10199,
@@ -29,7 +29,7 @@
    "multi": false
   },
   {
-   "name": "Down a ladder, far south of Port Sarim (Asgarnian Ice Dungeon)",
+   "name": "down a ladder, far south of Port Sarim (Asgarnian Ice Dungeon)",
    "tile": [
     2994,
     9544,
@@ -38,7 +38,7 @@
    "multi": false
   },
   {
-   "name": "East of Castle Wars",
+   "name": "east of Castle Wars",
    "tile": [
     2455,
     3086,
@@ -47,7 +47,7 @@
    "multi": false
   },
   {
-   "name": "East of the Heroes' Guild",
+   "name": "east of the Heroes' Guild",
    "tile": [
     2912,
     3503,
@@ -56,7 +56,7 @@
    "multi": false
   },
   {
-   "name": "East of the Hunter Guild",
+   "name": "east of the Hunter Guild",
    "tile": [
     1591,
     3038,
@@ -65,7 +65,7 @@
    "multi": false
   },
   {
-   "name": "East of the Rimmington Mine",
+   "name": "east of the Rimmington Mine",
    "tile": [
     2994,
     3240,
@@ -74,7 +74,7 @@
    "multi": false
   },
   {
-   "name": "Far south-east of the Silk Chasm",
+   "name": "far southeast of the Silk Chasm",
    "tile": [
     3360,
     3744,
@@ -83,7 +83,7 @@
    "multi": false
   },
   {
-   "name": "North of the Edgeville Monastery",
+   "name": "north of the Edgeville Monastery",
    "tile": [
     3045,
     3512,
@@ -92,7 +92,7 @@
    "multi": false
   },
   {
-   "name": "North-east of River Amja",
+   "name": "northeast of River Amja",
    "tile": [
     2935,
     3073,
@@ -101,7 +101,7 @@
    "multi": false
   },
   {
-   "name": "North-east of the Sorcerer's Tower",
+   "name": "northeast of the Sorcerer's Tower",
    "tile": [
     2729,
     3436,
@@ -110,7 +110,7 @@
    "multi": false
   },
   {
-   "name": "North-west within Mort'ton",
+   "name": "northwest within Mort'ton",
    "tile": [
     3468,
     3304,
@@ -119,7 +119,7 @@
    "multi": false
   },
   {
-   "name": "On the Catherby Beach",
+   "name": "on the Catherby Beach",
    "tile": [
     2848,
     3431,
@@ -128,7 +128,7 @@
    "multi": false
   },
   {
-   "name": "South of the Forgotten Cemetery",
+   "name": "south of the Forgotten Cemetery",
    "tile": [
     2974,
     3731,
@@ -137,7 +137,7 @@
    "multi": false
   },
   {
-   "name": "South of the Lumbridge Swamp",
+   "name": "south of the Lumbridge Swamp",
    "tile": [
     3169,
     3147,
@@ -146,7 +146,7 @@
    "multi": false
   },
   {
-   "name": "South of the Resource Area",
+   "name": "south of the Resource Area",
    "tile": [
     3171,
     3905,
@@ -155,7 +155,7 @@
    "multi": false
   },
   {
-   "name": "South-east of Outer Fortis",
+   "name": "southeast of Outer Fortis",
    "tile": [
     1746,
     3037,
@@ -164,7 +164,7 @@
    "multi": false
   },
   {
-   "name": "South-east of Pyre Cove",
+   "name": "southeast of Pyre Cove",
    "tile": [
     3361,
     3601,
@@ -173,7 +173,7 @@
    "multi": false
   },
   {
-   "name": "South-east of Taverley",
+   "name": "southeast of Taverley",
    "tile": [
     2927,
     3429,
@@ -182,7 +182,7 @@
    "multi": false
   },
   {
-   "name": "South-west of Hunter's End",
+   "name": "southwest of Hunter's End",
    "tile": [
     3088,
     3648,
@@ -191,7 +191,7 @@
    "multi": false
   },
   {
-   "name": "South-west of the Combat Training Camp",
+   "name": "southwest of the Combat Training Camp",
    "tile": [
     2482,
     3352,
@@ -200,7 +200,7 @@
    "multi": false
   },
   {
-   "name": "Top floor within the Slayer Tower",
+   "name": "top floor within the Slayer Tower",
    "tile": [
     3421,
     3547,
@@ -209,7 +209,7 @@
    "multi": false
   },
   {
-   "name": "West of Catherby",
+   "name": "west of Catherby",
    "tile": [
     2790,
     3461,
@@ -218,7 +218,7 @@
    "multi": false
   },
   {
-   "name": "West of Draynor Manor",
+   "name": "west of Draynor Manor",
    "tile": [
     3068,
     3342,
@@ -227,7 +227,7 @@
    "multi": false
   },
   {
-   "name": "West of Port Khazard",
+   "name": "west of Port Khazard",
    "tile": [
     2621,
     3161,
@@ -236,7 +236,7 @@
    "multi": false
   },
   {
-   "name": "West of Silvarea",
+   "name": "west of Silvarea",
    "tile": [
     3338,
     3481,
@@ -245,7 +245,7 @@
    "multi": false
   },
   {
-   "name": "West of the Mage Arena",
+   "name": "west of the Mage Arena",
    "tile": [
     3072,
     3936,
@@ -254,7 +254,7 @@
    "multi": false
   },
   {
-   "name": "Within Canifis",
+   "name": "within Canifis",
    "tile": [
     3494,
     3484,
@@ -263,7 +263,7 @@
    "multi": false
   },
   {
-   "name": "Within the Chicken Shrine (Evil Chicken's Lair)",
+   "name": "within the Chicken Shrine (Evil Chicken's Lair)",
    "tile": [
     2482,
     4371,
@@ -272,7 +272,7 @@
    "multi": false
   },
   {
-   "name": "Within the Dwarven Mine",
+   "name": "within the Dwarven Mine",
    "tile": [
     3037,
     9814,
@@ -281,7 +281,7 @@
    "multi": false
   },
   {
-   "name": "Within the Fremennik Slayer Cave",
+   "name": "within the Fremennik Slayer Cave",
    "tile": [
     2718,
     10006,

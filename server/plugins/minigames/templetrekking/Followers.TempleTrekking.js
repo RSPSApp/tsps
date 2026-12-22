@@ -139,6 +139,9 @@ function foodOnFollower(event) {
   if (!follower || heals == null) return;
   event.handled = true;
   const { player, target } = event;
+  const request = { player, npcId: event.npcId, closed: false };
+  Common.api.emitCustomEvent("content:closed", request);
+  if (request.closed) return player.sendMessage("Nothing interesting happens.");
   const trek = Trek.trekOf(player);
   if (trek && target === trek.npc) {
     // During a trek food heals a hurt follower 10 hitpoints, whatever it is (Wiki).

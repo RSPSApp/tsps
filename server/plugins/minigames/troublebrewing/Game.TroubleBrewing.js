@@ -407,6 +407,16 @@ function clearItems(player) {
   Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: Common.toLocation(Common.LOBBY_RETURN) });
 }
 
+/** What only the game has, for a player who is not there any more: a bucket or a knife may be their own by then. */
+function clearOwnItems(player) {
+  const { bucket, water, bowl, knife, tinderbox, axe, meat, logs, torch, ...own } = itemIds();
+  const ids = new Set(Object.values(own));
+  Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: (id) => ids.has(id), keepOpen: true });
+  const inventory = player.getInventory();
+  for (const id of ids) if (inventory.getAmount(id) > 0) inventory.deleteNumber(id, inventory.getAmount(id));
+  inventory.refreshItems?.();
+}
+
 /** Every game item, for the station units. */
 function items() {
   return itemIds();
@@ -438,6 +448,7 @@ module.exports = {
   Game,
   items,
   clearItems,
+  clearOwnItems,
   pickupRum,
   advanceTime,
   get current() { return current; },

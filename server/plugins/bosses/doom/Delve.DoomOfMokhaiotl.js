@@ -182,7 +182,10 @@ function modifyHit(event) {
   const run = ownRun(npc);
   if (!run) return;
   if (npc.__doomLarva) run.hazards.modifyLarvaHit(npc, hit);
-  else if (npc === run.boss) bossHit(run, hit);
+  else if (npc === run.boss) {
+    bossHit(run, hit);
+    run.achievements.struck(hit);
+  }
 }
 
 // ---------------------------------------------------------------- death and logging in
@@ -226,7 +229,7 @@ function returnToLobby({ player }) {
 
 module.exports = function registerDoomDelve(api) {
   Shared.bind(api);
-  for (const key of Object.values(Run.ATTR)) api.persistAttribute(key);
+  for (const key of Object.values(Run.ATTR)) api.persistAttribute(key, undefined, { boundToPlace: key === Run.ATTR.RUN });
   const idle = Boss.idleMethod();
   api.registerNpcCombatMethodProvider([NPC.DOOM, NPC.DOOM_SHIELDED, NPC.DOOM_BURROWED, NPC.LARVA, NPC.LARVA_RANGED,
     NPC.LARVA_MAGIC, NPC.LARVA_MELEE, NPC.VOLATILE_EARTH, NPC.EARTHEN_SHIELD, NPC.GIANT_LARVA_RANGED,

@@ -1661,10 +1661,11 @@ export class PluginManager {
     return null;
   }
 
-  public static emitShouldKeepItemOnDeath(player: any, item: any): boolean | null {
+  public static emitShouldKeepItemOnDeath(player: any, item: any, killer?: any): boolean | null {
     const event: PluginShouldKeepItemOnDeathEvent = {
       player,
       item,
+      killer,
       keep: null,
     };
     for (const hook of PluginManager.shouldKeepItemOnDeathHooks) {
@@ -4815,7 +4816,8 @@ export class PluginManager {
       registerItemShopCurrency: (itemId, options) => {
         ShopManager.registerItemCurrency(itemId, options);
       },
-      persistAttribute: (key, defaultValue) => PlayerSave.persistAttribute(key, defaultValue),
+      persistAttribute: (key, defaultValue, options) => PlayerSave.persistAttribute(key, defaultValue, options),
+      displacedAttribute: (player, key) => PlayerSave.displacedAttribute(player, key),
       setPlayerPersistence: (persistence) => {
         if (
           !persistence ||
@@ -4889,8 +4891,8 @@ export class PluginManager {
       emitCanDrink: (player, itemId) => PluginManager.emitCanDrink(player, itemId),
       emitCanBank: (player, source) => PluginManager.emitCanBank(player, source),
       emitCanBankItem: (player, item, options) => PluginManager.emitCanBankItem(player, item, options),
-      emitShouldKeepItemOnDeath: (player, item) =>
-        PluginManager.emitShouldKeepItemOnDeath(player, item),
+      emitShouldKeepItemOnDeath: (player, item, killer) =>
+        PluginManager.emitShouldKeepItemOnDeath(player, item, killer),
       emitFiremakingBlocked: (event) => PluginManager.emitFiremakingBlocked(event),
       emitObjectInteraction: (event) => PluginManager.emitObjectInteraction(event),
       emitNpcInteraction: (event) => PluginManager.emitNpcInteraction(event),
@@ -5130,8 +5132,13 @@ export class PluginManager {
         }
         PluginManager.registerCombatMethodResolverInternal(pluginName, resolver);
       },
-      registerNpcCombatOption: (option) => {
-        require("../game/definition/NpcDefinition").NpcDefinition.addCombatOption(option);
+      registerNpcCombatOption: (option, npcIds) => {
+        const normalized = Array.isArray(npcIds) ? npcIds : [npcIds];
+        if (!option || !normalized.length || normalized.some((id) => !Number.isInteger(id))) {
+          console.warn(`[plugins] ${pluginName} registered a combat option without an option name or npc ids`);
+          return;
+        }
+        require("../game/definition/NpcDefinition").NpcDefinition.addCombatOption(option, normalized);
       },
       registerNpcCombatMethodProvider: (npcIds, methodCtor, options) => {
         const normalized = Array.isArray(npcIds) ? npcIds : [npcIds];

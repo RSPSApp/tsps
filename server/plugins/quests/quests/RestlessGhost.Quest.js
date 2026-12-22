@@ -291,10 +291,12 @@ module.exports = function registerRestlessGhostQuest(api) {
     if (stepId === URHNEY_GIVE_AMULET_MESSAGE_ID || stepId === "xk28r_" || URHNEY_GIVE_AMULET_ACTION_IDS.has(stepId)) {
       event.handled = true;
       if (stepId === "xk28r_") event.text = "Father Urhney hands you an amulet of ghostspeak.";
-      if (giveGhostspeakAmulet(player)) {
-        if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_URHNEY);
-        event.box = { items: [GHOSTSPEAK_AMULET_ID] };
-      }
+      // An amulet the player already owns (carried, worn or banked) counts as given: without this the stage stayed at
+      // the start and every later talk replayed Urhney's whole introduction.
+      const owned = ownsGhostspeakAmulet(player) || bankedAmulet(player);
+      const given = !owned && giveGhostspeakAmulet(player);
+      if (given) event.box = { items: [GHOSTSPEAK_AMULET_ID] };
+      if ((owned || given) && quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_URHNEY);
     }
   }
 

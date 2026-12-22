@@ -622,15 +622,15 @@ function neverKeepBag(event) {
  * A death destroys the bag. Killed by a player, its contents wait for giveToKiller. Any other death loses them with the
  * rest of what it drops (`extraDrops`): to the grave, in the Wilderness food and potions too (Wiki, Looting bag: "all of
  * its contents will go to the player's gravestone"), or to the floor where there is no
- * grave (an Ultimate Ironman's), outside an instance.
+ * grave (an Ultimate Ironman's), outside an instance. A death that keeps everything (an owner's or a developer's) keeps
+ * the bag as it is.
  */
 function dropOnDeath(event) {
-  if (!isBag(event.item)) return;
+  if (!isBag(event.item) || event.shouldDropItems === false) return;
   const { player, killer } = event;
   if (killer && killer !== player) {
     pendingDeaths.set(player, { items: bagItems(event.item), location: event.location, area: event.area });
   } else {
-    if (!event.shouldDropItems) return; // a death that keeps everything keeps the bag as it is
     for (const { id, amount, meta } of bagItems(event.item)) {
       if (!PlayerDeathTask.allowsLoot(player, killer, id)) continue;
       const item = new Item(id, amount, meta);

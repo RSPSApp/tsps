@@ -444,9 +444,36 @@ class Fight {
     return this.stage === "spawning" || this.tick < this.immuneUntil || (this.stage !== "dying" && this.stage !== "ended" && this.room() === 0);
   }
 
+  /** Kneeling for the siphon: a hit heals her instead of hurting her. */
+  isSiphoning() {
+    return this.stage !== "dying" && this.stage !== "ended" && this.tick < this.siphonUntil;
+  }
+
+  /** The siphon heals her by a player's hit. */
+  siphonHeal(amount) {
+    if (amount <= 0) return;
+    Common.healNpc(this.boss, amount, Common.data.fight.hitpoints);
+    this.record.siphonHealed = true;
+  }
+
+  /** A hit that heals her is heard a tick after it lands (rsprox 807 heals at 654 and 1008, sounds at 655 and 1009). */
+  siphonSound() {
+    this.at(1, () => this.areaSound(Common.data.fight.hitSound));
+  }
+
   /** A hit on her, by the fight's rules. */
   hitBoss(hit) {
-    if (hit.getBlockedDamage?.() !== undefined) return;
+    const blocked = hit.getBlockedDamage?.();
+    if (blocked !== undefined) {
+      // Rolled at her in the siphon: it pays nothing and heals her, with the heal as its only splat (rsprox 807
+      // ticks 652 and 1006, 808 tick 574, 3284 tick 446).
+      if (blocked > 0 && this.isSiphoning() && !this.isImmune()) {
+        this.siphonHeal(blocked);
+        this.siphonSound();
+        hit.withoutHitsplat();
+      }
+      return;
+    }
     const attacker = hit.getAttacker?.();
     const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
     this.applyRules(hit.getHits(), player, hit.getCombatType?.(), false);
@@ -474,13 +501,13 @@ class Fight {
       zero();
       return;
     }
-    if (!direct) this.areaSound(fight.hitSound);
     if (this.tick < this.siphonUntil && total > 0) {
       zero();
-      Common.healNpc(this.boss, total, fight.hitpoints);
-      this.record.siphonHealed = true;
+      this.siphonHeal(total);
+      if (!direct) this.siphonSound();
       return;
     }
+    if (!direct) this.areaSound(fight.hitSound);
     const phase = this.phase();
     if (phase.key === "zaros") {
       const { CombatType } = Common.core;
@@ -794,12 +821,15 @@ function scriptedClass() {
   };
 }
 
-/** A hit rolled at her or a mage nothing hurts now, such as a spread spell's: an attack aimed at either is refused (canAttackIn). */
+/**
+ * A hit rolled at her or a mage nothing hurts now, such as a spread spell's: an attack aimed at either is refused
+ * (canAttackIn). In the siphon she can be attacked, and the hit heals her.
+ */
 function immune(event) {
   const fight = fightOf(event.npc);
   if (!fight) return;
   const done = fight.stage === "dying" || fight.stage === "ended";
-  if (event.npc === fight.boss ? done || fight.isImmune() : fight.isImmuneMage(event.npc)) event.immune = true;
+  if (event.npc === fight.boss ? done || fight.isImmune() || fight.isSiphoning() : fight.isImmuneMage(event.npc)) event.immune = true;
 }
 
 function modifyHit({ npc, hit }) {

@@ -32,8 +32,12 @@ function harness(name) {
   const hooks = {}, events = [], tasks = [], npcs = [], objects = [], namedNpcs = new Map(), npcHandlers = [], namedObjects = new Map();
   const ground = new Map(), zones = [];
   const groundManager = {
+    ownedBy: () => [],
     getGroundItem(username, id, tile) { return ground.get(`${username}:${id}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`) ?? null; },
-    registerLocation(player, item, tile) { ground.set(`${player.getUsername()}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`, item); },
+    registerLocation(player, item, tile) { ground.set(`${player.getUsername()}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`, item);
+      const area = player.getPrivateArea?.() ?? null;
+      return { isPendingRemoval: () => false, getPrivateArea: () => area, item, tile, username: player.getUsername() }; },
+    deregister({ item, tile, username }) { ground.delete(`${username}:${item.getId()}:${tile.getX()}:${tile.getY()}:${tile.getZ()}`); },
   };
   const api = new Proxy({
     core: {
@@ -195,7 +199,8 @@ function player(level = 99, current = 99) {
     }),
     getPacketSender: () => packet,
     getDialogueManager: () => p.manager,
-    getEquipment: () => ({ get: slot => (slot === core.Equipment.BODY_SLOT ? { getId: () => I.EMISSARY_ROBE_TOP } : { getId: () => I.EMISSARY_ROBE_BOTTOM }) }),
+    getBanks: () => [],
+    getEquipment: () => ({ getAmount: () => 0, get: slot => (slot === core.Equipment.BODY_SLOT ? { getId: () => I.EMISSARY_ROBE_TOP } : { getId: () => I.EMISSARY_ROBE_BOTTOM }) }),
     getLocation: () => location,
     moveTo: to => { location = to; },
     getArea: () => area,
@@ -550,6 +555,7 @@ test('The Final Dawn safehouse door is owner-scoped and clears both stair routes
   for (const fn of h.hooks.onZoneEnter ?? []) fn({ player: p });
   assert.ok(p.getArea()?.getNpcs().length > 0, 'zone re-entry restores owner door state + tracked NPCs');
   h.quest.setStage(p, 22);
+  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
   h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
   h.tick(3);
   assert.ok(h.npcs.some(npc => npc.id === 14241 && !npc.removed), 'trap actor starts');
@@ -910,6 +916,7 @@ test('The Final Dawn basement, archive and safe-house hooks emit captured camera
   h.quest.setStage(p, 22);
   p.attrs.set('quest.the_final_dawn.last', 0);
   p.manager.reset();
+  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
   h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
   h.tick(3);
   assert.ok(p.camera.some(packet => packet[0] === 'move' && packet[1] === 1648));
@@ -1544,6 +1551,7 @@ test('The Final Dawn safehouse loot is a ground pickup and the sack empties natu
 test('The Final Dawn scene cleanup restores controls and camera on logout', () => {
   const h = harness('TheFinalDawn'), p = player();
   h.quest.setStage(p, 22);
+  p.items.set(I.EMPTY_SACK, 1).set(I.MAKESHIFT_BLACKJACK, 1); // the trap waits for both
   h.namedNpcs.get('Captain Vibia')['Talk-to']({ player: p, npcId: 14303 });
   h.tick(3);
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });

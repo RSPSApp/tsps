@@ -5,6 +5,7 @@
  * hitpoints locked; a player's hits come off their Fight instead (onNpcHitModify).
  */
 const Common = require("./Common.MoonsOfPeril");
+const CombatAchievements = require("./CombatAchievements.MoonsOfPeril");
 const Curses = require("./Curses.MoonsOfPeril");
 const Pieces = require("./Pieces.MoonsOfPeril");
 
@@ -26,6 +27,10 @@ class Fight {
     this.killed = false;
     this.ended = false;
     this.hud = false;
+    /** For the combat tasks: specials begun since the player walked in, supplies used, the Moon itself attacked. */
+    this.specialsBegun = 0;
+    this.usedSupplies = false;
+    this.attackedMoon = false;
   }
 
   /** Into the arena: the HUD, the varbits the client reads, the music, and any running special. */
@@ -52,6 +57,7 @@ class Fight {
     // The face update went out before they arrived: send it again for them.
     const focus = arena.glyphToFace();
     if (focus != null) Common.later(1, () => arena.faceGlyph(focus));
+    CombatAchievements.entered(this);
     const running = arena.specialFor();
     if (running?.special) this.startSpecial(running.special, running.offset);
   }
@@ -64,6 +70,12 @@ class Fight {
 
   sendHideNpc() {
     Common.varbit(this.player, "hideNpc", this.killed ? 1 : 0);
+  }
+
+  /** The loop reaches a special with the fighter already in: unlike one they walked in on, it counts as begun. */
+  beginSpecial(special) {
+    this.specialsBegun++;
+    this.startSpecial(special, 0);
   }
 
   startSpecial(special, offset) {
@@ -151,12 +163,16 @@ class Fight {
 
   // ------------------------------------------------------------------ the player
 
-  /** Typeless damage to the player (pools, storms, the off-glyph burn), landing now. */
-  hurt(amount) {
+  /**
+   * Typeless damage to the player (pools, storms, the off-glyph burn), landing now. It is a special
+   * attack's to the combat tasks, unless `spared` (the jaguars' first drain).
+   */
+  hurt(amount, { spared = false } = {}) {
     const { HitDamage, HitMask } = Common.core;
     const value = Math.max(0, Math.floor(amount));
     if (!Common.alive(this.player)) return 0;
     this.player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+    if (value > 0 && !spared) CombatAchievements.hurtBySpecial(this);
     return value;
   }
 

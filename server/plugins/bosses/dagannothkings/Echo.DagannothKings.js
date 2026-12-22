@@ -180,7 +180,7 @@ function recover({ player }) { if (!player.getAttribute(RETURN_ATTRIBUTE) || ses
 function grave(request) { if (sessions.has(request.player)) { const [x, y, z] = Common.OUTSIDE_TILE; request.tile = { x, y, z }; } }
 function shutdown() { for (const session of [...sessions.values()]) { session.player.moveTo(Common.location(Common.OUTSIDE_TILE)); end(session); } }
 function attach(api) {
-  api.persistAttribute(RETURN_ATTRIBUTE, null);
+  api.persistAttribute(RETURN_ATTRIBUTE, null, { boundToPlace: true });
   api.onCustomEvent("echo-boss:start", start);
   api.onCustomEvent("gravestones:grave-location", grave);
   api.onCustomEvent("combat:hit-queued", hitQueued);

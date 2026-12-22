@@ -305,7 +305,8 @@ function createTravel(core) {
     return { legs: toLegs(long.steps), cost: long.cost };
   }
   // Whether the client was told it is in an instance (its region rebuild carried a palette): what a script can know, not the server's area.
-  const inInstance = (p) => require("../mirror/ClientScene.PlayerSdk").clientScene(core, p).region?.instance != null;
+  // Read from the decoded scene, as ClientWorld does (clientScene has no region). A boat deck's palette is not an instance, so it plans as the main world.
+  const inInstance = (p) => require("../mirror/ClientView.PlayerSdk").track(p, core.World).scene.region?.instance != null;
   // For actions.walkTo, which walks a long route while it plans it: the coarse hops from where the player stands to `goal` (with the
   // transports this player may use), `{ hops, cost }`, or null when the route is not long (start and goal within one area of each
   // other, or inside an instance) or the coarse map finds none (the full search answers then).

@@ -1434,6 +1434,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function enterVilla(player) {
     if (stageOf(player) < 12) return;
     if (!ownGear(player)) {
+      // The Head Butler takes everything: closing a window (Guide prices) puts what it holds back in the inventory.
+      if (player.getInterfaceId?.() > 0) player.getPacketSender().sendInterfaceRemoval();
       const blank = container => container.getItems().map(() => [-1, 0, null]);
       const equipment = blank(player.getEquipment());
       equipment[Equipment.BODY_SLOT] = [UNIFORM_TOP_VILLA, 1, null];
@@ -1443,6 +1445,16 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       swapGear(player, GEAR_ATTRIBUTE, VILLA_GEAR_ATTRIBUTE, { inventory: blank(player.getInventory()), equipment });
     }
     fadeMove(player, () => { if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
+  }
+
+  /** The villa and its theatre, and the cellars below both. */
+  const VILLA_BOUNDS = [[1395, 2915, 1485, 2975], [1420, 9300, 1485, 9345]];
+
+  /** The Grand Exchange stays shut in the villa while the Head Butler holds the player's things. */
+  function exchangeInVilla(event) {
+    if (!ownGear(event.player)) return;
+    const location = event.player.getLocation(), x = location.getX(), y = location.getY();
+    if (VILLA_BOUNDS.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1)) event.allow = false;
   }
 
   /** Everything the villa issues: it all stays behind when the held gear comes back (1106 tick 6955). */
@@ -2451,6 +2463,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("grand-exchange:can-open", exchangeInVilla);
   api.onCustomEvent("npc-dialogue:menu", costumerMenu);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);

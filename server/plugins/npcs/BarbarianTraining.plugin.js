@@ -24,8 +24,8 @@
  * fishes barehanded without a harpoon (answered through "fishing:barehand-unlocked"); a
  * barehanded catch completes it, and "I've fished with my hands!" tells Otto.
  *
- * Otto's agricultural topic stays Farming's: choosing it hands the Talk-to over to
- * skills/farming/Services.Farming's own Otto menu. Spear/hasta smithing follows the two fishing
+ * Otto's two agricultural topics (planting bare-handed, then smashing pots) keep their stages in
+ * skills/farming's saved record, through Services.Farming.setBarbarianStage. Spear/hasta smithing follows the two fishing
  * reports, Tai Bwo Wannai Trio and Tamayu's post-quest training (Wiki). Each weapon has its own
  * instruction, successful manufacture and report; a carried weapon is not proof of manufacture.
  * Bow firemaking uses its existing instruction and return transcript, with saved lesson
@@ -81,11 +81,12 @@ const TRANSCRIPT = {
   herbloreAgain: "herblore-speaking-to-otto-again-without-an-attack-mix",
   herbloreDone: "herblore-speaking-to-otto-with-an-attack-mix",
   pyreShipDone: "firemaking-speaking-to-otto-after-creating-a-pyre-ship",
+  farming: "farming",
+  smashingAgain: "farming-speaking-to-otto-again-without-fisting-in-a-tree",
+  smashingDone: "farming-speaking-to-otto-again-after-fisting-in-a-tree",
   smithing: "smithing",
   spearAgain: "smithing-speaking-to-otto-again-without-making-a-spear",
-  spearDone: "smithing-speaking-to-otto-again-after-making-a-spear",
   hastaAgain: "smithing-speaking-to-otto-again-without-making-a-hasta",
-  hastaDone: "smithing-speaking-to-otto-again-after-making-a-hasta",
 };
 const TOPIC = {
   harpoon: "Please teach me of your cunning with harpoons.",
@@ -99,24 +100,44 @@ const TOPIC = {
   herblore: "What was that secret knowledge of herblore we talked of?",
   herbloreDone: "I've made a barbarian potion!",
   spear: "Tell me more about the use of spears.",
-  hasta: "What of the one-handed spears of which you spoke?",
+  spearDone: "I've created a spear!",
+  hastaDone: "I've created a hasta!",
   farming: "How can I use my strength in the ways of agriculture?",
+  plantingDone: "I've planted seeds with my fists!",
+  smashing: "Are there any other fist related farming activities I can learn?",
+  smashingDone: "I've smashed a pot whilst farming!",
   leave: "I'd better get going.",
   /** rsprox recording 1529: the top-level menu's training entry, shown while the player carries a hastae item. */
   training: "Let's talk about my training.",
+};
+/** The transcript's option for the hasta lesson. Otto's menu shows it as TOPIC.spear (rsprox 243/970002 tick 5059). */
+const HASTA_OPTION = "What of the one-handed spears of which you spoke?";
+/** His replies to a made spear and hasta (rsprox 243/970002 ticks 5029 and 5148); the transcript has older words. */
+const SMITHING_REPORT = {
+  spear: [{ player: TOPIC.spearDone }, { npc: "The manufacture of spears is now yours as a speciality. Use your skill well." }],
+  hasta: [{ player: TOPIC.hastaDone }, { npc: "And so you are approaching readiness." }, { player: "If I may ask, readiness for what?" },
+    { npc: "To live life to it's fullest of course - that you may be a peaceful spirit when your time ends." }],
 };
 // Transcript boundary guards, not replacement dialogue: a truncated export must not teach early.
 const SMITHING_FINAL_REPLY = {
   spear: {
     0: "Note well that you will require wood for the spear shafts; the quality of wood must be similar to that of the metal involved.",
-    2: "The manufacture of spears is now yours as a speciality. Use your skill well. In addition I am ready to reveal one-handed spear crafts.",
   },
   hasta: {
     0: "Indeed. You may use our special anvil for this spear type too. The ways of black and dragon spears are beyond our knowledge, however; these spears may not be created.",
-    2: "To live life to it's fullest of course - that you may be a peaceful spirit when your time ends.",
   },
 };
 const GREETING = "Good day to you, hearty warrior! May the spirits guide you.";
+/** Once every section is told (the transcript, and rsprox 224/01533 tick 949). */
+const MASTER_GREETING = "Welcome back, friend of the spirits. I am humbled in your presence. You are no longer the apprentice, but the master. Seek to inspire all with your daring deeds and legendary feats.";
+/** After the last section's reply, whichever it is (rsprox 224/01533 tick 922: farming; 243/970004 tick 9461: the pyre ship). */
+const ALL_DONE = "And with that, your training is done. You have gone from apprentice, to master. Seek to inspire all with your daring deeds and legendary feats.";
+const ALL_TOLD_STAGE = 10;
+/** The pot-smashing switch in the top menu (rsprox 224/01533 ticks 1748-1750 and 1909-1911). */
+const SMASHING_OFF = "I'd like to be calmer and not smash my pots.";
+const SMASHING_ON = "I'd like to smash my pots when planting trees again.";
+const CONSIDER_IT_DONE = "Consider it done.";
+const SMASHING_LEVEL = 15;
 /** The first-time conversation's menu (Wiki transcript). */
 const INTRO = {
   youThinkSo: "You think so?",
@@ -158,11 +179,20 @@ function stage(value) {
   return Number.isInteger(value) && value >= 0 && value <= TOLD ? value : 0;
 }
 
+/** The two Farming sections and the pot-smashing switch, as skills/farming saves them. */
+function farmingState(player) {
+  const farming = player.getAttribute(FARMING_ATTRIBUTE)?.barbarian;
+  return { planting: stage(farming?.planting), smashing: stage(farming?.smashing), autoSmash: farming?.autoSmash === true };
+}
+
+/** Farming's modules need the server core when loaded, so this is required on first use. */
+const farmingServices = () => require("../skills/farming/Services.Farming");
+
 /** brut_miniquest's value from the saved stages (see MINIQUEST_VARBIT). */
 function miniquestStage(player) {
   const current = state(player);
-  const farming = player.getAttribute(FARMING_ATTRIBUTE)?.barbarian;
-  const stages = [...Object.keys(VARBITS).map((section) => current[section]), stage(farming?.planting), stage(farming?.smashing)];
+  const farming = farmingState(player);
+  const stages = [...Object.keys(VARBITS).map((section) => current[section]), farming.planting, farming.smashing];
   if (!current.introduced && !stages.some((value) => value >= TASKED)) return 0;
   return 1 + stages.filter((value) => value === TOLD).length;
 }
@@ -266,7 +296,7 @@ function answerSmithingUnlock(request) {
 
 // ---------------------------------------------------------------- transcript
 
-/** The spoken steps of one choice in a variant of Otto's transcript, up to its next choice. */
+/** The spoken steps of one choice in a variant of Otto's transcript; the pot lesson has a line after its closing menu. */
 function topicLines(player, npc, npcId, variant, optionText) {
   let found = null;
   api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant, exact: true, handled: false,
@@ -274,7 +304,7 @@ function topicLines(player, npc, npcId, variant, optionText) {
   const option = findOption(found ?? [], optionText);
   const lines = [];
   for (const step of option?.steps ?? []) {
-    if (step?.type === "choice" || step?.type === "jump") break;
+    if (step?.type === "jump") break;
     if (typeof step?.player === "string") lines.push({ player: step.player });
     else if (typeof step?.npc === "string") lines.push({ npc: step.npc });
     else if (step?.type === "line" && typeof step.text === "string") lines.push({ npc: step.text });
@@ -355,31 +385,29 @@ function holdsAttackMix(player) {
 function topics(player, talk) {
   const current = state(player);
   const list = [];
-  // The transcript's menus list the harpoon topic first; the recordings put firemaking after the
-  // rod, Herblore and spear topics.
+  // Options and order as in every Otto menu of rsprox 243/970002, 243/970004, 224/01533 and 237/01149: harpoons, the rod or
+  // spears, Herblore, firemaking, agriculture. A section told to Otto leaves the menu, or makes way for the next one.
   if (current.harpoon === DONE) list.push([TOPIC.harpoonDone, () => harpoonDone(player, talk)]);
   else if (current.harpoon < DONE) list.push([TOPIC.harpoon, () => harpoonLesson(player, talk)]);
   if (current.fishingRod === DONE) list.push([TOPIC.rodDone, () => rodDone(player, talk)]);
   else if (current.fishingRod < DONE) list.push([TOPIC.rod, () => rodLesson(player, talk)]);
+  if (finishedFishing(player) && hasSmithingBaseLevel(player)) {
+    if (current.spear < TOLD) list.push([current.spear === DONE ? TOPIC.spearDone : TOPIC.spear, () => spearTopic(player, talk)]);
+    else if (current.hasta < TOLD) list.push([current.hasta === DONE ? TOPIC.hastaDone : TOPIC.spear, () => hastaTopic(player, talk)]);
+  }
   if (current.fishingRod === TOLD && current.herblore < TOLD) {
     if (current.herblore === DONE && holdsAttackMix(player)) list.push([TOPIC.herbloreDone, () => herbloreDone(player, talk)]);
     else list.push([TOPIC.herblore, () => herbloreLesson(player, talk)]);
   }
-  if (finishedFishing(player) && hasSmithingBaseLevel(player)) {
-    if (current.spear < TOLD) list.push([TOPIC.spear, () => spearTopic(player, talk)]);
-    else list.push([TOPIC.hasta, () => hastaTopic(player, talk)]);
-  }
-  // Firemaking after the rod, Herblore and spear topics (normal-world rsprox 243/920851, 243/923730,
-  // 243/923998).
   if (current.firemaking === DONE) list.push([TOPIC.firemakingDone, () => firemakingDone(player, talk)]);
   else if (current.firemaking < TOLD) list.push([TOPIC.firemaking, () => firemakingLesson(player, talk)]);
   else if (current.pyreShips === DONE) list.push([TOPIC.pyreShipDone, () => pyreShipDone(player, talk)]);
-  else list.push([TOPIC.pyreShips, () => pyreShipsLesson(player, talk)]);
-  list.push([TOPIC.farming, () => {
-    player.getPacketSender().sendInterfaceRemoval();
-    // Farming's modules need the server core when loaded, so this is required on first use.
-    require("../skills/farming/Services.Farming").farmingNpc(talk.event);
-  }]);
+  else if (current.pyreShips < DONE) list.push([TOPIC.pyreShips, () => pyreShipsLesson(player, talk)]);
+  const farming = farmingState(player);
+  if (farming.planting < DONE) list.push([TOPIC.farming, () => plantingLesson(player, talk)]);
+  else if (farming.planting === DONE) list.push([TOPIC.plantingDone, () => farmingReply(player, talk, TRANSCRIPT.farming, TOPIC.plantingDone, "planting", DONE, TOLD)]);
+  else if (farming.smashing < DONE) list.push([TOPIC.smashing, () => smashingLesson(player, talk)]);
+  else if (farming.smashing === DONE) list.push([TOPIC.smashingDone, () => farmingReply(player, talk, TRANSCRIPT.smashingDone, TOPIC.smashingDone, "smashing", DONE, TOLD)]);
   list.push([TOPIC.leave, () => play(player, talk.npcId, [{ player: TOPIC.leave }])]);
   return list;
 }
@@ -389,10 +417,19 @@ function menu(player, talk) {
   ask(player, topics(player, talk));
 }
 
-/** "I seek more knowledge." goes back to the topics; the other says goodbye. */
+/**
+ * "I seek more knowledge." goes back to the topics; the other says goodbye. A carried Zamorakian hasta adds its
+ * conversion between them (rsprox 224/01533 tick 132). When the topic was the training's last, Otto says so and the top
+ * menu follows.
+ */
 function afterTopic(player, talk) {
+  if (miniquestStage(player) === ALL_TOLD_STAGE) {
+    play(player, talk.npcId, [{ npc: ALL_DONE }], () => opening(player, talk));
+    return;
+  }
   ask(player, [
     [MORE, () => menu(player, talk)],
+    ...(hastae.offered(player).includes("hasta") ? [[Hastae.TEXT.hasta, () => hastae.service("hasta", player, talk)]] : []),
     [NO_MORE, () => play(player, talk.npcId, [{ player: NO_MORE }, { npc: FAREWELL }])],
   ]);
 }
@@ -406,7 +443,8 @@ function lesson(player, talk, variant, option, onReply = null, onFinished = null
   if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return false; }
   const found = topicLines(player, talk.npc, talk.npcId, variant, option);
   if (onFinished && !found.length) { player.getPacketSender().sendInterfaceRemoval(); return false; }
-  const lines = found.length ? found : [{ player: option }];
+  // The pyre ship's page ends with ALL_DONE, which is only for the last section: afterTopic says it.
+  const lines = found.length ? found.filter((line) => line.npc !== ALL_DONE) : [{ player: option }];
   const after = () => {
     if (onFinished) {
       if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
@@ -420,6 +458,59 @@ function lesson(player, talk, variant, option, onReply = null, onFinished = null
     play(player, talk.npcId, lines.slice(1), after);
   });
   return true;
+}
+
+/**
+ * One of Otto's farming talks. The stage goes from `from` to `to` as his last reply opens (rsprox 243/970002 ticks 1317,
+ * 2965, 3019 and 3520).
+ */
+function farmingReply(player, talk, variant, option, section, from, to) {
+  const lines = topicLines(player, talk.npc, talk.npcId, variant, option).filter((line) => line.npc !== ALL_DONE);
+  const reply = lines[lines.length - 1];
+  if (!near(player, talk.npc) || lines.length < 2 || !reply?.npc) { player.getPacketSender().sendInterfaceRemoval(); return; }
+  play(player, talk.npcId, lines.slice(0, -1), () => {
+    if (!near(player, talk.npc) || farmingState(player)[section] !== from) { player.getPacketSender().sendInterfaceRemoval(); return; }
+    farmingServices().setBarbarianStage(player, section, to);
+    play(player, talk.npcId, [reply], () => afterTopic(player, talk));
+  });
+}
+
+function plantingLesson(player, talk) {
+  if (!farmingState(player).planting) { farmingReply(player, talk, TRANSCRIPT.first, TOPIC.farming, "planting", 0, TASKED); return; }
+  if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
+  // The page leaves out the player's own line here.
+  const lines = topicLines(player, talk.npc, talk.npcId, TRANSCRIPT.again, TOPIC.farming);
+  play(player, talk.npcId, [{ player: TOPIC.farming }, ...lines], () => afterTopic(player, talk));
+}
+
+function smashingLesson(player, talk) {
+  if (farmingState(player).smashing) { lesson(player, talk, TRANSCRIPT.smashingAgain, TOPIC.smashing); return; }
+  if (player.getSkillManager().getMaxLevel(core.Skill.FARMING) < SMASHING_LEVEL) {
+    player.getPacketSender().sendInterfaceRemoval();
+    player.sendMessage("You need level 15 Farming to learn pot-smashing.");
+    return;
+  }
+  farmingReply(player, talk, TRANSCRIPT.farming, TOPIC.smashing, "smashing", 0, TASKED);
+}
+
+/**
+ * The top menu's pot-smashing switch: once Otto has been told of the smashed pot, like the All Settings row. Saves from
+ * when his task turned the smashing on, and he switched it at once, keep the switch: on before the first pot, or off
+ * before he is told.
+ */
+function smashingSwitch(player) {
+  const { smashing, autoSmash } = farmingState(player);
+  if (smashing !== TOLD && !(smashing === TASKED && autoSmash) && !(smashing === DONE && !autoSmash)) return null;
+  return autoSmash ? SMASHING_OFF : SMASHING_ON;
+}
+
+function switchSmashing(player, talk, option) {
+  if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
+  play(player, talk.npcId, [{ player: option }], () => {
+    if (!near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
+    farmingServices().setAutoSmashPots(player, option === SMASHING_ON);
+    play(player, talk.npcId, [{ npc: CONSIDER_IT_DONE }], () => opening(player, talk));
+  });
 }
 
 /** Complete the spoken instruction before recording that this player has heard it. */
@@ -436,7 +527,7 @@ function firemakingDone(player, talk) {
   });
 }
 
-/** Otto's pyre ship explanation, which also says how to reach the whirlpool into the caverns. It stays on offer, replaying the same words. */
+/** Otto's pyre ship explanation, which also says how to reach the whirlpool into the caverns. It stays on offer, replaying the same words, until a ship is built. */
 function pyreShipsLesson(player, talk) {
   if (state(player).firemaking !== TOLD) return;
   lesson(player, talk, TRANSCRIPT.firemaking, TOPIC.pyreShips, null, () => {
@@ -546,11 +637,11 @@ function smithingTopicLines(player, talk, variant, option, eligible) {
 }
 
 /**
- * No normal-world smithing boundary capture was found. Chosen consistently with rod teaching:
+ * As in normal-world rsprox 243/970002 (ticks 4966, 5032, 5087 and 5157) and in rod teaching:
  * grant on the final actual NPC reply, never the menu choice or an empty/player-only transcript.
  */
 function smithingReply(player, talk, lines, section, expected, next) {
-  const required = SMITHING_FINAL_REPLY[section]?.[expected];
+  const required = expected === DONE ? lines[lines.length - 1].npc : SMITHING_FINAL_REPLY[section]?.[expected];
   const reply = required ? lines.findLastIndex(line => line.npc === required) : -1;
   const serial = player.getTeleportSerial?.();
   if (reply < 1 || !near(player, talk.npc)) { player.getPacketSender().sendInterfaceRemoval(); return; }
@@ -568,24 +659,24 @@ function spearTopic(player, talk) {
   if (!finishedFishing(player) || !near(player, talk.npc)) return;
   const current = state(player).spear;
   const eligible = smithingPrerequisites(player);
-  const variant = !eligible || !current ? TRANSCRIPT.smithing : current === TASKED ? TRANSCRIPT.spearAgain : TRANSCRIPT.spearDone;
+  if (eligible && current === DONE) { smithingReply(player, talk, SMITHING_REPORT.spear, "spear", DONE, TOLD); return; }
+  const variant = !eligible || !current ? TRANSCRIPT.smithing : TRANSCRIPT.spearAgain;
   const lines = smithingTopicLines(player, talk, variant, TOPIC.spear, eligible);
   if (!eligible || current === TASKED) {
     if (lines.some(line => line.npc)) play(player, talk.npcId, lines, () => afterTopic(player, talk));
     else player.getPacketSender().sendInterfaceRemoval();
     return;
   }
-  if (current === 0 || current === DONE) smithingReply(player, talk, lines, "spear", current, current === 0 ? TASKED : TOLD);
+  if (current === 0) smithingReply(player, talk, lines, "spear", 0, TASKED);
 }
 
 function hastaTopic(player, talk) {
   const current = state(player);
   if (current.spear !== TOLD || !smithingPrerequisites(player) || !near(player, talk.npc)) return;
-  const variant = !current.hasta ? TRANSCRIPT.smithing : current.hasta === TASKED ? TRANSCRIPT.hastaAgain : TRANSCRIPT.hastaDone;
-  const lines = smithingTopicLines(player, talk, variant, TOPIC.hasta, true);
-  if (current.hasta === 0 || current.hasta === DONE) {
-    smithingReply(player, talk, lines, "hasta", current.hasta, current.hasta === 0 ? TASKED : TOLD);
-  } else if (lines.some(line => line.npc)) play(player, talk.npcId, lines, () => afterTopic(player, talk));
+  if (current.hasta === DONE) { smithingReply(player, talk, SMITHING_REPORT.hasta, "hasta", DONE, TOLD); return; }
+  const lines = smithingTopicLines(player, talk, current.hasta ? TRANSCRIPT.hastaAgain : TRANSCRIPT.smithing, HASTA_OPTION, true);
+  if (current.hasta === 0) smithingReply(player, talk, lines, "hasta", 0, TASKED);
+  else if (lines.some(line => line.npc)) play(player, talk.npcId, lines, () => afterTopic(player, talk));
 }
 
 /** Credit only the actual barbarian-anvil production after its inventory transaction succeeded. */
@@ -612,10 +703,11 @@ function herbloreDone(player, talk) {
 }
 
 /**
- * The transcript's top menu, always, after the greeting (Otto Godblessed). The chatbox draws five
- * options, so My notes and the spirits talk stay here, next to the training row, not among the
- * topics. The hastae row is only there when the player carries something for that service.
+ * The top menu, as rsprox 243/970002, 243/970004 and 224/01533 show it. The training row goes once every section is told, My
+ * notes and the spirits talk come with the pyre ship lesson, the hastae row needs something carried for that service, and
+ * the pot-smashing switch comes with the end of the Farming sections. With none of them Otto goes straight to the topics.
  */
+const MENU_ROWS = 5;
 const NOTES_ASK = "Do you have anything for me?";
 const SPIRITS_ASK = "Could you tell me more of these spirits you continually refer to?";
 
@@ -645,11 +737,18 @@ function spiritsTopic(player, talk) {
 }
 
 function opening(player, talk) {
-  if (state(player).pyreShips < TASKED && !hastae.offered(player).length) { menu(player, talk); return; }
-  const options = [[TOPIC.training, () => menu(player, talk)]];
-  if (!hasNotes(player) && !player.getInventory().isFull()) options.push([NOTES_ASK, () => notesTopic(player, talk)]);
-  if (hastae.offered(player).length > 0) options.push([Hastae.TEXT.top, () => hastae.topic(player, talk)]);
-  options.push([SPIRITS_ASK, () => spiritsTopic(player, talk)], [TOPIC.leave, () => play(player, talk.npcId, [{ player: TOPIC.leave }])]);
+  const toldOfShips = state(player).pyreShips >= TASKED;
+  const smashing = smashingSwitch(player);
+  const services = hastae.offered(player).length > 0;
+  if (!toldOfShips && !services && !smashing) { menu(player, talk); return; }
+  const options = [];
+  if (miniquestStage(player) < ALL_TOLD_STAGE) options.push([TOPIC.training, () => menu(player, talk)]);
+  if (toldOfShips && !hasNotes(player) && !player.getInventory().isFull()) options.push([NOTES_ASK, () => notesTopic(player, talk)]);
+  if (services) options.push([Hastae.TEXT.top, () => hastae.topic(player, talk)]);
+  if (smashing) options.push([smashing, () => switchSmashing(player, talk, smashing)]);
+  // Ours: with every other row there, the spirits talk waits, as the chatbox draws five. No recording has all six.
+  if (toldOfShips && options.length < MENU_ROWS - 1) options.push([SPIRITS_ASK, () => spiritsTopic(player, talk)]);
+  options.push([TOPIC.leave, () => play(player, talk.npcId, [{ player: TOPIC.leave }])]);
   ask(player, options);
 }
 
@@ -714,7 +813,8 @@ function talkToOtto(event) {
   const talk = { event, npc: event.npc, npcId: event.npcId ?? definition.getId?.() ?? core.NpcIdentifiers.OTTO_GODBLESSED };
   // A carried hasta keeps the top menu's hastae service (rsprox 1529) rather than the introduction.
   if (miniquestStage(player) === 0 && !hastae.offered(player).length && introduction(player, talk)) return;
-  play(player, talk.npcId, [{ npc: GREETING }], () => opening(player, talk));
+  const greeting = miniquestStage(player) === ALL_TOLD_STAGE ? MASTER_GREETING : GREETING;
+  play(player, talk.npcId, [{ npc: greeting }], () => opening(player, talk));
 }
 
 // ---------------------------------------------------------------- the bed, the catch and the mix

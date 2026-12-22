@@ -695,11 +695,18 @@ Captures of the build menu (`poh_furniture_creation`, 542 picks in 123 recording
   (`Oak chair|Oak plank: 2<br><br><br>`).
 - A pick plays the piece's animation with synth 938 (111 of 123 recordings). Without nails it
   takes the materials and gives the XP on that tick; the piece shows a tick later.
-- With nails nothing goes on the pick; each tick after it uses one nail ("You use a nail.", spam),
-  the animation every tick and the sound every second tick, and the last nail takes the rest and
-  gives the XP (recording 268). The best nails go first (Wiki). Live nails also bend ("You
-  accidentally bend a nail.", recording 2594) at a rate neither the captures nor the Wiki give,
-  so they don't bend here; running out mid-build says "You don't have enough nails left.".
+- The space decides the animation (`human_poh_build`, `_wall` or `_floor`), not the piece: of the 66 spaces with
+  two or more pieces recorded, 65 have one each. In the combat ring's the part clicked decides: the wall gives
+  `_wall`, the floor `_floor` (recordings 2770 to 2773). A rug placed from the hall's stairs plays
+  `human_poh_build` (252 and 2620), one from a parlour's rug space `_floor` (263). Ours: `_floor` from the hall's
+  rug spaces too, which no recording shows.
+- With nails nothing goes on the pick, which plays `human_poh_build`; each tick after it uses one nail
+  ("You use a nail.", spam), with that animation every tick and the sound every second tick. The last
+  nail plays the piece's own animation, takes the rest and gives the XP (recordings 258, 265, 268 and
+  2851). The best nails go first (Wiki). Live nails also bend ("You accidentally bend a nail.",
+  recording 2594) at a rate neither the captures nor the Wiki give, so they don't bend here; running
+  out mid-build says "You don't have enough nails left.". Ours: another pick for that space while the nails
+  go in does nothing.
 - No "You build ..." line.
 - Refusals: "You need a saw and a hammer in order to make furniture." (rev 236), "That can only
   be built by upgrading the previous piece of furniture.", "That can only be built if the hotspot
@@ -798,7 +805,7 @@ experience, 4 bolts of cloth and a Raging echoes rug (item 30554); the curtains 
 experience, 3 mahogany planks, 3 bolts of cloth and Raging echoes curtains (item 30557). Each
 menu row is listed like any other piece, and greyed when the League item or the other materials
 are missing (rsprox 260, 258, 2635, 252 and 2609). Building fills the rug or curtain spaces of
-the room being built in. League curtains play `human_poh_build_wall`. Remove returns only the
+the room being built in. Every kind of curtain plays `human_poh_build_wall` (rsprox 258 and 260). Remove returns only the
 League item. Deleting the room gives that item back once per hotspot. The rug also
 goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
 on the centre, `56077` on the edge, `56076` on the corner (rsprox 2610). A walled

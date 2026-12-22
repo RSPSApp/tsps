@@ -1742,9 +1742,16 @@ function countCatch(player, info) {
   return state.ratsCaught;
 }
 
+/**
+ * Ticks from a caught rat going to its return, by NPC id, where a recording differs from its own respawn: the common rat
+ * (2854) in all 10 catches (rsprox 243/930115 ticks 450 and 453; 232/3216 tick 5854, 232/3219 tick 27165). A hell-rat's
+ * 5 is its own (npc-combat-defs.json).
+ */
+const CAUGHT_RESPAWN_TICKS = Object.freeze({ [NpcIdentifiers.RAT_6]: 3 });
+
 function removeVermin(vermin) {
   despawnPetNpc(vermin);
-  const respawnTicks = vermin.getDefinition?.()?.getRespawn?.() ?? 0;
+  const respawnTicks = CAUGHT_RESPAWN_TICKS[vermin.getId?.()] ?? vermin.getDefinition?.()?.getRespawn?.() ?? 0;
   if (respawnTicks > 0 && TaskManagerRef?.submit && NPCRespawnTaskRef) {
     TaskManagerRef.submit(new NPCRespawnTaskRef(vermin, respawnTicks));
   }

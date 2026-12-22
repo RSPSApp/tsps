@@ -46,6 +46,11 @@ function farmingTicks(request) {
   if (ticks) request.rate *= ticks.multiplier;
 }
 
+/** `prif-rabbit:instanced`: the leagues whose elven rabbit cave is private (Demonic Pacts). */
+function rabbitCave(request) {
+  if (passive(request.player, "instancedRabbitCave")) request.instanced = true;
+}
+
 /** Raging Echoes tier 3: the combat skills' XP, Hitpoints and Prayer included, x2 on top of the league's rate. */
 function combatExperience(event) {
   const combat = passive(event.player, "combatXp");
@@ -84,6 +89,19 @@ function chompyKills(request) {
   if (type === null || !Common.passives(type).minigamePoints?.chompyKills) return;
   const multiplier = tierValue(request.player, "minigamePoints");
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
+}
+
+/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing). */
+function minigameClosed(request) {
+  const type = request?.player ? Common.leagueOf(request.player) : null;
+  if (type !== null && Common.passives(type).minigamesOff?.minigames?.includes(request.minigame)) request.closed = true;
+}
+
+/** `sailing:can-board` { player, allow, reason }: no league has Sailing (leagues.json `_sailingBlocked`). */
+function sailingBlocked(request) {
+  if (!request?.player || Common.leagueOf(request.player) === null) return;
+  request.allow = false;
+  request.reason = "Sailing is disabled in this League.";
 }
 
 /** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); with no task line or popup (rsprox 238/01219); completing it again does nothing. */
@@ -292,6 +310,8 @@ module.exports = function attach(api) {
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
   api.onCustomEvent("farming:player-growth-rate", farmingTicks);
+  api.onCustomEvent("minigame:closed", minigameClosed);
+  api.onCustomEvent("sailing:can-board", sailingBlocked);
   api.onCustomEvent("cox:unique-weights", coxUniqueWeights);
   api.onCustomEvent("forestry:event-odds", forestryEventOdds);
   api.onCustomEvent("minigame:points", minigamePoints);
@@ -311,6 +331,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
+  api.onCustomEvent("prif-rabbit:instanced", rabbitCave);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
   api.onCustomEvent("raid:difficulty", raidDifficulty);
   api.onCustomEvent("raid:team-uniques", teamUniques);

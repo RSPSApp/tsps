@@ -26,4 +26,4 @@ The dark beast (4005) shows all three (rsprox captures local 1000730, local 1001
 
 ## Not covered
 
-Bosses that script their own sounds keep doing so. The player's own weapon-swing sounds are not here: they depend on the worn item. Their armour and shield block sounds are in [special-attack-sounds.md](special-attack-sounds.md#ordinary-player-block-sounds-9342).
+Bosses that script their own sounds keep doing so. The player's own weapon-swing and armour/shield hit sounds are not here: they depend on the worn item, and per-item association in the captures is confounded by whole sets being worn together.

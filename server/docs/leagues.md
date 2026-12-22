@@ -1730,6 +1730,10 @@ Amascut raid at level 500 or more, gives every raider a unique of their own (`te
 rsprox 227/01852 ticks 9421-9439: five raiders, five uniques). In the Tombs a teammate's is in
 their own chest and only the finder's is in the sarcophagus (rsprox 227/01759 ticks 2695-2737).
 
+In Demonic Pacts the elven rabbit cave is instanced (`instancedRabbitCave`, event `prif-rabbit:instanced`;
+[Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League)): walking in opens a private cave with a fresh rabbit,
+which goes when the player leaves. No recording; a death inside takes the default instance grave.
+
 The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
 (`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
 the uncharged scythe's Charge asks how many charges to apply
@@ -2976,7 +2980,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   of either ("any of"); `produce { items,
   count }` from `skills:produced` (cooking, crafting, fletching, herblore, smithing, with its
   `amount`), `fishing:success`, `woodcutting:success`, `mining:success` and
-  `runecrafting:success` (rolls x runes per essence), whatever the skill; `hunt { npcs, count }`
+  `runecrafting:success` (rolls x runes per essence), whatever the skill, and from `items:made`
+  { player, itemId, amount } for what is made outside those loops (see "Items made outside the
+  skills' loops" below), `crystal-singing:sung`, `sawmill:planks-made` and `magic:plank-make`; `hunt { npcs, count }`
   from `hunter:success`; `pickpocket { npcs, count }` from `thieving:success` (pickpockets only);
   `clue { tier, count }` from `treasure-trails:casket-opened`; `agility-laps { courses, count }`
   from `agility:lap` (its `count`: a lap reward of several counts them all; "Complete a lap of /
@@ -3439,7 +3445,28 @@ baseline hash and preserved league types. This does not regenerate Trailblazer 2
 main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
 `a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.
 
+Raging Echoes reaches the Ancient Guthixian Temple and its tormented demons without While Guthix Sleeps: a sapphire
+lantern on the Chasm's light creature, or the Guthixian temple teleport (Wiki, Raging Echoes League).
 Echo boss kills count towards the Combat Achievements kill-count tasks (Wiki, Raging Echoes, 10 December
 2024): the tasks compare the normal kill count plus the saved Echo count (`echo-boss:progress`), checked after
 each Echo kill's lines and at login; the normal count and its varp stay as they are. Sol Heredit and the Corrupted Hunllef are
 reported by the Colosseum and the Gauntlet.
+
+### Items made outside the skills' loops
+
+Some content makes an item without a skill's make-X loop and says so with `items:made` { player, itemId,
+amount }. It is not `skills:produced`, which production relics add to. Its makers: `SunfireWine.RalosRise.js`,
+`Saturate.ImbuedHeart.js`, `MagicFang.plugin.js`, `CelestialRing.ShootingStars.js` (the signet),
+`DragonShields.Smithing.js` and the divine rune pouch in `Items.TombsOfAmascut.js`.
+
+- "Create 100 Jugs of Blessed Sunfire Wine" (leagues 5 and 6) counts each jug of sunfire wine as it is made, and
+  not its blessing: the varbit `league_task_create_jugs_of_blessed_sunfire_wine` goes up on the tick of each jug
+  (rsprox 4054 ticks 3954 and 3958), and both leagues' Wiki pages say blessing is not needed.
+- "Drink a Strength Potion" also takes a moonlight potion in Leagues VI (the task's Wiki note; Leagues IV and V
+  have none).
+- "Craft a Celestial Signet" takes the signet charged or not; "Craft a Toxic Blowpipe" is the empty blowpipe in
+  leagues 2 and 3 too.
+- "Catch a wild kebbit", "Catch a Pyre fox" and the sunlight and moonlight antelope tasks count the catch
+  (`hunt`), not the raw meat, which no event names.
+- No trigger can fire yet for these, since nothing on the server makes the item: the Catherby and Ghorrock
+  teleport tablets, dynamite, juniper charcoal and the silklined herb sack.

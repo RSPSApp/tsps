@@ -121,12 +121,11 @@ module.exports = function registerTzhaarMonsters(api) {
 
     hits(npc, target) {
       if (this.style === CombatType.MELEE) return [new PendingHit(npc, target, this, 1)];
-      return [new PendingHit(npc, target, this, Math.max(1, Math.floor(this.end / CYCLES_PER_TICK)))];
-    }
-
-    handleAfterHitEffects(hit) {
-      // The Tok-Xil's spines land with the acid_burn sound, hit or blocked (115 of its recorded hits).
-      if (this.missile.landSound != null && hit.getCombatType?.() === this.farStyle) playSound(hit.getTarget(), this.missile.landSound);
+      const hit = new PendingHit(npc, target, this, Math.max(1, Math.floor(this.end / CYCLES_PER_TICK)));
+      // The Tok-Xil's spines land with the acid_burn sound, hit or blocked, in place of the player's block sound or hurt
+      // voice (rsprox 227/00551 ticks 269 and 882). PlayerHitSounds.plugin.js plays it.
+      if (this.missile.landSound != null) hit.impactSound = this.missile.landSound;
+      return [hit];
     }
 
     attackDistance() {

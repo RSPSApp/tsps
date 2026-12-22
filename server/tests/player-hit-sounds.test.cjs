@@ -101,19 +101,35 @@ test('guaranteed positive ordinary damage on an inaccurate roll still follows ac
   c.CombatFactory.executeHit(hit);f.tick();
   assert.equal(f.p.getHitpoints(),45);assert.deepEqual(f.frames,[hurt()]);assert.deepEqual(f.spectator.frames,[]);
 });
-test('final mitigation to zero blocks like a rolled zero, as every 0 splat does on live',t=>{
-  const f=fixture(t);
-  const api=PluginManager.createApi('HurtZeroApply');
-  api.onCustomEvent('combat:damage-apply',e=>{if(e.target===f.p)e.hit.setDamage(0);});
+/** Sets the damage of splats on this player as they land, the way boss and quest plugins do. */
+function setLandingDamage(t,f,change){
+  PluginManager.createApi('LandingDamage').onCustomEvent('combat:damage-apply',e=>{if(e.target===f.p)e.hit.setDamage(change(e.hit.getDamage()));});
   t.after(()=>{
     const hooks=PluginManager.customEventHooks.get('combat:damage-apply')??[];
-    PluginManager.customEventHooks.set('combat:damage-apply',hooks.filter(h=>h.pluginName!=='HurtZeroApply'));
+    PluginManager.customEventHooks.set('combat:damage-apply',hooks.filter(h=>h.pluginName!=='LandingDamage'));
   });
+}
+test('a splat made 0 as it lands plays the block sound, like a resolved zero',t=>{
+  const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);
+  setLandingDamage(t,f,()=>0);
   c.CombatFactory.executeHit(f.hit());f.tick();
   assert.equal(f.p.getHitpoints(),50);assert.deepEqual(f.frames,[hurt(511)]);assert.deepEqual(f.spectator.frames,[]);
-  f.frames.length=0;
   c.CombatFactory.executeHit(f.hit([0]));f.tick();
-  assert.deepEqual(f.frames,[hurt(511)]);assert.deepEqual(f.spectator.frames,[]);
+  assert.deepEqual(f.frames,[hurt(511),hurt(511)]);assert.deepEqual(f.spectator.frames,[]);
+});
+test('only the splat made 0 as it lands blocks, and in PvP the player who dealt it hears it too',t=>{
+  const f=fixture(t,{pvp:true});t.mock.method(c.Misc,'getRandom',()=>0);
+  setLandingDamage(t,f,damage=>damage===5?0:damage);
+  c.CombatFactory.executeHit(f.hit([5,3]));f.tick();
+  assert.equal(f.p.getHitpoints(),47);
+  assert.deepEqual(f.frames,[hurt(511),hurt()]);
+  assert.deepEqual(f.spectator.frames,[legacy(511),hurt()]);
+});
+test('a resolved zero raised as it lands has the hurt voice, not a block sound',t=>{
+  const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);
+  setLandingDamage(t,f,()=>4);
+  c.CombatFactory.executeHit(f.hit([0]));f.tick();
+  assert.equal(f.p.getHitpoints(),46);assert.deepEqual(f.frames,[hurt()]);
 });
 test('a hit a plugin marks silentImpact (a blow that missed its tile) plays no block sound, an unmarked one still does',t=>{
   const f=fixture(t);
@@ -296,93 +312,4 @@ test('until the player chooses, Hit sounds follows the body type',t=>{
   assert.equal(Plugin.hitSoundsType(female.p),1);
   female.p.setAttribute('hit-sounds:type',0);
   assert.equal(Plugin.hitSoundsType(female.p),0,'a choice wins over the body type');
-});
-
-// Shield and body armour sounds: rsprox recordings, ticks in docs/special-attack-sounds.md.
-const wear=(p,slot,id)=>p.getEquipment().getItems()[slot]=new c.Item(id,1);
-const {BODY_SLOT,SHIELD_SLOT,HEAD_SLOT,LEG_SLOT}=c.Equipment;
-const block=(f,values=[0],extra)=>{f.frames.length=0;c.CombatFactory.executeHit(f.hit(values,extra));f.tick();return f.frames;};
-for(const [name,shield,body,first] of [
-  ['Toktz-ket-xil over an obsidian platebody',6524,21301,2963],
-  ['malediction ward',11924,25404,2963],
-  ['anti-dragon shield over a fighter torso',1540,10551,2958],
-  ['dragonfire shield',11283,21301,2958],
-  ['rune kiteshield over a rune chainbody',1201,1113,2746],
-  ['mirror shield over a splitbark body',4156,3387,2746],
-  ['Neitiznot shield over a yak-hide body',10826,10822,1980],
-  ['dragon defender, which has no sound, over an obsidian platebody',12954,21301,2831],
-  ['dragon defender over a dragon chainbody',12954,3140,2796],
-  ['lit bug lantern over a rune chainbody',7053,1113,2826],
-  ['dragon defender over a blessed body',12954,12500,511],
-  ['fighter torso',-1,10551,2831],
-  ['iron chainbody',-1,1101,2801],
-  ["red d'hide body",-1,2501,2811],
-  ['studded body',-1,1133,2811],
-  ['hardleather body',-1,1131,2811],
-  ['xerician top',-1,13387,2811],
-  ['splitbark body',-1,3387,2756],
-  ['bloodbark body',-1,25404,511],
-]){
-  test('a blocked hit sounds like the worn armour: '+name,t=>{
-    const f=fixture(t);let pick=0;t.mock.method(c.Misc,'getRandom',()=>pick);
-    wear(f.p,SHIELD_SLOT,shield);wear(f.p,BODY_SLOT,body);
-    assert.deepEqual(block(f),[hurt(first)]);
-    if(first===511||first===1980)return;
-    t.mock.method(c.Misc,'getRandom',max=>max);
-    assert.deepEqual(block(f),[hurt(first+4)],'five variants');
-  });
-}
-test('helmet and legs do not change the block sound, and damage still plays the voice',t=>{
-  const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);
-  wear(f.p,HEAD_SLOT,21298);wear(f.p,LEG_SLOT,21304);
-  assert.deepEqual(block(f),[hurt(511)]);
-  wear(f.p,SHIELD_SLOT,6524);
-  assert.deepEqual(block(f,[5]),[hurt(518)]);
-});
-test('every splat makes its own sound: 0 and damage together play a block and a voice',t=>{
-  const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);
-  wear(f.p,BODY_SLOT,21301);
-  assert.deepEqual(block(f,[0,4]),[hurt(2831),hurt(518)]);
-  assert.deepEqual(block(f,[0,0]),[hurt(2831),hurt(2831)]);
-});
-test('armour changed before the hit lands is the armour that sounds',t=>{
-  const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);
-  let hold=c.World.processCycle+3;t.mock.method(f.p.getCombat(),'getIncomingHitCycle',()=>hold);
-  c.CombatFactory.executeHit(f.hit([0]));f.tick();assert.deepEqual(f.frames,[]);
-  wear(f.p,BODY_SLOT,2501);hold=-1;f.tick();
-  assert.deepEqual(f.frames,[hurt(2811)]);
-});
-for(const [id,type,sound] of [[2,'MAGIC',273],[7402,'MAGIC',273],[1876,'RANGED',860],[5830,'RANGED',860],[5825,'RANGED',860],[931,'RANGED',860],[4135,'RANGED',860]]){
-  test('NPC '+id+': the impact sound alone replaces the block and the voice',t=>{
-    const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);wear(f.p,SHIELD_SLOT,6524);
-    const npc=c.NPC.create(id,new c.Location(3223,3218));npc.setIndex(nextIndex++);npc.setRegistered(true);
-    t.after(()=>npc.setRegistered(false));
-    const land=(damage,combatType)=>{
-      f.frames.length=0;
-      const h=new c.PendingHit(npc,f.p,{type:()=>combatType,accuracyDefenceType:()=>undefined},{damage,hitAmount:1,rollAccuracy:false,experience:false,handleAfterHitEffects:false});
-      h.getHits()[0].setDamage(damage);h.updateTotalDamage();c.CombatFactory.executeHit(h);f.tick();return f.frames;
-    };
-    assert.deepEqual(land(0,c.CombatType[type]),[legacy(sound)]);
-    assert.deepEqual(land(3,c.CombatType[type]),[legacy(sound)]);
-    assert.deepEqual(land(0,c.CombatType.MELEE),[hurt(2963)],'only the projectile');
-    f.p.setHitpoints(0);assert.deepEqual(land(3,c.CombatType[type]),[],'nothing on a player already dead');
-  });
-}
-test('a developer who takes no damage hears no block for a damage splat, and still blocks a 0',t=>{
-  const f=fixture(t);t.mock.method(c.Misc,'getRandom',()=>0);
-  f.p.setRights(c.PlayerRights.DEVELOPER);wear(f.p,SHIELD_SLOT,6524);
-  assert.deepEqual(block(f,[5]),[]);assert.equal(f.p.getHitpoints(),50);
-  assert.deepEqual(block(f,[0]),[hurt(2963)]);
-});
-test('a hit with no splat (Tele Block, a player\'s splash) plays no block sound',t=>{
-  const f=fixture(t,{pvp:true});
-  c.CombatFactory.executeHit(f.hit([0]).withoutHitsplat());f.tick();assert.deepEqual(f.frames,[]);
-  const splash=f.hit([0]);t.mock.method(splash,'getCombatType',()=>c.CombatType.MAGIC);t.mock.method(splash,'isAccurate',()=>false);
-  c.CombatFactory.executeHit(splash);f.tick();assert.deepEqual(f.frames,[]);
-});
-test('a second 0 with its own delay blocks as it lands',t=>{
-  const f=fixture(t);
-  const hit=f.hit([0,0]);t.mock.method(hit,'getHitDelays',()=>[0,2]);
-  c.CombatFactory.executeHit(hit);f.tick();assert.deepEqual(f.frames,[hurt(511)]);
-  f.tick();f.tick();assert.deepEqual(f.frames,[hurt(511),hurt(511)]);
 });

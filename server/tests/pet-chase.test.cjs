@@ -9,7 +9,7 @@ const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
 h.key = "recipe_for_disaster";
-const CAT = 1620, HELLCAT = 1625, HELL_RAT = 4809, ASHES = 592;
+const CAT = 1620, HELLCAT = 1625, HELL_RAT = 4809, RAT = 2854, ASHES = 592;
 const GO = "Go on puss...kill that rat!", ESCAPED = "The rat manages to get away!";
 const DAVE_STATE = "recipe-for-disaster:evil-dave-state";
 let Pets;
@@ -21,7 +21,7 @@ before(async () => {
 after(() => h.teardown());
 
 /** A player in the basement with a grown cat beside them and a hell-rat three tiles off. */
-function hunt(t, { roll, dave = 3 }) {
+function hunt(t, { roll, dave = 3, prey = HELL_RAT }) {
   const f = h.actor(t, { stage: 4, at: [3080, 9890, 0], done: ["gertrudes_cat", "shadow_of_the_storm"], attributes: { [DAVE_STATE]: dave } });
   f.player.setRegistered(true);
   t.mock.method(Math, "random", () => roll);
@@ -32,7 +32,7 @@ function hunt(t, { roll, dave = 3 }) {
   f.cat.setMobileInteraction(f.player);
   f.player.setAttribute("pets:current", f.cat);
   Pets.trackCatFollower(f.player, f.cat, Pets.PET_BY_ID.get(CAT));
-  f.rat = h.spawn(f, HELL_RAT, [3081, 9887, 0]);
+  f.rat = h.spawn(f, prey, [3081, 9887, 0]);
   f.shouts = [];
   const say = f.player.forceChat.bind(f.player);
   f.player.forceChat = (text) => { f.shouts.push([f.tick, text]); return say(text); };
@@ -175,6 +175,40 @@ test("a rat killed by a cat picked up before the praise still counts", async (t)
   h.ticks(f, 5);
   assert.equal(f.player.getAttribute("pets:cat").ratsCaught, 1);
   assert.equal(f.shouts.length, 1, "no praise with no cat there");
+});
+
+/** World ticks from the caught rat going until the world has another in its place. */
+async function returns(f) {
+  const { World } = h.core;
+  const queued = () => World.getAddNPCQueue().filter((npc) => npc.getId() === f.rat.getId() && npc !== f.rat).length;
+  await tick(f, true);
+  while (!gone(f)) await tick(f);
+  const before = queued();
+  for (let wait = 1; wait <= 30; wait++) {
+    h.tick(f);
+    if (queued() > before) return wait;
+  }
+  return null;
+}
+
+test("a caught hell-rat is back 5 ticks after it goes, a common rat 3 (rsprox 243/930083, 243/930115)", async (t) => {
+  assert.equal(await returns(hunt(t, { roll: 0 })), 5);
+  assert.equal(await returns(hunt(t, { roll: 0, prey: RAT })), 3);
+});
+
+test("a logout between the rat's death and the praise keeps the catch, once; one before its death has none", async (t) => {
+  for (const [ticks, caught] of [[3, 0], [4, 1], [5, 1], [6, 1], [7, 1]]) {
+    const f = hunt(t, { roll: 0 });
+    const counts = [];
+    h.PM.createApi(`ChaseLogout${ticks}`).onCustomEvent("pets:vermin-caught", (event) => { if (event.player === f.player) counts.push(event.verminName); });
+    await tick(f, true);
+    for (let at = 1; at <= ticks; at++) await tick(f);
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+    assert.equal(Number(f.player.getAttribute("pets:cat").ratsCaught) || 0, caught, `+${ticks}`);
+    h.ticks(f, 6);
+    assert.equal(Number(f.player.getAttribute("pets:cat").ratsCaught) || 0, caught, `+${ticks}, later`);
+    assert.deepEqual(counts, Array(caught).fill("Hell-Rat"), `+${ticks}: the quests hear it as often`);
+  }
 });
 
 test("cancelling the player's tasks in mid-chase does not strand the cat", async (t) => {

@@ -1666,6 +1666,11 @@ Amascut raid at level 500 or more, gives every raider a unique of their own (`te
 rsprox 227/01852 ticks 9421-9439: five raiders, five uniques). The Tombs' sarcophagus reveals them
 together (ours).
 
+The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
+(`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
+the uncharged scythe's Charge asks how many charges to apply
+(rsprox 227/01845 ticks 5122-5125). The vyre well takes 300 runes a set and gives no vials back.
+
 ## Combat masteries (Raging Echoes)
 
 `CombatMasteries.LeagueMode.js`, data `plugins/modes/data/league-combat-masteries.json`

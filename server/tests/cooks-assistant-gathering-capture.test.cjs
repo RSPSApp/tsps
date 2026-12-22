@@ -169,9 +169,8 @@ test("picking wheat, milling flour and milking the cow play as recording 1718 sh
 
 // The cow itself. Live fills the bucket two ticks after the op (above; also rsprox 3179, rev 232, world 367) and goes on to
 // the next one 8 ticks later without a click (3179 ticks 11611 and 11619; 90, a Leagues V world, ticks 8593 and 8601).
-// Wiki (Bucket of milk): "Left-clicking a dairy cow [...] is 3 ticks, using a bucket is 4 ticks. Auto-milking after either of
-// those two methods is 8 ticks." The cowbell amulet's 6 ticks instead of 7 are the bottomless milk bucket's; no recording
-// shows it with empty buckets, so they keep their 8.
+// No recording shows a bucket used on the cow, so it shares the Milk op's ticks. No recording shows a cowbell amulet with empty
+// buckets, so they keep their 8: its 6 ticks instead of 7 are the bottomless milk bucket's.
 const COW = capture.windows[1].actions.findLast((a) => a.type === "loc");
 const { ItemIdentifiers: I } = require("../dist/util/ItemIdentifiers");
 // Where the recording's player clicked the cow from.
@@ -214,11 +213,11 @@ test("one click fills every bucket: after 2 ticks, then every 8, with or without
   }
 });
 
-test("a bucket used on the cow takes a tick more for the first", async (t) => {
+test("a bucket used on the cow fills every bucket too", async (t) => {
   const f = milker(t, [I.BUCKET, I.BUCKET]);
   await f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: I.BUCKET, target: { kind: "loc", id: COW.loc, x: COW.x, y: COW.z } }]);
   milkFor(f, 25);
-  assert.deepEqual(fills(f), [3, 11]);
+  assert.deepEqual(fills(f), [2, 10]);
 });
 
 /** A click on a widget of the interface, as the client sends it. */
@@ -321,14 +320,15 @@ test("a dialogue ends the milking, even one closed before the next bucket is due
   }
 });
 
-test("clicking the cow every tick is never faster than the Wiki's 3 ticks a bucket", async (t) => {
-  for (const every of [1, 2, 3, 4]) {
-    const f = milker(t, [I.BUCKET, I.BUCKET, I.BUCKET, I.BUCKET]);
-    for (let i = 0; i < 40; i++) {
-      if (i % every === 0) await milk(f);
-      h.tick(f);
-    }
-    const ticks = f.messages.filter((m) => m.text === "You milk the cow.").map((m) => m.tick);
-    for (let i = 1; i < ticks.length; i++) assert.ok(ticks[i] - ticks[i - 1] >= 3, `a click every ${every}: ${ticks}`);
+test("clicking the cow again restarts the wait, and the milking goes on after the last click", async (t) => {
+  // 3179: a click on every tick from 11624 to 11632 fills nothing until 11634, two ticks after the last.
+  const f = await midMilking(t, 5, [I.BUCKET]);
+  for (let i = 0; i < 9; i++) {
+    await milk(f);
+    worldTick(h, f);
   }
+  assert.deepEqual(milked(f), [1, 1], "nothing fills while clicking");
+  const last = f.tick;
+  worldTicks(f, 20);
+  assert.deepEqual(f.messages.filter((m) => m.text === "You milk the cow.").slice(1).map((m) => m.tick - last), [2, 10]);
 });

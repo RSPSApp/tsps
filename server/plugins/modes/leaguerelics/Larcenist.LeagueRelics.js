@@ -6,8 +6,8 @@
  * a clue, once: as the other Thieving relics). No guard (nor the stall's owner, whose shout sends
  * them) catches the relic's owner at a stall (`thieving:stall-watch`). A repeating pickpocket
  * follows the NPC as it wanders (Pickpocket.Thieving.js): recs 1104-1106 show an attempt every
- * 2 ticks with no clicks, hundreds in a row, until a click or the coin pouch limit.
- * Not here: the tenfold Varlamore house valuables (house thieving is not on the server).
+ * 2 ticks with no clicks, hundreds in a row, until a click or the coin pouch limit. Varlamore house
+ * valuables are tenfold too (`house-robbery:loot`; rec 1104: 10 a search, 140 the shiny object, XP as ever).
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -56,6 +56,10 @@ function stallLoot(request) {
   request.handled = true;
 }
 
+function valuables(request) {
+  if (active(request.player)) request.amount *= effect.lootMultiplier;
+}
+
 function unseen(watch) {
   if (active(watch.player)) watch.unseen = true;
 }
@@ -64,6 +68,7 @@ module.exports = function attach(api) {
   effect = Common.data.effects.larcenist;
   api.onCustomEvent("thieving:pickpocket-target", pickpocketTarget);
   api.onCustomEvent("thieving:loot", loot);
+  api.onCustomEvent("house-robbery:loot", valuables);
   api.onCustomEvent("thieving:stall-roll", succeeds);
   api.onCustomEvent("thieving:done", again);
   api.onCustomEvent("thieving:deplete-stall", keepStall);

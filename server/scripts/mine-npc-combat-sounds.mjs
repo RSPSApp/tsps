@@ -301,6 +301,8 @@ const SCOPED_SOUNDS = new Map([
     // Scripted fights whose sounds the combat hooks don't add: the Echo Dusk's cone, on the same id (7888) the
     // normal Grotesque Guardians fight attacks with (its hook swing says it plays its own sounds); Kephri's
     // throw, her room resetting her combat;
+    // Tithe Farm's watering graphic, on a line that also names its sounds; as a sound 410 is dragon_hit.
+    [410, []],
     // Ba-Ba's boulder wave and rockfall, area sounds of her room's script (the Wardens' Ba-Ba keeps 6014).
     [428, []], [1471, []], [6435, []], [5960, []], [6014, []],
 ]);

@@ -217,6 +217,16 @@ test("the Apothecary takes one use of a bottomless milk bucket", async (t) => {
   assert.equal(f.player.getInventory().getItems().find((item) => item?.getId?.() === I.BOTTOMLESS_MILK_BUCKET).getMetaValue("bottomless-milk").uses, 9);
 });
 
+test("dust and marrentill without milk get no antipoison, and he says so: the first time and for another", async (t) => {
+  const topic = ["Talk about something else.", "Talk about the Ratcatchers Quest."];
+  for (const [attributes, picks] of [[{}, topic], [{ "quest.ratcatchers.antipoison-made": 1 }, [...topic, "Could you make me another cat anti-poison potion?"]]]) {
+    const f = await meet(t, N.APOTHECARY, { stage: 11, at: VARROCK, items: [I.UNICORN_HORN_DUST, I.MARRENTILL], attributes, picks });
+    silent(f, "hands you a bottle");
+    assert.ok(f.lines.some((line) => /milk/i.test(line)), JSON.stringify(f.lines));
+    assert.deepEqual([I.CAT_ANTIPOISON, I.UNICORN_HORN_DUST, I.MARRENTILL].map((id) => amount(f, id)), [0, 1, 1]);
+  }
+});
+
 test("Gertrude keeps to A Tail of Two Cats while Bob is found", async (t) => {
   const f = await meet(t, N.GERTRUDE_2, { stage: 0, at: VARROCK, attributes: { ...DWARF, "quest.a_tail_of_two_cats.stage": 3 } });
   silent(f, "before I forget");

@@ -433,14 +433,14 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     if (held(player, I.CAT_ANTIPOISON) || player.getAttribute(ATTRIBUTE.CURED)) {
       return topicOf(`${APOTHECARY}-talking-to-the-apothecary-after-he-has-given-the-player-cat-antipoison`).map((step) => again(step, player, mixing, missing));
     }
-    return holdsAll(player, cureParts) ? mixing : missing;
+    return hasCure(player) ? mixing : missing;
   }
 
   /** "Could you make me another": the list he reads out is the other variant's, and with everything in hand he mixes. */
   function again(step, player, mixing, missing) {
     if (step.id !== "BjUxQ6") return step;
     const [ask, sure, sorry, short] = step.steps;
-    if (holdsAll(player, cureParts)) return { ...step, steps: [ask, sure, ...mixing] };
+    if (hasCure(player)) return { ...step, steps: [ask, sure, ...mixing] };
     return { ...step, steps: [ask, sure, sorry, ...missing, ...short.steps.filter((line) => line.type !== "action")] };
   }
 

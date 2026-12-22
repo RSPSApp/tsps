@@ -201,6 +201,8 @@ module.exports = function registerErnestTheChickenQuest(api) {
   /** "Veronica" page variants. */
   const VERONICA_PRE_QUEST_VARIANT = "standard-dialogue-pre-quest";
   const VERONICA_POST_QUEST_VARIANT = "standard-dialogue-post-quest";
+  /** Veronica gives another lamp for one lost before it was used. */
+  const VERONICA_LAMP = { page: PAGE_VERONICA, variant: "standard-dialogue-claiming-the-lamp-from-the-quest" };
   const VERONICA_STARTING_VARIANT = "starting-off-veronica-during-quest";
   const VERONICA_FINDING_OUT_VARIANT =
     "the-mad-scientist-veronica-during-quest-after-finding-out-about-ernest";
@@ -784,7 +786,9 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const stage = quest.getStage(player);
 
     if (npcId === VERONICA_NPC_ID) {
-      if (stage >= STAGE_COMPLETE) return { page: PAGE_VERONICA, variant: VERONICA_POST_QUEST_VARIANT };
+      if (stage >= STAGE_COMPLETE) {
+        return lamps.missing(player) > 0 ? VERONICA_LAMP : { page: PAGE_VERONICA, variant: VERONICA_POST_QUEST_VARIANT };
+      }
       if (stage >= STAGE_ODDENSTEIN) {
         return { page: PAGE_ERNEST, variant: VERONICA_FINDING_OUT_VARIANT };
       }
@@ -961,15 +965,15 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   // The 3 November 2026 update's quest XP: lamps (plugins/items/QuestRewardLamps.plugin.js) (Wiki: Update:Quest Month Kick Off, TFA Tweaks & More),
-  // paid on completion; held back for a completion not played through (experience: false).
-  function grantCompletionLamps(player, _quest, options = {}) {
-    if (options.experience === false) return;
-    api.emitCustomEvent("quest-lamps:give", { player, lamp: "ERNEST_THE_CHICKEN", count: 1 });
-  }
+  // paid on completion.
+  const lamps = require("../../items/Replacements.QuestRewardLamps")(api, {
+    lamp: "ERNEST_THE_CHICKEN", count: 1, attribute: "ernest-the-chicken:unused-lamps", ...VERONICA_LAMP,
+    isComplete: (player) => quest.isComplete(player),
+  });
 
   function rewardOnCompletion(player, completed, options) {
     reward(player, completed, options);
-    grantCompletionLamps(player, completed, options);
+    lamps.pay(player, options);
   }
 
   quest = registerQuest(api, {

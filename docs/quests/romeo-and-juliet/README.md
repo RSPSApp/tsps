@@ -116,10 +116,14 @@ keeps stage 10.
 
 ## Findings
 
+- **fixed** Romeo gives another antique lamp when an unused one was destroyed or lost, with his Wiki transcript
+  line, and the lamp can't be banked (Wiki: Antique lamp (Romeo & Juliet)). A save that finished the quest before
+  the lamps were counted (22 December 2026) is only owed a lamp it still has at its next login: nothing shows
+  whether a missing one was used.
 - **open** Not recorded, so these are Ours or missing:
   - the journal before the start and after completion;
   - stage 50 without the potion;
-  - reclaiming the antique lamp;
+  - Romeo giving another antique lamp (it follows the Wiki; see below);
   - the last-started and last-completed quest varbits and the quest rating (no quest sends them;
     quest points and the completed count are sent);
   - hidelocops.

@@ -247,8 +247,10 @@ function scrollFirsts({ player }) {
 /**
  * The board of League Firsts that stood in Lumbridge Castle on a league's own world (Wiki: League Firsts Board,
  * Info Board (Trailblazer Reloaded League), their map pins), by the world's league type.
+ * The 2020 board stood beside the Leagues Tutor (the Wiki page as of 28 October 2020); its exact tile and
+ * rotation are ours: read from the west, so the castle wall is not in the way.
  */
-const BOARDS = { 2: { id: 37482, x: 3225, y: 3208 }, 4: { id: 49995, x: 3223, y: 3211 } };
+const BOARDS = { 2: { id: 37482, x: 3225, y: 3212, rotation: 1 }, 4: { id: 49995, x: 3223, y: 3211, rotation: 0 } };
 const SCENERY = 10;
 let coreApi = null;
 
@@ -256,7 +258,7 @@ function placeBoard() {
   const board = BOARDS[Common.worldLeague()];
   if (!board) return;
   const { ObjectManager, GameObject, Location } = coreApi;
-  ObjectManager.register(new GameObject(board.id, new Location(board.x, board.y, 0), SCENERY, 0, null), true);
+  ObjectManager.register(new GameObject(board.id, new Location(board.x, board.y, 0), SCENERY, board.rotation, null), true);
 }
 
 /** Read: the firsts table, whoever reads it (the board stands on a league world). */

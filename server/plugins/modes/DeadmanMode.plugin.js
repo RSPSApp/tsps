@@ -34,6 +34,7 @@ module.exports = {
     load("Charms");
     load("Runecraft");
     load("Planks");
+    load("Clues");
     load("Shortcuts");
     load("Gathering");
     load("CharmLoot");

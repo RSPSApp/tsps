@@ -153,7 +153,7 @@ export class PlayerSession {
   private pendingPackets: Buffer[] = [];
   private pendingPacketBytes = 0;
   private packetFlushScheduled = false;
-  private player?: Player;
+  protected player?: Player;
   private lastBackpressureLogAt = 0;
   private networkPerfStartedAt = Date.now();
   private networkPerfBytes = 0;
@@ -167,7 +167,7 @@ export class PlayerSession {
   /** Whether the base the client was last given was one its area pins (see `PrivateArea.pinnedSceneBase`). */
   private replayedScenePinned = false;
   private replayedSceneVersion = 0;
-  private hasReplayedScene = false;
+  protected hasReplayedScene = false;
   private playerSyncState?: PlayerSyncState;
   private npcSyncState: NpcSyncState = createNpcSyncState();
   private readonly npcSpecificEffects = new NpcSpecificEffects();
@@ -392,7 +392,7 @@ export class PlayerSession {
   }
 
   /** The sync stream of a tap that joined mid-stream (its own encoder state); null when the taps share the main stream. */
-  private tapStream: { playerSync?: PlayerSyncState; npcSync: NpcSyncState; viewer: object; appearanceSent?: boolean } | null = null;
+  protected tapStream: { playerSync?: PlayerSyncState; npcSync: NpcSyncState; viewer: object; appearanceSent?: boolean } | null = null;
   private tapFailureLogged = false;
   /** While set, frames go to the taps only (the tap stream), not to the connection. */
   private tapOnly = false;

@@ -17,6 +17,7 @@ The collection log lives in `server/plugins/achievements/collectionlog/`. What i
 - **Pets** report through the log (owned pets are synced silently on login).
 - **Barrows:** each chest's rolled loot is logged once, even when it overflows onto the ground. The category's chest count comes from Barrows' existing saved tally.
 - **Reward shops:** successful purchases of original stock in the shops listed in `plugins/achievements/collectionlog/data/reward-shops.json` log their trackable items through `shop:purchase`. General-store resale and unrelated shops do not grant collection credit. The event reports the quantity actually paid for and delivered.
+- **A league's finished items** (Raging Echoes and Demonic Pacts) fill the slot of the part they replace: an item with no slot of its own is asked about through `collection-log:resolve`, and the league answers with the part (`server/docs/leagues.md`).
 
 A category's **count** (the "Zulrah kills: 1" line) is the content's own record. Boss pages take the
 Combat Achievement kill count (`combat-achievements:kills`, the same number the boss page shows).
@@ -57,6 +58,9 @@ api.emitCustomEvent("collection-log:obtain", { player, itemId, amount: 1 });   /
 api.emitCustomEvent("collection-log:count", { player, category: "Barrows Chests", amount: 1 });
 api.onCustomEvent("collection-log:category-count", (request) => {             // a kept count
   if (request.category === "Zulrah") request.count = kills(request.player);
+});
+api.onCustomEvent("collection-log:resolve", (request) => {                    // an item without a slot
+  if (request.itemId === FINISHED) request.loggedId = PART;                   // shownId: another name in the line
 });
 api.onCustomEvent("collection-log:category-shown", ({ player, category }) => {
   if (category === "My page") player.getPacketSender().sendVarbit(MY_COUNT_VARBIT, myCount(player));

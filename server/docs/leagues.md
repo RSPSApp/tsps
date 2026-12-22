@@ -1682,7 +1682,7 @@ Its combo boss drops, as Raging Echoes' ([Wiki](https://oldschool.runescape.wiki
 needs other regions to become usable drops as the finished item, for every character of either league
 (relics or not); Doom's cloth and Vorkath (its head drops as Ava's assembler) are Demonic Pacts' only, the adamant and rune dragons' slice and lump
 (as the dragon kiteshield and platebody) Raging Echoes' only, and the hydra tail is finished from the
-Alchemical Hydra only (ordinary hydras drop it too). `league/ComboDrops.LeagueMode.js` swaps them by
+Alchemical Hydra only, and in Demonic Pacts from ordinary hydras too (29 April 2026). `league/ComboDrops.LeagueMode.js` swaps them by
 `data/league-combo-drops.json` (cache gamevals) on the rollers' loot before it is kept: NPC kills
 and the bosses rolling through NpcDrops (`npc-drops:roll`: the Grotesque Guardians' core, Araxxor's
 fang, the Alchemical Hydra's claw, leather and tail, Cerberus's eternal crystal, Phantom Muspah's
@@ -1693,6 +1693,12 @@ the Chambers of Xeric's kodai insignia, the Colosseum's echo crystal, the brimst
 hasta, a Frozen Cache's ancient icon,
 and, in Raging Echoes only, the Volcanic Mine ore pack's broken dragon pickaxe, which comes repaired). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
 crystals give one pair of echo boots). Boosted drops still match the parts' names, as they roll.
+The drop's message names the finished item and the collection log takes the part, with the part's name in
+its line and popup (rsprox 227/555 t15473 the Magus vestige, 550 t4951 the Venator vestige, 1754 t8131 the
+tourmaline core, 1837 t7061 the avernic hilt, 910506 t2008 the hydra tail, 910530 t3614 and t14880 the hydra
+leather and claw; 237/1156 t3115 the araxyte fang, 237/1150 t15013 the echo crystal; the other parts are taken to
+be the same). The brimstone chest's line names the "Dragon hasta" itself (227/910489 t15738); ours fills the broken
+hasta's slot, once, where live printed the line again on a second hasta (227/910543 t20240 and t20315).
 
 ### Raids megarare voucher
 

@@ -97,3 +97,70 @@ test("Trouble Brewing: the player's own weapon stays when the table's axe replac
   assert.equal(weapon(f), -1);
   assert.equal(amount(f, RUNE_AXE), 1);
 });
+
+// The own bronze axe: exactly one at the end wherever it is by then, and never one handed out for it.
+const takeOff = (f) => {
+  const slot = h.core.Equipment.WEAPON_SLOT;
+  f.player.getEquipment().setItem(slot, new h.core.Item(-1, 0));
+  f.player.getInventory().adds(AXE, 1);
+};
+const axes = (f) => amount(f, AXE) + (weapon(f) === AXE ? 1 : 0);
+const widget = (group, child) => ({ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1 });
+
+test("Trouble Brewing: an own axe taken off during the round is one axe afterwards, in the pack", (t) => {
+  const { f, game } = brewing(t, AXE);
+  takeOff(f);
+  assert.equal(amount(f, AXE), 2, "their own and the table's");
+  game.finish();
+  assert.equal(axes(f), 1);
+});
+
+test("Trouble Brewing: the same on leaving the round and on a logout", (t) => {
+  for (const leave of [(f, game) => game.left(f.player), (f, game) => h.PM.emitCustomEvent("price-checker:logout", { player: f.player })]) {
+    const { f, game } = brewing(t, AXE);
+    takeOff(f);
+    leave(f, game);
+    assert.equal(axes(f), 1);
+  }
+});
+
+test("Trouble Brewing: an own axe in Guide prices when the round ends is one axe", async (t) => {
+  const { f, game } = brewing(t, AXE);
+  takeOff(f);
+  f.player.needsPlacement = false;
+  for (const button of [widget(387, 3), widget(464, 10)]) {
+    await f.connection.dispatch([button]);
+    f.connection.processTurnPackets();
+  }
+  assert.equal(f.player.getInterfaceId(), 464);
+  assert.equal(amount(f, AXE), 0, "both are in the window");
+  game.finish();
+  assert.equal(axes(f), 1);
+});
+
+test("Trouble Brewing: an own axe that is gone is not replaced by the table's", (t) => {
+  const { f, game } = brewing(t, AXE);
+  f.player.getEquipment().setItem(h.core.Equipment.WEAPON_SLOT, new h.core.Item(-1, 0));
+  f.player.getInventory().deleteNumber(AXE, amount(f, AXE));
+  game.finish();
+  assert.equal(axes(f), 0);
+});
+
+test("Trouble Brewing: finishing twice keeps the one axe", (t) => {
+  const { f, game } = brewing(t, AXE);
+  takeOff(f);
+  game.left(f.player);
+  game.left(f.player);
+  require("../plugins/minigames/troublebrewing/Game.TroubleBrewing").clearItems(f.player);
+  assert.equal(axes(f), 1);
+});
+
+test("Trouble Brewing: an axe carried into the waiting room is theirs too", (t) => {
+  const f = h.actor(t, { at: [3812, 3020, 0], done: [] });
+  h.tick(f);
+  f.player.getInventory().adds(AXE, 1);
+  const game = require("../plugins/minigames/troublebrewing/Game.TroubleBrewing").startNew({ red: [], blue: [f.player] });
+  h.ticks(f, 2);
+  game.finish();
+  assert.equal(axes(f), 1);
+});

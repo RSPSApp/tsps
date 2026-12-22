@@ -56,7 +56,7 @@ class Game {
     const [x, y, z] = Common.BASE[team].spawn;
     player.moveTo(new Common.core.Location(x, y, z));
     this.contribution.set(player, 0);
-    player.setAttribute(Common.OWN_AXE_ATTRIBUTE, wieldsBronzeAxe(player));
+    player.setAttribute(Common.OWN_AXE_ATTRIBUTE, wieldsBronzeAxe(player) || player.getInventory().contains(itemIds().axe));
   }
 
   teamOf(player) {
@@ -361,12 +361,24 @@ function clearItems(player) {
   // The game's items in Guide prices go first, then the window closes into the room the clean-up made; what still does not
   // fit lands in the lobby they are sent to.
   const ids = gameItems();
-  Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: (id) => ids.has(id), keepOpen: true });
+  const axe = itemIds().axe;
   const inventory = player.getInventory();
+  // A player who came in with a bronze axe leaves with exactly one, wherever it is by then: wielded, in the pack or in
+  // the window. The table's axe looks the same, so one is kept and the rest go; none is handed out if theirs is gone.
+  let keep = player.getAttribute(Common.OWN_AXE_ATTRIBUTE) === true && !wieldsBronzeAxe(player) ? 1 : 0;
   for (const id of ids) {
-    const amount = inventory.getAmount(id);
+    let amount = inventory.getAmount(id);
+    if (id === axe && keep > 0 && amount > 0) { amount -= 1; keep -= 1; }
     if (amount > 0) inventory.deleteNumber(id, amount);
   }
+  Common.api.emitCustomEvent("price-checker:remove-temporary-items", {
+    player,
+    discard: (id) => {
+      if (id === axe && keep > 0) { keep -= 1; return false; }
+      return ids.has(id);
+    },
+    keepOpen: true,
+  });
   inventory.refreshItems?.();
   // The table's axe can be wielded; one the player came in with stays theirs.
   if (player.getAttribute(Common.OWN_AXE_ATTRIBUTE) === false && wieldsBronzeAxe(player)) {

@@ -95,6 +95,9 @@ function recover(player) {
     return true;
   }
   if (escrow.stored !== false) {
+    // Emptied before a window closes: what it holds is the run's, and goes with the rest.
+    Shared.clearItems(player);
+    Shared.api().emitCustomEvent("price-checker:close", { player });
     player.getInventory().setItems(inventory).refreshItems();
     player.getEquipment().setItems(equipment).refreshItems();
     player.resetAttributes(); // Combat interface, bonuses and appearance must use the restored gear.

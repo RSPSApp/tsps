@@ -625,6 +625,22 @@ delete one, or a helper file it requires, run `reload_scripts` (agent MCP), `::b
   not, refuses the whole reload; so does deleting the file of a plan that runs. A running plan keeps what it started with (the result's `plans.running`): stop it
   and run it again. A plan edited on this server (`source: "edited"`) keeps the edit over its file (`plans.edited`).
 - Still a restart: the SDK and plugins. `BOT_PLANS_RUN` is read at startup only, so a new plan does not start by itself.
+- Nothing reloads by itself: saving a file changes nothing until one of the three is called.
+
+A reload never stops a running plan:
+
+| Changed | The running plan | Its bots |
+|---|---|---|
+| only the plan file | goes on with the old plan | nothing happens |
+| only the script | goes on | start the script again with the new code and their own parameters |
+| both | goes on with the old plan | start the script again with the new code and the old plan's parameters |
+
+In the last case a parameter only the new plan sets has the script's default until you stop the plan and run it again. When a bot's
+parameters no longer fit the new script, it runs on the defaults and `problems` names it.
+
+**Changing parameters is not a reload.** `bot_plan op params` changes one run at once and leaves the saved plan alone; `bot_plan op update` saves the plan on the server
+(with `applyToRuns: true` its running copies change too). Updating a shipped plan makes an edited copy that wins over its file from then on, so tune a live server with
+`bot_plan`, and edit the file for a change that belongs in the repository.
 
 Everything before the file is over the MCP:
 

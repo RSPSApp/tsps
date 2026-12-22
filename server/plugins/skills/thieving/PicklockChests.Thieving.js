@@ -354,6 +354,10 @@ function picklock(event) {
   const entry = player && object ? resolveIds().kinds.get(object.getId()) : null;
   if (!entry) return false;
   if (attempts.has(player) || ObstacleRunner.isBusy(player)) return true;
+  // `thieving:can-picklock-chest`: a plugin can refuse the attempt and answer it itself (Crab Quest's dream).
+  const permission = { player, object, allow: true };
+  api.emitCustomEvent("thieving:can-picklock-chest", permission);
+  if (!permission.allow) return true;
   if (player.getSkillManager().getCurrentLevel(core.Skill.THIEVING) < entry.kind.level) {
     player.sendMessage(`You need a Thieving level of at least ${entry.kind.level} to do this.`);
     return true;

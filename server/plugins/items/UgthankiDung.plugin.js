@@ -16,8 +16,10 @@
  *   your eyes first". Al the Camel: once every 100 ticks per camel, the pile stays 25 ticks. The Wiki
  *   allows it from halfway through My Arm's Big Adventure and never during The Feud.
  *
- * Ours, for want of a source: the sauce and bucket messages (The Feud's, as before); the two ticks
- * between the sauce and the dung; "halfway through" My Arm's Big Adventure is the stage the farming
+ * The sauce's and the bucket's words, animations and ticks are recording 243/930113's (revision 243, t4312-4351). Pouring
+ * emits "ugthanki-dung:sauce-poured" { player }, for The Feud's journal.
+ *
+ * Ours, for want of a source: "halfway through" My Arm's Big Adventure is the stage the farming
  * manual asks for camel dung (110); a player who does not meet the camel requirements gets the
  * camel's "ask me again later" branch; Al's first-time Camulet variant plays once per player; the
  * other camels share Al's 100/25 ticks; the green pile (2 in 25 on the Wiki) is not dropped. Al's
@@ -25,7 +27,15 @@
  * "first time speaking to Al again" scene after a poem plays once per player.
  */
 
-const SAUCE_DELAY_TICKS = 2;
+// Recording 243/930113 (revision 243), t4313-4339: the pouring, a camel eating, the message and at last the dung.
+const POUR_ANIMATION = 1895; // feud_hot_sauce_poisoning
+const CAMEL_EATS_ANIMATION = 1896; // camel_eats_from_trough
+const CAMEL_EATS_TICKS = 5;
+const POURED_TICKS = 6;
+const SAUCE_DELAY_TICKS = 26;
+const CAMEL_EATS_TILE = [3342, 2962]; // the camel at the trough
+const SCOOP_ANIMATION = 895; // human_fillbucket_sandpit
+const SCOOP_SOUND = 2584;
 const TROUGH_DUNG_TICKS = 100;
 const CAMEL_DUNG_TICKS = 25;
 const CAMEL_COOLDOWN_TICKS = 100;
@@ -67,8 +77,8 @@ const SAUCE_ACTION_ID = "ekGbm6";
 const FULL_INVENTORY_ID = "Y8ytAH";
 const ROOM_ID = "tNA2KV";
 
-const POUR_MESSAGE = "You pour the red hot sauce into the trough.";
-const SCOOP_MESSAGE = "You scoop the dung into the bucket.";
+const POUR_MESSAGE = "You pour some hot kebab sauce in the trough.";
+const SCOOP_MESSAGE = "You scoop up some camel dung into the bucket.";
 /** Wiki (Ugthanki dung): the refusals for Pick-up without a bucket, as the page writes them. */
 const REFUSALS = [
   "You're kidding me! I'm not picking that up.",
@@ -84,6 +94,7 @@ let core;
 let troughPile = null;
 let troughGeneration = 0;
 const camelsResting = new WeakSet();
+const pouring = new WeakSet();
 
 function ids() {
   const { ItemIdentifiers: I, ObjectIdentifiers: O } = core;
@@ -146,12 +157,28 @@ function dropAtTrough() {
   }));
 }
 
+function camelEats() {
+  const [x, y] = CAMEL_EATS_TILE;
+  for (const npc of core.World.getNpcs()) {
+    const at = npc?.getLocation();
+    if (at?.getX() === x && at.getY() === y && at.getZ() === 0) npc.performAnimation(new core.Animation(CAMEL_EATS_ANIMATION, 30));
+  }
+}
+
 function sauceOnTrough(event) {
   const { player, objectId } = event;
   if (!ids().troughs.includes(objectId) || event.itemId !== ids().sauce) return false;
   event.handled = true;
-  player.sendMessage(POUR_MESSAGE);
-  core.TaskManager.submit(new core.CountdownTask(player, SAUCE_DELAY_TICKS, dropAtTrough));
+  if (pouring.has(player)) return true;
+  pouring.add(player);
+  player.performAnimation(new core.Animation(POUR_ANIMATION));
+  core.TaskManager.submit(new core.CountdownTask({}, CAMEL_EATS_TICKS, camelEats));
+  core.TaskManager.submit(new core.CountdownTask({}, POURED_TICKS, () => {
+    pouring.delete(player);
+    player.sendMessage(POUR_MESSAGE);
+    api.emitCustomEvent("ugthanki-dung:sauce-poured", { player });
+  }));
+  core.TaskManager.submit(new core.CountdownTask({}, SAUCE_DELAY_TICKS, dropAtTrough));
   return true;
 }
 
@@ -164,7 +191,9 @@ function bucketOnDung(event) {
   // A bucket is unstackable, so the dung takes its slot.
   inventory.deleteNumber(ids().bucket, 1);
   inventory.adds(ids().dung, 1);
-  player.sendMessage(SCOOP_MESSAGE);
+  player.performAnimation(new core.Animation(SCOOP_ANIMATION, 7));
+  player.getPacketSender().sendSound(SCOOP_SOUND, 1, 0);
+  player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, SCOOP_MESSAGE)));
   return true;
 }
 

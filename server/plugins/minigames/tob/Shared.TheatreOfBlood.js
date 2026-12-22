@@ -543,14 +543,23 @@ function removeBandages(player) {
 
 /**
  * The Dawnbringer never leaves Verzik's room: it's taken when her shield falls and from anyone
- * leaving the raid. True when it was in the player's hand.
+ * leaving the raid. True when it was in the player's hand. `overflowAt`: where their own items out of
+ * Guide prices go if they don't fit, for a player about to leave the instance; at their feet without it.
  */
-function removeDawnbringer(player) {
+function removeDawnbringer(player, { overflowAt } = {}) {
   const { Equipment, Item, Flag } = core();
   const id = ITEM.DAWNBRINGER;
   const inventory = player.getInventory();
+  // One on offer comes back first: the trade is declined.
+  if (player.getTrading?.().getContainer().getAmount(id) > 0) player.getPacketSender().sendInterfaceRemoval();
   const carried = inventory.getAmount(id);
   if (carried > 0) inventory.delete(id, carried);
+  // One in Guide prices goes too; the window then closes, and stays open for anyone without one.
+  let priced = false;
+  api().emitCustomEvent("price-checker:remove-temporary-items", {
+    player, keepOpen: true, discard: (itemId) => itemId === id && (priced = true),
+  });
+  if (priced) api().emitCustomEvent("price-checker:close", { player, overflowAt });
   const equipment = player.getEquipment();
   if (equipment.getItems()[Equipment.WEAPON_SLOT]?.getId() !== id) return false;
   equipment.setItem(Equipment.WEAPON_SLOT, new Item(-1, 0));

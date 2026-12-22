@@ -147,14 +147,14 @@ function anythingForMe(player) {
   Common.talk(player, [{ player: "Yes, have you got anything for me?", mood: "happy" }], () => Retrieval.open(player));
 }
 
-/** The Wiki: the death animation picker opens here; it isn't built yet, so Death stops at his question. */
+/** The death animation picker opens after his question, for a player who has unlocked one (the Wiki). */
 function changeDeath(player) {
   Common.talk(player, [
     Common.state(player).ironman === "hardcore"
       ? { npc: "Planning your untimely demise already I see.", mood: "neutral" }
       : { npc: "Er... I suppose so.", mood: "neutral" },
     { npc: "How would you like to... die?", mood: "quiz" },
-  ]);
+  ], () => Common.api().emitCustomEvent("death-animations:choose", { player }));
 }
 
 function notNow(player) {

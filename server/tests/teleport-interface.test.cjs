@@ -71,6 +71,7 @@ function player() {
     sendMessage(message) { messages.push(message); return this; },
   };
   return {
+    getTeleportStarts: () => 0,
     texts, items, hidden, messages, attributes,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),

@@ -114,7 +114,7 @@ function cleanHerbs(event) {
   Shared.sound(player, CLEAN_SOUNDS[Math.floor(Math.random() * CLEAN_SOUNDS.length)]);
   Shared.addXp(player, "HERBLORE", herb.xp);
   const name = Shared.core().ItemDefinition.forId(herb.clean)?.getName?.() ?? herb.name;
-  player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, `You clean the ${name}.`);
+  Shared.spam(player, `You clean the ${name}.`);
   return true;
 }
 

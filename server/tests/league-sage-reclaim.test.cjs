@@ -221,3 +221,14 @@ test("Trailblazer League 2020: Last Recall hands out the crystal at a bank, and 
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3213, 3428], `a real Teleport-back put the player on the remembered tile: ${JSON.stringify(messages.slice(-3))}`);
   assert.ok((p.getAttribute("league:memories-ready") ?? 0) <= Date.now(), "and set no cooldown");
 });
+
+// Wiki, Raging_Echoes_League: "Players were also able to claim a free dramen staff from The Sage".
+test("the Raging Echoes Sage hands out a free Dramen staff, Spade, Impling jar and both Strange devices, once", (t) => {
+  const { p } = leaguer(t);
+  const free = [772, 19939, 23183, 952, 11260];
+  talk(p); choose(p, 1);
+  assert.deepEqual(free.map((id) => count(p, id)), [1, 1, 1, 1, 1]);
+  assert.equal(p.getDialogueManager().getCurrent().getText?.() ?? "You receive some items from the Sage.", "You receive some items from the Sage.");
+  talk(p); choose(p, 1);
+  assert.deepEqual(free.map((id) => count(p, id)), [1, 1, 1, 1, 1], "nothing twice");
+});

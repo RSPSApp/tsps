@@ -21,6 +21,7 @@
  *   227/910264, 910266).
  */
 const Common = require("./Common.GrotesqueGuardians");
+const CombatAchievements = require("./CombatAchievements.GrotesqueGuardians");
 const { Fight } = require("./Fight.GrotesqueGuardians");
 const { EchoFight, BOSS: ECHO_BOSS } = require("./EchoFight.GrotesqueGuardians");
 
@@ -43,6 +44,11 @@ class Roof {
     /** The bell rung, the statues not down yet. */
     this.waking = false;
     this.startedAt = -1;
+    /** The fight Dusk was finished in, until his death has played (Kills). */
+    this.finished = null;
+    /** Kills this visit, and those in a row up to now with Perfect Grotesque Guardians (CombatAchievements). */
+    this.kills = 0;
+    this.perfectInARow = 0;
     this.idle();
   }
 
@@ -188,7 +194,10 @@ class Roof {
       Common.api.emitCustomEvent("echo-boss:completed", completion);
       // The Guardians' table only for a completion the Echo service accepted (not a player who
       // died, or whose encounter ended, in the ticks before it).
-      if (completion.completed) require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
+      if (completion.completed) {
+        CombatAchievements.timed(this.player, fight.downCycle - this.startedAt);
+        require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
+      }
       // Done with: the orb's next Yes claims a new encounter.
       Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token });
       this.echo.token = null;
@@ -449,40 +458,48 @@ function isHalberd(player) {
   return Boolean(WeaponInterfaces) && player.getWeapon?.() === WeaponInterfaces.HALBERD;
 }
 
-/** Dusk: melee only; Dawn: ranged, magic or a halberd; neither while protected. */
+/**
+ * A hit being rolled at a guardian. Dusk: melee only; Dawn: ranged, magic or a halberd; neither while
+ * protected. Echo gargoyles take every style (Wiki); only Dawn stays out of plain melee's reach.
+ */
+function guardianImmune(event) {
+  const { npc, attacker, combatType } = event;
+  const dusk = Common.isDusk(npc);
+  if (!dusk && !Common.isDawn(npc)) return;
+  const fight = npc.__ggFight;
+  const echo = fight instanceof EchoFight;
+  const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
+  const melee = combatType === Common.core.CombatType.MELEE;
+  const sheltered = !fight || !fight.vulnerable(npc);
+  const outOfReach = player && melee && (echo ? npc === fight.dawn : !dusk) && !isHalberd(player);
+  const armoured = player && !echo && dusk && !melee;
+  if (!sheltered && !outOfReach && !armoured) return;
+  event.immune = true;
+  // Told as the attack is made. Protected, his wing takes any style (rsprox_transcripts/228/02217.txt, a bow).
+  if (player && dusk && !echo && !event.hit.isStatusDamage?.()) player.sendMessage(Common.message(sheltered ? "wing" : "immuneRanged"));
+}
+
+/** `onCanAttack`: Dawn on her way up is out of the fight. */
+function flownOff(event) {
+  const fight = event.target?.__ggFight;
+  if (!fight || fight instanceof EchoFight || event.target !== fight.dawn || fight.phase !== 2) return;
+  event.allow = false;
+  event.response = "INVALID_TARGET";
+}
+
+/** A hit landing: one rolled before its guardian was protected lands, as on Dawn already flying up (228/02202.txt). */
 function guardianHit({ npc, hit }) {
   const dusk = Common.isDusk(npc);
   const dawn = Common.isDawn(npc);
-  if (!dusk && !dawn) return;
+  if ((!dusk && !dawn) || hit.getBlockedDamage?.() !== undefined) return;
   const fight = npc.__ggFight;
-  const attacker = hit.getAttacker?.();
-  const type = hit.getCombatType?.();
-  const { CombatType } = Common.core;
-  let blocked = !fight || !fight.vulnerable(npc);
   const parts = hit.getHits?.() ?? [];
-  // Echo gargoyles take every style (Wiki); only Dawn stays out of plain melee's reach.
-  if (fight instanceof EchoFight) {
-    if (attacker?.isPlayer?.() && npc === fight.dawn && type === CombatType.MELEE && !isHalberd(attacker.getAsPlayer())) blocked = true;
-    if (blocked) {
-      for (const part of parts) part.setDamage(0);
-      hit.updateTotalDamage?.();
-    }
-    return;
-  }
-  if (attacker?.isPlayer?.()) {
-    const player = attacker.getAsPlayer();
-    if (dusk && type !== CombatType.MELEE) blocked = true;
-    if (dawn && type === CombatType.MELEE && !isHalberd(player)) blocked = true;
-  }
-  if (blocked) {
+  const echo = fight instanceof EchoFight;
+  if (!fight || (echo && !fight.vulnerable(npc))) {
     for (const part of parts) part.setDamage(0);
     hit.updateTotalDamage?.();
-    if (attacker?.isPlayer?.() && dusk) {
-      // Ranged and magic: his armour; melee while he can't be hurt: his wing (rsprox lines).
-      attacker.getAsPlayer().sendMessage(Common.message(type !== CombatType.MELEE ? "immuneRanged" : "wing"));
-    }
-    return;
   }
+  if (!fight || echo) return;
   // A hit stops at the phase's threshold: Dawn flies up, or Dusk turns defensive, at 225.
   const floor = (dawn && fight.phase === 1) || (dusk && fight.phase === 2) ? fight.phaseThreshold(npc) : 0;
   if (floor <= 0) return;
@@ -528,6 +545,8 @@ function attach(api) {
   api.onItemOnObject(keyOnEntrance);
   api.onObjectInteraction("The Cloister Bell", { Ring: ringBell, "Quick-start": ringBell });
   api.onObjectInteraction("Roof Exit", { Escape: escape, "Quick-escape": escape });
+  api.onNpcImmune([...Common.duskForms(), ...Common.dawnForms(), ...Object.values(Common.echoIds.npcs)], guardianImmune);
+  api.onCanAttack(flownOff);
   api.onNpcHitModify(guardianHit);
   api.onCanSpawnNpc(blockWorldSpawn);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
@@ -536,4 +555,4 @@ function attach(api) {
   api.onPlayerDisconnect(leaveWorld);
 }
 
-module.exports = { attach, Roof, roofOf, goUp, leaveRoof, entrance, keyOnEntrance, ringBell, escape, guardianHit, blockWorldSpawn, isHalberd, ROOF_ATTRIBUTE };
+module.exports = { attach, Roof, roofOf, goUp, leaveRoof, entrance, keyOnEntrance, ringBell, escape, guardianImmune, guardianHit, flownOff, blockWorldSpawn, isHalberd, ROOF_ATTRIBUTE };

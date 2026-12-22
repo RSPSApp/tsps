@@ -13,6 +13,7 @@
  * camera's chatbox buttons and the war table.
  */
 
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const Shared = require("./Shared.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
 
@@ -127,6 +128,11 @@ function raidOver({ raid }) {
   for (const viewer of [...raid.spectators]) leave(viewer, raid);
 }
 
+/** Whether the player is spectating, which is done with nothing carried. */
+function watching(player) {
+  return [...Raid.raids.values()].some((raid) => raid.spectators.has(player));
+}
+
 /** The HUD's Exit: a spectator stops watching and leaves, as when the party is gone. */
 function exitSpectating({ player }) {
   for (const raid of Raid.raids.values()) {
@@ -189,6 +195,7 @@ module.exports = function registerTheatreSpectate(api) {
   api.onCustomEvent("tob:may-spectate", friendsOnlyAdmission);
   api.onCustomEvent("tob:room-built", roomBuilt);
   api.onCustomEvent("tob:raid-over", raidOver);
+  shutRemoteSupplies(api, watching);
   api.onNpcInteraction("Abigaila", { "Talk-to": talkTo, Scry: clickScry });
   api.onInterfaceActionButton(api.core.CacheDefinitions.getComponentId(SPECTATOR_EXIT_COMPONENT), exitSpectating);
 };

@@ -4,7 +4,7 @@
  * Untradeable quest rewards with combat stats that are bought from an NPC (the barrelchest anchor, barrows gloves)
  * turn into coins for the killer on a PvP death (https://oldschool.runescape.wiki/w/Items_Kept_on_Death): the item is
  * lost, and its coin value drops for the killer as the rest of the loot does (an Ironman killer's go to the victim,
- * PlayerDeathTask.lootOwner). Kept items stay kept, and a PvM death leaves the item to the grave like any other
+ * PlayerDeathTask.dropLoot). Kept items stay kept, and a PvM death leaves the item to the grave like any other
  * untradeable.
  */
 const { PlayerDeathTask } = require("../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
@@ -38,8 +38,7 @@ function toCoinsOnPvpDeath(event, api) {
   if (coins <= 0) return;
   event.handled = true;
   if (!event.location || !PlayerDeathTask.allowsLoot(player, killer, COINS)) return;
-  const { Item, ItemOnGroundManager } = api.core;
-  ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, killer), new Item(COINS, coins), event.location);
+  PlayerDeathTask.dropLoot(event, new api.core.Item(COINS, coins));
 }
 
 module.exports = {

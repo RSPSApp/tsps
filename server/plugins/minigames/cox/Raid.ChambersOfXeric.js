@@ -20,6 +20,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const { buffDamage } = require("../RaidDifficulty");
 
 const ANIM = { CLIMB_DOWN: 827, CLIMB_UP: 828 };
 const TAB = { REFRESH: 2, START: 14 };
@@ -239,20 +240,24 @@ function removeRaidItems(player) {
     });
     if (removed) container.refreshItems();
   }
+  Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, discard: Shared.isRaidItem });
 }
 
 /** Back into the raid if it is still on and they were in it from the start; else outside. */
 function returnOnLogin({ player }) {
   Raid.raidDeaths.delete(player);
   const raid = Raid.takeRejoin(player.getUsername());
-  if (raid) {
+  // Somewhere else than they left the raid: only what it lent them goes.
+  const away = Shared.api().displacedAttribute(player, Shared.ATTR.INSIDE);
+  if (raid && !away) {
     raid.admit(player);
     return;
   }
-  if (!player.getAttribute(Shared.ATTR.INSIDE)) return;
+  if (!away && !player.getAttribute(Shared.ATTR.INSIDE)) return;
   player.setAttribute(Shared.ATTR.INSIDE, null);
   removeRaidItems(player);
   Shared.restoreStats(player);
+  if (away) return;
   player.moveTo(Shared.loc(Shared.OUTSIDE));
   Shared.raidMessage(player, "Your party could not be re-found.");
 }
@@ -291,9 +296,18 @@ function roomNpcRolledHit({ target, hit, damage }) {
   hit.rolledResistance = true;
 }
 
+/** The bosses' forms, from the vanguards (7525) to the guardians' remains (7572). */
+const BOSS_FORMS = Array.from({ length: 7572 - 7525 + 1 }, (_, index) => 7525 + index);
+
+/** A hit rolled at a raid boss its room holds immune (Room.immune). */
+function roomNpcImmune(event) {
+  const room = event.npc.__coxRoom;
+  if (room && !room.raid.destroyed && room.immune(event.npc, event.hit)) event.immune = true;
+}
+
 module.exports = function registerCoxRaid(api) {
   Shared.bind(api);
-  api.persistAttribute(Shared.ATTR.INSIDE);
+  api.persistAttribute(Shared.ATTR.INSIDE, undefined, { boundToPlace: true });
   api.onInterfaceActionButton(uid(TAB.REFRESH), refreshTab);
   api.onInterfaceActionButton(uid(TAB.START), startRaid);
   api.onObjectInteraction("Steps", { Climb: climbSteps, Reload: reloadRaid });
@@ -303,6 +317,10 @@ module.exports = function registerCoxRaid(api) {
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onPlayerDeath(respawnInRaid);
   api.onCustomEvent("player:dying", markRaidDeath);
+  api.onCustomEvent("combat:damage-apply", buffRaiderDamage);
+  api.onCustomEvent("price-checker:logout", ({ player }) => {
+    Raid.raidOf(player)?.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
+  });
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
   api.onCustomEvent("player:died", ({ player }) => Raid.raidDeaths.delete(player));
   api.onCustomEvent("player:death-failed", deathFailed);
@@ -316,6 +334,7 @@ module.exports = function registerCoxRaid(api) {
   api.onNpcBeforeDeath(roomNpcDying);
   api.onNpcHitModify(roomNpcHit);
   api.onCombatHitDamage(roomNpcRolledHit);
+  api.onNpcImmune(BOSS_FORMS, roomNpcImmune);
   api.onCustomEvent("npc-drops:location", publicDrops);
 };
 
@@ -325,4 +344,10 @@ module.exports.climbRope = climbRope;
 module.exports.startRaid = startRaid;
 module.exports.damagePoints = damagePoints;
 module.exports.returnOnLogin = returnOnLogin;
+/** A league's raids hit harder ("combat:damage-apply" { target, hit }). */
+function buffRaiderDamage({ target, hit }) {
+  const raid = target?.isPlayer?.() ? Raid.raidOf(target.getAsPlayer?.() ?? target) : null;
+  if (raid) buffDamage(hit, raid.difficulty);
+}
+
 module.exports.roomNpcRolledHit = roomNpcRolledHit;

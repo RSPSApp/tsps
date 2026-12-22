@@ -44,6 +44,8 @@
  * again ends it at once (the engine cancels the task). The rich chest's Open, and Pick-lock on an empty rich chest,
  * are not answered here.
  */
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
+
 const SOUND = Object.freeze({ ATTEMPT: 2419, OPEN: 52, LOCKED: 2402, EMPTY: 51 });
 const TICK = Object.freeze({ BUSY: 1, OPEN: 2, LOOT: 4, EMPTY: 7 });
 const MESSAGE = Object.freeze({
@@ -160,22 +162,6 @@ function eliteDone(player) {
   return request.complete === true;
 }
 
-function questComplete(player, key) {
-  const request = { player, key, complete: null };
-  api.emitCustomEvent("quest:is-complete", request);
-  return typeof request.complete === "boolean" ? request.complete : Number(player.getAttribute(`quest.${key}.stage`)) >= 2;
-}
-
-/**
- * Wiki (Clue scroll): one clue of each tier at a time unless the clue capacity allows more, carried or banked. The
- * clue capacity plugin answers; an unanswered request means the player can take one.
- */
-function ownsEasyClue(player) {
-  const request = { player, tier: "easy", allowed: null };
-  api.emitCustomEvent("treasure-trails:can-receive", request);
-  return request.allowed === false;
-}
-
 function tableFor(kind, location) {
   if (kind === "rich") return RICH_LOOT;
   const key = tileKey(location);
@@ -194,11 +180,9 @@ function rollLoot(player, kind, location) {
   const table = tableFor(kind, location);
   let [name, amount] = table[Math.min(table.length - 1, Math.floor(random() * table.length))];
   if (name === CLUE) {
-    if (ownsEasyClue(player)) [name, amount] = CLUE_COINS;
-    else {
-      const { CLUE_SCROLL_EASY_, SCROLL_BOX_EASY_ } = core.ItemIdentifiers;
-      return new core.Item(questComplete(player, "x_marks_the_spot") ? SCROLL_BOX_EASY_ : CLUE_SCROLL_EASY_, 1);
-    }
+    const clue = awardClue(api, player, "easy", core.ItemIdentifiers.CLUE_SCROLL_EASY_);
+    if (clue !== null) return new core.Item(clue, 1);
+    [name, amount] = CLUE_COINS;
   }
   const count = name === WIRE && eliteDone(player) ? ELITE_WIRE : amountOf(amount);
   return new core.Item(core.CacheDefinitions.getObjId(name), count);

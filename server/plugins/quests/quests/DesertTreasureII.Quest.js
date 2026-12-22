@@ -9,6 +9,7 @@ module.exports = function registerDesertTreasureII(api) {
     return (inventory.getFreeSlots?.() ?? 1) > 0;
   }
   const CameraShake = require("../../interface/CameraShake.plugin");
+  const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
   const { registerQuest, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -2388,16 +2389,19 @@ module.exports = function registerDesertTreasureII(api) {
     }
   }
 
+  /** The Mysterious Figure's temple: the cell, its passage and the altar. */
+  function inFinalCell(location) {
+    const x = location?.getX?.() ?? location?.x;
+    const y = location?.getY?.() ?? location?.y;
+    const z = location?.getZ?.() ?? location?.z ?? 0;
+    return z === 0 && x >= 3082 && x <= 3122 && y >= 9243 && y <= 9271;
+  }
   class FinalFigureCellArea extends api.core.Area {
     getName() { return "Mysterious Figure's Cell (Desert Treasure II)"; }
     canTeleport(player) {
-      const location = player?.getLocation?.();
-      const x = location?.getX?.() ?? location?.x;
-      const y = location?.getY?.() ?? location?.y;
-      const z = location?.getZ?.() ?? location?.z ?? 0;
       if (!inLastMedallionTrial(player) || (!player.getAttribute(FINAL_CELL_ACTIVE)
         && !player.getAttribute(FINAL_FIGURE_DEFEATED))
-        || z !== 0 || x < 3082 || x > 3122 || y < 9243 || y > 9271) return null;
+        || !inFinalCell(player?.getLocation?.())) return null;
       player.sendMessage("A strange magical force blocks your teleport."); // rsprox 1703 t16536
       return false;
     }
@@ -7018,6 +7022,8 @@ module.exports = function registerDesertTreasureII(api) {
     if (attacker.__dt2FinalFigureAttacks >= FINAL_FIGURE_SPECIAL_ATTACKS) startFinalFigureSpecial(owner, attacker);
   }
   function storeFinalCellGear(p, attribute = FINAL_CELL_GEAR) {
+    // First of all: closing a window (Guide prices) puts the items it holds back in the inventory.
+    if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
     p.setAttribute(attribute, { inventory: save(p.getInventory()), equipment: save(p.getEquipment()) });
     const clear = (container) => {
@@ -7036,6 +7042,14 @@ module.exports = function registerDesertTreasureII(api) {
     const gear = p.getAttribute(SUCELLUS_PRISON_GEAR);
     gear.inventory = gear.inventory.map(item => cellItems.has(item[0]) ? [-1, 0, null] : item);
     for (const item of kept) p.getInventory().adds(item.getId(), item.getAmount());
+  }
+  /**
+   * In Ghorrock Prison or the last cell until the chest there gives the player's things back: the Grand
+   * Exchange and the like stay shut. Outside (a death, a teleport) they open as anywhere else.
+   */
+  function heldInCells(player) {
+    if (player.getAttribute(SUCELLUS_PRISON_GEAR) && player.getPrivateArea() instanceof SucellusArea) return true;
+    return Boolean(player.getAttribute(FINAL_CELL_GEAR)) && inFinalCell(player.getLocation());
   }
   function allowScarFood(request) {
     if (request?.area !== "the-scar" || !request.player) return;
@@ -7478,6 +7492,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDialogueCondition(resolveSucellusCellCondition);
   api.onNpcDialogueCondition(resolveOtherQuestCondition);
   api.onCustomEvent("food:area", allowScarFood);
+  shutRemoteSupplies(api, heldInCells);
   api.onCustomEvent("dt2:sucellus-prison-return-stash", returnSucellusPrisonStash);
   api.onCustomEvent("dt2:sucellus-prison-complete", completeSucellusPrison);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
@@ -7613,7 +7628,7 @@ module.exports = function registerDesertTreasureII(api) {
   const lassarCity = require("../dt2/Lassar.DesertTreasureII")(api, {
     LASSAR, setLassar, inChapter, has, talk, nextTicks, showChapterTitle, statement, doubleItemStatement,
     markBossStarted: (p) => markBossStarted(p, "whisperer"), syncWhispererRemains, medallionOpen: whispererMedallionOpen,
-    ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem,
+    ensureKetla: ensureLassarKetla, hasBanked: hasBankedItem, finished: (p) => stage(p) >= S.COMPLETE,
     CISTERN_DRAIN: LASSAR_CISTERN_DRAIN_LOC, KETLA_WORKBENCH: LASSAR_KETLA_WORKBENCH,
   });
   // Read by the finale's handlers above at run time, after registration.

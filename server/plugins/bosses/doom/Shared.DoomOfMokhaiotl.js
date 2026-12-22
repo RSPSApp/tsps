@@ -308,14 +308,14 @@ function fireBeam(run, damage) {
   });
 }
 
-/** Typeless damage, queued for the next hit processing. */
-/** Typeless damage, queued for the next hit processing; `splat` picks the cache hitsplat. */
+/** Typeless damage, queued for the next hit processing; `splat` picks the cache hitsplat. Returns the hit, if any. */
 function damage(target, amount, mask = "RED", splat = null) {
   const { HitDamage, HitMask } = core();
-  if (!target || amount <= 0 || target.getHitpoints() <= 0) return;
+  if (!target || amount <= 0 || target.getHitpoints() <= 0) return null;
   const hit = new HitDamage(Math.trunc(amount), HitMask[mask]);
   if (splat != null) hit.setSplatTypes(splat, splat);
   target.getCombat().getHitQueue().addPendingDamage([hit]);
+  return hit;
 }
 
 /**

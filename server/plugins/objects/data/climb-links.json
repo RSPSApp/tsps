@@ -139,6 +139,20 @@
       "down": { "id": 10288, "x": 2914, "y": 10188, "z": 0 },
       "landing": { "x": 2914, "y": 10187, "z": 0 },
       "downLanding": { "x": 1943, "y": 4705, "z": 1 }
+    },
+    {
+      "name": "Pollnivneach, the mayor's stairs (recording 243/930113, revision 243, ticks 2702 and 2861)",
+      "up": { "id": 6244, "x": 3373, "y": 2978, "z": 0 },
+      "down": { "id": 6245, "x": 3373, "y": 2978, "z": 1 },
+      "landing": { "x": 3374, "y": 2979, "z": 1 },
+      "downLanding": { "x": 3373, "y": 2977, "z": 0 }
+    },
+    {
+      "name": "Pollnivneach, the stairs outside (Shortest Path's transports: up to 3354,2958,1 and down to 3353,2961,0)",
+      "up": { "id": 6242, "x": 3353, "y": 2958, "z": 0 },
+      "down": { "id": 6243, "x": 3353, "y": 2958, "z": 1 },
+      "landing": { "x": 3354, "y": 2958, "z": 1 },
+      "downLanding": { "x": 3353, "y": 2961, "z": 0 }
     }
   ],
   "messages": {

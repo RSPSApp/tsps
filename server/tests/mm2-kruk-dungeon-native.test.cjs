@@ -418,3 +418,67 @@ for (const [x, y, inside] of [[2531, 9227, [2531, 9224, 1]], [2548, 9225, [2543,
     assert.equal(h.stage(f), 65);
   });
 }
+
+const krukOf = (f) => [...h.core.World.getNpcs()].find(n => n?.getId() === 6805
+  && n.isRegistered() && n.getOwner()?.getUsername() === f.player.getUsername());
+
+for (const [[ex, ey], outside, [x, y], inside] of [
+  [[2531, 9225], [2531, 9228, 1], [2531, 9227], [2531, 9224, 1]],
+  [[2543, 9222], [2548, 9226, 1], [2548, 9225], [2543, 9221, 1]],
+  [[2517, 9210], [2515, 9210, 1], [2516, 9210], [2518, 9210, 1]],
+]) {
+  test(`Exit at ${ex},${ey} ends the fight outside, and Enter brings back a fresh Kruk`, async (t) => {
+    const f = actor(t, [2531, 9228, 1]);
+    await click(f, 28684, 2531, 9227, "Enter", 3);
+    const first = krukOf(f);
+    assert.ok(first);
+    for (let line = 0; line < 3; line++) await h.continueLine(f);
+    first.setHitpoints(50);
+    f.player.moveTo(new h.core.Location(...inside));
+    ticks(1);
+    await click(f, 28685, ex, ey, "Exit", 6);
+    assert.deepEqual(position(f), outside);
+    assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+    assert.ok(!krukOf(f));
+    await click(f, 28684, x, y, "Enter", 3);
+    assert.deepEqual(position(f), inside);
+    assert.ok(krukOf(f) && krukOf(f) !== first);
+    assert.equal(krukOf(f).getHitpoints(), 210);
+    assert.equal(h.shown(f)?.text, "Stop right there, Kruk!");
+  });
+}
+
+test("logging in inside the arena, leaving and entering again brings Kruk back", async (t) => {
+  const before = actor(t, [2531, 9228, 1]);
+  await click(before, 28684, 2531, 9227, "Enter", 3);
+  assert.ok(krukOf(before));
+  const at = position(before);
+  before.player.onLogout();
+  ticks(2);
+  assert.ok(!krukOf(before));
+  // The next session starts on the saved tile without going through Enter.
+  const f = actor(t, at);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.ok(!krukOf(f));
+  await click(f, 28685, 2531, 9225, "Exit", 6);
+  assert.deepEqual(position(f), [2531, 9228, 1]);
+  await click(f, 28684, 2531, 9227, "Enter", 3);
+  assert.ok(krukOf(f));
+});
+
+test("the rope west of the arena climbs out of the dungeon", async (t) => {
+  const f = actor(t, [2515, 9210, 1], [], 66);
+  await click(f, 28775, 2513, 9206, "Climb-up", 15);
+  assert.deepEqual(position(f), [2714, 2787, 0]);
+});
+
+test("a player who lost the paw can enter again without Kruk and take another", async (t) => {
+  const f = actor(t, [2531, 9228, 1], [], 66);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await click(f, 28684, 2531, 9227, "Enter", 3);
+  assert.deepEqual(position(f), [2531, 9224, 1]);
+  assert.ok(!krukOf(f));
+  assert.equal(h.shown(f), null);
+  await click(f, 28675, 2535, 9213, "Take-remains", 20);
+  assert.equal(f.player.getInventory().getAmount(19523), 1);
+});

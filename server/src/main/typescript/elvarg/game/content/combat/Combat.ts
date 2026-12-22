@@ -73,6 +73,10 @@ export class Combat {
     private damageMap: Map<Player, HitDamageCache> | null = null;
     /** The player whose damage `addDamage` recorded last. */
     private lastDamager: Player | null = null;
+    /** When `addDamage` last recorded any. */
+    private readonly lastRecorded = new TickStopwatch();
+    /** Set by keepDamageCredit: the records age no further than the last damage. */
+    private creditKept = false;
     /** The other fights that recorded this player (its damage, or it as their last target), so that leaving
      * the world takes it out of them instead of it being kept in memory by every NPC it fought. */
     private recordedIn: Set<Combat> | null = null;
@@ -193,9 +197,13 @@ export class Combat {
         if (!location) return this.PVP_TIMER_MS;
         // Multi-combat has no PJ lock; leave its existing retarget hold alone.
         if (Wilderness.isMulti(location.getX(), location.getY(), location.getZ())) return this.PVP_TIMER_MS;
-        if (Wilderness.isGeographicPvp(location)) return this.WILDERNESS_PVP_TIMER_MS;
-        if (pvpWorld) return this.PVP_WORLD_TIMER_MS;
-        return this.PVP_TIMER_MS;
+        const window = Wilderness.isGeographicPvp(location) ? this.WILDERNESS_PVP_TIMER_MS
+            : pvpWorld ? this.PVP_WORLD_TIMER_MS : this.PVP_TIMER_MS;
+        // `pvp:pj-timer` { character, ms }: a game mode's own single-way window (Deadman). Loaded
+        // lazily: PluginManager imports Player, which imports Combat.
+        const query = { character, ms: window };
+        require("../../../plugins/PluginManager").PluginManager.emitCustomEvent("pvp:pj-timer", query);
+        return query.ms;
     }
 
     public preserveMovementForTicks(ticks = 1): void {
@@ -737,6 +745,17 @@ export class Combat {
     /** Who the last attack went at (PluginAttackTimingEvent.newTarget). */
     private lastAttackTarget: Mobile | null = null;
     private lastSwingCycle = -Infinity;
+    private lastPlayerSwingCycle = -Infinity;
+
+    /** Ticks since this character last swung at a player, or Infinity when it never has. */
+    public ticksSinceSwingAtPlayer(): number {
+        return World.getProcessCycle() - this.lastPlayerSwingCycle;
+    }
+
+    /** Ticks since this character last swung at someone, or Infinity when it never has. */
+    public ticksSinceSwing(): number {
+        return World.getProcessCycle() - this.lastSwingCycle;
+    }
 
     /** Queue a special against the last opponent actually struck at, within ordinary melee reach. */
     public tryHomeSpecial(ticks: number): boolean {
@@ -862,10 +881,16 @@ export class Combat {
         // and recording it again would keep it in memory.
         if (damagerCombat?.leftWorld && !player.isRegistered()) return;
         this.lastDamager = player;
+        this.lastRecorded.reset();
         damagerCombat?.noteRecordedIn(this);
         const cached = this.damageMap?.get(player);
         if (cached) cached.incrementDamage(amount);
         else (this.damageMap ??= new Map()).set(player, new HitDamageCache(amount));
+    }
+
+    /** An attack of `attacker`'s landed on this character; a splash or a 0 counts. Kept for those whose damage counts. */
+    public noteAttackBy(attacker: Mobile): void {
+        if (attacker.isPlayer()) this.damageMap?.get(attacker as Player)?.noteAttack();
     }
 
     /** A character's own fight state; null for stand-ins without one. */
@@ -914,6 +939,19 @@ export class Combat {
         this.leftWorld = true;
     }
 
+    /**
+     * Who gets the kill is who would have had it at the last damage, however long ago that was: for a monster
+     * finished by an item after waiting at 0 hitpoints, where no more damage can renew the records.
+     */
+    public keepDamageCredit(): void {
+        this.creditKept = true;
+    }
+
+    /** The age of a player's damage that DAMAGE_CACHE_TIMEOUT is held against, in milliseconds. */
+    private creditAge(cached: HitDamageCache): number {
+        return cached.getStopwatch() - (this.creditKept ? this.lastRecorded.elapsed() : 0);
+    }
+
     /** The player who damaged this character most recently, while that damage still counts. */
     public getLastDamager(): Player | null {
         const player = this.lastDamager;
@@ -924,19 +962,20 @@ export class Combat {
         let damage = 0;
         let killer: Player | null = null;
         for (const [player, cached] of this.damageMap ?? []) {
-            if (!player.isRegistered() || cached.getStopwatch() > CombatConstants.DAMAGE_CACHE_TIMEOUT) continue;
+            if (!player.isRegistered() || this.creditAge(cached) > CombatConstants.DAMAGE_CACHE_TIMEOUT) continue;
             if (cached.getDamage() > damage) {
                 damage = cached.getDamage();
                 killer = player;
             }
         }
-        if (clearMap) this.damageMap = null;
+        if (clearMap) this.clearDamageMap();
         return killer;
     }
 
     /** Forgets recorded player damage; a fight that disengaged must not win a later kill. */
     public clearDamageMap(): void {
         this.damageMap = null;
+        this.creditKept = false;
     }
 
     /** Forgets one player's damage, so the dead do not win a later kill. */
@@ -946,19 +985,36 @@ export class Combat {
 
     public damageMapContains(player: Player): boolean {
         const cached = this.damageMap?.get(player);
-        return cached != null && cached.getStopwatch() < CombatConstants.DAMAGE_CACHE_TIMEOUT;
+        return cached != null && this.creditAge(cached) < CombatConstants.DAMAGE_CACHE_TIMEOUT;
     }
 
     public getRecentDamagers(): Player[] {
         return [...(this.damageMap ?? [])].flatMap(([player, cached]) =>
-            player.isRegistered() && cached.getDamage() > 0 && cached.getStopwatch() < CombatConstants.DAMAGE_CACHE_TIMEOUT
+            player.isRegistered() && cached.getDamage() > 0 && this.creditAge(cached) < CombatConstants.DAMAGE_CACHE_TIMEOUT
                 ? [player] : []
         );
     }
 
+    /** Ticks since an attack of `player`'s last landed on this character (HitDamageCache); Infinity when none counts. */
+    public ticksSinceAttackBy(player: Player): number {
+        return this.damageMap?.get(player)?.ticksSinceAttack() ?? Infinity;
+    }
+
+    /** Of the players whose damage counts, the one whose attack landed last; a burn, recoil or thrall is no attack. */
+    public getLastAttacker(): Player | null {
+        let last: Player | null = null;
+        let order = 0;
+        for (const [player, cached] of this.damageMap ?? []) {
+            if (cached.getAttackOrder() <= order || !player.isRegistered() || !this.damageMapContains(player)) continue;
+            order = cached.getAttackOrder();
+            last = player;
+        }
+        return last;
+    }
+
     public getRecentDamagerEntries(): Array<{ player: Player; damage: number }> {
         return [...(this.damageMap ?? [])].flatMap(([player, cached]) =>
-            player.isRegistered() && cached.getDamage() > 0 && cached.getStopwatch() < CombatConstants.DAMAGE_CACHE_TIMEOUT
+            player.isRegistered() && cached.getDamage() > 0 && this.creditAge(cached) < CombatConstants.DAMAGE_CACHE_TIMEOUT
                 ? [{ player, damage: cached.getDamage() }] : []
         );
     }
@@ -1402,6 +1458,7 @@ export class Combat {
         }
         this.lastAttackTarget = target;
         this.lastSwingCycle = cycle;
+        if (target.isPlayer?.()) this.lastPlayerSwingCycle = cycle;
         if (target.isPlayer?.()) Combat.of(target)?.noteRecordedIn(this);
 
         // The swing's own animation is what may stall the character; specials override start() and

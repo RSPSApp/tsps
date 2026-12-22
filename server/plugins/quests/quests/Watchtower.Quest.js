@@ -14,6 +14,8 @@
  * Rewards (the capture's scroll, tick 6062; the Wiki): 4 Quest points, 15,250 Magic XP, 5,000 coins
  * and the Watchtower Teleport spell scroll.
  */
+const agilityWaived = require("../../skills/AgilityWaiver");
+
 module.exports = function registerWatchtowerQuest(api) {
   const core = api.core;
   const { Skill, Location, Animation, Graphic, ItemIdentifiers: I, DialogueChainBuilder, ItemStatementDialogue } = core;
@@ -977,7 +979,7 @@ module.exports = function registerWatchtowerQuest(api) {
 
   /** The trellis: the two messages and the climb, then the first floor and 31 Agility XP two ticks later (t330-332; Wiki). */
   function climbTrellis({ player }) {
-    if (level(player, Skill.AGILITY) < 18) {
+    if (level(player, Skill.AGILITY) < 18 && !agilityWaived(api.core, player)) {
       // Ours: the requirement is the Wiki's; no capture shows the refusal.
       player.sendMessage("You need an Agility level of 18 to climb this wall.");
       return true;

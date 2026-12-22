@@ -7572,7 +7572,7 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
     const action = stepId => handlers.custom.get('npc-dialogue:action').forEach(h => h({player,stepId}));
     action('jpx35M');
     assert.equal(attrs.get('desert-treasure-ii:stranglewood-step'),'6:14','rsprox 1703 [2043]: 12 -> 14 as the scene starts');
-    action('nJRAbJ');
+    action('_BZGaE');
     assert.deepEqual(messages,['<col=e00a19>You disturb some of the Strangler tendrils...</col>']);
     assert.equal(attrs.get('desert-treasure-ii:city-entered'),undefined,'16 waits for the scene to end');
     action('o497df');
@@ -17977,22 +17977,26 @@ test('Dragon Slayer II resolves both Alec prerequisite transcript branches', asy
       getInventory: () => ({ getAmount: () => 0, getFreeSlots: () => 28, adds: () => {} }),
     };
     const alec = interactions.find(({ name }) => name === 'Alec Kincade').options['Talk-to'];
-    const conditions = handlers.condition.filter((handler) => handler.name === 'answerAlecStartRequirements');
+    const conditions = handlers.condition.filter((handler) => handler.name === 'answerAlecCondition');
     assert.equal(conditions.length, 1);
+    const qualifies = () => ['meets all the requirements', 'does not meet all the requirements'].map((text) =>
+      conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, text: `If the player ${text}:` }));
+    const accept = () => api.emitCustomEvent('npc-dialogue:choice', { player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE,
+      option: 'Yes.', playing: { page: 'Dragon Slayer II', variant: 'starting-out-talking-to-alec-kincade' } });
     completed.set('dream_mentor', false);
-    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
+    assert.deepEqual(qualifies(), [false, true], 'a missing prerequisite quest shows the unmet-requirements branch');
+    accept();
     assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), undefined, 'Alec cannot start DS2 with a missing prerequisite quest');
     assert.match(messages.at(-1), /Dream Mentor/);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), false);
     completed.set('dream_mentor', true);
-    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
-    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 1);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), true,
-      'the qualifying transcript branch is shown');
     magicLevel = 74;
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), false);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '5wzysS' }), true,
-      'the unmet-requirements branch appears when a required skill is short');
+    assert.deepEqual(qualifies(), [false, true], 'so does a required skill that is short');
+    magicLevel = 99;
+    assert.deepEqual(qualifies(), [true, false], 'the qualifying transcript branch is shown');
+    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
+    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), undefined, 'the offer itself starts nothing');
+    accept();
+    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 1);
   } finally {
     runtime.startTranscript = oldStartTranscript;
   }
@@ -20498,6 +20502,11 @@ test('RFD Awowogei big snakes drop a corpse on the ground once the monkeys have 
   }
   assert.equal(briefed.getInventory().getAmount(I.SNAKE_CORPSE), 0, 'the corpse is not handed over');
   assert.equal(briefed.getAttribute('recipe-for-disaster:awowogei-state') & 128, 128, 'hundred_ilm_snake is set');
+
+  // The NPC drop table lists an "Always" corpse too: only the quest's own may land (#8321).
+  const drops = [{ itemId: I.BONES, amount: 1 }, { itemId: I.SNAKE_CORPSE, amount: 1 }];
+  PluginManager.emitCustomEvent('npc-drops:roll', { player: briefed, npcId: core.NpcIdentifiers.BIG_SNAKE, drops });
+  assert.deepEqual(drops.map(drop => drop.itemId), [I.BONES]);
 });
 
 test('RFD Awowogei stuffing the snake takes the sliced red banana and the tchiki nut paste in one go', () => {

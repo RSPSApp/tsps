@@ -1091,6 +1091,10 @@ class Raid {
       player.getPacketSender().sendSong(MUSIC.IN_RAID).sendJingle(MUSIC.FAILED_JINGLE, 0);
     }
     Shared.later(this, WIPE_MOVE_DELAY, () => {
+      // What each has in an open window joins their own items first, so no offer falls as its trade closes.
+      for (const player of players) {
+        if (this.players.includes(player)) Shared.api().emitCustomEvent("window-items:hold", { player });
+      }
       for (const player of players) {
         if (!this.players.includes(player)) continue;
         const fought = this.member(player).fighting;
@@ -1100,6 +1104,7 @@ class Raid {
         this.remove(player);
         player.moveTo(Shared.loc(TILE.WIPE_RETURN));
         if (fought) Shared.core().PlayerDeathTask.loseItemsAsDeath(player, Shared.loc(TILE.WIPE_RETURN));
+        else Shared.api().emitCustomEvent("window-items:return", { player });
         Shared.fade(player, false);
       }
       this.dispose();

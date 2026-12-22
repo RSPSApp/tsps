@@ -1,11 +1,14 @@
 // Run after `npx tsc --build`: node --test tests/grand-exchange-held-belongings.test.cjs
 //
 // The Grand Exchange and its Collection Box stay shut in the activities a player enters without
-// their belongings: Last Man Standing, a PvP Arena duel, the Gauntlet and Recruitment Drive. Real
-// plugins, cache, Player and packets.
+// their belongings, and with them ::shops, presets and ::rares: Last Man Standing, a PvP Arena duel,
+// the Gauntlet, Recruitment Drive, Desert Treasure II's two cells and Death on the Isle's villa.
+// Real plugins, cache, Player and packets.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
 
 const GE = 465;
 const GE_COLLECT = 402;
@@ -14,7 +17,11 @@ const BONES = 536;
 const LOBBY = [3141, 3637, 1];
 const OUTSIDE = [3165, 3487, 0];
 
-before(() => h.setup([[3141, 3635], [3366, 3270], [3165, 3487], [2997, 3373], [3036, 6123], [2475, 4940]]));
+before(async () => {
+  await h.setup([[3141, 3635], [3366, 3270], [3165, 3487], [2997, 3373], [3036, 6123], [2475, 4940], [2926, 10353], [3510, 2971], [3105, 9250], [1426, 2919], [1446, 9338]]);
+  new ShopDefinitionLoader().load(); // the server's shops, as GameBuilder loads them
+  ShopManager.initialize();
+});
 after(() => h.teardown());
 
 const lms = (unit) => require(`../plugins/minigames/lms/${unit}.LastManStanding`);
@@ -41,6 +48,24 @@ async function collectAll(f) {
   f.connection.processTurnPackets();
 }
 
+/** Which of ::shops, presets and ::rares the player could use now (::rares as the real command). */
+function otherSupplies(f) {
+  const { player } = f;
+  const open = [];
+  player.getPacketSender().sendInterfaceRemoval();
+  player.needsPlacement = false;
+  command(f, "shops");
+  if (ShopManager.isOpen(player)) open.push("shops");
+  player.getPacketSender().sendInterfaceRemoval();
+  const presets = { player, allow: true, message: null };
+  h.PM.emitCustomEvent("presets:can-use", presets);
+  if (presets.allow) open.push("presets");
+  f.messages.length = 0;
+  command(f, "rares");
+  if (!f.messages.some((m) => m.text === "You can't claim a seasonal rare right now.")) open.push("rares");
+  return open;
+}
+
 /** Neither window opens, a collect click changes nothing, and the offer is still there. */
 async function keptOut(f, where) {
   f.messages.length = 0;
@@ -53,6 +78,7 @@ async function keptOut(f, where) {
   await collectAll(f);
   assert.equal(bones(f), 0, `${where}: nothing was collected`);
   assert.equal(offer(f)?.finished, true, `${where}: the offer is still there`);
+  assert.deepEqual(otherSupplies(f), [], where);
 }
 
 /** Back outside with their own things, the offer collects once. */
@@ -65,6 +91,9 @@ async function collectsOutside(f) {
   assert.equal(offer(f), undefined);
   await collectAll(f);
   assert.equal(bones(f), 1);
+  f.player.moveTo(new h.core.Location(...OUTSIDE)); // the Last Man Standing lobby is in the Wilderness, where ::shops never opens
+  // ::rares also refuses inside any area (the cells and the lobbies are areas): only what this change shuts is asked here.
+  assert.deepEqual(otherSupplies(f), ["shops", "presets", ...(f.player.getArea() == null ? ["rares"] : [])]);
 }
 
 const barrier = (f) => (f.player.needsPlacement = false, f.connection.dispatch([{ type: "object_option", id: lms("Common").locId("br_casual_entrance"), x: 3141, y: 3638, clickType: 1 }]));
@@ -174,4 +203,187 @@ test("elsewhere both windows open as before", async (t) => {
   command(f, "ge");
   assert.equal(f.player.getInterfaceId(), GE);
   await collectsOutside(f);
+});
+
+const setStage = (f, key, stage) => f.player.setAttribute(`quest.${key}.stage`, stage);
+const emit = (name, event) => h.PM.emitCustomEvent(name, event);
+
+/** A save made where the player stands, loaded by a new character who logs in. */
+function relog(t, f) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  const back = h.actor(t, { at: OUTSIDE, done: [] });
+  PlayerSave.fromPlayer(f.player).applyToPlayer(back.player);
+  back.player.needsPlacement = false;
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername() });
+  h.ticks(back, 2);
+  back.player.needsPlacement = false;
+  return back;
+}
+
+test("Ghorrock Prison: shut from the cell, through a relog, until its chest gives everything back", async (t) => {
+  let f = actor(t, [2926, 10353, 0]);
+  setStage(f, "desert_treasure_ii", 7);
+  f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
+  await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
+  h.ticks(f, 6);
+  const area = f.player.getPrivateArea();
+  assert.match(area.getName(), /Ghorrock Prison/);
+  f.player.needsPlacement = false;
+  command(f, "gecollect");
+  assert.equal(f.player.getInterfaceId(), GE_COLLECT, "open while they carry their own things");
+  f.player.moveTo(area.tile(2912 - 2872, 6348 - 6336, 2));
+  h.ticks(f, 8);
+  assert.equal(lobsters(f), 0);
+  await keptOut(f, "cell");
+  f = relog(t, f);
+  assert.match(f.player.getPrivateArea().getName(), /Ghorrock Prison/);
+  assert.equal(lobsters(f), 0);
+  await keptOut(f, "cell after a relog");
+  const request = { player: f.player, restored: false };
+  emit("dt2:sucellus-prison-return-stash", request);
+  assert.equal(request.restored, true);
+  await collectsOutside(f);
+});
+
+test("Desert Treasure II's last cell: shut inside until the chest, open outside it", async (t) => {
+  const medallion = h.core.ItemIdentifiers.SUCELLUS_MEDALLION;
+  let f = actor(t, [3510, 2970, 0]);
+  setStage(f, "desert_treasure_ii", 7);
+  f.player.setAttribute("desert-treasure-ii:medallions-placed", 0b1011); // Sucellus' is the one left to place
+  f.player.setAttribute("desert-treasure-ii:medallions-found", 0b1111);
+  f.player.getInventory().adds(medallion, 1);
+  command(f, "gecollect");
+  assert.equal(f.player.getInterfaceId(), GE_COLLECT, "open at the vault door");
+  f.player.getPacketSender().sendInterfaceRemoval();
+  await f.connection.dispatch([{ type: "object_option", id: 46743, x: 3511, y: 2970, clickType: 1 }]);
+  h.ticks(f, 22);
+  assert.equal(f.player.getLocation().getX(), 3105);
+  assert.equal(lobsters(f), 0);
+  f.player.needsPlacement = false;
+  await keptOut(f, "cell");
+  f = relog(t, f);
+  await keptOut(f, "cell after a relog");
+
+  f.player.moveTo(new h.core.Location(...OUTSIDE)); // a death leaves them outside, their things still in the chest
+  f.player.needsPlacement = false;
+  command(f, "gecollect");
+  assert.equal(f.player.getInterfaceId(), GE_COLLECT);
+  f.player.getPacketSender().sendInterfaceRemoval();
+
+  f.player.moveTo(new h.core.Location(3115, 9262, 0));
+  h.ticks(f, 2);
+  f.player.needsPlacement = false;
+  await keptOut(f, "back inside");
+  f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
+  await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
+  h.ticks(f, 8);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  await collectsOutside(f);
+});
+
+test("Death on the Isle's villa: shut while the Head Butler holds everything", async (t) => {
+  let f = actor(t, [1426, 2918, 0]);
+  setStage(f, "death_on_the_isle", 14);
+  const say = (stepId) => emit("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId, pages: [{ page: "Death on the Isle" }] });
+  say("9kVMFj");
+  await keptOut(f, "at the door");
+  h.ticks(f, 6);
+  assert.equal(lobsters(f), 0);
+  assert.equal(f.player.getLocation().getX(), 1434);
+  f.player.needsPlacement = false;
+  await keptOut(f, "party");
+  f = relog(t, f);
+  await keptOut(f, "party after a relog");
+  f.player.moveTo(new h.core.Location(1446, 9338, 0));
+  await keptOut(f, "cellar");
+  say("GMJFxO");
+  h.ticks(f, 6);
+  f.player.needsPlacement = false;
+  await collectsOutside(f);
+});
+
+const SWORD = 1319; // Rune 2h sword
+const PRICE_CHECKER = 464;
+
+/** Guide prices, opened by its button, holding everything it takes. */
+async function guidePrices(f) {
+  f.player.needsPlacement = false;
+  for (const button of [widget(387, 3), widget(PRICE_CHECKER, 10)]) {
+    await f.connection.dispatch([button]);
+    f.connection.processTurnPackets();
+  }
+  assert.equal(f.player.getInterfaceId(), PRICE_CHECKER);
+  assert.equal(f.player.__priceCheckerContainer.getAmount(SWORD), 1, "the sword is in the window");
+}
+
+/** The sword is held with everything else, once, and the window and the inventory are without it. */
+function swordHeld(f, attribute) {
+  assert.notEqual(f.player.getInterfaceId(), PRICE_CHECKER);
+  assert.equal(f.player.getAttribute(attribute).inventory.filter(([id]) => id === SWORD).length, 1, "held");
+  assert.equal(f.player.getInventory().getAmount(SWORD), 0);
+}
+
+function swordBack(f) {
+  f.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(f.player.getInventory().getAmount(SWORD), 1);
+  assert.equal(lobsters(f), 1);
+}
+
+for (const delay of [1, 2]) {
+  test(`Ghorrock Prison: items in Guide prices ${delay} ticks into the capture come back from its chest`, async (t) => {
+    const f = actor(t, [2926, 10353, 0]);
+    f.player.getInventory().adds(SWORD, 1);
+    setStage(f, "desert_treasure_ii", 7);
+    f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
+    await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
+    h.ticks(f, 6);
+    f.player.needsPlacement = false;
+    f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
+    h.ticks(f, delay);
+    await guidePrices(f);
+    h.ticks(f, 8);
+    swordHeld(f, "desert-treasure-ii:sucellus-prison-gear");
+    const request = { player: f.player, restored: false };
+    emit("dt2:sucellus-prison-return-stash", request);
+    assert.equal(request.restored, true);
+    swordBack(f);
+  });
+}
+
+for (const delay of [2, 7]) {
+  test(`Desert Treasure II's last cell: items in Guide prices ${delay} ticks into the capture come back from its chest`, async (t) => {
+    const f = actor(t, [3510, 2970, 0]);
+    setStage(f, "desert_treasure_ii", 7);
+    f.player.setAttribute("desert-treasure-ii:medallions-placed", 0b1011);
+    f.player.setAttribute("desert-treasure-ii:medallions-found", 0b1111);
+    for (const id of [h.core.ItemIdentifiers.SUCELLUS_MEDALLION, SWORD]) f.player.getInventory().adds(id, 1);
+    await f.connection.dispatch([{ type: "object_option", id: 46743, x: 3511, y: 2970, clickType: 1 }]);
+    h.ticks(f, delay);
+    await guidePrices(f);
+    h.ticks(f, 24);
+    swordHeld(f, "desert-treasure-ii:final-cell-gear");
+    f.player.moveTo(new h.core.Location(3115, 9262, 0));
+    h.ticks(f, 2);
+    f.player.needsPlacement = false;
+    f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
+    await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
+    h.ticks(f, 8);
+    swordBack(f);
+  });
+}
+
+test("Death on the Isle's villa: items in Guide prices as the Head Butler takes everything come back on leaving", async (t) => {
+  const f = actor(t, [1426, 2918, 0]);
+  f.player.getInventory().adds(SWORD, 1);
+  setStage(f, "death_on_the_isle", 14);
+  const say = (stepId) => emit("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId, pages: [{ page: "Death on the Isle" }] });
+  await guidePrices(f);
+  say("9kVMFj");
+  swordHeld(f, "death-on-the-isle:held-gear");
+  h.ticks(f, 6);
+  assert.equal(f.player.getLocation().getX(), 1434, "inside");
+  say("GMJFxO");
+  h.ticks(f, 6);
+  swordBack(f);
 });

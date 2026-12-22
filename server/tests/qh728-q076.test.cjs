@@ -493,11 +493,24 @@ test('entering the jungle-grass trapdoor to find Kruk wrenches the greegree off'
   assert.deepEqual(wrenched, [p]);
 });
 
-test('only the canonical end-of-dungeon Cavern entrance starts the Kruk fight', () => {
+test('the trapdoor lets a player who lost the paw back in for another', () => {
+  const harness = register();
+  const p = makePlayer({ items: [[I.KRUKS_PAW, 1]] });
+  harness.quest.setStage(p, 66);
+  object(harness, p, O.JUNGLE_GRASS_4, 'Investigate');
+  assert.equal(p.moves.length, 0);
+  assert.ok(p.messages.some(message => /Take his paw to Zooknock/.test(message)));
+  p.getInventory().deleteNumber(I.KRUKS_PAW, 1);
+  object(harness, p, O.JUNGLE_GRASS_4, 'Investigate');
+  choose(p, 'Yes.');
+  assert.deepEqual(p.moves.at(-1), [2509, 9169, 1]);
+});
+
+test('a Cavern entrance away from the arena does not start the Kruk fight', () => {
   const harness = register();
   const p = makePlayer();
   harness.quest.setStage(p, 65);
-  const unrelatedEntrance = object(harness, p, O.CAVERN_ENTRANCE, 'Enter', [2516, 9210, 1]);
+  const unrelatedEntrance = object(harness, p, O.CAVERN_ENTRANCE, 'Enter', [2516, 9190, 1]);
   assert.equal(unrelatedEntrance.handled, false);
   assert.equal(harness.spawned.some(npc => npc.id === N.KRUK_3), false);
   assert.equal(stage(harness, p), 65);

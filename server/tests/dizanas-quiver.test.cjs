@@ -97,7 +97,6 @@ function rangedStrength(player) {
 }
 
 let loginHandlers = [];
-let shouldKeepHandlers = [];
 let deathDropHandlers = [];
 
 before(async () => {
@@ -106,8 +105,6 @@ before(async () => {
   const api = PluginManager.createApi('DizanasQuiver');
   const onPlayerLogin = api.onPlayerLogin;
   api.onPlayerLogin = (handler) => { loginHandlers.push(handler); return onPlayerLogin?.(handler); };
-  const onShouldKeepItemOnDeath = api.onShouldKeepItemOnDeath;
-  api.onShouldKeepItemOnDeath = (handler) => { shouldKeepHandlers.push(handler); return onShouldKeepItemOnDeath?.(handler); };
   const onPlayerDeathItemDrop = api.onPlayerDeathItemDrop;
   api.onPlayerDeathItemDrop = (handler) => { deathDropHandlers.push(handler); return onPlayerDeathItemDrop?.(handler); };
   Quiver.register(api);
@@ -609,7 +606,6 @@ test('Wilderness death below 20 breaks the quiver, drops 270,000 coins and its a
   core.Wilderness.levelAt = () => 10;
   core.ItemOnGroundManager.registerLocation = (who, dropped) => drops.push(dropped);
   try {
-    assert.equal(shouldKeepHandlers[0]({ player, item }), true);
     const event = { player, killer: { isPlayer: () => true }, item, location: { getX: () => 0, getY: () => 0 }, handled: false };
     deathDropHandlers[0](event);
     assert.equal(item.getId(), I.DIZANAS_QUIVER_BROKEN_);
@@ -622,7 +618,7 @@ test('Wilderness death below 20 breaks the quiver, drops 270,000 coins and its a
   }
 });
 
-test('Wilderness death above 20 destroys an unlocked quiver, but keeps a locked one and its ammo loss', () => {
+test('Wilderness death above 20 destroys an unlocked quiver, but mangles a locked one, whose ammo is lost', () => {
   const levelAt = core.Wilderness.levelAt;
   const registerLocation = core.ItemOnGroundManager.registerLocation;
   const drops = [];
@@ -633,7 +629,6 @@ test('Wilderness death above 20 destroys an unlocked quiver, but keeps a locked 
     click(unlocked, 2);
     const unlockedItem = unlocked.worn[Equipment.CAPE_SLOT];
     unlockedItem.setMetaValue(Quiver.CHARGE_META, 10);
-    assert.equal(shouldKeepHandlers[0]({ player: unlocked, item: unlockedItem }), null);
     const destroyed = { player: unlocked, killer: { isPlayer: () => true }, item: unlockedItem, location: { getX: () => 0, getY: () => 0 }, handled: false };
     deathDropHandlers[0](destroyed);
     assert.equal(destroyed.handled, true);
@@ -646,13 +641,12 @@ test('Wilderness death above 20 destroys an unlocked quiver, but keeps a locked 
     click(locked, 2);
     const lockedItem = locked.worn[Equipment.CAPE_SLOT];
     lockedItem.setMetaValue(Quiver.CHARGE_META, 10);
-    assert.equal(shouldKeepHandlers[0]({ player: locked, item: lockedItem }), true);
     const kept = { player: locked, killer: { isPlayer: () => true }, item: lockedItem, location: { getX: () => 0, getY: () => 0 }, handled: false };
     deathDropHandlers[0](kept);
     assert.equal(kept.handled, false);
-    assert.equal(lockedItem.getId(), I.DIZANAS_QUIVER_L_UNCHARGED_);
+    assert.equal(lockedItem.getId(), I.DIZANAS_QUIVER_L_MANGLED_);
     assert.equal(Quiver.stored(locked), null);
-    assert.equal(drops.length, 0, 'locked quivers keep nothing to drop');
+    assert.deepEqual(drops.map((drop) => [drop.getId(), drop.getAmount()]), [[995, 500000]], 'its ammo does not drop');
   } finally {
     core.Wilderness.levelAt = levelAt;
     core.ItemOnGroundManager.registerLocation = registerLocation;

@@ -36,6 +36,8 @@ const PAY_DIRT_CHANCE = { low: 60, high: 105 };
 const ANIMATION_TICKS = 3;
 const PAY_DIRT_SOUND = 3600;
 const DEPLETE_SOUND = 2661;
+const INVENTORY_FULL_SOUND = 2277; // pillory_wrong
+const INVENTORY_FULL = "Your inventory is too full to hold any more pay-dirt.";
 
 /** Each pickaxe's wall-mining animation (RuneLite's MINING_MOTHERLODE_*; dragon as captured). */
 const WALL_ANIMATIONS = new Map([
@@ -158,8 +160,21 @@ function refusal(player, vein) {
   if (Mine.sackTotal(state) >= Mine.capacity(state)) {
     return "The sack is full. You should collect your ore before mining any more pay-dirt.";
   }
-  if (player.getInventory().isFull()) return "Your inventory is too full to hold any more pay-dirt.";
+  if (player.getInventory().isFull()) return INVENTORY_FULL;
   return isActive(vein) ? null : "";
+}
+
+/** The swing and each pay-dirt are spam in every rev 241-243 recording read (docs/motherlode-mine.md). */
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
+}
+
+/** A full inventory is a message box with a sound in those recordings; none shows how the other refusals are sent. */
+function refuse(player, text) {
+  if (text !== INVENTORY_FULL) return player.sendMessage(text);
+  player.getPacketSender().sendSound(INVENTORY_FULL_SOUND, 0, 0);
+  const { DialogueChainBuilder, StatementDialogue } = api.core;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
 }
 
 /** The vein's Mine. */
@@ -169,7 +184,7 @@ function mineVein({ player, objectId, location }) {
   if (!vein) return false;
   const refused = refusal(player, vein);
   if (refused !== null) {
-    if (refused) player.sendMessage(refused);
+    if (refused) refuse(player, refused);
     return;
   }
   const state = Mine.stateOf(player);
@@ -177,7 +192,7 @@ function mineVein({ player, objectId, location }) {
     player.sendMessage("You already have enough pay-dirt to fill the sack.");
   }
   const pickaxe = findBestPickaxe(player);
-  player.sendMessage("You swing your pick at the rock.");
+  spam(player, "You swing your pick at the rock.");
   player.performAnimation(wallAnimation(pickaxe));
   // The first roll is Mining's fixed delay, whatever the pickaxe (rsprox_transcripts/241/900036.txt: a vein clicked
   // beside it on tick 2853, the swing on 2854, pay-dirt on 2855); later rolls follow the pickaxe.
@@ -224,12 +239,18 @@ function awardPayDirt(player, vein, now) {
   const room = inventory.getAddableAmount?.(payDirt) ?? (inventory.isFull() ? 0 : 1);
   if (room > 0) inventory.add(payDirt, true);
   else api.getItemOnGroundManager().registers(player, payDirt);
+  spam(player, "You manage to mine some pay-dirt.");
+  player.getPacketSender().sendSound(PAY_DIRT_SOUND, 0, 0);
+  // The pay-dirt that fills the inventory opens the box and ends the mining on its own tick (d6cfc3ea t3867). The XP
+  // comes after the box, as recorded, so a level-up waits for the box to close instead of replacing it.
+  if (inventory.isFull()) {
+    refuse(player, INVENTORY_FULL);
+    stopMining(player);
+  }
   // The prospector outfit raises it ("mining:xp-multiplier"; the Wiki's Motherlode Mine shop table lists its Exp boost).
   const xp = { player, multiplier: 1 };
   api?.emitCustomEvent?.("mining:xp-multiplier", xp);
   player.getSkillManager().addExperiences(Skill.MINING, PAY_DIRT_XP * xp.multiplier);
-  player.sendMessage("You manage to mine some pay-dirt.");
-  player.getPacketSender().sendSound(PAY_DIRT_SOUND, 0, 0);
   if (vein.tile) {
     if (vein.depletesAt < 0 && !(vein.respawnsAt >= 0)) {
       vein.depletesAt = now + random(vein.upper ? LIFESPAN.upper : LIFESPAN.lower);
@@ -244,7 +265,7 @@ function tickMiner(player, mining, now) {
   const { vein } = mining;
   const refused = refusal(player, vein);
   if (refused !== null) {
-    if (refused) player.sendMessage(refused);
+    if (refused) refuse(player, refused);
     return stopMining(player);
   }
   const pickaxe = findBestPickaxe(player);

@@ -1000,7 +1000,9 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   function talkToApothecary(event) {
     const { player } = event;
     if (event.npcId !== APOTHECARY_NPC_ID) return false;
-    if (quest.getStage(player) < STAGE_APOTHECARY) return false;
+    // After the quest his own page asks which hat was lost (DialogueHandouts).
+    const stage = quest.getStage(player);
+    if (stage < STAGE_APOTHECARY || stage >= STAGE_COMPLETE) return false;
     if (hasHat(player)) return false;
     event.handled = true;
     startTranscript(

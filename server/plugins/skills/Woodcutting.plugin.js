@@ -1338,7 +1338,8 @@ function rollRespawnTicks(tree) {
  */
 function depleteTree(player, treeObject, tree) {
   const respawnTicks = rollRespawnTicks(tree);
-  const event = { player, object: treeObject, tree, respawnTicks, handled: false, felled: false };
+  // `respawnTicks` is a wild tree's wait, which content may change; `patchTicks` is a farming patch's, which stays the main game's.
+  const event = { player, object: treeObject, tree, respawnTicks, patchTicks: respawnTicks, handled: false, felled: false };
   pluginApi.emitCustomEvent("woodcutting:deplete-tree", event);
   if (event.handled) return event.felled === true;
   // Content may shorten the wait ("woodcutting:deplete-tree" `respawnTicks`): the stump's timer and its return follow.

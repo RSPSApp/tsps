@@ -370,6 +370,13 @@ function intoPrivate(player, session) {
 
 /** A new private fight: the camp and the arena copied, the camp's people and a fresh set. */
 function createPrivate(player, kind) {
+  // `hueycoatl:private` { player, refused }: a game mode may refuse a private fight (Deadman: the skulled).
+  const request = { player, refused: false };
+  api.emitCustomEvent("hueycoatl:private", request);
+  if (request.refused) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
   const inventory = player.getInventory();
   const tier = { player, tier: "Hard" };
   api.emitCustomEvent("combat-achievements:tier", tier);
@@ -475,7 +482,7 @@ function attach(pluginApi) {
   core = pluginApi.core;
   defineAreas();
   api.persistAttribute(Shared.DEATHS_ATTRIBUTE, 0);
-  api.persistAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, false);
+  api.persistAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(TAALA_INTRO_ATTRIBUTE, false);
   api.persistAttribute(ENCOUNTERED_ATTRIBUTE, false);
   api.onServerStartup(startPublic);

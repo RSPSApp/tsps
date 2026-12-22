@@ -196,7 +196,10 @@ function combine(event) {
   let bound = 0;
   for (let i = 0; i < amount; i++) if (necklace || Math.random() < SUCCESS_CHANCE) bound++;
   const extracts = Extracts.plan(player, rune.made, bound);
-  const made = bound + extracts.runes;
+  // "runecrafting:rune-multiplier" (a Deadman charm): the bound runes, not the extracts'; 1 with no listener.
+  const multiplied = { player, runeId: rune.made, altarId: event.objectId, multiplier: 1 };
+  api.emitCustomEvent("runecrafting:rune-multiplier", multiplied);
+  const made = bound * multiplied.multiplier + extracts.runes;
 
   if (bound > 0) {
     // Check the actual rolled output after the same slot-specific debits as the real transaction.
@@ -250,4 +253,12 @@ function attach(pluginApi, essence) {
   api.onItemAction("Binding necklace", { Check: checkNecklace });
 }
 
-module.exports = { attach, NECKLACE_USES };
+/**
+ * The recipes as rows, for read.skillMethods: `{ altarId, made, name, level, xp, used, talisman }` per altar and rune used (empty
+ * before attach). The talisman is spent once a use of the altar, not once a rune.
+ */
+function recipes() {
+  return TABLE ? [...TABLE].flatMap(([altarId, byRune]) => [...byRune.values()].map((recipe) => ({ altarId, ...recipe }))) : [];
+}
+
+module.exports = { attach, recipes, NECKLACE_USES };

@@ -4912,6 +4912,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at);
   }
 
+  /** The drop table's "Always" corpse is the one handleBigSnakeDeath gives; left in, a kill drops two (#8321). */
+  function stripBigSnakeCorpse({ npcId, drops }) {
+    if (npcId !== NpcIdentifiers.BIG_SNAKE) return;
+    const index = drops.findIndex((drop) => drop.itemId === ItemIdentifiers.SNAKE_CORPSE);
+    if (index >= 0) drops.splice(index, 1);
+  }
+
   function refuseHotCake(event) {
     if (event.npcId !== NpcIdentifiers.MOUNTAIN_DWARF
       || event.itemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || stage(event.player) < STAGE_OPENING_COMPLETE) return;
@@ -5283,7 +5290,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(GUIDE_STATE_ATTRIBUTE);
   api.persistAttribute(GUIDE_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(GUIDE_QUIZ_ATTRIBUTE, null);
-  api.persistAttribute(GUIDE_VISION_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(GUIDE_VISION_EXIT_ATTRIBUTE, null, { boundToPlace: true });
   api.persistAttribute(DAVE_STATE_ATTRIBUTE);
   api.persistAttribute(DAVE_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(DAVE_RECIPE_ATTRIBUTE);
@@ -5294,7 +5301,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.persistAttribute(AWOWOGEI_STATE_ATTRIBUTE);
   api.persistAttribute(AWOWOGEI_STAGE_ATTRIBUTE, 0);
   api.persistAttribute(AWOWOGEI_COOKING_ATTRIBUTE, null);
-  api.persistAttribute(ALL_FREED_EXIT_ATTRIBUTE, null);
+  api.persistAttribute(ALL_FREED_EXIT_ATTRIBUTE, null, { boundToPlace: true });
   api.persistAttribute(AWOWOGEI_STUFFING_ATTRIBUTE, 0);
   api.persistAttribute(AMIK_STATE_ATTRIBUTE);
   api.persistAttribute(AMIK_STAGE_ATTRIBUTE, 0);
@@ -5388,6 +5395,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcDeath(handleAmikCombatDrop);
   api.onGroundItemPickup(handleAmikPickup);
   api.onNpcDeath(handleBigSnakeDeath);
+  api.onCustomEvent("npc-drops:roll", stripBigSnakeCorpse);
   api.onCanAttack(enforceFlambeedIceGloves);
   api.onPrayerDisabled(disableFinalRoomPrayers);
   api.onNpcDeath(coolCakeAfterIcefiend);

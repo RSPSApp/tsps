@@ -507,6 +507,7 @@ module.exports = function registerTombsRewards(api) {
   api.onInterfaceActionButton(LOOT_ITEMS_UID, clickLootItem);
   api.onCustomEvent("interface:closed", lootInterfaceClosed);
   api.persistAttribute(Rewards.ATTR_LOOT);
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) => items.push(...Rewards.lootOf(player)));
   api.persistAttribute(Rewards.ATTR_THREAD);
   api.persistAttribute(Rewards.ATTR_SARCOPHAGUS);
   api.persistAttribute(ATTR_MET_OSMUMTEN, 0);

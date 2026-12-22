@@ -35,10 +35,12 @@ const ThroneRoom = require("./ThroneRoom.Construction");
 const Menagerie = require("./Menagerie.Construction");
 const Decorations = require("./Decorations.Construction");
 const GoblinDecorations = require("./GoblinDecorations.Construction");
+const Ornaments = require("./Ornaments.Construction");
 const GamesRoom = require("./GamesRoom.Construction");
 const CombatRings = require("./CombatRings.Construction");
 const Tea = require("./Tea.Construction");
 const Topiary = require("./Topiary.Construction");
+const Pumpkin = require("./Pumpkin.Construction");
 const TipJar = require("./TipJar.Construction");
 const Bookcase = require("./Bookcase.Construction");
 const Scrying = require("./Scrying.Construction");
@@ -309,6 +311,7 @@ function enterHouse(player, buildingMode, diaryEntryContext = null, via = "telep
   syncHouseOptions(player);
   syncKickOption(player);
   GoblinDecorations.onHouseEnter(player, house);
+  if (house?.owner === player) Ornaments.syncVarbits(house);
   SuperiorGarden.onHouseEnter(player, house);
   if (via === "options") player.sendMessage(buildingMode ? "Building mode is now on." : "Building mode is now off.");
   if (canCreditDiaryTask && house.owner === player && houseFor(player) === house) {
@@ -774,7 +777,7 @@ function toggleCreative({ player }) {
  */
 function furnitureLevel(player, buildable) {
   const level = constructionLevel(player);
-  if (buildable?.tool === "watering-can" || (buildable && GardenPlants.isGardenPlant(buildable))) return level;
+  if (buildable && GardenPlants.needsWater(buildable)) return level;
   const request = { player, buildable, boost: 0 };
   api.emitCustomEvent("construction:level-boost", request);
   return level + Math.max(0, Number(request.boost) || 0);
@@ -1446,9 +1449,8 @@ function getBuildMaterials(player, house, target, buildable) {
     if (player.getSkillManager().getCurrentLevel(skill) < requirement.level)
       return `You need ${skill === Skill.RUNECRAFTING ? "Runecraft" : skill.getName()} level ${requirement.level} to build that.`;
   }
-  // Natural teleports and garden plants use a filled watering can instead (Wiki: Teleport space; Formal garden).
-  const wateringBuild = buildable.tool === "watering-can" || GardenPlants.needsOnlyWater(buildable);
-  if (!creative && !wateringBuild && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
+  // Garden plants, themes and natural teleports use a filled watering can instead (Wiki: Formal garden; Theme space; Teleport space).
+  if (!creative && !GardenPlants.needsOnlyWater(buildable) && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
   // A flatpack is made away from any hotspot: no furniture there to upgrade.
   const existing = target ? house.getFurnitureAtTarget(target)?.buildableKey : undefined;
   const previous = buildable.materials.find(material => Data.BUILDABLE_BY_KEY.has(material.source))?.source;
@@ -1608,7 +1610,7 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
 
 function completeFurniture(player, house, target, buildable, materials) {
   if (target && isCreative(player)) return placeFurniture(player, house, target, buildable);
-  useMaterials(player, buildable, materials);
+  if (!buildable.keepsMaterials) useMaterials(player, buildable, materials);
   player.getSkillManager().addExperiences(Skill.CONSTRUCTION,
     actionExperience(api, player, "CONSTRUCTION", null, CarpenterOutfit.withBonus(player, buildable.experience)));
   // Wiki (Spirit tree (Construction), Spirit tree & fairy ring): a planted spirit tree gives Farming experience too.
@@ -1626,7 +1628,7 @@ function completeFurniture(player, house, target, buildable, materials) {
 
 /** The piece goes in and the house redraws (what a build does once its costs are paid). */
 function placeFurniture(player, house, target, buildable) {
-  house.setFurniture(target, buildable);
+  house.setFurniture(target, buildable, isCreative(player));
   GoblinDecorations.inheritDecorations(house, buildable.savesAs ?? buildable.key);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
   if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
@@ -1728,6 +1730,14 @@ function tryRemoveFurniture(event) {
   return removeFurniturePrompt(player, house, event.location, event.objectId, type);
 }
 
+/** What removing a piece gives back (`returnsMaterials`): the Greenman statue (Wiki: Greenman statue (Construction)). */
+function returnedMaterials(furniture) {
+  // A piece built in creative mode cost nothing, so nothing comes back, whatever the mode is now.
+  if (furniture?.free) return [];
+  const buildable = Data.BUILDABLE_BY_KEY.get(furniture?.buildableKey);
+  return buildable?.returnsMaterials ? buildable.materials : [];
+}
+
 /** "Really remove it?" for the building-mode owner, then the piece at `location` comes out. */
 function removeFurniturePrompt(player, house, location, objectId, type) {
   const problem = house.canRemoveFurniture(location, objectId, type);
@@ -1740,8 +1750,13 @@ function removeFurniturePrompt(player, house, location, objectId, type) {
     if (houseFor(player) !== house || !isBuildingMode(player)) return;
     const currentProblem = house.canRemoveFurniture(location, objectId, type);
     if (currentProblem) return Menu.refuse(player, currentProblem);
+    const returned = returnedMaterials(house.getFurnitureAt(location, objectId, type));
+    const amount = returned.reduce((total, material) => total + material.amount, 0);
+    // Ours: no recording or Wiki line for removing one with a full inventory.
+    if (player.getInventory().getFreeSlots() < amount) return player.sendMessage("You don't have enough inventory space.");
     const furniture = house.removeFurniture(location, objectId, type);
     if (!furniture) return;
+    for (const material of returned) player.getInventory().adds(material.itemId, material.amount);
     player.performAnimation(new Animation(REMOVE_ANIMATION));
     rebuildHouse(player, house);
     api.emitCustomEvent("construction:furniture-removed", { player, house, furniture });
@@ -1761,7 +1776,7 @@ function onObject(event) {
 }
 
 function onItemOnObject(event) {
-  if (Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event)) return true;
+  if (Ornaments.useScroll(event) || Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event)) return true;
   if ((event.itemId === TINDERBOX_ID || event.itemId === ItemIdentifiers.MARRENTILL) && Altars.lightHouseBurner(event)) return true;
   if (!HAMMERS.includes(event.itemId) && event.itemId !== SAW_ID) return false;
   return openBuildMenu(event);
@@ -1772,6 +1787,7 @@ function handleFurnitureAction(event) {
   if (!house) return;
   const action = event.definition?.getInteractions()?.[event.clickType - 1]?.toLowerCase();
   if (action === "sit-on" && sitOnChair(event)) { event.handled = true; return; }
+  if ((action === "remove" || action === "revert") && Ornaments.takeOff(event)) { event.handled = true; return; }
   if (action === "remove") { if (tryRemoveFurniture(event)) event.handled = true; return; }
   if (action === "upgrade") {
     if (!isBuildingMode(event.player)) { event.player.sendMessage("Only the owner can upgrade furniture in building mode."); event.handled = true; return; }
@@ -2158,10 +2174,12 @@ function attach(api) {
   Menagerie.attachMenagerie(api);
   Decorations.attachDecorations(api);
   GoblinDecorations.attachGoblinDecorations(api);
+  Ornaments.attach(api);
   GamesRoom.attachGamesRoom(api);
   CombatRings.attachCombatRings(api);
   Tea.attachTea(api);
   Topiary.attachTopiary(api);
+  Pumpkin.attachPumpkin(api);
   TipJar.attachTipJar(api);
   Bookcase.attachBookcase(api);
   Storage.attachStorage(api);

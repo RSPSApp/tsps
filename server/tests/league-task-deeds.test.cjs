@@ -1102,7 +1102,7 @@ test("kill-each: one death of each NPC, in the task's area (Defeat a Moss, Fire 
 function killWith(f, name, opts = {}) {
   const { NPC } = require("../dist/game/entity/impl/npc/NPC");
   const { NPCDeathTask } = require("../dist/game/task/impl/NPCDeathTask");
-  const id = core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
+  const id = typeof name === "number" ? name : core.CacheDefinitions.getNpcId(name) ?? [...Array(20000).keys()].find((each) => core.CacheDefinitions.getNpc(each)?.name === name);
   assert.ok(id !== undefined && id !== null, `no NPC ${name}`);
   const at = f.player.getLocation();
   const npc = new NPC(id, new core.Location(at.getX() + 1, at.getY(), at.getZ()));
@@ -1328,8 +1328,10 @@ test("conditional/area kills: the monster and the place (Snail, Elf, Tortoise, S
   killWith(elf, "Elf Warrior");
   assert.ok(done(elf, "defeat-an-elf-in-tirannwn"));
   const tortoise = at(2700, 3400); // Kandarin
-  killWith(tortoise, "Tortoise");
-  assert.ok(done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"));
+  killWith(tortoise, 6075);
+  assert.ok(!done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"), "the tortoise without riders");
+  killWith(tortoise, 6076);
+  assert.ok(done(tortoise, "defeat-a-tortoise-with-riders-in-kandarin"), "the tortoise with riders");
   const spinners = at(2660, 2600); // Pest Control's arena, Asgarnia
   for (let i = 0; i < 5; i++) killWith(spinners, "Spinner");
   assert.ok(done(spinners, "defeat-5-spinners"), spinners.messages.join(" | "));

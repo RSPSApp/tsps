@@ -31,6 +31,7 @@ const CURTAIN_WALL_DECO = {
   TORN_CURTAINS: Ids.loc("poh_wall_deco_1"),
   CURTAINS: Ids.loc("poh_wall_deco_2"),
   OPULENT_CURTAINS: Ids.loc("poh_wall_deco_3"),
+  LEAGUE_CURTAINS: Ids.loc("poh_wall_deco_league05"),
 };
 const allocatedHouses = new Array(HOUSE_ALLOCATION_COUNT).fill(false);
 function allocateHouse() {

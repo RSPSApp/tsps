@@ -35,6 +35,8 @@ export class PlayerOptionPacketListener {
     if (option === 3) return FollowPlayerPacketListener.request(player, index);
     if (PlayerOptionPacketListener.routed(player, target, option)) return;
     player.getMovementQueue().walkToEntity(target, () => {
+      // As the click itself is refused: a trade, a teleport or a death on the way ends the option.
+      if (player.busy()) return;
       PluginManager.emitPlayerOption({ player, target, option, handled: false });
     });
   }

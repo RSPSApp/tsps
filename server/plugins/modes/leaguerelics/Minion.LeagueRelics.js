@@ -307,6 +307,8 @@ function summon(player) {
   const here = player.getLocation();
   const npc = api.spawnNpc({ id: styleNpc("melee"), x: here.getX(), y: here.getY(), z: here.getZ(), owner: player, wanderRadius: 0 });
   if (!npc) return;
+  // Summoned inside an instance (the Gauntlet, Vorkath), it is in the owner's instance.
+  player.getPrivateArea()?.add(npc);
   npc.setPet(true);
   // Ours: a summon keeps passing NPCs and players, unlike a follower pet.
   npc.setFlag?.("movement:walk-through-entities");
@@ -401,7 +403,16 @@ function feed(event) {
   const whistleId = core.ItemIdentifiers.MINION_WHISTLE;
   const other = event.usedItemId === whistleId ? event.usedWithItemId : event.usedWithItemId === whistleId ? event.usedItemId : -1;
   const slot = event.usedItemId === whistleId ? event.usedWithItemSlot : event.usedItemSlot;
-  if (other < 0 || !zamorakIds.has(other) || !active(event.player)) return;
+  if (other < 0 || !active(event.player)) return;
+  if (DATA.echoItems.includes(core.CacheDefinitions.getItem(other)?.name)) {
+    // Wiki (Minion, Notes): offering an echo item makes the minion say so.
+    event.handled = true;
+    const npc = minions.get(event.player)?.npc;
+    if (npc?.forceChat) npc.forceChat(DATA.echoRefusal);
+    else event.player.sendMessage(DATA.echoRefusal);
+    return;
+  }
+  if (!zamorakIds.has(other)) return;
   event.handled = true;
   const player = event.player;
   const items = given(player);
@@ -415,6 +426,11 @@ function login({ player }) {
   if (Common.leagueOf(player) === null) return;
   sendActive(player, false);
   sendRules(player);
+}
+
+/** Wiki: the whistle may be taken into the Gauntlet. */
+function gauntletKit({ player, carried }) {
+  if (active(player)) Common.keepInGauntlet(player, carried, (item) => core.ItemDefinition.forId(item.id)?.getName?.() === DATA.whistle);
 }
 
 function logout({ player }) {
@@ -437,6 +453,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("ground-items:reward", noteTaken);
   api.onCustomEvent("league:login", login);
   api.onPlayerLogout(logout);
+  api.onCustomEvent("gauntlet:starting-kit", gauntletKit);
 };
 
 Object.assign(module.exports, {

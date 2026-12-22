@@ -21,7 +21,12 @@ export class PickupItemPacketListener {
 
     player
       .getMovementQueue()
-      .walkToGroundItem(position, () => ItemOnGroundManager.pickup(player, groundItem));
+      .walkToGroundItem(position, () => {
+        // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
+        // it, as busy() refuses the click itself.
+        if (player.busy()) return;
+        ItemOnGroundManager.pickup(player, groundItem);
+      });
   }
 
 }

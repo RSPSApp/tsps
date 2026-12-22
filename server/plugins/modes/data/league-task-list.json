@@ -30,6 +30,7 @@
     "skill": { "varbit": 13340, "component": 40, "slots": [1, 7], "source": "enum 4105 (Skill) and the captured if_setevents range" }
   },
   "messages": {
+    "pointsEarned": { "text": "You have earned <col={colour}>{points}</col> League Points. You now have <col={colour}>{total}</col> League Points in total.", "leagues": [5], "source": "captures 89 and 100 (Raging Echoes, tick 642: after the task line); Demonic Pacts captures have none" },
     "completed": { "text": "Congratulations, you've completed {article} {tier} task: <col={colour}>{name}</col>.", "source": "capture 227/00070: \"Congratulations, you've completed an easy task: <col=20C2FE>Fletch an Oak Shortbow</col>.\"" },
     "searchUsage": { "text": "Use ::leaguetasks <search> to find a task by name or id.", "source": "ours" },
     "searchNone": { "text": "No {league} task matches \"{search}\".", "source": "ours" },

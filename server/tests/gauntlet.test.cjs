@@ -1095,6 +1095,27 @@ test('an Egniol potion: water-filled vial, grym leaf, 10 shards ground to dust',
   }
 });
 
+test('a spare component grinds into 80 shards after a confirmation, and the run names its Egniol vial', () => {
+  bindPrep();
+  const { player, run } = startedRun('Grinder', { random: seeded(47), corrupted: true });
+  try {
+    const items = Items.itemsFor('corrupted');
+    player.inventory.adds(items.spike);
+    hooks.itemOnItem['Pestle and mortar|Corrupted spike']({ player, usedItemId: items.pestle, usedWithItemId: items.spike });
+    assert.ok(player.inventory.contains(items.spike), 'nothing before the confirmation');
+    const yes = hooks.prompts.at(-1).args[1];
+    yes();
+    yes();
+    assert.equal(player.inventory.getAmount(items.spike), 0);
+    assert.equal(player.inventory.getAmount(items.shards), 80, 'a second confirmation grinds nothing');
+    const dose = { player, name: 'Egniol potion' };
+    hooks.custom['potions:dose'](dose);
+    assert.equal(dose.emptyItemId, items.vial);
+  } finally {
+    run.end('exit', { fade: false });
+  }
+});
+
 test('with a full inventory the bowl and the pestle take nothing they have no room to give back', () => {
   bindPrep();
   const { player, run } = startedRun('Packed', { random: seeded(43) });
@@ -1403,7 +1424,13 @@ test('its max hit follows the armour tier and the protection prayer (Wiki)', () 
     player.equipment.setItem(0, { getId: () => items.helm[2] });
     player.equipment.setItem(4, { getId: () => items.body[2] });
     player.equipment.setItem(7, { getId: () => items.legs[1] });
-    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'the lowest piece counts');
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'tiers 3 + 3 + 2');
+    player.equipment.setItem(4, { getId: () => items.body[0] });
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'one of each tier counts as full attuned');
+    player.equipment.setItem(4, { getId: () => items.body[2] });
+    player.equipment.setItem(7, { getId: () => -1 });
+    assert.equal(Hunllef.armourTier(player, 'regular'), 2, 'two perfected pieces count as full attuned');
+    player.equipment.setItem(7, { getId: () => items.legs[1] });
     assert.equal(Hunllef.MAX_HIT.regular.prayed[3], 6);
     assert.deepEqual(Hunllef.MAX_HIT.corrupted.unprayed, [68, 55, 45, 35]);
     // Praying correctly against ranged with attuned gear: never above 8.

@@ -16,8 +16,7 @@ travel: travel_to
 The quest was compared with whole live runs and played from a fresh account to completion, the
 essence-mine teleport, a relog and a repeat talk. Chat lines, varp 63 and the progress varbits on
 varp 3404 (32799 after the package, 32831 after the notes, 32895 at completion, 33151 after the
-tower story) matched the recordings. One dialogue branch waits for a dialogue re-import, and
-nothing was checked on screen.
+tower story) matched the recordings. Nothing was checked on screen.
 
 Evidence: RSProx recordings 105488 and 105577 (rev 241, whole runs), 105338 (rev 240, a whole run
 through the "not interested" branch and the post-quest menus), 105335 (rev 240, the start), 105650
@@ -25,15 +24,19 @@ and 105652 (the teleport refused before the quest). These are not on rsprox.net.
 
 ## Findings
 
-- **open** After "No, I don't think you are Sedridor." and the proof, "Okay, here you are." plays
+- **fixed** After "No, I don't think you are Sedridor." and the proof, "Okay, here you are." played
   the "I don't seem to have it with me." scene to a player holding the talisman. The dialogue
-  dumper links the Wiki's "above" to the wrong branch; fixed there, not yet imported. Talking to
-  Sedridor again hands it over.
+  dumper linked the Wiki's "above" to the wrong branch; the full dialogue re-fetch (#9013) brought
+  in the fix.
 - **fixed** Wizard Distentor's Talk-to teleport did nothing; only the Teleport option worked.
 - **fixed** Sedridor's teleport menu opened before the completion scroll. Live closes the chatbox
   for the scroll and opens the menu when the scroll is closed (105488 tick 825, 105577 tick 1119).
 - **fixed** After completion Sedridor offered "I have news on Persten." and "How are things at the
   Temple of the Eye?" to everyone.
+- **fixed** After completion Sedridor offered "I found this rather odd gem in my travels." to everyone. It
+  needs an air diamond, water sapphire, fire ruby or earth emerald in the inventory
+  (Transcript:Archmage Sedridor). Asking about one now shows it in an item box and plays the rest of his
+  answer, which stopped at "please give it to me." because the import has no box there.
 - **fixed** After the old Wizards' Tower story the menu offered the story again instead of live's
   teleport, who else knows it and "Thanks for the information." (105338 tick 3645).
 - **fixed** A wizard's dialogue teleport chanted twice and took two ticks longer than live, and the

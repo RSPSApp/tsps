@@ -83,6 +83,19 @@ test('a melee hit on the NPC plays its hit sound to the attacker', (t) => {
   assert.deepEqual(f.heard, [HIT_SOUND]);
 });
 
+test("Melzar's Maze key rat sends one private hit and death sound (#4745)", (t) => {
+  // Normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4, ticks 19126 and 19128.
+  const f = fighter(t, 3969);
+  const hit = encodeSound(713, { loops: 1, delay: 0 });
+  const death = encodeSound(711, { loops: 1, delay: 0 });
+  const sounds = () => f.frames.filter(frame => frame[0] === hit[0]);
+  CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0));
+  assert.deepEqual(sounds(), [hit]);
+  f.npc.getCombat().addDamage(f.player, 10);
+  new NPCDeathTask(f.npc, true).execute();
+  assert.deepEqual(sounds(), [hit, death]);
+});
+
 test('a player\'s spell that splashes plays no hit sound', (t) => {
   const f = fighter(t);
   const splash = new PendingHit(f.player, f.npc, CombatFactory.MAGIC_COMBAT, 0);
@@ -147,6 +160,8 @@ test('Karil the Tainted (1675) sends area sound 2695 (loops=1, delay=0, range=5)
 test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), Pyrefiends/Pyrelords, Fire Giants, Turoths and the maze key zombie send private SynthSound packets (delay 0), while 3130/7932/7935 send no NpcCombatSounds attack', (t) => {
   const cases = [
     [2027, 399, 397, 398],
+    [3972, 779, 2548, 777],
+    [3975, 3757, 3755, 3756],
     [7244, 399, 397, 398],
     [7871, 399, 397, 398],
     [104, 3719, 3717, 3718],
@@ -253,4 +268,21 @@ test('Spectres, Black Demons, Lesser Demons, Dust Devils, Wyrmlings and Wyrms se
   shadowWyrm.npc.getCombat().addDamage(shadowWyrm.player, 10);
   new NPCDeathTask(shadowWyrm.npc, true).execute();
   assert.deepEqual(shadowWyrm.heardWithDelay, [[4105, 0]], 'shadow wyrm 10399 death must send [[4105, 0]]');
+});
+
+test('Melzar the Mad sends a private hit and death cue without a generic attack sound (#4745)', (t) => {
+  // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4, last hit at 19345 and death at 19346.
+  const f = fighter(t, 823);
+  const def = f.npc.getCurrentDefinition();
+  assert.deepEqual([def.getAttackAnim(), def.getDefenceAnim(), def.getDeathAnim()], [423, 425, 836]);
+  const hit = encodeSound(513, { loops: 1, delay: 0 });
+  const death = encodeSound(512, { loops: 1, delay: 0 });
+  const sounds = () => f.frames.filter(frame => frame[0] === hit[0]);
+  NpcCombatSounds.attack(f.npc, f.player); // The quest handles kick and spell sounds.
+  assert.deepEqual(sounds(), []);
+  CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0));
+  const afterHit = sounds();
+  f.npc.getCombat().addDamage(f.player, 10);
+  new NPCDeathTask(f.npc, true).execute();
+  assert.deepEqual({ afterHit, afterDeath: sounds() }, { afterHit: [hit], afterDeath: [hit, death] });
 });

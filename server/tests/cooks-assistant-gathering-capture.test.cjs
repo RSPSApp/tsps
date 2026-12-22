@@ -133,14 +133,6 @@ const KNOWN = [
   },
   {
     window: 2132,
-    why: "Dairy cow: live fills the bucket two ticks after the op (arrival t76, op t77, milk t79) with sound 372, as on a"
-      + " normal world (rsprox 3179, rev 232, world 367: arrival at 11608, milk at 11611; a second bucket followed 8"
-      + " ticks later without a click). This server waits 7 ticks for every bucket (6 with the cowbell amulet,"
-      + " DairyCow.plugin.js) and plays no sound.",
-    diffs: [tick("inv:1925", 79, 84), tick("inv:1927", 79, 84), tick("message:You milk the cow.", 79, 84), missing("sound:372", 79)],
-  },
-  {
-    window: 2132,
     why: "Hopper controls, pulled loc: 1718 (Leagues V, rev 227) sends seq 3571 but no loc. Every normal-world recording"
       + " swaps the controls to inactivehopperlevers (24967) on the pull and back to 24964 two ticks later, as this server"
       + " does: rsprox 3181 (rev 232, world 367) at 1961/1963 and 2225/2227, 911347 (rev 240) at 630/632.",

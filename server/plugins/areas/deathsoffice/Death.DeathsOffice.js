@@ -150,7 +150,9 @@ function anythingForMe(player) {
 /** The death animation picker opens after his question, for a player who has unlocked one (the Wiki). */
 function changeDeath(player) {
   Common.talk(player, [
-    { npc: "Er... I suppose so.", mood: "neutral" },
+    Common.state(player).ironman === "hardcore"
+      ? { npc: "Planning your untimely demise already I see.", mood: "neutral" }
+      : { npc: "Er... I suppose so.", mood: "neutral" },
     { npc: "How would you like to... die?", mood: "quiz" },
   ], () => Common.api().emitCustomEvent("death-animations:choose", { player }));
 }

@@ -255,6 +255,8 @@ function light({ player, object }) {
     const firemaking = wood.xp * (diaryDone(player, "elite") ? p().diaryBonus : 1);
     skills.addExperience(Common.core.Skill.PRAYER, prayer);
     skills.addExperience(Common.core.Skill.FIREMAKING, firemaking);
+    // "shades-of-mortton:burning" { player, remains, wood }: the fire has taken, the reward 6 ticks off ("...:cremated").
+    Common.api.emitCustomEvent("shades-of-mortton:burning", { player, remains: remains.itemId, wood: wood.wood });
   };
   Common.later(p().fireTicks, () => {
     if (!current()) return;

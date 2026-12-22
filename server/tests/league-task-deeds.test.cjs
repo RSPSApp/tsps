@@ -1753,6 +1753,11 @@ test("equip in an area: worn there, also as the player walks in wearing it (Equi
 test("tempoross: subdued, as the real fight rewards it (no NPC dies)", (t) => {
   const f = pactsCharacter(t);
   const { Fight } = require("../plugins/minigames/tempoross/Fight.Tempoross");
+  const { VARBIT } = require("../plugins/minigames/tempoross/Shared.Tempoross");
+  f.player.getPacketSender().sendVarbit(VARBIT.POINTS, 1999);
+  Fight.prototype.reward.call({}, f.player, 300);
+  assert.ok(!done(f, "defeat-tempoross-1-time"), "a win without a permit is no kill");
+  f.player.getPacketSender().sendVarbit(VARBIT.POINTS, 2000);
   Fight.prototype.reward.call({}, f.player, 300);
   assert.ok(f.messages.some((text) => /Tempoross kill count/.test(text)), `the real reward: ${f.messages}`);
   assert.ok(done(f, "defeat-tempoross-1-time"));

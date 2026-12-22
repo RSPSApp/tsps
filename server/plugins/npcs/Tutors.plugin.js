@@ -5,14 +5,20 @@
  * their prose conditions and hands out what they say the tutor gives:
  *   Captain Harlan (the Melee combat tutor's successor) talks and hands out his kits in
  *     Mudfoot's Big Adventure (plugins/quests/mudfoot), so he has no transcript play here.
+ *   Finlay (the Fishing tutor's successor) - small fishing net (Transcript:Finlay).
+ *   Monlum (the Mining tutor's successor) - bronze pickaxe (Transcript:Monlum).
+ *   Feoras (the Smithing apprentice's successor) - hammer, and his shop (Transcript:Feoras).
+ *   Wilfred (the Woodsman tutor's successor) - bronze axe, tinderbox, and his Woodcutting cape.
+ *   Sani (the Master smithing tutor's successor) - hammer. His page has only the old tutor's
+ *     historical section, so that plays: no live transcript or recording of his talk.
  *   Ranged combat tutor - Claim: training bow + 25 training arrows.
  *   Magic combat tutor  - Claim: 30 mind runes + 30 air runes.
  *     Ranged and Magic share one claim every 30 minutes, and only top up what the
- *     player has none of (inventory, bank or worn).
- *   Fishing tutor - small fishing net. Mining tutor - bronze pickaxe.
- *   Wilfred (the Woodsman tutor's successor) - bronze axe, tinderbox, and his Woodcutting cape.
- *   Master smithing tutor - hammer.
- * Only each tutor's live transcript plays; the Wiki's Historical sections never do.
+ *     player has none of (inventory, bank or worn). Since revision 242 no NPC in the cache has
+ *     either name (their ids now belong to Farmer Bea), and the Wiki files the Magic combat
+ *     tutor's claims as historical on Mikasi's page (Mikasi is now the Lumbridge diary's NPC),
+ *     so these claims are kept but nothing in the world offers them.
+ * Otherwise only each tutor's live transcript plays; the Wiki's Historical sections never do.
  * Skill-level menus ("If the player has level 1-28 Fishing:") are answered for every tutor.
  */
 const { getRegisteredQuests } = require("../quests/QuestRuntime");
@@ -226,6 +232,9 @@ function magicCondition(player, text) {
 
 function fishingCondition(player, text) {
   const net = carried(player, ITEM.SMALL_FISHING_NET);
+  // Transcript:Finlay, "Do you have any fishing tools I could have?".
+  if (/doesn't have a small fishing net/i.test(text)) return !net;
+  if (/has a small fishing net/i.test(text)) return net;
   if (/inventory space and no small fishing net/i.test(text)) return freeSlots(player) > 0 && !net;
   if (/holding a small fishing net/i.test(text)) return net;
   if (/hasn't started fishing contest/i.test(text)) return !questStarted(player, "Fishing Contest");
@@ -239,6 +248,9 @@ function fishingCondition(player, text) {
 
 function miningCondition(player, text) {
   const pick = hasPickaxe(player);
+  // Transcript:Monlum, "Do you have a pickaxe I could have?" ("given you already have one on you": carried or worn).
+  if (/doesn't have one/i.test(text)) return !pick;
+  if (/already has one/i.test(text)) return pick;
   if (/does not have a pickaxe .*no inventory space/i.test(text)) return !pick && freeSlots(player) === 0;
   if (/does not have a pickaxe/i.test(text)) return !pick && freeSlots(player) > 0;
   if (/has a pickaxe/i.test(text)) return pick;
@@ -260,6 +272,11 @@ function woodsmanCondition(player, text) {
 }
 
 function smithingCondition(player, text) {
+  // Transcript:Feoras, "Could I have a hammer?": only room is asked about.
+  if (/does not have room in their inventory/i.test(text)) return freeSlots(player) === 0;
+  if (/has room in their inventory/i.test(text)) return freeSlots(player) > 0;
+  // Sani's page (the Master smithing tutor's historical section): the full-inventory branch comes first.
+  if (/full inventory and no hammer/i.test(text)) return freeSlots(player) === 0 && !carried(player, ITEM.HAMMER);
   if (/without a hammer/i.test(text)) return !carried(player, ITEM.HAMMER);
   if (/with a hammer/i.test(text)) return carried(player, ITEM.HAMMER);
   if (/not started the knight's sword/i.test(text)) return !questStarted(player, "The Knight's Sword");
@@ -318,9 +335,24 @@ function handleAction(event) {
       player.sendMessage(text);
       player.sendMessage(`Mikasi gives you ${RUNE_COUNT} air runes.`);
     }
-  } else if (npcId === NPC.MINING && /bronze pickaxe/i.test(text)) give(player, ITEM.BRONZE_PICKAXE);
+  } else if (npcId === NPC.MINING && /bronze pickaxe/i.test(text)) handOut(event, player, ITEM.BRONZE_PICKAXE);
+  else if (npcId === NPC.FISHING && /gives you a small net/i.test(text)) handOut(event, player, ITEM.SMALL_FISHING_NET);
+  else if (npcId === NPC.SMITHING_APPRENTICE && /gives you a hammer/i.test(text)) handOut(event, player, ITEM.HAMMER);
   else if (npcId === NPC.WOODSMAN) woodsmanHandout(event, player);
   else if (npcId === NPC.MASTER_SMITHING && /gives you a hammer/i.test(text)) give(player, ITEM.HAMMER);
+}
+
+/** Ours: the core's own full-inventory line. */
+const NO_ROOM = "You don't have enough inventory space.";
+
+/**
+ * A give-message's item. Finlay's and Monlum's pages have no line for a full inventory (Feoras's asks about room
+ * first), so with no room nothing is given and the core's full-inventory line replaces the give-message.
+ */
+function handOut(event, player, itemId) {
+  if (give(player, itemId) > 0) return;
+  event.handled = true;
+  player.sendMessage(NO_ROOM);
 }
 
 /**
@@ -374,12 +406,6 @@ function handleRuneReceive(player, text) {
     return;
   }
   claimed(player);
-}
-
-/** Hand-outs the transcript only implies through the condition that was chosen. */
-function handleConditionChosen({ player, npcId, text }) {
-  const value = String(text ?? "");
-  if (npcId === NPC.FISHING && /inventory space and no small fishing net/i.test(value)) give(player, ITEM.SMALL_FISHING_NET);
 }
 
 /** Drop the "no room for air runes" line when the air runes were handed out after all. */
@@ -522,7 +548,6 @@ module.exports = {
     api.onNpcDialogueVariant(selectVariant);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:action", handleAction);
-    api.onCustomEvent("npc-dialogue:condition", handleConditionChosen);
     api.onCustomEvent("npc-dialogue:line", handleLine);
     api.onCustomEvent("npc-dialogue:choice", handleAmmoToggleChoice);
     api.onCustomEvent("npc-dialogue:choice", handleRuneToggleChoice);

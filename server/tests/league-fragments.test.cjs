@@ -122,6 +122,7 @@ function character(name, { league = 3 } = {}) {
   const previous = worldLeague;
   worldLeague = league;
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile: "league" });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   worldLeague = previous;
   const loginTasks = tasks.splice(0);
   return Object.assign(player, { sent, loginTasks });
@@ -236,6 +237,17 @@ test("a set's tier counts the equipped fragments that list it (enum 4137)", () =
   assert.equal(Fragments.setTier(player, 1), 1, "Absolute Unit: Divine Restoration and Saradominist Defence make 2 pieces");
   equip(player, 13);
   assert.equal(Fragments.setTier(player, 1), 2, "Venomaster makes 3: tier 2");
+});
+
+test("equipping a full set completes its Activate task", () => {
+  const done = [];
+  (custom["league:complete-task"] ??= []).push((event) => done.push(event.id));
+  const player = warrior("activator", 300);
+  equip(player, 9, 20);
+  assert.ok(!done.includes("activate-1-set-effect"), "two of Absolute Unit's three pieces are not the whole set");
+  equip(player, 13);
+  assert.ok(done.includes("activate-1-set-effect"));
+  assert.ok(!done.includes("activate-2-set-effects"));
 });
 
 // ---- Drops and Break ----

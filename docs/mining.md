@@ -389,6 +389,11 @@ the members' area. Its rules are `plugins/areas/MiningGuild.plugin.js`; Mining a
   3032,9716 against 199 at the free-to-play 3046,9733 and 3053,9737, adamantite 199 at 3039,9722 and 3030,9725.
   Every ore rock in the area takes the floor of half its Wiki time; the free-to-play half keeps the normal time.
 - **Amethyst** keeps 75 seconds: its Wiki page gives that as the one time, and the crystals exist only in the guild.
+- **The amethyst cave west of the bank** is for players Belona has let in. She does so when asked ("I'd like access to
+  the cave.") once the Elite Falador Diary is complete, and it is kept with the save. Anyone else who steps into its
+  mouth (x 3014 and 3013, y 9724-9725) walks back to x 3015 on the next tick, and the tick after she says "Hey, you!
+  You're not allowed in there! Come speak to me first." (rsprox recordings 3239 and 792). Walking out is always free.
+  Tests: `server/tests/diary-area-gates.test.cjs`.
 
 The area is the tiles reachable from the cave with the inner doors shut, in the active cache: x 2999-3058 and y
 9696-9728, x 3017-3021 and y 9729-9732, and x 3042-3044 at y 9729.
@@ -435,7 +440,7 @@ The amalgamations of the Scar essence mine are in [scar-essence-mine.md](scar-es
   behavior when miners compete or change gloves on a partly mined rock is not established here. Depletion
   hooks see a glove-kept rock as already handled. On ordinary iron, Power Miner stacks its four-ore budget
   with glove saves (up to seven). Other finite-yield rocks and stacking with other rock-saving effects remain unverified.
-- Access isn't checked: Shilo Village for the Shilo gem rocks, the Mining Guild for amethyst, the Yama contract for
+- Access isn't checked here: Shilo Village for the Shilo gem rocks, the Yama contract for
   infernal shale, Sailing islands for lead, nickel and rubium, the Charred Dungeon for the rubium deposits.
 - A Daeyalt face only grows back once it is empty; a face left part-mined stays at its stage.
 - Ash piles: no capture has a full inventory or a click on an empty pile. A full inventory holding ash mines on,

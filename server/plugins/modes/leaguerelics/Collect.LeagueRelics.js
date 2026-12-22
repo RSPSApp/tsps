@@ -4,7 +4,8 @@
  * Continue the item box "You receive some items from the Tutor." and the items into the inventory.
  * The Tutor offers missing starter supplies and items from chosen relics (including Reloaded).
  * Carried, equipped and banked items count as owned, in any form: a closed Knapsack is the Knapsack
- * (storage:owned), so it isn't owed again. The Talk-to transcript uses the same handover.
+ * (storage:owned), so it isn't owed again. The Dramen staff alone is given on every ask (`always`),
+ * as every recorded one does. The Talk-to transcript uses the same handover.
  */
 const Common = require("./Common.LeagueRelics");
 const Unlock = require("./Unlock.LeagueRelics");
@@ -25,10 +26,14 @@ function owns(player, itemId) {
   return query.owned;
 }
 
+/** The data of whoever gives a league's items: its `sage`, or a cache-read league's `tutor`. */
+function giver(type) {
+  return Common.data.leagues[String(type)]?.sage ?? Common.cacheLeague(type)?.tutor;
+}
+
 /** The `areaItems` of the league's Sage or tutor for `areaId`: items the region's unlock hands out (ice gloves in the Fremennik Province). */
 function areaItems(type, areaId) {
-  const giver = Common.data.leagues[String(type)]?.sage ?? Common.cacheLeague(type)?.tutor;
-  return Unlock.grantedItems({ grants: giver?.areaItems?.[areaId] });
+  return Unlock.grantedItems({ grants: giver(type)?.areaItems?.[areaId] });
 }
 
 /**
@@ -53,21 +58,28 @@ function unlockedAreaItems(player, type) {
   return query.unlocked.flatMap((areaId) => areaItems(type, areaId));
 }
 
-/** Starter supplies, relic items and unlocked regions' items the character owns none of, each once. */
+/** Starter supplies, relic items and unlocked regions' items the character owns none of, and the giver's `always`, each once. */
 function owed(player, type) {
   const supplies = Common.cacheLeague(type)?.tutor?.starterSupplies ?? [];
   const ids = supplies.map((name) => Common.core.CacheDefinitions.getObjId(name)).filter(Number.isInteger);
-  ids.push(...heldRelics(player, type).flatMap((relic) => Unlock.grantedItems(relic)));
-  // A league's Sage hands out more than the relics' items (Trailblazer Reloaded's crystal of memories).
+  // A league's Sage hands out more than the relics' items; his own come first, the Dramen staff before all (as recorded).
   ids.push(...Unlock.grantedItems({ grants: Common.data.leagues[String(type)]?.sage?.items }));
+  ids.push(...heldRelics(player, type).flatMap((relic) => Unlock.grantedItems(relic)));
   ids.push(...unlockedAreaItems(player, type));
-  return [...new Set(ids)].filter((id) => !owns(player, id));
+  const always = Unlock.grantedItems({ grants: giver(type)?.always });
+  return [...new Set(ids)].filter((id) => always.includes(id) || !owns(player, id));
+}
+
+/** The box for the items given: one item's, or the first two of more (rsprox 227/00551 t13702, 227/01718 t1480, 237/01098 t300). */
+function receivedBox(given, text) {
+  const { ItemStatementDialogue, DoubleItemStatementDialogue } = Common.core;
+  return given.length > 1 ? new DoubleItemStatementDialogue(0, given[0], given[1], text) : new ItemStatementDialogue(0, given[0], text);
 }
 
 /** Hands over what fits, then the recorded item box, or ours when nothing is owed. */
 function handOver(player, type, npcId) {
   const items = owed(player, type);
-  const { DialogueChainBuilder, NpcDialogue, StatementDialogue, ItemStatementDialogue } = Common.core;
+  const { DialogueChainBuilder, NpcDialogue, StatementDialogue } = Common.core;
   const manager = player.getDialogueManager();
   if (items.length === 0) {
     manager.startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, npcId, Common.message("collectNothing", {}, type))));
@@ -84,7 +96,7 @@ function handOver(player, type, npcId) {
     manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, Common.message("collectFull", {}, type))));
     return;
   }
-  manager.startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, given[0], Common.message("collectReceived", {}, type))));
+  manager.startDialogues(new DialogueChainBuilder().add(receivedBox(given, Common.message(given.length === 1 ? "collectReceivedOne" : "collectReceived", {}, type))));
   if (given.length < items.length) player.sendMessage(Common.message("collectFull", {}, type));
 }
 
@@ -120,4 +132,4 @@ module.exports = function attach(api) {
   api.onCustomEvent("npc-dialogue:action", collectFromDialogue);
 };
 
-Object.assign(module.exports, { owed });
+Object.assign(module.exports, { owed, receivedBox });

@@ -73,7 +73,7 @@ test("Talk-to the Sage offers the collect question; a lost relic item comes back
 
   talk(p); choose(p, 1);
   assert.equal(count(p, 25112), 1, "nothing twice");
-  assert.equal(p.getDialogueManager().getCurrent().getText(), "You have no League items to collect.");
+  assert.equal(p.getDialogueManager().getCurrent().getText(), "You receive an item from the Sage.", "the Dramen staff alone, as every time");
 });
 
 test("an item still owned, carried or banked is not handed over again", (t) => {
@@ -229,8 +229,54 @@ test("the Raging Echoes Sage hands out a free Dramen staff, Spade, Impling jar a
   talk(p); choose(p, 1);
   assert.deepEqual(free.map((id) => count(p, id)), [1, 1, 1, 1, 1]);
   assert.equal(p.getDialogueManager().getCurrent().getText?.() ?? "You receive some items from the Sage.", "You receive some items from the Sage.");
+  assert.deepEqual(p.getDialogueManager().getCurrent().getItemIds(), [772, 19939], "five given: one box with the first two (rsprox 227/01718 t1480)");
   talk(p); choose(p, 1);
-  assert.deepEqual(free.map((id) => count(p, id)), [1, 1, 1, 1, 1], "nothing twice");
+  assert.deepEqual(free.map((id) => count(p, id)), [2, 1, 1, 1, 1], "only the staff again");
+});
+
+// What counts as owned, item by item: rsprox 227/00551 t13702 (two staffs banked), 910220 t25877 and 910520 t3086 (one carried,
+// one banked), 910334 t2170; 237/01107 t5093, 237/01156 t22016. The staff comes every time, the rest only when none is owned.
+test("a Dramen staff carried, worn or banked is given again each time; the other free items are not", (t) => {
+  const STAFF = core.ItemIdentifiers.DRAMEN_STAFF;
+  const rest = [19939, 23183, 952, 11260];
+  const places = {
+    carried: (p, id) => p.getInventory().adds(id, 1),
+    worn: (p, id) => (id === STAFF ? p.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(id, 1)) : p.getInventory().adds(id, 1)),
+    banked: (p, id) => p.getBank(2).add(new core.Item(id, 1), false),
+  };
+  for (const [type, text] of [[5, "You receive an item from the Sage."], [6, "You receive an item from the Tutor."]]) {
+    for (const [where, put] of Object.entries(places)) {
+      const { p } = leaguer(t, type);
+      p.setLocation(new core.Location(3225, 3214, 0));
+      p.getInventory().resetItems();
+      for (const id of [STAFF, ...rest]) put(p, id);
+      const before = [STAFF, ...rest].map((id) => count(p, id));
+      for (const given of [1, 2]) {
+        ask(p, type);
+        assert.deepEqual([STAFF, ...rest].map((id) => count(p, id)), [before[0] + given, ...before.slice(1)], `league ${type}, ${where}, ask ${given}`);
+        const box = p.getDialogueManager().getCurrent();
+        assert.ok(box instanceof core.ItemStatementDialogue, "one item: the single box");
+        assert.deepEqual([box.getItemId(), box.getText()], [STAFF, text]);
+      }
+    }
+  }
+});
+
+test("two items given: one box with both (rsprox 227/00551 t13702)", (t) => {
+  const { p } = leaguer(t, 5);
+  p.setAttribute("league:areas", [1, 2, 8]);
+  for (const id of [19939, 23183, 952, 11260]) p.getBank(0).add(new core.Item(id, 1), false);
+  ask(p, 5);
+  const box = p.getDialogueManager().getCurrent();
+  assert.ok(box instanceof core.DoubleItemStatementDialogue);
+  assert.deepEqual([box.getItemIds(), box.getText()], [[772, 1580], "You receive some items from the Sage."]);
+});
+
+test("Trailblazer Reloaded's Sage gives a Dramen staff only to a character without one (no recording of that league)", (t) => {
+  const { p } = leaguer(t, 4);
+  p.getBank(0).add(new core.Item(772, 1), false);
+  ask(p, 4);
+  assert.equal(count(p, 772), 0);
 });
 
 // Trailblazer Reloaded's Sage plays its own transcript (Wiki), whose directions open the league screens.

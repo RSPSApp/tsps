@@ -2147,6 +2147,17 @@ with the line recorded in Raging Echoes (227/01710, 910219, 910392: "Some Ice gl
 to your bank!..."), sent fourteen ticks on, just before the area's own line. A character that owns a pair gets none; smiths gloves (i) are not a pair (227/00551,
 01750: the Sage gives one to a character with those in the bank). With no room in the bank nothing is added and
 the line says so (ours). The Sage or Leagues Tutor gives a pair to anyone with the area who owns none.
+
+**Collect-items.** Raging Echoes' Sage and Demonic Pacts' Leagues Tutor give a Dramen staff on every ask (the
+data's `always`): all 17 recorded ones do, first of all, with one carried (227/910220 t25877, 910520
+t3086, 237/01107 t5093) or up to three banked (227/910334 t2170). The spade, impling jar, both
+strange devices and ice gloves come only when none is carried, worn or banked, in the same recordings. One item
+shows the single item box; two or more show the first two in the double one (227/00551 t13702, 01718
+t1480, 237/01098 t300). Trailblazer Reloaded's Sage, never recorded, still gives the staff only to a
+character without one. Four recorded asks also gave a Locator orb (227/910298, 910466, 237/01107,
+01156), one with the same areas as a character who got none (910250): what decides it is not known, so
+it is not given here.
+
 The data is `areaItems` (area id to items) in league-relics.json, under the league's `sage` or, for
 Demonic Pacts, its `tutor`. The other areas recorded being unlocked in those two leagues (Karamja,
 Asgarnia, Kandarin, Morytania, the Kharidian Desert, Tirannwn, Kourend) name no item.

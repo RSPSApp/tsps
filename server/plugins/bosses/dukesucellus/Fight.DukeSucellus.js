@@ -411,6 +411,15 @@ function deathAnimation({ npc }) {
   if (f && f.boss === npc && f.over && !f.stopped && !f.session.ended && f.session.fight === f)
     npc.setNpcTransformationId(Common.data.npcs.dead);
 }
+/**
+ * "slayer:task-kill": his Slayer experience is his own (Wiki: 305 post-quest). Slayer would pay the hitpoints of the
+ * form he died as, and he is his dead form (12192) by the kill. Awakened kills never reach here (slayerEligible).
+ */
+function slayerXp(kill) {
+  const f = fightOf(kill?.npc);
+  if (f && f.boss === kill.npc)
+    kill.xp = f.stats.slayerXp;
+}
 function lootLocation(event) {
   const f = fightOf(event.npc);
   if (f && f.boss === event.npc && !f.stopped && !f.session.ended && f.session.fight === f && event.player === f.player)
@@ -453,5 +462,6 @@ function attach(api) {
   api.onCombatHitResolved(hitSound);
   api.onCustomEvent('npc-drops:context', context);
   api.onCustomEvent('npc-drops:location', lootLocation);
+  api.onCustomEvent('slayer:task-kill', slayerXp);
 }
 module.exports = { Fight, attach, context, beforeDeath, death };

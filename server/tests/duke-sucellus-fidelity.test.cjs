@@ -83,14 +83,15 @@ function slayerState(h){
   const Tasks=require('../plugins/skills/slayer/Tasks.Slayer');
   h.p.getSession=()=>({sendClientPacket:()=>true,write(){}});
   const sender=new PacketSender(h.p);h.p.getPacketSender=()=>sender;
-  for(const unit of [Data,State,Tasks])unit.init(h.api);
+  const bracelets=['SlaughterBracelet','ExpeditiousBracelet','MorytaniaDiary'].map(name=>require(`../plugins/skills/slayer/${name}.Slayer`));
+  for(const unit of [Data,State,Tasks,...bracelets])unit.init(h.api);
   Tasks.attach(h.api);
   const [bossId]=[...Data.get().bosses].find(([id])=>Data.isBossNpc(id,'Duke Sucellus'));
-  return {assign(){State.update(h.p,{slayer_target_bossid:bossId,slayer_master:5},
+  return {assign(matches=true){State.update(h.p,{slayer_target_bossid:bossId,slayer_master:5},
     {slayer_target:Data.BOSS_TASK_ID,slayer_count:2,slayer_count_original:2});
     const request={player:h.p,npc:h.session.boss,onTask:false};h.api.emitCustomEvent('slayer:on-task',request);
-    assert.equal(request.onTask,true,'the real Slayer assignment matches this owned Duke');
-  },clear(){Tasks.clear(h.p);}};
+    assert.equal(request.onTask,matches,'the real Slayer assignment matches this owned Duke');
+  },clear(){Tasks.clear(h.p);},count:()=>State.varp(h.p,'slayer_count')};
 }
 const speedAwards=h=>h.emitted.filter(([name,event])=>name==='combat-achievements:complete'&&event.task.startsWith('Duke Sucellus Speed-'));
 
@@ -442,4 +443,31 @@ test('Duke auxiliary actors keep scripted HP until their owner session removes t
     assert.equal(npc.hasFlag('combat:no-regen'),true,'the policy lasts through removal');
   }
   assert.equal(s.passive.size,0);
+});
+
+/** Kills him through his death animation (the dead form) and the death event, as the death task does. */
+function killOnTask(h,s){
+  h.fight.fell();s.boss.setHitpoints(0);
+  h.dispatch('onNpcDeathAnimation',{npc:s.boss,npcId:s.boss.getId(),location:{}});
+  assert.equal(s.boss.getNpcTransformationId(),h.C.data.npcs.dead,'he dies as his dead form');
+  h.dispatch('onNpcDeath',{npc:s.boss,npcId:s.boss.getContentId(h.p),killer:h.p,damagers:[h.p],remains:null});
+}
+
+test('a kill on a Slayer task gives his own 305 Slayer XP, not the hitpoints of the dead form he dies as (Wiki)',t=>{
+  const h=H.harness(t),s=h.enter(),slayer=slayerState(h);
+  slayer.assign();h.fight.wake();h.fight.nextAttack=Infinity;
+  const skill=h.core.Skill.SLAYER,before=h.p.getSkillManager().getExperience(skill);
+  killOnTask(h,s);
+  assert.equal(h.p.getSkillManager().getExperience(skill)-before,305);
+  assert.equal(slayer.count(),1,'one off the task');
+});
+
+test('an Awakened kill still gives no Slayer XP or task credit (Wiki)',t=>{
+  const h=H.harness(t);h.api.onCustomEvent('quest:is-complete',e=>{e.complete=true;});
+  h.Site.enter(h.p,true);const s=h.session,slayer=slayerState(h);
+  slayer.assign(false);h.fight.wake();h.fight.nextAttack=Infinity;
+  const skill=h.core.Skill.SLAYER,before=h.p.getSkillManager().getExperience(skill);
+  killOnTask(h,s);
+  assert.equal(h.p.getSkillManager().getExperience(skill)-before,0);
+  assert.equal(slayer.count(),2);
 });

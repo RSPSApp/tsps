@@ -1966,6 +1966,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     sender.sendObjectAnimation(door, new Animation(CRYPT_DOOR_ANIMATION));
     for (const [sound, delay] of CRYPT_DOOR_SOUNDS) sender.sendSound(sound, 1, delay);
     atCryptDoorLater(player, 14, () => {
+      // The crawl waits for the slide: a forced move sends its own animation with no delay.
+      player.performAnimation(new Animation(SNEAK_ANIMATION, SNEAK_CYCLES[0]));
       // Not a ForceMovementTask: that one would bring back a player who teleports away under the door.
       player.setForceMovement(new ForceMovement(
         player.getLocation().clone(), new Location(0, 2), ...SNEAK_CYCLES, 0, SNEAK_ANIMATION));

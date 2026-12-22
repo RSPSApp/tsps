@@ -75,7 +75,10 @@ test("unlocking: the keys go in five ticks after arriving, are gone ten later, a
   await answer(f, 1); // 1888
   const yes = f.tick;
   assert.deepEqual(sounds(f, yes), OPEN_SOUNDS);
-  const moves = [];
+  const moves = [], crawls = [];
+  h.PM.createApi("CryptDoorTest").onCustomEvent("player:sync-view", ({ player, view }) => {
+    if (player === f.player && view.forcedMovement) crawls.push([f.tick - yes, view.animation, view.forcedMovement.startCycleOffset]);
+  });
   const force = f.player.setForceMovement.bind(f.player);
   f.player.setForceMovement = (move) => {
     if (move) moves.push([f.tick - yes, move.getEnd().getX(), move.getEnd().getY(), move.getSpeed(), move.getReverseSpeed(), move.getAnimation()]);
@@ -83,6 +86,7 @@ test("unlocking: the keys go in five ticks after arriving, are gone ten later, a
   };
   assert.equal(until(f, () => where(f).join() === CRYPT.join()) - yes, 21); // 1909
   assert.deepEqual(moves, [[14, 0, 2, 25, 137, SNEAKING]], "under the door at 1902");
+  assert.deepEqual(crawls, [[14, { id: SNEAKING, delay: 25 }, 25]], "the crawl starts with the move, not before it");
   assert.equal(h.stage(f), SNOTHEAD_STAGE);
   h.ticks(f, 2);
   await walk(f, [3742, 4384]);

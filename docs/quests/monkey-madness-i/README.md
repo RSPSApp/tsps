@@ -41,7 +41,8 @@ recording the quest was aligned with; B is independent. What changed:
 
 Open: an emptied tree was full again after 499 ticks (B 4877 to 5376), ours takes 500; B has two roof shakes 14 ticks
 apart (2884 and 2898), ours come 20 to 30 apart; the demon and the squad arrive on other tiles in B than in A, ours
-always use A's; the final battle's curtain rises 10 ticks after the landing in B and 6 in A.
+always use A's; the final battle's curtain rises 10 ticks after the landing in B and 6 in A;
+the quest journal is laid out by chapter in live (B 1948, one page: chapter 1 struck through), ours has no chapters.
 
 ### 2026-12-17 · aligned with a whole-quest capture (rsprox local 1003132, rev 243)
 

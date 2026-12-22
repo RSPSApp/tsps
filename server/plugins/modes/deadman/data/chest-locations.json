@@ -20,7 +20,7 @@
    "multi": true
   },
   {
-   "name": "at the Tasakaal entrance (Karuulm Slayer Dungeon)",
+   "name": "at the Tasakaal entrance",
    "tile": [
     1312,
     10199,
@@ -29,7 +29,7 @@
    "multi": false
   },
   {
-   "name": "down a ladder, far south of Port Sarim (Asgarnian Ice Dungeon)",
+   "name": "down a ladder, far south of Port Sarim",
    "tile": [
     2994,
     9544,
@@ -263,7 +263,7 @@
    "multi": false
   },
   {
-   "name": "within the Chicken Shrine (Evil Chicken's Lair)",
+   "name": "within the Chicken Shrine",
    "tile": [
     2482,
     4371,

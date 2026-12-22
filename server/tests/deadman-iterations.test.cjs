@@ -56,3 +56,9 @@ test("Annihilation has the rules its Wiki page shares with the permanent world, 
   assert.deepEqual(ask("agility:mark", { player: p, items: [[core.ItemIds.MARK_OF_GRACE, 1]] }).items, [[core.ItemIds.MARK_OF_GRACE, 1]]);
   assert.equal(ask("grand-exchange:fee-free", { player: p, free: false }).free, false);
 });
+
+test("protected characters cannot fight on Annihilation either", (t) => {
+  const a = character(t), b = character(t);
+  for (const p of [a, b]) p.setAttribute("deadman:protection-end-online", Number.MAX_SAFE_INTEGER);
+  assert.equal(PM.emitCanAttack(a, b), false);
+});

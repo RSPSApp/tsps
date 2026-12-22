@@ -111,6 +111,18 @@ function removeProtection(event) {
   return true;
 }
 
+/** Protected players neither attack nor are attacked, on every iteration that gives protection (Attack is permanent's). */
+function protectedCombat(event) {
+  const { attacker, target } = event;
+  if (!attacker?.isPlayer?.() || !target?.isPlayer?.()) return;
+  const remaining = (player) => {
+    const request = { player, remainingMilliseconds: 0 };
+    api.emitCustomEvent("deadman:protection", request);
+    return request.remainingMilliseconds;
+  };
+  if (remaining(attacker) > 0 || remaining(target) > 0) event.allow = false;
+}
+
 module.exports = function attach(pluginApi) {
   if (pluginApi.getPluginConfig("DeadmanMode:enabled", false) !== true) return;
   api = pluginApi;
@@ -125,6 +137,7 @@ module.exports = function attach(pluginApi) {
   api.persistAttribute(PROTECTION_END_ATTRIBUTE, PROTECTION_MS);
   api.onPlayerLogin(login);
   api.onCustomEvent("deadman:protection", queryProtection);
+  api.onCanAttack(protectedCombat);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(condition);
   api.onCustomEvent("npc-dialogue:choice", choice);

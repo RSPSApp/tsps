@@ -7,16 +7,18 @@
  * Deadman world, which we do not run, so it is never true here.
  */
 let deadmanWorld = false;
+let annihilation = false;
 
 function worldTypeCondition({ text }) {
   const value = String(text ?? "").trim().replace(/:$/, "").toLowerCase();
   if (value === "if the player is on a deadman mode world") return deadmanWorld;
   if (value === "if the player is not on a deadman mode world") return !deadmanWorld;
-  if (value === "in deadman: annihilation") return false;
+  if (value === "in deadman: annihilation") return annihilation;
   return null;
 }
 
 module.exports = function attach(api) {
   deadmanWorld = api.getPluginConfig("DeadmanMode:enabled", false) === true;
+  annihilation = deadmanWorld && api.getPluginConfig("DeadmanMode:iteration", "permanent") === "annihilation";
   api.onNpcDialogueCondition(worldTypeCondition);
 };

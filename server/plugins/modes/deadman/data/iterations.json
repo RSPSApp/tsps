@@ -6,6 +6,6 @@
     "reborn": { "name": "Deadman: Reborn", "units": ["WorldType", "Preparation"] },
     "apocalypse": { "name": "Deadman: Apocalypse", "units": ["WorldType", "Preparation"] },
     "armageddon": { "name": "Deadman: Armageddon", "units": ["WorldType", "Preparation"] },
-    "annihilation": { "name": "Deadman: Annihilation", "units": ["WorldType", "Preparation", "Safezones", "Closed", "Features", "Consume", "Rules"] }
+    "annihilation": { "name": "Deadman: Annihilation", "units": ["WorldType", "Preparation", "Safezones", "Closed", "Features", "Consume", "Rules", "Spells", "PjTimer"] }
   }
 }

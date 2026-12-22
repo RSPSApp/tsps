@@ -19,6 +19,11 @@ module.exports = {
     },
   },
   register(api) {
+    // Saved settings are registered on every Deadman world, or a save on another iteration drops them.
+    if (api.getPluginConfig("DeadmanMode:enabled", false) === true) {
+      for (const key of ["skills:combat-xp-locked", "deadman:hitpoints-xp-off", "deadman:planks"]) api.persistAttribute(key, false);
+      api.persistAttribute("deadman:recent-kills", []);
+    }
     // A unit the selected iteration does not list is never loaded.
     const load = (unit) => { if (Common.includes(unit, api)) require(`./deadman/${unit}.DeadmanMode`)(api); };
     load("WorldType");

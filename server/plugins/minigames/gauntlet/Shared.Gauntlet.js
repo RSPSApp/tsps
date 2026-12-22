@@ -81,7 +81,8 @@ const SCRIPT = {
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY_GROUP = 174;
-const FADE_CYCLES = 15;
+/** The fade script's length in client cycles: 50 (a second) in every recorded Gauntlet fade (rsprox 3276, 3285). */
+const FADE_CYCLES = 50;
 
 function loc(tile) {
   const { Location } = core();
@@ -150,14 +151,22 @@ function fade(player, out) {
   });
 }
 
-/** Fades out, runs `action` while the screen is black, then fades back in. */
-function fadeMove(player, action, ticks = 2) {
+/**
+ * Fades out, runs `action` while the screen is black, then fades back in: with the action, or `lift` ticks after
+ * it. Entering and finishing a run (rsprox 3276 ticks 11076-11080, 3285 ticks 2352-2356): the move comes 3 ticks
+ * after the fade-out and the fade-in the tick after the move.
+ */
+function fadeMove(player, action, ticks = 2, lift = 0) {
   fade(player, true);
   later(player, ticks, () => {
     action();
-    fade(player, false);
+    if (lift > 0) later(player, lift, () => fade(player, false));
+    else fade(player, false);
   });
 }
+
+/** A run's own fades: entering and finishing (fadeMove). */
+const RUN_FADE = { move: 3, lift: 1 };
 
 function isEmptyHanded(player) {
   return player.getInventory().getValidItems().length === 0
@@ -174,5 +183,5 @@ module.exports = {
   bind, core, api,
   LOBBY, LOBBY_ENTRY, LOBBY_ZONE, PRIFDDINAS, PLANE, PREP_TICKS, NPC, OBJECT, VARP, VARBIT, INTERFACE, SCRIPT,
   OVERLAY_HUD_UID,
-  loc, later, repeat, statement, npcSay, options, fade, fadeMove, isEmptyHanded, clearItems,
+  loc, later, repeat, statement, npcSay, options, fade, fadeMove, RUN_FADE, isEmptyHanded, clearItems,
 };

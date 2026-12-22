@@ -38,7 +38,12 @@ const MONSTERS = {
 const WEAK = ["rat", "spider", "bat"];
 const STRONG = ["unicorn", "scorpion", "wolf"];
 const COMPONENTS = ["spike", "orb", "bowstring"];
-const WANDER = { monster: 3, demi: 0 };
+/**
+ * How far from its spawn each walks about while it has no target. A demi-boss takes random steps in its room until
+ * it notices the player (rsprox 3276 and 3285: 2 to 16 steps in view before it first faces them), so its radius is
+ * the room's and `demiBounds` keeps it on the floor, off the doorway strips.
+ */
+const WANDER = { monster: 3, demi: 8 };
 /**
  * Where a demi-boss stands as its room is lit. Each edge room has a 4x4 pad clear of the vines,
  * which turns with the room, and every demi-boss - the 4x4 dragon, the 3x3 bear and dark beast
@@ -143,6 +148,21 @@ function spawn(run, room, id, spot, wander) {
   return npc;
 }
 
+/**
+ * The south-western tiles a demi-boss of `size` may walk about on: the box round the room's free floor away from its
+ * doorways (freeSquares), where it can neither be reached through the vines nor reach them (#8878).
+ */
+function demiBounds(map, room, size) {
+  const squares = freeSquares(map, room, size);
+  const origin = map.roomTile(room, 0, 0);
+  if (squares.length === 0) return { minX: origin.getX() + 3, minY: origin.getY() + 3, maxX: origin.getX() + 13 - size, maxY: origin.getY() + 13 - size };
+  const xs = squares.map((square) => square.x), ys = squares.map((square) => square.y);
+  return {
+    minX: origin.getX() + Math.min(...xs), maxX: origin.getX() + Math.max(...xs),
+    minY: origin.getY() + Math.min(...ys), maxY: origin.getY() + Math.max(...ys),
+  };
+}
+
 /** Populates a newly lit room. Returns the NPCs spawned. */
 function populateRoom(run, room, random = run.random) {
   if (room.special || room.populated) return [];
@@ -151,7 +171,10 @@ function populateRoom(run, room, random = run.random) {
   if (room.demiBoss) {
     const id = MONSTERS[room.demiBoss].ids[run.mode];
     const npc = spawn(run, room, id, demiSpot(run.map, room, npcSize(id)), WANDER.demi);
-    if (npc) spawned.push(npc);
+    if (npc) {
+      npc.getMovementCoordinator?.().setWanderBounds(demiBounds(run.map, room, npcSize(id)));
+      spawned.push(npc);
+    }
     return spawned;
   }
   if (!room.monsters) return spawned;

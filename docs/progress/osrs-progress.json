@@ -9987,7 +9987,7 @@
           "tasks": [
             "done",
             "done",
-            "in-progress",
+            "done",
             "done"
           ],
           "plugin": {
@@ -9999,9 +9999,11 @@
           "implementedIn": [
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/TheFeud.Quest.js",
-            "server/plugins/quests/Quests.plugin.js"
+            "server/plugins/quests/Quests.plugin.js",
+            "server/plugins/quests/thefeud"
           ],
           "devNotes": [
+            "22 December 2026: rebuilt from a whole-quest recording (revision 243; docs/quests/the-feud/README.md has its ticks). Live's own stage numbers and varbits, every conversation and option, the safe's interface, the locked villa, the flute, the snake, the camels' dung, per-player leaders and fights, and the journal's recorded pages. This replaces the substitutes the notes below list (the chatbox safe, the open front door, messages without a source). Still ours, and marked so in the code: a few refusals' words and reaches no source gives.",
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
             "Documented implementation limits: - The wiki transcript has no words for the safe dial, the red hot sauce on the trough, the bucket on the dung, a successful pickpocket/knock-out or the money pot, so those play short OSRS-style messages instead of invented dialogue; the safe itself is a two-page chatbox dial requiring 1,1,2,3,5,8. - The shared Doors plugin opens the mayor's house door without the keys; the keys still play their transcript and advance the stage, but the door cannot be locked against a player who skips them. - Damage/stun and the \"thug attacks you\" stage directions are applied (2 damage + stun on a failed pocket); the shared gang NPCs are not made aggressive, so the summoned Tough Guy / champion are the fights. - The urchin's distracted villager is any villager near you, not the flagged one; the lured/knocked-out state is tracked per player, not per NPC. - Beneath Cursed Sands' completion changes the Menaphite Leader's lore branch; answered via quest:is-complete when that quest is loaded.",

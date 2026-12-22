@@ -149,7 +149,7 @@
     "fluidStrikes": {"league": 2, "key": "fluid-strikes", "accuracyMultiplier": 1.25, "damageTakenMultiplier": 0.85, "regenMultiplier": 4, "_regen": "Wiki: hitpoints regenerate four times as fast, stacking with Rapid Heal (8 a minute) but not with a Hitpoints or Max cape (4 a minute). The 15% cut is on every hit taken from any source that is not fatal (the Wiki, Changes 4 November 2020: no reduction when the damage is fatal); a combat hit is judged with the other incoming-damage modifiers (its roll, or its impact for a queued hit), so ring of recoil, Vengeance and the escape crystal see the cut hit; every other hit is judged where it lands, against the hitpoints left at that moment."},
     "doubleCast": {"league": 2, "key": "double-cast", "saveChance": 0.9, "accuracyMultiplier": 2.25, "pvpAccuracyMultiplier": 1.5, "bindAttackBonus": 60, "bindVoidBonus": 20, "_bind": "Wiki, Trailblazer League (2020)/Relics: binding and ice spells have 100% accuracy against creatures with +60 Magic attack bonus (+20 in Void mage)", "bindSpells": ["BIND", "SNARE", "ENTANGLE", "ICE_RUSH", "ICE_BURST", "ICE_BLITZ", "ICE_BARRAGE"]},
     "archersEmbrace": { "league": 4, "key": "archers-embrace", "accuracyMultiplier": 2, "extraProjectileChance": 0.1, "ammoSaveChance": 0.9, "boltProcMultiplier": 2 },
-    "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire"] },
+    "brawlersResolve": { "league": 4, "key": "brawlers-resolve", "accuracyMultiplier": 1.5, "defenceMultiplier": 1.5, "doubleDamageChance": 0.1, "chargeSaveChance": 0.9, "immuneStatuses": ["poison", "venom", "dragonfire", "disease", "icy-breath", "bleed", "corruption"] },
     "soulStealer": { "league": 4, "key": "soul-stealer", "minimumHitFraction": 0.1, "restoreChance": 0.5, "restoreFraction": 0.1 },
     "weaponMaster": { "league": 4, "key": "weapon-master", "minimumHitFraction": 0.2, "regenPercent": 30, "sacrificeHitpoints": 25 },
     "executioner": {
@@ -406,10 +406,10 @@
     "ruinousPowers": { "league": 4, "key": "ruinous-powers" },
     "flowState": {
       "league": 6, "key": "flow-state", "ticks": 2,
-      "_skills": "The skills paced (\"skills:action-interval\"), each to the loop kinds it covers, or true for all of them (Wiki, Flow_State_(Demonic_Pacts_League): smelting ores, smithing bars and making cannonballs; Wintertodt's roots and brazier lighting; Tempoross's fishing; the transmutation spells). Fishing's own spots ask `fishing:interval`; Tempoross's harpoons ask this as `tempoross`.",
+      "_skills": "The skills paced (\"skills:action-interval\"), each to the loop kinds it covers, or true for all of them (Wiki, Flow_State_(Demonic_Pacts_League): smelting ores, smithing bars and making cannonballs; Wintertodt's roots and brazier lighting; Tempoross's fishing; stealing valuables; the transmutation spells). Fishing's own spots ask `fishing:interval`; Tempoross's harpoons ask this as `tempoross`.",
       "skills": {
         "MINING": true, "WOODCUTTING": true, "COOKING": true, "FIREMAKING": true, "PRAYER": true, "FLETCHING": true,
-        "SMITHING": true, "CRAFTING": true, "FARMING": true, "MAGIC": true, "FISHING": ["tempoross"]
+        "SMITHING": true, "CRAFTING": true, "FARMING": true, "MAGIC": true, "FISHING": ["tempoross"], "THIEVING": ["house-robbery"]
       }
     },
     "evilEye": {

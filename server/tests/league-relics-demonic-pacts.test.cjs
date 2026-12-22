@@ -782,6 +782,16 @@ test("Larcenist: sure pickpockets, ten times the pouches, loot noted and tenfold
   }
 });
 
+test("Larcenist and Flow State on stealing valuables: ten a theft; a search roll every 2 ticks", () => {
+  const larcenist = cases(LARCENIST);
+  assert.equal(emit("house-robbery:loot", { player: larcenist.relic, amount: 14 }).amount, 140);
+  for (const player of others(larcenist)) assert.equal(emit("house-robbery:loot", { player, amount: 1 }).amount, 1);
+  const flow = cases(FLOW_STATE);
+  const pace = (player) => emit("skills:action-interval", { player, skill: Skill.THIEVING, kind: "house-robbery", ticks: 3 }).ticks;
+  assert.equal(pace(flow.relic), 2);
+  for (const player of others(flow)) assert.equal(pace(player), 3);
+});
+
 test("Larcenist: newly delivered notes leave older plain and preset copies untouched", () => {
   const who = cases(LARCENIST);
   const inventory = who.relic.getInventory();

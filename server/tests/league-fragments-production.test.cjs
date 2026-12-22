@@ -417,11 +417,15 @@ test("through Herblore's own mixing: Mixologist makes the 4-dose potion and keep
 
 // ---- Runes, planks, enchanting, Spin Flax, High Alchemy ----
 
-test("Rune Escape: no mind, body or elemental runes from the Ourania Altar", () => {
-  const { owner, others } = cases(F.runeEscape);
-  const weights = (player) => emit("runecrafting:ourania-weights", { player, runes: ["SOUL_RUNE", "MIND_RUNE", "AIR_RUNE", "LAW_RUNE"], weights: [1, 2, 3, 4] }).weights;
-  assert.deepEqual(weights(owner), [1, 0, 0, 4]);
-  for (const player of others) assert.deepEqual(weights(player), [1, 2, 3, 4], player.getUsername());
+test("Rune Escape: mind runes go at level 1, body at 2, elemental at 3", () => {
+  const weights = (player) => emit("runecrafting:ourania-weights", { player, runes: ["MIND_RUNE", "BODY_RUNE", "AIR_RUNE", "LAW_RUNE"], weights: [1, 2, 3, 4] }).weights;
+  for (const [level, expected] of [[1, [0, 2, 3, 4]], [2, [0, 0, 3, 4]], [3, [0, 0, 0, 4]]]) {
+    const { owner, others } = cases(F.runeEscape, level);
+    const xp = JSON.parse(require("fs").readFileSync(path.join(__dirname, "../plugins/modes/data/league-shattered.json"))).fragmentXp.levels;
+    owner.setAttribute("league:fragments", { ...owner.getAttribute("league:fragments"), [F.runeEscape]: xp[level - 1] });
+    assert.deepEqual(weights(owner), expected, `level ${level}`);
+    for (const player of others) assert.deepEqual(weights(player), [1, 2, 3, 4], player.getUsername());
+  }
 });
 
 test("Rooty Tooty 2x Runeys: each rune crafted has its chance of another", () => {

@@ -1283,6 +1283,11 @@ export class World {
         player.getSession().logout();
     }
 
+    /** Whether a queued player leaves this tick. An update skips the combat hold, not a death still taking the player's items or paying them. */
+    public static canRemoveNow(player: Player): boolean {
+        return Server.isUpdating() ? player.heldToSettle?.() !== true : player.readyToLeaveWorld();
+    }
+
     public static getRemovePlayerQueue(): Player[] {
         return this.removePlayerQueue;
     }
@@ -1424,8 +1429,7 @@ export class World {
                     World.removePlayerQueue.splice(index, 1);
                     continue;
                 }
-                // An update skips the combat hold, not a death still taking the player's items or paying them.
-                if (Server.isUpdating() ? player.heldToSettle?.() !== true : player.readyToLeaveWorld()) {
+                if (World.canRemoveNow(player)) {
                     if (player.isPlayerBot?.() !== true) {
                         activeRegionsChanged = true;
                     }

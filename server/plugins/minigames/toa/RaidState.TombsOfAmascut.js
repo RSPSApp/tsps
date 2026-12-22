@@ -1430,11 +1430,13 @@ class Raid {
       Shared.later(this, 1, () => this.fail());
       return;
     }
+    // Everyone's first: the first trade to close gives a raider's offer back too, into the room this makes.
+    for (const player of this.players) takeBack(player);
     for (const player of [...this.players]) {
       this.revive(player);
       player.sendMessage("You failed to survive the Tombs of Amascut.");
       Shared.jingle(player, Shared.JINGLE.FAILURE);
-      removeRaidItems(player);
+      removeRaidItems(player, { everyone: true });
       player.resetAttributes();
       const stored = Retrieval.storeLost(player);
       this.leave(player, {
@@ -1788,7 +1790,17 @@ function killCounts(player) {
   return { entry: 0, normal: 0, expert: 0, ...(player.getAttribute(ATTR_KILL_COUNTS) ?? {}) };
 }
 
-function removeRaidItems(player) {
+/**
+ * The tombs' own items stay behind, those in Guide prices or on offer in a trade too. Both close, and the player's own
+ * come back; what they have no room for lands in the lobby, not in the tombs.
+ */
+function removeRaidItems(player, { everyone = false } = {}) {
+  takeBack(player);
+  Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: Shared.loc(Shared.LOBBY_RETURN), everyone });
+}
+
+function takeBack(player) {
+  Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, discard: isRaidItem, keepOpen: true });
   const inventory = player.getInventory();
   for (const item of inventory.getValidItems()) {
     if (raidItems.has(item.getId())) inventory.delete(item.getId(), item.getAmount());

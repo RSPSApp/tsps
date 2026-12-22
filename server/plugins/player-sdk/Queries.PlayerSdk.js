@@ -1040,6 +1040,8 @@ class ClientQueries {
       if (upgrade && varbit(upgrade[1]) === 1) requirement = upgrade[2];
     }
     if (this.maxLevel(handle, "prayer") < requirement) return false;
+    // deadman_remove_prayer_def_req (10949): no Defence level for Chivalry, Rigour and Augury.
+    if (view && varbit(10949) === 1 && [PrayerData.CHIVALRY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data)) return true;
     const defence = data === PrayerData.CHIVALRY ? 65 : [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data) ? 70 : 0;
     return this.maxLevel(handle, "defence") >= defence;
   }

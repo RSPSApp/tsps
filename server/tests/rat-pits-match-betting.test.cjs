@@ -567,6 +567,26 @@ test("leaving mid-fight forfeits the leaver's stake to the opponent", async (t) 
   a.p.setRegistered(true);
 });
 
+test("both owners leave in the same tick with full inventories: the pot waits for the winner's next login", async (t) => {
+  const fs = ["a", "b"].map((side) => actor(t, `ratpits-both-${side}`, { coins: 100 }));
+  const [a, b] = fs;
+  const session = await challengePair(t, a, b);
+  const { betting, confirm, bettingComponents: bc, confirmComponents: cc } = ids();
+  for (const f of fs) { click(f.p, betting, bc.accept); click(f.p, confirm, cc.yes); }
+  assert.equal(session.phase, "fight");
+  const queue = core.World.getRemovePlayerQueue();
+  t.after(() => { for (const f of fs) if (queue.includes(f.p)) queue.splice(queue.indexOf(f.p), 1); });
+  for (const f of fs) {
+    for (let slot = 0; slot < 28; slot++) f.p.getInventory().setItem(slot, new core.Item(core.ItemIdentifiers.BONES, 1));
+    queue.push(f.p);
+  }
+  PM.emitPlayerDisconnect({ player: b.p, username: b.p.getUsername(), source: "removed" });
+  assert.equal(session.phase, "ended");
+  assert.deepEqual(a.p.getAttribute("inventory:window-items"), [{ id: core.ItemIdentifiers.COINS, amount: 200, meta: null }]);
+  assert.equal(b.p.getAttribute("inventory:window-items") ?? null, null);
+  assert.equal(core.ItemOnGroundManager.ownedBy(a.p.getUsername()).length, 0);
+});
+
 test("a follower that grows into a new NPC in place keeps fighting for its owner", async (t) => {
   const a = actor(t, "ratpits-growswap-a", { coins: 1000 });
   const b = actor(t, "ratpits-growswap-b", { coins: 1000 });

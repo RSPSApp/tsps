@@ -521,9 +521,11 @@ What that means in practice, since every content plugin was cleared of its bot c
   (the plan's setup, applied at login; never a script's call) loads a PvP kit with `applyPreset(player, preset, { server: true })`, which skips the checks a
   player's own preset load faces.
 - Onboarding is a deployment option, the plan's: a new bot is deployed `onboarded` (the account setup field `onboarded`,
-  default true for new bots, `false` to play the welcome screen and Death's tutorial). The host logs its bots in as
-  set-up accounts (`isNewAccount: false`) and sets the option before login; the welcome screen and Death's tutorial read
-  it. The bots host answers neither event.
+  default true for new bots). The host logs onboarded bots in as set-up accounts (`isNewAccount: false`, past the
+  character designer, Tutorial Island and the Ironman choice) and sets the option before login; the welcome screen and
+  Death's tutorial read it. `onboarded: false` logs a new account in as a new player (`isNewAccount: true`, nothing
+  skipped), its script answering every first-login screen with client clicks, and a saved one where it left off, even
+  on a row that names it (`tests/plan-row-onboarding.test.cjs`). The bots host answers neither event.
 - What is left is listed, with reasons, in `tests/content-bot-checks.test.cjs`: admin tooling,
   storage, and the PvP fairness rules (bot kill counts, loot keys, the Ice Barrage diary task)
   and random events. Anything new fails that test.

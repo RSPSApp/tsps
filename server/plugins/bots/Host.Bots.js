@@ -194,19 +194,24 @@ function deploy({ script: scriptId, params = {}, count = 1, at, names = null, pr
   const checked = setupPlans(setup, host.api.core);
   // The plan's `onboarded` (an account setup field) is set before the bot logs in: the welcome screen reads it at login.
   const onboarded = checked.map((plan) => plan.onboarded).filter((value) => value !== undefined).pop();
+  // `onboarded: false` logs a bot in as a new player: a new account keeps every first-login screen (the character designer,
+  // Tutorial Island, the Ironman choice too), and a saved one comes back where it left off, though its row names it (a bot halfway
+  // through Tutorial Island put at the row's tile could not finish it: the tutorial refuses its teleports).
+  const asPlayer = onboarded === false;
   const saved = persistent ? savedAccounts(script, resolved).filter((name) => !takenName(name)) : [];
   const spawned = [];
   for (let i = 0; i < count; i++) {
     const returning = names?.[i] ? null : saved.shift() ?? null;
     const rolled = returning ? { plans: [], name: null, params: {} } : rollSetups(setup, host.api.core);
     const username = returning ?? names?.[i] ?? rolled.name ?? freeName(prefix);
-    const player = spawnBot(host.api.core, username, openTile(at), { persistent, resume: !!returning });
+    const player = spawnBot(host.api.core, username, openTile(at), { persistent, resume: !!returning || asPlayer });
     if (!player) continue;
     if (onboarded !== undefined) player.setAttribute(ONBOARDED_ATTRIBUTE, onboarded);
     const loaded = player.getAttribute(LOADED_ATTRIBUTE) === true;
     if (persistent && !loaded) player.setAttribute(POOL_ATTRIBUTE, script.id);
     // What a setup roll drew for this bot (a PvP draw's profile and kit) is pinned on its parameters.
-    newEntry(player, script, { ...resolved, ...rolled.params }, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
+    const entry = newEntry(player, script, { ...resolved, ...rolled.params }, { home: { x: at.x, y: at.y, z: at.z ?? 0 }, source, setup: loaded ? resumeSetups(setup, username, host.api.core) : rolled.plans });
+    if (asPlayer) Object.assign(entry, { asPlayer, newAccount: !loaded });
     spawned.push(player.getUsername());
   }
   return spawned;
@@ -382,11 +387,12 @@ function turnHere(entry, nowMs) {
   }
   if (!entry.ready) {
     entry.ready = true;
-    // Other plugins see it log in as any player: an account the operator set up, not a new one,
-    // so it gets no character designer, Tutorial Island or Ironman choice, and it steps past
-    // what onboarding a world still has for it (a league's tutorial), as the MCP's test logins do.
-    host.api.emitPlayerLogin?.({ player, username: entry.username, isNewAccount: false });
-    host.api.emitCustomEvent?.("account:skip-onboarding", { player });
+    // Other plugins see it log in as any player. Onboarded (the plan's default): an account the operator set up, not a new one,
+    // so it gets no character designer, Tutorial Island or Ironman choice, and it steps past what onboarding a world still has
+    // for it (a league's tutorial), as the MCP's test logins do. `onboarded: false`: a new account logs in as a new player and
+    // skips nothing; its script answers the screens with client clicks.
+    host.api.emitPlayerLogin?.({ player, username: entry.username, isNewAccount: entry.asPlayer === true && entry.newAccount === true });
+    if (!entry.asPlayer) host.api.emitCustomEvent?.("account:skip-onboarding", { player });
     for (const plan of entry.setup ?? []) applySetup(player, plan, host.api.core);
     rememberLoadout(entry);
   }

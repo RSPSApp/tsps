@@ -118,12 +118,18 @@ function createTour(api, ctx) {
     return S.talk(player, npcId, name, name === "a-tour-of-lumbridge-talking-to-zanik" ? () => tourTalk() : undefined, npc);
   }
 
-  /** The tour's talk with the menu a recording shows: "Follow me!" too, and the reply the Wiki leaves out of its first option. */
+  /**
+   * The tour's talk, with the replies the page gives its first and last options only on the earlier talk (its "Follow
+   * me!" is a jump to that one's). The menu is the recording's (930057: "I need to do something else for a bit.", "Have
+   * you seen enough of Lumbridge yet?", "Will you tell me about the mark on your forehead?", "Follow me!").
+   */
   function tourTalk() {
     const shared = "out-of-the-dark-talking-to-zanik-after-giving-her-the-disguise";
+    const follow = "Follow me!";
     return S.variant("a-tour-of-lumbridge-talking-to-zanik").map((step) => (step.type !== "choice" ? step : {
       ...step,
-      options: [S.option(shared, "I need to do something else for a bit."), ...step.options.slice(1), S.option(shared, "Follow me!")],
+      options: [S.option(shared, "I need to do something else for a bit."),
+        ...step.options.slice(1).filter((option) => option.text !== follow), S.option(shared, follow)],
     }));
   }
 
@@ -156,22 +162,12 @@ function createTour(api, ctx) {
     };
   }
 
-  /** The shop keeper once she has her souvenirs (captured). */
-  function shopAgain() {
-    const how = S.pick("a-tour-of-lumbridge-shop-keeper-assistant", "How about you?");
-    const steps = S.variant("a-tour-of-lumbridge-shop-keeper-assistant");
-    return [
-      S.pick("a-tour-of-lumbridge-shop-keeper-assistant", "Can I help you at all?"),
-      S.say("Zanik", "No thank you, I have all I need!"),
-      ...steps.slice(steps.indexOf(how)),
-    ];
-  }
-
-  const talkDuke = stop(BIT.DUKE, "a-tour-of-lumbridge-duke-horacio", "a-tour-of-lumbridge-duke-horacio-talking-to-duke-huracio-a-second-time");
+  const talkDuke = stop(BIT.DUKE, "a-tour-of-lumbridge-duke-horacio", "a-tour-of-lumbridge-duke-horacio-talking-to-duke-horacio-a-second-time");
   const talkCommoner = stop(BIT.COMMON, "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge",
     "a-tour-of-lumbridge-talking-to-a-man-or-woman-around-lumbridge-talking-to-a-man-or-woman-again");
   const talkAereck = stop(BIT.AERECK, "a-tour-of-lumbridge-father-aereck");
-  const shopStop = stop(BIT.SHOP, "a-tour-of-lumbridge-shop-keeper-assistant", shopAgain);
+  const shopStop = stop(BIT.SHOP, "a-tour-of-lumbridge-shop-keeper-assistant",
+    "a-tour-of-lumbridge-shop-keeper-assistant-talking-to-the-shop-keeper-or-assistant-again");
   const LUMBRIDGE_SHOP = new Set([N.SHOP_KEEPER, N.SHOP_ASSISTANT]);
   const talkShop = (event) => LUMBRIDGE_SHOP.has(event.npcId) && shopStop(event);
 
@@ -196,13 +192,13 @@ function createTour(api, ctx) {
     [N.CANDLE_SELLER]: "a-tour-of-lumbridge-candle-seller",
     [N.BORDER_GUARD]: "a-tour-of-lumbridge-border-guard",
     [N.BORDER_GUARD_2]: "a-tour-of-lumbridge-border-guard",
-    [N.COOK_7]: "a-tour-of-lumbridge-cook",
     [N.BOB_15]: "a-tour-of-lumbridge-bob",
     [N.HANS]: "a-tour-of-lumbridge-hans",
-    [N.LUMBRIDGE_GUIDE]: "a-tour-of-lumbridge-lumbridge-guide",
   };
 
-  function talkOptional({ player, npc, npcId }) {
+  function talkOptional(event) {
+    const { player, npc, npcId } = event;
+    if (TUTORS[npcId]) return talkTutor(event);
     const name = OPTIONAL[npcId];
     if (!name || !touring(player) || !follower.isFollowing(player)) return false;
     const request = { player, npc, npcId, variant: { page: PAGE, variant: name }, select: (steps) => S.answered(name, steps), exact: true, handled: false };
@@ -211,8 +207,11 @@ function createTour(api, ctx) {
   }
 
   /**
-   * The tutors who took over from the Wiki page's skill tutors. Zanik's part of the conversation is the page's
-   * (Captain Harlan's is the recording's, whose words differ), then the tutor's own talk carries on.
+   * Lumbridge's tutors, the Cook and the Lumbridge Guide. Zanik's part of the conversation is the page's, up to the
+   * NPC's menu; then the NPC's own talk carries on from their menu, as the recording's does (930057: each one's menu is
+   * their ordinary one, Captain Harlan's not the page's). The page leaves most of those menus' options without an answer
+   * (the Cook's, the Guide's and the tutors'), and the NPC's own page has them. An own talk with no menu (Feoras's
+   * Smithing apprentice page) plays whole.
    */
   const firstLines = (name) => {
     const steps = S.variant(name);
@@ -220,21 +219,66 @@ function createTour(api, ctx) {
     return menu < 0 ? steps : steps.slice(0, menu);
   };
   const TUTORS = {
-    [N.CADMUS]: () => firstLines("a-tour-of-lumbridge-crafting-tutor"),
-    [N.WILFRED]: () => firstLines("a-tour-of-lumbridge-woodsman-tutor"),
-    [N.CAPTAIN_HARLAN]: () => [
-      S.pick("a-tour-of-lumbridge-melee-combat-tutor", "I'm Zanik of the Dorgeshuun!"),
-      S.say("Melee combat tutor", "Hello there, Zanik! You look like a strong fighter!"),
-      S.pick("a-tour-of-lumbridge-melee-combat-tutor", "I've been training on giant frogs!"),
-      S.say("Melee combat tutor", "Well, you don't need any help from me then. How about you, adventurer?"),
-    ],
+    [N.CADMUS]: "a-tour-of-lumbridge-cadmus",
+    [N.WILFRED]: "a-tour-of-lumbridge-woodsman-tutor",
+    [N.CAPTAIN_HARLAN]: "a-tour-of-lumbridge-captain-harlan",
+    [N.FEORAS]: "a-tour-of-lumbridge-feoras",
+    [N.MONLUM]: "a-tour-of-lumbridge-monlum",
+    [N.FINLAY]: "a-tour-of-lumbridge-finlay",
+    [N.COOK_7]: "a-tour-of-lumbridge-cook",
+    [N.LUMBRIDGE_GUIDE]: "a-tour-of-lumbridge-lumbridge-guide",
   };
 
-  function talkTutor({ player, npc, npcId, definition }) {
-    const lines = TUTORS[npcId];
-    if (!lines || !touring(player) || !follower.isFollowing(player)) return false;
-    const steps = lines().map((step) => (/ tutor$/.test(step.speaker ?? "") ? { ...step, speaker: definition.getName() } : step));
-    return S.play(player, npcId, [...steps, S.run(() => api.emitCustomEvent("npc-dialogue:start", {
+  /** Captain Harlan's talk is Mudfoot's Big Adventure's, not his transcript's: his own menu comes from there. */
+  function harlanMenu(player) {
+    const request = { player, handled: false };
+    api.emitCustomEvent("captain-harlan:menu", request);
+    return request.handled === true;
+  }
+
+  const loadOwn = (page, name) => require("../QuestRuntime").loadTranscripts(api)?.[page]?.variants?.[name];
+  /** The option `text` with its answer, anywhere in `steps` (inside conditions and menus too). */
+  const findOption = (steps, text) => {
+    for (const step of steps ?? []) {
+      if (!step || typeof step !== "object") continue;
+      if (step.type === undefined && step.text === text && step.steps?.length) return step;
+      const inside = findOption(step.steps, text) ?? findOption(step.options, text);
+      if (inside) return inside;
+    }
+    return null;
+  };
+  const questIs = (player, key, ask) => {
+    const request = { player, key, complete: false, started: false };
+    api.emitCustomEvent(`quest:is-${ask}`, request);
+    return request[ask === "complete" ? "complete" : "started"] === true;
+  };
+
+  /**
+   * The Cook after Cook's Assistant, before Recipe for Disaster: recording 930057 (cookquest 2) shows the page's own
+   * menu after "Hope the adventuring is going well, my friend." with "Do you have any other quests for me?" first
+   * (Do you have any other quests for me? | Could you give me some cooking advice? | Can I use your range? |
+   * I'd best be off.), where his own page's after-Cook's-Assistant menu is older ("I am getting strong and mighty.").
+   * The page's first option ("Can we talk about what happened in the dining room?") is Recipe for Disaster's; the
+   * quests one takes its answer from his own page. Other states hand over to his own page as before.
+   */
+  function cookMenu(player) {
+    if (!questIs(player, "cooks_assistant", "complete") || questIs(player, "recipe_for_disaster", "started")) return null;
+    const steps = S.variant(TUTORS[N.COOK_7]);
+    const at = steps.findIndex((step) => step.type === "choice");
+    if (at < 0) return null;
+    const own = loadOwn("Cook (Lumbridge)", "standard-dialogue-after-cook-s-assistant");
+    const quests = own && findOption(own, "Do you have any other quests for me?");
+    if (!quests) return null;
+    const [, ...rest] = steps[at].options;
+    return [...steps.slice(0, at), { ...steps[at], options: [quests, ...rest] }];
+  }
+
+  function talkTutor({ player, npc, npcId }) {
+    const name = TUTORS[npcId];
+    if (!name || !touring(player) || !follower.isFollowing(player)) return false;
+    const cook = npcId === N.COOK_7 ? cookMenu(player) : null;
+    if (cook) return S.play(player, npcId, cook, npc);
+    return S.play(player, npcId, [...firstLines(name), S.run(() => (npcId === N.CAPTAIN_HARLAN && harlanMenu(player)) || api.emitCustomEvent("npc-dialogue:start", {
       player, npc, npcId, handled: false,
       select: (own) => {
         const menu = own.findIndex((step) => step.type === "choice");
@@ -342,9 +386,6 @@ function createTour(api, ctx) {
     if (words === "Well then, let's go!" || (words === "Let's go!" && step.player && follower.place(player) === "cellar")) {
       after(() => { if (follower.place(player) === "cellar" && !follower.hasPet(player)) follower.setWaiting(player, false); });
     }
-    // Asked for once the tour is over, in Lumbridge: the same story as "Yes please!" (captured).
-    if (words === "Will you tell me about the mark on your forehead?" && step.player && touring(player)
-      && tourDone(player) && inside(player, LUMBRIDGE)) after(() => ctx.tears.mark(player, true));
   }
 
   function answer({ player, stepId }) {
@@ -358,9 +399,29 @@ function createTour(api, ctx) {
       case "wLb5wd": return touring(player) && !ctx.hasBit(player, BIT.SHOP);
       case "1Ciw7b": return touring(player) && tourDone(player);
       case "du988I": return !tourDone(player);
+      // Asked for once the tour is over, in Lumbridge: the same story as "Yes please!" (captured), from its action SVg6XS.
+      case "0-vhLZ": return tourDone(player) && inside(player, LUMBRIDGE);
       case "ZTNSpz": return tourDone(player) && !inside(player, LUMBRIDGE);
+      // Zanik has been outside once she has seen the sun.
+      case "69kRZh": case "gheykV": return ctx.hasBit(player, BIT.SUN);
+      case "py1QOp": return !ctx.hasBit(player, BIT.SUN);
+      case "krNkz6": return !ctx.hasQuest(player, "prince_ali_rescue");
+      case "e_g1tj": return ctx.hasQuest(player, "prince_ali_rescue");
       default: return null;
     }
+  }
+
+  /**
+   * Father Aereck's menu as live draws it (930057): again without the option just picked, and "How did the godwars
+   * end?" in place of "What happened in the wars?" right after the wars, until something else is asked.
+   */
+  const WARS = "What happened in the wars?", GODWARS = "How did the godwars end?";
+  function menu(notice) {
+    const options = notice.options ?? notice.step?.options;
+    if (!options?.some((option) => option.id === "8bBkLB")) return;
+    const ended = notice.chosen === WARS || notice.chosen === GODWARS;
+    notice.options = options.filter((option) => option.text !== (ended ? WARS : GODWARS));
+    if (typeof notice.chosen === "string") notice.leaveOut = notice.chosen;
   }
 
   function handleAction(event) {
@@ -371,7 +432,7 @@ function createTour(api, ctx) {
       ctx.takeOneRobeSet(player);
       ctx.advance(player, STAGE.TOURING);
       follower.sync(player);
-    } else if (stepId === "ls2RSW") {
+    } else if (stepId === "ls2RSW" || stepId === "SVg6XS") {
       event.handled = true;
       event.end = true;
       ctx.tears.mark(player);
@@ -380,7 +441,7 @@ function createTour(api, ctx) {
 
   return {
     talkMistag, talkKazgar, talkCellar, talkOnTour, chatter, chosen, talkDuke, talkCommoner, talkAereck, talkShop, talkGoblin,
-    talkOptional, talkTutor, tick, once, enterBase, enterCity, handleLine, answer, handleAction, seeSun,
+    talkOptional, talkTutor, tick, once, enterBase, enterCity, handleLine, answer, handleAction, menu, seeSun,
     inLumbridge: (player) => inside(player, LUMBRIDGE),
   };
 }

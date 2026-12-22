@@ -2007,7 +2007,7 @@
   {"level":1,"name":"Spider","x":3733,"y":9780,"id":3019},
   {"level":1,"name":"Spider","x":3735,"y":9781,"id":3019},
   {"level":1,"name":"Sister Salohcin","x":3742,"y":9768,"id":9407},
-  {"level":0,"name":"Jury","x":1815,"y":4272,"id":4334},
+  {"level":0,"name":"Jury","x":1815,"y":4272,"id":4334,"wanderRadius":0},
   {"level":0,"name":"Giant bat","x":3731,"y":3393,"id":2834},
   {"level":0,"name":"Giant bat","x":3743,"y":3394,"id":2834},
   {"level":0,"name":"Giant bat","x":3744,"y":3399,"id":2834},

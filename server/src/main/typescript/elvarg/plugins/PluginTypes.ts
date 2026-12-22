@@ -326,6 +326,11 @@ export interface PluginNpcBeforeDeathEvent {
    * tick after, even if the NPC was walking (NPCDeathTask otherwise waits for it to stand still).
    */
   animateAtOnce?: boolean;
+  /**
+   * Set by a plugin whose NPC dies on live with the killing hit's own tick: the death animation and its sound
+   * play here, not on the death task's first run the tick after. `deathTicks` still counts from the animation.
+   */
+  animateNow?: boolean;
 }
 
 /**
@@ -1534,6 +1539,8 @@ export interface PluginApi {
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */
   emitNpcInteraction(event: PluginNpcInteractionEvent): boolean;
+  /** Whether the player's loc or NPC option handlers are running right now (not a task they started). */
+  inLocOrNpcInteraction(player: any): boolean;
   emitWorldEntityInteraction(event: PluginWorldEntityInteractionEvent): boolean;
   emitNpcAttackOption(event: PluginNpcAttackOptionEvent): boolean;
   /** Runs the item-on-object handlers as a use would (a bot cooking on a range). */

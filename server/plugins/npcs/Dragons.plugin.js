@@ -52,6 +52,10 @@ const METALLIC_DRAGON_IDS = idsForFamilies([
 ]);
 
 const DRAGON_MELEE_ANIMATION = new Animation(80);
+// Normal world, rev 243: 9d2729d2b4e6440a9ecc7e8781d5c267 t6449/6453
+// (brutal green) and t6462/6466 (mithril). Also a916d5c954c6446296b251aa6bdfc54e t5996.
+// Only the breath is evidenced here. Leave melee to the ordinary attack table.
+const RECORDED_BREATH_IDS = new Set([NpcIdentifiers.BRUTAL_GREEN_DRAGON, NpcIdentifiers.MITHRIL_DRAGON]);
 const DRAGONFIRE_ANIMATION = new Animation(81);
 const DRAGONFIRE_PROJECTILE_ID = 393;
 const DRAGONFIRE_IMPACT_GFX = new Graphic(1);
@@ -70,12 +74,19 @@ class DragonCombatMethod extends CombatMethod {
     this.longRange = longRange;
     this.prayerProtects = prayerProtects;
     this.useDragonfire = false;
+    this.recordedBreath = false;
     this.currentAttackType = CombatType.MELEE;
   }
 
   start(character, target) {
     this.selectAttack(character, target);
     this.launchSelected(character, target);
+    this.recordedBreath = this.useDragonfire && RECORDED_BREATH_IDS.has(character.getId?.());
+    if (this.recordedBreath && target?.isRegistered?.()) Specials.launchSound(target, { id: 3750 });
+  }
+
+  playsOwnAttackSound() {
+    return this.recordedBreath;
   }
 
   /** Plays the bite or sends the breath that selectAttack chose. */

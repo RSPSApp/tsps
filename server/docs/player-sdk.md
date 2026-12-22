@@ -888,7 +888,8 @@ a ceiling only goes down, and the files a script's reads go through hold none of
   its collision and locs, and only when the client was told it is in one.
 * **The NPC map** (`NpcClusters`): where NPCs spawn, read once as static world knowledge. A multi-NPC (a nameless parent the client draws as
   one of its cache `transforms`, chosen by a varbit) is indexed by every form a player could see, never by its "null" name (#8289).
-* **The agent MCP's, the plan's and the bot host's branches** in `Queries`: reads of a player who is not the script's own (`sdk.admin`, the plan's rosters).
+* **The agent MCP's, the plan's and the bot host's branches** in `Queries`: reads of a player who is not the script's own (`sdk.admin`, the plan's rosters,
+  and which instance a player is in: Pest Control's area is on the real map, so its client is not told of one).
 * **The transport** (`#dispatch`) hands a click to the server's message queue, as a network read would; that is the connection, not a read.
 
 **Known gaps, named (not hidden reads, but a client does more than this):**

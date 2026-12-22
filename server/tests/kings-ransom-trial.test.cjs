@@ -14,6 +14,32 @@ function actor(t, at, stage = 30, items = [1809]) {
   return h.actor(t, { at, stage, items, done: ["murder_mystery"] });
 }
 
+// The hearing is argued from the one tile the cache leaves open at the defence's desk.
+const DESK = [1821, 4271, 0];
+const STAND = 4338, PROSECUTOR = 4337, ANNA = 4220, JURY = 4334;
+const judge = f => () => h.clickObject(f, 25956, [1819, 4275]);
+const cast = (f, id) => [...h.core.World.getNpcs()].find(npc => npc?.getId() === id && npc.getOwner?.() === f.player);
+// kr_court_witness as the client last heard it, and the servant the server reads the stand as.
+const onStand = f => f.calls.findLast(c => c.name === "sendVarbit" && c.args[0] === 3907)?.args[1] ?? 0;
+const witness = f => cast(f, STAND)?.getCurrentDefinition(f.player)?.getId() ?? null;
+// A witness is picked in the judge's menu and takes the stand once the call is read.
+async function call(f, picks) {
+  const lines = await h.converse(f, judge(f), picks);
+  for (let i = 0; i < 6 && !onStand(f); i++) h.tick(f);
+  return lines;
+}
+const testify = (f, picks) => h.converse(f, () => h.talk(f, cast(f, STAND)), picks);
+function locAnimations(f) {
+  const seen = [];
+  const sender = f.player.getPacketSender();
+  const send = sender.sendObjectAnimation.bind(sender);
+  sender.sendObjectAnimation = (object, animation) => {
+    seen.push([object.getId(), animation.getId()]);
+    return send(object, animation);
+  };
+  return seen;
+}
+
 for (const [id, x] of [[25748, 2740], [25750, 2741]]) {
   test("Sinclair front door " + id + " stays locked during the investigation", async t => {
     const f = actor(t, [x, 3571, 0], 10);
@@ -36,23 +62,32 @@ for (const hasThread of [true, false]) {
   });
 }
 
-test("one opening, four witnesses, then the not guilty verdict without movement", async t => {
-  const f = actor(t, [1819, 4270, 0]);
-  const judge = () => h.clickObject(f, 25956, [1819, 4275]);
-  for (const [choices, expected] of [
-    [["Dog handler", "Ask about the poison"], 4],
-    [["Butler", "Ask about the dagger"], 5],
-    [["Next page", "Previous page", "Next page", "Previous page", "Next page", "Maid", "Ask about the night of the murder"], 13],
-    [["Handyman", "Ask about the thread"], 15],
+test("one opening, four witnesses called to the stand, then the not guilty verdict without movement", async t => {
+  const f = actor(t, DESK);
+  for (const [picks, called, servant, value, name, question, expected] of [
+    [["Dog handler"], "dog handler", 4213, 2, "Pierre; I'm the dog handler.", "Ask about the poison", 4],
+    [["Butler"], "butler", 4214, 3, "Hobbes; I am the butler.", "Ask about the dagger", 5],
+    [["Next page", "Previous page", "Next page", "Previous page", "Next page", "Maid"], "maid", 4216, 5,
+      "Mary; I'm the maid.", "Ask about the night of the murder", 13],
+    [["Handyman"], "handyman", 4212, 1, "Donovan; I'm the handyman.", "Ask about the thread", 15],
   ]) {
-    const lines = await h.converse(f, judge, choices);
-    assert.equal(lines.some(s => s.includes("court is now in session")), expected === 4);
-    assert.ok(lines.some(s => s.includes("Who would you like to call")));
-    if (expected === 13) assert.equal(lines.filter(s => s.includes("Mary; I'm the maid")).length, 1);
+    const calling = await call(f, picks);
+    assert.equal(calling.some(s => s.includes("court is now in session")), expected === 4);
+    assert.ok(calling.some(s => s.includes("Who would you like to call")));
+    // The pick is the call alone: the witness takes the stand and says nothing until spoken to.
+    assert.equal(calling.at(-1), "PLAYER: The defence calls the Sinclairs' " + called + ".");
+    assert.equal(h.shown(f), null);
+    assert.equal(onStand(f), value);
+    assert.equal(witness(f), servant);
+    const lines = await testify(f, [question]);
+    assert.deepEqual(lines.slice(0, 2).map(s => s.replace(/^[^:]+: /, "")), ["What's your name and occupation?", name]);
+    assert.ok(!lines.some(s => s.includes("The defence calls")), "the call is not repeated on the stand");
     assert.equal(f.player.getAttribute("quest.kings_ransom.rebuttal"), expected);
     assert.equal(h.stage(f), expected === 15 ? 35 : 30);
   }
   assert.ok(f.messages.some(m => m.text === "NOT GUILTY"));
+  assert.equal(onStand(f), 0, "the stand is empty once the verdict is in");
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], DESK.slice(0, 2));
 });
 
 test("a new hearing from the courthouse stairs restarts the case", async t => {
@@ -62,6 +97,107 @@ test("a new hearing from the courthouse stairs restarts the case", async t => {
   assert.ok(lines.some(s => s.includes("court is now in session")), JSON.stringify(lines));
   assert.equal(f.player.getAttribute("quest.kings_ransom.rebuttal"), 0);
   assert.equal(h.shown(f)?.title, "Choose your witness:");
+});
+
+test("the hearing opens at the defence's desk with Anna, the Prosecutor and an empty stand", async t => {
+  const f = actor(t, [2737, 3470, 0]);
+  await h.clickObject(f, 26017, [2737, 3469]);
+  await h.choose(f, "Yes, I'm ready.");
+  const at = npc => [npc.getLocation().getX(), npc.getLocation().getY(), npc.getLocation().getZ()];
+  assert.deepEqual(at(f.player), DESK);
+  // kr_court_invis_loc 25829 and the desk shut the tile in: nothing in court is walked to.
+  const region = h.core.RegionManager;
+  for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
+    assert.equal(region.canMove(DESK[0], DESK[1], DESK[0] + dx, DESK[1] + dy, 0, 1, 1, null), false, `${dx},${dy}`);
+  }
+  assert.deepEqual(at(cast(f, ANNA)), [1822, 4271, 0]);
+  assert.deepEqual(at(cast(f, PROSECUTOR)), [1817, 4271, 0]);
+  assert.deepEqual(at(cast(f, STAND)), [1821, 4275, 0]);
+  for (const id of [ANNA, PROSECUTOR, STAND]) assert.equal(cast(f, id).isOwnerOnly?.() ?? cast(f, id).ownerOnly, true);
+  assert.equal(onStand(f), 0);
+  assert.equal(witness(f), null);
+});
+
+test("a second witness replaces the first, and each arrives in the quest's puff of smoke", async t => {
+  const f = actor(t, DESK);
+  await call(f, ["Dog handler"]);
+  const puffs = [];
+  const stand = cast(f, STAND);
+  const perform = stand.performGraphic.bind(stand);
+  stand.performGraphic = graphic => { puffs.push(graphic.getId?.() ?? graphic.id); return perform(graphic); };
+  assert.equal(witness(f), 4213);
+  await call(f, ["Butler"]);
+  assert.equal(witness(f), 4214);
+  assert.equal(cast(f, STAND), stand, "the one stand, another servant");
+  assert.deepEqual(puffs, [1180]);
+  // Cook and gardener have no transcribed call: they take the stand as soon as they are picked.
+  for (const [name, servant] of [["Cook", 4215], ["Gardener", 4217]]) {
+    const lines = await call(f, ["Next page", name]);
+    assert.ok(!lines.some(s => s.includes("The defence calls")));
+    assert.equal(witness(f), servant);
+  }
+  assert.deepEqual(puffs, [1180, 1180, 1180]);
+});
+
+test("the jury remarks on a rebuttal and nods before the judge hammers for order", async t => {
+  const f = actor(t, DESK);
+  const jury = h.spawn(f, JURY, [1815, 4272, 0]);
+  const animated = locAnimations(f);
+  await call(f, ["Dog handler"]);
+  await h.converse(f, () => h.talk(f, cast(f, STAND)));
+  await h.choose(f, "Ask about the poison");
+  for (let i = 0; i < 10 && !jury.getForcedChat(); i++) await h.continueLine(f);
+  assert.equal(jury.getForcedChat(), "Why, that's a very good argument.");
+  assert.deepEqual(animated, [[25944, 6904], [25945, 6905], [25946, 6906], [25947, 6907]]);
+  assert.equal(h.shown(f), null, "the remark has the room to itself");
+  for (let i = 0; i < 4 && !h.shown(f); i++) h.tick(f);
+  assert.equal(h.shown(f)?.text, "Order! ORDER!");
+  assert.deepEqual(animated.at(-1), [25956, 6899]);
+  assert.equal(animated.length, 5);
+});
+
+test("the jury's voice stays in the jury box", () => {
+  // kr_jury_dummy speaks over the seated jury (locs 25944-25947); left to wander, it took the remark round the court.
+  const rows = require("../data/definitions/npc-spawns.json").filter(row => row.id === JURY);
+  assert.deepEqual(rows.map(row => [row.x, row.y, row.level, row.wanderRadius]), [[1815, 4272, 0, 0]]);
+});
+
+test("the Prosecutor repeats his case and Anna speaks after the verdict, both from the desk", async t => {
+  const f = actor(t, DESK);
+  await call(f, ["Butler"]);
+  const lines = await h.converse(f, () => h.talk(f, cast(f, PROSECUTOR)));
+  assert.ok(lines.some(s => s.startsWith("Prosecutor:") && s.includes("First, the dagger")), JSON.stringify(lines));
+  assert.ok(!lines.some(s => s.includes("court is now in session")));
+  f.player.setAttribute("quest.kings_ransom.rebuttal", 15);
+  await h.converse(f, judge(f));
+  assert.equal(h.stage(f), 35);
+  const after = await h.converse(f, () => h.talk(f, cast(f, ANNA)));
+  assert.ok(after.some(s => s.includes("I can't believe you did it. I'm free!")), JSON.stringify(after));
+  assert.deepEqual([f.player.getLocation().getX(), f.player.getLocation().getY()], DESK.slice(0, 2));
+});
+
+test("the gate is used from the desk and the cast leaves with the player", async t => {
+  const f = actor(t, DESK);
+  await call(f, ["Butler"]);
+  assert.equal(onStand(f), 3);
+  await h.clickObject(f, 26042, [1819, 4268]);
+  h.ticks(f, 4);
+  assert.equal(f.player.getLocation().getY(), 3470);
+  for (const id of [ANNA, PROSECUTOR, STAND]) assert.equal(cast(f, id), undefined);
+  assert.equal(onStand(f), 0);
+});
+
+test("a servant at the mansion still gives their statement while another hearing has them on the stand", async t => {
+  const f = actor(t, DESK);
+  await call(f, ["Dog handler"]);
+  const visitor = actor(t, [2752, 3575, 0]);
+  const pierre = h.spawn(visitor, 4213, [2753, 3575, 0]);
+  const lines = await h.converse(visitor, () => h.talk(visitor, pierre));
+  assert.ok(!lines.some(s => s.includes("name and occupation")), JSON.stringify(lines));
+  // And the stand belongs to its own hearing: another player's click on it is dropped.
+  const other = actor(t, [1819, 4270, 0]);
+  await h.talk(other, cast(f, STAND));
+  assert.equal(h.shown(other), null);
 });
 
 test("a visitor can open the shared doors without letting an investigator through", async t => {
@@ -106,16 +242,16 @@ test("a visitor can open the shared doors without letting an investigator throug
   assert.equal(canEnter(visitor, 2740), false, "the shared door has closed");
 });
 
-for (const witness of ["Handyman", "Dog handler", "Butler", "Cook", "Maid", "Gardener"]) {
-  test(witness + " can rebut the thread as the final evidence", async t => {
-    const f = actor(t, [1819, 4270, 0]);
+for (const name of ["Handyman", "Dog handler", "Butler", "Cook", "Maid", "Gardener"]) {
+  test(name + " can rebut the thread as the final evidence", async t => {
+    const f = actor(t, DESK);
     f.player.setAttribute("quest.kings_ransom.rebuttal", 13);
-    const page = ["Cook", "Maid", "Gardener"].includes(witness) ? ["Next page"] : [];
-    const lines = await h.converse(f, () => h.clickObject(f, 25956, [1819, 4275]),
-      [...page, witness, "Ask about the thread"]);
+    const page = ["Cook", "Maid", "Gardener"].includes(name) ? ["Next page"] : [];
+    await call(f, [...page, name]);
+    const lines = await testify(f, ["Ask about the thread"]);
     assert.ok(lines.some(s => s.includes("who this thread belongs to")));
-    assert.equal(lines.some(s => s.startsWith("Donovan:")), witness === "Handyman");
-    assert.equal(lines.some(s => s.startsWith("Mary:") && s.includes("laundry")), witness === "Maid");
+    assert.equal(lines.some(s => s.startsWith("Donovan:")), name === "Handyman");
+    assert.equal(lines.some(s => s.startsWith("Mary:") && s.includes("laundry")), name === "Maid");
     assert.equal(h.stage(f), 35);
     assert.equal(f.messages.filter(m => m.text === "NOT GUILTY").length, 1);
   });
@@ -133,10 +269,10 @@ test("Pierre checks the thread when the question is selected", async t => {
 });
 
 test("a first thread rebuttal returns to questions and repeating it gives no extra credit", async t => {
-  const f = actor(t, [1819, 4270, 0]);
-  for (const witness of ["Cook", "Gardener", "Maid"]) {
-    await h.converse(f, () => h.clickObject(f, 25956, [1819, 4275]),
-      ["Next page", witness, "Ask about the thread"]);
+  const f = actor(t, DESK);
+  for (const name of ["Cook", "Gardener", "Maid"]) {
+    await call(f, ["Next page", name]);
+    await testify(f, ["Ask about the thread"]);
     assert.equal(f.player.getAttribute("quest.kings_ransom.rebuttal"), 2);
     assert.equal(h.stage(f), 30);
     assert.match(h.shown(f)?.text, /Ask about the thread/);
@@ -155,18 +291,43 @@ test("exiting during court entry cancels the opening", async t => {
   assert.equal(h.shown(f), null);
 });
 
-test("leaving before the witness speaks cancels testimony", async t => {
-  const f = actor(t, [1819, 4270, 0]);
-  await h.converse(f, () => h.clickObject(f, 25956, [1819, 4275]), ["Next page"]);
+test("leaving before the witness takes the stand cancels the call", async t => {
+  const f = actor(t, DESK);
+  await h.converse(f, judge(f), ["Next page"]);
   await h.choose(f, "Maid");
+  await h.continueLine(f);
   f.player.moveTo(new h.core.Location(3222, 3222, 0));
   h.ticks(f, 8);
   assert.equal(h.shown(f), null);
+  assert.ok(!f.calls.some(c => c.name === "sendVarbit" && c.args[0] === 3907 && c.args[1] !== 0));
+  assert.equal(cast(f, STAND), undefined);
+});
+
+test("clicking the judge while the call is still on screen calls nobody", async t => {
+  const f = actor(t, DESK);
+  await h.converse(f, judge(f));
+  await h.choose(f, "Butler");
+  assert.equal(h.shown(f)?.text, "The defence calls the Sinclairs' butler.");
+  await h.converse(f, judge(f));
+  h.ticks(f, 6);
+  assert.equal(onStand(f), 0);
+  assert.equal(h.shown(f)?.title, "Choose your witness:");
+});
+
+test("a hearing picked up inside the court gets its cast back from the judge", async t => {
+  const f = actor(t, DESK);
+  f.player.setAttribute("quest.kings_ransom.rebuttal", 4);
+  assert.equal(cast(f, STAND), undefined);
+  const lines = await call(f, ["Butler"]);
+  assert.ok(!lines.some(s => s.includes("court is now in session")));
+  assert.equal(witness(f), 4214);
+  assert.ok(cast(f, ANNA) && cast(f, PROSECUTOR));
 });
 
 test("a missing thread gives no credit and leaves the questions available", async t => {
-  const f = actor(t, [1819, 4270, 0], 30, []);
-  await h.converse(f, () => h.clickObject(f, 25956, [1819, 4275]), ["Handyman", "Ask about the thread"]);
+  const f = actor(t, DESK, 30, []);
+  await call(f, ["Handyman"]);
+  await testify(f, ["Ask about the thread"]);
   assert.equal(f.player.getAttribute("quest.kings_ransom.rebuttal") || 0, 0);
   assert.match(h.shown(f)?.text, /Ask about the thread/);
   assert.ok(!f.messages.some(m => m.text.includes("show them the thread")));
@@ -174,10 +335,10 @@ test("a missing thread gives no credit and leaves the questions available", asyn
 
 for (const exit of [true, false]) {
   test("interrupt the fourth rebuttal by " + (exit ? "leaving" : "clicking the judge"), async t => {
-    const f = actor(t, [1819, 4269, 0]);
+    const f = actor(t, DESK);
     f.player.setAttribute("quest.kings_ransom.rebuttal", 13);
-    const judge = () => h.clickObject(f, 25956, [1819, 4275]);
-    await h.converse(f, judge, ["Handyman"]);
+    await call(f, ["Handyman"]);
+    await h.converse(f, () => h.talk(f, cast(f, STAND)));
     await h.choose(f, "Ask about the thread");
     for (let i = 0; i < 15 && h.shown(f); i++) await h.continueLine(f);
     assert.equal(f.player.getAttribute("quest.kings_ransom.rebuttal"), 15);
@@ -189,7 +350,7 @@ for (const exit of [true, false]) {
       assert.equal(h.shown(f), null);
       assert.equal(h.stage(f), 30);
     } else {
-      const lines = await h.converse(f, judge);
+      const lines = await h.converse(f, judge(f));
       assert.ok(!lines.some(line => line.includes("balloons")));
       assert.equal(f.messages.filter(m => m.text === "NOT GUILTY").length, 1);
       assert.equal(h.stage(f), 35);
@@ -197,9 +358,19 @@ for (const exit of [true, false]) {
   });
 }
 
+test("a witness spoken to once every rebuttal is in gives way to the verdict", async t => {
+  const f = actor(t, DESK);
+  await call(f, ["Handyman"]);
+  f.player.setAttribute("quest.kings_ransom.rebuttal", 15);
+  const lines = await testify(f);
+  assert.ok(lines.some(s => s.includes("I believe we've heard enough.")), JSON.stringify(lines));
+  assert.equal(h.stage(f), 35);
+});
+
 test("the judge calls for order with his own chathead after Mary's testimony", async t => {
-  const f = actor(t, [1819, 4270, 0]);
-  await h.converse(f, () => h.clickObject(f, 25956, [1819, 4275]), ["Next page", "Maid"]);
+  const f = actor(t, DESK);
+  await call(f, ["Next page", "Maid"]);
+  await h.converse(f, () => h.talk(f, cast(f, STAND)));
   await h.choose(f, "Ask about the night of the murder");
   for (let i = 0; i < 15 && h.shown(f)?.text !== "Order! ORDER!"; i++) await h.continueLine(f);
   assert.equal(h.shown(f)?.text, "Order! ORDER!");

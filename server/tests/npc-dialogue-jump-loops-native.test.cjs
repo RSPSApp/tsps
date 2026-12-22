@@ -94,10 +94,12 @@ test('Necrovarus: "How do I get into the town?" is said once and answered, with 
 
 // Transcript:Lumbridge Guide: "Yes, but what should I fight once I have got a weapon?" is the last option of its menu,
 // its line then {{tact|below}}. Nothing is below it, and the fallback (the last option recorded) was the option itself.
+// Since the revision 242 rework that menu is only in the page's Historical section, which normal play never reaches,
+// so the test starts that section by name to keep the jump case covered.
 test('Lumbridge Guide: the last option\'s "same as below" does not replay its own line', async (t) => {
   const guide = npcOf(LUMBRIDGE_GUIDE.id, LUMBRIDGE_GUIDE.at);
   const f = harness(t, guide);
-  await f.talk();
+  PM.emitCustomEvent('npc-dialogue:start', { player: f.player, npc: guide, npcId: guide.getId(), variant: 'historical', exact: true, handled: false });
   await f.choose('What monsters should I fight?');
   await f.choose('Yes, but what should I fight once I have got a weapon?');
   await f.menu();

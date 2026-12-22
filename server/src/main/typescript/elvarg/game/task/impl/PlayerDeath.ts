@@ -415,12 +415,12 @@ export class PlayerDeathTask extends Task {
 
     /**
      * How many items a death keeps: the usual count (three, none skulled, one more with Protect Item), then
-     * what a mode says (`player-death:kept-count` { player, killer, playerKill, count }: a mode plugin may
+     * what a mode says (`player-death:kept-count` { player, killer, playerKill, skulled, count }: a mode plugin may
      * change `count`; nothing listens on an ordinary world). `killer` is the player who killed `player`, if any.
      */
     public static getAmountToKeep(player: Player, killer?: Player | null): number {
         const count = PlayerDeathTask.usualAmountToKeep(player);
-        const rule = { player, killer: killer ?? null, playerKill: !!killer && killer !== player, count };
+        const rule = { player, killer: killer ?? null, playerKill: !!killer && killer !== player, skulled: player.getSkullTimer() > 0, count };
         PluginManager.emitCustomEvent("player-death:kept-count", rule);
         return Number.isInteger(rule.count) && rule.count >= 0 ? rule.count : count;
     }

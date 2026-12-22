@@ -41,8 +41,8 @@ function getSettings(player) {
 function getAmountToKeep(player, settings) {
   const count = settings.skullActive && player.getSkullType() === core.SkullType.RED_SKULL
     ? 0 : (settings.skullActive ? 0 : 3) + (settings.protectItemPrayer ? 1 : 0);
-  // The death's own mode rule (PlayerDeathTask.getAmountToKeep), for the preview's PvP toggle.
-  const rule = { player, killer: null, playerKill: settings.playerKill === true, count };
+  // The death's own mode rule (PlayerDeathTask.getAmountToKeep), for the preview's PvP and Skull toggles.
+  const rule = { player, killer: null, playerKill: settings.playerKill === true, skulled: settings.skullActive === true, count };
   pluginApi.emitCustomEvent("player-death:kept-count", rule);
   return Number.isInteger(rule.count) && rule.count >= 0 ? rule.count : count;
 }

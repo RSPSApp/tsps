@@ -14,8 +14,10 @@
  * stand), and which untradeables "can revert to a tradeable form": the items' own death hooks decide that.
  */
 const Common = require("./Common.DeadmanMode");
+const { isRepeatKill, trackRecentKill } = require("../../combat/RepeatKills");
 
 const BLOOD_MONEY = 13307;
+const RECENT_KILLS_ATTRIBUTE = "deadman:recent-kills";
 
 let api;
 let core;
@@ -23,7 +25,7 @@ let core;
 /** `player-death:kept-count`: PvP keeps nothing; PvM keeps three, none when skulled, and Protect Item adds none. */
 function keptCount(rule) {
   if (!Common.participant(rule.player)) return;
-  rule.count = rule.playerKill || rule.player.getSkullTimer() > 0 ? 0 : 3;
+  rule.count = rule.playerKill || rule.skulled ? 0 : 3;
 }
 
 function protectItemRefused(event) {
@@ -45,6 +47,8 @@ function bloodMoney({ killer, victim }) {
   const eligibility = { killer, victim, allow: true };
   api.emitCustomEvent("pvp:count-stats", eligibility);
   if (eligibility.allow === false) return;
+  if (!core.PlayerDeathTask.allowsLoot(victim, killer, BLOOD_MONEY) || isRepeatKill(killer, victim, RECENT_KILLS_ATTRIBUTE)) return;
+  trackRecentKill(killer, victim, RECENT_KILLS_ATTRIBUTE);
   api.getItemOnGroundManager().registerLocation(killer, new core.Item(BLOOD_MONEY, 1), victim.getLocation());
 }
 
@@ -55,5 +59,6 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("player-death:kept-count", keptCount);
   api.onCustomEvent("gravestones:rules", graveRules);
   api.onPrayerDisabled(protectItemRefused);
+  api.persistAttribute(RECENT_KILLS_ATTRIBUTE, []);
   api.onPlayerDefeated(bloodMoney);
 };

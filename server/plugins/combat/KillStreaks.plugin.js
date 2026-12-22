@@ -3,11 +3,8 @@ const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
 const { Wilderness } = require("../../src/main/typescript/elvarg/game/content/wilderness/Wilderness");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { canonicalAddress } = require("../../src/main/typescript/elvarg/util/IpAddress");
+const { isRepeatKill, trackRecentKill } = require("./RepeatKills");
 const Presets = require("../modes/pvp/Presets.PvpMode");
-
-/** The host address every bot shares (plugins/bots/Spawn.Bots.js sets it at login). */
-const BOT_HOST = "bot";
 
 const GLOW_PRESET_ATTRIBUTE = "visual:glow-preset";
 const GLOW_INTENSITY_ATTRIBUTE = "visual:glow-intensity";
@@ -25,7 +22,6 @@ const STREAK_STEP = 5;
 const STREAK_STEP_REWARD = 25;
 const STREAK_MILESTONE_REWARD = 100;
 const MAX_BLOOD_MONEY_STREAK = 10;
-const RECENT_KILL_TARGET_LIMIT = 5;
 
 const GLOW_PRESETS = Object.freeze({
   off: 0,
@@ -111,15 +107,6 @@ function killDeathRatio(player, statistics = pvpStatistics(player)) {
   const deaths = parseAttributeInt(player.getAttribute(DEATHS_ATTRIBUTE), 0);
   const kills = parseAttributeInt(player.getAttribute(TOTAL_KILLS_ATTRIBUTE), 0);
   return RATIO_FORMAT.format(deaths === 0 ? kills : kills / deaths);
-}
-
-function recentKills(player) {
-  let kills = player.getAttribute(RECENT_KILLS_ATTRIBUTE);
-  if (!Array.isArray(kills)) {
-    kills = [];
-    player.setAttribute(RECENT_KILLS_ATTRIBUTE, kills);
-  }
-  return kills;
 }
 
 function sayKillDeathRatio({ player }) {
@@ -241,49 +228,12 @@ function persistKillstreak(player) {
   pluginApi.emitCustomEvent("pvp:stats-changed", { player });
 }
 
-/**
- * Who a kill was on, for the repeat-kill guard: a player's host address in one spelling, so alts on one connection count as one target. Every
- * account on the shared bot host is keyed by its account instead: two bots are two targets, and the same bot twice
- * is one.
- */
-function guardKey(player) {
-  const host = player?.getHostAddress?.() || undefined;
-  if (host === BOT_HOST) {
-    const username = player.getUsername?.();
-    return username ? `bot:${String(username).toLowerCase()}` : undefined;
-  }
-  return host && canonicalAddress(host);
-}
-
-function trackRecentKill(killer, victim) {
-  const victimKey = guardKey(victim);
-  if (!killer || !victimKey) {
-    return;
-  }
-  const kills = recentKills(killer);
-  if (kills.length >= RECENT_KILL_TARGET_LIMIT) {
-    kills.shift();
-  }
-  kills.push(victimKey);
-}
-
 function shouldRewardPlayerKill(killer, victim) {
   if (!isEligibleKillstreakPlayer(killer) || !isEligibleKillstreakPlayer(victim)) {
     return false;
   }
 
-  const killerKey = guardKey(killer);
-  const victimKey = guardKey(victim);
-  if (killerKey && victimKey && killerKey === victimKey) {
-    return false;
-  }
-
-  // The list is saved with the character, so an entry can predate the one spelling guardKey now gives.
-  if (victimKey && recentKills(killer).some((key) => canonicalAddress(key) === victimKey)) {
-    return false;
-  }
-
-  return true;
+  return !isRepeatKill(killer, victim, RECENT_KILLS_ATTRIBUTE);
 }
 
 function resolveStepReward(streak) {
@@ -471,7 +421,7 @@ function handlePlayerKill(killer, victim) {
     return;
   }
 
-  trackRecentKill(killer, victim);
+  trackRecentKill(killer, victim, RECENT_KILLS_ATTRIBUTE);
   incrementAttribute(killer, TOTAL_KILLS_ATTRIBUTE);
 
   const progress = applyKillstreakProgressAndAnnouncements(killer);

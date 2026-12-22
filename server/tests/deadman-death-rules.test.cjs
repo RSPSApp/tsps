@@ -80,6 +80,12 @@ test("the kept count: PvM three, none skulled, PvP none, and Protect Item adds n
   assert.equal(PlayerDeathTask.getAmountToKeep(p, character(t)), 0, "killed by a player");
   core.CombatFactory.skull(p, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
   assert.equal(PlayerDeathTask.getAmountToKeep(p), 0, "skulled");
+  // The Items Kept on Death preview passes its own Skull toggle.
+  for (const [skulled, count] of [[true, 0], [false, 3]]) {
+    const rule = { player: p, killer: null, playerKill: false, skulled, count: 4 };
+    PM.emitCustomEvent("player-death:kept-count", rule);
+    assert.equal(rule.count, count, `preview skull ${skulled}`);
+  }
   // Another profile on the world keeps the usual count (three, one more with Protect Item).
   const main = character(t, { profile: "main" });
   main.getSkillManager().setMaxLevel(core.Skill.PRAYER, 70);
@@ -160,6 +166,22 @@ test("a kill of one Deadman character by another drops exactly one blood money f
     const out = die(t, v, k);
     assert.deepEqual(out.floor.filter(([, id]) => id === BLOOD_MONEY), []);
   }
+});
+
+test("no blood money for a repeat kill, a kill from the killer's own connection, or one whose loot is refused", (t) => {
+  const paid = (victim, killer) => die(t, victim, killer).floor.filter(([, id]) => id === BLOOD_MONEY).length;
+  const target = (host) => {
+    const victim = character(t, { at: WILDERNESS });
+    victim.getHostAddress = () => host;
+    return victim;
+  };
+  const killer = character(t, { at: WILDERNESS });
+  killer.getHostAddress = () => "10.0.0.1";
+  assert.equal(paid(target("10.0.0.2"), killer), 1);
+  assert.equal(paid(target("10.0.0.2"), killer), 0, "the same target again");
+  assert.equal(paid(target("10.0.0.1"), killer), 0, "the killer's own connection");
+  t.mock.method(PlayerDeathTask, "allowsLoot", (_victim, _killer, itemId) => itemId !== BLOOD_MONEY);
+  assert.equal(paid(target("10.0.0.3"), killer), 0, "loot refused");
 });
 
 function click(player, { objectId, name, option, at }) {

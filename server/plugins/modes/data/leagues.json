@@ -204,6 +204,10 @@
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "5": 12, "7": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
       "passives": {
+        "_areaRules": "Wiki Trailblazer_Reloaded_League: no marks of grace over-level penalty (29 November 2023); Areas/Wilderness: the Revenant Caves fee is waived; Areas/Fremennik Province: the Blast Furnace Ore seller (shop 1260) is disabled.",
+        "revenantFeeWaived": { "fromTier": 0 },
+        "noMarkOverlevelPenalty": { "fromTier": 0 },
+        "disabledShops": { "fromTier": 0, "shops": [1260] },
         "dropRate": { "fromTier": { "1": 2, "4": 3, "6": 4, "8": 5 } },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },

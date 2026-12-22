@@ -44901,7 +44901,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Wiki puts the hallowed grapple in the ammo slot; code accepts it in the inventory or weapon slot (Skills.HallowedSepulchre.js:73-79)."
+                  "The pillars never fail in the code; the Wiki gives a chance of failure without the hallowed grapple. The Wiki puts the hallowed grapple in the ammo slot; code accepts it in the inventory or weapon slot (Skills.HallowedSepulchre.js:73-79)."
                 ]
               },
               {
@@ -44912,7 +44912,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Hallowed hammer and focus therefore protect against nothing."
+                  "The bridge and the portal never fail in the code (Skills.HallowedSepulchre.js:237-405); the Wiki says nails can bend, and that a portal enchantment can fail twice before it breaks. The hallowed hammer and focus therefore protect against nothing."
                 ]
               },
               {

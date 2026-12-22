@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/interrupted-walk-clicks.test.cjs
 // An item or a spell used on an object or an NPC, and an NPC's own option, are queued behind the
-// walk there. If a trade opens or the player dies on the way, the click must not run. Native input:
+// walk there. If a trade opens or the player dies on the way, the click must not run. All Settings,
+// which live opens over the game rather than as a blocking screen, must not stop it. Native input:
 // real Players in the World, their ClientConnection and the packets the client sends, advanced with
 // World.process().
 const previousBots = process.env.DISABLE_PLAYER_BOTS;
@@ -22,6 +23,8 @@ const WILDERNESS_ALTAR = { objectId: 411, x: 2947, y: 3820 };
 const NPC_TILE = { x: 3306, y: 3454 };
 const TRADE_SCREEN = 335;
 const BANK_SCREEN = 12;
+const ALL_SETTINGS = 134;
+const ALL_SETTINGS_BUTTON = (116 << 16) | 32; // the settings tab's "All Settings"
 const TRADE_OPEN = 2;
 let core, nextName = 0;
 
@@ -328,4 +331,47 @@ test("a spell cast on an NPC from out of range resolves after the walk, unless a
   ticks(13);
   assert.equal(interrupted.includes(refusal), false, "the cast did not run behind the trade screen");
   assertStillTrading(alice, bob);
+});
+
+/** Makes the click, then opens All Settings from the settings tab two ticks into the walk. */
+async function settingsOpenOnTheWay(f, click) {
+  await send(f, click);
+  ticks(2);
+  await send(f, { type: "widget_action", widgetId: ALL_SETTINGS_BUTTON, option: "All Settings", slot: -1, opId: 1 });
+  assert.equal(f.player.getInterfaceId(), ALL_SETTINGS, "All Settings opened");
+  ticks();
+  assert.equal(f.player.getMovementQueue().isMovings(), true, "the walk goes on");
+}
+
+// Live opens All Settings as an overlay: rsprox 339, 572 and 3389 among others (IF_OPENSUB type 1).
+test("All Settings opened on the way does not drop an NPC's option", async (t) => {
+  const banker = npcAt(t, BANKER());
+  const customer = actor(t, 3306, 3461);
+  ticks();
+  await settingsOpenOnTheWay(customer, npcOption(customer, banker, "bank"));
+  ticks(8);
+  assert.equal(customer.player.getInterfaceId(), BANK_SCREEN);
+});
+
+test("All Settings opened on the way does not drop an item or a spell on an object", async (t) => {
+  const pilgrim = actor(t, 3311, 3469, [[core.ItemIdentifiers.EARTH_TALISMAN, 1]]);
+  ticks();
+  await settingsOpenOnTheWay(pilgrim, itemOn(pilgrim, EARTH_RUINS, core.ItemIdentifiers.EARTH_TALISMAN));
+  ticks(16);
+  assert.deepEqual(at(pilgrim), EARTH_ALTAR);
+
+  const caster = actor(t, 3086, 9939, orbKit());
+  ticks();
+  await settingsOpenOnTheWay(caster, chargeEarthOrb());
+  ticks(12);
+  assert.equal(held(caster, core.ItemIdentifiers.EARTH_ORB), 1);
+});
+
+test("All Settings opened on the way does not drop an item on an NPC", async (t) => {
+  const { SHEARS, WOOL } = core.ItemIdentifiers;
+  const shearer = actor(t, 3306, 3461, [[SHEARS, 1]]);
+  ticks();
+  await settingsOpenOnTheWay(shearer, itemOnNpc(shearer, npcAt(t, SHEEP()), SHEARS));
+  ticks(14);
+  assert.equal(held(shearer, WOOL), 1);
 });

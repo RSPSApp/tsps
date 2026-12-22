@@ -186,14 +186,20 @@ module.exports = function registerHopespearsWill(api) {
       if (calling.get(player) === call) run();
     }));
     const face = () => player.setPositionToFace(new Location(grave.x, grave.y, grave.z));
-    // The click is handled two ticks after arriving, the tick of the capture's step back.
+    // After a walk the click is handled the tick after arriving, and the step back shows on the next one, as captured.
+    // A player already beside the grave has theirs handled at once: everything comes a tick sooner after the click.
     face();
     player.getMovementQueue().reset();
     player.getMovementQueue().addSteps(new Location(tile.x, tile.y, grave.z));
-    at(2, face);
-    at(4, () => {
+    at(3, face);
+    at(5, () => {
       if (isCaller(player, index)) sayName(player, index, known, raise);
     });
+  }
+
+  /** "high-priest:call" { player, index, grave, known, raise }: Land of the Goblins' own graves. */
+  function handleCall({ player, index, grave, known, raise }) {
+    stepBackFromGrave(player, index, grave, known, raise);
   }
 
   /** Alive, and on the tile the step back from this grave ends on. */
@@ -408,9 +414,7 @@ module.exports = function registerHopespearsWill(api) {
   api.onCustomEvent("combat:attack-started", watchRitual);
   api.onCustomEvent("npc-drops:context", withholdBone);
   api.onObjectInteraction(handleObject);
-  // "high-priest:call" { player, index, grave, known, raise }: Land of the Goblins' own graves.
-  api.onCustomEvent("high-priest:call", ({ player, index, grave, known, raise }) =>
-    stepBackFromGrave(player, index, grave, known, raise));
+  api.onCustomEvent("high-priest:call", handleCall);
   api.onNpcDeath(handleNpcDeath);
   api.onNpcBeforeDeath(despawnOldBones);
   api.onShouldKeepItemOnDeath(keepNoBone);

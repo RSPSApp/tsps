@@ -1818,7 +1818,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const key = `crypt-attacker-${index}`;
     if (!player || tracked(player).get(key) !== npc) return;
     event.preventDeath = true;
-    npc.setHitpoints(1);
     if (givingUp.has(npc)) return;
     givingUp.add(npc);
     npc.setUntargetable(true);

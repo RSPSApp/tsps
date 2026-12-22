@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/land-of-the-goblins-crypt-graves.test.cjs
 // The high priests' graves in Land of the Goblins: rsprox 1694 ticks 1913-2208; the step back is the same in Hopespear's
 // Will, 1702 ticks 4831-4837. Both revision 226. Every plugin is loaded, on the real cache and map, and each click is
-// the client's own packet.
+// the client's own packet, acted on in the player's turn of World.process(): the harness's own tick runs walk-to clicks
+// before movement, which handles a click on arrival a tick later than the server does.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -11,6 +12,7 @@ const FORM_BIT = 1 << 6, UNLOCKED_BIT = 1 << 12, FORM_VARBIT = 13612;
 // Object, its tile, where the player arrives, where they step back to, the priest's tile.
 const SNOTHEAD = { grave: 43122, tile: [3738, 4385], arrive: [3739, 4385], caller: [3740, 4385], rises: [3739, 4385], fighter: 11269, ghost: 11274 };
 const SNAILFEET = { grave: 43123, tile: [3746, 4385], arrive: [3745, 4385], caller: [3744, 4385], rises: [3745, 4385], fighter: 11270 };
+const MOSSCHIN = { grave: 43124, tile: [3738, 4389], arrive: [3739, 4389], fighter: 11271, ghost: 11298 };
 const CRYPT = [3742, 4382, 0], LUMBRIDGE = [3222, 3218, 0];
 const CALL = 9289, GOBLIN_CALL = 9290, HUMAN_AGAIN = 9285, GIVING_UP = 9312, GIVING_UP_SOUND = 5328, HUMAN_AGAIN_SOUND = 5323;
 const RISES = "An undead goblin high priest rises from the grave...", BEATEN = "You beat me. What you want?";
@@ -18,16 +20,32 @@ let core;
 
 before(async () => {
   h.key = "land_of_the_goblins";
-  await h.setup([[3742, 4385], [3744, 4320], [3222, 3218]]);
+  await h.setup([[3742, 4385], [3744, 4320], [3222, 3218]], { definitions: true });
   core = h.core;
 });
 after(() => h.teardown());
+
+/** One tick of the server for every player in it; `f` and the others given count it. */
+function worldTick(...all) {
+  for (const f of all) f.tick++;
+  core.World.process();
+  for (const f of all) {
+    const line = h.shown(f);
+    if (line && f.said.at(-1)?.text !== line.text) f.said.push({ tick: f.tick, ...line });
+  }
+}
+h.tick = (f) => worldTick(f);
 
 function actor(t, { stage = SNOTHEAD_STAGE, goblin = 0, done = [] } = {}) {
   const f = h.actor(t, { stage, at: CRYPT, done, attributes: {
     "land-of-the-goblins:migration": 3, "land-of-the-goblins:goblin-type": goblin || 1,
     "quest.land_of_the_goblins.bits": UNLOCKED_BIT | (goblin ? FORM_BIT : 0),
   } });
+  f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
+  for (const skill of [core.Skill.ATTACK, core.Skill.STRENGTH, core.Skill.DEFENCE, core.Skill.HITPOINTS]) {
+    f.player.getSkillManager().setMaxLevels(skill, 99);
+    f.player.getSkillManager().setCurrentLevel(skill, 99, false);
+  }
   login(f);
   h.tick(f);
   f.messages.length = f.calls.length = f.animations.length = 0;
@@ -95,13 +113,19 @@ test("the first grave asks nothing: a step back, the name six ticks after arrivi
 test("a beaten priest gives up into its ghost a tick later, and speaks two ticks after that", async (t) => {
   const f = actor(t);
   const priest = await fight(f);
+  const played = [];
+  const animate = core.NPC.prototype.performAnimation;
+  t.mock.method(core.NPC.prototype, "performAnimation", function (animation) {
+    if (this.getId() === SNOTHEAD.ghost) played.push([f.tick, animation.getId()]);
+    return animate.call(this, animation);
+  });
   priest.setHitpoints(0); // 1952
   const beaten = f.tick;
   priest.setHitpoints(0);
   h.tick(f); // 1953
   assert.deepEqual([own(f, SNOTHEAD.fighter).length, own(f, SNOTHEAD.ghost).map(where)], [0, [SNOTHEAD.rises]]);
   assert.deepEqual(sounds(f, GIVING_UP_SOUND), [f.tick]);
-  assert.equal(own(f, SNOTHEAD.ghost)[0].getAnimation().getId(), GIVING_UP);
+  assert.deepEqual(played, [[f.tick, GIVING_UP]]);
   assert.equal(until(f, () => h.shown(f)?.text === BEATEN) - beaten, 3); // 1955
 });
 
@@ -128,6 +152,89 @@ test("the next grave offers the names learned so far, and the last ghost goes as
   await h.continueLine(wrong);
   h.ticks(wrong, 3);
   assert.deepEqual([rises(wrong), own(wrong, SNAILFEET.fighter).length], [0, 0]);
+});
+
+test("the step back shows two ticks after arriving and the turn to the grave four; both a tick sooner for a player already there", async (t) => {
+  for (const stage of [SNOTHEAD_STAGE, COMPLETE_STAGE]) {
+    /** The tick of the step back, of the second turn to the grave and of the name or menu, counted from the player's arrival or click. */
+    const timed = async (standing) => {
+      const f = actor(t, { stage });
+      let from;
+      if (standing) {
+        teleport(f, [...SNOTHEAD.arrive, 0]);
+        h.ticks(f, 3);
+        await click(f, SNOTHEAD);
+        from = f.tick + 1; // the click is handled in the next tick
+      } else from = await arrive(f, SNOTHEAD);
+      const turns = [];
+      const face = f.player.setPositionToFace.bind(f.player);
+      f.player.setPositionToFace = (tile, ...rest) => {
+        if (tile) turns.push(f.tick);
+        return face(tile, ...rest);
+      };
+      const stepped = until(f, () => where(f.player).join() === SNOTHEAD.caller.join());
+      const called = until(f, () => names(f) ?? h.shown(f));
+      return [stepped - from, turns.at(-1) - from, called - from];
+    };
+    assert.deepEqual(await timed(false), [2, 4, 6], "1702 ticks 4831-4837");
+    assert.deepEqual(await timed(true), [1, 3, 5], "no arrive delay");
+  }
+});
+
+/** Mosschin called, fought with real clicks and beaten by 50 players at once, each attacking 1 to 8 ticks after he rises. */
+async function fiftyFights(t) {
+  const fights = [];
+  for (let i = 0; i < 50; i++) {
+    const f = Object.assign(actor(t, { stage: SNOTHEAD_STAGE + 4 }), { waits: 1 + (i % 8), hurt: [], beaten: 0 });
+    const lose = f.player.decrementHealth.bind(f.player);
+    f.player.decrementHealth = (hit) => {
+      const applied = lose(hit);
+      if (applied.getHealthLost() > 0) f.hurt.push(f.tick);
+      return applied;
+    };
+    fights.push(f);
+    await click(f, MOSSCHIN);
+  }
+  const tickUntil = (check, limit) => {
+    for (let i = 0; i < limit && !fights.every(check); i++) worldTick(...fights);
+    assert.equal(fights.filter((f) => !check(f)).length, 0, `not within ${limit} ticks`);
+  };
+  const sendAll = async (packet) => { for (const f of fights) await f.connection.dispatch([packet(f)]); };
+  tickUntil((f) => names(f), 30);
+  await sendAll(() => ({ type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 3 }));
+  tickUntil((f) => h.shown(f)?.text === "Mosschin.", 3);
+  await sendAll((f) => ({ type: "dialogue_continue", widgetId: f.player.getPacketSender().getChatboxGroupId() << 16, childIndex: -1 }));
+  tickUntil((f) => (f.priest = own(f, MOSSCHIN.fighter)[0]), 4);
+  for (let tick = 1; tick <= 300 && fights.some((f) => !f.beaten); tick++) {
+    for (const f of fights) {
+      if (tick === f.waits) await f.connection.dispatch([{ type: "npc_option", index: f.priest.getIndex(), clickType: 2 }]);
+      if (!f.beaten) f.player.setHitpoints(99);
+    }
+    worldTick(...fights);
+    for (const f of fights) if (!f.beaten && f.priest.isUntargetable()) f.beaten = f.tick;
+  }
+  assert.equal(fights.filter((f) => !f.beaten).length, 0, "every priest was beaten");
+  for (let i = 0; i < 4; i++) worldTick(...fights);
+  return fights;
+}
+
+test("a beaten priest hurts nobody: none of his hits lands on or after the tick he is beaten, in 200 real fights", async () => {
+  let hurtBefore = 0, hurtAfter = 0;
+  for (let round = 0; round < 4; round++) {
+    const cleanups = [];
+    try {
+      for (const f of await fiftyFights({ after: (run) => cleanups.push(run) })) {
+        if (f.hurt.some((tick) => tick < f.beaten)) hurtBefore++;
+        if (f.hurt.some((tick) => tick >= f.beaten)) hurtAfter++;
+        assert.deepEqual([own(f, MOSSCHIN.fighter).length, own(f, MOSSCHIN.ghost).length], [0, 1], "he still gives up into his ghost");
+        assert.equal(f.said.at(-1).tick - f.beaten, 3, "which speaks three ticks after the last hit");
+      }
+    } finally {
+      for (const run of cleanups) run();
+    }
+  }
+  assert.ok(hurtBefore > 50, `the priests do fight back (${hurtBefore})`);
+  assert.equal(hurtAfter, 0, "fights in which a beaten priest hurt the player");
 });
 
 test("one priest a grave, and none for a caller who has left or died", async (t) => {

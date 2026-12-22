@@ -10,7 +10,7 @@ All 64 dial combinations are rows of **db table 89**:
 | --- | --- |
 | 0 | the destination id the server sends in varp 817 (`fairyring_destination1`): AJR 32, AJQ 33 |
 | 1 | the combination's index, sent in varbit 5374 (`fairyring_lastloc`): AJR 14, AJQ 15 |
-| 2 | the destination, a packed coordinate; combinations with no destination have a placeholder |
+| 2 | the destination, a packed coordinate; combinations with no destination have a placeholder, as has DIQ |
 | 3 | the code, spaced ("A J R") |
 | 4, 5 | the travel log's text and "Add Favourite" star components (interface 381) |
 | 7 | the name ("Fairy ring (AJR)") |
@@ -21,6 +21,7 @@ The dials are varbits 3985/3986/3987 and count **anticlockwise**: by value 0-3 t
 ## What OSRS sends
 
 - **No staff wielded:** "The fairy ring only works for those who wield fairy magic." (A staff in the inventory isn't enough.)
+- **No permission from the Fairy Godfather yet:** "You don't have permission to use that fairy ring." (rsprox.com [328523c1](https://rsprox.com/recordings/328523c1f6d14639b3fbeac7b29e1298/?from=23279&to=23280#t23280) tick 23280 and [8c1771c6](https://rsprox.com/recordings/8c1771c652764c49a9617ee0f1458e48/?from=6659&to=6663#t6663) tick 6663, rev 243, both on "Zanaris"). It comes before the staff's line: both players had neither. 11 and 9 ticks before the refusal they catch a butterfly with a net (animation 6606; ticks 23269 and 6654), and nothing they wear changes in between.
 - **Configure:** the dials reset to 0; the travel log's text is set for every code (blank for codes not used yet), the Fairy Queen's Hideout line ("<col=ffffff>AIR</col> DLR DJQ AJS<br><col=ff981f>Fairy Queen's Hideout</col>") and the 10 favourite slots; script 917 (`toplevel_mainmodal_background`) with `[4212288, 50]` dims the whole game view; then the dials (398) open on the main modal and the travel log (381) on the side modal. Varbit `busy` (12393) = 1 follows a tick later.
 - **A rotate button** (398:19-24, clockwise and counter-clockwise per dial) turns its dial one step.
 - **Confirm** (398:26), tick 0: varp 817, varbit 5374, varbit 20251 (`fairyring_lastloc_opvis`) = 64 + the index; the player, configuring from beside the ring, walks onto the ring's own tile (facing reset); both interfaces close and `meslayer_close` (script 101) runs with `[28]`, closing the travel log's search box if it is open. Then:
@@ -30,6 +31,8 @@ The dials are varbits 3985/3986/3987 and count **anticlockwise**: by value 0-3 t
 | 1 | graphic 569 (`fairy_flower_ring`), animation 3265 (`human_fairy_vanish`) with delay 30, sound 1098 |
 | 4 | the teleport; animation 3266 (`human_fairy_appear`) |
 | 5 | `busy` = 0; animation reset |
+
+  The ticks are the same for a player who is on the ring's tile already: only the step is missing (rsprox.com [e4097f31](https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=4234&to=4240#t4234), rev 243, ticks 4234-4240; [d53c688b](https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=3543&to=3549#t3544), rev 242, ticks 3544-3549). Live clears `busy` a tick later when the client is slow to build the new map; ours doesn't wait for it.
 
 - **"Last-destination"** (op 3) and **"Zanaris"** (op 1, code BKS) skip the dials. Both were captured from the ring's tile: `busy` and the flowers at once, the teleport 3 ticks later, `busy` 0 a tick after. To the ring the player stands on, the animation plays without moving them.
 - **Close** (398:27) is client script 29 (`if_close`); the server only clears `busy`.
@@ -49,15 +52,29 @@ The dials are varbits 3985/3986/3987 and count **anticlockwise**: by value 0-3 t
 - At login the favourite varbits and `fairyrings_favourite_opvis` are sent with the last destination's.
 - The ring's op 4 "Favourites" takes a favourite from a sub-menu (a sub-op) and plays the usual fairy teleport there. Chosen without one, it sends "You will need to select a favourite from the sub-menu." Our client and server have no sub-ops for locs, so only that line is implemented; no client script reads the favourite varbits (they drive the sub-menu).
 
+## DIQ: the ring in the player's own house
+
+The cache gives DIQ (destination id 103, index 19) no destination and no travel log text. Two recorded trips, both from Zanaris' ring:
+
+- **A ring in the house** (rsprox 230/02879, Confirm at tick 6479-6481): the last destination, the closed dials and the flowers as for any code. On tick 4 (6485) the animation resets and the house's loading screen opens with its jingle; no appear animation follows. On tick 6 the screen is gone and the player stands at 1965,5700, the tile east of the 2x2 ring at 1963,5699, on its north row.
+- **No ring in the house** (237/01098, Confirm at tick 16204, a house at Aldarin): the same start, then the appear animation on the player's own ring on tick 4 and, on tick 5, the mesbox "No suitable ring could be found at the destination." The code is the last destination all the same.
+- **The travel log** names the town of the house's portal: "<br>Asgarnia: Rimmington house portal", "<br>Kharidian Desert: Pollnivneach house portal", "<br>Kandarin: Rellekka house portal" (live's own region), "<br>Karamja: Brimhaven house portal", "<br>Kandarin: Yanille house portal", "<br>Varlamore: Aldarin house portal". For a player who owned no house (234/03275, ticks 1422-26727) it read "<br>Unknown POH portal".
+
+How ours works: Construction answers `construction:fairy-ring` (the house's town, whether a Fairy ring or a Spiritual fairy tree is built, its portal's tile) and loads the house on `construction:fairy-ring-travel`, as a house teleport does: its default building mode, and its refusal while guests keep it from opening in building mode. The staff, permission, Wilderness (level 20) and teleblock checks are any code's; content that locks areas is asked about the house's portal. From another player's house it goes to the player's own. The league fairy mushroom dials it too, and its Last-destination goes through the portal's tile into the house.
+
+Not recorded, so ours: no house at all gives the same line as no ring; DIQ used without a ring stays in the travel log (234/03275 shows it there for a player with no house); the regions of Taverley (Asgarnia), Hosidius (Great Kourend) and Prifddinas (Tirannwn); DIQ at the ring in the player's own house is the ring they stand at ("I hardly moved at all!"); the landing is on the same side however the garden is turned.
+
 ## Implementation
 
 - A player not on the ring's tile steps onto it first, for every option, and the flowers follow a tick later: the capture shows that for Confirm, so Last-destination and Zanaris from beside the ring do the same. The ring is solid in the cache (clip type 1), so the step bypasses collision, as agility's forced walks do.
 - **Locked codes** (the Wiki's per-code requirements): AJQ, BJS, CIP, CLR and DLS need their quest done; AIS, AJP and CKQ need a visit to Varlamore (`varlamore_visited`, set by the quetzals' first Fortis landing — or at creation, by `AreaUnlocks.LeagueMode`, for a league character whose starting areas include Varlamore, i.e. Demonic Pacts); AKP, BLQ and BJR need a quest stage. Only the Varlamore line is recorded (226/01695); the rest are TSPS wording in its style.
 - Closing the dials by any route runs `meslayer_close [28]`, so Close and Escape close the search box too.
+- A click on the dials or the log counts only while the dials are open, and closing them forgets the ring they were opened at. A walk click handled before a Confirm in the same tick closes them, so the walk wins.
+- Moving a player (`moveTo`) closes neither the dials nor AJQ's warning. Confirm and the warning's Yes therefore check that the player is still at the ring: on its tile, beside it, or on the tile they opened the dials from (a house's ring covers 2x2 tiles). If not, the interface closes and nothing else happens. Yes also repeats Confirm's checks on the player and the trip. This is our safeguard, not recorded behaviour.
 
 - The table is read at startup; the Wiki-based `fairy-rings.json` it replaces is gone.
 - Saved per player: the last code (its varp and varbits are sent again on login), the codes used (the travel log shows those) and 10 favourite slots (as a comma list, empty slots blank).
 - The warning's "Don't ask me this again" (578:20) toggles varbit 3865 between 1 and 2, and 2 skips it; the capture doesn't show the toggle. Light sources are matched by item name: lit candles, torches and lanterns, bullseye lanterns, Kandarin headgear 2-4, the Firemaking and max capes.
 - The dial letters are 12 models (16237, 16243-16283) that script 398 rotates with `if_setmodelangle`; the selected letter sits at the bottom, behind a window in the wooden bar (component 18, model 16236). The window's faces are translucent (alpha 192). OSRS draws widget models straight into the frame, so the letter shows through. The client draws each widget model into its own texture, so `client/ui/model/Model2DRenderer.ts` now keeps each pixel's coverage, and a translucent face stays translucent instead of blending with black (`client/tests/widget-model-translucency.test.ts`).
 - The Confirm button's destination name ("Slayer cave" for AJR) is not OSRS: the cache's text is "Teleport to this location" and the capture sends nothing for it. It is RuneLite's Fairy Rings plugin, ported as a client plugin (`client/game/plugins/fairyring`) with RuneLite's names; it renames the button after each run of script 398, the dials' varbit listener (`client/tests/fairy-ring-plugin.test.ts`).
-- `server/tests/fairy-rings.test.cjs` checks the table, the dial order, the staff rule, Configure, the dials, the Confirm teleport tick by tick, AJQ's warning, Last-destination and the favourites.
+- `server/tests/fairy-rings.test.cjs` checks the table, the dial order, the staff rule, Configure, the dials, the Confirm teleport tick by tick (from the ring's tile and from beside it), a Confirm after the dials closed or after the player was moved, AJQ's warning, Last-destination and the favourites.

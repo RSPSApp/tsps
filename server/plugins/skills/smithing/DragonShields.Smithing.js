@@ -83,6 +83,7 @@ function give(player, used, result, xp, source) {
     itemId: result,
     ...(source ? { source: "anvil", objectId: source.objectId, location: source.location } : {}),
   });
+  Core.api.emitCustomEvent("items:made", { player, itemId: result, amount: 1 });
   return true;
 }
 

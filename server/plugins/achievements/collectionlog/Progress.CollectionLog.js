@@ -199,9 +199,9 @@ function itemName(itemId) {
   return String(Data.itemName(itemId) ?? "item");
 }
 
-function announce(player, itemId, { popupLater = false } = {}) {
+function announce(player, itemId, { popupLater = false, shownId = itemId } = {}) {
   const setting = notifySetting(player);
-  const name = itemName(itemId);
+  const name = itemName(shownId);
   if (setting & NOTIFY_CHAT) player.sendMessage(`New item added to your collection log: <col=ff0000>${name}</col>`);
   if (!(setting & NOTIFY_POPUP)) return;
   core.Sounds.sendSound(player, core.Sound.COLLECTION_LOG_NEW_ITEM);
@@ -221,14 +221,29 @@ function announce(player, itemId, { popupLater = false } = {}) {
 }
 
 /**
+ * The slot an item fills for this player, and the item its line names: { itemId, shownId }, itemId null when it
+ * fills none. An item without a slot of its own is asked about first, "collection-log:resolve" { player, itemId,
+ * loggedId, shownId }: a league's finished item fills its part's slot (ComboDrops.LeagueMode.js).
+ */
+function slotFor(player, itemId) {
+  const own = Data.logItemId(Number(itemId));
+  if (own != null) return { itemId: own, shownId: own };
+  const request = { player, itemId: Number(itemId), loggedId: null, shownId: null };
+  pluginApi.emitCustomEvent("collection-log:resolve", request);
+  const slot = request.loggedId == null ? null : Data.logItemId(request.loggedId);
+  return { itemId: slot, shownId: request.shownId ?? slot };
+}
+
+/**
  * Records `amount` of an item. `ensure` only makes sure it is logged (pets re-synced on login);
  * `silent` skips the message and popup; `popupLater` opens the popup a tick after the line (loot). True when the
  * item was new to the log.
  */
 function obtain(player, itemId, amount = 1, { ensure = false, silent = false, popupLater = false } = {}) {
-  const loggedId = Data.logItemId(Number(itemId));
-  if (loggedId == null || !(amount > 0)) return false;
-  itemId = loggedId;
+  if (!(amount > 0)) return false;
+  const slot = slotFor(player, itemId);
+  if (slot.itemId == null) return false;
+  itemId = slot.itemId;
   const all = items(player);
   const before = Number(all[itemId]) || 0;
   if (ensure && before > 0) return false;
@@ -242,7 +257,7 @@ function obtain(player, itemId, amount = 1, { ensure = false, silent = false, po
   pluginApi.emitCustomEvent("collection-log:slot-filled", { player, itemId });
   const total = uniqueCount(player);
   player.getPacketSender().sendConfig(VARP.UNSYNCED, total);
-  if (!silent) announce(player, itemId, { popupLater });
+  if (!silent) announce(player, itemId, { popupLater, shownId: slot.shownId });
   // "collection-log:new-item" { player, itemId }: a newly earned item the player is told about (a clan broadcast).
   // An `ensure` that is not silent is a pet announcing itself (Pets.plugin.js): told as well.
   if (!silent) pluginApi.emitCustomEvent("collection-log:new-item", { player, itemId });
@@ -285,5 +300,5 @@ Object.assign(module.exports, {
   VARP, ITEMS_ATTRIBUTE, COUNTS_ATTRIBUTE, RECENT_ATTRIBUTE, NOTIFY_ATTRIBUTE,
   NOTIFY_VARBIT, NOTIFY_VARP, RUNEDAY_VARBIT,
   today, sendRuneday, items, obtained, uniqueCount, categoryCount, storedCategoryCount, sendCategoryCounts,
-  addCategoryCount, setCategoryCount, obtain, restore, reset,
+  addCategoryCount, setCategoryCount, slotFor, obtain, restore, reset,
 });

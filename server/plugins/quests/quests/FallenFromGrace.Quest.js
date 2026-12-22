@@ -60,7 +60,7 @@
 module.exports = function registerFallenFromGraceQuest(api) {
   const { CountdownTask, Item, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, TaskManager } =
     api.core;
-  const { registerQuest, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, openLongScroll } = require("../QuestRuntime");
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { createDirectionalLock } = require("../QuestPuzzleLocks");
   const mining = require("../../skills/Mining.plugin.js");
@@ -638,6 +638,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
     return (
+      !questClosed(api, player, "fallen_from_grace") &&
       skills.getMaxLevel(Skill.SAILING) >= SAILING_REQUIREMENT &&
       skills.getMaxLevel(Skill.CRAFTING) >= CRAFTING_REQUIREMENT &&
       skills.getMaxLevel(Skill.RUNECRAFTING) >= RUNECRAFT_REQUIREMENT &&

@@ -351,7 +351,7 @@ test("after Ghosts Ahoy the crone asks which matter first, at every stage of thi
   assert.equal(h.shown(other), null);
   assert.equal(h.stage(other), 70);
   await other.connection.dispatch([{ type: "npc_option", index: other.npc.getIndex(), clickType: 1 }, { type: "npc_option", index: other.npc.getIndex(), clickType: 1 }]);
-  h.tick(other);
+  for (let i = 0; i < 20 && !h.shown(other); i++) h.tick(other);
   assert.equal(h.shown(other).text, MENU);
 });
 

@@ -163,6 +163,10 @@ Also: a kill in a single-combat zone gives the killer 1 minute (100 ticks) in wh
 
 Not done: the 500,000 risk near a Deadman chest (chest slice), the Barbarian Assault and raid-dungeon no-PvP areas, guards patrolling the town and being attackable only by skulled players, Wizguard damage (the Wiki gives none), multicombat zones, teleporting away also ending the kill grace period (Wiki update history), the client's `deadman_guarded_mode` varbit (12425, not sent), and one guard and one Wizguard spawned next to the player instead of the real guard NPCs.
 
+## Small rules (`deadman/Rules.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). The looting bag takes items anywhere outside the safezones (`Safezones.DeadmanMode.js`) and nowhere inside them; the minigame teleports are closed (Wiki: Deadman Mode#Town protection, #Other disabled content and restrictions). The bag's refusal is recorded (rsprox 241/911423 tick 17097); the teleport line is ours.
+
 ## No eating or drinking after banking (`deadman/Consume.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). A withdrawal, closing the bank or a banker un-noting outside the safezones (`Safezones.DeadmanMode.js`) blocks eating and drinking for 5 ticks (Wiki: Deadman Mode#Other disabled content and restrictions). The refusal is the usual "You cannot eat here."

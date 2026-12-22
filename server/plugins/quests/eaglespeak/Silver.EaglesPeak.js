@@ -113,7 +113,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
     if ((id !== LOC.ROCK_1 && id !== LOC.ROCK_2 && !WRONG_ROCKS.has(id)) || !inRoom(event.player)) return false;
     const { player } = event;
     const before = id === LOC.ROCK_1 ? TRACK.PEDESTAL : id === LOC.ROCK_2 ? TRACK.ROCK_1 : null;
-    search(player, () => {
+    ep.afterArrival(player, () => search(player, () => {
       const now = tracking(player);
       if (before === null || now < before) {
         player.sendMessage(TEXT.WRONG_ROCK);
@@ -125,17 +125,21 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
       }
       state.set(player, VARBIT.TRACKING, before + 1);
       ep.mesbox(player, id === LOC.ROCK_1 ? TEXT.FIRST_ROCK : TEXT.SECOND_ROCK);
-    });
+    }));
     return true;
   }
 
+  /**
+   * Its searches wait for the arrival as the rocks' do: recorded for the one that brings the kebbit out (kebbitAppears),
+   * inferred for the other three.
+   */
   function inspectOpening(event) {
     if (event.objectId !== LOC.OPENING || !inRoom(event.player)) return false;
     const { player } = event;
     const scene = Scenes.get(player);
     const now = tracking(player);
     if (now < TRACK.ROCK_2) {
-      search(player, () => player.sendMessage(TEXT.PEER_DOWN));
+      ep.afterArrival(player, () => search(player, () => player.sendMessage(TEXT.PEER_DOWN)));
       return true;
     }
     if (now === TRACK.ROCK_2 || (now === TRACK.KEBBIT_OUT && !presentKebbit(scene))) {
@@ -144,13 +148,15 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
     }
     if (now === TRACK.KEBBIT_OUT) return true;
     if (state.has(player, ITEM.SILVER_FEATHER)) {
-      search(player, () => player.sendMessage(TEXT.TUNNEL_TOO_THIN));
+      ep.afterArrival(player, () => search(player, () => player.sendMessage(TEXT.TUNNEL_TOO_THIN)));
       return true;
     }
-    search(player, () => {
+    ep.afterArrival(player, () => search(player, () => {
+      // A second search before the first one's answer.
+      if (state.has(player, ITEM.SILVER_FEATHER)) return;
       player.getInventory().forceAdd(player, new Item(ITEM.SILVER_FEATHER, 1));
       ep.mesbox(player, TEXT.SILVER_RECLAIMED);
-    });
+    }));
     return true;
   }
 
@@ -174,22 +180,30 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
   const presentKebbit = (scene) => (scene?.kebbit?.isRegistered() ? scene.kebbit : null);
   const liveKebbit = (scene) => (presentKebbit(scene)?.isDyingFunction() ? null : presentKebbit(scene));
 
-  /** The kebbit jumps out (t1253-1261). Ours on a second visit at 4: the same scene again, as it is not there. */
+  /**
+   * The kebbit jumps out (t1253-1261). Ours on a second visit at 4: the same scene again, as it is not there.
+   * The camera moves at once; the search and all after it wait a tick more for a player who has just walked up
+   * (rsprox.com d9ad5cd6 t6764-6769) than for one already there (c0a13f5c t17735-17738).
+   */
   function kebbitAppears(player, scene) {
     if (scene.appearing) return;
     scene.appearing = true;
     Scenes.camera(player, CAMERA.move, CAMERA.look, { rate: 0, rate2: 100 });
-    Scenes.later(scene, 1, () => {
+    const lookIn = () => {
       ep.animate(player, SEQ.SEARCH);
       ep.sound(player, SOUND.SEARCH);
-    });
-    Scenes.later(scene, 2, () => player.sendMessage(TEXT.PEER_DOWN));
-    Scenes.later(scene, 3, () => {
+    };
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    const wait = walkedUp ? 1 : 0;
+    if (walkedUp) Scenes.later(scene, wait, lookIn);
+    else lookIn();
+    Scenes.later(scene, wait + 1, () => player.sendMessage(TEXT.PEER_DOWN));
+    Scenes.later(scene, wait + 2, () => {
       state.set(player, VARBIT.TRACKING, TRACK.KEBBIT_OUT);
       CameraShake.send(player.getPacketSender(), "atmospheric", 3, 1, 0, 0);
       ep.sound(player, SOUND.RUMBLING);
     });
-    Scenes.later(scene, 4, () => {
+    Scenes.later(scene, wait + 3, () => {
       const sender = player.getPacketSender();
       sender.sendProjectile(Scenes.tileFor(scene, OPENING_TILE), Scenes.tileFor(scene, KEBBIT_TILE), 0, 110, SPOT.PROJECTILE, 0, 0, null, 70, 0, 0);
       const landing = new Graphic(SPOT.LANDING);
@@ -201,11 +215,11 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
       ep.sound(player, SOUND.KEBBIT_APPEAR);
       ep.sound(player, SOUND.FALL_LAND);
     });
-    Scenes.later(scene, 7, () => {
+    Scenes.later(scene, wait + 6, () => {
       CameraShake.send(player.getPacketSender(), "atmospheric", 3, 0, 0, 0);
       ep.sound(player, SOUND.RUMBLING);
     });
-    Scenes.later(scene, 8, () => {
+    Scenes.later(scene, wait + 7, () => {
       scene.kebbit = Scenes.actor(scene, NPC.KEBBIT, KEBBIT_TILE, [KEBBIT_TILE[0], KEBBIT_TILE[1] - 1],
         { wanderRadius: WANDER_RADIUS });
       // Only the player turns on "Hey, give me that!"; the kebbit does with the stare's box (rsprox.com d9ad5cd6 t6794, t6798).

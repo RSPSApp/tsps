@@ -741,6 +741,12 @@ export class Combat {
     /** Who the last attack went at (PluginAttackTimingEvent.newTarget). */
     private lastAttackTarget: Mobile | null = null;
     private lastSwingCycle = -Infinity;
+    private lastPlayerSwingCycle = -Infinity;
+
+    /** Ticks since this character last swung at a player, or Infinity when it never has. */
+    public ticksSinceSwingAtPlayer(): number {
+        return World.getProcessCycle() - this.lastPlayerSwingCycle;
+    }
 
     /** Ticks since this character last swung at someone, or Infinity when it never has. */
     public ticksSinceSwing(): number {
@@ -1433,6 +1439,7 @@ export class Combat {
         }
         this.lastAttackTarget = target;
         this.lastSwingCycle = cycle;
+        if (target.isPlayer?.()) this.lastPlayerSwingCycle = cycle;
         if (target.isPlayer?.()) Combat.of(target)?.noteRecordedIn(this);
 
         // The swing's own animation is what may stall the character; specials override start() and

@@ -55,6 +55,15 @@ test("the ordinary world keeps the Wilderness-only looting bag and the minigame 
   assert.equal(ask("minigame-teleport:allowed", { player: p, allowed: true }).allowed, true);
 });
 
+test("food pickup is untouched in the ordinary world", (t) => {
+  const p = character(t);
+  const sent = [];
+  p.sendMessage = (m) => sent.push(m);
+  p.getCombat().ticksSinceAttacked = () => 1;
+  PM.emitGroundItemPickup({ player: p, groundItem: { getItem: () => ({ getId: () => 0 }) }, groundItemId: core.ItemIds.SHARK, clickType: 3, location: { x: 3200, y: 3200, z: 0 }, handled: false });
+  assert.ok(!sent.some((m) => m.includes("after combat")));
+});
+
 test("healing and trading are untouched in the ordinary world", (t) => {
   const p = character(t);
   const other = character(t);

@@ -1,0 +1,40 @@
+{
+  "$comment": "Pete Kayer's Challenges (docs/pete-kayers-challenges.md). Names are the cache's; each challenge's title, stat changes and items are read from its pvp_tutorial row. `ours` lists what no source gives.",
+  "table": "pvp_tutorial",
+  "menuEnum": 6013,
+  "activeVarp": "pvptut_active_tutorial",
+  "exit": [3139, 3629],
+  "arena": { "chunk": [344, 736], "size": [8, 8], "player": [2783, 5917], "opponent": [2783, 5920], "pete": [2780, 5922] },
+  "arenaPete": "pvptut_tutor_instance",
+  "claimTotalLevel": 750,
+  "bestScores": ["pvptut_prayer_switching_highest_count"],
+  "challenges": {
+    "pvptut_prayer": {
+      "complete": "pvptut_prayer_complete",
+      "claimed": "pvptut_prayer_rewards_claimed",
+      "rewards": [["blighted_4dose2restore", 20]]
+    }
+  },
+  "locks": { "type": 3, "basics": 6, "basicsAfterMedium": 5, "medium": "pvptut_boss_medium_complete", "needsMedium": "pvptut_boss_expert",
+    "count": ["pvptut_prayer_complete", "pvptut_freeze_complete", "pvptut_special_attack_complete", "pvptut_gear_switch_complete", "pvptut_combo_eating_complete", "pvptut_vengeance_complete"] },
+  "prayer": {
+    "goal": 7,
+    "everyTicks": 4,
+    "warningTicks": 2,
+    "attacks": [
+      { "npc": "pvptut_prayer_npc_ags_spec", "style": "MELEE", "maxHit": 60, "anim": 7644, "spot": 1211 },
+      { "npc": "pvptut_prayer_npc_voidwaker", "style": "MAGIC", "maxHit": 60, "anim": 11275, "spot": 2834, "impact": 2363 },
+      { "npc": "pvptut_prayer_npc_gmaul_spec", "style": "MELEE", "maxHit": 50, "anim": 1667, "spot": 340, "spotHeight": 96 },
+      { "npc": "pvptut_prayer_npc_dclaws_spec", "style": "MELEE", "maxHit": 55, "anim": 7514, "spot": 1171 },
+      { "npc": "pvptut_prayer_npc_crossbow", "style": "RANGED", "maxHit": 45, "anim": 7552, "projectile": 27 },
+      { "npc": "pvptut_prayer_npc_ranged_dbow_spec", "style": "RANGED", "maxHit": 60, "anim": 426, "projectile": 1099 },
+      { "npc": "pvptut_prayer_npc_spell", "style": "MAGIC", "maxHit": 30, "anim": 1979, "impact": 369 }
+    ]
+  },
+  "ours": [
+    "arena: the basic challenges use the middle platform of the template region that holds the cache's exit portals (62532); its canal cuts the portals off, so Pete's Quick-exit is the way out",
+    "prayer.everyTicks and warningTicks: the client only says the partner attacks far faster than normal; the weapon shows this long before it strikes",
+    "prayer.attacks maxHit: hits never kill, the client's text only gives the 40% a prayer takes off",
+    "the endless mode's score goes back to 0 on an attack that isn't protected against"
+  ]
+}

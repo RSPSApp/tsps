@@ -7,6 +7,7 @@ const access = require("./trawling/Access.Trawling");
 const chum = require("./trawling/Chum.Trawling");
 const chumCut = require("./trawling/ChumCut.Trawling");
 const crates = require("./trawling/Crates.Trawling");
+const fathom = require("./trawling/Fathom.Trawling");
 const operate = require("./trawling/Operate.Trawling");
 const shoals = require("./trawling/Shoals.Trawling");
 const storage = require("./trawling/Storage.Trawling");
@@ -18,6 +19,7 @@ function tick() {
   operate.tick();
   trawlCrew.tick();
   chumCrew.tick();
+  fathom.tick();
 }
 
 /** Hooked once however often the unit registers (tests register again). */
@@ -36,6 +38,7 @@ module.exports = {
     chum.attach(api);
     chumCut.attach(api);
     crates.attach(api);
+    fathom.attach(api);
     operate.attach(api);
     storage.attach(api);
     startTicking(api);

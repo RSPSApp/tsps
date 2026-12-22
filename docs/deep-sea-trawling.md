@@ -296,3 +296,30 @@ Ours, where no source has it:
 - A part-emptied crate does not go into a cargo hold, which keeps only ids and amounts and would lose its fish.
 - Emptying or icing without room says "You don't have enough inventory space.", as the nets do here, and emptying
   into a full bank the bank's own "Not enough space in bank.".
+
+## Fathom stone and pearl
+
+Code: `Fathom.Trawling.js`; tests: `server/tests/sailing-fathom.test.cjs`.
+
+- **Locate-shoal** asks which kind of shoal, at the stone, and says where the nearest of it is: "The closest marlin shoal
+  is located to the south west." Without one in range: "There are no marlin shoals within range of the fathom stone."
+  (`w-AbsPku-TM` 0).
+- **Quick-locate** looks for the kind last chosen, or for the nearest of any, from anywhere aboard and without letting go
+  of a net or the helm (Wiki, Fathom stone 15287058). For any it says "The closest shoal is a yellowfin shoal. It's located
+  to the west.", and the next one "The closest yellowfin shoal is located to the west." (`BGE2sEDJqII` 116 and 119), so the
+  kind it found is taken to be the one remembered. The varbit is 19144.
+- **The pearl** also shows an arrow on the minimap (Wiki, Fathom pearl 15411020), until its Deactivate.
+- **Levels.** Neither takes a Sailing level to use: they are support facilities since the update of 13 May 2026. The
+  stone's page still says that a boost has to last.
+- Sequences 13438 on the stone and 13439 on the player go with Locate-shoal. That is inferred from their names.
+
+Ours, where no source has it:
+
+- They look 128 tiles far. In `w-AbsPku-TM` a boat on a marlin shoal's route is told that there is none within range, and
+  those routes are 227 and 260 tiles across; this is about half.
+- The menu is the game's usual list, with the six kinds and the three mixed ones and a title of our own, since nobody
+  filmed it.
+- The arrow follows the shoal while it is in range, since a fixed one would be wrong within a few ticks. The Wiki says
+  only that it shows where the shoal is.
+- "There are no shoals within range of the fathom stone." when there is none of any kind: the line for one kind, without
+  its name.

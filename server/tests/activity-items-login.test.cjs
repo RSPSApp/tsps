@@ -53,9 +53,24 @@ test("Trouble Brewing: back in the lobby without the game's items", (t) => {
   assert.deepEqual(carried(next), [`${SWORD}x1`]);
 });
 
+test("Trouble Brewing: a save from inside the walls without the note is a game's too", (t) => {
+  const f = actor(t, [3812, 3020, 0]);
+  const Common = require("../plugins/minigames/troublebrewing/Common.TroubleBrewing");
+  const { startNew, items } = require("../plugins/minigames/troublebrewing/Game.TroubleBrewing");
+  startNew({ red: [], blue: [f.player] });
+  h.ticks(f, 2);
+  give(f, [[items().redFlowers, 3], [SWORD, 1]]);
+  f.player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
+
+  const next = relogin(t, f);
+  assert.deepEqual(at(next), Common.LOBBY_RETURN);
+  assert.deepEqual(carried(next), [`${SWORD}x1`]);
+});
+
 test("Trouble Brewing: beside the arena without a game, nothing is taken and nobody is moved", (t) => {
-  // Both are walked to from the lobby, inside the arena's bounds: the west shore and the strip south of the waiting rooms.
-  for (const tile of [[3773, 3005, 0], [3820, 3009, 0]]) {
+  // All are walked to from the lobby, inside the arena's bounds: the two shores and the strip south of the waiting rooms,
+  // up to the last tile before the walls.
+  for (const tile of [[3773, 3005, 0], [3775, 2990, 0], [3840, 2995, 0], [3820, 3009, 0], [3800, 3008, 0]]) {
     const f = actor(t, tile);
     give(f, [[1925, 1], [1511, 2], [946, 1], [590, 1], [1351, 1], [1923, 1]]); // Bucket, logs, knife, tinderbox, axe, bowl
     const own = carried(f);

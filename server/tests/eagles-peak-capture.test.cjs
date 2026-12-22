@@ -450,6 +450,118 @@ test("the stare ended by an attack: the kebbit is let go and fights", async (t) 
   assert.equal(f.player.getCombat().getTarget(), kebbit);
 });
 
+/**
+ * The kebbit out and in a real fight: the player clicks Attack, both swing. `swings` gets the tick of each kebbit attack.
+ * The player's own hits do no damage worth counting (level 1) and the kebbit is kept alive.
+ */
+async function kebbitFight(t) {
+  const { f, at, kebbit } = await kebbitOut(t);
+  const swings = [];
+  const queue = H.core.CombatFactory.addPendingHit;
+  t.mock.method(H.core.CombatFactory, "addPendingHit", function (hit, ...rest) {
+    if (hit.getAttacker() === kebbit) swings.push(f.tick);
+    return queue.call(this, hit, ...rest);
+  });
+  await attackKebbit(f, kebbit);
+  for (let i = 0; i < 40 && swings.length < 3; i++) wholeTick(f);
+  assert.ok(swings.length >= 3, `the kebbit fights: ${swings}`);
+  return { f, at, kebbit, swings };
+}
+const attackKebbit = (f, kebbit) => f.connection.dispatch([{ type: "npc_option", index: kebbit.getIndex(), clickType: 2 }]);
+/** Every packet below is acted on in the tick it is sent before. */
+const pressContinue = async (f) => {
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (group << 16) | (group === 217 ? 5 : 4), childIndex: -1 }]);
+  wholeTick(f);
+};
+/** Threaten in the fight, up to the stare's box, a whole tick at a time. */
+async function stareInFight(f, kebbit) {
+  await f.connection.dispatch([{ type: "npc_option", index: kebbit.getIndex(), clickType: 3 }]);
+  for (let i = 0; i < 20 && !H.shown(f); i++) wholeTick(f);
+  assert.equal(H.shown(f)?.text, "Hey, give me that!");
+  await pressContinue(f);
+  assert.equal(H.shown(f)?.text, "The kebbit stares at you.");
+}
+async function tryElse(f) {
+  await pressContinue(f);
+  const options = H.MultiChatboxPrompt.getPending(f.player).options;
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: H.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: options.indexOf("Try something else.") + 1 }]);
+}
+const walkOff = (f, at) => {
+  const [worldX, worldY] = at(1971, 4877);
+  return f.connection.dispatch([{ type: "move", worldX, worldY, modifierFlags: 0, run: false }]);
+};
+
+// `read`: ticks spent on the box. With the menu, 3 makes the recorded five from the box to the choice; 0 ends it at once.
+for (const [how, stop, read] of [
+  ["\"Try something else.\" (rsprox 243/930060 t1273-1285, as read by the PR's reviewer)", tryElse, 3],
+  ["Escape", (f) => f.connection.dispatch([{ type: "interface_close" }]), 0],
+  ["walking away", walkOff, 0],
+]) {
+  test(`a fight, then the stare ended by ${how}: the kebbit turns away the next tick, wanders and attacks no more, until it is attacked`, async (t) => {
+    const { f, at, kebbit, swings } = await kebbitFight(t);
+    await stareInFight(f, kebbit);
+    swings.length = 0;
+    for (let i = 0; i < read; i++) wholeTick(f);
+    await stop(f, at);
+    wholeTick(f);
+    assert.equal(kebbit.isScriptedMovement(), true, "held on the tick of the choice");
+    const stood = H.xy(kebbit.getLocation());
+    const roll = t.mock.method(Math, "random", () => 0.1); // under the wander chance: it sets off as soon as it may
+    wholeTick(f);
+    roll.mock.restore();
+    assert.equal(kebbit.isScriptedMovement(), false, "let go");
+    const turnedAway = kebbit.getInteractingMobile() == null;
+    const stepsAtOnce = H.xy(kebbit.getLocation()).join() !== stood.join();
+    const tiles = new Set();
+    for (let i = 0; i < 60; i++) {
+      wholeTick(f);
+      tiles.add(H.xy(kebbit.getLocation()).join());
+    }
+    assert.deepEqual({ turnedAway, stepsAtOnce, attacks: swings.length, wanders: tiles.size > 2 },
+      { turnedAway: true, stepsAtOnce: true, attacks: 0, wanders: true });
+    assert.equal(f.player.getCombat().getTarget() == null, true, "nor does the player");
+    await attackKebbit(f, kebbit);
+    for (let i = 0; i < 40 && swings.length < 3; i++) wholeTick(f);
+    assert.ok(swings.length >= 3, "attacked again, it fights again");
+  });
+}
+
+test("a shot from before the stare that lands during it starts no fight once the stare ends", async (t) => {
+  const { f, kebbit } = await kebbitOut(t);
+  const { Equipment, Item, CombatFactory } = H.core;
+  f.player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(841, 1)); // shortbow
+  f.player.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new Item(882, 50)); // bronze arrows
+  const swings = [];
+  const queue = CombatFactory.addPendingHit;
+  t.mock.method(CombatFactory, "addPendingHit", function (hit, ...rest) {
+    swings.push(hit.getAttacker() === kebbit ? "kebbit" : "player");
+    return queue.call(this, hit, ...rest);
+  });
+  const [x, y] = H.xy(kebbit.getLocation());
+  place(f, [x, y - 1, 2]);
+  await attackKebbit(f, kebbit);
+  for (let i = 0; i < 10 && !swings.length; i++) wholeTick(f);
+  await stareInFight(f, kebbit);
+  for (let i = 0; i < 3; i++) wholeTick(f);
+  assert.equal(kebbit.getCombat().getTarget() === f.player, true, "the arrow has landed");
+  assert.equal(H.shown(f)?.text, "The kebbit stares at you.");
+  await f.connection.dispatch([{ type: "interface_close" }]);
+  for (let i = 0; i < 22; i++) wholeTick(f);
+  assert.deepEqual(swings, ["player"]);
+  assert.equal(kebbit.getCombat().getTarget() == null, true);
+});
+
+test("a fight, then an attack during the stare: the fight goes on", async (t) => {
+  const { f, kebbit, swings } = await kebbitFight(t);
+  await stareInFight(f, kebbit);
+  wholeTick(f);
+  swings.length = 0;
+  await attackKebbit(f, kebbit);
+  for (let i = 0; i < 40 && swings.length < 3; i++) wholeTick(f);
+  assert.ok(swings.length >= 3, "it fights back");
+});
+
 test("the kebbit killed as it flees: no error, one feather, from its own death", async (t) => {
   const { f, at, kebbit } = await kebbitOut(t);
   const errors = t.mock.method(console, "error", () => {});

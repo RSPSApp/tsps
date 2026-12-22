@@ -30,6 +30,7 @@ levers and the silver room's footprints itself. Ticks below are that recording's
 - **fixed** The desert boulder was a squeeze past it, either way. From the cave side it is now live's push: the player slides five tiles north with eaglepeak_desert_boulder_push and the boulder rolls a tile a tick (t3186-3193); from the eagles' side it is "Pushing the boulder from this side will just make it harder to get out." (t2942). The eyries' big openings give the player's "big drop" line (t2855, t2934, t2977), and the caves their "You enter/exit the cave." with no fade. #6943
 - **fixed** A feather put in the eagle door said "engravings", the Wiki's word. Live says "...feather-shaped indentations in the engraving." (t1194, t1936; rsprox.com d9ad5cd6 t7467, t7472; c0a13f5c t18382, t18389; 2a5cc979 t2299, t2309; 6df563b3 t755, t763).
 - **fixed** The kebbit stood still until taunted, and fled and dropped the feather a tick late. It now wanders until the stare's box, turns to the player with it and flees with its line (recordings under Capture facts).
+- **fixed** A fight with the kebbit went on after the stare and "Try something else.". It now ends there: the kebbit turns away and wanders (rsprox 243/930060, under Capture facts).
 - **fixed** A kebbit killed as it fled dropped two feathers, its own and the escape's. Now only its death drops one.
 - **open** The feathered journal's ground spawn in ground-items.json is on plane 0. Live has it on the eyrie's plane 3 (2004,4983,3). It is a legacy importer row with no export row behind it.
 
@@ -62,6 +63,14 @@ levers and the silver room's footprints itself. Ticks below are that recording's
     | 19639f2a (rev 242) | t9533 | t9542-9553 | t9556 | t9564 | t9568 | t9569 |
 
     On "Hey, give me that!" only the player turns; the kebbit turns to the player with the stare's box (d9ad5cd6 t6794 and t6798, c0a13f5c t17747 and t17750) and stands still from then until it flees. It was seen up to three tiles from 1971,4881.
+  - "Try something else." in a fight, t1273-1285 of rsprox 243/930060, as read by the reviewer of #9396 (it is not on the public sites, and we have not read it):
+
+    | Tick | What happens |
+    |---|---|
+    | t1273 | the kebbit's last attack; the player then threatens it |
+    | t1275 | the stare's box; no attack while it or the menu is open |
+    | t1280 | "Try something else." |
+    | t1281-1285 | it turns away on t1281 and wanders: 1972,4881, then 1973,4880 and 1974,4879. It never attacks again |
 - **Gold room (t1376-1903):** in a copy. 3089 holds gates 1-4 (1, 2, 4, 8) and mechbirds 1-5 (16-256).
   - Levers: lever1 turns wings A and C over, lever2 C, lever3 B and D, lever4 E. At 0, C and D are open.
   - A seed in a feeder calls the bird whose rail ends there: projanim 961 out or 964 back, a landing spotanim, the camera over it, and the bird moved after its flight.
@@ -87,7 +96,8 @@ levers and the silver room's footprints itself. Ticks below are that recording's
   - Bird2's turn-back tile.
   - The cameras of the feeders the capture did not use.
   - The kebbit coming out again on a revisit while 3099 is 4.
-  - The kebbit's wander radius of 3 (inferred from the furthest recorded tile), its starting a new walk while "Hey, give me that!" is open (inferred: only the end of one is recorded), and its wandering again when the stare ends without a taunt.
+  - The kebbit's wander radius of 3 (inferred from the furthest recorded tile), and its starting a new walk while "Hey, give me that!" is open (inferred: only the end of one is recorded).
+  - What ends the stare by Escape, by walking away or by an attack. Ours: Escape and walking away end the fight as "Try something else." does. An Attack clicked after the stare began closes it on that tick, the kebbit is let go on the next, and the hit then starts a new fight.
   - The journal at 10, 30, 35 and 40.
 
 ## Runs

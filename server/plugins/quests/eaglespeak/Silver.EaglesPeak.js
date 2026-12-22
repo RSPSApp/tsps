@@ -16,8 +16,8 @@
  * - the kebbit: Attack is a real fight (Wiki: level 13, 50 hitpoints, max hit 1; it drops bones and the
  *   feather); Threaten is "Hey, give me that!" said and shown, the stare's box and the menu: Taunt plays the two
  *   lines and it scurries back into the tunnel a tile a tick, dropping the silver feather (owner only) at
- *   1971,4885 with 3099 = 5 (t1273-1299); "Try something else." ends the talk. It wanders about its tile until the
- *   stare's box, then stands facing the player (public recordings in docs/quests/eagles-peak/README.md);
+ *   1971,4885 with 3099 = 5 (t1273-1299); "Try something else." ends the talk, and any fight with it. It wanders
+ *   about its tile until the stare's box, then stands facing the player (public recordings in docs/quests/eagles-peak/README.md);
  * - the opening after: the tunnel is too thin, or, without the feather, it is found again (Transcript).
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
@@ -241,7 +241,7 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
   /**
    * It stops and faces the player as the stare's box opens, and stands there through the taunt (rsprox.com d9ad5cd6
    * t6798-6814, c0a13f5c t17750-17763, 2a5cc979 t1662-1671). Until then it wanders on: d9ad5cd6 t6794-6797 finishes a
-   * walk; that it would also start a new one is inferred. Ours: it wanders again once the talk is over any other way.
+   * walk; that it would also start a new one is inferred.
    */
   function stare(player, scene) {
     const kebbit = liveKebbit(scene);
@@ -254,6 +254,12 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
     releaseAfterTalk(player, scene, kebbit);
   }
 
+  /**
+   * The tick after the talk ends without a taunt, it turns away and wanders, and a fight from before the stare does not
+   * go on (rsprox 243/930060 t1280-1285, "Try something else." in a fight, as read by the reviewer of #9396). Ours: the
+   * same after Escape or walking away. An Attack clicked during the stare closes it on that tick and lands after this
+   * runs, so it starts a new fight; a shot from before the stare that landed during it does not.
+   */
   function releaseAfterTalk(player, scene, kebbit) {
     Scenes.later(scene, 1, () => {
       if (!scene.fleeing && Scenes.chatOpen(player)) {
@@ -263,8 +269,9 @@ module.exports = function attachEaglesPeakSilver(api, ep) {
       scene.staring = false;
       if (scene.fleeing || liveKebbit(scene) !== kebbit) return;
       kebbit.setScriptedMovement(false);
-      // An NPC still turned to a player beside it does not wander; a fight keeps its own target.
-      if (!kebbit.getCombat().getTarget()) kebbit.setMobileInteraction(null);
+      // An NPC with a target or an attacker, or still turned to a player, does not wander.
+      kebbit.getCombat().reset();
+      kebbit.getCombat().setUnderAttack(null);
     });
   }
 

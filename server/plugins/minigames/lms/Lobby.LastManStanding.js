@@ -226,14 +226,14 @@ function enterWaiting(player, mode, x) {
   if (mode.selected != null) Common.varbit(player, "br_mode_selected", mode.selected);
   const at = x ?? Common.randomInt(...Common.data.lobby.entryX);
   // Everyone waits empty-handed; their things come back as they leave or after their game.
-  Stash.save(player);
+  Stash.saveWaiting(player);
   player.moveTo(new Common.core.Location(at, mode.insideY, mode.plane));
 }
 
 /** Out through the barrier: their own things back. */
 function leaveWaiting(player, mode, x) {
   player.moveTo(new Common.core.Location(x, mode.outsideY, mode.plane));
-  Stash.restore(player);
+  Stash.giveBack(player);
 }
 
 function barrier({ player, object }) {
@@ -340,7 +340,15 @@ function tick() {
  */
 function returnBelongings(player) {
   if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || player.isDyingReturn?.() === true) return;
-  Stash.restore(player);
+  Stash.giveBack(player);
+}
+
+/** A waiting player died: the death took nothing that was put aside, so it comes back with the respawn. */
+function died({ player }) {
+  if (!Stash.stashed(player) || Match.gameOf(player)) return;
+  Stash.giveBack(player);
+  // A death restores the player; the levels and timers put aside are from before it.
+  player.resetAttributes();
 }
 
 /** Whether a location's map square overlaps the lobby. */
@@ -354,6 +362,8 @@ function nearLobby(location) {
 function follow({ player, location }) {
   const at = location ?? player?.getLocation?.();
   if (!player || !at) return;
+  // Taken away from a waiting area: the lobby's tick only sees those near it.
+  if (Stash.stashed(player)?.waiting) returnBelongings(player);
   if (nearLobby(at)) nearby.add(player);
   else {
     nearby.delete(player);
@@ -397,6 +407,7 @@ function attachLobby(api) {
   api.persistAttribute(Common.ATTRIBUTES.forfeits, null);
   api.onPlayerMapSquareChange(follow);
   api.onPlayerLogin(follow);
+  api.onCustomEvent("player:died", died);
   api.onNpcFirstClick(lisaIds(), talkToLisa);
   api.onNpcThirdClick(lisaIds(), joinLisa);
   api.onObjectFirstClick(entranceIds(), barrier);

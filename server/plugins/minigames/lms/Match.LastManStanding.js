@@ -257,7 +257,7 @@ class Game {
   enter(player, tile) {
     gameOfPlayer.set(player, this);
     this.kills.set(player, 0);
-    Stash.save(player);
+    Stash.saveForGame(player);
     Loadouts.equip(player, this.build);
     player.getCombat?.().reset?.();
     // Prayers left on from the lobby are checked as if switched on now (Wiki: Smite, Redemption, Retribution and the

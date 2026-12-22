@@ -160,3 +160,77 @@ for (const ending of ["forfeit", "win", "logout"]) {
     ownThingsOnly(f, ending);
   });
 }
+
+const COINS = 995;
+const pickUp = (f) => f.player.getInventory().add(new h.core.Item(COINS, 5), false);
+const WITH_COINS = [...OWN, `${COINS}x5`].sort();
+
+async function waitInside(t) {
+  const f = actor(t, LOBBY);
+  await barrier(f);
+  h.ticks(f, 4);
+  assert.ok(stashed(f));
+  assert.deepEqual(carried(f), []);
+  return f;
+}
+
+test("Last Man Standing: a death while waiting gives everything back at the respawn", async (t) => {
+  const f = actor(t, LOBBY);
+  f.player.setPoisonDamage(20);
+  f.player.setHitpoints(4);
+  await barrier(f);
+  h.ticks(f, 4);
+  assert.ok(stashed(f));
+  assert.equal(f.player.getPoisonDamage(), 20, "poison runs on past the barrier (Wiki, 17 November 2021)");
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  for (let i = 0; i < 12 && f.player.getLocation().getY() > 3600; i++) h.tick(f);
+  assert.ok(f.player.getLocation().getY() < 3600, "respawned away from the lobby");
+  assert.ok(!stashed(f));
+  assert.deepEqual(carried(f), OWN);
+  assert.equal(f.player.getHitpoints(), f.player.getSkillManager().getMaxLevel(h.core.Skill.HITPOINTS));
+  assert.equal(f.player.getPoisonDamage(), 0);
+  pickUp(f);
+  f.player.moveTo(new h.core.Location(3145, 3630, 0));
+  h.ticks(f, 4);
+  assert.deepEqual(carried(f), WITH_COINS, "back at the lobby");
+});
+
+test("Last Man Standing: taken away while waiting, and through the barrier, with something picked up", async (t) => {
+  const away = await waitInside(t);
+  pickUp(away);
+  away.player.moveTo(new h.core.Location(3222, 3218, 0));
+  h.ticks(away, 2);
+  assert.ok(!stashed(away));
+  assert.deepEqual(carried(away), WITH_COINS);
+  const out = await waitInside(t);
+  pickUp(out);
+  await leaveWaiting(out);
+  assert.deepEqual(carried(out), WITH_COINS);
+});
+
+test("Last Man Standing: a login with things still held keeps what was picked up while waiting", async (t) => {
+  const f = await waitInside(t);
+  pickUp(f);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.ok(!stashed(f));
+  assert.deepEqual(carried(f), WITH_COINS);
+});
+
+test("Last Man Standing: a waiting player's windows close as the game starts, and what they picked up is kept", async (t) => {
+  const fs = [await waitInside(t), await waitInside(t)];
+  const [f, other] = fs;
+  pickUp(f);
+  f.player.getTrading().requestTrade(other.player);
+  other.player.getTrading().requestTrade(f.player);
+  assert.ok(f.player.getInterfaceId() > 0 && other.player.getInterfaceId() > 0);
+  const game = startGame(fs);
+  for (const each of fs) {
+    assert.equal(each.player.getInterfaceId(), -1);
+    assert.equal(each.player.getTrading().getState(), 0);
+    assert.ok(!carried(each).includes(`${COINS}x5`), "only the game's things");
+  }
+  for (const each of fs) game.forfeit(each.player);
+  assert.deepEqual(carried(f), WITH_COINS);
+  assert.deepEqual(carried(other), OWN);
+});

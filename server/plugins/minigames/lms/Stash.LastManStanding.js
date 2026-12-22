@@ -176,9 +176,40 @@ function restore(player) {
  */
 function login({ player }) {
   if (!stashed(player)) return;
-  restore(player);
   const [x, y] = Common.pick(Common.data.lobby.afterGame);
   player.moveTo(new Common.core.Location(x, y, 0));
+  giveBack(player);
+}
+
+function carried(player) {
+  return [...player.getInventory().getValidItems(), ...player.getEquipment().getValidItems()];
+}
+
+/** Puts a waiting player's things aside. Nothing is lent until a game starts, so what they come by meanwhile is theirs. */
+function saveWaiting(player) {
+  giveBack(player);
+  save(player);
+  player.setAttribute(Common.ATTRIBUTES.stash, { ...stashed(player), waiting: true });
+}
+
+/** Their things put aside as a game starts, with whatever they came by while waiting. */
+function saveForGame(player) {
+  if (stashed(player)?.waiting) {
+    closeWindows(player);
+    if (carried(player).length > 0) giveBack(player);
+    else player.setAttribute(Common.ATTRIBUTES.stash, { ...stashed(player), waiting: false });
+  }
+  save(player);
+}
+
+/** Everything back. A waiting player also keeps what they carry now; what doesn't fit goes on the floor by them. */
+function giveBack(player) {
+  if (!stashed(player)?.waiting) return restore(player);
+  closeWindows(player);
+  const own = carried(player).map((item) => item.clone());
+  restore(player);
+  for (const item of own) player.getInventory().forceAdd(player, item);
+  return true;
 }
 
 /** The Grand Exchange stays shut while the player's things are held: they play with lent ones. */
@@ -192,4 +223,4 @@ function attachStash(api) {
   api.onPlayerLogin(login);
 }
 
-module.exports = { attachStash, save, restore, stashed, clear, COMBAT_SKILLS };
+module.exports = { attachStash, save, saveWaiting, saveForGame, restore, giveBack, stashed, clear, COMBAT_SKILLS };

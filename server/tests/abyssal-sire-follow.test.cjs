@@ -2,7 +2,9 @@
 //
 // The Abyssal Sire in phase 2 walks after its player, as recorded on live OSRS (docs/abyssal-sire.md,
 // "Following the player"; rsprox 2126, 2129 and 2188, and private recordings 1000302 and 1000627). The
-// player tiles below are those recordings', tick by tick, and so are the Sire's.
+// player tiles below are those recordings', tick by tick, and so are the Sire's where `tilesPerTick` is 1:
+// they are older than Poll 84 (30 April 2025), which raised its speed to the player's running pace (Wiki).
+// Tests without it run at that speed, 2 tiles a tick.
 //
 // The real plugin, chamber, map, NPC and movement, ticked in World's order: the fight's task, the
 // NPC's turn, then the player's step.
@@ -35,9 +37,15 @@ after(() => PM.emitServerShutdown({}));
 const channel = () => ({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
 
 /** Phase 2 in a real chamber: the Sire at `sireAt`, the player at `playerAt`, its next attack in `attackIn` ticks. */
-function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100, real = false }) {
+function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100, real = false, tilesPerTick = null }) {
   let cycle = 7000 + next * 100;
   t.mock.method(core.World, "getProcessCycle", () => cycle);
+  const { phase2: data } = Common.data;
+  if (tilesPerTick != null) {
+    const shipped = data.tilesPerTick;
+    data.tilesPerTick = tilesPerTick;
+    t.after(() => { data.tilesPerTick = shipped; });
+  }
   const lair = Lairs.lairs.find((entry) => entry.name === name);
   lair.reset();
   const player = new Player(new PlayerSession(channel()));
@@ -67,9 +75,9 @@ function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100
     return [sire.getLocation().getX(), sire.getLocation().getY()];
   };
   /** A hit of 1 by the player (ranged unless `method` says otherwise), through the Sire's hit queue and the plugin's hit hook. */
-  const shoot = (method = core.CombatFactory.RANGED_COMBAT) => {
+  const shoot = (method = core.CombatFactory.RANGED_COMBAT, config = {}) => {
     const { CombatFactory, PendingHit } = core;
-    const hit = new PendingHit(player, sire, method, { delay: 0, rollAccuracy: false });
+    const hit = new PendingHit(player, sire, method, { delay: 0, rollAccuracy: false, ...config });
     CombatFactory.applyStyleDamage(hit, 1);
     sire.getCombat().getHitQueue().addPendingHit(hit, cycle);
   };
@@ -77,8 +85,8 @@ function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100
   return { lair, fight, sire, player, attacks, tick, shoot, playerTile };
 }
 
-test("a player more than 3 tiles from its body is followed a tile a tick, from the tick after (2126 t485-517)", (t) => {
-  const f = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4778] });
+test("a player more than 3 tiles from its body is followed from the tick after, on the recorded tiles (2126 t485-517)", (t) => {
+  const f = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4778], tilesPerTick: 1 });
   assert.deepEqual(f.tick(), [2967, 4781], "3 tiles away it stands");
   assert.deepEqual(f.tick([2969, 4777]), [2967, 4781], "t485: the player's step is seen the tick after");
   assert.deepEqual(f.tick(), [2968, 4780], "t486");
@@ -87,11 +95,11 @@ test("a player more than 3 tiles from its body is followed a tile a tick, from t
   assert.deepEqual([f.tick(), f.tick(), f.tick()], [[2969, 4779], [2969, 4778], [2969, 4778]], "t490-492");
   f.tick([2969, 4773]);
   assert.deepEqual([f.tick(), f.tick(), f.tick()], [[2969, 4777], [2969, 4776], [2969, 4776]], "t496-498");
-  assert.equal(f.sire.getInteractingMobile(), f.player);
+  assert.ok(f.sire.getInteractingMobile() === f.player);
 });
 
 test("the same in the north-west chamber, over a tentacle's tiles (1000627 t1970-1973)", (t) => {
-  const f = phase2(t, { lair: "north-west", sireAt: [2977, 4845], playerAt: [2979, 4842] });
+  const f = phase2(t, { lair: "north-west", sireAt: [2977, 4845], playerAt: [2979, 4842], tilesPerTick: 1 });
   f.tick([2979, 4840]);
   assert.deepEqual([f.tick([2979, 4838]), f.tick([2979, 4840]), f.tick([2979, 4842])], [[2978, 4844], [2979, 4843], [2979, 4843]]);
 });
@@ -100,12 +108,35 @@ test("it attacks on the tick its step brings it within 3 tiles, not from further
   const near = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4777], attackIn: 1 });
   near.tick();
   assert.deepEqual(near.attacks, [1], "4 tiles away: a step, and the attack with it");
-  const far = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4775], attackIn: 1 });
+  const far = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4775], attackIn: 1, tilesPerTick: 1 });
   far.tick();
   assert.deepEqual(far.attacks, [], "6 tiles away it only walks");
   far.tick();
   far.tick();
   assert.deepEqual(far.attacks, [3], "and attacks once it is 3 away");
+});
+
+test("it goes 2 tiles a tick, stops 3 away, and a running player can't outpace it (Wiki, 30 April 2025: their running pace)", (t) => {
+  const f = phase2(t, { sireAt: [2969, 4781], playerAt: [2969, 4778] });
+  const gap = () => Common.distanceToFootprint(f.player.getLocation(), f.sire);
+  assert.equal(gap(), 3);
+  for (let y = 4776; y >= 4770; y -= 2) {
+    const before = f.sire.getLocation().getY();
+    f.tick([2969, y]);
+    assert.ok(before - f.sire.getLocation().getY() <= 2);
+    assert.equal(gap(), 5, "the 2 tiles they ran this tick, which it sees on its next turn");
+  }
+  assert.deepEqual([f.tick(), f.tick()], [[2969, 4773], [2969, 4773]], "3 away it stands");
+  f.tick([2969, 4769]);
+  assert.deepEqual(f.tick(), [2969, 4772], "4 away: one tile is enough");
+});
+
+test("its second tile a tick turns towards the player too, is seen as a run, and stops at a wall (2129 t1126-1130's wall)", (t) => {
+  const f = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4775] });
+  assert.deepEqual(f.tick(), [2969, 4779], "the tiles of 1762 t1087-1089, both on one tick");
+  assert.notEqual(f.sire.getRunningDirection().getId(), -1);
+  const wall = phase2(t, { sireAt: [2970, 4778], playerAt: [2970, 4770] });
+  assert.deepEqual([wall.tick(), wall.tick()], [[2970, 4777], [2970, 4777]]);
 });
 
 test("over the player it steps off, without attacking (2188 t5928-5930)", (t) => {
@@ -125,24 +156,24 @@ test("a player attacking it from under it holds it there (red X; 25 of 25 such t
 });
 
 test("a player 24 tiles from its alcove is let go until they are back (2126 t537-542)", (t) => {
-  const f = phase2(t, { sireAt: [2969, 4772], playerAt: [2971, 4771], attackIn: 1 });
+  const f = phase2(t, { sireAt: [2969, 4772], playerAt: [2971, 4771], attackIn: 1, tilesPerTick: 1 });
   f.tick([2971, 4767]);
   f.attacks.length = 0;
   f.fight.attackAt = 0;
   assert.deepEqual([f.tick(), f.tick(), f.tick([2969, 4782])], [[2969, 4772], [2969, 4772], [2969, 4772]]);
-  assert.equal(f.sire.getInteractingMobile(), null, "t539: it faces nobody");
+  assert.ok(f.sire.getInteractingMobile() === null, "t539: it faces nobody");
   assert.deepEqual(f.attacks, []);
   assert.deepEqual([f.tick(), f.tick()], [[2969, 4773], [2969, 4774]], "t542-543: after them again");
-  assert.equal(f.sire.getInteractingMobile(), f.player);
+  assert.ok(f.sire.getInteractingMobile() === f.player);
 });
 
 test("23 tiles from its alcove it still comes (2129 t1131-1133)", (t) => {
-  const f = phase2(t, { sireAt: [2970, 4777], playerAt: [2968, 4768] });
+  const f = phase2(t, { sireAt: [2970, 4777], playerAt: [2968, 4768], tilesPerTick: 1 });
   assert.deepEqual([f.tick(), f.tick(), f.tick()], [[2969, 4776], [2968, 4775], [2968, 4774]]);
 });
 
 test("a wall across its way stops it, the alcove's blocked floor doesn't (2129 t1126-1130)", (t) => {
-  const f = phase2(t, { sireAt: [2969, 4779], playerAt: [2970, 4772] });
+  const f = phase2(t, { sireAt: [2969, 4779], playerAt: [2970, 4772], tilesPerTick: 1 });
   assert.deepEqual(f.tick([2970, 4770]), [2970, 4778]);
   assert.deepEqual([f.tick(), f.tick(), f.tick()], [[2970, 4777], [2970, 4777], [2970, 4777]]);
 });
@@ -188,13 +219,13 @@ function walkable(from, to) {
 
 for (const [where, sireAt, playerAt, pullsOn] of [
   ["behind a wall", [2970, 4777], [2970, 4770], 3],
-  ["beside its alcove", [2967, 4781], [2959, 4780], 5],
+  ["beside its alcove", [2967, 4781], [2959, 4780], 3],
   ["out of its chase range", [2969, 4771], [2971, 4766], 3],
 ]) {
   test(`a player shooting it from ${where} is pulled in (Wiki: a safespotting player is teleported to it)`, (t) => {
     const f = phase2(t, { sireAt, playerAt, attackIn: 3, real: true });
     const { started, at } = pulled(f);
-    assert.equal(started, pullsOn, "its next attack is due on tick 3; beside the alcove it takes the steps it can first");
+    assert.equal(started, pullsOn, "the tick its next attack is due");
     assert.equal(Common.distanceToFootprint(new core.Location(...at, 0), f.sire), 1, "beside its body");
     assert.ok(walkable(at, playerAt), "on a tile they can walk back from");
   });
@@ -208,8 +239,21 @@ test("frozen out of reach it pulls the player who shoots it; one who doesn't is 
   assert.notEqual(pulled(f).started, null);
 });
 
+test("a burn's ticks don't pull a player who has stopped attacking", (t) => {
+  for (const playerAt of [[2971, 4766], [2971, 4767]]) {
+    const f = phase2(t, { sireAt: [2969, 4768], playerAt, attackIn: 1, real: true });
+    for (let i = 0; i < 12; i++) {
+      f.shoot(core.CombatFactory.RANGED_COMBAT, { statusDamage: true });
+      f.tick();
+      assert.equal(f.fight.pulling, false);
+    }
+    assert.ok(f.sire.getHitpoints() < f.sire.getMaxHitpoints(), "PRE: the burn hurt it");
+    assert.notEqual(pulled(f).started, null, "an arrow does");
+  }
+});
+
 test("with a step open it walks up before it pulls (1762 t1087-1089)", (t) => {
-  const f = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4776], attackIn: 1, real: true });
+  const f = phase2(t, { sireAt: [2967, 4781], playerAt: [2969, 4776], attackIn: 1, real: true, tilesPerTick: 1 });
   f.shoot();
   assert.deepEqual([f.tick(), f.fight.pulling], [[2968, 4780], false]);
   f.shoot();
@@ -231,12 +275,12 @@ for (const [what, sireY, style] of [["melee beside it", 4768, "MELEE_COMBAT"], [
     const f = phase2(t, { sireAt: [2969, sireY], playerAt: [2971, 4767], attackIn: 3, real: true });
     for (let i = 0; i < 5; i++) f.tick();
     assert.equal(f.fight.pulling, false, "PRE: let go, and left alone while they don't hit it");
-    assert.equal(f.sire.getInteractingMobile(), null);
+    assert.ok(f.sire.getInteractingMobile() === null);
     const { started, at } = pulled(f, core.CombatFactory[style]);
     assert.notEqual(started, null);
     assert.ok(at);
     for (let i = 0; i < 6; i++) f.tick();
     const lost = Common.distanceToFootprint(f.player.getLocation(), f.sire, f.lair.sireTile) > Common.data.phase2.chaseRange;
-    assert.equal(f.sire.getInteractingMobile(), lost ? null : f.player);
+    assert.ok(f.sire.getInteractingMobile() === (lost ? null : f.player));
   });
 }

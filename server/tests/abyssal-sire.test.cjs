@@ -132,7 +132,7 @@ function fightWith({ hitpoints = 425, phase = PHASE.AWAKE, playerAt = [2969, 477
     performAnimation(animation) { this.anims.push({ tick: fight.tick, id: animation.id }); },
     faced: [],
     setMobileInteraction(target) { this.faced.push({ tick: fight.tick, target }); },
-    getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
+    getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, setScriptedRun() {} }),
     holdFaceTile(tile) { this.faced.push(tile ? { tick: fight.tick, x: tile.getX(), y: tile.getY() } : { tick: fight.tick, held: null }); },
   };
   const sent = [];

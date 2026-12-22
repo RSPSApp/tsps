@@ -147,3 +147,26 @@ test('the heavy ballista needs both sessions, the light ballista neither', t => 
   a.p.setAttribute('quest.monkey_madness_ii.duke-sessions', 2);
   assert.equal(request(HEAVY_BALLISTA).allow, true);
 });
+
+test('account setup grants post-quest training only for supplied gear after quest completion', t => {
+  const { applySetup } = require('../plugins/accounts/setup/Setup.AccountSetup');
+  const { HEAVY_BALLISTA, LIGHT_BALLISTA } = core.ItemIdentifiers;
+  for (const section of ['inventory', 'equipment']) {
+    const { p, xp } = actor(t, { mm2: 0 });
+    const ranged = xp(core.Skill.RANGED);
+    const canWield = () => {
+      const event = { player: p, item: new core.Item(HEAVY_BALLISTA), allow: true };
+      PM.emitCustomEvent('quest:can-equip', event);
+      return event.allow;
+    };
+    const gear = { [section]: [HEAVY_BALLISTA] };
+    applySetup(p, { ...gear, postQuestEquipment: true }, core);
+    applySetup(p, { ...gear, quests: { 'Monkey Madness II': 'complete' } }, core);
+    assert.equal(canWield(), false, 'no training before the quest or without opt-in');
+    applySetup(p, { inventory: [LIGHT_BALLISTA], postQuestEquipment: true }, core);
+    assert.equal(canWield(), false, 'unrelated gear does not grant training');
+    applySetup(p, { ...gear, postQuestEquipment: true }, core);
+    assert.equal(canWield(), true, section);
+    assert.equal(xp(core.Skill.RANGED), ranged);
+  }
+});

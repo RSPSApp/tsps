@@ -190,17 +190,48 @@ test("free hand-ins come only with room, only when needed, and the spare spade i
   g.player.getInventory().setItem(0, new core.Item(I.FOSSIL_ISLAND_NOTE_BOOK, 1));
   await talk(g, 7769, new core.Location(3171, 3176));
   assert.ok(!options(g).some((text) => /lost my notebook/i.test(text)), JSON.stringify(options(g)));
+  // The Abyssal book is a replacement for a lost one: not offered to someone who has one (here banked).
+  const h2 = fixture(t);
+  h2.player.getBank(0).add(new core.Item(I.ABYSSAL_BOOK, 1));
+  await talk(h2, 2583, new core.Location(3171, 3176));
+  await choose(h2, "I need your help with something.");
+  assert.ok(!options(h2).some((text) => /another Abyssal book/i.test(text)), JSON.stringify(options(h2)));
 });
 
-test("the knight in the snow hands over his notes, with room for them", async (t) => {
+test("the knight in the snow hands over his notes once, with room, and is then in no condition to talk, also after a save and load", async (t) => {
   const I = core.ItemIdentifiers;
+  // No room: nothing given, and he is not marked as having given them.
   let f = fixture(t), inventory = f.player.getInventory();
-  let lines = await run(f, 5929, []);
-  assert.equal(inventory.getAmount(I.KNIGHTS_NOTES), 1, JSON.stringify(lines));
-  f = fixture(t); inventory = f.player.getInventory();
   inventory.setItem(0, new core.Item(I.COINS, 1)); fill(inventory);
   await run(f, 5929, []);
   assert.equal(inventory.getAmount(I.KNIGHTS_NOTES), 0, "no room, no notes");
+  assert.ok(f.player.getAttribute("dialogue-handouts:knights-notes-given") !== true);
+  // Room: one set of notes.
+  f = fixture(t); inventory = f.player.getInventory();
+  let lines = await run(f, 5929, []);
+  assert.equal(inventory.getAmount(I.KNIGHTS_NOTES), 1, JSON.stringify(lines));
+  // Talking again, with the notes gone: his own line, nothing given.
+  inventory.deleteNumber(I.KNIGHTS_NOTES, 1);
+  const said = [];
+  const sendMessage = f.player.sendMessage.bind(f.player);
+  t.mock.method(f.player, "sendMessage", (text) => { said.push(String(text)); return sendMessage(text); });
+  const sendString = f.player.getPacketSender().sendString.bind(f.player.getPacketSender());
+  t.mock.method(f.player.getPacketSender(), "sendString", (...args) => { said.push(...args.filter((a) => typeof a === "string")); return sendString(...args); });
+  lines = await talk(f, 5929, new core.Location(3171, 3176));
+  assert.ok([...lines, ...said].some((line) => /almost comatose/i.test(String(line))), JSON.stringify({ lines, said }));
+  assert.equal(inventory.getAmount(I.KNIGHTS_NOTES), 0, "no second set");
+  // The same after the player is saved and loaded.
+  const saved = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec)), codec.reviver.bind(codec));
+  const restored = fixture(t);
+  codec.hydratePlayerSave(saved).applyToPlayer(restored.player);
+  const saidAfter = [];
+  const sendAfter = restored.player.sendMessage.bind(restored.player);
+  t.mock.method(restored.player, "sendMessage", (text) => { saidAfter.push(String(text)); return sendAfter(text); });
+  const stringAfter = restored.player.getPacketSender().sendString.bind(restored.player.getPacketSender());
+  t.mock.method(restored.player.getPacketSender(), "sendString", (...args) => { saidAfter.push(...args.filter((a) => typeof a === "string")); return stringAfter(...args); });
+  lines = await talk(restored, 5929, new core.Location(3171, 3176));
+  assert.ok([...lines, ...saidAfter].some((line) => /almost comatose/i.test(String(line))), JSON.stringify({ lines, saidAfter }));
+  assert.equal(restored.player.getInventory().getAmount(I.KNIGHTS_NOTES), 0, "still no second set after loading");
 });
 
 test("Nelta and Cuali heal a hurt player by 2 plus a fifth of Hitpoints, and decline when unhurt", async (t) => {

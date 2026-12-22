@@ -123,7 +123,7 @@ const HEALS = new Map([
 ]);
 
 /** NPCs whose page is not their cache name, for `offer`. */
-const OFFER_PAGES = new Map([[7769, "Shop keeper (Fossil Island)"]]);
+const OFFER_PAGES = new Map([[7769, "Shop keeper (Fossil Island)"], [2583, "Dark Mage (Abyss)"]]);
 
 const MUSEUM = "Information clerk";
 const MUSEUM_HAS_REWARDS = "bU8ZZL";
@@ -142,6 +142,10 @@ const GNOME_WORM_MESSAGE = "cWfr94";
 const HUNTER_KIT_ATTRIBUTE = "dialogue-handouts:hunter-kit-received";
 const FRITZ_EXPLAINED_ATTRIBUTE = "dialogue-handouts:fritz-explained";
 const FRITZ = "Fritz the Glassblower";
+/** Sir Gerry's notes are given once; after that his own variant says he is in no condition to talk. */
+const KNIGHT_NOTES_ATTRIBUTE = "dialogue-handouts:knights-notes-given";
+const SIR_GERRY_NPC = 5929;
+const SIR_GERRY_AFTER = "standard-dialogue-trying-to-talk-to-the-knight-after-receiving-his-notes";
 
 const has = (key) => (player) => player.getInventory().contains(ids()[key]);
 const coinsAtLeast = (n) => (player) => coins(player) >= n;
@@ -347,7 +351,9 @@ const SCRIPTED = new Map([
     steps: { XHjd3R: { pay: 100, give: [["YIN_YANG_AMULET", 1]], box: ["YIN_YANG_AMULET"] } },
   }],
   // Abyss: another Abyssal book, free; the pouch lines are not built.
+  // The Wiki gives a replacement "if it is lost", so the option is offered only to someone with no book (carried, worn or banked).
   ["Dark Mage (Abyss)", {
+    offer: { "Can I have another Abyssal book?": (p) => !owns(p, "ABYSSAL_BOOK") },
     conditions: { jN6foC: fullBag, "1YGw3u": (p) => !fullBag(p) },
     steps: { lEu8nw: { give: [["ABYSSAL_BOOK", 1]] } },
   }],
@@ -362,12 +368,14 @@ const SCRIPTED = new Map([
     conditions: { HSK_HJ: fullBag, "-8goby": (p) => !fullBag(p) },
     steps: { s1ZaI4: { give: [["FOSSIL_ISLAND_NOTE_BOOK", 1]] } },
   }],
-  // The knight in the snow hands over his notes (rsprox 234/03279: Knight's notes 11842 as the box opens).
+  // The knight in the snow hands over his notes once (rsprox 234/03279: Knight's notes 11842 as the box opens); a
+  // second talk plays his "almost comatose" variant. The Wiki has no way to get lost notes back (Sir Gerry, Knight's
+  // notes), and Sir Tiffy's delivery gives no reward, so nobody is held up by it.
   ["Knight (Sir Gerry)", {
     conditions: { P5ToAz: (p) => !hasQuest(p, "Recruitment Drive"), Uzyr_O: (p) => hasQuest(p, "Recruitment Drive") },
     steps: {
-      LcyhqX: { give: [["KNIGHTS_NOTES", 1]], box: ["KNIGHTS_NOTES"] },
-      fPeKct: { give: [["KNIGHTS_NOTES", 1]], box: ["KNIGHTS_NOTES"] },
+      LcyhqX: { give: [["KNIGHTS_NOTES", 1]], box: ["KNIGHTS_NOTES"], set: KNIGHT_NOTES_ATTRIBUTE, once: true },
+      fPeKct: { give: [["KNIGHTS_NOTES", 1]], box: ["KNIGHTS_NOTES"], set: KNIGHT_NOTES_ATTRIBUTE, once: true },
     },
   }],
   // Varlamore healers: the heal itself is in HEALS; these answer whether the player needs one.
@@ -595,6 +603,8 @@ module.exports = {
     pluginApi = api;
     api.persistAttribute(HUNTER_KIT_ATTRIBUTE, false);
     api.persistAttribute(FRITZ_EXPLAINED_ATTRIBUTE, false);
+    api.persistAttribute(KNIGHT_NOTES_ATTRIBUTE, false);
+    api.onNpcDialogueVariant((event) => (event.npcId === SIR_GERRY_NPC && event.player?.getAttribute(KNIGHT_NOTES_ATTRIBUTE) === true ? SIR_GERRY_AFTER : null));
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:action", onAction);
     api.onCustomEvent("npc-dialogue:menu", onMenu);

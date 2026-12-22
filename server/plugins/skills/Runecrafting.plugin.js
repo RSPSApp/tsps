@@ -420,7 +420,7 @@ function ouraniaWeights(level) {
 }
 
 function rollOuraniaRune(weights) {
-  let roll = Math.floor(Math.random() * OURANIA_DATA.rolls);
+  let roll = Math.floor(Math.random() * weights.reduce((sum, weight) => sum + weight, 0));
   for (let index = 0; index < weights.length; index++) {
     roll -= weights[index];
     if (roll < 0) return OURANIA_RUNES[index];
@@ -446,7 +446,10 @@ function craftOurania(player) {
     return;
   }
 
-  const weights = ouraniaWeights(player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING));
+  // Content may reweight the roll ("runecrafting:ourania-weights"; `runes` names each weight's rune).
+  const request = { player, runes: OURANIA_RUNES.map((rune) => rune.rune), weights: [...ouraniaWeights(player.getSkillManager().getCurrentLevel(Skill.RUNECRAFTING))] };
+  pluginApi.emitCustomEvent("runecrafting:ourania-weights", request);
+  const { weights } = request;
   const diary = ardougneMediumComplete(player);
   // Roll and simulate the whole batch before spending essence, including diary bonus runes.
   const preview = new pluginApi.core.Inventory(player).setItems(inventory.getCopiedItems());

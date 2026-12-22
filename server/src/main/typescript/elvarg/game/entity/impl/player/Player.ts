@@ -170,6 +170,8 @@ export class Player extends Mobile {
     private loggingOut = false;
     /** Out of the world, with the last save made (`saveLast`). */
     private leftWorld = false;
+    /** World.removeNow is taking them out of the world. */
+    private removingNow = false;
     // Trading
     private trading = new Trading(this);
     // Owned boats and where they are
@@ -600,6 +602,7 @@ export class Player extends Mobile {
         if (this.rewardHoldCycle >= 0) this.heldByRewards();
         // Client input first: packets received since the last turn act now, on the tick.
         timed("client_input", () => this.getSession()?.processPackets());
+        if (this.leftWorld) return;
         // The tick count, every tick, as live sends it (varp map_clock): the client's timers
         // (buff bar cooldowns, script4678 and script5940) count against it.
         // Client-only packets: a bot an administrator drives has their client, so it gets them as a player does.
@@ -962,7 +965,16 @@ export class Player extends Mobile {
      * a kill's rewards still hold in the world is not leaving yet.
      */
     public isLeavingWorld(): boolean {
-        return this.loggingOut || (World.getRemovePlayerQueue().includes(this) && World.canRemoveNow(this));
+        return this.loggingOut || this.removingNow || (World.getRemovePlayerQueue().includes(this) && World.canRemoveNow(this));
+    }
+
+    public setRemovingNow(): void {
+        this.removingNow = true;
+    }
+
+    /** Whether World.removeNow is taking them out: what a window has no room for is always kept, never put on the floor. */
+    public isRemovingNow(): boolean {
+        return this.removingNow;
     }
 
     /** Whether this player's connection is gone, or they asked to leave: they are out of the world now or once nothing holds them. */

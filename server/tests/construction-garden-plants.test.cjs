@@ -106,6 +106,14 @@ test("a menagerie habitat takes the water but gives no Farming experience (Wiki)
   assert.equal(xp(player, core.Skill.FARMING), farming);
 });
 
+// Recordings 2791 (ticks 1948, 6750) and 2792 (tick 42), rev 229: human_poh_build_floor and synth 938, no watering.
+test("a menagerie habitat is hammered in, not watered", () => {
+  for (const key of ["GRASSLAND_HABITAT", "FOREST_HABITAT", "DESERT_HABITAT"]) {
+    const { player } = builder("Watering can(8)");
+    assert.equal(GardenPlants.animate(player, Data.BUILDABLE_BY_KEY.get(key)), false, key);
+  }
+});
+
 test("Gricoller's can waters plants until it runs dry", () => {
   const plant = Data.BUILDABLE_BY_KEY.get("PLANT");
   const { player, inventory } = builder("Gricoller's can");

@@ -280,11 +280,15 @@ assumption.
   - **Light box** (`light_puzzle_box`, Wiki "Light box"): interface `light_puzzle` draws 25 lights
     from varp `trail_lights`, a set bit unlit (cs2 1339), so 0 is solved. Switches A-H are buttons
     1-8.
-    - Neither the cache nor the Wiki gives which lights a switch toggles. Live captures do: nine
-      boxes in three rsprox.net recordings (rev 227) each had their own masks, a switch averaging
-      8.7 of the 25 lights. So each box gets 8 random masks (35% of the lights each) and starts a
-      few presses from solved, which keeps it solvable.
-    - The box keeps its masks and lights; all lit marks it solved. Its NPC then gives the next clue,
+    - Neither the cache nor the Wiki gives which lights a switch toggles. Live captures do: 16
+      boxes in six rsprox.net recordings (rev 227) each had their own masks, a switch averaging
+      8.2 of the 25 lights. So each box gets 8 random masks (33% of the lights each).
+    - Its first opening starts all lit and presses 100 random switches, as all 16 did
+      (`227/00091` tick 23398), so it always takes an even number of presses (2 to 8 in the
+      recordings). Live sends the lights after each press, all before the interface opens; ours
+      sends the last ones. Ours: a deal that ends all lit is pressed 100 times more.
+    - The box keeps its masks and lights, also when it is closed and opened again (`227/910573`
+      tick 2140); all lit marks it solved. Its NPC then gives the next clue,
       as for a solved puzzle box.
 - **Box messages** (live captures, rsprox.net):
   - **Master hand-over:** "Wingstone hands you a light puzzle box." or "Immenizz hands you a
@@ -700,7 +704,8 @@ PR #890 review verification independently decoded RSProx recordings
 - `tests/treasure-trails-master.test.cjs` covers every master row. It checks:
   - the one-item meta trail (6-8 steps) and exactly the rows not rolled yet;
   - both box kinds, each master image's 24 pieces and its own box;
-  - light boxes over 200 seeded boards: always solvable, presses toggling their masks, varp
+  - light boxes over 200 seeded boards: dealt by 100 presses, always solvable by an even number,
+    never dealt solved, a saved box kept as it is, presses toggling their masks, varp
     `trail_lights` sent, refused unsolved, the next clue once lit;
   - the three wizards (no dig until all are dead) and the Brassican Mage;
   - the double agent then Uri on every emote;

@@ -62,7 +62,7 @@ function applySaved(house) {
     let plain = furniture.displayObjectId;
     if (furniture.buildableKey === "MARBLE_PORTAL_FRAME") {
       if (leagueLooks.has(plain)) continue;
-      furniture.ornamentPlain = plain;
+      if (plain != null) furniture.ornamentPlain = plain;
     }
     const look = kit.look(plain);
     if (look != null) furniture.displayObjectId = look;

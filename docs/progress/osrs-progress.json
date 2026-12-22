@@ -57532,7 +57532,8 @@
             "2026-12-22: Guide prices is closed before the raid takes its own items back, so the items in it are handled with the rest. The player's own that don't fit lie outside within reach, after a logout too. Verified by server/tests/activity-items-open-window.test.cjs. Task statuses unchanged.",
             "2026-12-22: a trade open when a raider leaves or the raid ends is declined after the raid's items on offer drop inside; the players' own offers come back to them. Verified by server/tests/activity-items-open-trade.test.cjs. Task statuses unchanged.",
             "2026-12-22: Seven lines about the raider's own action are spam, not game messages: the axe swing at saplings and at the Muttadiles' tree, the tree's cuts, the swing at the scavengers' rocks, hatched grubs, dousing a flame and passing the Great Olm's barrier (rsprox 820, 843, 3282, 3285, 3389; Grid Master worlds, docs/chambers-of-xeric.md). Verified by server/tests/cox-spam-lines.test.cjs. Task statuses unchanged.",
-            "2026-12-22: Douse on the Great Olm's flames works: the click and a water or ice spell cast on one douse it instead of starting a fight, and with nothing to douse with the player is told so (rsprox 234/00820, 227/910501; docs/chambers-of-xeric.md). Verified by server/tests/npc-combat-options-native.test.cjs. Task statuses unchanged."
+            "2026-12-22: Douse on the Great Olm's flames works: the click and a water or ice spell cast on one douse it instead of starting a fight, and with nothing to douse with the player is told so (rsprox 234/00820, 227/910501; docs/chambers-of-xeric.md). Verified by server/tests/npc-combat-options-native.test.cjs. Task statuses unchanged.",
+            "2026-12-22: Douse on the Great Olm's flame plays its spell's cast sound to the raider and its impact sound at the flame, beside the hiss (rsprox.net 820, 3282, 3285, 3389; Grid Master worlds, docs/chambers-of-xeric.md). Water Surge has Water Wave's sounds there (rsprox 239/930012, a normal world). Verified by server/tests/cox-douse-sounds.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -60320,6 +60321,7 @@
             "2026-12-22: the Raging Echoes death and Astral Contact scrolls unlock their animation overrides in the same picker.",
             "Wilderness PvP death: Trailblazer Reloaded loses nothing; Trailblazer League (II) treats it as PvM, grave at the respawn point (Wiki Areas/Wilderness, Leagues IV FAQs).",
             "Guardian uses Trailblazer Reloaded's numbers on League IV: every 5 ticks, hits 6-15 (Wiki Relics).",
+            "Brawler's Resolve blocks disease, icy breath and bleeds; Undying Retribution cleanses disease (Wiki relic pages).",
             "2026-12-22 (pr/l4-trickster): Trickster forces Thieving rolls (locks, doors and their traps, chests, safes, searches, blackjack, Pyramid Plunder; not the Rogues' Den maze safes or quest rolls) through thieving:roll (Wiki Trickster)."
           ],
           "taskDetails": [
@@ -72522,6 +72524,7 @@
             "server/plugins/items/skillcapes/Common.SkillCapes.js",
             "server/plugins/items/skillcapes/MacIsland.SkillCapes.js",
             "server/plugins/items/skillcapes/MaxCape.SkillCapes.js",
+            "server/plugins/items/skillcapes/MetalAttraction.SkillCapes.js",
             "server/plugins/items/skillcapes/Options.SkillCapes.js",
             "server/plugins/items/skillcapes/Passive.SkillCapes.js",
             "server/plugins/items/skillcapes/Perks.SkillCapes.js",
@@ -72530,7 +72533,10 @@
             "server/plugins/items/skillcapes/Trimming.SkillCapes.js",
             "server/plugins/items/skillcapes/WornVariants.SkillCapes.js",
             "server/plugins/items/data/skillcapes.json",
-            "docs/skillcapes.md"
+            "docs/skillcapes.md",
+            "server/plugins/items/AvasAccumulator.plugin.js",
+            "server/tests/avas-devices-gathering.test.cjs",
+            "docs/avas-devices.md"
           ],
           "devNotes": [
             "Skillcape.ts holds each cape's item ids, emote animation, graphic and delay (attack/strength/.../quest point/max).",
@@ -72548,7 +72554,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4265 Skillcapes: Master Crafter sells the cape and hood. #3871 Skillcapes: the cape search and stamina refusals as recorded. #3856 Skillcapes: the Fletching cape's Search gives the roped grapple with the recorded lines. 12 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: the max cape's spellbook limit box and its Teleports needing every 99 (https://github.com/RSPSApp/tsps/pull/4601); Captain Harlan sells the Defence cape and hood again (https://github.com/RSPSApp/tsps/pull/5722); clicks during a skillcape emote are ignored silently (https://github.com/RSPSApp/tsps/pull/5105); the mythical max cape teleports to the Myths' Guild (https://github.com/RSPSApp/tsps/pull/6442); spotted and spottier capes have their negative worn weight (https://github.com/RSPSApp/tsps/pull/4762). Verified by server/tests/emote-unlocks.test.cjs and server/tests/mythical-cape.test.cjs; docs/skillcapes.md. Existing task statuses are unchanged.",
             "2026-12-21, issue https://github.com/RSPSApp/tsps/issues/7855: ancient fabric turns an imbued god cape (or its Deadman version) into the imbued ancient cape, and an imbued god max cape with its hood into the imbued ancient pair; the imbued ancient cape also combines with a max cape and hood. Verified by server/tests/pete-kayers-challenges.test.cjs and docs/pete-kayers-challenges.md. The fabric comes from Pete Kayer's Challenges, which are not built yet. Task statuses are unchanged.",
-            "2026-12-22, branch fix/unanswered-dialogue-conditions: Wizard Sinina offers and gives a free Magic hood only to a player who owns the cape; before, anyone could collect them. A skill master's narrated hood shows as an item box and arrives when it is continued (rsprox 232/03129, 232/03131). Verified by server/tests/dialogue-offers.test.cjs. Statuses unchanged."
+            "2026-12-22, branch fix/unanswered-dialogue-conditions: Wizard Sinina offers and gives a free Magic hood only to a player who owns the cape; before, anyone could collect them. A skill master's narrated hood shows as an item box and arrives when it is continued (rsprox 232/03129, 232/03131). Verified by server/tests/dialogue-offers.test.cjs. Statuses unchanged.",
+            "2026-12-22, branch feat/avas-devices-gather-783, https://github.com/RSPSApp/tsps/issues/783: a worn Ava's attractor, accumulator or assembler (locked, Masori and max cape forms too) finds an iron, steel or mithril item every 350 ticks once the player is three tiles from the last find; it is worn if it can be, else carried, else dropped, or swallowed with a burp in the four places the Wiki lists; a metal torso stops it. A turn waits for an open window or conversation to close. A find on the ground stays its finder's for 200 ticks, and one that goes there or into the inventory plays the magnet's sound. Commune, worn or carried, turns it off and on, sharing the Ranging and max capes' setting. Those capes now keep the same turns, play the sound, and their Commune shows the recorded box after Yes. The accumulator's turns, placement, ground stack, sound and Commune are recorded (rsprox 243/923070, 241/911521 and others), as are the max cape's turns, sound and Commune (3139, 3329); the tables, burp and interference are the Wiki's. Not verified: no recording shows an attractor, an assembler or a Ranging cape finding an item, or its Commune. Verified by server/tests/avas-devices-gathering.test.cjs; docs/avas-devices.md. Statuses unchanged."
           ],
           "taskDetails": [
             {

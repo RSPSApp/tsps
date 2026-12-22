@@ -211,3 +211,50 @@ function login(t, save, raid) {
   h.ticks(f, 4);
   return f;
 }
+
+/** `b` offers the whip to `a` for the sword, both packs filled behind the trade. */
+function fullTrade(a, b) {
+  give(a, [[SWORD, 1]]);
+  give(b, [[WHIP, 1]]);
+  trade(a, b, [[SWORD, 1]]);
+  const inventory = b.player.getInventory();
+  b.player.getTrading().handleItem(WHIP, 1, inventory.getSlotForItemId(WHIP), inventory, b.player.getTrading().getContainer());
+  for (const f of [a, b]) fill(f);
+}
+
+/** The whip, once, on the ground in reach of the partner and in no instance. */
+function whipAtFeet(b) {
+  assert.equal(b.player.getInventory().getAmount(WHIP), 0);
+  const lying = h.core.ItemOnGroundManager.ownedBy(b.player.getUsername());
+  assert.deepEqual(lying.map((g) => g.getItem().getId()), [WHIP]);
+  assert.ok(!lying[0].getPrivateArea());
+  assert.ok(lying[0].getPosition().getDistance(b.player.getLocation()) <= 3);
+}
+
+for (const [name, raid] of Object.entries(RAIDS)) {
+  test(`${name}, a failed raid and a partner outside it: their offer stays with them`, (t) => {
+    const { members: [a], fail } = raid.start(t, 1);
+    a.player.getInventory().resetItems();
+    const b = actor(t, [3165, 3487, 0]);
+    fullTrade(a, b);
+    fail();
+    h.ticks(b, 2);
+    whipAtFeet(b);
+  });
+}
+
+test("Theatre of Blood, a failed raid and a partner who is not among the dead: their offer lies outside with them", (t) => {
+  const Raid = require("../plugins/minigames/tob/RaidState.TheatreOfBlood");
+  const { members: [a, b] } = RAIDS["Theatre of Blood"].start(t, 2);
+  for (const f of [a, b]) f.player.getInventory().resetItems();
+  b.player.moveTo(a.player.getLocation().clone());
+  h.ticks(a, 1);
+  fullTrade(a, b);
+  const theatre = Raid.raidOf(a.player);
+  theatre.member(a.player).jailed = true;
+  theatre.fail();
+  h.ticks(a, 8);
+  h.ticks(b, 8);
+  whipAtFeet(b);
+  assert.equal(places(a, RAIDS["Theatre of Blood"].chest()).chest[SWORD], 1);
+});

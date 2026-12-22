@@ -28,12 +28,15 @@ function removeTemporaryItems(api, { player, discard, keepOpen }) {
 
 /**
  * "price-checker:close" { player, overflowAt?, everyone? }: declined, both offers going back. What the player has no room
- * for goes on the ground at `overflowAt`; the partner's too when the activity ends for `everyone`, else at their feet.
+ * for goes on the ground at `overflowAt`; the partner's too when the activity ends for `everyone` and they are in the
+ * same instance of it, else at their feet.
  */
 function closeIfOpen(api, { player, overflowAt, everyone }) {
   if (!isOpen(api, player)) return;
   const trading = player.getTrading();
-  const owners = overflowAt ? [player, ...(everyone ? [trading.getInteract()] : [])] : [];
+  const partner = trading.getInteract();
+  const leaving = everyone && partner && partner.getPrivateArea() === player.getPrivateArea();
+  const owners = overflowAt ? [player, ...(leaving ? [partner] : [])] : [];
   const dropped = owners.filter((owner) => giveBack(owner, owner.getTrading().getContainer(), overflowAt));
   trading.closeTrade();
   for (const owner of dropped) owner.sendMessage("Your inventory is full, so some of your offered items were dropped on the floor.");

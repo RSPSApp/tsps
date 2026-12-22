@@ -32,7 +32,8 @@ function storeAfterWipe(player, { free = false } = {}) {
   // The Theatre's own items stay behind, as with anyone else leaving.
   Shared.removeDawnbringer(player, { overflowAt: Shared.loc(Shared.OUTSIDE) });
   Shared.removeBandages(player);
-  Shared.api().emitCustomEvent("price-checker:close", { player });
+  // A partner who is not among the dead leaves with everyone: what they have no room for lies outside too.
+  Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: Shared.loc(Shared.OUTSIDE), everyone: true });
   const lost = besideInventory(player);
   setBesideInventory(player, []);
   for (const container of [player.getInventory(), player.getEquipment()]) {

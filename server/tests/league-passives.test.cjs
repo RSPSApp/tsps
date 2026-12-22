@@ -835,11 +835,11 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
     }
     assert.equal(roll(main).itemId, id(part), `${source}: a main character keeps the part`);
   }
-  // An ordinary hydra's tail is finished in Demonic Pacts only; the Alchemical Hydra's in both.
+  // Raging Echoes finishes the hydra tail from the Alchemical Hydra only; Demonic Pacts from ordinary hydras too.
   const tail = (league, name) => ask("npc-drops:roll", { player: players[league], npc: npcNamed(name), drops: [{ itemId: id("hydra_tail"), amount: 1 }] }).drops[0].itemId;
-  assert.equal(tail(5, "Alchemical Hydra"), id("bonecrusher_necklace"));
-  assert.equal(tail(5, "Hydra"), id("hydra_tail"));
+  assert.equal(tail(6, "Alchemical Hydra"), id("bonecrusher_necklace"));
   assert.equal(tail(6, "Hydra"), id("bonecrusher_necklace"));
+  assert.equal(tail(5, "Hydra"), id("hydra_tail"));
   assert.deepEqual(ask("npc-drops:roll", { player: players[6], drops: [{ itemId: core.ItemIdentifiers.COINS, amount: 500 }] }).drops[0], { itemId: core.ItemIdentifiers.COINS, amount: 500 }, "other loot is untouched");
 });
 

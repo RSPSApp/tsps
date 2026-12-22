@@ -192,4 +192,4 @@ Sourced (Wiki Deadman Mode#Charms, #Global loot table, #Deadman's chest, #Drop r
 
 ## Nimbleness: shortcuts (`deadman/Shortcuts.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). With the charm held, a shortcut skips its Agility level only; items, quests and other skills still apply (Wiki: Nimbleness charm). Agility asks `agility:waive-level`.
+Iteration: permanent Deadman (world 345). With the charm held, a shortcut skips its Agility level only; items, quests and other skills still apply (Wiki: Nimbleness charm). Agility asks `agility:waive-level`. Course entrances are not shortcuts. Where a shortcut can fail, the chance still follows the character's own level (the Wiki says nothing on it).

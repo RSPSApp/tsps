@@ -735,7 +735,7 @@ function unmet(player, requirement, levelMessage, waiveAgility = false) {
 function usable(player, obstacle, level) {
   // Content may waive the Agility level of a shortcut ("agility:waive-level", a Deadman charm); items, quests and
   // other skills still apply.
-  const waiver = { player, obstacle, level, shortcut: !obstacle.course, waived: false };
+  const waiver = { player, obstacle, level, shortcut: !obstacle.course && obstacle.shortcut !== false, waived: false };
   pluginApi.emitCustomEvent("agility:waive-level", waiver);
   const waived = waiver.shortcut && waiver.waived === true;
   if (!obstacle.requires) {

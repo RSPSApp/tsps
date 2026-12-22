@@ -251,14 +251,27 @@ function rollRaidLoot(raid) {
       uniqueId = unique.id;
     }
   }
+  // "raid:team-uniques" { player, raid, hardMode, raidLevel, team }: content may give every raider a unique of their own (the leagues' 500+).
+  const request = { player: uniqueWinner, raid: "toa", raidLevel, team: false };
+  if (uniqueWinner) Shared.api()?.emitCustomEvent?.("raid:team-uniques", request);
+  raid.teamUniques = request.team;
+  const uniques = new Map(uniqueWinner ? [[uniqueWinner, uniqueId]] : []);
+  if (request.team) {
+    for (const player of players) {
+      if (player === uniqueWinner) continue;
+      const drops = [{ id: weightedPick(uniqueTable(I, raidLevel), (entry) => entry.weight).id, amount: 1 }];
+      Shared.api().emitCustomEvent("drops:rolled", { player, source: CHANCE_SOURCE, drops });
+      uniques.set(player, drops[0].id);
+    }
+  }
   const petChance = petChancePercent(present, raidLevel);
   const petWinner = forced?.pet ? forced.player
     : Math.random() * 100 < petChance ? weightedPick(players, (player) => Math.max(0, pointsOf(player))) : null;
   for (const player of players) {
     // Wiki: the unique waits in Osmumten's sarcophagus, and its finder's chest has no common
     // rolls (its tertiaries still come).
-    if (player === uniqueWinner) player.setAttribute(ATTR_SARCOPHAGUS, uniqueId);
-    const loot = rollPlayer(raid, player, player === uniqueWinner);
+    if (uniques.has(player)) player.setAttribute(ATTR_SARCOPHAGUS, uniques.get(player));
+    const loot = rollPlayer(raid, player, uniques.has(player));
     const capped = loot.slice(0, player === petWinner ? LOOT_SLOTS - 1 : LOOT_SLOTS);
     if (player === petWinner) capped.push({ id: I.TUMEKENS_GUARDIAN, amount: 1 });
     setLoot(player, capped);

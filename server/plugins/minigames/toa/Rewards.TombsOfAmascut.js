@@ -134,6 +134,15 @@ class RewardRoom extends Raid.Room {
       if (unique === -1) return;
       this.animateLoc(LOOT_LOC.id, LOOT_LOC, lootSpin(unique));
       announceUnique(raid, player, unique);
+      // Team uniques: the others' wait in the same sarcophagus and are revealed with the finder's.
+      if (raid.teamUniques) {
+        for (const member of raid.players) {
+          const theirs = member === player ? -1 : Rewards.unsealUnique(member);
+          if (theirs === -1) continue;
+          announceUnique(raid, member, theirs);
+          sendChests(member);
+        }
+      }
       raid.sarcophagusRevealed = true;
       sendChests(player);
     });

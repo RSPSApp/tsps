@@ -211,6 +211,16 @@ function zulrahDamageCap(request) {
   if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
 }
 
+/**
+ * `raid:team-uniques` { player, raid, hardMode, raidLevel, team }: in Raging Echoes and Demonic Pacts a unique
+ * in the Theatre of Blood's Hard Mode, or in a Tombs of Amascut raid at 500+, gives every raider one.
+ */
+function teamUniques(request) {
+  const rules = passive(request.player, "teamUniques");
+  if (!rules) return;
+  if (request.raid === "tob" ? request.hardMode : request.raidLevel >= rules.toaRaidLevel) request.team = true;
+}
+
 /** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
 function wildernessBossGate(request) {
   if (passive(request.player, "wildernessBossesOpen")) request.open = true;
@@ -251,6 +261,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("raid:team-uniques", teamUniques);
   api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 

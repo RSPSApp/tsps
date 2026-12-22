@@ -1619,6 +1619,12 @@ runtime has no per-step save to carry across scrolls); the crystal of memories's
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
 
+In Raging Echoes and Demonic Pacts a unique in the Theatre of Blood's Hard Mode, or in a Tombs of
+Amascut raid at level 500 or more, gives every raider a unique of their own (`teamUniques`, event
+`raid:team-uniques`; [Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Changes_from_Trailblazer_Reloaded_League);
+rsprox 227/01852 ticks 9421-9439: five raiders, five uniques). The Tombs' sarcophagus reveals them
+together (ours).
+
 ## Combat masteries (Raging Echoes)
 
 `CombatMasteries.LeagueMode.js`, data `plugins/modes/data/league-combat-masteries.json`

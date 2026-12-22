@@ -1666,13 +1666,14 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     if (asked && stageOf(player) === STAGE_EXILED_BRIEFED) setStage(player, STAGE_COMPONENTS);
   }
 
-  /** Not carried, worn, banked, in the player's grave or with Death: the Seal of Passage has to be replaced. */
+  /**
+   * Not carried, worn, in a bank tab, in the player's grave, with Death or kept by an item retrieval service: the Seal of
+   * Passage has to be replaced. Lunar Diplomacy answers, so the longhall and the woods agree ("seal-of-passage:owned").
+   */
   function sealLost(player) {
-    const seal = ItemIdentifiers.SEAL_OF_PASSAGE;
-    if (hasItemAnywhere(player, seal) || player.getEquipment().contains(seal)) return false;
-    const kept = { player, grave: null, office: null };
-    api.emitCustomEvent("gravestones:state", kept);
-    return ![...(kept.grave?.items ?? []), ...(kept.office ?? [])].some((item) => item?.id === seal);
+    const question = { player, owned: true };
+    api.emitCustomEvent("seal-of-passage:owned", question);
+    return question.owned === false;
   }
 
   /**

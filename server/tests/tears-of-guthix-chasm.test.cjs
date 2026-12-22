@@ -200,11 +200,25 @@ test("a walk click on the way drops the lantern's use", (t) => {
   assert.deepEqual(s.messages, []);
 });
 
-test("Attract answers from the same distances as the lantern", (t) => {
-  const s = lanternScene(t, "togfar3", [3236, 9524], [3227, 9522]);
+// Attract keeps its own approach of 8 tiles: it is taken where the lantern's use would be refused.
+// The player of 3308 has finished the quest and is answered with a menu; Attract works only during the quest here,
+// so the distances are replayed at that stage.
+test("Attract on a creature 9 tiles away that comes to 8 is taken (rsprox.net 3308 t435)", (t) => {
+  const s = lanternScene(t, "togattractnine", [3221, 9528], [3224, 9518]);
+  s.tick([3224, 9519], s.attract);
+  s.tick([3224, 9520]);
+  assert.deepEqual(s.messages, [ATTRACT_LINE]);
+});
+
+test("Attract on a creature 10 tiles away runs one tile and is taken a tick later at 8 (227/910330 t18642)", (t) => {
+  // The review of #9433 gives the player's tiles and the distances; the creature's column is ours.
+  const s = lanternScene(t, "togattractten", [3226, 9529], [3228, 9519]);
   s.tick(null, s.attract);
-  assert.deepEqual(s.messages, [TOO_FAR_LINE]);
-  assert.deepEqual(s.where(), [3236, 9524]);
+  assert.deepEqual(s.where(), [3227, 9528], "the recorded tile");
+  assert.deepEqual(s.messages, []);
+  s.tick([3228, 9520]);
+  assert.deepEqual(s.messages, [ATTRACT_LINE]);
+  assert.deepEqual(s.where(), [3227, 9528]);
 });
 
 test("the Attract option works from the ledge and a creature outside the chasm is left alone", (t) => {
@@ -214,7 +228,7 @@ test("the Attract option works from the ledge and a creature outside the chasm i
 
   const route = npcEvent(p, npc, { clickType: 1 });
   PM.emitNpcRoute(route);
-  assert.equal(route.range, 10, "an Attract click routes to the creature too");
+  assert.equal(route.range, 8, "an Attract click routes to the creature too");
   assert.equal(route.ignoreProjectileClip, true);
 
   assert.equal(PM.emitNpcInteraction(npcEvent(p, npc)), true);

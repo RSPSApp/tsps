@@ -98,7 +98,7 @@ test("the lantern opens the menu at once and Attract a tick later, from both led
     const npc = creature(...drift);
     const route = event(p, npc);
     PM.emitNpcRoute(route);
-    assert.equal(route.range, 10, `${name}: the ledge reaches it`);
+    assert.equal(route.range, 8, `${name}: the ledge reaches it`);
     assert.equal(route.ignoreProjectileClip, true);
     assert.equal(useLantern(p, npc), true);
     assert.deepEqual(menu(p), MENU, `${name}: on the lantern's tick`);

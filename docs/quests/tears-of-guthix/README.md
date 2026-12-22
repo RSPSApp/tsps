@@ -25,8 +25,8 @@ Newest first. One line each, linked to its issue or PR when there is one.
   the camera pan, the drifting multinpc light creatures, the approach and lockstep carry, the
   timed mining, the chisel animation and sound, the rock climbs and the scroll's bowl. See below.
 - **fixed** Juna wakes and sleeps, from the rsprox.com recordings below.
-- **fixed** A light creature more than 8 tiles away is "too far away to see you clearly"; from farther
-  off the player first walks until within 10 tiles. See The crossing's reach below.
+- **fixed** The lantern used on a light creature more than 8 tiles away is refused: it is "too far away to
+  see you clearly". From farther off the player first walks until within 10 tiles. See The crossing's reach below.
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
   attracting a creature that is already carrying someone, and Attract after this quest but before
   While Guthix Sleeps opens the way down. Ours for each is in `TearsOfGuthix.Quest.js`.
@@ -95,7 +95,8 @@ the other five send none, so ours stays without it.
 
 ### The crossing's reach
 
-Tiles are counted from the player to where the creature stands after its step of that tick. From rsprox.com
+These are uses of the lantern on a creature; Attract is below. Tiles are counted from the player to where the
+creature stands after its step of that tick. From rsprox.com
 [`100229f7`](https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=450&to=470), [`97d9f5be`](https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=562&to=585) and [`117ff6dd`](https://rsprox.com/recordings/117ff6dde52a4f38976fa5920a44c288/?from=16026&to=16050) (all rev 243, normal worlds) and rsprox.net 1698 (world 367):
 
 | Click | Player | Tiles | Answer |
@@ -116,8 +117,18 @@ creature and 3227,9527 has, and every other click above ends with one, so live p
 tiles and in sight. Here sight is not asked for: the creature comes at once. Asking for it needs a change to
 the shared item-on-NPC approach.
 
-Attract follows the same distances here (ours: the quest treats it as the lantern's use; no public recording of
-a refused Attract was found).
+Attract does not follow the lantern's distances. Two recordings show it taken where the lantern would be refused
+(the second as read by the maintainers' reviewer on #9433):
+
+| Click | Player | Tiles | Answer |
+| --- | --- | --- | --- |
+| rsprox.net 3308 t435 (rev 234, Grid Master) | 3221,9528, no step | 10 as clicked, 9 that tick, 8 the next | taken at t436, with a menu |
+| 227/910330 t18642 (Leagues V) | runs 3226,9529 to 3227,9528 | 10 as clicked, 8 the next tick | taken the next tick |
+
+Here Attract walks until within 8 tiles and is then taken, which accepts both. The player of 3308 has finished the
+quest (varbit 451 is 2), and the menu ("Travel across the chasm.", "Travel into the chasm.") is not built. In the first the player also takes a
+step here, to 3221,9527, and is answered on the click's tick. No recording shows a refused Attract, so its own limit
+is only known to be 8 or more.
 
 ### The shelf and the rocks
 

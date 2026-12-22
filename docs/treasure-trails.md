@@ -385,8 +385,12 @@ assumption.
   - **A master clue used on him:** "Sorry [player name]. That scroll is for you, not me." (or his
     Sherlock joke).
 - **Master Sherlock:**
-  - **The task:** the master clue reads the task. It counts when done with the clue held, and
-    Sherlock then gives the next clue.
+  - **The task:** the master clue reads "Show this to Sherlock." until he has been spoken to, then
+    the task, struck through once done. It counts only after he has set it, when done with the clue
+    held, and he then gives the next clue ("You've been given a new clue!") or the casket. Before it
+    is done he says "Come back to me when you've completed your challenge." (rsprox 1034 ticks
+    1404-1901, 1035 ticks 363-381 and 486-554). Ours: a talk before continuing past his first line
+    repeats that line (no public recording shows this).
   - **Supported tasks:** 19 of the 27 are detected by the same JSON. The data gains several worn
     slots (prospector, angler, lumberjack, graceful by name for its recolours) and areas (the Slayer
     Tower demons, the Ardougne market).

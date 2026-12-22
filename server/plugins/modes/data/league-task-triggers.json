@@ -298,9 +298,6 @@
     "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
   },
   "3": {
-    "activate-1-set-effect": {"kind": "deed", "event": "league:set-effects-active", "atLeast": {"sets": 1}, "count": 1},
-    "activate-2-set-effects": {"kind": "deed", "event": "league:set-effects-active", "atLeast": {"sets": 2}, "count": 1},
-    "activate-3-set-effects": {"kind": "deed", "event": "league:set-effects-active", "atLeast": {"sets": 3}, "count": 1},
     "steal-from-the-varrock-tea-stall": {"kind":"steal","stalls":["Tea stall"],"area":1,"count":1},
     "pet-a-stray-dog-in-varrock": {"kind":"deed","event":"stray-dogs:petted","area":1,"count":1},
     "catch-a-karambwanji": {"kind":"produce","items":["Raw karambwanji"],"count":1,"area":2},

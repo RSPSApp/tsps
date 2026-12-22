@@ -12,7 +12,6 @@
  *   "league:open-fragments" { player }            opens the screen
  *   "league:fragment-level" { player, id } -> level   (0 unless equipped)
  *   "league:fragments-changed" { player }        after Equip, Unequip or Unequip all changes the slots
- *   "league:set-effects-active" { player, sets }  then, how many set effects are fully active
  */
 const Common = require("./Common.LeagueMode");
 const { FLAG_OP1, FLAG_OP2 } = require("../../interface/widgetGroup");
@@ -215,16 +214,6 @@ function setTier(player, set) {
   const [first, second] = setPieces.get(Number(set)) ?? [0, 0];
   if (second > 0 && pieces >= second) return 2;
   return first > 0 && pieces >= first ? 1 : 0;
-}
-
-/**
- * `league:set-effects-active` { player, sets }: how many set effects the equipped fragments fully
- * activate (at their last tier), for the "Activate N Set Effects" tasks.
- */
-function announceSets({ player }) {
-  readSetPieces();
-  const sets = [...setPieces].filter(([set, [, second]]) => setTier(player, set) === (second > 0 ? 2 : 1)).length;
-  if (sets > 0) Common.api.emitCustomEvent("league:set-effects-active", { player, sets });
 }
 
 /**
@@ -445,7 +434,6 @@ module.exports = function attach(api) {
   const buttonIds = buttons();
   api.persistAttribute(FRAGMENTS_ATTRIBUTE, {});
   api.persistAttribute(SLOTS_ATTRIBUTE, []);
-  api.onCustomEvent("league:fragments-changed", announceSets);
   api.persistAttribute(SLOT_REWARDS_ATTRIBUTE, 0);
   api.onCustomEvent("league:points-changed", slotRewards);
   api.onCustomEvent("league:grant-fragment", grant);

@@ -597,8 +597,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
 - **Fragment XP:** each equipped fragment gains 1 XP for any XP gained in an unlocked skill, at
   most once every 4 ticks (Wiki), through the core `onExperienceGained` hook. Levels 2 and 3 come
   at 2,000 and 8,000 XP (script 5789), where a fragment stops. A set's tier counts the equipped
-  fragments that list it (enum 4137: 2 or 3 pieces); sets at their last tier count for the "Activate N
-  Set Effects" tasks (`league:set-effects-active`).
+  fragments that list it (enum 4137: 2 or 3 pieces).
 - **Drops:** a skill's XP may turn up its category's Unidentified fragment, the likelier the more
   XP; a kill may turn up the combat one, by the NPC's hitpoints, carrying the NPC's tier on the
   item (the Wiki's boss lists; any other NPC tier 1). Break opens it into a fragment not yet
@@ -2119,7 +2118,7 @@ Recipe for Disaster's rescues through that quest, its "Another Cook's Quest" lef
 Desert elite Kalphite Queen head and the Wilderness easy earth warrior have no task there) over
 `diary:task`, before the unlock's own line as recorded, and its Combat Achievements
 (`combatAchievements`, by name) over `combat-achievements:complete`. Trailblazer Reloaded's and Trailblazer League (2020)'s areas carry
-`diaryTasks` too. Reloaded's were matched by hand from its area pages ("Pickpocket Movario" was replaced by the pylon task in 2024; the Fremennik elite "Kill the generals" is the plugin's `kill-the-generals-of-armadyl-bandos-saradomin-an`); 2020's were matched against the diaries plugin's task keys by the tasks' text ("Pickpocket Movario" has no diaries task and has no row; the Fremennik elite "God Wars Dungeon Generals" is the same plugin task). Both are given with the area's quests. A character whose area content was already given gets them too, once: they have their own marker (`league:area-diaries`). A character born in
+`diaryTasks` too. A league's `tasks` (area id to task ids) are completed with the area over `league:complete-task` (`gift`, so a task filed under a locked area still counts), after the area's line, and again at each login: Demonic Pacts' Thurgo pie (Asgarnia), rum (Morytania) and aether runes (Kourend), Wiki 23 April 2026; Raging Echoes' Conrad King (Kourend) and Garden of Death (Desert), 10 December 2024. Reloaded's were matched by hand from its area pages ("Pickpocket Movario" was replaced by the pylon task in 2024; the Fremennik elite "Kill the generals" is the plugin's `kill-the-generals-of-armadyl-bandos-saradomin-an`); 2020's were matched against the diaries plugin's task keys by the tasks' text ("Pickpocket Movario" has no diaries task and has no row; the Fremennik elite "God Wars Dungeon Generals" is the same plugin task). Both are given with the area's quests. A character who already had the area gets the ones not yet done at login. A character born in
 Varlamore is treated as having visited it: `varlamore_visited` (the varbit the fairy rings'
 AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation, saved in
 `league:varlamore-visited` (varbits are not saved) and sent again at every login, so a character

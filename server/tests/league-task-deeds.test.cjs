@@ -1285,6 +1285,17 @@ test("kill-each with noLeave: every king without leaving; a step outside wipes i
   assert.ok(done(f, "defeat-the-dagannoth-kings-without-leaving"), f.messages.join(" | "));
 });
 
+test("an area's gift completes its task though the task's own area is locked (The Garden of Death with the Desert)", (t) => {
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 5);
+  f.player.setAttribute("league:areas", [6]);
+  const id = "complete-the-garden-of-death";
+  PM.emitCustomEvent("league:complete-task", { player: f.player, id });
+  assert.ok(!done(f, id), "its own area, Kourend, is locked");
+  PM.emitCustomEvent("league:complete-task", { player: f.player, id, gift: true });
+  assert.ok(done(f, id), f.messages.join(" | "));
+});
+
 test("ca-complete: the task is a Combat Achievement, from its completion (Defeat Awakened Vardorvis)", (t) => {
   const f = pactsCharacter(t);
   PM.emitCustomEvent("combat-achievements:completed", { player: f.player, silent: false, task: { id: 1, name: "Vardorvis Sleeper", tier: "Elite" } });
@@ -6556,12 +6567,4 @@ test("Shattered Relics: a fragment's cooked fish count for the Cooking tasks (le
   PM.emitCustomEvent("league:food-cooked", { player: f.player, itemId: item("Shrimps"), amount: 5, skill: core.Skill.COOKING, kind: "hotfoot" });
   assert.ok(done(f, "cook-a-shrimp"));
   assert.ok(done(f, "successfully-cook-5-pieces-of-food"));
-});
-
-test("Shattered Relics: fully active set effects complete the Activate tasks", (t) => {
-  const f = pactsCharacter(t);
-  f.player.setAttribute("league:type", 3);
-  PM.emitCustomEvent("league:set-effects-active", { player: f.player, sets: 2 });
-  assert.ok(done(f, "activate-1-set-effect") && done(f, "activate-2-set-effects"));
-  assert.ok(!done(f, "activate-3-set-effects"));
 });

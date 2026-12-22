@@ -76,7 +76,7 @@ function bite(player, crab) {
 
 test("a player's rolled hit on a crab is a 0: its colour changes, with no XP, points or hitpoints lost", (t) => {
   const { player, raid, room, crab } = crabRoom(t);
-  room.pointsCap = 1000; // as if the room still had combat points to give
+  room.pointsCap = 1000; // gives the room combat points
   const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
   const hitpoints = crab.getHitpoints();
   for (const [style, colour] of [["melee", 7577], ["ranged", 7578]]) {

@@ -47,8 +47,21 @@ does not move the player away from their normal respawn or logout position.
   | --- | --- | --- |
   | Chop-down | `canoe_startfrom` on T; walks one tile a tick from T+1 to the chop tile; first swing 3 ticks after reaching it; the tree falls a tick later. Without an axe the walk is the same and the refusal comes 2 ticks after it | [9bb0c6e2](https://rsprox.com/recordings/9bb0c6e286dd4ffaa4dd75ab83f20d05/?from=1113&to=1121#t1113) 1113-1121, [08ff605c](https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2056&to=2062#t2056) 2056-2062; without an axe: rsprox.net 4045 50-54 |
   | Shape-Canoe | walks the same way to the shape tile; the menu opens on the last step, or on T from the tile itself | 9bb0c6e2 1126-1129, [2548e99e](https://rsprox.com/recordings/2548e99ed5fc44d0a82776f1de48dede/?from=8712&to=8732#t8731) 8731 |
-  | Carving | starts at T+1; done at T+5; each failed attempt adds 6 | 9bb0c6e2 1130-1141 (1 failed), 08ff605c 2071-2094 (3) and [2787-2828](https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2787&to=2828#t2787) (6) |
-  | Ride | fade on T; moved to the river, side tabs closed at T+2; rowing at T+3; fade clears at T+4; black at T+25; landing at T+28; arrival line, sinking canoe, side tabs back and fade-in at T+29 | 9bb0c6e2 1160-1192, [df89a2d4](https://rsprox.com/recordings/df89a2d4ff8d4d1095dd7e0999fc9de3/?from=538&to=570#t538) 538-570 |
+  | Carving | starts at T+1; done at T+5; each failed attempt adds 6; the animation is sent on every tick of an attempt (the roll's too when it fails) and not on the tick between two | 9bb0c6e2 1130-1141 (1 failed), 08ff605c 2071-2094 (3) and [2787-2828](https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2787&to=2828#t2787) (6) |
+  | Ride | fade on T; moved to the river, side tabs and XP drops closed, area sounds overridden at T+2; rowing at T+3; fade clears at T+4; black at T+25; moved to the landing, still held, at T+28; arrival line, sinking canoe, side tabs, XP drops and area sounds back and fade-in at T+29 | 9bb0c6e2 1160-1192, [df89a2d4](https://rsprox.com/recordings/df89a2d4ff8d4d1095dd7e0999fc9de3/?from=538&to=570#t538) 538-570 |
+
+  `busy` (12393) goes on at T+1 of every click on a station. It goes off at the shaping menu's choice, when the canoe is afloat (T+2),
+  at the arrival and at the refusal without an axe (4045 51-54), and is off while carving. Around the swing it pauses: off the tick
+  before the swing, on with it, off as the tree falls (9bb0c6e2 1114-1120, df89a2d4 493-498, 2548e99e 8702-8707, 4005 2152-2159 and
+  2740-2743, 4045 128-131). After a walk of exactly one step the pause comes a tick earlier and `busy` ends a tick later, with the
+  felled tree (08ff605c 2057-2062, 3996 2894-2899, 4005 1580-1585). Only clientscript 5936 reads it.
+
+  `steam_ride_lumbridge_canoe` (11843) goes from 0 to 1 on the destination's tick of the one recorded trip from Lumbridge
+  (08ff605c 2122). It is 1 at login in 3996, 4005 and 4045, so it is kept. Only clientscript 2352 reads it, with the other Steam
+  achievement flags. That trips from Lumbridge to the other stations set it too is inference from its name.
+
+  `option_areasounds_override` takes the value of the player's `option_areasounds` (25 at login in 9bb0c6e2 and 08ff605c) for the ride.
+  The rsprox.net transcripts don't show either override.
 
   The recorded carving is a steel axe on the stable dugout (eight times) and the dugout (once) in these four, and a dragon or
   infernal axe on the waka in rsprox.net 3996, 4005 and 4045 (eleven times, none failed). The same ticks for the log, for every
@@ -95,7 +108,7 @@ does not move the player away from their normal respawn or logout position.
   at 1842,4489; +1 `canoeing_cave_scenery_2` at 1846,4489; +2 scenery_1 at 1842,4483; +3 scenery_2 at
   1846,4485; +5 `canoeing_cave_scenery_3` at 1846,4481. Each steps one tile north per tick until the
   ride ends; none is deleted or respawned. The fade clears on +1, fades to black on +12, the player
-  is moved to the landing on +15 and the cutscene ends with the usual arrival on +21.
+  is moved to the landing on +15 (held there until the end) and the cutscene ends with the usual arrival on +21.
 - Current cache `osrs-241_2026-10-20`: `dump:loc` confirms every tree placement, `Gamevals`
   resolves all loc/varbit/animation/NPC identifiers, and `dump:widget 416`, `952`, `953` plus
   clientscripts 3093/3095/3103–3108/7886/7891 confirm native controls, level filtering and
@@ -128,12 +141,14 @@ y 4522 deleted on +7 and replaced further south (scenery_1 at 1821,4500 on +7, b
 and leaf 1819,4505 on +10). Every ride in RSProx 4005 is the same 26-tick scene whatever the
 distance. Trips that start or end at Ferox Enclave or the Wilderness pond play the cave scene
 instead (Evidence above). Only Ferox -> Edgeville is recorded; that trips into Ferox and to the pond
-use the cave too comes from the issue's live screenshot and report. Both scenes move the player to
-the landing on the arrival tick rather than a few ticks earlier under the black fade (river +25,
-cave +15), so the player sees no difference. The rowing starts a tick after the move to the scene and the arrival 26 ticks later, live's minimum (see the
+use the cave too comes from the issue's live screenshot and report. The rowing starts a tick after the move to the scene and the arrival 26 ticks later, live's minimum (see the
 trips above). That tick, the closed side
-tabs and the fade-in at the landing are recorded for the river ride only; the cave ride does the same. The tree falls
+tabs and XP drops, the area sounds, `busy` and the fade-in at the landing are recorded for the river ride only; the cave ride does the same. The tree falls
 with sound 2734, as captured. The walk to the chop and shape tiles is built for the eight
-stations with a recording; at Barbarian Village and Ferox Enclave the player acts where they stand. No public recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
+stations with a recording; at Barbarian Village and Ferox Enclave the player acts where they stand. Every recorded walk is a
+straight line of 0 to 4 tiles along one side of the tree. The path search that also leads the player round the tree, from
+up to 8 tiles away, is ours. The refusal without an axe is recorded at Edgeville only (4045 48-54); the walk to it at the other
+seven stations, and keeping a canoe the player has elsewhere, are inference. Live also hides object options for the ride
+(`hidelocops`, 9bb0c6e2 1162 and 1189); the server has no such packet, and the player is held. No public recording shows a failed Chop-down attempt. The Wilderness confirmation uses the existing chatbox prompt with a
 one-way warning; the captured native Wilderness warning interface was unavailable.
 Assistant right-click storage works; generated NPC teaching transcripts are not rewritten.

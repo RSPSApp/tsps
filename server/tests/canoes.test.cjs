@@ -77,6 +77,7 @@ before(async () => {
 function player(station = stations[0], woodcutting = 99) {
   const attrs = new Map();
   const vars = new Map();
+  const varps = new Map();
   const p = {
     hasAxe: true, location: new Location(...(station.shape ?? station.tree), 0), messages: [], packets: [], xp: 0, interfaceId: -1, blocked: false, animation: -1,
     getAttribute: (key, fallback) => attrs.has(key) ? attrs.get(key) : fallback,
@@ -87,7 +88,7 @@ function player(station = stations[0], woodcutting = 99) {
     setInterfaceId: (id) => { p.interfaceId = id; }, getInterfaceId: () => p.interfaceId,
     sendMessage: (text) => p.messages.push(text), isRegistered: () => true, getHitpoints: () => 99, isTeleportingReturn: () => false,
     performAnimation: (animation) => { p.animation = animation.getId(); p.animations.push([tick, animation.getId()]); },
-    animations: [], held: null,
+    animations: [], varbits: [], held: null,
     step: () => { if (p.held) p.location = new Location(p.location.getX() + p.held[0], p.location.getY() + p.held[1], 0); p.held = null; },
     getSpellbook: () => ({ getInterfaceId: () => 218 }), getInventory: () => ({ refreshItems() {} }), getEquipment: () => ({ refreshItems() {} }),
     getMovementQueue: () => movement,
@@ -97,7 +98,7 @@ function player(station = stations[0], woodcutting = 99) {
   const movement = { reset: () => movement, setBlockMovement: (value) => { p.blocked = value; return movement; },
     canWalkTo: () => true, stepWhileHeld: (dx, dy) => { p.held = [dx, dy]; return true; } };
   walkers.add(p);
-  const sender = new Proxy({ sendVarbit: (id, value) => vars.set(id, value), getVarbit: (id) => vars.get(id) ?? 0 }, { get: (o, key) => o[key] ?? ((...args) => { p.packets.push([key, ...args]); return sender; }) });
+  const sender = new Proxy({ sendVarbit: (id, value) => { vars.set(id, value); p.varbits.push([tick, id, value]); }, sendConfig: (id, value) => varps.set(id, value), getVarbit: (id) => vars.get(id) ?? 0, getVarp: (id) => varps.get(id) ?? 0 }, { get: (o, key) => o[key] ?? ((...args) => { p.packets.push([key, ...args]); return sender; }) });
   return p;
 }
 function object(station) {
@@ -293,10 +294,12 @@ test("the cave ride plays the captured scene: tile, camera, short paddle loop, c
   advance(1);
   assert.equal(fades(), 2, "the fade to black on +12");
   assert.equal(spawned.length, 5, "the cave scenery never respawns");
-  advance(8);
-  assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "still rowing on +20");
+  advance(2);
+  assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "still in the cave on +14");
+  advance(6);
+  assert.deepEqual([p.location.getX(), p.location.getY()], to.landing, "moved under the black screen on +15");
+  assert.equal(p.blocked, true); assert.deepEqual(spam(p), [], "still held on +20");
   advance(1);
-  assert.deepEqual([p.location.getX(), p.location.getY()], to.landing, "lands on +21");
   assert.match(spam(p).at(-1), /You arrive at Edgeville/);
   assert.equal(p.blocked, false); assert.equal(p.area, null);
 });
@@ -315,7 +318,7 @@ test("the Wilderness pond choice offers paired confirmation options and rows the
   assert.equal(p.blocked, true);
   assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "the pond is rowed to through the cave");
   advance(21);
-  assert.deepEqual([p.location.getX(), p.location.getY()], [1845, 4492], "still rowing 23 ticks after the choice");
+  assert.equal(p.blocked, true, "still held 23 ticks after the choice");
   assert.deepEqual(spam(p), []);
   advance(1);
   assert.deepEqual([p.location.getX(), p.location.getY()], to.landing);
@@ -404,6 +407,42 @@ test("assistant storage preserves exact item metadata and refuses withdrawal int
   assert.equal(p.getAttribute("canoes:stored-axe"), null);
 });
 
+/** [ticks after `start`, value] of every change sent for the varbit. */
+const changes = (p, name, start) => p.varbits.filter(([, id]) => id === CacheDefinitions.getVarbitId(name)).map(([when, , value]) => [when - start, value]);
+
+test("the player is on the landing under the black screen a tick before the arrival frees them (rsprox.com 9bb0c6e2 ticks 1188-1189)", () => {
+  const from = stations.find((station) => station.id === 2); const to = stations.find((station) => station.id === 3);
+  const p = player(from);
+  make(p, from, TYPES[2]);
+  plugin._test.paddle({ player: p, object: object(from) }); choose(p, 953, 17);
+  advance(27);
+  assert.deepEqual([p.location.getX(), p.location.getY()], [1817, 4515]);
+  const resets = sent(p, "sendCameraReset").length;
+  advance(1);
+  assert.deepEqual([p.location.getX(), p.location.getY()], to.landing);
+  assert.equal(p.animation, -1); assert.equal(sent(p, "sendCameraReset").length, resets + 1);
+  assert.equal(p.blocked, true); assert.deepEqual(spam(p), []);
+  assert.equal(plugin._test.state(p, from), 13, "the canoe is still the player's");
+  assert.equal(p.getPacketSender().getVarbit(CacheDefinitions.getVarbitId("fov_clamp")), 1);
+  advance(1);
+  assert.equal(p.blocked, false); assert.equal(spam(p).length, 1); assert.equal(plugin._test.state(p, from), 0);
+  assert.equal(p.getPacketSender().getVarbit(CacheDefinitions.getVarbitId("fov_clamp")), 0);
+});
+
+test("the ride holds the area sounds at the player's own volume (rsprox.com 9bb0c6e2 ticks 1162 and 1189)", () => {
+  const from = stations.find((station) => station.id === 2);
+  const p = player(from);
+  const varp = (name) => p.getPacketSender().getVarp(CacheDefinitions.getVarpId(name));
+  p.getPacketSender().sendConfig(CacheDefinitions.getVarpId("option_areasounds"), 25);
+  make(p, from, TYPES[2]);
+  plugin._test.paddle({ player: p, object: object(from) }); choose(p, 953, 17);
+  const override = () => [varp("option_areasounds_override"), varp("areasounds_override")];
+  advance(1); assert.deepEqual(override(), [0, 0]);
+  advance(1); assert.deepEqual(override(), [25, 1]);
+  advance(26); assert.deepEqual(override(), [25, 1]);
+  advance(1); assert.deepEqual(override(), [0, 0]);
+});
+
 /** A station player on the tile the recording's click came from. */
 function at(station, x, y) {
   const p = player(station);
@@ -464,6 +503,42 @@ test("Shape-Canoe walks to the shape tile and opens the menu on the last step, o
   }
 });
 
+test("busy goes on and off on the recorded ticks, from the chop to the arrival", () => {
+  const random = Math.random; Math.random = () => 0;
+  try {
+    for (const [station, from, expected] of [
+      [champions, [3201, 3343], [[1, 1], [5, 0], [6, 1], [7, 0]]], // rsprox.com 9bb0c6e2 ticks 1113-1120
+      [champions, [3202, 3343], [[1, 1], [4, 0], [5, 1], [6, 0]]], // df89a2d4 ticks 492-498
+      [lumbridge, [3243, 3236], [[1, 1], [2, 0], [3, 1], [6, 0]]], // 08ff605c ticks 2056-2062
+      [edgeville, [3132, 3509], [[1, 1], [2, 0], [3, 1], [6, 0]]], // rsprox.net 3996 ticks 2893-2899
+      [castleWars, [2437, 3135], [[1, 1], [6, 0], [7, 1], [8, 0]]], // 4005 ticks 2151-2159
+      [gnomeVillage, [2485, 3190], [[1, 1], [2, 0], [3, 1], [4, 0]]], // 4005 ticks 2739-2743
+    ]) {
+      const p = at(station, ...from); const start = tick;
+      plugin._test.chop({ player: p, object: object(station) });
+      advance(10);
+      assert.deepEqual(changes(p, "busy", start), expected, `${station.name} from ${from}`);
+    }
+    // 9bb0c6e2 ticks 1126-1130, then 1146-1148, then 1156-1189.
+    const p = at(champions, ...champions.chop);
+    p.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(champions.state), 10);
+    let start = tick;
+    const step = (expected, what) => { assert.deepEqual(changes(p, "busy", start), expected, what); p.varbits.length = 0; start = tick; };
+    plugin._test.shape({ player: p, object: object(champions) }); advance(4); choose(p, 416, 12); advance(8);
+    step([[1, 1], [4, 0]], "Shape-Canoe until the choice, not while carving");
+    plugin._test.float({ player: p, object: object(champions) }); advance(4);
+    step([[1, 1], [2, 0]], "Float Canoe");
+    plugin._test.paddle({ player: p, object: object(champions) }); advance(4); choose(p, 953, 17); advance(32);
+    step([[1, 1], [33, 0]], "Paddle Canoe to the arrival");
+    // On the shape tile the menu is up at once (2548e99e ticks 8731-8732), and closing it ends busy.
+    const q = at(champions, ...champions.shape);
+    q.getPacketSender().sendVarbit(CacheDefinitions.getVarbitId(champions.state), 10);
+    start = tick;
+    plugin._test.shape({ player: q, object: object(champions) }); advance(3); choose(q, 416, 9); advance(3);
+    assert.deepEqual(changes(q, "busy", start), [[1, 1], [3, 0]]);
+  } finally { Math.random = random; }
+});
+
 test("Chop-down without an axe walks to the chop tile and refuses 2 ticks after reaching it (rsprox.net 4045 ticks 50-54)", () => {
   const p = at(edgeville, 3132, 3510);
   p.hasAxe = false;
@@ -475,6 +550,7 @@ test("Chop-down without an axe walks to the chop tile and refuses 2 ticks after 
   advance(1);
   assert.match(p.messages[0], /^You need an axe/);
   assert.equal(p.blocked, false);
+  assert.deepEqual(changes(p, "busy", tick - 4), [[1, 1], [4, 0]], "busy on tick 51, off on 54");
   advance(4);
   assert.equal(p.messages.length, 1);
   assert.deepEqual(p.animations.filter(([, id]) => id !== -1), []);
@@ -495,7 +571,8 @@ test("carving starts a tick after the choice, finishes on the 5th, and each fail
       assert.deepEqual(p.animations.filter(([, id]) => id !== -1), [], "not on the choice's tick");
       assert.equal(until(() => plugin._test.state(p, champions) === 3, 50), ticks);
       assert.equal(p.xp, 90);
-      assert.deepEqual(p.animations.filter(([, id]) => id !== -1).map(([when]) => when - start), Array.from({ length: fails + 1 }, (_, n) => 1 + 6 * n));
+      assert.deepEqual(p.animations.filter(([, id]) => id !== -1).map(([when]) => when - start),
+        Array.from({ length: fails + 1 }, (_, n) => [1, 2, 3, 4, 5].slice(0, n < fails ? 5 : 4).map((on) => on + 6 * n)).flat(), "on every tick of an attempt, and none between two");
     }
   } finally { Math.random = oldRandom; }
 });

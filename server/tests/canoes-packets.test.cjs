@@ -14,9 +14,15 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { TeleportHandler } = require("../dist/game/model/teleportation/TeleportHandler");
 const { TeleportType } = require("../dist/game/model/teleportation/TeleportType");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { stations } = require("../plugins/world/data/canoes.json");
 
+const { XPDROPS_ENABLED_ATTRIBUTE, encodeVarbit, encodeWidgetOpenSub } = require("../dist/net/protocol/ClientProtocol");
+
 const champions = stations.find((station) => station.id === 2);
+const lumbridgeStation = stations.find((station) => station.id === 1);
+const edgeville = stations.find((station) => station.id === 4);
+const castleWars = stations.find((station) => station.id === 6);
 const LUMBRIDGE = [3222, 3218, 0];
 const SHAPE_INTERFACE = 416;
 const STABLE_DUGOUT_BUTTON = 12;
@@ -37,14 +43,14 @@ before(async () => {
   I = core.ItemIdentifiers;
   core.ObjectDefinition.init();
   core.RegionManager.init();
-  core.RegionManager.loadMapFiles(...champions.tree, true);
+  for (const station of [champions, lumbridgeStation, edgeville, castleWars]) core.RegionManager.loadMapFiles(...station.tree, true);
   core.RegionManager.loadMapFiles(LUMBRIDGE[0], LUMBRIDGE[1], true);
   PluginManager.emitServerStartup({});
 });
 after(() => PluginManager.emitServerShutdown({}));
 
 /** A canoeist at the Champions' Guild with `axes` in the inventory and the station in `state`. */
-function canoeist(t, { at, axes, woodcutting = 42, state = 0 }) {
+function canoeist(t, { at, axes, woodcutting = 42, state = 0, station = champions }) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const session = new PlayerSession(channel);
   const player = new Player(session);
@@ -70,8 +76,12 @@ function canoeist(t, { at, axes, woodcutting = 42, state = 0 }) {
     if (value === undefined) return player.getPacketSender().getVarbit(id);
     player.getPacketSender().sendVarbit(id, value);
   };
-  f.varbit(champions.state, state);
-  if (state) player.setAttribute("canoes:canoe", champions);
+  f.varbit(station.state, state);
+  if (state) player.setAttribute("canoes:canoe", station);
+  // Every packet for the client, as encoded.
+  f.packets = [];
+  const sendPacket = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (packet) => { f.packets.push(Buffer.from(packet)); return sendPacket(packet); };
   f.leave = () => {
     if (!core.World.getPlayers().get(player.getIndex())) return;
     PluginManager.emitPlayerLogout({ player, username: player.getUsername() });
@@ -100,8 +110,8 @@ function tick(f, count = 1) {
 }
 /** Sends the packet and plays the tick that acts on it. */
 async function send(f, packet) { await f.connection.dispatch([packet]); tick(f); }
-const click = (f, action) => send(f, { type: "object_option", id: core.CacheDefinitions.getLocId(champions.loc), x: champions.tree[0], y: champions.tree[1], action });
-const press = (f, button) => send(f, { type: "widget_action", widgetId: (SHAPE_INTERFACE << 16) | button, groupId: SHAPE_INTERFACE, childId: button, buttonNum: 1, opId: 1 });
+const click = (f, action, station = champions) => send(f, { type: "object_option", id: core.CacheDefinitions.getLocId(station.loc), x: station.tree[0], y: station.tree[1], action });
+const press = (f, button, group = SHAPE_INTERFACE) => send(f, { type: "widget_action", widgetId: (group << 16) | button, groupId: group, childId: button, buttonNum: 1, opId: 1 });
 const item = (f, id, option) => {
   const slot = f.player.getInventory().getSlotForItemId(id);
   assert.ok(slot >= 0, `control: carries ${id}`);
@@ -130,6 +140,116 @@ function stoppedCarving(f, state) {
   assert.equal(f.varbit("canoe_avoid_if"), 0);
 }
 
+const MAP_LUM = 953;
+const MAP_DOUGNE = 952;
+const MAIN_MODAL = (161 << 16) | 16;
+const XP_DROPS = (161 << 16) | 9;
+const READY = 10; // plus the canoe's type
+const WAKA = 4;
+const RIVER = [1817, 4515];
+const xpDropsUp = (f) => f.player.getPacketSender().getSubInterfaceAt(XP_DROPS)?.groupId === 122;
+
+/** A ready stable dugout (or `type`) at `station`, its map opened and `button` chosen: this tick is the choice's. */
+async function riding(t, { station = champions, type = STABLE_DUGOUT, button = 17, xpDrops = true } = {}) {
+  const f = canoeist(t, { at: station.shape, axes: [], station, state: READY + type });
+  f.player.setAttribute(XPDROPS_ENABLED_ATTRIBUTE, xpDrops);
+  if (xpDrops) f.player.getPacketSender().sendSubInterface(XP_DROPS, 122, 1);
+  await click(f, "Paddle Canoe", station);
+  const map = station.river ? MAP_DOUGNE : MAP_LUM;
+  assert.equal(f.player.getInterfaceId(), map, "control: the map is open");
+  await press(f, button, map);
+  assert.equal(held(f), true, "control: the ride has begun");
+  return f;
+}
+
+test("a refused Chop-down at one station leaves the canoe at another usable: Paddle opens the map on its own destinations", async (t) => {
+  for (const [station, type, map, button] of [
+    [edgeville, 1, MAP_LUM, 17], // to Barbarian Village
+    [castleWars, WAKA, MAP_DOUGNE, 12], // the other river, to Tree Gnome Village
+  ]) {
+    const f = canoeist(t, { at: [3201, 3343], axes: [], station, state: READY + type });
+    f.varbit("canoe_river", station.river);
+    f.varbit("canoe_startfrom", station.id);
+    await click(f, "Chop-down");
+    tick(f, 10);
+    assert.equal(f.varbit("canoe_startfrom"), champions.id, "control: the refused click selected the other station (rsprox 4045 tick 50)");
+    assert.equal(f.varbit(station.state), READY + type);
+    f.player.moveTo(new core.Location(...station.shape, 0));
+    tick(f);
+    f.packets.length = 0;
+    await click(f, "Paddle Canoe", station); // a ready log canoe has this option too
+    // What the client's map scripts read (3099: the river's names; 3104: destinations only for a ready canoe at that station).
+    const at = (packet) => f.packets.findIndex((sent) => sent.equals(Buffer.from(packet)));
+    const river = at(encodeVarbit(core.CacheDefinitions.getVarbitId("canoe_river"), station.river));
+    const start = at(encodeVarbit(core.CacheDefinitions.getVarbitId("canoe_startfrom"), station.id));
+    const opened = at(encodeWidgetOpenSub(MAIN_MODAL, map, 0, {}));
+    assert.ok(river >= 0 && start >= 0 && opened > Math.max(river, start), `${station.name}: river ${river}, station ${start}, then the map ${opened}`);
+    assert.equal(f.player.getInterfaceId(), map);
+    assert.equal(f.varbit("canoe_river"), station.river);
+    assert.equal(f.varbit("canoe_startfrom"), station.id);
+    await press(f, button, map);
+    tick(f, 2);
+    assert.deepEqual(tile(f), RIVER, "the destination can be chosen");
+    f.leave();
+  }
+});
+
+test("the XP drops close 2 ticks after the destination and open again on the arrival (rsprox.com 9bb0c6e2 ticks 1160, 1162 and 1189)", async (t) => {
+  const f = await riding(t);
+  tick(f); assert.equal(xpDropsUp(f), true);
+  tick(f); assert.equal(xpDropsUp(f), false);
+  tick(f, 26); assert.equal(xpDropsUp(f), false, "28 ticks after the choice");
+  tick(f); assert.equal(xpDropsUp(f), true);
+  assert.equal(held(f), false);
+  f.leave();
+  const off = await riding(t, { xpDrops: false });
+  tick(off, 29);
+  assert.equal(held(off), false, "control: arrived");
+  assert.equal(xpDropsUp(off), false, "a player who has them off gets none");
+});
+
+test("a ride cut short gives everything back: rowing or already on the landing, by a death, a teleport or a logout", async (t) => {
+  for (const [ticks, where] of [[10, "rowing"], [28, "on the landing"]]) for (const cut of ["moved", "death", "teleport", "logout"]) {
+    if (cut === "death" && ticks === 10) continue; // the scene lets nothing hit the player; a death there moves them, as "moved" does
+    const f = await riding(t);
+    const name = `${cut}, ${where}`;
+    tick(f, ticks);
+    assert.equal(xpDropsUp(f), false, `control: ${name}`);
+    if (cut === "moved") f.player.moveTo(new core.Location(...LUMBRIDGE));
+    if (cut === "death") f.player.setHitpoints(0);
+    if (cut === "teleport") TeleportHandler.teleport(f.player, new core.Location(...LUMBRIDGE), TeleportType.NORMAL, false);
+    if (cut === "logout") {
+      PluginManager.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+      assert.deepEqual(tile(f), ticks === 28 ? stations.find((station) => station.id === 3).landing : champions.shape, name);
+    }
+    tick(f, 12);
+    for (const varbit of ["fov_clamp", "draw_distance_max_override", "minimap_state", "cutscene_status", "busy"]) assert.equal(f.varbit(varbit), 0, `${name}: ${varbit}`);
+    assert.equal(f.player.getPacketSender().getVarp(core.CacheDefinitions.getVarpId("areasounds_override")), 0, name);
+    if (cut !== "logout") assert.equal(xpDropsUp(f), true, `${name}: the XP drops are back`);
+    if (cut !== "death") assert.equal(held(f), false, `${name}: free to move`);
+    f.leave();
+  }
+});
+
+test("the first trip from Lumbridge sets steam_ride_lumbridge_canoe on the choice, and a login sends it again (rsprox.com 08ff605c tick 2122)", async (t) => {
+  const elsewhere = await riding(t);
+  tick(elsewhere, 29);
+  assert.equal(elsewhere.varbit("steam_ride_lumbridge_canoe"), 0, "a trip from the Champions' Guild leaves it");
+  elsewhere.leave();
+  const f = canoeist(t, { at: lumbridgeStation.shape, axes: [], station: lumbridgeStation, state: READY + STABLE_DUGOUT });
+  await click(f, "Paddle Canoe", lumbridgeStation);
+  assert.equal(f.varbit("steam_ride_lumbridge_canoe"), 0, "not for opening the map");
+  await press(f, 12, MAP_LUM);
+  assert.equal(f.varbit("steam_ride_lumbridge_canoe"), 1);
+  tick(f, 29);
+  assert.equal(f.varbit("steam_ride_lumbridge_canoe"), 1);
+  f.varbit("steam_ride_lumbridge_canoe", 0);
+  assert.match(JSON.stringify(PlayerSave.fromPlayer(f.player)), /"canoes:lumbridge-ride":true/, "saved with the player");
+  PluginManager.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  assert.equal(f.varbit("steam_ride_lumbridge_canoe"), 1);
+});
+
+// Pinning test: main already does this.
 test("an axe dropped on the walk to the shape tile: the shaping menu stays closed", async (t) => {
   const f = canoeist(t, { at: champions.chop, axes: [I.STEEL_AXE], state: FELLED });
   await click(f, "Shape-Canoe");
@@ -154,7 +274,6 @@ test("Chop-down without an axe walks to the tree and refuses there, and leaves a
   const messages = [];
   const say = f.player.sendMessage.bind(f.player);
   f.player.sendMessage = (text, ...rest) => { if (/axe/.test(text)) messages.push(text); return say(text, ...rest); };
-  const edgeville = stations.find((station) => station.id === 4);
   f.player.setAttribute("canoes:canoe", edgeville);
   f.varbit(edgeville.state, STABLE_DUGOUT);
   await click(f, "Chop-down");
@@ -195,6 +314,7 @@ test("a better axe dropped between the swing and its result: the tree is rolled 
   assert.equal(f.varbit(champions.state), 0);
 });
 
+// Pinning test: main already does this.
 test("the only axe dropped while carving: no canoe, no XP, free to move", async (t) => {
   const f = await carving(t, [I.STEEL_AXE], 0);
   tick(f, 2);
@@ -244,6 +364,7 @@ test("a teleport while carving: refused as the player's own, and a forced one en
   assert.equal(held(f), false);
 });
 
+// Pinning test: main already does this.
 test("a logout while carving: nothing is carved and the station is clear", async (t) => {
   const f = await carving(t, [I.STEEL_AXE], 0);
   tick(f, 2);

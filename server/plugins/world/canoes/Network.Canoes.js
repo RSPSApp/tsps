@@ -22,6 +22,10 @@ const CANOE_ATTRIBUTE = "canoes:canoe";
 const MENU_ATTRIBUTE = "canoes:menu";
 const AXE_ATTRIBUTE = "canoes:stored-axe";
 const RETURN_ATTRIBUTE = "canoes:return";
+/** steam_ride_lumbridge_canoe, set for good on the first trip from Lumbridge (rsprox.com 08ff605c tick 2122); only the Steam achievement script reads it. */
+const LUMBRIDGE_RIDE_ATTRIBUTE = "canoes:lumbridge-ride";
+const LUMBRIDGE_RIDE_VARBIT = "steam_ride_lumbridge_canoe";
+const LUMBRIDGE = 1;
 const ASSISTANTS = ["Barfy Bill", "Tarquin", "Sigurd", "Hari", "Marten", "Lara", "Porkai", "Pete", "Amergin", "Kaiquir"];
 const SHAPE_CHANCES = [[32, 100], [48, 150], [64, 200], [72, 225], [80, 250], [96, 300], [112, 350], [112, 350]];
 const CHOP_CHANCES = [[70, 200], [96, 296], [144, 360], [128, 496]];
@@ -52,18 +56,24 @@ const FLOAT_SOUND = 2731;
 const ARRIVAL_SOUND = 2732;
 const RIDE_SOUND = 2728;
 const RIDE_VARBITS = ["fov_clamp", "draw_distance_max_override"];
+/** The ride holds the area sounds at the player's own volume (rsprox.com 9bb0c6e2 ticks 0, 1162 and 1189). */
+const AREA_SOUNDS_VARP = "option_areasounds";
+const AREA_SOUNDS_OVERRIDE_VARP = "option_areasounds_override";
+const AREA_SOUNDS_OVERRIDDEN_VARP = "areasounds_override";
+/** The XP drops, closed for the ride (9bb0c6e2 ticks 1162 and 1189): toplevel_osrs_stretch:xp_drops and its group. */
+const XP_DROPS_UID = (161 << 16) | 9;
+const XP_DROPS_GROUP = 122;
 const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 /**
  * The two rowing scenes. The player is moved to `tile` a tick before the rowing starts (see `row`). Ticks count from the rowing start, with
- * its animation, camera and river loop (`loops`): the fade clears on +1, the fade to black starts on `fadeOut` and the canoe arrives on
- * `arrive`. Scenery pieces are NPCs that step one tile north per tick, ignoring the map, from `delay`
+ * its animation, camera and river loop (`loops`): the fade clears on +1, the fade to black starts on `fadeOut`, the player is moved to the
+ * landing under it on `land` and the canoe arrives on `arrive`. Scenery pieces are NPCs that step one tile north per tick, ignoring the map, from `delay`
  * ticks after the rowing starts: to `endY`, then (with `respawn`) one tick later they are deleted and come back
  * `respawn.delay` ticks after that at `respawn.at` to drift again.
  *
  * - `river` (rsprox 4005, 4045, every ride but the Wilderness ones): the bullrushes; scenery_2 stops at 4523 and stays.
  * - `cave` (rsprox local 1002252, 1002291, 1002297: five Ferox -> Edgeville rides, rev 242): the cave scenery, which
- *   walks north until the ride ends. Live moves the player to the landing on +15, under the black fade, and ends the
- *   cutscene on +21; here both happen on +21, as the river ride also lands in one step.
+ *   walks north until the ride ends.
  */
 const RIDES = {
   river: {
@@ -74,6 +84,7 @@ const RIDES = {
     camera: [[1812, 4515, 255], [1817, 4515, 255]],
     loops: 16,
     fadeOut: 22,
+    land: 25,
     arrive: 26,
     scenery: [
       { name: "canoeing_bullrush", at: [1820, 4516], endY: 4522, respawn: { at: [1820, 4501], delay: 3 } },
@@ -89,6 +100,7 @@ const RIDES = {
     camera: [[1838, 4492, 275], [1845, 4492, 100]],
     loops: 10,
     fadeOut: 12,
+    land: 15,
     arrive: 21,
     scenery: [
       { name: "canoeing_cave_scenery_1", at: [1842, 4489], endY: 4511, delay: 0 },
@@ -106,6 +118,25 @@ let scenes;
 
 function setVar(player, name, value) {
   player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(name), value);
+}
+
+function setVarp(player, name, value) {
+  player.getPacketSender().sendConfig(core.CacheDefinitions.getVarpId(name), value);
+}
+
+/**
+ * `busy`, as live sets it at a station: from the tick after a click until the menu's choice, the canoe in the water, the arrival or
+ * a refusal, but not while carving; see `chop` for the gap before the swing (docs/canoes.md).
+ */
+function setBusy(player, on) {
+  const id = core.CacheDefinitions.getVarbitId("busy");
+  if (player.getPacketSender().getVarbit(id) !== Number(on)) player.getPacketSender().sendVarbit(id, Number(on));
+}
+
+/** The station the client's travel map takes its river and its destinations from. */
+function selectStation(player, station) {
+  setVar(player, "canoe_river", station.river);
+  setVar(player, "canoe_startfrom", station.id);
 }
 
 function state(player, station) {
@@ -174,31 +205,45 @@ function clearCanoe(player) {
   setVar(player, "canoe_avoid_if", 0);
 }
 
-function closeMenu(player) {
+function closeMenu(player, busy = false) {
   player.setAttribute(MENU_ATTRIBUTE, null);
+  setBusy(player, busy);
   player.setInterfaceId(-1);
   player.getPacketSender().closeSubInterface(MAIN_MODAL).sendInterfaceScript(2158);
 }
 
 function openMenu(player, station, group, buttons, modalArgs) {
-  player.setAttribute(MENU_ATTRIBUTE, { station, group });
+  const menu = { station, group };
+  player.setAttribute(MENU_ATTRIBUTE, menu);
+  scenes.later(player, 1, () => { if (player.getAttribute(MENU_ATTRIBUTE) === menu) setBusy(player, true); });
   player.getPacketSender().sendInterfaceScript(2524, modalArgs);
   player.setInterfaceId(group);
   player.getPacketSender().sendSubInterface(MAIN_MODAL, group, 0);
   for (const button of buttons) player.getPacketSender().sendInterfaceFlagsRange((group << 16) | button, 0, 0, OP1);
 }
 
-function finishJob(player, job) {
+function finishJob(player, job, logout = false) {
   if (!job || jobs.get(player) !== job) return;
   jobs.delete(player);
   core.TaskManager.cancelTasks(job);
+  if (job.landed) {
+    // Stopped between the move to the landing and the arrival: the trip is over, without its messages.
+    releaseRide(player, logout);
+    scenes.closeFade(player);
+    clearCanoe(player);
+  }
   if (!scenes.get(player) && player.getAttribute(RETURN_ATTRIBUTE)) {
     player.setAttribute(RETURN_ATTRIBUTE, null);
     scenes.closeFade(player);
   }
   setVar(player, "canoe_avoid_if", 0);
+  // The shaping menu opens as the walk's job ends, and stays busy.
+  if (!player.getAttribute(MENU_ATTRIBUTE)) setBusy(player, false);
   // A teleport that began meanwhile holds the player and plays its own animation until it lands.
-  if (player.isTeleportingReturn()) return;
+  if (player.isTeleportingReturn()) {
+    if (job.landed) player.getMovementQueue().setBlockMovement(true);
+    return;
+  }
   player.getMovementQueue().setBlockMovement(false);
   player.performAnimation(new core.Animation(-1));
 }
@@ -217,6 +262,12 @@ function startJob(player) {
   jobs.set(player, job);
   player.getMovementQueue().reset().setBlockMovement(true);
   return job;
+}
+
+/** A job that starts with a click on the station: busy from the next tick. */
+function startStationJob(player) {
+  startJob(player);
+  later(player, 1, () => setBusy(player, true));
 }
 
 /** The first step of the shortest walk to the station's `spot` within its reach, straight where it can be; undefined without one. */
@@ -240,7 +291,7 @@ function stepTowards(player, station, spot) {
 
 /**
  * Walks the held player to the station's `spot` ("chop" or "shape"), one tile a tick from the tick after the click, and runs
- * `then` on the tick of the last step (at once when already there). A player at a station without recorded tiles, or with no
+ * `then(steps)` on the tick of the last step (at once when already there). A player at a station without recorded tiles, or with no
  * way to the spot, acts where they stand.
  */
 function walkToSpot(player, station, spot, then) {
@@ -250,13 +301,13 @@ function walkToSpot(player, station, spot, then) {
     if (!near(player, station)) { finishJob(player, jobs.get(player)); return; }
     const at = player.getLocation();
     const step = steps++ < MAX_STATION_STEPS ? stepTowards(player, station, spot) : null;
-    if (!step) { then(); return; }
+    if (!step) { then(steps - 1); return; }
     player.getMovementQueue().stepWhileHeld(...step);
-    if (at.getX() + step[0] === target[0] && at.getY() + step[1] === target[1]) then();
+    if (at.getX() + step[0] === target[0] && at.getY() + step[1] === target[1]) then(steps);
     else later(player, 1, advance);
   }
   const at = player.getLocation();
-  if (!target || (at.getX() === target[0] && at.getY() === target[1])) then();
+  if (!target || (at.getX() === target[0] && at.getY() === target[1])) then(0);
   else later(player, 1, advance);
 }
 
@@ -284,12 +335,16 @@ function chop({ player, object }) {
   if (axeFor(player)) claimStation(player, station);
   // Without an axe the player still walks to the tree and is refused there (rsprox 4045 ticks 48-54); where no walk is recorded, at once.
   else if (!station.chop) { requireAxe(player); return; }
-  setVar(player, "canoe_river", station.river);
-  setVar(player, "canoe_startfrom", station.id);
-  startJob(player);
+  // On the click even when the axe is refused at the tree (4045 tick 50); `paddle` selects its own station again.
+  selectStation(player, station);
+  startStationJob(player);
+  // Every recorded swing: `busy` pauses for the tick before it and ends as the tree falls, but after a walk of one step the pause comes
+  // a tick earlier and it ends a tick later (08ff605c 2057-2062, rsprox 3996 2894-2899 and 4005 1580-1585).
+  let early = 0;
   function attempt() {
     const swung = axeToContinue(player, station, CHOP_LEVEL, STATE_TREE);
     if (!swung) return;
+    setBusy(player, true);
     player.performAnimation(new core.Animation(swung.animationId));
     later(player, 1, () => {
       const axe = axeToContinue(player, station, CHOP_LEVEL, STATE_TREE);
@@ -299,6 +354,7 @@ function chop({ player, object }) {
         return;
       }
       player.performAnimation(new core.Animation(-1));
+      if (!early) setBusy(player, false);
       setVar(player, station.state, 9);
       player.getPacketSender().sendSound(TREE_FALL_SOUND, 1, 0);
       player.getPacketSender().sendObjectAnimation(object, new core.Animation(core.CacheDefinitions.getSeqId("canoeing_station_animations")));
@@ -308,11 +364,14 @@ function chop({ player, object }) {
       });
     });
   }
-  walkToSpot(player, station, "chop", () => {
+  walkToSpot(player, station, "chop", (steps) => {
+    early = steps === 1 ? 1 : 0;
     later(player, 1, () => faceTree(player, station, "chop"));
     later(player, CHOP_CHECK_TICKS, () => {
       if (axeToContinue(player, station, CHOP_LEVEL, STATE_TREE) && player.getAttribute(CANOE_ATTRIBUTE) !== station) claimStation(player, station);
     });
+    later(player, CHOP_DELAY_TICKS - 1 - early, () => setBusy(player, false));
+    if (early) later(player, CHOP_DELAY_TICKS - early, () => setBusy(player, true));
     later(player, CHOP_DELAY_TICKS, attempt);
   });
 }
@@ -321,12 +380,12 @@ function shape({ player, object }) {
   const station = stationOf(object);
   if (!usable(player, station)) return false;
   if (state(player, station) !== STATE_FELLED || !requireAxe(player)) return;
-  startJob(player);
+  startStationJob(player);
   walkToSpot(player, station, "shape", () => {
     // Any level: the menu itself shows what the player can shape.
     if (!axeToContinue(player, station, 0, STATE_FELLED)) return;
-    finishJob(player, jobs.get(player));
     openMenu(player, station, SHAPE_INTERFACE, [...TYPES.map((t) => t.button), 9], SHAPE_MODAL_ARGS);
+    finishJob(player, jobs.get(player));
     // On the click's tick when already on the shape tile, a tick after the last step otherwise (rsprox.com 2548e99e ticks 8712-8731).
     faceTree(player, station, "shape");
     scenes.later(player, 1, () => faceTree(player, station, "shape"));
@@ -343,11 +402,14 @@ function carve(player, station, type) {
     if (!carving) return;
     faceTree(player, station, "shape");
     const animation = core.CacheDefinitions.getSeqName(carving.animationId)?.replace("woodcutting", "canoeing_carve");
-    player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(animation)));
+    // Live sends it on every tick of the attempt, a failed roll's included (9bb0c6e2 ticks 1131-1141).
+    const animate = () => player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId(animation)));
+    animate();
+    for (let n = 1; n < CARVE_ROLL_TICKS; n++) later(player, n, animate);
     later(player, CARVE_ROLL_TICKS, (job) => {
       const axe = axeToContinue(player, station, type.level, STATE_FELLED);
       if (!axe) return;
-      if (Math.random() >= chance(level(player), SHAPE_CHANCES[axe.tier])) { later(player, CARVE_RETRY_TICKS, attempt); return; }
+      if (Math.random() >= chance(level(player), SHAPE_CHANCES[axe.tier])) { animate(); later(player, CARVE_RETRY_TICKS, attempt); return; }
       setVar(player, station.state, type.id);
       setVar(player, "canoe_avoid_if", 0);
       player.getSkillManager().addExperience(core.Skill.WOODCUTTING, type.xp);
@@ -365,7 +427,7 @@ function float({ player, object }) {
   if (!usable(player, station)) return false;
   const type = TYPES.find((t) => t.id === state(player, station));
   if (!type) return;
-  startJob(player);
+  startStationJob(player);
   setVar(player, station.state, type.id + 4);
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("canoeing_pushing_into_water")));
   player.getPacketSender().sendObjectAnimation(object, new core.Animation(core.CacheDefinitions.getSeqId("canoeing_station_animations")));
@@ -385,24 +447,61 @@ function paddle({ player, object }) {
   const station = stationOf(object);
   if (!usable(player, station)) return false;
   if (!TYPES.some((t) => state(player, station) === t.id + 10)) return;
+  // A refused Chop-down at another station may have selected that one.
+  selectStation(player, station);
   openMenu(player, station, station.river ? MAP_DOUGNE : MAP_LUM, station.river ? [7, 12, 17, 22, 27] : [7, 12, 17, 22, 27, 28], MAP_MODAL_ARGS);
 }
 
+/** The variables the client keeps for the ride: its view and its area sounds. */
+function setRideView(player, on) {
+  const sender = player.getPacketSender();
+  for (const name of RIDE_VARBITS) setVar(player, name, Number(on));
+  setVarp(player, AREA_SOUNDS_OVERRIDE_VARP, on ? sender.getVarp(core.CacheDefinitions.getVarpId(AREA_SOUNDS_VARP)) : 0);
+  setVarp(player, AREA_SOUNDS_OVERRIDDEN_VARP, Number(on));
+}
+
+/** Gives back what `setRideView` and `travel` took; a client that is logging out gets no interfaces. */
+function endRideView(player, logout) {
+  setRideView(player, false);
+  if (logout) return;
+  if (player.getAttribute(core.XPDROPS_ENABLED_ATTRIBUTE) === true) player.getPacketSender().sendSubInterface(XP_DROPS_UID, XP_DROPS_GROUP, 1);
+  scenes.restoreTabs(player);
+}
+
+/** Frees a player who was moved to the landing but not released by the scene's end. */
+function releaseRide(player, logout) {
+  scenes.controls(player, false);
+  endRideView(player, logout);
+}
+
 function sceneEnded(player, scene, logout) {
-  for (const name of RIDE_VARBITS) setVar(player, name, 0);
+  // `land` ends the scene a little before the arrival, which gives everything back.
+  if (scene.landed) return;
+  endRideView(player, logout);
   const back = player.getAttribute(RETURN_ATTRIBUTE);
   if (back) player.moveTo(new core.Location(...back));
   player.setAttribute(RETURN_ATTRIBUTE, null);
   scenes.closeFade(player);
-  if (!logout) scenes.restoreTabs(player);
   finishJob(player, jobs.get(player));
   if (logout) clearCanoe(player);
 }
 
-function arrive(player, from, to, type) {
+/** Under the black screen, the move to the landing; the player stays held until the canoe arrives. */
+function land(player, scene, ride, to, type) {
   player.setAttribute(RETURN_ATTRIBUTE, null);
-  scenes.end(player, false);
+  scene.landed = true;
+  jobs.get(player).landed = true;
+  scenes.end(player, false, { release: false });
   player.moveTo(new core.Location(...to.landing, 0));
+  player.performAnimation(new core.Animation(-1));
+  player.getPacketSender().sendCameraReset();
+  later(player, ride.arrive - ride.land, (job) => arrive(player, job, to, type));
+}
+
+function arrive(player, job, to, type) {
+  job.landed = false;
+  releaseRide(player, false);
+  finishJob(player, job);
   scenes.fade(player, false);
   clearCanoe(player);
   player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, `You arrive at ${to.name}.<br>Your canoe sinks into the water after the hard journey.`);
@@ -439,6 +538,11 @@ function drift(scene, piece, [x, y]) {
 function travel(player, from, to, type) {
   if (!usable(player, from) || !canTravel(from, to, type) || state(player, from) !== type.id + 10) return;
   startJob(player);
+  setBusy(player, true);
+  if (from.id === LUMBRIDGE && !player.getAttribute(LUMBRIDGE_RIDE_ATTRIBUTE)) {
+    player.setAttribute(LUMBRIDGE_RIDE_ATTRIBUTE, true);
+    setVar(player, LUMBRIDGE_RIDE_VARBIT, 1);
+  }
   const at = player.getLocation();
   player.setAttribute(RETURN_ATTRIBUTE, [at.getX(), at.getY(), at.getZ()]);
   scenes.fade(player, true);
@@ -448,7 +552,8 @@ function travel(player, from, to, type) {
     player.moveTo(new core.Location(...ride.tile, 0));
     scenes.controls(player, true, true);
     scenes.hideTabs(player);
-    for (const name of RIDE_VARBITS) setVar(player, name, 1);
+    player.getPacketSender().closeSubInterface(XP_DROPS_UID);
+    setRideView(player, true);
     scenes.later(scene, 1, () => row(player, scene, ride, from, to, type));
   });
 }
@@ -462,7 +567,7 @@ function row(player, scene, ride, from, to, type) {
   // league task (Take a Canoe to Champions Guild) on this tick, `ride.arrive` ticks (26 river, 21 cave) before the arrival (RSProx 227/1710 tick 6860).
   api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
   // The Lumbridge Diary's waka counts here too, 26 ticks before the landing (RSProx 227/1723 ticks 9331 and 9357).
-  if (from.id === 1 && to.id === 4 && type.id === 4) {
+  if (from.id === LUMBRIDGE && to.id === 4 && type.id === 4) {
     api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
   }
   player.performAnimation(new core.Animation(core.CacheDefinitions.getSeqId("canoeing_rowing")));
@@ -475,7 +580,7 @@ function row(player, scene, ride, from, to, type) {
   }
   scenes.later(scene, 1, () => scenes.fade(player, false));
   scenes.later(scene, ride.fadeOut, () => scenes.fade(player, true));
-  scenes.later(scene, ride.arrive, () => arrive(player, from, to, type));
+  scenes.later(scene, ride.land, () => land(player, scene, ride, to, type));
 }
 
 function select({ player, buttonId, groupId = buttonId >>> 16, childId = buttonId & 0xffff, opId = 1 }) {
@@ -492,25 +597,29 @@ function select({ player, buttonId, groupId = buttonId >>> 16, childId = buttonI
   const to = stations.filter((s) => s.river === menu.station.river)[buttons.indexOf(childId)];
   const type = TYPES.find((t) => state(player, menu.station) === t.id + 10);
   if (!to || !type || !canTravel(menu.station, to, type)) return;
-  closeMenu(player);
-  if (to.id === 0 && player.getPacketSender().getVarbit(WILDERNESS_WARNING_DISABLED_VARBIT) !== 1) {
+  const warn = to.id === 0 && player.getPacketSender().getVarbit(WILDERNESS_WARNING_DISABLED_VARBIT) !== 1;
+  closeMenu(player, !warn);
+  if (warn) {
     api.sendMultiChatboxPrompt(player, "Travel into the Wilderness? This is a one-way trip.", "Yes, take me into the Wilderness.", () => travel(player, menu.station, to, type), "No, stay here.", () => {});
   } else travel(player, menu.station, to, type);
 }
 
 function menuClosed({ player, interfaceId }) {
-  if (player.getAttribute(MENU_ATTRIBUTE)?.group === interfaceId) player.setAttribute(MENU_ATTRIBUTE, null);
+  if (player.getAttribute(MENU_ATTRIBUTE)?.group !== interfaceId) return;
+  player.setAttribute(MENU_ATTRIBUTE, null);
+  setBusy(player, false);
 }
 
 function restore({ player }) {
   const back = player.getAttribute(RETURN_ATTRIBUTE);
   if (back) { player.moveTo(new core.Location(...back)); player.setAttribute(RETURN_ATTRIBUTE, null); }
+  if (player.getAttribute(LUMBRIDGE_RIDE_ATTRIBUTE)) setVar(player, LUMBRIDGE_RIDE_VARBIT, 1);
 }
 
 function logout({ player }) {
   if (scenes.get(player)) scenes.end(player, true);
-  finishJob(player, jobs.get(player));
   player.setAttribute(MENU_ATTRIBUTE, null);
+  finishJob(player, jobs.get(player), true);
   clearCanoe(player);
 }
 
@@ -561,6 +670,7 @@ function attach(pluginApi) {
   api = pluginApi;
   scenes = createQuestScenes(api, { onEnd: sceneEnded });
   api.persistAttribute(AXE_ATTRIBUTE, null);
+  api.persistAttribute(LUMBRIDGE_RIDE_ATTRIBUTE, false);
   api.persistAttribute(RETURN_ATTRIBUTE, null, { boundToPlace: true });
   api.onObjectInteraction("Canoe Station", { "Chop-down": chop, "Shape-Canoe": shape, "Float Log": float, "Float Canoe": float, "Paddle Log": paddle, "Paddle Canoe": paddle });
   api.onNpcsInteraction(ASSISTANTS, { "Store-axe": storeAxe });

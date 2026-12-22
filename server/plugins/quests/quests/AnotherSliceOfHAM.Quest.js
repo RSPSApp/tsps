@@ -222,7 +222,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
   // Condition / action / message step ids (transcript page)
   // ==========================================================================
 
-  const START_REQUIREMENT_CONDITION_ID = "Ws5v82";
+  const START_REQUIREMENT_CONDITION_ID = "puS7cf";
   const NO_TROWEL_CONDITION_IDS = new Set(["kwsK4j", "N8rI8b"]);
   const NO_BRUSH_CONDITION_IDS = new Set(["f2Mdf8", "LAyrwg", "qbL4Lo"]);
   const NO_SPACE_CONDITION_IDS = new Set(["eFC54U", "KeYJKb", "FVoDCv"]);
@@ -449,7 +449,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
       // Ur-tag is shared with the earlier Dorgeshuun quests; only claim him once
       // this quest can actually be started.
       if (!meetsRequirements(player)) return false;
-      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-ur-tag-or-ambassador-alivjar");
+      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-ur-tag");
       return;
     }
     if (stage < STAGE.ARTEFACTS) {
@@ -465,7 +465,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     const stage = stageOf(player);
     if (stage === 0) {
       if (!meetsRequirements(player)) return false;
-      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-ur-tag-or-ambassador-alivjar");
+      startTranscript(api, player, npcId, PAGE, "starting-off-talking-to-ambassador-alvijar");
       return;
     }
     if (stage < STAGE.ARTEFACTS) {
@@ -640,7 +640,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     if (stage !== STAGE.TUNNEL) return false;
     startTranscript(api, player, npcId, PAGE, player.getLocation().getY() >= 9000
       ? "talking-to-the-sergeants-in-the-lumbridge-swamp-talking-to-the-sergeants-in-the-lumbridge-swamp-caves"
-      : "talking-to-the-sergeants-in-the-lumbridge-swamp-talking-to-the-sergeants-on-the-surface-after-talking-to-them-in-the-cave",
+      : "talking-to-the-sergeants-in-the-lumbridge-swamp-talking-to-the-sergeants-on-the-surface-again",
     undefined, npc);
   }
 

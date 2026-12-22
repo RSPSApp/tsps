@@ -424,6 +424,8 @@ const CONDITIONS = [
   [/^If the player already has an assignment:/, ({ task }) => task != null],
   [/^If the player already has an assignment, and they have become ineligible/, () => false],
   [/^If the player has a high combat level:/, () => false],
+  // Spria's re-fetched bands of that line (20-39, 40-69, 70+): still off, as the old line was; no recording shows them.
+  [/^If the player has a combat level of (?:20-39|40-69|70\+):/, () => false],
   [/^If the player has disabled combat checking:/, ({ player }) => State.varbit(player, "combat_level_reqs_disabled") === 1],
   [/^If the player has enabled combat checking:/, ({ player }) => State.varbit(player, "combat_level_reqs_disabled") !== 1],
   [/^If the assignment isn't on \w+'s task list:/, ({ task, master }) => task != null && !onMastersList(master, task)],
@@ -440,9 +442,7 @@ const CONDITIONS = [
   [/^If the task selected has a clue scroll modifier:/, ({ task }) => task?.modifier?.id === MODIFIER.CLUES],
   [/^If the task selected has a superior unique chance modifier:/, ({ task }) => task?.modifier?.id === MODIFIER.SUPERIOR_UNIQUES],
   [/^If the task selected has a Slayer experience modifier:/, ({ task }) => task?.modifier?.id === MODIFIER.XP],
-  [/^Less than 25 tasks completed:/, ({ player }) => mortimerTasks(player) < 25],
-  [/^25-39 tasks completed:/, ({ player }) => mortimerTasks(player) >= 25 && mortimerTasks(player) < 40],
-  [/^40-49 tasks completed:/, ({ player }) => mortimerTasks(player) >= 40 && mortimerTasks(player) < 50],
+  [/^Less than 50 tasks completed:/, ({ player }) => mortimerTasks(player) < 50],
   [/^50\+ tasks completed:/, ({ player }) => mortimerTasks(player) >= 50],
 ];
 

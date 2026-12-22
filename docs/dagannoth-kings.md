@@ -246,9 +246,12 @@ Echo profile applies (EchoBosses).
   Its strategy section ("Acid is only ever thrown during Prime's attack") contradicts that line; the
   mechanics line is the one followed. See [Recorded difference](#recorded-difference).
 - **Death:** the king struck dies of the hit; the poison clears on that tick (155 of 155; live puts an
-  invisible loc over each tile, here the poison loc is removed); the other two die the tick after
-  (most endings). Live plays the struck king's death animation on that tick (128 of 155); the engine
-  plays each a tick later, as for the normal kings. Each king a player damaged drops its own table
+  invisible loc over each tile, here the poison loc is removed), and the other two are out of
+  hitpoints on the same tick (155 of 155). The struck king and Prime fall the tick after and are gone
+  3 ticks after the blow; Supreme falls at once and is gone after 2 unless he was the one struck. So
+  with Rex struck last, Prime goes with him and Supreme a tick before (63 of 102; Rex goes later when he
+  was walking, 24 of 102). With Prime struck, Rex and Supreme go together a tick before him (13 of 15).
+  With Supreme struck, all three go together when Rex stands still. Each king a player damaged drops its own table
   (no undamaged king dropped, 155 of 155; Wiki: the player must deal at least 1 damage to each king
   for its loot). The credit lasts the whole encounter: as the pool runs out, each king the player
   damaged credits them afresh, so a king struck only in an early window still drops. The encounter
@@ -316,6 +319,11 @@ as live does. It is a client rendering fix of its own.
 - "Rapid Succession" (Elite): all three within 9 seconds (already implemented;
 captured firing in 89).
 - "Toppling the Diarchy" (Elite): Rex + one other same tick (already implemented).
+- Echo kills finish both. Only kings the player damaged count, however early in the encounter
+  (Leagues V, rsprox 227): both came on the first kill with all three hurt in 89 (tick 5351), 910295
+  (17779) and 910414 (3771), and neither in the eleven kills of 910469, where Prime was never hurt.
+  In 910477, kill 12 gave Rapid Succession alone (each king went on a tick of its own), kill 13 no
+  Toppling (Prime went with Rex, unhurt) and kill 14 gave it (both hurt).
 - "Death to the Seer/Archer/Warrior King" (Elite): kill while under attack by the
 other two (follow-ups, not implemented here).
 

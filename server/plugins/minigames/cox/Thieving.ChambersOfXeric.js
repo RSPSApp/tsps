@@ -234,7 +234,9 @@ class ThievingRoom extends Raid.Room {
     }
     Shared.animate(player, 536);
     const lockpick = ITEM.LOCKPICKS.some((id) => Shared.has(player, id));
-    if (Math.random() >= openChance(Shared.level(player, "THIEVING"), lockpick)) return true;
+    const rolled = { player, success: Math.random() < openChance(Shared.level(player, "THIEVING"), lockpick) };
+    Shared.api().emitCustomEvent("thieving:roll", rolled);
+    if (!rolled.success) return true;
     Shared.later(player, 1, () => this.openChest(player, object, at));
     return false;
   }

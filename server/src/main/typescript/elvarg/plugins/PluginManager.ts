@@ -1718,8 +1718,8 @@ export class PluginManager {
     }
   }
 
-  public static emitCanEquip(player: any, slot: number, item: any): boolean | null {
-    const event: PluginCanEquipEvent = { player, slot, item, allow: null };
+  public static emitCanEquip(player: any, slot: number, item: any, unprompted = false): boolean | null {
+    const event: PluginCanEquipEvent = { player, slot, item, allow: null, unprompted };
     for (const hook of PluginManager.canEquipHooks) {
       PluginManager.executeHook(hook, event, "can_equip", "can_equip");
       if (event.allow !== null) {
@@ -4816,7 +4816,7 @@ export class PluginManager {
       registerItemShopCurrency: (itemId, options) => {
         ShopManager.registerItemCurrency(itemId, options);
       },
-      persistAttribute: (key, defaultValue, options) => PlayerSave.persistAttribute(key, defaultValue, options),
+      persistAttribute: (key, defaultValue, options) => PlayerSave.persistAttribute(key, defaultValue, options, pluginName),
       displacedAttribute: (player, key) => PlayerSave.displacedAttribute(player, key),
       setPlayerPersistence: (persistence) => {
         if (

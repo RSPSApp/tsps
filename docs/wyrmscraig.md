@@ -81,7 +81,7 @@ Grace's ([its doc](quests/fallen-from-grace/README.md)).
   - the dust starts on the centre (delay 0), then 2 cycles under the angel and 2 more per tile out.
   - All ten captured cleaves match tile for tile, delays included; the test checks their sizes.
 - **Being caught:** up to 31, halved by Protect from Melee. The tile is where the player stood before moving that tick.
-- **Dodging:** out of the quarter, beside the angel on the far side from the sword (not behind it), the player's next hit is sure to land for at least half their max hit (Wiki).
+- **Dodging:** out of the quarter, beside the angel on the far side from the sword (not behind it), the player's next attack is sure to land for at least half their max hit (Wiki). The attack takes the reward as it is made, so a swing already in the air when she cleaves doesn't use it up.
 
 **Blast:**
 - **The throw:** animation 14443 and graphic 4014. The ball (4015) flies to a tile 1–2 tiles from the player, never the player's own, its shadow (1448) on the tile. It lands 6 ticks later (enraged: 5).

@@ -100,6 +100,12 @@ Brutus sessions (105358-105383) were compared with the plugin. Fixed from 105374
   experience?", then the "Your wish has been granted!" statement (1530-1543), instead of the
   stat-advance interface.
 
+The fight's length, printed with the kill count, runs from Brutus appearing to the hit that kills him, not to the end of
+his death animation. The Wiki's talk page for
+[Brutus Speed-Trialist](https://oldschool.runescape.wiki/w/Talk:Brutus_Speed-Trialist?oldid=15135726) times the kills that
+way (1.2 seconds with a halberd's special, 1.8 with one big hit), and the task needs less than 2. No public recording of a
+post-quest kill's own duration line was found.
+
 Respawn timing: the captures show 35 ticks from the kill-count message to the next bull and 12
 from a ring, against the Wiki's 36 and 13. Those may count from different ticks, so the Wiki's
 figures stay.

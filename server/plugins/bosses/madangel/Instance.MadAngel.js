@@ -9,6 +9,7 @@
  * isn't finished (`defeated`), its corpse with the climbable pew as the way out.
  */
 const Common = require("./Common.MadAngel");
+const Achievements = require("./CombatAchievements.MadAngel");
 
 const CHUNK = 8;
 const PLANES = 4;
@@ -82,6 +83,9 @@ class Session {
     this.boss = null;
     this.fight = null;
     this.ended = false;
+    /** This visit, for the Combat Achievements: kills since the player came in, and when that was. */
+    this.kills = 0;
+    this.enteredCycle = 0;
   }
 
   /** As captured, the copy's broken pew is the way out (Exit, Quick-exit) rather than the way in. */
@@ -173,6 +177,7 @@ function enter(session) {
   if (session.defeated) session.placeClimbPew();
   else session.placeExitPew();
   player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
+  Achievements.entered(session);
 }
 
 /** Moves the player back outside the pew; the area's postLeave ends the cathedral. */

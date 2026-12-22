@@ -220,16 +220,16 @@ function formatPlayerText(text, player) {
   });
 }
 
-/**
- * Most records list several variants and name no default, which used to leave the
- * NPC silent. Prefer the standard talk transcript over overhead shouts.
- */
 /** The first of `pages` that `accept`s and has `wanted`: by the index's variant list, then by the dump's own variants. */
 function findVariantPage(data, pages, wanted, accept) {
   return pages.find((entry) => accept(entry) && entry.variants.includes(wanted))
     ?? pages.find((entry) => accept(entry) && Object.hasOwn(data[entry.page]?.variants ?? {}, wanted));
 }
 
+/**
+ * Most records list several variants and name no default, which used to leave the
+ * NPC silent. Prefer the standard talk transcript over overhead shouts.
+ */
 function pickVariant(npc) {
   if (npc?.activation === "explicit") return undefined;
   if (Array.isArray(npc?.steps)) return npc.steps;

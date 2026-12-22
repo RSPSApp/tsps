@@ -244,6 +244,29 @@ function scrollFirsts({ player }) {
   return openFirsts(player);
 }
 
+/**
+ * The board of League Firsts that stood in Lumbridge Castle on a league's own world (Wiki: League Firsts Board,
+ * Info Board (Trailblazer Reloaded League), their map pins), by the world's league type.
+ */
+const BOARDS = { 2: { id: 37482, x: 3225, y: 3208 }, 4: { id: 49995, x: 3223, y: 3211 } };
+const SCENERY = 10;
+let coreApi = null;
+
+function placeBoard() {
+  const board = BOARDS[Common.worldLeague()];
+  if (!board) return;
+  const { ObjectManager, GameObject, Location } = coreApi;
+  ObjectManager.register(new GameObject(board.id, new Location(board.x, board.y, 0), SCENERY, 0, null), true);
+}
+
+/** Read: the firsts table, whoever reads it (the board stands on a league world). */
+function readBoard({ player, objectId }) {
+  if (!Object.values(BOARDS).some((board) => board.id === objectId)) return false;
+  openModal(player, records().firsts.group);
+  showFirsts(player, Common.worldLeague() ?? leagueTypes().at(-1));
+  return true;
+}
+
 const SCREENS = { trophies: openTrophies, statistics: openStatistics, rankings: openRankings, firsts: openFirsts };
 
 function recordsCommand({ player, parts }) {
@@ -270,10 +293,14 @@ module.exports = function attach(api) {
   api.onNpcInteraction(TUTOR, { "Claim-trophies": claimTrophies });
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onObjectInteraction(SCROLL, { "League-statistics": scrollStatistics, "League-rankings": scrollRankings, "League-firsts": scrollFirsts });
+  coreApi = api.core;
+  api.onServerStartup(placeBoard);
+  api.onObjectInteraction("Info Board", { Read: readBoard });
+  api.onObjectInteraction("League Firsts Board", { Read: readBoard });
   api.onInterfaceActionButton(trophyItems, clickTrophy);
   api.onInterfaceActionButton(firstsDropdown, pickFirsts);
   api.registerCommand("leaguerecords", recordsCommand, api.core.PlayerRights.DEVELOPER,
     "Open a league record screen: ::leaguerecords <trophies|statistics|rankings|firsts>");
 };
 
-module.exports._test = { savedPoints, masks, trophies, readSavedPoints };
+module.exports._test = { placeBoard, readBoard, savedPoints, masks, trophies, readSavedPoints };

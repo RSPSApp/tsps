@@ -24495,7 +24495,7 @@
                 ],
                 "uncovered": [
                   "cam_lookat 3228,9495 height 500 joins the start pan in two recordings (100229f7 t428, 97d9f5be t541) and is missing from the other five; ours sends none.",
-                  "The stories for quests not told in a recording come from the Wiki transcript.",
+                  "The stories for quests not told in a public recording come from the Wiki transcript.",
                   "Juna's words before the bowl is made, and for the magic stone used on her, have no public recording."
                 ]
               },

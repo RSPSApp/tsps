@@ -21,7 +21,7 @@ const DROPS = require("../data/definitions/npc-drops.json");
  * Grotesque Guardians' data, the revenants' and the giant lairs' chests) and are checked in
  * league-passives.test.cjs.
  */
-const OWN_TABLES = new Set(["Grotesque Guardians", "Revenants", "Revenants (Raging Echoes)", "Obor", "Bryophyta"]);
+const OWN_TABLES = new Set(["Grotesque Guardians", "Grotesque Guardians (Shattered Relics)", "Wintertodt (Shattered Relics)", "Revenants", "Revenants (Raging Echoes)", "Obor", "Bryophyta"]);
 
 /**
  * Items a row names that no table drops: what a league gives in place of a part (the page's

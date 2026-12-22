@@ -687,6 +687,12 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   waystones in pages, not past Wilderness level 20, Canifis needing Priest in Peril and Prifddinas
   Song of the Elves; the tiles are this server's (the Wiki names only the towns).
 
+- **Slot passives:** this league has no relic tiers; its tiers are the fragment slots (Wiki
+  /Shattered_Relics_League, Tiers), so `Fragments.LeagueMode` answers `league:highest-tier` with
+  the open slots and leagues.json league 3 uses the usual tier passives: XP 8x / 12x / 16x at the
+  third / fifth / seventh slot, run energy and scroll boxes from the second, boosted drops 2x at
+  the fourth and 3x at the sixth (league 3's rows of league-boosted-drops.json). The doubled
+  Kourend favour (favour is gone) and repeatable Slayer task choice are not done.
 - **Unlocks (733):** skills, bosses and quest packs bought with renown, at the cache's prices for
   skills and bosses. Quest packs have no price in the cache: each pack's varbit holds its price
   now, from the Wiki's Initial Cost less the prerequisite packs already unlocked, and 0 once

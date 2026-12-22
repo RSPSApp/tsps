@@ -98,3 +98,14 @@ test("a Farming harvest and a chinchompa catch are not tripled or noted", (t) =>
   PM.emitCustomEvent("hunter:rewards", catchRequest);
   assert.deepEqual([catchRequest.xp, catchRequest.rewards[0][1]], [198, 1]);
 });
+
+test("an open reagent pouch is no room for a harvest it never takes", () => {
+  const core = PM.getCoreApi();
+  const id = (name) => { for (let i = 20000; i < 40000; i++) if (core.CacheDefinitions.getItem(i)?.name === name) return i; };
+  const pouch = id("Open reagent pouch");
+  const inventory = { getValidItems: () => [new core.Item(pouch)], contains: (item) => item === pouch };
+  const player = { getInventory: () => inventory, getAttribute: () => undefined, getEquipment: () => ({ getValidItems: () => [] }), getProfile: () => "main" };
+  const ask = (containers) => { const r = { player, itemId: core.ItemIds.LIMPWURT_ROOT, skill: core.Skill.FARMING, room: false, containers }; PM.emitCustomEvent("storage:room", r); return r.room; };
+  assert.equal(ask(undefined), true);
+  assert.equal(ask(false), false);
+});

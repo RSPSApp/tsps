@@ -840,7 +840,8 @@ function hasSpaceFor(player, state) {
     const inventory = player.getInventory();
     if (!inventory.isFull()) return true;
     // Content may still have somewhere to put it ("storage:room": a noted stack).
-    const room = { player, itemId: crop?.produce, skill: core.Skill.FARMING, room: false };
+    // `containers` false: an open sack or pouch takes nothing from a harvest (no `storage:gather`).
+    const room = { player, itemId: crop?.produce, skill: core.Skill.FARMING, room: false, containers: false };
     core.PluginManager.emitCustomEvent("storage:room", room);
     if (room.room) return true;
     // An open herb sack takes the herbs itself (Guild.storeCrop).

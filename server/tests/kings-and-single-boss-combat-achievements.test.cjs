@@ -185,6 +185,7 @@ function kings(t) {
   for (const king of Object.values(all)) {
     king.getCombat().reset();
     king.getTimers().cancel(core.TimerKey.FREEZE);
+    king.getMovementQueue().setBlockMovement(false); // held by `chainhit`
     king.setHitpoints(king.getMaxHitpoints());
     king.moveTo(king.getSpawnPosition().clone());
   }
@@ -225,8 +226,9 @@ test("Kings: a King who is fighting somebody else doesn't count", (t) => {
   assert.equal(done(player, "Death to the Archer King"), false);
 });
 
-/** Casts at the monster from the player's own runes, on the spell's book. */
+/** Casts at the monster, its Magic drained so that few miss, from the player's own runes, on the spell's book. */
 function cast(player, npc, name) {
+  npc.setCurrentLevels(core.Skill.MAGIC, 0);
   const spell = core.CombatSpells[name].getSpell();
   player.setSpellbook(spell.getSpellbook());
   for (const rune of spell.itemsRequired(player)) if (!player.getInventory().contains(rune)) player.getInventory().adds(rune.getId(), 1000);
@@ -306,6 +308,8 @@ function chainhit(t) {
   player.moveTo(new core.Location(...EAST));
   for (const king of [prime, supreme]) king.moveTo(king.getSpawnPosition().clone());
   rex.moveTo(new core.Location(2913, 4448, 0));
+  // Held there: a step by one of them can take Prime out of the axe's reach, or bring Supreme into it.
+  for (const king of [rex, prime, supreme]) king.getMovementQueue().setBlockMovement(true);
   tick(1, player);
   // Their Defence drained, as a player's hammer or godsword would, so that the axe hits them.
   for (const king of [rex, prime]) king.setDefenceLevel(0);
@@ -533,16 +537,27 @@ test("Who Is the King Now?: ten kills in one rented lair, counted again after le
 // ------------------------------------------------------------------ Lizardman shamans
 
 const TEMPLE_SHAMAN = 8565;
+const Spoiled = require("../plugins/achievements/combatachievements/Spoiled.CombatAchievements");
 const SHAMAN_ATTACK = { RANGED: 0, ACID: 4, SUMMON: 6 };
+
+/**
+ * The player's levels against being hit: 1 while a test waits for a monster's attack to land, 99 after it.
+ * Magic counts too, as most of the defence against Magic: at 99 the smoke devil lands about one shot in 25.
+ */
+function guard(player, level) {
+  for (const skill of ["DEFENCE", "MAGIC"]) player.getSkillManager().setCurrentLevel(core.Skill[skill], level, false);
+}
 
 /** Has the monster attack the player until something hurts them, then stand still; gives what did. */
 function hurt(npc, player) {
   player.hurtBy.length = 0;
+  guard(player, 1);
   npc.getCombat().setAttackDelay(0);
   until(() => {
     if (npc.getCombat().getTarget() !== player) npc.getCombat().attack(player);
     return player.hurtBy.length > 0;
   }, "a hit on the player", 150, player);
+  guard(player, 99);
   pause(npc);
   return player.hurtBy[0];
 }
@@ -588,10 +603,12 @@ test("Shayzien Protector: a temple shaman whose spawns hurt the player, but not 
 test("Shayzien Protector: acid still in the air as the shaman's killing hit lands doesn't count", (t) => {
   const roll = core.Misc.randomInclusive;
   t.mock.method(core.Misc, "randomInclusive", (low, high) => (low === 0 && (high === 6 || high === 7) ? SHAMAN_ATTACK.ACID : roll.call(core.Misc, low, high)));
-  const player = login(t, [1290, 10094, 0]);
+  // Whoever these shamans hurt in the test before is forgotten first, and none attacks until told to.
+  tick(Spoiled.FORGET_TICKS + 1);
   let npc;
-  until(() => { npc = npcAt(TEMPLE_SHAMAN, 1292, 10096); return npc; }, "a shaman", 120, player);
+  until(() => { npc = npcAt(TEMPLE_SHAMAN, 1292, 10096); return npc; }, "a shaman", 120);
   for (const other of World.getNpcs()) if (other?.getId?.() === TEMPLE_SHAMAN) pause(other);
+  const player = login(t, [1290, 10094, 0]);
   stepBeside(player, npc);
   wield(player, Items.ABYSSAL_WHIP);
   tick(1, player);
@@ -838,6 +855,7 @@ test("Hazard Prevention: a hit that lands on a player who has left doesn't count
   const { player, npc } = smokeDevil(t);
   // Six tiles from it: near enough for either to attack, far enough to be gone before the hit lands.
   const inside = (boss) => new core.Location(boss.getLocation().getX() + boss.getSize() + 5, boss.getLocation().getY(), 0);
+  guard(player, 1);
   // Gone as each shot leaves it, until one lands on the player outside.
   until(() => {
     if (player.hurtBy.length > 0) return true;
@@ -851,6 +869,7 @@ test("Hazard Prevention: a hit that lands on a player who has left doesn't count
     tick(5, player);
     return player.hurtBy.length > 0;
   }, "a shot on the player outside", 60, player);
+  guard(player, 99);
   assert.ok(player.hurtBy.every((source) => source === npc), "by its shot");
   player.moveTo(inside(npc));
   kill(player, npc, { attack: () => cast(player, npc, "FIRE_BLAST") });

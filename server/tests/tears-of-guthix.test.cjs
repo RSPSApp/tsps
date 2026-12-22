@@ -241,7 +241,7 @@ test("the chasm's light creatures are nine multinpc spawns that drift a tile a t
 test("WGS leaves the crossing creatures to Tears and still handles its northern descent", () => {
   const h = captureApi(), plays = [];
   require("../plugins/quests/wgs/Chasm.WhileGuthixSleeps")({
-    api: h.api, ATTRIBUTES: [], stage: () => 720, held: () => true, play: (...args) => plays.push(args),
+    api: h.api, ATTRIBUTES: [], stage: () => 720, open: () => false, held: () => true, play: (...args) => plays.push(args),
   });
   const attract = h.hooks.onNpcInteraction.find(([name]) => name === "Light creature")[1].Attract;
   const player = { getLocation: () => new core.Location(3235, 9526, 2) };

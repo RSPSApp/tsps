@@ -350,7 +350,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const SPELL = Object.freeze({ sound: 190, graphic: 160, height: 80, ticks: 4 });
   const AMULET_SPELL_LINE_END = "Now give me a moment.";
   const OOKS_SOUND = 1679;
-  /** The dentures' and the mould's crates (ticks 2130 and 2182); no recording has the spare controls taken. */
+  /** The dentures' and the mould's crates (ticks 2130 and 2182); neither recording takes the spare controls. */
   const CRATE_SOUND = 2582;
   const ARROW_ITEM = ItemIdentifiers.IRON_ARROW_P_; // 885
   const COINS_PILE_ITEM = 1004; // the reward box's heap of coins

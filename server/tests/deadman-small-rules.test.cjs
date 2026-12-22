@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/deadman-small-rules.test.cjs
-// Small Deadman rules: 5-minute skull, looting bag, minigame teleports (DeadmanMode:enabled, a real Deadman character).
+// Small Deadman rules: looting bag, minigame teleports (DeadmanMode:enabled, a real Deadman character).
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -48,17 +48,6 @@ function character(t, charms = [], profile = "deadman") {
 const ask = (name, request) => { PM.emitCustomEvent(name, request); return request; };
 const where = (p, x, y) => p.setLocation(new core.Location(x, y, 0));
 
-const skullSeconds = (attacker) => {
-  const policy = { attacker, seconds: 30 * 60 };
-  PM.emitCustomEvent("combat:pvp-skull", policy);
-  return policy.seconds;
-};
-
-test("the PvP skull lasts 5 minutes for a Deadman character, 30 for anyone else", (t) => {
-  assert.equal(skullSeconds(character(t)), 5 * 60);
-  assert.equal(skullSeconds(character(t, [], "main")), 30 * 60);
-});
-
 test("the looting bag takes items anywhere outside the guarded zones and nowhere inside them", (t) => {
   const p = character(t);
   where(p, 3200, 3300); // Lumbridge Swamp, no Wilderness
@@ -67,6 +56,8 @@ test("the looting bag takes items anywhere outside the guarded zones and nowhere
   const inside = ask("looting-bag:usable", { player: p, usable: true, message: "x" });
   assert.equal(inside.usable, false);
   assert.match(inside.message, /guarded area/);
+  p.setLocation(new core.Location(3213, 3428, 1)); // upstairs is inside too
+  assert.equal(ask("looting-bag:usable", { player: p, usable: true, message: "x" }).usable, false);
   const main = character(t, [], "main");
   where(main, 3213, 3428);
   assert.deepEqual(ask("looting-bag:usable", { player: main, usable: true, message: "x" }), { player: main, usable: true, message: "x" });

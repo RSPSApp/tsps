@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/deadman-small-rules-off.test.cjs
-// Small Deadman rules: 5-minute skull, looting bag, minigame teleports (the ordinary world: DeadmanMode off, even for a character whose profile says deadman).
+// Small Deadman rules: looting bag, minigame teleports (the ordinary world: DeadmanMode off, even for a character whose profile says deadman).
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -47,16 +47,9 @@ function character(t, charms = [], profile = "deadman") {
 
 const ask = (name, request) => { PM.emitCustomEvent(name, request); return request; };
 
-const skullSeconds = (attacker) => {
-  const policy = { attacker, seconds: 30 * 60 };
-  PM.emitCustomEvent("combat:pvp-skull", policy);
-  return policy.seconds;
-};
-
-test("the ordinary world keeps its 30-minute skull, the Wilderness-only looting bag and the minigame teleports", (t) => {
+test("the ordinary world keeps the Wilderness-only looting bag and the minigame teleports", (t) => {
   const p = character(t);
   p.setLocation(new core.Location(3213, 3428, 0));
-  assert.equal(skullSeconds(p), 30 * 60);
   assert.equal(ask("looting-bag:usable", { player: p, usable: false, message: "x" }).usable, false, "not forced on outside the Wilderness");
   assert.equal(ask("looting-bag:usable", { player: p, usable: true, message: "x" }).usable, true, "not forced off in a town");
   assert.equal(ask("minigame-teleport:allowed", { player: p, allowed: true }).allowed, true);

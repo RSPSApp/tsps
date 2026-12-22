@@ -155,4 +155,8 @@ Not done: the 500,000 risk near a Deadman chest (chest slice), the Barbarian Ass
 
 ## Small rules (`deadman/Rules.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). The PvP skull lasts 5 minutes; the looting bag takes items anywhere outside the guarded zones (`data/guarded-zones.json`) and nowhere inside them; the minigame teleports are closed (Wiki: Deadman Mode#Skull status, #Town protection, #Other disabled content and restrictions). The refusal lines are ours.
+Iteration: permanent Deadman (world 345). The looting bag takes items anywhere outside the safezones (`Safezones.DeadmanMode.js`) and nowhere inside them; the minigame teleports are closed (Wiki: Deadman Mode#Town protection, #Other disabled content and restrictions). The refusal lines are ours.
+
+## Bolt pouch (`deadman/Closed.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadman character (Wiki: Deadman Mode#Other disabled content and restrictions): storing, Open and ground pickup ask `bolt-pouch:disabled`. The refusal line is ours.

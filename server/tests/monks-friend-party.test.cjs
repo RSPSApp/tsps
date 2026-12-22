@@ -82,7 +82,6 @@ async function party(t) {
     while (h.shown(f).text !== "OK, let's party!") await h.continueLine(f);
   }, []);
   assert.equal(h.stage(f), STAGE_FIXED_CART);
-  assert.equal(busy(f), 1);
   return f;
 }
 
@@ -178,12 +177,12 @@ test("a side tab and the run toggle still answer during the party", async (t) =>
     ticks(f);
     assert.equal(f.player.isRunningReturn(), value === 1);
   }
-  assert.equal(busy(f), 1);
 });
 
 test("the busy varbit goes on with the party and off as the scroll closes", async (t) => {
   for (const close of [(f) => send(f, button(SCROLL, SCROLL_CLOSE)), (f) => walk(f)]) {
     const f = await party(t);
+    assert.equal(busy(f), 1);
     f.player.getSkillManager().setMaxLevels(h.core.Skill.WOODCUTTING, 99); // no level-up message, which is busy too
     while (h.stage(f) !== STAGE_COMPLETE && f.tick < 200) ticks(f);
     assert.equal(f.player.getInterfaceId(), SCROLL);

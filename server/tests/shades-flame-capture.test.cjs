@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { encodeVarp } = require("../dist/net/protocol/ClientProtocol");
 
 const ALTAR = [3506, 3316], INSIDE = [3505, 3316], WALL = [3504, 3316];
 const SANCTITY = "shades-of-mortton:sanctity-tenths";
@@ -29,6 +30,17 @@ async function click(f, id, [x, y]) {
   h.tick(f);
 }
 
+/** One server tick as World.process orders it: the player's own turn, then the plugins' turn after it. */
+function turn(f) {
+  h.tick(f);
+  h.PM.emitPlayerProcess({ player: f.player });
+}
+const VARP_SANCTITY = 345;
+/** What the client is sent for the sanctity, as [ticks after `from`, value]. */
+const shownSanctity = (f, from) => f.packets.filter((p) => p.tick >= from)
+  .map((p) => [p.tick - from, Buffer.from(p.packet)])
+  .flatMap(([at, packet]) => [...Array(101).keys()].filter((value) => packet.equals(encodeVarp(VARP_SANCTITY, value))).map((value) => [at, value]));
+
 /** A player beside the lit altar with `items` and `sanctity` tenths of a percent. */
 async function actor(t, items, sanctity) {
   const f = h.actor(t, { stage: 85, done: ["priest_in_peril"], at: [...INSIDE, 0], items: [I.HAMMER, I.TINDERBOX] });
@@ -47,6 +59,9 @@ async function actor(t, items, sanctity) {
     h.ticks(f, 8);
     assert.ok(lit());
   }
+  const session = f.player.getSession(), send = session.sendClientPacket.bind(session);
+  f.packets = [];
+  session.sendClientPacket = (packet, ...rest) => { f.packets.push({ tick: f.tick, packet }); return send(packet, ...rest); };
   for (const id of items) f.player.getInventory().add(new core.Item(id, 1), false);
   f.player.setAttribute(SANCTITY, sanctity);
   return f;
@@ -92,6 +107,66 @@ test("below 20% the serum is refused in a message box, with no reach or pour, an
   assert.equal(sanctity(f), 164);
 });
 
+/** Runs until the status has just been refreshed: the next refresh is 4 ticks on. */
+async function onTheBeat(f) {
+  const was = f.player.getAttribute(SANCTITY);
+  f.player.setAttribute(SANCTITY, was - 10);
+  for (let i = 0; i < 8; i++) {
+    const from = f.tick + 1;
+    turn(f);
+    if (!shownSanctity(f, from).length) continue;
+    f.player.setAttribute(SANCTITY, was);
+    for (let n = 0; n < 4; n++) turn(f);
+    assert.equal(shownSanctity(f, f.tick).length, 1);
+    return;
+  }
+  assert.fail("the status is not refreshed");
+}
+
+test("the sanctity shown falls on the status's next 4-tick refresh, not with the vial (ea271680 t173-t177, 5da7a057 t236-t243)", async (t) => {
+  // The ticks between the last refresh and the oil: ea271680 (t173, sent t177), 5da7a057 (t235, oil t236, sent t239).
+  for (const [wait, first] of [[0, 4], [1, 3]]) {
+    const f = await actor(t, [I.OLIVE_OIL_4_], 340);
+    await onTheBeat(f);
+    // An action on a refresh tick comes after it.
+    if (wait === 0) for (let n = 0; n < 3; n++) turn(f);
+    const at = await useOnFlame(f, I.OLIVE_OIL_4_);
+    for (let n = 0; n < 6; n++) turn(f);
+    assert.equal(sanctity(f), 304);
+    assert.deepEqual(shownSanctity(f, at), [[first, 30]], `oil ${wait} ticks after a refresh`);
+  }
+});
+
+test("a refresh due while the serum's box is open comes as it closes, and the next 4 ticks later (ea271680 t219-t230)", async (t) => {
+  const f = await actor(t, [I.SERUM_207_2_], 340);
+  await onTheBeat(f);
+  turn(f);
+  const at = await useOnFlame(f, I.SERUM_207_2_);
+  for (let n = 0; n < 6; n++) turn(f);
+  assert.deepEqual(shownSanctity(f, at), [], "held while the box is open");
+  const group = f.player.getPacketSender().getChatboxGroupId();
+  assert.equal(group, 193);
+  await f.connection.dispatch([{ type: "dialogue_continue", widgetId: group << 16, childIndex: -1 }]);
+  turn(f);
+  const closed = f.tick;
+  assert.deepEqual(shownSanctity(f, at), [[closed - at, 24]], "sent as it closes");
+  f.player.setAttribute(SANCTITY, 230);
+  for (let n = 0; n < 5; n++) turn(f);
+  assert.deepEqual(shownSanctity(f, closed + 1).map(([after, value]) => [after + 1, value]), [[4, 23]]);
+});
+
+test("dying between two vials ends it: the serum, the sanctity and the death animation are left alone", async (t) => {
+  const f = await actor(t, [I.OLIVE_OIL_4_, I.SERUM_207_3_], 900);
+  const at = await useOnFlame(f, I.OLIVE_OIL_4_);
+  f.player.setHitpoints(0);
+  h.ticks(f, 4);
+  assert.deepEqual(reaches(f, at), [[0, 832], [1, 836]]);
+  assert.deepEqual(pours(f, at).filter(([, sound]) => sound === 1772), [[0, 1772]]);
+  assert.deepEqual(lines(f, at), [[0, core.ChatType.SPAM, OIL_LINE]]);
+  assert.equal(count(f, I.SERUM_208_3_), 0);
+  assert.equal(sanctity(f), 864);
+});
+
 test("walking off, a teleport or losing the vial before the 4 ticks are up ends it", async (t) => {
   for (const leave of ["walk", "teleport", "drop"]) {
     const f = await actor(t, [I.OLIVE_OIL_4_, I.SERUM_207_3_], 900);
@@ -102,7 +177,7 @@ test("walking off, a teleport or losing the vial before the 4 ticks are up ends 
     else f.player.getInventory().delete(I.SERUM_207_3_, 1);
     h.ticks(f, 8);
     assert.equal(count(f, I.SERUM_208_3_), 0, leave);
-    assert.equal(sanctity(f), 864, leave);
+    assert.ok(sanctity(f) > 800, `${leave}: no serum paid for (it falls 1% a minute by itself)`);
   }
 });
 

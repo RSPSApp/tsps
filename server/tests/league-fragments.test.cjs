@@ -338,16 +338,21 @@ test("misc fragments come from clue caskets and minigame payouts", () => {
   assert.equal(player.getInventory().getAmount(ITEMS.misc), 1);
   emit("treasure-trails:casket-opened", { player, tier: "easy" });
   assert.equal(player.getInventory().getAmount(ITEMS.misc), 2);
-  emit("fishing-trawler:completed", { player });
+  emit("fishing-trawler:rewarded", { player });
   assert.equal(player.getInventory().getAmount(ITEMS.misc), 3);
   Math.random = () => 0.05; // a whole game's 10% passes it; one Tithe point of 35 does not
   emit("minigame:points", { player, minigame: "tithe-farm", points: 1 });
   assert.equal(player.getInventory().getAmount(ITEMS.misc), 3);
   emit("minigame:points", { player, minigame: "tithe-farm", points: 35 });
   assert.equal(player.getInventory().getAmount(ITEMS.misc), 4);
+  emit("guardians-of-the-rift:rift-closed", { player, elemental: 200, catalytic: 200 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 5);
+  emit("minigame:points", { player, minigame: "guardians-of-the-rift", points: 200 });
+  emit("minigame:points", { player, minigame: "volcanic-mine", points: 1 });
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 5, "the rift rolls once, and one mine point is not a game");
   for (const id of Drops.pool(player, ITEMS.misc, 0)) setXp(player, id, 8000);
   emit("treasure-trails:casket-opened", { player, tier: "easy" });
-  assert.equal(player.getInventory().getAmount(ITEMS.misc), 4, "none once every misc fragment is finished");
+  assert.equal(player.getInventory().getAmount(ITEMS.misc), 5, "none once every misc fragment is finished");
 });
 
 test("each item opens into its own fragments and tiers, from the cache (params 1462 / 1454)", () => {

@@ -74,8 +74,8 @@ function minigameDrop({ player, minigame, points }) {
   miscDrop(player, minigameChance * Math.min(1, points / (gamePoints[minigame] ?? points)));
 }
 
-/** "fishing-trawler:completed": the trawler pays no points; a trip back in port is one game. */
-function trawlerDrop({ player }) {
+/** A game with no single points payout: one roll for a paid trawler share, and one for a closed rift. */
+function gameDrop({ player }) {
   miscDrop(player, drops().misc.minigameChance);
 }
 
@@ -159,7 +159,8 @@ module.exports = function attach(api) {
   api.onNpcDeath(combatDrop);
   api.onCustomEvent("treasure-trails:casket-opened", casketDrop);
   api.onCustomEvent("minigame:points", minigameDrop);
-  api.onCustomEvent("fishing-trawler:completed", trawlerDrop);
+  api.onCustomEvent("fishing-trawler:rewarded", gameDrop);
+  api.onCustomEvent("guardians-of-the-rift:rift-closed", gameDrop);
   api.onItemAction("Unidentified fragment (harvesting)", { Break: breakFragment });
   api.onItemAction("Unidentified fragment (production)", { Break: breakFragment });
   api.onItemAction("Unidentified fragment (skilling)", { Break: breakFragment });

@@ -34,8 +34,12 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    * up and you will need to get more Asgoldian ales again"); every recording is quicker than that.
    */
   const DWARF_SOBER_TICKS = 100;
-  /** wornitems and magic_spellbook: the tabs whose clicks his scenes hold. */
-  const DWARF_HELD_TABS = new Set([387, 218]);
+  /** wornitems, magic_spellbook and inventory: the tabs whose clicks his scenes hold. */
+  const DWARF_HELD_TABS = new Set([387, 218, 149]);
+  /** An item's Examine on those tabs. */
+  const EXAMINE_OP = 10;
+  /** Ours: how near his table a player sees him sober up. */
+  const DWARF_SEEN_WITHIN = 15;
   /** Players held while Rohak drinks the rest of his beers or bakes. */
   const DWARF_HELD = new WeakMap();
   /** Rohak's latest bake, which keeps him at his fire. */
@@ -731,8 +735,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         const count = dwarfState(player) & 7;
         if (player.isRegistered?.() === false || count === 0) return this.stop();
         if (World.getProcessCycle() < due || DWARF_HELD.has(player) || player.hasBlockingInterface?.()) return;
-        player.setAttribute(DWARF_STATE_ATTRIBUTE, (dwarfState(player) & ~(7 | DWARF_DRUNK_AT_TABLE)) | (count - 1));
+        // Saves from before the stage was stored know his first talk only by the ales, so it is kept as they wear off.
+        player.setAttribute(DWARF_STATE_ATTRIBUTE,
+          (dwarfState(player) & ~(7 | DWARF_DRUNK_AT_TABLE)) | DWARF_DAD_MET | (count - 1));
         syncDwarfQuestVarbits(player);
+        // 1003172 tick 855, by his table. 4 to 3 is silent there (755), and so are the steps of players elsewhere; no
+        // recording has a player near him for the last two.
+        const table = new api.core.Location(DWARF_CAKE_TABLE.x, DWARF_CAKE_TABLE.y, DWARF_CAKE_TABLE.z);
+        if (count === 3 && player.getLocation().isWithinDistance(table, DWARF_SEEN_WITHIN)) {
+          player.sendMessage("Rohak the dwarf looks a little more sober.");
+        }
         due = World.getProcessCycle() + DWARF_SOBER_TICKS;
       }
       stop() {
@@ -3032,10 +3044,10 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   }
   /**
    * Worn items can't be taken off in his scenes: clicks at ticks 1017 (beers) and 1123 (bake) did nothing. Ours: nor can
-   * a spell be cast, as a teleport would leave the cake behind.
+   * a spell be cast or an item used, dropped or worn, which would end the scene or leave the cake behind. Examine works.
    */
   function holdDwarfTabs(event) {
-    if (DWARF_HELD_TABS.has(event?.packet?.groupId) && DWARF_HELD.has(event.player)) event.handled = true;
+    if (DWARF_HELD_TABS.has(event?.packet?.groupId) && event.packet.buttonNum !== EXAMINE_OP && DWARF_HELD.has(event.player)) event.handled = true;
   }
 
   function dwarfIngredients() {

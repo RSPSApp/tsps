@@ -573,12 +573,13 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     const closeAsked = { player: p, handled: false };
     custom(h, 'interface:close').forEach(handler => handler(closeAsked));
     assert.equal(closeAsked.handled, true, 'Esc cannot end the scene');
-    const clickTab = groupId => {
-      const click = { player: p, packet: { type: 'widget_action', groupId }, handled: false };
+    const clickTab = ([groupId, buttonNum]) => {
+      const click = { player: p, packet: { type: 'widget_action', groupId, buttonNum }, handled: false };
       custom(h, 'player:widget-action').forEach(handler => handler(click));
       return click.handled;
     };
-    assert.deepEqual([387, 218, 149].map(clickTab), [true, true, false], 'worn items stay on (tick 1017), and no spell');
+    assert.deepEqual([[387, 1], [218, 1], [149, 7], [149, 10], [160, 1]].map(clickTab), [true, true, true, false, false],
+      'worn items stay on (tick 1017), no spell and no Drop; Examine works');
     for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
     assertLatestVarbit(p, 1890, 1, 'still standing behind the black screen');
     core.TaskManager.process();
@@ -890,6 +891,45 @@ test('Rohak sobers before the deal too, and closed talks pick up where they were
   } finally {
     World.getProcessCycle = realCycle;
     h.restoreTranscripts();
+  }
+});
+
+test('Rohak looks a little more sober at three ales, seen from nearby, and old saves keep his name (#8301)', () => {
+  const { World } = core;
+  const realCycle = World.getProcessCycle;
+  let cycle = 1000;
+  World.getProcessCycle = () => cycle;
+  try {
+    for (const [x, y, seen] of [[2866, 9877, true], [3222, 3218, false]]) {
+      const h = harness();
+      try {
+        const p = dialoguePlayer();
+        p.hasBlockingInterface = () => false;
+        p.getLocation = () => new core.Location(x, y, 0);
+        h.quest.setStage(p, 4);
+        // A save from before the stage was stored: only the ales.
+        p.setAttribute('recipe-for-disaster:dwarf-state', 4);
+        custom(h, 'player:bootstrap-complete').forEach(handler => handler({ player: p }));
+        const sober = () => p.messages.filter(text => text === 'Rohak the dwarf looks a little more sober.').length;
+        const start = cycle;
+        const to = target => { while (cycle < start + target) { cycle++; core.TaskManager.process(); } };
+        to(100);
+        assertLatestVarbit(p, 1893, 3);
+        assert.equal(sober(), 0, '4 to 3 is silent (tick 755)');
+        to(200);
+        assertLatestVarbit(p, 1893, 2);
+        assert.equal(sober(), seen ? 1 : 0, 'tick 855');
+        to(400);
+        assert.equal(sober(), seen ? 1 : 0);
+        assertLatestVarbit(p, 1893, 0);
+        assertLatestVarbit(p, 1892, 20, 'not back to the start');
+        assertLatestVarbit(p, 1890, 1, 'still Rohak, not "An old Dwarf"');
+      } finally {
+        h.restoreTranscripts();
+      }
+    }
+  } finally {
+    World.getProcessCycle = realCycle;
   }
 });
 

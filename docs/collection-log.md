@@ -10,7 +10,10 @@ The collection log lives in `server/plugins/achievements/collectionlog/`. What i
     - ToA: as in OSRS, when the loot is claimed, i.e. when the sarcophagus is searched or a chest opened, each entry once;
     - Wintertodt: each crate reward;
     - the Colosseum: each wave's loot;
-    - the Inferno and the Fight Caves: their capes.
+    - the Inferno and the Fight Caves: their capes;
+    - the Volcanic Mine's ore pack: its pickaxe fills "Dragon pickaxe (broken)", also in Raging Echoes, where the pack gives the finished one (recorded, rsprox 227/910574 tick 7697);
+    - the Frozen cache: another cache, the ancient icon, a Venator shard and ancient essence. No recording shows a first one from a cache;
+    - pickpocketing: a blood shard (rsprox 234/3273 tick 9939, 237/1140 tick 28246) and an enhanced crystal teleport seed (234/3273 tick 10510, 237/1104 tick 13369).
 
     ToA, Wintertodt, the Colosseum and the Inferno roll only their pets through `npc-drops:roll` (Pets takes them from there), so no loot is counted twice.
 - **Kills tally the category of the same name,** e.g. killing Zulrah adds to "Zulrah". Plugins that keep their own count answer for it instead (Zulrah, the Kalphite Queen; Guardians of the Rift's rifts closed and searches, varps 2048 and 2941).

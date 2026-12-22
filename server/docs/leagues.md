@@ -624,7 +624,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
 - **Production effects** (`league/FragmentProduction.LeagueMode.js`, data `productionEffects`):
   the production fragments, The Alchemist, The Craftsman and Unchained Talent. The two
   all-at-once sets answer `skills:actions-per-cycle` with the inventory (28) for the Wiki's
-  activities only (The Alchemist: cooking, cleaning, mixing; The Craftsman: smelting, smithing,
+  activities only (The Alchemist: cooking, jugs of wine, cleaning, mixing; The Craftsman: smelting, smithing,
   cannonballs, leather, glass, uncut gems, pottery, battlestaves, spinning, fletching logs (bows
   and shields) and bolt tips). Unchained Talent keeps the non-combat skills 8 over their level, checked every tick
   (`league:fragment-tick` from the fragment task), and takes the boost off with the set; Sailing,

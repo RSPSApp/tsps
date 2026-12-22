@@ -26,9 +26,12 @@ function bossDied({ npc, killer }) {
   const kills = (Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0) + 1;
   player.setAttribute(Common.KILLS_ATTRIBUTE, kills);
   player.getPacketSender().sendConfig(Common.ids.varps.kills, kills);
-  Common.later(1, () => sendBossKillCount(player, Common.message("killCount", { kills })));
+  const tasks = fight ? Achievements.finishedBy(cave, fight, player) : [];
+  Common.later(1, () => {
+    sendBossKillCount(player, Common.message("killCount", { kills }));
+    Achievements.complete(player, tasks); // Live's task message follows the kill count, in the same tick.
+  });
   Scoreboard.won(player, ticks);
-  if (fight) Achievements.killed(cave, fight, player);
 }
 
 /** "npc-drops:claim": an off-task kill without the clue step drops nothing. */

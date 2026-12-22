@@ -31,12 +31,18 @@ async function bossVisit(t, { skills, autoRetaliate = false, ...setup }) {
   /** Tasks the player was told they failed. */
   const failed = [];
   const messages = [];
+  /** The same messages with the tick each came in. */
+  const lines = [];
   const observer = PM.createApi(`BossVisit-${s.username}`);
   observer.onCustomEvent("combat-achievements:completed", (event) => { if (event.player === player) earned.push(event.task.name); });
   observer.onCustomEvent("combat-achievements:complete", (event) => { if (event.player === player) met.push(event.task); });
   observer.onCustomEvent("combat-achievements:failed", (event) => { if (event.player === player) failed.push(event.task); });
   const send = player.sendMessage.bind(player);
-  player.sendMessage = (text) => { messages.push(String(text)); return send(text); };
+  player.sendMessage = (text) => {
+    messages.push(String(text));
+    lines.push({ tick: core.World.getProcessCycle(), text: String(text).replace(/<[^>]*>/g, "") });
+    return send(text);
+  };
 
   /** The clicks waiting for the player's next input turn. */
   let queued = [];
@@ -53,20 +59,23 @@ async function bossVisit(t, { skills, autoRetaliate = false, ...setup }) {
   });
 
   const visit = {
-    ...s, PM, earned, met, failed, messages,
+    ...s, PM, earned, met, failed, messages, lines,
     /** One world tick, with `action` (if any) as the player's clicks in it. Hitpoints and prayer are kept up between ticks. */
     tick(action) {
       if (action) queued.push(action);
       core.World.process();
       if (thrown) throw thrown;
-      if (visit.survives && player.getHitpoints() > 0) {
-        visit.hurt += Math.max(0, 99 - player.getHitpoints());
-        player.setHitpoints(99);
-      }
+      if (visit.survives && player.getHitpoints() > 0) player.setHitpoints(99);
       player.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 99, false);
     },
+    /** The kill's own lines since `lines` was last emptied: its count, its duration and the tasks it finished, all in one tick. */
+    killLines() {
+      const told = lines.filter(({ text }) => /kill count is|^Fight duration|combat task: /.test(text));
+      assert.equal(new Set(told.map(({ tick }) => tick)).size, 1, `one tick: ${JSON.stringify(told)}`);
+      return told.map(({ text }) => /combat task: (.*) \(/.exec(text)?.[1] ?? text);
+    },
     survives: true,
-    /** Hitpoints lost since the count was last set. */
+    /** Hitpoints lost since the count was last set, each drop on its own: healing in the same tick hides none. */
     hurt: 0,
     input(action) { visit.tick(action); },
     ticks(count) { for (let i = 0; i < count; i++) visit.tick(); },
@@ -122,6 +131,11 @@ async function bossVisit(t, { skills, autoRetaliate = false, ...setup }) {
       core.CombatFactory.addPendingHit(new core.PendingHit(player, npc, core.CombatFactory.RANGED_COMBAT,
         { damage: npc.getHitpoints(), delay: 0, rollAccuracy: false, experience: false }));
     },
+  };
+  const setHitpoints = player.setHitpoints.bind(player);
+  player.setHitpoints = (hitpoints) => {
+    visit.hurt += Math.max(0, player.getHitpoints() - hitpoints);
+    return setHitpoints(hitpoints);
   };
   return visit;
 }

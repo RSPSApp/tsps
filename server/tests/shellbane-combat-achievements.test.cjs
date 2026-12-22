@@ -26,6 +26,8 @@ const GRYPHONS_TASK = 128;
 /** 50.3 kg with a whip; the leather body in its place leaves 28 kg. */
 const HEAVY = ["Granite helm", "Granite body", "Granite legs", "Granite shield", "Abyssal whip"];
 const SPEEDRUN_TICKS = 1250;
+/** From its death, which the speed task is judged on, to its kill count and tasks. */
+const COUNT_DELAY = 1;
 
 async function enter(t, setup = {}) {
   const v = await bossVisit(t, { at: [3176, 2476], quests: { "Troubled Tortugans": "complete" }, equipment: ["Abyssal whip"], ...setup });
@@ -49,14 +51,14 @@ function leave(v) {
 
 const killCount = (v) => Number(v.player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0;
 
-/** Its next life, `ticks` long before the hit that kills it. */
+/** Its next life, `ticks` long before the hit that kills it, to the kill count it ends with. */
 function kill(v, ticks = 1) {
   const { cave } = v;
   v.until(() => cave.boss?.isRegistered(), 30, "it is there");
-  const kills = killCount(v);
+  const told = Common.message("killCount", { kills: killCount(v) + 1 });
   v.ticks(ticks);
   v.lethalHit(cave.boss);
-  v.until(() => killCount(v) === kills + 1, 20, "it dies");
+  v.until(() => v.messages.includes(told), 20, "it dies");
 }
 
 const now = (v) => v.core.World.getProcessCycle() - v.enteredCycle;
@@ -92,6 +94,12 @@ test("Dry Cleaning: everything taken off while the spit corrodes it earns the ki
   v.input(() => v.remove());
   kill(v);
   assert.ok(!v.earned.includes("Dry Cleaning"));
+});
+
+test("a kill tells its count first, then the tasks it finishes, in one tick", async (t) => {
+  const v = await enter(t);
+  kill(v, 0);
+  assert.deepEqual(v.killLines(), ["Your Shellbane gryphon kill count is: 1.", "Perfect Shellbane"]);
 });
 
 test("Perfect Shellbane is met by exactly the kills in which nothing hurt", async (t) => {
@@ -134,12 +142,12 @@ test("Shellbane Speedrunner: the tenth kill at 12:30 from entering earns it, a t
       v.ticks(3); // up, so its death takes as long as the tenth's
       const before = now(v);
       kill(v, 0);
-      deathTicks = now(v) - before;
+      deathTicks = now(v) - COUNT_DELAY - before;
     }
     assert.ok(!v.earned.includes("Shellbane Speedrunner"));
     v.until(() => now(v) === SPEEDRUN_TICKS + late - deathTicks, SPEEDRUN_TICKS, "time to strike");
     kill(v, 0);
-    assert.equal(now(v), SPEEDRUN_TICKS + late);
+    assert.equal(now(v) - COUNT_DELAY, SPEEDRUN_TICKS + late);
     assert.equal(v.earned.includes("Shellbane Speedrunner"), late === 0);
   }
 });

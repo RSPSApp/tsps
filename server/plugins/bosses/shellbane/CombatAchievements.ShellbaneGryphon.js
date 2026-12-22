@@ -45,9 +45,10 @@ function hitTaken({ attacker, target, hit }) {
   cave.fight.challenges.hurt = true;
 }
 
-function killed(cave, fight, player) {
+/** The tasks this kill finishes. */
+function finishedBy(cave, fight, player) {
   const { visit } = cave;
-  if (!visit || player !== cave.player) return;
+  if (!visit || player !== cave.player) return [];
   const { hurt, cleaned, heavy } = fight.challenges;
   const tasks = [];
   if (cleaned) tasks.push("Dry Cleaning");
@@ -59,6 +60,10 @@ function killed(cave, fight, player) {
   }
   if (visit.kills === SPEEDRUN.kills && Common.core.World.getProcessCycle() - visit.since <= SPEEDRUN.ticks) tasks.push("Shellbane Speedrunner");
   if (visit.kills === SURVIVOR_KILLS) tasks.push("Shellbane Survivor");
+  return tasks;
+}
+
+function complete(player, tasks) {
   for (const task of tasks) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
 }
 
@@ -66,4 +71,4 @@ function attachCombatAchievements(api) {
   api.onCombatHitResolved(hitTaken);
 }
 
-module.exports = { attachCombatAchievements, Challenges, entered, killed };
+module.exports = { attachCombatAchievements, Challenges, entered, finishedBy, complete };

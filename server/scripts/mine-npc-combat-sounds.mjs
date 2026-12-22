@@ -122,6 +122,9 @@ const SOUNDS_LIKE = new Map([
  * the kind is missing, and the server does not already play the sound for that NPC.
  */
 const RECORDED_SOUNDS = new Map([
+    // Melzar's Maze lesser demon, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4.
+    // Sequence 64 with private 3746 every four ticks at 19373–19413, then 67 with 3747 at 19416.
+    [3982, { attack: [[3746, 0]], death: [[3747, 0]] }],
     // Mithril dragon 2919: sequence 92 and synth 409 together on normal worlds (rev 243).
     // rsprox.com a916d5c954c6446296b251aa6bdfc54e@6185, 9d2729d2b4e6440a9ecc7e8781d5c267@6761.
     [2919, { death: [[409, 0]] }],

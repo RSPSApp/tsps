@@ -19839,7 +19839,8 @@
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "The implemented objective chain and completion/reward flow are reconciled with the current quest module.",
             "Main 3b61a15a8 (6 November 2026): #2296 fix: stop accepted dialogue after rejected quest starts; #2399 Use the native OSRS quest list and repair quest state publication; #2611 Stop quests dead-ending on a full inventory or a lost item. Existing completion credit and documented limitations are retained unless explicitly updated below.",
-            "2026-11-24, main 74609edfe: The Uzer Mastaba spear traps (Odd markings) are implemented (https://github.com/RSPSApp/tsps/pull/5500). Verified by server/tests/curse-of-arrav-spear-traps.test.cjs, docs/curse-of-arrav-spear-traps.md. Existing task statuses are unchanged."
+            "2026-11-24, main 74609edfe: The Uzer Mastaba spear traps (Odd markings) are implemented (https://github.com/RSPSApp/tsps/pull/5500). Verified by server/tests/curse-of-arrav-spear-traps.test.cjs, docs/curse-of-arrav-spear-traps.md. Existing task statuses are unchanged.",
+            "2026-12-22: The floor grid's lever (map multiloc 55784, refs #8318) now answers Pull: it sets varbit 11483 (shows the pulled lever), plays the Wiki transcript line and is kept across logins. The tile puzzle itself is still not simulated. Verified by server/tests/curse-of-arrav-floor-lever.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

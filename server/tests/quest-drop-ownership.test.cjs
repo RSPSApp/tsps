@@ -24,7 +24,7 @@ test('The Feud keeps one champion reward when the canonical conditional rows are
     Drops.register(api);
     const blackjack = core.ItemIdentifiers.WILLOW_BLACKJACK;
     const scimitar = core.ItemIdentifiers.ADAMANT_SCIMITAR;
-    // The champion drops it (recording 1003247, t5062: an adamant scimitar on the ground for a player carrying a blackjack).
+    // The champion drops it (recording 243/930113, t5062: an adamant scimitar on the ground for a player carrying a blackjack).
     for (const hasBlackjack of [false, true]) {
         const player = new Player(null);
         player.getPacketSender = () => new Proxy({}, { get: () => () => {} });

@@ -585,7 +585,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
-    // Ali the Mayor's front door in Pollnivneach (recording 1003247, revision 243, t2690-2692). The Feud keeps it locked
+    // Ali the Mayor's front door in Pollnivneach (recording 243/930113, revision 243, t2690-2692). The Feud keeps it locked
     // (door:toggle) until the keys have been used.
     Object.freeze({
       closed: [

@@ -13,7 +13,7 @@ travel: travel_to (walks skipped)
 
 # The Feud
 
-Rebuilt from a whole-quest recording (revision 243, local recording 1003247, ticks 179 to 5925, and the town after
+Rebuilt from a whole-quest recording (revision 243, recording 243/930113, ticks 179 to 5925, and the town after
 it to tick 6390). What it lacks comes from the OSRS Wiki (the quest page, its transcript, and the pages of its items,
 NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anything with neither source is marked
 **Ours** below and in the code.
@@ -37,7 +37,8 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 | 12 | the third pocket picked (t2293) | 27 | the mayor's thanks (t5398) |
 | 13 | the keys to the villa (t2333) | 28 | complete (t5925) |
 
-- 10, 19, 20 and 21 were never sent. The other `feud_*` varbits (325, 326, 335, 338, 340 and the rest) are listed with
+- 10 is a villager lured, which this recording skipped: 243/922339 (t4398) and 243/923116 (t8249) send it when the lure's
+  last line is continued. 19, 20 and 21 were never sent. The other `feud_*` varbits (325, 326, 335, 338, 340 and the rest) are listed with
   their meaning in `server/plugins/quests/thefeud/Ids.TheFeud.js` and `State.TheFeud.js`.
 - The leaders, the mayor and the townspeople are multi NPCs: which one a player sees, and their options (Lure and
   Knock-Out), follow these varbits, so every player has their own. Chatheads use the multi id, as live sends it.
@@ -48,7 +49,8 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 - **Ali Morrisane, the town, the two gangs, the camels:** recording. Wiki: 30 Thieving, not boostable. Ours: the
   refusal's words, and the words for too few coins at the kebab stall.
 - **Pickpockets, the urchin, the knock-out:** recording t1877-2333. Wiki: the knock-out's chance (80 to 240 of 256 by
-  level), Lure, and that a pocket always fails before the operator asks for it. Ours: the urchin finds a villager within 10 tiles; a lured one follows for 25 ticks; a villager,
+  level), and that a pocket always fails before the operator asks for it. Ours: the urchin finds a villager within 10 tiles; a lured one follows for 25 ticks (243/922339
+  and 243/923116 show 9 to over 50, by no rule found); a villager,
   thug or bandit within 15 tiles that can see you stops a knock-out.
 - **The mayor's villa:** recording t2635-3224, with the safe's sequence, its jam on the seventh turn and its reset.
   Wiki: the "Fibonacci" note in the bed. Ours: what an empty bed says; that turns closer than three ticks are ignored
@@ -85,6 +87,7 @@ NPCs and [Blackjacking](https://oldschool.runescape.wiki/w/Blackjacking)). Anyth
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** Lure never set stage 10, found by the maintainer's review of [#9007](https://github.com/RSPSApp/tsps/pull/9007).
 - **open** Any villager can be picked after the urchin's distraction; the Wiki says the one under the arrow.
 - **open** Only the camel at 3342,2962 eats at the trough, and both stand still; in the recording they wander.
 - **fixed** Found by the review of [#9007](https://github.com/RSPSApp/tsps/pull/9007): leaving the talk after the second receipt

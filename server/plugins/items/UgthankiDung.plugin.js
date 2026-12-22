@@ -16,7 +16,7 @@
  *   your eyes first". Al the Camel: once every 100 ticks per camel, the pile stays 25 ticks. The Wiki
  *   allows it from halfway through My Arm's Big Adventure and never during The Feud.
  *
- * The sauce's and the bucket's words, animations and ticks are recording 1003247's (revision 243, t4312-4351). Pouring
+ * The sauce's and the bucket's words, animations and ticks are recording 243/930113's (revision 243, t4312-4351). Pouring
  * emits "ugthanki-dung:sauce-poured" { player }, for The Feud's journal.
  *
  * Ours, for want of a source: "halfway through" My Arm's Big Adventure is the stage the farming
@@ -27,7 +27,7 @@
  * "first time speaking to Al again" scene after a poem plays once per player.
  */
 
-// Recording 1003247 (revision 243), t4313-4339: the pouring, a camel eating, the message and at last the dung.
+// Recording 243/930113 (revision 243), t4313-4339: the pouring, a camel eating, the message and at last the dung.
 const POUR_ANIMATION = 1895; // feud_hot_sauce_poisoning
 const CAMEL_EATS_ANIMATION = 1896; // camel_eats_from_trough
 const CAMEL_EATS_TICKS = 5;

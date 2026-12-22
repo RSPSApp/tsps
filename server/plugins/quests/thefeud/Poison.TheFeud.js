@@ -1,6 +1,6 @@
 /**
  * Traitorous Ali's poison: the snake charmer's kit, catching a snake with it, and the drink outside the Asp & Snake
- * (recording 1003247, revision 243: t3760-3813, t4100-4146, t4487-4492). The camel dung is UgthankiDung's.
+ * (recording 243/930113, revision 243: t3760-3813, t4100-4146, t4487-4492). The camel dung is UgthankiDung's.
  */
 const { giveReward } = require("../QuestRuntime");
 const { STAGE } = require("./State.TheFeud");

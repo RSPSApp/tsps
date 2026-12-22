@@ -775,7 +775,7 @@ test('Tower of Magic direction selection leaves an unrelated ambiguous climb pro
     assert.equal(f.player.getLocation().getZ(), 1);
 });
 
-test("Pollnivneach's stairs land where recording 1003247 did (t2702, t2861), whichever side they are climbed from", () => {
+test("Pollnivneach's stairs land where recording 243/930113 did (t2702, t2861), whichever side they are climbed from", () => {
     RegionManager.loadMapFiles(3373, 2978);
     RegionManager.loadMapFiles(3353, 2958);
     const loc = (id, x, y, z) => {

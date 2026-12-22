@@ -1,6 +1,6 @@
 /**
  * The snake charm's Play (interface 282, rc_flute): eight pages of one note each, played a tick apart (the Wiki, and
- * recording 1003247 t3831-4083 for the buttons and sounds). Ratcatchers' own Play, from its charm on, answers first.
+ * recording 243/930113 t3831-4083 for the buttons and sounds). Ratcatchers' own Play, from its charm on, answers first.
  */
 const PAGES = 8;
 const PLAY_SEQ = 2903; // ratcatcher_walk_with_flute

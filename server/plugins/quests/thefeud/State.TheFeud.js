@@ -1,6 +1,6 @@
 /**
  * The Feud: live's stage values (varbit 334 feud_var, varp 435) and the quest's other varbits, as the user's
- * revision 243 recording 1003247 moves them; each stage's comment names what sets it and the recording tick.
+ * revision 243 recording 243/930113 moves them; each stage's comment names what sets it and the recording tick.
  *
  * Some varbits only follow the stage (`derived`); the rest are answers and deeds of the player's own, saved in
  * FIELDS with the values live gives them.
@@ -16,7 +16,7 @@ const STAGE = Object.freeze({
   POCKET_ONE: 7, // the first pocket (t1897)
   DISTRACTED: 8, // the urchin keeps a villager busy (t1964)
   POCKET_TWO: 9, // the second pocket (t1979)
-  LURED: 10, // a villager lured (the Wiki's; the recording never lured one)
+  LURED: 10, // a villager lured (243/922339 t4398, 243/923116 t8249); a knock-out without a lure skips it
   KNOCKED_OUT: 11, // a villager knocked out (t2286)
   POCKET_THREE: 12, // the third pocket (t2293)
   BURGLARY: 13, // the Operator's keys (t2333)

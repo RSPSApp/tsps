@@ -1,5 +1,5 @@
 /**
- * The two gang leaders and the fighters they send (recording 1003247, revision 243: t4547-4672 and t5012-5092). Each
+ * The two gang leaders and the fighters they send (recording 243/930113, revision 243: t4547-4672 and t5012-5092). Each
  * fighter is the player's own: gone on logout, or after the Wiki's five minutes, and sent again by its leader.
  */
 const { STAGE, VARBIT } = require("./State.TheFeud");

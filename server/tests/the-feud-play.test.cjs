@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/the-feud-play.test.cjs
-// The Feud played by a real Player with every plugin loaded, against the user's RSProx recording 1003247
+// The Feud played by a real Player with every plugin loaded, against the user's RSProx recording 243/930113
 // (revision 243; ticks in the test names and comments): stages, side varbits, lines, menus, boxes and items.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -229,6 +229,13 @@ test("the whole quest, in the recording's order", async (t) => {
   f.wear(core.Equipment.WEAPON_SLOT, I.OAK_BLACKJACK);
   f.player.setLocation(new core.Location(3300, 3100, 0)); // out of everybody's sight
   const victim = f.place(6141);
+  for (let n = 0; n < 2; n++) { // a second lure changes nothing (243/922339 t4398, t4486)
+    f.click(victim, "Lure");
+    assert.equal(f.stage(), n === 0 ? 9 : 10, "not before the last line is continued");
+    await f.talkOn([]);
+    assert.deepEqual([f.stage(), f.varbits.get(334), victim.getFollowing() === f.player], [10, 10, true]);
+  }
+  said(f.log, "It's a surprise! Follow me.");
   for (let n = 0; n < 40 && f.stage() !== 11; n++) { f.click(victim, "Knock-Out"); f.turn(2); }
   assert.equal(f.stage(), 11);
   said(f.log, "You smack the villager over the head and render them unconscious.");

@@ -1,5 +1,5 @@
 {
- "_source": "The Feud's journal as recording 1003247 (revision 243) sends it: each block's lines show from stage `from` to stage `to` (feud_var), when every field of `when` lies in its range. Blocks marked `ours` stand where the recording never opened the journal. `recorded` holds the pages themselves, for the test.",
+ "_source": "The Feud's journal as recording 243/930113 (revision 243) sends it: each block's lines show from stage `from` to stage `to` (feud_var), when every field of `when` lies in its range. Blocks marked `ours` stand where the recording never opened the journal. `recorded` holds the pages themselves, for the test.",
  "blocks": [
   {
    "from": 1,

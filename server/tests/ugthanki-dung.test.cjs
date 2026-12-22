@@ -87,7 +87,7 @@ test('sauce on the trough after The Feud drops a pile for 100 ticks; a bucket ta
   assert.equal(p.getInventory().getAmount(I.RED_HOT_SAUCE), 1, 'the sauce can be re-used indefinitely (Wiki)');
   assert.equal(pileAt(TROUGH_DUNG), false, 'a moment later');
   ticks(6);
-  assert.equal(messages.at(-1), 'You pour some hot kebab sauce in the trough.'); // recording 1003247 t4319
+  assert.equal(messages.at(-1), 'You pour some hot kebab sauce in the trough.'); // recording 243/930113 t4319
   ticks(19);
   assert.equal(pileAt(TROUGH_DUNG), false);
   ticks(1);

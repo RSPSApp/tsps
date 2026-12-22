@@ -141,7 +141,7 @@
       "downLanding": { "x": 1943, "y": 4705, "z": 1 }
     },
     {
-      "name": "Pollnivneach, the mayor's stairs (recording 1003247, revision 243, ticks 2702 and 2861)",
+      "name": "Pollnivneach, the mayor's stairs (recording 243/930113, revision 243, ticks 2702 and 2861)",
       "up": { "id": 6244, "x": 3373, "y": 2978, "z": 0 },
       "down": { "id": 6245, "x": 3373, "y": 2978, "z": 1 },
       "landing": { "x": 3374, "y": 2979, "z": 1 },

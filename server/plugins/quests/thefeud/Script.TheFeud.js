@@ -5,7 +5,7 @@
  * - `run(fn)` does something before the next step; `pick(fn)` plays the steps fn returns, judged when it is reached;
  *   `wait(fn)` holds the chat until fn's resume is called; `box`/`statement` are live's item and plain boxes.
  * - `rejoin` replaces the pages' "same as above" jumps with the menu live shows there.
- * - PATCHES holds the lines recording 1003247 words differently from the Wiki.
+ * - PATCHES holds the lines recording 243/930113 words differently from the Wiki.
  */
 const { startTranscript, loadTranscripts } = require("../QuestRuntime");
 

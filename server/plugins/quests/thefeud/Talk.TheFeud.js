@@ -1,5 +1,5 @@
 /**
- * The Feud's conversations, by stage, as the user's recording 1003247 (revision 243) plays them; the ticks in the
+ * The Feud's conversations, by stage, as the user's recording 243/930113 (revision 243) plays them; the ticks in the
  * comments are its own. The words are the Wiki's transcript pages (Script.TheFeud.js), and what the recording never
  * chose follows the Wiki alone. "Ours" marks the few answers neither gives.
  */

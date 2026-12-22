@@ -1,5 +1,5 @@
 /**
- * The three pockets of The Feud (recording 1003247, revision 243): a plain one (t1894), one while the street urchin
+ * The three pockets of The Feud (recording 243/930113, revision 243): a plain one (t1894), one while the street urchin
  * has the villager's attention (t1955-1979), and one off a villager knocked out with a blackjack (t2285-2297). The
  * Wiki's Villager page: from the first pocket on they can only be picked those ways, and after the quest only by
  * blackjack, which gives the 8 experience itself.
@@ -19,7 +19,8 @@ const STUN_TICKS = 9; // Pickpocket.Thieving's own
 const STUN_DAMAGE = 2;
 const KNOCKED_OUT_TICKS = 12; // t2285 to t2297
 const SAPPED_TICKS = 11; // the player's bit goes a tick earlier (t2296)
-const LURE_TICKS = 25; // ours: how long a lured villager follows
+/** Ours: follows of 9 to over 50 ticks are recorded (243/922339 t4486-4695, 243/923116 t8323-8585), by no rule found. */
+const LURE_TICKS = 25;
 /** Ours: how near the urchin a villager has to be (t1964: one was 8 tiles off). */
 const URCHIN_REACH = 10;
 /** As far as Blackjacking.Thieving's onlookers see. */
@@ -192,6 +193,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     const { npc } = event;
     if (isUnconscious(npc)) return void event.player.sendMessage("I can't do that. They're unconscious.");
     script.play(event, [...script.variant("pickpocketing-part-three-luring-a-villager"), run((player) => {
+      state.advance(player, STAGE.POCKET_TWO, STAGE.LURED);
       npc.setFollowing(player);
       core.TaskManager.submit(new core.CountdownTask(npc, LURE_TICKS, () => { if (npc.getFollowing() === player) npc.setFollowing(null); }));
     })]);

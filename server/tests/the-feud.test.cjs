@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/the-feud.test.cjs
-// The Feud's data and saves: the journal's pages as recording 1003247 (revision 243) read them, the varbits each stage
+// The Feud's data and saves: the journal's pages as recording 243/930113 (revision 243) read them, the varbits each stage
 // implies, and saves from the plugin's old stage numbering.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");

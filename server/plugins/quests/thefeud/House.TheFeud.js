@@ -1,6 +1,6 @@
 /**
  * Ali the Mayor's house: the stake-out behind the cactus, the front door, the two notes, and the safe behind the
- * picture. Ticks are recording 1003247's (revision 243); the bed was never searched there, so its note is the Wiki's.
+ * picture. Ticks are recording 243/930113's (revision 243); the bed was never searched there, so its note is the Wiki's.
  */
 const { giveReward } = require("../QuestRuntime");
 const { STAGE, VARBIT } = require("./State.TheFeud");

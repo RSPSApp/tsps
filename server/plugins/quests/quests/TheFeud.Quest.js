@@ -11,7 +11,7 @@
  * - Fights: the two gang leaders, the Tough Guy and the bandit champion.
  *
  * The camel dung is UgthankiDung's, the front door's leaves are Doors'. Sources: the user's RSProx recording of the
- * whole quest (1003247, revision 243), and the OSRS Wiki's quest, item, monster and transcript pages for what it
+ * whole quest (243/930113, revision 243), and the OSRS Wiki's quest, item, monster and transcript pages for what it
  * did not do. docs/quests/the-feud/README.md has the facts and what is still ours.
  */
 const { registerQuest, giveReward } = require("../QuestRuntime");
@@ -87,7 +87,7 @@ module.exports = function registerTheFeudQuest(api) {
     state.sync(player);
   }
 
-  /** Headpiece and beard; recording 1003247 already owned a disguise, so the words are the Wiki's Desert disguise. */
+  /** Headpiece and beard; recording 243/930113 already owned a disguise, so the words are the Wiki's Desert disguise. */
   function makeDisguise(event) {
     const { player } = event;
     const used = [event.usedItemId, event.usedWithItemId];
@@ -124,7 +124,7 @@ module.exports = function registerTheFeudQuest(api) {
 
   /**
    * Drunken Ali drinks on his own: on multiples of 30 ticks from one another, about every other time (recording
-   * 1003247, sequence delay 8; the beers handed to him have 5).
+   * 243/930113, sequence delay 8; the beers handed to him have 5).
    */
   function drunkenAliDrinks() {
     let ali = null;

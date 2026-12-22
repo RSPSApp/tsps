@@ -132,7 +132,7 @@ test("Vorkath: the count and the duration before every task, the ones her fight 
 test("the Maggot King and Zulrah: their first and 25th kill's tasks after both lines", (t) => {
   const player = character(t);
   const king = boss(N.MAGGOT_KING, player);
-  king.__maggotKingSession = { player, spawnCycle: cycle - 100, ended: false };
+  king.__maggotKingSession = { player, spawnCycle: cycle - 100, ended: false, fightTicks: () => 200 };
   die(king, player);
   assert.deepEqual(lines(player).filter((line) => line !== "loot"), ["count", "duration", "Maggot Squasher"]);
   const other = character(t);
@@ -181,7 +181,7 @@ for (const [folder, name] of [["dukesucellus", "DukeSucellus"], ["vardorvis", "V
   });
 }
 
-test("Brutus: the count and the duration before the tasks, though his plugin hears the death last", (t) => {
+test("Brutus: the count, the duration, the tasks, then the loot, though his plugin hears the death last", (t) => {
   const player = character(t, [3262, 3296]);
   finishQuest(player, "the_ides_of_milk", 22);
   player.setAttribute("ides-of-milk:dont-ask-again", 1);
@@ -195,9 +195,10 @@ test("Brutus: the count and the duration before the tasks, though his plugin hea
   bull.setNeedsPlacement(false);
   strike(player, bull, bull.getHitpoints());
   die(bull, player);
-  const order = lines(player).filter((line) => line !== "loot");
+  const order = lines(player);
   assert.deepEqual(order.slice(0, 2), ["count", "duration"]);
-  assert.deepEqual(order.slice(2).sort(), ["Beef vs Beef", "Brutus Novice", "Smarter than a Cow"]);
+  assert.deepEqual(order.slice(2, -1).sort(), ["Beef vs Beef", "Brutus Novice", "Brutus Speed-Trialist", "Smarter than a Cow"]);
+  assert.equal(order.at(-1), "loot");
 });
 
 test("a group kill: each fighter's count, then their task, then their own loot", (t) => {

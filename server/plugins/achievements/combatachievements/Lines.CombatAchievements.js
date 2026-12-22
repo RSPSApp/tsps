@@ -61,7 +61,7 @@ function counted(player) {
   deaths.at(-1)?.counted.add(player);
 }
 
-/** Loot comes after the tasks, but they still wait for a kill count its boss's plugin tells later in the dispatch (Brutus). */
+/** Loot comes after the tasks, but they still wait for a kill count its boss's plugin tells later in the dispatch. */
 function lootRolled({ player, npc } = {}) {
   if (!waiting.has(player) || deaths.at(-1)?.pastLoot) return;
   const name = npc?.getCurrentDefinition?.()?.getName?.() ?? npc?.getDefinition?.()?.getName?.() ?? "";

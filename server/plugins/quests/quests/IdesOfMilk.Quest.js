@@ -763,6 +763,22 @@ module.exports = function registerIdesOfMilkQuest(api) {
     if (arena instanceof BullArena && arena.bull === npc) arena.killTick = World.getProcessCycle();
   }
 
+  /**
+   * After the quest: Brutus' kill count, duration and tasks, once a kill. Heard as his death starts, before his loot is
+   * rolled, which live drops after them (all 91 recorded kills with a count, such as rsprox 241/911391 tick 1219).
+   */
+  function tellBrutusKill({ killer, npc }) {
+    const arena = npc?.getArea?.();
+    if (!(arena instanceof BullArena) || arena.bull !== npc || arena.told === npc) return;
+    const player = arena.player;
+    if (killer !== player || !quest.isComplete(player) || arena.demonic) return;
+    arena.told = npc;
+    const ticks = (arena.killTick ?? World.getProcessCycle()) - arena.startTick;
+    countBrutusKill(player, ticks, true);
+    // After his count and duration, in the same tick: the order recorded for the tasks a kill finishes.
+    api.emitCustomEvent("ides-of-milk:brutus-slain", { player, ticks });
+  }
+
   function handleNpcDeath({ killer, npc }) {
     const arena = npc?.getArea?.();
     if (!(arena instanceof BullArena) || arena.bull !== npc) return;
@@ -770,12 +786,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
     const player = arena.player;
     if (killer !== player) return;
     if (quest.isComplete(player)) {
-      if (!arena.demonic) {
-        const ticks = (arena.killTick ?? World.getProcessCycle()) - arena.startTick;
-        countBrutusKill(player, ticks, true);
-        // After his count and duration, in the same tick: the order recorded for the tasks a kill finishes.
-        api.emitCustomEvent("ides-of-milk:brutus-slain", { player, ticks });
-      }
+      tellBrutusKill({ killer, npc });
       arena.bull = null;
       arena.demonic = false;
       bullsByPlayer.delete(player);
@@ -1147,6 +1158,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   api.onItemAction(handleItemAction);
   api.onItemOnNpc(feedAbyssalPotato);
   api.onNpcBeforeDeath(handleKillingHit);
+  api.onCustomEvent("npc-death:started", tellBrutusKill);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("gravestones:grave-location", graveByGate);
   api.registerNpcCombatMethodProvider([QUEST_BRUTUS_NPC_ID], BrutusCombat);

@@ -30783,7 +30783,8 @@
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/RovingElves.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "Missing entirely: status is todo and no RovingElves.plugin.js exists. Model the file on DragonSlayer.plugin.js.",
             "Transcript page \"Roving Elves\" is present in server/data/definitions/npc-dialogues.json (19 variants, first \"roving-elves-talking-to-islwyn-or-eluned\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
-            "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp)."
+            "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
+            "2026-12-22 (pr/9179-roving-elves-crystal-bow): the reward, Islwyn and Ilfeen hand out today's crystal bow and shield (the reward with 500 charges), not the removed New ones."
           ],
           "taskDetails": [
             {

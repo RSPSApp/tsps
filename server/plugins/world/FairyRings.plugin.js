@@ -96,7 +96,7 @@ let core = null;
 let pluginApi;
 /** Players whose dials or warning close because they are going: busy stays set (as captured). */
 const going = new WeakSet();
-/** The ring each player configured, which Confirm steps onto. */
+/** The ring each player configured, which Confirm steps onto; kept only while the dials are open. */
 const configuredRing = new WeakMap();
 /** code -> { code, destination, destinationId, index, logText, logComponent, starComponent } */
 let rings = new Map();
@@ -231,7 +231,7 @@ function canUse(player) {
     return false;
   }
   if (!questAllows(player)) {
-    player.sendMessage("You need to have started Fairytale II - Cure a Queen to use the fairy rings.");
+    player.sendMessage("You don't have permission to use that fairy ring.");
     return false;
   }
   return true;
@@ -452,9 +452,9 @@ function stepOntoRing(player, ring) {
 
 /**
  * The fairy teleport, from the ring at `from`. A player not on the ring's tile steps onto it
- * first, and the flowers appear a tick later; on it, at once. The player arrives 3 ticks after
- * the flowers and is free a tick after that. `fromClick`: called while handling an interface
- * click (between ticks), so the task's first run is on this tick rather than the next.
+ * first, and the flowers appear a tick later. On it, a ring's own option shows them at once and
+ * Confirm (`fromClick`) a tick later, as from beside the ring. The player arrives 3 ticks after
+ * the flowers and is free a tick after that.
  */
 /**
  * Wiki (Fairy ring): a code "that has no corresponding fairy ring or is a fairy ring the player is already located
@@ -473,7 +473,7 @@ function fairyTeleport(player, ring, from, fromClick) {
   const teleportSerial = player.getTeleportSerial?.();
   if (!onRing) stepOntoRing(player, from);
   const expectedTile = locationSnapshot(player);
-  const delay = onRing ? 0 : 1;
+  const delay = onRing && !fromClick ? 0 : 1;
   const sameRing = ring.destination.getDistance(from ?? player.getLocation()) <= 1;
   const vanish = () => {
     sender.sendVarbit(BUSY_VARBIT, 1);
@@ -482,8 +482,8 @@ function fairyTeleport(player, ring, from, fromClick) {
     sender.sendSoundEffect(TELEPORT_SOUND, 1, 0, 1);
   };
   if (delay === 0) vanish();
-  // A ring's option runs on the player's turn, after this tick's tasks: the first run is tick 1.
-  let tick = fromClick ? -1 : 0;
+  // Options and interface clicks run on the player's turn, after this tick's tasks: the first run is tick 1.
+  let tick = 0;
   const pending = { cancelled: false };
   cancelPendingTeleport(player);
   pendingTeleports.set(player, pending);
@@ -628,16 +628,17 @@ function hasLightSource(player) {
 }
 
 function confirmDial(player) {
+  // Closing the dials, below, forgets the ring.
+  const from = configuredRing.get(player);
   const granted = relicDials.get(player) ?? null;
   relicDials.delete(player);
   // A relic given up since (relics reset, a re-pick) grants nothing: the ring's own rules apply.
   const relic = granted && granted.active?.() !== false ? granted : null;
   if (!relic && !canUse(player)) return;
-  const ring = resolveRing(player, rings.get(codeFromDials(player)), configuredRing.get(player));
+  const ring = resolveRing(player, rings.get(codeFromDials(player)), from);
   if (!ring?.destination) {
     pluginApi.emitCustomEvent("fairy-rings:invalid", { player, code: codeFromDials(player) });
     // The ring being used, as its own destination: the same "hardly moved" outcome (Wiki).
-    const from = configuredRing.get(player);
     const here = ringAt(from);
     if (!here) {
       player.sendMessage("The fairy ring combination is not a valid destination.");
@@ -656,7 +657,7 @@ function confirmDial(player) {
   const sender = player.getPacketSender();
   const locked = codeLockRefusal(player, ring.code);
   if (locked) {
-    if (!refuseLockedCode(player, ring, configuredRing.get(player), true, locked)) sender.sendVarbit(BUSY_VARBIT, 0);
+    if (!refuseLockedCode(player, ring, from, true, locked)) sender.sendVarbit(BUSY_VARBIT, 0);
     return;
   }
   const refused = relic?.refuse?.(ring.destination) ?? null;
@@ -677,13 +678,13 @@ function confirmDial(player) {
     const warning = {
       player,
       warning: DARK_WARNING,
-      proceed: () => fairyTeleport(player, ring, configuredRing.get(player), true),
+      proceed: () => fairyTeleport(player, ring, from, true),
       stayOut: () => sender.sendVarbit(BUSY_VARBIT, 0),
     };
     pluginApi.emitCustomEvent("warning-screen:show", warning);
     if (warning.handled) return;
   }
-  fairyTeleport(player, ring, configuredRing.get(player), true);
+  fairyTeleport(player, ring, from, true);
 }
 
 /**
@@ -735,9 +736,12 @@ function logAction(player, childId, op) {
 
 function interfaceAction(event) {
   const { player, groupId, childId } = event;
+  if (groupId !== DIALS_INTERFACE && groupId !== LOG_INTERFACE) return;
+  event.handled = true;
+  // A click can arrive after the dials closed: a walk click handled first in the same tick closes them.
+  if (player.getInterfaceId() !== DIALS_INTERFACE) return;
   const sender = player.getPacketSender();
   if (groupId === DIALS_INTERFACE) {
-    event.handled = true;
     const button = DIAL_BUTTONS.get(childId);
     if (button) {
       const [dial, step] = button;
@@ -747,8 +751,7 @@ function interfaceAction(event) {
     } else if (childId === CLOSE_CHILD_ID) {
       closeDials(player);
     }
-  } else if (groupId === LOG_INTERFACE) {
-    event.handled = true;
+  } else {
     logAction(player, childId, event.action ?? event.opId);
   }
 }
@@ -761,6 +764,7 @@ function interfaceClosed({ player, interfaceId }) {
   if (interfaceId !== DIALS_INTERFACE) return;
   // A relic's grant ends with its dials (a later Confirm is a ring's own).
   relicDials.delete(player);
+  configuredRing.delete(player);
   const sender = player.getPacketSender();
   sender.closeSubInterface(SIDE_MODAL);
   sender.sendClientScript(MESLAYER_CLOSE_SCRIPT, SEARCH_MESLAYER);

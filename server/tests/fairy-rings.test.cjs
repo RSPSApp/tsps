@@ -24,6 +24,16 @@ const WarningScreens = require("../plugins/world/warningscreens/Screens.WarningS
 const T = FairyRings._test;
 const DRAMEN_STAFF = 772;
 const LIT_CANDLE = 33;
+/** The dials (398) and the travel log beside them (381), with the dials' Confirm and Close. */
+const DIALS = 398;
+const LOG = 381;
+const CONFIRM_CHILD = 26;
+const CLOSE_CHILD = 27;
+/** cws_warning_15, AJQ's dark cave, and its Yes. */
+const DARK_WARNING = 578;
+const WARNING_YES = 17;
+const BUSY_VARBIT = 12393;
+const FLOWERS_GRAPHIC = 569;
 let core;
 let canAttackHook;
 
@@ -69,8 +79,8 @@ test('Gorak-plane fairy ring centre protects its occupant from NPC attacks', () 
   assert.equal(outside.allow, null, 'the protection applies only on the ring tile');
 });
 
-/** A player recording, per tick, what the server sends. */
-function player({ weapon = DRAMEN_STAFF, inventory = [], at = new Location(3129, 3496, 0), privateArea: initialPrivateArea = null } = {}) {
+/** A player recording, per tick, what the server sends; `dials`: with the dials open already. */
+function player({ weapon = DRAMEN_STAFF, inventory = [], at = new Location(3129, 3496, 0), privateArea: initialPrivateArea = null, dials = false } = {}) {
   const ticks = [[]];
   const log = (entry) => ticks[ticks.length - 1].push(entry);
   const varbits = new Map();
@@ -80,7 +90,7 @@ function player({ weapon = DRAMEN_STAFF, inventory = [], at = new Location(3129,
   let privateArea = initialPrivateArea;
   let hitpoints = 10;
   let dyingReturn = false;
-  let open = -1;
+  let open = dials ? DIALS : -1;
   const item = (id) => ({ getId: () => id });
   let blocked = false;
   let generation = 0;
@@ -205,7 +215,7 @@ test("Configure: the travel log with the codes used, the backdrop, both interfac
 });
 
 test("the rotate buttons turn a dial", () => {
-  const { p, varbits } = player();
+  const { p, varbits } = player({ dials: true });
   click(p, 398, 20);
   assert.equal(varbits.get(3985), 3, "counter-clockwise from 0");
   click(p, 398, 19);
@@ -225,12 +235,28 @@ test("Confirm: the last destination, a step onto the ring, then the fairy telepo
   rec.ticks.length = 0;
   rec.ticks.push([]);
   click(rec.p, 398, 26);
+  rec.nextTick(); // a click runs on the player's turn, after the tick's tasks
   const ticks = runTicks(rec, 6);
   assert.deepEqual(ticks[0], ["close", "varp 817=32", "varbit 5374=14", "varbit 20251=78", `step ${RING.x},${RING.y}`, "walk SOUTH"]);
   assert.deepEqual(ticks[1], ["varbit 12393=1", "gfx 569", "anim 3265 delay 30", "sound 1098"]);
   assert.deepEqual(ticks[4], ["teleport 2780,3613", "anim 3266"]);
   assert.deepEqual(ticks[5], ["varbit 12393=0", "anim 65535"]);
   assert.equal(rec.p.getAttribute(T.USED_CODES_ATTRIBUTE), "AJR", "now in the travel log");
+});
+
+// rsprox.com e4097f31 (rev 243) 4234-4238 and d53c688b (rev 242) 3544-3548: configured from the ring's own tile.
+test("Confirm on the ring's tile: the flowers still follow a tick later", () => {
+  const rec = player({ at: new Location(RING.x, RING.y, 0) });
+  T.openDial({ player: rec.p, location: RING });
+  T.setDials(rec.p, "AJR");
+  rec.ticks.length = 0;
+  rec.ticks.push([]);
+  click(rec.p, DIALS, CONFIRM_CHILD);
+  rec.nextTick(); // a click runs on the player's turn, after the tick's tasks
+  const ticks = runTicks(rec, 6);
+  assert.deepEqual(ticks[0], ["close", "varp 817=32", "varbit 5374=14", "varbit 20251=78"]);
+  assert.deepEqual(ticks[1].slice(-3), [`gfx ${FLOWERS_GRAPHIC}`, "anim 3265 delay 30", "sound 1098"]);
+  assert.deepEqual(ticks[4], ["teleport 2780,3613", "anim 3266"]);
 });
 
 test("the fairy teleport holds the player from Confirm until the tick after busy clears", () => {
@@ -248,8 +274,8 @@ test("the fairy teleport holds the player from Confirm until the tick after busy
     busy.push(rec.varbits.get(12393) ?? 0);
   }
   // The flowers, the vanish, the arrival, then busy clears; the hold goes at the start of the next tick.
-  assert.deepEqual(busy, [0, 1, 1, 1, 1, 0, 0]);
-  assert.deepEqual(held, [true, true, true, true, true, true, false]);
+  assert.deepEqual(busy, [1, 1, 1, 1, 0, 0, 0]);
+  assert.deepEqual(held, [true, true, true, true, true, false, false]);
   assert.equal(rec.varbits.get(12393), 0);
 });
 
@@ -394,7 +420,7 @@ test("an old AIR task cannot clear a replacement BIS token or revive a cancelled
 });
 
 test("AJQ warns a player without a light source; No cancels, a lit candle skips it", () => {
-  const dark = player();
+  const dark = player({ dials: true });
   T.setDials(dark.p, "AJQ");
   click(dark.p, 398, 26);
   assert.deepEqual(dark.ticks.flat().slice(-2), ["script 2524 [-1,-1]", "open 578"]);
@@ -406,7 +432,7 @@ test("AJQ warns a player without a light source; No cancels, a lit candle skips 
   const forId = ItemDefinition.forId;
   ItemDefinition.forId = (id) => (id === LIT_CANDLE ? { getName: () => "Lit candle" } : forId(id));
   try {
-    const lit = player({ inventory: [LIT_CANDLE] });
+    const lit = player({ inventory: [LIT_CANDLE], dials: true });
     T.setDials(lit.p, "AJQ");
     click(lit.p, 398, 26);
     assert.ok(!lit.ticks.flat().includes("open 578"));
@@ -616,7 +642,7 @@ test("Zanaris' exit rings: Use teleports out without a staff (as captured for th
 });
 
 test("travel log favourites: add from a code's star, use and remove them", () => {
-  const { p, varbits } = player();
+  const { p, varbits } = player({ dials: true });
   const aiq = T.rings().get("AIQ");
   click(p, 381, aiq.starComponent);
   assert.equal(p.getAttribute(T.FAVOURITES_ATTRIBUTE), "AIQ");
@@ -628,7 +654,7 @@ test("travel log favourites: add from a code's star, use and remove them", () =>
 });
 
 test("travel log right-click ops: op2 adds or removes a favourite without moving the dials, op1 uses the code", () => {
-  const { p } = player();
+  const { p } = player({ dials: true });
   const rings = T.rings();
   const aiq = rings.get("AIQ"), djr = rings.get("DJR");
   click(p, 381, djr.logComponent, undefined, 1);
@@ -663,7 +689,7 @@ test("Add Favourite: the spaced-code line, the slot's varbits, the log again wit
 });
 
 test("favourite slots: a removed one stays empty and the next added fills it; no line on removal", () => {
-  const rec = player();
+  const rec = player({ dials: true });
   const rings = T.rings();
   for (const code of ["AIQ", "AJR", "AKR"]) click(rec.p, 381, rings.get(code).starComponent, undefined, 1);
   assert.equal(rec.p.getAttribute(T.FAVOURITES_ATTRIBUTE), "AIQ,AJR,AKR");
@@ -684,7 +710,7 @@ test("favourite slots: a removed one stays empty and the next added fills it; no
 });
 
 test("Use code turns the dials with sound 2871: a used code, a favourite and the hideout", () => {
-  const rec = player();
+  const rec = player({ dials: true });
   const rings = T.rings();
   click(rec.p, 381, rings.get("DKR").logComponent, undefined, 1);
   assert.deepEqual(rec.ticks.flat().slice(0, 1), [`sound ${T.USE_CODE_SOUND}`]);
@@ -967,8 +993,13 @@ test('Fairytale II: permission and the four-code hideout route through real ring
     route(p); assert.deepEqual(at(p), [2328, 4426, 0]);
   });
   await t.test('no permission and no staff still deny the network', t => {
-    const { p } = actor(t, { permission: false });
-    objectAction(p, COMMON_RING, p.getLocation(), 'Configure'); assert.notEqual(p.getInterfaceId(), 398);
+    const { p, messages } = actor(t, { permission: false });
+    // rsprox.com 328523c1 at 23280 and 8c1771c6 at 6663 (rev 243), both on Zanaris.
+    for (const option of ['Zanaris', 'Configure']) {
+      messages.length = 0;
+      objectAction(p, COMMON_RING, p.getLocation(), option); assert.notEqual(p.getInterfaceId(), 398);
+      assert.deepEqual(messages, ["You don't have permission to use that fairy ring."], option);
+    }
     PluginManager.emitCustomEvent('npc-dialogue:choice', { player: p, npcId: core.NpcIdentifiers.FAIRY_GODFATHER, option: 'Yes, okay.' });
     p.getEquipment().set(core.Equipment.WEAPON_SLOT, new core.Item(-1));
     objectAction(p, COMMON_RING, p.getLocation(), 'Configure'); assert.notEqual(p.getInterfaceId(), 398);
@@ -999,7 +1030,7 @@ test('Fairytale II: permission and the four-code hideout route through real ring
     const ring = new Location(RING.x, RING.y, 0);
     const beside = new Location(RING.x, RING.y + 2, 0);
     const trail = [];
-    // The flowers came with the click: three ticks of the vanish, the arrival, busy clearing, a click on each.
+    // After Confirm's own tick: the flowers and two more ticks of the vanish, the arrival, busy clearing; a click on each.
     for (let n = 0; n < 5; n++) {
       await tick(n < 3 ? beside : new Location(air.getX(), air.getY() + 2, air.getZ()));
       trail.push(at(p));
@@ -1011,6 +1042,96 @@ test('Fairytale II: permission and the four-code hideout route through real ring
     assert.equal(p.getPacketSender().getVarbit(12393), 0);
     await tick(new Location(air.getX(), air.getY() + 2, air.getZ()));
     assert.notDeepEqual(at(p), [air.getX(), air.getY(), air.getZ()], 'a click on the next tick walks that tick');
+  });
+  /** Sends the packets as one client batch, handled together on the player's turn. */
+  function client(p) {
+    const connection = new ClientConnection(p.getSession().getChannel());
+    connection.player = p;
+    return async (...packets) => { await connection.dispatch(packets); connection.processTurnPackets(); };
+  }
+  const walkTo = (x, y) => ({ type: 'move', worldX: x, worldY: y, modifierFlags: 0 });
+  const widget = (groupId, childId) => ({ type: 'widget_action', widgetId: (groupId << 16) | childId, groupId, childId, buttonNum: 1 });
+  const CONFIRM = widget(DIALS, CONFIRM_CHILD);
+  /** Opens the dials at the ring from `from` and turns them to the code. */
+  function configure(p, code, from) {
+    p.setLocation(from);
+    assert.equal(objectAction(p, COMMON_RING, new Location(RING.x, RING.y), 'Configure'), true);
+    assert.equal(p.getInterfaceId(), DIALS);
+    T.setDials(p, code);
+  }
+  function worldTicks(p, count) {
+    for (let n = 0; n < count; n++) {
+      core.TaskManager.process();
+      p.getMovementQueue().process();
+      p.setNeedsPlacement(false);
+    }
+  }
+
+  // rsprox.com e4097f31 (rev 243) 4234-4238 from the ring's tile, d53c688b (rev 242) 3525-3529 from beside it.
+  await t.test('a Confirm packet: on the ring at once, the flowers a tick later, the teleport on tick 4', async t => {
+    const ajr = T.rings().get('AJR').destination;
+    for (const from of [new Location(RING.x, RING.y), new Location(RING.x, RING.y + 1)]) {
+      const { p } = actor(t);
+      const send = client(p);
+      configure(p, 'AJR', from);
+      let tick = 0;
+      const flowers = [];
+      const performGraphic = p.performGraphic.bind(p);
+      p.performGraphic = graphic => { flowers.push([tick, graphic.getId()]); return performGraphic(graphic); };
+      await send(CONFIRM);
+      const trail = [at(p)];
+      for (tick = 1; tick <= 4; tick++) { worldTicks(p, 1); trail.push(at(p)); }
+      assert.deepEqual(flowers, [[1, FLOWERS_GRAPHIC]]);
+      const ring = [RING.x, RING.y, 0];
+      assert.deepEqual(trail, [ring, ring, ring, ring, [ajr.getX(), ajr.getY(), ajr.getZ()]]);
+      worldTicks(p, 2);
+    }
+  });
+  await t.test('a walk click and a Confirm in one tick: the walk closes the dials, and the Confirm does nothing', async t => {
+    const { p } = actor(t);
+    const send = client(p);
+    configure(p, 'AJR', new Location(RING.x, RING.y + 1));
+    await send(walkTo(RING.x, RING.y + 3), CONFIRM);
+    assert.equal(p.getInterfaceId(), -1);
+    worldTicks(p, 6);
+    assert.deepEqual(at(p), [RING.x, RING.y + 3, 0], 'walked, not teleported');
+    assert.equal(p.getAttribute(T.LAST_CODE_ATTRIBUTE), undefined);
+    assert.equal(p.getPacketSender().getVarbit(BUSY_VARBIT), 0);
+  });
+  await t.test('after the dials close, a Confirm or a travel log click from 15 tiles away does nothing', async t => {
+    const { p } = actor(t);
+    const send = client(p);
+    configure(p, 'AJR', new Location(RING.x, RING.y + 1));
+    await send(widget(DIALS, CLOSE_CHILD));
+    assert.equal(p.getInterfaceId(), -1);
+    const away = [RING.x + 15, RING.y + 14, 0];
+    p.setLocation(new Location(...away));
+    await send(CONFIRM);
+    assert.deepEqual(at(p), away, 'no step towards the ring');
+    worldTicks(p, 6);
+    assert.deepEqual(at(p), away, 'no teleport');
+    assert.equal(p.getAttribute(T.LAST_CODE_ATTRIBUTE), undefined);
+    // A favourite's star would lay the log out again, and open the dials with it.
+    await send(widget(LOG, T.rings().get('AIQ').starComponent));
+    assert.equal(p.getInterfaceId(), -1, 'the dials stay closed');
+    assert.equal(p.getAttribute(T.FAVOURITES_ATTRIBUTE), undefined);
+  });
+  await t.test("the dark cave's warning opens after the dials close: Yes still steps onto the ring and goes", async t => {
+    WarningScreens(PluginManager.createApi('FairyRingsWarningTest'));
+    const { p } = actor(t);
+    PluginManager.createApi('FairyRingsWarningQuestTest').onCustomEvent('quest:is-complete', query => {
+      if (query.player === p) query.complete = true;
+    });
+    const send = client(p);
+    configure(p, 'AJQ', new Location(RING.x, RING.y + 1));
+    await send(CONFIRM);
+    assert.equal(p.getInterfaceId(), DARK_WARNING);
+    assert.deepEqual(at(p), [RING.x, RING.y + 1, 0]);
+    await send(widget(DARK_WARNING, WARNING_YES));
+    assert.deepEqual(at(p), [RING.x, RING.y, 0], 'onto the ring');
+    worldTicks(p, 6);
+    const ajq = T.rings().get('AJQ').destination;
+    assert.deepEqual(at(p), [ajq.getX(), ajq.getY(), ajq.getZ()]);
   });
   await t.test('sequence state belongs to each player and logout clears an incomplete route', t => {
     const a = actor(t).p, b = actor(t).p;

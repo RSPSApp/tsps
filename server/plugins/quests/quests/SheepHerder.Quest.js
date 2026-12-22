@@ -1,40 +1,43 @@
 /**
  * Sheep Herder (members).
  *
- * The words come from the "Sheep Herder", "Councillor Halgrive", "Doctor Orbon"
- * and "Farmer Brumty" transcript pages; all four speakers are indexed. This plugin
- * selects the variant by stage, answers the prose conditions, runs the start hook,
- * grants the poisoned sheep feed, sells the protective suit through the buy-branch
- * choice, and drives the herding loop: prod each coloured sheep into the pen, feed
- * it, then burn its bones in the incinerator.
+ * The words come from the "Sheep Herder", "Councillor Halgrive", "Doctor Orbon" and "Farmer Brumty"
+ * transcript pages. Behaviour is taken from local rsprox recording 1003243 (revision 243, the whole
+ * quest) unless a comment names another source; "t" is a tick of it. Eight recordings hold the herding:
+ * 1001597, 1001677, 1002073, 1003051, 1003173, 1003174, 1003185 and 1003243.
  *
- * The reward is 3,100 coins and 1,000 Hunter experience (the wiki's 3 November 2026
- * changelog added the experience).
+ * Stages (varp 60): 1 needs protective clothing, 2 disposing of the sheep, 3 complete.
+ * Each sheep's progress is a varbit of varp 61 (2231 red, 2232 green, 2233 blue, 2234 yellow): 0 loose,
+ * 1 in the pen, 2 dead, 6 incinerated, all back to 0 on completion. It is saved in DISPOSAL_ATTRIBUTE.
  *
- * Stages (varp 60): 1 needs protective clothing, 2 disposing the sheep, 3 complete.
- * The per-sheep progress (0 loose / 1 penned / 2 bones / 6 burnt) is kept in the
- * persisted "quest.sheep_herder.disposal" attribute (varp 61 is bit-packed in the
- * reference). The coloured sheep are spawned owner-only when the player enters the
- * farm zone.
+ * Every sheep is the world's: the loose ones are 6179-6182, shared by all players, and the penned
+ * ones 3990-3993, which a player sees only while their own varbit is 1.
  *
- * Gaps (no dump/index support): the enclosure gate/door objects are handled by id
- * (166/167); the mourner-outfit and Song of the Elves dialogue branches
- * are not selected.
+ * docs/quests/sheep-herder/README.md lists the evidence and what is still unrecorded.
  */
 module.exports = function registerSheepHerderQuest(api) {
   const {
-    Skill,
+    ActionDialogue,
     Animation,
+    Bank,
+    CountdownTask,
+    DialogueChainBuilder,
     Equipment,
     Item,
     ItemIdentifiers,
+    Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    Skill,
+    Sounds,
+    StatementDialogue,
     Task,
     TaskManager,
+    World,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
 
+  const PAGE = "Sheep Herder";
   const HALGRIVE_NPC_IDS = new Set([
     NpcIdentifiers.COUNCILLOR_HALGRIVE,
     NpcIdentifiers.COUNCILLOR_HALGRIVE_2,
@@ -45,642 +48,722 @@ module.exports = function registerSheepHerderQuest(api) {
   const BRUMTY_NPC_ID = NpcIdentifiers.FARMER_BRUMTY;
 
   const VARP_SHEEP_HERDER = 60;
+  const BUSY_VARBIT = 12393;
   const STAGE_STARTED = 1;
   const STAGE_DISPOSING = 2;
   const STAGE_COMPLETE = 3;
 
+  /** A sheep's progress, as its varbit has it. */
+  const LOOSE = 0;
+  const PENNED = 1;
+  const DEAD = 2;
+  const INCINERATED = 6;
+  const DISPOSAL_ATTRIBUTE = "quest.sheep_herder.disposal";
+
   const FEED_ITEM_ID = ItemIdentifiers.SHEEP_FEED;
+  const POISON_ITEM_ID = ItemIdentifiers.POISON;
   const PROD_ITEM_ID = ItemIdentifiers.CATTLEPROD;
   const JACKET_ITEM_ID = ItemIdentifiers.PLAGUE_JACKET;
   const TROUSERS_ITEM_ID = ItemIdentifiers.PLAGUE_TROUSERS;
   const COINS_ITEM_ID = ItemIdentifiers.COINS;
-  const COST = 100;
-  // The wiki's 3 November 2026 changelog added 1,000 Hunter experience to the reward.
+  const SUIT_COST = 100;
+  const REWARD_COINS = 3100;
   const HUNTER_XP = 1000;
 
   const INCINERATOR_LOC_ID = ObjectIdentifiers.INCINERATOR; // 165
-  const GATE_LOC_IDS = new Set([ObjectIdentifiers.GATE_14, ObjectIdentifiers.GATE_15]); // 166,167
-  // Cache sequences: the sheep's collapse (5336) and the player's furnace gesture (899).
-  const SHEEP_DEATH_ANIM = 5336;
-  const HUMAN_FURNACE_ANIM = 899;
-  // The bones are a quest item; the default 300-tick ground-item life can strand progress.
-  const SHEEP_BONES_DESPAWN_TICKS = 1_000_000;
-  /** The four pen tiles, just east of the west gate at 2594,3361/3362. */
-  const PEN_BOUNDS = { minX: 2595, maxX: 2598, minY: 3358, maxY: 3364 };
-  /** The west gate's tiles: a sheep prodded east through one goes into the pen. */
-  const GATE_TILES = new Set(["2594,3361", "2594,3362"]);
+  const GATE_LOC_IDS = new Set([ObjectIdentifiers.GATE_14, ObjectIdentifiers.GATE_15]); // 166, 167
 
-  const START_HOOK = "quest:sheep-herder:start";
-  // Councillor Halgrive and the Sheep Herder page both carry the start hand-out.
-  const START_FEED_STEP_IDS = new Set(["4mmYvE", "7B3NJr"]);
-  const LOST_FEED_STEP_ID = "RZpIEQ";
-  const COMPLETE_ACTION_ID = "CTPMIp";
-  const DOCTOR_BUY_STEP_ID = "GU1VZY";
+  const PROD_ANIM = 799; // cattleprod
+  const FURNACE_ANIM = 3243; // human_fai_furnace
+  const SHEEP_DEATH_ANIM = 5336; // sheep_update_death
+  const PROD_SOUND = 756; // cattleprod
+  const PROD_SOUND_RADIUS = 5;
+  const FURNACE_SOUND = 2725; // furnace
+  const COMPLETION_JINGLE = 154; // quest complete 3
 
-  const DISPOSAL_ATTRIBUTE = "quest.sheep_herder.disposal";
-
+  /** `world` is the loose sheep, `penned` the one in the enclosure, which stands on `pen`. */
   const SHEEP = [
-    {
-      npcId: NpcIdentifiers.RED_SHEEP,
-      name: "Red Sheep",
-      bones: ItemIdentifiers.SHEEP_BONES_1_, // red bones (280)
-      start: { x: 2605, y: 3343, z: 0 },
-      pen: { x: 2596, y: 3362, z: 0 },
-    },
-    {
-      npcId: NpcIdentifiers.GREEN_SHEEP,
-      name: "Green Sheep",
-      bones: ItemIdentifiers.SHEEP_BONES_2_, // green bones (281)
-      start: { x: 2616, y: 3348, z: 0 },
-      pen: { x: 2597, y: 3363, z: 0 },
-    },
-    {
-      npcId: NpcIdentifiers.BLUE_SHEEP,
-      name: "Blue Sheep",
-      bones: ItemIdentifiers.SHEEP_BONES_3_, // blue bones (282)
-      start: { x: 2612, y: 3371, z: 0 },
-      pen: { x: 2597, y: 3360, z: 0 },
-    },
-    {
-      npcId: NpcIdentifiers.YELLOW_SHEEP,
-      name: "Yellow Sheep",
-      bones: ItemIdentifiers.SHEEP_BONES_4_, // yellow bones (283)
-      start: { x: 2583, y: 3374, z: 0 },
-      pen: { x: 2596, y: 3359, z: 0 },
-    },
+    { nth: "first", varbit: 2231, world: 6179, penned: 3990, pen: [2597, 3362], bones: ItemIdentifiers.SHEEP_BONES_1_ },
+    { nth: "second", varbit: 2232, world: 6180, penned: 3991, pen: [2598, 3361], bones: ItemIdentifiers.SHEEP_BONES_2_ },
+    { nth: "third", varbit: 2233, world: 6181, penned: 3992, pen: [2597, 3360], bones: ItemIdentifiers.SHEEP_BONES_3_ },
+    { nth: "fourth", varbit: 2234, world: 6182, penned: 3993, pen: [2596, 3359], bones: ItemIdentifiers.SHEEP_BONES_4_ },
   ];
-  /**
-   * The sheep standing in the world: the cache's multi-NPCs (PLAGUESHEEP_1-4), showing as the Prod forms above
-   * until Mourning's End Part I's varbits 800-803 re-dye them. Shared by every player, so they stay put.
-   */
-  const WORLD_SHEEP_IDS = new Set([6179, 6180, 6181, 6182]);
-  const SHEEP_BY_NPC = new Map(SHEEP.map((sheep) => [sheep.npcId, sheep]));
-  const BONES_BY_ITEM = new Map(SHEEP.map((sheep) => [sheep.bones, sheep]));
+  const INDEX_BY_WORLD_NPC = new Map(SHEEP.map((sheep, index) => [sheep.world, index]));
+  const INDEX_BY_PENNED_NPC = new Map(SHEEP.map((sheep, index) => [sheep.penned, index]));
+  const INDEX_BY_BONES = new Map(SHEEP.map((sheep, index) => [sheep.bones, index]));
 
-  const FARM_ZONE = {
-    minX: 2576,
-    maxX: 2624,
-    minY: 3336,
-    maxY: 3380,
-    levels: [0],
-  };
+  /** Tiles a prod sends the sheep: 227 of the recordings' unbroken runs are 4 tiles, the rest met something. */
+  const PROD_TILES = 4;
+  /**
+   * Where a sheep that cannot go straight on is nudged, one tile: the first open one. The order fits all
+   * 35 blocked prods in the recordings.
+   */
+  const NUDGE_ORDER = [[1, 0], [0, -1], [0, 1], [-1, 0]];
+  /**
+   * After a prod the sheep stands until it wanders home. The recordings' sheep set off on 2-6% of the
+   * ticks they were left alone. Ours: one chance for every tick, in the middle of that.
+   */
+  const RETURN_CHANCE = 1 / 25;
+  /** A sheep prodded within this many tiles of the gate jumps into the enclosure (all 21 jumps, no other prod). */
+  const GATE = [2594, 3362];
+  const JUMP_RANGE = 2;
+  /** It lands on one of these, just inside the gate, then goes to its place in the pen. */
+  const LANDING_TILES = [[2595, 3361], [2595, 3362]];
+  const LANDING_TICKS = 2;
+  const JUMP_TICKS = 4;
+  /**
+   * Ours: ticks until a penned sheep is back at its start for the next player. The recordings only bound it:
+   * the soonest one came back into view was 50 ticks on (t999 to t1049).
+   */
+  const RESPAWN_TICKS = 50;
+  const COLLAPSE_TICKS = 3;
+  const BURN_TICKS = 3;
+  const BONES_DESPAWN_TICKS = 200;
+
+  const START_FEED_LINE = "Please also take this poisoned sheep feed";
+  const REWARD_LINE = "And in recognition of your service";
+  /** Asked only by the two accounts that had finished Plague City and Biohazard (1002073, 1003173). */
+  const PLAGUE_DOUBT_LINES = ["Are you sure it's the plague?", "Well the mourners seemed convinced"];
+  /** Player heads to Halgrive that differ from the same words elsewhere (chathead-animations.json keys on the words). */
+  const PLAYER_HEADS = new Map([["What's wrong?", 554], ["Yes, I have.", 588]]);
+  // Councillor Halgrive and the Sheep Herder page both carry the start hand-out.
+  const FEED_STEP_IDS = new Set(["4mmYvE", "7B3NJr", "RZpIEQ"]);
+  const SUIT_STEP_ID = "DpeZ6M";
+  /** The refusals live shows in a message box: penned already, bones carried, prodding or poisoning a penned sheep, burning unkilled bones. */
+  const BOX_STEP_IDS = new Set(["OigJBk", "_C-c_l", "B5EdeV", "1Shi3Y", "dcD7-K"]);
+
+  const JOURNAL_STARTED = [
+    "@qj_normal@I spoke to @qj_highlight@Councillor Halgrive@qj_normal@ north of @qj_highlight@Ardougne Zoo@qj_normal@. He",
+    "@qj_highlight@@qj_normal@asked me to help deal with some @qj_highlight@Diseased Sheep@qj_normal@ north of the",
+    "@qj_highlight@@qj_normal@city. He gave me some @qj_highlight@Poisoned Sheep Feed@qj_normal@ to do this. He",
+    "@qj_highlight@@qj_normal@also told me to get some @qj_highlight@Protective Clothing@qj_normal@ from @qj_highlight@Doctor",
+    "@qj_normal@@qj_highlight@Orbon@qj_normal@ before I begin. I can find him in the chapel in @qj_highlight@East",
+    "@qj_normal@@qj_highlight@Ardougne@qj_normal@.",
+  ];
+  const JOURNAL_TOLD = [
+    "<str>I spoke to Councillor Halgrive north of Ardougne Zoo. He",
+    "<str>asked me to help deal with some Diseased Sheep north of the",
+    "<str>city.",
+  ];
+  const JOURNAL_SUIT = [
+    "@qj_normal@I purchased some @qj_highlight@Protective Clothing@qj_normal@ from @qj_highlight@Doctor Orbon@qj_normal@ to",
+    "@qj_highlight@@qj_normal@protect me from the @qj_highlight@Diseased Sheep@qj_normal@. I can now deal with them.",
+  ];
+  const JOURNAL_SUIT_LOST = [
+    "@qj_highlight@@qj_normal@I should be able to buy more @qj_highlight@Protective Clothing@qj_normal@ from @qj_highlight@Doctor",
+    "@qj_normal@@qj_highlight@Orbon@qj_normal@ if needed.",
+  ];
+  const JOURNAL_ALL_BURNT = [
+    "@qj_normal@I managed to herd all of the @qj_highlight@Diseased Sheep@qj_normal@ into a pen. I then",
+    "@qj_highlight@@qj_normal@safely disposed of them. I should return to @qj_highlight@Councillor Halgrive@qj_normal@",
+    "@qj_highlight@@qj_normal@and let him know.",
+  ];
 
   let quest;
-  const sheepByPlayer = new Map();
-  // Prompt prods own movement; idle sheep resume their unchanged world home/radius.
-  // Ten ticks tolerates following the sheep between clicks, but is not a retail timeout claim.
-  const PROD_IDLE_TICKS = 10;
-  const activeProds = new Map();
+  /** Prodded sheep still walking or standing where they were left: npc -> { step, left, cycle, scripted, task }. */
+  const prodded = new Map();
+  /** Sheep in the middle of the jump into the pen, or away until they respawn. */
+  const jumping = new Set();
+  /** Players held by a jump, a feeding or the incinerator: player -> { settle }. */
+  const busy = new Map();
 
-  function releaseProd(npc) {
-    activeProds.get(npc)?.task.stop();
-  }
-
-  function holdProd(player, npc) {
-    const active = activeProds.get(npc);
-    if (active) {
-      active.player = player;
-      active.remaining = PROD_IDLE_TICKS;
-      return;
-    }
-    const task = new Task(1, npc);
-    const state = { player, remaining: PROD_IDLE_TICKS, scripted: npc.isScriptedMovement(), task };
-    const stop = task.stop.bind(task);
-    task.stop = () => {
-      stop();
-      if (activeProds.get(npc) !== state) return;
-      activeProds.delete(npc);
-      npc.setScriptedMovement(state.scripted);
-      if (!state.scripted && npc.isRegistered() && !isWorldSheep(npc)) {
-        // Radius-zero private sheep otherwise remain HOME after scripted prods.
-        // Drop any pending quest step before handing return movement back to AI.
-        npc.getMovementQueue().reset();
-        npc.getMovementCoordinator().updateCoordinator();
-      }
-    };
-    task.execute = () => {
-      if (!npc.isRegistered() || !state.player.isRegistered()
-          || quest.getStage(state.player) !== STAGE_DISPOSING || --state.remaining <= 0) task.stop();
-    };
-    activeProds.set(npc, state);
-    npc.setScriptedMovement(true);
-    TaskManager.submit(task);
-  }
-
-  function releasePlayerProds(player) {
-    for (const [npc, state] of activeProds) if (state.player === player) releaseProd(npc);
-  }
-
-  function handleShutdown() {
-    for (const npc of activeProds.keys()) releaseProd(npc);
-  }
+  // ==========================================================================
+  // State
+  // ==========================================================================
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
-
-  function freeSlots(player) {
-    const inventory = player.getInventory();
-    return typeof inventory.getFreeSlots === "function"
-      ? inventory.getFreeSlots()
-      : inventory.isFull()
-        ? 0
-        : 28;
-  }
+  const wornId = (player, slot) => player.getEquipment().get(slot)?.getId?.();
+  const isDisposing = (player) => quest.getStage(player) === STAGE_DISPOSING;
 
   function progress(player, index) {
-    const value = Number(player.getAttribute(DISPOSAL_ATTRIBUTE)) || 0;
-    return (value >>> (index * 3)) & 0x7;
+    return ((Number(player.getAttribute(DISPOSAL_ATTRIBUTE)) || 0) >>> (index * 3)) & 0x7;
   }
 
   function setProgress(player, index, value) {
     const shift = index * 3;
     const current = Number(player.getAttribute(DISPOSAL_ATTRIBUTE)) || 0;
-    const next = (current & ~(0x7 << shift)) | ((value & 0x7) << shift);
-    player.setAttribute(DISPOSAL_ATTRIBUTE, next);
+    player.setAttribute(DISPOSAL_ATTRIBUTE, (current & ~(0x7 << shift)) | (value << shift));
+    player.getPacketSender().sendVarbit(SHEEP[index].varbit, value);
   }
 
-  function allSheepDisposed(player) {
-    return SHEEP.every((_, index) => progress(player, index) === 6);
+  function sendSheepVarbits(player) {
+    SHEEP.forEach((sheep, index) => player.getPacketSender().sendVarbit(sheep.varbit, progress(player, index)));
   }
 
-  function hasSuit(player) {
-    return held(player, JACKET_ITEM_ID) && held(player, TROUSERS_ITEM_ID);
-  }
+  const allSheepBurnt = (player) => SHEEP.every((_, index) => progress(player, index) === INCINERATED);
 
   function wearingSuit(player) {
-    const equipment = player.getEquipment();
-    return (
-      equipment.get(Equipment.BODY_SLOT)?.getId?.() === JACKET_ITEM_ID &&
-      equipment.get(Equipment.LEG_SLOT)?.getId?.() === TROUSERS_ITEM_ID
-    );
+    return wornId(player, Equipment.BODY_SLOT) === JACKET_ITEM_ID && wornId(player, Equipment.LEG_SLOT) === TROUSERS_ITEM_ID;
   }
 
-  function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage <= 0) {
+  /** Carried or worn: Doctor Orbon sells no second suit to a player wearing theirs (t1289). */
+  function hasSuit(player) {
+    return (held(player, JACKET_ITEM_ID) || wornId(player, Equipment.BODY_SLOT) === JACKET_ITEM_ID)
+      && (held(player, TROUSERS_ITEM_ID) || wornId(player, Equipment.LEG_SLOT) === TROUSERS_ITEM_ID);
+  }
+
+  const MOURNER_OUTFIT = [
+    [Equipment.HEAD_SLOT, ItemIdentifiers.GAS_MASK],
+    [Equipment.BODY_SLOT, ItemIdentifiers.MOURNER_TOP],
+    [Equipment.LEG_SLOT, ItemIdentifiers.MOURNER_TROUSERS],
+    [Equipment.HANDS_SLOT, ItemIdentifiers.MOURNER_GLOVES],
+    [Equipment.FEET_SLOT, ItemIdentifiers.MOURNER_BOOTS],
+    [Equipment.CAPE_SLOT, ItemIdentifiers.MOURNER_CLOAK],
+  ];
+  const wearingMournerOutfit = (player) => MOURNER_OUTFIT.every(([slot, itemId]) => wornId(player, slot) === itemId);
+
+  /** Asks the quest registry about a neighbouring quest. */
+  function otherQuest(player, key, question) {
+    const request = { player, key };
+    api.emitCustomEvent(`quest:is-${question}`, request);
+    return request[question] === true;
+  }
+
+  // ==========================================================================
+  // Journal
+  // ==========================================================================
+
+  /** Dead with its bones out of the pack reads as a sheep still to find (t1158): another can be herded. */
+  function sheepLine(player, sheep, index) {
+    switch (progress(player, index)) {
+      case PENNED:
+        return `@qj_normal@I have herded the ${sheep.nth} sheep ${index === 0 ? "into" : "to"} the pen. Now I must kill it.`;
+      case DEAD:
+        if (held(player, sheep.bones)) return `@qj_normal@I have killed the ${sheep.nth} sheep. Now I must incinerate its bones.`;
+        break;
+      case INCINERATED:
+        // Ours: no recording opens the journal with some of the sheep incinerated and others not.
+        return `<str>I have incinerated the bones of the ${sheep.nth} sheep.`;
+    }
+    return `@qj_normal@I must find the ${sheep.nth} sheep and herd it into the pen.`;
+  }
+
+  function buildJournal(player) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_STARTED) {
       return [
         "I can start this quest by speaking to <col=800000>Councillor Halgrive</col>",
         "outside the church near the East Ardougne zoo.",
       ];
     }
-    const lines = [
-      "<str>Councillor Halgrive asked me to dispose of four diseased sheep.</str>",
-      "<str>He gave me poisoned sheep feed.</str>",
-      "",
-    ];
-    if (stage === STAGE_STARTED) {
-      lines.push("I need to buy protective clothing from <col=800000>Doctor Orbon</col> for 100 coins.");
-      return lines;
-    }
-    lines.push("I must equip the plague suit and cattleprod, herd each sheep into the pen, poison it, and burn its bones.");
-    SHEEP.forEach((sheep, index) => {
-      const value = progress(player, index);
-      lines.push(
-        value === 6
-          ? `<str>${sheep.name}'s remains have been incinerated.</str>`
-          : value === 2
-            ? `${sheep.name}'s bones must be burned in the <col=800000>incinerator</col>.`
-            : value === 1
-              ? `${sheep.name} is in the pen and must be given <col=800000>sheep feed</col>.`
-              : `${sheep.name} must be herded into the enclosure.`
-      );
-    });
+    if (stage === STAGE_STARTED) return [...JOURNAL_STARTED];
     if (stage >= STAGE_COMPLETE) {
-      lines.push("", "<str>I disposed of all four sheep and claimed Halgrive's reward.</str>", "", "<col=ff0000>QUEST COMPLETE!</col>");
+      // Ours: the completed journal is not recorded.
+      return [
+        ...JOURNAL_TOLD,
+        "<str>I herded the sheep into a pen and safely disposed of them.",
+        "",
+        "<col=ff0000>QUEST COMPLETE!",
+      ];
     }
-    return lines;
+    if (allSheepBurnt(player)) return [...JOURNAL_TOLD, ...JOURNAL_ALL_BURNT];
+    return [
+      ...JOURNAL_TOLD,
+      ...JOURNAL_SUIT,
+      ...(hasSuit(player) ? [] : JOURNAL_SUIT_LOST),
+      ...SHEEP.flatMap((sheep, index) => ["", sheepLine(player, sheep, index)]),
+    ];
   }
 
-  function grantReward(player) {
-    // The generic 1-coin reward item completes the 3,100 total. forceAdd drops the
-    // coins at the reward tile when a full bag has no coin stack, like other quests.
-    player.getInventory().forceAdd(player, new api.core.Item(COINS_ITEM_ID, 3099));
-    player.getSkillManager().addExperiences(Skill.HUNTER, HUNTER_XP);
+  // ==========================================================================
+  // Conversations
+  // ==========================================================================
+
+  /** Plays one short transcript variant of the quest page: the player's own lines, or none. */
+  const speak = (player, variant) => startTranscript(api, player, BRUMTY_NPC_ID, PAGE, variant);
+
+  function messageBox(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
   }
 
-  /** Asks the neighbouring quest whether it owns this shared NPC's conversation now. */
-  function songOfTheElvesStarted(player) {
-    const request = { player, key: "song_of_the_elves" };
-    api.emitCustomEvent("quest:is-started", request);
-    return request.started === true;
+  function halgriveVariant(player, stage) {
+    if (stage >= STAGE_COMPLETE) {
+      // Song of the Elves has its own Halgrive conversations, during it and after it.
+      if (otherQuest(player, "song_of_the_elves", "started")) return null;
+      return wearingMournerOutfit(player)
+        ? "standard-dialogue-after-sheep-herder-while-wearing-a-mourner-outfit"
+        : "standard-dialogue-after-sheep-herder";
+    }
+    if (stage < STAGE_STARTED) return "starting-out-talking-to-councillor-halgrive";
+    if (stage >= STAGE_DISPOSING) {
+      if (allSheepBurnt(player)) return "finishing-up-talking-to-councillor-halgrive-after-burning-all-bones";
+      // Ours: feed lost at this stage is not recorded; only his first reminder replaces it.
+      if (held(player, FEED_ITEM_ID)) return "starting-out-talking-to-councillor-halgrive-after-getting-the-gear";
+    }
+    return "starting-out-talking-to-councillor-halgrive-talking-to-councillor-halgrive-again";
   }
 
-  function songOfTheElvesComplete(player) {
-    const request = { player, key: "song_of_the_elves" };
-    api.emitCustomEvent("quest:is-complete", request);
-    return request.complete === true;
+  function orbonVariant(player, stage) {
+    if (stage === STAGE_STARTED) return "starting-out-talking-to-doctor-orbon";
+    // Still "Not yet." with every sheep incinerated (t1289, and the Wiki's trivia).
+    if (stage === STAGE_DISPOSING) return "starting-out-talking-to-doctor-orbon-talking-to-doctor-orbon-again";
+    if (otherQuest(player, "song_of_the_elves", "complete")) return "standard-dialogue-after-song-of-the-elves";
+    if (otherQuest(player, "song_of_the_elves", "started")) return null;
+    if (wearingMournerOutfit(player)) return "standard-dialogue-when-speaking-to-doctor-orbon-while-wearing-a-full-set-of-mourner-gear";
+    return stage >= STAGE_COMPLETE ? "standard-dialogue-after-sheep-herder" : "standard-dialogue-before-song-of-the-elves";
+  }
+
+  function brumtyVariant(player, stage) {
+    if (stage < STAGE_STARTED) return "before-sheep-herder";
+    if (stage === STAGE_STARTED) return "starting-out-talking-to-farmer-brunty";
+    if (stage === STAGE_DISPOSING) return "herding-the-sheep-talking-to-farmer-brumty";
+    return otherQuest(player, "song_of_the_elves", "complete")
+      ? "after-the-completion-of-song-of-the-elves"
+      : "after-the-completion-of-sheep-herder";
   }
 
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
-    if (HALGRIVE_NPC_IDS.has(npcId)) {
-      if (stage >= STAGE_COMPLETE) {
-        // Song of the Elves has its own Halgrive conversation; let it answer first.
-        if (songOfTheElvesStarted(player)) return null;
-        return "standard-dialogue-after-sheep-herder";
-      }
-      if (stage >= STAGE_DISPOSING) {
-        if (allSheepDisposed(player)) {
-          return "finishing-up-talking-to-councillor-halgrive-after-burning-all-bones";
-        }
-        // The again branch is the only transcript that restocks lost sheep feed.
-        if (!held(player, FEED_ITEM_ID)) {
-          return "starting-out-talking-to-councillor-halgrive-talking-to-councillor-halgrive-again";
-        }
-        return "starting-out-talking-to-councillor-halgrive-after-getting-the-gear";
-      }
-      if (stage >= STAGE_STARTED) {
-        return "starting-out-talking-to-councillor-halgrive-talking-to-councillor-halgrive-again";
-      }
-      return "starting-out-talking-to-councillor-halgrive";
-    }
-    if (npcId === ORBON_NPC_ID) {
-      if (stage >= STAGE_COMPLETE) {
-        if (songOfTheElvesComplete(player)) return "standard-dialogue-after-song-of-the-elves";
-        if (songOfTheElvesStarted(player)) return null;
-        return "standard-dialogue-before-song-of-the-elves";
-      }
-      if (stage >= STAGE_DISPOSING) return "starting-out-talking-to-doctor-orbon-talking-to-doctor-orbon-again";
-      if (stage >= STAGE_STARTED) return "starting-out-talking-to-doctor-orbon";
-      return "standard-dialogue-before-song-of-the-elves";
-    }
-    if (npcId === BRUMTY_NPC_ID) {
-      if (stage >= STAGE_COMPLETE) return "after-the-completion-of-sheep-herder";
-      if (stage >= STAGE_STARTED) return "herding-the-sheep-talking-to-farmer-brumty";
-      return "starting-out-talking-to-farmer-brunty";
-    }
+    if (HALGRIVE_NPC_IDS.has(npcId)) return halgriveVariant(player, stage);
+    if (npcId === ORBON_NPC_ID) return orbonVariant(player, stage);
+    if (npcId === BRUMTY_NPC_ID) return brumtyVariant(player, stage);
     return null;
   }
 
   function answerCondition({ player, text }) {
     const value = String(text).toLowerCase();
     const coins = player.getInventory().getAmount(COINS_ITEM_ID);
+    const slots = player.getInventory().getFreeSlots();
     if (value.includes("lost the sheep feed")) return !held(player, FEED_ITEM_ID);
     if (value.includes("still has the sheep feed")) return held(player, FEED_ITEM_ID);
-    if (value.includes("not 2 free inventory spaces")) return coins >= COST && freeSlots(player) < 2;
-    if (value.includes("2 free inventory spaces")) return coins >= COST && freeSlots(player) >= 2;
-    if (
-      value.includes("doesn't have 100 coins") ||
-      value.includes("does not have the 100 coins") ||
-      value.includes("does not have 100 coins")
-    ) {
-      return coins < COST;
-    }
-    if (value.includes("has 100 coins")) return coins >= COST;
+    if (value.includes("not 2 free inventory spaces")) return coins >= SUIT_COST && slots < 2;
+    if (value.includes("2 free inventory spaces")) return coins >= SUIT_COST && slots >= 2;
+    if (value.includes("doesn't have 100 coins") || value.includes("does not have the 100 coins")
+      || value.includes("does not have 100 coins")) return coins < SUIT_COST;
+    if (value.includes("has 100 coins")) return coins >= SUIT_COST;
     if (value.includes("does not have the gear")) return !hasSuit(player);
     if (value.includes("has the gear in their inventory")) return hasSuit(player);
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!HALGRIVE_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /** The feed goes into the pack; one already carried is not doubled. */
+  function giveFeed(player) {
+    if (!held(player, FEED_ITEM_ID)) player.getInventory().forceAdd(player, new Item(FEED_ITEM_ID, 1));
   }
 
-  /** Buying the plague suit happens when the "100 coins + 2 slots" branch runs. */
-  function handleDoctorPurchase(event) {
-    if (event.npcId !== ORBON_NPC_ID || event.stepId !== DOCTOR_BUY_STEP_ID) return;
+  /** The quest starts as Halgrive offers the feed (t199), not on the "Yes." before it. */
+  function startQuest(player) {
+    if (quest.getStage(player) >= STAGE_STARTED) return;
+    quest.setStage(player, STAGE_STARTED);
+    player.sendMessage(questStartMessage(player, quest.name));
+    giveFeed(player);
+  }
+
+  /**
+   * Continuing his 100 coins line pays everything at once (t1301): the stage, the 3,100 coins, the
+   * experience and the scroll, which opens over the 3,000 coins line before it can be read.
+   */
+  function finishQuest(player) {
+    if (!isDisposing(player) || !allSheepBurnt(player)) return;
+    const feed = player.getInventory().getAmount(FEED_ITEM_ID);
+    if (feed > 0) player.getInventory().deleteNumber(FEED_ITEM_ID, feed);
+    player.getPacketSender().sendInterfaceRemoval();
+    quest.complete(player);
+  }
+
+  function handleLine(request) {
+    if (!HALGRIVE_NPC_IDS.has(request.npcId) || typeof request.text !== "string") return;
+    const { player, text } = request;
+    if (typeof request.step?.player === "string" && PLAYER_HEADS.has(text)) request.expression = PLAYER_HEADS.get(text);
+    if (text.startsWith(START_FEED_LINE)) request.before = () => startQuest(player);
+    else if (text.startsWith(REWARD_LINE)) request.before = () => finishQuest(player);
+    else if (PLAGUE_DOUBT_LINES.some((line) => text.startsWith(line)) && quest.getStage(player) < STAGE_STARTED) {
+      request.skip = !otherQuest(player, "biohazard", "complete");
+    }
+  }
+
+  function sellSuit(event) {
     const { player } = event;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || quest.isComplete(player)) return;
-    if (hasSuit(player)) {
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_DISPOSING);
-      return;
-    }
-    const missing = [JACKET_ITEM_ID, TROUSERS_ITEM_ID].filter((itemId) => !held(player, itemId));
-    if (player.getInventory().getAmount(COINS_ITEM_ID) < COST || freeSlots(player) < missing.length) return;
-    player.getInventory().deleteNumber(COINS_ITEM_ID, COST);
-    for (const itemId of missing) player.getInventory().adds(itemId, 1);
-    if (stage === STAGE_STARTED) quest.setStage(player, STAGE_DISPOSING);
-  }
-
-  /** The start branch's poisoned-feed message and the lost-feed top-up. */
-  function handleAction(event) {
-    if (event.stepId === COMPLETE_ACTION_ID) {
-      if (!event.player || quest.isComplete(event.player)) return;
-      if (!allSheepDisposed(event.player)) return;
-      const feed = event.player.getInventory().getAmount(FEED_ITEM_ID);
-      if (feed > 0) event.player.getInventory().deleteNumber(FEED_ITEM_ID, feed);
-      clearSheep(event.player);
-      quest.complete(event.player);
-      event.handled = true;
+    const inventory = player.getInventory();
+    if ((stage !== STAGE_STARTED && stage !== STAGE_DISPOSING)
+      || inventory.getAmount(COINS_ITEM_ID) < SUIT_COST || inventory.getFreeSlots() < 2) {
       event.end = true;
       return;
     }
-    if (START_FEED_STEP_IDS.has(event.stepId) || event.stepId === LOST_FEED_STEP_ID) {
-      if (!HALGRIVE_NPC_IDS.has(event.npcId)) return;
-      if (!held(event.player, FEED_ITEM_ID)) event.player.getInventory().adds(FEED_ITEM_ID, 1);
+    inventory.deleteNumber(COINS_ITEM_ID, SUIT_COST);
+    inventory.adds(JACKET_ITEM_ID, 1);
+    inventory.adds(TROUSERS_ITEM_ID, 1);
+    event.box = { items: [JACKET_ITEM_ID, TROUSERS_ITEM_ID] };
+    if (stage === STAGE_STARTED) quest.setStage(player, STAGE_DISPOSING);
+  }
+
+  function handleAction(event) {
+    if (event.kind !== "message") return;
+    if (BOX_STEP_IDS.has(event.stepId)) event.box = { statement: true };
+    else if (event.stepId === SUIT_STEP_ID && event.npcId === ORBON_NPC_ID) sellSuit(event);
+    else if (FEED_STEP_IDS.has(event.stepId) && HALGRIVE_NPC_IDS.has(event.npcId)) {
+      giveFeed(event.player);
+      event.box = { items: [FEED_ITEM_ID] };
     }
   }
 
-  function trackedFor(player, index) {
-    return sheepByPlayer.get(player)?.get(index);
+  // ==========================================================================
+  // Holding the player
+  // ==========================================================================
+
+  /** Holds the player still. `settle` finishes what a logout would otherwise cut short. */
+  function hold(player, settle) {
+    const state = { settle };
+    busy.set(player, state);
+    player.getMovementQueue().reset().setBlockMovement(true);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    return state;
   }
 
-  function setTracked(player, index, npc) {
-    const tracked = sheepByPlayer.get(player) ?? new Map();
-    if (npc) tracked.set(index, npc);
-    else tracked.delete(index);
-    if (tracked.size === 0) sheepByPlayer.delete(player);
-    else sheepByPlayer.set(player, tracked);
+  /** Whether `state` still held the player; they are free again either way. */
+  function release(player, state) {
+    if (busy.get(player) !== state) return false;
+    busy.delete(player);
+    player.getMovementQueue().setBlockMovement(false);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    return true;
   }
 
-  function spawnSheep(player, index, inPen) {
-    const sheep = SHEEP[index];
-    const existing = trackedFor(player, index);
-    if (existing) api.removeNpc(existing);
-    const tile = inPen ? sheep.pen : sheep.start;
-    // The quest's owner-only sheep stand still until prodded. Wandering let a loose
-    // colour drift into the pen (or its neighbour's patch) before the player arrived.
-    const npc = api.spawnNpc({
-      id: sheep.npcId,
-      x: tile.x,
-      y: tile.y,
-      z: tile.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) setTracked(player, index, npc);
-  }
+  // ==========================================================================
+  // Prodding the loose sheep
+  // ==========================================================================
 
-  /**
-   * The player still has this colour's bones: carried, banked (bank tabs only: the search tab repeats
-   * them, placeholders hold 0) or on the floor as theirs anywhere (where the sheep fell, or dropped).
-   */
-  function ownsBones(player, bones) {
-    if (held(player, bones)) return true;
-    if (player.getBanks().some((bank, tab) =>
-      tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX && Number(bank?.getAmount(bones) ?? 0) > 0)) return true;
-    return api.getItemOnGroundManager().ownedBy(player.getUsername())
-      .some((item) => item.getItem().getId() === bones);
-  }
-
-  /** Re-drop a disposed sheep's bones only if they were lost (a server restart, the old 300-tick life). */
-  function ensureBones(player, index) {
-    const bones = SHEEP[index].bones;
-    if (ownsBones(player, bones)) return;
-    const manager = api.getItemOnGroundManager();
-    const tile = new api.core.Location(SHEEP[index].pen.x, SHEEP[index].pen.y, SHEEP[index].pen.z);
-    manager.registerLocation(player, new Item(bones, 1), tile, player.getPrivateArea(), {
-      goesGlobal: false,
-      despawnDelay: SHEEP_BONES_DESPAWN_TICKS,
-    });
-  }
-
-  function ensureSheep(player) {
-    if (quest.getStage(player) !== STAGE_DISPOSING) return;
-    SHEEP.forEach((_, index) => {
-      const value = progress(player, index);
-      if (value === 2 || value === 6) {
-        const existing = trackedFor(player, index);
-        if (existing) {
-          api.removeNpc(existing);
-          setTracked(player, index, null);
-        }
-        if (value === 2) ensureBones(player, index);
-        return;
-      }
-      if (!trackedFor(player, index)) spawnSheep(player, index, value === 1);
-    });
-  }
-
-  function clearSheep(player) {
-    releasePlayerProds(player);
-    const tracked = sheepByPlayer.get(player);
-    if (tracked) for (const npc of tracked.values()) api.removeNpc(npc);
-    sheepByPlayer.delete(player);
-  }
-
-  function isPlayersSheep(player, index, npc) {
-    const tracked = trackedFor(player, index);
-    return Boolean(tracked && npc && tracked.getId?.() === npc.getId?.());
-  }
-
-  const isWorldSheep = (npc) => WORLD_SHEEP_IDS.has(npc?.getId?.());
-
-  const inPen = (location) =>
-    location.getX() >= PEN_BOUNDS.minX && location.getX() <= PEN_BOUNDS.maxX
-      && location.getY() >= PEN_BOUNDS.minY && location.getY() <= PEN_BOUNDS.maxY;
-
-  /** One collision-checked tile for a prod: the way the player faces, else a nearby open tile. */
-  function prodStep(player, npc, sheep) {
+  /** Straight away from the player; from the same or a diagonal tile, the way the player faces. */
+  function pushDirection(player, npc) {
     const at = npc.getLocation();
+    const from = player.getLocation();
+    const dx = Math.sign(at.getX() - from.getX());
+    const dy = Math.sign(at.getY() - from.getY());
+    if ((dx === 0) !== (dy === 0)) return [dx, dy];
     const facing = player.getFacingDirection?.();
-    let faceX = facing?.getX?.() ?? 0;
-    let faceY = facing?.getY?.() ?? 0;
-    // A scripted or stale heading still herds towards the pen.
-    if (!faceX && !faceY) {
-      faceX = Math.sign(sheep.pen.x - at.getX());
-      faceY = Math.sign(sheep.pen.y - at.getY());
-    }
-    if (!faceX && !faceY) return null;
-
-    const stepTo = (dx, dy) => {
-      const target = new api.core.Location(at.getX() + dx, at.getY() + dy, at.getZ());
-      // FARM_ZONE triggers private spawns; the world's blue/yellow sheep start
-      // outside it. Their prods still use the ordinary movement collision check.
-      // The west gate is the pen's only opening: only a step through a gate tile
-      // enters the pen. A sheep beside the fence cannot be penned through it.
-      const fromGate = GATE_TILES.has(`${at.getX()},${at.getY()}`);
-      const toGate = GATE_TILES.has(`${target.getX()},${target.getY()}`);
-      const entering = dx > 0 && (fromGate || toGate);
-      if (!entering && npc.getMovementQueue?.()?.canWalk?.(dx, dy) === false) return null;
-      return { dx, dy, target, entering };
-    };
-
-    const primary = stepTo(faceX, faceY);
-    if (primary) return primary;
-
-    // Since the 10 September 2025 update, a prod against a corner or wall nudges the
-    // sheep to a nearby open tile instead of leaving it immobile (Wiki).
-    const gateDistance = (location) => Math.min(
-      Math.abs(location.getX() - 2594) + Math.abs(location.getY() - 3361),
-      Math.abs(location.getX() - 2594) + Math.abs(location.getY() - 3362));
-    const candidates = [];
-    for (const [dx, dy] of [[0, 1], [1, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0], [-1, 1]]) {
-      if (dx === faceX && dy === faceY) continue;
-      const step = stepTo(dx, dy);
-      if (step) candidates.push(step);
-    }
-    candidates.sort((a, b) => gateDistance(a.target) - gateDistance(b.target));
-    return candidates[0] ?? null;
+    const faceX = Math.sign(facing?.getX?.() ?? 0);
+    const faceY = Math.sign(facing?.getY?.() ?? 0);
+    if ((faceX === 0) !== (faceY === 0)) return [faceX, faceY];
+    return dx !== 0 ? [dx, 0] : [0, -1];
   }
 
-  function penSheep(player, index, npc) {
-    releaseProd(npc);
-    setProgress(player, index, 1);
-    if (isWorldSheep(npc)) {
-      // The shared sheep is other players' to herd too: send it back to its start,
-      // so one player's penning neither blocks the gate nor pens it for everyone.
-      npc.getMovementQueue?.()?.reset?.();
-      npc.moveTo?.(new api.core.Location(SHEEP[index].start.x, SHEEP[index].start.y, SHEEP[index].start.z));
-    } else {
-      api.removeNpc(npc);
-      setTracked(player, index, null);
-    }
-    spawnSheep(player, index, true);
-    player.sendMessage("The sheep obligingly jumps over the gate and into the enclosure!");
+  const canStep = (npc, [dx, dy]) => npc.getMovementQueue().canWalkTo(npc.getLocation().transform(dx, dy));
+
+  function nudgeDirection(player, npc) {
+    const at = npc.getLocation();
+    return NUDGE_ORDER.find(([dx, dy]) => !at.transform(dx, dy).equals(player.getLocation()) && canStep(npc, [dx, dy]));
   }
 
-  /** Poison a penned sheep: play its collapse, then leave the bones where it fell. */
-  function killSheep(player, index, npc) {
-    setProgress(player, index, 2);
-    setTracked(player, index, null);
-    npc.getMovementQueue?.()?.setBlockMovement?.(true);
-    npc.getMovementQueue?.()?.reset?.();
-    npc.performAnimation?.(new Animation(SHEEP_DEATH_ANIM));
-    player.sendMessage("The sheep eats the poisoned feed and collapses.");
-    // The bones stay where the sheep fell, owner-only like the quest's own sheep.
-    // Keep them far longer than the default ground-item life so the colour stays burnable.
-    api.getItemOnGroundManager().registerLocation(
-      player,
-      new Item(SHEEP[index].bones, 1),
-      npc.getLocation().clone(),
-      player.getPrivateArea(),
-      { goesGlobal: false, despawnDelay: SHEEP_BONES_DESPAWN_TICKS }
-    );
-    const ticks = Math.max(1, npc.getCurrentDefinition?.()?.getDeathTicks?.() ?? 2);
-    const task = new Task(ticks, npc);
-    task.execute = () => {
-      task.stop();
-      if (npc.isRegistered?.() !== false) api.removeNpc(npc);
-    };
-    TaskManager.submit(task);
+  /** Gives the sheep back to its own wandering, which walks it home when it is far from it. */
+  function releaseSheep(npc) {
+    prodded.get(npc)?.task.stop();
   }
 
-  /** Prod a sheep with the cattleprod while wearing the suit. */
-  function handleNpcInteraction(event) {
-    const index = SHEEP.findIndex((sheep) => sheep.npcId === event.npcId);
-    if (index === -1) return;
-    const action = (event.definition?.getActions?.() ?? [])[event.clickType - 1];
-    if (String(action).toLowerCase() !== "prod") return;
-    const { player } = event;
-    if (!isPlayersSheep(player, index, event.npc) && !isWorldSheep(event.npc)) return;
-    event.handled = true;
-    if (quest.getStage(player) !== STAGE_DISPOSING) {
-      player.sendMessage("You have no reason to interfere with this sheep.");
+  function driveSheep(npc) {
+    const state = prodded.get(npc);
+    if (!npc.isRegistered()) return releaseSheep(npc);
+    // The first step is the tick after the prod.
+    if (World.getProcessCycle() === state.cycle) return;
+    if (state.left > 0 && canStep(npc, state.step)) {
+      state.left--;
+      npc.getMovementQueue().reset();
+      npc.getMovementQueue().walkStep(...state.step);
       return;
     }
+    state.left = 0;
+    if (Math.random() < RETURN_CHANCE) releaseSheep(npc);
+  }
+
+  function runSheep(npc, step, tiles) {
+    npc.getMovementQueue().reset();
+    let state = prodded.get(npc);
+    if (!state) {
+      const task = new Task(1, npc);
+      state = { scripted: npc.isScriptedMovement(), task };
+      const stop = task.stop.bind(task);
+      // However the task ends (its own release, or a cancellation from outside), the sheep is let go.
+      task.stop = () => {
+        stop();
+        if (prodded.get(npc) !== state) return;
+        prodded.delete(npc);
+        npc.setScriptedMovement(state.scripted);
+      };
+      task.execute = () => driveSheep(npc);
+      prodded.set(npc, state);
+      npc.setScriptedMovement(true);
+      TaskManager.submit(task);
+    }
+    Object.assign(state, { step, left: tiles, cycle: World.getProcessCycle() });
+  }
+
+  const besideGate = (location) =>
+    Math.max(Math.abs(location.getX() - GATE[0]), Math.abs(location.getY() - GATE[1])) <= JUMP_RANGE;
+
+  /** The sheep jumps the gate, goes to its place in the pen, and is swapped for the penned one (t768 to t772). */
+  function jumpIntoPen(player, npc, index) {
+    releaseSheep(npc);
+    jumping.add(npc);
+    const scripted = npc.isScriptedMovement();
+    npc.setScriptedMovement(true);
+    const level = npc.getLocation().getZ();
+    const state = hold(player, () => setProgress(player, index, PENNED));
+    npc.moveTo(new Location(...LANDING_TILES[Math.floor(Math.random() * LANDING_TILES.length)], level));
+    TaskManager.submit(new CountdownTask(npc, LANDING_TICKS, () => npc.moveTo(new Location(...SHEEP[index].pen, level))));
+    TaskManager.submit(new CountdownTask(npc, JUMP_TICKS, () => {
+      npc.setVisible(false);
+      npc.moveTo(npc.getSpawnPosition());
+      TaskManager.submit(new CountdownTask(npc, RESPAWN_TICKS, () => {
+        jumping.delete(npc);
+        npc.setScriptedMovement(scripted);
+        npc.setVisible(true);
+      }));
+      if (!release(player, state)) return;
+      setProgress(player, index, PENNED);
+      messageBox(player, "The sheep obligingly jumps over the gate and into the enclosure!");
+    }));
+  }
+
+  /** Why this player's prod does nothing; null when it moves the sheep. */
+  function refuseProd(player, index) {
     if (!wearingSuit(player)) {
-      player.sendMessage("You need to wear the full protective plague suit.");
-      return;
+      // Ours: the suit is asked for before the cattleprod, the order the RuneScape 3 transcript lists them.
+      return () => speak(player, "herding-the-sheep-prod-sheep-when-not-wearing-suit");
     }
-    if (player.getEquipment().get(Equipment.WEAPON_SLOT)?.getId?.() !== PROD_ITEM_ID) {
-      player.sendMessage("You need to equip the cattleprod first.");
-      return;
+    if (wornId(player, Equipment.WEAPON_SLOT) !== PROD_ITEM_ID) {
+      return () => speak(player, "herding-the-sheep-prod-sheep-without-the-cattleprod");
     }
-    if (progress(player, index) !== 0) {
-      player.sendMessage("This sheep is already in the enclosure.");
-      return;
+    if (!isDisposing(player)) return null;
+    if (progress(player, index) === PENNED) return () => speak(player, "herding-the-sheep-prodding-the-same-colour-sheep-again");
+    if (held(player, SHEEP[index].bones)) {
+      return () => speak(player, "herding-the-sheep-prodding-sheep-while-carrying-that-sheep-s-bones");
     }
-    // A sheep that is already inside the pen (a player or another sheep pushed it
-    // through) is penned by the next prod, as reaching the gate is what counts.
-    if (inPen(event.npc.getLocation())) {
-      penSheep(player, index, event.npc);
-      return;
-    }
-    const step = prodStep(player, event.npc, SHEEP[index]);
-    if (!step) {
-      player.sendMessage("The sheep has nowhere to go.");
-      return;
-    }
-    if (step.entering) {
-      penSheep(player, index, event.npc);
-      return;
-    }
-    event.npc.getMovementQueue?.()?.reset?.();
-    holdProd(player, event.npc);
-    event.npc.getMovementQueue?.()?.walkStep?.(step.dx, step.dy);
+    return null;
   }
 
-  /** Poison the penned sheep and collect its bones. */
-  function handleItemOnNpc(event) {
-    if (event.itemId !== FEED_ITEM_ID) return;
-    const index = SHEEP.findIndex((sheep) => sheep.npcId === (event.npcId ?? event.target?.getId?.()));
-    if (index === -1) return;
-    const { player } = event;
-    const worldSheep = isWorldSheep(event.target);
-    if (!worldSheep && !isPlayersSheep(player, index, event.target)) return;
+  function prodLooseSheep(player, npc, index) {
+    const refuse = refuseProd(player, index);
+    if (refuse) {
+      refuse();
+      return;
+    }
+    const at = npc.getLocation();
+    // Ours: with the sheep incinerated, or outside the quest, a prod still moves it but never into the pen.
+    const jumps = isDisposing(player) && progress(player, index) !== INCINERATED && besideGate(at);
+    player.performAnimation(new Animation(PROD_ANIM));
+    npc.forceChat("BAAAAA!");
+    if (jumps) {
+      player.getPacketSender().sendSound(PROD_SOUND, 1, 0);
+      jumpIntoPen(player, npc, index);
+      return;
+    }
+    Sounds.playAreaSound({
+      soundId: PROD_SOUND, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), loops: 1, radius: PROD_SOUND_RADIUS,
+    });
+    const ahead = pushDirection(player, npc);
+    if (canStep(npc, ahead)) runSheep(npc, ahead, PROD_TILES);
+    else runSheep(npc, nudgeDirection(player, npc) ?? ahead, 1);
+  }
+
+  function handleNpcInteraction(event) {
+    const { player, npc } = event;
+    const loose = INDEX_BY_WORLD_NPC.get(npc?.getId?.());
+    const penned = INDEX_BY_PENNED_NPC.get(npc?.getId?.());
+    if (loose === undefined && penned === undefined) return;
+    if (String(event.definition?.getActions?.()?.[event.clickType - 1]).toLowerCase() !== "prod") return;
     event.handled = true;
-    if (worldSheep || progress(player, index) !== 1) {
-      player.sendMessage("The sheep must be safely inside the enclosure first.");
-      return;
-    }
-    killSheep(player, index, event.target);
+    if (busy.has(player) || jumping.has(npc)) return;
+    if (penned !== undefined) speak(player, "herding-the-sheep-prodding-sheep-already-inside-the-enclosure");
+    else prodLooseSheep(player, npc, loose);
   }
 
-  /** Burn the collected bones in the incinerator. */
+  // ==========================================================================
+  // Killing and incinerating
+  // ==========================================================================
+
+  /** The feed stays in the pack (t1128). The sheep falls once the first box is continued, and is dead 3 ticks on. */
+  function feedSheep(player, npc, index) {
+    const state = hold(player, () => {});
+    const box = new StatementDialogue(0, "You feed some poisoned sheep-food to the sheep.<br>It happily eats it.");
+    let eaten = false;
+    const collapse = () => {
+      eaten = true;
+      player.getPacketSender().sendInterfaceRemoval();
+      npc.performAnimation(new Animation(SHEEP_DEATH_ANIM));
+      TaskManager.submit(new CountdownTask(player, COLLAPSE_TICKS, () => {
+        if (release(player, state)) dropBones(player, npc, index);
+      }));
+    };
+    player.getDialogueManager().startDialogues(
+      new DialogueChainBuilder().add(box).add(new ActionDialogue(1, { execute: collapse }))
+    );
+    // A box closed without its continue leaves the sheep alive and the player free.
+    const watch = new Task(1, player);
+    watch.execute = () => {
+      if (eaten || busy.get(player) !== state) return watch.stop();
+      if (player.getDialogueManager().getCurrent() === box) return;
+      watch.stop();
+      release(player, state);
+    };
+    TaskManager.submit(watch);
+  }
+
+  function dropBones(player, npc, index) {
+    const { bones, penned } = SHEEP[index];
+    setProgress(player, index, DEAD);
+    api.getItemOnGroundManager().registerLocation(player, new Item(bones, 1), npc.getLocation().clone(), player.getPrivateArea(), {
+      goesGlobal: false,
+      despawnDelay: BONES_DESPAWN_TICKS,
+    });
+    messageBox(player, "You watch as the sheep collapses dead onto the floor.");
+    api.emitCustomEvent("drops:received", { player, drops: [{ itemId: bones, amount: 1 }] });
+    api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: penned, items: [[bones, 1]] });
+  }
+
+  function handleItemOnNpc(event) {
+    const { player, itemId } = event;
+    if (itemId !== FEED_ITEM_ID && itemId !== POISON_ITEM_ID) return;
+    const npcId = event.target?.getId?.();
+    if (itemId === FEED_ITEM_ID && INDEX_BY_WORLD_NPC.has(npcId)) {
+      event.handled = true;
+      speak(player, "herding-the-sheep-use-feed-on-sheep-outside-enclosure");
+      return;
+    }
+    const index = INDEX_BY_PENNED_NPC.get(npcId);
+    if (index === undefined) return;
+    event.handled = true;
+    if (busy.has(player) || progress(player, index) !== PENNED) return;
+    if (itemId === POISON_ITEM_ID) {
+      speak(player, "herding-the-sheep-using-sheep-feed-on-sheep-inside-enclosure-using-poison-on-the-sheep");
+    } else if (!wearingSuit(player)) {
+      speak(player, "herding-the-sheep-using-sheep-feed-on-sheep-inside-enclosure-without-the-protection-clothing");
+    } else feedSheep(player, event.target, index);
+  }
+
+  /** Wiki, Sheep bones (1): "Incinerating the bones will remove any duplicates the player may have in their bank." */
+  function removeBankedBones(player, bones) {
+    player.getBanks().forEach((bank, tab) => {
+      const amount = tab === Bank.BANK_SEARCH_TAB_INDEX ? 0 : Number(bank?.getAmount(bones) ?? 0);
+      if (amount > 0) bank.deleteNumber(bones, amount);
+    });
+  }
+
   function handleItemOnObject(event) {
     if (event.objectId !== INCINERATOR_LOC_ID) return;
-    const sheep = BONES_BY_ITEM.get(event.itemId);
-    if (!sheep) return;
-    const index = SHEEP.indexOf(sheep);
+    const index = INDEX_BY_BONES.get(event.itemId);
+    if (index === undefined) return;
     const { player } = event;
     event.handled = true;
-    if (progress(player, index) !== 2) return;
+    if (busy.has(player)) return;
+    if (progress(player, index) !== DEAD && progress(player, index) !== INCINERATED) {
+      speak(player, "herding-the-sheep-using-sheep-bones-on-the-incinerator-while-that-sheep-is-in-the-pen");
+      return;
+    }
     player.getInventory().deleteNumber(event.itemId, 1);
-    setProgress(player, index, 6);
-    player.performAnimation?.(new Animation(HUMAN_FURNACE_ANIM));
+    removeBankedBones(player, event.itemId);
     player.sendMessage("You put the remains into the furnace.");
-    player.sendMessage("The remains burn to dust.");
+    player.performAnimation(new Animation(FURNACE_ANIM));
+    player.getPacketSender().sendSound(FURNACE_SOUND, 1, 0);
+    const burnt = () => {
+      if (isDisposing(player)) setProgress(player, index, INCINERATED);
+    };
+    const state = hold(player, burnt);
+    TaskManager.submit(new CountdownTask(player, BURN_TICKS, () => {
+      if (!release(player, state)) return;
+      burnt();
+      player.sendMessage("The remains burn to dust.");
+    }));
   }
 
+  // ==========================================================================
+  // The gate and the suit
+  // ==========================================================================
+
   /**
-   * The enclosure gate refuses entry without the suit. Doors.plugin owns the gate's Open and asks
+   * The enclosure gate refuses entry without the suit (t400). Doors.plugin owns the gate's Open and asks
    * here first (door:toggle); with the suit, or on the way out, it swings the gate as usual.
    */
   function guardPenGate(request) {
     if (request.handled || !request.player || !GATE_LOC_IDS.has(request.objectId)) return;
     const { player, location } = request;
-    const entering = player.getLocation().getX() <= location.x;
-    if (!entering || wearingSuit(player)) return;
+    if (player.getLocation().getX() > location.x || wearingSuit(player)) return;
     request.handled = true;
-    // Transcript:Sheep Herder, "Opening the gate without protect clothing".
-    startTranscript(api, player, BRUMTY_NPC_ID, "Sheep Herder", "herding-the-sheep-opening-the-gate-without-protect-clothing");
+    speak(player, "herding-the-sheep-opening-the-gate-without-protect-clothing");
   }
 
-  function handleZoneEnter({ player }) {
-    ensureSheep(player);
+  /** The jacket has gloves of its own (Wiki, Plague jacket): it takes worn ones off and lets none on. */
+  function equipSuit(event) {
+    const { player, slot, item } = event;
+    if (event.allow === false) return;
+    if (slot === Equipment.HANDS_SLOT && wornId(player, Equipment.BODY_SLOT) === JACKET_ITEM_ID) {
+      player.sendMessage("You can't wear those on top of this protective jacket.");
+      event.allow = false;
+      return;
+    }
+    if (item?.getId?.() !== JACKET_ITEM_ID) return;
+    const gloves = player.getEquipment().get(Equipment.HANDS_SLOT);
+    if (!(gloves?.getId?.() > 0)) return;
+    if (player.getInventory().getFreeSlots() < 1) {
+      player.sendMessage("You should empty your hands first.");
+      event.allow = false;
+      return;
+    }
+    player.getInventory().adds(gloves.getId(), gloves.getAmount());
+    player.getEquipment().setItem(Equipment.HANDS_SLOT, new Item(-1, 0));
   }
 
-  function handleLogout({ player }) {
-    if (player) clearSheep(player);
+  // ==========================================================================
+  // Lifecycle
+  // ==========================================================================
+
+  /** The sheep's varbits only hold anything while the quest is on (t1301 clears all four). */
+  function stageChanged({ player, key, stage }) {
+    if (key !== "sheep_herder") return;
+    if (stage !== STAGE_DISPOSING) player.setAttribute(DISPOSAL_ATTRIBUTE, 0);
+    sendSheepVarbits(player);
   }
 
   function handleLogin({ player }) {
-    ensureSheep(player);
+    sendSheepVarbits(player);
     refreshQuestList(player);
   }
 
-  api.persistAttribute(DISPOSAL_ATTRIBUTE);
+  function handleLogout({ player }) {
+    const state = busy.get(player);
+    if (state && release(player, state)) state.settle();
+  }
+
+  function handleShutdown() {
+    for (const npc of [...prodded.keys()]) releaseSheep(npc);
+  }
+
+  function grantReward(player) {
+    player.getInventory().forceAdd(player, new Item(COINS_ITEM_ID, REWARD_COINS));
+    player.getSkillManager().addExperiences(Skill.HUNTER, HUNTER_XP);
+  }
+
+  api.persistAttribute(DISPOSAL_ATTRIBUTE, 0);
 
   quest = registerQuest(api, {
     key: "sheep_herder",
-    name: "Sheep Herder",
+    name: PAGE,
     varpId: VARP_SHEEP_HERDER,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 4,
-    // The completion scroll lists only what xpRewards names, so the experience paid in
-    // grantReward has to be declared here too.
+    // The scroll lists only what these name; grantReward pays them.
     xpRewards: [{ skillId: Skill.HUNTER.getIndex(), amount: HUNTER_XP, label: "Hunter" }],
-    rewardItemId: COINS_ITEM_ID,
     rewardItemLabel: "3,100 Coins",
+    scrollItemId: FEED_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
+    journalAsSent: true,
     buildJournal,
     onReward: grantReward,
   });
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("npc-dialogue:condition", handleDoctorPurchase);
   api.onNpcInteraction(handleNpcInteraction);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onCustomEvent("door:toggle", guardPenGate);
-  api.onZoneEnter(FARM_ZONE, handleZoneEnter);
-  api.onPlayerLogout(handleLogout);
+  api.onCanEquip(equipSuit);
+  api.onCustomEvent("quest:stage-changed", stageChanged);
   api.onPlayerLogin(handleLogin);
+  api.onPlayerLogout(handleLogout);
   api.onServerShutdown(handleShutdown);
 };

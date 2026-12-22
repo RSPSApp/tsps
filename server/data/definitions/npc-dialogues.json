@@ -507357,6 +507357,11 @@
         {
           "npc": "Hello there. Can't stop to talk I'm afraid, I'm very busy right now."
         }
+      ],
+      "standard-dialogue-after-sheep-herder": [
+        {
+          "npc": "Well hello again. I hear you managed to dispose of those sheep. Good work."
+        }
       ]
     }
   },
@@ -1301421,7 +1301426,7 @@
       "herding-the-sheep-using-sheep-feed-on-sheep-inside-enclosure": [
         {
           "type": "message",
-          "text": "You feed some poisoned sheep food to the sheep. It happily eats it.",
+          "text": "You feed some poisoned sheep-food to the sheep. It happily eats it.",
           "id": "UzH02E"
         },
         {
@@ -1301497,6 +1301502,14 @@
           "type": "action",
           "text": "Congratulations! Quest complete!",
           "id": "CTPMIp"
+        }
+      ],
+      "herding-the-sheep-prod-sheep-without-the-cattleprod": [
+        {
+          "player": "I'm not prodding a sickly-looking sheep with my hands!"
+        },
+        {
+          "player": "I'll need to wield an appropriate tool."
         }
       ]
     },

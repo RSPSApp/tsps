@@ -120,16 +120,6 @@ module.exports = function registerMonksFriendQuest(api) {
   const RUNE_REWARD_PAID_ATTRIBUTE = "monks-friend:rune-reward-paid";
   const BALLOON_KEY = {};
   const CIRCLE_KEY = {};
-  /**
-   * The player's heads for lines other conversations share, which so stay out of chathead-animations.json: six public
-   * rsprox.com recordings, e.g. 29dea3267cbf4eecba1aada91edf2acd ticks 536, 749, 909 and 935.
-   */
-  const SHARED_LINE_HEADS = new Map([
-    ["Can I help at all?", 554],
-    ["Hello, how are you?", 588],
-    ["Are you okay?", 554],
-    ["Here you go!", 567],
-  ]);
 
   let quest;
   let hiddenLadder = null;
@@ -532,6 +522,17 @@ module.exports = function registerMonksFriendQuest(api) {
       event.box = { items: [itemId] };
     }
   }
+
+  /**
+   * The player's heads for lines other conversations share, which so stay out of chathead-animations.json: six public
+   * rsprox.com recordings, e.g. 29dea3267cbf4eecba1aada91edf2acd ticks 536, 749, 909 and 935.
+   */
+  const SHARED_LINE_HEADS = new Map([
+    ["Can I help at all?", 554],
+    ["Hello, how are you?", 588],
+    ["Are you okay?", 554],
+    ["Here you go!", 567],
+  ]);
 
   function setSharedLineHead(request) {
     if (request.npcId !== BROTHER_OMAD_NPC_ID && request.npcId !== BROTHER_CEDRIC_NPC_ID) return;

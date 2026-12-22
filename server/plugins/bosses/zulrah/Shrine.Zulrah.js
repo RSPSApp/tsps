@@ -45,6 +45,10 @@ function returnFromShrine({ player }) {
 // ---------------------------------------------------------------- the boat
 
 function refusedBoarding(player) {
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player: player, name: "Zulrah", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return true;
   if (!Retrieval.held(player)) return false;
   Shared.npcSay(player, Shared.NPC.PRIESTESS, "I've got some stuff you left at the shrine earlier. You should get it back from me before sacrificing yourself again.");
   return true;

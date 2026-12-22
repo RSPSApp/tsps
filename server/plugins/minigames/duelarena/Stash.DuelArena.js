@@ -250,7 +250,13 @@ function snapshot({ player, save: playerSave }) {
   playerSave.attributes = attributes;
 }
 
+/** The Grand Exchange stays shut while the player's own character is put aside. */
+function exchangeEntry(event) {
+  if (stashed(event.player)) event.allow = false;
+}
+
 function attachStash(api) {
+  api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
   api.onCustomEvent("persistence:snapshot", snapshot);
 }
 

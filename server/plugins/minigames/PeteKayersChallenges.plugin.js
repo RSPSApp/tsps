@@ -1,12 +1,19 @@
 /**
  * Pete Kayer's Challenges (https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges), the PvP
- * tutorial in the Ferox Enclave. Only the crate beside Pete so far (docs/pete-kayers-challenges.md):
- * the challenges, their menu and Pete himself are not built, so nothing completes the final one yet.
+ * tutorial in the Ferox Enclave (docs/pete-kayers-challenges.md): his menu, the session every
+ * challenge runs in (petekayer/) and the crate beside him. Prayer Protection is the only challenge
+ * built, so nothing completes the final one yet.
  *
  * Pete's crate (Wiki, "Pete's crate"): its Loot gives an ancient fabric to a player who has completed
  * the final challenge and has a total level of 750. Completion is the cache's own varbit, which
  * Justine's shop reads as well. No recording has the crate, so its lines are ours.
  */
+const Common = require("./petekayer/Common.PeteKayer");
+const Completion = require("./petekayer/Completion.PeteKayer");
+const Menu = require("./petekayer/Menu.PeteKayer");
+const Prayer = require("./petekayer/Prayer.PeteKayer");
+const Session = require("./petekayer/Session.PeteKayer");
+
 const FINAL_CHALLENGE_VARBIT = "pvptut_boss_expert_complete";
 const FABRIC = "pvptut_fabric";
 const TOTAL_LEVEL = 750;
@@ -35,10 +42,15 @@ function lootCrate({ player }) {
 
 module.exports = {
   name: "PeteKayersChallenges",
-  description: "Pete Kayer's crate in the Ferox Enclave, which gives ancient fabric once his final challenge is complete.",
+  description: "Pete Kayer's Challenges in the Ferox Enclave: his menu, the Prayer Protection challenge, and his crate.",
   members: true,
   register(api) {
     core = api.core;
+    Common.init(api);
+    Session.attachSession(api);
+    Completion.attachCompletion(api);
+    Menu.starters.set(Prayer.NAME, Prayer.begin);
+    Menu.attachMenu(api);
     api.onObjectInteraction("Pete's crate", { Loot: lootCrate });
   },
   _test: { FINAL_CHALLENGE_VARBIT, TOTAL_LEVEL, TEXT },

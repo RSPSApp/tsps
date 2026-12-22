@@ -59,9 +59,22 @@ function gather(request) {
   if (request.xp > 0) player.getSkillManager().addExperiences(skill, (request.xp * (count - amount)) / amount);
 }
 
+/** `storage:room`: a full inventory keeps chopping while the planks would stack onto the noted ones held. */
+function room(request) {
+  const { player, itemId, skill } = request;
+  if (request.room || skill !== core.Skill.WOODCUTTING || !Common.holds(player, ACCUMULATION) || !Common.holds(player, STOCKPILING)) return;
+  if (player.getAttribute(ATTRIBUTE) !== true || Safezones.zoneAt(player.getLocation())) return;
+  const plank = plankOf(itemId);
+  const note = plank && core.ItemDefinition.forId(plank.plank)?.getNoteId?.();
+  const inventory = player.getInventory();
+  if (note > 0 && inventory.contains(note) && inventory.getAmount(COINS) >= MULTIPLIER * (plank.cost / 2)) request.room = true;
+}
+
 module.exports = function attach(api) {
   if (!Common.enabled(api)) return;
   core = api.core;
+  api.persistAttribute(ATTRIBUTE, false);
+  api.onCustomEvent("storage:room", room);
   api.onItemAction("Accumulation charm", { Toggle: toggle });
   api.onCustomEvent("storage:gather", gather);
 };

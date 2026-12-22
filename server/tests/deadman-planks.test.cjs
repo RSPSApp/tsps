@@ -92,3 +92,15 @@ test("Stockpiling notes the planks", (t) => {
   gather(p);
   assert.equal(held(p, core.ItemDefinition.forId(OAK_PLANK).getNoteId()), 3);
 });
+
+test("a full inventory with the noted stack held has room for planks, and the toggle is saved", (t) => {
+  const p = character(t, [ACCUMULATION, STOCKPILING]);
+  p.setLocation(new core.Location(3200, 3700, 0));
+  const ask = () => { const r = { player: p, itemId: 1521, skill: core.Skill.WOODCUTTING, room: false }; PM.emitCustomEvent("storage:room", r); return r.room; };
+  p.getInventory().add(new core.Item(core.ItemDefinition.forId(8778).getNoteId(), 5), false);
+  p.getInventory().add(new core.Item(995, 1000), false);
+  assert.equal(ask(), false, "toggle off");
+  p.setAttribute("deadman:planks", true);
+  assert.equal(ask(), true);
+  assert.ok(require("../dist/game/entity/impl/player/persistence/PlayerSave").PlayerSave.persistentAttributeKeys.has("deadman:planks"));
+});

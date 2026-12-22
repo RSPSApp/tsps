@@ -254,6 +254,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     ItemIdentifiers.ORANGE_GOBLIN_MAIL, // 286
     ItemIdentifiers.PURPLE_GOBLIN_MAIL, // 9058
   ];
+  const TRIBE_NAMES = ["Saragorgak", "Yurkolgokh", "Huzamogaarb", "Ekeleshuun", "Narogoshuun", "Horogothgar"];
   const TRIBE_KEY_IDS = [
     ItemIdentifiers.SARAGORGAK_KEY, // 26574
     ItemIdentifiers.YURKOLGOKH_KEY, // 26576
@@ -493,6 +494,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const BLACK_MUSHROOM_ZONE = { minX: 2560, maxX: 2630, minY: 9780, maxY: 9870, levels: [0] };
   const MINE_ZONE = { minX: 3300, maxX: 3340, minY: 9590, maxY: 9640, levels: [0] };
   const CITY_ZONE = { minX: 2670, maxX: 2780, minY: 5270, maxY: 5440, levels: [0] };
+  /** The floor of each tribe's enclave. Walls close it but for the guard's gap, so no hall tile is in one. */
+  const TRIBE_ENCLAVE_ZONES = [
+    { minX: 3724, maxX: 3731, minY: 4313, maxY: 4322, levels: [0] }, // white
+    { minX: 3722, maxX: 3735, minY: 4328, maxY: 4333, levels: [0] }, // yellow
+    { minX: 3752, maxX: 3757, minY: 4329, maxY: 4342, levels: [0] }, // black
+    { minX: 3757, maxX: 3763, minY: 4315, maxY: 4324, levels: [0] }, // blue
+    { minX: 3753, maxX: 3766, minY: 4306, maxY: 4310, levels: [0] }, // orange
+    { minX: 3728, maxX: 3735, minY: 4298, maxY: 4311, levels: [0] }, // purple
+  ];
   const TEMPLE_ZONE = { minX: 3690, maxX: 3800, minY: 4260, maxY: 4420, levels: [0] };
   const RING_ZONE = { minX: 2710, maxX: 2765, minY: 5200, maxY: 5245, levels: [0] };
   const MAGE_ZONE = { minX: 2900, maxX: 2940, minY: 3305, maxY: 3345, levels: [0] };
@@ -507,6 +517,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   /** Transient tribe context for the enclave-guard prose conditions (never persisted). */
   const enclaveTribe = new WeakMap();
+  /** Players on their way out of an enclave: a second change of mail does not start it again. */
+  const beingThrownOut = new WeakSet();
   /** Scoped ignore-clipping movement for an accepted guard pass. */
   const guardPassMoves = new WeakMap();
   /** Potion showed the makeover interface but has not been confirmed. */
@@ -1685,6 +1697,58 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
   }
 
+  /** The tribe whose enclave the player is in without that tribe's mail, or -1. */
+  function trespassedTribe(player) {
+    const tribe = TRIBE_ENCLAVE_ZONES.findIndex((zone) => tileInZone(player.getLocation(), zone));
+    return tribe !== -1 && wornBodyId(player) !== TRIBE_MAIL_IDS[tribe] ? tribe : -1;
+  }
+
+  /** rsprox 1694: the mail is off at tick 1748 and the throw-out starts at 1749. */
+  function checkEnclaveMail({ player }) {
+    if (trespassedTribe(player) === -1 || beingThrownOut.has(player)) return;
+    beingThrownOut.add(player);
+    Scenes.later(player, 1, () => throwOutOfEnclave(player));
+  }
+
+  /**
+   * rsprox 1694 ticks 1749-1752: the line with no continue over a fade out, the hall side of the guard two ticks
+   * later, and a tick after that the fade in and the line again, now with its continue.
+   * Ours: the player can't walk meanwhile, and one who has died or left the enclave by then is not moved.
+   */
+  function throwOutOfEnclave(player) {
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    const tribe = trespassedTribe(player);
+    if (tribe === -1 || player.isDyingReturn()) {
+      beingThrownOut.delete(player);
+      return;
+    }
+    const text = `You are thrown out of the ${TRIBE_NAMES[tribe]} enclave.`;
+    player.getDialogueManager().reset();
+    player.getMovementQueue().reset().setBlockMovement(true);
+    StatementDialogue.send(player, text, false);
+    Scenes.fade(player, true);
+    /** Whether the player is alive and in `zone`; the throw-out ends here for one who is not. */
+    const stillIn = (zone) => {
+      if (tileInZone(player.getLocation(), zone) && !player.isDyingReturn()) return true;
+      beingThrownOut.delete(player);
+      player.getMovementQueue().setBlockMovement(false);
+      Scenes.closeFade(player);
+      player.getPacketSender().sendInterfaceRemoval();
+      return false;
+    };
+    Scenes.later(player, 2, () => {
+      if (!stillIn(TRIBE_ENCLAVE_ZONES[tribe])) return;
+      teleport(player, TRIBE_GUARD_PASS[tribe].from);
+      Scenes.later(player, 1, () => {
+        if (!stillIn(TEMPLE_ZONE)) return;
+        beingThrownOut.delete(player);
+        player.getMovementQueue().setBlockMovement(false);
+        Scenes.fade(player, false);
+        player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+      });
+    });
+  }
+
   function pickpocketPriest(player, npcId) {
     const tribe = PRIEST_TRIBE_BY_ID.get(npcId);
     if (tribe === undefined || !questActive(player) || quest.getStage(player) < STAGE_KEYS) return;
@@ -2266,6 +2330,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   }
 
   function handleLogout({ player }) {
+    // One who leaves the game before the throw-out is done comes back outside the enclave.
+    const tribe = trespassedTribe(player);
+    if (tribe !== -1) teleport(player, TRIBE_GUARD_PASS[tribe].from);
     finishGuardPass(player);
     finishCutscene(player);
     machinePower.delete(player);
@@ -2446,6 +2513,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onNpcInteraction(handleNpcInteraction);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("equipment:changed", checkEnclaveMail);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemAction(handleItemAction);

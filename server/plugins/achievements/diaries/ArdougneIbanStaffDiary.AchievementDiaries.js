@@ -1,7 +1,9 @@
 const DIARY = "ardougne";
 const TASK = "equip-iban-s-upgraded-staff-or-upgrade-an-iban-s";
 const UPGRADE_ACTION_ID = "ALBm9G";
-const BROKEN_STAFF_UPGRADE_ACTION_ID = "XcNnsJ";
+// The broken staff's 400,000-coin upgrade: the transcript's "Player loses 400,000 coins." step. Its
+// "receive Iban's staff (u)" step that follows is left alone, so the staff is handed over once, here.
+const BROKEN_STAFF_UPGRADE_ACTION_ID = "9Xhdxe";
 const UPGRADE_COST = 200000;
 const BROKEN_STAFF_UPGRADE_COST = 400000;
 const QUEST_KEY = "underground_pass";

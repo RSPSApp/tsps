@@ -682,7 +682,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
   const STATEMENT_BOX_IDS = new Set([
     HAT_MESSAGE_ID, ROCKS_CLEARED_MESSAGE_ID, GOLEM_INSPECT_MESSAGE_ID, GOLEM_POWERED_MESSAGE_ID, // captured
     "QRj9vV", "8N1rQd", "cHwvUs", "IJq4d1", "UwU9Hg", "dEeYXC", "bmYCrG", "zdm8vH", "cdH5sl",
-    "XW8zb-", "7MaB9w", "4ktLGT", "bBCyvL", "EhmqRf", "kZQcaM", "OrQnCO",
+    "XW8zb-", "7MaB9w", "4ktLGT", "bBCyvL", "uSoT6-", "kZQcaM", "OrQnCO",
   ]);
 
   function boxFor(event) {
@@ -1207,7 +1207,7 @@ module.exports = function registerFallenFromGraceQuest(api) {
     }
     if (action === "inspect" && itemId === ANCIENT_SUNSTONE_CORE_ITEM_ID) {
       event.handled = true;
-      speak(player, CORMAC_NPC_ID, "entering-ardeaglais-inpsecting-the-ancient-sunstone-core");
+      speak(player, CORMAC_NPC_ID, "entering-ardeaglais-inspecting-the-ancient-sunstone-core");
       return true;
     }
     if (

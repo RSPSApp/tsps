@@ -582,9 +582,13 @@ class ClientQueries {
     return player ? require("./ObjectReach.PlayerSdk").mapLayer(player) : null;
   }
 
-  /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
+  /**
+   * A token for the instance the player is in (null in the open world): equal tokens, same instance. The server's answer, for the plan's
+   * side (PLAN_READS), not the client's map layer (#region): Pest Control's area, on the real map, has none, and a copy of the map
+   * has none until its region rebuild is sent.
+   */
   instance(handle) {
-    return tokenOf(this.#region(handle));
+    return tokenOf(this.#srv(handle)?.getPrivateArea?.());
   }
 
   /** Where the player stands: `{ x, y, z }`. */

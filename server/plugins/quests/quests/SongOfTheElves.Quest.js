@@ -980,7 +980,7 @@ module.exports = function registerSongOfTheElves(api) {
       inventory.deleteNumber(ItemIdentifiers.ORB_OF_LIGHT_5, inventory.getAmount(ItemIdentifiers.ORB_OF_LIGHT_5));
       setChapter(player, 15);
     }
-    if (event.stepId === "eIlh1C") {
+    if (event.stepId === "whAnp6") {
       // The chapter was already entered earlier in this transcript, so its
       // stage write can be a no-op. Sync the newly earned native milestone now.
       player.setAttribute(LLETYA_TRAITOR_REVEALED, true);
@@ -994,7 +994,7 @@ module.exports = function registerSongOfTheElves(api) {
       setChapter(player, 19);
       if (!startFragmentBattle(player)) player.setAttribute(TEMPLE_CUTSCENE_STARTED, false);
     }
-    if (event.stepId === "YAPX-R") {
+    if (event.stepId === "SCHkko") {
       event.handled = true;
       beginEssylltEncounter(player);
     }
@@ -4347,7 +4347,7 @@ module.exports = function registerSongOfTheElves(api) {
     "Rc0W1H": 7, "UeAKgA": 11,
     "x04RMY": 11, "D1wXY6": 11, "EMxiFg": 11,
     "ycGZ1J": 12, "koxQh3": 13, "FoLVmk": 14,
-    "XhOxpi": 15, "YAPX-R": 19, "FK0kOz": 19,
+    "XhOxpi": 15, "SCHkko": 19, "FK0kOz": 19,
   };
   quest = registerQuest(api, {
     key: "song_of_the_elves",

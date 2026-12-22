@@ -177,8 +177,13 @@ test("free hand-ins come only with room, only when needed, and the spare spade i
     assert.equal(inventory.getAmount(I[key]), 1, `${name}: ${JSON.stringify(lines)}`);
     f = fixture(t); inventory = f.player.getInventory();
     inventory.setItem(0, new core.Item(I.COINS, 1)); fill(inventory);
-    await run(f, npcId, picks).catch(() => {});
+    const forceAdd = t.mock.method(inventory, "forceAdd");
+    lines = await run(f, npcId, picks);
     assert.equal(inventory.getAmount(I[key]), 0, `${name} full bag`);
+    assert.match(String(lines.at(-1)), /room|space/i, `${name} full bag, refused: ${JSON.stringify(lines)}`);
+    // forceAdd would leave it at the player's feet.
+    assert.equal(forceAdd.mock.callCount(), 0, `${name} full bag, nothing dropped: ${JSON.stringify(lines)}`);
+    forceAdd.mock.restore();
   }
   // He keeps his spare when the player already has a spade.
   const f = fixture(t), inventory = f.player.getInventory();
@@ -189,13 +194,19 @@ test("free hand-ins come only with room, only when needed, and the spare spade i
   const g = fixture(t);
   g.player.getInventory().setItem(0, new core.Item(I.FOSSIL_ISLAND_NOTE_BOOK, 1));
   await talk(g, 7769, new core.Location(3171, 3176));
+  assert.ok(options(g).length > 0, "the shop keeper's menu is up");
   assert.ok(!options(g).some((text) => /lost my notebook/i.test(text)), JSON.stringify(options(g)));
-  // The Abyssal book is a replacement for a lost one: not offered to someone who has one (here banked).
-  const h2 = fixture(t);
-  h2.player.getBank(0).add(new core.Item(I.ABYSSAL_BOOK, 1));
-  await talk(h2, 2583, new core.Location(3171, 3176));
-  await choose(h2, "I need your help with something.");
-  assert.ok(!options(h2).some((text) => /another Abyssal book/i.test(text)), JSON.stringify(options(h2)));
+  // The Abyssal book is a replacement for a lost one: offered to someone with none, not to someone who has one banked.
+  for (const banked of [false, true]) {
+    const mage = fixture(t);
+    if (banked) mage.player.getBank(0).add(new core.Item(I.ABYSSAL_BOOK, 1));
+    await talk(mage, 2583, new core.Location(3171, 3176));
+    await choose(mage, "I need your help with something.");
+    await readLines(mage);
+    assert.ok(options(mage).length > 0, "the Dark Mage's help menu is up");
+    assert.equal(options(mage).some((text) => /another Abyssal book/i.test(text)), !banked,
+      `${banked ? "a banked book" : "no book"}: ${JSON.stringify(options(mage))}`);
+  }
 });
 
 test("the knight in the snow hands over his notes once, with room, and is then in no condition to talk, also after a save and load", async (t) => {

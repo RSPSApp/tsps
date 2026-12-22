@@ -496,6 +496,31 @@ test("a healer fighting the player heals a healer beside it under half health, n
   assert.equal(healer.getCombat().getTarget(), f.p, "still after the player");
 });
 
+// Recorded: 21 heals of another healer, 15 from 1 tile, 5 from 2 (911524 t5931, 5943, 5955, 5972, 5984) and 1 from 3
+// (83 t8817), none passing over one that near. The end at 3 is ours.
+test("a healer fighting the player heals another healer from up to 3 tiles, and from 4 heals Jad", (t) => {
+  for (const tiles of [2, 3, 4]) {
+    const { f, jad, healer } = jadWithOneHealer(t, 60);
+    const at = jad.getLocation();
+    const [x, y] = [at.getX() - 1, at.getY()];
+    const patient = core.NPC.create(core.NpcIdentifiers.YT_HURKOT, new core.Location(x, y + tiles, 0));
+    f.p.getPrivateArea().add(patient);
+    core.World.getNpcs().add(patient);
+    put(healer, x, y);
+    put(f.p, x - 1, y);
+    for (const npc of [healer, patient]) {
+      npc.setFlag("combat:no-regen");
+      npc.getMovementQueue().setBlockMovement(true);
+    }
+    patient.setHitpoints(10);
+    const jadBefore = jad.getHitpoints();
+    healer.setAttribute("tzhaar:healer-last-hit", core.World.getProcessCycle());
+    healer.getCombat().attack(f.p);
+    for (let i = 0; i < 6 && patient.getHitpoints() === 10 && jad.getHitpoints() === jadBefore; i++) tick(f, 1);
+    assert.deepEqual([patient.getHitpoints() - 10, jad.getHitpoints() - jadBefore], tiles <= 3 ? [5, 0] : [0, 5], `${tiles} tiles off`);
+  }
+});
+
 // Every visible heal of a healer fighting the player came with the player beside it on its turn (their tile at the end
 // of the tick before): 83 in the ninth live run, the first run's two (ticks 3133 and 3143), captures 83 (t8787) and
 // 3276 (t18883). The heal is an attack's, so out of reach it heals no one, itself included.

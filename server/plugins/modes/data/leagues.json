@@ -169,7 +169,7 @@
         }
       },
       "_lootKeysOff": "Wiki Trailblazer_League_(2020)/Areas/Wilderness: PvP deaths are treated as PvM deaths, and the gravestone moves to the respawn point.",
-      "passives": { "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 } }
+      "passives": { "nightmarePointPrice": { "fromTier": 0, "coins": 1 }, "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 } }
     },
     "3": {
       "key": "shattered-relics",

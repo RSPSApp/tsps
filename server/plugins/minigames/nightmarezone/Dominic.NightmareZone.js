@@ -23,8 +23,33 @@ function describe(dream) {
   return `${MODE_NAMES[dream.mode]}${difficulty}`;
 }
 
+const COINS = 995;
+
+/** "nightmare-zone:point-price" { player, coins }: content may have Dominic sell reward points, at `coins` each. */
+function pointPrice(player) {
+  const request = { player, coins: null };
+  Common.api.emitCustomEvent("nightmare-zone:point-price", request);
+  return request.coins > 0 ? request.coins : null;
+}
+
+/** Ours: no capture shows the sale, so the words are. */
+function buyPoints(player, coins) {
+  player.setEnteredAmountAction?.({ execute: (asked) => {
+    const inventory = player.getInventory();
+    const room = Common.data.pointsCap - Common.points(player);
+    const amount = Math.max(0, Math.min(Math.floor(Number(asked) || 0), Math.floor(inventory.getAmount(COINS) / coins), room));
+    if (!amount) return;
+    inventory.delete(COINS, amount * coins);
+    Common.addPoints(player, amount);
+    player.sendMessage(`You buy ${Common.commas(amount)} reward points.`);
+  } });
+  player.getPacketSender().sendEnterAmountPrompt("How many reward points would you like to buy?");
+}
+
 function mainMenu(player) {
+  const coins = pointPrice(player);
   return ["Select an option", [
+    ...(coins ? [["Can I buy reward points?", () => buyPoints(player, coins)]] : []),
     ["Who are you?", () => Common.talk(player, lines("whoAreYou"), { menu: mainMenu(player) })],
     ["What is this place?", () => Common.talk(player, lines("whatIsThisPlace"), { menu: mainMenu(player) })],
     ["Can you tell me about the dreams?", () => Common.talk(player, lines("aboutDreams"), { menu: mainMenu(player) })],

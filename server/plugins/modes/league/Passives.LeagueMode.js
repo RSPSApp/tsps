@@ -91,6 +91,12 @@ function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
 }
 
+/** `nightmare-zone:point-price`: the league's Dominic sells reward points. */
+function nightmarePointPrice(request) {
+  const price = passive(request.player, "nightmarePointPrice");
+  if (price) request.coins = price.coins;
+}
+
 /** `slayer:task-reward` { player, master, freeTasks, multiplier }: 5x task points, from the first task. */
 function slayerTaskReward(request) {
   const slayer = request?.player ? passive(request.player, "slayer") : null;
@@ -281,6 +287,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("nightmare-zone:point-price", nightmarePointPrice);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);

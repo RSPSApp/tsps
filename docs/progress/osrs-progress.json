@@ -44788,7 +44788,7 @@
               "npc:9639",
               "obj:24711"
             ],
-            "verifiedCommit": "b909f3b5eebb672940b12547de377e5708ebc286",
+            "verifiedCommit": "2ed2b268ea7bffa6aa3d1d5e58cd8817cd5eeeaf",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/hallowed-sepulchre.md"
@@ -44879,7 +44879,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Trap positions and damage not all compared."
+                  "Lightning is 5x3 on floor 5 in Traps.HallowedSepulchre.js (OSRS Wiki describes a 3x3 chequerboard pattern); trap positions and damage not all compared."
                 ]
               },
               {
@@ -44927,12 +44927,13 @@
               {
                 "id": "coffins",
                 "name": "Coffins: chance and loot",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Third floor-3 coffin not confirmed against the cache."
+                  "Third floor-3 coffin not confirmed against the cache.",
+                  "Coffins.HallowedSepulchre.js:21 checks only full strange old lockpick 24740 (ignoring used 24738) and uses a fixed 8-tick sequence with no looting speed-up; OSRS Wiki Coffin (Hallowed Sepulchre) and Strange old lockpick state both full and used lockpicks speed up looting."
                 ]
               },
               {
@@ -44987,7 +44988,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Armadyl/Bandos/Guthix 25% energy and 1 hp, Zamorak 100% and 3 hp on the Wiki; no drain in code."
+                  "Lobby.HallowedSepulchre.js:126-152 restores run energy with no Saradomin item equipped (Wiki requires one), and other god items only refuse with no drain (Wiki: Armadyl/Bandos/Guthix 25% energy and 1 HP, Zamorak 100% and 3 HP)."
                 ]
               },
               {
@@ -44998,7 +44999,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Exit, quick exit and logout recovery otherwise not compared."
+                  "Run.HallowedSepulchre.js:343-375 restores nothing on exit (OSRS Wiki Strategies says the restore effect activates automatically when exiting); exit, quick exit and logout recovery otherwise not compared."
                 ]
               },
               {
@@ -47416,7 +47417,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Several refusals are silent."
+                  "Stations.TroubleBrewing.js:134-184,278-289 fills all buckets at the watering hole (Wiki: does not) and omits mound collapse, sweetflies, 2-bitternut cap, monkey fights and log disease; several refusals are silent."
                 ]
               },
               {
@@ -47469,7 +47470,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Any contribution above 0 allows unlimited bottles."
+                  "Game.TroubleBrewing.js scores bottles on pickup with no crate (OSRS Wiki: collected and placed in the crate with per-ingredient eligibility); any contribution above 0 allows unlimited bottles."
                 ]
               },
               {
@@ -48646,12 +48647,14 @@
               {
                 "id": "sunstone-monolith",
                 "name": "Sunstone monolith",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [],
-                "notes": "53 Mining, 15 XP, never depletes, no momentum, enhancers, inspect-only early in the quest. Success chance is an estimate (docs)."
+                "uncovered": [
+                  "Mining success chance ([20, 70] in Mining.plugin.js:290-294) is an unsourced estimate; the OSRS Wiki has no published success chart for the sunstone monolith."
+                ],
+                "notes": "53 Mining, 15 XP, never depletes, no momentum, enhancers, inspect-only early in the quest."
               },
               {
                 "id": "sunstone-rocks-momentum",
@@ -48725,8 +48728,10 @@
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [],
-                "notes": "Weights 15/5/2/1 and 1/300 agree; gem goes to an open gem bag, else on the ground. Whether a closed bag should take it was not settled."
+                "uncovered": [
+                  "Whether a closed gem bag should take the gem was not settled."
+                ],
+                "notes": "Weights 15/5/2/1 and 1/300 agree; gem goes to an open gem bag, else on the ground."
               },
               {
                 "id": "collection-log",

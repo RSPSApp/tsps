@@ -2021,6 +2021,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   /** The player's own spawns leave with them; the next login has a new Player and spawns its own. */
   function handleLogout({ player }) {
+    const remains = krukRemains.get(player);
+    if (remains) ObjectManager.deregister(remains, true);
+    krukRemains.delete(player);
     const state = npcs.get(player);
     if (!state) return;
     npcs.delete(player);

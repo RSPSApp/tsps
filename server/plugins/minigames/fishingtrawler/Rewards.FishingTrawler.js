@@ -90,6 +90,8 @@ function award(player, voyage, random = Math.random) {
     player.sendMessage(Shared.message("tooLittle"));
     return null;
   }
+  // `fishing-trawler:rewarded` { player }: this trip pays the player a share of the catch.
+  Shared.api().emitCustomEvent("fishing-trawler:rewarded", { player });
   // Content may make the angler pieces commoner ("minigame:chance"): `multiplier` times.
   const angler = { player, minigame: "fishing-trawler", kind: "angler-outfit", multiplier: 1 };
   Shared.api().emitCustomEvent("minigame:chance", angler);

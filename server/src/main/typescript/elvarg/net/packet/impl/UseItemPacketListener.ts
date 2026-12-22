@@ -144,6 +144,10 @@ export class UseItemPacketListener {
     }
 
     player.getMovementQueue().walkToEntity(target, () => {
+      // As for an object: a trade, a teleport or a death on the way ends the use.
+      if (player.busy()) return;
+      // The use stops when the item is no longer in its slot.
+      if (player.getInventory().getItems()[slot]?.getId() !== itemId) return;
       player.setPositionToFace(target.getLocation());
       PluginManager.emitItemOnPlayer({
         player,

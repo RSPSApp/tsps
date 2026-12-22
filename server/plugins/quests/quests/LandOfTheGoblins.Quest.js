@@ -62,13 +62,14 @@
  *    starts the same descent.
  *  - Goblin form uses the supported player appearance transform
  *    (setNpcTransformationId with the six lotg unarmoured goblins), the type varbit and
- *    transform graphic/animation. Sunlight/combat reversal and the custom name chathead
+ *    transform graphic/animation. It ends as a high priest rises and with the quest;
+ *    sunlight/combat reversal and the custom name chathead
  *    are not simulated; "[goblin name]" placeholders play verbatim.
  *  - The Makeover Mage's Talk-to is owned by plugins/npcs/MakeOverMage.plugin.js
  *    (name hook, registers earlier), and Morris's Talk-to by FishingContest, so the
  *    mage's LOTG conversation is started when the player enters his house at stage 12
- *    and the whitefish is caught by using a raw slimy eel on the Hemenster fishing
- *    spots (FishingContest owns their Bait option).
+ *    and the whitefish is caught with Bait on the Hemenster fishing spots, or by using a
+ *    raw slimy eel on them (FishingContest owns Bait and asks here once the contest is won).
  *  - Grubfoot's follower walk is talk-driven: he is moved to the lab when the player
  *    talks to Zanik or Oldak there; the walk-in cutscene lines and the pet-following
  *    lines are not simulated (pet conditions answer false).
@@ -76,8 +77,8 @@
  *    against Quest Helper's guard/priest names (the ids are not sequential by tribe).
  *    Each tribe's priest/guard pair stands in its enclave. The Preacher's sermon has no
  *    interaction in the cache and is not played.
- *  - Crypt priests are summoned by Say-name (a message, the wiki has no line), turn
- *    into their Talk-to ghosts on death, and are owned per player.
+ *  - Crypt priests are called by name at their graves (HopespearsWill.Quest.js plays the call),
+ *    give up into their Talk-to ghosts instead of dying, and are owned per player.
  *  - The 9-4-1 power distribution uses the real cache interface 738 (Add/Subtract on
  *    widgets 21-26, Confirm 38) and drives varbits 13603-13605.
  */
@@ -101,6 +102,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Varbit 13612 lotg_player_is_a_goblin (varp 3355 bit 31).
   const VARBIT_GOBLIN_FORM = 13612;
   const VARBIT_GOBLIN_TYPE = 13615; // lotg_goblin_type (varp 3356 bits 11-13)
+  const VARBIT_AUTO_SMASH_VIALS = 5668; // auto_smash_vials
   const VARBIT_KNOWS_WHITEFISH = 13602; // lotg_know_about_fish (varp 3355 bit 11)
   const VARBIT_MACHINE_1 = 13603; // lotg_connectors_1 (varp 3355 bits 12-15)
   const VARBIT_MACHINE_2 = 13604; // lotg_connectors_2
@@ -130,8 +132,25 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     NpcIdentifiers.GOBLIN_128,
     NpcIdentifiers.GOBLIN_138,
   ];
-  const GOBLIN_TRANSFORM_GRAPHIC = 2039;
+  // lotg_player_to_goblin_goblin_anim..6, one for each type. Recorded: type 4 (rsprox 1694 ticks 951 and 1661), 3 and 2
+  // (1702 ticks 4529 and 4726). Types 1, 5 and 6 are inferred from the order of the ids and their names.
+  const GOBLIN_TRANSFORM_GRAPHICS = [2036, 2037, 2038, 2039, 2040, 2041];
   const GOBLIN_TRANSFORM_ANIMATION = 9286;
+  const GOBLIN_TRANSFORM_DELAY = 22;
+  const GOBLIN_TRANSFORM_SOUNDS = [[2266, 0], [2401, 0], [5323, 80]]; // [sound, delay]
+  const BERRY_PICK_ANIMATION = 2282; // picking_low
+  const BERRY_PICK_TICKS = 2;
+  const TAKE_SOUND = 2581;
+  const TAKE_SOUND_DELAY = 40;
+  const POTION_MIX_ANIMATION = 363; // human_herbing_vial
+  const POTION_MIX_SOUND = 2608;
+  const POTION_MIX_LEVEL = 47;
+  const POTION_MIX_XP = 55;
+  const PICKPOCKET_ANIMATION = 9291; // lotg_goblin_pickpocket
+  const FISHING_CAST_ANIMATION = 622; // human_fishing_casting
+  const WHITEFISH_TICKS = 3;
+  const WHITEFISH_LEVEL = 40;
+  const WHITEFISH_XP = 70;
   const GOBLIN_TYPE_ATTRIBUTE = "land-of-the-goblins:goblin-type";
   const MIGRATION_ATTRIBUTE = "land-of-the-goblins:migration";
   const MIGRATION_VERSION = 3;
@@ -168,7 +187,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   const BITS_ATTRIBUTE = "quest.land_of_the_goblins.bits";
   const KEYS_ATTRIBUTE = "quest.land_of_the_goblins.keys";
-  const CRYPT_ATTRIBUTE = "quest.land_of_the_goblins.crypt";
 
   const BIT_FOLLOWING = 1 << 0;
   // 1 << 1 is set in older saves (the first talk with Zanik): do not reuse it.
@@ -215,6 +233,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     NpcIdentifiers.REDEYES, // 11272
     NpcIdentifiers.STRONGBONES, // 11273
   ];
+  // lotg_goblin_to_player_goblin_anim..6, one for each type. Recorded: type 4 (rsprox 1694 tick 1923) and 2 (1702 tick
+  // 4784). Types 1, 3, 5 and 6 are inferred from the order of the ids and their names.
+  const HUMAN_AGAIN_GRAPHICS = [2042, 2043, 2044, 2045, 2046, 2047];
+  const HUMAN_AGAIN_ANIMATION = 9285;
+  const HUMAN_AGAIN_SOUND = 5323;
+  const HUMAN_AGAIN_SOUND_DELAY = 6;
+  const GIVING_UP_ANIMATION = 9312; // lotg_high_priest_giving_up
+  const GIVING_UP_SOUND = 5328;
+  /** How far from the beaten priest its first words still open. Ours. */
+  const GHOST_SPEAKS_DISTANCE = 15;
   const CRYPT_GHOST_NPC_IDS = [
     NpcIdentifiers.SNOTHEAD_2, // 11274
     NpcIdentifiers.SNAILFEET_2, // 11275
@@ -310,13 +338,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const FISHING_ROD_ITEM_ID = ItemIdentifiers.FISHING_ROD; // 307
   const RAW_SLIMY_EEL_ITEM_ID = ItemIdentifiers.RAW_SLIMY_EEL; // 3379
 
-  const DYE_TO_MAIL = new Map([
-    [ItemIdentifiers.YELLOW_DYE, ItemIdentifiers.YELLOW_GOBLIN_MAIL], // 1765 -> 9056
-    [ItemIdentifiers.BLUE_DYE, ItemIdentifiers.BLUE_GOBLIN_MAIL], // 1767 -> 287
-    [ItemIdentifiers.ORANGE_DYE, ItemIdentifiers.ORANGE_GOBLIN_MAIL], // 1769 -> 286
-    [ItemIdentifiers.PURPLE_DYE, ItemIdentifiers.PURPLE_GOBLIN_MAIL], // 1773 -> 9058
-    [ItemIdentifiers.BLACK_DYE, ItemIdentifiers.BLACK_GOBLIN_MAIL], // 4622 -> 9055
-  ]);
   const DYED_MAIL_ITEM_IDS = new Set([
     ItemIdentifiers.YELLOW_GOBLIN_MAIL,
     ItemIdentifiers.BLUE_GOBLIN_MAIL,
@@ -448,7 +469,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const TEMPLE_STAIRS_TILE = { x: 2581, y: 9851 };
   /** Where the staircase lands in the temple (rsprox 1694, ticks 988 and 1672). */
   const TEMPLE_ARRIVAL_TILE = { x: 3744, y: 4305 };
-  const HIGH_PRIEST_TILE = { x: 3744, y: 4326 };
+  const CRATE_SEARCH_ANIMATION = 9293; // lotg_goblin_searches_crates
+  const CRATE_SEARCH_SOUND = 2581;
+  const HIGH_PRIEST_TILE = { x: 3744, y: 4328 }; // rsprox 1694 ticks 995 and 1074
   const PREACHER_TILE = { x: 3748, y: 4317 };
   // Temple spawn tiles are the capture 1694 actor adds (not the Quest Helper
   // interaction points, which are where the player stands). Order matches the tribes.
@@ -509,10 +532,16 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const enclaveTribe = new WeakMap();
   /** Scoped ignore-clipping movement for an accepted guard pass. */
   const guardPassMoves = new WeakMap();
+  /** Player -> { kind }: the action whose result is still to come; a new one of another kind replaces it. */
+  const pendingAction = new WeakMap();
+  /** Player -> the first game cycle they can pick berries again. */
+  const nextBerryPick = new WeakMap();
   /** Potion showed the makeover interface but has not been confirmed. */
   const pendingGoblinPotion = new WeakMap();
   /** The 9-4-1 relay values while the player is using interface 738. */
   const machinePower = new WeakMap();
+  /** High priests beaten and about to become their ghosts. */
+  const givingUp = new WeakSet();
   /** Captured machine animation values 1/2 while the Yu'biusk cutscene plays. */
   const fairyRingAnimating = new WeakMap();
   const Scenes = createQuestScenes(api);
@@ -547,18 +576,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function hasKey(player, tribe) {
     return (keysMask(player) & (1 << tribe)) !== 0;
-  }
-
-  function cryptMask(player) {
-    return Number(player.getAttribute(CRYPT_ATTRIBUTE)) || 0;
-  }
-
-  function hasCryptBit(player, index) {
-    return (cryptMask(player) & (1 << index)) !== 0;
-  }
-
-  function setCryptBit(player, index) {
-    player.setAttribute(CRYPT_ATTRIBUTE, cryptMask(player) | (1 << index));
   }
 
   /** Publish the helper's native Land of the Goblins sub-varbits (bit siblings survive). */
@@ -894,7 +911,26 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   /** Any ordinary walk request cancels the scoped pass movement. */
   function cancelGuardPass(event) {
     finishGuardPass(event.player);
+    stopFishing(event.player);
   }
+
+  const spam = (player, text) => player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, text);
+
+  /**
+   * `finish` runs `ticks` later, unless the player has died, left the game, begun something else or gone more than
+   * `tiles` away by then. Ours: the recordings show no interrupted one.
+   */
+  function finishLater(player, kind, ticks, tiles, finish) {
+    const action = { kind };
+    const start = player.getLocation().clone();
+    pendingAction.set(player, action);
+    Scenes.later(player, ticks, () => {
+      if (pendingAction.get(player) !== action) return;
+      pendingAction.delete(player);
+      if (!player.isDyingReturn() && player.getLocation().isWithinDistance(start, tiles)) finish();
+    });
+  }
+  const isDoing = (player, kind) => pendingAction.get(player)?.kind === kind;
 
   /** Spawns exactly the NPCs the player's current stage/state calls for. */
   function syncQuestNpcs(player) {
@@ -1197,8 +1233,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (on) {
       setBit(player, BIT_GOBLIN_FORM);
       applyGoblinAppearance(player);
-      player.performGraphic(new api.core.Graphic(GOBLIN_TRANSFORM_GRAPHIC, 0, 0));
-      player.performAnimation?.(new api.core.Animation(GOBLIN_TRANSFORM_ANIMATION));
+      const { Animation, Graphic } = api.core;
+      player.performGraphic(Graphic.delayed(GOBLIN_TRANSFORM_GRAPHICS[goblinType(player) - 1], GOBLIN_TRANSFORM_DELAY));
+      player.performAnimation?.(new Animation(GOBLIN_TRANSFORM_ANIMATION, GOBLIN_TRANSFORM_DELAY));
+      for (const [sound, delay] of GOBLIN_TRANSFORM_SOUNDS) player.getPacketSender().sendSound(sound, 1, delay);
     } else {
       clearBit(player, BIT_GOBLIN_FORM);
       player.setNpcTransformationId(-1);
@@ -1575,10 +1613,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       player.getInventory().deleteNumber(WHITEFISH_ITEM_ID, 1);
       player.getInventory().deleteNumber(COINS_ITEM_ID, 5);
       player.getInventory().adds(WHITE_GOBLIN_MAIL_ITEM_ID, 1);
-      player.sendMessage(
+      // rsprox 1694 tick 1572.
+      showBox(player, new api.core.ItemStatementDialogue(0, WHITE_GOBLIN_MAIL_ITEM_ID,
         "You hand the goblin mail, whitefish, and payment to Aggie. She uses the whitefish to " +
-          "remove the dye from the goblin mail and then hands it back to you."
-      );
+          "remove the dye from the goblin mail and then hands it back to you."));
     }
   }
 
@@ -1696,15 +1734,25 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       player.sendMessage("You have already stolen this priest's key.");
       return;
     }
-    if (!ownsKey) {
-      if (player.getInventory().getFreeSlots() < 1) {
-        player.sendMessage("You don't have enough inventory space.");
-        return;
-      }
-      player.getInventory().adds(keyId, 1);
+    if (ownsKey) {
+      setKeysMask(player, keysMask(player) | (1 << tribe));
+      return;
     }
-    setKeysMask(player, keysMask(player) | (1 << tribe));
-    if (allKeysHeld(player)) player.sendMessage("You have taken the keys of all six tribes.");
+    if (player.getInventory().getFreeSlots() < 1) {
+      player.sendMessage("You don't have enough inventory space.");
+      return;
+    }
+    if (isDoing(player, "pickpocket")) return;
+    // rsprox 1694 ticks 1257-1258, 1694-1695, 1743-1744, 1776-1777, 1805-1806 and 1843-1844: all six priests.
+    spam(player, "You attempt to pick the priest's pocket.");
+    finishLater(player, "pickpocket", 1, 2, () => {
+      if (held(player, keyId) || player.getInventory().getFreeSlots() < 1) return;
+      spam(player, "You pick the priest's pocket.");
+      player.performAnimation(new api.core.Animation(PICKPOCKET_ANIMATION));
+      player.getPacketSender().sendSound(TAKE_SOUND, 1, 0);
+      player.getInventory().adds(keyId, 1);
+      setKeysMask(player, keysMask(player) | (1 << tribe));
+    });
   }
 
   /**
@@ -1768,49 +1816,76 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Crypt fights
   // ==========================================================================
 
-  // Walkable crypt tiles beside each grave (the grave tiles themselves block).
-  const GRAVE_SPAWN_TILES = [
-    { x: 3740, y: 4385 },
-    { x: 3744, y: 4385 },
-    { x: 3740, y: 4389 },
-    { x: 3744, y: 4389 },
-    { x: 3742, y: 4391 },
-  ];
-
-  function sayGraveName(player, objectId) {
+  /**
+   * A grave: step back from it and say a high priest's name. The menu holds the names learned so far; the first grave,
+   * with one name known, asks nothing (rsprox 1694 ticks 1913-1922 and 1967-1978).
+   */
+  function callHighPriest(player, objectId, grave) {
     if (!questActive(player) || !hasBit(player, BIT_CRYPT_UNLOCKED)) {
       player.sendMessage("The crypt gate is sealed.");
       return;
     }
     const index = CRYPT_GRAVE_OBJECT_IDS.indexOf(objectId);
-    if (index === -1 || hasCryptBit(player, index)) return;
-    if (tracked(player).has(`crypt-attacker-${index}`)) return;
-    player.sendMessage("You say the name of the ancient high priest.");
-    const npc = spawnTracked(player, `crypt-attacker-${index}`, CRYPT_ATTACKER_NPC_IDS[index], GRAVE_SPAWN_TILES[index]);
-    // The fight itself, Strongbones' skoblins too: hopespearswill/Combat.HopespearsWill.js.
-    if (npc) api.emitCustomEvent("high-priest:rise", { player, npc });
+    const answered = Math.max(0, (quest.getStage(player) - STAGE_SNOTHEAD) / 2);
+    if (index < answered || cryptBusy(player, index)) return;
+    // Played by HopespearsWill.Quest.js, whose miniquest calls the same priests.
+    api.emitCustomEvent("high-priest:call", { player, index, grave, known: answered + 1, raise: raiseHighPriest });
   }
 
-  function handleNpcDeath(event) {
-    const { killer, npc } = event;
-    if (!killer || !npc) return;
-    const index = CRYPT_ATTACKER_NPC_IDS.indexOf(npc.getId?.());
-    // Only the quest's own fights turn into ghosts; Hopespear's Will priests die and drop bones.
-    if (index === -1 || tracked(killer).get(`crypt-attacker-${index}`) !== npc) return;
-    const location = npc.getLocation();
-    api.removeNpc(npc);
-    tracked(killer).delete(`crypt-attacker-${index}`);
-    setCryptBit(killer, index);
-    const ghost = api.spawnNpc({
-      id: CRYPT_GHOST_NPC_IDS[index],
-      x: location.getX(),
-      y: location.getY(),
-      z: location.getZ(),
-      wanderRadius: 0,
-      owner: killer,
-      ownerOnly: true,
+  /** This grave's priest is up already, as a fighter or as a ghost still to be asked. */
+  const cryptBusy = (player, index) => [`crypt-attacker-${index}`, `crypt-ghost-${index}`]
+    .some((key) => tracked(player).get(key)?.isRegistered());
+
+  function raiseHighPriest(player, index, tile) {
+    if (cryptBusy(player, index)) return;
+    player.sendMessage("An undead goblin high priest rises from the grave...");
+    // The last ghost goes as the next priest rises (rsprox 1694 ticks 1978 and 2081).
+    for (let ghost = 0; ghost < index; ghost++) removeTracked(player, `crypt-ghost-${ghost}`);
+    const npc = spawnTracked(player, `crypt-attacker-${index}`, CRYPT_ATTACKER_NPC_IDS[index], tile);
+    // The fight itself, Strongbones' skoblins too: hopespearswill/Combat.HopespearsWill.js.
+    if (npc) api.emitCustomEvent("high-priest:rise", { player, npc });
+    // rsprox 1694 ticks 1922-1923: the goblin form ends a tick after the priest rises.
+    Scenes.later(player, 1, () => {
+      if (!hasBit(player, BIT_GOBLIN_FORM)) return;
+      const { Animation, Graphic } = api.core;
+      player.performGraphic(new Graphic(HUMAN_AGAIN_GRAPHICS[goblinType(player) - 1]));
+      player.performAnimation(new Animation(HUMAN_AGAIN_ANIMATION));
+      player.getPacketSender().sendSound(HUMAN_AGAIN_SOUND, 1, HUMAN_AGAIN_SOUND_DELAY);
+      setGoblinForm(player, false);
     });
-    trackNpc(killer, `crypt-ghost-${index}`, ghost);
+  }
+
+  /**
+   * The quest's high priests give up instead of dying: a tick after the last hit the ghost stands there, and it speaks
+   * two ticks later (rsprox 1694 ticks 1952-1955 and 2205-2208). Hopespear's Will priests die and drop bones.
+   */
+  function handleNpcBeforeDeath(event) {
+    const { npc } = event;
+    const index = CRYPT_ATTACKER_NPC_IDS.indexOf(npc?.getId?.());
+    const player = index === -1 ? null : npc.getOwner?.();
+    const key = `crypt-attacker-${index}`;
+    if (!player || tracked(player).get(key) !== npc) return;
+    event.preventDeath = true;
+    if (givingUp.has(npc)) return;
+    givingUp.add(npc);
+    npc.setUntargetable(true);
+    npc.getCombat().reset();
+    npc.getMovementQueue().reset().setBlockMovement(true);
+    player.getCombat().reset();
+    Scenes.later(player, 1, () => {
+      if (tracked(player).get(key) !== npc) return;
+      const at = npc.getLocation();
+      removeTracked(player, key);
+      const ghost = spawnTracked(player, `crypt-ghost-${index}`, CRYPT_GHOST_NPC_IDS[index], { x: at.getX(), y: at.getY() });
+      if (!ghost) return;
+      ghost.performAnimation(new api.core.Animation(GIVING_UP_ANIMATION));
+      player.getPacketSender().sendSound(GIVING_UP_SOUND, 1, 0);
+      Scenes.later(player, 2, () => {
+        if (!ghost.isRegistered() || Scenes.chatOpen(player) || player.isDyingReturn()) return;
+        if (!player.getLocation().isWithinDistance(ghost.getLocation(), GHOST_SPEAKS_DISTANCE)) return;
+        startTranscript(api, player, CRYPT_GHOST_NPC_IDS[index], PAGE, CRYPT_GHOST_VARIANTS[index]);
+      });
+    });
   }
 
   // ==========================================================================
@@ -1822,7 +1897,27 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       player.sendMessage(PHARMAKOS_MESSAGE);
       return;
     }
-    player.getInventory().adds(PHARMAKOS_BERRIES_ITEM_ID, 1);
+    if (player.getInventory().isFull()) {
+      player.sendMessage("You don't have enough inventory space.");
+      return;
+    }
+    // One pick every two ticks however fast the clicks (rsprox 469 ticks 448-453).
+    const cycle = api.core.World.processCycle;
+    if (cycle < (nextBerryPick.get(player) ?? 0)) return;
+    nextBerryPick.set(player, cycle + BERRY_PICK_TICKS);
+    // rsprox 469 ticks 442-443, 1694 ticks 732-733, 1702 ticks 4643-4644.
+    player.performAnimation(new api.core.Animation(BERRY_PICK_ANIMATION));
+    finishLater(player, "berries", 1, 2, () => {
+      if (player.getInventory().isFull()) return;
+      player.getInventory().adds(PHARMAKOS_BERRIES_ITEM_ID, 1);
+      spam(player, "You pick some pharmakos berries from the bush.");
+      player.getPacketSender().sendSound(TAKE_SOUND, 1, TAKE_SOUND_DELAY);
+    });
+  }
+
+  /** One dialogue box, continued to close. */
+  function showBox(player, box) {
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(box));
   }
 
   function searchSphereCrate(player) {
@@ -1838,6 +1933,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     setBit(player, BIT_FOUND_SPHERE);
     if (quest.getStage(player) < STAGE_SPHERE) setStage(player, STAGE_SPHERE);
     player.getInventory().adds(DORGESH_KAAN_SPHERE_ITEM_ID, 1);
+    // rsprox 1694 tick 1029.
+    player.performAnimation(new api.core.Animation(CRATE_SEARCH_ANIMATION));
+    player.getPacketSender().sendSound(CRATE_SEARCH_SOUND, 1, 0);
+    showBox(player, new api.core.ItemStatementDialogue(0, DORGESH_KAAN_SPHERE_ITEM_ID,
+      "You find one of Oldak's moving-over-distance spheres in the crate."));
   }
 
   function searchArmourCrate(player) {
@@ -2014,7 +2114,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (CRYPT_GRAVE_OBJECT_IDS.includes(objectId)) {
-      sayGraveName(player, objectId);
+      callHighPriest(player, objectId, event.location);
     }
   }
 
@@ -2030,9 +2130,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     const berries = first === PHARMAKOS_BERRIES_ITEM_ID ? second : second === PHARMAKOS_BERRIES_ITEM_ID ? first : null;
     if (berries === TOADFLAX_POTION_UNF_ITEM_ID) {
       event.handled = true;
-      player.getInventory().deleteNumber(PHARMAKOS_BERRIES_ITEM_ID, 1);
-      player.getInventory().deleteNumber(TOADFLAX_POTION_UNF_ITEM_ID, 1);
-      player.getInventory().adds(ItemIdentifiers.GOBLIN_POTION_4_, 1);
+      const berriesFirst = first === PHARMAKOS_BERRIES_ITEM_ID;
+      mixGoblinPotion(player, berriesFirst ? event.usedItemSlot : event.usedWithItemSlot,
+        berriesFirst ? event.usedWithItemSlot : event.usedItemSlot);
       return;
     }
     const mushroomOnVial =
@@ -2062,36 +2162,74 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       grindDye(player, { mushroomSlot });
       return;
     }
-    const mail = first === GOBLIN_MAIL_ITEM_ID ? second : second === GOBLIN_MAIL_ITEM_ID ? first : null;
-    if (mail !== null && DYE_TO_MAIL.has(mail)) {
-      event.handled = true;
-      // The clicked copies are the ones consumed; a preset dye or mail never makes a fresh, tradeable coloured mail.
-      const mailFirst = event.usedItem?.getId?.() === GOBLIN_MAIL_ITEM_ID;
-      const mailSlot = mailFirst ? event.usedItemSlot : event.usedWithItemSlot;
-      const dyeSlot = mailFirst ? event.usedWithItemSlot : event.usedItemSlot;
-      const inventory = player.getInventory();
-      if (restricted(inventory.get(mailSlot)) || restricted(inventory.get(dyeSlot))) {
-        player.sendMessage(PRESET_TEXT);
-        return;
-      }
-      inventory.deleteAtSlot(mailSlot, 1);
-      inventory.deleteAtSlot(dyeSlot, 1);
-      player.getInventory().adds(DYE_TO_MAIL.get(mail), 1);
-    }
   }
 
+  /** rsprox 1694 ticks 736-738, 1702 ticks 4646-4647: three doses in the unfinished potion's slot, and 55 Herblore XP. */
+  function mixGoblinPotion(player, berrySlot, potionSlot) {
+    if (isDoing(player, "mix")) return;
+    // Wiki (Goblin potion): 47 Herblore, not boostable.
+    if (player.getSkillManager().getMaxLevel(Skill.HERBLORE) < POTION_MIX_LEVEL) {
+      player.sendMessage(`You need a Herblore level of ${POTION_MIX_LEVEL} to mix this potion.`);
+      return;
+    }
+    player.performAnimation(new api.core.Animation(POTION_MIX_ANIMATION));
+    player.getPacketSender().sendSound(POTION_MIX_SOUND, 1, 0);
+    finishLater(player, "mix", 1, 2, () => {
+      const inventory = player.getInventory();
+      const items = inventory.getItems();
+      if (items[berrySlot]?.getId() !== PHARMAKOS_BERRIES_ITEM_ID || items[potionSlot]?.getId() !== TOADFLAX_POTION_UNF_ITEM_ID) return;
+      inventory.deleteAtSlot(berrySlot, 1, false);
+      inventory.setItem(potionSlot, new api.core.Item(ItemIdentifiers.GOBLIN_POTION_3_, 1));
+      inventory.refreshItems();
+      spam(player, "You mix the pharmakos berries into your potion.");
+      player.getSkillManager().addExperiences(Skill.HERBLORE, POTION_MIX_XP);
+    });
+  }
+
+  /** Past the priests' keys, and told by Aggie about the fish (1694: varbit 13602 at tick 1381, the catch at 1489; Wiki). */
+  const canCatchWhitefish = (player) =>
+    questActive(player) && quest.getStage(player) >= STAGE_KEYS && hasBit(player, BIT_KNOWS_WHITEFISH);
+
+  /**
+   * rsprox 1694 ticks 1486-1489: the eel becomes the fish three ticks after the cast. Ours, not recorded: one fish for each
+   * click, and a second click starts the cast again. 1694 has one eel and one click.
+   */
   function catchWhitefish(player) {
-    if (!questActive(player) || quest.getStage(player) < STAGE_KEYS) return;
     if (!held(player, FISHING_ROD_ITEM_ID)) {
       player.sendMessage("You need a fishing rod to catch a whitefish.");
       return;
     }
-    if (player.getInventory().isFull()) {
-      player.sendMessage("You don't have enough inventory space.");
+    // Wiki (Whitefish): 40 Fishing.
+    if (player.getSkillManager().getCurrentLevel(Skill.FISHING) < WHITEFISH_LEVEL) {
+      player.sendMessage(`You need a Fishing level of at least ${WHITEFISH_LEVEL} to catch a whitefish.`);
       return;
     }
-    player.getInventory().deleteNumber(RAW_SLIMY_EEL_ITEM_ID, 1);
-    player.getInventory().adds(WHITEFISH_ITEM_ID, 1);
+    const { Animation, Item } = api.core;
+    player.performAnimation(new Animation(FISHING_CAST_ANIMATION));
+    finishLater(player, "whitefish", WHITEFISH_TICKS, 0, () => {
+      const inventory = player.getInventory();
+      const eelSlot = inventory.getItems().findIndex((item) => item?.getId() === RAW_SLIMY_EEL_ITEM_ID);
+      player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+      if (eelSlot < 0 || !held(player, FISHING_ROD_ITEM_ID)) return;
+      inventory.setItem(eelSlot, new Item(WHITEFISH_ITEM_ID, 1));
+      inventory.refreshItems();
+      player.sendMessage("You catch a Hemenster Whitefish.");
+      player.getSkillManager().addExperiences(Skill.FISHING, WHITEFISH_XP);
+    });
+  }
+
+  /** The spot's own Bait, once the contest is won (FishingContest.Quest.js asks). */
+  function baitWithEel(event) {
+    if (!canCatchWhitefish(event.player) || !held(event.player, RAW_SLIMY_EEL_ITEM_ID)) return;
+    event.handled = true;
+    catchWhitefish(event.player);
+  }
+
+  /** A walk click ends the cast. */
+  function stopFishing(player) {
+    if (!isDoing(player, "whitefish")) return;
+    pendingAction.delete(player);
+    player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION);
   }
 
   function handleAggieItem(player, itemId) {
@@ -2138,7 +2276,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       event.handled = true;
       return;
     }
-    if (HEMENSTER_SPOT_NPC_IDS.has(npcId) && itemId === RAW_SLIMY_EEL_ITEM_ID) {
+    if (HEMENSTER_SPOT_NPC_IDS.has(npcId) && itemId === RAW_SLIMY_EEL_ITEM_ID && canCatchWhitefish(player)) {
       event.handled = true;
       catchWhitefish(player);
     }
@@ -2146,7 +2284,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function openGoblinSelection(player, itemId) {
     if (player.getEquipment().getItems().some((item) => (item?.getId?.() ?? -1) > 0)) {
-      player.sendMessage("You should remove your equipment before drinking the potion.");
+      // rsprox 1694 tick 932, 1702 ticks 4502 and 4515.
+      showBox(player, new api.core.StatementDialogue(0,
+        "You must unequip all of your items before transforming into a goblin so that they don't get damaged."));
       return;
     }
     if (!held(player, itemId)) return;
@@ -2163,13 +2303,25 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     pendingGoblinPotion.delete(player);
+    // Something may have been put on while the selection was open.
+    if (player.getEquipment().getItems().some((item) => (item?.getId?.() ?? -1) > 0)) {
+      player.getPacketSender().sendInterfaceRemoval();
+      openGoblinSelection(player, itemId);
+      return;
+    }
     const index = GOBLIN_POTION_DOSE_ITEMS.indexOf(itemId);
     player.getInventory().deleteNumber(itemId, 1);
     const next = GOBLIN_POTION_DOSE_ITEMS[index + 1];
-    player.getInventory().adds(next ?? VIAL_ITEM_ID, 1);
-    player.sendMessage("You drink some of your goblin transmogrification potion.");
-    if (next !== undefined) {
-      player.sendMessage(`You have ${4 - (index + 1)} doses of potion left.`);
+    // The last dose leaves no vial while automatic smashing is on, as in Potions.plugin.js (1702 tick 4529).
+    const smashVial = !next && player.getPacketSender().getVarbit(VARBIT_AUTO_SMASH_VIALS) === 1;
+    if (!smashVial) player.getInventory().adds(next ?? VIAL_ITEM_ID, 1);
+    // rsprox 1694 ticks 951 and 1661, 1702 ticks 4529 and 4726: spam messages.
+    const left = GOBLIN_POTION_DOSE_ITEMS.length - 1 - index;
+    const doses = left > 0 ? `You have ${left} ${left === 1 ? "dose" : "doses"} of potion left.` : "You have finished your potion.";
+    const lines = ["You drink some of your goblin transmogrification potion.", doses];
+    if (smashVial) lines.push("You quickly smash the empty vial using the trick a Barbarian taught you.");
+    for (const line of lines) {
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, line);
     }
     player.setAttribute(GOBLIN_TYPE_ATTRIBUTE, goblinType(player));
     player.setAttribute("quest.land_of_the_goblins.goblin-name", Math.floor(Math.random() * GOBLIN_NAMES.length));
@@ -2180,7 +2332,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function handleGoblinSelectionButton(event) {
     const { player, buttonId } = event;
-    if ((buttonId >> 16) !== GOBLIN_SELECTION_INTERFACE) return;
+    if ((buttonId >> 16) !== GOBLIN_SELECTION_INTERFACE || player.getInterfaceId() !== GOBLIN_SELECTION_INTERFACE) return;
     const child = buttonId & 0xffff;
     if (GOBLIN_SELECT_BUTTONS.has(child)) {
       event.handled = true;
@@ -2412,7 +2564,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   api.persistAttribute(BITS_ATTRIBUTE);
   api.persistAttribute(KEYS_ATTRIBUTE);
-  api.persistAttribute(CRYPT_ATTRIBUTE);
   api.persistAttribute(GOBLIN_TYPE_ATTRIBUTE, 1);
   MACHINE_POWER_ATTRIBUTES.forEach((key) => api.persistAttribute(key, 0));
   api.persistAttribute(MIGRATION_ATTRIBUTE, 0);
@@ -2445,9 +2596,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onNpcInteraction(handleNpcInteraction);
-  api.onNpcDeath(handleNpcDeath);
+  api.onNpcBeforeDeath(handleNpcBeforeDeath);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnNpc(handleItemOnNpc);
+  api.onCustomEvent("fishing-contest:bait-after-win", baitWithEel);
   api.onItemAction(handleItemAction);
   api.onInterfaceActionButton([...GOBLIN_SELECT_BUTTONS.keys(), GOBLIN_CONFIRM_BUTTON].map((child) => (GOBLIN_SELECTION_INTERFACE << 16) | child), handleGoblinSelectionButton);
   api.onInterfaceActionButton([...MACHINE_ADD.keys(), ...MACHINE_SUBTRACT.keys(), MACHINE_CONFIRM].map((child) => (MACHINE_INTERFACE << 16) | child), handleMachineInterface);

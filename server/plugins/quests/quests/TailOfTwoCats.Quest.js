@@ -65,6 +65,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } =
     require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
 
   const PAGE = "A Tail of Two Cats";
   const START_HOOK = "quest:a-tail-of-two-cats:start";
@@ -286,8 +287,6 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   const BURTHORPE_TELEPORT = new Location(2923, 3563, 0);
 
   const CLEAN_MESSAGES = new Map([
-    ["54NMoa", "You have found a recipe but do not have the space in your inventory for it."],
-    ["rvvb71", "You find nothing of interest."],
     ["3GqgYz", "The table is bare."],
     ["dyw-c-", "The table has an empty cake stand and empty milk glass on it."],
     ["vXAoOg", "The table has a chocolate cake and empty milk glass on it."],
@@ -303,6 +302,8 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   let quest;
   let transcriptData = null;
   const lampPending = new WeakMap();
+  /** Player -> what their search of Unferth's bookcase finds: "recipe", "no space" or "nothing". */
+  const bookcaseFinds = new WeakMap();
   const HILD_RECLAIM_VARIANT = "standard-dialogue-after-completing-a-tale-of-two-cats-and-losing-the-catspeak-amulet-e";
   const BOB_RECLAIM_VARIANT = "reclaiming-mouse-toy";
 
@@ -684,13 +685,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         return true;
       case "VnYEs9":
         return tidyGarden(player) === 8;
-      // Bookshelf recipe.
+      // Bookshelf recipe: one outcome per search, decided as it starts (searchBookcase).
       case "28so23":
-        return !held(player, RECIPE_ITEM_ID) && !player.getInventory().isFull();
+        return bookcaseFinds.get(player) === "recipe";
       case "tXALht":
-        return !held(player, RECIPE_ITEM_ID) && player.getInventory().isFull();
+        return bookcaseFinds.get(player) === "no space";
       case "QNUt0l":
-        return held(player, RECIPE_ITEM_ID);
+        return bookcaseFinds.get(player) === "nothing";
       // Table inspection.
       case "EVHMj3":
         return quest.getStage(player) < STAGE_CHORES;
@@ -837,7 +838,19 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
         startChores(player);
         return;
       case "oU28T9":
+        // An item box, as recorded (rsprox 233/03252 tick 413).
         giveItem(player, RECIPE_ITEM_ID);
+        event.box = { items: [RECIPE_ITEM_ID] };
+        return;
+      case "54NMoa":
+        // The Wiki's transcript has it in the same titled box as the empty search.
+        event.text = "<col=000080>No space<br><col=000000>You have found a recipe but do not have the space in your inventory for it.";
+        event.box = { statement: true };
+        return;
+      case "rvvb71":
+        // A titled box, as recorded (rsprox 233/03252 tick 419).
+        event.text = "<col=000080>Found nothing<br><col=000000>You find nothing of interest.";
+        event.box = { statement: true };
         return;
       case "nlTu2_":
       case "Va-d-n":
@@ -1037,8 +1050,11 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-feeding-the-human-table");
   }
 
+  /** A recipe for someone with none anywhere, so a lost one is found again (Wiki). */
   function searchBookcase(event, player) {
     event.handled = true;
+    bookcaseFinds.set(player, ownsAnywhere(api, player, RECIPE_ITEM_ID) ? "nothing"
+      : player.getInventory().isFull() ? "no space" : "recipe");
     startTranscript(api, player, UNFERTH_NPC_ID, PAGE, "unferth-s-chores-feeding-the-human-bookshelf");
   }
 

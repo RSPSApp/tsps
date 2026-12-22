@@ -252,6 +252,8 @@ function giveLoot(player, entry, object) {
   if (item && fits(player, item)) {
     player.getInventory().add(item, false);
     player.getInventory().refreshItems();
+    // The Medallion fragment and Xeric's talisman are in the collection log.
+    api.emitCustomEvent("collection-log:obtain", { player, itemId: item.getId(), amount: item.getAmount() });
   }
   player.getSkillManager().addExperiences(core.Skill.THIEVING, entry.kind.xp);
   api.emitCustomEvent("chest:opened", { player, objectId: object.getId() });
@@ -345,7 +347,9 @@ function hasLockpick(player) {
 
 function outcomeFor(player, kind) {
   const level = player.getSkillManager().getCurrentLevel(core.Skill.THIEVING);
-  if (random() < successChance(kind, level, hasLockpick(player))) return "unlock";
+  const picked = { player, success: random() < successChance(kind, level, hasLockpick(player)) };
+  api.emitCustomEvent("thieving:roll", picked);
+  if (picked.success) return "unlock";
   return random() < teleportChance(kind, level) ? "teleport" : "fail";
 }
 

@@ -24,6 +24,7 @@ Newest first. One line each, linked to its issue or PR when there is one.
 - **fixed** Live parity from the two recordings: Juna's first meeting, the story box, the start on
   the camera pan, the drifting multinpc light creatures, the approach and lockstep carry, the
   timed mining, the chisel animation and sound, the rock climbs and the scroll's bowl. See below.
+- **fixed** Juna wakes and sleeps, from the rsprox.com recordings below.
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
   attracting a creature that is already carrying someone, and Attract after the quest. Ours for
   each is in `TearsOfGuthix.Quest.js`.
@@ -34,6 +35,16 @@ Two rev 242 rsprox recordings each play the whole quest, from the first jump int
 the completion scroll: **local 1001964** (ticks 19326-19683) and **local 1002071** (ticks
 5669-5889). Neither goes on to the first visit to the weeping wall. Ticks below are 1001964's
 unless marked; 1002071 agrees except where noted.
+
+Both are on rsprox.com, as [`162a4e1e`](https://rsprox.com/recordings/162a4e1eb2d446bd91eed60a3a507608/?from=19326&to=19525) and
+[`55eb9510`](https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=5669&to=5868), with five more normal-world runs of the
+quest: [`38b2f7d2`](https://rsprox.com/recordings/38b2f7d246ef488aa4ae2ad3e9bb6ade/?from=4139&to=4338) (rev 242), and at rev 243
+[`100229f7`](https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=378&to=577),
+[`117ff6dd`](https://rsprox.com/recordings/117ff6dde52a4f38976fa5920a44c288/?from=15941&to=16092) (left before the bowl),
+[`97d9f5be`](https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=495&to=694) and
+[`e03768d8`](https://rsprox.com/recordings/e03768d8c98049e08c10b6a57633a017/?from=13040&to=13239). They agree with the steps below.
+In 100229f7 (t428) and 97d9f5be (t541) the start pan also sends `cam_lookat` 3228,9495 height 500, rates 5/3;
+the other five send none, so ours stays without it.
 
 ### Juna
 

@@ -820,7 +820,7 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
   const players = { 4: character("combo4", "league", 0, TRAILBLAZER), 5: character("combo5", "league", 0, ECHOES), 6: character("combo6", "league", 0, 6) };
   const main = character("combomain", "main");
   const npcNamed = (name) => ({ getDefinition: () => ({ getName: () => name }) });
-  assert.equal(DATA.items.length, 24);
+  assert.equal(DATA.items.length, 25);
   for (const { source, part, finished, leagues, npcs } of DATA.items) {
     assert.ok(id(part) > 0 && id(finished) > 0, `${source}: ${part} and ${finished} are in the cache`);
     const npc = npcs ? npcNamed(npcs[0]) : undefined;
@@ -835,10 +835,11 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
     }
     assert.equal(roll(main).itemId, id(part), `${source}: a main character keeps the part`);
   }
-  // The hydra tail is finished from the Alchemical Hydra only, not an ordinary hydra's 1/5,001.
-  const tail = (name) => ask("npc-drops:roll", { player: players[6], npc: npcNamed(name), drops: [{ itemId: id("hydra_tail"), amount: 1 }] }).drops[0].itemId;
-  assert.equal(tail("Alchemical Hydra"), id("bonecrusher_necklace"));
-  assert.equal(tail("Hydra"), id("hydra_tail"));
+  // Raging Echoes finishes the hydra tail from the Alchemical Hydra only; Demonic Pacts from ordinary hydras too.
+  const tail = (league, name) => ask("npc-drops:roll", { player: players[league], npc: npcNamed(name), drops: [{ itemId: id("hydra_tail"), amount: 1 }] }).drops[0].itemId;
+  assert.equal(tail(6, "Alchemical Hydra"), id("bonecrusher_necklace"));
+  assert.equal(tail(6, "Hydra"), id("bonecrusher_necklace"));
+  assert.equal(tail(5, "Hydra"), id("hydra_tail"));
   assert.deepEqual(ask("npc-drops:roll", { player: players[6], drops: [{ itemId: core.ItemIdentifiers.COINS, amount: 500 }] }).drops[0], { itemId: core.ItemIdentifiers.COINS, amount: 500 }, "other loot is untouched");
 });
 
@@ -907,6 +908,32 @@ test("combo boss drops through the rollers: the Theatre of Blood's avernic defen
   assert.ok(cox(main()).includes(I.KODAI_INSIGNIA), "a main character: the insignia");
   const wand = cox(dp());
   assert.ok(wand.includes(I.KODAI_WAND) && !wand.includes(I.KODAI_INSIGNIA), "Demonic Pacts: the kodai wand");
+
+  // Demonic Pacts' Challenge Mode: the two scrolls weigh 5, not the main game's 12.
+  const weights = (player, challenge) => {
+    const table = { player, challenge, weights: {} };
+    for (const handler of custom["cox:unique-weights"] ?? []) handler(table);
+    return table.weights;
+  };
+  assert.deepEqual(weights(dp(), true), { 21034: 5, 21079: 5 });
+  assert.deepEqual(weights(dp(), false), {});
+  assert.deepEqual(weights(main(), true), {});
+  const scroll = (player) => {
+    const name = player.getUsername();
+    const raid = { players: [player], original: [name], challenge: true, duration: 1, points: new Map([[name, 8676]]), totalPoints: 8676, pointsOf: () => 8676 };
+    // The item's draw just past the reweighted arcane scroll: a twisted buckler here, still the arcane scroll unweighted.
+    const rest = Cox.UNIQUES.reduce((sum, entry) => sum + entry.weight[1], 0) - 24;
+    const draws = [0, 0, 11 / (rest + 10)];
+    Math.random = () => (draws.length ? draws.shift() : 0.99);
+    try {
+      Cox.generate(raid, false);
+    } finally {
+      Math.random = realRandom;
+    }
+    return raid.rewards.get(name).map((entry) => entry.id);
+  };
+  assert.ok(scroll(main()).includes(21034) || scroll(main()).includes(21079));
+  assert.ok(scroll(dp()).includes(21000), "the buckler");
 });
 
 test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refunds 150 points once (Wiki, TR relics, tier 4)", () => {
@@ -956,5 +983,42 @@ test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refund
   } finally {
     delete custom["slayer:has-unlock"];
     delete custom["slayer:grant-points"];
+  }
+});
+
+test("Nightmare Zone and Last Man Standing are shut in every league but Shattered Relics and Twisted", () => {
+  const shut = (name, profile, type, minigame) => {
+    const request = { player: character(name, profile, 0, type), minigame, closed: false };
+    for (const handler of custom["minigame:closed"]) handler(request);
+    return request.closed;
+  };
+  assert.equal(shut("closedecho", "league", 5, "nightmare-zone"), true);
+  assert.equal(shut("closedpacts", "league", 6, "last-man-standing"), true);
+  assert.equal(shut("closedreloaded", "league", 4, "nightmare-zone"), true);
+  assert.equal(shut("closedtrail", "league", 2, "last-man-standing"), true);
+  assert.equal(shut("closedshattered", "league", 3, "nightmare-zone"), false);
+  assert.equal(shut("closedmain", "main", 5, "last-man-standing"), false);
+  assert.equal(shut("closedother", "league", 5, "pest-control"), false);
+});
+
+test("no league has Sailing: boarding is refused for a league character, not for a main one", () => {
+  const board = (name, profile) => {
+    const request = { player: character(name, profile, 0, 6), dock: null, allow: true, reason: null };
+    for (const handler of custom["sailing:can-board"]) handler(request);
+    return request.allow;
+  };
+  assert.equal(board("nosailing", "league"), false);
+  assert.equal(board("sailor", "main"), true);
+});
+
+test("joining Demonic Pacts completes \"I was here first!\"; other leagues do not", () => {
+  const asked = [];
+  custom["combat-achievements:complete"] = [({ task, silent }) => asked.push(silent ? task : `${task} (announced)`)];
+  for (const [name, type] of [["herefirstpacts", 6], ["herefirstecho", 5]]) {
+    const player = character(name, "league", 0, type);
+    asked.length = 0;
+    for (const handler of custom["league:login"]) handler({ player, league: type });
+    runLater();
+    assert.equal(asked.includes("I was here first!"), type === 6, name);
   }
 });

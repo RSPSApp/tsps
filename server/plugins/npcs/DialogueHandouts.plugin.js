@@ -14,7 +14,9 @@
  *     transcript's Historical section since the revision 242 rework, so it is not handed out);
  *   - Aggie fined an insult without taking anything, the Al Kharid silk trader, Smoggy and the
  *     Miscellania Flower Girl sold or gave nothing, Fritz handed over no bucket, and the hunting
- *     experts' free Hunter kit never arrived.
+ *     experts' free Hunter kit never arrived;
+ *   - Selim's Keris, Leon's kebbit bolts, Malignius Mortifer's brown apron, the Apothecary's lost hat and
+ *     Junior Jim's replacement captain's log were announced and never handed over.
  *
  * The Forester's Arms (KandarinDiaryFinish.AchievementDiaries.js) and the Khazard barman
  * (Trail.SecretsOfTheNorth.js) are sold elsewhere, so they are not here. A sale needs room for what it
@@ -26,6 +28,8 @@
  * the OSRS Wiki's: monks heal 2 + 20% of Hitpoints, Abbot Langley 4 + 12%, and a gnome woman's worm
  * is a king worm.
  */
+
+const { questNamed } = require("../quests/QuestRuntime");
 
 let pluginApi = null;
 const core = () => pluginApi.core;
@@ -126,6 +130,13 @@ const FRITZ = "Fritz the Glassblower";
 const has = (key) => (player) => player.getInventory().contains(ids()[key]);
 const coinsAtLeast = (n) => (player) => coins(player) >= n;
 const coinsBelow = (n) => (player) => coins(player) < n;
+const hasQuest = (player, name) => questNamed(name)?.isComplete(player) === true;
+/** Carried, worn or banked. */
+function owns(player, ...keys) {
+  const held = (container) => keys.some((key) => container?.contains?.(ids()[key]));
+  return held(player.getInventory()) || held(player.getEquipment()) || player.getBanks().some(held);
+}
+const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
 const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) === true;
 
 /**
@@ -133,6 +144,7 @@ const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) ===
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
  * happens without them) and `set` an attribute it records. A refused step (no coins or no room) ends the
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
+ * `box` draws a message step as an item box with these items ([one] or [left, right]).
  */
 const SCRIPTED = new Map([
   // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
@@ -177,6 +189,49 @@ const SCRIPTED = new Map([
   ["Hunting expert (Rellekka Hunter area)", {
     conditions: { wGdCQE: (p) => !hunterKitTaken(p), O57vBG: hunterKitTaken },
     steps: { oSFo_b: { give: [["HUNTER_KIT", 1]], set: HUNTER_KIT_ATTRIBUTE } },
+  }],
+  // Al Kharid, after Beneath Cursed Sands: another Keris. Coins and dagger change hands as the item box
+  // opens (rsprox 232/03170 ticks 5118 and 5280).
+  ["Selim", {
+    conditions: { ZH7QVC: coinsBelow(20000), "1f3Siz": coinsAtLeast(20000), D3sMpc: coinsBelow(60000), "-dvb1Z": coinsAtLeast(60000) },
+    steps: {
+      "-nvHfO": { pay: 20000, give: [["KERIS", 1]], box: ["KERIS"] },
+      DIC4H2: { pay: 60000, give: [["KERIS_PARTISAN", 1]], box: ["KERIS_PARTISAN"] },
+    },
+  }],
+  // Yanille: 12 bolts for a spike and a fee (Wiki: Leon, Kebbit bolts).
+  ["Leon", {
+    conditions: {
+      x25rrX: spikeAndCoins("KEBBIT_SPIKE", 20), mJ9qsA: (p) => !spikeAndCoins("KEBBIT_SPIKE", 20)(p),
+      nKBgcA: spikeAndCoins("LONG_KEBBIT_SPIKE", 40), n0Nc3u: (p) => !spikeAndCoins("LONG_KEBBIT_SPIKE", 40)(p),
+    },
+    steps: {
+      Q1AnJe: { take: [["KEBBIT_SPIKE", 1]], pay: 20, give: [["KEBBIT_BOLTS", 12]], box: ["KEBBIT_BOLTS"] },
+      RMT2EV: { take: [["LONG_KEBBIT_SPIKE", 1]], pay: 40, give: [["LONG_KEBBIT_BOLTS", 12]], box: ["LONG_KEBBIT_BOLTS"] },
+      dE6iVz: { box: ["KEBBIT_SPIKE", "COINS"] },
+      or3kMj: { box: ["LONG_KEBBIT_SPIKE", "COINS"] },
+    },
+  }],
+  // Port Sarim, after Swan Song, to anyone not carrying one (rsprox 233/00466 tick 360).
+  ["Malignius Mortifer", {
+    conditions: { eDFsOt: (p) => !has("BROWN_APRON")(p) && hasQuest(p, "Swan Song") },
+    steps: { cimSOb: { give: [["BROWN_APRON", 1]] } },
+  }],
+  // Varrock: the hat of A Tail of Two Cats, once it is lost; nobody owns both (Wiki: Doctor's hat). The hat
+  // arrives as its item box opens (rsprox 232/03219 tick 5291).
+  ["Apothecary", {
+    conditions: { l2g7zf: (p) => hasQuest(p, "A Tail of Two Cats") && !owns(p, "DOCTORS_HAT", "NURSE_HAT") },
+    steps: {
+      eI2tqU: { give: [["NURSE_HAT", 1]] },
+      "02CkCw": { box: ["NURSE_HAT"] },
+      UW5iDU: { give: [["DOCTORS_HAT", 1]] },
+      Xgot9z: { box: ["DOCTORS_HAT"] },
+    },
+  }],
+  // The Pandemonium: a lost captain's log, with its item box (rsprox 229/00672 tick 879).
+  ["Junior Jim", {
+    conditions: { "sG-kBP": (p) => !owns(p, "CAPTAINS_LOG_2"), "87eQY_": (p) => owns(p, "CAPTAINS_LOG_2") },
+    steps: { "59uVyL": { give: [["CAPTAINS_LOG_2", 1]], box: ["CAPTAINS_LOG_2"] } },
   }],
 ]);
 
@@ -342,6 +397,7 @@ function onAction(event) {
     // A refusal stops the talk before its thanks ("Thanks! I will put this to good use."); a refused
     // message step also skips its "gives you" line (handled), as the refusal message was sent.
     if (!done && !scripted.continueIfRefused) event.handled = event.end = true;
+    else if (done && scripted.box && step.type === "message") event.box = { items: scripted.box.map((key) => ids()[key]) };
     return;
   }
   const healSpec = HEALS.get(page);

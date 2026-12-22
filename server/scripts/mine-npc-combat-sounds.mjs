@@ -293,6 +293,7 @@ const SCOPED_SOUNDS = new Map([
     [713, []], // a cat pet's catch of a rat, the same rat_hit synth (npcs/pets/Chase.Pets); the rats' own hit keeps it
     [606, []], [607, []], // the Hunter lizard trap's spook and escape (skills/hunter/Dungeon.Hunter)
     [882, []], // a juvenile vampyre dusting when cured (npcs/vampyrejuveniles), not a combat death
+    [1980, []], // a blocked hit on a player's Neitiznot shield (plugins/combat/data/block-sounds.json); the Feud's bandit 738 keeps it as its hit
     [512, []], // Wintertodt's pyromancer falling, an area sound at the brazier (minigames/wintertodt); humans keep their death synth
     // Scripted fights whose sounds the combat hooks don't add: the Echo Dusk's cone, on the same id (7888) the
     // normal Grotesque Guardians fight attacks with (its hook swing says it plays its own sounds); Kephri's

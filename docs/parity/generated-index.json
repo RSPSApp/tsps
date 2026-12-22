@@ -3570,7 +3570,7 @@
       }
     },
     "Quests/Monkey Madness I": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Monkey_Madness_I",
         "revid": 15435446,
@@ -3578,8 +3578,8 @@
         "latestChangeDate": "2025-08-06"
       },
       "publicArchive": {
-        "query": "text:Monkey Madness I",
-        "totalHits": 1,
+        "query": "varp:365 OR varbit:121 OR varbit:122 OR varbit:123 OR varbit:124 OR varbit:125 OR varbit:126 OR varbit:127 OR npc:5268 OR npc:1443 OR npc:7170 OR loc:4749 OR loc:4724",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,

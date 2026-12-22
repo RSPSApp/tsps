@@ -34301,66 +34301,205 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Monkey Madness I"
+              "varp:365",
+              "varbit:121",
+              "varbit:122",
+              "varbit:123",
+              "varbit:124",
+              "varbit:125",
+              "varbit:126",
+              "varbit:127",
+              "npc:5268",
+              "npc:1443",
+              "npc:7170",
+              "loc:4749",
+              "loc:4724"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "e02c40e3adf2f2a441ad439fba6021f0581ee930",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Monkey Madness I core flows, refusal/failure states, and logout/recovery edge cases."
+                "Search the spare controls' crate in the hangar and take them.",
+                "Pick one banana from a tree in Marim, then leave it until it is full again; search an empty tree.",
+                "In the final battle stand 3 to 6 tiles and 9 or more tiles from the Jungle Demon while it casts, then fight it in melee range.",
+                "Open the quest journal in each chapter.",
+                "Lose the seal, the orders, the sigil and the zoo monkey and get each back; log out in the cell, in the tunnel and in the battle.",
+                "Try each hand-over and reward with a full inventory."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:317dacf489ae4a2db13f59e894d3a491",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 573",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Varp 365 to 1 (t319), 2 (t430), 3 (t1669), 8 (t9347) and 9 (t9350)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/317dacf489ae4a2db13f59e894d3a491/?from=319&to=9350"
+                  },
+                  {
+                    "id": "rsprox.com:c083e0bca0444119b7e065a14d8b64d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start: varp 365 0 to 1 with the start message (t334), mm_narnode 3 with the seal (t337); varp 365 7 to 8 with the reward box (t9757), 8 to 9 with the completion message (t9760)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c083e0bca0444119b7e065a14d8b64d3/?from=334&to=9760"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Refusal without The Grand Tree and Tree Gnome Village: no recording read.",
+                  "Varp 365 values 4 to 7 were not read again in this audit; the repository's test follows them.",
+                  "Logout and login part-way: no recording read."
+                ],
+                "audit": {
+                  "ref": "docs/quests/monkey-madness-i/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:317dacf489ae4a2db13f59e894d3a491",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 573",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The conversations from the start to the mould crate, line by line (t319-t2204); Zooknock's exchanges (t3130-t3193 and t6541-t6579)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/317dacf489ae4a2db13f59e894d3a491/?from=319&to=6600"
+                  },
+                  {
+                    "id": "rsprox.com:c083e0bca0444119b7e065a14d8b64d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Zooknock's silence, light and boxes for the amulet (t3393-t3397) and for later greegrees (t6948-t7205); the crying child's messages (t5293-t5390)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c083e0bca0444119b7e065a14d8b64d3/?from=3392&to=7206"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "Zooknock gives the items at once, without the four-tick pause and the light, on main until branch fix/monkey-madness-i-rsprox-parity merges.",
+                  "Zooknock's praise varies in live and is fixed in the Wiki's transcript.",
+                  "Conversations after t2204 were compared only where listed; post-quest, refusal and lost-item talks: no recording read."
+                ],
+                "audit": {
+                  "ref": "docs/quests/monkey-madness-i/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:317dacf489ae4a2db13f59e894d3a491",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 573",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Hangar puzzle's interface (t1049-t1275), glider scenes (t1275-t1386), knock-out, cell and lock (t1738-t1821), warehouse door and both crates (t2113-t2182), tunnel roof and traps (t2600-t2852), the demon's spells at seven tiles (t8902-t9112)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/317dacf489ae4a2db13f59e894d3a491/?from=1049&to=9112"
+                  },
+                  {
+                    "id": "rsprox.com:c083e0bca0444119b7e065a14d8b64d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Two banana trees picked empty (t4860-t4877, t5139-t5154) and one full again (t5376); tunnel roof and traps (t2835-t2948); the sigil, landing, curtain, squad and demon (t9219-t9259) and its spells at eight tiles (t9260-t9332)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c083e0bca0444119b7e065a14d8b64d3/?from=2835&to=9332"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The tunnel's hurt voices, the mould crate's sound, the tree at 2742,2797 and the flight time of the demon's spells differ on main until branch fix/monkey-madness-i-rsprox-parity merges.",
+                  "The demon and the squad arrive on other tiles in the two recordings; ours are fixed. The curtain rises 6 ticks after the landing in one and 10 in the other.",
+                  "Roof shakes 14 ticks apart (c083e0bc t2884 and t2898); ours come 20 to 30 apart. An emptied tree fills after 499 ticks there, 500 here.",
+                  "The demon's spells at other distances, the spare controls' crate, an empty tree's message: no recording.",
+                  "The dungeon plank, Tutab's talismans and the banana clue are not implemented (Wiki only)."
+                ],
+                "audit": {
+                  "ref": "docs/quests/monkey-madness-i/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:317dacf489ae4a2db13f59e894d3a491",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 573",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Reward box (t9347); completion message, scroll text, picture and position (t9350)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/317dacf489ae4a2db13f59e894d3a491/?from=9346&to=9354"
+                  },
+                  {
+                    "id": "rsprox.com:c083e0bca0444119b7e065a14d8b64d3",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-17",
+                    "worldActivity": "normal world 591",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Reward box (t9757); completion message, scroll text, picture and position (t9760)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c083e0bca0444119b7e065a14d8b64d3/?from=9752&to=9764"
+                  }
                 ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
+                "uncovered": [
+                  "The scroll's picture and reward lines differ on main until branch fix/monkey-madness-i-rsprox-parity merges.",
+                  "The quest journal's text is paraphrased. One page is recorded, on reaching Ape Atoll (c083e0bc t1948): it is laid out by chapter, chapter 1 struck through in live's words; ours has no chapters.",
+                  "Daero's training and a full inventory at the reward: no recording read."
+                ],
+                "audit": {
+                  "ref": "docs/quests/monkey-madness-i/README.md",
+                  "date": "2026-12-22"
+                }
               }
             ]
           }

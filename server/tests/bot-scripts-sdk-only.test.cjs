@@ -333,6 +333,37 @@ test("sdk.planTravel remembers a failure for a while: a bot that can't get somew
   }
 });
 
+test("sdk.planTravel: a search stopped by the planner's own bound is not a proven no-route, so it is not remembered for every bot on that tile (live 2026-12-21: 7 bots at one Rimmington tile failed every walk to Doric for minutes while the same route planned under a fresh key)", () => {
+  const Travel = require("../plugins/player-sdk/client/navigation/Travel.PlayerSdk");
+  const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+  const ClientScene = require("../plugins/player-sdk/client/mirror/ClientScene.PlayerSdk");
+  const original = Travel.createTravel;
+  const ownTile = ClientScene.ownTile;
+  let plans = 0, limited = true;
+  // The generator form, as the live planner: its default bound stops the search with tiles still open.
+  Travel.createTravel = () => ({
+    planning: function* () { plans++; return limited ? { limited: true } : { legs: [{ kind: "walk", tiles: [{ x: 2952, y: 3451, z: 0 }] }], cost: 9 }; },
+    unmet: () => [],
+  });
+  ClientScene.ownTile = (player) => player.tile;
+  try {
+    const player = (name) => ({ ...botPlayer, tile: { x: 2969, y: 3239, z: 0 }, getUsername: () => name });
+    const sdk = (name) => new PlayerSDK({ core: { World: { getPlayerByName: () => player(name) } }, username: name, owner: player(name) });
+    const first = sdk("a").planTravel(2952, 3451, 0);
+    assert.equal(first.result, "no-route");
+    assert.equal(first.reason, "search-limit", "a bounded search says so");
+    assert.equal(sdk("b").planTravel(2952, 3451, 0).reason, "search-limit");
+    assert.equal(plans, 2, "another bot on the same tile searches again: nothing was proven");
+    assert.equal(sdk("a").planTravel(2952, 3451, 0).reason, "search-limit");
+    assert.equal(plans, 2, "the bot that asked keeps its answer a while: a long search is not run again on every step");
+    limited = false;
+    assert.equal(sdk("c").planTravel(2952, 3451, 0).result, "planned", "and finds the way when it fits the bound");
+  } finally {
+    Travel.createTravel = original;
+    ClientScene.ownTile = ownTile;
+  }
+});
+
 test("no bot script changes its own account: nothing under plugins/bots/bot-scripts calls a server's setup()", () => {
   const fs = require("node:fs");
   const path = require("node:path");

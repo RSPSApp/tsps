@@ -212,6 +212,8 @@ const TINT = {
   DETONATE: { startCycle: 0, endCycle: 245, hue: 8, saturation: 1, lightness: 100, weight: 112 },
 };
 const IMMUNE_TINT_REFRESH = 15;
+/** The fewest ticks between two "currently immune" lines to one player, however fast they attack. */
+const IMMUNE_LINE_SPACING = 6;
 
 const MAX_HIT = { melee: 22, ranged: 18, magic: 18, UNSTABLE: 13, UNSTABLE_CAP: 25, BURN: 5, DARKNESS: 2 };
 const ELEMENT_HIT = { min: 12, max: 16 };
@@ -295,6 +297,8 @@ class AkkhaRoom extends Raid.Room {
     this.lastHp = null;
     this.immune = false;
     this.immuneTint = 0;
+    /** player -> the cycle they were last told he is immune. */
+    this.immuneToldAt = new WeakMap();
     this.blastSoundTick = -1;
     this.memoryIterations = 4 + Math.min(2, Math.floor(this.pathLevel() / 2));
     // He stands in the arena in his spawn form until the challenge starts: live adds akkha_spawn
@@ -407,6 +411,24 @@ class AkkhaRoom extends Raid.Room {
     return this.onShadedQuadrant();
   }
 
+  /**
+   * Shots already on their way take him to the next threshold, or he has just reached it and the shadows are a tick
+   * off: an attack made now does nothing and gets the line (rsprox 1753 crossing shot 1156, swing and line 1158,
+   * shadows 1159; the same at 4912 to 4915 and 6364 to 6367).
+   */
+  thresholdReached() {
+    const { akkha } = this;
+    const hitpoints = akkha.getHitpoints();
+    const thresholds = THRESHOLD_SHARES.map((share) => Math.floor(akkha.getMaxHitpoints() * share));
+    if (thresholds.some((threshold) => this.lastHp > threshold && hitpoints <= threshold)) return true;
+    const floor = thresholds.find((threshold) => hitpoints > threshold);
+    const queue = akkha.getCombat().getHitQueue?.();
+    if (floor === undefined || !queue) return false;
+    const coming = this.challengePlayers().reduce((total, player) =>
+      total + queue.getPendingHitsFrom(player).reduce((sum, hit) => sum + hit.getTotalDamage(), 0), queue.getQueuedDamage());
+    return hitpoints - coming <= floor;
+  }
+
   // -------------------------------------------------------------- tick
 
   tick() {
@@ -443,10 +465,7 @@ class AkkhaRoom extends Raid.Room {
     if (Shared.cycle() - this.lastStyleChange >= STYLE_TIMEOUT) this.changeStyle();
   }
 
-  /**
-   * His tint for as long as the immunity lasts. The "currently immune" line is not sent here: live
-   * sends it with the shadows, a tick after the crossing hit (see spawnShadows).
-   */
+  /** His tint for as long as the immunity lasts. The "currently immune" line answers an attack (sayImmune). */
   tickImmunity() {
     const akkha = this.akkha;
     if (!akkha || this.standing) return;
@@ -461,10 +480,15 @@ class AkkhaRoom extends Raid.Room {
     this.immune = immune;
   }
 
-  sayImmune() {
-    for (const player of this.challengePlayers()) {
-      player.sendMessage(`${Shared.highlight("mag")}Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>`);
-    }
+  /**
+   * Told to the attacker as the attack is made, not when the shadows rise (rsprox 14 shadows 2312, swing and
+   * line 2316; 844 line 947, shadows 948), and never twice within 6 ticks (581 ticks 7615, 7621 and 7627).
+   */
+  sayImmune(player) {
+    const now = Shared.cycle();
+    if (now - (this.immuneToldAt.get(player) ?? -Infinity) < IMMUNE_LINE_SPACING) return;
+    this.immuneToldAt.set(player, now);
+    player.sendMessage(`${Shared.highlight("mag")}Akkha is currently immune to your attacks, but his shadows are still disrupted.</col>`);
   }
 
   /**
@@ -822,12 +846,10 @@ class AkkhaRoom extends Raid.Room {
     if (this.standing) return;
     const { NpcIdentifiers, Animation } = Shared.core();
     this.shadowsUp = true;
-    // Live sends the shadows line and then the immune line, on the same tick one after the crossing hit
-    // (1867 hit -> 1868 messages, 4 of 4: 1868, 1925, 2017 and 2155).
+    // Live sends the line one tick after the crossing hit (1867 hit -> 1868, 4 of 4: 1868, 1925, 2017 and 2155).
     for (const player of this.challengePlayers()) {
       player.sendMessage(`${Shared.highlight("mag")}${first ? "Shadows appear throughout the room!" : "The shadows in the room are restored!"}</col>`);
     }
-    this.sayImmune();
     for (let i = 0; i < 4; i++) {
       if (this.shadows[i]) this.despawn(this.shadows[i]);
       const shadow = this.spawn(NpcIdentifiers.AKKHAS_SHADOW, { ...SHADOW_TILES[i], z: Z }, { points: 1 });
@@ -1265,6 +1287,48 @@ function dealsDamage(hit) {
   return hit.getHits().reduce((sum, part) => sum + part.getDamage(), 0) > 0;
 }
 
+/** Whether a hit of this style from this attacker does nothing to him now. */
+function akkhaBlocks(room, type, fromPlayer) {
+  const { CombatType } = Shared.core();
+  // Wiki: Protect from Magic and Missiles at once: melee only, and thralls don't count.
+  if (room.standing) return type !== CombatType.MELEE;
+  return (fromPlayer && type === prayedType(room)) || room.isImmune();
+}
+
+function prayedType(room) {
+  const { CombatType } = Shared.core();
+  return { melee: CombatType.MELEE, ranged: CombatType.RANGED, magic: CombatType.MAGIC }[room.style];
+}
+
+/**
+ * onNpcImmune: a hit rolled at him or a shadow while immune is a 0 that pays no damage XP (192 "currently immune"
+ * ticks in 14, 844, 1751, 1753, 1759, 1852, 3280, 3429, 3431 and 930108).
+ */
+function immune(event) {
+  const { npc, combatType, attacker } = event;
+  const room = akkhaRoom(npc);
+  if (!room) return;
+  const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
+  const told = player && !event.hit.isStatusDamage?.();
+  if (npc.__toaAkkha) {
+    const shaded = !room.standing && (room.isImmune() || (player && room.thresholdReached()));
+    if (!shaded && !akkhaBlocks(room, combatType, !!player)) return;
+    event.immune = true;
+    if (told && shaded) room.sayImmune(player);
+  } else if (npc.__toaShadow?.immune) {
+    event.immune = true;
+    if (told) player.sendMessage(`${Shared.highlight("mag")}This shadow is currently immune to your attacks.</col>`);
+  } else if (npc.__toaFake) {
+    event.immune = true;
+  }
+}
+
+/** "magic:thrall-attack": a thrall's hit skips the hit hooks, and does nothing to him in a shaded quadrant either. */
+function thrallAttack(event) {
+  const room = event.target?.__toaAkkha ? akkhaRoom(event.target) : null;
+  if (room && !room.standing && room.isImmune()) event.cancelled = true;
+}
+
 /** Immunities: the style he prays against, a shaded quadrant, immune shadows, the final stand. */
 function filterDamage(event) {
   const npc = event.npc;
@@ -1288,7 +1352,7 @@ function filterDamage(event) {
       if (dealsDamage(event.hit)) room.hitReaction(npc);
       return;
     }
-    const prayed = { melee: CombatType.MELEE, ranged: CombatType.RANGED, magic: CombatType.MAGIC }[room.style];
+    const prayed = prayedType(room);
     if ((type === prayed && fromPlayer) || room.isImmune()) {
       if (type === prayed && fromPlayer) room.failPerfect(`${Shared.displayName(attacker)} hit Akkha with the wrong style.`);
       blockHit(event.hit);
@@ -1297,10 +1361,7 @@ function filterDamage(event) {
       room.clampToFloor(event.hit);
     }
   } else if (npc.__toaShadow) {
-    if (npc.__toaShadow.immune) {
-      attacker?.sendMessage?.(`${Shared.highlight("mag")}This shadow is currently immune to your attacks.</col>`);
-      blockHit(event.hit);
-    }
+    if (npc.__toaShadow.immune) blockHit(event.hit);
   } else if (npc.__toaFake) {
     blockHit(event.hit);
   } else {
@@ -1352,6 +1413,9 @@ module.exports = function registerAkkha(api) {
   Shared.bind(api);
   api.onCustomEvent("bestiary:encounters", describeEncounters);
   Raid.registerRoom("HET_BOSS", AkkhaRoom);
+  const N = Shared.core().NpcIdentifiers;
+  api.onNpcImmune([N.AKKHA, N.AKKHA_2, N.AKKHA_3, N.AKKHA_4, N.AKKHA_5, N.AKKHA_6, N.AKKHA_7, N.AKKHAS_SHADOW, N.AKKHAS_SHADOW_2], immune);
+  api.onCustomEvent("magic:thrall-attack", thrallAttack);
   api.onNpcHitModify(filterDamage);
   api.onNpcBeforeDeath(akkhaDowned);
   api.onPlayerDealtDamage(iceSlows);

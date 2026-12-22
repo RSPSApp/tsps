@@ -253,4 +253,12 @@ function attach(pluginApi, essence) {
   api.onItemAction("Binding necklace", { Check: checkNecklace });
 }
 
-module.exports = { attach, NECKLACE_USES };
+/**
+ * The recipes as rows, for read.skillMethods: `{ altarId, made, name, level, xp, used, talisman }` per altar and rune used (empty
+ * before attach). The talisman is spent once a use of the altar, not once a rune.
+ */
+function recipes() {
+  return TABLE ? [...TABLE].flatMap(([altarId, byRune]) => [...byRune.values()].map((recipe) => ({ altarId, ...recipe }))) : [];
+}
+
+module.exports = { attach, recipes, NECKLACE_USES };

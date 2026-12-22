@@ -13,6 +13,7 @@ const { RegionManager } = require("../dist/game/collision/RegionManager");
 
 const AT = { x: 3100, y: 3800 };
 const MOLANISK = 1; // attackable, has an Attack option
+const OPEN_GROUND = { x: 3091, y: 3797 }; // nothing solid within five tiles
 const BANKER = 766; // Talk-to, Bank, Collect
 
 let core;
@@ -118,6 +119,9 @@ test("an NPC with no Attack option that faces the bot is ignored: no click, no e
 for (const scenario of ["spare bolts", "no bolts", "frozen without food", "blocked retreat"]) {
   test(`a maxed PKer defends against a skeleton (${scenario})`, () => {
     const bot = deployBot("max_range_tank", "elite");
+    // It wanders among rocks. Frozen with one between it and the skeleton, neither can reach the other.
+    bot.moveTo(new core.Location(OPEN_GROUND.x, OPEN_GROUND.y, 0));
+    step();
     const npc = spawnNpc(core.NpcIdentifiers.SKELETON, bot);
     try {
       bot.setAutoRetaliate(false);
@@ -160,6 +164,7 @@ test("a PKer re-engages a skeleton after losing its target with Auto Retaliate o
     assert.equal(bot.autoRetaliateReturn(), false);
     bot.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(-1, 0));
     bot.getEquipment().refreshItems();
+    npc.setHitpoints(500); // one bolt can deal a skeleton's 29, and a dead one is nobody's target
     npc.getCombat().attack(bot);
     for (let i = 0; i < 8 && bot.getCombat().getTarget() !== npc; i++) step();
     assert.equal(bot.getCombat().getTarget() === npc, true);

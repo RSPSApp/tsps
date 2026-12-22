@@ -605,8 +605,13 @@ full-inventory line, which no capture shows.
   blocked to a 0 sends none: 0 of 30 such ticks). Both captures carry it on the hit
   tick as an area sound and never as a synth on the attacker, so the shared combat-sound table never sends it for him:
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
-- **Wording and ordering:** the trailing orbs materialise *around* you, and the "Akkha is currently immune" line goes out
-  with the shadows a tick after the crossing hit (both live 4 of 4), not on the crossing tick.
+- **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
+  crossing hit (live 4 of 4).
+- **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or once the shots on their
+  way reach a threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
+  none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
+  shadows 2312, swing and line 2316; 1753 swing and line 1158, shadows 1159), never twice within 6 ticks (581 ticks 7615, 7621,
+  7627). An immune shadow says so on the swing too (1753 tick 9213).
 - **Stay Vigilant** keeps his style when he has not attacked since the last special: an auto landed is what lets the next
   special switch him, and the special still runs either way. It is latent here, not demonstrable: the room only runs a
   special once its autos are spent, so the no-attack case cannot arise. Live's specials are not gated on landing autos,
@@ -668,7 +673,11 @@ corpus's with the one sample it contradicts said out loud.
 alike: 53 appears in all 42 fights with a shield hit, 55 as the max hit in 22 of them, and the rev-243 kill alone is
 87 x 53 and 4 x 55. A hit that does nothing - the wrong style, or any hit while the siphons are up - is the block
 splat **12** (13 on the shield forms in one kill, 294 on the final Warden, 100 on a siphon over the corpus), not the
-red zero the engine draws when a hit's damage is zeroed.
+red zero the engine draws when a hit's damage is zeroed. What is rolled at the final Warden while the skulls are out,
+or at a siphon with ranged or magic, is a 0 from the roll (`onNpcImmune`; Wiki). A shot already on its way as the skulls go out
+lands in full: 19 recordings from 227 to 243 show damage 2 or 3 ticks after the skulls, 101 swings 13069 and 13122 with the
+XP for the 13 and 29 that land, 930108 for 9 and 7. Only 14 (rev 223) has a 0 (4109). No thrall attacks the Warden while the
+skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect.
 
 The splat goes on each **part** of the hit. What `onNpcHitModify` hands over is the `PendingHit` wrapper, which has
 neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting it on the wrapper was a silent no-op

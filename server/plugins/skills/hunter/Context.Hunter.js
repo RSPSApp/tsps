@@ -305,22 +305,24 @@ function removeObject(object) {
   if (index !== -1) removed.splice(index, 1);
 }
 
-/** The form a clue takes for this player (`treasure-trails:clue-item`): a scroll box once content unlocks boxes. */
-function clueItem(player, itemId) {
-  const request = { player, itemId };
-  H.api?.emitCustomEvent?.("treasure-trails:clue-item", request);
-  return request.itemId;
-}
-
-function ownsClue(player, tier) {
-  const request = { player, tier, allowed: null };
+/** Can the player hold no more of the tier's clues, with `pending` of them already won in the same reward? */
+function ownsClue(player, tier, pending = 0) {
+  const request = { player, tier, pending, allowed: null };
   H.api?.emitCustomEvent?.("treasure-trails:can-receive", request);
   if (typeof request.allowed === "boolean") return !request.allowed;
+  if (pending > 0) return true;
   const names = [`Clue scroll (${tier.toLowerCase()})`, `Clue bottle (${tier.toLowerCase()})`,
     `Clue nest (${tier.toLowerCase()})`, `Scroll box (${tier.toLowerCase()})`];
   const contains = container => container?.getItems?.().some(item => item?.getAmount() > 0
     && names.includes(H.core.ItemDefinition.forId(item.getId()).getName()));
   return contains(player.getInventory()) || Array.from({ length: H.core.Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab)).some(contains);
+}
+
+/** The item a won clue comes as: `itemId`, or its tier's scroll box once boxes are unlocked ("treasure-trails:clue-item"). */
+function clueItem(player, itemId) {
+  const request = { player, itemId, box: false };
+  H.api?.emitCustomEvent?.("treasure-trails:clue-item", request);
+  return request.itemId;
 }
 
 function questComplete(player, key) {

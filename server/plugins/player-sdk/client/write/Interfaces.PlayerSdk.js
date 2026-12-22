@@ -7,6 +7,22 @@ const { Messages } = require("../../runtime/Sdk.PlayerSdk").shared;
 
 // Installed on PlayerSDK by Sdk.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class SdkWriteInterfaces {
+  /** Pick row `slot` (1-based, as the menu lists them) of the open house furniture menu (a hotspot's Build). */
+  sendChooseFurniture(slot) {
+    const group = this.data.cache.interface("poh_furniture_creation");
+    if (group == null || !this.isInterfaceOpen(group)) throw new Error("No furniture menu is open");
+    if (!Number.isInteger(slot) || slot < 1) throw new Error(`A furniture menu row is 1 or more, not ${slot}`);
+    return this.send(Messages.furnitureMenuPick(group, slot));
+  }
+
+  /** Pick a room (its type id, the cache's poh_room room_type) from the open house room list (a doorway's Build). */
+  sendChooseRoom(roomId) {
+    const group = this.data.cache.interface("poh_add_room");
+    if (group == null || !this.isInterfaceOpen(group)) throw new Error("No room list is open");
+    if (!Number.isInteger(roomId) || roomId < 1) throw new Error(`A room type is 1 or more, not ${roomId}`);
+    return this.send(Messages.roomMenuPick(group, roomId));
+  }
+
   /** "Click here to continue" on the open dialogue. */
   sendContinueDialog() {
     return this.send(Messages.continueDialogue(this.player()));

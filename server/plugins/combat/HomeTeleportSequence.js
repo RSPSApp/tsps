@@ -105,6 +105,13 @@ const COSMETIC_CASTS = new Map([
     lockTick: 16,
     landTick: 19,
   }],
+  // Raging Echoes: home_teleport_human_echoes_1..5 with vfx_league_5_home_teleport_01..05, chained;
+  // lands at the Wiki's 21 ticks.
+  [8, {
+    steps: [[1, 11875, 3180], [4, 11876, 3181], [9, 11877, 3182], [14, 11878, 3183], [18, 11879, 3184]],
+    lockTick: 18,
+    landTick: 20,
+  }],
 ]);
 
 /** A random one of the player's enabled animations (the standard cast for the default and for Twisted). */

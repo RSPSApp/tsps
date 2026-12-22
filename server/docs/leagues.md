@@ -1619,6 +1619,9 @@ runtime has no per-step save to carry across scrolls); the crystal of memories's
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
 
+The Echo home teleport scroll (Raging Echoes reward) unlocks its home teleport animation, picker
+entry 8 (`combat/HomeTeleports.plugin.js`, varbit 17584; ids from the cache, not captured).
+
 ## Combat masteries (Raging Echoes)
 
 `CombatMasteries.LeagueMode.js`, data `plugins/modes/data/league-combat-masteries.json`

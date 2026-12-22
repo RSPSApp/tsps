@@ -32,7 +32,7 @@ const HOME_TELEPORT_LANDED = "magic:home-teleport-landed";
 
 /**
  * The league scrolls (Read): picker bit (CS2 7758), unlock varbit, read animation, and the Wiki's
- * texts (Twisted/Trailblazer/Shattered teleport scroll pages).
+ * texts (Twisted/Trailblazer/Shattered teleport scroll pages; the Echo scroll reuses them).
  */
 const SCROLLS = [
   { item: "TWISTED_TELEPORT_SCROLL", bit: 4, varbit: 10112, animation: 8535,
@@ -41,6 +41,8 @@ const SCROLLS = [
     incantation: "an incantation", name: "Leagues II - Trailblazer" },
   { item: "SHATTERED_TELEPORT_SCROLL", bit: 6, varbit: 13343, animation: 9247,
     incantation: "an incantation", name: "Leagues III - Shattered Relics" },
+  { item: "ECHO_HOME_TELEPORT_SCROLL", bit: 8, varbit: 17584, animation: 11886,
+    incantation: "an incantation", name: "Leagues V - Raging Echoes" },
 ];
 
 /** Destinations (Wiki): a tile, or a random tile in an area. */
@@ -219,6 +221,7 @@ module.exports = {
     api.onItemAction("Twisted teleport scroll", { Read: readScroll });
     api.onItemAction("Trailblazer teleport scroll", { Read: readScroll });
     api.onItemAction("Shattered teleport scroll", { Read: readScroll });
+    api.onItemAction("Echo home teleport scroll", { Read: readScroll });
     api.onPlayerLogin(sendLastHomeTeleport);
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
   },

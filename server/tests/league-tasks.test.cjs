@@ -364,8 +364,13 @@ test("Raging Echoes prints the points line after the task line; other leagues do
   const echo = character("echopoints");
   worldLeague = 4;
   kill(echo, "Goblin");
+  emit("league:complete-task", { player: echo, id: "achieve-your-first-level-up" });
   const messages = echo.sent.messages;
-  assert.match(messages.at(-2), /^Congratulations, you've completed an easy task: /);
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(messages.filter((text) => /^Congratulations, you've completed/.test(text)).length, 2);
+  assert.equal(messages.filter((text) => /League Points/.test(text)).length, 1, "one line for the tick's tasks");
+  assert.match(messages.at(-2), /^Congratulations, you've completed an? \w+ task: /);
   assert.match(messages.at(-1), /^You have earned <col=(\w+)>(\d+)<\/col> League Points\. You now have <col=\1>\2<\/col> League Points in total\.$/);
   const reloaded = character("reloadedpoints");
   kill(reloaded, "Goblin");

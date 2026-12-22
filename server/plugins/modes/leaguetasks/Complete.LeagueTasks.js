@@ -12,6 +12,8 @@ const Common = require("./Common.LeagueTasks");
 const BITS_PER_VARP = 32;
 /** Player -> the completion varp values last sent, by varp position. */
 const lastSent = new WeakMap();
+/** Player -> the points of the tasks completed this tick, not yet announced. */
+const unannounced = new WeakMap();
 /** The completion varps in position order (set once at attach). */
 let VARPS = [];
 
@@ -73,6 +75,23 @@ function areaLocked(player, task) {
   return query.areas.includes(region) && !query.unlocked.includes(region);
 }
 
+/** One points line for all the tasks of a tick, a tick after them (rsprox 227/00075 tick 17131). */
+function announcePoints(player, type, points) {
+  const sum = unannounced.get(player);
+  unannounced.set(player, (sum ?? 0) + points);
+  if (sum !== undefined) return;
+  const { Task, TaskManager } = Common.api.core;
+  TaskManager.submit(new (class extends Task {
+    execute() {
+      this.stop();
+      const total = { player, points: 0 };
+      Common.api.emitCustomEvent("league:points", total);
+      player.sendMessage(Common.message("pointsEarned", { colour: Common.colourOf(type), points: unannounced.get(player), total: total.points }));
+      unannounced.delete(player);
+    }
+  })(1));
+}
+
 /**
  * Completes a task of the character's league once; false when it isn't one, isn't in the league or
  * is done, or its area is locked. `type` is the league a caller already looked up, else it is asked for here.
@@ -94,11 +113,7 @@ function complete(player, id, type = Common.leagueOf(player), gift = false) {
   player.sendMessage(Common.message("completed", {
     article: /^[aeiou]/.test(tier) ? "an" : "a", tier, colour: Common.colourOf(type), name: task.name,
   }));
-  if (Common.data.messages.pointsEarned.leagues.includes(type)) {
-    const total = { player, points: 0 };
-    Common.api.emitCustomEvent("league:points", total);
-    player.sendMessage(Common.message("pointsEarned", { colour: Common.colourOf(type), points: task.points, total: total.points }));
-  }
+  if (Common.data.messages.pointsEarned.leagues.includes(type)) announcePoints(player, type, task.points);
   // After the captured line: what a task's completion gives beyond its points (Demonic Pacts' pact point).
   Common.api.emitCustomEvent("league:task-completed", { player, league: type, id: task.id, pactTask: task.pactTask === true });
   return true;

@@ -160,6 +160,7 @@ test('Greater Demons, Hellhounds (including POH 135 with zero duplicate death), 
     [427, 875, 873, 874],
     [429, 875, 873, 874],
     [430, 875, 873, 874],
+    [3982, 3748, 3746, 3747], // Melzar’s Maze lesser demon
   ];
   for (const [npcId, hit, attack, death] of cases) {
     const f = fighter(t, npcId);

@@ -2,7 +2,8 @@
 //
 // Mistag's "Can I sell you some ore?" (Transcript:Mistag): every plugin loaded, a real Player and inventory, Mistag's
 // own spawn and native npc_option / dialogue_continue packets. Wiki (Mistag): iron ore 13.6 and silver ore 60 coins
-// (80% of their value), no noted ore, coins to the ground without room.
+// (80% of their value), no noted ore, coins to the ground without room. Recorded (rsprox_transcripts/232/03182.txt
+// t5937-5941): one iron ore is offered 13 coins, and Okay pays 13.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { test, before, after } = require('node:test');
@@ -105,6 +106,18 @@ test('only noted ore: he does not buy it', async (t) => {
   assert.ok(f.said.includes(NO_ORE), JSON.stringify(f.said));
   assert.equal(offer, null);
   assert.equal(f.amount(ids.notedIron), 10);
+});
+
+// rsprox_transcripts/232/03182.txt t5937-5941: one iron ore, "I will give you 13 gold pieces...", Okay, coins +13.
+test('one iron ore: offered and paid 13 coins, as recorded', async (t) => {
+  const f = harness(t);
+  f.give(ids.iron, 1);
+  const { offer } = await askToSell(f);
+  assert.equal(offer, 'I will give you 13 gold pieces for the ore you are carrying.');
+  await f.choose('Okay');
+  await f.menu();
+  assert.equal(f.amount(ids.iron), 0);
+  assert.equal(f.amount(ids.coins), 13);
 });
 
 test('iron and silver: the offer is each ore priced and rounded down, and Okay sells it all', async (t) => {

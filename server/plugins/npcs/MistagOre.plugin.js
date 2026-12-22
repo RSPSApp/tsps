@@ -9,10 +9,12 @@
  * some, where he offers "[X] gold pieces for the ore you are carrying." with Okay / No. Okay sells every unnoted iron
  * and silver ore carried.
  *
- * No recording shows the offer, so [X] follows the shops' rule for a price that is a share of an item's value: each
- * item's price is rounded down (ShopManager's sell prices, Math.floor(value * rate / 1000)), so iron ore (value 17)
- * fetches 13 coins each and silver ore (value 75) 60. Ore is taken and paid for when Okay is picked, counted again
- * then, so ore dropped meanwhile is not paid for.
+ * Recorded (rsprox_transcripts/232/03182.txt t5937-5941): one iron ore gets "I will give you 13 gold pieces for the
+ * ore you are carrying.", and Okay takes the ore and adds 13 coins, so the Wiki's 13.6 is cut down. No recording
+ * offers more than one ore, so a mixed or larger load keeps the shops' rule for a share of an item's value, each
+ * item's price rounded down (ShopManager's sell prices, Math.floor(value * rate / 1000)): iron ore (value 17) 13
+ * coins each, silver ore (value 75) 60. Ore is taken and paid for when Okay is picked, counted again then, so ore
+ * dropped meanwhile is not paid for.
  */
 const MISTAG_IDS = new Set([5324, 5328, 7297, 7298, 7299]);
 const NO_ORE = "qr1vGu";

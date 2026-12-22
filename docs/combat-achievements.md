@@ -21,7 +21,11 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Tombs of Amascut | all 51 tasks wired, failure lines as captured where a capture has them (`CombatAchievements.TombsOfAmascut.js`). Seen failing in play: Perfect Crondis, Zebak, Het, Scabaras, Ba-Ba and Akkha, Chompington, All Praise Zebak. No completion was checked in play; the unit tests cover the modes, the composites and the speed tasks |
 | Theatre of Blood | all 50, Entry and Hard included: counts per mode (`EM:`/`HM:` monsters), the speed tasks, Back in My Day, Morytania Only, Perfect Theatre and Pack Like a Yak from the raid's end; each room's own from that room. Rooms call `raid.failTask` / `raid.completeTask`; failures say "You have failed Task: reason", as captured. See [theatre-of-blood.md](theatre-of-blood.md) |
 | Doom of Mokhaiotl | all 15: depth (3, 8, 16), Doom Crawler, Doom Chaser, Doom Racer, Exposed Doom, Mokhaiotl Drift, Mopping up, and what a run through delves 1–8 kept to: Grub Patrol, Perfect Doom, The Praying Mantis, Duel of Mokhaiotl, Darkness Is Your Ally?, Mine's Better; count = delves completed. Rules and readings: [doom-of-mokhaiotl.md](doom-of-mokhaiotl.md#combat-achievements) |
-| Fortis Colosseum | count, speed (total of every wave), One-off, Reinforcements |
+| Fortis Colosseum | count, speed (total of every wave), One-off, Reinforcements, Furball, Denied, I was here first!, Showboating |
+| Phantom Muspah | Can't Escape, Walk Straight Pray True, Space is Tight, Phantom Muspah Manipulator, Essence Farmer, Versatile Drainer, More than just a ranged weapon. See [phantom-muspah.md](phantom-muspah.md) |
+| Hespori | Hesporisn't, Weed Whacker, Plant-Based Diet |
+| Zalcano | Perfect Zalcano, Team Player, The Spurned Hero |
+| Vardorvis | count, speed (off a slayer task), Vardorvis Sleeper, Perfect Vardorvis, Axe Enthusiast, Budget Cutter. See [vardorvis.md](vardorvis.md) |
 | Barrows | chest count, Pray for Success, Faithless Crypt Run, Can't Touch Me |
 | Obor, Bryophyta | chest counts, Fighting as Intended (I and II) on a free-to-play world |
 | The Nightmare | counts, Sleep Tight, the Solo and 5-Scale speed tasks (the team she woke to), Perfect Nightmare, A Long Trip, Terrible Parent, Explosion! |

@@ -5076,10 +5076,25 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return { script: SCRIPT_COUNCIL_PORTRAITS, rows: names.map((name) => `Recipe for Disaster - ${name}`) };
   }
 
+  /** Between the hand-in and the feast (rsprox 241/911429 tick 249). */
+  function feastJournal() {
+    return Object.assign([
+      "<str>I spoke to the Cook in Lumbridge, who asked for my help again",
+      "<str>in preparing a feast for some very important visitors to the",
+      "<str>castle.",
+      "<str>He needed a 'Dirty Blast', a greenman's ale, a rotten tomato",
+      "<str>and an eye of newt for the feast.",
+      "<str>I brought all of the ingredients to him and he rewarded me with",
+      "<str>some cooking experience!",
+      "@qj_normal@I should go into the @qj_highlight@Dining Room@qj_normal@ next to the kitchen and see",
+      "@qj_normal@what this @qj_highlight@Feast@qj_normal@ he was telling me about is like!",
+    ], { wrapped: true });
+  }
+
   function councilJournal(player) {
     if (flags(player) === ALL_RESCUES && canBeginFinale(player)) return portalJournal();
+    if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && !quest.isComplete(player)) return feastJournal();
     const guidance = finaleJournal(player);
-    if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && !quest.isComplete(player)) return guidance;
     // Ours, once every guest is freed but the finale can't begin yet; until then the journal is live's
     // portraits (councilSelector). Use the same completion as each child and the remaining count.
     const members = [...journalStages.keys()].map((name) => {

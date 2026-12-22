@@ -24472,6 +24472,7 @@ function rfdJournalFixture({ stage = 4, flags = 0, attributes = {}, inventory = 
     sendVarbit: (id, value) => varbits.set(id, value),
     sendInterfaceFlagsRange: (...flags) => flagged.push(flags),
     sendSubInterface: (uid, group) => interfaces.push(group),
+    isChatboxHeld: () => false,
   }, { get: (target, key) => target[key] ?? (() => sender) });
   const player = {
     getAttribute: key => attrs.get(key),
@@ -24735,7 +24736,14 @@ test('RFD parent journal is text before the feast is over and once every guest i
     return result.text;
   };
   assert.match(text({ stage: 1 }), /preparing a banquet/);
-  assert.match(text({ attributes: { 'recipe-for-disaster:feast-pending': true } }), /enter the dining room/);
+  // rsprox 241/911429 tick 249, between the hand-in and the feast.
+  const pending = rfdJournalFixture({ attributes: { 'recipe-for-disaster:feast-pending': true } }).open('Recipe for Disaster');
+  assert.equal(pending.lines.length, 9);
+  assert.equal(pending.lines[3], "<str>He needed a 'Dirty Blast', a greenman's ale, a rotten tomato");
+  assert.deepEqual(pending.lines.slice(7), [
+    '<col=000080>@qj_normal@I should go into the @qj_highlight@Dining Room@qj_normal@ next to the kitchen and see',
+    '<col=000080>@qj_normal@what this @qj_highlight@Feast@qj_normal@ he was telling me about is like!',
+  ]);
   // RFD-Finish ticks 63 and 354: once the finale can begin the parent journal is live's own story.
   assert.match(text({ flags: 255 }), /into the portal and put an end to his schemes once and for all!/);
   // Ours: all freed, the finale's requirements unmet.

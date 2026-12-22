@@ -2342,6 +2342,41 @@ test("RFD council portraits over real packets: only an open one answers, and eve
   assert.match(title, /Online staff/, 'and its lines answer no portrait click');
 });
 
+test("RFD quest list row: the journal replaces an open chat or scroll, and waits for a held box", async t => {
+  const f = rfdFeastFixture(t), { player } = f, sender = player.getPacketSender();
+  const row = async (slot = 106, buttonNum = 2) => {
+    await f.connection.dispatch([{ type: 'widget_action', widgetId: (399 << 16) | 7, groupId: 399, childId: 7, slot, buttonNum }]);
+    f.connection.processTurnPackets(); f.tick();
+  };
+  // A talk with the Cook (rsprox 243/930086 ticks 115 and 738).
+  await rfdCookTalk(f);
+  assert.ok(sender.getChatboxGroupId() >= 0, 'the talk is open');
+  await row();
+  assert.equal(sender.getChatboxGroupId(), -1, 'the talk closes');
+  assert.equal(sender.isSubInterfaceOpen(119), true);
+  assert.equal(player.getDialogueManager().getCurrent(), undefined);
+  // View info does the same.
+  await rfdCookTalk(f);
+  await row(106, 1);
+  assert.equal(sender.getChatboxGroupId(), -1);
+  assert.equal(sender.isSubInterfaceOpen(782), true);
+  // A held scene box keeps the click out (rsprox 241/1001440 ticks 879-882).
+  player.closeInterruptibleInterfaces();
+  sender.sendChatboxInterface(193);
+  sender.sendInterfaceFlagsRange(193 << 16, -1, -1, 0);
+  await row();
+  assert.equal(sender.getChatboxGroupId(), 193, 'the box stays');
+  assert.equal(sender.isSubInterfaceOpen(119), false, 'and no journal opens');
+  player.closeInterruptibleInterfaces();
+  // The hand-in scroll: it closes, and the Cook's line plays beside the journal (241/911429 tick 249).
+  await rfdHandover(f, { closeScroll: false });
+  assert.equal(player.getInterfaceId(), 153);
+  await row();
+  assert.notEqual(player.getInterfaceId(), 153, 'the scroll closes');
+  assert.equal(sender.isSubInterfaceOpen(119), true);
+  assert.match(player.getDialogueManager().getCurrent()?.getText?.() ?? '', /^You absolutely MUST go through into the dining room/);
+});
+
 test("RFD start: the Cook goes on after \"Angry! It makes me angry!\" and still asks for help", async t => {
   const f = rfdFeastFixture(t), { player } = f;
   f.quest.setStage(player, 0);

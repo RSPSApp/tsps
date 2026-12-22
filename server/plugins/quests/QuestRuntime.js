@@ -262,6 +262,10 @@ function questListAction({ player, slot, opId, action }) {
     if (name) player.getPacketSender().sendInterfaceScript(3300, ["Search", "", "", "", name + (op === 5 ? "/Quick guide" : "")]);
     return;
   }
+  // A journal or overview takes the place of whatever is open: a chat, a scroll, a book, the bank. While a scene
+  // holds its chat box the click does nothing (server/docs/dialogue-click-close.md, "Quest list rows").
+  if (player.getPacketSender().isChatboxHeld?.()) return;
+  player.closeInterruptibleInterfaces?.();
   const quest = nativeQuestIndex(quests, coreApi?.CacheDefinitions).get(slot);
   let start = START_TEXT[row.displayname?.[0]];
   if (op === 1 && !start && quest) {

@@ -101,6 +101,11 @@ in `<col=800000>` and then back to `<col=000080>`. Finished steps are `<str>`, a
 completion line is `<col=ff0000>QUEST COMPLETE!`. The runtime adds the navy to each line, so
 quest journals write plain text with `<col=800000>...</col>` highlights.
 
+## What a row click closes
+
+The journal takes the place of an open chat, scroll, book or bank, and a row does nothing while a scene
+holds its chat box: [dialogue-click-close.md](../server/docs/dialogue-click-close.md#quest-list-rows).
+
 ## A journal that asks which part to read
 
 Recipe for Disaster's own row shows the council's eight portraits while any guest is still frozen

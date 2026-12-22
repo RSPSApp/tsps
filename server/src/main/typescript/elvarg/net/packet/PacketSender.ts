@@ -1020,6 +1020,11 @@ export class PacketSender {
     return uid >>> 16 === this.chatboxGroupId && this.chatboxPauseOff.has(uid);
   }
 
+  /** A scene is holding its chatbox open: a component of it was sent with its continue turned off. */
+  public isChatboxHeld(): boolean {
+    return this.chatboxGroupId >= 0 && this.chatboxPauseOff.size > 0;
+  }
+
   public hasInterruptibleInterface(): boolean {
     return this.hasModalInterface();
   }

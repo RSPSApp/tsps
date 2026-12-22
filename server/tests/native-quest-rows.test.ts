@@ -53,7 +53,7 @@ test("native row ops use canonical journals, metadata map/wiki actions and the l
     const goblin = Q.registerQuest(api, {key: "goblin_count", name: "Goblin Diplomacy", varpId: 144, completionValue: 7, buildJournal: () => []});
     const strings: any[] = [], scripts: any[] = [], flags: any[] = [], varbits = new Map<number, number>(), messages: string[] = [];
     const varps = new Map<number, number>([[144, 6]]); // Captured native completion can precede the gameplay reward.
-    const sender: any = new Proxy({
+    const sender: any = new Proxy({ isChatboxHeld: () => false,
         sendString: (text: string, uid: number) => strings.push([text, uid]),
         sendInterfaceScript: (...args: any[]) => scripts.push(args),
         sendInterfaceFlagsRange: (...args: any[]) => flags.push(args),
@@ -111,7 +111,7 @@ test("journal callbacks retain their quest argument and receive the selected nat
             return [`Row ${context?.row?.id?.[0] ?? "default"}`];
         },
     });
-    const sender: any = new Proxy({
+    const sender: any = new Proxy({ isChatboxHeld: () => false,
         sendString: (text: string, uid: number) => strings.push([text, uid]),
         sendConfig: (id: number, value: number) => configs.set(id, value),
     }, { get: (target, key) => target[key] ?? (() => sender) });

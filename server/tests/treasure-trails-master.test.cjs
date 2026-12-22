@@ -199,9 +199,22 @@ function solution(box) {
   return null;
 }
 
-test("a light box is always solvable, its switches toggle their own lights, and lighting them all gives the next clue", () => {
-  let seed = 7;
-  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const seeded = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+
+/** Opens the light box in `slot` for the first time, dealt from the first seed whose box is `wanted`. */
+function openDealt(t, f, slot, wanted) {
+  let seed = 1;
+  while (!wanted(Light.newBox(seeded(seed)))) seed++;
+  const { masks, unlit } = Light.newBox(seeded(seed));
+  const dealt = t.mock.method(Math, "random", seeded(seed));
+  f.actions.get("Light box").Open(f.event(slot));
+  dealt.mock.restore();
+  const state = f.items[slot].getMetaValue(Runtime.metaKey(MASTER));
+  assert.deepEqual({ masks: state.masks, unlit: state.unlit }, { masks, unlit }, "the wanted box");
+}
+
+test("a light box is always solvable, its switches toggle their own lights, and lighting them all gives the next clue", t => {
+  const random = seeded(7);
   for (let i = 0; i < 200; i++) {
     const box = Light.newBox(random);
     assert.equal(new Set(box.masks).size, Light.SWITCHES);
@@ -214,7 +227,8 @@ test("a light box is always solvable, its switches toggle their own lights, and 
   const slot = handOver(f, step, () => 0.1);
   assert.equal(f.items[slot].getId(), step.light.itemId);
   f.sent.length = 0;
-  f.actions.get("Light box").Open(f.event(slot));
+  // A box the first switch solves would take no second press: the next test.
+  openDealt(t, f, slot, box => solution(box).length > 2);
   const varp = C.getVarpId("trail_lights");
   const meta = () => f.items[slot].getMetaValue(Runtime.metaKey(MASTER));
   assert.ok(f.sent.some(([name, id, value]) => name === "sendConfig" && id === varp && value === meta().unlit && value !== 0));
@@ -230,6 +244,22 @@ test("a light box is always solvable, its switches toggle their own lights, and 
   for (const i of solution(meta())) Light.click({ player: f.player, buttonId: buttons[i] });
   assert.equal(meta().solved, true);
   assert.ok(f.sent.some(([name, id, value]) => name === "sendConfig" && id === varp && value === 0));
+  f.talk(step.npcIds[0]); f.finish();
+  assert.equal(f.state().completed, 2);
+});
+
+test("a light box that one press lights is solved by it, and takes no more presses", t => {
+  const f = fixture();
+  const step = ofKind("anagram")[1];
+  f.place(step);
+  const slot = handOver(f, step, () => 0.1);
+  openDealt(t, f, slot, box => box.unlit === box.masks[0]);
+  const meta = () => f.items[slot].getMetaValue(Runtime.metaKey(MASTER));
+  const button = C.getComponentId("light_puzzle:button1");
+  Light.click({ player: f.player, buttonId: button });
+  assert.deepEqual([meta().unlit, meta().solved], [0, true]);
+  Light.click({ player: f.player, buttonId: button });
+  assert.deepEqual([meta().unlit, meta().solved], [0, true], "still solved");
   f.talk(step.npcIds[0]); f.finish();
   assert.equal(f.state().completed, 2);
 });

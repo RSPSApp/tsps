@@ -118,18 +118,29 @@ test("Am I worthy? on a free world refuses and shows the membership prompt, neve
   assert.equal(f.player.getPacketSender().getChatboxGroupId(), MEMBERS_NOTICE, "the prompt stays open");
 });
 
-test("How can I gain access? on a free world ends the same way instead of offering the quest", async (t) => {
-  const f = fixture(t);
-  const opened = openedInterfaces(f);
-  await talk(f);
-  await choose(f, "How can I gain access to the guild?");
-  const lines = await readLines(f);
-  assert.ok(lines.includes("So what myth would you like me to investigate?"), JSON.stringify(lines));
-  assert.ok(lines.includes(REFUSAL), JSON.stringify(lines));
-  assert.deepEqual(options(f), [], "no Dragon Slayer II start menu");
-  assert.ok(opened.includes(MEMBERS_NOTICE), JSON.stringify(opened));
-  assert.equal(f.player.getPacketSender().getChatboxGroupId(), MEMBERS_NOTICE, "the prompt stays open");
-});
+for (const answer of ["Yes.", "No."]) {
+  test(`How can I gain access? keeps the pitch and checks membership only on acceptance (${answer})`, async (t) => {
+    const f = fixture(t);
+    const opened = openedInterfaces(f);
+    await talk(f);
+    await choose(f, "How can I gain access to the guild?");
+    const lines = await readLines(f);
+    assert.ok(lines.some((line) => line?.startsWith("For as long as history remembers")), JSON.stringify(lines));
+    assert.ok(!lines.includes(REFUSAL));
+    assert.deepEqual(options(f), ["Yes.", "No."]);
+    assert.ok(!opened.includes(MEMBERS_NOTICE));
+    await choose(f, answer);
+    const ending = await readLines(f);
+    assert.equal(opened.includes(MEMBERS_NOTICE), answer === "Yes.");
+    if (answer === "Yes.") {
+      assert.equal(f.player.getPacketSender().getChatboxGroupId(), MEMBERS_NOTICE);
+      assert.deepEqual(ending, []);
+    } else {
+      assert.ok(ending.includes("As you wish. If you change your mind, you know where we are."));
+    }
+    assert.equal(f.player.getAttribute("quest.dragon_slayer_ii.stage") ?? 0, 0);
+  });
+}
 
 function loadProgress(f, stage, attributes = {}) {
   const save = PlayerSave.fromPlayer(f.player);

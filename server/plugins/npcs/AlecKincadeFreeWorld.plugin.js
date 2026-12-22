@@ -6,15 +6,14 @@
  * Transcript:Alec Kincade: on a free-to-play world, before Dragon Slayer II, "Am I worthy?" is answered
  * "I'm afraid not. Perhaps that will change one day." and a prompt to sign up for membership appears.
  * The generated transcript predates that branch, so this plugin plays it in place of the quest pitch,
- * also where "How can I gain access to the guild?" continues into that pitch. The prompt's text is
- * live's free-world members prompt (rsprox 235/03437 t40). Members worlds keep DragonSlayerII.Quest.js.
+ * while "How can I gain access to the guild?" keeps the pitch and checks membership on acceptance.
+ * The prompt text comes from rsprox 235/03437 t40. Members worlds keep DragonSlayerII.Quest.js.
  */
 const { stageAttribute } = require("../quests/QuestRuntime");
 const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../quests/Progress.DragonSlayerII");
 const STAGE_ATTRIBUTE = stageAttribute(QUEST_KEY);
 const ALEC_KINCADE = 7950;
 const NOT_STARTED = "If the player has not started Dragon Slayer II:";
-const CONTINUES_INTO_PITCH = /^Continues above from "For as long as history remembers"$/;
 const REFUSAL = "I'm afraid not. Perhaps that will change one day.";
 const MEMBERS_PROMPT = "membership_benefits_prompt_hop";
 const PROMPT_PRIMARY = "You must be on a members' world to do that.";
@@ -22,25 +21,25 @@ const PROMPT_SECONDARY = "You can use the world switcher to change to a members'
 
 let core;
 
-const refusal = () => [{ npc: REFUSAL }, { type: "end", reason: "members" }];
-
-/** The option's steps with the quest pitch (and any jump into it) replaced by the free-world refusal. */
-function withoutPitch(steps) {
-  if (!Array.isArray(steps)) return steps;
-  return steps.flatMap((step) => {
-    if (step?.type === "condition" && step.text === NOT_STARTED) return [{ ...step, steps: refusal() }];
-    if (step?.type === "action" && CONTINUES_INTO_PITCH.test(String(step.text ?? "").trim())) return refusal();
-    return [step];
-  });
-}
-
+// The access option's "Continues above" action points inside the original not-started
+// branch. Resolve it before replacing that branch for "Am I worthy?".
 function freeWorldMenu(menu) {
   if (menu.npcId !== ALEC_KINCADE) return;
-  menu.options = menu.options.map((option) => {
-    const steps = withoutPitch(option?.steps);
-    return steps === option?.steps || steps.every((step, index) => step === option.steps[index])
-      ? option : { ...option, steps };
-  });
+  const branch = menu.options.flatMap((option) => option.steps ?? [])
+    .find((step) => step.type === "condition" && step.text === NOT_STARTED);
+  if (!branch) return;
+  menu.options = menu.options.map((option) => ({
+    ...option,
+    steps: option.steps?.flatMap((step) => {
+      if (step === branch) return [{ ...branch, steps: [{ npc: REFUSAL }, { type: "end", reason: "members" }] }];
+      const jump = step.type === "action" && /^Continues above from "(.+)"$/.exec(step.text);
+      if (jump) {
+        const start = branch.steps.findIndex((line) => line.npc?.startsWith(jump[1]));
+        if (start >= 0) return branch.steps.slice(start);
+      }
+      return [step];
+    }),
+  }));
 }
 
 function answerCondition({ player, npcId, text }) {
@@ -74,6 +73,12 @@ function showMembersPrompt(player) {
   sender.sendString(PROMPT_SECONDARY, CacheDefinitions.getComponentId(`${MEMBERS_PROMPT}:text_secondary`));
 }
 
+function acceptQuest(event) {
+  if (event.npcId !== ALEC_KINCADE || event.hook !== "quest:dragon-slayer-ii:start") return;
+  event.end = true;
+  showMembersPrompt(event.player);
+}
+
 function membersEnd(event) {
   if (event.npcId !== ALEC_KINCADE || event.step?.type !== "end" || event.step.reason !== "members") return;
   showMembersPrompt(event.player);
@@ -81,7 +86,7 @@ function membersEnd(event) {
 
 module.exports = {
   name: "AlecKincadeFreeWorld",
-  description: "On a free-to-play world Alec Kincade turns players away from the members-only Dragon Slayer II with live's membership prompt instead of offering a quest start that cannot run.",
+  description: "On free worlds Alec Kincade recognises saved Dragon Slayer II progress and shows the membership prompt if a player tries to start the quest.",
   register(api) {
     // Members worlds: DragonSlayerII.Quest.js owns Alec's quest start.
     if (api.core.WorldDefinition.isMembersWorld()) return;
@@ -93,5 +98,6 @@ module.exports = {
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:menu", freeWorldMenu);
     api.onCustomEvent("npc-dialogue:action", membersEnd);
+    api.onCustomEvent("npc-dialogue:hook", acceptQuest);
   },
 };

@@ -3,8 +3,9 @@
  * session. Each cycle starts `firstDelay` ticks after the session (then every `interval`
  * ticks, or `interval(player)` read as each cycle opens): `begin(player)` runs the cycle's
  * opening (a message, the animation), and
- * `step(player)` makes the item `finishDelay` ticks later. Either returning false ends the
- * session, as do `remaining` running out and the player moving, dying or logging out.
+ * `step(player)` makes the item `finishDelay` ticks later, or on the cycle's last tick if that comes
+ * first. Either returning false ends the session, as do `remaining` running out and the player
+ * moving, dying or logging out.
  */
 const Core = require("./Core.Smithing");
 const { pauseForLevelUp, actionInterval } = require("../SkillActions");
@@ -78,7 +79,8 @@ function advance(player, session) {
     const pace = typeof session.interval === "function" ? session.interval(player) : session.interval;
     session.nextCycle = tick + actionInterval(Core.api, player, session.skill ?? Core.Skill.SMITHING, session.type, pace);
     if (session.begin && !session.begin(player)) return false;
-    session.finishAt = tick + session.finishDelay;
+    // A shortened cycle finishes before the next one opens, as a full one does.
+    session.finishAt = tick + Math.min(session.finishDelay, session.nextCycle - tick - 1);
   }
   if (session.finishAt == null || tick < session.finishAt) return true;
   session.finishAt = null;

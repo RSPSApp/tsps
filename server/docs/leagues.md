@@ -3389,3 +3389,6 @@ baseline hash and preserved league types. This does not regenerate Trailblazer 2
 `generate-league2-tasks.mjs` still needs the offline Wiki database. The 7474 regeneration uses
 main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
 `a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.
+
+Raging Echoes reaches the Ancient Guthixian Temple and its tormented demons without While Guthix Sleeps: a sapphire
+lantern on the Chasm's light creature, or the Guthixian temple teleport (Wiki, Raging Echoes League).

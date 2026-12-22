@@ -1138,7 +1138,8 @@ function collect(player, action, slot = viewing.get(player), forceNotes = false,
   const taken = collectedParts(offer);
   const all = payout(offer);
   const wanted = all.map((paid, index) => ({ paid, index }))
-    .filter(({ index }) => !taken.includes(index) && (part === null || index === part));
+    // Only two slots are drawn: the coins left over beside a refund in platinum tokens come with the second.
+    .filter(({ index }) => !taken.includes(index) && (part === null || Math.min(index, 1) === part));
   if (!wanted.length) return;
   // A bank collection must obey the same account restrictions as bank access.
   if (action === 3 && pluginApi.emitCanBank(player, "grand-exchange-collect") === false) return false;
@@ -1398,8 +1399,9 @@ function handleCollectionButton({ player, buttonId, slot, action }) {
   const child = buttonId & 0xffff;
   if ((child === 3 || child === 4) && action === 1) {
     collectAll(player, child === 4 ? 2 : 1);
-  } else if (child >= 5 && child <= 12 && slot === 3 && action >= 1 && action <= 3) {
-    collect(player, action, child - 5);
+  } else if (child >= 5 && child <= 12 && (slot === 3 || slot === 4) && action >= 1 && action <= 3) {
+    // Scripts 791/792 give the offer's two collection slots their own options at 3 and 4; each click takes only its own, as on 465:24.
+    collect(player, action, child - 5, false, slot - 3);
   }
   return true;
 }

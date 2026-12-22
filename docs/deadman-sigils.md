@@ -2,7 +2,9 @@
 
 The combat sigils from Deadman: Armageddon, for the permanent Deadman mode only. Everything here is behind `DeadmanMode:enabled` (off by default); on any other world no sigil hook, drop, shop entry or option is registered and the items behave as the ordinary cache items. Wiki and recordings win over this document wherever they disagree. Values marked **(ours)** are not from the Wiki or a recording: they are our own design and can change.
 
-Status: attuning, unlocking, unattuning, death handling and the drops are in the Sigils plugin; the skull and Skull Store are in `DeadmanMode` (`deadman/Skull.DeadmanMode.js`); the effects are a separate slice and are listed here as the design. The prices in the tables below are the drop weights (SIGILS.md's Armageddon coin values), not the Skull Store's.
+Status: attuning, unlocking, unattuning, death handling and the drops are in the Sigils plugin; the skull and Skull Store are in `DeadmanMode` (`deadman/Skull.DeadmanMode.js`); the passive effects are under "Built effects". The prices in the tables below are the drop weights (SIGILS.md's Armageddon coin values), not the Skull Store's.
+
+The Wiki has the skull, the store and Skull Points only in the seasonal Deadman: Annihilation; having them on the permanent world is **(ours)**, as the sigils there are. A duplicate from this server's monster drops sells for its full store price, so drops are a further source of points (ours).
 
 ## How they work
 
@@ -65,7 +67,7 @@ combat achievement tasks (easy 10 to grandmaster 75). Boss kills and Breach dama
 
 A duplicate sigil (one the player has attuned, or a second copy held) sells back **at its purchase price** when it is used on the Deadman's
 skull or sold on the Skull Store's side panel (Wiki: "Duplicate sigils can be sold back to the skull shop by using them on the deadman's skull").
-The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. The coin Sigil Shop and the coin cash-out of earlier drafts are removed.
+The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. Not built: the choice that would send it (no player gets one yet), reclaiming a lost skull from the Emblem Trader, the skull's Unlocks, Swap and Breach Check options, the archaic emblem exchange, and points for a casket that turns into the Mimic. Caskets pay for the first 100 of a tier. The coin Sigil Shop and the coin cash-out of earlier drafts are removed.
 
 ## The sigils
 

@@ -101,3 +101,10 @@ test("a combat achievement pays by tier", (t) => {
   PluginManager.emitCustomEvent("combat-achievements:completed", { player, silent: false, task: { id: 2, name: "y", tier: 6 } });
   assert.equal(balance(), 25 + 75);
 });
+
+test("caskets stop paying after 100 of a tier", (t) => {
+  const { player, balance } = actor(t);
+  const casket = () => PluginManager.emitCustomEvent("treasure-trails:casket-opened", { player, tier: "master" });
+  for (let i = 0; i < 150; i++) casket();
+  assert.equal(balance(), 5720);
+});

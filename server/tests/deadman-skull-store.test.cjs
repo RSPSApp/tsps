@@ -129,11 +129,14 @@ test("a duplicate used on the skull sells back at its price; a single copy, an a
   // The free starting sigil never sells back.
   const starter = sigil("the Ruthless Ranger");
   PluginManager.emitCustomEvent("deadman:grant-starter-sigil", { player: f.player, itemId: starter.unattuned });
-  f.player.getBank(0).add(new core.Item(starter.attuned, 1), false);
   f.useOnSkull(starter.unattuned);
   assert.equal(inv.getAmount(starter.unattuned), 1);
   assert.match(f.messages.at(-1), /free starting sigil/);
   assert.equal(f.balance(), 200);
+  // Once attuned, that is the free copy: a bought duplicate sells.
+  f.player.getBank(0).add(new core.Item(starter.attuned, 1), false);
+  f.useOnSkull(starter.unattuned);
+  assert.equal(inv.getAmount(starter.unattuned), 0);
 });
 
 test("the Skull Store's side panel sells a duplicate back and buys nothing else", async (t) => {
@@ -156,4 +159,18 @@ test("the Skull Store's side panel sells a duplicate back and buys nothing else"
 test("the coin Sigil Shop and the coin cash-out are gone", () => {
   assert.equal(require("../data/definitions/custom-shops.json").some((shop) => shop.name === "Sigil Shop"), false);
   assert.equal("cashOutCoins" in DATA, false);
+});
+
+test("a sigil the Sigils plugin does not know is refused, and the skull stays out of the bank", async (t) => {
+  const f = shopper(t, 30000);
+  f.shop();
+  const C = core.CacheDefinitions;
+  const stocks = C.getDbRow(C.getDbRowId("deadman_skull_shop")).column(C.getDbColumn(C.getDbTableId("omnishop_shop_data"), "omnishop_shop_stock"));
+  const column = C.getDbColumn(C.getDbTableId("omnishop_stock_data"), "omnishop_stock_obj");
+  const unknown = stocks.map((id) => Number(C.getDbRow(Number(id)).column(column)[0]))
+    .find((obj) => /^Sigil of /.test(C.getItem(obj).name) && !DATA.sigils.some((entry) => entry.unattuned === obj) && !/Ruinous/.test(C.getItem(obj).name));
+  await f.buy(unknown);
+  assert.equal(f.player.getInventory().getAmount(unknown), 0);
+  assert.equal(f.balance(), 30000);
+  assert.equal(PluginManager.emitCanBankItem(f.player, new core.Item(SKULL, 1), { quiet: true }), false);
 });

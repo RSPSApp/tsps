@@ -61,7 +61,16 @@ function owns(player) {
 
 function login({ player }) {
   sync(player);
-  if (!owns(player)) player.getInventory().add(new core.Item(SKULL, 1), true);
+  if (owns(player)) return;
+  if (player.getInventory().isFull()) player.sendMessage("You need a free inventory slot for your Deadman's skull; log in again with one.");
+  else player.getInventory().add(new core.Item(SKULL, 1), true);
+}
+
+/** Wiki (Deadman's skull): it cannot be banked. */
+function refuseBanking(event) {
+  if (event.item?.getId?.() !== SKULL) return;
+  event.allow = false;
+  if (!event.quiet) event.player?.sendMessage?.("You can't bank that.");
 }
 
 function open(player) {
@@ -83,9 +92,18 @@ function currency(request) {
 }
 
 function canBuy(request) {
-  if (request.shop !== SHOP || !UNAVAILABLE.test(request.stock)) return;
+  if (request.shop !== SHOP) return;
+  // Lamps and the tome, and any sigil the Sigils plugin does not know (it could be neither used nor sold back).
+  if (!UNAVAILABLE.test(request.stock) && Sigils.lookup(objOf(request.stock))) return;
   request.cancel = true;
   request.player.sendMessage("That is not available yet.");
+}
+
+/** The item a stock row sells. */
+function objOf(stock) {
+  const { CacheDefinitions } = core;
+  const column = CacheDefinitions.getDbColumn(CacheDefinitions.getDbTableId("omnishop_stock_data"), "omnishop_stock_obj");
+  return Number(CacheDefinitions.getDbRow(CacheDefinitions.getDbRowId(stock))?.column(column)[0]);
 }
 
 /** The shop's price of a stock row (its first cost's amount). */
@@ -104,8 +122,10 @@ function sellability(player, itemId) {
     .reduce((total, item) => total + item.getAmount(), 0);
   const free = Number(player.getAttribute(FREE)?.[itemId]) || 0;
   // The free starting sigil is one of the held copies: only a copy beyond it can be sold, and it only as a duplicate.
-  if (held - free < 1) return { ok: false, why: "The free starting sigil can't be sold back." };
-  const duplicate = Sigils.attunedSigils(player, core).includes(entry.sigil) || held > 1;
+  const attuned = Sigils.attunedSigils(player, core).includes(entry.sigil);
+  // The free copy may since have been attuned: that form counts as it.
+  if (held < 1 || held + (attuned ? 1 : 0) - free < 1) return { ok: false, why: "The free starting sigil can't be sold back." };
+  const duplicate = attuned || held > 1;
   if (!duplicate) return { ok: false, why: "Only a duplicate sigil can be sold back." };
   return { ok: true };
 }
@@ -181,6 +201,9 @@ module.exports = function attachSkull(pluginApi) {
   api.persistAttribute(SPENT, 0);
   api.persistAttribute(FREE, {});
   api.onPlayerLogin(login);
+  // Leaving Tutorial Island empties the inventory: give it again.
+  api.onCustomEvent("tutorial:completed", login);
+  api.onCanBankItem(refuseBanking);
   api.onItemAction("Deadman's skull", {
     Shop: ({ player }) => { open(player); return true; },
   });

@@ -16,8 +16,10 @@ const CLUE = { beginner: 5, easy: 8, medium: 15, hard: 20, elite: 30, master: 55
 const DIARY = { easy: 15, medium: 25, hard: 40, elite: 60 };
 const COMBAT = [0, 10, 15, 25, 35, 50, 75];
 const SLOT_POINTS = 10;
+/** The Points page's maximum per tier is that of 100 caskets. */
+const PAID_CASKETS = 100;
 const LEVELS = "deadman:skull-levels";
-const CLUES = "deadman:skull-clue-tiers";
+const CLUES = "deadman:skull-clue-counts";
 
 let api;
 
@@ -40,16 +42,18 @@ function levelUp({ player, skill, oldLevel, newLevel }) {
 function casket({ player, tier }) {
   const base = CLUE[String(tier).toLowerCase()];
   if (!base) return;
-  const seen = new Set(player.getAttribute(CLUES) ?? []);
-  const first = !seen.has(tier);
-  if (first) player.setAttribute(CLUES, [...seen, tier]);
-  award(player, first ? base * 5 : base, "clue");
+  const opened = { ...(player.getAttribute(CLUES) ?? {}) };
+  const count = Number(opened[tier]) || 0;
+  if (count >= PAID_CASKETS) return;
+  opened[tier] = count + 1;
+  player.setAttribute(CLUES, opened);
+  award(player, count === 0 ? base * 5 : base, "clue");
 }
 
 module.exports = function attachPoints(pluginApi) {
   api = pluginApi;
   api.persistAttribute(LEVELS, {});
-  api.persistAttribute(CLUES, []);
+  api.persistAttribute(CLUES, {});
   api.onPlayerLevelUp(levelUp);
   api.onCustomEvent("collection-log:slot-filled", ({ player }) => player && award(player, SLOT_POINTS, "collection-log"));
   api.onCustomEvent("treasure-trails:casket-opened", ({ player, tier }) => player && casket({ player, tier }));

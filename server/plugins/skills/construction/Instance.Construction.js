@@ -841,14 +841,15 @@ class PlayerHouseInstance extends PrivateArea {
   }
 
   /**
-   * The loc a placement of saved furniture draws: the buildable's loc for the placement's hotspot
-   * variant, or -1 where it draws nothing (a hall rug's stair tile, a staircase's rug tiles).
+   * The loc a placement of saved furniture draws: the buildable's loc for its hotspot
+   * (`objectIdByHotspot`), else for the placement's hotspot variant, or -1 where it draws nothing
+   * (a hall rug's stair tile, a staircase's rug tiles).
    */
   furnitureObjectId(room, furniture, buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey)) {
     if (!buildable) return -1;
     const hotspot = Data.HOTSPOT_BY_KEY.get(furniture.hotspotKey) ?? Data.hotspotIn(room.roomKey, furniture.sourceObjectId);
     const variant = hotspot ? hotspot.objectIds.indexOf(furniture.sourceObjectId) : -1;
-    return furniture.displayObjectId ?? buildable.objectIds[variant] ?? buildable.objectIds.find((id) => id >= 0) ?? -1;
+    return furniture.displayObjectId ?? buildable.objectIdByHotspot?.[hotspot?.key] ?? buildable.objectIds[variant] ?? buildable.objectIds.find((id) => id >= 0) ?? -1;
   }
 
   /** Whether a template hotspot placement is furnished by a piece that draws no loc there. */

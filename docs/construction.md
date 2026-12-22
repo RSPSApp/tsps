@@ -25,6 +25,7 @@ covers something, this page says so.
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
 | `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
+| `GardenPlants`, `Pumpkin`, `Topiary` | Building with water, the pumpkin's candy, clipping the topiary bush |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
 | `Menu`, `Commands` | The generic option menu (script 217); `::hotspots` |
 | `Ids` | Ids by the cache's gameval names (`Ids.loc("poh_exit_portal")`); a name the cache lacks stops the plugin loading |
@@ -69,6 +70,9 @@ through `Ids`, and families by their pattern (`poh_nexus_tele_<n>`,
 named constants. The data files above still hold loc, obj and animation ids as numbers.
 
 The house save attribute is `Data.HOUSE_ATTRIBUTE`; every unit that writes it imports that.
+
+A furniture row may also say `keepsMaterials` (building doesn't use them up) or `returnsMaterials`
+(removing the piece gives them back).
 
 A furniture row may say `savesAs`: an upgrade row (a trophy display's next wood) saves as the
 furniture it makes.
@@ -341,6 +345,23 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   535 Construction only) and the spirit tree (tick 8194, 350 in each). Those players carried a saw and
   hammer; 1851 (rev 227, a Leagues world) builds the tree and ring at tick 18562 with no saw. The
   Volcanic theme isn't recorded; it follows the other two.
+- **Pumpkin:** the magical pumpkin plants a pumpkin in either big plant space of the garden and the
+  formal garden. It waters in like a garden plant with a watering can alone, sends "You take some seeds
+  from the pumpkin and plant it in the ground. It grows fast and the produce is sweet!", gives 1
+  Construction experience and no Farming, and is kept (rsprox 2856, rev 230, ticks 1404 and 2330).
+  Take-candy plays `human_pickuptable` and synth 2581 and hands over a candy a tick later: "You grab a
+  candy from the pumpkin.", or "You don't have space for any candy." (rsprox 245, rev 229, ticks
+  41-475). The colours' chances are the Wiki's (Pumpkin (Construction)); eating one is Food's.
+- **Greenman statue:** a hammer and saw put the statue in the garden's centrepiece and big plant spaces
+  or the formal garden's centrepiece, for no experience: `human_poh_build` and synth 938 (rsprox 3950,
+  rev 236, tick 9490, a centrepiece). Removing it gives the statue back (Wiki: Greenman statue
+  (Construction)). Ours: with no free slot it stays up, "You don't have enough inventory space."; and
+  removing its whole room, which no source covers, gives nothing back.
+- **A loc for each space:** the pumpkin, the Greenman statue and the Forestry beehives have a different
+  loc for each garden space (`objectIdByHotspot` in `furniture.json`): `_rot2` for the garden's first big
+  plant space, `_rot3` for its second, `_small` for the formal garden's. Recorded for the pumpkin on all
+  four, the first beehive on the garden's first space (rsprox 2822) and in the formal garden (1579), and
+  the statue on a centrepiece (`_rot0`); the rest follow the names.
 - **Topiary bush:** Clip, on the plain bush or any shape, needs secateurs or magic secateurs
   (carried; magic secateurs also wielded): without them "You'll need some secateurs to clip the
   topiary bush." (rsprox.net recs 2581 tick 295, 2884 tick 10243). With them it opens menu 187

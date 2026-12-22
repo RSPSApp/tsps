@@ -24727,25 +24727,6 @@ test('RFD parent journal shows the council portraits, and each opens its own gue
   }
 });
 
-test('RFD council portraits: only an open selector answers, and every way out ends busy', () => {
-  const f = rfdJournalFixture();
-  const title = () => f.strings.get((119 << 16) | 5);
-  assertPortraits(f);
-  for (const slot of [-1, 8, 65535]) pickPortrait(f, slot);
-  assert.equal(title(), '<col=7f0000>Recipe for Disaster</col>', 'no such portrait');
-  assert.equal(f.varbits.get(RFD_BUSY), 1);
-  questTestButtons.get((119 << 16) | 8)({ player: f.player });
-  assert.equal(f.varbits.get(RFD_BUSY), 0, 'the close button');
-  pickPortrait(f, 0);
-  assert.equal(title(), '<col=7f0000>Recipe for Disaster</col>', 'a click after the close opens nothing');
-  assertPortraits(f);
-  f.open('Recipe for Disaster', 1);
-  assert.equal(f.varbits.get(RFD_BUSY), 0, 'the overview replaces it');
-  assertPortraits(f);
-  f.open('Recipe for Disaster - Evil Dave');
-  assert.equal(f.varbits.get(RFD_BUSY), 0, 'another journal replaces it');
-});
-
 test('RFD parent journal is text before the feast is over and once every guest is freed', () => {
   const text = (options) => {
     const f = rfdJournalFixture(options), result = f.open('Recipe for Disaster');

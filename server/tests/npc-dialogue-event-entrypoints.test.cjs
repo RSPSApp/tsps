@@ -2270,6 +2270,60 @@ test("RFD hand-in opens Another Cook's Quest's scroll before the feast, and the 
   assert.equal(player.getAttribute(RFD_FEAST_PENDING), true);
 });
 
+test("RFD council portraits over real packets: only an open one answers, and every way out ends busy", async t => {
+  const f = rfdFeastFixture(t), { player } = f, sender = player.getPacketSender();
+  f.quest.setStage(player, 4);
+  player.setAttribute(RFD_FEAST_PENDING, false);
+  const BUSY = 12393, TITLE = (119 << 16) | 5, FLOATER = (161 << 16) | 18;
+  let busy = 0, title = null;
+  const sendVarbit = sender.sendVarbit, sendString = sender.sendString;
+  t.mock.method(sender, 'sendVarbit', function(id, value) { if (id === BUSY) busy = value; return sendVarbit.apply(this, arguments); });
+  t.mock.method(sender, 'sendString', function(text, id) { if (id === TITLE) title = text; return sendString.apply(this, arguments); });
+  const button = async (widgetId, slot = -1, buttonNum = 1) => {
+    await f.connection.dispatch([{ type: 'widget_action', widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot, buttonNum }]);
+    f.connection.processTurnPackets(); f.tick();
+  };
+  const pick = async (slot) => {
+    await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (119 << 16) | 6, childIndex: slot }]);
+    f.connection.processTurnPackets(); f.tick();
+  };
+  const PARENT = '<col=7f0000>Recipe for Disaster</col>';
+  const openPortraits = async () => {
+    await button((399 << 16) | 7, 106, 2);
+    assert.equal(title, PARENT);
+    assert.equal(busy, 1, 'busy while the player chooses');
+  };
+  await openPortraits();
+  for (const slot of [-1, 8, 65535]) await pick(slot);
+  assert.equal(title, PARENT, 'no such portrait');
+  assert.equal(busy, 1);
+  await pick(4);
+  assert.equal(title, '<col=7f0000>Recipe for Disaster - Evil Dave</col>');
+  assert.equal(busy, 0, 'the choice');
+  for (const [child, name] of [[8, 'close button'], [9, 'switch button']]) {
+    await openPortraits();
+    await button((119 << 16) | child);
+    assert.equal(busy, 0, name);
+    assert.equal(sender.isSubInterfaceOpen(119), false, name);
+    await pick(0);
+    assert.equal(title, PARENT, `a click after the ${name} opens nothing`);
+  }
+  await openPortraits();
+  await button(core.CacheDefinitions.getComponentId('orbs:worldmap'), -1, 2);
+  assert.equal(sender.getSubInterfaceAt(FLOATER)?.groupId, 595, 'the world map takes the floater');
+  assert.equal(busy, 0, 'the world map replaces it');
+  sender.closeWorldMap();
+  await openPortraits();
+  await button((399 << 16) | 7, 106, 1);
+  assert.equal(busy, 0, 'the overview replaces it');
+  await openPortraits();
+  PM.emitCommand({ player, base: 'staff', raw: 'staff', parts: ['staff'], handled: false });
+  assert.match(title, /Online staff/);
+  assert.equal(busy, 0, "::staff's journal replaces it");
+  await pick(0);
+  assert.match(title, /Online staff/, 'and its lines answer no portrait click');
+});
+
 test("RFD start: the Cook goes on after \"Angry! It makes me angry!\" and still asks for help", async t => {
   const f = rfdFeastFixture(t), { player } = f;
   f.quest.setStage(player, 0);

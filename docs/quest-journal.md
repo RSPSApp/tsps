@@ -117,5 +117,6 @@ A portrait resumes `questjournal:textlayer` with its slot (0 Mountain Dwarf, 1 W
 
 A quest asks for this with `journalSelector(player, quest, { row })`, which returns
 `{ script, rows }`: the script and the quest table display name each slot opens, or null for the
-ordinary journal. Closing or replacing the journal also clears `busy`. No recording closes the
+ordinary journal. Closing or replacing the journal also clears `busy`; anything that shares its close
+button (119:8, as `::staff` does) must close it with `closeInterface(119)`, which reports the close. No recording closes the
 portraits without picking one, so that part is ours.

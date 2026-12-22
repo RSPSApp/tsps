@@ -469,14 +469,14 @@ function selectJournal(event) {
   if (row) openJournal(player, open.quest, row, open.row);
 }
 
-/** Another floater (the world map, say) took the selector's place. */
-function endReplacedSelector({ player, groupId, targetUid }) {
-  if (targetUid === FLOATER_OVERLAY_UID && groupId !== JOURNAL_GROUP) endJournalSelector(player);
+/** Another floater (the world map, or ::staff's own journal) took the selector's place. */
+function endReplacedSelector({ player, targetUid }) {
+  if (targetUid === FLOATER_OVERLAY_UID) endJournalSelector(player);
 }
 
+/** By name, so `interface:closed` ends a selector; ::staff shares this close button and may take the click first. */
 function closeJournal({ player }) {
-  endJournalSelector(player);
-  player.getPacketSender().closeSubInterface(FLOATER_OVERLAY_UID);
+  player.getPacketSender().closeInterface(JOURNAL_GROUP);
 }
 
 /** The scroll's reward groups after the quest points, in live's usual order unless a quest sets its own. */

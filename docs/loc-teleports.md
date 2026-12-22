@@ -304,7 +304,7 @@ The sync had left these ladders and tunnels alone as another plugin's. With the 
 ## The Karamja volcano
 
 The Karamja and TzHaar plugins skipped the volcano dungeon: the rocks went straight to the TzHaar city, and the city's exit straight to the surface. Now it goes as in the game:
-- **The rocks** (2856, 3168): into the dungeon, below the side the player stands on (captured: from 2855 to (2855, 9568), from 2858 to (2858, 9568)).
+- **The rocks** (2856, 3168): into the dungeon, straight below the player's tile (captured: from 2855 to (2855, 9568), from 2858 to (2858, 9568), [from (2856, 3167) to (2856, 9567)](https://rsprox.com/recordings/82ff82a5edc74a4eadcdd4629179d92a/?from=499&to=503#t501)), with the spam line "You climb down through the pot hole."
 - **The dungeon's cave entrance** (2863, 9571): to the TzHaar city at (2480, 5175), the tile the city's exit is used from in the captures. The entrance itself has none.
 - **The city's exit** (2479, 5176): back into the dungeon at (2862, 9572), as captured.
 - **The climbing rope** (2856, 9569): up beside the rocks, on the side it's climbed from. It has no capture and mirrors the way down; it only goes up, so Ladders no longer asks which way.

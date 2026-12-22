@@ -115,7 +115,7 @@ test('a failed strength roll shows the arms-tire line before the failure (3170 t
 });
 
 test('3170 t289-306: forcing the large casket always fails with its own line', async (t) => {
-  const f = H.actor(t);
+  const f = H.actor(t); randoms(t, 0.9); // drains three levels, as recorded: with none drained there is no "Your arms tire..."
   H.setState(f, { clothes: 1, blackjacks: 1, runes: 3, stallvar: 1 });
   await H.replay(f, H.fixture('runes-large-force-fail'));
 });

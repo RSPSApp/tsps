@@ -5,14 +5,14 @@ Untradeable combat items (fire capes, defenders, Void, Fighter torso and others)
 ## When an item breaks (Wiki: Items Kept on Death, (broken), (l))
 
 - **PvM deaths:** nothing breaks, in or out of the Wilderness. The item goes to the grave like any other untradeable ([gravestones](gravestones.md)).
-- **PvP deaths:** a death in the Wilderness (or a PvP zone) where the killer is a player.
-- **Protected items** (the 3 or 4 a death keeps) never break.
+- **PvP deaths:** a player killer, in the Wilderness, on a PvP world or in Bounty Hunter's arena ([which deaths are PvP deaths](items-kept-on-death.md#which-deaths-are-pvp-deaths)). The arena follows the rule up to level 20.
+- **Protected items** (the 3 or 4 a death keeps) never break. Dizana's quiver, which has its own plugin, does (below).
 - **Up to level 20 Wilderness:** an unprotected breakable item stays in the victim's inventory as its `(broken)` form, and the killer gets its repair cost in coins.
 - **Above level 20:**
   - Items Perdu can lock (infernal capes, Void, Fighter torso, ancient sceptres, Dizana's max cape) are lost unless locked. The killer still gets the repair cost.
   - Locked `(l)` items become `(l) (mangled)`, and the killer gets 500,000 coins.
   - Items Perdu can't lock break, as they do below level 20.
-- **Dizana's max cape's stored ammo** follows the quiver's rule (Wiki: Dizana's quiver, locking applies to "its max cape variant"). On a Wilderness death up to level 20, or above it unlocked, the ammo drops where the player died; a locked cape above 20 loses it. `Death.BrokenItems.js` emits `broken-items:pvp-death` { player, killer, item, location } before an item breaks, so `DizanasQuiver.plugin.js` sees the cape before it changes; a Wilderness death to an NPC reaches the quiver's own death hook.
+- **Dizana's max cape's stored ammo** follows the quiver's rule (Wiki: Dizana's quiver, locking applies to "its max cape variant"). On a Wilderness death up to level 20 (or one to a player in Bounty Hunter's arena), or above it unlocked, the ammo drops where the player died; a locked cape above 20 loses it. `Death.BrokenItems.js` emits `broken-items:pvp-death` { player, killer, item, location } before an item breaks, so `DizanasQuiver.plugin.js` sees the cape before it changes; a Wilderness death to an NPC reaches the quiver's own death hook.
 - **Locks from before the Trouver rework:** a fire cape (l) and other `(l)` items Perdu no longer locks break into the plain `(broken)` form.
 
 Before this, every kept item with a broken form came back broken after **any** death, PvM included, and the killer got nothing.

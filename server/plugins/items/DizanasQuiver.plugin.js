@@ -706,15 +706,13 @@ function avaRecovery(player) {
 
 // ------------------------------------------------------------------ death
 
-function wildernessLevel(player) {
-  const location = player.getLocation?.();
-  if (!location) return 0;
-  return Number(core().Wilderness.levelAt(location.getX(), location.getY())) || 0;
+function killedByPlayer({ player, killer }) {
+  return killer != null && killer !== player && killer.isPlayer?.() === true;
 }
 
 function shouldKeepQuiver({ player, item }) {
   if (!stageOf(item?.getId?.())) return null;
-  const level = wildernessLevel(player);
+  const level = PlayerDeathTask.deathWildernessLevel(player, true);
   if (level <= 0) return null;
   if (level <= 20 || isLocked(item.getId())) return true;
   return null;
@@ -746,7 +744,7 @@ function maxCapeDeathAmmo(event) {
   const I = itemIdentifiers();
   if (item?.getId?.() !== I.DIZANAS_MAX_CAPE && item?.getId?.() !== I.DIZANAS_MAX_CAPE_L_) return;
   const locked = item.getId() === I.DIZANAS_MAX_CAPE_L_;
-  const level = wildernessLevel(player);
+  const level = PlayerDeathTask.deathWildernessLevel(player, killedByPlayer(event));
   const ammo = stored(player);
   if (level <= 0 || !ammo || event.shouldDropItems === false) return;
   if (event.location && (level <= 20 || !locked)) {
@@ -762,10 +760,10 @@ function deathItemDrop(event) {
     maxCapeDeathAmmo(event);
     return;
   }
-  const level = wildernessLevel(player);
+  const byPlayer = killedByPlayer(event);
+  const level = PlayerDeathTask.deathWildernessLevel(player, byPlayer);
   if (level <= 0) return;
   const ammo = stored(player);
-  const byPlayer = event.killer && event.killer !== player && event.killer.isPlayer?.() === true;
   const locked = isLocked(item.getId());
   if (level <= 20) {
     item.setId(brokenIdFor(item.getId()));

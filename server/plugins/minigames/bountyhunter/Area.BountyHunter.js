@@ -24,6 +24,7 @@ const LOBBY_ALLOWANCE_TICKS = 200; // 2:00
 const LOBBY_REFUND_TICKS = 25; // 15 seconds
 const ROGUE_IMMUNITY_TICKS = 10; // 6 seconds
 const DEFAULT_ROGUE_LEVEL_RANGE = 5;
+const ARENA_DEATH_LEVEL = 1; // the Wilderness level an arena death's item rules follow
 const ATTACK_OPTION_SLOT = 1; // the client's first player option, as Castle Wars and Ferox use it
 // Prayer head icons of Protect from Melee, Missiles and Magic.
 const PROTECTION_HEAD_ICONS = [0, 1, 2];
@@ -340,6 +341,16 @@ function allowArenaKill(request) {
   if (bh.isArenaTile(request.killer?.getLocation?.()) && bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
 }
 
+/**
+ * A player kill in the arena costs the victim's items what one below level 20 Wilderness does: untradeables "revert to
+ * a 'broken' state on death if not protected", and the killer gets the repair fee (Bounty Hunter is Back!, 24 May 2023;
+ * Wiki, Items Kept on Death: a PvP death outside the Wilderness "is considered a PvP death under 20 Wilderness").
+ * It also stands in for the level the crater's west side would read from the Wilderness strip it overlaps (57 to 80).
+ */
+function claimPvpGround(query) {
+  if (bh.isArenaTile(query.location)) query.level = ARENA_DEATH_LEVEL;
+}
+
 /** Respawning changes the destination, not the crater's dangerous-death rules. */
 function respawnInLobby(event) {
   const player = event.player;
@@ -370,6 +381,7 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
   api.onCustomEvent("loot-keys:eligible-kill", allowArenaKill);
   api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
+  api.onCustomEvent("player-death:pvp-ground", claimPvpGround);
   api.onCustomEvent("player:respawn", respawnInLobby);
 };
 

@@ -3,10 +3,11 @@ const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/ta
 
 /**
  * What a PvP death does to the breakable items it doesn't protect (Wiki: Items Kept on Death,
- * (broken), (l)). A PvP death is one in the Wilderness to a player killer; anywhere else, or
- * to a monster, nothing breaks and the item goes to the grave like any other untradeable.
+ * (broken), (l)). A PvP death is one to a player killer in the Wilderness or on other dangerous
+ * PvP ground (PlayerDeathTask.isPvpDeath); anywhere else, or to a monster, nothing breaks and the
+ * item goes to the grave like any other untradeable.
  *
- * - Up to level 20 Wilderness, the item stays with the victim in its broken form.
+ * - Up to level 20 Wilderness, and outside it, the item stays with the victim in its broken form.
  * - Above level 20, a lockable item is lost unless locked; a locked one becomes mangled.
  *   Items Perdu can't lock break as below level 20.
  * - The killer gets the repair cost in coins, or 500,000 for a mangled item.
@@ -17,15 +18,6 @@ const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/ta
 const Common = require("./Common.BrokenItems");
 
 const DEEP_WILDERNESS_LEVEL = 20;
-
-function isPvpDeath(player, killer) {
-  return killer != null && killer !== player && Common.getCore().Wilderness.isIn(player);
-}
-
-function wildernessLevel(player) {
-  const location = player.getLocation();
-  return Number(Common.getCore().Wilderness.levelAt(location.getX(), location.getY())) || 0;
-}
 
 function dropCoins(event, amount) {
   if (amount <= 0 || !event.location) return;
@@ -48,13 +40,13 @@ function breakable(item) {
 
 function breakOnPvpDeath(event) {
   const { player, killer, item } = event;
-  if (event.kept || !isPvpDeath(player, killer)) return;
+  if (event.kept || !PlayerDeathTask.isPvpDeath(player, killer)) return;
   const found = breakable(item);
   if (!found) return;
   const { entry, form } = found;
   // Before the item changes: content that keeps state with it (Dizana's max cape's stored ammo) sees what it was.
   Common.getApi().emitCustomEvent("broken-items:pvp-death", { player, killer, item, location: event.location, shouldDropItems: event.shouldDropItems });
-  const deep = entry.lockable && wildernessLevel(player) > DEEP_WILDERNESS_LEVEL;
+  const deep = entry.lockable && PlayerDeathTask.deathWildernessLevel(player, true) > DEEP_WILDERNESS_LEVEL;
   if (deep && form.kind === "locked" && form.mangledId != null) {
     item.setId(form.mangledId);
     dropCoins(event, Common.DATA.mangledRepairCost);

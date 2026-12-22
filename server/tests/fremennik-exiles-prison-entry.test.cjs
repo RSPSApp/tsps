@@ -142,3 +142,57 @@ test("after Typhor: Vritra falls first, Bakuna stays until the Jormungand drains
   ticks(6);
   assert.deepEqual(tileOf(player, core.NpcIdentifiers.BRUNDT_THE_CHIEFTAIN_12), [2453, 10380, 0], "Brundt walked on to face the Jormungand");
 });
+
+// 227/01768 tick 4142 lands the player; ticks 4145-4152 are the eight steps south, so the first step is on landing + 3.
+test("the walk in starts on the third tick after landing, at walking pace", (t) => {
+  const { player } = enter(t, 95, {});
+  ticks(2);
+  assert.deepEqual(xy(player.getLocation()), [2455, 10393, 0], "still on the landing tile at +2");
+  ticks(1);
+  assert.deepEqual(xy(player.getLocation()), [2455, 10392, 0], "first step on +3");
+  ticks(7);
+  assert.deepEqual(xy(player.getLocation()), [2455, 10385, 0], "one tile a tick: arrived on +10");
+});
+
+test("logging out during the walk in keeps the player's run setting", (t) => {
+  const f = actor(t, 95, {});
+  f.player.setRunning(true);
+  new ObjectActionPacketListener().executeAction(f.player, 37433, ...CAVE, 1);
+  for (let i = 0; i < 12 && f.player.getLocation().getY() < 10000; i++) ticks(1);
+  ticks(4); // mid-walk: run is off for the walk
+  assert.equal(f.player.isRunningReturn(), false, "walking in");
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(f.player.isRunningReturn(), true, "run restored as the player leaves");
+});
+
+// 227/01768: Typhor plays basilisk_knight_death (8501) on tick 4196 (stage 105); Vritra plays 8501 on 4206 (+10) and is
+// gone on 4211 (+15). A real kill: Typhor's hitpoints reach 0 and the normal NPCDeathTask runs.
+test("a real kill of Typhor: 8501, then Vritra falls at +10 and is gone at +15 from his death animation", async (t) => {
+  const { player } = enter(t, 100, {});
+  walkIn(player);
+  player.getDialogueManager().reset();
+  // The NPC definitions as the server loads them (GameBuilder): Typhor's death animation comes from there. Loaded only
+  // now, as their combat stats would make the prison NPCs kill the other tests' players.
+  await new (require("../dist/game/definition/loader/impl/NpcDefinitionLoader").NpcDefinitionLoader)().load();
+  const [typhor] = owned(player, core.NpcIdentifiers.TYPHOR_2);
+  const [vritra] = owned(player, core.NpcIdentifiers.VRITRA);
+  let now = 0;
+  const seen = [];
+  for (const [who, npc] of [["typhor", typhor], ["vritra", vritra]]) {
+    const play = npc.performAnimation.bind(npc);
+    t.mock.method(npc, "performAnimation", (animation, ...rest) => { seen.push([who, animation?.getId?.() ?? animation?.id, now]); return play(animation, ...rest); });
+  }
+  typhor.getCombat().addDamage(player, typhor.getHitpoints());
+  typhor.setHitpoints(0);
+  let gone = null;
+  for (; now < 40 && gone === null; now++) {
+    ticks(1);
+    if (!vritra.isRegistered()) gone = now;
+  }
+  const death = seen.find(([who]) => who === "typhor");
+  assert.ok(death, "Typhor played a death animation");
+  assert.equal(death[1], 8501, "basilisk_knight_death");
+  const fall = seen.find(([who, id]) => who === "vritra" && id === 8501);
+  assert.ok(fall, "Vritra fell");
+  assert.deepEqual([fall[2] - death[2], gone - death[2]], [10, 15], "counted from Typhor's death animation");
+});

@@ -448,7 +448,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const PRISON_BRUNDT_LANDING = new Location(2453, 10393, 0);
   const PRISON_BRUNDT = new Location(2453, 10385, 0);
   const PRISON_BRUNDT_JORMUNGAND = new Location(2453, 10380, 0);
-  const PRISON_ENTRY_WALK_TICKS = 2;
+  const PRISON_ENTRY_WALK_TICKS = 3; // first step on tick 4145, landing + 3
   const PRISON_ENTRY_SCENE_TICKS = 11;
   // rsprox_transcripts/227/01768.txt tick 4142 (the prison rebuild, rotation-0 copy of this map): Bakuna 9294 at
   // (2453, 10379), Typhor 9295 at (2455, 10382), Vritra 9297 at (2451, 10382); the tick-4199 copy repeats Bakuna and Vritra.
@@ -475,6 +475,10 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const JORM_PHASE_STARTED = new WeakSet();
   /** Players in the cutscene after Typhor dies, while Vritra and Bakuna are still to fall. */
   const TYPHOR_AFTERMATH = new WeakSet();
+  /** Players whose aftermath timers have started (from Typhor's death animation, or his death at the latest). */
+  const TYPHOR_AFTERMATH_TIMED = new WeakSet();
+  /** Players walking into the prison with their run switched off for the walk: restored after it, or on logout. */
+  const PRISON_WALK_RUN = new WeakSet();
 
   const RUNE_NAMES = ["Air", "Water", "Earth", "Fire", "Astral", "Cosmic"];
   const PUZZLE_SLOTS = 4;
@@ -793,6 +797,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     CELEBRATION_START.delete(player);
     JORM_PHASE_STARTED.delete(player);
     TYPHOR_AFTERMATH.delete(player);
+    TYPHOR_AFTERMATH_TIMED.delete(player);
+    // A logout during the prison walk would otherwise save the run setting switched off.
+    if (PRISON_WALK_RUN.delete(player)) player.setRunning?.(true);
     const tracked = trackedNpcs.get(player);
     if (tracked) {
       for (const npc of tracked.values()) {
@@ -2110,13 +2117,14 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     // The recorded walk is one tile a tick, so the player walks rather than runs, as the scene sets it.
     const wasRunning = player.isRunningReturn?.() === true;
     Scenes.later(player, PRISON_ENTRY_WALK_TICKS, () => {
+      if (wasRunning) PRISON_WALK_RUN.add(player);
       player.setRunning?.(false);
       player.getMovementQueue().reset();
       Scenes.walk(player, PRISON_WALK_TO);
       if (brundt?.isRegistered?.()) Scenes.walk(brundt, [PRISON_BRUNDT.getX(), PRISON_BRUNDT.getY(), 0]);
     });
     Scenes.later(player, PRISON_ENTRY_SCENE_TICKS, () => {
-      if (wasRunning) player.setRunning?.(true);
+      if (PRISON_WALK_RUN.delete(player)) player.setRunning?.(true);
       playScene(player, BRUNDT_ISLAND_PRISON, "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison");
     });
   }
@@ -2456,12 +2464,26 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   }
 
   function startTyphorAftermath(player) {
+    if (TYPHOR_AFTERMATH_TIMED.has(player)) return;
+    TYPHOR_AFTERMATH_TIMED.add(player);
     Scenes.later(player, VRITRA_FALLS_TICKS, () => animate(tracked(player, "vritra"), BASILISK_KNIGHT_DEATH_ANIM));
     Scenes.later(player, VRITRA_GONE_TICKS, () => syncTracked(player, "vritra", null));
     Scenes.later(player, BRUNDT_STEPS_TICKS, () => {
       const brundt = tracked(player, "brundt");
       if (brundt?.isRegistered?.()) Scenes.walk(brundt, BRUNDT_AFTERMATH_STEP);
     });
+  }
+
+  /**
+   * The recording counts the cutscene from Typhor's death animation (tick 4196), which plays before the death hook
+   * (NPCDeathTask: the death follows the animation by the NPC's death ticks), so its timers start here.
+   */
+  function handleNpcDeathAnimation({ npc, npcId }) {
+    if (!TYPHOR_NPC_IDS.has(npcId)) return;
+    const player = npc?.getOwner?.();
+    if (!player?.isPlayer?.() || tracked(player, "typhor") !== npc || stageOf(player) < STAGE_PRISON) return;
+    TYPHOR_AFTERMATH.add(player);
+    startTyphorAftermath(player);
   }
 
   function jormungandDrainsBakuna(player) {
@@ -2512,7 +2534,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       setStage(player, STAGE_TYPHOR_DEAD);
       ensureJormungand(player);
       playScene(player, THE_JORMUNGAND, "island-of-stone-the-jormungand");
-      startTyphorAftermath(player);
+      startTyphorAftermath(player); // no-op when his death animation already started it
+      TYPHOR_AFTERMATH_TIMED.delete(player);
       return;
     }
 
@@ -2766,6 +2789,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     LOCK_CLOSE_BUTTON,
   ], handleLockButton);
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcDeathAnimation(handleNpcDeathAnimation);
   api.onNpcHitModify(handleJormungandHit);
   api.onPlayerLogin(handleLogin);
   retrieval = require("./Retrieval.TheFremennikExiles")(api, {

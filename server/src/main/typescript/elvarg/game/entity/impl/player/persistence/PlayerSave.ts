@@ -89,6 +89,18 @@ export class PlayerSave {
         }
     }
 
+    /** Saved attributes nothing on this world registers, as the player's save held them: fromPlayer writes them back. */
+    private static readonly unusedAttributes = new WeakMap<Player, Record<string, unknown>>();
+
+    /** The unused attributes to save again. One registered since the login is its plugin's once the player has a value for it. */
+    private static unusedAttributesOf(player: Player): Record<string, unknown> {
+        return Object.fromEntries(
+            Object.entries(PlayerSave.unusedAttributes.get(player) ?? {})
+                .map(([key, value]): [string, unknown] => [PlayerSave.migrateAttributeKey(key), value])
+                .filter(([key]) => !PlayerSave.persistentAttributeKeys.has(key) || player.getAttribute(key) === undefined)
+        );
+    }
+
     /** Every persisted attribute the player doesn't have starts at its default; a new account has no save to load them. */
     public static applyAttributeDefaults(player: Player): void {
         for (const [key, value] of PlayerSave.attributeDefaults) {
@@ -723,6 +735,9 @@ export class PlayerSave {
                 player.setAttribute(key, PlayerSave.cloneAttribute(key, this.attributes[key]));
             }
         }
+        PlayerSave.unusedAttributes.set(player, Object.fromEntries(
+            Object.entries(this.attributes ?? {}).filter(([key]) => !PlayerSave.persistentAttributeKeys.has(key))
+        ));
         PlayerSave.applyAttributeDefaults(player);
 
         const friendList = player.getRelations().getFriendList();
@@ -851,12 +866,15 @@ export class PlayerSave {
         playerSave.quickPrayers = [...(player.getQuickPrayers().getPrayers() ?? [])];
         playerSave.flags = PlayerSave.normalizeFlags(player.getFlags());
         playerSave.sailing = normalizeSailingState(player.getSailing());
-        playerSave.attributes = Object.fromEntries(
-            [...PlayerSave.persistentAttributeKeys]
-                .filter((key) => player.getAttribute(key) !== undefined)
-                .map((key) => [key, PlayerSave.cloneAttribute(key, player.getAttribute(key))])
-                .filter(([key, value]) => JSON.stringify(value) !== PlayerSave.attributeDefaults.get(key as string))
-        );
+        playerSave.attributes = {
+            ...PlayerSave.unusedAttributesOf(player),
+            ...Object.fromEntries(
+                [...PlayerSave.persistentAttributeKeys]
+                    .filter((key) => player.getAttribute(key) !== undefined)
+                    .map((key) => [key, PlayerSave.cloneAttribute(key, player.getAttribute(key))])
+                    .filter(([key, value]) => JSON.stringify(value) !== PlayerSave.attributeDefaults.get(key as string))
+            ),
+        };
 
         playerSave.friends = PlayerSave.normalizeRelationListToStrings(
             player.getRelations().getFriendList(),

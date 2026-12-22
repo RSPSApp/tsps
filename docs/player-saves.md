@@ -106,6 +106,19 @@ A backend's `save` must return at once when `this.holdBack(player, reason)` is t
 
 A shutdown save stores players where they stand, without the logout steps, so nobody leaves their area or instance. A death or kill still running then counts for neither side. Content inside an instance must put a player right at their next login.
 
+## Plugin attributes
+
+A plugin's saved state is the player attributes it registers with `api.persistAttribute(key, default)`. A world loads
+the attributes its own plugins register. The others in the save (members content on a free world, a disabled plugin,
+another league or Deadman iteration) aren't on the player, and every save of that player writes them back as they were,
+for the next world that registers them.
+
+- A registered attribute is saved from the player: a value equal to its default, or removed, isn't in the save.
+- An attribute registered after the login is saved from the player once they have a value for it.
+- A value content sets for an attribute nothing registers isn't saved.
+- `PlayerSave.unmake` keeps only the login tokens, and each profile (main, league, Deadman, Hardcore) has its own save.
+- An attribute whose plugin is gone for good stays in the save. To drop it, register it and set it to its default.
+
 ## Development restarts on Windows
 
 A nodemon restart caused by editing a watched file or requesting a nodemon restart on Windows does
@@ -210,3 +223,5 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 ## Testing
 
 `tests/player-saves.test.cjs`: copies and their reasons, identical saves and bots, retention, offline and online restores, the commands, the autosave's interval, staggering and budget, the script (dry run, refusal under a running server, `--apply`), and the writer thread (a re-login before a write lands, a refused save, a writer that dies).
+
+`tests/player-save-unused-attributes.test.cjs`: attributes a world doesn't register, across server processes that share one SQLite database.

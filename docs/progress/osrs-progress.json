@@ -797,6 +797,7 @@
             "server/plugins/persistence/Autosave.plugin.js",
             "server/plugins/interface/OpenWindowItems.plugin.js",
             "server/tests/open-window-items-saved.test.cjs",
+            "server/tests/player-save-unused-attributes.test.cjs",
             "docs/player-saves.md"
           ],
           "devNotes": [
@@ -808,7 +809,8 @@
             "Main 3b61a15a8 (6 November 2026): #2356 Add configurable cross-floor visibility and combat; #2379 Fix Castle Wars practice bot patrols and flag runs; #2614 Match OSRS beginner combat damage and default new accounts to Punch. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3948 Hardcore Worlds: world type, Death's Office start, death choice, Escape crystal. #3415 Use world.json name for branding and pre-login metadata. #2731 Per-server character slots: one login, several characters, a picker after login.",
             "2026-11-24, main 74609edfe: Item metadata saved under the old camelCase keys now loads under the kebab-case ones in both the JSON and SQLite backends (https://github.com/RSPSApp/tsps/pull/4705). Verified by server/tests/player-saves.test.cjs. Existing task statuses are otherwise unchanged.",
-            "2026-12-22: items in an open window are saved with the player: a trade offer, the price checker's items, a running Legacy Duel's stake and a Rat Pits bet. Those the saved inventory has no room for come back after the login. Verified by server/tests/open-window-items-saved.test.cjs and server/tests/rat-pits-match-betting.test.cjs. Task statuses unchanged."
+            "2026-12-22: items in an open window are saved with the player: a trade offer, the price checker's items, a running Legacy Duel's stake and a Rat Pits bet. Those the saved inventory has no room for come back after the login. Verified by server/tests/open-window-items-saved.test.cjs and server/tests/rat-pits-match-betting.test.cjs. Task statuses unchanged.",
+            "2026-12-22: a save keeps the plugin attributes the world does not register and writes them back unchanged (docs/player-saves.md, Plugin attributes). Verified by server/tests/player-save-unused-attributes.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {

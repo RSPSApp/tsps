@@ -2366,12 +2366,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     questPoints: 3,
     xpRewards: [],
     rewardItemId: COINS_ITEM,
-    rewardItemLabel: "10,000 Coins",
-    otherRewards: [
-      "3 Diamonds",
-      "The ability to buy and wield the Dragon scimitar",
-      "Full access to Ape Atoll",
-    ],
+    // The scroll as both whole-quest recordings have it (rsprox.com 317dacf489ae4a2db13f59e894d3a491 tick 9350 and
+    // c083e0bca0444119b7e065a14d8b64d3 tick 9760).
+    scrollItemId: MONKEY_ITEM,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: ["3 Quest Points", "Access to Ape Atoll", "10,000 Coins", "3 Diamonds", "Access to Daero's Training"],
     buildJournal,
     onReward: grantReward,
   });

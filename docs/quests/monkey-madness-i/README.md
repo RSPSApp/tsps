@@ -35,6 +35,7 @@ recording the quest was aligned with; B is independent. What changed:
 - The mould crate sounds as the dentures' does (A 2130 and 2182).
 - Every banana tree in Marim empties. The one at 2742,2797 gave bananas without end (B 5139-5154).
 - The Jungle Demon's waves fly 46 + 20 client ticks a tile: 186 at seven tiles (A), 206 at eight (B 9260-9332).
+- The completion scroll shows the monkey and live's five reward lines (A 9350, B 9760).
 
 "You pick a banana." is a game message without a sound on these trees (B 4861-4877); on Karamja's it is spam.
 

@@ -230,6 +230,11 @@ test("the quest from the King to the reward", async (t) => {
   assert.deepEqual(variables(f).slice(-3), ["main 7", "main 8", "main 9"], lines.join("\n"));
   assert.deepEqual([has(f, 995), has(f, 1601)], [10000, 3]);
   assert.equal(h.stage(f), 9);
+  const scroll = (name) => f.calls.filter((call) => call.name === name);
+  const rewards = scroll("sendString").filter(({ args: [, uid] }) => uid >> 16 === 153).map(({ args: [text] }) => text).filter(Boolean);
+  assert.deepEqual(rewards.slice(rewards.indexOf("3 Quest Points")),
+    ["3 Quest Points", "Access to Ape Atoll", "10,000 Coins", "3 Diamonds", "Access to Daero's Training"], "317dacf4 tick 9350, c083e0bc tick 9760");
+  assert.deepEqual(scroll("sendItemOnInterfaces").filter(({ args: [uid] }) => uid >> 16 === 153).map(({ args }) => args.slice(1, 3)), [[ITEM.monkey, 400]]);
   lines = await talk(f, 8019);
   assert.deepEqual([has(f, 995), has(f, 1601)], [10000, 3], `the reward is paid once: ${lines.join(" | ")}`);
 });

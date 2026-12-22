@@ -280,6 +280,25 @@ test('the notice board lists parties; My Party makes one and shows its informati
   party.dispose();
 });
 
+test('a league with the Theatre locked (Shattered Relics) refuses the entrance, party or entry mode', (t) => {
+  const player = fakePlayer('Locked');
+  player.setAttribute(Lobby.ATTR.MET_STRANGER, true);
+  const party = Parties.create(player);
+  const handlers = (hooks.customHandlers ??= {});
+  const before = handlers['league:boss-locked'];
+  const asked = [];
+  handlers['league:boss-locked'] = [(query) => { asked.push(query.name); query.locked = true; }];
+  t.after(() => { handlers['league:boss-locked'] = before; party.dispose(); });
+  const prompts = hooks.prompts.length;
+  Lobby.useEntrance({ player });
+  assert.equal(player.statements.length, 0, 'no warning');
+  assert.equal(hooks.prompts.length, prompts);
+  player.setAttribute('tob:entry-party', true);
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  assert.equal(Entry._test.enter({ player, objectId: 32653 }), true);
+  assert.deepEqual(asked, ['Verzik Vitur', 'Verzik Vitur']);
+});
+
 test('the entrance: no party offers the list; the leader is warned once and asked about crystals', () => {
   const player = fakePlayer('Entrant');
   Lobby.useEntrance({ player });

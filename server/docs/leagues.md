@@ -748,6 +748,9 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   their locks aren't enforced, and instance entries (Zulrah, the Gauntlet, raids) aren't refused,
   only the fights inside. The Wiki gives no message for either lock; the boss one is this
   server's, said once per boss every few seconds.
+- **Raid locks:** the Chambers of Xeric's entrance and the Theatre of Blood's (party and entry
+  mode) ask `league:boss-locked` too, and refuse the way in before any warning (refusing entry is
+  ours).
 
 Not yet: Barbarian Assault's honour points and the Rogues' Den safe, which this server
 doesn't have; Rune Escape's fragment effect (the Ourania Altar itself is implemented); Plank

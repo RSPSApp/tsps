@@ -5,6 +5,7 @@ import { Sounds } from "../../../Sounds";
 import { Sound } from "../../../Sound";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import { World } from "../../../World"
+import { GameConstants } from "../../../GameConstants"
 import { Location } from "../../../model/Location"
 import { TaskManager } from "../../../task/TaskManager"
 import { Player } from "../player/Player"
@@ -201,6 +202,7 @@ export class ItemOnGroundManager {
                 item_.getItem().incrementAmountBy(item.getItem().getAmount());
                 if (recurring) item_.mergeRespawnAmount(item);
                 item_.setOldAmount(oldAmount);
+                if (item.givers) item_.givers = GameConstants.PLAYER_PERSISTENCE.joinGivers(item_.givers, item.givers);
                 item_.restartLifetime();
                 ItemOnGroundManager.perform(item_, OperationType.ALTER);
                 return item_;
@@ -381,6 +383,15 @@ export class ItemOnGroundManager {
         return credited;
     }
 
+    /**
+     * Notes that this stack came from `player`, so whoever takes it is saved together with them. Every stack registered for a
+     * player notes them already: this is for one that is registered for somebody else (what a killer gets of the victim's).
+     */
+    public static cameFrom(player: Player, stack: ItemOnGround): ItemOnGround {
+        if (stack instanceof ItemOnGround) stack.givers = GameConstants.PLAYER_PERSISTENCE?.withGiver?.(stack.givers, player) ?? null;
+        return stack;
+    }
+
     public static registers(player: Player, item: Item): ItemOnGround {
         return this.registerLocation(player, item, player.getLocation().clone());
     }
@@ -392,7 +403,7 @@ export class ItemOnGroundManager {
             -1, privateArea);
         if (options.enabledOps != null) i.setEnabledOps(options.enabledOps);
         if (options.despawnDelay != null) i.setDespawnDelay(options.despawnDelay);
-        return this.register(i);
+        return this.register(this.cameFrom(player, i));
     }
 
     /**
@@ -408,6 +419,7 @@ export class ItemOnGroundManager {
         moved.setEnabledOps(item.getEnabledOps());
         moved.setTick(item.getTick());
         moved.agedCycle = item.getAgedCycle();
+        moved.givers = item.givers;
         this.register(moved, true);
         return moved;
     }
@@ -417,11 +429,11 @@ export class ItemOnGroundManager {
     }
 
     public static registerNonGlobals(player: Player, item: Item, position: Location) {
-        this.register(new ItemOnGround(State.SEEN_BY_PLAYER, player.getUsername(), position, item, false, -1, player.getPrivateArea()));
+        this.register(this.cameFrom(player, new ItemOnGround(State.SEEN_BY_PLAYER, player.getUsername(), position, item, false, -1, player.getPrivateArea())));
     }
 
     public static registerGlobal(player: Player, item: Item) {
-        this.register(new ItemOnGround(State.SEEN_BY_EVERYONE, player.getUsername(), player.getLocation().clone(), item, false, -1, player.getPrivateArea()));
+        this.register(this.cameFrom(player, new ItemOnGround(State.SEEN_BY_EVERYONE, player.getUsername(), player.getLocation().clone(), item, false, -1, player.getPrivateArea())));
     }
 
     public static getGroundItem(owner: string | null, id: number, position: Location, privateArea: PrivateArea | null): ItemOnGround | null {

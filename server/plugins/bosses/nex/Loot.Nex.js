@@ -1,17 +1,21 @@
 /**
- * Nex's loot, rolled on her table in data/definitions/npc-drops.json (the Wiki's) and shared out by
- * damage as the Wiki describes ("Nex", drop mechanics), on the ground under her as captured:
+ * Nex's loot, shared out by damage as the Wiki describes ("Nex", drop mechanics), on the ground under her as
+ * captured. Her uniques, tertiaries and bones are her table's in data/definitions/npc-drops.json (the Wiki's):
  * - Everyone present as she dies with a minimum share of the damage to Nex, her mages and the reavers
  *   is owed loot (the Wiki gives no figure: `loot.minShare` is ours), even if they have gone by the time
  *   Wrath lands. Those who died or left before her death get nothing, and their share is not given out.
- * - "Two common drops are guaranteed after each kill": two rolls of her main table make the kill's
- *   lump, and each player gets their share of its quantities.
+ * - "Two common drops are guaranteed after each kill": one from each of data/nex.json's two tables, the same two for
+ *   everyone and never more (all 125 kills in rsprox 227/910376 to 910554 and 234/00806 to 03284). Each player gets
+ *   their share of its amount, but no less than its floor however little they did (86 soul runes each in 227/910541)
+ *   and no more than its cap (10,000 air, fire or water runes). In Leagues V the Nihil shards are tripled (its launch post;
+ *   227/910540, 910554), in no other league: Demonic Pacts' has more too, but no source or recording says how many.
  * - Uniques: "1/43 ... divided by contribution", so every player rolls the unique entries with their
- *   chance scaled by their share; the separate rolls and tertiaries likewise.
- * - The MVP (most damage) gets +10% quantities, +10% unique chance and the big bones (her table's
+ *   chance scaled by their share; tertiaries likewise.
+ * - The MVP (most damage) gets +10% quantities, +10% unique chance (alone too: 1.1/43) and the big bones (her table's
  *   always-drop), and is told "You were the MVP for this fight!" (captured).
  */
 const Common = require("./Common.Nex");
+const { inRagingEchoes } = require("../../items/EchoItems");
 
 const isUnique = (entry) => entry.section === "Uniques";
 const isTertiary = (entry) => entry.section === "Tertiary";
@@ -39,13 +43,22 @@ function roll(player, entryFilter) {
   return request.drops;
 }
 
-/** The kill's lump: her main table rolled `loot.commonRolls` times. */
-function rollCommons(player) {
-  const drops = [];
-  for (let i = 0; i < Common.data.loot.commonRolls; i++) {
-    drops.push(...roll(player, (entry) => !entry.always && !entry.separate_roll && !isTertiary(entry)));
-  }
-  return drops;
+/** The kill's two common drops: one entry of each table, with the amount to share out. */
+function rollCommons(random) {
+  return Common.data.loot.commons.map((entries) => {
+    let left = random() * entries.reduce((sum, entry) => sum + entry.weight, 0);
+    const entry = entries.find((each) => (left -= each.weight) < 0) ?? entries.at(-1);
+    const [min, max] = entry.amount;
+    return { entry, amount: min + Math.floor(random() * (max - min + 1)) };
+  });
+}
+
+/** A player's part of a common drop, and of what comes with it (sharks and prayer potions). */
+function partOf({ entry, amount: rolled }, share, bonus, echoes) {
+  const amount = echoes ? rolled * (entry.ragingEchoes ?? 1) : rolled;
+  const part = ({ item, floor, cap = Infinity, noted = false }, whole) =>
+    ({ itemId: item, amount: Math.max(floor, Math.floor(Math.min(cap, whole * share) * bonus)), noted });
+  return [part(entry, amount), ...(entry.with ? [part(entry.with, amount * entry.with.per)] : [])];
 }
 
 /**
@@ -56,20 +69,21 @@ function rollLoot(contribution, present, random = Math.random) {
   const { owed, mvp } = shares(contribution, present);
   if (owed.length === 0) return [];
   const { mvpBonus } = Common.data.loot;
-  const lump = rollCommons(mvp);
+  const commons = rollCommons(random);
   return owed.map(({ player, share }) => {
     const bonus = player === mvp ? mvpBonus : 1;
     const drops = [];
     if (player === mvp) drops.push(...roll(player, (entry) => entry.always === true));
-    for (const drop of lump) {
-      const amount = Math.floor(drop.amount * share * bonus);
-      if (amount >= 1) drops.push({ ...drop, amount });
-    }
+    const echoes = inRagingEchoes(Common.api, player);
+    for (const common of commons) drops.push(...partOf(common, share, bonus, echoes));
     drops.push(...roll(player, (entry) => {
-      if (!entry.separate_roll && !isTertiary(entry)) return false;
+      if (!isUnique(entry) && !isTertiary(entry)) return false;
       const scale = isUnique(entry) ? share * bonus : share;
       return random() < scale;
     }));
+    // Over 91% of the damage, the MVP's 10% takes the chance past the table's own: the rest is a second roll.
+    const over = share * bonus - 1;
+    if (over > 0) drops.push(...roll(player, (entry) => isUnique(entry) && random() < over));
     return { player, share, mvp: player === mvp, drops };
   });
 }

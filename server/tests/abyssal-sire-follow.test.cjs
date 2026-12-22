@@ -66,10 +66,10 @@ function phase2(t, { lair: name = "south-west", sireAt, playerAt, attackIn = 100
     if (to) player.setLocation(new core.Location(...to, 0));
     return [sire.getLocation().getX(), sire.getLocation().getY()];
   };
-  /** A ranged hit of 1 by the player, through the Sire's hit queue and the plugin's hit hook. */
-  const shoot = () => {
+  /** A hit of 1 by the player (ranged unless `method` says otherwise), through the Sire's hit queue and the plugin's hit hook. */
+  const shoot = (method = core.CombatFactory.RANGED_COMBAT) => {
     const { CombatFactory, PendingHit } = core;
-    const hit = new PendingHit(player, sire, CombatFactory.RANGED_COMBAT, { delay: 0, rollAccuracy: false });
+    const hit = new PendingHit(player, sire, method, { delay: 0, rollAccuracy: false });
     CombatFactory.applyStyleDamage(hit, 1);
     sire.getCombat().getHitQueue().addPendingHit(hit, cycle);
   };
@@ -158,10 +158,10 @@ test("a pull holds it where it stands, and phase 3 ends the walking", (t) => {
 });
 
 /** Shoots until the pull has landed; the tick it started and the tile the player lands on. */
-function pulled(f) {
+function pulled(f, method) {
   let started = null;
   for (let i = 0; i < 20; i++) {
-    if (!f.fight.pulling) f.shoot();
+    if (!f.fight.pulling) f.shoot(method);
     f.tick();
     if (f.fight.pulling && started === null) started = f.fight.tick;
     if (started !== null && f.fight.tick === started + 3) return { started, at: f.playerTile() };
@@ -225,3 +225,18 @@ test("a pull never lands the player where they can't walk off", (t) => {
     assert.ok(walkable(at, [2970, 4772]), `${at} leads back to the middle`);
   }
 });
+
+for (const [what, sireY, style] of [["melee beside it", 4768, "MELEE_COMBAT"], ["a bow beside it", 4768, "RANGED_COMBAT"], ["a bow 2 tiles off", 4769, "RANGED_COMBAT"]]) {
+  test(`let go, a player hitting it with ${what} is pulled in, and it still faces nobody after`, (t) => {
+    const f = phase2(t, { sireAt: [2969, sireY], playerAt: [2971, 4767], attackIn: 3, real: true });
+    for (let i = 0; i < 5; i++) f.tick();
+    assert.equal(f.fight.pulling, false, "PRE: let go, and left alone while they don't hit it");
+    assert.equal(f.sire.getInteractingMobile(), null);
+    const { started, at } = pulled(f, core.CombatFactory[style]);
+    assert.notEqual(started, null);
+    assert.ok(at);
+    for (let i = 0; i < 6; i++) f.tick();
+    const lost = Common.distanceToFootprint(f.player.getLocation(), f.sire, f.lair.sireTile) > Common.data.phase2.chaseRange;
+    assert.equal(f.sire.getInteractingMobile(), lost ? null : f.player);
+  });
+}

@@ -287,7 +287,8 @@ class Fight {
     if (this.phase === PHASE.PHASE_2) {
       const far = Common.distanceToFootprint(this.player.getLocation(), this.sire) > Common.data.phase2.reach;
       // Arrows already in the air when it pulls the player in don't pull them again.
-      if (far && type !== CombatType.MELEE && !this.pulling) this.pullNext = true;
+      // A player it has let go gets no attack at any distance, so any hit of theirs asks for the pull.
+      if (!this.pulling && (this.lostPlayer || (far && type !== CombatType.MELEE))) this.pullNext = true;
       this.keepAlive(hit);
       if (this.sire.getHitpoints() - hit.getTotalDamage() < this.maxHitpoints * Common.data.phase2.threshold) this.react(() => this.toPhase3());
       return;
@@ -349,10 +350,9 @@ class Fight {
     if (this.tick < this.heldUntil) return "walking";
     const playerAt = player.getLocation();
     const lost = Common.distanceToFootprint(playerAt, sire, this.lair.sireTile) > chaseRange;
-    if (lost !== this.lostPlayer) {
-      this.lostPlayer = lost;
-      sire.setMobileInteraction(lost ? null : player);
-    }
+    // A pull turns it to the player again, also when they land where it lets them go.
+    if (lost ? sire.getInteractingMobile() != null : this.lostPlayer) sire.setMobileInteraction(lost ? null : player);
+    this.lostPlayer = lost;
     const movement = sire.getMovementQueue();
     movement.reset();
     if (lost) return "stuck";
@@ -368,7 +368,7 @@ class Fight {
 
   /**
    * Phase 2's tick. It attacks once in range. A player who hits it from where it can't come (behind a
-   * wall, out of its chase range, or with it frozen) is pulled in from there: Wiki, Strategies, "if the
+   * wall, with it frozen, or let go: then at any distance, melee too) is pulled in from there: Wiki, Strategies, "if the
    * player attempts to safespot the Sire, it will forcibly teleport them next to it".
    */
   followAndAttack() {

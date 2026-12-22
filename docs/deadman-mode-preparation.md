@@ -162,3 +162,7 @@ Not done: the 500,000 risk near a Deadman chest (chest slice), the Barbarian Ass
 ## Bolt pouch (`deadman/Closed.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadman character (Wiki: Deadman Mode#Other disabled content and restrictions): storing, Open and ground pickup ask `bolt-pouch:disabled`. The refusal line is ours.
+
+## Closed features (`deadman/Features.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). Loot keys are off for a Deadman character, and the Scrying pool and the Ferox Enclave's Pool of Refreshment refuse (Wiki: Deadman Mode#Other disabled content and restrictions). The refusal line is ours.

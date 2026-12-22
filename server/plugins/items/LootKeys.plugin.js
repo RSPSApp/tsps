@@ -31,7 +31,7 @@ const serialiseItem = (item) => validItem({ id: item?.getId?.(), amount: item?.g
 const keyItems = (key) => (key?.getMetaValue?.(KEY_DATA)?.items ?? []).filter(validItem);
 const createKey = (items, index = 0) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, { [KEY_DATA]: { items: items.map(serialiseItem).filter(Boolean) } });
 const reindexKey = (key, index) => new Item(KEY_IDS[Math.max(0, Math.min(MAX_KEYS - 1, index))], 1, key?.getMeta?.());
-/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes and Demonic Pacts). */
+/** "loot-keys:disabled" { player, disabled }: a world mode may turn loot keys off (Raging Echoes, Demonic Pacts, Deadman). */
 const lootKeysDisabled = (player) => {
   const request = { player, disabled: false };
   pluginApi?.emitCustomEvent("loot-keys:disabled", request);
@@ -578,5 +578,5 @@ module.exports = {
     api.onPlayerDeathItemDrop(handleDeathItemDrop);
   },
   ...LootKeys,
-  _test: { createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },
+  _test: { LootKeys, createLootKey, queueDrop, handleInterfaceAction: handleChestInterfaceAction, nativeInventories, open: openChest, openKeySelection },
 };

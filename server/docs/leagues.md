@@ -111,7 +111,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:rank` | `{ player } -> { rank, name, next }` (ranks reached 0-7, the next threshold) | LeagueMode (Rank) |
 | `league:statistics` | `{ player } -> { counters }` (the summary's rows by name) | LeagueMode (Statistics) |
 | `league:joined` | `{ player, league }` the first time a character joins its league | LeagueMode (Tutorial) listens |
-| `league:area-unlocked` | `{ player, league, area, slot }` when an area is unlocked | Area unlocks (#1352) emits; Tutorial listens |
+| `league:area-unlocked` | `{ player, league, area, slot, lines }` when an area is unlocked; chat lines pushed to `lines` are sent just before the area's own | Area unlocks (#1352) emits; Tutorial and the area items listen |
 | `league:tutorial-stage` | `{ player } -> { stage }` (league_tutorial_completed while a tutorial runs) | LeagueMode (Tutorial) |
 | `screen-highlight:show` / `:close` / `:finished` | a walkthrough in an interface (see Tutorial) | ScreenHighlight |
 | `interface:opened` | `{ player, groupId, targetUid, type }` whenever a group is mounted (core, PacketSender) | Tutorial listens |
@@ -650,7 +650,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   bonuses, as they skip every magic max hit modifier.
 - **Gathering effects** (`league/FragmentGathering.LeagueMode.js`, data `gatheringEffects`): the
   harvesting fragments, Message In A Bottle, Greedy Gatherer and Personal Banker, through the
-  skills' own events. Chef's Catch cooks a caught fish (`cooking:cooked`), Molten Miner smelts an
+  skills' own events (Tempoross and aerial fishing by `league:minigame-gather`;
+  harpoonfish never leave the cove, so they are not banked). Chef's Catch cooks a caught fish (`cooking:cooked`), Molten Miner smelts an
   ore into the bar whose main ore it is (`smithing:bar-for-ore`; coal makes nothing) and Slash &
   Burn burns a log (`firemaking:log-xp`), each with that skill's XP whatever its level. Greedy
   Gatherer brings two or three of each Mining, Woodcutting, Fishing and Farming resource with the
@@ -960,7 +961,8 @@ this cache has renamed (data/custom-items.json).
 over the Crystal of Echoes): every tier 3 relic grants it (the catalog's tier 2 padding slot too, so that pick is not
 a dead one), and Reloaded's Sage (NPC 14144, Lumbridge courtyard, Wiki; `Sage.LeagueRelics.js` now serves both leagues'
 data `sage`) gives it back once a tier 3 relic is held (the relics' `grants`; the Sage's own `items` is the Dramen staff only). Raging Echoes' Sage hands out the free Dramen staff too
-(Wiki, Raging_Echoes_League, Player restrictions). Teleport-back goes to where the character last teleported from
+(Wiki, Raging_Echoes_League, Player restrictions), and her transcript sells a max cape and hood for 2,277,000 coins at a total
+level of 2,277 without Sailing. Teleport-back goes to where the character last teleported from
 (`teleport:landed`, not from an instance nor a Shattered Relics `noRecall` place: Entrana, the essence mine, Pyramid Plunder...; inferred), with a cooldown of 6 minutes less 1 per 300 total levels (Wiki). No
 recording of Trailblazer Reloaded exists; the options and lines are ours.
 
@@ -1530,6 +1532,11 @@ Tier 1 counts once the character chose its first relic.
 - **Combat XP** (Raging Echoes tier 3 x2; Demonic Pacts tier 3 x1.5): Attack, Strength, Defence,
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
+- **Challenge Mode scrolls** (Demonic Pacts): the Chambers of Xeric Challenge Mode weighs the arcane and
+  dexterous prayer scrolls 5 (`cox:unique-weights`).
+- **Forestry events** (Demonic Pacts, always): the Wiki's "3x more likely" is applied to the chopping before an
+  event only (a third is needed, `forestry:event-odds`). The 40-120 s buffer and falling trees are unchanged,
+  so steady chopping brings only slightly more events.
 - **Dizana's quiver** (Demonic Pacts, always): ammo saving is on without an Ava's device applied
   ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Boss_and_drop_changes): "Dizana's quiver had ammo saving enabled by default").
   The Wiki and the recordings give no rate. 80% (Ava's assembler's) is the project owner's decision; Ava's accumulator's 72% was the
@@ -1540,6 +1547,16 @@ Tier 1 counts once the character chose its first relic.
   Ironman loot, broken items and components all take the PvM branch and the lost items go to a gravestone; the league
   answers `gravestones:grave-location` for that death with the tile the player respawns on (`league:respawn-tile`: the
   `respawn-point:location` tile, or the league home when that area is locked), so the grave moves to the respawn point. PvM deaths and other worlds are unchanged.
+- **Closed minigames** (Leagues II, IV, V and VI, always): Nightmare Zone, Last Man Standing and Bounty Hunter answer
+  `minigame:closed` { player, minigame, closed } (`leagues.json` `minigamesOff`). Each league's Guide/Magic page on the Wiki names the
+  last two, and so does Raging Echoes League/Areas/Wilderness. For Bounty Hunter the Ferox Enclave portal, the arena
+  gates and Teleport to Target refuse; the crater's exits still work.
+- **Sailing quests** (every league, always): no league has Sailing, so `quest:closed` { player, key, closed } keeps Pandemonium,
+  Prying Times, Current Affairs, Troubled Tortugans, The Red Reef, Crab Quest and Fallen From Grace from being started. The
+  Wiki's quest pages say so for the first five in Demonic Pacts; the other two start across the sea. Will and Anne give their
+  own "not currently in a place where we can take on any more staff" lines, their ship can't be boarded, and the quest list's
+  overview says the quest can't be started. A quest already under way goes on, except that
+  Pandemonium's ship stays shut before the voyage; whoever is aboard can still get off at Port Sarim.
 - **Respawns** (Raging Echoes and Demonic Pacts, always): the rocks and trees measured in league recordings come back in their
   recorded time (`respawn.rocks`, `respawn.trees`, in ticks; depleted to full loc, Leagues V 1858 and 1723, Leagues VI 1098,
   1102 and 4046; teak and mahogany 75, maple 1098, yew 70 and 1098, magic 559 and 1098): copper, tin, iron and clay rocks 2, coal 11, silver, gold and mithril 19, normal trees 14 to 19 (19 half
@@ -1676,7 +1693,7 @@ Its combo boss drops, as Raging Echoes' ([Wiki](https://oldschool.runescape.wiki
 needs other regions to become usable drops as the finished item, for every character of either league
 (relics or not); Doom's cloth and Vorkath (its head drops as Ava's assembler) are Demonic Pacts' only, the adamant and rune dragons' slice and lump
 (as the dragon kiteshield and platebody) Raging Echoes' only, and the hydra tail is finished from the
-Alchemical Hydra only (ordinary hydras drop it too). `league/ComboDrops.LeagueMode.js` swaps them by
+Alchemical Hydra only, and in Demonic Pacts from ordinary hydras too (29 April 2026). `league/ComboDrops.LeagueMode.js` swaps them by
 `data/league-combo-drops.json` (cache gamevals) on the rollers' loot before it is kept: NPC kills
 and the bosses rolling through NpcDrops (`npc-drops:roll`: the Grotesque Guardians' core, Araxxor's
 fang, the Alchemical Hydra's claw, leather and tail, Cerberus's eternal crystal, Phantom Muspah's
@@ -1687,6 +1704,12 @@ the Chambers of Xeric's kodai insignia, the Colosseum's echo crystal, the brimst
 hasta, a Frozen Cache's ancient icon,
 and, in Raging Echoes only, the Volcanic Mine ore pack's broken dragon pickaxe, which comes repaired). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
 crystals give one pair of echo boots). Boosted drops still match the parts' names, as they roll.
+The drop's message names the finished item and the collection log takes the part, with the part's name in
+its line and popup (rsprox 227/555 t15473 the Magus vestige, 550 t4951 the Venator vestige, 1754 t8131 the
+tourmaline core, 1837 t7061 the avernic hilt, 910506 t2008 the hydra tail, 910530 t3614 and t14880 the hydra
+leather and claw; 237/1156 t3115 the araxyte fang, 237/1150 t15013 the echo crystal; the other parts are taken to
+be the same). The brimstone chest's line names the "Dragon hasta" itself (227/910489 t15738); ours fills the broken
+hasta's slot, once, where live printed the line again on a second hasta (227/910543 t20240 and t20315).
 
 ### Raids megarare voucher
 
@@ -1717,6 +1740,10 @@ Amascut raid at level 500 or more, gives every raider a unique of their own (`te
 `raid:team-uniques`; [Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Changes_from_Trailblazer_Reloaded_League);
 rsprox 227/01852 ticks 9421-9439: five raiders, five uniques). In the Tombs a teammate's is in
 their own chest and only the finder's is in the sarcophagus (rsprox 227/01759 ticks 2695-2737).
+
+In Demonic Pacts the elven rabbit cave is instanced (`instancedRabbitCave`, event `prif-rabbit:instanced`;
+[Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League)): walking in opens a private cave with a fresh rabbit,
+which goes when the player leaves. No recording; a death inside takes the default instance grave.
 
 The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
 (`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
@@ -2140,6 +2167,27 @@ AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation,
 `league:varlamore-visited` (varbits are not saved) and sent again at every login, so a character
 made before the rule gets it too; any other character's first visit still comes from the
 quetzals' first Fortis landing.
+
+**Items an area gives.** Unlocking the Fremennik Province puts a pair of ice gloves in the bank in
+Trailblazer (2020), Reloaded, Raging Echoes and Demonic Pacts (Wiki, each league's Fremennik page),
+with the line recorded in Raging Echoes (227/01710, 910219, 910392: "Some Ice gloves have been added
+to your bank!..."), sent fourteen ticks on, just before the area's own line. A character that owns a pair gets none; smiths gloves (i) are not a pair (227/00551,
+01750: the Sage gives one to a character with those in the bank). With no room in the bank nothing is added and
+the line says so (ours). The Sage or Leagues Tutor gives a pair to anyone with the area who owns none.
+
+**Collect-items.** Raging Echoes' Sage and Demonic Pacts' Leagues Tutor give a Dramen staff on every ask (the
+data's `always`): all 17 recorded ones do, first of all, with one carried (227/910220 t25877, 910520
+t3086, 237/01107 t5093) or up to three banked (227/910334 t2170). The spade, impling jar, both
+strange devices and ice gloves come only when none is carried, worn or banked, in the same recordings. One item
+shows the single item box; two or more show the first two in the double one (227/00551 t13702, 01718
+t1480, 237/01098 t300). Trailblazer Reloaded's Sage, never recorded, still gives the staff only to a
+character without one. Four recorded asks also gave a Locator orb (227/910298, 910466, 237/01107,
+01156), one with the same areas as a character who got none (910250): what decides it is not known, so
+it is not given here.
+
+The data is `areaItems` (area id to items) in league-relics.json, under the league's `sage` or, for
+Demonic Pacts, its `tutor`. The other areas recorded being unlocked in those two leagues (Karamja,
+Asgarnia, Kandarin, Morytania, the Kharidian Desert, Tirannwn, Kourend) name no item.
 
 **The way to Vardorvis.** The Stranglewood counts as Varlamore in Raging Echoes and Demonic Pacts, so
 on those worlds the League Navigator (14145, `plugins/areas/LeagueNavigator.plugin.js`) takes players
@@ -2943,7 +2991,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   of either ("any of"); `produce { items,
   count }` from `skills:produced` (cooking, crafting, fletching, herblore, smithing, with its
   `amount`), `fishing:success`, `woodcutting:success`, `mining:success` and
-  `runecrafting:success` (rolls x runes per essence), whatever the skill; `hunt { npcs, count }`
+  `runecrafting:success` (rolls x runes per essence), whatever the skill, and from `items:made`
+  { player, itemId, amount } for what is made outside those loops (see "Items made outside the
+  skills' loops" below), `crystal-singing:sung`, `sawmill:planks-made` and `magic:plank-make`; `hunt { npcs, count }`
   from `hunter:success`; `pickpocket { npcs, count }` from `thieving:success` (pickpockets only);
   `clue { tier, count }` from `treasure-trails:casket-opened`; `agility-laps { courses, count }`
   from `agility:lap` (its `count`: a lap reward of several counts them all; "Complete a lap of /
@@ -3406,7 +3456,28 @@ baseline hash and preserved league types. This does not regenerate Trailblazer 2
 main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
 `a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.
 
+Raging Echoes reaches the Ancient Guthixian Temple and its tormented demons without While Guthix Sleeps: a sapphire
+lantern on the Chasm's light creature, or the Guthixian temple teleport (Wiki, Raging Echoes League).
 Echo boss kills count towards the Combat Achievements kill-count tasks (Wiki, Raging Echoes, 10 December
 2024): the tasks compare the normal kill count plus the saved Echo count (`echo-boss:progress`), checked after
 each Echo kill's lines and at login; the normal count and its varp stay as they are. Sol Heredit and the Corrupted Hunllef are
 reported by the Colosseum and the Gauntlet.
+
+### Items made outside the skills' loops
+
+Some content makes an item without a skill's make-X loop and says so with `items:made` { player, itemId,
+amount }. It is not `skills:produced`, which production relics add to. Its makers: `SunfireWine.RalosRise.js`,
+`Saturate.ImbuedHeart.js`, `MagicFang.plugin.js`, `CelestialRing.ShootingStars.js` (the signet),
+`DragonShields.Smithing.js` and the divine rune pouch in `Items.TombsOfAmascut.js`.
+
+- "Create 100 Jugs of Blessed Sunfire Wine" (leagues 5 and 6) counts each jug of sunfire wine as it is made, and
+  not its blessing: the varbit `league_task_create_jugs_of_blessed_sunfire_wine` goes up on the tick of each jug
+  (rsprox 4054 ticks 3954 and 3958), and both leagues' Wiki pages say blessing is not needed.
+- "Drink a Strength Potion" also takes a moonlight potion in Leagues VI (the task's Wiki note; Leagues IV and V
+  have none).
+- "Craft a Celestial Signet" takes the signet charged or not; "Craft a Toxic Blowpipe" is the empty blowpipe in
+  leagues 2 and 3 too.
+- "Catch a wild kebbit", "Catch a Pyre fox" and the sunlight and moonlight antelope tasks count the catch
+  (`hunt`), not the raw meat, which no event names.
+- No trigger can fire yet for these, since nothing on the server makes the item: the Catherby and Ghorrock
+  teleport tablets, dynamite, juniper charcoal and the silklined herb sack.

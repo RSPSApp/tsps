@@ -62,7 +62,7 @@ Slayer.register({
   registerCommand: (name, fn) => { commands[name] = fn; },
   registerDefinitionSource() {},
   onCanShop() {},
-  spawnNpc: (definition) => { spawned.push(definition); return { getCombat: () => ({ attack() {} }) }; },
+  spawnNpc: (definition) => { spawned.push(definition); return { getOwner: () => definition.owner, isRegistered: () => false, isDyingFunction: () => false }; },
   onCustomEvent: (name, fn) => handlers.events.set(name, [...(handlers.events.get(name) ?? []), fn]),
   emitCustomEvent: (name, payload) => {
     emitted.push([name, payload]);

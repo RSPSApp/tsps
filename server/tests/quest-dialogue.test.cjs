@@ -85,6 +85,7 @@ function fakePlayer(stage, attributes = {}) {
       adds: () => true,
       deleteNumber: () => true,
       addItem: () => true,
+      forceAdd: () => true,
     }),
     getEquipment: () => ({ get: () => equipmentItem, getAmount: amount, getItems: () => [], hasItem: () => false }),
     getBanks: () => [],
@@ -122,6 +123,7 @@ function loadQuest(name) {
   let targetStageKey = null;
   const base = {
     core: PluginManager.getCoreApi(),
+    getItemOnGroundManager: () => ({ ownedBy: () => [] }),
     onNpcDialogueVariant: (h) => handlers.variant.push(h),
     onNpcDialogueCondition: (h) => handlers.condition.push(h),
     onCustomEvent: noop,

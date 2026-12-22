@@ -86,6 +86,9 @@ stats. The only text the server sends is the start sentence, which it gets from:
   for every quest that has both;
 - otherwise, the quest's own not-started journal line, `I can start this quest by ...`.
 
+A quest a world mode keeps shut (`quest:closed`, the Sailing quests in the leagues) gets " It can't be started on this
+world." after the start sentence; that wording is ours.
+
 "Show on Map" (content_inner slot 1) opens the world map and runs `script3331
 [worldmap:map_noclick, startcoord, mapelement]` from the quest's row.
 

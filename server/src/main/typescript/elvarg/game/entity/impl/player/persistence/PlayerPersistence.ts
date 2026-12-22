@@ -14,11 +14,11 @@ export interface PlayerSaveSnapshot {
     bytes: number;
 }
 
-/** The outcome of restoring a snapshot. */
-export interface PlayerSaveRestore {
-    snapshot: PlayerSaveSnapshot;
-    /** True when the player was online: the snapshot is written by their logout save instead. */
-    pending: boolean;
+/** A character whose save was refused for what it holds (not for the disk): their unsaved state, for a recovery file. */
+export interface RefusedSave {
+    key: string;
+    json: string;
+    refusal: string;
 }
 
 export abstract class PlayerPersistence {
@@ -35,6 +35,9 @@ export abstract class PlayerPersistence {
     private static offlineWrites = 0;
     private static readonly lastOfflineWrite = new Map<string, number>();
 
+    /** The plugins are loaded and this backend is the world's: another may have replaced one set before it. */
+    public opened(): void {}
+
     /** The account's save for `profile` (its main character unless asked for another), or null. */
     abstract load(username: string, profile?: PlayerProfile): PlayerSave;
     /** `reason` says why the save happened ("logout", "autosave", "shutdown", ...); a backend with a history records it. The key is the player's name and profile. */
@@ -44,9 +47,18 @@ export abstract class PlayerPersistence {
     public checkSave(_player: Player): void {}
 
     /**
+     * Saves players whose items just changed hands with each other. A backend that can writes all of them or none
+     * (SQLite: one transaction); this default saves them one after another.
+     */
+    public saveTogether(players: Player[], reason?: string): void {
+        for (const player of players) this.save(player, reason);
+    }
+
+    /**
      * External stores must use this path instead of editing a live account's saved row. Both
      * profiles share the name, so an online account blocks offline edits to either save, unless
      * `evenIfOnline` says the profile edited is not the one online (the account's other character).
+     * `update` runs a second time, on the state in their recovery file, for a character kept out by one (heldFromLogin).
      */
     public async updateOffline(
         username: string,
@@ -62,12 +74,39 @@ export abstract class PlayerPersistence {
         }
         const save = this.load(username, profile);
         if (!save) return false;
+        const held = this.heldFromLogin(username, profile);
+        const before = held ? this.savedText(username, profile) : null;
         update(save);
         this.saveOffline(username, save, reason, profile);
         this.noteOfflineWrite(username);
-        await this.flush();
+        const stored = this.writeDone(username, profile);
+        const followed = held && this.followHeld(username, profile, update, { before, after: this.savedText(username, profile), stored });
+        await stored;
+        await followed;
         return true;
     }
+
+    /**
+     * Whether the character can't log in until a recovery file of theirs is restored or dismissed. Cheap enough for each
+     * login. `log`: a login is refused for it, which the log names now and then.
+     */
+    public heldFromLogin(_username: string, _profile: PlayerProfile = MAIN_PROFILE, _options: { log?: boolean } = {}): boolean {
+        return false;
+    }
+
+    /** The password hash in a held character's recovery file, "" when it can't be read there; null when they aren't held. For one that was never stored. */
+    public heldPassword(_username: string, _profile: PlayerProfile): string | null {
+        return null;
+    }
+
+    /** The save's text as it is now, the newest first; null when there is none. For followHeld. */
+    protected savedText(_username: string, _profile: PlayerProfile): string | null {
+        return null;
+    }
+
+    /** Makes an offline update of a held character to their recovery files too, once it is `stored`: `update` runs again, on that state. Never rejects. */
+    protected async followHeld(_username: string, _profile: PlayerProfile, _update: (save: PlayerSave) => void,
+        _change: { before: string | null; after: string | null; stored: Promise<void> }): Promise<void> {}
 
     /**
      * A login reads its save before the player is in the world (World.getPlayerByName finds them only once they've
@@ -102,18 +141,26 @@ export abstract class PlayerPersistence {
         if (World.getPlayerByName(username)) {
             throw new Error("Cannot copy an online account's save");
         }
+        if (this.heldFromLogin(username, from) || this.heldFromLogin(username, to)) {
+            throw new Error("Cannot copy the save of a character with a recovery file to be restored or dismissed");
+        }
         if (from === to || this.exists(username, to)) return false;
         const save = this.load(username, from);
         if (!save) return false;
         this.saveOffline(username, save, reason, to);
         this.noteOfflineWrite(username);
-        await this.flush();
+        await this.writeDone(username, to);
         return true;
     }
 
     /** Removes a profile's save; a backend that keeps a history re-keys it so a new character of that name starts clean. */
     public async delete(_username: string, _profile: PlayerProfile = MAIN_PROFILE): Promise<void> {
         throw new Error("This persistence backend does not support deleting saves");
+    }
+
+    /** Waits for the newest write of this one save; another character's failed write doesn't fail it. A backend that can't tell them apart waits for all. */
+    protected async writeDone(_username: string, _profile: PlayerProfile = MAIN_PROFILE): Promise<void> {
+        await this.flush();
     }
 
     protected saveOffline(_username: string, _save: PlayerSave, _reason: string, _profile: PlayerProfile = MAIN_PROFILE): void {
@@ -157,6 +204,14 @@ export abstract class PlayerPersistence {
                     console.error(`[persistence] could not write the new password to ${name} (${profile})`, error);
                     failure ??= error;
                 }
+            }
+        }
+        // The live character's save counts too: the change is only done once it is stored.
+        if (!offline) {
+            try {
+                await this.flush(player);
+            } catch (error) {
+                failure ??= error;
             }
         }
         if (failure) throw failure;
@@ -230,11 +285,40 @@ export abstract class PlayerPersistence {
         }
     }
 
-    /** Waits for the saves made so far. Fails while a held one is missing: nobody may count on it as written. */
-    public async flush(): Promise<void> {
+    /**
+     * Waits for the saves made so far. Fails while a held one is missing: nobody may count on it as written.
+     * With `player`, only that player's saves count: another's failed save is not theirs.
+     */
+    public async flush(player?: Player): Promise<void> {
         this.saveRequested();
+        if (player) {
+            if (this.heldSaves?.has(player)) throw new Error("The save is held: the server is shutting down");
+            const error = this.requestErrors.get(player);
+            if (error) throw error;
+            return;
+        }
         if (this.heldSaves?.size) throw new Error("Saves are held: the server is shutting down");
         if (this.requestErrors.size > 0) throw this.requestErrors.values().next().value;
+    }
+
+    /**
+     * For a shutdown: waits as `flush` does, but characters whose own save was refused don't fail it; they are returned,
+     * for `writeRecoveryFiles`. A backend without recovery files fails for them too.
+     */
+    public async refusedAtShutdown(): Promise<RefusedSave[]> {
+        await this.flush();
+        return [];
+    }
+
+    /** Writes a recovery file for each and returns the files; when one can't be written it throws and leaves none. */
+    public writeRecoveryFiles(_refused: RefusedSave[]): string[] {
+        return [];
+    }
+
+    /** Makes the saves still asked for. A backend that keeps its own record of failed saves needs none of these errors. */
+    protected settleRequests(): void {
+        this.saveRequested();
+        this.requestErrors.clear();
     }
 
     /** Whether this backend keeps a history of saves to roll back to. */
@@ -248,16 +332,11 @@ export abstract class PlayerPersistence {
     }
 
     /**
-     * Puts a snapshot back as the player's save; null when there is no such snapshot. With
-     * `online`, the player's next save writes it instead (log them out), so their logout save
-     * can't overwrite it.
+     * Puts a snapshot back as the player's save and returns it; null when there is no such snapshot. Not for a
+     * character who is online: take them out of the world first (`World.removeNow`), or they could go on handing over
+     * what the copy still has.
      */
-    public restoreSnapshot(
-        _username: string,
-        _id: number,
-        _options?: { online?: boolean },
-        _profile: PlayerProfile = MAIN_PROFILE
-    ): PlayerSaveRestore | null {
+    public restoreSnapshot(_username: string, _id: number, _profile: PlayerProfile = MAIN_PROFILE): PlayerSaveSnapshot | null {
         return null;
     }
 

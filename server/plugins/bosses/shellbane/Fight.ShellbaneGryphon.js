@@ -16,6 +16,7 @@
  * Combat.ShellbaneGryphon.js chooses each attack; this runs the specials.
  */
 const Common = require("./Common.ShellbaneGryphon");
+const Achievements = require("./CombatAchievements.ShellbaneGryphon");
 
 class Fight {
   constructor(cave, boss, random = Math.random) {
@@ -33,10 +34,16 @@ class Fight {
     this.whirling = null;
     this.stopped = false;
     this.freeAttack = null;
+    this.challenges = new Achievements.Challenges();
   }
 
   player() {
     return this.cave.players()[0] ?? null;
+  }
+
+  /** A special's typeless damage. */
+  hurt(player, amount) {
+    if (Common.hurtPlayer(player, amount) > 0) this.challenges.hurt = true;
   }
 
   // --- Choosing
@@ -79,7 +86,7 @@ class Fight {
       this.stun = { until: this.tickCount + knockback.stunTicks, countered: false };
       return;
     }
-    Common.hurtPlayer(player, Common.randomInt(0, knockback.max));
+    this.hurt(player, Common.randomInt(0, knockback.max));
     this.pushAway(player, knockback.push);
   }
 
@@ -136,7 +143,7 @@ class Fight {
     this.stun = null;
     if (stun.countered) return;
     player.sendMessage(Common.message("regains"));
-    Common.hurtPlayer(player, Common.randomInt(0, Common.data.knockback.max));
+    this.hurt(player, Common.randomInt(0, Common.data.knockback.max));
     this.pushAway(player, Common.data.knockback.push);
   }
 
@@ -187,7 +194,7 @@ class Fight {
     Common.tileGraphic(player, tile, Common.ids.spotanims.spitSplash);
     if (Common.chebyshev(player.getLocation(), tile) !== 0) return;
     if (!wearsAnything(player)) {
-      Common.hurtPlayer(player, this.corrosionHit(player));
+      this.hurt(player, this.corrosionHit(player));
       return;
     }
     const { spit } = Common.data;
@@ -205,10 +212,11 @@ class Fight {
     if (!corrosion) return;
     if (!wearsAnything(player)) {
       this.endCorrosion();
+      this.challenges.cleaned = true;
       return;
     }
     if (this.tickCount < corrosion.next) return;
-    Common.hurtPlayer(player, corrosion.damage);
+    this.hurt(player, corrosion.damage);
     corrosion.left -= 1;
     corrosion.next = this.tickCount + corrosion.every;
     setCorrosionVarp(player, corrosion.left);
@@ -276,7 +284,7 @@ class Fight {
       const under = this.whirlwindAt(player.getLocation());
       if (under) {
         const [min, max] = whirlwind.perTick[under.strength - 1];
-        Common.hurtPlayer(player, Common.randomInt(min, max));
+        this.hurt(player, Common.randomInt(min, max));
       }
     }
     if (whirling.burstAt !== null && this.tickCount >= whirling.burstAt) this.burst(player);
@@ -292,7 +300,7 @@ class Fight {
       const [min, max] = whirlwind.burst[w.strength - 1];
       hit = Math.max(hit, Common.randomInt(min, max));
     }
-    if (hit > 0) Common.hurtPlayer(player, hit);
+    if (hit > 0) this.hurt(player, hit);
     this.clearWhirlwinds();
   }
 
@@ -317,6 +325,7 @@ class Fight {
     // Immune to poison and venom (Wiki).
     if ((this.boss.getPoisonDamage?.() ?? 0) > 0) this.boss.setPoisonDamage(0);
     this.boss.setVenomed?.(false);
+    this.challenges.weigh(player);
     this.tickKnockback(player);
     this.tickStun(player);
     this.tickSpit(player);

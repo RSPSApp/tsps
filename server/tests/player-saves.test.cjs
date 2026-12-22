@@ -43,7 +43,7 @@ async function historyRows(name) {
   return persistence.database.prepare("SELECT reason FROM player_save_history WHERE username = ? ORDER BY id").all(name).map((row) => row.reason);
 }
 
-/** The coins in the saved row (read directly: load() is a login, which ends a pending rollback). */
+/** The coins in the saved row. */
 async function savedGold(name) {
   await persistence.flush();
   const row = persistence.database.prepare("SELECT save_json AS json FROM player_saves WHERE username = ?").get(persistence.normalizeUsername(name));
@@ -104,33 +104,11 @@ test("restoring a snapshot of an offline player writes it and keeps the replaced
   assert.equal(await savedGold("Bob"), 999);
 
   const restored = persistence.restoreSnapshot("Bob", old.id);
-  assert.equal(restored.pending, false);
+  assert.equal(restored.id, old.id);
   assert.equal(await savedGold("Bob"), 5);
   assert.deepEqual(await historyRows("bob"), ["logout", "logout", "rollback"],
     "the replaced save is already the newest copy, so pre-rollback adds nothing new");
   assert.equal(persistence.restoreSnapshot("Bob", 123456), null, "no such snapshot");
-});
-
-test("an online player's rollback is written by their next save (their state kept as pre-rollback) until they log in", async () => {
-  const p = player("Carol");
-  setGold(p, 1);
-  persistence.save(p, "logout");
-  const [old] = await snapshots("Carol");
-  setGold(p, 50);
-  persistence.save(p, "autosave");
-
-  assert.equal(persistence.restoreSnapshot("Carol", old.id, { online: true }).pending, true);
-  setGold(p, 70);
-  persistence.save(p, "autosave");
-  assert.equal(await savedGold("Carol"), 1, "an autosave before the logout writes the snapshot");
-  persistence.save(p, "logout");
-  assert.equal(await savedGold("Carol"), 1, "and so does the logout save");
-  assert.deepEqual(await historyRows("carol"), ["logout", "autosave", "pre-rollback", "rollback"]);
-
-  persistence.load("Carol");
-  setGold(p, 80);
-  persistence.save(p, "logout");
-  assert.equal(await savedGold("Carol"), 80, "after logging back in, saves are theirs again");
 });
 
 test("::rollback finds a copy by id or by age", async () => {
@@ -142,7 +120,7 @@ test("::rollback finds a copy by id or by age", async () => {
   assert.equal(parseTarget("yesterday"), null);
 });
 
-test("::snapshots and ::rollback on a player who is online log them out", async () => {
+test("::snapshots lists a player's copies, and ::rollback puts one back", async () => {
   const commands = {};
   SaveHistory.register({
     core: { ...PluginManager.getCoreApi(), GameConstants: { PLAYER_PERSISTENCE: persistence } },
@@ -162,18 +140,8 @@ test("::snapshots and ::rollback on a player who is online log them out", async 
   assert.equal(messages.length, 3, "a heading and two copies");
   assert.match(messages[2], new RegExp(`^#${old.id}  \\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d UTC  logout$`));
 
-  const { World } = PluginManager.getCoreApi();
-  let loggedOut = false;
-  const realLookup = World.getPlayerByName;
-  World.getPlayerByName = (name) => (name === "Dave" ? { requestLogout: () => { loggedOut = true; } } : undefined);
-  try {
-    commands.rollback({ player: owner, parts: ["rollback", "Dave", `#${old.id}`] });
-  } finally {
-    World.getPlayerByName = realLookup;
-  }
-  assert.ok(loggedOut);
-  assert.match(messages.at(-1), /Dave was online and has been logged out\./);
-  persistence.save(p, "logout");
+  commands.rollback({ player: owner, parts: ["rollback", "Dave", `#${old.id}`] });
+  assert.match(messages.at(-1), new RegExp(`^Dave is rolled back to #${old.id} `));
   assert.equal(await savedGold("Dave"), 3);
 });
 
@@ -240,6 +208,18 @@ test("the rollback script: a dry run changes nothing, --apply backs up and resto
   assert.ok(fs.existsSync(result.backup), "the database was copied first");
   assert.equal(await savedGold("Frank"), 10);
   assert.deepEqual((await historyRows("frank")).slice(-2), ["logout", "rollback"]);
+});
+
+test("the rollback script runs from the command line", async () => {
+  const p = player("Greta");
+  setGold(p, 10);
+  persistence.save(p, "logout");
+  await persistence.flush();
+  const { spawnSync } = require("node:child_process");
+  const script = (...args) => spawnSync(process.execPath, [path.join(__dirname, "../scripts/rollback-saves.mjs"), ...args], { encoding: "utf8", timeout: 30_000 });
+  const dry = script("--before", new Date(Date.now() + 1000).toISOString(), "--player", "Greta", "--database", DATABASE);
+  assert.match(dry.stdout, /greta: already at #\d+[^]*0 of 1 player\(s\)/, dry.stderr);
+  assert.equal(script("--database", DATABASE).status, 1, "no time given");
 });
 
 test("saves are written by the writer thread; a login before it's done gets the new save", async () => {
@@ -379,6 +359,190 @@ const persistenceBackends = [
   ["JSON", jsonPersistence],
   ["IndexedDB", new IndexedDbPlayerPersistence()],
 ];
+
+/** `fail()` makes every write of the character from then on fail, by the writer's check or the disk. */
+function failingWrites(t, backend, username) {
+  if (backend === persistence) {
+    const post = persistence.writer.postMessage.bind(persistence.writer);
+    t.mock.method(persistence.writer, "postMessage", (message) => post({ ...message, players: message.players.map((entry) => entry.username !== persistence.saveKey(username) ? entry
+      : { ...entry, writes: [{ kind: "row", json: "{\"position\":{}}" }] }) }));
+    return;
+  }
+  const fsp = require("node:fs/promises");
+  const rename = fsp.rename;
+  t.mock.method(fsp, "rename", (from, to) => (to === backend.resolveFilePath(username) ? Promise.reject(new Error("disk full")) : rename(from, to)));
+}
+
+const gold = (backend, name, profile) => backend.load(name, profile).getInventory()[0].getAmount();
+
+for (const [name, backend] of persistenceBackends) {
+  test(`${name}: an offline update, a profile copy and a player's flush answer for their own write only`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const [other, own] = [player(`Refused ${name}`), player(`Update ${name}`)];
+    setGold(other, 1);
+    setGold(own, 50);
+    backend.save(other, "logout");
+    backend.save(own, "logout");
+    await backend.flush();
+    failingWrites(t, backend, other.getUsername());
+    setGold(other, 2);
+    backend.save(other, "logout");
+    await assert.rejects(backend.flush());
+
+    let updates = 0;
+    assert.equal(await backend.updateOffline(own.getUsername(), (save) => { updates++; save.getInventory()[0].setAmount(75); }), true);
+    assert.equal(updates, 1);
+    assert.equal(await backend.copyProfile(own.getUsername(), "main", "hardcore"), true);
+    assert.deepEqual([gold(backend, own.getUsername()), gold(backend, own.getUsername(), "hardcore")], [75, 75]);
+    setGold(own, 80);
+    backend.save(own, "autosave");
+    await backend.flush(own);
+    assert.equal(gold(backend, own.getUsername()), 80);
+    await assert.rejects(backend.flush(other), "their own failure is still theirs");
+    await assert.rejects(backend.flush(), "and a full flush reports it");
+    await assert.rejects(backend.updateOffline(other.getUsername(), () => {}), "as does an update of that save");
+
+    t.mock.restoreAll();
+    backend.save(other, "logout");
+    await backend.flush();
+  });
+
+  test(`${name}: a refused offline update leaves the save as it was, so making it again counts once`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const p = player(`Again ${name}`);
+    setGold(p, 50);
+    backend.save(p, "logout");
+    await backend.flush();
+    const update = (save) => save.getInventory()[0].setAmount(save.getInventory()[0].getAmount() + 25);
+    await assert.rejects(backend.updateOffline(p.getUsername(), (save) => { update(save); save.getEquipment()[0].setAmount(NaN); }), /Refusing to save/);
+    assert.equal(gold(backend, p.getUsername()), 50);
+    await backend.updateOffline(p.getUsername(), update);
+    assert.equal(gold(backend, p.getUsername()), 75);
+    await backend.flush();
+  });
+
+  test(`${name}: a password change is only done once the live character's save is stored`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const p = player(`Password ${name}`);
+    setGold(p, 1);
+    failingWrites(t, backend, p.getUsername());
+    await assert.rejects(backend.changePassword(p, "salt:hash"));
+    t.mock.restoreAll();
+    await backend.changePassword(p, "salt:hash");
+    await backend.flush();
+    assert.equal(backend.load(p.getUsername()).getPasswordHashWithSalt(), "salt:hash");
+  });
+
+  test(`${name}: players saved together are stored with the newest state of each, or not at all when one is refused`, async (t) => {
+    t.mock.method(console, "error", () => {});
+    const [a, b] = [player(`Ann ${name}`), player(`Ben ${name}`)];
+    const set = (goldA, goldB) => { setGold(a, goldA); setGold(b, goldB); };
+    const stored = async () => {
+      await backend.flush();
+      return [a, b].map((p) => gold(backend, p.getUsername()));
+    };
+    set(1, 1);
+    backend.save(a, "autosave");
+    set(2, 2);
+    backend.saveTogether([a, b], "trade");
+    assert.deepEqual([a, b].map((p) => gold(backend, p.getUsername())), [2, 2], "a login gets it before it is written");
+    set(3, 3);
+    backend.save(a, "logout");
+    assert.deepEqual(await stored(), [3, 2], "queued before and after: the newest of each");
+
+    set(4, NaN);
+    let refusal;
+    try { backend.saveTogether([a, b], "trade"); } catch (error) { refusal = error; }
+    if (!refusal) await assert.rejects(backend.flush(), (error) => { refusal = error; return true; });
+    assert.match(refusal.message, /Refusing to save/);
+    assert.deepEqual([a, b].map((p) => gold(backend, p.getUsername())), [3, 2], "neither");
+    set(5, 5);
+    backend.save(b, "logout");
+    backend.save(a, "logout");
+    assert.deepEqual(await stored(), [5, 5], "each next save counts again");
+  });
+}
+
+test("a JSON save replaced while queued is stored once the newer one is", async (t) => {
+  const fsp = require("node:fs/promises");
+  const [first, p] = [player("In Front"), player("Replaced")];
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const mkdir = fsp.mkdir;
+  t.mock.method(fsp, "mkdir", async (...args) => { await gate; return mkdir(...args); });
+  jsonPersistence.save(first);
+  setGold(p, 1);
+  jsonPersistence.save(p);
+  const done = jsonPersistence.flush(p);
+  await new Promise((resolve) => setImmediate(resolve));
+  setGold(p, 2);
+  jsonPersistence.save(p);
+  release();
+  await done;
+  assert.equal(JSON.parse(fs.readFileSync(jsonPersistence.resolveFilePath("Replaced"), "utf8")).inventory[0].amount, 2);
+});
+
+test("two callers can wait for one write, and neither is answered before it is stored", async (t) => {
+  const p = player("Waited");
+  const answers = [];
+  const onWritten = persistence.onWritten.bind(persistence);
+  const held = t.mock.method(persistence, "onWritten", (answer) => answers.push(answer));
+  persistence.save(p, "logout");
+  let done = 0;
+  const waits = [persistence.flush(p), persistence.flush(p)].map((wait) => wait.then(() => done++));
+  while (answers.length === 0) await new Promise((resolve) => setTimeout(resolve, 5));
+  assert.equal(done, 0);
+  held.mock.restore();
+  onWritten(answers[0]);
+  await Promise.all(waits);
+  assert.equal(done, 2);
+});
+
+test("a writer that stops between two players saved together stores neither, and both once it is back", async (t) => {
+  const { spawnSync } = require("node:child_process");
+  const { DatabaseSync } = require("node:sqlite");
+  const [a, b] = [player("Cut One"), player("Cut Two")];
+  setGold(a, 1);
+  setGold(b, 1);
+  persistence.save(a, "logout");
+  persistence.save(b, "logout");
+  await persistence.flush();
+  const file = path.join(directory, "cut.sqlite");
+  persistence.database.exec(`VACUUM INTO '${file.replaceAll("\\", "/")}'`);
+
+  setGold(a, 2);
+  setGold(b, 2);
+  const messages = [];
+  const post = persistence.writer.postMessage.bind(persistence.writer);
+  t.mock.method(persistence.writer, "postMessage", (message) => { messages.push(message); post(message); });
+  persistence.saveTogether([a, b], "trade");
+
+  // The real writer in a process of its own, killed as the second player's row goes in.
+  const run = spawnSync(process.execPath, ["-e", `
+    const { DatabaseSync } = require("node:sqlite");
+    const { createWriter } = require(${JSON.stringify(path.resolve(__dirname, "../plugins/persistence/SaveWorker.SqlitePlayerPersistence.js"))});
+    const database = new DatabaseSync(${JSON.stringify(file)});
+    database.function("stop", () => { console.log("stopped"); process.kill(process.pid, "SIGKILL"); return 0; });
+    database.exec("CREATE TEMP TRIGGER cut AFTER UPDATE ON main.player_saves WHEN NEW.username = 'cut_two' BEGIN SELECT stop(); END");
+    const write = createWriter(database, ${require("../dist/game/content/skill/SkillManager").SkillManager.AMOUNT_OF_SKILLS});
+    for (const message of ${JSON.stringify(messages)}) console.log(JSON.stringify(write(message)));
+  `], { encoding: "utf8", timeout: 30_000 });
+  assert.match(run.stdout, /stopped/, run.stderr);
+  const after = new DatabaseSync(file);
+  const rows = after.prepare("SELECT save_json AS json FROM player_saves WHERE username IN ('cut_one', 'cut_two') ORDER BY username").all();
+  const copies = after.prepare("SELECT count(*) AS n FROM player_save_history WHERE username IN ('cut_one', 'cut_two')").get().n;
+  after.close();
+  assert.deepEqual(rows.map(({ json }) => JSON.parse(json).inventory[0].amount), [1, 1]);
+  assert.equal(copies, 2, "nor in the history");
+
+  setGold(a, 3);
+  setGold(b, 3);
+  const old = persistence.writer;
+  persistence.saveTogether([a, b], "trade");
+  await old.terminate();
+  await persistence.flush();
+  assert.deepEqual([await savedGold("Cut One"), await savedGold("Cut Two")], [3, 3], "sent again");
+});
 
 for (const [name, backend] of persistenceBackends) {
   test(`${name}: one value that can't be stored doesn't stop the rest of the character from saving`, async (t) => {
@@ -636,8 +800,8 @@ test("a delete whose own write fails rejects and keeps the save", async () => {
   const writer = persistence.writer;
   const post = writer.postMessage.bind(writer);
   // A row that fails validation in the same message makes the writer roll the delete back.
-  writer.postMessage = (message) => post(message.writes.some((write) => write.kind === "delete")
-    ? { ...message, writes: [...message.writes, { kind: "row", json: "{\"position\":{}}" }] }
+  writer.postMessage = (message) => post(message.players[0].writes.some((write) => write.kind === "delete")
+    ? { ...message, players: [{ ...message.players[0], writes: [...message.players[0].writes, { kind: "row", json: "{\"position\":{}}" }] }] }
     : message);
   const quiet = console.error;
   console.error = () => {};

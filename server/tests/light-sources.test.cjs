@@ -268,7 +268,38 @@ test("Lumbridge diary: lighting the unlit mining helmet in the castle basement c
   await useOn(f, 1, 0);
   assert.equal(idAt(f, 0), I.MINING_HELMET, "lit");
   assert.equal(DiaryProgress.doneTasks(f.p, diary).has(HELMET_TASK), true);
-  assert.ok(f.messages.includes("You light your mining helmet."), "the handler's own line");
+});
+
+// rsprox 1843 tick 5193; 910365 ticks 16998-17001, 17118-17121, 17130-17133 and 17141-17144; 910228 tick 17195.
+test("the mining helmet's light, Extinguish and level refusal are live's: spam lines, synth 3226 only when lit, no sequence", async (t) => {
+  const listen = (f) => {
+    const sender = f.p.getPacketSender(), typed = [], sounds = [];
+    t.mock.method(sender, "sendTypedMessage", (type, message) => { typed.push([type, message]); return sender; });
+    t.mock.method(sender, "sendSoundEffect", (id) => { sounds.push(id); return sender; });
+    return { typed, sounds };
+  };
+  const f = actor(t, 65);
+  const heard = listen(f);
+  f.inv.setItem(0, item(I.MINING_HELMET_2));
+  f.inv.setItem(1, item(I.TINDERBOX));
+  await useOn(f, 1, 0);
+  assert.equal(idAt(f, 0), I.MINING_HELMET);
+  assert.deepEqual(heard, { typed: [[core.ChatType.SPAM, "You light the helmet's lamp."]], sounds: [3226] });
+  heard.typed.length = heard.sounds.length = 0;
+  await extinguish(f, 0);
+  assert.equal(idAt(f, 0), I.MINING_HELMET_2);
+  assert.deepEqual(heard, { typed: [[core.ChatType.SPAM, "You extinguish the helmet."]], sounds: [] });
+  assert.deepEqual(f.messages, [], "no game message for either");
+  assert.equal(f.animations.length, 0);
+
+  const low = actor(t, 64);
+  const lowHeard = listen(low);
+  low.inv.setItem(0, item(I.MINING_HELMET_2));
+  low.inv.setItem(1, item(I.TINDERBOX));
+  await useOn(low, 1, 0);
+  assert.equal(idAt(low, 0), I.MINING_HELMET_2);
+  assert.deepEqual(low.messages, ["You need a Firemaking level of 65 to light a mining helmet."]);
+  assert.deepEqual(lowHeard, { typed: [], sounds: [] });
 });
 
 test("Lumbridge diary: lighting it elsewhere, or touching the lit helmet in the basement, credits nothing", async (t) => {

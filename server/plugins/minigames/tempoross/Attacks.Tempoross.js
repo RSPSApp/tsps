@@ -543,7 +543,7 @@ function douse(event) {
   player.getInventory().delete(ITEM.BUCKET_OF_WATER, 1);
   player.getInventory().adds(ITEM.BUCKET, 1);
   player.getInventory().refreshItems();
-  player.sendMessage("You extinguish the fire.");
+  Shared.spam(player, "You extinguish the fire.");
   cove.fight.addPoints(player, DATA.points.douse);
   CombatAchievements.doused(cove.fight, player);
   cove.fight.attacks.extinguish(fire);

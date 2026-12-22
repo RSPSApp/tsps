@@ -98,6 +98,12 @@ function setLoot(player, loot) {
   player.setAttribute(ATTR_LOOT, loot.length > 0 ? loot : null);
 }
 
+/** The collection log takes the raid's own weapon, also when a league got it as the megarare voucher (rsprox 227/01757 t26210). */
+function loggedId(id) {
+  const { CacheDefinitions, ItemIdentifiers } = Shared.core();
+  return id === CacheDefinitions.getObjId("leagues_megarare_voucher") ? ItemIdentifiers.TUMEKENS_SHADOW_UNCHARGED_ : id;
+}
+
 /**
  * The loot is opened (the sarcophagus searched, a chest opened): as in OSRS, that is when it
  * reaches the collection log. Each entry is marked, so reopening a part-claimed chest adds nothing.
@@ -109,7 +115,7 @@ function logClaimed(player) {
   const tracked = [];
   for (const entry of loot) {
     if (entry.logged) continue;
-    Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount: entry.amount });
+    Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: loggedId(entry.id), amount: entry.amount });
     if (entry.amount > 0) tracked.push([entry.id, entry.amount]);
     entry.logged = true;
     changed = true;
@@ -250,6 +256,12 @@ function rollRaidLoot(raid) {
       uniqueWinner = weightedPick(players, (player) => Math.max(0, pointsOf(player)) * boosts.get(player));
       uniqueId = unique.id;
     }
+  }
+  if (uniqueWinner) {
+    // "drops:rolled" { player, source, drops }: content may change the unique before it is kept (a league's megarare voucher).
+    const drops = [{ id: uniqueId, amount: 1 }];
+    Shared.api()?.emitCustomEvent?.("drops:rolled", { player: uniqueWinner, source: CHANCE_SOURCE, drops });
+    uniqueId = drops[0]?.id ?? uniqueId;
   }
   // "raid:team-uniques" { player, raid, hardMode, raidLevel, team }: content may give every raider a unique of their own (the leagues' 500+).
   const request = { player: uniqueWinner, raid: "toa", raidLevel, team: false };

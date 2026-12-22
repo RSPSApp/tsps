@@ -432,6 +432,59 @@ test('the door at stage 7: no cat, the High Priest\'s reminder; with one, "Hey p
   assert.equal(f.varbit(407), 1, 'the Apmeken jar is gone from its table');
 });
 
+/** The npc id of the player's follower, or null. */
+function followerId(f) {
+  const request = { player: f.p, pet: null };
+  PM.emitCustomEvent('pets:current', request);
+  return request.pet?.getId() ?? null;
+}
+
+/** At the pyramid door on stage 8 with the cat in slot 3, through it twice; `follower` is the pet that is out. */
+async function doorWithCarriedCat(t, { follower, full = false } = {}) {
+  const f = fixture(t, [3294, 2779, 0]);
+  setStage(f, 8);
+  f.p.setAttribute(VARS_KEY, { [VARBIT.JAR]: 2, [VARBIT.KLENTER]: 1 });
+  if (follower) PM.emitCustomEvent('pets:summon', { player: f.p, itemId: follower });
+  f.give(I().LOGS, 3);
+  f.give(CAT_ITEM);
+  if (full) f.give(I().LOGS, f.p.getInventory().getFreeSlots());
+  for (let i = 0; i < 2; i++) {
+    f.p.moveTo(new core.Location(3294, 2779, 0));
+    f.step();
+    await f.clickLoc(6614, 3294, 2778);
+    await f.talk();
+    f.step(3);
+    assert.ok(f.p.getArea()?.sourceTile, 'inside the copy');
+  }
+  return f;
+}
+
+test('the door with the cat carried: it comes out to follow, from a full inventory too', async (t) => {
+  for (const full of [false, true]) {
+    const f = await doorWithCarriedCat(t, { full });
+    assert.equal(followerId(f), 1620, 'the cat follows');
+    assert.equal(f.has(CAT_ITEM), 0);
+    assert.equal(f.has(I().LOGS), full ? 27 : 3, 'the rest of the inventory is untouched');
+  }
+});
+
+test('the door with the cat carried: the quest follows the pet system\'s answer', async (t) => {
+  for (const full of [false, true]) {
+    const f = await doorWithCarriedCat(t, { follower: 11995, full });
+    assert.equal(followerId(f), 2055, 'the other pet follows');
+    assert.equal(f.slot(CAT_ITEM), 3);
+    assert.equal(f.has(CAT_ITEM), 1);
+  }
+});
+
+test('the door with the cat carried and no pet system: the cat stays in its slot', async (t) => {
+  const emit = PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM, 'emitCustomEvent', (name, ...rest) => (name.startsWith('pets:') ? undefined : emit(name, ...rest)));
+  const f = await doorWithCarriedCat(t);
+  assert.equal(f.slot(CAT_ITEM), 3);
+  assert.equal(f.has(CAT_ITEM), 1);
+});
+
 /** Into the pyramid at a stage, through the door with a cat (the present's copy). */
 async function enterPyramid(f, value, vars = {}) {
   setStage(f, value);

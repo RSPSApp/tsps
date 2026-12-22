@@ -182,7 +182,8 @@ function departed(session, player, logout) {
   if (!session?.members.has(player)) return;
   session.members.delete(player);
   leftArena(session, player, logout === true);
-  if (session.isPrivate()) player.setAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, logout === true);
+  // Saved inside only for a player still in the room: one whose death ended as they left stands at their respawn.
+  if (session.isPrivate()) player.setAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, logout === true && core.AreaManager.inside(player.getLocation(), session.area));
 }
 
 /** Out of the arena however they went: the chain's state, the bar, the streak. */

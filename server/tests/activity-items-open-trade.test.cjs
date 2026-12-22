@@ -220,6 +220,14 @@ for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /ends|
   });
 }
 
+const WAITING = "inventory:window-items";
+const waiting = (f, id) => (f.player.getAttribute(WAITING) ?? []).filter((row) => row.id === id).reduce((n, row) => n + row.amount, 0);
+/** The partner's offer once: beside their full pack in an instance, whose floor goes with it, else where they stand. */
+function partnerHas(b) {
+  const inside = !!b.player.getPrivateArea() && !b.player.getPrivateArea().countsAsMainWorld();
+  assert.deepEqual([amount(b, PARTNERS), lying(b, PARTNERS), waiting(b, PARTNERS)], inside ? [0, 0, 1] : [0, 1, 0], "the partner's offer");
+}
+
 /** A new login from the player's save, read back from its file format. */
 function relogin(t, f) {
   const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
@@ -244,7 +252,7 @@ for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /leavi
       for (const f of [a, b]) fill(f, (k) => (full === "the player's own" ? JUNK[k] : items[0]));
       a.player.onLogout();
       assert.equal(lying(a, OWN), 0, "nothing of theirs is left where they were");
-      assert.equal(all(b, PARTNERS), 1, "the partner's offer, where they stand");
+      partnerHas(b);
       const next = relogin(t, a);
       assert.equal(all(next, OWN), 1);
       for (const g of ground(next, OWN)) assert.ok(g.getPosition().getDistance(next.player.getLocation()) <= 8);
@@ -255,8 +263,6 @@ for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /leavi
 }
 
 // ---- A lost connection closes the trade before the logout itself.
-const WAITING = "inventory:window-items";
-const waiting = (f, id) => (f.player.getAttribute(WAITING) ?? []).filter((row) => row.id === id).reduce((n, row) => n + row.amount, 0);
 const lose = (f) => f.connection.cleanup("socket_close");
 const gone = (...fs) => fs.every((f) => f.player.hasLeftWorld());
 
@@ -271,7 +277,7 @@ for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /leavi
     h.core.World.process();
     assert.ok(gone(a));
     assert.equal(lying(a, OWN), 0, "nothing of theirs is left where they were");
-    assert.equal(all(b, PARTNERS), 1, "the partner's offer, where they stand");
+    partnerHas(b);
     const next = relogin(t, a);
     assert.equal(all(next, OWN), 1);
     if (!name.startsWith("Creature")) for (const id of items) assert.equal(all(next, id), 0, `${id} stays behind`);

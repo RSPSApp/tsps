@@ -71,8 +71,8 @@ instance, where the floor goes with it, they wait for room in the inventory or f
 
 A player whose connection is gone while a fight, a death or a kill's rewards hold them in an instance
 (`Player.isHeldInInstance`) keeps the same way what a closing window has no room for. A death or a failed raid takes it
-from there with the rest; otherwise it comes back at the next login. The partner of a trade that ends so gets theirs once
-there is room, or outside the instance.
+from there with the rest; otherwise it comes back at the next login. When either side of a trade logs out or loses their
+connection, a partner in an instance gets what doesn't fit once there is room, or outside the instance.
 
 `persistence:snapshot` `{ player, save }` runs last. A handler that sets another inventory (the PvP Arena, which
 lends a character) replaces the window items with it. One that only takes items out edits the array it finds.

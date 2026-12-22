@@ -240,10 +240,11 @@ export class Trading {
         this.abort("Trade declined.");
         if (partner != null && partner.getTrading().getInteract() == this.player
             && partner.getTrading().getState() >= TradeState.TRADE_SCREEN) {
-            // Not their choice: in an instance, whose floor goes with it, what doesn't fit waits for room.
+            // The other one is leaving the world, not declining: in an instance, whose floor goes with it, what doesn't fit
+            // waits for room (their own connection may be next).
             const area = partner.getPrivateArea?.();
             partner.getTrading().abort("Other player declined trade.",
-                this.player.isHeldInInstance?.() === true && area != null && !area.countsAsMainWorld());
+                this.player.isQueuedToLeave?.() === true && area != null && !area.countsAsMainWorld());
         }
     }
 

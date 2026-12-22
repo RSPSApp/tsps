@@ -124,7 +124,7 @@ const WINDOWS = {
 };
 
 /** `a` in a fight, with OWN (and the raid's `supply`) in the window and a full pack; `b` the same with a whip in the trade. */
-async function ready(t, place, window, { supply = false } = {}) {
+async function ready(t, place, window, { supply = false, fight = true } = {}) {
   const at = PLACES[place](t);
   const { a, b } = at;
   for (const f of [a, b]) f.player.getInventory().resetItems();
@@ -137,7 +137,7 @@ async function ready(t, place, window, { supply = false } = {}) {
     for (const id of FILLER.slice(0, f.player.getInventory().getFreeSlots())) f.player.getInventory().add(new h.core.Item(id, 1), false);
     assert.equal(f.player.getInventory().getFreeSlots(), 0);
   }
-  a.player.getCombat().setUnderAttack(b.player);
+  if (fight) a.player.getCombat().setUnderAttack(b.player);
   return at;
 }
 
@@ -278,3 +278,28 @@ for (const place of ["Tombs of Amascut", "Theatre of Blood", "Chambers of Xeric"
   assert.deepEqual(beside(b), {});
   for (const item of h.core.ItemOnGroundManager.ownedBy(b.player.getUsername())) assert.equal(item.getPrivateArea(), null);
 });
+
+// ---- Both at once, out of a fight.
+const ENDS = {
+  "lose their connection": (f) => lose(f),
+  "log out": (f) => h.core.World.getRemovePlayerQueue().push(f.player),
+};
+PLACES.outside = (t) => { const [a, b] = [0, 1].map(() => actor(t, OUTSIDE)); for (const f of [a, b]) h.ticks(f, 1); return { a, b }; };
+for (const place of Object.keys(PLACES)) for (const [way, end] of Object.entries(ENDS)) for (const order of ["the first", "the second"]) {
+  test(`${place}: both sides of a trade ${way} in the same tick, ${order} closing it`, async (t) => {
+    const { a, b } = await ready(t, place, "a trade", { fight: false });
+    for (const f of order === "the first" ? [a, b] : [b, a]) end(f);
+    process_();
+    assert.deepEqual([online(a), online(b)], [false, false]);
+    for (const [f, own, others] of [[a, MINE, [WHIP]], [b, THEIRS, OWN.map(([id]) => id)]]) {
+      const left = floor(f);
+      if (place !== "outside") assert.deepEqual(left, {}, "nothing on the instance's floor");
+      for (const item of h.core.ItemOnGroundManager.ownedBy(f.player.getUsername())) if (item.getItem().getId() !== BONES) assert.equal(item.getPrivateArea(), null);
+      const next = relogin(t, f);
+      const has = total(pack(next), floor(next), left);
+      assert.deepEqual(has, own, "every item once, with its owner");
+      for (const id of others) assert.equal(has[id], undefined);
+      assert.deepEqual(beside(next), {});
+    }
+  });
+}

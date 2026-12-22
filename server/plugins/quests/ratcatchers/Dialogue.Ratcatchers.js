@@ -169,6 +169,9 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   const keptCharm = (player) => soldTo.get(player) ?? held(player, I.SNAKE_CHARM);
   const lostCharm = (player) => !owned(player, I.SNAKE_CHARM);
   const lostScroll = (player) => !owned(player, I.MUSIC_SCROLL);
+  const lostBasket = (player) => !owned(player, I.SNAKE_BASKET) && !owned(player, I.SNAKE_BASKET_FULL);
+  /** The charmer's starter kit: a slot for each part still missing. */
+  const noRoomForKit = (player) => player.getInventory().getFreeSlots() < Number(lostCharm(player)) + Number(lostBasket(player));
 
   const CONDITIONS = {
     "li-06O": (player) => held(player, I.CAT_TRAINING_MEDAL) || held(player, I.CAT_TRAINING_MEDAL_2),
@@ -199,6 +202,9 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     SpbdeZ: (player) => lostCharm(player) && !lostScroll(player),
     NqCxPD: (player) => lostScroll(player) && !lostCharm(player),
     nqrJQU: (player) => lostCharm(player) && lostScroll(player),
+    "R-ZW5K": noRoomForKit,
+    nJAtvc: (player) => !lostCharm(player) && lostBasket(player), "8yZQDi": (player) => lostCharm(player) && !lostBasket(player),
+    "18_JZ8": (player) => lostCharm(player) && lostBasket(player), bQculI: (player) => !lostCharm(player) && !lostBasket(player),
     zwP5KS: trainable,
     y2nrAo: (player) => training(player).wily,
     MaGFY6: (player) => { const cat = training(player); return !cat.overgrown && !cat.wily; },
@@ -369,7 +375,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
   function handleAction(event) {
     const { player, stepId, text } = event;
     if (!player || typeof stepId !== "string") return;
-    if (KIT[stepId] && !event.handled && !feudUnderWay(player)) {
+    if (KIT[stepId] && !event.handled) {
       event.handled = true;
       for (const id of KIT[stepId]) if (!held(player, id)) giveReward(player, id, 1);
       return;
@@ -401,7 +407,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     if (!owned(event.player, MANUAL)) giveReward(event.player, MANUAL, 1);
   }
 
-  /** What the charmer's own page hands over (1003250 tick 6893); during The Feud that quest hands it over. */
+  /** What the charmer's own page hands over (1003250 tick 6893). */
   const KIT = { Y3IL4b: [I.SNAKE_BASKET], YJYlWt: [I.SNAKE_CHARM], wXgto_: [I.SNAKE_CHARM, I.SNAKE_BASKET], RUEg7H: [I.MUSIC_SCROLL] };
   function feudUnderWay(player) {
     const request = { player, key: "the_feud", started: null };

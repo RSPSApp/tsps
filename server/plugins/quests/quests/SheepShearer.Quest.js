@@ -107,6 +107,7 @@ module.exports = function registerSheepShearerQuest(api) {
 
   /** Action step ids. */
   const GIVE_SHEARS_STEP_ID = "H9GkGT";
+  const SHEARS_OFFER = "Well, first things first, you need a pair of shears.";
   const START_WITH_20_BALLS_STEP_ID = "MW-4c0";
   const FINISHING_UP_STEP_ID = "l--V3R";
   const HANDING_IN_STEP_ID = "XaM2d6";
@@ -342,6 +343,13 @@ module.exports = function registerSheepShearerQuest(api) {
         startedThisTalk.add(event.player);
         event.player.sendMessage(questStartMessage(event.player, "Sheep Shearer"));
       };
+    }
+    // Asked again without shears he offers some with the same line. The start's own talk hands them over in its box; here
+    // the Wiki has no box, so they come with the line. Without this, a start cut short before the box gave none.
+    if (event.text.startsWith(SHEARS_OFFER) && quest.getStage(event.player) >= STAGE_STARTED
+      && !startedThisTalk.has(event.player) && !hasShears(event.player)) {
+      if (event.player.getInventory().isFull()) event.player.getInventory().full();
+      else event.player.getInventory().adds(SHEARS_ITEM_ID, 1);
     }
     const remaining = remainingWool(quest.getStage(event.player));
     event.text = event.text.replace("20 more balls of wool", `${remaining} more ${remaining === 1 ? "ball" : "balls"} of wool`)

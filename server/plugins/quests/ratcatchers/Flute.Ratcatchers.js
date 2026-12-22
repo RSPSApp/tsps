@@ -83,7 +83,7 @@ module.exports = function attachFlute(api, { state, talk, Scenes, show }) {
 
   function openFlute(event) {
     const { player } = event;
-    if (!player || state.stage(player) < STAGE.STORY_HEARD) return;
+    if (!player || state.stage(player) < STAGE.STORY_HEARD) return false; // The Feud's own Play
     event.handled = true;
     if (show.on(player)) return;
     if (state.stage(player) < STAGE.HAS_CHARM) return player.sendMessage(NOT_DEXTEROUS);
@@ -113,8 +113,9 @@ module.exports = function attachFlute(api, { state, talk, Scenes, show }) {
   function press(event) {
     const { player, buttonId } = event;
     const flute = player && flutes.get(player);
+    if (!flute) return false; // The Feud's own flute
     event.handled = true;
-    if (!flute || player.getInterfaceId() !== FLUTE) return;
+    if (player.getInterfaceId() !== FLUTE) return;
     const child = buttonId & 0xffff;
     if (child === BUTTON.next) return turn(player, flute, 1);
     if (child === BUTTON.previous) return turn(player, flute, -1);

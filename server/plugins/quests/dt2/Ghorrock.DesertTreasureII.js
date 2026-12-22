@@ -230,9 +230,9 @@ module.exports = function createGhorrock(api) {
       this.stats = Model.statsFor(false);
       const prep = this;
       this.fight = {
-        session: prep, player, active: false, over: false, stopped: false, events: [], pending: new Set(), stats: { gas: 12 },
+        session: prep, player, active: false, over: false, stopped: false, wokeAt: Infinity, events: [], pending: new Set(), stats: { gas: 12 },
         at(delay, action) { this.events.push({ due: prep.tick + delay, action }); },
-        freeze(ticks, ice = false) { freezePlayer(player, ticks, ice); },
+        freeze(ticks, by) { freezePlayer(player, ticks, by); },
         // Preparation.process wakes him (and sends "awakens") the tick after the bar fills.
         wake() { wakeArena(prep); prep.onWake?.(); },
       };
@@ -265,42 +265,66 @@ module.exports = function createGhorrock(api) {
       this.area.detach?.(npc) ?? this.area.remove?.(npc);
       api.removeNpc(npc);
     }
+    /** As the boss's visit: the player sees him from the entrance (Common.widenView), until they leave the asylum. */
+    widenView() {
+      if (this.viewWidened) return;
+      this.viewWidened = true;
+      this.previousNpcViewDistance = Common.widenView(this.player);
+    }
+    restoreView() {
+      if (!this.viewWidened) return;
+      this.viewWidened = false;
+      this.player.setNpcViewDistance(this.previousNpcViewDistance);
+    }
     end() {
       if (this.ended) return;
       this.ended = true;
+      this.restoreView();
       for (const npc of [...this.passive]) this.removePassive(npc);
     }
   }
 
-  function freezePlayer(player, ticks, ice) {
+  /** As the boss's Fight.freeze: `by` 'eye' adds the ice barrage impact and the beam's sounds, 'ice' only the stun sound (1703 ticks 10479, 10490). */
+  function freezePlayer(player, ticks, by) {
     const { graphics, preparation, messages, sounds } = Common.data;
     const { Graphic, TimerKey } = core();
     player.getTimers().registers(TimerKey.FREEZE, ticks);
     player.sendMessage(messages.frozen);
     player.performGraphicInSlot(preparation.freezeSlot, new Graphic(graphics.freeze, 0, preparation.freezeHeight));
-    if (ice) {
-      player.performGraphicInSlot(preparation.iceFreezeSlot, new Graphic(graphics.iceFreeze));
-      for (const id of sounds.iceFreeze) sound(player, id);
-    } else sound(player, sounds.eyeFreeze);
+    if (by === "eye") {
+      player.performGraphicInSlot(preparation.eyeFreezeSlot, new Graphic(graphics.eyeFreeze));
+      for (const id of sounds.eyeFreeze) sound(player, id);
+    } else sound(player, sounds.iceFreeze);
   }
 
-  /** The supplies on arrival: active while the Duke sleeps, inactive once he wakes (1703, 219579-219599). */
+  /**
+   * The supplies on arrival, two ticks after the rebuild as in the boss's room (1703 ticks 10463 and 10465), active
+   * while the Duke sleeps and inactive once he wakes (1703, 219579-219599). Tick 0 is the arrival's: the room is not
+   * processed again in the world cycle it starts in, whichever phase started it.
+   */
   function startArena(player, area) {
     const prep = new ArenaPrep(player, area);
-    Preparation.refresh(prep);
+    prep.startedCycle = core().World.getProcessCycle();
+    prep.roomDue = Common.data.timing.roomPlaced;
     return prep;
   }
   /** One tick of the sleeping Duke's room: passives expire, vats ferment, hazards run. */
   function processArena(prep) {
-    if (!prep || prep.ended) return;
+    if (!prep || prep.ended || prep.startedCycle === core().World.getProcessCycle()) return;
     prep.tick++;
     for (const [npc, due] of prep.passiveExpiry) if (prep.tick >= due) prep.removePassive(npc);
+    if (prep.roomDue != null && prep.tick >= prep.roomDue) {
+      prep.roomDue = null;
+      Preparation.refresh(prep);
+    }
     Preparation.process(prep);
     const fight = prep.fight;
     const due = fight.events.filter(event => event.due <= prep.tick);
     fight.events = fight.events.filter(event => event.due > prep.tick);
     for (const event of due) event.action();
     if (!fight.active && !fight.over && prep.player.getHitpoints?.() > 0) Hazards.preparation(fight);
+    // 1703: the awake idle loop on all six extremities from the tick after he wakes to the lethal hit's (10936-11230).
+    if (fight.active && !fight.over && prep.tick > fight.wokeAt) Common.animateEyes(prep, Common.data.animations.eyeAwake);
     if (prep.gaze) processGaze(prep);
   }
   /** Object clicks in the asylum, through the boss plugin's handlers. */
@@ -358,8 +382,8 @@ module.exports = function createGhorrock(api) {
     return true;
   }
   /**
-   * A poison on the sleeping Duke (1703, 219475-219566): anim 9401, sound 7249 and the poison bar
-   * up by 125 of 200; full, he wakes the next tick.
+   * A poison on the sleeping Duke (1703, 219475-219566): anim 9401, the feeding's facing and roar (Common.fed) and the
+   * poison bar up by 125 of 200; full, he wakes the next tick.
    */
   function feedDuke(prep, boss) {
     const { items, normal, meters, messages } = Common.data;
@@ -369,7 +393,7 @@ module.exports = function createGhorrock(api) {
     if (!result.consumed) return false;
     player.getInventory().deleteNumber(items.poison, 1);
     player.performAnimation(new (core().Animation)(9401));
-    sound(player, 7249, 30);
+    Common.fed(player, boss);
     prep.meter = result.meter;
     boss.setDisplayedHealth?.({ current: prep.meter, max: normal.meter, bar: meters.poison });
     api.emitCustomEvent("boss-hud:update", { player, current: prep.meter });
@@ -379,16 +403,47 @@ module.exports = function createGhorrock(api) {
     }
     return true;
   }
-  /** The Duke wakes: the hazards clear, the supplies go inactive, his gaze starts (1703, 219579). */
-  function wakeArena(prep) {
+  /**
+   * The Duke wakes: the hazards clear, the supplies go inactive, his gaze starts (1703, 219579). The extremities play
+   * their wake animation and become their awake locs a tick later (1703 ticks 10935, 10936), as the boss's; when the
+   * player comes back to a fight already started (`animate` false), they are awake at once.
+   */
+  function wakeArena(prep, animate = true) {
     const fight = prep.fight;
     if (fight.active) return;
     Hazards.clear(fight);
     fight.events = [];
     fight.active = true;
+    fight.wokeAt = prep.tick;
+    const { animations, objects } = Common.data;
+    if (animate) {
+      Common.animateEyes(prep, animations.eyeWake);
+      fight.at(1, () => Common.placeEyes(prep, objects.eyeAwakeOffset));
+    } else Common.placeEyes(prep, objects.eyeAwakeOffset);
     Preparation.refresh(prep);
     // 1703: the first gaze 30 ticks after he wakes (10935 -> 10965), then every 36-38 ticks.
     prep.gaze = { next: prep.tick + 30, resolveAt: null, hideAt: null };
+  }
+  /** The player's hit on the awake Duke: his positioned hit sound, once a tick, as the boss's (1703: 57 hit ticks). */
+  function arenaHit(prep, hit) {
+    if (!prep || prep.ended || !prep.fight.active || prep.fight.over) return;
+    Common.hitSound(prep, hit);
+  }
+  /**
+   * His death animation (1703 tick 11231, the tick after the lethal hit): the idle loop stops, the extremities close
+   * (10190) on this tick and the next and become their dead locs two ticks after it (11233), as the boss's. The death
+   * task runs before the room's tick, so `fight.at(1)` is this tick.
+   */
+  function arenaDeathAnimation(prep) {
+    const fight = prep?.fight;
+    if (!fight || prep.ended || fight.over) return;
+    fight.over = true;
+    prep.gaze = null;
+    const { animations, objects } = Common.data;
+    const close = () => Common.animateEyes(prep, animations.eyeDeath);
+    fight.at(1, close);
+    fight.at(2, close);
+    fight.at(3, () => Common.placeEyes(prep, objects.eyeDeadOffset));
   }
   const GAZE_INTERVAL = 36;
   function processGaze(prep) {
@@ -407,7 +462,7 @@ module.exports = function createGhorrock(api) {
         sender.sendTypedMessage(core().ChatType.SPAM, messages.gazeAvoided);
       } else {
         sender.sendTypedMessage(core().ChatType.SPAM, messages.gazeFailed);
-        player.performGraphicInSlot(preparation.iceFreezeSlot, new (core().Graphic)(graphics.gazeFail));
+        player.performGraphicInSlot(preparation.eyeFreezeSlot, new (core().Graphic)(graphics.gazeFail));
         later(player, 1, () => {
           player.getTimers().registers(core().TimerKey.FREEZE, timing.gazeFreeze);
           player.sendMessage(messages.gazeFrozen);
@@ -430,7 +485,7 @@ module.exports = function createGhorrock(api) {
     LOCKS, WRONG_CODE, WHITE_FLASH, SOURCE_ORIGIN, tumblerHint,
     later, sound, fadeOut, fadeIn, fadeMove, objectbox, doubleObjectbox, mesbox, confirm,
     openLock, answerLock, passGate, showOpenChest,
-    ArenaPrep, startArena, processArena, arenaObject, arenaGrind, feedDuke, wakeArena, processGaze,
+    ArenaPrep, startArena, processArena, arenaObject, arenaGrind, feedDuke, wakeArena, arenaHit, arenaDeathAnimation, processGaze,
   };
 };
 module.exports.LOCKS = LOCKS;

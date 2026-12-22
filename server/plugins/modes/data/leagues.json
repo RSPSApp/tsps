@@ -168,7 +168,8 @@
           "Trader Stan's Trading Post": { "GRANITE_2KG_": { "amount": 5, "near": [[2674, 3144], [2795, 3414]] } }
         }
       },
-      "passives": { "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 } }
+      "_lootKeysOff": "Wiki Trailblazer_League_(2020)/Areas/Wilderness: PvP deaths are treated as PvM deaths, and the gravestone moves to the respawn point.",
+      "passives": { "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone and Last Man Standing are disabled in leagues.", "minigames": ["nightmare-zone", "last-man-standing"] }, "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 }, "lootKeysOff": { "fromTier": 0 } }
     },
     "3": {
       "key": "shattered-relics",
@@ -180,6 +181,14 @@
       "_xp": "Wiki Shattered_Relics_League: 5x; 8x / 12x / 16x at the third / fifth / seventh fragment slot.",
       "xpMultiplier": { "base": 5, "fromTier": { "3": 8, "5": 12, "7": 16 } },
       "startingLevels": {},
+      "_starterKit": "Launch post (19 January 2022): the normal items from Tutorial Island in the backpack and bank (Wiki Tutorial Island's completion items and its 25 bank coins). By obj gameval name.",
+      "starterKit": [
+        ["bronze_axe", 1], ["bronze_pickaxe", 1], ["tinderbox", 1], ["net", 1], ["shrimp", 1],
+        ["bronze_dagger", 1], ["bronze_sword", 1], ["wooden_shield", 1], ["shortbow", 1], ["bronze_arrow", 25],
+        ["airrune", 25], ["mindrune", 15], ["bucket_empty", 1], ["pot_empty", 1], ["bread", 1],
+        ["waterrune", 6], ["earthrune", 4], ["bodyrune", 2]
+      ],
+      "starterBank": [["coins", 25]],
       "_passives": "This league's tiers are its fragment slots (Wiki Shattered_Relics_League, Tiers).",
       "passives": { "dropRate": { "fromTier": { "4": 2, "6": 3 } }, "runEnergy": { "fromTier": 2 }, "scrollBoxes": { "fromTier": 2 } }
     },
@@ -208,6 +217,9 @@
         "revenantFeeWaived": { "fromTier": 0 },
         "noMarkOverlevelPenalty": { "fromTier": 0 },
         "disabledShops": { "fromTier": 0, "shops": [1260] },
+        "minigamesOff": { "_wiki": "Wiki pages of Leagues II, IV, V and VI: Nightmare Zone and Last Man Standing are disabled in leagues.", "minigames": ["nightmare-zone", "last-man-standing"] },
+        "_pvpKeepsItems": "Wiki Update:Leagues IV FAQs & Teasers: 'You shouldn't lose any items on PvP death in Trailblazer Reloaded, including untradeables.'",
+        "pvpKeepsItems": { "fromTier": 0 },
         "dropRate": { "fromTier": { "1": 2, "4": 3, "6": 4, "8": 5 } },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
@@ -235,6 +247,7 @@
       "_startingLevels": "Wiki Raging_Echoes_League: level 3 Herblore and level 5 Runecraft.",
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5 },
       "passives": {
+        "minigamesOff": { "_wiki": "Raging Echoes and Demonic Pacts guides: Nightmare Zone and Last Man Standing are disabled in leagues.", "minigames": ["nightmare-zone", "last-man-standing"] },
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "lootKeysOff": { "fromTier": 0 },
         "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": "scaled", "oak": 2, "willow": 2, "teak": 2, "mahogany": 2, "maple": 14, "yew": 19, "magic": 19 } },
@@ -293,6 +306,9 @@
       },
       "_passives": "The tier structs' passive text in the rev 241 cache (struct 6436's tier enum, param 1020), as the relic interface shows it: tier 1 boosted drops x2, farming ticks every minute, minigame points x4, no run energy drain, clue scrolls as scroll boxes with saved step progress; tier 3 combat skills (Hitpoints and Prayer included) x1.5, Bigger and Badder free, Slayer task points x5 from the first task, superiors 1/50; tier 4 drops x5, minigame points x8. docs/leagues.md (Tier passives) lists the two left out.",
       "passives": {
+        "minigamesOff": { "_wiki": "Raging Echoes and Demonic Pacts guides: Nightmare Zone and Last Man Standing are disabled in leagues.", "minigames": ["nightmare-zone", "last-man-standing"] },
+        "coxChallengeWeights": { "_wiki": "Demonic_Pacts_League: arcane (21079) and dexterous (21034) prayer scrolls weigh 5 in Challenge Mode.", "weights": { "21034": 5, "21079": 5 } },
+        "forestry": { "multiplier": 3 },
         "raidDifficulty": { "fromTier": 0, "toaRaidLevel": 500, "hitpoints": 1.5, "defence": 1.25, "damage": 1.25 },
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
         "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 },
@@ -304,6 +320,7 @@
         "wildernessBossesOpen": { "fromTier": 0 },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
+        "instancedRabbitCave": { "fromTier": 0 },
         "farmingTicks": { "fromTier": 1, "multiplier": 5 },
         "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault", "aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing", "vale-totems"], "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"], "chompyKills": true },
         "slayer": { "fromTier": 3, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50 },

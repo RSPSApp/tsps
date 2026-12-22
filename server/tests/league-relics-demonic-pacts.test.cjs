@@ -208,12 +208,16 @@ test("Leagues Tutor hands out missing starter supplies and relics through either
   assert.match(clickAndContinue(), /enough inventory space/);
   inventory.delete(I.BUCKET, 2);
   assert.match(clickAndContinue(), /receive some items/);
-  assert.deepEqual([I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [1, 1, 0, 0, 0]);
-  inventory.delete(I.BUCKET, 3);
+  // The staff comes although one is banked, first of all, then the devices (rsprox 237/01156 t22016, 237/01098 t300).
+  assert.deepEqual([I.DRAMEN_STAFF, master, beginner, I.SPADE, I.IMPLING_JAR, relic].map((id) => inventory.getAmount(id)), [1, 1, 0, 0, 0, 0]);
+  assert.deepEqual(manager.getCurrent().getItemIds(), [I.DRAMEN_STAFF, master], "one box with both");
+  inventory.delete(I.BUCKET, 5);
   const claim = emit("npc-dialogue:action", { player, npcId, text: "Player receives missing items" });
   assert.equal(claim.handled, true);
-  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [0, 1, 1, 1, 1, 1]);
-  assert.match(clickAndContinue(), /no League items/);
+  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [2, 1, 1, 1, 1, 1]);
+  inventory.delete(I.BUCKET, 1);
+  assert.equal(clickAndContinue(), "You receive an item from the Tutor.");
+  assert.deepEqual([I.DRAMEN_STAFF, I.SPADE, I.IMPLING_JAR, beginner, master, relic].map((id) => inventory.getAmount(id)), [3, 1, 1, 1, 1, 1], "only the staff again");
   assert.equal(collect({ player: character("normal", "main"), npcId }), false);
   assert.equal(collect({ player, npcId: core.NpcIdentifiers.LEAGUES_TUTOR_2 }), false);
 });
@@ -780,6 +784,16 @@ test("Larcenist: sure pickpockets, ten times the pouches, loot noted and tenfold
     assert.equal(emit("thieving:pickpocket-target", { player, target: {}, alwaysSucceeds: false, pouchLimit: 28 }).pouchLimit, 28);
     assert.equal(emit("thieving:deplete-stall", { player, handled: false }).handled, false);
   }
+});
+
+test("Larcenist and Flow State on stealing valuables: ten a theft; a search roll every 2 ticks", () => {
+  const larcenist = cases(LARCENIST);
+  assert.equal(emit("house-robbery:loot", { player: larcenist.relic, amount: 14 }).amount, 140);
+  for (const player of others(larcenist)) assert.equal(emit("house-robbery:loot", { player, amount: 1 }).amount, 1);
+  const flow = cases(FLOW_STATE);
+  const pace = (player) => emit("skills:action-interval", { player, skill: Skill.THIEVING, kind: "house-robbery", ticks: 3 }).ticks;
+  assert.equal(pace(flow.relic), 2);
+  for (const player of others(flow)) assert.equal(pace(player), 3);
 });
 
 test("Larcenist: newly delivered notes leave older plain and preset copies untouched", () => {
@@ -1694,6 +1708,16 @@ test("Barbarian Gathering: bare hands chop and mine as the crystal axe and picka
   assert.deepEqual([pickaxe.id, pickaxe.key, pickaxe.attemptIntervalTicks, pickaxe.requiredLevel], [null, "crystal", crystalPickaxe.attemptIntervalTicks, 1]);
 
   assert.equal(pickaxe.animation.getId(), 13869);
+
+  // The Great Guardians' weight, asked of empty hands: a dragon pickaxe's (50 + Mining + 61) / 150.
+  const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const Guardians = require("../plugins/minigames/cox/Guardians.ChambersOfXeric");
+  Shared.bind(skillApi());
+  assert.equal(Guardians.pickaxeFactor(who.relic), (50 + Shared.level(who.relic, "MINING") + 61) / 150);
+  for (const player of others(who)) assert.equal(Guardians.pickaxeFactor(player), 0);
+  const hit = (type) => ({ getCombatType: () => type });
+  assert.ok(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MELEE)) > 0, "a punch");
+  assert.equal(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MAGIC)), 0, "not a spell");
 
   who.relic.getInventory().add(new core.Item(I.BRONZE_AXE, 1));
   who.relic.getInventory().add(new core.Item(I.BRONZE_PICKAXE, 1));
@@ -2944,6 +2968,31 @@ test("Minion: each unique Zamorak item used on the whistle raises the max hit by
     hooks.onItemOnItem(event);
     assert.equal(event.handled, false);
   }
+});
+
+test("Minion: an echo item offered to the whistle is refused and kept", () => {
+  const who = cases(MINION);
+  const player = who.relic;
+  const fang = core.CacheDefinitions.getObjId("fang_of_the_hound") ?? Array.from({ length: core.CacheDefinitions.getCounts().items }, (_, id) => id)
+    .find((id) => core.CacheDefinitions.getItem(id)?.name === "Fang of the hound");
+  player.setAttribute(Minion().ITEMS_ATTRIBUTE, null);
+  const inventory = player.getInventory();
+  inventory.resetItems();
+  inventory.adds(I.MINION_WHISTLE, 1);
+  inventory.adds(fang, 1);
+  const said = [];
+  Minion().minions.set(player, { npc: { forceChat: (text) => said.push(text) }, ticksLeft: 100 });
+  const event = { player, usedItemId: fang, usedItemSlot: 1, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
+  hooks.onItemOnItem(event);
+  Minion().minions.delete(player);
+  assert.equal(event.handled, true);
+  assert.deepEqual(said, ["Master won't take kindly to me having that..."]);
+  assert.equal(inventory.getAmount(fang), 1);
+  // The form the blowpipe drops in, without charges.
+  inventory.adds(30373, 1);
+  const empty = { player, usedItemId: 30373, usedItemSlot: 2, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
+  hooks.onItemOnItem(empty);
+  assert.equal(empty.handled, true);
 });
 
 test("Minion: its owner's placed kill drops worth the threshold are taken through the ground pickup (noted by the setting) while the minion is out; nobody else's, and none without it", (t) => {

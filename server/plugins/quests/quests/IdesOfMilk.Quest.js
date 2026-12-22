@@ -682,8 +682,10 @@ module.exports = function registerIdesOfMilkQuest(api) {
     arena.nextSpecial = quest.isComplete(arena.player) && Math.random() < 0.5 ? "stomp" : "charge";
     arena.stompsRemaining = 0;
     arena.respawnTask = null;
-    // ponytail: timed from the bull entering; live may start it at the first hit.
+    // Timed from the bull entering to the killing hit, as recorded (docs/ides-of-milk.md); two ticks is the fastest kill,
+    // by a halberd clicked as he spawns (Wiki talk, Brutus Speed-Trialist: 1.2 seconds).
     arena.startTick = World.getProcessCycle();
+    arena.killTick = null;
     arena.enter(npc);
     if (quest.isComplete(arena.player)) {
       api.emitCustomEvent("ides-of-milk:brutus-spawn", { player: arena.player });
@@ -755,6 +757,12 @@ module.exports = function registerIdesOfMilkQuest(api) {
     if (fightsByPlayer.has(request.player)) request.tile = { x: 3264, y: 3291, z: 0 };
   }
 
+  /** The killing hit, before the death animation: the end of the fight's time. */
+  function handleKillingHit({ npc }) {
+    const arena = npc?.getArea?.();
+    if (arena instanceof BullArena && arena.bull === npc) arena.killTick = World.getProcessCycle();
+  }
+
   function handleNpcDeath({ killer, npc }) {
     const arena = npc?.getArea?.();
     if (!(arena instanceof BullArena) || arena.bull !== npc) return;
@@ -762,7 +770,12 @@ module.exports = function registerIdesOfMilkQuest(api) {
     const player = arena.player;
     if (killer !== player) return;
     if (quest.isComplete(player)) {
-      if (!arena.demonic) countBrutusKill(player, World.getProcessCycle() - arena.startTick, true);
+      if (!arena.demonic) {
+        const ticks = (arena.killTick ?? World.getProcessCycle()) - arena.startTick;
+        countBrutusKill(player, ticks, true);
+        // After his count and duration, in the same tick: the order recorded for the tasks a kill finishes.
+        api.emitCustomEvent("ides-of-milk:brutus-slain", { player, ticks });
+      }
       arena.bull = null;
       arena.demonic = false;
       bullsByPlayer.delete(player);
@@ -1133,6 +1146,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemAction(handleItemAction);
   api.onItemOnNpc(feedAbyssalPotato);
+  api.onNpcBeforeDeath(handleKillingHit);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("gravestones:grave-location", graveByGate);
   api.registerNpcCombatMethodProvider([QUEST_BRUTUS_NPC_ID], BrutusCombat);

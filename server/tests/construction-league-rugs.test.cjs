@@ -12,6 +12,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
+const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 
 let core, C, House, Instance, Data, Goblin, MENU;
 
@@ -157,26 +158,39 @@ function remove(t, { player, house }, id) {
   return yes;
 }
 
-test("the rug and curtain menus hide the League rows until that item is carried", (t) => {
+function leagueRow(menu, menuRowId) {
+  const row = menu.rows.find((entry) => entry[2] === menuRowId);
+  assert.ok(row, `menu row ${menuRowId} is offered`);
+  return row;
+}
+
+test("the rug and curtain menus list the League rows, greyed until the materials are carried", (t) => {
   const f = owner(t);
   const rugs = openMenu(t, f, PARLOUR, "RUG");
-  assert.equal(rugs.menuRowIds.includes(5528), false);
+  assert.equal(leagueRow(rugs, 5528)[5], 0, "the League rug is listed greyed without the item");
   assert.equal(rugs.menuRowIds.includes(DEADMAN_ROW), false);
   f.player.getPacketSender().sendInterfaceRemoval();
 
   f.inventory.add(new core.Item(RUG_ITEM), false);
+  const rugOnly = openMenu(t, f, PARLOUR, "RUG");
+  assert.equal(leagueRow(rugOnly, 5528)[5], 0, "the rug item alone still leaves the row greyed");
+  f.player.getPacketSender().sendInterfaceRemoval();
+
+  giveMaterials(f.inventory, "LEAGUE_RUG");
   const withRug = openMenu(t, f, PARLOUR, "RUG");
-  assert.equal(withRug.menuRowIds.includes(5528), true, "the rug item alone lists the League rug");
+  assert.equal(leagueRow(withRug, 5528)[5], 1, "the rug and cloth make the row buildable");
   assert.equal(withRug.menuRowIds.includes(DEADMAN_ROW), false);
   f.player.getPacketSender().sendInterfaceRemoval();
 
   const curtains = openMenu(t, f, PARLOUR, "CURTAINS");
-  assert.equal(curtains.menuRowIds.includes(5538), false);
+  assert.equal(leagueRow(curtains, 5538)[5], 0, "the League curtains are listed greyed without the item");
   f.player.getPacketSender().sendInterfaceRemoval();
 
   f.inventory.add(new core.Item(CURTAIN_ITEM), false);
+  giveMaterials(f.inventory, "LEAGUE_CURTAINS");
   const withCurtains = openMenu(t, f, PARLOUR, "CURTAINS");
-  assert.equal(withCurtains.menuRowIds.includes(5538), true, "the curtains item alone lists the League curtains");
+  assert.equal(leagueRow(withCurtains, 5538)[5], 1, "the curtains and materials make the row buildable");
+  assert.equal(Data.BUILDABLE_BY_KEY.get("LEAGUE_CURTAINS").buildAnimationId, C.getSeqId("human_poh_build_wall"));
 });
 
 test("building a League rug fills that room only, and Remove returns the rug", (t) => {
@@ -265,9 +279,8 @@ test("goblin decorations leave League curtains as they are", (t) => {
 
 test("a hall stair space offers the League rug, which draws on the rug tiles", (t) => {
   const f = owner(t, { rooms: { "4,6": { roomKey: "SKILL_HALL_UP", rotation: 0, furniture: {} } } });
-  f.inventory.add(new core.Item(RUG_ITEM), false);
   const menu = openMenu(t, f, HALL, "SKILL_HALL_STAIRS_UP");
-  assert.equal(menu.menuRowIds.includes(5528), true);
+  assert.equal(leagueRow(menu, 5528)[5], 0, "the stair League rug is listed greyed without the item");
   assert.equal(menu.menuRowIds.includes(DEADMAN_ROW), false);
   f.player.getPacketSender().sendInterfaceRemoval();
 
@@ -289,4 +302,36 @@ test("dungeon corridor and junction still have no rug space", () => {
     const hotspots = Data.ROOM_BY_KEY.get(key).hotspots;
     assert.equal(hotspots.some((hotspot) => /RUG/.test(hotspot)), false, `${key} has no rug hotspot`);
   }
+});
+
+function deleteParlour(player, house) {
+  House.removeRoomPrompt(player, house, PARLOUR);
+  assert.equal(MultiChatboxPrompt.handleInterfaceActionClick({
+    player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1,
+  }), true);
+  settle();
+}
+
+test("deleting a room returns the League rug and curtains once per hotspot", (t) => {
+  const f = owner(t);
+  giveMaterials(f.inventory, "LEAGUE_RUG");
+  giveMaterials(f.inventory, "LEAGUE_CURTAINS");
+  pick(f.player, openMenu(t, f, PARLOUR, "RUG").rows, 5528);
+  pick(f.player, openMenu(t, f, PARLOUR, "CURTAINS").rows, 5538);
+  assert.equal(f.inventory.getAmount(RUG_ITEM), 0);
+  assert.equal(f.inventory.getAmount(CURTAIN_ITEM), 0);
+  deleteParlour(f.player, f.house);
+  assert.equal(f.inventory.getAmount(RUG_ITEM), 1);
+  assert.equal(f.inventory.getAmount(CURTAIN_ITEM), 1);
+  assert.equal(f.inventory.getAmount(CLOTH), 0, "cloth stays spent");
+});
+
+test("deleting a room built in creative mode returns no League item", (t) => {
+  const f = owner(t);
+  f.player.setAttribute("construction:creative", true);
+  pick(f.player, openMenu(t, f, PARLOUR, "RUG").rows, 5528);
+  pick(f.player, openMenu(t, f, PARLOUR, "CURTAINS").rows, 5538);
+  deleteParlour(f.player, f.house);
+  assert.equal(f.inventory.getAmount(RUG_ITEM), 0);
+  assert.equal(f.inventory.getAmount(CURTAIN_ITEM), 0);
 });

@@ -207,6 +207,24 @@ test("a saved fiery pool adopts the house flag and stamps the other ornate pools
   assert.equal(drawnIds(house, plain), 0);
 });
 
+test("adopting a save with two fiery pools gives back the extra pool scroll", (t) => {
+  const look = Ids.loc("league_4_poh_pool_rejuvenation");
+  const scroll = Ids.obj(Ornaments.KITS.ORNATE_REJUVENATION_POOL.scroll);
+  const { player, house } = ownerWith(t, "SUPERIOR_GARDEN", { POOL_SPACE: "ORNATE_REJUVENATION_POOL" }, true, {
+    "5,6": { roomKey: "SUPERIOR_GARDEN", rotation: 0, furniture: { POOL_SPACE: "ORNATE_REJUVENATION_POOL" } },
+  });
+  for (const furniture of house.furnitureEntries().map((row) => row.furniture).filter((piece) => piece.buildableKey === "ORNATE_REJUVENATION_POOL")) {
+    furniture.ornament = true;
+    furniture.displayObjectId = look;
+  }
+  delete house.save.leagueDecorations;
+  house.redrawFurniture();
+  assert.equal(house.save.leagueDecorations.pool, true);
+  assert.equal(player.getInventory().getAmount(scroll), 1);
+  house.redrawFurniture();
+  assert.equal(player.getInventory().getAmount(scroll), 1, "the extra scroll is given back once");
+});
+
 test("removing a garden returns the pool scroll only when no ornate pool is left", (t) => {
   const plain = 29241;
   const scroll = Ids.obj(Ornaments.KITS.ORNATE_REJUVENATION_POOL.scroll);

@@ -55,7 +55,7 @@
   {"key": "TORN_CURTAINS", "experience": 132, "menuRowId": 5535, "buildAnimationId": 3676, "objectIds": [6774], "materials": []},
   {"key": "CURTAINS", "experience": 225, "menuRowId": 5536, "buildAnimationId": 3676, "objectIds": [6775], "materials": []},
   {"key": "OPULENT_CURTAINS", "experience": 315, "menuRowId": 5537, "buildAnimationId": 3676, "objectIds": [6776], "materials": []},
-  {"key": "LEAGUE_CURTAINS", "experience": 487, "menuRowId": 5538, "buildAnimationId": 3676, "objectIds": [56079], "requiresItem": 30557, "returnsItem": true, "materials": []},
+  {"key": "LEAGUE_CURTAINS", "experience": 487, "menuRowId": 5538, "buildAnimationId": 3684, "objectIds": [56079], "requiresItem": 30557, "returnsItem": true, "materials": []},
   {"key": "OAK_STAIRCASE_UP", "experience": 680, "menuRowId": 5644, "buildAnimationId": 3676, "objectIds": [13497, 13497, -1, -1, -1], "materials": []},
   {"key": "OAK_STAIRCASE_DOWN", "experience": 680, "menuRowId": 5644, "buildAnimationId": 3676, "objectIds": [13498, 13498, -1, -1, -1], "materials": []},
   {"key": "TEAK_STAIRCASE_UP", "experience": 980, "menuRowId": 5647, "buildAnimationId": 3676, "objectIds": [13499, 13499, -1, -1, -1], "materials": []},

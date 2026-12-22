@@ -119,7 +119,14 @@ function applySaved(house) {
   const on = !!flagsOf(house).pool || pieces.some(wearsPool);
   if (on) {
     if (!flagsOf(house).pool) {
+      // Main decorated each ornate pool with its own scroll. Adopting that save as one
+      // house-wide theme would otherwise keep every extra scroll.
+      const paid = pieces.filter((furniture) => furniture.ornament).length;
       setPool(house, true);
+      if (paid > 1 && house.owner) {
+        const scroll = Ids.obj(KITS[POOL_KEY].scroll);
+        for (let i = 1; i < paid; i++) house.owner.getInventory().forceAdd(house.owner, new Item(scroll, 1));
+      }
       House.saveHouse(house);
     }
     stampPool(house);

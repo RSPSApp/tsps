@@ -786,7 +786,8 @@ pool in the house (`league_4_poh_pool_rejuvenation`). The choice is saved as
 `leagueDecorations.pool`. A newly built or loaded ornate pool takes that look. Revert on any
 fiery pool clears the theme from every ornate pool and returns one scroll. Varbit
 `poh_decor_leagues_4_pool` follows the house. Removing a garden returns the scroll only when no
-ornate rejuvenation pool is left. The Raging Echoes spirit tree, scrying pool, portal nexus and
+ornate rejuvenation pool is left. A save from before the house-wide flag, with more than one
+fiery pool, gives back every extra pool scroll when it loads. The Raging Echoes spirit tree, scrying pool, portal nexus and
 marble portal scrolls stay one piece per scroll: use consumes it, Remove gives it back. After a
 view on a decorated scrying pool, the player returns to the house entrance portal. A decorated
 marble portal keeps its look across a logout. An undirected portal stores no `ornamentPlain`.
@@ -795,12 +796,15 @@ The Raging Echoes rug and curtains are ordinary furniture (Wiki: Raging echoes r
 Raging echoes curtains (Construction); cache rows 5528 and 5538). The rug is 73 Construction, 82
 experience, 4 bolts of cloth and a Raging echoes rug (item 30554); the curtains are 65, 487
 experience, 3 mahogany planks, 3 bolts of cloth and Raging echoes curtains (item 30557). Each
-menu row appears only while that League item is in the inventory. Building fills the rug or
-curtain spaces of the room being built in. Remove returns only the League item. The rug also
+menu row is listed like any other piece, and greyed when the League item or the other materials
+are missing (rsprox 260, 258, 2635, 252 and 2609). Building fills the rug or curtain spaces of
+the room being built in. League curtains play `human_poh_build_wall`. Remove returns only the
+League item. Deleting the room gives that item back once per hotspot. The rug also
 goes on a hall or dungeon stair space. The rug's three locs follow the hotspot pieces: `56078`
-on the centre, `56077` on the edge, `56076` on the corner. A walled League curtain draws `poh_wall_deco_league05`.
+on the centre, `56077` on the edge, `56076` on the corner (rsprox 2610). A walled
+League curtain draws `poh_wall_deco_league05` (rsprox 258).
 Goblin decorations do not restyle League curtains. The Deadman rug stays out. The dungeon
-corridor and junction still have no rug space. No capture; Wiki and cache.
+corridor and junction still have no rug space.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).

@@ -1,6 +1,6 @@
 "use strict";
 
-const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, Location, Skill, ItemIdentifiers,
+const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, Item, Location, Skill, ItemIdentifiers,
   ItemDefinition, PlayerRights, Task, TaskManager, DialogueChainBuilder, OptionDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const { actionExperience } = require("../SkillActions");
@@ -991,6 +991,7 @@ function removeRoomPrompt(player, house, target, onNo = () => {}, onRemoved = ()
     const currentProblem = house.canRemoveRoom(target);
     if (currentProblem) return Menu.refuse(player, currentProblem);
     house.removeRoom(target);
+    returnLeagueFurniture(player, room);
     api.emitCustomEvent("construction:room-removed", { player, house, room });
     player.sendMessage("Room deleted!");
     rebuildRooms(player, house, onRemoved);
@@ -1669,9 +1670,7 @@ function chooseFurniture(player, house, target) {
   // The cache hides some rows from build menus; they are reached as an upgrade of what's there.
   const existing = house.getFurnitureAtTarget(target)?.buildableKey;
   const choices = hotspotChoices(target.hotspotKey)
-    .filter((buildable) => !buildable.hidden || buildable.materials.some((material) => material.source === existing))
-    // League rugs and curtains appear only while that piece is in the inventory (user; Wiki).
-    .filter((buildable) => buildable.requiresItem == null || player.getInventory().getAmount(buildable.requiresItem) > 0);
+    .filter((buildable) => !buildable.hidden || buildable.materials.some((material) => material.source === existing));
   if (choices.length === 0) {
     player.getPacketSender().sendInterfaceRemoval();
     player.sendMessage("This construction hotspot does not have a buildable configured yet.");
@@ -1744,6 +1743,18 @@ function returnedMaterials(furniture) {
     return material ? [material] : [];
   }
   return buildable?.returnsMaterials ? buildable.materials : [];
+}
+
+/** A deleted room gives back one League rug or curtains item per hotspot that was built with one. */
+function returnLeagueFurniture(player, room) {
+  const returned = new Set();
+  for (const furniture of Object.values(room?.furnitureByLocation ?? {})) {
+    const buildable = Data.BUILDABLE_BY_KEY.get(furniture.buildableKey);
+    if (!buildable?.returnsItem || furniture.free || returned.has(furniture.hotspotKey)) continue;
+    returned.add(furniture.hotspotKey);
+    // ponytail: forceAdd, as a League scroll is returned; no live case to copy for a full inventory.
+    player.getInventory().forceAdd(player, new Item(buildable.requiresItem, 1));
+  }
 }
 
 /** "Really remove it?" for the building-mode owner, then the piece at `location` comes out. */

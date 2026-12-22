@@ -542,9 +542,9 @@ tree, scrying pool, portal nexus and marble portal scrolls decorate one piece ea
 scroll on it in building mode; Remove gives the scroll back and leaves the furniture. After a
 view on a decorated scrying pool, the player returns to the house entrance portal. A decorated
 marble portal keeps that look after a logout. The Raging
-Echoes rug and curtains are ordinary furniture: the build menu lists each only while that League
-item is carried, building fills that room, and Remove returns only the League item. A walled
-League curtain draws the League wall decoration. Not done: the Demonic Pacts throne scroll.
+Echoes rug and curtains are ordinary furniture: the build menu lists each greyed when that League
+item is missing, building fills that room, Remove returns only the League item, and deleting the
+room gives that item back. A walled League curtain draws the League wall decoration. Not done: the Demonic Pacts throne scroll.
 
 ## Shattered Relics
 

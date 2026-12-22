@@ -35,6 +35,8 @@ import { PlayerStatus } from "../../../model/PlayerStatus";
 import { SecondsTimer } from "../../../model/SecondsTimer";
 import { Skill } from "../../../model/Skill";
 import { AreaManager } from "../../../model/areas/AreaManager";
+import { CacheMaps } from "../../../cache/CacheMaps";
+import { RegionManager } from "../../../collision/RegionManager";
 import { Bank } from "../../../model/container/impl/Bank";
 import { Equipment } from "../../../model/container/impl/Equipment";
 import { Inventory } from "../../../model/container/impl/Inventory";
@@ -1024,6 +1026,20 @@ export class Player extends Mobile {
         }
     }
 
+    /**
+     * Where a death that ended on the tick they leave the world brought the player back. They are still recorded in the
+     * area they died in, but its own logout spot is not for them.
+     */
+    private respawnTile: Location | null = null;
+
+    /** Notes `respawnTile`, before anything handles the logout. An instance's tile, off the world map, can't be saved and doesn't count. */
+    public noteRespawnTile(): void {
+        const area = this.getArea();
+        const at = this.getLocation();
+        this.respawnTile = this.deathTask?.respawnedNow() && area != null && !AreaManager.inside(at, area)
+            && CacheMaps.getArchiveIds(RegionManager.regionIdForTile(at.getX(), at.getY())) ? at.clone() : null;
+    }
+
     onLogout() {
         this.loggingOut = true;
         // A death still running here (stuck past its hold) ends with this session: the save below has the items as
@@ -1055,6 +1071,7 @@ export class Player extends Mobile {
                 console.error(`[World] area leave failed on logout (${this.getUsername()})`, err);
             }
         }
+        if (this.respawnTile != null) this.setLocation(this.respawnTile);
 
         // Do stuff...
         PluginManager.emitPlayerLogout({

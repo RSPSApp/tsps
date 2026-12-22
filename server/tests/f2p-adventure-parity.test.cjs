@@ -119,7 +119,7 @@ test('Ernest compost and poisoned fountain wait for the captured results; relog 
 test('Dragon Slayer dialogue selection is read-only; challenge and purchase advance on the recorded NPC lines', () => {
   const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,1);
   h.hooks.onNpcDialogueVariant[0]({player:p,npcId:N.OZIACH});assert.equal(h.quest.getStage(p),1);
-  h.line(p,N.OZIACH,'Slay the dragon of Crandor!').before();assert.equal(h.quest.getStage(p),2);assert.equal(p.varbits.get(3742),1);
+  h.line(p,N.OZIACH,"Go talk to the Guildmaster in the Champions' Guild.").before();assert.equal(h.quest.getStage(p),2);assert.equal(p.varbits.get(3742),1);
   p.items.set(I.COINS,2000);const offer=h.line(p,N.KLARENSE,"Okey-dokey! She's all yours!");assert.equal(p.items.get(I.COINS),2000);offer.before();assert.equal(p.items.get(I.COINS),0);assert.equal(h.quest.getStage(p),3);
   h.action(p,N.OZIACH,'0KEI_n');assert.equal(h.quest.getStage(p),3,'completion cannot bypass killing Elvarg');
 });
@@ -511,6 +511,238 @@ test('Ned checks the offered map form and never takes a second payment', () => {
     assert.equal(give().end, true);
     for (const id of offered) assert.equal(p.items.get(id), 1);
   }
+});
+
+/** Every spoken line so far: chat box group, chathead sequence, text as sent. Item boxes have no chathead. */
+const spokenLines = p => {
+  const lines = [];
+  for (const [op, uid, value] of p.log) {
+    if (op === 'sendInterfaceAnimation') lines.push([uid >> 16, value]);
+    else if (op === 'text' && (uid & 65535) === 6 && [217, 231].includes(uid >> 16)) {
+      if (lines.at(-1)?.length !== 2) lines.push([uid >> 16, null]);
+      lines.at(-1).push(value);
+    }
+  }
+  return lines;
+};
+function assertSpoken(p, npcName, lines) {
+  assert.deepEqual(spokenLines(p), lines);
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    lines.map(([group, , text]) => ((group === 217 ? 'Parity|' : npcName + '|') + text.replaceAll('<br>', ' ')).slice(0, 200)));
+  p.log.length = 0;
+}
+
+test('Dragon Slayer offer: recorded Guildmaster and Oziach lines, and Oziach starts the hunt with his last one', () => {
+  const h = harness('DragonSlayer'), p = player(); p.attrs.set('quest.points', 32);
+  p.combat = 60;
+  h.talk(p, N.GUILDMASTER);
+  for (const option of ['Can I have a quest?', 'Yes.']) { continueToMenu(h, p); h.choose(p, option); }
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  assertSpoken(p, 'Guildmaster', [
+    [231, 588, "Greetings!"],
+    [217, 554, "Can I have a quest?"],
+    [231, 567, "Aha!"],
+    [231, 569, "Yes! A mighty and perilous quest fit only for the most<br>powerful champions! And, at the end of it, you will earn<br>the right to wear the legendary rune platebody!"],
+    [217, 554, "So, what is this quest?"],
+    [231, 590, "You'll have to speak to Oziach, the maker of rune<br>armour. He sets the quests that champions must<br>complete in order to wear it."],
+    [231, 589, "Oziach lives in a hut, by the cliffs to the west of<br>Edgeville. He can be a little...odd...sometimes, though."],
+  ]);
+  assert.equal(h.quest.getStage(p), 1);
+
+  const slay = 'A dragon, that sounds like fun.', refuse = "I may be a champion, but I don't think I'm up to dragon-killing yet.";
+  const meet = answer => {
+    h.talk(p, N.OZIACH);
+    for (const option of ['Can you sell me a rune platebody?', "The Guildmaster of the Champions' Guild told me.",
+      'I thought you were going to give me a quest.', answer]) { continueToMenu(h, p); h.choose(p, option); }
+  };
+  meet(refuse);
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  assert.equal(h.quest.getStage(p), 1, 'turning him down does not start the hunt');
+  p.log.length = 0;
+  meet(slay);
+  h.continueUntil(p, () => p.text === 'But how can I defeat the dragon?');
+  assert.equal(h.quest.getStage(p), 1);
+  p.manager.advance();
+  assert.equal(h.quest.getStage(p), 2);
+  assert.deepEqual([3742, 3743, 3744, 3745, 3746].map(id => p.varbits.get(id)), [1, 1, 1, 1, 1]);
+  assertSpoken(p, 'Oziach', [
+    [231, 592, "Aye, 'tis a fair day my friend."],
+    [217, 554, "Can you sell me a rune platebody?"],
+    [231, 571, "So, how does thee know I 'ave some?"],
+    [217, 588, "The Guildmaster of the Champions' Guild told me."],
+    [231, 612, "Yes, I suppose he would, wouldn't he? He's always<br>sending you fancy-pants 'heroes' up to bother me.<br>Telling me I'll give them a quest or sommat like that."],
+    [231, 615, "Well, I'm not going to let just anyone wear my rune<br>platemail. It's only for heroes. So, leave me alone."],
+    [217, 571, "I thought you were going to give me a quest."],
+    [231, 610, "*Sigh*"],
+    [231, 615, "All right, I'll give ye a quest. I'll let ye wear my rune<br>platemail if ye..."],
+    [231, 605, "Slay the dragon of Crandor!"],
+    [217, 567, "A dragon, that sounds like fun!"],
+    [231, 589, "Hah, yes, you are a typical reckless adventurer, aren't<br>you? Now go kill the dragon and get out of my face."],
+    [217, 554, "But how can I defeat the dragon?"],
+    [231, 590, "Go talk to the Guildmaster in the Champions' Guild. He'll<br>help ye out if yer so keen on doing a quest. I'm not<br>going to be handholding any adventurers."],
+  ]);
+});
+
+test("Dragon Slayer offer side answers: the Guildmaster's place and reminder, and Oziach's detective (rev240 911378 ticks 1860-2068, rev242 900232 tick 984)", () => {
+  const h = harness('DragonSlayer'), p = player(); p.attrs.set('quest.points', 32); p.combat = 60;
+  const finish = () => h.continueUntil(p, () => !p.manager.getCurrent());
+  const ask = option => { continueToMenu(h, p); h.choose(p, option); };
+  h.talk(p, N.GUILDMASTER);
+  ask('What is this place?');
+  finish();
+  assertSpoken(p, 'Guildmaster', [
+    [231, 588, 'Greetings!'],
+    [217, 554, 'What is this place?'],
+    [231, 590, "This is the Champions' Guild. Only adventurers who<br>have proved themselves worthy by gaining influence<br>from quests are allowed in here."],
+  ]);
+  h.talk(p, N.GUILDMASTER);
+  ask('Can I have a quest?'); ask('No.');
+  finish();
+  assert.deepEqual(spokenLines(p).at(-1), [217, 588, "Actually, I'll give it a miss."]);
+  assert.equal(h.quest.getStage(p), 0);
+  p.log.length = 0;
+
+  h.quest.setStage(p, 1);
+  h.talk(p, N.GUILDMASTER);
+  ask('Can I have a quest?');
+  finish();
+  assertSpoken(p, 'Guildmaster', [
+    [231, 588, 'Greetings!'],
+    [217, 554, 'Can I have a quest?'],
+    [231, 589, "You're already on a quest for me, if I recall correctly.<br>Have you talked to Oziach yet?"],
+    [217, 588, 'No, not yet.'],
+    [231, 590, "Well, he's the only one who can grant you the right to<br>wear rune platemail. He lives in a hut, by the cliffs west<br>of Edgeville."],
+    [217, 588, "Okay, I'll go and talk to him."],
+  ]);
+
+  h.talk(p, N.OZIACH);
+  ask('Can you sell me a rune platebody?'); ask('I am a master detective.'); ask("That's a pity, I'm not a hero.");
+  finish();
+  assertSpoken(p, 'Oziach', [
+    [231, 592, "Aye, 'tis a fair day my friend."],
+    [217, 554, 'Can you sell me a rune platebody?'],
+    [231, 571, "So, how does thee know I 'ave some?"],
+    [217, 588, 'I am a master detective.'],
+    [231, 616, "Well, however you found out about it, I'm not going to<br>let just anyone wear my rune platemail. It's only for<br>heroes. So leave me alone."],
+    [217, 588, "That's a pity, I'm not a hero."],
+    [231, 605, 'Aye, I ken tell!'],
+  ]);
+  assert.equal(h.quest.getStage(p), 1);
+});
+
+test('Dragon Slayer briefing: recorded Guildmaster lines, clue varbits and the shorter second talk', () => {
+  // Only a player who has finished Pandemonium offers to captain the ship.
+  const pandemonium = harness('Pandemonium').quest, h = harness('DragonSlayer'), p = player(); pandemonium.setStage(p, 50); p.attrs.set('quest.points', 32);
+  h.quest.setStage(p, 1);
+  h.line(p, N.OZIACH, "Go talk to the Guildmaster in the Champions' Guild.").before();
+  const ask = option => { h.choose(p, option); continueToMenu(h, p); };
+  const starts = { 18306: ["If you're serious", 1], 3742: ['Adventurers sometimes', 0], 3743: ['Thalzar was', 0],
+    3744: ['A few weeks', 0], 3745: ['Quite a specific', 0], 3746: ["That part shouldn't", 0] };
+  const changed = {}, sendVarbit = p.varbits.set.bind(p.varbits);
+  p.varbits.set = (id, value) => { if (starts[id]) changed[id] = [p.log.filter(row => row[0] === 'sendTypedMessage').length, value]; return sendVarbit(id, value); };
+  h.talk(p, N.GUILDMASTER); continueToMenu(h, p);
+  assert.deepEqual(p.prompt.options, ['What is this place?', 'I talked to Oziach...']);
+  ask('I talked to Oziach...');
+  ask('What kind of ship do I need?');
+  ask("How can I protect myself from the dragon's breath?");
+  ask('Where can I find a map to Crandor?');
+  p.full = true; ask("Where is Melzar's map piece?"); p.full = false;
+  assert.ok(!p.items.get(I.MAZE_KEY));
+  ask("Where is Thalzar's map piece?");
+  ask("Where is Lozar's map piece?");
+  h.choose(p, "Okay, I'll get going!");
+  h.continueUntil(p, () => !p.manager.getCurrent());
+  const heard = p.log.filter(row => row[0] === 'sendTypedMessage').map(row => row[2].split('|')[1]);
+  for (const [id, [opening, value]] of Object.entries(starts)) {
+    assert.equal(changed[id]?.[1], value, `varbit ${id}`);
+    const line = heard.findIndex(text => text.startsWith(opening));
+    assert.equal(heard[changed[id][0]], heard[line], `varbit ${id} changes with "${opening}"`);
+  }
+  assertSpoken(p, 'Guildmaster', [
+    [231, 588, "Greetings!"],
+    [217, 588, "I talked to Oziach and he gave me a quest."],
+    [231, 554, "Oh? What did he tell you to do?"],
+    [217, 588, "Defeat the dragon of Crandor."],
+    [231, 596, "The dragon of Crandor?"],
+    [217, 588, "Um, yes..."],
+    [231, 596, "Goodness, he hasn't given you an easy job, has he?"],
+    [217, 554, "What's so special about this dragon?"],
+    [231, 570, "Thirty years ago, Crandor was a thriving community<br>with a great tradition of mages and adventurers. Many<br>Crandorians even earned the right to be part of the<br>Champions' Guild!"],
+    [231, 612, "One of their adventurers went too far, however. He<br>descended into the volcano in the centre of Crandor<br>and woke the dragon Elvarg."],
+    [231, 569, "He must have fought valiantly against the dragon<br>because they say that, to this day, she has a scar down<br>her side,"],
+    [231, 597, "but the dragon still won the fight. She emerged and laid<br>waste to the whole of Crandor with her fire breath!"],
+    [231, 599, "Some refugees managed to escape in fishing boats.<br>They landed on the coast, north of Rimmington, and<br>set up camp but the dragon followed them and burned<br>the camp to the ground."],
+    [231, 590, "Out of all the people of Crandor there were only three<br>survivors: a trio of wizards who used magic to escape.<br>Their names were Thalzar, Lozar and Melzar."],
+    [231, 590, "If you're serious about taking on Elvarg, first you'll<br>need to get to Crandor, and to my knowledge, the only<br>way to do that is by sea."],
+    [217, 554, "So I just sail over there? Seems easy enough."],
+    [231, 577, "If only that were true. The island is surrounded by<br>dangerous underwater reefs. You'll need a map to<br>guide you through them and a ship capable of doing so."],
+    [231, 577, "And then of course there's the dragon herself. Once<br>you reach Crandor, you'll need some kind of protection<br>against her breath."],
+    [217, 554, "What kind of ship do I need?"],
+    [231, 590, "Quite a specific one I'm afraid. Even with a map, very<br>few ships will be able to navigate the reefs around the<br>island. You're going to need one of Crandorian design."],
+    [231, 591, "If there's still one in existence, it's probably in Port<br>Sarim. However, a ship will also need a captain, and I'm<br>not sure where you'd find one willing to sail to<br>Crandor!"],
+    [217, 555, "Could I not just captain it myself? I have some<br>experience in that area."],
+    [231, 590, "I suppose you could, but given you have a dragon to<br>be dealing with, I'd suggest getting someone else to<br>worry about the captaining for you."],
+    [217, 554, "How can I protect myself from the dragon's breath?"],
+    [231, 590, "That part shouldn't be too difficult, actually. I believe<br>the Duke of Lumbridge has a special shield in his<br>armoury that is enchanted against dragon's breath."],
+    [217, 554, "Where can I find a map to Crandor?"],
+    [231, 591, "After what happened, people were afraid of enraging the<br>dragon. Most maps to the island were destroyed, but I<br>have heard that one survived. It was held by Melzar,<br>Thalzar and Lozar."],
+    [231, 589, "However, the three apparently split the map into three<br>pieces, with each of them taking one piece."],
+    [217, 554, "Where is Melzar's map piece?"],
+    [231, 590, "Melzar built a castle on the site of the Crandorian<br>refugee camp, north of Rimmington. He's locked himself<br>in there and no one's seen him for years."],
+    [231, 591, "The inside of his castle is like a maze, and is populated<br>by undead monsters. Maybe, if you could get all the<br>way through the maze, you could find his piece of the<br>map."],
+    [231, 589, "Adventurers sometimes go in there to prove themselves,<br>so I can give you this key to Melzar's Maze."],
+    [231, 589, "Ask me about Melzar's map piece again when you have<br>enough free inventory space for the key."],
+    [217, 554, "Where is Thalzar's map piece?"],
+    [231, 590, "Thalzar was the most paranoid of the three wizards. He<br>hid his map piece and took the secret of its location to<br>his grave."],
+    [231, 590, "I don't think you'd be able to find out where it is by<br>ordinary means. You'll need to talk to the Oracle on<br>Ice Mountain."],
+    [217, 554, "Where is Lozar's map piece?"],
+    [231, 611, "A few weeks ago, I'd have told you to speak to Lozar<br>herself, in her house across the river from Lumbridge."],
+    [231, 612, "Unfortunately, goblin raiders killed her and stole<br>everything. One of the goblins from the Goblin Village<br>probably has the map piece now."],
+    [217, 567, "Okay, I'll get going!"],
+  ]);
+
+  // Rev 243 9105ee12 t3213-3280: still before the ship is bought.
+  assert.equal(h.quest.getStage(p), 2);
+  h.talk(p, N.GUILDMASTER); continueToMenu(h, p);
+  assert.deepEqual(p.prompt.options, ['What is this place?', 'About my quest to kill the dragon...']);
+  ask('About my quest to kill the dragon...');
+  assert.deepEqual(p.prompt.options, ['Where can I find a map to Crandor?', 'What kind of ship do I need?',
+    "How can I protect myself from the dragon's breath?", "What's so special about this dragon?", "Okay, I'll get going!"]);
+  ask('Where can I find a map to Crandor?');
+  ask("Where is Melzar's map piece?");
+  assert.equal(p.items.get(I.MAZE_KEY), 1);
+  assert.deepEqual(p.prompt.options, ["Where is Thalzar's map piece?", "Where is Lozar's map piece?", 'What kind of ship do I need?',
+    "How can I protect myself from the dragon's breath?", "Okay, I'll get going!"]);
+  assertSpoken(p, 'Guildmaster', [
+    [231, 588, "Greetings!"],
+    [217, 554, "About my quest to kill the dragon..."],
+    [231, 590, "If you're serious about taking on Elvarg, first you'll<br>need to get to Crandor, and to my knowledge, the only<br>way to do that is by sea."],
+    [217, 554, "So I just sail over there? Seems easy enough."],
+    [231, 577, "If only that were true. The island is surrounded by<br>dangerous underwater reefs. You'll need a map to<br>guide you through them and a ship capable of doing so."],
+    [231, 577, "And then of course there's the dragon herself. Once<br>you reach Crandor, you'll need some kind of protection<br>against her breath."],
+    [217, 554, "Where can I find a map to Crandor?"],
+    [231, 591, "After what happened, people were afraid of enraging the<br>dragon. Most maps to the island were destroyed, but I<br>have heard that one survived. It was held by Melzar,<br>Thalzar and Lozar."],
+    [231, 589, "However, the three apparently split the map into three<br>pieces, with each of them taking one piece."],
+    [217, 554, "Where is Melzar's map piece?"],
+    [231, 590, "Melzar built a castle on the site of the Crandorian<br>refugee camp, north of Rimmington. He's locked himself<br>in there and no one's seen him for years."],
+    [231, 591, "The inside of his castle is like a maze, and is populated<br>by undead monsters. Maybe, if you could get all the<br>way through the maze, you could find his piece of the<br>map."],
+    [231, 589, "Adventurers sometimes go in there to prove themselves,<br>so I can give you this key to Melzar's Maze."],
+  ]);
+});
+
+test('Dragon Slayer ending: recorded Oziach lines after the kill', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 9); p.attrs.set('dragon-slayer:elvarg-killed', 1); p.items.set(I.ELVARGS_HEAD, 1);
+  h.talk(p, N.OZIACH);
+  h.continueUntil(p, () => p.text.startsWith('Yer a true hero'));
+  assertSpoken(p, 'Oziach', [
+    [231, 554, "Have ye slayed that dragon yet?"],
+    [217, 567, "Yes, I have!"],
+    [217, 567, "I have its head here."],
+    [231, 571, "You actually did it?"],
+    [231, 588, "I underestimated ye, adventurer. I apologise."],
+    [231, 589, "Yer a true hero, and I'd be happy to sell ye rune<br>platebodies."],
+  ]);
 });
 
 test('Dragon Slayer map chests open first, then give the map in an item box as they shut (rev242 ticks 1421-1435, 2693-2709)', () => {

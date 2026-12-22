@@ -605,6 +605,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `KillCountMessages` | KillCountMessages | bosses | yes | Tells the kill count on a kill for bosses whose count is kept only by Combat Achievements. (members only) |
 | `KingBlackDragon` | KingBlackDragon | bosses | yes | The King Black Dragon: the Lava Maze ladder, the spider room's lever into the lair and the lair's lever out, and the fight with dragonfire checked against antifire protection. (members only) |
 | `Kraken` | Kraken | bosses | yes | The Kraken and cave krakens in Kraken Cove: disturb the whirlpool to surface them, four tentacles beside the boss, and Magic-only damage. (members only) |
+| `LizardmanShaman` | LizardmanShaman | bosses | yes | The Kourend lizardman shamans' attacks: ranged, melee, acid spit, jump and exploding spawns. (members only) |
 | `Leviathan` | Leviathan | bosses | yes | The Leviathan: its site, the fight and the rewards. (members only) |
 | `MadAngel` | MadAngel | bosses | yes | The Mad Angel in Ardeaglais on Wyrmscraig: the cathedral doors and pew, a private cathedral, the fight and the kill. (members only) |
 | `MaggotKing` | MaggotKing | bosses | yes | The solo Maggot King lair, entered through Vampyrium's darkwood trees after The Blood Moon Rises. (members only) |

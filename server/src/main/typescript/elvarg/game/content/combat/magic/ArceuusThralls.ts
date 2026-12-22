@@ -168,6 +168,7 @@ export class ArceuusThralls {
     public static summon(player: Player, npcId: number, prayerCost: number, maxHit: number, attackDistance: number,
         spawn?: { rise: number; impact: number; kind?: string; attack?: number; travel?: { id: number; start: number; startHeight: number } },
         castSound?: number): void {
+        PluginManager.emitCustomEvent("magic:thrall-summoned", { player, npcId });
         const previous = player.getAttribute(THRALL_KEY) as NPC | null;
         if (previous?.isRegistered()) {
             const previousName = THRALL_NAMES.get(previous);

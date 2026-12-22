@@ -122,6 +122,7 @@ function serve(player, itemId) {
   Shared.syncHud(player, session);
   Shared.syncViewers(session, player);
   player.sendMessage(`You serve the ${dish.name}.`);
+  Shared.api().emitCustomEvent("mess:served", { player, dish: dish.key });
   return true;
 }
 

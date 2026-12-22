@@ -23076,14 +23076,16 @@
             "server/plugins/minigames/duelarena/Rank.DuelArena.js",
             "server/plugins/minigames/duelarena/Scoreboard.DuelArena.js",
             "server/plugins/minigames/duelarena/Stash.DuelArena.js",
-            "server/plugins/minigames/duelarena/UnrankedDuel.DuelArena.js"
+            "server/plugins/minigames/duelarena/UnrankedDuel.DuelArena.js",
+            "server/tests/minigame-stash-open-window.test.cjs"
           ],
           "devNotes": [
             "Duel Arena is implemented with two screens: the server-defined staking options group (OPTIONS=30011) when DuelStaking.plugin.js enables staking, and the cache-native confirmation group (756) otherwise; rules are config 286 bits, snapshots guard mid-duel changes, and winnings settle through duelarena:settle-winnings with full-inventory spill.",
             "Main 3b61a15a8 (6 November 2026): #2258 feat(interface): add Character Summary and persistent PvP statistics; #2350 PvP Arena: open the Grouping side panel and run ranked 1v1s. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026): #3175 and #3492 implement unranked and ranked 1v1s, weekly builds, rating changes and match rewards. #3632 fixes the points shop. Tournament and hiscore parity still need verification.",
             "2026-11-24, main 74609edfe: Ranked Duels are members-world only (https://github.com/RSPSApp/tsps/pull/4537); joining a fight no longer cures poison or venom (https://github.com/RSPSApp/tsps/pull/4859); own Tele Block ends on entry and the Vengeance cooldown and divine potions no longer carry out (https://github.com/RSPSApp/tsps/pull/4867); a Spellbook Swap book is not kept on entry (https://github.com/RSPSApp/tsps/pull/5344). Objectives remains in-progress per its earlier notes. Existing task statuses are unchanged.",
-            "2026-12-12, #6844 item 5: Surgeon General Tafani spawned on a blocked tile and could not wander; she now spawns at 3370,3274 with wander radius 5, the 11x11 square she walks in rsprox recordings (e.g. 1593, 1596, 797; the Wiki map pin 3372,3276 is 2 tiles north-east). Verified by server/tests/emirs-arena-tafani-spawn.test.cjs. Task statuses unchanged."
+            "2026-12-12, #6844 item 5: Surgeon General Tafani spawned on a blocked tile and could not wander; she now spawns at 3370,3274 with wander radius 5, the 11x11 square she walks in rsprox recordings (e.g. 1593, 1596, 797; the Wiki map pin 3372,3276 is 2 tiles north-east). Verified by server/tests/emirs-arena-tafani-spawn.test.cjs. Task statuses unchanged.",
+            "2026-12-22: an open window (Guide prices, a trade) is closed before the player's own things are put aside for a duel and before they come back, so the items in it stay with them. Verified by server/tests/minigame-stash-open-window.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -23435,7 +23437,8 @@
             "server/plugins/minigames/lms/Rewards.LastManStanding.js",
             "server/plugins/minigames/lms/Stash.LastManStanding.js",
             "server/tests/last-man-standing.test.cjs",
-            "docs/last-man-standing.md"
+            "docs/last-man-standing.md",
+            "server/tests/minigame-stash-open-window.test.cjs"
           ],
           "devNotes": [
             "Main 8166111fa: #1375 Casual, Competitive and High Stakes in the Ferox Enclave from a recording of eight games: Lisa's lobby, loadouts, chests, the fog, the coffer and Justine's shop. Trinity Outpost's safe zone and item passives on LMS copies are missing.",
@@ -23443,7 +23446,8 @@
             "Main 8403b60db (4 November 2026): #2217 — Ned shop/destroy feedback and trade-window cancellation are corrected; remaining arena mechanics/cleanup scope stays partial.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4362 Settings: the examine price line on plugin item interfaces. #3835 World config: plugins declare their own options (v0.1). #3668 Last Man Standing: prayers the game refuses go off as it starts. 10 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: Entry ends the player's own Tele Block and no longer carries the Vengeance cooldown, divine potions (https://github.com/RSPSApp/tsps/pull/4867) or a Spellbook Swap book (https://github.com/RSPSApp/tsps/pull/5344); LMS games are counted in the collection log (https://github.com/RSPSApp/tsps/pull/6182). Verified by server/tests/last-man-standing.test.cjs. Arena mechanics remains in-progress per its earlier notes. Existing task statuses are unchanged.",
-            "2026-12-21, issue https://github.com/RSPSApp/tsps/issues/7855: Justine takes Pete's vouchers for a point each and sells her tradeable rewards after Pete Kayer's final challenge as well as after a win. Verified by server/tests/pete-kayers-challenges.test.cjs. Pete Kayer's Challenges, which award both, are not built yet. Arena mechanics remains in-progress per its earlier notes. Task statuses are unchanged."
+            "2026-12-21, issue https://github.com/RSPSApp/tsps/issues/7855: Justine takes Pete's vouchers for a point each and sells her tradeable rewards after Pete Kayer's final challenge as well as after a win. Verified by server/tests/pete-kayers-challenges.test.cjs. Pete Kayer's Challenges, which award both, are not built yet. Arena mechanics remains in-progress per its earlier notes. Task statuses are unchanged.",
+            "2026-12-22: an open window (Guide prices, a trade) is closed before the player's own things are stored for a waiting area or a game and before they come back, so the items in it stay with them. Verified by server/tests/minigame-stash-open-window.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {

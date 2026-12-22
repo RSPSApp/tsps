@@ -111,7 +111,7 @@ test('travel credits the Gnome Stronghold spirit tree, the Feldip glider and the
   reset();
   const who = player();
   fire('spirit-trees:travelled', { player: who, tree: 'Gnome Stronghold' });
-  assert.deepEqual(tasks(), [], 'choosing the tree is not arriving (rsprox 234/3275)');
+  assert.deepEqual(tasks(), [], 'choosing the tree is not arriving (rsprox 243/921762)');
   fire('spirit-trees:arrived', { player: who, tree: 'Gnome Stronghold' });
   fire('gnome-gliders:arrived', { player: who, destination: { area: 'Feldip Hills' } });
   // The flight's own payload: the eyrie it reached, wherever in it the landing tile is.

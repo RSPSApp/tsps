@@ -113,7 +113,7 @@ function minigameTeleported({ player, minigame }) {
   if (active(player) && minigame === "Pest Control") done(player, TASK.pestControlTeleport);
 }
 
-/** On arriving, not on choosing the destination (rsprox 234/3275: landed at tick 10113, credited at 10114). */
+/** On arriving, not on choosing the destination (rsprox 243/921762), by a tree or a fairy mushroom (234/3275: landed at tick 10113, credited at 10114). */
 function spiritTreeArrived({ player, tree }) {
   if (active(player) && tree === "Gnome Stronghold") done(player, TASK.spiritTree);
 }

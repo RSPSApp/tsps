@@ -33,7 +33,7 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   The logout save then holds the death's outcome.
 - They are saved where the death brought them back, as with the connection up. A boss room, a minigame or a private quest
   scene gives its own logout spot only to a player who leaves the world from inside it (`Player.noteRespawnTile`,
-  `QuestScenes.end`).
+  `QuestScenes.end`). A quest that moves the player as its own scene closes asks `standsIn` (`QuestScenes.js`) first.
 - The name stays taken meanwhile, so a new login gets "Your account is already logged in."
 - A death that fails ends at once and holds nobody. One that never ends holds a leaving player for 10
   ticks; then it is dropped and they are saved with the items they are carrying.

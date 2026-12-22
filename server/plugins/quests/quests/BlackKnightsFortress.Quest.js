@@ -9,6 +9,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { standsIn } = require("../QuestScenes");
 
 module.exports = function registerBlackKnightsFortressQuest(api) {
   const { Location, Equipment, Animation, Graphic, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, Item, WorldDefinition, World, GameObject, ObjectManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -511,8 +512,10 @@ module.exports = function registerBlackKnightsFortressQuest(api) {
 
   function returnFromScene(player, state) {
     state.returning = true;
+    const inside = standsIn(state.area, player);
     if (player.getPrivateArea() === state.area) state.area.leave(player, false);
-    player.moveTo(state.returnTile);
+    // A death's respawn has already put them somewhere else, which stays.
+    if (inside) player.moveTo(state.returnTile);
     state.area.destroy();
     player.getPacketSender().sendCameraReset();
   }

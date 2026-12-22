@@ -154,7 +154,7 @@ test("the Strange Old Man's words are found though his transcript names no tier"
   assert.deepEqual(await enter(f, step.challenge.answer), ["Spot on!", "The strange man has given you another clue scroll!"]);
 });
 
-test("each hard puzzle box has its recorded picture", t => {
+test("each hard puzzle box always has its own picture", t => {
   const { player } = h.actor(t, { at: [3209, 3392, 0], done: [] });
   assert.ok(player);
   const images = new Map(Runtime.data(Tiers.get("hard")).steps.filter(step => step.puzzle).map(step => [step.puzzle.itemId, step.puzzle.image]));

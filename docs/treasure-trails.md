@@ -185,9 +185,11 @@ assumption.
       the only mark: the cryptic table has no challenge column.
     - The box arrives with the NPC's last line, then an item box says "The guardian mummy has given you a
       puzzle box!" (rsprox 227/00559 ticks 1209-1210). Master's box arrives with its item box.
-    - Each hard box always holds the same picture (all 186 openings in the recordings), listed per clue in
-      `Tiers.TreasureTrails.js`. Master's NPC picks one of four boxes, each with its own picture. The image is
-      stored in the trail meta.
+    - Each hard box always holds the same picture, listed per clue in `Tiers.TreasureTrails.js`. The Wiki's
+      Puzzle box page gives it for 21 of the 23. The recordings open 13 of them, 185 times, always with the same
+      picture: 11 as on the Wiki, and the two it doesn't list (24494 and 28917; rsprox 559 tick 298, 1106 tick 2454).
+      The other ten are from the Wiki alone. Master's NPC picks one of four boxes, each with its own picture.
+      The image is stored in the trail meta.
   - **The board:**
     - Opening the box shows interface `trail_slidepuzzle`. Its board is inventory `trail_puzzleinv`
       (slots 0–24, an empty slot is the blank), and varp `if1` picks the image.

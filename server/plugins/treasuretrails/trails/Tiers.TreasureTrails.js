@@ -20,7 +20,9 @@ const TIERS = [
     uriClueDisplay: "trail_medium_emote_exp9", uriClueMessage: "You've been given a clue!" },
   // Puzzle images are interface 306's varp 261 values: hard's castle, tree and troll (Wiki "Puzzle box").
   { name: "hard", label: "Hard", difficulty: 3, length: [4, 6], stash: { level: 55, xp: 400, plank: "TEAK_PLANK" }, puzzleImages: [1, 2, 3],
-    // Each hard box always holds the same picture (every one of the 186 boxes opened in the rsprox recordings).
+    // Each hard box always holds the same picture. The Wiki ("Puzzle box") lists it by item id for all but anagram_exp15
+    // and cipher_vm01, which are recorded. 13 of the 23 boxes are opened in the rsprox recordings, 185 times in all, each
+    // with this picture. Not recorded, Wiki only: riddle017, 021, 025, 026, exp2, exp3, anagram_exp13, cipher007, 008, 009.
     puzzleImageByClue: imageByClue({
       1: ["riddle014", "riddle016", "riddle017", "riddle_exp1", "riddle_exp4", "anagram_exp11", "cipher007", "cipher008", "anagram_exp15"],
       2: ["riddle018", "riddle019", "riddle026", "riddle_exp2", "anagram_exp9", "cipher009", "cipher_vm01"],

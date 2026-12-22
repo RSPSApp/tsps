@@ -366,6 +366,10 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     return held;
   }
 
+  heldPassword(username, profile) {
+    return this.recoveryHolds?.passwordOf(this.saveKey(username, profile)) ?? null;
+  }
+
   savedText(username, profile) {
     return this.currentJson(this.saveKey(username, profile)) ?? null;
   }

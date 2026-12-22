@@ -18,6 +18,8 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { World } = require("../dist/game/World");
 const { GameConstants } = require("../dist/game/GameConstants");
 const { Accounts } = require("../dist/game/entity/impl/player/Accounts");
+const { PlayerPunishment } = require("../dist/util/PlayerPunishment");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { DisplayNames } = require("../dist/game/entity/impl/player/DisplayNames");
 const { LOGIN_FLAG_CHARACTER_SELECT, LOGIN_FLAG_REMEMBER, LOGIN_FLAG_TOKEN } = require("../dist/net/login/LoginTokens");
 const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
@@ -206,7 +208,7 @@ for (const [name, backend, recovery, paths, used] of BACKENDS) {
     const [file] = unusedRecoveryFiles(recovery);
     const content = fs.readFileSync(file, "utf8");
     await refused(held);
-    const { dismissed } = script(file, "--dismiss");
+    const { dismissed } = script(file, ...paths, "--dismiss");
     assert.equal(fs.readFileSync(dismissed, "utf8"), content);
     const { player } = await enter(held);
     assert.equal(player.getInventory().getAmount(COINS), 100, "their stored save");
@@ -214,7 +216,7 @@ for (const [name, backend, recovery, paths, used] of BACKENDS) {
     backend().opened();
     await enter(held);
     assert.throws(() => script(dismissed, ...paths, "--apply"), /was dismissed/);
-    assert.throws(() => script(file, "--dismiss"), /ENOENT/);
+    assert.throws(() => script(file, ...paths, "--dismiss"), /ENOENT/);
     assert.throws(() => script("--dismiss"), /needs one file/);
   });
 
@@ -241,6 +243,32 @@ for (const [name, backend, recovery, paths, used] of BACKENDS) {
     assert.equal(player.getInventory().getAmount(COINS), 718);
   });
 
+  test(`${name}: an update the disk fails isn't made to the file, and made again it is there once`, async (t) => {
+    GameConstants.PLAYER_PERSISTENCE = backend();
+    backend().opened();
+    const held = await account();
+    await stopWithUnsaved(t, held);
+    const [file] = unusedRecoveryFiles(recovery);
+    const deliver = () => saves().updateOffline(held, (save) => {
+      const coin = save.getInventory().find((item) => item.getId() === COINS);
+      coin.setAmount(coin.getAmount() + 5);
+    });
+    const before = fs.readFileSync(file, "utf8");
+    let mended;
+    if (backend() === sqlite) {
+      sqlite.database.exec("CREATE TRIGGER full BEFORE UPDATE ON player_saves BEGIN SELECT RAISE(ABORT, 'disk full'); END");
+      mended = () => sqlite.database.exec("DROP TRIGGER full");
+    } else {
+      const mock = t.mock.method(fs.promises, "rename", () => Promise.reject(new Error("disk full")));
+      mended = () => mock.mock.restore();
+    }
+    await assert.rejects(deliver(), /disk full/);
+    mended();
+    assert.equal(fs.readFileSync(file, "utf8"), before);
+    assert.equal(await deliver(), true);
+    assert.deepEqual([coins(held), readRecoveryFile(file).save.inventory[0].amount], [105, 705]);
+  });
+
   test(`${name}: an update that can't be made to the file is stored, and the file is refused`, async (t) => {
     GameConstants.PLAYER_PERSISTENCE = backend();
     backend().opened();
@@ -252,6 +280,10 @@ for (const [name, backend, recovery, paths, used] of BACKENDS) {
       save.getInventory()[9] = new core.Item(WHIP, 1);
     }), true);
     assert.ok(warned.some((line) => line.includes(`An update to ${key(held)} is stored, but not in ${file}`)));
+    assert.throws(() => stopped(used, file, ...paths, "--apply", "--repair"), /has changed since/);
+    // One that can be made to it later doesn't make up for the one that is missing.
+    assert.equal(await saves().updateOffline(held, (save) => save.getInventory()[10] = new core.Item(LOGS, 1)), true);
+    assert.equal(readRecoveryFile(file).save.inventory[10].id, LOGS);
     assert.throws(() => stopped(used, file, ...paths, "--apply", "--repair"), /has changed since/);
     backend().opened();
     await refused(held);
@@ -329,6 +361,72 @@ test("a remembered login isn't used up by a refusal", async () => {
   await enter(held, LOGIN_FLAG_TOKEN, token);
 });
 
+test("a remembered login isn't used up either when the account's other character is banned", async (t) => {
+  withCharacters(t);
+  const alt = `Alt${next++}`;
+  const main = await account(alt);
+  await enter(alt);
+  await leave();
+  const { token } = await enter(main, LOGIN_FLAG_REMEMBER);
+  await leave();
+  const file = fileFor(main);
+  const banned = t.mock.method(PlayerPunishment, "banned", (name) => Accounts.key(name) === Accounts.key(alt));
+  for (let i = 0; i < 3; i++) await refused(main, token, LOGIN_FLAG_TOKEN | LOGIN_FLAG_CHARACTER_SELECT);
+  script(file, "--dismiss");
+  await enter(main, LOGIN_FLAG_TOKEN | LOGIN_FLAG_CHARACTER_SELECT, token);
+  await leave();
+  // All banned and none with a file: the ban is what they are told.
+  banned.mock.mockImplementation(() => true);
+  assert.equal((await login(main, "pw", LOGIN_FLAG_CHARACTER_SELECT)).response.code, 4);
+});
+
+for (const [name, backend, recovery, paths, used] of BACKENDS) {
+  test(`${name}: a character that was never stored can only be restored, and their password is the one in the file`, async (t) => {
+    GameConstants.PLAYER_PERSISTENCE = backend();
+    backend().opened();
+    const held = `Fresh${next++}`;
+    // Their first session, with nothing of it stored.
+    const { player } = await enter(held);
+    player.getInventory().resetItems();
+    player.getInventory().adds(COINS, 700);
+    const hash = player.getPasswordHashWithSalt();
+    const save = JSON.parse(backend().savedText(held, "main") ?? JSON.stringify(PlayerSave.fromPlayer(player), backend().replacer.bind(backend())));
+    await leave();
+    await backend().delete(held);
+    save.position.x = null;
+    save.skills.level[3] = save.skills.maxLevel[0] = save.skills.experience[3] = null;
+    save.inventory[0] = { id: COINS, amount: 700, meta: null };
+    save.passwordHashWithSalt = hash;
+    fs.rmSync(recovery, { recursive: true, force: true });
+    const file = writeRecoveryFile(recovery, {
+      backend: name.toLowerCase(), key: backend().saveKey(held, "main"), refusal: "test", omitted: [], base: null, skillCount: core.SkillManager.AMOUNT_OF_SKILLS, save,
+    });
+    backend().opened();
+
+    assert.deepEqual((await login(held, "other")).response, { success: false, code: 3, message: "Invalid username or password." });
+    await refused(held);
+    assert.equal(DisplayNames.loginNameInUse(DisplayNames.key(held)), true);
+    assert.throws(() => script(file, ...paths, "--dismiss"), /has no stored save.*can only be restored/);
+    await refused(held);
+    assert.deepEqual(unusedRecoveryFiles(recovery), [file]);
+
+    // A damaged file is refused to everyone: there is no password in it to check.
+    const whole = fs.readFileSync(file, "utf8");
+    fs.writeFileSync(file, whole.slice(0, 600));
+    assert.equal((await login(held)).response.code, 3);
+    assert.throws(() => script(file, ...paths, "--dismiss"), /can only be restored/);
+    fs.writeFileSync(file, whole);
+
+    assert.throws(() => stopped(used, file, ...paths, "--apply"), /Add --repair/);
+    stopped(used, file, ...paths, "--apply", "--repair");
+    backend().opened();
+    assert.equal((await login(held, "other")).response.code, 3);
+    const again = (await enter(held)).player;
+    assert.equal(again.getInventory().getAmount(COINS), 700);
+    assert.equal(again.getHitpoints(), 10);
+  });
+}
+
 test("with the Characters plugin off, a held character is refused at once, whatever else the account has", async () => {
   const main = await account(`Alt${next++}`);
   fileFor(main);
@@ -364,8 +462,10 @@ test("the hold is on the character, not on the name they show or their other pro
 });
 
 test("a first session that couldn't be saved is held too, and a bot isn't spawned from a held save", async () => {
-  fileFor("neverstored");
-  await refused("neverstored");
+  const file = fileFor("neverstored");
+  assert.equal(saves().heldFromLogin("neverstored"), true);
+  assert.equal((await login("neverstored")).response.code, 3, "a file without a password");
+  assert.throws(() => script(file, "--dismiss"), /can only be restored/);
   const held = await account();
   fileFor(held);
   assert.equal(spawnBot(core, held, { x: 3205, y: 3225 }), null);

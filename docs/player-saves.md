@@ -140,9 +140,10 @@ The character can log in again once the server has started. To leave the file un
 yarn saves:recover data/saves/recovery/<file> --dismiss
 ```
 
-- **A dismissed file** is renamed to `.json.dismissed` and kept, but not used. The character logs in again at once, with their stored save: what they did after that save isn't part of it, so staff may have to put some of it right by hand. To take it back, stop the server and rename the file to `.json` before the character plays.
+- **A dismissed file** is renamed to `.json.dismissed` and kept, but not used. The character logs in again at once, with their stored save: what they did after that save isn't part of it, so staff may have to put some of it right by hand. To take it back, stop the server and rename the file to `.json` before the character plays. `--database` or `--characters` applies here too.
+- **A character that was never stored** can only be restored: `--dismiss` refuses their file.
 - **When the stored save has changed** since the file was written, the script refuses: what they had then could come back beside what they have now, and what they did since would be undone. `--force` overrides this; compare the listed items first.
-- **`--repair`** is needed when the state can't be stored as it is, which is usual. The first run lists each change: an invalid item slot is emptied, and an invalid position or skill value comes from the stored save. Give an emptied item back by hand if it was real.
+- **`--repair`** is needed when the state can't be stored as it is, which is usual. The first run lists each change: an invalid item slot is emptied, and an invalid position or skill value comes from the stored save (without one, it is a new character's). Give an emptied item back by hand if it was real.
 - **The password and remembered logins** stay the stored ones.
 - **`--apply`** first copies what it replaces: the database to `players-before-recovery-<time>.sqlite`, with the old save in the history as `pre-recovery`, or the JSON file to `recovery/before-recovery-<time>.json.bak`. It then renames the file to `.json.used`, so it can't be restored twice.
 - **It refuses to run under a running server** (`players.sqlite.pid`, or `characters.pid` for the JSON backend).
@@ -152,12 +153,12 @@ A character that isn't restored keeps their previous save. Anything they traded 
 
 ### While a character waits
 
-- **A login** is refused after the password with OSRS response 24: "Your character is being restored. Please contact staff.", in the web client and in RuneLite. The log names the character and the file, at most once in ten minutes for each character.
+- **A login** is refused after the password with OSRS response 24: "Your character is being restored. Please contact staff.", in the web client and in RuneLite. For a character that was never stored, the password is checked against the one in the file. The log names the character and the file, at most once in ten minutes for each character.
 - **Only that character** is kept out: the account's other characters log in, by name or with the picker, and so does the same character on a world with another profile (league, Deadman, Hardcore). A changed display name makes no difference.
 - **Offline updates** (`updateOffline`: a delivery, a rank, a new password) are stored and made to the file too, so a restore keeps them. The callback runs a second time for that, on the state in the file. When it can't be done, the update is still stored, the log says so, and the script then refuses the file without `--force`.
 - **`copyProfile`** refuses to copy from or to them. After a `::rollback` of them the script refuses the file without `--force`: dismiss it.
 - **Deleting the character** dismisses their files. A new character of that name starts clean.
-- **A damaged file** still keeps its character out when it says whose it is: restore a copy of it from a backup, or dismiss it. When it doesn't, the log says so and nobody is kept out.
+- **A damaged file** still keeps its character out when it says whose it is: restore a copy of it from a backup, or dismiss it (not when the character was never stored). When it doesn't, the log says so and nobody is kept out.
 - **A bot** with a file isn't spawned.
 - The files are read once, at startup, and only those with a name the server gave. A login looks at no file but the character's own. A file moved away by hand counts from the next start.
 

@@ -191,6 +191,17 @@ class RecoveryHolds {
     return left;
   }
 
+  /** The password hash in the character's newest file, "" when it can't be read there; null without a file. */
+  passwordOf(key) {
+    const file = this.of(key).at(-1);
+    if (file === undefined) return null;
+    try {
+      return String(readRecoveryFile(file).save.passwordHashWithSalt ?? "");
+    } catch {
+      return "";
+    }
+  }
+
   /** Logs a login that was refused, at most once in ten minutes for each character. */
   logRefused(key, now = Date.now()) {
     if (now - (this.logged.get(key) ?? -Infinity) < LOG_INTERVAL_MS) return;
@@ -299,6 +310,6 @@ function mark(file, as) {
 }
 
 module.exports = {
-  DISMISSED, MOVED_ON, NAME, RecoveryHolds, USED, describeSave, hashOf, mark, readRecoveryFile, refusedSaves, unusedRecoveryFiles,
+  DISMISSED, MOVED_ON, NAME, RecoveryHolds, USED, describeSave, hashOf, mark, ownerOf, readRecoveryFile, refusedSaves, unusedRecoveryFiles,
   withChanges, writeRecoveryFile, writeRefused, writeWhole,
 };

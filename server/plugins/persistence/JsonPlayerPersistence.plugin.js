@@ -202,6 +202,10 @@ class JsonPlayerPersistence extends PlayerPersistence {
     return held;
   }
 
+  heldPassword(username, profile) {
+    return this.recoveryHolds?.passwordOf(this.saveKey(username, profile)) ?? null;
+  }
+
   savedText(username, profile) {
     return this.storedText(this.resolveFilePath(username, profile));
   }

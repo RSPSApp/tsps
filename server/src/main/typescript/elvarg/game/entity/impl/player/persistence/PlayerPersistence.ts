@@ -94,6 +94,11 @@ export abstract class PlayerPersistence {
         return false;
     }
 
+    /** The password hash in a held character's recovery file, "" when it can't be read there; null when they aren't held. For one that was never stored. */
+    public heldPassword(_username: string, _profile: PlayerProfile): string | null {
+        return null;
+    }
+
     /** The save's text as it is now, the newest first; null when there is none. For followHeld. */
     protected savedText(_username: string, _profile: PlayerProfile): string | null {
         return null;

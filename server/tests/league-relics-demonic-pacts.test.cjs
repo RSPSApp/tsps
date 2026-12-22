@@ -3640,12 +3640,24 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     assert.ok(ge, "the Grand Exchange tree");
     player.getMovementQueue().addStep(3201, 3200, 0);
     assert.ok(player.getMovementQueue().size() > 0);
+    // Live credits the Western Provinces spirit tree task for the mushroom's trip (234/3275 ticks 10113-10114).
+    const arrived = [];
+    const savedArrived = custom["spirit-trees:arrived"];
+    custom["spirit-trees:arrived"] = [...(savedArrived ?? []), (event) => arrived.push([event.player === player, event.tree])];
     pick(player, "Grand Exchange");
     assert.equal(player.getMovementQueue().size(), 0, "the mushroom stops the queued walk too");
     assert.equal(player.getMovementQueue().isMovementBlocked(), true);
     assert.equal(player.getAnimation()?.getId(), core.CacheDefinitions.getSeqId("human_fairy_vanish"), "the mushroom's own cast (234/3275)");
     const landed = ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() });
     assert.equal(landed, 3, "at the tree, three ticks after the pick");
+    assert.deepEqual(arrived, [[true, "Grand Exchange"]], "reported once, on landing");
+    relocate(player, new Location(3200, 3200, 0));
+    arrived.length = 0;
+    click(player, I.FAIRY_MUSHROOM, "Last-destination");
+    assert.deepEqual(arrived, [], "cast, not there yet");
+    assert.equal(ticksTo(player, { x: ge.location.getX(), y: ge.location.getY(), z: ge.location.getZ() }), 3);
+    assert.deepEqual(arrived, [[true, "Grand Exchange"]], "Last-destination to a tree too");
+    arrived.length = 0;
 
     // Fairy rings: the real dials, with no staff or quest; Confirm keeps the relic's areas.
     relocate(player, new Location(3200, 3200, 0));
@@ -3666,6 +3678,13 @@ test("Fairy mushroom: live's chat, then the real fairy ring dials (no staff aske
     hooks.onInterfaceActionClick({ player, groupId: 398, childId: 26, handled: false });
     assert.ok(ticksTo(player, { x: open.location.getX(), y: open.location.getY(), z: open.location.getZ() }) > 0, `${open.code} by the dials`);
     assert.equal(player.getAttribute("league:last-destination:fairy-mushroom")?.label, open.code, "its Last-destination");
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process(); // the ring's trip ends a few ticks after its landing
+    relocate(player, new Location(3200, 3200, 0));
+    click(player, I.FAIRY_MUSHROOM, "Last-destination");
+    for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
+    assert.ok(player.getLocation().getDistance(open.location) <= 4, "back at the ring, beside it when its tile is solid");
+    assert.deepEqual(arrived, [], "a fairy ring is no spirit tree");
+    if (savedArrived) custom["spirit-trees:arrived"] = savedArrived; else delete custom["spirit-trees:arrived"];
 
     // The grant ends with the dials: closed, a late Confirm is a ring's own (a staff asked); so too once the relic is gone.
     const wield = /only works for those who wield fairy magic/;

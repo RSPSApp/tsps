@@ -23,6 +23,7 @@
 const DATA = require("./data/fossil-island-underwater.json");
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
 const Tears = require("./fossilislandunderwater/Tears.FossilIslandUnderwater");
+const Mairin = require("./fossilislandunderwater/Mairin.FossilIslandUnderwater");
 const Training = require("./fossilislandunderwater/Training.FossilIslandUnderwater");
 const MerfolkTrident = require("./fossilislandunderwater/MerfolkTrident.FossilIslandUnderwater");
 
@@ -142,6 +143,10 @@ function warnBeforeDiving(player) {
 }
 
 function dive({ player }) {
+  // `fossil-island:dive` { player, refused }: a game mode may keep the player out (Deadman: the skulled).
+  const request = { player, refused: false };
+  pluginApi.emitCustomEvent("fossil-island:dive", request);
+  if (request.refused) return true;
   if (breathingGear(player) || player.getAttribute(NO_DIVE_WARNING_ATTRIBUTE)) descend(player);
   else warnBeforeDiving(player);
   return true;
@@ -294,6 +299,7 @@ module.exports = {
     api.onPlayerLogout(logout);
     Tears.attach(api, shared, DATA.tears);
     Training.attach(api, DATA.training);
+    Mairin.attach(api);
     MerfolkTrident.attach(api, shared, DATA.tears);
   },
 };

@@ -27,6 +27,7 @@ const Monsters = require("./Monsters.ChambersOfXeric");
 const Layout = require("./Layout.ChambersOfXeric");
 const CoxMap = require("./Map.ChambersOfXeric");
 const Parties = require("./Parties.ChambersOfXeric");
+const { difficultyOf } = require("../RaidDifficulty");
 
 const ATTR_RAID = "cox:raid";
 const raids = new Set();
@@ -425,7 +426,12 @@ class Raid {
       maxHitpoints: best((player) => player.getSkillManager().getMaxLevel(Skill.HITPOINTS)),
       averageMining: raiders.length ? mining / raiders.length : 1,
       challenge: this.challenge,
+      buffs: this.difficulty,
     };
+  }
+
+  get difficulty() {
+    return difficultyOf(this, Shared.api(), this.players, { raid: "cox", hardMode: this.challenge });
   }
 
   /** The Great Olm is slain: the raid is over, its time fixed; rewards and records follow. */
@@ -604,13 +610,29 @@ class Raid {
     }
     const room = this.roomAt(deathSpot);
     this.deaths.push(`${player.getUsername()}: death at ${room?.key ?? (this.map.inOlmChamber(deathSpot) ? "Great Olm" : "the chambers")}`);
-    this.dropRaidItems(player, deathSpot);
+    this.dropRaidItems(player, deathSpot, this.respawn.clone?.() ?? this.respawn);
     player.moveTo(this.respawn);
     for (const raider of this.players) this.refreshPoints(raider);
   }
 
-  dropRaidItems(player, spot) {
+  /** `comeBackAt`: where the player's own things go if the inventory cannot take them back from Guide prices. */
+  dropRaidItems(player, spot, comeBackAt = player.getLocation().clone()) {
+    this.takeBack(player, spot);
+    // The window or trade closes into the room that made.
+    Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: comeBackAt, everyone: this.destroyed });
+  }
+
+  /** The raid's items drop at `spot`: carried, in Guide prices or on offer in a trade. */
+  takeBack(player, spot) {
     const { ItemOnGroundManager, Item } = Shared.core();
+    Shared.api().emitCustomEvent("price-checker:remove-temporary-items", {
+      player, keepOpen: true,
+      discard: (id, item) => {
+        if (!Shared.isRaidItem(id)) return false;
+        ItemOnGroundManager.registerLocation(player, new Item(id, item.getAmount(), item.getMeta()), spot);
+        return true;
+      },
+    });
     const inventory = player.getInventory();
     const items = inventory.getItems?.() ?? [];
     let dropped = false;
@@ -688,7 +710,7 @@ class Raid {
     }
     // Out of the raid: stats go back to base. Not on a logout: the raider may rejoin, and login resets them if not.
     if (!logout) Shared.restoreStats(player);
-    this.dropRaidItems(player, player.getLocation().clone());
+    this.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
     if (logout) this.hideRaidHud(player);
     for (const hook of leaveHooks) hook(this, player, logout);
   }
@@ -726,6 +748,8 @@ class Raid {
     this.timer?.stop?.();
     raids.delete(this);
     if (this.party.raid === this) this.party.raid = null;
+    // Everyone's first: the first trade to close gives a raider's offer back too, into the room this makes.
+    for (const player of this.players) this.takeBack(player, player.getLocation().clone());
     for (const player of [...this.players]) {
       if (reason === "no-leader") player.sendMessage("As there is no one else eligible to kick players from this channel, the raid has been destroyed.");
       this.removePlayer(player, false);

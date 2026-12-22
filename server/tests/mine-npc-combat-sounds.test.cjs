@@ -495,3 +495,10 @@ test('rows read off single recordings are in the committed table, and fill only 
   }
   assert.deepEqual(run.npcs[4005], { hit: [[391, 0]], attack: [[389, 0]], death: [[390, 0]] }, 'a mined monster keeps its own');
 });
+
+test('a sound the scan found keeps its place over a row read off a recording (#4745)', () => {
+  // 2863 has a row for its attack (710). Here the captures give it another one.
+  const run = mine(fight().map((line) => line.replace('mourning_dark_beast (4005)', 'giantrat1_2 (2863)')));
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.npcs[2863].attack, [[389, 0]]);
+});

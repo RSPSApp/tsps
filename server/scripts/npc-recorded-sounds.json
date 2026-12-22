@@ -1,5 +1,5 @@
 {
- "$comment": "NPC combat sounds read off normal-world rsprox.com recordings; scripts/mine-npc-combat-sounds.mjs --apply-recorded writes them into npc-combat-sounds.json. ticks: how many of the recorded player's ticks with that event on that NPC, and on no other, carried the sound. at: <recording>@<tick>, the first of them (rsprox.com/recordings/<recording>/).",
+ "$comment": "NPC combat sounds read off normal-world rsprox.com recordings; scripts/mine-npc-combat-sounds.mjs --apply-recorded writes them into npc-combat-sounds.json. ticks: how many of the recorded player's ticks with that event on that NPC, and on no other, carried the sound. at: <recording>@<tick>, the first one or two of them (rsprox.com/recordings/<recording>/).",
  "rows": [
   {"npc": 85, "name": "ghost", "kind": "hit", "sound": 439, "soundName": "ghost_hit", "delay": 0, "ticks": "4/4", "recordings": 1, "at": ["384d7b5f79bf4a2491a90f3af86b002e@3710", "384d7b5f79bf4a2491a90f3af86b002e@3714"]},
   {"npc": 109, "name": "wolfpack_leader_whiter", "kind": "death", "sound": 911, "soundName": "wolf_death", "delay": 0, "ticks": "28/28", "recordings": 5, "at": ["d9df16f7d71044b6a4d992d129cd5c59@7000", "d9df16f7d71044b6a4d992d129cd5c59@7190"]},

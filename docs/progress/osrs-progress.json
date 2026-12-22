@@ -29206,6 +29206,281 @@
             "server/plugins/quests/quests/FallenFromGrace.Quest.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:Fallen From Grace",
+              "varbit:15759",
+              "npc:16318",
+              "obj:34022",
+              "loc:62216"
+            ],
+            "verifiedCommit": "491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/fallen-from-grace/README.md"
+            ],
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record the warning note both sides, the worn journal and the chest combination entry.",
+                "Sail out of Wyrmscraig Cavern; mine the shortcut rocks before entering the basement; try the monolith before talking to Muriel.",
+                "Fight the Mad Angel with Protect from Magic held on through a lightning strike, and record the pier stop by Ffion."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "62 Sailing, 60 Crafting, 47 Runecraft, 53 Mining, Pandemonium."
+              },
+              {
+                "id": "pier-arrival",
+                "name": "Ffion stopping the player at the pier",
+                "state": "unimplemented",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No Wyrmscraig Ffion dialogue or trigger found."
+                ]
+              },
+              {
+                "id": "missing-person-and-monolith",
+                "name": "Muriel, monolith and sunstone core",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The monolith hands over the notebook at stage 3, before Muriel has been visited."
+                ]
+              },
+              {
+                "id": "hat-and-cormac",
+                "name": "Hat and Cormac explaining the Mad Angel",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "cavern-trolls-mortimer",
+                "name": "Cavern, three trolls and Mortimer",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Arrival by boat on a raft or skiff."
+              },
+              {
+                "id": "cavern-exit",
+                "name": "Leaving the cavern by boat",
+                "state": "unimplemented",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Only the way in is implemented (docs finding)."
+                ]
+              },
+              {
+                "id": "broken-golem",
+                "name": "Broken golem and new core",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "cipher-and-chest",
+                "name": "Warning note, journal, cipher and chest",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The cipher text and the keyword are never shown; Read prints a one-line summary. Combination itself agrees."
+                ]
+              },
+              {
+                "id": "shortcut-rocks",
+                "name": "Cliff rocks shortcut",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki allows mining it before the basement; the code requires stage 19."
+                ]
+              },
+              {
+                "id": "mad-angel",
+                "name": "Mad Angel fight",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Specials and the 255 hitpoint enrage exist; smite with prayer already on takes 25% where the Wiki says 50%. The code cites a capture."
+                ]
+              },
+              {
+                "id": "body-letter-exit",
+                "name": "Keenan, final letter and door lock",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "rewards",
+                "name": "Quest points and experience",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "2 QP, 10,000 Crafting, 12,500 Sailing, 5,000 Mining, 5,000 Runecraft."
+              },
+              {
+                "id": "unlocks",
+                "name": "Mortimer, Mad Angel, golem crafting and teleports",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Golem crafting, one jewellery teleport and shortcuts have quest gates; the rest was not traced."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Stage values were not checked."
+                ],
+                "notes": "Var and sample item ids matched by name in the repository gameval tables (client/runelite/api/gameval), not the binary cache."
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Lines and branches from the transcript export were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording need a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              }
+            ]
+          },
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/FallenFromGrace.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the multi-location investigation and boss on server/plugins/quests/quests/DragonSlayer.Quest.js.",
@@ -29287,74 +29562,7 @@
                 "server/plugins/quests/QuestRuntime.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:Fallen From Grace"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Fallen From Grace core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "Family Crest",
@@ -29735,6 +29943,256 @@
             "server/plugins/quests/quests/Barrelchest.GreatBrainRobbery.js",
             "server/plugins/quests/Quests.plugin.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:The Great Brain Robbery",
+              "varp:980",
+              "npc:600",
+              "obj:10890"
+            ],
+            "verifiedCommit": "491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/great-brain-robbery/README.md"
+            ],
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Go outside on Harmony without diving gear, before and after the gas is warded off, and record it; enter the monastery without it.",
+                "Talk to Rufus before Dr Fenkenstrain; build the stairs and crate with few nails.",
+                "Fight Barrelchest; after the quest, destroy the prayer book and search the monastery bookcase."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "tunnel-and-spying",
+                "name": "Statue, tunnel, stairs and peephole",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Fixed 4 planks and 10 nails; the Wiki says nails may bend."
+                ]
+              },
+              {
+                "id": "prayer-book",
+                "name": "Prayer book and reciting",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "After completion the monastery bookcase gives nothing, so a lost book cannot be re-obtained.",
+                  "Recite works wherever the player is at stage 5."
+                ]
+              },
+              {
+                "id": "gas-and-breathing",
+                "name": "Poison gas and diving gear on the island and in the fight",
+                "state": "unimplemented",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Only the tunnel checks diving gear; the collapse step is never triggered."
+                ]
+              },
+              {
+                "id": "doctor-and-rufus",
+                "name": "Dr Fenkenstrain and Rufus",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Rufus gives crate parts and moves to stage 9 before Fenkenstrain has been asked."
+                ]
+              },
+              {
+                "id": "crate-and-cats",
+                "name": "Crate, wooden cats and shipping",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Order and ten cats agree; nails never bend."
+                ]
+              },
+              {
+                "id": "fuse-keg-door",
+                "name": "Fuse, keg and temple door",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Fuse and keg are combined near the door instead of used on it; the tinderbox crate is absent."
+                ]
+              },
+              {
+                "id": "sorebones-and-operation",
+                "name": "Sorebones, implements and operation",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Drops are deterministic; a drop left behind is duplicated, as the Wiki says."
+              },
+              {
+                "id": "barrelchest",
+                "name": "Mi-Gor and Barrelchest",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No instance; drains, slam range and timings are marked estimates."
+                ]
+              },
+              {
+                "id": "finish-and-rewards",
+                "name": "Completion, lamp and anchor",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "2 QP, 6,000 Prayer, 3,000 Crafting, 2,000 Construction. The lamp allows level 30 exactly; the Wiki says above 30."
+              },
+              {
+                "id": "post-quest",
+                "name": "Transport, anchor, Harmony teleport and Nightmare Zone",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Not compared with the Wiki; teleport is quest-gated."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Stage values were not checked."
+                ],
+                "notes": "Var and sample item ids matched by name in the repository gameval tables (client/runelite/api/gameval), not the binary cache."
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Lines and branches from the transcript export were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording need a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              }
+            ]
+          },
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "The implemented objective chain and completion/reward flow are reconciled with the current quest module.",
@@ -29820,74 +30278,7 @@
                 "server/plugins/quests/QuestRuntime.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:The Great Brain Robbery"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Great Brain Robbery core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "Haunted Mine",
@@ -30421,6 +30812,255 @@
             "server/plugins/quests/quests/KingsRansom.Quest.js",
             "server/plugins/quests/Quests.plugin.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:King's Ransom",
+              "varbit:3888",
+              "npc:4219",
+              "obj:4428",
+              "loc:25876"
+            ],
+            "verifiedCommit": "491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/kings-ransom/README.md"
+            ],
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Give a trial witness a wrong question and record the result.",
+                "In jail, try the door with a carried lockpick before talking to Merlin; use Telekinetic Grab and record the lock interface.",
+                "Open a wrong grail box; keep the animate scroll in the bank at Cromperty; free Arthur and record the inventory; try trimmed black armour."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "45 Magic, 65 Defence, four quests."
+              },
+              {
+                "id": "investigation-and-anna",
+                "name": "Mansion evidence, Gossip and Anna",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "trial",
+                "name": "Trial",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The four rebuttals agree, but no question can go wrong: there is no incriminating answer or guilty verdict."
+                ]
+              },
+              {
+                "id": "jail-and-merlin",
+                "name": "Statue, capture, Merlin and vent",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "A carried lockpick opens the cell before Merlin is spoken to; venting out lands at Catherby."
+                ]
+              },
+              {
+                "id": "cell-lock-and-hair-clip",
+                "name": "Telekinetic Grab and the lock puzzle",
+                "state": "unimplemented",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: telegrab a hair clip and solve the tumbler puzzle. The door opens at once."
+                ]
+              },
+              {
+                "id": "grail-riddle",
+                "name": "Grail table riddle",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Box 8 agrees; a wrong box deals 5 damage and teleports but drains no stat."
+                ]
+              },
+              {
+                "id": "cromperty",
+                "name": "Animate rock scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says no second scroll is given if one is banked; only the inventory is checked."
+                ]
+              },
+              {
+                "id": "free-arthur",
+                "name": "Black armour and freeing King Arthur",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Trimmed and gold-trimmed black armour are refused.",
+                  "Granite is not consumed; the Wiki implies it is (ring of stone trivia)."
+                ]
+              },
+              {
+                "id": "disguise-and-finish",
+                "name": "Guard disguise and completion",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "rewards",
+                "name": "Quest points, experience and lamp",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "1 QP, 33,000 Defence, 5,000 Magic, lamp 5,000 XP at level 50+."
+              },
+              {
+                "id": "unlocks",
+                "name": "Knight Waves, Chivalry and Piety",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Gates exist (KnightWaves, PrayerUnlocks); not compared."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Stage values were not checked."
+                ],
+                "notes": "Var and sample item ids matched by name in the repository gameval tables (client/runelite/api/gameval), not the binary cache."
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Lines and branches from the transcript export were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording need a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              }
+            ]
+          },
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -30500,70 +31140,7 @@
                 "server/plugins/quests/quests/KingsRansom.Quest.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:King's Ransom"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising King's Ransom core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ]
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "A Kingdom Divided",
@@ -35519,6 +36096,271 @@
             "server/plugins/quests/quests/MourningsEndPartI.Quest.js",
             "server/plugins/quests/Quests.plugin.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:Mourning's End Part I",
+              "varp:517",
+              "npc:9016",
+              "obj:6082"
+            ],
+            "verifiedCommit": "491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/mournings-end-part-i/README.md"
+            ],
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Start at Eluned and at Arianwyn, then kill the Arandar mourner and record the stat drain, drops and whether the mourner can be killed again.",
+                "Show Essyllt the letter (and try without it); release the gnome with and without the feather; drop the fixed device before the sheep and after the quest and get another.",
+                "Dye the flocks with Aim and Fire, make the apple barrel and toxin, poison two stores, finish and record scroll and journal."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Talking to Eluned starts the quest with only Roving Elves checked: 60 Ranged, 50 Thieving, Big Chompy Bird Hunting and Sheep Herder are skipped."
+                ]
+              },
+              {
+                "id": "mourner-stat-drain",
+                "name": "Arandar mourner stat drain",
+                "state": "unimplemented",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: the mourner throws a potion that reduces combat stats to 20. No handler."
+                ]
+              },
+              {
+                "id": "top-and-trousers",
+                "name": "Cleaning the top and repairing the trousers",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Tegid soap, bucket of water, 2 silk and bear fur agree. Dye sales and whether the mourner can be killed again after varbit 9154 were not checked."
+              },
+              {
+                "id": "essyllt-and-letter",
+                "name": "Headquarters entry and Essyllt",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Essyllt recruits a player who has no mourner letter."
+                ]
+              },
+              {
+                "id": "gnome-and-device",
+                "name": "Torture gnome and device",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The feather step can be skipped.",
+                  "A fixed device lost after the gnome is released cannot be fixed again."
+                ]
+              },
+              {
+                "id": "sheep-dyeing",
+                "name": "Toads and sheep dyeing",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Loading and flock colours agree; the device is used item-on-sheep."
+                ]
+              },
+              {
+                "id": "aim-and-fire",
+                "name": "Aim and Fire",
+                "state": "unimplemented",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Wiki: equip the device and fire with the aim interface."
+                ]
+              },
+              {
+                "id": "toxin",
+                "name": "Rotten apples, naphtha and toxic powder",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Clicking the apple pile gives rotten apples with no barrel."
+                ]
+              },
+              {
+                "id": "food-stores",
+                "name": "Contaminating the stores",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Two of three stores agrees; the mourner gear the Wiki lists for this step is not checked."
+                ]
+              },
+              {
+                "id": "report-and-finish",
+                "name": "Essyllt then Arianwyn",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "rewards",
+                "name": "Quest points and experience",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "2 QP, 40,000 Thieving, 25,000 Hitpoints."
+              },
+              {
+                "id": "post-quest",
+                "name": "Teleport crystal charges, headquarters access and device",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Eluned recharge not checked; a fixed device cannot be re-obtained after completion."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Stage values were not checked."
+                ],
+                "notes": "Var and sample item ids matched by name in the repository gameval tables (client/runelite/api/gameval), not the binary cache."
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Lines and branches from the transcript export were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording need a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              }
+            ]
+          },
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -35597,70 +36439,7 @@
                 "server/plugins/quests/quests/MourningsEndPartI.Quest.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:Mourning's End Part I"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Mourning's End Part I core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ]
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "Mourning's End Part II",
@@ -38240,6 +39019,208 @@
             "server/plugins/quests/quests/CrabQuest.Quest.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:Crab Quest",
+              "varbit:15842",
+              "npc:16471",
+              "obj:34591",
+              "loc:62438"
+            ],
+            "verifiedCommit": "491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/crab-quest/README.md"
+            ],
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Publish the two full recordings the repository cites (local 1003242, 20261103T014803), or record the whole quest.",
+                "Try starting without Pandemonium with 40 Sailing and 30 Fishing; record the practice beach with exactly six leaders.",
+                "Lose the instrument and net; log out during the ceremony; record scroll and journal."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "40 Sailing and 30 Fishing agree; the code also requires Pandemonium, which the Wiki does not list (Sailing 40 implies it in practice)."
+                ]
+              },
+              {
+                "id": "shells",
+                "name": "Introduction and seashells",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "instrument",
+                "name": "Net, flotsam and instrument",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "recruiting",
+                "name": "Twelve crabs, sit coax and quiz",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "six-leader-shortcut",
+                "name": "Waiting for leaders",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The walkthrough says investigate every plant first; the code allows waiting after six, the penguin and the shy crab, citing a recording."
+                ]
+              },
+              {
+                "id": "dance-and-ceremony",
+                "name": "Dance lesson and ceremony",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Staging cannot be compared from the Wiki text."
+                ]
+              },
+              {
+                "id": "rewards",
+                "name": "Quest point, experience and shell collection",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "1 QP, 10,000 Sailing, 3,000 Fishing, seven-shell set; recoverable from the bottle."
+              },
+              {
+                "id": "shell-music",
+                "name": "Playing the shells",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Not checked."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Varbit ids and stage values were not checked."
+                ],
+                "notes": "Item and NPC ids match the generated server identifier files; the gameval tables do not name varbit 15842."
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Lines and branches from the transcript export were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording need a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B7 Wiki and code audit of 491ad8b1a087ce4c1b1132741ff385f4fdcd61c4",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              }
+            ]
+          },
           "devNotes": [
             "Synced with tsps main e811aff0c: Bottle start, shells, instrument, crab investigations, ceremony and rewards are implemented; dream/travel restrictions and the shy-crab scene remain absent.",
             "PR #715 (c51f50ea): reworked against the pinned RSProx and Quest Helper sources; dialogue, stages, rewards, recovery and post-quest checks are aligned.",
@@ -38295,74 +39276,7 @@
                 "Completion is idempotent and rewards cannot be claimed twice."
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:Crab Quest"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Crab Quest core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "The Birds and the Wasps",

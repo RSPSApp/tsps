@@ -2940,7 +2940,7 @@
       }
     },
     "Quests/Fallen From Grace": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Fallen_From_Grace",
         "revid": 15438078,
@@ -2948,7 +2948,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Fallen From Grace",
+        "query": "text:Fallen From Grace OR varbit:15759 OR npc:16318 OR obj:34022 OR loc:62216",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -2994,7 +2994,7 @@
       }
     },
     "Quests/The Great Brain Robbery": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Great_Brain_Robbery",
         "revid": 15433934,
@@ -3002,8 +3002,8 @@
         "latestChangeDate": "2020-11-18"
       },
       "publicArchive": {
-        "query": "text:The Great Brain Robbery",
-        "totalHits": 0,
+        "query": "text:The Great Brain Robbery OR varp:980 OR npc:600 OR obj:10890",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3066,7 +3066,7 @@
       }
     },
     "Quests/King's Ransom": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/King%27s_Ransom",
         "revid": 15389125,
@@ -3074,13 +3074,13 @@
         "latestChangeDate": "2025-08-06"
       },
       "publicArchive": {
-        "query": "text:King's Ransom",
-        "totalHits": 2,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:King's Ransom OR varbit:3888 OR npc:4219 OR obj:4428 OR loc:25876",
+        "totalHits": 6,
+        "qualifyingHits": 4,
+        "newestQualifyingId": "3941",
+        "newestQualifyingDate": "2026-02-17",
+        "newestQualifyingRevision": 236,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/A Kingdom Divided": {
@@ -3588,7 +3588,7 @@
       }
     },
     "Quests/Mourning's End Part I": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mourning%27s_End_Part_I",
         "revid": 15432886,
@@ -3596,8 +3596,8 @@
         "latestChangeDate": "2022-11-30"
       },
       "publicArchive": {
-        "query": "text:Mourning's End Part I",
-        "totalHits": 1,
+        "query": "text:Mourning's End Part I OR varp:517 OR npc:9016 OR obj:6082",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3858,7 +3858,7 @@
       }
     },
     "Quests/Crab Quest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Crab_Quest",
         "revid": 15416484,
@@ -3866,8 +3866,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Crab Quest",
-        "totalHits": 0,
+        "query": "text:Crab Quest OR varbit:15842 OR npc:16471 OR obj:34591 OR loc:62438",
+        "totalHits": 1,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,

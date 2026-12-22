@@ -134,8 +134,11 @@ every tick by `Area.process`, so fresh and respawned bosses never stick.
 - "Spec'd Out" (Elite): only special attacks damage it (failed live in 1158 when a
 non-special hit landed).
 - "Hazard Prevention" (Elite): it hits nobody (NR tracks an untouched-room flag).
-- Kill counting for the Veteran task rides the existing slayer/boss-kill plumbing; the
-Spec'd Out and Hazard Prevention rules are follow-ups, not implemented here.
+  A shot that lands on a player who has left the room doesn't count, and the player has to be in
+  the room for the last hit (Wiki).
+- Kill counting for the Veteran task rides the existing slayer/boss-kill plumbing. Hazard
+Prevention is `combatachievements/tasks/ThermonuclearSmokeDevil.CombatAchievements.js`, and
+Spec'd Out is read from its description (`DerivedRules.CombatAchievements.js`).
 
 ## Not built
 

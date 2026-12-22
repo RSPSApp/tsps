@@ -27,7 +27,15 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Zalcano | Perfect Zalcano, Team Player, The Spurned Hero |
 | Vardorvis | count, speed (off a slayer task), Vardorvis Sleeper, Perfect Vardorvis, Axe Enthusiast, Budget Cutter. See [vardorvis.md](vardorvis.md) |
 | Barrows | chest count, Pray for Success, Faithless Crypt Run, Can't Touch Me |
-| Obor, Bryophyta | chest counts, Fighting as Intended (I and II) on a free-to-play world |
+| Obor, Bryophyta | chest counts, Fighting as Intended (I and II) on a free-to-play world, Back to the Wall, Sleeping Giant, Quick Cutter (as the third growthling falls) |
+| Dagannoth Kings | Death to the Archer King, Warrior King and Seer King (the other two attacking the player as he dies), A Frozen King, From One King to Another |
+| King Black Dragon | Who Is the King Now? (kills in one rented lair) |
+| Corporeal Beast | Hot on Your Feet, Finding the Weak Spot |
+| Deranged archaeologist | I'd Rather Be Illiterate |
+| Demonic gorillas | Hitting Them Where It Hurts |
+| Thermonuclear smoke devil | Hazard Prevention |
+| Lizardman shamans | Shayzien Protector (the Lizardman Temple's) |
+| Undead thralls | Sit Back and Relax (the total is saved with the player) |
 | The Nightmare | counts, Sleep Tight, the Solo and 5-Scale speed tasks (the team she woke to), Perfect Nightmare, A Long Trip, Terrible Parent, Explosion! |
 | Phosani's Nightmare | counts, both speed tasks, Perfect Phosani's Nightmare, Crush Hour, Dreamland Express, I Would Simply React, Can't Wake Up (five kills in one dream) |
 | Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake! |

@@ -429,6 +429,11 @@ module.exports = function registerSongOfTheElves(api) {
 
     postLeave(mobile, logout) {
       super.postLeave(mobile, logout);
+      // The logout step below puts back only a player who logs out in the battle, not one who died or teleported out.
+      if (mobile?.isPlayer?.() && mobile.getAttribute(BATTLE_AREA) === this
+        && !(logout && this.getBoundaries().some((boundary) => boundary.inside(mobile.getLocation())))) {
+        mobile.setAttribute(BATTLE_AREA, null);
+      }
       if (this.isDestroyed?.()) battleInstances.delete(this);
     }
   }

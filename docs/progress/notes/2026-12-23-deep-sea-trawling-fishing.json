@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Fishing",
+  "note": "2026-12-23, branch feat/deep-sea-trawling: the six deep sea fish are caught with trawling nets, by crewmates or with a rod at a shoal (docs/deep-sea-trawling.md). Clue bottles, the heron, the fish-caught tracker and the Collection Log count them. Verified by server/tests/sailing-trawling.test.cjs and sailing-rod-fishing.test.cjs, not in game. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/trawling/Operate.Trawling.js",
+    "server/plugins/skills/sailing/trawling/RodFish.Trawling.js",
+    "server/tests/sailing-trawling.test.cjs",
+    "server/tests/sailing-rod-fishing.test.cjs"
+  ]
+}

@@ -6,6 +6,9 @@ Shoals of fish swim fixed routes at sea, and a boat near one catches from it
 
 Plugin: `server/plugins/skills/sailing/Trawling.Sailing.js`, with its units in `trawling/` and its
 data in `data/shoals.json` and `data/shoal-routes.json`. It runs while the `Sailing` plugin is on.
+A world's action speeds ([world-configuration.md](world-configuration.md#skilling-action-speed)) apply: Sailing's to the
+rolls of players and crewmates at the nets, a crewmate's at most every two ticks, Fishing's to rod fishing and Cooking's
+to cutting fish with a knife or at a chum station.
 
 ## Sources
 
@@ -17,8 +20,9 @@ data in `data/shoals.json` and `data/shoal-routes.json`. It runs while the `Sail
 - **Videos**, by id, for what no recording shows, such as a player at a net. Times are seconds into
   the video: `w-AbsPku-TM` (20 July 2026), `OzvQgErl4Gg` (23 May 2026), `x0dNC52h7k8` (30 November
   2025), `m1A05FDq4qM` (14 February 2026), `jQSgW57nehw` and `OSLATcYwtg8` (28 November 2025),
-  `_sWbT4kc-DU` (12 May 2026), `W1Qb5fZe0TY` (8 October 2026), `EMqawMDrDiY` (26 January 2026) and `AF-0a3ZmlOE` (4 January 2026).
-  A video from before an update does not count for what the update changed.
+  `_sWbT4kc-DU` (12 May 2026), `W1Qb5fZe0TY` (8 October 2026), `EMqawMDrDiY` (26 January 2026),
+  `AF-0a3ZmlOE` (4 January 2026), `BGE2sEDJqII` (10 December 2025) and `P27vxnrrLTI` (5 April 2026).
+  Others are dated where they are cited. A video from before an update does not count for what the update changed.
 - **The cache** for ids, options, sequences and varbits.
 
 ## Shoals

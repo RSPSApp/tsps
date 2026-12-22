@@ -8,7 +8,12 @@ const House = require("./House.Construction");
  * League reward ornament kits for POH furniture (Wiki, each scroll's page): a scroll used on its
  * piece in building mode is consumed and redecorates it; taking the decoration off ("Revert" on the
  * fiery pool, "Remove" on the others) gives the scroll back and leaves the furniture standing.
- * The piece's save carries `ornament` (and `ornamentPlain`, the look under it).
+ *
+ * The Trailblazer Reloaded pool scroll restyles every ornate rejuvenation pool in the house, the
+ * same house-wide save / stamp / inherit / varbit flow as goblin decorations, with the league
+ * scroll's consume, return, ornate-only and Revert rules. The choice is the house save's
+ * `leagueDecorations.pool`. Spirit trees, scrying pools, marble portals and the crystalline nexus
+ * stay one piece per scroll; those pieces carry `ornament` (and `ornamentPlain`, the look under it).
  *
  * Objects are the cache's gamevals. The pool's lines are the Wiki's transcript; the other kits' have
  * none, so theirs follow it. Not from a capture.
@@ -18,6 +23,7 @@ const INSTALL_BUILDING_MODE = "You must be in building mode to try installing fu
 const REMOVE_BUILDING_MODE = "You can only remove this kit in building mode.";
 const NO_SPACE = "You don't have enough inventory space.";
 const POOL_VARBIT = Ids.varbit("poh_decor_leagues_4_pool");
+const POOL_KEY = "ORNATE_REJUVENATION_POOL";
 
 /** The marble portals' gameval endings: poh_portal_marble_<x> has a poh_portal_league_5_<x>. */
 const PORTALS = ("empty varrock varrock_varrock1st varrock_ge1st lumbridge falador camelot camelot_camelot1st "
@@ -28,6 +34,7 @@ const PORTALS = ("empty varrock varrock_varrock1st varrock_ge1st lumbridge falad
   + "iceplateau respawn boat").split(" ");
 let portals;
 let leagueLooks;
+let poolLook;
 
 /** The Raging Echoes look of a marble portal showing `plain` (undirected: the empty frame). */
 function portalLook(plain) {
@@ -51,11 +58,74 @@ const KITS = {
 
 function kitOf(furniture) { return KITS[furniture?.buildableKey]; }
 const nameOf = (id) => CacheDefinitions.getObject(id)?.name ?? "furniture";
+const fieryPool = () => (poolLook ??= Ids.loc("league_4_poh_pool_rejuvenation"));
 
-/** Gives each ornamented piece its kit's look; a portal directed elsewhere takes that destination's. */
+function flagsOf(house) {
+  const flags = house.save?.leagueDecorations;
+  return flags && typeof flags === "object" ? flags : {};
+}
+
+function writeFlags(house, flags) {
+  if (Object.keys(flags).length) house.save.leagueDecorations = flags;
+  else delete house.save.leagueDecorations;
+}
+
+function setPool(house, on) {
+  const flags = { ...flagsOf(house) };
+  if (on) flags.pool = true;
+  else delete flags.pool;
+  writeFlags(house, flags);
+}
+
+function poolPieces(house) {
+  return house.furnitureEntries()
+    .map((row) => row.furniture)
+    .filter((furniture) => furniture.buildableKey === POOL_KEY);
+}
+
+function wearsPool(furniture) {
+  return furniture.buildableKey === POOL_KEY
+    && (furniture.ornament || furniture.displayObjectId === fieryPool());
+}
+
+function poolOn(house) {
+  return !!flagsOf(house).pool || poolPieces(house).some(wearsPool);
+}
+
+function stampPool(house) {
+  const look = fieryPool();
+  for (const furniture of poolPieces(house)) {
+    furniture.ornament = true;
+    furniture.displayObjectId = look;
+  }
+}
+
+function clearPool(house) {
+  setPool(house, false);
+  for (const furniture of poolPieces(house)) {
+    delete furniture.ornament;
+    delete furniture.ornamentPlain;
+    delete furniture.displayObjectId;
+  }
+}
+
+/**
+ * Gives each ornamented piece its kit's look; a portal directed elsewhere takes that destination's.
+ * The pool theme is house-wide: a save from before the flag is adopted from any fiery ornate pool.
+ */
 function applySaved(house) {
   if (!house?.save) return;
+  const pieces = poolPieces(house);
+  const on = !!flagsOf(house).pool || pieces.some(wearsPool);
+  if (on) {
+    if (!flagsOf(house).pool) {
+      setPool(house, true);
+      House.saveHouse(house);
+    }
+    stampPool(house);
+  }
   for (const { furniture } of house.furnitureEntries()) {
+    if (furniture.buildableKey === POOL_KEY) continue;
     const kit = furniture.ornament && kitOf(furniture);
     if (!kit) continue;
     leagueLooks ??= new Set(PORTALS.map((x) => Ids.loc(`poh_portal_league_5_${x}`)));
@@ -69,10 +139,14 @@ function applySaved(house) {
   }
 }
 
+/** A new ornate pool in a house that already has the fiery theme takes that look. */
+function inheritDecorations(house, buildableKey) {
+  if (buildableKey === POOL_KEY) applySaved(house);
+}
+
 function syncVarbits(house) {
   if (!house?.owner?.getPacketSender) return;
-  const fiery = house.furnitureEntries().some(({ furniture }) => furniture.ornament && furniture.buildableKey === "ORNATE_REJUVENATION_POOL");
-  house.owner.getPacketSender().sendVarbit(POOL_VARBIT, fiery ? 1 : 0);
+  house.owner.getPacketSender().sendVarbit(POOL_VARBIT, poolOn(house) ? 1 : 0);
 }
 
 function redraw(player, house) {
@@ -87,6 +161,11 @@ function furnitureAt(event) {
   return furniture ? { house, furniture } : null;
 }
 
+function decorated(house, furniture) {
+  if (furniture.buildableKey === POOL_KEY) return poolOn(house) || furniture.ornament;
+  return !!furniture.ornament;
+}
+
 /** A kit's scroll used on its piece. */
 function useScroll(event) {
   const found = furnitureAt(event);
@@ -98,12 +177,17 @@ function useScroll(event) {
     player.sendMessage(INSTALL_BUILDING_MODE);
     return true;
   }
-  if (furniture.ornament || !player.getInventory().contains(event.itemId)) return true;
+  if (decorated(house, furniture) || !player.getInventory().contains(event.itemId)) return true;
   const name = nameOf(event.objectId);
   const scroll = ItemDefinition.forId(event.itemId).getName();
   player.getInventory().deleteNumber(event.itemId, 1);
-  furniture.ornament = true;
-  applySaved(house);
+  if (furniture.buildableKey === POOL_KEY) {
+    setPool(house, true);
+    stampPool(house);
+  } else {
+    furniture.ornament = true;
+    applySaved(house);
+  }
   player.sendMessage(`You decorate the ${name} using your ${scroll}.`);
   redraw(player, house);
   return true;
@@ -112,7 +196,7 @@ function useScroll(event) {
 /** "Revert" or "Remove" on an ornamented piece: the kit comes off and the scroll comes back. */
 function takeOff(event) {
   const found = furnitureAt(event);
-  if (!found?.furniture.ornament || !kitOf(found.furniture)) return false;
+  if (!found || !kitOf(found.furniture) || !decorated(found.house, found.furniture)) return false;
   const { player } = event;
   const { house, furniture } = found;
   if (house.owner !== player) return true;
@@ -122,15 +206,19 @@ function takeOff(event) {
   }
   const name = nameOf(event.objectId);
   api.sendMultiChatboxPrompt(player, "Remove decorations?", "Yes - remove it.", () => {
-    if (House.houseFor(player) !== house || !House.isBuildingMode(player) || !furniture.ornament) return;
+    if (House.houseFor(player) !== house || !House.isBuildingMode(player) || !decorated(house, furniture)) return;
     const scroll = Ids.obj(kitOf(furniture).scroll);
     if (player.getInventory().getFreeSlots() < 1) return player.sendMessage(NO_SPACE);
     player.getInventory().adds(scroll, 1);
-    if (furniture.buildableKey === "MARBLE_PORTAL_FRAME" && furniture.ornamentPlain != null) {
-      furniture.displayObjectId = furniture.ornamentPlain;
-    } else delete furniture.displayObjectId;
-    delete furniture.ornament;
-    delete furniture.ornamentPlain;
+    if (furniture.buildableKey === POOL_KEY) {
+      clearPool(house);
+    } else {
+      if (furniture.buildableKey === "MARBLE_PORTAL_FRAME" && furniture.ornamentPlain != null) {
+        furniture.displayObjectId = furniture.ornamentPlain;
+      } else delete furniture.displayObjectId;
+      delete furniture.ornament;
+      delete furniture.ornamentPlain;
+    }
     player.sendMessage(`You carefully remove the decorations from the ${name}.`);
     redraw(player, house);
   }, "No - leave it.", () => {});
@@ -138,16 +226,25 @@ function takeOff(event) {
 }
 
 /** A deleted room takes its furniture with it: the scrolls on it go back to the owner. */
-function roomRemoved({ player, room }) {
+function roomRemoved({ player, house, room }) {
+  let poolInRoom = false;
   for (const furniture of Object.values(room?.furnitureByLocation ?? {})) {
+    if (furniture.buildableKey === POOL_KEY) {
+      if (furniture.ornament || flagsOf(house).pool) poolInRoom = true;
+      continue;
+    }
     const kit = furniture.ornament && kitOf(furniture);
     // ponytail: forceAdd, as a flatpack is returned; no live case to copy for a full inventory.
     if (kit) player.getInventory().forceAdd(player, new Item(Ids.obj(kit.scroll), 1));
   }
+  if (!poolInRoom) return;
+  if (poolPieces(house).length) return;
+  player.getInventory().forceAdd(player, new Item(Ids.obj(KITS[POOL_KEY].scroll), 1));
+  setPool(house, false);
 }
 
 function attach(api) {
   api.onCustomEvent("construction:room-removed", roomRemoved);
 }
 
-module.exports = { attach, useScroll, takeOff, applySaved, syncVarbits, KITS };
+module.exports = { attach, useScroll, takeOff, applySaved, inheritDecorations, syncVarbits, KITS };

@@ -25,6 +25,7 @@ covers something, this page says so.
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
 | `Dungeon`, `ThroneRoom` | Guards, traps, doors, treasure, oubliette; the throne room lever, trapdoors and cages, challenge mode |
 | `GoblinDecorations` | Christmas goblin kit on curtains, limestone/marble fireplaces, pools and spirit trees (rsprox 260/261; pools/trees by the same pattern) |
+| `Ornaments` | League reward scrolls on the ornate pool, spirit trees, scrying pool, portal nexus and marble portals |
 | `GardenPlants`, `Pumpkin`, `Topiary` | Building with water, the pumpkin's candy, clipping the topiary bush |
 | `MahoganyHomes` | Contractors, contracts, the clients' homes, the reward shop |
 | `Menu`, `Commands` | The generic option menu (script 217); `::hotspots` |
@@ -325,7 +326,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   at the destination with the captured overlay and "You view ..." ("You view the Yanille
   portal..." for the entrance), and when they continue says how many players are there ("You see
   no adventurers in the area.", "You see 2 adventurers in the area.") and brings them back to the
-  pool (capture 2854). The live game hides the scrying player; tsps has no hidden players.
+  pool (capture 2854). A Raging Echoes scrying pool returns them to the house entrance portal
+  instead (Wiki: Scrying pool). The live game hides the scrying player; tsps has no hidden players.
 - **Garden plants:** furniture planted from a bagged plant (the `poh_sapling_*` objs: trees,
   plants, flowers and hedges) waters in, as rsprox captures show (rev 230-234, recordings 2856,
   3267, 3275). The pick plays `farming_watering` with
@@ -777,6 +779,17 @@ including one that was built or loaded without it. Varbits `xmas20_curtain` / `x
 `xmas20_tree` follow whether that category is decorated. Decorating and removing then reload the
 house behind `poh_loading` with that style's loading jingle. Frozen pools keep Drink;
 Christmas-Spirit Tree keeps Travel. Not done: the decorate animation, lighting a decorated fireplace.
+
+League house kits (`Ornaments`): in building mode, the Trailblazer Reloaded rejuvenation pool
+scroll used on an ornate rejuvenation pool is consumed and restyles every ornate rejuvenation
+pool in the house (`league_4_poh_pool_rejuvenation`). The choice is saved as
+`leagueDecorations.pool`. A newly built or loaded ornate pool takes that look. Revert on any
+fiery pool clears the theme from every ornate pool and returns one scroll. Varbit
+`poh_decor_leagues_4_pool` follows the house. Removing a garden returns the scroll only when no
+ornate rejuvenation pool is left. The Raging Echoes spirit tree, scrying pool, portal nexus and
+marble portal scrolls stay one piece per scroll: use consumes it, Remove gives it back. After a
+view on a decorated scrying pool, the player returns to the house entrance portal. Not done: the
+Raging Echoes rug and curtains.
 
 Pools of restoration to ornate rejuvenation (RejuvenationPool plugin) play `poh_pool_drink`
 when drunk from, with no message or sound (captures).

@@ -11,6 +11,11 @@ const { test } = require('node:test');
 const { Server } = require('../dist/Server'); Server.installProductionPathResolver();
 const { NpcCombatSounds } = require('../dist/game/definition/NpcCombatSounds');
 
+const { CachePipeline } = require('../dist/game/cache/CachePipeline');
+const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
+const { NpcDefinition } = require('../dist/game/definition/NpcDefinition');
+const combatDefs = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/definitions/npc-combat-defs.json'), 'utf8')).npcs;
+
 const data = JSON.parse(fs.readFileSync(path.resolve(__dirname, '../data/definitions/npc-combat-sounds.json'), 'utf8')).npcs;
 
 function player() {
@@ -169,4 +174,39 @@ test('the maze key zombie sends one private sound per combat event (#4745)', () 
   NpcCombatSounds.attack(zombie, p);
   NpcCombatSounds.death(zombie, [p]);
   assert.deepEqual(p.sent, [[3765, 0, 0], [3763, 0, 0], [3764, 0, 0]]);
+});
+
+test("monsters die with their own recorded sound, not the human scream 512 (#4745)", async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, '..'));
+  new NpcDefinitionLoader().load();
+  const died = (id) => {
+    const p = player();
+    NpcCombatSounds.death({ getCurrentDefinition: () => NpcDefinition.forId(id) }, [p]);
+    return p.sent;
+  };
+  // 512 is a human man's. Ravagers (1705, 1706) have no recorded death sound yet.
+  const men = ['Man', 'Farmer', 'Guard', 'Melzar the Mad', 'Gadderanks', 'Weaponsmaster', 'Ravager'];
+  for (const [id, def] of Object.entries(combatDefs)) {
+    if (def.sounds?.death === 512) assert.ok(men.includes(def.name), `${id} ${def.name} must not scream`);
+  }
+  // The recorded sound of each of these death animations. Spiders: 5329 plays 538 in 168 of 168 deaths
+  // (rsprox 138260f0d69c4d36bcd69e345fa5be34 tick 6085, NPC 10722); live's 3021, 3018 and 2477 die with 5329.
+  const byAnimation = {
+    67: 403, 68: 398, 172: 535, 243: 711, 2707: 711, 4935: 711, 5321: 538, 5329: 538, 5389: 356, 6182: 471,
+    6190: 471, 6251: 3608, 6256: 3610, 6377: 3835, 6959: 3849, 7028: 3835, 7034: 3850, 7042: 471, 8334: 711,
+  };
+  // These share an animation but not the sound: the Angry monsters and the unicorns.
+  const own = new Set(['1061', '1062', '1065', '2837', '4688', '4689', '4690', '4691', '9029', '9043']);
+  const seen = new Set();
+  for (const [id, def] of Object.entries(combatDefs)) {
+    const sound = byAnimation[def.anims?.death];
+    if (!sound || !(def.sounds?.death > 0) || own.has(id)) continue;
+    seen.add(def.anims.death);
+    assert.deepEqual(died(Number(id)), [[sound, 0, 0]], `${id} ${def.name}`);
+    if (data[id]?.death) assert.deepEqual(data[id].death, [[sound, 0]], `${id} ${def.name} as recorded`);
+  }
+  assert.equal(seen.size, Object.keys(byAnimation).length);
+
+  for (const id of [11914, 11915, 11916]) assert.deepEqual(died(id), [[505, 0, 0]], `female guard ${id}`);
+  for (const id of [3106, 11911, 11912, 11913, 11917, 823]) assert.deepEqual(died(id), [[512, 0, 0]], `human ${id}`);
 });

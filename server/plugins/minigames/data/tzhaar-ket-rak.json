@@ -2,7 +2,7 @@
   "_source": "OSRS Wiki: TzHaar-Ket-Rak's_Challenges, Transcript:TzHaar-Ket-Rak, JalTok-Jad, Yt-HurKot, TzHaar (castes), TzRek-Jad; ids are cache gamevals. Tiles, timings, healer counts and the messages are from rsprox.net recordings 3886 (rev 235) and 4308, 91, 550, 1754 (rev 227): every challenge's Jads, completions, deaths with and without kills, and leaving by the cave exit.",
   "names": {
     "npcs": { "master": "jad_challenge_master", "masterTalk": "jad_challenge_master_1op", "masterChallenge": "jad_challenge_master_2op", "jad": "jad_challenge_jad", "healer": "jad_challenge_healer", "waveHarpie": "inferno_creature_harpie", "waveMelee": "inferno_creature_melee_small", "waveRanger": "inferno_creature_ranger", "waveMager": "inferno_creature_mager" },
-    "varbits": { "met": "jad_challenge_master_met", "transmog": "jad_challenge_transmog_unlock" },
+    "varbits": { "met": "jad_challenge_master_met", "transmog": "jad_challenge_transmog_unlock", "busy": "busy", "minimap": "minimap_state", "inInferno": "player_in_inferno" },
     "varps": { "c1": "jad_challenge_1_completions", "c2": "jad_challenge_2_completions", "c3": "jad_challenge_3_completions", "c4": "jad_challenge_4_completions", "c5": "jad_challenge_5_completions", "c6": "jad_challenge_6_completions" },
     "locs": { "exit": "inferno_exit" },
     "objs": { "tokkul": "tzhaar_token" }
@@ -21,8 +21,10 @@
     "landTicks": 3,
     "fadeInTicks": 6,
     "jadTicks": 18,
-    "_fadeCloseTicks": "Calibrated: the cleared overlay is closed 2 ticks after the fade-in (the recordings do not show it).",
-    "fadeCloseTicks": 2,
+    "_releaseTicks": "rsprox.net 3886 and 3891 (rev 235, normal worlds, 15 entries, all alike; ticks of 3886's first, picked on 137): minimap_state 2 the tick after the pick (138) and 0 with the fade back in (143). The player is held, busy 1, until 13 ticks after the pick (150), when busy goes to 0 and the cleared overlay closes. The exit clicked before that is dropped (ticks 146-149); the first step comes the tick after (151). player_in_inferno is 1 from the landing (140) until the player is back outside (159).",
+    "minimapOffTicks": 1,
+    "minimapOff": 2,
+    "releaseTicks": 13,
     "landSeq": 4367,
     "_supports": "The Inferno's rocky supports (rocky_support_multi, as Run.Inferno.js places them), taken out of the copy.",
     "supports": [[30353, 2257, 5349], [30354, 2274, 5351], [30355, 2267, 5335]],

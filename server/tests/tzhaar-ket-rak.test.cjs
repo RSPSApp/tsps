@@ -259,7 +259,7 @@ test('the entry is staged: the line and the fade at the pick, landing at 3, the 
   assert.deepEqual(at(player), [2541, 5111], 'still outside');
   assert.equal(spawned.length, 0);
   assert.deepEqual([Common.data.arena.landTicks, Common.data.arena.fadeInTicks, Common.data.arena.jadTicks], [3, 6, 18]);
-  const [land, fadeIn, close, jads] = tasks;
+  const [, land, fadeIn, release, jads] = tasks;
   tasks = [];
   land.execute();
   assert.deepEqual(at(player), [2271, 5344]);
@@ -268,9 +268,10 @@ test('the entry is staged: the line and the fade at the pick, landing at 3, the 
   assert.deepEqual(player.anims, [4367]);
   fadeIn.execute();
   assert.deepEqual(player.fades.at(-1), [174, [0, 0, 0, 255, 50]]);
-  assert.equal(player.blocked, false, 'free once the screen is back');
-  close.execute();
+  assert.equal(player.blocked, true, 'held past the fade (rsprox.net 3886; tzhaar-ket-rak-entry.test.cjs)');
+  release.execute();
   assert.equal(player.fades.at(-1), 'closed');
+  assert.equal(player.blocked, false);
   tick(challenge);
   assert.equal(challenge.elapsedTicks(), 0, 'the clock waits for the Jads');
   jads.execute();

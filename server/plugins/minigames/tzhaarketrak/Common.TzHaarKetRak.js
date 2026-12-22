@@ -86,6 +86,11 @@ function closeFade(player) {
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
 }
 
+/** Sends one of the data's varbits by its key there. */
+function sendVarbit(player, key, value) {
+  player.getPacketSender().sendVarbit(ids.varbits[key], value);
+}
+
 /** "M:SS.t" for a duration in game ticks (0.6 s each), as the challenge lines print it. */
 function formatTicks(ticks) {
   const tenths = Math.max(0, Math.round(ticks * 6));
@@ -164,7 +169,7 @@ function honorific(player) {
 }
 
 module.exports = {
-  init, later, cycle, toLocation, fade, closeFade, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
+  init, later, cycle, toLocation, fade, closeFade, sendVarbit, formatTicks, formatCentis, ordinal, message, NUMBER_WORDS, randomInt, inBox, completions, completedAllSix, defeatedZuk, caste, honorific,
   inLeague, completionsAttribute, PET_UNLOCK_ATTRIBUTE, MET_ATTRIBUTE, BEST_TIMES_ATTRIBUTE, LAST_COMPLETED_ATTRIBUTE, SIX, INFINITE, SPECIAL, INFINITE_BEST_ATTRIBUTE,
   get api() { return api; },
   get core() { return core; },

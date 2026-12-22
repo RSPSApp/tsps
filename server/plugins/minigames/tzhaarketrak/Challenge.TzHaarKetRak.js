@@ -4,8 +4,8 @@
  * - Challenges 1 and 2 are open to anyone; 3 and up need TzKal-Zuk beaten, and each needs the one
  *   before it completed.
  * - The entry is staged as recorded (rsprox, data/tzhaar-ket-rak.json): the screen fades as the
- *   challenge is picked, the player lands in the arena 3 ticks later, the screen clears at 6 and
- *   the Jads come at 18, each challenge's on its own tiles.
+ *   challenge is picked, the player lands in the arena 3 ticks later, the screen clears at 6, the
+ *   player is held until 13 and the Jads come at 18, each challenge's on its own tiles.
  * - The Jads fight as the Inferno's (Monsters.Inferno.js), each first attacking on its own recorded
  *   tick: clockwise round the arena from the northernmost, spread over the 8-tick attack cycle.
  *   Each brings five Yt-HurKot at half health: they walk to it and heal it until drawn off, do
@@ -67,6 +67,10 @@ class Challenge {
     /** Set with the completion lines at the last Jad's death; the reward follows on the way out. */
     this.result = null;
     this.over = false;
+    /** The staged entry: the player held, and the minimap dark with the screen. */
+    this.staging = false;
+    this.landed = false;
+    this.minimapHidden = false;
     /** For Combat Achievements: styles dealt, per Jad and overall, and the inventory kept empty. */
     this.styles = new Map();
     this.nonMelee = false;
@@ -373,6 +377,7 @@ function end(player) {
   }
   challenge.destroy();
   release(player, challenge);
+  if (challenge.landed) Common.sendVarbit(player, "inInferno", 0);
   Common.closeFade(player);
   player.getCombat?.().reset?.();
   player.moveTo(Common.toLocation(Common.data.outside));
@@ -420,20 +425,26 @@ function start(player, number) {
   player.setAttribute(CHALLENGE_ATTRIBUTE, challenge);
   player.sendMessage(Common.message("enter", { ordinal: Common.ordinal(number) }));
   Common.fade(player, true);
-  // Held still through the fade, as the Catacombs' fades hold the player.
+  // Held still, busy, until `releaseTicks`.
   player.getMovementQueue?.()?.setBlockMovement(true).reset();
+  Common.sendVarbit(player, "busy", 1);
   challenge.staging = true;
   const live = () => challengeOf(player) === challenge;
+  Common.later(data.arena.minimapOffTicks, () => {
+    if (live()) setMinimap(player, challenge, false);
+  });
   Common.later(data.arena.landTicks, () => {
     if (live()) land(player, challenge);
   });
   Common.later(data.arena.fadeInTicks, () => {
     if (!live()) return;
+    setMinimap(player, challenge, true);
     Common.fade(player, false);
-    release(player, challenge);
   });
-  Common.later(data.arena.fadeInTicks + data.arena.fadeCloseTicks, () => {
-    if (live()) Common.closeFade(player);
+  Common.later(data.arena.releaseTicks, () => {
+    if (!live()) return;
+    release(player, challenge);
+    Common.closeFade(player);
   });
   Common.later(data.arena.jadTicks, () => {
     if (live()) challenge.spawnJads();
@@ -441,9 +452,19 @@ function start(player, number) {
   return challenge;
 }
 
+/** The minimap goes dark while the screen fades. */
+function setMinimap(player, challenge, shown) {
+  if (challenge.minimapHidden === !shown) return;
+  challenge.minimapHidden = !shown;
+  Common.sendVarbit(player, "minimap", shown ? 0 : Common.data.arena.minimapOff);
+}
+
+/** The end of the staged entry, or of a challenge left during it. */
 function release(player, challenge) {
   if (!challenge.staging) return;
   challenge.staging = false;
+  setMinimap(player, challenge, true);
+  Common.sendVarbit(player, "busy", 0);
   player.getMovementQueue?.()?.setBlockMovement(false);
 }
 
@@ -456,6 +477,8 @@ function land(player, challenge) {
   if (current && current !== challenge.area) current.leave(player, false);
   challenge.area.enter(player);
   challenge.clearSupports();
+  challenge.landed = true;
+  Common.sendVarbit(player, "inInferno", 1);
   player.setPositionToFace?.(new core.Location(x, y - 1, 0));
   player.performAnimation?.(new core.Animation(data.arena.landSeq));
 }

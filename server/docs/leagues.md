@@ -1619,6 +1619,11 @@ runtime has no per-step save to carry across scrolls); the crystal of memories's
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
 
+The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
+(`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
+the uncharged scythe's Charge, or blood runes used on it, asks how many charges to apply
+(rsprox 227/01845 ticks 5122-5125). The vyre well takes 300 runes a set and gives no vials back.
+
 ## Combat masteries (Raging Echoes)
 
 `CombatMasteries.LeagueMode.js`, data `plugins/modes/data/league-combat-masteries.json`

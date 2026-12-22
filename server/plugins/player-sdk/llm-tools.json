@@ -24,6 +24,16 @@
     "description": "A door `walkTo` gave up on stays out of routes for `ticks` (rs-sdk's temporary door block).",
     "section": "Waits and composed clicks (the SDK's own)"
   },
+  "actions_buildFurniture": {
+    "signature": "sdk.client.actions.buildFurniture(space, slot, { timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: Build on the nearest `space` (a hotspot, such as /chair space/i, or a loc {x, y, id}), then pick row `slot` (1-based, as the furniture menu lists it). Waits until the piece stands there.",
+    "section": "Skilling"
+  },
+  "actions_buildRoom": {
+    "signature": "sdk.client.actions.buildRoom(roomId, { door = /door/i, tries = 6, timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: a new room of type `roomId` (the cache's poh_room room_type) through the nearest empty doorway. Build on a door space opens the room list; the room is picked and built from the chat menu as it is first turned (to meet a doorway). A doorway into a built room asks to remove it: No, and the next doorway is tried. A refusal (level, coins, the house's size) ends it with the game's words. Judged by the room's cost leaving the bag.",
+    "section": "Skilling"
+  },
   "actions_burnLogs": {
     "signature": "sdk.client.actions.burnLogs(logs = /logs/i, { timeoutTicks = 20 } = {})",
     "description": "Light logs with a tinderbox and wait for the fire.",
@@ -100,8 +110,8 @@
     "section": "The Grand Exchange"
   },
   "actions_craftJewelry": {
-    "signature": "sdk.client.actions.craftJewelry(product, bar = /gold bar|silver bar/i)",
-    "description": "Use a gold or silver bar on a nearby furnace, then pick `product` from its menu.",
+    "signature": "sdk.client.actions.craftJewelry(product, bar = /gold bar|silver bar/i, { component = null, timeoutTicks = 120 } = {})",
+    "description": "Use a gold or silver bar on a nearby furnace with the mould carried. That opens crafting_gold (446) or silver_crafting (6), where this clicks All and then the product's button `component` (a skill-methods row's `at.component`), as a player does; any other furnace menu is a make menu, where `product` is picked by name.",
     "section": "Skilling"
   },
   "actions_craftLeather": {
@@ -273,6 +283,11 @@
     "signature": "sdk.client.actions.questHelper(questKey, { variant, radius = 32, timeoutTicks = 40, events = [] } = {})",
     "description": "Ask the client's Quest Helper for a quest's current step, as its panel does: the quest list once, the quest selected when it changes, then one evaluate request with the snapshot of what this client holds (read.getQuestHelperSnapshot), chunked as the client chunks a large one, and the reply read from the messages the client is sent (read.getQuestHelper). `questKey` is the catalog's key (\"cooks_assistant\"). Succeeds with `step` (the active step: text, targets, dialogue choices, requirements) and the whole `result`; fails with the server's error, or on no reply within `timeoutTicks`. `variant`: a helper variant the catalog lists. Fails with `panel_open`, sending nothing, while the player's own Quest Helper panel is answered under another session (the server keeps one session a player, so each would close the other's).",
     "section": "Quest Helper"
+  },
+  "actions_removeFurniture": {
+    "signature": "sdk.client.actions.removeFurniture(piece, { timeoutTicks = 20 } = {})",
+    "description": "In your own house in building mode: Remove a built piece (a loc {x, y, id} or a name) and answer \"Really remove it?\" Yes.",
+    "section": "Skilling"
   },
   "actions_sailTo": {
     "signature": "sdk.client.actions.sailTo(x, y, tolerance = 3, { timeoutTicks = 2000, stop = true } = {})",
@@ -1422,6 +1437,16 @@
   "write_chatFilter": {
     "signature": "sdk.client.write.chatFilter(publicMode, privateMode, tradeMode)",
     "description": "Set the chat filters: public, private and trade chat modes (0 on, 1 friends, 2 off, 3 hide...).",
+    "section": "write"
+  },
+  "write_chooseFurniture": {
+    "signature": "sdk.client.write.chooseFurniture(slot)",
+    "description": "Pick row `slot` (1-based, as the menu lists them) of the open house furniture menu (a hotspot's Build).",
+    "section": "write"
+  },
+  "write_chooseRoom": {
+    "signature": "sdk.client.write.chooseRoom(roomId)",
+    "description": "Pick a room (its type id, the cache's poh_room room_type) from the open house room list (a doorway's Build).",
     "section": "write"
   },
   "write_clanChannelAction": {

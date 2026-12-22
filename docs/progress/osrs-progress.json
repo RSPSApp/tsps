@@ -83533,8 +83533,9 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: no walk to the chop or shape tile, carving starts and ends a tick early, and a failed attempt takes 4 ticks instead of 6. All 9 rsprox.com trips (world 498, tagged bot) use only a steel axe and carve only Stable dugout (8) and Dugout (1); all 11 trips in rsprox.net 4005, 4045 and 3996 carve a Waka with an infernal or dragon axe. Carving a Log, and every other axe, have no public recording read here.",
-                  "The chop and shape tiles of Barbarian Village and Ferox Enclave have no public recording read here.",
+                  "All 9 rsprox.com trips (world 498, tagged bot) use only a steel axe and carve only Stable dugout (8) and Dugout (1); all 11 trips in rsprox.net 4005, 4045 and 3996 carve a Waka with an infernal or dragon axe. Carving a Log, every other axe, and a failed attempt with any axe but steel have no public recording read here; ours uses the same ticks for them by inference.",
+                  "The chop and shape tiles of Barbarian Village and Ferox Enclave have no public recording read here; there ours acts where the player stands.",
+                  "Every recorded walk is a straight line of 0 to 4 tiles along one side of the tree; ours also finds a route round the tree, from up to 8 tiles away, by inference. The refusal without an axe is recorded at Edgeville only (4045 t48-t54); the walk to it at the other seven stations is inferred.",
                   "No public recording read here shows a failed Chop-down attempt, a level or distance refusal, or Float and Paddle used away from the shape tile."
                 ]
               },
@@ -83619,11 +83620,10 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: the rowing (T+2) and arrival (T+28) are 1 tick earlier than live's 8-of-9 minimum (T+3/T+29; and 2 and 3 ticks earlier than 08ff605c t2122-t2155 at T+4/T+31), the side tabs stay open and the landing does not fade in.",
-                  "Live moves the player to the landing at rowing+25 under the black screen, then arrives after map_build_complete (on rsprox.com +1 tick in 8 of 9 trips, +2 ticks in 08ff605c t2151-t2153); ours does both on the arrival.",
-                  "Live waits for client map_build_complete after each rebuild (minimum +1): on rsprox.com 8 of 9 trips row at T+3 and arrive at T+29 (+1 after each rebuild), while 08ff605c t2122-t2155 waits +2 after each rebuild and compounds to T+4 rowing (t2126) and T+31 arrival (t2153, rowing+27). On rsprox.net, counted from the fade, all 11 trips row at +3; 4005's nine arrive at +29, 4045 and 3996 at +30. Ours uses fixed ticks.",
-                  "Ours does not close the XP drops, send busy, or set the area-sound override during the ride.",
-                  "The cave ride and the native Wilderness warning have no public recording read here. The assistants' dialogue is on rsprox.net 4005, 4045 and 3996 but was not compared with ours line by line."
+                  "Live moves the player to the landing at rowing+25 under the black screen, then arrives after map_build_complete (on rsprox.com +1 tick in 8 of 9 trips, +2 ticks in 08ff605c t2151-t2153); on the river ride ours always arrives 1 tick after the move.",
+                  "Live waits for client map_build_complete after each rebuild (minimum +1): on rsprox.com 8 of 9 trips row at T+3 and arrive at T+29 (+1 after each rebuild), while 08ff605c t2122-t2155 waits +2 after each rebuild and compounds to T+4 rowing (t2126) and T+31 arrival (t2153, rowing+27). On rsprox.net, counted from the fade, all 11 trips row at +3; 4005's nine arrive at +29, 4045 and 3996 at +30. Ours does not receive the client's report and uses fixed ticks, on the river ride live's minimum: rowing at T+3, arrival at T+29.",
+                  "Ours does not hide object options during the ride (hidelocops), or re-send what changes nothing visible: the orbs opened again at the ride's start and end, and a first camera height replaced in the same tick (9bb0c6e2 t1162-t1163, t1189).",
+                  "The cave ride and the native Wilderness warning have no public recording read here; the cave ride's start tick, closed side tabs and XP drops, area sounds, busy and fade-in are inferred from the river ride. The assistants' dialogue is on rsprox.net 4005, 4045 and 3996 but was not compared with ours line by line."
                 ]
               },
               {

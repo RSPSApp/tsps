@@ -16,6 +16,7 @@
  * - Rewards: Justine's shop (645);
  * Bots play it as players do: the last_man_standing bot script (plugins/bots) and its fill rule.
  */
+const { shutRemoteSupplies, PRESETS_AND_RARES } = require("../interface/RemoteSupplies");
 const Common = require("./lms/Common.LastManStanding");
 const Profile = require("./lms/Profile.LastManStanding");
 const Stash = require("./lms/Stash.LastManStanding");
@@ -46,6 +47,7 @@ module.exports = {
     Common.init(api);
     Profile.attachProfile(api);
     Stash.attachStash(api);
+    shutRemoteSupplies(api, (player) => Boolean(Stash.stashed(player)), PRESETS_AND_RARES); // they play with lent things
     Snapshot.attachSnapshot(api);
     Items.attachItems(api);
     Loadouts.attachLoadouts(api);

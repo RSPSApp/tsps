@@ -6,9 +6,7 @@
 // piece next to the blank may move. Solved is piece i in slot i with the blank last.
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
-// Live captures (rsprox.net) of puzzle and light boxes.
-const SOLVED = "Well done, hand this back!";
-const ALREADY_SOLVED = "You've already solved this challenge! Go hand it back.";
+const { SOLVED, ALREADY_SOLVED } = Dialogue;
 const { TIERS } = require("./Tiers.TreasureTrails");
 const SIZE = 5;
 const CELLS = SIZE * SIZE;

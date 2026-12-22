@@ -86,6 +86,14 @@ test("trout is River Molch only, and an anglerfish must be caught before it is c
   Plugin._test.fished({ player: player(1200, 3400), itemId: I.RAW_TROUT });
   assert.deepEqual(fired(river), ["fish-a-trout-from-the-river-molch"]);
 
+  // Auburnvale, in Varlamore (its bank and sawmill): the old area began at y 3300.
+  for (const [x, y] of [[1416, 3353], [1395, 3369]]) {
+    const varlamore = player(x, y);
+    Plugin._test.fished({ player: varlamore, itemId: I.RAW_ANGLERFISH });
+    Plugin._test.cooked({ player: varlamore, itemId: I.ANGLERFISH });
+    assert.deepEqual(fired(varlamore), [], `${x},${y} is not Great Kourend`);
+  }
+
   const cook = player(1820, 3600);
   Plugin._test.cooked({ player: cook, itemId: I.ANGLERFISH });
   assert.deepEqual(fired(cook), [], "not caught in Kourend");
@@ -160,6 +168,9 @@ test("kills credit only the named NPC in its own area, and never a dead or priva
 
   assert.deepEqual(fired(p), [
     "kill-a-lizardman",
+    // Each shaman counts as a lizardman; the temple's as both (the diary keeps one completion).
+    "kill-a-lizardman",
+    "kill-a-lizardman",
     "kill-a-lizardman-shaman-in-the-lizardman-temple",
     "kill-a-zombie-in-the-shayzien-crypts",
     "kill-a-wyrm-in-the-karuulm-slayer-dungeon",
@@ -169,6 +180,17 @@ test("kills credit only the named NPC in its own area, and never a dead or priva
   ]);
   assert.deepEqual(fired(dead), []);
   assert.deepEqual(fired(privateArea), []);
+});
+
+test("a Lizardman shaman counts as a Lizardman too; the hard task still needs the temple", () => {
+  // rsprox 234/3276 tick 6816: one kill in the Lizardman Temple gave the medium and the hard task.
+  const temple = player(1328, 10098);
+  Plugin._test.killed({ killer: temple, npc: npc("Lizardman shaman", 1328, 10098) });
+  assert.deepEqual(fired(temple), ["kill-a-lizardman", "kill-a-lizardman-shaman-in-the-lizardman-temple"]);
+  const canyon = player(1440, 3710);
+  Plugin._test.killed({ killer: canyon, npc: npc("Lizardman shaman", 1440, 3710) });
+  Plugin._test.killed({ killer: canyon, npc: npc("Lizardman brute", 1440, 3710) });
+  assert.deepEqual(fired(canyon), ["kill-a-lizardman"]);
 });
 
 test("a zombie counts on each of the Shayzien Crypts' three floors, not on level 0 below them", () => {

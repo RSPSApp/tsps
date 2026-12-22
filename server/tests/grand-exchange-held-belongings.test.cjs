@@ -1,11 +1,14 @@
 // Run after `npx tsc --build`: node --test tests/grand-exchange-held-belongings.test.cjs
 //
 // The Grand Exchange and its Collection Box stay shut in the activities a player enters without
-// their belongings: Last Man Standing, a PvP Arena duel, the Gauntlet, Recruitment Drive, Desert
-// Treasure II's two cells and Death on the Isle's villa. Real plugins, cache, Player and packets.
+// their belongings, and with them ::shops, presets and ::rares: Last Man Standing, a PvP Arena duel,
+// the Gauntlet, Recruitment Drive, Desert Treasure II's two cells and Death on the Isle's villa.
+// Real plugins, cache, Player and packets.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { ShopDefinitionLoader } = require("../dist/game/definition/loader/impl/ShopDefinitionLoader");
+const { ShopManager } = require("../dist/game/model/container/shop/ShopManager");
 
 const GE = 465;
 const GE_COLLECT = 402;
@@ -14,7 +17,11 @@ const BONES = 536;
 const LOBBY = [3141, 3637, 1];
 const OUTSIDE = [3165, 3487, 0];
 
-before(() => h.setup([[3141, 3635], [3366, 3270], [3165, 3487], [2997, 3373], [3036, 6123], [2475, 4940], [2926, 10353], [3510, 2971], [3105, 9250], [1426, 2919], [1446, 9338]]));
+before(async () => {
+  await h.setup([[3141, 3635], [3366, 3270], [3165, 3487], [2997, 3373], [3036, 6123], [2475, 4940], [2926, 10353], [3510, 2971], [3105, 9250], [1426, 2919], [1446, 9338]]);
+  new ShopDefinitionLoader().load(); // the server's shops, as GameBuilder loads them
+  ShopManager.initialize();
+});
 after(() => h.teardown());
 
 const lms = (unit) => require(`../plugins/minigames/lms/${unit}.LastManStanding`);
@@ -41,6 +48,24 @@ async function collectAll(f) {
   f.connection.processTurnPackets();
 }
 
+/** Which of ::shops, presets and ::rares the player could use now (::rares as the real command). */
+function otherSupplies(f) {
+  const { player } = f;
+  const open = [];
+  player.getPacketSender().sendInterfaceRemoval();
+  player.needsPlacement = false;
+  command(f, "shops");
+  if (ShopManager.isOpen(player)) open.push("shops");
+  player.getPacketSender().sendInterfaceRemoval();
+  const presets = { player, allow: true, message: null };
+  h.PM.emitCustomEvent("presets:can-use", presets);
+  if (presets.allow) open.push("presets");
+  f.messages.length = 0;
+  command(f, "rares");
+  if (!f.messages.some((m) => m.text === "You can't claim a seasonal rare right now.")) open.push("rares");
+  return open;
+}
+
 /** Neither window opens, a collect click changes nothing, and the offer is still there. */
 async function keptOut(f, where) {
   f.messages.length = 0;
@@ -53,6 +78,7 @@ async function keptOut(f, where) {
   await collectAll(f);
   assert.equal(bones(f), 0, `${where}: nothing was collected`);
   assert.equal(offer(f)?.finished, true, `${where}: the offer is still there`);
+  assert.deepEqual(otherSupplies(f), [], where);
 }
 
 /** Back outside with their own things, the offer collects once. */
@@ -65,6 +91,9 @@ async function collectsOutside(f) {
   assert.equal(offer(f), undefined);
   await collectAll(f);
   assert.equal(bones(f), 1);
+  f.player.moveTo(new h.core.Location(...OUTSIDE)); // the Last Man Standing lobby is in the Wilderness, where ::shops never opens
+  // ::rares also refuses inside any area (the cells and the lobbies are areas): only what this change shuts is asked here.
+  assert.deepEqual(otherSupplies(f), ["shops", "presets", ...(f.player.getArea() == null ? ["rares"] : [])]);
 }
 
 const barrier = (f) => (f.player.needsPlacement = false, f.connection.dispatch([{ type: "object_option", id: lms("Common").locId("br_casual_entrance"), x: 3141, y: 3638, clickType: 1 }]));

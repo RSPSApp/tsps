@@ -402,7 +402,7 @@ function combatClass(pluginApi) {
         if (Misc.randomInclusive(0, denominator) === 0) {
           switch (this.currentBreath) {
             case Breath.ICE:
-              CombatFactory.freezeTicks(player, ICE_FREEZE_TICKS);
+              CombatFactory.freezeTicks(player, ICE_FREEZE_TICKS, null, null, "icy-breath");
               break;
             case Breath.POISON:
               CombatFactory.poisonEntity(player, POISON_SEVERITY);
@@ -464,7 +464,7 @@ module.exports = {
         const skills = player.getSkillManager();
         for (const skill of core.Skill.values()) if (skill !== core.Skill.HITPOINTS) skills.decreaseCurrentLevel(skill, amount, skill === core.Skill.PRAYER ? 0 : 1);
       },
-      freeze: (player, ticks) => CombatFactory.freezeTicks(player, ticks),
+      freeze: (player, ticks) => CombatFactory.freezeTicks(player, ticks, null, null, "icy-breath"),
       envenom: (player) => CombatFactory.poisonEntity(player, 6, 2),
       dragonfire: (player, attacker) => {
         const shield = CombatEquipment.hasDragonProtectionGear(player);

@@ -177,6 +177,8 @@ function respawnRule() {
 function faster(ticks, recorded) {
   const rule = respawnRule();
   if (!rule || !Number.isFinite(ticks)) return ticks;
+  // A recorded [shortest, longest] pair is rolled.
+  if (Array.isArray(recorded)) return recorded[0] + Math.floor(Math.random() * (recorded[1] - recorded[0] + 1));
   if (Number.isFinite(recorded)) return Math.max(1, recorded);
   return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }

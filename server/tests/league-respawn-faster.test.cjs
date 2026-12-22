@@ -88,8 +88,11 @@ function npcWait(t, id) {
 test("a chopped oak and normal tree return in their recorded ticks on league 5 and 6 worlds only; others keep the main game's", (t) => {
   const AT = { x: 3222, y: 3218 };
   worldLeague(t, 5);
-  const recorded = [stumpWait(t, "oak", AT), stumpWait(t, "normal tree", AT)];
-  assert.deepEqual(recorded, [2, 19], "league 5: oak 2, normal tree 19");
+  assert.equal(stumpWait(t, "oak", AT), 2, "league 5: oak 2");
+  let roll = 0;
+  t.mock.method(Math, "random", () => roll);
+  const bounds = [0, 0.999].map((value) => (roll = value, stumpWait(t, "normal tree", AT)));
+  assert.deepEqual(bounds, [14, 19], "normal tree 14 to 19");
 });
 
 test("trees keep their own times on Trailblazer Reloaded and the ordinary world", (t) => {
@@ -125,4 +128,32 @@ test("the recorded rock times, and a third for rocks with no recording", (t) => 
   worldLeague(t, 6);
   assert.deepEqual(["Copper rocks", "Iron rocks", "Clay rocks", "Coal rocks", "Gold rocks", "Mithril rocks"].map((name) => rock(name, 200)), [2, 2, 2, 11, 19, 19]);
   assert.equal(rock("Adamantite rocks", 300), 100);
+});
+
+/** A real rock mined out by clicking it, until it goes; the delay of the RockRespawnTask it queued. */
+function rockWait(t, rockId, x, y) {
+  const player = character(t, "main");
+  player.setLocation(new core.Location(x, y, 0));
+  player.getSkillManager().setMaxLevels(core.Skill.MINING, 99, false).setCurrentLevel(core.Skill.MINING, 99, false);
+  player.getInventory().add(new core.Item(core.ItemIdentifiers.RUNE_PICKAXE, 1), false);
+  const object = new core.GameObject(rockId, new core.Location(x + 1, y, 0), 10, 0, null);
+  core.ObjectManager.register(object, true);
+  t.after(() => core.ObjectManager.deregister(object, true));
+  const submit = core.TaskManager.submit.bind(core.TaskManager);
+  let wait = null;
+  t.mock.method(core.TaskManager, "submit", (task) => {
+    if (task.constructor.name === "RockRespawnTask") wait = task.delay;
+    return submit(task);
+  });
+  t.mock.method(Math, "random", () => 0);
+  assert.equal(PM.emitObjectInteraction({ player, object, objectId: rockId, location: { x: x + 1, y, z: 0 }, clickType: 1, handled: false }), true);
+  for (let tick = 0; tick < 40 && wait === null; tick++) core.TaskManager.process();
+  return wait;
+}
+
+// Coal is 50 ticks in the main game, 11 as recorded; the Mining Guild halves whatever reaches it first.
+test("a mined coal rock returns in the recorded ticks, and the Mining Guild's halving comes first", (t) => {
+  worldLeague(t, 6);
+  assert.equal(rockWait(t, 11366, 3200, 3203), 11);
+  assert.equal(rockWait(t, 11366, 3030, 9710), 11);
 });

@@ -347,3 +347,34 @@ test("the Doom of Mokhaiotl: Descend with no unique in the loot goes straight do
   assert.deepEqual(popupText(scripts), []);
   assert.notEqual(run.stage, "hole");
 });
+
+test("the Gauntlet's Reward Chest: opened on the click's tick, the loot and its log line a tick later (126 of 126 recorded, 237/01158 t6313-t6314)", async (t) => {
+  const f = actor(t);
+  const Rewards = require("../plugins/minigames/gauntlet/Rewards.Gauntlet");
+  const CHEST = 37341;
+  const object = new core.GameObject(CHEST, new core.Location(HOME[0] + 2, HOME[1], 0), 10, 0);
+  core.ObjectManager.register(object, true);
+  t.after(() => core.ObjectManager.deregister(object, true));
+  Rewards.setReward(f.p, "corrupted", "completed");
+  // The chest's own rolls at 0, so a collection log item (a crystal seed) comes; every other roll as ever.
+  const random = Math.random;
+  t.mock.method(Math, "random", () => (/\brollReward\b/.test(new Error().stack) ? 0 : random()));
+  const said = [];
+  const sender = f.p.getPacketSender();
+  const message = sender.sendMessage;
+  t.mock.method(sender, "sendMessage", function (text, ...rest) { said.push([String(text), core.World.getProcessCycle()]); return message.call(this, text, ...rest); });
+  const rolls = [];
+  api.onCustomEvent("npc-drops:roll", ({ player }) => { if (player === f.p) rolls.push(core.World.getProcessCycle()); });
+  await f.c.dispatch([{ type: "object_option", id: CHEST, x: object.getLocation().getX(), y: object.getLocation().getY(), clickType: 1, action: "Open" }]);
+  for (let i = 0; i < 12 && rolls.length === 0; i++) tick(f);
+  tick(f);
+  const opened = said.find(([text]) => text === "You open the chest.");
+  const treasure = said.find(([text]) => text === "You find some treasure in the chest!");
+  assert.ok(opened && treasure, "both lines");
+  assert.equal(rolls.length, 1, "one roll");
+  assert.equal(rolls[0], opened[1] + 1, "the loot a tick after the open");
+  assert.equal(treasure[1], opened[1] + 1, "the treasure line with it");
+  const logged = lines(f);
+  assert.ok(logged.length >= 1, "the cape is a new log item");
+  assert.equal(logged[0], opened[1] + 1, "its log line a tick after the open");
+});

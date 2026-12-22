@@ -148,6 +148,10 @@ function ownsItem(player, id) {
   return Shared.core().Bank.owns(player, id);
 }
 
+const OPEN_ANIMATION = 536; // human_openchest
+const OPEN_SOUND = 2402;
+const CHEST_TASK_KEY = "gauntlet:reward-chest";
+
 /** Opens the chest: one free slot is needed; whatever doesn't fit goes on the ground. */
 function openChest(player, random = Math.random) {
   const reward = waitingReward(player);
@@ -160,12 +164,22 @@ function openChest(player, random = Math.random) {
     player.sendMessage("You need a free inventory space for whatever you may find in the chest.");
     return;
   }
+  setReward(player, null, null);
+  // Live: "You open the chest.", human_openchest and sound 2402 on the open tick; the loot, its drop and collection
+  // log lines and "You find some treasure in the chest!" one tick later (126 of 126 recorded opens, e.g.
+  // 237/01158 t6313-t6314, 235/03285 t1451-t1452). Not keyed to the player, so a click in that tick can't cancel it.
+  player.sendMessage("You open the chest.");
+  player.performAnimation(new (Shared.core().Animation)(OPEN_ANIMATION));
+  player.getPacketSender().sendSound?.(OPEN_SOUND, 1, 0);
+  Shared.later(CHEST_TASK_KEY, 1, () => deliverChest(player, reward, random));
+}
+
+function deliverChest(player, reward, random) {
+  const inventory = player.getInventory();
   const { Item, ItemDefinition } = Shared.core();
   const boost = reward.kind === "completed" ? dropBoost(player, reward.mode) : null;
   const items = rollReward(reward, ownsItem(player, ID.GAUNTLET_CAPE), random, boost);
   if (reward.echo && Array.isArray(reward.echoDrops)) items.push(...reward.echoDrops.map(drop => ({ ...drop, id: drop.id ?? drop.itemId })));
-  setReward(player, null, null);
-  player.sendMessage("You open the chest.");
   // Pets turns a rolled Youngllef into a follower/backpack item and removes it here; a completed
   // Corrupted Gauntlet names its boss as the source (league echo orbs).
   const source = !reward.echo && reward.kind === "completed" && reward.mode === "corrupted" ? "Corrupted Hunllef" : undefined;

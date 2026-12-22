@@ -4,6 +4,8 @@
  * The Gauntlet and the Corrupted Gauntlet: the lobby under Prifddinas, the maze built for each
  * run, and the Crystalline Hunllef. Each unit lives in ./gauntlet/; add one line per unit.
  */
+const { shutRemoteSupplies, PRESETS_AND_RARES } = require("../interface/RemoteSupplies");
+
 /** Playable encounter IDs, read without starting a run or rolling rewards. */
 function describeEncounters({ npcIds }) {
   for (const monster of Object.values(require("./gauntlet/Monsters.Gauntlet").MONSTERS)) for (const id of Object.values(monster.ids)) npcIds.add(id);
@@ -17,7 +19,10 @@ module.exports = {
   description: "Adds the Gauntlet and Corrupted Gauntlet: the lobby under Prifddinas, the maze built for each run and the Crystalline Hunllef.",
   members: true,
   register(api) {
-    require("./gauntlet/Equipment.Gauntlet").register(api);
+    const Equipment = require("./gauntlet/Equipment.Gauntlet");
+    Equipment.register(api);
+    // From the entry until the player's own things are back.
+    shutRemoteSupplies(api, (player) => Boolean(Equipment.has(player) || require("./gauntlet/RunState.Gauntlet").runOf(player)), PRESETS_AND_RARES);
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     require("./gauntlet/Lobby.Gauntlet")(api);
     require("./gauntlet/Run.Gauntlet")(api);

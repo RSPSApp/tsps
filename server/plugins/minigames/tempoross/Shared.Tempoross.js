@@ -371,6 +371,11 @@ function stopAction(player, name = null) {
   endAction(player, action);
 }
 
+/** Routine lines go on the spam channel, which the player can filter (rev 241-243 recordings; docs/tempoross.md). */
+function spam(player, text) {
+  player.getPacketSender().sendTypedMessage(core().ChatType.SPAM, text);
+}
+
 function actionOf(player) {
   return player.__temporossAction?.name ?? null;
 }
@@ -380,5 +385,5 @@ module.exports = {
   NPC, SPOT_IDS, LOC, ITEM, FISH, LOSABLE, VARBIT, VARP, INTERFACE, LOBBY_HUD, SCRIPT, ANIM, GFX, SOUND, JINGLE, MUSIC,
   OVERLAY_HUD_UID, OVERLAY_ATMOSPHERE_UID, CHUNK, RED, CYAN, PINK,
   loc, inBox, randomInt, pick, later, repeat, statement, doubleItemStatement, npcSays, fade, animate, makeGraphic, graphic, hasItem, baseLevel, addXp,
-  points, permits, xpBase, startAction, stopAction, actionOf,
+  points, permits, xpBase, startAction, stopAction, actionOf, spam,
 };

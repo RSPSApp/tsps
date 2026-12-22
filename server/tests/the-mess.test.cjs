@@ -40,6 +40,7 @@ const {
 const prompts = [];
 init({
   core: PluginManager.getCoreApi(),
+  emitCustomEvent() {},
   sendMultiChatboxPrompt: (player, title, ...pairs) => {
     prompts.push({ player, title, pairs });
     return true;

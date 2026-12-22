@@ -1,0 +1,269 @@
+// Run after `yarn build`: node --test tests/npc-handovers-talk.test.cjs
+// NPCs who said they handed something over and did not: each is talked to with real packets, and what
+// changes hands is read from the inventory (DialogueHandouts, NavigationTools and ParamayaInn plugins).
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const SANDS = "Beneath Cursed Sands";
+const HOME = [3223, 3214, 0];
+let core, I, N;
+before(async () => {
+  h.key = "dragon_slayer_i";
+  await h.setup([[3222, 3214]]);
+  core = h.core; I = core.ItemIdentifiers; N = core.NpcIdentifiers;
+});
+after(() => h.teardown());
+
+const amount = (f, id) => f.player.getInventory().getAmount(id);
+const finish = (f, name) => { const quest = h.QuestRuntime.questNamed(name); quest.setStage(f.player, quest.completionValue); };
+
+function someone(t, items = {}) {
+  const f = h.actor(t, { at: HOME, done: [] });
+  for (const [id, n] of Object.entries(items)) f.player.getInventory().adds(Number(id), n);
+  h.ticks(f, 3);
+  return f;
+}
+
+/** Talks to the NPC, taking `picks` in turn; stops at a menu once they run out. Returns every line and menu shown. */
+async function talk(f, id, picks = []) {
+  const npc = f.talkedTo?.getId() === id ? f.talkedTo : (f.talkedTo = h.spawn(f, id, [3222, 3214, 0]));
+  const seen = [], queue = [...picks];
+  f.messages.length = 0;
+  await h.talk(f, npc);
+  for (let i = 0, idle = 0; i < 80 && idle < 3; i++) {
+    const shown = h.shown(f);
+    if (!shown) { idle++; h.tick(f); continue; }
+    idle = 0;
+    seen.push(shown.text);
+    if (shown.who !== "menu") { await h.continueLine(f); continue; }
+    if (!queue.length) break;
+    const pick = queue.shift();
+    assert.ok(shown.text.split("|").includes(pick), `"${pick}" is offered: ${shown.text}`);
+    await h.choose(f, pick);
+  }
+  // A menu left open is closed, as walking off does, so the next talk starts afresh.
+  f.player.closeInterruptibleInterfaces();
+  h.ticks(f, 2);
+  seen.push(...f.messages.map((message) => message.text));
+  return seen.join("\n");
+}
+
+test("Selim sells a Keris dagger for 20,000 coins and a partisan for 60,000, and refuses without them", async (t) => {
+  const ask = ["Could you sell me another Keris?"];
+  const f = someone(t, { [I.COINS]: 85000 });
+  finish(f, SANDS);
+  await talk(f, 11489, []);
+  await talk(f, 11489, [...ask, "A dagger.", "I'll take one."]);
+  assert.deepEqual([amount(f, I.KERIS), amount(f, I.COINS)], [1, 65000]);
+  await talk(f, 11489, [...ask, "A partisan.", "I'll take one."]);
+  assert.deepEqual([amount(f, I.KERIS_PARTISAN), amount(f, I.COINS)], [1, 5000]);
+  const seen = await talk(f, 11489, [...ask, "A dagger.", "I'll take one."]);
+  assert.match(seen, /don't seem to have enough money/);
+  assert.deepEqual([amount(f, I.KERIS), amount(f, I.COINS)], [1, 5000]);
+});
+
+test("Selim offers no Keris before Beneath Cursed Sands, with Contact! done or not", async (t) => {
+  for (const done of [[], ["Contact!"]]) {
+    const f = someone(t, { [I.COINS]: 85000 });
+    for (const name of done) finish(f, name);
+    for (const visit of ["first", "second"]) assert.doesNotMatch(await talk(f, 11489), /another Keris/, visit);
+    finish(f, SANDS);
+    assert.match(await talk(f, 11489), /Could you sell me another Keris\?/);
+  }
+});
+
+test("Leon makes 12 bolts from a spike and his fee, and names what is missing", async (t) => {
+  const ask = ["Tell me about the ammo for your crossbow.", "Okay, can you make ammo for me?"];
+  const f = someone(t, { [I.KEBBIT_SPIKE]: 1, [I.LONG_KEBBIT_SPIKE]: 1, [I.COINS]: 65 });
+  await talk(f, 1502, [...ask, "(1) 6 kebbit bolts"]);
+  assert.deepEqual([I.KEBBIT_SPIKE, I.KEBBIT_BOLTS, I.COINS].map((id) => amount(f, id)), [0, 12, 45]);
+  await talk(f, 1502, [...ask, "(2) 6 long kebbit bolts"]);
+  assert.deepEqual([I.LONG_KEBBIT_SPIKE, I.LONG_KEBBIT_BOLTS, I.COINS].map((id) => amount(f, id)), [0, 12, 5]);
+  const seen = await talk(f, 1502, [...ask, "(1) 6 kebbit bolts"]);
+  assert.match(seen, /You need 1 kebbit spike and 20 coins/);
+  assert.deepEqual([amount(f, I.KEBBIT_BOLTS), amount(f, I.COINS)], [12, 5]);
+});
+
+test("Malignius spares a brown apron after Swan Song, one at a time", async (t) => {
+  const ask = "Could you spare me a brown apron?";
+  const f = someone(t);
+  assert.ok(!(await talk(f, N.MALIGNIUS_MORTIFER)).includes(ask), "not before Swan Song");
+  finish(f, "Swan Song");
+  await talk(f, N.MALIGNIUS_MORTIFER, [ask]);
+  assert.equal(amount(f, I.BROWN_APRON), 1);
+  assert.ok(!(await talk(f, N.MALIGNIUS_MORTIFER)).includes(ask), "not while carrying one");
+});
+
+test("the Apothecary replaces a lost Tail of Two Cats hat, and only a lost one", async (t) => {
+  const ask = "Talk about A Tail of Two Cats.";
+  for (const [hat, item] of [["Nurse's Hat", I.NURSE_HAT], ["Doctor's Hat", I.DOCTORS_HAT]]) {
+    const f = someone(t);
+    assert.ok(!(await talk(f, N.APOTHECARY)).includes(ask), "not before the quest");
+    finish(f, "A Tail of Two Cats");
+    f.player.getInventory().deleteNumber(I.NURSE_HAT, 1);
+    f.player.getInventory().deleteNumber(I.DOCTORS_HAT, 1);
+    await talk(f, N.APOTHECARY, [ask, hat]);
+    assert.equal(amount(f, item), 1, hat);
+    f.player.getInventory().deleteNumber(item, 1);
+    f.player.getBank(0).adds(item, 1);
+    assert.ok(f.player.getBank(0).contains(item));
+    assert.ok(!(await talk(f, N.APOTHECARY)).includes(ask), "not with one in the bank");
+  }
+});
+
+test("Junior Jim replaces a lost captain's log once", async (t) => {
+  const ask = ["More options...", "Could I have another captain's log?"];
+  const f = someone(t);
+  finish(f, "Pandemonium");
+  f.player.getInventory().deleteNumber(I.CAPTAINS_LOG_2, 1);
+  await talk(f, N.JUNIOR_JIM, ask);
+  assert.equal(amount(f, I.CAPTAINS_LOG_2), 1);
+  assert.match(await talk(f, N.JUNIOR_JIM, ask), /Looks like you've got one already/);
+  assert.equal(amount(f, I.CAPTAINS_LOG_2), 1);
+});
+
+test("Kaleb Paramaya sells a jug of wine for 1 coin and two beers for 2, offered once each", async (t) => {
+  const f = someone(t, { [I.COINS]: 4 });
+  const menu = await talk(f, N.KALEB_PARAMAYA, ["Have you anything for sale?"]);
+  assert.equal(menu.split("Buy some wine: 1 coin").length, 2, menu);
+  await talk(f, N.KALEB_PARAMAYA, ["Have you anything for sale?", "Buy some wine: 1 coin"]);
+  assert.deepEqual([amount(f, I.JUG_OF_WINE), amount(f, I.COINS)], [1, 3]);
+  await talk(f, N.KALEB_PARAMAYA, ["Have you anything for sale?", "Buy some beer: 2 coins"]);
+  assert.deepEqual([amount(f, I.BEER), amount(f, I.COINS)], [2, 1]);
+  assert.match(await talk(f, N.KALEB_PARAMAYA, ["Have you anything for sale?", "Buy some beer: 2 coins"]), /do not have enough money for that, Bwana/);
+  assert.deepEqual([amount(f, I.BEER), amount(f, I.COINS)], [2, 1]);
+  const full = someone(t, { [I.COINS]: 10, [I.BUCKET]: 27 });
+  assert.match(await talk(full, N.KALEB_PARAMAYA, ["Have you anything for sale?", "Buy some beer: 2 coins"]), /do not have space for that, Bwana/);
+  assert.equal(amount(full, I.COINS), 10);
+});
+
+test("the professor's chart leads to Murphy's sextant, and each replaces only a lost one", async (t) => {
+  const f = someone(t);
+  finish(f, "Observatory Quest");
+  assert.doesNotMatch(await talk(f, N.MURPHY), /sextant/, "Murphy has nothing to say of it before the chart");
+  await talk(f, N.OBSERVATORY_PROFESSOR, ["Talk about Treasure Trails."]);
+  assert.equal(amount(f, I.CHART), 1);
+  assert.match(await talk(f, N.MURPHY), /his old sextant/);
+  assert.equal(amount(f, I.SEXTANT), 1);
+  assert.doesNotMatch(await talk(f, N.MURPHY), /given you/, "one sextant");
+  const lost = ["Talk about Treasure Trails.", "I've lost my chart."];
+  assert.match(await talk(f, N.OBSERVATORY_PROFESSOR, lost), /you've got one stored somewhere/);
+  f.player.getInventory().deleteNumber(I.CHART, 1);
+  f.player.getInventory().deleteNumber(I.SEXTANT, 1);
+  await talk(f, N.OBSERVATORY_PROFESSOR, lost);
+  assert.match(await talk(f, N.MURPHY), /given you a sextant/);
+  assert.deepEqual([amount(f, I.CHART), amount(f, I.SEXTANT)], [1, 1]);
+});
+
+test("a full inventory gets no chart, and no goods are paid for", async (t) => {
+  const f = someone(t, { [I.BUCKET]: 28 });
+  assert.match(await talk(f, N.OBSERVATORY_PROFESSOR, ["Talk about Treasure Trails."]), /don't have enough space for the chart/);
+  assert.equal(amount(f, I.CHART), 0);
+  const buyer = someone(t, { [I.COINS]: 20001, [I.BUCKET]: 27 });
+  finish(buyer, SANDS);
+  await talk(buyer, 11489, []);
+  await talk(buyer, 11489, ["Could you sell me another Keris?", "A dagger.", "I'll take one."]);
+  assert.deepEqual([amount(buyer, I.KERIS), amount(buyer, I.COINS)], [0, 20001]);
+});
+
+test("the Varrock tramp and Charlie each take the coin they thank for, and none from empty pockets", async (t) => {
+  const TRAMP = 3255;
+  const f = someone(t, { [I.COINS]: 2 });
+  assert.match(await talk(f, TRAMP, ["Yes, I can spare a little money."]), /Thanks, mate!/);
+  assert.equal(amount(f, I.COINS), 1);
+  assert.match(await talk(f, N.CHARLIE_THE_TRAMP, ["Ok. Here you go."]), /You give a coin to Charlie\.\nHey, thanks a lot!/);
+  assert.equal(amount(f, I.COINS), 0);
+  assert.match(await talk(f, TRAMP), /I haven't got any\.\nYeah, right/);
+  assert.match(await talk(f, N.CHARLIE_THE_TRAMP, ["Ok. Here you go."]), /I haven't got any, sorry\.\nThanks anyway\./);
+});
+
+test("Gunnhild sells a rake and an iron sickle for 15 coins each, and says so without them", async (t) => {
+  const f = someone(t, { [I.COINS]: 40 });
+  finish(f, "Throne of Miscellania");
+  assert.match(await talk(f, N.GARDENER_GUNNHILD, ["I'd like a rake, please."]), /Thank you! Here you go\./);
+  await talk(f, N.GARDENER_GUNNHILD, ["I'd like an iron sickle, please."]);
+  assert.deepEqual([I.RAKE, I.IRON_SICKLE, I.COINS].map((id) => amount(f, id)), [1, 1, 10]);
+  const seen = await talk(f, N.GARDENER_GUNNHILD, ["I'd like a rake, please."]);
+  assert.match(seen, /Oh, I'm sorry, I don't have enough money\./);
+  assert.doesNotMatch(seen, /Here you go/);
+  assert.deepEqual([amount(f, I.RAKE), amount(f, I.COINS)], [1, 10]);
+});
+
+test("Stankers hands over his poison chalice, and nothing to a full inventory", async (t) => {
+  const f = someone(t);
+  await talk(f, N.STANKERS, ["Hello Mr. Stankers.", "Yes please."]);
+  assert.equal(amount(f, I.POISON_CHALICE), 1);
+  f.player.getInventory().adds(I.LOBSTER, f.player.getInventory().getFreeSlots());
+  assert.match(await talk(f, N.STANKERS, ["Hello Mr. Stankers.", "Yes please."]), /enough inventory space/);
+  assert.equal(amount(f, I.POISON_CHALICE), 1);
+});
+
+test("Bast's league stew is not offered", async (t) => {
+  const f = someone(t, { [I.COINS]: 50 });
+  const seen = await talk(f, N.BAST);
+  assert.match(seen, /I'll have a pint\./);
+  assert.doesNotMatch(seen, /something to eat/);
+});
+
+test("Asyff offers his spare priest gown only while Biohazard needs it, once", async (t) => {
+  const ask = "Do you have a spare Priest Gown?";
+  const quest = h.QuestRuntime.questNamed("Biohazard");
+  const f = someone(t);
+  assert.ok(!(await talk(f, N.ASYFF)).includes(ask), "not before");
+  quest.setStage(f.player, quest.completionValue);
+  assert.ok(!(await talk(f, N.ASYFF)).includes(ask), "not after");
+});
+
+test("Elise replaces a lost blessing of the highest claimed tier, and only a lost one", async (t) => {
+  const { BY_NPC } = require("../plugins/achievements/diaries/Data.AchievementDiaries");
+  const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
+  const diary = BY_NPC.get("Elise");
+  const blessing = (tier) => diary.tiers[tier].rewardItems[0];
+  const ask = ["Can I have another Rada's blessing?"];
+  const f = someone(t);
+  await talk(f, N.ELISE, ask);
+  assert.equal(f.player.getInventory().getValidItems().length, 0, "none before a tier is claimed");
+  for (const tier of ["easy", "medium"]) Progress.claimTier(f.player, diary, tier);
+  assert.match(await talk(f, N.ELISE, ask), /Elise gives you another Rada's blessing\./);
+  assert.deepEqual([amount(f, blessing("easy")), amount(f, blessing("medium"))], [0, 1]);
+  await talk(f, N.ELISE, ask);
+  assert.equal(amount(f, blessing("medium")), 1, "not while one is owned");
+  f.player.getInventory().deleteNumber(blessing("medium"), 1);
+  f.player.getInventory().adds(I.LOBSTER, 28);
+  assert.match(await talk(f, N.ELISE, ask), /Not unless you free up some space\./);
+  assert.equal(amount(f, blessing("medium")), 0);
+});
+
+test("Thurgo eats a pie after the quest, and makes another sword from the ore and bars", async (t) => {
+  const pie = "Would you like a redberry pie?", sword = "Can you make me another of Sir Vyvin's swords?";
+  const f = someone(t, { [I.REDBERRY_PIE]: 1 });
+  finish(f, "The Knight's Sword");
+  f.talkedTo = h.spawn(f, N.THURGO, [3222, 3214, 0]);
+  await h.talk(f, f.talkedTo);
+  await h.choose(f, pie);
+  for (let i = 0; i < 3; i++) await h.continueLine(f);
+  assert.match(h.shown(f).text, /^You hand over the pie\./);
+  assert.equal(amount(f, I.REDBERRY_PIE), 0);
+  h.ticks(f, 10);
+  assert.match(h.shown(f).text, /Thurgo pats his stomach\.$/);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /THAT was good pie!/);
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.ok(h.shown(f).text.includes(sword), "back at his menu");
+  assert.ok(!(await talk(f, N.THURGO)).includes(pie), "no pie to offer");
+  assert.match(await talk(f, N.THURGO, [sword]), /Okay, I'll go and find that\./);
+  assert.equal(amount(f, I.BLURITE_SWORD), 0);
+  f.player.getInventory().adds(I.BLURITE_ORE, 1);
+  f.player.getInventory().adds(I.IRON_BAR, 3);
+  await talk(f, N.THURGO, [sword]);
+  assert.deepEqual([I.BLURITE_SWORD, I.BLURITE_ORE, I.IRON_BAR].map((id) => amount(f, id)), [1, 0, 1]);
+});
+
+test("the Strange Old Man's book arrives in the talk that begins with it", async (t) => {
+  const f = someone(t);
+  const books = [];
+  for (let i = 0; i < 40 && !books.length; i++) if (/didn't ask for a book/.test(await talk(f, N.STRANGE_OLD_MAN))) books.push(amount(f, I.CRUMBLING_TOME));
+  assert.deepEqual(books, [1]);
+});

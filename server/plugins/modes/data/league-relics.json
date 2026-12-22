@@ -771,12 +771,14 @@
     "5": {
       "iconSprite": "league_5_relics",
       "sage": {
-        "_comment": "Raging Echoes' tutor, the Sage (Wiki 'The Sage (Raging Echoes League)': 'the tutor for the Raging Echoes League', in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards, and it 'provided items unlocked from relics'). The cache's NPC 14144 (league_sage) carries only Talk-to, as the Sage was removed on 22 January 2025, so Collect-items is offered as a Talk-to choice instead. The lines are ours (no Raging Echoes recording).",
+        "_comment": "Raging Echoes' tutor, the Sage (Wiki 'The Sage (Raging Echoes League)': 'the tutor for the Raging Echoes League', in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards, it 'provided items unlocked from relics', and, Raging_Echoes_League, Player restrictions, a free Dramen staff; Claimable items: also a Spade, an Impling jar and both Strange devices, and one Collect-items gives all five, rsprox 227/01718 t1480 and 227/910216 t525). The cache's NPC 14144 (league_sage) carries only Talk-to, as the Sage was removed on 22 January 2025, so Collect-items is offered as a Talk-to choice instead. The received lines are recorded (rsprox 227/910520 t3074, 227/01718 t1480); the others are ours.",
         "npc": 14144,
+        "items": ["DRAMEN_STAFF", "STRANGE_DEVICE", "STRANGE_DEVICE_2", "SPADE", "IMPLING_JAR"],
         "spawn": [3223, 3214, 0],
         "messages": {
           "ask": "Do I have any League items to collect?",
-          "received": "You receive some League items from the Sage.",
+          "received": "You receive some items from the Sage.",
+          "receivedOne": "You receive an item from the Sage.",
           "nothing": "You have no League items to collect.",
           "full": "You don't have enough inventory space for the rest of your League items."
         }

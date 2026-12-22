@@ -29,7 +29,9 @@ const SHAYZIEN_CRYPTS = { minX: 1472, maxX: 1535, minY: 9920, maxY: 9983, levels
 const LIZARDMAN_TEMPLE = { minX: 1280, maxX: 1345, minY: 10080, maxY: 10110, z: 0 };
 const KARUULM_SLAYER_DUNGEON = { minX: 1230, maxX: 1350, minY: 10120, maxY: 10290, z: 0 };
 const QUIDAMORTEM_TROLLS = { minX: 1200, maxX: 1260, minY: 3470, maxY: 3530, z: 0 };
-const GREAT_KOUREND = { minX: 1100, maxX: 1900, minY: 3300, maxY: 4200, z: 0 };
+// Great Kourend and the Kebos Lowlands begin at map-square row 53 (league-areas.json, area 20); the rows south of
+// it are Varlamore (area 21, with Auburnvale). Kebos is left in: no source settles whether it counts.
+const GREAT_KOUREND = { minX: 1100, maxX: 1900, minY: 3392, maxY: 4200, z: 0 };
 const HOSIDIUS_HOUSE_PORTAL = 8;
 const BLOOD_ALTAR = 27978;
 /** lovaquest_tower_furnace: the multiloc Smelt is clicked on once The Forsaken Tower lit it (its lit form is 33504). */
@@ -163,7 +165,8 @@ function killed({ killer, npc }) {
     && npc?.getPrivateArea?.() === player?.getPrivateArea?.();
   if (!eligible(player, ownBoss)) return;
   const location = npc.getLocation?.();
-  if (name === "Lizardman") complete(player, "kill-a-lizardman");
+  // A shaman is a lizardman too: one kill in the temple gave both tasks (rsprox 234/3276 tick 6816).
+  if (name === "Lizardman" || name === "Lizardman shaman") complete(player, "kill-a-lizardman");
   if (name === "Lizardman shaman" && within(location, LIZARDMAN_TEMPLE)) {
     complete(player, "kill-a-lizardman-shaman-in-the-lizardman-temple");
   }

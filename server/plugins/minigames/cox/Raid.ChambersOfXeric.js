@@ -303,6 +303,9 @@ module.exports = function registerCoxRaid(api) {
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onPlayerDeath(respawnInRaid);
   api.onCustomEvent("player:dying", markRaidDeath);
+  api.onCustomEvent("price-checker:logout", ({ player }) => {
+    Raid.raidOf(player)?.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
+  });
   // Every death is heard here once it is over, whichever hook took its respawn: the mark goes with it.
   api.onCustomEvent("player:died", ({ player }) => Raid.raidDeaths.delete(player));
   api.onCustomEvent("player:death-failed", deathFailed);

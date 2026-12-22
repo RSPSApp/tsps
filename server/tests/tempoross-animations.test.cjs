@@ -179,6 +179,7 @@ function actionPlayer() {
   const tasks = [];
   Shared.bind({ core: {
     Animation: class {},
+    ChatType: { SPAM: 105 },
     Task: class { stop() {} },
     TaskManager: { submit: (task) => tasks.push(task) },
   } });
@@ -187,7 +188,7 @@ function actionPlayer() {
   cove.crew = 0;
   cove.area = { enter() {} };
   cove.tile = (tile) => tile;
-  const sender = { sendVarbit() {}, sendSound() { return sender; } };
+  const sender = { sendVarbit() {}, sendSound() { return sender; }, sendTypedMessage() { return sender; } };
   const location = { equals: () => true };
   let used = 0;
   let route = null;
@@ -261,9 +262,11 @@ test("the water pump fills one bucket a tick until none are empty", () => {
   const counts = { [Shared.ITEM.BUCKET]: 3, [Shared.ITEM.BUCKET_OF_WATER]: 0 };
   const messages = [];
   let sounds = 0;
-  const sender = { sendSound() { sounds++; return sender; }, sendVarbit() {} };
+  const sender = {
+    sendSound() { sounds++; return sender; }, sendVarbit() {},
+    sendTypedMessage(type, text) { messages.push([type, text]); return sender; },
+  };
   player.getPacketSender = () => sender;
-  player.sendMessage = (text) => messages.push(text);
   player.getInventory = () => ({
     getAmount: (id) => counts[id] ?? 0,
     delete: (id, n) => { counts[id] -= n; },
@@ -282,7 +285,7 @@ test("the water pump fills one bucket a tick until none are empty", () => {
     assert.equal(messages.length, tick);
     assert.equal(sounds, tick);
   }
-  assert.deepEqual(messages, Array(3).fill("You fill the bucket with water."));
+  assert.deepEqual(messages, Array(3).fill([Shared.core().ChatType.SPAM, "You fill the bucket with water."]));
   task.execute();
   assert.equal(Shared.actionOf(player), null, "the action ends once no bucket is left");
 });
@@ -465,6 +468,7 @@ test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2
     const farBystander = makeActor(3058, 2850);
 
     const cannoneerGraphics = [];
+    const cannoneerAnims = [];
     const areaSounds = [];
     const cannonAt = { getX: () => 3054, getY: () => 2851 };
     const crateAt = { getX: () => 3056, getY: () => 2850 };
@@ -472,7 +476,7 @@ test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2
       data: { cannon: 41240, tile: [3056, 2850] },
       npc: { getLocation: () => crateAt },
       cannonLoc: { getLocation: () => cannonAt },
-      cannoneer: { performGraphic: (graphic) => cannoneerGraphics.push(graphic) },
+      cannoneer: { performGraphic: (graphic) => cannoneerGraphics.push(graphic), performAnimation: (animation) => cannoneerAnims.push(animation.id) },
       stunTask: null,
     };
     const fight = Object.create(Fight.prototype);
@@ -507,6 +511,7 @@ test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2
     assert.deepEqual(farBystander.msgs, []);
     assert.deepEqual(diagonalIdle.msgs, ["The surge of lightning arcs from the cannon into you..."]);
     assert.deepEqual(areaSounds, [[Shared.SOUND.TORRENT_IMPACT, cannonAt, 6]]);
+    assert.deepEqual(cannoneerAnims, [Shared.ANIM.KNOCKDOWN], "the cannoneer is knocked down on the impact tick (7211)");
     assert.deepEqual(loaderAnims, [-1, Shared.ANIM.ELECTRIC_SHOCK], "loading stops (-1), then electric shock 3170 on tick +0");
     assert.deepEqual(loaderGfxs, [[Shared.GFX.ELECTRIC_SHOCK, 0]]);
     assert.deepEqual(diagonalIdle.anims, [Shared.ANIM.ELECTRIC_SHOCK]);
@@ -556,5 +561,93 @@ test("a torrent impact shocks players at Chebyshev <= 1 of the crate (not dist 2
     Shared.later = realLaterNow;
     Shared.repeat = realRepeatNow;
     Shared.animate = prevAnimate;
+  }
+});
+
+// human_knockdown_loop loops, so live stands the struck cannoneer up with human_getup (534) 27 ticks after the impact
+// (87 of the 159 impacts whose cannoneer update is visible in the rev 227-243 recordings; none other).
+test("the knocked-down cannoneer stands up 27 ticks after the impact; a second torrent restarts that, and nothing plays once the fight or the cove has ended or he is gone", () => {
+  const realLater = Shared.later;
+  const realRepeat = Shared.repeat;
+  const realAnimateNow = Shared.animate;
+  const realGraphicNow = Shared.graphic;
+  const timers = [];
+  const played = [];
+  Shared.later = (_key, ticks, action) => {
+    const timer = { ticks, action, stopped: false, stop() { this.stopped = true; } };
+    timers.push(timer);
+    return timer;
+  };
+  Shared.repeat = () => ({ stop() {} });
+  Shared.animate = (entity, id) => played.push([entity.name, id]);
+  Shared.graphic = () => {};
+  try {
+    assert.equal(DATA.fight.torrentGetupTicks, 27);
+    const make = () => {
+      const cannonAt = { getX: () => 3054, getY: () => 2851 };
+      const crate = {
+        data: { cannon: 41240, tile: [3056, 2850] },
+        npc: { getLocation: () => ({ getX: () => 3056, getY: () => 2850 }) },
+        cannonLoc: { getLocation: () => cannonAt },
+        cannoneer: { name: "cannoneer" },
+        stunTask: null,
+        getupTask: null,
+      };
+      const cannons = Object.create(Cannons.prototype);
+      cannons.crates = [crate];
+      cannons.fight = { ticks: 0, stopped: false, players: new Set() };
+      cannons.cove = { ended: false, replaceLoc: () => ({ getLocation: () => cannonAt }), areaSound() {} };
+      return { cannons, crate };
+    };
+    const getups = () => played.filter(([, id]) => id === Shared.ANIM.GETUP).length;
+    const live = () => timers.filter((timer) => !timer.stopped && timer.ticks === 27);
+
+    // The impact knocks him down and queues one stand-up at +27, which plays once.
+    let { cannons, crate } = make();
+    cannons.disable(crate);
+    assert.deepEqual(played, [["cannoneer", Shared.ANIM.KNOCKDOWN]]);
+    assert.equal(live().length, 1);
+    live()[0].action();
+    assert.equal(getups(), 1);
+    assert.equal(crate.getupTask, null);
+
+    // A second torrent before then restarts the timer: the first is stopped and only the new one stands him up.
+    played.length = 0; timers.length = 0;
+    ({ cannons, crate } = make());
+    cannons.disable(crate);
+    const first = timers.at(-1);
+    cannons.disable(crate);
+    assert.equal(first.stopped, true);
+    assert.equal(live().length, 1);
+    live()[0].action();
+    assert.equal(getups(), 1);
+
+    // The fight stopped in between: Cannons.stop cancels it, and a late run plays nothing.
+    played.length = 0; timers.length = 0;
+    ({ cannons, crate } = make());
+    cannons.disable(crate);
+    const pending = timers.at(-1);
+    cannons.stop();
+    assert.equal(pending.stopped, true);
+    assert.equal(crate.getupTask, null);
+    cannons.fight.stopped = true;
+    pending.action();
+    assert.equal(getups(), 0, "fight stopped");
+
+    // The fight was won (he is cheering), the cove ended, or the cannoneer is gone: nothing plays.
+    for (const end of [(c) => { c.cannons.fight.result = "won"; }, (c) => { c.cannons.cove.ended = true; }, (c) => { c.crate.cannoneer.isRegistered = () => false; }, (c) => { c.crate.cannoneer = null; }]) {
+      played.length = 0; timers.length = 0;
+      const set = make();
+      set.cannons.disable(set.crate);
+      const timer = timers.at(-1);
+      end(set);
+      timer.action();
+      assert.equal(getups(), 0);
+    }
+  } finally {
+    Shared.later = realLater;
+    Shared.repeat = realRepeat;
+    Shared.animate = realAnimateNow;
+    Shared.graphic = realGraphicNow;
   }
 });

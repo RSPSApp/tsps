@@ -222,10 +222,12 @@ test("a Trailblazer Reloaded character whose area content predates the diary tas
   assert.equal(tasks().length, first.length, "not again");
 });
 
-test("a Demonic Pacts character whose diary tasks were already done is not re-sent them, so the Fremennik kings and tiara survive", () => {
+test("a Demonic Pacts character whose diary tasks were already done is not re-sent them, so the Fremennik kings and tiara survive", (t) => {
   const fremennik = require("../plugins/achievements/diaries/FremennikDiary.AchievementDiaries");
   const rows = require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["8"];
   // The diaries plugin answers `diary:has-task`; here every task of the area is already done.
+  const before = [custom["diary:has-task"], custom["diary:task"]];
+  t.after(() => { [custom["diary:has-task"], custom["diary:task"]] = before; });
   custom["diary:has-task"] = (custom["diary:has-task"] ?? []).concat((query) => { query.done = rows.some(([diary, , task]) => diary === query.diary && task === query.task); });
   custom["diary:task"] = (custom["diary:task"] ?? []).concat(fremennik._test.onDiaryTask);
   worldLeague = 6;

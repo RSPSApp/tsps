@@ -38799,8 +38799,7 @@
           "implementedIn": [
             "server/plugins/minigames/PestControl.plugin.js",
             "server/plugins/bots/bot-scripts/minigames/PestControl.BotScripts.js",
-            "server/plugins/bots/bot-scripts/pvp/PvpAssignment.BotScripts.js",
-            "server/plugins/bots/bot-scripts/pvp/PvpLoadoutPolicy.BotScripts.js",
+            "server/plugins/bots/bot-scripts/PestControl.script.js",
             "server/plugins/minigames/pestcontrol/DodgySquire.PestControl.js",
             "server/tests/pest-control-dodgy-squire.test.cjs",
             "server/tests/pest-control-overlays.test.cjs",
@@ -51570,7 +51569,7 @@
                 "provenance": "audited",
                 "targetMode": "normal",
                 "audit": {
-                  "ref": "docs/audits/boss-fights.md",
+                  "ref": "docs/king-black-dragon.md",
                   "date": "2026-12-21"
                 },
                 "rsprox": [
@@ -51620,7 +51619,7 @@
                 "provenance": "audited",
                 "targetMode": "normal",
                 "audit": {
-                  "ref": "docs/audits/boss-fights.md",
+                  "ref": "docs/king-black-dragon.md",
                   "date": "2026-12-21"
                 },
                 "rsprox": [

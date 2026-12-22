@@ -922,7 +922,15 @@ export class NPC extends Mobile {
         return this;
     }
 
+    /** Restrict a shared spawn while a viewer sees a personal scene actor in its place. */
+    private observerFilter?: (player: Player) => boolean;
+
+    public setObserverFilter(filter: (player: Player) => boolean): void {
+        this.observerFilter = filter;
+    }
+
     public canBeObservedBy(player: Player): boolean {
+        if (this.observerFilter && !this.observerFilter(player)) return false;
         return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
     }
 

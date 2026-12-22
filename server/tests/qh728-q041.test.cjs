@@ -893,6 +893,17 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.ok(manager.handleResume(217 << 16, 0));
     bonzoLine(p, ['Marvelous!']);
   }
+  const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
+  const sharedStranger = makeNpc(6185, 2637, 3440);
+  const spectator = actor('cntwatch', S.STARTED);
+  function strangerAt(p, x, y) {
+    const visible = p.getLocalNpcs().filter(n => n.getId() === 6185);
+    assert.equal(visible.length, 1, 'one visible Stranger');
+    const at = visible[0].getLocation();
+    assert.deepEqual([at.getX(), at.getY()], [x, y]);
+    assert.deepEqual(spectator.getLocalNpcs().filter(n => n.getId() === 6185).map(n => n.getIndex()), [sharedStranger.getIndex()]);
+    return visible[0];
+  }
   await t.test('Talk-to takes five coins at the recorded coin box and confirms the willow spot', async () => {
     const p = actor('cnttalk', S.STARTED), inv = p.getInventory(), manager = p.getDialogueManager();
     inv.add(new Item(I.COINS, 10), true);
@@ -904,15 +915,63 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     assert.equal(inv.getAmount(I.COINS), 5);
     assert.equal(quest.getStage(p), S.COMPETING);
     assert.ok(!messages.get(p).some(line => line.startsWith('You pay Bonzo')));
-    assert.ok(manager.handleResume(193 << 16, 0));
-    bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
-    assert.ok(manager.handleResume(231 << 16, 0));
-    assert.match(manager.getCurrent().getText(), /willow tree/);
-    assert.ok(manager.handleResume(231 << 16, 0));
+    World.process();
+    assert.equal(World.getNpcs().get(sharedStranger.getIndex()), sharedStranger, "shared actor registered");
+    assert.ok(sharedStranger.canBeObservedBy(p));
+    const { UseItemPacketListener } = require('../dist/net/packet/impl/UseItemPacketListener');
+    const slot = inv.getItems().findIndex(item => item?.getId() === I.COINS);
+    const useCoins = () => UseItemPacketListener.itemOnNpc(p, 149, sharedStranger.getIndex(), I.COINS, slot);
+    const routes = t.mock.method(p.getMovementQueue(), 'walkToEntity', () => {});
+    const uses = t.mock.method(PluginManager, 'emitItemOnNpc', () => {});
+    try {
+      useCoins();
+      assert.equal(routes.mock.callCount(), 1);
+      assert.ok(manager.handleResume(193 << 16, 0));
+      bonzoLine(p, ["Ok, we've got all the fishermen! It's time to roll!"]);
+      assert.ok(manager.handleResume(231 << 16, 0));
+      assert.match(manager.getCurrent().getText(), /willow tree/);
+      assert.ok(manager.handleResume(231 << 16, 0));
+      routes.mock.calls[0].arguments[1]();
+      assert.equal(uses.mock.callCount(), 0, 'shared target hidden during approach');
+      useCoins();
+      assert.equal(routes.mock.callCount(), 1, 'hidden target cannot start another approach');
+    } finally {
+      routes.mock.restore();
+      uses.mock.restore();
+    }
+    // 8fc558e6 t2777–2788. Walk starts one tick after Continue.
+    const start = sharedStranger.getLocation();
+    assert.deepEqual([start.getX(), start.getY()], [2631, 3435]);
+    assert.ok(NPC.ownedBy(p).find(n => n.getId() === 6185).getLocation().equals(start));
+    for (const [x, y] of [[2632,3435],[2633,3436],[2634,3437],[2635,3438],[2636,3439],
+      [2637,3439],[2638,3440],[2638,3441],[2638,3442],[2638,3443]]) {
+      assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+      World.process();
+      strangerAt(p, x, y);
+    }
     assert.ok(p.getPacketSender().isChatboxInterface(229));
     assert.equal(manager.getCurrent().getText(), 'Your fishing competition spot is beside the willow tree.');
+    World.process();
     await drive(p);
     assert.equal(inv.getAmount(I.COINS), 5);
+    const personal = strangerAt(p, 2638, 3444);
+    assert.equal(NPCOptionPacketListener.clickDropReason(p, sharedStranger), 'hidden from player');
+    assert.equal(NPCOptionPacketListener.clickDropReason(spectator, personal), 'foreign owner');
+    assert.equal(NPCOptionPacketListener.clickDropReason(spectator, sharedStranger), null);
+    inv.add(new Item(I.GARLIC), true);
+    stash(p);
+    assert.ok(manager.handleResume(193 << 16, 0));
+    World.process();
+    assert.ok(manager.handleResume(231 << 16, 0));
+    const back = [[2638,3443],[2638,3442],[2638,3441],[2638,3440],[2637,3439],
+      [2636,3438],[2635,3437],[2634,3436],[2633,3435],[2632,3435],[2631,3435]];
+    for (const [x, y] of back) {
+      strangerAt(p, x, y);
+      World.process();
+    }
+    World.getPlayers().removes(p);
+    World.process();
+    assert.equal(personal.isRegistered(), false);
   });
   // 680ffe9f t3280–3289 and t3293–3302, 3c2b27ed t5095–5104 and t5109–5118.
   function waitForSpotLine(p, npcId) {
@@ -928,8 +987,19 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     const manager = p.getDialogueManager();
     assert.ok(manager.handleResume(231 << 16, 0));
     assert.match(manager.getCurrent().getText(), /willow tree/);
-    waitForSpotLine(p, 6185);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    const approach = [[2632,3435],[2633,3436],[2634,3437],[2635,3438],[2636,3439],[2637,3439],
+      [2638,3440],[2638,3441],[2638,3442],[2638,3443],[2638,3443],[2638,3444]];
+    const personal = NPC.ownedBy(p).find(n => n.getId() === 6185);
+    for (const [tick, [x, y]] of approach.entries()) {
+      if (tick) World.process();
+      assert.deepEqual([personal.getLocation().getX(), personal.getLocation().getY()], [x, y]);
+      if (tick) strangerAt(p, x, y);
+      if (tick < 9) assert.equal(p.getPacketSender().getChatboxGroupId(), -1);
+      else assert.equal(manager.getCurrent().getNpcId(), 6185);
+    }
     assert.match(manager.getCurrent().getText(), /GHASTLY/);
+    World.process();
     waitForSpotLine(p, N.BONZO);
     bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
     assert.equal(quest.getStage(p), S.GARLIC);
@@ -1026,7 +1096,26 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     click(p, bonzo, 'Pay');
     assert.ok(manager.handleResume(217 << 16, 0));
     waitForSpotLine(p, 6185);
-    waitForSpotLine(p, N.BONZO);
+    const retried = strangerAt(p, 2638, 3444);
+    assert.equal(NPC.ownedBy(p).filter(n => n.getId() === 6185).length, 1);
+    // Interrupt during the return. A second Pay must not send him out again.
+    assert.ok(manager.handleResume(231 << 16, 0));
+    World.process();
+    await finishInput(p, { type: 'move', worldX: 2637, worldY: 3444, modifierFlags: 0 });
+    click(p, bonzo, 'Pay');
+    assert.ok(manager.handleResume(217 << 16, 0));
+    waitForSpotLine(p, 6185);
+    strangerAt(p, 2631, 3435);
+    assert.ok(manager.handleResume(231 << 16, 0));
+    for (let tick = 0; tick < 9; tick++) {
+      World.process();
+      strangerAt(p, 2631, 3435);
+    }
+    bonzoLine(p, ["Hmm. You'd better go and take the area by the pipes then."]);
+    p.moveTo(new Location(3222, 3218, 0));
+    for (let tick = 0; tick < 5; tick++) World.process();
+    assert.equal(retried.isRegistered(), false);
+    assert.equal(sharedStranger.canBeObservedBy(p), true);
     assert.equal(quest.getStage(p), S.GARLIC);
     assert.equal(inv.getAmount(I.COINS), 5);
   });
@@ -1376,7 +1465,6 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
       assert.equal(p.getInventory().getAmount(I.RAW_GIANT_CARP), 1, name);
     }
   });
-  const { NPCOptionPacketListener } = require('../dist/net/packet/impl/NPCOptionPacketListener');
   const listener = new NPCOptionPacketListener();
   for (const [name, change, refusal] of [
     ['cntlow', p => p.getSkillManager().setCurrentLevel(Skill.FISHING, 9, true),

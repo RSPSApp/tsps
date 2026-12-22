@@ -64,9 +64,8 @@ function isSire(npc) {
   return Boolean(npc) && sireIds.has(npc.getId?.());
 }
 
-/** Chebyshev distance from a tile to an NPC's footprint (0 inside it). */
-function distanceToFootprint(location, npc) {
-  const base = npc.getLocation();
+/** Chebyshev distance from a tile to an NPC's footprint (0 inside it), with the NPC at `base`. */
+function distanceToFootprint(location, npc, base = npc.getLocation()) {
   const size = Math.max(1, npc.getSize());
   const dx = Math.max(base.getX() - location.getX(), 0, location.getX() - (base.getX() + size - 1));
   const dy = Math.max(base.getY() - location.getY(), 0, location.getY() - (base.getY() + size - 1));

@@ -127,6 +127,8 @@ const INDEXED_BOOK_BUTTONS = [INDEXED_BOOK.previous, INDEXED_BOOK.next, INDEXED_
   ...Array.from({ length: INDEXED_BOOK_LINES }, (_, line) => INDEXED_BOOK.right.index + line)].map(indexedUid);
 let widgetsRegistered = false;
 let coreApi = null;
+/** The plugin api the shared widgets were wired with, for the overview's "quest:closed". */
+let widgetsApi = null;
 
 function stageAttribute(questKey) {
   return `quest.${questKey}.stage`;
@@ -353,6 +355,12 @@ function startSentence(row, lines) {
 /** Players' open quest overview: player -> the quest's cache row, for "Show on Map". */
 const openOverviews = new WeakMap();
 
+/** What the overview adds for a quest the world keeps shut; the wording is ours. */
+function closedNote(player, name) {
+  const key = questNamed(name)?.key;
+  return key && questClosed(widgetsApi, player, key) ? " It can't be started on this world." : "";
+}
+
 function openOverview(player, quest, row, start) {
   const packet = player.getPacketSender();
   const updater = player.getFrameUpdater?.();
@@ -363,7 +371,7 @@ function openOverview(player, quest, row, start) {
   packet.sendString(`<col=7f0000>${quest.name}</col>`, OVERVIEW_TITLE);
   packet.sendInterfaceFlagsRange(OVERVIEW_CONTENT_INNER, OVERVIEW_SHOW_ON_MAP_SLOT, OVERVIEW_SHOW_ON_MAP_SLOT, 1 << 1);
   packet.sendInterfaceScript(SCRIPT_QJ_OVERVIEW_SETUP, [
-    row.rowId, start, OVERVIEW_UNIVERSE, OVERVIEW_CONTENT_INNER, OVERVIEW_CONTENT_OUTER,
+    row.rowId, start + closedNote(player, quest.name), OVERVIEW_UNIVERSE, OVERVIEW_CONTENT_INNER, OVERVIEW_CONTENT_OUTER,
     OVERVIEW_SCROLLBAR, OVERVIEW_INNER, OVERVIEW_CONTAINER, OVERVIEW_SCROLL, combatLevel,
   ]);
   openOverviews.set(player, row);
@@ -597,6 +605,16 @@ function answerIsStarted(request) {
   if (quest && request.player) request.started = quest.isStarted(request.player);
 }
 
+/**
+ * "quest:closed" { player, key, closed }: whether a world mode keeps the quest from being started (the leagues
+ * have no Sailing, so none of its quests). Asked only before a start; a quest under way goes on.
+ */
+function questClosed(api, player, key) {
+  const request = { player, key, closed: false };
+  api?.emitCustomEvent?.("quest:closed", request);
+  return request.closed === true;
+}
+
 function answerGetStage(request) {
   const quest = requestedQuest(request);
   if (quest && request.player) request.stage = quest.getStage(request.player);
@@ -649,6 +667,7 @@ function registerQuestWidgets(api) {
   coreApi = api.core;
   if (widgetsRegistered) return;
   widgetsRegistered = true;
+  widgetsApi = api;
 
   api.onInterfaceActionButton([BOOK_CLOSE, BOOK_PREVIOUS, BOOK_NEXT], turnBookPage);
   api.onInterfaceActionButton(INDEXED_BOOK_BUTTONS, turnIndexedBookPage);
@@ -1196,6 +1215,7 @@ module.exports = {
   questLink,
   questStartMessage,
   rewardLines,
+  questClosed,
   openBook,
   openLongScroll,
   bookPagesFromSpreads,

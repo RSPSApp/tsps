@@ -1,0 +1,321 @@
+// Run after `yarn build`: node --test tests/scorpion-catcher-capture.test.cjs
+// Scorpion Catcher as two live playthroughs have it (rsprox 3f36c1561aa94790844c8031213e9995, "A", and
+// 5fbe0e5802594c26bc370ccee2875537, "B"; ticks in the test names are A's / B's). Real engine: every plugin
+// loaded, a real Player, the world's own NPCs and locs, and native client messages.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { getRegisteredQuests } = require("../plugins/quests/QuestRuntime");
+
+const NPC_HEAD = (231 << 16) | 2;
+const PLAYER_HEAD = (217 << 16) | 2;
+const [THORMAC, SEER, ABBOT, MONK] = [5232, 5231, 2577, 2579];
+const CAGE = 456;
+let core, next = 9800;
+const quest = (key) => getRegisteredQuests().filter((entry) => entry.key === key).at(-1);
+
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  core.RegionManager.init();
+  for (const [x, y] of [[2875, 9799], [3057, 3483]]) core.RegionManager.loadMapFiles(x, y);
+  PM.emitServerStartup({});
+});
+after(() => PM.emitServerShutdown({}));
+
+function actor(t, at) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++); p.setUsername("scorpion" + p.getIndex()); p.setRegistered(true); p.setAttribute("bot-skip-persistence", true);
+  p.setLocation(new core.Location(...at)); p.needsPlacement = false;
+  const f = { p, c: new ClientConnection(channel), heads: {}, sounds: [], log: [], tick: 0, scroll: {} };
+  f.c.player = p;
+  const sender = p.getPacketSender();
+  const spy = (name, record) => {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => { record(...args); return original(...args); };
+  };
+  spy("sendInterfaceAnimation", (uid, animation) => { f.heads[uid] = animation; });
+  spy("sendSoundEffect", (id) => f.sounds.push([f.tick, id]));
+  spy("sendTypedMessage", (type, text) => f.log.push([f.tick, type === core.ChatType.SPAM ? "spam" : type, text]));
+  spy("sendItemOnInterfaces", (uid, item, zoom) => { f.scroll[uid] = [item, zoom]; });
+  spy("sendInterfacePosition", (uid, x, y) => { f.scroll.position = [x, y]; });
+  spy("sendString", (text, uid) => { f.scroll["text" + uid] = text; });
+  const send = p.sendMessage.bind(p);
+  p.sendMessage = (text, ...rest) => { f.log.push([f.tick, "game", text]); return send(text, ...rest); };
+  t.after(() => { core.TaskManager.cancelTasks(p); core.TaskManager.cancelTasks(p.getIndex()); p.getDialogueManager().reset(); p.setRegistered(false); });
+  return f;
+}
+
+/** One server tick, in the server's order: tasks, then the player's packets, movement and walk-to. */
+function tick(f) {
+  f.tick++;
+  core.TaskManager.process();
+  f.c.processTurnPackets();
+  const queue = f.p.getMovementQueue();
+  queue.beginCycle(); queue.processEntityPursuit(); if (queue.hasPendingWork()) queue.process();
+  core.TaskManager.processWalkTo(f.p.getIndex());
+}
+async function send(f, packet, ticks = 1) {
+  await f.c.dispatch([packet]);
+  for (let i = 0; i < ticks; i++) tick(f);
+}
+const line = (f) => f.p.getDialogueManager().getCurrent()?.getText?.();
+const resume = (f) => send(f, { type: "dialogue_continue", widgetId: (f.p.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 }, 1);
+const menu = (f) => core.MultiChatboxPrompt.getPending(f.p)?.options;
+async function answer(f, option) {
+  const index = menu(f)?.indexOf(option) ?? -1;
+  assert.ok(index >= 0, `the menu offers "${option}": ${JSON.stringify(menu(f))}`);
+  await send(f, { type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: index + 1 });
+}
+async function until(f, text) {
+  for (let i = 0; i < 12 && line(f) !== text; i++) await resume(f);
+  assert.equal(line(f), text);
+}
+function start(f, npcId, variant) {
+  PM.emitCustomEvent("npc-dialogue:start", { player: f.p, npcId, variant: variant && { page: "Scorpion Catcher", variant }, handled: false });
+}
+const varp = (f, id) => f.p.getPacketSender().getVarp(id);
+const said = (f, text) => f.log.filter((entry) => entry[2] === text);
+const loc = (id, x, y) => core.MapObjects.get(id, new core.Location(x, y, 0), null);
+
+test("Thormac hands the cage over before he asks, and Yes starts the quest [744-751 / 263-272]", async (t) => {
+  const f = actor(t, [2702, 3405, 3]);
+  start(f, THORMAC, "starting-off-with-the-requirements");
+  assert.equal(f.heads[NPC_HEAD], 589);
+  await resume(f);
+  await answer(f, "What do you need assistance with?");
+  assert.equal(f.heads[PLAYER_HEAD], 554);
+  await until(f, "Well I have a scorpion cage here which you can use to catch them in.");
+  assert.equal(f.p.getInventory().getAmount(CAGE), 0);
+  await resume(f);
+  assert.match(line(f), /^If you go up to the village of Seers/);
+  assert.equal(f.heads[NPC_HEAD], 590);
+  assert.equal(f.p.getInventory().getAmount(CAGE), 1, "the cage comes with this line");
+  assert.equal(said(f, "Thormac gives you a cage.").length, 1);
+  assert.equal(quest("scorpion_catcher").getStage(f.p), 0, "and the quest has not started");
+  await resume(f);
+  await answer(f, "Yes.");
+  assert.equal(line(f), "Okay, I will do it then.");
+  assert.equal(f.heads[PLAYER_HEAD], 567);
+  assert.equal(varp(f, 76), 1);
+  assert.equal(f.p.getInventory().getAmount(CAGE), 1, "no second cage");
+});
+
+test("a full inventory puts the cage on the floor, and no second one is given while it lies there or is banked", async (t) => {
+  const f = actor(t, [2702, 3405, 3]);
+  for (let i = 0; i < 28; i++) f.p.getInventory().add(new core.Item(1931, 1), false);
+  start(f, THORMAC, "starting-off-with-the-requirements");
+  await resume(f);
+  await answer(f, "What do you need assistance with?");
+  for (let i = 0; i < 12 && !menu(f); i++) await resume(f);
+  const dropped = core.World.getItems().filter((g) => !g.isPendingRemoval() && g.getItem().getId() === CAGE && g.getOwner() === f.p.getUsername());
+  assert.equal(dropped.length, 1);
+  f.p.getDialogueManager().reset();
+  quest("scorpion_catcher").setStage(f.p, 1);
+  const thormac = PM.spawnNpc({ id: THORMAC, x: 2702, y: 3406, z: 3, wanderRadius: 0 }, "ScorpionCatcherCapture");
+  const talk = (player) => {
+    PM.emitNpcInteraction({ player, npc: thormac, npcId: THORMAC, definition: thormac.getDefinition(), clickType: 1, handled: false });
+    player.getDialogueManager().reset();
+  };
+  const lying = () => core.ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((ground) => ground.getItem().getId() === CAGE).length;
+  for (let i = 0; i < 3; i++) talk(f.p);
+  assert.equal(lying(), 1);
+
+  const banked = actor(t, [2702, 3405, 3]);
+  quest("scorpion_catcher").setStage(banked.p, 1);
+  banked.p.getBank(0).add(new core.Item(CAGE, 1), false);
+  talk(banked.p);
+  assert.equal(banked.p.getInventory().getAmount(CAGE), 0);
+  banked.p.getBank(0).deleteNumber(CAGE, 1);
+  talk(banked.p);
+  assert.equal(banked.p.getInventory().getAmount(CAGE), 1, "a lost cage is replaced");
+});
+
+test("the Seer's mirror: three messages 4 ticks apart with the chatbox closed, then varp 76 = 2 on the crack line [879-897 / 344-361]", async (t) => {
+  for (const [stage, variant, option] of [
+    [1, "first-scorpion-help-from-a-seer", "I need to locate some scorpions."],
+    [2, "first-scorpion-subsequent-dialogue", "Where did you say that scorpion was again?"],
+  ]) {
+    const f = actor(t, [2710, 3484, 0]);
+    quest("scorpion_catcher").setStage(f.p, stage);
+    start(f, SEER, variant);
+    await resume(f);
+    await answer(f, option);
+    await until(f, "Let me look into my looking glass.");
+    f.log.length = 0;
+    await resume(f);
+    const from = f.log[0]?.[0];
+    assert.ok(f.p.getPacketSender().getChatboxGroupId() !== 231, "the chatbox is closed");
+    for (let i = 0; i < 20 && !line(f); i++) tick(f);
+    assert.deepEqual(f.log.filter(([, kind]) => kind === "game").map(([at, kind, text]) => [at - from, kind, text]), [
+      [0, "game", "The seer produces a small mirror"],
+      [4, "game", "The seer gazes into the mirror"],
+      [8, "game", "The seer smoothes his hair with his hand"],
+    ]);
+    assert.match(line(f), /^I can see a scorpion that you seek/);
+    assert.equal(f.tick - from, 12, "the next line is 12 ticks after the first message");
+    assert.equal(f.heads[NPC_HEAD], 577);
+    assert.equal(varp(f, 76), stage);
+    await resume(f);
+    assert.match(line(f), /^The scorpion seems to be going/);
+    assert.equal(varp(f, 76), 2);
+  }
+});
+
+test("leaving the Seer mid-mirror stops the messages and gives no hint", async (t) => {
+  const f = actor(t, [2710, 3484, 0]);
+  quest("scorpion_catcher").setStage(f.p, 1);
+  start(f, SEER, "first-scorpion-help-from-a-seer");
+  await resume(f);
+  await answer(f, "I need to locate some scorpions.");
+  await until(f, "Let me look into my looking glass.");
+  await resume(f);
+  for (let i = 0; i < 2; i++) tick(f);
+  f.p.getDialogueManager().reset();
+  for (let i = 0; i < 20; i++) tick(f);
+  assert.equal(said(f, "The seer produces a small mirror").length, 1);
+  assert.equal(said(f, "The seer gazes into the mirror").length, 0);
+  assert.equal(quest("scorpion_catcher").getStage(f.p), 1);
+});
+
+test("the Old wall is walked through both ways, open for two ticks [1129-1131 / 832-834]", async (t) => {
+  const f = actor(t, [2875, 9799, 0]);
+  quest("scorpion_catcher").setStage(f.p, 2);
+  for (const [from, to] of [[9799, 9798], [9798, 9799]]) {
+    assert.equal(f.p.getLocation().getY(), from);
+    f.log.length = 0; f.sounds.length = 0;
+    await f.c.dispatch([{ type: "object_option", id: 2117, x: 2875, y: 9799, clickType: 1 }]);
+    for (let i = 0; i < 6 && !f.log.length; i++) tick(f);
+    assert.deepEqual(f.log.map((entry) => entry[2]), ["You've found a secret door!"]);
+    const opened = f.tick;
+    assert.deepEqual(f.sounds, [[opened, 62]]);
+    assert.ok(!loc(2117, 2875, 9799), "the wall is gone");
+    assert.deepEqual([loc(38848, 2875, 9799)?.getType(), loc(38848, 2875, 9799)?.getFace()], [0, 3]);
+    assert.deepEqual([loc(1631, 2875, 9798)?.getType(), loc(1631, 2875, 9798)?.getFace()], [0, 0]);
+    let teleports = f.p.getTeleportSerial?.();
+    tick(f);
+    assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2875, to]);
+    assert.equal(f.p.getTeleportSerial?.(), teleports, "walked, not teleported");
+    tick(f); tick(f);
+    assert.ok(loc(2117, 2875, 9799) && !loc(38848, 2875, 9799) && !loc(1631, 2875, 9798), "shut again");
+  }
+});
+
+test("the Old wall is also crossed by a player who clicks it from beside it", async (t) => {
+  for (const x of [2874, 2876]) {
+    const f = actor(t, [x, 9799, 0]);
+    quest("scorpion_catcher").setStage(f.p, 2);
+    await send(f, { type: "object_option", id: 2117, x: 2875, y: 9799, clickType: 1 }, 8);
+    assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2875, 9798]);
+    assert.ok(loc(2117, 2875, 9799) && !loc(1631, 2875, 9798), "shut again");
+  }
+});
+
+test("a caught scorpion leaves the world on the message's tick and comes back [1135 / 844]", async (t) => {
+  for (const [id, x, y, z] of [[5228, 2877, 9796, 0], [5230, 3058, 3488, 1]]) {
+    const scorpion = PM.spawnNpc({ id, x, y, z, wanderRadius: 0 }, "ScorpionCatcherCapture");
+    assert.ok(scorpion);
+    const f = actor(t, [x - 1, y, z]);
+    quest("scorpion_catcher").setStage(f.p, 2);
+    f.p.getInventory().add(new core.Item(CAGE, 1), false);
+    PM.emitItemOnNpc({ player: f.p, itemId: CAGE, item: new core.Item(CAGE, 1), slot: 0, npcId: id, target: scorpion, definition: scorpion.getDefinition(), handled: false });
+    assert.equal(said(f, "You catch a scorpion!").length, 1);
+    assert.equal(f.p.getInventory().getAmount(CAGE), 0);
+    assert.ok(!scorpion.isRegistered() && ![...core.World.getNpcs().stream()].includes(scorpion), "gone at once");
+    const respawn = scorpion.getDefinition().getRespawn();
+    const back = () => core.World.getAddNPCQueue().filter((npc) => npc.getId() === id);
+    assert.equal(back().length, 0);
+    for (let i = 0; i < respawn - 1; i++) tick(f);
+    assert.equal(back().length, 0);
+    tick(f); tick(f);
+    assert.equal(back().length, 1, `back after ${respawn} ticks`);
+    assert.deepEqual([back()[0].getLocation().getX(), back()[0].getLocation().getY()], [x, y]);
+    core.World.getAddNPCQueue().splice(0);
+  }
+});
+
+test("Abbot Langley stops the climb until the player joins the order [1210-1228 / 949-977]", async (t) => {
+  const f = actor(t, [3057, 3484, 0]);
+  f.p.getSkillManager().setMaxLevel(core.Skill.PRAYER, 31);
+  const varbit = () => f.p.getPacketSender().getVarbit(4907);
+  const climb = async (ticks = 4) => { await send(f, { type: "object_option", id: 2641, x: 3057, y: 3483, clickType: 1 }, ticks); };
+  await climb();
+  assert.equal(line(f), "Only members of our order can go up there.");
+  assert.equal(f.heads[NPC_HEAD], 588);
+  assert.equal(f.p.getLocation().getZ(), 0);
+  await resume(f);
+  assert.deepEqual(menu(f), ["Well can I join your order?", "Oh, sorry."]);
+  await answer(f, "Well can I join your order?");
+  assert.equal(f.heads[PLAYER_HEAD], 588);
+  assert.equal(varbit(), 0);
+  await resume(f);
+  assert.equal(line(f), "Ok, I see you are someone suitable for our order. You may join.");
+  assert.equal(f.heads[NPC_HEAD], 568);
+  assert.equal(varbit(), 1, "varbit 4907 comes with the line");
+  await resume(f);
+  assert.equal(f.p.getLocation().getZ(), 0, "joining does not climb");
+  await climb(5);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY(), f.p.getLocation().getZ()], [3057, 3484, 1]);
+  assert.deepEqual(f.log.filter(([, kind]) => kind === "spam").map((entry) => entry.slice(1)), [["spam", "You climb up the ladder."]]);
+  f.p.getPacketSender().sendVarbit(4907, 0);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  assert.equal(varbit(), 1, "sent again at login");
+});
+
+test("30 Prayer is refused, a boost does not help, and the monk answers at the other ladder (Wiki transcripts)", async (t) => {
+  const f = actor(t, [3057, 3484, 0]);
+  f.p.getSkillManager().setMaxLevel(core.Skill.PRAYER, 30);
+  f.p.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 35, true);
+  await send(f, { type: "object_option", id: 2641, x: 3057, y: 3483, clickType: 1 }, 4);
+  await resume(f);
+  await answer(f, "Well can I join your order?");
+  await resume(f);
+  assert.equal(line(f), "No. I am sorry, but I feel you are not devout enough.");
+  await resume(f);
+  assert.equal(said(f, "You need a prayer level of 31 to join the order.").length, 1);
+  assert.equal(f.p.getPacketSender().getVarbit(4907), 0);
+
+  const other = actor(t, [3046, 3484, 0]);
+  await send(other, { type: "object_option", id: 2641, x: 3046, y: 3483, clickType: 1 }, 4);
+  assert.match(line(other), /^Only members of our order can go up there\. You'll need to talk to Abbot Langley/);
+  assert.equal(other.p.getLocation().getZ(), 0);
+});
+
+test("the hand-in: varp 76 to 6, varp 77 back to 0, and the scroll [1352 / 1278]", async (t) => {
+  const f = actor(t, [2702, 3405, 3]);
+  quest("alfred-grimhands-barcrawl").setStage(f.p, 2);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  assert.equal(varp(f, 77), 2);
+  quest("scorpion_catcher").setStage(f.p, 2);
+  assert.equal(varp(f, 77), 2, "only completing it matters");
+  f.p.getInventory().add(new core.Item(463, 1), false);
+  start(f, THORMAC, "finishing-up");
+  assert.equal(line(f), "How goes your quest?");
+  assert.equal(f.heads[NPC_HEAD], 554);
+  await resume(f);
+  assert.equal(f.heads[PLAYER_HEAD], 567);
+  await resume(f);
+  assert.equal(line(f), "Aha, my little scorpions home at last!");
+  assert.equal(f.heads[NPC_HEAD], 567);
+  await resume(f);
+  for (let i = 0; i < 3; i++) tick(f);
+  assert.equal(varp(f, 76), 6);
+  assert.equal(varp(f, 77), 0);
+  assert.equal(quest("alfred-grimhands-barcrawl").isComplete(f.p), true, "the crawl itself stays done");
+  assert.deepEqual(f.scroll[(153 << 16) | 5], [457, 400]);
+  assert.deepEqual(f.scroll.position, [78, 128]);
+  PM.emitPlayerLogin({ player: f.p, username: f.p.getUsername() });
+  assert.equal(varp(f, 77), 0, "and at login");
+  const texts = Object.entries(f.scroll).filter(([key]) => /^text/.test(key)).map(([, text]) => text);
+  assert.ok(texts.includes("1 Quest Point") && texts.includes("6,625 Strength XP"));
+  assert.ok(!texts.some((text) => /battlesta/.test(text)), "no third reward line");
+});

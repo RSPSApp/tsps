@@ -241,7 +241,8 @@ test('native Standard Monster Inspect pays once, displays its stats and closes t
   process.env.PLAYER_SAVE_DATABASE_PATH = path.join(temporary, 'players.sqlite');
   t.after(() => {
     PluginManager.emitServerShutdown({});
-    fs.rmSync(temporary, { recursive: true, force: true });
+    // The save backend keeps its database open until exit, and Windows won't delete it before then (as gem-pouch does).
+    process.once('exit', () => { try { fs.rmSync(temporary, { recursive: true, force: true }); } catch { /* left in the temp directory */ } });
     if (previousBots === undefined) delete process.env.DISABLE_PLAYER_BOTS; else process.env.DISABLE_PLAYER_BOTS = previousBots;
     if (previousDatabase === undefined) delete process.env.PLAYER_SAVE_DATABASE_PATH; else process.env.PLAYER_SAVE_DATABASE_PATH = previousDatabase;
   });

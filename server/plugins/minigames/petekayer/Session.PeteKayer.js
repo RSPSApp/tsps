@@ -1,0 +1,230 @@
+/**
+ * One player in one challenge: a private copy of the arena, their own things held (belongings/Stash.Belongings) and
+ * the challenge's stats in their place, and all of it undone however they leave - Quick-exit, a teleport, logging out,
+ * or a restart in the middle, which their next login gives back.
+ * Wiki: "No external gear or supplies can be used in the challenges, and no experience can be gained in them."
+ */
+const Common = require("./Common.PeteKayer");
+const { createStash } = require("../belongings/Stash.Belongings");
+
+const { data } = Common;
+const STASH_KEY = "pete-kayer:stash";
+const SCOREBOARD = "pvptut_scoreboard_ui";
+const SCOREBOARD_SLOT = "toplevel_osrs_stretch:pvp_icons";
+const NO_CHALLENGE = -1;
+const PETE_REACH = 5;
+/** The client's own maximum for the health orb in a challenge (orbs_update_health). */
+const HITPOINTS = 99;
+/** modified_stats' third value, as pvptut_get_modified_stat_level reads it. */
+const RAISE = 0;
+const LOWER = 1;
+
+const stash = createStash({ source: Common, attribute: STASH_KEY, keepEffects: true });
+const sessions = new Map();
+let ArenaClass = null;
+
+const sessionOf = (player) => sessions.get(player) ?? null;
+
+function arenaClass() {
+  if (ArenaClass) return ArenaClass;
+  ArenaClass = class PeteKayersArena extends Common.core.TemplatedInstanceArea {
+    constructor(player) {
+      const [cx, cy] = data.arena.chunk;
+      const [w, h] = data.arena.size;
+      super(w, h);
+      this.player = player;
+      for (let x = 0; x < w; x++) {
+        for (let y = 0; y < h; y++) this.setChunk(0, x, y, { sourceChunkX: cx + x, sourceChunkY: cy + y, sourcePlane: 0, rotation: 0 });
+      }
+    }
+
+    getName() {
+      return "Pete Kayer's Challenges";
+    }
+
+    /** This copy's tile for one of the template's. */
+    at([x, y]) {
+      const [cx, cy] = data.arena.chunk;
+      return this.tile(x - cx * 8, y - cy * 8, 0);
+    }
+
+    isMulti() {
+      return false;
+    }
+
+    allowSummonPet() {
+      return false;
+    }
+
+    /** A pet waits outside: picked up in here, it would go into an inventory that is about to be replaced. */
+    barsFollowers() {
+      return true;
+    }
+
+    /** Quick-exit is the way out; a teleport would also leave without the Tele Block that is held with their things. */
+    canTeleport() {
+      return false;
+    }
+
+    /** Every way out gives the player's things back: `end` moves them itself, and anything else lands here. */
+    postLeave(mobile, logout) {
+      super.postLeave(mobile, logout);
+      if (mobile !== this.player) return;
+      if (logout) this.player.setLocation(exitTile());
+      finish(this.player);
+    }
+  };
+  return ArenaClass;
+}
+
+function exitTile() {
+  const [x, y] = data.exit;
+  return new Common.core.Location(x, y, 0);
+}
+
+/** Near enough to Pete to start: something that moves a player away can leave his menu open. */
+function besidePete(player) {
+  return player.getLocation().isWithinDistance(exitTile(), PETE_REACH);
+}
+
+function sendActive(player, rowId) {
+  player.getPacketSender().sendConfig(Common.core.CacheDefinitions.getVarpId(data.activeVarp), rowId);
+}
+
+/** The challenge's stats: health to 99, then each row entry raises, lowers or sets its stat. */
+function giveStats(player, row) {
+  const { Skill, BonusManager, CombatSpecial } = Common.core;
+  const skills = player.getSkillManager();
+  const levels = new Map([[Skill.HITPOINTS, HITPOINTS]]);
+  for (const [stat, level, mode] of row.stats) {
+    const skill = Skill.values().find((candidate) => candidate.getIndex() === stat);
+    const own = skills.getMaxLevel(skill);
+    levels.set(skill, mode === RAISE ? Math.max(own, level) : mode === LOWER ? Math.min(own, level) : level);
+  }
+  for (const [skill, level] of levels) {
+    skills.setMaxLevels(skill, level, false);
+    skills.setCurrentLevel(skill, level, true);
+  }
+  player.setSpecialPercentage(100);
+  CombatSpecial.updateBar(player);
+  player.setRunEnergy(100);
+  BonusManager.update(player);
+}
+
+/** Starts a challenge; `begin(session)` puts its opponents in. */
+function start(player, row, begin) {
+  if (sessionOf(player) || stash.stashed(player)) return null;
+  const { PrayerHandler, CacheDefinitions } = Common.core;
+  const area = new (arenaClass())(player);
+  const session = { player, row, area, npcs: new Set(), tick: 0, over: false, onEnd: null };
+  sessions.set(player, session);
+  player.getCombat().reset();
+  PrayerHandler.deactivatePrayers(player);
+  stash.save(player);
+  giveStats(player, row);
+  area.enter(player);
+  player.moveTo(area.at(data.arena.player));
+  sendActive(player, row.id);
+  player.getPacketSender().sendSubInterface(CacheDefinitions.getComponentId(SCOREBOARD_SLOT), CacheDefinitions.getInterfaceId(SCOREBOARD), 1);
+  begin(session);
+  every(session);
+  return session;
+}
+
+function every(session) {
+  const { Task, TaskManager } = Common.core;
+  TaskManager.submit(new (class extends Task {
+    constructor() {
+      super(1, null, false);
+    }
+
+    execute() {
+      if (session.over) {
+        this.stop();
+        return;
+      }
+      session.tick++;
+      session.process?.(session);
+    }
+  })());
+}
+
+function spawn(session, npcId, tile, face) {
+  const at = session.area.at(tile);
+  const npc = Common.api.spawnNpc({ id: npcId, x: at.getX(), y: at.getY(), z: 0, wanderRadius: 0, owner: session.player, ownerOnly: true, face });
+  if (!npc) return null;
+  npc.__skipDefaultRespawn = true;
+  session.area.add(npc);
+  session.npcs.add(npc);
+  return npc;
+}
+
+/** What a fight leaves on a player, cleared before their own hitpoints come back: a reset keeps the hits still queued. */
+function clearCombat(player) {
+  const { TimerKey } = Common.core;
+  const combat = player.getCombat();
+  combat.reset();
+  combat.getHitQueue().clear();
+  player.setPoisonDamage(0);
+  player.setVenomed(false);
+  player.getTimers().cancel(TimerKey.FREEZE);
+  player.getTimers().cancel(TimerKey.FREEZE_IMMUNITY);
+}
+
+/**
+ * What came into the emptied inventory from outside (the Grand Exchange's collection box opens anywhere): it is the
+ * player's own, so it leaves with them. Prayer Protection hands out nothing; a challenge that does has to leave its out.
+ */
+function gainedItems(player) {
+  return [player.getInventory(), player.getEquipment()]
+    .flatMap((container) => container.getItems().filter((item) => item?.getId() > 0 && item.getAmount() > 0).map((item) => item.clone()));
+}
+
+/** Undoes everything a challenge changed, once, wherever the player now is. */
+function finish(player) {
+  const session = sessions.get(player);
+  if (!session || session.over) return;
+  session.over = true;
+  sessions.delete(player);
+  const { PrayerHandler } = Common.core;
+  PrayerHandler.deactivatePrayers(player);
+  clearCombat(player);
+  const gained = gainedItems(player);
+  stash.restore(player);
+  gained.forEach((item) => player.getInventory().forceAdd(player, item));
+  sendActive(player, NO_CHALLENGE);
+  Common.api.emitCustomEvent("pvp-icons:remount", { player });
+  session.area.destroy();
+  session.onEnd?.(session);
+}
+
+/** Leaves the challenge for Pete's side. The move comes first, so anything dropped for want of room lands there. */
+function end(player) {
+  const session = sessionOf(player);
+  if (!session) return false;
+  player.moveTo(exitTile());
+  if (!session.over) session.area.leave(player, false);
+  return true;
+}
+
+const leaveChallenge = ({ player }) => end(player);
+
+function noExperience(event) {
+  if (sessionOf(event.player)) event.allow = false;
+}
+
+/** A save made mid-challenge (a restart) gives the things back; combat/PvpTutorial.plugin.js clears the varp at login. */
+function login({ player }) {
+  if (!stash.stashed(player)) return;
+  stash.restore(player);
+  player.moveTo(exitTile());
+}
+
+function attachSession(api) {
+  api.persistAttribute(STASH_KEY, null);
+  api.onPlayerLogin(login);
+  api.onCanGainExperience(noExperience);
+  api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
+}
+
+module.exports = { attachSession, besidePete, start, end, spawn, sessionOf, stashed: stash.stashed, login };

@@ -790,6 +790,8 @@ module.exports = {
     api.onServerStartup(() => registerWildernessArea(api, state));
     api.onCustomEvent("wilderness:rules", (request) => answerRules(api, state, request));
     api.onCustomEvent("item:dropping", markDropGround);
+    // A minigame that put its own interface in this slot gives it back.
+    api.onCustomEvent("pvp-icons:remount", ({ player }) => mountPvpIcons(player));
     api.onPlayerLogin(({ player }) => onPlayerLogin(state, api, player));
     api.onPlayerDisconnect(({ player }) => onPlayerDisconnect(state, player));
     api.onObjectInteraction("Web", { Slash: (event) => slashWeb(api, event) });

@@ -6,6 +6,7 @@
  * Each minigame has its own attribute, so a save made in the middle of one is given back by that minigame at login.
  */
 const Dragonfire = require("../../combat/DragonfireProtection");
+const { afflictionOf, restoreAffliction } = require("./Affliction.Belongings");
 
 const COMBAT_SKILLS = ["ATTACK", "DEFENCE", "STRENGTH", "HITPOINTS", "RANGED", "PRAYER", "MAGIC"];
 /** A divine potion's effect (Potions.plugin.js): when it ends it drops the boosted levels back to their maximums. */
@@ -14,9 +15,10 @@ const DIVINE_STATE_ATTRIBUTE = "potions:divine:state";
 /**
  * @param source what holds the plugin api's `core` once the minigame has it
  * @param attribute the saved attribute the belongings are kept in
+ * @param keepEffects whether the player's own poison, venom and unused Vengeance are held too, instead of ending
  * @param onHeld, onReturned what the minigame tells the client as they are taken and given back
  */
-function createStash({ source, attribute, onHeld = () => {}, onReturned = () => {} }) {
+function createStash({ source, attribute, keepEffects = false, onHeld = () => {}, onReturned = () => {} }) {
   function itemsOf(container) {
     return container.getItems().map((item) => (item && item.getId() > 0 ? [item.getId(), item.getAmount(), item.getMeta()] : null));
   }
@@ -48,7 +50,12 @@ function createStash({ source, attribute, onHeld = () => {}, onReturned = () => 
       special: player.getSpecialPercentage(),
       run: player.getRunEnergy(),
       timers: timersOf(player),
+      ...(keepEffects ? { effects: { affliction: afflictionOf(player), vengeance: player.hasVengeanceReturn() } } : {}),
     });
+    if (keepEffects) {
+      player.setPoisonDamage(0);
+      player.setVenomed(false);
+    }
     clear(player);
     stopTimers(player);
     player.setHasVengeance(false);
@@ -150,8 +157,9 @@ function createStash({ source, attribute, onHeld = () => {}, onReturned = () => 
     player.setSpecialPercentage(stash.special ?? 100);
     CombatSpecial.updateBar(player);
     player.setRunEnergy(stash.run ?? 100);
-    player.setHasVengeance(false);
+    player.setHasVengeance(stash.effects?.vengeance === true);
     restoreTimers(player, stash.timers);
+    if (stash.effects) restoreAffliction(source.core, player, stash.effects.affliction);
     player.setAttribute(attribute, null);
     onReturned(player);
     WeaponInterfaceManager.assign(player);

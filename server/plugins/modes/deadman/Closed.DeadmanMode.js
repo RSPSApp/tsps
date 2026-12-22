@@ -18,6 +18,7 @@
  * and "This portal is unavailable on this world." (232/00430.txt tick 3728, 241/900076.txt tick 365, a Deadman
  * All Stars portal). The portal and minigame lines are message boxes there (type=mesbox), the LMS line a game
  * message. The Wiki gives none.
+ * Pete Kayer, menu and all (Wiki, Pete Kayer's Challenges: "The challenges are not accessible on Deadman Mode worlds").
  */
 const PROFILE = "deadman";
 const CONFIG = "DeadmanMode:enabled";
@@ -33,6 +34,7 @@ const OBJECT_NAMES = new Map([["Challenge portal", PORTAL]]);
 const NPC_LINES = new Map([
   ["Dominic Onion", MINIGAME], ["Lisa", LMS], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME],
   ["Saradominist recruiter", MINIGAME], ["Zamorakian recruiter", MINIGAME],
+  ["Pete Kayer", MINIGAME],
 ]);
 const LMS_ENTRANCES = ["br_casual_entrance", "br_competitive_entrance", "br_highstake_entrance"];
 const SOUL_WARS_BARRIER = "soul_wars_main_waiting_area_barrier";

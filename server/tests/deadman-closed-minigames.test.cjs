@@ -90,7 +90,7 @@ test("the closed minigames' entrances refuse a Deadman character with the record
     const r = click(p, e);
     assert.deepEqual([r.handled, r.sent], [true, [line]], JSON.stringify(e));
   }
-  for (const [name, line] of [["Dominic Onion", MINIGAME], ["Lisa", LMS], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME], ["Saradominist recruiter", MINIGAME], ["Zamorakian recruiter", MINIGAME]]) {
+  for (const [name, line] of [["Dominic Onion", MINIGAME], ["Lisa", LMS], ["Pete Kayer", MINIGAME], ["San Fan", MINIGAME], ["Fancy Dan", MINIGAME], ["Honest Jimmy", MINIGAME], ["Saradominist recruiter", MINIGAME], ["Zamorakian recruiter", MINIGAME]]) {
     const r = talk(p, name);
     assert.deepEqual([r.handled, r.sent], [true, [line]], name);
   }

@@ -4749,6 +4749,7 @@
   {"level":0,"name":"Rat","x":3142,"y":3628,"id":2854,"wanderRadius":8},
   {"level":0,"name":"Wizard","x":3142,"y":3644,"id":10373,"wanderRadius":1},
   {"level":0,"name":"Justine","x":3143,"y":3634,"id":8721,"direction":3,"wanderRadius":0},
+  {"level":0,"name":"Pete Kayer","x":3139,"y":3630,"id":16576,"direction":6,"wanderRadius":0,"source":"wiki"},
   {"level":0,"name":"Rat","x":3146,"y":3626,"id":2854,"wanderRadius":8},
   {"level":0,"name":"Rat","x":3146,"y":3633,"id":2854,"wanderRadius":8},
   {"level":0,"name":"Camarst","x":3148,"y":3643,"id":10392,"wanderRadius":1},

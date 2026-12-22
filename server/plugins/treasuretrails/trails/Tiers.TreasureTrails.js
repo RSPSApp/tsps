@@ -7,6 +7,11 @@
 const META_PREFIX = "treasure-trails:";
 const completedAttribute = tier => `${META_PREFIX}${tier.name}-completed`;
 
+/** Puzzle image by the end of the clue's gameval name ("trail_clue_hard_riddle014", "trail_hard_anagram_exp9"). */
+function imageByClue(groups) {
+  return new Map(Object.entries(groups).flatMap(([image, clues]) => clues.map(clue => [clue, Number(image)])));
+}
+
 const TIERS = [
   { name: "easy", label: "Easy", difficulty: 1, length: [2, 4], stash: { level: 27, xp: 150, plank: "PLANK" },
     digClueMessage: "You've found another clue!" },
@@ -15,6 +20,12 @@ const TIERS = [
     uriClueDisplay: "trail_medium_emote_exp9", uriClueMessage: "You've been given a clue!" },
   // Puzzle images are interface 306's varp 261 values: hard's castle, tree and troll (Wiki "Puzzle box").
   { name: "hard", label: "Hard", difficulty: 3, length: [4, 6], stash: { level: 55, xp: 400, plank: "TEAK_PLANK" }, puzzleImages: [1, 2, 3],
+    // Each hard box always holds the same picture (every one of the 186 boxes opened in the rsprox recordings).
+    puzzleImageByClue: imageByClue({
+      1: ["riddle014", "riddle016", "riddle017", "riddle_exp1", "riddle_exp4", "anagram_exp11", "cipher007", "cipher008", "anagram_exp15"],
+      2: ["riddle018", "riddle019", "riddle026", "riddle_exp2", "anagram_exp9", "cipher009", "cipher_vm01"],
+      3: ["riddle020", "riddle021", "riddle025", "riddle_exp3", "anagram_exp13", "anagram_exp14", "cipher003"],
+    }),
     digClueMessage: "You've found another clue!" },
   { name: "elite", label: "Elite", difficulty: 4, length: [5, 7], stash: { level: 77, xp: 600, plank: "MAHOGANY_PLANK" } },
   // Master's puzzle images are enum 1864's Zulrah, Cerberus, gnome child and Theatre of Blood, each

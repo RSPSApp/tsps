@@ -224,7 +224,7 @@ function returnItems({ player, interfaceId }) {
   if (interfaceId !== PRICE_CHECKER_INTERFACE_ID || !priceChecker) {
     return;
   }
-  // Closing can't be refused and the checker isn't saved, so what doesn't fit goes on the floor.
+  // Closing can't be refused, so what doesn't fit goes on the floor.
   const inventory = player.getInventory();
   let dropped = false;
   for (const item of priceChecker.getValidItems()) {
@@ -235,6 +235,11 @@ function returnItems({ player, interfaceId }) {
   }
   inventory.refreshItems();
   if (dropped) player.sendMessage("Your inventory is full, so your items from the price checker have been placed on the ground.");
+}
+
+/** "persistence:window-items": a save has the checker's items with the player's own. */
+function savedItems({ player, items }) {
+  items.push(...(player.__priceCheckerContainer?.getValidItems() ?? []));
 }
 
 function getPriceChecker(player) {
@@ -343,6 +348,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onCustomEvent("interface:closed", returnItems);
+    api.onCustomEvent("persistence:window-items", savedItems);
     api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems);
     api.onInterfaceActionButton(
       [OPEN_PRICE_CHECKER_BUTTON, PRICE_CHECKER_DEPOSIT_ALL_BUTTON],

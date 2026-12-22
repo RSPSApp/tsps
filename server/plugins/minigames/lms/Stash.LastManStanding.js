@@ -142,6 +142,7 @@ function restore(player) {
   // Emptied first: what an open window still holds is the game's, and goes with the rest of its items.
   clear(player);
   closeWindows(player);
+  player.setAttribute("inventory:window-items", null); // The same, as a save kept them (PlayerSave).
   const { Skill, MagicSpellbook, Flag, WeaponInterfaceManager, BonusManager, CombatSpecial } = Common.core;
   fill(player.getInventory(), stash.inventory);
   fill(player.getEquipment(), stash.equipment);

@@ -95,6 +95,8 @@ function recover(player) {
     return true;
   }
   if (escrow.stored !== false) {
+    // What a save kept of an open window (PlayerSave) is the run's too, and goes with its inventory.
+    player.setAttribute("inventory:window-items", null);
     player.getInventory().setItems(inventory).refreshItems();
     player.getEquipment().setItems(equipment).refreshItems();
     player.resetAttributes(); // Combat interface, bonuses and appearance must use the restored gear.

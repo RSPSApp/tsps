@@ -1,0 +1,300 @@
+// Run after `npx tsc --build`: node --test tests/open-window-items-saved.test.cjs
+//
+// Items in an open window (the price checker, a trade offer) or a running duel's stake are saved with the player,
+// each exactly once, whenever the save is made. Real plugins, cache, Player, packets, PlayerSave and its file format.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const PRICE_CHECKER = 464;
+const LOBSTER = 379;
+const LOGS = 1511;
+const SWORD = 1319; // Rune 2h sword
+const COINS = 995;
+const DEATH_RUNE = 560;
+const HOME = [3222, 3218, 0];
+const DUEL = [3366, 3270, 0];
+
+before(async () => {
+  await h.setup([[3222, 3218], [3366, 3270], [3340, 3248], [3141, 3635], [3036, 6123]]);
+  const { InterfaceLayoutDefinitionLoader } = require("../dist/game/definition/loader/impl/InterfaceLayoutDefinitionLoader");
+  new InterfaceLayoutDefinitionLoader().load(); // The duel's confirm screen.
+});
+after(() => h.teardown());
+
+const rows = (items) => items.filter((item) => item.getId() > 0 && item.getAmount() > 0)
+  .map((item) => `${item.getId()}x${item.getAmount()}${item.getMeta()?.mark ? `:${item.getMeta().mark}` : ""}`).sort();
+const carried = (player) => rows(player.getInventory().getItems());
+const PlayerSave = () => require("../dist/game/entity/impl/player/persistence/PlayerSave").PlayerSave;
+const WAITING = "inventory:window-items";
+
+/** The save as its file holds it. */
+function saved(player) {
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave().fromPlayer(player), codec.replacer.bind(codec));
+  codec.validateSerializedSave(text, player.getUsername());
+  return codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec)));
+}
+
+function actor(t, at, items = []) {
+  const f = h.actor(t, { at, done: [] });
+  f.player.needsPlacement = false;
+  for (const [id, amount, meta] of items) f.player.getInventory().add(new h.core.Item(id, amount, meta ?? null), false);
+  return f;
+}
+
+/** A login from this save: every login hook, then the first ticks. Ground drops are collected in `ground`. */
+function login(t, save, { ticks = 2 } = {}) {
+  const f = actor(t, HOME);
+  f.ground = [];
+  const { ItemOnGroundManager } = h.core;
+  const original = ItemOnGroundManager.registers;
+  t.mock.method(ItemOnGroundManager, "registers", function (player, item, ...rest) {
+    if (player === f.player) f.ground.push(item.clone());
+    return original.call(this, player, item, ...rest);
+  });
+  save.applyToPlayer(f.player);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  h.ticks(f, ticks);
+  return f;
+}
+
+async function press(f, group, child, more = {}) {
+  await f.connection.dispatch([{ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: 1, opId: 1, slot: -1, itemId: -1, ...more }]);
+  f.connection.processTurnPackets();
+}
+
+/** The price checker with everything it takes added. */
+async function priceChecker(f) {
+  f.player.needsPlacement = false;
+  await press(f, 387, 3);
+  assert.equal(f.player.getInterfaceId(), PRICE_CHECKER);
+  await press(f, PRICE_CHECKER, 10);
+  return f.player.__priceCheckerContainer;
+}
+
+function trade(a, b) {
+  a.player.getTrading().requestTrade(b.player);
+  b.player.getTrading().requestTrade(a.player);
+}
+function offer(f, id, amount) {
+  const inventory = f.player.getInventory();
+  f.player.getTrading().handleItem(id, amount, inventory.getSlotForItemId(id), inventory, f.player.getTrading().getContainer());
+}
+
+/** Runs `act` with a persistence that keeps what it is asked to save, as the file holds it. */
+function recordingSaves(t, f, act) {
+  const { GameConstants } = h.core;
+  const saves = [];
+  f.player.setAttribute("bot-skip-persistence", false);
+  t.mock.method(GameConstants.PLAYER_PERSISTENCE, "save", (player) => { if (player === f.player) saves.push(saved(player)); });
+  try { act(); } finally { f.player.setAttribute("bot-skip-persistence", true); }
+  return saves;
+}
+
+test("the price checker's items are saved once, with their own data, and the window is left alone", async (t) => {
+  const f = actor(t, HOME, [[LOBSTER, 1, { mark: "mine" }], [LOBSTER, 1], [DEATH_RUNE, 300], [SWORD, 1]]);
+  const own = carried(f.player);
+  const checker = await priceChecker(f);
+  const inside = rows(checker.getItems());
+  assert.ok(inside.length >= 3, String(inside));
+  const save = saved(f.player);
+  assert.deepEqual(rows(save.getInventory()), own);
+  assert.equal(WAITING in save.attributes, false);
+  assert.deepEqual(rows(checker.getItems()), inside, "still in the window");
+  const back = login(t, save);
+  assert.deepEqual(carried(back.player), own);
+  assert.deepEqual(back.ground, []);
+
+  // Some taken back, some still inside; then closed.
+  const slot = checker.getItems().findIndex((item) => item.getId() === DEATH_RUNE);
+  await press(f, PRICE_CHECKER, 2, { slot, itemId: DEATH_RUNE, buttonNum: 3 });
+  assert.equal(f.player.getInventory().getAmount(DEATH_RUNE), 10);
+  assert.deepEqual(rows(saved(f.player).getInventory()), own);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  assert.deepEqual(rows(saved(f.player).getInventory()), own, "once more after closing");
+});
+
+test("a save made by content as the price checker closes holds each item once", async (t) => {
+  const f = actor(t, HOME, [[LOBSTER, 1], [SWORD, 1], [DEATH_RUNE, 300]]);
+  const own = carried(f.player);
+  await priceChecker(f);
+  const during = [];
+  const emit = h.PM.emitCustomEvent;
+  t.mock.method(h.PM, "emitCustomEvent", function (name, event) {
+    if (name !== "interface:closed" || event.player !== f.player) return emit.call(this, name, event);
+    during.push(rows(saved(f.player).getInventory()));
+    const result = emit.call(this, name, event);
+    during.push(rows(saved(f.player).getInventory()));
+    return result;
+  });
+  f.player.getPacketSender().sendInterfaceRemoval();
+  assert.ok(during.length >= 2);
+  for (const each of during) assert.deepEqual(each, own);
+});
+
+test("an inventory that filled up behind the price checker loses nothing at the next login", async (t) => {
+  const f = actor(t, HOME, [[LOBSTER, 1, { mark: "mine" }], [SWORD, 1], [DEATH_RUNE, 300]]);
+  await priceChecker(f);
+  const inventory = f.player.getInventory();
+  while (inventory.getFreeSlots() > 1) inventory.add(new h.core.Item(LOGS, 1), false); // Chopping goes on behind it.
+  inventory.add(new h.core.Item(DEATH_RUNE, 5), false);
+  assert.equal(inventory.getFreeSlots(), 0);
+
+  const save = saved(f.player);
+  assert.equal(rows(save.getInventory()).includes(`${DEATH_RUNE}x305`), true, "the runes join their stack");
+  assert.equal(save.attributes[WAITING].length, 2);
+  // Loaded, but not given back yet: a save then still has them, and a second load too.
+  const early = login(t, save, { ticks: 0 });
+  assert.deepEqual(early.ground, []);
+  const again = saved(early.player);
+  assert.deepEqual(again.attributes[WAITING], save.attributes[WAITING]);
+
+  const back = login(t, again);
+  assert.deepEqual(rows(back.ground), [`${LOBSTER}x1:mine`, `${SWORD}x1`].sort());
+  assert.deepEqual(carried(back.player), carried(f.player).map((row) => row === `${DEATH_RUNE}x5` ? `${DEATH_RUNE}x305` : row));
+  assert.ok(back.messages.some(({ text }) => text === "Your inventory is full, so some of your items have been placed on the ground."));
+  const after = saved(back.player);
+  assert.equal(WAITING in after.attributes, false, "given back once");
+  assert.deepEqual(login(t, after).ground, []);
+});
+
+test("a full stack in the inventory keeps the rest of the window's coins beside it", async (t) => {
+  const f = actor(t, HOME, [[DEATH_RUNE, 1000]]);
+  await priceChecker(f);
+  f.player.getInventory().add(new h.core.Item(DEATH_RUNE, 2147483647 - 400), false);
+  const save = saved(f.player);
+  assert.deepEqual(rows(save.getInventory()), [`${DEATH_RUNE}x2147483647`]);
+  assert.deepEqual(save.attributes[WAITING], [{ id: DEATH_RUNE, amount: 600, meta: null }]);
+});
+
+for (const full of [false, true]) {
+  test(`a logout with the price checker open saves each item once${full ? ", or on the ground with a full inventory" : ""}`, async (t) => {
+    const f = actor(t, HOME, [[LOBSTER, 1], [SWORD, 1]]);
+    const own = carried(f.player);
+    await priceChecker(f);
+    const inventory = f.player.getInventory();
+    if (full) while (inventory.getFreeSlots() > 0) inventory.add(new h.core.Item(LOGS, 1), false);
+    const before = saved(f.player);
+    const ground = [];
+    const { ItemOnGroundManager } = h.core;
+    const original = ItemOnGroundManager.registers;
+    t.mock.method(ItemOnGroundManager, "registers", function (player, item, ...rest) {
+      if (player === f.player) ground.push(item.clone());
+      return original.call(this, player, item, ...rest);
+    });
+    const saves = recordingSaves(t, f, () => f.player.onLogout());
+    assert.equal(saves.length, 1);
+    assert.equal(WAITING in saves[0].attributes, false);
+    if (full) {
+      assert.deepEqual(rows(ground), own, "closing put them on the ground");
+      assert.deepEqual(rows(saves[0].getInventory()), rows(Array.from({ length: 28 }, () => new h.core.Item(LOGS, 1))));
+      assert.equal(before.attributes[WAITING].length, 2);
+    } else {
+      assert.deepEqual(ground, []);
+      assert.deepEqual(rows(saves[0].getInventory()), own);
+      assert.deepEqual(rows(before.getInventory()), own);
+    }
+  });
+}
+
+test("both sides of a trade are saved with their own offers, a full inventory included, and once after it ends", (t) => {
+  const [a, b] = [actor(t, HOME, [[SWORD, 1], [COINS, 500]]), actor(t, [3223, 3218, 0], [[LOBSTER, 1]])];
+  trade(a, b);
+  offer(a, SWORD, 1);
+  offer(a, COINS, 200);
+  offer(b, LOBSTER, 1);
+  assert.deepEqual(rows(saved(a.player).getInventory()), [`${SWORD}x1`, `${COINS}x500`].sort());
+  assert.deepEqual(rows(saved(b.player).getInventory()), [`${LOBSTER}x1`]);
+
+  const inventory = a.player.getInventory();
+  while (inventory.getFreeSlots() > 0) inventory.add(new h.core.Item(LOGS, 1), false);
+  const save = saved(a.player); // This used to be refused.
+  assert.deepEqual(save.attributes[WAITING], [{ id: SWORD, amount: 1, meta: null }]);
+  assert.equal(rows(save.getInventory()).includes(`${COINS}x500`), true);
+  assert.deepEqual(rows(login(t, save).ground), [`${SWORD}x1`]);
+
+  const saves = recordingSaves(t, b, () => b.player.onLogout());
+  assert.deepEqual(rows(saves.at(-1).getInventory()), [`${LOBSTER}x1`]);
+  const ended = saved(a.player);
+  assert.equal(WAITING in ended.attributes, false);
+  assert.equal(rows(ended.getInventory()).includes(`${SWORD}x1`), false, "on the ground, as the trade ended full");
+});
+
+test("PvP Arena: a lent item in the price checker is never in the player's save", async (t) => {
+  const Battle = require("../plugins/minigames/duelarena/Battle.DuelArena");
+  const Stash = require("../plugins/minigames/duelarena/Stash.DuelArena");
+  const fs = [actor(t, DUEL, [[LOBSTER, 1]]), actor(t, [3367, 3270, 0], [[LOBSTER, 1]])];
+  const { player } = fs[0];
+  Battle.start(fs.map((f) => f.player), 1);
+  assert.ok(Stash.stashed(player));
+  const checker = await priceChecker(fs[0]);
+  if (checker.getValidItems().length === 0) checker.add(new h.core.Item(SWORD, 1), false);
+  while (player.getInventory().getFreeSlots() > 0) player.getInventory().add(new h.core.Item(LOGS, 1), false);
+  const save = saved(player);
+  assert.deepEqual(rows(save.getInventory()), [`${LOBSTER}x1`]);
+  assert.equal(WAITING in save.attributes, false);
+  assert.deepEqual(login(t, save).ground, []);
+});
+
+test("Legacy Duel: an offered stake is still carried, a fought-over one is saved, and the winner's save has both once", (t) => {
+  const { accept, end, sessions, legacyChallenge } = require("../plugins/minigames/DuelArena.plugin")._test;
+  const [a, b] = [actor(t, DUEL, [[COINS, 1000], [SWORD, 1]]), actor(t, [3367, 3270, 0], [[COINS, 700]])];
+  const own = [a, b].map((f) => carried(f.player));
+  legacyChallenge(a.player, b.player);
+  legacyChallenge(b.player, a.player);
+  const session = sessions.get(a.player);
+  assert.ok(session);
+  const stake = (f, slot, itemId) => h.PM.emitInterfaceActionClick({
+    player: f.player, groupId: 85, childId: 0, buttonId: 85 << 16, action: 4, opId: 4, slot, itemId, handled: false,
+  });
+  const check = (label) => [a, b].forEach((f, index) => {
+    const save = saved(f.player);
+    assert.deepEqual(rows(save.getInventory()), own[index], label);
+    assert.equal(WAITING in save.attributes, false);
+  });
+  stake(a, a.player.getInventory().getSlotForItemId(COINS), COINS);
+  stake(a, a.player.getInventory().getSlotForItemId(SWORD), SWORD);
+  stake(b, 0, COINS);
+  assert.equal(session.offers.get(a.player).size, 2);
+  check("while it is offered");
+  for (let round = 0; round < 2; round++) for (const f of [a, b]) accept(f.player, session);
+  assert.equal(session.stage, "fight");
+  assert.deepEqual(carried(a.player), []);
+  check("during the fight");
+  end(session, b.player);
+  assert.deepEqual(rows(saved(a.player).getInventory()), [`${COINS}x1700`, `${SWORD}x1`].sort());
+  assert.deepEqual(rows(saved(b.player).getInventory()), []);
+});
+
+for (const minigame of ["Last Man Standing", "The Gauntlet"]) {
+  test(`${minigame}: a save made with the price checker open in it gives back only the player's own things`, async (t) => {
+    const lms = (unit) => require(`../plugins/minigames/lms/${unit}.LastManStanding`);
+    const own = [[LOBSTER, 1]];
+    let f;
+    if (minigame === "Last Man Standing") {
+      const fs = [0, 1, 2].map(() => actor(t, [3141, 3637, 1], own));
+      for (const each of fs) each.player.setAttribute(lms("Common").ATTRIBUTES.tutorial, true);
+      new (lms("Match").Game)(fs.map((each) => each.player), lms("Common").data.modes.find((mode) => mode.key === "casual")).start();
+      f = fs[0];
+      h.ticks(f, 3);
+    } else {
+      const Equipment = require("../plugins/minigames/gauntlet/Equipment.Gauntlet");
+      f = actor(t, [3032, 6127, 1], own);
+      f.player.setAttribute(Equipment.ESCROW_ATTRIBUTE, {
+        version: 1, stored: true, inventory: Equipment.snapshot(f.player.getInventory()), equipment: Equipment.snapshot(f.player.getEquipment()),
+      });
+      f.player.getInventory().resetItems();
+    }
+    const checker = await priceChecker(f);
+    checker.add(new h.core.Item(SWORD, 1), false);
+    const inventory = f.player.getInventory();
+    for (const full of [false, true]) {
+      if (full) while (inventory.getFreeSlots() > 0) inventory.add(new h.core.Item(LOGS, 1), false);
+      const back = login(t, saved(f.player), { ticks: 4 });
+      assert.deepEqual(carried(back.player), [`${LOBSTER}x1`]);
+      assert.deepEqual(back.ground, []);
+    }
+  });
+}

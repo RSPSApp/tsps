@@ -98,3 +98,10 @@ test("the healers take their transcripts' Deadman branches, and attacking or mul
   t.mock.method(core.AreaManager, "inMulti", () => true);
   assert.notEqual(PM.emitCanTrade(p, other), false);
 });
+
+test("Tafani takes her Deadman branch with the skill cape sellers loaded too", (t) => {
+  const ask = (player) => PM.emitNpcDialogueCondition({ player, definition: { getName: () => "Surgeon General Tafani", getId: () => 3344 },
+    npc: null, text: "If the player is on a Deadman world:" });
+  assert.equal(ask(character(t)), true);
+  assert.equal(ask(character(t, [], "main")), false);
+});

@@ -9,7 +9,7 @@
  * - "Healing by monks and the Emir's Arena nurses" is disabled (same list): `npc-healing:allowed` (the Elidinis
  *   statuette's Hitpoints boost asks it too; Abbot Langley still heals, Wiki: Abbot Langley).
  * - "Players who have recently been in combat cannot trade" (same list), "within 20 ticks of combat" (the page's
- *   change of 1 October 2025): neither side of a trade may have been hit that recently. The line shown is the usual refusal.
+ *   change of 1 October 2025): neither side of a trade may have hit or been hit that recently, outside multi-combat. The line shown is the usual refusal.
  * The bag's refusal is the recorded line (rsprox 241/911423 ticks 17097, 17104); the teleports' is ours.
  */
 const Safezones = require("./Safezones.DeadmanMode");

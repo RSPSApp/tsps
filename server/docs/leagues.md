@@ -526,6 +526,12 @@ respawn tick plays are ours. The Raging Echoes death and Astral Contact scrolls 
 the same way (the picker's Raging Echoes entries; Astral Contact unlocks by bit 1 of varp 4565).
 Not done: the rejuvenation pool scroll (the POH pool's theme) and the Raging Echoes house scrolls.
 
+### God Wars Dungeon kill count
+
+A league character's God Wars kill count never goes down: the boss doors (Nex's too) and the rope
+keep it (`godwars:keep-essence`; Wiki, "Revenant Cave Tweaks and Leagues II Fixes"). The first 40
+kills are still needed.
+
 ### Player-owned house kits
 
 The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus

@@ -41,7 +41,9 @@
 //                   base body parts, not worn items; -1 none); every part is optional, kits and colors also take
 //                   a list in that order; a new gender first puts its default kits and colours back
 //     onboarded: true | false   the account has been through the welcome screen and Death's first-death tutorial (true skips both;
-//                a plan's deployment option: bots log in onboarded unless the plan says false)
+//                a plan's deployment option: bots log in onboarded unless the plan says false; with false the bots host also logs a
+//                new bot in as a new player, with the character designer, Tutorial Island and the Ironman choice, and a saved one
+//                where it left off)
 //     kit:       { name, inventory, equipment: [{ id, amount }], stats, spellbook, autocast }
 //                a PvP preset kit: its gear replaces what the player holds, as a preset is loaded
 //     replace:   ["inventory", "equipment", "bank"] or "all"   empty these first (default: add to them)

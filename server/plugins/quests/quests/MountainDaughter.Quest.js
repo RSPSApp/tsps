@@ -740,17 +740,28 @@ module.exports = function registerMountainDaughterQuest(api) {
     return kept.items.some((item) => item?.itemId === NECKLACE_ITEM_ID && item.amount > 0);
   }
 
+  /** The player dropped it and it still lies there: Ragnar refuses a second one. */
+  const necklaceDropped = (player) => api.getItemOnGroundManager().ownedBy(player.getUsername())
+    .some((dropped) => dropped.getItem().getId() === NECKLACE_ITEM_ID);
+
   /**
-   * The burial needs the necklace, so until then Ragnar gives a lost one again, in the same talk. That is ours: the Wiki
-   * (Asleif's necklace) only says a dropped one can lead to a second, and no recording has a lost one.
+   * The burial needs the necklace, so until then Ragnar plays the same talk again for a lost one. That talk is ours: no
+   * recording has a lost necklace. For one dropped and still on the ground it ends in the Wiki's refusal.
    */
   const needsNecklace = (player) => !flag(player, BURIED_ATTRIBUTE)
     && (!flag(player, NECKLACE_ATTRIBUTE) || !necklaceOwned(player));
 
+  /** False when he refuses, which ends the talk. */
   function receiveNecklace(player) {
-    if (necklaceOwned(player)) return;
+    if (necklaceOwned(player)) return true;
+    if (necklaceDropped(player)) {
+      // Wiki (Asleif's necklace): "If you try to obtain two necklaces using the drop trick, a message will yield ...".
+      player.sendMessage("You only need one piece of jewelry.");
+      return false;
+    }
     // With no room he keeps it: the flag is for a necklace handed over.
     if (give(player, NECKLACE_ITEM_ID)) setFlag(player, NECKLACE_ATTRIBUTE, true);
+    return true;
   }
 
   /** Brundt hands over another guarantee as he says so; the transcript has no step for it. */
@@ -785,7 +796,7 @@ module.exports = function registerMountainDaughterQuest(api) {
         event.handled = true;
         return;
       case "kxrT5o":
-        receiveNecklace(player);
+        if (!receiveNecklace(player)) event.end = true;
         event.handled = true;
         return;
       case "MHEmJQ":

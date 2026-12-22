@@ -275,6 +275,21 @@ for (const where of ["gone", "banked"]) {
   });
 }
 
+test("Mountain Daughter: Ragnar refuses a second necklace while the first lies dropped, and gives one once it is gone", async (t) => {
+  useQuest(t, "mountain_daughter");
+  const f = actor(t, { stage: 60, items: [NECKLACE], attributes: { "mountain-daughter:has-necklace": true } });
+  const ragnar = h.spawn(f, RAGNAR, BESIDE);
+  f.player.getInventory().deleteNumber(NECKLACE, 1);
+  h.core.ItemOnGroundManager.registers(f.player, new h.core.Item(NECKLACE, 1));
+  assert.equal(onFloor(f, NECKLACE), 1);
+  await talkUntil(f, ragnar, []);
+  assert.equal(held(f, NECKLACE), 0);
+  assert.ok(f.messages.some((message) => message.text === "You only need one piece of jewelry."), JSON.stringify(f.messages));
+  for (const ground of h.core.ItemOnGroundManager.ownedBy(f.player.getUsername())) h.core.ItemOnGroundManager.deregister(ground);
+  await talkUntil(f, ragnar, ["Thank you. I will make sure she's given a proper burial now."]);
+  assert.equal(held(f, NECKLACE), 1);
+});
+
 test("Mountain Daughter: Ragnar has no other necklace once Asleif is buried", async (t) => {
   useQuest(t, "mountain_daughter");
   const f = actor(t, { stage: 60, attributes: { "mountain-daughter:has-necklace": true, "mountain-daughter:buried": true } });

@@ -413,7 +413,7 @@ class TektonRoom extends Raid.Room {
     return npc.getNpcTransformationId() === FORM.ANVIL || hit.getCombatType?.() === Shared.core().CombatType.RANGED;
   }
 
-  /** Only at his anvil: fighting, a rebound lands (239/930011 t1019-1020). */
+  /** Only at his anvil; that one hurts him as he fights is ours (239/930011 t1020 has one land as he dies, a 0). */
   blocksRebounds(npc) {
     return npc === this.tekton && npc.getNpcTransformationId() === FORM.ANVIL;
   }

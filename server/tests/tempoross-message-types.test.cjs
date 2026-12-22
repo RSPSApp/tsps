@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/tempoross-message-types.test.cjs
 //
 // Tempoross' routine lines are spam and its warnings, refusals and results are game messages, as in the normal-world
-// rev 241-243 recordings on rsprox.com (docs/tempoross.md, "Message types"). A win short of the first permit has a
+// rev 241-243 recordings on rsprox.com (docs/tempoross.md, "Message types"); the ferry north, the shrine and the
+// forfeit are from older captures (3169, 552, 1858). A win short of the first permit has a
 // line of its own (0e9d7f0c t719, 1,935 points). Real plugins, a real Player, Cove and Fight, and the real handlers.
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -21,6 +22,8 @@ const { attachAttacks } = require("../plugins/minigames/tempoross/Attacks.Tempor
 const { attachCannons } = require("../plugins/minigames/tempoross/Cannons.Tempoross");
 const { attachSupplies } = require("../plugins/minigames/tempoross/Supplies.Tempoross");
 const { attachTethers } = require("../plugins/minigames/tempoross/Tethers.Tempoross");
+const { attachShrine } = require("../plugins/minigames/tempoross/Shrine.Tempoross");
+const { attachHosts } = require("../plugins/minigames/tempoross/Hosts.Tempoross");
 const { attachLobby, lobby } = require("../plugins/minigames/tempoross/Lobby.Tempoross");
 
 const { ITEM, DATA } = Shared;
@@ -34,11 +37,11 @@ before(async () => {
   // The same handlers the plugin attaches, kept by name so a test can click them.
   const collect = new Proxy({}, {
     get: (_target, hook) => (name, handlers) => {
-      if (hook !== "onObjectInteraction" && hook !== "onNpcInteraction") return;
-      options.set(name, { ...options.get(name), ...handlers });
+      if (!["onObjectInteraction", "onNpcInteraction", "onNpcsInteraction"].includes(hook)) return;
+      for (const each of [name].flat()) options.set(each, { ...options.get(each), ...handlers });
     },
   });
-  for (const attach of [attachAttacks, attachCannons, attachSupplies, attachTethers, attachLobby]) attach(collect);
+  for (const attach of [attachAttacks, attachCannons, attachSupplies, attachTethers, attachShrine, attachHosts, attachLobby]) attach(collect);
 });
 
 /** A real Player whose chat is recorded as ["spam"|"game", text]; any other chat type keeps its number. */
@@ -123,7 +126,31 @@ test("filling a cannon and a bucket are spam", (t) => {
   assert.deepEqual(lines(chat, /bucket/), Array(2).fill(["spam", "You fill the bucket with water."]));
 });
 
-test("the boat out and the ferry south are spam; the ferry north stays a game message", (t) => {
+test("cooking at the shrine is spam, a line a fish; having none to cook is a game message", (t) => {
+  const { player, chat, cove } = atSea(t, "tempo-cook");
+  const object = { getLocation: () => cove.tile([3035, 2852, 0]) };
+  const cook = options.get("Shrine")["Cook-at"];
+  assert.equal(cook({ player, object }), true);
+  assert.deepEqual(lines(chat, /cook/), [["game", "You have no raw harpoonfish to cook."]]);
+  chat.length = 0;
+  player.getInventory().adds(ITEM.RAW, 2);
+  cook({ player, object });
+  tick(DATA.ticks.cook * 2 + 1);
+  assert.equal(player.getInventory().getAmount(ITEM.COOKED), 2);
+  assert.deepEqual(lines(chat, /cook/), Array(2).fill(["spam", "You successfully cook a harpoonfish."]));
+});
+
+test("forfeiting sails home on a spam line", (t) => {
+  const { player, chat, cove } = atSea(t, "tempo-forfeit");
+  const chains = [];
+  t.mock.method(player.getDialogueManager(), "startDialogues", (chain) => chains.push(chain));
+  const npc = cove.fight.cannons.crates[0].npc; // any npc of the cove will do as the host
+  assert.equal(options.get("Captain Pudi").Forfeit({ player, npc, npcId: npc.getId() }), true);
+  chains[0].getDialogues().get(1).execute(1); // "Yes, I really want to leave."
+  assert.deepEqual(chat, [["spam", "You sail back to the Ruins of Unkah."]]);
+});
+
+test("the boat out and the ferries south and north are spam", (t) => {
   const { player, chat } = sailor(t, "tempo-boats");
   player.getSkillManager().setCurrentLevel(core.Skill.FISHING, 99).setMaxLevel(core.Skill.FISHING, 99);
   options.get("Ferryman Sathwood").Ferry({ player });
@@ -132,7 +159,7 @@ test("the boat out and the ferry south are spam; the ferry north stays a game me
   chat.length = 0;
   options.get("Ferryman Nathwood").Ferry({ player });
   tick(10);
-  assert.deepEqual(chat, [["game", "You ride the little boat north to Al Kharid."]]);
+  assert.deepEqual(chat, [["spam", "You ride the little boat north to Al Kharid."]]);
   chat.length = 0;
   options.get("Rope ladder")["Solo-start"]({ player, objectId: Shared.LOC.LADDER });
   for (let i = 0; i < 10 && !chat.length; i++) tick(1);

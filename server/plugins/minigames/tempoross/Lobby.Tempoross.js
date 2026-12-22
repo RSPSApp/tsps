@@ -215,7 +215,7 @@ function toRuins({ player }) {
 }
 
 function toAlKharid({ player }) {
-  ferry(player, LOBBY.alKharidArrival, () => player.sendMessage("You ride the little boat north to Al Kharid."));
+  ferry(player, LOBBY.alKharidArrival, () => Shared.spam(player, "You ride the little boat north to Al Kharid."));
   return true;
 }
 

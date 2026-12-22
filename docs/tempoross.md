@@ -226,8 +226,9 @@ On `rsprox.com` every hit read for these lines (up to 400 a line) is one type, o
 - **Game messages:** the warnings, the wave's two results, the cannon's shock, the losses, the refusals, "You take
   a Rope from the crate.", the permit lines and the rest of the end-of-fight lines.
 
-"You successfully cook a harpoonfish.", "You ride the little boat north to Al Kharid." and the forfeit's "You sail
-back to the Ruins of Unkah." have no hit there, so ours stay game messages.
+Three more lines have no hit there but are in older captures on `rsprox.net`, and are spam too: "You ride the little
+boat north to Al Kharid." (3169, rev 232, an ordinary world: 2 of 2), "You successfully cook a harpoonfish." (552 and
+1858, rev 227, Leagues V: 249 of 249) and the forfeit's "You sail back to the Ruins of Unkah." (552: 2 of 2).
 
 A win that earns a permit says "Reward permits: <col=ef1020>1</col>. Total permits: <col=ef1020>1</col>."; one short
 of 2,000 points says "You didn't gain enough points to earn a reward permit. Total permits: 0." instead, with no

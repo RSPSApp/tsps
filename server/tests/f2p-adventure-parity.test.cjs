@@ -657,6 +657,39 @@ test('Wormbrain trades the map piece at the item box and thanks the player after
   assert.equal(p.items.get(I.MAP_PART_2), 1);
 });
 
+test('Wormbrain uses the recorded expressions and line breaks for the map piece sale', () => {
+  // Rev 243, five normal-world captures, e.g. 654dcbf7 ticks 11176-11206.
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  p.attrs.set('dragon-slayer:instructions', 0);
+  p.items.set(I.COINS, 10001);
+  const lines = [
+    [231, 614, "Whut you want?"],
+    [217, 588, "I believe you've got piece of a map that I need."],
+    [231, 555, "So? Why should I be giving it to you? What you do<br>for Wormbrain?"],
+    [217, 593, "I suppose I could pay you for the map piece. Say, 500<br>coins?"],
+    [231, 605, "Me not stoopid, it worth at least 10,000 coins!"],
+    [217, 588, "Alright then, 10,000 coins it is."],
+    [231, 606, "Fank you very much! Now me can bribe da guards,<br>hehehe."],
+  ];
+  h.talk(p, N.WORMBRAIN);
+  for (const option of [
+    "I believe you've got a piece of map that I need.",
+    "I suppose I could pay you for the map piece...",
+    "Alright then, 10,000 it is.",
+  ]) {
+    continueToMenu(h, p);
+    h.choose(p, option);
+  }
+  h.continueUntil(p, () => p.text.startsWith('Fank you'));
+  assert.deepEqual(p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+    lines.map(([group, seq]) => ['sendInterfaceAnimation', (group << 16) | 2, seq]));
+  assert.deepEqual(p.log.filter(([op, uid]) => op === 'text' && (uid & 65535) === 6).map(row => row[2]),
+    lines.map(row => row[2]));
+  assert.deepEqual(p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    lines.map(([group, , text]) => (group === 217 ? 'Parity|' : 'Wormbrain|') + text.replaceAll('<br>', ' ')));
+});
+
 test('Wormbrain only shows a receipt when payment and delivery succeed', () => {
   const h = harness('DragonSlayer'), p = player();
   h.quest.setStage(p, 2);

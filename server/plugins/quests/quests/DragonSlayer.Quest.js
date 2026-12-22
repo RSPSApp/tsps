@@ -578,6 +578,18 @@ module.exports = function registerDragonSlayerQuest(api) {
     ["We're going to crash!", 596],
   ];
 
+  // Rev 243, 654dcbf7 ticks 11176–11206; four more normal-world captures agree.
+  const WORMBRAIN_SALE = "lozar-s-map-piece-talking-to-wormbrain";
+  const WORMBRAIN_SALE_LINES = [
+    ["Whut you want?", 614],
+    ["I believe you've got piece", 588],
+    ["So? Why should I be giving", 555, "for Wormbrain?"],
+    ["I suppose I could pay you", 593, "coins?"],
+    ["Me not stoopid", 605],
+    ["Alright then, 10,000 coins", 588],
+    ["Fank you very much!", 606, "hehehe."],
+  ];
+
   function formatSpeech(request, text, lines) {
     const line = lines.find(([prefix]) => text.startsWith(prefix));
     if (line) {
@@ -593,6 +605,9 @@ module.exports = function registerDragonSlayerQuest(api) {
       // Ned's unrelated wig dialogue starts with the same words.
       if (text === "Here you go.") request.expression = 588;
       else formatSpeech(request, text, RECRUIT_NED_LINES);
+    }
+    if (request.playing?.page === PAGE && request.playing.variant === WORMBRAIN_SALE) {
+      formatSpeech(request, text, WORMBRAIN_SALE_LINES);
     }
     if (npcId === GUILDMASTER_NPC_ID && text.startsWith("You'll have to speak to Oziach")) request.before = () => {
       if (!pendingStart.has(player) || quest.getStage(player) !== 0 || questPoints(player) < REQUIRED_QUEST_POINTS) return;
@@ -736,7 +751,7 @@ module.exports = function registerDragonSlayerQuest(api) {
 
     if (npcId === WORMBRAIN_NPC_ID) {
       if (stage < STAGE_OZIACH || !askedAbout(player, INSTRUCTION.wormbrain) || ownsMapPiece(player, ITEM.mapWormbrain)) return null;
-      return { page: PAGE, variant: "lozar-s-map-piece-talking-to-wormbrain" };
+      return { page: PAGE, variant: WORMBRAIN_SALE };
     }
 
     if (NED_NPC_IDS.has(npcId)) {

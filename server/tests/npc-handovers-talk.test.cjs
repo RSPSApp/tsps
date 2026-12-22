@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
+const SANDS = "Beneath Cursed Sands";
 const HOME = [3223, 3214, 0];
 let core, I, N;
 before(async () => {
@@ -51,6 +52,7 @@ async function talk(f, id, picks = []) {
 test("Selim sells a Keris dagger for 20,000 coins and a partisan for 60,000, and refuses without them", async (t) => {
   const ask = ["Could you sell me another Keris?"];
   const f = someone(t, { [I.COINS]: 85000 });
+  finish(f, SANDS);
   await talk(f, 11489, []);
   await talk(f, 11489, [...ask, "A dagger.", "I'll take one."]);
   assert.deepEqual([amount(f, I.KERIS), amount(f, I.COINS)], [1, 65000]);
@@ -59,6 +61,16 @@ test("Selim sells a Keris dagger for 20,000 coins and a partisan for 60,000, and
   const seen = await talk(f, 11489, [...ask, "A dagger.", "I'll take one."]);
   assert.match(seen, /don't seem to have enough money/);
   assert.deepEqual([amount(f, I.KERIS), amount(f, I.COINS)], [1, 5000]);
+});
+
+test("Selim offers no Keris before Beneath Cursed Sands, with Contact! done or not", async (t) => {
+  for (const done of [[], ["Contact!"]]) {
+    const f = someone(t, { [I.COINS]: 85000 });
+    for (const name of done) finish(f, name);
+    for (const visit of ["first", "second"]) assert.doesNotMatch(await talk(f, 11489), /another Keris/, visit);
+    finish(f, SANDS);
+    assert.match(await talk(f, 11489), /Could you sell me another Keris\?/);
+  }
 });
 
 test("Leon makes 12 bolts from a spike and his fee, and names what is missing", async (t) => {
@@ -149,6 +161,7 @@ test("a full inventory gets no chart, and no goods are paid for", async (t) => {
   assert.match(await talk(f, N.OBSERVATORY_PROFESSOR, ["Talk about Treasure Trails."]), /don't have enough space for the chart/);
   assert.equal(amount(f, I.CHART), 0);
   const buyer = someone(t, { [I.COINS]: 20001, [I.BUCKET]: 27 });
+  finish(buyer, SANDS);
   await talk(buyer, 11489, []);
   await talk(buyer, 11489, ["Could you sell me another Keris?", "A dagger.", "I'll take one."]);
   assert.deepEqual([amount(buyer, I.KERIS), amount(buyer, I.COINS)], [0, 20001]);

@@ -144,7 +144,8 @@ const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) ===
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
  * happens without them) and `set` an attribute it records. A refused step (no coins or no room) ends the
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
- * `box` draws a message step as an item box with these items ([one] or [left, right]).
+ * `box` draws a message step as an item box with these items ([one] or [left, right]). `offer` is the page's own
+ * gate on a menu entry the dump lists without a condition: its text -> whether this player gets it.
  */
 const SCRIPTED = new Map([
   // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
@@ -190,9 +191,11 @@ const SCRIPTED = new Map([
     conditions: { wGdCQE: (p) => !hunterKitTaken(p), O57vBG: hunterKitTaken },
     steps: { oSFo_b: { give: [["HUNTER_KIT", 1]], set: HUNTER_KIT_ATTRIBUTE } },
   }],
-  // Al Kharid, after Beneath Cursed Sands: another Keris. Coins and dagger change hands as the item box
-  // opens (rsprox 232/03170 ticks 5118 and 5280).
+  // Al Kharid: another Keris or partisan. He takes Osman's place after Beneath Cursed Sands (Wiki: Selim), so the
+  // option is there only once it is done (`offer`). Coins and item change hands as the item box opens (rsprox
+  // 232/03170 ticks 5118 and 5280, a character with the quest done).
   ["Selim", {
+    offer: { "Could you sell me another Keris?": (p) => hasQuest(p, "Beneath Cursed Sands") },
     conditions: { ZH7QVC: coinsBelow(20000), "1f3Siz": coinsAtLeast(20000), D3sMpc: coinsBelow(60000), "-dvb1Z": coinsAtLeast(60000) },
     steps: {
       "-nvHfO": { pay: 20000, give: [["KERIS", 1]], box: ["KERIS"] },
@@ -381,6 +384,14 @@ function runScripted(player, { take = [], give: gives = [], pay = 0, set, once }
   return true;
 }
 
+/** Leaves out the menu entries this player isn't offered (`offer`). */
+function onMenu(notice) {
+  const { player, definition } = notice;
+  const offer = SCRIPTED.get(definition?.getName?.())?.offer;
+  if (!player || !offer || !Array.isArray(notice.options)) return;
+  notice.options = notice.options.filter(({ text }) => !Object.hasOwn(offer, text) || offer[text](player));
+}
+
 function onAction(event) {
   const { player, step } = event;
   const page = pageOf(event);
@@ -427,5 +438,6 @@ module.exports = {
     api.persistAttribute(FRITZ_EXPLAINED_ATTRIBUTE, false);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:action", onAction);
+    api.onCustomEvent("npc-dialogue:menu", onMenu);
   },
 };

@@ -475,16 +475,65 @@ test("a metal torso stops the device, and the next turn without it finds again",
   assert.equal(slot(f, "AMMUNITION_SLOT").getAmount(), 1);
 });
 
-test("the Ranging and Max capes still put their finds in the pack, on the move", (t) => {
+test("the Ranging and Max capes keep the recorded turns: rsprox 3139, ticks 10349-13149", (t) => {
   t.mock.method(Math, "random", () => 0);
-  for (const cape of [obj("skillcape_ranging"), obj("skillcape_ranging_trimmed"), obj("skillcape_max_worn")]) {
+  const START = 10349;
+  /** The player's tile on each turn, and whether an arrow came. */
+  const turns = [
+    [10699, [2737, 3344], 1], [11049, [2737, 3344], 0], [11399, [2737, 3344], 0], [11749, [2726, 3331], 1],
+    [12099, [2726, 3331], 0], [12449, [2734, 3338], 1], [12799, [2738, 3338], 1], [13149, [2738, 3338], 0],
+  ];
+  for (const cape of [obj("skillcape_max_worn"), obj("skillcape_ranging"), obj("skillcape_ranging_trimmed")]) {
     const f = actor(t, { cape });
-    ticks(f, TURN);
-    assert.deepEqual(carried(f), []);
-    walk(f, 3);
+    f.p.setAttribute("skillcapes:vorkath-head-upgrade", true);
+    f.p.setAttribute("skillcapes:accumulator-junk-off", true);
+    f.p.setLocation(new core.Location(2730, 3347, 0));
+    const wearing = (id) => f.worn.setItem(core.Equipment.CAPE_SLOT, new core.Item(id, id > 0 ? 1 : 0));
+    let found = 0;
+    let turn = 0;
+    for (let tick = START; tick <= 13149; tick++) {
+      if (tick === 10360 || tick === 10619) wearing(-1);
+      if (tick === 10467 || tick === 10621) wearing(cape);
+      if (tick === 10464) f.p.setAttribute("skillcapes:accumulator-junk-off", false);
+      const [at, tile, comes] = turns[turn];
+      if (tick === at) f.p.setLocation(new core.Location(...tile, 0));
+      ticks(f, 1);
+      if (tick === at) {
+        found += comes;
+        turn++;
+      }
+      assert.equal(f.inv.getAmount(obj("mithril_arrow")), found, `${cape}: tick ${tick}`);
+    }
+    assert.equal(found, 4);
+    assert.equal(slot(f, "AMMUNITION_SLOT").getId(), -1, "into the pack, never worn");
+  }
+});
+
+test("a cape's turn with a full pack passes, and nothing is dropped", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, { cape: obj("skillcape_ranging") });
+  while (f.inv.getFreeSlots() > 0) f.inv.add(new core.Item(I.RAKE, 1), false);
+  ticks(f, 1);
+  find(f);
+  assert.equal(onFloor(f, obj("steel_arrow")), 0);
+  f.inv.setItem(0, new core.Item(-1, 0));
+  ticks(f, TURN - 1);
+  assert.equal(f.inv.getAmount(obj("steel_arrow")), 0, "room made after the turn waits for the next one");
+  ticks(f, 1);
+  assert.equal(f.inv.getAmount(obj("steel_arrow")), 1);
+});
+
+test("a cape's turn with Commune off finds nothing, and the next one with it on does", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  for (const cape of [obj("skillcape_ranging"), obj("skillcape_max_worn")]) {
+    const f = actor(t, { cape });
     ticks(f, 1);
+    f.p.setAttribute("skillcapes:accumulator-junk-off", true);
+    find(f);
+    assert.deepEqual(carried(f), [], `${cape}`);
+    f.p.setAttribute("skillcapes:accumulator-junk-off", false);
+    ticks(f, TURN);
     assert.deepEqual(carried(f), [[obj("steel_arrow"), 1]], `${cape}`);
-    assert.equal(slot(f, "AMMUNITION_SLOT").getId(), -1);
   }
 });
 
@@ -528,7 +577,11 @@ const answer = (f, option) => send(f, {
   type: "dialogue_continue", widgetId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: option,
 });
 const continueChat = (f) => send(f, { type: "dialogue_continue", widgetId: f.p.getPacketSender().chatboxGroupId << 16, childIndex: -1 });
-const communeWorn = (f) => send(f, { type: "widget_action", widgetId: (WORN_CAPE.groupId << 16) | WORN_CAPE.childId, ...WORN_CAPE, slot: -1, buttonNum: 2 });
+/** An option of the worn cape, by its number and, in a submenu, its entry's. */
+const clickWorn = (f, buttonNum, subOpId) => send(f, {
+  type: "widget_action", widgetId: (WORN_CAPE.groupId << 16) | WORN_CAPE.childId, ...WORN_CAPE, slot: -1, buttonNum, subOpId,
+});
+const communeWorn = (f) => clickWorn(f, 2);
 const communeCarried = (f, id) => send(f, { type: "inventory_action", slot: f.inv.getSlotForItemId(id), itemId: id, widgetId: 3214, option: "Commune" });
 const said = (f, text) => f.shown.some((line) => line.replace(/<br>|\n/g, " ") === text);
 
@@ -550,9 +603,10 @@ async function communing(f, open, { first, question, option, reply }) {
   assert.ok(!pending(f) && !f.p.getDialogueManager().isActive(), "the chatbox is closed");
 }
 
-test("Commune stops and starts each device that isn't a max cape, worn and carried", async (t) => {
+test("Commune stops and starts each device, and its answer has the recorded box, worn and carried", async (t) => {
   t.mock.method(Math, "random", () => 0);
-  for (const name of ["anma_30_reward", "anma_50_reward", "avas_assembler", "avas_assembler_trouver", "avas_assembler_masori", "avas_assembler_masori_trouver"]) {
+  for (const name of ["anma_30_reward", "anma_50_reward", "avas_assembler", "avas_assembler_trouver", "avas_assembler_masori", "avas_assembler_masori_trouver",
+    "skillcape_max_anma", "skillcape_max_assembler", "skillcape_max_assembler_trouver", "skillcape_max_assembler_masori", "skillcape_max_assembler_masori_trouver"]) {
     const id = obj(name);
     const f = actor(t, { cape: id });
     const arrows = () => Math.max(0, slot(f, "AMMUNITION_SLOT").getAmount());
@@ -574,5 +628,31 @@ test("Commune stops and starts each device that isn't a max cape, worn and carri
     await communing(f, (actor) => communeCarried(actor, id), { first: GATHERING, question: "Ask it to stop gathering junk?", option: YES, reply: STOPPED });
     find(f);
     assert.equal(arrows(), 2, `${name}: and stopped from the pack`);
+  }
+});
+
+test("Commune on the Ranging and Max capes ends with the recorded box too, worn and carried", async (t) => {
+  const Capes = require("../plugins/items/skillcapes/Common.SkillCapes");
+  const rangingWorn = (f) => clickWorn(f, 3);
+  // The Max cape has it under Features: op 8 worn, op 6 carried (op 5 is Use).
+  const maxWorn = (f) => clickWorn(f, 8, Capes.wornSubOptions(core.CacheDefinitions.getItem(obj("skillcape_max_worn")), 6).indexOf("Commune") + 1);
+  const maxCarried = (f, id) => send(f, {
+    type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, slot: f.inv.getSlotForItemId(id), itemId: id, buttonNum: 6,
+    subOpId: core.CacheDefinitions.getItem(id).subops[3].indexOf("Commune") + 1,
+  });
+  for (const [cape, item, fromWorn, fromPack] of [
+    ["skillcape_ranging", "skillcape_ranging", rangingWorn, communeCarried],
+    ["skillcape_ranging_trimmed", "skillcape_ranging_trimmed", rangingWorn, communeCarried],
+    ["skillcape_max_worn", "skillcape_max", maxWorn, maxCarried],
+  ]) {
+    const f = actor(t, { cape: obj(cape) });
+    f.inv.setItem(0, new core.Item(obj(item), 1));
+    const off = () => f.p.getAttribute("skillcapes:accumulator-junk-off") === true;
+    await communing(f, fromWorn, { first: GATHERING, question: "Ask it to stop gathering junk?", option: NO });
+    assert.equal(off(), false, cape);
+    await communing(f, fromWorn, { first: GATHERING, question: "Ask it to stop gathering junk?", option: YES, reply: STOPPED });
+    assert.equal(off(), true, cape);
+    await communing(f, (actor) => fromPack(actor, obj(item)), { first: NOT_GATHERING, question: "Ask it to start gathering junk?", option: YES, reply: STARTED });
+    assert.equal(off(), false, cape);
   }
 });

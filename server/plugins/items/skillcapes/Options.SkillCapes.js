@@ -202,7 +202,8 @@ const AVAS_DEVICES = [
   "Ava's attractor", "Ava's accumulator", "Ava's assembler", "Ava's assembler (l)", "Masori assembler", "Masori assembler (l)",
 ];
 
-function commune(player, answered = () => {}) {
+/** The lines are a max cape's (rsprox recording 3139, ticks 9845-9848 and 10078-10081). */
+function commune(player) {
   const gathering = player.getAttribute(JUNK_OFF_ATTRIBUTE) !== true;
   Capes.talk(player, [
     { statement: gathering
@@ -211,16 +212,15 @@ function commune(player, answered = () => {}) {
     () => api.sendMultiChatboxPrompt(player, gathering ? "Ask it to stop gathering junk?" : "Ask it to start gathering junk?",
       "Yes", () => {
         player.setAttribute(JUNK_OFF_ATTRIBUTE, gathering);
-        answered(!gathering);
+        Capes.messageBox(player, "You somehow communicate your message to the undead chicken. Henceforth it will "
+          + `${gathering ? "no longer " : ""}gather up random metal items while you've got it equipped.`);
       },
       "No", () => {}),
   ]);
 }
 
-/** ponytail: rsprox recording 3139 (ticks 9848 and 10081) shows this answer for a max cape, whose prompt still ends at Yes here. */
 function communeWithDevice({ player }) {
-  commune(player, (gathering) => Capes.messageBox(player, "You somehow communicate your message to the undead chicken. Henceforth "
-    + `it will ${gathering ? "" : "no longer "}gather up random metal items while you've got it equipped.`));
+  commune(player);
   return true;
 }
 

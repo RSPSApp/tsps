@@ -98,9 +98,8 @@ mirror them for the client.
 - The Fletching search message, and the Defence toggles' follow-up prompts (their first message
   boxes are captured), are ours; Near-Reality's port (an RSPS, not a source) was only looked at for
   which options exist.
-- Commune's prompts are recorded ([RSProx 3139](https://rsprox.net/download/3139), revision 232, a
-  max cape), but the capes here leave out its message box after "Yes" and its fixed timer. See
-  [Ava's devices](avas-devices.md).
+- Commune and the metal gathering's timer on a Ranging cape: both follow a max cape's
+  ([RSProx 3139](https://rsprox.net/download/3139), revision 232; see [Ava's devices](avas-devices.md)).
 - Disassembling also turns a carried matching hood back into a max hood (the captured player's
   hoods were banked).
 - The Ardougne save tile (the marketplace, 2662,3305) is approximate.

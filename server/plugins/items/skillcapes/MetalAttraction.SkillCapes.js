@@ -5,15 +5,15 @@
  * three tiles since the last one. "Commune" turns it off (Options.SkillCapes' JUNK_OFF_ATTRIBUTE,
  * one setting for all of them).
  *
+ * The timer is the one rsprox recording 3139 shows (rev 232, a max cape): it goes off every 350
+ * ticks from putting the cape on (10349; finds at 10699, 11749, 12449 and 12799), a turn without
+ * the three tiles is skipped, and neither Commune nor taking the cape off for a while (10360-10467)
+ * moves it.
+ *
  * - Capes: steel, or mithril once Vorkath's head has been used on the cape, into the inventory.
- *   The cape must stay worn: removing it resets the timer.
  * - Devices: iron for the attractor, steel for the accumulator, mithril for the assembler, worn
  *   if it can be, else carried, else dropped underfoot, or swallowed with a burp in the places the
- *   Wiki lists (Ava's device: "Burping undead fowl"). Nothing comes while a metal torso
- *   interferes. The timer is the one rsprox recording 3139 shows (rev 232, a max cape): it goes
- *   off every 350 ticks from putting the cape on (10349; finds at 10699, 11749, 12449 and 12799),
- *   a turn without the three tiles is skipped, and neither Commune nor taking the cape off for a
- *   while (10360-10467) moves it.
+ *   Wiki lists (Ava's device: "Burping undead fowl"). Nothing comes while a metal torso interferes.
  */
 const Capes = require("./Common.SkillCapes");
 
@@ -40,75 +40,65 @@ function roll(table, random = Math.random) {
   return table[table.length - 1].id;
 }
 
-/** Per-player tick and last-attraction tile, so the timer survives equipment changes. */
-const states = new WeakMap();
+/** Per-player timer of what gathers in the cape slot: ticks since it last went off, and the last find's tile. */
+const timers = new WeakMap();
 
-function stateFor(player) {
-  let state = states.get(player);
-  if (!state) {
-    const location = player.getLocation();
-    state = { ticks: 0, x: location.getX(), y: location.getY(), z: location.getZ() };
-    states.set(player, state);
-  }
-  return state;
-}
-
-function reset(state, location) {
-  state.ticks = 0;
-  state.x = location.getX();
-  state.y = location.getY();
-  state.z = location.getZ();
+function reset(timer, location) {
+  timer.ticks = 0;
+  timer.x = location.getX();
+  timer.y = location.getY();
 }
 
 function movedEnough(from, location) {
   return Math.max(Math.abs(location.getX() - from.x), Math.abs(location.getY() - from.y)) >= Capes.DATA.metalAttraction.moveTiles;
 }
 
-function process({ player }) {
-  if (!player) return;
-  const state = stateFor(player);
-  const location = player.getLocation();
-  if (!Capes.hasPerk(player, "RANGED") || player.getAttribute(Capes.JUNK_OFF_ATTRIBUTE) === true) {
-    reset(state, location);
-    return;
+/**
+ * What gathers in the cape slot, or null: its table, whether it can't find anything now, and what
+ * becomes of a find. A cape's go into the inventory only, so a full one stops it.
+ */
+function gatherer(player) {
+  if (Capes.hasPerk(player, "RANGED")) {
+    const inventory = player.getInventory();
+    return { table: tableFor(player), blocked: inventory.getFreeSlots() === 0, take: (id) => inventory.adds(id, 1) };
   }
-  state.ticks++;
-  if (state.ticks < Capes.DATA.metalAttraction.intervalTicks) return;
-  if (!movedEnough(state, location)) return;
-  if (player.getInventory().getFreeSlots() === 0) return;
-  player.getInventory().adds(roll(tableFor(player)), 1);
-  reset(state, location);
-}
-
-// --- Ava's devices --------------------------------------------------------------------------
-
-/** Per-player timer of a worn device: ticks since it last went off, and the last find's tile. */
-const deviceTimers = new WeakMap();
-
-function processDevice({ player }) {
-  if (!player) return;
-  let timer = deviceTimers.get(player);
-  if (timer && ++timer.ticks < Capes.DATA.metalAttraction.intervalTicks) return;
-  if (!timer && Capes.capeSlotId(player) <= 0) return;
   const worn = { player, device: null, blocked: false };
   Capes.api.emitCustomEvent("avas-device:worn", worn);
-  if (!worn.device) {
-    deviceTimers.delete(player);
+  if (!worn.device) return null;
+  return {
+    table: tables[DEVICE_TABLES[worn.device]],
+    blocked: worn.blocked || player.getHitpoints() <= 0,
+    take: (id) => wearCarryOrDrop(player, new Capes.core.Item(id, 1)),
+  };
+}
+
+function process({ player }) {
+  if (!player) return;
+  let timer = timers.get(player);
+  if (timer && ++timer.ticks < Capes.DATA.metalAttraction.intervalTicks) return;
+  if (!timer && Capes.capeSlotId(player) <= 0) return;
+  const source = gatherer(player);
+  if (!source) {
+    timers.delete(player);
     return;
   }
   const location = player.getLocation();
   if (!timer) {
     timer = {};
     reset(timer, location);
-    deviceTimers.set(player, timer);
+    timers.set(player, timer);
     return;
   }
   timer.ticks = 0;
-  if (worn.blocked || player.getHitpoints() <= 0 || player.getAttribute(Capes.JUNK_OFF_ATTRIBUTE) === true
-    || !movedEnough(timer, location)) return;
-  const item = new Capes.core.Item(roll(tables[DEVICE_TABLES[worn.device]]), 1);
-  if (!wear(player, item)) carryOrDrop(player, item);
+  if (source.blocked || player.getAttribute(Capes.JUNK_OFF_ATTRIBUTE) === true || !movedEnough(timer, location)) return;
+  source.take(roll(source.table));
   reset(timer, location);
+}
+
+// --- Where a device's find goes ---------------------------------------------------------------
+
+function wearCarryOrDrop(player, item) {
+  if (!wear(player, item)) carryOrDrop(player, item);
 }
 
 /**
@@ -158,8 +148,7 @@ function wear(player, item) {
 }
 
 function forget({ player }) {
-  states.delete(player);
-  deviceTimers.delete(player);
+  timers.delete(player);
 }
 
 module.exports = function attachMetalAttraction(api) {
@@ -169,7 +158,6 @@ module.exports = function attachMetalAttraction(api) {
     mithril: resolve(Capes.DATA.metalAttraction.mithril),
   };
   api.onPlayerProcess(process);
-  api.onPlayerProcess(processDevice);
   api.onPlayerLogin(forget);
   api.onPlayerLogout(forget);
 };

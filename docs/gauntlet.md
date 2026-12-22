@@ -101,7 +101,6 @@ Every exit takes everything you carry and returns you to the lobby at (3032, 612
 
 **Lobby:**
 - The Gauntlet Portal (36081) at (3229, 6114) in Prifddinas leads down, and the lobby's teleport platform (36082) channels back up to (3228, 6116). Neither fades the screen: the Prifddinas overlay (641) opens with `prif_overlay_portal` (2921), the player moves the next tick, `prif_remove_portal` (2922) runs the tick after that and the overlay closes the tick after it (rsprox 3276, 3285, 911325 down; 227/910289, 910497, 910661 up).
-- The lobby's Teleport Platform (36082) channels back up.
 - `::teleports` has a Minigames entry for the lobby.
 
 ## Preparing

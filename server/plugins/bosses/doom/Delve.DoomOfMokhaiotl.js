@@ -124,10 +124,22 @@ function chargedHit(run, hit) {
   }
 }
 
+/** A hit being rolled at the shielded Doom. */
+function shieldImmune(event) {
+  const run = ownRun(event.npc);
+  if (run && event.npc === run.boss && run.shield.immune(event.attacker, event.hit?.isStatusDamage?.())) event.immune = true;
+}
+
+/** "magic:thrall-attack": no thrall hurts the shielded Doom (that form's Wiki infobox: immune to thralls). */
+function thrallAttack(event) {
+  if (event.target?.getId?.() === NPC.DOOM_SHIELDED && ownRun(event.target)) event.cancelled = true;
+}
+
 /** Hits on the Doom: the shield, the burrowed charge, the melee charge, then acid (delve 3+). */
 function bossHit(run, hit) {
   const phase = run.attacks.phase;
-  if (phase === "shield") {
+  // Before it is up, while the Doom draws back for it, a hit still hurts the Doom (capture).
+  if (phase === "shield" && run.shield.up) {
     run.shield.hit(hit);
     return;
   }
@@ -170,7 +182,10 @@ function modifyHit(event) {
   const run = ownRun(npc);
   if (!run) return;
   if (npc.__doomLarva) run.hazards.modifyLarvaHit(npc, hit);
-  else if (npc === run.boss) bossHit(run, hit);
+  else if (npc === run.boss) {
+    bossHit(run, hit);
+    run.achievements.struck(hit);
+  }
 }
 
 // ---------------------------------------------------------------- death and logging in
@@ -224,6 +239,8 @@ module.exports = function registerDoomDelve(api) {
   api.onObjectRoute(holeFromAnywhere);
   api.onCanAttack(onlyOwnRun);
   api.onNpcBeforeDeath(npcDowned);
+  api.onNpcImmune(NPC.DOOM_SHIELDED, shieldImmune);
+  api.onCustomEvent("magic:thrall-attack", thrallAttack);
   api.onNpcHitModify(modifyHit);
   api.onAttackTiming(attackTiming);
   api.onCombatHitRoll(chargedAccuracy);
@@ -232,4 +249,4 @@ module.exports = function registerDoomDelve(api) {
   api.onPlayerLogin(returnToLobby);
 };
 
-Object.assign(module.exports, { useExit, useHole, holeFromAnywhere, onlyOwnRun, npcDowned, modifyHit, attackTiming, chargedAccuracy, dieInRun, returnToLobby });
+Object.assign(module.exports, { useExit, useHole, holeFromAnywhere, onlyOwnRun, npcDowned, shieldImmune, modifyHit, attackTiming, chargedAccuracy, dieInRun, returnToLobby });

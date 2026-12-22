@@ -1,7 +1,9 @@
 /**
  * Rune pouch: what a death does with its runes (the storage items' death hook decides when;
  * docs/rune-pouch.md). Emptied, the runes leave the pouch's slots as plain runes. A PvP death
- * destroys an unkept pouch: it is neither dropped nor given back (Wiki: Items Kept on Death).
+ * destroys an unkept pouch: it is neither dropped nor given back (Wiki: Items Kept on Death). A
+ * locked one is only emptied: it stays whole with its owner, at any Wilderness level, and costs
+ * nothing (Wiki: Rune pouch, Divine rune pouch, "unless it has been locked").
  */
 const Pouch = require("./Common.RunePouch");
 
@@ -22,7 +24,7 @@ function deathContainers(query) {
 function lostOnPvpDeath(event) {
   const { player, killer, item } = event;
   if (event.kept || event.shouldDropItems === false || !killer || killer === player) return;
-  if (Pouch.isPouch(item)) event.handled = true;
+  if (Pouch.isPouch(item) && !Pouch.isLocked(item)) event.handled = true;
 }
 
 module.exports = function attach(api) {

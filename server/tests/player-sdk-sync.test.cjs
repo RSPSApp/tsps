@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/player-sdk-sync.test.cjs
 //
-// The mirror's scene (plugins/player-sdk/Scene.PlayerSdk.js, decoding with the client's decoders ported in Sync.PlayerSdk.js) against
+// The mirror's scene (plugins/player-sdk/client/mirror/Scene.PlayerSdk.js, decoding with the client's decoders ported in Sync.PlayerSdk.js) against
 // the REAL server: real players and NPCs in a real world, the session's real per-tick flush (PlayerSession.flushClient and its
 // encoders), and the scene the mirror decodes from those frames has to be what the server holds. Also the tap stream: a tap that
 // joins a connected client's session mid-stream is sent a stream of its own, and the connection's frames are untouched.
@@ -17,8 +17,8 @@ const { BotPlayerSession } = require("../dist/net/BotPlayerSession");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { RegionManager } = require("../dist/game/collision/RegionManager");
 const { AreaManager } = require("../dist/game/model/areas/AreaManager");
-const ClientView = require("../plugins/player-sdk/ClientView.PlayerSdk");
-const Scene = require("../plugins/player-sdk/Scene.PlayerSdk");
+const ClientView = require("../plugins/player-sdk/client/mirror/ClientView.PlayerSdk");
+const Scene = require("../plugins/player-sdk/client/mirror/Scene.PlayerSdk");
 
 const AT = { x: 3222, y: 3230 }; // Lumbridge, open ground east of the castle
 let core;
@@ -223,7 +223,7 @@ test("an idle bot sees an NPC swap, an NPC's options and its head icon change at
 });
 
 test("a dialogue click goes to the chatbox's modal, not to another interface in the chatbox (Tutorial Island's hint, 263)", () => {
-  const Messages = require("../plugins/player-sdk/Messages.PlayerSdk");
+  const Messages = require("../plugins/player-sdk/client/write/Messages.PlayerSdk");
   const me = player(-20, -20);
   const view = ClientView.track(me, core.World);
   tick();
@@ -507,7 +507,7 @@ test("a scene's changed locs do not outlive it: the client loads a new scene fro
 test("routes are planned on the client's map: the world's changes in its scene, the cache map beyond it", () => {
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const me = player(5, 5);
   ClientView.track(me, core.World);
   tick(2);
@@ -559,7 +559,7 @@ function solidMapObjectNear(x0, y0) {
 
 test("a map object hidden for one player is gone from that player's routes only", () => {
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const me = player(1, -3);
   const other = player(-1, -3);
   ClientView.track(me, core.World);
@@ -591,7 +591,7 @@ test("a map object hidden for one player is gone from that player's routes only"
 test("an object shown only to its owner is in the owner's routes only", () => {
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const me = player(2, -5);
   const other = player(-2, -5);
   ClientView.track(me, core.World);
@@ -622,7 +622,7 @@ test("an owner's object takes the place of the map's on the same tile, for the o
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const me = player(1, -3);
   const other = player(-1, -3);
   ClientView.track(me, core.World);
@@ -652,7 +652,7 @@ test("in an instance the route's collision is the instance's as its client build
   const { GameObject } = require("../dist/game/entity/impl/object/GameObject");
   const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
   const { TemplatedInstanceArea } = require("../dist/game/model/areas/impl/TemplatedInstanceArea");
-  const { flagsFor } = require("../plugins/player-sdk/ClientCollision.PlayerSdk");
+  const { flagsFor } = require("../plugins/player-sdk/client/mirror/ClientCollision.PlayerSdk");
   const SIZE = 4; // chunks
   const area = new TemplatedInstanceArea(SIZE, SIZE);
   // Lumbridge castle's chunks, some turned, so the palette's rotation is part of the check.

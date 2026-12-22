@@ -6,9 +6,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const path = require("node:path");
 
-const Widgets = require(path.join(__dirname, "../plugins/player-sdk/ClientWidgets.PlayerSdk.js"));
-const QuestHelper = require(path.join(__dirname, "../plugins/player-sdk/ClientQuestHelper.PlayerSdk.js"));
-const { PlayerActions } = require(path.join(__dirname, "../plugins/player-sdk/PlayerActions.PlayerSdk.js"));
+const Widgets = require(path.join(__dirname, "../plugins/player-sdk/client/mirror/ClientWidgets.PlayerSdk.js"));
+const QuestHelper = require(path.join(__dirname, "../plugins/player-sdk/client/mirror/ClientQuestHelper.PlayerSdk.js"));
+const { PlayerActions } = require(path.join(__dirname, "../plugins/player-sdk/runtime/PlayerActions.PlayerSdk.js"));
 const Protocol = require(path.join(__dirname, "../dist/net/protocol/ClientProtocol.js"));
 const { encodeChunkedPluginMessage } = require(path.join(__dirname, "../plugins/quests/questhelper/Chunks.QuestHelper.js"));
 const { QuestHelperRuntime } = require(path.join(__dirname, "../plugins/quests/questhelper/Runtime.QuestHelper.js"));

@@ -215,10 +215,17 @@ function peek({ player }) {
 
 // ------------------------------------------------------------------ the Area
 
-/** Shared by the public chamber and private ones: her mages can't be attacked until called. */
+/**
+ * Shared by the public chamber and private ones: her mages can't be attacked until called, nor she while she is
+ * immune (rsprox_transcripts/234/03284.txt: each click told so and nothing was fired, until her first attack).
+ */
 function canAttackIn(attacker, target) {
   if (!attacker?.isPlayer?.()) return null;
   const fight = Fight.fightOf(target);
+  if (fight && target === fight.boss && fight.isImmune()) {
+    attacker.getAsPlayer().sendMessage(Common.data.fight.immune);
+    return false;
+  }
   if (!fight?.isImmuneMage(target)) return null;
   attacker.getAsPlayer().sendMessage(Common.data.fight.mageImmune.replace("[name]", target.getCurrentDefinition().getName()));
   return false;

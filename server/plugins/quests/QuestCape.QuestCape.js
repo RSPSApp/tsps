@@ -53,9 +53,8 @@ function getRequiredQuestNames() {
 }
 
 /**
- * Every main quest this server has is complete. Two kinds of quest don't count: a registered quest that
- * isn't a main quest in the cache (the miniquests), and a cache quest with no definition here, which
- * nobody can do. The latter counts from the day it is defined, as a new quest does on live.
+ * Every main quest in the cache is defined here and complete. A quest with no definition keeps the answer
+ * at no until it is built. Registered quests that aren't main quests in the cache (the miniquests) don't count.
  */
 function allQuestsComplete(player) {
   const required = getRequiredQuestNames();
@@ -66,9 +65,9 @@ function allQuestsComplete(player) {
     if (!name || byCanonicalName.has(name)) return false;
     byCanonicalName.set(name, quest);
   }
-  const quests = required.map((name) => byCanonicalName.get(canonicalQuestName(name))).filter(Boolean);
-  if (!quests.length) return false;
-  for (const quest of quests) {
+  for (const name of required) {
+    const quest = byCanonicalName.get(canonicalQuestName(name));
+    if (!quest) return false;
     const request = { player, key: quest.key, complete: false };
     pluginApi.emitCustomEvent("quest:is-complete", request);
     if (request.complete !== true) return false;
@@ -328,5 +327,5 @@ module.exports = function attachQuestCape(api) {
 module.exports._test = {
   allQuestsComplete, allDiariesComplete, countsTowardsCape, onQuestCompleted, answerCapeRequirement, canEquip, buyCape, sellCape, ownsCape,
   filterCapeMenu, answerCapeCondition, handleCapeAction, trimCape, untrimCape, teleport, removeInvalidCape,
-  canonicalQuestName, PURCHASED_ATTRIBUTE,
+  canonicalQuestName, getRequiredQuestNames, PURCHASED_ATTRIBUTE,
 };

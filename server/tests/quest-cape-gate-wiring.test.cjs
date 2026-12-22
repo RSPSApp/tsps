@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/quest-cape-gate-wiring.test.cjs
 // The every-quest check against the real cache and the real quest registry, with every plugin loaded,
-// and the capes it gates clicked through the item-action listener. quest-cape.test.cjs covers the
+// and the capes it gates clicked through the item-action listener. A main quest with no definition here
+// keeps the check at no, so the tests of a yes add stand-ins for those. quest-cape.test.cjs covers the
 // check against a made-up catalogue.
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -13,7 +14,7 @@ const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
 const { ItemActionPacketListener } = require('../dist/net/packet/impl/ItemActionPacketListener');
 const QuestRuntime = require('../plugins/quests/QuestRuntime');
-const { canonicalQuestName, countsTowardsCape } = require('../plugins/quests/QuestCape.QuestCape')._test;
+const { canonicalQuestName, countsTowardsCape, getRequiredQuestNames } = require('../plugins/quests/QuestCape.QuestCape')._test;
 const { NEEDS_QUESTS } = require('../plugins/achievements/diaries/CapeOptions.AchievementDiaries')._test;
 
 // Cache DB table `quest`: the name and type columns; type 1 is a miniquest.
@@ -22,6 +23,8 @@ const NAME_COLUMN = 1;
 const TYPE_COLUMN = 4;
 const MINIQUEST = 1;
 const EVERY_QUEST = /You have completed every quest/;
+const STAND_IN = 'stand-in:';
+const definedQuests = QuestRuntime.getRegisteredQuests;
 
 let core;
 const oldBots = process.env.DISABLE_PLAYER_BOTS;
@@ -32,6 +35,10 @@ before(async () => {
   PluginManager.loadFromDirectory(path.join(root, 'plugins'));
   core = PluginManager.getCoreApi();
   core.RegionManager.init();
+  // QuestRuntime answers only for its own quests, so a stand-in's completion is answered here.
+  PluginManager.createApi('QuestCapeGateWiringTest').onCustomEvent('quest:is-complete', (request) => {
+    if (String(request?.key).startsWith(STAND_IN)) request.complete = true;
+  });
   // A worn swap reaches the Warped sceptre's equipment:changed listener, which its startup sets up.
   for (const hook of PluginManager.serverStartupHooks) if (hook.pluginName === 'WarpedSceptre') hook.handler({});
 });
@@ -40,11 +47,23 @@ after(() => {
   else process.env.DISABLE_PLAYER_BOTS = oldBots;
 });
 
-const mainQuests = () => QuestRuntime.getRegisteredQuests().filter(countsTowardsCape);
-const miniquests = () => QuestRuntime.getRegisteredQuests().filter((quest) => !countsTowardsCape(quest));
+const mainQuests = () => definedQuests().filter(countsTowardsCape);
+const miniquests = () => definedQuests().filter((quest) => !countsTowardsCape(quest));
 const finish = (player, quest) => quest.setStage(player, quest.completionValue ?? 2);
 
-/** A player in Lumbridge with every main quest done and no miniquest, and the messages it is sent. */
+/** The cache's main quests with no definition here. */
+function missingQuests() {
+  const defined = new Set(definedQuests().map((quest) => canonicalQuestName(quest.name)));
+  return getRequiredQuestNames().filter((name) => !defined.has(canonicalQuestName(name)));
+}
+
+/** Registers a completed stand-in for each missing main quest except `without`, for one test. */
+function defineMissingQuests(t, without) {
+  const standIns = missingQuests().filter((name) => name !== without).map((name) => ({ key: STAND_IN + name, name }));
+  return t.mock.method(QuestRuntime, 'getRegisteredQuests', () => [...definedQuests(), ...standIns]);
+}
+
+/** A player in Lumbridge with every main quest defined here done and no miniquest, and the messages it is sent. */
 function questPlayer(t) {
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true,
     send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
@@ -83,7 +102,25 @@ test('every registered quest is a main quest or a miniquest in the cache', () =>
   assert.deepEqual(miniquests().map((quest) => quest.name).filter((name) => !miniquestNames.has(canonicalQuestName(name))), []);
 });
 
+test('a main quest with no definition here keeps the every-quest check at no', (t) => {
+  const { player } = questPlayer(t);
+  const missing = missingQuests();
+  assert.equal(canUse(player), missing.length === 0, `missing: ${missing.join(', ')}`);
+  for (const name of missing) {
+    const mocked = defineMissingQuests(t, name);
+    assert.equal(canUse(player), false, name);
+    mocked.mock.restore();
+  }
+  // The same for a quest that is built, so this still checks the rule once none is missing.
+  defineMissingQuests(t);
+  assert.equal(canUse(player), true);
+  const all = QuestRuntime.getRegisteredQuests();
+  t.mock.method(QuestRuntime, 'getRegisteredQuests', () => all.filter((quest) => quest.key !== 'cooks_assistant'));
+  assert.equal(canUse(player), false);
+});
+
 test('the every-quest check passes with every main quest done, and no miniquest', (t) => {
+  defineMissingQuests(t);
   const { player } = questPlayer(t);
   assert.ok(miniquests().length > 0);
   assert.ok(miniquests().every((quest) => !quest.isComplete(player)));
@@ -98,6 +135,7 @@ test('the every-quest check passes with every main quest done, and no miniquest'
 });
 
 test('the last main quest announces the cape once, and a later miniquest does not', (t) => {
+  defineMissingQuests(t);
   const { player, messages } = questPlayer(t);
   const announced = () => messages.filter((message) => EVERY_QUEST.test(message)).length;
   const last = mainQuests().find((quest) => quest.key === 'cooks_assistant');
@@ -111,6 +149,7 @@ test('the last main quest announces the cape once, and a later miniquest does no
 });
 
 test('Trim swaps the Achievement diary cape, carried and worn, once every quest is done', (t) => {
+  defineMissingQuests(t);
   const { player, messages } = questPlayer(t);
   // A hook that throws is caught and logged; none may throw for these clicks.
   const errors = [];

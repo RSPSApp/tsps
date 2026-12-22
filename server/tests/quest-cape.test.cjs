@@ -63,46 +63,36 @@ function playerWithInventory(coins = 99000, freeSlots = 1) {
   };
 }
 
-test('cape eligibility needs every main quest the server has', (t) => {
-  t.after(() => { answers.unfinished = null; });
+test('cape eligibility fails closed for a missing quest and asks whether every diary is complete for trim', () => {
   assert.equal(allQuestsComplete({}), true);
-  for (const { key } of registered) {
+  const removed = registered.pop();
+  assert.equal(allQuestsComplete({}), false);
+  registered.push(removed);
+  registered.push({ key: 'duplicate', name: 'The Ascent of Arceuus' });
+  assert.equal(allQuestsComplete({}), false);
+  registered.pop();
+  assert.equal(allDiariesComplete({}), true);
+  answers.diaries = false;
+  assert.equal(allDiariesComplete({}), false);
+  answers.diaries = true;
+});
+
+test('cape eligibility needs every main quest complete, and no miniquest', (t) => {
+  t.after(() => { answers.unfinished = null; registered.pop(); });
+  registered.push({ key: 'bear_your_soul', name: 'Bear Your Soul' });
+  answers.unfinished = 'bear_your_soul';
+  assert.equal(allQuestsComplete({}), true);
+  for (const { key } of registered.slice(0, -1)) {
     answers.unfinished = key;
     assert.equal(allQuestsComplete({}), false, key);
   }
 });
 
-test('a miniquest does not count towards the cape', (t) => {
-  t.after(() => { answers.unfinished = null; registered.pop(); });
-  registered.push({ key: 'bear_your_soul', name: 'Bear Your Soul' });
-  answers.unfinished = 'bear_your_soul';
-  assert.equal(allQuestsComplete({}), true);
-});
-
-test('a cache quest counts only once the server has it', (t) => {
+test('a miniquest does not stand in for a missing main quest', (t) => {
   const removed = registered.pop();
-  t.after(() => { answers.unfinished = null; });
-  assert.equal(allQuestsComplete({}), true);
-  registered.push(removed);
-  answers.unfinished = removed.key;
+  t.after(() => { registered.pop(); registered.push(removed); });
+  registered.push({ key: 'bear_your_soul', name: 'Bear Your Soul' });
   assert.equal(allQuestsComplete({}), false);
-});
-
-test('cape eligibility fails closed for a duplicate quest and without any quest', () => {
-  registered.push({ key: 'duplicate', name: 'The Ascent of Arceuus' });
-  assert.equal(allQuestsComplete({}), false);
-  registered.pop();
-  const removed = registered.splice(0);
-  assert.equal(allQuestsComplete({}), false);
-  registered.push(...removed);
-  assert.equal(allQuestsComplete({}), true);
-});
-
-test('trim asks whether every diary is complete', () => {
-  assert.equal(allDiariesComplete({}), true);
-  answers.diaries = false;
-  assert.equal(allDiariesComplete({}), false);
-  answers.diaries = true;
 });
 
 test('only the last main quest announces the cape', (t) => {
@@ -120,7 +110,7 @@ test('only the last main quest announces the cape', (t) => {
   assert.equal(messages.length, 1, 'a miniquest finished later says nothing');
 });
 
-test('cape purchase requires every quest and accepts the freed coin slot', () => {
+test('cape purchase requires the complete cache catalogue and accepts the freed coin slot', () => {
   const player = playerWithInventory();
   buyCape(player);
   assert.deepEqual(player.items, [[api.core.ItemIdentifiers.QUEST_POINT_CAPE, 1], [api.core.ItemIdentifiers.QUEST_POINT_HOOD, 1]]);
@@ -129,14 +119,14 @@ test('cape purchase requires every quest and accepts the freed coin slot', () =>
 });
 
 
-test('cape purchase refuses an unfinished quest without taking coins', (t) => {
-  t.after(() => { answers.unfinished = null; });
-  answers.unfinished = 'recipe_for_disaster';
+test('cape purchase refuses an incomplete catalogue without taking coins', () => {
+  const removed = registered.pop();
   const player = playerWithInventory();
   buyCape(player);
   assert.deepEqual(player.items, []);
   assert.equal(player.inventory.getAmount(), 99000);
   assert.match(player.messages[0], /complete every quest/);
+  registered.push(removed);
 });
 
 function menuPlayer({ cape = false, purchased = false } = {}) {
@@ -381,11 +371,11 @@ test('cape use query is the shared fail-closed eligibility gate', () => {
   const request = { player: {} };
   answerCapeRequirement(request);
   assert.equal(request.canUse, true);
-  answers.unfinished = 'recipe_for_disaster';
-  const unfinished = { player: {} };
-  answerCapeRequirement(unfinished);
-  assert.equal(unfinished.canUse, false);
-  answers.unfinished = null;
+  const removed = registered.pop();
+  const missingQuest = { player: {} };
+  answerCapeRequirement(missingQuest);
+  assert.equal(missingQuest.canUse, false);
+  registered.push(removed);
 });
 
 

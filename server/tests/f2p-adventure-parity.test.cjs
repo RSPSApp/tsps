@@ -173,6 +173,51 @@ test('Lady Lumbridge repairs play one wood sound per plank and show the recorded
     lines.map(line => line.replace('<br>', ' ')));
 });
 
+test('Lady Lumbridge departure uses the recorded Captain Ned prompt and affirmative reply', () => {
+  // Normal rev 243 ad3d17b3, ticks 20004–20012. NPC 818 transforms to 5864 on the ship.
+  const greeting = "Ah, it's good to be on board a ship again! No matter<br>" +
+    "how long I live on land, a ship will always seem better.<br>Are you ready to depart?";
+  for (const npcId of [818, N.CAPTAIN_NED_2]) {
+    const h = harness('DragonSlayer'), p = player();
+    h.quest.setStage(p, 8);
+    p.moveTo(new core.Location(3048, 3209, 1));
+    h.talk(p, npcId);
+    const prompt = p.text;
+    continueToMenu(h, p);
+    h.choose(p, "Yes, let's go!");
+    assert.deepEqual({
+      prompt, reply: p.text,
+      heads: p.log.filter(([op]) => op === 'sendNpcHeadOnInterface'),
+      expressions: p.log.filter(([op]) => op === 'sendInterfaceAnimation'),
+      history: p.log.filter(([op, type]) => op === 'sendTypedMessage' && type === core.ChatType.DIALOGUE).map(row => row[2]),
+    }, {
+      prompt: greeting, reply: "Yes, let's go!",
+      heads: [['sendNpcHeadOnInterface', 818, (231 << 16) | 2]],
+      expressions: [['sendInterfaceAnimation', (231 << 16) | 2, 569], ['sendInterfaceAnimation', (217 << 16) | 2, 567]],
+      history: ['Captain Ned|' + greeting.replaceAll('<br>', ' '), "Parity|Yes, let's go!"],
+    });
+    assert.equal(p.getArea(), null);
+    p.manager.advance();
+    h.tick(20);
+    assert.ok(p.getArea() instanceof core.TemplatedInstanceArea);
+  }
+});
+
+test('Declining Captain Ned’s departure offer keeps the player aboard without starting the voyage', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 8);
+  p.moveTo(new core.Location(3048, 3209, 1));
+  h.talk(p, 818);
+  continueToMenu(h, p);
+  h.choose(p, "No, I'm not quite ready yet.");
+  assert.equal(p.text, "No, I'm not quite ready yet.");
+  p.manager.advance();
+  assert.match(p.text, /I'll wait here/);
+  h.tick(20);
+  assert.equal(p.getArea(), null);
+  assert.equal(h.quest.getStage(p), 8);
+});
+
 test('Dragon Slayer sails through the private fire and crash sequence, then collects the head before returning to Oziach', () => {
   const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,8);p.moveTo(new core.Location(3048,3207,1));
   const faces=[];p.setPositionToFace=at=>faces.push([at.getX(),at.getY()]);

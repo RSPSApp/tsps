@@ -252,13 +252,14 @@ const LEAGUE_TYPE_CONFIG = "league:type";
  * `league:area-at` { x, y, player | league | base } -> area (id or null when open), name. The
  * world's league when none is given; `base: true` asks for the areas as the cache's region table
  * and the data place them, with no league's overrides (a death broadcast's "in Misthalin" on any
- * world).
+ * world); `orBase: true` asks for that only when the league has no areas of its own (a Shattered
+ * Relics task's "in the Fremennik Province").
  */
 function answerAreaAt(query) {
   if (!query) return;
   let type = query.player ? Common.leagueOf(query.player) : Number(query.league ?? Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0));
   if (!Common.league(type)) type = null;
-  if (query.base === true) query.area = Regions.areaAt(null, query.x | 0, query.y | 0);
+  if (query.base === true || (query.orBase === true && type === null)) query.area = Regions.areaAt(null, query.x | 0, query.y | 0);
   else query.area = type === null ? null : Regions.areaAt(type, query.x | 0, query.y | 0);
   query.name = query.area === null ? null : Common.area(query.area).name;
   // The area's key (its data name, e.g. "kourend"): what a rule that names areas compares against.

@@ -150,14 +150,37 @@ function every(session) {
   })());
 }
 
+/** `tile` is one of the template's ([x, y]), or a location in this copy. */
 function spawn(session, npcId, tile, face) {
-  const at = session.area.at(tile);
+  const at = Array.isArray(tile) ? session.area.at(tile) : tile;
   const npc = Common.api.spawnNpc({ id: npcId, x: at.getX(), y: at.getY(), z: 0, wanderRadius: 0, owner: session.player, ownerOnly: true, face });
   if (!npc) return null;
   npc.__skipDefaultRespawn = true;
   session.area.add(npc);
   session.npcs.add(npc);
   return npc;
+}
+
+function despawn(session, npc) {
+  if (!npc || !session.npcs.delete(npc)) return;
+  session.area.remove(npc);
+  Common.core.World.getRemoveNPCQueue().push(npc);
+}
+
+/** Beside and not under: how close a sparring partner wants the player before they begin. */
+function beside(player, npc) {
+  if (!npc?.isRegistered()) return false;
+  const at = player.getLocation();
+  const to = npc.getLocation();
+  return Math.max(Math.abs(at.getX() - to.getX()), Math.abs(at.getY() - to.getY())) === 1;
+}
+
+/** Wiki: "This is a safe PvP activity." Nobody dies in a challenge; it sees `fallen` on its next tick and starts over. */
+function neverDie(event) {
+  const session = sessionOf(event.player);
+  if (!session) return;
+  event.preventDeath = true;
+  session.fallen = true;
 }
 
 /** What a fight leaves on a player, cleared before their own hitpoints come back: a reset keeps the hits still queued. */
@@ -174,14 +197,14 @@ function clearCombat(player) {
 
 /**
  * What came into the emptied inventory from outside (the Grand Exchange's collection box opens anywhere): it is the
- * player's own, so it leaves with them. Prayer Protection hands out nothing; a challenge that does has to leave its out.
+ * player's own, so it leaves with them. What the challenge itself hands out (`session.handsOut`, item ids) does not.
  */
-function gainedItems(player) {
+function gainedItems(player, handsOut) {
   // Guide prices takes items out of the inventory while it is open; a logout keeps what no longer fits beside it.
   const inWindows = [];
   Common.api.emitCustomEvent("persistence:window-items", { player, items: inWindows });
   return [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...inWindows, ...besideInventory(player)]
-    .filter((item) => item?.getId() > 0 && item.getAmount() > 0)
+    .filter((item) => item?.getId() > 0 && item.getAmount() > 0 && !handsOut?.has(item.getId()))
     .map((item) => item.clone());
 }
 
@@ -201,7 +224,7 @@ function finish(player) {
   PrayerHandler.deactivatePrayers(player);
   clearCombat(player);
   closeWindows(player);
-  const gained = gainedItems(player);
+  const gained = gainedItems(player, session.handsOut);
   stash.restore(player);
   handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
@@ -233,7 +256,8 @@ function snapshot({ player, save }) {
 function attachSession(api) {
   api.onCustomEvent("persistence:snapshot", snapshot);
   api.onCanGainExperience(noExperience);
+  api.onPlayerBeforeDeath(neverDie);
   api.onNpcInteraction("Pete Kayer", { "Quick-exit": leaveChallenge });
 }
 
-module.exports = { attachSession, besidePete, start, end, spawn, sessionOf, stashed: stash.stashed };
+module.exports = { attachSession, besidePete, start, end, spawn, despawn, beside, sessionOf, stashed: stash.stashed };

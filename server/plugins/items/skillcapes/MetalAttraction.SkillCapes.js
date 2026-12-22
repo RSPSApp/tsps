@@ -8,7 +8,8 @@
  * The timer is the one rsprox recording 3139 shows (rev 232, a max cape): it goes off every 350
  * ticks from putting the cape on (10349; finds at 10699, 11749, 12449 and 12799), a turn without
  * the three tiles is skipped, and neither Commune nor taking the cape off for a while (10360-10467)
- * moves it.
+ * moves it. A turn waits for an open window to close, and the next one is counted from there
+ * (recording 3329, a max cape: due at 2203 with the bank open, found at 2209 as it closes).
  *
  * - Capes: steel, or mithril once Vorkath's head has been used on the cape, into the inventory.
  * - Devices: iron for the attractor, steel for the accumulator, mithril for the assembler, worn
@@ -20,6 +21,10 @@ const Capes = require("./Common.SkillCapes");
 /** The table each Ava's device draws from (Wiki: each device's page). */
 const DEVICE_TABLES = { attractor: "iron", accumulator: "steel", assembler: "mithril" };
 const BURP = "Ava's contraption makes an odd burping sound.";
+/** `anma_magnet`: a device's find going into the inventory or onto the ground (rsprox 243/923070 and eight more). */
+const MAGNET_SOUND = 3282;
+/** How long a find lies on the ground, where only its finder ever sees it (243/923070 t11275, 243/970676 t3680). */
+const GROUND_TICKS = 200;
 
 let tables;
 
@@ -72,10 +77,15 @@ function gatherer(player) {
   };
 }
 
+/** Whether a turn that has come up must wait, as the game's other timers do: a window is open or the player is delayed. */
+function mustWait(player) {
+  return player.hasBlockingInterface?.() === true || player.isDelayed?.() === true;
+}
+
 function process({ player }) {
   if (!player) return;
   let timer = timers.get(player);
-  if (timer && ++timer.ticks < Capes.DATA.metalAttraction.intervalTicks) return;
+  if (timer && (++timer.ticks < Capes.DATA.metalAttraction.intervalTicks || mustWait(player))) return;
   if (!timer && Capes.capeSlotId(player) <= 0) return;
   const source = gatherer(player);
   if (!source) {
@@ -109,12 +119,23 @@ function carryOrDrop(player, item) {
   const inventory = player.getInventory();
   if (inventory.getAddableAmount(item) >= 1) {
     inventory.forceAdd(player, item);
-    return;
+  } else {
+    const drop = { player, refused: false };
+    Capes.api.emitCustomEvent("avas-device:drop", drop);
+    if (drop.refused) {
+      player.sendMessage(BURP);
+      return;
+    }
+    leaveOnGround(player, item);
   }
-  const drop = { player, refused: false };
-  Capes.api.emitCustomEvent("avas-device:drop", drop);
-  if (drop.refused) player.sendMessage(BURP);
-  else Capes.core.ItemOnGroundManager.registers(player, item);
+  player.getPacketSender().sendSoundEffect(MAGNET_SOUND, 1, 0, 255);
+}
+
+/** An instance with its own floor lifetime keeps it, as for a monster's drop. */
+function leaveOnGround(player, item) {
+  const area = player.getPrivateArea();
+  Capes.core.ItemOnGroundManager.registerLocation(player, item, player.getLocation().clone(), area,
+    { goesGlobal: false, despawnDelay: area?.groundItemDespawnDelay?.() ?? GROUND_TICKS });
 }
 
 /**

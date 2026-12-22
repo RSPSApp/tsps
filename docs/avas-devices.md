@@ -53,12 +53,28 @@ all of them (`server/plugins/items/skillcapes/MetalAttraction.SkillCapes.js`); i
   Commune, doesn't move them. [RSProx recording 3139](https://rsprox.net/download/3139) (revision
   232, members world 367) shows this for a max cape put on at tick 10349: mithril arrows at 10699,
   11749, 12449 and 12799, nothing at 11049, 11399, 12099 and 13149, where the player had not moved,
-  and the same turns after the cape was off (10360-10467) and Commune was off (until 10464).
+  and the same turns after the cape was off (10360-10467) and Commune was off (until 10464). An
+  accumulator's first find comes exactly 350 ticks after it is put on too (243/923546 t30704 to
+  t31054, 243/923874 t19405 to t19755, 243/970676 t2630 to t2980).
+- **Open windows.** A turn that comes up with a window or a conversation open waits for it to close,
+  and the next one is counted from there. An accumulator's find at 243/923070 t14447, 372 ticks after
+  the one before, comes as the bank closes, and the next at t14797; 243/970020 has a conversation, due
+  at t1974, found at t2051, the next at t2401. In [RSProx recording 3329](https://rsprox.net/download/3329)
+  (revision 235) a max cape put on at t1503 finds at t1853, then at t2209 instead of t2203: the bank
+  was open from t2197 to t2209. A delayed player's turn waits as well, as for poison (osrs-docs, Timers).
 - **Where it goes** (Wiki, Ava's accumulator): worn if its slot is empty or holds the same stack and
-  the player's base levels allow it, else into the inventory, else onto the ground. Rules that refuse
+  the player's base levels allow it, else into the inventory, else onto the ground. All three are
+  recorded for the accumulator (nine recordings of revisions 242 and 243, with 76 finds in the
+  inventory or on the ground; 241/911521 t5803 into the empty ammunition slot). Rules that refuse
   an equip refuse the find too, which then goes into the inventory; they are asked with `unprompted`,
   so that they don't message or punish a player who clicked nothing (`onCanEquip`). The capes put
   theirs in the inventory only (Wiki, Ranging cape), and a turn with a full one passes.
+- **On the ground** only its finder ever sees it, for 200 ticks: `despawn=200, ownership=self,
+  neverturnpublic=true` (243/923070 t11275, 243/970676 t3680, 243/970379 t7945). An item the same
+  player drops by hand can turn public (242/900232 t1767). An instance with its own floor lifetime
+  keeps that one, which is ours.
+- **Sound.** A device's find that goes into the inventory or onto the ground plays `anma_magnet`
+  (3282) on its tick, as all 76 do. The one recorded going into the ammunition slot has none.
 - **Burp** (Wiki, Ava's device, "Burping undead fowl"). With only the ground left, the chicken
   swallows the item in the places the Wiki lists as not allowing drops: "Ava's contraption makes an
   odd burping sound." They are a house in building mode or on a seat, the sea floor off Fossil
@@ -67,7 +83,9 @@ all of them (`server/plugins/items/skillcapes/MetalAttraction.SkillCapes.js`); i
   player drops by hand here.
 - **Commune**, on the worn device or a carried one, stops and starts it. The setting is the
   player's, shared with the Ranging and max capes (`skillcapes:accumulator-junk-off`). Its lines are
-  the max cape's in recording 3139, ticks 9845-9848 (start) and 10078-10081 (stop).
+  the max cape's in recording 3139, ticks 9845-9848 (start) and 10078-10081 (stop); a worn
+  accumulator has the same two boxes, and the same first line after each answer (241/911521 t5839,
+  t5844 and t18135, 241/911558 t1611-1626).
 - **Interference.** A device finds nothing while a torso from the table above is worn. Each device's
   page says the device doesn't work with one; the Ava's device page names only the ammunition. The
   Ranging and max capes still gather in one, though the Ranging cape's page says it is affected too.
@@ -75,10 +93,12 @@ all of them (`server/plugins/items/skillcapes/MetalAttraction.SkillCapes.js`); i
 
 Not confirmed by a recording:
 
-- No recording shows a device or a Ranging cape finding an item. The timer is the max cape's; the
-  tables, the order of worn, inventory and ground, the burp and the interference are the Wiki's.
-- No recording or transcript has Commune on a device or a Ranging cape: the Wiki says only that they
-  have the option and what it does, so all four of its lines on them are the max cape's.
+- No recording shows an attractor, an assembler or a Ranging cape finding an item, or Commune on one.
+  They follow the accumulator and the max cape.
+- The rarer items of the tables, the burp and the interference are the Wiki's. That the burp has no
+  magnet sound is ours.
+- Recordings named `<revision>/<number>` were read by the reviewer of
+  <https://github.com/RSPSApp/tsps/pull/9254>, not by its author; 3139 and 3329 are public.
 - A turn with none of them worn ends the timer, and so do logging in and out: ours. So is that a
   cape's turn with a full inventory passes instead of waiting for room.
 - That one Commune setting covers the devices and the capes is ours: the items hold no state of

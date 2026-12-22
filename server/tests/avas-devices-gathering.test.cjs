@@ -15,6 +15,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
 const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
 const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
 const MetalAttraction = require("../plugins/items/skillcapes/MetalAttraction.SkillCapes");
 const CoxRaid = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
@@ -24,6 +25,8 @@ const HOME = [3222, 3218];
 const TURN = 350;
 /** The worn tab (387): the cape slot. Its first option is Remove, its second the device's Commune. */
 const WORN_CAPE = { groupId: 387, childId: 16 };
+/** `anma_magnet`, the sound of a find. */
+const MAGNET = 3282;
 const YES = 1;
 const NO = 2;
 
@@ -79,7 +82,13 @@ function actor(t, { cape = null, ranged = 99, defence = 99 } = {}) {
   }
   const shown = [];
   const messages = [];
+  const sounds = [];
   const sender = p.getPacketSender();
+  const sendSoundEffect = sender.sendSoundEffect.bind(sender);
+  t.mock.method(sender, "sendSoundEffect", (id, ...rest) => {
+    sounds.push(id);
+    return sendSoundEffect(id, ...rest);
+  });
   const sendMessage = p.sendMessage.bind(p);
   t.mock.method(p, "sendMessage", (message) => {
     messages.push(message);
@@ -98,7 +107,7 @@ function actor(t, { cape = null, ranged = 99, defence = 99 } = {}) {
     p.setRegistered(false);
     core.TaskManager.cancelTasks(p.getIndex());
   });
-  return { p, c, inv: p.getInventory(), worn: p.getEquipment(), shown, messages };
+  return { p, c, inv: p.getInventory(), worn: p.getEquipment(), shown, messages, sounds };
 }
 
 function ticks(f, count) {
@@ -128,7 +137,9 @@ function rolling(t, table, name) {
 
 const slot = (f, name) => f.worn.forSlot(core.Equipment[name]);
 const carried = (f) => f.inv.getItems().filter((item) => item.getId() > 0).map((item) => [item.getId(), item.getAmount()]);
-const onFloor = (f, id) => ItemOnGroundManager.getGroundItem(f.p.getUsername(), id, f.p.getLocation(), f.p.getPrivateArea?.())?.getItem().getAmount() ?? 0;
+const floorStack = (f, id) => ItemOnGroundManager.getGroundItem(f.p.getUsername(), id, f.p.getLocation(), f.p.getPrivateArea?.());
+const magnets = (f) => f.sounds.filter((id) => id === MAGNET).length;
+const onFloor = (f, id) => floorStack(f, id)?.getItem().getAmount() ?? 0;
 
 test("each device's table is its Wiki page's, out of 2,000", () => {
   const { roll, resolve } = MetalAttraction._test;
@@ -347,6 +358,60 @@ test("a find goes on if it can be worn, else into the pack, else onto the ground
   });
 });
 
+test("a find on the ground stays its finder's, for 200 ticks", (t) => {
+  const f = nowhereButTheGround(t);
+  ticks(f, 1);
+  find(f);
+  const stack = floorStack(f, obj("iron_arrow"));
+  assert.equal(stack.getItem().getAmount(), 1);
+  const age = (count) => { for (let i = 0; i < count; i++) stack.process(); };
+  const passerBy = actor(t).p;
+  passerBy.setLocation(f.p.getLocation().clone());
+  age(199 - stack.getTick());
+  assert.equal(ItemOnGroundManager.canSee(f.p, stack), true);
+  assert.equal(ItemOnGroundManager.canSee(passerBy, stack), false, "never shown to anyone else");
+  assert.equal(stack.isPendingRemoval(), false);
+  age(1);
+  assert.equal(stack.isPendingRemoval(), true);
+
+  // Control: what the same player drops by hand does turn public.
+  const dropped = ItemOnGroundManager.registers(f.p, new core.Item(obj("iron_arrow"), 1));
+  assert.notEqual(dropped, stack);
+  for (let i = dropped.getTick(); i < 100; i++) dropped.process();
+  assert.equal(ItemOnGroundManager.canSee(passerBy, dropped), true);
+  ItemOnGroundManager.deregister(dropped);
+});
+
+test("a find on the ground keeps an instance's own floor lifetime", (t) => {
+  const f = nowhereButTheGround(t);
+  const instance = new (class extends PrivateArea { groundItemDespawnDelay() { return 3000; } })([]);
+  f.p.setArea(instance);
+  t.after(() => f.p.setArea(null));
+  ticks(f, 1);
+  find(f);
+  assert.equal(floorStack(f, obj("iron_arrow")).getDespawnDelay(), 3000);
+});
+
+test("a device's find plays the magnet's sound in the pack and on the ground, not when it is worn", (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, { cape: I.AVAS_ACCUMULATOR });
+  ticks(f, 1);
+  find(f);
+  assert.equal(slot(f, "AMMUNITION_SLOT").getAmount(), 1);
+  assert.equal(magnets(f), 0, "worn");
+
+  f.worn.setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(obj("rune_arrow"), 40));
+  find(f);
+  assert.deepEqual(carried(f), [[obj("steel_arrow"), 1]]);
+  assert.equal(magnets(f), 1, "carried");
+
+  f.inv.setItem(0, new core.Item(-1, 0));
+  while (f.inv.getFreeSlots() > 0) f.inv.add(new core.Item(I.RAKE, 1), false);
+  find(f);
+  assert.equal(onFloor(f, obj("steel_arrow")), 1);
+  assert.equal(magnets(f), 2, "on the ground");
+});
+
 /** A full pack, other ammunition worn, and the device's next item an iron arrow: only the ground is left. */
 function nowhereButTheGround(t) {
   rolling(t, "iron", "iron_arrow");
@@ -375,6 +440,7 @@ function burpsAt(f, place, what) {
   assert.deepEqual(f.messages, [BURP], what);
   assert.equal(onFloor(f, obj("iron_arrow")), 0, `${what}: nothing on the ground`);
   assert.equal(f.inv.getAmount(obj("iron_arrow")), 0, `${what}: nothing in the pack`);
+  assert.equal(magnets(f), 0, `${what}: no magnet either`);
 }
 
 test("the device burps instead in the places the Wiki lists", async (t) => {
@@ -568,6 +634,79 @@ test("a turn on a dying player finds nothing", (t) => {
   hitpoints.mock.restore();
   ticks(f, TURN);
   assert.equal(slot(f, "AMMUNITION_SLOT").getAmount(), 1, "control: the next turn finds");
+});
+
+const closeWindow = (f) => send(f, { type: "interface_close" });
+
+test("a turn waits for an open window to close, and the next is counted from there: rsprox 243/923070, t14447", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, { cape: I.AVAS_ACCUMULATOR });
+  const arrows = () => Math.max(0, slot(f, "AMMUNITION_SLOT").getAmount());
+  ticks(f, 1);
+  find(f);
+  assert.equal(arrows(), 1);
+
+  walk(f, 3);
+  ticks(f, 340);
+  f.p.getBank(0).open();
+  assert.equal(f.p.hasBlockingInterface(), true, "the bank is open");
+  ticks(f, 31);
+  assert.equal(arrows(), 1, "nothing while it is");
+  await closeWindow(f);
+  ticks(f, 1);
+  assert.equal(arrows(), 2, "found as it closes, 372 ticks after the last");
+
+  walk(f, 3);
+  ticks(f, TURN - 1);
+  assert.equal(arrows(), 2);
+  ticks(f, 1);
+  assert.equal(arrows(), 3, "350 ticks after that");
+
+  f.p.getBank(0).open();
+  walk(f, 3);
+  ticks(f, 100);
+  await closeWindow(f);
+  ticks(f, TURN - 101);
+  assert.equal(arrows(), 3);
+  ticks(f, 1);
+  assert.equal(arrows(), 4, "a window closed before the turn doesn't move it");
+});
+
+test("a turn waits for a conversation, and for a delayed player", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, { cape: I.AVAS_ACCUMULATOR });
+  const arrows = () => Math.max(0, slot(f, "AMMUNITION_SLOT").getAmount());
+  ticks(f, 1);
+  walk(f, 3);
+  ticks(f, TURN - 1);
+  await communeWorn(f);
+  assert.equal(f.p.getDialogueManager().isActive(), true, "the chicken is speaking");
+  ticks(f, 50);
+  assert.equal(arrows(), 0);
+  await closeWindow(f);
+  ticks(f, 1);
+  assert.equal(arrows(), 1, "found as the conversation ends");
+
+  walk(f, 3);
+  ticks(f, TURN - 1);
+  f.p.delayFor(1);
+  ticks(f, 1);
+  assert.equal(arrows(), 1, "not while delayed");
+  f.p.endDelay();
+  ticks(f, 1);
+  assert.equal(arrows(), 2);
+});
+
+test("a max cape's turn waits for the bank to close: rsprox 3329, ticks 1503-2209", async (t) => {
+  t.mock.method(Math, "random", () => 0);
+  const f = actor(t, { cape: obj("skillcape_max_worn") });
+  for (let tick = 1503; tick <= 2209; tick++) {
+    if (tick === 1853 || tick === 2203) walk(f, 3);
+    if (tick === 2197) f.p.getBank(0).open();
+    if (tick === 2209) await closeWindow(f);
+    ticks(f, 1);
+    assert.equal(f.inv.getAmount(obj("steel_arrow")), tick < 1853 ? 0 : tick < 2209 ? 1 : 2, `tick ${tick}`);
+  }
 });
 
 // --- Commune -------------------------------------------------------------------------------

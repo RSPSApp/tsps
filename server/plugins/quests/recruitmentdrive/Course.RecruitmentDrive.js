@@ -243,6 +243,7 @@ module.exports = function createCourse(api, hooks) {
   }
 
   function clearItems(player) {
+    api.emitCustomEvent("price-checker:close", { player });
     player.getInventory().resetItems().refreshItems();
     const equipment = player.getEquipment();
     if (equipment.getValidItems().length > 0) {

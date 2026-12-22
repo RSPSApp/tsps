@@ -186,9 +186,18 @@ function exchangeEntry(event) {
   if (stashed(event.player)) event.allow = false;
 }
 
+/** Shops stay shut while the player's things are held, as the Grand Exchange does. */
+function shopsHeld(event) {
+  if (!stashed(event.player)) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
+}
+
 function attachStash(api) {
   api.persistAttribute(Common.ATTRIBUTES.stash, null);
   api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
+  api.onCanShop(shopsHeld);
+  api.onCustomEvent("custom-shops:can-open", shopsHeld);
   api.onPlayerLogin(login);
 }
 

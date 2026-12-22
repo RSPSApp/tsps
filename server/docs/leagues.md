@@ -1664,6 +1664,12 @@ The Echo home teleport scroll (Raging Echoes reward) unlocks its home teleport a
 entry 8 (`combat/HomeTeleports.plugin.js`, varbit 17584; ids from the cache, not captured). The
 Demonic Pacts Impish ritual scroll does the same for entry 10 (varbit 13332).
 
+In Raging Echoes and Demonic Pacts a unique in the Theatre of Blood's Hard Mode, or in a Tombs of
+Amascut raid at level 500 or more, gives every raider a unique of their own (`teamUniques`, event
+`raid:team-uniques`; [Wiki](https://oldschool.runescape.wiki/w/Raging_Echoes_League#Changes_from_Trailblazer_Reloaded_League);
+rsprox 227/01852 ticks 9421-9439: five raiders, five uniques). In the Tombs a teammate's is in
+their own chest and only the finder's is in the sarcophagus (rsprox 227/01759 ticks 2695-2737).
+
 The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
 (`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
 the uncharged scythe's Charge asks how many charges to apply
@@ -2277,6 +2283,8 @@ oven tile, so the same object ID elsewhere does not award credit. Opening the me
 piece do not count.
 
 `server/tests/league-trigger-harness.test.cjs` is a reusable harness over the Demonic Pacts, Trailblazer 2020, Trailblazer Reloaded and Raging Echoes catalogs (with the overlay's triggers): for every plain `produce`, `burn`, `prayer`, `kill`, `equip`, `eat`, `drink`, `cast`, `experience`, `enter`, `collection-log` and level task (`level`, `any-level`, `base-level`, `total-level`, `combat-level`; an `area` or `place` condition is met by standing there) it drives every name the trigger lists on a fresh character (one short of the count where a count applies, then the last) and fails by `id[index]` any that does not complete. Equip is the real wear click; equip items it does not complete are listed in `NEEDS_FALLBACK` (`task id:item name`, other leagues prefixed `type/`) and get the worn item put in the weapon slot instead: an unlisted item fails, as does a listed one that no longer needs it. Credited kills (`combat-achievements:kill`) are driven too; collection-log tasks climb one login's log per category (lowest count first, one slot short, then the slot that does it, counting linked slots through `collection-log:slots`); level tasks are driven one level short first; each kind reuses one login. Add a kind as a `DRIVERS` entry. Eat and drink go through the real inventory click; the items whose click does not complete their task (Kovac's grog, the Poison chalice: content gaps) are pinned in `CLICK_GAPS`, and tasks of a driven kind it cannot drive (the cast spellbook swap, "Gain 35 Unique Items From Beginner Clues") in `UNDRIVABLE`, so an unlisted one fails. Quests (the real quest's `complete`, or the `league:login` sweep when an area unlock already finished it), diaries (all tasks of the tier but the last silently, then the last through `diary:task`) and plain deeds (the trigger's own event with its item, `where`, `atLeast`/`atMost` and `sum` fields, a spoken line with its `step`, then `event.after`) are driven; a static check per league finds every deed event name in some plugin or core source outside `leaguetasks/`. Not driven: wearing, near, outside, source and event-field conditions, `level` and `notWhere` deeds, and the other event kinds.
+
+`server/tests/league-kill-spawns.test.cjs` takes every kill task with an `area` or a `place` (Leagues II, IV, V and VI) to the NPCs `npc-spawns.json` really puts there: an accepted name that spawns only outside, or a task none of whose names stands inside, fails, and a plain `kill` is driven at the spawn (outside, one short, then the last). Bosses and minigame monsters their plugin spawns have their tile in `PLUGIN_SPAWNED`.
 
 `server/tests/league-2020-trigger-groups.test.cjs` drives the Trailblazer 2020 groups the plain kinds do not: `equip-all`, `equip-any-set` and `equip-each` (every worn piece through the real Wear click, quests done), `hunt` (`hunter:success`) and `agility-laps` (`agility:lap`). It found three tasks the catalog derived as `equip-all` over one slot (the four Dagannoth King rings, the primordial, pegasian and eternal boots, the three draconic shields), which could never complete; the overlay makes them `equip-each` (and the Dagannoth King rings in Raging Echoes and Demonic Pacts, the rings and draconic shields in Trailblazer Reloaded, which the groups test also drives).
 
@@ -3131,7 +3139,9 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   Karamja", "on Karamja", "within Morytania", "in the Fremennik Province", "in Varlamore
   underground") gets `area`, the areas plugin's id (`league-areas.json`; the task list's own enum
   numbers Kourend 10, the map 20), and counts only kills whose tile `league:area-at` puts there
-  (the death's tile, or the player's for a credited kill).
+  (the death's tile, or the player's for a credited kill). A task whose NPC has another name where it stands takes that
+  name in the overlay ("Defeat a Bloodveld in Tirannwn" is the Mutated Bloodveld, a troll the Mountain and Ice trolls),
+  or its id where two share one name (the tortoise with riders, 6076).
 - **Conditional kills** (`kill { ...condition }`, read off the killing blow): the runtime records
   the last hit each player lands on an NPC (`onCombatHitResolved`) and reads it at the NPC's death,
   so a task can require the final blow from a named weapon or weapon type (`weapons`, "with a

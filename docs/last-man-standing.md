@@ -59,6 +59,7 @@ and leaving it through the barrier gives them back, as does the end of their gam
 waiting area is refused with "Please use the door if you need to leave." (captured); anyone who
 leaves some other way (a staff teleport) gets them back on their next login. Bots wait the same way,
 standing still with no brain until their game starts (the PvP brain would wander to the Wilderness and re-gear an empty bot).
+Shops (`::shops` and any other) stay shut while the things are held, as the Grand Exchange does.
 
 ## Load-outs
 

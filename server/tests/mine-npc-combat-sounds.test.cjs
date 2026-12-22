@@ -478,3 +478,20 @@ test('the maze key zombie needs each recorded sound on its own event even in a s
   assert.deepEqual(partial.npcs[3980], { hit: [[3765, 0]] });
   assert.equal(partial.npcs[3981], undefined);
 });
+
+test('rows read off single recordings are in the committed table, and fill only what a run leaves out (#4745)', () => {
+  const { rows } = require('../scripts/npc-recorded-sounds.json');
+  const { npcs } = require('../data/definitions/npc-combat-sounds.json');
+  const run = mine(fight());
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(new Set(rows.map((row) => `${row.npc}|${row.kind}|${row.sound}`)).size, rows.length, 'no row twice');
+  for (const { npc, kind, sound, delay, ticks, at } of rows) {
+    const name = `${npc} ${kind} ${sound}`;
+    assert.ok(npcs[npc][kind].some(([id, wait]) => id === sound && wait === delay), `${name} is in the table; run --apply-recorded`);
+    assert.deepEqual(run.npcs[npc][kind], npcs[npc][kind], `${name} survives a run whose captures lack the monster`);
+    const [heard, seen] = ticks.split('/').map(Number);
+    assert.ok(heard >= 2 && heard <= seen && heard / seen >= 0.6, `${name} ${ticks}`);
+    assert.ok(at.length > 0 && at.every((where) => /^[0-9a-f]{32}@\d+$/.test(where)), `${name} names its recording`);
+  }
+  assert.deepEqual(run.npcs[4005], { hit: [[391, 0]], attack: [[389, 0]], death: [[390, 0]] }, 'a mined monster keeps its own');
+});

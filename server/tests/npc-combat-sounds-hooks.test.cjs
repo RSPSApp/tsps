@@ -296,3 +296,38 @@ test('Melzar the Mad sends a private hit and death cue without a generic attack 
   new NPCDeathTask(f.npc, true).execute();
   assert.deepEqual({ afterHit, afterDeath: sounds() }, { afterHit: [hit], afterDeath: [hit, death] });
 });
+
+test('monsters that fought in silence play each recorded sound once, on its own event (#4745)', (t) => {
+  // scripts/npc-recorded-sounds.json has the recording and tick of every row.
+  const { rows } = require('../scripts/npc-recorded-sounds.json');
+  const expected = new Map();
+  for (const { npc, kind, sound, delay } of rows) {
+    if (!expected.has(npc)) expected.set(npc, {});
+    expected.get(npc)[kind] = [[sound, delay]];
+  }
+  assert.deepEqual(expected.get(10722), { hit: [[539, 0]], attack: [[537, 0]], death: [[538, 0]] }, 'Wilderness ice spider');
+  assert.deepEqual(expected.get(3286), { attack: [[469, 0]] }, 'hobgoblin');
+  assert.deepEqual(expected.get(4184), { attack: [[386, 0]], death: [[387, 0]] }, 'crocodile');
+  assert.deepEqual(expected.get(7277), { hit: [[550, 0]], death: [[549, 0]] }, 'Catacombs jelly');
+  assert.deepEqual(expected.get(2790), { attack: [[369, 0]] }, 'cow');
+  for (const [npcId, kinds] of expected) {
+    const f = fighter(t, npcId);
+    const during = (event) => {
+      const from = f.heardWithDelay.length;
+      event();
+      return f.heardWithDelay.slice(from);
+    };
+    const heard = {
+      hit: during(() => CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0))),
+      attack: during(() => {
+        f.npc.getCombat().setTarget(f.player);
+        f.npc.getCombat().performNewAttack(true);
+      }),
+      death: during(() => {
+        f.npc.getCombat().addDamage(f.player, 10);
+        new NPCDeathTask(f.npc, true).execute();
+      }),
+    };
+    for (const [kind, sounds] of Object.entries(kinds)) assert.deepEqual(heard[kind], sounds, `npc ${npcId} ${kind}`);
+  }
+});

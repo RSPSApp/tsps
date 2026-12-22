@@ -34,6 +34,9 @@
 // `--check-table` reads no captures and exits 1 when a committed entry is a sound the scan would drop
 // (run by tests/mine-npc-combat-sounds.test.cjs).
 //
+// `--apply-recorded` reads no captures either: it writes the rows of scripts/npc-recorded-sounds.json into the
+// committed table, as a full run does at its end. Run it after adding a row there.
+//
 // Live sends an NPC's combat sounds as private synths (SynthSound) to the player in the fight, in
 // the same tick as the NPC's own update: a hit sound when the NPC is hit, an attack sound when it
 // plays an attack animation, a death sound when it plays its death animation. The packet names no
@@ -301,7 +304,28 @@ const SCOPED_SOUNDS = new Map([
     // Ba-Ba's boulder wave and rockfall, area sounds of her room's script (the Wardens' Ba-Ba keeps 6014).
     [428, []], [1471, []], [6435, []], [5960, []], [6014, []],
 ]);
+/**
+ * Rows read off single recordings (scripts/npc-recorded-sounds.json: npc, kind, sound, delay, the ticks of
+ * that kind which carried it, and where). They fill a kind the scan left out: a monster the captures of a
+ * full run show too rarely, or whose sound a plugin plays for some other NPC (a Bandos bodyguard's 469 is
+ * every hobgoblin's attack). Nothing else on the server plays these for the NPC they name.
+ */
+const RECORDED_ROWS = JSON.parse(fs.readFileSync(path.join(here, "npc-recorded-sounds.json"), "utf8")).rows;
+const recordedKeys = new Set(RECORDED_ROWS.map((row) => `${row.npc}|${row.kind}|${row.sound}`));
+/** Fills the kinds `table` has no sound for; one it has stays. */
+function fillRecorded(table) {
+    const filled = new Set();
+    for (const { npc, kind, sound, delay } of RECORDED_ROWS) {
+        const key = `${npc}|${kind}`;
+        if (table[npc]?.[kind] && !filled.has(key)) continue;
+        filled.add(key);
+        const list = ((table[npc] ??= {})[kind] ??= []);
+        list.push([sound, delay]);
+        list.sort((a, b) => a[0] - b[0]);
+    }
+}
 const isKnown = (sound, npc, kind) => {
+    if (recordedKeys.has(`${npc}|${kind}|${sound}`)) return false;
     // 2548 is also a player weapon/web slash. Only the recorded key skeleton gets an exception.
     if (sound === 2548 && npc === 3972 && kind === "attack") return false;
     return known.has(sound) && (SCOPED_SOUNDS.get(sound)?.includes(npc) ?? true);
@@ -322,6 +346,20 @@ if (process.argv.includes("--check-table")) {
         process.exit(1);
     }
     console.log("mine-npc-combat-sounds: the table agrees with the already-played scan.");
+    process.exit(0);
+}
+/** Fixed key order, so a rerun on the same captures gives the same bytes whatever order rg read the files in. */
+function tableText(comment, table) {
+    const ordered = (npc) => Object.fromEntries(["hit", "attack", "death"].filter((kind) => npc[kind]).map((kind) => [kind, npc[kind]]));
+    return "{\n \"$comment\": " + JSON.stringify(comment) + ",\n \"npcs\": {\n"
+        + Object.entries(table).sort((a, b) => Number(a[0]) - Number(b[0]))
+            .map(([id, npc]) => `  "${id}": ${JSON.stringify(ordered(npc))}`).join(",\n") + "\n }\n}\n";
+}
+if (process.argv.includes("--apply-recorded")) {
+    const file = path.join(here, "../data/definitions/npc-combat-sounds.json");
+    const table = JSON.parse(fs.readFileSync(file, "utf8"));
+    fillRecorded(table.npcs);
+    fs.writeFileSync(file, tableText(table.$comment, table.npcs));
     process.exit(0);
 }
 const captured = JSON.parse(fs.readFileSync(path.join(here, "../data/definitions/npc-captured-animations.json"), "utf8")).npcs;
@@ -600,20 +638,14 @@ for (const [variant, id] of SOUNDS_LIKE) {
     }
 }
 
-// Fixed key order, so a rerun on the same captures gives the same bytes whatever order rg read the files in.
-const ordered = (npc) => Object.fromEntries(["hit", "attack", "death"].filter((kind) => npc[kind]).map((kind) => [kind, npc[kind]]));
-const sorted = Object.fromEntries(Object.entries(npcs).sort((a, b) => Number(a[0]) - Number(b[0])).map(([id, npc]) => [id, ordered(npc)]));
-const out = {
-    $comment: "NPC combat sounds from rsprox.net captures, built by scripts/mine-npc-combat-sounds.mjs. npcs[id] has hit (the NPC took a hit), attack and death: lists of [sound, delay], one picked at random per event.",
-    npcs: sorted,
-};
-if (npcInfoLines === 0 || synthLines === 0 || Object.keys(sorted).length === 0) {
+const comment = "NPC combat sounds from rsprox.net captures, built by scripts/mine-npc-combat-sounds.mjs. npcs[id] has hit (the NPC took a hit), attack and death: lists of [sound, delay], one picked at random per event.";
+if (npcInfoLines === 0 || synthLines === 0 || Object.keys(npcs).length === 0) {
     console.error(`mine-npc-combat-sounds: read ${npcInfoLines} NpcInfo and ${synthLines} SynthSound lines and built `
-        + `${Object.keys(sorted).length} NPCs; the input is neither RSProx's BinaryToString text nor its transcripts (see the header). Nothing written.`);
+        + `${Object.keys(npcs).length} NPCs; the input is neither RSProx's BinaryToString text nor its transcripts (see the header). Nothing written.`);
     process.exit(1);
 }
-const text = "{\n \"$comment\": " + JSON.stringify(out.$comment) + ",\n \"npcs\": {\n"
-    + Object.entries(sorted).map(([id, v]) => `  "${id}": ${JSON.stringify(v)}`).join(",\n") + "\n }\n}\n";
+fillRecorded(npcs);
+const text = tableText(comment, npcs);
 const outIndex = process.argv.indexOf("--out");
 if (outIndex > 0) fs.writeFileSync(path.resolve(process.argv[outIndex + 1]), text);
 else process.stdout.write(text);

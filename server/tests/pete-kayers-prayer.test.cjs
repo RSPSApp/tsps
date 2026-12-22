@@ -466,8 +466,27 @@ test("the arena is a walled yard: everyone can reach each other, and nobody can 
   assert.deepEqual(spots.filter((spot) => !reached.has(key(spot))), []);
 });
 
+test("hitpoints and prayer points are back to full each tick", async (t) => {
+  const f = actor(t);
+  await startPrayer(t, f);
+  const skills = f.p.getSkillManager();
+  const points = () => [core.Skill.HITPOINTS, core.Skill.PRAYER].map((skill) => skills.getCurrentLevel(skill));
+  const full = points();
+  for (const skill of [core.Skill.HITPOINTS, core.Skill.PRAYER]) skills.setCurrentLevel(skill, 1, true);
+  ticks();
+  assert.deepEqual(points(), full);
+});
+
 test("the Pete in the arena doesn't start the conversation he has outside", async (t) => {
   const f = actor(t);
+  arrive(f);
+  await send(f, { type: "npc_option", index: pete(t).getIndex(), clickType: TALK_TO });
+  for (let i = 0; i < 6 && f.sender.getChatboxGroupId() < 0; i++) {
+    core.TaskManager.processWalkTo(f.p.getIndex());
+    ticks();
+  }
+  assert.equal(f.sender.getChatboxGroupId() >= 0, true, "outside he talks");
+  f.sender.sendInterfaceRemoval();
   const session = await startPrayer(t, f);
   const tutor = [...session.npcs].find((npc) => npc !== session.partner);
   f.p.setLocation(tutor.getLocation().transform(1, 0));

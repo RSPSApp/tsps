@@ -440,10 +440,12 @@ test("a player who falls starts that stage over with full hitpoints and kit, and
     f.inv.setItem(26, new core.Item(D().getObjId("fake_bloodrune"), 3));
     f.p.getSkillManager().setCurrentLevel(core.Skill.PRAYER, 5, true);
     stand(f, session.area.at(OPEN_SIDE));
+    f.p.getCombat().attack(npcs(session)[0]);
     f.p.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(99, core.HitMask.RED)]);
     tick(f, session, 2);
     assert.equal(Session.sessionOf(f.p) === session, true);
     assert.equal(f.p.getHitpoints(), 99);
+    assert.equal(f.p.getCombat().getTarget() === null, true, "the fight is over");
     assert.equal(f.p.getSkillManager().getCurrentLevel(core.Skill.PRAYER), 99);
     assert.equal(f.inv.getItems()[0].getId(), D().getObjId("br_shark"));
     assert.equal(f.inv.getItems()[1].getId(), coins, "their own item keeps its slot");
@@ -480,7 +482,7 @@ test("the partner shoots who he sees, and Protect from Missiles takes 40% off", 
   assert.deepEqual(sizes, [], "not from on top of the player");
 });
 
-test("nobody beats a partner: he is back to full hitpoints each tick, and never fights back by himself", async (t) => {
+test("nobody beats a partner: he is back to full hitpoints each tick", async (t) => {
   const f = actor(t);
   const session = await begin(f);
   const [npc] = npcs(session);
@@ -516,7 +518,6 @@ test("one Ice Barrage freezes two partners who stand together, and never Pete", 
       for (const npc of [...pair, session.pete]) npc.getCombat().getHitQueue().process(cycle);
     }
     together = pair.every(isFrozen);
-    assert.equal(pair[0].getCombat().getTarget() === null, true, "he doesn't fight back by himself");
   }
   assert.equal(together, true);
   assert.equal(isFrozen(session.pete), false);
@@ -595,6 +596,8 @@ test("Ice Barrage from the client, with the challenge's own runes, freezes him",
     if (ticks % 6 === 5) await castAt(f, npc); // a cast is one try: it can splash
   }
   assert.equal(isFrozen(npc), true);
+  tick(f, session, 3);
+  assert.equal(npc.getCombat().getTarget() === null, true, "the challenge does his shooting; he starts no fight of his own");
   const [death, blood, water] = runes().map((amount) => 1000 - amount);
   const casts = blood / 2;
   assert.ok(casts >= 1);

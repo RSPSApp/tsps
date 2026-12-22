@@ -229,3 +229,19 @@ test("Elvarg: a player walking under her: she moves off and attacks once they st
   assert.equal(overlapped(f), false, "she came clear once they stopped");
   assert.ok(attacks(f.seen) > 0, "and attacks");
 });
+
+// RSProx ad3d17b3bc2a41959eb0c3ca0f646ab4, t20291/20295/20299/20303.
+test("Elvarg's shield line is filterable once per breath in the quest lair", t => {
+  const { encodeChatMessage } = require("../dist/net/protocol/ClientProtocol");
+  const f = fixture(t, [2847, 9635]);
+  f.p.getEquipment().set(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.ANTI_DRAGON_SHIELD));
+  const wire = t.mock.method(f.p.getSession(), "sendClientPacket");
+  for (let i = 0; i < 8 && !attacks(f.seen); i++) f.tick();
+  assert.deepEqual(f.seen.filter(id => id === BREATH || id === MELEE), [BREATH]);
+  const line = "Your shield absorbs most of the dragon fire.";
+  const count = packet => wire.mock.calls.filter(call => packet.equals(call.arguments[0])).length;
+  assert.deepEqual({
+    spam: count(encodeChatMessage("game", line, "", "", -1, 105)),
+    ordinary: count(encodeChatMessage("game", line)),
+  }, { spam: 1, ordinary: 0 });
+});

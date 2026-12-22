@@ -64,3 +64,23 @@ test("Accumulation makes an altar craft's runes five times as many; nothing else
   assert.equal(craft(t, [NIMBLENESS, STOCKPILING]), 4, "other charms");
   assert.equal(craft(t, [ACCUMULATION], "main"), 4, "not a Deadman character");
 });
+
+test("Ourania's raiment bonus follows the multiplied count", (t) => {
+  t.mock.method(Math, "random", () => 0.5);
+  const I = core.ItemIdentifiers;
+  const run = (charms) => {
+    const p = character(t, charms);
+    p.setLocation(new core.Location(2585, 4838, 0));
+    for (const [slot, id] of [[core.Equipment.HEAD_SLOT, I.HAT_OF_THE_EYE], [core.Equipment.BODY_SLOT, I.ROBE_TOP_OF_THE_EYE],
+      [core.Equipment.LEG_SLOT, I.ROBE_BOTTOMS_OF_THE_EYE], [core.Equipment.FEET_SLOT, I.BOOTS_OF_THE_EYE]]) p.getEquipment().set(slot, new core.Item(id));
+    p.getInventory().add(new core.Item(PURE, 10), false);
+    const before = p.getInventory().getValidItems().reduce((sum, item) => sum + item.getAmount(), 0) - 10;
+    const id = core.ObjectIdentifiers.ALTAR_31;
+    const object = new core.GameObject(id, p.getLocation(), 10, 0, null);
+    PM.emitObjectInteraction({ player: p, object, objectId: id, definition: core.ObjectDefinition.forPlayer(id, p), clickType: 1, handled: false });
+    return p.getInventory().getValidItems().reduce((sum, item) => sum + item.getAmount(), 0) - before;
+  };
+  const plain = run([]);
+  assert.ok(plain > 10, `plain ${plain}`);
+  assert.equal(run([ACCUMULATION]), plain * 5);
+});

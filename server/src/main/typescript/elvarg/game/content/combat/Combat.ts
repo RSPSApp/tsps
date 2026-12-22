@@ -877,6 +877,11 @@ export class Combat {
         else (this.damageMap ??= new Map()).set(player, new HitDamageCache(amount));
     }
 
+    /** An attack of `attacker`'s landed on this character; a splash or a 0 counts. Kept for those whose damage counts. */
+    public noteAttackBy(attacker: Mobile): void {
+        if (attacker.isPlayer()) this.damageMap?.get(attacker as Player)?.noteAttack();
+    }
+
     /** A character's own fight state; null for stand-ins without one. */
     private static of(character: Mobile): Combat | null {
         const combat = character.getCombat?.();
@@ -963,6 +968,23 @@ export class Combat {
             player.isRegistered() && cached.getDamage() > 0 && cached.getStopwatch() < CombatConstants.DAMAGE_CACHE_TIMEOUT
                 ? [player] : []
         );
+    }
+
+    /** Ticks since an attack of `player`'s last landed on this character (HitDamageCache); Infinity when none counts. */
+    public ticksSinceAttackBy(player: Player): number {
+        return this.damageMap?.get(player)?.ticksSinceAttack() ?? Infinity;
+    }
+
+    /** Of the players whose damage counts, the one whose attack landed last; a burn, recoil or thrall is no attack. */
+    public getLastAttacker(): Player | null {
+        let last: Player | null = null;
+        let order = 0;
+        for (const [player, cached] of this.damageMap ?? []) {
+            if (cached.getAttackOrder() <= order || !player.isRegistered() || !this.damageMapContains(player)) continue;
+            order = cached.getAttackOrder();
+            last = player;
+        }
+        return last;
     }
 
     public getRecentDamagerEntries(): Array<{ player: Player; damage: number }> {

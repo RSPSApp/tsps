@@ -496,25 +496,58 @@ test("a guard's punch that kills does not jail the player after the respawn", as
   assert.notEqual(p.getAttribute(ATTRIBUTE("jail-count")), 1);
 });
 
-test("Zooknock's amulet spell: four silent ticks, then his light, the sound and the two items together", async (t) => {
-  const f = await onAtoll(t, [2805, 9143, 0], { items: [ITEM.dentures, ITEM.mould, ITEM.bar],
-    attributes: { [ATTRIBUTE("garkor-asked")]: true, [ATTRIBUTE("zooknock-met")]: true } });
+/** Hands Zooknock the items and returns what his spell looked like, from the line before it to the box after it. */
+async function castWith(t, f, items, line, box) {
   const lights = [];
   const perform = h.core.Mobile.prototype.performGraphic;
-  t.mock.method(h.core.Mobile.prototype, "performGraphic", function (graphic) {
-    if (this.isNpc?.()) lights.push([f.tick, graphic.getId(), graphic.getHeight()]);
+  const mock = t.mock.method(h.core.Mobile.prototype, "performGraphic", function (graphic) {
+    if (this.isNpc?.()) lights.push({ tick: f.tick, id: graphic.getId(), height: graphic.getHeight() });
     return perform.call(this, graphic);
   });
-  for (const id of [ITEM.dentures, ITEM.mould, ITEM.bar]) await useOn(f, id, 7170);
-  const moment = f.said.findIndex(({ text }) => text.endsWith("Now give me a moment."));
-  const box = f.said[moment + 1];
-  assert.ok(box?.text.startsWith("Zooknock hands you back the gold bar"), JSON.stringify(f.said.slice(moment)));
-  const closed = f.calls.find(({ tick, name }) => name === "sendSoundEffect" && tick > f.said[moment].tick);
-  assert.deepEqual(closed.args.slice(0, 1), [190]);
-  assert.deepEqual(lights.map(([, id, height]) => [id, height]), [[160, 80]]);
-  // Continued on the tick after the line is shown (play), then four ticks of nothing (ticks 3186-3190).
-  assert.equal(closed.tick - f.said[moment].tick, 1 + 4);
-  assert.equal(lights[0][0], closed.tick);
+  const from = f.said.length;
+  for (const id of items) await useOn(f, id, 7170);
+  mock.mock.restore();
+  const said = f.said.slice(from);
+  const last = said.findIndex(({ text }) => text.includes(line));
+  assert.ok(last >= 0 && said[last + 1]?.text.startsWith(box), JSON.stringify(said));
+  const sound = f.calls.find(({ tick, name, args }) => name === "sendSoundEffect" && args[0] === 190 && tick > said[last].tick);
+  assert.deepEqual(lights.map(({ id, height }) => [id, height]), [[160, 80]], "his light, once");
+  assert.equal(lights[0].tick, sound?.tick, "the light comes with the sound");
+  // play() continues the line on the tick after it is shown, and the chatbox closes there.
+  return lights[0].tick - said[last].tick - 1;
+}
+
+// Both spells, in two recordings: the chatbox closes, four ticks pass, then the light, the sound and the box
+// (317dacf4 ticks 3186-3190 and 6557-6561, c083e0bc ticks 3393-3397 and 7129-7133).
+test("Zooknock falls silent for four ticks before each spell, then the light, the sound and the items come together", async (t) => {
+  const f = await onAtoll(t, [2805, 9143, 0], { items: [ITEM.dentures, ITEM.mould, ITEM.bar, ITEM.talisman, ITEM.corpse],
+    attributes: { [ATTRIBUTE("garkor-asked")]: true, [ATTRIBUTE("zooknock-met")]: true } });
+  assert.equal(await castWith(t, f, [ITEM.dentures, ITEM.mould, ITEM.bar], "Now give me a moment.",
+    "Zooknock hands you back the gold bar"), 4);
+  assert.equal(await castWith(t, f, [ITEM.talisman, ITEM.corpse], "Bear with me human",
+    "Zooknock hands you back the talisman"), 4);
+  assert.equal(has(f, ITEM.greegree), 1);
+});
+
+test("each of Marim's banana trees empties in five picks and fills up again, with a game message and no sound", async (t) => {
+  // c083e0bc ticks 4860-4877 with the regrowth at 5376, and ticks 5139-5154.
+  for (const [at, stand, face] of [[[2744, 2796], [2744, 2795, 0], 1], [[2742, 2797], [2742, 2796, 0], 2]]) {
+    const f = await onAtoll(t, stand, { monkey: true });
+    const tree = (id) => h.core.MapObjects.get(id, new h.core.Location(...at, 0), null);
+    const calls = f.calls.length;
+    for (let id = 4749; id < 4754; id++) {
+      await h.clickObject(f, id, at);
+      assert.equal(tree(id + 1)?.getFace(), face, `${id} becomes ${id + 1} at ${at}`);
+    }
+    assert.equal(has(f, 1963), 5);
+    const picked = f.messages.filter(({ text }) => text === "You pick a banana.");
+    assert.deepEqual(picked.map(({ type }) => type), Array(5).fill(undefined), "not spam, as on Karamja");
+    assert.equal(f.calls.slice(calls).filter(({ name }) => name === "sendSoundEffect").length, 0);
+    const emptied = picked.at(-1).tick;
+    for (let i = 0; i < 520 && !tree(4749); i++) h.tick(f);
+    assert.ok(tree(4749), `full again at ${at}`);
+    t.diagnostic(`regrown after ${f.tick - emptied} ticks`);
+  }
 });
 
 test("the tunnel's hits use the player's own hurt voice, not always the same one", async (t) => {
@@ -534,7 +567,7 @@ test("the tunnel's hits use the player's own hurt voice, not always the same one
       if (id >= 518 && id <= 521) voices.add(id);
     }
   }
-  assert.ok(voices.size >= 2, `one of 518-521 each time (ticks 2600-2838): ${[...voices]}; heard ${[...new Set(f.calls.filter(({ name }) => name === "sendSoundEffect").map(({ args }) => args[0]))]}`);
+  assert.ok(voices.size >= 2, `one of 518-521 each time (317dacf4 ticks 2600-2838, c083e0bc ticks 2838-2945): ${[...voices]}; heard ${[...new Set(f.calls.filter(({ name }) => name === "sendSoundEffect").map(({ args }) => args[0]))]}`);
 });
 
 test("the denture and mould crates ask with the box's own No and Yes buttons", async (t) => {

@@ -513,6 +513,9 @@ test('Monkey Madness I: stage 0 route reaches completion and grants the reward o
   assert.equal(h.condition(p, N.ZOOKNOCK_3, 'aH18LQ'), true,
     'the transcript checks the all-items-given condition after FYkajk consumes the bar');
   // The last part is followed by the spell, which returns the enchanted bar and the mould (URF9yW).
+  for (let i = 0; i < 20 && p.manager.getCurrent()?.getText; i++) p.manager.advance();
+  assert.equal(p.inventory.getAmount(I.ENCHANTED_BAR), 0, 'Zooknock casts for four ticks first');
+  ticks(5);
   continueDialogue(p);
   assert.equal(p.inventory.getAmount(I.ENCHANTED_BAR), 1);
   assert.equal(p.inventory.getAmount(I.MAMULET_MOULD), 1);

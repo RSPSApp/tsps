@@ -49,7 +49,8 @@ module.exports = function createTunnel(api, common) {
     if (walkers.has(player) && below(player)) step();
   }));
 
-  /** The hit plays the player's own hurt voice: live, any of 518-521 (ticks 2600-2838). */
+  /** The hit plays the player's own hurt voice: live, any of 518-521 (ticks 2600-2838, and
+   *  rsprox.com c083e0bca0444119b7e065a14d8b64d3 ticks 2841-2943). */
   function hurt(player, share) {
     const damage = Math.ceil(player.getHitpoints() * share);
     if (damage < 1) return;

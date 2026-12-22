@@ -3,9 +3,12 @@
  * (capture local 1003132); the spell spends the credits and hands back the greegree. Initial scene progress
  * survives interruption/login. Each new repeat exchange needs a confirmed request;
  * reopening an unfinished offer resumes that same request without a second charge.
- * No retail tick cadence is inferred here. Generated transcripts remain read-only.
+ * After "Bear with me human" the chatbox closes for four ticks, then the light on Zooknock, the sound and
+ * the greegree's box come together, first greegree and later ones alike (rsprox.com
+ * 317dacf489ae4a2db13f59e894d3a491 ticks 6557-6561, c083e0bca0444119b7e065a14d8b64d3 ticks 7129-7133).
+ * Generated transcripts remain read-only.
  */
-module.exports = function greegreeExchanges(api, { stageOf, garkorAsked,
+module.exports = function greegreeExchanges(api, { spell, stageOf, garkorAsked,
   talismanGiven, remainsGiven, startTranscript, chapterThree }) {
   const { ItemIdentifiers: I, NpcIdentifiers: N } = api.core;
   const { loadTranscripts } = require("../QuestRuntime");
@@ -14,7 +17,7 @@ module.exports = function greegreeExchanges(api, { stageOf, garkorAsked,
   const AFTER_BOTH = "chapter-2-creating-the-monkey-gree-gree-after-using-both-items-on-zooknock";
   const TALISMAN_FIRST = "chapter-2-creating-the-monkey-gree-gree-using-the-monkey-talisman-on-zooknock-first";
   const REMAINS_FIRST = "chapter-2-creating-the-monkey-gree-gree-using-the-monkey-remains-on-zooknock-first";
-  const SPELL_SOUND = 190;
+  const SPELL_LINE_START = "Bear with me human: I must now cast";
   const INITIAL_STAGE = 7, CHAPTERS_STAGE = 8;
   const products = new Map([
     [I.MONKEY_BONES, I.KARAMJAN_MONKEY_GREEGREE],
@@ -141,7 +144,9 @@ module.exports = function greegreeExchanges(api, { stageOf, garkorAsked,
     }
   }
   function line(event) {
-    if (!owns(event) || stageOf(event.player) < CHAPTERS_STAGE) return;
+    if (!owns(event)) return;
+    if (event.text.startsWith(SPELL_LINE_START)) event.pauseTicks = spell.ticks;
+    if (stageOf(event.player) < CHAPTERS_STAGE) return;
     if (event.text === "Very well. Bring me the required materials again and I will prepare for you another one.") {
       event.after = () => { if (owns(event)) save(event.player, { ...(credits(state(event.player)) ?? {}), initial: false }); };
     }
@@ -189,7 +194,7 @@ module.exports = function greegreeExchanges(api, { stageOf, garkorAsked,
     if (!offer.talismanCredit) inv.deleteNumber(I.MONKEY_TALISMAN, 1);
     if (!offer.remainsCredit) inv.deleteNumber(offer.remains, 1);
     inv.adds(products.get(offer.remains), 1);
-    player.getPacketSender().sendSoundEffect(SPELL_SOUND, 1, 0, 255);
+    spell.cast(player, event.npc);
     save(player, offer.initial ? { ...offer, committed: true } : null);
     return true;
   }

@@ -117,6 +117,7 @@ async function advance(f){
   assert.ok(!options(f).length,'explicit option selection required');
   // The cutscene holds the conversation behind its curtain.
   for(let i=0;i<20 && f.p.getPacketSender().getChatboxGroupId()<=0;i++)turn();
+  if(!f.p.getDialogueManager().isActive())return; // it ended behind the closed chatbox (a refusal after Zooknock's pause)
   const group=f.p.getPacketSender().getChatboxGroupId(); assert.ok(group>0,JSON.stringify({group,text:text(f),kruk:amount(f,19525),trace:dialogueTraces.get(f.p)??[]}));
   const component = {193:0,229:4,11:4,217:5,231:5}[group];
   assert.ok(Number.isInteger(component),`known native Continue component for group ${group}`);

@@ -342,12 +342,13 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const NO_ANIMATION = 856;
   const FURNACE_ANIMATION = 899;
   const FURNACE_SOUND = 2725;
-  // Zooknock's two castings. For the amulet he falls silent for four ticks first, then the light, the sound and the
-  // items come together (capture local 1003132, ticks 3186-3190).
-  const SPELL_SOUND = 190;
-  const SPELL_GRAPHIC = Object.freeze({ id: 160, height: 80 });
-  const SPELL_TICKS = 4;
-  const SPELL_LINE_END = "Now give me a moment.";
+  /**
+   * Zooknock's two castings, for the amulet and for a greegree: the chatbox closes for four ticks, then the light on
+   * him, the sound and the item box come together (rsprox.com 317dacf489ae4a2db13f59e894d3a491 ticks 3186-3190 and
+   * 6557-6561, c083e0bca0444119b7e065a14d8b64d3 ticks 3393-3397 and 7129-7133).
+   */
+  const SPELL = Object.freeze({ sound: 190, graphic: 160, height: 80, ticks: 4 });
+  const AMULET_SPELL_LINE_END = "Now give me a moment.";
   const OOKS_SOUND = 1679;
   /** The dentures' and the mould's crates (ticks 2130 and 2182); no recording has the spare controls taken. */
   const CRATE_SOUND = 2582;
@@ -519,7 +520,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const exchanges = require("./Greegrees.MonkeyMadnessI")(api, {
     stageOf, setStage, startTranscript, talismanGiven: TALISMAN_GIVEN_ATTRIBUTE,
     remainsGiven: REMAINS_GIVEN_ATTRIBUTE, garkorAsked: player => flag(player, GARKOR_ASKED_ATTRIBUTE),
-    chapterThree,
+    chapterThree, spell: { ticks: SPELL.ticks, cast: castSpell },
   });
 
   const DIRECTORY = "../monkeymadnessi";
@@ -1252,8 +1253,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         player.setAttribute(BAR_GIVEN_ATTRIBUTE, false);
         giveReward(player, ENCHANTED_BAR_ITEM, 1);
         giveReward(player, MAMULET_MOULD_ITEM, 1);
-        common.sound(player, SPELL_SOUND);
-        event.npc?.performGraphic(Graphic.delayed(SPELL_GRAPHIC.id, 0, SPELL_GRAPHIC.height));
+        castSpell(player, event.npc);
         event.box = { items: [ENCHANTED_BAR_ITEM, MAMULET_MOULD_ITEM] };
         return;
       case "RO3XS3": // "Uncle!"
@@ -1381,6 +1381,11 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (hasItem(player, itemId) || !roomFor(player)) return;
     addItem(player, itemId);
     if (itemId !== SPARE_CONTROLS_ITEM) common.sound(player, CRATE_SOUND);
+  }
+
+  function castSpell(player, zooknock) {
+    common.sound(player, SPELL.sound);
+    zooknock?.performGraphic(Graphic.delayed(SPELL.graphic, 0, SPELL.height));
   }
 
   function handOver(player, itemId, givenAttribute) {
@@ -1586,7 +1591,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (effect) progress.afterLine(event, () => effect.run(player));
     progress.line(event);
     if (MONKEY_MINDER_IDS.has(npcId)) handleMinderLine(event);
-    if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(SPELL_LINE_END)) event.pauseTicks = SPELL_TICKS;
+    if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(AMULET_SPELL_LINE_END)) event.pauseTicks = SPELL.ticks;
   }
 
   /** The cage comes after the Minder's last word, and the way out before the player's thanks. */

@@ -1381,7 +1381,9 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
     api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
     // Wiki: Hitpoints restored with a +7 boost (a higher boost is kept), but not on a PvP world (15 May 2014).
-    if (!WorldDefinition.hasGlobalWorldTag("pvp")) {
+    const healing = { player, allowed: true };
+    api.emitCustomEvent("npc-healing:allowed", healing); // nor for a Deadman character (same page)
+    if (healing.allowed && !WorldDefinition.hasGlobalWorldTag("pvp")) {
       const boosted = skills.getMaxLevel(Skill.HITPOINTS) + STATUETTE_HITPOINTS_BOOST;
       skills.setCurrentLevels(Skill.HITPOINTS, Math.max(skills.getCurrentLevel(Skill.HITPOINTS), boosted));
       skills.updateSkill(Skill.HITPOINTS);

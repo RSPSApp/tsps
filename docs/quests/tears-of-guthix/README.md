@@ -107,6 +107,7 @@ creature stands after its step of that tick. From rsprox.com
 | rsprox.net 1698 t6848 | no step | 9 (10 as clicked) | refused |
 | 100229f7 t455, 97d9f5be t575 | no step | 9 | refused |
 | 100229f7 t462 | no step | 8 | the creature comes |
+| rsprox.net 552 t14207 (rev 227, Leagues V) | no step | 8 | the menu |
 
 The refusal is "That light creature is too far away to see you clearly.". The approach to 10 tiles is inferred
 from these six refusals; no public recording states the number.
@@ -122,13 +123,18 @@ Attract does not follow the lantern's distances. Two recordings show it taken wh
 
 | Click | Player | Tiles | Answer |
 | --- | --- | --- | --- |
-| rsprox.net 3308 t435 (rev 234, Grid Master) | 3221,9528, no step | 10 as clicked, 9 that tick, 8 the next | taken at t436, with a menu |
+| rsprox.net 3308 t435 (rev 234, Grid Master) | 3221,9528, no step | 10 as clicked, 9 that tick, 8 the next | the menu at t436 |
 | 227/910330 t18642 (Leagues V) | runs 3226,9529 to 3227,9528 | 10 as clicked, 8 the next tick | taken the next tick |
 
-Here Attract walks until within 8 tiles and is then taken, which accepts both. The player of 3308 has finished the
-quest (varbit 451 is 2), and the menu ("Travel across the chasm.", "Travel into the chasm.") is not built. In the first the player also takes a
-step here, to 3221,9527, and is answered on the click's tick. No recording shows a refused Attract, so its own limit
-is only known to be 8 or more.
+Here Attract walks until within 8 tiles and is then taken, which accepts both. In the first the player takes a step
+here, to 3221,9527, and the menu opens on the recorded tick. In the second they stop on the recorded tile, and a player
+who gets the menu sees it one tick later than recorded. No recording shows a refused Attract, so its own limit is only
+known to be 8 or more.
+
+The lantern's distance also holds for a player who goes down into the chasm in While Guthix Sleeps: it is checked before
+the menu, before the first way down (refused in rsprox.net 1698 t6848) and before Movario's refusal (that order is ours). It is
+checked again when a way is picked after the lantern, which no recording shows: the recorded picks are at 7 tiles or
+nearer (rsprox.net 1696, 552 and 1754). After Attract it is not: 3308 t439 picks with the creature 10 tiles away, and it comes.
 
 ### The shelf and the rocks
 

@@ -29,6 +29,8 @@ const INVENTORY = 149 << 16;
 const ATTRACT_LINE = "The light creature is attracted to your beam and comes towards you...";
 const TOO_FAR_LINE = "That light creature is too far away to see you clearly.";
 const LIT_LANTERN = 4702;
+const MENU = { title: "Select an option", options: ["Travel across the chasm.", "Travel into the chasm."] };
+const INTO = 2;
 const ROCK_SOUTH = 6672;
 const ROCK_NORTH = 6673;
 let core;
@@ -124,9 +126,17 @@ test("the lantern reaches a Chasm light creature and carries the player to the m
   assert.equal(p.getAnimation().getId(), 2047, "the player floats down on the far shelf");
 });
 
-/** A running player with the lantern in slot 0, and a real creature in the world. */
-function lanternScene(t, name, from, at) {
+/**
+ * A running player with the lantern in slot 0, and a real creature in the world. `wgs`: Tears of Guthix is complete and
+ * While Guthix Sleeps is at that stage; without it the player is in this quest.
+ */
+function lanternScene(t, name, from, at, wgs = null) {
   const { p, messages } = player(t, name, ...from);
+  if (wgs !== null) {
+    const stage = (key, value) => QuestRuntime.getRegisteredQuests().find((entry) => entry.key === key).setStage(p, value);
+    stage("tears_of_guthix", 2);
+    stage("while_guthix_sleeps", wgs);
+  }
   World.getPlayers().add(p, false);
   p.setRunning(true);
   p.getInventory().adds(LIT_LANTERN, 1);
@@ -147,6 +157,13 @@ function lanternScene(t, name, from, at) {
     TaskManager.processWalkTo(p.getIndex());
   };
   return { p, npc, messages, where, tick,
+    creatureAt: () => [npc.getLocation().getX(), npc.getLocation().getY()],
+    menu: () => core.MultiChatboxPrompt.getPending(p),
+    pick: (option) => {
+      npc.setScriptedMovement(false); // free to come
+      core.MultiChatboxPrompt.handleInterfaceActionClick({ player: p, buttonId: core.MultiChatboxPrompt.OPTIONS_WIDGET_ID,
+        slot: option });
+    },
     use: () => UseItemPacketListener.itemOnNpc(p, INVENTORY, npc.getIndex(), LIT_LANTERN, 0),
     attract: () => new NPCOptionPacketListener().executeOption(p, npc.getIndex(), 1) };
 }
@@ -200,25 +217,82 @@ test("a walk click on the way drops the lantern's use", (t) => {
   assert.deepEqual(s.messages, []);
 });
 
+test("a player who gets the menu is refused at 9 tiles without it, and gets it at 8 (227/552 t14207)", (t) => {
+  const far = lanternScene(t, "togmenunine", [3221, 9527], [3212, 9522], 900);
+  far.tick(null, far.use);
+  assert.deepEqual(far.messages, [TOO_FAR_LINE]);
+  for (let i = 0; i < 3; i++) far.tick();
+  assert.equal(far.menu(), null);
+  assert.deepEqual(far.where(), [3221, 9527]);
+
+  const near = lanternScene(t, "togmenueight", [3221, 9527], [3213, 9522], 900);
+  near.tick(null, near.use);
+  assert.deepEqual(near.menu(), MENU, "on the click's own tick");
+  near.tick([3214, 9521]);
+  near.tick([3214, 9520]);
+  near.tick(null, () => near.pick(INTO));
+  assert.deepEqual(near.messages, [ATTRACT_LINE]);
+  assert.deepEqual(near.creatureAt(), [3215, 9521], "t14210");
+});
+
+test("the first way down is refused for distance too, then taken without a menu (rsprox.net 1698 t6848, t6858)", (t) => {
+  const s = lanternScene(t, "togfirstdown", [3229, 9527], [3219, 9521], 710);
+  s.tick([3220, 9520], s.use);
+  assert.deepEqual(s.messages, [TOO_FAR_LINE]);
+  s.tick([3227, 9522], s.use);
+  assert.deepEqual(s.messages, [TOO_FAR_LINE, ATTRACT_LINE]);
+  assert.equal(s.menu(), null);
+  assert.deepEqual(s.where(), [3229, 9527]);
+});
+
+test("ours: the distance is checked before Movario's refusal, and again when a way is picked after the lantern", (t) => {
+  const early = lanternScene(t, "togmovario", [3229, 9527], [3220, 9520], 700);
+  early.tick(null, early.use);
+  early.tick([3221, 9520], early.use);
+  assert.deepEqual(early.messages, [TOO_FAR_LINE, "Speak to Movario about reaching the bottom first."]);
+
+  const s = lanternScene(t, "togpickfar", [3221, 9527], [3213, 9522], 900);
+  s.tick(null, s.use);
+  s.tick([3212, 9521]);
+  s.tick(null, () => s.pick(INTO));
+  assert.deepEqual(s.messages, [TOO_FAR_LINE]);
+});
+
 // Attract keeps its own approach of 8 tiles: it is taken where the lantern's use would be refused.
-// The player of 3308 has finished the quest and is answered with a menu; Attract works only during the quest here,
-// so the distances are replayed at that stage.
-test("Attract on a creature 9 tiles away that comes to 8 is taken (rsprox.net 3308 t435)", (t) => {
+test("Attract after both quests: 9 tiles away, 8 the next tick, and the menu then (rsprox.net 3308 t435-439)", (t) => {
+  const s = lanternScene(t, "togattractmenu", [3221, 9528], [3224, 9518], 900);
+  s.tick([3224, 9519], s.attract);
+  assert.deepEqual(s.where(), [3221, 9527], "ours: one step; the recorded player takes none");
+  assert.equal(s.menu(), null);
+  s.tick([3224, 9520]);
+  assert.deepEqual(s.menu(), MENU, "t436");
+  assert.deepEqual(s.messages, []);
+  s.tick([3225, 9519]);
+  s.tick([3226, 9518]);
+  s.tick(null, () => s.pick(INTO));
+  assert.deepEqual(s.messages, [ATTRACT_LINE], "t439: the way is taken with the creature 9 tiles away here, 10 on live");
+  assert.deepEqual(s.creatureAt(), [3225, 9519], "and its first step is the recorded one");
+});
+
+test("Attract on a creature 9 tiles away is taken during the quest too", (t) => {
   const s = lanternScene(t, "togattractnine", [3221, 9528], [3224, 9518]);
   s.tick([3224, 9519], s.attract);
-  s.tick([3224, 9520]);
   assert.deepEqual(s.messages, [ATTRACT_LINE]);
 });
 
-test("Attract on a creature 10 tiles away runs one tile and is taken a tick later at 8 (227/910330 t18642)", (t) => {
+test("Attract on a creature 10 tiles away runs one tile and is taken at 8 (227/910330 t18642)", (t) => {
   // The review of #9433 gives the player's tiles and the distances; the creature's column is ours.
-  const s = lanternScene(t, "togattractten", [3226, 9529], [3228, 9519]);
-  s.tick(null, s.attract);
-  assert.deepEqual(s.where(), [3227, 9528], "the recorded tile");
-  assert.deepEqual(s.messages, []);
-  s.tick([3228, 9520]);
-  assert.deepEqual(s.messages, [ATTRACT_LINE]);
-  assert.deepEqual(s.where(), [3227, 9528]);
+  for (const [name, wgs] of [["togattractten", null], ["togattracttenmenu", 900]]) {
+    const s = lanternScene(t, name, [3226, 9529], [3228, 9519], wgs);
+    s.tick(null, s.attract);
+    assert.deepEqual(s.where(), [3227, 9528], "the recorded tile");
+    assert.deepEqual(s.messages, []);
+    s.tick([3228, 9520]);
+    assert.deepEqual(s.messages, wgs === null ? [ATTRACT_LINE] : []);
+    s.tick();
+    assert.deepEqual(s.menu(), wgs === null ? null : MENU, "the menu comes a tick after the approach ends");
+    assert.deepEqual(s.where(), [3227, 9528]);
+  }
 });
 
 test("the Attract option works from the ledge and a creature outside the chasm is left alone", (t) => {

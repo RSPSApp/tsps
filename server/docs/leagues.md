@@ -531,15 +531,15 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   after `generate-league-tasks.ts`, which does not know league 3). The client's list has five tiers, so the Wiki's
   Beginner (61) and Easy (158) tasks are both tier 1 (5 points, 1 renown each); Medium 314 / 25, Hard 330 / 50,
   Elite 336 / 125, Master 61 / 250. Area is General (the Wiki names none); the category is a rule (a skill
-  requirement: Skill, a quest: Quest, else Other). **1,166 tasks have a trigger**: the same task id's trigger from another league's
+  requirement: Skill, a quest: Quest, else Other). **1,216 tasks have a trigger**: the same task id's trigger from another league's
   catalog or overlay, copied by `server/scripts/copy-league-triggers.mjs <repo root> 3 --same-description` only
   where the task reads the same (so "1500 Lizardmen shamans" there is not "5000" here), and hand-mapped ones in the overlay
   block "3" (diaries, Stealing Artefacts, Lizardman shaman and Chambers of Xeric counts, cacti, Wintertodt, Tempoross,
   Sarachnis, Skotizo, Alchemical Hydra, Mimic, Nex, Nightmare and Theatre of Blood counts, Shades of Mort'ton chests,
   equips and ornament kits). A task that names a region ("in the Fremennik Province") carries the area id: the league has
   no areas of its own, so the tasks ask `league:area-at` with `orBase: true` and get the cache's geographic areas.
-  The other 94 have none yet: mostly Combat Achievement counts, Chambers of Xeric times and uniques, Hosidius-house
-  favour, farming contracts, library books, grubby chests and fragments; they are separate batches. Whether the client draws the list for this league
+  Combat Achievement tier counts, farming contracts, library books and grubby chests are mapped too. The other 44 have none
+  yet: a count the server does not emit (fragments, CoX times) or a deed no other league has; they are separate batches. Whether the client draws the list for this league
   (its struct 3771 and the list's scripts were written for the leagues after it) is not verified; there is no
   Shattered Relics recording.
 - **Sage's Renown:** `league:renown`, sent as varp 3276. A task award pays its tier's renown, read
@@ -3116,15 +3116,15 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   task's league area may come from its description too ("Defeat Callisto": "... in the
   Wilderness").
 - **Combat Achievements**: `ca-tier { tier }` ("Combat Achievements Easy Tier", the plugin's
-  `combat-achievements:tier`), `ca-points { points }` ("100 Combat Achievement Points": the plugin's summary `points`), `ca-count { count, type? }` ("1 Combat Achievement", "100 Combat Achievements", "Complete
-  5 Speed Tasks"), `ca-bosses { count }` ("Complete all tasks for 3 bosses") and `ca-boss
+  `combat-achievements:tier`; `all: true`, "All Easy Combat Achievements", its `allTasksDone` instead of the points), `ca-points { points }` ("100 Combat Achievement Points": the plugin's summary `points`), `ca-count { count, type?, tier? }` ("1 Combat Achievement", "100 Combat Achievements", "Complete
+  5 Speed Tasks", with `tier` "10 Medium Combat Achievements": that many of the tier's tasks), `ca-bosses { count }` ("Complete all tasks for 3 bosses") and `ca-boss
   { monster }` or `{ monsters }` ("Kraken Combat Achievements": a monster of enum 3970, the plugin's list;
   a group every one of them, as the Wiki's task row names it: "all three Dagannoth Kings" are DK: Prime,
   Rex and Supreme, "the Gauntlet & Corrupted Gauntlet" both Hunllefs, Chambers of Xeric "Normal mode and
   Challenge mode", Theatre of Blood and Tombs of Amascut their three modes, Godwars Dungeon "including
   Nex" its five bosses; the single-monster rows the generator could not word, such as "for the Kalphite
   Queen", are in the overlay), from the plugin's new
-  `combat-achievements:summary` { player } -> completed, speed, monsters, checked on
+  `combat-achievements:summary` { player } -> completed, speed, tiers, monsters, checked on
   `combat-achievements:completed` and at login. "Within the areas you have unlocked" is not
   checked.
 - **Not mapped yet:** deeds with a condition (a streak), boss kills whose wording is about the

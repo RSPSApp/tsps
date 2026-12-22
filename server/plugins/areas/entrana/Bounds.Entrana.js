@@ -3,8 +3,9 @@
 /**
  * Entrana's ground floor (https://oldschool.runescape.wiki/w/Entrana), where the monks refuse caskets,
  * lockboxes, supply crates and the like. Shared by every plugin that asks "is the player on Entrana?".
+ * From the ferry's stern at its dock (y 3327) north: Kent's islet from Sea Slug lies just south, up to y 3324.
  */
-const ENTRANA = Object.freeze({ minX: 2800, maxX: 2879, minY: 3320, maxY: 3391, z: 0 });
+const ENTRANA = Object.freeze({ minX: 2800, maxX: 2879, minY: 3326, maxY: 3391, z: 0 });
 
 function onEntrana(player) {
   const at = player?.getLocation?.();
@@ -16,6 +17,12 @@ function onEntrana(player) {
 const DUNGEON = Object.freeze({ minX: 2816, maxX: 2879, minY: 9728, maxY: 9791 });
 
 const inBox = (at, box) => at.getX() >= box.minX && at.getX() <= box.maxX && at.getY() >= box.minY && at.getY() <= box.maxY;
+
+/** The island on any floor, the ferry's deck at its dock included; the dungeon under it is not. */
+function onIsland(player) {
+  const at = player?.getLocation?.();
+  return at != null && inBox(at, ENTRANA);
+}
 
 /**
  * Players the monks' search has passed who are on their way: a boat, a balloon flight or a teleport that has not landed.
@@ -47,4 +54,4 @@ function withinEntrana(player) {
   return (at != null && (inBox(at, ENTRANA) || inBox(at, DUNGEON))) || onTheWay(player);
 }
 
-module.exports = { ENTRANA, onEntrana, withinEntrana, bindTrip, releaseTrip };
+module.exports = { ENTRANA, onEntrana, onIsland, withinEntrana, bindTrip, releaseTrip };

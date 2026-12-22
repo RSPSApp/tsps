@@ -49,6 +49,13 @@ function opens(f) {
 
 const ALL = ["exchange", "collection box", "shops", "presets"];
 
+/** ::rares as the real command: whether it is refused with the claim line (a place with no area of its own is only refused by the helper). */
+function raresRefused(f) {
+  f.messages.length = 0;
+  command(f, "rares");
+  return f.messages.some(({ text }) => text === "You can't claim a seasonal rare right now.");
+}
+
 function visitor(t, at) {
   const f = h.actor(t, { at: OUTSIDE, done: [], items: [] });
   h.tick(f);
@@ -74,8 +81,10 @@ for (const [where, at] of [
   test(`${where}: all four stay shut inside and open outside`, (t) => {
     const f = visitor(t, at);
     assert.deepEqual(opens(f), []);
+    assert.equal(raresRefused(f), true, "::rares inside");
     place(f, OUTSIDE);
     assert.deepEqual(opens(f), ALL);
+    assert.equal(raresRefused(f), false, "::rares outside");
   });
 }
 

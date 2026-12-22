@@ -313,7 +313,6 @@ function arrive(player, from, to, type) {
   core.TaskManager.submit(new core.CountdownTask({}, 3, () => {
     if (player.isRegistered()) player.getPacketSender().sendObjectRemoval(sinking);
   }));
-  if (from.id === 1 && to.id === 4 && type.id === 4) api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
 }
 
 function rideFor(from, to) {
@@ -346,6 +345,10 @@ function travel(player, from, to, type) {
     // `canoe:departed` { player, from, to } (station ids of data/canoes.json), as the ride opens: live awards the
     // league task (Take a Canoe to Champions Guild) on this tick, `ride.arrive` ticks (26 river, 21 cave) before the arrival (RSProx 227/1710 tick 6860).
     api.emitCustomEvent("canoe:departed", { player, from: from.id, to: to.id });
+    // The Lumbridge Diary's waka counts here too, 26 ticks before the landing (RSProx 227/1723 ticks 9331 and 9357).
+    if (from.id === 1 && to.id === 4 && type.id === 4) {
+      api.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "travel-from-lumbridge-to-edgeville-on-a-waka-can" });
+    }
     const ride = rideFor(from, to);
     const scene = scenes.open(player, "canoe", [ride.bounds], { allowSummonPet: false, barsFollowers: true });
     player.moveTo(new core.Location(...ride.tile, 0));

@@ -13,7 +13,7 @@ travel: travel_to between towns; every ladder, trellis, gate and pit by its own 
 
 # Ratcatchers
 
-A fresh account finished the whole quest without a stage change or a teleport after the start. The run was made on the branch that rebuilt the quest, on top of the main commit above. The bugs it found are fixed below; the whole route has not been played again since.
+A fresh account finished the whole quest without a stage change or a teleport command after the start (it cast teleport spells, as a player would). The run was made on the branch that rebuilt the quest, on top of the main commit above. The bugs it found are fixed below; the whole route has not been played again since.
 
 ## Sources
 

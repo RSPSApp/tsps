@@ -44,7 +44,7 @@
  *   gives that NPC no menu option; Juna is talked to as the loc.)
  * - The pool between the ledges is clipped. The light creatures float over it;
  *   both the Attract option and the lantern use reach one from the ledge
- *   (LIGHT_CREATURE_USE_RANGE, projectile clip ignored), and the crossing
+ *   (LIGHT_CREATURE_APPROACH_TILES, projectile clip ignored), and the crossing
  *   lands on the far side (3224,9504 from the north; 3224,9530 from the south).
  * - The chasm's rocks (6672 on the south shelf, 6673 by the north ledge) move
  *   the player to the tile beyond the rock (rock x +- 1); 6672 only goes down.
@@ -120,8 +120,13 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const JUNA_SIDE_LANDING = [3224, 9530, 2];
 
   const CHASM_PLANE = 2;
-  /** Ours: how far from a creature the lantern reaches (the recordings used it from five tiles). */
-  const LIGHT_CREATURE_USE_RANGE = 8;
+  /** A creature this near sees the lantern: 8 tiles is taken (rsprox.com 100229f7 t462), 9 is refused (100229f7 t455, 97d9f5be t575). */
+  const LIGHT_CREATURE_SIGHT_TILES = 8;
+  /**
+   * How near the player walks before the click is answered. Inferred: from farther off they run and are answered at 10
+   * (97d9f5be t569-571, 117ff6dd t16031, t16039), nearer without a step (100229f7 t455, 97d9f5be t575, rsprox.net 1698 t6848).
+   */
+  const LIGHT_CREATURE_APPROACH_TILES = 10;
   /** South of this y is the magical-rock shelf; north of it is the Juna-side ledge. */
   const CHASM_MIDDLE_Y = 9515;
   /**
@@ -166,6 +171,7 @@ module.exports = function registerTearsOfGuthixQuest(api) {
   const LIGHT_CREATURE_STRAIGHT_STEPS = 4;
   const LIGHT_CREATURE_RELEASE_HOP = 2;
   const ATTRACT_MESSAGE = "The light creature is attracted to your beam and comes towards you...";
+  const TOO_FAR_MESSAGE = "That light creature is too far away to see you clearly.";
   const NO_LANTERN_MESSAGE = "You don't have anything to attract the light creature with.";
 
   /**
@@ -537,6 +543,10 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       return true;
     }
     if (crossings.has(player)) return true;
+    if (!creatureSeesLantern(player.getLocation(), npcLocation)) {
+      player.sendMessage(TOO_FAR_MESSAGE);
+      return true;
+    }
     const southSide = player.getLocation().getY() <= CHASM_MIDDLE_Y;
     const destination = southSide ? JUNA_SIDE_LANDING : ROCK_SIDE_LANDING;
     const start = player.getLocation().clone();
@@ -733,13 +743,19 @@ module.exports = function registerTearsOfGuthixQuest(api) {
       Number(x) >= bounds.x0 && Number(x) <= bounds.x1 && Number(y) >= bounds.y0 && Number(y) <= bounds.y1;
   }
 
+  function creatureSeesLantern(from, npcLocation) {
+    const dx = Math.abs(from.getX() - (npcLocation.getX?.() ?? npcLocation.x));
+    const dy = Math.abs(from.getY() - (npcLocation.getY?.() ?? npcLocation.y));
+    return Math.max(dx, dy) <= LIGHT_CREATURE_SIGHT_TILES;
+  }
+
   /** Both the lantern use and the Attract option target the creature from the ledge. */
   function routeLanternToLightCreature(event) {
     const npcId = event.npcId ?? event.npc?.getId?.();
     if (npcId !== LIGHT_CREATURE_NPC_ID || quest.getStage(event.player) !== STAGE_STONE_BOWL ||
       (event.itemId !== undefined && event.itemId !== LIT_SAPPHIRE_LANTERN_ITEM_ID) ||
       !isChasmLightCreature(event.npc?.getLocation?.() ?? event.location)) return;
-    event.range = LIGHT_CREATURE_USE_RANGE;
+    event.range = LIGHT_CREATURE_APPROACH_TILES;
     event.ignoreProjectileClip = true;
   }
 

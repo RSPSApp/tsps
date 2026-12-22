@@ -25,6 +25,8 @@ Newest first. One line each, linked to its issue or PR when there is one.
   the camera pan, the drifting multinpc light creatures, the approach and lockstep carry, the
   timed mining, the chisel animation and sound, the rock climbs and the scroll's bowl. See below.
 - **fixed** Juna wakes and sleeps, from the rsprox.com recordings below.
+- **fixed** A light creature more than 8 tiles away is "too far away to see you clearly"; from farther
+  off the player first walks until within 10 tiles. See The crossing's reach below.
 - **open** Not recorded: what Juna says to a player without the requirements, a second player
   attracting a creature that is already carrying someone, and Attract after the quest. Ours for
   each is in `TearsOfGuthix.Quest.js`.
@@ -87,6 +89,32 @@ the other five send none, so ours stays without it.
   creature shrinks (`light_creature_shrink`, synth 1792) two ticks after the last step, 28 ticks
   after the float-up (30 from 3231,9529 in 1002071). The tick after, the player can move again
   and the creature is the plain creature, two tiles north-east, drifting north.
+
+### The crossing's reach
+
+Tiles are counted from the player to where the creature stands after its step of that tick. From rsprox.com
+[`100229f7`](https://rsprox.com/recordings/100229f78e154250b51397f255f5b133/?from=450&to=470), [`97d9f5be`](https://rsprox.com/recordings/97d9f5be173a4026a085bbd28ea1b14d/?from=562&to=585) and [`117ff6dd`](https://rsprox.com/recordings/117ff6dde52a4f38976fa5920a44c288/?from=16026&to=16050) (all rev 243, normal worlds) and rsprox.net 1698 (world 367):
+
+| Click | Player | Tiles | Answer |
+| --- | --- | --- | --- |
+| 97d9f5be t569 | runs 3236,9524 to 3235,9526, 3234,9527 and 3232,9527 | 12, 11, then 10 | refused at t571 |
+| 117ff6dd t16031 | runs 3231,9529 to 3229,9528 | 11, then 10 | refused the same tick |
+| 117ff6dd t16039 | runs 3229,9528 to 3227,9529 | 12, then 10 | refused the same tick |
+| rsprox.net 1698 t6848 | no step | 9 (10 as clicked) | refused |
+| 100229f7 t455, 97d9f5be t575 | no step | 9 | refused |
+| 100229f7 t462 | no step | 8 | the creature comes |
+
+The refusal is "That light creature is too far away to see you clearly.". The approach to 10 tiles is inferred
+from these six refusals; no public recording states the number.
+
+One click looks different: at 117ff6dd t16046 the player also ran two tiles (3227,9529 to 3227,9527) for a
+creature 6 tiles away, which then came. On this server's collision map 3227,9529 has no line of sight to that
+creature and 3227,9527 has, and every other click above ends with one, so live probably walks until within 10
+tiles and in sight. Here sight is not asked for: the creature comes at once. Asking for it needs a change to
+the shared item-on-NPC approach.
+
+Attract follows the same distances here (ours: the quest treats it as the lantern's use; no public recording of
+a refused Attract was found).
 
 ### The shelf and the rocks
 

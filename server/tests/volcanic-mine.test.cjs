@@ -343,6 +343,7 @@ test('the end: at 50 left the warning and stability 5; at 0 the volcano erupts a
   assert.equal(game.stability, 5);
   ticks(50);
   assert.ok(p.hp <= 0, 'killed by the eruption');
+  assert.ok(p.messages.includes("The volcano is erupting! It's collapsing in!"), 'recorded 227/910571 tick 4832');
 });
 
 test('stability 0: "The mine has become too unstable! It’s collapsing in!" then death', () => {
@@ -833,4 +834,30 @@ test('the boulder: no more chips once the pickaxe is gone', () => {
   } finally {
     Math.random = random;
   }
+});
+
+test('water: one more throw, then the empty vessel is thrown away (recording 227/910574 ticks 6158 and 6230)', () => {
+  const p = enter();
+  const game = Game.gameOf(p);
+  ticks(51);
+  p.moveTo(game.area.at([3816, 10194, 1]));
+  p.__vmFacing = [0, 1];
+  p.setAttribute('volcanic-mine:throws', 2);
+  hooks.items['Heat-proof vessel']['Throw-water']({ player: p });
+  assert.equal(p.messages.at(-1), 'Your vessel has enough water for one more throw.');
+  p.setAttribute('volcanic-mine:throws', 0);
+  hooks.items['Heat-proof vessel']['Throw-water']({ player: p });
+  assert.equal(p.messages.at(-1), 'Your vessel is now empty, so you throw it away.');
+  assert.equal(p.inventory.getAmount(21539), 0, 'the vessel is gone');
+});
+
+test('Pay 3,000: the recorded line and no dialogue (recording 227/910570 tick 260)', () => {
+  const p = fakePlayer();
+  p.inventory.adds(21555, 3100);
+  hooks.npcs.get('7776:3')({ player: p });
+  const boxesBefore = p.boxes.length;
+  hooks.prompts.at(-1).args[3]();
+  assert.equal(p.getAttribute(Common.data.attributes.permanent), true);
+  assert.equal(p.messages.at(-1), 'You can now enter the Volcanic mine. Pete will not ask you for payment again.');
+  assert.equal(p.boxes.length, boxesBefore, 'Pete says nothing more');
 });

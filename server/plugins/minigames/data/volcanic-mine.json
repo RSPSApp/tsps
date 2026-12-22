@@ -136,6 +136,8 @@
     "vent": "You peer into the vent, and judging by the consistency, Vent {vent} is <col=ff0000>{gas}%</col> filled with gas. 50% would be the most stable for the mine.",
     "ouch": "Ouch! Hot hot!",
     "throwsLeft": "Your vessel has enough water for {n} more throws.",
+    "throwOneLeft": "Your vessel has enough water for one more throw.",
+    "permanentLine": "You can now enter the Volcanic mine. Pete will not ask you for payment again.",
     "channel": "It would be unwise to block the channel by hardening the lava there.",
     "chip": "You chip off a part of the boulder.",
     "fragment": "You mine out one {ore} ore fragment.",
@@ -161,11 +163,11 @@
     "mustPay": "You'll need to pay Pete before heading in.",
     "level": "You need a Mining level of 50 to enter the Volcanic Mine.",
     "shift": "A small earthquake below causes the gas levels to shift.",
-    "vesselEmpty": "Your vessel is out of water.",
+    "vesselEmpty": "Your vessel is now empty, so you throw it away.",
     "permanentThanks": "Thanks {name}. You can head in as often as you like from now on.",
     "mineral": "You mine out some {mineral} alongside the fragment.",
     "vortex": "The boulder falls into the lava vortex!",
-    "erupted": "The volcano erupts!"
+    "erupted": "The volcano is erupting! It's collapsing in!"
   },
 
   "dialogue": {

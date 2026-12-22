@@ -277,7 +277,10 @@ function throwWater(event) {
   const { data } = Common;
   const throws = Number(player.getAttribute("volcanic-mine:throws") ?? 0);
   if (throws <= 0) {
+    // Recording 227/910574 tick 6230: the next throw on an empty vessel says so, takes the vessel away and plays synth 2412.
     player.sendMessage(Common.message("vesselEmpty"));
+    if (player.getInventory().getAmount(data.items.vessel) > 0) player.getInventory().delete(data.items.vessel, 1);
+    player.getPacketSender().sendSound?.(2412, 0, 0);
     return true;
   }
   const tile = target(game, player);
@@ -291,7 +294,9 @@ function throwWater(event) {
   const left = throws - 1;
   player.setAttribute("volcanic-mine:throws", left);
   // Recorded: the count on throws 1, 6, 11, 16... (35, 30, 25, 20 left).
-  if ((Number(player.getAttribute(Capacity.INITIAL_THROWS_ATTRIBUTE) ?? data.water.throws) - left) % 5 === 1) player.sendMessage(Common.message("throwsLeft", { n: left }));
+  // Recording 227/910574 (tick 6158): "...enough water for one more throw."
+  if (left === 1) player.sendMessage(Common.message("throwOneLeft"));
+  else if ((Number(player.getAttribute(Capacity.INITIAL_THROWS_ATTRIBUTE) ?? data.water.throws) - left) % 5 === 1) player.sendMessage(Common.message("throwsLeft", { n: left }));
   game.addPoints(player, data.points.throw);
   return true;
 }
@@ -300,7 +305,7 @@ function checkLevel(event) {
   const { player } = event;
   if (!Game.gameOf(player)) return false;
   const left = Number(player.getAttribute("volcanic-mine:throws") ?? 0);
-  player.sendMessage(Common.message("throwsLeft", { n: left }));
+  player.sendMessage(Common.message(left === 1 ? "throwOneLeft" : "throwsLeft", { n: left }));
   return true;
 }
 

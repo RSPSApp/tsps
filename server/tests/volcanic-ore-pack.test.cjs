@@ -22,6 +22,7 @@ function inventory(items = {}) {
     store,
     contains: (id) => (store.get(id) ?? 0) > 0,
     getFreeSlots: () => 28 - [...store.values()].filter((amount) => amount > 0).length,
+    getAmount: (id) => store.get(id) ?? 0,
     delete: (id, amount) => store.set(id, (store.get(id) ?? 0) - amount),
     adds: (id, amount) => store.set(id, (store.get(id) ?? 0) + amount),
     refreshItems: () => {},
@@ -35,6 +36,7 @@ function player(items) {
     messages,
     getInventory: () => inv,
     sendMessage: (line) => messages.push(line),
+    getDialogueManager: () => ({ startDialogues: () => {} }),
   };
 }
 
@@ -72,7 +74,8 @@ test("opening the pack swaps it for noted ores and the broken pickaxe", () => {
   const ores = [...inv.store.entries()].filter(([id]) => id !== OrePack.PACK_ID && id !== 27695);
   assert.ok(ores.reduce((sum, [, amount]) => sum + amount, 0) > 0);
   assert.equal(inv.contains(OrePack.PACK_ID), false);
-  assert.ok(p.messages.includes("You open the pack and find some ores."));
+  // Recording 227/910574: a pack opens without a line, and the pickaxe has its own.
+  assert.equal(p.messages.some((line) => /open the pack/.test(line)), false);
   for (const [id] of ores) {
     const definition = core.ItemDefinition.forId(id);
     assert.equal(definition.isNoted(), true, `${definition.getName()} is added noted`);
@@ -89,7 +92,7 @@ test("a full inventory keeps the pack and asks for space", () => {
   assert.equal(inv.contains(OrePack.PACK_ID), true, "the pack stays");
   assert.equal(inv.store.size, 28, "nothing is added");
   assert.ok(p.messages.some((line) => /free inventory space/.test(line)));
-  assert.equal(p.messages.includes("You open the pack and find some ores."), false);
+  assert.match(p.messages.at(-1), /^You will need another (\d+ free inventory spaces|free inventory space) before you can open the pack\.$/);
 });
 
 /** A real inventory: stack rules matter for the slot count below. */
@@ -128,8 +131,7 @@ test("a held broken pickaxe still needs a slot; a full inventory refuses instead
   assert.equal(inv.contains(OrePack.PACK_ID), true, "the pack stays when the pickaxe would not fit");
   assert.equal(inv.getAmount(27695), 1, "the held pickaxe is not replaced");
   assert.ok(p.messages.some((line) => /free inventory space/.test(line)));
-  assert.equal(p.messages.includes("You open the pack and find some ores."), false);
-  assert.equal(p.messages.includes("You also find a broken dragon pickaxe!"), false);
+  assert.equal(p.messages.includes("You find something unexpected in the ore pack... it's a broken pickaxe!"), false);
 });
 
 test("attachOrePack registers the pack's Open action", () => {
@@ -178,4 +180,27 @@ test("a Raging Echoes character's pack pickaxe comes repaired; anyone else's is 
     assert.equal(p.getInventory().contains(got), true, `league ${type}`);
     assert.equal(p.getInventory().contains(not), false, `league ${type}`);
   }
+});
+
+// Recording 227/910574 (2026-11-14): tick 6645 (two spaces missing), 6651 (one) and 7697 (the pickaxe pack).
+test("the recorded lines: the space refusals and the broken pickaxe with its item box", () => {
+  const random = Math.random;
+  const open = (p) => {
+    Math.random = () => 0; // iron 71, coal 10, silver 10, the pickaxe: four rewards, three slots beyond the pack's own
+    try { OrePack.openOrePack({ player: p, itemId: OrePack.PACK_ID }); } finally { Math.random = random; }
+  };
+  const held = (spare) => ({ [OrePack.PACK_ID]: 1, ...Object.fromEntries(Array.from({ length: 27 - spare }, (_, i) => [i + 1, 1])) });
+  const two = player(held(1));
+  open(two);
+  assert.deepEqual(two.messages, ["You will need another 2 free inventory spaces before you can open the pack."]);
+  const one = player(held(2));
+  open(one);
+  assert.deepEqual(one.messages, ["You will need another free inventory space before you can open the pack."]);
+  const boxes = [];
+  const p = player({ [OrePack.PACK_ID]: 1 });
+  p.getDialogueManager = () => ({ startDialogues: (chain) => boxes.push(chain) });
+  open(p);
+  assert.deepEqual(p.messages, ["You find something unexpected in the ore pack... it's a broken pickaxe!"]);
+  assert.equal(boxes.length, 1, "the item box that says '...broken pickaxe, cool!'");
+  assert.equal(p.getInventory().getAmount(27695), 1);
 });

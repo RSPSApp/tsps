@@ -40,7 +40,8 @@ function pay(player) {
       if (player.getInventory().getAmount(data.items.numulite) < data.entry.permanentFee) return;
       player.getInventory().delete(data.items.numulite, data.entry.permanentFee);
       player.setAttribute(data.attributes.permanent, true);
-      Common.chat(player, [["npc", Common.message("permanentThanks", { name: name(player) })]]);
+      // Recording 227/910570 tick 260 (2026-11-14): this one line and no Pete dialogue.
+      player.sendMessage(Common.message("permanentLine"));
     }],
     [Common.message("payMenuKeep"), () => Common.closeChat(player)],
   ]);

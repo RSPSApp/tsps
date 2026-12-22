@@ -118,7 +118,7 @@ A portrait resumes `questjournal:textlayer` with its slot (0 Mountain Dwarf, 1 W
 A quest asks for this with `journalSelector(player, quest, { row })`, which returns
 `{ script, rows }`: the script and the quest table display name each slot opens, or null for the
 ordinary journal. The portraits are mounted as an overlay, as live does, so walking or talking leaves
-them open.
+them open. That follows from the mount type: no recording has a walk or an NPC click with them up.
 
 **Differs from live:** closing the portraits without picking leaves `busy` at 1 on live (RFD-Start: closed
 at tick 1026, still 1 when reopened at tick 1032). No recording shows what ends it without a pick, and

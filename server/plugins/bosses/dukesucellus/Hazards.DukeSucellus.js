@@ -77,7 +77,9 @@ function preparation(fight) {
   if (eyeTick >= 2 && [0, 2, 4].includes(eyePhase))
     eye(fight, eyePhase / 2);
   if (tick >= 15 && (tick - 15) % 25 === 0) {
-    const phase = Math.floor((tick - 15) / 25) % 3;
+    // The three vent groups take turns for the whole visit: a respawn restarts the clock but not the order, so the first
+    // group after a kill is the one after the last before it (15 of 15 respawns with vents both sides in 1751 and 1827).
+    const phase = s.ventPhase = ((s.ventPhase ?? -1) + 1) % 3;
     for (let row = 0; row < 3; row++)
       gas(fight, Common.data.vents[row * 3 + ((2 - row + phase) % 3)], true);
   }

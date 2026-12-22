@@ -272,8 +272,8 @@ test("the kill closes the extremities, plays its loot effect and music, and the 
   assert.ok(h.packets.some(([name, id]) => name === "sendSong" && id === 759), "Prison Break at the kill");
   placed.length = 0;
   h.packets.length = 0;
-  h.step(23 - 4);
-  assert.notEqual(h.fight, fight, "respawned 23 ticks after the lethal hit");
+  h.step(24 - 4);
+  assert.notEqual(h.fight, fight, "asleep again 23 ticks after his death animation, 24 after the lethal hit (67 of 67 respawns)");
   assert.deepEqual(placed.filter((id) => h.C.data.extremities.some((eye) => eye.id === id)), h.C.data.extremities.map((eye) => eye.id));
   assert.equal(session.boss.getAnimation()?.getId(), 10182);
   assert.ok(h.packets.some(([name, id]) => name === "sendSong" && id === 763), "Eye See You again at respawn");
@@ -508,4 +508,40 @@ test("icefall on the player's tile stuns without the ice barrage impact, with th
   assert.deepEqual(seen.hurts, []);
   h.step();
   assert.deepEqual(seen.hurts, [warned + 5], "the damage a tick after the freeze");
+});
+
+test("the vent groups keep their order across a respawn: the first after a kill is the one after the last before it (1751, 1827)", (t) => {
+  const h = Harness.harness(t);
+  const session = h.enter();
+  h.move([3039, 6434]);
+  const group = () => [...session.passive].filter((npc) => npc.getId() === 12198).map((npc) => h.C.source(session, npc.getLocation()));
+  h.step(17);
+  const first = group();
+  h.step(25);
+  const second = group().filter((tile) => !first.some((seen) => seen[0] === tile[0] && seen[1] === tile[1]));
+  assert.equal(second.length, 3, "a second group 25 ticks on");
+  session.reset(true);
+  h.step(20);
+  const afterRespawn = group().filter((tile) => !first.concat(second).some((seen) => seen[0] === tile[0] && seen[1] === tile[1]));
+  assert.equal(afterRespawn.length, 3, "the first vents after the respawn are the third group, not the first again");
+});
+
+test("he turns into his dead form on the tick of his death animation, and the kill still comes four ticks after it (73 of 73 kills)", (t) => {
+  const h = Harness.harness(t);
+  const session = h.enter();
+  h.fight.wake();
+  h.fight.nextAttack = Infinity;
+  const animation = { npc: session.boss, npcId: session.boss.getId(), location: {} };
+  h.dispatch("onNpcDeathAnimation", animation);
+  assert.equal(session.boss.getNpcTransformationId(), h.C.data.npcs.awake, "nothing before the lethal hit");
+  h.fight.fell();
+  h.dispatch("onNpcDeathAnimation", animation);
+  assert.equal(session.boss.getNpcTransformationId(), h.C.data.npcs.dead, "12192 with his death animation (1751 tick 4175)");
+  assert.equal(Harness.core.NpcDefinition.forId(h.C.data.npcs.dead).getDeathTicks(), 4, "the death task reads its delay from the dead form");
+  h.fight.won(h.p);
+  assert.equal(session.boss.getNpcTransformationId(), h.C.data.npcs.dead);
+});
+
+test("the quest's dead Duke keeps the four ticks to the kill count, as the death task reads them from it (1703 ticks 11231, 11235)", () => {
+  assert.equal(Harness.core.NpcDefinition.forId(12196).getDeathTicks(), 4);
 });

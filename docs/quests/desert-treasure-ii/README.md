@@ -65,8 +65,8 @@ Newest first.
   his centre tile) once a tick; the extremities wake with him (10186), turn to their awake locs and
   idle (10185) every tick to the lethal hit, close (10190) on his death animation and the next tick
   and turn to their dead locs two ticks after it; he plays his death animation (10181), which the
-  quest's form lacked, and the kill count and odd key come four ticks after it (were six); he is
-  seen from the entrance (NPC view distance 32 in the asylum).
+  quest's form lacked, turns into his dead form (12196) on its tick, and the kill count and odd key
+  come four ticks after it (were six); he is seen from the entrance (NPC view distance 32 in the asylum).
 - **fixed** (2026-12-11, review of #7681) Reward lamps could be banked, and banked ones counted
   as owed, so the Mysterious Bandit handed out more lamps with each talk. The lamp is now refused
   by the bank (Wiki, Ancient lamp: "Bankable: No"). The bandit's lamps are now a saved count, not

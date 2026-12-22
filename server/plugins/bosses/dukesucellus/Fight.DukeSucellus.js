@@ -289,7 +289,9 @@ class Fight {
     Hazards.clear(this);
     this.coldFeetEligible = this.perfect && !this.session.ranSinceKill;
     this.session.ranSinceKill = false;
-    this.respawnAt = this.session.tick + Common.data.timing.respawn;
+    // He falls asleep again (10182) 23 ticks after his death animation, which plays the tick after this hook (67 of 67
+    // respawns in 91, 1751 and 1827).
+    this.respawnAt = this.session.tick + Common.data.timing.deathAnimation + Common.data.timing.respawn;
     // 91/555/1751/1827/3285: the extremities close (10190) on the tick of his death animation and the next, and become
     // their dead locs two ticks after it (72 of 72 kills). The killing hit's tick still has the idle loop. His death
     // animation plays on the tick after this hook, when the engine's death task starts.
@@ -340,7 +342,6 @@ class Fight {
         if (ticks * .6 < seconds)
           Common.api.emitCustomEvent('combat-achievements:complete', { player: this.player, task: `Duke Sucellus Speed-${rank}` });
       }
-    this.boss.setNpcTransformationId(Common.data.npcs.dead);
     Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
   }
   duration(key, ticks) {
@@ -362,7 +363,6 @@ class Fight {
     const loot = Common.data.graphics.loot;
     Common.graphic(this.session, loot.id, Common.data.site.loot, 0, loot.height);
     this.player.getPacketSender().sendSong(Common.data.music.kill);
-    this.boss.setNpcTransformationId(Common.data.npcs.dead);
     Common.api.emitCustomEvent('boss-hud:hide', { player: this.player, fade: false, afterTicks: 0 });
   }
   stop() {
@@ -402,6 +402,15 @@ function context({ player, npc, context }) {
   if (f?.over && f.boss === npc && !f.stopped && f.player === player && f.session.fight === f && !f.session.ended && npc.getHitpoints() <= 0)
     context.perfectKill = f.perfect;
 }
+/**
+ * He turns into his dead form (12192) on the tick of his death animation, not with the kill count (91, 555, 1703, 1751,
+ * 1827, 3285: 73 of 73 kills, e.g. 1751 tick 4175). The death task then reads its delay from that form (deathTicks 4).
+ */
+function deathAnimation({ npc }) {
+  const f = fightOf(npc);
+  if (f && f.boss === npc && f.over && !f.stopped && !f.session.ended && f.session.fight === f)
+    npc.setNpcTransformationId(Common.data.npcs.dead);
+}
 function lootLocation(event) {
   const f = fightOf(event.npc);
   if (f && f.boss === event.npc && !f.stopped && !f.session.ended && f.session.fight === f && event.player === f.player)
@@ -439,6 +448,7 @@ function attach(api) {
   api.registerNpcCombatMethodProvider(Common.data.npcs.awake, noDefaultCombat());
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(death);
+  api.onNpcDeathAnimation(deathAnimation);
   api.onCombatHitRoll(playerAttack);
   api.onCombatHitResolved(hitSound);
   api.onCustomEvent('npc-drops:context', context);

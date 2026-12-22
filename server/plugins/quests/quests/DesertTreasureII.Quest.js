@@ -3870,9 +3870,13 @@ module.exports = function registerDesertTreasureII(api) {
     if (!target?.__dt2Sucellus || !target.__dt2SucellusAwake || !attacker?.isPlayer?.() || target.getOwner?.() !== attacker) return;
     ghorrock.arenaHit(attacker.getAttribute(SUCELLUS_AREA)?.arena, hit);
   }
-  /** His death animation closes the asylum's extremities, through the boss plugin's (Ghorrock module). */
+  /**
+   * His death animation: he turns into his dead form (12196) on its tick (1703 tick 11231) and the asylum's extremities
+   * close, through the boss plugin's (Ghorrock module).
+   */
   function handleSucellusDeathAnimation({ npc }) {
     if (!npc?.__dt2Sucellus) return;
+    npc.setNpcTransformationId?.(N.DUKE_SUCELLUS_8);
     ghorrock.arenaDeathAnimation(npc.getOwner?.()?.getAttribute?.(SUCELLUS_AREA)?.arena);
   }
 
@@ -6725,8 +6729,7 @@ module.exports = function registerDesertTreasureII(api) {
       if (area?.arena?.fight) { area.arena.fight.over = true; area.arena.gaze = null; }
       openSucellusLeaveGate(area);
       // 1703 (11231-11235): the kill count and the odd key four ticks after his death animation, which is when this
-      // hook runs (deathTicks 4 for 12195 in npc-combat-defs.json).
-      npc.setNpcTransformationId?.(N.DUKE_SUCELLUS_8);
+      // hook runs (deathTicks 4 for his dead form 12196 in npc-combat-defs.json; he took it with the animation).
       const deathTile = npc.getLocation?.()?.clone?.() ?? npc.getLocation?.();
       const own = (Number(killer.getAttribute("duke-sucellus:kills")) || 0) + 1;
       let announced = false;

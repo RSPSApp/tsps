@@ -245,8 +245,8 @@ test('two normal gas spits are three ticks apart and finish before the next auto
 test('the dead body remains until the captured normal respawn boundary',t=>{
   const h=H.harness(t);const s=h.enter();h.fight.wake();h.fight.fell();s.boss.setHitpoints(0);
   const event={npc:s.boss,killer:h.p,remains:null};h.dispatch('onNpcDeath',event);
-  assert.ok(event.remains?.ticks>0);assert.equal(h.fight.respawnAt,23);
-  const old=h.fight;h.step(22);assert.equal(s.fight,old);h.step();assert.notEqual(s.fight,old);
+  assert.ok(event.remains?.ticks>0);assert.equal(h.fight.respawnAt,24,'23 ticks after his death animation, the tick after the lethal hit');
+  const old=h.fight;h.step(23);assert.equal(s.fight,old);h.step();assert.notEqual(s.fight,old);
 });
 
 test('poison feeding sends the captured green meter instead of changing sleeping hitpoints',t=>{

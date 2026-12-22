@@ -1,4 +1,4 @@
-// Run after `yarn build`: node --test tests/monks-friend-capture.test.cjs
+// Run after `yarn build`: node --test tests/monks-friend-ladders.test.cjs
 //
 // Monk's Friend against six public rsprox.com recordings on normal worlds (docs/quests/monks-friend/README.md).
 // Real Player, PlayerSession and ClientConnection, every plugin, the real cache and map: clicks are packets, and

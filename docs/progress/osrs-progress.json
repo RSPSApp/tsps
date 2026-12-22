@@ -9890,7 +9890,7 @@
             "Confirm the exact reward and any Woodcutting level on the wiki before asserting a number.",
             "2026-11-24, main 74609edfe: The ladder spawns on its recorded tile and rotation (https://github.com/RSPSApp/tsps/pull/4604). Verified by server/tests/qh728-q074.test.cjs. Existing task statuses are unchanged.",
             "2026-12-22: The stages and hand-overs come at the line of each conversation where live has them, and Cedric gulps as his next line shows (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-hand-overs.test.cjs. Existing task statuses are unchanged.",
-            "2026-12-22: Both ladders of the thieves' cave play the climb animation (828) and move the player a tick later, two ticks after the last step when walked up to (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-capture.test.cjs. Existing task statuses are unchanged."
+            "2026-12-22: Both ladders of the thieves' cave play the climb animation (828) and move the player a tick later, two ticks after the last step when walked up to (six public rsprox.com recordings, docs/quests/monks-friend/README.md). Verified by server/tests/monks-friend-ladders.test.cjs. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

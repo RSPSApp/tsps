@@ -627,7 +627,7 @@ test('the stone circle spawns the canonical ladder and scopes both ladder clicks
   assert.equal(ladder.getFace(), 1);
   assert.ok(p.messages.includes('A ladder mysteriously appears.'));
 
-  // Ladders asks for a claim and does the climb (monks-friend-capture.test.cjs drives both with real packets).
+  // Ladders asks for a claim and does the climb (monks-friend-ladders.test.cjs drives both with real packets).
   h.custom.set('ladders:climbUp', [({ destination }) => p.moveTo(destination)]);
   const click = (objectId, x, y) => emit(h, 'ladders:climb', {
     objectId, object: { getLocation: () => new core.Location(x, y, 0) }, clickType: 1,

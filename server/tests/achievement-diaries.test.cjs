@@ -797,15 +797,15 @@ test('diary tasks follow successful native gameplay actions', async t => {
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
   });
 
-  await t.test('Cromperty right-click credits Ardougne Easy after landing once', () => {
+  await t.test('Cromperty right-click credits Ardougne Easy once, as he casts it (rsprox 911540)', () => {
     const player = actor(2682, 3326);
     player.setAttribute('quest.rune_mysteries.stage', 6);
     const npc = spawn(5314, 2683, 3326);
     assert.equal(npc.getCurrentDefinition(player).getName(), 'Wizard Cromperty');
     assert.equal(PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getId(), clickType: 3, handled: false }), true);
     PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getId(), clickType: 3, handled: false });
+    assert.equal(completed(player, 'ardougne', CROMPERTY), true, 'four ticks before the landing');
     advance(3);
-    assert.equal(completed(player, 'ardougne', CROMPERTY), false);
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2682, 3326]);
     advance();
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
@@ -813,7 +813,23 @@ test('diary tasks follow successful native gameplay actions', async t => {
     assert.equal(credits.filter(event => event.player === player && event.diary === 'ardougne' && event.task === CROMPERTY).length, 1);
   });
 
-  await t.test('Cromperty dialogue action EkCGKW teleports and credits after landing', () => {
+  await t.test('Brimstail reports his teleport as he casts it (rsprox 923339)', () => {
+    const player = actor(2408, 9818);
+    player.setAttribute('quest.rune_mysteries.stage', 6);
+    const reported = [];
+    PluginManager.createApi('BrimstailCastTest').onCustomEvent('runecrafting:brimstail-essence', (event) => reported.push(event.player));
+    const npc = spawn(core.NpcIdentifiers.BRIMSTAIL_3, 2409, 9818);
+    assert.equal(npc.getCurrentDefinition(player).getName(), 'Brimstail');
+    assert.equal(npc.getCurrentDefinition(player).getActions()[2], 'Teleport');
+    assert.equal(PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getId(), clickType: 3, handled: false }), true);
+    assert.deepEqual(reported, [player]);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2408, 9818]);
+    advance(4);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
+    assert.equal(reported.length, 1);
+  });
+
+  await t.test('Cromperty dialogue action EkCGKW credits and teleports', () => {
     const player = actor(2682, 3326);
     player.setAttribute('quest.rune_mysteries.stage', 6);
     const npc = spawn(5314, 2683, 3326);
@@ -881,7 +897,7 @@ test('diary tasks follow successful native gameplay actions', async t => {
   }
 
   for (const reason of ['quest incomplete', 'blocked', 'cancelled', 'death', 'logout', 'other wizard']) {
-    await t.test(`Cromperty task is not awarded when ${reason}`, sub => {
+    await t.test(`Cromperty task: ${['cancelled', 'death', 'logout'].includes(reason) ? 'kept through a' : 'not awarded for'} ${reason}`, sub => {
       const player = actor(2682, 3326);
       if (reason !== 'quest incomplete') player.setAttribute('quest.rune_mysteries.stage', 6);
       const npc = spawn(reason === 'other wizard' ? core.NpcIdentifiers.AUBURY_3 : 5314, 2683, 3326);
@@ -897,8 +913,9 @@ test('diary tasks follow successful native gameplay actions', async t => {
       if (reason === 'death') PluginManager.emitPlayerDeath({ player });
       if (reason === 'logout') player.setRegistered(false);
       advance(4);
-      assert.equal(completed(player, 'ardougne', CROMPERTY), false);
-      assert.equal(credits.some(event => event.player === player && event.diary === 'ardougne' && event.task === CROMPERTY), false);
+      const cast = ['cancelled', 'death', 'logout'].includes(reason);
+      assert.equal(completed(player, 'ardougne', CROMPERTY), cast);
+      assert.equal(credits.some(event => event.player === player && event.diary === 'ardougne' && event.task === CROMPERTY), cast);
       assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2682, 3326]);
     });
   }

@@ -930,16 +930,15 @@ function teleportToEssenceMine(player, wizard) {
   // for the teleport's ticks and a `land` that replaces the move into the mine.
   const claim = { player, wizard, from: [at.getX(), at.getY(), at.getZ()], steps: {}, land: null };
   pluginApi.emitCustomEvent("runecrafting:essence-teleport", claim);
-  travel(player, ESSENCE_TELEPORT_TICKS, RUNE_ESSENCE_MINE.clone(), claim.steps, undefined, () => {
-    if (wizardName === "Wizard Cromperty") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_ESSENCE_TELEPORT_TASK });
-    } else if (wizardName === "Brimstail") {
-      pluginApi.emitCustomEvent("runecrafting:brimstail-essence", { player });
-    }
-  }, typeof claim.land === "function" ? claim.land : undefined);
-  // Live credits these two as the wizard casts, four ticks before the landing (rsprox 227/95 ticks 4449 and 4453,
-  // Sedridor; 227/70 ticks 855 and 859, Aubury). No recording shows Cromperty's, so his stays on the landing.
-  if (wizardName === "Archmage Sedridor") {
+  travel(player, ESSENCE_TELEPORT_TICKS, RUNE_ESSENCE_MINE.clone(), claim.steps, undefined, undefined,
+    typeof claim.land === "function" ? claim.land : undefined);
+  // Live credits each wizard's diary task as he casts, four ticks before the landing: Sedridor (rsprox 95, ticks 4449 and
+  // 4453), Aubury (70, 855 and 859), Cromperty (911540, 26615 and 26619) and Brimstail (923339, 1832 and 1836).
+  if (wizardName === "Wizard Cromperty") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_ESSENCE_TELEPORT_TASK });
+  } else if (wizardName === "Brimstail") {
+    pluginApi.emitCustomEvent("runecrafting:brimstail-essence", { player });
+  } else if (wizardName === "Archmage Sedridor") {
     pluginApi.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "have-sedridor-teleport-you-to-the-essence-mine" });
   } else if (wizardName === "Aubury") {
     pluginApi.emitCustomEvent("diary:task", { player, diary: "varrock", task: VARROCK_ESSENCE_TELEPORT_TASK });
@@ -993,7 +992,6 @@ function travel(player, ticks, destination, steps = {}, onRelease = undefined, o
       if (tick < ticks) return;
       releaseTravel(player, token);
       if (land) {
-        // Not in the mine, so the mine-teleport diary tasks (onLanded) don't count.
         land();
         this.stop();
         return;

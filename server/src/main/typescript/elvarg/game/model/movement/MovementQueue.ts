@@ -838,7 +838,7 @@ export class MovementQueue {
             }
             if (npc.canWalkThroughPlayers()) return false;
             const ignored = this.ignoredOccupant?.isPlayer() ? this.ignoredOccupant.getAsPlayer() : null;
-            if (World.isPlayerOccupyingTile(next, ignored, size, privateArea, true, source, npc.isOwnerOnly() ? npc : null)) {
+            if (World.isPlayerOccupyingTile(next, ignored, size, privateArea, true, source, npc.isOwnerOnly?.() ? npc : null)) {
                 return true;
             }
         } else if (this.character.isPlayer() && World.isPlayerBlockingNpcOnTile(next, size, privateArea)) {

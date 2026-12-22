@@ -573,9 +573,12 @@ test('Mountain Dwarf items follow RFD-MountainDwarf: golden ale, the ales, the t
     const closeAsked = { player: p, handled: false };
     custom(h, 'interface:close').forEach(handler => handler(closeAsked));
     assert.equal(closeAsked.handled, true, 'Esc cannot end the scene');
-    const worn = { player: p, packet: { type: 'widget_action', groupId: 387 }, handled: false };
-    custom(h, 'player:widget-action').forEach(handler => handler(worn));
-    assert.equal(worn.handled, true, 'worn items stay on (tick 1017)');
+    const clickTab = groupId => {
+      const click = { player: p, packet: { type: 'widget_action', groupId }, handled: false };
+      custom(h, 'player:widget-action').forEach(handler => handler(click));
+      return click.handled;
+    };
+    assert.deepEqual([387, 218, 149].map(clickTab), [true, true, false], 'worn items stay on (tick 1017), and no spell');
     for (let tick = 0; tick < 5; tick++) core.TaskManager.process();
     assertLatestVarbit(p, 1890, 1, 'still standing behind the black screen');
     core.TaskManager.process();
@@ -850,6 +853,19 @@ test('Rohak sobers before the deal too, and closed talks pick up where they were
     assert.equal(state() & 7, 1);
     to(1100);
     assert.equal(state() & 7, 0, 'one ale wears off without a deal');
+
+    // A step due while he drinks the rest waits for the scene.
+    p.items.set(core.ItemIdentifiers.ASGOLDIAN_ALE, 1);
+    action({ player: p, npcId: 6254, stepId: 'dqFo5Y', kind: 'message', handled: false, pages });
+    to(1195);
+    p.setAttribute('recipe-for-disaster:dwarf-state', 0x100 | 16 | 4);
+    p.getCombat = () => ({ holdFullStall() {}, releaseFullStall() {} });
+    p.delayFor = () => {};
+    action({ player: p, npcId: 6254, stepId: 'mP-U6j', kind: 'message', handled: false, pages });
+    to(1203);
+    assert.equal(state() & 0x1007, 0x1004, 'still four ales in him');
+    to(1206);
+    assert.equal(state() & 0x1007, 3);
 
     // Closed on the fourth ale's line: the next talk finds him drunk at his table.
     const talkTo = h.npcInteraction.find(([target, options]) => target === 'Rohak' && options?.['Talk-to']?.name === 'handleDwarfNpc')[1]['Talk-to'];

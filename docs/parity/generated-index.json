@@ -1482,7 +1482,7 @@
       }
     },
     "Quests/Bone Voyage": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Bone_Voyage",
         "revid": 15411977,
@@ -1490,8 +1490,8 @@
         "latestChangeDate": "2017-10-05"
       },
       "publicArchive": {
-        "query": "text:Bone Voyage",
-        "totalHits": 0,
+        "query": "text:Bone Voyage OR varbit:5795 OR varbit:5798 OR npc:7763 OR interface:604",
+        "totalHits": 1,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -2382,7 +2382,7 @@
       }
     },
     "Quests/The Slug Menace": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Slug_Menace",
         "revid": 15437004,
@@ -2390,7 +2390,7 @@
         "latestChangeDate": "2013-03-05"
       },
       "publicArchive": {
-        "query": "text:The Slug Menace",
+        "query": "text:The Slug Menace OR varbit:2610 OR npc:4797 OR obj:9681 OR interface:460",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -2868,7 +2868,7 @@
       }
     },
     "Quests/Devious Minds": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Devious_Minds",
         "revid": 15292315,
@@ -2876,8 +2876,8 @@
         "latestChangeDate": "2023-01-11"
       },
       "publicArchive": {
-        "query": "text:Devious Minds",
-        "totalHits": 0,
+        "query": "text:Devious Minds OR varbit:1465 OR npc:6222 OR obj:6819",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3552,7 +3552,7 @@
       }
     },
     "Quests/Making Friends with My Arm": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Making_Friends_with_My_Arm",
         "revid": 15424676,
@@ -3560,13 +3560,13 @@
         "latestChangeDate": "2022-11-30"
       },
       "publicArchive": {
-        "query": "text:Making Friends with My Arm",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "text:Making Friends with My Arm OR varbit:6528 OR npc:8439 OR npc:8430 OR loc:33333",
+        "totalHits": 6,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "1694",
+        "newestQualifyingDate": "2024-10-31",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Monkey Madness I": {
@@ -3606,7 +3606,7 @@
       }
     },
     "Quests/Mourning's End Part II": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mourning%27s_End_Part_II",
         "revid": 15432887,
@@ -3614,8 +3614,8 @@
         "latestChangeDate": "2023-02-08"
       },
       "publicArchive": {
-        "query": "text:Mourning's End Part II",
-        "totalHits": 1,
+        "query": "text:Mourning's End Part II OR varbit:1103 OR npc:4010 OR obj:6651 OR loc:9748",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,

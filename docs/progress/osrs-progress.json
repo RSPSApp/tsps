@@ -14188,6 +14188,178 @@
             "server/plugins/quests/quests/BoneVoyage.Quest.js",
             "server/plugins/quests/Quests.plugin.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:Bone Voyage",
+              "varbit:5795",
+              "varbit:5798",
+              "npc:7763",
+              "interface:604"
+            ],
+            "verifiedCommit": "a6995537893fdb483b22269e7c31668b96c4cd02",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/bone-voyage/README.md"
+            ],
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Record a whole run from Curator Haig Halen with 100 Kudos, including the sawmill chain and the sailors.",
+                "Give the Lead Navigator the potion without giving the Junior Navigator the charm and record whether the voyage can start.",
+                "Sail off course until the boat is lost, then record who restarts the voyage."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The refusal for The Dig Site has no transcript words."
+                ]
+              },
+              {
+                "id": "sawmill-chain",
+                "name": "Barge foreman and sawmill agreement",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "sailors-charm-and-potion",
+                "name": "Sailors, bone charm and potion of sealegs",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "handover-and-set-sail",
+                "name": "Handing over and setting sail",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says to give the charm and the potion before the voyage; the code starts it with only the potion handed over."
+                ]
+              },
+              {
+                "id": "barge-sailing",
+                "name": "Sailing minigame",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says to talk to the Junior Navigator to start again after getting lost; the code restarts through the Lead Navigator.",
+                  "Wind, rudder strength and the lost limit are estimates."
+                ]
+              },
+              {
+                "id": "rewards-and-travel",
+                "name": "Quest point, Fossil Island access and note book",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Dialogue text comes from the transcript export; lines and branches were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording are not given by the Wiki text (image only); needs a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, interface and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Ids matched by name against the repository's RuneLite gameval tables (client/runelite/api/gameval), not against the binary cache."
+              }
+            ]
+          },
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -14270,74 +14442,7 @@
                 "server/plugins/quests/QuestRuntime.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:Bone Voyage"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Bone Voyage core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "Cold War",
@@ -23128,6 +23233,230 @@
             "server/plugins/quests/quests/SlugMenace.Quest.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:The Slug Menace",
+              "varbit:2610",
+              "npc:4797",
+              "obj:9681",
+              "interface:460"
+            ],
+            "verifiedCommit": "a6995537893fdb483b22269e7c31668b96c4cd02",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/the-slug-menace/README.md"
+            ],
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Publish the whole-quest revision 242 capture the repository cites, or record a new normal-world run from Sir Tiffy to the hand-in.",
+                "Finish Mayor Hobb's questions and wait without clicking, to see when Savant calls.",
+                "Leave the torn-page puzzle solved and record whether it closes by itself.",
+                "Die or teleport during the Slug Prince fight, re-enter, and attack it with Ranged and Magic; record Protect from Melee."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The block on starting while Devious Minds is active has no Wiki statement."
+                ]
+              },
+              {
+                "id": "witchaven-investigation",
+                "name": "Witchaven interviews, Mayor scan and church",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says Savant contacts the player after the Mayor conversation ends; the code waits for another Talk-to (its comment cites a capture)."
+                ]
+              },
+              {
+                "id": "shrine-and-translation",
+                "name": "Shrine, door scan, dead slug and Jorral",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Exact tiles and messages have no Wiki source."
+                ]
+              },
+              {
+                "id": "missing-pages-and-glue",
+                "name": "Three pages, swamp paste and Bailey's glue",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Reclaiming lost pages is this repository's own rule."
+                ]
+              },
+              {
+                "id": "torn-page-puzzle",
+                "name": "Torn page puzzle",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says the puzzle closes automatically; the code keeps it open (its comment cites a capture).",
+                  "Solve tolerance is an estimate."
+                ]
+              },
+              {
+                "id": "rune-shaping-and-empowering",
+                "name": "Shaping and empowering the runes",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki gives the success chance for shaping; its use for empowering is unsourced."
+                ]
+              },
+              {
+                "id": "imposing-door-and-slug-prince",
+                "name": "Door and Slug Prince",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Protect from Melee blocking all damage, Prince stats and re-entry were not checked."
+                ]
+              },
+              {
+                "id": "mother-mallum-and-hand-in",
+                "name": "Mother Mallum, teleport and hand-in",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scene staging has no Wiki source."
+                ]
+              },
+              {
+                "id": "rewards",
+                "name": "Quest points, experience and Proselyte",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Proselyte armour pack price was not checked."
+                ]
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Dialogue text comes from the transcript export; lines and branches were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording are not given by the Wiki text (image only); needs a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal code cites a capture that is not public; only the Wiki walkthrough was read."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [],
+                "notes": "Ids matched by name against the repository's RuneLite gameval tables (client/runelite/api/gameval), not against the binary cache."
+              }
+            ]
+          },
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/SlugMenace.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the investigation/puzzle chain on server/plugins/quests/quests/KnightsSword.Quest.js, reusing the existing Runecrafting altars.",
@@ -23209,70 +23538,7 @@
                 "server/plugins/quests/QuestRuntime.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:The Slug Menace"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising The Slug Menace core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "A Soul's Bane",
@@ -28117,6 +28383,198 @@
             "server/plugins/quests/quests/DeviousMinds.Quest.js",
             "server/plugins/quests/QuestRuntime.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:Devious Minds",
+              "varbit:1465",
+              "npc:6222",
+              "obj:6819"
+            ],
+            "verifiedCommit": "a6995537893fdb483b22269e7c31668b96c4cd02",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "docs": [
+              "docs/quests/devious-minds/README.md"
+            ],
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Start the quest at the Paterdomus monk, then grind the mithril 2h sword on Doric's whetstone and string it, trying a bow string spool as well.",
+                "Use the orb on a degraded pouch, then on a colossal pouch; go through the Law Altar and use it on the Entrana altar, and record the inventory after the cutscene.",
+                "Before talking to the High Priest, try searching at Paterdomus; then follow the normal order to Sir Tiffy and record the scroll and journal."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Refusal dialogue branches were not compared line by line."
+                ]
+              },
+              {
+                "id": "blade-and-bow-sword",
+                "name": "Whetstone and stringing",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says the bow string spool works on the slender blade; the handler accepts only bow string ids."
+                ]
+              },
+              {
+                "id": "orb-and-pouch",
+                "name": "Orb into a pouch",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says the pouch must not be degraded; the degraded colossal pouch id 26786 is accepted."
+                ]
+              },
+              {
+                "id": "smuggling-and-altar",
+                "name": "Entrana smuggling and altar placement",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says the colossal pouch survives; the code leaves the orb-filled colossal pouch 26906 in the inventory, and Empty then returns a second orb."
+                ],
+                "notes": "Large pouch destruction and the Entrana item policy match the Wiki."
+              },
+              {
+                "id": "assassin-cutscene",
+                "name": "Assassin cutscene",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki describes a staged cutscene; the code sends its transcript lines to the chatbox without actors."
+                ]
+              },
+              {
+                "id": "investigation-and-hand-in",
+                "name": "High Priest, dead monk and Sir Tiffy",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The dead monk can be searched before the High Priest has been spoken to; whether live allows this is unknown."
+                ]
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Dialogue text comes from the transcript export; lines and branches were not compared one by one."
+                ]
+              },
+              {
+                "id": "rewards",
+                "name": "Quest points and experience",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording are not given by the Wiki text (image only); needs a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Varbit values per stage were not checked."
+                ],
+                "notes": "Ids matched by name against the repository's RuneLite gameval tables (client/runelite/api/gameval), not against the binary cache."
+              }
+            ]
+          },
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/DeviousMinds.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model the whetstone/smuggling chain on server/plugins/quests/quests/KnightsSword.Quest.js.",
@@ -28199,70 +28657,7 @@
                 "server/plugins/quests/QuestRuntime.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:Devious Minds"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Devious Minds core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "Dragon Slayer I",
@@ -34436,6 +34831,287 @@
             "server/plugins/quests/quests/MakingFriendsWithMyArm.Quest.js",
             "server/plugins/quests/Quests.plugin.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:Making Friends with My Arm",
+              "varbit:6528",
+              "npc:8439",
+              "npc:8430",
+              "loc:33333"
+            ],
+            "verifiedCommit": "a6995537893fdb483b22269e7c31668b96c4cd02",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "Try to start with 66 Firemaking but lower Mining, Agility or Construction, and record what Burntmeat and Wolfbone say.",
+                "Record the rockslide climb with one failure, the sneak through Weiss, the stepping stones and mining the cave exit.",
+                "Record the whole Don't Know What and Mother fights, including hitting Mother before the fire is out, leaving, dying and re-entering.",
+                "Record the wedding, goat dung, notes, completion scroll, journal and the post-quest note hand-in to Burntmeat."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki marks Mining, Agility and Construction boostable and not all needed to start; the code demands all four base levels.",
+                  "The Wolfbone Firemaking refusal is not played."
+                ]
+              },
+              {
+                "id": "my-arm-and-larry",
+                "name": "My Arm, Larry and the sail to Weiss",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scene staging has no Wiki source."
+                ]
+              },
+              {
+                "id": "weiss-climb",
+                "name": "Wreck, rope and rockslides",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No Agility check or failure damage at any obstacle.",
+                  "Searching the wreck advances the stage with no earlier stage required."
+                ]
+              },
+              {
+                "id": "sneak-and-stepping-stones",
+                "name": "Sneak through Weiss and stepping stones",
+                "state": "unimplemented",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No thrown-rock evasion and no stepping stone path; the prose conditions always report success."
+                ]
+              },
+              {
+                "id": "cave-exit",
+                "name": "Mining the cave exit",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No Mining level check (Wiki: 72, boostable)."
+                ]
+              },
+              {
+                "id": "mother-audience-and-plan",
+                "name": "Meeting Mother and the plan",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "wise-old-man-coffin-and-potion",
+                "name": "Wise Old Man, coffin and cadava potion",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No Construction level check at the coffin."
+                ]
+              },
+              {
+                "id": "corpse-and-prison",
+                "name": "Showing the corpse, prison and Odd Mushroom",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "dont-know-what-fight",
+                "name": "Don't Know What fight",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No special ranged attack through prayer and no teleport block; no combat definition for NPC 8439."
+                ]
+              },
+              {
+                "id": "fire-and-mother-fight",
+                "name": "Fire of Domination and Mother fight",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Filling a bucket and dousing the fire have no stage gate, so Odd Mushroom and Don't Know What can be skipped.",
+                  "Mother does not appear before the fire is out; no melee prayer drain; no teleport block."
+                ]
+              },
+              {
+                "id": "wedding-dung-and-notes",
+                "name": "Wedding, goat dung and fire notes",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The dung stays in the inventory after the hand-over; live behaviour is unknown."
+                ]
+              },
+              {
+                "id": "post-quest-handin",
+                "name": "Post-quest note hand-in",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says Wolfbone gives burnt meat; the code gives nothing."
+                ]
+              },
+              {
+                "id": "rewards",
+                "name": "Quest points, experience and unlocks",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The house portal to Troll Stronghold was not checked."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says the scroll reads 'You have Made Friends with My Arm!'; the code uses the standard wording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Dialogue text comes from the transcript export; lines and branches were not compared one by one."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Stage values were not checked."
+                ],
+                "notes": "Ids matched by name against the repository's RuneLite gameval tables (client/runelite/api/gameval), not against the binary cache."
+              }
+            ]
+          },
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -34514,74 +35190,7 @@
                 "server/plugins/quests/quests/MakingFriendsWithMyArm.Quest.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:Making Friends with My Arm"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Making Friends with My Arm core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ],
-                "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "Monkey Madness I",
@@ -35072,6 +35681,242 @@
             "server/plugins/quests/quests/MourningsEndPartII.Quest.js",
             "server/plugins/quests/Quests.plugin.js"
           ],
+          "parity": {
+            "schemaVersion": 2,
+            "targetMode": "normal",
+            "searchHints": [
+              "text:Mourning's End Part II",
+              "varbit:1103",
+              "npc:4010",
+              "obj:6651",
+              "loc:9748"
+            ],
+            "verifiedCommit": "a6995537893fdb483b22269e7c31668b96c4cd02",
+            "verifiedCacheTarget": "osrs-243_2026-12-09",
+            "wikiConflicts": [],
+            "captureRequest": {
+              "needed": true,
+              "targetMode": "normal",
+              "steps": [
+                "From Arianwyn, record the tunnel access, the temple entrance scene, the chisel on the black crystal and Eluned's replacement.",
+                "Drop the newly made crystal and record Arianwyn replacing it.",
+                "Record all five chest puzzles and the Death Altar puzzle, including one fall from the wall supports, one reset and one relog mid-puzzle.",
+                "Record Thorgel's list hand-in, charging the crystal with a tiara, resealing, the scroll and the journal at each stage."
+              ]
+            },
+            "aspects": [
+              {
+                "id": "start-and-requirements",
+                "name": "Start and requirements",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No requirement check in this quest; Part I is enforced only because the Part I Arianwyn handler registers first. Not tested."
+                ]
+              },
+              {
+                "id": "tunnel-access-and-temple-entry",
+                "name": "Essyllt, new key and temple entrance",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Wearing mourner gear is not enforced and no handler reads the new key."
+                ]
+              },
+              {
+                "id": "crystal-sample-and-replacement",
+                "name": "Blackened crystal and Eluned",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The Wiki says a lost newly made crystal can be replaced by Arianwyn; after stage 5 the code never gives one again, so the quest cannot be finished."
+                ]
+              },
+              {
+                "id": "light-puzzles",
+                "name": "Mirror and crystal light puzzles, chests and obstacles",
+                "state": "unimplemented",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No mirrors, coloured or fractured crystals, chests, light beams, rope shortcut or wall supports; using the dispenser opens the altar door."
+                ]
+              },
+              {
+                "id": "temple-corpses-and-monsters",
+                "name": "Dead dig team, journal items and monsters",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Shadow and dark beast spawns exist; their stats and behaviour were not checked."
+                ]
+              },
+              {
+                "id": "thorgel-item-list",
+                "name": "Thorgel's item list",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "The 47 fixed items and the three random trios match, except that the slashed book is not accepted for the battered book."
+                ]
+              },
+              {
+                "id": "death-altar-charge",
+                "name": "Charging the crystal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Only a death talisman is accepted (no tiara, catalytic talisman or tiara, or Runecraft cape).",
+                  "Charging is bound to the ruins object 34823, not to the altar inside the Death Altar.",
+                  "Death runes cannot be crafted during the quest.",
+                  "A player who already has a talisman must still talk to Thorgel first."
+                ]
+              },
+              {
+                "id": "reseal-and-report",
+                "name": "Reseal the temple and report",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "rewards",
+                "name": "Quest points, experience and trinket",
+                "state": "wiki-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": []
+              },
+              {
+                "id": "post-quest-unlocks",
+                "name": "Post-quest unlocks",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "No code reads the crystal trinket; Dark beast and Guardians of the Rift unlocks were only partly checked."
+                ]
+              },
+              {
+                "id": "dialogue-branches",
+                "name": "Dialogue branches",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Dialogue text comes from the transcript export; lines and branches were not compared one by one."
+                ]
+              },
+              {
+                "id": "completion-scroll",
+                "name": "Completion scroll",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Scroll layout and wording are not given by the Wiki text (image only); needs a recording."
+                ]
+              },
+              {
+                "id": "journal",
+                "name": "Journal",
+                "state": "unverified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Journal text was not compared with a source; needs a recording."
+                ]
+              },
+              {
+                "id": "ids",
+                "name": "Item, NPC, object and variable ids",
+                "state": "cache-verified",
+                "provenance": "audited",
+                "targetMode": "normal",
+                "audit": {
+                  "ref": "Track A B6 Wiki and code audit of a6995537893fdb483b22269e7c31668b96c4cd02",
+                  "date": "2026-12-22"
+                },
+                "rsprox": [],
+                "uncovered": [
+                  "Stage values were not checked."
+                ],
+                "notes": "Ids matched by name against the repository's RuneLite gameval tables (client/runelite/api/gameval), not against the binary cache."
+              }
+            ]
+          },
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "Quest objectives remain partial where the module documents substituted puzzles, travel, followers or encounters; completion alone is not treated as full OSRS equivalence.",
@@ -35147,70 +35992,7 @@
                 "server/plugins/quests/quests/MourningsEndPartII.Quest.js"
               ]
             }
-          ],
-          "parity": {
-            "schemaVersion": 2,
-            "targetMode": "normal",
-            "searchHints": [
-              "text:Mourning's End Part II"
-            ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
-            "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
-            "captureRequest": {
-              "needed": true,
-              "targetMode": "normal",
-              "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Mourning's End Part II core flows, refusal/failure states, and logout/recovery edge cases."
-              ]
-            },
-            "aspects": [
-              {
-                "id": "register-quest-state-and-requirements",
-                "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-dialogue-branches",
-                "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              },
-              {
-                "id": "implement-objectives-and-world-interactions",
-                "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
-                ]
-              },
-              {
-                "id": "implement-journal-rewards-and-completion",
-                "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
-                "targetMode": "normal",
-                "rsprox": [],
-                "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
-              }
-            ]
-          }
+          ]
         },
         {
           "name": "A Night at the Theatre",

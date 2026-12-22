@@ -150,7 +150,9 @@ function anythingForMe(player) {
 /** The Wiki: the death animation picker opens here; it isn't built yet, so Death stops at his question. */
 function changeDeath(player) {
   Common.talk(player, [
-    { npc: "Er... I suppose so.", mood: "neutral" },
+    Common.state(player).ironman === "hardcore"
+      ? { npc: "Planning your untimely demise already I see.", mood: "neutral" }
+      : { npc: "Er... I suppose so.", mood: "neutral" },
     { npc: "How would you like to... die?", mood: "quiz" },
   ]);
 }

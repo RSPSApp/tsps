@@ -149,8 +149,59 @@ function announce(player, task) {
   player.sendMessage(`CA_ID:${task.id}|Congratulations, you've completed ${article(tierName)} ${tierName} combat task: <col=${TASK_NAME_COLOUR}>${task.name}</col> (${pointsText(task)}).`);
 }
 
+/**
+ * Who hands the rewards out, as live words it: Raging Echoes (rev 227 "Leagues V") "either Ghommal or the Sage in
+ * Lumbridge", Demonic Pacts (237) "either Ghommal or Leagues Tutor In Yama's League lair", Grid Master (234) "Laidee
+ * Gnonock", the main game (231) "Ghommal".
+ */
+function rewardsFrom(player) {
+  const query = { player, league: null };
+  pluginApi?.emitCustomEvent("league:profile", query);
+  const league = Number(query.league);
+  if (query.league !== null && league === 5) return "either Ghommal or the Sage in Lumbridge";
+  if (query.league !== null && league === 6) return "either Ghommal or Leagues Tutor In Yama's League lair";
+  const grid = { player, playing: false };
+  pluginApi?.emitCustomEvent("gridmaster:is-playing", grid);
+  return grid.playing === true ? "Laidee Gnonock" : "Ghommal";
+}
+
 function announceUnlock(player, tier) {
-  player.sendMessage(`You've completed enough Combat Achievement tasks to unlock ${tier.name} Tier rewards! You can now claim your rewards from Ghommal.`);
+  player.sendMessage(`You've completed enough Combat Achievement tasks to unlock ${tier.name} Tier rewards! You can now claim your rewards from ${rewardsFrom(player)}.`);
+}
+
+/** The tier lines waiting for the next tick, by player (`announceLater`). */
+const pendingUnlocks = new Map();
+
+/**
+ * Announces tiers one tick on: live sends a task's tier line the tick after the unlock message an area hands its tasks
+ * with (237/01107: the tasks and the area line on tick 4958, the tier line on 4959). Tiers asked for in the same tick
+ * go out together, in order, once. A player who logs out first gets nothing: the tier's status varbit is already set
+ * and is sent again at login, so the line is not owed and is never repeated.
+ */
+function announceLater(player, tiers) {
+  if (!tiers.length) return;
+  const waiting = pendingUnlocks.get(player);
+  if (waiting) {
+    waiting.push(...tiers);
+    return;
+  }
+  pendingUnlocks.set(player, [...tiers]);
+  const { Task, TaskManager } = pluginApi.core;
+  // Its own key: a cancel of the player's tasks (logout, a quest) must not strand the entry, and the task always clears it.
+  const key = {};
+  TaskManager.submit(new (class extends Task {
+    constructor() {
+      super(1, key, false);
+    }
+
+    execute() {
+      this.stop();
+      const list = pendingUnlocks.get(player) ?? [];
+      pendingUnlocks.delete(player);
+      if (player.isRegistered?.() === false) return;
+      for (const each of list) announceUnlock(player, each);
+    }
+  })());
 }
 
 /**
@@ -181,7 +232,7 @@ function popup(player, task) {
  * Finishes a task, by id, cache name or task. True when it was not done before. `silent` skips the
  * messages and popup (retroactive completions at login).
  */
-function complete(player, taskRef, { silent = false } = {}) {
+function complete(player, taskRef, { silent = false, unlockMessages = false } = {}) {
   const task = typeof taskRef === "object" ? taskRef : typeof taskRef === "string" ? Data.taskNamed(taskRef) : Data.task(taskRef);
   if (!player || !task || isComplete(player, task.id)) return false;
   const before = points(player);
@@ -206,6 +257,10 @@ function complete(player, taskRef, { silent = false } = {}) {
     announce(player, task);
     for (const each of unlocked) announceUnlock(player, each);
     popup(player, task);
+  } else if (unlockMessages) {
+    // A task handed out with an area (Demonic Pacts): no task line or popup, but a tier it reaches is still announced,
+    // a tick after the area's own message.
+    announceLater(player, unlocked);
   }
   pluginApi?.emitCustomEvent("combat-achievements:completed", { player, silent, task: { id: task.id, name: task.name, tier: task.tier } });
   return true;
@@ -227,4 +282,6 @@ Object.assign(module.exports, {
   COMPLETED_ATTRIBUTE, CLAIMED_ATTRIBUTE,
   isComplete, completedTasks, points, claimedTiers, teamCap, excused, thresholdFor, tierStatus, claimableTiers, setClaimed,
   tierCount, monsterCount, sendAll, sendCounts, complete, announceFailure, reset,
+  /** How many players have a tier line waiting for the next tick (a test's check that nothing is left holding one). */
+  pendingAnnouncements: () => pendingUnlocks.size,
 });

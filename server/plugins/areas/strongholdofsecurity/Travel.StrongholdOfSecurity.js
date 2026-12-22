@@ -24,6 +24,7 @@ const { Task } = require("../../../src/main/typescript/elvarg/game/task/Task");
 const { DialogueChainBuilder } = require("../../../src/main/typescript/elvarg/game/model/dialogues/builders/DialogueChainBuilder");
 const { StatementDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/StatementDialogue");
 const { EndDialogue } = require("../../../src/main/typescript/elvarg/game/model/dialogues/entries/impl/EndDialogue");
+const CountCheck = require("./CountCheck.StrongholdOfSecurity");
 const Data = require("./Data.StrongholdOfSecurity");
 
 /** cws_warning_4: "Are you sure you want to climb down?" (579). */
@@ -64,6 +65,7 @@ function enter(event) {
   if (event.object?.getId?.() !== Data.DATA.entrance.object) return false;
   event.player.moveTo(Data.toLocation(Data.DATA.entrance.to));
   statement(event.player, Data.DATA.entrance.message);
+  CountCheck.entered(event.player);
   return true;
 }
 

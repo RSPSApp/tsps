@@ -90,6 +90,7 @@ function makePlayer(username = 'sea-slug-test') {
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
     getLocation: () => location,
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }),
     moveTo: next => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: animation => log.push(['performAnimation', animation.getId?.() ?? animation.id]),
     performGraphic: graphic => log.push(['performGraphic', graphic.getId?.() ?? graphic.id]),

@@ -524,6 +524,46 @@ test("an item used on a player after a walk works, unless a trade or a death sto
   assert.equal(wishing(carol), false);
 });
 
+test("an item used on a player stops when the item has left its slot on the way", async (t) => {
+  // The trade screens' buttons wait on both clocks, so each tick moves them on by its 600 ms.
+  let elapsed = 0;
+  const [now, performanceNow] = [Date.now.bind(Date), performance.now.bind(performance)];
+  t.mock.method(Date, "now", () => now() + elapsed);
+  t.mock.method(performance, "now", () => performanceNow() + elapsed);
+  const pass = (n) => { for (let i = 0; i < n; i++) { elapsed += 600; ticks(); } };
+  const { CHRISTMAS_CRACKER: CRACKER } = core.ItemIdentifiers;
+  const trade = (action) => ({ type: "trade_action", action, itemId: CRACKER, slot: 0, quantity: 1 });
+
+  // A 23-tile route round the buildings west of Varrock square: accepting pauses a player for a
+  // second, which would end a walk along a straight lane.
+  core.RegionManager.loadMapFiles(3225, 3441);
+  const friend = actor(t, 3230, 3440);
+  const alice = actor(t, 3225, 3441, [[CRACKER, 1], [CRACKER, 1]]);
+  const bob = actor(t, 3226, 3441);
+  pass(1);
+  await send(alice, { type: "player_option", index: bob.player.getIndex(), option: 2 });
+  pass(1);
+  await send(alice, itemOnPlayer(alice, friend, CRACKER));
+  await send(bob, { type: "player_option", index: alice.player.getIndex(), option: 2 });
+  pass(1);
+  assert.equal(alice.player.getTrading().getState(), TRADE_OPEN, "the trade opened");
+  await send(alice, trade("offer"));
+  pass(7);
+  for (const action of ["accept", "confirm_accept"]) {
+    await send(alice, trade(action));
+    pass(action === "accept" ? 0 : 2);
+    await send(bob, trade(action));
+    if (action === "accept") pass(2);
+  }
+  assert.equal(held(bob, CRACKER), 1, "the trade went through");
+  assert.equal(alice.player.busy(), false);
+  assert.ok(alice.player.getLocation().getDistance(friend.player.getLocation()) > 1, "Alice has not arrived yet");
+  pass(20);
+  assert.equal(alice.player.getLocation().getDistance(friend.player.getLocation()), 1, "Alice reached the other player");
+  assert.equal(alice.player.getCreationMenu() != null, false, "the use stopped");
+  assert.equal(held(alice, CRACKER), 1, "the cracker in the other slot stays");
+});
+
 test("a player's option after a walk runs, unless a trade opened on the way", async (t) => {
   const REPORT = 8;
   const ran = [];

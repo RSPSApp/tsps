@@ -400,6 +400,11 @@ function end(session, loser) {
     pluginApi.emitCustomEvent("persistence:save", { player, reason: "duel-settlement" });
   }
 }
+/** "persistence:window-items": a stake leaves the inventory as the fight starts, and is still its owner's until the end. */
+function savedStake({ player, items }) {
+  const session = sessions.get(player);
+  if (session?.stage === "fight") items.push(...session.offers.get(player).values());
+}
 function snapshot(player) {
   return [player.getInventory(), player.getEquipment()].map(container =>
     container.getItems().map(item => `${item.getId()}:${item.getAmount()}:${JSON.stringify(item.getMeta?.() ?? null)}`).join(",")).join(";");
@@ -823,6 +828,7 @@ module.exports = {
     api.onPlayerDisconnect(disconnect);
     api.onPlayerLogout(disconnect);
     api.onPlayerDeath(handleDeath);
+    api.onCustomEvent("persistence:window-items", savedStake);
     api.onCustomEvent("pvp:count-stats", excludePvpStats);
     api.onCustomEvent("combat:safe-pvp", describeSafePvp);
     api.onShouldDropItemsOnDeath(shouldDrop);

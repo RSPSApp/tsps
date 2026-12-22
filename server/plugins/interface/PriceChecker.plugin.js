@@ -212,7 +212,8 @@ class PriceCheckerContainer extends ItemContainer {
 // the floor if the inventory filled while Guide prices was open.
 // "price-checker:remove-temporary-items" { player, discard(id, item), keepOpen? }: what `discard` accepts is taken out of
 // the window (it may read the item first); the window then closes, unless `keepOpen` (the caller closes it itself, with
-// "price-checker:close", once its own clean-up has made room).
+// "price-checker:close", once its own clean-up has made room). The same items as a save kept them beside a full inventory
+// go too (OpenWindowItems), so an activity's clean-up at login needs only this event.
 function removeTemporaryItems({ player, discard, keepOpen }) {
   const checker = player.__priceCheckerContainer;
   if (!checker) return;
@@ -252,6 +253,14 @@ function closeIfOpen({ player, overflowAt }) {
   if (open) player.getPacketSender().sendInterfaceRemoval();
 }
 
+const WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items"; // PlayerSave.WINDOW_ITEMS_ATTRIBUTE (given back by OpenWindowItems)
+
+/** Their own boat is at sea. A logout has recorded it and stepped them ashore before the window closes (Sailing.onLogout). */
+function sailing(player) {
+  const state = player.getSailing?.();
+  return state?.boats.find((boat) => boat.slot === state.activeBoatSlot)?.location.kind === "at_sea";
+}
+
 // Closing the price checker (or logging out) hands everything back, like OSRS.
 function returnItems({ player, interfaceId }) {
   const priceChecker = player?.__priceCheckerContainer;
@@ -260,17 +269,33 @@ function returnItems({ player, interfaceId }) {
   }
   // "price-checker:logout" { player }: an activity they are in takes its own items back first, as at its other exits.
   if (player.isLoggingOut?.() && priceChecker.getValidItems().length > 0) pluginApi.emitCustomEvent("price-checker:logout", { player });
-  // Closing can't be refused and the checker isn't saved, so what doesn't fit goes on the floor.
+  // Closing can't be refused, so what doesn't fit goes on the floor. Not at a logout inside an instance or on their boat:
+  // the floor there is gone with the instance, and the next login is aboard again (Sailing.onLogin). It is kept beside the
+  // inventory (as a save with the window open keeps it) and comes back at that login, wherever it puts the player.
   const inventory = player.getInventory();
+  const keep = player.isLoggingOut?.() && (!!player.getPrivateArea?.() || sailing(player));
+  const waiting = [];
   let dropped = false;
   for (const item of priceChecker.getValidItems()) {
     const returned = item.clone();
+    const fits = keep ? Math.max(0, Math.min(returned.getAmount(), inventory.getAddableAmount(returned))) : returned.getAmount();
     dropped ||= inventory.getAddableAmount(returned) < returned.getAmount();
     priceChecker.deleteAtSlot(priceChecker.getItems().indexOf(item), returned.getAmount(), false);
-    inventory.forceAdd(player, returned);
+    if (fits > 0) inventory.forceAdd(player, returned.clone().setAmount(fits));
+    if (fits < returned.getAmount()) waiting.push({ id: returned.getId(), amount: returned.getAmount() - fits, meta: returned.getMeta() ?? null });
+  }
+  if (waiting.length > 0) {
+    const rows = player.getAttribute(WINDOW_ITEMS_ATTRIBUTE);
+    player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(rows) ? rows : []), ...waiting]);
+    dropped = false;
   }
   inventory.refreshItems();
   if (dropped) player.sendMessage("Your inventory is full, so your items from the price checker have been placed on the ground.");
+}
+
+/** "persistence:window-items": a save has the checker's items with the player's own. */
+function savedItems({ player, items }) {
+  items.push(...(player.__priceCheckerContainer?.getValidItems() ?? []));
 }
 
 function getPriceChecker(player) {
@@ -379,6 +404,7 @@ module.exports = {
   register(api) {
     pluginApi = api;
     api.onCustomEvent("interface:closed", returnItems);
+    api.onCustomEvent("persistence:window-items", savedItems);
     api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems);
     api.onCustomEvent("price-checker:close", closeIfOpen);
     api.onInterfaceActionButton(

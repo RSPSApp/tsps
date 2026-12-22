@@ -1434,6 +1434,8 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function enterVilla(player) {
     if (stageOf(player) < 12) return;
     if (!ownGear(player)) {
+      // The Head Butler takes everything: closing a window (Guide prices) puts what it holds back in the inventory.
+      if (player.getInterfaceId?.() > 0) player.getPacketSender().sendInterfaceRemoval();
       const blank = container => container.getItems().map(() => [-1, 0, null]);
       const equipment = blank(player.getEquipment());
       equipment[Equipment.BODY_SLOT] = [UNIFORM_TOP_VILLA, 1, null];

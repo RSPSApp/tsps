@@ -7021,9 +7021,10 @@ module.exports = function registerDesertTreasureII(api) {
     if (attacker.__dt2FinalFigureAttacks >= FINAL_FIGURE_SPECIAL_ATTACKS) startFinalFigureSpecial(owner, attacker);
   }
   function storeFinalCellGear(p, attribute = FINAL_CELL_GEAR) {
+    // First of all: closing a window (Guide prices) puts the items it holds back in the inventory.
+    if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
     p.setAttribute(attribute, { inventory: save(p.getInventory()), equipment: save(p.getEquipment()) });
-    if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const clear = (container) => {
       container.setItems(container.getItems().map(() => new Item(-1, 0)));
       container.refreshItems();

@@ -273,3 +273,88 @@ test("Death on the Isle's villa: shut while the Head Butler holds everything", a
   f.player.needsPlacement = false;
   await collectsOutside(f);
 });
+
+const SWORD = 1319; // Rune 2h sword
+const PRICE_CHECKER = 464;
+
+/** Guide prices, opened by its button, holding everything it takes. */
+async function guidePrices(f) {
+  f.player.needsPlacement = false;
+  for (const button of [widget(387, 3), widget(PRICE_CHECKER, 10)]) {
+    await f.connection.dispatch([button]);
+    f.connection.processTurnPackets();
+  }
+  assert.equal(f.player.getInterfaceId(), PRICE_CHECKER);
+  assert.equal(f.player.__priceCheckerContainer.getAmount(SWORD), 1, "the sword is in the window");
+}
+
+/** The sword is held with everything else, once, and the window and the inventory are without it. */
+function swordHeld(f, attribute) {
+  assert.notEqual(f.player.getInterfaceId(), PRICE_CHECKER);
+  assert.equal(f.player.getAttribute(attribute).inventory.filter(([id]) => id === SWORD).length, 1, "held");
+  assert.equal(f.player.getInventory().getAmount(SWORD), 0);
+}
+
+function swordBack(f) {
+  f.player.getPacketSender().sendInterfaceRemoval();
+  assert.equal(f.player.getInventory().getAmount(SWORD), 1);
+  assert.equal(lobsters(f), 1);
+}
+
+for (const delay of [1, 2]) {
+  test(`Ghorrock Prison: items in Guide prices ${delay} ticks into the capture come back from its chest`, async (t) => {
+    const f = actor(t, [2926, 10353, 0]);
+    f.player.getInventory().adds(SWORD, 1);
+    setStage(f, "desert_treasure_ii", 7);
+    f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
+    await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
+    h.ticks(f, 6);
+    f.player.needsPlacement = false;
+    f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
+    h.ticks(f, delay);
+    await guidePrices(f);
+    h.ticks(f, 8);
+    swordHeld(f, "desert-treasure-ii:sucellus-prison-gear");
+    const request = { player: f.player, restored: false };
+    emit("dt2:sucellus-prison-return-stash", request);
+    assert.equal(request.restored, true);
+    swordBack(f);
+  });
+}
+
+for (const delay of [2, 7]) {
+  test(`Desert Treasure II's last cell: items in Guide prices ${delay} ticks into the capture come back from its chest`, async (t) => {
+    const f = actor(t, [3510, 2970, 0]);
+    setStage(f, "desert_treasure_ii", 7);
+    f.player.setAttribute("desert-treasure-ii:medallions-placed", 0b1011);
+    f.player.setAttribute("desert-treasure-ii:medallions-found", 0b1111);
+    for (const id of [h.core.ItemIdentifiers.SUCELLUS_MEDALLION, SWORD]) f.player.getInventory().adds(id, 1);
+    await f.connection.dispatch([{ type: "object_option", id: 46743, x: 3511, y: 2970, clickType: 1 }]);
+    h.ticks(f, delay);
+    await guidePrices(f);
+    h.ticks(f, 24);
+    swordHeld(f, "desert-treasure-ii:final-cell-gear");
+    f.player.moveTo(new h.core.Location(3115, 9262, 0));
+    h.ticks(f, 2);
+    f.player.needsPlacement = false;
+    f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
+    await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
+    h.ticks(f, 8);
+    swordBack(f);
+  });
+}
+
+test("Death on the Isle's villa: items in Guide prices as the Head Butler takes everything come back on leaving", async (t) => {
+  const f = actor(t, [1426, 2918, 0]);
+  f.player.getInventory().adds(SWORD, 1);
+  setStage(f, "death_on_the_isle", 14);
+  const say = (stepId) => emit("npc-dialogue:action", { player: f.player, npcId: h.core.NpcIdentifiers.HEAD_BUTLER, stepId, pages: [{ page: "Death on the Isle" }] });
+  await guidePrices(f);
+  say("9kVMFj");
+  swordHeld(f, "death-on-the-isle:held-gear");
+  h.ticks(f, 6);
+  assert.equal(f.player.getLocation().getX(), 1434, "inside");
+  say("GMJFxO");
+  h.ticks(f, 6);
+  swordBack(f);
+});

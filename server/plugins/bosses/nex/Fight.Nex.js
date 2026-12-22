@@ -661,6 +661,8 @@ class Fight {
       this.count(player, ticks, players.length);
       if (this.musicPlayers.has(player)) player.getPacketSender().sendSong(Common.data.music.silence);
     }
+    // The fight's tasks are told before the loot (rsprox 227/910541 tick 2184).
+    require("./CombatAchievements.Nex").judge(this, here, ticks);
     // Under her for those in her chamber (one lying dead there included); where they can reach it for one who has gone
     // or is on their way out of the world (Common.lootSpot).
     const { area } = this.arena;
@@ -669,7 +671,6 @@ class Fight {
       this.arena.inChamber(player.getLocation()) && (!area || area.hasMember(player)));
     require("./Loot.Nex").reward(this, players, centre, (player) => Common.lootSpot(player, area,
       { inside: inChamber(player), here: centre, logoutTile: Common.data.prison.entryRoom }));
-    require("./CombatAchievements.Nex").judge(this, here, ticks);
     this.finish(true);
   }
 
@@ -693,16 +694,20 @@ class Fight {
     const own = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
     player.setAttribute(Common.KILLS_ATTRIBUTE, own);
     player.getPacketSender().sendConfig(varps.kills, own);
-    require("./CombatAchievements.Nex").killed(player, own, (kills) => sendBossKillCount(player, kill.count.replace("[n]", kills)), this.soloFor(player, team));
-    const best = Common.count(player, Common.BEST_ATTRIBUTE);
-    const duration = kill.duration.replace("[time]", Common.formatTicks(ticks));
-    if (!best || ticks < best) {
-      player.setAttribute(Common.BEST_ATTRIBUTE, ticks);
-      Common.api.emitCustomEvent("boss:personal-best", { player, boss: BOSS_NAME, ticks });
-      player.sendMessage(duration + kill.best);
-    } else {
-      player.sendMessage(duration + kill.personalBest.replace("[time]", Common.formatTicks(best)));
-    }
+    // The count, then the duration, then any task the count finishes (rsprox 227/910541 tick 2184).
+    const announce = (kills) => {
+      sendBossKillCount(player, kill.count.replace("[n]", kills));
+      const best = Common.count(player, Common.BEST_ATTRIBUTE);
+      const duration = kill.duration.replace("[time]", Common.formatTicks(ticks));
+      if (!best || ticks < best) {
+        player.setAttribute(Common.BEST_ATTRIBUTE, ticks);
+        Common.api.emitCustomEvent("boss:personal-best", { player, boss: BOSS_NAME, ticks });
+        player.sendMessage(duration + kill.best);
+      } else {
+        player.sendMessage(duration + kill.personalBest.replace("[time]", Common.formatTicks(best)));
+      }
+    };
+    require("./CombatAchievements.Nex").killed(player, own, announce, this.soloFor(player, team));
     Common.api.emitCustomEvent("collection-log:count", { player, category: "Nex" });
   }
 

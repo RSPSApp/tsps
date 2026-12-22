@@ -461,8 +461,6 @@ class Fight {
     const inDream = (player) => this.dream.present().includes(player);
     this.boss.setNpcTransformationId(this.phosani ? npcs.phosani.dead : npcs.dead);
     this.placeBarriers(Common.data.awaken.barriers.open);
-    Loot.reward(this, players, (player) => Common.lootSpot(player, this.dream.area,
-      { inside: inDream(player), here: player.getLocation().clone(), logoutTile: this.dream.exitTile() }));
     Scoreboard.won(this.phosani, ticks, players.length);
     for (const { key, player } of paid) {
       this.hideHud(key, false);
@@ -473,6 +471,9 @@ class Fight {
       this.count(player, ticks, players.length);
       if (inDream(player)) player.getPacketSender().sendVarbit(varbits.present, 1);
     }
+    // After the count, the duration and the tasks (rsprox 227/910643 tick 838, 910632 tick 9940).
+    Loot.reward(this, players, (player) => Common.lootSpot(player, this.dream.area,
+      { inside: inDream(player), here: player.getLocation().clone(), logoutTile: this.dream.exitTile() }));
     this.state = "slain";
   }
 

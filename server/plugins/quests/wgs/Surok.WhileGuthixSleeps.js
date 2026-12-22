@@ -132,7 +132,11 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
   p.getInventory().deleteNumber(TELEORB,1);advance(p,610);remove(f,f.fallen);p.moveTo(loc(4142,4854,1));p.sendMessage('You plant the teleorb on Surok. Return to the alliance at Falador.');return true;
  }
  function use(e){if(e.itemId===TELEORB&&plant(e))e.handled=true;}
- function login({player}){const l=player.getLocation();if(l.getZ()===2&&l.getX()>=4126&&l.getX()<=4152&&l.getY()>=4840&&l.getY()<=4861)player.moveTo(loc(4142,4854,1));}
+ function login({player}){const l=player.getLocation();if(l.getZ()===2&&l.getX()>=4126&&l.getX()<=4152&&l.getY()>=4840&&l.getY()<=4861){
+  // The fight is over with the server that ran it, and its explosive with it.
+  player.getInventory().deleteNumber(LIT_EXPLOSIVE,player.getInventory().getAmount(LIT_EXPLOSIVE));
+  player.moveTo(loc(4142,4854,1));
+ }}
  function claimLadder(e){if(climb(e))e.handled=true;}
  api.onCustomEvent('ladders:climb',claimLadder);
  api.onObjectInteraction('Ladder',{'Climb-up':climb,'Climb-down':climb});

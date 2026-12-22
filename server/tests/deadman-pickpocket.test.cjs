@@ -57,7 +57,7 @@ test("a held Nimbleness charm keeps a successful pickpocket going; a stun, no ch
 });
 
 /** A level-1 man-picker who always fails, run for `ticks`; how many attempts were made. */
-function failing(t, charms, setup) {
+function failing(t, charms, setup, click) {
   const p = character(t, charms);
   setup(p);
   const man = core.NPC.create(3106, new core.Location(3201, 3200, 0));
@@ -68,7 +68,7 @@ function failing(t, charms, setup) {
   p.getPacketSender().sendTypedMessage = (type, m) => { if (/attempt to pick/.test(m)) attempts++; };
   p.setMobileInteraction(man);
   PM.emitNpcInteraction({ player: p, npc: man, npcId: 3106, definition: core.NpcDefinition.forId(3106), clickType: 3, handled: false });
-  for (let i = 0; i < 14; i++) { core.TaskManager.process(); p.getMovementQueue().process(); }
+  for (let i = 0; i < 14; i++) { if (i === 0) click?.(p); core.TaskManager.process(); p.getMovementQueue().process(); }
   return attempts;
 }
 
@@ -84,4 +84,10 @@ test("a failure that brings no stun (a dodgy necklace) keeps the automatic pickp
   });
   assert.equal(stunned, 1);
   assert.ok(saved > 1, `attempts: ${saved}`);
+});
+
+test("another click on the same NPC between an attempt and its result ends the chain", (t) => {
+  Math.random = () => 0;
+  assert.ok(failing(t, [NIMBLENESS], () => {}) > 2);
+  assert.equal(failing(t, [NIMBLENESS], () => {}, (p) => p.getMovementQueue().walkToReset()), 1);
 });

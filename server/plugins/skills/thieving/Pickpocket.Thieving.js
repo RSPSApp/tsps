@@ -657,6 +657,9 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     this.target = target;
     this.name = name;
     this.event = event;
+    // Every click cancels the player's keyed tasks, a Talk-to on the same NPC too: while this one runs, no click came.
+    this.unclicked = Object.assign(new core.CountdownTask(player.getIndex(), 100, () => {}), { clickMarker: true });
+    core.TaskManager.submit(this.unclicked);
   }
 
   /** Ends the attempt with `show`'s refusal, and the player stops tracking the NPC. */
@@ -710,14 +713,14 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     // player's action, keyed by their index, so any click (MovementQueue.walkToReset) ends the chain; and only
     // while the player still tracks this NPC, since a click between the attempt and this outcome (a Walk) has
     // already cleared that, and this task, not keyed to the player, still resolves.
-    if (done.again && player.getInteractingMobile?.() === npc) {
+    if (done.again && this.unclicked.isRunning() && player.getInteractingMobile?.() === npc) {
       core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
       return;
     }
-    // ponytail: a `catcher` still walking up (approachTask) never reports back, so its blocked strike ends the chain.
-    if (done.againIfUnstunned && caught && player.getInteractingMobile?.() === npc) {
+    // Not for a `catcher`: one still walking up never reports back, so its blocked strike ends the chain.
+    if (done.againIfUnstunned && caught && !target.catcher && player.getInteractingMobile?.() === npc) {
       caught.afterStrike = (stunned) => {
-        if (player.getInteractingMobile?.() !== npc) return;
+        if (!this.unclicked.isRunning() || player.getInteractingMobile?.() !== npc) return;
         if (stunned) player.setMobileInteraction(null);
         else core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
       };

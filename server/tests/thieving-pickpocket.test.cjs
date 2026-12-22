@@ -67,7 +67,7 @@ let runePouchAnswer = null;
 const tracked = [];
 const failures = [];
 Thieving.register({
-    core: { ...PluginManager.getCoreApi(), CombatFactory: combat, TaskManager: { submit: (task) => { task.setRunning(true); submitted.push(task); } } },
+    core: { ...PluginManager.getCoreApi(), CombatFactory: combat, TaskManager: { submit: (task) => { task.setRunning(true); if (!task.clickMarker) submitted.push(task); } } },
     onCustomEvent: () => {},
     persistAttribute() {}, onPlayerLogin() {}, onPlayerLogout() {}, onServerStartup() {},
     onNpcDialogueVariant() {}, onNpcDialogueCondition() {}, onItemOnNpc() {},

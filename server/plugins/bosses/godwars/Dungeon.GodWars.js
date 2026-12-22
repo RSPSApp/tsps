@@ -12,6 +12,7 @@
  * - Shared chambers: once nobody is left in one, its general and bodyguards heal and their stats
  *   reset (Wiki).
  */
+const agilityWaived = require("../../skills/AgilityWaiver");
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
 const Rules = require("./Rules.GodWars");
@@ -184,7 +185,7 @@ function crawlThroughCrack(event) {
     player.sendMessage("You need to have helped the Troll Stronghold before venturing further.");
     return true;
   }
-  if (player.getSkillManager().getCurrentLevel(Common.core.Skill.AGILITY) < entrance.crackAgility) {
+  if (player.getSkillManager().getCurrentLevel(Common.core.Skill.AGILITY) < entrance.crackAgility && !agilityWaived(Common.core, player)) {
     // Ours: no capture refuses the crack; this is live's wording for other Agility checks.
     player.sendMessage(`You need an Agility level of ${entrance.crackAgility} to do that.`);
     return true;

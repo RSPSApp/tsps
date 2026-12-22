@@ -22497,62 +22497,237 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Shilo Village"
+              "varp:116",
+              "varbit:8180",
+              "npc:5353",
+              "npc:5354",
+              "npc:5355",
+              "npc:5352",
+              "npc:5341",
+              "loc:2258",
+              "loc:2235"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "51c1eb3aecca537d6a6bdb68fa2e598fe36ac240",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
-            "wikiConflicts": [],
+            "wikiConflicts": [
+              "Cairn Isle's bridge fall: the Wiki says three hits of floor(HP / 11); recordings show floor(HP / 10) (74 HP: 7 each, 64 HP: 6 each).",
+              "Bone beads, Beads of the Dead and bone key: the Wiki says 3, 4 and 3 Crafting XP; recordings show 3.5 each (whole-point drops of 4, 3, 4 and of 3, 4)."
+            ],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Shilo Village core flows, refusal/failure states, and logout/recovery edge cases."
+                "In Ah Za Rhoon search the smashed table, build the raft and leave by the waterfall rocks.",
+                "Search the loose rocks and climb Rashiliyia's tomb rocks at a low Agility level until each fails.",
+                "Drop the locating crystal, the sword pommel and the bone beads, and get each back.",
+                "Open the quest journal at each stage.",
+                "Let one of Nazastarool's forms stand for more than five minutes; log out and in during the fight.",
+                "After the quest, Board (not Pay-fare) both carts, and Pay-fare Vigroy's; also with fewer than 200 coins."
               ]
             },
             "aspects": [
               {
                 "id": "register-quest-state-and-requirements",
                 "name": "Register quest state and requirements",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:be4024c7792b44e69dfc38272648832b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 563",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Start with Trufitus (t850); varp 116 stages through the quest, a first dig from stage 1 straight to 4 (t946), remains taken 14, completion 15 (t2926); varbit 8180 with the bone key."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/?from=850&to=2926"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "A dig before the mound is searched is refused on main until branch fix/shilo-village-rsprox-parity merges.",
+                  "Refusals below the skill levels, and logout part-way through: no recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/shilo-village/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-dialogue-branches",
                 "name": "Implement dialogue branches",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:be4024c7792b44e69dfc38272648832b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 563",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Trufitus's talks, Zadimus and Rashiliyia line by line; the boxes of Ah Za Rhoon and both tombs; Nazastarool's shouts."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/?from=850&to=2926"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Lines for the smashed table, raft and waterfall: no recording, Wiki transcript only.",
+                  "Trufitus's stage 9 words that differ from stage 8 are not told apart."
+                ],
+                "audit": {
+                  "ref": "docs/quests/shilo-village/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-objectives-and-world-interactions",
                 "name": "Implement objectives and world interactions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:be4024c7792b44e69dfc38272648832b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 563",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The dig, fissure, plaque (t1029-1030), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, Nazastarool's three forms (t2135, t2265, t2326) and the tomb exit's key (t2496-2504)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/?from=946&to=2726"
+                  },
+                  {
+                    "id": "rsprox.com:59a6ff70e49b49f29d121f34b536292e",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 610",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The forms' tiles (t5415, t5465, t5512) and the tomb exit's key (t5728-5736)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/?from=5415&to=5736"
+                  },
+                  {
+                    "id": "rsprox.com:c01f812a6820446b8548e7fba08ddf07",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-13",
+                    "worldActivity": "normal world 509",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The plaque (t4230-4231), a bridge fall at 64 HP for 6 each (t4769), crafting XP (t5573, t5581)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/c01f812a6820446b8548e7fba08ddf07/?from=4230&to=5581"
+                  },
+                  {
+                    "id": "rsprox.com:961aabd82f464a089db149b78f3ab163",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 662",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The forms' tiles (t648, t756, t823)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/?from=648&to=823"
+                  },
+                  {
+                    "id": "rsprox.com:f4b5faa8dee14ade869d24513e9f9d26",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 532",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A bridge fall at 74 HP for 7 each and 1 Agility XP."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f4b5faa8dee14ade869d24513e9f9d26/?from=2208&to=2208"
+                  },
+                  {
+                    "id": "rsprox.com:491323d8b48845ae80855a6025cdb6b3",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-23",
+                    "worldActivity": "normal world 494",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Crafting XP (t4332) and the forms' tiles (t4556, t4789)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/?from=4332&to=4789"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Bridge damage and fall XP, plaque box and XP, crafting and Agility XP, the forms' fixed tiles and the instant tomb exit differ from live on main until branch fix/shilo-village-rsprox-parity merges.",
+                  "Smashed table, raft and waterfall exit; the loose rocks' and tomb rocks' failures; dropping the crystal, pommel or beads: no recording.",
+                  "Live keeps a dead form standing until its box; ours removes it at the death.",
+                  "The number of Mosol Rei's undead, the mist's chance and the zombie gas's chance are our choice."
+                ],
+                "audit": {
+                  "ref": "docs/quests/shilo-village/README.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-journal-rewards-and-completion",
                 "name": "Implement journal, rewards and completion",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:be4024c7792b44e69dfc38272648832b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-14",
+                    "worldActivity": "normal world 563",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The remains on the dolmen, Rashiliyia's two lines, the completion message, scroll (2 Quest Points, Access to Shilo Village, 3,875 Crafting XP) and jingle 154."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/?from=2909&to=2926"
+                  },
+                  {
+                    "id": "rsprox.com:f673928b76b143c5a5ade7db184d28a6",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-06",
+                    "worldActivity": "normal world 408",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The cart's Pay-fare with Hajedy: 200 coins, fare line, fade, landing at +2, line and fade in at +4."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/f673928b76b143c5a5ade7db184d28a6/?from=2561&to=2569"
+                  },
+                  {
+                    "id": "rsprox.com:189a3dd87a9e497aace800f48c3bfed1",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-21",
+                    "worldActivity": "normal world 352",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same ride, with BUSY set until the fade in."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/189a3dd87a9e497aace800f48c3bfed1/?from=3530&to=3538"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The cart's Pay-fare has no fare line, fade or delay on main until branch fix/shilo-cart-rsprox-parity merges.",
+                  "Vigroy's Pay-fare, the carts' Board fare and a player without 200 coins: no normal-world recording.",
+                  "The quest journal's text at each stage: no recording."
+                ],
+                "audit": {
+                  "ref": "docs/quests/shilo-village/README.md",
+                  "date": "2026-12-22"
+                }
               }
             ]
           }

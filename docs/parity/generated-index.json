@@ -2346,7 +2346,7 @@
       }
     },
     "Quests/Shilo Village": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Shilo_Village",
         "revid": 15402098,
@@ -2354,13 +2354,13 @@
         "latestChangeDate": "2020-07-16"
       },
       "publicArchive": {
-        "query": "text:Shilo Village",
-        "totalHits": 226,
-        "qualifyingHits": 4,
-        "newestQualifyingId": "4283",
-        "newestQualifyingDate": "2026-07-12",
-        "newestQualifyingRevision": 239,
-        "newestQualifyingWorldActivity": "-"
+        "query": "varp:116 OR varbit:8180 OR npc:5353 OR npc:5354 OR npc:5355 OR npc:5352 OR npc:5341 OR loc:2258 OR loc:2235",
+        "totalHits": 3,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Quests/Sleeping Giants": {

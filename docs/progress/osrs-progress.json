@@ -8882,7 +8882,8 @@
             "Transcript page is \"Hazeel Cult\"; the two paths must not both be completable, and rewards differ - mirror the GANG_ATTRIBUTE pattern.",
             "The cult hideout and mansion are world/object content (object-spawns.json, npc-spawns.json).",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #2794 Fix Hazeel Cult valve choices and raft puzzle (#2728).",
-            "2026-11-24, main 74609edfe: The raft and valve lines are boxes, the ride fades and Clivet guards the raft (https://github.com/RSPSApp/tsps/pull/4455). Verified by server/tests/qh728-q055.test.cjs. All tasks were already done; no status change."
+            "2026-11-24, main 74609edfe: The raft and valve lines are boxes, the ride fades and Clivet guards the raft (https://github.com/RSPSApp/tsps/pull/4455). Verified by server/tests/qh728-q055.test.cjs. All tasks were already done; no status change.",
+            "2026-12-22, fix/quest-items-full-inventory: the 2,000 coins land under the player when the inventory has no room, as every quest reward does. Verified by server/tests/quest-rewards-full-inventory.test.cjs."
           ],
           "taskDetails": [
             {
@@ -31011,7 +31012,8 @@
             "Transcript page \"Roving Elves\" is present in server/data/definitions/npc-dialogues.json (19 variants, first \"roving-elves-talking-to-islwyn-or-eluned\"); npc-dialogue-index.json keys each cache npc id to that page/variant, so selectVariant must branch on npcId + quest stage.",
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
             "2026-12-22 (pr/9179-roving-elves-crystal-bow): the reward, Islwyn and Ilfeen hand out today's crystal bow and shield (the reward with 500 charges), not the removed New ones.",
-            "2026-12-22, fix/shattered-relics-overflow: the reward bow or shield that does not fit a full inventory lands under the player, as every quest reward does (it was lost). Verified by server/tests/quest-rewards-full-inventory.test.cjs."
+            "2026-12-22, fix/shattered-relics-overflow: the reward bow or shield that does not fit a full inventory lands under the player, as every quest reward does (it was lost). Verified by server/tests/quest-rewards-full-inventory.test.cjs.",
+            "2026-12-22, fix/quest-items-full-inventory: the replacement and the enchanted seed land under the player when the inventory has no room. Verified by server/tests/quest-rewards-full-inventory.test.cjs."
           ],
           "taskDetails": [
             {

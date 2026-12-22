@@ -602,11 +602,11 @@ module.exports = function registerMonksFriendQuest(api) {
     onReward: grantReward,
   });
 
+  api.onCustomEvent("player:world-input", holdPartyInput);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onCustomEvent("player:world-input", holdPartyInput);
   api.onObjectInteraction(handleBalloonInteraction);
   api.onCustomEvent("ladders:climb", claimLadder);
   api.registerArea(createStoneCircleArea());

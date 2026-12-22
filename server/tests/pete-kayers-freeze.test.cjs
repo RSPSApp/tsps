@@ -16,6 +16,8 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Freeze = require("../plugins/minigames/petekayer/Freeze.PeteKayer");
+const Prayer = require("../plugins/minigames/petekayer/Prayer.PeteKayer");
+const Combo = require("../plugins/minigames/petekayer/Combo.PeteKayer");
 const Talk = require("../plugins/minigames/petekayer/Talk.PeteKayer");
 
 const { data } = Common;
@@ -184,7 +186,14 @@ async function reach(f, wanted) {
 
 test("the cache's own kit is worn and carried, on the Ancient spellbook, and none of it leaves", async (t) => {
   const f = actor(t);
+  const tabs = [];
+  const { sendTabInterface } = f.sender;
+  f.sender.sendTabInterface = function (...args) {
+    tabs.push(args.join());
+    return sendTabInterface.apply(this, args);
+  };
   const session = await begin(f);
+  assert.equal(tabs.includes(`6,${core.MagicSpellbook.ANCIENT.getInterfaceId()}`), true, "the player sees the Ancient spells");
   for (const [inventory, slot, id, amount] of session.row.items) {
     const item = (inventory === 94 ? f.p.getEquipment() : f.inv).getItems()[slot];
     assert.deepEqual([item.getId(), item.getAmount()], [id, amount]);
@@ -523,7 +532,7 @@ test("one Ice Barrage freezes two partners who stand together, and never Pete", 
   assert.equal(isFrozen(session.pete), false);
 });
 
-test("two partners never step onto one tile, so neither is left on his own flowers", async (t) => {
+test("two frozen partners never step onto one tile, so neither is left on his own flowers", async (t) => {
   const f = actor(t);
   const session = await reach(f, 3);
   const pair = npcs(session);
@@ -545,6 +554,66 @@ test("two partners never step onto one tile, so neither is left on his own flowe
     healthy(f);
     pair.forEach((npc) => npc.getTimers().cancel(core.TimerKey.FREEZE));
   }
+});
+
+test("a frozen partner doesn't plant towards Pete, or towards a tile the other one is walking onto", async (t) => {
+  const f = actor(t);
+  const session = await reach(f, 3);
+  const [first, second] = session.partners;
+  const plantsFrom = async (place) => {
+    let planted = 0;
+    for (let i = 0; i < 40; i++) {
+      session.flowers = [];
+      for (const partner of session.partners) {
+        partner.clock = 0;
+        for (const key of [core.TimerKey.FREEZE, core.TimerKey.FREEZE_IMMUNITY]) partner.npc.getTimers().cancel(key);
+      }
+      const frozen = place();
+      core.CombatFactory.freezeTicks(frozen.npc, BARRAGE_TICKS, null, f.p, "ice");
+      frozen.clock = freeze.seedEveryTicks - 1;
+      tick(f, session, 2);
+      planted += session.flowers.length;
+      for (const flower of session.flowers) assert.equal(frozen.npc.getLocation().equals(flower.getLocation()), false, "left on his own flowers");
+      healthy(f);
+    }
+    return planted;
+  };
+  const pete = session.pete.getLocation();
+  const besidePete = await plantsFrom(() => {
+    stand(f, session.area.at(OPEN_SIDE));
+    first.npc.setLocation(pete.transform(-1, 0));
+    second.npc.setLocation(session.area.at([2662, 5932]));
+    return first;
+  });
+  assert.equal(besidePete > 0, true, "he still has his other side");
+  for (const [frozen, loose] of [[first, second], [second, first]]) {
+    const crossed = await plantsFrom(() => {
+      stand(f, session.area.at(BEHIND_TREE));
+      frozen.npc.setLocation(session.area.at([2660, 5930]));
+      loose.npc.setLocation(session.area.at([2660, 5929]));
+      return frozen;
+    });
+    assert.equal(crossed > 0, true);
+  }
+});
+
+test("only this challenge's arena is multicombat", async (t) => {
+  for (const [challenge, multi] of [[Freeze, true], [Prayer, false], [Combo, false]]) {
+    const f = actor(t);
+    const session = Session.start(f.p, Common.row(challenge.NAME), challenge.begin);
+    assert.equal(session.area.isMulti(), multi, challenge.NAME);
+  }
+});
+
+test("a partner's health comes back while Pete speaks too", async (t) => {
+  const f = actor(t);
+  const session = start(f);
+  const [npc] = npcs(session);
+  const full = npc.getHitpoints();
+  npc.setHitpoints(full - 500);
+  tick(f, session);
+  assert.equal(box(f) >= 0, true, "he is still speaking");
+  assert.equal(npc.getHitpoints(), full);
 });
 
 test("a seed costs a frozen partner none of his freeze, a loose one plants none, and flowers stay in the arena", async (t) => {

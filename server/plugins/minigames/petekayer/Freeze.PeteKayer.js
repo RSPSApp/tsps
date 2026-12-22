@@ -62,6 +62,7 @@ function clearStage(session) {
 
 function process(session) {
   if (session.fallen) return startOver(session);
+  for (const { npc } of session.partners) Session.mend(npc);
   if (Talk.listening(session)) return;
   for (const partner of session.partners) act(session, partner);
   session.hidden = session.partners.every((partner) => held(partner) && escaped(session, partner)) ? session.hidden + 1 : 0;
@@ -85,13 +86,13 @@ function act(session, partner) {
   const { npc } = partner;
   const { player } = session;
   partner.clock++;
-  Session.mend(npc);
+  partner.to = null;
   if (partner.step !== null) refreeze(partner);
   watch(session, partner);
   npc.setPositionToFace(player.getLocation());
   if (sees(session, npc) && !sameTile(npc, player)) {
     if (partner.clock % freeze.attack.everyTicks === 0) shoot(session, npc);
-  } else if (!frozen(npc)) approach(session, npc);
+  } else if (!frozen(npc)) approach(session, partner);
   if (frozen(npc) && stageOf(session).seeds && partner.clock % freeze.seedEveryTicks === 0) plant(session, partner);
 }
 
@@ -128,20 +129,23 @@ function free({ area }, at, dx, dy) {
 }
 
 /** One tile nearer. Something straight ahead of him, like the tree, is passed on whichever side is open. */
-function approach(session, npc) {
-  const at = npc.getLocation();
+function approach(session, partner) {
+  const { npc } = partner;
+  const at = npc.getLocation().clone();
   const dx = Math.sign(session.player.getLocation().getX() - at.getX());
   const dy = Math.sign(session.player.getLocation().getY() - at.getY());
   const past = dy === 0 ? [[0, 1], [0, -1]] : dx === 0 ? [[1, 0], [-1, 0]] : [];
   const step = [[dx, dy], [dx, 0], [0, dy], ...past].find(([x, y]) => (x || y) && free(session, at, x, y));
-  if (step) npc.getMovementQueue().walkStep(step[0], step[1]);
+  if (!step) return;
+  partner.to = at.transform(step[0], step[1]);
+  npc.getMovementQueue().walkStep(step[0], step[1]);
 }
 
 const onFlowers = ({ flowers }, npc) => flowers.some((flower) => flower.getLocation().equals(npc.getLocation()));
 
-/** Whether the other partner is on that tile or stepping onto it: he would block the step. */
-function taken({ partners }, tile) {
-  return partners.some(({ npc, to }) => npc.getLocation().equals(tile) || to?.equals(tile) === true);
+/** Whether Pete or a partner is on that tile, or a partner is stepping onto it: he would block the step. */
+function taken({ partners, pete }, tile) {
+  return pete.getLocation().equals(tile) || partners.some(({ npc, to }) => npc.getLocation().equals(tile) || to?.equals(tile) === true);
 }
 
 /** Wiki: he plants a seed and moves east or west; it can't go on flowers already there. The freeze is lifted for that step alone. */
@@ -166,7 +170,6 @@ function plant(session, partner) {
 function refreeze(partner) {
   const left = partner.step - 1;
   partner.step = null;
-  partner.to = null;
   if (left > 0) partner.npc.getTimers().registers(Common.core.TimerKey.FREEZE, left);
 }
 

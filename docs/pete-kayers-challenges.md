@@ -121,7 +121,7 @@ at 1; Justine and the crate read the same varbit on the server.
   and an unprotected attack setting the score back to 0. The numbers are in
   `server/plugins/minigames/data/pete-kayers-challenges.json`.
 - Power of Freezes' numbers: how long the stay and the count last (a tick a number), the partners' hits, speed and
-  places, a seed every 4 ticks, and a random side. Prayer points fill with the hitpoints between stages. Also the two options once it is complete, and that Pete's
+  places, a seed every 4 ticks to a random side, and that they can't be beaten. Prayer points fill with the hitpoints between stages. Also the two options once it is complete, and that Pete's
   Talk-to repeats what a stage asks for.
 - Combo Eating's hits and ticks in stages 1 to 3 (sized so exactly that food survives), where the opponents
   stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, and

@@ -26,6 +26,7 @@ Fresh natural route to the party and completion with exact rewards once. A later
 - **fixed** Normal-rune payment came too late (after the party).
 - **fixed** Named Monk dialogue variants were unreachable.
 - **fixed** (2026-12-22) The cave's ladder moved the player at once with no animation, and the circle's ladder played 827. Live plays 828 for both and moves the player a tick later.
+- **fixed** (2026-12-22) The circle's ladder appeared two tiles too early and a tick too soon, went as soon as the player left, and announced itself again on the way back up.
 
 ## Ladder timing
 
@@ -41,6 +42,22 @@ Ticks from the player's last step (or, standing beside it, from the click) in pu
 | [64d3e30e](https://rsprox.com/recordings/64d3e30e43ad471484756cf1939fcdfe/?from=360&to=415#t367) (rev 243) | standing, t367: +1, +2 | t411: +2, +3 |
 
 A click is logged when the client sends it, so a standing climb starts on the first tick that reads it.
+
+## The stone circle
+
+25 crossings in 23 public rsprox.com recordings on normal worlds (revisions 241-243): the six that play the quest and seventeen in which a player only walks past. In all of them the ladder (16680) and "A ladder mysteriously appears." come one tick after the player first ends a tick within two tiles of 2561,3222.
+
+| Edge | Still outside | Brings it up |
+|---|---|---|
+| East | 2564,3222: [9d2729d2](https://rsprox.com/recordings/9d2729d2b4e6440a9ecc7e8781d5c267/?from=1828&to=1840#t1836) stands there t1830-1834 | 2563,3222: [5cef1b92](https://rsprox.com/recordings/5cef1b92efc746609b15d4991b8d0d8d/?from=403&to=415#t407) t406, line t407 |
+| South | 2563,3219: [35a6a565](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/?from=525&to=535#t529) t527 | 2563,3220: the same, t528, line t529 |
+| North | 2559,3225: [c526cb23](https://rsprox.com/recordings/c526cb2390354bd5854b3d1e4a3718ce/?from=5033&to=5040#t5037) t5035 | 2559,3223: the same, t5036, line t5037 |
+
+- Whether row 3224 is inside, and how far the area reaches west, is not recorded: that it is even on all sides is inferred.
+- It appears even if the player has run out again by then (9d2729d2 t1835-1836).
+- It stays after the player has gone: no recording shows it removed. All six quest runs come back up to it with no second line, 42 to 55 ticks after it appeared (longest [0dba39ab](https://rsprox.com/recordings/0dba39ab814c4739a04638b69b08c918/?from=3283&to=3342#t3340) t3285-3340).
+- **Ours:** it goes once it has stood those 55 ticks and nobody is in the circle. How long live leaves it is not known: it is gone at the latest 2,327 ticks after it appeared, when [57aa210f](https://rsprox.com/recordings/57aa210fa3754a7b9313c8ea9d5cc77e/?from=4015&to=4025#t4021) brings it up again (t1694, t4021).
+- **Inferred:** a second player who walks in while it stands gets no line.
 
 ## When the stage changes
 

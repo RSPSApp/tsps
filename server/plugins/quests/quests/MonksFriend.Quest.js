@@ -53,8 +53,8 @@ module.exports = function registerMonksFriendQuest(api) {
   const CAVE_LADDER_LOC_ID = ObjectIdentifiers.LADDER_216;
   const CAVE_LADDER_TILE = { x: 2561, y: 9622, z: 0 };
 
-  // Two tiles around the ladder. Fifteen crossings in fourteen public rsprox.com recordings bring it up from 2563,3222,
-  // 2562,3220 and 2559,3223, and not from 2564,3222, 2563,3219 or 2560,3225 (docs/quests/monks-friend/README.md).
+  // Two tiles around the ladder. In 25 crossings (23 public rsprox.com recordings) it comes up from 2563,3222, 2562,3220
+  // and 2559,3223, and not from 2564,3222, 2563,3219 or 2559,3225 (docs/quests/monks-friend/README.md).
   const STONE_CIRCLE_BOUNDS = new Boundary(2559, 2563, 3220, 3224, 0);
   /** The longest a recording shows it standing (0dba39ab814c4739a04638b69b08c918 ticks 3285-3340); none shows it go. */
   const HIDDEN_LADDER_TICKS = 55;

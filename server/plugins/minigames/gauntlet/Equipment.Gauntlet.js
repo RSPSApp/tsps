@@ -192,6 +192,12 @@ function refuseTransfer(event) {
 function exchangeEntry(event) {
   if (locked.has(event.player) || has(event.player) || require("./RunState.Gauntlet").runOf(event.player)) event.allow = false;
 }
+/** Shops stay shut from the entry until the player's own things are back, as the Grand Exchange does. */
+function shopsInRun(event) {
+  if (!(locked.has(event.player) || has(event.player) || require("./RunState.Gauntlet").runOf(event.player))) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
+}
 function blockWidget(event) {
   if (locked.has(event.player)) event.handled = true;
 }
@@ -201,6 +207,8 @@ function register(api) {
   api.onCanBank(refuseTransfer);
   api.onCanBankItem(refuseTransfer);
   api.onCanShop(refuseTransfer);
+  api.onCanShop(shopsInRun);
+  api.onCustomEvent("custom-shops:can-open", shopsInRun);
   api.onCanTrade(refuseTransfer);
   api.onCanEquip(refuseTransfer);
   api.onCanUnequip(refuseTransfer);

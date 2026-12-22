@@ -22939,7 +22939,7 @@
                     "worldActivity": "normal world 563",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The dig, fissure, plaque (t1029-1030, anim 827 then box and 5 Crafting XP), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, Nazastarool's three forms (t2135, t2265, t2326) and the tomb exit's key (arrival t2497, line 1 + sound 2410 t2498, busy 1 t2499, lines 2-3 t2500/t2502, busy 0 + outside t2504)."
+                      "The dig, fissure, plaque (t1029-1030, anim 827 then box and 5 Crafting XP), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, Nazastarool's three forms (t2135, t2265, t2326), the dolmen between a form's death and its box (its own box 54 and 84 ticks after the form rose, t2319 and t2410; silence at 119 and 122, t2254 and t2257) and the tomb exit's key (arrival t2497, line 1 + sound 2410 t2498, busy 1 t2499, lines 2-3 t2500/t2502, busy 0 + outside t2504)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/?from=946&to=2726"
                   },
@@ -22975,7 +22975,7 @@
                     "worldActivity": "normal world 662",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The forms' tiles (t648, t756, t823)."
+                      "The forms' tiles (t648, t756, t823); the dolmen between a form's death and its box: its own box 98 and 58 ticks after the form rose (t746, t814), silence at 114 (t937)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/?from=648&to=823"
                   },
@@ -23005,9 +23005,8 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: Nazastarool's fixed spawn tiles differ from live; logout mid-climbDown leaves stage 6 inside Ah Za Rhoon and one mid-fall skips the bridge's hits, each without its XP, and delayed bridge/Nazastarool callbacks do not check that the player stayed in the area.",
+                  "On main: logout mid-climbDown leaves stage 6 inside Ah Za Rhoon and one mid-fall skips the bridge's hits, each without its XP, and the bridge's delayed roll does not check that the player stayed on it.",
                   "Smashed table, raft and waterfall exit; the loose rocks' and tomb rocks' failures; dropping the crystal, pommel or beads: no public recording.",
-                  "Live keeps a dead form standing until its box; ours removes it at the death.",
                   "The number of Mosol Rei's undead, the mist's chance and the zombie gas's chance are our choice."
                 ]
               },

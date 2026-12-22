@@ -105,10 +105,15 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   t4086-4093, up t4891-4897). Each bone is sequence 832 with an object box and a per-player door leaf (2248-2250);
   after the third the doors open by themselves (2251/2252, sound 46) and walk the player in (t4591-4599). The
   tomb exit's Open is always locked; the bone key lets the player out (t4902-4911).
-- **Nazastarool.** The dolmen's box with a camera shake and sound 1678; the zombie at 2890,9486 six ticks after
-  its continue, "Who dares disturb Rashiliyia's rest?" then "I am Nazastarool! Prepare to die!" (t4605-4616). Each
-  death box comes seven ticks after the death animation, and the next form a tick after its continue (skeleton
-  2895,9485, ghost 2893,9484). No form drops the remains: after the ghost, the chat lines, then the two boxes,
+- **Nazastarool.** The dolmen's box with a camera shake and sound 1678; the zombie six ticks after its continue, "Who
+  dares disturb Rashiliyia's rest?" then "I am Nazastarool! Prepare to die!" (t4605-4616). Each death box comes seven
+  ticks after the death animation, and the next form a tick after its continue. They rise on varying tiles round the
+  dolmen: thirteen different ones in this capture's three rises and twelve on rsprox.com, normal worlds
+  ([be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) t2135, t2265, t2326,
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5415, t5465, t5512,
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t648, t756, t823, all revision 243, and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t4556, t4726, t4789, 242). Ours picks
+  one of the thirteen for every form. No form drops the remains: after the ghost, the chat lines, then the two boxes,
   and an owned ground item 609 on 2893,9487 for 200 ticks (t4837-4842). Taking it sets 14 (t4850).
 - **The ending.** The remains on Bervirius' dolmen: the object box, the mist at 2767,9367, Rashiliyia (5352) for
   her two lines, then "Without warning the spirit of Rashiliyia disappears.", the mist again and the completion
@@ -151,6 +156,8 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 - Not captured: the smashed table and raft, the waterfall rocks, reading or dropping the stone-plaque, dropping the crystal, pommel or beads, the loose rocks' falling ceiling.
 - Yanni's fifth quote-menu option ("Is there anything else interesting to do around here?") lives on One Small
   Favour's page; the stage-9 Trufitus lines that differ from stage 8 are not split out.
+- Ours, with no public recording: "The dolmen remains silent." while a form rises, and a rise, a death box or the
+  curse still to come being off once the player has left the tomb (the dolmen goes on from the forms beaten).
 - Live keeps a dead Nazastarool form standing until its box; ours removes it at the death.
 
 ## Runs

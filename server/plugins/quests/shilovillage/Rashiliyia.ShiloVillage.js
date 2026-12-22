@@ -92,8 +92,17 @@ module.exports = function attachRashiliyia(api, sv) {
 
   // --- Nazastarool ------------------------------------------------------------------------------
   const FORMS = NPC.NAZASTAROOL;
-  /** Where each form rises, from the dolmen's south-west tile 2892,9487 (t4612, t4682, t4746). */
-  const FORM_OFFSETS = [[-2, -1], [3, -2], [1, -3]];
+  /**
+   * Where a form has risen, from the dolmen's south-west tile 2892,9487: another tile round it each time, whichever
+   * form it is (t4612, t4682, t4746; rsprox.com be4024c7 t2135, t2265, t2326; 59a6ff70 t5415, t5465, t5512; 961aabd8
+   * t648, t756, t823; 491323d8 t4556, t4726, t4789). Ours: every one of these for every form, with equal odds.
+   */
+  const FORM_OFFSETS = [
+    [-2, -1], [3, -2], [1, -3], [2, -2], [2, -3], [-2, 2], [-1, -1],
+    [-1, -3], [0, -2], [2, 2], [-1, -2], [-1, 0], [1, -2],
+  ];
+  /** The tomb's map square: a rise, a death box or the curse still to come is off once the player has left it. */
+  const TOMB = { minX: 2880, maxX: 2943, minY: 9472, maxY: 9535, z: 0 };
   const FORM_SAYS = [
     ["Who dares disturb Rashiliyia's rest?", "I am Nazastarool! Prepare to die!"],
     ["Quake in fear, for I am reborn!", "Your death will be swift."],
@@ -109,7 +118,7 @@ module.exports = function attachRashiliyia(api, sv) {
     voice: "You hear a disembodied voice fading away into the distance, 'May you perish in the fires of Zamorak's furnace! Rashiliyia's curse is upon you!'", // 1uC0er
   });
   const RUMBLE_SOUND = 1678;
-  const ZOMBIE_SOUND = 920; // zombie_atmospheric1, a tile south-east of where he rises
+  const ZOMBIE_SOUND = 920; // zombie_atmospheric1, near where he rises
   /** The form rises six ticks after the box's continue (t4606 -> t4612); his second shout two ticks on. */
   const RISE_TICKS = 6;
   const SECOND_SHOUT_TICKS = 2;
@@ -136,6 +145,8 @@ module.exports = function attachRashiliyia(api, sv) {
 
   /** player -> { npc, index, dolmen: [x, y] } while a form stands. */
   const forms = new Map();
+  /** Players whose dolmen box is continued and whose form has yet to rise. */
+  const rising = new Set();
   /** player -> owned door leaves shown for the bones placed. */
   const shownLeaves = new Map();
   /** player -> the gate they opened, until the glow line lets them through. */
@@ -145,6 +156,11 @@ module.exports = function attachRashiliyia(api, sv) {
 
   const inArea = (area, x, y) => x >= area.minX && x <= area.maxX && y >= area.minY && y <= area.maxY;
   const xy = (location) => [location?.getX?.() ?? location?.x, location?.getY?.() ?? location?.y];
+
+  function inTomb(player) {
+    const location = player.getLocation();
+    return location.getZ() === TOMB.z && inArea(TOMB, location.getX(), location.getY());
+  }
 
   /**
    * `fn` in `ticks` ticks, for this player only while they are still in the world. Not keyed to the player:
@@ -451,10 +467,10 @@ module.exports = function attachRashiliyia(api, sv) {
   function riseForm(player, index, dolmen) {
     const previous = forms.get(player)?.npc;
     if (previous) api.removeNpc(previous);
-    const [dx, dy] = FORM_OFFSETS[index];
+    const [dx, dy] = FORM_OFFSETS[Math.floor(Math.random() * FORM_OFFSETS.length)];
     const x = dolmen[0] + dx;
     const y = dolmen[1] + dy;
-    const npc = api.spawnNpc({ id: FORMS[index], x, y, z: player.getLocation().getZ(), wanderRadius: 0, owner: player, ownerOnly: true });
+    const npc = api.spawnNpc({ id: FORMS[index], x, y, z: TOMB.z, wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return null;
     forms.set(player, { npc, index, dolmen });
     npc.forceChat?.(FORM_SAYS[index][0]);
@@ -481,8 +497,8 @@ module.exports = function attachRashiliyia(api, sv) {
       return;
     }
     if (sv.stage(player) < STAGE.UNLOCKED_TOMB_DOOR) return;
-    if (forms.has(player)) {
-      player.sendMessage("The dolmen remains silent."); // Ours: no capture searches it mid-fight
+    if (forms.has(player) || rising.has(player)) {
+      player.sendMessage("The dolmen remains silent."); // Ours: no capture searches it mid-fight or as a form rises
       return;
     }
     if (defeated(player) >= 3) {
@@ -498,19 +514,26 @@ module.exports = function attachRashiliyia(api, sv) {
   }
   const pendingDolmen = new Map();
 
-  /** The form fell: its death box seven ticks on, the next a tick after its continue (t4671-4682). */
+  /**
+   * The form fell: its death box seven ticks on, the next a tick after its continue (t4671-4682). Ours: none of it for
+   * a player who has left the tomb; the form counts as beaten, and the dolmen goes on from it.
+   */
   function formDied(player, index, deathTicks) {
     const state = forms.get(player);
     forms.delete(player);
     const dolmen = state?.dolmen ?? [2892, 9487];
     const wait = Math.max(1, (index === 2 ? CURSE_TICKS : DEATH_BOX_TICKS) - deathTicks);
     if (index === 2) {
-      soon(player, wait, () => curse(player, dolmen));
+      soon(player, wait, () => { if (inTomb(player)) curse(player, dolmen); });
       return;
     }
-    soon(player, wait, () => sv.statement(player, FORM_DEATH_BOXES[index], () => {
-      soon(player, 1, () => riseForm(player, index + 1, dolmen));
-    }));
+    soon(player, wait, () => {
+      if (!inTomb(player)) return;
+      sv.statement(player, FORM_DEATH_BOXES[index], () => soon(player, 1, () => {
+        // The dolmen, touched before this box, may have the next form up or rising already.
+        if (inTomb(player) && !forms.has(player) && !rising.has(player)) riseForm(player, index + 1, dolmen);
+      }));
+    });
   }
 
   function placeRemains(player, dolmen) {
@@ -598,9 +621,11 @@ module.exports = function attachRashiliyia(api, sv) {
         const dolmen = pendingDolmen.get(player) ?? [2892, 9487];
         pendingDolmen.delete(player);
         const index = defeated(player);
+        rising.add(player);
         soon(player, RISE_TICKS, () => {
-          if (forms.has(player) || sv.complete(player)) return;
-          riseForm(player, index, dolmen);
+          rising.delete(player);
+          if (inTomb(player) && !forms.has(player) && !sv.complete(player)) riseForm(player, index, dolmen);
+          // Whether he rose or not, or the screen would shake on.
           soon(player, CAMERA_RESET_TICKS, () => player.getPacketSender().sendCameraReset());
         });
         return;
@@ -698,6 +723,7 @@ module.exports = function attachRashiliyia(api, sv) {
     const state = forms.get(player);
     if (state?.npc) api.removeNpc(state.npc);
     forms.delete(player);
+    rising.delete(player);
     pendingDolmen.delete(player);
   }
 

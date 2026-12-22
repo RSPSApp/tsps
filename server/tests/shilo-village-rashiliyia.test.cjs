@@ -48,6 +48,49 @@ function overheads(t, f) {
   return said;
 }
 
+/** The recorded rises, from the dolmen's south-west tile 2892,9487 (docs/quests/shilo-village/README.md, Nazastarool). */
+const RISES = [
+  [2890, 9486], [2895, 9485], [2893, 9484], [2894, 9485], [2891, 9486], [2894, 9489], [2891, 9485], [2891, 9484],
+  [2892, 9485], [2894, 9484], [2890, 9489], [2891, 9487], [2893, 9485],
+].map(String);
+const riseOffset = (npc) => RISES.includes(`${npc.getLocation().getX()},${npc.getLocation().getY()}`);
+
+const SILENT = "The dolmen remains silent.";
+const LUMBRIDGE = [3222, 3218];
+const form = (f) => unit().forms.get(f.player)?.npc ?? null;
+const cameraResets = (f) => f.cameraResets;
+/** A player at the dolmen, bones placed, with `beaten` forms behind them. */
+function atDolmen(t, beaten = 0) {
+  const beatenBits = [0, 1 << 9, (1 << 9) | (1 << 10)][beaten];
+  const f = h.actor(t, { at: [2892, 9486], stage: STAGE.BONES, beads: true, attributes: { "quest.shilo_village.mechanisms": beatenBits | (3 << 7) } });
+  f.cameraResets = 0;
+  const sender = f.player.getPacketSender();
+  const reset = sender.sendCameraReset.bind(sender);
+  sender.sendCameraReset = (...args) => { f.cameraResets++; return reset(...args); };
+  f.spawned = [];
+  const spawn = h.PM.spawnNpc.bind(h.PM);
+  t.mock.method(h.PM, "spawnNpc", (definition, ...rest) => {
+    const npc = spawn(definition, ...rest);
+    if ([5353, 5354, 5355].includes(definition.id)) f.spawned.push(npc);
+    return npc;
+  });
+  return f;
+}
+async function touchDolmen(f) {
+  await objectClick(f, DOLMEN, 2);
+  assert.match(h.shown(f)?.text ?? "", /^You touch the dolmen/);
+  await h.continueLine(f);
+}
+/** The standing form killed by its player: real damage and its own death, up to its last tick. */
+function killForm(f) {
+  const npc = form(f);
+  npc.getCombat().addDamage(f.player, npc.getHitpoints());
+  npc.setHitpoints(0);
+  npc.appendDeath();
+  for (let i = 0; i < 12 && form(f) === npc; i++) h.tick(f);
+  assert.notEqual(form(f), npc, "control: the kill counted");
+}
+
 test("palm trees: the two lines with seq 810 and varbit 8180 to 1; again, 'already pulled apart' (t3972, t3984)", async (t) => {
   const f = h.actor(t, { at: [2918, 3091], stage: STAGE.STARTED_BERVIRIUS });
   await objectClick(f, [2237, ...PALM], 2);
@@ -331,12 +374,12 @@ test("Nazastarool: the dolmen box shakes the camera; six ticks after it the zomb
   const first = forms.get(f.player);
   assert.ok(first, "the zombie rose");
   assert.equal(first.npc.getId(), 5353);
-  assert.deepEqual([first.npc.getLocation().getX(), first.npc.getLocation().getY()], [2890, 9486]);
+  assert.ok(riseOffset(first.npc), `${first.npc.getLocation()}`);
   const zombie = said.filter((s) => s.who === 5353);
   assert.deepEqual(zombie.map((s) => s.text), ["Who dares disturb Rashiliyia's rest?", "I am Nazastarool! Prepare to die!"]);
   assert.equal(zombie[0].tick - continued, 6);
 
-  const expected = [[5354, [2895, 9485]], [5355, [2893, 9484]]];
+  const expected = [5354, 5355];
   for (let index = 0; index < 2; index++) {
     const npc = forms.get(f.player).npc;
     h.PM.emitNpcDeath({ killer: f.player, npc, npcId: npc.getId() });
@@ -345,8 +388,8 @@ test("Nazastarool: the dolmen box shakes the camera; six ticks after it the zomb
     await h.continueLine(f);
     h.ticks(f, 2);
     const next = forms.get(f.player);
-    assert.equal(next?.npc.getId(), expected[index][0]);
-    assert.deepEqual([next.npc.getLocation().getX(), next.npc.getLocation().getY()], expected[index][1]);
+    assert.equal(next?.npc.getId(), expected[index]);
+    assert.ok(riseOffset(next.npc), `${next.npc.getLocation()}`);
   }
   const ghost = forms.get(f.player).npc;
   const before = f.messages.length;
@@ -364,6 +407,135 @@ test("Nazastarool: the dolmen box shakes the camera; six ticks after it the zomb
   const { ItemOnGroundManager, Location } = h.core;
   const remains = ItemOnGroundManager.getGroundItem(f.player.getUsername(), CORPSE, new Location(2893, 9487, 0), null);
   assert.ok(remains, "the remains lie by the dolmen for this player");
+});
+
+test("Nazastarool: over many rises every form uses every recorded tile, and no other", (t) => {
+  const f = atDolmen(t);
+  for (let index = 0; index < 3; index++) {
+    const seen = new Set();
+    for (let n = 0; n < RISES.length; n++) {
+      const random = t.mock.method(Math, "random", () => (n + 0.5) / RISES.length);
+      unit().riseForm(f.player, index, DOLMEN.slice(1));
+      random.mock.restore();
+      const at = form(f).getLocation();
+      seen.add(`${at.getX()},${at.getY()}`);
+    }
+    assert.deepEqual([...seen].sort(), [...RISES].sort(), `form ${index + 1}`);
+  }
+});
+
+test("Nazastarool: as he rises the dolmen is silent, and one form comes", async (t) => {
+  const f = atDolmen(t);
+  await touchDolmen(f);
+  h.tick(f);
+  await objectClick(f, DOLMEN, 2);
+  assert.equal(h.shown(f), null, "no second box");
+  assert.ok(lines(f).includes(SILENT));
+  h.ticks(f, 12);
+  assert.equal(f.spawned.length, 1);
+});
+
+for (const [name, leave, tile] of [
+  ["a teleport", (f) => h.core.TeleportHandler.teleport(f.player, new h.core.Location(...LUMBRIDGE, 0), h.core.TeleportType.NORMAL, false), LUMBRIDGE],
+  ["a move elsewhere", (f) => f.player.moveTo(new h.core.Location(...LUMBRIDGE, 0)), LUMBRIDGE],
+  ["another plane", (f) => f.player.moveTo(new h.core.Location(2892, 9486, 1)), [2892, 9486]],
+]) {
+  test(`Nazastarool: ${name} before he rises: no form, the camera still again, and the dolmen works on the way back`, async (t) => {
+    const f = atDolmen(t);
+    await touchDolmen(f);
+    leave(f);
+    h.ticks(f, 14);
+    assert.deepEqual(h.at(f), tile, "control: away");
+    assert.equal(f.spawned.length, 0);
+    assert.equal(cameraResets(f), 1);
+    f.player.moveTo(new h.core.Location(2892, 9486, 0));
+    h.ticks(f, 2);
+    await touchDolmen(f);
+    h.ticks(f, 8);
+    assert.equal(f.spawned.length, 1);
+    assert.equal(form(f).getId(), 5353);
+  });
+
+  test(`Nazastarool: ${name} before a form's death box: no box and no next form there; the dolmen raises it on the way back`, async (t) => {
+    const f = atDolmen(t);
+    await touchDolmen(f);
+    h.ticks(f, 8);
+    killForm(f);
+    leave(f);
+    h.ticks(f, 14);
+    assert.deepEqual(h.at(f), tile, "control: away");
+    assert.equal(h.shown(f), null);
+    assert.equal(lines(f).some((line) => /^You defeat Nazastarool/.test(line)), false);
+    assert.equal(f.spawned.length, 1);
+    f.player.moveTo(new h.core.Location(2892, 9486, 0));
+    h.ticks(f, 2);
+    await touchDolmen(f);
+    h.ticks(f, 8);
+    assert.equal(form(f).getId(), 5354, "the skeleton next");
+  });
+}
+
+test("Nazastarool: moved away with the death box open, its continue raises nothing", async (t) => {
+  const f = atDolmen(t);
+  await touchDolmen(f);
+  h.ticks(f, 8);
+  killForm(f);
+  for (let i = 0; i < 10 && !h.shown(f); i++) h.tick(f);
+  assert.match(h.shown(f)?.text ?? "", /^You defeat Nazastarool/, "control: the box");
+  f.player.moveTo(new h.core.Location(...LUMBRIDGE, 0));
+  await h.continueLine(f);
+  h.ticks(f, 4);
+  assert.equal(f.spawned.length, 1);
+});
+
+test("Nazastarool: the dolmen touched between a death and its box raises one next form, not two", async (t) => {
+  const f = atDolmen(t);
+  await touchDolmen(f);
+  h.ticks(f, 8);
+  killForm(f);
+  await touchDolmen(f);
+  for (let i = 0; i < 14; i++) {
+    if (h.shown(f)) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.deepEqual(f.spawned.map((npc) => npc.getId()), [5353, 5354]);
+});
+
+test("Nazastarool: left before the curse, no curse or remains there; the dolmen has them on the way back", async (t) => {
+  const f = atDolmen(t, 2);
+  await touchDolmen(f);
+  h.ticks(f, 8);
+  assert.equal(form(f).getId(), 5355, "control: the ghost");
+  killForm(f);
+  f.player.moveTo(new h.core.Location(...LUMBRIDGE, 0));
+  h.ticks(f, 8);
+  assert.equal(lines(f).some((line) => /curse is upon you/.test(line)), false);
+  const remains = () => h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), CORPSE, new h.core.Location(2893, 9487, 0), null);
+  assert.equal(remains(), null);
+  f.player.moveTo(new h.core.Location(2892, 9486, 0));
+  h.ticks(f, 2);
+  await objectClick(f, DOLMEN, 2);
+  assert.equal(h.shown(f)?.text, "You see something appear on the dolmen.");
+  assert.ok(remains());
+});
+
+test("Nazastarool: a logout before he rises, or before a death box, leaves nothing to come", async (t) => {
+  const early = atDolmen(t);
+  await touchDolmen(early);
+  early.player.onLogout();
+  h.core.World.getPlayers().remove(early.player);
+  h.ticks(early, 12);
+  assert.equal(early.spawned.length, 0);
+
+  const f = atDolmen(t);
+  await touchDolmen(f);
+  h.ticks(f, 8);
+  killForm(f);
+  f.player.onLogout();
+  h.core.World.getPlayers().remove(f.player);
+  h.ticks(f, 14);
+  assert.equal(f.spawned.length, 1);
+  assert.equal(h.shown(f), null);
 });
 
 test("Nazastarool: no form drops the remains", (t) => {

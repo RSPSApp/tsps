@@ -63,8 +63,9 @@ import { drawLockedAreas } from "../../../game/worldMap/WorldMapLockedAreas";
 import { getLeagueLockedAreas } from "../../../common/gamemode/GamemodeContentStore";
 import { scaleLogicalPixels } from "./scaleLogicalPixels";
 import { rectangleAlphas } from "./rectFill";
-import { usesLocalPlayerPose } from "./playerPose";
+import { isLivePlayerModel, noteLiveModelBounds, usesLocalPlayerPose } from "./playerPose";
 import { ObjStackability } from "../../../rs/config/objtype/ObjStackability";
+import { sequenceInterpolation, type FrameInterpolation } from "../../../rs/model/seq/FrameInterpolation";
 import {
     formatIf1Text,
     heldWidgetTransparency,
@@ -1217,7 +1218,12 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
         // IMPORTANT: Actively dragged widgets should NOT be culled - they need to be deferred
         // for rendering on top, even when dragged outside their parent's clip bounds.
         const hasRenderableChildren = hasChildren || (isContainer && hasStaticChildren);
-        if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive) {
+        // A live player model stands outside its box: a partial pass over just its head cleared that
+        // part of it, so it draws again.
+        const liveBounds = clipOpt ? w._liveModelBounds : undefined;
+        const liveModelInClip = !!liveBounds && isClipValid(
+            calculateStandardClip(clip, liveBounds.x, liveBounds.y, liveBounds.width, liveBounds.height));
+        if (isIf3 && !isClipValid(widgetClip) && !hasRenderableChildren && !isDragActive && !liveModelInClip) {
             return; // IF3 widget is completely outside visible area and has no children
         }
         // A partial pass outside this container draws none of it: an IF3 layer clips its children.
@@ -3397,6 +3403,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
             // localPlayer.getModelInternal() which bakes in the live idle animation.
             // Inject the local player's movement sequence so the widget model animates.
             let liveMovementFrame: number | undefined;
+            let interpolation: FrameInterpolation | undefined;
             // A player-composition model (model type 7: the worn-equipment and makeover previews)
             // always stands in the local player's own pose at its live frame, whatever sequence
             // the widget carries, so the preview breathes and holds its weapon stance.
@@ -3409,6 +3416,13 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         if (ms && (ms.seqId | 0) >= 0) {
                             sequenceId = ms.seqId | 0;
                             liveMovementFrame = ms.frame | 0;
+                            // Animation Smoothing blends it as it does the player in the world.
+                            if (osrsClient.clientPlugins?.smoothsPlayer(sequenceId)) {
+                                interpolation = sequenceInterpolation(
+                                    osrsClient.seqTypeLoader.load(sequenceId), liveMovementFrame, ms.frameCycle,
+                                    osrsClient.seqFrameLoader, "movement", ms.loopCounter,
+                                );
+                            }
                         }
                     }
                 } catch {}
@@ -3583,6 +3597,7 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         widget: w,
                         sequenceId,
                         sequenceFrame,
+                        interpolation,
                         // Native UI models use cache face priorities/painter order.
                         // Z rejection hides contents painted after translucent faces.
                         depthTest: false,
@@ -3642,6 +3657,9 @@ export function renderWidgetTreeGL(glr: GLRenderer, root: Widget, opts: GLRender
                         const drawY =
                             y + ((height / 2) | 0) - Math.round((res.offsetY | 0) * modelScaleY);
                         glr.drawTexture(tex, drawX, drawY, drawW, drawH, 1, 1);
+                        if (isLivePlayerModel(w)) {
+                            noteLiveModelBounds(w, { x, y, width, height }, drawX, drawY, drawW, drawH);
+                        }
                     }
                 }
             }

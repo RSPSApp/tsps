@@ -22770,7 +22770,7 @@
             "verifiedCommit": "bde2e700d27779862f6de98e51420b771cb80aee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
-              "Cairn Isle's bridge fall: the Wiki says three hits of floor(HP / 11); recordings show floor(HP / 10) (74 HP: 7 each, 64 HP: 6 each, 59 HP: 5 each).",
+              "Cairn Isle's bridge fall: the Wiki says three hits of floor(HP / 11); recordings show floor(current HP / 10) (74 HP: 7 each; c01f812a at 64/73 HP: 6 each, at 59/73 HP: 5 each).",
               "Bone beads and Beads of the Dead: the Wiki says 3 and 4 Crafting XP; recordings show whole-point drops of both 4 then 3 and 3 then 4, so 3.5 each. Bone key: the Wiki says 3; every recorded drop is 4, and 3.5 is an inference."
             ],
             "captureRequest": {
@@ -22852,7 +22852,7 @@
                     "worldActivity": "normal world 563",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The dig, fissure, plaque (t1029-1030), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, Nazastarool's three forms (t2135, t2265, t2326) and the tomb exit's key (arrival t2497, first line t2498, outside t2504)."
+                      "The dig, fissure, plaque (t1029-1030, anim 827 then box and 5 Crafting XP), gap, loose rocks, burial, Cairn Isle bridge falls (t1478, t2656: 7 each at 74 HP), bone crafting XP (t1610, t1617, t1987), tomb doors, Nazastarool's three forms (t2135, t2265, t2326) and the tomb exit's key (arrival t2497, line 1 + sound 2410 t2498, busy 1 t2499, lines 2-3 t2500/t2502, busy 0 + outside t2504)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/?from=946&to=2726"
                   },
@@ -22864,7 +22864,7 @@
                     "worldActivity": "normal world 610",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "The forms' tiles (t5415, t5465, t5512) and the tomb exit's key (arrival t5729, outside t5736)."
+                      "The forms' tiles (t5415, t5465, t5512) and the tomb exit's key (arrival t5729, line 1 + sound 2410 t5730, busy 1 t5731, busy 0 + outside t5736)."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/?from=5415&to=5736"
                   },
@@ -22912,13 +22912,13 @@
                     "worldActivity": "normal world 494",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Crafting XP (t4332) and the forms' tiles (t4556, t4726, t4789)."
+                      "Loose rocks 1 Agility XP (t3110), crafting XP 4/3/4 (t4332, t4381, t4407), tomb rocks 1 down / 0 up proving 0.5 each way (t4453, t4957), forms' tiles (t4556, t4726, t4789) and tomb exit (t4971-t4978)."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/?from=4332&to=4789"
+                    "excerptRef": "https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/?from=3110&to=4978"
                   }
                 ],
                 "uncovered": [
-                  "On main: bridge damage and fall XP, plaque box and XP, crafting and Agility XP, Nazastarool's fixed spawn tiles, and the instant tomb exit differ from live.",
+                  "On main: bridge damage and fall XP, plaque anim 827 / box / 5 XP / Crafting 9 and post-quest checks (Wiki Strange looking stone), crafting and Agility XP, Nazastarool's fixed spawn tiles, and the instant tomb exit (missing timed lines, sound 2410 and busy varbit 12393) differ from live; logout mid-climbDown leaves stage 6 inside Ah Za Rhoon, and delayed bridge/Nazastarool callbacks do not check that the player stayed in the area.",
                   "Smashed table, raft and waterfall exit; the loose rocks' and tomb rocks' failures; dropping the crystal, pommel or beads: no public recording.",
                   "Live keeps a dead form standing until its box; ours removes it at the death.",
                   "The number of Mosol Rei's undead, the mist's chance and the zombie gas's chance are our choice."

@@ -891,3 +891,49 @@ test('a payment menu opened before the entry was paid takes nothing once it is',
   options[1]();
   assert.equal(p.inventory.getAmount(21555), 3100, 'the 30 option takes nothing');
 });
+
+test('the upgraded vessel says its count at every multiple of five, then one, then goes (recording 227/910587)', () => {
+  const p = fakePlayer();
+  p.setAttribute('volcanic-mine:larger-vessel', true);
+  enter(p);
+  const game = Game.gameOf(p);
+  ticks(51);
+  const counts = [];
+  for (let thrown = 1; thrown <= 72; thrown++) {
+    p.moveTo(game.area.at([3816, 10194, 1]));
+    p.__vmFacing = [0, 1];
+    game.lava?.clear();
+    const said = p.messages.length;
+    hooks.items['Heat-proof vessel']['Throw-water']({ player: p });
+    for (const line of p.messages.slice(said)) {
+      const left = line.match(/^Your vessel has enough water for (\w+) more throws?\.$/)?.[1];
+      if (left) counts.push(left);
+    }
+    assert.equal(p.inventory.getAmount(21539), thrown < 72 ? 1 : 0, `throw ${thrown}`);
+  }
+  assert.deepEqual(counts, ['70', '65', '60', '55', '50', '45', '40', '35', '30', '25', '20', '15', '10', '5', 'one']);
+  assert.equal(p.messages.at(-1), 'Your vessel is now empty, so you throw it away.');
+});
+
+test('water: a vessel holds less the more players there are as the volcano awakens (recordings 227/1858, 910571, 910574, 910587)', () => {
+  // Players inside -> throws, normal and upgraded, as recorded (null: no recording with that many).
+  const recorded = [[1, 36, null], [2, 36, null], [3, null, 70], [5, 34, null], [9, 32, null], [11, 31, 61], [13, 30, null], [15, 28, null], [17, null, 54], [20, null, 51]];
+  for (const [count, normal, upgraded] of recorded) {
+    Game.current?.end();
+    Game.reset();
+    const players = Array.from({ length: count }, () => fakePlayer());
+    players.at(-1).setAttribute('volcanic-mine:larger-vessel', true);
+    for (const p of players) enter(p);
+    const game = Game.gameOf(players[0]);
+    assert.equal(game.players.size, count);
+    ticks(51);
+    const throws = (p) => p.getAttribute('volcanic-mine:throws');
+    if (normal !== null && count > 1) assert.equal(throws(players[0]), normal, `${count} players`);
+    if (upgraded !== null) assert.equal(throws(players.at(-1)), upgraded, `${count} players, upgraded`);
+    if (count < 3) continue;
+    const before = throws(players[1]);
+    game.remove(players[0]);
+    ticks(5);
+    assert.equal(throws(players[1]), before, 'a player leaving later changes nothing');
+  }
+});

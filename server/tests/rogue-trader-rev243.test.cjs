@@ -157,6 +157,32 @@ test('t2513: the Alis appear on the first talk with all three errands done, not 
   assert.equal(H.varbit(f, 1353), 1); assert.equal(state(f).alisSeen, 1);
 });
 
+test('the Alis stay for a save from before they were kept, whatever Ali has still to hear; a newer one waits for the talk', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const login = (saved) => {
+    const f = H.actor(t); H.setState(f, saved);
+    PluginManager.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+    return f;
+  };
+  const done = { clothes: 4, blackjacks: 4, runes: 5 };
+  for (const [garments, toldAli] of [[1, 1], [0, 1], [1, 0], [0, 0]]) {
+    const f = login({ ...done, garments, toldAli });
+    assert.equal(H.varbit(f, 1353), 1, `915 = ${garments}, 920 = ${toldAli}`); assert.equal(state(f).alisSeen, 1);
+  }
+  assert.equal(H.varbit(login({ ...done, runes: 1 }), 1353), 0, 'an errand is still open');
+  assert.equal(H.varbit(login({ ...done, alisSeen: 0 }), 1353), 0, 'done since, but not talked to Ali yet');
+});
+
+test('an errand begun now marks the save, so a login before the talk with Ali does not bring the Alis', async (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const f = H.actor(t, { icthlarin: false });
+  await H.talk(f); await H.read(f);
+  assert.equal(state(f).blackjacks, 1); assert.equal(state(f).alisSeen, 0);
+  H.setState(f, { ...state(f), clothes: 3, blackjacks: 4, runes: 5 });
+  PluginManager.emitPlayerLogin({ player: f.p, username: f.p.getUsername(), isNewAccount: false });
+  assert.equal(H.varbit(f, 1353), 0);
+});
+
 test('t448, t509-516: the proposal stands before the refusal; back again before Ali has heard, Aubury asks', async (t) => {
   const f = H.actor(t); const npc = H.aubury(f); H.setState(f, { clothes: 1, blackjacks: 1, runes: 1 });
   await H.talkTo(f, npc); const { options } = (await H.read(f)).pending;

@@ -47,6 +47,8 @@ module.exports = {
       }
     }
     api.onCustomEvent("price-checker:remove-temporary-items", (event) => removeTemporaryItems(api, event));
+    // "window-items:return" { player }: what a failed raid let the player keep, now that they are out of it.
+    api.onCustomEvent("window-items:return", ({ player }) => giveBack(api, player));
     // A tick later, once every login hook has put the player and their inventory right. Until then a save keeps the rows.
     api.onPlayerLogin(({ player }) => {
       if (Array.isArray(player.getAttribute(WINDOW_ITEMS_ATTRIBUTE))) TaskManager.submit(new GiveBackTask(player));

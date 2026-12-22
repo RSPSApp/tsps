@@ -35,7 +35,7 @@ test("a Deadman character loses the ring of life and escape crystal; a main char
 test("only a skulled Deadman character is refused the dive, the private fight and the Colosseum", () => {
   const { custom, before } = world(true);
   for (const [profile, skulled, expected] of [["deadman", true, true], ["deadman", false, false], ["main", true, false]]) {
-    for (const name of ["fossil-island:dive", "hueycoatl:private"]) {
+    for (const name of ["fossil-island:dive", "hueycoatl:private", "colosseum:enter"]) {
       const request = { player: character(profile, skulled), refused: false };
       custom[name](request);
       assert.equal(request.refused, expected, `${name} ${profile} ${skulled}`);

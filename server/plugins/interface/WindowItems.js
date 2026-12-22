@@ -1,5 +1,40 @@
-/** Emptying a window that holds a player's items (Guide prices, a trade offer) as they leave an activity. */
+/** Emptying a window that holds a player's items (Guide prices, a trade offer) as they leave an activity or fail a raid. */
+const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemOnGroundManager } = require("../../src/main/typescript/elvarg/game/entity/impl/grounditem/ItemOnGroundManager");
+
+const WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items"; // PlayerSave.WINDOW_ITEMS_ATTRIBUTE
+
+/** The items kept beside a full inventory, until OpenWindowItems gives them back. */
+function besideInventory(player) {
+  const rows = player.getAttribute(WINDOW_ITEMS_ATTRIBUTE);
+  return Array.isArray(rows) ? rows.map(({ id, amount, meta }) => new Item(id, amount, meta ?? null)) : [];
+}
+
+function setBesideInventory(player, items) {
+  player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, items.length === 0 ? null
+    : items.map((item) => ({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null })));
+}
+
+/** Into the inventory as far as they fit; the rest is kept beside it. */
+function hold(player, items) {
+  if (items.length === 0) return;
+  const inventory = player.getInventory();
+  const beside = besideInventory(player);
+  for (const item of items) {
+    const fits = Math.max(0, Math.min(item.getAmount(), inventory.getAddableAmount(item)));
+    if (fits > 0) inventory.add(item.clone().setAmount(fits), false);
+    if (fits < item.getAmount()) beside.push(item.clone().setAmount(item.getAmount() - fits));
+  }
+  inventory.refreshItems();
+  setBesideInventory(player, beside);
+}
+
+/** Empties `container` into the player's own items (`hold`): nothing goes on the ground. */
+function holdContents(player, container) {
+  const items = container.getValidItems().map((item) => item.clone());
+  takeOut(container, () => true);
+  hold(player, items);
+}
 
 /** Takes out what `discard(id, item)` accepts; it may read the item first. */
 function takeOut(container, discard) {
@@ -29,4 +64,4 @@ function giveBack(player, container, overflowAt) {
   return dropped;
 }
 
-module.exports = { takeOut, giveBack };
+module.exports = { takeOut, giveBack, hold, holdContents, besideInventory, setBesideInventory };

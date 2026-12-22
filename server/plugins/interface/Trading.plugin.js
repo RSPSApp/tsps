@@ -1,4 +1,4 @@
-const { takeOut, giveBack } = require("./WindowItems");
+const { takeOut, giveBack, holdContents } = require("./WindowItems");
 
 const OFFER_INTERFACE = 335;
 const CONFIRM_INTERFACE = 334;
@@ -28,15 +28,23 @@ function removeTemporaryItems(api, { player, discard, keepOpen }) {
 
 /**
  * "price-checker:close" { player, overflowAt?, everyone? }: declined, both offers going back. What the player has no room
- * for goes on the ground at `overflowAt`; the partner's too when the activity ends for `everyone`, else at their feet.
+ * for goes on the ground at `overflowAt`; the partner's too when the activity ends for `everyone` and they are in the
+ * same instance of it, else at their feet.
  */
 function closeIfOpen(api, { player, overflowAt, everyone }) {
   if (!isOpen(api, player)) return;
   const trading = player.getTrading();
-  const owners = overflowAt ? [player, ...(everyone ? [trading.getInteract()] : [])] : [];
+  const partner = trading.getInteract();
+  const leaving = everyone && partner && partner.getPrivateArea() === player.getPrivateArea();
+  const owners = overflowAt ? [player, ...(leaving ? [partner] : [])] : [];
   const dropped = owners.filter((owner) => giveBack(owner, owner.getTrading().getContainer(), overflowAt));
   trading.closeTrade();
   for (const owner of dropped) owner.sendMessage("Your inventory is full, so some of your offered items were dropped on the floor.");
+}
+
+/** "window-items:hold" { player }: the player's own offer joins the rest of what they own; the caller declines the trade. */
+function holdOffer(api, { player }) {
+  if (isOpen(api, player)) holdContents(player, player.getTrading().getContainer());
 }
 
 module.exports = {
@@ -46,5 +54,6 @@ module.exports = {
     api.onCustomEvent("interface:closed", interfaceClosed.bind(null, api));
     api.onCustomEvent("price-checker:remove-temporary-items", removeTemporaryItems.bind(null, api));
     api.onCustomEvent("price-checker:close", closeIfOpen.bind(null, api));
+    api.onCustomEvent("window-items:hold", holdOffer.bind(null, api));
   },
 };

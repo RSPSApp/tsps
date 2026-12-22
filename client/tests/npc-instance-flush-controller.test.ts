@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 
+import "./browser-self";
 import { NpcEcs } from "../game/ecs/NpcEcs";
 import { NpcInstanceFlushController } from "../game/npc/NpcInstanceFlushController";
+import { WebGLMapSquare } from "../render/WebGLMapSquare";
 import { addUnbatchedNpcRenderData } from "../render/render/draw";
 
 function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
@@ -275,10 +277,27 @@ function instanceSceneRebuildKeepsServerNpcs(): void {
     assert.ok(!ecs.isActive(id), "a world square unloading still takes its NPCs");
 }
 
+/** The same where the scene starts on its square's own corner, as the Crab Quest ceremony's can. */
+function instanceSceneOnASquareCornerKeepsServerNpcs(): void {
+    const ecs = new NpcEcs();
+    const id = ecs.createNpc(128, 25, 16472, 1, 0, 0, 0, 0, 0, 0);
+    ecs.setServerMapping(id, 1248);
+    const resource = Object.assign(() => {}, { delete() {}, drawRanges: [], offsets: {}, numElements: {} });
+    const square = (placedScene: boolean) =>
+        new Proxy({ mapX: 128, mapY: 25, renderPosX: 128, renderPosY: 25, placedScene, _npcEcs: ecs, door: undefined } as any, {
+            get: (target, key) => (key in target ? target[key] : resource),
+        });
+    WebGLMapSquare.prototype.delete.call(square(true));
+    assert.ok(ecs.isActive(id) && ecs.getEcsIdForServer(1248) === id, "kept for the rebuilt scene");
+    WebGLMapSquare.prototype.delete.call(square(false));
+    assert.ok(!ecs.isActive(id), "a world square takes its NPCs along");
+}
+
 async function run(): Promise<void> {
     await staleAppearanceRefreshIsNeverApplied();
     await instanceSceneNpcsAreRefreshed();
     instanceSceneRebuildKeepsServerNpcs();
+    instanceSceneOnASquareCornerKeepsServerNpcs();
     serverSpawnRendersBeforeMapBatchRefresh();
 }
 

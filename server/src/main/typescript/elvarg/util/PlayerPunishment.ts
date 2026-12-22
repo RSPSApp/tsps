@@ -62,7 +62,8 @@ export class PlayerPunishment {
                 return;
             }
             const data = fs.readFileSync(fullPath, 'utf8');
-            list.push(...data.split('\n'));
+            // A hand-edited file may use Windows line endings.
+            list.push(...data.split(/\r?\n/));
         } catch (e) {
             console.error(e);
         }

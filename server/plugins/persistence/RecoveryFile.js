@@ -10,6 +10,10 @@ const path = require("path");
 const FORMAT = 1;
 const UNUSED = ".json";
 const USED = ".json.used";
+const DISMISSED = ".json.dismissed";
+/** The name the server gives a file: when, and random characters. */
+const NAME = /^\d{4}-\d\d-\d\dT\d\d-\d\d-\d\d-\d{3}Z-[0-9a-f]{16}\.json$/;
+const LOG_INTERVAL_MS = 10 * 60 * 1000;
 /** A save's key: the normalised name, prefixed for any profile but the main one (`league:bob`). */
 const KEY = /^(?:[a-z0-9-]+:)?[a-z0-9_]+$/;
 
@@ -85,9 +89,11 @@ function writeRecoveryFile(directory, record, now = new Date()) {
   fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
   const content = { format: FORMAT, writtenAt: now.toISOString(), ...record };
   const file = path.join(directory, `${content.writtenAt.replace(/[:.]/g, "-")}-${crypto.randomBytes(8).toString("hex")}${UNUSED}`);
-  writeWhole(file, JSON.stringify({ ...content, checksum: hashOf(JSON.stringify(content)) }, null, 2));
+  writeWhole(file, textOf(content));
   return file;
 }
+
+const textOf = (content) => JSON.stringify({ ...content, checksum: hashOf(JSON.stringify(content)) }, null, 2);
 
 /** A recovery file's record; throws when it isn't one, or isn't as the server wrote it. */
 function readRecoveryFile(file) {
@@ -107,28 +113,159 @@ function readRecoveryFile(file) {
   return content;
 }
 
-/** The files not restored yet, oldest first. */
+/**
+ * The files neither restored nor dismissed, oldest first. Only names the server gives count. One whose used or dismissed
+ * copy exists is settled: an update of it (RecoveryHolds) can have put the name back meanwhile.
+ */
 function unusedRecoveryFiles(directory) {
   let names;
   try {
     names = fs.readdirSync(directory);
-  } catch {
+  } catch (error) {
+    if (error.code !== "ENOENT") console.error(`[persistence] ${directory} can't be read: characters with unsaved progress there are not kept from logging in`, error);
     return [];
   }
-  return names.filter((name) => name.endsWith(UNUSED) && !name.startsWith(".")).sort().map((name) => path.join(directory, name));
+  return names.filter((name) => NAME.test(name)).sort().map((name) => path.join(directory, name)).filter((file) => !settled(file));
 }
 
-/** At startup: names every file of this backend still to be restored. */
-function warnUnused(directory, backend) {
-  for (const file of unusedRecoveryFiles(directory)) {
-    try {
-      const record = readRecoveryFile(file);
-      if (record.backend !== backend) continue;
-      console.warn(`[persistence] ${record.key} has unsaved progress in ${file}, not restored yet. To restore it, stop the server and run "yarn saves:recover". Once they have played on, it is refused.`);
-    } catch (error) {
-      console.warn(`[persistence] Unreadable recovery file: ${error.message}`);
+const settled = (file) => [USED, DISMISSED].some((mark) => fs.existsSync(file.slice(0, -UNUSED.length) + mark));
+
+/** Whose file it is, also of one that is damaged: { key, backend }, each null when it can't be told. */
+function ownerOf(file) {
+  let text = "";
+  try {
+    text = fs.readFileSync(file, "utf8");
+  } catch {
+    // Nothing to tell it from.
+  }
+  // The server writes both before anything of the save.
+  const field = (name) => new RegExp(`^  "${name}": "([^"]*)",?$`, "m").exec(text)?.[1] ?? null;
+  const key = field("key");
+  return { key: key !== null && KEY.test(key) ? key : null, backend: field("backend") };
+}
+
+/**
+ * The characters with an unused recovery file: they can't log in until it is restored or dismissed, or they would play on
+ * from the older stored save and it could no longer be restored. Read once, at startup; a login only looks at the
+ * character's own files.
+ */
+class RecoveryHolds {
+  /** Names every file of this backend and holds its character. */
+  constructor(directory, backend) {
+    /** Save key -> its files. */
+    this.files = new Map();
+    /** Save key -> when a refused login was last logged. */
+    this.logged = new Map();
+    /** Save key -> the updates of its files, one after another. */
+    this.updates = new Map();
+    for (const file of unusedRecoveryFiles(directory)) {
+      let { key, backend: owner } = ownerOf(file);
+      let damage = null;
+      try {
+        ({ key, backend: owner } = readRecoveryFile(file));
+      } catch (error) {
+        damage = error.message;
+      }
+      if (owner !== null && owner !== backend) continue;
+      if (key === null) {
+        console.error(`[persistence] Unreadable recovery file: ${damage}. It doesn't say whose it is, so nobody is kept from logging in for it.`);
+        continue;
+      }
+      this.files.set(key, [...(this.files.get(key) ?? []), file]);
+      console.warn(damage
+        ? `[persistence] ${key} can't log in: their recovery file is damaged. ${damage}. Once it is dealt with, dismiss it with "yarn saves:recover ${file} --dismiss".`
+        : `[persistence] ${key} can't log in: they have unsaved progress in ${file}. Stop the server and restore it, or dismiss it, with "yarn saves:recover".`);
     }
   }
+
+  /** The character's files still to be restored or dismissed. Dismissing one takes effect at once. */
+  of(key) {
+    const files = this.files.get(key);
+    if (!files) return [];
+    const left = files.filter((file) => !settled(file));
+    if (left.length > 0) this.files.set(key, left);
+    else {
+      this.files.delete(key);
+      console.info(`[persistence] ${key} can log in again: no recovery file is left`);
+    }
+    return left;
+  }
+
+  /** The password hash in the character's newest file, "" when it can't be read there; null without a file. */
+  passwordOf(key) {
+    const file = this.of(key).at(-1);
+    if (file === undefined) return null;
+    try {
+      return String(readRecoveryFile(file).save.passwordHashWithSalt ?? "");
+    } catch {
+      return "";
+    }
+  }
+
+  /** Logs a login that was refused, at most once in ten minutes for each character. */
+  logRefused(key, now = Date.now()) {
+    if (now - (this.logged.get(key) ?? -Infinity) < LOG_INTERVAL_MS) return;
+    this.logged.set(key, now);
+    console.warn(`[login] ${key} was refused: unsaved progress in ${(this.files.get(key) ?? []).join(", ")}`);
+  }
+
+  /**
+   * The stored save is about to go from `before` to `after` (texts; null: none) through an offline update: once `stored`,
+   * the same is done to the character's files, so restoring one keeps the update. `change(save)` returns the changed
+   * save. A file it can't be done to stays as it is, and is then refused without --force.
+   */
+  follow(key, { stored, before, after, change }) {
+    const done = (this.updates.get(key) ?? Promise.resolve()).then(async () => {
+      try {
+        await stored;
+      } catch {
+        return; // Nothing was stored; the caller hears of it.
+      }
+      for (const file of this.of(key)) {
+        try {
+          const content = readRecoveryFile(file);
+          const followed = content.base === (before === null ? null : hashOf(before));
+          const next = { ...content, save: change(content.save), base: followed ? hashOf(after) : content.base };
+          writeWhole(file, textOf(next), { replace: true });
+        } catch (error) {
+          console.error(`[persistence] An update to ${key} is stored, but not in ${file}: restoring that would undo it, so it is refused without --force`, error);
+        }
+      }
+    });
+    this.updates.set(key, done);
+    void done.then(() => { if (this.updates.get(key) === done) this.updates.delete(key); });
+    return done;
+  }
+
+  /** The character is deleted: their files are kept, but no longer hold a new one of the name. */
+  dismissAll(key) {
+    for (const file of this.of(key)) {
+      try {
+        console.info(`[persistence] ${key} was deleted; their recovery file is now ${mark(file, DISMISSED)}`);
+      } catch (error) {
+        console.error(`[persistence] ${key} was deleted, but ${file} could not be dismissed: a new character of that name can't log in until it is`, error);
+      }
+    }
+    this.of(key);
+  }
+}
+
+/** `raw` with what differs between `before` and `after`, both plain JSON: the rest of it, what can't be stored included, stays. */
+function withChanges(raw, before, after) {
+  const plain = (value) => value !== null && typeof value === "object";
+  if (JSON.stringify(before) === JSON.stringify(after)) return raw;
+  if (![raw, before, after].every(plain) || new Set([raw, before, after].map(Array.isArray)).size > 1) return after;
+  if (before.id !== after.id) return after; // Another item.
+  if (Array.isArray(raw)) {
+    return after.map((value, i) => (i < before.length && i < raw.length ? withChanges(raw[i], before[i], value) : value));
+  }
+  const result = { ...raw };
+  for (const name of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if (!(name in after)) delete result[name];
+    else if (name in raw && name in before) result[name] = withChanges(raw[name], before[name], after[name]);
+    else if (JSON.stringify(before[name]) !== JSON.stringify(after[name])) result[name] = after[name];
+  }
+  return result;
 }
 
 /** The refused saves in a backend's `failedWrites`. Any other failure (the disk, the writer, a state that can't be made) is thrown. */
@@ -164,12 +301,15 @@ function writeRefused(directory, refused, { backend, skillCount, storedText }) {
   }
 }
 
-/** Marks a file as restored; it keeps its content. */
-function markUsed(file) {
-  const used = file.slice(0, -UNUSED.length) + USED;
-  fs.renameSync(file, used);
+/** Marks a file as restored (USED) or not to be restored (DISMISSED); it keeps its content. */
+function mark(file, as) {
+  const marked = file.slice(0, -UNUSED.length) + as;
+  fs.renameSync(file, marked);
   fsyncDirectory(path.dirname(file));
-  return used;
+  return marked;
 }
 
-module.exports = { MOVED_ON, USED, describeSave, hashOf, markUsed, readRecoveryFile, refusedSaves, unusedRecoveryFiles, warnUnused, writeRecoveryFile, writeRefused, writeWhole };
+module.exports = {
+  DISMISSED, MOVED_ON, NAME, RecoveryHolds, USED, describeSave, hashOf, mark, ownerOf, readRecoveryFile, refusedSaves, unusedRecoveryFiles,
+  withChanges, writeRecoveryFile, writeRefused, writeWhole,
+};

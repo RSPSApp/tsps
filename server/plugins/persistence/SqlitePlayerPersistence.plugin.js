@@ -16,7 +16,7 @@ const { DonatorRights } = require("../../src/main/typescript/elvarg/game/model/r
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("./SaveHistory.SqlitePlayerPersistence");
-const { MOVED_ON, describeSave, hashOf, refusedSaves, warnUnused, writeRefused } = require("./RecoveryFile");
+const { MOVED_ON, RecoveryHolds, describeSave, hashOf, refusedSaves, withChanges, writeRefused } = require("./RecoveryFile");
 const { markInUse } = require("./SavesInUse");
 const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersistence");
 
@@ -356,7 +356,33 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   }
 
   opened() {
-    warnUnused(SqlitePlayerPersistence.recoveryDirectory(), "sqlite");
+    this.recoveryHolds = new RecoveryHolds(SqlitePlayerPersistence.recoveryDirectory(), "sqlite");
+  }
+
+  heldFromLogin(username, profile = MAIN_PROFILE, { log = false } = {}) {
+    const key = this.saveKey(username, profile);
+    const held = (this.recoveryHolds?.of(key).length ?? 0) > 0;
+    if (held && log) this.recoveryHolds.logRefused(key);
+    return held;
+  }
+
+  heldPassword(username, profile) {
+    return this.recoveryHolds?.passwordOf(this.saveKey(username, profile)) ?? null;
+  }
+
+  savedText(username, profile) {
+    return this.currentJson(this.saveKey(username, profile)) ?? null;
+  }
+
+  followHeld(username, profile, update, { before, after, stored }) {
+    const plain = (save) => JSON.parse(JSON.stringify(save, this.replacer.bind(this)));
+    const change = (raw) => {
+      const save = this.hydratePlayerSave(JSON.parse(JSON.stringify(raw), this.reviver.bind(this)));
+      const was = plain(save);
+      update(save);
+      return withChanges(raw, was, plain(save));
+    };
+    return this.recoveryHolds.follow(this.saveKey(username, profile), { stored, before, after, change });
   }
 
   static recoveryDirectory() {
@@ -451,7 +477,10 @@ class SqlitePlayerPersistence extends PlayerPersistence {
   async delete(username, profile = MAIN_PROFILE) {
     const key = this.saveKey(username, profile);
     const current = this.currentJson(key);
-    if (typeof current !== "string") return;
+    if (typeof current !== "string") {
+      this.recoveryHolds?.dismissAll(key);
+      return;
+    }
     this.unwritten.delete(key);
     const historyKey = `deleted:${Date.now()}:${key}`;
     // On its own (`send`): a partner's save can't hold it up.
@@ -459,6 +488,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     this.deleted.set(key, seq);
     // Only this delete's own write decides the result: another player's failed save doesn't.
     await this.waitForWrite(seq);
+    this.recoveryHolds?.dismissAll(key);
   }
 
   normalizeUsername(username) {

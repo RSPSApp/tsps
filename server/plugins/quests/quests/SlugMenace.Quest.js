@@ -1350,12 +1350,8 @@ module.exports = function registerSlugMenaceQuest(api) {
   }
 
   /** Only melee hurts the Slug Prince (Wiki). */
-  function handleNpcHitModify({ npc, hit }) {
-    if (!npc || !SLUG_PRINCE_NPC_IDS.has(npc.getId?.())) return;
-    if (hit?.getCombatType?.() === CombatType.MELEE) return;
-    if (hit.isAccurate?.() !== true || hit.getTotalDamage?.() <= 0) return;
-    for (const damage of hit.getHits?.() ?? []) damage.setDamage(0);
-    hit.updateTotalDamage?.();
+  function slugPrinceImmune(event) {
+    if (event.combatType !== CombatType.MELEE) event.immune = true;
   }
 
   /** "Its attacks drain your Prayer by the amount of damage dealt." (Wiki; ticks 4724, 4740.) */
@@ -1541,7 +1537,7 @@ module.exports = function registerSlugMenaceQuest(api) {
   api.onGroundItemPickup(handleGroundItemPickup);
   api.onObjectInteraction(handleObjectInteraction);
   api.onNpcDeath(handleNpcDeath);
-  api.onNpcHitModify(handleNpcHitModify);
+  api.onNpcImmune([...SLUG_PRINCE_NPC_IDS], slugPrinceImmune);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onZoneEnter(DOOR_ZONE, handleDoorZoneEnter);
   api.onZoneEnter(CHURCH_ZONE, handleChurchZoneEnter);

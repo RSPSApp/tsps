@@ -432,8 +432,21 @@ class Fight {
 
   // ------------------------------------------------------------------ hits on her
 
+  /** The hitpoints she can still lose in this phase: null in the last, which has no floor. */
+  room() {
+    const phase = this.phase();
+    if (phase.key === "zaros") return null;
+    return Math.max(0, this.boss.getHitpoints() - Math.floor(Common.data.fight.hitpoints * phase.floor));
+  }
+
+  /** Before her first attack, in a dash and at a phase's floor. */
+  isImmune() {
+    return this.stage === "spawning" || this.tick < this.immuneUntil || (this.stage !== "dying" && this.stage !== "ended" && this.room() === 0);
+  }
+
   /** A hit on her, by the fight's rules. */
   hitBoss(hit) {
+    if (hit.getBlockedDamage?.() !== undefined) return;
     const attacker = hit.getAttacker?.();
     const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
     this.applyRules(hit.getHits(), player, hit.getCombatType?.(), false);
@@ -443,8 +456,7 @@ class Fight {
   /**
    * A thrall's, recoil's or vengeance's hit as it lands on her: it skipped her hit hook, so the
    * same rules apply here (Wiki, Nex/Strategies: during a siphon "all damage she receives will
-   * instead heal her"; the dash is immune to "any hits"). No style, so no Zaros deflect; no
-   * "immune" line, as the Wiki gives none for them and a thrall would repeat it every attack.
+   * instead heal her"; the dash is immune to "any hits"). No style, so no Zaros deflect.
    */
   directHit(hit) {
     const source = hit.getSource?.();
@@ -455,15 +467,11 @@ class Fight {
   applyRules(parts, player, combatType, direct) {
     const { fight, npcs, zaros } = Common.data;
     const total = parts.reduce((sum, part) => sum + part.getDamage(), 0);
-    const tell = (text) => {
-      if (player && !direct) player.sendMessage(text);
-    };
     const zero = () => {
       for (const part of parts) part.setDamage(0);
     };
     if (this.stage === "spawning" || this.stage === "dying" || this.stage === "ended" || this.tick < this.immuneUntil) {
       zero();
-      if (this.stage !== "dying") tell(fight.immune);
       return;
     }
     if (!direct) this.areaSound(fight.hitSound);
@@ -486,11 +494,9 @@ class Fight {
       }
     } else {
       // Down to the phase's floor, then nothing until its mage dies.
-      const floor = Math.floor(fight.hitpoints * phase.floor);
-      const room = Math.max(0, this.boss.getHitpoints() - floor);
+      const room = this.room();
       if (room === 0) {
         zero();
-        tell(fight.immune);
         return;
       }
       if (total > room) {
@@ -788,6 +794,14 @@ function scriptedClass() {
   };
 }
 
+/** A hit rolled at her or a mage nothing hurts now, such as a spread spell's: an attack aimed at either is refused (canAttackIn). */
+function immune(event) {
+  const fight = fightOf(event.npc);
+  if (!fight) return;
+  const done = fight.stage === "dying" || fight.stage === "ended";
+  if (event.npc === fight.boss ? done || fight.isImmune() : fight.isImmuneMage(event.npc)) event.immune = true;
+}
+
 function modifyHit({ npc, hit }) {
   const fight = fightOf(npc);
   if (!fight) return;
@@ -861,6 +875,7 @@ function attachFight(api) {
   api.persistAttribute(Common.DEATHS_ATTRIBUTE, 0);
   const method = scriptedClass();
   for (const id of [npcs.nex, npcs.spawning, npcs.soulSplit, npcs.deflect, npcs.dying]) api.registerNpcCombatMethodProvider(id, method);
+  api.onNpcImmune([npcs.nex, npcs.spawning, npcs.soulSplit, npcs.deflect, npcs.dying, ...Object.values(npcs.mages)], immune);
   api.onNpcHitModify(modifyHit);
   api.onCustomEvent("combat:damage-apply", directDamage);
   api.onPlayerDealtDamage(dealtDamage);

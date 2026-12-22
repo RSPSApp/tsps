@@ -1406,22 +1406,19 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   // Golem deaths
   // ==========================================================================
 
-  /** Only the matching melee style can hurt a guardian golem. */
+  /** Only the matching melee style can hurt a guardian golem (Wiki). */
+  function golemImmune(event) {
+    const player = event.attacker?.isPlayer?.() ? event.attacker.getAsPlayer() : null;
+    const style = event.combatType === CombatType.MELEE ? player?.getFightType?.()?.getBonusType?.() : null;
+    if (style !== GOLEM_WEAKNESS.get(event.npc.getId()).style) event.immune = true;
+  }
+
+  /** The hint, as a melee hit that would have hurt lands. */
   function handleGolemHit({ npc, hit }) {
     const weakness = GOLEM_WEAKNESS.get(npc?.getId?.());
-    if (!weakness) return;
-    if (hit?.getCombatType?.() !== CombatType.MELEE) {
-      for (const damage of hit?.getHits?.() ?? []) damage.setDamage(0);
-      return;
-    }
+    if (!weakness || hit.getCombatType?.() !== CombatType.MELEE || !(hit.getBlockedDamage?.() > 0)) return;
     const attacker = hit.getAttacker?.();
-    const player = attacker?.isPlayer?.() ? attacker.getAsPlayer?.() : null;
-    if (player?.getFightType?.()?.getBonusType?.() === weakness.style) return;
-    const dealt = hit.getTotalDamage?.() ?? 0;
-    for (const damage of hit?.getHits?.() ?? []) damage.setDamage(0);
-    if (player && dealt > 0) {
-      player.sendMessage(`You can only damage this golem with the ${weakness.name} attack style.`);
-    }
+    if (attacker?.isPlayer?.()) attacker.getAsPlayer().sendMessage(`You can only damage this golem with the ${weakness.name} attack style.`);
   }
 
   function handleNpcDeath(event) {
@@ -1583,6 +1580,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Shut: shutCupboard,
   });
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcImmune([...GOLEM_WEAKNESS.keys()], golemImmune);
   api.onNpcHitModify(handleGolemHit);
   api.onNpcInteraction("Habibah", { "Talk-to": talkToChatter });
   api.onNpcInteraction("Meskhenet", { "Talk-to": talkToChatter });

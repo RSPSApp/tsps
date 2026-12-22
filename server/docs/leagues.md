@@ -629,7 +629,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
 - **Production effects** (`league/FragmentProduction.LeagueMode.js`, data `productionEffects`):
   the production fragments, The Alchemist, The Craftsman and Unchained Talent. The two
   all-at-once sets answer `skills:actions-per-cycle` with the inventory (28) for the Wiki's
-  activities only (The Alchemist: cooking, cleaning, mixing; The Craftsman: smelting, smithing,
+  activities only (The Alchemist: cooking, jugs of wine, cleaning, mixing; The Craftsman: smelting, smithing,
   cannonballs, leather, glass, uncut gems, pottery, battlestaves, spinning, fletching logs (bows
   and shields) and bolt tips). Unchained Talent keeps the non-combat skills 8 over their level, checked every tick
   (`league:fragment-tick` from the fragment task), and takes the boost off with the set; Sailing,
@@ -646,7 +646,9 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   the workbench's flatpacks, through House's `useMaterials`), Enchanted Jeweler
   `magic:enchant-pieces` (jewellery only, not a quest's enchanted rod or sickle),
   Rumple-Bow-String `magic:spell-batch` (Spin Flax) and Alchemaniac `magic:alchemy-policy` (High
-  Alchemy only, by the policy's new `high`).
+  Alchemy only, by the policy's new `high`). Rune Escape zeroes the Ourania Altar's mind, body and
+  elemental weights (`runecrafting:ourania-weights`), the rest keeping their odds against each
+  other (ours; the Wiki only says those runes are no longer received).
 
 - **Skilling effects** (`league/FragmentSkilling.LeagueMode.js`, data `skillingEffects`): the
   skilling fragments and Clued In. Praying Respects buries and scatters the remains a kill drops
@@ -666,7 +668,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   at least 1 in 30/25/15 (`npc-drops:tertiary-chance`). The scroll box message is this server's.
 
 - **Minigame effects** (`league/FragmentMinigames.LeagueMode.js`, data `minigameEffects`):
-  Barbarian Pest Wars (Pest Control's commendation points and Soul Wars' zeal tokens), Rogues'
+  Barbarian Pest Wars (Pest Control's commendation points, Soul Wars' zeal tokens and Barbarian
+  Assault's honour points), Rogues'
   Chompy Farm (the Tithe Farm's points; a chompy kill counted 2-4 times on the ogre bow's count)
   and Mother's Magic Fossils (the Mage Training Arena's pizazz points earned in its rooms; the
   Motherlode Mine's golden nuggets and Fossil Island's unidentified fossils, from drift nets and
@@ -754,12 +757,11 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   only the fights inside. The Wiki gives no message for either lock; the boss one is this
   server's, said once per boss every few seconds.
 
-Not yet: Barbarian Assault's honour points and the Rogues' Den safe, which this server
-doesn't have; Rune Escape's fragment effect (the Ourania Altar itself is implemented); Plank
+Not yet: the Rogues' Den safe (Rogues' Chompy Farm's likelier crack: the Wiki names the safe at
+the end of the maze, whose roll here is a slip chance it gives no base for); Plank
 Stretcher outside a house build, as Mahogany Homes; the ranged weapons' own charges, which
 no hook reports; the league's waystone objects themselves (only the portable one's teleports
-are here); The Alchemist's wine batching (wine making exists, but its `make` loop is not among
-the set's supported `cook` activities). Fishing has no clue bottles of
+are here). Fishing has no clue bottles of
 its own, so Message In A Bottle reaches only Hunter's aerial fishing and drift nets for bottles.
 A listed fragment can also be dragged onto a slot (no recording; the cache's drag scripts):
 each fragment's icon gets DEPTH1, a slot's fragment (735:36) and its frame (735:35) DRAGTARGET,

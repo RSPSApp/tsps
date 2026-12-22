@@ -293,7 +293,7 @@
     "personalBanker": { "set": 12, "skills": ["MINING", "WOODCUTTING", "FISHING", "FARMING"], "chancePercent": [50, 100] }
   },
 
-  "_productionEffects": "The production fragments and The Alchemist, The Craftsman and Unchained Talent (Wiki /Fragments), used by plugins/modes/league/FragmentProduction.LeagueMode.js. Each fragment works with its level's number in the cache (params 1456-1458): a percent chance (Plank Stretcher, Smithing Double, Dragon On A Bit, Imcando's Apprentice, Dine & Dash, Rooty Tooty 2x Runeys, Mixologist's 4-dose potion), a count (Rumple-Bow-String's flax a Spin Flax, Enchanted Jeweler's pieces a cast) or a percent more (Alchemaniac's High Alchemy coins, Profletchional's and Just Druid!'s XP, Pro Tips' bolt tips, rounded down: ours). `kinds` are the skills' make-X loops (`skills:produced` / `skills:actions-per-cycle`; fletching's `shields` are made from logs too). Enchanted Jeweler multiplies only the `jewellery` an enchant takes (by name), not a quest's enchanted rod or sickle. Mixologist's secondary-saving chance is only in the Wiki (20/50/100%), so it is here. Rune Escape's fragment effect is not implemented; the Ourania Altar itself is implemented. The sets' numbers are only in their texts (enum 4137 param 1467): The Alchemist's and The Craftsman's activities all at once (`actions` a cycle: the inventory), Unchained Talent's `boost` to the non-combat skills (Sailing, which the league predates, left out: ours).",
+  "_productionEffects": "The production fragments and The Alchemist, The Craftsman and Unchained Talent (Wiki /Fragments), used by plugins/modes/league/FragmentProduction.LeagueMode.js. Each fragment works with its level's number in the cache (params 1456-1458): a percent chance (Plank Stretcher, Smithing Double, Dragon On A Bit, Imcando's Apprentice, Dine & Dash, Rooty Tooty 2x Runeys, Mixologist's 4-dose potion), a count (Rumple-Bow-String's flax a Spin Flax, Enchanted Jeweler's pieces a cast) or a percent more (Alchemaniac's High Alchemy coins, Profletchional's and Just Druid!'s XP, Pro Tips' bolt tips, rounded down: ours). `kinds` are the skills' make-X loops (`skills:produced` / `skills:actions-per-cycle`; fletching's `shields` are made from logs too). Enchanted Jeweler multiplies only the `jewellery` an enchant takes (by name), not a quest's enchanted rod or sickle. Mixologist's secondary-saving chance is only in the Wiki (20/50/100%), so it is here. Rune Escape zeroes the Ourania Altar's mind, body and elemental runes (`runecrafting:ourania-weights`; the rest keep their odds against each other: ours). The sets' numbers are only in their texts (enum 4137 param 1467): The Alchemist's and The Craftsman's activities all at once (`actions` a cycle: the inventory), Unchained Talent's `boost` to the non-combat skills (Sailing, which the league predates, left out: ours).",
   "productionEffects": {
     "plankStretcher": { "fragment": 28, "material": "plank" },
     "smithingDouble": { "fragment": 31, "kinds": ["smith"] },
@@ -307,8 +307,9 @@
     "dineAndDash": { "fragment": 40, "kinds": ["cook"] },
     "mixologist": { "fragment": 43, "secondarySavePercent": [20, 50, 100] },
     "justDruid": { "fragment": 44, "kinds": ["clean"] },
+    "runeEscape": { "fragment": 48, "runes": ["MIND_RUNE", "BODY_RUNE", "AIR_RUNE", "WATER_RUNE", "EARTH_RUNE", "FIRE_RUNE"] },
     "rootyTooty": { "fragment": 47 },
-    "theAlchemist": { "set": 2, "actions": 28, "batch": { "COOKING": ["cook"], "HERBLORE": ["clean", "mix"] } },
+    "theAlchemist": { "set": 2, "actions": 28, "batch": { "COOKING": ["cook", "wine"], "HERBLORE": ["clean", "mix"] } },
     "theCraftsman": {
       "set": 4,
       "actions": 28,
@@ -346,9 +347,9 @@
     "cluedIn": { "fragment": 49 }
   },
 
-  "_minigameEffects": "The minigame fragments (Wiki /Fragments and each fragment's page), used by plugins/modes/league/FragmentMinigames.LeagueMode.js. Each level's number in the cache (params 1456-1458: 100/200/300) is the percent more of a minigame's points (`minigame:points`) or chance (`minigame:chance`): x2/x3/x4. `points` names the minigames whose `minigame:points` { player, minigame, points } a fragment raises (the tier passives' event), `chances` the minigame and kind of each find. Rogues' Chompy Farm's chompy kills a kill counts for are only in its level texts (2/3/4). Not here: Barbarian Assault's honour points and the Rogues' Den safe (this server has neither). Fossil Island's fossils here are Hunter's drift nets' and the Volcanic Mine's side finds; numulite is no fossil.",
+  "_minigameEffects": "The minigame fragments (Wiki /Fragments and each fragment's page), used by plugins/modes/league/FragmentMinigames.LeagueMode.js. Each level's number in the cache (params 1456-1458: 100/200/300) is the percent more of a minigame's points (`minigame:points`) or chance (`minigame:chance`): x2/x3/x4. `points` names the minigames whose `minigame:points` { player, minigame, points } a fragment raises (the tier passives' event), `chances` the minigame and kind of each find. Rogues' Chompy Farm's chompy kills a kill counts for are only in its level texts (2/3/4). Barbarian Assault's honour points count with Barbarian Pest Wars (`minigame:points`). Not here: the Rogues' Den safe (this server has none). Fossil Island's fossils here are Hunter's drift nets' and the Volcanic Mine's side finds; numulite is no fossil.",
   "minigameEffects": {
-    "barbarianPestWars": { "fragment": 51, "points": ["pest-control", "soul-wars"] },
+    "barbarianPestWars": { "fragment": 51, "points": ["pest-control", "soul-wars", "barbarian-assault"] },
     "roguesChompyFarm": { "fragment": 52, "points": ["tithe-farm"], "chompyKills": [2, 3, 4] },
     "mothersMagicFossils": {
       "fragment": 53,

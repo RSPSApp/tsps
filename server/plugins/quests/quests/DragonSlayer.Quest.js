@@ -497,9 +497,25 @@ module.exports = function registerDragonSlayerQuest(api) {
         quest.setStage(player, STAGE_CRANDOR); syncState({player});
         player.getMovementQueue().setBlockMovement(true); player.setUntargetable(true); player.performAnimation(new Animation(4191));
         camera(player, null, [2854, 3241, 300], [2849, 3238, 200]); fade(player, false);
-        StatementDialogue.send(player, "You are knocked unconscious and later awake on an ash-strewn<br>beach.", false);
-        const token = {}; actions.set(player, token);
-        later(token, 5, () => { if (actions.get(player) !== token) return; actions.delete(player); player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false); player.getPacketSender().sendCameraUnlock(false).sendCameraReset().sendInterfaceRemoval().closeSubInterface(SCENE_OVERLAY_UID).sendSong(170); });
+        // Rev 243, 31ae2e18 at 12806–12810: the beach box accepts Continue, unlike CRASH.
+        const manager = player.getDialogueManager();
+        const wake = new StatementDialogue(0, "You are knocked unconscious and later awake on an ash-strewn<br>beach.");
+        const token = {};
+        actions.set(player, token);
+        function release() {
+          if (actions.get(player) !== token) return;
+          actions.delete(player);
+          player.getMovementQueue().setBlockMovement(false);
+          player.setUntargetable(false);
+          const sender = player.getPacketSender();
+          sender.sendCameraUnlock(false).sendCameraReset();
+          if (manager.getCurrent() === wake || manager.getCurrent() === done) sender.sendInterfaceRemoval();
+          sender.closeSubInterface(SCENE_OVERLAY_UID).sendSong(170);
+        }
+        const done = new ActionDialogue(1, { execute: release });
+        manager.startDialogues(new DialogueChainBuilder().add(wake).add(done));
+        // Keep the existing safety release if the player never continues or the box is interrupted.
+        later(token, 5, release);
       });
     }
   }
@@ -520,6 +536,25 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
   }
+  // Rev 243 ad3d17b3, ticks 20035–20099. Match the transcript by opening words,
+  // so a skipped line cannot shift the next speaker's expression.
+  const VOYAGE_LINES = [
+    // Prefix, chathead sequence, optional start of the second line.
+    ["Ah, it's good to feel", 568, "again!"],
+    ["And this is a mighty", 589, "she handles"],
+    ["How much longer until", 554],
+    ["Not long now!", 568, "see Crandor"],
+    ["Looks like there's a storm", 611, "won't be able"],
+    ["Oh, well. The weather", 610],
+    ["Did you see that?", 571],
+    ["See what?", 554],
+    ["I thought I saw", 588],
+    ["It's the dragon!", 596],
+    ["We're going to sink!", 596],
+    ["Look! Land ahead!", 571],
+    ["We're going to crash!", 596],
+  ];
+
   function handleLine(request) {
     const {player, npcId} = request, text = String(request.text);
     if (npcId === GUILDMASTER_NPC_ID && text.startsWith("You'll have to speak to Oziach")) request.before = () => {
@@ -550,6 +585,12 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
     const scene = scenes.get(player);
     if (!(scene instanceof VoyageScene) || npcId !== NED_SCENE_ID) return;
+    const line = VOYAGE_LINES.find(([prefix]) => text.startsWith(prefix));
+    if (line) {
+      const [, expression, secondLine] = line;
+      request.expression = expression;
+      if (secondLine) request.text = text.replace(" " + secondLine, "<br>" + secondLine);
+    }
     if (request.step?.speaker === "Cabin Boy Jenkins") request.speakerId = JENKINS_SCENE_ID;
     else if (request.step?.speaker === "Captain Ned") request.speakerId = NED_SCENE_ID;
     if (text.startsWith("Ah, it's good to feel")) request.before = () => {
@@ -1256,6 +1297,15 @@ module.exports = function registerDragonSlayerQuest(api) {
     const { player, stepId } = event;
     if (ORACLE_LID_STEPS.has(stepId)) {
       event.box = { statement: true };
+      // Rev 243, 9105ee12 at 2915–2924. Box 229 has explicit breaks, history uses spaces.
+      if (stepId === "a4P9BG") {
+        event.text = event.text.replace("beg of you", "beg<br>of you").replace("piece, but", "piece,<br>but");
+      } else if (stepId === "BHT54J") {
+        event.text = event.text.replace("home, devoured", "home,<br>devoured")
+          .replace("But revenge", "But<br>revenge").replace("risk bringing", "risk<br>bringing");
+      } else if (stepId === MAP_CHESTS.oracle.lidLast) {
+        event.text = event.text.replace("this: if", "this:<br>if").replace("than my land", "than<br>my land");
+      }
       if (stepId === MAP_CHESTS.oracle.lidLast) event.after = () => {
         const object = chestInUse.get(player); chestInUse.delete(player);
         if (object) openChest(player, object, LOC.oracleChestOpen);

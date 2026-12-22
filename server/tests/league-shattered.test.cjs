@@ -274,7 +274,7 @@ test("the fragment slots open the league's passives: XP 8x / 12x / 16x, run ener
     assert.deepEqual(state(), expected, `${total} points`);
   }
   assert.equal(BoostedDrops.rule(player, "Sarachnis"), null, "a later league's row is not this league's");
-  assert.equal(BoostedDrops.rule(player, "Wintertodt").pattern.test("Dragon axe"), false, "the league's own Wintertodt row");
+  for (const item of ["Dragon axe", "Burnt page"]) assert.equal(BoostedDrops.rule(player, "Wintertodt").pattern.test(item), true, item);
 });
 
 test("a new character chooses a class: select, decline, accept", () => {

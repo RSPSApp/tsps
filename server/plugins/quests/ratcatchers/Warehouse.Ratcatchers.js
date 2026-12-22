@@ -345,7 +345,8 @@ module.exports = function attachWarehouse(api, { state, talk, cats, Scenes }) {
     }
     if (fight.outcome === "won") state.advance(player, STAGE.JACK_TOLD, STAGE.KING_RAT_KILLED);
     fights.delete(player);
-    if (player.isRegistered?.() !== false) queueMicrotask(() => giveBack(player));
+    // Asked once the tick's work is done: a player logging out is still registered here.
+    queueMicrotask(() => { if (player.isRegistered?.() !== false) giveBack(player); });
   }
 
   function feed(player, itemId, slot) {

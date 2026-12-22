@@ -173,7 +173,7 @@ function line(event) {
   const isNameLine = /\[cat name\]/i.test(text);
   const isCatReply = /^(?:Cat|Kitty)$/i.test(String(step?.speaker ?? ''))
     && (/finally got around to naming/i.test(text) || /^Miaaow!$/i.test(text));
-  if (isNameLine) event.text = text.replace(/\[cat name\]/gi, player.getAttribute(CAT_NAME_ATTRIBUTE));
+  if (isNameLine) event.text = text.replace(/\[cat name\]/gi, player.getAttribute(CAT_NAME_ATTRIBUTE).trim());
   if (isCatReply && state.cat.kind === 'follower' && sameCandidate(state.cat, candidate(player))) {
     event.speakerId = state.cat.npc.getId();
     event.speakerName = String(step.speaker);

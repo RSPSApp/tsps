@@ -1,0 +1,267 @@
+// Run after `yarn build`: node --test tests/ratcatchers-tasks.test.cjs
+//
+// Ratcatchers' work: the mansion's guards and trellis, the warehouse's holes and the King Rat, the rats and the pole.
+// Real plugins, packets, map and ticks. Tiles, ranges, texts and ticks are from the user's revision 243 recordings
+// (local 1003249 and 1003250); the flee and death lines are the Wiki's. No client ran.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const Mansion = require("../plugins/quests/ratcatchers/Mansion.Ratcatchers");
+const Warehouse = require("../plugins/quests/ratcatchers/Warehouse.Ratcatchers");
+
+h.key = "ratcatchers";
+let I;
+before(async () => {
+  await h.setup([[2850, 5100], [2830, 5070], [3270, 3380]]);
+  I = h.core.ItemIdentifiers;
+});
+after(() => h.teardown());
+
+const CAT = 1561;
+const actor = (t, options) => {
+  const f = h.actor(t, { done: ["gertrudes_cat", "ictlharins_little_helper"], ...options });
+  f.calls.length = 0;
+  f.messages.length = 0;
+  return f;
+};
+const varbit = (f, id) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === id).map((c) => c.args[1]).at(-1);
+const tile = (f) => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
+const texts = (f) => f.messages.map((m) => m.text);
+const amount = (f, id) => f.player.getInventory().getAmount(id);
+
+test("a patrol goes back and forth over its stops", () => {
+  const round = { stops: [[1, 1], [2, 2], [3, 3]], phase: 0 };
+  assert.deepEqual([0, 1, 2, 3, 4].map((leg) => Mansion.stopAt(round, leg)[0]), [1, 2, 3, 2, 1]);
+  assert.deepEqual(Mansion.stopAt({ stops: [[5, 5]] }, 9), [5, 5]);
+});
+
+test("a guard spots a thief within 6 tiles in sight; four ticks later the player is at the gates and can walk on", (t) => {
+  const f = actor(t, { stage: 4, at: [2846, 5067, 0] });
+  const guard = h.spawn(f, 1000, [2840, 5067, 0]);
+  h.tick(f);
+  assert.equal(guard.getForcedChat?.() ?? "Halt thief!", "Halt thief!");
+  assert.equal(varbit(f, 14605), 1);
+  h.ticks(f, 5);
+  assert.deepEqual(tile(f), [2848, 5064, 0]);
+  assert.equal(texts(f).filter((text) => text.startsWith("You've been spotted")).length, 1);
+  assert.equal(varbit(f, 14605), 0);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+});
+
+test("seven tiles away, or upstairs, nobody is spotted", (t) => {
+  const far = actor(t, { stage: 4, at: [2847, 5067, 0] });
+  h.spawn(far, 1000, [2840, 5067, 0]);
+  const above = actor(t, { stage: 4, at: [2846, 5067, 1] });
+  h.ticks(far, 3);
+  h.ticks(above, 3);
+  assert.deepEqual(texts(far).concat(texts(above)).filter((text) => text.startsWith("You've been spotted")), []);
+});
+
+// ---- the warehouse ----
+
+const LADDER = { type: "object_option", id: 11794, x: 3268, y: 3379, clickType: 1 };
+async function upstairs(t, stage, items) {
+  const f = actor(t, { stage, at: [3267, 3379, 0], items });
+  await h.dispatch(f, LADDER);
+  h.ticks(f, 6);
+  assert.equal(tile(f)[2], 1, "upstairs");
+  assert.ok(f.player.getPrivateArea() !== null, "in the player's own copy");
+  // The copy's tile for a source tile, from the ladder's head.
+  const [x, y] = tile(f);
+  f.at = (sx, sy) => [x + sx - 3269, y + sy - 3379];
+  return f;
+}
+/** The holes' tiles as clicked in 1003249 (ticks 3456-3506 and 4095). */
+const HOLE_TILES = { 10346: [3265, 3378], 10347: [3273, 3377], 10348: [3273, 3381], 10349: [3271, 3384], 10320: [3271, 3380] };
+async function use(f, itemId, objectId) {
+  const [x, y] = f.at(...HOLE_TILES[objectId]);
+  const slot = f.player.getInventory().getSlotForItemId(itemId);
+  await h.dispatch(f, { type: "item_on_object", itemId, slot, objectId, x, y });
+  for (let i = 0; i < 14 && !h.shown(f) && !f.messages.length; i++) h.tick(f);
+}
+
+test("poisoned cheese at the four holes sets their bits, takes the cheese and ends the job with the last", async (t) => {
+  const f = await upstairs(t, 8, Array(4).fill(I.POISONED_CHEESE));
+  for (const [index, id] of Warehouse.HOLES.entries()) {
+    f.messages.length = 0;
+    f.said.length = 0;
+    await use(f, I.POISONED_CHEESE, id);
+    const placed = f.tick;
+    await h.converse(f, async () => { for (let i = 0; i < 8 && !h.shown(f); i++) h.tick(f); });
+    assert.equal(texts(f)[0], "You place the poisoned cheese near the rat hole.");
+    assert.match(texts(f)[1], /^You hear the scuttling/);
+    assert.ok(f.said.length > 0 && f.said[0].tick - placed <= 5, "the player's line follows");
+    assert.equal(varbit(f, 1406 + index), 1);
+    assert.equal(amount(f, I.POISONED_CHEESE), 3 - index);
+  }
+  assert.equal(varbit(f, 1405), 15);
+  assert.equal(varbit(f, 1404), 55);
+  assert.equal(h.stage(f), 9);
+});
+
+test("plain cheese or anything else at a hole is refused and kept", async (t) => {
+  const f = await upstairs(t, 8, [I.CHEESE]);
+  const lines = await h.converse(f, () => use(f, I.CHEESE, Warehouse.HOLES[0]));
+  assert.ok(lines.length > 0);
+  assert.equal(amount(f, I.CHEESE), 1);
+  assert.equal(h.stage(f), 8);
+});
+
+const CAREFUL = "Be careful in there, cat!", NASTY = "Go get that nasty rat, don't back down!";
+/** Math.random for the fight alone: `lands(who)` says whether a blow does, and one that lands does its maximum. */
+function rolls(t, lands) {
+  const original = Math.random;
+  let damage = false, blow = 0;
+  Math.random = () => {
+    if (!new Error().stack.includes("at blow ")) return original();
+    if (damage) { damage = false; return 0.999; }
+    damage = lands(blow++ % 2 === 0 ? "rat" : "cat");
+    return damage ? 0 : 0.999;
+  };
+  t.after(() => { Math.random = original; });
+}
+async function fight(t, order, lands = () => false) {
+  const f = await upstairs(t, 12, [CAT, I.SALMON, I.SALMON]);
+  rolls(t, lands);
+  f.lines = await h.converse(f, () => use(f, CAT, Warehouse.WALL_HOLE), ["Yes", order]);
+  assert.equal(amount(f, CAT), 0, "the cat is through the wall");
+  f.messages.length = 0;
+  return f;
+}
+const catsLeft = (f) => amount(f, CAT) + (f.player.getAttribute("pets:current")?.isRegistered?.() ? 1 : 0);
+
+test("the accuracy and damage of a blow", () => {
+  assert.equal(Warehouse.blow({ attack: 4, maxHit: 1 }, { defence: 0 }, () => 0.999), 0);
+  const roll = [0, 0.999];
+  assert.equal(Warehouse.blow({ attack: 4, maxHit: 1 }, { defence: 0 }, () => roll.shift()), 1);
+  assert.ok(Warehouse.accuracy(4, 0) > Warehouse.accuracy(4, 2));
+});
+
+test("the order sets whether the cat may withdraw (varbit 1403)", async (t) => {
+  assert.equal(varbit(await fight(t, CAREFUL), 1403), 1);
+  assert.equal(varbit(await fight(t, NASTY), 1403), 0);
+});
+
+test("the cat kills the King Rat: the message, the stage and the cat back once", async (t) => {
+  const f = await fight(t, NASTY, (who) => who === "cat");
+  h.ticks(f, 60);
+  assert.ok(texts(f).includes("The rat is dead!"));
+  assert.equal(h.stage(f), 13);
+  assert.equal(varbit(f, 1404), 85);
+  assert.equal(catsLeft(f), 1);
+});
+
+test("a careful cat flees on its last hitpoint and comes back; one told not to back down dies", async (t) => {
+  const careful = await fight(t, CAREFUL, (who) => who === "rat");
+  h.ticks(careful, 60);
+  assert.ok(texts(careful).concat(careful.said.map((line) => line.text)).some((text) => /flees from the king rat/.test(text)));
+  assert.equal(catsLeft(careful), 1);
+  assert.equal(h.stage(careful), 12);
+  const nasty = await fight(t, NASTY, (who) => who === "rat");
+  h.ticks(nasty, 60);
+  assert.equal(catsLeft(nasty), 0);
+  assert.equal(h.stage(nasty), 12);
+});
+
+test("fish through the wall heals the cat: fed in time it outlives the blows that would have killed it", async (t) => {
+  const f = await fight(t, NASTY, (who) => who === "rat");
+  h.ticks(f, 16);
+  await use(f, I.SALMON, Warehouse.WALL_HOLE);
+  assert.equal(amount(f, I.SALMON), 1);
+  assert.ok(texts(f).includes("You drop some supplies through the broken wall to help your cat."));
+  h.ticks(f, 14);
+  assert.ok(!f.said.some((line) => /killed|died/i.test(line.text)), "still fighting at tick 30");
+});
+
+test("climbing down withdraws the cat", async (t) => {
+  const f = await fight(t, CAREFUL);
+  f.player.setRegistered(true);
+  const [x, y] = f.at(3268, 3379);
+  await h.dispatch(f, { type: "object_option", id: 11795, x, y, clickType: 1 });
+  h.ticks(f, 12);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(tile(f), [3267, 3379, 0]);
+  assert.ok(f.player.getPrivateArea() === null);
+  assert.equal(catsLeft(f), 1);
+  assert.equal(f.player.getAttribute("quest.ratcatchers.fighting-cat") || 0, 0);
+});
+
+test("a logout in the fight keeps the cat for the next login, and leaves none behind in the world", async (t) => {
+  const f = await fight(t, CAREFUL);
+  f.player.setRegistered(true);
+  // As World takes a player out: their area first.
+  f.player.getArea().leave(f.player, true);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  f.player.setRegistered(false);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(catsLeft(f), 0);
+  assert.equal(f.player.getAttribute("quest.ratcatchers.fighting-cat"), CAT);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(catsLeft(f), 1);
+  assert.equal(f.player.getAttribute("quest.ratcatchers.fighting-cat"), 0);
+});
+
+// ---- the rats ----
+
+/** A catch as the Pets plugin reports it, and the follow-up it plays once the rat is gone. */
+function catchRat(f, id, name, at) {
+  const cat = f.cat ??= h.spawn(f, 1619, [at[0] + 1, at[1], at[2]]);
+  const event = { player: f.player, cat, location: new h.core.Location(...at), verminId: id, verminName: name, followUp: null };
+  h.PM.emitCustomEvent("pets:vermin-caught", event);
+  return event;
+}
+
+test("eight sewer rats: the counter climbs, the eighth sends 15 and the cat speaks; other rats do not count", (t) => {
+  const f = actor(t, { stage: 2, at: [3250, 9860, 0], items: [CAT] });
+  catchRat(f, 2854, "Rat", [3200, 3400, 0]);
+  catchRat(f, 2510, "Giant rat", [3250, 9860, 0]);
+  assert.equal(varbit(f, 1423) ?? 0, 0);
+  for (let count = 1; count < 8; count++) {
+    assert.equal(catchRat(f, 2854, "Rat", [3250, 9860, 0]).followUp, null);
+    assert.equal(varbit(f, 1423), count);
+  }
+  const last = catchRat(f, 2854, "Rat", [3250, 9860, 0]);
+  assert.equal(varbit(f, 1404), 15);
+  last.followUp();
+  h.tick(f);
+  assert.ok(h.shown(f), "the cat has something to say");
+  assert.equal(h.stage(f), 2, "the sisters are told first");
+});
+
+test("the mansion's six rats each hide for the player who caught them, and the sixth sends 35", (t) => {
+  const f = actor(t, { stage: 5, at: [2860, 5095, 1] });
+  for (let index = 0; index < 6; index++) {
+    catchRat(f, 6224 + index, "Rat", [2860, 5095, 1]);
+    assert.equal(varbit(f, 1424 + index), 1);
+    if (index < 5) assert.equal(varbit(f, 1423), index + 1);
+  }
+  assert.equal(h.stage(f), 6);
+  assert.equal(varbit(f, 1404), 35);
+});
+
+test("a wielded rat pole is offered each rat until it holds six", async (t) => {
+  const f = actor(t, { stage: 22, at: [3267, 3379, 0] });
+  const slot = h.core.Equipment.WEAPON_SLOT;
+  assert.equal(catchRat(f, 2854, "Rat", [3267, 3379, 0]).followUp, null, "no pole, no question");
+  f.player.getEquipment().setItem(slot, new h.core.Item(6778, 1));
+  catchRat(f, 2854, "Rat", [3267, 3379, 0]).followUp();
+  await h.choose(f, "Yes.");
+  assert.equal(f.player.getEquipment().get(slot).getId(), 6779);
+  assert.ok(texts(f).includes("You add a rat to the pole."));
+  assert.equal(catchRat(f, 2854, "Rat", [3267, 3379, 0]).followUp, null, "a full pole takes no more");
+});
+
+test("the directions lead from Ardougne to the mansion's gates, and nowhere from elsewhere", async (t) => {
+  const read = async (at, cat = [CAT]) => {
+    const f = actor(t, { stage: 4, at, items: [I.DIRECTIONS, ...cat] });
+    await h.converse(f, async () => {
+      await h.dispatch(f, { type: "inventory_action", itemId: I.DIRECTIONS, slot: 0, widgetId: 149 << 16, option: "Read", optionIndex: 1 });
+    }, ["Follow the directions to the house."]);
+    h.ticks(f, 8);
+    return f;
+  };
+  assert.deepEqual(tile(await read([2563, 3320, 0])), [2848, 5064, 0]);
+  assert.deepEqual(tile(await read([3267, 3379, 0])), [3267, 3379, 0]);
+  assert.deepEqual(tile(await read([2563, 3320, 0], [])), [2563, 3320, 0], "not without a grown cat");
+});

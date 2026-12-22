@@ -312,6 +312,7 @@ function sceneTick(f) {
     if (npc?.__questSceneOwner === f.player) npc.getMovementQueue().process();
   }
 }
+const tileOf = (f) => { const at = f.player.getLocation(); return [at.getX(), at.getY(), at.getZ()]; };
 const actorOf = (f, id) => [...core.World.getNpcs()].find((npc) => npc?.__questSceneOwner === f.player && npc.getId() === id);
 const SceneData = require("../plugins/quests/animalmagnetism/data/scene.json");
 /** A scene actor's tile as a source tile of the farm. */
@@ -343,6 +344,7 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
   await h.talk(f, f.npc);
   await until(f, "Stand back while I catches 'em, ya city slicker.");
   assert.equal(h.stage(f), 80);
+  const from = tileOf(f);
   const start = f.tick;
   await sceneContinue(f);
   assert.equal(h.stage(f), 90);
@@ -369,6 +371,7 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
     ["Well, that's one way to catch a chicken, I suppose.", null, 588],
   ];
   const shownAt = [];
+  const bessie = [];
   for (const [index, [text, head, anim]] of lines.entries()) {
     const continued = f.tick;
     const line = await sceneLine(f, text);
@@ -385,6 +388,11 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
       assert.deepEqual(sourceTile(f, actorOf(f, 4421)), [3630, 3529], "the cow");
       assert.deepEqual(sourceTile(f, actorOf(f, 4420)), [3630, 3529], "the cow killer");
       assert.ok(actorOf(f, 4422), "Alice walks in");
+      const cow = actorOf(f, 4421);
+      for (const name of ["performAnimation", "showHitsplat"]) {
+        const original = cow[name].bind(cow);
+        cow[name] = (...args) => { bessie.push([name, f.tick, args[0]?.getId?.() ?? args[0]]); return original(...args); };
+      }
     }
     if (index === 8) assert.equal(h.stage(f), 90);
     if (index === 9) {
@@ -398,10 +406,12 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
   // Recorded gaps between a continue and the next line: 25 after the first chase, 18, 12, then the short ones.
   assert.deepEqual(shownAt.slice(1), [25, 18, 12, 0, 1, 2, 0, 9, 10]);
   assert.equal(actorOf(f, 4421), undefined, "Bessie is gone after the hit");
+  // rsprox.com 6a2e12566b9e46298af1fce846130f3c: hit for 8 at 1275, seq 5851 at 1276.
+  assert.deepEqual(bessie.map(([name, , value]) => [name, value]), [["showHitsplat", 8], ["performAnimation", 5851]]);
+  assert.equal(bessie[1][1] - bessie[0][1], 1, "a tick after the hit");
 
   for (let i = 0; i < 12; i++) sceneTick(f);
-  const out = f.player.getLocation();
-  assert.deepEqual([out.getX(), out.getY(), out.getZ()], [3617, 3525, 0]);
+  assert.deepEqual(tileOf(f), from, "back where the chase began");
   assert.equal(f.player.getPacketSender().getVarbit(CUTSCENE_STATUS), 0);
   assert.equal(f.player.getPacketSender().getVarbit(MINIMAP_STATE), 0);
   assert.ok(f.sent.some((call) => call.name === "sendJingle" && call.args[0] === 236));
@@ -409,6 +419,54 @@ test("Malcolm's chicken chase plays in a copy of the farm and ends clean (1674-1
   assert.equal([...core.World.getNpcs()].some((npc) => npc?.__questSceneOwner === f.player), false, "no actor is left behind");
   assert.equal(f.player.getMovementQueue().isMovementBlocked?.() ?? false, false, "the player can walk again");
   assert.equal(h.stage(f), 100);
+});
+
+/** Talks Malcolm into the chase on a recorded pair of tiles, up to its first line. */
+async function startChase(t, playerTile, malcolmTile) {
+  const f = actor(t, "malcolm", 80);
+  f.npc.setLocation(new core.Location(...malcolmTile));
+  f.player.moveTo(new core.Location(...playerTile));
+  h.tick(f);
+  await h.talk(f, f.npc);
+  await until(f, "Stand back while I catches 'em, ya city slicker.");
+  assert.deepEqual(tileOf(f), playerTile);
+  await sceneContinue(f);
+  await sceneLine(f, "Here, chicky chicky!");
+  assert.notDeepEqual(tileOf(f), playerTile, "in the copy");
+  return f;
+}
+
+// rsprox.com 6a2e12566b9e46298af1fce846130f3c (1196, 1313) and c8aad1271f484ae8b7d09803c79f8a0d (5937, 6058).
+for (const [playerTile, malcolmTile] of [[[3621, 3530, 0], [3621, 3531, 0]], [[3613, 3528, 0], [3613, 3527, 0]]]) {
+  test(`the chase ends on the tile it began from: ${playerTile.slice(0, 2)}`, async (t) => {
+    const f = await startChase(t, playerTile, malcolmTile);
+    for (let line = 0; line < 10; line++) {
+      for (let i = 0; i < 60 && !h.shown(f); i++) sceneTick(f);
+      assert.ok(h.shown(f), `line ${line} is up`);
+      await sceneContinue(f);
+    }
+    for (let i = 0; i < 12; i++) sceneTick(f);
+    assert.equal(h.stage(f), 100);
+    assert.deepEqual(tileOf(f), playerTile);
+  });
+}
+
+test("a chase cut short leaves the player on the tile it began from", async (t) => {
+  const from = [3621, 3530, 0], malcolm = [3621, 3531, 0];
+  const EXIT = "animal-magnetism:scene-exit";
+
+  const gone = await startChase(t, from, malcolm);
+  assert.deepEqual(gone.player.getAttribute(EXIT), from, "what a server stop would restore at login");
+  const grave = { player: gone.player, tile: null };
+  h.PM.emitCustomEvent("gravestones:grave-location", grave);
+  assert.deepEqual(grave.tile, { x: from[0], y: from[1], z: from[2] }, "a death's grave");
+  gone.player.getArea().leave(gone.player, true);
+  assert.deepEqual(tileOf(gone), from, "a logout is saved there");
+
+  const moved = await startChase(t, from, malcolm);
+  moved.player.getArea().leave(moved.player, false);
+  assert.deepEqual(tileOf(moved), from, "the copy ended some other way");
+  assert.equal(moved.player.getPacketSender().getVarbit(CUTSCENE_STATUS), 0);
 });
 
 test("a logout inside the chase leaves stage 90 and Malcolm starts it again", async (t) => {

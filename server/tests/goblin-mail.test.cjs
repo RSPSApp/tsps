@@ -7,7 +7,7 @@ const { Item } = require('../dist/game/model/Item');
 before(() => CachePipeline.initialize(require('node:path').resolve(__dirname, '..')));
 test('all goblin mail rejects humans but retains the legitimate transformed-goblin Wear route', () => {
   let guard;
-  require('../plugins/items/GoblinMail.plugin').register({ core: {}, onCustomEvent() {}, onCanEquip: handler => { guard = handler; } });
+  require('../plugins/items/GoblinMail.plugin').register({ core: {}, onCustomEvent() {}, onItemOnItem() {}, onCanEquip: handler => { guard = handler; } });
   for (const itemId of [288, 286, 287, 9054, 9055, 9056, 9057, 9058, 9059, 26567]) {
     const messages = [];
     let goblin = 0;
@@ -29,7 +29,7 @@ test('all goblin mail rejects humans but retains the legitimate transformed-gobl
 test('legacy human-form goblin mail is safely removed at bootstrap; a full bag retains it', () => {
   const hooks = new Map();let unequips = 0;
   const core = { Equipment: { BODY_SLOT: 4 }, EquipPacketListener: { unequip: (_player, slot) => { assert.equal(slot,4);unequips++;return true; } } };
-  require('../plugins/items/GoblinMail.plugin').register({ core, onCanEquip() {}, onCustomEvent: (name,handler) => hooks.set(name,handler) });
+  require('../plugins/items/GoblinMail.plugin').register({ core, onCanEquip() {}, onItemOnItem() {}, onCustomEvent: (name,handler) => hooks.set(name,handler) });
   const messages=[];let free=1, goblin=0;
   const player={ getInventory:()=>({getFreeSlots:()=>free}),getEquipment:()=>({get:()=>new Item(288,1)}),getPacketSender:()=>({getVarbit:()=>goblin}),sendMessage:text=>messages.push(text) };
   assert.equal(typeof hooks.get('player:bootstrap-complete'),'function');
@@ -42,7 +42,7 @@ test('legacy human-form goblin mail is safely removed at bootstrap; a full bag r
 test('goblin mail comes off when the goblin form ends', () => {
   const hooks = new Map();let unequips = 0;
   const core = { Equipment: { BODY_SLOT: 4 }, EquipPacketListener: { unequip: () => { unequips++;return true; } } };
-  require('../plugins/items/GoblinMail.plugin').register({ core, onCanEquip() {}, onCustomEvent: (name,handler) => hooks.set(name,handler) });
+  require('../plugins/items/GoblinMail.plugin').register({ core, onCanEquip() {}, onItemOnItem() {}, onCustomEvent: (name,handler) => hooks.set(name,handler) });
   const player={ getInventory:()=>({getFreeSlots:()=>1}),getEquipment:()=>({get:()=>new Item(288,1)}),getPacketSender:()=>({getVarbit:()=>0}),sendMessage(){} };
   assert.equal(typeof hooks.get('goblin-form:ended'),'function');
   hooks.get('goblin-form:ended')({player});

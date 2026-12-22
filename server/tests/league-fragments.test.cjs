@@ -78,7 +78,7 @@ before(async () => {
     // The core modifiers batch 2 added are wired as PluginManager wires them, so core runs them.
     registerSpecialEnergyCostModifier: (modifier) => EquipmentEffects.registerSpecialEnergyCostModifier(modifier),
     registerPrayerDrainRateModifier: (modifier) => EquipmentEffects.registerPrayerDrainRateModifier(modifier),
-    spawnNpc: (definition) => (spawned.push(definition), { getCombat: () => ({ attack() {} }) }),
+    spawnNpc: (definition) => (spawned.push(definition), { getOwner: () => definition.owner, isRegistered: () => false, isDyingFunction: () => false }),
     onCustomEvent: (name, handler) => (custom[name] = (custom[name] ?? []).concat(handler)),
     emitCustomEvent: (name, payload) => {
       for (const handler of custom[name] ?? []) handler(payload);

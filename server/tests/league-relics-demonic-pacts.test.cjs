@@ -1709,6 +1709,16 @@ test("Barbarian Gathering: bare hands chop and mine as the crystal axe and picka
 
   assert.equal(pickaxe.animation.getId(), 13869);
 
+  // The Great Guardians' weight, asked of empty hands: a dragon pickaxe's (50 + Mining + 61) / 150.
+  const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const Guardians = require("../plugins/minigames/cox/Guardians.ChambersOfXeric");
+  Shared.bind(skillApi());
+  assert.equal(Guardians.pickaxeFactor(who.relic), (50 + Shared.level(who.relic, "MINING") + 61) / 150);
+  for (const player of others(who)) assert.equal(Guardians.pickaxeFactor(player), 0);
+  const hit = (type) => ({ getCombatType: () => type });
+  assert.ok(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MELEE)) > 0, "a punch");
+  assert.equal(Guardians.pickaxeFactor(who.relic, hit(core.CombatType.MAGIC)), 0, "not a spell");
+
   who.relic.getInventory().add(new core.Item(I.BRONZE_AXE, 1));
   who.relic.getInventory().add(new core.Item(I.BRONZE_PICKAXE, 1));
   assert.equal(Woodcutting.findBestUsableAxe(who.relic).id, I.BRONZE_AXE, "a held axe is used before bare hands");
@@ -2958,6 +2968,31 @@ test("Minion: each unique Zamorak item used on the whistle raises the max hit by
     hooks.onItemOnItem(event);
     assert.equal(event.handled, false);
   }
+});
+
+test("Minion: an echo item offered to the whistle is refused and kept", () => {
+  const who = cases(MINION);
+  const player = who.relic;
+  const fang = core.CacheDefinitions.getObjId("fang_of_the_hound") ?? Array.from({ length: core.CacheDefinitions.getCounts().items }, (_, id) => id)
+    .find((id) => core.CacheDefinitions.getItem(id)?.name === "Fang of the hound");
+  player.setAttribute(Minion().ITEMS_ATTRIBUTE, null);
+  const inventory = player.getInventory();
+  inventory.resetItems();
+  inventory.adds(I.MINION_WHISTLE, 1);
+  inventory.adds(fang, 1);
+  const said = [];
+  Minion().minions.set(player, { npc: { forceChat: (text) => said.push(text) }, ticksLeft: 100 });
+  const event = { player, usedItemId: fang, usedItemSlot: 1, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
+  hooks.onItemOnItem(event);
+  Minion().minions.delete(player);
+  assert.equal(event.handled, true);
+  assert.deepEqual(said, ["Master won't take kindly to me having that..."]);
+  assert.equal(inventory.getAmount(fang), 1);
+  // The form the blowpipe drops in, without charges.
+  inventory.adds(30373, 1);
+  const empty = { player, usedItemId: 30373, usedItemSlot: 2, usedWithItemId: I.MINION_WHISTLE, usedWithItemSlot: 0, handled: false };
+  hooks.onItemOnItem(empty);
+  assert.equal(empty.handled, true);
 });
 
 test("Minion: its owner's placed kill drops worth the threshold are taken through the ground pickup (noted by the setting) while the minion is out; nobody else's, and none without it", (t) => {

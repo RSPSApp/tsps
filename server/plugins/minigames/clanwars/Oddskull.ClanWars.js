@@ -250,9 +250,9 @@ function useItem(event) {
     && !(event.action === "action" && event.option?.toLowerCase() === "drop")) event.allow = false;
 }
 function snapshot({ save }) {
-  for (const [get, set] of [["getInventory", "setInventory"], ["getEquipment", "setEquipment"]]) {
-    const items = save[get]();
-    if (items) save[set](items.map(item => issued(item) ? new C.core.Item(-1, 0) : item));
+  // In place: setting another inventory would also replace what the player's open windows hold (PlayerSave).
+  for (const items of [save.getInventory(), save.getEquipment()]) {
+    items?.forEach((item, slot) => { if (issued(item)) items[slot] = new C.core.Item(-1, 0); });
   }
 }
 function recover({ player }) { strip(player); }

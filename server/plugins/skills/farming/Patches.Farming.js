@@ -658,6 +658,12 @@ function isWateringCan(item, id) {
     if (!item || (id && item.getId() !== id)) return false;
     return /^Watering can\([1-8]\)$|^Gricoller's can$/.test(core.CacheDefinitions.getItem(item.getId())?.name ?? "");
 }
+/** Live's line for an empty can used on a potted seedling (rsprox captures 127 tick 15008, 912044 tick 164). */
+const EMPTY_CAN_ON_POT = "You need to fill the watering can first.";
+function hasWater(can) {
+    return isWateringCan(can) && (core.CacheDefinitions.getItem(can.getId()).name !== "Gricoller's can"
+        || Number(can.getMetaValue(GRICOLLER_WATER_META) ?? 0) > 0);
+}
 /** Pours one charge from `can`; false when it is Gricoller's can with none left. */
 function pour(player, can) {
     const name = core.CacheDefinitions.getItem(can.getId()).name;
@@ -675,22 +681,23 @@ function pour(player, can) {
 function water(player, id, slot, animated = true) {
     const inventory = player.getInventory();
     const can = slot === undefined ? inventory.getItems().find(item => isWateringCan(item, id)) : inventory.forSlot(slot);
+    if (!animated && !hasWater(can)) { player.sendMessage(EMPTY_CAN_ON_POT); return false; }
     if (!isWateringCan(can, id)) { player.sendMessage("You need a watering can containing water."); return false; }
     if (!pour(player, can)) { player.sendMessage("Your can is empty."); return false; }
     if (animated) animate(player, ANIM.WATER);
     return true;
 }
 /**
- * "farming:use-water" `{ player, check?, used }`: watering for content outside Farming (a POH
- * garden plant). Pours one charge from the first carried can that has water and sets `used`;
- * with `check` it only says whether one would pour. Silent, no animation: the caller owns both.
+ * "farming:use-water" `{ player, slot?, check?, used }`: watering for content outside Farming (a POH
+ * garden plant). Pours one charge from the can in inventory `slot`, the one the player used, or without
+ * a slot from the first carried can that has water, and sets `used`; with `check` it only says whether
+ * one would pour. Silent, no animation: the caller owns both.
  */
 function useWater(event) {
     if (event.used) return;
-    const cans = event.player.getInventory().getItems().filter(item => isWateringCan(item));
-    const wet = cans.find(can => core.CacheDefinitions.getItem(can.getId()).name !== "Gricoller's can"
-        || Number(can.getMetaValue(GRICOLLER_WATER_META) ?? 0) > 0);
-    if (!wet) return;
+    const inventory = event.player.getInventory();
+    const wet = event.slot === undefined ? inventory.getItems().find(hasWater) : inventory.forSlot(event.slot);
+    if (!hasWater(wet)) return;
     event.used = event.check ? true : pour(event.player, wet);
 }
 function waterPatch(player, patch, id, slot) {
@@ -1281,7 +1288,9 @@ function depleteTree(event) {
     state.stump = true;
     // Wiki (Willow tree (Farming)): chopped to a stump, a willow loses its branches.
     if (state.crop === "WILLOW") state.branches = 0;
-    state.nextAt = Date.now() + event.respawnTicks * 600;
+    // The main game's wait on league worlds too: a magic patch's stump stood 96 ticks and more in Leagues V (rsprox 910435
+    // ticks 4324-4420) and a yew's 43 before it was dug up (910375 ticks 831-874), where wild ones return in 19.
+    state.nextAt = Date.now() + event.patchTicks * 600;
     // The chop ends as a wild tree's does: the tree-down sound, then idle (Woodcutting's depleteTree).
     // A fruit tree also says so (rsprox 1853 tick 616, Leagues V); a willow patch says nothing more (local 1000118 tick 600).
     event.felled = true;

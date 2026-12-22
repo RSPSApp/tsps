@@ -10,7 +10,7 @@ Status: done so far are the maze, the lobby, the run (entry, timer, exits, death
 | --- | --- |
 | `Shared.Gauntlet.js` | Ids, varbits, tiles and helpers such as fades (50 cycles; entering a run and finishing one move the player 3 ticks after the fade-out and fade back in the tick after the move, rsprox 3276 and 3285) and dialogues. |
 | `Map.Gauntlet.js` | The maze: its layout, the room templates and turns, and lighting rooms. |
-| `Equipment.Gauntlet.js` | Durable storage and exact-slot recovery of original inventory/equipment; transfer guards while saves are pending. |
+| `Equipment.Gauntlet.js` | Durable storage and exact-slot recovery of original inventory/equipment; transfer guards while saves are pending; a save made during a run holds the player's own things, standing in the lobby. |
 | `RunState.Gauntlet.js` | One player's run: the starting kit, the preparation timer, the boss phase, ending a run, and stats. |
 | `Lobby.*` | The Gauntlet Portal in Prifddinas, the lobby's teleport platform, Bryn and the entrance. |
 | `Run.*` | Nodes, the exit platform, the teleport crystal, the barrier, death, teleports and login recovery. |
@@ -67,6 +67,8 @@ The Corrupted Gauntlet uses the same layout 8 chunks east. Rim and corner rooms 
 
 His lines come from the Wiki transcript. Carried inventory and equipment are automatically stored for the run and returned in their original slots, with quantities and metadata intact, including for Ultimate Ironmen ([Wiki: minigames](https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Minigames)). Entry waits for the storage save to finish before replacing either container. Exit, death, logout and interrupted-server recovery restore the originals; temporary Gauntlet items never leave with them. Recovery also waits for its save before allowing item transfers. Failed writes retain the recovery record and keep transfers blocked until a reconnect can retry; malformed records require assistance rather than discarding items.
 
+Shops (`::shops` and any other) stay shut from the entry until the player's own things are back, as the Grand Exchange does.
+
 A Demonic Pacts character who selected Flask of Fervour and carries its flask retains a temporary copy in the run. Entry resets its cooldown and cancels the old ready notification; activation does not consume it. The original returns with the rest of the stored equipment. This uses the [Wiki's Gauntlet flask rules](https://oldschool.runescape.wiki/w/Flask_of_fervour_(item)); automatic supply when no flask was carried is not asserted.
 
 **Starting kit** (Wiki): a crystal sceptre (wielded), then an axe, pickaxe, harpoon, pestle and mortar, and a teleport crystal. The Corrupted kit uses the corrupted versions. Near-Reality also gave a weapon frame and 50 shards; that isn't on the Wiki, so it's left out.
@@ -115,13 +117,23 @@ Every exit takes everything you carry and returns you to the lobby at (3032, 612
 | Linum Tirinum 36072 (35975) | linum tirinum | 3 | none |
 | Grym Root 36070 (35973) | grym leaf | 1 | none |
 
-A spent node turns into its depleted version (the next id). Rooms are stocked as Near-Reality does it:
-- three rooms in four get 1-3 gathering nodes (at most 2 when monsters share the room);
-- one in five also gets a few grym roots;
-- nodes go on inner floor beside a wall or object, apart from each other and clear of the doorways;
-- demi-boss rooms hold only their demi-boss;
-- the inner 3x3 around the boss room (Wiki, Resource nodes; 2 July 2020): four of its seven resource rooms are picked when the maze is made and hold at least 3 crystal deposits, 3 linum tirinum, 3 phren roots and 3 weak monsters respectively. A Corrupted run has none of these and one room with 3 fishing spots instead. A room holds at most five nodes ("zero to five"). The start room and the boss room are not resource rooms, so the pick is among the other seven. No recording of the update's counts was read.
-- the other rooms are marked for monsters (phase 4).
+A spent node turns into its depleted version (the next id).
+
+**What a room holds** follows live (#9126): every lit room of 13 mazes in rsprox 3276, 3285 and 1158, 4 normal and 9 Corrupted, 214 rooms besides the start room and the Hunllef's. A room without a demi-boss was always one of four kinds:
+
+| Kind | Nodes | Monsters | Beside the Hunllef's room | Second ring | Rim |
+| --- | --- | --- | --- | --- | --- |
+| Resource | 3 of one resource (not grym), and 0 / 1 / 2 more in 65 / 25 / 7 rooms | none | 19 | 38 | 40 |
+| Weak monsters | 0-2 | 3 weak | 18 | 9 | 0 |
+| Strong monsters | 0-2 | 2 strong | 0 | 12 | 21 |
+| Mixed | 5 | 0-2 rats | 8 | 16 | 3 |
+
+- A demi-boss's room also holds 0-2 nodes. Over the weak, strong and demi-boss rooms it was 0 / 1 / 2 in 34 / 39 / 17.
+- Half of those further nodes were grym roots (56 of 112), and a third of a mixed room's (41 of 135). The other four kinds are drawn evenly.
+- The recorded counts are used as the odds, each room on its own; live's own odds aren't known. Seven of the resource rooms had five nodes and would also pass as mixed rooms without rats.
+- Nodes stand on five 2x2 pads that belong to the room's template and turn with it (`NODE_PADS`): all 538 recorded nodes did, never two on one pad. A fishing spot fills its pad; the others stand on any of its four tiles. Only 10 corner rooms are recorded, so six of the corner templates' twenty pads are ours.
+- The inner 3x3 around the boss room (Wiki, Resource nodes; 2 July 2020) has four guaranteed rooms among its seven, picked when the maze is made: a resource room each of crystal deposits, linum tirinum and phren roots, and a room of weak monsters. A Corrupted run has none of these and one resource room of fishing spots instead. The inner odds above leave these rooms out.
+- The recordings are from October 2025 and April 2026. The Wiki's list for the 22 July 2026 update changes where demi-bosses are, and nothing else about what a room holds.
 
 **Gathering** follows rsprox captures (local recordings 1001295, 1000628, 1000629; index recordings 1158, 3276, 3285; revisions 227-237, both modes):
 - the start line ("You swing your pick at the rock.", "You swing your axe at the roots.", "You start harpooning fish."; none for linum and grym) and the animation come on arrival;
@@ -202,11 +214,9 @@ A spare spike, orb or bowstring can be ground with the pestle and mortar into 80
   - Live's attacks and deaths where they differ from the cache families: the dragon attacks with 81 (51 of 51, not 84), the rat dies with 8334 (29 of 29, not 4935), the wolf attacks with 6559 and dies with 8335 (24 and 4, not the skeleton hellhound's 6579 and 6576).
   - Left out, as `npc-combat-defs.json` can't say them for an NPC's spell: the dragon's shot flies at 58 -> 104, angle 12, progress 128, landing on 71 + 3 a tile (51 live shots; ours is the engine's magic shape), and its impact graphic 1703 / 1704 at height 104, sent with the cast and delayed to the landing (19 of the 51). The dark beast's shot leaves on cycle 36 and lands on 56 + 3 a tile (ours: 41 and 46 + 5, the engine's NPC arrow).
 
-**Rooms** (Near-Reality): a room marked for monsters when it was stocked gets:
-- three times in four, away from the rim, 1–4 weak monsters;
-- otherwise 2 strong ones.
+**Rooms**: the kind settled when the room was stocked (see "What a room holds") gives three weak monsters, two strong ones, up to two rats in a mixed room, or none; each is drawn on its own, so two can be the same. They stand on random free floor. On live they first appear on fixed spots of the template, as nodes do, but too few are recorded to list them.
 
-Each demi-boss stands alone on its room's pad. Each of the four edge-room templates has a 4x4 square clear of the vines, which turns with the room, and every demi-boss appears on that square's south-western tile: the 4x4 dragon fills it, the 3x3 bear and dark beast stand in its corner (27 of 27 spawns in rsprox 3276, 3285 and 1158, over the four templates and 12 of their 16 turns). The pad's south-western tile in the unturned room is (6, 4), (6, 6), (7, 6) and (6, 7) for template chunk Y 704, 706, 708 and 710. Standing clear of the vines, a demi-boss can't be attacked through them. Until it has a target it walks about its room (rsprox 3276 and 3285: 2 to 16 steps in view before it first faces the player; an exact area is not on record), on the box round the room's free floor away from the doorways (`setWanderBounds`), so it never stands in a doorway strip. Monsters don't respawn, and they're removed with the maze. Nothing attacks a player in the start room.
+Each demi-boss is the only monster in its room, on the room's pad. Each of the four edge-room templates has a 4x4 square clear of the vines, which turns with the room, and every demi-boss appears on that square's south-western tile: the 4x4 dragon fills it, the 3x3 bear and dark beast stand in its corner (27 of 27 spawns in rsprox 3276, 3285 and 1158, over the four templates and 12 of their 16 turns). The pad's south-western tile in the unturned room is (6, 4), (6, 6), (7, 6) and (6, 7) for template chunk Y 704, 706, 708 and 710. Standing clear of the vines, a demi-boss can't be attacked through them. Until it has a target it walks about its room (rsprox 3276 and 3285: 2 to 16 steps in view before it first faces the player; an exact area is not on record), on the box round the room's free floor away from the doorways (`setWanderBounds`), so it never stands in a doorway strip. Monsters don't respawn, and they're removed with the maze. Nothing attacks a player in the start room.
 
 **Drops.** The plugin replaces the general tables for a run's monsters (the `npc-drops:roll` event). Monster shards go straight to the inventory in both modes ([22 July 2026 update](https://oldschool.runescape.wiki/w/The_Gauntlet#Changes)). Other loot stays on the floor. Any shards that do not fit also fall to the floor to avoid loss. That fallback is unconfirmed on live. The weights are the Corrupted Gauntlet Wiki pages', which are exact; the crystalline pages only say common/uncommon.
 
@@ -327,7 +337,7 @@ The lobby Scoreboard (36060) opens interface 639, which has your numbers next to
 - entry checks and the starting kit;
 - the timer, the barrier and Escape;
 - death, teleports and logout;
-- stocking rooms and lit nodes;
+- nodes on their pads, and lit nodes;
 - gathering;
 - the singing bowl's costs and in-place upgrades, its menu (order, quantity, largest amount, coming back after an item or a message box) and its sound;
 - the water pump's sound, and how long floor items last;
@@ -337,3 +347,5 @@ The lobby Scoreboard (36060) opens interface 639, which has your numbers next to
 - the Hunllef: its opening, style cycle and the sounds of a style change, its shots and the prayer-disabling attack, the summon's schedule, the stomp, max hits by armour and prayer, the protection switch, tornado counts and timing, the floor's cycle and patterns, its death sound and death form, and completion;
 - the weapons and `::gauntletgear`;
 - the reward rule and loot tables, points, the chest, completion messages and stats, and the scoreboard.
+
+`server/tests/gauntlet-rooms.test.cjs`, with a real Player lighting whole mazes: every room is one of the recorded kinds, the pads hold the nodes of 37 recorded rooms, and five filled pads leave every way through a room open.

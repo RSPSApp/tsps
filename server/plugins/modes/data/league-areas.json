@@ -288,7 +288,8 @@
       "key": "wilderness",
       "_comment": "The Wilderness north of the ditch (Ferox Enclave, the Bandit Camp, the Dark Warriors' Fortress, the Rogues' Castle, the Pirates' Hideout, the Fountain of Rune, the Volcano), the Mage Arena, the King Black Dragon's lair, the Corporeal Beast's cave and the Abyss, whose entrances are there.",
       "rects": [[46, 55, 52, 61], [35, 73, 36, 73]],
-      "squares": [[53,159],[39, 73], [46, 68], [47, 75], [53, 157], [53, 158]]
+      "squares": [[53, 159], [39, 73], [46, 68], [47, 75], [53, 157], [53, 158], [25, 180], [27, 180], [29, 180]],
+      "_bossLairSource": "Squares 25,180, 27,180 and 29,180, off the surface map: Spindel's Web Chasm, Artio's Hunter's End and Calvar'ion's Skeletal Tomb. OSRS Wiki leagueRegion (Wilderness), pages Spindel, Web Chasm, Artio and Calvar'ion read 2026-12-22."
     },
     "20": {
       "key": "kourend",

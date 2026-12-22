@@ -7798,3 +7798,38 @@ test('the core shows no overhead bar, and every other NPC keeps live’s', (t) =
   assert.equal(room.moving.isHealthBarVisible(), true);
 });
 })();
+
+test('a league unique at raid level 500+ gives every raider one of their own', () => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { ItemIdentifiers: I } = require('../dist/util/ItemIdentifiers');
+  const Shared = require('../plugins/minigames/toa/Shared.TombsOfAmascut');
+  const Rewards = require('../plugins/minigames/toa/Loot.TombsOfAmascut');
+  const core = PluginManager.getCoreApi();
+  require('../plugins/modes/league/Common.LeagueMode').init({ core, getPluginConfig: (key, fallback) => fallback, emitCustomEvent: () => {} });
+  const handlers = [];
+  const api = { core, onCustomEvent: (name, handler) => handlers.push([name, handler]) };
+  require('../plugins/modes/league/Passives.LeagueMode')(new Proxy(api, { get: (target, key) => target[key] ?? (() => {}) }));
+  Shared.bind({ core, emitCustomEvent: (name, event) => handlers.filter(([key]) => key === name).forEach(([, handler]) => handler(event)) });
+  const sealed = (type, raidLevel) => {
+    const players = [0, 1, 2].map(() => {
+      const attributes = new Map([['league:type', type]]);
+      const empty = { contains: () => false };
+      return {
+        getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
+        getProfile: () => 'league', getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+      };
+    });
+    Rewards.rollRaidLoot({
+      players, raidLevel, totalDeaths: 1, lootPoints: () => 0, settings: { isActive: () => false },
+      forcedLoot: { player: players[0], unique: I.OSMUMTENS_FANG },
+    });
+    const uniques = new Set(Rewards.uniqueTable(I, raidLevel).map((entry) => entry.id));
+    assert.equal(players.filter((player) => Rewards.sealedUnique(player) !== -1).length, 1, 'only the finder’s is sealed');
+    return players.filter((player) => Rewards.sealedUnique(player) !== -1
+      || Rewards.lootOf(player).some((entry) => uniques.has(entry.id))).length;
+  };
+  assert.equal(sealed(5, 500), 3);
+  assert.equal(sealed(6, 540), 3);
+  assert.equal(sealed(5, 495), 1);
+  assert.equal(sealed(4, 500), 1);
+});

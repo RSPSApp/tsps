@@ -61,6 +61,9 @@ function sail(player, routeName) {
   const started = Voyages.travel(player, routeName);
   if (started && routeName === ENTRANA_ROUTE) {
     Common.api.emitCustomEvent("entrana:boarded", { player, route: routeName });
+    // The search has passed: the sail counts as Entrana until it lands (or a logout lands it).
+    const trip = Common.trips.get(player);
+    Common.api.emitCustomEvent("entrana:bound", { player, stillGoing: () => trip !== undefined && Common.trips.get(player) === trip });
   }
   return started;
 }

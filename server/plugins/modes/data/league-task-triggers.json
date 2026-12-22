@@ -290,7 +290,12 @@
     "superhuman-strength-and-improved-reflexes": {"kind": "prayer", "all": ["Superhuman Strength", "Improved Reflexes"], "count": 1},
     "locate-a-runecrafting-altar-with-a-talisman": {"kind": "deed", "event": "runecrafting:located", "count": 1},
     "check-a-grown-magic-tree-in-lumbridge": {"kind": "check-health", "crops": ["MAGIC"], "place": "lumbridge-tree-patch", "count": 1},
-    "create-an-amulet-of-blood-fury": {"kind": "deed", "event": "blood-fury:created", "items": ["Amulet of blood fury"], "count": 1}
+    "create-an-amulet-of-blood-fury": {"kind": "deed", "event": "blood-fury:created", "items": ["Amulet of blood fury"], "count": 1},
+    "defeat-a-troll-in-asgarnia": {"kind": "kill", "npcs": ["Troll", "Mountain troll"], "count": 1, "area": 3},
+    "defeat-a-bloodveld-in-tirannwn": {"kind": "kill", "npcs": ["Mutated Bloodveld"], "count": 1, "area": 7},
+    "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
+    "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
+    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
   },
   "3": {
     "steal-from-the-varrock-tea-stall": {"kind":"steal","stalls":["Tea stall"],"area":1,"count":1},
@@ -1903,7 +1908,11 @@
     "equip-the-amulet-of-the-eye-under-the-portal": {"kind": "equip", "items": ["Amulet of the Eye"], "inside": {"rects": [[3340, 3290, 3350, 3300]], "z": 0, "from": "the portal north of Al Kharid (loc 44856 at 3343,3295) and the Wiki task's pin 3345,3291"}, "count": 1},
     "have-a-conversation-with-a-cat": {"kind": "npc-op", "npcs": ["Cat", "Hellcat", "Lazy cat", "Lazy hellcat", "Wily cat", "Wily hellcat", "Overgrown cat", "Overgrown hellcat"], "option": "talk-to", "catspeak": true, "count": 1},
     "convert-2-000-daeyalt-shards-into-essence": {"kind": "deed", "event": "daeyalt:converted", "atLeast": {"amount": 2000}, "count": 1},
-    "complete-a-task-for-the-wise-old-man": {"kind": "deed", "event": "wise-old-man:task-completed", "count": 1}
+    "complete-a-task-for-the-wise-old-man": {"kind": "deed", "event": "wise-old-man:task-completed", "count": 1},
+    "defeat-a-bloodveld-in-tirannwn": {"kind": "kill", "npcs": ["Mutated Bloodveld"], "count": 1, "area": 7},
+    "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
+    "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
+    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
   },
   "5": {
     "thieve-a-diamond-from-a-gem-stall-in-tirannwn": {"kind": "steal", "stalls": ["Gem stall"], "count": 1, "items": ["Diamond", "Uncut diamond"], "area": 7},
@@ -2304,7 +2313,11 @@
     "win-a-game-of-soul-wars": {"kind": "deed", "event": "soul-wars:won", "count": 1},
     "locate-a-runecrafting-altar-with-a-talisman": {"kind": "deed", "event": "runecrafting:located", "count": 1},
     "check-a-grown-magic-tree-in-lumbridge": {"kind": "check-health", "crops": ["MAGIC"], "place": "lumbridge-tree-patch", "count": 1},
-    "chop-a-log-from-a-potato-tree": {"kind": "deed", "event": "woodcutting:success", "place": "potato-trees", "count": 1}
+    "chop-a-log-from-a-potato-tree": {"kind": "deed", "event": "woodcutting:success", "place": "potato-trees", "count": 1},
+    "defeat-a-bloodveld-in-tirannwn": {"kind": "kill", "npcs": ["Mutated Bloodveld"], "count": 1, "area": 7},
+    "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
+    "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
+    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
   },
   "6": {
     "defeat-5-bunnies": {"kind": "kill", "npcs": ["Bunny", "Rabbit"], "count": 5},
@@ -2648,6 +2661,10 @@
     "fully-clear-a-dense-jungle": {"kind": "deed", "event": "tai-bwo-wannai-cleanup:jungle-cleared", "where": {"jungle": "dense"}, "count": 1},
     "sleep-in-paramaya-inn": {"kind": "deed", "event": "paramaya-inn:dormitory-entered", "count": 1},
     "defeat-awakened-leviathan": {"kind": "ca-complete", "task": "Leviathan Sleeper"},
-    "get-a-gem-from-a-gorak": {"kind": "deed", "event": "gorak:gem-dropped", "count": 1}
+    "get-a-gem-from-a-gorak": {"kind": "deed", "event": "gorak:gem-dropped", "count": 1},
+    "defeat-a-bloodveld-in-tirannwn": {"kind": "kill", "npcs": ["Mutated Bloodveld"], "count": 1, "area": 7},
+    "defeat-a-nechryael-in-tirannwn": {"kind": "kill", "npcs": ["Greater Nechryael"], "count": 1, "area": 7},
+    "defeat-a-troll-in-the-fremennik-province": {"kind": "kill", "npcs": ["Troll", "Mountain troll", "Ice troll", "Ice troll male", "Ice troll female", "Ice troll runt", "Ice troll grunt"], "count": 1, "area": 8},
+    "defeat-a-tortoise-with-riders-in-kandarin": {"kind": "kill", "npcs": [6076], "count": 1, "area": 4}
   }
 }

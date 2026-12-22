@@ -36028,7 +36028,7 @@
                   }
                 ],
                 "uncovered": [
-                  "On main: Zooknock gives the items immediately without the 4-tick pause, spotanim 160, and sound 190.",
+                  "On main: Zooknock gives the items at once, with sound 190, without live's 4-tick pause and spotanim 160 before them.",
                   "Zooknock's praise varies in live and is fixed in the Wiki's transcript.",
                   "Conversations after t2204 were compared only where listed; post-quest, refusal and lost-item talks: no public recording read."
                 ]

@@ -14310,11 +14310,13 @@
               {
                 "id": "sawmill-chain",
                 "name": "Barge foreman and sawmill agreement",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": []
+                "uncovered": [
+                  "Guild.Woodcutting.js:118-121 refuses entry at the Woodcutting Guild eastern gate without invoking Berry (OSRS Wiki: trying the eastern gate without guild requirements lets Berry sign the proposal; here the player must Talk-to Berry directly), and BoneVoyage.Quest.js:770-771 checks base 60 Woodcutting instead of the guild's boostable current level."
+                ]
               },
               {
                 "id": "sailors-charm-and-potion",
@@ -23272,12 +23274,12 @@
               {
                 "id": "start-and-requirements",
                 "name": "Start and requirements",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "The block on starting while Devious Minds is active has no Wiki statement."
+                  "SlugMenace.Quest.js:532 blocks starting during any active stage of Devious Minds (unsourced repository rule; no Wiki statement), and lines 409-415,534 require Crafting 30 and Thieving 30 to start where the OSRS Wiki marks only Runecraft 30 and Slayer 30 as required to start."
                 ]
               },
               {
@@ -29466,11 +29468,13 @@
               {
                 "id": "body-letter-exit",
                 "name": "Keenan, final letter and door lock",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": []
+                "uncovered": [
+                  "FallenFromGrace.Quest.js:1018,1024-1039 allows picking the cathedral exit lock from stage 16 before defeating the Mad Angel or inspecting Keenan's body (OSRS Wiki: inspect the body and read the final letter after defeating the angel, then exit via the lock)."
+                ]
               },
               {
                 "id": "rewards",
@@ -30109,11 +30113,13 @@
               {
                 "id": "sorebones-and-operation",
                 "name": "Sorebones, implements and operation",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [],
+                "uncovered": [
+                  "GreatBrainRobbery.Quest.js:1718-1721 replaces the kitten operation cutscene (OSRS Wiki) with a single chat message, and lines 533-549,843-852 require handing in all five implements together rather than supporting piecemeal hand-in (Transcript:The Great Brain Robbery)."
+                ],
                 "notes": "Drops are deterministic; a drop left behind is duplicated, as the Wiki says."
               },
               {
@@ -33161,11 +33167,13 @@
               {
                 "id": "item-recovery",
                 "name": "Lost quest items can be got again",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
-                "uncovered": [],
+                "uncovered": [
+                  "RumDeal.Quest.js:197,392-398,436-439 does not give an empty bucket at the output-tap step (SPIDER_ADDED/COLLECT_SWILL) if the player dropped theirs (OSRS Wiki and quick guide say Captain Braindeath gives another bucket here); Brewery.RumDeal.js:252 also allows scooping the stagnant lake only at FETCH_WATER."
+                ],
                 "notes": "Seed, blindweed, water, fishbowl/net, wrench, and holy wrench after the quest (RumDeal.Quest.js:203-210,451-471) checked against OSRS Wiki quick guide."
               },
               {
@@ -35638,11 +35646,12 @@
               {
                 "id": "my-arm-and-larry",
                 "name": "My Arm, Larry and the sail to Weiss",
-                "state": "wiki-verified",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
+                  "MakingFriendsWithMyArm.Quest.js:624-634 requires three Talk-to interactions with Larry to sail to Weiss (STAGE_LARRY -> STAGE_LARRY_AGAIN -> STAGE_SAILED); OSRS Wiki says the second talk sails to Weiss.",
                   "Scene staging has no Wiki source."
                 ]
               },

@@ -97,3 +97,25 @@ is black, so live OSRS colours each line itself: navy `<col=000080>` text, with 
 in `<col=800000>` and then back to `<col=000080>`. Finished steps are `<str>`, and the
 completion line is `<col=ff0000>QUEST COMPLETE!`. The runtime adds the navy to each line, so
 quest journals write plain text with `<col=800000>...</col>` highlights.
+
+## A journal that asks which part to read
+
+Recipe for Disaster's own row shows the council's eight portraits while any guest is still frozen
+(rsprox captures RFD-MountainDwarf ticks 296-310, 646-648 and 930-932, RFD-LumbridgeGuide ticks
+141-148; revision 243.1). On the click, live sends:
+
+1. `latest_quest_journal`, `qj_lines` 0 and `busy` (varbit 12393) 1;
+2. the title "Recipe for Disaster", `quest_journal_reset` and the journal (119) on the floater;
+3. script `recipe_for_disaster_subquests` (3757), no arguments. It draws the portraits in the text
+   layer, names from enum 1540, coloured from the subquests' varps;
+4. `if_setevents questjournal:textlayer` slots 0-7, PAUSEBUTTON.
+
+A portrait resumes `questjournal:textlayer` with its slot (0 Mountain Dwarf, 1 Wartface & Bentnoze,
+2 Pirate Pete, 3 Lumbridge Guide, 4 Evil Dave, 5 Skrach Uglogwee, 6 Sir Amik Varze, 7 King Awowogei).
+`busy` goes back to 0 and that guest's journal opens, titled "Recipe for Disaster - <name>".
+`latest_quest_journal` stays on the parent's row.
+
+A quest asks for this with `journalSelector(player, quest, { row })`, which returns
+`{ script, rows }`: the script and the quest table display name each slot opens, or null for the
+ordinary journal. Closing or replacing the journal also clears `busy`. No recording closes the
+portraits without picking one, so that part is ours.

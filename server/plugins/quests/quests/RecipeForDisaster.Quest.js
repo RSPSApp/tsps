@@ -40,7 +40,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   // Hot cakes being taken: a second click in the tick before one is removed does nothing.
   const DWARF_CAKES_TAKEN = new WeakSet();
   const DWARF_SOBER_TIMERS = new WeakMap();
-  /** A rescue's Aris line, held until its completion scroll closes. */
+  /** What follows a subquest's completion scroll (a rescue's Aris line, the Cook's feast prompt), held until it closes. */
   const RESCUE_SCROLL_PENDING = new WeakMap();
   // Players whose completion scroll is open: the tally (1852) counts the new rescue once it is closed (tick 1309).
   const RESCUE_TALLY_HELD = new WeakSet();
@@ -846,6 +846,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    */
   const TIMEBUBBLE_LINES = new Set(["So... I don't suppose you can remember exactly how I defeated him can you?",
     "Gah! This time travel stuff makes my head hurt!"]);
+  /**
+   * Another Cook's Quest's own scroll, on the hand-in's tick (RFD-Start tick 354), before the feast. The Cook
+   * goes on once it is closed (tick 364).
+   */
+  const OPENING_SCROLL = { title: "You have assisted the Lumbridge Cook... again!", model: ItemIdentifiers.CHEFS_HAT,
+    zoom: 400, position: [78, 128],
+    lines: ["1 Quest Point", "An invitation to the most", "amazing feast you will ever", "see!"] };
   /** RFD-Start capture tick 364: the game message arrives with the Cook's first line after the hand-in. */
   const FEAST_PROMPT_LINE = "You absolutely MUST go through into the dining room just there and see the feast I have prepared.";
   function handleFeastPromptLine(event) {
@@ -1990,6 +1997,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       quest.setStage(player, STAGE_OPENING_COMPLETE);
       awardPoint(player);
       spawnCouncil(player);
+      event.handled = true;
+      event.wait = (resume) => {
+        openRescueScroll(player, OPENING_SCROLL);
+        RESCUE_SCROLL_PENDING.set(player, resume);
+      };
       return;
     }
   }
@@ -4991,10 +5003,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     if (stage(player) < STAGE_OPENING_COMPLETE) return ["I must help the Cook prepare the banquet before I can face the Culinaromancer."];
     if (player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return ["I should enter the dining room in Lumbridge Castle to attend the banquet."];
     if (flags(player) !== ALL_RESCUES) {
-      const remaining = [...journalStages].filter(([name, read]) => {
-        const steps = rescueJournals[name];
-        return read(player) < steps[steps.length - 1][0];
-      }).length;
+      const remaining = [...journalStages.keys()].filter((name) => !councilMemberFreed(player, name)).length;
       if (remaining === 0) {
         // Old saves can have completed numeric child stages without rescue flags.
         // Report those journals honestly without opening a mechanically gated portal.
@@ -5042,16 +5051,34 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     ], { wrapped: true });
   }
 
+  /** recipe_for_disaster_subquests: draws the eight portraits, named by enum 1540, in journalStages' order. */
+  const SCRIPT_COUNCIL_PORTRAITS = 3757;
+  function councilMemberFreed(player, name) {
+    const steps = rescueJournals[name];
+    return journalStages.get(name)(player) >= steps[steps.length - 1][0];
+  }
+  /**
+   * From the feast until the last guest is freed, the quest's own row opens the council's portraits and a click
+   * opens that guest's journal (RFD-MountainDwarf ticks 296-310, RFD-LumbridgeGuide ticks 141-148). With all
+   * eight freed it is text again (RFD-Finish tick 63).
+   */
+  function councilSelector(player, _quest, { row }) {
+    if (row.displayname?.[0] !== "Recipe for Disaster") return null;
+    if (stage(player) < STAGE_OPENING_COMPLETE || quest.isComplete(player)
+      || player.getAttribute(FEAST_PENDING_ATTRIBUTE)) return null;
+    const names = [...journalStages.keys()];
+    if (names.every((name) => councilMemberFreed(player, name))) return null;
+    return { script: SCRIPT_COUNCIL_PORTRAITS, rows: names.map((name) => `Recipe for Disaster - ${name}`) };
+  }
+
   function councilJournal(player) {
     if (flags(player) === ALL_RESCUES && canBeginFinale(player)) return portalJournal();
     const guidance = finaleJournal(player);
     if (player.getAttribute(FEAST_PENDING_ATTRIBUTE) && !quest.isComplete(player)) return guidance;
-    // Informational progress, not the retail interactive member selector (CS2
-    // recipe_for_disaster_subquests). Use the same completion as each child and
-    // the remaining count; zero alone does not tell us whether a guest was inspected.
-    const members = [...journalStages].map(([name, read]) => {
-      const steps = rescueJournals[name];
-      const complete = read(player) >= steps[steps.length - 1][0];
+    // Ours, once every guest is freed but the finale can't begin yet; until then the journal is live's
+    // portraits (councilSelector). Use the same completion as each child and the remaining count.
+    const members = [...journalStages.keys()].map((name) => {
+      const complete = councilMemberFreed(player, name);
       const label = name === "Wartface & Bentnoze" ? "Goblin generals (Wartface & Bentnoze)" : name;
       const line = `${label}: ${complete ? "rescue complete" : "still needs rescuing"}.`;
       return complete ? `<str>${line}</str>` : line;
@@ -5330,6 +5357,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     scrollItemZoom: 400,
     scrollItemPosition: [77, 128],
     buildJournal,
+    journalSelector: councilSelector,
   });
 
   api.onNpcDialogueVariant(selectVariant);

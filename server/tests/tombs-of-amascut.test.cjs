@@ -7823,7 +7823,10 @@ test('a league unique at raid level 500+ gives every raider one of their own', (
       players, raidLevel, totalDeaths: 1, lootPoints: () => 0, settings: { isActive: () => false },
       forcedLoot: { player: players[0], unique: I.OSMUMTENS_FANG },
     });
-    return players.filter((player) => Rewards.sealedUnique(player) !== -1).length;
+    const uniques = new Set(Rewards.uniqueTable(I, raidLevel).map((entry) => entry.id));
+    assert.equal(players.filter((player) => Rewards.sealedUnique(player) !== -1).length, 1, 'only the finder’s is sealed');
+    return players.filter((player) => Rewards.sealedUnique(player) !== -1
+      || Rewards.lootOf(player).some((entry) => uniques.has(entry.id))).length;
   };
   assert.equal(sealed(5, 500), 3);
   assert.equal(sealed(6, 540), 3);

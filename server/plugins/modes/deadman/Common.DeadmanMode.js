@@ -16,7 +16,7 @@ const ITERATIONS = require("./data/iterations.json");
 
 let api = null;
 
-/** Whether the selected iteration (DeadmanMode:iteration) has this unit: one with no `units` list has them all. */
+/** Whether the selected iteration (DeadmanMode:iteration) has this unit: one with no `units` list has all but its `without`. */
 function iteration(pluginApi = api) {
   const rows = ITERATIONS.iterations;
   const id = pluginApi.getPluginConfig("DeadmanMode:iteration", "permanent");

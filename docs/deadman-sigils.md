@@ -71,7 +71,7 @@ Reborn, Apocalypse and Armageddon have neither.
 
 A duplicate sigil (one the player has attuned, or a second copy held) sells back **at its purchase price** when it is used on the Deadman's
 skull or sold on the Skull Store's side panel (Wiki: "Duplicate sigils can be sold back to the skull shop by using them on the deadman's skull").
-The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. Not built: the choice that would send it (no player gets one yet), reclaiming a lost skull from the Emblem Trader, the skull's Unlocks, Swap and Breach Check options, the archaic emblem exchange, and points for a casket that turns into the Mimic. Caskets pay for the first 100 of a tier. The coin Sigil Shop and the coin cash-out of earlier drafts are removed.
+The free starting sigil (`deadman:grant-starter-sigil`) does not sell back. Not built: the choice that would send it (no player gets one yet), reclaiming a lost skull from the Emblem Trader, the skull's Unlocks, Swap and Breach Check options, the archaic emblem exchange, and points for a casket that turns into the Mimic. Caskets pay for the first 100 of a tier.
 
 ## The sigils
 

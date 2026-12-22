@@ -5,7 +5,7 @@
  * Skull Points are a saved balance (varps deadman_skull_points: earned, deadman_skull_points_used: spent, as the client's currency
  * redraw reads them). The skull (33065, untradeable, unbankable) opens the cache's omnishop `deadman_skull_shop` with Shop, buys sigils
  * at the cache's prices, and sells a duplicate sigil back at its price when it is used on the skull or sold on the shop's side panel.
- * The skull is restored at login when the player holds none. Everything here is DeadmanMode:enabled only.
+ * The skull is restored at login when the player holds none. Loaded on Deadman: Annihilation only (data/iterations.json).
  *
  * Events: "deadman:skull-points" { player, amount, source } adds points (the sources: levelling, clue caskets, the collection log...);
  * "deadman:skull-points-balance" { player, balance } and "deadman:grant-starter-sigil" { player, itemId } (the free starting sigil,

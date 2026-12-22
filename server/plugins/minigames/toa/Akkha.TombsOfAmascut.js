@@ -412,21 +412,23 @@ class AkkhaRoom extends Raid.Room {
   }
 
   /**
-   * Shots already on their way take him to the next threshold, or he has just reached it and the shadows are a tick
-   * off: an attack made now does nothing and gets the line (rsprox 1753 crossing shot 1156, swing and line 1158,
-   * shadows 1159; the same at 4912 to 4915 and 6364 to 6367).
+   * He has just reached a threshold and the shadows are a tick off: an attack made now does nothing and gets the line
+   * (rsprox 1753 crossing shot lands, swing and line 1158, shadows 1159; the same at 4914 and 6366). A shot still on its
+   * way does not count: 3280 pays for 3 at 5803 and 3429 for 90 at 823 with the crossing shot in the air.
    */
   thresholdReached() {
     const { akkha } = this;
     const hitpoints = akkha.getHitpoints();
-    const thresholds = THRESHOLD_SHARES.map((share) => Math.floor(akkha.getMaxHitpoints() * share));
-    if (thresholds.some((threshold) => this.lastHp > threshold && hitpoints <= threshold)) return true;
-    const floor = thresholds.find((threshold) => hitpoints > threshold);
-    const queue = akkha.getCombat().getHitQueue?.();
-    if (floor === undefined || !queue) return false;
-    const coming = this.challengePlayers().reduce((total, player) =>
-      total + queue.getPendingHitsFrom(player).reduce((sum, hit) => sum + hit.getTotalDamage(), 0), queue.getQueuedDamage());
-    return hitpoints - coming <= floor;
+    return THRESHOLD_SHARES.map((share) => Math.floor(akkha.getMaxHitpoints() * share))
+      .some((threshold) => this.lastHp > threshold && hitpoints <= threshold);
+  }
+
+  /** The hitpoints he has above the next threshold, or undefined below the last. */
+  aboveThreshold() {
+    const hitpoints = this.akkha.getHitpoints();
+    const max = this.akkha.getMaxHitpoints();
+    const floor = THRESHOLD_SHARES.map((share) => Math.floor(max * share)).find((threshold) => hitpoints > threshold);
+    return floor === undefined ? undefined : hitpoints - floor;
   }
 
   // -------------------------------------------------------------- tick
@@ -514,18 +516,18 @@ class AkkhaRoom extends Raid.Room {
   /**
    * Live's crossing hit stops on the threshold: 218, 436, 654 and 872 of 1090 were each reached
    * exactly (4 of 4, the cumulative damage matching the floor), and the splat shows the applied
-   * amount. Without this the crossing hit went past the floor every time (tsps 877, 651, 398, 166).
+   * amount. capRoll has already cut the roll; this cuts what other hits have since left no room for
+   * (3280 pays for 17 at 5821 and lands 6 at 5823).
    */
   clampToFloor(hit) {
-    const akkha = this.akkha;
-    if (!akkha) return;
-    const hitpoints = akkha.getHitpoints();
-    const max = akkha.getMaxHitpoints();
-    const floor = THRESHOLD_SHARES.map((share) => Math.floor(max * share)).find((threshold) => hitpoints > threshold);
-    if (floor === undefined) return;
+    if (!this.akkha) return;
+    const above = this.aboveThreshold();
+    if (above === undefined) return;
     const parts = hit.getHits();
     const total = parts.reduce((sum, part) => sum + part.getDamage(), 0);
-    let excess = total - (hitpoints - floor);
+    // The other hits landing this tick are queued, not yet off his hitpoints.
+    const room = Math.max(0, above - (this.akkha.getCombat().getHitQueue?.()?.getQueuedDamage?.() ?? 0));
+    let excess = total - room;
     if (excess <= 0) return;
     for (const part of parts) {
       if (excess <= 0) break;
@@ -1323,6 +1325,24 @@ function immune(event) {
   }
 }
 
+/** What a hit still being rolled has left above the threshold. */
+const rollRoom = new WeakMap();
+
+/**
+ * "combat:hit-finalize": a roll is no more than the hitpoints he has above the next threshold as the attack is made, and
+ * XP is paid for that: 1751 swings with 25, 31, 4 and 47 left and is paid for exactly those (937, 1016, 1105, 1165), as
+ * are 3280, 3429, 3431, 1753, 1757 and 1759, and no swing in them pays for more.
+ */
+function capRoll({ target, hit, damage }) {
+  if (!target?.__toaAkkha || hit.getBlockedDamage?.() !== undefined) return;
+  const room = akkhaRoom(target);
+  if (room?.akkha !== target || room.standing) return;
+  const left = rollRoom.get(hit) ?? room.aboveThreshold();
+  if (left === undefined) return;
+  damage.capTo(left);
+  rollRoom.set(hit, left - damage.getDamage());
+}
+
 /** "magic:thrall-attack": a thrall's hit skips the hit hooks, and does nothing to him in a shaded quadrant either. */
 function thrallAttack(event) {
   const room = event.target?.__toaAkkha ? akkhaRoom(event.target) : null;
@@ -1353,7 +1373,8 @@ function filterDamage(event) {
       return;
     }
     const prayed = prayedType(room);
-    if ((type === prayed && fromPlayer) || room.isImmune()) {
+    // A hit that lands with or right after the crossing one is a 0 (3280 pays for 6 at 5822 and shows a 0 at 5824).
+    if ((type === prayed && fromPlayer) || room.isImmune() || room.thresholdReached()) {
       if (type === prayed && fromPlayer) room.failPerfect(`${Shared.displayName(attacker)} hit Akkha with the wrong style.`);
       blockHit(event.hit);
     } else {
@@ -1416,6 +1437,7 @@ module.exports = function registerAkkha(api) {
   const N = Shared.core().NpcIdentifiers;
   api.onNpcImmune([N.AKKHA, N.AKKHA_2, N.AKKHA_3, N.AKKHA_4, N.AKKHA_5, N.AKKHA_6, N.AKKHA_7, N.AKKHAS_SHADOW, N.AKKHAS_SHADOW_2], immune);
   api.onCustomEvent("magic:thrall-attack", thrallAttack);
+  api.onCustomEvent("combat:hit-finalize", capRoll);
   api.onNpcHitModify(filterDamage);
   api.onNpcBeforeDeath(akkhaDowned);
   api.onPlayerDealtDamage(iceSlows);

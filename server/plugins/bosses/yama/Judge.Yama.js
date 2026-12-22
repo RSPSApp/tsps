@@ -300,36 +300,34 @@ function judgeHitRoll(roll) {
 }
 
 /** Two protection prayers at once: Missiles always, with Melee or Magic (Wiki). */
-function praysAgainst(fight, type) {
+function praysAgainst(prayers, type) {
   const { CombatType } = Common.core;
-  const { prayers } = fight.judge;
   return type === CombatType.RANGED
     || (type === CombatType.MELEE && prayers === "meleeRanged")
     || (type === CombatType.MAGIC && prayers === "rangedMagic");
 }
 
-/** onNpcImmune: a player's hit of a style it prays against is a 0 as it is rolled. */
+/**
+ * onNpcImmune: a player's hit of a style it prays against is a 0 as it is rolled. A melee or magic attack turns its prayer
+ * as it is made, not as it lands (940001: cast and icon 6 at 322, 54 lands 325; slash and icon 7 at 327, 59 lands 328), so
+ * the next attack meets the new prayer even with the first still in the air: 3389 casts at 131 and 132, before either
+ * lands, and the second is already rolled at the reduced damage and paid for that. Every hit of one attack meets the
+ * prayer it began with.
+ */
 function judgeImmune(event) {
-  const fight = event.npc?.__yamaJudge;
-  if (fight?.judge && event.attacker?.isPlayer?.() && praysAgainst(fight, event.combatType)) event.immune = true;
-}
-
-function judgeHitModify({ npc, hit }) {
-  const fight = npc?.__yamaJudge;
-  if (!fight?.judge) return;
-  const { CombatType } = Common.core;
-  const type = hit?.getCombatType?.();
-  if (!hit?.getAttacker?.()?.isPlayer?.()) return;
-  const prayers = fight.judge.prayers;
-  if (praysAgainst(fight, type)) {
-    for (const part of hit.getHits()) part.setDamage(0);
-    hit.updateTotalDamage?.();
-  }
-  const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : prayers;
-  if (next !== prayers) {
-    fight.judge.prayers = next;
-    npc.setHeadIcon(Common.data.judge.icons[next]);
-  }
+  const judge = event.npc?.__yamaJudge?.judge;
+  if (!judge || !event.attacker?.isPlayer?.()) return;
+  const { CombatType, World } = Common.core;
+  const type = event.combatType;
+  const now = World.getProcessCycle();
+  const met = judge.turned?.at === now ? judge.turned.from : judge.prayers;
+  if (praysAgainst(met, type)) event.immune = true;
+  if (event.hit?.isStatusDamage?.()) return;
+  const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : judge.prayers;
+  if (next === judge.prayers) return;
+  judge.turned = { at: now, from: met };
+  judge.prayers = next;
+  event.npc.setHeadIcon(Common.data.judge.icons[next]);
 }
 
 // ------------------------------------------------------------------ the stones
@@ -498,7 +496,6 @@ function attachJudge(api) {
   api.onObjectRoute(stayToJump);
   api.onCombatHitRoll(judgeHitRoll);
   api.onNpcImmune(Common.data.judge.npc, judgeImmune);
-  api.onNpcHitModify(judgeHitModify);
   api.onCanAttack(surgeCanAttack);
   api.onCombatHitRoll(surgeHitRoll);
   api.onNpcHitModify(surgeDoused);

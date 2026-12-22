@@ -2,7 +2,7 @@
 // Real players, NPCs and hits, every plugin loaded: what is rolled at a boss that can't be hurt just now is a 0 that
 // pays no damage XP, and each of them can still be killed. Akkha (rsprox 14, 844 and 1753), the Hespori (3282, 910522
 // and 1695), Verzik Vitur (3299), Vet'ion (3411 and 3409), Nex in her siphon (807 and 808), the final Warden (101 and
-// 930108); the Wiki for the Judge of Yama, the unstable ice and the energy siphons.
+// 930108), the Judge of Yama (940001 and 3389); the Wiki for the unstable ice and the energy siphons.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -180,21 +180,42 @@ test("Akkha takes nothing in a shaded quadrant, the attacker told at most every 
   hurts(player, npc, "RANGED");
 });
 
-test("Akkha takes nothing from the style he prays against, nor more once shots on their way reach a threshold", (t) => {
+test("Akkha takes nothing from the style he prays against, and no more than he has above a threshold", (t) => {
   const player = fighter(t);
   const { npc, room } = akkha(t, player);
   nothing(player, npc, "MELEE");
   assert.deepEqual(player.messages, []);
+  const full = swing(player, npc, "RANGED", 30);
+  assert.equal(full.rolled, 30);
+  land(npc);
   npc.setHitpoints(815);
   room.lastHp = 815;
-  assert.equal(swing(player, npc, "RANGED", 30).rolled, 30);
-  assert.deepEqual(swing(player, npc, "RANGED"), { rolled: 0, xp: 0 }, "the shot on its way reaches 800");
-  assert.deepEqual(player.messages, [AKKHA_LINE]);
+  const cut = swing(player, npc, "RANGED", 30);
+  assert.equal(cut.rolled, 15, "1751 at 1165: 47 left, paid for 47");
+  assert.ok(Math.abs(cut.xp - full.xp / 2) <= 2, `XP for 15 (${cut.xp} against ${full.xp} for 30)`);
+  const inFlight = swing(player, npc, "RANGED");
+  assert.equal(inFlight.rolled, 10, "with the first still on its way: 3280 at 5822");
+  assert.ok(inFlight.xp > 0);
+  assert.deepEqual(player.messages, []);
   land(npc);
   assert.equal(npc.getHitpoints(), 800, "held at the threshold");
   assert.deepEqual(swing(player, npc, "RANGED"), { rolled: 0, xp: 0 }, "the shadows are a tick off");
+  assert.deepEqual(player.messages, [AKKHA_LINE]);
   room.lastHp = 800;
   hurts(player, npc, "RANGED");
+});
+
+test("the hits of one attack on Akkha share what he has above a threshold", (t) => {
+  const player = fighter(t);
+  const { npc, room } = akkha(t, player);
+  npc.setHitpoints(815);
+  room.lastHp = 815;
+  t.mock.method(core.CombatFactory, "getHitDamage", () => new core.HitDamage(10, core.HitMask.RED));
+  const hit = new core.PendingHit(player, npc, method("RANGED"), { hitAmount: 2, delay: 0, rollAccuracy: false });
+  assert.deepEqual(hit.getHits().map((part) => part.getDamage()), [10, 5]);
+  room.standing = true;
+  const last = new core.PendingHit(player, npc, method("MELEE"), { hitAmount: 2, delay: 0, rollAccuracy: false });
+  assert.deepEqual(last.getHits().map((part) => part.getDamage()), [10, 10], "his last stand has no threshold");
 });
 
 test("an immune shadow of Akkha says so as it is attacked; his last stand takes only melee; he can be killed", (t) => {
@@ -374,7 +395,7 @@ for (const [id, name] of [[6611, "Vet'ion"], [11993, "Calvar'ion"]]) {
   });
 }
 
-test("the Judge of Yama takes only the style it doesn't pray against, and switches as before", (t) => {
+test("the Judge of Yama takes only the style it doesn't pray against", (t) => {
   holdDeath(t);
   const player = fighter(t);
   const Common = require("../plugins/bosses/yama/Common.Yama");
@@ -391,6 +412,35 @@ test("the Judge of Yama takes only the style it doesn't pray against, and switch
   hurts(player, npc, "MELEE");
   assert.equal(fight.judge.prayers, "meleeRanged");
   kill(player, npc, () => (fight.judge.prayers === "meleeRanged" ? "MAGIC" : "MELEE"));
+});
+
+test("the Judge of Yama turns its prayer as an attack is made: that attack lands in full, the next meets the new prayer", (t) => {
+  holdDeath(t);
+  const player = fighter(t);
+  const Common = require("../plugins/bosses/yama/Common.Yama");
+  const npc = monster(t, Common.data.judge.npc, 400);
+  const fight = { judge: { npc, prayers: "meleeRanged" } };
+  npc.__yamaJudge = fight;
+  const icons = [];
+  t.mock.method(npc, "setHeadIcon", (icon) => { icons.push(icon); });
+  const cast = () => {
+    const hit = new core.PendingHit(player, npc, method("MAGIC"), { damage: 10, delay: 3, rollAccuracy: false });
+    const xp = experience(player);
+    core.CombatFactory.addPendingHit(hit);
+    return { rolled: hit.getTotalDamage(), paid: experience(player) > xp };
+  };
+  assert.deepEqual(cast(), { rolled: 10, paid: true });
+  assert.deepEqual(icons, [Common.data.judge.icons.rangedMagic], "on the attack's tick");
+  assert.deepEqual(cast(), { rolled: 10, paid: true }, "another hit of the same attack");
+  land(npc, 1);
+  assert.equal(npc.getHitpoints(), 400, "still on their way");
+  assert.deepEqual(cast(), { rolled: 0, paid: false }, "the next attack");
+  land(npc, 6);
+  assert.equal(npc.getHitpoints(), 380, "both land in full");
+  statusNothing(player, npc, "RANGED");
+  assert.equal(fight.judge.prayers, "rangedMagic");
+  hurts(player, npc, "MELEE");
+  assert.deepEqual(icons, [Common.data.judge.icons.rangedMagic, Common.data.judge.icons.meleeRanged]);
 });
 
 test("Amoxliatl's unstable ice breaks to melee alone", (t) => {

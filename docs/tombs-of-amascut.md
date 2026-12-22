@@ -607,8 +607,14 @@ full-inventory line, which no capture shows.
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
 - **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
   crossing hit (live 4 of 4).
-- **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or once the shots on their
-  way reach a threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
+- **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
+  XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
+  and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
+  stops exactly on the threshold (every one of 153 crossings in 19 recordings). Attacks made with the crossing shot
+  still in the air are rolled and paid the same way and land what is left (3280 pays for 17 and 6 at 5821 and 5822; 6
+  lands at 5823).
+- **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or on the tick he reaches a
+  threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
   none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
   shadows 2312, swing and line 2316; 1753 swing and line 1158, shadows 1159), never twice within 6 ticks (581 ticks 7615, 7621,
   7627). An immune shadow says so on the swing too (1753 tick 9213).

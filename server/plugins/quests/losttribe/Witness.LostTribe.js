@@ -11,12 +11,13 @@
 // The witness is published in lost_tribe_contact (varbit 537) as the quest starts: Hans 0, Bob 1, the Cook 2,
 // Father Aereck 3 (rsprox.com d00b6958 tick 174, 26131eda tick 5100, d205f0c7 tick 236, 30e858e7 tick 2645).
 //
-// The Cook is "The cook" to the Duke (d205f0c7 tick 349) and Father Aereck goes by his full name there and
-// with Sigmund (30e858e7 ticks 2892, 3079).
+// The Cook is "The cook" to the Duke (d205f0c7 tick 349) and "the cook's story" to Sigmund (d205f0c7 tick 512,
+// b6907149 tick 5103, 133c4634 tick 13913). Father Aereck goes by his full name with both (30e858e7 ticks 2892,
+// 3079).
 //
 // Ours: which of the four it is, picked evenly when the quest starts (the Wiki gives no odds; Father
-// Aereck is left out while the player is in the middle of The Restless Ghost, whose dialogue he keeps), and
-// Sigmund's "the cook's story".
+// Aereck is left out while the player is in the middle of The Restless Ghost, whose dialogue he keeps). A save
+// from before the witness was stored gets one at login: picked the same way while still asking around, Bob after.
 const WITNESS_ATTRIBUTE = "lost-tribe:witness";
 const WITNESS_VARIANT = "a-hole-in-the-wall-talking-to-the-npc-who-saw-the-goblin";
 const WITNESS_AGAIN_VARIANT = `${WITNESS_VARIANT}-talking-to-them-again`;
@@ -50,7 +51,7 @@ module.exports = function createWitness(api) {
     publish(player);
   }
 
-  /** Tells the client who saw the goblin; 0 (Hans) until someone is picked. */
+  /** Tells the client who saw the goblin; 0 before the quest starts, as live. */
   function publish(player) {
     const witness = WITNESSES[(Number(player.getAttribute(WITNESS_ATTRIBUTE)) || 0) - 1];
     player.getPacketSender().sendVarbit(VARBIT_CONTACT, witness?.contact ?? 0);

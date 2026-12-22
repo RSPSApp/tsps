@@ -28,8 +28,13 @@ Checked again on 2026-12-22 against ten rsprox.com recordings, by test and not i
 - **fixed** The client was always told that Hans saw the goblin (varbit 537 stayed 0), so Quest Helper sent
   every player to him.
 - **fixed** After Dragon Slayer I, Sigmund vouched for the player twice, by Elvarg and by the talisman.
-- **open** Sigmund's "... prove the cook's story" is ours. The witness's lines are recorded from all four residents, and
-  so are the Duke's "The cook says ..." and "Father Aereck says ...".
+- **fixed** A save from before the witness was stored has none. It gets one at login: any of the four while the
+  player is still asking around, Bob after that, as he was the only witness then. Both choices are ours.
+- **fixed** The witness's lines are recorded from all four residents. So are the Duke's "The cook says ..." and "Father
+  Aereck says ...", and Sigmund's "... enough to prove the cook's story"
+  ([d205f0c7 tick 512](https://rsprox.com/recordings/d205f0c7ca0b4d5e8720c879c796ca60/?from=508&to=516#t512),
+  [b6907149 tick 5103](https://rsprox.com/recordings/b69071497d394930bb77594b411691f3/?from=5100&to=5106#t5103),
+  [133c4634 tick 13913](https://rsprox.com/recordings/133c463467334df3b2e928fa1bb68e89/?from=13910&to=13916#t13913)).
 - **open** How the dismissed Sigmund leaves. With the Duke's west door open he walked out of it and up the hall in
   two recordings and stayed inside the room in a third; the time until he is gone was 12, 13, 15 and 29 ticks.
 - **fixed** The cellar hole moved the player 3 tiles from the wall's x with no animation, so from the tunnel side it
@@ -46,7 +51,7 @@ Checked again on 2026-12-22 against ten rsprox.com recordings, by test and not i
 All on normal worlds, revisions 242 and 243, from 17 November to 15 December 2026.
 
 - **Start:** "You've started a new quest" and 532's move to 1 come with Sigmund's "You should ask people around the
-  town about it", once the player's "So what do you need me to do?" is continued
+  town about it"
   ([30e858e7 tick 2645](https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=2638&to=2650#t2645),
   [d00b6958 tick 174](https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=166&to=180#t174)).
 - **Witness:** `lost_tribe_contact` (537) names the witness from that tick: Hans 0 (d00b6958), Bob 1
@@ -58,9 +63,6 @@ All on normal worlds, revisions 242 and 243, from 17 November to 15 December 202
   tick 364), otherwise the talisman
   ([30e858e7 tick 2912](https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=2888&to=2920#t2912)). 532
   moves to 3 when the Duke's permission is continued (ticks 386 and 2920).
-- **Book:** a teleport cast with the book open closes it, and "Hey... The symbol of the 'Dorgeshuun' tribe" comes on
-  landing ([30e858e7 tick 3207](https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=3200&to=3212#t3207),
-  [d00b6958 tick 722](https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=716&to=730#t722)).
 - **Hand-in:** the silverware goes with "I see I was ill-advised ...", and the treaty arrives with the Duke's last line,
   after the signing's box ([30e858e7 ticks 4005-4012](https://rsprox.com/recordings/30e858e738e7480295c2732a4b990e60/?from=4002&to=4017#t4005),
   [d00b6958 ticks 1490-1498](https://rsprox.com/recordings/d00b695809e34388a3728ff832b51a68/?from=1486&to=1504#t1490)).
@@ -75,13 +77,13 @@ All on normal worlds, revisions 242 and 243, from 17 November to 15 December 202
 From the user's capture 20261112T152024-5ab63b4 (revision 242, the whole quest). Ticks are the capture's.
 `lost_tribe_quest` (varbit 532) is the quest's progress; the plugin's saved stages map onto it.
 
-- **Start (38):** "So what do you need me to do?" moves 532 from 0 to 1.
+- **Start:** on Sigmund's "You should ask people around the town about it" ([above](#rsprox-com-recordings)).
 - **Witness (62-73):** Hans was the witness. His menu's "Do you know what happened in the cellar?" plays the witness
   lines (Transcript:The Lost Tribe revision 15398483, "Talking to the NPC who saw the goblin"). His last line,
   "Thank you, ...! If you can convince the Duke ...", moves 532 to 2 as it opens. The Cook, not the witness, keeps
   his own menu.
-- **Duke (110-121):** the option reads "Hans says he saw something in the cellar"; the Duke's last line, "Hmm, very
-  well. I give you permission ...", moves 532 to 3.
+- **Duke (110-121):** the option reads "Hans says he saw something in the cellar"; continuing the
+  Duke's last line, "Hmm, very well. I give you permission ...", moves 532 to 3 ([above](#rsprox-com-recordings)).
 - **Dig (173-181):** the pickaxe's wall swing (`human_mining_dragon_pickaxe_wall`, 6758). Three ticks later 532
   moves to 4 and an item box of the pickaxe says "You dig a narrow tunnel through the rocks."
 - **The hole (191-245):** Squeeze-through on either side (6898 at 3219,9618, 6899 at 3221,9618) sends "You squeeze

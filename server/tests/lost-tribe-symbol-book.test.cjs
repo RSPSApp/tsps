@@ -93,30 +93,3 @@ test('the goblin symbol book opens its own interface, turns through six spreads 
   assert.equal(quest.getStage(p), 8);
   sender.sendInterfaceRemoval();
 });
-
-test('closing the finished book by teleporting says the player\'s line on landing', async (t) => {
-  // rsprox.com 30e858e7 ticks 3203-3207 and d00b6958 ticks 719-722: a teleport cast over the open book, the line on arrival.
-  const { TeleportHandler } = require('../dist/game/model/teleportation/TeleportHandler');
-  const { TeleportType } = require('../dist/game/model/teleportation/TeleportType');
-  const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-  const p = new Player(new PlayerSession(channel)); p.setIndex(2744); p.setUsername('losttribetele');
-  p.setRegistered(true); p.setLocation(new core.Location(3208, 3496, 0)); p.needsPlacement = false;
-  const c = new ClientConnection(channel); c.player = p;
-  t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
-  QuestRuntime.getRegisteredQuests().find((entry) => entry.key === 'the_lost_tribe').setStage(p, 7);
-  p.getInventory().add(new core.Item(core.ItemIdentifiers.GOBLIN_SYMBOL_BOOK, 1), true);
-  const send = async (packet) => { await c.dispatch([packet]); c.processTurnPackets(); core.TaskManager.process(); };
-  await send({ type: 'inventory_action', widgetId: core.Inventory.INTERFACE_ID, slot: 0,
-    itemId: core.ItemIdentifiers.GOBLIN_SYMBOL_BOOK, option: 'Read', optionIndex: 1 });
-  for (let n = 0; n < 5; n++) await send({ type: 'widget_action', widgetId: uid(RIGHT), groupId: BOOK, childId: RIGHT, slot: -1, buttonNum: 1 });
-  const line = () => String(p.getDialogueManager().getCurrent()?.getText?.() ?? '');
-  TeleportHandler.teleport(p, new core.Location(2964, 3379, 0), TeleportType.NORMAL, false);
-  for (let tick = 0; tick < 12 && p.getLocation().getX() !== 2964; tick++) core.TaskManager.process();
-  assert.equal(p.getLocation().getX(), 2964, 'landed');
-  assert.match(line(), /Dorgeshuun/);
-  // Said once: the next teleport brings nothing back.
-  p.getDialogueManager().reset();
-  TeleportHandler.teleport(p, new core.Location(3222, 3218, 0), TeleportType.NORMAL, false);
-  for (let tick = 0; tick < 12 && p.getLocation().getX() !== 3222; tick++) core.TaskManager.process();
-  assert.equal(line(), '');
-});

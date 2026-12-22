@@ -291,8 +291,6 @@ module.exports = function registerLostTribeQuest(api) {
   const symbolBookSpread = new WeakMap();
   /** Readers who turned to the last spread this time, for the player's line as they close it. */
   const symbolBookFinished = new WeakSet();
-  /** Readers who teleported off with that line still to say. */
-  const symbolLineOnLanding = new WeakSet();
   /** Sigmund's chest each player has open, until their line after the robes is continued. */
   const openedChest = new WeakMap();
   /** The chest a player just searched, for the robes' step to open. */
@@ -1054,19 +1052,8 @@ module.exports = function registerLostTribeQuest(api) {
     symbolBookSpread.delete(player);
     if (!symbolBookFinished.has(player)) return;
     symbolBookFinished.delete(player);
-    saySymbolLine(player);
-    // Closed by casting a teleport, which wipes the chat: live says it on landing (rsprox.com 30e858e7
-    // ticks 3203-3207, d00b6958 ticks 719-722).
-    later(player, 1, () => { if (player.isTeleportingReturn()) symbolLineOnLanding.add(player); });
-  }
-
-  function saySymbolLine(player) {
     playVariant(player, NpcIdentifiers.RELDO, "investigation-a-history-of-the-goblin-race",
       (steps) => stepsFrom(steps, READ_PAGES_ACTION_ID, false) ?? []);
-  }
-
-  function landTeleport({ player }) {
-    if (symbolLineOnLanding.delete(player)) saySymbolLine(player);
   }
 
   /** The generals' greetings, after "That good idea. Watch." is continued (ticks 518-529). */
@@ -1318,6 +1305,7 @@ module.exports = function registerLostTribeQuest(api) {
   }
 
   function handleLogin({ player }) {
+    witnessOf(player); // a save from before the witness was stored gets one now, for the client to be told
     refreshSideVarbits(player);
     ensureBrooch(player);
     refreshQuestList(player);
@@ -1496,7 +1484,6 @@ module.exports = function registerLostTribeQuest(api) {
   api.onItemAction("Goblin symbol book", { Read: readSymbolBook });
   api.onInterfaceActionClick(turnSymbolBookPage);
   api.onCustomEvent("interface:closed", closeSymbolBook);
-  api.onCustomEvent("teleport:landed", landTeleport);
   api.onCustomEvent("player:emote", greetMistag);
   api.onCustomEvent("npc-dialogue:choice", answerWitnessQuestion);
   api.onCustomEvent("npc-dialogue:menu", nameWitnessInMenu);

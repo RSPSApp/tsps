@@ -4286,6 +4286,50 @@ test('Lost Tribe starts on Sigmund\'s reply, picks one of the four cellar witnes
   assert.equal(lostTribeContact(legacy), 1);
 });
 
+test('Lost Tribe: a save from before the witness was stored gets one at login, and the client is told that one', t => {
+  const { PlayerSave } = require('../dist/game/entity/impl/player/persistence/PlayerSave');
+  const { JsonPlayerPersistence } = require('../plugins/persistence/JsonPlayerPersistence.plugin');
+  const codec = new JsonPlayerPersistence();
+  // The save file of a player at `stage`, without the witness's key unless one is given; read back and logged in.
+  const relogin = (stage, { witness, restlessGhost = false } = {}) => {
+    const before = lostTribeFixture(t, stage), after = lostTribeFixture(t, 0);
+    if (restlessGhost) registeredQuest('the_restless_ghost').setStage(before.player, 1);
+    if (witness) before.player.setAttribute(LT_WITNESS, witness);
+    const file = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(before.player), codec.replacer.bind(codec)));
+    const saved = JSON.stringify(file).includes(LT_WITNESS);
+    if (!witness) {
+      (function strip(node) {
+        if (!node || typeof node !== 'object') return;
+        delete node[LT_WITNESS];
+        Object.values(node).forEach(strip);
+      })(file);
+      assert.ok(!JSON.stringify(file).includes(LT_WITNESS), 'the save lacks the key');
+    } else assert.ok(saved, 'the witness is saved');
+    codec.hydratePlayerSave(JSON.parse(JSON.stringify(file), codec.reviver.bind(codec))).applyToPlayer(after.player);
+    assert.equal(after.quest.getStage(after.player), stage);
+    after.varbits.length = 0;
+    PM.emitPlayerLogin({ player: after.player, username: after.player.getUsername(), isNewAccount: false });
+    return { stored: Number(after.player.getAttribute(LT_WITNESS)) || 0, contact: lostTribeContact(after) };
+  };
+  assert.deepEqual(relogin(0), { stored: 0, contact: 0 }, 'nobody before the quest starts');
+  const picked = new Set();
+  for (let n = 0; n < 60; n++) {
+    const { stored, contact } = relogin(1);
+    assert.equal(contact, LT_CONTACT[stored], `witness ${stored} is the one published`);
+    picked.add(stored);
+  }
+  assert.deepEqual([...picked].sort(), [1, 2, 3, 4], 'any of the four while still asking around');
+  for (let n = 0; n < 30; n++) {
+    const { stored, contact } = relogin(1, { restlessGhost: true });
+    assert.ok([1, 2, 3].includes(stored), 'not Father Aereck while The Restless Ghost is under way');
+    assert.equal(contact, LT_CONTACT[stored]);
+  }
+  for (let stage = 2; stage <= 12; stage++) assert.deepEqual(relogin(stage), { stored: 3, contact: 1 }, `Bob at stage ${stage}`);
+  for (const witness of [1, 2, 3, 4]) {
+    for (const stage of [1, 2, 12]) assert.deepEqual(relogin(stage, { witness }), { stored: witness, contact: LT_CONTACT[witness] }, 'a stored witness is kept');
+  }
+});
+
 test('Lost Tribe witness: Hans tells what he saw as live did, the others answer as themselves (ticks 62-121)', async t => {
   const f = lostTribeFixture(t, 1, [3207, 3232, 0]);
   f.player.setAttribute(LT_WITNESS, LT_HANS);

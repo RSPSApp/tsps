@@ -931,16 +931,19 @@ function teleportToEssenceMine(player, wizard) {
   const claim = { player, wizard, from: [at.getX(), at.getY(), at.getZ()], steps: {}, land: null };
   pluginApi.emitCustomEvent("runecrafting:essence-teleport", claim);
   travel(player, ESSENCE_TELEPORT_TICKS, RUNE_ESSENCE_MINE.clone(), claim.steps, undefined, () => {
-    if (wizardName === "Archmage Sedridor") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "have-sedridor-teleport-you-to-the-essence-mine" });
-    } else if (wizardName === "Wizard Cromperty") {
+    if (wizardName === "Wizard Cromperty") {
       pluginApi.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_ESSENCE_TELEPORT_TASK });
     } else if (wizardName === "Brimstail") {
       pluginApi.emitCustomEvent("runecrafting:brimstail-essence", { player });
-    } else if (wizardName === "Aubury") {
-      pluginApi.emitCustomEvent("diary:task", { player, diary: "varrock", task: VARROCK_ESSENCE_TELEPORT_TASK });
     }
   }, typeof claim.land === "function" ? claim.land : undefined);
+  // Live credits these two as the wizard casts, four ticks before the landing (rsprox 227/95 ticks 4449 and 4453,
+  // Sedridor; 227/70 ticks 855 and 859, Aubury). No recording shows Cromperty's, so his stays on the landing.
+  if (wizardName === "Archmage Sedridor") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "lumbridge", task: "have-sedridor-teleport-you-to-the-essence-mine" });
+  } else if (wizardName === "Aubury") {
+    pluginApi.emitCustomEvent("diary:task", { player, diary: "varrock", task: VARROCK_ESSENCE_TELEPORT_TASK });
+  }
   if (wizard) {
     wizard.forceChat?.(ESSENCE_TELEPORT_LINE);
     wizard.setPositionToFace?.(at);

@@ -29,7 +29,7 @@ const Diaries = require("../plugins/achievements/diaries/Data.AchievementDiaries
 const DiaryProgress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 
 const HOME = [3222, 3218];
-const LUMBRIDGE_BASEMENT = [3200, 9600];
+const LUMBRIDGE_BASEMENT = [3212, 9620];
 const HELMET_TASK = "light-your-mining-helmet-in-the-lumbridge-castle";
 let core;
 let next = 1000;

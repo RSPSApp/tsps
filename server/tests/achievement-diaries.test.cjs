@@ -766,15 +766,15 @@ test('diary tasks follow successful native gameplay actions', async t => {
     }
   });
 
-  await t.test('Sedridor parent morph credits the essence teleport once on tick four', () => {
+  await t.test('Sedridor parent morph credits the essence teleport once, as he casts it (rsprox 227/95)', () => {
     const player = actor(3104, 9571);
     player.setAttribute('quest.rune_mysteries.stage', 6); player.getPacketSender().sendConfig(63, 6);
     const npc = spawn(5034, 3103, 9571); // Cache's nameless Sedridor parent, resolved through varp 63.
     assert.equal(npc.getCurrentDefinition(player).getName(), 'Archmage Sedridor');
     assert.equal(PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getContentId(player), clickType: 3, handled: false }), true);
     PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getContentId(player), clickType: 3, handled: false });
+    assert.equal(completed(player, 'lumbridge', SEDRIDOR), true, 'four ticks before the landing');
     advance(3);
-    assert.equal(completed(player, 'lumbridge', SEDRIDOR), false);
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3104, 9571]);
     advance();
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
@@ -783,6 +783,18 @@ test('diary tasks follow successful native gameplay actions', async t => {
     advance(5);
     assert.equal(player.getPacketSender().getVarbit(6311), 1);
     assert.equal(credits.filter(event => event.player === player && event.task === SEDRIDOR).length, 1, 'repeated clicks during travel do not duplicate credit');
+  });
+
+  await t.test('Aubury credits Varrock Easy as he casts the teleport (rsprox 227/70)', () => {
+    const player = actor(3253, 3402);
+    player.setAttribute('quest.rune_mysteries.stage', 6);
+    const npc = spawn(core.NpcIdentifiers.AUBURY_3, 3253, 3401);
+    assert.equal(npc.getCurrentDefinition(player).getName(), 'Aubury');
+    PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getId(), clickType: 4, handled: false });
+    assert.equal(completed(player, 'varrock', 'have-aubury-teleport-you-to-the-essence-mine'), true);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3253, 3402]);
+    advance(4);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
   });
 
   await t.test('Cromperty right-click credits Ardougne Easy after landing once', () => {
@@ -848,7 +860,7 @@ test('diary tasks follow successful native gameplay actions', async t => {
   });
 
   for (const reason of ['quest incomplete', 'blocked', 'cancelled', 'death', 'logout', 'other wizard']) {
-    await t.test(`Sedridor task is not awarded when ${reason}`, sub => {
+    await t.test(`Sedridor task: ${['cancelled', 'death', 'logout'].includes(reason) ? 'kept through a' : 'not awarded for'} ${reason}`, sub => {
       const player = actor(3104, 9571);
       if (reason !== 'quest incomplete') {
         player.setAttribute('quest.rune_mysteries.stage', 6); player.getPacketSender().sendConfig(63, 6);
@@ -860,8 +872,10 @@ test('diary tasks follow successful native gameplay actions', async t => {
       if (reason === 'death') PluginManager.emitPlayerDeath({ player });
       if (reason === 'logout') player.setRegistered(false);
       advance(4);
-      assert.equal(completed(player, 'lumbridge', SEDRIDOR), false);
-      assert.equal(credits.some(event => event.player === player && event.task === SEDRIDOR), false);
+      // The credit is the cast's, so a teleport cut short after it keeps the task.
+      const cast = ['cancelled', 'death', 'logout'].includes(reason);
+      assert.equal(completed(player, 'lumbridge', SEDRIDOR), cast);
+      assert.equal(credits.some(event => event.player === player && event.task === SEDRIDOR), cast);
       assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], reason === 'other wizard' ? [2913, 4832] : [3104, 9571]);
     });
   }

@@ -194,19 +194,19 @@ Recorded differences (the Wiki's value is used):
 
 ## Combat Achievements
 
-Yama Adept and Veteran are kill counts, and finish by themselves ([combat-achievements.md](combat-achievements.md)). The other nine are judged in `CombatAchievements.Yama.js`, from the cache's descriptions and the Wiki's page of each task. The fight reports what happens as it happens; the record closes as he falls, and the tasks are given after the kill's success count and duration (captured, rsprox 3285).
+Yama Adept and Veteran are kill counts, and finish by themselves ([combat-achievements.md](combat-achievements.md)). The other nine are judged in `CombatAchievements.Yama.js`, from the cache's descriptions and the Wiki's page of each task. The fight reports what happens as it happens; the record closes as he falls, and the tasks are given after the kill's success count and duration, by their id (captured, rsprox 3285).
 
 | Task | What it takes | What loses it |
 | --- | --- | --- |
 | Yama Speed-Trialist, Speed-Chaser, Speed-Runner | The last four kills average under 3:38, 3:00 and 2:34. The four are saved with the player, so they can be trips or logins apart. | Nothing: an escape or a death is no kill and leaves the four as they are. |
-| Back so soon? | | An attack on the Judge in a style it prays against; a second instance of damage in one exile. The cavern's shake, a fire spell, a fireball and a poison splat are one each. |
+| Back so soon? | | An attack on the Judge in a style it prays against (not the later hits of the swing that turned its prayers, which deal nothing: a scythe's); a second instance of damage in one exile. The cavern's shake, a fire spell, a fireball and a poison splat are one each. |
 | Shadow dancer | | A shadow hit: a cast not prayed against, the spike, the stomp, a wave, a Shadow Crash. Standing more than a tile from a crash's centre as its shadows appear. |
-| Fire fighter | | A fire hit: a cast not prayed against, the rockfall, Meteor Strike, a streak, the Judge's fire spells and fireballs. A void flare killed by anything but a special attack; hurting one first is fine, and so is its explosion. |
+| Fire fighter | | A fire hit: a cast not prayed against, the rockfall, Meteor Strike, a streak, the Judge's fire spells and fireballs. A void flare killed by anything but a special attack; hurting one first is fine, and so is its explosion, or a hit on one that has just gone off. |
 | Contract Choreographer | The three above. | Any other hit that could have been kept off: his swing without Protect from Melee, a void flare's explosion. |
 | No toppings, no drinks, thanks | | From the Challenge until he falls: Hitpoints gained from anything but plain pizza (special attacks, spells and jewellery too), and any potion, a hunter's mix too. Hitpoints that come back by themselves and a Hitpoints level gained are fine. |
 | Contractually Unbound | A kill under one of the five sigil contracts or Familiar acquisition. | The five other acquisition contracts don't count. |
 
-Captured in rsprox 3285, eight kills with the hiscore times 3:55, 3:31, 2:47, 2:43, 2:52, 2:47, 2:37 and 2:34: Speed-Trialist came on the 4th and Speed-Chaser on the 5th, as the average of the last four gives, and Speed-Runner never. `yama_transition_damage_taken` (varbit 16549) goes to 1 with the first damage of an exile, whatever it is: poison in four of the recorded exiles, so poison counts.
+Captured in rsprox 3285, eight kills with the hiscore times 3:55, 3:31, 2:47, 2:43, 2:52, 2:47, 2:37 and 2:34: Speed-Trialist came on the 4th and Speed-Chaser on the 5th, as the average of the last four gives, and Speed-Runner never. `yama_transition_damage_taken` (varbit 16549) goes to 1 with the first damage of an exile: a poison splat in four of the recorded ones, so poison counts.
 
 Ours, where neither source says:
 
@@ -214,6 +214,8 @@ Ours, where neither source says:
 - What Contract Choreographer calls avoidable is only what the table names: poison, a glyph's burn and drain, the shake and the share of a prayed hit don't lose it.
 - The distance from a crash's centre is read on the tick its shadows appear.
 - An attack in a style the Judge prays against counts as its hit lands, not as it starts.
+- A flare is killed by a special attack when a hit of the special itself takes its last hitpoint. What comes after it doesn't count (the Saradomin sword's lightning, burning claws' burn), nor do the two specials that go off at a press without a swing (the rondache's Shield Slam, the lithic sceptre's Explosive Shatter).
+- Damage the challenger does to themselves (a divine potion, a locator orb) is no instance of damage in an exile.
 
 Not in, as there are no duo fights: one player's food or potion losing No toppings, no drinks, thanks for both. No message says that a task has been lost: no recording has one for Yama's.
 

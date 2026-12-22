@@ -103,6 +103,7 @@ function explode(fight, flare) {
   const rules = Common.rules(fight).flares;
   const { npc } = flare;
   if (!npc.isRegistered() || npc.getHitpoints() <= 0 || !fight.flares.includes(flare)) return;
+  flare.exploded = true;
   // The glyph of its element is read now, on the explosion tick: a soaked flare shows its 0 at once and heals Yama by
   // nothing, no splat either (captured: 5 of 5; the heal of a pair is the unsoaked one's alone). Otherwise the heal
   // comes now and the hit a tick later.

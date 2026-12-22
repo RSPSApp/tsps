@@ -314,14 +314,19 @@ function judgeHitModify({ npc, hit }) {
   const blocked = type === CombatType.RANGED
     || (type === CombatType.MELEE && prayers === "meleeRanged")
     || (type === CombatType.MAGIC && prayers === "rangedMagic");
+  const cycle = Common.core.World.getProcessCycle();
   if (blocked) {
-    CombatAchievements.wrongStyle(fight);
+    // The rest of a swing whose first hit turned the prayers (a scythe's) deals nothing (Wiki: "multi-hitting weapons
+    // will only hit once"), but its style was the right one.
+    const { turned } = fight.judge;
+    if (turned?.cycle !== cycle || turned.type !== type) CombatAchievements.wrongStyle(fight);
     for (const part of hit.getHits()) part.setDamage(0);
     hit.updateTotalDamage?.();
   }
   const next = type === CombatType.MAGIC ? "rangedMagic" : type === CombatType.MELEE ? "meleeRanged" : prayers;
   if (next !== prayers) {
     fight.judge.prayers = next;
+    fight.judge.turned = { cycle, type };
     npc.setHeadIcon(Common.data.judge.icons[next]);
   }
 }

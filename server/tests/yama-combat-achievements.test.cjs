@@ -370,7 +370,7 @@ class Pilot {
 
   /**
    * At the Judge's: `plan` "kill" (a spell), "ranged" (a shot, which it prays against, then the spell), "wait" (only keeps
-   * out of its fire), "surge" / "fireball" (into one, then the spell).
+   * out of its fire), "melee" (beside it, with the weapon in hand), "surge" / "fireball" (into one, then the spell).
    */
   judgeStep() {
     const { fight } = this;
@@ -383,11 +383,12 @@ class Pilot {
       else return;
     }
     // In front of the Judge: a tile a tick, out of the surges' way, but for one who waits for its fireball.
-    const row = [[1477, 10096], [1478, 10096], [1479, 10096], [1480, 10096], [1481, 10096]]
+    const [jx, jy] = Common.data.judge.tile;
+    const row = (this.plan === "melee" ? [[jx, jy - 1], [jx + 1, jy - 1], [jx + 2, jy - 1]] : [-1, 0, 1, 2, 3].map((dx) => [jx + dx, jy - 2]))
       .filter(([x, y]) => !surges.some((surge) => surge.x === x && (surge.y === y || surge.y === y + 1)));
     if (this.plan === "fireball" && this.lost >= BIG) this.plan = "kill";
     if (this.plan !== "fireball" || this.here[1] !== row[0][1]) this.go(row.find((tile) => distance(tile, this.here) > 0));
-    if (this.plan === "ranged") this.shoot(npc);
+    if (this.plan === "ranged" || this.plan === "melee") this.shoot(npc);
     else if (this.plan === "kill") this.cast(npc);
   }
 
@@ -406,6 +407,14 @@ class Pilot {
     if (combat.getTarget() === npc) return;
     combat.setCastSpell(null); // a spell the last target didn't live to see
     combat.attack(npc);
+  }
+
+  /** A hit of theirs that takes all `npc` has left, landing this coming tick. */
+  finish(npc) {
+    const hit = new core.PendingHit(this.player, npc, core.CombatFactory.MELEE_COMBAT, { delay: 0, rollAccuracy: false });
+    for (const part of hit.getHits()) part.setDamage(npc.getHitpoints());
+    hit.updateTotalDamage();
+    core.CombatFactory.addPendingHit(hit);
   }
 
   // ---------------------------------------------------------------- on to the kill
@@ -437,11 +446,8 @@ class Pilot {
   /** The challenger's own hit finishes Yama, `ticks` after the challenge (however long the fight took here), and the throne speaks. */
   kill({ ticks = null, falling = () => {} } = {}) {
     this.reach(3);
-    const { player, fight } = this;
-    const hit = new core.PendingHit(player, fight.yama, core.CombatFactory.MELEE_COMBAT, { delay: 0, rollAccuracy: false });
-    for (const part of hit.getHits()) part.setDamage(fight.yama.getHitpoints());
-    hit.updateTotalDamage();
-    core.CombatFactory.addPendingHit(hit);
+    const { fight } = this;
+    this.finish(fight.yama);
     if (ticks) fight.startTick = World.getProcessCycle() + 1 - ticks;
     this.step();
     assert.ok(fight.over, "Yama falls");
@@ -463,15 +469,16 @@ class Pilot {
 test("a flawless kill earns the five tasks of one kill, after its messages, and none of the others", (t) => {
   const client = login(t);
   const pilot = new Pilot(client, { hitpoints: 99 });
-  // Every hazard of each phase, both trips to the Judge, and the damage no play avoids: a glyph's burn, a prayed hit.
+  // A stretch of each phase with its hazards, both trips to the Judge, and damage no play avoids: a glyph's burn.
   pilot.until(() => pilot.fight.state === "fighting").play(60).reach(2).play(60).reach(3).play(60);
   assert.ok(client.player.getHitpoints() < 99, "hurt all the same");
   pilot.kill();
   assert.deepEqual(done(client.player), FLAWLESS);
   const said = client.lines.slice(client.lines.findIndex((line) => line.startsWith("Your Yama success count is")));
   assert.match(said[1], /^Fight duration: /);
-  assert.equal(said.filter((line) => line.startsWith("CA_ID:")).length, FLAWLESS.length);
-  assert.ok(said.slice(2, 2 + FLAWLESS.length).every((line) => line.startsWith("CA_ID:")), "right after them (rsprox 3285)");
+  const ids = said.map((line) => /^CA_ID:(\d+)/.exec(line)?.[1]);
+  assert.deepEqual(ids.filter(Boolean).map(Number), FLAWLESS.map((name) => Data.taskNamed(name).id).sort((a, b) => a - b));
+  assert.ok(ids.slice(2, 2 + FLAWLESS.length).every(Boolean), "right after them, by id (rsprox 3285)");
 });
 
 // ------------------------------------------------------------------ one mistake
@@ -597,6 +604,20 @@ test("a void flare left to explode on the challenger only loses Contract Choreog
   assert.deepEqual(done(client.player), without(PERFECT));
 });
 
+test("a void flare that has gone off already is no kill, whatever still hits it", (t) => {
+  const { client, pilot, flare } = withFlare(t);
+  pilot.target = null;
+  const [{ npc }] = pilot.fight.flares;
+  const hitpoints = npc.getHitpoints();
+  pilot.until(() => pilot.fight.flares.some((each) => each.exploded));
+  assert.equal(flare.getHitpoints(), hitpoints);
+  pilot.finish(flare);
+  pilot.step();
+  assert.equal(flare.getHitpoints(), 0);
+  pilot.kill();
+  assert.deepEqual(done(client.player), without(PERFECT));
+});
+
 // ------------------------------------------------------------------ the Judge
 
 /** The least the cavern's shake takes. */
@@ -616,6 +637,33 @@ test("the Judge attacked with a style it prays against loses Back so soon? and C
   assert.equal(npc.getHitpoints(), full, "prayed against");
   pilot.back().kill();
   assert.deepEqual(done(client.player), without(BACK, PERFECT));
+});
+
+test("a scythe's swing on the Judge: the first hit turns its prayers, and the other two are no wrong style", (t) => {
+  for (const [spell, lost] of [[true, []], [false, [BACK, PERFECT]]]) {
+    const client = login(t);
+    const pilot = new Pilot(client).exile();
+    const { npc } = pilot.fight.judge;
+    pilot.plan = "wait";
+    pilot.step();
+    // It prays against melee until a spell has hit it.
+    if (spell) {
+      pilot.player.getCombat().castSpellOn(npc, core.CombatSpells.INFERIOR_DEMONBANE);
+      pilot.until(() => pilot.fight.judge.prayers === "rangedMagic");
+      pilot.player.getCombat().reset();
+    }
+    pilot.wield("SCYTHE_OF_VITUR_UNCHARGED_");
+    const full = npc.getHitpoints();
+    pilot.plan = "melee";
+    let queued = 0;
+    pilot.until(() => (queued = npc.getCombat().getHitQueue().pendingHits.length) > 0);
+    assert.equal(queued, 3);
+    pilot.plan = "wait";
+    pilot.until(() => npc.getCombat().getHitQueue().pendingHits.length === 0);
+    assert.equal(npc.getHitpoints() < full, spell);
+    pilot.back().kill();
+    assert.deepEqual(done(client.player), without(...lost), `after a spell: ${spell}`);
+  }
 });
 
 for (const plan of ["surge", "fireball"]) {
@@ -652,25 +700,24 @@ test("the cavern's shake, which no play avoids: once in each exile loses nothing
 });
 
 test("a poison splat is an instance of damage of the exile: alone it loses nothing, with a shake Back so soon?", (t) => {
-  for (const [instances, lost] of [[1, []], [2, [BACK, PERFECT]]]) {
+  for (const [shaken, lost] of [[false, []], [true, [BACK, PERFECT]]]) {
     const client = login(t);
-    const pilot = new Pilot(client, { immune: false }).exile();
+    const pilot = new Pilot(client, { immune: false });
+    // Poisoned a splat's wait (30 ticks) before the Judge's first casts, ahead of the shake on its fifth.
+    pilot.until(() => pilot.fight.state === "fighting");
     core.CombatFactory.poisonEntity(client.player, 100);
+    pilot.play(10).exile();
     pilot.plan = "wait";
     const queue = client.player.getCombat().getHitQueue();
-    const splats = queue.getPoisonSplatCount();
-    let felt = 0;
-    pilot.until(() => {
-      felt += pilot.lost >= SHAKE ? 1 : 0;
-      return felt >= instances && queue.getPoisonSplatCount() > splats;
-    });
-    // One tick for the count to be read: the splat comes after the fight's own turn.
-    if (instances === 1 && felt > 1) continue;
+    assert.equal(queue.getPoisonSplatCount(), 0);
+    pilot.until(() => queue.getPoisonSplatCount() > 0);
+    assert.equal(hurtInExile(client.player), 0, "the splat comes after the fight's own turn");
     pilot.step();
     assert.equal(hurtInExile(client.player), 1);
     client.player.setPoisonDamage(0);
+    if (shaken) pilot.until(() => pilot.lost >= SHAKE);
     pilot.back().kill();
-    assert.deepEqual(done(client.player), without(...lost), `${instances} instances`);
+    assert.deepEqual(done(client.player), without(...lost), `shaken: ${shaken}`);
   }
 });
 
@@ -713,7 +760,7 @@ test("a Hitpoints level gained in the fight heals nobody", (t) => {
   assert.ok(done(player).includes(PIZZA));
 });
 
-for (const [what, item] of [["a shark", "SHARK"], ["pizza with a topping", "ANCHOVY_PIZZA"], ["a potion", "PRAYER_POTION_4_"]]) {
+for (const [what, item] of [["a shark", "SHARK"], ["pizza with a topping", "ANCHOVY_PIZZA"], ["a potion", "PRAYER_POTION_4_"], ["a hunter's mix", "RUBY_HARVEST_MIX_2_"]]) {
   test(`${what} in the fight only loses No toppings, no drinks, thanks; before it or after Yama has fallen, nothing`, (t) => {
     const client = login(t);
     const { player } = client;

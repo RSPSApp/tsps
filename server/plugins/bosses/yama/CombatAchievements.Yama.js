@@ -43,7 +43,8 @@ function newRecord() {
     /** While they are with the Judge: { hits, poison }, its instances of damage and the poison splats counted so far. */
     exile: null,
     fed: false,
-    eatingPizza: false,
+    /** While they eat: whether it is plain pizza. */
+    eating: null,
     /** Hitpoints just gained that nothing has explained yet: { amount, regen }. */
     gained: null,
   };
@@ -117,8 +118,10 @@ function flareFight(npc) {
   return fight?.record && !fight.over ? fight : null;
 }
 
+/** One that has already gone off, and lies there a tick or two more, counts for nothing. */
 function onFlareFall({ npc }) {
-  flareFight(npc)?.record.fallen.add(npc);
+  const fight = flareFight(npc);
+  if (fight?.flares.some((flare) => flare.npc === npc && !flare.exploded)) fight.record.fallen.add(npc);
 }
 
 function onSpecial({ player }) {
@@ -150,19 +153,23 @@ function onDose({ player, beverage }) {
 
 function onEating({ player, itemId }) {
   const record = recordOf(player);
-  if (record) record.eatingPizza = PLAIN_PIZZA.test(Common.core.ItemDefinition.forId(itemId)?.getName?.() ?? "");
+  if (record) record.eating = { pizza: PLAIN_PIZZA.test(Common.core.ItemDefinition.forId(itemId)?.getName?.() ?? "") };
 }
 
 function onEaten({ player }) {
   const record = recordOf(player);
-  if (record) record.eatingPizza = false;
+  if (record) record.eating = null;
 }
 
 /** Every way of gaining Hitpoints ends in the level going up: food, special attacks, spells, prayers, jewellery. */
 function onLevelChanged({ player, skill, previous, current }) {
   if (skill !== Common.core.Skill.HITPOINTS || current <= previous) return;
   const record = recordOf(player);
-  if (!record || record.eatingPizza) return;
+  if (!record) return;
+  if (record.eating) {
+    record.fed ||= !record.eating.pizza;
+    return;
+  }
   settleGain(record);
   record.gained = { amount: current - previous, regen: null };
 }
@@ -202,7 +209,7 @@ function averageUnder(recent, seconds) {
   return total * SECONDS_PER_MINUTE < seconds * recent.length * TICKS_PER_MINUTE;
 }
 
-/** The tasks this kill finishes, given to the challenger. `ticks`: how long it took. */
+/** The tasks this kill finishes, given to the challenger by their id, as live does. `ticks`: how long it took. */
 function award(fight, ticks) {
   const { player, record, contract } = fight;
   const recent = [...recentTicks(player), ticks].slice(-RECENT_KILLS);
@@ -210,16 +217,16 @@ function award(fight, ticks) {
   const shadow = !record.hitBy.has("shadow") && !record.strayed;
   const fire = !record.hitBy.has("fire") && !record.flareKilled;
   const judge = !record.judgeFailed;
-  const finished = {
-    "Back so soon?": judge,
-    "Shadow dancer": shadow,
-    "Fire fighter": fire,
-    "No toppings, no drinks, thanks": !record.fed,
-    "Contract Choreographer": shadow && fire && judge && record.hitBy.size === 0,
-    "Contractually Unbound": Boolean(contract) && Common.data.contracts.list[contract.key].kind !== ACQUISITION,
-  };
-  for (const [task, seconds] of SPEED_TASKS) finished[task] = recent.length === RECENT_KILLS && averageUnder(recent, seconds);
-  for (const [task, done] of Object.entries(finished)) {
+  const finished = [
+    ...SPEED_TASKS.map(([task, seconds]) => [task, recent.length === RECENT_KILLS && averageUnder(recent, seconds)]),
+    ["No toppings, no drinks, thanks", !record.fed],
+    ["Shadow dancer", shadow],
+    ["Fire fighter", fire],
+    ["Back so soon?", judge],
+    ["Contract Choreographer", shadow && fire && judge && record.hitBy.size === 0],
+    ["Contractually Unbound", Boolean(contract) && Common.data.contracts.list[contract.key].kind !== ACQUISITION],
+  ];
+  for (const [task, done] of finished) {
     if (done) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
   }
 }

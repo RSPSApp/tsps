@@ -38,7 +38,7 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Undead thralls | Sit Back and Relax (the total is saved with the player) |
 | The Nightmare | counts, Sleep Tight, the Solo and 5-Scale speed tasks (the team she woke to), Perfect Nightmare, A Long Trip, Terrible Parent, Explosion! |
 | Phosani's Nightmare | counts, both speed tasks, Perfect Phosani's Nightmare, Crush Hour, Dreamland Express, I Would Simply React, Can't Wake Up (five kills in one dream) |
-| Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake! |
+| Zulrah | count, speed (off a slayer task), Perfect Zulrah, Snake. Snake!? Snaaaaaake!, Snake Rebound |
 | Vorkath | speed (timed from her waking), Faithless Encounter, The Walk, Dodging the Dragon and Extended Encounter (kills in a row without leaving her area; her specials' damage) |
 | Yama | count, the three speed tasks (the last four kills' average, saved), Back so soon?, Shadow dancer, Fire fighter, Contract Choreographer, No toppings, no drinks, thanks and Contractually Unbound. See [yama.md](yama.md#combat-achievements) |
 | Araxxor | count, the three speed tasks (N kills in 10:00 in one stay), Perfect Araxxor (I and II), Relaxxor, Let it seep in, Araxyte Betrayal, Arachnid Lover, Swimming in Venom |

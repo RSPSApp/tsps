@@ -494,7 +494,7 @@ class ZulrahFight {
     this.whip(player);
   }
 
-  /** Thrown back from Zulrah, stunned, and hit for 20-30 with venom. */
+  /** Thrown back from Zulrah, stunned, and hit for 20-30 with venom. It sets off Vengeance (Wiki: Snake Rebound). */
   whip(player) {
     const { Animation, CombatFactory, ForceMovement, ForceMovementTask, HitDamage, HitMask, Location, TaskManager } = Shared.core();
     const destination = this.knockbackTile(player);
@@ -507,8 +507,11 @@ class ZulrahFight {
     player.performAnimation(new Animation(ANIM.KNOCKBACK));
     player.setMobileInteraction?.(this.zulrah);
     CombatFactory.stun(player, TAIL.stunSeconds, true);
-    const damage = Math.min(Shared.randomInt(this.random, ...TAIL.damage), player.getHitpoints());
+    const roll = Shared.randomInt(this.random, ...TAIL.damage);
+    const damage = Math.min(roll, player.getHitpoints());
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    // Not cut to the player's hitpoints (Wiki, Vengeance: changed on 19 September 2013).
+    if (player.hasVengeanceReturn?.()) CombatFactory.handleVengeance(player, this.zulrah, roll);
     CombatAchievements.avoidableDamage(this, damage);
     CombatFactory.poisonEntity(player, 6, 2);
   }

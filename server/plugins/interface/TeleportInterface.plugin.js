@@ -154,6 +154,10 @@ function go(player, entry, tile) {
       return;
     }
   }
+  // Passed: until the teleport lands (or is stopped) the player counts as being there.
+  if (entry.admission === "entrana:check-items") {
+    pluginApi.emitCustomEvent("entrana:bound", { player, stillGoing: () => player.isTeleportingReturn() });
+  }
   // A destination's own plugin can prepare the arrival (Count Draynor's crypt instance).
   if (entry.arrival) pluginApi.emitCustomEvent(entry.arrival, { player });
   rememberTeleport(player, entry);

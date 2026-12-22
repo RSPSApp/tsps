@@ -125,6 +125,28 @@ test("each nail is hammered a tick apart, with the sound on every second nail an
   }
 });
 
+// rsprox 268 (ticks 2487-2490, shelves), 265 (ticks 733-735, a cat basket) and 2851 (ticks 1547-1555, a shuttered window).
+test("the nails before the last play the hammering animation, the last one the piece's own", (t) => {
+  const hammering = seq("human_poh_build");
+  for (const key of ["WOODEN_SHELVES_1", "CAT_BASKET", "SHUTTERED_WINDOWS"]) {
+    const f = builder(t);
+    const piece = Data.BUILDABLE_BY_KEY.get(key);
+    const nails = House.nailsOf(piece);
+    f.p.getInventory().add(new core.Item(core.ItemIdentifiers.IRON_NAILS, nails), false);
+    House.hammerNails(f.p, piece, { building: () => true, rest: () => new Map(), complete() {} });
+    const played = ticks(f, nails + 1).flat().filter(([kind]) => kind === "anim").map(([, id]) => id);
+    assert.notEqual(piece.buildAnimationId, hammering, key);
+    assert.deepEqual(played, [...Array(nails - 1).fill(hammering), piece.buildAnimationId], key);
+  }
+});
+
+// rsprox 2856 (ticks 3773, 4220), 2876 (323, 1012), 3271 (46) and 2881 (296, 5082).
+test("the recorded garden fences and the oak dungeon door are built with the wall animation", () => {
+  for (const key of ["BOUNDARY_STONES", "WOODEN_FENCE", "MARBLE_WALL", "REDWOOD_FENCE", "OAK_DOOR"]) {
+    assert.equal(Data.BUILDABLE_BY_KEY.get(key).buildAnimationId, seq("human_poh_build_wall"), key);
+  }
+});
+
 // The player stays in the bench's house (houseFor) for the whole test; the materials are all carried. The bench's
 // oak stool is on the tile south of it, and the player stands east of the stool.
 const BENCH_AT = { x: 3000, y: 3000, z: 0 };

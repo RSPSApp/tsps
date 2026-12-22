@@ -1564,8 +1564,9 @@ function buildFurniture(player, house, target, buildable) {
   if (houseFor(player) !== house || !isBuildingMode(player)) return;
   const materials = getBuildMaterials(player, house, target, buildable);
   if (!(materials instanceof Map)) return Menu.refuse(player, materials);
-  if (!GardenPlants.animate(player, buildable)) hammer(player, buildable.buildAnimationId, buildable.buildSound !== false);
-  if (nailsOf(buildable) === 0 || isCreative(player)) return completeFurniture(player, house, target, buildable, materials);
+  const nailed = nailsOf(buildable) > 0 && !isCreative(player);
+  if (!GardenPlants.animate(player, buildable)) hammer(player, nailed ? BUILD_ANIMATION : buildable.buildAnimationId, buildable.buildSound !== false);
+  if (!nailed) return completeFurniture(player, house, target, buildable, materials);
   hammerNails(player, buildable, {
     building: () => houseFor(player) === house && isBuildingMode(player),
     rest: (withoutNails) => getBuildMaterials(player, house, target, withoutNails),
@@ -1579,13 +1580,14 @@ function nailsOf(buildable) {
 
 /**
  * Hammers a piece's nails in, one a tick from the tick after the pick: "You use a nail." (spam), the
- * best nails first (Wiki: Nails), the build animation each time and the hammer sound on every
- * second nail and on the last. A workbench's last nail (`lastNail: false`) is silent and has no
- * animation of its own: the workbench takes over from it. Once the last nail is in, `rest` checks
- * the other materials again and `complete` uses them. Nails also bend in live OSRS, at a rate neither
- * the captures nor the Wiki give, so they don't here.
+ * best nails first (Wiki: Nails), human_poh_build each time and the hammer sound on every second
+ * nail and on the last. The last nail plays the piece's own build animation (rsprox: torn curtains
+ * 258, wooden shelves 268, cat basket 265, shuttered window 2851). A workbench's last nail
+ * (`lastNail: false`) is silent and has no animation of its own: the workbench takes over from it.
+ * Once the last nail is in, `rest` checks the other materials again and `complete` uses them. Nails
+ * also bend in live OSRS, at a rate neither the captures nor the Wiki give, so they don't here.
  */
-function hammerNails(player, buildable, { building, rest, complete, lastNail = true }) {
+function hammerNails(player, buildable, { building, rest, complete, lastNail = true, nailAnimation = BUILD_ANIMATION }) {
   const nails = nailsOf(buildable);
   let used = 0;
   TaskManager.submit(new (class extends Task {
@@ -1602,7 +1604,8 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
       used++;
       const last = used >= nails;
       if (!last || lastNail) {
-        if (buildable.buildAnimationId >= 0) player.performAnimation(new Animation(buildable.buildAnimationId));
+        const animation = last ? buildable.buildAnimationId : nailAnimation;
+        if (animation >= 0) player.performAnimation(new Animation(animation));
         if (used % 2 === 0 || last) player.getPacketSender().sendSound(BUILD_SOUND, 0, 0);
       }
       if (!last) return;

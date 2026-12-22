@@ -190,7 +190,26 @@ test("the rug and curtain menus list the League rows, greyed until the materials
   giveMaterials(f.inventory, "LEAGUE_CURTAINS");
   const withCurtains = openMenu(t, f, PARLOUR, "CURTAINS");
   assert.equal(leagueRow(withCurtains, 5538)[5], 1, "the curtains and materials make the row buildable");
-  assert.equal(Data.BUILDABLE_BY_KEY.get("LEAGUE_CURTAINS").buildAnimationId, C.getSeqId("human_poh_build_wall"));
+});
+
+// rsprox 258 (rev 229): torn curtains ticks 220-223 and 1785-1788, the others at 1272, 1365 and 1547;
+// 260 (ticks 293-296, 802) and 2610 (ticks 6357-6360) agree.
+test("each pair of curtains goes up with the wall animation, torn ones on their last nail", (t) => {
+  const hammer = C.getSeqId("human_poh_build");
+  const wall = C.getSeqId("human_poh_build_wall");
+  for (const [key, menuRowId, expected] of [["TORN_CURTAINS", 5535, [hammer, hammer, hammer, wall]], ["CURTAINS", 5536, [wall]],
+    ["OPULENT_CURTAINS", 5537, [wall]], ["LEAGUE_CURTAINS", 5538, [wall]]]) {
+    const f = owner(t, { rooms: { "4,6": { roomKey: "PARLOUR", rotation: 0, furniture: {} } } });
+    giveMaterials(f.inventory, key);
+    f.inventory.add(new core.Item(core.ItemIdentifiers.IRON_NAILS, 3), false);
+    const menu = openMenu(t, f, PARLOUR, "CURTAINS");
+    const played = [];
+    t.mock.method(f.player, "performAnimation", (animation) => played.push(animation.getId()));
+    pick(f.player, menu.rows, menuRowId);
+    assert.ok(roomFurniture(f.house, PARLOUR, "CURTAINS").every((piece) => piece.buildableKey === key), key);
+    assert.notEqual(roomFurniture(f.house, PARLOUR, "CURTAINS").length, 0, key);
+    assert.deepEqual(played, expected, key);
+  }
 });
 
 test("building a League rug fills that room only, and Remove returns the rug", (t) => {

@@ -257,6 +257,8 @@ function removeImbueOnDeath(event, itemOnGroundManager) {
   const coins = new Item(COINS, IMBUE_COST);
   const killer = event.killer;
   if (killer && killer !== event.player && killer.isPlayer?.() === true && killer.getInventory) {
+    // A killer who had left the world before the death began is paid nothing.
+    if (PlayerDeathTask.killerLeftBefore(event.player, killer)) return;
     if (PlayerDeathTask.lootOwner(event.player, killer) === killer) PlayerDeathTask.giveKiller(killer, coins);
     else itemOnGroundManager.registerLocation(event.player, coins, event.location);
     return;

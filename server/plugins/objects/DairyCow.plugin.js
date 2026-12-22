@@ -205,7 +205,9 @@ function stealCowbell(event) {
     constructor() { super(2, player); }
     execute() {
       if (player.isRegistered()) {
-        if (Math.random() < stealChance(level)) {
+        const rolled = { player, success: Math.random() < stealChance(level) };
+        pluginApi.emitCustomEvent("thieving:roll", rolled);
+        if (rolled.success) {
           player.getInventory().adds(ItemIdentifiers.COWBELLS, 1);
           player.getSkillManager().addExperiences(Skill.THIEVING, STEAL_XP);
           player.sendMessage("You steal a cowbell.");

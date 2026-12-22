@@ -322,22 +322,126 @@ module.exports = function registerFishingContestQuest(api) {
   // Normal world 309, rev 243, 8fc558e67cb544009dd0cb5b1fbbb1ec t2761–2787.
   // Talk-to has a shorter coin box than Pay and charges only after "Marvelous!".
   const TALK_FEE = "fishing-contest:talk-fee";
-  const STRANGER_CHATHEAD = 6185;
+  const STRANGER_ID = 6185;
   const SPOT_CHANGE_TICKS = 9;
   const WILLOW_BOX = "fishing-contest:willow";
   const STASH_GARLIC = "fishing-contest:stash-garlic";
+
+  // Use an owner-only actor for the contest. Moving the map spawn would make
+  // everyone else's Stranger walk too, including people still at the gate.
+  const strangers = new WeakMap();
+  const lastSteps = new WeakMap();
+  const returning = new WeakSet();
+  const strangerStart = new Location(2631, 3435, 0);
+  function observeSharedStranger(viewer) {
+    return !strangers.get(viewer)?.isRegistered();
+  }
+
+  function configureStranger({ npc }) {
+    if (npc.getId() === STRANGER_ID && !npc.getOwner() && npc.getSpawnPosition().equals(new Location(2637, 3440, 0))) {
+      // 680ffe9f t3230–3280. Keep the public and personal starts aligned.
+      npc.setScriptedMovement(true);
+      npc.setSpawnPosition(strangerStart);
+      npc.moveTo(strangerStart.clone());
+      npc.setObserverFilter(observeSharedStranger);
+    }
+  }
+
+  function removeStranger({ player }) {
+    const npc = strangers.get(player);
+    if (!npc) return;
+    lastSteps.get(npc)?.stop();
+    lastSteps.delete(npc);
+    strangers.delete(player);
+    api.removeNpc(npc);
+  }
+
+  function watchStranger(player, npc) {
+    TaskManager.submit(new CountdownTask(player, 5, () => {
+      if (strangers.get(player) !== npc) return;
+      if (!npc.isRegistered() || !player.isRegistered() || !inHemenster(player.getLocation()) ||
+          player.getPrivateArea() || player.getHitpoints() <= 0 || quest.getStage(player) >= STAGE_WON) {
+        removeStranger({ player });
+        return;
+      }
+      watchStranger(player, npc);
+    }));
+  }
+
+  function sceneStranger(player) {
+    if (!inHemenster(player.getLocation()) || player.getPrivateArea()) return;
+    const current = strangers.get(player);
+    if (current?.isRegistered()) return current;
+    if (current) removeStranger({ player });
+    const npc = api.spawnNpc({ id: STRANGER_ID, x: strangerStart.getX(), y: strangerStart.getY(), z: 0, owner: player, ownerOnly: true, wanderRadius: 0 });
+    if (!npc) return;
+    npc.setScriptedMovement(true);
+    npc.setFlag(api.core.NPC.WALK_THROUGH_ENTITIES_FLAG);
+    npc.setFlag(api.core.NPC.IGNORES_CONVERSATION_FLAG);
+    strangers.set(player, npc);
+    watchStranger(player, npc);
+    return npc;
+  }
+
+  function walkStranger(player, npc, turns, startNow = true) {
+    if (!npc || strangers.get(player) !== npc || !npc.isRegistered()) return;
+    lastSteps.get(npc)?.stop();
+    lastSteps.delete(npc);
+    const queue = npc.getMovementQueue();
+    queue.reset();
+    for (const [x, y] of turns) queue.addCheckpoint(new Location(x, y, 0));
+    // Continue is handled after the NPC turn. The first step is on that
+    // same tick, but a fast Continue must never give the NPC two steps.
+    if (startNow && !queue.steppedThisWorldCycle()) queue.process();
+  }
+
+  // The two garlic-first captures hold one tick on the penultimate tile
+  // (680ffe9f t3290, 3c2b27ed t5105). The return takes a different route.
+  function approachPipes(player, npc, garlic) {
+    // A Pay retry can find him already walking or waiting at the pipes.
+    if (!npc || returning.has(npc) || !npc.getLocation().equals(strangerStart)) return;
+    walkStranger(player, npc, [[2632, 3435], [2636, 3439], [2637, 3439], [2638, 3440], [2638, garlic ? 3443 : 3444]], garlic);
+    if (!garlic) return;
+    const last = new CountdownTask(player, 11, () => {
+      lastSteps.delete(npc);
+      if (strangers.get(player) === npc && npc.isRegistered()) {
+        npc.getMovementQueue().addCheckpoint(new Location(2638, 3444, 0));
+      }
+    });
+    lastSteps.set(npc, last);
+    TaskManager.submit(last);
+  }
+
   // Rev 243 680ffe9f t3280–3289 and t3293–3302. Garlic after payment
   // joins at the Stranger's line (8fc558e6 t2812–2826). Keep the ordinary
   // willow confirmation separate from the two pauses on the garlic route.
   function timePipeAssignment(event) {
     const { player, npcId, step } = event;
-    if (npcId !== BONZO_NPC_ID || !step?.spotChange || !garlicPlaced(player)) return;
+    if (npcId !== BONZO_NPC_ID || !step?.spotChange) return;
     const stage = quest.getStage(player);
     if (stage !== STAGE_COMPETING && stage !== STAGE_GARLIC) return;
+    if (!garlicPlaced(player)) {
+      // 8fc558e6 t2777–2787. First step next tick, then nine ticks to the box.
+      if (step.spotChange === "instructions" && event.playing?.variant === "the-contest-speaking-to-bonzo") {
+        const npc = sceneStranger(player);
+        event.after = () => approachPipes(player, npc, false);
+        event.pauseTicks = 1 + SPOT_CHANGE_TICKS;
+      }
+      return;
+    }
     if (step.spotChange === "stranger") {
-      event.speakerId = STRANGER_CHATHEAD;
+      const npc = strangers.get(player);
+      event.after = () => {
+        // An interrupted return keeps walking. Pay can replay the lines only.
+        if (!npc || returning.has(npc)) return;
+        returning.add(npc);
+        walkStranger(player, npc, [[2638, 3440], [2633, 3435], [2631, 3435]]);
+      };
+      event.speakerId = STRANGER_ID;
       event.pauseTicks = SPOT_CHANGE_TICKS;
     } else if (step.spotChange === "instructions") {
+      const npc = sceneStranger(player);
+      event.after = () => approachPipes(player, npc, true);
       event.pauseTicks = SPOT_CHANGE_TICKS;
     } else if (step.spotChange === "pipes" && stage === STAGE_COMPETING) {
       quest.setStage(player, STAGE_GARLIC);
@@ -1146,6 +1250,9 @@ module.exports = function registerFishingContestQuest(api) {
     onReward: grantReward,
   });
 
+  api.onCustomEvent("npc:added", configureStranger);
+  api.onPlayerLogout(removeStranger);
+  api.onPlayerDisconnect(removeStranger);
   api.onPlayerLogout(cancelCast);
   api.onPlayerLogout(interruptFinish);
   api.onCustomEvent("player:world-input", interruptFinish);

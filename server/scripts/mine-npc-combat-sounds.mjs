@@ -122,6 +122,12 @@ const SOUNDS_LIKE = new Map([
  * the kind is missing, and the server does not already play the sound for that NPC.
  */
 const RECORDED_SOUNDS = new Map([
+    // Melzar's Maze lesser demon, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4.
+    // Sequence 64 with private 3746 every four ticks at 19373–19413, then 67 with 3747 at 19416.
+    [3982, { attack: [[3746, 0]], death: [[3747, 0]] }],
+    // Mithril dragon 2919: sequence 92 and synth 409 together on normal worlds (rev 243).
+    // rsprox.com a916d5c954c6446296b251aa6bdfc54e@6185, 9d2729d2b4e6440a9ecc7e8781d5c267@6761.
+    [2919, { death: [[409, 0]] }],
     // Blue dragon 267: normal rev-243 sequence 92 and synth 409 on the same tick
     // (rsprox.com db1de8c79abf40dcbc4a6e81251646b3@2208, 7540d1398ade4e04aee69237b00be6fd@3720).
     [267, { death: [[409, 0]] }],
@@ -255,6 +261,8 @@ const known = knownSounds();
  * a plugin that starts playing one of the table's sounds cannot quietly make the table unreproducible.
  */
 const SCOPED_SOUNDS = new Map([
+    // The quest Elvarg plays her own area sounds. Other dragons keep their private death sound.
+    [409, [816, 8033]],
     [4020, [13671]], // the Araxxor Mirrorback's hit (bosses/araxxor); Nylocas and other araxytes keep it
     // Vorkath's ranged shot landing (bosses/vorkath), then the Inferno's four, whose plugin sends the
     // rock, magic and arrow sounds itself, the arrow 50 cycles late (plugins/minigames/inferno).
@@ -291,7 +299,11 @@ const SCOPED_SOUNDS = new Map([
     // Ba-Ba's boulder wave and rockfall, area sounds of her room's script (the Wardens' Ba-Ba keeps 6014).
     [428, []], [1471, []], [6435, []], [5960, []], [6014, []],
 ]);
-const isKnown = (sound, npc) => known.has(sound) && (SCOPED_SOUNDS.get(sound)?.includes(npc) ?? true);
+const isKnown = (sound, npc, kind) => {
+    // 2548 is also a player weapon/web slash. Only the recorded key skeleton gets an exception.
+    if (sound === 2548 && npc === 3972 && kind === "attack") return false;
+    return known.has(sound) && (SCOPED_SOUNDS.get(sound)?.includes(npc) ?? true);
+};
 // `--check-table`: read no captures; list every entry of the committed table that this scan would leave out
 // on the next run (exit 1 if any), so the table stays what a rerun on the same captures writes.
 if (process.argv.includes("--check-table")) {
@@ -299,7 +311,7 @@ if (process.argv.includes("--check-table")) {
     const dropped = [];
     for (const [npc, kinds] of Object.entries(table)) {
         for (const [kind, list] of Object.entries(kinds)) {
-            for (const [sound] of list) if (isKnown(sound, Number(npc))) dropped.push(`${npc} ${kind} ${sound}`);
+            for (const [sound] of list) if (isKnown(sound, Number(npc), kind)) dropped.push(`${npc} ${kind} ${sound}`);
         }
     }
     if (dropped.length) {
@@ -543,6 +555,19 @@ for (const [sound, list] of candidates) {
     }
 }
 for (const npc of Object.values(npcs)) for (const list of Object.values(npc)) list.sort((a, b) => a[0] - b[0]);
+// Short key-carrier fights in Melzar's Maze, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4.
+// Require each event and its own synth together. The skeleton slashes (2548) at 19202–19230
+// every four ticks, one tick before the player's stab (2549). Death 19233. Ghost 19164–19169.
+for (const [id, cues] of [
+    [3972, { hit: 779, attack: 2548, death: 777 }],
+    [3975, { hit: 3757, attack: 3755, death: 3756 }],
+    [3980, { hit: 3765, attack: 3763, death: 3764 }], // Zombie hits 19293/19297/19301, attack 19295, death 19302.
+]) {
+    for (const [kind, sound] of Object.entries(cues)) {
+        if (npcs[id]?.[kind] || isKnown(sound, id, kind) || !co.has(`${sound}|${kind}:${id}`)) continue;
+        (npcs[id] ??= {})[kind] = [[sound, 0]];
+    }
+}
 for (const [id, kinds] of RECORDED_SOUNDS) {
     const npc = npcs[id];
     if (!npc) continue;

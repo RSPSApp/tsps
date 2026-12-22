@@ -780,16 +780,29 @@ function awardPetRequest(request) {
  * `pets:summon` { player, itemId, following }: content that hands a pet over in person (Gertrude's first
  * kitten) drops it as the player's follower, with no award, insurance or "followed" lines. With a
  * follower already out it goes into the inventory (or under the player when that is full), as a
- * reward drop does; `summoned` says the pet system took it, `following` whether it now follows.
+ * reward drop does; `summoned` says the pet system took it, `following` whether it now follows. Both
+ * answer what the player has afterwards, also when the drop fails part-way.
  */
 function summonPetRequest(request) {
   const player = request?.player;
   if (!player || !Number.isInteger(request.itemId) || !getPetForItemId(request.itemId)) return;
-  request.summoned = true;
-  drop(player, request.itemId, true, { silent: true });
-  const current = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
-  request.following = current?.isRegistered?.() === true && getPetByNpcId(current.getId())?.itemId === request.itemId;
-  request.pet = request.following ? current : null;
+  const before = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  const held = petItemCount(player, request.itemId);
+  try {
+    drop(player, request.itemId, true, { silent: true });
+  } finally {
+    const current = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+    request.summoned = (current != null && current !== before) || petItemCount(player, request.itemId) > held;
+    request.following = current?.isRegistered?.() === true && getPetByNpcId(current.getId())?.itemId === request.itemId;
+    request.pet = request.following ? current : null;
+  }
+}
+
+/** How many of this pet item the player has in the inventory and dropped on the ground. */
+function petItemCount(player, itemId) {
+  const dropped = World.getItems().filter((entry) => entry?.getItem().getId() === itemId
+    && !entry.isPendingRemoval() && ItemOnGroundManager.isOwner(player.getUsername(), entry));
+  return player.getInventory().getAmount(itemId) + dropped.length;
 }
 
 /** Does the player hold this pet item anywhere (follower, inventory, bank)? */
@@ -1944,6 +1957,7 @@ function drop(player, itemId, reward, { silent = false } = {}) {
     npc.setArea(player.getArea());
     applyStoredVariant(player, npc, pet);
     const spawnResult = spawnPetNpc(npc);
+    player.setAttribute(CURRENT_PET_ATTRIBUTE, npc);
     log(spawnResult.mode === "direct" ? "drop_spawn_added" : "drop_spawn_queued", {
       username,
       itemId: pet.itemId,
@@ -1958,7 +1972,6 @@ function drop(player, itemId, reward, { silent = false } = {}) {
       npcIndex: npc.getIndex?.() ?? null,
     });
 
-    player.setAttribute(CURRENT_PET_ATTRIBUTE, npc);
     const activeItemId = getPetByNpcId(npc.getId())?.itemId ?? pet.itemId;
     player.setAttribute(LAST_PET_ATTRIBUTE, activeItemId);
     player.setAttribute(ACTIVE_PET_ATTRIBUTE, activeItemId);

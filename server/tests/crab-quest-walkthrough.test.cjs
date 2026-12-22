@@ -271,6 +271,32 @@ test('a lost instrument brings the flotsam back, and it can be fished and made a
   assert.equal(quest.getStage(h.player), 40);
 });
 
+test('lost makings bring the flotsam back too (tick 1834)', () => {
+  const { h } = dreaming(37, (h) => {
+    h.attrs.set('crab-quest:floatsam-caught', 3);
+    h.attrs.set('quest.crab_quest.materials-fished', true);
+  });
+  assert.equal(alive(h, 16820).length, 0);
+  h.talk(mainCrab(h));
+  h.until("Don't worry, flotsam never stays away from this island for very long. Yep, there it is!");
+  assert.equal(h.varValues.get(15852), 0);
+  assert.equal(alive(h, 16820).length, 1);
+});
+
+test('every line the quest acts on is worded as the dialogue data has it', () => {
+  const { readFileSync } = require('node:fs');
+  const { join } = require('node:path');
+  const source = readFileSync(join(__dirname, '../plugins/quests/quests/CrabQuest.Quest.js'), 'utf8');
+  const record = JSON.stringify(JSON.parse(readFileSync(join(__dirname, '../data/definitions/npc-dialogues.json'), 'utf8'))['Crab Quest']);
+  const keys = ['LINE_SHOWN', 'LINE_CONTINUED'].flatMap((name) => {
+    const block = source.match(new RegExp(`const ${name} = new Map\\(\\[\\n([\\s\\S]*?)\\n  \\]\\);`))[1];
+    return [...block.matchAll(/^    \[("(?:[^"\\]|\\.)*")/gm)].map((match) => JSON.parse(match[1]));
+  });
+  assert.ok(keys.length >= 18);
+  // A Wiki rewording that reaches the data would otherwise leave the line's action silently unplayed.
+  assert.deepEqual(keys.filter((key) => !record.includes(JSON.stringify(key).slice(1, -1))), []);
+});
+
 test('the instrument changes claws in the dark, is named and tuned (ticks 1847-1893)', () => {
   const { h, quest } = dreaming(40, (h) => { h.attrs.set('crab-quest:floatsam-caught', 3); h.attrs.set('quest.crab_quest.instrument-made', true); });
   h.inventory.set(34587, 1);

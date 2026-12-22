@@ -236,7 +236,7 @@ module.exports = function registerTouristTrapQuest(api) {
   /** Al Shabim gives the Bedabin copy of the gate key. */
   const SHABIM_KEY_MESSAGE_ID = "pdpFAf";
   /** Al Shabim hands over the Tenti pineapple after the prototype dart. */
-  const SHABIM_PINEAPPLE_MESSAGE_ID = "NJ2t2J";
+  const SHABIM_PINEAPPLE_MESSAGE_ID = "jnIM0w";
   /** Al Shabim replaces a lost Bedabin key. */
   const SHABIM_REPLACEMENT_KEY_MESSAGE_ID = "AgNSAO";
   /** Male slave trades his clothes for the desert outfit. */
@@ -251,7 +251,7 @@ module.exports = function registerTouristTrapQuest(api) {
   const PINEAPPLE_HANDOVER_MESSAGE_ID = "A30Q5M";
   const PINEAPPLE_HANDOVER_VARIANT = "the-quest-for-tenti-s-using-the-tenti-pineapple-on-the-guard-in-the-cave";
   /** First line of the deeper-mine guard conversation. */
-  const GUARD_TALKED_MESSAGE_ID = "jZJCvV";
+  const GUARD_TALKED_MESSAGE_ID = "UW10f3";
   const GUARD_PINEAPPLE_REQUEST_MESSAGE_ID = "CxRIlB";
   /** The two skill choice menus offer the same four skills. */
   const XP_CHOICE_SKILLS = new Map([
@@ -526,6 +526,9 @@ module.exports = function registerTouristTrapQuest(api) {
       return missingDartMaterials(player) === MATERIAL_CONDITIONS.get(value);
     }
     const has = (itemId, amount = 1) => held(player, itemId, amount);
+    // Only the sailing talk is known to distract Siad (the Wiki's quest guide), so the tricks of a dragon, a fire
+    // or an escape get the page's failed answers.
+    if (npcId === CAPTAIN_SIAD_NPC_ID && /the captain is distracted|captain siad is successfully distracted/.test(value)) return false;
     if (npcId === MINE_CART_DRIVER_NPC_ID && stepId === DRIVER_INSUFFICIENT_COINS_CONDITION_ID) return !has(COINS_ITEM_ID, DRIVER_BRIBE_COINS);
     if (value.includes("does not have 5 coins")) return !has(COINS_ITEM_ID, 5);
     if (value.includes("has any filled waterskins")) return false;

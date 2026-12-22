@@ -15,7 +15,8 @@ module.exports = function registerDragonSlayerQuest(api) {
 
   /** Elvarg/Ned cache variants absent from NpcIdentifiers (xrsps ids). */
   const ELVARG_LEGACY_NPC_ID = 816;
-  const NED_LEGACY_NPC_IDS = [818, 5865];
+  const NED_ON_SHIP = 818;
+  const NED_LEGACY_NPC_IDS = [NED_ON_SHIP, 5865];
 
   const ELVARG_NPC_IDS = new Set([
     ELVARG_LEGACY_NPC_ID,
@@ -23,6 +24,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     NpcIdentifiers.ELVARG_3,
     NpcIdentifiers.ELVARG,
   ]);
+  const NED_HANDOVER = { map: "PjZiNz", pieces: "fvCrJ7", either: "nJiC7S" };
+  const RECRUIT_NED = "an-old-crandorian-ship-finding-a-willing-captain-ned";
   const NED_NPC_IDS = new Set([
     ...NED_LEGACY_NPC_IDS,
     NpcIdentifiers.CAPTAIN_NED,
@@ -146,6 +149,8 @@ module.exports = function registerDragonSlayerQuest(api) {
   // Attacks every 4 ticks (2589-2605); kicks only from beside the player.
   const MELZAR_ATTACK_SPEED = 4;
   const MELZAR_KICK = 423;
+  // Normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4: private unarmed_kick with 423 at 19331 and 19335.
+  const MELZAR_KICK_SOUND = 2565;
   // NOT FROM OSRS: the attack tables, the stat gating and the cabbage attack below come from another
   // server's script, LostCity's 2004 (revision 274) melzar_the_mad.rs2 ("data based off of 200 or so
   // attacks"), as server/AGENTS.md rule 10 asks us to say. The capture (5 attacks, no cabbage) is
@@ -185,6 +190,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   const PRINCE_STAGE_WIG = 20;
   const PRINCE_STAGE_SAVED = 100;
   const PRINCE_WIG_ITEMS = [ItemIdentifiers.WIG, ItemIdentifiers.WIG_2];
+  const DEPARTURE = "the-dragon-of-crandor-talking-to-ned-on-the-lady-lumbridge";
   const VOYAGE = "the-dragon-of-crandor-sailing-to-crandor";
   const NED_SCENE_ID = 824, JENKINS_SCENE_ID = 826;
   const FIRE_SMALL = 25156, FIRE_LARGE = 25155, FIREBALL = 1155, FIRE_IMPACT_GRAPHIC = 1154;
@@ -199,6 +205,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   const GUILDMASTER_MAP_QUESTION = "Where can I find a map to Crandor?";
   const GUILDMASTER_RETELL = "What's so special about this dragon?";
   const MAP_PIECE_QUESTIONS = ["Where is Melzar's map piece?", "Where is Thalzar's map piece?", "Where is Lozar's map piece?"];
+  const MAP_ASSEMBLY = { variant: "an-old-crandorian-ship-joining-the-maps-together", step: "9JkLO-" };
   /** "Study" on each map piece (rev242 capture ticks 2942-2948): its transcript line, in an item box showing it. */
   const MAP_STUDY = [
     { item: ITEM.mapMelzar, variant: "melzar-s-map-piece-studying-melzar-s-map-part", step: "wjI3Hx" },
@@ -206,6 +213,24 @@ module.exports = function registerDragonSlayerQuest(api) {
     { item: ITEM.mapWormbrain, variant: "lozar-s-map-piece-studying-lozar-s-map-part", step: "2JFb8u" },
   ];
   const DUKE_SHIELD_VARIANT = "protection-from-a-dragon-s-breath-talking-to-duke-horacio";
+  // Rev 243, 9105ee12 ticks 3813–3889. Opening words, expression and recorded line starts.
+  const DUKE_SHIELD_LINES = [
+    ["Greetings. Welcome to my castle.", 588],
+    ["I seek a shield", 567],
+    ["A knight going on", 555, "do you intend"],
+    ["Elvarg, the dragon", 567],
+    ["Elvarg? Are you sure?", 596],
+    ["Yes!", 567],
+    ["Well, you're braver", 588],
+    ["Why is everyone so scared", 554],
+    ["Back in my father's day", 590, "city-state.", "Varrock and"],
+    ["But, one day when I was little", 590, "trading ships", "coming."],
+    ["I remember my father", 591, "lookouts on", "approaching.", "Elvarg would"],
+    ["So, are you going to give me", 554],
+    ["If you really think", 589, "are the one"],
+    ["Take care out there.", 588],
+    ["If you kill it, for Saradomin", 597, "dead!"],
+  ];
   const DUKE_SHIELD_STEPS = new Set(["KoKING", "LnbjYr", "if_uB3", "igRDii", "emj6I8"]);
   const CHEST_OPEN_ANIMATION = 536, CHEST_OPEN_SOUND = 52, CHEST_CLOSE_SOUND = 51;
   /**
@@ -219,6 +244,8 @@ module.exports = function registerDragonSlayerQuest(api) {
   };
   const ORACLE_LID_STEPS = new Set(["kMeD2O", "a4P9BG", "BHT54J", MAP_CHESTS.oracle.lidLast]);
   const CRASH_LANDING = { x: 2849, y: 3238 };
+  const CLIMB_WALL_SOUND = 2453;
+  const SHIP_REPAIR_SOUND = 938;
   const HEAD_CUT_SOUND = 3744, HEAD_OFF_SOUND = 3745, SILENCE_TRACK = 147;
   const HEAD_CUT_WALK_TICKS = 3, HEAD_CUT_WALK_MAX_TILES = 10;
   /** The lair's west edge (east of the low wall) and Elvarg's footprint (cache size 4). */
@@ -279,7 +306,23 @@ module.exports = function registerDragonSlayerQuest(api) {
 
   const PAGE = "Dragon Slayer I";
   const OZIACH_PAGE = "Oziach";
+  const ORACLE_RIDDLE = "thalzar-s-map-piece-talking-to-the-oracle";
   const ORACLE_PAGE = "Oracle";
+  const KLARENSE_SALE = "an-old-crandorian-ship-talking-to-klarense";
+  // Rev 243, 654dcbf7 ticks 11242–11299. Match the opening words so optional replies don't shift later lines.
+  const SALE_LINES = [
+    ["Hello there! Interested", 590, "sure I can", "than any"],
+    ["A much better price?", 554],
+    ["Well, she's not quite", 588],
+    ["Not seaworthy?", 554],
+    ["Because this isn't", 569, "Lumbridge,", "size, she's"],
+    ["Except she's not", 554],
+    ["No, but a bit", 567],
+    ["I'd like to buy her.", 554],
+    ["Of course! How does", 569, "throw in", "decks and"],
+    ["Yep, sounds good.", 567],
+    ["Okey-dokey!", 567],
+  ];
   const KLARENSE_PAGE = "Klarense";
   const NED_PAGE = "Ned";
 
@@ -360,6 +403,95 @@ module.exports = function registerDragonSlayerQuest(api) {
       new Location(location.x, location.y, location.z)
     );
   }
+
+  // Rev 242 3e1b1cf9 (4394-5053) and a7db6d57 (12354-12923), rev 243 9105ee12 (2289-3273).
+  // Opening words, chathead sequence, then the start of each further line.
+  const GUILDMASTER_LINES = [
+    ["Greetings!", 588],
+    ["About my quest", 554],
+    ["If you're serious", 590, "need", "way"],
+    ["So I just", 554],
+    ["If only that", 577, "dangerous", "guide"],
+    ["And then of", 577, "you", "against"],
+    ["Where can I", 554],
+    ["After what happened,", 591, "dragon.", "have", "Thalzar"],
+    ["However, the three", 589, "pieces,"],
+    ["Where is Melzar's", 554],
+    ["Melzar built a", 590, "refugee", "in"],
+    ["The inside of", 591, "by", "way", "map."],
+    ["Adventurers sometimes go", 589, "so I"],
+    ["Can I have", 554],
+    ["Aha!", 567],
+    ["Yes! A mighty", 569, "powerful", "the right"],
+    ["So, what is", 554],
+    ["You'll have to", 590, "armour.", "complete"],
+    ["Oziach lives in", 589, "Edgeville."],
+    ["I talked to", 588],
+    ["Oh? What did", 554],
+    ["Defeat the dragon", 588],
+    ["The dragon of", 596],
+    ["Um, yes...", 588],
+    ["Goodness, he hasn't", 596],
+    ["What's so special", 554],
+    ["Thirty years ago,", 570, "with", "Crandorians", "Champions'"],
+    ["One of their", 612, "descended", "and"],
+    ["but the dragon", 597, "waste"],
+    ["Some refugees managed", 599, "They", "set", "the camp"],
+    ["Out of all", 590, "survivors:", "Their"],
+    ["Where is Thalzar's", 554],
+    ["Thalzar was the", 590, "hid", "his grave."],
+    ["I don't think", 590, "ordinary", "Ice"],
+    ["Where is Lozar's", 554],
+    ["A few weeks", 611, "herself,"],
+    ["Unfortunately, goblin raiders", 612, "everything.", "probably"],
+    ["What kind of", 554],
+    ["Quite a specific", 590, "few", "island."],
+    ["If there's still", 591, "Sarim.", "not", "Crandor!"],
+    ["How can I", 554],
+    ["That part shouldn't", 590, "the", "armoury"],
+    ["He must have", 569, "because", "her"],
+    ["Could I not", 555, "experience"],
+    ["I suppose you", 590, "be", "worry"],
+    ["Ask me about", 589, "enough"],
+    ["Okay, I'll get", 567],
+    // Rev 240 911378 (1860-1872); "Actually..." is rev 242 900232 (984).
+    ["What is this", 554],
+    ["This is the", 590, "have proved", "from quests"],
+    ["Actually, I'll give", 588],
+    ["You're already on", 589, "Have you"],
+    ["No, not yet.", 588],
+    ["Well, he's the", 590, "wear", "of Edgeville."],
+    ["Okay, I'll go", 588],
+  ];
+  // The offer: rev 242 3e1b1cf9 (4478-4566), rev 243 9105ee12 (2361-2419) and 31ae2e18 (11253-11308).
+  // After the kill: rev 243 ad3d17b3 (20416-20432), 31ae2e18 (13104-13121) and 654dcbf7 (11979-11994).
+  const OZIACH_LINES = [
+    ["Aye, 'tis a", 592],
+    ["Can you sell", 554],
+    ["So, how does", 571],
+    ["The Guildmaster of", 588],
+    ["Yes, I suppose", 612, "sending", "Telling"],
+    ["Well, I'm not", 615, "platemail."],
+    ["I thought you", 571],
+    ["*Sigh*", 610],
+    ["All right, I'll", 615, "platemail"],
+    ["Slay the dragon", 605],
+    ["A dragon, that", 567],
+    ["Hah, yes, you", 589, "you?"],
+    ["But how can", 554],
+    ["Go talk to", 590, "help", "going"],
+    ["Have ye slayed", 554],
+    ["Yes, I have!", 567],
+    ["I have its", 567],
+    ["You actually did", 571],
+    ["I underestimated ye,", 588],
+    ["Yer a true", 589, "platebodies."],
+    // The detective answer: rev 240 911378 (2062-2068).
+    ["I am a", 588],
+    ["Well, however you", 616, "let", "heroes."],
+    ["That's a pity,", 588],
+    ["Aye, I ken", 605],
+  ];
 
   function freeze(player) {
     player.getMovementQueue().reset().setBlockMovement(true); player.setUntargetable(true);
@@ -492,9 +624,25 @@ module.exports = function registerDragonSlayerQuest(api) {
         quest.setStage(player, STAGE_CRANDOR); syncState({player});
         player.getMovementQueue().setBlockMovement(true); player.setUntargetable(true); player.performAnimation(new Animation(4191));
         camera(player, null, [2854, 3241, 300], [2849, 3238, 200]); fade(player, false);
-        StatementDialogue.send(player, "You are knocked unconscious and later awake on an ash-strewn<br>beach.", false);
-        const token = {}; actions.set(player, token);
-        later(token, 5, () => { if (actions.get(player) !== token) return; actions.delete(player); player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false); player.getPacketSender().sendCameraUnlock(false).sendCameraReset().sendInterfaceRemoval().closeSubInterface(SCENE_OVERLAY_UID).sendSong(170); });
+        // Rev 243, 31ae2e18 at 12806–12810: the beach box accepts Continue, unlike CRASH.
+        const manager = player.getDialogueManager();
+        const wake = new StatementDialogue(0, "You are knocked unconscious and later awake on an ash-strewn<br>beach.");
+        const token = {};
+        actions.set(player, token);
+        function release() {
+          if (actions.get(player) !== token) return;
+          actions.delete(player);
+          player.getMovementQueue().setBlockMovement(false);
+          player.setUntargetable(false);
+          const sender = player.getPacketSender();
+          sender.sendCameraUnlock(false).sendCameraReset();
+          if (manager.getCurrent() === wake || manager.getCurrent() === done) sender.sendInterfaceRemoval();
+          sender.closeSubInterface(SCENE_OVERLAY_UID).sendSong(170);
+        }
+        const done = new ActionDialogue(1, { execute: release });
+        manager.startDialogues(new DialogueChainBuilder().add(wake).add(done));
+        // Keep the existing safety release if the player never continues or the box is interrupted.
+        later(token, 5, release);
       });
     }
   }
@@ -515,36 +663,152 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
   }
+  // Rev 243 ad3d17b3, 19749–19803. The greeting varies, so start at the sailor option.
+  const RECRUIT_NED_LINES = [
+    ["You're a sailor?", 555, "Crandor?"],
+    ["Well, I was a sailor.", 563, "sea these days"],
+    ["Sorry, where was it", 554],
+    ["To the island of Crandor.", 588],
+    ["Crandor?", 571],
+    ["But... It would be", 593, "I'd sail"],
+    ["Then again, no captain", 576, "that island"],
+    ["Ah, you only live once!", 567],
+    ["So, where's your ship?", 554],
+    ["It's the Lady Lumbridge", 588],
+    ["That old pile of junk?", 572, "seaworthy."],
+    ["I fixed her up!", 567],
+    ["You did? Excellent!", 567],
+    ["Just show me the map", 588],
+    ["Excellent! I'll meet you at the ship", 567],
+  ];
+
+  // Rev 243 ad3d17b3, ticks 20035–20099. Match the transcript by opening words,
+  // so a skipped line cannot shift the next speaker's expression.
+  const VOYAGE_LINES = [
+    // Prefix, chathead sequence, optional start of the second line.
+    ["Ah, it's good to feel", 568, "again!"],
+    ["And this is a mighty", 589, "she handles"],
+    ["How much longer until", 554],
+    ["Not long now!", 568, "see Crandor"],
+    ["Looks like there's a storm", 611, "won't be able"],
+    ["Oh, well. The weather", 610],
+    ["Did you see that?", 571],
+    ["See what?", 554],
+    ["I thought I saw", 588],
+    ["It's the dragon!", 596],
+    ["We're going to sink!", 596],
+    ["Look! Land ahead!", 571],
+    ["We're going to crash!", 596],
+  ];
+
+  // Rev 243, 654dcbf7 ticks 11176–11206; four more normal-world captures agree.
+  const WORMBRAIN_SALE = "lozar-s-map-piece-talking-to-wormbrain";
+  const WORMBRAIN_SALE_LINES = [
+    ["Whut you want?", 614],
+    ["I believe you've got piece", 588],
+    ["So? Why should I be giving", 555, "for Wormbrain?"],
+    ["I suppose I could pay you", 593, "coins?"],
+    ["Me not stoopid", 605],
+    ["Alright then, 10,000 coins", 588],
+    ["Fank you very much!", 606, "hehehe."],
+  ];
+
+  function formatSpeech(request, text, lines) {
+    const line = lines.find(([prefix]) => text.startsWith(prefix));
+    if (line) {
+      const [, expression, ...breaks] = line;
+      request.expression = expression;
+      for (const start of breaks) request.text = request.text.replace(" " + start, "<br>" + start);
+    }
+  }
+
   function handleLine(request) {
     const {player, npcId} = request, text = String(request.text);
+    if (request.playing?.page === PAGE && npcId === GUILDMASTER_NPC_ID) formatSpeech(request, text, GUILDMASTER_LINES);
+    if (request.playing?.page === PAGE && npcId === OZIACH_NPC_ID) formatSpeech(request, text, OZIACH_LINES);
+    if (request.playing?.page === PAGE && request.playing.variant === RECRUIT_NED) {
+      // Ned's unrelated wig dialogue starts with the same words.
+      if (text === "Here you go.") request.expression = 588;
+      else formatSpeech(request, text, RECRUIT_NED_LINES);
+    }
+    if (request.playing?.page === PAGE && request.playing.variant === WORMBRAIN_SALE) {
+      formatSpeech(request, text, WORMBRAIN_SALE_LINES);
+    }
     if (npcId === GUILDMASTER_NPC_ID && text.startsWith("You'll have to speak to Oziach")) request.before = () => {
       if (!pendingStart.has(player) || quest.getStage(player) !== 0 || questPoints(player) < REQUIRED_QUEST_POINTS) return;
       pendingStart.delete(player); quest.setStage(player, STAGE_GUILDMASTER);
       player.sendMessage(questStartMessage(player, "Dragon Slayer I"));
     };
-    if (npcId === OZIACH_NPC_ID && text === "Slay the dragon of Crandor!") request.before = () => {
+    if (request.playing?.page === PAGE && request.playing.variant === DUKE_SHIELD_VARIANT) {
+      const line = DUKE_SHIELD_LINES.find(([prefix]) => text.startsWith(prefix));
+      if (line) {
+        const [, expression, ...breaks] = line;
+        request.expression = expression;
+        for (const start of breaks) request.text = request.text.replace(" " + start, "<br>" + start);
+      }
+    }
+    // Rev 243 9105ee12 t2419: varps 176 and 177 change with his last line, so declining leaves the stage alone.
+    if (npcId === OZIACH_NPC_ID && text.startsWith("Go talk to the Guildmaster")) request.before = () => {
       if (quest.getStage(player) !== STAGE_GUILDMASTER) return;
       player.setAttribute(INSTRUCTIONS_ATTRIBUTE, 31); quest.setStage(player, STAGE_OZIACH); syncState({player});
     };
+    if (request.playing?.page === PAGE && request.playing.variant === KLARENSE_SALE) {
+      const line = SALE_LINES.find(([prefix]) => text.startsWith(prefix));
+      if (line && (text !== "Yep, sounds good." || hasItem(player, ITEM.coins, 2000))) {
+        const [, expression, ...breaks] = line;
+        request.expression = expression;
+        for (const word of breaks) request.text = request.text.replace(" " + word, "<br>" + word);
+      }
+    }
     if (npcId === KLARENSE_NPC_ID && text === "Okey-dokey! She's all yours!") request.before = () => {
-      if (quest.getStage(player) !== STAGE_OZIACH || !hasItem(player, ITEM.coins, 2000)) return;
+      if (quest.getStage(player) !== STAGE_OZIACH || !hasItem(player, ITEM.coins, 2000)) {
+        // The offer was accepted earlier. Stop the pending success line if payment is no longer valid.
+        player.getDialogueManager().reset();
+        player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
       player.getInventory().deleteNumber(ITEM.coins, 2000); quest.setStage(player, STAGE_BOUGHT_SHIP);
     };
+    // Rev 243, 9105ee12 ticks 2784–2792. The two verses break only in the dialogue box.
+    if (request.playing?.page === PAGE && request.playing.variant === ORACLE_RIDDLE) {
+      if (text === "I seek a piece of the map to the island of Crandor.") {
+        request.expression = 588;
+      } else if (text.startsWith("The map's behind a door below")) {
+        request.expression = 591;
+        request.text = text.replace(" but entering", "<br>but entering").replace(" This is", "<br>This is").replace(" You must", "<br>You must");
+      } else if (text.startsWith("First, a drink used by a mage.")) {
+        request.expression = 591;
+        request.text = text.replace(/ (Next,|Then,|Last,)/g, "<br>$1");
+      }
+    }
     if (npcId === ORACLE_NPC_ID && text.startsWith("The map's behind a door below")) request.before = () => {
       setOracleState(player, Math.max(2, oracleState(player))); player.getPacketSender().sendVarbit(1832, 1);
     };
+    // Rev 243 ad3d17b3, ticks 20004–20012. The docked ship uses Ned's base
+    // head even when the click resolves to his transform. The voyage uses 824.
+    if (request.playing?.page === PAGE && request.playing.variant === DEPARTURE) {
+      if (text.startsWith("Ah, it's good to be on board")) {
+        request.speakerId = NED_ON_SHIP;
+        request.expression = 569;
+        request.text = text.replace("matter how", "matter<br>how").replace("better. Are", "better.<br>Are");
+      } else if (text === "Yes, let's go!") {
+        request.expression = 567;
+      }
+    }
     if (NED_NPC_IDS.has(npcId) && text === "Crandor?") request.before = () => { player.setAttribute(ATTR_NED_ASKED, true); player.getPacketSender().sendVarbit(3751, 1); };
     if (NED_NPC_IDS.has(npcId) && text === "Just show me the map and we can get ready to go!") request.before = () => {
       player.setAttribute(NED_KNOWS_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(3752, 1);
     };
     if (npcId === GUILDMASTER_NPC_ID) {
-      const clues = ["Melzar built a castle", "Thalzar was the most paranoid", "A few weeks ago", "Quite a specific one", "That part shouldn't be too difficult"];
+      // Rev 242 3e1b1cf9: Melzar's bit clears with the key offer (t4937), the others with their first line.
+      const clues = ["Adventurers sometimes go in there", "Thalzar was the most paranoid", "A few weeks ago", "Quite a specific one", "That part shouldn't be too difficult"];
       const bit = clues.findIndex(prefix => text.startsWith(prefix));
       if (bit >= 0) request.before = () => { player.setAttribute(INSTRUCTIONS_ATTRIBUTE, saved(player, INSTRUCTIONS_ATTRIBUTE) & ~(1 << bit)); player.getPacketSender().sendVarbit(3742 + bit, 0); };
-      if (text.startsWith("Thirty years ago")) request.before = () => { player.setAttribute(EXPLAINED_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(18306, 1); };
+      if (text.startsWith("If you're serious about")) request.before = () => { player.setAttribute(EXPLAINED_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(18306, 1); };
     }
     const scene = scenes.get(player);
     if (!(scene instanceof VoyageScene) || npcId !== NED_SCENE_ID) return;
+    formatSpeech(request, text, VOYAGE_LINES);
     if (request.step?.speaker === "Cabin Boy Jenkins") request.speakerId = JENKINS_SCENE_ID;
     else if (request.step?.speaker === "Captain Ned") request.speakerId = NED_SCENE_ID;
     if (text.startsWith("Ah, it's good to feel")) request.before = () => {
@@ -593,7 +857,8 @@ module.exports = function registerDragonSlayerQuest(api) {
           variant: "a-quest-for-the-rune-platebody-talking-to-the-guildmaster-talking-to-the-guildmaster-again-before-talking-to-oziach",
         };
       }
-      if (stage === STAGE_OZIACH) {
+      // Rev 243 9105ee12 t3216: once he has explained Elvarg he offers the short version, ship or no ship.
+      if (stage === STAGE_OZIACH && !saved(player, EXPLAINED_ATTRIBUTE)) {
         return { page: PAGE, variant: "a-quest-for-the-rune-platebody-talking-to-the-guildmaster-after-talking-to-oziach" };
       }
       return { page: PAGE, variant: "a-quest-for-the-rune-platebody-talking-to-the-guildmaster-again" };
@@ -627,7 +892,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (npcId === ORACLE_NPC_ID) {
       if (stage < STAGE_OZIACH || !askedAbout(player, INSTRUCTION.oracle)) return null;
       if (!ownsMapPiece(player, ITEM.mapOracle)) {
-        return { page: PAGE, variant: "thalzar-s-map-piece-talking-to-the-oracle" };
+        return { page: PAGE, variant: ORACLE_RIDDLE };
       }
       return { page: ORACLE_PAGE, variant: "standard-dialogue" };
     }
@@ -642,12 +907,12 @@ module.exports = function registerDragonSlayerQuest(api) {
       }
       // No pre-Oziach refusal variant; the purchase is refused in the
       // condition handler instead.
-      return { page: PAGE, variant: "an-old-crandorian-ship-talking-to-klarense" };
+      return { page: PAGE, variant: KLARENSE_SALE };
     }
 
     if (npcId === WORMBRAIN_NPC_ID) {
       if (stage < STAGE_OZIACH || !askedAbout(player, INSTRUCTION.wormbrain) || ownsMapPiece(player, ITEM.mapWormbrain)) return null;
-      return { page: PAGE, variant: "lozar-s-map-piece-talking-to-wormbrain" };
+      return { page: PAGE, variant: WORMBRAIN_SALE };
     }
 
     if (NED_NPC_IDS.has(npcId)) {
@@ -665,12 +930,12 @@ module.exports = function registerDragonSlayerQuest(api) {
       }
       if (stage >= STAGE_NED_READY) {
         return onNedShip(player)
-          ? { page: PAGE, variant: "the-dragon-of-crandor-talking-to-ned-on-the-lady-lumbridge" }
+          ? { page: PAGE, variant: DEPARTURE }
           : { page: PAGE, variant: "the-dragon-of-crandor-talking-to-ned-after-giving-him-the-crandor-map" };
       }
       if (stage >= STAGE_OZIACH) {
         if (player.getAttribute(ATTR_NED_ASKED) !== true) {
-          return { page: PAGE, variant: "an-old-crandorian-ship-finding-a-willing-captain-ned" };
+          return { page: PAGE, variant: RECRUIT_NED };
         }
         return {
           page: PAGE,
@@ -813,18 +1078,36 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
 
     if (npcId === WORMBRAIN_NPC_ID && stepId === "I8YYjs") {
-      if (hasItem(player, ITEM.coins, 10000) && !ownsMapPiece(player, ITEM.mapWormbrain)) {
-        const inventory = player.getInventory();
-        if (inventory.isFull() && inventory.getAmount(ITEM.coins) > 10000) {
-          player.sendMessage("You need a free inventory slot for the map piece."); event.handled = true; event.end = true; return;
-        }
-        inventory.deleteNumber(ITEM.coins, 10000);
-        if (!giveItem(player, ITEM.mapWormbrain)) { inventory.adds(ITEM.coins, 10000); event.handled = true; event.end = true; }
+      // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4 t19583: payment and map arrive
+      // with objectbox 193. Continue at t19586 leads to Wormbrain's thanks.
+      const inventory = player.getInventory();
+      const coins = inventory.getAmount(ITEM.coins);
+      if (coins < 10000 || ownsMapPiece(player, ITEM.mapWormbrain)) {
+        event.end = true;
+        return;
       }
-      return; // leave the transcript's own message to play
+      if (inventory.isFull() && coins > 10000) {
+        player.sendMessage("You need a free inventory slot for the map piece.");
+        event.end = true;
+        return;
+      }
+      inventory.deleteNumber(ITEM.coins, 10000);
+      if (!giveItem(player, ITEM.mapWormbrain)) {
+        inventory.adds(ITEM.coins, 10000);
+        event.end = true;
+        return;
+      }
+      event.box = { items: [ITEM.mapWormbrain] };
+      return;
     }
 
     if (handleMapChestStep(event)) return;
+    if (stepId === MAP_ASSEMBLY.step) {
+      // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4 t19594: the completed map in objectbox 193.
+      event.text = event.text.replace("map that shows", "map<br>that shows");
+      event.box = { items: [ITEM.crandorMap] };
+      return;
+    }
     const studied = MAP_STUDY.find(piece => piece.step === stepId);
     if (studied) { event.box = { items: [studied.item] }; return; }
 
@@ -839,20 +1122,21 @@ module.exports = function registerDragonSlayerQuest(api) {
 
     if (
       NED_NPC_IDS.has(npcId) &&
-      (stepId === "PjZiNz" || stepId === "fvCrJ7" || stepId === "nJiC7S")
+      (stepId === NED_HANDOVER.map || stepId === NED_HANDOVER.pieces || stepId === NED_HANDOVER.either)
     ) {
-      if (stage >= STAGE_REPAIR_3 && stage < STAGE_NED_READY) {
-        if (hasCrandorMap(player)) {
-          player.getInventory().deleteNumber(ITEM.crandorMap, 1);
-        } else if (hasAllMapPieces(player)) {
-          for (const id of MAP_PIECES) player.getInventory().deleteNumber(id, 1);
-        } else {
-          return;
-        }
-        player.setAttribute(NED_KNOWS_ATTRIBUTE, 1);
-        player.getPacketSender().sendVarbit(3752, 1);
-        quest.setStage(player, STAGE_NED_READY);
+      // Recheck the offered item on Continue. Only the repeat conversation accepts either form.
+      if (stage !== STAGE_REPAIR_3) { event.end = true; return; }
+      if (stepId !== NED_HANDOVER.pieces && hasCrandorMap(player)) {
+        player.getInventory().deleteNumber(ITEM.crandorMap, 1);
+      } else if (stepId !== NED_HANDOVER.map && hasAllMapPieces(player)) {
+        for (const id of MAP_PIECES) player.getInventory().deleteNumber(id, 1);
+      } else {
+        event.end = true;
+        return;
       }
+      player.setAttribute(NED_KNOWS_ATTRIBUTE, 1);
+      player.getPacketSender().sendVarbit(3752, 1);
+      quest.setStage(player, STAGE_NED_READY);
       event.box = { items: [ITEM.crandorMap] };
       return;
     }
@@ -887,9 +1171,7 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (hasAllMapPieces(player)) {
       for (const id of MAP_PIECES) player.getInventory().deleteNumber(id, 1);
       player.getInventory().adds(ITEM.crandorMap, 1);
-      player.sendMessage(
-        "You put the three pieces together and assemble a map that shows the route through the reefs to Crandor."
-      );
+      startTranscript(api, player, 0, PAGE, MAP_ASSEMBLY.variant);
     } else {
       player.sendMessage("You still need one more piece of map.");
     }
@@ -1235,6 +1517,15 @@ module.exports = function registerDragonSlayerQuest(api) {
     const { player, stepId } = event;
     if (ORACLE_LID_STEPS.has(stepId)) {
       event.box = { statement: true };
+      // Rev 243, 9105ee12 at 2915–2924. Box 229 has explicit breaks, history uses spaces.
+      if (stepId === "a4P9BG") {
+        event.text = event.text.replace("beg of you", "beg<br>of you").replace("piece, but", "piece,<br>but");
+      } else if (stepId === "BHT54J") {
+        event.text = event.text.replace("home, devoured", "home,<br>devoured")
+          .replace("But revenge", "But<br>revenge").replace("risk bringing", "risk<br>bringing");
+      } else if (stepId === MAP_CHESTS.oracle.lidLast) {
+        event.text = event.text.replace("this: if", "this:<br>if").replace("than my land", "than<br>my land");
+      }
       if (stepId === MAP_CHESTS.oracle.lidLast) event.after = () => {
         const object = chestInUse.get(player); chestInUse.delete(player);
         if (object) openChest(player, object, LOC.oracleChestOpen);
@@ -1374,6 +1665,8 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.moveTo(start); player.getMovementQueue().reset().setBlockMovement(true);
     const movement = new ForceMovement(start, new Location(end.getX() - start.getX(), 0), 30, 94, entering ? 1 : 3, 839);
     player.setForceMovement(movement); player.performAnimation(new Animation(839, 30));
+    // RSProx 900232 (rev 242): climb_wall starts with seq 839 on entry (3488) and exit (3493).
+    player.getPacketSender().sendSoundEffect(CLIMB_WALL_SOUND, 1, 30);
     // Live moves the player as the jump starts, and Elvarg breathes the next tick (rev242 ticks 3488-3489).
     if (entering && !saved(player, ELVARG_KILLED_ATTRIBUTE)) later(token, 1, () => {
       if (actions.get(player) === token) api.emitCustomEvent("elvarg:enter", {player, handled:false, aggressive:true, entering:true});
@@ -1548,11 +1841,18 @@ module.exports = function registerDragonSlayerQuest(api) {
       let plan = melzarPlan(npc);
       if (plan.approach) plan = { kick: true }; // in reach but not beside (a diagonal past a corner): melee anyway
       this.made = plan;
-      if (plan.kick) { npc.performAnimation(new Animation(MELZAR_KICK)); return; }
+      if (plan.kick) {
+        npc.performAnimation(new Animation(MELZAR_KICK));
+        if (target?.isPlayer() && target.isRegistered()) {
+          target.getPacketSender().sendSoundEffect(MELZAR_KICK_SOUND, 1, 0);
+        }
+        return;
+      }
       if (plan.cabbage) { castCabbage(npc, target); return; }
       npc.getCombat().setCastSpell(castAt(plan.spell, npc, target));
       super.start(npc, target);
     }
+    playsOwnAttackSound() { return this.made?.kick === true; }
     current() { return this.made ?? this.plan(); }
     type() { const plan = this.current(); return plan.kick || plan.approach ? CombatType.MELEE : super.type(); }
     attackDistance(npc) { const plan = this.current(); return plan.kick || plan.approach ? 1 : super.attackDistance(npc); }
@@ -1677,7 +1977,9 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (!hasItem(player, ITEM.hammer)) { player.sendMessage("You need a hammer to attach the plank with."); return; }
     if (actions.has(player)) return;
     const token = {}; actions.set(player, token);
+    // Rev 243 ad3d17b3, ticks 19697, 19702 and 19708. The message follows two ticks later.
     player.performAnimation(new Animation(3676));
+    player.getPacketSender().sendSoundEffect(SHIP_REPAIR_SOUND, 1, 0);
     player.getMovementQueue().reset().setBlockMovement(true);
     later(token, 2, () => {
       if (actions.get(player) !== token) return;
@@ -1688,8 +1990,8 @@ module.exports = function registerDragonSlayerQuest(api) {
       const next = stage === STAGE_BOUGHT_SHIP ? STAGE_REPAIR_1 : stage === STAGE_REPAIR_1 ? STAGE_REPAIR_2 : STAGE_REPAIR_3;
       quest.setStage(player, next); syncState({player});
       const text = next === STAGE_REPAIR_3
-        ? "You nail a final plank over the hole. You have successfully patched the hole in the ship."
-        : `You nail a plank over the hole, but you still need ${next === STAGE_REPAIR_1 ? "more planks" : "one more plank"} to close the hole completely.`;
+        ? "You nail a final plank over the hole. You have successfully patched<br>the hole in the ship."
+        : `You nail a plank over the hole, but you still need ${next === STAGE_REPAIR_1 ? "more planks" : "one more plank"} to<br>close the hole completely.`;
       player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
     });
   }

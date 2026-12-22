@@ -2798,14 +2798,14 @@ test('Blood Moon Hallowed preparations make the stew, upgraded flail and stakes 
   assert.equal(varbits.get(15464), 114,
     'finishing the intro does not mask the captured flail-and-stakes preparation stage');
   const action = handlers.custom.get('npc-dialogue:action').at(-1);
-  action({ player, stepId: 'Sut83Q' });
+  action({ player, stepId: '4RPoGA' });
   assert.equal(quest.getStage(player), 60, 'the siege handoff waits for the recorded ally conversations');
   attributes.set('quest.the_blood_moon_rises.preparations', {
     introComplete: true, stewFed: true, safalaanAnswered: true, preparationsDiscussed: true,
     flail: true, stakes: true, stakesConversationComplete: true, veliafFirstTalkComplete: true,
     vanesculaTalkComplete: true, veliafFollowupComplete: true, sugadintiReady: true,
   });
-  action({ player, stepId: 'Sut83Q' });
+  action({ player, stepId: '4RPoGA' });
   assert.equal(quest.getStage(player), 70, 'the siege starts after the actual recipes and ordered preparation talks');
   assert.ok(messages.length > 0, 'interactions give feedback while ingredients and equipment are prepared');
 
@@ -13403,7 +13403,7 @@ test('Song of the Elves starts Essyllt again when core death cleanup left a stal
   const baxtorian = { getName: () => 'Baxtorian' };
   handlers.npcInteractions.get('Baxtorian')['Talk-to']({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
   const action = handlers.custom.get('npc-dialogue:action').at(-1);
-  action({ player, stepId: 'YAPX-R', kind: 'action' });
+  action({ player, stepId: 'SCHkko', kind: 'action' });
   const firstBoss = spawns.find((npc) => npc.definition.id === api.core.NpcIdentifiers.ESSYLLT_5);
   assert.ok(firstBoss);
   const firstGuards = spawns.filter(npc => npc.definition.id === api.core.NpcIdentifiers.IORWERTH_WARRIOR_12);
@@ -13422,7 +13422,7 @@ test('Song of the Elves starts Essyllt again when core death cleanup left a stal
   firstBoss.hitpoints = 0;
   firstBoss.registered = false; // core NPC cleanup happened before quest's death callback
 
-  action({ player, stepId: 'YAPX-R', kind: 'action' });
+  action({ player, stepId: 'SCHkko', kind: 'action' });
   assert.equal(spawns.filter((npc) => npc.definition.id === api.core.NpcIdentifiers.ESSYLLT_5).length, 2,
     'the natural ambush action can recreate an NPC whose old reference is already gone');
   assert.equal(spawns.filter((npc) => npc.definition.id === api.core.NpcIdentifiers.IORWERTH_WARRIOR_12).length, 4);
@@ -13890,7 +13890,7 @@ test('Song of the Elves consumes the surrendered Orb and syncs the Lletya traito
     'the Orb leaves the player when Baxtorian surrenders it');
   assert.equal(quest.getStage(player), 160);
 
-  action({ player, kind: 'action', stepId: 'eIlh1C' });
+  action({ player, kind: 'action', stepId: 'whAnp6' });
   assert.equal(attributes.get('quest.song_of_the_elves.lletya-traitor-revealed'), true);
   assert.deepEqual(sent.filter(([id]) => id === 9016).at(-1), [9016, 150],
     'the newly earned traitor flag updates native progress during the transcript');
@@ -15630,7 +15630,7 @@ test('Lunar sailing needs the Seal of Passage and the right stage', () => {
   assert.equal(typeof lokarLine(ready).after, 'function', "the crossing starts on Lokar's line");
 
   const wrongBrundt = lunarPlayer(api, { stage: 0 });
-  action({ player: wrongBrundt.player, npcId: brundt, stepId: 'jJ33Bh' });
+  action({ player: wrongBrundt.player, npcId: brundt, stepId: 'vU-ZIO' });
   assert.equal(wrongBrundt.attrs.get(stageKey), 0, 'Brundt cannot grant a seal out of order');
   assert.equal(wrongBrundt.inventory.get(seal) ?? 0, 0);
 });
@@ -20498,6 +20498,11 @@ test('RFD Awowogei big snakes drop a corpse on the ground once the monkeys have 
   }
   assert.equal(briefed.getInventory().getAmount(I.SNAKE_CORPSE), 0, 'the corpse is not handed over');
   assert.equal(briefed.getAttribute('recipe-for-disaster:awowogei-state') & 128, 128, 'hundred_ilm_snake is set');
+
+  // The NPC drop table lists an "Always" corpse too: only the quest's own may land (#8321).
+  const drops = [{ itemId: I.BONES, amount: 1 }, { itemId: I.SNAKE_CORPSE, amount: 1 }];
+  PluginManager.emitCustomEvent('npc-drops:roll', { player: briefed, npcId: core.NpcIdentifiers.BIG_SNAKE, drops });
+  assert.deepEqual(drops.map(drop => drop.itemId), [I.BONES]);
 });
 
 test('RFD Awowogei stuffing the snake takes the sliced red banana and the tchiki nut paste in one go', () => {

@@ -9,7 +9,8 @@ The diary framework lives in `server/plugins/achievements/diaries/`, and its dat
 
 Gameplay integrations are added per action through `diary:task`. `Actions.AchievementDiaries.js`
 handles successful Varrock tea thefts, Lumbridge pickpockets and Draynor sewer Zombie kills;
-Runecrafting credits Sedridor's essence-mine teleport on its final travel tick.
+Runecrafting credits the essence-mine teleports of Sedridor, Aubury, Wizard Cromperty and Brimstail as
+they are cast (rsprox 95, 70, 911540 and 923339).
 `WesternProvincesDiary.AchievementDiaries.js` credits the Western Provinces tasks from the successful
 actions other plugins emit. Other content plugins also emit task completions directly; the
 catalogue alone does not wire an action.
@@ -59,6 +60,8 @@ The rsprox captures cover opening every diary, completing ten Ardougne easy task
 OSRS also sets one bit per task in a varp (Ardougne: 1196/1197). No cache script reads those bits, so progress is kept server-side and the varps aren't sent.
 
 **The tier's last task:** 3 ticks later, the tier's complete varbit is set (Karamja's legacy easy to hard tiers use the value 2), and a message box says "Congratulations! You have completed all of the easy tasks in the Ardougne area. Speak to Two-pints at the Flying Horse Inn in Ardougne to claim your reward."
+
+**Karamja's easy to hard tiers** finish their own way (rsprox 1102: ticks 16679-16680; 73: 2907-2908): the last task prints nothing on its own tick. On the next, "You have completed all of the easy tasks in the Karamja area. Speak to Pirate Jackie the Fruit to claim your reward." comes in place of "Well done!", with the complete varbit and the box. The elite tier finishes like the other diaries' tiers, and its box says "Speak to Jackie the Fruit" (910377).
 
 **Task stage progress:** an accepted intermediate step of a multi-stage task sends, on that tick, `<col=0040ff>Achievement Diary Stage Task - Current stage: x.</col>`, where `x` is the 1-based stage or count just reached; the step that completes the task sends only the completion line. Rsprox captures show this for the Fremennik tiara (102: ticks 5758, 5772), oak logs (102: 5922), snape grass (1710: 8432, 8436, 8440, 8445), Desert clay and potato cactus (1788: 7489-7498, 7707-7717), rock crabs (70: 3078-3205), adamantite (1851: 19546-19607), Dagannoth Kings (86: 22014, 22059), Stronghold emotes (1723: 10218, 10220, 10222), the Lumbridge amulet (1843: 4665, 4669), the pottery bowl (1757: 8430), Lumbridge oak (95: 4364) and Morytania mahogany (1846: 10997). Normal-world recordings (world flags 1) confirm the same line at revisions 241-243: 1003225 (rev 243) shows Wilderness eggs 1-4 then completion with no collected-count line; 1003168 (243) shows flax 1-4 then completion and workshop elementals 1-3 then completion; 1003101 (243) shows Desert clay 1-4 then completion; 1001450 (241) shows the Lumbridge oak chop at stage 1; 1001562, 1003054, 1003116 and 1003222 (241-243) show Kharedst's memoirs stages, with 1003116 and 1003222 starting at stage 2 from persisted city progress. The Wiki lists the Fremennik God Wars generals task as the exception with no stage update message. Karamja's counted steps (bananas, seaweed and palm leaves) use the older `Well done! A Karamja task has been updated.` line instead (rsprox 73, 1102 and 1710 capture bananas and seaweed).
 

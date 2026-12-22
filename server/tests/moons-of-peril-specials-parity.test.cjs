@@ -233,3 +233,20 @@ test("Blood Rain: a pool explodes 4 ticks after it lands and is gone on the 5th 
   assert.equal(removed[0], 5, "removed on the 5th tick");
   assert.ok(first.every((pool) => pool.age < s.goneAge));
 });
+
+test("Blood Rain: the ring of Moonfire (51054, solid in the cache) blocks walking, as the Blue Moon's does", (t) => {
+  const { arena, fight } = enter(t, "blood", [2, 2]);
+  const segment = arena.segments.find((s) => s.special === "rain");
+  t.mock.method(arena, "phase", () => segment.start);
+  const special = arena.specialFor().special;
+  const s = rain();
+  const [min, max] = s.fireRing;
+  const edge = [[2, min], [2, max], [min, 2], [max, 2]];
+  const before = edge.map((tile) => blocked("blood", tile));
+  t.mock.method(fight, "hurt", (amount) => amount);
+  t.mock.method(fight, "heal", () => {});
+  fight.startSpecial(special, s.fireAt);
+  fight.tickSpecial(special, s.fireAt);
+  assert.deepEqual(before, [false, false, false, false], "open before the fire");
+  assert.deepEqual(edge.map((tile) => blocked("blood", tile)), [true, true, true, true]);
+});

@@ -14,7 +14,12 @@
  *     transcript's Historical section since the revision 242 rework, so it is not handed out);
  *   - Aggie fined an insult without taking anything, the Al Kharid silk trader, Smoggy and the
  *     Miscellania Flower Girl sold or gave nothing, Fritz handed over no bucket, and the hunting
- *     experts' free Hunter kit never arrived.
+ *     experts' free Hunter kit never arrived;
+ *   - Selim's Keris, Leon's kebbit bolts, Malignius Mortifer's brown apron, the Apothecary's lost hat and
+ *     Junior Jim's replacement captain's log were announced and never handed over;
+ *   - the Varrock tramp thanked the player for a coin he never got, Gardener Gunnhild's rake and iron sickle,
+ *     Stankers' poison chalice and the Strange Old Man's crumbling tome never arrived, and Bast offered the stew
+ *     he has only in a league.
  *
  * The Forester's Arms (KandarinDiaryFinish.AchievementDiaries.js) and the Khazard barman
  * (Trail.SecretsOfTheNorth.js) are sold elsewhere, so they are not here. A sale needs room for what it
@@ -26,6 +31,8 @@
  * the OSRS Wiki's: monks heal 2 + 20% of Hitpoints, Abbot Langley 4 + 12%, and a gnome woman's worm
  * is a king worm.
  */
+
+const { questNamed } = require("../quests/QuestRuntime");
 
 let pluginApi = null;
 const core = () => pluginApi.core;
@@ -108,6 +115,11 @@ const HEALS = new Map([
 const MUSEUM = "Information clerk";
 const MUSEUM_HAS_REWARDS = "bU8ZZL";
 const MUSEUM_NO_REWARDS = "XVrZwL";
+/**
+ * "Would I qualify, then?": the Kudos from which and below which each answer applies. The dig (Bone Voyage) asks for
+ * 100, and the museum has 243 to give (Wiki: Bone Voyage, Kudos).
+ */
+const MUSEUM_KUDOS = new Map([["t2Ov3U", [0, 100]], ["eNO8YQ", [100, 243]], ["MMe-Sc", [243, Infinity]]]);
 const MUSEUM_MAP_STEP = "SBlG_X";
 
 
@@ -121,13 +133,25 @@ const FRITZ = "Fritz the Glassblower";
 const has = (key) => (player) => player.getInventory().contains(ids()[key]);
 const coinsAtLeast = (n) => (player) => coins(player) >= n;
 const coinsBelow = (n) => (player) => coins(player) < n;
+const hasQuest = (player, name) => questNamed(name)?.isComplete(player) === true;
+/** Carried, worn or banked. */
+function owns(player, ...keys) {
+  const held = (container) => keys.some((key) => container?.contains?.(ids()[key]));
+  return held(player.getInventory()) || held(player.getEquipment()) || player.getBanks().some(held);
+}
+const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
 const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) === true;
+
+const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 
 /**
  * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does }.
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
  * happens without them) and `set` an attribute it records. A refused step (no coins or no room) ends the
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
+ * `box` draws a message step as an item box with these items ([one] or [left, right]). `offer` is the page's own
+ * gate on a menu entry the dump lists without a condition: its text -> whether this player gets it.
+ * `poor` is the player's own line when they can't `pay`, and `says` the box an action step shows (with `box`).
  */
 const SCRIPTED = new Map([
   // Draynor: "You mad old witch" costs 5 coins (21-100 carried), 20 (101+) or a pot of flour.
@@ -173,6 +197,74 @@ const SCRIPTED = new Map([
     conditions: { wGdCQE: (p) => !hunterKitTaken(p), O57vBG: hunterKitTaken },
     steps: { oSFo_b: { give: [["HUNTER_KIT", 1]], set: HUNTER_KIT_ATTRIBUTE } },
   }],
+  // Al Kharid: another Keris or partisan. He takes Osman's place after Beneath Cursed Sands (Wiki: Selim), so the
+  // option is there only once it is done (`offer`). Coins and item change hands as the item box opens (rsprox
+  // 232/03170 ticks 5118 and 5280, a character with the quest done).
+  ["Selim", {
+    offer: { "Could you sell me another Keris?": (p) => hasQuest(p, "Beneath Cursed Sands") },
+    conditions: { ZH7QVC: coinsBelow(20000), "1f3Siz": coinsAtLeast(20000), D3sMpc: coinsBelow(60000), "-dvb1Z": coinsAtLeast(60000) },
+    steps: {
+      "-nvHfO": { pay: 20000, give: [["KERIS", 1]], box: ["KERIS"] },
+      DIC4H2: { pay: 60000, give: [["KERIS_PARTISAN", 1]], box: ["KERIS_PARTISAN"] },
+    },
+  }],
+  // Yanille: 12 bolts for a spike and a fee (Wiki: Leon, Kebbit bolts).
+  ["Leon", {
+    conditions: {
+      x25rrX: spikeAndCoins("KEBBIT_SPIKE", 20), mJ9qsA: (p) => !spikeAndCoins("KEBBIT_SPIKE", 20)(p),
+      nKBgcA: spikeAndCoins("LONG_KEBBIT_SPIKE", 40), n0Nc3u: (p) => !spikeAndCoins("LONG_KEBBIT_SPIKE", 40)(p),
+    },
+    steps: {
+      Q1AnJe: { take: [["KEBBIT_SPIKE", 1]], pay: 20, give: [["KEBBIT_BOLTS", 12]], box: ["KEBBIT_BOLTS"] },
+      RMT2EV: { take: [["LONG_KEBBIT_SPIKE", 1]], pay: 40, give: [["LONG_KEBBIT_BOLTS", 12]], box: ["LONG_KEBBIT_BOLTS"] },
+      dE6iVz: { box: ["KEBBIT_SPIKE", "COINS"] },
+      or3kMj: { box: ["LONG_KEBBIT_SPIKE", "COINS"] },
+    },
+  }],
+  // Port Sarim, after Swan Song, to anyone not carrying one (rsprox 233/00466 tick 360).
+  ["Malignius Mortifer", {
+    conditions: { eDFsOt: (p) => !has("BROWN_APRON")(p) && hasQuest(p, "Swan Song") },
+    steps: { cimSOb: { give: [["BROWN_APRON", 1]] } },
+  }],
+  // Varrock: the hat of A Tail of Two Cats, once it is lost; nobody owns both (Wiki: Doctor's hat). The hat
+  // arrives as its item box opens (rsprox 232/03219 tick 5291).
+  ["Apothecary", {
+    conditions: { l2g7zf: (p) => hasQuest(p, "A Tail of Two Cats") && !owns(p, "DOCTORS_HAT", "NURSE_HAT") },
+    steps: {
+      eI2tqU: { give: [["NURSE_HAT", 1]] },
+      "02CkCw": { box: ["NURSE_HAT"] },
+      UW5iDU: { give: [["DOCTORS_HAT", 1]] },
+      Xgot9z: { box: ["DOCTORS_HAT"] },
+    },
+  }],
+  // The Pandemonium: a lost captain's log, with its item box (rsprox 229/00672 tick 879).
+  ["Junior Jim", {
+    conditions: { "sG-kBP": (p) => !owns(p, "CAPTAINS_LOG_2"), "87eQY_": (p) => owns(p, "CAPTAINS_LOG_2") },
+    steps: { "59uVyL": { give: [["CAPTAINS_LOG_2", 1]], box: ["CAPTAINS_LOG_2"] } },
+  }],
+  // Varrock: the coin goes as he thanks for it (rsprox 232/03216 tick 2632).
+  ["Tramp", {
+    conditions: { "eC-QW0": coinsAtLeast(1), oNd1jQ: coinsBelow(1) },
+    steps: { YcvhmA: { pay: 1 } },
+  }],
+  // Miscellania: 15 coins each; the line without them is rsprox 227/910365 tick 2302, a sale 227/910438 tick 651.
+  ["Gardener Gunnhild", {
+    conditions: {},
+    steps: {
+      "PQ6-FG": { pay: 15, give: [["RAKE", 1]], poor: GUNNHILD_POOR },
+      r7VTts: { pay: 15, give: [["IRON_SICKLE", 1]], poor: GUNNHILD_POOR },
+    },
+  }],
+  // The coal trucks: free, as many as asked for (Wiki: Stankers, Poison chalice).
+  ["Stankers", { conditions: {}, steps: { "DaUoz-": { give: [["POISON_CHALICE", 1]] } } }],
+  // Barrows: one of his talks (Wiki: Crumbling tome, 1/4). The box is the one he gives the same book with in
+  // His Faithful Servants (rsprox 242/930019, 227/910449 tick 24234).
+  ["Strange Old Man", {
+    conditions: {},
+    steps: { gzPl7a: { give: [["CRUMBLING_TOME", 1]], box: ["CRUMBLING_TOME"], says: "The Strange Old Man gives you a book." } },
+  }],
+  // His stew is a Trailblazer Reloaded League option.
+  ["Bast", { conditions: { "2TNYNd": () => false }, steps: {} }],
 ]);
 
 /** Glasses each player handed over in this conversation, paid on the next "2 coins" step. */
@@ -211,7 +303,11 @@ function answerCondition(event) {
     // Kudos skill rewards are not built here, so the clerk never has one to give.
     if (event.stepId === MUSEUM_HAS_REWARDS) return false;
     if (event.stepId === MUSEUM_NO_REWARDS) return true;
-    return null;
+    if (!MUSEUM_KUDOS.has(event.stepId)) return null;
+    const [from, below] = MUSEUM_KUDOS.get(event.stepId);
+    const query = { player, kudos: 0 };
+    pluginApi.emitCustomEvent("museum:get-kudos", query);
+    return query.kudos >= from && query.kudos < below;
   }
   const scripted = SCRIPTED.get(page)?.conditions[event.stepId];
   if (scripted) return scripted(player);
@@ -317,6 +413,14 @@ function runScripted(player, { take = [], give: gives = [], pay = 0, set, once }
   return true;
 }
 
+/** Leaves out the menu entries this player isn't offered (`offer`). */
+function onMenu(notice) {
+  const { player, definition } = notice;
+  const offer = SCRIPTED.get(definition?.getName?.())?.offer;
+  if (!player || !offer || !Array.isArray(notice.options)) return;
+  notice.options = notice.options.filter(({ text }) => !Object.hasOwn(offer, text) || offer[text](player));
+}
+
 function onAction(event) {
   const { player, step } = event;
   const page = pageOf(event);
@@ -326,13 +430,21 @@ function onAction(event) {
 
   // Message steps are emitted twice (as an action, then as kind "message"); act once.
   if (step.type === "message" && event.kind !== "message") return;
+  if (step.saysBox) { event.box = { items: step.saysBox.map((key) => ids()[key]) }; return; }
   const scripted = SCRIPTED.get(page)?.steps[step.id];
   if (scripted) {
+    if (scripted.poor && coins(player) < scripted.pay) {
+      event.handled = true;
+      event.steps = [{ player: scripted.poor }, { type: "end" }];
+      return;
+    }
     const done = runScripted(player, scripted);
     if (step.type === "action") event.handled = true;
     // A refusal stops the talk before its thanks ("Thanks! I will put this to good use."); a refused
     // message step also skips its "gives you" line (handled), as the refusal message was sent.
     if (!done && !scripted.continueIfRefused) event.handled = event.end = true;
+    else if (done && scripted.says) event.steps = [{ type: "message", id: step.id, text: scripted.says, saysBox: scripted.box }];
+    else if (done && scripted.box && step.type === "message") event.box = { items: scripted.box.map((key) => ids()[key]) };
     return;
   }
   const healSpec = HEALS.get(page);
@@ -362,5 +474,6 @@ module.exports = {
     api.persistAttribute(FRITZ_EXPLAINED_ATTRIBUTE, false);
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:action", onAction);
+    api.onCustomEvent("npc-dialogue:menu", onMenu);
   },
 };

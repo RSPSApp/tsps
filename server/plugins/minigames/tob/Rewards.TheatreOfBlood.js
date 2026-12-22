@@ -173,24 +173,34 @@ function rollRaid(raid, random = Math.random) {
   };
   const shares = players.reduce((sum, player) => sum + shareOf(player), 0);
   const boost = shares > 0 ? players.reduce((sum, player) => sum + shareOf(player) * boosts.get(player), 0) / shares : 1;
+  // player -> the unique in their chest: the finder's, and with team uniques everyone's own.
+  const uniques = new Map();
+  const giveUnique = (player) => {
+    // "drops:rolled" { player, source, drops }: content may change the unique before it is kept (a league's finished items).
+    const drops = [{ id: weightedPick(uniqueTable(I, table.hilt), ([, weight]) => weight, random)[0], amount: 1 }];
+    Shared.api()?.emitCustomEvent?.("drops:rolled", { player, source: CHANCE_SOURCE, drops });
+    if (drops[0]?.id >= 0) uniques.set(player, drops[0].id);
+  };
   if (random() < table.unique * teamStanding * boost) {
     const pick = weightedPick(players, (player) => shareOf(player) * boosts.get(player), random);
     if (pick) {
       uniqueWinner = pick;
-      // "drops:rolled" { player, source, drops }: content may change the unique before it is kept (a league's finished items).
-      const drops = [{ id: weightedPick(uniqueTable(I, table.hilt), ([, weight]) => weight, random)[0], amount: 1 }];
-      Shared.api()?.emitCustomEvent?.("drops:rolled", { player: pick, source: CHANCE_SOURCE, drops });
-      uniqueId = drops[0]?.id ?? -1;
+      giveUnique(pick);
+      uniqueId = uniques.get(pick) ?? -1;
       if (uniqueId < 0) uniqueWinner = null;
+      // "raid:team-uniques" { player, raid, hardMode, raidLevel, team }: content may give every raider a unique of their own (the leagues' Hard Mode).
+      const request = { player: pick, raid: "tob", hardMode: raid.mode === "hard", team: false };
+      if (uniqueWinner) Shared.api()?.emitCustomEvent?.("raid:team-uniques", request);
+      if (request.team) for (const player of players) if (player !== pick) giveUnique(player);
     }
   }
   const commons = commonTable(I);
   for (const player of players) {
     const member = raid.member(player);
     const loot = [];
-    if (player === uniqueWinner) {
+    if (uniques.has(player)) {
       // Marked so the party hears of it when its finder first opens the loot (announceUnique).
-      loot.push({ id: uniqueId, amount: 1, unique: true });
+      loot.push({ id: uniques.get(player), amount: 1, unique: true });
     } else if (damageDealt(member) <= 0) {
       loot.push({ id: I.CABBAGE, amount: 1 }, { id: DEADWEIGHT_MESSAGE, amount: 1 });
     } else {
@@ -211,7 +221,7 @@ function rollRaid(raid, random = Math.random) {
     }
     result.set(player, loot);
   }
-  return { loot: result, uniqueWinner, uniqueId };
+  return { loot: result, uniqueWinner, uniqueId, uniques };
 }
 
 function lootOf(player) {
@@ -239,6 +249,12 @@ function enterRaid({ raid, player }) {
   if (!(raid.room instanceof RewardsRoom)) loseLoot(player);
 }
 
+/** The collection log takes the raid's own weapon, also when a league got it as the megarare voucher (rsprox 227/01757 t26210). */
+function loggedId(id) {
+  const { CacheDefinitions, ItemIdentifiers } = Shared.core();
+  return id === CacheDefinitions.getObjId("leagues_megarare_voucher") ? ItemIdentifiers.SCYTHE_OF_VITUR_UNCHARGED_ : id;
+}
+
 /**
  * The chest's loot reaches the collection log when the interface is opened, as the Tombs' loot
  * does. Lil' Zik is left to the pet delivery (`npc-drops:roll`), which already logs it, so it
@@ -256,7 +272,7 @@ function logLoot(player) {
     if (amount > 0 && entry.id !== LIL_ZIK) {
       tracked.push([entry.id, amount]);
       // The popup a tick after the line, as for other loot (227/01779 t8334-8335, 227/01837 t7061-7062).
-      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount, popupLater: true });
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: loggedId(entry.id), amount, popupLater: true });
     }
     if (entry.loggedAmount !== entry.amount) {
       entry.loggedAmount = entry.amount;
@@ -278,9 +294,9 @@ class RewardsRoom extends Raid.Room {
     this.slots = new Map(raid.players.map((player, slot) => [player, slot]));
     this.opened = new Set();
     this.chests = [];
-    const { loot, uniqueWinner, uniqueId } = rollRaid(raid);
+    const { loot, uniques } = rollRaid(raid);
     for (const [player, items] of loot) setLoot(player, items);
-    this.uniqueSlot = uniqueWinner ? this.slots.get(uniqueWinner) : -1;
+    this.uniqueSlots = new Set([...uniques.keys()].map((player) => this.slots.get(player)));
     raid.players.forEach((player, slot) => {
       const chest = CHESTS[slot];
       if (chest) this.chests[slot] = this.placeObject(chest.id, chest, 10, chest.face);
@@ -296,7 +312,7 @@ class RewardsRoom extends Raid.Room {
     const mine = this.slots.get(player);
     const sender = player.getPacketSender();
     CHESTS.forEach((chest, slot) => {
-      const unique = slot === this.uniqueSlot;
+      const unique = this.uniqueSlots.has(slot);
       const state = slot === mine ? (unique ? CHEST_STATE.MINE_UNIQUE : CHEST_STATE.MINE) : (unique ? CHEST_STATE.OTHERS_UNIQUE : CHEST_STATE.OTHERS);
       sender.sendVarbit(chest.varbit, state);
     });
@@ -324,7 +340,7 @@ class RewardsRoom extends Raid.Room {
     // unique's line, the collection log's chat line and the loot interface a tick later.
     this.later(1, () => {
       ObjectManager.deregister(this.chests[slot], true);
-      this.chests[slot] = this.placeObject(slot === this.uniqueSlot ? OPENED.UNIQUE : OPENED.REGULAR, chest, 10, chest.face);
+      this.chests[slot] = this.placeObject(this.uniqueSlots.has(slot) ? OPENED.UNIQUE : OPENED.REGULAR, chest, 10, chest.face);
     });
     this.later(2, () => openLoot(player));
     return true;

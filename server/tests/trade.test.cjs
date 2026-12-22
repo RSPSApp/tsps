@@ -162,7 +162,7 @@ test("closing either trade screen cancels both offers by every interface-close r
   let closed;
   require("../plugins/interface/Trading.plugin").register({
     core: { TradeState: require("../dist/game/content/Trading").TradeState },
-    onCustomEvent: (name, handler) => { assert.equal(name, "interface:closed"); closed = handler; },
+    onCustomEvent: (name, handler) => { if (name === "interface:closed") closed = handler; },
   });
   t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
     if (name === "interface:closed") closed(event);

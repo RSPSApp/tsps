@@ -1,0 +1,40 @@
+# Pete Kayer's Challenges
+
+The safe, solo PvP tutorial in the Ferox Enclave
+([Wiki](https://oldschool.runescape.wiki/w/Pete_Kayer%27s_Challenges)), issue #7855. Only its rewards
+are built. Pete, his menu, the challenges and the two fights are not, so nothing in the game completes
+the final challenge or hands out vouchers yet.
+
+No public rsprox recording has any of this, so the behaviour is the Wiki's and the cache's (revision
+243), and the lines marked "ours" are placeholders for a recording's.
+
+## Rewards
+
+| Part | What it does | Where |
+| --- | --- | --- |
+| Ancient fabric (`pvptut_fabric`) | Used on an imbued Saradomin, Zamorak or Guthix cape: the imbued ancient cape. On their Deadman versions: the Deadman one. For good | `server/plugins/items/data/ornament-kits.json` |
+| Fabric on an imbued god max cape | The imbued ancient max cape and hood, for good; it needs the matching hood | `fabric` in `server/plugins/items/data/skillcapes.json`, `MaxCape.SkillCapes.js` |
+| Imbued ancient cape on a max cape and hood | The same pair; a knife takes it apart | `combined` in `skillcapes.json` |
+| Pete's vouchers (`pvptut_reward_voucher`) | Used on Justine: a Last Man Standing point each, the whole stack at once (ours) | `server/plugins/minigames/lms/Rewards.LastManStanding.js` |
+| Justine's tradeable rewards | Sold after a Last Man Standing win or the final challenge | the same file |
+| Pete's crate (loc 62533, at 3138,3633) | Loot gives an ancient fabric after the final challenge, at a total level of 750 | `server/plugins/minigames/PeteKayersChallenges.plugin.js` |
+
+The imbued capes, ancient ones included, need 75 Magic to wear, the cache's own requirement (params 434 and
+436), and the ancient max cape and hood 99 in everything, as the other god max capes do
+(`server/data/definitions/item-gameplay.json`).
+
+The final challenge's completion is the cache's own varbit, `pvptut_boss_expert_complete` (16248). The
+client's `br_reward_shop_*` scripts show the tradeable rewards on varp 262 (wins) above 0 or that varbit
+at 1; Justine and the crate read the same varbit on the server.
+
+## Ours
+
+- "You apply the ancient fabric." and the crate's four lines.
+- The line for exchanged vouchers is the recorded one for Last Man Standing points earned.
+- The crate gives a fabric on every Loot; the Wiki sets no limit.
+
+## Not done
+
+- The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
+  cache has a locked imbued ancient cape (34637) but no locked max cape.
+- The crate's Load-outs option, which belongs to the load-out menu.

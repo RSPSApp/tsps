@@ -582,9 +582,13 @@ class ClientQueries {
     return player ? require("./ObjectReach.PlayerSdk").mapLayer(player) : null;
   }
 
-  /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
+  /**
+   * A token for the instance the player is in (null in the open world): equal tokens, same instance. The server's answer, for the plan's
+   * side (PLAN_READS), not the client's map layer (#region): Pest Control's area, on the real map, has none, and a copy of the map
+   * has none until its region rebuild is sent.
+   */
   instance(handle) {
-    return tokenOf(this.#region(handle));
+    return tokenOf(this.#srv(handle)?.getPrivateArea?.());
   }
 
   /** Where the player stands: `{ x, y, z }`. */
@@ -1036,6 +1040,8 @@ class ClientQueries {
       if (upgrade && varbit(upgrade[1]) === 1) requirement = upgrade[2];
     }
     if (this.maxLevel(handle, "prayer") < requirement) return false;
+    // deadman_remove_prayer_def_req (10949): no Defence level for Chivalry, Rigour and Augury.
+    if (view && varbit(10949) === 1 && [PrayerData.CHIVALRY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data)) return true;
     const defence = data === PrayerData.CHIVALRY ? 65 : [PrayerData.PIETY, PrayerData.RIGOUR, PrayerData.AUGURY].includes(data) ? 70 : 0;
     return this.maxLevel(handle, "defence") >= defence;
   }

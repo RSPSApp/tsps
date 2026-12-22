@@ -434,8 +434,8 @@ module.exports = function registerCrabQuestQuest(api) {
 
   const DONE_JOINED_VARIANT = "crab-hunting-investigating-a-tree-plant-or-bush-after-the-crab-goes-to-practice";
   const WHILE_OUT_VARIANT = "crab-hunting-investigating-a-tree-plant-or-bush-while-the-crab-is-out";
-  const NEED_NET_TEXT = "You need a big net to gather items from this floatsam.";
-  const NO_SPACE_TEXT = "You can't carry any more floatsam.";
+  const NEED_NET_TEXT = "You need a big net to gather items from this flotsam.";
+  const NO_SPACE_TEXT = "You can't carry any more flotsam.";
   const NOTHING_LEFT_TEXT = "There is nothing left here.";
   const CRAFT_MESSAGE_TEXT = "You fashion a makeshift string instrument out of the flotsam.";
   const SHELL_COLLECTION_RECOVERY_TEXT =
@@ -1457,7 +1457,7 @@ module.exports = function registerCrabQuestQuest(api) {
     // The flotsam is the dream's own; nothing on the real beach changes the quest.
     if (!Dream.active(player)) return;
     if (quest.getStage(player) < STAGE_MATERIALS) {
-      playSteps(player, MAIN_CRAB_NPC_ID, variantSteps("drinking-from-bottle-interacting-with-the-floatsam"));
+      playSteps(player, MAIN_CRAB_NPC_ID, variantSteps("drinking-from-bottle-interacting-with-the-flotsam"));
       return;
     }
     if (!hasItem(player, BIG_FISHING_NET_ITEM_ID)) {
@@ -1559,9 +1559,9 @@ module.exports = function registerCrabQuestQuest(api) {
       case "0nXch7":
         for (const itemId of ENCHANTED_LYRE_ITEM_IDS) if (hasItem(player, itemId)) return true;
         return false;
-      case "rpY0DE":
+      case "ISkxDT":
         return !hasItem(player, BIG_FISHING_NET_ITEM_ID);
-      case "6SReDK":
+      case "vB3BuV":
         return player.getInventory().getFreeSlots() === 0;
       case "N8bbIk":
         return !materialsFished(player) && !hasAllMaterials(player) && !instrumentMade(player);
@@ -1666,7 +1666,7 @@ module.exports = function registerCrabQuestQuest(api) {
     ["See ya!", (player) => setStage(player, STAGE_SHELLS)],
     ["I'll see what I can do.", (player) => setStage(player, STAGE_MATERIALS)],
     ["That one sounds absolutely awful. Yeet!", tossBadShell],
-    ["Don't worry, floatsam never stays away from this island for very long. Yep, there it is!", returnFloatsam],
+    ["Don't worry, flotsam never stays away from this island for very long. Yep, there it is!", returnFloatsam],
     ["Luckily, the rubbish didn't stay away from our island for long. Maybe you can just fish the materials for another one.", returnFloatsam],
     ["I didn't notice anything, but I will go and check.", (player) => remember(player, TOLD_COMMOTION_ATTRIBUTE)],
     ["Hmm-mmm! I got you!", (player) => remember(player, TOLD_GIRLS_ATTRIBUTE)],

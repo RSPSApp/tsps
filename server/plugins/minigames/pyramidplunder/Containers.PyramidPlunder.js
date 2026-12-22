@@ -322,8 +322,6 @@ function lidOff(player, run, lid, random) {
   run.pushing = false;
   if (!Common.claim(run, "sarcophagus")) return;
   const room = run.room;
-  // A room's sarcophagus opened (the Desert Diary's first-room task).
-  Common.getApi()?.emitCustomEvent?.("pyramid-plunder:sarcophagus-opened", { player, room });
   Common.send(player, v.sarcophagus, SARCOPHAGUS.OPENING);
   animate(player, Common.ids().anim.lidOff);
   Common.areaSound(player, Common.ids().sound.lidArea, lid);
@@ -339,6 +337,8 @@ function lidOff(player, run, lid, random) {
       Common.spam(player, Common.MESSAGES.mummy);
       spawnHostile(player, Common.ids().npc.mummy);
     }
+    // A room's sarcophagus opened (the Desert Diary's first-room task), with its artefact (rsprox 227/1788 tick 6793).
+    Common.getApi()?.emitCustomEvent?.("pyramid-plunder:sarcophagus-opened", { player, room });
     loot(player, run, artefact, random);
   });
 }

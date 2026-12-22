@@ -295,7 +295,8 @@ function addFire(fight) {
   for (const { tile, rotation } of tiles) {
     const along = rotation === 1 ? tile[0] : tile[1];
     const fromCorner = Math.min(along - min, max - along) - 1;
-    Pieces.addLoc(fight, s.fire, tile, { rotation, anim: s.fireAnims[Math.min(fromCorner, s.fireAnims.length - 1)] });
+    // Moonfire (51054) is solid in the cache, as on the Blue Moon's ring.
+    Pieces.addLoc(fight, s.fire, tile, { rotation, anim: s.fireAnims[Math.min(fromCorner, s.fireAnims.length - 1)], solid: true });
   }
 }
 

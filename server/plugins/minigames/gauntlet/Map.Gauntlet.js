@@ -69,6 +69,17 @@ function roomRotation(gridX, gridY, random) {
   return randomInt(random, 4);
 }
 
+/** A square's south-western tile once its room is turned: the square turns as one piece. */
+function turnSquare(spot, size, rotation) {
+  const last = ROOM_TILES - size;
+  switch (rotation & 3) {
+    case 1: return { x: spot.y, y: last - spot.x };
+    case 2: return { x: last - spot.x, y: last - spot.y };
+    case 3: return { x: last - spot.y, y: spot.x };
+    default: return { x: spot.x, y: spot.y };
+  }
+}
+
 /**
  * Wiki (The Gauntlet, changes of 22 July 2026): demi-bosses can be in any edge or corner room, and the
  * north-, east-, south- and west-most rooms from the centre always hold one.
@@ -241,5 +252,5 @@ function createMap(options) {
 
 module.exports = {
   GRID, CENTRE, ROOM_TILES, SIDES, FLOOR_ITEM_TICKS,
-  roomType, roomRotation, isDemiBossRoom, planLayout, GUARANTEES, createMap,
+  roomType, roomRotation, turnSquare, isDemiBossRoom, planLayout, GUARANTEES, createMap,
 };

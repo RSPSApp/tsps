@@ -71,11 +71,15 @@ module.exports = function registerFishingContestQuest(api) {
   /** "You hand over the money and receive a fishing rod." at Grandpa Jack. */
   const ROD_PURCHASE_MESSAGE_ID = "qkk2D3";
   /** "You show Morris your pass." in both Morris transcripts. */
-  const MORRIS_SHOWS_PASS_IDS = new Set(["O2HuL5", "VItnPp"]);
+  const MORRIS_TALK_PASS = "O2HuL5";
+  const MORRIS_GATE_PASS = "VItnPp";
   const SPARE_TROPHY_LINE = "I have a spare";
 
   const DwarfHandlerIds = new Set([NpcIdentifiers.AUSTRI, NpcIdentifiers.VESTRI]);
   const BONZO_NPC_ID = NpcIdentifiers.BONZO;
+  const GATE_VARIANT = "entering-the-competition-clicking-on-the-gate";
+  const MORRIS_TILE = new Location(2643, 3440, 0);
+  const ENTER_GATE = "fishing-contest:enter-gate";
   const MORRIS_NPC_ID = NpcIdentifiers.MORRIS;
 
   const FISHING_PASS_ITEM_ID = ItemIdentifiers.FISHING_PASS;
@@ -530,8 +534,27 @@ module.exports = function registerFishingContestQuest(api) {
       }
       return;
     }
-    if (npcId === MORRIS_NPC_ID && MORRIS_SHOWS_PASS_IDS.has(stepId)) {
+    if (npcId === MORRIS_NPC_ID && stepId === MORRIS_TALK_PASS) {
       if (has(player, FISHING_PASS_ITEM_ID)) player.setAttribute(GATE_ATTRIBUTE, true);
+      return;
+    }
+    if (npcId === MORRIS_NPC_ID && stepId === MORRIS_GATE_PASS) {
+      if (has(player, FISHING_PASS_ITEM_ID)) event.box = { items: [FISHING_PASS_ITEM_ID] };
+      else event.end = true;
+      return;
+    }
+    if (npcId === MORRIS_NPC_ID && stepId === ENTER_GATE) {
+      event.handled = true;
+      const object = event.step.gate;
+      const at = object.getLocation();
+      const here = player.getLocation();
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || quest.getStage(player) < STAGE_STARTED ||
+          !has(player, FISHING_PASS_ITEM_ID) || here.getZ() !== at.getZ() ||
+          here.getX() !== at.getX() + 1 || here.getY() !== at.getY() ||
+          player.getPrivateArea() !== object.getPrivateArea()) return;
+      const open = { player, object, handled: false };
+      api.emitCustomEvent("door:open", open);
+      if (open.crossingAccepted) player.setAttribute(GATE_ATTRIBUTE, true);
       return;
     }
     if (DwarfHandlerIds.has(npcId) && stepId === COMPLETE_ACTION_ID) {
@@ -552,7 +575,12 @@ module.exports = function registerFishingContestQuest(api) {
   }
 
   /** Bonzo replaces a lost trophy during the "after winning" chat. */
-  function handleLine({ player, npcId, text }) {
+  function handleLine({ player, npcId, text, playing }) {
+    // Both Morris lines face his tile (4562c610668e49d4937365bd039b972d t669 and t676).
+    if (npcId === MORRIS_NPC_ID && playing?.variant === GATE_VARIANT) {
+      player.forcePositionToFace(MORRIS_TILE);
+      return;
+    }
     if (npcId !== BONZO_NPC_ID || !String(text ?? "").includes(SPARE_TROPHY_LINE)) return;
     if (quest.getStage(player) < STAGE_WON || quest.isComplete(player)) return;
     if (!has(player, FISHING_TROPHY_ITEM_ID)) player.getInventory().adds(FISHING_TROPHY_ITEM_ID, 1);
@@ -965,39 +993,24 @@ module.exports = function registerFishingContestQuest(api) {
     );
   }
 
-  /** Talking your way past Morris is what the gate asks for; the pass itself opens it. */
-  function routeHemensterGate(event) {
-    const location = event.object.getLocation();
-    if (!isHemensterGate(event.objectId, location)) return;
-    const { player } = event;
-    if (player.getAttribute(GATE_ATTRIBUTE)) return;
-    if (player.getLocation().getX() <= location.getX()) return; // already in the field
-    if (quest.getStage(player) < STAGE_STARTED || !has(player, FISHING_PASS_ITEM_ID)) return;
-    player.setAttribute(GATE_ATTRIBUTE, true);
-    startTranscript(api, player, MORRIS_NPC_ID, PAGE, "entering-the-competition-clicking-on-the-gate");
-  }
-
-  /**
-   * Doors.plugin.js opens the gate on its registered Gate/Open hook after asking
-   * through door:toggle. Claim the Hemenster gate only when the pass is missing, so
-   * the shared door state cannot let the player through without one.
-   */
+  // Start when the player reaches the gate. Switching leaves before
+  // showing the pass repeats Morris's question (3c2b27edff574d7d80fbd9f9d85d1f32 t4905-4910).
   function handleHemensterGateToggle(request) {
     if (request.handled) return;
-    const { player, objectId } = request;
-    const location = request.location ?? request.object?.getLocation?.();
-    if (!location || !isHemensterGate(objectId, location)) return;
-    // The route handler stops asking once the pass has been shown, and never
-    // blocks the field side; leave both cases to Doors so the player can leave.
+    const { player, objectId, object } = request;
+    if (!object || !HEMENSTER_GATE_TILES.has(objectId)) return;
+    const location = object.getLocation();
+    if (!isHemensterGate(objectId, location) || player.getLocation().getX() <= location.getX()) return;
     if (player.getAttribute(GATE_ATTRIBUTE)) return;
-    if (player.getLocation().getX() <= location.getX()) return;
-    if (quest.getStage(player) >= STAGE_STARTED && has(player, FISHING_PASS_ITEM_ID)) return;
     request.handled = true;
     if (quest.getStage(player) < STAGE_STARTED) {
       player.sendMessage("You need to start the Fishing Contest quest before entering the competition.");
-      return;
+    } else if (!has(player, FISHING_PASS_ITEM_ID)) {
+      player.sendMessage("You need a fishing pass to enter the competition.");
+    } else {
+      startTranscript(api, player, MORRIS_NPC_ID, PAGE, GATE_VARIANT,
+        steps => [...steps, { type: "action", id: ENTER_GATE, gate: object }]);
     }
-    player.sendMessage("You need a fishing pass to enter the competition.");
   }
 
   /** The tunnel is the quest reward; only a completed quest may use it. */
@@ -1079,7 +1092,6 @@ module.exports = function registerFishingContestQuest(api) {
   api.onObjectInteraction("Wall Pipe", { Search: searchWallPipe });
   api.onItemOnObject(useItemOnWallPipe);
   api.onObjectRoute(routeWallPipe);
-  api.onObjectRoute(routeHemensterGate);
   api.onCustomEvent("door:toggle", handleHemensterGateToggle);
   api.onCustomEvent("ladders:climb", blockTunnelClimb);
 };

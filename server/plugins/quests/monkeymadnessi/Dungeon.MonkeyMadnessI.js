@@ -11,6 +11,7 @@
  *   recorded falls did.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const PlayerHitSounds = require("../../combat/PlayerHitSounds.plugin");
 
 const TUNNEL = Object.freeze({ minX: 2688, maxX: 2815, minY: 9088, maxY: 9151 });
 /** The gnomes' end of it, where nothing falls. */
@@ -29,7 +30,6 @@ const TRAPS = Object.freeze({
   spears: { share: 0.075, animation: 459, sound: 1383 },
   rock: { share: 0.2, animation: 462, sound: 2477, reset: { animation: 463, ticks: 2 } },
 });
-const HURT = Object.freeze({ sound: 521, delay: 20 });
 const SPIKE_POISON = 4; // Ours: the recorded account was immune, so its strength is not known.
 
 module.exports = function createTunnel(api, common) {
@@ -49,11 +49,14 @@ module.exports = function createTunnel(api, common) {
     if (walkers.has(player) && below(player)) step();
   }));
 
+  /** The hit plays the player's own hurt voice: live, any of 518-521 (ticks 2600-2838). */
   function hurt(player, share) {
     const damage = Math.ceil(player.getHitpoints() * share);
     if (damage < 1) return;
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
-    common.sound(player, HURT.sound, HURT.delay);
+    const hit = new HitDamage(damage, HitMask.RED).onApplied((taken) => {
+      if (taken > 0) PlayerHitSounds.playOwnHurtSound(player);
+    });
+    player.getCombat().getHitQueue().addPendingDamage([hit]);
   }
 
   // ==========================================================================

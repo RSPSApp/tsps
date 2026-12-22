@@ -496,6 +496,47 @@ test("a guard's punch that kills does not jail the player after the respawn", as
   assert.notEqual(p.getAttribute(ATTRIBUTE("jail-count")), 1);
 });
 
+test("Zooknock's amulet spell: four silent ticks, then his light, the sound and the two items together", async (t) => {
+  const f = await onAtoll(t, [2805, 9143, 0], { items: [ITEM.dentures, ITEM.mould, ITEM.bar],
+    attributes: { [ATTRIBUTE("garkor-asked")]: true, [ATTRIBUTE("zooknock-met")]: true } });
+  const lights = [];
+  const perform = h.core.Mobile.prototype.performGraphic;
+  t.mock.method(h.core.Mobile.prototype, "performGraphic", function (graphic) {
+    if (this.isNpc?.()) lights.push([f.tick, graphic.getId(), graphic.getHeight()]);
+    return perform.call(this, graphic);
+  });
+  for (const id of [ITEM.dentures, ITEM.mould, ITEM.bar]) await useOn(f, id, 7170);
+  const moment = f.said.findIndex(({ text }) => text.endsWith("Now give me a moment."));
+  const box = f.said[moment + 1];
+  assert.ok(box?.text.startsWith("Zooknock hands you back the gold bar"), JSON.stringify(f.said.slice(moment)));
+  const closed = f.calls.find(({ tick, name }) => name === "sendSoundEffect" && tick > f.said[moment].tick);
+  assert.deepEqual(closed.args.slice(0, 1), [190]);
+  assert.deepEqual(lights.map(([, id, height]) => [id, height]), [[160, 80]]);
+  // Continued on the tick after the line is shown (play), then four ticks of nothing (ticks 3186-3190).
+  assert.equal(closed.tick - f.said[moment].tick, 1 + 4);
+  assert.equal(lights[0][0], closed.tick);
+});
+
+test("the tunnel's hits use the player's own hurt voice, not always the same one", async (t) => {
+  const voices = new Set();
+  const nothing = () => {};
+  require("../plugins/combat/PlayerHitSounds.plugin").register({ core: h.core, persistAttribute: nothing, onCustomEvent: nothing,
+    onPlayerLogin: nothing, onCombatHitResolved: nothing, onServerStartup: (start) => start() });
+  const f = await onAtoll(t, [2776, 9119, 0]);
+  const maximum = f.player.getHitpoints();
+  for (let i = 0; i < 1500 && voices.size < 2; i++) {
+    f.player.setHitpoints(maximum);
+    const from = f.calls.length;
+    h.tick(f);
+    f.player.getCombat().getHitQueue().process(h.core.World.processCycle);
+    for (const { name, args } of f.calls.slice(from)) {
+      const id = name === "sendSoundEffect" ? args[0] : null;
+      if (id >= 518 && id <= 521) voices.add(id);
+    }
+  }
+  assert.ok(voices.size >= 2, `one of 518-521 each time (ticks 2600-2838): ${[...voices]}; heard ${[...new Set(f.calls.filter(({ name }) => name === "sendSoundEffect").map(({ args }) => args[0]))]}`);
+});
+
 test("the denture and mould crates ask with the box's own No and Yes buttons", async (t) => {
   for (const [crate, tileOf, stand, item] of [
     [4715, [2767, 2769], [2767, 2770, 0], ITEM.dentures], // ticks 2126-2130
@@ -524,5 +565,7 @@ test("the denture and mould crates ask with the box's own No and Yes buttons", a
     assert.equal(h.shown(f), null, "No closes the box");
     await box(1); // Yes (sub=1, ticks 2129 and 2181)
     assert.equal(has(f, item), 1, "Yes takes one");
+    const sounds = f.calls.filter(({ name }) => name === "sendSoundEffect").map(({ args }) => args[0]);
+    assert.ok(sounds.includes(2582), `both crates sound as the item is taken: ${sounds}`);
   }
 });

@@ -91,6 +91,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     CountdownTask,
     DialogueChainBuilder,
     Equipment,
+    Graphic,
     HitDamage,
     HitMask,
     Item,
@@ -341,9 +342,15 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   const NO_ANIMATION = 856;
   const FURNACE_ANIMATION = 899;
   const FURNACE_SOUND = 2725;
-  const SPELL_SOUND = 190; // Zooknock's two castings
+  // Zooknock's two castings. For the amulet he falls silent for four ticks first, then the light, the sound and the
+  // items come together (capture local 1003132, ticks 3186-3190).
+  const SPELL_SOUND = 190;
+  const SPELL_GRAPHIC = Object.freeze({ id: 160, height: 80 });
+  const SPELL_TICKS = 4;
+  const SPELL_LINE_END = "Now give me a moment.";
   const OOKS_SOUND = 1679;
-  const DENTURES_SOUND = 2582;
+  /** The dentures' and the mould's crates (ticks 2130 and 2182); no recording has the spare controls taken. */
+  const CRATE_SOUND = 2582;
   const ARROW_ITEM = ItemIdentifiers.IRON_ARROW_P_; // 885
   const COINS_PILE_ITEM = 1004; // the reward box's heap of coins
   const HOLE_TICKS = 8;
@@ -1246,6 +1253,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         giveReward(player, ENCHANTED_BAR_ITEM, 1);
         giveReward(player, MAMULET_MOULD_ITEM, 1);
         common.sound(player, SPELL_SOUND);
+        event.npc?.performGraphic(Graphic.delayed(SPELL_GRAPHIC.id, 0, SPELL_GRAPHIC.height));
         event.box = { items: [ENCHANTED_BAR_ITEM, MAMULET_MOULD_ITEM] };
         return;
       case "RO3XS3": // "Uncle!"
@@ -1372,7 +1380,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   function takeOne(player, itemId) {
     if (hasItem(player, itemId) || !roomFor(player)) return;
     addItem(player, itemId);
-    if (itemId === MONKEY_DENTURES_ITEM) common.sound(player, DENTURES_SOUND);
+    if (itemId !== SPARE_CONTROLS_ITEM) common.sound(player, CRATE_SOUND);
   }
 
   function handOver(player, itemId, givenAttribute) {
@@ -1578,6 +1586,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     if (effect) progress.afterLine(event, () => effect.run(player));
     progress.line(event);
     if (MONKEY_MINDER_IDS.has(npcId)) handleMinderLine(event);
+    if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(SPELL_LINE_END)) event.pauseTicks = SPELL_TICKS;
   }
 
   /** The cage comes after the Minder's last word, and the way out before the player's thanks. */

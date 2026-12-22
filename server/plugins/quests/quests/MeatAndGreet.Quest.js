@@ -796,7 +796,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
       scene.alpha = actor(player, scene, DIRE_WOLF_ALPHA_NPC_ID, ALPHA_TILE, [1483, 9501]);
       // No opFlags, as live: both Exit and Quick-exit are offered during the fight.
       scene.exit = sceneLoc(scene, DEN_EXIT_LOC);
-      later(scene, 2, () => scene.alpha?.forceChat("Grrr!"));
+      // Both fighters open the fight themselves (rsprox 1695, ticks 8200 and 8608).
+      later(scene, 2, () => {
+        scene.alpha?.forceChat("Grrr!");
+        scene.alpha?.getCombat().attack(player);
+      });
     });
     return true;
   }
@@ -884,7 +888,11 @@ module.exports = function registerMeatAndGreetQuest(api) {
       player.setUntargetable(false);
       api.emitCustomEvent("music:unlock-track", { player, trackId: ARENA_TRACK_ID });
       player.getPacketSender().sendSong(ARENA_TRACK_ID);
-      later(scene, 2, () => { fade(player, false); controls(player, false); });
+      later(scene, 2, () => {
+        fade(player, false);
+        controls(player, false);
+        scene.minotaur?.getCombat().attack(player);
+      });
     });
   }
 

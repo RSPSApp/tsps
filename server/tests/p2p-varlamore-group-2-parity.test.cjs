@@ -514,7 +514,7 @@ test('MAG wolf den: private den with the alpha, one pack call, Exit asking durin
   const exitFrame = () => p.log.filter(row => row[0] === 'sendObject' && row[1].getId() === 54691).at(-1)?.[1];
   assert.ok(exitFrame(), 'the instance Cave is placed over the map one, as live');
   assert.equal(exitFrame().getOpFlags?.(), undefined, 'Exit and Quick-exit during the fight, as live');
-  h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!');
+  h.tick(1); assert.equal(p.blocked, false); h.tick(1); assert.equal(alpha.said, 'Grrr!'); assert.equal(alpha.target, p, 'it attacks unprompted (#8252)');
   // Exit during the fight asks first (Wiki); No stays inside.
   h.namedObjects.get('Cave').Exit({ player: p });
   assert.equal(p.prompt.title, 'Are you sure you want to leave?'); h.choose(p, 'No.');
@@ -641,7 +641,7 @@ test('MAG marketing and the Colosseum: kebabs (12/14), Lelia eats one (16/18), t
   const minotaur = h.npcs.find(npc => npc.id === N.MINOTAUR_7); assert.deepEqual([minotaur.x, minotaur.y], [1824, 3113]); assert.equal(cutscene.removed, true);
   assert.ok(p.log.some(row => row[0] === 'sendObject' && row[1].getId() === 54689));
   assert.deepEqual(p.log.filter(row => /^sendHide(Npc|Obj)Ops$/.test(row[0])).slice(-2).map(row => row[1]), [false, false], 'the fight shows ops again');
-  h.tick(2); assert.equal(p.blocked, false);
+  h.tick(2); assert.equal(p.blocked, false); assert.equal(minotaur.target, p, 'it attacks unprompted (#8252)');
   h.hooks.onNpcDeath[0]({ npc: minotaur, npcId: N.MINOTAUR_7, killer: p });
   h.tick(1); assert.equal(h.quest.getStage(p), 22); h.tick(2);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [1820, 9484]); assert.equal(p.getArea(), null);

@@ -156,3 +156,26 @@ test("a pack that is not the Volcanic Mine pack is left to another handler", () 
   const p = player();
   assert.equal(OrePack.openOrePack({ player: p, itemId: 27019 }), false);
 });
+
+// Raging Echoes' ore-pack pickaxe comes repaired (Wiki: Raging_Echoes_League, Combo boss drops).
+test("a Raging Echoes character's pack pickaxe comes repaired; anyone else's is broken", (t) => {
+  const Combo = require("../plugins/modes/league/ComboDrops.LeagueMode");
+  const handlers = [];
+  require("../plugins/modes/league/Common.LeagueMode").init({ core, getPluginConfig: (key, fallback) => fallback });
+  Combo({ core, onCustomEvent: (name, handler) => { if (name === "drops:rolled") handlers.push(handler); } });
+  let open = null;
+  OrePack.attachOrePack({
+    onItemAction: (name, actions) => { open = actions.Open; },
+    emitCustomEvent: (name, event) => { if (name === "drops:rolled") handlers.forEach((handler) => handler(event)); },
+  });
+  t.mock.method(Math, "random", () => 0); // the 1/100 pickaxe hits
+  for (const [type, got, not] of [[5, 11920, 27695], [6, 27695, 11920], [null, 27695, 11920]]) {
+    const p = player({ [OrePack.PACK_ID]: 1 });
+    const attribute = p.getAttribute?.bind(p);
+    p.getAttribute = (key) => (key === "league:type" ? type : attribute?.(key));
+    p.getProfile = () => (type === null ? "main" : "league");
+    open({ player: p, itemId: OrePack.PACK_ID });
+    assert.equal(p.getInventory().contains(got), true, `league ${type}`);
+    assert.equal(p.getInventory().contains(not), false, `league ${type}`);
+  }
+});

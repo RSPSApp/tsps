@@ -7572,7 +7572,7 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
     const action = stepId => handlers.custom.get('npc-dialogue:action').forEach(h => h({player,stepId}));
     action('jpx35M');
     assert.equal(attrs.get('desert-treasure-ii:stranglewood-step'),'6:14','rsprox 1703 [2043]: 12 -> 14 as the scene starts');
-    action('nJRAbJ');
+    action('_BZGaE');
     assert.deepEqual(messages,['<col=e00a19>You disturb some of the Strangler tendrils...</col>']);
     assert.equal(attrs.get('desert-treasure-ii:city-entered'),undefined,'16 waits for the scene to end');
     action('o497df');

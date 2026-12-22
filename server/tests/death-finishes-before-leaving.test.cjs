@@ -837,6 +837,45 @@ for (const [name, start, goIn, held] of AREAS) {
   });
 }
 
+/** Teleports out of an area with the connection lost in time for the landing tick, and comes back. */
+async function teleportAndLose(start, goIn, target) {
+  const client = enterArea(start, goIn);
+  client.player.inLogoutCombat = () => false;
+  client.player.setHitpoints(99);
+  core.TeleportHandler.teleport(client.player, new core.Location(...target), core.TeleportType.NORMAL, false);
+  ticks(2);
+  client.socket.close();
+  World.process();
+  assert.equal(online(client), false, "gone on this tick");
+  await saved();
+  return login(client.name);
+}
+
+for (const [name, start, goIn] of AREAS) {
+  test(`${name}: a teleport that lands as the connection is lost is saved where it landed`, async () => {
+    const back = await teleportAndLose(start, goIn, [3213, 3424, 0]);
+    assert.deepEqual(tileOf(back.player), [3213, 3424, 0]);
+    World.process();
+    assert.ok(!back.player.getPrivateArea(), "not back in");
+    back.socket.close();
+    World.process();
+  });
+}
+
+test("a teleport into an area with a logout spot of its own, landing as the connection is lost, ends at that spot", async (t) => {
+  class Hall extends core.Area {
+    postLeave(mobile, logout) { if (logout) mobile.moveTo(new core.Location(3205, 3225, 0)); }
+  }
+  const hall = new Hall([new core.Boundary(3212, 3214, 3423, 3425, 0)]);
+  core.AreaManager.areas.unshift(hall);
+  t.after(() => core.AreaManager.areas.splice(core.AreaManager.areas.indexOf(hall), 1));
+  const [, start, goIn] = AREAS.find(([name]) => name === "Phantom Muspah");
+  const back = await teleportAndLose(start, goIn, [3213, 3424, 0]);
+  assert.deepEqual(tileOf(back.player), [3205, 3225, 0]);
+  back.socket.close();
+  World.process();
+});
+
 /** A private fight keeps a place for a partner who leaves alive, but not for one whose death brought them out. */
 test("the Royal Titans with a partner: a death ending as one leaves keeps the fight for the other", async () => {
   const Titans = boss("royaltitans/Area.RoyalTitans"), Shared = boss("royaltitans/Shared.RoyalTitans");

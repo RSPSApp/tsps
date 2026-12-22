@@ -76,7 +76,13 @@ function pickaxeFactor(player) {
   // Any pickaxe Mining knows (crystal, 3rd age, trailblazer...), by the level it needs.
   const request = { itemId: weapon, pickaxe: null };
   Shared.api().emitCustomEvent("mining:pickaxe", request);
-  const pickaxe = request.pickaxe;
+  let pickaxe = request.pickaxe;
+  // Barbarian Gathering's empty hands punch as a dragon pickaxe or better (Wiki): content's stand-in ("mining:tool").
+  if (!pickaxe && !(weapon > 0)) {
+    const hands = { player, pickaxes: require("../../skills/Mining.plugin").PICKAXES, pickaxe: null };
+    Shared.api().emitCustomEvent("mining:tool", hands);
+    pickaxe = hands.pickaxe && { rank: DRAGON_PICKAXE_LEVEL };
+  }
   if (!pickaxe) return 0;
   return (50 + Shared.level(player, "MINING") + Math.min(pickaxe.rank ?? pickaxe.requiredLevel ?? 1, DRAGON_PICKAXE_LEVEL)) / 150;
 }

@@ -1705,6 +1705,13 @@ test("Barbarian Gathering: bare hands chop and mine as the crystal axe and picka
 
   assert.equal(pickaxe.animation.getId(), 13869);
 
+  // The Great Guardians' weight, asked of empty hands: a dragon pickaxe's (50 + Mining + 61) / 150.
+  const Shared = require("../plugins/minigames/cox/Shared.ChambersOfXeric");
+  const Guardians = require("../plugins/minigames/cox/Guardians.ChambersOfXeric");
+  Shared.bind(skillApi());
+  assert.equal(Guardians.pickaxeFactor(who.relic), (50 + Shared.level(who.relic, "MINING") + 61) / 150);
+  for (const player of others(who)) assert.equal(Guardians.pickaxeFactor(player), 0);
+
   who.relic.getInventory().add(new core.Item(I.BRONZE_AXE, 1));
   who.relic.getInventory().add(new core.Item(I.BRONZE_PICKAXE, 1));
   assert.equal(Woodcutting.findBestUsableAxe(who.relic).id, I.BRONZE_AXE, "a held axe is used before bare hands");

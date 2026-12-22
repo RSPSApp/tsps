@@ -225,6 +225,11 @@ class GuardiansRoom extends Raid.Room {
     return npc.__coxCrumbled === true || hit.isStatusDamage?.() === true || !attacker?.isPlayer?.() || pickaxeFactor(attacker.getAsPlayer(), hit) === 0;
   }
 
+  /** Wiki: "all other sources of damage will not count"; a rebound is not the pickaxe's. */
+  blocksRebounds(npc) {
+    return this.guardians.includes(npc);
+  }
+
   /** What lands once it has crumbled does nothing: its remains are kept at 1 hitpoint. */
   modifyHit(npc, hit) {
     if (!this.guardians.includes(npc) || (!npc.__coxCrumbled && hit.rolledResistance)) return;

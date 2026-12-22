@@ -33,7 +33,7 @@ Firemaking cape's light, the Slayer cape's repeat chance).
 | Hitpoints: regeneration every 30 seconds (not with Rapid Heal) | core `stats:hitpoints-regen` (Player.ts), answered in `Passive.SkillCapes.js` |
 | Mining: 5% extra ore up to adamantite | `mining:extra-ore`, answered in `Passive.SkillCapes.js` |
 | Prayer: holy wrench, worn or carried | `items/Potions.plugin.js` |
-| Ranged: accumulator (72%), assembler/upgraded max capes (80%), metal gathering | `items/AvasAccumulator.plugin.js` via `skillcape:ammo-recovery`; `skillcapes/MetalAttraction.SkillCapes.js` |
+| Ranged: accumulator (72%), assembler/upgraded max capes (80%), metal gathering | `items/AvasAccumulator.plugin.js` via `skillcape:ammo-recovery`; `skillcapes/MetalAttraction.SkillCapes.js`, which also gathers for [Ava's devices](avas-devices.md) |
 | Runecraft: every altar without talisman or tiara (varbits `rc_no_tally_required_*`) | `skills/Runecrafting.plugin.js` |
 | Sailing: teleport a boat to the Pandemonium and rename a boat | `skills/sailing/BoatTeleport.Sailing.js` via `sailing:cape-teleport` / `sailing:cape-rename-boat` |
 | Slayer: no combat requirement (worn); 10% previous task (carried) | `skills/slayer/Tasks.Slayer.js` |
@@ -95,9 +95,12 @@ mirror them for the client.
 - The black chinchompa teleport tile (beside the Wilderness black chinchompas), the daily limit
   refusals, the Hunter Guild lock message, the coal bag's messages, Zahur's messages, the
   Crafting Guild's level and bank refusals, the Vorkath's head upgrade message.
-- The Fletching search message, and the Commune and Defence toggles' follow-up prompts (their
-  first message boxes are captured), are ours; Near-Reality's port (an RSPS, not a source) was
-  only looked at for which options exist.
+- The Fletching search message, and the Defence toggles' follow-up prompts (their first message
+  boxes are captured), are ours; Near-Reality's port (an RSPS, not a source) was only looked at for
+  which options exist.
+- Commune's prompts are recorded ([RSProx 3139](https://rsprox.net/download/3139), revision 232, a
+  max cape), but the capes here leave out its message box after "Yes" and its fixed timer. See
+  [Ava's devices](avas-devices.md).
 - Disassembling also turns a carried matching hood back into a max hood (the captured player's
   hoods were banked).
 - The Ardougne save tile (the marketplace, 2662,3305) is approximate.

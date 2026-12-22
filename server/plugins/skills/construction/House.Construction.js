@@ -1104,6 +1104,11 @@ function isSeated(player) {
   return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.sitting ? seat.location : seat.front);
 }
 
+/** "avas-device:drop": an Ava's device can't leave its find in building mode or by a seat (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (isBuildingMode(request.player) || isSeated(request.player)) request.refused = true;
+}
+
 function toggleBuildingMode(player, house, on) {
   if (house.buildingMode === on) return;
   closeHouseOptions(player);
@@ -2231,6 +2236,7 @@ function attach(api) {
   api.onCustomEvent("construction:spirit-tree", spiritTreeHouse);
   api.onCustomEvent("construction:spirit-tree-travel", spiritTreeTravel);
   api.onCustomEvent("construction:exit-house", exitHouseTo);
+  api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);
   api.onPlayerBeforeDeath(safeHouseDeath);
   api.onPlayerLogin(loginHouse);

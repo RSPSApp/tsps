@@ -647,6 +647,8 @@ export interface PluginCanEquipEvent {
   slot: number;
   item: any;
   allow: boolean | null;
+  /** The item came by itself (an Ava's device's find), not by a click: answer without a message or a penalty. */
+  unprompted: boolean;
 }
 
 export interface PluginCanUnequipEvent {

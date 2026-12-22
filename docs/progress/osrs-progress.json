@@ -70911,6 +70911,7 @@
             "server/plugins/items/skillcapes/Common.SkillCapes.js",
             "server/plugins/items/skillcapes/MacIsland.SkillCapes.js",
             "server/plugins/items/skillcapes/MaxCape.SkillCapes.js",
+            "server/plugins/items/skillcapes/MetalAttraction.SkillCapes.js",
             "server/plugins/items/skillcapes/Options.SkillCapes.js",
             "server/plugins/items/skillcapes/Passive.SkillCapes.js",
             "server/plugins/items/skillcapes/Perks.SkillCapes.js",
@@ -70919,7 +70920,10 @@
             "server/plugins/items/skillcapes/Trimming.SkillCapes.js",
             "server/plugins/items/skillcapes/WornVariants.SkillCapes.js",
             "server/plugins/items/data/skillcapes.json",
-            "docs/skillcapes.md"
+            "docs/skillcapes.md",
+            "server/plugins/items/AvasAccumulator.plugin.js",
+            "server/tests/avas-devices-gathering.test.cjs",
+            "docs/avas-devices.md"
           ],
           "devNotes": [
             "Skillcape.ts holds each cape's item ids, emote animation, graphic and delay (attack/strength/.../quest point/max).",
@@ -70937,7 +70941,8 @@
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4265 Skillcapes: Master Crafter sells the cape and hood. #3871 Skillcapes: the cape search and stamina refusals as recorded. #3856 Skillcapes: the Fletching cape's Search gives the roped grapple with the recorded lines. 12 merged PRs changed recorded implementation files for this entry.",
             "2026-11-24, main 74609edfe: the max cape's spellbook limit box and its Teleports needing every 99 (https://github.com/RSPSApp/tsps/pull/4601); Captain Harlan sells the Defence cape and hood again (https://github.com/RSPSApp/tsps/pull/5722); clicks during a skillcape emote are ignored silently (https://github.com/RSPSApp/tsps/pull/5105); the mythical max cape teleports to the Myths' Guild (https://github.com/RSPSApp/tsps/pull/6442); spotted and spottier capes have their negative worn weight (https://github.com/RSPSApp/tsps/pull/4762). Verified by server/tests/emote-unlocks.test.cjs and server/tests/mythical-cape.test.cjs; docs/skillcapes.md. Existing task statuses are unchanged.",
             "2026-12-21, issue https://github.com/RSPSApp/tsps/issues/7855: ancient fabric turns an imbued god cape (or its Deadman version) into the imbued ancient cape, and an imbued god max cape with its hood into the imbued ancient pair; the imbued ancient cape also combines with a max cape and hood. Verified by server/tests/pete-kayers-challenges.test.cjs and docs/pete-kayers-challenges.md. The fabric comes from Pete Kayer's Challenges, which are not built yet. Task statuses are unchanged.",
-            "2026-12-22, branch fix/unanswered-dialogue-conditions: Wizard Sinina offers and gives a free Magic hood only to a player who owns the cape; before, anyone could collect them. A skill master's narrated hood shows as an item box and arrives when it is continued (rsprox 232/03129, 232/03131). Verified by server/tests/dialogue-offers.test.cjs. Statuses unchanged."
+            "2026-12-22, branch fix/unanswered-dialogue-conditions: Wizard Sinina offers and gives a free Magic hood only to a player who owns the cape; before, anyone could collect them. A skill master's narrated hood shows as an item box and arrives when it is continued (rsprox 232/03129, 232/03131). Verified by server/tests/dialogue-offers.test.cjs. Statuses unchanged.",
+            "2026-12-22, branch feat/avas-devices-gather-783, https://github.com/RSPSApp/tsps/issues/783: a worn Ava's attractor, accumulator or assembler (locked, Masori and max cape forms too) finds an iron, steel or mithril item every 350 ticks once the player is three tiles from the last find; it is worn if it can be, else carried, else dropped, or swallowed with a burp in the four places the Wiki lists; a metal torso stops it. Commune, worn or carried, turns it off and on, sharing the Ranging and max capes' setting. Tables, placement, burp and interference are the Wiki's; the timer and Commune's lines are rsprox recording 3139's (rev 232), made with a max cape. Not verified: no recording shows a device finding an item or its Commune. Verified by server/tests/avas-devices-gathering.test.cjs; docs/avas-devices.md. Statuses unchanged."
           ],
           "taskDetails": [
             {

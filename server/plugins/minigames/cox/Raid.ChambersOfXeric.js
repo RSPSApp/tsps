@@ -216,11 +216,19 @@ function noTeleporting(event) {
   event.allow = false;
 }
 
+function inLobby(player) {
+  return inside(player)?.stage === Raid.STAGE.WAITING;
+}
+
 function tidyUntilStarted(event) {
-  const raid = inside(event.player);
-  if (!raid || raid.stage !== Raid.STAGE.WAITING) return;
+  if (!inLobby(event.player)) return;
   event.player.sendMessage("You should keep your raiding dungeon tidy until your raid has begun.");
   event.handled = true;
+}
+
+/** "avas-device:drop": nothing may be dropped in the lobby (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (inLobby(request.player)) request.refused = true;
 }
 
 // ---------------------------------------------------------------- logging in
@@ -326,6 +334,7 @@ module.exports = function registerCoxRaid(api) {
   api.onPlayerDealtDamage(damagePoints);
   Raid.onRaidArea("canTeleport", noTeleporting);
   api.onItemDropPolicy(tidyUntilStarted);
+  api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onPlayerLogin(returnOnLogin);
   api.onNpcDeath(roomNpcDied);
   api.onNpcBeforeDeath(roomNpcDying);

@@ -638,7 +638,11 @@ test("the kebbit killed as it flees: no error, one feather, from its own death",
     f.player.getSkillManager().setCurrentLevel(skill, 99);
   }
   // Threatened from the far side of its walk, so that it has a long way to run.
-  for (let i = 0; i < 400 && kebbit.getLocation().getY() > at(1971, 4879)[1]; i++) H.tick(f);
+  for (let i = 0; i < 4000 && kebbit.getLocation().getY() > at(1971, 4879)[1]; i++) H.tick(f);
+  // Math.random is shared with every task in the world, so its seed does not settle these rolls. 0.99 does: over the
+  // wander chance, so it stays at the far side, and the swing's own rolls hit (level 99 against its defence) for the most.
+  const pinned = t.mock.method(Math, "random", () => 0.99);
+  kebbit.getMovementQueue().reset();
   await threaten(f, kebbit);
   await H.until(f, "Taunt the kebbit.");
   await H.choose(f, "Taunt the kebbit.");
@@ -647,6 +651,7 @@ test("the kebbit killed as it flees: no error, one feather, from its own death",
   await H.continueLine(f);
   await f.connection.dispatch([{ type: "npc_option", index: kebbit.getIndex(), clickType: 2 }]);
   for (let i = 0; i < 10 && !kebbit.isDyingFunction(); i++) wholeTick(f);
+  pinned.mock.restore();
   assert.equal(kebbit.isDyingFunction(), true, "a real hit kills it");
   assert.equal(kebbit.isRegistered(), true);
   assert.notDeepEqual(H.xy(kebbit.getLocation()).slice(0, 2), at(1971, 4885), "short of the tunnel");

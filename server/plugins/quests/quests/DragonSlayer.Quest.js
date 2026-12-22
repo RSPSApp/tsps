@@ -15,7 +15,8 @@ module.exports = function registerDragonSlayerQuest(api) {
 
   /** Elvarg/Ned cache variants absent from NpcIdentifiers (xrsps ids). */
   const ELVARG_LEGACY_NPC_ID = 816;
-  const NED_LEGACY_NPC_IDS = [818, 5865];
+  const NED_ON_SHIP = 818;
+  const NED_LEGACY_NPC_IDS = [NED_ON_SHIP, 5865];
 
   const ELVARG_NPC_IDS = new Set([
     ELVARG_LEGACY_NPC_ID,
@@ -187,6 +188,7 @@ module.exports = function registerDragonSlayerQuest(api) {
   const PRINCE_STAGE_WIG = 20;
   const PRINCE_STAGE_SAVED = 100;
   const PRINCE_WIG_ITEMS = [ItemIdentifiers.WIG, ItemIdentifiers.WIG_2];
+  const DEPARTURE = "the-dragon-of-crandor-talking-to-ned-on-the-lady-lumbridge";
   const VOYAGE = "the-dragon-of-crandor-sailing-to-crandor";
   const NED_SCENE_ID = 824, JENKINS_SCENE_ID = 826;
   const FIRE_SMALL = 25156, FIRE_LARGE = 25155, FIREBALL = 1155, FIRE_IMPACT_GRAPHIC = 1154;
@@ -554,6 +556,17 @@ module.exports = function registerDragonSlayerQuest(api) {
     if (npcId === ORACLE_NPC_ID && text.startsWith("The map's behind a door below")) request.before = () => {
       setOracleState(player, Math.max(2, oracleState(player))); player.getPacketSender().sendVarbit(1832, 1);
     };
+    // Rev 243 ad3d17b3, ticks 20004–20012. The docked ship uses Ned's base
+    // head even when the click resolves to his transform. The voyage uses 824.
+    if (request.playing?.page === PAGE && request.playing.variant === DEPARTURE) {
+      if (text.startsWith("Ah, it's good to be on board")) {
+        request.speakerId = NED_ON_SHIP;
+        request.expression = 569;
+        request.text = text.replace("matter how", "matter<br>how").replace("better. Are", "better.<br>Are");
+      } else if (text === "Yes, let's go!") {
+        request.expression = 567;
+      }
+    }
     if (NED_NPC_IDS.has(npcId) && text === "Crandor?") request.before = () => { player.setAttribute(ATTR_NED_ASKED, true); player.getPacketSender().sendVarbit(3751, 1); };
     if (NED_NPC_IDS.has(npcId) && text === "Just show me the map and we can get ready to go!") request.before = () => {
       player.setAttribute(NED_KNOWS_ATTRIBUTE, 1); player.getPacketSender().sendVarbit(3752, 1);
@@ -686,7 +699,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       }
       if (stage >= STAGE_NED_READY) {
         return onNedShip(player)
-          ? { page: PAGE, variant: "the-dragon-of-crandor-talking-to-ned-on-the-lady-lumbridge" }
+          ? { page: PAGE, variant: DEPARTURE }
           : { page: PAGE, variant: "the-dragon-of-crandor-talking-to-ned-after-giving-him-the-crandor-map" };
       }
       if (stage >= STAGE_OZIACH) {

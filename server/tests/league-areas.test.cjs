@@ -33,6 +33,7 @@ let core;
 const hooks = {};
 const custom = {};
 const emitted = [];
+const objectOptions = new Map();
 let inCombat = false;
 /** world.json pluginConfig "league:type": a Trailblazer Reloaded world, 5 while a Raging Echoes character is made. */
 let worldLeague = 4;
@@ -67,6 +68,7 @@ before(async () => {
     onInterfaceActionButton: (ids, handler) => {
       for (const id of [].concat(ids)) on(`button:${id}`)(handler);
     },
+    onObjectInteraction: (name, options) => objectOptions.set(name, options),
     onObjectFirstClick: (id, handler) => (hooks[`object:${id}`] = handler),
     onCustomEvent: (name, handler) => (custom[name] = (custom[name] ?? []).concat(handler)),
     emitCustomEvent: (name, payload) => {
@@ -220,10 +222,12 @@ test("a Trailblazer Reloaded character whose area content predates the diary tas
   assert.equal(tasks().length, first.length, "not again");
 });
 
-test("a Demonic Pacts character whose diary tasks were already done is not re-sent them, so the Fremennik kings and tiara survive", () => {
+test("a Demonic Pacts character whose diary tasks were already done is not re-sent them, so the Fremennik kings and tiara survive", (t) => {
   const fremennik = require("../plugins/achievements/diaries/FremennikDiary.AchievementDiaries");
   const rows = require("../plugins/modes/data/league-areas.json").leagues["6"].diaryTasks["8"];
   // The diaries plugin answers `diary:has-task`; here every task of the area is already done.
+  const before = [custom["diary:has-task"], custom["diary:task"]];
+  t.after(() => { [custom["diary:has-task"], custom["diary:task"]] = before; });
   custom["diary:has-task"] = (custom["diary:has-task"] ?? []).concat((query) => { query.done = rows.some(([diary, , task]) => diary === query.diary && task === query.task); });
   custom["diary:task"] = (custom["diary:task"] ?? []).concat(fremennik._test.onDiaryTask);
   worldLeague = 6;
@@ -1839,4 +1843,39 @@ test("Trailblazer Reloaded's Desert and Fremennik expand Secrets of the North's 
   assert.ok(quests["8"].includes("Hazeel Cult") && !quests["8"].includes("Olaf's Quest") && !quests["8"].includes("The Fremennik Isles"), "Fremennik");
   assert.ok(!quests["6"].includes("Desert Treasure I") || quests["6"].indexOf("Desert Treasure I") < quests["6"].indexOf("Secrets of the North"), "Desert Treasure I only as the area's own list has it");
   assert.ok(quests["4"].includes("Black Knights' Fortress"), "Kandarin");
+});
+
+test("captured Waystones spawn only in Demonic Pacts and their second Channel option views that area", (t) => {
+  const startup = hooks.onServerStartup;
+  const placed = [];
+  t.mock.method(core.RegionManager, "loadMapFiles", () => {});
+  t.mock.method(core.ObjectManager, "register", (object) => placed.push(object));
+  const oldLeague = worldLeague;
+  t.after(() => { worldLeague = oldLeague; });
+  worldLeague = 5;
+  startup({});
+  const id = core.CacheDefinitions.getLocId("league_6_yama_waystone_varlamore");
+  assert.ok(!placed.some(object => object.getId() === id));
+  placed.length = 0;
+  worldLeague = 6;
+  startup({});
+  const roots = core.CacheDefinitions.getLocId("league_6_yama_roots_corner");
+  assert.equal(placed.filter(object => object.getId() === roots).length, 20);
+  const object = placed.find(object => object.getId() === id);
+  assert.equal(object.getType(), 10);
+  assert.equal(object.getFace(), 1);
+  assert.deepEqual([object.getLocation().getX(), object.getLocation().getY(), object.getLocation().getZ()], [1664, 3138, 0]);
+  const player = character("waystone");
+  const options = objectOptions.get("Waystone");
+  const firstOpen = player.sent.scripts.length;
+  assert.equal(options.Channel({ player, object }), true);
+  assert.ok(player.sent.subs.some(([kind, group]) => kind === "main" && group === AREAS));
+  assert.ok(!player.sent.scripts.slice(firstOpen).some(([id]) => id === 3668), "the first option opens the general view");
+  assert.equal(options["Channel (Varlamore)"]({ player, object }), true);
+  assert.equal(player.sent.varbits.get(LAST_VIEWED), VARLAMORE);
+  assert.equal(player.sent.scripts.at(-1)[1][0], VARLAMORE);
+  const karamja = placed.find((loc) => loc.getId() === core.CacheDefinitions.getLocId("league_6_yama_waystone_karamja"));
+  assert.equal(options["Channel (Karamja)"]({ player, object: karamja }), true);
+  assert.equal(player.sent.varbits.get(LAST_VIEWED), KARAMJA);
+  assert.equal(player.sent.scripts.at(-1)[1][0], KARAMJA);
 });

@@ -168,6 +168,7 @@ export class ArceuusThralls {
     public static summon(player: Player, npcId: number, prayerCost: number, maxHit: number, attackDistance: number,
         spawn?: { rise: number; impact: number; kind?: string; attack?: number; travel?: { id: number; start: number; startHeight: number } },
         castSound?: number): void {
+        PluginManager.emitCustomEvent("magic:thrall-summoned", { player, npcId });
         const previous = player.getAttribute(THRALL_KEY) as NPC | null;
         if (previous?.isRegistered()) {
             const previousName = THRALL_NAMES.get(previous);
@@ -315,6 +316,7 @@ export class ArceuusThralls {
                     PluginManager.emitCustomEvent("magic:thrall-max-hit", max);
                     const hit = new HitDamage(Misc.getRandom(Math.max(0, Math.floor(Number(max.maxHit) || 0))), HitMask.RED).setSource(player).setOrigin("thrall")
                         .onApplied(damage => target.getCombat().addDamage(player, damage));
+                    if (!(target.isNpc() && target.getAsNpc().isTakingNoDamage?.())) hit.markCounted();
                     const travel = spawn?.travel;
                     // Live's hitsplat lands with the shot (the ghost's magic +1 close / +2
                     // farther, the skeleton's ranged +2/+3), and a melee swing's lands the

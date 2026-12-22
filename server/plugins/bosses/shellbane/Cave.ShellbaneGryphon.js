@@ -253,6 +253,13 @@ function questFight(request) {
   request.fight = context.fight;
 }
 
+/** A death leaves the grave outside the cave entrance (the tile is ours). */
+function graveOutside(request) {
+  if (!caveOf(request.player)) return;
+  const [x, y, z = 0] = Common.data.cave.outside;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
   defineArea();
   api.onCustomEvent("shellbane-gryphon:quest-fight", questFight);
@@ -263,6 +270,7 @@ function attach(api) {
   api.onCustomEvent("combat:attack-started", onAttackStarted);
   api.onAttackTiming(attackTiming);
   api.onPlayerDefeated(diedInCave);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
 module.exports = { attach, Cave, caveOf, goIn, leaveCave, enter, exit, onAttackStarted, attackTiming, diedInCave, CAVE_ATTRIBUTE };

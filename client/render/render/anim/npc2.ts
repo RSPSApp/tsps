@@ -214,17 +214,15 @@ export function stepNpcSequenceTrack(host: WebGLOsrsRendererHost,
         let frameAdvanced = false;
         let cleared = false;
 
-        if (fi >= safeFrameCount) {
-            fi = 0;
-        }
-
         if (!seqType) {
-            const currLen = ((lengths ? lengths[fi] : 0) ?? 0) | 0;
             tick = (tick + 1) | 0;
-            if (tick > currLen) {
-                tick = 1;
-                fi++;
-                frameAdvanced = true;
+            if (fi < safeFrameCount) {
+                const currLen = ((lengths ? lengths[fi] : 0) ?? 0) | 0;
+                if (tick > currLen) {
+                    tick = 1;
+                    fi++;
+                    frameAdvanced = true;
+                }
             }
             if (fi >= safeFrameCount) {
                 if (clearOnFinish) {
@@ -276,12 +274,14 @@ export function stepNpcSequenceTrack(host: WebGLOsrsRendererHost,
         const frameStep = (seqType.frameStep ?? -1) | 0;
         const maxLoops = (seqType.maxLoops ?? 0) | 0;
         tick = (tick + 1) | 0;
-        const safeFrameIndex = lengths ? Math.min(fi, Math.max(0, lengths.length - 1)) : fi;
-        const currLen = ((lengths ? lengths[safeFrameIndex] : 0) ?? 0) | 0;
-        if (tick > currLen) {
-            tick = 1;
-            fi++;
-            frameAdvanced = true;
+        if (fi < safeFrameCount) {
+            const safeFrameIndex = lengths ? Math.min(fi, Math.max(0, lengths.length - 1)) : fi;
+            const currLen = ((lengths ? lengths[safeFrameIndex] : 0) ?? 0) | 0;
+            if (tick > currLen) {
+                tick = 1;
+                fi++;
+                frameAdvanced = true;
+            }
         }
 
         if (fi >= safeFrameCount) {
@@ -357,11 +357,13 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
         if (!vertices || !indices || vertices.length === 0 || indices.length === 0) return 0;
 
         const uploadKey = `${geometry.key}:${transparent ? "alpha" : "opaque"}`;
+        const vertexBytes = vertices.byteLength;
+        const indexCount = indices.length;
 
         const needsRecreate =
             !host.dynamicNpcInterleavedBuffer ||
-            vertices.length > (host.dynamicNpcBufferVertexSize ?? 0) ||
-            indices.length > (host.dynamicNpcBufferIndexSize ?? 0);
+            vertexBytes > (host.dynamicNpcBufferVertexSize ?? 0) ||
+            indexCount > (host.dynamicNpcBufferIndexSize ?? 0);
 
         if (needsRecreate) {
             if (host.dynamicNpcInterleavedBuffer) {
@@ -371,10 +373,31 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
                 host.dynamicNpcDrawCall = undefined;
             }
 
-            host.dynamicNpcInterleavedBuffer = host.app.createInterleavedBuffer(ACTOR_VERTEX_STRIDE, vertices);
-            host.dynamicNpcIndexBuffer = host.app.createIndexBuffer(PicoGL.UNSIGNED_INT, indices);
-            host.dynamicNpcBufferVertexSize = vertices.length;
-            host.dynamicNpcBufferIndexSize = indices.length;
+            // Reserve headroom so later, larger poses don't reallocate (and rebuild the
+            // VAO/draw call) on every frame while an NPC's animation warms up. Allocate
+            // empty storage and upload the pose once below: creating with the data and
+            // then calling data() uploaded the same vertices and indices twice.
+            const vertexCapacity = growDynamicNpcBufferSize(
+                host.dynamicNpcBufferVertexSize ?? 0,
+                vertexBytes,
+                ACTOR_VERTEX_STRIDE,
+            );
+            const indexCapacity = growDynamicNpcBufferSize(
+                host.dynamicNpcBufferIndexSize ?? 0,
+                indexCount,
+                3,
+            );
+            host.dynamicNpcInterleavedBuffer = host.app.createInterleavedBuffer(
+                ACTOR_VERTEX_STRIDE,
+                vertexCapacity,
+            );
+            host.dynamicNpcIndexBuffer = host.app.createIndexBuffer(
+                PicoGL.UNSIGNED_INT,
+                3,
+                indexCapacity,
+            );
+            host.dynamicNpcBufferVertexSize = vertexCapacity;
+            host.dynamicNpcBufferIndexSize = indexCapacity;
             host.dynamicNpcUploadedGeometryKey = undefined;
 
             host.dynamicNpcVertexArray = host.app
@@ -420,8 +443,16 @@ export function uploadDynamicNpcGeometry(host: WebGLOsrsRendererHost,
             host.dynamicNpcUploadedGeometryKey = uploadKey;
         }
 
-        return indices.length;
+        return indexCount;
     
+}
+
+function growDynamicNpcBufferSize(current: number, required: number, alignment: number): number {
+    const capacity = required > current
+        ? Math.max(required, current * 2, Math.ceil(required * 1.5))
+        : current;
+    const remainder = capacity % alignment;
+    return remainder === 0 ? capacity : capacity + (alignment - remainder);
 }
 
 export function resolveUnbatchedNpcGeometry(

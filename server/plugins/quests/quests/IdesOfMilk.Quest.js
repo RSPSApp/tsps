@@ -678,7 +678,6 @@ module.exports = function registerIdesOfMilkQuest(api) {
     if (!npc) return;
     arena.bull = npc;
     arena.bossMusic = true;
-    npc.setCombatXpMultiplier(2);
     arena.meleeRemaining = quest.isComplete(arena.player) ? 4 + Math.floor(Math.random() * 2) : 3;
     arena.nextSpecial = quest.isComplete(arena.player) && Math.random() < 0.5 ? "stomp" : "charge";
     arena.stompsRemaining = 0;
@@ -749,6 +748,11 @@ module.exports = function registerIdesOfMilkQuest(api) {
     else arena.destroy();
     fightsByPlayer.delete(player);
     bullsByPlayer.delete(player);
+  }
+
+  /** A death in the field leaves the grave by its gate, where one was recorded (rsprox 911393: killed by Brutus at 3262, 3294). */
+  function graveByGate(request) {
+    if (fightsByPlayer.has(request.player)) request.tile = { x: 3264, y: 3291, z: 0 };
   }
 
   function handleNpcDeath({ killer, npc }) {
@@ -860,7 +864,6 @@ module.exports = function registerIdesOfMilkQuest(api) {
       arena.detach(target);
       api.removeNpc(target);
       demonic.__skipDefaultRespawn = true;
-      demonic.setCombatXpMultiplier(2);
       demonic.setStatDrainImmune(true); // Wiki: Demonic Brutus is immune to stat drains
       arena.bull = demonic;
       arena.demonic = true;
@@ -1131,6 +1134,7 @@ module.exports = function registerIdesOfMilkQuest(api) {
   api.onItemAction(handleItemAction);
   api.onItemOnNpc(feedAbyssalPotato);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("gravestones:grave-location", graveByGate);
   api.registerNpcCombatMethodProvider([QUEST_BRUTUS_NPC_ID], BrutusCombat);
   api.onCustomEvent("combat-achievements:personal-best", answerBrutusBest);
   api.onPlayerLogout(handleLogout);

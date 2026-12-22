@@ -635,6 +635,31 @@ test("minnow fishing: Wiki catch rates, rotating spots, flying fish and Kylie's 
  * taught (Barbarian Training's "fishing:barehand-unlocked") unless `emitCustomEvent` answers.
  */
 const TAUGHT_BAREHAND = (name, request) => { if (name === "fishing:barehand-unlocked") request.allowed = true; };
+
+test("ordinary big-net batches credit both natural mackerel and exclude extra-fish procs", async (t) => {
+  const events = [];
+  const { core, Fishing, fisher, amount } = await fishingLoop({
+    emitCustomEvent(name, event) { if (name === "fishing:success") events.push([event.itemId, event.amount]); },
+  });
+  const { RAW_MACKEREL, RAW_COD } = core.ItemIdentifiers;
+  const { FISH, TOOLS } = Fishing;
+  const blessing = require("../plugins/skills/fishing/RadasBlessing.Fishing");
+  const flakes = require("../plugins/skills/fishing/SpiritFlakes.Fishing");
+  for (const source of [null, "blessing", "flakes"]) {
+    await t.test(source ?? "natural catch only", (t) => {
+      t.mock.method(flakes, "consumeFlake", () => source === "flakes");
+      t.mock.method(blessing, "rollExtraFish", (_player, flakeChance) => {
+        assert.equal(flakeChance, source === "flakes" ? flakes.EXTRA_FISH_CHANCE : 0);
+        return source;
+      });
+      const player = fisher();
+      events.length = 0;
+      Fishing.landCatch(player, TOOLS.BIG_NET, {}, [FISH.MACKEREL, FISH.MACKEREL, FISH.COD]);
+      assert.equal(amount(player, RAW_MACKEREL), source ? 4 : 2);
+      assert.deepEqual(events, [[RAW_MACKEREL, 2], [RAW_COD, 1]]);
+    });
+  }
+});
 async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
   const { CachePipeline } = require("../dist/game/cache/CachePipeline");
   const { PluginManager } = require("../dist/plugins/PluginManager");
@@ -673,6 +698,10 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
       getForceMovement: () => null,
       getLocation: () => p.at,
       performAnimation: (animation) => p.animations.push(animation.getId()),
+      interacting: null, faced: [],
+      getInteractingMobile: () => p.interacting,
+      setMobileInteraction: (mobile) => { p.interacting = mobile; },
+      forcePositionToFace: (at) => p.faced.push([at.getX(), at.getY(), at.getZ()]),
       sendMessage: (message) => p.messages.push(message),
       getAttribute(key) { return (this.attributes ??= new Map()).get(key); }, setAttribute(key, value) { (this.attributes ??= new Map()).set(key, value); },
       getPacketSender: () => ({ sendConfig() {}, sendTypedMessage: (type, message) => p.messages.push(message), sendSoundEffect() {} }),
@@ -732,7 +761,10 @@ async function fishingLoop({ emitCustomEvent = TAUGHT_BAREHAND } = {}) {
   const ticks = (count) => { for (let i = 0; i < count; i++) task.execute(); };
   const fire = (name, event) => { for (const handler of listeners.get(name) ?? []) handler(event); };
   ticks(1);
-  return { core, Fishing, fisher, amount, spot, start, ticks, fire };
+  // The fishing and spot-movement tasks in the order the plugin submitted them, as the TaskManager runs them in a tick.
+  const ordered = tasks.filter((submitted) => submitted === task || String(submitted.execute).includes("processSpots"));
+  const worldTicks = (count) => { for (let i = 0; i < count; i++) for (const submitted of ordered) submitted.execute(); };
+  return { core, Fishing, fisher, amount, spot, start, ticks, fire, worldTicks };
 }
 
 /** Runs `body` with Math.random fixed, restoring it after. */
@@ -973,10 +1005,13 @@ test("a spot that moves ends the session with no message or animation reset (rsp
     let at = new Location(3240, 3146, 0);
     swamp.getLocation = () => at;
     netter.at = new Location(3241, 3146, 0);
+    // The walk to the spot made it the player's face target, as MovementQueue.walkToEntity does.
+    netter.interacting = swamp;
     start(netter, swamp, "Net");
     ticks(6);
     const caught = amount(netter, I.RAW_SHRIMPS) + amount(netter, I.RAW_ANCHOVIES);
     assert.ok(caught >= 1, "fishing before the move");
+    assert.deepEqual(netter.faced, [], "no face update while the spot stays");
     const messages = netter.messages.length;
     const animations = netter.animations.length;
     at = new Location(3241, 3148, 0);
@@ -984,8 +1019,62 @@ test("a spot that moves ends the session with no message or animation reset (rsp
     assert.equal(Fishing.isFishingActive(netter), false);
     assert.equal(netter.messages.length, messages, "no message when the spot moves");
     assert.equal(netter.animations.length, animations, "no animation reset when the spot moves");
+    // local 1001517 t9180 and 19 more moves: the player lets go of the spot and faces the tile it left.
+    assert.equal(netter.interacting, null, "the player stops facing the spot that moved");
+    assert.deepEqual(netter.faced, [[3240, 3146, 0]], "the player faces the tile the spot left, not its new one");
     ticks(12);
     assert.equal(amount(netter, I.RAW_SHRIMPS) + amount(netter, I.RAW_ANCHOVIES), caught);
+  });
+});
+
+test("the player turns to the tile their spot left on the tick it moves, with the plugin's real task order", async (t) => {
+  const { core, Fishing, fisher, spot, start, worldTicks } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N, Location, NpcDefinition } = core;
+  const Relocation = require("../plugins/skills/fishing/Relocation.Fishing");
+  Relocation.reset();
+  t.after(() => Relocation.reset());
+  await withRandom(0.02, async () => {
+    const netter = fisher({ items: [[I.SMALL_FISHING_NET]] });
+    const swamp = spot(N.FISHING_SPOT_30, 44);
+    let at = new Location(3240, 3146, 0);
+    Object.assign(swamp, {
+      getLocation: () => at, telejump: (to) => { at = to; }, isRegistered: () => true, getPrivateArea: () => null,
+      getDefinition: () => NpcDefinition.forId(N.FISHING_SPOT_30),
+    });
+    netter.at = new Location(3241, 3146, 0);
+    netter.interacting = swamp;
+    Relocation.track(swamp, ["Fishing spot"]);
+    assert.ok(Relocation.isRelocating(swamp), "a Lumbridge Swamp spot moves on its timer");
+    start(netter, swamp, "Net");
+    worldTicks(3);
+    assert.ok(Fishing.isFishingActive(netter));
+    Relocation.advanceTime({ ms: 600 * 600 });
+    worldTicks(1);
+    assert.notDeepEqual([at.getX(), at.getY()], [3240, 3146], "the spot moved this tick");
+    // local 1001517 t9180: the face update and the spot's telejump are on the same tick.
+    assert.equal(Fishing.isFishingActive(netter), false, "the session ends on the move tick");
+    assert.equal(netter.interacting, null);
+    assert.deepEqual(netter.faced, [[3240, 3146, 0]], "faced on the move tick, toward the tile it left");
+  });
+});
+
+test("a spot that moves keeps a face target that isn't the spot", async () => {
+  const { core, fisher, spot, start, ticks } = await fishingLoop();
+  const { ItemIdentifiers: I, NpcIdentifiers: N, Location } = core;
+  await withRandom(0.02, async () => {
+    const netter = fisher({ items: [[I.SMALL_FISHING_NET]] });
+    const swamp = spot(N.FISHING_SPOT_30, 42);
+    let at = new Location(3240, 3146, 0);
+    swamp.getLocation = () => at;
+    netter.at = new Location(3241, 3146, 0);
+    const other = { getLocation: () => new Location(3245, 3146, 0) };
+    netter.interacting = other;
+    start(netter, swamp, "Net");
+    ticks(3);
+    at = new Location(3241, 3148, 0);
+    ticks(1);
+    assert.equal(netter.interacting, other, "only the spot is let go of");
+    assert.deepEqual(netter.faced, [[3240, 3146, 0]]);
   });
 });
 
@@ -2338,10 +2427,10 @@ test("native ordinary trout catch can award an eligible beginner clue bottle", a
         PM.emitCustomEvent = emit;
       }
       assert.equal(policyQueries, 1);
-      assert.equal(inventory.getAmount(I.SCROLL_BOX_MEDIUM_), enabled ? 1 : 0);
+      assert.equal(inventory.getAmount(I.SCROLL_BOX_MEDIUM_), enabled ? 2 : 0, "up to the cap after X Marks the Spot");
       assert.equal(inventory.getAmount(I.OYSTER), enabled ? 0 : 10, "the opted-out clue branch falls back to fish");
-      assert.equal(inventory.getAmount(I.PUFFERFISH), enabled ? 9 : 0, "repeated clue wins become pufferfish");
-      assert.equal(caughtPufferfish, enabled ? 9 : 0, "each collected pufferfish tells Leagues (drift-net:caught)");
+      assert.equal(inventory.getAmount(I.PUFFERFISH), enabled ? 8 : 0, "clue wins past the cap become pufferfish");
+      assert.equal(caughtPufferfish, enabled ? 8 : 0, "each collected pufferfish tells Leagues (drift-net:caught)");
       assert.equal(DriftNets.state(player).nets[anchorId], undefined, "the real take action completes");
     } finally {
       Date.now = originalNow;

@@ -1,7 +1,8 @@
 /**
  * King's Ransom (members).
  *
- * Words come from the "King's Ransom" transcript page (every variant named
+ * Mary’s thread answer comes from the two recordings cited below. Other
+ * words come from the "King's Ransom" transcript page (every variant named
  * below), plus the "Gossip" page's "after-king-s-ransom" line and the "Guard
  * (Sinclair Mansion)" page's post-quest line. This plugin supplies the variant
  * selection for every quest NPC, the prose-condition answers, the evidence
@@ -47,20 +48,27 @@
  *    box 8, the eighth from the left). A wrong box teleports with 5 damage; the
  *    stat drain is skipped.
  *  - Venting out lands at the Catherby docks instead of the keep's back dock.
- *  - Trial witnesses are not spawned: picking a name in the judge's menu starts
- *    that witness's testimony transcript once the chatbox clears.
+ *  - The trial is staged from the cache and https://youtu.be/CjuSY543Scc?t=285 (no
+ *    rsprox recording of it was found): the player on the one tile the cache leaves open at
+ *    the defence's desk, Anna and the Prosecutor beside the desks, the called
+ *    servant on the stand (the kr_court_witness multi 4338) for a Talk-to of
+ *    their own, the jury's remark and nod, the judge's gavel. The camera's cuts,
+ *    the blacked-out minimap and the verdict's balloons are not played, and the
+ *    tiles of Anna, the Prosecutor and the witness are read off the video.
  *  - Evidence items are presented by menu choice and not consumed. The scrap
  *    paper has no static ground spawn, so it is registered per player in the
  *    dining room (the address form has one already).
  *  - The Knight Waves start from the Camelot squire once the quest is done, and
- *    Chivalry and Piety follow the eight knights. Telekinetic Grab, the Mastermind
- *    interface, and the trial witnesses are still not here.
+ *    Chivalry and Piety follow the eight knights. Telekinetic Grab and the Mastermind
+ *    interface are still not here.
  */
 module.exports = function registerKingsRansomQuest(api) {
   const {
+    Animation,
     CacheDefinitions,
     CountdownTask,
     Equipment,
+    Graphic,
     HitDamage,
     HitMask,
     Item,
@@ -68,10 +76,12 @@ module.exports = function registerKingsRansomQuest(api) {
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    RegionManager,
     Skill,
     TaskManager,
+    World,
   } = api.core;
-  const { registerQuest, refreshQuestList, startDialogue, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startDialogue, startTranscript, loadTranscripts } = require("../QuestRuntime");
 
   const PAGE = "King's Ransom";
   const GOSSIP_PAGE = "Gossip";
@@ -144,7 +154,14 @@ module.exports = function registerKingsRansomQuest(api) {
   const MANSION_GUARD_ID = NpcIdentifiers.GUARD_61; // 4218, courtyard guard
   const COURT_GUARD_1_ID = NpcIdentifiers.GUARD_63; // 4335
   const COURT_GUARD_2_ID = NpcIdentifiers.GUARD_64; // 4336
+  const JUDGE_ID = NpcIdentifiers.COURT_JUDGE;
+  const COURT = { minX: 1812, maxX: 1826, minY: 4268, maxY: 4279, levels: [0] };
   const PROSECUTOR_ID = NpcIdentifiers.PROSECUTOR; // 4337
+  const JURY_ID = NpcIdentifiers.JURY; // 4334, kr_jury_dummy: nameless ops, spawned among the jury locs
+  // The witness stand: a nameless multi whose kr_court_witness transform is the servant standing
+  // there (nobody at 0, then the six in the judge's menu order).
+  const COURT_WITNESS_ID = 4338;
+  const VARBIT_COURT_WITNESS = 3907; // kr_court_witness
   const COURT_ANNA_ID = 1995; // Seers' Village courthouse Anna (unnamed in the dump; resolves to 967)
   const KR_ANNA_ID = NpcIdentifiers.ANNA_3; // 4220, trial-room Anna
   const ANNA_IDS = new Set([
@@ -214,6 +231,16 @@ module.exports = function registerKingsRansomQuest(api) {
   const GRAIL_TABLE_ID = ObjectIdentifiers.TABLE_33; // 2650, keep top floor
   const COURT_JUDGE_ID = ObjectIdentifiers.COURT_JUDGE; // 25956, 1819,4275
   const COURT_GATE_ID = ObjectIdentifiers.GATE_174; // 26042, 1819/1820,4268
+  const COURT_JUDGE_TILE = [1819, 4275];
+  const JUDGE_ORDER_ANIM = 6899; // kr_judge_hammering_order (he idles on 6898 kr_judge_ready)
+  // Each jury loc idles on its own kr_jury_ready_group (6900-6903, a-d); the nod is the same group's.
+  const JURY_NODS = [
+    [ObjectIdentifiers.THE_JURY, 1815, 4270, 6904], // kr_jury_1, kr_jury_nodding_group_a
+    [ObjectIdentifiers.THE_JURY_2, 1814, 4270, 6905], // kr_jury_2, group_b
+    [ObjectIdentifiers.THE_JURY_3, 1815, 4272, 6906], // kr_jury_3, group_c
+    [ObjectIdentifiers.THE_JURY_4, 1814, 4272, 6907], // kr_jury_4, group_d
+  ];
+  const WITNESS_PUFF_SPOTANIM = 1180; // kr_smoke_puff_player, the quest's one smoke puff
   const COURT_STAIRS_ID = ObjectIdentifiers.STAIRS_132; // 26017, 2737,3469
   const ARTHUR_STATUE_IDS = new Set([ObjectIdentifiers.KING_ARTHUR, 25943]); // 25942 + nameless kr_quest multi, 1867,4233
   const CAMELOT_GATE_IDS = new Set([ObjectIdentifiers.GATE_175, ObjectIdentifiers.GATE_176]); // 26081/26082
@@ -232,8 +259,19 @@ module.exports = function registerKingsRansomQuest(api) {
   const WINDOW_TILE = { x: 2748, y: 3577 };
   const JAIL_TILE = new Location(1904, 4275, 0);
   const CELL_DOOR_TILE = { x: 1904, y: 4273 };
-  const TRIAL_TILE = new Location(1819, 4270, 0);
-  const TRIAL_ANNA_TILE = { x: 1817, y: 4270, z: 0 };
+  // The cache boxes in one tile south of the defence's desk (26044): kr_court_invis_loc 25829
+  // stands on every tile round 1821,4271. https://youtu.be/CjuSY543Scc?t=285 shows the player on it
+  // for the whole hearing, Anna on the next tile east, the Prosecutor at the other desk and each
+  // witness in the box east of the judge; those three tiles are read off that video.
+  const TRIAL_TILE = new Location(1821, 4271, 0);
+  const TRIAL_ANNA_TILE = { x: 1822, y: 4271, z: 0 };
+  const TRIAL_PROSECUTOR_TILE = { x: 1817, y: 4271, z: 0 };
+  const WITNESS_TILE = { x: 1821, y: 4275, z: 0 };
+  const FACE_NORTH = 1;
+  const FACE_SOUTH = 6;
+  /** Nothing in the box can be walked, so the court is used from the desk: further than its longest side. */
+  const COURT_REACH = 15;
+  const JURY_REMARK_TICKS = 2;
   const COURT_RETURN_TILE = new Location(2737, 3470, 0);
   const BKF_SECRET_ROOM_TILE = new Location(3016, 3518, 0);
   const BKF_BASEMENT_TILE = new Location(1867, 4244, 0);
@@ -274,8 +312,10 @@ module.exports = function registerKingsRansomQuest(api) {
   const LAMP_MIN_LEVEL = 50;
 
   let quest;
-  const trialAnnas = new Map();
-  const witnessPending = new WeakSet();
+  /** player -> { anna, prosecutor, witness }: the trial's NPCs, shown to that player alone. */
+  const courtCasts = new Map();
+  const pendingCourt = new WeakMap();
+  const trialStarted = new WeakSet();
 
   // ==========================================================================
   // Small helpers
@@ -340,25 +380,32 @@ module.exports = function registerKingsRansomQuest(api) {
     return startTranscript(api, player, npcId, page, variant, select);
   }
 
-  /** Runs `action` once the player's chatbox is clear (a menu still owns it). */
-  function whenIdle(player, action) {
-    if (!TaskManager || !CountdownTask) {
+  // Entry, testimony and verdict share one pending transition. A new court
+  // interaction supersedes the old one, even if its chatbox is still open.
+  function afterCourtDialogue(player, action) {
+    const token = {};
+    pendingCourt.set(player, token);
+    function check(remaining) {
+      if (pendingCourt.get(player) !== token) return;
+      if (player.isRegistered?.() === false || stageOf(player) !== STAGE_ATTORNEY ||
+          !inBounds(player.getLocation(), COURT) || remaining === 0) {
+        pendingCourt.delete(player);
+        return;
+      }
+      if (player.getDialogueManager().isActive() || api.core.MultiChatboxPrompt.getPending(player)) {
+        TaskManager.submit(new CountdownTask(player, 2, () => check(remaining - 1)));
+        return;
+      }
+      pendingCourt.delete(player);
       action();
-      return;
     }
-    TaskManager.submit(
-      new CountdownTask(player, 2, () => {
-        if (player.isRegistered?.() === false) return;
-        const chatting =
-          player.getDialogueManager?.()?.isActive?.() === true ||
-          api.core.MultiChatboxPrompt?.getPending?.(player) != null;
-        if (chatting) {
-          whenIdle(player, action);
-          return;
-        }
-        action();
-      })
-    );
+    TaskManager.submit(new CountdownTask(player, 2, () => check(100)));
+  }
+
+  function leaveCourt({ player }, logout = false) {
+    pendingCourt.delete(player);
+    trialStarted.delete(player);
+    clearCourt(player, logout);
   }
 
   /** Moves the player to the other side of a blocking wall loc, as BKF's doors do. */
@@ -413,25 +460,61 @@ module.exports = function registerKingsRansomQuest(api) {
     manager.registerLocation(player, new Item(SCRAP_PAPER_ITEM, 1), SCRAP_PAPER_TILE);
   }
 
-  function spawnTrialAnna(player) {
-    if (trialAnnas.has(player)) return;
-    const npc = api.spawnNpc({
-      id: KR_ANNA_ID,
-      x: TRIAL_ANNA_TILE.x,
-      y: TRIAL_ANNA_TILE.y,
-      z: TRIAL_ANNA_TILE.z,
-      owner: player,
-      ownerOnly: true,
-      wanderRadius: 0,
+  // ==========================================================================
+  // The courtroom's cast and reactions
+  // ==========================================================================
+
+  /** The kr_court_witness value that puts each servant on the stand, from the stand's own transforms. */
+  const WITNESS_VALUES = new Map((CacheDefinitions.getNpc(COURT_WITNESS_ID)?.transforms ?? [])
+    .map((npcId, value) => [npcId, value]).filter(([npcId]) => SERVANT_FRAGMENTS.has(npcId)));
+
+  /** Anna, the Prosecutor and the (empty) witness stand, for the one player whose hearing it is. */
+  function stageCourt(player) {
+    if (courtCasts.has(player)) return;
+    const actor = (id, tile, face) => api.spawnNpc({ id, ...tile, face, owner: player, ownerOnly: true, wanderRadius: 0 });
+    courtCasts.set(player, {
+      anna: actor(KR_ANNA_ID, TRIAL_ANNA_TILE, FACE_NORTH),
+      prosecutor: actor(PROSECUTOR_ID, TRIAL_PROSECUTOR_TILE, FACE_NORTH),
+      witness: actor(COURT_WITNESS_ID, WITNESS_TILE, FACE_SOUTH),
     });
-    if (npc) trialAnnas.set(player, npc);
+    player.getPacketSender().sendVarbit(VARBIT_COURT_WITNESS, 0);
   }
 
-  function removeTrialAnna(player) {
-    const npc = trialAnnas.get(player);
-    if (!npc) return;
-    api.removeNpc(npc);
-    trialAnnas.delete(player);
+  function clearCourt(player, logout = false) {
+    const cast = courtCasts.get(player);
+    if (!cast) return;
+    courtCasts.delete(player);
+    for (const npc of Object.values(cast)) if (npc) api.removeNpc(npc);
+    if (!logout) player.getPacketSender().sendVarbit(VARBIT_COURT_WITNESS, 0);
+  }
+
+  /** The servant the judge's menu called takes the stand in a puff of smoke; whoever stood there goes. */
+  function callWitness(player, npcId) {
+    stageCourt(player);
+    player.getPacketSender().sendVarbit(VARBIT_COURT_WITNESS, WITNESS_VALUES.get(npcId) ?? 0);
+    courtCasts.get(player).witness?.performGraphic(new Graphic(WITNESS_PUFF_SPOTANIM));
+  }
+
+  function dismissWitness(player) {
+    if (courtCasts.has(player)) player.getPacketSender().sendVarbit(VARBIT_COURT_WITNESS, 0);
+  }
+
+  function animateCourtLoc(player, id, x, y, animation) {
+    const object = RegionManager.mapObjectsAt(x, y, 0)?.find((entry) => entry.getId() === id);
+    if (object) player.getPacketSender().sendObjectAnimation(object, new Animation(animation));
+  }
+
+  /**
+   * "The camera pans over to the jury approving the argument": the jury's overhead remark
+   * (https://youtu.be/CjuSY543Scc?t=304 and t=341, the same words both times) and each group's nod.
+   */
+  function juryApproves(player) {
+    for (const npc of World.getNpcs()) {
+      if (npc?.getId?.() !== JURY_ID || !inBounds(npc.getLocation(), COURT)) continue;
+      npc.forceChat("Why, that's a very good argument.");
+      break;
+    }
+    for (const [id, x, y, nod] of JURY_NODS) animateCourtLoc(player, id, x, y, nod);
   }
 
   // ==========================================================================
@@ -512,7 +595,8 @@ module.exports = function registerKingsRansomQuest(api) {
     quest.setStage(player, STAGE_STARTED);
   }
 
-  function handleChoice({ player, npcId, option, stepId }) {
+  function handleChoice(event) {
+    const { player, npcId, option, stepId } = event;
     const stage = stageOf(player);
     const text = String(option ?? "").toLowerCase();
 
@@ -556,15 +640,22 @@ module.exports = function registerKingsRansomQuest(api) {
       return;
     }
 
-    if (npcId === PROSECUTOR_ID && stage >= STAGE_ATTORNEY && stage < STAGE_VERDICT) {
+    if (stage === STAGE_ATTORNEY && option === THREAD_QUESTION && SERVANT_FRAGMENTS.has(npcId) &&
+        !hasItem(player, CRIMINALS_THREAD_ITEM)) {
+      event.steps = [{ type: "jump", reference: "same" }];
+      return;
+    }
+
+    if (npcId === JUDGE_ID && stage >= STAGE_ATTORNEY && stage < STAGE_VERDICT) {
       const fragment = TRIAL_WITNESS_FRAGMENTS.get(normalizeWitness(option));
-      if (!fragment || witnessPending.has(player)) return;
-      witnessPending.add(player);
-      whenIdle(player, () => {
-        witnessPending.delete(player);
-        if (stageOf(player) !== stage) return;
-        play(player, fragment.npcId, fragment.variant);
-      });
+      if (!fragment) return;
+      // The call is the defence's line. The Wiki files the maid's under her own testimony and
+      // has none for the cook or the gardener.
+      const call = fragment.variant ? loadTranscripts(api)[PAGE].variants[fragment.variant].find(isWitnessCall) : null;
+      if (call) event.steps = [call];
+      else if (!fragment.variant) event.steps = [];
+      // The witness takes the stand once that line is read; their testimony is a Talk-to on them.
+      afterCourtDialogue(player, () => callWitness(player, fragment.npcId));
       return;
     }
 
@@ -573,12 +664,86 @@ module.exports = function registerKingsRansomQuest(api) {
     }
   }
 
+  const THREAD_VARIANT = "trials-and-tribulations-donovan";
+  const THREAD_QUESTION = "Ask about the thread";
+  const isWitnessCall = (step) => typeof step?.player === "string" && step.player.startsWith("The defence calls");
   const TRIAL_WITNESS_FRAGMENTS = new Map([
-    ["handyman", { npcId: DONOVAN_ID, variant: "trials-and-tribulations-donovan" }],
+    ["cook", { npcId: LOUISA_ID }],
+    ["gardener", { npcId: STANFORD_ID }],
+    ["handyman", { npcId: DONOVAN_ID, variant: THREAD_VARIANT }],
     ["dog handler", { npcId: PIERRE_ID, variant: "trials-and-tribulations-pierre" }],
     ["butler", { npcId: HOBBES_ID, variant: "trials-and-tribulations-talking-to-hobbes" }],
     ["maid", { npcId: MARY_ID, variant: "trials-and-tribulations-mary" }],
   ]);
+  const WITNESS_TESTIMONY = new Map([...TRIAL_WITNESS_FRAGMENTS.values()].map((fragment) => [fragment.npcId, fragment]));
+
+  // Mary's court exchange appears in https://youtu.be/USeqrx3FaB0?t=388
+  // and https://youtu.be/UJz9ZfF3uCY?t=454. The Wiki only transcribes
+  // Donovan's exchange. Reuse the shared question, item, argument and proof.
+  function threadTestimony(npcId) {
+    const menu = loadTranscripts(api)[PAGE].variants[THREAD_VARIANT].find(step => step.type === "choice");
+    const steps = menu.options.find(o => o.text === THREAD_QUESTION).steps;
+    const proof = steps.findIndex(step => step.id === "Gxn2uM");
+    const show = steps.findIndex(step => step.id === "UXuA0k");
+    if (show < 0 || proof <= show || !steps[proof - 1]?.player) return null;
+    const question = steps.slice(0, show + 1);
+    const conclusion = steps.slice(proof - 1);
+    // No recorded witness-specific lines yet for the other four servants.
+    if (npcId !== MARY_ID) return [...question, ...conclusion];
+    return [
+      ...question,
+      { npc: "That thread could be Anna's or David's. Almost all their clothes were of that colour. It made doing laundry a nightmare." },
+      { player: "So, you can't say for certain who this thread belongs to." },
+      { npc: "No, not for certain." },
+      { player: "Not only can you not identify exactly who the thread came from but you also state that almost all their clothes were this colour. Anyone else in the household would have known that as well." },
+      { npc: "Yes, I suppose they would have." },
+      ...conclusion,
+    ];
+  }
+
+  // The transcript puts the maid's call between two lists of options. Present
+  // both lists together, then let Mary's own transcript supply the call once.
+  function testimonyMenu(notice) {
+    const { player, npcId, options } = notice;
+    if (npcId !== JUDGE_ID && !SERVANT_FRAGMENTS.has(npcId)) return;
+    if (stageOf(player) < STAGE_ATTORNEY) return;
+    if (npcId === JUDGE_ID && notice.prompt === "Choose your witness:") {
+      trialStarted.add(player);
+      notice.options = options.map(option => {
+        if (option.text !== "Next page") return option;
+        const choices = option.steps.filter(step => step.type === "choice");
+        if (choices.length !== 2) return option;
+        const page = choices.flatMap(step => step.options).map(entry =>
+          entry.text === "Previous page" ? { ...entry, steps: [{ type: "jump", reference: "initial" }] } : entry);
+        return { ...option, steps: [{ type: "choice", options: page }] };
+      });
+      return;
+    }
+    if (!SERVANT_FRAGMENTS.has(npcId) || !options.some(o => o.text === THREAD_QUESTION)) return;
+    // King's Ransom/Quick guide: "Ask the Maid (or anyone else) about the
+    // thread." Only Donovan's full exchange is transcribed. Reuse the
+    // defence's question, item display and conclusion, never his NPC lines.
+    const sharedOnly = npcId === LOUISA_ID || npcId === STANFORD_ID;
+    const questions = sharedOnly ? options.filter(o => o.text === THREAD_QUESTION) : options;
+    notice.options = questions.map(option => {
+      if (option.text === THREAD_QUESTION && (sharedOnly || option.steps?.[0]?.type === "missing")) {
+        const steps = threadTestimony(npcId);
+        if (steps) return { ...option, steps };
+      }
+      return option;
+    });
+  }
+
+  // The transcript names "The judge" while the cache calls him "Court
+  // judge". Without this mapping a witness delivers the judge’s interjection.
+  function courtSpeaker(event) {
+    if (event.playing?.page !== PAGE || event.step?.speaker !== "The judge") return;
+    event.speakerId = JUDGE_ID;
+    // His gavel, as the line comes up: the cache's own name for it is the line.
+    if (event.step.text === "Order! ORDER!" && inBounds(event.player.getLocation(), COURT)) {
+      event.before = () => animateCourtLoc(event.player, COURT_JUDGE_ID, ...COURT_JUDGE_TILE, JUDGE_ORDER_ANIM);
+    }
+  }
 
   function normalizeWitness(option) {
     return String(option ?? "").trim().toLowerCase();
@@ -589,9 +754,8 @@ module.exports = function registerKingsRansomQuest(api) {
   // ==========================================================================
 
   function scheduleVerdict(player) {
-    whenIdle(player, () => {
-      spawnTrialAnna(player);
-      play(player, PROSECUTOR_ID, "trials-and-tribulations-after-successfully-disproving-all-four-evidences");
+    afterCourtDialogue(player, () => {
+      play(player, JUDGE_ID, "trials-and-tribulations-after-successfully-disproving-all-four-evidences");
     });
   }
 
@@ -610,11 +774,24 @@ module.exports = function registerKingsRansomQuest(api) {
         giveItem(player, CRIMINALS_THREAD_ITEM);
         event.handled = true;
         return;
+      case "n6oZeA": // The jury has actually delivered its verdict.
+        if (stageOf(player) === STAGE_ATTORNEY && rebuttals(player) === REBUTTAL_ALL && inBounds(player.getLocation(), COURT)) {
+          quest.setStage(player, STAGE_VERDICT);
+          stageCourt(player);
+          // The stand is empty once the verdict is in (https://youtu.be/CjuSY543Scc?t=347).
+          dismissWitness(player);
+        }
+        return;
       case "oBThxS": // "The courtroom cutscene begins."
+        trialStarted.delete(player);
+        pendingCourt.delete(player);
+        player.setAttribute(REBUTTAL_ATTRIBUTE, 0);
         player.moveTo(TRIAL_TILE);
-        whenIdle(player, () => {
+        clearCourt(player);
+        stageCourt(player);
+        afterCourtDialogue(player, () => {
           if (stageOf(player) !== STAGE_ATTORNEY) return;
-          play(player, PROSECUTOR_ID, "trials-and-tribulations-the-court-is-in-session");
+          play(player, JUDGE_ID, "trials-and-tribulations-the-court-is-in-session");
         });
         event.handled = true;
         return;
@@ -646,7 +823,7 @@ module.exports = function registerKingsRansomQuest(api) {
       case "JvkVp2": // Hobbes disproves the dagger
         recordRebuttal(player, REBUTTAL_DAGGER, event);
         return;
-      case "Gxn2uM": // Donovan questions the thread
+      case "Gxn2uM": // Any witness can cast doubt on the thread
         recordRebuttal(player, REBUTTAL_THREAD, event);
         return;
       case "tEQvXa": // Pierre disproves the poison
@@ -675,9 +852,19 @@ module.exports = function registerKingsRansomQuest(api) {
 
   function recordRebuttal(player, flag, event) {
     event.handled = true;
+    if (stageOf(player) !== STAGE_ATTORNEY || !inBounds(player.getLocation(), COURT) ||
+        (flag === REBUTTAL_THREAD && !hasItem(player, CRIMINALS_THREAD_ITEM))) {
+      event.end = true;
+      return;
+    }
     addBit(player, REBUTTAL_ATTRIBUTE, flag);
-    if (rebuttals(player) !== REBUTTAL_ALL) return;
-    if (stageOf(player) < STAGE_VERDICT) quest.setStage(player, STAGE_VERDICT);
+    juryApproves(player);
+    if (rebuttals(player) !== REBUTTAL_ALL) {
+      // The remark has the room to itself before the judge answers it. The length is this
+      // server's: the video is sped up and no recording has live's.
+      event.wait = (resume) => TaskManager.submit(new CountdownTask(player, JURY_REMARK_TICKS, resume));
+      return;
+    }
     event.end = true;
     scheduleVerdict(player);
   }
@@ -895,16 +1082,44 @@ module.exports = function registerKingsRansomQuest(api) {
   function talkProsecutor(player, npcId, stage) {
     if (stage < STAGE_ATTORNEY) return false;
     if (stage < STAGE_VERDICT) {
+      pendingCourt.delete(player);
       if (rebuttals(player) === REBUTTAL_ALL) {
-        spawnTrialAnna(player);
-        return play(player, npcId, "trials-and-tribulations-after-successfully-disproving-all-four-evidences") || true;
+        return play(player, JUDGE_ID, "trials-and-tribulations-after-successfully-disproving-all-four-evidences") || true;
       }
-      return play(player, npcId, "trials-and-tribulations-the-court-is-in-session") || true;
+      return play(player, npcId, "trials-and-tribulations-the-court-is-in-session", PAGE,
+        steps => steps.filter(step => step.speaker === "Prosecutor" || step.type === "message")) || true;
     }
     if (stage < STAGE_COMPLETE) {
       return play(player, npcId, "trials-and-tribulations-talking-to-prosecutor-after-the-case-is-over") || true;
     }
     return false;
+  }
+
+  /**
+   * Talk-to on the servant on the stand: their testimony, opening with the name and occupation
+   * question (https://youtu.be/CjuSY543Scc?t=299, "Talk-to Pierre" then that question).
+   */
+  function talkWitness(player, npcId, stage) {
+    const fragment = WITNESS_TESTIMONY.get(npcId);
+    if (!fragment || stage !== STAGE_ATTORNEY || !inBounds(player.getLocation(), COURT)) return false;
+    pendingCourt.delete(player);
+    if (rebuttals(player) === REBUTTAL_ALL) {
+      return play(player, JUDGE_ID, "trials-and-tribulations-after-successfully-disproving-all-four-evidences") || true;
+    }
+    // Cook and gardener have no dedicated court transcript. Offer only
+    // the shared thread question, without playing Donovan's introduction.
+    if (!fragment.variant) {
+      return play(player, npcId, THREAD_VARIANT, PAGE, steps => steps.filter(step => step.type === "choice")) || true;
+    }
+    return play(player, npcId, fragment.variant, PAGE, steps => steps.filter(step => !isWitnessCall(step))) || true;
+  }
+
+  /** The trial's cast is spoken to from the desk, as the judge is: the player cannot leave its tile. */
+  function handleCourtNpcRoute(event) {
+    const cast = courtCasts.get(event.player);
+    if (!cast || !Object.values(cast).includes(event.npc)) return;
+    event.range = COURT_REACH;
+    event.ignoreProjectileClip = true;
   }
 
   function talkSquire(player, npcId, stage, npc = null) {
@@ -923,6 +1138,11 @@ module.exports = function registerKingsRansomQuest(api) {
     if (option !== "Talk-to") return;
     const stage = stageOf(player);
 
+    // The stand resolves to the servant's own id; told apart from the mansion's by the NPC itself.
+    if (event.npc?.getId?.() === COURT_WITNESS_ID) {
+      if (talkWitness(player, npcId, stage)) event.handled = true;
+      return;
+    }
     if (npcId === GOSSIP_ID) {
       if (talkGossip(player, npcId, stage)) event.handled = true;
       return;
@@ -1000,7 +1220,10 @@ module.exports = function registerKingsRansomQuest(api) {
       return true;
     }
     ensureScrapPaper(player);
-    crossObject(player, WINDOW_TILE);
+    // The window occupies the west edge of its tile. A player approaching
+    // along the wall must cross west, not north into the dog pen.
+    const outside = player.getLocation().getX() >= WINDOW_TILE.x;
+    player.moveTo(new Location(outside ? WINDOW_TILE.x - 1 : WINDOW_TILE.x, WINDOW_TILE.y, 0));
     return true;
   }
 
@@ -1089,24 +1312,34 @@ module.exports = function registerKingsRansomQuest(api) {
   function handleJudge(player, option, stage) {
     if (option !== "Talk-to") return;
     if (stage >= STAGE_ATTORNEY && stage < STAGE_VERDICT) {
+      pendingCourt.delete(player);
+      // A hearing picked up after a relog inside the court has lost its cast.
+      stageCourt(player);
       if (rebuttals(player) === REBUTTAL_ALL) {
-        spawnTrialAnna(player);
-        play(player, PROSECUTOR_ID, "trials-and-tribulations-after-successfully-disproving-all-four-evidences");
+        play(player, JUDGE_ID, "trials-and-tribulations-after-successfully-disproving-all-four-evidences");
         return true;
       }
-      play(player, PROSECUTOR_ID, "trials-and-tribulations-the-court-is-in-session");
+      const resume = trialStarted.has(player) || rebuttals(player) !== 0;
+      play(player, JUDGE_ID, "trials-and-tribulations-the-court-is-in-session", PAGE,
+        resume ? steps => steps.slice(-2) : undefined);
       return true;
     }
     if (stage >= STAGE_VERDICT && stage < STAGE_COMPLETE) {
-      play(player, PROSECUTOR_ID, "trials-and-tribulations-talking-to-judge-after-the-case-is-over");
+      play(player, JUDGE_ID, "trials-and-tribulations-talking-to-judge-after-the-case-is-over");
       return true;
     }
     return;
   }
 
-  function handleJudgeRoute(event) {
-    if (event.objectId !== COURT_JUDGE_ID) return;
+  function handleCourtRoute(event) {
     const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
+    // "Exit Gate" is clicked from the desk too (https://youtu.be/CjuSY543Scc?t=350): the gate is
+    // four tiles from a tile the player cannot step off.
+    if (event.objectId === COURT_GATE_ID && option === "Exit" && inBounds(event.player.getLocation(), COURT)) {
+      event.destination = { ...event.sourceLocation };
+      return;
+    }
+    if (event.objectId !== COURT_JUDGE_ID) return;
     if (option !== "Talk-to") return;
     const stage = stageOf(event.player);
     if (stage < STAGE_ATTORNEY || stage >= STAGE_COMPLETE) return;
@@ -1152,7 +1385,8 @@ module.exports = function registerKingsRansomQuest(api) {
     }
     if (objectId === COURT_GATE_ID) {
       if (option !== "Exit") return;
-      removeTrialAnna(player);
+      leaveCourt({ player });
+      player.closeInterruptibleInterfaces();
       player.moveTo(COURT_RETURN_TILE);
       event.handled = true;
       return;
@@ -1261,7 +1495,17 @@ module.exports = function registerKingsRansomQuest(api) {
    */
   function handleGateToggleClaim(request) {
     const { player, objectId } = request;
-    if (!player || !CAMELOT_GATE_IDS.has(objectId)) return;
+    if (!player || request.handled) return;
+    const at = request.location;
+    if (at?.z === 0 && MANSION_LEAVES.some(({ x, closed, open }) => at.x === x &&
+      ((at.y === 3572 && objectId === closed) || (at.y === 3573 && objectId === open)))) {
+      const stage = stageOf(player);
+      if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
+      request.handled = true;
+      play(player, MANSION_GUARD_ID, "peril-at-the-end-house-trying-to-open-the-large-doors");
+      return;
+    }
+    if (!CAMELOT_GATE_IDS.has(objectId)) return;
     if (!needsGateJailRecovery(player)) return;
     request.handled = true;
     player.moveTo(JAIL_TILE);
@@ -1333,13 +1577,55 @@ module.exports = function registerKingsRansomQuest(api) {
   // Login / logout
   // ==========================================================================
 
+  // Murder Mystery players can swing both shared leaves open. Keep the
+  // threshold clipped for investigators even while somebody else uses it.
+  // The open forms are nameless in the cache (Doors.plugin.js).
+  const MANSION_LEAVES = [
+    { x: 2740, closed: ObjectIdentifiers.LARGE_DOOR_79, open: 25749, face: 0 },
+    { x: 2741, closed: ObjectIdentifiers.LARGE_DOOR_80, open: 25751, face: 2 },
+  ];
+  const mansionDoors = new WeakMap();
+  function handleStageChange({ player, key }) {
+    if (key === "kings_ransom") syncMansionDoors(player);
+  }
+
+  function syncMansionDoors(player) {
+    const stage = stageOf(player);
+    const locked = stage >= STAGE_STARTED && stage < STAGE_COMPLETE;
+    if (locked === mansionDoors.has(player)) return;
+    if (!locked) return clearMansionDoors(player);
+    const { GameObject, ObjectManager, OperationType } = api.core;
+    const doors = MANSION_LEAVES.map(({ x, closed, open, face }) => {
+      const door = new GameObject(closed, new Location(x, 3572, 0), 0, 1, null);
+      const swung = new GameObject(open, new Location(x, 3573, 0), 0, face, null);
+      ObjectManager.suppressShared(player, swung, true);
+      ObjectManager.suppressShared(player, door, true);
+      ObjectManager.perform(door.setOwner(player), OperationType.SPAWN);
+      return { door, swung };
+    });
+    mansionDoors.set(player, doors);
+  }
+
+  function clearMansionDoors(player, restore = true) {
+    const { ObjectManager, OperationType } = api.core;
+    for (const { door, swung } of mansionDoors.get(player) ?? []) {
+      if (restore) ObjectManager.perform(door, OperationType.DESPAWN);
+      else api.core.MapObjects.remove(door);
+      ObjectManager.suppressShared(player, door, false, restore);
+      ObjectManager.suppressShared(player, swung, false, restore);
+    }
+    mansionDoors.delete(player);
+  }
+
   function handleLogin({ player }) {
+    syncMansionDoors(player);
     ensureScrapPaper(player);
     refreshQuestList(player);
   }
 
   function handleLogout({ player }) {
-    removeTrialAnna(player);
+    leaveCourt({ player }, true);
+    clearMansionDoors(player, false);
   }
 
   // ==========================================================================
@@ -1505,16 +1791,21 @@ module.exports = function registerKingsRansomQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:menu", filterMerlinMenu);
+  api.onCustomEvent("npc-dialogue:menu", testimonyMenu);
+  api.onCustomEvent("npc-dialogue:line", courtSpeaker);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onNpcInteraction(handleNpcTalk);
   api.onObjectInteraction(handleObjectInteraction);
-  api.onObjectRoute(handleJudgeRoute);
+  api.onObjectRoute(handleCourtRoute);
+  api.onNpcRoute(handleCourtNpcRoute);
   api.onItemOnObject(handleItemOnObject);
   api.onItemAction(handleItemAction);
   api.onCustomEvent("ladders:climb", handleStairsClaim);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onCustomEvent("door:toggle", handleGateToggleClaim);
   api.onCustomEvent("door:toggle", handleCellDoorToggle);
+  api.onCustomEvent("quest:stage-changed", handleStageChange);
+  api.onZoneExit(COURT, leaveCourt);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
 };

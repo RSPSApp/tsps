@@ -24,10 +24,9 @@ In the first run, 234 weapons got a type they didn't have and 112 had theirs cor
 - Arclight is a slash sword, not a two-handed sword;
 - the Elder maul's type was in the cache's "egg" category (32); it's blunt (2).
 
-New types for categories tsps had none for: `BLADED_STAFF`, `BULWARK`, `GUN`, `MULTI_MELEE` (Infernal tecpatl), `SLASH_FLAIL` (Hallowed flail) and `EXTENDING_CHAINMACE` (Obligator, from the Wiki's "Extending Chain Mace"). `yarn dump:item-combat-styles` filled their styles from the cache.
+New types for categories tsps had none for: `BLADED_STAFF`, `BULWARK`, `GUN`, `MULTI_MELEE` (Infernal tecpatl), `SLASH_FLAIL` (Hallowed flail) and `EXTENDING_CHAINMACE` (Obligator, from the Wiki's "Extending Chain Mace") and `TRIBRID` (Nature's reprisal, the cache's `tribrid` category 31: Melee, Ranged (Rapid), Magic (Defensive); the combat method follows the chosen style, `plugins/items/NaturesReprisal.plugin.js`). `yarn dump:item-combat-styles` filled their styles from the cache.
 
 **Left without a type** (listed in the test):
-- **Nature's reprisal** ("Multi-style"): its attacks change combat method with the chosen style, which the combat engine can't do yet.
 - **Broken axes, the Teasing stick and Arrav's axe:** no Wiki combat style.
 
 ## Attack speed
@@ -92,6 +91,7 @@ From the most specific source to the least:
 - **Dragon cane** (12373): rsprox capture 1854 shows a player attacking twice with `human_axe_chop` (393), not the polestaff type's 401. The row carries `"attackAnim": 393` for every style; the capture doesn't say which style was used. No capture shows another polestaff attacking, so the type keeps 401.
 - **Partisans and salamanders block with their own family** (#794): `human_dspear_block` (383) for the Keris partisans (captures 1757, 1788, 1845, 1852, 1864) and `human_sword_def` (388) for the salamanders (1607 red, 105513 swamp lizard), all without a shield, in place of the bare-handed 424. The Keris partisan of amascut and the orange, black and Tecu salamanders have no capture of a block and follow their family.
 - **Barrows blocks** (#795): players block with `human_spear_block` (430) holding Guthan's warspear (rsprox.net 1774 tick 6810, 2233 tick 30) and `human_unarmedblock` (424) holding Dharok's greataxe (rsprox.net 1885 tick 19989, 1852 tick 772, 1140 tick 8752). With a degraded Verac's flail it is `barrow_guthan_defend` (2063): 58 blocks across 10 player sightings, all in Leagues V recordings (revision 227) that aren't on rsprox.net, e.g. `20241222T192107-b7dcf2e.bin` tick 863 and `20241218T231553-a3e3932.bin` tick 266. Verac himself blocks with 2063 too (`npc-captured-animations.json`). The degraded flails and warspears had 424, and every greataxe the granite maul's 1666. No capture blocks with the undegraded flail, the three 50 versions, the greataxe 25 or the copies 25516 and 27189, so those follow the rest of their weapon.
+- **Bone mace** (28792): a local rsprox capture (`20261220T070125`, revision 243, a normal world, a Scurrius fight) shows `barrow_guthan_crush` (2062) on all 32 swings, in Pound, Pummel, Spike and Block. Its row carries `"attackAnim": 2062`, in place of the mace type's 401. The swing sounds are `flail_crush` (1323), and `flail_stab` (1324) on Spike, registered in `Combat.RatBoneWeapons.js` as the weapon's `attackSoundByType` (a profile's swing sounds by the style's attack type), in place of 2508 and 2509.
 
 Every weapon's resolved animation, and every type's style animations, were reviewed against the
 Wiki's combat styles and the cache's sequence names in [audits/weapons.md](audits/weapons.md).
@@ -160,7 +160,7 @@ The bow shows the arrow being drawn: the ammunition's `<ammo>_arrow_launch` spot
 - **Bladed staffs (Jab, Swipe, Fend):** no capture. They keep the staff animations they had (401 / 406).
 - **Staffs, wands and sceptres** attack with spells, and spells use their cast animations. The captures' main rows for them are the player blocking. The Warped sceptre's `pog_warped_sceptre_attack` (10501) is captured but not used: its attacks are spells.
 - The Warped sceptre spell uses `VFX_WARPED_SCEPTRE_CAST` (10500), with cast/projectile/impact spotanims 2567/2569/2568 and charge-count varbit `CHARGES_WARPED_SCEPTRE_QUANTITY` (16155), from the client gameval definitions. Its 4-tick speed, 7-tile range (9 on Longrange), 62 Magic requirement, and base max-hit formula are from the [OSRS Wiki item page](https://oldschool.runescape.wiki/w/Warped_sceptre), not another RSPS.
-- **Weak captures, left alone:** banners (`human_banner_spike`, 3 recordings, one style), the Bone mace (`barrow_guthan_crush`, half the attacks), the Twinflame staff.
+- **Weak captures, left alone:** banners (`human_banner_spike`, 3 recordings, one style), the Twinflame staff.
 - **Weapons outside the captures' coverage** keep their type's animations. 69 weapons have attacks in 3 or more recordings; the rest need a capture or the Wiki.
 
 ## Remaining ranged and magic checks (PR #797)

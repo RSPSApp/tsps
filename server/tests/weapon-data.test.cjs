@@ -23,8 +23,6 @@ const WEAPON_SLOT = 3;
 
 /** Weapons left without a type on purpose (docs/weapon-data.md). */
 const UNTYPED = new Map([
-  [30390, "Nature's reprisal: multi-style, attacks change method with the style"],
-  [30392, "Nature's reprisal (uncharged)"],
   [494, "Broken axe"], [496, "Broken axe"], [498, "Broken axe"], [500, "Broken axe"],
   [502, "Broken axe"], [504, "Broken axe"], [506, "Broken axe"], [6741, "Broken axe"],
   [10029, "Teasing stick: no Wiki combat style"],
@@ -177,6 +175,14 @@ test("the Tzhaar-ket-om swings the maul animation on every style", () => {
     }
   }
   assert.equal(styles.fightTypes.WARHAMMER_POUND.animation, 401, "an ordinary warhammer keeps the warhammer swing");
+});
+
+test("the Bone mace swings barrow_guthan_crush on every style", () => {
+  // Local RSProx capture 20261220T070125 (revision 243, Scurrius): 2062 on all 32 swings, in all four styles.
+  const { FightType } = require("../dist/game/content/combat/FightType");
+  for (const style of [FightType.MACE_POUND, FightType.MACE_PUMMEL, FightType.MACE_SPIKE, FightType.MACE_BLOCK]) {
+    assert.equal(WeaponProfiles.attackAnimation(wielding(28792, WeaponInterfaces.MACE, style), style.getAnimation()), 2062);
+  }
 });
 
 test("crossbows, ballistas and chinchompas use the cache's separate animation against NPCs", () => {

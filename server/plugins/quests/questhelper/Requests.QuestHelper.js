@@ -12,15 +12,19 @@ const MAX_REQUESTS = 256;
 /** Splits a bridge request list into the ids a headless snapshot can satisfy and the rest. */
 function classify(requests) {
   const varbits = new Set();
+  const objects = new Set();
   const unsupported = [];
   for (const request of (Array.isArray(requests) ? requests : []).slice(0, MAX_REQUESTS)) {
     const kind = String(request?.kind ?? "").split(".")[0];
     const id = Number(request?.id);
     if (!Number.isSafeInteger(id) || id < 0) continue;
     if (kind === "varbit" || kind === "varbitDefinition") varbits.add(id);
+    // A loc's cache definition ("objectDefinitions", or one field of one: "objectDefinitions.name").
+    else if (kind === "objectDefinitions") objects.add(id);
     else unsupported.push({ kind, id });
   }
-  return { varbits: [...varbits].sort((a, b) => a - b), unsupported };
+  const sorted = (set) => [...set].sort((a, b) => a - b);
+  return { varbits: sorted(varbits), objects: sorted(objects), unsupported };
 }
 
 /**
@@ -30,7 +34,7 @@ function classify(requests) {
  * each value back into its parent varp, so the bridge sees both the varbit and the varp.
  */
 function fillRequested(snapshot, requests, read) {
-  const { varbits, unsupported } = classify(requests);
+  const { varbits, objects, unsupported } = classify(requests);
   const values = { ...(snapshot.varbits ?? {}) };
   const definitions = { ...(snapshot.varbitDefinitions ?? {}) };
   const ids = [];
@@ -46,8 +50,53 @@ function fillRequested(snapshot, requests, read) {
     values[id] = value | 0;
     ids.push(id);
   }
-  if (ids.length === 0) return null;
-  return { snapshot: { ...snapshot, varbits: values, varbitDefinitions: definitions }, ids, unsupported };
+  // Loc definitions as the player's client holds them: `read.objectDefinition(id)` gives the
+  // bridge's field names, the multi-loc already resolved for this player. The browser sends the
+  // ones it has loaded; a headless snapshot carries none until the bridge asks.
+  const locs = { ...(snapshot.objectDefinitions ?? {}) };
+  const objectIds = [];
+  for (const id of read.objectDefinition ? objects : []) {
+    const definition = read.objectDefinition(id);
+    if (!definition) continue;
+    locs[id] = definition;
+    objectIds.push(id);
+  }
+  if (ids.length === 0 && objectIds.length === 0) return null;
+  const filled = { ...snapshot, varbits: values, varbitDefinitions: definitions };
+  if (objectIds.length) filled.objectDefinitions = locs;
+  return { snapshot: filled, ids, objectIds, unsupported };
 }
 
-module.exports = { classify, fillRequested, MAX_REQUESTS };
+/**
+ * A loc's cache definition in the bridge's field names (RuneLite's ObjectComposition), or null for
+ * an id the cache does not have. `impostor` is the multi-loc this player sees, picked from the
+ * transforms by its varbit or varp as the client does (LocType.transform); `vars` reads the
+ * player's own values.
+ */
+function locDefinition(getObject, id, vars, nested = false) {
+  let loc;
+  try { loc = getObject(id); } catch { return null; }
+  if (!loc) return null;
+  const transforms = Array.isArray(loc.transforms) && loc.transforms.length ? [...loc.transforms] : null;
+  let impostor = null;
+  if (transforms && !nested) {
+    const index = loc.transformVarbit !== -1 ? vars.varbit(loc.transformVarbit)
+      : loc.transformVarp !== -1 ? vars.varp(loc.transformVarp) : -1;
+    const target = index >= 0 && index < transforms.length - 1 && transforms[index] !== -1
+      ? transforms[index] : transforms[transforms.length - 1];
+    impostor = target === -1 ? null : locDefinition(getObject, target, vars, true);
+  }
+  return {
+    id,
+    name: loc.name ?? "null",
+    actions: Array.from({ length: 5 }, (_, index) => loc.actions?.[index] ?? null),
+    sizeX: loc.sizeX ?? 1,
+    sizeY: loc.sizeY ?? 1,
+    mapSceneId: loc.mapSceneId ?? -1,
+    mapIconId: loc.mapFunctionId ?? -1,
+    impostorIds: transforms,
+    impostor,
+  };
+}
+
+module.exports = { classify, fillRequested, locDefinition, MAX_REQUESTS };

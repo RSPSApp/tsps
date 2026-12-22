@@ -80,7 +80,7 @@ const V = Object.freeze({
 /** Step ids of the dump (stable across regeneration: they hash the step). */
 const STEP = Object.freeze({
   CLOTH_NO_ROOM: "R-NImC", CLOTH_ROOM: "or5ytQ", CLOTH_REFUSED: "hjJkH6", CLOTH_GIVEN: "dKjVQR",
-  KOFTIK_UNAVAILABLE: "aPwqLd", KOFTIK_IMAGES: "3znvym", KOFTIK_LEADS: "uv92OS",
+  KOFTIK_IMAGES: "3znvym", KOFTIK_LEADS: "uv92OS",
   PALADIN_NO_ROOM: "gz5oQS", PALADIN_ROOM: "tH5Aa7", PALADIN_REFUSED: "3KurtI", PALADIN_GIVEN: "5VMTyv",
   NILOOF_FOOD_ROOM: "smCzeS", NILOOF_FOOD_NO_ROOM: "VWg2tY", NILOOF_FOOD: "PE6tP2",
   RETURN_WITHOUT: "wlcCLH", RETURN_WITH: "LpPZZl", SHOW_DOLL: "VxbW5F",
@@ -574,9 +574,6 @@ function register(api, common) {
       return;
     }
     switch (id) {
-      case STEP.KOFTIK_UNAVAILABLE: // t3892-3910: nothing between his two lines but the wait for continue
-        event.handled = true;
-        return;
       case STEP.KLANK_CONTINUES: { // t4153: the gauntlets' lines follow his joke
         const resume = byId(V.KLANK, STEP.KLANK_NO_GAUNTLETS);
         event.handled = true;

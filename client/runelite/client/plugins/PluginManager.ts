@@ -1,3 +1,4 @@
+import type { WorldClientProfile } from "../../../network/serverConnection/contentApi";
 import { PluginChanged } from "../../api/events";
 import type { ConfigGroupDescriptor } from "../config/ConfigItem";
 import { ConfigManager, HUB_STATE_GROUP } from "../config/ConfigManager";
@@ -75,8 +76,50 @@ export class PluginManager {
         }
     }
 
+    private world?: WorldClientProfile;
+    private worldActive = false;
+
+    get worldProfile(): WorldClientProfile | undefined { return this.world; }
+
+    requiredBy(entry: PluginClass): string | undefined {
+        const listing = this.implementations.get(entry) ?? entry;
+        return this.worldActive && listing.hubId && this.world?.required.includes(listing.hubId) ? this.world.name : undefined;
+    }
+
+    setWorldProfile(profile: WorldClientProfile | undefined): void {
+        if (!profile && !this.world) return;
+        const previous = this.world;
+        this.world = profile;
+        if (!this.worldActive && profile) {
+            for (const entry of this.getPluginClasses()) {
+                if (entry.hubId && profile.required.includes(entry.hubId) && entry.load && !entry.implementation) {
+                    // Login reuses this promise or retries a failed prefetch.
+                    void this.download(entry).catch(() => {});
+                }
+            }
+        }
+        if (this.worldActive) this.syncWorldPlugins(previous);
+        else this.notify();
+    }
+
+    setWorldActive(active: boolean): void {
+        if (this.worldActive === active) return;
+        this.worldActive = active;
+        if (this.world) this.syncWorldPlugins(this.world);
+    }
+
+    private syncWorldPlugins(previous?: WorldClientProfile): void {
+        for (const entry of this.getPluginClasses()) {
+            if (!entry.hubId || !(previous?.required.includes(entry.hubId) || this.requiredBy(entry))) continue;
+            // Recompute against the current personal profile, including a saved removal.
+            if (!this.switching) void this.applyEnabled(entry, this.readEnabled(entry), false);
+        }
+        this.notify();
+    }
+
     // An explicit off preference keeps an installed plugin in the list across sessions.
     isInstalled(pluginClass: PluginClass): boolean {
+        if (this.requiredBy(pluginClass)) return true;
         const saved = this.configManager.getHubState(this.keyOf(pluginClass));
         return saved === undefined ? pluginClass.installedByDefault === true : saved !== "removed";
     }
@@ -127,7 +170,7 @@ export class PluginManager {
     }
 
     async remove(pluginClass: PluginClass): Promise<void> {
-        if (!pluginClass.load || !this.isInstalled(pluginClass)) return;
+        if (!pluginClass.load || this.requiredBy(pluginClass) || !this.isInstalled(pluginClass)) return;
         await this.setPluginEnabled(pluginClass, false);
         // Clearing the key would restore the old switch or starter default.
         this.configManager.setConfiguration(HUB_STATE_GROUP, this.keyOf(pluginClass), "removed");
@@ -139,14 +182,37 @@ export class PluginManager {
             !this.loaded.has(pluginClass) && !this.loading.has(pluginClass) && !this.failures.has(pluginClass);
     }
 
+    private switching = false;
+
+    async switchProfile(id: string): Promise<void> {
+        if (id === this.configManager.profiles.active) return;
+        if (this.switching || this.loading.size) throw new Error("Wait for plugins to finish loading.");
+        this.switching = true;
+        const plugins = this.getPluginClasses().filter(p => p.load || (!p.descriptor.hidden && p.descriptor.toggleable !== false));
+        try {
+            // Let plugins flush pending edits to the old profile before changing the storage prefix.
+            await Promise.all(plugins.map(p => this.applyEnabled(p, false, false)));
+            this.failures.clear();
+            this.configManager.switchProfile(id);
+        } finally {
+            this.switching = false;
+            await Promise.all(plugins.map(p => this.applyEnabled(p, this.readEnabled(p), false)));
+            this.notify();
+        }
+    }
+
     async setPluginEnabled(pluginOrClass: Plugin | PluginClass, enabled: boolean): Promise<void> {
         const pluginClass = this.toClass(pluginOrClass);
         if (!pluginClass) return;
-        if (!enabled && pluginClass.descriptor.toggleable === false) return;
+        if (this.requiredBy(pluginClass) || (!enabled && pluginClass.descriptor.toggleable === false)) return;
+        await this.applyEnabled(pluginClass, enabled, true);
+    }
+
+    private async applyEnabled(pluginClass: PluginClass, enabled: boolean, persist: boolean): Promise<void> {
         const current = this.enabled.get(pluginClass) ?? false;
         if (current === enabled && !(enabled && this.failures.has(pluginClass))) return;
         this.enabled.set(pluginClass, enabled);
-        this.configManager.setConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass), String(enabled));
+        if (persist) this.configManager.setConfiguration(enabledGroup(pluginClass), this.keyOf(pluginClass), String(enabled));
         const plugin = this.plugins.get(pluginClass);
         if (plugin) plugin.setEnabledState(enabled);
         this.notify();
@@ -279,7 +345,7 @@ export class PluginManager {
     }
 
     private readEnabled(pluginClass: PluginClass): boolean {
-        if (pluginClass.descriptor.toggleable === false) return true;
+        if (this.requiredBy(pluginClass) || pluginClass.descriptor.toggleable === false) return true;
         const key = this.keyOf(pluginClass);
         const stored = pluginClass.load ? this.configManager.getHubState(key) : this.configManager.getConfiguration("runelite", key);
         if (stored === undefined) return pluginClass.descriptor.enabledByDefault ?? true;

@@ -36,12 +36,23 @@ follows.
 - **The Emissary Enforcer (The Final Dawn):** 1 a hit (rsprox 3128).
 - **Custodian stalkers' spore stomp** (`server/plugins/npcs/CustodianStalkers.plugin.js`): 3 a hit
   ([Elder custodian stalker (15353320)](https://oldschool.runescape.wiki/w/Elder_custodian_stalker?oldid=15353320): "9 total
-  damage"), from 20% of its Hitpoints, starting with the stomp's own hit of 5 a tick after the spores (4190 t1532-1533).
+  damage"), from 20% of its Hitpoints, starting with the stomp's own hit of 5 a tick after the spores (4190 t1532-1533),
+  including *Shadows of Custodia*'s strange creatures (`soc_quest_juvenile`, 14706; live rev-242 recording
+  `55eb951085de40f1bdfe8a34ded7649e@7854-7856`, [Shadows of Custodia (15391626)](https://oldschool.runescape.wiki/w/Shadows_of_Custodia?oldid=15391626)).
   A miss or Protect from Magic leaves a 0 and no bleed. Doing it on the first attack there, once a life, is ours.
 - **Ezekiel's flying swords (The Fractured Archive):** 2 a hit, on every player a sword goes through
   ([The Fractured Archive/Strategies (15437710)](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15437710): "inflicting a bleed
   starting at 2 damage"). Wiki only: no recording shows it, and the Wiki gives its interval and total as "?", so the hits keep
   the timing above.
+- **Xarth's melee (The Fractured Archive):** 2 a hit when his slash deals damage and its chance comes up
+  ([The Fractured Archive/Strategies (15430133)](https://oldschool.runescape.wiki/w/The_Fractured_Archive/Strategies?oldid=15430133):
+  "has a chance to apply a bleed that has a starting value of 2"). The chance, 1 in 4, is ours: no source gives it.
+- **The Smorks' ranged volley (The Fractured Archive):** 2 a hit on every player it hurts (same page: "If unblocked, they
+  can inflict bleed starting at 2 damage"); Protect from Missiles blocks the hit and the bleed, and the potion volley
+  never bleeds. That every unblocked hit bleeds is ours.
+
+The Fractured Archive's recordings (241/900109-900117) are a spectator's: they show no player's hitsplats, so none of its
+bleeds is recorded.
 
 Zebak's bleed is not a true bleed ([Haemostatic dressing (15355891)](https://oldschool.runescape.wiki/w/Haemostatic_dressing?oldid=15355891):
 "Haemostatic dressing cannot be used to cure Zebak's "bleed", since it is not a true bleed.") and stays in its
@@ -74,6 +85,10 @@ to it too.
 - Vardorvis's death ending the bleed rests on two seasonal-world recordings (3285 Grid Master, 1156 Leagues VI);
   no Wiki page or normal-world recording covers it. The hit due on his death tick lands here, as in 3285 t18588;
   1156 t27850 has none.
-- Other OSRS sources (Shadows of Custodia's strange creatures, sanguidae, and the Smorks'
-  ranged volley and Xarth's melee in the Fractured Archive, whose chances no source gives) do not start it yet, and the Guthixian root is not in this server.
+- Sanguidae do not start it yet: the only recording, 4288 (revision 239, normal world), does not settle what does, and
+  it contradicts the Wiki ([Sanguidae (15374172)](https://oldschool.runescape.wiki/w/Sanguidae?oldid=15374172): "their damage
+  increases by 1 every two attacks. At 4 damage, they will cause a bleed effect"). Of its 41 sanguidae attacks, 40 hit the player
+  (no 0; one, t5778, shows no hitsplat), 38 for 1 and 2 for 2, none higher; its two bleeds (2 a hit) start on the tick of a sanguidae's first hit of 1
+  (t12436, t13728), and longer lives (five attacks at t5322-5334, four at t4444-4453) never rise above 1. No rule fits
+  both bleeds and the other 39 attacks, so none is made up here. The Guthixian root is not in this server.
 - The client's "Bleeding." buff-bar entry is not sent; no recording from revision 226 on sends one.

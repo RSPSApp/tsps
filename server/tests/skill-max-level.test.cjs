@@ -421,30 +421,24 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
       if(crushBones)event.drops=event.drops.filter(drop=>drop.itemId!==I.BONES);
     };
     const hunter=()=>{const f=player();f.moveTo(falconTile);f.levels.set(Skill.HUNTER,70);f.equipment.set(core.Equipment.WEAPON_SLOT,I.FALCONERS_GLOVE_2);return f;};
-    // The catch resolves a tick after the send here (the kebbit is on the player's tile: 24 cycles of flight), the
-    // falcon_hit graphic (26 cycles) plays on the kebbit, and the falcon shows on its prey one tick later.
+    // At distance 0 (24 cycles), floor(24/30) + 1 = 1 tick: the hit graphic is sent on launch delayed to arrival,
+    // and the falcon appears immediately visible on the catch tick (ee08cc19, 00650d2d).
     let sentKebbit;const flights=[],baseFlight=core.Projectile.prototype.sendProjectile;
     core.Projectile.prototype.sendProjectile=function(){flights.push(this);};
-    const send=(f,reveal=true)=>{
+    const send=(f)=>{
       const kebbit=sentKebbit=prey(N.DASHING_KEBBIT,falconTile);
       Math.random=()=>0;Catching.catchNpc({player:f,npc:kebbit,npcId:kebbit.getId()});advance(1);Math.random=()=>0.5;
-      const bird=spawned.at(-1);
-      if(reveal)advance(1);
-      return bird;
+      return spawned.at(-1);
     };
     const full=hunter();full.setSize(0);
-    const falcon=send(full,false);
+    const falcon=send(full);
     assert.equal(falcon.getId(),N.GYR_FALCON_3,"the falcon catches the kebbit even with a full inventory");
     assert.deepEqual(full.graphics,[918],"the falcon launches off the glove (falcon_launch_anim)");
     assert.equal(flights.length,1);
     assert.equal(flights[0].projectileId,922,"the falcon flies as falcon_travel_anim");
     assert.equal(flights[0].lockon,sentKebbit,"locked on to the kebbit, so it follows it if it steps");
     assert.deepEqual([flights[0].getTiming().startCycleOffset,flights[0].getTiming().endCycleOffset],[24,24],"24 cycles to launch, 8 per tile");
-    assert.equal(falcon.isVisible(),false,"the falcon is hidden while it strikes");
-    Catching.retrieve({player:full,npc:falcon});advance(1);
-    assert.equal(full.experience.has(Skill.HUNTER),false,"it cannot be retrieved before it shows");
-    assert.equal(falcon.isRegistered(),true);
-    assert.equal(falcon.isVisible(),true,"the falcon shows on its prey once the hit has played");
+    assert.equal(falcon.isVisible(),true,"the falcon shows on its prey on the catch tick");
     Catching.retrieve({player:full,npc:falcon});advance(1);
     assert.equal(full.experience.get(Skill.HUNTER),156,"a full inventory still retrieves the falcon for the XP");
     assert.equal(falcon.isRegistered(),false);
@@ -460,13 +454,15 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     assert.equal(crusher.counts.has(I.BONES),false,"a bonecrusher takes the bones");
     assert.equal(crusher.counts.get(I.DASHING_KEBBIT_FUR),1);
     crushBones=false;
-    // A kebbit one tile away lands the falcon 2 cycles after the catch tick: that is a delay, not a Priority.
+    // A kebbit one tile away sends falcon_hit_anim (923) on the launch tick with delay = arrival (32 cycles)
+    // and resolves at floor(32/30) + 1 = 2 ticks (ee08cc19 t17518->t17520, 00650d2d).
     const near=hunter(),nearKebbit=prey(N.DASHING_KEBBIT,falconTile.transform(1,0)),hitGraphics=[],basePerform=nearKebbit.performGraphic;
     nearKebbit.performGraphic=function(g){hitGraphics.push(g);return basePerform.call(this,g);};
-    Math.random=()=>0;Catching.catchNpc({player:near,npc:nearKebbit,npcId:nearKebbit.getId()});advance(1);Math.random=()=>0.5;
-    assert.deepEqual(hitGraphics.map(g=>[g.id,g.delay,g.priority]),[[923,2,0]],"the hit graphic keeps its 2-cycle delay at one tile");
-    advance(100);
-    const slow=hunter();send(slow);advance(100);
+    Math.random=()=>0;Catching.catchNpc({player:near,npc:nearKebbit,npcId:nearKebbit.getId()});Math.random=()=>0.5;
+    assert.deepEqual(hitGraphics.map(g=>[g.id,g.delay,g.priority]),[[923,32,0]],"the hit graphic is sent on launch with delay=arrival (32 cycles at one tile)");
+    advance(2);
+    advance(101);
+    const slow=hunter();send(slow);advance(101);
     assert.equal(slow.messages.at(-1),"Your falcon has left its prey. You see it heading back toward the falconer.");
     assert.equal(slow.experience.has(Skill.HUNTER),false,"lost prey gives no XP");
     assert.equal(slow.equipment.get(core.Equipment.WEAPON_SLOT),I.FALCONERS_GLOVE_2);

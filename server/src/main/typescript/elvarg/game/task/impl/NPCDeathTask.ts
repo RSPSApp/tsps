@@ -26,11 +26,15 @@ export class NPCDeathTask extends Task {
     private npc: NPC
     /** A plugin plays the death itself: no wait for the NPC to stand still (onNpcBeforeDeath's animateAtOnce). */
     private animateAtOnce: boolean;
+    /** The death animation and sound have played already (startNow), on the killing hit's own tick. */
+    private animated = false;
     private ticks: number;
     private killer: Player | null;
     private damagers: Player[] = [];
     private lastDamager: Player | null = null;
     private lastDamagerWeaponId = -1;
+    /** Whether the first run has settled who gets the kill. */
+    private credited = false;
     private remains: { ticks: number; respawnTicks?: number } | null = null;
     
     /**
@@ -46,19 +50,51 @@ export class NPCDeathTask extends Task {
         this.ticks = 2;
     }
 
+    /** Stops the NPC and settles who gets the kill, before getKiller clears the record. */
+    private settle(): void {
+        this.npc.getMovementQueue().setBlockMovement(true).reset();
+        // Every player who damaged it, before getKiller clears the record.
+        this.damagers = this.npc.getCombat().getRecentDamagers();
+        // Wiki (Death Charge): the last player to hit it, not the top damager, gets the restore.
+        this.lastDamager = this.npc.getCombat().getLastDamager();
+        this.lastDamagerWeaponId = this.lastDamager?.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
+        this.killer = this.npc.getCombat().getKiller(true);
+        this.credited = true;
+        this.npc.getCombat().reset();
+        this.npc.getCombat().setUnderAttack(null);
+        this.npc.setMobileInteraction(null);
+    }
+
+    private playDeath(): void {
+        this.npc.performAnimation(new Animation(this.npc.getCurrentDefinition().getDeathAnim()));
+        NpcCombatSounds.death(this.npc, this.damagers.length > 0 ? this.damagers : this.killer ? [this.killer] : []);
+        PluginManager.emitNpcDeathAnimation({
+            npc: this.npc,
+            npcId: this.npc.getId(),
+            location: {
+                x: this.npc.getLocation().getX(),
+                y: this.npc.getLocation().getY(),
+                z: this.npc.getLocation().getZ(),
+            },
+        });
+    }
+
+    /**
+     * Plays the death animation and its sound now, on the killing hit's own tick (onNpcBeforeDeath's
+     * animateNow), instead of on this task's first run the tick after. The death itself follows
+     * `deathTicks` after the animation, as it does when the task plays it.
+     */
+    public startNow(): void {
+        this.settle();
+        this.playDeath();
+        this.animated = true;
+        this.ticks = 1;
+    }
+
     public execute(): void {
         switch (this.ticks) {
             case 2: {
-                this.npc.getMovementQueue().setBlockMovement(true).reset();
-                // Every player who damaged it, before getKiller clears the record.
-                this.damagers = this.npc.getCombat().getRecentDamagers();
-                // Wiki (Death Charge): the last player to hit it, not the top damager, gets the restore.
-                this.lastDamager = this.npc.getCombat().getLastDamager();
-                this.lastDamagerWeaponId = this.lastDamager?.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
-                this.killer = this.npc.getCombat().getKiller(true);
-                this.npc.getCombat().reset();
-                this.npc.getCombat().setUnderAttack(null);
-                this.npc.setMobileInteraction(null);
+                this.settle();
                 const wait = this.animateAtOnce ? 0 : NPCDeathTask.ticksUntilAnimation(this.npc);
                 if (wait > 0) {
                     this.setDelay(wait);
@@ -68,17 +104,12 @@ export class NPCDeathTask extends Task {
             }
             // falls through: it has stood still long enough, so the animation starts on this tick
             case 1:
-                this.npc.performAnimation(new Animation(this.npc.getCurrentDefinition().getDeathAnim()));
-                NpcCombatSounds.death(this.npc, this.damagers.length > 0 ? this.damagers : this.killer ? [this.killer] : []);
-                PluginManager.emitNpcDeathAnimation({
-                    npc: this.npc,
-                    npcId: this.npc.getId(),
-                    location: {
-                        x: this.npc.getLocation().getX(),
-                        y: this.npc.getLocation().getY(),
-                        z: this.npc.getLocation().getZ(),
-                    },
-                });
+                if (this.animated) {
+                    // Played with the killing hit (startNow): the death follows deathTicks after it.
+                    this.setDelay(Math.max(1, this.npc.getCurrentDefinition().getDeathTicks() - 1));
+                    break;
+                }
+                this.playDeath();
                 this.setDelay(Math.max(1, this.npc.getCurrentDefinition().getDeathTicks()));
                 break;
             case 0:
@@ -109,6 +140,15 @@ export class NPCDeathTask extends Task {
                 break;
         }
         this.ticks--;
+    }
+
+    /** Everyone whose damage counts for the kill, and everyone in the NPC's own instance (a raid's team). */
+    public owes(player: Player): boolean {
+        if (this.credited && this.killer == null) return false;
+        const area = this.npc.getPrivateArea();
+        if (area != null && player.getPrivateArea() === area) return true;
+        if (!this.credited) return this.npc.getCombat().damageMapContains(player);
+        return this.killer === player || this.lastDamager === player || this.damagers.includes(player);
     }
 
     /**

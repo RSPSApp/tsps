@@ -663,6 +663,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public cachedObjIds: Set<string> = new Set();
     public cachedNpcIds: Set<number> = new Set();
     public cachedPlayerIds: Set<number> = new Set(); // For player deduplication
+    public cachedWorldEntityIds: Set<number> = new Set();
+    public cachedStackedTileOwners: Map<number, number> = new Map();
+    public cachedClanMemberNames: Set<string> = new Set();
     // OSRS X-ray menu: track sub-tile positions where entities were found
     // Key format: (x << 16) | y where x,y are sub-tile coordinates
     public cachedXRayPositions: Set<number> = new Set();

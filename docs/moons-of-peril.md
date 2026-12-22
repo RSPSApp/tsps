@@ -31,6 +31,7 @@ there, not the quest's own copies (#6552).
 | `River.MoonsOfPeril.js` | Bream from the two river spots, and (a spot's `method`) Vampyrium's leechfin: [docs/leechfin-fishing.md](leechfin-fishing.md). |
 | `Chest.MoonsOfPeril.js` | The Lunar Chest and its loot, and Eyatlalli's offerings. |
 | `Scoreboard.MoonsOfPeril.js` | Eyatlalli's Scoreboard: chests opened and deaths, the player's and the world's. |
+| `CombatAchievements.MoonsOfPeril.js` | The ten Combat Achievements judged from the fights and the chest. |
 | `Commands.MoonsOfPeril.js` | `::moon <moon>`, `::moonphase <moon> <focus>`, `::moonhp <hitpoints>`, `::moonreset`, `::moondead [moon]`. |
 
 The foods heal through `plugins/items/data/food.json` (a new `lowestOf` heal) and the moonlight
@@ -271,7 +272,7 @@ otherwise empty arena immediately shows its current normal-attack circle.
 | 3 | The player is knocked back to a random tile. Moon animation 11000. Area sound 8880 (delay 25, radius 20). | capture |
 | 4 | `pmoon_boss_blood_fire` (51054) rings the arena: x -6..+10 at y=-6 and y=+10 (rotation 1), and y -6..+10 at x=-6 and x=+10. 64 locs, rising from the corners with loc animations `fx_fire02_spawn_idle` and `_delay_1`..`_delay_4`. | capture |
 | 6 | Area sounds 8737, 8738, 8777 and 8840. | capture |
-| 7-25 | Waves of 18-25 `pmoon_boss_blood_pool` on random arena tiles, almost every tick (sounds 8778, 8683). Each lasts 5 ticks. A pool hits for up to 9 and heals the Moon 2x. Standing off the pools chips the Moon (-1 hitpoint every 4 ticks). | capture; Wiki |
+| 7-25 | Waves of 18-25 `pmoon_boss_blood_pool` on random arena tiles, almost every tick (sounds 8778, 8683). Each explodes 4 ticks after it lands (loc animation 10967, or 10969 on the player's tile) and is removed on the 5th (every rain pool in 1104, 3276 and 1693). A pool hits for up to 9 and heals the Moon 2x. Standing off the pools chips the Moon (-1 hitpoint every 4 ticks). | capture; Wiki |
 | 8 | The Moon plays `npc_djinn_01_teleport_idle_disappear` (11003). It is removed 2 ticks later. | capture |
 | 25 | The next circle at glyph 5. | capture |
 | 26 | The Moon comes back (`jump=true`) with `npc_djinn_01_teleport_idle_appear` (11002). Focus 5 five ticks later. | capture |
@@ -335,7 +336,7 @@ begin to freeze over!" and takes 3-15 damage (Wiki; 9 in the rev-243 local recor
 | 3 | The player is knocked back to (+2, -1). Moon animation 11007, spotanim 2783 (delay 30, height 255). Projectile 2780 from the Moon to (-12, +2) and (+16, +2) (80-150, heights 830 to 50). | capture |
 | 7 | Both braziers out: `brazier_lit_left` and `_right` 1. Sound 8903. | capture |
 | every 10 | The Moon heals 10 per shrouded brazier (heal hitsplat). | capture; Wiki (5 times, up to 100) |
-| - | A storm hit does light damage and adds cold. The player is forced to walk for 2 ticks. | capture; Wiki |
+| - | A storm hit does light damage and adds cold, and switches the player's run off (varp 173 to 0) without stopping them. Run is off for 2 ticks (Wiki: the storms "force you to walk for two ticks"). A player walking already stays walking. Ctrl-click still runs. Recorded difference, not followed: rsprox 234/03276 (Grid Master world 683, not a normal world) has run back 7 and 6 ticks after a hit (off at 30431 and 30447, on at 30438 and 30453); the normal-world recordings (1693, 2278) show no storm hit. | Wiki; capture 3276 (Grid Master) |
 | - | Brazier op1: player animation 811 (`human_casting`) and sound 8913. A tick later: spam "You dispel the blue moon's shroud over the brazier causing it to re-ignite!" and the varbit goes to 0. Lighting the second one sets condition to 0 with "Lighting the final brazier fills you with warmth, removing some of your cold buildup." | capture |
 | ~50 | Focus 1. Moon attackable 6 ticks later. The north/south fire is removed on the next attack (30 `loc_del`). | capture |
 
@@ -366,7 +367,7 @@ failed <col=06600c>The Clone Zone</col>: You attacked the main Eclipse Moon."
 | Tick | What happens | Source |
 | ---: | --- | --- |
 | 0 | Focus 0. Moon not attackable, animation 11017. Retail faces the shield from this tick; our shared Moon starts coordinate-facing on ray ticks from 10 (each fighter has a personal shield). `pmoon_boss_eclipse_moon_shield` (13020, 2x2) spawns at (+5, -2) with animation 10973 and area sound 8678. | capture (5 phases) |
-| 2 | The player is knocked to (+5, -3), behind the shield. `pmoon_boss_eclipse_pathing_blocker` (51049) at (-2, -2). | capture |
+| 2 | The player is knocked to (+5, -3), behind the shield. `pmoon_boss_eclipse_pathing_blocker` (51049, 9x9, solid in the cache) at (-2, -2): it covers the shield's whole ring, so the player walks round outside it and can't step through the shield. The shield itself crosses it. | capture; cache |
 | 10 | The shield walks the ring around the Moon, one tile a tick, counter-clockwise: west along y=-2 to (-2, -2), north to (-2, +5), east to (+5, +5), south to (+5, -2). It pauses about 3 ticks at each corner and turns to face the next leg. | capture |
 | every 3 from 10 | A ray: Moon animation 11018 with spotanim 2784 (delay 5), sound 8645. A tick later, projectile 2781 (20-50, heights 152 to 50) hits the shield if the player is behind it. Otherwise it hits the player (20-60, heights 152 to 17, sound 8638) for minor damage and about +9 blinding. | capture; Wiki |
 | ~49 | The circle returns at glyph 1 and the Moon is attackable. The shield despawns (10975, area sound 8630) and the blocker is removed. | capture |
@@ -394,8 +395,7 @@ Where the player lands depends on which Moons are already dead (Wiki):
 Captured landings: Blue kill (+74, +14) from the Blue Moon, Eclipse kill (+26, +62) from the
 Eclipse Moon, Blood kill (-39, -48) from the Blood Moon.
 
-The Combat Achievement messages seen were Perilous Dancer, Betrayal, The Clone Zone and Fortified.
-They complete or fail through the existing combat-achievements plugin.
+The Combat Achievements a kill earns or fails are below.
 
 Dying with the Moon: the player leaves with 1 hitpoint and the kill counts (Wiki). A normal death
 sends unprotected items to a grave outside, and anything left on the arena floor is lost.
@@ -439,15 +439,16 @@ and the moss lizard traps (below) are the Hunter plugin's.
 | Grubby sapling (`pmoon_grub_sapling`, 51365) Collect-from | One click keeps collecting every two ticks after the first two-tick delay, until movement, logout, an inventory or attack action, a full stop, another Moons action, or a full inventory; each yield plays `hunting_searching_bushes_norestart` (13149) and sound 7925, and gives a moonlight grub (sometimes two, with "Your hunting knowledge allows you to find an extra grub.") and 0.05 Hunter xp per level for each grub. Any number of grubs may be held. "Your inventory is too full to hold any more grubs." | Official OSRS videos [4:15](https://www.youtube.com/watch?v=LNKOF0IkXJ4&t=255s) and [1:44](https://www.youtube.com/watch?v=cR9LPjTR_xM&t=104s) show repeated yields; issue #7030 video. Rec 1693 tick 2062 shows the first yield. Rec 1104 (rev 237, Leagues VI) ticks 25280-25282 and 26605-26607 shows no second yield despite free slots; this conflicts with the videos. Their world, date and revision are unknown. Wiki (xp) |
 | Pestle and mortar on a grub | `human_herbing_grind_restart`, sound 2608 (delay 25), paste; sometimes two grubs at once, "Your herblore knowledge allows you to crush an extra grub." | capture |
 | Paste on a vial of water | 38 Herblore: `human_herbing_vial` (363), sound 2608, a Moonlight potion of 2 doses, or 3 / 4 with "Your potion making knowledge allows you to squeeze out an extra dose!" / "...two extra doses!" (no xp, Wiki). One use keeps mixing, a potion every 2 ticks (Wiki recipe) until the paste or vials run out; movement or another action stops it. | capture (11 makes); Wiki. Rec 1104 shows potions a tick apart, but that player held the Friendly Forager relic ("All items are processed at once") |
-| River fishing (`river_fishing_spot` 62193 at (1501, 9698) and (1521, 9689)) | 20 Fishing and a big fishing net. Fish sets `river_fishing_is_fishing` (15454), `river_fishing_dir` (15453) to the middle lane and plays `human_largenet_looping`; the spot and the stream's click zones (`river_fishing_clickzone` 62191) turn into "Stream" tiles to Align-net in, which sets the lane without walking. Fish (`pmoon_fish`, spotanim 2799) set off every 2 ticks in two legs (90 and 80 cycles), the second 3 ticks after the first, starting, turning and ending each in a column picked on its own (capture 1693; the southern spot's river bends, so its first leg starts 4 columns east of the lanes); the end column is the fish's lane, and one reaching the net's lane is a raw bream (3 xp), a second on a skilling roll (7-35 xp by level, Wiki) with "You manage to catch an additional fish!". Walking, a full inventory or 30 seconds without a click stop it. | capture (rev 237's click zones; 1693's fish); Wiki; the rev 241 locs and varbits; the catch tick and the roll's odds: estimates |
+| River fishing (`river_fishing_spot` 62193 at (1501, 9698) and (1521, 9689)) | 20 Fishing and a big fishing net. Fish sets `river_fishing_is_fishing` (15454), `river_fishing_dir` (15453) to the middle lane and plays `human_largenet_looping`; the spot and the stream's click zones (`river_fishing_clickzone` 62191) turn into "Stream" tiles to Align-net in, which sets the lane without walking. A fish (`pmoon_fish`, spotanim 2799) sets off every 2 ticks in a random lane and swims straight down it, one projanim of cycles 15-195 (at the eastern spot from x 1528; capture 930111, rev 243, normal world: 269 fish, none changing lane). It is caught 6 ticks after that projanim by the lane the net is in once that tick's clicks are in, so an Align-net into its lane on that tick, or the Fish click itself, still catches it (930111: 61 of 61 catches) (3 xp), a second on a skilling roll (7-35 xp by level, Wiki) with "You manage to catch an additional fish!". Walking, a full inventory or 30 seconds without a click stop it. | capture (rev 237's click zones; 930111's fish and catch tick); Wiki; the rev 241 locs and varbits. Estimates: the western spot's fish (unrecorded since the 30 June 2026 update; straight in the lane from 4 columns east and 9 rows south, timed the same), the roll's odds, a catch when the net moves off on the landing tick, and a catch on every fish that lands (930111 has five that reached the net uncaught, unexplained). Live fish keep swimming while you stand there without fishing, so a catch can come 0-1 ticks after casting; here they start when you start, so the first comes about 7 ticks in |
 | Food | `food.json`: cooked bream heals the lower of Cooking/3 and Fishing/3, to the nearest ("You eat the bream.", capture); cooked moss lizard the lower of Cooking/3 and Hunter/2, rounded down. | Wiki; capture |
 | Moonlight potion (`Potions.plugin.js`) | Prayer: the greater of 7 + 25% Prayer and 7 + 30% Herblore (none below 38 Herblore). Attack, Strength, Defence: 3 + 10% from 33 Herblore, 5 + 15% from 45 / 55 / 66; Defence 7 + 20% from 70, held like a divine potion's for five minutes without its damage. | Wiki |
 | Leaving Neypotzli | Bream, moss lizards, grubs, paste and sulphurous essence go and moonlight potions turn into vials of water: "The resources from Neypotzli fizzle to dust as they are severed from its magic." Checked on every map square crossed and at login; a copy of Neypotzli counts as Neypotzli. Neypotzli is the caverns (x 1344-1535, y 9536-9727, plane 0) and the antechamber (x 1408-1471, y 9600-9663, plane 1). | capture (essence: local 1001301 tick 2048, rev 237); Wiki |
+| Dying in Neypotzli | The same items, potions included, are gone: neither on the floor with the other supplies nor in the grave, no vials of water, no message. | capture 1104 (rev 237) ticks 23713 (the death) and 23867 (the grave emptied) |
 
 Cooking commits at most one action per player per world tick, including a stove re-click after
 the automatic cook on that tick. Re-clicking keeps automatic cooking going. The existing
 Cooking-level chances still determine a second bream or extra lizard meat; two fish are not
-guaranteed. This addressed #7050 item 1; potion batching (item 2) is described in the camps table. River timing/lanes remain open.
+guaranteed. This addressed #7050 item 1; potion batching (item 2) is described in the camps table, and the catch tick (item 3) and the straight lanes (item 4) in the river row, from the reporter's normal-world recording 930111 (rev 243), which supersedes the rev 226 and 237 recordings where fish changed lanes.
 The packet/repeater regression is in `server/tests/perilous-moons-camp-instance.test.cjs`.
 
 ## Moss lizard traps
@@ -516,6 +517,44 @@ chest's own) and deaths in a Moon's arena, then the world's, kept in
 `data/saves/moons-of-peril-scoreboard.json`. No recording reads it; numbers are written as the
 other boss boards' recordings show them.
 
+## Combat Achievements
+
+All twelve can be earned. Perilous Novice and Perilous Champion finish from the Lunar Chest's count. The other
+ten are `CombatAchievements.MoonsOfPeril.js`'s, which the fights report to: a Moon is shared and never dies,
+so the shared tracker of NPC deaths has nothing to go on. Descriptions are the cache's.
+
+| Task | How it is judged | Source |
+| --- | --- | --- |
+| Fortified | Nothing eaten or drunk from walking in to the kill. Fails on the bite or sip. | 1693 tick 2764 (failed on the tick of eating), 3042; Wiki |
+| Betrayal | The Moon's own weapon worn as it falls: the dual macuahuitl, Blue Moon spear or Eclipse atlatl, whatever did the damage before. Fails on the kill. | Wiki (it can be equipped just before the death); 1693 ticks 2805, 3037, 3341 |
+| High Hitter | Fewer than two specials begun with the player inside; one already running on the way in isn't counted. | Wiki; 1693 (in at 2637 during Frost Storm, Weapon Freeze from 2711, down at 2805, done) |
+| The Clone Zone | The Eclipse Moon itself never attacked. Parried clones are fine. Fails as the hit lands. | 1693 tick 3245; Wiki |
+| Fat of the Land | 30 Moons subdued without leaving Neypotzli. The count is saved, so a logout keeps it. Fails on leaving with 1 to 29. | Wiki; 1693 tick 3636 (left with three) |
+| Back to Our Roots | Every attack on a Moon or a clone in the run is melee with a dragon scimitar, the (or) included, judged by the weapon the attack was made with, and Neypotzli isn't left before the third Moon falls. Fails as the first other hit lands, or on leaving. A logout inside isn't leaving. | Wiki ([oldid 14958248](https://oldschool.runescape.wiki/w/Back_to_Our_Roots?oldid=14958248): "without leaving Neypotzli"); 1693 tick 2674 |
+| Perilous Dancer | No damage in the run but the regular attacks'. The off-glyph burn fails it, the jaguars' first drain doesn't. Fails a tick after the damage. | Wiki; 1693 ticks 2867-2868 (a burn of 1); 2278 ticks 335-336 |
+| Speed-Trialist, Speed-Chaser | All three Moons down in under 8:00 (800 ticks) or 6:00 (600), to the third kill. | 1693 (704 ticks: Trialist and no Chaser) |
+| Lunar Triplet | The chest opened with all three down, told right after the count. | 1693 tick 3604 |
+
+A kill's own tasks are told 5 ticks after it and the run's 8 ticks after the third (1693 ticks 2805/2810,
+3037/3042 and 3341/3349). One earned but not told before a logout is told at the next login.
+
+**A run** starts each time the player walks into an arena with no Moon subdued. That is when live sets
+`ca_pmoon_time` (varp 4206): 1104 has it on ticks 23633, 24182, 25350 and 26924, its values as far apart as
+the ticks, and not on the entries with a Moon down (24354, 25953, 26646). The Wiki starts the clock in the
+statue's room instead. The run is saved, but its clock isn't read after a server restart, which starts the
+tick count again.
+
+Failure lines go through `combat-achievements:failed`, worded as in 1693. That recording has none for High
+Hitter, the speed tasks or leaving Neypotzli during Back to Our Roots, so those send none.
+
+Ours, with no source either way:
+
+- Walking in with no Moon subdued also clears the run's failures, as it does the clock.
+- The clock stops at the kill, not at the line 8 ticks later: 1693's 704 ticks fit both.
+- Leaving Neypotzli with a Moon down fails only Back to Our Roots. Perilous Dancer and the speed tasks go on,
+  as the subdued Moons are kept too.
+- A missed attack counts as an attack. Punching the ice blocks and hitting the jaguars don't.
+
 ## Our choices and estimates
 
 Where neither a capture nor the Wiki gives the value, the data marks it `estimate`:
@@ -529,8 +568,10 @@ Where neither a capture nor the Wiki gives the value, the data marks it `estimat
 - Statue messages for a Moon already subdued ("You have already subdued the Blood Moon. Claim your
   reward from the Lunar Chest first.") and before the quest ("You need to have completed Perilous
   Moons to face the Moons."), the frozen weapon's equip refusal and its return at login.
-- A storm's forced walk (Wiki: 2 ticks) and the Moonfire / pathing-blocker locs' collision are
-  only client-side; the server lets the player walk through them.
+- The Moonfire locs' collision is only client-side; the server lets the player walk through them
+  (the Eclipse pathing blocker is solid).
+- The Blood Jaguar's ring pools despawn a tick early against the captures (animation 10968 at +3
+  and removal at +5 in 1104, 3276 and 1693; ours at +2 and +4). Their hit window is left as it is.
 - Blinding's glance takes 12 (8 in Clones) off the hit's damage rather than its max hit.
 
 ### Late entry during Blood Jaguars

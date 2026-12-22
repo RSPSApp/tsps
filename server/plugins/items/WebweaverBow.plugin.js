@@ -190,11 +190,11 @@ function addToSlayerBonus(payload) {
 
 function deathItemDrop(event) {
   const { player, killer, item, location } = event;
-  if (!event.shouldDropItems || !killer || killer === player || !activated(item) || restricted(item)
-      || !core.Wilderness.isInLocation(location)) return;
+  if (!event.shouldDropItems || !activated(item) || restricted(item)
+      || !PlayerDeathTask.isPvpDeath(player, killer, location)) return;
   const lost = depositOf(item) + chargesOf(item);
   // Wiki: in Wilderness PvP all ether is lost, even when the bow is protected.
-  if (lost > 0) core.ItemOnGroundManager.registerLocation(PlayerDeathTask.lootOwner(player, killer), new core.Item(core.ItemIdentifiers.REVENANT_ETHER, lost), location);
+  if (lost > 0) PlayerDeathTask.dropLoot(event, new core.Item(core.ItemIdentifiers.REVENANT_ETHER, lost));
   emptyBow(item);
   paidOn.delete(item);
   // Core already returns kept items; report the ether drop without dropping the bow as well.

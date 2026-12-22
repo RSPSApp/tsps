@@ -29,6 +29,7 @@ export type PluginClass<T extends Plugin = Plugin> = (new () => T) & {
     config?: ConfigGroupDescriptor;
     /** A saved, enabled plugin can be ready before the renderer starts. */
     implementation?: PluginClass<T>;
+    hubId?: string;
     installedByDefault?: boolean;
     hasConfig?: boolean;
     /** The renderer must see this implementation when it creates graphics pipelines. */

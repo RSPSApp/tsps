@@ -2798,14 +2798,14 @@ test('Blood Moon Hallowed preparations make the stew, upgraded flail and stakes 
   assert.equal(varbits.get(15464), 114,
     'finishing the intro does not mask the captured flail-and-stakes preparation stage');
   const action = handlers.custom.get('npc-dialogue:action').at(-1);
-  action({ player, stepId: 'Sut83Q' });
+  action({ player, stepId: '4RPoGA' });
   assert.equal(quest.getStage(player), 60, 'the siege handoff waits for the recorded ally conversations');
   attributes.set('quest.the_blood_moon_rises.preparations', {
     introComplete: true, stewFed: true, safalaanAnswered: true, preparationsDiscussed: true,
     flail: true, stakes: true, stakesConversationComplete: true, veliafFirstTalkComplete: true,
     vanesculaTalkComplete: true, veliafFollowupComplete: true, sugadintiReady: true,
   });
-  action({ player, stepId: 'Sut83Q' });
+  action({ player, stepId: '4RPoGA' });
   assert.equal(quest.getStage(player), 70, 'the siege starts after the actual recipes and ordered preparation talks');
   assert.ok(messages.length > 0, 'interactions give feedback while ingredients and equipment are prepared');
 
@@ -7572,7 +7572,7 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
     const action = stepId => handlers.custom.get('npc-dialogue:action').forEach(h => h({player,stepId}));
     action('jpx35M');
     assert.equal(attrs.get('desert-treasure-ii:stranglewood-step'),'6:14','rsprox 1703 [2043]: 12 -> 14 as the scene starts');
-    action('nJRAbJ');
+    action('_BZGaE');
     assert.deepEqual(messages,['<col=e00a19>You disturb some of the Strangler tendrils...</col>']);
     assert.equal(attrs.get('desert-treasure-ii:city-entered'),undefined,'16 waits for the scene to end');
     action('o497df');
@@ -13293,6 +13293,11 @@ test('Song of the Elves gives the real stackable explosive potion with one free 
   talkBaxtorian({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
   assert.ok(player.getArea(), 'the normal Baxtorian interaction brings the player to the camp');
   talkElena({ player, npcId: api.core.NpcIdentifiers.ELENA, option: 'Talk-to', definition: elena, target: elena });
+  assert.equal(playedVariants.at(-1), 'preparations-at-the-dwarf-camp-talking-to-elena-before-talking-to-baxtorian',
+    'Elena sends the player to Baxtorian until he has spoken at the camp (236/911325 t3225-3247)');
+  talkBaxtorian({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
+  assert.equal(playedVariants.at(-1), 'preparations-at-the-dwarf-camp-talking-to-baxtorian');
+  talkElena({ player, npcId: api.core.NpcIdentifiers.ELENA, option: 'Talk-to', definition: elena, target: elena });
   const potion = api.core.ItemIdentifiers.EXPLOSIVE_POTION_3;
   assert.equal(potion, 23818);
   assert.equal(items.get(potion), undefined, 'Elena hands over the potions at the offer in her conversation');
@@ -13398,7 +13403,7 @@ test('Song of the Elves starts Essyllt again when core death cleanup left a stal
   const baxtorian = { getName: () => 'Baxtorian' };
   handlers.npcInteractions.get('Baxtorian')['Talk-to']({ player, npcId: api.core.NpcIdentifiers.BAXTORIAN, option: 'Talk-to', definition: baxtorian, target: baxtorian });
   const action = handlers.custom.get('npc-dialogue:action').at(-1);
-  action({ player, stepId: 'YAPX-R', kind: 'action' });
+  action({ player, stepId: 'SCHkko', kind: 'action' });
   const firstBoss = spawns.find((npc) => npc.definition.id === api.core.NpcIdentifiers.ESSYLLT_5);
   assert.ok(firstBoss);
   const firstGuards = spawns.filter(npc => npc.definition.id === api.core.NpcIdentifiers.IORWERTH_WARRIOR_12);
@@ -13417,7 +13422,7 @@ test('Song of the Elves starts Essyllt again when core death cleanup left a stal
   firstBoss.hitpoints = 0;
   firstBoss.registered = false; // core NPC cleanup happened before quest's death callback
 
-  action({ player, stepId: 'YAPX-R', kind: 'action' });
+  action({ player, stepId: 'SCHkko', kind: 'action' });
   assert.equal(spawns.filter((npc) => npc.definition.id === api.core.NpcIdentifiers.ESSYLLT_5).length, 2,
     'the natural ambush action can recreate an NPC whose old reference is already gone');
   assert.equal(spawns.filter((npc) => npc.definition.id === api.core.NpcIdentifiers.IORWERTH_WARRIOR_12).length, 4);
@@ -13691,7 +13696,7 @@ test('Song of the Elves clears the Fragment instance on logout so the Temple cut
   assert.equal(quest.getStage(player), 190, 'disconnecting does not consume quest progress');
 });
 
-test('Song of the Elves keeps the Fragment death return at the dwarf camp', () => {
+test('Song of the Elves: a Fragment death ends at the usual respawn, out of the arena', () => {
   const { api, handlers } = mockApi();
   const areas = [];
   const spawned = [];
@@ -13742,10 +13747,10 @@ test('Song of the Elves keeps the Fragment death return at the dwarf camp', () =
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: 'xfnkES', handled: false });
   const event = { player, killer: null, handled: false };
   deaths.at(-1)(event);
-  assert.equal(event.handled, true, 'generic death must not overwrite the quest return location');
-  assert.equal(player.getArea().constructor.name, 'DwarvenCampArea');
-  assert.equal(player.location.getX(), 2445);
-  assert.equal(player.location.getY(), 6092);
+  // rsprox 236/911325 t4333: the player stands up at their usual respawn; the scout's cave leads back.
+  assert.equal(event.handled, false, 'the usual respawn');
+  assert.equal(player.getArea(), null, 'out of the arena');
+  assert.equal(attributes.get('quest.song_of_the_elves.fragment-area'), null);
   assert.equal(quest.getStage(player), 190);
   assert.equal(attributes.get('quest.song_of_the_elves.fragment-defeated'), false);
 });
@@ -13885,7 +13890,7 @@ test('Song of the Elves consumes the surrendered Orb and syncs the Lletya traito
     'the Orb leaves the player when Baxtorian surrenders it');
   assert.equal(quest.getStage(player), 160);
 
-  action({ player, kind: 'action', stepId: 'eIlh1C' });
+  action({ player, kind: 'action', stepId: 'whAnp6' });
   assert.equal(attributes.get('quest.song_of_the_elves.lletya-traitor-revealed'), true);
   assert.deepEqual(sent.filter(([id]) => id === 9016).at(-1), [9016, 150],
     'the newly earned traitor flag updates native progress during the transcript');
@@ -15336,32 +15341,7 @@ test('Blood Moon hideout chest supplies the disguise and Ivan checks the worn ou
  delete require.cache[require.resolve('../plugins/quests/quests/TheBloodMoonRises.Quest')];
 });
 
-test('Blood Moon courtyard escape needs the opening vyrewatch kills and the full defence timer',()=>{
- const {api,handlers}=mockApi(),spawned=[],removed=[],attrs=new Map(),completion=[];let tick=1000,index=1;
- const originalCycle=api.core.World.getProcessCycle;api.core.World.getProcessCycle=()=>tick;
- const location=(x,y,z=0)=>new api.core.Location(x,y,z);
- const actor=(isPlayer,id,x,y)=>{
-  const entity={id,x,y,z:0,area:null,hp:600,maxHp:600,index:index++,isPlayer:()=>isPlayer,isNpc:()=>!isPlayer,
-   getId(){return this.id},getAsPlayer(){return this},getAsNpc(){return this},getIndex(){return this.index},getArea(){return this.area},setArea(value){this.area=value},isRegistered(){return false},
-   getUsername:()=>isPlayer?'defender':undefined,getLocation(){return location(this.x,this.y,this.z)},moveTo(tile){this.x=tile.getX();this.y=tile.getY();this.z=tile.getZ()},
-   getHitpoints(){return this.hp},setHitpoints(value){this.hp=value;return this},setMaxHitpoints(value){this.maxHp=value;return this},
-   setMultiCombat(){return this},setScriptedMovement(value){this.scriptedMovement=value;return this},sendMessage(){},setAttribute(key,value){attrs.set(key,value)},getAttribute(key){return attrs.get(key)},
-   getCombat(){return this.combat??=( {target:null,attack(target){this.target=target},getTarget(){return this.target},getHitQueue(){return {addPendingDamage(){}}} } )}};
-  return entity;
- };
- const player=actor(true,0,0,0);api.spawnNpc=spec=>{const npc=actor(false,spec.id,spec.x,spec.y);npc.spec=spec;spawned.push(npc);return npc};api.removeNpc=npc=>removed.push(npc);
- try{
-  const defense=require('../plugins/quests/bmr/HideoutDefense.TheBloodMoonRises')({api,stage:()=>20,hideoutStage:20,complete:(p,id)=>completion.push([p,id])});
-  assert.equal(defense.prepare(player),true);const area=player.getAttribute('quest.the_blood_moon_rises.hideout-defense-area');assert.ok(area);assert.deepEqual([player.x,player.y],[3575,3355]);
-  assert.equal(defense.start(player),true);assert.equal(spawned.length,4);const ivan=spawned[0],opening=spawned.slice(1);assert.ok(ivan.scriptedMovement,'Ivan stays on his scripted courtyard tile');assert.ok(opening.every(npc=>npc.getCombat().getTarget()===ivan&&!npc.scriptedMovement),'attacking vyrewatches retain ordinary pathing and combat');
-  tick+=40;area.process(ivan);const bloodveld=spawned.find(npc=>npc.id===api.core.NpcIdentifiers.ACIDIC_BLOODVELD);assert.ok(bloodveld&&!bloodveld.scriptedMovement,'pressure enemies must be able to reach Ivan');
-  for(const npc of opening){npc.hp=0;handlers.npcDeath.at(-1)({npc,killer:player});}
-  tick+=359;area.process(ivan);assert.equal(completion.length,0,'the scene waits for the defence timer');
-  tick++;area.process(ivan);assert.deepEqual(completion,[[player,api.core.NpcIdentifiers.IVAN_STROM_13]]);assert.equal(attrs.get('quest.the_blood_moon_rises.hideout-defense-complete'),true);
-  assert.ok(removed.includes(ivan));assert.equal(player.getAttribute('quest.the_blood_moon_rises.hideout-defense-area'),null);
- }finally{api.core.World.getProcessCycle=originalCycle;}
-
-});
+// The Blood Moon courtyard defence (attackers on the recorded clock, Ivan's spell, the escape): bmr-courtyard.test.cjs.
 
 test('Blood Moon preparation exit allows gathering leaves before the defence is ready',()=>{
  const t=bloodBridgeFixture();t.setStage(60);t.setReady(false);assert.equal(t.f.doors({player:t.player,objectId:t.api.core.ObjectIdentifiers.DOORS_46,location:{x:3167,y:7860,z:1}}),true);assert.deepEqual([t.player.position.getX(),t.player.position.getY(),t.player.position.getZ()],[2975,7683,0]);assert.equal(t.scenes.length,0);
@@ -15650,7 +15630,7 @@ test('Lunar sailing needs the Seal of Passage and the right stage', () => {
   assert.equal(typeof lokarLine(ready).after, 'function', "the crossing starts on Lokar's line");
 
   const wrongBrundt = lunarPlayer(api, { stage: 0 });
-  action({ player: wrongBrundt.player, npcId: brundt, stepId: 'jJ33Bh' });
+  action({ player: wrongBrundt.player, npcId: brundt, stepId: 'vU-ZIO' });
   assert.equal(wrongBrundt.attrs.get(stageKey), 0, 'Brundt cannot grant a seal out of order');
   assert.equal(wrongBrundt.inventory.get(seal) ?? 0, 0);
 });
@@ -16940,7 +16920,7 @@ test('Dragon Slayer II Torfinn runs the cache quest dragons, checkpoints the wav
     for (let tick = 0; tick < 7; tick++) battleArea.process(player);
     const galvek = attributes.get('dragon-slayer-ii:instance-boss');
     assert.equal(galvek.getNpcTransformationId(), core.NpcIdentifiers.GALVEK_2, 'phase one uses the fire form');
-    assert.ok(messages.some((message) => message.includes('launches a fireball')));
+    assert.equal(battleArea.galvekHazard?.kind, 'fireball', 'his first special is the lobbed fireball');
     at = new core.Location(at.getX() + 2, at.getY(), at.getZ());
     for (let tick = 0; tick < 3; tick++) battleArea.process(player);
     assert.equal(pendingHits.length, 0, 'moving two tiles avoids Galvek’s lethal fireball');
@@ -17997,22 +17977,26 @@ test('Dragon Slayer II resolves both Alec prerequisite transcript branches', asy
       getInventory: () => ({ getAmount: () => 0, getFreeSlots: () => 28, adds: () => {} }),
     };
     const alec = interactions.find(({ name }) => name === 'Alec Kincade').options['Talk-to'];
-    const conditions = handlers.condition.filter((handler) => handler.name === 'answerAlecStartRequirements');
+    const conditions = handlers.condition.filter((handler) => handler.name === 'answerAlecCondition');
     assert.equal(conditions.length, 1);
+    const qualifies = () => ['meets all the requirements', 'does not meet all the requirements'].map((text) =>
+      conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, text: `If the player ${text}:` }));
+    const accept = () => api.emitCustomEvent('npc-dialogue:choice', { player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE,
+      option: 'Yes.', playing: { page: 'Dragon Slayer II', variant: 'starting-out-talking-to-alec-kincade' } });
     completed.set('dream_mentor', false);
-    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
+    assert.deepEqual(qualifies(), [false, true], 'a missing prerequisite quest shows the unmet-requirements branch');
+    accept();
     assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), undefined, 'Alec cannot start DS2 with a missing prerequisite quest');
     assert.match(messages.at(-1), /Dream Mentor/);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), false);
     completed.set('dream_mentor', true);
-    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
-    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 1);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), true,
-      'the qualifying transcript branch is shown');
     magicLevel = 74;
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), false);
-    assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '5wzysS' }), true,
-      'the unmet-requirements branch appears when a required skill is short');
+    assert.deepEqual(qualifies(), [false, true], 'so does a required skill that is short');
+    magicLevel = 99;
+    assert.deepEqual(qualifies(), [true, false], 'the qualifying transcript branch is shown');
+    alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
+    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), undefined, 'the offer itself starts nothing');
+    accept();
+    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 1);
   } finally {
     runtime.startTranscript = oldStartTranscript;
   }
@@ -20518,6 +20502,11 @@ test('RFD Awowogei big snakes drop a corpse on the ground once the monkeys have 
   }
   assert.equal(briefed.getInventory().getAmount(I.SNAKE_CORPSE), 0, 'the corpse is not handed over');
   assert.equal(briefed.getAttribute('recipe-for-disaster:awowogei-state') & 128, 128, 'hundred_ilm_snake is set');
+
+  // The NPC drop table lists an "Always" corpse too: only the quest's own may land (#8321).
+  const drops = [{ itemId: I.BONES, amount: 1 }, { itemId: I.SNAKE_CORPSE, amount: 1 }];
+  PluginManager.emitCustomEvent('npc-drops:roll', { player: briefed, npcId: core.NpcIdentifiers.BIG_SNAKE, drops });
+  assert.deepEqual(drops.map(drop => drop.itemId), [I.BONES]);
 });
 
 test('RFD Awowogei stuffing the snake takes the sliced red banana and the tchiki nut paste in one go', () => {
@@ -21216,9 +21205,11 @@ test('Dragon Slayer II crypt uses canonical template locs and reachable native-v
   const { RegionManager } = require('../dist/game/collision/RegionManager');
   RegionManager.init();
   const { api: baseApi } = mockApi();
-  let login;
+  // Every login hook the quest registers runs, as on a real login (its item retrieval service adds one too).
+  const loginHandlers = [];
+  const login = (event) => { for (const handler of loginHandlers) handler(event); };
   const api = new Proxy(baseApi, {
-    get: (target, prop) => prop === 'onPlayerLogin' ? (handler) => { login = handler; } : target[prop],
+    get: (target, prop) => prop === 'onPlayerLogin' ? (handler) => { loginHandlers.push(handler); } : target[prop],
   });
   const register = require('../plugins/quests/quests/DragonSlayerII.Quest');
   register(api);

@@ -5,7 +5,7 @@
 //   test("gather chops trees and drops the logs", async (t) => {
 //     const s = await scenario(t, { at: [3165, 3415], skills: { woodcutting: 15 }, equipment: ["Bronze axe"] });
 //     const run = await s.runScript("gather", { target: "Tree", whenFull: "drop" },
-//       { until: (sdk) => sdk.read.getSkill("woodcutting").experience >= 75, maxTicks: 400 });
+//       { until: (sdk) => sdk.client.read.getSkill("woodcutting").experience >= 75, maxTicks: 400 });
 //     assert.equal(run.reached, true, run.why);
 //   });
 //
@@ -25,8 +25,8 @@ const { RegionManager } = require(path.join(ROOT, "dist/game/collision/RegionMan
 const { AreaManager } = require(path.join(ROOT, "dist/game/model/areas/AreaManager"));
 const { TaskManager } = require(path.join(ROOT, "dist/game/task/TaskManager"));
 const { WeaponInterfaceManager } = require(path.join(ROOT, "dist/game/content/combat/WeaponInterfaceManager"));
-const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/Sdk.PlayerSdk"));
-const Runner = require(path.join(ROOT, "plugins/player-sdk/Runner.PlayerSdk"));
+const { PlayerSDK } = require(path.join(ROOT, "plugins/player-sdk/runtime/Sdk.PlayerSdk"));
+const Runner = require(path.join(ROOT, "plugins/player-sdk/runtime/Runner.PlayerSdk"));
 const { planSetup, applySetup } = require(path.join(ROOT, "plugins/accounts/setup/Setup.AccountSetup"));
 
 const DEFAULT_MAX_TICKS = 500;
@@ -44,6 +44,18 @@ function boot() {
     return PM.getCoreApi();
   })();
   return booted;
+}
+
+// The NPC spawn table and the shops (GameBuilder's loaders), once per test file, for a scenario that asks: the spawns as
+// definitions only (applyToWorld places nothing, as bestiary.test.cjs loads them), so no NPC walks into another test's scene.
+let spawnsLoaded = false;
+function loadSpawns() {
+  if (spawnsLoaded) return;
+  spawnsLoaded = true;
+  const loader = new (require(path.join(ROOT, "dist/game/definition/loader/impl/NpcSpawnDefinitionLoader")).NpcSpawnDefinitionLoader)();
+  loader.applyToWorld = () => 0;
+  loader.load();
+  new (require(path.join(ROOT, "dist/game/definition/loader/impl/ShopDefinitionLoader")).ShopDefinitionLoader)().load();
 }
 
 function seeded(seed) {
@@ -66,13 +78,15 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 /**
  * A fresh player in the world for one test, removed when the test ends.
- * setup: at [x, y, z?], seed (number), name, and any account setup field (skills, inventory,
+ * setup: at [x, y, z?], seed (number), name, spawns (true: the NPC spawn table and the shops, as GameBuilder loads them at
+ * boot, so npcClusters and shop reads see where people stand; definitions only, no NPC is placed), and any account setup field (skills, inventory,
  * equipment, bank, quests, spellbook… plugins/accounts/setup/Setup.AccountSetup.js), applied
  * as a deployment applies it.
  */
 async function scenario(t, setup = {}) {
   const core = await boot();
-  const { at, seed, name, ...account } = setup;
+  const { at, seed, name, spawns, ...account } = setup;
+  if (spawns) loadSpawns();
   const plan = planSetup(account, core);
   const [x, y, z = 0] = at ?? [3222, 3218, 0];
   const regionKey = `${x >> 6},${y >> 6}`;

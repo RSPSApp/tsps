@@ -323,8 +323,10 @@ test('disk SQLite save, worker flush and fresh-store load retain native rod prog
     const p = f.player;
     p.getPacketSender().sendInterfaceRemoval();
     PM.emitPlayerDisconnect({player: p});
-    core.World.getPlayers().removes(p); // Real onRemove/onLogout cancels the old session.
+    // The logout save, made before the player leaves the world as Player.onLogout makes it: a player who has
+    // left is not saved again. The fixture skips the real logout save (bot-skip-persistence), so make it here.
     persistence.save(p, 'rod-lesson-disk-regression');
+    core.World.getPlayers().removes(p); // Real onRemove/onLogout cancels the old session.
     await persistence.flush();
     assert.equal(persistence.unwritten.size, 0, 'worker has committed every queued row');
     assert.equal(persistence.inFlight.size, 0);

@@ -17,7 +17,7 @@ const LAST_RESULT_ATTRIBUTE = "yama:last-result";
 /** Yama's "kill count" is a success count, and deaths to him are soul debt (Wiki). */
 const SUCCESS_COUNT_ATTRIBUTE = "yama:success-count";
 const SOUL_DEBT_ATTRIBUTE = "yama:soul-debt";
-/** What the Voice holds from a death: { items: [[id, amount]], paid }. */
+/** What the Voice still holds from a death in an older save (none is added): { items: [[id, amount, meta]] }. */
 const HELD_ITEMS_ATTRIBUTE = "yama:held-items";
 
 const MINIMAP_STATE_VARBIT = 6719;
@@ -68,9 +68,10 @@ function fade(player, out) {
 /**
  * The captured trip in or out of the domain: the fade out with `message` (no continue), the
  * minimap off a tick later, `move` two ticks in, then the fade back in with `message` again. The
- * fade and the busy flag clear once the player continues past it.
+ * fade and the busy flag clear once the player continues past it. A player dying as `move` is due
+ * stays where they are, and dies there.
  */
-function travel(player, message, move) {
+function travel(player, message, move, stay = null) {
   const { moveTicks, inTicks } = data.domain.fade;
   const { StatementDialogue, DialogueChainBuilder, ActionDialogue } = core;
   const sender = player.getPacketSender();
@@ -78,10 +79,20 @@ function travel(player, message, move) {
   fade(player, true);
   StatementDialogue.send(player, message, false);
   later(1, () => player.isRegistered() && sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
-  later(moveTicks, () => player.isRegistered() && move());
+  let dying = false;
+  later(moveTicks, () => {
+    if (!player.isRegistered()) return;
+    dying = player.getHitpoints() <= 0;
+    if (dying) stay?.();
+    else move();
+  });
   later(inTicks, () => {
     if (!player.isRegistered()) return;
     sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    if (dying) {
+      arrived(player);
+      return;
+    }
     fade(player, false);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
       new StatementDialogue(0, message),

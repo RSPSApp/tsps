@@ -190,9 +190,17 @@ function recoverOnLogin({ player }) {
   player.moveTo(Common.toLocation(Common.data.pew.outside));
 }
 
+/** A death leaves the grave outside the pew (Wiki, Instance: "outside instance entrance"). */
+function graveOutside(request) {
+  if (!sessionOf(request.player)) return;
+  const [x, y, z = 0] = Common.data.pew.outside;
+  request.tile = { x, y, z };
+}
+
 function attachInstance(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
 module.exports = { attachInstance, open, enter, leave, sessionOf };

@@ -470,7 +470,7 @@ function attach(pluginApi) {
   api.persistAttribute(Shared.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Shared.BEST_TICKS_ATTRIBUTE, 0);
   api.persistAttribute(Shared.STREAK_ATTRIBUTE, 0);
-  api.persistAttribute(INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(DEATHS_ATTRIBUTE, 0);
   api.persistAttribute(SKIP_WARNING_ATTRIBUTE, false);
   api.onObjectFirstClick(Shared.ENTRANCE_OBJECT, enterMenu);

@@ -386,12 +386,11 @@ function wakeByPool(event) {
   Scoreboard.died(player, dream.phosani);
   player.moveTo(Common.toLocation(Common.data.lobby.respawn));
   dream.removePlayer(player);
-  require("./Retrieval.Nightmare").announce(player);
   event.handled = true;
 }
 
 function attachDream(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.persistAttribute(Common.SKIP_WARNING_ATTRIBUTE);
   api.persistAttribute(Common.PHOSANI_SKIP_WARNING_ATTRIBUTE);
   api.persistAttribute(Common.SKIP_LEAVE_WARNING_ATTRIBUTE);

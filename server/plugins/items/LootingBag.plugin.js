@@ -78,6 +78,8 @@ const MESSAGE = {
   NO_TELEGRAB: "You can't telegrab a looting bag.",
 };
 const pendingDeaths = new WeakMap();
+/** Items a PvM death took out of a bag. */
+const fromBag = new WeakSet();
 const depositing = new WeakSet();
 
 let api = null;
@@ -111,7 +113,13 @@ const isSupply = (id) => {
 // everything else) drop where anyone can pick them up.
 const isDestroyedOnDestroy = (id) => !ItemDefinition.forId(id).isNoted()
   && (isSupply(id) || id === ItemIdentifiers.VIAL_OF_WATER);
-const canUseBag = (player) => Wilderness.isIn(player) || isInsideEnclave(player.getLocation?.());
+/** Where the bag takes items: the Wilderness and the Enclave, unless content says otherwise ("looting-bag:usable", Deadman's anywhere outside its guarded zones). */
+function bagUse(player) {
+  const request = { player, usable: Wilderness.isIn(player) || isInsideEnclave(player.getLocation?.()), message: MESSAGE.WILDERNESS_ONLY };
+  api?.emitCustomEvent("looting-bag:usable", request);
+  return request;
+}
+const canUseBag = (player) => bagUse(player).usable === true;
 const setting = (player, key) => player.getAttribute(key) === true;
 // Deposit mode lasts only while its panel is up: walking, a hit or another modal can close it
 // without sendBag, so the flag alone would outlive the panel.
@@ -199,7 +207,7 @@ function sendBag(player, deposit = false) {
 
 /** Why `item` can't go into the bag right now, or null when some of it can. */
 function refusal(player, bag, item) {
-  if (!canUseBag(player)) return MESSAGE.WILDERNESS_ONLY;
+  { const use = bagUse(player); if (use.usable !== true) return use.message; }
   if (isBag(item)) return MESSAGE.BAGCEPTION;
   if (!item?.isValid?.() || !item.isTradeable()) return MESSAGE.UNTRADEABLE;
   if (!room(bagItems(bag), { id: item.getId(), amount: 1, meta: item.getMeta?.() ?? null })) return MESSAGE.FULL;
@@ -324,8 +332,9 @@ function checkBag({ player, item }) {
 
 function depositOption({ player, item }) {
   if (!isBag(item)) return false;
-  if (!canUseBag(player)) {
-    player.sendMessage(MESSAGE.WILDERNESS_ONLY);
+  const use = bagUse(player);
+  if (use.usable !== true) {
+    player.sendMessage(use.message);
     return true;
   }
   return sendBag(player, true);
@@ -609,21 +618,42 @@ function neverKeepBag(event) {
   if (isBag(event.item)) event.keep = false;
 }
 
+/**
+ * A death destroys the bag. Killed by a player, its contents wait for giveToKiller. Any other death loses them with the
+ * rest of what it drops (`extraDrops`): to the grave, in the Wilderness food and potions too (Wiki, Looting bag: "all of
+ * its contents will go to the player's gravestone"), or to the floor where there is no
+ * grave (an Ultimate Ironman's), outside an instance. A death that keeps everything (an owner's or a developer's) keeps
+ * the bag as it is.
+ */
 function dropOnDeath(event) {
-  if (!isBag(event.item)) return;
-  pendingDeaths.set(event.player, { items: bagItems(event.item), location: event.location });
+  if (!isBag(event.item) || event.shouldDropItems === false) return;
+  const { player, killer } = event;
+  if (killer && killer !== player) {
+    pendingDeaths.set(player, { items: bagItems(event.item), location: event.location, area: event.area });
+  } else {
+    for (const { id, amount, meta } of bagItems(event.item)) {
+      if (!PlayerDeathTask.allowsLoot(player, killer, id)) continue;
+      const item = new Item(id, amount, meta);
+      fromBag.add(item);
+      event.extraDrops.push(item);
+    }
+  }
   event.handled = true;
+}
+
+/** `gravestones:survives-wilderness`: the grave takes a bag's food and potions there, which it otherwise deletes. */
+function answerSurvivesWilderness(query) {
+  if (fromBag.has(query.item)) query.survives = true;
 }
 
 function giveToKiller({ killer, victim }) {
   const pending = pendingDeaths.get(victim);
   pendingDeaths.delete(victim);
   if (!pending) return;
-  // An Ironman killer takes none of it: it drops for the victim (PlayerDeathTask.lootOwner).
-  const owner = PlayerDeathTask.lootOwner(victim, killer);
+  // An Ironman killer takes none of it: it drops for the victim (PlayerDeathTask.dropLoot).
   for (const item of pending.items) {
     if (isSupply(item.id) || !PlayerDeathTask.allowsLoot(victim, killer, item.id)) continue;
-    ItemOnGroundManager.registerLocation(owner, new Item(item.id, item.amount, item.meta), pending.location);
+    PlayerDeathTask.dropLoot({ player: victim, killer, location: pending.location, area: pending.area }, new Item(item.id, item.amount, item.meta));
   }
 }
 
@@ -690,6 +720,7 @@ module.exports = {
     api.onShouldKeepItemOnDeath(neverKeepBag);
     api.onPlayerDeathItemDrop(dropOnDeath);
     api.onPlayerDefeated(giveToKiller);
+    api.onCustomEvent("gravestones:survives-wilderness", answerSurvivesWilderness);
   },
   _test: { bagItems, canStore, isBag, ownsBag, store, storeLoot, depositChoices, room, valueText, settings, settingClicked, sendSettings, STORE_ALL_ATTRIBUTE, SKIP_SUPPLIES_ATTRIBUTE },
 };

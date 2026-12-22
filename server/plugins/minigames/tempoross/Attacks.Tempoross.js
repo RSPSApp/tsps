@@ -14,7 +14,8 @@
  *   sound 2186 under each strike; clouds grow at +6, charge at +11, Tempoross casts
  *   (`fsb_lightening_cast`) at +13, the clouds strike at +15 (NPC 10581,
  *   sound 4433) and at +16 each strike tile burns: Fire NPC 8643, spotanim 1840, loc 37582,
- *   sound 159. A fire spreads 40 ticks later with projectile 1839. Wiki (Fire (Tempoross Cove)):
+ *   sound 159. Each lightning strikes eight recorded sites, one from each group in `strikeSites`
+ *   (three on each island, one on each ship; rev 241-243 recordings), weighted as recorded. A fire spreads 40 ticks later with projectile 1839. Wiki (Fire (Tempoross Cove)):
  *   "Each fire can spread twice before stabilising", each new fire counting its own two (#2730's
  *   bug was a child inheriting its parent's count); captures 552 and 1858 also saw two.
  * - torrent: seq 8903, spotanim 1841 at Tempoross and projectile 1842 to a cannon, which is
@@ -22,10 +23,6 @@
  * The attacks first come ~49 ticks after Tempoross surfaces, then every 50-55 ticks, wave and
  * lightning in turn. Wiki: none at or below 10% energy; a wave puts out every fire; standing in a
  * fire costs items every 2 ticks; dousing gives 40 points.
- *
- * The fire's Douse has to be claimed through the attack-option hook: Royal Titans registers
- * "Douse" with `registerNpcCombatOption`, so core routes every Douse click as an attack before
- * NPC interaction hooks run (found in-game: the click produced CANT_ATTACK_IN_AREA).
  */
 
 const Shared = require("./Shared.Tempoross");
@@ -143,6 +140,18 @@ function octantStep(dx, dy) {
   if (x > y * OCTANT_EDGE) return [stepX, 0];
   if (y > x * OCTANT_EDGE) return [0, stepY];
   return [stepX, stepY];
+}
+
+
+/** A [x, y, weight] row, picked in proportion to its weight; null if none. */
+function weightedPick(rows) {
+  const total = rows.reduce((sum, row) => sum + (row[2] ?? 1), 0);
+  let roll = Math.random() * total;
+  for (const row of rows) {
+    roll -= row[2] ?? 1;
+    if (roll < 0) return row;
+  }
+  return rows.at(-1) ?? null;
 }
 
 class Attacks {
@@ -266,7 +275,7 @@ class Attacks {
     const fight = this.fight;
     this.cove.message(`<col=${Shared.RED}>A strong wind blows as clouds roll in...</col>`);
     this.at(L.cast, () => Shared.animate(fight.boss, ANIM.BOSS_LIGHTNING));
-    const strikes = this.strikeTiles(Shared.randomInt(...F.strikes));
+    const strikes = this.strikeTiles();
     for (const tile of strikes) {
       const shadow = this.cove.placeLoc(LOC.LIGHTNING_SHADOW, tile);
       const at = this.cove.tile([...tile, 0]);
@@ -286,31 +295,28 @@ class Attacks {
       this.at(L.fire, () => {
         this.cove.removeLoc(shadow);
         Shared.animate(cloud, ANIM.CLOUD_SHRINKING);
-        if (this.fight.phase !== "over") this.ignite(tile);
+        if (this.fight.phase !== "over") this.ignite(tile, { strike: true });
       });
       this.at(L.fire + 4, () => this.cove.removeNpc(cloud));
     }
   }
 
-  /** Strike tiles: by the players where possible, the rest anywhere walkable. */
-  strikeTiles(count) {
+  /**
+   * One tile from each of the recorded strike groups (data `strikeSites`): three on each island
+   * and one on each ship, wherever the players are, each tile as often as it was recorded (its
+   * third value). A group whose tiles all burn already is skipped.
+   */
+  strikeTiles() {
     const chosen = [];
-    const free = (tile) => this.burnable(tile) && !chosen.some(([x, y]) => Math.abs(x - tile[0]) < FIRE_SIZE && Math.abs(y - tile[1]) < FIRE_SIZE);
-    for (const player of this.fight.players) {
-      if (chosen.length >= Math.ceil(count / 2)) break;
-      const [px, py] = this.cove.templateTile(player.getLocation());
-      const tile = [px + Shared.randomInt(-3, 3), py + Shared.randomInt(-3, 3)];
-      if (free(tile)) chosen.push(tile);
-    }
-    const floor = walkableTiles(this.cove);
-    for (let attempt = 0; attempt < 200 && chosen.length < count; attempt++) {
-      const tile = Shared.pick(floor);
-      if (free(tile)) chosen.push(tile);
+    const free = (tile) => this.unburnt(tile) && !chosen.some(([x, y]) => Math.abs(x - tile[0]) < FIRE_SIZE && Math.abs(y - tile[1]) < FIRE_SIZE);
+    for (const group of F.strikeSites) {
+      const tile = weightedPick(group.filter(free));
+      if (tile) chosen.push([tile[0], tile[1]]);
     }
     return chosen;
   }
 
-  /** A 2x2 of floor players can reach, with no fire on it. */
+  /** A 2x2 of floor players can reach, with no fire on it (where a fire may spread). */
   burnable([x, y]) {
     const floor = walkableSet(this.cove);
     for (let dx = 0; dx < FIRE_SIZE; dx++) {
@@ -318,14 +324,20 @@ class Attacks {
         if (!floor.has(`${x + dx},${y + dy}`)) return false;
       }
     }
+    return this.unburnt([x, y]);
+  }
+
+  /** No fire overlaps the 2x2 at this south-west tile. */
+  unburnt([x, y]) {
     for (const fire of this.fires.values()) {
       if (Math.abs(fire.x - x) < FIRE_SIZE && Math.abs(fire.y - y) < FIRE_SIZE) return false;
     }
     return true;
   }
 
-  ignite([x, y]) {
-    if (!this.burnable([x, y])) return;
+  /** A strike lights its recorded site (some are on 1-wide walkways); a spread needs a 2x2 of floor. */
+  ignite([x, y], { strike = false } = {}) {
+    if (!(strike ? this.unburnt([x, y]) : this.burnable([x, y]))) return;
     const npc = this.cove.spawnNpc(NPC.FIRE, [x, y]);
     if (!npc) return;
     Shared.graphic(npc, GFX.FIRE_SPAWN);
@@ -415,15 +427,40 @@ class Attacks {
     const loading = crates.filter((crate) => [...fight.players].some((player) => player.__temporossLoading === crate
       && Shared.actionOf(player) === "load"));
     const crate = Shared.pick(loading.length > 0 ? loading : crates);
+    const cannonAt = crate.cannonLoc.getLocation();
+    const warnRange = F.torrentWarnRange;
+    fight.forEachPlayer((player) => {
+      const at = player.getLocation();
+      if (Math.max(Math.abs(at.getX() - cannonAt.getX()), Math.abs(at.getY() - cannonAt.getY())) <= warnRange) {
+        player.sendMessage(`<col=${Shared.RED}>A charged torrent of water surges towards a nearby cannon...</col>`);
+      }
+    });
     Shared.animate(fight.boss, ANIM.BOSS_TORRENT);
     const from = this.cove.tile([...DATA.cove.bossCentre, 0]);
     this.cove.mapGraphic(GFX.TORRENT_CAST, from);
-    // The capture gives no heights for 1842. It leaves the boss's water pillar and falls to the
-    // cannon, so use the captured cannon shot's ends the other way round (90 at Tempoross to
-    // the deck). The 127 slope threw it high out of view.
-    this.cove.projectile(GFX.TORRENT, from, crate.cannonLoc.getLocation(), { cycles: 120, startHeight: 90, endHeight: 0 });
+    // Live rev 241-243 captures: cast sounds 4957/213 (range 30) and projectile 1842 originate
+    // from (3047, 2855) for north cannons and (3047, 2843) for south, aiming at the inboard side
+    // of the targeted ship (x = 3041 west, x = 3053 east, y = cannon y).
+    const edgeY = crate.data.cannonTile[1] >= DATA.cove.bossCentre[1] ? 2855 : 2843;
+    const edgeAt = this.cove.tile([DATA.cove.bossCentre[0], edgeY, 0]);
+    const targetAt = this.cove.tile([...(crate.data.torrentTarget ?? crate.data.cannonTile), 0]);
+    this.cove.areaSound(SOUND.TORRENT_APPEAR, edgeAt, 30);
+    this.cove.areaSound(SOUND.TORRENT_CAST, edgeAt, 30);
+    // Live sends startheight=0, endheight=0, angle=127, which threw the projectile out of view in
+    // our renderer; keep startHeight=90, endHeight=0 so the arc stays visible down to the deck.
+    this.cove.projectile(GFX.TORRENT, edgeAt, targetAt, { cycles: 120, startHeight: 90, endHeight: 0 });
+    this.at(F.torrentTicks - 2, () => shockCannoneer(this.cove, crate, SOUND.TORRENT_SHOCK_1));
+    this.at(F.torrentTicks - 1, () => shockCannoneer(this.cove, crate, SOUND.TORRENT_SHOCK_2));
     this.at(F.torrentTicks, () => fight.cannons.disable(crate));
   }
+}
+
+/** Cast +4/+5 (impact -2/-1): the targeted cannoneer is electrocuted with sounds 577 then 581 (range 5). */
+function shockCannoneer(cove, crate, soundId) {
+  if (!crate.cannoneer) return;
+  Shared.animate(crate.cannoneer, ANIM.ELECTRIC_SHOCK);
+  Shared.graphic(crate.cannoneer, GFX.ELECTRIC_SHOCK);
+  cove.areaSound(soundId, crate.cannoneer.getLocation(), 5);
 }
 
 /**
@@ -450,13 +487,8 @@ function walkableSet(cove) {
       queue.push([nx, ny]);
     }
   }
-  walkable = { set, list: [...set].map((key) => key.split(",").map(Number)) };
+  walkable = { set };
   return set;
-}
-
-function walkableTiles(cove) {
-  walkableSet(cove);
-  return walkable.list;
 }
 
 /**
@@ -507,7 +539,7 @@ function douse(event) {
   player.getInventory().delete(ITEM.BUCKET_OF_WATER, 1);
   player.getInventory().adds(ITEM.BUCKET, 1);
   player.getInventory().refreshItems();
-  player.sendMessage("You extinguish the fire.");
+  Shared.spam(player, "You extinguish the fire.");
   cove.fight.addPoints(player, DATA.points.douse);
   CombatAchievements.doused(cove.fight, player);
   cove.fight.attacks.extinguish(fire);
@@ -523,26 +555,8 @@ function waterOnFire(event) {
   douse({ player: event.player, npc: event.target });
 }
 
-/**
- * Royal Titans registers "Douse" with `registerNpcCombatOption`, so core routes our fire's
- * Douse through the attack-option hook before any NPC interaction hook. Claim it here while
- * the NPC is one of our fires; other Douse NPCs (the Titans) fall through.
- */
-function fireCombatOption(event) {
-  if (event?.npc?.getId?.() !== NPC.FIRE) return;
-  const actions = event.npc.getCurrentDefinition?.(event.player)?.getActions?.() ?? [];
-  if (String(actions[event.clickType - 1] ?? "").toLowerCase() !== "douse") return;
-  if (!coveOfNpc(event.npc)?.fight?.attacks.fireOf(event.npc)) return;
-  event.handled = true;
-  untetherFor(event.player);
-  event.player.getMovementQueue().walkToEntity(event.npc, () => {
-    douse({ player: event.player, npc: event.npc });
-  }, 1, false, true);
-}
-
 function attachAttacks(api) {
   api.onNpcInteraction("<col=00ffff>Fire</col>", { Douse: douse });
-  api.onNpcAttackOption(fireCombatOption);
   api.onItemOnNpc(waterOnFire);
 }
 

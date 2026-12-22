@@ -441,7 +441,7 @@ function recoilBonus(player) {
 function thornsExperience(player, attacker, damage) {
   if (damage <= 0) return;
   const { Skill } = core;
-  const rate = 4 * (attacker.getCombatXpMultiplier?.() ?? 1);
+  const rate = 4 * (attacker.getCombatXpMultiplier?.(player) ?? 1);
   const held = weapon(player);
   const melee = player.getCombat().getAutocastSpell?.() == null && (held === null || isMeleeWeapon(held));
   const indices = melee ? player.getFightType().getStyle().skill(core.CombatType.MELEE) : [Skill.ATTACK.getIndex()];
@@ -488,7 +488,7 @@ function thorns(player, attacker, hit) {
   // hits as they land, as the Hueycoatl's head in the body phase) still gets its Thorns splat, a 0,
   // but pays no XP for it (live: 237/04054, Attack XP before 0 of the 26 body-phase Thorns 0s, and
   // before 27 of 27 head-phase 3s).
-  const immune = { npc: attacker, takesNothing: false };
+  const immune = { npc: attacker, takesNothing: attacker.isTakingNoDamage?.() === true };
   api.emitCustomEvent("combat:takes-nothing", immune);
   const paid = (amount) => {
     if (immune.takesNothing) return 0;

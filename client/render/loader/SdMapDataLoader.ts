@@ -1,4 +1,10 @@
-import { HEIGHT_MAP_LAYERS, TILE_SURFACE_NONE, TILE_SURFACE_PLAIN, TILE_SURFACE_SHAPED } from "../../game/scene/TileSurface";
+import {
+    HEIGHT_MAP_LAYERS,
+    TILE_SURFACE_NONE,
+    TILE_SURFACE_PLAIN,
+    TILE_SURFACE_SHAPED,
+    TILE_SURFACE_WATER,
+} from "../../game/scene/TileSurface";
 import { resolveInstanceSourceTile } from "../../common/instance/InstanceTypes";
 import { isWeatherCanopyTree, WEATHER_MERGED_CANOPY, weatherLocWindFlags } from "../../game/plugins/realweather/WeatherCanopy";
 import { BuildSteps } from "../../common/utils/BuildSteps";
@@ -91,13 +97,15 @@ export function loadHeightMapTextureData(scene: Scene): Int16Array {
         let surfaceIndex = (Scene.MAX_LEVELS + level) * layerSize;
         for (let y = 0; y < scene.sizeY; y++) {
             for (let x = 0; x < scene.sizeX; x++) {
-                const tileModel = scene.tiles[level]?.[x]?.[y]?.tileModel;
+                const tile = scene.tiles[level]?.[x]?.[y];
+                const tileModel = tile?.tileModel;
                 // Shapes 0 to 2 are the whole tile as two triangles. A tile whose ground is
                 // hidden (the invisible overlay under a rooftop tightrope) draws no faces and
                 // keeps the smooth blend.
-                heightMapTextureData[surfaceIndex++] = !tileModel || tileModel.faces.length === 0
+                const kind = !tileModel || tileModel.faces.length === 0
                     ? TILE_SURFACE_NONE
                     : tileModel.shape <= 2 ? TILE_SURFACE_PLAIN : TILE_SURFACE_SHAPED;
+                heightMapTextureData[surfaceIndex++] = kind | (isSubmergingWaterTile(tile) ? TILE_SURFACE_WATER : 0);
             }
         }
     }
@@ -131,6 +139,33 @@ function isWaterSceneTile(tile: SceneTile | undefined): boolean {
         }
     }
     return false;
+}
+
+/** Ice (overlay 195) is a water texture for the water mask, but a solid floor. */
+const ICE_TEXTURE_ID = 91;
+
+function isLiquidWaterTexture(textureId: number): boolean {
+    return textureId !== ICE_TEXTURE_ID && isKnownWaterTextureId(textureId);
+}
+
+/**
+ * Whether a tile is water through and through, so an actor's parts under it are under water
+ * (TileSurface.ts TILE_SURFACE_WATER). Stricter than the water mask (isWaterSceneTile): every
+ * face of the tile is liquid water, so a shore tile cut half into land and ice don't count.
+ */
+export function isSubmergingWaterTile(tile: SceneTile | undefined): boolean {
+    const tileModel = tile?.tileModel;
+    if (!tileModel || tile.skipRender || tileModel.faces.length === 0) {
+        return false;
+    }
+    for (const face of tileModel.faces) {
+        for (const vertex of face.vertices) {
+            if (!isLiquidWaterTexture(vertex.textureId)) {
+                return false;
+            }
+        }
+    }
+    return true;
 }
 
 // Average of the tile's lit underlay corner colours; -1 when unavailable.

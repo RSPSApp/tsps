@@ -5,9 +5,10 @@
 // Run against a stand-in SDK whose world has a wall: the tree 3 tiles east is behind it (a 40-tile walk), the one 5 tiles
 // north is in the open.
 const assert = require("node:assert/strict");
+const { clientOf } = require("./helpers/client-fake.cjs");
 const { test } = require("node:test");
 require("../dist/Server").Server.installProductionPathResolver();
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
 
 const ME = { x: 100, y: 100, z: 0 };
 const BEHIND_WALL = { id: 1278, name: "Tree", x: 103, y: 100, z: 0, options: ["Chop down"], distance: 3 };
@@ -37,7 +38,7 @@ function sdk(locs, walks) {
   };
   const write = { interactLoc: (x, y, id, option) => clicks.push(`${option} ${id} at ${x},${y}`) };
   const actions = { waitForTicks: async () => { tick += 1; } };
-  return { core: {}, read, queries, write, actions, clicks };
+  return clientOf({ core: {}, read, queries, write, actions, clicks });
 }
 
 /** What gather clicks for "Tree", through PlayerActions' real target resolution. */

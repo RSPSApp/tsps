@@ -56,8 +56,9 @@ module.exports = function attachDialogue(api, osf) {
       if (stage === STAGE.STARTED) return ask;
       if (stage < STAGE.BRIAN) return holds(ITEM.BLUNT_AXE) ? `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`
         : `${ask}-returning-to-the-jungle-forester-after-losing-the-blunt-axe`;
-      if (stage < STAGE.SHARP_AXE) return `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
-      if (stage === STAGE.SHARP_AXE) return holds(ITEM.SHARPENED_AXE) ? `${B}jungle-forester-with-the-sharpened-axe`
+      if (stage < STAGE.WITNESS) return `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
+      // Brian's box hands the axe over before its continue moves 265 to 270; a player who closed it there still holds the axe.
+      if (stage === STAGE.WITNESS || stage === STAGE.SHARP_AXE) return holds(ITEM.SHARPENED_AXE) ? `${B}jungle-forester-with-the-sharpened-axe`
         : `${ask}-returning-to-the-jungle-forester-without-completing-the-favour`;
       if (stage === STAGE.MAHOGANY) return holds(ITEM.RED_MAHOGANY_LOG) ? `${B}jungle-forester-with-the-red-mahogany`
         : `${B}jungle-forester-losing-the-red-mahogany-logs`;
@@ -684,10 +685,11 @@ module.exports = function attachDialogue(api, osf) {
     ["uMblPY", { box: item(ITEM.WEATHER_REPORT), take: ITEM.WEATHER_REPORT, stage: [STAGE.REPORT, STAGE.REPORT_SHOWN] }],
     ["r-WDZ7", { box: item(ITEM.SOFT_CLAY), give: ITEM.SOFT_CLAY, now: [STAGE.HAMMERSPIKE_YIELDS, STAGE.POT_LIDS] }],
     ["CNZzA5", { box: item(ITEM.SOFT_CLAY) }],
-    ["HwUNbQ", { box: item(ITEM.AIRTIGHT_POT), take: ITEM.AIRTIGHT_POT }],
+    ["HwUNbQ", { box: item(ITEM.AIRTIGHT_POT) }],
     ["RWoHyM", { box: STATEMENT }],
     // t7496: the box, and "The Apothecary gives you some breathing salts." in the chat with it.
-    ["2zkKoZ", { box: item(ITEM.BREATHING_SALTS), give: ITEM.BREATHING_SALTS, now: [STAGE.POT_LIDS, STAGE.SALTS],
+    // The pot goes with the salts (243/970399 t1684, 243/971837 t5438), not when it is shown.
+    ["2zkKoZ", { box: item(ITEM.BREATHING_SALTS), take: ITEM.AIRTIGHT_POT, give: ITEM.BREATHING_SALTS, now: [STAGE.POT_LIDS, STAGE.SALTS],
       chat: "The Apothecary gives you some breathing salts." }],
     ["tBZ_3K", { box: item(ITEM.BREATHING_SALTS), take: ITEM.AIRTIGHT_POT, pay: 200, give: ITEM.BREATHING_SALTS }],
     ["RGnIIu", { box: item(ITEM.PIGEON_CAGE_BOX) }],
@@ -696,7 +698,7 @@ module.exports = function attachDialogue(api, osf) {
     ["do1_2-", { box: item(ITEM.CHICKEN_CAGE) }],
     ["QI-MkK", { box: item(ITEM.CHICKEN_CAGE), stage: [STAGE.CHICKEN_CAGES, STAGE.CAGES_DELIVERED] }],
     ["unKHdm", { box: item(ITEM.SHARPENED_AXE), give: ITEM.SHARPENED_AXE, stage: [STAGE.WITNESS, STAGE.SHARP_AXE] }],
-    ["pQ4G8_", { box: item(ITEM.RED_MAHOGANY_LOG), stage: [STAGE.SHARP_AXE, STAGE.MAHOGANY] }],
+    ["pQ4G8_", { box: item(ITEM.RED_MAHOGANY_LOG), stage: [STAGE.WITNESS, STAGE.MAHOGANY] }],
     ["0DCnZC", { box: item(ITEM.RED_MAHOGANY_LOG), pay: 200, give: ITEM.RED_MAHOGANY_LOG }],
     ["-A_EOB", { box: item(ITEM.STEEL_KEY_RING) }],
     ["YJ8qFw", { box: pair(ITEM.ANTIQUE_LAMP, ITEM.ANTIQUE_LAMP) }],
@@ -854,7 +856,7 @@ module.exports = function attachDialogue(api, osf) {
     player.sendMessage(questStartMessage(player, osf.NAME));
   }
 
-  /** Rantz's live id (14793) has no transcript of its own, so his Talk-to is taken here at the quest's stages. */
+  /** Rantz's live ids (14793, 14794) have no transcript of their own, so his Talk-to is taken here at the quest's stages. */
   function talkRantz(event) {
     const { player } = event;
     if (passing.has(player)) return false;

@@ -28,6 +28,7 @@ module.exports = {
     require("./league/Passives.LeagueMode")(api);
     require("./league/BoostedDrops.LeagueMode")(api);
     require("./league/ComboDrops.LeagueMode")(api);
+    require("./league/Voucher.LeagueMode")(api);
     require("./league/EchoOrbs.LeagueMode")(api);
     require("./league/ShopStock.LeagueMode")(api);
     require("./league/Shattered.LeagueMode")(api);
@@ -39,6 +40,7 @@ module.exports = {
     require("./league/FragmentSkilling.LeagueMode")(api);
     require("./league/FragmentMinigames.LeagueMode")(api);
     require("./league/FragmentSage.LeagueMode")(api);
+    require("./league/Waystones.LeagueMode")(api);
     require("./league/NearBank.LeagueMode")(api);
     require("./league/Unlocks.LeagueMode")(api);
     require("./league/Sage.LeagueMode")(api);

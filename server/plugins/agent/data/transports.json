@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "37dd92c0f358d4fe0a070b5430073aba545b087a0f219f4771aff228ee6f7ab7"
+      "sha256": "03a70196f6537d6425fb2ab95685436e97072126773814296584e3af43e09d81"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -1988,16 +1988,16 @@
       [[3268,3227,0],[3267,3227,0],"Open Gate",44050,null,null,null,null,null,1],
       [[3298,3124,0],[3297,3124,0],"Open Prison door",2692,null,null,null,null,null,1],
       [[3297,3124,0],[3298,3124,0],"Open Prison door",2692,null,null,null,null,null,1],
-      [[3303,3117,0],[3304,3115,0],"Go-through Shantay pass",4031,null,"SHANTAY_PASS=1|COINS=5",null,null,null,2],
-      [[3304,3117,0],[3304,3115,0],"Go-through Shantay pass",4031,null,"SHANTAY_PASS=1|COINS=5",null,null,null,2],
+      [[3303,3117,0],[3304,3115,0],"Go-through Shantay pass",4031,null,"SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1",null,null,null,2],
+      [[3304,3117,0],[3304,3115,0],"Go-through Shantay pass",4031,null,"SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1",null,null,null,2],
       [[3304,3115,0],[3304,3117,0],"Go-through Shantay pass",4031,null,null,null,null,null,2],
       [[3303,3115,0],[3304,3117,0],"Go-through Shantay pass",4031,null,null,null,null,null,2],
-      [[3193,2843,0],[3196,2843,0],"Go-through Shantay pass",41863,null,"SHANTAY_PASS=1|COINS=5",null,null,null,3],
-      [[3193,2842,0],[3196,2842,0],"Go-through Shantay pass",41863,null,"SHANTAY_PASS=1|COINS=5",null,null,null,3],
+      [[3193,2843,0],[3196,2843,0],"Go-through Shantay pass",41863,null,"SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1",null,null,null,3],
+      [[3193,2842,0],[3196,2842,0],"Go-through Shantay pass",41863,null,"SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1",null,null,null,3],
       [[3196,2843,0],[3193,2843,0],"Go-through Shantay pass",41863,null,null,null,null,null,3],
       [[3196,2842,0],[3193,2842,0],"Go-through Shantay pass",41863,null,null,null,null,null,3],
-      [[3167,2819,0],[3167,2816,0],"Go-through Shantay pass",41863,null,"SHANTAY_PASS=1|COINS=5",null,null,null,3],
-      [[3168,2819,0],[3168,2816,0],"Go-through Shantay pass",41863,null,"SHANTAY_PASS=1|COINS=5",null,null,null,3],
+      [[3167,2819,0],[3167,2816,0],"Go-through Shantay pass",41863,null,"SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1",null,null,null,3],
+      [[3168,2819,0],[3168,2816,0],"Go-through Shantay pass",41863,null,"SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1",null,null,null,3],
       [[3167,2816,0],[3167,2819,0],"Go-through Shantay pass",41863,null,null,null,null,null,3],
       [[3168,2816,0],[3168,2819,0],"Go-through Shantay pass",41863,null,null,null,null,null,3],
       [[3304,3124,0],[3013,3180,0],"Talk-to Shantay",4642,null,null,null,null,null,4,"Shantay Pass arrest"],

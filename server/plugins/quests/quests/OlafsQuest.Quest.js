@@ -238,10 +238,10 @@ module.exports = function registerOlafsQuestQuest(api) {
   const START_HOOK = "quest:olaf-s-quest:start";
   const DIG_ANIMATION_ID = 830;
 
-  const TRIALS_INCOMPLETE_VARIANT = "talking-to-olaf-if-the-fremennik-trials-has-not-been-completed";
-  const START_VARIANT = "talking-to-olaf-if-the-fremennik-trials-has-been-completed";
-  const NO_LOGS_VARIANT = "talking-to-olaf-talking-to-olaf-again-without-the-windswept-logs";
-  const LOGS_VARIANT = "talking-to-olaf-talking-to-olaf-with-the-windswept-logs";
+  const TRIALS_INCOMPLETE_VARIANT = "starting-off-if-the-fremennik-trials-has-not-been-completed";
+  const START_VARIANT = "starting-off-if-the-fremennik-trials-has-been-completed";
+  const NO_LOGS_VARIANT = "starting-off-talking-to-olaf-again-without-the-windswept-logs";
+  const LOGS_VARIANT = "starting-off-talking-to-olaf-with-the-windswept-logs";
   const DELIVERING_VARIANT = "delivering-the-presents-talking-to-olaf-again";
   const INGRID_DELIVER_VARIANT = "delivering-the-presents-ingrid-s-present";
   const INGRID_AGAIN_VARIANT = "delivering-the-presents-ingrid-s-present-talking-to-ingrid-again";
@@ -272,7 +272,7 @@ module.exports = function registerOlafsQuestQuest(api) {
   const VOLF_DELIVERED_CONDITION_ID = "EObsHe";
 
   // Action/message step ids.
-  const CARVE_ACTION_ID = "b5Mnae"; // "Olaf carves furiously." -> carvings
+  const CARVE_ACTION_ID = "-sunJY"; // "Olaf carves furiously." -> carvings
   const BREAD_RECEIVE_ACTION_ID = "cWJG2g"; // Ingrid's present thank-you
   const SHARK_RECEIVE_ACTION_ID = "sQYWRb"; // Volf's present thank-you
   const PLANKS_RECEIVE_ACTION_ID = "X7TD0c"; // damp planks for the fire
@@ -326,7 +326,10 @@ module.exports = function registerOlafsQuestQuest(api) {
     player.getInventory().getAmount(itemId) >= amount;
 
   const owned = (player, itemId) => held(player, itemId)
-    || (player.getBanks?.() ?? []).some((bank) => bank.getAmount(itemId) > 0);
+    || (player.getBanks?.() ?? []).some((bank) => (bank?.getAmount(itemId) ?? 0) > 0);
+  /** The player's own copy still lies on the ground: a full inventory put it there. */
+  const onGround = (player, itemId) => api.getItemOnGroundManager().ownedBy(player.getUsername())
+    .some((item) => item.getItem().getId() === itemId);
 
   function skillLevel(player, skill) {
     return Number(player.getSkillManager().getCurrentLevel(skill)) || 0;
@@ -496,8 +499,8 @@ module.exports = function registerOlafsQuestQuest(api) {
       if (!hasBit(player, BIT_VOLF_DELIVERED) && !owned(player, CRUDER_CARVING_ITEM_ID)) {
         player.getInventory().adds(CRUDER_CARVING_ITEM_ID, 1);
       }
-    } else if (stage === STAGE_PLANKS_GIVEN && !owned(player, DAMP_PLANKS_ITEM_ID)) {
-      player.getInventory().adds(DAMP_PLANKS_ITEM_ID, 1);
+    } else if (stage === STAGE_PLANKS_GIVEN && !owned(player, DAMP_PLANKS_ITEM_ID) && !onGround(player, DAMP_PLANKS_ITEM_ID)) {
+      player.getInventory().forceAdd(player, new Item(DAMP_PLANKS_ITEM_ID, 1)); // under the player if the bag is full
     }
   }
 
@@ -735,7 +738,7 @@ module.exports = function registerOlafsQuestQuest(api) {
       if (quest.getStage(player) >= STAGE_PLANKS_GIVEN || quest.getStage(player) < STAGE_PRESENTS_DELIVERED) {
         return;
       }
-      player.getInventory().adds(DAMP_PLANKS_ITEM_ID, 1);
+      player.getInventory().forceAdd(player, new Item(DAMP_PLANKS_ITEM_ID, 1)); // under the player if the bag is full
       sendVarbit(player, OLAF_FIRE_VARBIT, 1); // The campfire burns down to embers.
       quest.setStage(player, STAGE_PLANKS_GIVEN);
       return;

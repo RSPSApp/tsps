@@ -126,6 +126,15 @@ function trackDamage(event) {
   room.recordDamage(player, dealt);
 }
 
+/** A room can refuse an attack on one of its NPCs, with a line for the attacker (Verzik while immune). */
+function roomRefusesAttack(event) {
+  if (!event.attacker?.isPlayer?.()) return;
+  const message = event.target?.__tobRoom?.refusesAttack?.(event.target);
+  if (!message) return;
+  event.allow = false;
+  event.message = message;
+}
+
 /** A room can change hits on its NPCs as they land (Bloat halves them while it walks). */
 function roomModifiesHit(event) {
   event.npc?.__tobRoom?.modifyHit?.(event.npc, event.hit);
@@ -167,14 +176,21 @@ function leaveTheatreItems(player) {
  * Back after a logout: into the party's room if the raid is still on. If it isn't, a logout
  * mid-fight was a death, and the items go to the retrieval chest; anyone still standing in
  * the theatre (a save made mid-raid, a Blood Moon Rises encounter) is put outside. Whoever
- * doesn't go back in leaves the Theatre's own items behind.
+ * doesn't go back in leaves the Theatre's own items behind. One who logs in somewhere else is placed
+ * where they logged in, and the Theatre's own items are taken back.
  */
 function returnAfterLogout({ player }) {
+  const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
+  if (away) {
+    Raid.byId(away.raid)?.forget(player);
+    leaveTheatreItems(player);
+  }
   const left = player.getAttribute(Raid.ATTR_LOGOUT);
   if (left) {
     const raid = Raid.byId(left.raid);
-    // Wiki (Escape crystal, 26 March 2025): one carried is used up, and the player returns outside.
-    if (EscapeCrystal.usedOnLogin(player)) {
+    // Wiki (Escape crystal, 26 March 2025): one carried is used up, and the player returns outside. It works for the
+    // living, as inside (EscapeCrystal's `escape`); the dead go back to the jail, or their items to the chest.
+    if (!left.dead && EscapeCrystal.usedOnLogin(player)) {
       raid?.forget(player);
       leaveTheatreItems(player);
       player.setAttribute(Raid.ATTR_LOGOUT, null);
@@ -210,7 +226,7 @@ function routeToTreasureRoom(event) {
 
 module.exports = function registerTheatreRaid(api) {
   Shared.bind(api);
-  api.persistAttribute(Raid.ATTR_LOGOUT);
+  api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   Shared.onObject(api, OBJECT.BARRIER, passBarrier);
   Shared.onObject(api, [OBJECT.PASSAGE, OBJECT.XARPUS_DOOR, OBJECT.TREASURE_ROOM], usePassage);
   api.onObjectRoute(routeToTreasureRoom);
@@ -219,6 +235,7 @@ module.exports = function registerTheatreRaid(api) {
   api.onPlayerDeath(dieInTheatre);
   api.onPlayerLogin(returnAfterLogout);
   api.onPlayerDealtDamage(trackDamage);
+  api.onCanAttack(roomRefusesAttack);
   api.onNpcHitModify(roomModifiesHit);
   api.onCombatHitDamage(roomResistsRolledHit);
   api.onNpcBeforeDeath(roomHoldsOn);

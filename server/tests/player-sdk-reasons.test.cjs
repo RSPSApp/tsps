@@ -8,23 +8,24 @@ const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
 const { REASONS, classified, planMethods, llmMethods } = require("../scripts/player-sdk-api.cjs");
-const { READ_SOURCES } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const { READ_SOURCES } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 const SDK = path.join(__dirname, "..", "plugins", "player-sdk");
 const flatOf = (item) => item.signature.replace(/\(.*/, "").replace(/^(static |async )+/, "");
-const { items, admin } = classified();
+const { items, admin, data } = classified();
 const keys = [
   ...items.map((item) => `${item.group}.${item.as}`),
   ...admin.map((item) => `admin.${flatOf(item)}`),
   ...planMethods().map((item) => `plan.${item.signature.replace(/\(.*/, "").replace(/^async /, "")}`),
   ...llmMethods().map((item) => `llm.${item.name}`),
+  ...data.map((item) => `data.${item.bucket}.${item.name}`),
 ];
 const PLACEHOLDER = /^(todo|tbd|fixme|n\/a|none|-|\.\.\.|reason|why|needed|because|xxx)\b/i;
 
-test("every method of all seven namespaces has a recorded reason", () => {
+test("every method of all eight namespaces has a recorded reason", () => {
   const missing = keys.filter((key) => !REASONS[key]);
-  assert.deepEqual(missing, [], "add each to plugins/player-sdk/Reasons.PlayerSdk.js (docs/player-sdk.md: How to extend each namespace)");
-  for (const namespace of ["read", "queries", "write", "actions", "admin", "plan", "llm"]) assert.ok(keys.some((key) => key.startsWith(`${namespace}.`)), namespace);
+  assert.deepEqual(missing, [], "add each to plugins/player-sdk/runtime/Reasons.PlayerSdk.js (docs/player-sdk.md: How to extend each namespace)");
+  for (const namespace of ["read", "queries", "write", "actions", "admin", "plan", "llm", "data"]) assert.ok(keys.some((key) => key.startsWith(`${namespace}.`)), namespace);
 });
 
 test("a reason is a real sentence: not empty, not a placeholder, one line, long enough to say something", () => {
@@ -46,8 +47,9 @@ test("no reason is stale: every entry names a method that exists", () => {
 test("each kind of reason says what its namespace requires, and it is true", () => {
   const sourceOf = (name) => Object.entries(READ_SOURCES).find(([, names]) => names.includes(name))?.[0] ?? null;
   const itemsByKey = new Map(items.map((item) => [`${item.group}.${item.as}`, item]));
-  const bodies = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"].map((file) => fs.readFileSync(path.join(SDK, file), "utf8")).join("\n");
-  const messages = fs.readFileSync(path.join(SDK, "Messages.PlayerSdk.js"), "utf8") + bodies;
+  const Files = require("./helpers/sdk-files.cjs");
+  const bodies = ["Sdk.PlayerSdk.js", "Queries.PlayerSdk.js", "PlayerActions.PlayerSdk.js"].map((file) => Files.textOf(file)).join("\n");
+  const messages = Files.textOf("Messages.PlayerSdk.js") + bodies;
   for (const [key, reason] of Object.entries(REASONS)) {
     const [namespace, name] = [key.slice(0, key.indexOf(".")), key.slice(key.indexOf(".") + 1)];
     const item = itemsByKey.get(key);
@@ -81,6 +83,13 @@ test("each kind of reason says what its namespace requires, and it is true", () 
       assert.ok(/plan|orchestrat|run|trigger|setup|parameter|who plays/i.test(reason), `${key}: a plan reason says why it is orchestration`);
     } else if (namespace === "llm") {
       assert.match(reason, /^the one non-client group: /, `${key}: an sdk.llm reason says it is the one group that is not a client's`);
+    } else if (namespace === "data") {
+      // sdk.data.<bucket>.<name>: the reason starts with the bucket, which is where the entry comes from; a server entry says why
+      // neither the cache nor the db has it (the bucket's ceiling is in tests/player-sdk-data.test.cjs).
+      const bucket = name.split(".")[0];
+      assert.ok(["cache", "db", "server"].includes(bucket), `${key}: a data bucket is cache, db or server`);
+      assert.ok(reason.startsWith(`${bucket}: `), `${key}: the reason starts with its bucket (${bucket}: ...)`);
+      if (bucket === "server") assert.ok(reason.includes("; "), `${key}: a server entry says why neither the cache nor the db has it`);
     } else {
       assert.fail(`${key}: unknown namespace`);
     }

@@ -83,7 +83,7 @@ class Session {
     npc.setNpcTransformationId(Common.data.npcs.boss);
     const awakened = this.awakened ? Common.data.awakened : null;
     const hitpoints = awakened?.hitpoints ?? 900;
-    npc.setCombatOverride(awakened ? { stats: awakened.stats } : null);
+    npc.setCombatOverride(awakened ? { stats: Common.awakenedStats(awakened) } : null);
     npc.setStatDrainImmune(!!awakened);
     npc.setMaxHitpoints(hitpoints);
     npc.setHitpoints(hitpoints);
@@ -392,7 +392,7 @@ function best(request) {
 function attach(api) {
   Travel.attach(api);
   Records.attach(api);
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(Common.KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.AWAKENED_KILLS_ATTRIBUTE, 0);
   api.persistAttribute(Common.BEST_ATTRIBUTE, 0);

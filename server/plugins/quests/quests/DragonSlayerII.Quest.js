@@ -1,4 +1,5 @@
 /** Dragon Slayer II: the transcript supplies the conversations; this plugin owns the quest state and world actions. */
+const { QUEST_KEY, S, ATTR_LITHKREN_ARRIVED, ATTR_VAULT_SCENE_COMPLETE } = require("../Progress.DragonSlayerII");
 const NPC_TRANSCRIPTS = require("../../../data/definitions/npc-dialogues.json");
 const Saws = require("../../items/Saws");
 const ONEIROMANCER_IDS = new Set([3835, 8049]);
@@ -35,14 +36,13 @@ function restoreSphinxGeneralTopic(steps) {
 }
 
 module.exports = function registerDragonSlayerII(api) {
-  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
+  const { Skill, Location, Boundary, PrivateArea, TemplatedInstanceArea, GameObject, ObjectManager, NPC, World, PrayerHandler, HitDamage, HitMask, Animation, Projectile, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const PAGE = "Dragon Slayer II";
   // The Lunar Isle ceremonial brazier is a cache multiloc with no generated
   // ObjectIdentifiers member; 17025 is the base id at (2072, 3911).
   const LUNAR_MOONCLAN_BRAZIER = 17025;
   const LUNAR_BOB_TILE = new Location(2074, 3912, 0);
-  const S = { START: 1, KARAMJA: 2, TUNNEL: 3, MURAL: 4, MAP: 5, TO_LITHKREN: 6, DREAM: 7, KEYS: 8, FORGE: 9, LITHKREN: 10, LEADERS: 11, FLEET: 12, GALVEK: 13, COMPLETE: 14 };
   // DS2's native main-progress varbit uses the milestones consumed by cache NPC/loc
   // transforms and the client journal. Keep the plugin's compact stage enum private.
   const NATIVE_STAGE = { 0: 0, 1: 5, 2: 10, 3: 15, 4: 30, 5: 40, 6: 55, 7: 90,
@@ -180,6 +180,24 @@ module.exports = function registerDragonSlayerII(api) {
     return stage(player) === S.FLEET || stage(player) === S.GALVEK;
   }
   const GALVEK_PHASES = [N.GALVEK_2, N.GALVEK_4, N.GALVEK_3, N.GALVEK_5];
+  // Cache gamevals: galvek_area_travel is his lobbed bomb (Vorkath's is vorkath_area_travel), galvek_wind_proj the
+  // hurricane, galvek_grounded_launch_special / galvek_flight_launch_special launch them (npc-animations.json lists
+  // the first for his fire and earth forms, the second for air and water).
+  const GALVEK_BOMB_PROJECTILE = 1491;
+  const GALVEK_WIND_PROJECTILE = 1496;
+  const GALVEK_GROUNDED_LAUNCH = 7910;
+  const GALVEK_FLIGHT_LAUNCH = 7911;
+  // Both land where the player stood when he launched them, this many ticks later (the fight's existing timing).
+  const GALVEK_LOB_TICKS = 3;
+  // No recording of his fight: the arc is Vorkath's recorded bomb lob (Combat.Vorkath.js), timed to land on that tick.
+  const GALVEK_LOB_FLIGHT = Object.freeze({ delay: 0, duration: GALVEK_LOB_TICKS * 30, angle: 46, startHeight: 85, endHeight: 9, progress: 128 });
+  // Wiki "Galvek", phase II: stats drained by 2, run energy by 40%.
+  const GALVEK_HURRICANE = Object.freeze({ stats: 2, runEnergy: 40 });
+  // Wiki "Tsunami" (8099): its map spans x 1625-1637, y 5703-5741 of the ship, and it hits 70-120 (Mod Ash, cited
+  // there); the deck's walkable columns inside the hull are 1626-1636. ds2_tidal_spawn / ds2_tidal_despawn are the
+  // two animations the cache lists for it.
+  const GALVEK_TSUNAMI = Object.freeze({ minX: 1626, maxX: 1636, northY: 5741, southY: 5703, minDamage: 70, maxDamage: 120,
+    spawnSeq: 7878, despawnSeq: 7879 });
   const ATTR_LEADERS = "dragon-slayer-ii:leaders";
   const ATTR_PARTS = "dragon-slayer-ii:key-parts";
   const ATTR_AREA = "dragon-slayer-ii:instance-area";
@@ -234,11 +252,9 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_KARAMJA_JOURNAL = "dragon-slayer-ii:malumac-journal";
   const ATTR_ROWBOAT_BUILT = "dragon-slayer-ii:lithkren-rowboat-built";
   const ATTR_JARDRIC_TALKED = "dragon-slayer-ii:jardric-talked-about-lithkren";
-  const ATTR_LITHKREN_ARRIVED = "dragon-slayer-ii:lithkren-arrived";
   const ATTR_LITHKREN_NATIVE_STAGE = "dragon-slayer-ii:lithkren-native-stage";
   const ATTR_LITHKREN_DALLAS_TALKED = "dragon-slayer-ii:lithkren-dallas-talked";
   const ATTR_VAULT_SCENE_ACTIVE = "dragon-slayer-ii:vault-scene-active";
-  const ATTR_VAULT_SCENE_COMPLETE = "dragon-slayer-ii:vault-scene-complete";
   const ATTR_AIVAS_DIARY = "dragon-slayer-ii:aivas-diary";
   const ATTR_AIVAS_DIARY_FOUND = "dragon-slayer-ii:aivas-diary-found";
   const ATTR_DREAM_PROGRESS = "dragon-slayer-ii:dream-progress";
@@ -247,6 +263,7 @@ module.exports = function registerDragonSlayerII(api) {
   const ATTR_MAP_SOLVED = "dragon-slayer-ii:fossil-map-solved";
   const ATTR_MAP_INTRODUCED = "dragon-slayer-ii:fossil-map-introduced";
   const ATTR_ANCIENT_DIARY_READ = "dragon-slayer-ii:ancient-diary-read";
+  const ACTION_QUEST_COMPLETE = "b5j1wa";
   const ACTION_LITHKREN_DIARY_COMPLETE = "dragon-slayer-ii:lithkren-diary-complete";
   const ACTION_LITHKREN_DALLAS_COMPLETE = "dragon-slayer-ii:lithkren-dallas-complete";
   const MAP_PIECES = Array.from({ length: 24 }, (_, index) => (index === 0 ? I.MAP_PIECE : I[`MAP_PIECE_${index + 1}`]));
@@ -347,10 +364,11 @@ module.exports = function registerDragonSlayerII(api) {
             || Math.abs(playerLocation.getX() - bossLocation.getX()) > 12
             || Math.abs(playerLocation.getY() - bossLocation.getY()) > 12) {
             this.galvekHazard = null;
+            clearGalvekTsunami(this);
             return;
           }
           // His death animation still ticks here; a dead Galvek launches and lands nothing.
-          if ((boss.getHitpoints?.() ?? 1) <= 0) { this.galvekHazard = null; return; }
+          if ((boss.getHitpoints?.() ?? 1) <= 0) { this.galvekHazard = null; clearGalvekTsunami(this); return; }
           boss.getCombat().getLastAttack().reset();
           boss.setScriptedMovement(true);
           processGalvek(this, player, boss);
@@ -586,19 +604,66 @@ module.exports = function registerDragonSlayerII(api) {
     }
     return { met: true };
   }
-  function answerAlecStartRequirements({ player, npcId, stepId }) {
-    if (npcId !== N.ALEC_KINCADE || !["5wzysS", "7iH3Yl"].includes(stepId)) return null;
-    return startRequirements(player).met === (stepId === "7iH3Yl");
+  /**
+   * The conditions in Alec's menus. The Wiki has no answer of its own between Lithkren's locked doors and Aivas'
+   * diary, which sends the player to Bob: he gives the one about the doors.
+   */
+  function answerAlecCondition({ player: p, npcId, text }) {
+    if (npcId !== N.ALEC_KINCADE) return null;
+    const s = stage(p);
+    const started = s > 0 && s < S.COMPLETE;
+    const doorsFound = s > S.TO_LITHKREN || (s === S.TO_LITHKREN && Boolean(p.getAttribute(ATTR_LITHKREN_ARRIVED)));
+    const escaped = s > S.LEADERS || (s === S.LEADERS && Boolean(p.getAttribute(ATTR_VAULT_SCENE_COMPLETE)));
+    switch (text) {
+      case "If the player does not meet all the requirements:":
+      case "If the player does not have the requirements for Dragon Slayer II:": return s === 0 && !startRequirements(p).met;
+      case "If the player meets all the requirements:":
+      case "If the player has the requirements but has not started Dragon Slayer II:": return s === 0 && startRequirements(p).met;
+      case "If the player has not started Dragon Slayer II:": return s === 0;
+      case "If the player has started Dragon Slayer II:": return started;
+      case "If the player has not finished Dragon Slayer II:": return s < S.COMPLETE;
+      case "If the player has finished Dragon Slayer II:":
+      case "If the player has completed Dragon Slayer II:": return s >= S.COMPLETE;
+      case "If the player is in a free-to-play world and has not started Dragon Slayer II:":
+      case "Prior to the release of Dragon Slayer II:": return false;
+      case "Before reaching the Ancient Doors:": return !doorsFound;
+      case "Once the player reaches the point where they must find Bob the Cat:": return doorsFound && s < S.KEYS;
+      case "Once the player recovers Bob's memories as Robert:": return s >= S.KEYS && s < S.LEADERS;
+      case "Once the player opens the Lithkren Vault:": return s === S.LEADERS && !escaped;
+      case "Once Zorgoth and Galvek escape from the vault:": return escaped;
+      default: return null;
+    }
+  }
+  const ALEC_OFFER = "starting-out-talking-to-alec-kincade";
+  /** "Yes." to Alec's challenge starts the quest. The requirements are asked again: they can lapse while he talks. */
+  function acceptQuest(event) {
+    const { player: p, npcId, option, playing } = event;
+    if (npcId !== N.ALEC_KINCADE || option !== "Yes." || playing?.page !== PAGE || playing.variant !== ALEC_OFFER || stage(p) !== 0) return;
+    const check = startRequirements(p);
+    if (check.met) return advance(p, S.START);
+    p.sendMessage(check.message);
+    event.end = true;
+  }
+  /**
+   * The Wiki writes "Quest complete!" once, below Alec's last menu, while the report itself ends the conversation: the
+   * report completes the quest as it ends, and no other option does. After the quest there is nothing left to report.
+   */
+  function reportToAlec(p) {
+    const report = "Let's talk about my quest.";
+    return (steps) => {
+      const completion = steps.find((step) => step.id === ACTION_QUEST_COMPLETE);
+      const complete = (body) => body.flatMap((step) => step.type === "end" ? [completion, step]
+        : step.steps ? [{ ...step, steps: complete(step.steps) }] : [step]);
+      return steps.filter((step) => step !== completion).map((step) => step.options ? { ...step,
+        options: stage(p) >= S.COMPLETE ? step.options.filter(({ text }) => text !== report)
+          : step.options.map((option) => option.text === report ? { ...option, steps: complete(option.steps) } : option) } : step);
+    };
   }
   function talkAlec({ player: p, npcId }) {
-    if (stage(p) === 0) {
-      const check = startRequirements(p);
-      if (!check.met) return p.sendMessage(check.message);
-      talk(p, npcId, "starting-out-talking-to-alec-kincade"); advance(p, S.START);
-    }
-    else if (stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) talk(p, npcId, "finishing-up");
+    if (stage(p) === 0) talk(p, npcId, ALEC_OFFER);
+    else if (stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) talk(p, npcId, "finishing-up", reportToAlec(p));
     else if (stage(p) < S.COMPLETE) talk(p, npcId, "starting-out-talking-to-alec-kincade-talking-to-alec-again");
-    else talk(p, npcId, "finishing-up");
+    else talk(p, npcId, "finishing-up", reportToAlec(p));
   }
   function talkDallas({ player: p, npcId }) {
     if (stage(p) < S.START) return false;
@@ -1118,7 +1183,7 @@ module.exports = function registerDragonSlayerII(api) {
       p.moveTo(LUNAR_BOB_TILE);
       return;
     }
-    if (stepId === "b5j1wa" && stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) {
+    if (stepId === ACTION_QUEST_COMPLETE && stage(p) === S.GALVEK && p.getAttribute(ATTR_GALVEK_DEFEATED)) {
       if (!has(p, I.LOCATOR_ORB) && p.getInventory().getFreeSlots() < 1) {
         p.sendMessage("You need one free inventory space to receive the locator orb.");
         return;
@@ -1219,7 +1284,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function talkTorfinnForKey({ player: p, npcId }) {
     if (stage(p) === S.FLEET) {
-      talk(p, npcId, "the-assault-talking-to-torfinn");
+      talk(p, npcId, "the-assault-talking-to-torfinn", retrieval.answerItems);
       return;
     }
     if (stage(p) === S.GALVEK) {
@@ -1743,6 +1808,7 @@ module.exports = function registerDragonSlayerII(api) {
       player.sendMessage(`Galvek draws on the power of ${names[phase]}. Change your protection and watch for the special attack.`);
     }
     area.galvekTick = (area.galvekTick || 0) + 1;
+    advanceGalvekTsunami(area, player);
     const pending = area.galvekHazard;
     if (pending && area.galvekTick >= pending.impactAt) {
       area.galvekHazard = null;
@@ -1750,22 +1816,10 @@ module.exports = function registerDragonSlayerII(api) {
       const dx = Math.abs(here.getX() - pending.x);
       const dy = Math.abs(here.getY() - pending.y);
       if (pending.kind === "fireball") {
-        if (Math.max(dx, dy) <= 1) {
-          player.sendMessage("Galvek's fireball explodes beneath you!");
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(Math.max(1, player.getHitpoints()), HitMask.RED)]);
-        } else player.sendMessage("Galvek's fireball crashes into the deck where you stood.");
+        const damage = galvekFireballDamage(player.getHitpoints(), Math.max(dx, dy));
+        if (damage > 0) player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
       } else if (pending.kind === "hurricane") {
-        if (Math.max(dx, dy) <= 1) {
-          player.sendMessage("The hurricane catches you and drains your energy.");
-          player.setRunEnergy(Math.max(0, player.getRunEnergy() - 35));
-          player.getSkillManager().decreaseCurrentLevel(Skill.RANGED, 5, 0);
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(20, HitMask.RED)]);
-        } else player.sendMessage("You avoid the worst of Galvek's hurricane.");
-      } else if (pending.kind === "tsunami") {
-        if (here.getY() === pending.y && here.getX() !== pending.gapX) {
-          player.sendMessage("The tsunami sweeps you off your feet!");
-          player.getCombat().getHitQueue().addPendingDamage([new HitDamage(109, HitMask.RED)]);
-        } else player.sendMessage("You find the gap and the wave passes over the deck.");
+        if (Math.max(dx, dy) <= 1) galvekHurricaneDrain(player);
       } else if (pending.kind === "earth") {
         if (Math.max(dx, dy) <= 1) {
           player.sendMessage("Galvek's earth attack entombs you in stone.");
@@ -1777,7 +1831,9 @@ module.exports = function registerDragonSlayerII(api) {
     const here = player.getLocation();
     const x = here.getX(); const y = here.getY();
     const count = area.galvekSpecialCount || 0;
-    const kind = count % 2 === 0 ? "fireball" : ["fireball", "hurricane", "tsunami", "earth"][phase];
+    let kind = count % 2 === 0 ? "fireball" : ["fireball", "hurricane", "tsunami", "earth"][phase];
+    // One wall at a time: while a tsunami still crosses the deck, the fireball comes instead.
+    if (kind === "tsunami" && area.galvekWave) kind = "fireball";
     area.galvekSpecialCount = count + 1;
     area.galvekNextSpecial = area.galvekTick + 9;
     if (count > 0 && count % 4 === 0) {
@@ -1785,18 +1841,119 @@ module.exports = function registerDragonSlayerII(api) {
       player.sendMessage("Galvek's purple dragonfire extinguishes your prayers!");
     }
     if (kind === "fireball") {
-      player.sendMessage("Galvek launches a fireball into the air. Move at least two tiles away!");
-      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + 3 };
+      launchGalvekProjectile(area, boss, x, y, GALVEK_BOMB_PROJECTILE);
+      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + GALVEK_LOB_TICKS };
     } else if (kind === "hurricane") {
-      player.sendMessage("Galvek summons a hurricane. Move away before it reaches you!");
-      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + 3 };
+      launchGalvekProjectile(area, boss, x, y, GALVEK_WIND_PROJECTILE);
+      area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + GALVEK_LOB_TICKS };
     } else if (kind === "tsunami") {
-      const gapX = x + 2;
-      player.sendMessage(`A tsunami sweeps across the ship. The one-tile gap is at ${gapX}, ${y}; get into it!`);
-      area.galvekHazard = { kind, x, y, gapX, impactAt: area.galvekTick + 3 };
+      launchGalvekAnimation(boss);
+      startGalvekTsunami(area, player, boss);
     } else {
       player.sendMessage("Galvek hurls a rock at you. Move aside before it entombs you!");
       area.galvekHazard = { kind, x, y, impactAt: area.galvekTick + 3 };
+    }
+  }
+  /** Wiki "Galvek": the bomb kills on its tile, and "standing next to it will deal 50% as much damage". */
+  function galvekFireballDamage(hitpoints, distance) {
+    const lethal = Math.max(1, hitpoints);
+    if (distance <= 0) return lethal;
+    if (distance === 1) return Math.floor(lethal / 2);
+    return 0;
+  }
+  /** Wiki "Galvek": the gusts "drain the player's stats by 2 and run energy by 40%"; no damage. */
+  function galvekHurricaneDrain(player) {
+    player.setRunEnergy(Math.max(0, player.getRunEnergy() - GALVEK_HURRICANE.runEnergy));
+    const skills = player.getSkillManager();
+    for (const skill of Skill.values()) {
+      if (skill === Skill.HITPOINTS) continue;
+      skills.decreaseCurrentLevel(skill, GALVEK_HURRICANE.stats, 0);
+    }
+  }
+  /** His launch: the grounded forms (fire, earth) list 7910, the flying ones (air, water) 7911. */
+  function launchGalvekAnimation(boss) {
+    const form = boss.getNpcTransformationId?.();
+    const flying = form === N.GALVEK_4 || form === N.GALVEK_3;
+    boss.performAnimation?.(new Animation(flying ? GALVEK_FLIGHT_LAUNCH : GALVEK_GROUNDED_LAUNCH));
+  }
+  function launchGalvekProjectile(area, boss, x, y, projectileId) {
+    launchGalvekAnimation(boss);
+    const flight = GALVEK_LOB_FLIGHT;
+    new Projectile(Projectile.centreOf(boss), new Location(x, y, boss.getLocation().getZ()), null, projectileId,
+      flight.delay, flight.duration, flight.startHeight, flight.endHeight, area)
+      .withAngle(flight.angle).withProgress(flight.progress).sendProjectile();
+  }
+  /**
+   * The tsunami (8099): a wall across the deck with one tile missing, from north to south or south to
+   * north (Wiki), moving a tile a tick with the tidal spawn/despawn animations, as A Kingdom Divided's
+   * waves do that reuse them (recording 243/923997).
+   */
+  function startGalvekTsunami(area, player, boss) {
+    const south = Math.random() < 0.5;
+    const t = GALVEK_TSUNAMI;
+    const z = boss.getLocation().getZ();
+    const y = south ? t.northY : t.southY;
+    const step = south ? -1 : 1;
+    const gapX = t.minX + Math.floor(Math.random() * (t.maxX - t.minX + 1));
+    const npcs = [];
+    for (let x = t.minX; x <= t.maxX; x++) {
+      if (x === gapX) continue;
+      const npc = NPC.create(N.COL_00FFFF_TSUNAMI_COL, new Location(x, y, z));
+      npc.setOwner?.(player); npc.setOwnerOnly?.(true); npc.__skipDefaultRespawn = true;
+      npc.setScriptedMovement?.(true);
+      npc.setPositionToFace?.(new Location(x, y + step, z));
+      npc.performAnimation?.(new Animation(t.spawnSeq));
+      area.add(npc); World.getAddNPCQueue().push(npc);
+      npcs.push(npc);
+    }
+    const at = player.getLocation();
+    // No hit on the spawn tick: the recorded waves only appear then, and move from the next tick.
+    area.galvekWave = { y, step, z, gapX, npcs, hit: false, endY: south ? t.southY : t.northY, playerY: at.getY(), done: false };
+  }
+  function advanceGalvekTsunami(area, player) {
+    const wave = area.galvekWave;
+    if (!wave) return;
+    if (wave.done) { clearGalvekTsunami(area); return; }
+    const from = wave.y;
+    if (from === wave.endY) {
+      // At the far side: the despawn animation, then gone the tick after.
+      for (const npc of wave.npcs) npc.performAnimation?.(new Animation(GALVEK_TSUNAMI.despawnSeq));
+      wave.done = true;
+      return;
+    }
+    wave.y = from + wave.step;
+    for (const npc of wave.npcs) npc.moveTo(new Location(npc.getLocation().getX(), wave.y, wave.z));
+    checkGalvekTsunami(wave, player, from);
+  }
+  /**
+   * Hit once, away from the gap, when the wall and the player meet or pass each other this tick: on its
+   * row before or after the move, or on the other side of it than before (walking or running through).
+   */
+  function checkGalvekTsunami(wave, player, from) {
+    const here = player.getLocation();
+    const py = here.getY(), px = here.getX();
+    const before = Math.sign(wave.playerY - from), after = Math.sign(py - wave.y);
+    // On the wall's old row last tick the player was judged then (as on its row), so that counts only on
+    // the first move, the spawn tick having no check: otherwise stepping off the gap behind it would hit.
+    const crossed = after === 0 || (before !== 0 && before !== after) || (before === 0 && !wave.moved);
+    wave.moved = true;
+    wave.playerY = py;
+    if (wave.hit || !crossed || here.getZ() !== wave.z || px === wave.gapX) return;
+    if (px < GALVEK_TSUNAMI.minX || px > GALVEK_TSUNAMI.maxX) return;
+    wave.hit = true;
+    const t = GALVEK_TSUNAMI;
+    const damage = t.minDamage + Math.floor(Math.random() * (t.maxDamage - t.minDamage + 1));
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+  }
+  function clearGalvekTsunami(area) {
+    const wave = area.galvekWave;
+    area.galvekWave = null;
+    if (!wave) return;
+    const addQueue = World.getAddNPCQueue(), removeQueue = World.getRemoveNPCQueue();
+    for (const npc of wave.npcs) {
+      for (let i = addQueue.indexOf(npc); i >= 0; i = addQueue.indexOf(npc)) addQueue.splice(i, 1);
+      if (npc.isRegistered?.() && !removeQueue.includes(npc)) removeQueue.push(npc);
+      area.remove?.(npc);
     }
   }
   function spawnKaramjaGuardians(area, player) {
@@ -2590,6 +2747,13 @@ module.exports = function registerDragonSlayerII(api) {
     p.setAttribute(ATTR_REMATCH, true);
     spawnGalvek(p);
   }
+  /** The fight whose deaths an item retrieval service covers (Retrieval.DragonSlayerII.js); the rematch loses nothing. */
+  function retrievedFight(p) {
+    const area = p.getAttribute(ATTR_AREA);
+    if (!(area instanceof QuestArea) || p.getPrivateArea?.() !== area || inRematch(p)) return null;
+    const s = stage(p);
+    return s === S.DREAM ? "robert" : s === S.FLEET || s === S.GALVEK ? "assault" : null;
+  }
   function onPlayerDeath(event) {
     const { player: p } = event;
     if (inRematch(p)) {
@@ -2729,7 +2893,7 @@ module.exports = function registerDragonSlayerII(api) {
   defineArea();
   api.registerArea(new DragonForgeHeadArea());
   quest = registerQuest(api, {
-    key: "dragon_slayer_ii", name: "Dragon Slayer II", varpId: 1685, varbitId: 6104,
+    key: QUEST_KEY, name: "Dragon Slayer II", varpId: 1685, varbitId: 6104,
     varbitValue: (value, player) => {
       const crandorProgress = Number(player?.getAttribute?.(ATTR_CRANDOR_BLOCKAGE_PROGRESS));
       if ((value === S.TUNNEL || value === S.MURAL) && [15, 16, 17, 22, 25, 30].includes(crandorProgress)) {
@@ -2761,22 +2925,22 @@ module.exports = function registerDragonSlayerII(api) {
   });
   api.persistAttribute(ATTR_LEADERS); api.persistAttribute(ATTR_PARTS);
   api.persistAttribute(ATTR_ASSAULT_INDEX); api.persistAttribute(ATTR_ASSAULT_CHECKPOINT);
-  api.persistAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE); api.persistAttribute(ATTR_ASSAULT_DEFENDED);
+  api.persistAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, undefined, { boundToPlace: true }); api.persistAttribute(ATTR_ASSAULT_DEFENDED);
   api.persistAttribute(ATTR_MORYTANIA); api.persistAttribute(ATTR_ORB_TARGET);
   api.persistAttribute(ATTR_MURAL_READ); api.persistAttribute(ATTR_NOTES_READ); api.persistAttribute(ATTR_KARAMJA_JOURNAL);
   api.persistAttribute(ATTR_CRANDOR_BLOCKAGE_PROGRESS);
   api.persistAttribute(ATTR_MURAL_GUARDIAN_DEFEATED);
-  api.persistAttribute(ATTR_KARAMJA_INSTANCE_ACTIVE);
+  api.persistAttribute(ATTR_KARAMJA_INSTANCE_ACTIVE, undefined, { boundToPlace: true });
   api.persistAttribute(ATTR_FORGE_HEADS);
   api.persistAttribute(ATTR_UNGAEL_TRIP); api.persistAttribute(ATTR_VORKATH_DEFEATED);
-  api.persistAttribute(ATTR_LAB_TIMER); api.persistAttribute(ATTR_UNGAEL_LAB_ACTIVE);
-  api.persistAttribute(ATTR_CRYPT_ACTIVE); api.persistAttribute(ATTR_CRYPT_READY);
+  api.persistAttribute(ATTR_LAB_TIMER); api.persistAttribute(ATTR_UNGAEL_LAB_ACTIVE, undefined, { boundToPlace: true });
+  api.persistAttribute(ATTR_CRYPT_ACTIVE, undefined, { boundToPlace: true }); api.persistAttribute(ATTR_CRYPT_READY);
   api.persistAttribute(ATTR_CRYPT_ORDER); api.persistAttribute(ATTR_CRYPT_PLACED);
   api.persistAttribute(ATTR_CRYPT_INSPECTED); api.persistAttribute(ATTR_CRYPT_KEY_COLLECTED);
   api.persistAttribute(ATTR_ROWBOAT_BUILT); api.persistAttribute(ATTR_LITHKREN_ARRIVED); api.persistAttribute(ATTR_AIVAS_DIARY);
   api.persistAttribute(ATTR_LITHKREN_DALLAS_TALKED);
   api.persistAttribute(ATTR_LITHKREN_NATIVE_STAGE);
-  api.persistAttribute(ATTR_VAULT_SCENE_ACTIVE); api.persistAttribute(ATTR_VAULT_SCENE_COMPLETE);
+  api.persistAttribute(ATTR_VAULT_SCENE_ACTIVE, undefined, { boundToPlace: true }); api.persistAttribute(ATTR_VAULT_SCENE_COMPLETE);
   api.persistAttribute(ATTR_AIVAS_DIARY_FOUND);
   api.persistAttribute(ATTR_DREAM_PROGRESS);
   api.onCustomEvent("catspeak:can-understand", answerCatspeak);
@@ -2793,7 +2957,8 @@ module.exports = function registerDragonSlayerII(api) {
   api.onNpcDialogueCondition(answerMapDialogueCondition);
   api.onNpcDialogueCondition(answerDreamDialogueCondition);
   api.onCustomEvent("npc-dialogue:line", handleDreamDialogueLine);
-  api.onNpcDialogueCondition(answerAlecStartRequirements);
+  api.onNpcDialogueCondition(answerAlecCondition);
+  api.onCustomEvent("npc-dialogue:choice", acceptQuest);
   onNpcInteractions(["Veos"], { "Port Piscarilius": travelWithVeos, "Land's End": travelWithVeos });
   onNpcInteractions(["Jardric"], { "Talk-to": talkJardric });
   // The cache names Bob's roaming cat NPC "Bob"; the explicit alias is kept
@@ -2880,6 +3045,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onPlayerLogout);
+  const retrieval = require("./Retrieval.DragonSlayerII")(api, { fight: retrievedFight });
   api.onPlayerDeath(onPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);
   api.onCustomEvent("player:death-bones", noRematchBones);
@@ -2906,6 +3072,7 @@ module.exports = function registerDragonSlayerII(api) {
   };
   module.exports._test.spawnAssaultDragon = spawnAssaultDragon;
   module.exports._test.spawnGalvek = spawnGalvek;
+  module.exports._test.galvek = { processGalvek, tsunami: GALVEK_TSUNAMI, bombProjectile: GALVEK_BOMB_PROJECTILE, windProjectile: GALVEK_WIND_PROJECTILE };
   Object.assign(module.exports._test, { reminisce, onPlayerDeath, handleNpcDeath, keepRematchItems });
   module.exports._test.assaultDragons = ASSAULT_DRAGONS.map((dragon) => ({ ...dragon }));
 };

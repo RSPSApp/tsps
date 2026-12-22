@@ -120,7 +120,12 @@ export class RuneLite {
         injector.provide(MenuManager, this.menuManager);
         injector.provide(WorldMapPointManager, this.worldMapPointManager);
         this.eventBus.subscribe(GameStateChanged, (event) => this.chatboxPanelManager.onGameStateChanged(event));
-        setManagedMenus((entries, context) => this.menuManager.apply(entries, context));
+        setManagedMenus((entries, context) => {
+            const menu = this.menuManager.apply(entries, context);
+            return this.client.loginState.hideWorldList && context.surface === "widget"
+                ? menu.filter(entry => entry.option.replace(/<[^>]*>/g, "").trim() !== "World Switcher")
+                : menu;
+        });
 
         this.client.stateMachine.subscribe((transition) => {
             this.eventBus.post(new GameStateChanged(toRuneLiteGameState(transition.to)));

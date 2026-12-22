@@ -9,6 +9,7 @@ const Shared = require("./Shared.Gauntlet");
 const GauntletMap = require("./Map.Gauntlet");
 const Run = require("./RunState.Gauntlet");
 const Monsters = require("./Monsters.Gauntlet");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 
 // Instances sit at tile 8192+ (TemplatedInstanceArea); a player saved there was in a run.
 
@@ -148,10 +149,15 @@ function keepNothingOnDeath(event) {
   if (runIn(event.player)) event.shouldDrop = false;
 }
 
+/**
+ * Wiki (The Gauntlet): "a dangerous minigame, so [...] ultimate ironmen will lose items in instanced banks should they
+ * die", its link to Item Retrieval Service, whose rule has every account lose them. Leaving or logging out isn't a death.
+ */
 function dieInRun(event) {
   const run = runIn(event.player);
   if (!run) return;
   event.handled = true;
+  if (run.stage !== "ended") Shared.api().emitCustomEvent(UNSAFE_DEATH_EVENT, { player: event.player });
   run.end("death");
 }
 
@@ -177,13 +183,33 @@ function hitHunllef(event) {
   event.npc?.__gauntletHunllef?.onHit(event.hit);
 }
 
-/** Killing the Hunllef completes the run. */
+/**
+ * The Hunllef's death animation comes with the killing hit, on its own tick, and does not wait for it to stand
+ * still as another NPC's would: live (rsprox 3285 tick 2348, Corrupted 3413) shows the hit, the death
+ * animation and its sound (4167) together. The Echo's is the same (docs/echo-corrupted-hunllef.md).
+ */
+function hunllefDying(event) {
+  if (event.npc?.__gauntletHunllef) event.animateNow = true;
+}
+
+/** How long the Hunllef's death form stays, and how long after it appears the run's times are told. */
+const DEATH_FORM_TICKS = 3;
+const TIMES_AFTER_DEATH_FORM = 1;
+
+/**
+ * Killing the Hunllef completes the run. Live (rsprox 3285 ticks 2348-2355 and 3413-3420): its
+ * death animation, 3 ticks later its death form (here as its death delay ends: npc-combat-defs),
+ * the times a tick after that, the Hunllef gone 3 ticks after the form, and the lobby the tick
+ * after (RunState.end).
+ */
 function hunllefDied(event) {
   const fight = event.npc?.__gauntletHunllef;
   if (!fight || fight.run.stage !== "boss") return;
   if (fight.run.echo) return require("./Echo.Gauntlet").died(event, fight);
   fight.stop();
-  Shared.later(fight.run, 2, () => fight.run.end("completed"));
+  fight.deathForm();
+  event.remains = { ticks: DEATH_FORM_TICKS };
+  Shared.later(fight.run, TIMES_AFTER_DEATH_FORM, () => fight.run.end("completed"));
 }
 
 /** The start room is safe: nothing attacks into it (Near-Reality keeps monsters out too). */
@@ -203,14 +229,18 @@ function blockTeleports(event) {
 /**
  * A player saved inside a maze (the server stopped mid-run) comes back to the lobby, empty-handed.
  * Only the run's own saved attribute counts: every copied instance (the Gauntlet's, the Mad
- * Angel's cathedral, ...) lives in the same tile range, so a position there says nothing.
+ * Angel's cathedral, ...) lives in the same tile range, so a position there says nothing. A player
+ * who has left that range and the lobby since stays where they are; the run's kit goes either way.
  */
 function recoverOnLogin({ player }) {
   Run.sendCompletionVarp(player);
-  if (require("./Equipment.Gauntlet").recover(player)) return;
+  const { recover } = require("./Equipment.Gauntlet");
+  const inside = Shared.whereRunsAre(player.getLocation());
+  if (recover(player, { login: true, move: inside })) return;
   if (!player.getAttribute(Run.ATTR_RUN) || Run.runOf(player)) return;
   player.setAttribute(Run.ATTR_RUN, null);
-  Shared.clearItems(player);
+  Shared.takeKit(player);
+  if (!inside) return;
   player.moveTo(Shared.loc(Shared.LOBBY));
   player.sendMessage("Your Gauntlet run is no longer available. You have been returned to the lobby.");
 }
@@ -241,6 +271,7 @@ module.exports = function registerGauntletRun(api) {
   api.onCanAttack(safeStartRoom);
   api.onCanAttack(scriptedDontAttack);
   api.onNpcHitModify(hitHunllef);
+  api.onNpcBeforeDeath(hunllefDying);
   api.onNpcDeath(hunllefDied);
   api.onPlayerLogin(recoverOnLogin);
   api.onPlayerLogout(logout);

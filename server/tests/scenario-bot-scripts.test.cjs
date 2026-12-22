@@ -17,7 +17,7 @@ test("gather: chops trees with a worn axe and drops the logs when the inventory 
     inventory: Array.from({ length: 27 }, () => "Logs"),
   });
   const run = await s.runScript("gather", { target: "Tree", whenFull: "drop", keep: ["axe"] }, {
-    until: (sdk) => sdk.read.getSkill("woodcutting").experience >= 50 && sdk.read.countInventoryItems(/^logs$/i) < 27,
+    until: (sdk) => sdk.client.read.getSkill("woodcutting").experience >= 50 && sdk.client.read.countInventoryItems(/^logs$/i) < 27,
     maxTicks: 600,
   });
   assert.equal(run.reached, true, run.why);
@@ -27,13 +27,13 @@ test("walk_to: arrives at the tile it was given", async (t) => {
   const s = await scenario(t, { at: VARROCK_WEST_TREES });
   const run = await s.runScript("walk_to", { tile: `${VARROCK_WEST_BANK.x} ${VARROCK_WEST_BANK.y} 0`, tolerance: 2 }, { maxTicks: 200 });
   assert.equal(run.reached, true, run.why);
-  const p = s.sdk.read.getPlayer();
+  const p = s.sdk.client.read.getPlayer();
   assert.ok(Math.max(Math.abs(p.x - VARROCK_WEST_BANK.x), Math.abs(p.y - VARROCK_WEST_BANK.y)) <= 2, `ended at ${p.x},${p.y}`);
 });
 
 test("SDK code as a scenario: a sandboxed run reads the world", async (t) => {
   const s = await scenario(t, { at: VARROCK_WEST_TREES });
-  const run = await s.run("const tree = await sdk.read.findNearbyLoc(/^tree$/i); await sdk.actions.waitForTicks(3); return tree && tree.name;", { maxTicks: 20 });
+  const run = await s.run("const tree = await sdk.client.read.findNearbyLoc(/^tree$/i); await sdk.client.actions.waitForTicks(3); return tree && tree.name;", { maxTicks: 20 });
   assert.equal(run.reached, true, run.why);
   assert.equal(run.result, "Tree");
 });

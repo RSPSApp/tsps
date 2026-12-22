@@ -133,7 +133,12 @@ import { PendingInterfaceUpdates } from "../widgets/custom/PendingInterfaceUpdat
         pendingInterfaceUpdates: new PendingInterfaceUpdates(), holdForUnloadedGroup,
         customInterfaces: { handleSetText: () => false },
     };
-    const handleText = new Function('markWidgetInteractionDirty', compile('return ' + textHandler)).call(client, markWidgetInteractionDirty);
+    const invalidateWidgetContent = (manager: any, w: any, source?: string) => {
+        if (typeof manager?.invalidateWidgetContent === 'function') manager.invalidateWidgetContent(w, source);
+        else manager?.invalidateWidgetRender(w, source);
+    };
+    const handleText = new Function('markWidgetInteractionDirty', 'invalidateWidgetContent', compile('return ' + textHandler))
+        .call(client, markWidgetInteractionDirty, invalidateWidgetContent);
     wm.onGroupLoaded = (group: number) => client.heldWidgetProperties.take(group).forEach(handleText);
     wm.resize(958, 973);
     wm.setRootInterface(161);

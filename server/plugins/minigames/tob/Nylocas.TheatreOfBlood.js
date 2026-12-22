@@ -182,10 +182,10 @@ class NylocasRoom extends Raid.Room {
     for (const [key, def] of Object.entries(SUPPORTS)) {
       const npc = this.spawn(this.ids.support, { x: def.x, y: def.y, z: 0 }, { scale: false, scripted: true });
       if (!npc) continue;
-      npc.setMaxHitpoints(this.supportMax);
-      npc.setHitpoints(this.supportMax);
+      this.raid.toughen(npc, this.supportMax);
       this.supports.set(key, npc);
     }
+    this.supportMax = Math.floor(this.supportMax * this.raid.difficulty.hitpoints);
   }
 
   /** A support with no hitpoints left collapses here, not through the usual death. */
@@ -213,8 +213,7 @@ class NylocasRoom extends Raid.Room {
     const hitpoints = typeof value === "object"
       ? value[Math.max(1, Math.min(5, this.raid.size))]
       : Math.max(1, Math.floor(value * Shared.MODES[this.raid.mode].hitpoints(this.raid.size)));
-    npc.setMaxHitpoints?.(hitpoints);
-    npc.setHitpoints(hitpoints);
+    this.raid.toughen(npc, hitpoints);
   }
 
   tick() {

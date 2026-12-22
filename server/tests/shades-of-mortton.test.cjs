@@ -210,9 +210,12 @@ test('a funeral pyre: logs, then remains, then Light; the fire, the experience, 
   ticks(3);
   // Wiki "Cremating shade remains": Loar remains on magic pyre logs give 35 Prayer experience (not the flat 25).
   assert.deepEqual(p.xp, [['Prayer', 35], ['Firemaking', 404.5]]);
+  const burning = () => hooks.events.emitted.filter(([name]) => name === 'shades-of-mortton:burning').map(([, event]) => event.wood);
+  assert.deepEqual(burning(), ['magic'], "the Morytania Diary's cremation comes with the fire (rsprox 227/1846)");
   ticks(2 + 4 + 1);
+  assert.deepEqual(burning(), ['magic'], 'once');
   const names = hooks.events.emitted.map(([name]) => name).filter((name) => name.startsWith('shades-of-mortton:'));
-  assert.deepEqual(names, ['shades-of-mortton:pyre-logs', 'shades-of-mortton:cremated'], 'the quest hears of both');
+  assert.deepEqual(names, ['shades-of-mortton:pyre-logs', 'shades-of-mortton:burning', 'shades-of-mortton:cremated'], 'the quest hears of both ends');
   const reward = hooks.events.emitted.find(([name]) => name === 'shades-of-mortton:cremated')[1].reward;
   assert.ok(reward.id === 995 || Common.keyOf(reward.id)?.metal === 'bronze', 'Loar remains give coins or a bronze key');
 });
@@ -871,7 +874,7 @@ test('scroll gate chooses the first book, then the corresponding runescroll afte
   }
 });
 
-test('clue capacity excludes the hard clue weight and resolves accepted rewards into boxes', () => {
+test('clue capacity excludes the hard clue weight, and a rolled clue carries its tier', () => {
   const emit=Common.api.emitCustomEvent;
   try {
     Common.api.emitCustomEvent=(name,q)=>{
@@ -881,11 +884,10 @@ test('clue capacity excludes the hard clue weight and resolves accepted rewards 
     assert.notEqual(silverRoll(fakePlayer(),[0.99,0.99,84/150,0]).id,2722);
     Common.api.emitCustomEvent=(name,q)=>{
       if(name==='treasure-trails:can-receive')q.allowed=true;
-      if(name==='treasure-trails:clue-item')q.itemId=core.ItemIdentifiers.SCROLL_BOX_HARD_;
     };
     const rows=Rewards.mainRows('bloodred',false,true),i=rows.findIndex(r=>r.id===2722);
     const before=rows.slice(0,i).reduce((s,r)=>s+r.weight,0);
-    assert.equal(silverRoll(fakePlayer(),[0.99,0.99,(before+1)/152,0]).id,core.ItemIdentifiers.SCROLL_BOX_HARD_);
+    assert.deepEqual(silverRoll(fakePlayer(),[0.99,0.99,(before+1)/152,0]),{id:2722,amount:1,tier:'hard'});
     assert.ok(!Rewards.mainRows('bloodred',false,false).some(r=>r.id===2722));
   } finally {Common.api.emitCustomEvent=emit;}
 });

@@ -1,0 +1,46 @@
+# PvP bots: the behaviour to keep
+
+What a PvP bot (`pvp_fighter`, and the minigame scripts that fight with it) does, written from
+the outside: what a player standing next to it would see. A rewrite of the PvP bots is held to this
+list. Each point says how it is checked; `tests/pvp-behaviour.test.cjs` plays real fights on the
+whole server (`tests/helpers/pvp-behaviour.cjs`) and records only what anyone in the game could
+see, so the tests do not depend on how the script is built.
+
+The script knows only what a client knows: the client scene (players and NPCs in view, their
+health bars, overhead prayers and worn weapons), hitsplats, chat, its own inventory, equipment,
+skills, prayers and special bar, and what it remembers in `ctx.state`. Facts no client has (which
+players are the plan's bots, a minigame's instance) come from the plan as parameters.
+
+## Tuning: profiles and kits
+
+- **Profiles** (`novice`, `standard`, `veteran`, `elite`) are skill: how fast it reacts
+  (`targetReviewMs`, `prayerReviewMs`, `targetStyleReactionTicks`), when it eats (`eatAtHpRatio`),
+  how often it tick-eats, specs, switches, freezes and steps, how far it chases
+  (`chaseDistanceTiles`), and a `confidenceTier` (1-4) that gates what it tries at all.
+- **Kits** are the account it logs in with (levels, gear, inventory, spellbook). The plan picks
+  and gives the kit (a row's `setup`); the script reads what it carries. Its style follows from
+  the kit: hybrid with an autocast spell, ranged with ammo or a thrown weapon, otherwise melee.
+
+## The points
+
+| # | Behaviour | What must hold | Checked by |
+| --- | --- | --- | --- |
+| 1 | **Engaging** | In the Wilderness, a bot attacks a player in reach (in level range, same floor, not fighting someone else in single combat), and fights back whoever attacks it. With no one in reach it wanders its hotspot. | `engages`, `fights back` |
+| 2 | **Prayer switching** | From `standard` up it turns on the protection prayer for the style it sees its opponent fight with (the worn weapon), after a reaction delay its profile sets, never a wrong overhead, and an offensive prayer for its own style. Protect Item at random per opponent; Smite against valuable gear at some profiles. Prayer restored with a potion when low. | `prayers` |
+| 3 | **Eating** | Eats when hit below its profile's threshold (food goes down, hitpoints up), never near full health; combo-eats at higher tiers. | `eats` |
+| 4 | **Tick-eating** | Veteran and elite eat on the tick a hit as large as the biggest they have taken would kill them. | unit test on the eat decision (fake `sdk`) |
+| 5 | **Special attacks** | Spends the special bar on its opponent: with its weapon's special, or by switching to a spec weapon it carries, more often as a finisher; switches back to its main weapon afterwards. | `specials` |
+| 6 | **Freezing and kiting** | A bot with a freeze spell (ancient ice spells, or Bind/Snare/Entangle from `standard` up on the normal book) freezes a melee opponent; ranged and magic bots step out of a frozen melee opponent's reach between hits. | `freezes` |
+| 7 | **Retreat and teleport** | Out of food and hurt, it stops fighting and gets away: a teleport spell below Wilderness level 20 (at the plan's `retreatChance`) or running south out of reach; once safe it stops. | `retreats` |
+| 8 | **Vengeance** | On the lunar book with the runes and levels, it casts Vengeance in a fight (or as the opponent closes in). | `vengeance` |
+| 9 | **Loadout** | The kit is the plan's: given at login (a row's `setup`), given back after a death (`onDeath: ["regear"]`) and after a kill (`onKill: ["restore"]`). The script never changes its account. | `after a kill the plan restores the bot`; `tests/plan-on-death.test.cjs`, `tests/plan-on-kill.test.cjs` |
+| 10 | **Chatter** | It talks in a fight as a player types (`sdk.client.write.say`): a greeting, taunts on a cooldown, a line when its opponent prays or safes, one after a kill or its own death. Never a command. | `chatter` |
+| 11 | **Bounty Hunter targets** | Through the Ferox portal into the fort, coins into the Coffer, through a gate; hunts the target its overlay names (else the nearest free player), fights it, and may leave through a gate when low on food. | `tests/minigame-bot-scripts.test.cjs`, live over the agent MCP |
+| 12 | **Castle Wars roles** | Joins its team's portal, leaves the spawn room by what it can see, and plays its role (doorman, guard, flag, attacker), fighting the other team's players. | `tests/minigame-bot-scripts.test.cjs`, live over the agent MCP |
+
+## What the plan does, not the script
+
+Who logs in, where (the hotspot), with which kit and profile, how many, and when they come and go;
+re-gearing and restocking after a death or a kill; which players are its fellow bots (handed in as
+the briefing's `bots`), and which fights between bots happen at all. See
+[bot-deployment.md](bot-deployment.md).

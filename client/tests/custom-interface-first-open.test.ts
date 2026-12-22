@@ -94,6 +94,7 @@ const wm = new WidgetManager({ getIndex: () => undefined } as any);
 const varcs = new Map<number, number>();
 const varbits = new Map<number, number>();
 const client: any = Object.assign(Object.create(Methods.prototype), {
+    loginState: { hideWorldList: false },
     widgetManager: wm, pendingInterfaceUpdates: new PendingInterfaceUpdates(),
     heldWidgetProperties: new HeldWidgetProperties(), pendingInterfaceOpens: new Map(),
     serverSubInterfaces: new Map(), gameframePaneRedirects: new Map(),
@@ -121,9 +122,13 @@ const fetchInterfaceDefinition = (groupId: number) => {
     assert.equal(groupId, expectedFetch);
     return new Promise((resolve) => { deliver = resolve; });
 };
+const invalidateWidgetContent = (manager: any, w: any, source?: string) => {
+    if (typeof manager?.invalidateWidgetContent === "function") manager.invalidateWidgetContent(w, source);
+    else manager?.invalidateWidgetRender(w, source);
+};
 const handle = new Function("fetchInterfaceDefinition", "setCustomInterface", "markWidgetsLoaded", "markWidgetInteractionDirty",
-    "VARBIT_POPOUT_OPEN", "VARBIT_POPOUT_PANEL_DESKTOP_DISABLED", compile(`return ${handlerSource}`)).call(client,
-    fetchInterfaceDefinition, setCustomInterface, () => {}, markWidgetInteractionDirty, 13090, 13982);
+    "invalidateWidgetContent", "VARBIT_POPOUT_OPEN", "VARBIT_POPOUT_PANEL_DESKTOP_DISABLED", compile(`return ${handlerSource}`)).call(client,
+    fetchInterfaceDefinition, setCustomInterface, () => {}, markWidgetInteractionDirty, invalidateWidgetContent, 13090, 13982);
 client.handleWidgetPayload = handle;
 // As OsrsClient wires them up.
 wm.onInterfaceClose = (groupId: number) => client.customInterfaces.onInterfaceClosed(groupId);

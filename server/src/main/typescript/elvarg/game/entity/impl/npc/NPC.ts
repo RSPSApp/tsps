@@ -201,10 +201,12 @@ export class NPC extends Mobile {
     private heldByDialogue: Player | null = null;
     /** Hits show their damage but never lower this NPC's hitpoints (a boss whose HP is a timer). */
     private hitpointsLocked: boolean = false;
+    /** Nothing hurts this NPC: what is rolled now is a 0 (a Jewelled Crab, Vasa Nistirio at a crystal). */
+    private takesNoDamage: boolean = false;
     /** The headbar (healthbar config id and its width) shown over this NPC, when not the default. */
     private healthBarOverride: { id: number; width: number } | null = null;
-    /** Scales the combat XP players get for damaging this NPC (OSRS gives some bosses less). */
-    private combatXpMultiplier: number = 1;
+    /** A plugin's own combat XP multiplier for this NPC, in place of getCombatXpMultiplier's default; null for none. */
+    private combatXpMultiplier: number | null = null;
     private readonly drainedLevels = new Map<Skill, { level: number; cycle: number }>();
     private statDrainImmune = false;
     /** Optional encounter-owned minimum combat levels; the default remains zero. */
@@ -430,6 +432,8 @@ export class NPC extends Mobile {
                     this.getFollowing() === interactingMobile
                     || this.getCombatFollowing() === interactingMobile
                     || this.getCombat().getTarget() === interactingMobile
+                    // A retreat faces the player it steps away from (rsprox 241/1001421 t7250-7262).
+                    || this.movementCoordinator.getRetreatTarget() === interactingMobile
                     || this.hasFlag("interaction:keep")
                     || heldByDialogue;
                 const targetUnregistered =
@@ -502,7 +506,7 @@ export class NPC extends Mobile {
 
     public appendDeath() {
         if (!this.isDying) {
-            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false };
+            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false, animateNow: false };
             if (PluginManager.emitNpcBeforeDeath(beforeDeath)) {
                 return;
             }
@@ -516,8 +520,10 @@ export class NPC extends Mobile {
                 player.getCombat().noteDyingOpponent(this);
                 player.getCombat().clearAttackerIf(this);
             }
-            TaskManager.submit(new NPCDeathTask(this, beforeDeath.animateAtOnce));
+            const death = new NPCDeathTask(this, beforeDeath.animateAtOnce);
+            TaskManager.submit(death);
             this.isDying = true;
+            if (beforeDeath.animateNow) death.startNow();
         }
     }
 
@@ -920,7 +926,15 @@ export class NPC extends Mobile {
         return this;
     }
 
+    /** Restrict a shared spawn while a viewer sees a personal scene actor in its place. */
+    private observerFilter?: (player: Player) => boolean;
+
+    public setObserverFilter(filter: (player: Player) => boolean): void {
+        this.observerFilter = filter;
+    }
+
     public canBeObservedBy(player: Player): boolean {
+        if (this.observerFilter && !this.observerFilter(player)) return false;
         return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
     }
 
@@ -1395,6 +1409,19 @@ export class NPC extends Mobile {
         return this.hitpointsLocked;
     }
 
+    /**
+     * For an NPC that nothing hurts, for good or for part of a fight. Its attackers' hits are 0s from the roll, so
+     * they pay no XP for damage, and direct damage (recoil, vengeance, a thrall, poison) lands as a 0. A hit rolled
+     * before it was set still lands in full (HitDamage.markCounted). setHitpointsLocked shows the damage instead.
+     */
+    public setTakesNoDamage(takesNoDamage: boolean): void {
+        this.takesNoDamage = takesNoDamage;
+    }
+
+    public isTakingNoDamage(): boolean {
+        return this.takesNoDamage;
+    }
+
     public setHealthBar(bar: { id: number; width: number } | null): void {
         this.healthBarOverride = bar;
     }
@@ -1403,12 +1430,35 @@ export class NPC extends Mobile {
         return this.healthBarOverride;
     }
 
-    public setCombatXpMultiplier(multiplier: number): void {
+    /** Replaces this NPC's default combat XP multiplier (never multiplies it); null goes back to the default. */
+    public setCombatXpMultiplier(multiplier: number | null): void {
         this.combatXpMultiplier = multiplier;
     }
 
-    public getCombatXpMultiplier(): number {
-        return this.combatXpMultiplier;
+    /**
+     * What the per-damage combat and Hitpoints XP a player gets for damaging this NPC is multiplied
+     * by (docs/combat-xp-bonus.md): a plugin's own value, else its current form's hand-set bonus
+     * (npc-combat-xp-bonuses.json), else the Wiki's formula on the stats of that form
+     * (Combat, revision 15419318, "PvM bonus experience", Mod Ash's
+     * correction of 19 April 2025). A result below 1 becomes 1: the Wiki gives 0% to the weak
+     * monsters whose result is negative, Cow (Nightmare Zone) Hard Mode (-2.5% if truncated) too.
+     * Levels and bonuses are the form's own, or its combat override's; drains do not change them.
+     * `player` resolves the form a multi-NPC shows that player (a nameless parent spawned in the world).
+     * osrsreboxed-db's scripts/monsters/combat_xp_bonuses.py picks the hand-set rows with the same
+     * formula, so a change to it needs the same change there.
+     */
+    public getCombatXpMultiplier(player?: Player): number {
+        if (this.combatXpMultiplier !== null) return this.combatXpMultiplier;
+        const definition = (player && this.getCurrentDefinition(player)) || this.getCurrentDefinition();
+        const handSet = definition?.getCombatXpBonus?.();
+        if (handSet != null) return (100 + handSet) / 100;
+        const stats = definition?.getStats();
+        if (!stats) return 1;
+        const level = (slot: number) => stats[slot] ?? 0;
+        const averageLevel = Math.floor((level(0) + level(1) + level(2) + Math.min(this.getMaxHitpoints(), 2000)) / 4);
+        const averageDefenceBonus = Math.floor((level(10) + level(11) + level(12)) / 3);
+        const steps = Math.floor((39 * averageLevel * (averageDefenceBonus + level(6) + level(5))) / 200000);
+        return steps > 0 ? 1 + steps / 40 : 1;
     }
 
     /**

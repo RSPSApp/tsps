@@ -319,7 +319,7 @@ function graveByTrapdoor(request) {
 }
 
 function attachGallery(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, false, { boundToPlace: true });
   api.onObjectInteraction("Trapdoor", { "Climb-down": climbDownTrapdoor });
   api.onObjectInteraction("Ladder", { "Climb-up": climbUpLadder });
   api.onObjectInteraction("Champion Statue", { Open: openStatue, "Climb-down": climbDownStatue });
@@ -328,4 +328,4 @@ function attachGallery(api) {
   api.onCustomEvent("gravestones:grave-location", graveByTrapdoor);
 }
 
-module.exports = { attachGallery, rescueScrolls, sessionOf, sessionOfNpc };
+module.exports = { attachGallery, climbDownTrapdoor, rescueScrolls, sessionOf, sessionOfNpc };

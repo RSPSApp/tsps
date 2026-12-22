@@ -27,6 +27,7 @@ function setup() {
     persistAttribute(key, value) { persistent.push([key, value]); },
     onServerStartup(fn) { hooks.set('startup', fn); },
     onCustomEvent(name, fn) { custom.set(name, fn); },
+    onNpcDeathAnimation(fn) { hooks.set('deathAnimation', fn); },
     onNpcDeath(fn) { hooks.set('death', fn); },
     onPlayerLogin(fn) { hooks.set('login', fn); },
     onPlayerLogout(fn) { hooks.set('logout', fn); },
@@ -44,7 +45,7 @@ function setup() {
     const attrs = new Map(), messages = [], graphics = [], animations = [], levels = new Map([[core.Skill.PRAYER, 19]]);
     let area = null, at = new core.Location(x, y, z), target = null, index = nextIndex++;
     const combat = { attack(value) { target = value; }, reset() { target = null; }, getTarget: () => target, getFireImmunityTimer: () => ({ finished: () => true, start() {}, stop() {} }) };
-    const actor = { attrs, messages, graphics, animations, levels, hp: 80, registered: true,
+    const actor = { attrs, messages, graphics, animations, levels, sounds: [], hp: 80, registered: true,
       isPlayer: () => player, isNpc: () => !player, getAsPlayer: () => actor, getAsNpc: () => actor,
       getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
       getIndex: () => index, getLocation: () => at, moveTo(value) { at = value; }, getArea: () => area, setArea(value) { area = value; }, getPrivateArea: () => area,
@@ -52,7 +53,7 @@ function setup() {
       getCombat: () => combat, getHitpoints: () => actor.hp, isRegistered: () => actor.registered,
       calculateDistance: () => actor.distance ?? 2, getDefinition: () => core.NpcDefinition.forId(actor.definitionId ?? 816),
       performAnimation(value) { animations.push(value); }, performGraphic(value) { graphics.push(value); },
-      getPacketSender: () => ({ sendAreaSound(...args) { areaSounds.push(args); } }), sendMessage(value) { messages.push(value); },
+      getPacketSender: () => ({ sendSoundEffect(...args) { actor.sounds.push(args); }, sendAreaSound(...args) { areaSounds.push(args); } }), sendMessage(value) { messages.push(value); },
       getSkillManager: () => ({ getCurrentLevel: id => levels.get(id), setCurrentLevels(id, value) { levels.set(id, value); } }),
     };
     return actor;
@@ -199,6 +200,9 @@ test('the Nightmare Zone Elvarg (hard) is registered, breathes, and melees up to
   assert.ok(h.provider().ids.includes(6118));
   npc.distance = 1; const melee = new (h.provider().ctor)(); melee.start(npc, h.player);
   assert.equal(melee.hits(npc, h.player)[0].total, 12); // the mock rolls 12; the quest dragon's cap of 8 would cut it
+  h.hooks.get('deathAnimation')({ npc });
+  assert.deepEqual(h.player.sounds, []);
+  assert.deepEqual(h.areaSounds, []);
   npc.distance = 3; const breath = new (h.provider().ctor)(); breath.start(npc, h.player);
   assert.equal(breath.type(), core.CombatType.MAGIC); assert.equal(h.projectiles.length, 6);
 });
@@ -210,4 +214,33 @@ test('canonical quest NPC definitions retain the eighty hitpoint dragon and capt
     if (id === 816) { assert.equal(definition.getSize(), 4); assert.equal(definition.isAggressive(), false); }
     assert.equal(definition.getAttackSpeed(), 4); assert.equal(definition.getDeathAnim(), 4642);
   }
+});
+
+// Normal world rev 243, ad3d17b3bc2a41959eb0c3ca0f646ab4 t20347 and t20350.
+test('quest Elvarg sends melee 408 only to her target, never on breath', () => {
+  const h = setup(), { npc } = h.emit('elvarg:enter', h.player);
+  const method = new (h.provider().ctor)();
+  npc.distance = 1;
+  h.roll(1);
+  method.start(npc, h.player);
+  assert.equal(npc.animations.at(-1).id, 80);
+  assert.deepEqual(h.player.sounds, [[408, 1, 0]]);
+  h.roll(0);
+  method.start(npc, h.player);
+  assert.equal(npc.animations.at(-1).id, 81);
+  assert.deepEqual(h.player.sounds, [[408, 1, 0]]);
+  assert.deepEqual(h.areaSounds.map(s => s[0]), [3750, 156]);
+});
+
+test('quest Elvarg death sounds originate at her final tile and ignore other encounters', () => {
+  const h = setup(), { npc } = h.emit('elvarg:enter', h.player);
+  npc.moveTo(new core.Location(2854, 9632, 0));
+  const play = h.hooks.get('deathAnimation');
+  play({ npc: h.actor(2854, 9632) });
+  assert.deepEqual(h.areaSounds, []);
+  play({ npc });
+  assert.deepEqual(h.areaSounds, [[409, 2854, 9632, 0, 1, 7, 10], [3752, 2854, 9632, 0, 1, 70, 10]]);
+  h.hooks.get('logout')({ player: h.player });
+  play({ npc });
+  assert.equal(h.areaSounds.length, 2);
 });

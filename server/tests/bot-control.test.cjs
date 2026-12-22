@@ -8,10 +8,10 @@ const { test } = require("node:test");
 require("./helpers/sdk-core.cjs"); // the build's core API, bound for the SDK as PlayerSdk does
 const Control = require("../plugins/bots/Control.Bots");
 const Host = require("../plugins/bots/Host.Bots");
-const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/ScriptRuntime.PlayerSdk");
-const Scripts = require("../plugins/player-sdk/Script.PlayerSdk");
-const Runner = require("../plugins/player-sdk/Runner.PlayerSdk");
-const Sandbox = require("../plugins/player-sdk/Sandbox.PlayerSdk");
+const { PARAMS_ATTRIBUTE } = require("../plugins/player-sdk/runtime/ScriptRuntime.PlayerSdk");
+const Scripts = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
+const Runner = require("../plugins/player-sdk/runtime/Runner.PlayerSdk");
+const Sandbox = require("../plugins/player-sdk/llm/Sandbox.PlayerSdk");
 
 function fakeBot(username, attributes = new Map()) {
   return {
@@ -163,7 +163,7 @@ test("deploys keep to the world's allowed bot activities", (t) => {
 
 test("sandboxed code: player API only, no server, blocked calls refused, limits hold", { skip: !Sandbox.isAvailable() && "isolated-vm is not installed" }, async () => {
   const createSdk = ({ execution }) => ({
-    sdk: {
+    sdk: { client: {
       read: {
         getInventory: () => [{ slot: 0, name: "Logs" }],
         findInventoryItem: (matcher) => (matcher instanceof RegExp && matcher.test("Logs") ? { slot: 0 } : null),
@@ -175,27 +175,26 @@ test("sandboxed code: player API only, no server, blocked calls refused, limits 
         async waitForTicks() { await new Promise((r) => setTimeout(r, 5)); if (execution.signal.aborted) throw execution.signal.reason; },
         async acceptTrade() { return { success: true }; },
         async chopTree(target) { return { success: true, message: target }; },
-      },
+      }, }
     },
   });
   const run = (code, extra = {}) => Runner.start({ username: `sandbox${Math.random()}`, createSdk, code, sandbox: true, ...extra }).done;
-  const good = await run('log("hi"); state.n = 1; return [await sdk.read.getInventory(), await sdk.read.findInventoryItem(/log/i), await sdk.actions.waitForCondition((s) => s.tick >= 2), (await sdk.actions.chopTree("Oak")).message, state.n];');
+  const good = await run('log("hi"); state.n = 1; return [await sdk.client.read.getInventory(), await sdk.client.read.findInventoryItem(/log/i), await sdk.client.actions.waitForCondition((s) => s.tick >= 2), (await sdk.client.actions.chopTree("Oak")).message, state.n];');
   assert.equal(good.status, "finished", good.error);
   assert.deepEqual(good.result, [[{ slot: 0, name: "Logs" }], { slot: 0 }, { tick: 2 }, "Oak", 1]);
   assert.deepEqual(good.logs, ["hi"]);
   assert.equal(good.sandboxed, true);
   assert.equal((await run("return [typeof require, typeof process, typeof fetch, typeof setTimeout].join()")).result, "undefined,undefined,undefined,undefined");
-  assert.match((await run("return await sdk.actions.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
+  assert.match((await run("return await sdk.client.actions.acceptTrade();", { sandboxBlocked: ["acceptTrade"] })).error, /not a function/);
   assert.match((await run("for (;;) {}")).error, /timed out/);
   assert.match((await run("const a = []; for (;;) a.push(new Array(1e6).fill(1));")).error, /memory/);
-  const endless = Runner.start({ username: "sandboxstop", createSdk, code: "for (;;) await sdk.actions.waitForTicks(1);", sandbox: true });
+  const endless = Runner.start({ username: "sandboxstop", createSdk, code: "for (;;) await sdk.client.actions.waitForTicks(1);", sandbox: true });
   setTimeout(() => endless.stop("cancelled", "test"), 30);
   assert.equal((await endless.done).status, "cancelled");
 });
 
 
 test("a director's bot plays its picks in turn, keeps the director as its script, and leaves through it", () => {
-  const { createInitialState } = require("../plugins/bots/bot-scripts/BotState.BotScripts");
   const entered = [];
   const child = Scripts.defineBotScript({ id: "control_test_child", name: "Child job", tick() {}, enter: ({ player }) => entered.push(player) });
   const asked = [];
@@ -214,7 +213,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   const { control } = world();
   Host.host.entries.clear();
   const player = Object.assign(fakeBot("lw1"), { requestLogout() { this.loggedOut = true; } });
-  const entry = { player, username: "lw1", script: director, state: createInitialState({ x: 1, y: 1, z: 0 }, Host.BEHAVIOR_MODE), action: null, source: "test", held: null, ready: true, playing: null };
+  const entry = { player, username: "lw1", script: director, state: { home: { x: 1, y: 1, z: 0 } }, action: null, source: "test", held: null, ready: true, playing: null };
   Host.host.entries.set("lw1", entry);
 
   Host.directNext(entry, 1_000);
@@ -222,7 +221,7 @@ test("a director's bot plays its picks in turn, keeps the director as its script
   assert.equal(entry.playing.script, "control_test_child");
   assert.equal(entry.action.id, "script_control_test_child");
   assert.equal(entry.playing.until, 61_000);
-  assert.equal(entered.length, 1, "each job gets its enter hook (pvp_fighter puts its kit on there)");
+  assert.equal(entered.length, 0, "the host has no enter hook any more: a kit is the plan's (onDeath, rollKit)");
   const described = control.describe({ username: "lw1" });
   assert.equal(described.script.id, "control_test_director");
   assert.deepEqual({ script: described.playing.script, label: described.playing.label }, { script: "control_test_child", label: "job 1" });

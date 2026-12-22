@@ -588,6 +588,55 @@ test("arriving in Lumbridge gives the OSRS starter kit unless the world sets its
   assert.equal(empty.getInventory().getValidItems().length, 0, "an empty list gives nothing");
 });
 
+const WELCOME = "Welcome to Old School RuneScape.";
+const tile = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
+
+/** Completes the tutorial after the Home Teleport landed, on a world that spawns at `spawn`. */
+function completeWithSpawn(t, spawn, username) {
+  const original = core.GameConstants.DEFAULT_LOCATION;
+  t.after(() => { core.GameConstants.DEFAULT_LOCATION = original; });
+  core.GameConstants.DEFAULT_LOCATION = new core.Location(...spawn);
+  const { player, sent } = tutorialPlayer(680, 3222, 3218);
+  player.setUsername(username);
+  PluginManager.emitPlayerProcess({ player });
+  assert.equal(progress(player), 1000);
+  assert.equal(sent.varps.get(PROGRESS_VARP), 1000);
+  assert.equal(amount(player, ITEM.AXE), 1, "the starter kit");
+  assert.ok(sent.messages.includes(WELCOME), "the welcome line");
+  return { player, sent };
+}
+
+test("a world that spawns outside Lumbridge finishes the tutorial there, without the Lumbridge box (#784)", (t) => {
+  const { player } = completeWithSpawn(t, [3089, 3524, 0], "tutorial-edgeville");
+  assert.deepEqual(tile(player), [3089, 3524, 0], "the world's spawn");
+  assert.doesNotMatch(dialogueTexts(player), /Welcome to Lumbridge!/);
+});
+
+test("a world that spawns in Lumbridge finishes the tutorial with the Lumbridge box", (t) => {
+  const { player } = completeWithSpawn(t, [3222, 3218, 0], "tutorial-lumbridge");
+  assert.deepEqual(tile(player), [3222, 3218, 0]);
+  assert.match(dialogueTexts(player), /^Welcome to Lumbridge!/);
+});
+
+test("a mode's own destination outside Lumbridge gets its own welcome line or none, never the Lumbridge box (#784)", (t) => {
+  const T = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
+  let answer = null; // listeners can't be removed: only answers while this test runs
+  t.after(() => { answer = null; });
+  T.api.onCustomEvent("tutorial-island:destination", (request) => { if (answer) Object.assign(request, answer); });
+
+  const location = { x: 2964, y: 3378, z: 0 }; // Falador
+  answer = { location };
+  const silent = completeWithSpawn(t, [3222, 3218, 0], "tutorial-falador");
+  assert.deepEqual(tile(silent.player), [2964, 3378, 0]);
+  assert.doesNotMatch(dialogueTexts(silent.player), /Welcome to Lumbridge!/);
+
+  answer = { location, welcome: "Welcome to Falador!" };
+  const greeted = completeWithSpawn(t, [3222, 3218, 0], "tutorial-falador-2");
+  assert.deepEqual(tile(greeted.player), [2964, 3378, 0]);
+  assert.ok(greeted.sent.messages.includes("Welcome to Falador!"), "the mode's welcome line");
+  assert.doesNotMatch(dialogueTexts(greeted.player), /Welcome to Lumbridge!/);
+});
+
 test("a Group Ironman's rowboat ends the tutorial at The Node, before the Magic Instructor; others stay", () => {
   const { STEP } = require("../plugins/areas/tutorialisland/Common.TutorialIsland");
   const { player } = tutorialPlayer(STEP.MAGIC_TALK, 3133, 3089); // past the Ironman tutor

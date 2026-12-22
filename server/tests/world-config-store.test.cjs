@@ -153,6 +153,15 @@ test('write is hash guarded, atomic, and creates the file', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('the local panel can save and clear required client plugins', () => {
+  const clientProfile = { required: ['real-weather'] };
+  const { plan } = run({}, { world: { clientProfile } });
+  assert.deepEqual(plan.errors, []);
+  assert.deepEqual(plan.nextLocal, { clientProfile });
+  assert.deepEqual(run(plan.nextLocal, { world: { clientProfile: null } }).plan.nextLocal, {});
+  assert.ok(run({}, { world: { clientProfile: { required: ['../bad'] } } }).plan.errors.length);
+});
+
 test('changes.world only takes declared world settings; others are errors and left alone', () => {
   const { plan } = run({ someUnknown: 1 }, { world: { name: 'N', zones: [], plugins: { Base: false }, someUnknown: 2 } });
   assert.deepEqual(plan.nextLocal, { someUnknown: 1, name: 'N' });

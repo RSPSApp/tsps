@@ -28,6 +28,8 @@ uniform int u_npcDataOffset;
 uniform highp usampler2D u_npcDataTexture;
 uniform mediump isampler2DArray u_heightMap;
 uniform float u_modelYOffset;
+// A graphic's opaque faces: they blend for the water, but don't take their NPC's fade.
+uniform bool u_opaqueGraphic;
 uniform mat4 u_worldEntityTransform;
 
 layout(location = 0) in uvec3 a_vertex;
@@ -46,6 +48,8 @@ out float v_fogAmount;
 flat out float v_plane;
 // Its fade (OSRS npc transparency): 0 opaque to 1 invisible.
 flat out float v_transparency;
+// How far under the water's surface this point lies (actorWaterDepth); 0 off water.
+out float v_waterDepth;
 
 #include "./includes/branchless-logic.glsl";
 #include "./includes/hsl-to-rgb.glsl";
@@ -66,6 +70,7 @@ struct NpcInfo {
     vec4 hslOverride; // per-actor HSL override (hue, sat, lum, amount)
     float footprintHalf; // half its footprint, in units (0: the ground under its centre)
     float transparency; // 0 opaque to 1 invisible
+    bool noWaterFade; // drawn as the water's surface (ActorWaterFade.ts)
 };
 
 ivec2 getDataTexCoordFromIndex(int index) {
@@ -90,13 +95,14 @@ NpcInfo decodeNpcInfo(int offset) {
     info.rotation = data.b >> 2;
 
     // Unpack per-actor HSL override from 2nd texel
-    // R: hue(7) | sat(7) << 7,  G: lum(7) | amount(8) << 7
+    // R: hue(7) | sat(7) << 7,  G: lum(7) | amount(8) << 7 | noWaterFade << 15
     info.hslOverride = vec4(
         float(int(data1.r) & 0x7F),           // hue (0-127)
         float((int(data1.r) >> 7) & 0x7F),    // sat (0-127)
         float(int(data1.g) & 0x7F),           // lum (0-127)
         float((int(data1.g) >> 7) & 0xFF)     // amount (0-255)
     );
+    info.noWaterFade = (data1.g & 0x8000u) != 0u;
     // B: its fade (0-255)
     info.transparency = float(data1.b & 0xFFu) / 255.0;
 
@@ -144,6 +150,8 @@ void main() {
     // can't be measured here; decks are always around the player, so leave them unfogged.
     bool isWorldEntityDraw = u_worldEntityTransform != mat4(1.0);
     v_fogAmount = isWorldEntityDraw ? 0.0 : sceneFogFactor(localPos.xyz);
+    // A deck is drawn in its own coordinates, over the sea: nothing on it is under water.
+    v_waterDepth = isWorldEntityDraw || npcInfo.noWaterFade ? 0.0 : actorWaterDepth(groundedPos, npcInfo.plane);
     v_fogAmount = isLoading * max(1.0 - loadAlpha, v_fogAmount) +
         (1.0 - isLoading) * v_fogAmount;
 
@@ -170,5 +178,5 @@ void main() {
     gl_Position.z = floorClipPos.z * gl_Position.w / floorClipPos.w;
     v_hslScreen = vec2(vertex.hsl, 1.0) * gl_Position.w;
     v_plane = float(npcInfo.plane);
-    v_transparency = npcInfo.transparency;
+    v_transparency = u_opaqueGraphic ? 0.0 : npcInfo.transparency;
 }

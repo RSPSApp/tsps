@@ -168,7 +168,7 @@ const ANIM = {
   PYROMANCER_FALL: 7627,
 };
 
-/** Synths sent with the brazier, herb, cart and potion actions (rsprox captures, docs/wintertodt.md). */
+/** Synths sent with the brazier, herb, cart, potion and pyromancer events (rsprox captures, docs/wintertodt.md). */
 const SOUND = {
   FIRE: 2596,
   FIX: 930,
@@ -177,6 +177,9 @@ const SOUND = {
   /** Area sounds on the brazier's tile, range 2, the tick it goes out or breaks. */
   BRAZIER_OUT: 2300,
   BRAZIER_BREAK: 2299,
+  /** Area sounds on the pyromancer's tile when damaged (range 10) and when incapacitated (+1 tick, range 3). */
+  PYROMANCER_HIT: 513,
+  PYROMANCER_DEATH: 512,
 };
 
 const GFX = {
@@ -192,6 +195,9 @@ const PROJECTILE = {
 /** The cold's hitsplat (75 yours, 76 the darker one others see) and the warmth bar (79). */
 const COLD_SPLAT = { mine: 75, others: 76 };
 const WARMTH_BAR = { id: 79, width: 30 };
+/** Pyromancer hit (16/17) and rejuvenation heal (6, purple) hitsplats (rsprox.com rev 241-243 captures). */
+const PYROMANCER_HIT_SPLAT = { mine: 16, others: 17 };
+const PYROMANCER_HEAL_SPLAT = { mine: 6, others: 6 };
 
 const OVERLAY_HUD_UID = (161 << 16) | 8;
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
@@ -382,7 +388,7 @@ module.exports = {
   MAX_ENERGY, MAX_WARMTH, DRAIN_PER_PYROMANCER, RECOVERY_PER_TICK, BREAK_TICKS, HUD_PERIOD,
   REWARD_POINTS, MAX_REWARDS, CORNERS, BRAZIER, STORM_TILE, STORM_SOURCE, SAFE_AREA,
   OBJECT, NPC, ITEM, POTIONS, CRATE_ROLLS_META, FUEL_ITEMS, PRISON_ITEMS, VARP, VARBIT, INTERFACE, SCRIPT, ANIM, SOUND, GFX, PROJECTILE,
-  COLD_SPLAT, WARMTH_BAR, OVERLAY_HUD_UID,
+  COLD_SPLAT, WARMTH_BAR, PYROMANCER_HIT_SPLAT, PYROMANCER_HEAL_SPLAT, OVERLAY_HUD_UID,
   loc, inZone, inSafeArea, distance, randomTile, later, repeat, statement, options, fade, fadeMove,
   hasItem, removeItems, level, addXp, sound, spam, animate, startAction, stopAction, actionOf, firemakingLevel,
 };

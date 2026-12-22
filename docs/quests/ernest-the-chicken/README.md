@@ -18,6 +18,10 @@ Three local captures play the whole quest: 106205 and 105728 (start to completio
 
 ## Findings
 
+- **fixed** Veronica gives another antique lamp when an unused one was destroyed or lost, with her Wiki
+  transcript line, and the lamp can't be banked (Wiki: Antique lamp (Ernest the Chicken)). A save that
+  finished the quest before the lamps were counted (22 December 2026) is only owed a lamp it still has at
+  its next login: nothing shows whether a missing one was used.
 - **fixed** Reward was 300 coins; live (106205 and the Wiki, since 3 November 2026) gives 500
   coins and the lamp, and the scroll lists "An Antique Lamp" before "500 Coins".
 - **fixed** Hand-in sent only the first of its two messages; "and a can of oil to the

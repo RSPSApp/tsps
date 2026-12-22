@@ -125,7 +125,7 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
 * `sdk` is exactly what a client sees and does. Order of choice for any new fact: (1) a client read from `sdk`; (2) script-side
   memory; (3) a briefing field or plan parameter; (4) a game channel. The `server` category in `READ_SOURCES` stays empty. Never add
   a server read to `sdk`.
-* Four client groups: `sdk.read`, `sdk.queries`, `sdk.write`, `sdk.actions`. `sdk.admin` and `sdk.plan` are agent-MCP-only
+* Four client groups: `sdk.client.read`, `sdk.client.queries`, `sdk.client.write`, `sdk.client.actions`. `sdk.admin` and `sdk.plan` are agent-MCP-only
   (`allowAnyPlayer === "any"`); a saved script, plan, `define_script` draft or sandboxed run never gets them
   (`tests/bot-scripts-no-admin.test.cjs`). `sdk.llm` is the one non-client group: present only in a saved script on a bot a plan
   granted a model; `sdk.plan.brain` grants and never calls the model or a client group.
@@ -135,9 +135,8 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
   it when a site goes.
 * After any SDK method or doc-comment change run `cd server && node scripts/player-sdk-api.cjs` (regenerates
   `plugins/player-sdk/API.md` and `llm-tools.json`; `tests/player-sdk-api.test.cjs` fails otherwise). Every new method needs a
-  reason in `plugins/player-sdk/Reasons.PlayerSdk.js` (`<namespace>.<name>`). TypeScript changes need `npx tsc --build`.
-* Re-record the admin fixture with `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`. Re-record PvP goldens
-  (`PVP_GOLDEN_RECORD=1 node --test tests/pvp-golden.test.cjs`) only if behaviour really changed, and say why in the commit.
+  reason in `plugins/player-sdk/runtime/Reasons.PlayerSdk.js` (`<namespace>.<name>`). TypeScript changes need `npx tsc --build`.
+* Re-record the admin fixture with `SURFACE_RECORD=1 node --test tests/player-sdk-surface.test.cjs`. (The PvP golden traces are gone with the old engine; `tests/pvp-behaviour.test.cjs` checks properties, not traces.)
 * No model identifier in code beyond the configurable default, none in commits; credentials only from the environment. No
   `git stash`, no rewriting pushed history, push only after the owner's review. Commit author and trailers: match the branch's
   recent commits.
@@ -169,13 +168,13 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
 
 | Area | What changed | Held by |
 | --- | --- | --- |
-| Reads from packets | A watched bot is sent the frames a client is sent (frame tap, its own encoder stream); `Sync.PlayerSdk.js` and `Scene.PlayerSdk.js` port the client's decoders (player and NPC sync, appearance, rebuilds with instance palette, locs, world entities, ground items, chat). Every client read is `packets`, `static`, `rule` or `own`; the debt ratchet is at 0 and the audit's `OPEN` list is empty. | `player-sdk-sync`, `player-sdk-frames`, `player-sdk-packet-roundtrip`, `player-sdk-read-sources`, `player-sdk-debt`, `player-sdk-audit`, `player-sdk-mirror-coverage` |
-| Clicks a client could make | A click is checked against what the client shows (unshown loc options, hidden NPC and ground-item ops, multi-NPC forms from the client's varbits); `sdk.write.send` refuses values no packet field carries. | `player-sdk-client-options`, `player-sdk-click-coverage`, `player-sdk-no-server-clicks` |
+| Reads from packets | A watched bot is sent the frames a client is sent (frame tap, its own encoder stream); `Sync.PlayerSdk.js` and `Scene.PlayerSdk.js` port the client's decoders (player and NPC sync, appearance, rebuilds with instance palette, locs, world entities, ground items, chat). An idle watched bot (nothing moved, fought or changed in its own state or view) is synced every `BOT_IDLE_FLUSH_STRIDE` ticks (3; 1 turns it off) instead of every tick; anything that changes (its own state; a nearby player or NPC moving, animating, arriving or leaving, one swapped for another on the same tick; an NPC's options or head icon) is sent the tick it happens, and with a boat in view it is synced every tick. A bot with a stream of its own (a second watcher, or a mirror that restarted) skips the same way once that stream has started. Every client read is `packets`, `static`, `rule` or `own`; the debt ratchet is at 0 and the audit's `OPEN` list is empty. | `player-sdk-sync`, `player-sdk-frames`, `player-sdk-packet-roundtrip`, `player-sdk-read-sources`, `player-sdk-debt`, `player-sdk-audit`, `player-sdk-mirror-coverage` |
+| Clicks a client could make | A click is checked against what the client shows (unshown loc options, hidden NPC and ground-item ops, multi-NPC forms from the client's varbits); `sdk.client.write.send` refuses values no packet field carries. | `player-sdk-client-options`, `player-sdk-click-coverage`, `player-sdk-no-server-clicks` |
 | Clicks wait for the turn | `sendNow` is gone: a script's click is acted on at its player's turn, as a client's is. | `player-sdk-click-timing`, `bot-turn-input` |
 | Routes on the client's map | findPath, long routes and travel plan on the collision the client builds: inside its scene the map (or an instance's palette templates, turned) with the loc frames it was sent laid over it, the cache map beyond it (`ClientCollision.PlayerSdk.js`, `Scene.paletteClipAt`, `RegionManager.getMapClipping`). | `player-sdk-sync` ("routes are planned on the client's map", hidden, owned and instance tests), `player-sdk-nearest-by-walk` |
 | Server collision = client collision | The server walks every player on what their client was sent: a map object hidden for one player no longer blocks them, an object shown only to its owner blocks its owner (`RegionManager.playerObjectLayer`, through `Mobile.getWalkClipArea`), and a template loc anchored outside an instance that covers its tiles is kept and clipped, as the client places it (`TemplatedInstanceArea` spill index). Bugs for players too, found by the parity tests. | `player-sdk-sync` (server and client agree tile by tile; each fails with its fix reverted) |
 | 1:1 player parity | Removed every bot exception: unlimited run energy, overheal that never decayed, no NPC aggression, Wilderness teleport limit and level, free ammunition, suppressed "I can't reach that!", trade hooks and accept delay. | `bot-player-parity`, `content-bot-checks` |
-| Deaths (T6) | A bot dies by the player route (`DeathLoot.Bots.js` and dead hooks removed; KillStreaks and LootKeys treat a bot as a player). 12 cases match a player's death. | `bot-death-player-rules`, `pvp-golden` |
+| Deaths (T6) | A bot dies by the player route (`DeathLoot.Bots.js` and dead hooks removed; KillStreaks and LootKeys treat a bot as a player). 12 cases match a player's death. | `bot-death-player-rules`, `pvp-behaviour` |
 | A model for scripts (T5) | `sdk.llm.run/ask/choose` in saved scripts on granted bots; the model's tools are only that bot's four groups (`LlmTools.PlayerSdk.js`, generated `llm-tools.json`); limits, budgets, timeouts and statuses in `plan/Llm.PlayerSdk.js`; `sdk.plan.brain` grants; `llm_chat` script and `llm_chat_solo` plan. Hard limits no policy lifts: a never-list (the script's own reads but `self`, `write_send`, `write_logout`, `write_reportAbuse`), and no string in a write or action that the server would read as a `::` command once it strips tags (`<::item` included); replies lose leading spaces, colons and tags. `sdk.plan.brain` reaches only the model module (its source, import and facade are tested). | `player-sdk-llm`, `player-sdk-llm-tools`, `player-sdk-llm-script`, `player-sdk-reasons`, `player-sdk-api-access` |
 | Script view everywhere | A tick script a bot runs at its turn gets the script view (and `sdk.llm` when granted), as a looping script does. | `player-sdk-llm-script` ("a tick script a bot runs at its turn ...") |
 | Plans | `bot_plan` run of a saved plan applies its `setup` to named players and refuses it for new bots; a row's `brain` grants its bots however they log in (run, keeper, trigger) and its players once their script started; a live update reconciles the grants; they end when the plan stops. | `bot-plan-run-setup`, `player-sdk-llm` (grants follow the deployment), `live-params` |
@@ -183,7 +182,7 @@ Everything still to do is in **Open** below, in one list; take it from there. Le
 | Fixes found in game | Tree choice by walk, not straight line; a tap that cannot decode logs once and resyncs; trade requests reach a bot; `PlayerPunishment.IPMuted` no longer throws for a player with no address; a bot tracked before it had a world slot no longer syncs as index 0; only a server bot's session binds at creation. | `player-sdk-nearest-by-walk`, `player-sdk-sync`, `player-sdk-client-options` |
 | Watching a bot does not stop it | Panel Watch (`controlPlayer` read-only) gave the bot a new session: its clicks were dropped and its SDK frame taps stayed on the old session. The watched bot's own input still runs (`NetworkBuilder`: `attachBotInput`, the turn processor runs the target's connection, `inject` goes to it); `Player.setSession` moves the frame taps (`PlayerSession.takeFrameTapsFrom`, `onRestart` resets the scene and rewraps the widget tap), so a bank opened while watched shows in the mirror. A restarted stream is decoded into a scene of its own, and the client keeps the scene it had until the new one has its own player, so it never stands nowhere (reads come before the flush; `getPlayer` and `waitForSettle` threw on it live). `waitForSettle` also waits through an unknown tile, as after a login. An amount or text prompt the bot answers is closed on the viewer's screen (`trigger_ondialogabort`). | `player-sdk-watched-bot` (each part fails reverted) |
 | No tick starvation | A task loop whose actions return at once (`attack` on a target already fighting) never yielded and froze the server. `checkpoint()` waits a tick after 30 checkpoints in one tick; `actions.attack` waits for its own target when already in combat. | `player-sdk-scripts` (both fail reverted) |
-| Banking as a player does | `actions.openBank` takes a bank chest's *Use* (Ferox) as well as a booth or banker; new `sdk.write.bankWear(slot)` is the bank side panel's Wear/Wield, and `actions.equipItem` uses it while the bank is open, so gear goes on in one bank visit. The bank mirror keeps every display slot (placeholders and the gaps a tab still shows), so a withdraw after a withdraw clicks the slot the client draws; it clicked the gap the last item left. | `player-sdk-watched-bot` ("equipItem with the bank open ...", "withdrawing one item after another ...", both fail reverted), `player-sdk-api`, `player-sdk-reasons` |
+| Banking as a player does | `actions.openBank` takes a bank chest's *Use* (Ferox) as well as a booth or banker; new `sdk.client.write.bankWear(slot)` is the bank side panel's Wear/Wield, and `actions.equipItem` uses it while the bank is open, so gear goes on in one bank visit. The bank mirror keeps every display slot (placeholders and the gaps a tab still shows), so a withdraw after a withdraw clicks the slot the client draws; it clicked the gap the last item left. | `player-sdk-watched-bot` ("equipItem with the bank open ...", "withdrawing one item after another ...", both fail reverted), `player-sdk-api`, `player-sdk-reasons` |
 | Docs and skills | `docs/player-sdk.md`, `docs/agents/bot-scripts.md`, `docs/agents/bot-deployment.md`, `AGENTS.md`, the skills `tsps-bot-scripts` (entry point), `tsps-bot-scripts-mcp`, `tsps-bot-script-from-rsprox`. | `player-sdk-namespace-docs`, `player-sdk-api` |
 
 Measured cost of a watched bot decoding its own frames: 100 roaming bots in one spot, 60 steady ticks, 81 ms/tick average (max
@@ -202,7 +201,7 @@ Measured cost of a watched bot decoding its own frames: 100 roaming bots in one 
   `update` with `applyToRuns` (a live bot's parameters changed), stop and delete; a plan with a `brain` row and a draft talker bot:
   the brain bot answered in chat and `usage` showed the grant.
 * **The RSProx path:** public recordings of picking flax (option "Pick" on Flax, "You pick some flax.", +1 flax) reproduced
-  by a draft script with `sdk.actions.gather` on a bot at Seers' Village: 5 of 5, same messages.
+  by a draft script with `sdk.client.actions.gather` on a bot at Seers' Village: 5 of 5, same messages.
 * **A money-making trip, as a player plays it (Wiki: brutal black dragons, ranged):** a maxed bot started in the Wilderness with
   three anglerfish and its gear in the bank. It walked out (no teleport above level 20), opened the Ferox bank chest, wore ten pieces
   from the bank's side panel, took supplies, charged Xeric's talisman, went Xeric's Heart, King Rada's statue, the Catacombs, opened
@@ -242,9 +241,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
   when the wall is not tall. Upstream's; not changed here.
 
 **The runtime and plans**
-* **The stall check is not wired.** `scriptAction` offers `madeProgress` (position, inventory, XP, hitpoints, then the script's
-  `progress`), but no host calls it: a routine that makes no progress runs until it throws (then 5/15/30/60 s back-off, failed after
-  6). Either call it from the bots host with a timeout, or drop it and the `progress` field from the docs.
+* **There is no stall check.** `madeProgress` and the scripts' `progress` field were removed: a routine that makes no progress runs until it throws, and then the plan's `retry` (`{ max, backoffSeconds }`, default 6 failures with 5/15/30/60 s waits) decides.
 * Stalled-action diagnostics: `walkTo` (across planes too) and `sailTo` time out with where they stopped; check that every waiting action
   does (a click the server ignores should end with what it waited for) and that `execution_status` shows it.
 * **Settle-waiting actions never return in a fight.** `actions.interactLoc` (and others that wait for the player to settle) wait for
@@ -338,7 +335,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
 
 ### Task 2: the tools boundary
 
-**Files:** create `plugins/player-sdk/LlmTools.PlayerSdk.js`; modify `scripts/player-sdk-api.cjs` (write `llm-tools.json`), `tests/player-sdk-api.test.cjs`; test `tests/player-sdk-llm-tools.test.cjs`.
+**Files:** create `plugins/player-sdk/llm/LlmTools.PlayerSdk.js`; modify `scripts/player-sdk-api.cjs` (write `llm-tools.json`), `tests/player-sdk-api.test.cjs`; test `tests/player-sdk-llm-tools.test.cjs`.
 
 **Consumes:** `Groups.groupsOf(sdk)`. **Produces:** `toolView(sdk) -> frozen { read, queries, write, actions }`, `DEFAULT_TOOLS(view) -> Set<name>`, `effectiveTools(view, policyTools?, scriptTools?) -> { names: Set, ignored: [] }`, `manifest(view, names) -> [{ name, description, input_schema }]`, `dispatch(view, names, name, input) -> Promise<{ status, result?, error? }>`.
 
@@ -348,7 +345,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
 
 ### Task 3: `sdk.llm` for saved scripts
 
-**Files:** create `plugins/player-sdk/ScriptLlm.PlayerSdk.js`; modify `Script.PlayerSdk.js` (`scriptView` shows `llm` only when the run gave one), `ScriptRuntime.PlayerSdk.js` (a saved, non-draft script gets the facade); test `tests/player-sdk-llm-script.test.cjs` (scenario helper).
+**Files:** create `plugins/player-sdk/llm/ScriptLlm.PlayerSdk.js`; modify `Script.PlayerSdk.js` (`scriptView` shows `llm` only when the run gave one), `ScriptRuntime.PlayerSdk.js` (a saved, non-draft script gets the facade); test `tests/player-sdk-llm-script.test.cjs` (scenario helper).
 
 **Consumes:** Task 1 `call`, `grantOf`; Task 2 everything. **Produces:** `llmFor(username, sdk) -> frozen { run, ask, choose }`.
 
@@ -392,7 +389,7 @@ When a script or a call misbehaves, start at [bot-scripts.md, "When a bot script
 
 ## Gotchas learned
 
-* `sdk.read.getGroundItems({radius})`, `sdk.actions.dropItem("Logs")` (by name), `sdk.actions.pickupItem("Logs")`; `sdk.read.getInventory()` returns `[{slot,id,name,count,amount}]`.
+* `sdk.client.read.getGroundItems({radius})`, `sdk.client.actions.dropItem("Logs")` (by name), `sdk.client.actions.pickupItem("Logs")`; `sdk.client.read.getInventory()` returns `[{slot,id,name,count,amount}]`.
 * The audit's method-body extractor skips names an admin method shares with a client method (`read.setAttribute` is a wrapper in `Reads.PlayerSdk.js` limited to `script:` keys).
 * A shipped plan JSON file must be named after its id and its `requires` must list exactly its scripts/triggers; descriptions in plans must not contain the text `sdk.plan` or `sdk.admin` (the no-admin test greps them).
 * `Plans.normalize` checks a row's `brain` (`Llm.normalizePolicy`, which also takes the old `"llm"` and `{ kind, mode, actions }` shapes and drops any credential); `Plans.PlayerSdk.js` grants it right after `deployBots` returns the spawned names, and `stop` revokes it for the run's bots and players.

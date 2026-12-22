@@ -119,6 +119,8 @@ module.exports = {
     api.onInterfaceActionButton(Annette.STORED_NETS_UID, Annette.storedClick);
     api.onInterfaceActionButton(Annette.SIDE_ITEMS_UID, Annette.sideClick);
     api.onObjectInteraction("Plant door", { Navigate: DriftNets.exit });
+    api.onCustomEvent("gravestones:grave-location", DriftNets.graveOutside);
+    api.onCustomEvent("treasure-trails:unclaimed", DriftNets.unclaimed);
     for (const name of ["Huntmaster Gilman (Novice)", "Guild Hunter Cervus (Adept)", "Guild Hunter Ornus (Adept)",
       "Guild Hunter Aco (Expert)", "Guild Hunter Teco (Expert)", "Guild Hunter Wolf (Master)"])
       api.onNpcInteraction(name, { "Talk-to": Rumours.interact, Rumour: Rumours.rumour });

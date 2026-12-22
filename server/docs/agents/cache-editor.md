@@ -280,7 +280,7 @@ Where an upload comes from:
 
 The extractor (`server/scripts/model-extractor/`, also a stand-alone page: `yarn models`) runs
 inside the editor too, on the cache the server already loaded (`ModelExtractor.attach`,
-`Extract.CacheEditor.cjs`). It reads and writes local files, so it is on the authoring service,
+`Extract.CacheEditor.cjs`). It is loaded on first use, so a world without server/scripts (a browser-hosted one) still loads the editor and only extract calls answer 501. It reads and writes local files, so it is on the authoring service,
 not on the public content endpoints:
 
 | Route | What |

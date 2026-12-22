@@ -10,7 +10,7 @@ Access requires completion of A Kingdom Divided. The Voice turns away players wh
 | --- | --- |
 | `Common.Yama.js` | The data, a fight's rules (the plain fight's, or with a contract's laid over them), the saved attributes, the captured fade, music. |
 | `Domain.Yama.js` | Yama's Domain: the instance, the way in and out, logging out inside, dying there. |
-| `Voice.Yama.js` | The Voice of Yama: its talks, Travel, and the items it holds after a death. |
+| `Voice.Yama.js` | The Voice of Yama: its talks, Travel, the grave beside it, and what older saves left with it. |
 | `Throne.Yama.js` | Yama on his throne: his greetings, the contract, Challenge. |
 | `Fight.Yama.js` | A fight: the summon, the phases, his stance, the HUD, the kill and its loot. |
 | `Attacks.Yama.js` | His rotation, standard attacks and the specials of phases 1 and 2. |
@@ -38,6 +38,15 @@ Access requires completion of A Kingdom Divided. The Voice turns away players wh
 | Glowing portal (56249), Leave | Back to the Voice behind the same fade, "You leave Yama's Domain." | Wiki (the portal); ours (the message and timing) |
 
 Logging out in the domain, or a server stop, puts the player back by the Voice.
+
+## A death
+
+- **Where:** the player wakes by the Voice, at (1439, 10076), and their [grave](gravestones.md) stands there with everything lost (Wiki: Yama, Death mechanics; Instance). Four recorded deaths have the grave at (1439, 10076), (1439, 10077) and twice (1439, 10078) (rsprox 940003, 3386, 799, 900090). Live's player and grave tiles vary by a step or two; ours don't.
+- **The fee:** the usual grave fee, half for Ironmen, with 75% off until 10 successes (Wiki: Yama, Death). Two recorded deaths with more successes than that cost 50,500 and 250,000, which fit the Ironman half of 101,000 and of the 500,000 cap (rsprox 799 and 3386, both Grid Master).
+- **An Ultimate Ironman, or graves off:** the items lie on the same tile.
+- **On the way in or out:** a player who dies before the fade has moved them in has died in the Chasm, with a usual grave there and their usual respawn point (as rsprox 960002's death in the Chasm). One who dies while leaving by the portal has died in the domain.
+- **PvP** can't happen inside: the domain holds one player. A death inside is Yama's, even when a player from the Chasm still has a hit in the air, a burn, a vengeance or a thrall's hit that lands inside: the damage players dealt is dropped as the death starts. A death in the Chasm on the way in keeps its credit.
+- **The Voice holds nothing** on live: no recording or transcript has it offer items, and the Wiki's Item Retrieval Service list doesn't have it. Until December 2026 ours kept tradeables for a fee. What an older save left there is given back by Talk-to, free and as much as fits at a time, until it is gone; no death takes it and none is added (ours).
 
 The Voice of Yama stands still (`wanderRadius` 0). The Chasm's NPC spawns (`npc-spawns.json`) were one plane too high: the Voice, the black demons and the lesser demons stood a floor above where the captures show them. All 45 now stand on the captured planes (black demons and the Voice on 0, greater demons on 1, lesser demons on 2).
 
@@ -127,7 +136,7 @@ At his next attack after 66.6% (1,666) and then 33.3% (833):
 - **Stepping stones** (56246, Jump): to any stone within 3 tiles of where the player stands (the next row, sideways, across and back; further is "I can't reach that!"), one jump a tick even when clicked every tick (12196, exact move over 27 cycles, sound 2461). (capture) The jump and the player's move are in the tick of the click, and nothing holds the player after it. The first one can't come before the third tick after the landing.
 - **Fire surges**: while the player crosses, the Judge casts (69) every 4 ticks (one clock with the fireballs: the next cast is 4 ticks after a surge cast and 5 after a fireball, whichever the player's tile then calls for, so going back onto the stones from the platform brings surges again; captured, 84 of 84 casts) and two fire surges (13507) start at its end of the corridor, walking a tile a tick (up to 30, spot 1466), hurting only a player who ends a tick on the same tile: jumping past one in the opposite direction, as a tick-perfect crossing does, is safe (captured: none of 8 crossings was hit). (capture; the Wiki says 5 ticks) They show no options (live sends enabled ops 0: here a type customisation with no options, so the client's menu has only Examine) and have 100 hitpoints; only a water spell can be used on one (Wiki: "attack it with water spells, which deal the player's max hit"): it always lands its max and puts the surge out, and anything else is refused ("Only a water spell can put out a fire spell."). No recording shows a cast on one, so whether live offers it is open. The first cast is a tick after the landing; it sends one surge in 44% of fights, otherwise two.
 - **On the platform** (from y 10094): a fireball every 5 ticks, the first on the Judge's first cast that finds the player on the platform (in every recorded crossing its 3rd cast, 9 ticks after the landing, the tick after the player reaches y 10094), at the tile they stood on the tick before (1446 marking it, projectile 2855, 2856 as it lands 4 ticks later): 18-22 there, 13-18 to the Judge if it lands under it; the cavern shakes on the Judge's 5th cast, a fire spell's or a fireball's (19 ticks after the landing), and again on its 10th: the camera on three axes (5-8), the rumbling sound looping 5 times, the camera reset a tick on, and a hit of 5-7 two ticks after the shake (captured 6 or 7, 9 of 9; the second shake is on the 10th cast in 8 of 8 public recordings and never the 13th the Wiki gives). (capture, Wiki)
-- **Its prayers**: Missiles always, Melee until hit by magic, then Magic until hit by melee (head icon 6). Every other hit lands at its max. (Wiki)
+- **Its prayers**: Missiles always, Melee until attacked with magic, then Magic until attacked with melee (head icon 6). Every other hit lands at its max. (Wiki) The prayer turns on the attack's own tick, before it lands: that attack lands in full and the next one meets the new prayer, even with the first still in the air (capture: 940001 casts with icon 6 at 322 and lands 54 at 325, slashes with icon 7 at 327 and lands 59 at 328; in Grid Master 3389 casts at 131 and 132 and is paid for 152 and 68). A hit that comes with an attack in another style, as Frostweaver's spear with a cast, turns nothing (ours). A hit in a style it prays against is a 0 from the roll and pays no damage XP (`onNpcImmune`); the combat masteries' 60% prayer penetration lets 60% of it through, with XP for that (3347, 3386 and 3389).
 - **Its death** (9042, sound 5023): the animation starts the tick after the killing hit; Yama is back in the centre 5 ticks on (the client is busy from then), the player falls (the fade out with it, the minimap off two ticks later) 6 on and lands in front of the throne, on a random tile within 1 of (1503, 10086) (10 of 10 returns, 7 different tiles), 9 on, busy until the next tick and unable to act until the one after (8 of 8); the HUD and the glyphs come 3 ticks after the landing and his first attack 6 (8 of 8 phase starts). The Judge's health bar is headbar 12, 70 wide. (capture)
 
 ### Phase 3
@@ -185,7 +194,6 @@ Recorded differences (the Wiki's value is used):
 ## Estimates
 
 - The way out through the portal: its message and the fade's timing are ours.
-- The Voice's lines about held items and the fee.
 - The phase 1 specials' ranges (rock 35-53, spike 33-50; 12 samples each, the shape of the roll is a guess); the burn's hitsplat id for other players (75).
 - How often he poisons (1 in 4).
 - The fire streaks' range below 17 and the waves' below 16 (a guess, 16-20 for both); whether the wave's lock needs a prayer on (all 3 captured had one); a click on the wave's own tick (none seen).
@@ -214,4 +222,4 @@ Recorded differences (the Wiki's value is used):
 
 Developer commands: `::yamahp <hitpoints>` (1666 or 833 reach a phase change at his next attack), `::yamakill` (a hit of his remaining hitpoints from the player, in phase 3), `::yamajudgehp <hitpoints>`, `::yamajudgekill`, `::yamacontract <divine|bloodied|glyphic|forfeit|sensory|oathplate|shard|catalyst|worm|harmony|familiar>` (hands the contract over; use it on Yama).
 
-Developers take no damage and keep everything on death. `::mortal` turns both off for the session (and back on), to test deaths and the Voice holding the items.
+Developers take no damage and keep everything on death. `::mortal` turns both off for the session (and back on), to test deaths.

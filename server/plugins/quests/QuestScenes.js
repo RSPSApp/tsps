@@ -469,10 +469,10 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   }
 
   if (recoveryAttribute) {
-    api.persistAttribute(recoveryAttribute, null);
+    api.persistAttribute(recoveryAttribute, null, { boundToPlace: true });
     api.onPlayerLogin(recover);
-    api.onCustomEvent("gravestones:grave-location", graveAtExit);
   }
+  api.onCustomEvent?.("gravestones:grave-location", graveAtExit);
 
   return {
     CAMERA_RATES, later, cancel, fade, closeFade, controls, hold, face, camera, open, swap, get, actor, removeActor, loc, end,
@@ -480,4 +480,4 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   };
 }
 
-module.exports = { init, createQuestScenes, CAMERA_RATES, setCutsceneInterface, hideSideTabs, restoreSideTabs };
+module.exports = { init, createQuestScenes, CAMERA_RATES, setCutsceneInterface, cinematicState, hideSideTabs, restoreSideTabs };

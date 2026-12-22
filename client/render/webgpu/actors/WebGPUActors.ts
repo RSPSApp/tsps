@@ -363,7 +363,8 @@ export class WebGPUActors {
                                               ? extension!.sceneColorFormat ?? renderer.format
                                               : renderer.format,
                                       // NPCs blend in the opaque pass too: a fading NPC's opaque faces carry its fade.
-                                      blend: alpha || kind === "npc" ? blend : undefined,
+                                      // So do graphics: their opaque faces fade under water.
+                                      blend: alpha || kind === "npc" || kind === "gfx" ? blend : undefined,
                                       writeMask: priorityPass === "depth" ? 0 : undefined,
                                   },
                               ],

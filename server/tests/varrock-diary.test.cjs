@@ -339,6 +339,19 @@ test("Plank Make only counts mahogany converted in one Lumber Yard batch", (t) =
   assert.equal(completed(fresh, TASK.lunarPlanks), true, "one fresh 20-plank batch completes it");
 });
 
+test("Plank Make counts only inside the Lumber Yard's fence", (t) => {
+  const batch = (at) => {
+    const { player } = fixture(t, { at });
+    for (let log = 0; log < 20; log++) {
+      Varrock._test.lunarPlank({ player, plankId: core.ItemIdentifiers.MAHOGANY_PLANK });
+    }
+    return completed(player, TASK.lunarPlanks);
+  };
+  for (const at of [[3308, 3494, 0], [3294, 3510, 0], [3324, 3508, 0], [3310, 3517, 0]]) assert.equal(batch(at), true, at.join());
+  // The streets south, south-west, south-east and north of the fence, all inside the old box.
+  for (const at of [[3308, 3490, 0], [3292, 3495, 0], [3322, 3495, 0], [3310, 3520, 0]]) assert.equal(batch(at), false, at.join());
+});
+
 // Review regression: each one-log cast must end its own batch.
 test("separate one-log Plank Make casts never accumulate", (t) => {
   const { player } = fixture(t, { at: [3302, 3492, 0] });

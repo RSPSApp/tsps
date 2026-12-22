@@ -8,34 +8,20 @@ const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
-const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
-const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
-const { CLIENT_READS } = require("../plugins/player-sdk/Reads.PlayerSdk");
+const Groups = require("../plugins/player-sdk/runtime/Groups.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
+const { CLIENT_READS } = require("../plugins/player-sdk/runtime/Reads.PlayerSdk");
 
 const DIR = path.join(__dirname, "../plugins/player-sdk");
 
 /** Method name -> body text of a class in a source file (brace matching, strings and comments are not special-cased). */
-function bodies(file, className) {
-  const text = fs.readFileSync(path.join(DIR, file), "utf8");
-  const lines = text.split("\n");
-  const start = lines.findIndex((line) => line.startsWith(`class ${className}`));
-  const end = lines.findIndex((line, i) => i > start && line === "}");
-  const out = new Map();
-  for (let i = start + 1; i < end; i++) {
-    const match = /^ {2}(?:static )?(?:async )?(?:get )?([a-zA-Z_#]\w*)\(.*\) \{$/.exec(lines[i]);
-    if (!match || ["if", "for", "while", "switch", "catch"].includes(match[1])) continue;
-    let j = i + 1;
-    while (j < end && lines[j] !== "  }") j++;
-    out.set(match[1], lines.slice(i + 1, j).join("\n").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, ""));
-    i = j;
-  }
-  return out;
-}
+const Files = require("./helpers/sdk-files.cjs");
+const bodies = (core) => Files.bodies(core);
 
-const sdkBodies = bodies("Sdk.PlayerSdk.js", "PlayerSDK");
-const queryBodies = bodies("Queries.PlayerSdk.js", "ClientQueries");
-const actionBodies = bodies("PlayerActions.PlayerSdk.js", "PlayerActions");
+const sdkBodies = bodies("Sdk.PlayerSdk.js");
+const queryBodies = bodies("Queries.PlayerSdk.js");
+const actionBodies = bodies("PlayerActions.PlayerSdk.js");
 const layout = Groups.layout(PlayerSDK, PlayerActions);
 const namesIn = (group) => [...layout[group].values()].filter((entry) => entry.owner === "sdk").map((entry) => entry.name);
 
@@ -99,7 +85,7 @@ test("an action reaches the SDK only through the groups, never a flat method", (
     for (const match of body.matchAll(/\bthis\.sdk\.(\w+)/g)) {
       const member = match[1];
       if (Groups.GROUP_NAMES.includes(member)) continue;
-      if (["username", "core", "data", "allowAnyPlayer", "attribute", "setAttribute", "log", "state", "params", "execution"].includes(member)) continue;
+      if (["username", "core", "data", "client", "allowAnyPlayer", "attribute", "setAttribute", "log", "state", "params", "execution"].includes(member)) continue;
       if (flat.includes(member)) bad.push(`${name}: this.sdk.${member}`);
     }
   }
@@ -111,7 +97,7 @@ test("an action does not reach into another group's implementation: reads and qu
   for (const group of ["read", "queries"]) {
     for (const name of namesIn(group)) {
       const body = sdkBodies.get(name) ?? queryBodies.get(name) ?? "";
-      if (/\bthis\.sdk\.actions\.|new PlayerActions/.test(body)) bad.push(`${group}.${name}`);
+      if (/\bthis\.sdk\.(client\.)?actions\.|new PlayerActions/.test(body)) bad.push(`${group}.${name}`);
     }
   }
   assert.deepEqual(bad, []);
@@ -119,9 +105,9 @@ test("an action does not reach into another group's implementation: reads and qu
 
 test("the grouped sdk answers with the same functions as the flat class", () => {
   const sdk = Object.create(PlayerSDK.prototype);
-  for (const group of Groups.GROUP_NAMES) assert.equal(Object.isFrozen(sdk[group]), true, `${group} is frozen`);
-  assert.equal(typeof sdk.read.getInventory, "function");
-  assert.equal(typeof sdk.write.useItem, "function");
-  assert.equal(typeof sdk.queries.findPath, "function");
-  assert.equal(typeof sdk.actions.waitForTicks, "function");
+  for (const group of Groups.GROUP_NAMES) assert.equal(Object.isFrozen(sdk.client[group]), true, `${group} is frozen`);
+  assert.equal(typeof sdk.client.read.getInventory, "function");
+  assert.equal(typeof sdk.client.write.useItem, "function");
+  assert.equal(typeof sdk.client.queries.findPath, "function");
+  assert.equal(typeof sdk.client.actions.waitForTicks, "function");
 });

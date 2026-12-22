@@ -203,19 +203,19 @@ test("no minigame script carries trigger logic: when bots come is a plan's busin
   }
 });
 
-test("the top Bounty Hunter band draws eligible builds and still honours an explicit index", async t => {
+// The minigame kits are the plan's draw (sdk.plan rollKit with `game`, plan/pvp/Minigames.PlanPvp.js), not the script's.
+test("the top Bounty Hunter band leaves room for coffer coins, draws eligible builds and honours an explicit index", async t => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
-  const { stateKitSetup } = require(DIR + "../pvp/PvpLoadoutPolicy.BotScripts");
+  const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
   const { rows } = require("../plugins/bots/plans/bounty-hunter.json");
   const row = rows.find(row => row.params.band === "121-126");
   const roll = t.mock.method(Math, "random", () => 0);
   function build(style, random, index = row.params.index) {
     roll.mock.mockImplementation(() => random);
-    const state = { home: centre(BH.FORT), pvp: {} };
-    BH.bountyHunter.prepare({ state, params: { ...row.params, profile: "tier", style, index } });
-    const setup = stateKitSetup(state, BH.bountyHunter.adjustKit);
-    return { kit: state.pvp.kitId, gear: setup.equipment };
+    const { setup, params } = Plan.rollKit({ game: "bounty_hunter", band: row.params.band, profile: "tier", style, index });
+    assert.ok((setup.inventory ?? []).length < 28, "the plan adds coffer coins after the PvP kit");
+    return { kit: params.fighter.kit, gear: setup.equipment };
   }
   assert.notEqual(build("hybrid", 0).kit, build("hybrid", 0.99).kit);
   assert.equal(build("hybrid", 0, 0).kit, build("hybrid", 0.99, 0).kit);
@@ -224,15 +224,60 @@ test("the top Bounty Hunter band draws eligible builds and still honours an expl
   }
 });
 
-test("Castle Wars login leaves food, headgear and capes out without requesting another preset", async () => {
+test("Bounty Hunter follows distant targets and only picks a free rogue in range", () => {
+  const here = { x: 3422, y: 4119, z: 0 };
+  const hint = { kind: "tile", x: 3372, y: 4098, z: 0 };
+  const next = { x: 3411, y: 4118, z: 0 };
+  let assigned = "Away";
+  const flat = {
+    self: () => "Me", location: () => here, healthRatio: () => 1, dying: () => false,
+    equipment: () => [{ id: 1 }], target: () => null, attacker: () => null, moving: () => false,
+    getWidgetText: () => assigned, getHintArrow: () => hint, playerNamed: name => name === "Away" ? null : name,
+    findPath: (x, y) => {
+      assert.deepEqual([x, y], [hint.x, hint.y]);
+      return { waypoints: [next] };
+    },
+    getPlayer: () => ({ combatLevel: 114 }),
+    getNearbyPlayers: () => [
+      { ...here, name: "Too low", combatLevel: 108 },
+      { ...here, name: "Busy", combatLevel: 115 },
+      { ...here, name: "Free", combatLevel: 119 },
+    ],
+    canAttack: (_, other) => other !== "Busy",
+    getInventory: () => Array.from({ length: 8 }, () => ({ id: 385 })),
+    isPlayer: () => true, online: () => true,
+  };
+  const sdk = require("./helpers/grouped.cjs")(flat);
+  sdk.data = { isFood: () => true };
+  const ctx = { sdk, params: {}, minigame: { memo: {} } };
+  assert.deepEqual(BH._test.play(ctx, 0), { do: "walk", x: next.x, y: next.y, run: true });
+  assigned = "";
+  assert.equal(BH._test.play(ctx, 3000).target, "Free");
+  assigned = "Too low";
+  assert.equal(BH._test.play(ctx, 6000).target, "Too low", "assigned fights ignore the rogue range");
+  flat.location = () => centre(BH.FORT);
+  flat.equipment = () => [];
+  assert.equal(BH._test.play(ctx, 9000), "stop", "a respawn ends the round before trying to re-gear");
+});
+
+test("Bounty Hunter lets a retreat reach the exit click and finish the round", () => {
+  let here = { x: 3423, y: 4052, z: 0 };
+  const flat = {
+    self: () => 1, location: () => here, healthRatio: () => 1, dying: () => false,
+    equipment: () => [{ id: 1 }], getNearbyLocs: () => [{ id: 47344, name: "Arena", options: ["Exit"], x: 3423, y: 4053 }],
+  };
+  const ctx = { sdk: require("./helpers/grouped.cjs")(flat), minigame: { memo: { entered: true, retreat: here } } };
+  assert.equal(BH._test.play(ctx, 0)[1].option, "Exit");
+  here = centre(BH.FORT);
+  assert.equal(BH._test.play(ctx, 3000), "stop");
+});
+
+test("Castle Wars kits leave food, headgear and capes out", async () => {
   require("./helpers/sdk-core.cjs");
   await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(SERVER);
-  const { stateKitSetup } = require(DIR + "../pvp/PvpLoadoutPolicy.BotScripts");
-  const data = require(DIR + "../pvp/Game.BotScripts").data();
-  const state = { pvp: {} };
-  CW.castleWars.prepare({ state, params: { tier: "novice" } });
-  const setup = stateKitSetup(state, CW.castleWars.adjustKit);
-  assert.equal(state.pvp.loadoutPending, false);
+  const Plan = require("../plugins/player-sdk/plan/Plan.PlayerSdk");
+  const data = require("../plugins/player-sdk/plan/pvp/World.PlanPvp").data();
+  const { setup } = Plan.rollKit({ game: "castle_wars", tier: "novice" });
   assert.ok(setup.equipment.length > 0);
   assert.ok(setup.equipment.every(([id]) => ![data.slots.head, data.slots.cape].includes(data.item(id).equipSlot)));
   assert.ok(setup.inventory.every(([id]) => !data.isFood(id)));
@@ -246,7 +291,7 @@ test("Castle Wars roles leave spawn using only the player's visible surroundings
       target: () => null, attacker: () => null, nearbyPlayers: () => [1, 2],
       isPlayer: () => true, online: () => true, canAttack: () => false,
     };
-    const sdk = { ...require('./helpers/grouped.cjs')(flat), data: flat.data };
+    const sdk = { ...require('./helpers/grouped.cjs')(flat), data: { server: flat.data } };
     for (const role of ["guard", "flag", "attacker", "doorman"]) {
       const order = CW._test.play({ sdk, params: { role }, minigame: { memo: {} } }, 1000);
       const [x, y] = (role === "guard" ? ROUTES[team].guardUp : ROUTES[team].flagOut)[0].stand;

@@ -28,5 +28,6 @@ module.exports = {
     require("./colosseum/Commands.Colosseum")(api);
     require("./colosseum/CombatAchievements.Colosseum")(api);
     require("./colosseum/QuiverExchange.Colosseum")(api);
+    require("./colosseum/Echo.Colosseum")(api);
   },
 };

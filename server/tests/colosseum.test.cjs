@@ -145,6 +145,8 @@ function fakeApi() {
         hooks.dialogues.push(payload.variant);
         payload.handled = true;
       }
+      if (name === 'echo-boss:configure') payload.configured = hooks.echoConfigure !== false;
+      if (name === 'echo-boss:completed') hooks.echoCompleted?.(payload);
       if (name === 'pets:owns') payload.owns = hooks.ownsPet === true;
       if (name === 'pets:award') (hooks.petsAwarded ??= []).push(payload.itemId);
     },
@@ -2414,29 +2416,33 @@ test('a Special is forced once its 2-8 attack gap is up, from the pool the phase
   for (let i = 0; i < 50; i++) assert.equal(Sol.nextAttack(fight), 'triple', 'phase 1 has only the triple');
 });
 
-test("his first telegraph comes five ticks after he lands, not four", (t) => {
+test("his first telegraph comes five ticks after he lands, not four, and his first step six", (t) => {
   // Capture: R1 4922 -> 4927, and the first Sol fight of each of the six rsprox.net captures that
   // lands him (rsprox.net 1150 14765 -> 14770, rsprox.net 1156 9687 -> 9692, rsprox.net 1239 751 -> 756, rsprox.net 1247 741 -> 746, rsprox.net 4119
-  // 8603 -> 8608, rsprox.net 4143 647 -> 652): landing + 5, 7 of 7.
+  // 8603 -> 8608, rsprox.net 4143 647 -> 652): landing + 5, 7 of 7 - 38 of the 46 fights replayed, the rest waiting
+  // for the player to arrive. His first step is at landing+6 when he has to take one (6 of 6 that did before a late
+  // first swing).
   //
-  // On the wire the count and the tick are one apart: a register of N is spent on the tick it is
-  // set, so a register of 6 puts the first telegraph at landing+5. The harness has no
-  // engine combat step for him (see engineNpcCombat), so what it pins is the number and the
-  // relation, not a simulated swing.
+  // The swing is the attack timer, not the freeze: a freeze keeps him from moving, and a swing in reach is not a move
+  // (the replay found it going out at +4 when the player was already beside him). A register of N is spent on the
+  // tick it is set, so a register of 7 frees him on the 6th tick after it. The harness has no engine combat step for
+  // him (see engineNpcCombat), so what it pins is the two numbers, not a simulated swing.
   const { TimerKey } = PluginManager.getCoreApi();
   const { run, sol } = solRun('SolFirstAttack');
   t.after(() => run.end('left'));
+  assert.equal(sol.delay, 5, 'the first swing at landing+5');
   const freeze = sol.timers.get(TimerKey.FREEZE);
-  assert.equal(freeze - 1, 5, `the first telegraph at landing+5, got landing+${freeze - 1}`);
+  assert.equal(freeze - 1, 6, `the first step at landing+6, got landing+${freeze - 1}`);
 });
 
-test('Sol freezes five ticks on landing, follows the player, faces the player, and the spear lands at +3', (t) => {
+test('Sol is held on landing, follows the player, faces the player, and the spear lands at +3', (t) => {
   const { TimerKey } = PluginManager.getCoreApi();
   const { run, fight, sol, player } = solRun('SolTiming');
   t.after(() => run.end('left'));
-  assert.equal(sol.timers.get(TimerKey.FREEZE), 6, 'R1 4927: the freeze leaves him free at landing+5');
+  assert.equal(sol.timers.get(TimerKey.FREEZE), 7, 'he cannot step before landing+6 (6 of 6 first steps), his first swing being the attack timer');
   assert.ok(sol.flags.has('combat:smart-pathing'),
-    'capture: he follows the player out of reach (9 steps in 445 ticks), routed like any melee fighter');
+    'capture: he follows the player out of reach (9 moves in 445 ticks), routed like any melee fighter');
+  assert.equal(sol.steps, 2, 'and runs: the first live run, t5172 and t5283, are two tiles in a tick, and 940 of 940 moves in 17 recordings follow it');
   Sol.tick(run);
   assert.equal(sol.interaction, player, 'he faces the player every tick (R1: 126 facing blocks)');
   assert.ok(sol.flags.has('interaction:keep'), 'with the interaction kept, so the dedup keeps sending it');
@@ -4715,4 +4721,41 @@ test('the arena lets only its own player fight the run, and never its scenery', 
   run.sol = null;
   run.minimus = shaman;
   assert.equal(run.area.canAttack(player, shaman), false, 'Minimus is scenery');
+});
+
+test("Raging Echoes' Echo Sol: the waves are skipped, the Echo fight lands, pools come every 3 ticks, and its kill goes to the chest", (t) => {
+  hooks.echoCompleted = (request) => {
+    hooks.echoRequest = request;
+    request.completed = true;
+    request.queueReward([{ itemId: 30369, amount: 1 }]);
+  };
+  t.after(() => { delete hooks.echoCompleted; delete hooks.echoRequest; });
+  const player = fakePlayer('EchoRunner');
+  const run = Run.start(player, { echoToken: 'echo-token' });
+  t.after(() => run.end('left'));
+  assert.deepEqual([run.wave, run.stage], [11, 'starting'], 'no waves, no modifiers, no Minimus: the boss fight is next');
+  assert.deepEqual(run.loot.future.length > 0, true, "wave 12's loot is rolled and waiting");
+  ticks(5);
+  assert.equal(run.stage, 'sol', 'the fight begins as a confirmed wave 12 does');
+  run.stage = 'sol-landing';
+  Sol.land(run);
+  assert.equal(run.stage, 'wave');
+  assert.equal(run.solFight.echo, true);
+  const configure = hooks.emitted.findLast(([name, payload]) => name === 'echo-boss:configure' && payload.player === player)[1];
+  assert.deepEqual([configure.boss, configure.role, configure.token, configure.npc], ['sol-heredit', 'boss', 'echo-token', run.solFight.npc]);
+  const sol = run.solFight.npc;
+  sol.maxHp = sol.hp = 1725;
+  ticks(10);
+  assert.ok(run.sand.size > 0, 'molten pools from the start, as the enraged phase places them (every 3 ticks)');
+  sol.hp = 0;
+  sol.registered = false;
+  run.tick();
+  assert.equal(run.stage, 'won');
+  assert.equal(hooks.echoRequest.boss, 'sol-heredit');
+  assert.deepEqual(hooks.echoRequest.npcs, [sol]);
+  assert.ok(run.loot.rewards.some((entry) => entry.id === 30369), 'the Echo equipment is in the chest');
+  assert.ok(hooks.emitted.some(([name, payload]) => name === 'echo-boss:release' && payload.token === 'echo-token'));
+  assert.equal(hooks.emitted.filter(([name, payload]) => name === 'colosseum:wave-completed' && payload.player === player).length, 0, 'an Echo run completes no wave');
+  assert.equal(player.getAttribute(Sol.ATTR.KILLS) ?? 0, 0, "the normal Sol's kill count is left alone");
+  assert.equal(run.glory, 0, 'no Glory');
 });

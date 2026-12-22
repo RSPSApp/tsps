@@ -187,7 +187,8 @@ function payEntry(player, faction) {
     player.getInventory().delete(Common.core.ItemIdentifiers.ECUMENICAL_KEY, 1);
     // rsprox: spam (224/01461.txt:3604).
     player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, "Your ecumenical key melts into the door.");
-  } else {
+  } else if (!(player.getProfile?.() === "league" && Common.keepsEssence(player))) {
+    // Leagues: the kill count is never reduced (Wiki, Update:Revenant Cave Tweaks and Leagues II Fixes).
     Common.setEssence(player, faction, Common.getEssence(player, faction) - result.spendsEssence);
     player.sendMessage(`The door devours the life-force of ${result.spendsEssence} followers of ${faction.name} that you have slain.`);
   }
@@ -307,11 +308,23 @@ function respawnInChamber(event) {
   Common.later(Common.data.respawnTicks, () => chamber.area.spawn(chamber.row, chamber.slot));
 }
 
+/**
+ * A death in a boss room, shared or private, leaves the grave outside its door (Wiki, God Wars Dungeon:
+ * "dying inside one of the four God Wars Dungeon boss rooms").
+ */
+function graveOutside(request) {
+  const inside = chamberOf(request.player);
+  if (!inside) return;
+  const [x, y, z = 0] = inside[0].door.outside;
+  request.tile = { x, y, z };
+}
+
 function attachChambers(api) {
   loadChamberSpawns();
   api.persistAttribute(Common.ALTAR_ATTRIBUTE);
-  api.persistAttribute(Common.CHAMBER_ATTRIBUTE);
+  api.persistAttribute(Common.CHAMBER_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   const doors = Common.factions.map((faction) => faction.door.id);
   const altars = Common.factions.map((faction) => faction.altar);
   api.onObjectFirstClick(doors, openDoor);
@@ -322,4 +335,4 @@ function attachChambers(api) {
   api.onNpcDeath(respawnInChamber);
 }
 
-module.exports = { attachChambers, instanceOf };
+module.exports = { attachChambers, instanceOf, payEntry };

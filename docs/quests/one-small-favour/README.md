@@ -97,6 +97,9 @@ Each holds the player while it plays and ends cleanly if the chat is closed earl
 - **fixed** The Slagilith stayed until it died or the player logged out. It now goes five minutes
   after it rises (Wiki: "The Slagilith will disappear within 5 minutes after it is summoned."; the
   exact five minutes are ours); another cast brings a new one.
+- **fixed** (#8752) After Big Chompy Bird Hunting, Rantz shows as 14794 (multinpc 1470, varp 293 at 65), which the
+  quest didn't list: he asked the favour, but agreeing left the quest at 110 and Gnormadium kept his everyday talk.
+  The recording's Rantz is 14794 too, and agreeing sets 115 (t4359).
 - **open** The rock pile woken by the first cast is shared by everyone; logging out mid-wake is
   handled in code but has no test and was not probed in game.
 - **open** A herbal tincture dropped and replaced by the Apothecary can be picked up again, so the

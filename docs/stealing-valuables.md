@@ -112,7 +112,9 @@ Search on a chest, wardrobe or jewellery case of the house the player broke into
   Check (op3) on an urchin at that level shows the box alone.
 - **The information** (1105):
   - The first lookup is free. Later ones cost 15 valuables, on "Pay 15 valuables for information?". Gladiator rank
-    (8,000 Glory) makes every lookup free (Wiki).
+    (8,000 Glory) makes every lookup free (Wiki). In Demonic Pacts, confirming a subsequent
+    lookup still counts for **Pay an Urchin for Information** when Gladiator waives the fee. The
+    introductory gift does not count. See [League VI player reports](https://www.reddit.com/r/2007scape/comments/1t9k690/leagues_unable_to_complete_task_after_completing/).
   - The urchin names the vacant house ("Looks like Caius isn't home right now. Go quickly!"), or the next to go ("I
     hear that Victor might be leaving his house soon.").
   - Varbit `varlamore_thieving_house_last_checked` holds the house number told: 1 Lavinia, 2 Victor, 3 Caius.

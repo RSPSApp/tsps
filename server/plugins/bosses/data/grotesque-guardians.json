@@ -17,6 +17,7 @@
     "locs": {
       "entrance": "slayer_roof_entrance",
       "exit": "slayer_roof_exit",
+      "chest": "gargboss_gravestone_retrieval",
       "bell": ["slayer_roof_bell", "slayer_roof_bell_noquickstart", "slayer_roof_bell_quickstart"]
     },
     "items": {
@@ -164,11 +165,12 @@
     "_calibrated": "how often he tramples someone who stays under him",
     "every": 4
   },
+  "_prison": "rsprox 2215, 2216 and 2217: ticks from one prison to the next. The second came 67, 81 and 80 ticks after the first (no kill inside 74 saw one: 1143, 1144, 1754, 1863), later ones 173 to 299 after the last. A gap is rolled here, and his first attack from then on is the prison.",
   "prison": {
     "max": 65,
     "escapeTicks": 5,
-    "_calibrated": "how often it comes back",
-    "every": 8
+    "second": [67, 81],
+    "later": [173, 299]
   },
   "kill": {
     "monster": "Grotesque Guardians",
@@ -732,6 +734,8 @@
     "stoned": "You have been trapped in stone!",
     "trampled": "You get trampled under Dusk's massive body.",
     "sphere": "You absorb the energy sphere.",
+    "chestEmpty": "The chest is empty, there's nothing to collect. If you died before collecting any items that were once in here, they will have been lost.",
+    "chestHolds": "A magical force prevents you from accessing the roof. Please collect/discard your items from the magical chest first.",
     "locked": "The roof entrance is locked. Perhaps a key would open it.",
     "closeOneMinute": "<col=ff0000>The instance will close automatically in 1 minute.",
     "closeThirtySeconds": "<col=ff0000>The instance will close automatically in 30 seconds.",

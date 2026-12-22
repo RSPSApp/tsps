@@ -3,7 +3,7 @@
 // and which items are kept.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { script } = require("../plugins/bots/bot-scripts/GatherScript.plugin.js");
+const { script } = require("../plugins/bots/bot-scripts/Gather.script.js");
 
 const task = (name) => script.tasks.find((t) => t.name === name);
 const items = (...names) => names.map((name, slot) => ({ name, slot, count: 1 }));
@@ -11,7 +11,7 @@ const defaults = () => Object.fromEntries(Object.entries(script.params).map(([k,
 
 function ctx({ inventory, dropWorks = true, gatherResult = { success: true }, params = {} }) {
   const calls = [];
-  const sdk = {
+  const sdk = { client: {
     read: { getInventory: () => inventory, getPlayer: () => ({ x: 0, y: 0 }) },
     actions: {
       dropItem: async (name) => { calls.push(["drop", name]); if (dropWorks) for (let i = inventory.length - 1; i >= 0; i -= 1) if (inventory[i].name === name) inventory.splice(i, 1); return { success: true }; },
@@ -19,7 +19,7 @@ function ctx({ inventory, dropWorks = true, gatherResult = { success: true }, pa
       gather: async () => gatherResult,
       waitForTicks: async () => {},
     },
-  };
+  } };
   return { calls, ctx: { sdk, params: { ...defaults(), ...params }, state: {}, log() {} } };
 }
 

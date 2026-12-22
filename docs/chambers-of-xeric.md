@@ -119,6 +119,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - Reaching plane 2, plane 1 (three-floor layouts) and the Olm's chamber completes the Upper, Middle and Lower levels: "<Level> level complete! Duration: m:ss", and the respawn moves to that floor's start.
 - Durations are ticks since "The raid has begun!" (the CM runs: 7:52.80 is 788 ticks), shown as `m:ss`, or `m:ss.cc` with `option_precise_timing` (11866) on.
 - The raid's announcements (begun, map layout, level complete, completion, special loot, "slain by" drops) are friendschatnotification messages (type 11).
+- These raider action lines are spam (type 105) in every public recording that has them (rsprox 820, 843, 3282, 3285, 3389; rev 234-235, all Grid Master worlds): "You swing your axe..." at the Ice Demon's saplings (26, all five) and at the Muttadiles' tree (25, in 3282 and 3285), "You hack away some of the meat." (17), "Some cavern grubs have hatched; you take them." (26), "You douse the flame." (8), "As you pass through the barrier, a sense of dread washes over you." (5), "You swing your pick at the rocks..." (1). Others are game messages, such as "You hack away the final pieces of meat." (1) and "You leap away from the flame, getting slightly scorched in the process." (2).
 - Music: Upper Depths (492) on the top floor, Lower Depths (487) below it, Fire in the Deep (493) at the Olm, silence (147) on completing, through the map's `getMusicTrack`; jingle 152 on completing.
 - The party tab (500) replaces the chat-channel tab:
   - Varbits: 5423 you lead, 5424 raiders, 9540 the scale, 12285 the highest combat level, 5425 the stage (5 once complete, which stops the client's timer), 6386 the timer (sent at least every 7 ticks).
@@ -133,6 +134,8 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 **Deaths are safe** (Wiki):
 - 40% of the player's points are lost; if they had under 5% of the team's total, the team loses 5% instead.
 - Raid-only items drop where they fell, and they wake at the floor's respawn.
+- A death under way finishes as the raid's, whatever happens meanwhile: a raider who leaves while dying (the steps, an escape crystal, leaving the channel) goes once they are up at the respawn, and a raid ending (no one left to lead it) waits for its raiders' deaths. A Reload is refused until the death ends. A death that never ends holds them for 10 ticks at most, as a logout's wait does.
+- A raider let go by the raid is still the raid's until the fade moves them out: a death begun or under way in that tick is safe and gets up on Mount Quidamortem with everything, and a logout in it saves them there, not on the raid's map. A death that stops on an error before its death hooks ran is handled the same way; one that stops after them has had the raid's death already and is not counted again (`player:death-failed`).
 
 **Leaving:**
 - The first room's steps: "You will not be able to rejoin this raid again." (Leave the raid. / Stay.). Out is (1246, 3558) on the mountain.
@@ -175,6 +178,8 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 **Scaling** (`Monsters.ChambersOfXeric.js`): base stats and bonuses from the Wiki's DPS calculator data, scaled as its Chambers of Xeric code does (checked against its tests): levels by the party's highest Hitpoints level, hitpoints by its highest combat level, both by party size, +50% in Challenge Mode (Tekton's defence +20%/+35%). Scavengers and vespine soldiers scale as solo monsters; the Olm's hitpoints follow its own formula. Core gives an NPC its own stats and max hit with `NPC.setCombatOverride` (core change). Max hits grow with the scaled offence (a derived rule; the Wiki gives them at base scale).
 
 **Stat restore** (Wiki, Mod Ash): each monster's drained stats come back at its own rate.
+
+**Immunity** (`Room.immune`, asked through `api.onNpcImmune`): a hit rolled at a boss that can't be hurt just then is a 0, with no damage XP and no points; a hit rolled before that still lands in full. The 0 stays one whatever writes the damage later (`HitDamage.block`: a scythe's later hits, a bounce, a life leech). Recorded for Vasa Nistirio at a crystal (234/00820, 239/930011), the vanguards' shells (234/00843, 234/03285, 235/03389, 239/930011, 239/930012), the Olm's left claw clenching or under its infinity sign (234/00820, 234/03282, 239/930011, 239/930012; the healing hits pay no XP) and Tekton reaching his anvil (234/00820). The same rule covers Vasa preparing his spell, his crystals, Tekton against Ranged, a landed Vespula or vespine soldier against Ranged and Magic, the large Muttadile in the water, a fallen claw, and Guardians without a pickaxe; no recording shows those struck. Burns and other status damage are rolled by the same rule (Wiki, Burn: a burn is Ranged damage, and Tekton takes none). A ranged thrall doesn't hurt a crystal, and no thrall hurts a Guardian (Wiki); a crystal Vasa isn't at takes nothing from any thrall. The dragon warhammer's special still lowers a Guardian's Defence (Wiki, Mod Ash). At a crystal Vasa takes no rebounds either (Wiki: recoil works in his combat form), and the clenched claw takes no direct damage.
 
 **Drops** from the raid's monsters are everyone's at once (captures: timeUntilPublic 0). Bosses announce them: "As Tekton is slain by X, his supplies are dropped for all."
 
@@ -264,7 +269,7 @@ All five recordings have the room (four solo, one duo).
 
 - The tendrils, meat tree and both muttadiles are there from the start; passing the tendrils is a two-tile walk with sound 3728.
 - Submerged, the large one fires projectile 393 every 6 ticks. The small one spits (7421, projectile 1291, sound 385) about every 4 ticks and bites up close.
-- The small one dies and goes 3 ticks later; the large one then crawls out a tile a tick for 5 ticks, turns, and attacks 2 ticks later with spits, magic (7422, projectile 393), bites and slams (7424, sound 163).
+- The small one dies and goes 3 ticks later; the large one then crawls out a tile a tick for 5 ticks, turns (it can be attacked from then on), and attacks 2 ticks later with spits, magic (7422, projectile 393), bites and slams (7424, sound 163).
 - Below half health they eat from the tree: 3 bites on consecutive ticks, 15% of their hitpoints each (35 at 236, 37 at 250), at most three meals. Heals show as hitsplat 6.
 - Chopping the tree rolls every 5 ticks: "You swing your axe...", then "You hack away some of the meat." with a hitsplat on the tree.
 
@@ -273,7 +278,7 @@ All five recordings have the room (four solo, one duo).
 Recordings 843, 3285 and 3389.
 
 - Woken, they stir (7428) and take their roles 5 ticks later. Each attacks every 4 ticks: melee 7441, ranged 7446 with three different projectiles (1332-1334) landing 2 ticks later as gfx 305, magic 7436 with three projectiles 1331 landing 3 ticks later as gfx 659.
-- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later; their first attack comes 5 ticks after that.
+- Balance is checked every 2 ticks and a shuffle follows at once. Swirls (57 on the healthiest, 56 on the lowest) show from about half the limit. They fall into their shells on one tick, heal to full 4 ticks in when out of balance (7431), and stand up 9-13 ticks later; their first attack comes 5 ticks after that. Clicking a shell attacks nothing; a hit already on its way lands in full (up to 6 ticks later).
 
 ## Vasa Nistirio, from rsprox captures
 
@@ -287,6 +292,8 @@ Recording 820 has a whole fight (five specials), 3282 the end of one.
 ## Vespula, from rsprox captures
 
 Recordings 820 (a whole fight at the portal), 843 and 3389.
+
+**Unverified on live:** the recordings show the tendril objects but no crossing interaction. The server crosses perpendicular to the barrier in the current rotation and checks the landing tiles against instance collision. It prefers the clicked lane and falls back to the other lane. If neither is clear, it leaves the player in place without dealing crossing damage. This guard prevents forced movement into blocked terrain. We have not observed both lanes blocked in a generated room.
 
 - She stings a random grub with 7454 and sound 570; swinging at the portal enrages her and closes the tendrils, and enraged she stings every 3 ticks (sound 819), dropping to flying for a tick every 21. Under attack, the portal fires projectile 1366 every 2 ticks, draining 3 prayer (or 3 hitpoints) from raiders within 8 tiles.
 - A stung grub goes to 71 of 125 hitpoints and loses one a tick. At 0 a soldier hatches (7460, gfx 1365), and the grub is healthy again 37 ticks later; soldiers heal every 5 ticks (gfx 1367, sound 808).
@@ -328,6 +335,8 @@ Recording 3389 (solo).
 
 - The orb fizzles at the end of its path (gfx 119, sound 219) and the next comes as it goes a tick later; meeting a crab it takes its colour (sound 3274). At the wrong crystal it bursts as a bolt, on a player as a wave.
 - Lighting a crystal turns it white (29762, sound 1476), gives 400 points, and the dark crystal brightens a step 1-3 ticks later; with all four the crabs go at 4 ticks and the dark crystal shatters at 5 (gfx 1326).
+- Every hitsplat on a crab is a 0 and pays no damage XP (3389, 236/911325, 239/930011, 239/930012). They take no damage from anything (`NPC.setTakesNoDamage`), recoil, Vengeance and League reflects included; those rebounds on a crab are not recorded.
+- A thrall's attack colours a crab like a player's: zombified red, skeletal green, ghostly blue (Wiki, 16 September 2026; no recording has it).
 - Struck crabs keep their colour about 12 ticks; smashing: player 1755, crab gfx 245, sounds 556 and 2727; crabs bite with 2368.
 
 ## Thieving, from rsprox captures
@@ -348,7 +357,7 @@ All five recordings (820 a long multi-player fight, 3389 a quick solo one).
 - It rises 7 ticks after the barrier is passed, with "The Great Olm rises with the power of <col=00ff00>acid</col>." (flame ff0000, crystal ff00ff) at once, the rising locs and the parts' dormant NPCs (7551/7552/7550) with them, the rising animations a tick later, the risen ids (7554/7555/7553) at 6 and attacking at 7 (at 10 on later rises). All three powers are used before any repeats.
 - Head projectiles leave 32 cycles in from height 340-360: magic 1339 (sound 3749), ranged 1340 (1784), spheres 1341/1343/1345 landing at 180 cycles (1784), acid 1354, the burn 1349 (585), fire walls 1347 (3750), bombs 1357 (exploding 11 ticks after the throw, gfx 40, sound 1021). Targeted falling crystals come every 2 ticks (projectile 1352, gfx 1353, sound 3821, "The falling crystal shatters into you.").
 - A claw falls (7352 / 7370), its cave 2 ticks later; with the right claw down the left grips (7363). The last claw down: the head falls 4 ticks later, its cave at 6, and it rises across the chamber at 38.
-- Fire walls: 1348s are thrown at once, the blocking loc 26209 comes at 2 ticks and the NPCs at 4. Douse is the fire NPC's real op1 (all 8 captured douses), reach 10: it plays the raider's castable water or ice spell without using runes, and the loc goes a tick later. Using a watering can or water gourd on it, or casting on it, work too (Wiki).
+- Fire walls: 1348s are thrown at once, the blocking loc 26209 comes at 2 ticks and the NPCs at 4. Douse is the fire NPC's real op1 (all 8 captured douses), reach 10: it plays the raider's castable water or ice spell without using runes, and the loc goes a tick later. With nothing to douse with: game message "The magical fire doesn't seem likely to be affected by anything you're carrying." (11 times in 5 recordings, as 227/910501 tick 4552), once a tick however many clicks. More clicks on a doused flame, whose NPC stays 2 ticks, do nothing (227/910534 ticks 5777-5778). Using a watering can or water gourd on it, or casting on it, work too (Wiki).
 - Deep burn: every 8 ticks from landing, draining all five combat stats. A claw's fall: at 3 ticks it becomes marker 7556 with headbar 8, back at 33 if not paired. The clench: 7360 at once, 7361 at 3, 44 ticks.
 - Crystals in a transition: every 2 ticks, one on a raider and one per third of the chamber (two with four or more).
 - The live messages (sphere colours ff3045 / 229628 / 3366ff, swaps, pairing, the clench, Life Siphon, deep burn) are used word for word.

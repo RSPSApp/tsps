@@ -80,6 +80,34 @@ test("the repeat-kill guard keys a bot by its account, not by the host \"bot\" e
   assert.equal(botKiller.getAttribute("pvp:killstreak"), 1, "a bot's kill on another bot is not a kill on its own host");
 });
 
+test("the repeat-kill guard knows one address however it is written (direct as ::ffff:, through a proxy plain)", (t) => {
+  const direct = actor(t, { host: "::ffff:192.0.2.7" }).p;
+  const proxied = actor(t, { host: "192.0.2.7" }).p;
+  defeated({ killer: direct, victim: proxied });
+  assert.ok(!direct.getAttribute("pvp:killstreak"), "an alt on the killer's own address");
+
+  const killer = actor(t).p;
+  defeated({ killer, victim: direct });
+  defeated({ killer, victim: proxied });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 1, "two accounts on one address are one target");
+  defeated({ killer, victim: actor(t, { host: "192.0.2.8" }).p });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 2, "another address is another target");
+});
+
+test("recent kills saved in the other address form, and those of bots, still count as repeated kills", (t) => {
+  const killer = actor(t).p;
+  // The list is saved with the character; a direct connection's entry used to keep its "::ffff:".
+  killer.setAttribute("killstreaks:recent-kills", ["::ffff:192.0.2.9", "bot:bot 1005"]);
+  defeated({ killer, victim: actor(t, { host: "::ffff:192.0.2.9" }).p });
+  defeated({ killer, victim: actor(t, { host: "192.0.2.9" }).p });
+  const bot = actor(t, { bot: true, host: "bot" }).p;
+  bot.setUsername("Bot 1005");
+  defeated({ killer, victim: bot });
+  assert.ok(!killer.getAttribute("pvp:killstreak"));
+  defeated({ killer, victim: actor(t, { host: "192.0.2.10" }).p });
+  assert.equal(killer.getAttribute("pvp:killstreak"), 1, "a new address still counts");
+});
+
 test("a PvP world (PvpMode on) still pays its blood money rewards", (t) => {
   Presets.register(new Proxy({}, { get: (object, name) => real[name] ?? (() => {}) }));
   assert.equal(Presets.isEnabled(), true);
@@ -114,7 +142,7 @@ test("the repeat-kill guard tells apart two bots spawned through Spawn.Bots (the
   assert.equal(killer.p.getAttribute("pvp:killstreak"), 2, "the same spawned bot again is a repeated kill");
 });
 
-test("bot kills pay no blood money and suppress carried currency even outside the Wilderness", (t) => {
+test("a bot kill pays blood money, and a bot's carried currency drops to a bot killer like any player's (no bot-vs-bot veto)", (t) => {
   require("./helpers/sdk-core.cjs");
   require("../plugins/bots/Bots.plugin").register(PluginManager.createApi("Bots"));
   const killer = actor(t, { bot: true }).p;
@@ -122,11 +150,11 @@ test("bot kills pay no blood money and suppress carried currency even outside th
   t.mock.method(Presets, "isEnabled", () => true);
   killBot(t, killer);
   defeated({ killer, victim });
-  assert.equal(money(killer), 0);
+  assert.ok(money(killer) > 0, "a bot's kill pays as a player's does: the veto is gone");
   victim.setLocation(new core.Location(3446, 4005, 0));
   for (const id of [core.ItemIdentifiers.COINS, core.ItemIdentifiers.BLOOD_MONEY, core.ItemIdentifiers.SHARK]) {
     const event = { player: victim, killer, item: new core.Item(id, 1), dropEligible: true, handled: false };
     PluginManager.emitPlayerDeathItemDrop(event);
-    assert.equal(event.handled, id !== core.ItemIdentifiers.SHARK);
+    assert.equal(event.handled, false, `item ${id}: the Bots plugin no longer handles currency between bots`);
   }
 });

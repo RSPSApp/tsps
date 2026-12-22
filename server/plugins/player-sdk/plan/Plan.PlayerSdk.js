@@ -49,10 +49,52 @@ const hostApi = () => host?.api ?? null;
 function configure({ shipped, triggers = [] } = {}) {
   if (shipped) {
     Plans.useShipped(shipped);
-    // A shipped plan may define its own trigger in its JSON (`uses` a built-in one, with `args`).
-    for (const plan of Plans.DEFAULTS) if (plan.trigger?.uses === FillAreas.fillAreas.id) FillAreas.derive(plan.trigger);
+    for (const trigger of ownTriggers(Plans.DEFAULTS)) FillAreas.derive(trigger);
   }
   for (const trigger of triggers) Triggers.registerTrigger(trigger);
+}
+
+/** The triggers shipped plans define themselves in their JSON (`uses` a built-in one, with `args`). */
+const ownTriggers = (plans) => plans.map((plan) => plan.trigger).filter((trigger) => trigger?.uses === FillAreas.fillAreas.id);
+
+/**
+ * Reads the shipped plan files again, without a restart, and checks them all against `scripts` (the script ids there will be). Changes
+ * nothing yet: `commit()` puts them in place. Throws when a file is no valid plan, or a plan whose file is gone still runs. Runs keep the
+ * plan they started with (`running` names them), and a plan edited on this server keeps its edit over the file (`edited`).
+ */
+function prepareShipped({ scripts }) {
+  const before = new Map(Plans.DEFAULTS.map((plan) => [plan.id, plan]));
+  const next = Plans.readShipped();
+  const own = new Map(ownTriggers(next).map((trigger) => [trigger.id, trigger]));
+  const gone = ownTriggers(Plans.DEFAULTS).map((trigger) => trigger.id).filter((id) => !own.has(id));
+  const known = {
+    scripts: new Set(scripts),
+    triggers: new Set([...Triggers.list().map((trigger) => trigger.id).filter((id) => !gone.includes(id)), ...own.keys()]),
+    checkArgs: (id, args) => (own.has(id) ? FillAreas.check(args) : Triggers.triggerById(id)?.check?.(args)),
+  };
+  for (const plan of next) {
+    if (Plans.normalize(plan, known).id !== plan.id) fail(`Plan '${plan.id}': the id is lowercase, without spaces around it`);
+    if (own.has(plan.trigger?.id)) Triggers.defineTrigger({ ...plan.trigger, run: FillAreas.run });
+  }
+  const ids = new Set(next.map((plan) => plan.id));
+  const added = next.filter((plan) => !before.has(plan.id)).map((plan) => plan.id);
+  const changed = next.filter((plan) => before.has(plan.id) && JSON.stringify(before.get(plan.id)) !== JSON.stringify(plan)).map((plan) => plan.id);
+  const removed = [...before.keys()].filter((id) => !ids.has(id));
+  const sources = new Map(Plans.list().map((plan) => [plan.id, plan.source]));
+  const runsOf = (list) => list.flatMap((id) => Plans.instancesOf(id).map(([name]) => name));
+  const orphans = runsOf(removed.filter((id) => sources.get(id) !== "edited"));
+  if (orphans.length) fail(`${orphans.join(", ")} still run a plan whose file is gone: stop them first`);
+  const edited = changed.filter((id) => sources.get(id) === "edited");
+  return {
+    added, changed, removed, edited, running: runsOf(changed.filter((id) => !edited.includes(id))),
+    commit() {
+      Plans.replaceShipped(next);
+      for (const trigger of own.values()) FillAreas.derive(trigger);
+      // A run that waits for a trigger no plan defines any more keeps it; it goes with a later reload or restart.
+      const waiting = new Set(Plans.list().flatMap((plan) => plan.instances.map((run) => run.trigger?.id)));
+      for (const id of gone) if (!waiting.has(id)) Triggers.unregisterTrigger(id);
+    },
+  };
 }
 
 /** The scripts and triggers there are, for checking a plan before it is saved. */
@@ -81,6 +123,22 @@ function updatedPlan(current, changes = {}) {
   if (changes.trigger !== undefined) {
     if (changes.trigger === null) delete plan.trigger;
     else plan.trigger = changes.trigger;
+  }
+  if (changes.onKill !== undefined) {
+    if (changes.onKill === null) delete plan.onKill;
+    else plan.onKill = changes.onKill;
+  }
+  if (changes.noBotDrops !== undefined) {
+    if (changes.noBotDrops === null) delete plan.noBotDrops;
+    else plan.noBotDrops = changes.noBotDrops;
+  }
+  if (changes.retry !== undefined) {
+    if (changes.retry === null) delete plan.retry;
+    else plan.retry = changes.retry;
+  }
+  if (changes.onDeath !== undefined) {
+    if (changes.onDeath === null) delete plan.onDeath;
+    else plan.onDeath = changes.onDeath;
   }
   return plan;
 }
@@ -111,6 +169,10 @@ function update(id, changes, { applyToRuns = false } = {}) {
     const values = Plans.resolveVariables(saved, Object.fromEntries(Object.entries(record.values ?? {}).filter(([name]) => specs[name])));
     const rows = Plans.expand(saved, values);
     const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
+    record.onDeath = saved.onDeath ?? null;
+    record.onKill = saved.onKill ?? null;
+    record.noBotDrops = saved.noBotDrops ?? null;
+    record.retry = saved.retry ?? null;
     runs.push(Plans.applyRows(name, rows, {
       deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
       play: (args) => need().play(args), unplay: (player) => need().unplay(player), setup: setUpPlayer,
@@ -132,7 +194,7 @@ function remove(id) {
 }
 
 /** The plan's rows with named players in the bots' places (one each), for deploy/preview `rows`. */
-const players = (id, names, variables, rows = null) => Plans.onPlayers(id, names, coerce(id, variables), rows);
+const players = (id, names, variables, rows = null, minutes = null) => Plans.onPlayers(id, names, coerce(id, variables), rows, minutes);
 
 /**
  * How a run waits for a trigger: { id, ask, question? }, or null for a run now. `trigger` is a trigger's
@@ -154,17 +216,19 @@ function triggerSpec(plan, trigger, ask, values = null) {
  * own unless told otherwise) the run, a copy named castle-wars_1, waits and logs nothing in until it
  * fires; "now" logs its bots in at once. Rows without a location log in at `location`; `players` run
  * the plan's rows instead of new bots (now); `rows` replace its rows for this run (their script
- * parameters as set in ::bots, say).
+ * parameters as set in ::bots, say); `minutes`, with `players`, is how long the run on them lasts (in place of the rows' own).
  */
-function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask } = {}) {
+function deploy(id, { location, variables, players: names, rows, source = "plan", trigger, ask, minutes } = {}) {
   const values = coerce(id, variables);
   const named = names?.length > 0;
   if (named && trigger && trigger !== "now") fail("A trigger fills with new bots: run on players now");
+  // New bots stay for the plan's run: a time limit is only for players, refused rather than silently ignored.
+  if (minutes != null && !named) fail("minutes is for a run on players (players: [names]); bots stay for the run");
   const plan = Plans.chosen(Plans.get(id), named ? null : rows);
   const spec = named ? null : triggerSpec(plan, trigger, ask, Plans.resolveVariables(plan, values));
   return Plans.deploy(id, {
     location, source: spec ? "trigger" : source, variables: values, trigger: spec,
-    rows: named ? Plans.onPlayers(id, names, values, rows) : rows ?? null,
+    rows: named ? Plans.onPlayers(id, names, values, rows, minutes ?? null) : rows ?? null,
     deploy: deployBots,
     play: (args) => need().play(args),
     setup: setUpPlayer,
@@ -213,7 +277,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.noBotDrops !== null && record.noBotDrops !== undefined ? { noBotDrops: record.noBotDrops } : {}), ...(record.retry ? { retry: record.retry } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }
@@ -300,7 +364,8 @@ function holds(condition, value) {
  * first (for new bots always; for players only when the row's setup says "default"), then the row's own,
  * each with its `when` parts resolved against the script's parameters (defaults filled in):
  *   { when: [{ params: { style: "melee", kit: { not: "none" } }, setup: { ... } }], skills: { ... } }
- * `pvpKit` (a kit id or "random") and `generate` (an account maker, `{ id: "living", persona: "$persona" }`) are rolled per bot by the host.
+ * `pvpKit` (a kit id or "random", or a draw `{ kit, profile, style, hotspot }` whose drawn values are pinned on the
+ * bot's parameters) and `generate` (an account maker, `{ id: "living", persona: "$persona" }`) are rolled per bot by the host.
  */
 function expandSetup({ script, params = {}, setup, players = false }) {
   const given = [].concat(setup ?? []);
@@ -315,6 +380,14 @@ function expandSetup({ script, params = {}, setup, players = false }) {
     // "$name" in pvpKit is the script's parameter of that name (empty: a random kit).
     const ref = typeof rest.pvpKit === "string" ? /^\$(\w+)$/.exec(rest.pvpKit)?.[1] : null;
     if (ref) rest.pvpKit = values[ref] || "random";
+    // A PvP draw (`{ kit, profile, style, hotspot }`, each "$name" or a value): the host draws the rest per bot,
+    // and pins what it drew on that bot's parameters. Empty or "any" is drawn.
+    if (rest.pvpKit && typeof rest.pvpKit === "object") {
+      rest.pvpKit = Object.fromEntries(Object.entries(rest.pvpKit).map(([key, value]) => {
+        const resolved = typeof value === "string" && /^\$\w+$/.test(value) ? values[value.slice(1)] : value;
+        return [key, resolved == null || resolved === "" || resolved === "any" ? null : resolved];
+      }));
+    }
     // "$name" in a generator's arguments is the script's parameter of that name.
     if (rest.generate) rest.generate = Object.fromEntries(Object.entries(rest.generate).map(([key, value]) => [key, typeof value === "string" && /^\$\w+$/.test(value) ? values[value.slice(1)] ?? "" : value]));
     if (Object.keys(rest).length) out.push(rest);
@@ -326,8 +399,37 @@ function expandSetup({ script, params = {}, setup, players = false }) {
   return out;
 }
 
+/**
+ * One bot's PvP kit, rolled by the plan: a kit id ("random" or empty: any), or a draw `{ kit, profile, style, hotspot, emptySlots }`
+ * (null parts drawn). Returns `{ setup, params }`: the kit as an account setup, and for a draw the profile and kit it drew, which
+ * the host pins on that bot's parameters so its script plays the kit it was given.
+ */
+function rollKit(pvpKit) {
+  const { drawSetup } = require("./pvp/Loadout.PlanPvp");
+  // A minigame's draw (`{ game, ...its script's parameters }`): the game's tier, band and gear rules; the script is handed
+  // what was drawn as its `fighter` parameter.
+  if (pvpKit && typeof pvpKit === "object" && pvpKit.game) {
+    const game = require("./pvp/Minigames.PlanPvp").GAMES[pvpKit.game];
+    if (!game) throw new Error(`No PvP kit draw for the game '${pvpKit.game}'`);
+    const chosen = game(pvpKit);
+    if (!chosen) return { setup: {}, params: {} };
+    const { setup, params } = drawSetup(chosen.draw, chosen.adjust);
+    // What the game asks of the fighter besides its kit (Bounty Hunter's crater refuses protection prayers: `smiteOnly`).
+    return { setup, params: { fighter: { ...params, ...(chosen.fighter ?? {}) } } };
+  }
+  if (pvpKit && typeof pvpKit === "object") return drawSetup(pvpKit);
+  const { setup } = drawSetup({ kit: pvpKit === "random" || pvpKit == null ? null : pvpKit, profile: "standard" });
+  return { setup, params: {} };
+}
+
 /** New bots log in with their script's default setup and the row's own on top. */
-const deployBots = (args) => need().deployBots({ ...args, setup: expandSetup({ script: args.script, params: args.params, setup: args.setup }) });
+const deployBots = (args) => {
+  const setup = expandSetup({ script: args.script, params: args.params, setup: args.setup });
+  // A new bot is deployed already through the welcome screen and Death's tutorial (no one sits at its screen), unless the plan's
+  // setup says `onboarded: false` (the `onboarded` account setup field, a deployment option like any other).
+  const says = setup.some((part) => part && typeof part === "object" && part.onboarded !== undefined);
+  return need().deployBots({ ...args, setup: says ? setup : [{ onboarded: true }, ...setup] });
+};
 
 /** An online player's setup as a row hands it out (the script's default only when asked for). */
 const setUpPlayer = ({ username, setup: given, script, params }) =>
@@ -346,8 +448,9 @@ const slug = (script) => String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "
  * each Pest Control lander, each Last Man Standing mode). Every login, every script started on a
  * player and every account setup is a plan's.
  */
-function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, source = "run", ...rest }) {
+function run({ script, params = {}, count, at, location, players: names, setup, prefix, activity, trigger, ask, brain, minutes, source = "run", ...rest }) {
   if (!script && !(names?.length && setup)) fail("Name a script (or players and a setup)");
+  if (minutes != null && !names?.length) fail("minutes is for a run on players (players: [names]); bots stay for the run");
   if (script && !need().scripts().has(script)) fail(`No script '${script}'`);
   const where = at ?? location;
   const waits = trigger && trigger !== "now" ? String(trigger) : null;
@@ -363,7 +466,7 @@ function run({ script, params = {}, count, at, location, players: names, setup, 
     const chosen = triggerRows({ script, trigger: waits, params, count, at: where, countSet: count !== undefined });
     rows = chosen.rows;
     own = { id: waits, ask: askOf(ask) ?? chosen.ask };
-  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}) });
+  } else if (names?.length) rows.push({ script: script ?? "", players: names, params, ...(setup ? { setup } : {}), ...(brain ? { brain } : {}), ...(minutes != null ? { minutes } : {}) });
   else {
     for (let left = Math.floor(Number(count ?? 1) || 0), at = 0; left > 0 && rows.length < Plans.MAX_ROWS; left -= ROW_MAX, at += ROW_MAX) {
       const given = rest.names?.slice(at, at + ROW_MAX);
@@ -489,7 +592,7 @@ function triggerDeps(S) {
 
 /** Once the world is up: running plans' kept rows stay full, and each run with a trigger runs it. */
 function start(S) {
-  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name) });
+  const stopKeeper = Plans.startKeeper(S, { deployBots, removeBot: (name) => need().removeBot(name), unplay: (name) => need().unplay(name), setup: setUpPlayer, restore: (name) => need().restoreLoadout?.(name) });
   const stopTriggers = S.every(1, () => Triggers.tick(triggerDeps(S)));
   return () => {
     stopKeeper?.();
@@ -499,6 +602,9 @@ function start(S) {
 
 /** A bot logged out some other way: it is no longer part of its plan. */
 const forgetBot = (name) => Plans.forget(name);
+
+/** What the supervisor does when this bot's script fails: `{ max, backoffSeconds }` from its row, its plan or the script's default plan (a plan's `retry`). */
+const retryOf = (username) => Plans.retryOf(username);
 
 
 /** sdk.plan.brain.grant(player, { persona, tools, model, limits }): lets a bot's saved script think with a model (sdk.llm). A plan row's `brain` does the same for its bots. */
@@ -533,11 +639,11 @@ function brainProvider() {
 
 module.exports = {
   brain: Object.freeze({ grant: brainGrant, revoke: brainRevoke, policy: brainPolicy, usage: brainUsage, useProvider: brainUseProvider, provider: brainProvider }),
-  useHost, configure, hostApi, _host: () => host,
+  useHost, configure, prepareShipped, hostApi, _host: () => host,
   list, get, save, update, remove, preview, parameters, players, updatedPlan,
   deploy, stop, stopAll, run, runPlan, saveRun, setParams, scriptTriggers,
   triggers: () => Triggers.list(), defineTrigger: Triggers.defineTrigger, registerTrigger: Triggers.registerTrigger,
   isTriggerSource: Triggers.isTriggerSource, CATEGORIES: Plans.CATEGORIES,
-  expandSetup, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
+  expandSetup, rollKit, retryOf, defaultPlan, ask, setup, start, triggerDeps, forgetBot, coerceVariables: Plans.coerceVariables,
   QUESTION: Triggers.QUESTION, YES: Triggers.YES, NO: Triggers.NO,
 };

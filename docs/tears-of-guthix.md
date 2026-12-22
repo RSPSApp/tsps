@@ -12,12 +12,46 @@ and [Chasm of Tears](https://oldschool.runescape.wiki/w/Chasm_of_Tears).
   needs no new adventures. The completed quest journal reports both remaining
   days and XP/QP requirements. Opted-in reminders appear once per UTC day on login.
 - Each visit gets its own `PrivateArea`, temporary stream decorations, bowl and
-  countdown. All visits follow the same world stream sequence. Time is one tick
-  per QP. A normal exit awards the lowest eligible skill once, including the hard
-  Lumbridge diary bonus and personal best. Logout, disconnect, death before the
-  reward, and shutdown discard the visit and remove its temporary state. Death
-  cleanup happens before item protection/drop calculations, so the temporary bowl
-  cannot become a kept item.
+  countdown. All visits follow the same world stream sequence: verified against
+  four normal-world rev 243 captures ([`133b499a`](https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=22&to=45)
+  World 573, [`303ae327`](https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=6&to=28)
+  World 424, [`1b129b1c`](https://rsprox.com/recordings/1b129b1ce3e843878fbbef7a854ec8f8/?from=5500&to=5590)
+  World 473, and [`3501e226`](https://rsprox.com/recordings/3501e226db054b27b1dcbb7a6652c65d/?from=2310&to=2400)
+  World 620), all six streams move on six consecutive ticks every 16 ticks.
+  Scripted entry and exit walks past Juna lock player movement (`setBlockMovement`
+  + `stepWhileHeld`) so wall or ground clicks cannot abort the walk (`133b499a`
+  t53, t208; `303ae327` t54, t61). Time is one tick per QP: walk-in arrives at
+  cave centre (`3257,9517,2`) and unlocks on the arrival tick (`t62`), followed
+  by one free control tick (`t63`, no decrement) and QP countdown ticks
+  (`133b499a` 137 QP t64–t200; `303ae327` 162 QP t64–t225). While collecting,
+  only the 8 gameplay tabs are closed (Logout, Music, Chat-channel, Account,
+  and Friends remain open) and Equipment swaps to the Tears panel (`276`).
+  Reaching a weeping wall sends `cs2 915 [4]` (`p_arrivedelay`) on arrival+1,
+  sets `tog_minigame_collecting` (`453`) to `1` and plays
+  `tog_lean_forward_bowl` (`2043`, `frameStep` 5) with 0 tears on arrival+2,
+  and begins collecting on arrival+3 (`133b499a` t66–t69, t80–t85, t96–t99;
+  `303ae327` t77–t80, t220–t223; `1b129b1c` t5540–t5543; `3501e226`
+  t2349–t2352). A green stream at 0 tears emits neither `varbit 455` nor synth
+  `1793` (`303ae327` t72–t74). Moving off a wall while collecting still applies
+  that tick's tear/green change before playing `tog_lean_back_bowl` (`2044`)
+  and clearing varbit `453` to `0` (`303ae327` t90, t122, t139, t154, t170,
+  t187, t203; `133b499a` t154). Timing out also plays `2044`, clears `453` to
+  `0`, and sends `"Your time in the cave is up."` (gamemessage), and Juna plays
+  `tog_snake_openclose` (`2055`) + synth `1797` as the exiting player reaches
+  her tail (`3253,9516,2`; `133b499a` t210, `303ae327` t233, `1b129b1c` t5574,
+  `3501e226` t2383). Outside the cave, `IGNORE_CLIPPING_FLAG` is cleared
+  immediately while movement stays locked through `+5t` (with equipment
+  changes, banking, and presets blocked until cleanup removes the stone bowl at
+  `+5t`); on `+3t`, tabs reopen and drinking starts (`"You drink the liquid..."`
+  spam, `tog_drink_bowl` `2045`, synth `1796`), then two ticks later (`+5t`)
+  the lowest eligible skill is awarded once — red
+  `Tears collected: N (new personal best)` gamemessage when beating PB, hard
+  Lumbridge diary bonus gamemessage when complete (recordings `960` t2062 and
+  `910655` t2795), then `ChatType.SPAM` skill line (`133b499a`
+  t212→t215→t217, `303ae327` t235→t238→t240). Logout, disconnect,
+  death before the reward, and shutdown discard the visit and remove its
+  temporary state. Death cleanup happens before item protection/drop
+  calculations, so the temporary bowl cannot become a kept item.
 - A lit sapphire lantern attracts the light creatures over the chasm; both
   Attract and item-on-NPC work. The recorded attract line plays, the creature
   approaches for six or seven ticks, the player floats up (2046) and lands with
@@ -69,8 +103,11 @@ was immediately eligible to retry.
 Limits: the recordings pin the animations, message, landings, the six/seven-tick
 approach and the max(|dx|, |dy|) + 5 float; the glide is a straight-line
 ForceMovement, so its path has not been compared frame by frame with the
-recorded per-tile walk. Gaps between the six stream moves still need a live OSRS
-capture; the code marks those estimates with `shortcut:` comments. The rock step
-does not play the 2050 climb animation yet. No browser animation/overlay capture
-was made. The separate quest-helper branch also
-touches Tears travel and will need normal merge review.
+recorded per-tile walk. The rock step does not play the 2050 climb animation
+yet. Non-PB drink chat wording and 0-tear exit drink behaviour were not present
+in either rev 243 capture (both runs set a new personal best), so only new-PB
+runs emit the `"Tears collected: N (new personal best)"` line. Live also syncs
+`tog_countdown` (`5099`) in 4-tick steps while counting down 1 tick per tick,
+whereas this server sends it each tick. No browser animation/overlay capture
+was made. The separate quest-helper branch also touches Tears travel and will
+need normal merge review.

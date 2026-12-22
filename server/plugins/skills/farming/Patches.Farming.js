@@ -10,6 +10,7 @@ const Guild = require("./Guild.Farming");
 const Vault = require("./Vault.Farming");
 const SeedBox = require("./SeedBox.Farming");
 const Hespori = require("./Hespori.Farming");
+const { UNSAFE_DEATH_EVENT } = require("../../world/gravestones/Extras.Gravestones");
 const Commands = require("./Commands.Farming");
 const Redwood = require("./Redwood.Farming");
 const Tools = require("./Tools.Farming");
@@ -492,6 +493,8 @@ function hasLevel(player, required, kind, refusal = `You need level ${required} 
     else player.sendMessage(refusal);
     return false;
 }
+/** Said as either of Otto's Farming tasks is done. */
+const BARBARIAN_LEARNED = "You feel you have learned more of barbarian ways. Otto might wish to talk to you more.";
 /** Where the seeds come from: the inventory, or a seed box used on the patch. */
 const inventorySeeds = (player, id) => ({
     amount: () => player.getInventory().getAmount(id),
@@ -553,14 +556,20 @@ function plant(player, patch, id, seeds = inventorySeeds(player, id)) {
         if (!keepSeed && crop.sapling) {
             if (!player.getInventory().contains(id)) return;
             player.getInventory().deleteNumber(id, seedCount);
-            if (barbarian?.smashing && barbarian.autoSmash) {
+            if (barbarian?.smashing === 1 && crop.type !== "SPIRIT_TREE") {
+                // Otto's task, as it is planted (rsprox 243/970002 tick 3286): from now on pots are smashed (9614).
+                barbarian.smashing = 2;
+                barbarian.autoSmash = true;
+                player.getPacketSender().sendVarbit(9610, 2).sendVarbit(9614, 1);
+                player.sendMessage(BARBARIAN_LEARNED);
+            } else if (barbarian?.smashing && barbarian.autoSmash) {
                 player.sendMessage("You smash the empty plant pot to dust.");
-                if (barbarian.smashing === 1 && crop.type !== "SPIRIT_TREE") barbarian.smashing = 2;
             } else player.getInventory().addItem(new core.Item(Data.itemId("Empty plant pot"))); // rsprox local 1001562 (rev 241): plantpot_empty
         }
         if (bareHanded && barbarian.planting === 1) {
             barbarian.planting = 2;
-            player.sendMessage("You feel you have learned more of barbarian ways. Otto might wish to talk to you more.");
+            player.getPacketSender().sendVarbit(9609, 2); // as it takes root: rsprox 243/970002 tick 2458
+            player.sendMessage(BARBARIAN_LEARNED);
         }
         const plantedAt = Date.now(), offset = farmFor(player).offset;
         Object.assign(state, { crop: crop.key, stage: 0, status: "growing", checked: false, protected: false, watered: false,
@@ -649,6 +658,12 @@ function isWateringCan(item, id) {
     if (!item || (id && item.getId() !== id)) return false;
     return /^Watering can\([1-8]\)$|^Gricoller's can$/.test(core.CacheDefinitions.getItem(item.getId())?.name ?? "");
 }
+/** Live's line for an empty can used on a potted seedling (rsprox captures 127 tick 15008, 912044 tick 164). */
+const EMPTY_CAN_ON_POT = "You need to fill the watering can first.";
+function hasWater(can) {
+    return isWateringCan(can) && (core.CacheDefinitions.getItem(can.getId()).name !== "Gricoller's can"
+        || Number(can.getMetaValue(GRICOLLER_WATER_META) ?? 0) > 0);
+}
 /** Pours one charge from `can`; false when it is Gricoller's can with none left. */
 function pour(player, can) {
     const name = core.CacheDefinitions.getItem(can.getId()).name;
@@ -666,22 +681,23 @@ function pour(player, can) {
 function water(player, id, slot, animated = true) {
     const inventory = player.getInventory();
     const can = slot === undefined ? inventory.getItems().find(item => isWateringCan(item, id)) : inventory.forSlot(slot);
+    if (!animated && !hasWater(can)) { player.sendMessage(EMPTY_CAN_ON_POT); return false; }
     if (!isWateringCan(can, id)) { player.sendMessage("You need a watering can containing water."); return false; }
     if (!pour(player, can)) { player.sendMessage("Your can is empty."); return false; }
     if (animated) animate(player, ANIM.WATER);
     return true;
 }
 /**
- * "farming:use-water" `{ player, check?, used }`: watering for content outside Farming (a POH
- * garden plant). Pours one charge from the first carried can that has water and sets `used`;
- * with `check` it only says whether one would pour. Silent, no animation: the caller owns both.
+ * "farming:use-water" `{ player, slot?, check?, used }`: watering for content outside Farming (a POH
+ * garden plant). Pours one charge from the can in inventory `slot`, the one the player used, or without
+ * a slot from the first carried can that has water, and sets `used`; with `check` it only says whether
+ * one would pour. Silent, no animation: the caller owns both.
  */
 function useWater(event) {
     if (event.used) return;
-    const cans = event.player.getInventory().getItems().filter(item => isWateringCan(item));
-    const wet = cans.find(can => core.CacheDefinitions.getItem(can.getId()).name !== "Gricoller's can"
-        || Number(can.getMetaValue(GRICOLLER_WATER_META) ?? 0) > 0);
-    if (!wet) return;
+    const inventory = event.player.getInventory();
+    const wet = event.slot === undefined ? inventory.getItems().find(hasWater) : inventory.forSlot(event.slot);
+    if (!hasWater(wet)) return;
     event.used = event.check ? true : pour(event.player, wet);
 }
 function waterPatch(player, patch, id, slot) {
@@ -815,10 +831,19 @@ function healthCheck(player, patch) {
     Services.cropRewards(player, crop);
     core.PluginManager.emitCustomEvent("farming:check-health", { player, crop: crop.key, type: crop.type, patch, experience: crop.check });
 }
+function canHold(player, id) {
+    const inventory = player.getInventory();
+    return !inventory.isFull() || (core.CacheDefinitions.getItem(id).stackability !== 0 && inventory.contains(id));
+}
 function hasSpaceFor(player, state) {
     const crop = Data.CROPS.get(state.crop);
     const inventory = player.getInventory();
     if (!inventory.isFull()) return true;
+    // Content may still have somewhere to put it ("storage:room": a noted stack).
+    // `containers` false: an open sack or pouch takes nothing from a harvest (no `storage:gather`).
+    const room = { player, itemId: crop?.produce, skill: core.Skill.FARMING, room: false, containers: false };
+    core.PluginManager.emitCustomEvent("storage:room", room);
+    if (room.room) return true;
     // An open herb sack takes the herbs itself (Guild.storeCrop).
     if (crop?.type === "HERB" && Guild.openHerbSack(player)) return true;
     return crop?.produce > 0 && core.CacheDefinitions.getItem(crop.produce).stackability !== 0 && inventory.contains(crop.produce);
@@ -875,8 +900,18 @@ function harvest(player, patch) {
     const picked = Number.isInteger(pick.itemId) && pick.itemId > 0 ? pick.itemId : produce;
     const pickedAmount = Number.isSafeInteger(pick.amount) && pick.amount > 0 ? pick.amount : amount;
     const left = pickedAmount - (Number.isSafeInteger(pick.stored) ? Math.min(pickedAmount, Math.max(0, pick.stored)) : 0);
-    const sack = crop.type === "HERB" && picked === produce && Guild.openHerbSack(player);
-    if (left > 0 && !(sack && Guild.storeCrop(player, sack, produce, left)) && !give(player, picked, left)) return false;
+    // A noted herb that fits nowhere (Stockpiling, full inventory) still goes into the sack as a herb.
+    const sack = crop.type === "HERB" && (picked === produce || !canHold(player, picked)) && Guild.openHerbSack(player);
+    const sacked = left > 0 && sack ? Guild.storeCrop(player, sack, produce, left) : 0;
+    let rest = left - sacked;
+    // The sack took part of the pick: what the inventory has no room for lies on the floor.
+    if (sacked > 0 && rest > 0) {
+        const fit = !canHold(player, picked) ? 0 : core.CacheDefinitions.getItem(picked).stackability !== 0 ? rest
+            : Math.min(rest, player.getInventory().getFreeSlots());
+        for (let spare = fit; spare < rest; spare++) core.ItemOnGroundManager.registerNonGlobals(player, new core.Item(picked, 1), player.getLocation().clone());
+        rest = fit;
+    }
+    if (rest > 0 && !give(player, picked, rest)) return false;
     // `region`: the patch's map square id (a league's "Harvest a Snapdragon in Weiss"); `experience`: the pick's Farming XP;
     // `baseExperience`: its XP before the `farming:pick` modifiers (Soul Harvest's shards, Wiki: "prior to XP multipliers").
     const harvestXp = Number.isFinite(pick.experience) && pick.experience >= 0 ? pick.experience : experience;
@@ -1272,7 +1307,9 @@ function depleteTree(event) {
     state.stump = true;
     // Wiki (Willow tree (Farming)): chopped to a stump, a willow loses its branches.
     if (state.crop === "WILLOW") state.branches = 0;
-    state.nextAt = Date.now() + event.respawnTicks * 600;
+    // The main game's wait on league worlds too: a magic patch's stump stood 96 ticks and more in Leagues V (rsprox 910435
+    // ticks 4324-4420) and a yew's 43 before it was dug up (910375 ticks 831-874), where wild ones return in 19.
+    state.nextAt = Date.now() + event.patchTicks * 600;
     // The chop ends as a wild tree's does: the tree-down sound, then idle (Woodcutting's depleteTree).
     // A fruit tree also says so (rsprox 1853 tick 616, Leagues V); a willow patch says nothing more (local 1000118 tick 600).
     event.felled = true;
@@ -1647,6 +1684,7 @@ function attach(api) {
     api.onServerStartup(startTicking);
     api.onPlayerLogin(login);
     api.onPlayerLogin(Tithe.titheLogin);
+    api.onCustomEvent("gravestones:grave-location", Tithe.graveOutside);
     api.onPlayerLogin(Rewards.login);
     api.onPlayerLogin(Services.settingsLogin);
     api.onCustomEvent("group-ironman:wipe-tradeables", Vault.wipeForGroupIronman);
@@ -1731,10 +1769,14 @@ function attach(api) {
     api.onNpcDeath(Hespori.questHesporiDeath);
     api.onCombatHitRoll(Hespori.hesporiHitRoll);
     api.onCustomEvent("combat:npc-poison", Hespori.hesporiNpcPoison);
+    api.onNpcImmune([core.NpcIdentifiers.HESPORI, core.NpcIdentifiers.HESPORI_2], Hespori.hesporiImmune);
+    api.onCustomEvent("magic:thrall-attack", Hespori.hesporiThrallAttack);
     api.onCombatHitResolved(Hespori.hesporiHit);
     api.onPlayerDealtDamage(Hespori.hesporiDamage);
     api.onCustomEvent("combat:damage-apply", Hespori.echoDamageApply);
     api.onPlayerDeathItemDrop(Hespori.hesporiDeathDrop);
+    api.onPlayerDeathDrops(Hespori.hesporiDeathDrops);
+    api.onCustomEvent(UNSAFE_DEATH_EVENT, ({ player }) => Hespori.loseArnosItems(player));
     api.onPlayerDeath(Hespori.hesporiPlayerDeath);
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI, Hespori.HesporiCombat, { singleton: false });
     api.registerNpcCombatMethodProvider(core.NpcIdentifiers.HESPORI_2, Hespori.HesporiCombat, { singleton: false });

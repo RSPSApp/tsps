@@ -38,7 +38,8 @@ From the user's whole-quest rsprox captures: local 1001998 and 1002104 (revision
   objectbox with the orb (1001445 tick 5054).
 - **Store owners:** after the city's first answer the city's two-question menu shows again
   (Leenz 451-468, Horace 632-646, Jennifer 850-865, Munty 1058-1071, Regath 1259-1289), so the
-  page's `{{tact|previous}}` there plays as `{{tact|other}}` (osrsreboxed-db capture source).
+  page's `{{tact|previous}}` there plays as the dump's `same` jump, both questions again (osrsreboxed-db capture
+  source).
 - **Quill burning (1304):** the player's animation 4341 (urn_search_bit) and overhead "ARGH!" come
   with the box.
 - **Orb (1793-1795):** Activate plays 2721 (wanted_crystal_ball_scan), spotanim 454 at height 92 and

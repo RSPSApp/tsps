@@ -114,13 +114,13 @@ The Doors of Dinh are loc 29322 at (1627, 3964).
 **Leaving:**
 - Leaving lands you within (1628-1631, 3955-3956) (capture).
 - Between rounds the doors ask nothing (capture).
-- Mid-round they ask "Are you sure you want to leave?" with "Leave and lose all progress." / "Stay." (Near-Reality; not yet captured).
+- Mid-round they ask "Are you sure you want to leave?" with "Leave and lose all progress." / "Stay." (captured in [rev 242 `35d05c80...@39`](https://rsprox.com/recordings/35d05c80ddba4a4f8e02cdf598c383ba/?from=37&to=44#t39)).
 - Leaving or logging out loses the round's points (Wiki), and the prison's supplies vanish: bruma roots, kindling, herbs and rejuvenation potions. Any still carried at login go too.
 - At the end of a round, bruma roots and kindling are taken from everyone in the prison.
 
 **Peek:** "The Wintertodt has X% energy left. There are N players within the prison." The Wiki describes it but gives no wording, so this text is Near-Reality's.
 
-**Under 50 Firemaking:** "You require at least 50 Firemaking to take on the Wintertodt." (Near-Reality; not yet captured).
+**Under 50 Firemaking:** "You require at least 50 Firemaking to take on the Wintertodt." (captured as `if_opensub 229` mesbox in [rev 242 `1782b288...@26943`](https://rsprox.com/recordings/1782b288b9004348bfb07c657de11ee6/?from=26942&to=26945#t26943)).
 
 Logging in inside the prison puts you outside the doors.
 
@@ -154,7 +154,7 @@ The brazier locs are 29312 (unlit, Light), 29313 (broken, Fix) and 29314 (burnin
 
 **Light:**
 - Needs a tinderbox or bruma torch, carried or worn (Wiki).
-- The brazier can't be lit while its pyromancer is down: "Heal the Pyromancer before lighting the brazier." (Near-Reality).
+- The brazier can't be lit while its pyromancer is down: "Heal the Pyromancer before lighting the brazier." (captured in [rev 243 `f809169e...@1152`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1145&to=1163#t1152)).
 - Anim 7174 with a bruma torch on the click (capture), 733 with a tinderbox (Near-Reality). It lights on tick 3, with the animation reset and synth 2596 (rsprox captures, recordings 3254 and 3262).
 - Reward: "You light the brazier.", 25 points and 6x Firemaking level XP.
 - Everyone who starts lighting before the brazier changes gets the reward (Wiki).
@@ -173,10 +173,13 @@ The brazier locs are 29312 (unlit, Light), 29313 (broken, Fix) and 29314 (burnin
 **Pyromancer:**
 - 14 health (Wiki). She waits 2-8 ticks after her brazier is lit or she is healed before she drains again (Wiki: "roughly 1-5 seconds").
 - While draining, she sends a green bolt (NPC 7373) from the brazier toward the storm every other tick.
+- Damage & fall (captured in rev 241-243 normal-world recordings, e.g. [rev 243 `f809169e...@1144-1163`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1144&to=1163#t1145), [rev 242 `3aaf4a87...@3147-3151`](https://rsprox.com/recordings/3aaf4a8761f44e8cb1a2208f646b903c/?from=3147&to=3151#t3148), and 49/49 large brazier shatters across 45+ recordings):
+  - Taking damage shows hitsplat 16/17 (clamped to remaining health) with headbar 0 and area sound 513 (`range=10`) on her tile.
+  - At 0 health, 1 tick later she says `"Arg, it got me!"`, plays anim `7627`, and emits area sound 512 (`range=3`). Unless healed on tick 0 (when only the fall presentation plays, without incapacitating her or flipping the HUD), she also flips her HUD flag to `0` on tick `+1` and transforms to Incapacitated Pyromancer (`7372`) 2 ticks later (`+3` from the lethal hit), unless healed mid-fall first (as in [rev 242 `54bac834...@2731-2734`](https://rsprox.com/recordings/54bac834afa1475abfee28c77352ef62/?from=2730&to=2735#t2733)).
+- Healing (captured across 10/10 heals in 7 normal-world rev 241-243 recordings, e.g. [`f809169e...@1162`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1158&to=1164#t1162) and [`8b9f6551...@1935`](https://rsprox.com/recordings/8b9f655157b747699f45faec5b173a2e/?from=1934&to=1938#t1935)): restores to 14 health, transforms back to `7371` with anim `-1` when down, and shows purple heal hitsplat `6` for the exact health restored plus full headbar `0` (`fill=30`).
 - Lines (Wiki transcript), about every 10-14 ticks:
   - "Light this brazier!", "Fix this brazier!", or the chant "Yemalo shi cardito!" with anim 4432;
-  - "Arg, it got me!" with anim 7627 as she falls;
-  - while she is down, one of five lines at random.
+  - while she is down, one of five lines at random (e.g. `"Ugh, help me!"` in [`f809169e...@1158`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1155&to=1163#t1158)).
 
 ## Healing pyromancers
 
@@ -228,20 +231,20 @@ The brazier locs are 29312 (unlit, Light), 29313 (broken, Fix) and 29314 (burnin
 
 Warmth is varbit 11434, from 0 to 1000. It is full on entering, and entering with fewer than four warm items gives "You feel the cold wind strike you as you enter; perhaps you should find some warmer clothes." (Wiki).
 
-**Damage**, rounded down (Wiki). FM is the base Firemaking level, W the warm items worn (at most 4) and B the braziers lit (at most 3):
+**Damage**, computed directly on the 0-1000 warmth scale (verified across 54/54 decoded hits in normal-world rev 241-243 captures on `rsprox.com`, e.g. [rev 241 `cbd8e505...@455,779-781`](https://rsprox.com/recordings/cbd8e50579134b01ad1314a95bbb5da9/?from=778&to=783#t779), [rev 241 `4feea069...@238-251,327`](https://rsprox.com/recordings/4feea069a84e4ae087b6185d80f4b8bc/?from=237&to=253#t239), [rev 241 `123fb873...@495-496,539`](https://rsprox.com/recordings/123fb87398a34d7c9452a111f63eda3b/?from=494&to=498#t496), [rev 243 `f809169e...@1144,1165-1166`](https://rsprox.com/recordings/f809169ef2494cb1b889c5b33f3a1692/?from=1143&to=1167#t1166)). FM is the base Firemaking level, W the warm items worn (at most 4) and B the braziers lit (at most 3):
 
-| Attack | Formula |
+| Attack | Warmth loss (`varbit 11434`, 0-1000) |
 | --- | --- |
-| Standard | `(16 - W - min(2B, 6)) x 100 / FM` |
-| Brazier | `2 x floor((10 - W) x 100 / FM)` |
-| Area | `3 x floor((10 - W) x 100 / FM)` |
+| Standard | `max(10, floor((16 - W - min(2B, 6)) * 1000 / FM))` |
+| Brazier | `2 * max(10, floor((10 - W) * 1000 / FM))` |
+| Area | `3 * max(10, floor((10 - W) * 1000 / FM))` |
 
-The hitsplat shows that number (75 to yourself, 76 to others), and the meter loses ten times as much (capture: 6, 12 and 18 at 99 Firemaking with four warm items). The health bar is 79, 30 wide.
+The hitsplat (75 to yourself, 76 to others) displays `max(1, floor((warmthLoss + 4) / 10))` (rounding `.0-.5` down and `.6-.9` up: e.g. `75 -> 7`, `95 -> 9`, `105 -> 10`, `315 -> 31`, `206 -> 21`, `226 -> 23`, `117 -> 12`, `109 -> 11`; and `60/120/180 -> 6/12/18` at 99 Firemaking with four warm items). The health bar is 79, 30 wide.
 
-**Warm clothing** is matched by cache name against the Wiki's list, including its (t), (r), (i) and (or) variants.
+**Warm clothing** is matched by cache name against the Wiki's list, including its (t), (r), (i) and (or) variants (plus the 18 Nov 2026 additions `Beer belly sweater` and `Jad jumper`). The Fremennik graceful outfit (all six pieces on the Wiki's list) shares the cache name "Graceful ..." with colours that are not warm, so its pieces and their worn copies (35039-35056) are matched by id.
 
 **Restoring:**
-- Food that heals 4 or more restores 35%, except triangle sandwiches and wine. This uses `food:eaten`.
+- Food that heals 4 or more restores 35% (`+350` on `varbit 11434`, verified on cake in [rev 241 `8b9f6551...@836,2882`](https://rsprox.com/recordings/8b9f655157b747699f45faec5b173a2e/?from=833&to=838#t836)), except triangle sandwiches and wine. This uses `food:eaten`.
 - A potion dose restores 30%.
 - Regeneration is 8% plus 1% per warm item, every 100 ticks (Wiki: per minute; the capture's +120 came on a 100-tick beat).
 
@@ -271,9 +274,9 @@ None reach the safe area by the doors. Its outline is Near-Reality's polygon.
 
 | Attack | What happens |
 | --- | --- |
-| Standard | "The cold of the Wintertodt seeps into your bones.", with a 10-tick cooldown. It interrupts fletching and feeding, not chopping (Wiki). |
+| Standard | "The cold of the Wintertodt seeps into your bones." (spam) and interrupts fletching/feeding on tick 0, then deals the warmth hit and hitsplat 1 tick later (10-tick cooldown; captured across 5 normal-world rev 241-243 recordings, e.g. [`8b9f6551...@833-834`](https://rsprox.com/recordings/8b9f655157b747699f45faec5b173a2e/?from=831&to=836#t833)). Does not interrupt chopping (Wiki). |
 | Small brazier | Snowfall (26690) on the brazier's centre, with bolt 501 and graphic 502. 4 ticks later the brazier goes out, with area sound 2300 (range 2) on its south-west tile, and anyone feeding it gets "The brazier has gone out.". |
-| Large brazier | Snowfall on the centre and its four sides. 4 ticks later the brazier breaks, with area sound 2299 (range 2) on its south-west tile, and everyone within 2 tiles of its centre takes brazier damage: "The brazier is broken and shrapnel damages you.". |
+| Large brazier | Snowfall on the centre and its four sides. 4 ticks later the brazier breaks, with area sound 2299 (range 2) on its south-west tile, and everyone within 2 tiles of its centre takes brazier damage: "The brazier is broken and shrapnel damages you.". 1 tick after breaking (+5), that corner's pyromancer also takes damage (49/49 shatters across 45+ rev 241-243 captures). |
 | Pyromancer | Snowfall on her. 3 ticks later she takes 7-13. |
 | Area | Varbit 5354 pulses for the target. Snowfall goes on their tile and the four diagonals, with bolt 501. 3 ticks later spot projectiles 1310 and graphics 1311/502 land. 3 ticks after that, icicle 29324 and snow 29325 stay 7 ticks, and anyone in the 3x3 takes area damage ("The freezing cold attack of the Wintertodt's magic hits you."), as does a pyromancer in it. The target's 3x3 must have no collision at all and not overlap another area attack (Wiki: not next to an obstacle). |
 
@@ -347,9 +350,9 @@ A charged tome of fire is refused: "I think you may want to remove the pages bef
 ## Not captured yet
 
 These follow the Wiki and Near-Reality until a capture says otherwise:
-- **Pyromancer:** her fall and healing. The 7-13 damage per hit is chosen so that two hits take her 14 health, as the Wiki says.
-- **Warmth restore:** the exact values from food and potions.
-- **Text:** the crate messages other than the knife's.
+- **Pyromancer:** exact direct-attack damage roll distribution (non-lethal large-brazier shrapnel hits observed in rev 241-243 were 10-13, e.g. `13` in [`cbd8e505...@4255`](https://rsprox.com/recordings/cbd8e50579134b01ad1314a95bbb5da9/?from=4254&to=4260#t4255), [`76224f49...@19627`](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=19626&to=19632#t19627), and [`4d146800...@262`](https://rsprox.com/recordings/4d14680072dd43a799b379630030617f/?from=260&to=265#t262); `7-13` is retained so two hits still take her 14 health as the Wiki says).
+- **Warmth restore:** exact potion restore value in `varbit 11434` (cake's `+350` is captured).
+- **Text:** the crate messages other than the knife's, Peek wording, and dropping-shatter messages.
 
 ## Developer commands
 

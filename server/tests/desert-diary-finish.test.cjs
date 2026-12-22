@@ -226,30 +226,47 @@ test("Humidify credits waterskins refilled in the desert, but not in a settlemen
   assert.equal(done(bucketsOnly, "refill-your-waterskins-in-the-desert-using-lunar"), false, "no waterskin was refilled");
 });
 
-test("a successful Ice Barrage hit on a foe outside a desert settlement credits the diary", async () => {
+test("a real Ice Barrage that hits a foe outside a desert settlement credits the diary as it is cast", async () => {
   await setup();
-  const attacker = fakePlayer({ x: 3300, y: 3000 });
-  const target = fakePlayer({ x: 3301, y: 3000 });
-  const hit = (accurate, spellId = core.CombatSpells.ICE_BARRAGE.spellId()) => ({
-    getSpell: () => ({ spellId: () => spellId }),
-    isAccurate: () => accurate,
-  });
-
-  PluginManager.emitCombatHitResolved({ attacker, target, hit: hit(true) });
-  assert.equal(done(attacker, "cast-ice-barrage-against-a-foe-in-the-desert"), true);
-
-  const splashed = fakePlayer({ x: 3300, y: 3000 });
-  PluginManager.emitCombatHitResolved({ attacker: splashed, target, hit: hit(false) });
-  assert.equal(done(splashed, "cast-ice-barrage-against-a-foe-in-the-desert"), false, "a splash is not a successful hit");
-
-  const wrongSpell = fakePlayer({ x: 3300, y: 3000 });
-  PluginManager.emitCombatHitResolved({ attacker: wrongSpell, target, hit: hit(true, core.CombatSpells.ICE_BLITZ.spellId()) });
-  assert.equal(done(wrongSpell, "cast-ice-barrage-against-a-foe-in-the-desert"), false);
-
-  const inTown = fakePlayer({ x: 3350, y: 2980 });
-  inTown.getInventory = () => ({ contains: (id) => id === core.ItemIdentifiers.WATERSKIN_3_ });
-  PluginManager.emitCombatHitResolved({ attacker: inTown, target: fakePlayer({ x: 3351, y: 2980 }), hit: hit(true) });
-  assert.equal(done(inTown, "cast-ice-barrage-against-a-foe-in-the-desert"), false, "a desert settlement does not count");
+  const { MagicCombatMethod } = require("../dist/game/content/combat/method/impl/MagicCombatMethod");
+  const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { PlayerSession } = require("../dist/net/PlayerSession");
+  const TASK = "cast-ice-barrage-against-a-foe-in-the-desert";
+  const method = new MagicCombatMethod();
+  let index = 7400;
+  const real = (x, y) => {
+    const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+    const player = new Player(new PlayerSession(channel), new core.Location(x, y, 0));
+    player.setIndex(index++);
+    player.setUsername(`desertbarrage${index}`);
+    player.setRegistered(true);
+    player.setNeedsPlacement(false);
+    player.setHitpoints(20);
+    return player;
+  };
+  // MagicCombatMethod.hits is the cast: it rolls the hits, which land ticks later.
+  const cast = (x, y, { spell = "ICE_BARRAGE", accurate = true, autocast = false } = {}) => {
+    const caster = real(x, y);
+    const chosen = core.CombatSpells[spell].getSpell();
+    if (autocast) caster.getCombat().setAutocastSpell(chosen);
+    else caster.getCombat().setCastSpell(chosen);
+    const roll = AccuracyFormulasDpsCalc.rollAccuracy;
+    AccuracyFormulasDpsCalc.rollAccuracy = () => accurate;
+    try {
+      const hits = method.hits(caster, real(x + 2, y));
+      assert.equal(hits[0].isAccurate(), accurate);
+    } finally {
+      AccuracyFormulasDpsCalc.rollAccuracy = roll;
+    }
+    return done(caster, TASK);
+  };
+  assert.equal(cast(3300, 3000), true, "cast by hand");
+  assert.equal(cast(3300, 3000, { autocast: true }), true, "autocast");
+  assert.equal(cast(3300, 3000, { accurate: false }), false, "a splash is not a successful hit (Wiki)");
+  assert.equal(cast(3300, 3000, { spell: "ICE_BLITZ" }), false);
+  assert.equal(cast(3350, 2980), false, "a desert settlement does not count");
+  assert.equal(cast(3200, 3200), false, "nor does anywhere else");
 });
 
 test("talking to the mounted KQ head credits the owner through the real object interaction", async () => {

@@ -21,16 +21,16 @@ const GATE = { id: 190, x: 2459, y: 3383 };
 test("walkTo with stopOnQuestion stops at Femi's question; answered, the gate lets the player through", async (t) => {
   const bot = await scenario(t, { at: OUTSIDE });
   const { result } = await bot.run(async (sdk) => {
-    const asked = await sdk.actions.walkTo(INSIDE.x, INSIDE.y, 0, { stopOnQuestion: true, timeoutTicks: 120 });
-    const answered = await sdk.actions.navigateDialog(["Okay then."], { timeoutTicks: 40 });
+    const asked = await sdk.client.actions.walkTo(INSIDE.x, INSIDE.y, 0, { stopOnQuestion: true, timeoutTicks: 120 });
+    const answered = await sdk.client.actions.navigateDialog(["Okay then."], { timeoutTicks: 40 });
     // Her boxes: the player is walked to them and its clicks are dropped while it lifts them (Scenes.GrandTree femiBoxes,
     // 9 ticks), then she thanks it again. A player waits for that, as the script does.
-    await sdk.actions.waitForTicks(12);
-    await sdk.actions.navigateDialog([], { timeoutTicks: 20 });
-    sdk.write.interactLoc(GATE.x, GATE.y, GATE.id, "Open");
-    const through = await sdk.actions.waitForCondition(() => sdk.read.getPlayer().y >= THROUGH.y, 30).then(() => true, () => false);
-    const me = sdk.read.getPlayer();
-    return { asked, answered: answered.success, through, dialog: sdk.read.getDialog(), at: { x: me.x, y: me.y } };
+    await sdk.client.actions.waitForTicks(12);
+    await sdk.client.actions.navigateDialog([], { timeoutTicks: 20 });
+    sdk.client.write.interactLoc(GATE.x, GATE.y, GATE.id, "Open");
+    const through = await sdk.client.actions.waitForCondition(() => sdk.client.read.getPlayer().y >= THROUGH.y, 30).then(() => true, () => false);
+    const me = sdk.client.read.getPlayer();
+    return { asked, answered: answered.success, through, dialog: sdk.client.read.getDialog(), at: { x: me.x, y: me.y } };
   }, { maxTicks: 400 });
   assert.equal(result.asked.success, false);
   assert.equal(result.asked.reason, "dialogue", JSON.stringify(result.asked).slice(0, 300));
@@ -44,6 +44,6 @@ test("walkTo with stopOnQuestion stops at Femi's question; answered, the gate le
 
 test("walkTo without stopOnQuestion is unchanged: it never stops with a door's question", async (t) => {
   const bot = await scenario(t, { at: OUTSIDE });
-  const { result } = await bot.run(async (sdk) => sdk.actions.walkTo(INSIDE.x, INSIDE.y, 0, { timeoutTicks: 120 }), { maxTicks: 400 });
+  const { result } = await bot.run(async (sdk) => sdk.client.actions.walkTo(INSIDE.x, INSIDE.y, 0, { timeoutTicks: 120 }), { maxTicks: 400 });
   assert.notEqual(result.reason, "dialogue", JSON.stringify(result).slice(0, 300));
 });

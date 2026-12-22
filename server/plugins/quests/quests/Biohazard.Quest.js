@@ -215,6 +215,8 @@ module.exports = function registerBiohazardQuest(api) {
   const COMPLETE_ACTION_ID = "vxKtyO";
 
   const ASYFF_NPC_ID = NpcIdentifiers.ASYFF; // 2887
+  const ASYFF_GOWN_OPTION = "txU5uf"; // on his own page: "Do you have a spare Priest Gown?", "During Biohazard:"
+  const ASYFF_GOWN_MESSAGE = "AWfD6H";
   /**
    * The Combat Training Camp guards and its entrance gate in West Ardougne.
    * King Lathas only opens the camp once Biohazard is done, so the guards use
@@ -805,7 +807,14 @@ module.exports = function registerBiohazardQuest(api) {
     return null;
   }
 
+  /** Asyff's own page offers the gown too; he gives it once, while the quest needs it. */
+  function wantsPriestGown(player) {
+    const stage = quest.getStage(player);
+    return stage >= STAGE_SPOKEN_TO_CHEMIST && stage < STAGE_FOUND_SECRET && Number(player.getAttribute(FREE_GOWN_ATTRIBUTE)) !== 1;
+  }
+
   function answerCondition({ player, text, stepId, pages }) {
+    if (stepId === ASYFF_GOWN_OPTION) return wantsPriestGown(player);
     if (!pages?.some(({ page }) => page === "Biohazard")) return null;
     const value = String(text).toLowerCase();
     const inventory = player.getInventory();
@@ -946,7 +955,7 @@ module.exports = function registerBiohazardQuest(api) {
       }
       return;
     }
-    if (npcId === ASYFF_NPC_ID && stepId === "K6WP1U") {
+    if (npcId === ASYFF_NPC_ID && (stepId === "K6WP1U" || stepId === ASYFF_GOWN_MESSAGE)) {
       if (!givePriestGown(player)) {
         event.handled = true;
         event.end = true;

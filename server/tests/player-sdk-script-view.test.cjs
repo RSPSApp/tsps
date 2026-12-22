@@ -3,14 +3,14 @@
 // A script is handed a view of the sdk without the server's own objects: no player(), core, owner or rules.
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { scriptView } = require("../plugins/player-sdk/Script.PlayerSdk");
+const { scriptView } = require("../plugins/player-sdk/runtime/Script.PlayerSdk");
 
 test("a script's sdk view hides the server's player, core, owner and rules", () => {
-  const sdk = { allowAnyPlayer: true, core: {}, owner: {}, queryEngine: {}, player() { return {}; }, read: { tick: () => 7 }, write: {}, queries: {}, actions: {} };
+  const sdk = { allowAnyPlayer: true, core: {}, owner: {}, queryEngine: {}, player() { return {}; }, client: { read: { tick: () => 7 }, write: {}, queries: {}, actions: {} } };
   const view = scriptView(sdk);
   for (const name of ["player", "core", "owner", "queryEngine"]) assert.throws(() => view[name], /not part of what a client sees/);
-  assert.equal(view.read.tick(), 7, "the group's own methods still run");
-  assert.deepEqual(Object.keys(view.write), []);
+  assert.equal(view.client.read.tick(), 7, "the group's own methods still run");
+  assert.deepEqual(Object.keys(view.client.write), []);
 });
 
 // A script reaches the rules object through shared modules (`server()`), so the admin names must not appear in script code:

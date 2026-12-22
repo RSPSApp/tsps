@@ -146,6 +146,8 @@ export class MovementQueue {
     private clickRunOverride: boolean | null = null;
     /** This turn's interaction click's run choice, until its walk starts; undefined when none. */
     private pendingClickRunOverride: boolean | null | undefined = undefined;
+    /** Scripted cutscene/forced run: steps at run speed without draining energy or reading the run toggle. */
+    private scriptedRun = false;
 
     /**
      * Creates a walking queue for the specified character.
@@ -836,7 +838,7 @@ export class MovementQueue {
             }
             if (npc.canWalkThroughPlayers()) return false;
             const ignored = this.ignoredOccupant?.isPlayer() ? this.ignoredOccupant.getAsPlayer() : null;
-            if (World.isPlayerOccupyingTile(next, ignored, size, privateArea, true, source)) {
+            if (World.isPlayerOccupyingTile(next, ignored, size, privateArea, true, source, npc.isOwnerOnly?.() ? npc : null)) {
                 return true;
             }
         } else if (this.character.isPlayer() && World.isPlayerBlockingNpcOnTile(next, size, privateArea)) {
@@ -937,6 +939,7 @@ export class MovementQueue {
         // A bot runs out of energy as a player does: running is a player's choice with a player's cost.
         if (this.isRunToggled() && stepsMoved >= 2) {
             this.ranThisCycle = true;
+            if (this.scriptedRun) return;
             player.setRunEnergyUnits(player.getRunEnergyUnits() - MovementQueue.runEnergyDrainUnits(player));
             if (player.getRunEnergyUnits() <= 0) {
                 player.setRunEnergyUnits(0);
@@ -969,8 +972,9 @@ export class MovementQueue {
         this.forceOneStepThroughFreeze = false;
         this.externalMovementUntil = 0;
         this.runOverride = null;
-        // clickRunOverride outlives a reset: interactions reset the queue on every re-path. A
-        // click's walk starts with a reset, which is where its run choice takes over.
+        // clickRunOverride and scriptedRun outlive a reset: interactions reset the queue on every
+        // re-path, and scripted runs reset between legs until cleared with setScriptedRun(false).
+        // A click's walk starts with a reset, which is where its run choice takes over.
         if (this.pendingClickRunOverride !== undefined) {
             this.clickRunOverride = this.pendingClickRunOverride;
             this.pendingClickRunOverride = undefined;
@@ -1293,7 +1297,22 @@ export class MovementQueue {
         this.clickRunOverride = null;
     }
 
+    /**
+     * Forces 2-tile run stepping for a scripted movement sequence without draining run energy,
+     * sending run-energy packets, or being affected by the player's run toggle or 0 run energy.
+     * Survives reset() until cleared with setScriptedRun(false).
+     */
+    public setScriptedRun(enabled: boolean): MovementQueue {
+        this.scriptedRun = enabled;
+        return this;
+    }
+
+    public isScriptedRun(): boolean {
+        return this.scriptedRun;
+    }
+
     public isRunToggled(): boolean {
+        if (this.scriptedRun) return true;
         if (this.character.isPlayer() && (this.character as Player).isWalkOnly?.()) return false;
         return this.character.isPlayer()
             ? this.runOverride ?? this.clickRunOverride ?? (this.character as Player).isRunningReturn()
@@ -1386,6 +1405,10 @@ export class MovementQueue {
     }
 
     public walkToGroundItem(pos: Location, action: () => void) {
+        // On the item already, the op runs now (walkToTile), and it still replaces the player's
+        // interaction as a walk to it does: an attack ends with it (live, a Take spammed on the tile
+        // under the player after one Attack: no swing after the first Take).
+        if (PathFinder.reachedTile(this.player, pos)) this.walkToReset();
         this.walkToTile(pos, action, MovementQueue.reachedGroundItem, { failWhenUnreachable: true });
     }
 
@@ -2008,6 +2031,17 @@ export class MovementQueue {
         const type = routeSpec.type;
         const id = routeSpec.id;
         const direction = routeSpec.direction;
+
+        // An approach op clicked from within its range, with a clear line, runs where the player
+        // stands on the click's own turn, with no step first (rsprox local 1003245: Ranging Guild
+        // Fire-at from 7-9 tiles, ticks 157-197; the destination branch above checks at the click too).
+        if (approachRange > 0 && this.withinApproachRange(routeSpec, approachRange)) {
+            this.pathX = this.player.getLocation().getX();
+            this.pathY = this.player.getLocation().getY();
+            this.player.setPositionToFace(new Location(objectX, objectY, this.player.getLocation().getZ()));
+            action.execute();
+            return;
+        }
 
         const queueObjectRoute = () => PathFinder.calculateObjectRoute(
             this.player,

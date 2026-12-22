@@ -27,16 +27,28 @@ the cast. The target gets its spotanim with a delay equal to the projectile's en
 sound (range 10) on its tile with the same delay. A miss sends `failedspell_impact` (85, height
 124) and sound 227 the same way.
 
-The hit lands on tick `ceil(end / 30)` after the cast. The fit across every captured attempt:
+The hitsplat shows on tick `ceil(end / 30)` after the cast. The fit, over casts on an NPC that did
+not splash and had no other cast of the same staff on that NPC within 7 ticks:
 
-| Staff | Projectile end (cycles) | Hit tick by distance 1 / 2 / 3 / 4 / 6 |
-| --- | --- | --- |
-| Trident of the seas (recordings 471-476, 4288) | `46 + 10 × tiles` | 2 / 3 / 3 / 3 / 4 |
-| Eye of Ayak (recording 3080) | `51 + 5 × (tiles − 1)` | 2 / 2 / 3 / 3 / – |
+| Staff | Projectile end (cycles) | Hitsplat tick by distance 1 / 2 / 3 / 4 / 6 | On `ceil(end / 30)` |
+| --- | --- | --- | --- |
+| Trident of the seas (rsprox 471-476, 4288; revisions 233, 239) | `46 + 10 × tiles` | 2 / 3 / 3 / 3 / 4 | 219 of 228 (every cast) |
+| Sanguinesti staff (rsprox 553, 554, 559, 582, 1696, 1698, 1703, 1837, 1852, 2201, 2216, 3914, 3917, 3920, 4037; revisions 226-228, 236, 237) | `46 + 10 × tiles` | 2 / 3 / 3 / 3 / 4 | 383 of 388 |
+| Eye of Ayak (rsprox 856, 3080 and 36 captures from 3346 to 3660; revisions 231, 235) | `51 + 5 × (tiles − 1)` | 2 / 2 / 3 / 3 / 3 | 510 of 525 |
+| Lithic sceptre (rsprox 14 captures from 1133 to 1186, 4088, 4099; revision 237) | `51 + 5 × (tiles − 1)` | 2 / 2 / 3 / 3 / 3 | 91 of 104 |
+| Bone staff (local captures `20261220T070125`, `20261220T072816`) | `46 + 10 × tiles` | 2 / 3 / 3 / 3 / 4 | |
 
-This is one tick later at one tile than the Wiki's magic hit delay, `1 + floor((1 + d) / 3)`. The
-older staves still use that formula. At one tile the Eye of Ayak's projectile ends at 51, the cycle
-it starts on. The server never sends a one-cycle flight, so it ends at 53.
+At one tile the Eye of Ayak's projectile ends at 51, the cycle it starts on. The server never sends
+a one-cycle flight, so it ends at 53.
+
+The table is the tick the hitsplat shows on. The engine shows a hit on an NPC a tick after the delay
+it is given (`CombatFactory.hitProcessingDelay`; against a player PID decides). So these staves give
+their hit `hitDelayFor(core, target, ticksFor(end))` (`PoweredStaff.js`): the table less one against
+an NPC, the table itself against a player. Giving the table value made every hit on an NPC show a
+tick late. For the `46 + 10 × tiles` staves the delay against an NPC is the Wiki's magic hit delay,
+`1 + floor((1 + d) / 3)`, which the older staves (the Bone staff among them) use; the Eye of Ayak's
+and the Lithic sceptre's quicker projectiles land sooner from two tiles on. Tumeken's shadow's delay,
+`floor(travel / 30)`, already shows its hit on `ceil(end / 30)` against an NPC.
 
 ## Tridents
 
@@ -103,7 +115,7 @@ As captured:
 - `vfx_ayak_impact_special_spotanim` (3365) on the target at once.
 - No projectile.
 - Synth sounds 10313, 10322, 10319 and 10311 (delays 21, 81, 108, 122).
-- The hit lands 5 ticks later with sound 3533.
+- The hitsplat shows 5 ticks after the cast (2 of 2 casts in rsprox 3080) with sound 3533. Against an NPC the hit is given a delay of 4 (`hitDelayFor`, above).
 
 It spends one of the staff's charges.
 
@@ -115,7 +127,7 @@ From the Wiki (and Thammaron's sceptre for the ether rules):
 - Revenant ether: the first 1,000 are a deposit that activates it, then up to 16,000 are charges, one a cast.
 - Emptied, it keeps the deposit and stays activated.
 - Uncharging returns every ether, deposit included. A sceptre whose activation ether was not paid through the weapon (a spawn or load-out) refunds only its charges, so Uncharge then Dismantle cannot mint ether. Neither sceptre is sold in a shop.
-- Dying to a player in the Wilderness drops the deposit and charges to the killer, protected or not; the sceptre comes back uncharged.
+- Dying to a player in the Wilderness, on a PvP world or in Bounty Hunter's arena ([PvP deaths](items-kept-on-death.md#which-deaths-are-pvp-deaths)) drops the deposit and charges to the killer, protected or not; the sceptre comes back uncharged.
 - **Swap** turns it into the (a) version, which autocasts spellbook spells and has no built-in spell.
 - Either version, charged, gives +50% magic accuracy and damage against NPCs in the Wilderness, and each attack there spends a charge.
 

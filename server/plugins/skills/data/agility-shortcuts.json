@@ -3,7 +3,7 @@
   "source": "https://oldschool.runescape.wiki/w/Shortcuts",
   "shortcuts": [
     {
-      "name": "Wilderness Agility Course door (to the course)",
+      "name": "Wilderness Agility Course door (to the course)", "shortcut": false,
       "object": 23555,
       "level": 52,
       "route": [2998,3916,0],
@@ -1178,7 +1178,7 @@
       "requires": [
         {
           "skills": {"agility":79},
-          "quest": {"key":"legends_quest","message":"You need to complete Legends' Quest to use this shortcut."}
+          "quest": {"key":"legends_quest","message":{"mesbox":"The vine looks extremely weak. It's not going to be able to support you."}}
         }
       ],
       "script": "karamjaVines",
@@ -1336,7 +1336,7 @@
       }
     },
     {
-      "name": "Climbing rocks (Agility Pyramid)",
+      "name": "Climbing rocks (Agility Pyramid)", "shortcut": false,
       "object": [11948,11949],
       "at": [[3335,2826,0],[3335,2827,0],[3335,2828,0],[3335,2829,0],[3337,2826,0],[3337,2827,0],[3337,2828,0],[3337,2829,0],[3349,2827,0],[3349,2828,0],[3349,2829,0],[3351,2827,0],[3351,2828,0],[3351,2829,0]],
       "level": 30,

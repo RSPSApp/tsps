@@ -33,7 +33,7 @@ for (const scale of [1, 2, 3]) {
     text.scale = scale;
     Object.assign(text, {
         ensureFont() {},
-        getTextTexture: () => ({ texture: {}, w: 120, h: 16 }),
+        getTextTexture: () => ({ texture: {}, w: 120, h: 16, padX: 2, padY: 2 }),
     });
     text.draw();
     assert.equal(textTops.length, 1, `scale ${scale}: the text is drawn`);

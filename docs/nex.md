@@ -92,7 +92,7 @@ The barrier at (2909, 5202) is a multiloc on varbit 13184 (`nex_barrier`), as ca
 | --- | --- |
 | 0 | "AT LAST!" (overhead and in the chatbox as Nex's line, like all her shouts). Her spawning form 11279 at (2924, 5202) facing west, seq 9182, sound 5303. Music 710 "Zaros Zeitgeist", with 710 and 711 unlocked. The HUD opens for her. |
 | 5, 9, 13, 17 | "Fumus!", "Umbra!", "Cruor!", "Glacies!": she turns to the corner, seq 9189/9188/9189/9188, sound 5275/5211. The mage appears at its corner ((2913, 5215), (2937, 5215), (2937, 5191), (2913, 5191)) facing her: spotanim 409, seq 1979, sound 198, and its power to her: projectile 2010 (30 to 120 cycles, angle 3, heights 35 to 48) with sound 5286 (delay 30). |
-| 21 | "Fill my soul with smoke!": her fighting form 11278. Hits do nothing until her first attack ("Nex is immune to your attacks!"). |
+| 21 | "Fill my soul with smoke!": her fighting form 11278. Until her first attack nobody can attack her ("Nex is immune to your attacks!"; captured, 234/03284: nothing is fired). |
 | 25 | Her first attack, always the virus. |
 
 ### Phases
@@ -106,14 +106,15 @@ The barrier at (2909, 5202) is a multiloc on varbit 13184 (`nex_barrier`), as ca
 | Zaros | "NOW, THE POWER OF ZAROS!" | - | - | - | none |
 
 - A mage's killer gets 2 ancient essence (captured: varbit 13080 up 2).
-- At the call ("Fumus, don't fail me!") the mage becomes vulnerable and fights; before it, "Fumus is currently immune to your attacks." She still takes damage down to the floor, then nothing ("Nex is immune to your attacks!") until the mage dies (captured).
+- At the call ("Fumus, don't fail me!") the mage becomes vulnerable and fights; before it, "Fumus is currently immune to your attacks." She still takes damage down to the floor, then can't be attacked ("Nex is immune to your attacks!") until the mage dies (captured). A hit rolled at her while she is immune, such as a spread spell's, is a 0 (`onNpcImmune`).
 - The mage dies (seq 836), the next phase's line comes a tick later and its mage sends her its power again; the dead mage is gone two ticks after its death (captured).
 - An attack every 4 ticks; every 6th is a special, the phase's first 4 ticks after its line (captured). Each phase alternates its two specials and the next phase carries on in the lane of the last one used: virus leads to darkness, siphon and the ice prison; the dash to the smash, the sacrifice and containment (captured).
 - Umbra's death ends the darkness; Cruor's kills the reavers, who heal her their hitpoints (Wiki).
 - A thrall's hit queues straight to her, past her hit hook, so the same rules apply as it lands (`combat:damage-apply`): nothing while she is immune, a heal during a siphon ("all damage she receives will instead heal her", Wiki), nothing below a phase's floor, and the damage counts as its owner's share (Wiki: Thrall). It gets no "immune" line or hit sound (ours: the Wiki gives none). Recoil and vengeance are labelled the same but never reach her: she is on the Wiki's recoil-immune list, which the rings and vengeance both respect.
+- A player's hit rolled at her in the siphon is a 0 that pays no damage XP and heals her as it lands by what it would have done, the heal its only hitsplat (807 ticks 652 and 1006, 808 tick 574, 3284 tick 446).
 - Zaros: seq 9179, spotanim 2016, 500 hitpoints back as a heal hitsplat (captured). Soul Split (11280) from her first attack, Deflect Melee (11281) four attacks later, none (11278) four after that, and round (captured as far as the fights went; the Wiki for the cycle).
 - Her Defence can be lowered by 10 at most (Wiki). The engine's regeneration is off for her and the mages (their attacks are the fight's).
-- Every hit on her: sound_area 5304 (captured).
+- Every hit on her: sound_area 5304 as it lands, or a tick later when it heals her in the siphon (captured: 807 heals at 654 and 1008, sounds at 655 and 1009; 808 heals at 576 and 578, sounds at 577 and 579).
 - She keeps her target for four attacks, then the nearest other player in range (Wiki). Out of range she walks; after 9 ticks unable to attack she flies (seq 9187, a 30-cycle glide) to beside her target, immune meanwhile (captured; the Wiki for the immunity).
 
 ### Her attacks (`Attacks.Nex.js`)
@@ -174,7 +175,7 @@ A cast every 5 ticks with seq 1979, max 29, only once called (captured; the Wiki
 ## Loot (`Loot.Nex.js`, Wiki)
 
 Rolled on her table in `data/definitions/npc-drops.json` (the Wiki's drops), shared out by damage as the Wiki's drop mechanics describe:
-- Everyone present with at least 1% of the damage to Nex, her mages and the reavers (the Wiki: "a set amount of minimum damage", no figure; 1% is ours).
+- Everyone present when she dies with at least 1% of the damage to Nex, her mages and the reavers (the Wiki: "a set amount of minimum damage", no figure; 1% is ours). The reward comes as Wrath lands, seven ticks later: a player who leaves or dies in between still gets their loot, kill count, personal best and Combat Achievements, once; their loot lands where they now stand, as theirs, where they can pick it up (a private chamber closes once everyone has left it; neither the Wiki nor any recording covers this case); one who comes in after she died gets nothing. Logging out waits for it, whichever way it comes ([logging out](./logout.md)): the button is refused until then, so that player can take their loot under her first, and one held there on the way out by a lost connection, a kick or a server update gets theirs in the prison's entry room, where they are saved, to pick up on their next login; someone who has left the world all the same, because that hold ran out, gets their kill count and best time in their save, their loot where they logged out and a pet insured, but not the Combat Achievements. If everyone leaves a private chamber in between, the kill is paid as it closes. The share of someone who left or died before her death is not handed to the others (Wiki, Nex/Strategies).
 - "Two common drops are guaranteed after each kill": two rolls of her main table make the kill's lump, and each player gets their share of its quantities.
 - Uniques "1/43 ... divided by contribution": each player rolls the unique entries with their chance scaled by their share; the separate rolls (blood essence, rune sword, nihil shards, ...) and tertiaries (elite clue, Nexling) likewise.
 - The MVP gets +10% quantities and unique chance, and the big bones (her table's always-drop).
@@ -183,7 +184,7 @@ Rolled on her table in `data/definitions/npc-drops.json` (the Wiki's drops), sha
 
 ## Reclaim chests (`Reclaim.Nex.js`)
 
-A death in either chamber: what would drop goes to the chests (42854) instead; 100,000 coins to reclaim (Wiki); dying again first loses it. The empty chest's message box is captured; the death message, the barrier's warning and the rest are ours.
+A death in either chamber: what would drop goes to the chests (42854) instead; 100,000 coins to reclaim (Wiki); an unsafe death anywhere before that loses it, along with whatever was paid for but not yet taken (Wiki, Item Retrieval Service: "permanently lost should the player die anywhere in an unsafe death"). Untradeables, a looting bag's contents and a charged bracelet of ethereum go there too (Wiki, Items Kept on Death: "All non-protected items are stored in that associated interface"). A ranked Group Ironman who leaves their group loses what the chests hold as they lose the rest. Everything must fit in the inventory (ours); a lot too big for any inventory is paid for once and taken in parts, the rest free to collect later (ours). The empty chest's message box is captured; the death message, the barrier's warning and the rest are ours.
 
 ## The Ancient Forge and Torva (`Forge.Nex.js`, rec 819)
 

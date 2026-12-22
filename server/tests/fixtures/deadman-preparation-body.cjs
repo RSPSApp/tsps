@@ -161,9 +161,7 @@ before(async () => {
 after(async () => {
   for (const player of actors) {
     if (player.isRegistered()) {
-      assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true, "cleanup logout phase: input accepted");
-      await new Promise(setImmediate);
-      core.World.process();
+      await requestLogout(player, "cleanup logout phase");
       assert.equal(player.isRegistered(), false, "cleanup logout phase: actor removed by ordinary world tick");
     }
   }
@@ -182,10 +180,30 @@ async function enter(name, password = PASSWORD) {
   return result.player;
 }
 
-async function logout(player) {
-  assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true);
+/**
+ * The logout button, as a client sends it. A Deadman character's logout opens the 7-second timer (interface 228)
+ * first, whatever their skull status (Wiki: Deadman Mode#Skull status), and goes through only when the client
+ * resumes it after the timer has run; this plays that, then lets the world tick remove the player.
+ */
+async function requestLogout(player, phase) {
+  assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true, `${phase}: input accepted`);
   await new Promise(setImmediate);
   core.World.process();
+  const timer = require(path.join(directory, "plugins/modes/deadman/Logout.DeadmanMode"))._test;
+  if (timer.open.has(player)) {
+    for (let tick = 0; tick < timer.TICKS; tick++) core.World.process();
+    assert.equal(dispatchClientMessages(player, [{
+      type: "widget_action", widgetId: (timer.INTERFACE << 16) | 4, groupId: timer.INTERFACE, childId: 4,
+      buttonNum: 1, opId: 1, slot: -1, itemId: -1,
+    }]), true, `${phase}: the timer is resumed`);
+    await new Promise(setImmediate);
+    core.World.process();
+    core.World.process();
+  }
+}
+
+async function logout(player) {
+  await requestLogout(player, "logout phase");
   await backend.flush();
   // World delegates to MobileList.search, which returns null when no actor matches.
   const remaining = core.World.getPlayerByName(player.getUsername());
@@ -379,12 +397,12 @@ if (profile === "deadman" && !conflict) test("ordinary Doomsayer removal input c
   const rate = 10 - (5 * (Math.min(level, 50) - 1)) / 49;
   assert.equal(player.getSkillManager().getExperience(core.Skill.COOKING),
     before + Math.floor(10 * rate * core.GameConstants.EXPERIENCE_MULTIPLIER * 10 + 1e-6) / 10);
-  assert.equal(PM.emitCanAttack(player, other), false, "preparation lock remains after expiry (hook boundary only)");
+  assert.equal(PM.emitCanAttack(player, other), false, "expired protection alone does not open PvP: the attacker still risks nothing (deadman-pvp-brackets-safezones.test.cjs covers the rules)");
   player.moveTo(new core.Location(3100, 3540, 0));
   other.moveTo(new core.Location(3101, 3540, 0));
   core.World.process();
   assert.equal(core.CombatFactory.canAttackByPolicy(player, other), core.CanAttackResponse.CANT_ATTACK_IN_AREA,
-    "canonical area/global policy also refuses; no landed combat or PvP runtime claim");
+    "canonical area/global policy also refuses an attacker risking nothing; no landed combat claim");
   const instant = await enter("DmmNow");
   instant.moveTo(new core.Location(3232, 3222, 0));
   await remove(instant, "Yes, remove my PvP protection right now.");
@@ -410,7 +428,7 @@ if (conflict) test("mixed profiles stop actual bootstrap before explicit game/ne
   for (const other of ["main", "league", "hardcore", "deadman"]) {
     assert.equal(backend.exists("DmmSeed", other), false);
   }
-  // Partial registration still retains the existing preparation locks (a non-Deadman actor gets no XP).
+  // Partial registration still retains the XP gate (a non-Deadman actor gets no XP), and PvP between non-participants stays closed.
   const actor = new Player(null);
   const before = actor.getSkillManager().getExperience(core.Skill.COOKING);
   actor.getSkillManager().addExperience(core.Skill.COOKING, 10, true);

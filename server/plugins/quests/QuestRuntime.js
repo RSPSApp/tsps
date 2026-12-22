@@ -672,6 +672,9 @@ function registerQuestWidgets(api) {
   // Completion scroll close. A quest with something to say once the scroll is gone (Lady
   // Shauna's last line) listens for quest:completed-scroll-closed.
   api.onInterfaceActionButton([(COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD], (event) => {
+    // IF_CLOSE can arrive a turn before the scroll's own button. A resumed
+    // conversation now owns the chatbox and must not be closed by that late button.
+    if (event.player.getInterfaceId?.() !== COMPLETED_GROUP && event.player.getDialogueManager?.()?.isActive?.()) return;
     event.player.getPacketSender().sendInterfaceRemoval();
     api.emitCustomEvent("quest:completed-scroll-closed", { player: event.player, key: completionScrollKey(event.player) });
   });
@@ -1202,6 +1205,7 @@ module.exports = {
   QUEST_POINTS_ATTRIBUTE,
   EXPERIENCE_WITHHELD_ATTRIBUTE,
   QUEST_COMPLETE_JINGLE,
+  stageAttribute,
   registerQuestWidgets,
   registerQuest,
   giveReward,

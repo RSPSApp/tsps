@@ -73,6 +73,9 @@
   },
 
   "_sage": "The Sage (Wiki The_Sage_(Shattered_Relics_League)): NPC 11232 (Talk-to, Check-pets, Collect-items) at Catherby, 2774, 3433, the league's Leagues Tutor. No spawn is recorded and the main world's spawns don't have it, so a world running this league spawns it there. Talk-to plays its transcript; its \"Do I have any League items to collect?\" and Collect-items hand over `items`: per quest pack, what the Wiki's /Unlocks table says can be claimed from the Sage (Gnome I the Karamjan monkey greegree, Elf I Iban's staff, Elf II a crystal shield or a crystal bow, Morytania II Drakan's medallion, Fairy I magic secateurs and a Dramen staff, Heroes ice gloves), for every pack unlocked, its prerequisites too. An inner list is a choice of one. The Sage gives what the character owns none of (carried, worn or banked; the transcript: \"It doesn't look like you need any League items right now\"), so a lost one can be collected again, and one a quest's own reward gave (A Taste of Hope's medallion, Roving Elves' crystal bow or shield) isn't given twice. The crystal pair is the new crystal bow / shield Roving Elves gives.",
+  "_home": "Wiki Shattered Relics League: players begin on the outskirts of Catherby, by The Sage, and the home teleport of every spellbook is redirected to Catherby. The tile beside the Sage is this server's.",
+  "home": [2772, 3433, 0],
+
   "sage": {
     "npc": 11232,
     "spawn": [2774, 3433, 0],
@@ -122,7 +125,13 @@
       "npcParam": 1436,
       "entryChildren": 4,
       "selectChild": 0,
-      "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks, so their locks aren't enforced. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
+      "_unlockItems": "Wiki /Guide, Bosses footnotes: unlocking these provides 5 keys or totems (giant key, mossy key, dark totem).",
+      "unlockItems": {
+        "7416": { "item": 20754, "amount": 5 },
+        "8195": { "item": 22374, "amount": 5 },
+        "7286": { "item": 19685, "amount": 5 }
+      },
+      "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks: their doors and boat ask `league:boss-locked`, as the Gauntlet's entrance and Zulrah's boat do. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
       "messageCooldownMs": 6000,
       "names": {
         "5888": ["Abyssal Sire"],
@@ -149,11 +158,11 @@
         "7416": ["Obor"],
         "8713": ["Sarachnis"],
         "7286": ["Skotizo"],
-        "10572": [],
+        "10572": ["Tempoross"],
         "8369": ["Verzik Vitur"],
         "499": ["Thermonuclear smoke devil"],
         "8061": ["Vorkath"],
-        "7371": [],
+        "7371": ["Wintertodt"],
         "9049": ["Zalcano"],
         "2042": ["Zulrah"]
       },
@@ -213,6 +222,17 @@
     }
   },
 
+  "_slotRewards": "Wiki Shattered_Relics_League, Tiers: the free fragment each slot brings, by slot number (the first slot's combat fragment is the class choice's). `name` a fragment, `tier` a combat fragment of that tier, `category` one whose Unidentified fragment item is that category's.",
+  "slotRewards": {
+    "2": { "name": "Smooth Criminal" },
+    "3": { "tier": 1 },
+    "4": { "category": "skilling" },
+    "5": { "tier": 2 },
+    "6": { "category": "skilling" },
+    "7": { "tier": 3 }
+  },
+  "_slayerTaskChoiceSlot": "Wiki Shattered_Relics_League, Tiers: from the sixth fragment slot the player chooses the Slayer task.",
+  "slayerTaskChoiceSlot": 6,
   "_fragmentXp": "Wiki /Fragments: \"Gaining any experience in any unlocked skill while the fragment is equipped will gain 1 XP, at a maximum of one per 4 ticks\"; a duplicate gives 500 XP even unequipped. Levels from client script 5789: 1 from 1 XP, 2 from 2,000, 3 from 8,000; a fragment stops at 8,000 and then leaves the drop pool (Wiki).",
   "fragmentXp": { "everyTicks": 4, "perGain": 1, "levels": [1, 2000, 8000], "duplicate": 500 },
 
@@ -225,8 +245,8 @@
     "hitpointsPerDrop": 1500,
     "_combatTiers": "Wiki /Fragments combat tiers: the NPCs (by name) that drop tiers 2-4.",
     "combatTiers": {
-      "2": ["Ahrim the Blighted", "Dharok the Wretched", "Guthan the Infested", "Karil the Tainted", "Torag the Corrupted", "Verac the Defiled", "Dagannoth Prime", "Dagannoth Rex", "Dagannoth Supreme", "Hespori", "Sarachnis", "Skotizo"],
-      "3": ["Abyssal Sire", "Cerberus", "Crystalline Hunllef", "Corrupted Hunllef", "Kalphite Queen", "Kraken", "Vorkath", "Zulrah"],
+      "2": ["Ahrim the Blighted", "Dharok the Wretched", "Guthan the Infested", "Karil the Tainted", "Torag the Corrupted", "Verac the Defiled", "Dagannoth Prime", "Dagannoth Rex", "Dagannoth Supreme", "Hespori", "Sarachnis", "Skotizo", "Cockathrice", "Flaming pyrelord", "Giant rockslug", "Infernal pyrelord", "Monstrous basilisk"],
+      "3": ["Abyssal Sire", "Cerberus", "Crystalline Hunllef", "Corrupted Hunllef", "Kalphite Queen", "Kraken", "Vorkath", "Zulrah", "King Black Dragon", "Thermonuclear smoke devil", "Abhorrent spectre", "Basilisk Sentinel", "Cave abomination", "Choke devil", "Colossal Hydra", "Greater abyssal demon", "Guardian Drake", "Insatiable Bloodveld", "Insatiable mutated Bloodveld", "King kurask", "Marble gargoyle", "Nechryarch", "Night beast", "Nuclear smoke devil", "Repugnant spectre", "Shadow Wyrm", "Spiked Turoth", "Vitreous Jelly", "Vitreous warped Jelly"],
       "4": ["Alchemical Hydra", "Great Olm", "Corporeal Beast", "TzTok-Jad", "TzKal-Zuk", "General Graardor", "Commander Zilyana", "Kree'arra", "K'ril Tsutsaroth", "Nex", "The Nightmare", "Phosani's Nightmare", "Verzik Vitur"]
     }
   },
@@ -284,7 +304,7 @@
     "personalBanker": { "set": 12, "skills": ["MINING", "WOODCUTTING", "FISHING", "FARMING"], "chancePercent": [50, 100] }
   },
 
-  "_productionEffects": "The production fragments and The Alchemist, The Craftsman and Unchained Talent (Wiki /Fragments), used by plugins/modes/league/FragmentProduction.LeagueMode.js. Each fragment works with its level's number in the cache (params 1456-1458): a percent chance (Plank Stretcher, Smithing Double, Dragon On A Bit, Imcando's Apprentice, Dine & Dash, Rooty Tooty 2x Runeys, Mixologist's 4-dose potion), a count (Rumple-Bow-String's flax a Spin Flax, Enchanted Jeweler's pieces a cast) or a percent more (Alchemaniac's High Alchemy coins, Profletchional's and Just Druid!'s XP, Pro Tips' bolt tips, rounded down: ours). `kinds` are the skills' make-X loops (`skills:produced` / `skills:actions-per-cycle`; fletching's `shields` are made from logs too). Enchanted Jeweler multiplies only the `jewellery` an enchant takes (by name), not a quest's enchanted rod or sickle. Mixologist's secondary-saving chance is only in the Wiki (20/50/100%), so it is here. Rune Escape's fragment effect is not implemented; the Ourania Altar itself is implemented. The sets' numbers are only in their texts (enum 4137 param 1467): The Alchemist's and The Craftsman's activities all at once (`actions` a cycle: the inventory), Unchained Talent's `boost` to the non-combat skills (Sailing, which the league predates, left out: ours).",
+  "_productionEffects": "The production fragments and The Alchemist, The Craftsman and Unchained Talent (Wiki /Fragments), used by plugins/modes/league/FragmentProduction.LeagueMode.js. Each fragment works with its level's number in the cache (params 1456-1458): a percent chance (Plank Stretcher, Smithing Double, Dragon On A Bit, Imcando's Apprentice, Dine & Dash, Rooty Tooty 2x Runeys, Mixologist's 4-dose potion), a count (Rumple-Bow-String's flax a Spin Flax, Enchanted Jeweler's pieces a cast) or a percent more (Alchemaniac's High Alchemy coins, Profletchional's and Just Druid!'s XP, Pro Tips' bolt tips, rounded down: ours). `kinds` are the skills' make-X loops (`skills:produced` / `skills:actions-per-cycle`; fletching's `shields` are made from logs too). Enchanted Jeweler multiplies only the `jewellery` an enchant takes (by name), not a quest's enchanted rod or sickle. Mixologist's secondary-saving chance is only in the Wiki (20/50/100%), so it is here. Rune Escape zeroes the Ourania Altar's mind, body and elemental runes (`runecrafting:ourania-weights`; the rest keep their odds against each other: ours). The sets' numbers are only in their texts (enum 4137 param 1467): The Alchemist's and The Craftsman's activities all at once (`actions` a cycle: the inventory), Unchained Talent's `boost` to the non-combat skills (Sailing, which the league predates, left out: ours).",
   "productionEffects": {
     "plankStretcher": { "fragment": 28, "material": "plank" },
     "smithingDouble": { "fragment": 31, "kinds": ["smith"] },
@@ -298,8 +318,9 @@
     "dineAndDash": { "fragment": 40, "kinds": ["cook"] },
     "mixologist": { "fragment": 43, "secondarySavePercent": [20, 50, 100] },
     "justDruid": { "fragment": 44, "kinds": ["clean"] },
+    "runeEscape": { "fragment": 48, "runes": ["MIND_RUNE", "BODY_RUNE", "AIR_RUNE", "WATER_RUNE", "EARTH_RUNE", "FIRE_RUNE"] },
     "rootyTooty": { "fragment": 47 },
-    "theAlchemist": { "set": 2, "actions": 28, "batch": { "COOKING": ["cook"], "HERBLORE": ["clean", "mix"] } },
+    "theAlchemist": { "set": 2, "actions": 28, "batch": { "COOKING": ["cook", "wine"], "HERBLORE": ["clean", "mix"] } },
     "theCraftsman": {
       "set": 4,
       "actions": 28,
@@ -337,10 +358,10 @@
     "cluedIn": { "fragment": 49 }
   },
 
-  "_minigameEffects": "The minigame fragments (Wiki /Fragments and each fragment's page), used by plugins/modes/league/FragmentMinigames.LeagueMode.js. Each level's number in the cache (params 1456-1458: 100/200/300) is the percent more of a minigame's points (`minigame:points`) or chance (`minigame:chance`): x2/x3/x4. `points` names the minigames whose `minigame:points` { player, minigame, points } a fragment raises (the tier passives' event), `chances` the minigame and kind of each find. Rogues' Chompy Farm's chompy kills a kill counts for are only in its level texts (2/3/4). Not here: Barbarian Assault's honour points and the Rogues' Den safe (this server has neither). Fossil Island's fossils here are Hunter's drift nets' and the Volcanic Mine's side finds; numulite is no fossil.",
+  "_minigameEffects": "The minigame fragments (Wiki /Fragments and each fragment's page), used by plugins/modes/league/FragmentMinigames.LeagueMode.js. Each level's number in the cache (params 1456-1458: 100/200/300) is the percent more of a minigame's points (`minigame:points`) or chance (`minigame:chance`): x2/x3/x4. `points` names the minigames whose `minigame:points` { player, minigame, points } a fragment raises (the tier passives' event), `chances` the minigame and kind of each find. Rogues' Chompy Farm's chompy kills a kill counts for are only in its level texts (2/3/4). Barbarian Assault's honour points count with Barbarian Pest Wars (`minigame:points`). Not here: the Rogues' Den safe (this server has none). Fossil Island's fossils here are Hunter's drift nets' and the Volcanic Mine's side finds; numulite is no fossil.",
   "minigameEffects": {
-    "barbarianPestWars": { "fragment": 51, "points": ["pest-control", "soul-wars"] },
-    "roguesChompyFarm": { "fragment": 52, "points": ["tithe-farm"], "chompyKills": [2, 3, 4] },
+    "barbarianPestWars": { "fragment": 51, "points": ["pest-control", "soul-wars", "barbarian-assault"] },
+    "roguesChompyFarm": { "fragment": 52, "points": ["tithe-farm"], "chompyKills": [2, 3, 4], "mazeSafeChance": [10, 20, 40] },
     "mothersMagicFossils": {
       "fragment": 53,
       "points": ["mage-training-arena"],
@@ -348,7 +369,7 @@
     }
   },
 
-  "_sageEffects": "The three sets that give an item (Wiki /Fragments and each set's page), used by plugins/modes/league/FragmentSage.LeagueMode.js. The item is the set struct's param 1471 (the Arcane grimoire, the Crystal of memories, which this cache names Crystal of Echoes, and the Portable waystone). The Wiki says the Sage gives it; here it is handed over when the set becomes active and the character holds none (in the inventory, worn, banked, in its grave, at Death's Office or with an item-retrieval NPC), into the inventory, else the bank, else the floor (ours). Like the Arcane grimoire (Leagues polish), holding the item is the token: it keeps working when the set comes off (the Wiki doesn't say). The Crystal of memories' Teleport-back returns to where the character's last teleport began, unless that was in an instance or `noRecall` (the Wiki's exclusions this server has: Fossil Island's underwater area, Entrana, the rune essence mine, Pyramid Plunder, the Agility Pyramid's upper floors, Mogre Camp and Crash Island's dungeon; the boxes are ours). Every teleport counts, the crystal's own too (so a second Teleport-back returns to where the first was used), and home teleports, fairy rings, spirit trees and Wilderness obelisks, which move the player themselves, send the same `teleport:landed`, up to Wilderness level 20 (ours). The Portable waystone teleports to any of the league's twelve waystones (Wiki: Waystone (Shattered Relics League)), not past Wilderness level 20 (Wiki), with the quest a place needs; the Wiki names only the towns, so every tile is this server's (city teleport landings where one exists).",
+  "_sageEffects": "The three sets that give an item (Wiki /Fragments and each set's page), used by plugins/modes/league/FragmentSage.LeagueMode.js. The item is the set struct's param 1471 (the Arcane grimoire, the Crystal of memories, which this cache names Crystal of Echoes, and the Portable waystone). The Wiki says the Sage gives it; here it is handed over when the set becomes active and the character holds none (in the inventory, worn, banked, in its grave, at Death's Office or with an item-retrieval NPC), into the inventory, else the bank, else the floor (ours). Like the Arcane grimoire (Leagues polish), holding the item is the token: it keeps working when the set comes off (the Wiki doesn't say). The Crystal of memories' Teleport-back returns to where the character's last teleport began, unless that was in an instance or `noRecall` (the Wiki's exclusions this server has: Fossil Island's underwater area, Entrana, the rune essence mine, Pyramid Plunder, the Agility Pyramid's upper floors, Mogre Camp and Crash Island's dungeon; the boxes are ours). Every teleport counts, the crystal's own too (so a second Teleport-back returns to where the first was used), and home teleports, fairy rings, spirit trees and Wilderness obelisks, which move the player themselves, send the same `teleport:landed`, up to Wilderness level 20 (ours). The Portable waystone teleports to any of the league's twelve waystones (Wiki: Waystone (Shattered Relics League)), not past Wilderness level 20 (Wiki), with the quest a place needs; the arrival tiles are beside the Wiki's waystone pins (`waystone.places`).",
   "sageEffects": {
     "sets": [7, 11, 13],
     "crystal": { "wildernessLevel": 20 },
@@ -363,20 +384,21 @@
       { "name": "Crash Island Dungeon", "minX": 3019, "maxX": 3028, "minY": 5484, "maxY": 5492, "z": 0 }
     ],
     "waystone": {
+      "_places": "In the order of the live menu (Wiki /Guide, 'Getting around'). `stone` is the Wiki's pin (Waystone (Shattered Relics League)); `loc` the cache's multiloc, which shows Activate or Teleport by its own varbit. Arriving beside the stone (south where it is free) is ours.",
       "wildernessLevel": 20,
       "places": [
-        { "name": "Al Kharid", "tile": [3293, 3163, 0] },
-        { "name": "Ardougne", "tile": [2661, 3301, 0] },
-        { "name": "Brimhaven", "tile": [2758, 3178, 0] },
-        { "name": "Canifis", "tile": [3494, 3485, 0], "quest": "priest_in_peril", "questName": "Priest in Peril" },
-        { "name": "Catherby", "tile": [2809, 3436, 0] },
-        { "name": "Falador", "tile": [2964, 3378, 0] },
-        { "name": "Ferox Enclave", "tile": [3151, 3636, 0] },
-        { "name": "Rellekka", "tile": [2670, 3632, 0] },
-        { "name": "Kourend", "tile": [1643, 3672, 0] },
-        { "name": "Lumbridge", "tile": [3222, 3218, 0] },
-        { "name": "Prifddinas", "tile": [3239, 6076, 0], "quest": "song_of_the_elves", "questName": "Song of the Elves" },
-        { "name": "Varrock", "tile": [3213, 3424, 0] }
+        { "name": "Lumbridge", "loc": 43068, "stone": [3233, 3216, 0], "tile": [3233, 3215, 0] },
+        { "name": "Falador", "loc": 43069, "stone": [2968, 3385, 0], "tile": [2968, 3384, 0] },
+        { "name": "Varrock", "loc": 43070, "stone": [3221, 3427, 0], "tile": [3220, 3427, 0] },
+        { "name": "Al Kharid", "loc": 43071, "stone": [3296, 3183, 0], "tile": [3296, 3182, 0] },
+        { "name": "Catherby", "loc": 43072, "stone": [2778, 3434, 0], "tile": [2777, 3434, 0] },
+        { "name": "Ardougne", "loc": 43073, "stone": [2679, 3302, 0], "tile": [2678, 3302, 0] },
+        { "name": "Brimhaven", "loc": 43074, "stone": [2805, 3186, 0], "tile": [2805, 3185, 0] },
+        { "name": "Rellekka", "loc": 43075, "stone": [2659, 3641, 0], "tile": [2659, 3640, 0] },
+        { "name": "Ferox Enclave", "loc": 43076, "stone": [3147, 3638, 0], "tile": [3147, 3637, 0] },
+        { "name": "Canifis", "loc": 43077, "stone": [3498, 3488, 0], "tile": [3498, 3487, 0], "quest": "priest_in_peril", "questName": "Priest in Peril" },
+        { "name": "Prifddinas", "loc": 43078, "stone": [3267, 6068, 0], "tile": [3267, 6067, 0], "quest": "song_of_the_elves", "questName": "Song of the Elves" },
+        { "name": "Kourend", "loc": 43079, "stone": [1663, 3677, 0], "tile": [1663, 3676, 0] }
       ]
     }
   },
@@ -418,6 +440,9 @@
     "sageItemFloor": "The Sage's power reaches you: {item} falls to the floor.",
     "waystoneChoose": "Choose a waystone",
     "waystoneMore": "More...",
+    "_waystoneActivate": "No message is recorded for activating a waystone; these two are this server's.",
+    "waystoneActivated": "You activate the {name} waystone.",
+    "waystoneNone": "You haven't activated any other waystones yet.",
     "waystoneQuest": "You need to complete {quest} to use that waystone."
   }
 }

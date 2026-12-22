@@ -101,7 +101,7 @@ function stubShutdownDependencies({ failed }) {
   stub(World, "savePlayers", () => { steps.push("savePlayers"); return { failed }; });
   stub(Accounts, "flush", () => {});
   stub(PlayerPunishment, "flush", async () => {});
-  stub(GameConstants, "PLAYER_PERSISTENCE", { flush: async () => {} });
+  stub(GameConstants, "PLAYER_PERSISTENCE", { flush: async () => {}, holdSaves: () => {}, resumeSaves: () => {} });
   stub(PluginManager, "emitServerShutdown", () => { steps.push("emitServerShutdown"); });
   stub(PluginManager, "removeUnownedPluginNpcs", () => 0);
   stub(ObjectManager, "removePluginObjects", () => 0);

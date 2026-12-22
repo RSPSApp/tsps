@@ -336,7 +336,8 @@ function collect(event, reset = false, check = true) {
   if (!find(object)) return false;
   const trap = owned(player, object);
   if (!trap || !nearby(player, object)) return true;
-  if (["luring", "closing"].includes(trap.state)) { player.sendMessage("Wait until the creature has finished investigating your trap."); return true; }
+  // A pitfall's trap-trick creature (Pitfalls.trickOpen) still crossing counts as closing.
+  if (["luring", "closing"].includes(trap.state) || trap.trick) { player.sendMessage("Wait until the creature has finished investigating your trap."); return true; }
   if (check && trap.state !== "caught") return true;
   const rewards = trap.state === "caught" ? (trap.rewards ??= rewardsFor(player, trap)) : [];
   const items = returnedItems(trap).concat(rewards);
@@ -352,7 +353,9 @@ function collect(event, reset = false, check = true) {
     if (trap.state === "caught") recoverBait(player, trap);
     const { kind, location, base } = trap;
     const caught = trap.state === "caught";
-    remove(trap);
+    // A pitfall holding a second, trap-trick catch stays full for it (Wiki, Pitfall: dismantle each in turn).
+    const next = caught ? trap.extra : null;
+    if (next) trap.extra = null; else remove(trap);
     if (caught && def.caughtDismantleAreaSound) trapSound(trap, def.dismantleSound ?? DISMANTLE_SOUND);
     else if (!def.dismantleSoundFirst) player.getPacketSender().sendSound(def.dismantleSound ?? DISMANTLE_SOUND, 1, 0);
     const success = () => xp(player, trap.xp ?? trap.creature.xp, trap.kind, trap.creature.npc,
@@ -365,6 +368,10 @@ function collect(event, reset = false, check = true) {
     }
     // After the lines for most traps: live's diary message for a first catch follows them (local 1002659 tick 600).
     if (caught && !def.successBeforeLines) success();
+    if (next) {
+      Object.assign(trap, { creature: next, rewards: null, rewardLines: null, xp: undefined, catches: undefined });
+      return;
+    }
     if (reset) begin(player, def.resetDelay ?? RESET_LAY_TICKS, null,
       () => lay(player, kind, location, base, null, def.resetLayTicks ?? null, def.resetSettingLead ?? 0), undefined, { reset: !def.keepsAnimation });
   }, undefined, { reset: !def.keepsAnimation })) return true;
@@ -460,6 +467,9 @@ function useNet(event) {
   build(event);
 }
 
+/** Hunter level to make a net trap from a rope and a small fishing net (Wiki: Net trap (item), 29). */
+const NET_TRAP_LEVEL = 29;
+
 function combineNet(event) {
   const I = H.core.ItemIdentifiers;
   const pair = [event.usedItemId, event.usedWithItemId];
@@ -471,7 +481,7 @@ function combineNet(event) {
     player.getPacketSender().sendTypedMessage(4, "To use this item please login to a members' server.");
     return;
   }
-  if (!active(player) || player.busy() || H.actions.has(player) || !requireLevel(player, 29)) return;
+  if (!active(player) || player.busy() || H.actions.has(player) || !requireLevel(player, NET_TRAP_LEVEL)) return;
   if (!exchange(player, [[I.ROPE, 1], [I.SMALL_FISHING_NET, 1]], [[I.NET_TRAP, 1]])) {
     player.sendMessage("You need a rope and a small fishing net, and room for the net trap.");
   }
@@ -694,5 +704,5 @@ function cleanup({ player }) {
   }
 }
 
-module.exports = { activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
+module.exports = { NET_TRAP_LEVEL, activate, groundActivate, build, useNet, combineNet, check, dismantle, reset, investigate, bait, process, cleanup,
   find, owned, limit, materials, remove, lay, setState, setPitState, returnedItems, catchRewards, creatureFor, dismantleLines };

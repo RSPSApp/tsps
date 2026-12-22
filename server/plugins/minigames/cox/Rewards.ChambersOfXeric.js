@@ -36,6 +36,7 @@ const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
 const Timeboard = require("./Timeboard.ChambersOfXeric");
 const Storage = require("./Storage.ChambersOfXeric");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const INTERFACE = { REWARDS: 539, ITEMS: 5, BANK_ALL: 6, TAKE_ALL: 8, DISCARD_ALL: 10 };
 const INVENTORY = 581;
@@ -188,6 +189,8 @@ function completed(raid) {
     const count = (Number(player.getAttribute(attribute)) || 0) + 1;
     player.setAttribute(attribute, count);
     player.sendMessage(`Your completed Chambers of Xeric${raid.challenge ? " Challenge Mode" : ""} count is: <col=ff0000>${count}</col>.`);
+    // For content that asks how the raid went (a league's timed raid tasks).
+    Shared.api().emitCustomEvent("cox:completed", { player, challenge: raid.challenge === true, solo: size === 1, ticks: raid.duration, inTime });
     Shared.api().emitCustomEvent("diary:task", { player, diary: "kourend", task: "complete-a-raid-in-the-chambers-of-xeric" });
   }
   generate(raid, inTime);
@@ -296,7 +299,10 @@ function generate(raid, inTime) {
       const loot = commonLoot(raid.pointsOf(player));
       if (Shared.random(1, 10) === 1 && !player.getAttribute(ATTR_TABLET) && !owns(player, ITEM.TABLET)) loot[1] = { id: ITEM.TABLET, amount: 1, noted: false };
       for (const drop of loot) give(raid, name, drop.noted ? notedId(drop.id) : drop.id, drop.amount);
-      if (Shared.random(1, 12) === 1) give(raid, name, ITEM.ELITE_CLUE);
+      if (Shared.random(1, 12) === 1) {
+        const clue = awardClue(Shared.api(), player, "elite", ITEM.ELITE_CLUE);
+        if (clue !== null) give(raid, name, clue);
+      }
     }
     if (!owns(player, ITEM.DARK_JOURNAL)) give(raid, name, ITEM.DARK_JOURNAL);
     if (inTime) {
@@ -338,6 +344,12 @@ function claimPetLoot(player, raid) {
   }
 }
 
+/** The collection log takes the raid's own weapon, also when a league got it as the megarare voucher (rsprox 227/01757 t26210). */
+function loggedId(id) {
+  const { CacheDefinitions, ItemIdentifiers } = Shared.core();
+  return id === CacheDefinitions.getObjId("leagues_megarare_voucher") ? ItemIdentifiers.TWISTED_BOW : id;
+}
+
 /**
  * The chest's loot reaches the collection log when it is opened, as the Tombs' and Theatre's do.
  * The Olmlet is left to the pet delivery (`npc-drops:roll`), which already logs it, so it is not
@@ -351,7 +363,7 @@ function logRewards(player, raid) {
     const amount = entry.amount - seen;
     if (amount > 0 && entry.id !== ITEM.OLMLET) {
       tracked.push([entry.id, amount]);
-      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount });
+      Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: loggedId(entry.id), amount });
     }
     entry.loggedAmount = entry.amount;
   }
@@ -547,6 +559,8 @@ module.exports = function registerCoxRewards(api) {
   Raid.onComplete(completed);
   Raid.onLeave(unclaimedLoot);
   api.onCustomEvent("collection-log:category-count", collectionLogCount);
+  api.onCustomEvent("treasure-trails:unclaimed", ({ player, items }) =>
+    items.push(...(Raid.raidOf(player)?.rewards?.get(player.getUsername()) ?? [])));
   api.onObjectInteraction("Ancient chest", { Search: openChest });
   api.onCustomEvent("interface:closed", chestClosed);
   api.onInterfaceActionButton((INTERFACE.REWARDS << 16) | INTERFACE.ITEMS, clickReward);

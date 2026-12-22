@@ -13,6 +13,10 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Gamevals, GamevalKind } = require("../dist/game/cache/Gamevals");
 const { PluginManager } = require("../dist/plugins/PluginManager");
+const { WeaponProfiles } = require("../dist/game/content/combat/WeaponProfile");
+const { FightType } = require("../dist/game/content/combat/FightType");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
 const RatBoneWeapons = require("../plugins/items/RatBoneWeapons.plugin");
 const Common = require("../plugins/items/ratboneweapons/Common.RatBoneWeapons");
 const Creation = require("../plugins/items/ratboneweapons/Creation.RatBoneWeapons");
@@ -22,12 +26,13 @@ const Combat = require("../plugins/items/ratboneweapons/Combat.RatBoneWeapons");
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers;
 const events = new Map();
-const api = new Proxy({ core, onCustomEvent: (name, handler) => events.set(name, handler) }, { get: (target, key) => target[key] ?? (() => {}) });
+const api = new Proxy({ core, onCustomEvent: (name, handler) => events.set(name, handler), registerWeaponProfile: (profile) => WeaponProfiles.register(profile) }, { get: (target, key) => target[key] ?? (() => {}) });
 let gamevals = null;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   gamevals = new Gamevals();
+  require("../plugins/items/ItemDefinitionLoader.plugin").register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
   RatBoneWeapons.register(api);
 });
 
@@ -177,6 +182,99 @@ test("the bone staff's spell and charges", () => {
   assert.equal(Staff.chargesOf(staff), 0);
   uncharge({ player, item: staff });
   assert.ok(player.log.includes("message Your Bone staff has no charges to remove."));
+});
+
+// The local RSProx capture 20261220T070125 (revision 243, a normal world): a Scurrius fight, 3x3.
+function fighter(t, weapon, x, y) {
+  const player = new Player(new PlayerSession({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true,
+    send: () => true, close() {}, onData() {}, onError() {}, onClose() {} }));
+  player.setUsername("ratboner");
+  player.setAttribute("bot-skip-persistence", true);
+  t.after(() => core.TaskManager.cancelTasks(player));
+  player.setLocation(new core.Location(x, y, 0));
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(weapon, 1));
+  const sent = { sounds: [], areaSounds: [], projectiles: [] };
+  t.mock.method(core.Sounds, "sendSound", (_player, sound) => sent.sounds.push(sound.getId()));
+  t.mock.method(core.Sounds, "playAreaSound", ({ soundId, delay, exclude }) => { if (exclude !== player) sent.areaSounds.push([soundId, delay]); });
+  t.mock.method(core.Projectile.prototype, "sendProjectile", function () { sent.projectiles.push(this); });
+  return { player, sent };
+}
+
+test("the bone mace sounds flail_crush, and flail_stab on Spike", (t) => {
+  const { player } = fighter(t, I.BONE_MACE, 3303, 9867);
+  const heard = (style) => { player.setFightType(style); return player.getAttackSound().getId(); };
+  assert.deepEqual([FightType.MACE_POUND, FightType.MACE_PUMMEL, FightType.MACE_SPIKE, FightType.MACE_BLOCK].map(heard), [1323, 1323, 1324, 1323]);
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.RUNE_MACE, 1));
+  assert.deepEqual([FightType.MACE_POUND, FightType.MACE_SPIKE].map(heard), [2508, 2509], "another mace keeps its type's sounds");
+});
+
+test("a bone staff cast matches the capture: animation, sounds, flight, impact and landing tick", (t) => {
+  // [captured tick, caster x, y, Scurrius' south-west x, y, projectile end, ticks to the hit]
+  const casts = [
+    [338, 3301, 9870, 3302, 9868, 56, 2],
+    [334, 3301, 9871, 3304, 9868, 76, 3],
+    [350, 3293, 9869, 3298, 9867, 96, 4],
+    [355, 3292, 9872, 3298, 9867, 106, 4],
+    [321, 3303, 9871, 3304, 9866, 76, 3],
+    // The second recording, 20261220T072816.
+    [316, 3294, 9868, 3296, 9867, 66, 3],
+    [344, 3293, 9866, 3297, 9861, 86, 3],
+  ];
+  for (const accurate of [true, false]) {
+    for (const [tick, x, y, bossX, bossY, end, ticks] of casts) {
+      const { player, sent } = fighter(t, I.BONE_STAFF, x, y);
+      Staff.setCharges(player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT], 10);
+      const boss = new core.NPC(core.NpcIdentifiers.SCURRIUS, new core.Location(bossX, bossY, 0));
+      assert.equal(boss.getSize(), 3);
+      const shown = [];
+      t.mock.method(player, "performAnimation", (animation) => shown.push(animation.getId()));
+      const graphics = [];
+      t.mock.method(boss, "performGraphic", (graphic) => graphics.push([graphic.id, graphic.delay, graphic.height]));
+      t.mock.method(core.PendingHit.prototype, "isAccurate", () => accurate);
+      const method = Staff._test.resolveStaff(player);
+      const said = t.mock.method(player, "sendMessage", () => {});
+      assert.equal(method.canAttack(player, boss), true);
+      method.start(player, boss);
+      assert.equal(said.mock.callCount(), 0, "a cast sends no charge message");
+      const [hit] = method.hits(player, boss);
+      const at = `tick ${tick}, ${accurate ? "hit" : "splash"}`;
+      assert.deepEqual(shown, [393], `${at}: animation`);
+      assert.deepEqual(sent.sounds, [178], `${at}: the caster's synth`);
+      assert.deepEqual(sent.projectiles.map((projectile) => [projectile.projectileId, projectile.getTiming().endCycleOffset]), [[2647, end]], `${at}: flight`);
+      assert.deepEqual(sent.areaSounds, [[accurate ? 7617 : 227, end]], `${at}: impact sound`);
+      assert.deepEqual(graphics, [[accurate ? 2646 : 85, end, 124]], `${at}: impact graphic`);
+      // The queue shows a hit its delay plus one tick after the cast (measured in game).
+      assert.equal(hit.getDelay() + 1, ticks, `${at}: landing`);
+      t.mock.restoreAll();
+    }
+  }
+});
+
+test("the bone staff blocks with human_stafforb_block, or its wearer's shield's own block", (t) => {
+  const { player } = fighter(t, I.BONE_STAFF, 3294, 9868);
+  assert.equal(player.getBlockAnim(), 420);
+  player.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(I.DRAGON_DEFENDER, 1));
+  assert.equal(player.getBlockAnim(), 4177);
+});
+
+test("a bone shortbow shot matches the capture: animation, sound, flight and landing tick", (t) => {
+  // [captured tick, archer x, y, Scurrius' south-west x, y, projectile end, ticks to the hit]
+  const shots = [[161, 3296, 9862, 3296, 9863, 51, 2], [158, 3296, 9862, 3296, 9866, 66, 3], [191, 3299, 9866, 3297, 9873, 81, 3], [183, 3299, 9860, 3297, 9869, 91, 4]];
+  for (const [tick, x, y, bossX, bossY, end, ticks] of shots) {
+    const { player, sent } = fighter(t, I.BONE_SHORTBOW, x, y);
+    player.getEquipment().setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.RUNE_ARROW, 100));
+    player.setWeapon(core.WeaponInterfaces.SHORTBOW);
+    const boss = new core.NPC(core.NpcIdentifiers.SCURRIUS, new core.Location(bossX, bossY, 0));
+    const shown = [];
+    t.mock.method(player, "performAnimation", (animation) => shown.push(animation.getId()));
+    const method = core.CombatFactory.getMethod(player);
+    method.start(player, boss);
+    const [hit] = method.hits(player, boss);
+    assert.deepEqual([shown, sent.sounds], [[426], [2693]], `tick ${tick}`);
+    assert.deepEqual(sent.projectiles.map((projectile) => [projectile.projectileId, projectile.getTiming().endCycleOffset]), [[15, end]], `tick ${tick}: flight`);
+    assert.equal(hit.getDelay() + 1, ticks, `tick ${tick}: landing`);
+    t.mock.restoreAll();
+  }
 });
 
 test("the bone staff reaches 8 tiles, 10 on Longrange (Wiki: Attack range)", () => {

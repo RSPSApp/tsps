@@ -32,6 +32,11 @@ class TeleportSpell extends Spell {
      * spell could be cast, and nothing is taken until it says go, when the checks run again.
      */
     cast(player: Player, name: string, destination: Location = this.data.destination, option?: string): boolean {
+        // "spell:teleport-cast" { player, name, destination, handled }: content may answer a cast that could be made
+        // without moving the caster (a Demonic Pacts Paddewwa cast in the desert, whose landing is locked).
+        const attempt = { player, name, destination, handled: false };
+        if (this.canCast(player, false)) PluginManager.emitCustomEvent("spell:teleport-cast", attempt);
+        if (attempt.handled) return true;
         if (!TeleportHandler.checkReqs(player, destination, 20, name) || !this.canCast(player, false)) {
             return true;
         }

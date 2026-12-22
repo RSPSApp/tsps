@@ -1879,3 +1879,23 @@ test("captured Waystones spawn only in Demonic Pacts and their second Channel op
   assert.equal(player.sent.varbits.get(LAST_VIEWED), KARAMJA);
   assert.equal(player.sent.scripts.at(-1)[1][0], KARAMJA);
 });
+
+test("a Demonic Pacts Paddewwa cast in the desert completes the task without moving (Wiki, League changes)", () => {
+  const previous = worldLeague;
+  try {
+    worldLeague = 6;
+    const player = character("paddewwa");
+    player.setAttribute("league:areas", [KARAMJA, 6]);
+    const cast = (x, y, name = "paddewwa teleport") => {
+      player.setLocation(at(x, y));
+      const from = emitted.length;
+      const attempt = query("spell:teleport-cast", { player, name, destination: at(3097, 9880), handled: false });
+      return [attempt.handled, emitted.slice(from).filter(([event]) => event === "league:complete-task").map(([, payload]) => payload.id)];
+    };
+    assert.deepEqual(cast(3355, 2965), [true, ["cast-paddewwa-teleport"]]);
+    assert.deepEqual(cast(2662, 3305), [false, []], "outside the desert");
+    assert.deepEqual(cast(3355, 2965, "lumbridge teleport"), [false, []]);
+  } finally {
+    worldLeague = previous;
+  }
+});

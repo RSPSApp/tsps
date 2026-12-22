@@ -162,12 +162,13 @@ function scaled(drops, scale) {
 function lootFor(player, npc, damage, team, mvp) {
   const share = Math.min(1, total(damage) / Shared.TOTAL_HITPOINTS);
   const scale = damage.body < BODY_QUALIFY ? share * FEWER_REWARDS_SCALE : share;
-  const main = scaled(roll(player, npc, isMain), scale);
+  const dropped = roll(player, npc, isMain);
+  const main = scaled(dropped, scale);
   const uniques = roll(player, npc, isUnique).filter(() => Math.random() < share);
   const tertiary = roll(player, npc, isTertiary).filter((drop) => drop.itemId !== PET || Math.random() < scale);
   const drops = [...main, ...uniques, ...tertiary];
   if (mvp) drops.unshift({ itemId: BIG_BONES, amount: 1 });
-  return { drops, main, uniques };
+  return { drops, dropped, main, uniques };
 }
 
 function itemName(id) {
@@ -236,7 +237,7 @@ function ironmanKeeps(request) {
 /** A player's own share: rolled, on the floor and told. */
 function giveLoot(player, session, { damage, team, fighters, location, lootTile, mvp }) {
   const { fight } = session;
-  const { drops, main, uniques } = lootFor(player, fight.head, damage, team.length, mvp);
+  const { drops, dropped, main, uniques } = lootFor(player, fight.head, damage, team.length, mvp);
   // Collection log, Ironman and saves hear each share as the player's own roll.
   if (fight.head) rewarding.set(fight.head, new Set([player]));
   try {
@@ -246,7 +247,11 @@ function giveLoot(player, session, { damage, team, fighters, location, lootTile,
   }
   placeDrops(player, session, drops, location);
   session.graphic(lootTile, Shared.GFX.LOOT_BEAM, 0, [player]);
-  for (const drop of main) player.sendMessage(`<col=${DROP_COLOUR}>The Hueycoatl dropped: ${describe(drop)}</col>`);
+  // The whole roll, then the player's share of it (rsprox 237/04052 t192: 425 nature runes dropped, 20 received).
+  main.forEach((drop, index) => {
+    player.sendMessage(`<col=${DROP_COLOUR}>The Hueycoatl dropped: ${describe(dropped[index])}</col>`);
+    player.sendMessage(`<col=${DROP_COLOUR}>You received: ${describe(drop)}</col>`);
+  });
   return { drops, uniques };
 }
 

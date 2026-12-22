@@ -249,7 +249,9 @@ function claim(event, random = Math.random) {
     ledger.rollSharkPaint(player, random);
     ledger.countCompletion(player);
     board.replaceOnBoard(player, task);
-    player.sendMessage(`You have finished the ${common.blue(task.name)} port task.`);
+    // rsprox 241/900141 t8249: "... and been given 3465 x Coins as payment."
+    player.sendMessage(bounty.xp > 0 ? ledger.finishedLine(task, COINS, bounty.xp)
+      : `You have finished the ${common.blue(task.name)} port task.`);
     event.handedIn = true;
   });
 }

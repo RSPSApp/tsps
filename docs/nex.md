@@ -190,8 +190,9 @@ Uniques, tertiaries and bones are rolled on her table in `data/definitions/npc-d
 - The lines (rsprox 227/910540, 910541, 910554, 910400, 234/00806 to 00808: league and Grid Master worlds, which agree; no recording has a kill on an ordinary world):
   - "<col=ef0083>Nex dropped: 977 x Blood rune, 563 x Soul rune</col>": the two common drops, each the sum of what every rewarded player received, so the same line for everyone. The least amounts and the MVP's +10% are in it: 249,012 coins and 2,502 soul runes in a mass are 29 times the least amounts and a little more.
   - After the kill's tasks, to the player alone: "<col=005f00>Name received a drop: Big bones</col>" for the MVP, then a line for each other drop: its "Valuable drop" or "Untradeable drop" notification if it gets one, else "<col=005f00>Name received a drop: 380 x Blood rune</col> <col=106f10>(Nex)</col>" (rev 227 had no "(Nex)").
-  - A tick later, a unique: the same line to everyone rewarded, but its owner reads the notification instead when they get one.
-  - Ours: a clue or pet shows only its own notification; no recording has one.
+  - A tick later, a unique: the same line to everyone rewarded, but its owner reads the notification instead when they get one, and then the collection log line (234/00806 t1921 and t1922: the valuable line first). The item is logged on the kill's tick; only its line and popup wait (`logAnnounceAfter` on the drop), and one who has left the world by then is not sent them.
+  - A clue: its notification ("Untradeable drop: Scroll box (elite)", 234/00808 t413) comes a tick after the kill too, to its owner alone, with no received line; the box lies on the floor from the kill's tick (t412).
+  - Ours: a pet shows only its own notification; no recording has a Nex pet. A clue's notification is as recorded once, in 234/00808.
 
 ## Reclaim chests (`Reclaim.Nex.js`)
 

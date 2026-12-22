@@ -20,7 +20,8 @@
  * - After the kill's tasks, to the player alone: "<name> received a drop: Big bones", then one line for each other
  *   drop: its "Valuable drop"/"Untradeable drop" notification, or else "<name> received a drop: <drop> (Nex)".
  * - A tick later, a unique: "<name> received a drop: <unique> (Nex)" to everyone rewarded; its owner reads the
- *   notification instead when there is one.
+ *   notification instead when there is one. Its collection log line follows
+ *   it, and a clue's notification (to its owner alone) comes then too (234/00806 t1922, 234/00808 t413).
  */
 const Common = require("./Common.Nex");
 const { inRagingEchoes } = require("../../items/EchoItems");
@@ -119,7 +120,7 @@ function receivedLine(player, drop, from = Common.data.kill.receivedFrom) {
   return Common.data.kill.received.replace("[name]", () => player.getDisplayName()).replace("[drop]", () => describe(drop)) + from;
 }
 
-/** A drop's own line to its owner: the loot notification, or that they received it (a tertiary: no recording). */
+/** A drop's own line to its owner: the loot notification, or that they received it (a tertiary: only the notification). */
 function tellOwner(player, drops, tertiary = []) {
   Common.api.emitCustomEvent("drops:notices", {
     player, drops,
@@ -127,21 +128,30 @@ function tellOwner(player, drops, tertiary = []) {
   });
 }
 
-/** The received lines of a paid kill: [{ player, drops, uniques, tertiary }] as reward() returned them. */
+/**
+ * The received lines of a paid kill: [{ player, drops, uniques, tertiary }] as reward() returned them. A unique, and a
+ * clue's notification (234/00808 t413: "Untradeable drop: Scroll box (elite)", the box on the floor at t412), come a tick
+ * after the rest.
+ */
 function announce(paid = []) {
   const here = (player) => !Common.away(player);
-  for (const { player, drops, uniques, tertiary } of paid) {
+  const later = ({ drops, uniques, tertiary }) => drops.filter((drop) => uniques.includes(drop.itemId) || tertiary.includes(drop.itemId));
+  for (const entry of paid) {
+    const { player, drops } = entry;
     if (!here(player)) continue;
     const bones = drops.filter((drop) => drop.itemId === BIG_BONES);
     for (const drop of bones) player.sendMessage(receivedLine(player, drop, ""));
-    tellOwner(player, drops.filter((drop) => !bones.includes(drop) && !uniques.includes(drop.itemId)), tertiary);
+    const held = later(entry);
+    tellOwner(player, drops.filter((drop) => !bones.includes(drop) && !held.includes(drop)), entry.tertiary);
   }
-  const rare = paid.filter(({ drops, uniques }) => drops.some((drop) => uniques.includes(drop.itemId)));
+  const rare = paid.filter((entry) => later(entry).length > 0);
   if (rare.length === 0) return;
   Common.later(Common.data.kill.uniqueDelay, () => {
-    for (const { player, drops, uniques } of rare) {
-      const won = drops.filter((drop) => uniques.includes(drop.itemId));
-      if (here(player)) tellOwner(player, won);
+    for (const entry of rare) {
+      const { player, uniques, tertiary } = entry;
+      const held = later(entry);
+      const won = held.filter((drop) => uniques.includes(drop.itemId));
+      if (here(player)) tellOwner(player, held, tertiary);
       for (const { player: other } of paid) {
         if (other !== player && here(other)) for (const drop of won) other.sendMessage(receivedLine(player, drop));
       }
@@ -166,6 +176,8 @@ function reward(fight, players, where, placeOf = () => ({ where, area: fight.are
     const { player } = entry;
     const { where: spot, area } = placeOf(player);
     // The kill is counted by the fight's own count(); this roll only logs the loot.
+    // A unique's collection log line comes with its notification, a tick after the kill (234/00806 t1922).
+    for (const drop of entry.drops) if (entry.uniques.includes(drop.itemId)) drop.logAnnounceAfter = kill.uniqueDelay;
     const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false, ownNotices: true };
     Common.api.emitCustomEvent("npc-drops:roll", request);
     player.sendMessage(dropped);

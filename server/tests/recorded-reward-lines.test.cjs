@@ -245,3 +245,52 @@ test("Nex: a player alone reads of both uniques a tick later, the MVP's extra ro
   core.TaskManager.process();
   assert.deepEqual(nexLines(alone).slice(4), ["Torva platelegs (damaged)", "Nihil horn"].map((what) => received(alone.name, what)));
 });
+
+const CLOG = /New item added to your collection log/;
+const logged = (core, { p }, itemId) => { const query = { player: p, itemId, count: 0 }; core.PluginManager.emitCustomEvent("collection-log:obtained", query); return query.count; };
+
+test("Nex: a clue's notification comes a tick after the kill, to its owner alone (234/00808 t412 and t413)", async (t) => {
+  t.mock.method(Math, "random", () => 0.4);
+  // A tertiary of value stands in for the clue box, whose line is "Untradeable drop" in the recording.
+  table = [{ entry: { section: "Tertiary" }, itemId: TORVA_LEGS, amount: 1 }];
+  commons(t, { item: SOUL_RUNE, amount: [100, 100] }, { item: SHARD, amount: [90, 90] });
+  const mvp = actor(t), other = actor(t);
+  notifications(mvp, true, 1_000_000);
+  notifications(other, true, 1_000_000);
+  nexKill([[mvp, 900], [other, 100]]);
+  await settle();
+  const valuable = (f) => f.told.filter((line) => /Valuable drop: Torva/.test(line));
+  assert.equal(valuable(mvp).length, 0, "not on the kill's tick");
+  core.TaskManager.process();
+  await settle();
+  assert.equal(valuable(mvp).length, 1);
+  assert.equal(mvp.told.filter((line) => /received a drop: Torva/.test(line)).length, 0, "no received line for it");
+  assert.equal(other.told.filter((line) => /Torva/.test(line)).length, 0, "nothing for the others");
+  core.TaskManager.process();
+  await settle();
+  assert.equal(valuable(mvp).length, 1, "once");
+});
+
+test("Nex: a unique's collection log line follows its notification on the later tick, and the item is logged at once", async (t) => {
+  t.mock.method(Math, "random", () => 0.05);
+  table = [{ entry: { separate_roll: true, section: "Uniques" }, itemId: TORVA_LEGS, amount: 1 }];
+  commons(t, { item: SOUL_RUNE, amount: [100, 100] }, { item: SHARD, amount: [90, 90] });
+  const first = actor(t), second = actor(t);
+  notifications(first, true, 1_000_000);
+  notifications(second, true, 1_000_000);
+  nexKill([[first, 900], [second, 100]]);
+  await settle();
+  const torva = (f) => f.told.filter((line) => /Torva/.test(line));
+  assert.equal(logged(core, first, TORVA_LEGS) > 0, true, "logged on the kill's tick");
+  assert.equal(torva(first).length, 0, "its line is not told yet");
+  // The second player leaves the world before the later tick: their item stays logged, and they are told nothing.
+  second.p.hasLeftWorld = () => true;
+  core.TaskManager.process();
+  await settle();
+  const lines = torva(first).filter((line) => !/received a drop/.test(line));
+  assert.equal(lines.length, 2, lines.join("\n"));
+  assert.match(lines[0], /^<col=ef1020>Valuable drop: Torva/);
+  assert.match(lines[1], CLOG);
+  assert.equal(logged(core, second, TORVA_LEGS) > 0, true, "kept for the one who left");
+  assert.equal(torva(second).filter((line) => CLOG.test(line) || /Valuable/.test(line)).length, 0, "told nothing");
+});

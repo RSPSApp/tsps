@@ -239,7 +239,7 @@ function slotFor(player, itemId) {
  * `silent` skips the message and popup; `popupLater` opens the popup a tick after the line (loot). True when the
  * item was new to the log.
  */
-function obtain(player, itemId, amount = 1, { ensure = false, silent = false, popupLater = false } = {}) {
+function obtain(player, itemId, amount = 1, { ensure = false, silent = false, popupLater = false, announceAfter = 0 } = {}) {
   if (!(amount > 0)) return false;
   const slot = slotFor(player, itemId);
   if (slot.itemId == null) return false;
@@ -257,10 +257,15 @@ function obtain(player, itemId, amount = 1, { ensure = false, silent = false, po
   pluginApi.emitCustomEvent("collection-log:slot-filled", { player, itemId });
   const total = uniqueCount(player);
   player.getPacketSender().sendConfig(VARP.UNSYNCED, total);
-  if (!silent) announce(player, itemId, { popupLater, shownId: slot.shownId });
-  // "collection-log:new-item" { player, itemId }: a newly earned item the player is told about (a clan broadcast).
-  // An `ensure` that is not silent is a pet announcing itself (Pets.plugin.js): told as well.
-  if (!silent) pluginApi.emitCustomEvent("collection-log:new-item", { player, itemId });
+  // `announceAfter`: the item is logged and saved now, and told that many ticks later (a boss that times its own lines);
+  // one who has left the world by then is not sent the line.
+  const tell = () => {
+    if (announceAfter === 0 || player.hasLeftWorld?.() !== true) announce(player, itemId, { popupLater, shownId: slot.shownId });
+    // "collection-log:new-item" { player, itemId }: a newly earned item the player is told about (a clan broadcast).
+    // An `ensure` that is not silent is a pet announcing itself (Pets.plugin.js): told as well.
+    pluginApi.emitCustomEvent("collection-log:new-item", { player, itemId });
+  };
+  if (!silent) announceAfter > 0 ? later(announceAfter, tell) : tell();
   const list = recent(player);
   list.unshift([itemId, today()]);
   player.setAttribute(RECENT_ATTRIBUTE, list.slice(0, RECENT_SIZE));

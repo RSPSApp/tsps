@@ -410,6 +410,9 @@ function recoverOnLogin({ player }) {
 function attachMatch(api) {
   api.persistAttribute(IN_GAME_ATTRIBUTE, false);
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("price-checker:logout", ({ player }) => {
+    if (current?.teams.has(player)) clearGameItems(player);
+  });
 }
 
 const attackRules = [];

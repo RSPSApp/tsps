@@ -209,3 +209,104 @@ test("Full inventory, Alchemists' Playground: the coins in the window are paid i
   keptFull(f, f.player.getLocation(), [COINS]);
   assert.ok(points(f.player, "alchemist") > before, "the coins that were in the window are counted");
 });
+
+// ---- The same inside a real raid and real games: an instance still owns the player as the window closes.
+
+/** Their own things and the activity's items in Guide prices, then a full inventory. */
+async function inside(f, activity) {
+  f.player.getInventory().resetItems();
+  await guidePrices(f, [...OWN_FULL, ...activity]);
+  // One of the activity's items is carried too, and makes room for one of the player's own.
+  f.player.getInventory().adds(activity[0][0], 1);
+  fillInventory(f);
+}
+
+/** Every one of the player's own is kept once: in the inventory or on open ground at `at`. None of the activity's is. */
+function keptOutside(f, [x, y, z], activity) {
+  assert.equal(f.player.__priceCheckerContainer.getValidItems().length, 0, "nothing stays in the window");
+  for (const [id, count] of OWN_FULL) {
+    const ground = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === id);
+    assert.equal(amount(f, id) + ground.reduce((n, g) => n + g.getItem().getAmount(), 0), count, `${id}: kept once`);
+    for (const g of ground) {
+      assert.equal(g.getPrivateArea() === null, true, `${id} is not part of the instance`);
+      assert.deepEqual([g.getPosition().getX(), g.getPosition().getY(), g.getPosition().getZ()], [x, y, z]);
+    }
+  }
+  assert.equal(amount(f, SWORD), 1, "the room the activity's item left is used");
+  for (const [id] of activity) assert.equal(amount(f, id), 0, `${id} is gone from the inventory`);
+}
+
+const RAID_ITEMS = [[20996, 1], [20984, 1]];
+const RAID_OUTSIDE = [1246, 3558, 0];
+
+function startRaid(t) {
+  const { Raid } = require("../plugins/minigames/cox/RaidState.ChambersOfXeric");
+  const { Party } = require("../plugins/minigames/cox/Parties.ChambersOfXeric");
+  const f = h.actor(t, { at: RAID_OUTSIDE, done: [] });
+  h.ticks(f, 2);
+  const party = Object.assign(new Party(f.player, { key: "x", name: "x", ranks: null, members: [f.player] }), {
+    isLeader: () => true, members: () => [f.player], channel: () => null,
+  });
+  const raid = party.raid = new Raid(party);
+  raid.enter(f.player);
+  h.ticks(f, 10);
+  assert.ok(f.player.getPrivateArea(), "inside the raid's instance");
+  return { f, raid };
+}
+
+for (const way of ["leave", "logout"]) {
+  test(`Real raid, full inventory, ${way}: the player's own things come back outside`, async (t) => {
+    const { f, raid } = startRaid(t);
+    await inside(f, RAID_ITEMS);
+    if (way === "leave") raid.leave(f.player);
+    else f.player.onLogout();
+    if (way === "leave") h.ticks(f, 4);
+    keptOutside(f, RAID_OUTSIDE, RAID_ITEMS);
+  });
+}
+
+test("Real raid, full inventory, a death: the player's own things are at the raid's respawn", async (t) => {
+  const { f, raid } = startRaid(t);
+  await inside(f, RAID_ITEMS);
+  raid.onDeath(f.player);
+  assert.equal(amount(f, SWORD), 1);
+  const ground = h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => [LOBSTER_ID, COINS_ID].includes(g.getItem().getId()));
+  assert.equal(ground.reduce((n, g) => n + g.getItem().getAmount(), 0), 503);
+  for (const g of ground) assert.ok(h.core.ItemOnGroundManager.canInteract(f.player, g), "within reach");
+});
+
+for (const way of ["finish", "remove", "logout"]) {
+  test(`Real Soul Wars game, full inventory, ${way}: the player's own things come back in the lobby`, async (t) => {
+    const { barricades, lobby } = require("../plugins/minigames/soulwars/Common.SoulWars").data;
+    const { Game } = require("../plugins/minigames/soulwars/Match.SoulWars");
+    const [f, other] = [0, 1].map(() => h.actor(t, { at: lobby.afterGame, done: [] }));
+    const game = new Game([f.player, other.player]);
+    game.start();
+    t.after(() => game.finish(null));
+    h.ticks(f, 2);
+    assert.ok(f.player.getPrivateArea(), "inside the arena's instance");
+    const items = [[barricades.items.blue, 1]];
+    await inside(f, items);
+    if (way === "finish") game.finish(null);
+    if (way === "remove") game.remove(f.player);
+    if (way === "logout") f.player.onLogout();
+    keptOutside(f, lobby.afterGame, items);
+  });
+}
+
+for (const way of ["finish", "logout"]) {
+  test(`Real Trouble Brewing game, full inventory, ${way}: the player's own things come back in the lobby`, async (t) => {
+    const { Game } = require("../plugins/minigames/troublebrewing/Game.TroubleBrewing");
+    const f = h.actor(t, { at: [3808, 2954, 0], done: [] });
+    const game = new Game({ red: [], blue: [f.player] });
+    game.start();
+    t.after(() => game.finish());
+    h.ticks(f, 2);
+    const items = [[8938, 1], [8972, 1]];
+    await inside(f, items);
+    if (way === "finish") game.finish();
+    else f.player.onLogout();
+    keptOutside(f, [3812, 3027, 0], items);
+    for (const [id] of items) assert.equal(whole(f, id).onGround, 0, `${id} is not left in the arena`);
+  });
+}

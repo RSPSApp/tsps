@@ -602,6 +602,8 @@ export interface PluginShouldDropItemsOnDeathEvent {
 export interface PluginShouldKeepItemOnDeathEvent {
   player: any;
   item: any;
+  /** The death's player killer, null for a death to no player (PvM), undefined when the caller doesn't say. */
+  killer?: any;
   keep: boolean | null;
 }
 
@@ -1552,7 +1554,7 @@ export interface PluginApi {
   emitCanDrink(player: any, itemId: number): boolean | null;
   emitCanBank(player: any, source?: string): boolean | null;
   emitCanBankItem(player: any, item: any, options?: { quiet?: boolean; container?: any; slot?: number; bulk?: boolean; emptyAll?: boolean }): boolean | null;
-  emitShouldKeepItemOnDeath(player: any, item: any): boolean | null;
+  emitShouldKeepItemOnDeath(player: any, item: any, killer?: any): boolean | null;
   emitFiremakingBlocked(event: PluginFiremakingBlockedEvent): boolean;
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */

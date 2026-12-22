@@ -752,16 +752,34 @@ function maxCapeDeathAmmo(event) {
   const level = wildernessLevel(player);
   const ammo = stored(player);
   if (level <= 0 || !ammo || event.shouldDropItems === false) return;
+  if (locked && !killedByPlayer(event)) return; // a death to no player leaves a locked cape as it is
   if (event.location && (level <= 20 || !locked)) {
     PlayerDeathTask.dropLoot(event, new (core().Item)(ammo.id, ammo.amount));
   }
   store(player, null);
 }
 
+function killedByPlayer({ player, killer }) {
+  return Boolean(killer) && killer !== player && killer.isPlayer?.() === true;
+}
+
+/**
+ * `broken-items:death-cost` { item, wildernessLevel, cost }: the coins deathItemDrop pays for an unprotected quiver, for
+ * the Items Kept on Death screen's guide risk value (Wiki: Items Kept on Death (Interface), Perdu's repair costs).
+ */
+function answerDeathCost(query) {
+  const { item } = query;
+  const stage = stageOf(item?.getId?.());
+  if (!stage || item.isPresetItem?.() === true || item.isUntradeable?.() === true) return;
+  if ((Number(query.wildernessLevel) || 0) > 20) query.cost = isLocked(item.getId()) ? MANGLED_REPAIR_COST : WILDERNESS_RECLAIM;
+  else query.cost = stage === "blessed" ? BLESSED_REPAIR_COST : REPAIR_COST;
+}
+
 /**
  * A Wilderness death's rules for a quiver it does not protect (Wiki, Dizana's quiver, Blessed Dizana's quiver, (mangled)).
  * Up to level 20 it breaks, and a player killer gets Perdu's repair cost. Above it an unlocked quiver is destroyed, and
- * a player's kill mangles a locked one, for 500,000 to the killer; a death to no player leaves it locked and uncharged.
+ * a locked one is mangled, for 500,000 to the killer. A death to no player does the same to an unlocked quiver, without
+ * the coins, and leaves a locked one alone, with its charges and ammo ((l); Death.BrokenItems keeps it).
  * A blessed quiver has no charges to lose. One of the kept items does not break (Wiki,
  * Spindel/Strategies 15433868: the repair fee is due "if not a protected item in a PVP death"). Ours: it keeps its
  * charges and ammo too, also in a death to no player. The ammo still goes when an unprotected quiver is lost with it.
@@ -771,6 +789,8 @@ function maxCapeDeathAmmo(event) {
 function deathItemDrop(event) {
   const { player, item } = event;
   if (event.kept || event.shouldDropItems === false) return;
+  const byPlayer = killedByPlayer(event);
+  if (!byPlayer && isLocked(item?.getId?.())) return;
   if (!stageOf(item?.getId?.())) {
     maxCapeDeathAmmo(event);
     return;
@@ -778,17 +798,16 @@ function deathItemDrop(event) {
   const level = wildernessLevel(player);
   if (level <= 0) return;
   const ammo = stored(player);
-  const byPlayer = event.killer && event.killer !== player && event.killer.isPlayer?.() === true;
   const pays = byPlayer && item.isPresetItem?.() !== true && item.isUntradeable?.() !== true;
   const locked = isLocked(item.getId());
   if (level <= 20) {
     const cost = stageOf(item.getId()) === "blessed" ? BLESSED_REPAIR_COST : REPAIR_COST;
     item.setId(brokenIdFor(item.getId()));
     if (pays) dropCoins(event, cost);
-  } else if (locked && byPlayer) {
+  } else if (locked) {
     item.setId(mangledIdFor(item.getId()));
     if (pays) dropCoins(event, MANGLED_REPAIR_COST);
-  } else if (!locked) {
+  } else {
     item.setId(-1);
     event.handled = true;
     if (pays) dropCoins(event, WILDERNESS_RECLAIM);
@@ -877,6 +896,7 @@ module.exports = {
     api.onCombatHitResolved(spendCharge);
     api.onPlayerDeathItemDrop(deathItemDrop);
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
+    api.onCustomEvent("broken-items:death-cost", answerDeathCost);
     api.onCustomEvent("item:fill-charges", fillCharges);
     for (const quiver of QUIVER_NAMES) {
       api.onItemAction(quiver, { Open: openQuiver, Empty: emptyQuiver, Uncharge: uncharge, Check: checkQuiver });

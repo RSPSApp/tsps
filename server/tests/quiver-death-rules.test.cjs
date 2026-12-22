@@ -16,6 +16,7 @@ const { PlayerSession } = require("../dist/net/PlayerSession");
 const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
 const { CHARGE_META } = require("../plugins/items/DizanasQuiver.plugin");
 
+const LUMBRIDGE = [3222, 3230];
 const SHALLOW = [3100, 3600]; // level 11
 const DEEP = [3100, 3750]; // level 30
 const QUIVER_AMMO = "dizanas-quiver";
@@ -44,21 +45,25 @@ function actor(t, tile) {
   return p;
 }
 
-/** A skulled victim holding `items` (and 500 stored dragon arrows) is killed at `tile`: what it has afterwards, and what the killer gets. */
-function die(t, tile, items, rights = null) {
-  const victim = actor(t, tile), killer = actor(t, tile);
+/**
+ * A skulled victim holding `items` (and 500 stored dragon arrows) is killed at `tile`, by a player unless `byPlayer` is
+ * false: what it has afterwards, and what falls on the floor or goes to the killer.
+ */
+function die(t, tile, items, { rights = null, byPlayer = true, skulled = true, mode = null } = {}) {
+  const victim = actor(t, tile), killer = byPlayer ? actor(t, tile) : null;
   if (rights) victim.setRights(rights);
+  if (mode) victim.setAttribute("ironman:mode", mode);
   items.forEach((item, slot) => victim.getInventory().setItem(slot, item));
   victim.setAttribute(QUIVER_AMMO, { id: I.DRAGON_ARROW, amount: 500 });
-  core.CombatFactory.skull(victim, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
+  if (skulled) core.CombatFactory.skull(victim, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
   const loot = [];
   const mock = t.mock.method(core.ItemOnGroundManager, "registerLocation", (_owner, item) => { loot.push([item.getId(), item.getAmount()]); });
   PlayerDeathTask.returnKeptItems(victim, PlayerDeathTask.dropItems(victim, killer, victim.getLocation()));
   PM.emitPlayerDefeated(killer, victim);
   mock.mock.restore();
-  const coins = killer.getInventory().getAmount(I.COINS);
+  const coins = killer?.getInventory().getAmount(I.COINS) ?? 0;
   if (coins > 0) loot.push([I.COINS, coins]);
-  return { held: victim.getInventory().getValidItems(), ammo: victim.getAttribute(QUIVER_AMMO) ?? null, loot };
+  return { victim, held: victim.getInventory().getValidItems(), ammo: victim.getAttribute(QUIVER_AMMO) ?? null, loot };
 }
 
 const ids = (items) => items.map((item) => item.getId()).sort((a, b) => a - b);
@@ -74,7 +79,7 @@ test("a death that keeps everything keeps the quiver, breakable items, looting b
       assert.equal(LootingBag.store(bag, new core.Item(I.ABYSSAL_WHIP, 1)), 1);
       const items = [quiver, bag, ...[I.DIZANAS_MAX_CAPE, I.INFERNAL_CAPE, I.FIRE_CAPE, I.RING_OF_WEALTH_I_].map((id) => new core.Item(id, 1))];
       const before = ids(items);
-      const { held, ammo, loot } = die(t, tile, items, rights);
+      const { held, ammo, loot } = die(t, tile, items, { rights });
       assert.deepEqual(ids(held), before);
       assert.equal(held.find((item) => item.getId() === I.DIZANAS_QUIVER).getMetaValue(CHARGE_META), 1000);
       const contents = [];
@@ -116,6 +121,11 @@ test("an unprotected quiver breaks, is mangled or is destroyed by its kind, and 
     assert.deepEqual(shallow.loot, [[I.COINS, cost], arrows], `${name}, level 11`);
     assert.equal(Common.repairFee(broken), cost, "the killer gets what Perdu charges");
     assert.equal(Common.lookup(broken).form.repairsTo, repaired);
+    for (const [wildernessLevel, coins] of [[11, cost], [30, deepCoins]]) {
+      const query = { item: new core.Item(id, 1), wildernessLevel, cost: null };
+      PM.emitCustomEvent("broken-items:death-cost", query);
+      assert.equal(query.cost, coins, `${name}: the Items Kept on Death screen counts what the killer gets`);
+    }
     const above = die(t, DEEP, [new core.Item(id, 1)]);
     assert.deepEqual([ids(above.held), above.ammo], [deep ? [deep] : [], null], `${name}, level 30`);
     // A locked quiver's ammo is lost above level 20, not dropped.
@@ -124,5 +134,37 @@ test("an unprotected quiver breaks, is mangled or is destroyed by its kind, and 
       assert.equal(Common.repairFee(deep), 500_000);
       assert.equal(Common.lookup(deep).form.repairsTo, repaired);
     }
+  }
+});
+
+const LOCKED = () => [I.DIZANAS_QUIVER_L_UNCHARGED_, I.DIZANAS_QUIVER_L_, I.BLESSED_DIZANAS_QUIVER_L_, I.DIZANAS_MAX_CAPE_L_,
+  I.INFERNAL_CAPE_L_, I.FIGHTER_TORSO_L_, I.VOID_KNIGHT_TOP_L_, I.ANCIENT_SCEPTRE_L_, I.RUNE_POUCH_L_];
+const graveOf = (player) => (player.getAttribute("gravestones:grave")?.items ?? []).map((item) => item.id);
+
+test("a death to no player leaves locked items with the player, whole, at any Wilderness level", (t) => {
+  for (const tile of [LUMBRIDGE, SHALLOW, DEEP]) {
+    const items = LOCKED().map((id) => new core.Item(id, 1));
+    const quiver = items.find((item) => item.getId() === I.DIZANAS_QUIVER_L_);
+    quiver.setMetaValue(CHARGE_META, 1000);
+    // A lock Perdu no longer sells protects nothing (Wiki, (l)); neither does no lock.
+    const others = [I.FIRE_CAPE_L_, I.INFERNAL_CAPE, I.FIRE_CAPE].map((id) => new core.Item(id, 1));
+    const { victim, held, ammo, loot } = die(t, tile, [...items, ...others], { byPlayer: false });
+    assert.deepEqual(ids(held), LOCKED().sort((a, b) => a - b), `at ${tile}`);
+    assert.deepEqual(graveOf(victim).sort((a, b) => a - b), ids(others), "the others go to the grave, unbroken");
+    assert.equal(held.find((item) => item.getId() === I.DIZANAS_QUIVER_L_).getMetaValue(CHARGE_META), 1000);
+    assert.deepEqual([ammo, loot], [AMMO(), []]);
+  }
+});
+
+test("a locked item kept in a death to no player takes none of the kept slots", (t) => {
+  const items = [I.TWISTED_BOW, I.SCYTHE_OF_VITUR, I.ELYSIAN_SPIRIT_SHIELD, I.DIZANAS_QUIVER_L_].map((id) => new core.Item(id, 1));
+  const { held } = die(t, DEEP, items, { byPlayer: false, skulled: false });
+  assert.deepEqual(ids(held), ids(items));
+});
+
+test("an Ultimate Ironman's locked quiver drops whole in a death to no player", (t) => {
+  for (const tile of [SHALLOW, DEEP]) {
+    const { held, loot } = die(t, tile, [new core.Item(I.DIZANAS_QUIVER_L_, 1)], { byPlayer: false, mode: "ultimate" });
+    assert.deepEqual([held.length, loot], [0, [[I.DIZANAS_QUIVER_L_, 1]]]);
   }
 });

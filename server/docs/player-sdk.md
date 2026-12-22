@@ -485,6 +485,7 @@ The PvP bots are a bot script, `pvp_fighter`
 | `until` | `forever`, `fight over` | `fight over` ends once the fight does (the overlay) |
 | `fightsPerHour` | empty or a number | how often it starts a fight; empty for its hotspot's |
 | `retreatChance` | empty or 0–100 | chance (percent) it tries to teleport when it retreats out of food; empty for the world's `Bots:retreatTeleportChance` (25), which the host hands the script and keeps current when the setting changes |
+| `smarterPrayer` | `default`, `on`, `off` | `on`: it uses protection prayers only against a player it has seen use one in the fight, and Smite against anyone else; `default` takes the world's `Bots:smarterPrayer` (off), filled in the same way |
 
 `any` keeps what the bot was given when it spawned, or draws one.
 

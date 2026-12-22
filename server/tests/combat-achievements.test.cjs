@@ -423,13 +423,19 @@ test("Chitin Penetrator: the Kalphite Queen dies while her Defence was last lowe
   kill(opened, [opener]);
   assert.equal(Progress.isComplete(opener, task), true, "a drain on the first hit counts");
 
-  // Two players drain her; only the last one gets it, and plain hits after it change nothing.
+  // Two players drain her: the kill's own player gets it if theirs was the last drain, and plain hits after it change nothing.
   const first = fighter(), second = fighter(), shared = kalphiteQueen();
   strike(first, shared, 210);
   strike(second, shared, 147);
   strike(first, shared);
   kill(shared, [first, second]);
   assert.equal(Progress.isComplete(first, task), false, "someone lowered it after you");
+  assert.equal(Progress.isComplete(second, task), false, "you lowered it last, but the kill is someone else's");
+  const again = kalphiteQueen();
+  strike(first, again, 210);
+  strike(second, again, 147);
+  strike(first, again);
+  kill(again, [second, first]);
   assert.equal(Progress.isComplete(second, task), true, "you lowered it last");
 
   // Her Defence restoring between hits is not a drain, and never lowered means no task.

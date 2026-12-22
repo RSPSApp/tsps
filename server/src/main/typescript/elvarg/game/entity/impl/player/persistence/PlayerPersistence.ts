@@ -1,4 +1,5 @@
 import type { Player } from "../Player";
+import { SaveLinks, type UnsavedState } from "./SaveLinks";
 import { PlayerSave } from "../persistence/PlayerSave";
 import { MAIN_PROFILE, PLAYER_PROFILES, profileStorageKey, type PlayerProfile } from "./PlayerProfile";
 import { LOGIN_TOKENS_ATTRIBUTE } from "../../../../../net/login/LoginTokens";
@@ -26,11 +27,16 @@ export abstract class PlayerPersistence {
     public static readonly MAIN_PROFILE: PlayerProfile = MAIN_PROFILE;
     /** A backend's key for a profile's save: see PlayerProfile.profileStorageKey. */
     public static readonly profileStorageKey = profileStorageKey;
+    public static readonly SaveLinks = SaveLinks;
 
     private readonly requestedSaves = new Map<Player, Set<string>>();
     /** Players among the requested whose saves go in one write (requestSaveTogether); no player is in two sets. */
     private requestedTogether: Set<Player>[] = [];
     private readonly requestErrors = new Map<Player, Error>();
+    /** The players saved by the requests being made now (saveRequested): another request among them is met. */
+    private savedNow: Set<Player> | null = null;
+    /** Who got something from whom since their last save. Only a backend whose `saveTogether` uses `savable` and `linkedWith` sets it. */
+    protected links: SaveLinks | null = null;
     /** While saves are held (holdSaves): the players who asked for one, with the reasons; else null. */
     private heldSaves: Map<Player, Set<string>> | null = null;
     /** Offline writes, counted (offlineWriteMark), and the count at each account name's last one. One server, one count. */
@@ -273,6 +279,7 @@ export abstract class PlayerPersistence {
      */
     public requestSaveTogether(players: Player[], reason: string): void {
         for (const player of players) this.requestSave(player, reason);
+        if (this.heldSaves) this.links?.link(players.filter((player) => this.heldSaves!.has(player)));
         let together = new Set(players.filter((player) => this.requestedSaves.has(player)));
         if (together.size < 2) return;
         const others = this.requestedTogether.filter((set) => {
@@ -281,6 +288,57 @@ export abstract class PlayerPersistence {
             return false;
         });
         this.requestedTogether = [...others, together];
+    }
+
+    /**
+     * The givers of a stack or a shop's stock, once `player` has put something of theirs in it: those of `givers` who
+     * aren't stored since, and the player. Null when there is nobody to note: a bot is noted only while linked with a player.
+     */
+    public withGiver(givers: UnsavedState[] | null | undefined, player: Player): UnsavedState[] | null {
+        if (!this.links || !player || player.hasLeftWorld?.() || (!this.isStored(player) && !this.links.groupOf(player))) return givers ?? null;
+        return this.joinGivers(givers, [this.links.stateOf(player)]);
+    }
+
+    /** The givers of two stacks that became one. Past the limit the first noted are saved at once, and need no note. */
+    public joinGivers(a: UnsavedState[] | null | undefined, b: UnsavedState[] | null | undefined): UnsavedState[] | null {
+        const givers = [...new Set([...(a ?? []), ...(b ?? [])])].filter((giver) => giver.player);
+        for (const { player } of givers.splice(0, givers.length - SaveLinks.LIMIT)) {
+            for (const member of this.links?.groupOf(player!) ?? [player!]) this.requestSave(member, "linked-players");
+        }
+        return givers.length > 0 ? givers : null;
+    }
+
+    /** `player` got something from a stack or stock with these givers: whoever isn't stored since is saved together with them, whichever is saved next. */
+    public received(player: Player, givers: UnsavedState[] | null | undefined): void {
+        const from = (givers ?? []).flatMap((giver) => giver.player && giver.player !== player ? [giver.player] : []);
+        if (!this.links || from.length === 0) return;
+        const group = this.links.link([player, ...from]);
+        if (group.size <= SaveLinks.LIMIT || this.heldSaves) return;
+        for (const member of group) this.requestSave(member, "linked-players");
+    }
+
+    /** Whether the player's saves are written at all: some bots' aren't. */
+    private isStored(player: Player): boolean {
+        return player.getAttribute?.(SKIP_PERSISTENCE_ATTRIBUTE) !== true;
+    }
+
+    /** For a backend's `saveTogether`: those of `players` to save now (see holdBack). Held, they are linked, so resumeSaves still saves them together. */
+    protected savable(players: Player[], reason: string): Player[] {
+        const now = players.filter((player) => player && player.getUsername() && !this.holdBack(player, reason));
+        if (this.heldSaves) this.links?.link(players.filter((player) => player && !player.hasLeftWorld?.()));
+        return now;
+    }
+
+    /** The players to save along with `players`. One who has left the world can be among them: their save is made already. */
+    protected linkedWith(players: Player[]): Player[] {
+        const linked = new Set(players.flatMap((player) => [...(this.links?.groupOf(player) ?? [])]));
+        return [...linked].filter((player) => !players.includes(player) && this.isStored(player));
+    }
+
+    /** The saves of `players` are on their way: their links are done, and what had left each until now, for the backend to settle once stored. */
+    protected saveSent(players: Player[]): Map<Player, UnsavedState> {
+        for (const player of players) this.savedNow?.add(player);
+        return this.links?.sent(players) ?? new Map();
     }
 
     /** Before a direct save of `players`: one asked for together with others goes first, or their own would reach the disk ahead of it. */
@@ -301,8 +359,10 @@ export abstract class PlayerPersistence {
         const together = this.requestedTogether;
         this.requestedSaves.clear();
         this.requestedTogether = [];
+        const savedNow = this.savedNow = new Set<Player>();
         const alone = pending.map(([player]) => player).filter((player) => !together.some((set) => set.has(player)));
         for (const players of [...together.map((set) => [...set]), ...alone.map((player) => [player])]) {
+            if (players.every((player) => savedNow.has(player))) continue; // Along with someone they are linked with.
             const reason = [...new Set(players.flatMap((player) => [...(requested.get(player) ?? [])]))].join(",");
             try {
                 if (players.length > 1) this.saveTogether(players, reason);
@@ -313,6 +373,7 @@ export abstract class PlayerPersistence {
                 console.error(`[persistence] Could not snapshot ${players.map((player) => player.getUsername()).join(" and ")}`, error);
             }
         }
+        this.savedNow = null;
     }
 
     /**

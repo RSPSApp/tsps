@@ -14,6 +14,7 @@ const VENGEANCE_RUNES = Object.freeze({ ASTRAL_RUNE: 4, DEATH_RUNE: 2, EARTH_RUN
 const TELEPORTS = Object.freeze(["Varrock Teleport", "Lumbridge Teleport", "Falador Teleport"]);
 const IMMUNE_TICKS = 5;
 const FREEZE_TICKS = 32;
+const AUTOCAST_TRIES = 3;
 const between = (min, max) => min + Math.floor(Math.random() * (max - min + 1));
 
 /** Looks at the opponent's freeze and remembers it; `{ frozenAt, thawedAt }` in ms. */
@@ -43,13 +44,24 @@ function freezeTicksLeft(sdk, state, foe, nowMs) {
   return frozenAt == null ? 0 : Math.max(0, FREEZE_TICKS - Math.floor((nowMs - frozenAt) / sdk.data.server.tickMs));
 }
 
-/** Its autocast back on when a switch dropped it (an ancient staff casts ice; a free-to-play kit its own spell). */
+/**
+ * Its autocast back on when a switch dropped it (an ancient staff casts ice; a free-to-play kit its own spell). A staff that
+ * refuses the spell ("You cannot autocast Ancient Magicks with that.", a Staff of the dead) is left alone after a few clicks.
+ */
 function keepAutocast(sdk, state) {
   const me = sdk.client.read.self();
   if (!sdk.client.queries.staffEquipped(me)) return false;
   const wanted = sdk.client.read.spellbook(me) === "ancient" ? Gear.offensiveSpell(sdk) : state.autocast ?? null;
   state.autocast ??= sdk.client.read.autocastSpell(me);
-  if (!wanted || sdk.client.read.autocastSpell(me) === wanted) return false;
+  if (!wanted) return false;
+  const tries = (state.autocastTries ??= {});
+  const pair = `${Gear.weaponId(sdk)}:${wanted}`;
+  if (sdk.client.read.autocastSpell(me) === wanted) {
+    delete tries[pair];
+    return false;
+  }
+  if ((tries[pair] ?? 0) >= AUTOCAST_TRIES) return false;
+  tries[pair] = (tries[pair] ?? 0) + 1;
   sdk.client.actions.setAutocast(wanted);
   return true;
 }

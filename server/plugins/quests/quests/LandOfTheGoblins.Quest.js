@@ -563,11 +563,6 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     player.setAttribute(CRYPT_ATTRIBUTE, cryptMask(player) | (1 << index));
   }
 
-  /** One dialogue box, continued to close. */
-  function showBox(player, box) {
-    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(box));
-  }
-
   /** Publish the helper's native Land of the Goblins sub-varbits (bit siblings survive). */
   function syncQuestVarbits(player) {
     const sender = player.getPacketSender();
@@ -1830,6 +1825,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     player.getInventory().adds(PHARMAKOS_BERRIES_ITEM_ID, 1);
+  }
+
+  /** One dialogue box, continued to close. */
+  function showBox(player, box) {
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder().add(box));
   }
 
   function searchSphereCrate(player) {

@@ -168,6 +168,8 @@ const HUMIDIFY = { LEVEL: 68, RUNES: [[9075, 1], [555, 3], [554, 1]], ANIMATION:
 const DOUSE_REACH = 10;
 /** The Fire's Douse is its op1 (cache). */
 const DOUSE_OP = 1;
+/** The tick each player was last told they have nothing to douse a flame with. */
+const refusedAt = new WeakMap();
 
 /** Cache tiles. */
 const T = {
@@ -892,7 +894,7 @@ class OlmRoom extends Raid.Room {
     });
     Shared.later(this.raid, 10, () => {
       for (const fire of fires) {
-        fire.__coxFireWall = false;
+        fire.__coxFireOut = true;
         this.removeNpc(fire);
       }
       for (const loc of locs.values()) ObjectManager.deregister(loc, true);
@@ -950,7 +952,12 @@ class OlmRoom extends Raid.Room {
     const humidify = !vessel && !spell && this.canHumidify(player);
     const item = vessel ?? (spell || humidify ? null : [WATER_GOURD, ...WATERING_CANS].find((id) => Shared.has(player, id)));
     if (!spell && !humidify && !item) {
-      player.sendMessage("Only water, ice spells or humidify can douse this flame!");
+      // rsprox 227/910501 tick 4552 and 227/910547, 910565, 910599, 236/911325: this game message,
+      // once a tick however many clicks (three there, on two flames at 4634).
+      const tick = Shared.cycle();
+      if (refusedAt.get(player) === tick) return;
+      refusedAt.set(player, tick);
+      player.sendMessage("The magical fire doesn't seem likely to be affected by anything you're carrying.");
       return;
     }
     player.setPositionToFace(tile);
@@ -970,8 +977,8 @@ class OlmRoom extends Raid.Room {
 
   /** rsprox captures: the message at once, the fire's loc a tick later, the NPC a tick after that. */
   extinguish(player, fire) {
-    if (!fire.__coxFireWall) return;
-    fire.__coxFireWall = false;
+    if (fire.__coxFireOut) return;
+    fire.__coxFireOut = true;
     Shared.spam(player, "You douse the flame.");
     Shared.later(this.raid, 1, () => fire.__coxFireLoc?.());
     Shared.later(this.raid, 2, () => this.removeNpc(fire));
@@ -1621,10 +1628,15 @@ function useBarrier(event) {
   return true;
 }
 
-/** The Olm's room when this NPC is a burning fire wall; false when the player is out of the chamber. */
+/**
+ * The Olm's room when this NPC is a burning flame, null when it is no flame. False when there is
+ * nothing to do: the player is out of the chamber, or the flame is out and its NPC still there
+ * (rsprox 227/910534 ticks 5777-5778: eight clicks, one message and no step).
+ */
 function fireRoomOf(npc, player) {
   const room = npc?.__coxRoom;
   if (!(room instanceof OlmRoom) || !npc.__coxFireWall) return null;
+  if (npc.__coxFireOut) return false;
   if (room.inChamber(player.getLocation())) return room;
   player.sendMessage("You can't reach that.");
   return false;

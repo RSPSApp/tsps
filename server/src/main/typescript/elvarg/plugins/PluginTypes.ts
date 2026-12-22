@@ -1704,10 +1704,11 @@ export interface PluginApi {
   registerCombatSpecial(definition: PluginCombatSpecialDefinition): void;
   registerCombatMethodResolver(resolver: PluginCombatMethodResolver): void;
   /**
-   * Makes an NPC menu option start a fight as "Attack" does, for every NPC that has it (the
-   * Nightmare's totems' "Charge"): clicking it attacks, and spells can be cast on them.
+   * Makes an NPC menu option start a fight as "Attack" does on the NPCs with these ids (the
+   * Nightmare's totems' "Charge"): clicking it attacks, and spells can be cast on them. Any other
+   * NPC's option of the same name stays an ordinary one.
    */
-  registerNpcCombatOption(option: string): void;
+  registerNpcCombatOption(option: string, npcIds: number | number[]): void;
   /**
    * Registers a combat method provider for one or more NPC IDs.
    * @param npcIds identifiers to bring under this method

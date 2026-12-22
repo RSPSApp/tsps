@@ -820,7 +820,7 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
   const players = { 4: character("combo4", "league", 0, TRAILBLAZER), 5: character("combo5", "league", 0, ECHOES), 6: character("combo6", "league", 0, 6) };
   const main = character("combomain", "main");
   const npcNamed = (name) => ({ getDefinition: () => ({ getName: () => name }) });
-  assert.equal(DATA.items.length, 24);
+  assert.equal(DATA.items.length, 25);
   for (const { source, part, finished, leagues, npcs } of DATA.items) {
     assert.ok(id(part) > 0 && id(finished) > 0, `${source}: ${part} and ${finished} are in the cache`);
     const npc = npcs ? npcNamed(npcs[0]) : undefined;
@@ -835,10 +835,11 @@ test("combo boss drops: Raging Echoes and Demonic Pacts drop each part as its fi
     }
     assert.equal(roll(main).itemId, id(part), `${source}: a main character keeps the part`);
   }
-  // The hydra tail is finished from the Alchemical Hydra only, not an ordinary hydra's 1/5,001.
-  const tail = (name) => ask("npc-drops:roll", { player: players[6], npc: npcNamed(name), drops: [{ itemId: id("hydra_tail"), amount: 1 }] }).drops[0].itemId;
-  assert.equal(tail("Alchemical Hydra"), id("bonecrusher_necklace"));
-  assert.equal(tail("Hydra"), id("hydra_tail"));
+  // Raging Echoes finishes the hydra tail from the Alchemical Hydra only; Demonic Pacts from ordinary hydras too.
+  const tail = (league, name) => ask("npc-drops:roll", { player: players[league], npc: npcNamed(name), drops: [{ itemId: id("hydra_tail"), amount: 1 }] }).drops[0].itemId;
+  assert.equal(tail(6, "Alchemical Hydra"), id("bonecrusher_necklace"));
+  assert.equal(tail(6, "Hydra"), id("bonecrusher_necklace"));
+  assert.equal(tail(5, "Hydra"), id("hydra_tail"));
   assert.deepEqual(ask("npc-drops:roll", { player: players[6], drops: [{ itemId: core.ItemIdentifiers.COINS, amount: 500 }] }).drops[0], { itemId: core.ItemIdentifiers.COINS, amount: 500 }, "other loot is untouched");
 });
 
@@ -982,5 +983,27 @@ test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refund
   } finally {
     delete custom["slayer:has-unlock"];
     delete custom["slayer:grant-points"];
+  }
+});
+
+test("no league has Sailing: boarding is refused for a league character, not for a main one", () => {
+  const board = (name, profile) => {
+    const request = { player: character(name, profile, 0, 6), dock: null, allow: true, reason: null };
+    for (const handler of custom["sailing:can-board"]) handler(request);
+    return request.allow;
+  };
+  assert.equal(board("nosailing", "league"), false);
+  assert.equal(board("sailor", "main"), true);
+});
+
+test("joining Demonic Pacts completes \"I was here first!\"; other leagues do not", () => {
+  const asked = [];
+  custom["combat-achievements:complete"] = [({ task, silent }) => asked.push(silent ? task : `${task} (announced)`)];
+  for (const [name, type] of [["herefirstpacts", 6], ["herefirstecho", 5]]) {
+    const player = character(name, "league", 0, type);
+    asked.length = 0;
+    for (const handler of custom["league:login"]) handler({ player, league: type });
+    runLater();
+    assert.equal(asked.includes("I was here first!"), type === 6, name);
   }
 });

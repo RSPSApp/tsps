@@ -1482,7 +1482,7 @@
       }
     },
     "Quests/Bone Voyage": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Bone_Voyage",
         "revid": 15411977,
@@ -1490,8 +1490,8 @@
         "latestChangeDate": "2017-10-05"
       },
       "publicArchive": {
-        "query": "text:Bone Voyage",
-        "totalHits": 0,
+        "query": "varbit:5795 OR varbit:5798 OR npc:7763 OR interface:604",
+        "totalHits": 1,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -2076,7 +2076,7 @@
       }
     },
     "Quests/The Lost Tribe": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Lost_Tribe",
         "revid": 15409910,
@@ -2084,12 +2084,12 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:The Lost Tribe",
-        "totalHits": 22,
-        "qualifyingHits": 16,
-        "newestQualifyingId": "3199",
-        "newestQualifyingDate": "2025-08-28",
-        "newestQualifyingRevision": 232,
+        "query": "varp:465 OR varbit:532 OR varbit:534 OR varbit:537 OR varbit:540 OR varbit:541 OR npc:6288 OR npc:6289 OR npc:5324 OR loc:6898 OR loc:6910 OR loc:6911 OR loc:6916",
+        "totalHits": 29,
+        "qualifyingHits": 22,
+        "newestQualifyingId": "4263",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -2346,7 +2346,7 @@
       }
     },
     "Quests/Shilo Village": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Shilo_Village",
         "revid": 15402098,
@@ -2354,13 +2354,13 @@
         "latestChangeDate": "2020-07-16"
       },
       "publicArchive": {
-        "query": "text:Shilo Village",
-        "totalHits": 226,
-        "qualifyingHits": 4,
-        "newestQualifyingId": "4283",
-        "newestQualifyingDate": "2026-07-12",
-        "newestQualifyingRevision": 239,
-        "newestQualifyingWorldActivity": "-"
+        "query": "varp:116 OR varbit:8180 OR npc:5353 OR npc:5354 OR npc:5355 OR npc:5352 OR npc:5341 OR loc:2258 OR loc:2235",
+        "totalHits": 3,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Quests/Sleeping Giants": {
@@ -2382,7 +2382,7 @@
       }
     },
     "Quests/The Slug Menace": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Slug_Menace",
         "revid": 15437004,
@@ -2390,7 +2390,7 @@
         "latestChangeDate": "2013-03-05"
       },
       "publicArchive": {
-        "query": "text:The Slug Menace",
+        "query": "varbit:2610 OR npc:4797 OR obj:9681 OR interface:460",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -2490,7 +2490,7 @@
       }
     },
     "Quests/Tears of Guthix": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tears_of_Guthix",
         "revid": 15292296,
@@ -2498,12 +2498,12 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Tears of Guthix",
-        "totalHits": 40,
-        "qualifyingHits": 12,
-        "newestQualifyingId": "3929",
-        "newestQualifyingDate": "2026-02-13",
-        "newestQualifyingRevision": 236,
+        "query": "npc:5784 OR seq:2046",
+        "totalHits": 6,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "1698",
+        "newestQualifyingDate": "2024-10-31",
+        "newestQualifyingRevision": 226,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -2562,7 +2562,7 @@
       }
     },
     "Quests/Tree Gnome Village": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tree_Gnome_Village",
         "revid": 15351851,
@@ -2570,12 +2570,12 @@
         "latestChangeDate": "2005-07-05"
       },
       "publicArchive": {
-        "query": "text:Tree Gnome Village",
-        "totalHits": 48,
-        "qualifyingHits": 27,
-        "newestQualifyingId": "4287",
-        "newestQualifyingDate": "2026-07-12",
-        "newestQualifyingRevision": 239,
+        "query": "varp:111 OR varbit:598 OR varbit:599 OR varbit:600 OR varbit:601 OR varbit:602 OR varbit:3460 OR npc:7622 OR npc:4972 OR npc:4963 OR loc:2181 OR loc:2183 OR loc:2185",
+        "totalHits": 8,
+        "qualifyingHits": 5,
+        "newestQualifyingId": "3998",
+        "newestQualifyingDate": "2026-04-02",
+        "newestQualifyingRevision": 237,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -2760,7 +2760,7 @@
       }
     },
     "Quests/Zogre Flesh Eaters": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Zogre_Flesh_Eaters",
         "revid": 15395522,
@@ -2768,8 +2768,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Zogre Flesh Eaters",
-        "totalHits": 0,
+        "query": "varbit:487 OR message:Something screams into life right in front of you. OR npc:882 OR obj:4818",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -2796,7 +2796,7 @@
       }
     },
     "Quests/Cabin Fever": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Cabin_Fever",
         "revid": 15365342,
@@ -2804,8 +2804,8 @@
         "latestChangeDate": "2025-11-05"
       },
       "publicArchive": {
-        "query": "text:Cabin Fever",
-        "totalHits": 1,
+        "query": "varp:655 OR message:You light the fuse... OR npc:4014 OR obj:7144",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -2868,7 +2868,7 @@
       }
     },
     "Quests/Devious Minds": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Devious_Minds",
         "revid": 15292315,
@@ -2876,8 +2876,8 @@
         "latestChangeDate": "2023-01-11"
       },
       "publicArchive": {
-        "query": "text:Devious Minds",
-        "totalHits": 0,
+        "query": "varbit:1465 OR npc:6222 OR obj:6819",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -2940,7 +2940,7 @@
       }
     },
     "Quests/Fallen From Grace": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Fallen_From_Grace",
         "revid": 15438078,
@@ -2948,7 +2948,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Fallen From Grace",
+        "query": "varbit:15759 OR npc:16318 OR obj:34022 OR loc:62216",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -2994,7 +2994,7 @@
       }
     },
     "Quests/The Great Brain Robbery": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Great_Brain_Robbery",
         "revid": 15433934,
@@ -3002,8 +3002,8 @@
         "latestChangeDate": "2020-11-18"
       },
       "publicArchive": {
-        "query": "text:The Great Brain Robbery",
-        "totalHits": 0,
+        "query": "varp:980 OR npc:600 OR obj:10890",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3066,7 +3066,7 @@
       }
     },
     "Quests/King's Ransom": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/King%27s_Ransom",
         "revid": 15389125,
@@ -3074,13 +3074,13 @@
         "latestChangeDate": "2025-08-06"
       },
       "publicArchive": {
-        "query": "text:King's Ransom",
-        "totalHits": 2,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varbit:3888 OR npc:4219 OR obj:4428 OR loc:25876",
+        "totalHits": 5,
+        "qualifyingHits": 4,
+        "newestQualifyingId": "3941",
+        "newestQualifyingDate": "2026-02-17",
+        "newestQualifyingRevision": 236,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/A Kingdom Divided": {
@@ -3300,7 +3300,7 @@
       }
     },
     "Quests/Rum Deal": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Rum_Deal",
         "revid": 15375150,
@@ -3308,13 +3308,13 @@
         "latestChangeDate": "2021-07-21"
       },
       "publicArchive": {
-        "query": "text:Rum Deal",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "message:You carefully fill the bucket with the foul-smelling swill. OR varp:600 OR npc:603 OR obj:6714",
+        "totalHits": 6,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3034",
+        "newestQualifyingDate": "2025-06-20",
+        "newestQualifyingRevision": 231,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Shadows of Custodia": {
@@ -3498,7 +3498,7 @@
       }
     },
     "Quests/The Fremennik Exiles": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Fremennik_Exiles",
         "revid": 15415518,
@@ -3506,8 +3506,8 @@
         "latestChangeDate": "2022-11-30"
       },
       "publicArchive": {
-        "query": "text:The Fremennik Exiles",
-        "totalHits": 1,
+        "query": "varbit:9459 OR message:You board the boat and travel to the Island of Stone. OR npc:9289 OR obj:24266",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3552,7 +3552,7 @@
       }
     },
     "Quests/Making Friends with My Arm": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Making_Friends_with_My_Arm",
         "revid": 15424676,
@@ -3560,17 +3560,17 @@
         "latestChangeDate": "2022-11-30"
       },
       "publicArchive": {
-        "query": "text:Making Friends with My Arm",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varbit:6528 OR npc:8439 OR npc:8430 OR loc:33333",
+        "totalHits": 6,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "1694",
+        "newestQualifyingDate": "2024-10-31",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Monkey Madness I": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Monkey_Madness_I",
         "revid": 15435446,
@@ -3578,8 +3578,8 @@
         "latestChangeDate": "2025-08-06"
       },
       "publicArchive": {
-        "query": "text:Monkey Madness I",
-        "totalHits": 1,
+        "query": "varp:365 OR varbit:121 OR varbit:122 OR varbit:123 OR varbit:124 OR varbit:125 OR varbit:126 OR varbit:127 OR npc:5268 OR npc:1443 OR npc:7170 OR loc:4749 OR loc:4724",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3588,7 +3588,7 @@
       }
     },
     "Quests/Mourning's End Part I": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mourning%27s_End_Part_I",
         "revid": 15432886,
@@ -3596,8 +3596,8 @@
         "latestChangeDate": "2022-11-30"
       },
       "publicArchive": {
-        "query": "text:Mourning's End Part I",
-        "totalHits": 1,
+        "query": "varp:517 OR npc:9016 OR obj:6082",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3606,7 +3606,7 @@
       }
     },
     "Quests/Mourning's End Part II": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mourning%27s_End_Part_II",
         "revid": 15432887,
@@ -3614,8 +3614,8 @@
         "latestChangeDate": "2023-02-08"
       },
       "publicArchive": {
-        "query": "text:Mourning's End Part II",
-        "totalHits": 1,
+        "query": "varbit:1103 OR npc:4010 OR obj:6651 OR loc:9748",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3732,7 +3732,7 @@
       }
     },
     "Quests/Dragon Slayer II": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Dragon_Slayer_II",
         "revid": 15430767,
@@ -3740,8 +3740,8 @@
         "latestChangeDate": "2024-07-10"
       },
       "publicArchive": {
-        "query": "text:Dragon Slayer II",
-        "totalHits": 1,
+        "query": "varbit:6104 OR npc:8095 OR npc:8057 OR obj:22087",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3858,7 +3858,7 @@
       }
     },
     "Quests/Crab Quest": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Crab_Quest",
         "revid": 15416484,
@@ -3866,8 +3866,8 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Crab Quest",
-        "totalHits": 0,
+        "query": "varbit:15842 OR npc:16471 OR obj:34591 OR loc:62438",
+        "totalHits": 1,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -3948,7 +3948,7 @@
       }
     },
     "Minigames/Castle Wars": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Castle_Wars",
         "revid": 15423477,
@@ -3956,13 +3956,13 @@
         "latestChangeDate": "2026-03-25"
       },
       "publicArchive": {
-        "query": "text:Castle Wars",
-        "totalHits": 344,
-        "qualifyingHits": 114,
-        "newestQualifyingId": "4288",
-        "newestQualifyingDate": "2026-06-30",
-        "newestQualifyingRevision": 239,
-        "newestQualifyingWorldActivity": "-"
+        "query": "interface:131 OR interface:58 OR interface:59 OR varp:380 OR varbit:143 OR varbit:153 OR obj:4049 OR npc:15582",
+        "totalHits": 0,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Minigames/Clan Wars": {
@@ -4128,7 +4128,7 @@
       }
     },
     "Minigames/Temple Trekking": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Temple_Trekking",
         "revid": 15432235,
@@ -4136,13 +4136,13 @@
         "latestChangeDate": "2024-09-04"
       },
       "publicArchive": {
-        "query": "text:Temple Trekking",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "message:You reach your destination. OR varbit:1958 OR interface:329 OR interface:274 OR npc:5643",
+        "totalHits": 8,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1637",
+        "newestQualifyingDate": "2024-10-20",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Minigames/TzHaar Fight Cave": {
@@ -4200,7 +4200,7 @@
       }
     },
     "Minigames/Archery Competition": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Archery_Competition",
         "revid": null,
@@ -4208,13 +4208,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Archery Competition",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "npc:6070 OR loc:11663 OR obj:1464 OR interface:325 OR varp:156 OR varp:157 OR message:You carefully aim at the target...",
+        "totalHits": 3,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3142",
+        "newestQualifyingDate": "2025-08-14",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Minigames/Brimhaven Agility Arena": {
@@ -4344,7 +4344,7 @@
       }
     },
     "Minigames/Hallowed Sepulchre": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Hallowed_Sepulchre",
         "revid": 15436418,
@@ -4352,8 +4352,8 @@
         "latestChangeDate": "2026-10-28"
       },
       "publicArchive": {
-        "query": "text:Hallowed Sepulchre",
-        "totalHits": 104,
+        "query": "varbit:10413 OR loc:38452 OR loc:39544 OR npc:9639 OR obj:24711",
+        "totalHits": 2,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4578,7 +4578,7 @@
       }
     },
     "Minigames/Trouble Brewing": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Trouble_Brewing",
         "revid": 15432058,
@@ -4586,8 +4586,8 @@
         "latestChangeDate": "2025-01-15"
       },
       "publicArchive": {
-        "query": "text:Trouble Brewing",
-        "totalHits": 110,
+        "query": "varp:4218 OR loc:15936 OR obj:8940",
+        "totalHits": 1,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4650,7 +4650,7 @@
       }
     },
     "Minigames/Intelligence Gathering": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Intelligence_Gathering",
         "revid": 15414239,
@@ -4658,7 +4658,7 @@
         "latestChangeDate": "2026-08-19"
       },
       "publicArchive": {
-        "query": "text:Intelligence Gathering",
+        "query": "npc:6896 OR npc:6900 OR npc:6902 OR obj:13395 OR obj:13394 OR loc:27230 OR message:We've received reports of a gang meeting",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -4668,7 +4668,7 @@
       }
     },
     "Minigames/Golem crafting": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Golem_crafting",
         "revid": 15429189,
@@ -4676,8 +4676,8 @@
         "latestChangeDate": "2026-08-12"
       },
       "publicArchive": {
-        "query": "text:Golem crafting",
-        "totalHits": 0,
+        "query": "loc:62351 OR loc:62352 OR varbit:15728 OR npc:16304",
+        "totalHits": 1,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4704,7 +4704,7 @@
       }
     },
     "Minigames/Burthorpe Games Room": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Burthorpe_Games_Room",
         "revid": 15375095,
@@ -4712,7 +4712,7 @@
         "latestChangeDate": "2026-09-02"
       },
       "publicArchive": {
-        "query": "text:Burthorpe Games Room",
+        "query": "interface:31 OR interface:32 OR interface:36 OR interface:40 OR interface:44 OR varbit:61 OR varbit:63",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -8070,7 +8070,7 @@
       }
     },
     "World, NPCs & transport/Fairy rings": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Fairy_ring",
         "revid": 15437191,
@@ -8078,12 +8078,12 @@
         "latestChangeDate": "2026-04-01"
       },
       "publicArchive": {
-        "query": "text:Fairy rings",
-        "totalHits": 104,
-        "qualifyingHits": 55,
-        "newestQualifyingId": "1095",
-        "newestQualifyingDate": "2026-04-15",
-        "newestQualifyingRevision": 237,
+        "query": "spotanim:569 OR interface:398",
+        "totalHits": 270,
+        "qualifyingHits": 87,
+        "newestQualifyingId": "4288",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -8106,7 +8106,7 @@
       }
     },
     "World, NPCs & transport/Canoes": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Canoe",
         "revid": 15424440,
@@ -8114,11 +8114,11 @@
         "latestChangeDate": "2026-04-01"
       },
       "publicArchive": {
-        "query": "text:Canoes",
-        "totalHits": 3,
+        "query": "varbit:1846 OR varbit:1843 OR interface:416 OR interface:953 OR interface:952",
+        "totalHits": 6,
         "qualifyingHits": 3,
-        "newestQualifyingId": "4005",
-        "newestQualifyingDate": "2026-04-03",
+        "newestQualifyingId": "4045",
+        "newestQualifyingDate": "2026-04-09",
         "newestQualifyingRevision": 237,
         "newestQualifyingWorldActivity": "-"
       }
@@ -8322,7 +8322,7 @@
       }
     },
     "World, NPCs & transport/Eagle transport": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Eagle_transport_system",
         "revid": 15435024,
@@ -8330,7 +8330,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Eagle transport",
+        "query": "npc:1491 OR npc:1492 OR npc:1493 OR varbit:3109 OR seq:5210",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,

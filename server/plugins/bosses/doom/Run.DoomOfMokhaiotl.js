@@ -120,10 +120,9 @@ class DoomRun {
     this.runTicks = 0;
     this.arrivedAt = null;
     this.task = null;
-    /** Levels completed this run, the loot so far, and whether this delve's loot has a unique. */
+    /** Levels completed this run and the loot so far (uniqueWaiting reads it). */
     this.completed = [];
     this.loot = [];
-    this.uniqueWaiting = false;
     this.startedAt = 1;
     this.immuneUntil = 0;
     this.hazards = new Hazards.HazardSet(this);
@@ -351,13 +350,11 @@ class DoomRun {
     this.announce(ticks);
     CombatAchievements.defeated(this, ticks);
     const { items } = Loot.roll(this.level, this.random, Loot.dropBoost(this.player));
-    const dom = items.some((item) => item.id === Loot.ITEM.DOM);
     // Pets turns a rolled Dom into a follower/backpack item and removes it from the pile; a league may
     // drop the cloth as the confliction gauntlets, which the descent does not warn about (Wiki, Demonic Pacts).
     // The roll is not logged here: live logs the loot when it is claimed (keepLoot).
     Shared.api().emitCustomEvent("npc-drops:roll", { player: this.player, drops: items, collectionLog: false });
     Loot.merge(this.loot, items);
-    this.uniqueWaiting = dom || items.some((item) => Loot.UNIQUES.some(([id]) => id === item.id));
     this.hideHud();
     const tile = Shared.tileOf(boss);
     Shared.later(this, HOLE_DELAY, () => this.openHole(tile));
@@ -407,16 +404,18 @@ class DoomRun {
     this.hole = null;
   }
 
-  /** Wiki: descending with a unique waiting asks first. */
-  askToDescend() {
-    if (this.stage !== "hole") return;
-    if (!this.uniqueWaiting) {
-      this.descend();
-      return;
-    }
-    Shared.options(this.player, "You have a unique reward waiting. Risk it and delve deeper?",
-      "Yes, delve deeper.", () => this.descend(),
-      "No.", () => {});
+  /**
+   * The first unique in the run's whole loot so far (cloth, eye, treads), or null. Live warns on every
+   * descent while one is in the pile, not just the delve that rolled it (235/03342 t243-t493: six descents
+   * in a row with the same Eye of ayak). A Dom is not in the pile: Pets has already given it.
+   */
+  waitingUnique() {
+    for (const [id] of Loot.UNIQUES) if (this.loot.some((item) => item.id === id && item.amount > 0)) return id;
+    return null;
+  }
+
+  get uniqueWaiting() {
+    return this.waitingUnique() !== null;
   }
 
   /** The burrow hole's Descend: after the Doom, to the next delve. */

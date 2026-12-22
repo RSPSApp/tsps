@@ -256,8 +256,8 @@ test("sorting salvage at a station: the popup a tick after the line (7 of 7 reco
   assert.equal(popup[0][1], line[0][1] + 1, "a tick after the line");
 });
 
-test("the Doom of Mokhaiotl's loot: logged on claiming, not on the kill, the popup on the line's tick (235/03340 t3322)", async (t) => {
-  const f = actor(t);
+/** A Doom run with its first delve beaten and Mokhaiotl cloth in the loot, the screen open, no popup showing. */
+async function doomAtHole(t, f, { cloth = true } = {}) {
   const Run = require("../plugins/bosses/doom/Run.DoomOfMokhaiotl");
   const Rewards = require("../plugins/bosses/doom/Rewards.DoomOfMokhaiotl");
   const Loot = require("../plugins/bosses/doom/Loot.DoomOfMokhaiotl");
@@ -269,28 +269,81 @@ test("the Doom of Mokhaiotl's loot: logged on claiming, not on the kill, the pop
   assert.ok(run.boss, "the Doom surfaced");
   run.attacks.active = false;
   run.hazards.nextLarvaAt = Infinity;
-  // A logged item in the delve's loot, as a roll gives one (Mokhaiotl cloth).
   const roll = Loot.roll;
   t.mock.method(Loot, "roll", (...args) => {
     const rolled = roll(...args);
-    rolled.items.push({ id: Loot.ITEM.MOKHAIOTL_CLOTH, amount: 1 });
+    rolled.items = rolled.items.filter((item) => !Loot.UNIQUES.some(([id]) => id === item.id));
+    if (cloth) rolled.items.push({ id: Loot.ITEM.MOKHAIOTL_CLOTH, amount: 1 });
     return rolled;
   });
   run.defeated();
   tick(f, 6); await new Promise(setImmediate);
-  assert.ok(run.loot.length >= 1, "the delve rolled loot");
-  assert.equal(lines(f).length, 0, "nothing is logged on the kill");
   // The delve's own popups (Combat Achievements) close first, as in 235/03340 before its claim.
   const queue = () => require("../plugins/interface/Notifications.plugin")._test.queues.get(f.p);
   for (let i = 0; i < 80 && queue()?.showing; i++) tick(f);
   assert.ok(!queue()?.showing, "no popup showing before the claim");
   Rewards.openHole(run);
-  await f.c.dispatch([{ type: "widget_action", widgetId: (Rewards.INTERFACE << 16) | Rewards.COMPONENT.CLAIM, groupId: Rewards.INTERFACE, childId: Rewards.COMPONENT.CLAIM, buttonNum: 1 }]);
+  const scripts = [];
+  const sender = f.p.getPacketSender();
+  const script = sender.sendClientScript.bind(sender);
+  t.mock.method(sender, "sendClientScript", (id, ...args) => { scripts.push([id, ...args]); return script(id, ...args); });
+  const click = (component) => f.c.dispatch([{ type: "widget_action", widgetId: (Rewards.INTERFACE << 16) | component, groupId: Rewards.INTERFACE, childId: component, buttonNum: 1 }]);
+  const answer = (amount) => f.c.dispatch([{ type: "dialogue_amount", amount }]);
+  return { run, Rewards, Loot, scripts, click, answer };
+}
+
+const popupText = (scripts) => scripts.filter(([id]) => id === 4212).map(([, text]) => text);
+
+test("the Doom of Mokhaiotl: Claim asks first; Cancel keeps the screen, Confirm claims and logs, the popup on the line's tick (235/03340 t3322, t3695)", async (t) => {
+  const f = actor(t);
+  const { run, Rewards, scripts, click, answer } = await doomAtHole(t, f);
+  assert.equal(lines(f).length, 0, "nothing is logged on the kill");
+  await click(Rewards.COMPONENT.CLAIM);
+  tick(f);
+  assert.deepEqual(popupText(scripts), ["Are you sure you want to claim your loot?|Claiming your loot early will <col=ffff00>forfeit your run</col>, not allowing you to proceed any further.|Cancel|Confirm"]);
+  assert.equal(scripts.find(([id]) => id === 4212)[2], (Rewards.INTERFACE << 16) | 4, "drawn into 919:4");
+  assert.equal(run.stage, "hole", "nothing claimed yet");
+  await answer(0);
+  tick(f, 2);
+  assert.equal(run.stage, "hole", "Cancel claims nothing");
+  assert.equal(f.p.getInterfaceId(), Rewards.INTERFACE, "the screen stays open");
+  assert.equal(lines(f).length, 0, "nothing logged on Cancel");
+  await click(Rewards.COMPONENT.CLAIM);
+  tick(f);
+  await answer(1);
   tick(f, 3); await new Promise(setImmediate);
   assert.equal(run.stage, "claimed");
-  assert.ok(lines(f).length >= 1, "the loot is logged on claiming");
+  assert.ok(scripts.some(([id, screen]) => id === 7928 && screen === 1), "the claiming screen (script 7928 [1])");
+  assert.ok(lines(f).length >= 1, "the loot is logged on the confirm");
   const claimed = f.sent.find(([kind]) => kind === "line");
   const popup = popups(f).find(([, , text]) => text.includes(claimed[2].replace(/^.*<col=ff0000>|<\/col>$/g, "")));
   assert.ok(popup, "its popup came");
   assert.equal(popup[1], claimed[1], "the popup on the line's tick");
+});
+
+test("the Doom of Mokhaiotl: Descend with a unique in the loot asks with the risk popup; Cancel stays, Descend jumps (235/03342 t243-t246)", async (t) => {
+  const f = actor(t);
+  const { run, Rewards, scripts, click, answer } = await doomAtHole(t, f);
+  await click(Rewards.COMPONENT.DESCEND);
+  tick(f);
+  assert.deepEqual(popupText(scripts), ["Are you sure you want to risk your loot?|Your loot contains <col=ffff00>Mokhaiotl cloth</col>! Are you sure you want to descend further?|Cancel|Descend"]);
+  assert.equal(run.stage, "hole");
+  await answer(0);
+  tick(f);
+  assert.equal(run.stage, "hole", "Cancel keeps the player at the hole");
+  assert.equal(f.p.getInterfaceId(), Rewards.INTERFACE, "the screen stays open");
+  await click(Rewards.COMPONENT.DESCEND);
+  tick(f);
+  await answer(1);
+  tick(f);
+  assert.notEqual(run.stage, "hole", "Descend jumps further into the burrow");
+});
+
+test("the Doom of Mokhaiotl: Descend with no unique in the loot goes straight down, no popup", async (t) => {
+  const f = actor(t);
+  const { run, Rewards, scripts, click } = await doomAtHole(t, f, { cloth: false });
+  await click(Rewards.COMPONENT.DESCEND);
+  tick(f);
+  assert.deepEqual(popupText(scripts), []);
+  assert.notEqual(run.stage, "hole");
 });

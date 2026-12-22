@@ -98,6 +98,12 @@ function setLoot(player, loot) {
   player.setAttribute(ATTR_LOOT, loot.length > 0 ? loot : null);
 }
 
+/** The collection log takes the raid's own weapon, also when a league got it as the megarare voucher (rsprox 227/01757 t26210). */
+function loggedId(id) {
+  const { CacheDefinitions, ItemIdentifiers } = Shared.core();
+  return id === CacheDefinitions.getObjId("leagues_megarare_voucher") ? ItemIdentifiers.TUMEKENS_SHADOW_UNCHARGED_ : id;
+}
+
 /**
  * The loot is opened (the sarcophagus searched, a chest opened): as in OSRS, that is when it
  * reaches the collection log. Each entry is marked, so reopening a part-claimed chest adds nothing.
@@ -109,7 +115,7 @@ function logClaimed(player) {
   const tracked = [];
   for (const entry of loot) {
     if (entry.logged) continue;
-    Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: entry.id, amount: entry.amount });
+    Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: loggedId(entry.id), amount: entry.amount });
     if (entry.amount > 0) tracked.push([entry.id, entry.amount]);
     entry.logged = true;
     changed = true;

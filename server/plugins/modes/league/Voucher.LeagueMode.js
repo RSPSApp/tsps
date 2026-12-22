@@ -39,7 +39,7 @@ function useVoucher(event) {
       if (slot < 0) return;
       inventory.setItem(slot, new core.Item(id, 1));
       inventory.refreshItems();
-      chain(new NpcDialogue(0, npcId, DATA.enjoy), new EndDialogue(1));
+      chain(new NpcDialogue(0, npcId, DATA.enjoy, undefined, 588), new EndDialogue(1));
     } }));
   };
 

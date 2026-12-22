@@ -81,3 +81,33 @@ for (const [type, npc] of [[5, "league_sage"], [6, "league_6_tutor"]]) {
     assert.equal(p.getInventory().getAmount(id("leagues_megarare_voucher")), 0);
   });
 }
+
+// rsprox 227/01757 t26210, 227/910572 t6338: the log takes the weapon, not the voucher.
+for (const [raid, weapon, open] of [
+  ["Chambers of Xeric", "twisted_bow", (p, voucher) => {
+    const Cox = require("../plugins/minigames/cox/Rewards.ChambersOfXeric");
+    Cox.logRewards(p, { rewards: new Map([[p.getUsername(), [{ id: voucher, amount: 1 }]]]) });
+  }],
+  ["Theatre of Blood", "scythe_of_vitur_uncharged", (p, voucher) => {
+    const Tob = require("../plugins/minigames/tob/Rewards.TheatreOfBlood");
+    Tob.setLoot(p, [{ id: voucher, amount: 1 }]);
+    Tob.logLoot(p);
+  }],
+  ["Tombs of Amascut", "tumekens_shadow_uncharged", (p, voucher) => {
+    const Toa = require("../plugins/minigames/toa/Loot.TombsOfAmascut");
+    Toa.setLoot(p, [{ id: voucher, amount: 1 }]);
+    Toa.logClaimed(p);
+  }],
+]) {
+  test(`${raid}: an opened voucher logs the raid's weapon`, (t) => {
+    const p = character(t, 5);
+    const logged = [];
+    const emit = PM.emitCustomEvent.bind(PM);
+    t.mock.method(PM, "emitCustomEvent", (name, event) => {
+      if (name === "collection-log:obtain") logged.push(event.itemId);
+      return emit(name, event);
+    });
+    open(p, id("leagues_megarare_voucher"));
+    assert.deepEqual(logged, [id(weapon)]);
+  });
+}

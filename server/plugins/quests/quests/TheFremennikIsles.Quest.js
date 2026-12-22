@@ -8,8 +8,8 @@
  * condition answers (item/outfit/inventory checks and the tax quiz), the
  * ferry/teleport actions, the jester chest, the tax collection rounds, the
  * yakhide/shield crafting, the troll cave and Troll King fight, and the
- * completion reward. The bridge repairs are in
- * fremennikisles/Bridges.FremennikIsles.js.
+ * completion reward. The scenes and the bridge repairs are in fremennikisles/:
+ * Performance (the jester), Bridges, CaveEntry (the militia) and King.
  *
  * Stage varbit: 3311 "fris_quest" (varp 970, bits 0-9). Evidence: cache
  * gameval dump ("3311 fris_quest varp=970 bits=0-9"); cache dbTable 0 row 56
@@ -91,6 +91,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const createPerformance = require("../fremennikisles/Performance.FremennikIsles");
+  const createCaveEntry = require("../fremennikisles/CaveEntry.FremennikIsles");
   const { WEST: BRIDGE_WEST, MIDDLE: BRIDGE_MIDDLE, createBridges } = require("../fremennikisles/Bridges.FremennikIsles");
 
   const PAGE = "The Fremennik Isles";
@@ -302,7 +303,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const JATIZSO_LANDING = new Location(2419, 3785, 0);
   const RELLEKKA_LANDING = new Location(2646, 3712, 0);
   const NEITIZNOT_LANDING = new Location(2314, 3784, 0);
-  const CAVE_LANDING = new Location(2394, 10288, 1);
 
   const WRONG_QUIZ1 = new Set([
     "They are ready now.",
@@ -556,45 +556,12 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   // ==========================================================================
-  // Transcript helpers and cutscenes
+  // Transcript helpers
   // ==========================================================================
 
   function play(player, npcId, variant, npc = null) {
     if (variant) startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
     return variant;
-  }
-
-  /**
-   * Plays transcript variants back to back, waiting for each chatbox to close
-   * before starting the next.
-   */
-  function playChain(player, npcId, variants, onDone) {
-    const queue = [...variants];
-    const next = () => {
-      if (player.isRegistered?.() === false) return;
-      const variant = queue.shift();
-      if (variant === undefined) {
-        onDone?.();
-        return;
-      }
-      play(player, npcId, variant);
-      waitForChatboxClose(player, next);
-    };
-    next();
-  }
-
-  function waitForChatboxClose(player, run) {
-    const { CountdownTask, TaskManager } = api.core;
-    if (!CountdownTask || !TaskManager) return;
-    const step = () => {
-      if (player.isRegistered?.() === false) return;
-      if (player.getDialogueManager?.()?.isActive?.() === true) {
-        TaskManager.submit(new CountdownTask(player, 1, step));
-        return;
-      }
-      run();
-    };
-    TaskManager.submit(new CountdownTask(player, 1, step));
   }
 
   /** A performance's seventh right answer. Another one before reporting to Slug changes nothing. */
@@ -1686,9 +1653,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       play(player, BORK_SIGMUNDSON, "bridge-building-after-learning-about-mawnis-plans-trying-to-enter-the-eastern-troll-caves");
       return;
     }
-    playChain(player, BORK_SIGMUNDSON, ["facing-the-trolls-entering-the-eastern-cave"], () => {
-      player.moveTo(CAVE_LANDING);
-    });
+    caveEntry.enter(player);
   }
 
   function spinYakHair(event) {
@@ -1994,6 +1959,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION });
 
   const jesterShow = createPerformance(api, { onSuccess: performed });
 

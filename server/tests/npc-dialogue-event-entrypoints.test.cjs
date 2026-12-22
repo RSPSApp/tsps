@@ -2212,7 +2212,7 @@ function rfdFeastFixture(t, { historical = false, selim = false } = {}) {
   });
   return f;
 }
-async function rfdHandover(f) {
+async function rfdHandover(f, { closeScroll = true } = {}) {
   for (const id of [core.ItemIdentifiers.EYE_OF_NEWT, core.ItemIdentifiers.GREENMANS_ALE,
     core.ItemIdentifiers.ROTTEN_TOMATO, core.ItemIdentifiers.DIRTY_BLAST]) f.player.getInventory().add(new core.Item(id));
   await f.connection.dispatch([{ type: 'npc_option', index: f.npc.getIndex(), clickType: 1 }]);
@@ -2222,6 +2222,8 @@ async function rfdHandover(f) {
   }
   for (let n = 0; n < 12 && f.quest.getStage(f.player) < 4; n++) await nextLine(f);
   assert.equal(f.quest.getStage(f.player), 4, `the native Cook conversation accepts the ingredients: ${JSON.stringify({current:f.player.getDialogueManager().getCurrent()?.getText?.(),prompt:MultiChatboxPrompt.getPending(f.player),location:f.player.getLocation()})}`);
+  // The scroll is up (RFD-Start tick 354); closing it brings the Cook's next line (tick 364).
+  if (closeScroll) f.player.closeInterruptibleInterfaces();
 }
 async function finishRfdFeast(f) {
   const lines = [];
@@ -2238,6 +2240,171 @@ async function finishRfdFeast(f) {
   f.tick(5); // The fade back in and the cutscene's release (capture ticks 745 and 748).
   return lines;
 }
+
+test("RFD hand-in opens Another Cook's Quest's scroll before the feast, and the Cook goes on once it closes", async t => {
+  const f = rfdFeastFixture(t), { player } = f, sender = player.getPacketSender();
+  const sent = [];
+  for (const method of ['sendString', 'sendItemOnInterfaces', 'sendInterfacePosition', 'sendInterface', 'sendJingle', 'sendMessage']) {
+    const target = method === 'sendMessage' ? player : sender, original = target[method];
+    t.mock.method(target, method, function(...values) { sent.push([method, ...values]); return original.apply(this, values); });
+  }
+  await rfdHandover(f, { closeScroll: false });
+  // RFD-Start tick 354, all on the hand-in's tick.
+  const uid = (child) => (153 << 16) | child;
+  assert.equal(player.getInterfaceId(), 153, 'the completion scroll is up');
+  assert.equal(sender.getChatboxGroupId(), -1, 'the chat closed for it');
+  assert.ok(sent.some(([m, id]) => m === 'sendJingle' && id === 152));
+  assert.ok(sent.some(([m, text, id]) => m === 'sendString' && id === uid(4) && text === 'You have assisted the Lumbridge Cook... again!'));
+  assert.ok(sent.some(([m, id, item, zoom]) => m === 'sendItemOnInterfaces' && id === uid(5) && item === core.ItemIdentifiers.CHEFS_HAT && zoom === 400));
+  assert.ok(sent.some(([m, id, x, y]) => m === 'sendInterfacePosition' && id === uid(5) && x === 78 && y === 128));
+  assert.deepEqual(sent.filter(([m, , id]) => m === 'sendString' && id >= uid(9) && id <= uid(15)).map(([, text]) => text),
+    ['1 Quest Point', 'An invitation to the most', 'amazing feast you will ever', 'see!', '', '', '']);
+  const prompt = "Honestly, you must go and look at the amazing feast that's been prepared!";
+  assert.equal(sent.some(([m, text]) => m === 'sendMessage' && text === prompt), false, 'the Cook waits for the scroll');
+  // Tick 363: its close button; tick 364: the Cook's line and the game message.
+  await f.connection.dispatch([{ type: 'widget_action', widgetId: uid(16), groupId: 153, childId: 16, slot: -1, buttonNum: 1 }]);
+  f.connection.processTurnPackets(); f.tick();
+  assert.notEqual(player.getInterfaceId(), 153);
+  assert.match(player.getDialogueManager().getCurrent()?.getText?.() ?? '', /^You absolutely MUST go through into the dining room/);
+  assert.equal(sent.filter(([m, text]) => m === 'sendMessage' && text === prompt).length, 1);
+  assert.equal(player.getAttribute(RFD_FEAST_PENDING), true);
+});
+
+test("RFD council portraits over real packets: only an open one answers, and every way out ends busy", async t => {
+  const f = rfdFeastFixture(t), { player } = f, sender = player.getPacketSender();
+  f.quest.setStage(player, 4);
+  player.setAttribute(RFD_FEAST_PENDING, false);
+  player.setAttribute(RFD_FEAST_SEEN, true);
+  const BUSY = 12393, TITLE = (119 << 16) | 5, FLOATER = (161 << 16) | 18;
+  let busy = 0, title = null;
+  const sendVarbit = sender.sendVarbit, sendString = sender.sendString;
+  t.mock.method(sender, 'sendVarbit', function(id, value) { if (id === BUSY) busy = value; return sendVarbit.apply(this, arguments); });
+  t.mock.method(sender, 'sendString', function(text, id) { if (id === TITLE) title = text; return sendString.apply(this, arguments); });
+  const button = async (widgetId, slot = -1, buttonNum = 1) => {
+    await f.connection.dispatch([{ type: 'widget_action', widgetId, groupId: widgetId >>> 16, childId: widgetId & 65535, slot, buttonNum }]);
+    f.connection.processTurnPackets(); f.tick();
+  };
+  const pick = async (slot) => {
+    await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (119 << 16) | 6, childIndex: slot }]);
+    f.connection.processTurnPackets(); f.tick();
+  };
+  const PARENT = '<col=7f0000>Recipe for Disaster</col>';
+  const openPortraits = async () => {
+    await button((399 << 16) | 7, 106, 2);
+    assert.equal(title, PARENT);
+    assert.equal(busy, 1, 'busy while the player chooses');
+  };
+  await openPortraits();
+  for (const slot of [-1, 8, 65535]) await pick(slot);
+  assert.equal(title, PARENT, 'no such portrait');
+  assert.equal(busy, 1);
+  await pick(4);
+  assert.equal(title, '<col=7f0000>Recipe for Disaster - Evil Dave</col>');
+  assert.equal(busy, 0, 'the choice');
+  for (const [child, name] of [[8, 'close button'], [9, 'switch button']]) {
+    await openPortraits();
+    await button((119 << 16) | child);
+    assert.equal(busy, 0, name);
+    assert.equal(sender.isSubInterfaceOpen(119), false, name);
+    await pick(0);
+    assert.equal(title, PARENT, `a click after the ${name} opens nothing`);
+  }
+  // An overlay, as live mounts it: a walk, an interface close and a click on an NPC leave it open and answering.
+  const spot = player.getLocation().clone();
+  for (const [name, packet] of [
+    ['a walk', { type: 'move', worldX: spot.getX(), worldY: spot.getY() + 1, modifierFlags: 0 }],
+    ['interface_close', { type: 'interface_close' }],
+    ['an NPC click', { type: 'npc_option', index: f.npc.getIndex(), clickType: 1 }],
+  ]) {
+    await openPortraits();
+    await f.connection.dispatch([packet]);
+    f.connection.processTurnPackets(); f.tick();
+    assert.equal(sender.isSubInterfaceOpen(119), true, name);
+    assert.equal(busy, 1, name);
+    await pick(4);
+    assert.equal(title, '<col=7f0000>Recipe for Disaster - Evil Dave</col>', name);
+    assert.equal(busy, 0, name);
+    player.closeInterruptibleInterfaces();
+  }
+  await openPortraits();
+  await button(core.CacheDefinitions.getComponentId('orbs:worldmap'), -1, 2);
+  assert.equal(sender.getSubInterfaceAt(FLOATER)?.groupId, 595, 'the world map takes the floater');
+  assert.equal(busy, 0, 'the world map replaces it');
+  sender.closeWorldMap();
+  await openPortraits();
+  await button((399 << 16) | 7, 106, 1);
+  assert.equal(busy, 0, 'the overview replaces it');
+  await openPortraits();
+  PM.emitCommand({ player, base: 'staff', raw: 'staff', parts: ['staff'], handled: false });
+  assert.match(title, /Online staff/);
+  assert.equal(busy, 0, "::staff's journal replaces it");
+  await pick(0);
+  assert.match(title, /Online staff/, 'and its lines answer no portrait click');
+});
+
+test("RFD quest list row: the journal replaces an open chat or scroll, and waits for a held box", async t => {
+  const f = rfdFeastFixture(t), { player } = f, sender = player.getPacketSender();
+  const row = async (slot = 106, buttonNum = 2) => {
+    await f.connection.dispatch([{ type: 'widget_action', widgetId: (399 << 16) | 7, groupId: 399, childId: 7, slot, buttonNum }]);
+    f.connection.processTurnPackets(); f.tick();
+  };
+  // A talk with the Cook (rsprox 243/930086 ticks 115 and 738).
+  await rfdCookTalk(f);
+  assert.ok(sender.getChatboxGroupId() >= 0, 'the talk is open');
+  await row();
+  assert.equal(sender.getChatboxGroupId(), -1, 'the talk closes');
+  assert.equal(sender.isSubInterfaceOpen(119), true);
+  assert.equal(player.getDialogueManager().getCurrent(), undefined);
+  // View info does the same.
+  await rfdCookTalk(f);
+  await row(106, 1);
+  assert.equal(sender.getChatboxGroupId(), -1);
+  assert.equal(sender.isSubInterfaceOpen(782), true);
+  // A held scene box keeps the click out (rsprox 241/1001440 ticks 879-882).
+  player.closeInterruptibleInterfaces();
+  sender.sendChatboxInterface(193);
+  sender.sendInterfaceFlagsRange(193 << 16, -1, -1, 0);
+  await row();
+  assert.equal(sender.getChatboxGroupId(), 193, 'the box stays');
+  assert.equal(sender.isSubInterfaceOpen(119), false, 'and no journal opens');
+  player.closeInterruptibleInterfaces();
+  // The hand-in scroll: it closes, and the Cook's line plays beside the journal (241/911429 tick 249).
+  await rfdHandover(f, { closeScroll: false });
+  assert.equal(player.getInterfaceId(), 153);
+  await row();
+  assert.notEqual(player.getInterfaceId(), 153, 'the scroll closes');
+  assert.equal(sender.isSubInterfaceOpen(119), true);
+  assert.match(player.getDialogueManager().getCurrent()?.getText?.() ?? '', /^You absolutely MUST go through into the dining room/);
+});
+
+test("RFD start: the Cook goes on after \"Angry! It makes me angry!\" and still asks for help", async t => {
+  const f = rfdFeastFixture(t), { player } = f;
+  f.quest.setStage(player, 0);
+  player.getSkillManager().setCurrentLevel(core.Skill.COOKING, 99);
+  await rfdCookTalk(f);
+  const said = [];
+  for (let n = 0; n < 90 && f.quest.getStage(player) === 0; n++) {
+    const menu = MultiChatboxPrompt.getPending(player);
+    if (menu) {
+      const slot = ['Do you have any other quests for me?', 'Angry! It makes me angry!', 'What seems to be the problem?', 'Yes.']
+        .map((option) => menu.options.indexOf(option) + 1).find((index) => index > 0);
+      assert.ok(slot, `an expected menu: ${menu.options}`);
+      await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, childIndex: slot }]);
+      f.connection.processTurnPackets();
+    } else {
+      const text = player.getDialogueManager().getCurrent()?.getText?.();
+      assert.ok(text, `the conversation is still going after: ${said.slice(-2)}`);
+      said.push(text);
+      await nextLine(f);
+    }
+    f.tick();
+  }
+  // RFD-Start: "GRRRR! ..." then "I needed to test you ...".
+  const angry = said.findIndex((text) => text.startsWith('GRRRR!'));
+  assert.ok(angry >= 0);
+  assert.equal(said[angry + 1], 'I needed to test you and see if I could trust you...');
+  assert.equal(f.quest.getStage(player), 1, 'the quest starts from this branch too');
+});
 
 test('RFD first dining entry plays the feast on the capture\'s ticks and freezes the owned council', async t => {
   const capture = require('./fixtures/rfd-feast-capture.json');
@@ -4327,6 +4494,30 @@ test('Lost Tribe: a save from before the witness was stored gets one at login, a
   for (let stage = 2; stage <= 12; stage++) assert.deepEqual(relogin(stage), { stored: 3, contact: 1 }, `Bob at stage ${stage}`);
   for (const witness of [1, 2, 3, 4]) {
     for (const stage of [1, 2, 12]) assert.deepEqual(relogin(stage, { witness }), { stored: witness, contact: LT_CONTACT[witness] }, 'a stored witness is kept');
+  }
+});
+
+test('Lost Tribe: the journal names the player\'s own witness, and Bob on a save from before one was stored', t => {
+  const { openJournal } = require('../plugins/quests/QuestRuntime');
+  const journal = (witness) => {
+    const f = lostTribeFixture(t, 2); // told by the witness, the Duke not yet
+    if (witness) f.player.setAttribute(LT_WITNESS, witness);
+    else {
+      assert.equal(Number(f.player.getAttribute(LT_WITNESS)) || 0, 0, 'none stored');
+      PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+    }
+    const sent = [];
+    const sender = f.player.getPacketSender(), send = sender.sendString.bind(sender);
+    t.mock.method(sender, 'sendString', (text, id) => { sent.push(String(text)); return send(text, id); });
+    openJournal(f.player, f.quest);
+    return sent.map((text) => text.replace(/<[^>]*>/g, '')).filter((text) => / saw /.test(text) || / saw\.$/.test(text));
+  };
+  // How the Duke's and Sigmund's recorded lines call each of them.
+  for (const [witness, subject, mid] of [[1, 'The cook', 'the cook'], [2, 'Hans', 'Hans'], [3, 'Bob', 'Bob'], [4, 'Father Aereck', 'Father Aereck'], [undefined, 'Bob', 'Bob']]) {
+    assert.deepEqual(journal(witness), [
+      `${subject} saw a goblin-like creature in the cellar`,
+      `I should tell Duke Horacio what ${mid} saw.`,
+    ], `witness ${witness}`);
   }
 });
 

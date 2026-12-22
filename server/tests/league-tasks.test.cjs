@@ -359,6 +359,24 @@ test("View Tasks opens the list with the captured events; the dropdowns set and 
   assert.equal(league.sent.varbits.get(11692), 13);
 });
 
+test("Raging Echoes prints the points line after the task line; other leagues do not (rsprox 100 tick 642)", () => {
+  worldLeague = 5;
+  const echo = character("echopoints");
+  worldLeague = 4;
+  kill(echo, "Goblin");
+  emit("league:complete-task", { player: echo, id: "achieve-your-first-level-up" });
+  const messages = echo.sent.messages;
+  core.TaskManager.process();
+  core.TaskManager.process();
+  assert.equal(messages.filter((text) => /^Congratulations, you've completed/.test(text)).length, 2);
+  assert.equal(messages.filter((text) => /League Points/.test(text)).length, 1, "one line for the tick's tasks");
+  assert.match(messages.at(-2), /^Congratulations, you've completed an? \w+ task: /);
+  assert.match(messages.at(-1), /^You have earned <col=(\w+)>(\d+)<\/col> League Points\. You now have <col=\1>\2<\/col> League Points in total\.$/);
+  const reloaded = character("reloadedpoints");
+  kill(reloaded, "Goblin");
+  assert.match(reloaded.sent.messages.at(-1), /^Congratulations/);
+});
+
 test("a kill awards its task once: the completion bit first, then the points, then the captured message", () => {
   const league = character("slayer");
   const index = indexOf("defeat-a-goblin");
@@ -1917,5 +1935,22 @@ test("opening the Task List completes the Trailblazer Boon", () => {
     assert.equal(completed(player).includes("trailblazer-boon"), true);
   } finally {
     worldLeague = previous;
+  }
+});
+
+test("Trailblazer Reloaded's full prospector outfit takes golden and ordinary pieces mixed (6 December 2023 changes)", () => {
+  const miner = character("goldprospector");
+  const saved = custom["league:areas"];
+  custom["league:areas"] = [(query) => { query.league = 4; query.areas = [1, 2, 3]; query.unlocked = [1, 2, 3]; }];
+  try {
+    const wear = (...names) => {
+      miner.getEquipment = () => ({ getItems: () => names.map((name) => ({ getId: () => itemId(name) })) });
+      emit("equipment:changed", { player: miner });
+      return completed(miner).includes("equip-a-full-prospector-outfit");
+    };
+    assert.equal(wear("Golden prospector helmet", "Prospector jacket", "Golden prospector legs"), false, "a piece short");
+    assert.equal(wear("Golden prospector helmet", "Prospector jacket", "Golden prospector legs", "Prospector boots"), true);
+  } finally {
+    if (saved) custom["league:areas"] = saved; else delete custom["league:areas"];
   }
 });

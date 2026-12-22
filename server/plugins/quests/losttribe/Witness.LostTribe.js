@@ -29,13 +29,13 @@ module.exports = function createWitness(api) {
   const { NpcIdentifiers } = api.core;
   // 1-based, as saved: 0 is "not picked yet".
   const WITNESSES = [
-    { npcId: NpcIdentifiers.COOK_7, name: "Cook", contact: 2, subject: "The cook", possessive: "the cook's",
+    { npcId: NpcIdentifiers.COOK_7, name: "Cook", contact: 2, subject: "The cook", possessive: "the cook's", midSentence: "the cook",
       variant: "a-hole-in-the-wall-asking-the-cook" },
-    { npcId: NpcIdentifiers.HANS, name: "Hans", contact: 0, subject: "Hans", possessive: "Hans's",
+    { npcId: NpcIdentifiers.HANS, name: "Hans", contact: 0, subject: "Hans", possessive: "Hans's", midSentence: "Hans",
       variant: "a-hole-in-the-wall-asking-hans" },
-    { npcId: NpcIdentifiers.BOB_15, name: "Bob", contact: 1, subject: "Bob", possessive: "Bob's",
+    { npcId: NpcIdentifiers.BOB_15, name: "Bob", contact: 1, subject: "Bob", possessive: "Bob's", midSentence: "Bob",
       variant: "a-hole-in-the-wall-asking-bob" },
-    { npcId: NpcIdentifiers.FATHER_AERECK, name: "Father Aereck", contact: 3, subject: "Father Aereck", possessive: "Father Aereck's",
+    { npcId: NpcIdentifiers.FATHER_AERECK, name: "Father Aereck", contact: 3, subject: "Father Aereck", possessive: "Father Aereck's", midSentence: "Father Aereck",
       variant: "a-hole-in-the-wall-asking-father-aereck" },
   ];
   /** Saves from before the witness was picked were told by Bob, the only witness then. */

@@ -5,7 +5,7 @@
  * whoever tries to slip between them is knocked back.
  *
  * Wiki (Guardian (Chambers of Xeric); Chambers of Xeric, Gaining points):
- * - Only pickaxes hurt them, the damage times (50 + Mining + the pickaxe's level) / 150, the
+ * - Only pickaxes hurt them, by their own melee attacks and not a spell cast with one worn, the damage times (50 + Mining + the pickaxe's level) / 150, the
  *   pickaxe's level counting no higher than a dragon pickaxe's.
  * - Hitpoints: 151 x (1 + team / 2) + average Mining x team.
  * - Melee (max 20, 33 in Challenge Mode; attack speed 4), and now and then a stomp hitting a 3x3
@@ -69,17 +69,20 @@ function guardianHitpoints(team, averageMining, challenge) {
   return challenge ? Math.floor(hitpoints * 1.5) : hitpoints;
 }
 
-/** Wiki: (50 + Mining + pickaxe level, at most a dragon pickaxe's) / 150; 0 without a pickaxe. */
+/**
+ * Wiki: (50 + Mining + pickaxe level, at most a dragon pickaxe's) / 150; 0 without a pickaxe, or for a `hit` that isn't
+ * the pickaxe's own ("all other sources of damage will not count"): a spell cast or a missile that lands while one is worn.
+ */
 function pickaxeFactor(player, hit) {
-  const { Equipment } = Shared.core();
+  const { CombatType, Equipment } = Shared.core();
+  if (hit && hit.getCombatType() !== CombatType.MELEE) return 0;
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
   // Any pickaxe Mining knows (crystal, 3rd age, trailblazer...), by the level it needs.
   const request = { itemId: weapon, pickaxe: null };
   Shared.api().emitCustomEvent("mining:pickaxe", request);
   let pickaxe = request.pickaxe;
   // Barbarian Gathering's empty hands punch as a dragon pickaxe or better (Wiki): content's stand-in ("mining:tool").
-  // Only a punch or kick: a spell cast with empty hands is not one.
-  if (!pickaxe && !(weapon > 0) && (!hit || hit.getCombatType() === Shared.core().CombatType.MELEE)) {
+  if (!pickaxe && !(weapon > 0)) {
     const hands = { player, pickaxes: require("../../skills/Mining.plugin").PICKAXES, pickaxe: null };
     Shared.api().emitCustomEvent("mining:tool", hands);
     pickaxe = hands.pickaxe && { rank: DRAGON_PICKAXE_LEVEL };
@@ -220,6 +223,11 @@ class GuardiansRoom extends Raid.Room {
     if (!this.guardians.includes(npc)) return false;
     const attacker = hit.getAttacker?.();
     return npc.__coxCrumbled === true || hit.isStatusDamage?.() === true || !attacker?.isPlayer?.() || pickaxeFactor(attacker.getAsPlayer(), hit) === 0;
+  }
+
+  /** Wiki: "all other sources of damage will not count"; a rebound is not the pickaxe's. */
+  blocksRebounds(npc) {
+    return this.guardians.includes(npc);
   }
 
   /** What lands once it has crumbled does nothing: its remains are kept at 1 hitpoint. */

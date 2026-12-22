@@ -40,6 +40,8 @@ Checked again on 2026-12-22 against ten rsprox.com recordings, by test and not i
 - **fixed** The cellar hole moved the player 3 tiles from the wall's x with no animation, so from the tunnel side it
   sent them further in, again and again. #4175 #4071
 - **fixed** Only Bob could be the witness; Father Aereck had no cellar question. #4071
+- **fixed** The journal named Bob whoever the witness was. It names the player's own, as the Duke and Sigmund do ("The cook",
+  "Father Aereck"). No recording or Wiki page has this journal's text, so the sentences around the name are ours.
 - **fixed** The generals didn't show the greetings; Mistag didn't answer the Goblin Bow emote. #4071
 - **fixed** The chest gave a H.A.M. cloak for the shirt; the brooch lay on the wrong tile.
 - **open** While The Restless Ghost is under way Father Aereck keeps that quest's dialogue and is never picked as the

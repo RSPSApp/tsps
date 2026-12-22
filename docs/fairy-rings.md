@@ -10,7 +10,7 @@ All 64 dial combinations are rows of **db table 89**:
 | --- | --- |
 | 0 | the destination id the server sends in varp 817 (`fairyring_destination1`): AJR 32, AJQ 33 |
 | 1 | the combination's index, sent in varbit 5374 (`fairyring_lastloc`): AJR 14, AJQ 15 |
-| 2 | the destination, a packed coordinate; combinations with no destination have a placeholder |
+| 2 | the destination, a packed coordinate; combinations with no destination have a placeholder, as has DIQ |
 | 3 | the code, spaced ("A J R") |
 | 4, 5 | the travel log's text and "Add Favourite" star components (interface 381) |
 | 7 | the name ("Fairy ring (AJR)") |
@@ -51,6 +51,18 @@ The dials are varbits 3985/3986/3987 and count **anticlockwise**: by value 0-3 t
 - In the log, a favourite's code is blank in the list of used codes (it shows only in its slot). A slot shows the code's log text (`fave_<n>`) and the code spaced ("A K R", `fave_code_<n>`).
 - At login the favourite varbits and `fairyrings_favourite_opvis` are sent with the last destination's.
 - The ring's op 4 "Favourites" takes a favourite from a sub-menu (a sub-op) and plays the usual fairy teleport there. Chosen without one, it sends "You will need to select a favourite from the sub-menu." Our client and server have no sub-ops for locs, so only that line is implemented; no client script reads the favourite varbits (they drive the sub-menu).
+
+## DIQ: the ring in the player's own house
+
+The cache gives DIQ (destination id 103, index 19) no destination and no travel log text. Two recorded trips, both from Zanaris' ring:
+
+- **A ring in the house** (rsprox 230/02879, Confirm at tick 6479-6481): the last destination, the closed dials and the flowers as for any code. On tick 4 (6485) the animation resets and the house's loading screen opens with its jingle; no appear animation follows. On tick 6 the screen is gone and the player stands at 1965,5700, the tile east of the 2x2 ring at 1963,5699, on its north row.
+- **No ring in the house** (237/01098, Confirm at tick 16204, a house at Aldarin): the same start, then the appear animation on the player's own ring on tick 4 and, on tick 5, the mesbox "No suitable ring could be found at the destination." The code is the last destination all the same.
+- **The travel log** names the town of the house's portal: "<br>Asgarnia: Rimmington house portal", "<br>Kharidian Desert: Pollnivneach house portal", "<br>Kandarin: Rellekka house portal" (live's own region), "<br>Karamja: Brimhaven house portal", "<br>Kandarin: Yanille house portal", "<br>Varlamore: Aldarin house portal". For a player who owned no house (234/03275, ticks 1422-26727) it read "<br>Unknown POH portal".
+
+How ours works: Construction answers `construction:fairy-ring` (the house's town, whether a Fairy ring or a Spiritual fairy tree is built, its portal's tile) and loads the house on `construction:fairy-ring-travel`, as a house teleport does: its default building mode, and its refusal while guests keep it from opening in building mode. The staff, permission, Wilderness (level 20) and teleblock checks are any code's; content that locks areas is asked about the house's portal. From another player's house it goes to the player's own. The league fairy mushroom dials it too, and its Last-destination goes through the portal's tile into the house.
+
+Not recorded, so ours: no house at all gives the same line as no ring; DIQ used without a ring stays in the travel log (234/03275 shows it there for a player with no house); the regions of Taverley (Asgarnia), Hosidius (Great Kourend) and Prifddinas (Tirannwn); DIQ at the ring in the player's own house is the ring they stand at ("I hardly moved at all!"); the landing is on the same side however the garden is turned.
 
 ## Implementation
 

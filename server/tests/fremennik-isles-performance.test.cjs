@@ -261,7 +261,7 @@ function assertFree(f, message) {
   assert.equal(f.mounted.has(INVENTORY_TAB), true, `${message}: the side tabs are back`);
   assert.equal(f.log.filter((entry) => /minimap/.test(entry[1])).at(-1)?.[1] ?? "minimap on", "minimap on", message);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${message}: free to walk`);
-  assert.deepEqual(actors(f), [], message);
+  assert.deepEqual(actors(f).map((npc) => npc.getId()), [], message);
 }
 
 test("from the talk in the hall to the panel, on the videos' ticks", (t) => {
@@ -556,7 +556,7 @@ test("a logout at any point leaves the player in the hall, with what they had ea
     assert.equal(player.getPrivateArea(), null, name);
     tick(12);
     assert.deepEqual([at(), quest.getStage(player), count(f)], [spot, stage, stage === PERFORMED ? 1 : 0], `${name}: and nothing more happens`);
-    assert.deepEqual(actors(f), [], name);
+    assert.deepEqual(actors(f).map((npc) => npc.getId()), [], name);
   }
 });
 

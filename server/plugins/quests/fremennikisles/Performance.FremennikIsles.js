@@ -151,7 +151,9 @@ module.exports = function createPerformance(api, { onSuccess }) {
       process(mobile) { if (mobile === player) listen(scenes.get(player)); },
     }, { instance: INSTANCE, at: JESTER, exit: EXIT });
     Object.assign(scene, show);
-    scenes.controls(player, true); // Without cutscene_status, which hides the side panel: live keeps the interface up.
+    // Without cutscene_status, which hides the side panel and the chatbox in a resizable window: there, live keeps both up
+    // (cssyv-1asao, 17:02).
+    scenes.controls(player, true);
     scenes.hideTabs(player);
     for (const [name, { id, at, faces }] of Object.entries(CAST)) scene[name] = scenes.actor(scene, id, [...at, 0], faces);
     scenes.face(player, CAST.mawnis.at);

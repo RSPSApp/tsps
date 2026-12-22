@@ -901,7 +901,8 @@ function emote({ player, slot }) {
   const trail = startedTrails(player).find(entry => entry.step.family === "emote" && entry.step.emotes[0] === slot && emoteReady(player, entry.step));
   if (!trail) return;
   // Wiki "Double agent": hard steps send the agent first, unless the emote is the trail's first step.
-  if (trail.step.encounter && trail.state.defeated !== true && trail.state.completed > 0) {
+  // Master sends it on the first step too (Tiers.TreasureTrails.js).
+  if (trail.step.encounter && trail.state.defeated !== true && (trail.state.completed > 0 || trail.tier.agentOnFirstStep === true)) {
     if (!liveEncounter(player, trail)) { dismissUri(player); summon(player, trail); }
     return;
   }

@@ -215,7 +215,8 @@ assumption.
     seen only by them and attacking at once. Digging again does nothing while it lives. Its death
     marks the trail, and the next dig gives the clue.
   - **Emotes:** the emote summons the double agent first; its death brings Uri. There's no agent
-    when the emote is the trail's first step (Wiki "Double agent"). The outfit must be worn again
+    when the emote is the trail's first step (Wiki "Double agent"), except on a master trail, which
+    sends one there too (rsprox 1034 tick 193, 3929 tick 456). The outfit must be worn again
     to speak to Uri.
   - **A wizard that is gone** (logout, death, despawn) is summoned again by the next dig. The
     Wiki notes that hiding and digging again summons another.

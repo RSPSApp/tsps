@@ -78826,63 +78826,266 @@
             "schemaVersion": 2,
             "targetMode": "normal",
             "searchHints": [
-              "text:Fairy rings"
+              "spotanim:569",
+              "interface:398"
             ],
-            "verifiedCommit": "a5bd2dd13ae1fcee350189ee6eacea90b0199e17",
+            "verifiedCommit": "6bd43046386989a73c86cca20d567b7077a39acd",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world RSProx capture exercising Fairy rings core flows, refusal/failure states, and logout/recovery edge cases."
+                "On the ring's own tile (just after arriving by ring), use Zanaris, Last-destination and a Favourites sub-menu row, each without moving first.",
+                "Leave AKQ, BIQ, DLQ, DIP, CLR and a house ring at least six times each, to record the creature that comes through.",
+                "Dial a locked code of each kind (quest unfinished, Varlamore not visited), dial AJQ without a light source and answer Yes, and use both one-way exit rings in Zanaris.",
+                "Use a ring with neither the staff nor the Fairy Godfather's permission, to record which refusal comes first."
               ]
             },
             "aspects": [
               {
                 "id": "add-world-definitions",
-                "name": "Add world definitions",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "name": "Rings and code destinations",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e4097f31bef3486c90fefed1b76982c8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Landing tiles of AIR, DLR, AJS, CKP, DIR and Zanaris (BKS), and the varp 817 and varbit 5374 values of AIR, DLR, DJQ, AJS, CKP and DIR, all as the cache table has them."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=4170&to=5776"
+                  },
+                  {
+                    "id": "rsprox.com:5f2ac53c4b5e4fc2baa92c997495f693",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-07",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "AIS lands at (1429,3324), varp 817 = 1."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5f2ac53c4b5e4fc2baa92c997495f693/?from=4117&to=4333"
+                  },
+                  {
+                    "id": "rsprox.com:198fb8ae4fd04782aea349c34375fb6b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "AJP lands at (1651,3010) and CIR at (1302,3762)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/198fb8ae4fd04782aea349c34375fb6b/?from=1174&to=4201"
+                  },
+                  {
+                    "id": "rsprox.com:9405d6837b8244138374f753124a1f84",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "AKQ lands at (2319,3619), varp 817 = 23."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9405d6837b8244138374f753124a1f84/?from=1009&to=1015"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "The other codes' landing tiles come from the cache table and were not each seen in a recording.",
+                  "The one-way exit ring at the Zanaris market has no recording; its landing tile comes from RuneLite."
+                ],
+                "audit": {
+                  "ref": "docs/fairy-rings.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "implement-interactions-and-routing",
-                "name": "Implement interactions and routing",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "name": "Options, teleport and refusals",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e4097f31bef3486c90fefed1b76982c8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Confirm from the ring's own tile: flowers, animation 3265 and sound 1098 a tick later, teleport and animation 3266 on tick 4, busy 0 on tick 6 (tick 5 at 5964 when the client's map was ready sooner)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=4234&to=4240"
+                  },
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Zanaris from beside the ring: nothing on the option's tick, busy and the step a tick later, the flowers after another, the teleport 3 ticks after those."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=3276&to=3286"
+                  },
+                  {
+                    "id": "rsprox.com:198fb8ae4fd04782aea349c34375fb6b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 317",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Last-destination from beside the ring: the same ticks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/198fb8ae4fd04782aea349c34375fb6b/?from=1174&to=1184"
+                  },
+                  {
+                    "id": "rsprox.com:328523c1f6d14639b3fbeac7b29e1298",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-27",
+                    "worldActivity": "normal world 505",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Zanaris without permission: \"You don't have permission to use that fairy ring.\" as a game message."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/328523c1f6d14639b3fbeac7b29e1298/?from=23279&to=23280"
+                  },
+                  {
+                    "id": "rsprox.com:8c1771c652764c49a9617ee0f1458e48",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-11-26",
+                    "worldActivity": "normal world 309",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same refusal in a second recording."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/8c1771c652764c49a9617ee0f1458e48/?from=6659&to=6663"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Main differs, fixed on branch fix/fairy-rings-rsprox-parity: Zanaris and Last-destination from beside the ring run a tick early, Confirm from the ring's tile shows its flowers at once, Confirm from beside it runs a tick late, and the permission refusal is worded differently.",
+                  "Zanaris, Last-destination and Favourites from the ring's own tile are not on rsprox.com.",
+                  "No recording shows the staff refusal, a locked quest code or the order of the staff and permission checks. The quest locks' lines are our wording."
+                ],
+                "audit": {
+                  "ref": "docs/fairy-rings.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "connect-dialogue-animation-and-ui",
-                "name": "Connect dialogue, animation and UI",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "name": "Dials, travel log and favourites",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:e4097f31bef3486c90fefed1b76982c8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Configure (dials reset, log text, script 917 and interfaces 398 and 381, busy a tick later), the rotate buttons, Confirm closing both with script 101 [28], and \"Wow, fairy magic sure is useful, I hardly moved at all!\" a tick after a trip that goes nowhere."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=4179&to=4259"
+                  },
+                  {
+                    "id": "rsprox.com:9405d6837b8244138374f753124a1f84",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-20",
+                    "worldActivity": "normal world 322",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Use code from the travel log: sound 2871 and the dials together."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/9405d6837b8244138374f753124a1f84/?from=996&to=1015"
+                  },
+                  {
+                    "id": "rsprox.com:5f2ac53c4b5e4fc2baa92c997495f693",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-07",
+                    "worldActivity": "normal world 409",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Close: busy 0 on the click's tick."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/5f2ac53c4b5e4fc2baa92c997495f693/?from=4384&to=4421"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Live keeps busy at 1 while the \"hardly moved\" line is open; ours clears it as the line opens.",
+                  "Favourites were last recorded on rev 237; the Favourites sub-menu teleport has no recording checked here.",
+                  "Confirming an invalid code other than DJQ: no recording shows whether it becomes the last destination."
+                ],
+                "audit": {
+                  "ref": "docs/fairy-rings.md",
+                  "date": "2026-12-22"
+                }
               },
               {
                 "id": "handle-world-state-edge-cases",
-                "name": "Handle world-state edge cases",
-                "state": "unverified",
-                "provenance": "seeded-from-docs",
+                "name": "Arrival, creatures and protection",
+                "state": "rsprox-partial",
+                "provenance": "audited",
                 "targetMode": "normal",
-                "rsprox": [],
+                "rsprox": [
+                  {
+                    "id": "rsprox.com:d53c688b24434f6e8f477502f0e8de91",
+                    "visibility": "public",
+                    "revision": 242,
+                    "captureDate": "2026-11-05",
+                    "worldActivity": "normal world 547",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "A creature comes through on the tick after landing: badger 2126 from DLR (ticks 3651 and 3701), penguin 2063 from AJS (3732). It walks up to 3 tiles south-west and is gone after 10 ticks."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/d53c688b24434f6e8f477502f0e8de91/?from=3650&to=3742"
+                  },
+                  {
+                    "id": "rsprox.com:e4097f31bef3486c90fefed1b76982c8",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-16",
+                    "worldActivity": "normal world 371",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "busy clears a tick after landing when the client has built its map by then, and a tick later when it has not."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/e4097f31bef3486c90fefed1b76982c8/?from=5957&to=5981"
+                  }
+                ],
                 "uncovered": [
-                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
-                ]
+                  "Main differs, fixed on branch fix/fairy-rings-rsprox-parity: no creature comes through, and monsters cannot attack a player on a ring (live removed that on 28 January 2026, Wiki Changes).",
+                  "The creatures of AKQ, BIQ, DLQ, DIP, CLR and DIQ (Wiki) are not built: no recording.",
+                  "Ours always clears busy a tick after landing: it does not wait for the client's map.",
+                  "Logout, death and combat during the teleport are not recorded."
+                ],
+                "audit": {
+                  "ref": "docs/fairy-rings.md",
+                  "date": "2026-12-22"
+                }
               }
+            ],
+            "docs": [
+              "docs/fairy-rings.md"
             ]
           }
         },

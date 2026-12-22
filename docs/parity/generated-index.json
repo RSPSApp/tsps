@@ -8070,7 +8070,7 @@
       }
     },
     "World, NPCs & transport/Fairy rings": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-22",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Fairy_ring",
         "revid": 15437191,
@@ -8078,12 +8078,12 @@
         "latestChangeDate": "2026-04-01"
       },
       "publicArchive": {
-        "query": "text:Fairy rings",
-        "totalHits": 104,
-        "qualifyingHits": 55,
-        "newestQualifyingId": "1095",
-        "newestQualifyingDate": "2026-04-15",
-        "newestQualifyingRevision": 237,
+        "query": "spotanim:569 OR interface:398",
+        "totalHits": 270,
+        "qualifyingHits": 87,
+        "newestQualifyingId": "4288",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },

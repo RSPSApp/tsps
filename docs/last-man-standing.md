@@ -110,8 +110,10 @@ zone); the fog's edge is square (the markers are); no points for dying within a 
 start (captured at 48 ticks, the threshold isn't known); the ammo stacks from chests are 100.
 
 The player's own inventory, equipment, combat levels, spellbook, special and run energy are saved
-in `last-man-standing:stash` on arrival and restored on leaving. A save made mid-game (a crash or a
-restart) is restored on the next login, and the player is put in the lobby.
+in `last-man-standing:stash` on arrival and restored on leaving. A save made mid-game (an autosave, a crash
+or a restart) holds the player's own character, standing in the lobby (`Snapshot.LastManStanding.js`), so it
+does not depend on the plugin being on at the next login. Older mid-game saves still hold the stash, which is
+restored at login.
 
 ## The game's items
 

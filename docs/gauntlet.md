@@ -290,7 +290,7 @@ Death, escaping at the barrier and logging out are all "anything else". The main
 - 2: a weak monster, or a basic item;
 - 1: cooking a paddlefish, or adding crystals to one. The Wiki lists that last one at 2 in one place, but its worked example counts 1.
 
-The chest needs one free slot; anything that doesn't fit goes on the ground.
+The chest needs one free slot; anything that doesn't fit goes on the ground. Opening it says "You open the chest." with `human_openchest` (536) and sound 2402 on the click's tick; the loot, its drop and collection log lines and "You find some treasure in the chest!" come one tick later, as in all 126 recorded opens (e.g. rsprox 237/01158 t6313-t6314, 235/03285 t1451-t1452). The reward stays saved until that tick takes it, so a player who logs out in between still finds it waiting next time (`server/tests/gauntlet-chest-logout.test.cjs`).
 
 ## Stats and the scoreboard
 

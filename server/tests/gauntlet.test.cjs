@@ -2144,7 +2144,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
   Rewards.setReward(player, 'regular', 'completed');
   assert.equal(player.varbits.get(9179), 1, 'the chest shows loot');
   while (player.inventory.getFreeSlots() > 0) player.inventory.adds(1);
-  Rewards.openChest(player, seeded(2));
+  Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
   assert.ok(Rewards.waitingReward(player), 'kept for later');
   player.inventory.resetItems();
   const tracked = [];
@@ -2154,7 +2154,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
     return origEmit?.(name, payload);
   };
   try {
-    Rewards.openChest(player, seeded(2));
+    Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
     assert.ok(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD));
     assert.equal(Rewards.waitingReward(player), null);
     assert.equal(player.varbits.get(9179), 0);
@@ -2162,7 +2162,7 @@ test('the chest gives the waiting reward once, and needs a free slot', () => {
     assert.equal(tracked[0].source, 12);
     assert.equal(tracked[0].category, 3);
     assert.ok(tracked[0].items.length > 0);
-    Rewards.openChest(player, seeded(2));
+    Rewards.openChest(player, seeded(2)); TaskManager.process(); // the loot a tick after the open
     assert.equal(tracked.length, 1, 'reopening empty chest tracks nothing');
   } finally {
     Shared.api().emitCustomEvent = origEmit;
@@ -2200,6 +2200,7 @@ test('the lobby chest opens by its multiloc id, and ::gauntletreward fills it', 
   assert.deepEqual(Rewards.waitingReward(player), { mode: 'corrupted', kind: 'completed' });
   // The click carries the multiloc's id (37341), as the server logged.
   hooks.objects['Reward Chest'].Open({ player, objectId: 37341 });
+  TaskManager.process(); // the loot a tick after the open, which takes the reward
   assert.equal(Rewards.waitingReward(player), null, 'opened');
   assert.ok(player.inventory.contains(Rewards.ID.GAUNTLET_CAPE));
 });
@@ -2227,7 +2228,7 @@ test("a chest reward that overflows to the floor keeps its own ground options; o
     Rewards.setReward(player, 'corrupted', 'completed');
     while (player.inventory.getFreeSlots() > 1) player.inventory.adds(1);
     hooks.groundOptions = [];
-    Rewards.openChest(player, seeded(3));
+    Rewards.openChest(player, seeded(3)); TaskManager.process(); // the loot a tick after the open
     const orb = hooks.groundOptions.find((entry) => entry.id === ORB);
     assert.ok(orb, 'the orb overflowed to the floor');
     assert.deepEqual(orb.options, ground);
@@ -2250,7 +2251,7 @@ test('the chest gives the cape over a cape placeholder in a real bank, and not o
     player.getBank(0).setItem(0, new Item(Rewards.ID.GAUNTLET_CAPE, amount));
     assert.equal(player.getBank(0).contains(Rewards.ID.GAUNTLET_CAPE), true, 'the real bank holds the cape id');
     Rewards.setReward(player, 'corrupted', 'completed');
-    Rewards.openChest(player, seeded(6));
+    Rewards.openChest(player, seeded(6)); TaskManager.process(); // the loot a tick after the open
     return player.getInventory().contains(Rewards.ID.GAUNTLET_CAPE);
   };
   assert.equal(open(0), true, 'a placeholder (amount 0) is no cape');
@@ -2986,9 +2987,11 @@ test('Echo Hunllef chest preserves normal corrupted rewards and saved uniques wi
   Shared.api().emitCustomEvent=(name,event)=>{if(name==='npc-drops:roll')seen.push(event.source)};
   Rewards.setReward(player,'corrupted','completed',[{itemId:I.CORRUPTED_SCEPTRE,amount:1}]);
   const persisted=JSON.parse(JSON.stringify(Rewards.waitingReward(player)));player.setAttribute(Rewards.ATTR_REWARD,persisted);
-  Rewards.openChest(player,seeded(3));assert.ok(player.inventory.contains(I.CORRUPTED_SCEPTRE)||hooks.ground.includes(I.CORRUPTED_SCEPTRE));
+  Rewards.openChest(player,seeded(3)); TaskManager.process(); // the loot a tick after the open
+  assert.ok(player.inventory.contains(I.CORRUPTED_SCEPTRE)||hooks.ground.includes(I.CORRUPTED_SCEPTRE));
   assert.equal(player.inventory.contains(Rewards.ID.CRYSTAL_SHARD),true);assert.deepEqual(seen,[undefined]);
-  assert.equal(Rewards.waitingReward(player),null);Rewards.openChest(player);assert.equal(seen.length,1);
+  assert.equal(Rewards.waitingReward(player),null);Rewards.openChest(player); TaskManager.process(); // the loot a tick after the open
+  assert.equal(seen.length,1);
 });
 
 test('Gauntlet entry stores a real player\'s carried slots instead of requiring the bank (#6708)', t => {

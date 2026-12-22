@@ -239,7 +239,10 @@ function climbDown({ player }) {
     player.sendMessage("You tie your rope to the hole.");
     return true;
   }
-  Common.resetEssence(player);
+  // `godwars:keep-essence` { player, keep }: a game mode may let the kill count stay (Deadman).
+  const essence = { player, keep: false };
+  Common.api.emitCustomEvent("godwars:keep-essence", essence);
+  if (!essence.keep) Common.resetEssence(player);
   // rsprox: spam at the hole (230/02960.txt:14115, 224/01461.txt:6718).
   player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, "You climb down the rope.");
   player.performAnimation(new Common.core.Animation(entrance.climbAnim));

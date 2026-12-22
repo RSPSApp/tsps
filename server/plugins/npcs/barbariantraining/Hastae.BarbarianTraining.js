@@ -231,7 +231,10 @@ function createHastae(api, deps) {
       .add(new ItemStatementDialogue(0, service.to, service.done)));
   }
 
-  return { offered, topic, _test: { TEXT, PRICE, DIARY_PRICE, TIMING, SERVICES, Scenes } };
+  /** One service straight from another of Otto's menus. */
+  const service = (key, player, talk) => SERVICE_TOPICS[key](player, talk);
+
+  return { offered, topic, service, _test: { TEXT, PRICE, DIARY_PRICE, TIMING, SERVICES, Scenes } };
 }
 
 module.exports = { createHastae, TEXT };

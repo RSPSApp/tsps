@@ -745,6 +745,12 @@ function handleDeath(event) {
 function preventDuringDuel(event) {
   if (sessions.has(event.player)) event.allow = false;
 }
+/** Shops stay shut in a PvP Arena duel, like the Grand Exchange: ::shops and any other. */
+function shopsInDuel(event) {
+  if (!Stash.stashed(event.player)) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
+}
 function canEat(event) {
   if (event.player.getDueling().inDuel() && hasRule(event.player, DuelRule.NO_FOOD)) event.allow = false;
 }
@@ -830,6 +836,8 @@ module.exports = {
     api.onCanTrade(preventDuringDuel);
     api.onCanBank(preventDuringDuel);
     api.onCanShop(preventDuringDuel);
+    api.onCanShop(shopsInDuel);
+    api.onCustomEvent("custom-shops:can-open", shopsInDuel);
     api.onCanEat(canEat);
     api.onCustomEvent("phoenix-necklace:eligible", necklaceEligible);
     api.onCanDrink(canDrink);

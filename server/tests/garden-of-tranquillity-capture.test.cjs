@@ -764,6 +764,19 @@ test('potting and watering the shoot: a spam line each, the can a charge lighter
   assert.deepEqual(f.spam(start), ['You sow a White Tree shoot in the plantpot.<br>It needs watering before it will grow.', 'You water the plantpot.']);
 });
 
+test("Gricoller's can waters the potted shoot for one of its doses (#8336)", async (t) => {
+  const f = fixture(t, [3007, 3496, 0]);
+  setStage(f, 40);
+  const can = new core.Item(13353, 1);
+  can.setMetaValue('farming:water', 1000);
+  f.p.getInventory().add(new core.Item(6462, 1));
+  f.p.getInventory().add(can);
+  await f.send({ type: 'inventory_use_on', slot: f.slot(13353), itemId: 13353, target: { kind: 'inventory', slot: f.slot(6462) } });
+  f.step();
+  assert.equal(f.amount(6463), 1, 'watered');
+  assert.equal(f.p.getInventory().getItems()[f.slot(13353)].getMetaValue('farming:water'), 999);
+});
+
 test('"What I am supposed to be getting again?" with the List: "Well read it then!" (ticks 163-167)', async (t) => {
   const f = fixture(t, [3228, 3476, 0]);
   setStage(f, 10);

@@ -112,6 +112,14 @@ function travel(player) {
   PM.emitNpcInteraction(event);
 }
 
+/** Travels to Yama's domain, and continues "You enter Yama's Domain.". */
+function enter(player) {
+  travel(player);
+  tick(Common.data.domain.fade.inTicks + 1);
+  player.getDialogueManager().advance();
+  assert.equal(player.hasBlockingInterface(), false);
+}
+
 /** The tasks of Yama's this player has done. */
 const done = (player) => TASKS.filter((name) => Progress.isComplete(player, Data.taskNamed(name).id));
 const without = (...lost) => FLAWLESS.filter((task) => !lost.includes(task));
@@ -135,13 +143,7 @@ class Pilot {
   constructor(client, { slip = null, contract = null, hitpoints = PLENTY, immune = true } = {}) {
     const { player } = client;
     Object.assign(this, { client, player, slip, slipped: false, rocks: [], glyphFor: null, special: null, plan: "kill", target: null });
-    if (!Domain.sessionOf(player)) {
-      travel(player);
-      tick(Common.data.domain.fade.inTicks + 1);
-      // "You enter Yama's Domain.", continued.
-      player.getDialogueManager().advance();
-      assert.equal(player.hasBlockingInterface(), false);
-    }
+    if (!Domain.sessionOf(player)) enter(player);
     this.session = Domain.sessionOf(player);
     assert.equal(player.getPrivateArea(), this.session.area, "in the domain");
     this.watchCrashes();
@@ -726,6 +728,10 @@ test("a poison splat is an instance of damage of the exile: alone it loses nothi
 test("plain pizza, whole and half, and Hitpoints that come back by themselves keep No toppings, no drinks, thanks", (t) => {
   const client = login(t);
   const { player } = client;
+  // One comes back every 100 ticks: most of the wait is before the challenge, so it is well ahead of the first flares'
+  // explosion (over 70 ticks into a phase, for more than is left here).
+  enter(player);
+  tick(50);
   const pilot = new Pilot(client, { hitpoints: 40 });
   pilot.until(() => pilot.fight.state === "fighting");
   let hitpoints = player.getHitpoints();
@@ -733,11 +739,12 @@ test("plain pizza, whole and half, and Hitpoints that come back by themselves ke
   assert.equal(player.getHitpoints(), hitpoints + 7);
   pilot.play(4).use("_1_2_PLAIN_PIZZA");
   assert.equal(player.getHitpoints(), hitpoints + 14);
+  hitpoints = player.getHitpoints();
   pilot.until(() => {
-    const gained = player.getHitpoints() > hitpoints;
-    hitpoints = player.getHitpoints();
-    return pilot.fight.tick > 20 && gained;
-  });
+    const gained = player.getHitpoints() - hitpoints;
+    hitpoints += gained;
+    return gained === 1;
+  }, 60);
   pilot.reach(3).kill();
   assert.ok(done(player).includes(PIZZA));
 });

@@ -137,6 +137,42 @@ test('Dragon Slayer deposits Oracle offerings individually and repairs ship only
   assert.equal(p.configs.get(176),6);assert.deepEqual([1835,1836,1837].map(id=>p.varbits.get(id)),[1,1,1]);
 });
 
+test('Lady Lumbridge repairs play one wood sound per plank and show the recorded box two ticks later', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 3);
+  const repair = () => h.clicks.get(25036)({ player: p });
+  const sounds = () => p.log.filter(row => row[0] === 'sendSoundEffect');
+  const boxes = () => p.log.filter(row => row[0] === 'text' && row[1] === ((229 << 16) | 3)).map(row => row[2]);
+  const lines = [
+    'You nail a plank over the hole, but you still need more planks to<br>close the hole completely.',
+    'You nail a plank over the hole, but you still need one more plank to<br>close the hole completely.',
+    'You nail a final plank over the hole. You have successfully patched<br>the hole in the ship.',
+  ];
+  p.items.set(I.PLANK, 3);
+  p.items.set(I.STEEL_NAILS, 90);
+  repair();
+  assert.deepEqual(sounds(), [], 'no hammer');
+  p.items.set(I.HAMMER, 1);
+  for (const [i, line] of lines.entries()) {
+    repair();
+    assert.equal(p.animations.at(-1), 3676);
+    assert.deepEqual(sounds().slice(i), [['sendSoundEffect', 938, 1, 0]]);
+    h.tick(1);
+    repair();
+    assert.equal(boxes().length, i);
+    h.tick(1);
+    assert.equal(sounds().length, i + 1, 'a retry cannot play another sound');
+    assert.equal(boxes()[i], line);
+    assert.equal(p.items.get(I.PLANK), 2 - i);
+    assert.equal(p.items.get(I.STEEL_NAILS), (2 - i) * 30);
+    p.manager.advance();
+  }
+  repair();
+  assert.equal(sounds().length, 3);
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendTypedMessage').map(row => row[2]),
+    lines.map(line => line.replace('<br>', ' ')));
+});
+
 test('Dragon Slayer sails through the private fire and crash sequence, then collects the head before returning to Oziach', () => {
   const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,8);p.moveTo(new core.Location(3048,3207,1));
   const faces=[];p.setPositionToFace=at=>faces.push([at.getX(),at.getY()]);

@@ -5,7 +5,7 @@
  *
  * Plain kill-count tasks finish from kill counts (Kills.CombatAchievements). Every other task is finished by the
  * content it belongs to, through events (the units in ./tasks/ for content this server has):
- *   api.emitCustomEvent("combat-achievements:complete", { player, task: "Perfect Zulrah" })  name or id
+ *   api.emitCustomEvent("combat-achievements:complete", { player, task: "Perfect Zulrah" })  name or id; optional `silent: true` (no task line or popup) and `unlockMessages: true` (still announce a tier it reaches), as a league area hands out its tasks
  *   api.emitCustomEvent("combat-achievements:kill", { player, monster: "Barrows", count? })
  *                                       comes back with `total`, the kill count it now holds;
  *                                       announce(total), if given, runs before tasks finish
@@ -63,7 +63,7 @@ function onFailed(request) {
 }
 
 function onComplete(request) {
-  if (request?.player && request.task !== undefined) request.completed = Progress.complete(request.player, request.task);
+  if (request?.player && request.task !== undefined) request.completed = Progress.complete(request.player, request.task, { silent: request.silent === true, unlockMessages: request.unlockMessages === true });
 }
 
 /**

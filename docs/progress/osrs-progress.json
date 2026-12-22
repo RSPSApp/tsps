@@ -42391,7 +42391,7 @@
                   }
                 ],
                 "uncovered": [
-                  "105 lower-level outer veins unobserved in indexed recordings default to 100 ticks; rockfall respawn range (78-100t) and pay-dirt roll weights remain OpenRune/Wiki-based.",
+                  "Lower outer-ring veins not seen in the cited recordings default to 100 ticks; rockfall respawn range (78-100t) and pay-dirt roll weights remain OpenRune/Wiki-based.",
                   "Two Wiki Ore vein claims (150t inner ring; indefinite lower-vein expiry) were superseded by rev 241-243 normal-world captures.",
                   "How the level, pickaxe and full-sack refusals at a vein are sent, and a vein clicked with a full inventory: no recording cited here shows them."
                 ],
@@ -45689,7 +45689,7 @@
                     "covered": [
                       "Entry walk-in past Juna (anim 2055, synth 1797), 8 hidden tabs with 5 kept open, movement lock through arrival at (3257,9517,2) t62, 1-tick control grace t63, and 137-QP countdown t64-t200. Merged in PR #8899."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=22&to=45"
+                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=50&to=70"
                   },
                   {
                     "id": "rsprox.com:303ae32728ca472ebd5fcc4aed6c9c02",
@@ -45701,7 +45701,7 @@
                     "covered": [
                       "Entry walk-in past Juna, 8 hidden tabs, arrival unlock t62, 1-tick grace t63, and 162-QP countdown t64-t225. Merged in PR #8899."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=6&to=28"
+                    "excerptRef": "https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=50&to=70"
                   }
                 ],
                 "uncovered": [
@@ -45730,7 +45730,7 @@
                     "covered": [
                       "6-consecutive-tick stream moves every 16 ticks, wall p_arrivedelay cs2 915 [4], 1-tick lean-forward (seq 2043, varbit 453=1), arrival+3 collection, leave-tick collection, and lean-back (seq 2044, varbit 453=0). Merged in PR #8899."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=22&to=45"
+                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=65&to=205"
                   },
                   {
                     "id": "rsprox.com:303ae32728ca472ebd5fcc4aed6c9c02",
@@ -45742,7 +45742,7 @@
                     "covered": [
                       "6-tick burst / 16-tick stream cycle, silent 0-tear green wall (t72-t74), leave-tick blue/green tear collection (t90/t122/t139/t154/t170/t187/t203), and timeout exit walk. Merged in PR #8899."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=6&to=28"
+                    "excerptRef": "https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=65&to=228"
                   },
                   {
                     "id": "rsprox.com:1b129b1ce3e843878fbbef7a854ec8f8",
@@ -45795,7 +45795,7 @@
                     "covered": [
                       "3-tick post-landing delay before drink/tab-restore (t212->t215, seq 2045, synth 1796, spam 'You drink the liquid...') and +2t reward (t217: red PB gamemessage + SPAM skill line). Merged in PR #8899."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=22&to=45"
+                    "excerptRef": "https://rsprox.com/recordings/133b499ae8044347901765b0006857f2/?from=210&to=220"
                   },
                   {
                     "id": "rsprox.com:303ae32728ca472ebd5fcc4aed6c9c02",
@@ -45807,7 +45807,7 @@
                     "covered": [
                       "3-tick post-landing drink/tab-restore delay (t235->t238) and +2t PB + SPAM skill line (t240). Merged in PR #8899."
                     ],
-                    "excerptRef": "https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=6&to=28"
+                    "excerptRef": "https://rsprox.com/recordings/303ae32728ca472ebd5fcc4aed6c9c02/?from=233&to=243"
                   },
                   {
                     "id": "960",
@@ -45835,16 +45835,12 @@
                 "id": "persistence-reset-and-cleanup",
                 "name": "Persistence, reset and cleanup",
                 "state": "wiki-verified",
-                "provenance": "audited",
+                "provenance": "seeded-from-pr",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
                   "Logout/disconnect/death mid-cave and mid-drink recovery is unit- and engine-tested (including stone bowl equip/bank/preset guards through +5t) but not captured in a live RSProx recording."
                 ],
-                "audit": {
-                  "ref": "https://github.com/RSPSApp/tsps/pull/8899",
-                  "date": "2026-12-21"
-                },
                 "notes": "Verified against OSRS Wiki and real-engine lifecycle tests in PR #8899 (943d7a4)."
               }
             ],
@@ -47299,10 +47295,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/abyssal-sire.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Public captures 572/1762/2188 are Leagues V (pre-Poll 84); local rev 243 recordings in docs/abyssal-sire.md do not record world mode or public IDs."
@@ -47314,10 +47306,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/abyssal-sire.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Sire stays stationary on its phase 2 tile instead of occasionally shuffling to stay in reach.",
@@ -47331,10 +47319,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/abyssal-sire.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "The drop table and the 1/100 Unsired roll need a qualifying normal-world capture."
@@ -47346,10 +47330,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/abyssal-sire.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Nexus exit, death recovery, and abandoned-fight reset need a qualifying normal-world capture."
@@ -47505,10 +47485,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Public recording 1521 has only a single spawn match (walk-past); private instance entry and vent cycle need a live fight capture."
@@ -47520,10 +47496,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "The flame-phase stun's length and the burn's ticks need a normal-world check; the recordings behind the fight (rev 227) are not in the public archive.",
@@ -47537,10 +47509,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drop table, kill credit, and respawn need a qualifying normal-world capture."
@@ -47552,10 +47520,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "The chamber's cleanup, Orrvor quo Maten's item retrieval and logout recovery need a normal-world recording that is checked here."
@@ -47915,10 +47879,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/araxxor.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "1087",
@@ -47959,7 +47919,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Webbed tunnel (54161) \"You crawl through the webbed tunnel.\" message box is replaced by an agility crawl with no message box."
+                  "The tunnel into the lair (54161) and its message box have no qualifying capture after the 2026-10-28 change."
                 ]
               },
               {
@@ -47968,10 +47928,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/araxxor.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "1087",
@@ -48001,7 +47957,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Ruptura pre-explosion NPC options removal not implemented (engine has no NPC options mask).",
+                  "The Ruptura keeps its options before it explodes; the plugin does not hide them yet (NPC.setEnabledOps).",
                   "Aranea boots negation, Defence/Prayer drain ticks, and CA failure messages in docs/araxxor.md came from Leagues/Grid Master captures (4060, 4067, 550, 1768) and need normal-world rev 243 confirmation.",
                   "OSRS Wiki Changes entry dated 2026-10-28 postdates all rev 237 public captures."
                 ],
@@ -48013,10 +47969,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/araxxor.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "1094",
@@ -48044,7 +47996,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Corpse options mask removal on Harvest/Destroy click not implemented (engine limit).",
+                  "The corpse keeps its options after a Harvest or Destroy click; the plugin does not hide them yet (NPC.setEnabledOps).",
                   "Destroy clue roll uncaptured (0 of 20 captured Destroys dropped one).",
                   "Araxyte fang etching and Amulet of rancour crafting level refusals & ornamented torture acceptance are Wiki-only."
                 ]
@@ -48055,10 +48007,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/araxxor.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Death, teleport, and disconnect cleanup in the Araxxor lair instance need a qualifying normal-world capture."
@@ -48198,13 +48146,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/edgeville-dungeon.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "Singular Check-Count wording at 1 chest, giantsoul amulet teleport, world-hop inside lair, and steel key ring are not modelled; hits 569/571 are Leagues V."
+                  "The gate's Check-Count wording at one chest was not recorded, and changing worlds inside the lair is not modelled; hits 569/571 are Leagues V."
                 ]
               },
               {
@@ -48213,13 +48157,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "Fight timings and rates are Wiki-based or estimated (docs/audits/boss-fights.md); the music unlock line is not modelled."
+                  "Fight timings and rates are Wiki-based or estimated (docs/audits/boss-fights.md)."
                 ]
               },
               {
@@ -48228,10 +48168,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/edgeville-dungeon.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "F2P drop tables not differentiated (members tables used); scroll-box message omitted."
@@ -48243,10 +48179,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/edgeville-dungeon.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Lair exit, death, and logout recovery lack a qualifying normal-world capture."
@@ -48390,10 +48322,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Unpaid-fee, no-discount Check-Fee, bank fee, gate, teleport-lock, and free-discount entry messages are unverified.",
@@ -48406,10 +48334,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Damage/loot numbers come from Wiki (seasonal captures skewed by relics); normal-world fight capture needed."
@@ -48421,10 +48345,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Multi-player loot split and Voidwaker hilt drop/Madam Sikaro invalidated-confirmation refusal need normal-world verification."
@@ -48436,10 +48356,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "100-tick abandoned-fight reset timer is an estimate; Escape Cave exit/death needs normal-world capture."
@@ -48598,10 +48514,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Fire wall Pass (op1) and arena-empty wall despawn are uncaptured; local rev 227 captures 1000323/1000286/1000457 covered north arena Quick Pass without stated world mode.",
@@ -48614,10 +48526,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Summoned souls spawn row tiles (_row) and non-target lava pool placement (+-3 tiles vs random arena tiles) are unsourced/uncaptured.",
@@ -48630,10 +48538,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, 690 Slayer XP, and kill credit need a qualifying normal-world capture."
@@ -48645,10 +48549,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Arena-empty full heal, fire wall cleanup, and death recovery lack a qualifying normal-world capture."
@@ -48781,10 +48681,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Public recordings 3886 and 3889 contain only spawn/walk-past lines; no combat capture exists."
@@ -48796,10 +48692,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Special weights (1/20 Confusion, 3/20 Madness), disarm/teleport chat strings, and whether Confusion and Madness can roll together are plugin estimates without a Wiki figure or live capture."
@@ -48811,10 +48703,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drop table, kill credit, and respawn timing need a qualifying live fight capture."
@@ -48826,10 +48714,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Wilderness retreat/death recovery behaviour needs a qualifying live fight capture."
@@ -48963,10 +48847,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Public recording 3930 contains only one spawn line; no fight capture exists."
@@ -48978,10 +48858,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Attack range (8), post-explosion setAttackDelay(5), and disarm green projectile ID (reuses 551) have no Wiki source or live capture."
@@ -48993,10 +48869,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, kill credit, and respawn timing need a qualifying live fight capture."
@@ -49008,10 +48880,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Wilderness retreat/death recovery behaviour needs a qualifying live fight capture."
@@ -49157,10 +49025,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; damage-reduction overlay (varbit 999) was not re-verified in the audit.",
@@ -49174,10 +49038,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Occasional 3-tick attack speed override is not implemented (no source for trigger; Grid Master 3359 showed 4-tick gaps only).",
@@ -49190,10 +49050,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, kill credit, and respawn timing need a qualifying normal-world capture."
@@ -49205,10 +49061,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Empty-room regeneration, cave exit, and death recovery need a qualifying normal-world capture."
@@ -49342,13 +49194,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "Quest boss implemented in VampyreSlayer.Quest.js; repeatable NMZ variant and normal-world rev 243 fight ticks need explicit parity audit."
+                  "The Nightmare Zone variant and the fight's ticks need a qualifying normal-world capture."
                 ]
               },
               {
@@ -49357,10 +49205,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Garlic debuff and stake-finisher edge cases need a qualifying normal-world capture citation."
@@ -49372,10 +49216,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Quest kill credit and stake consumption need a qualifying normal-world capture citation."
@@ -49387,10 +49227,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Fleeing without stake/hammer or dying in Draynor Manor crypt needs a qualifying normal-world capture."
@@ -49524,10 +49360,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Public recordings 1463 and 1440 contain only spawn lines; no fight capture exists."
@@ -49539,10 +49371,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Special scatter radius (3x3), 2-tick burst split delay, and melee animation (423 chosen from cache list) lack a live capture."
@@ -49554,10 +49382,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, kill credit, and respawn timing need a qualifying live fight capture."
@@ -49569,10 +49393,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Wilderness retreat/death recovery behaviour needs a qualifying live fight capture."
@@ -49718,10 +49538,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; normal-world ladder entry, slayer lair, aggression ranges, and 150-tick respawn need a live capture (3433/89/1863 are Grid Master/Leagues V)."
@@ -49734,10 +49550,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Dagannoth Supreme splash uses radius 3 (7x7) as an approximation of Wiki \"6x6 area around his target\" (facing nuance uncaptured).",
@@ -49750,10 +49562,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, Fremennik diary noted bones, and kill credit need a qualifying normal-world capture."
@@ -49765,10 +49573,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Ladder escape and death recovery in the lair need a qualifying normal-world capture."
@@ -49913,10 +49717,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/doom-of-mokhaiotl.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Lobby exit destination, Exit dialogue question, and new-PB wording are guessed; public captures 1164/1168/3285/3340 are Leagues/Grid Master and local doom.txt/doom-wave1-5.txt do not state world mode."
@@ -49928,10 +49728,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/doom-of-mokhaiotl.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Delves 6+ orb/rock timings, burrow rock counts (24-28 / 16), 3-tick grace, and delve 9+ speeds are guessed rather than captured."
@@ -49943,10 +49739,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/doom-of-mokhaiotl.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "The chest view of script 7927, \"The chest is empty.\", the bonus unique roll and the moon key half (30105) are guessed. The claim and risk questions follow recordings, all of them seasonal."
@@ -49958,10 +49750,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/doom-of-mokhaiotl.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Delve death and instance recovery need a qualifying normal-world capture."
@@ -50095,13 +49883,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/elvarg-parity.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "Quest boss implemented in DragonSlayer.Quest.js; link concrete qualifying normal-world capture IDs before promoting to rsprox-partial."
+                  "The way into her lair and the Nightmare Zone variant need qualifying normal-world captures."
                 ]
               },
               {
@@ -50110,10 +49894,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/elvarg-parity.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "The dragonfire damage table and melee cadence need a normal-world audit. Her sounds and the shield, super antifire and Protect from Magic lines follow recordings (#784, #4745) that were not audited here."
@@ -50125,10 +49905,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/elvarg-parity.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Elvarg head-slice cutscene/item award needs explicit qualifying normal-world capture citations."
@@ -50140,10 +49916,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/elvarg-parity.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Wall escape and death recovery in Crandor lair need explicit qualifying normal-world capture citations."
@@ -50303,10 +50075,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/vardorvis.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Vardorvis Quick-escape and Whisperer general east/west/diagonal wake push remain uncaptured; public DT2 captures (3285, 3344, 1156, 555, 550, 1751) are Leagues/Grid Master."
@@ -50318,10 +50086,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/leviathan-normal-evidence.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; Whisperer melee distribution, zero-sanity ramp, column health distribution, bind selection, and Awakened numbers remain provisional.",
@@ -50334,10 +50098,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/vardorvis.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; drop rolls, perfect-kill quantities and kill credit need qualifying normal-world captures."
@@ -50349,10 +50109,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/duke-sucellus.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Instance exit, disconnect recovery, and Awakened death cleanup need qualifying normal-world captures."
@@ -50597,10 +50353,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/gemstone-crab.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "HUD clearing delay after burrow (11 ticks) is guessed; death/logout recovery at the mines is uncaptured."
@@ -50742,10 +50494,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Private instances (25,000 coins, 12,500 with the Hard Combat Achievements, halved for ironmen) are built from the Wiki and lack a live capture.",
@@ -50758,10 +50506,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Her dirt putting out open light sources as she burrows is not implemented (the Wiki gives no chance for it).",
@@ -50774,10 +50518,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, Falador diary noted claws/skins, and 16-tick respawn lack a live capture."
@@ -50789,10 +50529,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Rope exit, darkness damage, and death recovery lack a live capture."
@@ -50930,10 +50666,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Killcount door entry, 150-tick chamber respawn, and empty-chamber full stat reset need normal-world captures (801/3282/3279 are Grid Master)."
@@ -50946,10 +50678,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Kree'arra melee attack (25-26 damage when no one targets her) and room-wide knockback are not implemented (no capture shows melee animation/trigger).",
@@ -50963,10 +50691,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "General & bodyguard drop tables, kill credit, and altar teleport timers need qualifying normal-world captures."
@@ -50978,10 +50702,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Altar exit, private instance cleanup, and death/logout recovery need qualifying normal-world captures."
@@ -51132,10 +50852,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "All audited public recordings (1144, 1754) are Leagues worlds; normal-world roof instance entry and bell start need a capture."
@@ -51148,10 +50864,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Dusk prison builds cell around current player tile instead of dragging player within the arena (destination rule unspecified on Wiki).",
@@ -51165,10 +50877,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, kill credit, and roof respawn need a qualifying normal-world capture."
@@ -51180,10 +50888,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Roof exit, death recovery, and disconnect cleanup need a qualifying normal-world capture."
@@ -51318,10 +51022,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Audited recording 3282 is Grid Master (non-qualifying for normal-world parity); Farming Guild cave entry & patch wake need normal-world capture."
@@ -51333,10 +51033,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; prayer caps (2+2 / 3), flower phases, and 10-tick entangle were Wiki-verified (corroborated by Grid Master 3282) and need a qualifying normal-world capture."
@@ -51348,10 +51044,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Harvesting drops, bottomless compost bucket roll, and Farming XP need a qualifying normal-world capture."
@@ -51363,10 +51055,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Arno death item retrieval and cave escape need a qualifying normal-world capture."
@@ -51516,10 +51204,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/hueycoatl.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Chain climb-back landing tile and private fight fee messages are estimated; all audited captures (837, 3274, 3399, 4052, 4054) are Leagues/event worlds."
@@ -51531,14 +51215,10 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/hueycoatl.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Tail orientation reflects pre-2026-09-30 recordings (postdated by OSRS tail-orientation update).",
-                  "Hidden tail NPC enabled_ops=0 mask is unavailable in engine; glowing symbol loc 55209 sinks on sloped terrain due to GPU client depth-testing.",
+                  "The hidden tail keeps its options; the plugin does not hide them yet (NPC.setEnabledOps). The glowing symbol (loc 55209) sinks on sloped terrain due to GPU client depth-testing.",
                   "Seer body/tail-phase line cadence is unverified."
                 ]
               },
@@ -51548,10 +51228,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/hueycoatl.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Contribution loot split and unique drop handling need a qualifying normal-world capture."
@@ -51563,10 +51239,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/hueycoatl.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Mountain exit and death recovery need a qualifying normal-world capture."
@@ -51715,10 +51387,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Rope entry, Desert diary shortcut, and 50-tick respawn lack a normal-world audit (95/96/3276 are Leagues/Grid Master; 1511 has 7 hits not yet decoded)."
@@ -51731,10 +51399,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Cosmetic overhead protection prayers were not re-verified in the audit.",
@@ -51747,10 +51411,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drop table, KQ head guarantee, and kill credit need a qualifying normal-world capture."
@@ -51762,10 +51422,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-gwd-classic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Lair exit and death recovery need a qualifying normal-world capture."
@@ -51937,10 +51593,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Dragonfire 65/50 protection table, 50/50 fiery vs special mix, 10-tick freeze, poison 8, and -2 shocking drain are Wiki-verified only (no live capture)."
@@ -51952,10 +51604,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drop table, KBD heads, and respawn timing lack a live capture."
@@ -52136,10 +51784,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "The private room (25,000 coins) and the 10-14 tick respawn are built from the Wiki and Leagues VI recordings, and lack a normal-world capture.",
@@ -52153,10 +51797,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Wiki pre-impact damage timing claim vs projectile-arrival timing needs normal-world rev 243 verification."
@@ -52168,10 +51808,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, kill credit, and respawn timing need a qualifying normal-world capture."
@@ -52183,10 +51819,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; leaving the private room, death and logout recovery are built but lack a normal-world capture."
@@ -52341,10 +51973,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/mimic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Zero RSProx recordings exist (7979/8633); Watson's house entry and strange casket prompt are Wiki/NR-derived."
@@ -52356,10 +51984,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/mimic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Several parameters in docs/mimic.md are marked NR-only (no OSRS capture exists)."
@@ -52371,10 +51995,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/mimic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Elite/master bonus reward casket rolls lack a live capture."
@@ -52386,10 +52006,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/mimic.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Repeated-attempt loot-roll reduction on death and arena recovery lack a live capture."
@@ -52544,7 +52160,7 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Record a qualifying normal-world rev 243 full Neypotzli Moons of Peril circuit (Blood/Blue/Eclipse Moon fights with 2+ players, hitsplat 44 at kill+4, river fishing lanes, Lunar Chest). The only normal-world fights are in 1693 (rev 226)."
+                "Record a qualifying normal-world rev 243 full Neypotzli Moons of Peril circuit (Blood/Blue/Eclipse Moon fights with 2+ players, hitsplat 44 at kill+4, the western river fishing spot, Lunar Chest). The only normal-world fights are in 1693 (rev 226)."
               ]
             },
             "aspects": [
@@ -52554,10 +52170,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/moons-of-peril.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "1693",
@@ -52585,7 +52197,7 @@
                   }
                 ],
                 "uncovered": [
-                  "Locate target behaviour, how river fish spawn and choose lanes, and what a second player in the arena sees are open questions.",
+                  "Locate target behaviour, the western river fishing spot (the eastern one follows 930111), and what a second player in the arena sees are open questions.",
                   "Recordings 1104 and 3276 are Leagues VI and Grid Master; the entries have no rev 243 capture."
                 ]
               },
@@ -52595,10 +52207,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/moons-of-peril.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "1693",
@@ -52623,10 +52231,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/moons-of-peril.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "1693",
@@ -52651,10 +52255,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/moons-of-peril.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; camp/arena death and exit recovery need qualifying normal-world captures."
@@ -52809,10 +52409,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/nex.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "The scoreboard's interface is not built (ours is a message box). Ashuelot Reis's refusal follows The Frozen Door and lacks a normal-world capture.",
@@ -52825,10 +52421,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/nex.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Damage, max hits, accuracy, and RSPS-only/ours fallback details need qualifying normal-world verification."
@@ -52840,10 +52432,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/nex.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "MVP drop split, Nex examine, and pet metamorphosis are not fully verified/implemented."
@@ -52855,10 +52443,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/nex.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Prison exit, death retrieval chest, and private instance cleanup need qualifying normal-world captures."
@@ -53032,10 +52616,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/nightmare.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Nightmare scoreboard was never read in a recording (follows Phosani layout); Inspect wording before wake/damage is inferred.",
@@ -53048,10 +52628,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/nightmare.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; group scaling for husks/parasites/sleepwalkers, grasping claws exact tile pattern, Phosani parasite/husk max hits, and cursed protection-disable edge cases are uncaptured."
@@ -53063,10 +52639,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/nightmare.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "World kill-count behaviour on team kills (once per team vs once per player) and group MVP drop splits need normal-world verification."
@@ -53078,10 +52650,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/nightmare.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Sister Senga death retrieval and dream logout recovery need a qualifying normal-world capture."
@@ -53220,13 +52788,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/edgeville-dungeon.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "The giantsoul amulet teleport, changing worlds inside the lair and the steel key ring are not modelled; hits 550/91 are Leagues V."
+                  "Changing worlds inside the lair is not modelled; hits 550/91 are Leagues V."
                 ]
               },
               {
@@ -53235,13 +52799,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "Fight timings and rates are Wiki-based or estimated (docs/audits/boss-fights.md); the music unlock line is not modelled."
+                  "Fight timings and rates are Wiki-based or estimated (docs/audits/boss-fights.md)."
                 ]
               },
               {
@@ -53250,10 +52810,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/edgeville-dungeon.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "F2P drop tables not differentiated (members tables used); scroll-box message omitted."
@@ -53265,10 +52821,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/edgeville-dungeon.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Lair exit, death, and logout recovery lack a qualifying normal-world capture."
@@ -53601,10 +53153,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/royal-titans.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "2283",
@@ -53630,10 +53178,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/royal-titans.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "2283",
@@ -53658,10 +53202,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/royal-titans.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "2283",
@@ -53686,10 +53226,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/royal-titans.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Grave placement, exit, and logout recovery need qualifying normal-world captures."
@@ -53831,10 +53367,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/sarachnis.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "3932",
@@ -53887,10 +53419,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/sarachnis.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "3932",
@@ -53920,10 +53448,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/sarachnis.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "3932",
@@ -53949,10 +53473,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/sarachnis.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Private instance cleanup, logout ejection, and grave-outside-thick-web death recovery need a qualifying live capture."
@@ -54093,10 +53613,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Scorpia cave entrance and spawn have no RSProx capture."
@@ -54108,10 +53624,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Scorpia fight, guardian healers, and offspring have no RSProx capture."
@@ -54123,10 +53635,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops and kill credit lack a live capture."
@@ -54138,10 +53646,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Cave exit and death recovery lack a live capture."
@@ -54530,10 +54034,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Great Conch private cave entry, Elder Nama rules/clue-step entry, Statistics scoreboard, and 20-tick respawn have no capture (3456 is the Little Pearl quest fight)."
@@ -54545,10 +54045,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "3456",
@@ -54575,10 +54071,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Great Conch kill drops, broken-drop repairs, and scoreboard updates lack a live capture."
@@ -54590,10 +54082,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Private cave exit, death, and logout recovery need a qualifying live capture."
@@ -54741,10 +54229,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Public recordings 3329 and 3323 are Grid Master worlds; normal-world Dark Totem entry and instance setup need a capture."
@@ -54757,10 +54241,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Wiki infobox lists \"attack speed = Random\"; code uses fixed 6 ticks (consistent with Grid Master 3329 pairs, unverified on normal world).",
@@ -54773,10 +54253,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drop table, dark claw/jar/pet rolls, and kill credit need a qualifying normal-world capture."
@@ -54788,10 +54264,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Exit portal, death recovery, and instance teardown need a qualifying normal-world capture."
@@ -55110,10 +54582,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/tempoross.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Storm intensity 100% failure and boat disconnect recovery need qualifying normal-world captures."
@@ -55253,10 +54721,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Smoke gear requirement and 15-tick respawn need normal-world capture confirmation (1161/1158 are Leagues VI)."
@@ -55269,13 +54733,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "Engine-level gap: Wiki specifies \"magical ranged\" accuracy (NPC ranged level 310 vs player magic defence), while engine CombatType.MAGIC uses NPC magic level (1).",
+                  "Accuracy uses its Magic level (1); the Wiki says its Ranged level (310) against the player's Magic defence.",
                   "Needs qualifying normal-world fight capture."
                 ]
               },
@@ -55285,10 +54745,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drop table, kill credit, and respawn need a qualifying normal-world capture."
@@ -55300,10 +54756,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-slayer.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Dungeon exit and death recovery need a qualifying normal-world capture."
@@ -55452,10 +54904,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Inferno waves 1-68 and wave 69 entry lack a qualifying normal-world audit (1754 is Leagues V; local captures 1000557/1000603/1000608/1001311 lack stated world mode)."
@@ -55467,10 +54915,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Zuk projectile max 148 and glyph indefinite blocking against Zuk are fixed/Wiki-verified; minion set timings and healer ticks need a qualifying normal-world capture."
@@ -55482,10 +54926,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Infernal cape award, Tokkul, and Jal-nib-rek pet roll lack a qualifying normal-world capture."
@@ -55497,10 +54937,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Wave pause/logout and Inferno death ejection lack a qualifying normal-world capture."
@@ -55837,10 +55273,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Entry fee/gate/teleport-lock messages are unverified; audited captures 3362-3383 are Leagues V / Grid Master."
@@ -55852,10 +55284,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; spiderling damage increase and player/thrall damage reduction lack Wiki numbers and normal-world captures."
@@ -55867,10 +55295,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Multi-player loot split and Voidwaker gem drops need a qualifying normal-world capture."
@@ -55882,10 +55306,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "100-tick abandoned-fight reset timer is an estimate; normal-world capture needed."
@@ -56030,10 +55450,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Entry fee/gate/teleport-lock messages are unverified; audited captures 3403-3411 are Leagues V / Grid Master."
@@ -56045,10 +55461,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Second rising NPC (11996) visual beside Vet'ion is not modelled; damage numbers are Wiki-only pending normal-world capture."
@@ -56060,10 +55472,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Multi-player loot split and Voidwaker blade drops need a qualifying normal-world capture."
@@ -56075,10 +55483,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wilderness-bosses.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "100-tick abandoned-fight reset timer is an estimate; normal-world capture needed."
@@ -56526,10 +55930,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wintertodt.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Reward cart claims, points-to-rolls scaling, and duplicate-item conversion need rev 243 normal-world capture verification."
@@ -56541,10 +55941,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wintertodt.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Warmth-0 defeat ejection and disconnect recovery need qualifying normal-world captures."
@@ -56709,10 +56105,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/yama.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; duo fights, chathead expressions, and hiscores interface (\"Do you keep any record of our fights?\") are not built yet.",
@@ -56725,10 +56117,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/yama.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Duo aggro-switch lines and multiple contract modifiers (Shadow Crash phases 1-2, Oathplate/Harmony shadow pools, Shard/Glyphic/Divine/Familiar/Forfeit rules, custom pineapple-pizza contract) are not built yet."
@@ -56740,10 +56128,6 @@
                 "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/yama.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Task marked in-progress; Purifying sigil downstream usage and duo/stashed-item rules are not built yet."
@@ -56755,10 +56139,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/yama.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Death, lockbox overflow, and instance recovery need qualifying normal-world captures."
@@ -56898,10 +56278,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Captures 4056 and 4057 are Leagues VI (non-qualifying for normal-world parity); normal-world entry/peek/prison capture is needed."
@@ -56914,10 +56290,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Attack interval (every: [8, 12]), glowing-rock move (45 ticks), boulder count, and golem walk speed are calibrated estimates.",
@@ -56931,10 +56303,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Contribution thresholds, MVP bonus, shard/unique/pet rolls, and loot messages lack a normal-world capture."
@@ -56946,10 +56314,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Death, exit, and disconnect recovery inside Zalcano prison lack a normal-world capture."
@@ -57109,7 +56473,7 @@
                     "worldActivity": "normal world 405",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Public normal-world rev 241 capture on rsprox.com (c3e724855b63454b9477ec92b5ecc275, World 405, 2026-10-23, 20 multi-rotation kills): verified and merged in PR #8872 (2d510fe) — positioned sound_area_v2 ids/ranges (213/162/790/788/1930/797/224/2496/2720), Ranged impact synth 214 (delay 90), removal of bogus cloud-expiry 795/796 and snakeling 794, deterministic tail timing (5807 +5t 62/62, 5806 +6t 52/52, +2t inter-swing, +3t post-strike), Rotation 1 P7 and Rotation 3 P3/P7/P9/P11 tiles/WAITs, plus south place tiles and 5-tick HP regeneration."
+                      "Public normal-world rev 241 capture on rsprox.com (c3e724855b63454b9477ec92b5ecc275, World 405, 2026-10-23, 20 multi-rotation kills): verified and merged in PR #8872 (2d510fe) — positioned sound_area_v2 ids/ranges (213/162/790/788/1930/797/224/2496/2720), Ranged impact synth 214 (delay 90), removal of bogus cloud-expiry 795/796 and snakeling magic-impact 794 (melee 794 stays), deterministic tail timing (5807 +5t 62/62, 5806 +6t 52/52, +2t inter-swing, +3t post-strike), Rotation 1 P7 and Rotation 3 P3/P7/P9/P11 tiles/WAITs, plus south place tiles and 5-tick HP regeneration."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/c3e724855b63454b9477ec92b5ecc275/?from=7620&to=7665"
                   },
@@ -57248,10 +56612,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Public recording 83 contains Tar Swamp skilling only; no fight capture exists."
@@ -57263,10 +56623,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Melee animation uses 425 (HUMAN_UNARMED_DEF from cache list) and is likely wrong pending a live capture.",
@@ -57279,10 +56635,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops, kill credit, and respawn timing need a qualifying live fight capture."
@@ -57294,10 +56646,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/audits/boss-fights-wilderness-simple.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Tar Swamp combat retreat/death recovery behaviour needs a qualifying live fight capture."
@@ -57425,10 +56773,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wyrmscraig.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "The post-quest cathedral entry needs a qualifying normal-world capture.",
@@ -57441,10 +56785,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wyrmscraig.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Fight timings and specials need a qualifying normal-world public capture citation."
@@ -57456,10 +56796,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wyrmscraig.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Drops and kill credit need a qualifying normal-world public capture citation."
@@ -57471,10 +56807,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/wyrmscraig.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Cathedral instance exit and death recovery need a qualifying normal-world capture."
@@ -57602,10 +56934,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/ides-of-milk.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "4153",
@@ -57633,10 +56961,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/ides-of-milk.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "4153",
@@ -57665,10 +56989,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/ides-of-milk.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Post-quest Brutus and Demonic Brutus drop tables, 116 Slayer XP, item-on-Brutus messages, and Cow31337Killer outfit message are Wiki-verified only (4153 is the quest kill with suppressed loot)."
@@ -57680,10 +57000,6 @@
                 "state": "rsprox-partial",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/ides-of-milk.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [
                   {
                     "id": "4153",
@@ -57836,10 +57152,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/maggot-king.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Solo 8x8-chunk Darkwood tree instance is built from Wiki/cache; no public RSProx recording exists (15742)."
@@ -57851,10 +57163,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/maggot-king.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Sticky-bile bracelet protection remains separate follow-up work. The rev 243 recording behind the fight (docs/maggot-king.md) has no public id or stated world."
@@ -57866,13 +57174,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/maggot-king.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "Upstream generated drop repair and collection-log / Combat Achievement reconciliation remain separate follow-up work."
+                  "The two corpse rewards, their drop rates and the kill count lack a qualifying normal-world capture."
                 ]
               },
               {
@@ -57881,10 +57185,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/maggot-king.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "First-five-kill grave discount and instance teardown lack a live RSProx capture."
@@ -58012,10 +57312,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/revenants.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Revenant maledictus spawn trigger and broadcast have not been separately captured (docs/revenants.md audited regular revenants)."
@@ -58027,13 +57323,9 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/revenants.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
-                  "Passing the Forinthry surge on by killing a surged player, a world hop taking a minute off it, the worn amulet's Check and the revenant weapons' ether charges are not built (docs/revenants.md, Follow-ups)."
+                  "Passing the Forinthry surge on by killing a surged player, a world hop taking a minute off it and the worn amulet's Check are not built (docs/revenants.md, Follow-ups)."
                 ]
               },
               {
@@ -58042,10 +57334,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/revenants.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Known 3-tick drop-delay difference: OSRS shows loot 5 ticks after death animation while engine NPC death task uses 2."
@@ -58057,10 +57345,6 @@
                 "state": "wiki-verified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
-                "audit": {
-                  "ref": "docs/revenants.md",
-                  "date": "2026-12-20"
-                },
                 "rsprox": [],
                 "uncovered": [
                   "Wilderness cave death/logout recovery during Maledictus fight lacks a live capture."
@@ -70550,7 +69834,7 @@
                     "worldActivity": "normal world 338",
                     "qualifiesForTargetMode": true,
                     "covered": [
-                      "Cannon break at 2,490 ticks from last part/repair (varbit 13672 mcannon_decayed 0->1, loc 14916), Repair (+2t seq 827, varbit 13672 1->0, varbit 2180 reset, loc 6, spam line, next-tick firing resume) at t3029-3044; 15 shots projectile 53 duration 25 + 5*Chebyshev and SW-tile area sounds 2877/1667 at t568-660. Merged in PR #8875."
+                      "Cannon break at 2,490 ticks from last part/repair (varbit 13672 mcannon_decayed 0->1, loc 14916), Repair: click t3036, seq 6845 and synth 1770 at t3037, then varbit 13672 1->0, varbit 2180 reset, loc 6 and the spam line at t3038, with firing resumed on the next tick; 15 shots projectile 53 duration 25 + 5*Chebyshev and SW-tile area sounds 2877/1667 at t568-660. Merged in PR #8875."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/84ffdbe8d95b435bae2eb27d6a739ae5/?from=3029&to=3044"
                   },
@@ -70581,7 +69865,7 @@
                 ],
                 "uncovered": [
                   "Cannon loss after the broken-state window (10 minutes / 1,000 ticks), Nulodion replacement dialogue, shattered ornament kit broken loc 43028, and Granite cannonball projectile 1443 flight timing not captured in these rev 241 recordings.",
-                  "Outer firing-zone polygons beyond the 49 central Wiki double-shot tiles and 43 prohibited-area outlines remain unverified."
+                  "Outer firing-zone polygons beyond the 49 central Wiki double-shot tiles remain unverified. Some prohibited-area outlines are missing or come from Near-Reality (docs/dwarf-cannon.md)."
                 ],
                 "audit": {
                   "ref": "https://github.com/RSPSApp/tsps/pull/8875",

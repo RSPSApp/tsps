@@ -8,6 +8,7 @@
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Parties = require("./Parties.TombsOfAmascut");
+const { difficultyOf, buffDefence } = require("../RaidDifficulty");
 const CombatAchievements = require("./CombatAchievements.TombsOfAmascut");
 const Retrieval = require("./Retrieval.TombsOfAmascut");
 
@@ -849,10 +850,14 @@ class Raid {
   // ---------------------------------------------------------------- scaling
 
   /** Wiki: +0.4% hitpoints per raid level, +90% per extra player up to three, +60% after. */
+  get difficulty() {
+    return difficultyOf(this, Shared.api(), this.players, { raid: "toa", raidLevel: this.settings.raidLevel });
+  }
+
   hitpointFactor(pathLevel) {
     const size = Math.max(1, this.original.size);
     const party = 1 + 0.9 * (Math.min(size, 3) - 1) + 0.6 * Math.max(0, size - 3);
-    return (1 + 0.004 * this.settings.raidLevel) * party * pathFactor(pathLevel);
+    return (1 + 0.004 * this.settings.raidLevel) * party * pathFactor(pathLevel) * this.difficulty.hitpoints;
   }
 
   damageFactor(pathLevel) {
@@ -871,6 +876,7 @@ class Raid {
     npc.setHitpoints(hitpoints);
     // Wiki: accuracy and the defence roll also rise 2% per 5 raid levels (base x (1 + level / 250)).
     npc.setRollFactor(1 + this.settings.raidLevel / 250);
+    buffDefence(npc, this.difficulty, Shared.core().Skill);
   }
 
   // ---------------------------------------------------------------- rooms

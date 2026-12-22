@@ -193,15 +193,16 @@ test('leaving the offer for another view during the wait drops the Modify', asyn
   assert.equal(plugin._test.getOffer(f.p)?.slot, 5, 'a later Modify still works');
 });
 
-test('Modify on a completed offer changes nothing', async t => {
+test('Modify on a completed offer changes nothing and says nothing (local rsprox 243/922279 t1102, 243/923485 t166)', async t => {
   const f = trader(t, { itemId: IRON_BAR, sell: true, slot: 4, quantity: 2, price: 100 });
   f.offers()[4].finished = true;
   await modify(f, 4);
+  await button(f, 11, 2, 3);
   tick();
   tick();
   assert.equal(f.offers()[4].aborted, undefined);
   assert.equal(f.opened.mock.calls.some(({ arguments: [, group] }) => group === LOADING_POPUP), false);
-  assert.deepEqual(f.messages, ['That offer has already completed.']);
+  assert.deepEqual(f.messages, []);
 });
 
 test("on a free world, Modify on a members' slot leaves the offer trading", async t => {
@@ -277,12 +278,12 @@ test('Abort offer in the list (op 2) stops that offer and stays on the list (rsp
   assert.deepEqual(lines, [[core.ChatType.SPAM, SENDING]]);
   assert.deepEqual(f.messages, []);
   assert.equal(varbits.mock.callCount(), 0, 'no offer is opened');
-  // Again, as 68af9cfd t2017: the request, then the refusal.
+  // Again, as 68af9cfd t2017 (two clicks, one request line) and 7a81e774 t2984: the refusal alone.
   await button(f, 8, 2, 2);
-  assert.deepEqual(lines, Array(2).fill([core.ChatType.SPAM, SENDING]));
+  assert.deepEqual(lines, [[core.ChatType.SPAM, SENDING]]);
   assert.deepEqual(f.messages, ['You cannot abort this offer at the moment.']);
   await button(f, 9, 2, 2);
-  assert.equal(lines.length, 2, 'an empty slot has nothing to abort');
+  assert.equal(lines.length, 1, 'an empty slot has nothing to abort');
 });
 
 test('Abort in the details says the same line (rsprox.com 387b0757 t3504)', async t => {

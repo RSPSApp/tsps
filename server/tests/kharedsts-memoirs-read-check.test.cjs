@@ -194,8 +194,9 @@ test("Reminisce on an empty book opens live's no-charge messagebox", (t) => {
   assert.deepEqual(sent.mesboxes, ["Kharedst's Memoirs holds no charge."]);
 });
 
-test("a memoirs teleport tells the memories left on arrival (rsprox.com 0aa6caa3 t4865-4868)", (t) => {
-  for (const [book, expected] of [[MEMOIRS, ["Kharedst's Memoirs now has <col=800080>36</col> memories remaining."]], [BOOK_OF_THE_DEAD, []]]) {
+test("a memoirs or Book of the Dead teleport tells the memories left on arrival (rsprox.com 0aa6caa3 t4865-4868; local rsprox 243/930107 t187)", (t) => {
+  for (const [book, expected] of [[MEMOIRS, ["Kharedst's Memoirs now has <col=800080>36</col> memories remaining."]],
+    [BOOK_OF_THE_DEAD, ["The Book of the Dead now has <col=800080>36</col> memories remaining."]]]) {
     const { player } = actor(t);
     player.setAttribute("kharedst-memoirs:added-pages", { piscarilius: true, shayzien: true, lovakengj: true, arceuus: true });
     const item = new core.Item(book, 1);

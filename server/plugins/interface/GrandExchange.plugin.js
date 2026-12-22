@@ -1213,16 +1213,18 @@ function collect(player, action, slot = viewing.get(player), forceNotes = false,
  */
 function abort(player, slot = viewing.get(player)) {
   const sender = player.getPacketSender();
-  sender.sendTypedMessage(pluginApi.core.ChatType.SPAM, "Sending Abort request...");
+  // Only an accepted abort sends the request line; a refused one has the refusal alone (rsprox.com 7a81e774 t2984).
+  const offer = completedOffers(player)[slot];
+  if (offer && !offer.finished) sender.sendTypedMessage(pluginApi.core.ChatType.SPAM, "Sending Abort request...");
   if (!stopOffer(player, slot, "You cannot abort this offer at the moment.")) return;
   if (viewing.get(player) === slot) sender.sendVarbit(SELECTED_SLOT, 0).sendVarbit(SELECTED_SLOT, slot + 1);
 }
 
-/** Stops an offer still trading: its input waits in the slot's collection. Null when it has already completed. */
-function stopOffer(player, slot, refusal = "That offer has already completed.") {
+/** Stops an offer still trading: its input waits in the slot's collection. Null, with the refusal if given, when it has already completed. */
+function stopOffer(player, slot, refusal) {
   const offer = completedOffers(player)[slot];
   if (!offer || offer.finished) {
-    player.sendMessage(refusal);
+    if (refusal) player.sendMessage(refusal);
     return null;
   }
   offer.finished = true;
@@ -1249,6 +1251,7 @@ function modify(player, slot = viewing.get(player)) {
     player.sendMessage("You need to be on a members' world to use this slot.");
     return;
   }
+  // An offer that has just completed refuses Modify without a word (local rsprox 243/922279 t1102, 243/923485 t166).
   const stopped = stopOffer(player, slot);
   if (!stopped) return;
   const task = new pluginApi.core.CountdownTask(modifyKey(player), MODIFY_TICKS, () => {

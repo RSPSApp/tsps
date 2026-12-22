@@ -13,9 +13,10 @@
   pages.
 - Reminisce on an empty book opens the messagebox "Kharedst's Memoirs holds no charge." (user capture above, subops 0
   and 1), before any page check.
-- A memoirs teleport tells the charges left on the tick it lands: "Kharedst's Memoirs now has
-  <col=800080>N</col> memories remaining." ([recorded](https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=4864&to=4870#t4868)).
-  No recording found of a Book of the Dead teleport, so it sends nothing.
+- A teleport tells the charges left on the tick it lands: "Kharedst's Memoirs now has
+  <col=800080>N</col> memories remaining." ([recorded](https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=4864&to=4870#t4868)),
+  and for the Book of the Dead "The Book of the Dead now has <col=800080>N</col> memories remaining." (local rsprox
+  243/930107 tick 187, 243/940001 tick 751, 231/00363 tick 3990).
 
 Ours: the Book of the Dead's no-charge line names that book; it always reads in full; the memoirs leave Tread Carefully
 out (no capture reads fully attached memoirs).

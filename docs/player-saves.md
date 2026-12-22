@@ -116,7 +116,7 @@ A shutdown save stores players where they stand, without the logout steps, so no
 A save can be refused for what it holds: an item amount that isn't a number, a missing skill level. That character's stored save then stays the previous one. When the server stops with such a character, everyone else is saved and the refused state is written to `data/saves/recovery/<time>-<random>.json` (beside the SQLite database, or beside the JSON backend's `characters` folder). It covers characters who are online and those whose logout save was refused. The log says `COULD NOT BE SAVED`, with the character and the file.
 
 - **The file** is written to a temporary name, flushed, then renamed, and never replaces an earlier one. It has a checksum. It holds what a save holds, the password hash included: it is readable only by the server's user, git ignores it and nothing serves it. Don't share it.
-- **Every way of stopping** does this: Ctrl+C, `::gameUpdate`, the panel, and `systemctl restart` (SIGTERM), as in a deploy. The files are written after the saves, within the same 30 seconds, so systemd's 60 seconds cover them. A shutdown cancelled later removes them again.
+- **Every way of stopping** does this: Ctrl+C, `::gameUpdate`, the panel, and `systemctl restart` (SIGTERM), as in a deploy. The files are written after the saves, within the same 30 seconds, so systemd's 60 seconds cover them. A shutdown cancelled later removes them again; one that can't be removed is named in the log, to be removed by hand.
 - **At startup** the log names each file not restored yet.
 - **The browser (IndexedDB) backend** has no recovery files: a refused save still cancels its shutdown.
 
@@ -129,7 +129,7 @@ yarn saves:recover data/saves/recovery/<file>   # what would change
 yarn saves:recover data/saves/recovery/<file> --apply
 ```
 
-- **Do it before the character plays again.** Any save after the file was written, an autosave included, makes the script refuse: they may have used or passed on those items since, and would have them twice. `--force` overrides this; compare the listed items first.
+- **Do it before the character plays again.** Any save after the file was written, an autosave included, makes the script refuse: they may have used or passed on those items since, and would have them twice. So does an update to their stored save (a delivery while they were away), which a restore would undo. `--force` overrides this; compare the listed items first.
 - **`--repair`** is needed when the state can't be stored as it is, which is usual. The first run lists each change: an invalid item slot is emptied, and an invalid position or skill value comes from the stored save. Give an emptied item back by hand if it was real.
 - **The password and remembered logins** stay the stored ones.
 - **`--apply`** first copies what it replaces: the database to `players-before-recovery-<time>.sqlite`, with the old save in the history as `pre-recovery`, or the JSON file to `recovery/before-recovery-<time>.json.bak`. It then renames the file to `.json.used`, so it can't be restored twice.

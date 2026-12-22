@@ -16,7 +16,7 @@ const { DonatorRights } = require("../../src/main/typescript/elvarg/game/model/r
 const { PlayerRights } = require("../../src/main/typescript/elvarg/game/model/rights/PlayerRights");
 const { Misc } = require("../../src/main/typescript/elvarg/util/Misc");
 const { SqliteSaveHistory, PRE_ROLLBACK_REASON, ROLLBACK_REASON } = require("./SaveHistory.SqlitePlayerPersistence");
-const { describeSave, hashOf, refusedSaves, warnUnused, writeRefused } = require("./RecoveryFile");
+const { MOVED_ON, describeSave, hashOf, refusedSaves, warnUnused, writeRefused } = require("./RecoveryFile");
 const { markInUse } = require("./SavesInUse");
 const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersistence");
 
@@ -186,7 +186,9 @@ class SqlitePlayerPersistence extends PlayerPersistence {
       if (ok) this.failedWrites.delete(username);
       else {
         const row = refused && writes.find((write) => write.kind === "row");
-        this.failedWrites.set(username, Object.assign(new Error(error), { seq, unsaved: row ? { key: username, json: row.json } : undefined }));
+        // An offline update sent meanwhile was made to the stored save, not to this state: the file doesn't follow on from it.
+        const base = this.unwritten.has(username) ? MOVED_ON : undefined;
+        this.failedWrites.set(username, Object.assign(new Error(error), { seq, unsaved: row ? { key: username, json: row.json, base } : undefined }));
       }
     }
     for (const waiter of waiters) {

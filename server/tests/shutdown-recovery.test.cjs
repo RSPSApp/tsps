@@ -72,6 +72,7 @@ function player(coins, name = `keeper${next++}`) {
   const p = new Player(null);
   p.setUsername(name);
   p.setPasswordHashWithSalt("stored:hash");
+  p.setAttribute("login:tokens", [{ hash: "stored" }]);
   p.getInventory().setItem(0, new Item(COINS, coins));
   return p;
 }
@@ -217,6 +218,23 @@ for (const [name, backend, recovery, saves, inUse] of BACKENDS) {
     assert.deepEqual([exit.mock.callCount(), fs.readdirSync(recovery)], [0, []]);
     assert.match(cancelled.join(), /disk full.*hook failed/);
 
+    // A file another program holds open stays, but not the world with it.
+    const rmSync = fs.rmSync;
+    const locked = t.mock.method(fs, "rmSync", (file, ...rest) => {
+      if (String(file).endsWith(".json")) throw new Error("EBUSY");
+      return rmSync(file, ...rest);
+    });
+    cancelled.length = 0;
+    await Server.gracefulShutdown("test", "exit", { ...options, afterPersist() { throw new Error("hook failed"); } });
+    locked.mock.restore();
+    assert.deepEqual([exit.mock.callCount(), Server.isShuttingDown(), cancelled.length], [0, false, 1]);
+    const left = unusedRecoveryFiles(recovery);
+    assert.equal(left.length, 2);
+    for (const file of left) {
+      assert.ok(logged().includes(`${file} could not be removed`));
+      fs.rmSync(file);
+    }
+
     await Server.gracefulShutdown("test", "exit", options);
     assert.equal(exit.mock.callCount(), 1);
     assert.equal(unusedRecoveryFiles(recovery).length, 2, "one each");
@@ -224,8 +242,12 @@ for (const [name, backend, recovery, saves, inUse] of BACKENDS) {
 
   test(`${name}: a recovery file is shown, restored once, and never twice`, async () => {
     const { broken } = await world(backend);
+    // They have another password and remembered login by then, neither stored.
+    broken.setPasswordHashWithSalt("unsaved:hash");
+    broken.setAttribute("login:tokens", [{ hash: "unsaved" }]);
     await Server.gracefulShutdown("test");
     const [file] = unusedRecoveryFiles(recovery);
+    assert.equal(readRecoveryFile(file).save.passwordHashWithSalt, "unsaved:hash");
     const listed = await recover(saves);
     assert.ok(listed.files.includes(file));
 
@@ -249,6 +271,7 @@ for (const [name, backend, recovery, saves, inUse] of BACKENDS) {
     backend.load(broken.getUsername()).applyToPlayer(loaded);
     assert.deepEqual([loaded.getInventory().getAmount(COINS), loaded.getInventory().getAmount(WHIP)], [700, 1]);
     assert.equal(loaded.getPasswordHashWithSalt(), "stored:hash");
+    assert.deepEqual(backend.load(broken.getUsername()).attributes["login:tokens"], [{ hash: "stored" }]);
     if (backend === sqlite) {
       assert.deepEqual(sqlite.listSnapshots(broken.getUsername()).slice(0, 2).map(({ reason }) => reason).sort(), ["autosave", "recovery"]);
     } else {
@@ -279,6 +302,54 @@ for (const [name, backend, recovery, saves, inUse] of BACKENDS) {
     const forced = await recover([file, ...saves, "--apply", "--repair", "--force"]);
     assert.equal(forced.restored, true);
     assert.equal(coins(backend, broken), 700);
+  });
+}
+
+test("a file doesn't follow on from an offline update sent before the refusal was known", async (t) => {
+  GameConstants.PLAYER_PERSISTENCE = sqlite;
+  const p = player(100);
+  sqlite.save(p, "autosave");
+  await sqlite.flush();
+  const answers = [];
+  const onWritten = sqlite.onWritten.bind(sqlite);
+  const held = t.mock.method(sqlite, "onWritten", (answer) => answers.push(answer));
+  set(p, 700);
+  p.getLocation().setX(NaN); // loading puts a position right, so the update below is stored
+  p.saveLast();
+  const update = sqlite.updateOffline(p.getUsername(), (save) => save.getInventory()[0].setAmount(150));
+  while (answers.length < 2) await new Promise((resolve) => setTimeout(resolve, 5));
+  held.mock.restore();
+  answers.forEach(onWritten);
+  assert.equal(await update, true);
+  await Server.gracefulShutdown("test");
+  assert.equal(exit.mock.callCount(), 1);
+  const [file] = unusedRecoveryFiles(BACKENDS[0][2]);
+  await assert.rejects(recover([file, "--database", DATABASE, "--apply", "--repair"]), /has changed since/);
+  assert.equal(coins(sqlite, p), 150);
+});
+
+for (const [name, backend, recovery, saves, inUse] of BACKENDS) {
+  test(`${name}: a server started while the script copies the saves is noticed before anything is written`, async () => {
+    const { broken } = await world(backend);
+    await Server.gracefulShutdown("test");
+    const [file] = unusedRecoveryFiles(recovery);
+    for (const [, , , , used] of BACKENDS) fs.rmSync(`${used}.pid`, { force: true });
+    const { run } = await import("../scripts/recover-saves.mjs");
+    const kill = process.kill;
+    process.kill = (pid, signal) => (signal === 0 ? true : kill.call(process, pid, signal));
+    const readFileSync = fs.readFileSync;
+    // The first two looks find no server; the one after the copy does.
+    let looks = 0;
+    fs.readFileSync = (target, ...rest) => (target === `${inUse}.pid` && ++looks > 2 ? "4242" : readFileSync(target, ...rest));
+    try {
+      assert.throws(() => run([file, ...saves, "--apply", "--repair"], { log() {} }), /pid 4242.*Stop it first/);
+    } finally {
+      fs.readFileSync = readFileSync;
+      process.kill = kill;
+    }
+    assert.equal(looks, 3);
+    assert.equal(coins(backend, broken), 100);
+    assert.deepEqual(unusedRecoveryFiles(recovery), [file]);
   });
 }
 

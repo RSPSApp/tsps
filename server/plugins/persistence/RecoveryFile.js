@@ -13,6 +13,9 @@ const USED = ".json.used";
 /** A save's key: the normalised name, prefixed for any profile but the main one (`league:bob`). */
 const KEY = /^(?:[a-z0-9-]+:)?[a-z0-9_]+$/;
 
+/** A `base` no stored save has: that one has already moved on from the state in the file. */
+const MOVED_ON = "moved on";
+
 const hashOf = (text) => crypto.createHash("sha256").update(text).digest("hex");
 
 /**
@@ -150,7 +153,13 @@ function writeRefused(directory, refused, { backend, skillCount, storedText }) {
     }
     return files;
   } catch (error) {
-    for (const file of files) fs.rmSync(file, { force: true });
+    for (const file of files) {
+      try {
+        fs.rmSync(file, { force: true });
+      } catch (failure) {
+        console.error(`[persistence] ${file} could not be removed; it is out of date: remove it by hand.`, failure);
+      }
+    }
     throw error;
   }
 }
@@ -163,4 +172,4 @@ function markUsed(file) {
   return used;
 }
 
-module.exports = { USED, describeSave, hashOf, markUsed, readRecoveryFile, refusedSaves, unusedRecoveryFiles, warnUnused, writeRecoveryFile, writeRefused, writeWhole };
+module.exports = { MOVED_ON, USED, describeSave, hashOf, markUsed, readRecoveryFile, refusedSaves, unusedRecoveryFiles, warnUnused, writeRecoveryFile, writeRefused, writeWhole };

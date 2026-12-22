@@ -109,12 +109,13 @@ function openSqlite(databasePath) {
   const find = database.prepare("SELECT save_json AS json FROM player_saves WHERE username = ?");
   return {
     read: (key) => find.get(key)?.json ?? null,
-    replace(key, text, { stamp, savedAt, check }) {
+    replace(key, text, { stamp, savedAt, check, refuseRunning }) {
       const backup = path.join(path.dirname(databasePath), `players-before-recovery-${stamp}.sqlite`);
       database.exec(`VACUUM INTO '${backup.replace(/'/g, "''")}'`);
       const history = new SqliteSaveHistory(database);
       database.exec("BEGIN IMMEDIATE");
       try {
+        refuseRunning(); // the backup can take a while
         const current = find.get(key)?.json ?? null;
         check(current);
         if (current !== null) history.record(key, current, "pre-recovery", savedAt);
@@ -137,7 +138,7 @@ function openJson(characters, directory) {
   const read = (key) => (fs.existsSync(fileOf(key)) ? fs.readFileSync(fileOf(key), "utf8") : null);
   return {
     read,
-    replace(key, text, { stamp, check }) {
+    replace(key, text, { stamp, check, refuseRunning }) {
       const current = read(key);
       check(current);
       let backup = null;
@@ -146,6 +147,7 @@ function openJson(characters, directory) {
         writeWhole(backup, current);
       }
       fs.mkdirSync(path.dirname(fileOf(key)), { recursive: true });
+      refuseRunning();
       writeWhole(fileOf(key), JSON.stringify(JSON.parse(text), null, 2), { replace: true });
       return backup;
     },
@@ -216,7 +218,7 @@ export function run(argv, { log = console.log, now = new Date() } = {}) {
 
     refuseRunning();
     const backup = store.replace(record.key, text, {
-      stamp: now.toISOString().replace(/[:.]/g, "-"), savedAt: now.toISOString(),
+      stamp: now.toISOString().replace(/[:.]/g, "-"), savedAt: now.toISOString(), refuseRunning,
       check: (current) => { if (current !== storedText) throw new Error(`${record.key}'s stored save changed just now. Nothing was restored.`); },
     });
     if (backup) log(`Copied what it replaces to ${backup}.`);

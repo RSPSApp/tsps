@@ -273,7 +273,13 @@ export class Server {
     } catch (err) {
       console.error("[shutdown] afterPersist hook failed; shutdown cancelled.", err);
       // The world goes on with these characters: the next shutdown writes their state then.
-      for (const file of recoveryFiles) fs.rmSync(file, { force: true });
+      for (const file of recoveryFiles) {
+        try {
+          fs.rmSync(file, { force: true });
+        } catch (error) {
+          console.error(`[shutdown] ${file} could not be removed. The server goes on, so it is out of date: remove it by hand.`, error);
+        }
+      }
       Server.resumeWorld();
       notifyCancelled(options, err instanceof Error ? err.message : String(err));
       return;

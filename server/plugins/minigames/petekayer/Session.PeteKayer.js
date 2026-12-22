@@ -5,7 +5,7 @@
  * Wiki: "No external gear or supplies can be used in the challenges, and no experience can be gained in them."
  */
 const Common = require("./Common.PeteKayer");
-const { createStash, closeWindows } = require("../belongings/Stash.Belongings");
+const { createStash, closeWindows, WINDOW_ITEMS_ATTRIBUTE } = require("../belongings/Stash.Belongings");
 
 const { data } = Common;
 const STASH_KEY = "pete-kayer:stash";
@@ -176,8 +176,27 @@ function clearCombat(player) {
  * player's own, so it leaves with them. Prayer Protection hands out nothing; a challenge that does has to leave its out.
  */
 function gainedItems(player) {
-  return [player.getInventory(), player.getEquipment()]
-    .flatMap((container) => container.getItems().filter((item) => item?.getId() > 0 && item.getAmount() > 0).map((item) => item.clone()));
+  const { Item } = Common.core;
+  // Guide prices takes items out of the inventory while it is open; a logout keeps what no longer fits beside it.
+  const inWindows = [];
+  Common.api.emitCustomEvent("persistence:window-items", { player, items: inWindows });
+  const beside = (player.getAttribute(WINDOW_ITEMS_ATTRIBUTE) ?? []).map(({ id, amount, meta }) => new Item(id, amount, meta ?? null));
+  return [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...inWindows, ...beside]
+    .filter((item) => item?.getId() > 0 && item.getAmount() > 0)
+    .map((item) => item.clone());
+}
+
+/** Into their own inventory. What doesn't fit goes on the ground by Pete, or at a logout waits for the next login (OpenWindowItems). */
+function handBack(player, items) {
+  const inventory = player.getInventory();
+  const waiting = [];
+  for (const item of items) {
+    const amount = item.getAmount();
+    const fits = player.isLoggingOut() ? Math.min(amount, inventory.getAddableAmount(item)) : amount;
+    if (fits > 0) inventory.forceAdd(player, item.clone().setAmount(fits));
+    if (fits < amount) waiting.push({ id: item.getId(), amount: amount - fits, meta: item.getMeta() ?? null });
+  }
+  if (waiting.length > 0) player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, waiting);
 }
 
 /** Undoes everything a challenge changed, once, wherever the player now is. */
@@ -189,11 +208,10 @@ function finish(player) {
   const { PrayerHandler } = Common.core;
   PrayerHandler.deactivatePrayers(player);
   clearCombat(player);
-  // Before counting what they gained: an open window (Guide prices) may be holding it.
   closeWindows(player);
   const gained = gainedItems(player);
   stash.restore(player);
-  gained.forEach((item) => player.getInventory().forceAdd(player, item));
+  handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
   Common.api.emitCustomEvent("pvp-icons:remount", { player });
   session.area.destroy();
@@ -210,11 +228,6 @@ function end(player) {
 }
 
 const leaveChallenge = ({ player }) => end(player);
-
-/** A logout closes Guide prices before the player leaves the arena: what doesn't fit goes to Pete's side, not in there. */
-function loggingOut({ player }) {
-  if (sessionOf(player)) Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: exitTile() });
-}
 
 function noExperience(event) {
   if (sessionOf(event.player)) event.allow = false;

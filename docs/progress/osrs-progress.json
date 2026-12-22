@@ -541,6 +541,8 @@
             "server/plugins/persistence/JsonPlayerPersistence.plugin.js",
             "server/plugins/persistence/IndexedDbPlayerPersistence.plugin.js",
             "server/plugins/persistence/Autosave.plugin.js",
+            "server/plugins/interface/OpenWindowItems.plugin.js",
+            "server/tests/open-window-items-saved.test.cjs",
             "docs/player-saves.md"
           ],
           "devNotes": [
@@ -551,7 +553,8 @@
             "Main 8403b60db (4 November 2026): #2063, #2179, #2182 — Captured auxiliary quest varbits and saved no-jaw appearance survive login; death/respawn separates stale damage from legitimate reflected kill credit.",
             "Main 3b61a15a8 (6 November 2026): #2356 Add configurable cross-floor visibility and combat; #2379 Fix Castle Wars practice bot patrols and flag runs; #2614 Match OSRS beginner combat damage and default new accounts to Punch. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3948 Hardcore Worlds: world type, Death's Office start, death choice, Escape crystal. #3415 Use world.json name for branding and pre-login metadata. #2731 Per-server character slots: one login, several characters, a picker after login.",
-            "2026-11-24, main 74609edfe: Item metadata saved under the old camelCase keys now loads under the kebab-case ones in both the JSON and SQLite backends (https://github.com/RSPSApp/tsps/pull/4705). Verified by server/tests/player-saves.test.cjs. Existing task statuses are otherwise unchanged."
+            "2026-11-24, main 74609edfe: Item metadata saved under the old camelCase keys now loads under the kebab-case ones in both the JSON and SQLite backends (https://github.com/RSPSApp/tsps/pull/4705). Verified by server/tests/player-saves.test.cjs. Existing task statuses are otherwise unchanged.",
+            "2026-12-22: items in an open window are saved with the player: a trade offer, the price checker's items, a running Legacy Duel's stake and a Rat Pits bet. Those the saved inventory has no room for come back after the login. Verified by server/tests/open-window-items-saved.test.cjs and server/tests/rat-pits-match-betting.test.cjs. Task statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -37043,7 +37046,10 @@
             "2026-12-20: Deadman sigil monster drops (Sigils/Drops.Sigils.js): Deadman worlds only (DeadmanMode:enabled), 1 in 100,000 / hitpoints weighted by 1/price, announced to the world, Sigils:dropRateMultiplier, minigames and events excluded, Wilderness bosses emit the drop events on Deadman only; flag-off test in sigils-flag-off.test.cjs. Values are ours (the Wiki gives no formula); no sigil shop.",
             "Permanent Deadman (world 345) only, behind DeadmanMode:enabled (default off): the closed minigames (Castle Wars, Clan Wars, Fight Pits, Last Man Standing, Nightmare Zone, Soul Wars, Trouble Brewing, Volcanic Mine) refuse a deadman-profile character at their entrances with the engine's recorded lines; nothing changes on ordinary worlds. Emir's Arena, PvM Arena, Rat Pits and the reward shops reached other ways are not closed. Wiki Deadman Mode#Disabled content and restrictions.",
             "Permanent Deadman (world 345) only, behind DeadmanMode:enabled (default off): the 7-second logout timer (interface 228) and a skulled character's teleport on the same timer, and no Grand Exchange convenience fee on a Deadman character's offers (Wiki Deadman Mode#Skull status, #Shops). Portal, minecart and the unskulled out-of-combat message are not built; the bolt pouch is not included. Nothing changes on ordinary worlds.",
-            "2026-12-15, pr/dmm-pvp-brackets: the Deadman preparation now follows the permanent PvP rules: combat brackets 3-75/76-85/86-126, 100,000 alchemy risk to attack, protection both ways, 5-minute skull anywhere (held in instances and after standing still), a 1-minute kill grace period, and guarded-town polygons with guards and Wizguards on skulled players. Wiki only; chest 500,000 risk, the 7-second logout/teleport timer, raid/Barbarian Assault areas, death rules, breaches and points remain unimplemented. Existing task statuses are unchanged."
+            "2026-12-15, pr/dmm-pvp-brackets: the Deadman preparation now follows the permanent PvP rules: combat brackets 3-75/76-85/86-126, 100,000 alchemy risk to attack, protection both ways, 5-minute skull anywhere (held in instances and after standing still), a 1-minute kill grace period, and guarded-town polygons with guards and Wizguards on skulled players. Wiki only; chest 500,000 risk, the 7-second logout/teleport timer, raid/Barbarian Assault areas, death rules, breaches and points remain unimplemented. Existing task statuses are unchanged.",
+            "Permanent Deadman (world 345) only, behind DeadmanMode:enabled (default off): the single-way PvP PJ window is 24 ticks. Not verified in the client.",
+            "Permanent Deadman (world 345) only, behind DeadmanMode:enabled (default off): revenant rolls give seeds (skulled) or a dragon med helm (unskulled) in place of ancient artefacts, and Wilderness green and black dragons and Vorkath drop double bones. Not verified in the client.",
+            "Permanent Deadman (world 345) only, behind DeadmanMode:enabled (default off): the ring of life and Defence cape effect and the escape crystal (outside ToB and ToA) do nothing, and a skulled character is refused the Fortis Colosseum, a private Hueycoatl fight and the Fossil Island rowboat dive. Not verified in the client."
           ],
           "taskDetails": [
             {

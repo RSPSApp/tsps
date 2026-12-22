@@ -36,6 +36,7 @@ const STYLES = "combat:style-by-category";
 const BARE_HANDS = 0;
 const GUIDE_PRICES = [387, 3];
 const ADD_ALL = [464, 10];
+const WAITING = "inventory:window-items";
 const PRAYERS = { MELEE: "PROTECT_FROM_MELEE", RANGED: "PROTECT_FROM_MISSILES", MAGIC: "PROTECT_FROM_MAGIC" };
 
 let core;
@@ -347,23 +348,54 @@ async function guidePrices(f) {
   assert.equal(f.inv.getValidItems().length, 0, "the window holds it all");
 }
 
-for (const [way, leave] of [["Quick-exit", (f) => Session.end(f.p)], ["a logout", (f) => f.p.onLogout()]]) {
-  test(`what Guide prices holds with a full inventory is on Pete's side after ${way}`, async (t) => {
-    const { Item, ItemIdentifiers: Ids, ItemOnGroundManager } = core;
-    const f = actor(t);
-    await startPrayer(t, f);
-    arrive(f);
-    f.inv.setItem(0, new Item(Ids.RUNE_2H_SWORD, 1));
-    await guidePrices(f);
-    for (let slot = 0; slot < 28; slot++) f.inv.setItem(slot, new Item(Ids.COAL, 1));
-    leave(f);
-    assert.equal(inChallenge(f), false);
-    assert.equal(f.inv.getAmount(Ids.COAL), 28);
-    const dropped = ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((ground) => ground.getItem().getId() === Ids.RUNE_2H_SWORD);
-    t.after(() => dropped.forEach((ground) => ItemOnGroundManager.deregister(ground)));
-    assert.deepEqual(dropped.map((ground) => [ground.getPosition().getX(), ground.getPosition().getY(), ground.getPrivateArea() == null]), [[...data.exit, true]]);
-  });
+/** A rune 2h sword in Guide prices, and the inventory filled up with coal meanwhile. */
+async function fullWithWindow(t) {
+  const { Item, ItemIdentifiers: Ids } = core;
+  const f = actor(t);
+  await startPrayer(t, f);
+  arrive(f);
+  f.inv.setItem(0, new Item(Ids.RUNE_2H_SWORD, 1));
+  await guidePrices(f);
+  for (let slot = 0; slot < 28; slot++) f.inv.setItem(slot, new Item(Ids.COAL, 1));
+  return f;
 }
+const swordsBeside = (p) => (p.getAttribute(WAITING) ?? []).map(({ id, amount }) => [id, amount]);
+
+test("what Guide prices holds with a full inventory lands on Pete's side after Quick-exit", async (t) => {
+  const { ItemIdentifiers: Ids, ItemOnGroundManager } = core;
+  const f = await fullWithWindow(t);
+  Session.end(f.p);
+  assert.equal(f.inv.getAmount(Ids.COAL), 28);
+  const dropped = ItemOnGroundManager.ownedBy(f.p.getUsername()).filter((ground) => ground.getItem().getId() === Ids.RUNE_2H_SWORD);
+  t.after(() => dropped.forEach((ground) => ItemOnGroundManager.deregister(ground)));
+  assert.deepEqual(dropped.map((ground) => [ground.getPosition().getX(), ground.getPosition().getY(), ground.getPrivateArea() == null]), [[...data.exit, true]]);
+  assert.deepEqual(swordsBeside(f.p), []);
+});
+
+test("what doesn't fit at a logout from the arena waits for the next login", async (t) => {
+  const { ItemIdentifiers: Ids, ItemOnGroundManager } = core;
+  const f = await fullWithWindow(t);
+  f.p.onLogout();
+  assert.equal(inChallenge(f), false);
+  assert.equal(ItemOnGroundManager.ownedBy(f.p.getUsername()).length, 0);
+  const { p } = reloaded(t, written(f.p).save);
+  assert.equal(p.getInventory().getAmount(Ids.COAL), 28);
+  assert.deepEqual(swordsBeside(p), [[Ids.RUNE_2H_SWORD, 1]]);
+});
+
+test("a save made with Guide prices open in the arena has what it holds, once", async (t) => {
+  const { Item, ItemIdentifiers: Ids } = core;
+  const f = actor(t);
+  await startPrayer(t, f);
+  arrive(f);
+  f.inv.setItem(0, new Item(Ids.RUNE_2H_SWORD, 1));
+  await guidePrices(f);
+  const { p } = reloaded(t, written(f.p).save);
+  assert.equal(p.getInventory().getAmount(Ids.RUNE_2H_SWORD), 1);
+  assert.deepEqual(swordsBeside(p), []);
+  Session.end(f.p);
+  assert.equal(f.inv.getAmount(Ids.RUNE_2H_SWORD), 1, "and the live window was not touched");
+});
 
 test("Guide prices open in the arena keeps nothing back, and none of it comes out twice", async (t) => {
   const { Item, ItemIdentifiers: Ids } = core;

@@ -17,6 +17,8 @@ const INVENTORY_SIZE = 28;
 const EQUIPMENT_SIZE = 14;
 const MAX_AMOUNT = 2147483647;
 const MAIN_TAB = 0;
+/** What an open window held and a full inventory had no room for (PlayerSave.WINDOW_ITEMS_ATTRIBUTE; OpenWindowItems). */
+const WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
 
 /** Closes what is open, so items a window holds (price checker, trade) are back in the inventory. */
 function closeWindows(player) {
@@ -223,6 +225,8 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
       [Dragonfire.ATTR_DRAGONFIRE_TIER]: own && { tier: own.tier, label: own.label },
       [DIVINE_STATE_ATTRIBUTE]: timers?.divine,
     };
+    // Kept beside the lent inventory, not the player's own.
+    delete attributes[WINDOW_ITEMS_ATTRIBUTE];
     for (const key of [Dragonfire.ATTR_DRAGONFIRE_TIER, DIVINE_STATE_ATTRIBUTE]) if (!attributes[key]) delete attributes[key];
     save.attributes = attributes;
   }
@@ -234,6 +238,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     // Emptied first: what an open window still holds is the game's, and goes with the rest of its items.
     clear(player);
     closeWindows(player);
+    player.setAttribute(WINDOW_ITEMS_ATTRIBUTE, null); // The same, as a logout kept them.
     const { Skill, MagicSpellbook, Flag, WeaponInterfaceManager, BonusManager, CombatSpecial } = source.core;
     fill(player.getInventory(), stash.inventory);
     fill(player.getEquipment(), stash.equipment);
@@ -266,4 +271,4 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
   return { save, restore, stashed, clear, snapshot };
 }
 
-module.exports = { createStash, closeWindows, itemsOf, COMBAT_SKILLS };
+module.exports = { createStash, closeWindows, itemsOf, COMBAT_SKILLS, WINDOW_ITEMS_ATTRIBUTE };

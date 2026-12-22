@@ -999,6 +999,16 @@ test("Nightmare Zone and Last Man Standing are shut in Raging Echoes and Demonic
   assert.equal(shut("closedother", "league", 5, "pest-control"), false);
 });
 
+test("no league has Sailing: boarding is refused for a league character, not for a main one", () => {
+  const board = (name, profile) => {
+    const request = { player: character(name, profile, 0, 6), dock: null, allow: true, reason: null };
+    for (const handler of custom["sailing:can-board"]) handler(request);
+    return request.allow;
+  };
+  assert.equal(board("nosailing", "league"), false);
+  assert.equal(board("sailor", "main"), true);
+});
+
 test("joining Demonic Pacts completes \"I was here first!\"; other leagues do not", () => {
   const asked = [];
   custom["combat-achievements:complete"] = [({ task, silent }) => asked.push(silent ? task : `${task} (announced)`)];

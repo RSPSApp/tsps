@@ -73,6 +73,14 @@ class IndexedDbPlayerPersistence extends JsonPlayerPersistence {
     );
   }
 
+  opened() {}
+
+  /** The browser syncs characters only, so there is no place for a recovery file: a refused save cancels the shutdown. */
+  async refusedAtShutdown() {
+    await this.flush();
+    return [];
+  }
+
   encryptPassword(plainPassword) {
     const salt = crypto.randomBytes(16).toString("hex");
     const hash = pbkdf2Sha256(

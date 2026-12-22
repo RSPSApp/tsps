@@ -258,6 +258,7 @@ Where the sources leave it open, here:
 - The burrow phase ends with the Doom's surfacing animation (12418, 150 cycles, so 5 ticks). The Wiki says only that a kill "just as it surfaces" still counts, for a few ticks.
 - Venom ticks don't break Perfect Doom, as they aren't the Doom's hits. A step in acid already has.
 - Recoil and Vengeance don't break the Duel, and neither does a blow that deals nothing.
+- The Voidwaker's special doesn't break the Duel: its damage is Magic, but the attack is melee.
 - Dinh's bulwark, a two-handed weapon, isn't a shield for Mine's Better.
 - No "You have failed" line is sent: no recording of the Doom shows one.
 

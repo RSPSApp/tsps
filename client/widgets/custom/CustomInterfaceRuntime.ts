@@ -40,6 +40,12 @@ export type CustomInterfaceDeclaration = {
     dockBesideSidePanel?: boolean;
     /** Retain public browser state while another custom interface is open. */
     preserveState?: boolean;
+    /**
+     * Components whose server text is their menu target, not drawn text: the name after their
+     * options ("Select <col=ff9040>Oak trees</col>"), as `cc_setopbase` sets it. For rows the
+     * server fills itself; empty text clears the target.
+     */
+    targetComponents?: number[];
     search?: {
         /** Text component the typed query is rendered into. */
         inputComponent: number;
@@ -171,6 +177,7 @@ export type CustomInterfaceDeclaration = {
         /**
          * The right-click menu names a row by its `name` ("Buy Shark") rather than by its
          * label text, for lists whose label shows something else (a shop slot showing its price).
+         * Rows of `clickable` lists are always named; this also names their `rowActions`.
          */
         nameTarget?: boolean;
         /**
@@ -588,6 +595,18 @@ export class CustomInterfaceRuntime {
 
     /** The server can drive the query too - prefill, clear, or correct it. */
     handleSetText(uid: number, text: string): boolean {
+        // A declared target names its row, whether the modal or an open overlay declares it.
+        const overlay = this.overlays.get(uid >>> 16)?.declaration;
+        if (this.declaration?.targetComponents?.some((component) => uid === this.uid(component))
+            || overlay?.targetComponents?.includes(uid & 0xffff)) {
+            const widget = this.deps.widgetManager.getWidgetByUid(uid);
+            if (widget) {
+                const name = sanitize(text);
+                widget.opBase = name ? `<col=ff9040>${name}</col>` : "";
+                markWidgetInteractionDirty(widget);
+            }
+            return true;
+        }
         const search = this.declaration?.search;
         const socket = search?.socket;
         if (socket && uid === this.uid(socket.sessionComponent)) {
@@ -1767,7 +1786,8 @@ export class CustomInterfaceRuntime {
             if (row && row.id === this.selectedRowId && list.select?.backgroundColor !== undefined) {
                 background.color = list.select.backgroundColor;
             }
-            if (list.nameTarget) text.opBase = row && !row.header ? `<col=ff9040>${sanitize(row.name)}</col>` : "";
+            // A row's ops name the row in menus and hover text.
+            if (list.nameTarget || list.clickable) text.opBase = row && !row.header ? `<col=ff9040>${sanitize(row.name)}</col>` : "";
             if (list.nameTarget) for (const { start } of list.rowActions ?? []) {
                 const action = this.widget(start + slot);
                 if (action) action.opBase = row ? `<col=ff9040>${sanitize(row.name)}</col>` : '';

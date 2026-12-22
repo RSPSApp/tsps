@@ -12,7 +12,7 @@ const { Location } = require("../dist/game/model/Location");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const Crabs = require("../plugins/npcs/DormantNpcs.plugin");
-const { start, track, wake, killed, onAttack, pick, watched, awake, picking, crabSquares, dormantIds } = Crabs._test;
+const { start, track, wake, killed, onAttack, hit, pick, watched, awake, picking, struck, crabSquares, dormantIds } = Crabs._test;
 
 const core = PluginManager.getCoreApi();
 const events = [];
@@ -38,6 +38,7 @@ beforeEach(() => {
   watched.clear();
   awake.clear();
   picking.clear();
+  struck.clear();
 });
 
 function createCrab(id, x, y) {
@@ -112,12 +113,13 @@ test("disguises don't wander: every crab and zygomite cap spawns with wanderRadi
   assert.deepEqual(roaming, []);
 });
 
-test("frost crabs: the Ruins spawn only the Ice blocks, 7 on the bottom floor and 16 on the middle (issue 6972)", () => {
+test("frost crabs: the Ruins spawn only the Ice blocks, 7 on the bottom floor and the 8 recorded on the middle (issue 6972, rsprox 226/01695)", () => {
   const spawns = readSpawns().filter((spawn) => spawn.id === 13790 || spawn.id === 13792);
   const count = (id, level) => spawns.filter((spawn) => spawn.id === id && spawn.level === level).length;
-  assert.deepEqual([count(13790, 0), count(13792, 0), count(13790, 1), count(13792, 1)], [5, 2, 9, 7]);
+  assert.deepEqual([count(13790, 0), count(13792, 0), count(13790, 1), count(13792, 1)], [5, 2, 5, 3]);
   assert.deepEqual(spawns.filter((spawn) => spawn.name !== "Ice block"), []);
-  assert.equal(new Set(spawns.map((spawn) => `${spawn.x},${spawn.y},${spawn.level}`)).size, 23);
+  assert.equal(new Set(spawns.map((spawn) => `${spawn.x},${spawn.y},${spawn.level}`)).size, 15);
+  assert.deepEqual(spawns.filter((spawn) => spawn.level === 1).map((spawn) => `${spawn.id}@${spawn.x},${spawn.y}`).sort(), ["13790@1707,9604", "13790@1708,9610", "13790@1709,9604", "13790@1718,9607", "13790@1722,9611", "13792@1708,9606", "13792@1719,9609", "13792@1718,9611"].sort());
 });
 
 test("zygomites: Zanaris spawns only the Fungi, five of each kind on the captured tiles (issue 6867)", () => {
@@ -161,6 +163,21 @@ test("a sand crab wakes for an adjacent player: its crab form and hitpoints, the
   runTicks(3);
   assert.deepEqual(crab.attacked, [player]);
   assert.equal(crab.blocked, false);
+});
+
+test("a frost crab rises with no animation and moves the next tick (rsprox 226/01695 tick 4400)", () => {
+  for (const [dormant, risenId] of [[13790, 13789], [13792, 13791]]) {
+    const crab = createCrab(dormant, 1708, 9606);
+    const player = createPlayer(1707, 9607, { npcs: [crab] });
+    track({ player });
+    runTicks();
+    assert.equal(crab.getId(), risenId);
+    assert.deepEqual(crab.log, [], "the transform tick carries no sequence");
+    assert.deepEqual(crab.attacked, []);
+    runTicks();
+    assert.deepEqual(crab.attacked, [player], "the first step comes the tick after, not three ticks");
+    assert.equal(crab.blocked, false);
+  }
 });
 
 test("every crab beside the player rises, not just the first", () => {
@@ -266,7 +283,7 @@ test("diary tasks: a sand crab kill, and the fifth rock crab", () => {
 test("wyrms and wyrmlings: each dormant id rises as its awake form, as the cache names them", () => {
   const name = (id) => CacheDefinitions.getNpc(id).name;
   const pairs = [...dormantIds].filter(([, { family }]) => family.trigger === "attacked").map(([dormant, { awakeId }]) => [dormant, awakeId]);
-  assert.deepEqual(pairs, [[8610, 8611], [13031, 13032], [16297, 16296]]);
+  assert.deepEqual(pairs, [[8610, 8611], [10398, 10399], [12584, 12585], [13031, 13032], [16297, 16296]]);
   for (const [dormant, awakeId] of pairs) assert.equal(name(dormant), name(awakeId));
   assert.ok(![...crabSquares].some((square) => square === "40,159,0"), "wyrms aren't watched by approach");
 });
@@ -277,19 +294,25 @@ test("a wyrm rises when attacked, doesn't fight back while rising, then attacks;
   const event = { attacker: player, target: wyrm, allow: null };
   onAttack(event);
   assert.equal(event.allow, null, "the player's attack goes ahead");
-  assert.equal(wyrm.getId(), 8611);
+  runTicks();
+  assert.equal(wyrm.getId(), 8610, "being allowed to attack it doesn't wake it: the attack does");
+  hit({ player, target: wyrm });
+  assert.equal(wyrm.getId(), 8610);
+  runTicks();
+  assert.equal(wyrm.getId(), 8611, "the tick after the swing");
   assert.deepEqual(wyrm.log, ["anim 8268"], "wyrm_transition_up");
   const back = { attacker: wyrm, target: player, allow: null };
   onAttack(back);
   assert.equal(back.allow, false, "no attacking while it rises");
-  runTicks(3);
-  assert.deepEqual(wyrm.attacked, [player], "risen after 3 ticks (90 client cycles)");
+  runTicks(2);
+  assert.deepEqual(wyrm.attacked, [player], "attacks 2 ticks after the rise (rsprox 1150)");
   const later = { attacker: wyrm, target: player, allow: null };
   onAttack(later);
   assert.equal(later.allow, null);
-  onAttack({ attacker: player, target: wyrm, allow: null });
+  hit({ player, target: wyrm });
+  runTicks();
   assert.equal(wyrm.log.length, 1, "an awake wyrm doesn't rise again");
-  runTicks(19);
+  runTicks(18);
   wyrm.log.length = 0;
   runTicks();
   assert.deepEqual(wyrm.log, ["anim 8269"], "wyrm_transition_down after 20 ticks out of combat");
@@ -301,7 +324,8 @@ test("a wyrm rises when attacked, doesn't fight back while rising, then attacks;
 
 test("a dormant crab is not woken by an attack, and a wyrm not by walking past it", () => {
   const crab = createCrab(5936, 1751, 3471);
-  onAttack({ attacker: createPlayer(1740, 3470), target: crab, allow: null });
+  hit({ player: createPlayer(1740, 3470), target: crab });
+  runTicks();
   assert.equal(crab.getId(), 5936);
   const wyrm = createCrab(16297, 2600, 2203);
   const player = createPlayer(2601, 2203, { npcs: [wyrm] });
@@ -413,4 +437,48 @@ test("zygomites: out of combat it walks home and is a cap again, healed, with no
   runTicks();
   assert.equal(cap.getId(), 536);
   assert.equal(cap.getHitpoints(), cap.getMaxHitpoints());
+});
+
+test("a superior Shadow Wyrm never attacks burrowed: it rises when its player attacks, then goes for them", () => {
+  for (const [dormant, risenId] of [[10398, 10399], [12584, 12585]]) {
+    const wyrm = createCrab(dormant, 1270, 10186);
+    const player = createPlayer(1271, 10186);
+    const own = { attacker: wyrm, target: player, allow: null };
+    onAttack(own);
+    assert.equal(own.allow, false, "no attack from the burrowed form");
+    runTicks(5);
+    assert.equal(wyrm.getId(), dormant, "nor does trying wake it");
+    assert.deepEqual(wyrm.log, []);
+
+    hit({ player, target: wyrm });
+    assert.equal(wyrm.getId(), dormant, "still burrowed on the tick of the swing");
+    runTicks(1);
+    assert.equal(wyrm.getId(), risenId, "risen the tick after");
+    assert.deepEqual(wyrm.log, ["anim 8761"], "superior_wyrm_transition_up");
+    runTicks(1);
+    const rising = { attacker: wyrm, target: player, allow: null };
+    onAttack(rising);
+    assert.equal(rising.allow, false);
+    runTicks(1);
+    assert.deepEqual(wyrm.attacked, [player], "risen after 2 ticks");
+    const later = { attacker: wyrm, target: player, allow: null };
+    onAttack(later);
+    assert.equal(later.allow, null);
+    assert.equal(wyrm.log.length, 1, "it rises once");
+    awake.clear();
+  }
+});
+
+test("a burrowed wyrm damaged by something that queued no hit rises to answer it", () => {
+  const wyrm = createCrab(8610, 1270, 10186);
+  const player = createPlayer(1271, 10186);
+  const combat = wyrm.getCombat();
+  wyrm.getCombat = () => ({ ...combat, getAttacker: () => player });
+  const answer = { attacker: wyrm, target: player, allow: null };
+  onAttack(answer);
+  assert.equal(answer.allow, false, "not from the burrowed form");
+  runTicks(1);
+  assert.equal(wyrm.getId(), 8611);
+  runTicks(2);
+  assert.deepEqual(wyrm.attacked, [player]);
 });

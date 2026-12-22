@@ -6,20 +6,24 @@
  * override the choice (onNpcDialogueVariant) and answer the wiki prose conditions
  * (onNpcDialogueCondition). Choice/condition steps emit custom events
  * ("npc-dialogue:choice" / "npc-dialogue:condition") so quests can run their own
- * game logic (set stage, hand in items) without re-authoring the words, and each
+ * game logic (set stage, hand in items) without re-authoring the words (a choice handler may set `steps` to play for
+ * an option the transcript leaves empty), and each
  * speech line emits "npc-dialogue:line" with a mutable `skip` so a quest can drop
  * lines that no longer apply (e.g. handing over an item the player does not have), a
  * mutable `text` to fill in blanks, optional bound scene `actors` for overhead lines, and
  * an `after` callback run once the player continues
  * past it. A message step's "npc-dialogue:action" (`kind: "message"`) can set
  * `box: { items }` (one or two item ids) to show it as an item box, as OSRS shows
- * hand-outs, instead of a chat message, and `after` to run once the player continues past
- * that box. A statement box or one-item box can also hold its continue for `box.holdTicks` while a
+ * hand-outs, instead of a chat message, `steps` to replace the box with transcript
+ * lines (a refusal the Wiki writes as speech), and `after` to run once the player continues past
+ * that box. Any other action step's handler can likewise set `steps` to play in its place (a box
+ * the Wiki marks as missing). A statement box or one-item box can also hold its continue for `box.holdTicks` while a
  * scene plays, then continue normally or, with `box.advance`, move on by itself; `box.delayTicks` closes
  * the chatbox and opens the box that many ticks later instead, and `box.pauseTicks` closes it once the
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
- * scene between two lines). "npc-dialogue:start" plays a named variant on demand
+ * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
+ * before the next step. "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.
@@ -155,6 +159,21 @@ const reportedDialogueGaps = new Set();
 const PLAYER_NAME_PLACEHOLDER = /\[(?:player name|playername|player|player vampyre name)(\.?)\]|<player name>/gi;
 const PLAYER_NAME_ALTERNATIVE = /^(?:player name|playername|player vampyre name)$/i;
 const GENDERED_ALTERNATIVE = /\[([^\[\]]*\/[^\[\]]*)\]/g;
+/**
+ * The Wiki's desktop/mobile wording, "[click/tap]" or "[Click]/[Tap]": live shows the desktop
+ * words on desktop ("By clicking on them", RSProx 105388) and the tap words on the mobile client.
+ */
+const PLATFORM_ALTERNATIVE = /\[([^\[\]\/]+)\]\/\[([^\[\]\/]+)\]|\[([^\[\]\/]+)\/([^\[\]\/]+)\]/g;
+const DESKTOP_WORDS = /\bclick/i;
+const MOBILE_WORDS = /\btap/i;
+
+/** One "[desktop/mobile]" group's words for this player's client, or null when it is no such group. */
+function platformForm(first, second, mobile) {
+  const desktop = DESKTOP_WORDS.test(first) && MOBILE_WORDS.test(second) ? first
+    : DESKTOP_WORDS.test(second) && MOBILE_WORDS.test(first) ? second : null;
+  if (desktop === null) return null;
+  return mobile ? (desktop === first ? second : first) : desktop;
+}
 
 /** The address words the wiki templates use for each gender. */
 const MALE_ADDRESS_WORDS = new Set([
@@ -168,7 +187,8 @@ const FEMALE_ADDRESS_WORDS = new Set([
 
 /** The gender an alternative addresses, or null when it addresses neither or both. */
 function genderedForm(text) {
-  const words = String(text).toLowerCase().match(/[a-z']+/g) ?? [];
+  // "He's", "Sir's": the word without its ending.
+  const words = (String(text).toLowerCase().match(/[a-z']+/g) ?? []).map((word) => word.replace(/'s$/, ""));
   const male = words.some((word) => MALE_ADDRESS_WORDS.has(word));
   const female = words.some((word) => FEMALE_ADDRESS_WORDS.has(word));
   return male === female ? null : male ? "male" : "female";
@@ -190,12 +210,21 @@ function formatPlayerText(text, player) {
   // "[player.]" keeps the sentence's closing period.
   if (name) out = out.replace(PLAYER_NAME_PLACEHOLDER, (_, period) => `${name}${period ?? ""}`);
   if (!out.includes("/")) return out;
+  const mobile = player?.getAttribute?.(PluginManager.getCoreApi().MOBILE_CLIENT_ATTRIBUTE) === true;
+  out = out.replace(PLATFORM_ALTERNATIVE, (whole, a, b, c, d) =>
+    platformForm((a ?? c).trim(), (b ?? d).trim(), mobile) ?? whole);
   const appearance = player?.getAppearance?.();
   const pronouns = appearance?.getPronouns?.() ?? (appearance?.isMale?.() === false ? 1 : 0);
   return out.replace(GENDERED_ALTERNATIVE, (whole, body) => {
     const parts = body.split("/").map((part) => part.trim());
     return parts.length < 2 ? whole : pickAlternative(parts, name, pronouns) ?? whole;
   });
+}
+
+/** The first of `pages` that `accept`s and has `wanted`: by the index's variant list, then by the dump's own variants. */
+function findVariantPage(data, pages, wanted, accept) {
+  return pages.find((entry) => accept(entry) && entry.variants.includes(wanted))
+    ?? pages.find((entry) => accept(entry) && Object.hasOwn(data[entry.page]?.variants ?? {}, wanted));
 }
 
 /**
@@ -243,6 +272,17 @@ function listedSpeakerId(step, definition, speakerIdByName) {
   if (ids.includes(clicked)) return clicked;
   const named = speakerIdByName?.get(step.speaker);
   return ids.includes(named) ? named : ids[0];
+}
+
+/**
+ * The dialogue index entry for a talked-to actor: its own id, the spawned
+ * definition's id, a retired predecessor, the spawned parent, or an indexed
+ * child of that parent (a multi-NPC form the dump never lists as a separate NPC).
+ */
+function indexEntryFor(index, { npcId, definitionId, predecessorId, parentId, transformIds = [] } = {}) {
+  return [npcId, definitionId, predecessorId, parentId, ...transformIds]
+    .map((id) => (id === undefined ? undefined : index[String(id)]))
+    .find(Array.isArray) ?? [];
 }
 
 /** Transcript page name -> an NPC id that speaks it, so cutscene/paired speakers
@@ -322,6 +362,35 @@ function realBody(steps) {
 /** Normalize option text so punctuation/prefix drift still matches ("Well," == "Well"). */
 function normText(value) {
   return String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+}
+
+/**
+ * The player's reply to something the NPC asked: yes or no, a price taken or turned down, thanks, "I see", "One more
+ * thing...". Nothing with a question in it is one: Aris's "Okay, where is he? I'll kill him for you!" is a topic of
+ * Aris's list (Transcript:Demon Slayer). "That's a bit expensive!" is left out: Oziach asks the same question again
+ * after it (Transcript:Oziach). "I see" counts on its own or before punctuation: "I see you're the new Slayer Master
+ * here." raises a topic.
+ */
+const REPLY_OPTION = new RegExp(`^(?:${[
+  "(?:yes|yeah|yep|no|nope|sure|ok|okay|alright|all right)", "hmm,? no", "not (?:right )?now", "i'?ll take",
+  "that'?s (?:a good deal|too much)", "sorry,? that'?s too", "here you go", "no way", "thanks?", "thank you",
+  "one more thing", "i see(?=[.!,]|$)", "cancel", "none", "i'?ve another question",
+].map((words) => `${words}\\b`).join("|")})`, "i");
+function isReplyOption(text) {
+  const value = String(text ?? "").trim();
+  return !value.includes("?") && REPLY_OPTION.test(value);
+}
+
+/** An option that raises a topic or asks something ("Tell me about...", "What...", "...?"). */
+const TOPIC_OPTION = /^(?:tell me|can you tell|could you tell|explain|what|why|how|where|who|when|which)\b/i;
+
+/**
+ * A menu that is the NPC's own question: some option replies to it and none raises a topic. Charles's how-much menu
+ * (a glass, a keg, none) and a quest's Yes/No start prompt are; a menu with a question or topic in it is not.
+ */
+function isOfferMenu(step) {
+  const texts = (step?.options ?? []).map((option) => String(option?.text ?? "").trim());
+  return texts.some(isReplyOption) && !texts.some((text) => text.endsWith("?") || TOPIC_OPTION.test(text));
 }
 
 /** Significant words of an option, for similarity matching. */
@@ -478,7 +547,13 @@ function nestOrphanConditions(steps) {
     if (step.type === "condition" && !(step.steps && step.steps.length)) {
       const branch = [];
       let j = i + 1;
-      while (j < steps.length && steps[j].type !== "condition") branch.push(steps[j++]);
+      while (j < steps.length && steps[j].type !== "condition") {
+        const sibling = steps[j++];
+        branch.push(sibling);
+        // A return to the menu ends a guarded answer. Following siblings
+        // are the ordinary answer when the guard is false (e.g. Pierre).
+        if (sibling.type === "jump" && sibling.reference === "previous") break;
+      }
       if (branch.length) {
         flat.push({ ...step, steps: branch });
         i = j - 1;
@@ -573,7 +648,8 @@ function flatten(steps, opts = {}) {
       }
       // { menu }: "shows other/previous/initial options" - replay a menu already seen.
       if (target && typeof target === "object" && target.menu) {
-        out.push({ type: "gomenu", menu: target.menu, ...(target.via ? { via: target.via } : {}) });
+        out.push({ type: "gomenu", menu: target.menu, ...(target.via ? { via: target.via } : {}),
+          ...(typeof target.chosen === "string" ? { chosen: target.chosen } : {}) });
         continue;
       }
       // Expanded when the conversation reaches it (startDialogue's run), so its conditions see
@@ -719,6 +795,9 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   // Menus seen so far, for the wiki "shows other/previous/initial options" jumps.
   context.currentMenu = undefined;
   context.menuHistory = [];
+  // The option picked last and the menu it was in ({ menu, option }): a menu drawn while its branch plays is asked
+  // from there, and that is where its replies' "shows other options" go back to.
+  context.branch = undefined;
 
   // Ordered option records power the wiki "jump above" shortcut (repeated menus).
   const records = [];
@@ -744,11 +823,18 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
 
   // "shows other/previous/initial options" ({{tact|other}} etc.) replays a menu
   // that has already been shown. "previous2/3" walk further back, "initial" is
-  // the first menu of the conversation.
+  // the first menu of the conversation. "other" is the menu again, whole: the Wiki's "Shows other options" doesn't say
+  // whether the option just picked is in it, and live does both (whole: Dusty Aliv, RSProx 3009 t1777; Irene, 711
+  // t9951; without it: Jex, 331 t2806). "same" and "without" are no Wiki values: osrsreboxed-db's capture sources and
+  // corrections write them where a capture shows which. "same" is the menu again with the option just picked (Client of
+  // Kourend's store owners, Enlightened Journey's item menu after a refusal, One Small Favour, Garden of Tranquillity's
+  // Charm refusals); "without" is the menu without it (otherOptionsOf).
   const resolveMenuJump = (reference) => {
     const current = context.currentMenu;
     const history = context.menuHistory;
-    if (/^other/i.test(reference)) return current ? { menu: current, via: "other" } : "end";
+    if (/^same$/i.test(reference)) return current ? { menu: current, via: "same" } : "end";
+    if (/^without$/i.test(reference)) return current ? replyGoesUp(current) ?? otherOptionsOf(current) : "end";
+    if (/^other/i.test(reference)) return current ? replyGoesUp(current) ?? { menu: current, via: "other" } : "end";
     if (/^initial/i.test(reference)) return history[0] || context.pageInitialMenu
       ? { menu: history[0] ?? context.pageInitialMenu } : "end";
     const match = /^previous(\d*)/i.exec(reference);
@@ -784,6 +870,53 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       entry?.steps?.[0]?.type === "choice" && menuTexts(entry.steps[0]) === texts));
   };
 
+  // True when an option's own branch draws a menu with these options: through condition branches, inline jump
+  // bodies, random alternatives and called branches, not through other menus' options. Matched on option texts too.
+  const branchDraws = (steps, texts, seen = new Set()) => (steps ?? []).some((entry) => {
+    if (!entry || typeof entry !== "object") return false;
+    if (entry.type === "choice") return menuTexts(entry) === texts;
+    if (entry.type === "call" && typeof entry.branch === "string" && !seen.has(entry.branch)) {
+      seen.add(entry.branch);
+      return branchDraws(branches?.[entry.branch], texts, seen);
+    }
+    if (entry.type === "random" && (entry.options ?? []).some((alternative) => branchDraws(alternative.steps, texts, seen))) {
+      return true;
+    }
+    return Array.isArray(entry.steps) && branchDraws(entry.steps, texts, seen);
+  });
+  // Where a menu about to be drawn is asked from ({ menu, option }): the option picked last, or one it was picked
+  // under, whose branch draws it. A menu after the end of every such branch has none.
+  const askedFrom = (menuStep) => {
+    const texts = menuTexts(menuStep);
+    if (!texts) return undefined;
+    for (let at = context.branch; at; at = at.menu.parent) if (branchDraws(at.option.steps, texts)) return at;
+    return undefined;
+  };
+  // "Shows other options" after the player replies to a question the NPC asked under another menu's option is that menu
+  // again, not the question, and without the option that led down: live draws it so after the Makeover Mage's amulet,
+  // the High Priest's circlet and the Sophanem guard's tinderbox and torch (RSProx 1608 and 331), and the video of
+  // Lucrezia's ale yeast shows the tutor menu back (#7940). The way up passes over menus that were questions themselves
+  // (Charles's how-much menu after the buy-it-now Yes/No goes back to the drinks list); with nothing left above
+  // (Cyreg Paddlehorn's "Okay, thanks." under Cyreg's first menu, In Search of the Myreque) the reply's own menu comes
+  // back whole. An option that is no reply comes back as its jump says ("other" whole, "without" otherOptionsOf's).
+  // `chosen` is the option that led down, as an "other options" notice has it.
+  const replyGoesUp = (menu) => {
+    const picked = context.branch?.menu === menu ? context.branch.option : undefined;
+    if (!picked || !isReplyOption(picked.text)) return undefined;
+    let above = menu.parent;
+    while (above && isOfferMenu(above.menu.step)) above = above.menu.parent;
+    return above ? { menu: above.menu, via: "other", chosen: above.option.text } : { menu, via: "other" };
+  };
+  // A "without" jump back on the menu the option was picked from is that menu without the option: where a capture shows
+  // it, live leaves out the topic just heard and offers the rest, a topic heard before included (RSProx 331: Jex
+  // t2806-t3520, the Sphinx t4511-t5069; 3173: the Cooking tutor t799-t1386; 3265: Undor, Esther; 727: Ish the
+  // Navigator, Captain Kalt, Ignisia). A menu the option was not picked from (a jump outside a branch) comes back whole,
+  // and so does one that would be left with fewer than two options (presentMenu).
+  const otherOptionsOf = (menu) => {
+    const picked = context.branch?.menu === menu ? context.branch.option?.text : undefined;
+    return { menu, via: "other", ...(typeof picked === "string" && picked.trim() ? { chosen: picked } : {}) };
+  };
+
   // "jump above" targets the same option's earlier occurrence, else the option
   // defined just before this one. Wiki jump ids lost their targets in the dump.
   const resolveJump = (step, previous, nextStep) => {
@@ -793,7 +926,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     const opensCondition = previous?.type === "condition_chosen";
     const viaCondition = opensCondition && previous.before;
     if (viaCondition) previous = previous.before;
-    if (/^(other|previous\d*|initial)/i.test(reference)) return resolveMenuJump(reference);
+    if (/^(other|same$|without$|previous\d*|initial)/i.test(reference)) return resolveMenuJump(reference);
     // The player asks one of the page's questions again (Percy's "Is there anything else I can
     // unlock here?" after a purchase): carry on as that question does, without saying it twice.
     if (/^(above|below)/i.test(reference) && typeof previous?.player === "string") {
@@ -959,22 +1092,32 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     wrapBranch: (chosen, branch) => [{ type: "condition_chosen", id: chosen.id, text: chosen.text }, ...branch] });
 
   /**
-   * `via` is how a menu jump reached it ("other" for "shows other options"). A plugin's
-   * npc-dialogue:menu handler can ask the question itself (`handled`), warn first (`warning`),
+   * `via` is how a menu jump reached it ("other" for "shows other options", whole, and for a "without" jump or a reply's
+   * way up, which come back here with the option that led down from this menu as `chosen`: the topic just heard, or the
+   * option a reply's way up came from). That option is the notice's `leaveOut`: `options` still has it, so a handler
+   * can tell its menu by it, and the engine leaves it out after the handlers, unless that would leave fewer than two
+   * options to pick. A handler whose NPC offers it again sets `leaveOut` to null. "same" brings the menu back whole,
+   * with no `leaveOut`. A
+   * plugin's npc-dialogue:menu handler can ask the question itself (`handled`), warn first (`warning`),
    * replace `options` with option nodes from this or an earlier menu (`history`), given the option
    * just chosen (`chosen`): an NPC whose "other options" are not simply this menu again, or name one
    * of the options as `select` to play it without drawing the menu. With `direct`, a menu that has one
-   * option left after its conditions takes it without asking.
+   * option left after its conditions takes it without asking. `pageSize` and `moreLabel` shape a menu of more
+   * than five options: the options on its first page and the words of its "More..." entry.
    */
-  function presentMenu(menu, offset = 0, tail = [], via = null) {
+  /**
+   * `draw(pairs)` (optional): draws the offered options (label, pick, label, pick, ...) in place of the chatbox menu,
+   * as an item box does with its own buttons.
+   */
+  function presentMenu(menu, offset = 0, tail = [], via = null, leaveOut = null, draw = null) {
     // A menu breaks the line-then-call link the called-branch jump rule relies on.
     context.lastSpoken = undefined;
     if (cancelled) return;
     const { step, rest, record } = menu;
     context.currentMenu = menu;
     const notice = {
-      player, npcId, definition, prompt: step.prompt || "Select an option", warning: null,
-      options: step.options || [], history: context.menuHistory, via, chosen: context.lastChoice ?? null,
+      player, npcId, definition, prompt: step.prompt || "Select an option", warning: null, options: step.options || [],
+      leaveOut, history: context.menuHistory, via, chosen: context.lastChoice ?? null,
     };
     api.emitCustomEvent("npc-dialogue:menu", notice);
     // A plugin asked the question itself.
@@ -984,20 +1127,32 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       warned.add(step);
       startChain(new DialogueChainBuilder()
         .add(new api.core.StatementDialogue(0, String(notice.warning)))
-        .add(new ActionDialogue(1, { execute: () => presentMenu(menu, offset, tail, via) })));
+        .add(new ActionDialogue(1, { execute: () => presentMenu(menu, offset, tail, via, leaveOut) })));
       return;
     }
     if (!context.menuHistory.includes(menu)) context.menuHistory.push(menu);
     // An option the wiki guards ("If the player is wearing the Ring of Charos(a):") is hidden
     // only once a plugin answers its condition false; unanswered ones still show.
-    const offered = Array.isArray(notice.options) ? notice.options : (step.options || []);
+    const listed = Array.isArray(notice.options) ? notice.options : (step.options || []);
+    const applying = listed.filter((option) =>
+      !option.condition || resolveCondition({ text: option.condition, id: option.condition_id ?? option.id }) !== false);
+    // The option that led down is left out once the handlers have seen the menu whole (`leaveOut`, kept or cleared),
+    // where two options or more are left to pick. A menu that would be left with one or none (the others hidden by
+    // their conditions, or taken out by a handler) comes back whole, as a topic's did before. No recording shows a menu
+    // of one. The one recorded two-question list plays the other question at once (the Fairy Godfather's, 455-457,
+    // which his plugin does); as a rule here that would alternate between two topics whose answers both end in "other
+    // options" (Prospector Percy's), with no way out.
+    const leftOut = typeof notice.leaveOut === "string" ? notice.leaveOut : null;
+    const others = leftOut === null ? applying : applying.filter((option) => option?.text !== leftOut);
+    const options = others.length >= 2 ? others : applying;
     // An option borrowed from an earlier menu continues as it did there, with that menu's own steps.
     const ownMenu = (option) => (step.options || []).includes(option) ? menu
       : context.menuHistory.find((shown) => (shown.step?.options || []).includes(option)) ?? menu;
-    const options = offered.filter((option) =>
-      !option.condition || resolveCondition({ text: option.condition, id: option.condition_id ?? option.id }) !== false);
     const more = options.length - offset > 5;
-    const visible = options.slice(offset, offset + (more ? 4 : 5));
+    // `pageSize`/`moreLabel` (set by an npc-dialogue:menu handler): how many options a paged menu shows before its
+    // "More..." entry, and that entry's words (Lord Iorwerth's three and "More options..." in Regicide).
+    const pageSize = more && Number.isInteger(notice.pageSize) && notice.pageSize > 0 && notice.pageSize < 5 ? notice.pageSize : 4;
+    const visible = options.slice(offset, offset + (more ? pageSize : 5));
     // Record every option when the prompt is shown (not on selection) so that a
     // nested option's "jump above" can find its unselected sibling by text.
     visible.forEach(recordOption);
@@ -1014,7 +1169,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // The guard was answered when the menu was drawn; worn gear can come off while it stays open (a ring of
         // charos(a) for a [Charm] option), so ask again and draw the menu afresh if it no longer holds.
         if (option.condition && resolveCondition({ text: option.condition, id: option.condition_id ?? option.id }) === false) {
-          presentMenu(menu, offset, tail);
+          presentMenu(menu, offset, tail, via, leaveOut);
           return;
         }
         // Quest-gated choices carry a slug like "quest:cook-s-assistant:start";
@@ -1038,7 +1193,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         }
         context.currentMenu = own;
         context.lastChoice = option.text;
-        run([...(option.steps || []), ...(own === menu ? rest : own.rest || []), ...tail], recordOption(option));
+        context.branch = { menu: own, option };
+        // `choice.steps`: a handler fills an option the Wiki leaves without lines because another of the page's
+        // variants already has them (the Monkey minder's quest-time menu repeats his two usual questions).
+        const optionSteps = Array.isArray(choice.steps) ? choice.steps : option.steps || [];
+        run([...optionSteps, ...(own === menu ? rest : own.rest || []), ...tail], recordOption(option));
       }];
     });
     // `notice.select`: one of the offered options plays at once, as if chosen, and no menu is drawn (live skips a menu
@@ -1048,13 +1207,14 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     // `direct` (set by an npc-dialogue:menu handler): a menu left with one option goes straight into it, as live
     // does where the Wiki notes so (Murder Mystery's evidence menu with one piece of evidence).
     if (notice.direct === true && visible.length === 1 && !more) return pairs[1]();
-    if (more) pairs.push("More...", () => presentMenu(menu, offset + 4, tail, via));
+    if (more) pairs.push(typeof notice.moreLabel === "string" && notice.moreLabel ? notice.moreLabel : "More...", () => presentMenu(menu, offset + pageSize, tail, via, leaveOut));
     if (visible.length === 1) pairs.push("Goodbye.", close);
     // A parsed menu with no options is a wiki-export gap; continue the branch
     // instead of silently closing the chat.
     if (!pairs.length) return run(rest, record);
     playedAny = true;
     manager.reset();
+    if (draw) return draw(pairs);
     if (!presentOwned(() => api.sendMultiChatboxPrompt(player, formatPlayerText(notice.prompt, player), ...pairs))) {
       unavailable();
     }
@@ -1170,7 +1330,13 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         if (next && next.type === "choice") {
           continue;
         }
-        chain.add(new ActionDialogue(index++, { execute: () => presentMenu(step.menu, 0, [], step.via ?? null) }));
+        chain.add(new ActionDialogue(index++, { execute: () => {
+          // A "without" jump or a reply's way up names the option that led down (otherOptionsOf, replyGoesUp) and leaves
+          // it out.
+          const ledDown = typeof step.chosen === "string" ? step.chosen : null;
+          if (ledDown !== null) context.lastChoice = ledDown;
+          presentMenu(step.menu, 0, [], step.via ?? null, ledDown);
+        } }));
         startChain(chain);
         return;
       }
@@ -1233,8 +1399,11 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             } else {
               actors.forEach(actor => actor.forceChat(formatted));
             }
-            // shortcut: generic 2-tick cadence, not a captured OSRS overhead timing.
-            api.core.TaskManager.submit(new api.core.CountdownTask(player, OVERHEAD_CONTINUATION_TICKS, () => {
+            // shortcut: generic 2-tick cadence, not a captured OSRS overhead timing, unless a line
+            // handler sets `overheadTicks` from a capture.
+            const overheadTicks = Number.isInteger(request.overheadTicks) && request.overheadTicks > 0
+              ? request.overheadTicks : OVERHEAD_CONTINUATION_TICKS;
+            api.core.TaskManager.submit(new api.core.CountdownTask(player, overheadTicks, () => {
               const current = manager.getCurrent?.();
               // A replacement dialogue owns the chat now; never close or continue it.
               if (current !== overheadAction) return;
@@ -1370,12 +1539,29 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             return;
           }
           if (message.end) return close();
+          // A handler can replace a message-only step with transcript speech (the
+          // Wiki's refusal lines), then continue the step's own tail.
+          if (Array.isArray(message.steps) && message.steps.length) {
+            return run([...message.steps, ...rest], currentRecord);
+          }
           playedAny = true;
           const [first, second] = Array.isArray(message.box?.items) ? message.box.items : [];
           if (first !== undefined || message.box?.statement === true) {
             // A box keeps the Wiki's colour (`styled`) unless a handler rewrote its words.
             const words = message.text === step.text && typeof step.styled === "string" ? step.styled : message.text;
             const text = formatPlayerText(String(words ?? ""), player);
+            // `box.buttons`: a one-item box whose next step is a menu with no prompt of its own answers it with the box's
+            // own buttons, as live's crates ask "Do you wish to take one?" with "No|Yes" in the box (objbox_setbuttons).
+            const answers = rest[0];
+            if (message.box?.buttons === true && first !== undefined && second === undefined && message.box.statement !== true
+              && answers?.type === "choice" && !answers.prompt && answers.options?.length) {
+              return presentMenu({ step: answers, rest: rest.slice(1), record: currentRecord, parent: askedFrom(answers) }, 0, [], null, null,
+                (pairs) => {
+                  const labels = pairs.filter((_, i) => i % 2 === 0);
+                  const picks = pairs.filter((_, i) => i % 2 === 1);
+                  startChain(new DialogueChainBuilder().add(new ItemStatementDialogue(0, first, text, labels, (slot) => picks[slot]())));
+                });
+            }
             const box = new DialogueChainBuilder();
             // `box.holdTicks` (statement and one-item boxes): the box first shows that many ticks
             // without "Click here to continue" while a scene plays out, as live sends it; then it
@@ -1417,6 +1603,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
               const open = packets.getChatboxGroupId?.() ?? -1;
               if (open >= 0) packets.closeInterface(open);
               startChain(idle);
+              // Let the caller recognise this exact pause until the conversation moves on.
+              message.box.onPause?.(waiting);
               api.core.TaskManager.submit(new api.core.CountdownTask(player, pause, () => {
                 if (cancelled || manager.getCurrent?.() !== waiting) return;
                 run(rest, currentRecord);
@@ -1454,6 +1642,9 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // Quest actions may start a different conversation (for example, after
         // a cutscene action). Do not let this transcript's remaining tail replace it.
         if (current && manager.getCurrent() !== current) return;
+        // A handler can fill an action-only step with steps of its own (a box the Wiki marks
+        // as missing), then the branch carries on.
+        if (Array.isArray(action.steps) && action.steps.length) return run([...action.steps, ...rest], currentRecord);
         // A handler can hold the conversation with `wait(resume)`: the chatbox closes, an idle
         // entry holds the chain, and the transcript carries on when the handler calls resume()
         // (a document it opened is closed, say). Another conversation meanwhile owns the chat.
@@ -1487,7 +1678,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
             ? [{ ...body[0], previousLine: context.lastSpoken }, ...body.slice(1)] : body;
           return run([...lead, ...rest], currentRecord);
         }
-        if (step.type === "choice") return presentMenu({ step, rest, record: currentRecord });
+        if (step.type === "choice") return presentMenu({ step, rest, record: currentRecord, parent: askedFrom(step) });
         if (step.type === "counted_draw") {
           // The next draw of a counted random (see countedRandom): chosen when the previous answer's steps have run.
           return countedRandom.draw(step, currentRecord);
@@ -1561,6 +1752,18 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   return cancel;
 }
 
+/** The cache uses both spellings, including Talk-To on the Tunnel of Chaos's three mages. */
+function talkToNpc(api, resolveTranscript, event) {
+  const name = event.definition.getName();
+  if (SPECIAL_NPC_DIALOGUES.has(name)) return false;
+  const resolved = resolveTranscript(event);
+  if (!resolved?.steps?.length) reportDialogueGap(event, resolved);
+  startDialogue(api, event, resolved?.steps?.length ? resolved.steps : [
+    { npc: PLACEHOLDER_LINE },
+  ], resolved?.branches, resolved?.context);
+  return true;
+}
+
 module.exports = {
   name: "NpcDialogues",
   description: "Plays Talk-to dialogue transcripts for NPCs from the generated dialogue data, with hooks so quests can alter lines, choices and conditions.",
@@ -1576,6 +1779,9 @@ module.exports = {
   collectPageLines,
   collectPageOptions,
   collectMenuBefore,
+  isReplyOption,
+  isOfferMenu,
+  indexEntryFor,
   speakerIdIndex,
   listedSpeakerId,
   register(api) {
@@ -1637,8 +1843,27 @@ module.exports = {
       const npcId = event.npcId;
       // A transform the index doesn't know (Dr Harlow 16277) falls back to the spawned parent (3480),
       // and a successor of a retired NPC (Captain Harlan 16821) to the NPC it replaced (3216).
-      const entries = [npcId, event.npc?.getId?.(), PREDECESSOR.get(npcId)]
-        .map((id) => index[String(id)]).find(Array.isArray) ?? [];
+      // An unindexed child of a multi-NPC (Gnormadium's glider destinations 10445-10451 under
+      // parent 1359) falls back to an indexed child of that same clicked parent, never to an
+      // unrelated NPC that merely shares its cache name.
+      const parentId = event.npc?.getRealId?.() ?? npcId;
+      // A dialogue-only test may register this plugin before the cache is loaded; play always has it.
+      const transforms = api.core.CachePipeline?.isInitialized?.() === false
+        ? undefined
+        : api.core.CacheDefinitions.getNpc(parentId)?.transforms;
+      // Multi-NPC children often swap between different characters or states (Ice block 706 and
+      // Troll father 708). Only a sibling with the clicked child's own cache name is a form of
+      // the same NPC; anything else keeps its own page.
+      const clickedName = event.definition?.getName?.();
+      const cacheReady = api.core.CachePipeline?.isInitialized?.() !== false;
+      const sameName = (id) => cacheReady && api.core.NpcDefinition?.forId?.(Number(id))?.getName?.() === clickedName;
+      const entries = indexEntryFor(index, {
+        npcId,
+        definitionId: event.npc?.getId?.(),
+        predecessorId: PREDECESSOR.get(npcId),
+        parentId: sameName(parentId) ? parentId : undefined,
+        transformIds: (Array.isArray(transforms) ? transforms : []).filter((id) => id >= 0 && sameName(id)),
+      });
       const pages = entries
         .map((entry) => ({ page: String(entry.page ?? "").replace(/^Transcript:/, ""), variants: Array.isArray(entry.variants) ? entry.variants : [] }))
         .filter((entry) => Object.hasOwn(data, entry.page));
@@ -1691,8 +1916,11 @@ module.exports = {
           const page = wantedPage
             ? pages.find((entry) => entry.page === wantedPage)
             // The id index sometimes slugifies a variant differently from the dump
-            // (drops words), so fall back to whichever page actually has it.
-            : pages.find((entry) => entry.variants.includes(wanted)) ?? pages.find((entry) => Object.hasOwn(data[entry.page]?.variants ?? {}, wanted));
+            // (drops words), so fall back to whichever page actually has it. A bare variant name
+            // looks at the NPC's ordinary pages before its seasonal-event ones: the index lists the
+            // Cook's 2019 Birthday event "starting-off" ahead of Cook's Assistant's.
+            : findVariantPage(data, pages, wanted, (entry) => data[entry.page]?.activation !== "explicit")
+              ?? findVariantPage(data, pages, wanted, () => true);
           if (page) {
             const record = data[page.page];
             // Flat pages hold `steps` directly (no variants); use their default.
@@ -1769,16 +1997,8 @@ module.exports = {
     });
 
     api.onAnyNpcInteraction({
-      "Talk-to": (event) => {
-        const name = event.definition.getName();
-        if (SPECIAL_NPC_DIALOGUES.has(name)) return false;
-        const resolved = resolveTranscript(event);
-        if (!resolved?.steps?.length) reportDialogueGap(event, resolved);
-        startDialogue(api, event, resolved?.steps?.length ? resolved.steps : [
-          { npc: PLACEHOLDER_LINE },
-        ], resolved?.branches, resolved?.context);
-        return true;
-      },
+      "Talk-to": talkToNpc.bind(null, api, resolveTranscript),
+      "Talk-To": talkToNpc.bind(null, api, resolveTranscript),
     });
   },
 };

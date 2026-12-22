@@ -96,6 +96,10 @@ The Wiki or Quest Helper gives these; nothing records them:
 - The tinderbox cupboard (33515) gives a tinderbox (the Wiki); the message is ours.
 - Reset on a pylon puts the disks back on the west pylon (the Wiki, Energy Pylon).
 - The journal lines are ours; no capture opens the journal.
+- The Ancient letter: the crate (the Wiki's walkthrough and item page) and its text
+  (Transcript:Ancient letter), broken into lines as the Wiki's picture of the read letter shows them,
+  on the handwritten scroll that picture matches. The search lines are ours, and so is the plain
+  cupboards' "find nothing".
 
 - A wrong fluid hurts (up to 40) and poisons; lighting the furnace before the coolant takes 40% of total
   hitpoints (the Wiki's walkthrough; its quick guide says 25+ for the fluid and its Assembly tip up to
@@ -111,16 +115,20 @@ container's and furnace's Inspect (the Wiki's examine text), and Fill-jug/Fill w
 
 ## Recorded differences
 
-- Undor's later greetings ("Hello there [laddie/lassie]." in his talking-again variants) keep the Wiki's
-  wording: no capture plays them.
+- Undor's greetings and hammer question take the comma before [laddie/lassie], as 243/922981 and 923305
+  play them (osrsreboxed-db#222). His talking-again variants are not captured; they take the comma because
+  the Wiki repeats the captured line there.
+- "Hello there, [laddie/lass]." (the Undor page) and "Until next time, [laddie/lass]." (shared by both pages) take
+  the comma that 233/03265 plays (t864 head 588, t1830 head 567; osrsreboxed-db#226).
 - Ignisia's first-talk menu on live is "Tell me about the Wintertodt.|Tell me about the Pyromancers.|Tell
   me about yourself.|That's all thanks." (26955); the transcript's has "What can I do to help?" and "I'm
   fine thanks.". Her page is Wintertodt's and is left as the Wiki has it.
 
 ## Findings
 
-- **open** Search on the plain cupboard 33513 and the crate 33565 (the ancient letter) answers nothing;
-  no source gives their text.
+- **fixed** Search on the south-west crate 33565 answered nothing; it now gives the optional Ancient
+  letter (22775), whose Read shows the Wiki transcript on the handwritten scroll (222). The plain
+  cupboards 33513 now say they hold nothing.
 
 - **fixed** The Kourend & Kebos diary's "smelt an adamantite bar in the Forsaken Tower" checked loc
   56366 (`cof_furnace`); the tower's furnace is 34591.

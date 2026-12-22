@@ -11,6 +11,7 @@
 const DIARY = "varrock";
 const DiaryProgress = require("./Progress.AchievementDiaries");
 const DIARY_DATA = require("./Data.AchievementDiaries").BY_KEY.get(DIARY);
+const { inPolygon } = require("../../items/dwarfcannon/Restrictions.DwarfCannon");
 
 const TASK = {
   iron: "mine-some-iron-in-the-south-east-mining-patch-ne",
@@ -50,6 +51,14 @@ const LUNAR_PLANK_TARGET = 20;
 /** Cache object placements: `yarn dump:loc "Iron rocks"`, "Dying tree", "Yew tree". */
 const SOUTH_EAST_MINE = { minX: 3278, maxX: 3296, minY: 3360, maxY: 3378, z: 0 };
 const LUMBER_YARD = { minX: 3290, maxX: 3325, minY: 3488, maxY: 3520, z: 0 };
+/**
+ * The yard inside its fence, for the Plank Make task: "You must stand within the Lumber Yard, past the fence" (Wiki).
+ * The Wiki Lumber Yard page's outline (revision 15267116); the box above also covers the streets around it.
+ */
+const LUMBER_YARD_FENCE = [
+  [3298, 3518], [3293, 3513], [3293, 3504], [3296, 3501], [3296, 3497], [3300, 3493], [3300, 3492], [3306, 3492],
+  [3307, 3493], [3314, 3493], [3326, 3505], [3326, 3514], [3322, 3518],
+];
 const BARBARIAN_VILLAGE_RIVER = { minX: 3090, maxX: 3125, minY: 3410, maxY: 3445, z: 0 };
 const BARBARIAN_VILLAGE_POTTERY = { minX: 3078, maxX: 3093, minY: 3400, maxY: 3416, z: 0 };
 const VARROCK_CITY = { minX: 3150, maxX: 3280, minY: 3360, maxY: 3520, z: 0 };
@@ -60,6 +69,8 @@ const COOKING_GUILD = { minX: 3136, maxX: 3153, minY: 3446, maxY: 3460, z: 1 };
 
 /** The Grand Exchange's spirit tree is the one "north of Varrock". */
 const GRAND_EXCHANGE_TREE = [3184, 3509];
+/** shops.json: "Thessalia's Fine Clothes." */
+const THESSALIA_SHOP_ID = 1344;
 const NEWSPAPER_PRICE = 50;
 const HAIG_KUDOS = 50;
 const ORLANDO_KUDOS = 153;
@@ -105,7 +116,7 @@ function chopped({ player, object, success }) {
   } else if (name === "Yew tree" && publicAt(player, VARROCK_CITY)) {
     if (player.getAttribute(YEW_CHOPPED_ATTRIBUTE) !== true) {
       player.setAttribute(YEW_CHOPPED_ATTRIBUTE, true);
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewBurn);
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewBurn, 1);
     }
   }
 }
@@ -132,7 +143,7 @@ function potteryMade({ player, itemId, kind }) {
   const ids = api.core.ItemIdentifiers;
   if (itemId === ids.UNFIRED_BOWL && player.getAttribute(BOWL_SPUN_ATTRIBUTE) !== true) {
     player.setAttribute(BOWL_SPUN_ATTRIBUTE, true);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bowl);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bowl, 1);
   }
   if (itemId === ids.BOWL && player.getAttribute(BOWL_SPUN_ATTRIBUTE) === true) {
     player.setAttribute(BOWL_SPUN_ATTRIBUTE, false);
@@ -140,12 +151,14 @@ function potteryMade({ player, itemId, kind }) {
   }
 }
 
+/** Her Trade option and her dialogue both open the shop, so both end here. */
+function shopOpened({ player, shopId }) {
+  if (shopId === THESSALIA_SHOP_ID) done(player, TASK.browseThessalia);
+}
+
 function dialogueAction(event) {
-  const { player, action, target } = event;
+  const { player, action } = event;
   if (!player) return;
-  if (action === "open_shop" && target === "Thessalia's Fine Clothes.") {
-    done(player, TASK.browseThessalia);
-  }
   if (action === "receive" && event.npcId === api.core.NpcIdentifiers.BENNY && /newspaper/i.test(event.text ?? "")) {
     buyNewspaper(event);
   }
@@ -221,7 +234,7 @@ function emote({ player, slot }) {
   seen.add(slot);
   player.setAttribute(SOS_EMOTES_ATTRIBUTE, [...seen]);
   if (seen.size === STRONGHOLD_EMOTES.size) done(player, TASK.emotes);
-  else if (!alreadySeen) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.emotes);
+  else if (!alreadySeen) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.emotes, seen.size);
 }
 
 function burned({ player, itemId }) {
@@ -261,22 +274,25 @@ function countDarts(player, attribute, amount = 1) {
   const previous = Number(player.getAttribute(attribute)) || 0;
   const next = Math.min(DART_TARGET, (Number(player.getAttribute(attribute)) || 0) + amount);
   player.setAttribute(attribute, next);
-  const complete = (Number(player.getAttribute(DART_TIPS_ATTRIBUTE)) || 0) >= DART_TARGET
-    && (Number(player.getAttribute(DARTS_ATTRIBUTE)) || 0) >= DART_TARGET;
+  const tips = Number(player.getAttribute(DART_TIPS_ATTRIBUTE)) || 0;
+  const darts = Number(player.getAttribute(DARTS_ATTRIBUTE)) || 0;
+  const complete = tips >= DART_TARGET && darts >= DART_TARGET;
   if (complete) done(player, TASK.runeDarts);
-  else if (next > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.runeDarts);
+  else if (next > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.runeDarts, tips + darts);
 }
 
 /** Plank Make's repeat task: one event per genuine log conversion, an end event on interruption. */
 function lunarPlank({ player, plankId }) {
   if (plankId !== api.core.ItemIdentifiers.MAHOGANY_PLANK || !publicAt(player, LUMBER_YARD)) return;
+  const at = player.getLocation();
+  if (!inPolygon(LUMBER_YARD_FENCE, at.getX(), at.getY())) return;
   const made = (Number(player.getAttribute(LUNAR_PLANKS_ATTRIBUTE)) || 0) + 1;
   if (made >= LUNAR_PLANK_TARGET) {
     player.setAttribute(LUNAR_PLANKS_ATTRIBUTE, 0);
     done(player, TASK.lunarPlanks);
   } else {
     player.setAttribute(LUNAR_PLANKS_ATTRIBUTE, made);
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.lunarPlanks);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.lunarPlanks, made);
   }
 }
 
@@ -304,6 +320,7 @@ module.exports = {
     api.onCustomEvent("agility:obstacle", fenceJumped);
     api.onCustomEvent("runecrafting:success", runesCrafted);
     api.onCustomEvent("skills:produced", potteryMade);
+    api.onCustomEvent("shop:opened", shopOpened);
     api.onCustomEvent("npc-dialogue:action", dialogueAction);
     api.onCustomEvent("npc-dialogue:line", spoken);
     api.onNpcDialogueCondition(dialogueCondition);
@@ -325,7 +342,7 @@ module.exports = {
     api.onPlayerLogin(resetLunarBatch);
   },
   _test: {
-    TASK, SOUTH_EAST_MINE, LUMBER_YARD, BARBARIAN_VILLAGE_RIVER, VARROCK_CITY, SOUTH_VARROCK_FENCE,
+    TASK, SOUTH_EAST_MINE, LUMBER_YARD, LUMBER_YARD_FENCE, BARBARIAN_VILLAGE_RIVER, VARROCK_CITY, SOUTH_VARROCK_FENCE,
     VARROCK_CHURCH_TOP, VARROCK_WEST_BANK, COOKING_GUILD, STRONGHOLD_EMOTES,
     mined, chopped, fenceJumped, fished, runesCrafted, potteryMade, dialogueAction, dialogueCondition,
     spoken, teleported, spiritTree, balloon, jewelleryTeleport, emote, burned,

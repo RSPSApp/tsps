@@ -6,6 +6,7 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
 const { ItemDefinition } = require("../dist/game/definition/ItemDefinition");
+const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
 const { Item } = require("../dist/game/model/Item");
 const { Inventory } = require("../dist/game/model/container/impl/Inventory");
 const { Bank } = require("../dist/game/model/container/impl/Bank");
@@ -38,6 +39,7 @@ const DEFINITIONS = {
   [FAMILY_EMPTY]: { name: "Family item (empty)" },
   [UNRELATED]: { name: "Unrelated item" },
 };
+CacheDefinitions.getItem = () => ({ inventoryActions: [] });
 ItemDefinition.forId = (id) => {
   const def = DEFINITIONS[id] ?? { name: "null" };
   return {
@@ -952,15 +954,22 @@ test("dragging onto the empty space after a tab's items moves the item to the en
   assert.deepEqual(tabsOf(player), [[1, A, 1], [1, B, 1], [1, C, 1]]);
 });
 
-test("dragging a bank stack onto the incinerator asks to destroy that exact stack", () => {
+function incineratorConfirm(player, sub, itemId) {
+  return Bank.handleWidgetAction(player,
+    { groupId: Bank.MAIN_INTERFACE_ID, childId: Bank.INCINERATOR_CONFIRM_CHILD, buttonNum: 1, slot: sub, itemId });
+}
+
+test("the incinerator's confirm button (sub = display slot + 1) offers that exact stack; the drag alone offers nothing", () => {
   const player = createPlayer();
   player.getBank().add(new Item(A, 4), false);
   player.getBank().add(new Item(B, 2), false);
   incinerations.length = 0;
 
   assert.equal(drag(player, BANK_ITEMS, 1, B, BANK_INCINERATOR, -1), true);
-
   assert.deepEqual(tabsOf(player), [[0, A, 4], [0, B, 2]], "the drag does not move the stack");
+  assert.deepEqual(incinerations, [], "live, the drop only shows the client's confirm button");
+
+  assert.equal(incineratorConfirm(player, 2, B), true);
   assert.equal(incinerations.length, 1);
   const [event] = incinerations;
   assert.equal(event.tab, 0);
@@ -982,16 +991,16 @@ test("an inventory item dropped on the incinerator is neither deposited nor dest
   assert.deepEqual(incinerations, []);
 });
 
-test("a placeholder or a mismatched item id dropped on the incinerator is ignored", () => {
+test("a placeholder or a mismatched item id on the incinerator's confirm is ignored", () => {
   const player = createPlayer();
   player.getBank().add(new Item(A, 0), false);
   incinerations.length = 0;
 
-  drag(player, BANK_ITEMS, 0, A, BANK_INCINERATOR, -1);
+  incineratorConfirm(player, 1, A);
   assert.deepEqual(incinerations, [], "placeholders have nothing to destroy");
 
   player.getBank().setItem(0, new Item(A, 2));
-  drag(player, BANK_ITEMS, 0, B, BANK_INCINERATOR, -1);
+  incineratorConfirm(player, 1, B);
   assert.deepEqual(incinerations, [], "a stale client item id cannot destroy the stack now in that slot");
 });
 
@@ -1471,7 +1480,7 @@ test("price checking quantities and closing returns every item", () => {
     assert.equal(player.__priceCheckerContainer.getAmount(LAVA_BATTLESTAFF_NOTE), 5);
     assert.equal(snapshots.at(-1)[0], 90);
     assert.equal(snapshots.at(-1)[2][0].amount, 5);
-    assert.equal(scripts.at(-1)[1][0], 2500n, 'market price times quantity');
+    assert.equal(scripts.at(-1)[1][0], 500n, 'CS2 785 takes the unit price; script 787 multiplies by quantity');
     assert.ok(scripts.some(([id, args]) => id === 149 && args[0] === (238 << 16) && args[1] === 93), 'build the inventory side panel');
     buttons.get(238 << 16)({ player, itemId: TRIDENT, slot: 1, action: 3 });
     assert.equal(player.__priceCheckerContainer.getAmount(TRIDENT), 3, 'quantity operations include separate unstackable slots');

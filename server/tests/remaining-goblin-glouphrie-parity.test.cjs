@@ -423,9 +423,30 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   assert.equal(p.items.get(I.GOBLIN_POTION_4_), 0, 'confirmed dose is consumed');
   assert.equal(p.items.get(I.GOBLIN_POTION_3_), 1, 'next dose is handed back');
 
+  p.moveTo(new core.Location(2582, 9851, 0));
   h.choice(p, N.GOBLIN_GUARD_2, 'Yes, me Barak.');
   assert.equal(h.quest.getStage(p), 20);
-  p.moveTo(new core.Location(3744, 4306, 0));
+  const intoTemple = h.line(p, N.GOBLIN_GUARD_2, 'You go into temple now, Barak.');
+  h.tick(3);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2582, 9851], 'nothing moves before the continue');
+  // rsprox 1694 ticks 983-988: the continue, a step onto the stairs tile, fade, land at 3744,4305.
+  // Ticks after the continue (T): face T+2, fade out T+3, land T+5, fade in T+6 (1694: 985/986/988/989).
+  let t = 0;
+  const seen = [];
+  p.setPositionToFace = (loc) => seen.push([t, 'face', loc.getX(), loc.getY()]);
+  const sender = p.getPacketSender;
+  p.getPacketSender = () => new Proxy(sender(), { get: (target, key) => key === 'mountSubInterface'
+    ? (...args) => { seen.push([t, String(args.at(-1)?.postScripts?.[0]?.args)]); return {}; }
+    : target[key] });
+  intoTemple.after();
+  t = 1; h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2581, 9851], 'steps onto the staircase tile');
+  assert.equal(p.blocked, true, 'held on the stairs');
+  for (t = 2; t <= 5; t++) h.tick(1);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3744, 4305], 'arrives where the capture lands');
+  t = 6; h.tick(1);
+  assert.deepEqual(seen, [[2, 'face', 2581, 9852], [3, '0,255,0,0,50'], [6, '0,0,0,255,50']], 'captured face and fade ticks');
+  assert.equal(p.flags.has('movement:ignore-clipping'), false, 'scoped walk flag is released');
   h.zone(p);
   assert.equal(h.quest.getStage(p), 22);
 
@@ -540,6 +561,77 @@ test('LOTG temple spawns and guard mail use the capture 1694 ids and tiles', () 
   assert.equal(h.quest.getStage(done), 56);
 });
 
+test('LOTG temple staircase 43261 lets named goblins down and turns humans away', () => {
+  const h = harness('LandOfTheGoblins');
+  const stairs = (p) => object(h, p, core.ObjectIdentifiers.STAIRS_243, 2581, 9852);
+  const at = (p) => [p.getLocation().getX(), p.getLocation().getY()];
+
+  const human = player();
+  h.quest.setStage(human, 34);
+  h.login(human);
+  human.moveTo(new core.Location(2581, 9851, 0));
+  assert.equal(stairs(human).handled, true);
+  assert.equal(human.manager.isActive(), true, 'a guard stops the human');
+  h.tick(6);
+  assert.deepEqual(at(human), [2581, 9851], 'a human stays in the cave');
+
+  const named = () => {
+    const p = player();
+    h.quest.setStage(p, 34);
+    p.attrs.set('quest.land_of_the_goblins.bits', (1 << 6) | (1 << 7));
+    h.login(p);
+    return p;
+  };
+
+  // rsprox 1694 ticks 1668-1673: on the tile, face the stairs (north), land 3 ticks after the
+  // handler, fade in a tick after landing.
+  const goblin = named();
+  const faced = [];
+  goblin.setPositionToFace = (loc) => faced.push([loc.getX(), loc.getY()]);
+  const fades = [];
+  const sender = goblin.getPacketSender;
+  goblin.getPacketSender = () => {
+    const packet = sender();
+    return new Proxy(packet, { get: (target, key) => key === 'mountSubInterface'
+      ? (...args) => { fades.push([tick, JSON.stringify(args.at(-1)?.postScripts?.[0]?.args)]); return {}; }
+      : target[key] });
+  };
+  let tick = 0;
+  const step = (n) => { while (n-- > 0) { h.tick(1); tick++; } };
+  goblin.moveTo(new core.Location(2581, 9851, 0));
+  stairs(goblin);
+  step(1);
+  assert.deepEqual(faced.at(-1), [2581, 9852], 'faces the staircase to the north');
+  assert.equal(goblin.blocked, true, 'held for the descent');
+  step(1);
+  assert.deepEqual(at(goblin), [2581, 9851]);
+  step(1);
+  assert.deepEqual(at(goblin), [3744, 4305], 'a goblin goes down to the temple');
+  assert.equal(goblin.blocked, false, 'released on landing');
+  const fadeInTick = fades.find(([, args]) => args?.startsWith('[0,0'))?.[0];
+  step(1);
+  const fadeIn = fades.filter(([, args]) => args?.startsWith('[0,0')).map(([t]) => t);
+  assert.ok(fadeIn.length === 1 && fadeIn[0] === 3 && fadeInTick === undefined, `fade-in a tick after landing (${JSON.stringify(fades)})`);
+
+  // Walking off before the hold starts cancels the descent.
+  const leaver = named();
+  leaver.moveTo(new core.Location(2581, 9851, 0));
+  stairs(leaver);
+  for (const fn of h.hooks.onWalkRoute ?? []) fn({ player: leaver });
+  leaver.moveTo(new core.Location(2581, 9846, 0));
+  h.tick(6);
+  assert.deepEqual(at(leaver), [2581, 9846], 'a player who walked off stays where they went');
+
+  // The guards' line only sends a player down from beside the stairs.
+  const away = named();
+  away.moveTo(new core.Location(2582, 9851, 0));
+  const line = h.line(away, N.GOBLIN_GUARD_2, 'You go into temple now, Barak.');
+  away.moveTo(new core.Location(3222, 3218, 0));
+  line.after();
+  h.tick(7);
+  assert.deepEqual(at(away), [3222, 3218], 'a player who teleported away is not pulled back');
+});
+
 test('LOTG guard pass restores scoped clipping on walk cancel and logout', () => {
   const h = harness('LandOfTheGoblins');
   const p = player();
@@ -643,9 +735,9 @@ test('LOTG machine only runs at stage 50 and completes once through the box', ()
   h.login(p);
   assert.equal(p.varbits.get(13618), 0, 'machine explanation is false before Oldak explains it');
   assert.equal(p.varbits.get(13611), 0, 'fairy ring is idle before activation');
-  h.line(p, N.OLDAK_3, 'Ah, the machine is nearly ready.');
+  h.line(p, N.OLDAK_4, 'Ah, the machine is nearly ready.');
   assert.equal(p.varbits.get(13618), 0, 'the intro line does not publish the explanation');
-  h.line(p, N.OLDAK_3, 'The inner circle has a radius of one zurg, the middle circle has a radius of two zurgs, and the outer circle has a radius of three zurgs. You will need to distribute the power in proportion to the area of each circle.');
+  h.line(p, N.OLDAK_4, 'The inner circle has a radius of one zurg, the middle circle has a radius of two zurgs, and the outer circle has a radius of three zurgs. You will need to distribute the power in proportion to the area of each circle.');
   assert.equal(p.varbits.get(13618), 1, 'Oldak publishes the machine explanation bit');
   assert.equal(h.quest.getStage(p), 50, 'the explanation does not advance the quest');
   object(h, p, core.ObjectIdentifiers.MACHINE_20);
@@ -666,7 +758,7 @@ test('LOTG machine only runs at stage 50 and completes once through the box', ()
   assert.ok(p.log.some((row) => row[0] === 'closeSubInterface' && row[1] === ((161 << 16) | 16)));
   assert.equal(p.varbits.get(13611), 1, 'correct relay publishes the animating flag');
   assert.equal(h.quest.getStage(p), 50, 'activation does not advance the stage before arrival');
-  h.action(p, N.OLDAK_3, 'UszKmx');
+  h.action(p, N.OLDAK_4, 'UszKmx');
   assert.equal(h.quest.getStage(p), 52);
   assert.equal(p.varbits.get(13611), 2, 'arrival publishes the captured cutscene value');
   assert.ok(p.log.some((row) => row[0] === 'sendCameraMoveTo' && row[1] === 3568 && row[2] === 4366 && row[3] === 450), 'Yu\'biusk camera track');
@@ -2040,7 +2132,9 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
     return sendInventory(id, size, items, group);
   });
   let draw = 0;
-  t.mock.method(core.Misc, 'getRandom', (max) => Math.min(max, draw));
+  const realRandom = core.Misc.getRandom;
+  // A number picks that index (capped); null rolls for real.
+  t.mock.method(core.Misc, 'getRandom', (max) => draw == null ? realRandom(max) : Math.min(max, draw));
   quest.setStage(p, 8);
   t.after(() => { p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
   const open = () => {
@@ -2080,6 +2174,37 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
   assert.equal(total(output()), 35); assert.deepEqual(contents(), original);
   await button(15);
   assert.deepEqual(input(), []); assert.deepEqual(output(), []); assert.deepEqual(contents(), original);
+
+  // Recordings 243/923400, 922103, 921319, 923583 (180 presses): more than 4 points left draws a value
+  // a disc has, from half the points plus one (rounded up) to all of them; the last 1-4 points are fixed.
+  const ALLOWED_9 = [[9], [8, 1], [7, 2], [6, 3]];
+  inventory.setItem(0, new core.Item(I.YELLOW_TRIANGLE, 1));
+  await insert(0);
+  draw = null;
+  const seen = new Set();
+  for (let i = 0; i < 300; i++) {
+    await button(13);
+    const values9 = output().map((id) => values.get(id));
+    assert.ok(ALLOWED_9.some((set) => JSON.stringify(set) === JSON.stringify(values9)), `recorded 9-point offers only: ${values9}`);
+    assert.ok(!output().includes(I.YELLOW_CIRCLE) && !output().includes(I.RED_SQUARE));
+    seen.add(JSON.stringify(output()));
+  }
+  // 6 is an indigo circle or an orange triangle; the rest of each pair is fixed.
+  assert.deepEqual([...seen].sort(), [[I.YELLOW_TRIANGLE], [I.ORANGE_SQUARE, I.RED_CIRCLE], [I.VIOLET_CIRCLE, I.ORANGE_CIRCLE],
+    [I.ORANGE_TRIANGLE, I.RED_TRIANGLE], [I.INDIGO_CIRCLE, I.RED_TRIANGLE]].map((o) => JSON.stringify(o)).sort());
+  await button(15);
+  // 243/923400 tick 1736: the violet pentagon's draws 24, 8, then the fixed red triangle.
+  inventory.setItem(0, new core.Item(I.VIOLET_PENTAGON, 1));
+  await insert(0);
+  const sequence = [2, 0, 1, 0];
+  t.mock.method(core.Misc, 'getRandom', (max) => Math.min(max, sequence.shift()));
+  await button(13);
+  assert.deepEqual(output(), [I.INDIGO_SQUARE, I.ORANGE_SQUARE, I.RED_TRIANGLE]);
+  t.mock.method(core.Misc, 'getRandom', (max) => draw == null ? realRandom(max) : Math.min(max, draw));
+  draw = Number.MAX_SAFE_INTEGER; await button(13);
+  assert.deepEqual(output(), [I.VIOLET_PENTAGON], 'the input pentagon can come back unchanged');
+  await button(15);
+  draw = 0;
 
   // One stack can provide three physical tokens, but not a fourth or a fourth copy it does not own.
   inventory.setItem(0, new core.Item(I.RED_CIRCLE, 2));
@@ -2168,11 +2293,13 @@ test('Eyes exchanger native packets preview, reroll and commit a value-conservin
     open();
     const slot = inventory.getItems().findIndex((item) => item.getId() === I.ORANGE_TRIANGLE);
     for (let i = 0; i < 3; i++) await insert(slot);
-    for (draw = 0; draw < 10000; draw++) {
+    draw = null;
+    let rolls = 0;
+    for (; rolls < 10000; rolls++) {
       await button(13);
       if (JSON.stringify(output().sort()) === JSON.stringify(desired.slice().sort())) break;
     }
-    assert.ok(draw < 10000, 'the required equal-value offer is reachable');
+    assert.ok(rolls < 10000, 'the required equal-value offer is reachable');
     await button(17);
   }
   p.closeInterruptibleInterfaces();

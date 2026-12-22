@@ -146,7 +146,7 @@ test('fixed transcript nodes are exact messages/actions at the old paths', () =>
     id: 'KNloP7', type: 'action', text: 'You find a pile of coins!',
   });
 
-  assert.deepEqual(pick(at('Ned', ['variants', 'standard-dialogue-after-completion-of-dragon-slayer-i', 1, 'options', 1, 'steps', 6, 'options', 0, 'steps', 1, 'steps', 2])), {
+  assert.deepEqual(pick(at('Ned', ['variants', 'standard-dialogue-after-completion-of-dragon-slayer-i', 1, 'options', 2, 'steps', 6, 'options', 0, 'steps', 1, 'steps', 2])), {
     id: 'iAbPH4', type: 'message', text: 'You hand Ned 15 coins. Ned gives you a coil of rope.',
   });
   assert.deepEqual(pick(at('Prince Ali Rescue', ['variants', 'preparations-for-rescue-talking-to-ned', 1, 'options', 1, 'steps', 6, 'options', 0, 'steps', 1, 'steps', 2])), {
@@ -267,12 +267,3 @@ test('PryingTimes applies drink, troll and charting effects on the new message i
   assert.deepEqual(deck.entered, [h.spawned[0]]);
 });
 
-test('BeneathCursedSands consumes the cure crate and advances on e-KOmi', () => {
-  const h = register('BeneathCursedSands', 'beneath_cursed_sands');
-  const player = makePlayer();
-  player.items.set(core.ItemIdentifiers.CURE_CRATE, 1);
-  h.quest.setStage(player, 88);
-  h.action(player, null, 'e-KOmi');
-  assert.equal(player.items.get(core.ItemIdentifiers.CURE_CRATE), 0);
-  assert.equal(h.quest.getStage(player), 90);
-});

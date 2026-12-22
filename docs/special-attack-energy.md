@@ -57,9 +57,10 @@ ticks already run, so the redraw lines up.
 - Live sends `spec_regen_timer` every period even at full energy (recording 4258; yama ticks
   50-300 above), so its timer runs from login. This server's timer only runs below full energy.
   The ring is hidden at full energy and spending from full restarts the timer live too, so no
-  restore or ring timing differs. At login live also sends `health_regen_timer` (4716,
-  `[100, tick]` every 100 ticks: the Hitpoints orb's ring) and `spec_regen_orbs_synch` (4722);
-  neither is sent here.
+  restore or ring timing differs. At login live also sends `spec_regen_orbs_synch` (4722);
+  that is not sent here. `health_regen_timer` (4716, `[period, start tick]`) is sent from the
+  Hitpoints countdown: 100 ticks, or 50 when Rapid Heal or a Hitpoints cape applies and Hitpoints
+  are not above base. Overheal still sends 100.
 - A timer carried into a new restore task (fewer ticks left than the period) is dated back in
   varc 474, but script 4721 itself draws the ring from empty; live's login `spec_regen_orbs_synch`
   (4722) would redraw it from the stored tick. Not sent, so such a ring starts empty.

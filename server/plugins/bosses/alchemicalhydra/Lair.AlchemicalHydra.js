@@ -2,7 +2,8 @@
  * The Alchemical Hydra's test chamber in Karuulm Slayer Dungeon (Wiki: Alchemical Hydra/Strategies),
  * one private copy per player, following the engine's PrivateArea pattern (as Vorkath's crater):
  * - the Alchemical door from the observation room takes the player into their own chamber, with
- *   their own Hydra; the world's spawn of it there stays out;
+ *   their own Hydra; the world's spawn of it there stays out. Orrvor quo Maten warns a player whose items he still
+ *   holds first (Retrieval.AlchemicalHydra.js);
  * - the doors are jammed while the Hydra lives ("The door is jammed."); teleporting out still works;
  * - its three vents erupt together every 8 ticks of the world's clock while the player is in the
  *   chamber, between Hydras too, and go off 5 ticks later (rsprox); Fight.eruptVents judges them
@@ -21,6 +22,8 @@ const Common = require("./Common.AlchemicalHydra");
 const { Fight, logHitpointsChange } = require("./Fight.AlchemicalHydra");
 
 const LAIR_ATTRIBUTE = "alchemical-hydra:lair";
+// RSProx rev 227 captures 1000471, 1000473, 1000480 and 1000497 show bar 20 in every phase.
+const HEALTH_BAR = Object.freeze({ id: 20, width: 120 });
 /** The engine's Combat.CLOSE_IN_DISTANCE_ATTRIBUTE: how near an NPC walks in while attacking from range. */
 const CLOSE_IN_DISTANCE_ATTRIBUTE = "combat:close-in-distance";
 
@@ -66,6 +69,7 @@ class Lair {
   spawnHydra() {
     const { NPC, World } = Common.core;
     const hydra = NPC.create(Common.ids.npcs.serpentine, Common.toLocation(Common.data.room.spawn));
+    hydra.setHealthBar(HEALTH_BAR);
     hydra.__skipDefaultRespawn = true;
     hydra.__hydraLair = this;
     hydra.setFlag?.("combat:no-regen");
@@ -169,9 +173,14 @@ function defineAreaClass() {
       return false;
     }
 
+    /** `slayer:task-only` (Tasks.Slayer.js): what canAttack refuses for want of a task, asked without a word to the player. */
+    refusesOffTask(player, npc) {
+      return npc === this.lair.hydra && !Common.onTask(player, npc);
+    }
+
     canAttack(attacker, target) {
       if (!attacker?.isPlayer?.() || target !== this.lair.hydra) return null;
-      if (!Common.onTask(attacker.getAsPlayer(), target)) {
+      if (this.refusesOffTask(attacker.getAsPlayer(), target)) {
         attacker.sendMessage(Common.message("noTask"));
         return false;
       }
@@ -222,6 +231,16 @@ function doorSounds(player, y) {
   Common.areaSound([player], "doorClose", tile);
 }
 
+/** From the observation room, a tile through the door into the player's own chamber. */
+function goThroughDoor(player) {
+  const y = doorRow(player);
+  const [doorX] = Common.data.room.doorTiles[0];
+  // His warning leaves time to be elsewhere.
+  if (lairOf(player) || player.getHitpoints() <= 0 || !player.getLocation().isWithinDistance(new Common.core.Location(doorX, y, 0), 2)) return;
+  enterLair(player, new Common.core.Location(doorX + 1, y, 0));
+  doorSounds(player, y);
+}
+
 /**
  * The Alchemical door: through it a tile into the chamber from the observation room, or a tile out
  * once the Hydra is dead (rsprox: the player steps across the door's own row).
@@ -234,8 +253,7 @@ function openDoor({ player, objectId }) {
   const y = doorRow(player);
   const [doorX] = Common.data.room.doorTiles[0];
   if (!inside) {
-    enterLair(player, new Common.core.Location(doorX + 1, y, 0));
-    doorSounds(player, y);
+    if (!require("./Retrieval.AlchemicalHydra").warn(player)) goThroughDoor(player);
     return true;
   }
   const lair = lairOf(player);
@@ -318,10 +336,18 @@ function leaveWorld({ player }) {
   leaveLair(player);
 }
 
+/** Orrvor quo Maten keeps a death's items (Retrieval.AlchemicalHydra.js); kept ones that don't fit lie by the door (ours). */
+function graveOutside(request) {
+  if (!lairOf(request.player)) return;
+  const [x, y, z = 0] = Common.data.room.outside;
+  request.tile = { x, y, z };
+}
+
 function attach(api) {
   defineAreaClass();
   api.onObjectInteraction("Alchemical door", { Open: openDoor, "Quick-open": openDoor });
   api.onCanSpawnNpc(blockWorldSpawn);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onNpcHitModify(hydraHit);
   api.onCustomEvent("combat:damage-apply", directHydraHit);
   api.onCustomEvent("combat:hit-queued", absorbedHit);
@@ -331,4 +357,4 @@ function attach(api) {
   api.onPlayerDisconnect(leaveWorld);
 }
 
-module.exports = { attach, Lair, lairOf, enterLair, leaveLair, openDoor, blockWorldSpawn, hydraHit, absorbedHit, holdLogout, LAIR_ATTRIBUTE };
+module.exports = { attach, Lair, lairOf, enterLair, leaveLair, openDoor, goThroughDoor, blockWorldSpawn, hydraHit, absorbedHit, holdLogout, LAIR_ATTRIBUTE };

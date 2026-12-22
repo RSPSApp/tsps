@@ -218,9 +218,12 @@ test('item route: the receive step takes the cat and pays 100 Death runes, with 
   const h = harness({ items: [[SALE_ADULT, 1]] });
   assert.equal(catsOf(h), 1, 'precondition: the adult cat is held');
   assert.equal(runesOf(h), 0, 'precondition: no runes are held');
+  const sold = [];
+  h.handlers.custom.set('civilian-cats:sold', [(event) => sold.push(event)]);
   h.useItem(SALE_ADULT, NPC.CIVILIAN);
   const action = h.runVariant(NPC.CIVILIAN);
   assert.equal(action.handled, true, 'the receive step sells');
+  assert.deepEqual(sold.map((event) => [event.itemId, event.price]), [[SALE_ADULT, 100]], 'a sale announces civilian-cats:sold (Leagues IV)');
   assert.equal(catsOf(h), 0, 'the cat is removed permanently');
   assert.equal(runesOf(h), 100, '100 Death runes without the diary');
   assertReceipt(h, 100);

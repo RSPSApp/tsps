@@ -8,7 +8,7 @@
  * band (varbit bh_combat_band, read by target matching), and gives the PK skull. Rewards opens
  * the Bounty Hunter Store in the crater (the transcript's "trade for rewards" branch) and refuses
  * outside it; Skull goes straight to the skull branch. Using an esoteric emblem on him sells it
- * for its points.
+ * for its points. The Revenant Caves' trader's artefact exchange is Artefacts.Revenants.js.
  */
 
 const Points = require("./Points.BountyHunter");

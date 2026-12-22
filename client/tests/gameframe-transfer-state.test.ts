@@ -19,7 +19,7 @@ function visit(n) {
 }
 visit(source); assert.ok(rootBlock); assert.equal(methods.length,3);
 const compile = code => ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.CommonJS}}).outputText;
-const prototypes = new Function('STANDARD_GAMEFRAME_ROOT','loadGameframePaneRedirect','markWidgetsLoaded',compile('class Methods {'+methods.join('\n')+'}; return Methods.prototype;'))(STANDARD_GAMEFRAME_ROOT,loadGameframePaneRedirect,()=>{});
+const prototypes = new Function('STANDARD_GAMEFRAME_ROOT','loadGameframePaneRedirect','markWidgetsLoaded','CHATBOX_MODAL_UID',compile('class Methods {'+methods.join('\n')+'}; return Methods.prototype;'))(STANDARD_GAMEFRAME_ROOT,loadGameframePaneRedirect,()=>{},(162 << 16) | 568);
 const applyRoot = new Function('VARBIT_POPOUT_OPEN','VARBIT_POPOUT_PANEL_DESKTOP_DISABLED','markWidgetsLoaded',compile('return function(payload) '+rootBlock))(13090,13982,()=>{});
 const {vm} = createCacheVm(); const wm=vm.context.widgetManager;
 wm.resize(1000,700);
@@ -27,7 +27,8 @@ wm.onLoadListener=(_id,w)=>{vm.runScriptEvent({args:w.onLoad,widget:w});assert.e
 wm.setRootInterface(548);
 let opens=0, hiddenReplay=0, transmits=[], invalidations=0;
 const client=Object.assign(Object.create(prototypes), {
- widgetManager:wm, varManager:vm.context.varManager,cs2Vm:vm,
+ loginState:{hideWorldList:false},
+ widgetManager:wm, varManager:vm.context.varManager,cs2Vm:vm, enableCameraZoomSlider(){},
  gameframePaneRedirects:new Map(),loaderFactory:{getEnumTypeLoader:()=>vm.context.enumTypeLoader},
  serverSubInterfaces:new Map(),widgetInputController:{invalidateHoverCache(){invalidations++;}},
  triggerInitialVarTransmitForGroup:g=>transmits.push(g),customInterfaces:{onInterfaceOpened(){opens++;}},

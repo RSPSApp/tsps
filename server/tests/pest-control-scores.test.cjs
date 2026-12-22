@@ -37,6 +37,7 @@ const api = {
   onPlayerLogin() {},
   onObjectInteraction(name, options) { if (typeof name === "string") namedObjects[name] = options; },
   onNpcInteraction() {},
+  onItemOnNpc() {},
   onItemAction() {},
   onInterfaceActionButton() {},
   onCustomEvent(name, handler) { (customHandlers[name] ??= []).push(handler); },
@@ -156,7 +157,11 @@ test("claimed Easy, Medium and Hard Combat Achievement rewards add 1, 2 and 3 co
       const { player, sent } = realPlayer();
       playGame(player, "novice", { won: true, activity: 50 });
       assert.equal(require("../plugins/minigames/pestcontrol/Rewards.PestControl").getPoints(player), expected, `${tiers} tiers: banked points`);
-      assert.ok(sent.some(([name, text]) => name === "sendMessage" && text.startsWith(`Congratulations! You receive ${expected} Void Knight commendation points`)), `${tiers} tiers: ${expected} points`);
+      assert.equal(
+        player.getDialogueManager().getCurrent()?.getText(),
+        `Congratulations! You managed to destroy all the portals! We've awarded you ${expected} Void Knight Commendation points. Please also accept these coins as a reward.`,
+        `${tiers} tiers: ${expected} points`
+      );
     }
     claimed = 3;
     met = false;

@@ -8,6 +8,11 @@
  *   sealed case beside the hammer (t27393); Search at 8 takes it (t29449, sound pick) and the
  *   stage is 9. The search at 9 is for a hammer that was lost (the Wiki, Dinh's hammer: "You can
  *   reobtain it from the display case"); ours plays the same line.
+ * - The south-west crate (33565) holds the optional Ancient letter (22775), and Read shows it on the
+ *   handwritten scroll (222; ReadingBooks' reading-scrolls.json entry). The Wiki gives the crate (The Forsaken Tower, Ancient letter) and the
+ *   text (Transcript:Ancient letter); its picture of the read letter is this scroll. No recording
+ *   searches the crate or reads the letter, so the search's lines are ours. The plain cupboards
+ *   (33513) hold nothing (ours: no source).
  */
 module.exports = function attachForsakenTowerGround(api, ft) {
   const { state, common } = ft;
@@ -18,6 +23,10 @@ module.exports = function attachForsakenTowerGround(api, ft) {
   const SEALED = "The display case is sealed. It contains an old ornate hammer made of some strange metal. There's a strange panel beneath the display case with some symbols on it.";
   const TAKE_HAMMER = "The display case contains an old ornate hammer made of some strange metal. You take it.";
 
+  // Ours: no recording or Wiki page words the search.
+  const LETTER_FOUND = "You search the crate and find an ancient letter.";
+  const CRATE_EMPTY = "You search the crate but find nothing.";
+  const CUPBOARD_EMPTY = "You search the cupboard but find nothing.";
   const quest = () => ft.quest();
   const stage = (player) => state.stage(player);
 
@@ -60,6 +69,30 @@ module.exports = function attachForsakenTowerGround(api, ft) {
     return true;
   }
 
+  function searchLetterCrate(event) {
+    if (event.objectId !== LOC.CRATE_LETTER) return false;
+    const { player } = event;
+    // Before the quest the generic search answers, as for the tower's other quest items.
+    if (stage(player) < STAGE.IN_TOWER) return false;
+    if (common.owns(player, ITEM.LETTER)) {
+      player.sendMessage(CRATE_EMPTY);
+      return true;
+    }
+    if (!common.room(player)) return true;
+    state.set(player, VARBIT.HIDDEN_NOTE, 1);
+    player.getInventory().adds(ITEM.LETTER, 1);
+    common.box(player, LETTER_FOUND, { item: ITEM.LETTER });
+    return true;
+  }
+
+  function searchShelves(event) {
+    if (event.objectId !== LOC.SHELVES) return false;
+    event.player.sendMessage(CUPBOARD_EMPTY);
+    return true;
+  }
+
   api.onCustomEvent("door:toggle", enterTower);
+  api.onObjectInteraction("Crate", { Search: searchLetterCrate });
+  api.onObjectInteraction("Cupboard", { Search: searchShelves });
   api.onObjectInteraction("Display Case", { Inspect: inspectCase, Search: searchCase });
 };

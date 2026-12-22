@@ -1,6 +1,8 @@
-// The Legends' Guild gate and doors as RSProx 20261121T071043 (rev 242) plays them: the click shows both
-// leaves as inviswall 38848 with the open leaves one tile north, plays the sound, sends the message, steps
-// the player one tile across and restores the leaves two ticks later. Without Legends' Quest, neither opens.
+// The Legends' Guild gate and doors for members and non-members, as live plays them (a member's capture of
+// rev 242 and the capture "Legends' Quest", rev 243): the click shows both leaves as inviswall 38848 with the
+// open leaves one tile north, plays the sound, steps the player one tile across and restores the leaves two
+// ticks later, for every client in the scene. The ticks, the lines' order and the stages during the quest are
+// in legends-quest-guild.test.cjs. Ticks in the comments are the capture "Legends' Quest"'s.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.BROWSER_HOST = "1";
 const assert = require("node:assert/strict");
@@ -16,6 +18,8 @@ const { ClientConnection } = require("../dist/net/NetworkBuilder");
 let core;
 let quest;
 let next = 9600;
+const COMPLETE = 75;
+const MESBOX_TEXT = (229 << 16) | 3;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
@@ -31,7 +35,8 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
-function actor(t, at, complete) {
+/** `complete`: a member. `eligible`: the quest points and quests that let a player start. */
+function actor(t, at, { complete = false, eligible = true } = {}) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++);
@@ -40,8 +45,8 @@ function actor(t, at, complete) {
   p.setAttribute("bot-skip-persistence", true);
   p.setLocation(new core.Location(at[0], at[1], 0));
   p.needsPlacement = false;
-  if (complete) quest.setStage(p, 70);
-  if (complete !== false) {
+  if (complete) quest.setStage(p, COMPLETE);
+  if (complete || eligible) {
     for (const key of ["family_crest", "heroes_quest", "shilo_village", "underground_pass", "waterfall_quest"]) {
       const q = require("../plugins/quests/QuestRuntime").getRegisteredQuests().find((q) => q.key === key);
       q.setStage(p, q.completionValue);
@@ -50,9 +55,15 @@ function actor(t, at, complete) {
   }
   const c = new ClientConnection(channel);
   c.player = p;
-  const f = { p, c, messages: [], log: [], n: 0 };
+  const f = { p, c, messages: [], spam: [], boxes: [], log: [], n: 0 };
   const sender = p.getPacketSender();
   t.mock.method(sender, "sendMessage", (m) => { f.messages.push(m); return sender; });
+  t.mock.method(sender, "sendTypedMessage", (type, m) => { if (type === core.ChatType.SPAM) f.spam.push(m); return sender; });
+  const sendString = sender.sendString.bind(sender);
+  t.mock.method(sender, "sendString", (text, uid, ...rest) => {
+    if (uid === MESBOX_TEXT) f.boxes.push(String(text).replace(/<br>/g, " "));
+    return sendString(text, uid, ...rest);
+  });
   t.mock.method(sender, "sendSound", (id) => { f.log.push({ n: f.n, kind: "sound", id }); return sender; });
   t.mock.method(sender, "sendObject", (o) => { f.log.push({ n: f.n, kind: "show", id: o.getId() }); return sender; });
   t.mock.method(p.getSession(), "isTileInScene", () => true);
@@ -100,7 +111,7 @@ function networkActor(t, x, y) {
   p.setLocation(new core.Location(x, y, 0));
   assert.equal(core.World.getPlayers().add(p), true);
   p.setNeedsPlacement(false);
-  quest.setStage(p, 70);
+  quest.setStage(p, COMPLETE);
   p.getSession().setPlayer(p);
   p.getSession().flush(0);
   const c = new ClientConnection(channel);
@@ -143,25 +154,25 @@ for (const [label, y, closed, open] of [
   });
 }
 
-test("the doors open for a Legends' Quest player and step them into the guild", async (t) => {
-  const f = actor(t, [2728, 3373], true);
+test("the doors open for a member and step them into the guild (t8778)", async (t) => {
+  const f = actor(t, [2728, 3373], { complete: true });
   await click(f, 2896, 2728, 3373);
   assert.deepEqual(where(f), [2728, 3374]);
-  assert.ok(f.messages.includes("You push the huge Legends' Guild doors open."), f.messages.join(" | "));
+  assert.deepEqual(f.spam, ["You push the huge Legends' Guild doors open."]);
   assert.deepEqual(f.log.filter((e) => e.kind === "sound").map((e) => e.id), [46]);
   assert.deepEqual(shown(f), [38848, 2898, 38848, 2899, 2896, 2897]);
 });
 
-test("the gate lets a Legends' Quest player out, the guards saluting", async (t) => {
-  const f = actor(t, [2729, 3350], true);
+test("the gate lets a member out, the guards saluting (t8763)", async (t) => {
+  const f = actor(t, [2729, 3350], { complete: true });
   await click(f, 2392, 2729, 3349);
   assert.deepEqual(where(f), [2729, 3349]);
-  assert.ok(f.messages.includes("The guards salute you as you walk past."), f.messages.join(" | "));
+  assert.deepEqual(f.spam, ["The guards salute you as you walk past."]);
   assert.deepEqual(f.log.filter((e) => e.kind === "sound").map((e) => e.id), [71]);
   assert.deepEqual(shown(f), [38848, 1573, 38848, 1574, 2391, 2392]);
 });
 
-test("either gate guard (3951 or 3952) announces a member, evenly", async (t) => {
+test("either gate guard (3951 or 3952) announces a member, evenly, and says both shouts (t8763-8764)", async (t) => {
   const guards = [3951, 3952].map((id) => {
     const npc = new core.NPC(id, new core.Location(id === 3951 ? 2726 : 2731, id === 3951 ? 3349 : 3348, 0));
     return { id, npc, said: [] };
@@ -169,36 +180,34 @@ test("either gate guard (3951 or 3952) announces a member, evenly", async (t) =>
   t.mock.method(core.World, "getNpcsNear", () => guards.map((g) => g.npc));
   for (const g of guards) t.mock.method(g.npc, "forceChat", (text) => { g.said.push(text); });
   for (const [roll, id] of [[0.2, 3951], [0.7, 3952]]) {
+    for (const g of guards) g.said.length = 0;
     t.mock.method(Math, "random", () => roll);
-    const f = actor(t, [2729, 3350], true);
+    const f = actor(t, [2729, 3350], { complete: true });
     await click(f, 2392, 2729, 3349);
     Math.random.mock.restore();
-    assert.deepEqual(guards.find((g) => g.id === id).said.at(-1), "Legends Guild Member Approaching!");
+    assert.deepEqual(guards.filter((g) => g.said.length).map((g) => [g.id, g.said]),
+      [[id, ["! ! ! Attention ! ! !", "Legends Guild Member Approaching!"]]]);
   }
-  assert.deepEqual(guards.map((g) => g.said.length), [1, 1]);
 });
 
-test("with the requirements but not Legends' Quest, the gate opens and the doors do not", async (t) => {
-  const gate = actor(t, [2729, 3349], null);
-  await click(gate, 2392, 2729, 3349);
-  assert.deepEqual(where(gate), [2729, 3350]);
-  const doors = actor(t, [2728, 3373], null);
-  await click(doors, 2896, 2728, 3373);
-  assert.deepEqual(where(doors), [2728, 3373]);
-  assert.ok(doors.messages.includes("You need to complete the Legends' quest before you can enter the Legends' Guild."));
-  assert.deepEqual(shown(doors), []);
-});
-
-test("without the quest points and prerequisite quests the gate stays shut", async (t) => {
-  const f = actor(t, [2729, 3349], false);
-  await click(f, 2392, 2729, 3349);
-  assert.deepEqual(where(f), [2729, 3349]);
-  assert.ok(f.messages.some((m) => m.includes("107 quest points")), f.messages.join(" | "));
-  assert.deepEqual(shown(f), []);
-});
+for (const [label, eligible] of [["with the requirements", true], ["without the quest points and prerequisite quests", false]]) {
+  test(`a non-member ${label}: the gate stays shut and a guard comes over (t158), the doors refuse with a messagebox (t343)`, async (t) => {
+    const gate = actor(t, [2729, 3349], { eligible });
+    await click(gate, 2392, 2729, 3349);
+    assert.deepEqual(where(gate), [2729, 3349]);
+    assert.deepEqual(shown(gate), []);
+    assert.deepEqual(gate.messages.filter((m) => m.includes("guard")), ["A nearby guard approaches you..."]);
+    assert.equal(gate.p.getDialogueManager().getCurrent()?.getText?.(), "Yes sir, how can I help you?");
+    const doors = actor(t, [2728, 3373], { eligible });
+    await click(doors, 2896, 2728, 3373);
+    assert.deepEqual(where(doors), [2728, 3373]);
+    assert.deepEqual(doors.boxes, ["You need to complete the Legends' quest before you can enter the Legends' Guild."]);
+    assert.deepEqual(shown(doors), []);
+  });
+}
 
 test("talking to a guard plays the two shouts unclicked, two ticks apart, then waits on Welcome", async (t) => {
-  const f = actor(t, [2730, 3349], true);
+  const f = actor(t, [2730, 3349], { complete: true });
   const guard = core.NPC.create(3951, new core.Location(2731, 3349, 0));
   const listed = core.World.getPlayers().add(f.p);
   // The test has no NPC-update cycle, so the guard is put in the player's view by hand.
@@ -213,7 +222,7 @@ test("talking to a guard plays the two shouts unclicked, two ticks apart, then w
   await f.c.dispatch([{ type: "npc_option", index: guard.getIndex(), clickType: 1 }]);
   tick(f, 8);
   const texts = lines.filter(([, c]) => c === 6).map(([n, , s]) => [n, s.replace(/<br>/g, " ")]);
-  assert.deepEqual(texts.map(([, s]) => s), ["! ! ! Attention ! ! !", "Legends' Guild Member Approaching!", "Welcome Sir! I hope you enjoy your time in the Legends' Guild."]);
+  assert.deepEqual(texts.map(([, s]) => s), ["! ! ! Attention ! ! !", "Legends' Guild Member Approaching!", "Welcome sir! I hope you enjoy your time in the Legends' Guild."]);
   assert.deepEqual(said.map(([, s]) => s), ["! ! ! Attention ! ! !", "Legends' Guild Member Approaching!"]);
   assert.equal(texts[1][0] - texts[0][0], 2);
   assert.equal(texts[2][0] - texts[1][0], 2);

@@ -2,20 +2,21 @@
 quest: The Corsair Curse
 key: the_corsair_curse
 status: passed-with-issues
-tested: 2026-10-25
-tester: community
-model:
-commit:
-cache: osrs-241_2026-10-20
-start:
-travel:
+tested: 2026-12-08
+tester: agent
+model: claude-opus-5-5
+commit: dde3094b10
+cache: osrs-242_2026-11-03
+start: fresh
+travel: travel_to
 ---
 
 # The Corsair Curse
 
-Community-reported completion accepted for scheduling (skip full manual replay). The scenes, the dig,
+A fresh account played the whole quest headless on 2026-12-08 (below), every varbit step agreeing with the
+capture's, the final varp 15356 included. The scenes, the dig,
 the fire, Ithoi's fight and the journal are now aligned with a whole run of the quest on live: rsprox
-capture **local 1001340** (revision 240.1, start at tick 4380, completion at 7401). Tick numbers below are
+capture **local 1001340** (the same session as rsprox-database recording 105344; revision 240.1, start at tick 4380, completion at 7401). Tick numbers below are
 that recording's. Bug thread: issue #2410.
 
 ## Capture facts the plugin relies on
@@ -115,6 +116,9 @@ ticks later the real hut and progress 55.
   out: seq 828, the cove a tick later (5677-5678).
 - Sailing to the cove: the fade out with the box and jingle 171, the deck three ticks later, the fade in a
   tick after that, the box closing by itself (4702-4708).
+- Sailing back after the quest (Colin's "Please take me back to Rimmington.", 7430-7445): the same, with
+  "The ship sails to Rimmington..." and the deck of the ship moored at Rimmington (2909,3230,1); the
+  gangplank (34668) leads down to the dock.
 - Chat-head animations: every captured line's, in `plugins/quests/data/chathead-animations.json`.
 - The journal: 13 snapshots (5903 ... 7418); each crew section grows a block per varbit step, the newest in
   blue with its red words, the older ones struck; the crew sections strike together at progress 20.
@@ -137,6 +141,11 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 
 ## Ours
 
+- Tock's own "Please take me back to Rimmington." and every Travel option sail with the same box and fade:
+  no capture has them; the post-quest Colin voyage above is the model.
+- A lost ogre artefact: the Wiki says only that Tock replaces it. He gives another on the relic option, and
+  Tess greets the player as before the hand-over until they carry one.
+
 - Scripted actors (Gnocci running, Ithoi, the doll) walk or run to the captured tile each tick; live places
   them (rsprox "teleport"), so the client may draw a slide where live snaps.
 - The telescope's copy is one chunk tiled, so the capture cannot say which copy its camera stands in; ours is
@@ -148,6 +157,21 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 
 ## Findings
 
+- **fixed** The voyage back to Rimmington put the player straight onto the dock with no box, fade or jingle;
+  live sails as on the way out and lands on the ship's deck (capture 1001340, 7436-7445).
+- **fixed** A lost ogre artefact could not be replaced: Tock spoke as if the relic step were done and Tess's
+  hand-over chat played with nothing to hand over (Wiki: "Captain Tock can replace it if necessary").
+- **fixed** (review) A second Travel click during the sailing box sailed again (two jingles, two moves), and a
+  walk during it left the dock before the teleport. The player is now held on the ship from the box to the
+  fade back in. The capture sends no input in that window, so live's answer to a click there is unrecorded.
+- **fixed** (review 2) The voyage's release ended any movement hold, so a death during the sailing box could
+  walk while dying. It now releases only its own hold, a dying player isn't moved to the far ship, and the
+  voyage's tasks are keyed on the voyage so another system's `cancelTasks(player)` can't strand the hold.
+- **open** `travel_to` finds no route across the cove's gangplank (31756) or up the cove's stairs (31733,
+  31735); the run clicked them directly.
+- **open** Headless `inventory_option` Destroy on the ogre artefact opened no confirmation; the lost-artefact
+  path was checked by test only.
+
 - **fixed** Colin and Gnocci missing from their cutscenes and the chat head changing to theirs (the player was
   transformed into them): both are real NPCs in copies of the cove now. #2410
 - **fixed** The mermaid choreography, Gnocci's burial and run, the driftwood scene's second-floor start and
@@ -155,6 +179,23 @@ see what he stole?" before the hand-over, and the apology given to the player, n
 - **open** Colin's walk animation at the ferries (reported on #2410): no capture of the ferry walking.
 
 ## Runs
+
+### 2026-12-08 · agent · claude-opus-5-5
+
+- **Start:** fresh account (combat 3), placed by Captain Tock at the crossroads north of Port Sarim with
+  `::tele` (the only teleport). Declared setup before the fight: Attack, Strength, Defence and Hitpoints 30,
+  an iron scimitar and five trout.
+- **Route:** Tock (start, ship shown), `travel_to` Rimmington, Tock's ship, Ithoi, Arsen, Colin's mermaid,
+  Gnocci's doll, the tinderbox and spade, the dig, the telescope, Tock's artefact, the vines and Tess, the
+  three reports, Tock, Gnocci, Arsen (Francois), Colin, Ithoi twice, the driftwood fire, Ithoi, Tock's kill
+  order, the fight in the hut's copy (Curse's "You feel weakened." twice), Tock. Gangplanks and the cove
+  stairs clicked directly.
+- **Result:** `corscurs_progress` 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 52, 55, 60, with the crew varbits
+  as captured (varp 1677: 8207, 10255, 10319, 10575 ... 15356). 2 quest points, 1,200 Firemaking XP. Yusuf's
+  bank opens; Tock on his chair east of it greets the player; Colin ferries both ways, talked and Travel, with
+  the sailing box, landing on each ship's deck. Logout and login kept progress 60, the QP and the XP.
+- **Not checked:** the lost-artefact path in game (tested only, see Findings); death in the fight; a
+  Crafting 18 dig line; the Big Chompy Bird Hunting telescope line; Colin's ferry walk animation.
 
 ### 2026-10-25 · community (thehardcorenoobs1234) · model not recorded
 

@@ -521,7 +521,7 @@ function ikovFixture(t) {
     connection.player = player; session.setPlayer(player); session.setTurnPacketProcessor(() => connection.processTurnPackets());
     player.setUsername(`ikovchest${++ikovSerial}`); player.setLongUsername(core.Misc.stringToLongBigInt(player.getUsername()));
     player.setAttribute('bot-skip-persistence', true);
-    const f = { player, connection, shown: [], removed: [], shownAt: [], removedAt: [], boxes: [], boxItems: [], strings: [], sounds: [], typed: [], plain: [], overhead: [], animations: [] };
+    const f = { player, connection, shown: [], removed: [], shownAt: [], removedAt: [], boxes: [], boxItems: [], strings: [], sounds: [], effects: [], typed: [], plain: [], overhead: [], animations: [] };
     fixtures.set(player, f);
     const forceChat = player.forceChat.bind(player), performAnimation = player.performAnimation.bind(player);
     player.forceChat = text => { f.overhead.push({ text, turn: worldTurn }); return forceChat(text); };
@@ -530,7 +530,7 @@ function ikovFixture(t) {
     sender.sendObject = object => { f.shown.push(object); f.shownAt.push({ object, turn: worldTurn }); return sendObject(object); };
     sender.sendObjectRemoval = object => { f.removed.push(object); f.removedAt.push({ object, turn: worldTurn }); return sendRemoval(object); };
     for (const [method, rows] of [['sendChatboxInterface', f.boxes], ['sendItemOnInterfaces', f.boxItems],
-      ['sendString', f.strings], ['sendSound', f.sounds], ['sendTypedMessage', f.typed], ['sendMessage', f.plain]]) {
+      ['sendString', f.strings], ['sendSound', f.sounds], ['sendSoundEffect', f.effects], ['sendTypedMessage', f.typed], ['sendMessage', f.plain]]) {
       const original = sender[method].bind(sender);
       sender[method] = (...args) => { rows.push({ args, turn: worldTurn }); return original(...args); };
     }
@@ -626,15 +626,17 @@ function ikovFixture(t) {
     walkOver: player => { walkingOver = player; } };
 }
 
+// The user's rev 243 capture TempleOfIkov: "some ice arrows" for several, "an ice arrow" for one (tick 1012).
+const IKOV_FOUND = ['You found some ice arrows!', 'You found an ice arrow!'];
 function ikovFeedback(f) {
-  const text = 'You found some ice arrows!';
+  const found = text => IKOV_FOUND.includes(text);
   return {
     boxes: f.boxes.filter(row => row.args[0] === 193).length,
     items: f.boxItems.filter(row => row.args[0] === ((193 << 16) | 1) && row.args[1] === I.ICE_ARROWS).length,
-    text: f.strings.filter(row => row.args[0] === text && row.args[1] === ((193 << 16) | 2)).length,
-    mesbox: f.typed.filter(row => row.args[0] === core.ChatType.MESBOX && row.args[1] === text).length,
-    extraPlain: f.plain.filter(row => row.args[0] === text).length
-      + f.typed.filter(row => row.args[0] !== core.ChatType.MESBOX && row.args[1] === text).length,
+    text: f.strings.filter(row => found(row.args[0]) && row.args[1] === ((193 << 16) | 2)).length,
+    mesbox: f.typed.filter(row => row.args[0] === core.ChatType.MESBOX && found(row.args[1])).length,
+    extraPlain: f.plain.filter(row => found(row.args[0])).length
+      + f.typed.filter(row => row.args[0] !== core.ChatType.MESBOX && found(row.args[1])).length,
     sound: f.sounds.filter(row => row.args[0] === 1628).length,
   };
 }
@@ -856,6 +858,7 @@ function ikovLeverFixture(t) {
   const overlay = f => core.ObjectManager.objectsAt(base.getLocation()).find(o =>
     o.getOwner() === f.player && (o.getId() === 87 || o.getId() === 88));
   const actor = () => h.actor(0, base);
+  const fitBoxes = new Map();
   async function use(f, itemId = I.LEVER, target = base) {
     const start = ikovAt(f.player), before = ikovItems(f.player), events = [], trace = [];
     const emit = PM.emitItemOnObject;
@@ -875,6 +878,16 @@ function ikovLeverFixture(t) {
         'validated decoded item-on-object reaches actual shared bracket');
       console.log('IKOV_LEVER_USE', JSON.stringify({ itemId, start, end: ikovAt(f.player), trace,
         handled: events.at(-1).handled }));
+      // The user's rev 243 capture ticks 708-711: the box first; the lever goes in as it is continued.
+      const fitBox = f.strings.filter(row => row.args[0] === 'You fit the lever into the bracket.'
+        && row.args[1] === ((229 << 16) | 3)).length;
+      if (f.player.getDialogueManager().isActive() && fitBox > (fitBoxes.get(f.player) ?? 0)) {
+        fitBoxes.set(f.player, fitBox);
+        assert.deepEqual(ikovItems(f.player), before, 'the lever is still held while the box shows');
+        assert.equal(overlay(f), undefined, 'no fitted lever before the box is continued');
+        await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 }]);
+        h.turns();
+      }
       return events.at(-1);
     } finally { capture.mock.restore(); }
   }
@@ -905,19 +918,31 @@ test('Ikov physical lever fits once as an owner-only Pull overlay without unlock
   await h.operate(b, own, 'Pull', false);
   assert.notEqual(b.player.getAttribute(IKOV_UNLOCK), 1); assert.equal(h.overlay(a), own);
   await h.operate(a, own, 'Pull');
+  // The user's rev 243 capture ticks 713-719: macro_lever_switch_down a tick on, ikov_leverdown with the
+  // lever sound the tick after, locked (2402) on the next three ticks, the clunking box four ticks after the lever.
+  const pulled = h.now();
+  assert.notEqual(a.player.getAttribute(IKOV_UNLOCK), 1, 'not on the click tick');
+  h.turns(2);
   assert.equal(a.player.getAttribute(IKOV_UNLOCK), 1); assert.equal(h.overlay(a).getId(), 88);
-  // Rsprox rev 242 recording 912156: ikov_leverdown t539, mesbox t543 (four turns later), once.
+  assert.deepEqual(a.animations.filter(row => row.id === 2140).map(row => row.turn), [pulled + 1]);
+  assert.deepEqual(a.effects.filter(row => row.args[0] === 2400).map(row => row.turn), [pulled + 2]);
   const machinery = 'You hear the clunking of some hidden machinery.';
   const mesbox = () => a.typed.filter(row => row.args[0] === core.ChatType.MESBOX && row.args[1] === machinery);
   const lowered88 = a.shownAt.find(row => row.object === h.overlay(a)).turn;
+  assert.equal(lowered88, pulled + 2);
   assert.equal(mesbox().length, 0, 'no message on the pull turn'); assert.equal(b.typed.filter(row => row.args[1] === machinery).length, 0);
   h.turns(3); assert.equal(mesbox().length, 0, 'not before the recorded delay');
   h.turns(1); assert.equal(mesbox().length, 1); assert.equal(mesbox()[0].turn - lowered88, 4);
+  assert.deepEqual(a.effects.filter(row => row.args[0] === 2402).map(row => row.turn), [pulled + 3, pulled + 4, pulled + 5]);
   h.turns(3); assert.equal(mesbox().length, 1, 'sent once');
   assert.notEqual(h.overlay(a), own); assert.deepEqual(ikovItems(a.player), fitted); h.shared();
   // The old87 packet no longer resolves; it cannot re-pull or replace the current88.
   const lowered = h.overlay(a);
   await h.operate(a, own, 'Pull', false); assert.equal(h.overlay(a), lowered);
+  // The empty bracket is back 19 ticks after the lever went down (tick 734); the gate stays unlocked.
+  h.turns(lowered88 + 18 - h.now()); assert.equal(h.overlay(a), lowered);
+  h.turns(); assert.equal(h.overlay(a), undefined); assert.equal(a.player.getAttribute(IKOV_UNLOCK), 1);
+  h.replay(a); assert.ok(!a.removed.includes(h.base), 'the shared bracket shows again');
 });
 
 test('Ikov unpulled bracket is discarded on logout and area leave while another owner remains intact', async t => {
@@ -965,13 +990,18 @@ test('Ikov real southern gate refuses both leaves until Pull then opens through 
   const snapshot = objects => objects.map(o => [o.getId(), ...ikovAt(o), o.getType(), o.getFace()]);
   const closed = snapshot(gateBases);
   for (const gate of gateBases) {
-    const items = ikovItems(a.player); await h.operate(a, gate, 'Open');
+    const items = ikovItems(a.player), refusals = a.plain.filter(row => row.args[0] === "The door won't open!").length;
+    await h.operate(a, gate, 'Open');
     assert.deepEqual(snapshot(current()), closed); assert.deepEqual(ikovItems(a.player), items);
+    assert.equal(a.plain.filter(row => row.args[0] === "The door won't open!").length, refusals + 1, 'the Wiki refusal');
     assert.ok(a.player.getLocation().getY() >= 9803, 'refusal has not crossed the closed gate');
   }
   a.player.getInventory().adds(I.LEVER, 1); await h.use(a);
   await h.operate(a, gateBases[1], 'Open'); assert.deepEqual(snapshot(current()), closed, 'fitting alone does not unlock');
-  await h.operate(a, h.overlay(a), 'Pull');
+  await h.operate(a, h.overlay(a), 'Pull'); h.turns(6);
+  if (a.player.getDialogueManager().isActive()) {
+    await a.connection.dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 }]); h.turns();
+  }
   assert.equal(a.player.getAttribute(IKOV_UNLOCK), 1); assert.notEqual(b.player.getAttribute(IKOV_UNLOCK), 1);
   const items = ikovItems(a.player);
   await h.operate(a, gateBases[1], 'Open');
@@ -1004,12 +1034,13 @@ test('Ikov real southern gate refuses both leaves until Pull then opens through 
       console.error('IKOV_GATE_RESTORATION_FAILED_AFTER_PRIMARY', cleanupError);
     }
   }
-  const start = a.player.getLocation().clone(), lower = h.overlay(a);
+  const start = a.player.getLocation().clone();
   a.player.moveTo(new core.Location(2664, 3420, 0)); h.turns(4);
   assert.equal(h.overlay(a), undefined); assert.equal(a.player.getAttribute(IKOV_UNLOCK), 1);
   a.player.moveTo(start); h.turns(4);
-  assert.equal(h.overlay(a).getId(), 88); assert.notEqual(h.overlay(a), lower);
-  h.replay(a); assert.ok(a.shown.includes(h.overlay(a))); h.shared();
+  // The lowered lever is not restored: live puts the empty bracket back (tick 734); the gate stays unlocked.
+  assert.equal(h.overlay(a), undefined); assert.equal(a.player.getAttribute(IKOV_UNLOCK), 1);
+  h.replay(a); assert.ok(!a.removed.includes(h.base)); h.shared();
 });
 
 test('Ikov named hooks leave unrelated Lever Pull and matching-name out-of-scope item use unclaimed', async t => {
@@ -1045,9 +1076,11 @@ test('Ikov named hooks leave unrelated Lever Pull and matching-name out-of-scope
 // The pit101-to-southern100 transport is an authored content geometry model;
 // adjacent stands come from the real cache, not a claimed retail falling tile.
 // Stage10/items/skill levels/HP/starts and explicit lifecycle exits are fixtures.
-const IKOV_TRAP_DISARMED = 'temple-of-ikov:trap-disarmed';
-const IKOV_TRAP_UNLOCKED = 'temple-of-ikov:trap-door-unlocked';
-const trapFlag = (f, key) => f.player.getAttribute(key) ?? 0;
+// Live stages (the user's rev 243 capture ticks 1281 and 1291): 20 once the trap is found, 30 on the safe Pull.
+const IKOV_TRAP_DISARMED = 20;
+const IKOV_TRAP_UNLOCKED = 30;
+const ikovQuest = () => require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'temple_of_ikov');
+const trapFlag = (f, stage) => ikovQuest().getStage(f.player) >= stage ? 1 : 0;
 function ikovTrapFixture(t) {
   const h = ikovFixture(t);
   function object(id, x, y, type, face) {
@@ -1161,62 +1194,69 @@ test('Ikov trapped lever Search uses current boosted42 with no XP and only safe 
   assert.deepEqual(ikovItems(a.player), items); assert.equal(a.player.getSkillManager().getExperience(core.Skill.THIEVING), xp); h.shared();
 });
 
-test('Ikov unsearched Pull applies20 once in the cache-derived pit and actual101 climb returns without unlocking', async t => {
+// The user's rev 243 capture TempleOfIkov ticks 1257-1271, from the tick the Pull is handled (H): pull
+// animation H+1, the lowered lever with its sound H+2, human_falling_4 with stumble_loop H+3, put down at
+// (2682,9855) H+4, one step south with "Ouch!" H+6, the 20 damage H+9. The pit ladder puts the player on
+// the trapdoor (2665,9849) a tick after they reach it, with no climb.
+test('Ikov unsearched Pull drops the player in the spike pit on live ticks and the pit ladder returns them', async t => {
   const h = ikovTrapFixture(t), a = h.actor(41), b = h.actor(41);
-  const items = ikovItems(a.player), start = ikovAt(a.player), area = a.player.getArea(), closed = h.pose(h.door);
-  await h.operate(a, h.lever, 'Pull'); h.turns(3);
-  const pit = ikovAt(a.player), at = h.ladder.getLocation(), def = h.ladder.getDefinition();
-  assert.notDeepEqual(pit, start); assert.equal(a.player.getArea(), area);
-  assert.equal(core.RegionManager.blocked(a.player.getLocation(), null), false);
-  assert.equal(core.PathFinder.reachedObject(a.player, at.getX(), at.getY(), def.getSizeX(), def.getSizeY(),
-    h.ladder.getFace(), h.ladder.getType(), def.getBlockingMask()), true, 'real pit stand can operate the real ladder');
-  assert.equal(a.player.getHitpoints(), 40, 'one physical20 hit lands through native HitQueue');
-  assert.equal(a.overhead.filter(row => row.text === 'Ouch!').length, 1);
+  const items = ikovItems(a.player), area = a.player.getArea(), closed = h.pose(h.door);
+  await h.operate(a, h.lever, 'Pull');
+  const pulled = h.now(), seq = name => core.CacheDefinitions.getSeqId(name);
+  const trace = [];
+  for (let turn = 1; turn <= 9; turn++) { h.turns(); trace.push([...ikovAt(a.player), a.player.getHitpoints()]); }
+  assert.deepEqual(a.animations.filter(row => row.id === seq('macro_lever_switch_down')).map(row => row.turn), [pulled + 1]);
+  assert.deepEqual(a.effects.filter(row => row.args[0] === 2400).map(row => row.turn), [pulled + 2]);
+  assert.deepEqual(a.animations.filter(row => row.id === seq('human_falling_4')).map(row => row.turn), [pulled + 3]);
+  assert.deepEqual(a.effects.filter(row => row.args[0] === 2493).map(row => row.turn), [pulled + 3]);
+  assert.deepEqual(trace[3].slice(0, 3), [2682, 9855, 0], 'put down in the pit at H+4');
+  assert.deepEqual(trace[5].slice(0, 3), [2682, 9854, 0], 'one step south at H+6');
+  assert.deepEqual(a.overhead.filter(row => row.text === 'Ouch!').map(row => row.turn), [pulled + 6]);
+  assert.deepEqual(trace.map(row => row[3]).slice(0, 8), Array(8).fill(60), 'no damage before H+9');
+  assert.equal(a.player.getHitpoints(), 40, 'one 20 hit at H+9');
+  assert.equal(a.player.getArea(), area);
   assert.equal(trapFlag(a, IKOV_TRAP_DISARMED), 0); assert.equal(trapFlag(a, IKOV_TRAP_UNLOCKED), 0);
   assert.equal(b.player.getHitpoints(), 60); assert.deepEqual(h.pose(h.currentDoor(a, b)), closed);
   h.turns(3); assert.equal(a.player.getHitpoints(), 40); assert.deepEqual(ikovItems(a.player), items);
-  assert.ok(h.tasks(a).every(task => !task.isRunning())); assert.equal(a.player.getMovementQueue().isMovementBlocked(), false);
-  await h.operate(a, h.ladder, 'Climb-up'); h.turns(4);
-  const returned = ikovAt(a.player), exitAt = h.exit.getLocation(), exitDef = h.exit.getDefinition();
-  assert.notDeepEqual(returned, pit); assert.equal(a.player.getArea(), area); assert.equal(a.player.isNeedsPlacement(), false);
-  assert.equal(core.RegionManager.blocked(a.player.getLocation(), null), false);
-  assert.equal(core.PathFinder.reachedObject(a.player, exitAt.getX(), exitAt.getY(), exitDef.getSizeX(), exitDef.getSizeY(),
-    h.exit.getFace(), h.exit.getType(), exitDef.getBlockingMask()), true, 'return stand reaches actual southern trapdoor');
+  assert.equal(a.player.getMovementQueue().isMovementBlocked(), false);
+  await h.operate(a, h.ladder, 'Climb-up');
+  const climbed = h.now();
+  assert.notDeepEqual(ikovAt(a.player), [2665, 9849, 0], 'not on the click tick');
+  h.turns();
+  assert.deepEqual(ikovAt(a.player), [2665, 9849, 0], 'on the trapdoor a tick later');
+  assert.equal(h.now(), climbed + 1);
+  assert.equal(a.player.isNeedsPlacement(), false);
   assert.equal(a.player.getHitpoints(), 40); assert.deepEqual(ikovItems(a.player), items);
   assert.equal(trapFlag(a, IKOV_TRAP_UNLOCKED), 0);
   a.player.getSkillManager().setCurrentLevels(core.Skill.THIEVING, 42, false);
-  await h.operate(a, h.lever, 'Search for traps'); // ordinary approach after actual101 return; no rescue placement
+  await h.operate(a, h.lever, 'Search for traps');
   assert.equal(trapFlag(a, IKOV_TRAP_DISARMED), 1); assert.equal(trapFlag(a, IKOV_TRAP_UNLOCKED), 0);
-  console.log('IKOV_TRAP_PIT_ROUTE', JSON.stringify({ start, pit, returned, hp: a.player.getHitpoints(),
-    authoredAssociation: 'pit101-to-southern100', exactRetailLandingClaimed: false })); h.shared();
+  h.shared();
 });
 
-test('Ikov pending trap Pull cancels exactly on logout and area exit while other-owner and unrelated tasks survive', async t => {
+test('Ikov a logout mid-fall lands the player in the pit unharmed; leaving the area cancels the fall', async t => {
   const h = ikovTrapFixture(t), a = h.actor(41), b = h.actor(41), aStart = ikovAt(a.player), aItems = ikovItems(a.player);
-  let unrelatedFired = false;
-  const unrelated = new core.CountdownTask({ unrelated: true }, 900, () => { unrelatedFired = true; });
-  core.TaskManager.submit(unrelated); t.after(() => unrelated.stop());
   await Promise.all([a.connection.dispatch([h.pullPacket()]), b.connection.dispatch([h.pullPacket()])]);
-  h.turns();
-  const aTask = h.tasks(a).at(-1), bTask = h.tasks(b).at(-1);
-  assert.ok(aTask?.isRunning() && bTask?.isRunning(), 'both actual decoded actor Pulls are pending before next task turn');
-  assert.notEqual(aTask, bTask); assert.notEqual(aTask.key, bTask.key);
-  PM.emitPlayerLogout({ player: a.player, username: a.player.getUsername() }); // explicit hook fixture, actor remains registered
+  h.turns(2);
+  assert.ok(a.player.getMovementQueue().isMovementBlocked() && b.player.getMovementQueue().isMovementBlocked(), 'both falls under way');
+  a.player.isLoggingOut = () => true;
   PM.emitPlayerLogout({ player: a.player, username: a.player.getUsername() });
-  assert.equal(aTask.isRunning(), false); assert.equal(bTask.isRunning(), true);
+  core.TaskManager.cancelTasks(a.player);
+  delete a.player.isLoggingOut;
+  h.turns();
   assert.equal(a.player.getMovementQueue().isMovementBlocked(), false);
-  h.turns(3);
-  assert.deepEqual(ikovAt(a.player), aStart); assert.equal(a.player.getHitpoints(), 60);
-  assert.equal(b.player.getHitpoints(), 40); assert.equal(bTask.isRunning(), false);
-  assert.equal(unrelated.isRunning(), true); assert.equal(unrelatedFired, false); assert.deepEqual(ikovItems(a.player), aItems);
-  await h.operate(a, h.lever, 'Pull');
-  const replacement = h.tasks(a).at(-1); assert.ok(replacement.isRunning()); assert.notEqual(replacement, aTask);
-  a.player.moveTo(new core.Location(2664, 3420, 0)); h.turns(3); // explicit lifecycle exit, not operation fallback
-  assert.equal(replacement.isRunning(), false); assert.equal(a.player.getMovementQueue().isMovementBlocked(), false);
+  assert.equal(a.player.getHitpoints(), 60, 'no damage');
+  h.turns(9);
+  assert.equal(b.player.getHitpoints(), 40, 'the other fall plays out');
+  assert.equal(b.player.getMovementQueue().isMovementBlocked(), false);
+  assert.deepEqual(ikovItems(a.player), aItems);
+  a.player.moveTo(new core.Location(...aStart)); h.turns(4);
+  await h.operate(a, h.lever, 'Pull'); h.turns(2);
+  a.player.moveTo(new core.Location(2664, 3420, 0)); h.turns(9); // explicit lifecycle exit
+  assert.equal(a.player.getMovementQueue().isMovementBlocked(), false);
   assert.equal(a.player.getHitpoints(), 60); assert.equal(trapFlag(a, IKOV_TRAP_UNLOCKED), 0);
-  a.player.moveTo(new core.Location(...aStart)); h.turns(4); // explicit lifecycle return
-  assert.equal(a.player.getHitpoints(), 60); assert.deepEqual(ikovItems(a.player), aItems);
-  assert.equal(unrelated.isRunning(), true); assert.equal(unrelatedFired, false); h.shared();
+  a.player.moveTo(new core.Location(...aStart)); h.turns(4);
+  assert.equal(a.player.getHitpoints(), 60); assert.deepEqual(ikovItems(a.player), aItems); h.shared();
 });
 
 test('Ikov trap named Search and Pull leave matching-name wrong-placement lever actions unclaimed', async t => {
@@ -1264,7 +1304,7 @@ test('Ikov trapped lever Search animates and a safe Pull lowers the lever for 5 
   const down = lowered();
   assert.ok(down, 'the owner sees the lowered lever');
   assert.deepEqual([down.getType(), down.getFace()], [4, 1]);
-  assert.deepEqual(a.sounds.filter(row => row.args[0] === 2400).map(row => row.turn), [pulled + 2]);
+  assert.deepEqual(a.effects.filter(row => row.args[0] === 2400).map(row => row.turn), [pulled + 2]);
   assert.equal(a.removedAt.some(row => row.object === h.lever && row.turn === pulled + 2), true, 'the shared lever is hidden for the owner');
   assert.equal(b.removed.includes(h.lever) || b.shown.includes(down), false, 'another player still sees the shared lever');
   assert.equal(a.player.getMovementQueue().isMovementBlocked(), false, 'released once the lever is down');
@@ -1284,7 +1324,73 @@ test('Ikov logout while the trapped lever is down restores the owner view', asyn
   assert.equal(trapFlag(a, IKOV_TRAP_UNLOCKED), 1); h.turns(6); h.shared();
 });
 
-const IKOV_WARRIOR_DEFEATED = 'temple-of-ikov:fire-warrior-defeated';
+// The user's rev 243 capture TempleOfIkov ticks 1159-1230: from the south without the Pendant of Lucien worn, Open
+// on either leaf sends "As you reach to open the door a great terror overcomes you!" and the player stumbles one tile
+// back south (exactmove 30/56, human_stumble_back 846 at delay 30); worn, it is a walk-over gate with grate_open (69).
+test('Ikov door of fear turns back a player without the worn Pendant of Lucien and lets the wearer walk through', async t => {
+  const h = ikovFixture(t);
+  core.RegionManager.loadMapFiles(2662, 9815);
+  const leaf = core.MapObjects.get(94, new core.Location(2662, 9815, 0), null);
+  assert.ok(leaf);
+  const a = h.actor(0, leaf);
+  assert.deepEqual(ikovAt(a.player), [2662, 9814, 0]);
+  await h.operate(a, leaf, 'Open');
+  assert.ok(a.plain.some(row => row.args[0] === 'As you reach to open the door a great terror overcomes you!'));
+  const force = a.player.getForceMovement();
+  assert.ok(force, 'stumbles back');
+  assert.deepEqual([force.getSpeed(), force.getReverseSpeed(), force.getAnimation()], [30, 56, 846]);
+  h.turns(2);
+  assert.deepEqual(ikovAt(a.player), [2662, 9813, 0]);
+  assert.equal(core.MapObjects.get(94, new core.Location(2662, 9815, 0), null), leaf, 'the gate stays shut');
+  a.player.getInventory().adds(core.ItemIdentifiers.PENDANT_OF_LUCIEN, 1);
+  a.player.getEquipment().setItem(core.Equipment.AMULET_SLOT, new core.Item(core.ItemIdentifiers.PENDANT_OF_LUCIEN, 1));
+  a.player.getInventory().deleteNumber(core.ItemIdentifiers.PENDANT_OF_LUCIEN, 1);
+  h.walkOver(a.player);
+  await h.operate(a, leaf, 'Open');
+  for (let turn = 0; turn < 6 && a.player.getLocation().getY() < 9815; turn++) h.turns();
+  assert.equal(a.player.getLocation().getY(), 9815, 'walks over the threshold');
+  assert.ok(a.effects.concat(a.sounds).some(row => row.args[0] === 69), 'grate_open');
+  h.turns(3); h.walkOver(null);
+  assert.equal(core.MapObjects.get(94, new core.Location(2662, 9815, 0), null)?.getId(), 94, 'shut again two ticks later');
+});
+
+// The user's rev 243 capture TempleOfIkov ticks 1939-1943: Push on the wall to the Guardians is a walk-over door
+// (inviswall, inactivesecretdoor2 on the tile north, scrape 2410), back two ticks later.
+test('Ikov wall to the Guardians is pushed open, walked over and shuts two ticks later', async t => {
+  const h = ikovFixture(t);
+  core.RegionManager.loadMapFiles(2643, 9892);
+  const wall = core.MapObjects.get(1597, new core.Location(2643, 9892, 0), null);
+  assert.ok(wall); assert.deepEqual([wall.getType(), wall.getFace()], [0, 1]);
+  const a = h.actor(0, wall, false, { stand: new core.Location(2643, 9892, 0) });
+  h.walkOver(a.player);
+  await h.operate(a, wall, 'Push');
+  assert.ok(core.MapObjects.get(1599, new core.Location(2643, 9893, 0), null), 'open wall north of it');
+  assert.ok(a.effects.concat(a.sounds).some(row => row.args[0] === 2410), 'scrape');
+  for (let turn = 0; turn < 4 && a.player.getLocation().getY() < 9893; turn++) h.turns();
+  assert.deepEqual(ikovAt(a.player), [2643, 9893, 0], 'stepped over');
+  h.turns(3); h.walkOver(null);
+  assert.equal(core.MapObjects.get(1597, new core.Location(2643, 9892, 0), null)?.getFace(), 1, 'back two ticks later');
+  assert.equal(core.MapObjects.get(1599, new core.Location(2643, 9893, 0), null), null);
+});
+
+// The user's rev 243 capture TempleOfIkov tick 657-658: the dungeon's double doors at 2645,9828 swing open west
+// (opencastledoubledoorl/r on 2644) with door_open (62) and stay open.
+test('Ikov dungeon double doors open as live and stay open', async t => {
+  const h = ikovFixture(t);
+  core.RegionManager.loadMapFiles(2645, 9828);
+  const door = core.MapObjects.get(1521, new core.Location(2645, 9828, 0), null);
+  assert.ok(door);
+  const a = h.actor(0, door, false, { stand: new core.Location(2646, 9828, 0) });
+  await h.operate(a, door, 'Open');
+  assert.ok(core.MapObjects.get(1522, new core.Location(2644, 9828, 0), null), 'left leaf open');
+  assert.ok(core.MapObjects.get(1525, new core.Location(2644, 9829, 0), null), 'right leaf open');
+  assert.ok(a.effects.concat(a.sounds).some(row => row.args[0] === 62), 'door_open');
+  h.turns(5);
+  assert.ok(core.MapObjects.get(1522, new core.Location(2644, 9828, 0), null), 'still open');
+});
+
+// Live: stage 40 when he dies (the user's rev 243 capture tick 1444).
+const warriorDefeated = f => require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'temple_of_ikov').getStage(f.player) >= 40 ? 1 : 0;
 function ikovWarriorFixture(t) {
   const h = ikovFixture(t);
   core.RegionManager.loadMapFiles(2646, 9870);
@@ -1306,7 +1412,7 @@ function ikovWarriorFixture(t) {
     skills.setMaxLevel(core.Skill.HITPOINTS, 99); skills.setCurrentLevel(core.Skill.HITPOINTS, 99, false);
     f.player.setHitpoints(99);
     assert.equal(quest.getStage(f.player), 10, 'natural started fixture has not paid Winelda');
-    assert.equal(f.player.getAttribute(IKOV_WARRIOR_DEFEATED) ?? 0, 0);
+    assert.equal(warriorDefeated(f), 0);
     assert.ok(f.player.getLocation().getY() <= 9870, 'cache-derived initial stand is on the entry side');
     assert.equal(core.MapObjects.getPrivateArea(f.player, 93, at), door);
     const session = f.player.getSession(), create = session.createActorUpdates;
@@ -1377,9 +1483,9 @@ test('Ikov first door encounter keeps93 closed through both owned overheads and 
   }
   assert.equal(h.quest.getStage(a.player), 10); assert.deepEqual(ikovItems(a.player), items);
   await h.lethalOwnedQueue(a, npc);
-  assert.equal(a.player.getAttribute(IKOV_WARRIOR_DEFEATED), 1);
-  assert.equal(h.quest.getStage(a.player), 10, 'owned death records defeat without jumping past Winelda');
-  assert.equal(b.player.getAttribute(IKOV_WARRIOR_DEFEATED) ?? 0, 0);
+  assert.equal(warriorDefeated(a), 1);
+  assert.equal(h.quest.getStage(a.player), 40, 'his death is stage 40, as live');
+  assert.equal(warriorDefeated(b), 0);
   h.turns(4);
   await h.operate(a, h.closed(), 'Open');
   const force = a.player.getForceMovement(); assert.ok(force, 'authorized passage is explicit controlled force movement');
@@ -1400,7 +1506,7 @@ test('Ikov encounter readiness cancels on owner relocation and logout without a 
   a.player.moveTo(new core.Location(2664, 3420, 0)); // disclosed lifecycle exit before first readiness task
   h.turns(10);
   assert.equal(h.speech.some(row => row.npc === own), false); assert.deepEqual(ikovAt(a.player), [2664, 3420, 0]);
-  h.closed(); assert.equal(b.player.getAttribute(IKOV_WARRIOR_DEFEATED) ?? 0, 0);
+  h.closed(); assert.equal(warriorDefeated(b), 0);
   await h.operate(b, h.door, 'Open'); const other = h.own(b); assert.ok(other);
   PM.emitPlayerLogout({ player: b.player, username: b.player.getUsername() }); // hook fixture keeps actor registered
   h.turns(10);
@@ -1435,6 +1541,11 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   });
   const animation = a.player.performAnimation;
   a.player.performAnimation = anim => { rows.anims.push({ id: anim.getId(), delay: anim.getDelay(), turn: h.now() }); return animation(anim); };
+  const camera = [], cam = a.player.getPacketSender();
+  for (const method of ['sendCameraMoveTo', 'sendCameraLookAt', 'sendCameraReset']) {
+    const original = cam[method].bind(cam);
+    cam[method] = (...args) => { camera.push([method.slice(10), ...args.slice(0, 3), h.now()]); return original(...args); };
+  }
   await h.operate(a, h.door, 'Open');
   const handled = h.now(), npc = h.own(a), tile = npc.getLocation(), start = a.player.getLocation().clone();
   let force = null, forceTurn = null;
@@ -1452,22 +1563,96 @@ test('Ikov Fire Warrior arrives in smoke, casts the fire blast on his second lin
   assert.deepEqual(lines.map(row => row.text), ['You will not pass!', 'Amitus! Setitii!']);
   assert.equal(lines[0].turn, handled + 2, 'first line 2 ticks after he appears');
   const blastTurn = lines[1].turn;
-  // His ordinary magic attacks also use human_caststrike; the scene's blast is the one on his line.
   assert.ok(rows.npcAnims.some(row => row.id === 711 && row.turn === blastTurn), 'human_caststrike with the line');
   assert.deepEqual(rows.npcGraphics.filter(row => row.id === 129 && row.turn === blastTurn).map(row => row.height), [92]);
-  assert.deepEqual(rows.projectiles.filter(row => row.args[4] === 130).map(row => [row.player, row.args[4], row.args[1].getX(), row.args[1].getY(), row.args[3], row.args[8], row.turn]),
+  assert.deepEqual(rows.projectiles.filter(row => row.args[4] === 130 && row.turn <= forceTurn).map(row => [row.player, row.args[4], row.args[1].getX(), row.args[1].getY(), row.args[3], row.args[8], row.turn]),
     [[a.player.getUsername(), 130, 2646, 9870, 130, 76, blastTurn]], 'fire blast travels to the door');
-  const impact = rows.graphics.filter(row => row.args[0].id === 131);
+  const impact = rows.graphics.filter(row => row.args[0].id === 131 && row.turn <= forceTurn);
   assert.deepEqual(impact.map(row => [...at(row), row.args[0].delay, row.args[0].height, row.turn]), [[2646, 9870, 130, 124, blastTurn]]);
-  assert.deepEqual(rows.sounds.filter(row => [155, 156].includes(row.args[0])).map(row => [row.args[0], row.args[5], row.turn]),
+  assert.deepEqual(rows.sounds.filter(row => [155, 156].includes(row.args[0]) && row.turn <= forceTurn).map(row => [row.args[0], row.args[5], row.turn]),
     [[155, 0, blastTurn], [156, 124, blastTurn]]);
   assert.ok(force, 'knock-back force move');
   assert.deepEqual([force.getSpeed(), force.getReverseSpeed(), force.getDirection(), force.getAnimation()], [30, 56, 0, 846]);
   assert.deepEqual(rows.anims.filter(row => row.id === 846).map(row => [row.delay, row.turn]), [[30, forceTurn]], 'stumbles back at delay 30');
   assert.deepEqual(ikovAt(a.player), [start.getX(), start.getY() - 1, 0]);
-  const scene = row => row.player === b.player.getUsername() && [86, 131, 1930, 1629, 155, 156].includes(row.args[0]?.id ?? row.args[0]);
+  // The user's rev 243 capture ticks 1353-1363, from his appearance (1354): the camera cuts to (2641,9868) a tick
+  // before he appears (here on the same tick), looks at the door, pans to him; again on his first line (+2), to the
+  // door a tick after his second (+4), and resets 3 ticks after the knock-back (+9).
+  assert.equal(blastTurn - handled, 3, 'his second line a tick after the first');
+  assert.equal(forceTurn - handled, 6, 'knocked back 3 ticks after it');
+  for (let turn = 0; turn < 6; turn++) h.turns();
+  assert.deepEqual(camera.map(([method, ...rest]) => method === 'Reset' ? [method, rest.at(-1) - handled] : [method, ...rest.slice(0, 3), rest[3] - handled]), [
+    ['MoveTo', 2641, 9868, 1000, 0], ['LookAt', 2646, 9870, 50, 0], ['LookAt', 2646, 9866, 50, 0],
+    ['LookAt', 2646, 9866, 50, 2], ['LookAt', 2646, 9870, 50, 4], ['Reset', 9]]);
+  const scene = row => row.player === b.player.getUsername() && row.turn <= forceTurn && [86, 131, 1930, 1629, 155, 156].includes(row.args[0]?.id ?? row.args[0]);
   assert.equal(rows.graphics.some(scene) || rows.sounds.some(scene)
-    || rows.projectiles.some(row => row.player === b.player.getUsername() && row.args[4] === 130), false, 'another player sees none of the scene effects');
+    || rows.projectiles.some(row => row.player === b.player.getUsername() && row.turn <= forceTurn && row.args[4] === 130), false, 'another player sees none of the scene effects');
+});
+
+// Wiki walkthrough: after the knock-back he "will not attack until you either attack him first or talk to him";
+// recorded: knock-back 1360, the player's attack 1370, his first cast 1374 (the user's rev 243 capture TempleOfIkov).
+test('Ikov Fire Warrior stays passive after his scene until he is challenged or attacked', async t => {
+  for (const provoke of ['talk', 'attack']) {
+    const h = ikovWarriorFixture(t), a = h.actor();
+    await h.operate(a, h.door, 'Open'); const npc = h.own(a); assert.ok(npc);
+    h.turns(12);
+    const hp = a.player.getHitpoints();
+    h.turns(40);
+    assert.equal(h.own(a), npc); assert.equal(npc.getDefinition().isAggressive(), true, 'the definition alone would attack');
+    assert.equal(npc.getCombat().getTarget() === null, true, 'left alone for 40 ticks');
+    assert.equal(a.player.getHitpoints(), hp);
+    if (provoke === 'talk') {
+      const action = { player: a.player, npc, npcId: 3448, stepId: 'Ro3B9M' };
+      PM.emitCustomEvent('npc-dialogue:action', action);
+      assert.equal(action.handled, true);
+    } else {
+      const hit = new core.PendingHit(a.player, npc, core.CombatFactory.getMethod(a.player), { statusDamage: true, damage: 1, handleAfterHitEffects: true });
+      core.CombatFactory.addPendingHit(hit);
+      h.turns(4);
+    }
+    assert.equal(npc.getCombat().getTarget() === a.player, true, `${provoke} starts his attack`);
+    PM.removeNpc(npc);
+  }
+});
+
+// The user's rev 243 capture TempleOfIkov: last ice arrow 1430, his boast 1431 with no click and no ammo message, the
+// arrow lands 1432 and he casts again 1434. Wiki walkthrough: out of ice arrows "he will stop the fight and boast".
+test('Ikov Fire Warrior boasts a tick after the last ice arrow and stops the fight instead of boasting on every cast', async t => {
+  for (const retaliate of [false, true]) {
+    const h = ikovWarriorFixture(t), a = h.actor(), { player } = a;
+    await h.operate(a, h.door, 'Open'); const npc = h.own(a); assert.ok(npc);
+    h.turns(14);
+    const skills = player.getSkillManager();
+    skills.setMaxLevel(core.Skill.RANGED, 50); skills.setCurrentLevel(core.Skill.RANGED, 50, false);
+    const I = core.ItemIdentifiers, worn = player.getEquipment();
+    worn.setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.YEW_SHORTBOW, 1));
+    worn.setItem(core.Equipment.AMMUNITION_SLOT, new core.Item(I.ICE_ARROWS, 1));
+    const style = core.WeaponInterfaces.SHORTBOW;
+    player.setWeapon(style); player.setFightType(style.getFightType()[0]); core.BonusManager.update(player);
+    player.setAutoRetaliate(retaliate);
+    const said = [], send = player.sendMessage.bind(player);
+    player.sendMessage = text => { said.push(String(text)); return send(text); };
+    npc.setHitpoints(59);
+    player.getCombat().attack(npc);
+    let shot = null; const boasts = [], targeted = [];
+    for (let turn = 0; turn < 60; turn++) {
+      h.turns();
+      if (shot === null && !(worn.get(core.Equipment.AMMUNITION_SLOT)?.getId() > 0)) shot = h.now();
+      if (/^Your puny weapons do nothing/.test(player.getDialogueManager().getCurrent()?.getText?.()?.replace(/\s+/g, ' ') ?? '')) {
+        boasts.push(h.now()); targeted.push(npc.getCombat().getTarget() === player);
+        player.getDialogueManager().advance();
+      }
+    }
+    assert.ok(shot !== null, 'the arrow was fired');
+    assert.equal(boasts[0] - shot, 1, 'his boast the next tick');
+    assert.equal(targeted[0], false, 'he stops the fight with it');
+    assert.equal(said.some(text => /no ammo left/.test(text)), false, 'no empty-quiver message');
+    // The landed arrow restarts him; with auto-retaliate on, each of the two casts he then gets off draws one more
+    // refused attack, and that ends it.
+    assert.equal(boasts.length, retaliate ? 3 : 1);
+    if (retaliate) assert.equal(npc.getCombat().getTarget() === null, true, 'passive again');
+    PM.removeNpc(npc);
+  }
 });
 
 test('Ikov foreign death cannot credit a live encounter and relocated authorized carry still restores shared93', async t => {
@@ -1476,14 +1661,14 @@ test('Ikov foreign death cannot credit a live encounter and relocated authorized
   const foreign = PM.spawnNpc({ id: 3448, x: 2647, y: 9867, z: 0, owner: b.player, ownerOnly: true });
   assert.ok(foreign); t.after(() => PM.removeNpc(foreign));
   PM.emitNpcDeath({ killer: a.player, npc: foreign, npcId: 3448 }); // explicit negative event boundary, not death proof
-  assert.equal(a.player.getAttribute(IKOV_WARRIOR_DEFEATED) ?? 0, 0); assert.equal(h.own(a), npc);
-  await h.lethalOwnedQueue(a, npc); assert.equal(a.player.getAttribute(IKOV_WARRIOR_DEFEATED), 1); h.turns(4);
+  assert.equal(warriorDefeated(a), 0); assert.equal(h.own(a), npc);
+  await h.lethalOwnedQueue(a, npc); assert.equal(warriorDefeated(a), 1); h.turns(4);
   await h.operate(a, h.closed(), 'Open'); const force = a.player.getForceMovement(); assert.ok(force);
   const destination = new core.Location(2664, 3420, 0);
   a.player.moveTo(destination); h.turns(4);
   assert.deepEqual(ikovAt(a.player), [2664, 3420, 0], 'stale carry cannot transport a relocated owner from old coordinates');
   assert.equal(a.player.getForceMovement(), null); h.closed();
-  assert.equal(b.player.getAttribute(IKOV_WARRIOR_DEFEATED) ?? 0, 0);
+  assert.equal(warriorDefeated(b), 0);
   assert.equal(b.player.hasFlag('movement:ignore-clipping'), false);
 });
 
@@ -2242,164 +2427,23 @@ test('Ikov ordinary crossing and registered lever Take conserve the same item th
     core.CacheDefinitions.getObject(northern[1].getId()).models, 'actual same-model prerequisite, not consecutive IDs alone');
   const northSteps = () => [2661, 2662].map(x => core.RegionManager.canMovestart(
     new core.Location(x, 9815, 0), new core.Location(x, 9814, 0), 1, 1, null));
-  const northClips = () => [2660, 2661, 2662, 2663].flatMap(x => [9814, 9815, 9816]
-    .map(y => [x, y, core.RegionManager.getClipping(x, y, 0, null)]));
-  const northBefore = northClips();
   assert.deepEqual(northSteps(), [false, false], 'actual standing northern threshold blocks both southward steps');
-  const { OPEN_OBJECT_STATES: northStates, RUNTIME_DOUBLE_DOOR_RECORDS: northRecords } =
-    require('../plugins/objects/Doors.plugin').__internals;
-  const northPriorStates = new Map(northStates), northPriorRecords = new Set(northRecords), northPriorTasks = new Set(ikovTasks);
-  const northOwnedRecords = new Set();
-  const isNorthClosed = snapshot => northClosed.some(original => JSON.stringify(original) === JSON.stringify(snapshot));
-  assert.ok(![...northStates.values()].some(state => state.closed.some(isNorthClosed)),
-    'fixture owns no pre-existing northern open state');
-  assert.ok(!northRecords.some(record => northClosed.some(original => record.privateArea === original.privateArea
-    && record.z === original.location.z
-    && ((record.originalId === original.id && record.originalX === original.location.x && record.originalY === original.location.y)
-      || (record.currentId === original.id && record.x === original.location.x && record.y === original.location.y)))),
-    'fixture refuses pre-existing records related by original identity or exact current lookup identity');
-  // Observe only this actor's synchronous production Open. Preserve this/args/
-  // result; retained actual touched objects also cover a throw before anchor creation.
-  let northOpening = false;
-  const northTouched = new Map(), northRegistered = new Set(), northOwnedStates = new Map(), northOwnedTasks = new Set();
-  const northSet = northStates.set, northSubmit = core.TaskManager.submit;
-  t.mock.method(northStates, 'set', function(anchor, state) {
-    if (northOpening) northOwnedStates.set(anchor, state);
-    return Reflect.apply(northSet, this, [anchor, state]);
-  });
-  t.mock.method(core.TaskManager, 'submit', function(task, ...args) {
-    if (northOpening) northOwnedTasks.add(task);
-    return Reflect.apply(northSubmit, this, [task, ...args]);
-  });
-  const northEmit = PM.emitObjectInteraction;
-  t.mock.method(PM, 'emitObjectInteraction', function(event) {
-    const previous = northOpening;
-    northOpening = event.player === f.player && northern.includes(event.object) && event.clickType ===
-      core.CacheDefinitions.getObject(event.object.getId()).actions.indexOf('Open') + 1;
-    const beforeRecords = northOpening ? new Set(northRecords) : null;
-    try { return Reflect.apply(northEmit, this, [event]); } finally {
-      if (beforeRecords) for (const record of northRecords) if (!beforeRecords.has(record)) northOwnedRecords.add(record);
-      northOpening = previous;
-    }
-  });
-  for (const method of ['register', 'deregister']) {
-    const original = core.ObjectManager[method];
-    t.mock.method(core.ObjectManager, method, function(object, ...args) {
-      if (northOpening) {
-        const at = object.getLocation(), key = at.toString();
-        if (!northTouched.has(key)) northTouched.set(key, { at: at.clone(),
-          objects: [...new Set([...(core.MapObjects.mapObjects.get(core.MapObjects.getHash(at.getX(), at.getY(), at.getZ())) ?? []),
-            ...core.ObjectManager.objectsAt(at)])] });
-        if (method === 'register') northRegistered.add(object);
-      }
-      return Reflect.apply(original, this, [object, ...args]);
-    });
-  }
-  t.after(() => {
-    const errors = [];
-    const clean = action => { try { action(); } catch (error) { errors.push(error); } };
-    let replacement = false;
-    // Exact captured production state/task identities; no guessed anchor/pose.
-    for (const [anchor, state] of northOwnedStates) {
-      const current = northStates.get(anchor);
-      const slotObjects = snapshot => [...new Set([
-        ...(core.MapObjects.mapObjects.get(core.MapObjects.getHash(
-          snapshot.location.x, snapshot.location.y, snapshot.location.z)) ?? []),
-        ...core.ObjectManager.objectsAt(new core.Location(
-          snapshot.location.x, snapshot.location.y, snapshot.location.z)),
-      ])].filter(object => object.getType() === snapshot.type
-        && object.getPrivateArea() === snapshot.privateArea && object.getOwner() === null);
-      const originals = new Set([...northTouched.values()].flatMap(touched => touched.objects));
-      let custodyError;
-      if (current && current !== state) custodyError = 'foreign replacement state';
-      else if (current && !state.closed.every(isNorthClosed)) custodyError = 'foreign closed leaf in owned anchor';
-      else if (current && !state.current.every(snapshot => {
-        const standing = slotObjects(snapshot);
-        return standing.length === 1 && northRegistered.has(standing[0])
-          && JSON.stringify(northPose(standing[0])) === JSON.stringify(snapshot);
-      })) custodyError = 'foreign or missing current leaf before production auto-close';
-      else if (current && !state.closed.every(snapshot => slotObjects(snapshot)
-        .every(object => northRegistered.has(object) || (originals.has(object)
-          && JSON.stringify(northPose(object)) === JSON.stringify(snapshot)))))
-        custodyError = 'foreign occupant in production restore slot';
-      if (custodyError) {
-        replacement = true;
-        errors.push(new Error('northern cleanup preserves/report: ' + custodyError));
-        // Stop only captured own tasks: do not let a later auto-close erase the replacement.
-        for (const task of northOwnedTasks) if (task.key === anchor) clean(() => task.stop());
-        continue; // no production close, state deletion, or subsequent journal teardown
-      }
-      if (!current) continue; // the actual auto-close may already have restored it
-      for (const task of northOwnedTasks) if (task.key === anchor && northStates.get(anchor) === state)
-        clean(() => task.execute());
-      // A submit/execute failure can leave state without completed auto-close.
-      if (northStates.get(anchor) === state) {
-        for (const task of northOwnedTasks) if (task.key === anchor) clean(() => task.stop());
-        northStates.delete(anchor);
-      }
-    }
-    // Finish a partial synchronous Open from its actual touched objects. This
-    // teardown runs after gameplay, never before the original bracket assertions.
-    if (!replacement) {
-      for (const object of northRegistered) clean(() => {
-        const at = object.getLocation();
-        if (core.MapObjects.get(object.getId(), at, object.getPrivateArea()) === object
-          || core.ObjectManager.objectsAt(at).includes(object)) {
-          const standing = [...(core.MapObjects.mapObjects.get(core.MapObjects.getHash(at.getX(), at.getY(), at.getZ())) ?? []),
-            ...core.ObjectManager.objectsAt(at)].filter(other => other.getType() === object.getType()
-            && other.getPrivateArea() === object.getPrivateArea() && other.getOwner() === object.getOwner());
-          assert.ok(standing.every(other => other === object),
-            'partial teardown refuses a foreign occupant before deregistering its owned leaf');
-          core.ObjectManager.deregister(object, true);
-        }
-      });
-      for (const { objects } of northTouched.values()) for (const object of objects) clean(() => {
-        const at = object.getLocation(), current = core.MapObjects.get(object.getId(), at, object.getPrivateArea());
-        if (current && JSON.stringify(northPose(current)) === JSON.stringify(northPose(object))
-          && current.getOwner() === object.getOwner()) return;
-        const standing = [...(core.MapObjects.mapObjects.get(core.MapObjects.getHash(at.getX(), at.getY(), at.getZ())) ?? []),
-          ...core.ObjectManager.objectsAt(at)];
-        assert.ok(!standing.some(other => other.getType() === object.getType()
-          && other.getPrivateArea() === object.getPrivateArea() && other.getOwner() === object.getOwner()),
-          'partial cleanup must not overwrite a foreign replacement in the touched slot');
-        core.ObjectManager.register(object, true);
-      });
-      for (let index = northRecords.length - 1; index >= 0; index--) {
-        const record = northRecords[index];
-        if (!northPriorRecords.has(record) && northOwnedRecords.has(record)) northRecords.splice(index, 1);
-      }
-    }
-    clean(() => assert.deepEqual(northern.map(leaf =>
-      northPose(core.MapObjects.get(leaf.getId(), leaf.getLocation(), null))), northClosed));
-    clean(() => assert.deepEqual(northClips(), northBefore, 'owned gate cleanup restores exact nearby clipping for bystanders'));
-    clean(() => assert.deepEqual(northSteps(), [false, false]));
-    for (const { at, objects } of northTouched.values()) for (const object of objects) clean(() => {
-      const actual = core.MapObjects.get(object.getId(), at, object.getPrivateArea())
-        ?? core.ObjectManager.objectsAt(at).find(other => other === object);
-      assert.ok(actual, 'original touched-tile bystander survives cleanup');
-      assert.deepEqual(northPose(actual), northPose(object)); assert.equal(actual.getOwner(), object.getOwner());
-    });
-    if (errors.length) throw new AggregateError(errors, 'northern gate cleanup/conservation failed');
-  });
+  // The door of fear is a walk-over gate (the user's rev 243 capture ticks 1227-1230): inviswall on the
+  // doorway, the open leaves on the tiles south, grate_open (69); the player steps across and it is back two
+  // ticks later. From the north it asks for no pendant.
+  h.walkOver(f.player);
   await h.operate(f, northern[0], 'Open');
   assert.deepEqual(ikovItems(f.player), carried, 'ordinary gate approach and Open conserve the actual carried lever');
-  const northOpened = [...northStates].filter(([anchor, state]) => northPriorStates.get(anchor) !== state
-    && state.closed.some(isNorthClosed));
-  assert.equal(northOpened.length, 1, 'actual catalog resolved one production northern-door anchor');
-  const [northAnchor, northState] = northOpened[0];
-  assert.deepEqual([...northState.closed].sort((a, b) => a.id - b.id), [...northClosed].sort((a, b) => a.id - b.id),
-    'actual production pairing contains exactly these two original leaves');
-  assert.equal(northState.current.length, 2);
-  for (const pose of northState.current) {
-    const actual = core.MapObjects.get(pose.id, new core.Location(pose.location.x, pose.location.y, pose.location.z), null);
-    assert.ok(actual, 'actual production open pose stands in the map');
-    assert.deepEqual(northPose(actual), pose);
-    assert.equal(actual.getOwner(), null);
-  }
-  assert.notDeepEqual(northState.current, northState.closed, 'Open actually changed the observed pair pose');
-  assert.ok([...ikovTasks].some(task => !northPriorTasks.has(task) && task.key === northAnchor && task.isRunning()),
-    'actual new production anchor owns its auto-close');
-  assert.deepEqual(northSteps(), [true, true], 'ordinary Open actually freed the northern southward threshold');
+  const leaves = [[38848, 2661, 9815], [1574, 2661, 9814], [38848, 2662, 9815], [1573, 2662, 9814]]
+    .map(([id, x, y]) => core.MapObjects.get(id, new core.Location(x, y, 0), null));
+  assert.ok(leaves.every(Boolean), 'inviswall on both doorway tiles and the open leaves south');
+  for (let turn = 0; turn < 4 && f.player.getLocation().getY() >= 9815; turn++) h.turns();
+  assert.equal(f.player.getLocation().getY(), 9814, 'stepped across to the south side');
+  h.turns(3);
+  assert.deepEqual(northern.map(leaf => northPose(core.MapObjects.get(leaf.getId(), leaf.getLocation(), null))), northClosed,
+    'the gate is back two ticks later');
+  assert.deepEqual(northSteps(), [false, false]);
+  h.walkOver(null);
   const bracket = core.MapObjects.get(86, new core.Location(...IKOV_BRACKET, 0), null);
   assert.ok(bracket); assert.equal(bracket.getOwner(), null);
   assert.equal(f.player.getAttribute(IKOV_UNLOCK) ?? 0, 0);
@@ -2413,12 +2457,14 @@ test('Ikov ordinary crossing and registered lever Take conserve the same item th
   }
   assert.equal(uses.length, 1, 'decoded item-on-object reaches the real bracket handler once');
   assert.equal(uses[0].object, bracket); assert.equal(uses[0].itemId, I.LEVER);
-  assert.equal(uses[0].handled, true); assert.equal(f.player.getInventory().getAmount(I.LEVER), 0);
+  assert.equal(uses[0].handled, true); assert.equal(f.player.getInventory().getAmount(I.LEVER), 1, 'held while the fit box shows');
+  await f.connection.dispatch([{ type: 'dialogue_continue', widgetId: (229 << 16) | 4, childIndex: -1 }]); h.turns();
+  assert.equal(f.player.getInventory().getAmount(I.LEVER), 0);
   const fitted = overlay(); assert.ok(fitted); assert.equal(fitted.getId(), 87); assert.equal(fitted.getOwner(), f.player);
   assert.equal(f.player.getAttribute(IKOV_UNLOCK) ?? 0, 0, 'fitting alone does not unlock');
   const afterFit = ikovItems(f.player);
   assert.deepEqual(afterFit, startItems, 'fit consumes exactly the acquired lever and preserves every other item');
-  await h.operate(f, fitted, 'Pull');
+  await h.operate(f, fitted, 'Pull'); h.turns(2);
   assert.equal(f.player.getAttribute(IKOV_UNLOCK), 1); assert.equal(overlay().getId(), 88);
   assert.deepEqual(ikovItems(f.player), afterFit, 'Pull cannot consume a second lever');
   assert.equal(f.player.getHitpoints(), 99); h.shared();

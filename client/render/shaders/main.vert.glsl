@@ -2,8 +2,6 @@
 
 #include "./includes/multi-draw.glsl";
 
-#define TEXTURE_ANIM_UNIT (1.0f / 128.0f)
-
 #define CONTOUR_GROUND_CENTER_TILE 0.0
 #define GROUND_SNAP_RANGE 4.0
 #define GROUND_SNAP_LIFT 1.0
@@ -54,6 +52,7 @@ flat out float v_plane;
 #include "./includes/height-map.glsl";
 
 #include "./includes/vertex.glsl";
+#include "./includes/weather-wind.glsl";
 
 struct ModelInfo {
     vec2 tilePos;
@@ -98,11 +97,7 @@ void main() {
     Material material = getMaterial(vertex.textureId);
     vec2 textureAnimation = vec2(material.animU, material.animV);
 
-    if (u_isNewTextureAnim > 0.5) {
-        v_texCoord = vertex.texCoord + mod(mod(u_currentTime, 128.0) * textureAnimation / 64.0, 1.0);
-    } else {
-        v_texCoord = vertex.texCoord + (u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     v_texId = vertex.textureId;
     v_alphaCutOff = material.alphaCutOff;
 
@@ -137,9 +132,12 @@ void main() {
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
-    localPos /= 128.0;
-
-    localPos += vec3(u_mapPos.x, 0, u_mapPos.y) * vec3(64);
+    vec3 windOffset = vec3(0.0);
+    if (u_worldEntityTransform == mat4(1.0)) {
+        windOffset = weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+    }
+    localPos = localPos / 128.0 + vec3(u_mapPos.x, 0, u_mapPos.y) * 64.0;
+    localPos += clamp(windOffset, vec3(-2.0), vec3(2.0));
     v_worldPos = localPos;
 
     float loadAlpha = smoothstep(0.0, 1.0, min((u_currentTime - u_timeLoaded), 1.0));

@@ -36,11 +36,21 @@ function send(api, { player }) {
   }]);
 }
 
+/**
+ * GET /api/definition-archives: every installed archived definition as a cache file ({ files: [{ kind, id,
+ * dataBase64 }] }). The RuneLite gateway serves them over JS5, since it drops the content data the browser
+ * client reads them from.
+ */
+function files(api) {
+  return { files: api.core.CacheDefinitions.getDefinitionArchiveFiles() };
+}
+
 module.exports = {
   name: "DefinitionArchives",
-  description: "Installs bundled item, NPC and object definition changes at runtime and sends them to every client on login and when they change.",
+  description: "Installs bundled item, NPC and object definition changes at runtime, sends them to every client on login and when they change, and serves them at /api/definition-archives for the RuneLite gateway.",
   register(api) {
     api.onCustomEvent("definition-archives:install", install.bind(null, api));
     api.onPlayerLogin(send.bind(null, api));
+    api.registerContentEndpoint("definition-archives", files.bind(null, api));
   },
 };

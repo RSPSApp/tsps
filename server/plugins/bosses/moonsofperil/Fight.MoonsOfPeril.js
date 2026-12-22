@@ -16,7 +16,11 @@ class Fight {
     this.hp = Common.data.hud.maxHitpoints;
     this.condition = 0;
     this.decayTicks = 0;
-    this.offGlyphDamage = 0;
+    /** The glyph of the fighter's last attack, which the burn watches; none yet (Attacks.arm). */
+    this.lastFocus = null;
+    /** Burns so far this fight, and ticks until the next (Attacks.burn). */
+    this.burns = 0;
+    this.burnWait = 0;
     this.special = null;
     this.state = {};
     this.killed = false;
@@ -28,6 +32,9 @@ class Fight {
   begin() {
     const { player, arena } = this;
     const { hud } = Common.data;
+    // Empty arenas remember the focus without spawning a circle. Materialize it
+    // for the first fighter even when its focus has not changed.
+    arena.moveCircle(arena.circleNow());
     Common.varbit(player, "multiway", 1);
     Common.varbit(player, "hp", this.hp);
     Common.varbit(player, "inCombat", 1);
@@ -64,6 +71,8 @@ class Fight {
     if (!special || this.killed) return;
     this.special = special;
     this.state = {};
+    // Out of the special, the glyph comes back with the next one's attacks (Attacks.arm).
+    this.lastFocus = null;
     special.start(this, offset);
   }
 

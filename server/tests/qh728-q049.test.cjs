@@ -506,6 +506,8 @@ test('Getting Ahead mounts the bloody head and completes once with the canonical
   p.inventory.adds(I.HAMMER, 1);
   p.inventory.adds(I.SAW, 1);
   h.build(p);
+  assert.equal(p.prompt?.title, 'Mount the bloody head?');
+  h.choose(p, 'Yes.');
   h.tick(40);
   assert.equal(h.quest.getStage(p), STAGE.mounted);
   assert.equal(p.varbits.get(VARBIT), STAGE.mounted);
@@ -593,17 +595,17 @@ test('Getting Ahead post-quest Mary unlocks tanning and the Trade route', () => 
   const h = harness(), p = player();
   h.quest.setStage(p, STAGE.complete);
   const variant = h.variant(p, MARY);
-  assert.deepEqual(variant, { page: 'Mary (Getting Ahead)', variant: 'standard-dialogue-after-completing-getting-ahead' });
+  assert.deepEqual(variant, { page: 'Mary (Kebos Lowlands)', variant: 'standard-dialogue-after-completing-getting-ahead' });
   h.line(p, MARY, "Not to worry. If it keeps Gordon happy, so be it. Anyway, thank you for keeping our farm safe. With the beast dealt with, I've been able to get back to tanning again.");
   assert.equal(p.attrs.get('getting-ahead:tanning-unlocked'), 1);
   assert.equal(p.varbits.get(696), 1);
   const tanning = [];
   (h.events['tanning:open'] ??= []).push(event => tanning.push(event));
-  h.action(p, MARY, 'cUU4Bn');
+  h.action(p, MARY, 'UxVUZJ');
   h.tick(1);
   assert.equal(tanning.length, 1);
   assert.deepEqual(h.variant(p, MARY), {
-    page: 'Mary (Getting Ahead)', variant: 'standard-dialogue-after-completing-getting-ahead-after-unlocking-tanning',
+    page: 'Mary (Kebos Lowlands)', variant: 'standard-dialogue-after-completing-getting-ahead-after-unlocking-tanning',
   });
   h.tradeMary(p);
   assert.equal(tanning.length, 2, 'the Trade option opens the same tanning route');

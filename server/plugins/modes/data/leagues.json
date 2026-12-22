@@ -8,7 +8,9 @@
     "totalTasks": 10046,
     "journalTab": 8168,
     "_runeday": "current_runeday, days since 27 February 2002 (the client's date varbit; live sends it with the journal tabs, the Info panel's script reads it). Sent at a league login.",
-    "runeday": 9535
+    "runeday": 9535,
+    "_sailingBlocked": "content_restrict_sailing_serverside: 1 blocks Sailing (client proc sailing_blocked), so the skills tab's total (stat_totallevel, via restrict_content_skill) leaves Sailing out, as the league tasks do. No league had Sailing; Leagues VI sends 1 at every login (rsprox.net 1098, 1164, 1168). Sent at a league login.",
+    "sailingBlocked": 18166
   },
   "varps": {
     "pointsCompleted": 2614,
@@ -71,10 +73,10 @@
       "bossesKilled": 4510, "echoBossesKilled": 4511, "coinsGained": 4512, "coinsLost": 4513,
       "damageDealt": 4514, "cluesCompleted": 4515, "damageTaken": 4516, "deaths": 4517,
       "foodEaten": 4518, "highestValueWorn": 4520, "npcsKilled": 4521,
-      "playersKilled": 4522, "specialAttacks": 4524, "fishCaught": 4527
+      "playersKilled": 4522, "specialAttacks": 4524
     },
-    "_skillCounters": "The potions row reads tracking_potions_sipped (4519), which the Potions plugin owns on every world: one per dose of a potion, sent at login when above 0 (238/04242: 0 -> 318 on login, +1 per chugging barrel dose). The logs and ore rows read tracking_logs_chopped (4525) and tracking_ore_mined (4526), which Woodcutting and Mining own on every world: one per log kept, one per ore, stardust or blessed bone shard kept (Leagues VI captures 237/01098 and 01104: +1 a log; 01102: +1 an iron ore; 01101: +4 for four stardust; 01105: +2/+3 for two/three shards), sent at login when above 0 (01102: 0 -> 739 on login) and persisted with the account. This unit never writes them; its answer asks each skill (event -> { player, count }).",
-    "skillCounters": { "logsChopped": "woodcutting:logs-chopped", "oreMined": "mining:ores-mined", "potionsSipped": "potions:sipped" },
+    "_skillCounters": "The potions row reads tracking_potions_sipped (4519), which the Potions plugin owns on every world: one per dose of a potion, sent at login when above 0 (238/04242: 0 -> 318 on login, +1 per chugging barrel dose). The logs and ore rows read tracking_logs_chopped (4525) and tracking_ore_mined (4526), which Woodcutting and Mining own on every world: one per log kept, one per ore, stardust or blessed bone shard kept (Leagues VI captures 237/01098 and 01104: +1 a log; 01102: +1 an iron ore; 01101: +4 for four stardust; 01105: +2/+3 for two/three shards), sent at login when above 0 (01102: 0 -> 739 on login) and persisted with the account. The fish row reads tracking_fish_caught (4527), which Fishing owns on every world: one per fish kept, sent at login when above 0 (local 1000628, a league world: 26609 at login, +1 per paddlefish; 227/00075: +14 per karambwanji stack). This unit never writes them; its answer asks each skill (event -> { player, count }).",
+    "skillCounters": { "logsChopped": "woodcutting:logs-chopped", "oreMined": "mining:ores-mined", "potionsSipped": "potions:sipped", "fishCaught": "fishing:fish-caught" },
     "varbits": { "highestHit": 11561 },
     "_bossParam": "The NPC param the cache sets on bosses (plugins/npcs/NpcDrops.plugin.js uses the same).",
     "bossParam": 1361
@@ -150,6 +152,7 @@
       "startingLevels": { "HERBLORE": 3 }
     },
     "2": {
+      "startQuests": ["Dragon Slayer I", "Druidic Ritual", "Elemental Workshop I", "Tears of Guthix", "Bone Voyage", "The Dig Site", "Fairytale II - Cure a Queen", "Fairytale I - Growing Pains", "Lost City", "Nature Spirit", "Priest in Peril", "The Restless Ghost", "Shilo Village", "Jungle Potion"],
       "key": "trailblazer",
       "name": "Leagues II - Trailblazer",
       "shortName": "Trailblazer",
@@ -159,6 +162,12 @@
       "_xp": "Wiki Leagues: 5x rising to 16x at relic tier 6; the 8x and 12x steps are Trailblazer Reloaded's (same passives, Wiki Trailblazer_League_(2020)/Guide).",
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "4": 12, "6": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
+      "shopStock": {
+        "_additions": "Wiki Trader Stan's Trading Post (trivia): granite (2kg) at Port Khazard and Catherby in Trailblazer League, for King's Ransom without the Desert. The amount, 5, is ours.",
+        "additions": {
+          "Trader Stan's Trading Post": { "GRANITE_2KG_": { "amount": 5, "near": [[2674, 3144], [2795, 3414]] } }
+        }
+      },
       "passives": { "dropRate": { "fromTier": { "3": 2, "5": 3 } }, "runEnergy": { "fromTier": 1 } }
     },
     "3": {
@@ -168,9 +177,11 @@
       "struct": 3771,
       "colour": 2752445,
       "unlockSpotanim": 2020,
-      "_xp": "Wiki Shattered_Relics_League: 5x; the 8x / 12x / 16x steps come with fragment slots, not relic tiers.",
-      "xpMultiplier": { "base": 5, "fromTier": {} },
-      "startingLevels": {}
+      "_xp": "Wiki Shattered_Relics_League: 5x; 8x / 12x / 16x at the third / fifth / seventh fragment slot.",
+      "xpMultiplier": { "base": 5, "fromTier": { "3": 8, "5": 12, "7": 16 } },
+      "startingLevels": {},
+      "_passives": "This league's tiers are its fragment slots (Wiki Shattered_Relics_League, Tiers).",
+      "passives": { "dropRate": { "fromTier": { "4": 2, "6": 3 } }, "runEnergy": { "fromTier": 2 }, "scrollBoxes": { "fromTier": 2 } }
     },
     "4": {
       "key": "trailblazer-reloaded",
@@ -179,14 +190,25 @@
       "struct": 4699,
       "colour": 16742144,
       "unlockSpotanim": 2603,
+      "shopStock": {
+        "_additions": "The Wiki's league trivia (Lumbridge General Store, Horvik's Armour Shop, Slayer Equipment, Trader Stan's Trading Post) and the league page's Accommodations due to region locking. Amounts no capture or table gives are ours: the amount a shop that sells the item on any world has (fishing bait: Gerrant's 1500; black platelegs: Louie's 1; hunters' crossbow: Leon's 2), the Fortis General Store's recorded 10 pestles and 5 box traps, and the Slayer shop's recorded 50 elemental shields.",
+        "_keep": "Wiki Trailblazer_Reloaded_League: 'shops will restock after every transaction', so a league character's buy or sale leaves the stock as it was.",
+        "keep": true,
+        "generalStores": { "BOX_TRAP": 5 },
+        "additions": {
+          "Lumbridge General Store": { "PESTLE_AND_MORTAR": 10 },
+          "Horvik's Armour Shop.": { "BLACK_PLATELEGS": 1 },
+          "Slayer Equipment (shop)": { "ELEMENTAL_SHIELD": 50 }
+        }
+      },
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "5": 12, "7": 16 } },
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5, "AGILITY": 10 },
       "passives": {
         "dropRate": { "fromTier": { "1": 2, "4": 3, "6": 4, "8": 5 } },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
-        "minigamePoints": { "fromTier": { "2": 3, "5": 5, "7": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault"] },
-        "slayer": { "fromTier": 4, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50 }
+        "minigamePoints": { "fromTier": { "2": 3, "5": 5, "7": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault", "aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing"], "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"], "chompyKills": true },
+        "slayer": { "fromTier": 4, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50, "refundPoints": 150 }
       }
     },
     "5": {
@@ -196,14 +218,31 @@
       "struct": 6211,
       "colour": 2147070,
       "unlockSpotanim": 3044,
+      "shopStock": {
+        "_additions": "The Wiki's league trivia (Lumbridge General Store, Horvik's Armour Shop, Slayer Equipment, Trader Stan's Trading Post) and the league page's Accommodations due to region locking. Amounts no capture or table gives are ours: the amount a shop that sells the item on any world has (fishing bait: Gerrant's 1500; black platelegs: Louie's 1; hunters' crossbow: Leon's 2), the Fortis General Store's recorded 10 pestles and 5 box traps, and the Slayer shop's recorded 50 elemental shields.",
+        "generalStores": { "BOX_TRAP": 5 },
+        "additions": {
+          "Lumbridge General Store": { "PESTLE_AND_MORTAR": 10, "FISHING_BAIT": 1500 },
+          "Slayer Equipment (shop)": { "ELEMENTAL_SHIELD": 50 },
+          "Trader Stan's Trading Post": { "HUNTERS_CROSSBOW": { "amount": 2, "near": [1514, 2973] } }
+        }
+      },
       "xpMultiplier": { "base": 5, "fromTier": { "2": 8, "5": 12, "7": 16 } },
       "_startingLevels": "Wiki Raging_Echoes_League: level 3 Herblore and level 5 Runecraft.",
       "startingLevels": { "HERBLORE": 3, "RUNECRAFTING": 5 },
       "passives": {
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
+        "lootKeysOff": { "fromTier": 0 },
+        "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": "scaled", "oak": 2, "willow": 2, "teak": 2, "mahogany": 2, "maple": 14, "yew": 19, "magic": 19 } },
+        "minigameXpOff": { "fromTier": 0, "minigames": ["soul-wars", "pest-control"], "message": "Buying XP from Soul wars & Pest Control has been disabled this league." },
+        "synapseInstant": { "fromTier": 0 },
+        "zulrahUncapped": { "fromTier": 0 },
+        "teamUniques": { "fromTier": 0, "toaRaidLevel": 500 },
+        "scytheBloodRunes": { "fromTier": 0, "runesPerCharge": 3 },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
-        "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault"] },
+        "farmingTicks": { "fromTier": 1, "multiplier": 5 },
+        "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault", "aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing"], "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"], "chompyKills": true },
         "slayer": { "fromTier": 3, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50 },
         "combatXp": { "fromTier": 3, "multiplier": 2, "skills": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS", "PRAYER"] }
       }
@@ -230,8 +269,9 @@
       "_shopStock": "Leagues VI's news posts (Get Ready For Leagues VI, Launches Today) and the Wiki's Demonic Pacts guides: most shop stock will not deplete. Every league buy recorded (39 shops, 600+ buys in 237/01098, 01102, 01135, 04054 and more) left the stock as it was; the only drops were on main-game worlds (237/04012, 238/04155, 238/04249). Which shops are the 'most' exceptions is not recorded, so none are made. A league character's sale adds nothing either (`shop:keep-stock` with `selling`): 237/01102 sold 21 sapphires to Toci's Gem Store, whose stock stayed 3, and no general-store open in the Leagues VI recordings shows sold stock (league-only rows are in `additions`). Stock main characters sold still goes as it is bought.",
       "shopStock": {
         "keep": true,
-        "_additions": "Fortis Blacksmith and Arcuani's Archery Supplies: their Wiki Demonic Pacts League stock tables. Slayer Equipment: both shields at 50 each in rsprox 237/01106 (anti-dragon shield purchase for 20 coins). Fortis General Store: rsprox 237/01098 and 01102. Auburnvale General Store's fishing rod: rsprox 237/01098. Outer Fortis, Canifis and Aemad: the Wiki Demonic Pacts League stock tables. The fishing rod is added for the league only: no main-world open of that shop is recorded. Aemad's wrath talisman has the Wiki table's own prices (sell 130, buy 40); every other row uses its shop's rates.",
+        "_additions": "Fortis Blacksmith and Arcuani's Archery Supplies: their Wiki Demonic Pacts League stock tables. Slayer Equipment: both shields at 50 each in rsprox 237/01106 (anti-dragon shield purchase for 20 coins). Fortis General Store: rsprox 237/01098 and 01102. Auburnvale General Store's fishing rod: rsprox 237/01098. Outer Fortis, Canifis and Aemad: the Wiki Demonic Pacts League stock tables. The fishing rod is added for the league only: no main-world open of that shop is recorded. Aemad's wrath talisman has the Wiki table's own prices (sell 130, buy 40); Trader Stan's: the Wiki's Sunset Coast hunters' crossbow (the amount, 2, is ours: Leon's). Every other row uses its shop's rates.",
         "additions": {
+          "Trader Stan's Trading Post": { "HUNTERS_CROSSBOW": { "amount": 2, "near": [1514, 2973] } },
           "Fortis Blacksmith": {
             "BRONZE_DAGGER": 5, "IRON_DAGGER": 3, "STEEL_DAGGER": 2,
             "BRONZE_HALBERD": 5, "IRON_HALBERD": 3, "STEEL_HALBERD": 2
@@ -240,19 +280,28 @@
             "BRONZE_KNIFE": 2000, "IRON_KNIFE": 1000, "STEEL_KNIFE": 800
           },
           "Slayer Equipment (shop)": { "ELEMENTAL_SHIELD": 50, "ANTI_DRAGON_SHIELD": 50 },
+          "General Store (Canifis)": { "BLOOD_TALISMAN": 1 },
           "Fortis General Store": { "PESTLE_AND_MORTAR": 10, "BOX_TRAP": 5, "BIRD_SNARE": 5 },
           "Outer Fortis General Store": { "PESTLE_AND_MORTAR": 10, "BOX_TRAP": 5, "BIRD_SNARE": 5 },
           "Auburnvale General Store": { "FISHING_ROD": 5 },
-          "General Store (Canifis)": { "BLOOD_TALISMAN": 1 },
           "Aemad's Adventuring Supplies.": { "WRATH_TALISMAN": { "amount": 1, "price": 130, "sellPrice": 40 }, "RAW_CAVE_EEL": 100 }
         }
       },
       "_passives": "The tier structs' passive text in the rev 241 cache (struct 6436's tier enum, param 1020), as the relic interface shows it: tier 1 boosted drops x2, farming ticks every minute, minigame points x4, no run energy drain, clue scrolls as scroll boxes with saved step progress; tier 3 combat skills (Hitpoints and Prayer included) x1.5, Bigger and Badder free, Slayer task points x5 from the first task, superiors 1/50; tier 4 drops x5, minigame points x8. docs/leagues.md (Tier passives) lists the two left out.",
       "passives": {
+        "raidDifficulty": { "fromTier": 0, "toaRaidLevel": 500, "hitpoints": 1.5, "defence": 1.25, "damage": 1.25 },
         "dropRate": { "fromTier": { "1": 2, "4": 5 } },
+        "quiverAmmoSaving": { "fromTier": 0, "recovery": 80 },
+        "lootKeysOff": { "fromTier": 0 },
+        "respawn": { "divisor": 3, "rocks": { "Clay rocks": 2, "Copper rocks": 2, "Tin rocks": 2, "Iron rocks": 2, "Coal rocks": 11, "Silver rocks": 19, "Gold rocks": 19, "Mithril rocks": 19 }, "trees": { "normal tree": "scaled", "oak": 2, "willow": 2, "teak": 2, "mahogany": 2, "maple": 14, "yew": 19, "magic": 19 } },
+        "zulrahUncapped": { "fromTier": 0 },
+        "teamUniques": { "fromTier": 0, "toaRaidLevel": 500 },
+        "scytheBloodRunes": { "fromTier": 0, "runesPerCharge": 3 },
+        "wildernessBossesOpen": { "fromTier": 0 },
         "runEnergy": { "fromTier": 1 },
         "scrollBoxes": { "fromTier": 1 },
-        "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault"] },
+        "farmingTicks": { "fromTier": 1, "multiplier": 5 },
+        "minigamePoints": { "fromTier": { "1": 4, "4": 8 }, "minigames": ["pest-control", "soul-wars", "castle-wars", "guardians-of-the-rift", "mage-training-arena", "volcanic-mine", "giants-foundry", "mastering-mixology", "mahogany-homes", "tithe-farm", "brimhaven-agility-arena", "warriors-guild", "hallowed-sepulchre", "rooftop-agility", "shooting-stars", "barbarian-assault", "aerial-fishing", "barbarian-assault-queen-kills", "guardians-of-the-rift-pearls", "tai-bwo-wannai-cleanup-favour", "trouble-brewing", "vale-totems"], "chances": ["motherlode-mine:golden-nugget", "fossil-island:fossil", "mining-guild:unidentified-minerals", "rogues-den:lobby-safe"], "chompyKills": true },
         "slayer": { "fromTier": 3, "pointsMultiplier": 5, "freeTasks": 0, "biggerAndBadder": true, "superiorChance": 50 },
         "combatXp": { "fromTier": 3, "multiplier": 1.5, "skills": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC", "HITPOINTS", "PRAYER"] }
       }

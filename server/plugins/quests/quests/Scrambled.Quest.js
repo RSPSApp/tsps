@@ -16,13 +16,14 @@
  *   16995              workbench nails taken
  *
  * The egg jigsaw is interface 922, opened with varp 4756 = dbrow 5397. The cache's own scripts
- * build the 26 pieces, handle drag/rotate and send IF_TRIGGEROPLOCAL when a piece is placed.
- * This plugin records each solved piece in varp 4749 and sends script 7970 to lock it.
+ * build the 26 pieces, handle drag/rotate and send IF_TRIGGEROPLOCAL each time a piece is dropped or
+ * rotated. This plugin locks a piece (script 7970, varp 4749) once it is upright on its spot.
  */
 const Saws = require("../../items/Saws");
 const Hammers = require("../../items/Hammers");
 const createEggNames = require("./Names.Scrambled");
 const createScrambledScenes = require("./Scenes.Scrambled");
+const { triggerInts } = require("../../interface/widgetGroup");
 
 module.exports = function registerScrambledQuest(api) {
   const {
@@ -103,9 +104,9 @@ module.exports = function registerScrambledQuest(api) {
       locIds: [56932, 56933],
       guardianId: NpcIdentifiers.BLACK_JAGUAR_2,
       guardianTile: { x: 1332, y: 3124 },
-      // Recordings 3072 and 1106 both say "one of the eggs"; the Wiki transcript says "its eggs", which the
-      // project's conflict rule keeps until a maintainer accepts the recorded line.
-      warning: "A nearby jaguar doesn't take kindly to you trying to take one of its eggs.",
+      // Recording 3072 (rev 231, normal world, tick 1548) says "one of the eggs"; a live recording beats the Wiki
+      // transcript's "its eggs".
+      warning: "A nearby jaguar doesn't take kindly to you trying to take one of the eggs.",
       taken: "You find an egg. You're not convinced a jaguar laid it, but you take it anyway.",
       noRoom: "You find an egg, but you don't have enough room to take it.",
       giveNpc: MAN_NEZKETI,
@@ -155,13 +156,9 @@ module.exports = function registerScrambledQuest(api) {
 
   const QUEST_ZONE = { minX: 1190, maxX: 1300, minY: 3070, maxY: 3190, levels: [0] };
   const BONES_TILE = new Location(1247, 3156, 0);
-  /**
-   * The cart and whetstone's tools, laid out privately while the quest wants them (they are not world
-   * spawns here: ground-items.json is the dumper's, and it leaves quest rows out). Tiles from capture 3072.
-   */
-  const PLANK_TILE = new Location(1238, 3076, 0);
-  const HAMMER_TILE = new Location(1207, 3108, 0);
-  const SAW_TILE = new Location(1212, 3093, 0);
+  // The cart and whetstone's tools (hammer 1207,3108, saw 1212,3093, planks 1235,3074 and 1238,3076) are
+  // ordinary world spawns in ground-items.json: captures 3072 and 1106 send them on every zone load, to
+  // everyone, before the quest has started.
 
   const WHETSTONE_OBJECT_IDS = new Set([56936, 56938, 56939]);
   const WORKBENCH_OBJECT_ID = 56945;
@@ -299,7 +296,14 @@ module.exports = function registerScrambledQuest(api) {
   const JIGSAW_LOCK_SCRIPT = 7970;
   const JIGSAW_PIECE_COUNT = 26;
   const JIGSAW_SCRIPT_TRIGGER = 1 << 23;
-  // Target positions from Quest Helper's EggSolver, in piece order.
+  /**
+   * A drop (script 7967) and a click on Rotate (7969) both send [piece, x, y, angle]. Live locks a
+   * piece only upright (angle 0) and within 10 px of its spot on each axis: captures 3072 and 1106
+   * locked all 52 pieces at angle 0 and at most (9, 4) and (-5, -10) off, and left drops at
+   * (2, -11), (0, 11), (13, 9) and (-15, -4), and every piece on another angle.
+   */
+  const JIGSAW_SNAP_DISTANCE = 10;
+  // Target positions from Quest Helper's EggSolver, in piece order (the tiles captures 3072 and 1106 lock to).
   const JIGSAW_POSITIONS = [
     [194, 121], [217, 27], [260, 22], [250, 41], [175, 58], [198, 60],
     [288, 71], [231, 71], [231, 99], [257, 113], [273, 115], [306, 119],
@@ -385,7 +389,6 @@ module.exports = function registerScrambledQuest(api) {
     if (quest.getStage(player) === stage) return;
     quest.setStage(player, stage);
     sendEggOnWall(player);
-    ensureTools(player);
   }
 
   const hasAnyTea = (player) =>
@@ -1005,7 +1008,11 @@ module.exports = function registerScrambledQuest(api) {
     return true;
   }
 
-  function takeNails(player, amount) {
+  /**
+   * The cart's nails, cheapest kind first. Not `takeNails`: a second function of that name replaced the
+   * workbench's one, so "Take the nails." took nothing (#8253).
+   */
+  function spendNails(player, amount) {
     for (let left = amount; left > 0; left--) {
       const id = NAIL_ITEM_IDS.find((nail) => held(player, nail));
       if (id === undefined) return;
@@ -1028,7 +1035,7 @@ module.exports = function registerScrambledQuest(api) {
     // The planks and nails go and the repair is saved now, so a logout or death mid-hammer can neither keep
     // them nor lose the repair; the cart itself mends, and the nails are counted off, as the hammering goes.
     take(player, PLANK_ITEM_ID, CART_PLANKS);
-    takeNails(player, CART_NAILS);
+    spendNails(player, CART_NAILS);
     recordMan(player, MAN_KAUAYOTL, TASKED);
     later(player, 1, () => hit(0));
     for (let tick = 1; tick <= CART_NAILS; tick++) {
@@ -1073,7 +1080,13 @@ module.exports = function registerScrambledQuest(api) {
     repairAxe(event);
   }
 
-  /** The damaged axe is only "Inspect"; this is the repaired one, which cannot be worn. */
+  /** The damaged axe's only option (Wiki transcript, "Inspecting the broken axe"). */
+  function inspectAxe(event) {
+    if (event.itemId !== DAMAGED_AXE_ITEM_ID) return false;
+    itemBox(event.player, DAMAGED_AXE_ITEM_ID, "The axe is damaged and needs repairing on a whetstone.");
+  }
+
+  /** The repaired axe cannot be worn (capture 3072, tick 1082). */
   function refuseToWieldAxe(event) {
     if (event.itemId !== FIXED_AXE_ITEM_ID) return false;
     itemBox(event.player, FIXED_AXE_ITEM_ID, "This axe feels a little much for unfamiliar hands to wield it.");
@@ -1260,6 +1273,16 @@ module.exports = function registerScrambledQuest(api) {
     sender.sendInterfaceScript(JIGSAW_LOCK_SCRIPT, [JIGSAW_DBROW, piece, x, y]);
   }
 
+  /** `args` is the trigger's [piece, x, y, angle]: upright and close enough to its spot to snap. */
+  function jigsawPieceInPlace(piece, args) {
+    if (args.length < 4) return false;
+    const [, x, y, angle] = args;
+    const [targetX, targetY] = JIGSAW_POSITIONS[piece];
+    return (angle & 2047) === 0
+      && Math.abs(x - targetX) <= JIGSAW_SNAP_DISTANCE
+      && Math.abs(y - targetY) <= JIGSAW_SNAP_DISTANCE;
+  }
+
   function handleJigsawTrigger(event) {
     const { player } = event;
     if (!event.scriptTrigger || event.groupId !== JIGSAW_GROUP || event.childId !== JIGSAW_PIECES_CHILD) return;
@@ -1269,6 +1292,7 @@ module.exports = function registerScrambledQuest(api) {
     event.handled = true;
     const mask = jigsawMask(player);
     if ((mask & (1 << piece)) !== 0) return;
+    if (!jigsawPieceInPlace(piece, triggerInts(event.argsData))) return;
     const next = mask | (1 << piece);
     player.setAttribute(JIGSAW_ATTRIBUTE, next);
     const sender = player.getPacketSender();
@@ -1323,7 +1347,6 @@ module.exports = function registerScrambledQuest(api) {
       layBones(player);
       quest.complete(player);
     }
-    ensureTools(player);
     refreshQuestList(player);
   }
 
@@ -1344,22 +1367,9 @@ module.exports = function registerScrambledQuest(api) {
     reconcileProgress(player);
   }
 
-  function ensureTools(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_INSPECTED || stage >= STAGE_PLAN) return;
-    const ground = api.getItemOnGroundManager();
-    const lay = (itemId, tile) => {
-      if (!ground.getGroundItem(player.getUsername(), itemId, tile)) ground.registerLocation(player, new Item(itemId, 1), tile);
-    };
-    if (!Hammers.holdsHammer(api.core, player)) lay(HAMMER_ITEM_ID, HAMMER_TILE);
-    if (!Saws.holdsSaw(api.core, player)) lay(SAW_ITEM_ID, SAW_TILE);
-    if (stage >= STAGE_MEN && !held(player, PLANK_ITEM_ID, CART_PLANKS)) lay(PLANK_ITEM_ID, PLANK_TILE);
-  }
-
   function handleZoneEnter({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     recoverPetEgg(player);
-    ensureTools(player);
   }
 
   function handleNpcAdded({ npc }) {
@@ -1532,7 +1542,7 @@ module.exports = function registerScrambledQuest(api) {
   api.onObjectInteraction("Eggs", { Search: searchEggPile });
   api.onItemAction("Egg", { Interact: interactWithPetEgg });
   api.onItemDropPolicy(dropPetEgg);
-  api.onItemAction("Acatzin's axe", { Wield: refuseToWieldAxe });
+  api.onItemAction("Acatzin's axe", { Inspect: inspectAxe, Wield: refuseToWieldAxe });
   api.onNpcDeath(handleNpcDeath);
   api.onZoneEnter(QUEST_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);

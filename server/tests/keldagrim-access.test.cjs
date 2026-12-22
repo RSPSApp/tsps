@@ -38,6 +38,7 @@ test("only the city, not the boatman's entrance-mine dock, marks Keldagrim visit
     onNpcInteraction() {},
     onNpcDialogueVariant() {},
     onNpcDialogueCondition() {},
+    persistAttribute() {},
     onCustomEvent() {},
     emitCustomEvent(name, payload) { if (name === "keldagrim:entered-city") entered.push(payload); },
   });
@@ -74,6 +75,7 @@ test("the ferrymen's Travel takes the 2-coin fare, one coin as the transcript's 
       get coins() { return balance; },
       moveTo: (location) => landings.push([location.getX(), location.getY()]),
       sendMessage() {},
+      setAttribute() {},
       getInventory: () => ({
         getAmount: () => balance,
         deleteNumber: (id, amount) => { balance -= amount; },
@@ -98,4 +100,34 @@ test("the ferrymen's Travel takes the 2-coin fare, one coin as the transcript's 
   // The dialogue engine follows "call" steps into the page's branches.
   const lines = JSON.stringify(picked.flatMap((step) => (step.type === "call" ? page.branches[step.branch] : [step])));
   assert.match(lines, /You don't even have 2 gold coins, humans?!/);
+});
+
+test("the ferrymen land the player on live's far-bank tiles (rsprox captures 1000187, 1000363, 1002261)", () => {
+  Keldagrim._test.init({ core, emitCustomEvent() {} });
+  const live = new Map([
+    [core.NpcIdentifiers.DWARVEN_FERRYMAN, ["2837,10143", "2836,10143"]],
+    [core.NpcIdentifiers.DWARVEN_FERRYMAN_2, ["2863,10134", "2863,10133"]],
+  ]);
+  const random = Math.random;
+  try {
+    for (const [npcId, tiles] of live) {
+      const seen = new Set();
+      for (const roll of [0, 0.49, 0.5, 0.99]) {
+        Math.random = () => roll;
+        let landed;
+        const player = {
+          moveTo: (location) => { landed = `${location.getX()},${location.getY()}`; assert.equal(location.getZ(), 0); },
+          sendMessage() {},
+          setAttribute() {},
+          getInventory: () => ({ getAmount: () => 10, deleteNumber() {} }),
+        };
+        Keldagrim._test.travel({ player, npcId });
+        assert.ok(tiles.includes(landed), `npc ${npcId} landed on ${landed}`);
+        seen.add(landed);
+      }
+      assert.deepEqual([...seen].sort(), [...tiles].sort(), "both captured landing tiles are used");
+    }
+  } finally {
+    Math.random = random;
+  }
 });

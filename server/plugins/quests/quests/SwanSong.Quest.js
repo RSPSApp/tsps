@@ -38,8 +38,9 @@
  *   the shared door plugin, so the quest opens it by stepping the player across
  *   it (the tunnel hole next to it is the shared Agility shortcut).
  * - The battles are real owner-only spawns (8x sea troll 4308, fishing trolls
- *   4309/4310/4311, queen 4315); the Wise Old Man's Saradomin Strikes and his rune
- *   hand-ins are not simulated, and the "out of runes" variant is unreachable.
+ *   4309/4310/4311, queen 4315). The Wise Old Man takes 5 blood, 10 lava and 10
+ *   mist runes. His Saradomin Strikes and the "out of runes" variant are not
+ *   simulated.
  * - The Wise Old Man spawns are static, and both the tunnel NPC (4300) and the
  *   inside one (3365) exist once the transform varbit reaches their range; the
  *   lines where he teleports are transcript text only, so he can linger a stage.
@@ -706,12 +707,14 @@ module.exports = function registerSwanSongQuest(api) {
     }
 
     if (npcId === FRANKLIN_NPC_ID) {
-      if (text.startsWith("Anyway,")) setFlag(player, FRANKLIN_MET_ATTRIBUTE);
+      // Without a tinderbox he is met as he gives one (0s9YAn), so a chat closed before that keeps the offer.
+      if (text.startsWith("Anyway, off you go")) setFlag(player, FRANKLIN_MET_ATTRIBUTE);
       return;
     }
 
     if (npcId === ARNOLD_NPC_ID) {
-      if (text.includes("You go catch 5 fresh monkfish")) setFlag(player, ARNOLD_MET_ATTRIBUTE);
+      // Without a net he is met as he gives one (49LcQc), so a chat closed before that keeps the offer.
+      if (text.includes("You go catch 5 fresh monkfish") && held(player, SMALL_FISHING_NET_ITEM_ID)) setFlag(player, ARNOLD_MET_ATTRIBUTE);
       return;
     }
 
@@ -814,7 +817,7 @@ module.exports = function registerSwanSongQuest(api) {
         if (npcId !== FRANKLIN_NPC_ID) return;
         event.handled = true;
         setFlag(player, FRANKLIN_MET_ATTRIBUTE);
-        if (!held(player, TINDERBOX_ITEM_ID)) player.getInventory().adds(TINDERBOX_ITEM_ID, 1);
+        if (!held(player, TINDERBOX_ITEM_ID)) player.getInventory().forceAdd(player, new api.core.Item(TINDERBOX_ITEM_ID, 1));
         return;
 
       case "OH9j54": // Receive Hammer.
@@ -828,7 +831,7 @@ module.exports = function registerSwanSongQuest(api) {
         event.handled = true;
         setFlag(player, ARNOLD_MET_ATTRIBUTE);
         if (!held(player, SMALL_FISHING_NET_ITEM_ID)) {
-          player.getInventory().adds(SMALL_FISHING_NET_ITEM_ID, 1);
+          player.getInventory().forceAdd(player, new api.core.Item(SMALL_FISHING_NET_ITEM_ID, 1));
         }
         return;
 
@@ -1228,7 +1231,6 @@ module.exports = function registerSwanSongQuest(api) {
   // ==========================================================================
 
   function handleZoneEnter({ player }) {
-    if (player?.isPlayerBot?.() === true) return;
     if (quest.getStage(player) !== STAGE_BATTLE) return;
     if (flag(player, TROLLS_LEFT_ATTRIBUTE) > 0) return;
     if (flag(player, ENTERED_COLONY_ATTRIBUTE)) return;
@@ -1250,7 +1252,6 @@ module.exports = function registerSwanSongQuest(api) {
   function handleLogin({ player }) {
     installObjects();
     refreshQuestList(player);
-    if (player?.isPlayerBot?.() === true) return;
     const stage = quest.getStage(player);
     if (stage === STAGE_BATTLE) ensureBattleTrolls(player);
     if (stage === STAGE_QUEEN) ensureQueen(player);

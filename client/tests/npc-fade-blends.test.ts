@@ -39,7 +39,7 @@ for (const [name, source] of [["main.frag.glsl", glsl], ["actor.wgsl.ts", wgsl]]
 }
 
 // A fading NPC's opaque faces are drawn in the opaque pass, so that pass blends NPC draws.
-assert.match(read("render/webgpu/actors/WebGPUActors.ts"), /blend: alpha \|\| kind === "npc" \? blend : undefined/);
+assert.match(read("render/webgpu/actors/WebGPUActors.ts"), /blend: alpha \|\| kind === "npc" \|\| kind === "gfx" \? blend : undefined/);
 const pass = read("render/render/frame/render4.ts");
 const opaque = pass.slice(pass.indexOf("export function renderOpaqueActorPass"));
 assert.doesNotMatch(opaque.slice(0, opaque.indexOf("\nexport function", 10) >>> 0 || undefined), /host\.draw\((?:drawCall|dynDrawCall)/, "NPC draws go through drawNpcBlended");

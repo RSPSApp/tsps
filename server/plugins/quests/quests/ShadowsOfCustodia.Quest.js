@@ -13,7 +13,7 @@
  * The Stalker Den is an instance copy while the quest needs it (once for the boys, once for Antos)
  * and the real dungeon after completion.
  *
- * The strange creatures' bleed (a custodian stalker mechanic) is not played.
+ * The strange creatures' spore stomp and bleed are handled by CustodianStalkers.plugin.js.
  *
  * Two places handle the page as dumped before osrsreboxed-db corrected it: the bartender's repeat
  * and the end of the longbow hand-in, whose "above" and "below" jumps led nowhere.
@@ -216,7 +216,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   const hasFlag = (player, bit) => (flags(player) & bit) !== 0;
   const bowsMade = (player) => Number(player.getAttribute(BOWS_ATTRIBUTE)) || 0;
   const stageOf = (player) => quest.getStage(player);
-  const isQuestEvent = (event) => (!event.playing || event.playing.page === PAGE)
+  const isQuestEvent = (event) => event.playing?.page === PAGE
     && (!Array.isArray(event.pages) || event.pages.some((page) => page?.page === PAGE));
 
   function setFlag(player, bit) {
@@ -431,8 +431,11 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     const bows = bowsMade(player);
     const tasksDone = wall && hasFlag(player, FLAG.POSTBOW_CHAT);
     switch (stepId) {
-      case "Mh6NHP": return stage === STAGE.NOT_STARTED; // notice board
-      case "XMeGOU": return stage !== STAGE.NOT_STARTED;
+      // The notice board: without the requirements it finds nothing (re-fetched Wiki); with them, or once started, the posters.
+      case "Qmb7BI": return stage === STAGE.NOT_STARTED && !meetsRequirements(player);
+      case "QqjGmd": return stage !== STAGE.NOT_STARTED || meetsRequirements(player);
+      case "a5opgm": return stage === STAGE.NOT_STARTED; // notice board
+      case "9sWiFG": return stage !== STAGE.NOT_STARTED;
       case "d2x19D": return !hasFlag(player, FLAG.BARKEEP); // bartender: first / repeat
       case "dnZSt6": return hasFlag(player, FLAG.BARKEEP);
       case "sE-Xte": return !hasFlag(player, FLAG.SHOPKEEP); // shopkeeper: first / repeat
@@ -569,7 +572,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
     const { player, stepId } = event;
     if (!player || !stepId || !isQuestEvent(event)) return;
     switch (stepId) {
-      case "MxRzlX": // the notice board
+      case "Wu2PLA": // the notice board
         event.box = { items: [SCRIBBLED_NOTE_ITEM_ID, SCRIBBLED_NOTE_ITEM_ID] };
         return;
       case "dgJPR9": // the plank is out of reach
@@ -901,7 +904,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   }
 
   function handleLogin({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     migrateFlags(player);
     syncProgressVarbits(player);
     syncTasksDone(player);

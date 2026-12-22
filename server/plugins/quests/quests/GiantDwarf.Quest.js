@@ -117,7 +117,6 @@ module.exports = function registerGiantDwarfQuest(api) {
   const VERMUNDI_RETURN_VARIANT = "clothes-fit-for-a-king-returning-to-vermundi";
   const VERMUNDI_BOOK_VARIANT = "clothes-fit-for-a-king-talking-to-vermundi-after-giving-her-the-book";
   const BOOK_VARIANT = "clothes-fit-for-a-king-retrieving-the-book";
-  const LIGHT_VARIANT = "clothes-fit-for-a-king-lighting-the-spinning-machine";
   const LIGHT_AGAIN_VARIANT =
     "clothes-fit-for-a-king-attempting-to-light-the-spinning-machine-after-it-is-already-lit";
   const WEARING_CLOTHES_VARIANT = "clothes-fit-for-a-king-wearing-the-clothes";
@@ -139,9 +138,11 @@ module.exports = function registerGiantDwarfQuest(api) {
   const SANTIRI_SAPPHIRES_AFTER_VARIANT =
     "an-axe-fit-for-a-king-using-the-sapphires-on-the-axe-after-having-thurgo-repair-it";
   const WIELD_RESTORED_AXE_VARIANT = "an-axe-fit-for-a-king-trying-to-wield-the-restored-axe";
+  const HUGI_LIBRARY_OPTION = "Can you tell me more about the library?";
   const HUGI_CLOTHES_VARIANT = "clothes-fit-for-a-king-talking-to-hugi";
   const HUGI_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-hugi-with-the-knight-s-sword-incomplete";
   const RELDO_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-reldo-with-the-knight-s-sword-incomplete";
+  const THURGO_REPAIRED_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-he-has-repaired-the-axe";
   const THURGO_AXE_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
   const SECRETARY_TURN_IN_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-turning-in-items";
@@ -165,10 +166,16 @@ module.exports = function registerGiantDwarfQuest(api) {
   const BOATMAN_MINES_VARIANT = "standard-dialogue-mines";
   const BOATMAN_CITY_VARIANT = "standard-dialogue-keldagrim";
   const BOATMAN_RETURN_REPLY = "Yes, please take me.";
-  // The dock anchors are the current cache NPC spawns and Wiki Dwarven Boatman map pins.
-  // Arrival is adjacent; the native regression checks both tiles against the active map.
-  const MINES_BOAT_LANDING = new Location(2841, 10129, 0);
-  const CITY_BOAT_LANDING = new Location(2888, 10226, 0);
+  // Live's landing tiles for the repeat ride (local 1002261 ticks 4688, 5040, 510; local 1002271
+  // tick 474; local 1001613 tick 2619): every ride to the mines and to the city lands on these.
+  const MINES_BOAT_LANDING = new Location(2838, 10127, 0);
+  const CITY_BOAT_LANDING = new Location(2892, 10225, 0);
+  // The ride as captured: fade out at once, busy the next tick, the message and the move 3 ticks
+  // in, the fade back 1 tick later and the overlay closed (busy cleared) 3 ticks after that.
+  const BOAT_RIDE_BUSY_TICKS = 1;
+  const BOAT_RIDE_MOVE_TICKS = 3;
+  const BOAT_RIDE_FADE_IN_TICKS = 4;
+  const BOAT_RIDE_CLOSE_TICKS = 7;
   const VELDABAN_NPC_IDS = new Set([
     NpcIdentifiers.COMMANDER_VELDABAN, // 2228
     NpcIdentifiers.COMMANDER_VELDABAN_2, // 6045
@@ -320,10 +327,15 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   const VARP_GIANT_DWARF = 482; // "giantdwarf_main"
   const VARBIT_STAGE = 571; // "giantdwarf_quest", bits 0-6
+  const VARBIT_VELDABAN_INTRODUCED = 572; // bit 7
+  const VARBIT_SCULPTOR_INTRODUCED = 573; // bit 8
+  const VARBIT_STATUE_INVIS = 575; // bit 10, the broken statue is gone until Riki's model is finished
   const VARBIT_MODEL_STATE = 576; // "giantdwarf_model_state", bits 11-14
   const VARBIT_ORIGINAL_COMPANY = 577; // "giantdwarf_original_company", bits 15-18
   const VARBIT_CURRENT_COMPANY = 578; // "giantdwarf_current_company", bits 19-22
   const VARBIT_PIE_GIVEN = 580; // "giantdwarf_pie_given", bit 24
+  const VARBIT_RED_TRADERS_GONE = 581; // bit 25
+  const VARBIT_RED_AXE_GONE = 582; // bit 26
   const VARBIT_VERMUNDI_BOOK = 584; // "giantdwarf_vermundi_givenbook", bit 28
   const VARBIT_FIXED_AXE = 2781; // bit 29, fully restored the axe at least once
   const VARBIT_GOT_PAIR = 2782; // bit 30, obtained the boot pair
@@ -374,8 +386,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   const BOOK_GIVEN_ATTRIBUTE = "quest.giant_dwarf.book-given";
   const MODEL_ATTRIBUTE = "quest.giant_dwarf.model";
   const PAIR_ATTRIBUTE = "quest.giant_dwarf.pair";
+  const AXE_REPAIRED_ATTRIBUTE = "quest.giant_dwarf.axe-repaired";
   const FIXED_AXE_ATTRIBUTE = "quest.giant_dwarf.fixed-axe";
   const DECLINED_ATTRIBUTE = "quest.giant_dwarf.declined";
+  const VELDABAN_INTRODUCED_ATTRIBUTE = "quest.giant_dwarf.veldaban-introduced";
   const COMPANY_ATTRIBUTE = "quest.giant_dwarf.company";
   const POINTS_ATTRIBUTE = "quest.giant_dwarf.points";
   const COMPANY_POINTS_ATTRIBUTE = "giant-dwarf:company-points";
@@ -418,6 +432,71 @@ module.exports = function registerGiantDwarfQuest(api) {
   const watchState = new WeakMap(); // player -> Dromund is looking
   const bootCase = new WeakMap(); // player -> "inside" | "los" | "clear"
   const lightingState = new WeakMap(); // player -> lighting succeeded
+  const LIGHT_SOUND = 2594; // strike_and_light
+  const LIGHT_SEQ = 2143; // keldagrim_ignite_machine
+  const BUSY_VARBIT = 12393;
+  const LIGHT_TRY_TICKS = 2;
+  const LIGHT_TRIES = 6;
+  const LIGHT_TASK_UNIT = "giant-dwarf:light-machine";
+
+  // Nine recorded attempts (local 1001573/1001613/1001788/1002149/1002180/1002207): on the
+  // click tick seq 2143, synth 2594 and "You bend down to light the logs..."; busy (12393) set the
+  // next tick; sequence + sound repeat and a roll is made every 2 ticks; success lands at +4/+8/+10,
+  // and after the sixth failed roll (+12) both failure lines, even at 40 and 47 Firemaking.
+  // The per-roll chance is not recorded: (32 + level)/256 is inferred to fit those runs.
+  function lightChance(player) {
+    return Math.min(1, (32 + skillLevel(player, Skill.FIREMAKING)) / 256);
+  }
+
+  function lightTry(player) {
+    player.performAnimation(new api.core.Animation(LIGHT_SEQ, 30));
+    player.getPacketSender().sendSound(LIGHT_SOUND, 1, 0);
+  }
+
+  function lightMachine(player) {
+    const { TaskManager, CountdownTask } = api.core;
+    const key = { player, unit: LIGHT_TASK_UNIT };
+    const mq = player.getMovementQueue();
+    mq.setBlockMovement(true).reset();
+    // Our own hold only: a teleport cast in the window takes its own and must keep it.
+    const hold = mq.getBlockMovementGeneration();
+    const at = player.getLocation();
+    const tile = { x: at.getX(), y: at.getY(), z: at.getZ() };
+    const finish = () => {
+      lightingState.delete(player);
+      if (mq.getBlockMovementGeneration() === hold) mq.setBlockMovement(false);
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    };
+    lightingState.set(player, true);
+    player.sendMessage("You bend down to light the logs...");
+    lightTry(player);
+    TaskManager.submit(new CountdownTask(key, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 1)));
+    const roll = (attempt) => TaskManager.submit(new CountdownTask(key, LIGHT_TRY_TICKS, () => {
+      try {
+        // Teleporting (its own hold replaced ours) or moved off: stop without a result.
+        if (player.isRegistered?.() === false || mq.getBlockMovementGeneration() !== hold
+          || !Location.isSameTile(player.getLocation(), tile)) return finish();
+        if (skillLevel(player, Skill.FIREMAKING) >= LIGHT_LEVEL && Math.random() < lightChance(player)) {
+          finish();
+          setMachineState(player, MACHINE_LIT);
+          player.sendMessage("...and successfully start the engine!");
+          return;
+        }
+        if (attempt >= LIGHT_TRIES) {
+          finish();
+          player.sendMessage("...but fail miserably.");
+          player.sendMessage("Perhaps you should improve your firemaking skill? Or just try again...");
+          return;
+        }
+        lightTry(player);
+        roll(attempt + 1);
+      } catch (err) {
+        finish();
+        throw err;
+      }
+    }));
+    roll(1);
+  }
   const skipReturnState = new WeakSet(); // player chose "Explore the area..."
   const meetingCompany = new WeakMap(); // player -> company id during the meeting
 
@@ -436,7 +515,9 @@ module.exports = function registerGiantDwarfQuest(api) {
   }
 
   function setStage(player, value) {
-    if (quest.getStage(player) !== value) quest.setStage(player, value);
+    if (quest.getStage(player) === value) return;
+    quest.setStage(player, value);
+    syncVarbits(player);
   }
 
   function numberAttribute(player, key) {
@@ -546,6 +627,20 @@ module.exports = function registerGiantDwarfQuest(api) {
   function hasAnyAxe(player) {
     for (const itemId of AXE_ITEM_IDS) if (hasItem(player, itemId)) return true;
     return false;
+  }
+
+  function hasOneBoot(player) {
+    return hasItem(player, LEFT_BOOT_ITEM) !== hasItem(player, RIGHT_BOOT_ITEM);
+  }
+
+  /** Thurgo has repaired it, before or after the sapphires went on. */
+  function axeRepaired(player) {
+    return flag(player, AXE_REPAIRED_ATTRIBUTE) || flag(player, FIXED_AXE_ATTRIBUTE);
+  }
+
+  /** Lost after the repair: Santiri sends the player back to Thurgo, who has found it on the beach. */
+  function lostRepairedAxe(player) {
+    return axeRepaired(player) && !hasAnyAxe(player) && !hasModelBit(player, MODEL_AXE);
   }
 
   function companyId(player) {
@@ -660,16 +755,25 @@ module.exports = function registerGiantDwarfQuest(api) {
   // Varbit sync
   // ==========================================================================
 
+  // Capture 105545 (a full retail run) shows varp 482 at every step: 572 is set by
+  // Veldaban's task offer, 573 by Blasidar's commission, 575 is 1 from the start until
+  // the model is finished (stage 30), and completion clears 576/2781/2782 and sets 581/582.
   function syncVarbits(player) {
     const sender = player.getPacketSender();
     const stage = stageOf(player);
-    sender.sendVarbit(VARBIT_MODEL_STATE, modelState(player));
+    const complete = stage >= STAGE_COMPLETE;
+    sender.sendVarbit(VARBIT_VELDABAN_INTRODUCED, stage >= STAGE_BLASIDAR || flag(player, VELDABAN_INTRODUCED_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_SCULPTOR_INTRODUCED, stage >= STAGE_ITEMS || flag(player, DECLINED_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_STATUE_INVIS, stage >= STAGE_STARTED && stage < STAGE_CONSORTIUM ? 1 : 0);
+    sender.sendVarbit(VARBIT_RED_TRADERS_GONE, complete ? 1 : 0);
+    sender.sendVarbit(VARBIT_RED_AXE_GONE, complete ? 1 : 0);
+    sender.sendVarbit(VARBIT_MODEL_STATE, complete ? 0 : modelState(player));
     sender.sendVarbit(VARBIT_ORIGINAL_COMPANY, stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0);
     sender.sendVarbit(VARBIT_CURRENT_COMPANY, companyId(player) || (stage >= STAGE_STARTED ? COMPANY_OUTSIDER : 0));
     sender.sendVarbit(VARBIT_PIE_GIVEN, flag(player, PIE_ATTRIBUTE) ? 1 : 0);
     sender.sendVarbit(VARBIT_VERMUNDI_BOOK, flag(player, BOOK_GIVEN_ATTRIBUTE) ? 1 : 0);
-    sender.sendVarbit(VARBIT_FIXED_AXE, flag(player, FIXED_AXE_ATTRIBUTE) ? 1 : 0);
-    sender.sendVarbit(VARBIT_GOT_PAIR, flag(player, PAIR_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_FIXED_AXE, !complete && flag(player, FIXED_AXE_ATTRIBUTE) ? 1 : 0);
+    sender.sendVarbit(VARBIT_GOT_PAIR, !complete && flag(player, PAIR_ATTRIBUTE) ? 1 : 0);
   }
 
   function handleLogin({ player }) {
@@ -729,16 +833,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       if (clothes >= CLOTHES_TOLD) return VERMUNDI_RETURN_VARIANT;
       return VERMUNDI_FIRST_VARIANT;
     }
-    if (npcId === LIBRARIAN_NPC_ID) {
-      if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
-      const needsImcando =
-        axeStarted(player) &&
-        !questComplete(player, KNIGHTS_SWORD) &&
-        !flag(player, AXE_LIBRARIAN_ATTRIBUTE);
-      if (needsImcando) return HUGI_IMCANDO_VARIANT;
-      if (clothesState(player) <= CLOTHES_TOLD && !flag(player, LIBRARIAN_ATTRIBUTE)) return HUGI_CLOTHES_VARIANT;
-      return null;
-    }
+    if (npcId === LIBRARIAN_NPC_ID) return selectLibrarianVariant(player);
     if (npcId === DROMUND_NPC_ID) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
       if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) return null;
@@ -754,9 +849,44 @@ module.exports = function registerGiantDwarfQuest(api) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
       const repairable =
         hasItem(player, AXE_ITEM) || hasItem(player, AXE_SHARPENED_ITEM) || hasItem(player, AXE_SAPPHIRES_ITEM);
-      return repairable ? THURGO_AXE_VARIANT : null;
+      if (repairable) return THURGO_AXE_VARIANT;
+      return lostRepairedAxe(player) ? THURGO_REPAIRED_VARIANT : null;
     }
     return null;
+  }
+
+  /** The Keldagrim tasks ask whether this quest owns a giver's Talk-to: Santiri and Saro, as selectVariant answers. */
+  function keldagrimGiverHeld(event) {
+    const npcId = event.giver === "Santiri" ? SANTIRI_NPC_ID : event.giver === "Saro" ? SARO_NPC_ID : null;
+    if (npcId !== null && selectVariant({ npcId, player: event.player })) event.held = true;
+  }
+
+  function selectLibrarianVariant(player) {
+    const stage = stageOf(player);
+    if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
+    const needsImcando =
+      axeStarted(player) &&
+      !questComplete(player, KNIGHTS_SWORD) &&
+      !flag(player, AXE_LIBRARIAN_ATTRIBUTE);
+    if (needsImcando) return HUGI_IMCANDO_VARIANT;
+    if (clothesState(player) <= CLOTHES_TOLD && !flag(player, LIBRARIAN_ATTRIBUTE)) return HUGI_CLOTHES_VARIANT;
+    return null;
+  }
+
+  /**
+   * Between a Rock... picks Hugi's talk from its start onwards, also once complete, so this
+   * quest's question joins that menu instead of waiting for a talk that never comes.
+   */
+  function addLibrarianQuestion(notice) {
+    if (notice.npcId !== LIBRARIAN_NPC_ID) return;
+    const options = notice.options ?? [];
+    if (!options.some((option) => option.text === HUGI_LIBRARY_OPTION)) return;
+    const variant = selectLibrarianVariant(notice.player);
+    if (!variant) return;
+    const steps = loadTranscripts(api)[PAGE]?.variants?.[variant] ?? [];
+    const own = steps.find((step) => step.type === "choice")?.options ?? [];
+    const missing = own.filter((option) => !options.some((shown) => shown.text === option.text));
+    if (missing.length) notice.options = [...options, ...missing];
   }
 
   function rikiItemVariant(player) {
@@ -781,6 +911,11 @@ module.exports = function registerGiantDwarfQuest(api) {
   function answerCondition(event) {
     const { player, stepId } = event;
     switch (stepId) {
+      // Myndill: "If the player is partway through The Giant Dwarf:" / "Otherwise:" (re-fetched Wiki).
+      case "rw1oCs":
+        return stageOf(player) >= STAGE_STARTED && stageOf(player) < STAGE_COMPLETE;
+      case "XY4BDM":
+        return !(stageOf(player) >= STAGE_STARTED && stageOf(player) < STAGE_COMPLETE);
       // Commander Veldaban's Between a Rock... branches and the meeting.
       case "N3znPB":
         return questComplete(player, BETWEEN_A_ROCK);
@@ -837,7 +972,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "tFYZ8M":
         return bootCase.get(player) === "clear";
       case "vl8wAf":
-        return (hasItem(player, LEFT_BOOT_ITEM) ? 1 : 0) + (hasItem(player, RIGHT_BOOT_ITEM) ? 1 : 0) === 1;
+        return hasOneBoot(player);
       case "vaffGf":
         return hasItem(player, LEFT_BOOT_ITEM) && hasItem(player, RIGHT_BOOT_ITEM);
       case "k_3nAW":
@@ -869,7 +1004,12 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "sQb13v":
         return hasAnyAxe(player);
       case "qL1UIV":
-        return axeStarted(player) && !hasAnyAxe(player);
+        return axeStarted(player) && !hasAnyAxe(player) && !axeRepaired(player);
+      case "qFX6T8":
+      case "gugFNR":
+        return lostRepairedAxe(player);
+      case "eZxzb6":
+        return hasAnyAxe(player);
       case "ejl4Ta":
         return hasItem(player, AXE_SAPPHIRES_ITEM);
       case "Cm7FiC":
@@ -895,7 +1035,9 @@ module.exports = function registerGiantDwarfQuest(api) {
 
       // The head of a dwarf (Blasidar's item progress).
       case "FQow_g":
-        return !hasModelBit(player, MODEL_BOOTS) && !hasItem(player, EXQUISITE_BOOTS_ITEM);
+        return !hasModelBit(player, MODEL_BOOTS) && !hasItem(player, EXQUISITE_BOOTS_ITEM) && !hasOneBoot(player);
+      case "vle8ye":
+        return !hasModelBit(player, MODEL_BOOTS) && !hasItem(player, EXQUISITE_BOOTS_ITEM) && hasOneBoot(player);
       case "CZdTAG":
         return hasItem(player, EXQUISITE_BOOTS_ITEM);
       case "Oc0Nou":
@@ -913,6 +1055,10 @@ module.exports = function registerGiantDwarfQuest(api) {
         );
       case "bKTj1I":
         return hasItem(player, CLOTHES_ITEM);
+      case "kH-fYV":
+        return hasModelBit(player, MODEL_BOOTS) && hasModelBit(player, MODEL_CLOTHES);
+      case "0SWTvT":
+        return !(hasModelBit(player, MODEL_BOOTS) && hasModelBit(player, MODEL_CLOTHES));
       case "hCNaGR":
         return !hasModelBit(player, MODEL_AXE) && !hasItem(player, AXE_RESTORED_ITEM);
       case "_CrNlB":
@@ -1049,6 +1195,12 @@ module.exports = function registerGiantDwarfQuest(api) {
         text.startsWith("I found it, actually")
       ) {
         giveAxe(player);
+      }
+      return;
+    }
+    if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) {
+      if (lostRepairedAxe(player)) {
+        player.getInventory().adds(flag(player, FIXED_AXE_ATTRIBUTE) ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
       }
       return;
     }
@@ -1212,6 +1364,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (hasItem(player, AXE_ITEM)) {
       player.getInventory().deleteNumber(AXE_ITEM, 1);
       player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
+      player.setAttribute(AXE_REPAIRED_ATTRIBUTE, true);
     }
   }
 
@@ -1542,12 +1695,14 @@ module.exports = function registerGiantDwarfQuest(api) {
         event.end = true;
         meetingCompany.delete(player);
         if (!quest.isComplete(player)) quest.complete(player);
+        syncVarbits(player);
         return;
       case "IZ752f":
         event.handled = true;
         if (!hasItem(player, MEETING_NOTES_ITEM)) player.getInventory().adds(MEETING_NOTES_ITEM, 1);
         meetingCompany.delete(player);
         if (!quest.isComplete(player) && stageOf(player) >= STAGE_VELDABAN) quest.complete(player);
+        syncVarbits(player);
         return;
       case "n9xSMg":
       case "vjghj9":
@@ -1618,6 +1773,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (anotherTaskOffer(event)) return;
+    if ((VELDABAN_NPC_IDS.has(npcId) || BOATMAN_NPC_IDS.has(npcId)) && option === "No, I can't be bothered.") {
+      player.setAttribute(VELDABAN_INTRODUCED_ATTRIBUTE, true);
+      syncVarbits(player);
+    }
     if (VELDABAN_NPC_IDS.has(npcId)) {
       if (option === "Yes, I will do this." && stageOf(player) < STAGE_BLASIDAR) setStage(player, STAGE_BLASIDAR);
       return;
@@ -1645,6 +1804,7 @@ module.exports = function registerGiantDwarfQuest(api) {
         if (stageOf(player) < STAGE_ITEMS) setStage(player, STAGE_ITEMS);
       } else if (option === "No, I can't be bothered.") {
         player.setAttribute(DECLINED_ATTRIBUTE, true);
+        syncVarbits(player);
       }
       return;
     }
@@ -1707,9 +1867,37 @@ module.exports = function registerGiantDwarfQuest(api) {
   function boatmanJourney(player, npcId) {
     if (!BOATMAN_NPC_IDS.has(npcId) || stageOf(player) < STAGE_STARTED
       || player.busy?.() || player.getMovementQueue?.().isMovementBlocked?.()) return false;
-    const destination = npcId === CITY_BOATMAN_NPC_ID ? MINES_BOAT_LANDING : CITY_BOAT_LANDING;
-    player.moveTo(destination.clone());
+    const toMines = npcId === CITY_BOATMAN_NPC_ID;
+    boatRide(player, toMines ? MINES_BOAT_LANDING : CITY_BOAT_LANDING,
+      toMines ? "The dwarf ferries you to the Mines." : "The dwarf ferries you to Keldagrim.");
     return true;
+  }
+
+  /** The faded ferry ride; the player is held from the click until the overlay closes. */
+  function boatRide(player, destination, message) {
+    const { TaskManager, CountdownTask } = api.core;
+    const key = { player, unit: "giant-dwarf-boat-ride" };
+    const sender = player.getPacketSender();
+    const mq = player.getMovementQueue();
+    mq.setBlockMovement(true).reset();
+    const hold = mq.getBlockMovementGeneration();
+    const here = () => player.isRegistered?.() !== false;
+    fade(player, true);
+    TaskManager.submit(new CountdownTask(key, BOAT_RIDE_BUSY_TICKS, () => here() && sender.sendVarbit(BUSY_VARBIT, 1)));
+    TaskManager.submit(new CountdownTask(key, BOAT_RIDE_MOVE_TICKS, () => {
+      // A death or teleport that took its own hold ends the ride where the player is.
+      if (!here() || mq.getBlockMovementGeneration() !== hold) return;
+      player.sendMessage(message);
+      player.moveTo(destination.clone());
+    }));
+    TaskManager.submit(new CountdownTask(key, BOAT_RIDE_FADE_IN_TICKS, () => here() && fade(player, false)));
+    TaskManager.submit(new CountdownTask(key, BOAT_RIDE_CLOSE_TICKS, () => {
+      // A teleport that took its own hold keeps it.
+      if (mq.getBlockMovementGeneration() === hold) mq.setBlockMovement(false);
+      if (!here()) return;
+      sender.sendVarbit(BUSY_VARBIT, 0);
+      sender.closeSubInterface(FADE_UID);
+    }));
   }
 
   function travelWithBoatman({ player, npcId }) {
@@ -1806,11 +1994,8 @@ module.exports = function registerGiantDwarfQuest(api) {
         return;
       }
       event.handled = true;
-      const success = skillLevel(player, Skill.FIREMAKING) >= LIGHT_LEVEL;
-      lightingState.set(player, success);
-      if (success) setMachineState(player, MACHINE_LIT);
-      startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, LIGHT_VARIANT);
-      lightingState.delete(player);
+      if (lightingState.has(player)) return; // already bending down to light it
+      lightMachine(player);
     }
   }
 
@@ -2059,8 +2244,10 @@ module.exports = function registerGiantDwarfQuest(api) {
     BOOK_GIVEN_ATTRIBUTE,
     MODEL_ATTRIBUTE,
     PAIR_ATTRIBUTE,
+    AXE_REPAIRED_ATTRIBUTE,
     FIXED_AXE_ATTRIBUTE,
     DECLINED_ATTRIBUTE,
+    VELDABAN_INTRODUCED_ATTRIBUTE,
     COMPANY_ATTRIBUTE,
     POINTS_ATTRIBUTE,
     JOINED_ATTRIBUTE,
@@ -2097,8 +2284,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);
   api.onNpcsInteraction(SECRETARY_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcsInteraction(DIRECTOR_NAMES, { "Talk-to": handleConsortiumNpc });
   api.onNpcInteraction("Commander Veldaban", { "Talk-to": talkToVeldaban });

@@ -8,10 +8,14 @@
  *   a grave (handled by Death.Gravestones); default false if the plugin is disabled.
  * - `gravestones:state` { player } -> grave ({ items, fee, officeFee } or null), office
  *   (120 slots of { id, amount, fee } or null), coffer, style, metDeath, inTutorial, ironman.
+ * - `world-map:markers` { player } -> grave: the { x, y, z } the world map marks (the grave's own
+ *   tile, not the death's), left null without a grave.
  * - `gravestones:expire` { player }: the grave collapses now (Death collecting it early).
  * - `gravestones:forfeit` { player }: the grave and Death's Office's items are destroyed.
- * - `gravestones:pay-fee` { player, amount, office } -> source ("coffer", "inventory", "bank" or
- *   null), message: the death-fee payment, Coffer first.
+ * - `gravestones:pay-fee` { player, amount, office } -> source, message, lines: the death-fee payment. For a retrieval
+ *   service, `amount` comes from the first source that covers it ("coffer", "inventory" or "bank", else null), so a
+ *   service asks once for each source's part. With `office`, Death's Office's fee: every source that pays its part, the
+ *   stored coins included ("office", or null when they can't), and `lines` has all the lines.
  * - `gravestones:fee` { player, items } -> fee: what a grave of these { id, amount } would cost.
  * - `gravestones:office-take` { player, slot, count } -> taken: moves up to `count` of an office
  *   stack into the inventory, as far as it fits.
@@ -27,7 +31,9 @@
  *   choice comes after a week.
  * Emitted: `gravestones:first-grave` { player, accepted } when a player who hasn't met Death gets
  * a grave; `gravestones:grave-location` { player, location, tile } for an instance to say where
- * its deaths' graves go.
+ * its deaths' graves go. A death without a grave (an Ultimate Ironman's, or any with graves off)
+ * drops its items on that tile too. `gravestones:survives-wilderness` { player, item, survives } asks whether a
+ * supply lost in the Wilderness goes in the grave instead of being deleted (a looting bag's do).
  */
 const Common = require("./Common.Gravestones");
 const Storage = require("./Storage.Gravestones");
@@ -41,6 +47,7 @@ function state(query) {
   const held = Storage.grave(player);
   query.grave = held
     ? {
+      location: { x: held.x, y: held.y, z: held.z },
       items: held.items.map((entry) => ({ ...entry })),
       fee: Grave.fee(player, held),
       officeFee: held.items.reduce((sum, { id, amount }) => sum + Fees.officeFee(id, iron) * amount, 0),
@@ -52,6 +59,11 @@ function state(query) {
   query.metDeath = Storage.metDeath(player);
   query.inTutorial = Storage.inTutorial(player);
   query.ironman = Common.ironmanMode(player);
+}
+
+function worldMapMarkers(markers) {
+  const held = Storage.grave(markers.player);
+  if (held) markers.grave = { x: held.x, y: held.y, z: held.z };
 }
 
 function expire({ player }) {
@@ -71,8 +83,18 @@ function forfeit({ player }) {
 
 function payFee(request) {
   const { player, amount, office } = request;
-  request.source = Fees.pay(player, amount);
-  request.message = request.source && amount > 0 ? Fees.paymentMessage(request.source, amount, office) : null;
+  Object.assign(request, { source: null, message: null, lines: [] });
+  if (amount <= 0) {
+    request.source = "free";
+  } else if (office) {
+    const paid = Fees.pay(player, amount, { stored: Storage.office(player), office });
+    if (!paid) return;
+    Storage.setOffice(player, paid.stored);
+    Object.assign(request, { source: "office", message: paid.lines.at(-1), lines: paid.lines });
+  } else {
+    const paid = Fees.payFromOne(player, amount);
+    if (paid) Object.assign(request, paid, { lines: [paid.message] });
+  }
 }
 
 function officeTake(request) {
@@ -132,6 +154,7 @@ function attach(api) {
   Common.bind(api);
   api.onCustomEvent("gravestones:fee", feeFor);
   api.onCustomEvent("gravestones:state", state);
+  api.onCustomEvent("world-map:markers", worldMapMarkers);
   api.onCustomEvent("gravestones:expire", expire);
   api.onCustomEvent("gravestones:forfeit", forfeit);
   api.onCustomEvent("gravestones:pay-fee", payFee);

@@ -53,6 +53,31 @@ function fitting(player, payment, output, count) {
   return plan.getAddableAmount(new Item(output, count));
 }
 
+/** Preset, untradeable and unbankable copies keep their restrictions: she never turns one into a plain herb. */
+function restricted(item) {
+  const { Item } = core;
+  return item?.isPresetItem?.() === true
+    || item?.getMetaValue?.(Item.PRESET_META) === true
+    || item?.getMetaValue?.(Item.UNTRADEABLE_META) === true
+    || item?.getMetaValue?.(Item.UNBANKABLE_META) === true;
+}
+
+/** How many of `id` the inventory holds as unrestricted copies. */
+function plainAmount(inventory, id) {
+  return inventory.getItems().reduce((sum, item) => (item && item.getId() === id && !restricted(item) ? sum + item.getAmount() : sum), 0);
+}
+
+/** Takes `count` unrestricted copies of `id`, by slot, so a restricted copy of the same id stays put. */
+function takePlain(inventory, id, count) {
+  let left = count;
+  inventory.getItems().forEach((item, slot) => {
+    if (left <= 0 || !item || item.getId() !== id || restricted(item)) return;
+    const take = Math.min(item.getAmount(), left);
+    inventory.deleteAtSlot(slot, take, false);
+    left -= take;
+  });
+}
+
 /** Cleans every grimy herb she is paid for, unnoted first, then noted after the hard Desert Diary. */
 function cleanAll(player, npcId) {
   const inventory = player.getInventory();
@@ -67,13 +92,13 @@ function cleanAll(player, npcId) {
     const definition = core.ItemDefinition.forId(id);
     if (definition.isNoted() && !notes) continue;
     const clean = cleanFor(definition.isNoted() ? definition.unNote() : id);
-    const wanted = Math.min(inventory.getAmount(id), affordable);
+    const wanted = Math.min(plainAmount(inventory, id), affordable);
     if (!clean || wanted <= 0) continue;
     const output = definition.isNoted() ? notedOf(clean) : clean;
     const count = fitting(player, [[id, wanted], [ItemIdentifiers.COINS, wanted * COST]], output, wanted);
     if (count < wanted) refused = true;
     if (count <= 0) continue;
-    inventory.deleteNumber(id, count);
+    takePlain(inventory, id, count);
     inventory.deleteNumber(ItemIdentifiers.COINS, count * COST);
     inventory.adds(output, count);
     affordable -= count;
@@ -138,7 +163,9 @@ function herbsCarried(player) {
       const potion = unfinishedFor(player, herbId, baseId);
       if (potion) potions.set(baseId, potion);
     }
-    if (potions.size) herbs.set(herbId, { potions, unnoted: inventory.getAmount(herbId), noted: inventory.getAmount(notedOf(herbId)) });
+    const unnoted = plainAmount(inventory, herbId);
+    const noted = plainAmount(inventory, notedOf(herbId));
+    if (potions.size && unnoted + noted > 0) herbs.set(herbId, { potions, unnoted, noted });
   }
   return herbs;
 }
@@ -151,7 +178,7 @@ function makeUnfinished(event) {
   }
   const inventory = player.getInventory();
   const { ItemIdentifiers } = core;
-  const vials = new Map(bases().map((id) => [id, { unnoted: inventory.getAmount(id), noted: inventory.getAmount(notedOf(id)) }]));
+  const vials = new Map(bases().map((id) => [id, { unnoted: plainAmount(inventory, id), noted: plainAmount(inventory, notedOf(id)) }]));
   let affordable = Math.floor(inventory.getAmount(ItemIdentifiers.COINS) / COST);
   // rsprox_transcripts/232/03159.txt: Zahur's own refusals, as dialogue, for what is missing (no herbs, no vials, no
   // coins; 16028, 12090, 15340, with the chatsad1, chatsad2 and chatsad2 chatheads), and nothing said when she makes
@@ -177,8 +204,8 @@ function makeUnfinished(event) {
         const count = fitting(player, [[herbItem, wanted], [vialItem, wanted], [ItemIdentifiers.COINS, wanted * COST]], output, wanted);
         if (count < wanted) refused = true;
         if (count <= 0) continue;
-        inventory.deleteNumber(herbItem, count);
-        inventory.deleteNumber(vialItem, count);
+        takePlain(inventory, herbItem, count);
+        takePlain(inventory, vialItem, count);
         inventory.deleteNumber(ItemIdentifiers.COINS, count * COST);
         inventory.adds(output, count);
         held[kind] -= count;

@@ -1,3 +1,5 @@
+import { SceneFrameHold } from "../render/SceneFrameHold";
+import { recorder } from "../common/debug/FrameRecorder";
 import { getClientCycle } from "../network/serverConnection/timing";
 import { NativeCameraTurn, NO_CAMERA_KEYS, turnCameraFromInput, type CameraTurnKeys } from "./input/NativeCameraTurn";
 import { Schema } from "leva/dist/declarations/src/types";
@@ -84,6 +86,8 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
     mapManager: MapManager<T>;
     uiHidden: boolean = false;
+    /** Presents the last scene while the player's square builds. */
+    readonly sceneFrameHold = new SceneFrameHold();
     widgetsOverlay?: WidgetsOverlay;
     private readonly minimapSources = new Map<number, SdMapLoaderInput>();
     private readonly minimapRequests = new Map<number, { source: SdMapLoaderInput; retryAt: number }>();
@@ -297,7 +301,10 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
         }
         try {
             if ((typeof document !== "undefined" && document.hidden) || (hd?.powerSaving && this.isHdPowerSaving())) {
-                limit = limit > 0 ? Math.min(limit, 30) : 30;
+                // Max background FPS (device option 26). Unset keeps the 30 cap. 0 is Unlimited.
+                const background = this.osrsClient?.backgroundFpsLimit;
+                const hiddenCap = background === undefined || background === null ? 30 : background;
+                if (hiddenCap > 0) limit = limit > 0 ? Math.min(limit, hiddenCap) : hiddenCap;
             }
         } catch {}
         return limit > 0 ? limit : 0;
@@ -632,7 +639,7 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
             input: inputManager,
             deltaTime: 0,
         });
-        if (zoomDelta !== 0 && !pluginHandlesCameraScroll) {
+        if (zoomDelta !== 0 && !pluginHandlesCameraScroll && this.osrsClient.settings?.scrollWheelZoomEnabled !== false) {
             if (
                 !this.osrsClient.followPlayerCamera &&
                 camera.projectionType === ProjectionType.PERSPECTIVE
@@ -887,6 +894,9 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
      * the follow camera) agrees. Outside the frame the positions are the cycle's again.
      */
     protected override onRenderStart(): void {
+        if (recorder && !document.hidden) {
+            recorder.begin(this.type, getPerformancePolicy().preset, this.stats);
+        }
         const fraction = clientCycleFraction(getClientCycleFloat());
         this.osrsClient.playerEcs.setRenderFraction(fraction);
         this.osrsClient.npcEcs.setRenderFraction(fraction);
@@ -902,8 +912,29 @@ export abstract class GameRenderer<T extends MapSquare = MapSquare> extends Rend
 
         // URL/search params syncing removed; no-op when camera updates
 
+        recorder?.mark("afterFrame");
         this.osrsClient.inputManager.onFrameEnd();
         this.osrsClient.camera.onFrameEnd();
         this.osrsClient.clientPlugins.afterFrame(this.canvas);
+        if (recorder && !document.hidden) {
+            recorder.mark();
+            const { camera, playerEcs, npcEcs } = this.osrsClient;
+            recorder.set("players", playerEcs.getActiveCount());
+            recorder.sampleNpcs(npcEcs);
+            recorder.set("cameraX", camera.getPosX());
+            recorder.set("cameraY", camera.getPosY());
+            recorder.set("cameraZ", camera.getPosZ());
+            recorder.set("yaw", camera.getYaw());
+            recorder.set("pitch", camera.pitch);
+            recorder.set("zoom", camera.viewportZoom);
+            recorder.set("visibleMaps", this.mapManager.visibleMaps.length);
+            recorder.set("loadedMaps", this.mapManager.mapSquares.size);
+            recorder.set("pendingMaps", this.mapManager.loadingMapIds.size);
+            recorder.set("width", this.canvas.width);
+            recorder.set("height", this.canvas.height);
+            recorder.set("hd", Number(this.osrsClient.clientPlugins.hdEnabled()));
+            recorder.set("geometryBytes", this.stats.geometryGpuBytes);
+            recorder.end();
+        }
     }
 }

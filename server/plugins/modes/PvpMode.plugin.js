@@ -50,15 +50,19 @@ class OpenPresetsAfterDeath extends Task {
 }
 
 function openPresetsAfterDeath({ victim }) {
-  if (!victim || victim.isPlayerBot?.() || !Presets.shouldOpenOnDeath(victim) || !Presets.canUsePresets(victim, true)) return;
+  if (!victim || !Presets.shouldOpenOnDeath(victim) || !Presets.canUsePresets(victim, true)) return;
   TaskManager.submit(new OpenPresetsAfterDeath(victim));
 }
 
 /**
  * Presets assume the unlocked prayers, so PvP mode hands them out without the quests and scrolls,
  * but only to an account that may load presets: an Ironman (every league character) earns them.
+ * Deadeye and Mystic Vigour stay on their scrolls. Those replace Eagle Eye and Mystic Might, so
+ * handing the slots out would show the new prayers to anyone who can open presets.
  */
 function bypassPrayerUnlocks(event) {
+  const name = event.prayer?.getPrayerName?.();
+  if (name === "Eagle Eye" || name === "Mystic Might") return;
   if (Presets.accountMayUsePresets(event.player)) event.bypass = true;
 }
 
@@ -70,8 +74,8 @@ module.exports = {
     pluginApi = api;
     TaskManager = api.getTaskManager();
     Presets.register(api);
-    api.registerCommand("presets", openPresets, undefined, "Open the presets interface");
-    api.registerCommand("kits", openPresets, undefined, "Open the presets interface");
+    api.registerCommand("presets", openPresets, api.core.PlayerRights.NONE, "Open the presets interface");
+    api.registerCommand("kits", openPresets, api.core.PlayerRights.NONE, "Open the presets interface");
     api.onPlayerDefeated(openPresetsAfterDeath);
     api.onCustomEvent("presets:open", openPresets);
     api.onCustomEvent("prayer:unlocks-bypass", bypassPrayerUnlocks);

@@ -418,6 +418,34 @@ test('the poisoned trough: four game messages, the rats walk over, die and come 
   assert.equal(f.p.getAttribute(BITS) & (1 << 5), 1 << 5, 'the poison is remembered');
 });
 
+for (const [name, bStart, logout] of [['one tile behind', 2580, false], ['two tiles behind', 2581, false], ['but logs out while it waits', 2580, true]]) {
+  test(`two poisoned players at the gate, the second (${name}) continues its box while the first one's crossing has the gate open`, async (t) => {
+    const a = fixture(t, [2580, 9656, 0]);
+    const b = fixture(t, [bStart, 9656, 0]);
+    for (const f of [a, b]) started(f, 4, 1 << 5);
+    await a.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+    await b.clickLoc(locId('ctratgatec'), 2579, 9656, 1);
+    for (let i = 0; i < 4; i++) { a.step(); b.step(); }
+    assert.equal(a.read()?.[0], 'box');
+    assert.equal(b.read()?.[0], 'box');
+    await a.cont();
+    a.step();
+    assert.ok(loc(38848, 2579, 9656), 'the first player has the gate open');
+    const waiting = b.at();
+    await b.cont();
+    if (logout) {
+      core.TaskManager.cancelTasks(b.p);
+      b.p.setRegistered(false);
+    }
+    for (let i = 0; i < 8; i++) { a.step(); b.step(); }
+    assert.deepEqual(a.at(), [2578, 9656, 0]);
+    if (logout) assert.deepEqual(b.at(), waiting, 'a player who left crosses nothing');
+    else assert.deepEqual(b.at(), [2578, 9656, 0], 'the second player is on the far side too');
+    assert.ok(loc(locId('ctratgatec'), 2579, 9656), 'the gate is back');
+    assert.equal(loc(38848, 2579, 9656), null, 'no inviswall is left on the gate tile');
+  });
+}
+
 // ----- Finishing up ----------------------------------------------------------------------------------------------
 
 test('Kojo with all four cogs placed: the recorded lines, varp 10 5 -> 8 as the reward line is continued, and the scroll (ticks 11537-11560)', async (t) => {
@@ -651,4 +679,46 @@ test('the black cog: smiths gloves (i) and a jug of water take the water branch 
   assert.equal(a.amount(I().BLACK_COG), 1);
   assert.equal(b.amount(I().BLACK_COG), 0, 'the second box finds the floor empty');
   assert.equal(b.amount(I().BUCKET_OF_WATER), 1, 'and keeps the water');
+});
+
+test('Kojo\'s watch with a chart and a sextant: the recorded lines, then an item box showing the watch, which is in the pack as it opens (capture 2597, ticks 2736-2744)', async (t) => {
+  const f = fixture(t, [2569, 3248, 0]);
+  started(f, 6, 0b11111);
+  f.give(I().CHART); f.give(I().SEXTANT);
+  const kojo = f.npc(KOJO(), [2569, 3249, 0]);
+  await f.clickNpc(kojo, 1);
+  let heldWhenShown = null;
+  const lines = await f.talk([], { onLine: (line) => { if (line[0] === 'item') heldWhenShown = f.amount(I().WATCH); } });
+  assert.deepEqual(lines, [
+    ['player', 'player', 'Hello.'],
+    ['npc', KOJO(), 'Hello, traveller, how can I help?'],
+    ['player', 'player', "I'm trying to learn how to be a navigator."],
+    ['npc', KOJO(), "I don't know if I can help you there."],
+    ['player', 'player', 'The professor from the Observatory says that I need a watch.'],
+    ['npc', KOJO(), "Ah, that I can help you with. I've been tinkering with this new idea of a watch and made a few. The problem is the villagers don't see the point as they have the Clock Tower!"],
+    ['player', 'player', 'Can I have one?'],
+    ['npc', KOJO(), "You can have this one! It's the display model."],
+    ['item', I().WATCH, 'Brother Kojo has given you a watch.'],
+  ]);
+  assert.equal(heldWhenShown, 1, 'the watch is in the pack as the box opens');
+  assert.equal(f.amount(I().WATCH), 1, 'one watch');
+
+  // With the watch held Kojo is back to his after-quest lines.
+  await f.clickNpc(kojo, 1);
+  assert.deepEqual(texts(await f.talk()), ['Hello again Brother Kojo.', "Oh hello there traveller. You've done a grand job with the clock. It's just like new."]);
+  assert.equal(f.amount(I().WATCH), 1);
+});
+
+test('Kojo\'s watch with a full pack: no box and no watch (ours, unrecorded)', async (t) => {
+  const f = fixture(t, [2569, 3248, 0]);
+  started(f, 6, 0b11111);
+  f.give(I().CHART); f.give(I().SEXTANT);
+  f.give(I().LOBSTER, f.p.getInventory().getFreeSlots());
+  const kojo = f.npc(KOJO(), [2569, 3249, 0]);
+  const from = f.tick();
+  await f.clickNpc(kojo, 1);
+  const lines = await f.talk();
+  assert.ok(!lines.some((line) => line[0] === 'item'), 'no watch box');
+  assert.equal(f.amount(I().WATCH), 0);
+  assert.ok(f.messages(from).some((m) => /enough (inventory )?space/i.test(String(m))), 'the full-pack message');
 });

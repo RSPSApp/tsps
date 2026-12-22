@@ -1,7 +1,7 @@
 package gateway.down
 
 import gateway.tsps.TspsPacket
-import net.rsprot.protocol.game.outgoing.map.RebuildNormalV2
+import net.rsprot.protocol.game.outgoing.map.RebuildNormalV3
 import net.rsprot.protocol.game.outgoing.map.RebuildRegionV2
 import net.rsprot.protocol.game.outgoing.map.util.RebuildRegionZone
 import net.rsprot.protocol.message.OutgoingGameMessage
@@ -28,7 +28,7 @@ sealed class MapRebuild(val zoneX: Int, val zoneZ: Int) {
 
     /** `REBUILD_NORMAL` (141): `u16 zoneX, u16 zoneZ, u8 keep, u16 keyCount, keys`. */
     class Normal(zoneX: Int, zoneZ: Int) : MapRebuild(zoneX, zoneZ) {
-        override fun toMessage() = RebuildNormalV2(zoneX, zoneZ, MAIN_WORLD_AREA)
+        override fun toMessage() = RebuildNormalV3(zoneX, zoneZ, MAIN_WORLD_AREA)
     }
 
     /**
@@ -47,6 +47,10 @@ sealed class MapRebuild(val zoneX: Int, val zoneZ: Int) {
         }
 
         private fun inScene(x: Int, z: Int) = x - zoneX + 6 in 0 until SCENE_ZONES && z - zoneZ + 6 in 0 until SCENE_ZONES
+
+        /** Whether this scene and [other] copy the same template zone at absolute zone coordinates [x], [z] on [level]. */
+        fun sameTemplateAt(other: Region, level: Int, x: Int, z: Int): Boolean =
+            zoneAt(level, x, z) == other.zoneAt(level, x, z)
 
         /** The same instance: every zone both scenes have is the same copy, and no reload was asked. */
         override fun sameMapAs(current: MapRebuild): Boolean {

@@ -104,6 +104,7 @@ function stroke(player, npc, entry) {
   const info = services.catInfoOf(entry);
   if (!services.strokeCat(player, npc)) return;
   player.sendMessage(STROKED);
+  api.emitCustomEvent("cat:stroked", { player, npcId: npc.getId() });
   player.performAnimation(new api.core.Animation(seq(PICKUP_SEQ)));
   npc.performAnimation(new api.core.Animation(seq(ROLL_SEQ)));
   const token = setBusy(player);

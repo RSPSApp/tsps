@@ -60,7 +60,13 @@ const PLAYER_START = { x: 2268, y: 3068, z: 0 };
 /**
  * Zulrah's four places: its south-west tile. rsprox 820/1161/3276/1157 (77 fights): relative to
  * the middle and the boat's landing tile, east is (2276, 3071) and west (2256, 3071); Near-Reality
- * had them one tile off, at (2276, 3072) and (2257, 3071).
+ * had them one tile off, at (2276, 3072) and (2257, 3071). Normal world rsprox 241/911521 (26 fights)
+ * has middle, east and west the same in its npc info, and confirms south from where Zulrah's attacks
+ * leave: every orb, cloud, fireball and snakeling egg from the south place starts on x 2267-2269,
+ * y 3065 (first at tick 7700), the near-edge offsets the other three places show (centre +-1 across,
+ * one in from the edge facing the player), which puts the south-west tile on (2266, 3062). That
+ * recording's npc info telejumps Zulrah to the south place on a different tile each fight
+ * ((2273, 3058), (2278, 3061), (2277, 3057) or (2274, 3062)) while its attacks still leave from y 3065.
  */
 const POSITION = {
   middle: { spawn: { x: 2266, y: 3073 } },
@@ -123,20 +129,48 @@ function repeat(key, ticks, action) {
 
 /**
  * Sound effects. Delays are client cycles (20 ms), so an impact sound can wait for its
- * projectile. rsprox 1161/3276/1157: the attacks' 213/224 and 162/163, a barrage's 790 as it is
- * spat and 1930 as each cloud lands, an orb's 788 and the snakeling's 797 as it lands, the rise's
- * 2496 and the tail strike's 2720. The cloud's going (795/796) and the snakelings' attack sounds
- * are still Near-Reality's.
+ * projectile. Sampled across Kills 1, 2, 5, and 7 of normal-world rsprox 241/911521
+ * (c3e724855b63454b9477ec92b5ecc275, rev 241, 2026-10-23; 1,223 complete ticks):
+ * - Ranged cast: sound_area_v2 213 range 4 (81/81) + synth_sound 214 delay 90 (81/81;
+ *   Near-Reality had 224).
+ * - Magic cast: sound_area_v2 162 range 4 (46/46) + synth_sound 163 delay 90 (46/46).
+ * - Cloud barrage: sound_area_v2 790 range 7 (62/62) when spat, 1930 range 4 (122/122) at cloud
+ *   centre when a cloud lands; no sound on natural 30-tick cloud expiry (0/69 unbroken lifetimes;
+ *   795 is Zulrah and snakeling death and 796 is their hit sound, both already in
+ *   npc-combat-sounds.json).
+ * - Snakeling orb: sound_area_v2 788 range 7 (47/47) when spat, 797 range 3 (43/43) at spawn tile.
+ * - Snakeling attacks: melee synth_sound 794 (23/23); magic sound_area_v2 224 range 3 (73/73) at
+ *   the snakeling's tile with no impact sound (0/73).
+ * - Resurface: sound_area_v2 2496 range 9 (45/45: 32 telejumps at Zulrah's pre-jump SW tile, 13
+ *   same-spot resurfaces at its current SW tile).
+ * - Tail strike: sound_area_v2 2720 range 2, beside Zulrah rather than on the player's tile (see
+ *   TAIL.soundRing in Fight.Zulrah.js).
  */
 const SOUND = {
-  RANGED: 213, RANGED_IMPACT: 224, MAGIC: 162, MAGIC_IMPACT: 163,
-  CLOUD_SPIT: 790, CLOUD_LAND: 1930, CLOUD_GONE: [795, 796],
-  SNAKELING_SPIT: 788, SNAKELING_LAND: 797, SNAKELING_MELEE: 794, SNAKELING_MAGIC: 224, SNAKELING_MAGIC_IMPACT: 794,
-  RISE: 2496, TAIL_STRIKE: 2720,
+  RANGED: { id: 213, range: 4 },
+  RANGED_IMPACT: 214,
+  MAGIC: { id: 162, range: 4 },
+  MAGIC_IMPACT: 163,
+  CLOUD_SPIT: { id: 790, range: 7 },
+  CLOUD_LAND: { id: 1930, range: 4 },
+  SNAKELING_SPIT: { id: 788, range: 7 },
+  SNAKELING_LAND: { id: 797, range: 3 },
+  SNAKELING_MELEE: 794,
+  SNAKELING_MAGIC: { id: 224, range: 3 },
+  RISE: { id: 2496, range: 9 },
+  TAIL_STRIKE: { id: 2720, range: 2 },
 };
 
 function sound(player, id, delay = 0) {
   player?.getPacketSender?.()?.sendSound?.(id, 1, delay);
+}
+
+function areaSound(player, spec, tile, delay = 0) {
+  const x = tile?.getX?.() ?? tile?.x;
+  const y = tile?.getY?.() ?? tile?.y;
+  const z = tile?.getZ?.() ?? tile?.z ?? 0;
+  if (x == null || y == null) return;
+  player?.getPacketSender?.()?.sendAreaSound?.(spec.id, x, y, z, 1, delay, spec.range);
 }
 
 function randomInt(random, min, max) {
@@ -183,5 +217,5 @@ module.exports = {
   bind, core, api,
   NPC, FORM_IDS, OBJECT, ACCESS_VARBIT,
   ZUL_ANDRA, PIER, SHRINE, PLAYER_START, POSITION, ATTR, SOUND,
-  loc, inShrine, isZulrah, later, repeat, sound, randomInt, statement, npcSay, options, fade,
+  loc, inShrine, isZulrah, later, repeat, sound, areaSound, randomInt, statement, npcSay, options, fade,
 };

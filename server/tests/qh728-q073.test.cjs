@@ -176,7 +176,7 @@ function harness(options = {}) {
   if (options.oneSmallFavour) {
     runtime.registerQuest(api, {
       key: 'one_small_favour', name: 'One Small Favour', varpId: 9901,
-      startedValue: 1, completionValue: 99, questPoints: 0, xpRewards: [],
+      startedValue: 5, completionValue: 280, questPoints: 0, xpRewards: [], // live varp 416
       rewardItemId: undefined, buildJournal: () => [],
     });
   }
@@ -314,10 +314,11 @@ test('One Small Favour still owns Arhein in its existing hand-in windows', () =>
   const p = h.player;
   const osf = h.registered('one_small_favour');
   assert.ok(osf);
-  for (const stage of [12, 13, 28, 29]) {
+  // Live varp 416: the T.R.A.S.H. ask (88, 90) and the weather report (190, 195).
+  for (const stage of [88, 90, 190, 195]) {
     osf.setStage(p, stage);
     assert.equal(h.variant(N.ARHEIN), null, `One Small Favour stage ${stage} suppresses Current Affairs`);
   }
-  osf.setStage(p, 11);
+  osf.setStage(p, 86);
   assert.equal(h.variant(N.ARHEIN), 'starting-off-talking-to-arhein', 'outside the hand-in windows Current Affairs is reachable');
 });

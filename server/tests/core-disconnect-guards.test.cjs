@@ -783,6 +783,9 @@ test('a disconnected player leaves out of combat, after 16 ticks of no hits, or 
       forcedLogoutTimer: { isRunning: () => false },
       logoutHoldCycle: -1,
       inLogoutCombat: Player.prototype.inLogoutCombat,
+      heldByDeath: Player.prototype.heldByDeath,
+      isFinishingDeath: Player.prototype.isFinishingDeath,
+      heldByRewards: () => false,
       getCombat: () => ({ ticksSinceAttacked: () => ticksSinceAttacked }),
     });
     const leaves = (player) => Player.prototype.readyToLeaveWorld.call(player);
@@ -927,6 +930,30 @@ test('Casting a utility spell cannot immediately select its newly opened choice 
   connection.processTurnPackets();
   assert.equal(active,true);assert.equal(selected,0);
  }finally{LunarSpells.handleSelf=original;SpellTeleports.handleSelf=teleport;}
+});
+test('a side tab stone or health orb click leaves the open dialogue; only its own chatbox answers it', async () => {
+ const {PlayerStatus}=require('../dist/game/model/PlayerStatus');
+ const {InterfaceActionClickOpcode}=require('../dist/net/packet/impl/InterfaceActionClickOpcode');
+ const stubbed=[[InterfaceActionClickOpcode,'handle']];
+ for(const name of ['LunarSpells','EffectSpells','CombatSpells','ArceuusSpells','SpellTeleports'])
+  stubbed.push([require(`../dist/game/content/combat/magic/${name}`)[name],name==='EffectSpells'?'handleSpell':name==='ArceuusSpells'?'handleSpell':'handleSelf']);
+ stubbed.push([require('../dist/game/content/combat/magic/LunarSpells').LunarSpells,'handleWidgetAction']);
+ const originals=stubbed.map(([owner,key])=>owner[key]);
+ const chatbox=219,current={};const picked=[];
+ const connection=new net.ClientConnection(stubChannel());
+ connection.resolveSpellName=()=>null;connection.emitSpellCast=()=>false;
+ connection.player={getAttribute(){},getInterfaceId:()=>-1,getStatus:()=>PlayerStatus.NONE,getCombat:idleCombat,
+  getPacketSender:()=>({isChatboxInterface:group=>group===chatbox}),
+  getQuickPrayers:()=>({handleWidgetAction:()=>false}),getDialogueManager:()=>({isActive:()=>true,getCurrent:()=>current,handleOption:option=>picked.push(option)})};
+ try {
+  for(const [owner,key] of stubbed)owner[key]=()=>false;
+  // The Inventory stone (161:62), an orb, then a chat option. Live keeps a chat modal open across tab-stone
+  // clicks (rsprox 224/01533 line 4276, 226/01637 line 35617).
+  for(const [groupId,childId] of [[161,62],[160,8],[chatbox,1]])
+   await connection.dispatch([{type:'widget_action',widgetId:(groupId<<16)|childId,groupId,childId,buttonNum:1}]);
+  connection.processTurnPackets();
+  assert.deepEqual(picked,[0],'only the chatbox click picks option 1');
+ } finally { stubbed.forEach(([owner,key],i)=>{owner[key]=originals[i];}); }
 });
 test('changing floors in one map region refreshes ground items, including Draynor fish food', () => {
   const { State } = require('../dist/game/entity/impl/grounditem/ItemOnGround');
@@ -1073,6 +1100,7 @@ test('a client flooding one turn with input is disconnected', async () => {
     getAttribute: () => undefined,
     getCombat: idleCombat,
     setDisconnectSource() {},
+    getDisconnectSource: () => null,
     getTrading: () => ({ closeTrade() {} }),
   };
   const originalSave = GameConstants.PLAYER_PERSISTENCE?.requestSave;

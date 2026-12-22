@@ -130,6 +130,8 @@ test('issue 6284: it attacks from range but walks in until the player is within 
   const lair = new Lair.Lair(owner);
   const npc = lair.spawnHydra();
   try {
+    // RSProx 1000473 line 4371 sends headbar 20 on the first hit.
+    assert.deepEqual(npc.getHealthBar(), { id: 20, width: 120 });
     assert.equal(npc.getAttribute(EngineCombat.CLOSE_IN_DISTANCE_ATTRIBUTE), 4, 'it closes in to 4');
     const method = new (Combat.combatClass())();
     // Its footprint is x 1364-1369: from the door, 8 off, it already attacks (rsprox 1000143 t245).
@@ -734,6 +736,7 @@ test('its death: the enraged death sequence now, the dead form 3 ticks later', (
   const event = { npc, preventDeath: false };
   Kills.beforeDeath(event);
   assert.equal(event.preventDeath, false);
+  assert.equal(event.animateAtOnce, true, "its death is its own: the engine's comes on T+1 even if it was walking");
   assert.equal(npc.anims.at(-1), Common.ids.seqs.deathStart);
   assert.equal(npc.getId(), Common.ids.npcs.enraged);
   flush();

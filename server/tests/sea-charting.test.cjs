@@ -86,6 +86,7 @@ function captain({ level = 99 } = {}) {
     isPlayer: () => true,
     isNpc: () => false,
     isRegistered: () => true,
+    getHitpoints: () => 99,
     getAsPlayer: () => player,
     getUsername: () => "captain", getDisplayName: () => "captain",
     getRights: () => 0,
@@ -275,12 +276,35 @@ test("the last task in a sea completes it: the sea's messages, bonus XP and rapi
     const at = messages.indexOf(`You have completed charting a sea: ${blue("Bay of Sarim")}`);
     assert.ok(at > 0, messages.join("\n"));
     assert.equal(messages[at - 1], `Ardent Ocean charting completion: ${blue("5/69")}`);
-    const rapids = sea.rapids ? [`Fully charting this sea has unlocked the use of some ${blue("rapids")} within it.`] : [];
-    assert.deepEqual(messages.slice(at + 1), [...rapids, `You are awarded an additional ${blue("190")} Sailing XP.`]);
+    assert.deepEqual(messages.slice(at + 1), [
+      `Fully charting this sea has unlocked the use of some ${blue("rapids")} within it.`,
+      `You are awarded an additional ${blue("190")} Sailing XP.`,
+    ]);
     assert.deepEqual(player.xp, [common.xpFor(last) + 190]);
     assert.equal(player.sent.filter(([key, id]) => key === "sendVarbit" && id === varbit("sailing_sea_bay_of_sarim_charting_complete")).length, 0, "sent as its varp word");
     const seaVarbit = CacheDefinitions.getVarbit(varbit("sailing_sea_bay_of_sarim_charting_complete"));
     assert.equal((player.varps.get(seaVarbit.baseVar) >>> seaVarbit.startBit) & 1, 1);
+  } finally {
+    leave(player);
+  }
+});
+
+test("every sea opens rapids but Backwater, Porth Gwenith and The Storm Tempor; oceans and groups none (rsprox 907-948, 3455, 3467, 3792)", () => {
+  const all = [...common.allSeas().values()];
+  const seas = all.filter((sea) => sea.type === 0);
+  assert.equal(seas.length, 70);
+  assert.deepEqual(seas.filter((sea) => !sea.rapids).map((sea) => sea.name).sort(), ["Backwater", "Porth Gwenith", "The Storm Tempor"]);
+  assert.deepEqual(all.filter((sea) => sea.type !== 0 && sea.rapids).map((sea) => sea.name), []);
+
+  const player = captain();
+  try {
+    const backwater = seas.find((sea) => sea.key === "backwater");
+    for (const spot of backwater.spots) common.complete(player, spot);
+    const messages = player.messages();
+    const at = messages.indexOf(`You have completed charting a sea: ${blue("Backwater")}`);
+    assert.ok(at > 0, messages.join("\n"));
+    assert.match(messages[at + 1], /^You are awarded an additional /);
+    assert.ok(!messages.some((line) => line.includes("unlocked the use of some")));
   } finally {
     leave(player);
   }
@@ -393,12 +417,13 @@ test("the charts are saved and sent again at login", () => {
 test("the Port Sarim salvaging station charts its task as it's used (rsprox 3467)", () => {
   const player = captain();
   const spot = common.spotByKey("generic_salvage_station_port_sarim");
+  // Title case, as a bot or plugin caller that builds the event itself hands it over; the real
+  // object listener's lower-case path is covered by sea-charting-port-sarim.test.cjs.
   const event = {
     player, objectId: 60462, clickType: 1, option: "Sort-salvage",
     definition: { getName: () => "Salvaging station" }, location: { x: 3029, y: 3207, z: 0 }, handled: false,
   };
   for (const handler of beforeObjectHandlers) handler(event);
-  assert.equal(event.handled, false, "the station still sorts");
   assert.deepEqual(player.messages().slice(0, 2), [
     "This station is perfect for sorting any salvage you can pull up from shipwrecks. You make a note of it.",
     `Charting complete: ${blue("Interact with the salvaging station in Port Sarim.")}`,
@@ -408,6 +433,21 @@ test("the Port Sarim salvaging station charts its task as it's used (rsprox 3467
   const other = captain();
   for (const handler of beforeObjectHandlers) handler({ ...event, player: other, location: { x: 1800, y: 3700, z: 0 } });
   assert.deepEqual(other.messages(), []);
+});
+
+test("the Port Sarim notice board charts its task when inspected (rsprox 3467)", () => {
+  const player = captain();
+  const spot = common.spotByKey("generic_board_port_sarim");
+  const event = {
+    player, objectId: 60287, clickType: 1, option: "Inspect",
+    definition: { getName: () => "Notice board" }, location: { x: 3030, y: 3198, z: 0 }, handled: false,
+  };
+  for (const handler of beforeObjectHandlers) handler(event);
+  assert.deepEqual(player.messages().slice(0, 2), [
+    "You note the position and contents of this port task board in your charts.",
+    `Charting complete: ${blue("Look at the port task board in Port Sarim.")}`,
+  ]);
+  assert.equal(spotBit(player, spot), 1);
 });
 
 test("the crab statue hands over a Medallion fragment (rsprox 944)", () => {
@@ -606,7 +646,12 @@ test("other currents wait for Current Affairs; its own Catherby current doesn't"
   }
   const quester = duckCaptain({ questDone: false });
   try {
-    releaseAndFollow(quester);
+    const duck = releaseAndFollow(quester);
+    // Arhein's duck during the quest is "the" current duck (rsprox 3467), not "your".
+    assert.equal(quester.messages().at(-1), "<col=3366ff>You release the current duck and he begins tracking the currents...</col>");
+    tick(duck.steps.length + 3);
+    assert.equal(duck.stopped, true);
+    assert.equal(quester.messages().at(-1), "<col=3366ff>The current duck comes to a stop.</col>");
   } finally {
     currentDuck.ducks.delete(quester);
     leave(quester);
@@ -923,6 +968,27 @@ test("a drink crate: no crowbar, the drink, already holding one (rsprox 907, 948
   }
 });
 
+test("before Prying Times a drink crate points to Steve Beanie, crowbar or not (rsprox 3455)", () => {
+  const { Item } = require("../dist/game/model/Item");
+  const player = captain();
+  player.questsDone = new Set();
+  atTheHelm(player);
+  try {
+    for (const withCrowbar of [false, true]) {
+      if (withCrowbar) player.getInventory().add(new Item(ITEM_CROWBAR, 1), true);
+      player.chain = null;
+      const event = crateClick(player, "drink_crate_mango_gin");
+      assert.equal(event.handled, true);
+      const shown = JSON.stringify([...player.chain?.getDialogues?.().values?.() ?? []]) + JSON.stringify(player.sent.slice(-6));
+      assert.match(shown, /Steve Beanie on the Pandemonium might be able to help you with prying open crates\./);
+      assert.doesNotMatch(shown, /You require a crowbar/);
+      assert.equal(player.getInventory().getAmount(common.spotByKey("drink_crate_mango_gin").item), 0);
+    }
+  } finally {
+    leave(player);
+  }
+});
+
 test("with a full inventory the weather troll keeps her station and the crate its drink", () => {
   const { Item } = require("../dist/game/model/Item");
   const player = captain();
@@ -1003,6 +1069,8 @@ test("a sampled drink stays in its crate, except the few that can be sampled aga
 
 test("drinking a crate's drink charts it, with its own lines (rsprox 907)", () => {
   const player = captain();
+  atTheHelm(player);
+  Sailing.instanceAboard(player).helmPlayerId = undefined;
   player.questsDone = new Set(["prying_times"]);
   const spot = common.spotByKey("drink_crate_mango_gin");
   drinkCrate.drinks();
@@ -1023,6 +1091,30 @@ test("drinking a crate's drink charts it, with its own lines (rsprox 907)", () =
   ]);
   assert.deepEqual(player.animations.slice(-1), [11288]);
   assert.deepEqual(player.xp, [75]);
+  leave(player);
+});
+
+test("the Prying Times grog crate is a Pry-open drink crate like the rest (rsprox 3455, #7518)", () => {
+  const { ObjectManager } = require("../dist/game/entity/impl/object/ObjectManager");
+  drinkCrate.placeCrates();
+  const [x, y] = common.spotByKey("drink_crate_prying_times").location;
+  assert.deepEqual([x, y], [3013, 2998]);
+  const ids = ObjectManager.objectsAt(new Location(x, y, 0)).map((object) => object.getId());
+  assert.ok(ids.includes(59283), `placed: ${ids}`);
+  assert.ok(!ids.includes(58405));
+  assert.equal(CacheDefinitions.getObject(59283).actions[0], "Pry-open");
+
+  // Once Prying Times is complete it pries like any other crate.
+  const player = captain();
+  try {
+    player.questsDone = new Set(["prying_times"]);
+    player.getInventory().add(new (require("../dist/game/model/Item").Item)(ITEM_CROWBAR, 1), true);
+    const event = crateClick(player, "drink_crate_prying_times");
+    assert.equal(event.handled, true);
+    assert.equal(player.getInventory().getAmount(common.spotByKey("drink_crate_prying_times").item), 1);
+  } finally {
+    leave(player);
+  }
 });
 
 test("Prying Times keeps its stout until the quest is done", () => {
@@ -1244,6 +1336,20 @@ test("Chartin' Charles pays the owed ocean bonuses at once (rsprox 948)", () => 
   assert.deepEqual(player.xp, [2000]);
 });
 
+test("Chartin' Charles hands a spyglass to a player without one (rsprox 242, 20261105T101904)", () => {
+  const player = captain();
+  assert.equal(tutor.answerCondition({ player, npcId: 15151, stepId: "EjKWJ1" }), true, "no spyglass: he offers his spare");
+  tutor.onSpyglassHandout({ player, kind: "message", stepId: "yor4rf" });
+  assert.equal(player.getInventory().getAmount(31803), 1, "the thrust spyglass is in the inventory");
+  assert.equal(tutor.answerCondition({ player, npcId: 15151, stepId: "EjKWJ1" }), false, "carrying one: no offer");
+  tutor.onSpyglassHandout({ player, kind: "message", stepId: "yor4rf" });
+  assert.equal(player.getInventory().getAmount(31803), 1, "never a second one");
+  const other = captain();
+  tutor.onSpyglassHandout({ player: other, stepId: "yor4rf" });
+  tutor.onSpyglassHandout({ player: other, kind: "message", stepId: "UmW_wU" });
+  assert.equal(other.getInventory().getAmount(31803), 0, "only his hand-out message gives it");
+});
+
 test("Chartin' Charles pays no bonus without the captain's log in the inventory (Wiki)", () => {
   // Wiki (Chartin' Charles, Training): "You must have the captain's log in your inventory to receive the bonus XP."
   const player = captain();
@@ -1317,4 +1423,26 @@ test("All Settings' Current duck hint arrow off: the released duck gets no arrow
       leave(player);
     }
   }
+});
+
+test('cargo cannot reclaim a lost current duck while its real charting deadline is active', () => {
+  const p = captain();
+  const api = PluginManager.createApi('CargoDuckReclaimTest');
+  let click;
+  require('../plugins/skills/sailing/CargoHold.Sailing').register({
+    ...api, persistAttribute() {}, onObjectInteraction() {}, onCustomEvent() {},
+    onInterfaceActionClick(handler) { click = handler; },
+  });
+  Sailing.giveBoat(p, 'raft', 'the_pandemonium');
+  assert.equal(Sailing.board(p, 'the_pandemonium'), null);
+  try {
+    p.interfaceId = 943;
+    p.getPacketSender().sendVarbit(18314, 50).sendVarbit(18282, 40);
+    p.getSailing().tools = [];
+    p.setAttribute('charting:duck-reset-at', Date.now() + 60000);
+    click({player:p,groupId:943,childId:18,slot:2,action:1,handled:false});
+    assert.equal(p.getInventory().getAmount(31805), 0);
+    assert.match(p.messages().at(-1), /current duck out at sea/);
+    assert.deepEqual(p.getSailing().tools, []);
+  } finally { leave(p); }
 });

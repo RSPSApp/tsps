@@ -43,11 +43,14 @@ const overlay = new Set();
  * (which holds its players first), so it is followed per map square instead.
  */
 const nearby = new Set();
+/**
+ * Waiting players whose death is under way. A respawn may move them (Death's Office) before `player:died`, which gives
+ * their things back, so the move itself doesn't.
+ */
+const dying = new WeakSet();
 let clock = 0;
 /** Who is near the lobby (a test can swap it). */
 const source = { players: () => [...nearby] };
-/** Bots (when the world seeds them). */
-const bots = { seed: () => {}, tidy: () => {}, isBot: () => false };
 
 const modes = () => Common.data.modes;
 const modeOf = (key) => modes().find((mode) => mode.key === key) ?? null;
@@ -196,7 +199,7 @@ function isIronman(player) {
 /** Why a player can't wait for a mode, or null. */
 function refusal(player, mode) {
   if (!Profile.tutorialDone(player)) return { box: Common.message("introNeeded") };
-  if (bots.isBot(player) || !mode.ranked) return null;
+  if (!mode.ranked) return null;
   if (forfeitsToday(player) >= Common.data.forfeitsPerDay) return { line: Common.message("forfeited", { mode: mode.name }) };
   const { totalLevel, questPoints, totalLevelAlone } = Common.data.requirements;
   const total = player.getSkillManager().getTotalLevel();
@@ -227,15 +230,15 @@ function enterWaiting(player, mode, x) {
   }
   if (mode.selected != null) Common.varbit(player, "br_mode_selected", mode.selected);
   const at = x ?? Common.randomInt(...Common.data.lobby.entryX);
-  player.moveTo(new Common.core.Location(at, mode.insideY, mode.plane));
   // Everyone waits empty-handed; their things come back as they leave or after their game.
-  Stash.save(player);
+  Stash.saveWaiting(player);
+  player.moveTo(new Common.core.Location(at, mode.insideY, mode.plane));
 }
 
 /** Out through the barrier: their own things back. */
 function leaveWaiting(player, mode, x) {
   player.moveTo(new Common.core.Location(x, mode.outsideY, mode.plane));
-  Stash.restore(player);
+  Stash.giveBack(player);
 }
 
 function barrier({ player, object }) {
@@ -300,7 +303,7 @@ function startGame(mode, queue) {
   let players = queue.slice(0, mode.maxPlayers);
   if (mode.fee) {
     players = players.filter((player) => {
-      if (bots.isBot(player) || Coffer.pay(player, mode.fee)) return true;
+      if (Coffer.pay(player, mode.fee)) return true;
       player.sendMessage(Common.message("needFee"));
       return false;
     });
@@ -312,11 +315,9 @@ function startGame(mode, queue) {
 
 function tick() {
   clock++;
-  const about = source.players().filter((player) => !Match.gameOf(player));
   const counts = new Map();
   for (const mode of modes()) {
     const min = minPlayers(mode);
-    bots.seed(mode, queued(mode), min);
     const queue = queued(mode);
     if (queue.length >= min) {
       startGame(mode, queue);
@@ -326,10 +327,9 @@ function tick() {
     counts.set(mode, queue.length);
     if (queue.length > 0 && clock % Common.data.lobby.shoutEvery === 0) shout(mode, queue.length, min);
   }
-  bots.tidy(about);
   const refresh = clock % Common.data.lobby.overlayEvery === 0;
   for (const player of source.players()) {
-    if (!player?.isRegistered?.() || player.isPlayerBot?.()) continue;
+    if (!player?.isRegistered?.()) continue;
     returnBelongings(player);
     const here = player.getLocation();
     const inLobby = !Match.gameOf(player) && here.getZ() <= 2 && Common.inBox(here, Common.data.lobby.bounds);
@@ -344,8 +344,31 @@ function tick() {
  * come back, as they would through the barrier.
  */
 function returnBelongings(player) {
-  if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || player.isDyingReturn?.() === true) return;
-  Stash.restore(player);
+  if (!Stash.stashed(player) || waitingMode(player) || Match.gameOf(player) || player.isDyingReturn?.() === true || dying.has(player)) return;
+  Stash.giveBack(player);
+}
+
+/** A waiting player died: the death took nothing that was put aside, so it comes back with the respawn. */
+function died({ player }) {
+  dying.delete(player);
+  const stash = Stash.stashed(player);
+  if (!stash || Match.gameOf(player)) return;
+  // A death ends a divine potion (rsprox_transcripts/237/01148.txt), the one put aside too. An antifire runs on.
+  if (stash.timers?.divine) player.setAttribute(Common.ATTRIBUTES.stash, { ...stash, timers: { ...stash.timers, divine: null } });
+  // The respawn moves the player after this, so what doesn't fit waits for that.
+  Stash.giveBack(player, { later: true });
+  Stash.handOver(player);
+  // A death restores the player; the levels and timers put aside are from before it.
+  player.resetAttributes();
+}
+
+function dyingStarts({ player }) {
+  if (Stash.stashed(player)?.waiting) dying.add(player);
+}
+
+/** The death stopped on an error: the move that follows gives everything back. */
+function deathFailed({ player }) {
+  dying.delete(player);
 }
 
 /** Whether a location's map square overlaps the lobby. */
@@ -359,6 +382,8 @@ function nearLobby(location) {
 function follow({ player, location }) {
   const at = location ?? player?.getLocation?.();
   if (!player || !at) return;
+  // Taken away from a waiting area: the lobby's tick only sees those near it.
+  if (Stash.stashed(player)?.waiting) returnBelongings(player);
   if (nearLobby(at)) nearby.add(player);
   else {
     nearby.delete(player);
@@ -402,6 +427,9 @@ function attachLobby(api) {
   api.persistAttribute(Common.ATTRIBUTES.forfeits, null);
   api.onPlayerMapSquareChange(follow);
   api.onPlayerLogin(follow);
+  api.onCustomEvent("player:dying", dyingStarts);
+  api.onCustomEvent("player:died", died);
+  api.onCustomEvent("player:death-failed", deathFailed);
   api.onNpcFirstClick(lisaIds(), talkToLisa);
   api.onNpcThirdClick(lisaIds(), joinLisa);
   api.onObjectFirstClick(entranceIds(), barrier);
@@ -413,6 +441,6 @@ function attachLobby(api) {
 
 module.exports = {
   canTeleport,
-  attachLobby, follow, openOverlay, closeOverlay, refreshOverlay, queued, minPlayers, talk, source, bots, waiting, waitingMode,
+  attachLobby, follow, openOverlay, closeOverlay, refreshOverlay, queued, minPlayers, talk, source, waiting, waitingMode,
   modeOf, refusal, forfeited, forfeitsToday, tick,
 };

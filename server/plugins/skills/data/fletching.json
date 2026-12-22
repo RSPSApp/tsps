@@ -89,7 +89,7 @@
 
     { "group": "logs", "output": "OGRE_ARROW_SHAFT", "amount": 2, "amountMax": 6, "level": 5, "xp": 6.4, "xpEach": 1.6, "firstTick": 1, "menu": "acheyLogs", "label": "Ogre arrow shafts", "quest": ["big_chompy_bird_hunting", "started"], "materials": [["ACHEY_TREE_LOGS", 1]] },
     { "group": "logs", "output": "UNSTRUNG_COMP_BOW", "level": 30, "xp": 45, "menu": "acheyLogs", "label": "Unstrung composite bow", "message": "You carefully cut the wood into a composite ogre bow.", "missingMessage": "You need wolf bones and achey tree logs to make the composite ogre bow.", "missingItems": ["ACHEY_TREE_LOGS", "WOLF_BONES"], "quest": ["zogre_flesh_eaters", "started"], "taught": "comp_ogre_bow", "materials": [["ACHEY_TREE_LOGS", 1], ["WOLF_BONES", 1]] },
-    { "group": "logs", "output": "BATTLESTAFF", "level": 40, "xp": 80, "ticks": 4, "firstTick": 1, "materials": [["CELASTRUS_BARK", 1]] },
+    { "group": "logs", "output": "BATTLESTAFF", "level": 40, "xp": 80, "ticks": 4, "skillDelay": 4, "firstTick": 1, "materials": [["CELASTRUS_BARK", 1]] },
     { "group": "logs", "output": "ATLATL_DART_SHAFT", "amount": 100, "level": 74, "xp": 30, "firstTick": 1, "materials": [["ENT_BRANCH", 1]] },
     { "group": "logs", "output": "GREENMAN_STATUE", "level": 53, "xp": 55, "ticks": 4, "firstTick": 1, "materials": [["ENT_BRANCH", 5], ["GREENMAN_MASK", 1], ["MAPLE_LOGS", 1]] },
     { "group": "logs", "output": "GREENMAN_CARVING", "level": 79, "xp": 70, "ticks": 4, "firstTick": 1, "materials": [["ENT_BRANCH", 5], ["GREENMAN_MASK", 1], ["YEW_LOGS", 1]] },
@@ -206,7 +206,7 @@
     { "group": "chisel", "output": "KEBBIT_BOLTS", "amount": 12, "level": 32, "xp": 5.8, "ticks": 3, "animation": "human_fletching_huntingbolts_chisel", "materials": [["KEBBIT_SPIKE", 1]] },
     { "group": "chisel", "output": "LONG_KEBBIT_BOLTS", "amount": 12, "level": 42, "xp": 7.9, "ticks": 2, "animation": "human_fletching_huntingbolts_chisel", "materials": [["LONG_KEBBIT_SPIKE", 1]] },
     { "group": "chisel", "output": "SUNLIGHT_ANTLER_BOLTS", "amount": 12, "level": 62, "xp": 10, "ticks": 3, "animation": "human_fletching_huntingbolts_chisel", "materials": [["SUNLIGHT_ANTELOPE_ANTLER", 1]] },
-    { "group": "chisel", "output": "MOONLIGHT_ANTLER_BOLTS", "amount": 12, "level": 72, "xp": 12.1, "ticks": 3, "animation": "human_fletching_huntingbolts_chisel", "materials": [["MOONLIGHT_ANTELOPE_ANTLER", 1]] },
+    { "group": "chisel", "output": "MOONLIGHT_ANTLER_BOLTS", "amount": 12, "level": 72, "xp": 12.1, "ticks": 3, "skillDelay": 3, "animation": "human_fletching_huntingbolts_chisel", "materials": [["MOONLIGHT_ANTELOPE_ANTLER", 1]] },
     { "group": "chisel", "output": "TOXIC_BLOWPIPE_EMPTY_", "level": 78, "xp": 120, "ticks": 0, "animation": "human_fletching", "materials": [["TANZANITE_FANG", 1]] },
 
     { "group": "parts", "output": "HUNTERS_SUNLIGHT_CROSSBOW", "level": 74, "xp": 0, "ticks": 0, "held": ["chisel"], "materials": [["SUNLIGHT_ANTELOPE_ANTLER", 1], ["HUNTERS_CROSSBOW", 1]] },

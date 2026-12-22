@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mat4 } from "gl-matrix";
 
 import { Frustum } from "../game/Frustum";
 import { newDrawRange, type DrawRange } from "../render/DrawRange";
@@ -86,7 +87,9 @@ test("WebGPU retains collision flags and refreshes them with scenery metadata", 
     assert.equal(f.square.getCollisionFlag(1, 7, 9), 0);
     const collisionDatas = f.data.collisionDatas.map(data => ({ ...data, flags: data.flags.slice() }));
     collisionDatas[2].flags[7 + 9 * 64] = 0;
+    const version = f.square.sceneDataVersion;
     f.square.refreshPartial({ ...f.data, collisionDatas, locOnly: true } as any, {} as any, 1);
+    assert.notEqual(f.square.sceneDataVersion, version, "partial builds invalidate cached scene reads");
     assert.equal(f.square.getCollisionFlag(2, 7, 9), 0);
     f.square.delete();
 });
@@ -137,10 +140,30 @@ test("WebGPU rejects an off-screen batch without testing each range", () => {
     const f = fixture(Array.from({ length: 200 }, (_, i) => range(i * 24, 6, 80 + i)), []);
     let tests = 0;
     f.context.distance = 1000;
+    f.context.lodDistance = 1000;
     f.context.camera = { intersectsBox: (box: number[][]) => { tests++; return box[0][0] < 40; } } as Frustum;
     f.square.drawOpaque(f.pass, 3, f.context);
     assert.equal(f.draws.length, 0);
     assert.equal(tests, 1, "one conservative batch test replaces 200 rejected range tests");
+    f.square.delete();
+});
+
+test("WebGPU fully contained scenery draws without individual frustum tests and rejects the wrong tier", () => {
+    const full = Array.from({ length: 64 }, (_, i) => range(i * 12, 3, i));
+    const far = full.map(r => range(r[0], r[1], r.chunk![0]));
+    const f = fixture(full, far);
+    const frustum = new Frustum();
+    frustum.setPlanes(mat4.ortho(mat4.create(), -100, 100, -100, 100, -100, 100));
+    let rangeTests = 0, batchTests = 0;
+    const intersectsBox = frustum.intersectsBox.bind(frustum);
+    const classifyBox = frustum.classifyBox.bind(frustum);
+    frustum.intersectsBox = box => { rangeTests++; return intersectsBox(box); };
+    frustum.classifyBox = box => { batchTests++; return classifyBox(box); };
+    Object.assign(f.context, { camera: frustum, tileX: -10, distance: 100, lodDistance: 1 });
+    f.square.drawOpaque(f.pass, 3, f.context);
+    assert.equal(batchTests, 1, "the entirely wrong full-detail tier is rejected before testing its box");
+    assert.equal(rangeTests, 0, "a fully contained far batch needs no individual geometry checks");
+    assert.deepEqual(f.draws.map(draw => draw.first), far.map(r => r[0] / 4));
     f.square.delete();
 });
 
@@ -172,6 +195,38 @@ test("WebGPU keeps batches containing unbounded animation ranges conservative", 
     f.square.drawOpaque(f.pass, 3, f.context);
     assert.deepEqual(f.draws.map(d => [d.first, d.count]), [[6, 6]]);
     assert.equal((f.square as any).opaqueBatches[0].bounds, undefined);
+    f.square.delete();
+});
+
+test("WebGPU tests a culled terrain neighbour only once and resumes after it", () => {
+    const full = [range(0, 6, 0), range(24, 6, 8), range(48, 6, 0)];
+    full.forEach(r => r.batchKey = 1);
+    const f = fixture(full, []);
+    let rejected = 0;
+    f.context.camera = { intersectsBox(box: number[][]) {
+        if (box[0][0] === 8) { rejected++; return false; }
+        return true;
+    } } as Frustum;
+    f.square.drawOpaque(f.pass, 3, f.context);
+    assert.equal(rejected, 1);
+    assert.deepEqual(f.draws.map(d => [d.first, d.count]), [[0, 6], [12, 6]]);
+    f.square.delete();
+});
+
+test("WebGPU skips a block of ranges outside the view in one test, drawing the same ranges", () => {
+    // 96 ranges a tile apart: the view takes x 32..63, so the third block of 32 lies outside it.
+    const full = Array.from({ length: 96 }, (_, x) => range(x * 24, 6, x, false));
+    const f = fixture(full, []);
+    let tests = 0;
+    f.context.distance = 1000;
+    f.context.camera = { intersectsBox(box: number[][]) {
+        tests++;
+        return box[1][0] >= 32 && box[0][0] < 64;
+    } } as Frustum;
+    f.square.drawOpaque(f.pass, 3, f.context);
+    const expected = full.map((_, x) => x).filter((x) => x + 8 >= 32 && x < 64);
+    assert.deepEqual(f.draws.map((d) => d.first / 6), expected);
+    assert.ok(tests <= 70, `one test for the hidden block instead of 32 (${tests} tests for 96 ranges)`);
     f.square.delete();
 });
 

@@ -123,8 +123,8 @@ class JsonPlayerPersistence extends PlayerPersistence {
     return this.hydratePlayerSave(parsed);
   }
 
-  save(player) {
-    if (!player || !player.getUsername()) {
+  save(player, reason = "save") {
+    if (!player || !player.getUsername() || this.holdBack(player, reason)) {
       return;
     }
 
@@ -349,7 +349,7 @@ class JsonPlayerPersistence extends PlayerPersistence {
     const hp = Skill.HITPOINTS.getIndex();
     skills.level[hp] = 10;
     skills.maxLevel[hp] = 10;
-    skills.experience[hp] = 1184;
+    skills.experience[hp] = SkillManager.getExperienceForLevel(10);
     return skills;
   }
 

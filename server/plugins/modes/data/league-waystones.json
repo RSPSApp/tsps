@@ -1,0 +1,10 @@
+{
+  "$comment": "RSProx rev 237: 1098 Varlamore, 1102 Karamja, 1105 Tirannwn, 1149 Kandarin and Morytania. Entries are area gameval suffix, x, y, rotation, then root rotations in SW, NW, SE, NE order.",
+  "placements": [
+    ["kandarin",2682,3307,2,[0,3,1,2]],
+    ["karamja",2777,3175,0,[0,1,3,2]],
+    ["morytania",3494,3493,3,[0,1,3,2]],
+    ["tirannwn",3265,6067,2,[0,1,3,2]],
+    ["varlamore",1664,3138,1,[0,1,3,2]]
+  ]
+}

@@ -14,6 +14,8 @@ export interface AccountEntry {
     createdAt: number;
     /** The first is the primary: the name the account logs in with. */
     characters: AccountCharacter[];
+    /** Account-scoped plugin data shared by its characters and profiles. */
+    attributes?: Record<string, string>;
 }
 
 /**
@@ -84,6 +86,11 @@ export class Accounts {
             throw Accounts.unreadable(this.file(), new Error("\"accounts\" is not an object"));
         }
         for (const [account, entry] of Object.entries<any>(saved.accounts ?? {})) {
+            const attributes = entry.attributes;
+            if (attributes !== undefined && (!attributes || typeof attributes !== "object" || Array.isArray(attributes)
+                || Object.values(attributes).some((value) => typeof value !== "string"))) {
+                throw Accounts.unreadable(this.file(), new Error(`Invalid attributes on account "${account}"`));
+            }
             loaded.set(account, {
                 createdAt: Number(entry.createdAt) || 0,
                 characters: Array.isArray(entry.characters)
@@ -93,6 +100,7 @@ export class Accounts {
                           lastPlayedAt: Number(c.lastPlayedAt) || 0,
                       }))
                     : [],
+                ...(attributes === undefined ? {} : { attributes }),
             });
         }
         // A missing list is a file from before tombstones; a present one that isn't an object would otherwise load
@@ -241,6 +249,35 @@ export class Accounts {
     public static isPrimary(accountKey: string, name: string): boolean {
         const primary = this.primaryOf(accountKey);
         return primary !== undefined && this.key(primary) === this.key(name);
+    }
+
+    public static getAttribute(accountName: string, key: string): string | undefined {
+        const attributes = this.entryOf(accountName)?.attributes;
+        return attributes && Object.prototype.hasOwnProperty.call(attributes, key) ? attributes[key] : undefined;
+    }
+
+    /**
+     * Changes an attribute only when its current value matches. A new primary and its first
+     * attribute are written together. Throws, changing nothing, when the write fails.
+     */
+    public static compareAndSetAttribute(accountName: string, key: string, expected: string | undefined, value: string): boolean {
+        const entries = this.load();
+        const account = this.key(accountName);
+        const existing = entries.get(account);
+        if (this.getAttribute(accountName, key) !== expected) return false;
+        if (!existing && (this.owners.has(account) || this.deleted.has(account))) return false;
+        const now = Date.now();
+        const entry = existing ?? { createdAt: now, characters: [{ name: accountName, createdAt: now, lastPlayedAt: 0 }] };
+        entries.set(account, { ...entry, attributes: { ...entry.attributes, [key]: value } });
+        try {
+            this.save();
+        } catch (error) {
+            if (existing) entries.set(account, existing);
+            else entries.delete(account);
+            throw error;
+        }
+        if (!existing) this.reindex();
+        return true;
     }
 
     /** The account for this login name, created with the name as its first character when it has none. */

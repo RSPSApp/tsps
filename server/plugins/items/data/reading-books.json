@@ -1,5 +1,5 @@
 {
-  "_source": "Each book's title and its 15 + 15 text lines per spread as live sends them in book 392 (Rotten diary: rsprox recording 4288 tick 19991); a { item, zoom } line is the item picture live shows on that line.",
+  "_source": "Each book's title and its 15 + 15 text lines per spread as live sends them in book 392 (Rotten diary: rsprox recording 4288 tick 19991); a { item, zoom } line is the item picture live shows on that line. Abyssal observations: rsprox 1703 tick 6478. Translation (Desert Treasure I): rsprox recording of a full run, ticks 464-470. The Moonclan manual (lunar_book, 'Basics of Magic') is from the PR author's own RSProx capture of reading it on the live game (2026-12-19, RSProx stream 303 (a session number, not a revision), ticks 1377-1403; not on rsprox.net; quoted in #8707): the player's line 'Hmmm, seems some of the words are missing from this book...' (chat head chatquiz2) shows first, then Continue opens the book and closes the chatbox; all 8 spreads (16 pages) are kept as sent, including the blanked names 'V', 'V-' and 'J--', which the Wiki writes 'V-------' and 'J--'.",
   "Construction guide": {
     "title": "GUIDE TO CONSTRUCTION",
     "spreads": [
@@ -1329,6 +1329,460 @@
           "rargh, I'm a lava monster...",
           "",
           "I've lost my dolphin."
+        ]
+      ]
+    ]
+  },
+  "Abyssal observations": {
+    "title": "Abyssal observations",
+    "spreads": [
+      [
+        [
+          "Entry 1",
+          "",
+          "Looks like I've got myself",
+          "into a bit of a pickle again.",
+          "Still, I also found something",
+          "fascinating in the process.",
+          "There are some creatures",
+          "performing some sort of",
+          "ritual. I'm not sure of the",
+          "purpose, so I intend to",
+          "observe from a distance.",
+          "Perhaps whatever it is they're",
+          "doing can be of help in my",
+          "little predicament.",
+          ""
+        ],
+        [
+          "Entry 2",
+          "",
+          "As odd as it sounds, there",
+          "seems to be what can only be",
+          "described as 'nerve endings'",
+          "growing in the area around",
+          "the ritual. I of course had to",
+          "try touching them, and they",
+          "seem to be safe. I will",
+          "attempt to investigate some",
+          "more.",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ]
+    ]
+  },
+  "Translation": {
+    "title": "Translation Primer",
+    "spreads": [
+      [
+        [
+          "This is a rough translation of",
+          "the stone tablet brought to",
+          "me by courier earlier today.",
+          "",
+          "",
+          "The cuneiforms of this",
+          "particular tablet are far",
+          "different to anything I have",
+          "previously seen in my career",
+          "as an archaeological expert.",
+          "",
+          "Where possible I have given",
+          "as accurate a translation as",
+          "possible, but some of the",
+          "words I have attempted to"
+        ],
+        [
+          "translate hold different",
+          "meanings depending upon",
+          "their intonation and context;",
+          "Due to my unfamiliarity with",
+          "this language, I have given",
+          "possible translations for these",
+          "words wherever I have",
+          "encountered them.",
+          "Wherever I have a word in",
+          "brackets, it is a word which",
+          "has many meanings",
+          "depending on the context,",
+          "although the general meaning",
+          "should be clear to even a",
+          "casual study."
+        ]
+      ],
+      [
+        [
+          "",
+          "",
+          "Hopefully this translation will",
+          "help you in your excavations",
+          "Asgarnia, and as usual I look",
+          "forward to seeing what relics",
+          "you bring back to the",
+          "Museum of Varrock this",
+          "time!",
+          "Your friend, as always,",
+          "Terry Balando"
+        ],
+        [
+          "Translation follows:",
+          "",
+          "",
+          "(There are some missing",
+          "sentence fragments here,",
+          "presumably from a stone",
+          "tablet preceding this one",
+          "which you have not yet",
+          "discovered)",
+          "",
+          "...the permanent",
+          "(exile/journey) of the people",
+          "ended.",
+          "And so it came to pass, that",
+          "deep in the"
+        ]
+      ],
+      [
+        [
+          "(fiery/uncomfortable) desert,",
+          "the gods (argued/decided)",
+          "amongst themselves that the",
+          "(fortress/home) would be the",
+          "(selected/chosen) place that",
+          "would (imprison/conceal) the",
+          "(wealth/power).",
+          "Thus (guarded/protected) by",
+          "the (unusually archaic word",
+          "here, I believe it means either",
+          "the sick or the dead",
+          "depending on context) and",
+          "(defended/trapped) by the",
+          "(diamonds/crystals) of (this",
+          "word is untranslatable). So it"
+        ],
+        [
+          "was that the gods left the",
+          "four (diamonds/crystals) as",
+          "the (key/secret).",
+          "(Guarded/Protected) by the",
+          "(again, this word has no",
+          "modern equivalent) and held",
+          "by the (worthy/strong) so",
+          "that the (wealth/power) might",
+          "forever be",
+          "(imprisoned/concealed)."
+        ]
+      ],
+      [
+        [
+          "There seems to be some",
+          "further missing information",
+          "continued onto a further",
+          "tablet, but from this",
+          "preliminary translation I",
+          "think you may be onto",
+          "something very big indeed!"
+        ],
+        []
+      ]
+    ]
+  },
+  "Moonclan manual": {
+    "title": "Basics of Magic",
+    "intro": {
+      "text": "Hmmm, seems some of the words are missing from this book...",
+      "head": 555
+    },
+    "spreads": [
+      [
+        [
+          "The Basics of Magic",
+          "",
+          "",
+          "A Primer in the Mystical",
+          "Arts",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "This primer has been collated",
+          "from years of our research",
+          "into the metanatural arts",
+          "commonly known as 'magic'.",
+          "All those wishing to set forth",
+          "upon the Astral Path should",
+          "read this primer until the",
+          "concepts within are fully",
+          "understood so that their",
+          "potential may fully be",
+          "realised.",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "Chapter 1:",
+          "",
+          "Myths & Misconceptions",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Those familiar with the",
+          "history of our people will",
+          "know that the source of",
+          "'magic' has always been a",
+          "contentious issue.",
+          "",
+          "Our Fremennik forefathers",
+          "believe 'magic' to be a",
+          "possession of the gods, and",
+          "that our use of it risks far",
+          "more than any benefits it",
+          "may bring;",
+          "We of course take the more",
+          "enlightened view that we",
+          "should use all tools at our"
+        ]
+      ],
+      [
+        [
+          "disposal for our own",
+          "betterment.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ],
+        [
+          "Beyond any ethical or moral",
+          "issues surrounding magic",
+          "however, lies the key",
+          "question:",
+          "What exactly is magic?",
+          "The other obvious question",
+          "that presents itself then would",
+          "be:",
+          "Where exactly does it come",
+          "from?",
+          "",
+          "I intend to explain here how",
+          "both of these questions are",
+          "actually the same question",
+          "phrased differently."
+        ]
+      ],
+      [
+        [
+          "The first major misconception",
+          "relating to magic is that the",
+          "stones we use for our arts",
+          "somehow contain magic within",
+          "them.",
+          "",
+          "Although roughly correct, to",
+          "believe this is how magic",
+          "works limits your",
+          "understanding of our own",
+          "potential, and will prevent",
+          "you ever achieving the feats",
+          "which we are all capable of.",
+          "",
+          ""
+        ],
+        [
+          "Rather, the runes that we",
+          "shape to our purposes serve",
+          "to focus your own power,",
+          "rather than containing the",
+          "power themselves.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "A short history of how the",
+          "runes were first discovered",
+          "will serve to illuminate this",
+          "point for you more fully.",
+          "",
+          "As we all know, from the",
+          "tales told to us in the Secret",
+          "Tongue, 'magic' was first",
+          "discovered in these lands by",
+          "V when he accidentally",
+          "stumbled upon the Stone of",
+          "J--.",
+          "The stone was clearly not of",
+          "this world, and the mere",
+          "touch of it unlocked"
+        ],
+        [
+          "something within the mind of",
+          "V.",
+          "As we know, the stone was",
+          "instantly removed by those",
+          "powers who walk a higher",
+          "Astral Path than ourselves,",
+          "but its very existence showed",
+          "V- possibilities that had never",
+          "occurred to our kind before.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "His lifelong search for the",
+          "stone never did reveal its",
+          "eventual fate, and the myths",
+          "suggest that the stone may",
+          "yet still lie somewhere within",
+          "this world, but he did discover",
+          "something of great",
+          "importance in the caves",
+          "where first he found the",
+          "stone; the very rocks that",
+          "had surrounded it had been",
+          "subtly changed by its",
+          "presence.",
+          "The rocks in their contact",
+          "with the Stone of J-- had"
+        ],
+        [
+          "gained a yearning to be",
+          "something that they were not,",
+          "and V discovered that by",
+          "focussing thought upon them",
+          "he could transform them",
+          "entirely for short periods of",
+          "time into the very elements",
+          "of the universe.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "This is a mere parlour trick,",
+          "as many of our young have",
+          "done the same thing with",
+          "essence as children, making",
+          "the cold-burning fire in their",
+          "hands on summer nights, and",
+          "V knew that should he be",
+          "able to affect a permanent",
+          "change upon these stones, he",
+          "could have access to the very",
+          "powers of the gods",
+          "themselves!",
+          "",
+          "",
+          ""
+        ],
+        [
+          "And so was created the",
+          "Astral Temple.",
+          "This was the first, and to this",
+          "day we honour those who",
+          "walked before us on the",
+          "Astral Path, and prevent it",
+          "falling into the ruin that this",
+          "dimension has caused to its",
+          "counterparts.",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
+        ]
+      ],
+      [
+        [
+          "By regular concentrated",
+          "effort of will upon a large",
+          "dolmen of essence, by a",
+          "number of people",
+          "simultaneously, the dolmen",
+          "was finally convinced that it",
+          "had become something which",
+          "it was not. The Astral Rune,",
+          "symbol of our very way of",
+          "life, it is a testament to what",
+          "is possible if we seek",
+          "understanding.",
+          "",
+          "",
+          ""
+        ],
+        [
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          "",
+          ""
         ]
       ]
     ]

@@ -22,6 +22,7 @@
     {
       "quest": "Monkey Madness II",
       "items": ["HEAVY_BALLISTA", "HEAVY_BALLISTA_OR_"],
+      "alsoNeeds": "monkey-madness-ii:duke-trained",
       "message": "You must have completed Monkey Madness II and the advanced combat training from Duke to be able to wield this weapon."
     },
     { "quest": "Regicide", "items": ["DRAGON_HALBERD"] },

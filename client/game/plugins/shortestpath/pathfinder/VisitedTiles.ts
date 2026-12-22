@@ -28,16 +28,19 @@ class VisitedRegion {
     }
 }
 
-/** Shortest Path's VisitedTiles, without the bank layer. Tiles outside the map count as visited. */
+/** Shortest Path's VisitedTiles with CARRIED and BANKED layers. Tiles outside the map count as visited. */
 export class VisitedTiles {
     private readonly widthInclusive: number;
+    private readonly regionCount: number;
     private readonly regions: (VisitedRegion | undefined)[];
-    private readonly abstractVisited = new Array<boolean>(ABSTRACT_NODE_KINDS).fill(false);
+    private bankedRegions: (VisitedRegion | undefined)[] | undefined;
+    private readonly abstractVisited = new Array<boolean>(ABSTRACT_NODE_KINDS * 2).fill(false);
 
     constructor(private readonly flags: SplitFlagMap) {
         const extent = flags.regionExtents;
         this.widthInclusive = extent.width + 1;
-        this.regions = new Array(this.widthInclusive * (extent.height + 1));
+        this.regionCount = this.widthInclusive * (extent.height + 1);
+        this.regions = new Array(this.regionCount);
     }
 
     private regionIndex(x: number, y: number): number {
@@ -48,36 +51,44 @@ export class VisitedTiles {
         return rx + ry * this.widthInclusive;
     }
 
-    get(packed: number): boolean {
+    get(packed: number, banked = false): boolean {
         const x = unpackWorldX(packed), y = unpackWorldY(packed);
         const index = this.regionIndex(x, y);
-        if (index < 0 || index >= this.regions.length) return true;
-        const region = this.regions[index];
+        if (index < 0 || index >= this.regionCount) return true;
+        const layer = banked ? this.bankedRegions : this.regions;
+        const region = layer?.[index];
         return region ? region.get(x % REGION_SIZE, y % REGION_SIZE, unpackWorldPlane(packed)) : false;
     }
 
-    set(packed: number): boolean {
+    set(packed: number, banked = false): boolean {
         const x = unpackWorldX(packed), y = unpackWorldY(packed);
         const index = this.regionIndex(x, y);
-        if (index < 0 || index >= this.regions.length) return false;
-        let region = this.regions[index];
-        if (!region) this.regions[index] = region = new VisitedRegion(this.flags.getRegionPlaneCounts(index));
+        if (index < 0 || index >= this.regionCount) return false;
+        const layer = banked
+            ? (this.bankedRegions ?? (this.bankedRegions = new Array(this.regionCount)))
+            : this.regions;
+        let region = layer[index];
+        if (!region) layer[index] = region = new VisitedRegion(this.flags.getRegionPlaneCounts(index));
         return region.set(x % REGION_SIZE, y % REGION_SIZE, unpackWorldPlane(packed));
     }
 
     getNode(id: number, graph: NodeGraph): boolean {
-        return graph.isTile(id) ? this.get(graph.packed(id)) : this.abstractVisited[graph.abstractKind(id)];
+        const banked = graph.isBanked(id);
+        return graph.isTile(id)
+            ? this.get(graph.packed(id), banked)
+            : this.abstractVisited[graph.abstractKind(id) + (banked ? ABSTRACT_NODE_KINDS : 0)];
     }
 
     setNode(id: number, graph: NodeGraph): boolean {
-        if (graph.isTile(id)) return this.set(graph.packed(id));
-        const kind = graph.abstractKind(id);
-        const visited = this.abstractVisited[kind];
-        this.abstractVisited[kind] = true;
+        const banked = graph.isBanked(id);
+        if (graph.isTile(id)) return this.set(graph.packed(id), banked);
+        const idx = graph.abstractKind(id) + (banked ? ABSTRACT_NODE_KINDS : 0);
+        const visited = this.abstractVisited[idx];
+        this.abstractVisited[idx] = true;
         return !visited;
     }
 
-    getAbstract(kind: AbstractNodeKind): boolean {
-        return this.abstractVisited[kind];
+    getAbstract(kind: AbstractNodeKind, banked = false): boolean {
+        return this.abstractVisited[kind + (banked ? ABSTRACT_NODE_KINDS : 0)];
     }
 }

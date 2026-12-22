@@ -20,10 +20,12 @@ const tasks = [];
 const sack = new Map();
 /** What the Carpenter's outfit multiplies Construction experience by ("construction:outfit-multiplier"). */
 let outfit = 1;
+let savePasteFor;
 const api = {
   core,
   emitCustomEvent: (name, payload) => {
     events.push({ name, ...payload });
+    if (name === "sailing:workbench-paste" && payload.player === savePasteFor) payload.saved = true;
     if (name === "storage:amount") payload.amount += sack.get(payload.itemId) ?? 0;
     if (name === "construction:outfit-multiplier") payload.multiplier *= outfit;
     if (name === "storage:take") sack.set(payload.itemId, (sack.get(payload.itemId) ?? 0) - payload.amount);
@@ -211,6 +213,26 @@ test("repair kits: the plank sack's planks after the inventory's; a set of two k
   assert.equal(player.getInventory().getAmount(id("nails_adamant")), 90);
   assert.equal(player.getInventory().getAmount(id("swamppaste")), 45);
   assert.deepEqual(player.xp, [255]);
+});
+
+test("a paste modifier requires the full recipe is payable and the kits fit", () => {
+  const paste = id("swamppaste");
+  const kit = id("boat_repair_kit_ironwood");
+  function craftKit(pasteAmount, full) {
+    tasks.length = 0;
+    const slots = { ...tools(), ...planks("plank_ironwood", 1), 3: { id: id("nails_rune"), amount: 10 },
+      4: { id: paste, amount: pasteAmount } };
+    if (full) Object.assign(slots, planks("woodplank", 23, 5));
+    const player = createPlayer(slots);
+    savePasteFor = player;
+    openMenu(player, "kits", ANCHOR);
+    player.menu().execute(kit, 1);
+    run(3);
+    return [player.getInventory().getAmount(paste), player.getInventory().getAmount(kit)];
+  }
+  assert.deepEqual(craftKit(5, false), [1, 3]);
+  assert.deepEqual(craftKit(5, true), [0, 3]);
+  assert.deepEqual(craftKit(4, false), [4, 0]);
 });
 
 test("ironwood kits need room for three from inventory planks", () => {

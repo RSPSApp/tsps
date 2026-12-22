@@ -57,9 +57,13 @@ function fixture(t, { at = [3220, 3220, 0], privateArea = null } = {}) {
   player.setAttribute(Progress.TASKS_ATTRIBUTE, {});
   player.setAttribute(ATTRIBUTES.oakChopped, false);
   player.setAttribute(ATTRIBUTES.amuletStage, 0);
+  player.messages = [];
+  t.mock.method(player, "sendMessage", (message) => player.messages.push(String(message)));
   t.after(() => player.setRegistered(false));
   return player;
 }
+
+const stageMessage = (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`;
 
 function done(player, task) {
   return Progress.doneTasks(player, diary).has(task);
@@ -101,6 +105,13 @@ test("successful standard essence altar actions count and enforce rune totals", 
     runeAmount: 140, objectId: core.ObjectIdentifiers.ALTAR_31, essenceIds: [items.DAEYALT_ESSENCE],
   });
   assert.equal(done(ourania, TASKS.waterRunesElite), true, "Ourania's actual rune output and daeyalt essence count");
+
+  const extracts = fixture(t);
+  emit("runecrafting:success", {
+    player: extracts, runeId: items.WATER_RUNE, rolls: 2, amountPerEssence: 1,
+    runeAmount: 502, extractRunes: 500, objectId: core.ObjectIdentifiers.ALTAR_35, essenceIds: [items.PURE_ESSENCE, items.PURE_ESSENCE],
+  });
+  assert.equal(done(extracts, TASKS.waterRunesElite), false, "Wiki: without the use of Extracts");
 });
 
 test("Lumbridge oak credit requires both a successful local chop and burn", (t) => {
@@ -109,8 +120,10 @@ test("Lumbridge oak credit requires both a successful local chop and burn", (t) 
   emit("firemaking:success", { player, itemId: items.OAK_LOGS });
   assert.equal(done(player, TASKS.oakLogs), false);
   emit("woodcutting:success", { player, logId: items.OAK_LOGS, location: new core.Location(3221, 3220, 0) });
+  assert.deepEqual(player.messages, [stageMessage(1)]);
   emit("firemaking:success", { player, itemId: items.OAK_LOGS });
   assert.equal(done(player, TASKS.oakLogs), true);
+  assert.equal(player.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1);
   const countBefore = count(player, "easy");
   emit("firemaking:success", { player, itemId: items.OAK_LOGS });
   assert.equal(count(player, "easy"), countBefore, "repeated burns remain idempotent");
@@ -175,10 +188,12 @@ test("the amulet task requires crafting, stringing and enchanting in Lumbridge",
 
   emit("skills:produced", { player, skill: core.Skill.CRAFTING, itemId: items.DIAMOND_AMULET_U_, kind: "furnace" });
   emit("skills:produced", { player, skill: core.Skill.CRAFTING, itemId: items.DIAMOND_AMULET, kind: "string" });
+  assert.deepEqual(player.messages, [stageMessage(1), stageMessage(2)]);
   emit("magic:enchanted", {
     player, spellName: "Lvl-4 Enchant", itemId: items.DIAMOND_AMULET, productId: items.AMULET_OF_POWER,
   });
   assert.equal(done(player, TASKS.amulet), true);
+  assert.equal(player.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 2);
 
   const upstairs = fixture(t, { at: [3220, 3220, 1] });
   emit("skills:produced", { player: upstairs, skill: core.Skill.CRAFTING, itemId: items.DIAMOND_AMULET_U_, kind: "furnace" });
@@ -199,6 +214,40 @@ test("private-area and failed-target events never advance diary progress", (t) =
   const wrongSpell = fixture(t, { at: [3290, 3170, 0] });
   emit("magic:spell-effect-succeeded", { player: wrongSpell, spellName: "Bones to bananas", amount: 2 });
   assert.equal(done(wrongSpell, TASKS.peaches), false);
+});
+
+test("the mining helmet counts in the castle cellar, not in the swamp caves south of it", (t) => {
+  const light = (x, y) => {
+    const player = fixture(t, { at: [x, y, 0] });
+    emit("firemaking:success", { player, activity: "mining-helmet", itemId: core.ItemIdentifiers.MINING_HELMET_2 });
+    return done(player, TASKS.miningHelmet);
+  };
+  for (const [x, y] of [[3208, 9616], [3214, 9621], [3218, 9623]]) assert.equal(light(x, y), true, `${x},${y}`);
+  // The caves' cave bug spawns and the passage under the castle's east side.
+  for (const [x, y] of [[3207, 9589], [3211, 9589], [3195, 9597], [3224, 9604]]) assert.equal(light(x, y), false, `${x},${y}`);
+});
+
+test("a coif counts anywhere in the cow field, not on the ground around it", (t) => {
+  const craft = (x, y) => {
+    const player = fixture(t, { at: [x, y, 0] });
+    emit("skills:produced", { player, skill: core.Skill.CRAFTING, itemId: core.ItemIdentifiers.COIF, kind: "leather" });
+    return done(player, TASKS.coif);
+  };
+  // The live capture's tile, both ends of the field and its north-west corner.
+  for (const [x, y] of [[3255, 3266], [3258, 3256], [3260, 3297], [3243, 3295]]) assert.equal(craft(x, y), true, `${x},${y}`);
+  for (const [x, y] of [[3246, 3250], [3242, 3265], [3270, 3270], [3236, 3280]]) assert.equal(craft(x, y), false, `${x},${y}`);
+});
+
+test("Bones to Peaches counts inside Al Kharid palace, not in the shops north of it", (t) => {
+  const cast = (x, y) => {
+    const player = fixture(t, { at: [x, y, 0] });
+    emit("magic:spell-effect-succeeded", { player, spellName: "Bones to peaches", amount: 2 });
+    return done(player, TASKS.peaches);
+  };
+  // The throne room, the courtyard and both wings.
+  for (const [x, y] of [[3302, 3163], [3293, 3170], [3283, 3174], [3302, 3172]]) assert.equal(cast(x, y), true, `${x},${y}`);
+  // Zeke's shop, Ellis, Osman, and the street east of the wall.
+  for (const [x, y] of [[3288, 3190], [3276, 3193], [3286, 3180], [3309, 3170]]) assert.equal(cast(x, y), false, `${x},${y}`);
 });
 
 test("only the successful grapple route across the River Lum counts", (t) => {

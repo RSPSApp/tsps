@@ -49,7 +49,7 @@ Made during planning:
   - It is plain WebSocket: no RSA or ISAAC, and the password is sent in cleartext.
   - Login is `LOGIN(204)` with user, pass, revision and flags, answered by `LOGIN_RESPONSE(3)`. Then `HANDSHAKE(202)` with clientType gets the server's `HANDSHAKE(2)` with index, admin and members.
   - Keepalive is `PING(201)` at most every 5 s; 30 s of silence closes the socket.
-  - `X-Real-IP` is honoured from loopback, so IP bans and mutes keep working through the gateway.
+  - `X-Real-IP` is honoured from loopback and from `TRUSTED_PROXY_ADDRESSES`, so IP bans and mutes keep working through the gateway.
   - An unknown client opcode closes the session, so the gateway only sends opcodes on a whitelist.
 - **No byte relay.** "Native" client opcodes share OSRS semantics (packed interface ids, sub/obj, ops) but not 241 opcode numbers or byte transforms. Every packet is decoded and re-encoded.
 - **Visibility is server-side.** tsps decides who each viewer can see. Sync is OSRS-like with deltas, and the update blocks carry almost everything rsprot's avatars need (detail in `COVERAGE.md`).
@@ -67,7 +67,7 @@ Made during planning:
   - **Logout:** the logout button becomes `LOGOUT(203)`, and `LOGOUT_RESPONSE` becomes `LOGOUT` or a game message.
   - **Trade** is a custom protocol (`TRADE_OPEN`/`UPDATE`, `TRADE_ACTION(180)`). The gateway translates the 335/334 interfaces and buttons.
   - **Player options:** baseline Trade with/Follow are client-local in the browser. The gateway sends `SET_PLAYER_OP` at login, and Attack when the wilderness/PvP varbit is on.
-- **Browser-local behaviour that would break silently** (all handled above): the varp-transmit settings, equipment from appearance, combat level varbit 13027, weight (never sent), player options, notifications (group 660 + script 3349 mounted locally) and the quest list.
+- **Browser-local behaviour that would break silently** (all handled above): the varp-transmit settings, equipment from appearance, combat level varbit 13027, weight (in RUN_ENERGY), player options, notifications (group 660 + script 3349 mounted locally) and the quest list.
 
 ## Architecture
 

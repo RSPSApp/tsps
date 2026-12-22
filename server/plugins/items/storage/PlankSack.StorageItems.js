@@ -48,6 +48,7 @@ const family = {
   gathers: (player) => Storage.carried(player, family).length > 0,
   changed: sendVarbits,
   bankEmpty: bankUse,
+  bankBulk: true,
   /** The bank op fills while the inventory has planks; its label follows (Events.StorageItems.js). */
   bankFills: (player) => Storage.inventoryIds(player).some(family.accepts),
 };

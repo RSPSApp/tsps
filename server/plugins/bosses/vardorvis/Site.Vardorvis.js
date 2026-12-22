@@ -180,6 +180,32 @@ function enter(player, awakened) {
   });
 }
 
+/**
+ * Desert Treasure II's kill (the "vardorvis:quest-enter" event): the same site and fight with the
+ * quest's Vardorvis (12224). The quest plays its own scene around the move (rsprox 1703
+ * [3507-3528]: a fade and the "Vardorvis" title, no "You enter the ritual site."), so this only
+ * moves the player in and raises him.
+ */
+function enterQuest(player) {
+  if (sessionOf(player)) return sessionOf(player);
+  const session = new Session(player, false);
+  session.quest = true;
+  sessions.set(player, session);
+  player.getMovementQueue().reset();
+  session.area.enter(player);
+  player.moveTo(session.tile(Common.data.site.arrival));
+  player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
+  session.setExit(false);
+  require("./Fight.Vardorvis").spawnBoss(session);
+  return session;
+}
+
+function questEnter(request) {
+  if (!request?.player) return;
+  request.session = enterQuest(request.player);
+  request.handled = true;
+}
+
 /** Back over the rocks; the area's postLeave ends the site. */
 function leave(player) {
   const session = sessionOf(player);
@@ -257,6 +283,7 @@ function attachSite(api) {
   api.onObjectInteraction("Tendril", { "Quick-escape": quickEscape });
   api.onCustomEvent("gravestones:grave-location", graveOutside);
   api.onPlayerDefeated(diedAtSite);
+  api.onCustomEvent("vardorvis:quest-enter", questEnter);
 }
 
-module.exports = { attachSite, enter, leave, sessionOf, diedAtSite, LOC_SHAPE };
+module.exports = { attachSite, enter, enterQuest, leave, sessionOf, diedAtSite, LOC_SHAPE };

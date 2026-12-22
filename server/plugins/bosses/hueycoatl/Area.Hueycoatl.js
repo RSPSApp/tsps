@@ -132,6 +132,11 @@ function defineAreas() {
       return "The Hueycoatl (private)";
     }
 
+    /** A copy of the Varlamore arena: league tasks judge its tiles as the arena's (Common.LeagueTasks sourceTile). */
+    countsAsSourceMap() {
+      return true;
+    }
+
     isMulti() {
       return true;
     }
@@ -365,6 +370,13 @@ function intoPrivate(player, session) {
 
 /** A new private fight: the camp and the arena copied, the camp's people and a fresh set. */
 function createPrivate(player, kind) {
+  // `hueycoatl:private` { player, refused }: a game mode may refuse a private fight (Deadman: the skulled).
+  const request = { player, refused: false };
+  api.emitCustomEvent("hueycoatl:private", request);
+  if (request.refused) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
   const inventory = player.getInventory();
   const tier = { player, tier: "Hard" };
   api.emitCustomEvent("combat-achievements:tier", tier);

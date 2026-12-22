@@ -468,3 +468,65 @@ test('room credit emits the existing points event once before the CA multiplier'
   assert.equal(await transferKegs(t,f,base),(base+1)*2);
   assert.equal(probe.count,1);
 });
+
+// The entrance used to hide its leaf entirely during the crossing.
+function entranceObjects(x) {
+  const { MapObjects } = require('../dist/game/entity/impl/object/MapObjects');
+  return MapObjects.getObjectsAt(new core.Location(x,3546,0),null);
+}
+function clickEntrance(player, id = 24318, x = 2877) {
+  const { ObjectDefinition } = require('../dist/game/definition/ObjectDefinition');
+  const object = entranceObjects(x).find(o => o.getId() === id);
+  assert.ok(object, 'the real entrance leaf exists');
+  const event = {player,object,objectId:id,definition:ObjectDefinition.forId(id),clickType:1,
+    location:{x,y:3546,z:0},sourceLocation:{x:player.getLocation().getX(),y:3546,z:0},handled:false};
+  PM.emitObjectInteraction(event);
+  assert.equal(event.handled,true);
+}
+
+// Live (243/921456 ticks 7342-7344 in, 8619-8621 out; 242/911785, 242/912107): inviswall on the doorway,
+// the actionless warguild_door_inactive_front (24320) inside, new_door_open (79), shut two ticks later.
+test('entrance swings the live inactive leaf with its sound and shuts two ticks later, both ways', t => {
+  const f = actor(t);
+  const sounds = [];
+  t.mock.method(f.player.getPacketSender(), 'sendSoundEffect', function (id) { sounds.push(id); return this; });
+  for (const [from,to] of [[2877,2876],[2876,2877]]) {
+    if(from === 2876) for(const skill of [core.Skill.ATTACK,core.Skill.STRENGTH]) f.player.getSkillManager().setMaxLevels(skill,1,false).setExperience(skill,0).setCurrentLevels(skill,1,false);
+    f.player.moveTo(new core.Location(from,3546,0));
+    f.player.setNeedsPlacement(false);
+    sounds.length = 0;
+    clickEntrance(f.player);
+    const leaf = entranceObjects(2876).find(o => o.getId() === 24320);
+    assert.ok(leaf, 'the opened door is the live warguild_door_inactive_front');
+    assert.equal(leaf.getFace(),1);
+    assert.ok(!entranceObjects(2876).some(o => o.getId() === 24319), 'not the Close-able warguild_dooropen_front');
+    assert.deepEqual(core.CacheDefinitions.getObject(24320).models,core.CacheDefinitions.getObject(24318).models);
+    assert.deepEqual(sounds, [79], 'new_door_open, as captured');
+    assert.ok(entranceObjects(2877).some(o => o.getId() === 38848), 'the doorway still blocks followers');
+    const step = () => { core.TaskManager.process(); f.player.getMovementQueue().process(); f.player.setNeedsPlacement(false); };
+    step();
+    assert.ok(entranceObjects(2876).some(o => o.getId() === 24320), 'still open one tick later');
+    step();
+    assert.ok(entranceObjects(2877).some(o => o.getId() === 24318), 'closed leaf returns two ticks after opening');
+    assert.ok(!entranceObjects(2876).some(o => o.getId() === 24320), 'open leaf is removed');
+    step(); step();
+    assert.equal(f.player.getLocation().getX(),to);
+  }
+});
+
+test('entrance still refuses unqualified entrants, including clicks during another opening', t => {
+  const opener = actor(t), visitor = actor(t);
+  for(const skill of [core.Skill.ATTACK,core.Skill.STRENGTH]) visitor.player.getSkillManager().setMaxLevels(skill,1,false).setExperience(skill,0).setCurrentLevels(skill,99,false);
+  visitor.player.moveTo(new core.Location(2877,3546,0)); visitor.player.setNeedsPlacement(false);
+  clickEntrance(visitor.player);
+  assert.ok(!entranceObjects(2876).some(o => o.getId() === 24320), 'boosts do not qualify');
+  assert.equal(visitor.player.getLocation().getX(),2877);
+  opener.player.moveTo(new core.Location(2877,3546,0)); opener.player.setNeedsPlacement(false);
+  clickEntrance(opener.player);
+  assert.equal(visitor.player.getAttribute('movement:ignore-clipping') === true,false,'only the opener may walk over the blocker');
+  assert.equal(core.RegionManager.canMovestart(new core.Location(2877,3546,0),new core.Location(2876,3546,0),1,1,null),false,'ordinary following cannot cross the blocked entrance');
+  assert.equal(visitor.player.getMovementQueue().size(),0,'the open leaf cannot bypass the entry guard');
+  require('../dist/net/packet/impl/PlayerOptionPacketListener').PlayerOptionPacketListener.executeClientOption(visitor.player,opener.player.getIndex(),3);
+  for(let i=0;i<12;i++) { core.TaskManager.process(); opener.player.getMovementQueue().process(); visitor.player.getMovementQueue().process(); opener.player.setNeedsPlacement(false); visitor.player.setNeedsPlacement(false); }
+  assert.equal(visitor.player.getLocation().getX(),2877);
+});

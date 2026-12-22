@@ -153,7 +153,10 @@ function character(name, profile, picks = {}, leagueType = 4) {
     // A typed line (the farming spam) joins the game messages in the order it was sent.
     : key === "sendTypedMessage" ? (_type, text) => { player.messages.push(text); return sender; }
     // No interface or prompt is open unless a test opens one.
-      : key === "hasInterruptibleInterface" || key === "hasInputPrompt" ? () => false : () => sender) });
+      : key === "hasInterruptibleInterface" || key === "hasInputPrompt" ? () => false
+      // Every other packet is kept, by name, for the tests that check what the client was sent.
+      : (...args) => { player.sent.push([key, ...args]); return sender; }) });
+  player.sent = [];
   player.getPacketSender = () => sender;
   player.getSession = () => ({ sendClientPacket: () => true });
   player.messages = [];
@@ -227,7 +230,8 @@ test("Fire Sale: coin shops sell for nothing, noted when they can be; they buy n
   assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 5, "five steel axes, noted, with no coins at all");
   assert.equal(amount(who.relic, I.STEEL_AXE), 0);
   buy(who.relic, COIN_SHOP, 0, I.STEEL_AXE);
-  assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 5, "the stock still limits it: none left");
+  // Trailblazer Reloaded's shops restock after every transaction (leagues.json shopStock.keep), so five bought leave five.
+  assert.equal(amount(who.relic, notedOf(I.STEEL_AXE)), 6, "a league shop's stock never runs out");
   buy(who.relic, COIN_SHOP, 1, I.FIRE_RUNE, "Buy 50");
   assert.equal(amount(who.relic, I.FIRE_RUNE), 50, "runes have no note: they come as they are");
   buy(who.relic, TOKKUL_SHOP, 0, I.STEEL_AXE);
@@ -329,6 +333,52 @@ test("Golden God: High Alchemy with no runes or level, 15% more coins, a 65% cha
   }
 });
 
+test("Golden God: the automatic casts pause while the player makes things and try again on the next tick, not for gathering (Wiki)", () => {
+  const player = character("alchpause", "league", GOLDEN_GOD, 5);
+  const plate = new Item(I.RUNE_PLATEBODY, 4);
+  player.getInventory().add(plate, false);
+  Math.random = () => 0.5;
+  alch(player, I.RUNE_PLATEBODY);
+  const coins = amount(player, I.COINS);
+  const queued = () => player.getAttribute("magic:alchemy-queued");
+  const rerun = () => { cycle += 5; const cast = queued(); player.setAttribute("magic:alchemy-queued", null); listener.castAlchemy(player, HIGH, cast.slot, cast.itemId, true, cast.source, true); };
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.MINING, itemId: I.COPPER_ORE, amount: 1, xp: 1 });
+  rerun();
+  assert.ok(amount(player, I.COINS) > coins, "gathering does not pause it");
+  const after = amount(player, I.COINS);
+  cycle += 2;
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.SMITHING, itemId: I.BRONZE_BAR, amount: 1, xp: 1 });
+  const cast = queued();
+  assert.ok(cast, "a cast waits");
+  cycle += 3;
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, cast.slot, cast.itemId, true, cast.source, true);
+  assert.equal(amount(player, I.COINS), after, "smithing pauses it");
+  assert.equal(queued()?.itemId, I.RUNE_PLATEBODY, "and it waits again");
+  cycle += 10;
+  const waiting = queued();
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, waiting.slot, waiting.itemId, true, waiting.source, true);
+  assert.ok(amount(player, I.COINS) > after, "it casts once the making stops");
+  const made = amount(player, I.COINS);
+  PluginManager.emitCustomEvent("skills:action-interval", { player, skill: core.Skill.SMITHING, kind: "cannonballs", ticks: 10 });
+  const held = queued();
+  cycle += 9;
+  player.setAttribute("magic:alchemy-queued", null);
+  listener.castAlchemy(player, HIGH, held.slot, held.itemId, true, held.source, true);
+  assert.equal(amount(player, I.COINS), made, "still held 9 ticks into a 10-tick cannonball batch");
+  const castNow = () => { const next = queued(); player.setAttribute("magic:alchemy-queued", null); listener.castAlchemy(player, HIGH, next.slot, next.itemId, true, next.source, true); };
+  PluginManager.emitCustomEvent("skills:action-interval", { player, skill: core.Skill.CRAFTING, kind: "pottery", ticks: 20 });
+  PluginManager.emitCustomEvent("skills:production-ended", { player });
+  castNow();
+  const stopped = amount(player, I.COINS);
+  assert.ok(stopped > made, "the hold ends with the loop");
+  cycle += 10;
+  PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.COOKING, itemId: I.JUG_OF_WINE, amount: 1, xp: 1, kind: "ferment" });
+  castNow();
+  assert.ok(amount(player, I.COINS) > stopped, "a wine turning is no production");
+});
+
 test("Golden God: an automatic recast carries on under a dialogue opened while it waited (Wiki: Golden God)", (t) => {
   const tasks = [];
   t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
@@ -367,11 +417,139 @@ test("Golden God: automatic recasts execute with the original item and reject a 
   assert.equal(amount(player, I.COINS), value * 2, "a same-id replacement is never borrowed by a stale cast");
 });
 
+// Leagues V recordings 227/00075 (world 368: Lunar on at tick 10720, 43 automatic casts of 517,500 coins until tick
+// 10941) and 227/00086 (world 367: Lunar ticks 11716-11860) show the loop running on Lunar; Wiki, Golden God: "Automatic
+// alching will keep going if you switch spellbooks". 227/00086 tick 11349: a Spellbook Swap to the standard book ends,
+// back to Lunar, on the tick an automatic High Alchemy lands, and the loop carries on.
+test("Golden God: the automatic recast keeps going after a spellbook switch and ends a Spellbook Swap (rsprox 227/00075, 227/00086)", (t) => {
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
+  const player = character("autorecastbook", "league", GOLDEN_GOD, 5);
+  const value = Math.floor(core.ItemDefinition.forId(I.RUNE_PLATEBODY).getHighAlchValue() * 115 / 100);
+  player.getInventory().add(new Item(I.RUNE_PLATEBODY, 1), false);
+  Math.random = () => 0.5;
+  alch(player, I.RUNE_PLATEBODY);
+  assert.equal(amount(player, I.COINS), value);
+  // Switched to Lunar mid-loop.
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.LUNAR, true);
+  cycle += 5;
+  tasks.at(-1).execute();
+  assert.equal(amount(player, I.COINS), value * 2, "the automatic cast still runs on the Lunar book");
+  assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR);
+  assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and it keeps recasting");
+  // A Spellbook Swap to the standard book: the next automatic cast is its one spell.
+  core.MagicSpellbook.changeSpellbook(player, core.MagicSpellbook.NORMAL, true);
+  player.setAttribute("lunar:spellbook-swap", true);
+  cycle += 5;
+  tasks.at(-1).execute();
+  assert.equal(amount(player, I.COINS), value * 3, "the automatic cast runs during the swap");
+  assert.ok(!player.getAttribute("lunar:spellbook-swap"), "the automatic cast ends the swap");
+  assert.equal(player.getSpellbook(), core.MagicSpellbook.LUNAR, "back to Lunar");
+  assert.equal(player.getAttribute("magic:alchemy-queued")?.itemId, I.RUNE_PLATEBODY, "and the loop carries on");
+  player.setAttribute("magic:alchemy-queued", null);
+
+  // A clicked cast still needs the standard spellbook.
+  const clicked = character("clickedbook", "league", GOLDEN_GOD, 5);
+  clicked.getInventory().add(new Item(I.RUNE_PLATEBODY, 1), false);
+  core.MagicSpellbook.changeSpellbook(clicked, core.MagicSpellbook.LUNAR, true);
+  alch(clicked, I.RUNE_PLATEBODY);
+  assert.equal(amount(clicked, I.COINS), 0, "no clicked High Alchemy from the Lunar book");
+});
+
+test("Golden God: only the clicked cast opens the spellbook, not the automatic recasts (rsprox 227/00075, 227/00086)", (t) => {
+  const tasks = [];
+  t.mock.method(core.TaskManager, "submit", (task) => tasks.push(task));
+  const player = character("autorecasttab", "league", GOLDEN_GOD, 5);
+  const tabSwitches = () => player.sent.filter(([name, tab]) => name === "sendTab" && tab === 6).length;
+  const plates = notedOf(I.RUNE_PLATEBODY);
+  player.getInventory().add(new Item(plates, 3), false);
+  Math.random = () => 0.9;
+  alch(player, plates);
+  assert.equal(tabSwitches(), 1, "the clicked cast opens the spellbook");
+  for (const left of [1, 0]) {
+    cycle += 5;
+    tasks.at(-1).execute();
+    assert.equal(amount(player, plates), left, "the automatic cast ran");
+  }
+  assert.equal(tabSwitches(), 1, "the two automatic casts leave the open tab alone");
+});
+
 test("Golden God: another plugin's alchemy (a cast worth no coins) keeps only the free runes and the level", () => {
   const who = cases(GOLDEN_GOD, 5);
   const policy = { player: who.relic, itemId: I.RUNE_PLATEBODY, allowed: true, coins: 0, requiredLevel: 55, freeRunes: false, keepItem: false, recast: false };
   PluginManager.emitCustomEvent("magic:alchemy-policy", policy);
   assert.deepEqual([policy.requiredLevel, policy.freeRunes, policy.keepItem, policy.recast, policy.coins], [0, true, false, false, 0]);
+});
+
+// --- The shop's Noted items toggle
+
+const NOTED_VARBIT = () => core.CacheDefinitions.getVarbitId("league_shop_noted_items_disabled");
+const NOTE_BUTTON = () => core.CacheDefinitions.getComponentId("shopmain:note_button");
+
+function clickNoteButton(player) {
+  const packet = { widgetId: NOTE_BUTTON(), groupId: NOTE_BUTTON() >>> 16, childId: NOTE_BUTTON() & 0xffff, buttonNum: 1, slot: 9 };
+  const event = { player, packet, handled: false };
+  PluginManager.emitCustomEvent("player:widget-action", event);
+  return event.handled;
+}
+
+test("Golden God and Fire Sale: the shop draws the cache's Noted items button, and its Toggle turns noting off and on (Leagues V recordings)", () => {
+  shops();
+  const relic = character("notetoggle", "league", GOLDEN_GOD, 5);
+  relic.getInventory().add(new Item(I.COINS, 100000), false);
+  assert.equal(NOTE_BUTTON(), (300 << 16) | 17, "shopmain:note_button");
+  assert.equal(NOTED_VARBIT(), 17300);
+  ShopManager.open(relic, COIN_SHOP);
+  // Only the packets' plain values (an item container's argument is the container itself).
+  const plain = (value) => (value === null || typeof value !== "object" || Array.isArray(value) ? value : "object");
+  const opened = relic.sent.map(([name, ...args]) => [name, JSON.stringify(args, (_, value) => plain(value))]);
+  const at = (name, args) => opened.findIndex(([n, a]) => n === name && a === JSON.stringify(args));
+  const init = opened.findIndex(([n, a]) => n === "sendInterfaceScript" && a.startsWith("[1074,"));
+  assert.ok(init >= 0, "the shop's own shop_main_init");
+  assert.ok(at("sendVarbit", [17300, 0]) > init, "the toggle's state: 0, noting");
+  assert.ok(at("sendInterfaceFlagsRange", [NOTE_BUTTON(), 1, 10, 2]) > init, "op1 on the button, as live's setevents 1..10 [OP1]");
+  assert.ok(at("sendInterfaceScript", [2461, [NOTE_BUTTON(), 0]]) > init, "the cache's button script, after 1074");
+
+  relic.sent.length = 0;
+  buy(relic, COIN_SHOP, 0, I.STEEL_AXE);
+  assert.equal(amount(relic, notedOf(I.STEEL_AXE)), 1, "noted until turned off");
+  // The purchase re-sends the shop interface, which clears the client's events on it: the button's go again.
+  assert.ok(relic.sent.some(([name, ...args]) => name === "sendInterfaceFlagsRange" && JSON.stringify(args) === JSON.stringify([NOTE_BUTTON(), 1, 10, 2])),
+    "the button's op1 again after the refresh");
+  assert.ok(relic.sent.some(([name, id]) => name === "sendInterfaceScript" && id === 2461), "and the button again");
+  relic.sent.length = 0;
+  assert.equal(clickNoteButton(relic), true);
+  assert.equal(relic.messages.at(-1), "You will <col=ff3045>no longer receive items in noted form</col> when buying from select shops.");
+  assert.deepEqual(relic.sent.filter(([name]) => name === "sendVarbit" || name === "sendInterfaceScript"),
+    [["sendVarbit", 17300, 1], ["sendInterfaceScript", 2460, [NOTE_BUTTON(), 0]]], "the varbit, then the button's redraw (227/00070)");
+  assert.equal(relic.getAttribute("league:shop-noted-disabled"), 1, "kept on the character");
+  buy(relic, COIN_SHOP, 0, I.STEEL_AXE);
+  assert.equal(amount(relic, I.STEEL_AXE), 1, "bought unnoted");
+  ShopManager.open(relic, COIN_SHOP);
+  assert.ok(relic.sent.some(([name, id, value]) => name === "sendVarbit" && id === 17300 && value === 1), "a reopened shop shows it off");
+  clickNoteButton(relic);
+  assert.equal(relic.messages.at(-1), "You will now <col=ff3045>receive items in noted form</col> when buying from select shops.");
+  buy(relic, COIN_SHOP, 0, I.STEEL_AXE);
+  assert.equal(amount(relic, notedOf(I.STEEL_AXE)), 2, "noted again");
+
+  // Fire Sale's free shops honour the same toggle.
+  const sale = character("notetogglesale", "league", FIRE_SALE);
+  ShopManager.open(sale, COIN_SHOP);
+  assert.ok(sale.sent.some(([name, id]) => name === "sendInterfaceScript" && id === 2461), "Fire Sale's shops draw the button too");
+  clickNoteButton(sale);
+  buy(sale, COIN_SHOP, 0, I.STEEL_AXE);
+  assert.equal(amount(sale, I.STEEL_AXE), 1, "Fire Sale's purchase unnoted once turned off");
+
+  // No relic, no button, and its clicks are not the toggle's.
+  for (const player of others(cases(GOLDEN_GOD, 5))) {
+    ShopManager.open(player, COIN_SHOP);
+    assert.ok(!player.sent.some(([name, id]) => name === "sendInterfaceScript" && id === 2461), `${player.getUsername()} has no button`);
+    assert.equal(clickNoteButton(player), false);
+  }
+  // Nor with the shop closed.
+  ShopManager.close(relic);
+  relic.setStatus(core.PlayerStatus.NONE);
+  assert.equal(clickNoteButton(relic), false, "no shop open, no toggle");
 });
 
 // --- The altar
@@ -531,7 +709,7 @@ test("Farmer's Fortune: a 20% chance to keep the seed, grown at once and free of
   }
 });
 
-test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed vault anywhere", (t) => {
+test("Overgrown: 75% to keep the seed, crops never die or catch disease; the vault opens the seed vault anywhere", (t) => {
   mockScenery(t);
   const patch = HERB_PATCH();
   const guam = Data.itemId("Guam seed");
@@ -543,11 +721,12 @@ test("Overgrown: 75% to keep the seed, crops never die; the vault opens the seed
   assert.deepEqual(who.relic.messages.slice(-2), ["You plant a guam seed in the herb patch.", "Botanical allows you to keep your guam seed."], "after the planting's own line");
   assert.equal(state.status, "growing", "no instant growth");
   assert.equal(state.undying, true);
+  assert.equal(state.diseaseFree, true, "never catches disease (OSRS Leagues Discord, 2024-12-12)");
 
   const farm = who.relic.getAttribute(Patches.FARM_ATTRIBUTE);
   Object.assign(state, { status: "diseased", stage: 2, nextAt: Date.now() - 1 });
   Model.advanceFarm(farm, Date.now() + 60 * 60 * 1000);
-  assert.equal(state.status, "diseased", "the disease waits for a cure; it does not kill");
+  assert.equal(state.status, "diseased", "a crop already diseased (an older save) waits for a cure; it does not kill");
 
   const seedVault = core.CacheDefinitions.getInterfaceId?.("seed_vault") ?? null;
   who.relic.setNeedsPlacement(false); // the farm's move to the patch has been placed
@@ -690,6 +869,19 @@ test("Overgrown: treated herbs mature online into bank and replant repeatedly fr
   matureHerb(player);
   assert.equal(bankAmount(player, herb), 12, "no vault seed means no later automatic harvest");
   assert.equal(farm.patches[key].status, "grown");
+});
+
+test("Overgrown: an automatic replant says the Leprechaun planted the seed, after the Botanical line when it is kept (rsprox 227/910264)", (t) => {
+  mockScenery(t);
+  for (const saveSeed of [true, false]) {
+    farmingRandom({ saveSeed });
+    const { player } = onlineHerb(t, `autoline${saveSeed}`, OVERGROWN, 2);
+    player.messages.length = 0;
+    matureHerb(player);
+    assert.deepEqual(player.messages, saveSeed
+      ? ["Botanical allows you to keep your guam seed.", "The Leprechaun planted your Guam seed."]
+      : ["The Leprechaun planted your Guam seed."]);
+  }
 });
 
 test("Overgrown: belladonna is replanted from the vault for its XP, with no nightshade", (t) => {
@@ -845,6 +1037,24 @@ test("Overgrown: no matching seed and no relic leave a grown patch for manual ha
     assert.equal(harvestEvents.get(player)["farming:harvested"], 1, "observer sees the manual event");
   }
 });
+
+for (const [name, picks, noted] of [["alone", { 4: 3 }, false], ["with Nature's Accord through Reloaded", { 4: 3, 6: 2 }, true]]) {
+  test(`Soul Harvest: a picked herb is kept and its shards come as well, ${name}`, (t) => {
+    const Common = require("../plugins/modes/leaguerelics/Common.LeagueRelics");
+    mockScenery(t);
+    farmingRandom();
+    const { player, patch, herb } = onlineHerb(t, "soulharvest", picks, 0, HERB_PATCH(), "Ultracompost", "league", 6);
+    if (noted) player.setAttribute(Common.RELOADED_ATTRIBUTE, { tier: 4, slot: 1 });
+    matureHerb(player);
+    pick(player, patch);
+    const given = noted ? Common.noted(herb) : herb;
+    assert.equal(amount(player, given), noted ? 10 : 1, "the herb is in the inventory");
+    // Wiki, Soul Harvest Notes: the shards go "off the base experience of the plant ... prior to XP multipliers"
+    // and "Does not stack with Nature's Accord": one pick of guam pays its base XP's shards either way, not ten times.
+    const baseXp = Data.CROPS.get("GUAM").harvest;
+    assert.equal(amount(player, core.ItemIdentifiers.SOUL_SHARD), Math.floor(baseXp / 4), "and so are the shards, from the base XP");
+  });
+}
 
 test("Overgrown: full bank defers without losing seed, herbs or XP", (t) => {
   mockScenery(t);
@@ -1454,3 +1664,65 @@ test("Overgrown: a Farming Guild contract for a crop with a health check complet
   bush.mature();
   assert.equal(bush.farm.contract.complete, true);
 });
+
+test("Overgrown: crop snapshot queries preserve maturity auto-harvest and replant exactly once", (t) => {
+  mockScenery(t); farmingRandom();
+  const { player, patch, state, seed, herb, farm } = onlineHerb(t, "querymature", OVERGROWN, 2);
+  const crop = Data.CROPS.get("GUAM");
+  Object.assign(state, { stage: crop.stages - 1, nextAt: Date.now() - 1, diseaseFree: true });
+  const before = farm.vault[seed];
+  const event = { player, patches: [] };
+  Patches.queryPatches(event);
+  const banked = bankAmount(player, herb), remaining = farm.vault[seed];
+  assert.ok(banked >= 6, "maturing through the query still banks the herb yield");
+  assert.notEqual(farm.patches[Data.patchKey(patch)], state, "a new crop was planted");
+  assert.equal(farm.patches[Data.patchKey(patch)].status, "growing");
+  assert.ok(remaining <= before && remaining >= before - 1, "at most one vault seed spent");
+  Patches.queryPatches({ player }); Patches.advanceFarm(player);
+  assert.equal(bankAmount(player, herb), banked, "no duplicate harvest on the next growth pass");
+  assert.equal(farm.vault[seed], remaining);
+ });
+
+test("Overgrown: mature quest onions keep their proof through automatic harvest and replant",t=>{
+  mockScenery(t);farmingRandom();
+  const crop=onlineCrop(t,"gardenauto","ALLOTMENT","Onion seed",6,
+    Data.CACHE.patches.find(p=>p.type==="ALLOTMENT"&&p.x>=3594&&p.x<=3609&&p.y>=3523&&p.y<=3538&&p.z===0));
+  const registerGarden=require('../plugins/quests/quests/GardenOfTranquillity.Quest');
+  const gardenApi=PluginManager.createApi('GardenRelicRegression');
+  gardenApi.onCustomEvent('farming:query-patches',Patches.queryPatches);
+  registerGarden(gardenApi);
+  const garden=registerGarden._test;
+  crop.player.setAttribute('quest.garden_of_tranquillity.stage',40);
+  crop.player.setAttribute('quest.garden_of_tranquillity.state',JSON.stringify({v:{968:1},t:{'lyra-accepted':1},f:{}}));
+  garden.vset(crop.player,968,1);
+  t.after(()=>garden.handleLogout({player:crop.player}));
+  const state=crop.now();state.stage=crop.crop.stages-1;state.nextAt=Date.now()-1;state.diseaseFree=true;
+  assert.equal(garden.onionsGrown(crop.player),true,'the query preserves proof before synchronous replant');
+  assert.ok(crop.banked()>0);assert.equal(crop.now().status,'growing');
+  assert.equal(garden.onionsGrown(crop.player),true,'proof survives the replacement crop');
+  assert.deepEqual(harvestEvents.get(crop.player),{},'automatic growth does not synthesize a manual harvest');
+});
+
+for (const [type, cropKey, held] of [["TREE", "OAK", "seed"], ["HARDWOOD_TREE", "TEAK", "seed"], ["REDWOOD", "REDWOOD", "seed"],
+  ["TREE", "OAK", "sapling"], ["FRUIT_TREE", "APPLE", "sapling"]]) {
+  test(`Overgrown: a grown ${cropKey.toLowerCase()} is replanted from the vault's ${held} (Wiki: Overgrown)`, (t) => {
+    mockScenery(t);
+    farmingRandom();
+    const patch = Data.CACHE.patches.find((entry) => entry.type === type);
+    const { player, state } = onlineFarmer(t, `auto${cropKey}${held}`, OVERGROWN, patch, "league", 5);
+    const crop = Data.CROPS.get(cropKey), stored = crop[held];
+    depositSeeds(player, stored, 3);
+    const farm = player.getAttribute(Patches.FARM_ATTRIBUTE), before = farm.vault[stored];
+    Object.assign(state, { crop: cropKey, status: "growing", stage: crop.stages - 1, compost: 3, nextAt: Date.now() - 1 });
+    const skill = player.getSkillManager(), awards = [], real = skill.addExperiences.bind(skill);
+    t.mock.method(skill, "addExperiences", (which, amount) => { awards.push([which, amount]); return real(which, amount); });
+    Patches.advanceTime({ player, ms: 30 * 24 * 60 * 60 * 1000, handledBy: [] });
+    const next = farm.patches[Data.patchKey(patch)];
+    assert.notEqual(next, state, "a new planting");
+    assert.equal(next.crop, cropKey);
+    assert.equal(next.compost, 3, "with ultracompost");
+    assert.ok(awards.some(([which, amount]) => which === Skill.FARMING && amount === crop.check), "the health-check XP");
+    assert.equal(farm.vault[stored], before - 1, `one ${held} from the vault`);
+    if (type !== "FRUIT_TREE") assert.equal(bankAmount(player, crop.produce), 0, "no logs or roots");
+  });
+}

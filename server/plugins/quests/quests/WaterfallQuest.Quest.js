@@ -19,6 +19,7 @@
  * bookcase and Golrie's crate are not captured either.
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 module.exports = function registerWaterfallQuest(api) {
   const {
     ActionDialogue, Animation, DialogueChainBuilder, Equipment, Flag, GameObject, Graphic, HitDamage, HitMask, Item,
@@ -115,6 +116,8 @@ module.exports = function registerWaterfallQuest(api) {
   const WATERFALL_LEDGE = new Location(2511, 3463, 0);
   const DOWNSTREAM_SHORE = new Location(2527, 3413, 0);
   const TOMB_LANDING = new Location(2555, 9844, 0);
+  /** Every tile that can be walked to from the landing (the cache's collision). */
+  const TOMB = { minX: 2526, maxX: 2557, minY: 9809, maxY: 9848 };
   const WATERFALL_DUNGEON_LANDING = new Location(2575, 9861, 0);
   // The chalice's flood washes through the flooded copy of the pillar room.
   const FLOODED_ROOM = new Location(2540, 9911, 2);
@@ -257,6 +260,11 @@ module.exports = function registerWaterfallQuest(api) {
       if (isDisallowedTombItem(item)) return true;
     }
     return false;
+  }
+
+  function inTomb(player) {
+    const at = player.getLocation();
+    return at.getX() >= TOMB.minX && at.getX() <= TOMB.maxX && at.getY() >= TOMB.minY && at.getY() <= TOMB.maxY;
   }
 
   function pillarMask(player) {
@@ -1609,6 +1617,7 @@ module.exports = function registerWaterfallQuest(api) {
   });
 
   api.onNpcDialogueVariant(selectVariant);
+  shutRemoteSupplies(api, inTomb); // what the tombstone let in is all there is
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("door:toggle", handleQuestDoorToggle);

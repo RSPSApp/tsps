@@ -50,7 +50,8 @@ function createPatrol() {
 
 module.exports = function registerPatrol(api) {
   Common.bind(api);
-  api.registerArea(createPatrol());
+  // A broad area: registered at startup so a building's own area inside it wins (docs/agents/areas.md).
+  api.onServerStartup(() => api.registerArea(createPatrol()));
 };
 
 module.exports._test = { createPatrol };

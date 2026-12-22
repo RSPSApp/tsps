@@ -41,7 +41,8 @@ const TASK = {
 const CATHERBY = { minX: 2810, maxX: 2870, minY: 3410, maxY: 3460, z: 0 };
 const SEERS_VILLAGE = { minX: 2670, maxX: 2780, minY: 3430, maxY: 3530, z: 0 };
 const SEERS_BANK_ROOF = { minX: 2720, maxX: 2732, minY: 3486, maxY: 3495, z: 3 };
-const WATER_OBELISK_SHORE = { x: 2840, y: 3434, z: 0 };
+// The Crossbow Tree's landing tile east of the shore, rsprox 358 tick 1469.
+const WATER_OBELISK_SHORE = { x: 2841, y: 3433, z: 0 };
 const HEMENSTER_CHEST = { x: 2639, y: 3424, z: 0 };
 const SEERS_AGENT = { x: 2737, y: 3502, z: 0, radius: 4 };
 const BA_BLACKBOARD = [20134];
@@ -87,6 +88,12 @@ const GRANITE_BODY_COST = 95000;
 const SUPERANTIPOISON_LEVEL = 48;
 const YEW_LONGBOW_LEVEL = 70;
 const SHARKS_REQUIRED = 5;
+/**
+ * Wiki, Kandarin Diary elite task 3: the sharks must be cooked on "the range in the building between the
+ * Catherby bank and the archery shop, the one in the building immediately north of that doesn't count".
+ * Both are loc 26181 in the cache: this one at 2817,3444 and the excluded one at 2818,3455.
+ */
+const SHARK_RANGE = { id: 26181, x: 2817, y: 3444, z: 0 };
 
 const BA_SHOP_ID = 1427;
 
@@ -110,6 +117,12 @@ function state(player) {
     pending.set(player, value);
   }
   return value;
+}
+
+/** Five catches plus five gauntlet cooks; replacement catches beyond five do not advance the stage. */
+function sharkStage(s) {
+  const caught = (s.sharks ?? 0) + (s.sharkCooks ?? 0);
+  return Math.min(caught, SHARKS_REQUIRED) + (s.sharkCooks ?? 0);
 }
 
 function active(player) {
@@ -312,14 +325,24 @@ function fishingSuccess({ player, itemId }) {
   const s = state(player);
   if (itemId === RAW_BASS && !s.bass) {
     s.bass = true;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bass);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.bass, 1);
   } else if (itemId === RAW_SHARK && (s.sharks ?? 0) < SHARKS_REQUIRED) {
+    const previousStage = sharkStage(s);
     s.sharks = (s.sharks ?? 0) + 1;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.sharks);
+    const stage = sharkStage(s);
+    if (stage > previousStage) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.sharks, stage);
   }
 }
 
-function cookingSuccess({ player, itemId }) {
+function onSharkRange(objectId, objectLocation) {
+  if (objectId !== SHARK_RANGE.id || !objectLocation) return false;
+  const x = objectLocation.getX?.() ?? objectLocation.x;
+  const y = objectLocation.getY?.() ?? objectLocation.y;
+  const z = objectLocation.getZ?.() ?? objectLocation.z;
+  return x === SHARK_RANGE.x && y === SHARK_RANGE.y && z === SHARK_RANGE.z;
+}
+
+function cookingSuccess({ player, itemId, objectId, objectLocation }) {
   if (!active(player) || player.getPrivateArea?.() != null) return;
   const at = player.getLocation();
   if (!inBox(at, CATHERBY)) return;
@@ -327,14 +350,14 @@ function cookingSuccess({ player, itemId }) {
   if (itemId === BASS && s.bass) {
     delete s.bass;
     credit(player, TASK.bass);
-  } else if (itemId === SHARK && wearsGauntlets(player) && (s.sharks ?? 0) > 0) {
+  } else if (itemId === SHARK && wearsGauntlets(player) && (s.sharks ?? 0) > 0 && onSharkRange(objectId, objectLocation)) {
     s.sharks -= 1;
     s.sharkCooks = (s.sharkCooks ?? 0) + 1;
     if (s.sharkCooks >= SHARKS_REQUIRED) {
       delete s.sharks;
       delete s.sharkCooks;
       credit(player, TASK.sharks);
-    } else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.sharks);
+    } else DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.sharks, sharkStage(s));
   }
 }
 
@@ -343,16 +366,16 @@ function woodcuttingSuccess({ player, logId }) {
   const s = state(player);
   if (!s.yewLogs) {
     s.yewLogs = true;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewLongbow);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewLongbow, 1);
   }
 }
 
 function fletchingMade({ player, itemId }) {
   if (!active(player) || !inBox(player.getLocation(), SEERS_VILLAGE)) return;
   const s = state(player);
-  if (itemId === YEW_LONGBOW_U && s.yewLogs) {
+  if (itemId === YEW_LONGBOW_U && s.yewLogs && !s.yewUnstrung) {
     s.yewUnstrung = true;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewLongbow);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.yewLongbow, 2);
   } else if (itemId === YEW_LONGBOW && s.yewUnstrung) {
     delete s.yewLogs;
     delete s.yewUnstrung;
@@ -369,7 +392,7 @@ function herbloreMade({ player, itemId }) {
   if (itemId === IRIT_POTION_UNF) {
     if (!s.iritUnfinished) {
       s.iritUnfinished = true;
-      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.superAntipoison);
+      DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.superAntipoison, 1);
     }
   } else if (itemId === SUPERANTIPOISON_3 && s.iritUnfinished) {
     delete s.iritUnfinished;
@@ -453,7 +476,7 @@ function graniteBodyBought({ player }) {
   const s = state(player);
   if (!s.graniteBought) {
     s.graniteBought = true;
-    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.graniteBody);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.graniteBody, 1);
   }
 }
 

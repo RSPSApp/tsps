@@ -5,6 +5,7 @@
  * idempotent API so its points, completion bits, Pact points and reset grants stay authoritative.
  */
 const League = require("../league/Common.LeagueMode");
+const Leagues = require("./Leagues.EchoBosses");
 const { sendBossKillCount } = require("../../interface/BossKillCount.plugin");
 const PROGRESS_ATTRIBUTE = "echo-boss:progress";
 const ENCOUNTER_ATTRIBUTE = "echo-boss:encounter";
@@ -12,11 +13,17 @@ const MAX_COUNT = 2147483647;
 const REGIONS = {
   cerberus: "asgarnia", "kalphite-queen": "desert", "dagannoth-kings": "fremennik",
   "thermonuclear-smoke-devil": "kandarin", "grotesque-guardians": "morytania",
-  "corrupted-hunllef": "tirannwn", "king-black-dragon": "wilderness", hespori: "kourend", amoxliatl: "varlamore",
+  "corrupted-hunllef": "tirannwn", "king-black-dragon": "wilderness", hespori: "kourend", amoxliatl: "varlamore", "sol-heredit": "varlamore",
 };
-const UNIQUE_TASKS = [[1,"defeat-1-unique-echo-boss"],[2,"defeat-2-unique-echo-bosses"],
-  [3,"defeat-3-unique-echo-bosses"],[4,"defeat-4-unique-echo-bosses"]];
-const TOTAL_TASKS = [[25,"defeat-25-echo-bosses"],[75,"defeat-75-echo-bosses"],[150,"defeat-150-echo-bosses"]];
+/** The tasks each league names its Echo boss counts by (Raging Echoes: "Kill", Demonic Pacts: "Defeat"). */
+const UNIQUE_TASKS = {
+  5: [[1,"kill-1-unique-echo-boss"],[2,"kill-2-unique-echo-bosses"],[3,"kill-3-unique-echo-bosses"]],
+  6: [[1,"defeat-1-unique-echo-boss"],[2,"defeat-2-unique-echo-bosses"],[3,"defeat-3-unique-echo-bosses"],[4,"defeat-4-unique-echo-bosses"]],
+};
+const TOTAL_TASKS = {
+  5: [[25,"kill-25-echo-bosses"],[75,"kill-75-echo-bosses"]],
+  6: [[25,"defeat-25-echo-bosses"],[75,"defeat-75-echo-bosses"],[150,"defeat-150-echo-bosses"]],
+};
 /**
  * The kill-count message's name. Hunllef's and Thermy's are live's (rsprox.net 1158/1161); the
  * others follow the same "<boss> (Echo)" form (ours: not in the recordings examined).
@@ -25,10 +32,10 @@ const NAMES = {
   cerberus: "Cerberus (Echo)", "kalphite-queen": "Kalphite Queen (Echo)", "dagannoth-kings": "Dagannoth Kings (Echo)",
   "thermonuclear-smoke-devil": "Thermonuclear Smoke Devil (Echo)", "grotesque-guardians": "Grotesque Guardians (Echo)",
   "corrupted-hunllef": "Corrupted Hunllef (Echo)", "king-black-dragon": "King Black Dragon (Echo)",
-  hespori: "Hespori (Echo)", amoxliatl: "Amoxliatl (Echo)",
+  hespori: "Hespori (Echo)", amoxliatl: "Amoxliatl (Echo)", "sol-heredit": "Sol Heredit (Echo)",
 };
 let api, nativeCounters;
-function inLeague(player) { return League.leagueOf(player) === 6; }
+function inLeague(player) { return Leagues.hasEchoes(League.leagueOf(player)); }
 const counts = value => !!value && typeof value === "object" && !Array.isArray(value) &&
   Object.values(value).every(count => Number.isSafeInteger(count) && count >= 0 && count <= MAX_COUNT);
 /** Saved per boss: Echo completions and the best time in ticks (from entry to completion). */
@@ -64,17 +71,20 @@ function resolveCounters() {
 function publish(player, state) {
   if (!nativeCounters) resolveCounters();
   const sender = player.getPacketSender();
+  const type = League.leagueOf(player);
+  // Amoxliatl and Sol Heredit share Varlamore's varbits: only the boss this league has writes them.
   for (const {boss,kills,best} of nativeCounters) {
+    if (!Leagues.orbIn(type, boss)) continue;
     sender.sendVarbit(best.id,Math.min(best.maximum,state.best[boss]??0));
     sender.sendVarbit(kills.id,Math.min(kills.maximum,state.kills[boss]??0));
   }
   const count = totals(state);
-  api.emitCustomEvent("league:echo-statistics", { player, ...count });
   return count;
 }
 function tasks(player, count) {
-  for (const [threshold,id] of UNIQUE_TASKS) if (count.distinct >= threshold) api.emitCustomEvent("league:complete-task", {player,id});
-  for (const [threshold,id] of TOTAL_TASKS) if (count.total >= threshold) api.emitCustomEvent("league:complete-task", {player,id});
+  const type = League.leagueOf(player);
+  for (const [threshold,id] of UNIQUE_TASKS[type] ?? []) if (count.distinct >= threshold) api.emitCustomEvent("league:complete-task", {player,id});
+  for (const [threshold,id] of TOTAL_TASKS[type] ?? []) if (count.total >= threshold) api.emitCustomEvent("league:complete-task", {player,id});
 }
 /**
  * A committed completion: the kill-count message, the time, then the native counters, in live's
@@ -95,12 +105,14 @@ function credited({player,boss,token,killCount,ticks}) {
   if (beaten) player.sendMessage(`You have set a new personal best: <col=ff3045>${formatTicks(time)}</col>`);
   else if (time !== null) player.sendMessage(`Duration: <col=ff3045>${formatTicks(time)}</col>`);
   const count=publish(player,next);tasks(player,count);
+  api.emitCustomEvent("league:echo-statistics", { player, ...count });
   api.emitCustomEvent("persistence:save", {player,reason:"echo-boss-progression"});
 }
 function login({player}) {
   if (!inLeague(player)) return;
   const state=progress(player);if(!state)return;
   const count=publish(player,state);tasks(player,count);
+  api.emitCustomEvent("league:echo-statistics", { player, ...count });
 }
 function answer(event) {
   if (!event.player || !inLeague(event.player)) return;

@@ -66,7 +66,7 @@ function get() {
     locId: core.CacheDefinitions.getLocId(chest.loc),
     openLocId: chest.openLoc ? core.CacheDefinitions.getLocId(chest.openLoc) : null,
     varbitId: chest.varbit ? core.CacheDefinitions.getVarbitId(chest.varbit) : null,
-    loot: loot(chest.loot),
+    loot: loot(typeof chest.loot === "string" ? DATA.chests[chest.loot].loot : chest.loot),
     noLogIds: new Set((chest.noLog ?? []).map(objId)),
   }));
   const recipe = DATA.enhancedKey;

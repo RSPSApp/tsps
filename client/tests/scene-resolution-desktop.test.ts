@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 
-// A coarse-pointer touch device is a handheld for the Performance preset, so Auto keeps the
-// mobile scene scale (0.6). A fine-pointer desktop stays native. This makes the previous hidden
-// 0.6 explicit: the desktop that reported coarse touch now gets the mobile preset by design.
+// Auto uses half resolution on coarse-pointer touch devices, including those with
+// desktop user agents. Fine-pointer desktops stay at native resolution.
 const cases = [
     {
         name: "coarse-pointer touch device on the desktop layout",
@@ -37,7 +36,7 @@ const cases = [
 
 // Device flags are resolved at import time, so each case needs a fresh module cache.
 for (const scenario of cases) {
-    const result = spawnSync(process.execPath, ["--import", require.resolve("tsx"), "-e", `
+    const result = spawnSync(process.execPath, ["--import", "tsx", "-e", `
         const assert = require("node:assert/strict");
         const scenario = ${JSON.stringify(scenario)};
         Object.defineProperty(globalThis, "navigator", { configurable: true, value: {

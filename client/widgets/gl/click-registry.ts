@@ -25,7 +25,9 @@ export type ClickTarget = {
     onMiddleClick?: (x?: number, y?: number, targetId?: string) => void;
     // When true, onClick fires only for a release whose press this target received. A press
     // the widget click path consumed never reaches the registry, so its release must not
-    // click whatever that press put under the pointer.
+    // click whatever that press put under the pointer. The press decides, so the release still
+    // counts when the pressed widget is gone by then (scripts rebuild the mouseover text, which
+    // covers most of the screen, every client cycle).
     requiresPress?: boolean;
     // For a target that acts on press: runs on release when the press landed on this target but
     // never reached the registry (the widget click path consumed it). Receives the press position.
@@ -49,6 +51,8 @@ export class ClickRegistry {
     private activeTarget: ClickTarget | null = null;
     // OSRS-style visibility checker: returns true if widget is hidden (should be skipped)
     private widgetHiddenChecker: ((uid: number) => boolean) | null = null;
+    // Returns true if the point is outside the part of the widget its containers let show
+    private widgetClippedChecker: ((uid: number, x: number, y: number) => boolean) | null = null;
 
     /**
      * Set the widget visibility checker for OSRS-style hit testing.
@@ -57,6 +61,15 @@ export class ClickRegistry {
      */
     setWidgetHiddenChecker(checker: ((uid: number) => boolean) | null): void {
         this.widgetHiddenChecker = checker;
+    }
+
+    /**
+     * Set the clip checker: whether a widget is clipped away at a point (a row scrolled past its
+     * list's edge). Checked at query time like visibility, because targets persist with the
+     * rectangle they were last drawn at, and a widget scrolled fully out of view isn't drawn.
+     */
+    setWidgetClippedChecker(checker: ((uid: number, x: number, y: number) => boolean) | null): void {
+        this.widgetClippedChecker = checker;
     }
 
     beginFrame() {
@@ -172,7 +185,7 @@ export class ClickRegistry {
         }
         this.activeId = null;
         this.activeTarget = null;
-        if (target && this.isTargetHidden(target)) {
+        if (target && !target.requiresPress && this.isTargetHidden(target)) {
             return false;
         }
         if (!target) {
@@ -302,6 +315,7 @@ export class ClickRegistry {
 
     private targetContains(target: ClickTarget, x: number, y: number): boolean {
         if (!inRect({ x, y }, target.rect)) return false;
+        if (target.widgetUid !== undefined && this.widgetClippedChecker?.(target.widgetUid, x, y)) return false;
         return target.contains ? target.contains(x, y) : true;
     }
 

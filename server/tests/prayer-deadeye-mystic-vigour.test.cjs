@@ -220,6 +220,11 @@ test("Deadeye needs 62 Prayer and Mystic Vigour 63 where their slot shows them (
   assert.equal(PrayerHandler.canUse(ok.player, PrayerData.EAGLE_EYE, true), true);
   const plain = nativePlayer(t, { prayer: 45 });
   assert.equal(PrayerHandler.canUse(plain.player, PrayerData.MYSTIC_MIGHT, true), true, "Mystic Might keeps its 45");
+  // Below Eagle Eye's 44 the slot still names Deadeye, which is what the book is showing.
+  const under = nativePlayer(t, { prayer: 43, attributes: deadeye });
+  assert.equal(PrayerHandler.canUse(under.player, PrayerData.EAGLE_EYE, true), false);
+  assert.deepEqual(under.dialogues.map((chain) => chain.getDialogues().get(0).getText()),
+    ["You need a <col=000080>Prayer</col> level of 62 to use <col=000080>Deadeye</col>."]);
 });
 
 test("learning Deadeye with Eagle Eye already on lights the Deadeye varbit", (t) => {

@@ -43,6 +43,31 @@ for (const x of [0, 28, 70]) {
 }
 assert.equal(edgeDraws, 3, "non-HD terrain inside player visibility must survive every camera orbit");
 
+// Large scenery batches completely outside the camera/light volume should do one
+// conservative check, even when every individual alpha range has its own bounds.
+const foliage = Array.from({ length: 160 }, (_, i) => {
+    const range = newDrawRange(i * 12, 3);
+    range.bounds = [i % 16, -3, Math.floor(i / 16), i % 16 + 2, 0, Math.floor(i / 16) + 2];
+    return range;
+});
+const originalFrustum = edgeHost.osrsClient.camera.frustum;
+const originalDistance = edgeHost.getFrameRenderDistanceTiles;
+let cullChecks = 0;
+edgeHost.getFrameRenderDistanceTiles = () => 154;
+edgeHost.osrsClient.camera.frustum = { intersectsBox: () => { cullChecks++; return false; } };
+edgeHost.draw = () => assert.fail("an off-camera batch must not draw");
+drawWithRoofPlaneFilter(edgeHost, {}, foliage, undefined, 3, edgeMap, false, true);
+assert.ok(cullChecks <= 1, "reject an off-camera foliage batch before walking its individual ranges");
+// Missing animation bounds cannot be inferred from the currently empty or
+// offscreen neighbours. Keep those placements on the conservative draw path.
+const unbounded = newDrawRange(160 * 12, 3);
+foliage.push(unbounded);
+edgeHost.draw = (_call: unknown, _ranges: unknown[], indices: number[]) =>
+    assert.deepEqual(indices, [160], "unbounded scenery survives aggregate rejection");
+drawWithRoofPlaneFilter(edgeHost, {}, foliage, undefined, 3, edgeMap, false, true);
+edgeHost.osrsClient.camera.frustum = originalFrustum;
+edgeHost.getFrameRenderDistanceTiles = originalDistance;
+
 const hiddenRoof = newDrawRange(0, 6);
 hiddenRoof.roofTile = [0, 0];
 const visibleRoof = newDrawRange(24, 6);
@@ -175,7 +200,7 @@ assert.equal(far[1] / 3, 80, "Distant terrain must actually reduce triangle coun
 const edges = (range: typeof full) => {
     const result = new Set<string>();
     for (let i = range[0] / 4; i < range[0] / 4 + range[1]; i++) {
-        const offset = buffer.indices[i] * buffer.vertexBuf.stride, view = buffer.vertexBuf.view;
+        const offset = buffer.indices.get(i) * buffer.vertexBuf.stride, view = buffer.vertexBuf.view;
         const x = (view.getUint32(offset, true) >>> 17) - 16384;
         const y = 16384 - (view.getUint32(offset + 4, true) & 32767);
         const z = (view.getUint32(offset + 8, true) >>> 17) - 16384;
@@ -201,7 +226,7 @@ const transitionEdges = (range: typeof full) => {
             (view.getUint32(offset + 8, true) >>> 17) - 16384];
     };
     for (let i = range[0] / 4; i < range[0] / 4 + range[1]; i += 3) {
-        const face = mixedBuffer.indices.slice(i, i + 3).map(vertex);
+        const face = Array.from(mixedBuffer.indices.slice(i, i + 3)).map(vertex);
         if (face.some(v => v[0] > 512) || !face.some(v => v[0] < 512)) continue;
         const edge = face.filter(v => v[0] === 512 && v[2] >= 256 && v[2] <= 512);
         if (edge.length === 2) result.add(edge.map(v => v.join(":")).sort().join("|"));
@@ -368,7 +393,7 @@ for (const commands of [animatedBoundsBuffer.drawCommands, animatedBoundsBuffer.
         const placement = command.instances[0];
         for (const frame of [...bakedFrames.frames, ...bakedFrames.framesAlpha]) {
             for (let i = frame[0] / 4; i < frame[0] / 4 + frame[1]; i++) {
-                const offset = animatedBoundsBuffer.indices[i] * animatedBoundsBuffer.vertexBuf.stride, view = animatedBoundsBuffer.vertexBuf.view;
+                const offset = animatedBoundsBuffer.indices.get(i) * animatedBoundsBuffer.vertexBuf.stride, view = animatedBoundsBuffer.vertexBuf.view;
                 for (const height of placement.contourGround === 1 ? [-320, 192] : [0]) {
                     const point = [((view.getUint32(offset, true) >>> 17) - 16384 + placement.sceneX) / 128,
                         (16384 - (view.getUint32(offset + 4, true) & 32767) - Math.round(placement.heightOffset / 8) * 8 + height) / 128,

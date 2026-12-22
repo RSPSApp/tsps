@@ -36,8 +36,10 @@ module.exports = function attachCowbellAmulet(api) {
   function ring({ player, item }) {
     if (!held(player, item)) return false;
     for (const delay of [0, 8, 16]) player.getPacketSender().sendSoundEffect(BELL_SOUND, 1, delay);
-    showMessage(player, "You ring the bell.", CHARGED_ID);
-    api.emitCustomEvent("ides-of-milk:cowbell-ring", { player });
+    // 105374 tick 1620: a ring that hastens Brutus's return says so.
+    const request = { player, approaching: false };
+    api.emitCustomEvent("ides-of-milk:cowbell-ring", request);
+    showMessage(player, request.approaching ? "You ring the bell... and hear something approaching." : "You ring the bell.", CHARGED_ID);
     return true;
   }
 

@@ -133,6 +133,12 @@ test("mobile chat keeps its native caret above the keyboard and preserves chat i
         assert.equal(document.activeElement, input);
         assert.equal(input.value, "fresh");
 
+        chatKeyboardState = 1;
+        assert.equal(keyboard.toggleWillClose, true);
+        input.blur(); // iOS Done blurs without running hide()
+        assert.equal(chatKeyboardState, 0, "Done resets the toggle so the next tap shows again");
+        assert.equal(keyboard.toggleWillClose, false);
+
         keyboard.hide();
         blurs = 0;
         focusArgs.length = 0;

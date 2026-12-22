@@ -711,6 +711,7 @@ test('quest unlock hints parse into the quests they need', () => {
     { all: ['While Guthix Sleeps', 'Dragon Slayer II'] });
   assert.deepEqual(QuestUnlocks.parseQuestHint('during The Heart of Darkness or Perilous Moons quest.'),
     { any: ['Heart of Darkness', 'Perilous Moons'] });
+  assert.deepEqual(QuestUnlocks.parseQuestHint('during the Rag and Bone Man III quest.'), { all: ['Rag and Bone Man III'] });
   assert.equal(QuestUnlocks.parseQuestHint('in Varrock.'), undefined);
   assert.equal(QuestUnlocks.parseQuestHint('while fighting the Alchemical Hydra.'), undefined);
   assert.equal(QuestUnlocks.parseQuestHint('during a Christmas event.'), undefined);
@@ -793,6 +794,29 @@ test('login unlocks what completed quests should have, without announcing it', a
   completedQuests = new Set();
 });
 
+test('a completed holiday is backfilled into the login varps it is sent with', async () => {
+  await setup();
+  const Holiday = require('../plugins/world/HolidayUnlocks.Music');
+  const previous = handlers.get('events:completed') ?? [];
+  handlers.set('events:completed', [...previous, (request) => {
+    if (request.completion === 'christmas-2025') request.completed = true;
+  }]);
+  try {
+    const player = makePlayer();
+    for (const handler of loginHandlers) handler({ player });
+    const backfilled = Holiday.tracksFor(3).filter((id) => trackNames[id] !== 'All the Trimmings');
+    for (const id of backfilled) {
+      const slot = catalog.slotByTrackId[id];
+      const sent = player.configs.filter(([varp]) => varp === slot.varp).at(-1)?.[1];
+      assert.ok(sent !== undefined && (sent & (1 << slot.bit)) !== 0,
+        `track ${id} is in the login varps`);
+    }
+    assert.deepEqual(player.messages, [], 'the backfill is silent');
+  } finally {
+    handlers.set('events:completed', previous);
+  }
+});
+
 test('every quest a cache hint names is a registered quest, or a known missing one', async () => {
   await setup();
   const fs = require('node:fs');
@@ -813,7 +837,9 @@ test('every quest a cache hint names is a registered quest, or a known missing o
   const knownMissing = ['A Night at the Theatre', 'Blood Moon Rises', 'Garden of Death',
     'Lair of Tarn Razorlor', 'Song of the Elves', 'While Guthix Sleeps',
     // Rev 242: The Writing's on the Wall (its track hint drops the "The").
-    "Writing's on the Wall"];
+    "Writing's on the Wall",
+    // Rev 243: tracks whose quests the server has not got.
+    'Rag and Bone Man III', 'Graveyard'];
   const unmatched = catalog.questUnlocks.questNames
     .filter((hint) => ![...registered].some((name) => QuestUnlocks.hintNamesQuest(hint, name)));
   assert.deepEqual(unmatched.filter((name) => !knownMissing.includes(name)), [],
@@ -948,14 +974,19 @@ test('native music Play selects the visible cache row, refuses locked tracks and
   };
   const songIds = () => session.pendingPackets.filter(frame => frame[0] === 133)
     .map(frame => frame.readUInt16BE(frame.length - 10));
+  const messages = [];
+  const sendMessage = player.sendMessage.bind(player);
+  player.sendMessage = message => { messages.push(message); return sendMessage(message); };
   await click(rows.indexOf(row));
   assert.deepEqual(events, [], 'a locked row cannot play or satisfy a music clue');
+  assert.deepEqual(messages, ['You have not unlocked this track yet.'], 'the captured refusal, and no mode line');
   assert.equal(player.getAudioSettings()[18], 0, 'a refused selection does not change mode');
   core.RegionManager.init();
   Progress.unlock(player, track.id);
   await click(rows.indexOf(row));
   assert.deepEqual(events, [track.id], 'native Play reaches the actual playback event used by Cecilia');
   assert.equal(player.getAudioSettings()[18], 2, 'manual selection uses Single mode');
+  assert.deepEqual(messages.slice(1), ['You are now using the single music mode.'], 'live announces the switch to Single');
   assert.equal(configs.get(3883), row.id);
   assert.equal(session.getCurrentMusicTrack(), track.id);
   player.getPacketSender().sendJingle(18);
@@ -1300,8 +1331,13 @@ test('a track picked from the list in Area mode switches to Single, or Shuffle w
   const track = core.Music.tracks().find(track => track.rowId === row.id);
   Progress.unlock(player, track.id);
   const select = () => MusicPlugin._test.selectMusicTrack({ player, groupId: 239, childId: 11, opId: 1, slot: rows.indexOf(row) });
+  const messages = [];
+  player.sendMessage = message => messages.push(message);
   select();
   assert.equal(player.getAudioSettings()[18], 2, 'Single by default');
+  assert.deepEqual(messages, ['You are now using the single music mode.'], 'live announces the switch');
+  select();
+  assert.equal(messages.length, 1, 'no second line while the mode stays');
   player.setAudioSetting(18, 0);
   player.setAudioSetting(19, 1 | (1 << 24));
   select();

@@ -4,6 +4,8 @@
 // describes actions. It deliberately does not call any dialogue/game action API.
 /** Rantz's spit-roast: the map's multiloc multi_chompybird_spitroast_entity (no generated ObjectIdentifiers entry). */
 const CHOMPY_SPIT_ROAST = 6895;
+/** hundred_portal_multi in Lumbridge's dining room (no generated ObjectIdentifiers entry). */
+const HUNDRED_PORTAL_MULTI = 12354;
 const PREFIX = 'recipe-for-disaster:';
 const OWNED_ATTRIBUTES = Object.freeze([
   'quest.points', 'quest.recipe_for_disaster.stage', ...['rescues', 'pirate-state', 'pirate-hides-given',
@@ -35,39 +37,12 @@ function completionProjection(player) {
   return result;
 }
 
-// Exact public quiz data from GUIDE_QUIZZES in the server quest. Random question
-// selection and shuffled answer positions stay in the game; only visible text
-// is matched here. The source-parity regression covers every question.
-const GUIDE_ANSWERS = new Map([
-  ['A vision shows a ghostly woman in white. Who is she?', 'Velorina'],
-  ['A vision shows an elf with long blond hair. Who is he?', 'Islwyn'],
-  ['A vision shows a man wearing a crown in East Ardougne. Who is he?', 'King Lathas'],
-  ['A vision shows a man in a blue shirt with a book. Who is he?', 'Reldo'],
-  ['A vision shows a woman in a pink top. Who is she?', 'Gertrude'],
-  ['A vision shows a witch in a pointed hat. Who is she?', 'Hetty'],
-  ['A vision shows a pirate in a bandana. Who is he?', 'Pirate Pete'],
-  ['A vision shows a man in ordinary clothes from a nearby farm. Who is he?', 'Unferth'],
-  ['A vision shows a desert merchant with a white beard. Who is he?', 'Ali Morrisane'],
-  ['A vision shows a man in a brown vest. Who is he?', 'Professor Gronigen'],
-  ['What is the combat level of the goblins near Lumbridge?', '2'],
-  ['What defence level is required to wear a Mystic hat?', '20'],
-  ['What ingredients are used in a cake?', 'Flour, egg and milk'],
-  ['How many coins does the Al Kharid gate guard charge?', '10'],
-  ['Which castle does not lie between Morytania and Asgarnia?', 'Keep Le Faye'],
-  ['A gold ring is to 5 as a holy symbol is to...', '16'],
-  ['A glass vial is to 33 as a glass orb is to...', '46'],
-  ['Which guild is closest to the Fishing Platform?', "Legends' Guild"],
-  ['What is the bar west of Pollnivneach called?', 'Bandit Camp'],
-  ['Which direction does the River Salve run?', 'North to south'],
-  ['Where can you hear howling one way and buzzing the other?', 'Catherby'],
-  ['What do you need to make glass?', 'Sand, a bucket, soda ash and a glassblowing pipe'],
-  ['Which tower is closest to the Crafting Guild?', "Dark Wizards' Tower"],
-  ["Which item began with the letter 'M'?", 'Mind talisman'],
-  ['Which of the following items was NOT shown to you?', 'Trout'],
-  ['How many weapons were you shown?', 'Three'],
-  ['Which items were among those you were shown?', 'Guthix prayer book, magic logs and pike'],
-  ['How many types of runes were there?', 'Two'],
-]);
+// Traiborn's milk and flour questions, from the server's own quiz data. Random question selection
+// stays in the game; only visible text is matched here. The egg quiz asks every person with the
+// same "Name that person!", so it has no text answer.
+const { QUESTIONS: GUIDE_QUESTIONS, SETS: GUIDE_SETS } = require('../quests/LumbridgeGuide.RecipeForDisaster');
+const GUIDE_ANSWERS = new Map([...GUIDE_QUESTIONS, ...GUIDE_SETS]
+  .map(({ text, options, answer }) => [text, options[answer]]));
 
 function visibleQuiz(widgets) {
   const pending = Array.isArray(widgets) ? [...widgets] : [];
@@ -146,7 +121,8 @@ function createRfdRenderer({core, getQuests}) {
       const cook = () => npc([N.COOK, N.COOK_2, N.COOK_3, N.COOK_4, N.COOK_5, N.COOK_6, N.COOK_7, N.COOK_8], 3209, 3215);
       const council = (ids, tx, ty) => at(1855, 1870, 5338, 5358)
         ? npc(ids, tx, ty) : object([12349, 12350], 3213, 3221);
-      const aris = () => council([N.ARIS_2, N.ARIS_3], 1866, 5351);
+      // 4847: the frozen-room Aris, a multinpc showing 11890 (Recipe for Disaster's FROZEN_ARIS).
+      const aris = () => council([4847, N.ARIS_2, N.ARIS_3], 1866, 5351);
       const requirements = [];
       const need = (name, met, ids, quantity) => {
         const r = {name, met: Boolean(met)};
@@ -259,8 +235,10 @@ function createRfdRenderer({core, getQuests}) {
       if (part === 'WARTFACE_AND_BENTNOZE') {
         const goblin = () => npc([N.GOBLIN_COOK, N.GOBLIN_COOK_2, N.GOBLIN_COOK_3]);
         if (!(number('goblin-state') & 2)) {
-          ingredient('Charcoal', I.CHARCOAL);
-          return step('goblin-charcoal', 'Talk to the goblin cook in the Goblin Village cellar. Bring charcoal and give it to him, or use it on the cauldron. The cellar entrance is the ladder at 2960,3507.', [goblin(), object(12389,2960,3507), item(I.CHARCOAL)]);
+          // Wiki (Recipe for Disaster/Freeing the Goblin generals): "Charcoal or ground charcoal".
+          need('Charcoal or ground charcoal', any([I.CHARCOAL, I.GROUND_CHARCOAL]), [I.CHARCOAL, I.GROUND_CHARCOAL]);
+          const charcoal = has(I.CHARCOAL) || !has(I.GROUND_CHARCOAL) ? I.CHARCOAL : I.GROUND_CHARCOAL;
+          return step('goblin-charcoal', 'Talk to the goblin cook in the Goblin Village cellar. Bring charcoal or ground charcoal and give it to him, or use it on the cauldron. The cellar entrance is the ladder at 2960,3507.', [goblin(), object(12389,2960,3507), item(charcoal)]);
         }
         if (!has(I.SOGGY_BREAD)) {
           ingredient('Bread',I.BREAD); ingredient('Bucket of water',I.BUCKET_OF_WATER);
@@ -323,13 +301,13 @@ function createRfdRenderer({core, getQuests}) {
           if(Number.isInteger(quiz.id))result.activeStep.widgets.push({id:quiz.id,label:quiz.question});
           return result;
         }
-        if (has(I.RAW_GUIDE_CAKE)) return step('guide-bake','Use the raw Cake of Guidance on a cooking range.',[item(I.RAW_GUIDE_CAKE),object(cookedRanges())]);
+        if (has(I.RAW_GUIDE_CAKE)) return step('guide-bake','Cook the raw Cake of Guidance on the range in the Lumbridge Castle kitchen.',[item(I.RAW_GUIDE_CAKE),object([O.COOKING_RANGE])]);
         const ingredients = [[I.EGG,I.ENCHANTED_EGG,'egg'],[I.BUCKET_OF_MILK,I.ENCHANTED_MILK,'milk'],[I.POT_OF_FLOUR,I.ENCHANTED_FLOUR,'flour']];
         number('guide-state'); // Saved enchantment history is not proof of possession.
-        if (ingredients.every(([,id])=>has(id)) && has(I.CAKE_TIN)) return step('guide-mix','Use the enchanted ingredients together while carrying a cake tin to make the raw Cake of Guidance.',ingredients.map(([,id])=>item(id)).concat(item(I.CAKE_TIN)));
+        if (ingredients.every(([,id])=>has(id)) && has(I.CAKE_TIN)) return step('guide-mix','Use an enchanted ingredient on a cake tin to make the raw Cake of Guidance.',ingredients.map(([,id])=>item(id)).concat(item(I.CAKE_TIN)));
         for(const[plain,enchanted,name]of ingredients)need('Enchanted '+name,has(enchanted),[enchanted]);
         ingredient('Cake tin',I.CAKE_TIN);
-        return step('guide-enchant','Bring an egg, a bucket of milk and flour to Wizard Traiborn upstairs in the Wizards\' Tower. Speak to him and answer three questions for each missing enchantment. Lost enchanted ingredients must be replaced. Carry a cake tin to combine all three.',[npc([N.WIZARD_TRAIBORN,N.WIZARD_TRAIBORN_2]),...ingredients.filter(([,id])=>!has(id)).map(([id])=>item(id))]);
+        return step('guide-enchant','Bring an egg, a bucket of milk and a pot of flour to Wizard Traiborn upstairs in the Wizards\' Tower. Speak to him and pass his quiz for each one; he keeps them until all three are enchanted. He replaces lost enchanted ingredients. Carry a cake tin to combine them.',[npc([N.WIZARD_TRAIBORN,N.WIZARD_TRAIBORN_2]),...ingredients.filter(([,id])=>!has(id)).map(([id])=>item(id))]);
       }
 
       if (part === 'EVIL_DAVE') {
@@ -346,11 +324,11 @@ function createRfdRenderer({core, getQuests}) {
 
       if (part === 'SKRACH_UGLOGWEE') {
         const state=number('skrach-state');
-        const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470]);
+        const rantz=()=>npc([N.RANTZ,N.RANTZ_2,N.RANTZ_3,N.RANTZ_4,N.RANTZ_5,1470,6259]);
         if(!(state&1))return step('skrach-rantz','Talk to Rantz in the Feldip Hills about helping Skrach and continue until he explains the boat and jubbly hunt.',[rantz()]);
         if(has(I.SKEWERED_CHOMPY))return step('skrach-cook-chompy','Cook the skewered chompy on a fire on the Karamja beach to signal the ogre boat. Keep the cooked chompy for the return trip.',[item(I.SKEWERED_CHOMPY),object([O.FIRE,O.FIRE_2,O.FIRE_3])]);
-        if(!(state&2))return step('skrach-tree','Use an axe on the large tree at 2652,2960 to trim the log roots.',[object(10819,2652,2960)]);
-        if(!(state&4))return step('skrach-hollow','Use an axe on the tree/log at 2652,2960 again to hollow out the boat, then speak to Rantz.',[object(10819,2652,2960),rantz()]);
+        if(!(state&2))return step('skrach-tree','Use an axe on the tree Rantz kicked over at 2653,2963 to trim its roots.',[object(12549,2653,2963)]);
+        if(!(state&4))return step('skrach-hollow','Use an axe on the tree at 2653,2963 again to hollow out the boat, then speak to Rantz.',[object(12549,2653,2963),rantz()]);
         if(!(state&8)){
           if(state&16)return step('skrach-return','Board the ogre boat from Karamja after cooking the chompy. Bring a cooked chompy; continue the return dialogue, then speak to Rantz.',[npc([4858,6261]),item(I.COOKED_CHOMPY)]);
           return step('skrach-chompy','Talk to Rantz after hollowing the boat. Travel to Karamja, use an iron spit on a raw chompy and cook it on a beach fire to signal the return boat.',[rantz(),npc([4858,4859,6260,6261]),item(I.RAW_CHOMPY),item(I.IRON_SPIT)]);
@@ -361,7 +339,7 @@ function createRfdRenderer({core, getQuests}) {
         const bird=(request.snapshot?.npcs||[]).find(n=>[N.JUBBLY_BIRD,N.JUBBLY_BIRD_2,N.JUBBLY_BIRD_3].includes(n.id)&&n.plane===plane);
         if(bird){need('Ogre bow or comp ogre bow equipped',equipped(core.Equipment.WEAPON_SLOT,[I.OGRE_BOW,I.COMP_OGRE_BOW]),[I.OGRE_BOW,I.COMP_OGRE_BOW]);need('Ogre arrows equipped',equipped(core.Equipment.AMMUNITION_SLOT,[I.OGRE_ARROW]),[I.OGRE_ARROW]);return step('skrach-hunt','Kill the attracted Jubbly bird using an ogre bow and ogre arrows. Collect its raw meat.',[npc([N.JUBBLY_BIRD,N.JUBBLY_BIRD_2,N.JUBBLY_BIRD_3],bird.x,bird.y,bird.plane)]);}
         if(has(I.BALLOON_TOAD))return step('skrach-drop','Drop the balloon toad near Rantz\'s cave or the Feldip chompy grounds (2510–2670,2890–3050). Kill the attracted Jubbly bird and collect its raw meat.',[item(I.BALLOON_TOAD),npc(N.JUBBLY_BIRD),tile(2632,2985)]);
-        if(has(I.BLOATED_TOAD)){ingredient('Rock',I.ROCK);ingredient('Ball of wool',I.BALL_OF_WOOL);return step('skrach-balloon','Use filled ogre bellows on the bloated toad while carrying a rock and a ball of wool to make a balloon toad.',[item(I.BLOATED_TOAD),item(I.OGRE_BELLOWS_3_),item(I.ROCK),item(I.BALL_OF_WOOL)]);}
+        if(has(I.BLOATED_TOAD)){ingredient('Rock',I.ROCK_3);ingredient('Ball of wool',I.BALL_OF_WOOL);return step('skrach-balloon','Use filled ogre bellows on the bloated toad while carrying a rock and a ball of wool to make a balloon toad.',[item(I.BLOATED_TOAD),item(I.OGRE_BELLOWS_3_),item(I.ROCK_3),item(I.BALL_OF_WOOL)]);}
         if(any([I.OGRE_BELLOWS_3_,I.OGRE_BELLOWS_2_,I.OGRE_BELLOWS_1_]))return step('skrach-toad','Use filled ogre bellows on a swamp toad to obtain a bloated toad. Bring a rock and ball of wool for the balloon.',[npc(N.SWAMP_TOAD),item(I.OGRE_BELLOWS_3_)]);
         return step('skrach-bellows','Fill ogre bellows at swamp bubbles, then use them on a swamp toad. Bring a rock and ball of wool for the balloon toad.',[object([O.SWAMP_BUBBLES,O.SWAMP_BUBBLES_2,O.SWAMP_BUBBLES_3,O.SWAMP_BUBBLES_4]),item(I.OGRE_BELLOWS)]);
       }
@@ -384,6 +362,9 @@ function createRfdRenderer({core, getQuests}) {
       }
 
       if (part === 'MONKEY_AMBASSADOR') {
+        // awowogei-state bits (RecipeForDisaster.Quest.js): 8 King refused, 16 told of the red banana tree, 32 told of
+        // the Tchiki nut bush, 128 snake corpse dropped, 1024 hot-coal room entered, 2048 red banana picked,
+        // 4096 monkeys' recipe briefing heard, 8192 Tchiki nuts picked.
         const state=number('awowogei-state');
         speech();
         const monkeys=()=>npc([N.MIZARU,N.KIKAZARU,N.IWAZARU]);
@@ -393,41 +374,44 @@ function createRfdRenderer({core, getQuests}) {
           return step('awowogei-dungeon','Wear a zombie monkey greegree and enter the crack (16061) in the Ape Atoll temple dungeon to reach the hot rocks. Cook the snake there.',[object(16061),item(I.RAW_STUFFED_SNAKE)]);
         }
         if(!(state&8))return step('awowogei-king','With an M\'speak amulet, talk to King Awowogei on Ape Atoll. The live King interaction is a mapped object; the council Awowogei in Lumbridge is a separate NPC.',[object([O.AWOWOGEI,O.AWOWOGEI_2,O.AWOWOGEI_3])]);
-        if((state&7)!==7)return step('awowogei-monkeys','Talk to all three wise monkeys on Ape Atoll while carrying or wearing an M\'speak amulet.',[monkeys()]);
-        if(!(state&16)){ingredient('Banana',I.BANANA);return step('awowogei-banana-offer','Use an ordinary banana on one of the three wise monkeys to learn about the red banana.',[monkeys(),item(I.BANANA)]);}
-        if(!(state&32)){ingredient('Monkey nuts',I.MONKEY_NUTS);return step('awowogei-nuts-offer','Use ordinary monkey nuts on one of the three wise monkeys to learn about Tchiki nuts.',[monkeys(),item(I.MONKEY_NUTS)]);}
-        if(!has(I.SNAKE_CORPSE))return step('awowogei-snake','Travel to Crash Island, enter the snake pit, kill the Big Snake and collect its corpse.',[npc(N.BIG_SNAKE),item(I.SNAKE_CORPSE)]);
-        const preparedFilling=[I.SLICED_RED_BANANA,I.TCHIKI_NUT_PASTE].find(id=>has(id));
-        if(preparedFilling){need('One empty inventory slot',inv.getFreeSlots()>=1);return step('awowogei-stuff','Use either filling on the snake corpse: sliced red banana or Tchiki nut paste. One filling is sufficient on this server; you do not need to gather the other.',[item(I.SNAKE_CORPSE),item(preparedFilling)]);}
-        if(has(I.RED_BANANA)){ingredient('Knife',I.KNIFE);return step('awowogei-slice','Use a knife on the red banana. Then use the sliced banana on the snake corpse; this filling alone is sufficient.',[item(I.KNIFE),item(I.RED_BANANA)]);}
-        if(has(I.TCHIKI_MONKEY_NUTS)){ingredient('Pestle and mortar',I.PESTLE_AND_MORTAR);return step('awowogei-grind','Grind the Tchiki monkey nuts with a pestle and mortar. Then use the paste on the snake corpse; this filling alone is sufficient.',[item(I.TCHIKI_MONKEY_NUTS),item(I.PESTLE_AND_MORTAR)]);}
-        if(state&256){
+        if(!(state&4096))return step('awowogei-monkeys','Talk to one of the three wise monkeys on Ape Atoll while carrying or wearing an M\'speak amulet.',[monkeys()]);
+        if(!(state&16)){ingredient('Banana',I.BANANA);return step('awowogei-banana-offer','Talk to the wise monkeys while carrying an ordinary banana to learn about the red banana tree.',[monkeys(),item(I.BANANA)]);}
+        if(!(state&32)){ingredient('Monkey nuts',I.MONKEY_NUTS);return step('awowogei-nuts-offer','Talk to the wise monkeys while carrying ordinary monkey nuts to learn about Tchiki nuts.',[monkeys(),item(I.MONKEY_NUTS)]);}
+        const banana=has(I.RED_BANANA)||has(I.SLICED_RED_BANANA), nuts=has(I.TCHIKI_MONKEY_NUTS)||has(I.TCHIKI_NUT_PASTE);
+        if(!banana)return step('awowogei-red-banana','Wear a gorilla greegree and use a rope on the red banana tree in the west of Ape Atoll.',[object([O.RED_BANANA_TREE,O.RED_BANANA_TREE_2,15580]),item(I.ROPE)]);
+        if(!nuts){
           need('Ninja monkey greegree worn',equipped(core.Equipment.WEAPON_SLOT,[I.NINJA_MONKEY_GREEGREE,I.NINJA_MONKEY_GREEGREE_2,I.NINJA_MONKEY_GREEGREE_3,I.NINJA_MONKEY_GREEGREE_4]));
-          if(!(state&512)||!at(3018,3027,5454,5460))return step('awowogei-hole','After swinging across the course rope, enter the hole to reach the Tchiki cave at 3020,5457.',[object(O.HOLE_18)]);
-          return step('awowogei-nuts','Pick the Tchiki nut bush in this cave while wearing a ninja monkey greegree. Leave through the exit at 3025,5457.',[object([O.TCHIKI_MONKEY_NUT_BUSH,16059],3020,5457),object(16060,3025,5457)]);
+          if(at(3018,3027,5454,5460))return step('awowogei-nuts','Pick the Tchiki nut bush in this cave. Leave through the exit at 3025,5457.',[object([O.TCHIKI_MONKEY_NUT_BUSH,16059],3020,5457),object(16060,3025,5457)]);
+          if(!(state&256))return step('awowogei-rope','Wearing a ninja monkey greegree, put away pets and followers and swing across the Ape Atoll course rope.',[object(O.ROPE_20)]);
+          return step('awowogei-hole','Enter the vine-choked hole beyond the course rope to reach the Tchiki nut bush.',[object(O.HOLE_18)]);
         }
-        return step('awowogei-filling-choice','Choose one filling route. Red banana: wear a gorilla greegree, use a rope on the red banana tree, then slice the banana with a knife. Tchiki paste: wear a ninja greegree, put away pets/followers, cross the Ape Atoll course rope, enter its hole, pick Tchiki nuts and grind them. Either prepared filling alone can stuff the snake on this server.',[object([O.RED_BANANA_TREE,O.RED_BANANA_TREE_2,15580]),item(I.ROPE),object(O.ROPE_20),object(O.HOLE_18)]);
+        if(!has(I.SNAKE_CORPSE))return step('awowogei-snake','Travel to Crash Island, enter the snake pit, kill a big snake and pick up its corpse.',[npc(N.BIG_SNAKE),item(I.SNAKE_CORPSE)]);
+        if(has(I.RED_BANANA)){ingredient('Knife',I.KNIFE);return step('awowogei-slice','Use a knife on the red banana.',[item(I.KNIFE),item(I.RED_BANANA)]);}
+        if(has(I.TCHIKI_MONKEY_NUTS)){ingredient('Pestle and mortar',I.PESTLE_AND_MORTAR);return step('awowogei-grind','Grind the Tchiki monkey nuts with a pestle and mortar.',[item(I.TCHIKI_MONKEY_NUTS),item(I.PESTLE_AND_MORTAR)]);}
+        return step('awowogei-stuff','Use the snake corpse on the sliced red banana (or the nut paste) to stuff it with both fillings.',[item(I.SNAKE_CORPSE),item(I.SLICED_RED_BANANA),item(I.TCHIKI_NUT_PASTE)]);
       }
 
       if (part === 'FINALE') {
         if(flags!==255)return step('final-rescues','Free all eight council members before facing the Culinaromancer. Ask Aris about the remaining rescues.',[aris(),...rescueRows.filter(r=>!(flags&r[1])).map(r=>council(r[3],r[5],r[6]))]);
         points(175);needsQuest('desert_treasure_i');needsQuest('horror_from_the_deep');
         if(failedRequirements())return step('final-requirements','Meet the listed requirements, then talk to Aris at the Lumbridge council about the Culinaromancer.',[aris()]);
-        if(attr('culinaromancer-defeated')===true)return step('final-claim','Continue the post-fight dialogue with Aris to claim completion. The server only marks Recipe for Disaster complete after this dialogue.',[npc([N.ARIS,N.ARIS_2,N.ARIS_3])]);
+        // RFD-Finish: the dining room's portal (12354) leads into a copy of the Culinaromancer's room; culinaromancer-wave is
+        // the minions killed + 1 once Aris has warned the player, and the quest completes as Aris calls them back.
+        if(attr('culinaromancer-defeated')===true)return step('final-claim','Continue Aris\'s line to return to Lumbridge; Recipe for Disaster completes as you arrive.',[npc([N.ARIS,N.ARIS_2,N.ARIS_3])]);
         const wave=number('culinaromancer-wave');
-        if(wave===-1)return step('final-enter','Enter the portal at 3209,3218 in Lumbridge Castle to begin the dessert gauntlet. Bring combat supplies; prayer and retreat rules follow the encounter.',[object(O.PORTAL,3209,3218)]);
-        if(wave>=1&&wave<=6){
-          if(!at(1889,1910,5345,5366,2))return step('final-resume',`Enter the Lumbridge portal to resume dessert wave ${wave}.`,[object(O.PORTAL,3209,3218)]);
+        const portal=object(HUNDRED_PORTAL_MULTI,3209,3218);
+        if(!(wave>=1))return step('final-enter','Use the portal at 3209,3218 in Lumbridge Castle\'s dining room. Aris warns that Prayer will not work inside; bring combat supplies.',[portal]);
+        if(wave<=6){
           const waves=[
-            [[N.AGRITH_NA_NA],'Defeat Agrith Na-Na.'],
+            [[N.AGRITH_NA_NA],'Defeat Agrith-Na-Na.'],
             [[N.FLAMBEED],'Wear ice gloves before attacking Flambeed to avoid having your weapon unequipped.'],
-            [[N.KARAMEL],'Defeat Karamel; restore drained stats and manage her freeze attacks.'],
+            [[N.KARAMEL],'Defeat Karamel; each of her casts lowers every stat by 3 and empties the special attack bar.'],
             [[N.DESSOURT],'Defeat Dessourt with your combat supplies.'],
             [[4884,4885,4886,4887,4888,4889],'Match the Gelatinnoth Mother\'s current colour: white = air, blue = water, orange = melee, brown = earth, red = fire, green = ranged. She changes every 30 server ticks.'],
-            [[N.CULINAROMANCER_9],'Defeat the Culinaromancer, then continue Aris\'s completion dialogue.'],
+            [[N.CULINAROMANCER_9],'Defeat the Culinaromancer; Aris then calls you back and the quest completes.'],
           ];
           if(wave===2)need('Ice gloves worn',equipped(core.Equipment.HANDS_SLOT,[I.ICE_GLOVES]),[I.ICE_GLOVES]);
-          return step('final-wave-'+wave,waves[wave-1][1],[npc(waves[wave-1][0],1900,5355,2)]);
+          return step('final-wave-'+wave,`${waves[wave-1][1]} Leaving by a portal keeps your progress; the Lumbridge portal takes you back.`,[npc(waves[wave-1][0]),portal]);
         }
         return step('final-aris','Speak to Aris at the Lumbridge council about defeating the Culinaromancer, and continue until she opens the portal.',[aris()]);
       }

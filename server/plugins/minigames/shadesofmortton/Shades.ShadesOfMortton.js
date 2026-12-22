@@ -1,20 +1,19 @@
 /**
- * The shades, as recorded (rsprox 232/03119 [39]-[170], 227/01846; shades-of-mortton.json
- * `shades`):
- * - a shadow rises into its shade (the same NPC: a transformation, with shade_rise) when it is hit
- *   or when it starts a fight;
+ * The shades, as recorded (rsprox 232/03119 [39]-[170], 232/03118; shades-of-mortton.json
+ * `shades`; rising on players timed from 232/03118 and local recordings):
+ * - a shadow rises into its shade (the same NPC: a transformation, with shade_rise) when it is hit,
+ *   or, hunting a player, once they are in reach: it walks up to them as a shadow;
+ * - it stands still for 2 ticks, and attacks 6 ticks after rising; one that has to walk after its
+ *   player attacks as soon as it reaches them;
  * - a shade with nothing to fight sinks back into its shadow about 68 ticks later;
  * - every shade leaves its remains (Loar remains for a Loar shade...), as its only drop.
  */
 const Common = require("./Common.ShadesOfMortton");
 
-/** Risen shades: npc -> the tick of its last fight. */
+/** Risen shades: npc -> { fought: the tick of its last fight, rising: { at (tick), tile } until its first attack is due }. */
 const risen = new Map();
 let tick = 0;
 let byShadow = null;
-/** The world's shadows, found again every so often (they respawn as new NPCs). */
-let shadows = [];
-const REFRESH_TICKS = 100;
 
 /** shadow id -> { shade id, remains id }, from the cache's names. */
 function pairs() {
@@ -37,72 +36,62 @@ function pairOf(npcId) {
 const isShadow = (npc) => pairs().has(npc?.getId?.());
 const fighting = (npc) => !!npc.getCombat?.()?.getTarget?.();
 
-/**
- * The shadows in their areas (data `shadowAreas`, widened by `shadowReach`, so a shadow is found
- * wherever it wanders or is led in a fight), from a region query: walking World.getNpcs() steps
- * through every NPC slot (65535) each time it is asked.
- */
-function findShadows() {
-  const { World, Location } = Common.core;
-  const reach = Common.data.shadowReach;
-  const found = [];
-  for (const [ax0, ay0, ax1, ay1, z] of Common.data.shadowAreas) {
-    const [x0, y0, x1, y1] = [ax0 - reach, ay0 - reach, ax1 + reach, ay1 + reach];
-    const cx = (x0 + x1 + 1) >> 1;
-    const cy = (y0 + y1 + 1) >> 1;
-    const radius = Math.max(cx - x0, x1 - cx, cy - y0, y1 - cy);
-    for (const npc of World.getNpcsNear?.(new Location(cx, cy, z), radius) ?? []) {
-      const at = npc.getLocation();
-      if (isShadow(npc) && at.getX() >= x0 && at.getX() <= x1 && at.getY() >= y0 && at.getY() <= y1) found.push(npc);
-    }
-  }
-  return found;
-}
-
-/**
- * The shadows to watch from now on: those found, plus every shadow already watched that is still in
- * the world (it is the same NPC wherever it has walked since), lowest index first as before.
- */
-function refreshShadows() {
-  const next = new Set(findShadows());
-  for (const npc of shadows) {
-    if (npc?.isRegistered?.() !== false && isShadow(npc)) next.add(npc);
-  }
-  return [...next].sort((a, b) => a.getIndex() - b.getIndex());
-}
-
 /** The shadow becomes its shade where it stands. */
 function rise(npc) {
   if (risen.has(npc)) return;
   const pair = pairs().get(npc.getId());
   if (!pair?.shade) return;
-  npc.setNpcTransformationId?.(pair.shade);
-  npc.performAnimation?.(new Common.core.Animation(Common.data.riseAnimation));
-  risen.set(npc, tick);
+  npc.setNpcTransformationId(pair.shade);
+  npc.performAnimation(new Common.core.Animation(Common.data.riseAnimation));
+  npc.getMovementQueue().reset();
+  npc.getMovementQueue().setBlockMovement(true);
+  npc.getCombat().setAttackDelay(Common.data.firstAttackTicks);
+  risen.set(npc, { fought: tick, rising: { at: tick, tile: npc.getLocation() } });
 }
 
 function sink(npc) {
   risen.delete(npc);
-  npc.setNpcTransformationId?.(-1);
+  npc.setNpcTransformationId(-1);
 }
 
-/** Recorded: the first hit on a shadow raises it (that tick or the next). */
+/** Recorded: the first hit on a shadow raises it. */
 function hitTaken({ npc }) {
   if (isShadow(npc)) rise(npc);
 }
 
-/** Each tick: shadows that start a fight rise; shades left alone long enough sink. */
+/**
+ * Asked as an attacker in reach of its target is about to swing, before its attack delay is read: a
+ * shadow rises instead, and the delay it takes holds the swing back.
+ */
+function attackTiming({ attacker }) {
+  if (attacker.isNpc() && isShadow(attacker)) rise(attacker);
+}
+
+/** Rising: free to walk after 2 ticks; its first attack is due after 6, or at once when it has walked. */
+function risingTick(npc, state) {
+  const { at, tile } = state.rising;
+  const age = tick - at;
+  if (age === Common.data.riseTicks) npc.getMovementQueue().setBlockMovement(false);
+  if (age < Common.data.riseTicks) return;
+  const left = npc.getLocation().equals(tile) ? Common.data.firstAttackTicks - age : 0;
+  // Set each tick, so a hit landing meanwhile (its flinch) doesn't put the attack off.
+  npc.getCombat().setAttackDelay(left);
+  if (left <= 0) state.rising = null;
+}
+
+/** Each tick: shades finish rising, and those left alone long enough sink. */
 function process() {
   tick++;
-  if (tick % REFRESH_TICKS === 0 || shadows.length === 0) shadows = refreshShadows();
-  for (const npc of shadows) {
-    if (!npc?.isRegistered?.() && npc?.isRegistered) continue;
-    if (!risen.has(npc)) {
-      if (fighting(npc)) rise(npc);
+  for (const [npc, state] of risen) {
+    if (!npc.isRegistered()) {
+      risen.delete(npc);
       continue;
     }
-    if (fighting(npc)) risen.set(npc, tick);
-    else if (tick - risen.get(npc) >= Common.data.revertTicks && npc.getHitpoints?.() > 0) sink(npc);
+    // Dying: its death holds it still now.
+    if (npc.getHitpoints() <= 0) continue;
+    if (state.rising) risingTick(npc, state);
+    if (fighting(npc)) state.fought = tick;
+    else if (tick - state.fought >= Common.data.revertTicks) sink(npc);
   }
   return true;
 }
@@ -127,14 +116,10 @@ function died({ npc }) {
 
 function attachShades(api) {
   api.onNpcHitModify(hitTaken);
+  api.onAttackTiming(attackTiming);
   api.onNpcDeath(died);
   api.onCustomEvent("npc-drops:roll", drops);
   Common.every(process);
 }
 
-/** For tests: the shadows to watch, as if just found. */
-function watch(list) {
-  shadows = list;
-}
-
-module.exports = { attachShades, watch, rise, sink, hitTaken, process, drops, risen, pairOf };
+module.exports = { attachShades, rise, sink, hitTaken, process, drops, risen, pairOf };

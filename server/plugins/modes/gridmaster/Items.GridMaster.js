@@ -12,10 +12,14 @@ const Common = require("./Common.GridMaster");
 
 const { items } = Common.DATA;
 
+// `core` is the attaching plugin's when no Grid Master world set Common's (Raging Echoes' ward and bracers are these items).
+let attachedCore = null;
+const ctx = { get core() { return Common.api ? Common.core : attachedCore; } };
+
 function wears(entity, slot, gameval) {
   if (!entity?.isPlayer?.()) return false;
-  const worn = entity.getAsPlayer().getEquipment().get(Common.core.Equipment[slot])?.getId?.() ?? -1;
-  return worn > 0 && worn === Common.core.CacheDefinitions.getObjId(gameval);
+  const worn = entity.getAsPlayer().getEquipment().get(ctx.core.Equipment[slot])?.getId?.() ?? -1;
+  return worn > 0 && worn === ctx.core.CacheDefinitions.getObjId(gameval);
 }
 
 /** `slayer:helmet`: asked when the head is no black mask or slayer helmet. */
@@ -34,6 +38,12 @@ function protect(kind, request) {
 }
 
 const heatProtect = (request) => protect("desert-heat", request);
+/** Asked without a strike, by the sunbaked seas. */
+const carriesHeatProtection = (request) => {
+  const asked = { player: request.player, protected: false };
+  heatProtect(asked);
+  if (asked.protected) request.found = true;
+};
 const decayProtect = (request) => protect("swamp-decay", request);
 const chillProtect = (request) => protect("chill", request);
 
@@ -44,14 +54,20 @@ function heal(healing) {
   healing.amount *= items.bracers.healMultiplier;
 }
 
+let attached = false;
+
 module.exports = function attach(api) {
+  if (attached) return;
+  attached = true;
+  attachedCore = api.core;
   api.onCustomEvent("slayer:helmet", slayerHelmet);
   api.onCustomEvent("combat:status-apply", immunity);
   api.onCustomEvent("desert-heat:protect", heatProtect);
+  api.onCustomEvent("desert-heat:carries-protection", carriesHeatProtection);
   api.onCustomEvent("swamp-decay:protect", decayProtect);
   api.onCustomEvent("chill:protect", chillProtect);
   // Every rise in hitpoints, natural regeneration too (core Player.setHitpoints).
   api.onCustomEvent("stats:heal", heal);
 };
 
-Object.assign(module.exports, { slayerHelmet, immunity, heatProtect, decayProtect, chillProtect, heal });
+Object.assign(module.exports, { slayerHelmet, immunity, heatProtect, carriesHeatProtection, decayProtect, chillProtect, heal });

@@ -66,17 +66,19 @@ function setup() {
     namedNpcs: new Map(), namedObjects: new Map(),
     itemOnItem: [], itemOnObject: [], itemOnNpc: [], spellOnObject: [], spellOnNpc: [], spellCast: [],
   };
-  const spawned = [], removed = [], messages = [], xp = [], varbits = new Map();
+  const spawned = [], removed = [], messages = [], xp = [], varbits = new Map(), varbitWrites = [], hiddenMapCalls = [];
   const areaObjects = new Map();
   const keyOf = (location) => `${location.getX()},${location.getY()},${location.getZ()}`;
   class GameObject {
     constructor(id, location, type = 10, face = 0) {
-      Object.assign(this, { id, location, type, face });
+      Object.assign(this, { id, location, type, face, owner: null });
     }
     getId() { return this.id; }
     getLocation() { return this.location; }
     getType() { return this.type; }
     getFace() { return this.face; }
+    setOwner(owner) { this.owner = owner; return this; }
+    getOwner() { return this.owner; }
   }
   const ObjectManager = {
     objectsAt(location) { return areaObjects.get(keyOf(location)) ?? []; },
@@ -91,6 +93,13 @@ function setup() {
       const list = areaObjects.get(key) ?? [];
       const index = list.indexOf(object);
       if (index >= 0) list.splice(index, 1);
+    },
+    hideMapObjectFor(player, id, location) {
+      hiddenMapCalls.push(['hide', player, id, keyOf(location)]);
+      return true;
+    },
+    showMapObjectFor(player, id, location) {
+      hiddenMapCalls.push(['show', player, id, keyOf(location)]);
     },
   };
   const I = realCore.ItemIdentifiers;
@@ -119,7 +128,7 @@ function setup() {
         return accuracyResults.length ? accuracyResults.shift() : true;
       },
     },
-    TaskManager: { ...realCore.TaskManager, submit: (task) => pendingTasks.push(task) },
+    TaskManager: { ...realCore.TaskManager, submit: (task) => pendingTasks.push(task), cancelTasks() {} },
     Sounds: {
       ...realCore.Sounds,
       sendSound: (target, sound) => sounds.push({ target, sound }),
@@ -134,8 +143,12 @@ function setup() {
   const accuracyCalls = [];
   const selectedSpellAtAccuracy = [];
   const menus = [];
+  const groundItems = [];
   const api = new Proxy({
     core,
+    getItemOnGroundManager: () => ({
+      registerLocation(owner, item, at) { groundItems.push({ owner, id: item.getId(), amount: item.getAmount(), at }); },
+    }),
     persistAttribute() {},
     onNpcDialogueVariant(fn) { hooks.variants.push(fn); },
     onNpcDialogueCondition(fn) { hooks.conditions.push(fn); },
@@ -162,8 +175,9 @@ function setup() {
       hooks.custom.set(name, list);
     },
     emitCustomEvent(name, event) {
-      if (name === 'quest:is-complete') { event.complete = false; return; }
+      if (name === 'quest:is-complete') { event.complete = false; return event; }
       for (const fn of hooks.custom.get(name) ?? []) fn(event);
+      return event;
     },
     sendMultiChatboxPrompt(player, prompt, ...pairs) {
       menus.push({ prompt, pairs });
@@ -171,13 +185,25 @@ function setup() {
     },
     getWorld: () => ({ getNpcs: () => spawned }),
     spawnNpc(definition) {
+      let area = null;
       const npc = {
         ...definition,
+        index: 100000 + spawned.length,
         getId: () => definition.id,
+        getIndex: () => npc.index,
         getLocation: () => new realCore.Location(definition.x, definition.y, definition.z),
         getOwner: () => definition.owner,
         isRegistered: () => !removed.includes(npc),
         isRemoved: () => removed.includes(npc),
+        isNpc: () => true,
+        isPlayer: () => false,
+        getAsNpc: () => npc,
+        getArea: () => area,
+        setArea: (value) => { area = value; },
+        setPositionToFace() {},
+        forceChat() {},
+        performAnimation: (animation) => animations.push(animation.getId()),
+        getMovementQueue: () => ({ reset() { return this; }, addCheckpoint() { return this; }, setRadius() { return this; } }),
         performGraphic: (graphic) => graphics.push({ npc, graphic }),
         remove() {},
       };
@@ -202,14 +228,17 @@ function setup() {
   const attrs = new Map(), inventory = new Map();
   activeHooks = hooks;
   let location = new realCore.Location(3190, 2925, 0), full = false, prayerOn = false, online = true;
-  let activeCastSpell = null;
+  let activeCastSpell = null, playerArea = null, chatActive = false;
   const texts = [];
+  const animations = [];
+  const synths = [];
   const sender = new Proxy({
-    sendVarbit(id, value) { varbits.set(id, value); return sender; },
+    sendVarbit(id, value) { varbitWrites.push([id, value]); varbits.set(id, value); return sender; },
     getVarbit(id) { return varbits.get(id) ?? 0; },
     sendString(text) { texts.push(String(text)); return sender; },
     sendConfig() { return sender; },
     sendJingle() { return sender; },
+    sendSound(id) { synths.push(id); return sender; },
   }, { get(target, key) { return target[key] ?? (() => sender); } });
   const inventoryApi = {
     getAmount: (id) => inventory.get(id) ?? 0,
@@ -217,6 +246,7 @@ function setup() {
     isFull: () => full,
     getFreeSlots: () => full ? 0 : 28,
     adds(id, amount) { inventory.set(id, (inventory.get(id) ?? 0) + amount); },
+    refreshItems() {},
     // The real signature: forceAdd(player, item).
     forceAdd(player, item) { const id = item.getId?.() ?? item.id, amount = item.getAmount?.() ?? item.amount ?? 1; inventory.set(id, (inventory.get(id) ?? 0) + amount); },
     deleteNumber(id, amount) {
@@ -247,13 +277,21 @@ function setup() {
     reset() { pendingDialogueChains.length = 0; },
     advance() {},
     getCurrent: () => null,
-    isActive: () => false,
+    isActive: () => chatActive,
+  };
+  const movementQueue = {
+    reset() { return this; },
+    setBlockMovement() { return this; },
+    addCheckpoint() { return this; },
+    addSteps() { return this; },
+    setRadius() { return this; },
   };
   const player = {
     getAttribute: (key) => attrs.get(key),
     setAttribute(key, value) { attrs.set(key, value); },
     getInventory: () => activeInventory,
-    getEquipment: () => ({ getItems: () => [] }),
+    getEquipment: () => ({ getItems: () => [], refreshItems() {} }),
+    getSpellbook: () => ({ getInterfaceId: () => 182 }), getWeapon: () => ({ getCategory: () => 0 }),
     getSkillManager: () => ({
       getMaxLevel: () => 99,
       getCurrentLevel: () => 99,
@@ -265,11 +303,19 @@ function setup() {
     getLocation: () => location,
     getCombat: () => ({ getCastSpell: () => activeCastSpell, setCastSpell: (spell) => { activeCastSpell = spell; } }),
     moveTo: (value) => { location = value; },
+    setLocation: (value) => { location = value; },
     getPrayerActive: () => ({ [realCore.PrayerHandler.PROTECT_FROM_MELEE]: prayerOn }),
     sendMessage: (text) => messages.push(text),
+    performAnimation: (animation) => animations.push(animation.getId()),
     getUsername: () => 'qh728-q032', getDisplayName: () => 'qh728-q032',
     getIndex: () => 1,
-    getPrivateArea: () => null,
+    getArea: () => playerArea,
+    setArea: (value) => { playerArea = value; },
+    getPrivateArea: () => playerArea,
+    getMovementQueue: () => movementQueue,
+    setUntargetable() {},
+    getAsPlayer: () => player,
+    isNpc: () => false,
     isRegistered: () => online,
     isPlayer: () => true,
   };
@@ -289,9 +335,13 @@ function setup() {
   const itemOnNpc = (itemId, npcId) => {
     for (const fn of hooks.itemOnNpc) fn({ player, itemId, npcId });
   };
-  const door = (objectId) => fire('door:toggle', {
-    objectId, object: new GameObject(objectId, new realCore.Location(3100, 9300, 0), 0, 0),
-  });
+  const door = (objectId) => {
+    const event = {
+      player, objectId, object: new GameObject(objectId, new realCore.Location(3100, 9300, 0), 0, 0), handled: false,
+    };
+    api.emitCustomEvent('door:toggle', event);
+    return event;
+  };
   const namedObject = (name, option, event = {}) => {
     const handlers = hooks.namedObjects.get(name);
     assert.ok(handlers?.[option], `missing ${name}.${option}`);
@@ -325,17 +375,23 @@ function setup() {
     for (const fn of hooks.spellCast) fn({ player, spellName, spellWidget: 1, spellItemId: 1 });
   };
   return {
-    player, quest, attrs, inventory, messages, xp, varbits, spawned, removed, transcripts, hooks, startRequests,
+    player, quest, attrs, inventory, messages, xp, varbits, varbitWrites, hiddenMapCalls, spawned, removed, transcripts, hooks, startRequests,
     fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door,
     namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
-    api, menus, texts, dialogueErrors, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks,
-    logout() { online = false; for (const fn of hooks.logout) fn({ player }); },
+    api, menus, texts, dialogueErrors, animations, groundItems, synths, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks, areaObjects,
+    logout() {
+      online = false;
+      // Player.onLogout leaves the area before emitting the logout hooks.
+      if (playerArea) playerArea.leave(player, true);
+      for (const fn of hooks.logout) fn({ player });
+    },
     login() { online = true; for (const fn of hooks.login) fn({ player }); },
     setLocation(x, y, z = 0) { location = new realCore.Location(x, y, z); },
     setFull(value) { full = value; },
     setPrayer(value) { prayerOn = value; },
     useInventory(value) { activeInventory = value; },
     deferDialogues(value) { deferDialogues = value; },
+    setChatActive(value) { chatActive = value; },
     cancelDialogue() { dialogueManager.reset(); },
     pendingDialogueCount() { return pendingDialogueChains.length; },
   };
@@ -348,6 +404,27 @@ function limbCounts(h) {
     arms: get(I.STONE_LEFT_ARM) + get(I.STONE_RIGHT_ARM),
     legs: get(I.STONE_LEFT_LEG) + get(I.STONE_RIGHT_LEG),
   };
+}
+
+// Varp 642 shared bitfield: the fallen-statue multivar (1587/1589-1592) overlaps
+// the surface-statue multivar (1593) in bits 16-17. Fold the sends in order as
+// the client/PlayerSession does, then read the surface statue's field back.
+function effectiveVarp642Varbit(h, varbitId) {
+  const fields = {
+    1587: [16, 21], 1589: [18, 18], 1590: [19, 19], 1591: [20, 20], 1592: [21, 21], 1593: [13, 17],
+  };
+  let varp = 0;
+  for (const [id, value] of h.varbitWrites) {
+    const field = fields[id];
+    if (!field) continue;
+    const [start, end] = field;
+    const width = end - start + 1;
+    const mask = (((1 << width) - 1) << start) | 0;
+    varp = ((varp & ~mask) | ((value << start) & mask)) | 0;
+  }
+  const [start, end] = varbitId === 1593 ? [13, 17] : fields[varbitId];
+  const width = end - start + 1;
+  return (varp >> start) & ((1 << width) - 1);
 }
 
 test('soft clay makes a camel mask after the granite head is placed', () => {
@@ -777,6 +854,152 @@ test('each inner sigil door requires and consumes its own sigil', () => {
   assert.equal(h.quest.getStage(h.player), 14);
 });
 
+test('unlocking a limb door gives this player only an owner open leaf and hides the map leaf', () => {
+  const h = setup();
+  const I = h.core.ItemIdentifiers, O = h.core.ObjectIdentifiers;
+  h.quest.setStage(h.player, 12);
+  h.inventory.set(I.STONE_RIGHT_ARM, 1);
+  const opened = h.door(O.DOOR_263);
+  assert.equal(opened.handled, true, 'the quest consumes the limb');
+  assert.equal(h.inventory.get(I.STONE_RIGHT_ARM) ?? 0, 0, 'the limb is gone');
+  assert.equal(h.varbits.get(1608), 1, 'the right-arm lock is set');
+  assert.deepEqual(
+    h.hiddenMapCalls.find(([kind]) => kind === 'hide'),
+    ['hide', h.player, O.DOOR_263, '3100,9300,0'],
+    'the shared closed leaf is hidden for this player alone',
+  );
+  const openLeaves = (h.areaObjects.get('3099,9300,0') ?? [])
+    .filter((o) => o.getId() === O.DOOR_264 && o.getType() === 0 && o.getFace() === 1 && o.getOwner() === h.player);
+  assert.equal(openLeaves.length, 1, 'the actionless open leaf is an owner-only object on the swung tile');
+  const again = h.door(O.DOOR_263);
+  assert.equal(again.handled, true, 'the unlocked door is handled by the quest');
+  assert.equal(h.hiddenMapCalls.filter(([kind, , id]) => kind === 'hide' && id === O.DOOR_263).length, 1,
+    'an already-open door is not opened twice');
+  h.logout();
+  assert.equal((h.areaObjects.get('3099,9300,0') ?? [])
+    .filter((o) => o.getId() === O.DOOR_264 && o.getOwner() === h.player).length, 0,
+  'logout removes the owner-open leaf');
+  assert.ok(h.hiddenMapCalls.some(([kind, , id, key]) => kind === 'show' && id === O.DOOR_263 && key === '3100,9300,0'),
+    'logout restores the shared closed leaf for the player');
+});
+
+test('an unlocked inner sigil door opens the same player-local leaf', () => {
+  const h = setup();
+  const I = h.core.ItemIdentifiers, O = h.core.ObjectIdentifiers;
+  h.quest.setStage(h.player, 13);
+  h.inventory.set(I.K_SIGIL, 1);
+  const opened = h.door(O.DOOR_259);
+  assert.equal(opened.handled, true, 'the quest consumes the sigil');
+  assert.equal(h.inventory.get(I.K_SIGIL) ?? 0, 0, 'the sigil is gone');
+  assert.deepEqual(
+    h.hiddenMapCalls.find(([kind]) => kind === 'hide'),
+    ['hide', h.player, O.DOOR_259, '3100,9300,0'],
+    'the inner map door is hidden for this player',
+  );
+  assert.equal((h.areaObjects.get('3099,9300,0') ?? [])
+    .filter((o) => o.getId() === O.DOOR_260 && o.getOwner() === h.player).length, 1,
+  'the inner open leaf is owner-only');
+  const again = h.door(O.DOOR_259);
+  assert.equal(again.handled, true, 'the unlocked inner door stays interactable');
+});
+
+test('the north limb door cutscene stages Enakhra and cleans up on logout', () => {
+  const h = setup();
+  const N = h.core.NpcIdentifiers;
+  h.quest.setStage(h.player, 12);
+  h.setLocation(3126, 9336, 0);
+  h.setChatActive(true);
+  const before = h.spawned.length;
+  const event = h.action('N9JRk_', N.LAZIM);
+  assert.equal(event.handled, true, 'the cutscene action is handled');
+  const enakhra = h.spawned.slice(before).find((npc) => npc.id === N.ENAKHRA && npc.ownerOnly === true);
+  assert.ok(enakhra, 'Enakhra is spawned for the owner');
+  assert.equal(enakhra.owner, h.player);
+  assert.deepEqual(
+    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
+    [3104, 9314, 0],
+    'the player is staged in the temple hall',
+  );
+  h.logout();
+  assert.ok(h.removed.includes(enakhra), 'logout removes the cutscene actor');
+  assert.deepEqual(
+    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
+    [3126, 9336, 0],
+    'logout returns the player to the door tile',
+  );
+});
+
+test('a cutscene left through its area does not pull the player back to the door', () => {
+  const h = setup();
+  const N = h.core.NpcIdentifiers;
+  h.quest.setStage(h.player, 12);
+  h.setLocation(3126, 9336, 0);
+  h.setChatActive(true);
+  const before = h.spawned.length;
+  assert.equal(h.action('N9JRk_', N.LAZIM).handled, true);
+  const enakhra = h.spawned.slice(before).find((npc) => npc.id === N.ENAKHRA && npc.ownerOnly === true);
+  assert.ok(enakhra, 'the cutscene starts');
+  const area = h.player.getArea();
+  assert.ok(area, 'the player is in the private cutscene area');
+  area.leave(h.player, false);
+  assert.equal(h.player.getArea(), null, 'the area ended externally');
+  assert.ok(h.removed.includes(enakhra), 'its actors are removed');
+  assert.deepEqual(
+    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
+    [3104, 9314, 0],
+    'an external exit (teleport/death) is not pulled back to the old door tile',
+  );
+  h.logout();
+  assert.deepEqual(
+    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
+    [3104, 9314, 0],
+    'the cleared cutscene state does not move the player on a later logout',
+  );
+});
+
+test('the north-west limb door cutscene kills three knights and keeps the last frozen', () => {
+  const h = setup();
+  const N = h.core.NpcIdentifiers;
+  h.quest.setStage(h.player, 12);
+  h.setChatActive(true);
+  const before = h.spawned.length;
+  assert.equal(h.action('jo9EhW', N.LAZIM).handled, true);
+  const knights = h.spawned.slice(before).filter((npc) => npc.id === N.KNIGHT && npc.ownerOnly === true);
+  assert.equal(knights.length, 4, 'four Knights of Avarrocka appear');
+  assert.equal(h.action('cJK5o4', N.LAZIM).handled, true);
+  assert.equal(knights.filter((knight) => h.removed.includes(knight)).length, 3, 'three knights fall');
+  assert.equal(knights.filter((knight) => !h.removed.includes(knight)).length, 1, 'the final knight remains');
+  assert.equal(h.action('oAfIIv', N.LAZIM).handled, true);
+  h.logout();
+  assert.ok(knights.every((knight) => h.removed.includes(knight)), 'the scene removes the final knight');
+});
+
+test('the south-west and south-east limb door cutscenes stage their actors and actions', () => {
+  const h = setup();
+  const N = h.core.NpcIdentifiers;
+  h.quest.setStage(h.player, 12);
+  h.setChatActive(true);
+  const before = h.spawned.length;
+  assert.equal(h.action('f7ZwRX', N.LAZIM).handled, true);
+  const akthanakos = h.spawned.slice(before).find((npc) => npc.id === N.AKTHANAKOS && npc.ownerOnly === true);
+  assert.ok(akthanakos, 'Akthanakos appears');
+  assert.equal(h.action('2oV4rp', N.LAZIM).handled, true, 'Akthanakos walking away is handled');
+  h.logout();
+  assert.ok(h.removed.includes(akthanakos), 'logout clears the south-west scene');
+
+  const other = setup();
+  other.quest.setStage(other.player, 12);
+  other.setChatActive(true);
+  const otherBefore = other.spawned.length;
+  assert.equal(other.action('3ytddX', N.LAZIM).handled, true);
+  assert.ok(other.spawned.slice(otherBefore).some((npc) => npc.id === N.ENAKHRA && npc.ownerOnly === true));
+  assert.equal(other.action('aK0oAQ', N.LAZIM).handled, true, 'the skeleton spell action is handled');
+  const skeleton = other.spawned.slice(otherBefore).find((npc) => npc.id === N.SKELETON_30 && npc.ownerOnly === true);
+  assert.ok(skeleton, 'the skeleton spawns');
+  other.logout();
+  assert.ok(other.removed.includes(skeleton), 'logout clears the south-east scene');
+});
+
 test('native auxiliary varbits mirror limbs, doors, rooms, braziers and wall for Quest Helper', () => {
   const h = setup();
   const I = PluginManager.getCoreApi().ItemIdentifiers;
@@ -938,6 +1161,9 @@ test('the boneguard only falls to Crumble Undead', () => {
   assert.equal(h.quest.getStage(h.player), 16, 'selecting the spell alone frees nobody');
   h.spellOnNpc(N.BONEGUARD, 'CRUMBLE_UNDEAD');
   assert.equal(h.quest.getStage(h.player), 17, 'Crumble Undead frees the boneguard');
+  // Capture 105537: five single big bones at the boneguard's tile, the player's drop.
+  assert.deepEqual(h.groundItems.map((d) => [d.id, d.amount, d.at.getX(), d.at.getY(), d.at.getZ()]),
+    Array(5).fill([532, 1, 3104, 9307, 2]));
 });
 
 test('spell puzzles resolve at projectile impact, and a Boneguard splash can be retried', () => {
@@ -1023,36 +1249,88 @@ test('furnace and ice puzzle changes also wait for accurate spell impacts', () =
   assert.equal(h.varbits.get(1577), 1);
 });
 
-test('the four sand piles pair with the four surface holes', () => {
+test('the surface statue keeps its own varbit value when the fallen-statue varbit is sent too', () => {
   const h = setup();
-  const O = PluginManager.getCoreApi().ObjectIdentifiers;
-  h.quest.setStage(h.player, 11);
-  h.namedObject('Sand pile', 'Climb', { location: new h.core.Location(3087, 9333, 1) });
-  assert.deepEqual(
-    [h.player.getLocation().getX(), h.player.getLocation().getY()],
-    [3148, 2937],
-    'the north room surfaces at the north hole',
-  );
-  assert.equal(h.varbits.get(1598), 1, 'the north boulder varbit is set');
-  assert.equal(h.varbits.get(1599) ?? 0, 0, 'the other entrances stay locked');
+  h.login();
+  assert.equal(effectiveVarp642Varbit(h, 1593), 0, 'fresh flat ground is visible');
+  for (const [stage, expected] of [[4, 1], [7, 2], [8, 3], [10, 28]]) {
+    h.quest.setStage(h.player, stage);
+    assert.equal(effectiveVarp642Varbit(h, 1593), expected, `stage ${stage} shows ${expected}`);
+  }
+  assert.equal(effectiveVarp642Varbit(h, 1587), 3, 'the fallen statue keeps its base value in the temple');
+});
 
-  h.namedObject('Secret entrance', 'Climb-down', {
-    objectId: CACHE_NORTH_BOULDER_MULTILOC,
-    location: new h.core.Location(3148, 2937, 0),
-  });
-  assert.deepEqual(
-    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [3087, 9333, 1],
-    'the hole leads back into its own tunnel',
-  );
+test('the partial statue keeps its map multiloc instead of an owner flat ground', () => {
+  const h = setup();
+  const O = h.core.ObjectIdentifiers;
+  h.login();
+  for (const stage of [0, 4, 6, 7, 8, 9, 10]) {
+    h.quest.setStage(h.player, stage);
+    const registered = [...h.areaObjects.values()].flat();
+    assert.equal(registered.filter((o) => o.getId() === O.FLAT_GROUND).length, 0,
+      `stage ${stage} registers no owner flat ground over the statue multiloc`);
+  }
+});
 
-  const other = setup();
-  other.quest.setStage(other.player, 11);
-  other.namedObject('Sand pile', 'Climb', { location: new other.core.Location(3120, 9289, 1) });
+test('the surface Lazim is only the cache spawn, not a duplicate plugin spawn', () => {
+  const h = setup();
+  h.login();
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  assert.equal(h.spawned.filter((npc) => npc.id === N.LAZIM).length, 0, 'the plugin spawns no extra surface Lazim');
+  const spawns = JSON.parse(require('node:fs').readFileSync(
+    path.join(__dirname, '../data/definitions/npc-spawns.json'), 'utf8'));
+  const surface = spawns.filter((s) => s.name === 'Lazim' && s.level === 0 && s.x === 3191 && s.y === 2926);
+  assert.equal(surface.length, 1, 'npc-spawns.json places one surface Lazim');
+  assert.equal(surface[0].id, 6150, 'his cache transform parent is 6150');
+});
+
+test('the four sand piles surface south of their holes and unlocked secret entrances are left to LocTeleports', () => {
+  const cases = [
+    { key: 'n', pile: [3087, 9333, 1], holeId: CACHE_NORTH_BOULDER_MULTILOC, hole: [3148, 2937, 0], surface: [3148, 2936, 0], varbit: 1598 },
+    { key: 'e', pile: [3124, 9329, 1], holeId: 11046, hole: [3194, 2925, 0], surface: [3194, 2924, 0], varbit: 1599 },
+    { key: 's', pile: [3120, 9289, 1], holeId: 11047, hole: [3189, 2888, 0], surface: [3189, 2887, 0], varbit: 1600 },
+    { key: 'w', pile: [3081, 9306, 1], holeId: 11048, hole: [3146, 2908, 0], surface: [3146, 2907, 0], varbit: 1601 },
+  ];
+  for (const c of cases) {
+    const h = setup();
+    h.quest.setStage(h.player, 11);
+    h.namedObject('Sand pile', 'Climb', { location: new h.core.Location(...c.pile) });
+    assert.deepEqual(
+      [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
+      c.surface,
+      `${c.key} room surfaces south of its hole`,
+    );
+    assert.equal(h.varbits.get(c.varbit), 1, `${c.key} boulder varbit is set`);
+    for (const other of cases) {
+      if (other === c) continue;
+      assert.equal(h.varbits.get(other.varbit) ?? 0, 0, `${other.key} entrance stays locked`);
+    }
+    const handler = h.hooks.namedObjects.get('Secret entrance')['Climb-down'];
+    const unlocked = {
+      player: h.player, objectId: c.holeId, location: new h.core.Location(...c.hole), handled: false,
+    };
+    handler(unlocked);
+    assert.equal(unlocked.handled, false, `${c.key} unlocked climb-down is left for LocTeleports' captured row`);
+    assert.deepEqual(
+      [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
+      c.surface,
+      'the quest handler does not duplicate the captured tunnel teleport',
+    );
+  }
+
+  const locked = setup();
+  locked.quest.setStage(locked.player, 11);
+  const handler = locked.hooks.namedObjects.get('Secret entrance')['Climb-down'];
+  const blocked = {
+    player: locked.player, objectId: CACHE_NORTH_BOULDER_MULTILOC,
+    location: new locked.core.Location(3148, 2937, 0), handled: false,
+  };
+  handler(blocked);
+  assert.equal(blocked.handled, true, 'a locked secret entrance stays gated');
   assert.deepEqual(
-    [other.player.getLocation().getX(), other.player.getLocation().getY()],
-    [3189, 2888],
-    'the south room surfaces at the south hole',
+    [locked.player.getLocation().getX(), locked.player.getLocation().getY()],
+    [3190, 2925],
+    'a locked entrance does not move the player',
   );
 });
 
@@ -1231,4 +1509,51 @@ test('the full bag at the reward waits for room, through the real transcript run
   } finally {
     runtime.startTranscript = stubbedStartTranscript;
   }
+});
+
+test('carving and limb removal give the captured messages and animations', () => {
+  const h = setup();
+  const I = PluginManager.getCoreApi().ItemIdentifiers;
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  h.quest.setStage(h.player, 8);
+  h.choice(N.LAZIM, "I think it should have a camel's head.");
+  h.inventory.set(I.GRANITE_5KG_, 1);
+  h.choice(N.LAZIM, 'The head of Lazim, the sculptor');
+  assert.ok(h.messages.includes('You carefully chisel the granite block into the likeness of Lazim the sculptor.'));
+  assert.ok(h.animations.includes(1248));
+  assert.equal(h.player.getAttribute('quest.enakhras_lament.head-choice'), 4,
+    'the carving menu does not overwrite the head the player told Lazim about');
+
+  h.quest.setStage(h.player, 11);
+  h.choice(N.LAZIM, "Remove the statue's left arm", 'M6XzRN');
+  assert.equal(h.inventory.get(I.STONE_LEFT_ARM), 1);
+  assert.ok(h.messages.includes("You carefully remove the statue's left arm. It's very heavy."));
+  assert.ok(h.animations.includes(3102));
+  assert.ok(h.synths.includes(1553), 'limb removal plays sound 1553 like the carving');
+});
+
+test('a carved head unlike the promised one reaches the Lazim mismatch branch, and the line survives the menu', () => {
+  const h = setup();
+  const I = PluginManager.getCoreApi().ItemIdentifiers;
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  h.quest.setStage(h.player, 8);
+  h.choice(N.LAZIM, 'I think it should have your head.');
+  h.inventory.set(I.GRANITE_5KG_, 1);
+  const pick = { player: h.player, npcId: N.LAZIM, option: 'The head of a camel' };
+  h.api.emitCustomEvent('npc-dialogue:choice', pick);
+  assert.equal(pick.end, true, "the option's emptied steps must not replace the player's line");
+  assert.equal(conditionValue(h, '_TJLa8', N.LAZIM), true,
+    'promised Lazim, carved a camel: the "made something else" branch plays');
+  assert.equal(conditionValue(h, 'JhuK2G', N.LAZIM), false);
+});
+
+test('a head carved before Lazim asks becomes the choice', () => {
+  const h = setup();
+  const I = PluginManager.getCoreApi().ItemIdentifiers;
+  const N = PluginManager.getCoreApi().NpcIdentifiers;
+  h.quest.setStage(h.player, 8);
+  h.inventory.set(I.GRANITE_5KG_, 1);
+  h.choice(N.LAZIM, 'The head of a camel');
+  assert.equal(h.player.getAttribute('quest.enakhras_lament.head-choice'), 4);
+  assert.equal(conditionValue(h, 'JhuK2G', N.LAZIM), false);
 });

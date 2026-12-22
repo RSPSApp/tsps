@@ -10,6 +10,15 @@ function experienceScale(player) {
   return request.complete ? 1 : HALF_EXPERIENCE;
 }
 
+/** The crusher in the inventory, or the necklace in the inventory or worn. */
+function carriesCrusher(player) {
+  const ids = core.ItemIdentifiers;
+  const inventory = player.getInventory();
+  if (inventory.contains(ids.BONECRUSHER) || inventory.contains(ids.BONECRUSHER_NECKLACE)) return true;
+  const worn = player.getEquipment?.()?.get?.(core.Equipment.AMULET_SLOT);
+  return worn?.getId?.() === ids.BONECRUSHER_NECKLACE;
+}
+
 /** Crushes one bone; false when it isn't one the bonecrusher takes. */
 function crush(player, itemId, scale) {
   const request = { player, itemId, scale, crushed: true, handled: false };
@@ -24,7 +33,7 @@ function crush(player, itemId, scale) {
 /** "npc-drops:generated": the killer's bonecrusher takes the bones before the loot lands. */
 function crushDrops({ player, drops }) {
   if (!player || !Array.isArray(drops) || charges(player) <= 0 || !active(player)) return;
-  if (!player.getInventory().contains(core.ItemIdentifiers.BONECRUSHER)) return;
+  if (!carriesCrusher(player)) return;
   let scale = null;
   for (const drop of drops) {
     if (drop.noted) continue;
@@ -42,3 +51,4 @@ module.exports = function registerCrushing(pluginApi) {
   core = api.core;
   api.onCustomEvent("npc-drops:generated", crushDrops);
 };
+module.exports.carriesCrusher = carriesCrusher;

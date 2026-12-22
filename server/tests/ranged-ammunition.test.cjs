@@ -144,54 +144,13 @@ function roll(value, fn) {
 
 const shot = (harness, rollValue, pos = POS) => roll(rollValue, () => Factory.decrementAmmo(harness.player, pos, 1));
 
-test('bot shots cannot create farmable ammunition, including double shots and plugin-owned ammo', (t) => {
-  const { registerBotEvents } = require('../plugins/bots/runtime/RegisterBotEvents.PlayerBots');
-  const { TaskManager } = require('../dist/game/task/TaskManager');
-  const events = new Map();
-  registerBotEvents({
-    api: {
-      getWorld: () => ({}),
-      getItemOnGroundManager: () => ItemOnGroundManager,
-      onCustomEvent: (name, handler) => events.set(name, handler),
-      onPlayerDisconnect() {},
-      onPlayerLogout() {},
-      onPlayerDeathItemDrop() {},
-      onPlayerAttack() {},
-      onObjectInteraction() {},
-      onPlayerProcess() {},
-      onPlayerDefeated() {},
-    },
-  });
-  t.mock.method(PluginManager, 'emitCustomEvent', (name, event) => events.get(name)?.(event));
-  const scheduled = [];
-  t.mock.method(TaskManager, 'submit', task => scheduled.push(task));
+test("a bot's shots spend and drop ammunition as a player's do (a bot is held to the player rules)", (t) => {
   drops.length = 0;
-  for (const [itemId, rangedWeapon, amount] of [
-    [Items.RUNE_ARROW, RangedWeapon.MAGIC_SHORTBOW, 1],
-    [Items.DRAGONSTONE_BOLTS_E_, RangedWeapon.RUNE_CROSSBOW, 1],
-    [Items.DRAGON_ARROW, RangedWeapon.DARK_BOW, 2],
-  ]) {
-    const bot = ammoHarness({ itemId, rangedWeapon });
-    bot.player.isPlayerBot = () => true;
-    for (const delay of [0, 3]) roll(0.50, () => Factory.decrementAmmo(bot.player, POS, amount, delay));
-    assert.deepEqual(drops, [], 'bot shots never drop ammunition for players to collect');
-    assert.deepEqual(scheduled, [], 'no delayed bot ammunition drops are queued');
-    assert.equal(bot.ammo().getAmount(), 5, 'the bot can keep fighting');
-  }
-
-  const human = ammoHarness();
-  human.player.isPlayerBot = () => false;
-  shot(human, 0.50);
-  assert.equal(human.ammo().getAmount(), 4);
-  assert.deepEqual(drops, [{ id: Items.BRONZE_ARROW, amount: 1, position: POS }], 'players still recover fired ammo');
-
-  const pluginAmmo = t.mock.method(PluginManager, 'decrementRangedAmmo', () => true);
   const bot = ammoHarness();
   bot.player.isPlayerBot = () => true;
-  Factory.decrementAmmo(bot.player, POS, 1);
-  assert.equal(pluginAmmo.mock.callCount(), 0, 'bot shots are saved before quiver or other plugin ammo can drop');
-  Factory.decrementAmmo(human.player, POS, 1);
-  assert.equal(pluginAmmo.mock.callCount(), 1, 'players still reach plugin-owned ammunition handlers');
+  shot(bot, 0.50);
+  assert.equal(bot.ammo().getAmount(), 4, 'the arrow is spent');
+  assert.deepEqual(drops, [{ id: Items.BRONZE_ARROW, amount: 1, position: POS }], 'and lands where the target stood');
 });
 
 test('fired ammo breaks 20% of the time and otherwise lands where the target stood', () => {
@@ -650,7 +609,7 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
   const { PlayerSession } = require('../dist/net/PlayerSession');
   const { AreaManager } = require('../dist/game/model/areas/AreaManager');
   const QuestRuntime = require('../plugins/quests/QuestRuntime');
-  const { ATTR_SKIP_PERSISTENCE } = require('../plugins/bots/runtime/PersistenceConstants.PlayerBots');
+  const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   require('../plugins/items/ItemDefinitionLoader.plugin').register({ log() {}, onPlayerLogin() {}, registerContentEndpoint() {} });
   new NpcDefinitionLoader().load();
@@ -727,7 +686,7 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
     assert.ok(adjacent,'quest-room spawn has legal adjacent tile');
     p.setLocation(new core.Location(origin.getX()+adjacent[0],origin.getY()+adjacent[1],0));
     AreaManager.process(p); AreaManager.process(npc);
-    assert.equal(AreaManager.inMulti(npc),false,'quest-room fixture is not in a multi area');
+    assert.equal(AreaManager.inMulti(npc),true,'the quest room is multi-combat (rsprox local 1002171, 1002176, 1002629)');
     assert.equal(npc.isMultiCombat(),false,'the cache NPC is not always multi');
     return {p,npc,channel};
   }
@@ -769,6 +728,9 @@ test('Fire Warrior ordinary attack eligibility and queued hits', async t => {
     assert.equal(queued,false,'the ordinary attack must not queue a hit');
     assert.equal(p.getEquipment().get(core.Equipment.AMMUNITION_SLOT).getAmount(),ammo);
     assert.equal(core.CombatFactory.canAttackPermission(p,npc,false,method),C.CANT_ATTACK_IN_AREA);
+    // The user's rev 243 capture TempleOfIkov tick 1431: the refusal brings up his boast as a chathead line.
+    assert.equal(p.getDialogueManager().getCurrent()?.getText?.()?.replace(/\s+/g,' '),
+      'Your puny weapons do nothing against me human! Come back when you can give me a real fight!');
   });
   await t.test('melee and self-charging bows do not qualify from a quiver alone',st=>{
     const {p,npc}=actors(st);
@@ -1008,6 +970,7 @@ test('mithril crossbow fires mithril-shaft gem bolts while preserving other ammo
       getCombat: () => ({
         getRangedWeapon: () => RangedWeapon.getFor(player),
         getAmmunition: () => Ammunition.getFor(player),
+        getTarget: () => null,
       }),
       sendMessage: message => messages.push(message),
     };

@@ -100,6 +100,8 @@ function sendToPortSarim(player) {
   fade(player, true);
   Common.later(player, 2, () => {
     player.moveTo(Common.tile(...PORT_SARIM_CELL.tile));
+    // Leagues' "Get sent to Port Sarim Jail".
+    Common.getApi().emitCustomEvent("shantay-pass:port-sarim-jailed", { player });
     Common.later(player, 1, () => {
       fade(player, false);
       Common.later(player, 2, () => player.getPacketSender().closeSubInterface(FADE_OVERLAY_UID));

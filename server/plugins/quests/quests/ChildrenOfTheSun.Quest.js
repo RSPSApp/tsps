@@ -6,7 +6,7 @@
  *   0 not started, 2 accepted Alina's invitation, 4 the delegation arrives,
  *   6 tailing the suspicious guard, 8 the guard entered the house (eavesdrop),
  *   10 report to Sergeant Tobyn, 12 marking the disguised bandits,
- *   14 all four bandits marked, 16 escorted to the palace roof, 18 in the
+ *   14 the bandits arrested, 16 escorted to the palace roof, 18 in the
  *   bandit cell, 20 left the cell, 22 Itzla departs, 24 complete.
  * On completion varbit 9645 ("vmq1_questcomplete_type") is set to 2 and varbit
  * 9652 ("vmq2_first_travel", varp 4076, bits 9-11) is set to 1, matching the
@@ -14,13 +14,16 @@
  * is left alone. Varbit 9646 ("vmq1_met_alina") is set on the first Alina/Noah
  * conversation.
  *
- * The ten 2-bit guard varbits 9633-9644 ("vmq1_guard_1..10") hold each guard's
- * state: 0 unmarked, 2 marked (the value live checkpoints use). The four bandits
+ * The ten 2-bit guard varbits 9633-9644 ("vmq1_guard_1..10") pick each post's
+ * transform, as live sends them (RSProx 1637): 3 a plain guard (stage 10), 1 Mark
+ * (from Tobyn's "Now get to it." at 12), 2 marked, 0 nobody. Live keeps stage 12
+ * through the marks; the arrest after Tobyn checks four marks sets 14, the four
+ * bandits go to 0 and the real six stay at 3; from 16 all are 0. The four bandits
  * posing as guards are the first four: outside Aris's tent (3208,3422), south-east
  * of Benny's news stand (3221,3430), the mace north-west of the east bank
  * (3246,3429) and the one leaning on Lowe's north wall (3237,3427). The other six
  * are real guards; marking any of them is what Tobyn's "incorrectly marked" branch
- * answers. All ten guard NPCs use the cache's Mark 12668+3i / Unmark 12669+3i ids.
+ * answers. The ten posts use the cache's plain 12670+3i, Mark 12668+3i and Unmark 12669+3i ids.
  *
  * The suspicious guard is the primary 12661 ("Guard" with the big bag); 12662
  * is the cache's visible sibling and has no transform. Alina/Noah are
@@ -31,6 +34,18 @@
  * the delegation walks west into the square and stops in formation, the guard's
  * route is the captured one with its eight-tick stops, and the four bandits and
  * the bag guard are waiting inside the house while the player listens outside its window.
+ * The eavesdrop starts on its own once the guard is in (the door is not clicked live).
+ * Alina and Noah leave the square once the tail is done (stage 8).
+ *
+ * Scenes follow the capture's timing: a fade out (overlay 174) with controls and the
+ * minimap off, the scene set two ticks later, the fade in two ticks after that, and
+ * the transcript held meanwhile behind live's empty statement box. The arrest, the
+ * escort and Itzla's exit are statement boxes over the fade, not game messages, and
+ * the escort's box goes straight on to "Ah, nilsal, sergeant." on the roof. Scene
+ * tracks unlock and play as live does: Children of the Sun (776) with the delegation,
+ * Plots and Plans (774) with the tail and the eavesdrop, The Burning Sun (775) in the
+ * cell; the area's track comes back when each scene ends. Speakers the Wiki labels by
+ * description ("Bandit (woman)") get live's name ("Bandit") and chathead.
  *
  * Source: OSRS Wiki "Children of the Sun" page, quick guide and transcript; guard
  * varbit checkpoints, guard posts and the tail route cross-checked against cache
@@ -38,19 +53,20 @@
  * verified against the cache map/collision and RSProx 1637 (ticks 7743-8148).
  *
  * Rewards per the OSRS Wiki: 1 Quest point and access to Varlamore. No XP, no item.
+ * Itzla's word is spelled "Kuaini" as the Wiki has it; live shows "Kuani".
  *
  * Gaps: the tail is a walk along the captured route with pauses at the hiding
  * spots, not a cutscene - there is no line-of-sight or facing-sensitive spotting check, only
  * "stepped within one tile" (spotted) and "fell more than 14 tiles behind" (too
- * far). The delegation, eavesdrop and roof cell camera tracks use the captured
- * coordinates and resets. Multi-speaker cutscene lines share the speaking NPC's
- * chathead. The dump has no post-quest Alina/Noah variant, so a completed player
- * replays the intro with the start hook guarded, as ClockTower does. All Varrock
- * quest NPCs are per-player owner-only spawns because none exist in npc-spawns.json.
+ * far); the capture has no failed tail to compare. The delegation, guard, eavesdrop
+ * and roof cell camera tracks use the captured coordinates and resets. A relog after
+ * the cell (20) plays the interrogation from Itzla's "I think we got what we needed
+ * there.", since the Wiki's "same as above" there has no target in the dump. All
+ * Varrock quest NPCs are per-player owner-only spawns because none exist in npc-spawns.json.
  */
 module.exports = function registerChildrenOfTheSunQuest(api) {
   const { Location, NpcIdentifiers, ObjectIdentifiers, PathFinder, RegionManager, GameObject, ObjectManager, MapObjects } = api.core;
-  const { registerQuest, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
 
@@ -64,7 +80,19 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const QUESTCOMPLETE_TYPE_VARBIT = 9645;
   const FIRST_TRAVEL_VARBIT = 9652; // vmq2_first_travel; 1 at completion, then 2+ on the trip
   const MET_ALINA_VARBIT = 9646;
+  // Guard varbit values select the guard bases' transforms ([-1, Mark, Unmark, plain]):
+  // RSProx 1637 sends 3 for all ten at stage 10, 1 for all at 12, 2 per mark, then 0 for the
+  // arrested four and 3 for the real six at 14, and 0 for all ten at 16.
+  const GUARD_HIDDEN_VALUE = 0;
+  const GUARD_MARKABLE_VALUE = 1;
   const GUARD_MARKED_VALUE = 2;
+  const GUARD_PLAIN_VALUE = 3;
+
+  // Tracks the scenes unlock and play (RSProx 1637: ticks 7761, 7806 and 8102).
+  const MUSIC_CHILDREN_OF_THE_SUN = 776;
+  const MUSIC_PLOTS_AND_PLANS = 774;
+  const MUSIC_THE_BURNING_SUN = 775;
+  const SONG_FADES = { fadeOutDelay: 0, fadeOutSpeed: 60, fadeInDelay: 60, fadeInSpeed: 0 };
 
   // Stage values (varbit 9632; the same even checkpoints the live quest uses).
   const STAGE_STARTED = 2;
@@ -73,7 +101,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const STAGE_TAILED = 8;
   const STAGE_REPORT = 10;
   const STAGE_MARKING = 12;
-  const STAGE_MARKED = 14;
+  const STAGE_ARRESTED = 14; // live sets 14 at the arrest, not at the fourth mark (1637 tick 8076)
   const STAGE_ROOF = 16;
   const STAGE_CELL = 18;
   const STAGE_LEFT_CELL = 20;
@@ -126,6 +154,19 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     NpcIdentifiers.GUARD_209,
     NpcIdentifiers.GUARD_212,
     NpcIdentifiers.GUARD_215,
+  ];
+  // The third transform of each guard: no option (before Tobyn's briefing, and the real six after the arrest).
+  const GUARD_PLAIN_IDS = [
+    NpcIdentifiers.GUARD_189,
+    NpcIdentifiers.GUARD_192,
+    NpcIdentifiers.GUARD_195,
+    NpcIdentifiers.GUARD_198,
+    NpcIdentifiers.GUARD_201,
+    NpcIdentifiers.GUARD_204,
+    NpcIdentifiers.GUARD_207,
+    NpcIdentifiers.GUARD_210,
+    NpcIdentifiers.GUARD_213,
+    NpcIdentifiers.GUARD_216,
   ];
   const GUARD_MARKABLE_IDS = new Set([...GUARD_UNMARKED_IDS, ...GUARD_MARKED_IDS]);
   const CORRECT_GUARD_COUNT = 4;
@@ -218,6 +259,28 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     { key: "eavesdrop-bandit-4", id: EAVESDROP_BANDIT_IDS[3], x: 3261, y: 3402 },
   ];
   const EAVESDROP_PLAYER_TILE = { x: 3259, y: 3398 };
+  // The capture's scene opens with the player five steps back, then walks them to the window (ticks 7968-7973).
+  const EAVESDROP_APPROACH_TILE = { x: 3254, y: 3397 };
+
+  // The bag guard in the delegation scene (RSProx 1637 ticks 7783-7805, mapped from the
+  // instance by -4448/+416): out of the castle gate to Sergeant Tobyn, then past Alina and Noah.
+  const SCENE_GUARD_ID = NpcIdentifiers.GUARD_186; // 12662
+  const SCENE_GUARD_GATE = { x: 3212, y: 3442 };
+  const SCENE_GUARD_AT_TOBYN = { x: 3212, y: 3437 };
+  const SCENE_GUARD_PASS = [{ x: 3216, y: 3433 }];
+  // The second shot cuts to the guard nearer the square (tick 7796).
+  const SCENE_GUARD_CUT = { x: 3223, y: 3433 };
+  const SCENE_GUARD_ON = [{ x: 3223, y: 3431 }, { x: 3225, y: 3429 }, { x: 3230, y: 3429 }];
+
+  // Chatheads and names live shows for the speakers the Wiki labels by description (1637 ticks 7976-8124).
+  const SPEAKER_HEADS = new Map([
+    ["Guard", { id: NpcIdentifiers.GUARD_186, name: "Guard" }],
+    ["Bandit (red hood)", { id: NpcIdentifiers.BANDIT_16, name: "Bandit" }],
+    ["Bandit (woman)", { id: NpcIdentifiers.BANDIT_17, name: "Bandit" }],
+    ["Bandit (tanned)", { id: NpcIdentifiers.BANDIT_18, name: "Bandit" }],
+    ["Bandit (bearded)", { id: NpcIdentifiers.BANDIT_19, name: "Bandit" }],
+    ["Bandit", { id: NpcIdentifiers.BANDIT_20, name: "Bandit" }],
+  ]);
   const EAVESDROP_KEYS = EAVESDROP_SPAWNS.map((spawn) => spawn.key);
 
   // Captured cell scene: the roof is dressed as a cell, the bandit and the
@@ -266,6 +329,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const EAVESDROP_BEGIN_STEP = "V-D092";
   const EAVESDROP_END_STEP = "HrKPFI";
   const ESCORT_STEP = "PiLgte";
+  const ARREST_STEP = "_7iCtM";
   const ENTER_CELL_STEP = "D5boc3";
   const LEAVE_CELL_STEP = "4aa1xN";
   const ITZLA_DEPARTS_STEP = "VS01WH";
@@ -273,12 +337,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   const INTERROGATION_BEGIN_STEP = "D6DBki";
 
   // Captured camera tracks (RSProx 1637, rev 226.1): [offset, move, look, rates?].
-  const CAMERA_DELEGATION = [
-    [3, [3213, 3433, 460], [3225, 3427, 260]],
-    [24, [3216, 3434, 390], [3211, 3438, 190]],
-    [38, [3223, 3434, 390], [3225, 3425, 190]],
-    [46, null],
-  ];
+  // The delegation's three shots open the scene (7762), follow the guard out to Tobyn (7783) and
+  // watch him pass (7797); the tail's fade resets the camera (7805).
+  const CAMERA_DELEGATION = [[3, [3213, 3433, 460], [3225, 3427, 260]]];
+  const CAMERA_GUARD_OUT = [[0, [3216, 3434, 390], [3211, 3438, 190]]];
+  const CAMERA_GUARD_PASSES = [[4, [3223, 3434, 390], [3225, 3425, 190]]];
   const CAMERA_EAVESDROP = [
     [1, [3252, 3396, 490], [3260, 3400, 290]],
     [8, [3263, 3395, 340], [3260, 3403, 300]],
@@ -319,6 +382,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   /** One-shot "already marked enough" decision for the marking transcript. */
   const markRejections = new WeakMap();
   const cellScenery = new WeakMap();
+  /** Bumped by each scene (and logout) so a superseded scene's queued steps stop. */
+  const sceneGenerations = new WeakMap();
+  /** Set while the automatic eavesdrop plays its own camera, so the transcript's step doesn't restart it. */
+  const eavesdropCameras = new WeakSet();
+  /** Players whose controls a scene has taken, and the scene steps still to run for them. */
+  const lockedScenes = new WeakSet();
+  const pendingSteps = new WeakMap();
 
   let quest;
 
@@ -347,7 +417,17 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     const mask = guardsMask(player);
     const bit = 1 << index;
     player.setAttribute(GUARDS_ATTRIBUTE, marked ? mask | bit : mask & ~bit);
-    player.getPacketSender().sendVarbit(GUARD_VARBIT_IDS[index], marked ? GUARD_MARKED_VALUE : 0);
+    player.getPacketSender().sendVarbit(GUARD_VARBIT_IDS[index], guardValue(player, index));
+  }
+
+  /** What guard `index` shows at the player's stage (the value live puts in its varbit). */
+  function guardValue(player, index) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_REPORT || stage >= STAGE_ROOF) return GUARD_HIDDEN_VALUE;
+    if (stage < STAGE_MARKING) return GUARD_PLAIN_VALUE;
+    if (stage < STAGE_ARRESTED) return isGuardMarked(player, index) ? GUARD_MARKED_VALUE : GUARD_MARKABLE_VALUE;
+    // The arrest takes the four bandits away; the six real guards stay at their posts.
+    return index < CORRECT_GUARD_COUNT ? GUARD_HIDDEN_VALUE : GUARD_PLAIN_VALUE;
   }
 
   function markedGuardCount(player) {
@@ -406,6 +486,75 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     }));
   }
 
+  /** Scene steps run only while no newer scene (or a logout) has replaced the one that queued them. */
+  function sceneLater(player, generation, ticks, fn) {
+    pendingSteps.set(player, (pendingSteps.get(player) ?? 0) + 1);
+    later(player, ticks, () => {
+      pendingSteps.set(player, Math.max(0, (pendingSteps.get(player) ?? 1) - 1));
+      if (sceneGenerations.get(player) === generation) fn();
+    });
+  }
+
+  function newScene(player) {
+    const generation = (sceneGenerations.get(player) ?? 0) + 1;
+    sceneGenerations.set(player, generation);
+    return generation;
+  }
+
+  /** Live's fade-out/in (overlay 174); controls and the minimap are off while it is dark. */
+  function fadeOut(player) {
+    lockedScenes.add(player);
+    Scenes.controls(player, true);
+    Scenes.fade(player, true);
+  }
+
+  function fadeIn(player, release = true) {
+    Scenes.fade(player, false);
+    if (!release) return;
+    lockedScenes.delete(player);
+    Scenes.controls(player, false);
+  }
+
+  /** Hands back controls, camera and the screen when a scene's chat was closed before it finished. */
+  function releaseScene(player) {
+    lockedScenes.delete(player);
+    newScene(player);
+    eavesdropCameras.delete(player);
+    Scenes.closeFade(player);
+    Scenes.controls(player, false);
+    resetCamera(player);
+    // An eavesdrop closed early leaves no actors behind, so the house door can replay it.
+    if (quest.getStage(player) === STAGE_TAILED) {
+      removeDoorGuard(player);
+      removeEavesdropScene(player);
+    }
+  }
+
+  /**
+   * An action step that holds the conversation `ticks` while its scene plays, behind the
+   * empty statement box live sends for it, then carries on with the transcript.
+   */
+  function holdTranscript(event, ticks) {
+    const { player } = event;
+    event.handled = true;
+    event.wait = (resume) => {
+      api.core.StatementDialogue?.send?.(player, "", false);
+      later(player, ticks, resume);
+    };
+  }
+
+  /** A scene's own track: unlocked as it starts ("You have unlocked a new music track"), then played. */
+  function playSceneSong(player, trackId) {
+    api.emitCustomEvent("music:unlock-track", { player, trackId });
+    player.getPacketSender().sendSong?.(trackId, SONG_FADES);
+  }
+
+  /** The area's track again once a scene ends (live's rebuild back to the real map does this). */
+  function restoreAreaSong(player) {
+    const track = player.getSession?.()?.getCurrentMusicTrack?.();
+    if (Number.isInteger(track) && track >= 0) player.getPacketSender().sendSong?.(track, SONG_FADES);
+  }
+
   // ==========================================================================
   // NPC spawns
   // ==========================================================================
@@ -428,9 +577,18 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     }
   }
 
+  /**
+   * Alina and Noah leave the square once the suspicious guard reaches the house (OSRS Wiki "Alina"),
+   * so from stage 8, and after the quest, there is nobody to offer the start again.
+   */
   function ensureGroundNpcs(player) {
-    spawnTracked(player, "alina", { id: ALINA_NPC_ID, ...ALINA_TILE, z: 0, wanderRadius: 0 });
-    spawnTracked(player, "noah", { id: NOAH_NPC_ID, ...NOAH_TILE, z: 0, wanderRadius: 0 });
+    if (quest.getStage(player) < STAGE_TAILED) {
+      spawnTracked(player, "alina", { id: ALINA_NPC_ID, ...ALINA_TILE, z: 0, wanderRadius: 0 });
+      spawnTracked(player, "noah", { id: NOAH_NPC_ID, ...NOAH_TILE, z: 0, wanderRadius: 0 });
+    } else {
+      removeTracked(player, "alina");
+      removeTracked(player, "noah");
+    }
     spawnTracked(player, "tobyn", { id: TOBYN_NPC_ID, ...TOBYN_TILE, z: 0, wanderRadius: 0 });
   }
 
@@ -439,27 +597,32 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     spawnTracked(player, "itzla", { id: ITZLA_NPC_ID, ...ITZLA_ROOF_TILE, z: 2, wanderRadius: 0 });
   }
 
+  /** Brings the ten posts in line with the stage: plain, markable/marked, the real six, or nobody. */
   function ensureGuards(player) {
-    const roster = rosterNpcs.get(player) ?? new Map();
-    rosterNpcs.set(player, roster);
-    for (let index = 0; index < GUARD_POSTS.length; index++) {
-      if (!roster.get(index)) syncGuardNpc(player, index);
-    }
+    for (let index = 0; index < GUARD_POSTS.length; index++) syncGuardNpc(player, index);
   }
 
   function guardNpcId(player, index) {
-    const marked = isGuardMarked(player, index);
-    return (marked ? GUARD_MARKED_IDS : GUARD_UNMARKED_IDS)[index];
+    switch (guardValue(player, index)) {
+      case GUARD_MARKABLE_VALUE: return GUARD_UNMARKED_IDS[index];
+      case GUARD_MARKED_VALUE: return GUARD_MARKED_IDS[index];
+      case GUARD_PLAIN_VALUE: return GUARD_PLAIN_IDS[index];
+      default: return null;
+    }
   }
 
   function syncGuardNpc(player, index) {
     const roster = rosterNpcs.get(player) ?? new Map();
     rosterNpcs.set(player, roster);
+    const id = guardNpcId(player, index);
     const previous = roster.get(index);
+    if (previous && previous.getId() === id && previous.isRegistered?.() !== false && !previous.removed) return;
     if (previous) api.removeNpc(previous);
+    roster.delete(index);
+    if (id === null) return;
     const post = GUARD_POSTS[index];
     const npc = api.spawnNpc({
-      id: guardNpcId(player, index),
+      id,
       x: post.x,
       y: post.y,
       z: 0,
@@ -481,7 +644,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   function syncGuardVarbits(player) {
     const sender = player.getPacketSender();
     for (let index = 0; index < GUARD_VARBIT_IDS.length; index++) {
-      sender.sendVarbit(GUARD_VARBIT_IDS[index], isGuardMarked(player, index) ? GUARD_MARKED_VALUE : 0);
+      sender.sendVarbit(GUARD_VARBIT_IDS[index], guardValue(player, index));
     }
     if (metAlina(player)) sender.sendVarbit(MET_ALINA_VARBIT, 1);
     if (quest.isComplete(player)) {
@@ -520,6 +683,12 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   function handleInterfaceClosed({ player }) {
+    if (player && lockedScenes.has(player)) {
+      // A scene's own steps reopen the chat; one closed with nothing left to run leaves controls stuck.
+      later(player, 2, () => {
+        if (lockedScenes.has(player) && !(pendingSteps.get(player) > 0) && !Scenes.chatOpen(player)) releaseScene(player);
+      });
+    }
     const objects = cellScenery.get(player);
     if (!player || quest.getStage(player) !== STAGE_CELL || !objects) return;
     // Normal line transitions immediately open their next chatbox; a cancelled scene does not.
@@ -563,8 +732,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     for (const key of EAVESDROP_KEYS) removeTracked(player, key);
   }
 
-  /** The bandits wait inside the house; the player listens outside its window. */
-  function enterEavesdropScene(player) {
+  /**
+   * The bandits wait inside the house; the player listens outside its window. With `approach`
+   * the player starts five steps back, as the capture's scene opens, for the walk to the window.
+   */
+  function enterEavesdropScene(player, approach = false) {
     for (const spawn of EAVESDROP_SPAWNS) {
       spawnTracked(player, spawn.key, {
         id: spawn.id,
@@ -576,7 +748,40 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         ownerOnly: true,
       });
     }
-    player.moveTo(new Location(EAVESDROP_PLAYER_TILE.x, EAVESDROP_PLAYER_TILE.y, 0));
+    const at = approach ? EAVESDROP_APPROACH_TILE : EAVESDROP_PLAYER_TILE;
+    player.moveTo(new Location(at.x, at.y, 0));
+  }
+
+  /** The bag guard walks out of the castle gate and stops at Sergeant Tobyn, who turns to him. */
+  function guardLeavesCastle(player) {
+    removeTracked(player, "scene-guard");
+    const guard = spawnTracked(player, "scene-guard", { id: SCENE_GUARD_ID, ...SCENE_GUARD_GATE, z: 0, face: 6, wanderRadius: 0 });
+    if (!guard) return;
+    guard.setScriptedMovement?.(true);
+    walkScene(guard, [SCENE_GUARD_AT_TOBYN]);
+    const generation = sceneGenerations.get(player);
+    sceneLater(player, generation, 6, () => {
+      const tobyn = trackedNpcs.get(player)?.get("tobyn");
+      guard.setPositionToFace?.(new Location(SCENE_GUARD_AT_TOBYN.x - 10, SCENE_GUARD_AT_TOBYN.y, 0));
+      tobyn?.setPositionToFace?.(new Location(TOBYN_TILE.x + 10, TOBYN_TILE.y, 0));
+    });
+  }
+
+  /** The guard walks off past Alina and Noah; the second shot picks him up nearer the square. */
+  function guardPassesAlina(player) {
+    const guard = trackedNpcs.get(player)?.get("scene-guard");
+    if (!guard) return;
+    guard.setPositionToFace?.(null);
+    walkScene(guard, SCENE_GUARD_PASS);
+    sceneLater(player, sceneGenerations.get(player), 3, () => {
+      guard.moveTo(new Location(SCENE_GUARD_CUT.x, SCENE_GUARD_CUT.y, 0));
+      walkScene(guard, SCENE_GUARD_ON);
+    });
+  }
+
+  function walkScene(npc, tiles) {
+    const queue = npc.getMovementQueue();
+    for (const tile of tiles) queue.addCheckpoint(new Location(tile.x, tile.y, 0));
   }
 
   function enterCellScene(player) {
@@ -610,12 +815,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   function ensureQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     ensureGroundNpcs(player);
     const stage = quest.getStage(player);
     if (stage >= STAGE_DELEGATION && stage < STAGE_TAILING) ensureDelegation(player, false);
     else removeDelegation(player);
-    if (stage >= STAGE_MARKING && stage < STAGE_ROOF) ensureGuards(player);
+    if (stage >= STAGE_REPORT && stage < STAGE_ROOF) ensureGuards(player);
+    else removeGuards(player);
     if (stage === STAGE_CELL) { recoverCellScene(player); return; }
     if (stage >= STAGE_ROOF && !quest.isComplete(player)) {
       ensureRoofNpcs(player);
@@ -693,7 +899,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     return route;
   }
 
-  function startTail(player) {
+  /** `delay`: ticks the guard waits first (the tail's opening fade, 1637 ticks 7803-7808). */
+  function startTail(player, delay = 0) {
     removeTailGuard(player);
     removeDoorGuard(player);
     const start = TAIL_WAYPOINTS[0];
@@ -713,8 +920,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       npc,
       route: buildTailRoute() ?? TAIL_WAYPOINTS.slice(1),
       index: 0,
-      pauseTicks: 0,
-      grace: 2,
+      pauseTicks: delay,
+      grace: Math.max(2, delay),
       stuck: 0,
       lastX: start.x,
       lastY: start.y,
@@ -729,6 +936,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     if (session.npc) api.removeNpc(session.npc);
     player.setAttribute(TAIL_FAIL_ATTRIBUTE, reason);
     quest.setStage(player, STAGE_STARTED);
+    restoreAreaSong(player);
     playTranscript(player, BAG_GUARD_NPC_ID, V_TAIL_FAILED);
   }
 
@@ -739,6 +947,36 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     doorGuards.set(player, session.npc);
     player.setAttribute(TAIL_FAIL_ATTRIBUTE, 0);
     quest.setStage(player, STAGE_TAILED);
+    ensureGroundNpcs(player);
+    startEavesdrop(player);
+  }
+
+  /**
+   * Live plays the eavesdrop as soon as the guard is at the house, with no click (RSProx 1637:
+   * stage 8 and the fade at 7966, the scene at 7968, the camera at 7969, the fade in at 7970, the
+   * player's walk to the window until 7973 and "What are you up to in there...?" at 7974).
+   */
+  function startEavesdrop(player) {
+    const generation = newScene(player);
+    fadeOut(player);
+    api.core.StatementDialogue?.send?.(player, "", false);
+    sceneLater(player, generation, 2, () => {
+      removeDoorGuard(player);
+      enterEavesdropScene(player, true);
+      playSceneSong(player, MUSIC_PLOTS_AND_PLANS);
+      // The track's offsets count from here: the first shot lands on 7969.
+      eavesdropCameras.add(player);
+      playCamera(player, CAMERA_EAVESDROP);
+    });
+    sceneLater(player, generation, 4, () => {
+      fadeIn(player, false);
+      player.getMovementQueue().setBlockMovement(false);
+      player.getMovementQueue().addCheckpoint?.(new Location(EAVESDROP_PLAYER_TILE.x, EAVESDROP_PLAYER_TILE.y, 0));
+    });
+    sceneLater(player, generation, 8, () => {
+      player.getMovementQueue().reset().setBlockMovement(true);
+      playTranscript(player, BAG_GUARD_NPC_ID, V_EAVESDROP);
+    });
   }
 
   function tickTail(player, session) {
@@ -811,7 +1049,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   }
 
   function handlePlayerProcess({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const session = tailSessions.get(player);
     if (session) tickTail(player, session);
   }
@@ -820,10 +1058,12 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   // Escort and completion
   // ==========================================================================
 
+  /** Stage 16: the roof, with the arrested bandits' posts cleared. An earned later stage is kept. */
   function escortToRoof(player) {
     removeGuards(player);
     removeDoorGuard(player);
-    quest.setStage(player, STAGE_ROOF);
+    if (quest.getStage(player) < STAGE_ROOF) quest.setStage(player, STAGE_ROOF);
+    syncGuardVarbits(player);
     player.moveTo(new Location(ROOF_LANDING.x, ROOF_LANDING.y, ROOF_LANDING.z));
     ensureRoofNpcs(player);
   }
@@ -842,31 +1082,59 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   function selectDelegationVariant(player) {
     const stage = quest.getStage(player);
-    if (quest.isComplete(player)) return V_MEET; // no post-quest variant in the dump
+    // Alina and Noah have left by stage 8; a talk that still reaches them keeps to the tail.
+    if (quest.isComplete(player) || stage >= STAGE_TAILED) return null;
     if (tailFailReason(player) !== 0) return V_TAIL_RESTART;
-    if (stage >= STAGE_TAILING && stage < STAGE_TAILED) return V_TAIL_RESTART;
+    if (stage >= STAGE_TAILING) return V_TAIL_RESTART;
     if (stage >= STAGE_STARTED) return V_STARTED;
     return metAlina(player) ? V_BEFORE_START : V_MEET;
+  }
+
+  /**
+   * The roof talk picks up where it was left (the Wiki's "Talking again" sections): the whole
+   * interrogation before the cell is left, Itzla's summing-up after it, Tobyn's last word after Itzla goes.
+   */
+  function roofVariant(player) {
+    const stage = quest.getStage(player);
+    if (stage >= STAGE_ITZLA_LEFT) return V_INTERROGATION_DONE_TOBYN;
+    if (stage >= STAGE_LEFT_CELL) return V_INTERROGATION_DONE_ITZLA;
+    return V_INTERROGATION;
   }
 
   function selectTobynVariant(player) {
     const stage = quest.getStage(player);
     const onRoof = player.getLocation().getZ() === 2;
     if (quest.isComplete(player)) return onRoof ? V_INTERROGATION_DONE_TOBYN : null;
-    if (stage >= STAGE_ITZLA_LEFT) return onRoof ? V_INTERROGATION_DONE_TOBYN : V_TOBYN_TURNED_IN;
-    if (stage >= STAGE_ROOF) return onRoof ? V_INTERROGATION : V_TOBYN_TURNED_IN;
+    if (stage >= STAGE_ROOF) return onRoof ? roofVariant(player) : V_TOBYN_TURNED_IN;
+    if (stage >= STAGE_ARRESTED) return V_TOBYN_TURNED_IN;
     if (stage >= STAGE_MARKING) {
-      if (correctGuardsMarked(player) === CORRECT_GUARD_COUNT) return V_TOBYN_MARKED;
-      if (anyWrongGuardMarked(player)) return V_TOBYN_MARKED;
-      return V_TOBYN_REMIND;
+      // "Alright, I've pointed out all the bandits." once four guards are marked; Tobyn checks them.
+      return markedGuardCount(player) >= CORRECT_GUARD_COUNT ? V_TOBYN_MARKED : V_TOBYN_REMIND;
     }
     if (stage >= STAGE_REPORT) return V_TOBYN_REPORT;
     if (stage >= STAGE_TAILING) return V_TOBYN_MOVE_ALONG;
     return null; // "Transcript:Sergeant Tobyn" standard dialogue
   }
 
+  /**
+   * Talk-to on the roof after a relog at 20. The Wiki's "talking again after finishing the interrogation"
+   * is Itzla's "I think we got what we needed there." and "same as above", a jump the dump cannot link,
+   * so the box would end there. Play the interrogation from that line instead.
+   */
+  function resumeAfterCell(event) {
+    const { player, npcId } = event;
+    if (quest.isComplete(player) || quest.getStage(player) !== STAGE_LEFT_CELL) return false;
+    if (!TOBYN_NPC_IDS.has(npcId) && !ITZLA_NPC_IDS.has(npcId)) return false;
+    if (player.getLocation().getZ() !== 2) return false;
+    const fromLeftCell = (steps) => {
+      const index = steps.findIndex((step) => step?.id === LEAVE_CELL_STEP);
+      return index >= 0 ? steps.slice(index + 1) : [];
+    };
+    return startTranscript(api, player, npcId, PAGE, V_INTERROGATION, fromLeftCell, event.npc ?? null) !== false;
+  }
+
   function selectItzlaVariant(player) {
-    return quest.isComplete(player) ? V_INTERROGATION_DONE_ITZLA : V_INTERROGATION;
+    return quest.isComplete(player) ? V_INTERROGATION_DONE_ITZLA : roofVariant(player);
   }
 
   /** Answers the wiki prose conditions with gameplay state. */
@@ -899,9 +1167,17 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
   }
 
-  /** First Alina/Noah chat records the meeting; Tobyn's briefing opens the marking. */
+  /**
+   * Speakers the Wiki labels by description get live's name and head; the first Alina/Noah chat
+   * records the meeting; Tobyn's briefing opens the marking.
+   */
   function handleDialogueLine(event) {
     const { player, npcId, text } = event;
+    const head = isQuestPage(event.pages) ? SPEAKER_HEADS.get(event.step?.speaker) : undefined;
+    if (head) {
+      event.speakerId = head.id;
+      event.speakerName = head.name;
+    }
     if ((ALINA_NPC_IDS.has(npcId) || NOAH_NPC_IDS.has(npcId)) && !metAlina(player)) {
       setMetAlina(player);
       return;
@@ -912,77 +1188,163 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       /get to it/i.test(String(text ?? ""))
     ) {
       quest.setStage(player, STAGE_MARKING);
+      syncGuardVarbits(player);
       ensureGuards(player);
     }
+  }
+
+  /** A statement box held without its continue while the screen is dark (live's fades in the roof talk). */
+  function fadedBox(event, holdTicks) {
+    event.handled = true;
+    event.box = { statement: true, holdTicks };
   }
 
   /** Scene directions and hand-ins carried by action/message steps. */
   function handleAction(event) {
     const { player, stepId } = event;
-    const message = String(event.text ?? "");
     switch (stepId) {
-      case DELEGATION_SCENE_STEP:
-        event.handled = true;
-        if (message) player.sendMessage(message);
+      case DELEGATION_SCENE_STEP: {
+        // 1637: stage 4 and the fade at 7759, the delegation, music and camera at 7761-7762,
+        // the fade in at 7763 and Alina again at 7776 once the delegation has walked in.
+        holdTranscript(event, 17);
         if (quest.getStage(player) < STAGE_DELEGATION) quest.setStage(player, STAGE_DELEGATION);
-        ensureDelegation(player, true);
+        const generation = newScene(player);
+        fadeOut(player);
         playCamera(player, CAMERA_DELEGATION);
+        sceneLater(player, generation, 2, () => {
+          playSceneSong(player, MUSIC_CHILDREN_OF_THE_SUN);
+          ensureDelegation(player, true);
+        });
+        sceneLater(player, generation, 4, () => fadeIn(player, false));
         return;
+      }
       case BAG_GUARD_OUT_STEP:
+        // 1637 ticks 7783-7790: the guard walks out to Tobyn behind an empty box.
+        holdTranscript(event, 7);
+        playCamera(player, CAMERA_GUARD_OUT);
+        guardLeavesCastle(player);
+        return;
       case GUARD_PASSES_STEP:
-        event.handled = true;
-        if (message) player.sendMessage(message);
+        // 1637 ticks 7793-7801.
+        holdTranscript(event, 8);
+        playCamera(player, CAMERA_GUARD_PASSES);
+        guardPassesAlina(player);
         return;
       case TAIL_BEGIN_STEP:
-      case TAIL_RESTART_STEP:
-        event.handled = true;
-        if (message) player.sendMessage(message);
-        removeDelegation(player);
-        if (quest.getStage(player) < STAGE_TAILING) startTail(player);
+      case TAIL_RESTART_STEP: {
+        // 1637: stage 6 and the fade at 7803, the camera back at 7805, Plots and Plans at 7806,
+        // the fade in at 7808, when the guard sets off.
+        holdTranscript(event, 5);
+        if (quest.getStage(player) >= STAGE_TAILING) return;
+        const generation = newScene(player);
+        fadeOut(player);
+        startTail(player, 5);
+        sceneLater(player, generation, 2, () => {
+          removeTracked(player, "scene-guard");
+          removeDelegation(player);
+          resetCamera(player);
+        });
+        sceneLater(player, generation, 3, () => playSceneSong(player, MUSIC_PLOTS_AND_PLANS));
+        sceneLater(player, generation, 5, () => fadeIn(player));
         return;
+      }
       case EAVESDROP_BEGIN_STEP:
         event.handled = true;
-        if (message) player.sendMessage(message);
-        playCamera(player, CAMERA_EAVESDROP);
+        // The automatic scene already runs the camera; a door-started one (a stage-8 save) starts it here.
+        if (!eavesdropCameras.has(player)) playCamera(player, CAMERA_EAVESDROP);
         return;
       case INTERROGATION_BEGIN_STEP:
         event.handled = true;
-        if (message) player.sendMessage(message);
         return;
-      case EAVESDROP_END_STEP:
-        event.handled = true;
-        if (message) player.sendMessage(message);
-        removeEavesdropScene(player);
-        removeDoorGuard(player);
+      case EAVESDROP_END_STEP: {
+        // 1637: stage 10 and the fade at 7985, back on the real map at the window at 7987, the fade in at 7989.
+        holdTranscript(event, 4);
+        const generation = newScene(player);
+        eavesdropCameras.delete(player);
         if (quest.getStage(player) < STAGE_REPORT) quest.setStage(player, STAGE_REPORT);
+        syncGuardVarbits(player);
+        fadeOut(player);
+        sceneLater(player, generation, 2, () => {
+          removeEavesdropScene(player);
+          removeDoorGuard(player);
+          player.moveTo(new Location(EAVESDROP_PLAYER_TILE.x, EAVESDROP_PLAYER_TILE.y, 0));
+          resetCamera(player);
+          ensureGuards(player);
+        });
+        // 1637: the area's track (157) comes back with the fade-in at 7989.
+        sceneLater(player, generation, 4, () => {
+          restoreAreaSong(player);
+          fadeIn(player);
+        });
         return;
-      case ESCORT_STEP:
-        event.handled = true;
-        event.end = true;
-        if (message) player.sendMessage(message);
-        escortToRoof(player);
+      }
+      case ARREST_STEP: {
+        // 1637: the fade and the box at 8073, the bandits gone at 8076 (stage 14), the fade in at 8077.
+        fadedBox(event, 4);
+        const generation = newScene(player);
+        fadeOut(player);
+        sceneLater(player, generation, 3, () => {
+          if (quest.getStage(player) < STAGE_ARRESTED) quest.setStage(player, STAGE_ARRESTED);
+          syncGuardVarbits(player);
+          ensureGuards(player);
+        });
+        sceneLater(player, generation, 4, () => fadeIn(player));
         return;
-      case ENTER_CELL_STEP:
-        event.handled = true;
-        if (message) player.sendMessage(message);
-        enterCellScene(player);
-        playCamera(player, CAMERA_CELL);
+      }
+      case ESCORT_STEP: {
+        // 1637: the fade and the box at 8085, the roof at 8088 (stage 16), the fade in at 8089, and the
+        // interrogation's first line ("Ah, nilsal, sergeant.") as the box is continued.
+        fadedBox(event, 4);
+        event.box.pauseTicks = 1;
+        event.after = () => playTranscript(player, ITZLA_NPC_ID, roofVariant(player));
+        const generation = newScene(player);
+        fadeOut(player);
+        sceneLater(player, generation, 3, () => escortToRoof(player));
+        sceneLater(player, generation, 4, () => fadeIn(player));
+        return;
+      }
+      case ENTER_CELL_STEP: {
+        // 1637: stage 18 at 8099, the fade at 8100, the cell, The Burning Sun and its camera at 8102-8103,
+        // the fade in at 8104 and the first cell line at 8110.
+        holdTranscript(event, 10);
         if (quest.getStage(player) < STAGE_CELL) quest.setStage(player, STAGE_CELL);
+        const generation = newScene(player);
+        fadeOut(player);
+        sceneLater(player, generation, 2, () => {
+          enterCellScene(player);
+          playSceneSong(player, MUSIC_THE_BURNING_SUN);
+          playCamera(player, CAMERA_CELL);
+        });
+        sceneLater(player, generation, 4, () => fadeIn(player, false));
         return;
-      case LEAVE_CELL_STEP:
-        event.handled = true;
-        if (message) player.sendMessage(message);
-        leaveCellScene(player);
+      }
+      case LEAVE_CELL_STEP: {
+        // 1637: stage 20 and the fade at 8126, the roof at 8128, the fade in at 8130, Itzla at 8132.
+        holdTranscript(event, 6);
         if (quest.getStage(player) < STAGE_LEFT_CELL) quest.setStage(player, STAGE_LEFT_CELL);
+        const generation = newScene(player);
+        fadeOut(player);
+        sceneLater(player, generation, 2, () => {
+          leaveCellScene(player);
+          restoreAreaSong(player);
+        });
+        sceneLater(player, generation, 4, () => fadeIn(player));
         return;
-      case ITZLA_DEPARTS_STEP:
-        event.handled = true;
-        if (message) player.sendMessage(message);
-        removeTracked(player, "cell-itzla");
-        removeTracked(player, "cell-bandit");
-        removeTracked(player, "itzla");
+      }
+      case ITZLA_DEPARTS_STEP: {
+        // 1637: the fade and the box at 8139, stage 22 at 8142, the fade in at 8143.
+        fadedBox(event, 4);
         if (quest.getStage(player) < STAGE_ITZLA_LEFT) quest.setStage(player, STAGE_ITZLA_LEFT);
+        const generation = newScene(player);
+        fadeOut(player);
+        sceneLater(player, generation, 2, () => {
+          removeTracked(player, "cell-itzla");
+          removeTracked(player, "cell-bandit");
+          removeTracked(player, "itzla");
+        });
+        sceneLater(player, generation, 4, () => fadeIn(player));
         return;
+      }
       case COMPLETE_STEP:
         event.handled = true;
         removeCellScene(player);
@@ -997,7 +1359,10 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     }
   }
 
-  /** The bandit-house door is claimed (before Doors swings it) while tailing is done. */
+  /**
+   * The bandit-house door at stage 8. The eavesdrop starts by itself when the tail ends; the door
+   * starts it for a save left at stage 8 (a logout mid-scene) and is claimed while it plays.
+   */
   function handleDoorToggle(request) {
     if (request.handled) return;
     if (request.objectId !== BANDIT_DOOR_OBJECT_ID) return;
@@ -1006,9 +1371,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     const { player } = request;
     if (quest.getStage(player) !== STAGE_TAILED) return;
     request.handled = true;
-    removeDoorGuard(player);
-    enterEavesdropScene(player);
-    playTranscript(player, BAG_GUARD_NPC_ID, V_EAVESDROP);
+    if (trackedNpcs.get(player)?.has(EAVESDROP_KEYS[0]) || doorGuards.has(player)) return;
+    startEavesdrop(player);
   }
 
   function markGuard(event) {
@@ -1016,14 +1380,13 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     const index = GUARD_UNMARKED_IDS.indexOf(npcId);
     if (index === -1) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_MARKING || stage >= STAGE_ROOF) return true;
+    if (stage < STAGE_MARKING || stage >= STAGE_ARRESTED) return true;
     // Decide the message before mutating: the fourth mark must play the normal
-    // variant even though the guard count reaches four.
+    // variant even though the guard count reaches four. The stage stays 12 until the arrest.
     const rejected = markedGuardCount(player) >= CORRECT_GUARD_COUNT;
     if (!rejected) {
       setGuardMarked(player, index, true);
       syncGuardNpc(player, index);
-      if (correctGuardsMarked(player) === CORRECT_GUARD_COUNT) quest.setStage(player, STAGE_MARKED);
     }
     markRejections.set(player, rejected);
     playTranscript(player, npcId, V_MARK);
@@ -1037,12 +1400,9 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     if (index === -1) return false;
     const stage = quest.getStage(player);
     // Outside the marking there is no roster to update: a respawn here would stay in the square.
-    if (stage < STAGE_MARKING || stage >= STAGE_ROOF) return true;
+    if (stage < STAGE_MARKING || stage >= STAGE_ARRESTED) return true;
     setGuardMarked(player, index, false);
     syncGuardNpc(player, index);
-    if (quest.getStage(player) === STAGE_MARKED && correctGuardsMarked(player) < CORRECT_GUARD_COUNT) {
-      quest.setStage(player, STAGE_MARKING);
-    }
     playTranscript(player, npcId, V_UNMARK);
     return true;
   }
@@ -1070,7 +1430,11 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   function handleLogin({ player }) {
     migrateLegacyStage(player);
-    if (quest.getStage(player) >= STAGE_LEFT_CELL && player.getLocation().equals(new Location(LEGACY_CELL_EXIT.x, LEGACY_CELL_EXIT.y, LEGACY_CELL_EXIT.z))) {
+    // A save from the cell after it was left (the old instance tile, or a logout in the leaving fade) wakes at the landing.
+    const here = player.getLocation();
+    const inCell = here.equals(new Location(LEGACY_CELL_EXIT.x, LEGACY_CELL_EXIT.y, LEGACY_CELL_EXIT.z))
+      || here.equals(new Location(CELL_PLAYER_TILE.x, CELL_PLAYER_TILE.y, 2));
+    if (quest.getStage(player) >= STAGE_LEFT_CELL && inCell) {
       player.moveTo(new Location(ROOF_LANDING.x, ROOF_LANDING.y, ROOF_LANDING.z));
     }
     ensureQuestNpcs(player);
@@ -1080,12 +1444,15 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
 
   /** Login bootstrap can clobber varps after the login hooks. Send the completion bits again. */
   function handleBootstrap({ player }) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     syncGuardVarbits(player);
   }
 
   function handleLogout({ player }) {
     if (!player) return;
+    newScene(player);
+    lockedScenes.delete(player);
+    eavesdropCameras.delete(player);
     resetCamera(player);
     removeTailGuard(player);
     removeDoorGuard(player);
@@ -1121,20 +1488,23 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
         "to help with the interrogation.",
       ];
     }
-    if (stage >= STAGE_MARKED) {
+    if (stage >= STAGE_ARRESTED) {
       return [
-        "Sergeant Tobyn asked me to point out the four bandits disguised as guards.",
+        "Sergeant Tobyn has arrested the four bandits I pointed out.",
         "",
-        "I have marked all four disguised bandits.",
-        "I should report back to <col=800000>Sergeant Tobyn</col> in Varrock Square.",
+        "I should speak to <col=800000>Sergeant Tobyn</col> in Varrock Square.",
       ];
     }
     if (stage >= STAGE_MARKING) {
+      // Counts every mark, right or wrong: the journal doesn't give the bandits away.
+      const marked = markedGuardCount(player);
       return [
         "Sergeant Tobyn asked me to point out the four bandits disguised as guards.",
         "They are in the square or on the eastern road to the bank.",
         "",
-        `I have marked ${correctGuardsMarked(player)} of the four disguised bandits.`,
+        marked >= CORRECT_GUARD_COUNT
+          ? "I have marked four guards. I should report back to <col=800000>Sergeant Tobyn</col>."
+          : `I have marked ${marked} of the four guards.`,
       ];
     }
     if (stage >= STAGE_REPORT) {
@@ -1149,7 +1519,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
       return [
         "The suspicious guard entered a house in south-east Varrock.",
         "",
-        "I should look inside and see what he is up to.",
+        "I should listen at its door to hear what he is up to.",
       ];
     }
     if (stage >= STAGE_TAILING) {
@@ -1193,7 +1563,8 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [],
-    otherRewards: ["Access to Varlamore through the Quetzal Transport System and fairy rings"],
+    // The completion scroll's line (RSProx 1637 tick 8148).
+    otherRewards: ["Access to Varlamore"],
     buildJournal,
   });
 
@@ -1206,6 +1577,7 @@ module.exports = function registerChildrenOfTheSunQuest(api) {
   api.onCustomEvent("door:toggle", handleDoorToggle);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onNpcInteraction("Guard", { Mark: markGuard, Unmark: unmarkGuard });
+  api.onNpcsInteraction(["Sergeant Tobyn", "Prince Itzla Arkan"], { "Talk-to": resumeAfterCell });
   api.onPlayerProcess(handlePlayerProcess);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

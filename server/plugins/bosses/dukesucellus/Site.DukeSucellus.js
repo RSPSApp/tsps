@@ -75,14 +75,17 @@ class Session {
     this.meter = 0;
     this.action = null;
     const instance = Common.data.instance;
-    for (let x = 0; x < instance.width; x++) {
-      for (let y = 0; y < instance.height; y++) {
-        this.area.setChunk(0, x, y, {
-          sourceChunkX: instance.sourceChunkX + x,
-          sourceChunkY: instance.sourceChunkY + y,
-          sourcePlane: 0,
-          rotation: 0,
-        });
+    // Every plane: the asylum's walls, pillar tops and cells go up past the ground floor.
+    for (let plane = 0; plane < 4; plane++) {
+      for (let x = 0; x < instance.width; x++) {
+        for (let y = 0; y < instance.height; y++) {
+          this.area.setChunk(plane, x, y, {
+            sourceChunkX: instance.sourceChunkX + x,
+            sourceChunkY: instance.sourceChunkY + y,
+            sourcePlane: plane,
+            rotation: 0,
+          });
+        }
       }
     }
   }

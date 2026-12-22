@@ -62,20 +62,31 @@ const DORIC_ANVIL = [2950, 3451];
 const FALADOR_FARM_LOOM = [3039, 3287];
 const FALADOR_CASTLE_TOP = { minX: 2955, maxX: 2995, minY: 3325, maxY: 3355, levels: [3] };
 const SKILLCAPE_EMOTE_SLOT = 43;
+/**
+ * The Max cape's emote (every max cape variant shares it, interface/Emotes.plugin.js). Wiki, Falador Diary
+ * elite task 4 and Max cape: any Cape of Accomplishment except joke skillcapes or the Max cape.
+ */
+const MAX_CAPE_EMOTE_SEQUENCE = 7121;
 
 const FALADOR_PARK = { minX: 2970, maxX: 3000, minY: 3350, maxY: 3395, levels: [0] };
 const MUDSKIPPER_POINT = { minX: 2930, maxX: 3015, minY: 3060, maxY: 3130, levels: [0] };
 const ICE_DUNGEON = { minX: 3015, maxX: 3090, minY: 9530, maxY: 9600, levels: [0] };
-const HEROES_DUNGEON = { minX: 2880, maxX: 2965, minY: 9760, maxY: 9840, levels: [0] };
+// Wiki (Heroes' Guild): the guild's basement holds the caged blue dragon (spawn 2908,9905) and
+// the mine; its walkable cave spans 2886-2942, 9883-9917. Taverley Dungeon's blue dragons
+// (around 2900,9780) are a separate cave to the south.
+const HEROES_GUILD_BASEMENT = { minX: 2880, maxX: 2945, minY: 9880, maxY: 9920, levels: [0] };
 const MOLE_LAIR = { minX: 1720, maxX: 1795, minY: 5140, maxY: 5250, levels: [0] };
 const CRAFTING_GUILD = { minX: 2915, maxX: 2950, minY: 3265, maxY: 3305, levels: [0] };
 const FALADOR_CITY = { minX: 2935, maxX: 3065, minY: 3320, maxY: 3405, levels: [0] };
 const TAVERLEY = { minX: 2860, maxX: 2960, minY: 3380, maxY: 3480, levels: [0] };
+// The Taverley tree patch (loc 8388, 3x3 at 2935,3437; farming-data.json). Wiki, medium task 12: "Player-grown
+// willow trees do not count towards completing the task."
+const TAVERLEY_TREE_PATCH = { minX: 2935, maxX: 2937, minY: 3437, maxY: 3439, levels: [0] };
 const FALADOR_EAST_BANK = { minX: 3006, maxX: 3020, minY: 3350, maxY: 3362, levels: [0] };
 const DWARVEN_MINE = { minX: 3005, maxX: 3070, minY: 9730, maxY: 9850, levels: [0] };
-const MINING_GUILD = { minX: 3035, maxX: 3068, minY: 9735, maxY: 9756, levels: [0] };
-// The two members' entrances are south of their north-facing doors (cache locs 30365/30366).
-const MINING_GUILD_WEST_ENTRANCE = { minX: 3019, maxX: 3019, minY: 9732, maxY: 9732, levels: [0] };
+// The guild's whole public cave, from the Falador ladders' landing (3018-3020, 9738-9740) to the Dwarven Mine door.
+const MINING_GUILD = { minX: 3016, maxX: 3055, minY: 9730, maxY: 9756, levels: [0] };
+// The members' south entrance, below its north-facing door (cache loc 30366); the west one is inside the box.
 const MINING_GUILD_SOUTH_ENTRANCE = { minX: 3043, maxX: 3043, minY: 9729, maxY: 9729, levels: [0] };
 const WARRIORS_GUILD = { minX: 2835, maxX: 2876, minY: 3533, maxY: 3560, levels: [0] };
 // The Rat Pits are underground (Wiki: Rat Pits; the Port Sarim pit about 2976,9643, below the manhole at
@@ -137,7 +148,7 @@ function onNpcDeath({ killer, npc }) {
   if (name === "Duck" && inZone(at, FALADOR_PARK)) award(killer, TASK.duck);
   else if (name === "Mogre" && inZone(at, MUDSKIPPER_POINT)) award(killer, TASK.mogre);
   else if (name === "Skeletal Wyvern" && inZone(at, ICE_DUNGEON)) award(killer, TASK.skeletalWyvern);
-  else if (name === "Blue dragon" && inZone(at, HEROES_DUNGEON)) award(killer, TASK.blueDragon);
+  else if (name === "Blue dragon" && inZone(at, HEROES_GUILD_BASEMENT)) award(killer, TASK.blueDragon);
   else if (name === "Giant Mole" && inZone(at, MOLE_LAIR)) award(killer, TASK.giantMole);
 }
 
@@ -187,19 +198,25 @@ function onHerbloreMade({ player, itemId }) {
   if (SARADOMIN_BREW_IDS.has(itemId) && inZone(player.getLocation(), FALADOR_EAST_BANK)) award(player, TASK.saradominBrew);
 }
 
-function onRunecraftingSuccess({ player, runeId, rolls, amountPerEssence, bonusRunes }) {
+/**
+ * Wiki, hard task 1 and elite task 1: 28 pure, daeyalt or rune essence and access to the Mind or Air Altar. The
+ * Guardians of the Rift's own altars (guardian essence) and Ourania report no "altar" source, so neither counts.
+ */
+function onRunecraftingSuccess({ player, source, runeId, rolls, amountPerEssence, bonusRunes }) {
+  if (source !== "altar") return;
   // The Raiments of the Eye's bonus runes count (Wiki: Raiments of the Eye).
   const made = Number(rolls) * Number(amountPerEssence) + (Number(bonusRunes) || 0);
   if (runeId === core.ItemIdentifiers.MIND_RUNE && made >= 140) award(player, TASK.mindRunes);
   else if (runeId === core.ItemIdentifiers.AIR_RUNE && made >= 252) award(player, TASK.airRunes);
 }
 
-function onWoodcuttingSuccess({ player, logId }) {
+function onWoodcuttingSuccess({ player, logId, location }) {
   if (!WILLOW_LOG_IDS.has(logId) || !inZone(player.getLocation(), TAVERLEY)) return;
+  if (location && inZone(location, TAVERLEY_TREE_PATCH)) return;
   const choppedAt = Date.now();
   const previous = Number(player.getAttribute(WILLOW_CHOP_ATTRIBUTE) ?? 0);
   player.setAttribute(WILLOW_CHOP_ATTRIBUTE, choppedAt);
-  if (!previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.willow);
+  if (!previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, TASK.willow, 1);
 }
 
 function onFiremakingSuccess({ player, itemId }) {
@@ -265,7 +282,8 @@ function onEquipmentChanged({ player }) {
   if (head === DWARVEN_HELMET_ID && inZone(player.getLocation(), DWARVEN_MINE)) award(player, TASK.dwarvenHelmet);
 }
 
-function onEmote({ player, slot }) {
+function onEmote({ player, slot, sequence }) {
+  if (sequence === MAX_CAPE_EMOTE_SEQUENCE) return;
   if (slot === SKILLCAPE_EMOTE_SLOT && inZone(player.getLocation(), FALADOR_CASTLE_TOP)) award(player, TASK.capeEmote);
 }
 
@@ -335,7 +353,6 @@ function bind(registry) {
   api.onNpcDialogueCondition(onDialogueCondition);
   api.onZoneEnter(WARRIORS_GUILD, onWarriorsGuildEntered);
   api.onZoneEnter(MINING_GUILD, onMiningGuildEntered);
-  api.onZoneEnter(MINING_GUILD_WEST_ENTRANCE, onMiningGuildEntered);
   api.onZoneEnter(MINING_GUILD_SOUTH_ENTRANCE, onMiningGuildEntered);
   api.onZoneEnter(PORT_SARIM_RAT_PITS, onRatPitsEntered);
 }

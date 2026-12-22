@@ -4,7 +4,8 @@
  * cache's collection scripts read.
  *
  * As captured obtaining a new log item: on the tick, the unsynced count, the chat message, sound
- * 2304 and the "Collection Log" notification popup (closed by the server 13 ticks later); 5 ticks
+ * 2304 and the "Collection Log" notification popup (closed by the server 13 ticks later; a tick
+ * later when the item came from a loc or NPC option, see `announce`); 5 ticks
  * on, the total, highscore and tab counts and the recent-items list. The message and the popup
  * follow the player's option_collection_new_item (varbit 11959: 1 chat, 2 popup).
  */
@@ -60,7 +61,10 @@ function sendRuneday(player) {
 const items = (player) => ({ ...(player.getAttribute(ITEMS_ATTRIBUTE) ?? {}) });
 const counts = (player) => ({ ...(player.getAttribute(COUNTS_ATTRIBUTE) ?? {}) });
 const recent = (player) => [...(player.getAttribute(RECENT_ATTRIBUTE) ?? [])];
-const obtained = (player, itemId) => Number(items(player)[itemId]) || 0;
+function obtained(player, itemId) {
+  const logged = Data.logItemId(itemId);
+  return logged == null ? 0 : Number(items(player)[logged]) || 0;
+}
 
 function uniqueCount(player, inTab = null) {
   return Object.entries(items(player)).filter(([id, amount]) =>
@@ -195,35 +199,53 @@ function itemName(itemId) {
   return String(Data.itemName(itemId) ?? "item");
 }
 
-function announce(player, itemId) {
+function announce(player, itemId, { popupLater = false } = {}) {
   const setting = notifySetting(player);
   const name = itemName(itemId);
   if (setting & NOTIFY_CHAT) player.sendMessage(`New item added to your collection log: <col=ff0000>${name}</col>`);
   if (!(setting & NOTIFY_POPUP)) return;
   core.Sounds.sendSound(player, core.Sound.COLLECTION_LOG_NEW_ITEM);
   // The popup queues behind any other (plugins/interface/Notifications.plugin.js).
-  pluginApi?.emitCustomEvent("notification:show", { player, title: "Collection Log", text: `New item:<br><br><col=ffffff>${name}</col>`, colour: -1 });
+  const popup = { player, title: "Collection Log", text: `New item:<br><br><col=ffffff>${name}</col>`, colour: -1 };
+  // Loot ("npc-drops:roll": a kill's drop, a minigame's reward roll) and an item from a loc or NPC option (a chest
+  // opened, an NPC handing it over) get the popup a tick after the line and sound, as live does in 349 of 382 kill drops
+  // and 71 of 74 loc or NPC options; everything else (skilling, pets, interface rewards, Treasure Trails) opens it on
+  // the line's tick (docs/collection-log.md). One who has left the world by then gets no popup; the item is logged either way.
+  if (popupLater || pluginApi?.inLocOrNpcInteraction?.(player) === true) {
+    later(1, () => {
+      if (player.isRegistered?.() !== false) pluginApi.emitCustomEvent("notification:show", popup);
+    });
+    return;
+  }
+  pluginApi?.emitCustomEvent("notification:show", popup);
 }
 
 /**
  * Records `amount` of an item. `ensure` only makes sure it is logged (pets re-synced on login);
- * `silent` skips the message and popup. True when the item was new to the log.
+ * `silent` skips the message and popup; `popupLater` opens the popup a tick after the line (loot). True when the
+ * item was new to the log.
  */
-function obtain(player, itemId, amount = 1, { ensure = false, silent = false } = {}) {
-  if (!Data.isLogged(itemId) || !(amount > 0)) return false;
+function obtain(player, itemId, amount = 1, { ensure = false, silent = false, popupLater = false } = {}) {
+  const loggedId = Data.logItemId(Number(itemId));
+  if (loggedId == null || !(amount > 0)) return false;
+  itemId = loggedId;
   const all = items(player);
   const before = Number(all[itemId]) || 0;
   if (ensure && before > 0) return false;
   all[itemId] = ensure ? Math.max(before, 1) : before + amount;
   player.setAttribute(ITEMS_ATTRIBUTE, all);
+  // "collection-log:item-obtained" { player, itemId, amount }: every obtain, repeats included,
+  // so a count varbit can be resent. (slot-filled below is the first fill only.)
+  pluginApi.emitCustomEvent("collection-log:item-obtained", { player, itemId, amount: all[itemId] });
   if (before > 0) return false;
   // "collection-log:slot-filled" { player, itemId }: any slot filled, silent ones too (a league's "Fill 15 slots...").
   pluginApi.emitCustomEvent("collection-log:slot-filled", { player, itemId });
   const total = uniqueCount(player);
   player.getPacketSender().sendConfig(VARP.UNSYNCED, total);
-  if (!silent) announce(player, itemId);
+  if (!silent) announce(player, itemId, { popupLater });
   // "collection-log:new-item" { player, itemId }: a newly earned item the player is told about (a clan broadcast).
-  if (!silent && !ensure) pluginApi.emitCustomEvent("collection-log:new-item", { player, itemId });
+  // An `ensure` that is not silent is a pet announcing itself (Pets.plugin.js): told as well.
+  if (!silent) pluginApi.emitCustomEvent("collection-log:new-item", { player, itemId });
   const list = recent(player);
   list.unshift([itemId, today()]);
   player.setAttribute(RECENT_ATTRIBUTE, list.slice(0, RECENT_SIZE));
@@ -243,6 +265,7 @@ function reset(player) {
   player.getPacketSender().sendConfig(VARP.UNSYNCED, 0);
   sendCounts(player);
   sendRecent(player);
+  pluginApi?.emitCustomEvent("collection-log:reset", { player });
 }
 
 module.exports = function attachProgress(api) {

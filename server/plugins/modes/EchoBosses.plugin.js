@@ -10,5 +10,9 @@ module.exports = {
     require("./echobosses/Sessions.EchoBosses").attach(api);
     require("./echobosses/Loot.EchoBosses").attach(api);
     require("./echobosses/Progress.EchoBosses").attach(api);
+    // Raging Echoes' khopesh, dogsword, Sunlight spear, Thousand-dragon ward and Sunlit bracers are Grid Master's items, with its effects.
+    const { inRagingEchoes } = require("../items/EchoItems");
+    require("./gridmaster/Weapons.GridMaster")(api, (player) => inRagingEchoes(api, player));
+    require("./gridmaster/Items.GridMaster")(api);
   },
 };

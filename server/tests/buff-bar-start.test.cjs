@@ -139,13 +139,13 @@ test("a pulse held back by an open interface keeps its value; venom uses its own
   assert.deepEqual(f.sent(), [[VENOM.struct, 5004]]);
 });
 
-test("an unwatched bot gets none", () => {
+test("an unwatched bot is sent its timers like any player", () => {
   const f = fixture();
   f.player.isUnwatchedBot = () => true;
   f.state.freeze = 10;
   f.login();
   f.tick();
-  assert.deepEqual(f.sent(), []);
+  assert.notDeepEqual(f.sent(), []);
 });
 
 test("the Sire's stun event starts its buff for that player", () => {

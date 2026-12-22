@@ -15,10 +15,17 @@ const FightPits = require('../plugins/minigames/TzhaarFightPits.plugin');
 const T = FightPits._test;
 
 const events = {};
+const shouldDropHooks = [];
+const logoutHooks = [];
 
 before(() => {
   const onCustomEvent = (name, handler) => (events[name] ??= []).push(handler);
-  const api = new Proxy({ core, onCustomEvent }, { get: (target, key) => target[key] ?? (() => {}) });
+  const api = new Proxy({
+    core,
+    onCustomEvent,
+    onShouldDropItemsOnDeath: (handler) => shouldDropHooks.push(handler),
+    onPlayerLogout: (handler) => logoutHooks.push(handler),
+  }, { get: (target, key) => target[key] ?? (() => {}) });
   FightPits.register(api);
 });
 
@@ -29,23 +36,40 @@ function fighter(name, at = ARENA_TILE) {
   let tile = new core.Location(at[0], at[1], 0);
   const attributes = new Map();
   const player = {
-    tokkul: 0, skullTicks: null, skullIcon: null,
+    tokkul: 0, skullTicks: null, skullIcon: null, hp: 99, registered: true,
     getUsername: () => name, getDisplayName: () => name,
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
-    isRegistered: () => true,
+    isRegistered: () => player.registered,
     isPlayer: () => true,
     isNpc: () => false,
     getAsPlayer: () => player,
-    getHitpoints: () => 99,
+    getHitpoints: () => player.hp,
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     getSkillManager: () => ({ getCombatLevel: () => 100 }),
     getInventory: () => ({ adds: (id, amount) => { if (id === core.ItemIdentifiers.TOKKUL) player.tokkul += amount; } }),
     setSkullTimer: (ticks) => { player.skullTicks = ticks; },
     setSkullIconOverride: (icon, always) => { player.skullIcon = icon; player.skullIconAlways = always === true; },
+    options: [], closed: [],
+    getPacketSender: () => ({
+      sendPlayerOption: (slot, option, enabled) => player.options.push([slot, option, enabled]),
+      closeSubInterface: (uid) => player.closed.push(uid),
+      sendSubInterface: () => {},
+      sendConfig: () => ({ sendString: () => {} }),
+      sendString: () => {},
+    }),
   };
   return player;
+}
+
+/** Clear the shared game between cases that drive it directly. */
+function resetPit() {
+  T.state.phase = 'idle';
+  T.state.ticks = 0;
+  T.state.participants.clear();
+  T.state.monsters.clear();
+  T.state.defeatedLevels = 0;
 }
 
 /** A fresh champion, crowned by the game's end. */
@@ -156,6 +180,79 @@ test('TzHaar-Mej-Kah toggles combat experience inside the arena', () => {
   player.setAttribute(T.XP_DISABLED_ATTRIBUTE, true);
   T.blockFightPitXp(outside);
   assert.equal(outside.allow, null, 'nothing is blocked outside the arena');
+});
+
+test('a fighter who left the arena is not touched when the game ends', () => {
+  resetPit();
+  const winner = fighter('winner'), left = fighter('left', [2399, 5172]); // waiting room
+  T.state.phase = 'active';
+  T.state.participants = new Set([winner, left]);
+  T.endGame(winner);
+  assert.equal(T.state.participants.size, 0, 'the game is cleared');
+  assert.deepEqual(left.options, [], 'no player option is sent where they are now');
+  assert.deepEqual(left.closed, [], 'another activity\'s HUD is not closed');
+  assert.deepEqual([left.getLocation().getX(), left.getLocation().getY()], [2399, 5172]);
+});
+
+test('an abandoned game with no winner clears everyone out of the arena', () => {
+  resetPit();
+  const a = fighter('a'), b = fighter('b');
+  T.state.phase = 'active';
+  T.state.participants = new Set([a, b]);
+  T.endGame(null);
+  for (const player of [a, b]) {
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2399, 5170]);
+  }
+  assert.equal(T.state.participants.size, 0);
+  assert.equal(T.state.phase, 'idle');
+});
+
+test('a disconnect forfeits: the remaining fighter wins without counting the leaver as defeated', () => {
+  resetPit();
+  const leaver = fighter('leaver'), winner = fighter('winner');
+  T.state.phase = 'active';
+  T.state.participants = new Set([leaver, winner]);
+  T.forfeitFight(leaver);
+  assert.equal(T.state.phase, 'idle', 'the last fighter wins');
+  assert.equal(T.state.participants.size, 0);
+  assert.equal(winner.tokkul, 0, 'a forfeit is not a kill and pays no Tokkul for it');
+  assert.deepEqual([winner.getLocation().getX(), winner.getLocation().getY()], ARENA_TILE, 'the winner stays');
+  assert.deepEqual([leaver.getLocation().getX(), leaver.getLocation().getY()], [2399, 5170], 'the leaver is restored');
+  assert.equal(leaver.closed.at(-1), (161 << 16) | 8, 'the leaver\'s HUD is closed');
+});
+
+test('a forfeit outside an active game changes nothing', () => {
+  resetPit();
+  const player = fighter('idle');
+  T.forfeitFight(player);
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], ARENA_TILE);
+  assert.equal(T.state.phase, 'idle');
+});
+
+test('the last fighter killed stays in the arena for pitDeath, so they keep their items', () => {
+  resetPit();
+  const winner = fighter('winner'), loser = fighter('loser');
+  loser.hp = 0; // The killing blow has landed; the death task runs four ticks later.
+  T.state.phase = 'active';
+  T.state.participants = new Set([winner, loser]);
+  T.endGame(winner);
+  assert.deepEqual([loser.getLocation().getX(), loser.getLocation().getY()], ARENA_TILE,
+    'restoring them mid-death would move them out from under pitDeath and cost them their items');
+  const drop = { player: loser, shouldDrop: true };
+  for (const handler of shouldDropHooks) handler(drop);
+  assert.equal(drop.shouldDrop, false, 'safe death still applies');
+  assert.equal(T.state.participants.size, 0);
+});
+
+test('a fighter who logs out of the arena is saved in the waiting room', () => {
+  resetPit();
+  const player = fighter('leaver');
+  player.registered = false; // MobileList.removes() unregisters before onRemove fires the hook.
+  for (const handler of logoutHooks) handler({ player });
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2399, 5170],
+    'the save must not keep them in the arena');
+  assert.deepEqual(player.options, [], 'no packets are sent to a player who has gone');
+  assert.deepEqual(player.closed, []);
 });
 
 test('no preset in the waiting room or the arena: the Fight Pits are fought in your own gear', () => {

@@ -61,7 +61,10 @@ before(async () => {
   diaryApi = PluginManager.createApi("barrows-diary-native-test");
   diaryApi.onCustomEvent("diary:is-complete", Diaries._test.onIsComplete);
   diaryApi.onCustomEvent("collection-log:obtain", (event) => event.player.collected?.push([event.itemId, event.amount]));
+  diaryApi.onCustomEvent("loot-tracker:add", (event) => event.player.trackedLoot?.push(event));
   diaryApi.onCustomEvent("barrows:chest-looted", (event) => { event.player.chestEvents = (event.player.chestEvents ?? 0) + 1; });
+  // A stand-in for Combat Achievements' tiers: what a test sets on its player (`caTiers.Medium = { claimed, ... }`).
+  diaryApi.onCustomEvent("combat-achievements:tier", (event) => Object.assign(event, event.player?.caTiers?.[event.tier] ?? {}));
   // Hook order as on the server: the Death's Office's first-grave arrival (deathsoffice loads before minigames).
   diaryApi.onPlayerDeath((event) => {
     if (!event.player.firstGrave || event.handled) return;
@@ -92,6 +95,7 @@ function player() {
   subject.setRegistered(true);
   const sent = { messages: [], spam: [], varbits: new Map(), rewards: null, camera: [], scripts: [], mounts: [], calls: [] };
   subject.collected = [];
+  subject.trackedLoot = [];
   const handlers = {
     sendVarbit: (id, value) => sent.varbits.set(id, value),
     sendMessage: (text) => sent.messages.push(text),
@@ -303,7 +307,7 @@ test("Barrows: defeated brothers appear on the drain tick, on the atmosphere ove
   assert.equal(faceScripts().length, 1);
 });
 
-test("Barrows: tunnel entry starts a fresh countdown and protected hilts suppress drain and faces", () => {
+test("Barrows: tunnel entry starts a fresh countdown and protected hilts suppress drain and faces while the Medium tier is held", () => {
   const subject = player();
   const skills = subject.getSkillManager();
   skills.setMaxLevel(core.Skill.PRAYER, 99).setCurrentLevel(core.Skill.PRAYER, 99);
@@ -314,19 +318,27 @@ test("Barrows: tunnel entry starts a fresh countdown and protected hilts suppres
   assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 99);
   Barrows._test.processPlayer({ player: subject });
   assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 88);
+  // The Medium tier's reward: a worn hilt protects nobody without it, nor once its points fall short.
+  subject.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.GHOMMALS_HILT_2));
+  for (let i = 0; i < 30; i++) Barrows._test.processPlayer({ player: subject });
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 77, "hilt 2 without the Medium tier");
+  subject.caTiers = { Medium: { unlocked: true, claimed: true, currentThresholdMet: false } };
+  for (let i = 0; i < 30; i++) Barrows._test.processPlayer({ player: subject });
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 66, "hilt 2 with the Medium tier's points no longer met");
+  subject.caTiers = { Medium: { unlocked: true, claimed: true, currentThresholdMet: true } };
   for (const id of [core.ItemIdentifiers.GHOMMALS_HILT_2, core.ItemIdentifiers.GHOMMALS_HILT_6,
     core.ItemIdentifiers.GHOMMALS_AVERNIC_DEFENDER_5, core.ItemIdentifiers.GHOMMALS_AVERNIC_DEFENDER_6_L_]) {
     subject.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(id));
     const scripts = subject.sent.scripts.length;
     const messages = subject.sent.messages.length;
     for (let i = 0; i < 30; i++) Barrows._test.processPlayer({ player: subject });
-    assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 88, `protected by ${id}`);
+    assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 66, `protected by ${id}`);
     assert.equal(subject.sent.scripts.length, scripts);
     assert.equal(subject.sent.messages.length, messages);
   }
   subject.getEquipment().setItem(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.GHOMMALS_HILT_1));
   for (let i = 0; i < 30; i++) Barrows._test.processPlayer({ player: subject });
-  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 77, "hilt 1 does not protect");
+  assert.equal(skills.getCurrentLevel(core.Skill.PRAYER), 55, "hilt 1 does not protect");
 });
 
 test("Barrows: each slain brother selects his own captured face models", () => {
@@ -416,6 +428,10 @@ function chestAtRoll(complete, roll, partial = false) {
   assert.equal(run.looted, true);
   assert.equal(subject.chestEvents, 1);
   assert.equal(subject.collected.length, 1);
+  assert.equal(subject.trackedLoot.length, 1);
+  assert.equal(subject.trackedLoot[0].source, 61);
+  assert.equal(subject.trackedLoot[0].category, 3);
+  assert.deepEqual(subject.trackedLoot[0].items, subject.collected);
   assert.ok(subject.sent.rewards, "reward interface was populated");
   const [id, amount] = subject.collected[0];
   assert.equal(subject.getInventory().getAmount(id), amount);
@@ -424,6 +440,7 @@ function chestAtRoll(complete, roll, partial = false) {
   Barrows._test.searchChest(subject, 1);
   assert.equal(subject.getInventory().getAmount(id), amount, "re-looting does not add items");
   assert.deepEqual(subject.collected, [[id, amount]], "re-looting emits no rewards");
+  assert.equal(subject.trackedLoot.length, 1, "re-looting tracks no second entry");
   assert.equal(subject.chestEvents, 1);
   assert.equal(subject.sent.rewards, displayed, "re-looting does not replace the reward pane");
   return subject.getInventory();
@@ -974,41 +991,118 @@ test("Barrows: a brother takes the player from the crypt monster attacking them"
   }
 });
 
-// The Wiki (Barrows/Strategies): "Once the chest is looted, the tunnels will shake and start to collapse, causing
-// occasional damage to the player, and the arrangement of the doors and rooms will shift." Recorded difference:
-// 37 loots show neither (docs/barrows-tunnels.md).
-test("Barrows: looting shifts the doors and rooms, and the collapsing tunnels hurt until left (Wiki)", () => {
+// 226/01694 ticks 8804-8807, 227/00550 ticks 27406-27409: a brother's first attack is three ticks after he appears.
+test("Barrows: a risen brother's first attack waits three ticks", () => {
   const subject = player();
+  arrive(subject, CHEST_ROOM);
+  const queue = core.World.getAddNPCQueue();
+  const before = queue.length;
+  try {
+    Object.assign(subject.getAttribute("barrows"), { killed: [], kills: 0, chestOpen: false });
+    Barrows._test.searchChest(subject, 1);
+    const npc = queue.at(-1);
+    assert.equal(Barrows._test.session(subject).brother, npc);
+    npc.forceChat = () => npc;
+    npc.getCombat().attack = () => {};
+    assert.equal(npc.getCombat().getAttackDelay(), 0);
+    try { npc.onAdd(); } catch { /* the fixture world's combat wiring; the delay is set before it */ }
+    assert.equal(npc.getCombat().getAttackDelay(), 3);
+  } finally {
+    queue.length = before;
+  }
+});
+
+// Normal-world rev 243 capture 617bcca1 (World 622, 2026-12-14): chest looted at t1357 -> rockfall
+// at t1407 (+50), t1457 (+100), t1507 (+150): spotanim `rockfall` (60, height 92) + synth 1384,
+// followed 1 tick later by hitsplat damage (values 4, 3, 4). Door varbits still re-roll per Wiki.
+test("Barrows: looting shifts the doors and rooms, and the collapsing tunnels drop rockfalls every 50 ticks until left", () => {
+  const subject = player();
+  subject.setHitpoints(99);
   arrive(subject, CHEST_ROOM);
   const run = subject.getAttribute("barrows");
   Object.assign(run, { killed: [0, 1, 2, 3, 4, 5], kills: 6, points: 600, chestOpen: true });
   // The shift re-rolls the layout and sends it: every door varbit goes out again after the loot.
   subject.sent.varbits.clear();
+  subject.sent.calls.length = 0;
+  const graphics = [];
+  const origGfx = subject.performGraphic.bind(subject);
+  subject.performGraphic = (g) => {
+    if (g) graphics.push({ id: g.getId(), delay: g.getDelay(), height: g.getHeight() });
+    return origGfx(g);
+  };
+  const rockfallSounds = () => subject.sent.calls.filter(([key, id]) => key === "sendSoundEffect" && id === 1384);
+  const hasDamage = () => subject.getCombat().getHitQueue().hasPendingWork();
+
   Barrows._test.searchChest(subject, 1);
   for (let id = 469; id <= 484; id++) assert.ok(subject.sent.varbits.has(id), `door varbit ${id} re-sent`);
   assert.deepEqual([...run.openDoors].filter((id) => subject.sent.varbits.get(id) !== 0), [], "the new layout's open doors");
-  const cycle = core.World.getProcessCycle;
-  const damage = () => (subject.getCombat().getHitQueue().hasPendingWork() ? 1 : 0);
+
+  // Same-tick processPlayer on the loot tick + 49 subsequent ticks: no rockfall yet.
+  for (let i = 0; i < 50; i++) Barrows._test.processPlayer({ player: subject });
+  assert.equal(graphics.length, 0, "no rockfall graphic before +50 ticks");
+  assert.equal(rockfallSounds().length, 0, "no rockfall sound before +50 ticks");
+  assert.equal(hasDamage(), false, "no collapse damage before +50 ticks");
+
+  // Tick +50: rockfall graphic (60, height 92) + synth 1384 + pending hit queued for next tick.
+  Barrows._test.processPlayer({ player: subject });
+  assert.deepEqual(graphics, [{ id: 60, delay: 0, height: 92 }], "spotanim rockfall (60) at height 92 on +50t");
+  assert.equal(rockfallSounds().length, 1, "synth 1384 on +50t");
+  assert.equal(hasDamage(), true, "collapse damage queued on +50t");
+  subject.getCombat().getHitQueue().clear();
+
+  // Ticks +51..+99: quiet; tick +100: second rockfall (verify min 1 and max 5 damage bounds).
+  const rolled = [];
+  const origAddPending = subject.getCombat().getHitQueue().addPendingDamage.bind(subject.getCombat().getHitQueue());
+  subject.getCombat().getHitQueue().addPendingDamage = (hits) => {
+    for (const h of hits) rolled.push(h.getDamage());
+    return origAddPending(hits);
+  };
+  const origRandom = Math.random;
   try {
-    for (let i = 1; i < 10; i++) {
-      core.World.getProcessCycle = () => i;
-      Barrows._test.processPlayer({ player: subject });
-    }
-    assert.equal(damage(), 0, "between the collapse's ticks");
-    core.World.getProcessCycle = () => 10;
+    for (let i = 1; i < 50; i++) Barrows._test.processPlayer({ player: subject });
+    assert.equal(graphics.length, 1, "no second rockfall before +100t");
+    Math.random = () => 0;
     Barrows._test.processPlayer({ player: subject });
-    assert.equal(damage(), 1, "a collapse hit every 10 ticks");
-    const left = player();
-    arrive(left, CHEST_ROOM);
-    Object.assign(left.getAttribute("barrows"), { killed: [0], kills: 1, points: 100, chestOpen: true });
-    Barrows._test.searchChest(left, 1);
-    arrive(left, SURFACE);
-    core.World.getProcessCycle = () => 20;
-    Barrows._test.processPlayer({ player: left });
-    assert.equal(left.getCombat().getHitQueue().hasPendingWork(), false, "none once out of the tunnels");
+    assert.equal(graphics.length, 2, "second rockfall on +100t");
+    assert.equal(rockfallSounds().length, 2, "second synth 1384 on +100t");
+    assert.equal(hasDamage(), true, "second collapse damage queued on +100t");
+    assert.equal(rolled[0], 1, "collapse minimum roll is 1");
+    subject.getCombat().getHitQueue().clear();
+
+    for (let i = 1; i < 50; i++) Barrows._test.processPlayer({ player: subject });
+    Math.random = () => 0.999999;
+    Barrows._test.processPlayer({ player: subject });
+    assert.equal(graphics.length, 3, "third rockfall on +150t");
+    assert.equal(rockfallSounds().length, 3, "third synth 1384 on +150t");
+    assert.equal(rolled[1], 5, "collapse maximum roll covers recorded 5");
+    subject.getCombat().getHitQueue().clear();
   } finally {
-    core.World.getProcessCycle = cycle;
+    Math.random = origRandom;
+    subject.getCombat().getHitQueue().addPendingDamage = origAddPending;
   }
+
+  // Dying player does not trigger rockfalls.
+  subject.isDying = true;
+  for (let i = 0; i < 55; i++) Barrows._test.processPlayer({ player: subject });
+  assert.equal(graphics.length, 3, "no rockfalls while dying");
+  assert.equal(hasDamage(), false, "no collapse damage while dying");
+
+  // Leaving tunnels stops collapse; re-entering looted tunnels starts a fresh 50-tick countdown.
+  const left = player();
+  left.setHitpoints(99);
+  arrive(left, CHEST_ROOM);
+  Object.assign(left.getAttribute("barrows"), { killed: [0], kills: 1, points: 100, chestOpen: true });
+  Barrows._test.searchChest(left, 1);
+  for (let i = 0; i < 20; i++) Barrows._test.processPlayer({ player: left });
+  arrive(left, SURFACE);
+  for (let i = 0; i < 60; i++) Barrows._test.processPlayer({ player: left });
+  assert.equal(left.getCombat().getHitQueue().hasPendingWork(), false, "none once out of the tunnels");
+
+  arrive(left, CHEST_ROOM);
+  for (let i = 1; i < 50; i++) Barrows._test.processPlayer({ player: left });
+  assert.equal(left.getCombat().getHitQueue().hasPendingWork(), false, "re-entering starts a fresh 50-tick timer");
+  Barrows._test.processPlayer({ player: left });
+  assert.equal(left.getCombat().getHitQueue().hasPendingWork(), true, "fires 50 ticks after re-entering looted tunnels");
 });
 
 test("Barrows: the chest's elite clue is a scroll box once boxes are unlocked, and none when the player can hold no more", () => {

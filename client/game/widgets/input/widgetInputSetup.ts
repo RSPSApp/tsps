@@ -73,14 +73,21 @@ export function buildWidgetInputFrame(
     // MouseOver/MouseLeave handling
     // Wheel targets must reflect the current tree: opening/closing a modal or scrolling
     // changes what is under a stationary pointer, without a mousemove to invalidate hits.
-    // Ordinary hover frames can still reuse their cached hit test.
+    // Ordinary hover frames can still reuse their cached hit test, unless a script rebuilt widgets
+    // since: the new child under a still pointer must get its mouse-over too (#7460). Nor after a
+    // scroll: the wheel frame's own hit test runs before the list moves, so the frame after it
+    // would keep the row that scrolled away (#779).
     let hits: any[];
-    if (input.wheelDeltaY === 0 && (input.pinchZoomDelta ?? 0) === 0 && mx === state.lastHoverHitX && my === state.lastHoverHitY && state.cachedHoverHits) {
+    if (input.wheelDeltaY === 0 && (input.pinchZoomDelta ?? 0) === 0 && mx === state.lastHoverHitX && my === state.lastHoverHitY && state.cachedHoverHits &&
+        state.lastHoverHitRebuild === widgetManager.childRebuildCount && state.lastHoverHitScroll === widgetManager.scrollCount) {
         hits = state.cachedHoverHits;
     } else {
+        widgetManager.layoutPendingRebuilds();
         hits = collectFromAllRoots(mx, my);
         state.lastHoverHitX = mx;
         state.lastHoverHitY = my;
+        state.lastHoverHitRebuild = widgetManager.childRebuildCount;
+        state.lastHoverHitScroll = widgetManager.scrollCount;
         state.cachedHoverHits = hits;
     }
     return {

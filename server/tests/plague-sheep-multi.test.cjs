@@ -677,11 +677,17 @@ test('Sheep Herder: unprodded and penned private sheep remain stationary', t => 
   const penned = herder(t);
   penned.p.setAttribute(DISPOSAL, SHEEP.reduce((mask, [, , index]) => mask | (1 << (index * 3)), 0));
   privateSheep(penned, 3986);
-  for (const f of [loose, penned]) for (const npc of f.spawned) {
-    const home = npc.getSpawnPosition().clone();
-    tick(f, npc, 30);
-    assert.equal(npc.getLocation().equals(home), true);
-    assert.equal(npc.getMovementCoordinator().getRadius(), 0);
+  const forms = SHEEP.map(([, form]) => form);
+  for (const f of [loose, penned]) {
+    // Login also spawns other quests' NPCs for this player, and some of those do wander.
+    const sheep = f.spawned.filter(npc => forms.includes(npc.getId()));
+    assert.deepEqual(sheep.map(npc => npc.getId()).sort(), forms, 'one private sheep of each colour');
+    for (const npc of sheep) {
+      const home = npc.getSpawnPosition().clone();
+      tick(f, npc, 30);
+      assert.equal(npc.getLocation().equals(home), true);
+      assert.equal(npc.getMovementCoordinator().getRadius(), 0);
+    }
   }
 });
 

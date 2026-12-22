@@ -38,6 +38,13 @@ const DIVE_HOLDS_HITS_TICKS = 6;
 /** rsprox: a run of barrages or orbs takes a tick more before an attack or the dive. */
 const SPIT_RUN_EXTRA_TICKS = 1;
 const BLUE_RANGED_CHANCE = 0.3;
+/**
+ * Its hitpoint and stat regen interval, measured (Wiki, User:Orion/Regen: Zulrah 5/5). Set once on
+ * the one NPC that changes form, so every form keeps it. rsprox 241/911521 (normal world) agrees:
+ * across 835 ticks between hits that did no damage its 120-wide health bar (500 hitpoints) rose 27
+ * times, about 1 hitpoint per 7 ticks with its dives included; the 100-tick default would give 2.
+ */
+const STAT_RESTORE_TICKS = 5;
 /** Three minutes of game time; after this, green-form attacks may use either style (Wiki). */
 const LONG_FIGHT_TICKS = 300;
 /**
@@ -64,15 +71,20 @@ const PROJECTILE = {
 };
 
 /**
- * rsprox (19 tail phases): the swings' animations 7 ticks apart (8 in 2), each striking 5 ticks
- * after it (the second 5 or 6; sound 2720 on the tile), and the dive or next step 8 ticks after
- * the second (9 in 5). Four recorded hits threw the player east, away from Zulrah, 2 tiles after
- * anim 5806 and 1 after 5807; every one had the player east of it, facing it.
+ * Across all 11 complete tail phases (22 swings: t7632, t7740, t7869, t8517, t8776, t9883, t10133,
+ * t10638, t10717, t10875, t10931) in Kills 1, 2, 5, and 7 of normal-world rsprox 241/911521
+ * (c3e724855b63454b9477ec92b5ecc275): strike timing depends deterministically on the swing
+ * animation — anim 5807 strikes 5 ticks after aim (16/16) and anim 5806 strikes 6 ticks after aim
+ * (6/6). The second aim follows 2 ticks after the first strike (11/11: +7 after 5807, +8 after
+ * 5806), and the dive or next step follows 3 ticks after the second strike (11/11: +8 after 5807,
+ * +9 after 5806), giving 15-17 ticks total. Four recorded hits in 1161/1157 threw the player east,
+ * away from Zulrah, 2 tiles after anim 5806 and 1 after 5807; every one had the player east of it,
+ * facing it.
  */
 const TAIL = {
-  aimAt: [0, 7],
-  strikeAt: [5, 12],
-  endsAt: 15,
+  strikeTicks: { [ANIM.TAIL_LEFT]: 6, [ANIM.TAIL_RIGHT]: 5 },
+  betweenSwingsTicks: 2,
+  afterSecondStrikeTicks: 3,
   damage: [20, 30],
   stunSeconds: 3,
   knockback: { [ANIM.TAIL_LEFT]: 2, [ANIM.TAIL_RIGHT]: 1 },
@@ -80,6 +92,16 @@ const TAIL = {
   safe: [[2273, 3072], [2272, 3072], [2264, 3072], [2263, 3072]],
   /** Near-Reality: in rotations 1 and 2 the first swing never reaches this tile on the north-east tip. */
   firstSwingSafe: [2274, 3077],
+  /**
+   * rsprox 241/911521 (112 of 114 swings) and 234/820, 234/3276, 237/1157, 237/1161 (all 31
+   * swings): the strike sound 2720 plays beside Zulrah's centre, on the side the player stands,
+   * and is on the player's own tile only by chance (6 swings). 5 tiles out and 1 up (5806) or
+   * down (5807) on the east, the reverse on the west. A player in the north row (y 3077+) within
+   * 1 tile of that corner gets 4 out and 2 up, or 3 up where the ring would be up (west 5807:
+   * a single recorded swing, 234/3276 t8689; the east 5806 corner was never recorded).
+   */
+  soundRing: { out: 5, up: 1 },
+  soundCorner: { out: 4, up: 2, upRaised: 3, fromY: 3077 },
 };
 
 let StyleMethod = null;
@@ -233,6 +255,7 @@ class ZulrahFight {
       return;
     }
     const npc = this.zulrah;
+    npc.setStatRestoreTicks?.(STAT_RESTORE_TICKS);
     npc.setFlag?.("combat:no-retaliate");
     npc.setFlag?.("interaction:keep");
     npc.getMovementQueue().setBlockMovement(true);
@@ -332,7 +355,7 @@ class ZulrahFight {
 
   /** One Ranged or Magic attack, rolled (with the player's prayer) as it starts. */
   attack(style) {
-    const { Animation, CombatFactory, PendingHit, RegionManager } = Shared.core();
+    const { Animation, CombatFactory, PendingHit, Projectile, RegionManager } = Shared.core();
     const npc = this.zulrah;
     const player = this.player;
     this.facingTile = false;
@@ -341,7 +364,7 @@ class ZulrahFight {
     if (!RegionManager.canProjectileAttackTarget(npc, player)) return STEP_TICKS;
     const delay = this.fire(PROJECTILE[style], player);
     const ranged = style === "ranged";
-    Shared.sound(player, ranged ? Shared.SOUND.RANGED : Shared.SOUND.MAGIC);
+    Shared.areaSound(player, ranged ? Shared.SOUND.RANGED : Shared.SOUND.MAGIC, Projectile.centreOf(npc));
     Shared.sound(player, ranged ? Shared.SOUND.RANGED_IMPACT : Shared.SOUND.MAGIC_IMPACT, this.lastFlight);
     const hit = new PendingHit(npc, player, styleMethod(style), delay);
     CombatFactory.applyStyleDamage(hit, MAX_HIT);
@@ -366,11 +389,11 @@ class ZulrahFight {
   }
 
   spitClouds([x1, y1, x2, y2]) {
-    const { Animation } = Shared.core();
+    const { Animation, Projectile } = Shared.core();
     const tiles = [{ x: x1, y: y1 }, { x: x2, y: y2 }];
     this.faceTile(tiles[0]);
     this.zulrah.performAnimation(new Animation(ANIM.ATTACK));
-    Shared.sound(this.player, Shared.SOUND.CLOUD_SPIT);
+    Shared.areaSound(this.player, Shared.SOUND.CLOUD_SPIT, Projectile.centreOf(this.zulrah));
     tiles.forEach((tile, index) => {
       // rsprox: aimed at the south-west tile of the 3x3 cloud, where its loc goes.
       const ticks = this.fire(PROJECTILE.clouds[index], Shared.loc({ x: tile.x - 1, y: tile.y - 1 }));
@@ -382,11 +405,11 @@ class ZulrahFight {
   }
 
   spitSnakeling([x, y]) {
-    const { Animation } = Shared.core();
+    const { Animation, Projectile } = Shared.core();
     const tile = { x, y };
     this.faceTile(tile);
     this.zulrah.performAnimation(new Animation(ANIM.ATTACK));
-    Shared.sound(this.player, Shared.SOUND.SNAKELING_SPIT);
+    Shared.areaSound(this.player, Shared.SOUND.SNAKELING_SPIT, Projectile.centreOf(this.zulrah));
     const ticks = this.fire(PROJECTILE.snakeling, Shared.loc(tile));
     Shared.later(this, ticks, () => {
       if (this.stage === "fight" && this.zulrah?.getHitpoints() > 0) this.hazards.addSnakeling(tile);
@@ -396,19 +419,24 @@ class ZulrahFight {
 
   // ---------------------------------------------------------------- the tail
 
-  /** Two swings 7 ticks apart: aim at the player's tile, strike it 5 ticks later. */
+  /** Two swings: anim 5807 strikes at +5 and 5806 at +6, then +2 to second aim and +3 to dive. */
   tail() {
-    const [aim1, aim2] = TAIL.aimAt;
-    const [strike1, strike2] = TAIL.strikeAt;
-    const then = (action, wait) => () => {
-      action();
-      return wait;
+    const aim = () => {
+      this.tailAnim = null;
+      this.aimTail();
+      return TAIL.strikeTicks[this.tailAnim] ?? TAIL.strikeTicks[ANIM.TAIL_RIGHT];
     };
     return [
-      then(() => this.aimTail(), strike1 - aim1),
-      then(() => this.strikeTail(true), aim2 - strike1),
-      then(() => this.aimTail(), strike2 - aim2),
-      then(() => this.strikeTail(false), TAIL.endsAt - strike2),
+      aim,
+      () => {
+        this.strikeTail(true);
+        return TAIL.betweenSwingsTicks;
+      },
+      aim,
+      () => {
+        this.strikeTail(false);
+        return TAIL.afterSecondStrikeTicks;
+      },
     ];
   }
 
@@ -437,13 +465,26 @@ class ZulrahFight {
     this.tailAnim = anim ?? ANIM.TAIL_RIGHT;
   }
 
+  /** Where the strike's sound plays: not the aimed tile (see TAIL.soundRing). */
+  tailSoundTile(aimed) {
+    const centre = centreOf(this.zulrah);
+    const east = aimed.getX() > centre.x;
+    const side = east ? 1 : -1;
+    const { soundRing: ring, soundCorner: corner } = TAIL;
+    const up = (this.tailAnim === ANIM.TAIL_LEFT ? 1 : -1) * side;
+    if (aimed.getY() >= corner.fromY && Math.abs(aimed.getX() - (centre.x + side * corner.out)) <= 1) {
+      return { x: centre.x + side * corner.out, y: centre.y + (up > 0 ? corner.upRaised : corner.up) };
+    }
+    return { x: centre.x + side * ring.out, y: centre.y + up * ring.up };
+  }
+
   strikeTail(first = false) {
     const { RegionManager } = Shared.core();
     const player = this.player;
     const here = player.getLocation();
     const target = this.tailTarget;
     if (!target || player.getHitpoints() <= 0) return;
-    Shared.sound(player, Shared.SOUND.TAIL_STRIKE);
+    Shared.areaSound(player, Shared.SOUND.TAIL_STRIKE, this.tailSoundTile(target));
     if (Math.abs(here.getX() - target.getX()) > 1 || Math.abs(here.getY() - target.getY()) > 1) return;
     if (TAIL.safe.some(([x, y]) => here.getX() === x && here.getY() === y)) return;
     const [sx, sy] = TAIL.firstSwingSafe;
@@ -496,6 +537,7 @@ class ZulrahFight {
     this.surfaced = false;
     npc.performAnimation(new Animation(ANIM.DIVE));
     npc.setMobileInteraction?.(null);
+    this.pauseRegen(npc);
     // It cannot be attacked under the swamp: whoever is attacking it stops, and what is already
     // on its way lands together once it is back up (rsprox; the Wiki: "shortly after it resurfaces").
     if (this.player.getCombat().getTarget() === npc) this.player.getCombat().reset();
@@ -510,17 +552,29 @@ class ZulrahFight {
   resurface(phase) {
     const { Animation } = Shared.core();
     const npc = this.zulrah;
+    const from = npc.getLocation().clone();
     const to = Shared.loc(Shared.POSITION[phase.at].spawn);
     if (npc.telejump) npc.telejump(to);
     else npc.moveTo(to);
     npc.setNpcTransformationId(FORM_ID[phase.form] === Shared.NPC.GREEN ? -1 : FORM_ID[phase.form]);
+    this.resumeRegen(npc);
     npc.performAnimation(new Animation(ANIM.RISE));
-    Shared.sound(this.player, Shared.SOUND.RISE);
+    Shared.areaSound(this.player, Shared.SOUND.RISE, from);
     this.surfaced = true;
     this.facingTile = false;
     this.facePlayer();
     this.interactAt = this.ticks + INTERACT_AFTER_RISE;
     return RISE_TO_ACT_TICKS;
+  }
+
+  /** Stops its hitpoint and stat regen where it is for the dive (Wiki, User:Orion/Regen). */
+  pauseRegen(npc) {
+    npc.pauseRegeneration?.();
+  }
+
+  /** Starts its regen again from where the dive stopped it. */
+  resumeRegen(npc) {
+    npc.resumeRegeneration?.();
   }
 
   form() {

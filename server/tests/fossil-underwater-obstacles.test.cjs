@@ -33,6 +33,7 @@ before(() => {
     onPlayerProcess() {},
     onCanTeleport() {},
     registerRunEnergyRestoreModifier() {},
+    onServerShutdown() {},
     registerArea() {},
     onPlayerLogout() {},
     onPlayerLogin() {},

@@ -139,6 +139,8 @@ function npc(id, location) {
 }
 
 const kill = (player, target) => handlers.death.forEach((fn) => fn({ killer: player, npc: target }));
+/** A task's end is told a tick after its count reaches 0 (Tasks.Slayer.js, recorded). */
+const nextTick = () => core.TaskManager.process();
 const master = (id) => Data.get().masters.get(id);
 const taskId = (name) => [...Data.get().taskById.values()].find((task) => task.displayName === name).id;
 
@@ -509,6 +511,46 @@ test("content can exclude an exact NPC from both on-task queries and task kill c
   assert.ok(queries >= 2, "query and authoritative death handling both consult content");
 });
 
+test("an encounter can count a monster its task does not list as on task, for the bonuses that ask slayer:on-task", t => {
+  const player = createPlayer();
+  giveTask(player, 3, "TzKal-Zuk", 1);
+  const at = { getX: () => 2270, getY: () => 5340, getZ: () => 0 }; // the arena
+  const creature = npc(7698, at); // Jal-Xil, a wave monster of the Inferno: no part of the TzKal-Zuk task
+  const asked = [];
+  const prior = handlers.events.get("slayer:on-task-match");
+  // The Inferno answers for the creatures of its own run (Run.Inferno.onTaskMatch), so the stand-in
+  // here is that answer: it reads the run memo the real handler checks, and nothing else.
+  const runOf = { player };
+  handlers.events.set("slayer:on-task-match", [(request) => {
+    asked.push(request);
+    if (request.npc?.__infernoRun === runOf) request.onTask = true;
+  }]);
+  t.after(() => (prior ? handlers.events.set("slayer:on-task-match", prior) : handlers.events.delete("slayer:on-task-match")));
+  const onTask = (query = {}) => {
+    const request = { player, npc: creature, onTask: false, ...query };
+    for (const fn of handlers.events.get("slayer:on-task")) fn(request);
+    return request.onTask;
+  };
+  assert.equal(onTask(), false, "outside the encounter's own fight it is not on task");
+  assert.equal(asked.length, 1, "the query reached the encounter, not only the task's own list");
+  creature.__infernoRun = runOf;
+  assert.equal(onTask(), true, "the encounter's answer is the on-task bonus");
+  const request = asked.at(-1);
+  assert.equal(request.task.taskId, 105, "asked with the assignment the content checks");
+  assert.equal(request.task.taskId, taskId("TzKal-Zuk"));
+  assert.equal(request.name, "Jal-Xil");
+  assert.equal(request.location, at, "and where the monster is");
+  assert.equal(request.player, player);
+  const targetById = { npcId: creature.getId(), location: at };
+  assert.equal(onTask(targetById), true, "a query by NPC id can also receive the encounter bonus");
+  const askedBefore = asked.length;
+  assert.equal(onTask({ assignedOnly: true }), false, "a live wave monster does not match the assignment");
+  assert.equal(onTask({ ...targetById, assignedOnly: true }), false, "the id query also excludes the bonus-only match");
+  assert.equal(onTask({ npc: npc(core.NpcIdentifiers.TZKAL_ZUK, at), assignedOnly: true }), true, "Zuk matches the assignment");
+  assert.equal(asked.length, askedBefore, "assignment-only queries don't run the encounter hook");
+  delete creature.__infernoRun;
+});
+
 test("a target eligibility veto removes black-mask and imbued helmet accuracy and damage bonuses", t => {
   const player = createPlayer();
   giveTask(player, 3, "Bloodveld", 3);
@@ -552,9 +594,16 @@ test("no points for the first four tasks, then the master's points and the strea
   const finish = (masterId) => {
     giveTask(player, masterId, "Bloodveld", 1);
     kill(player, npcNamed("Bloodveld"));
+    nextTick();
     return player.messages.at(-1);
   };
-  assert.match(finish(3), /You've completed <\/col>1 task<col=ef1020> and will need <\/col>4 more/);
+  giveTask(player, 3, "Bloodveld", 1);
+  kill(player, npcNamed("Bloodveld"));
+  assert.equal(varbit(player, "slayer_tasks_completed"), 1, "the streak at once");
+  assert.equal(player.messages.length, 0, "the lines a tick later (recorded: the Abyssal Sire, TzTok-Jad)");
+  nextTick();
+  assert.equal(player.messages.length, 2);
+  assert.match(player.messages.at(-1), /You've completed <\/col>1 task<col=ef1020> and will need <\/col>4 more/);
   finish(3); finish(3); finish(3);
   assert.equal(varbit(player, "slayer_points"), 0);
   assert.match(finish(3), /received <\/col>8 points<col=ef1020>, giving you a total of <\/col>8/);
@@ -568,6 +617,7 @@ test("Turael's tasks give no points and say so", () => {
   const player = createPlayer();
   giveTask(player, 1, "Goblins", 1);
   kill(player, npcNamed("Goblin"));
+  nextTick();
   assert.match(player.messages.at(-1), /eligible to earn reward points if you complete tasks from a more advanced Slayer Master/);
 });
 
@@ -591,7 +641,11 @@ for (const { standard, wilderness, masterId, expectedPoints, expectedStreak } of
     assert.equal(task.masterId, masterId);
     assert.ok(task.count > 0);
     assert.equal(varbit(player, "slayer_points"), 0);
+    emitted.length = 0;
     Tasks.complete(player, task);
+    nextTick();
+    assert.deepEqual(emitted.filter(([name]) => name === "slayer:points-earned").map(([, payload]) => [payload.player, payload.points]),
+      expectedPoints > 0 ? [[player, expectedPoints]] : [], "the points event only when points were granted (a league's Earn some Slayer points)");
     assert.equal(Tasks.current(player), null, "completion clears the held task");
     const own = masterId === 7 ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed";
     const other = masterId === 7 ? "slayer_tasks_completed" : "slayer_wilderness_tasks_completed";
@@ -614,7 +668,7 @@ test("Turael replaces another master's task and resets the streak", () => {
   assert.equal(varbit(player, "slayer_master"), 1);
 });
 
-test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki, Slayer reward point)", () => {
+test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki, Slayer reward point; line from a rev 243 capture, #8216)", () => {
   const player = createPlayer();
   setVarbit(player, "slayer_tasks_completed", 12);
   setVarbit(player, "slayer_wilderness_tasks_completed", 7);
@@ -622,7 +676,7 @@ test("Turael replacing a Krystilia task resets only the Wilderness streak (Wiki,
   const offer = "If you do get a new one, you will reset your standard task streak of [task streak amount]. Is that okay? It won't affect your Wilderness task streak of [task streak amount].";
   const line = { player, definition: { getName: () => "Turael" }, text: offer };
   Masters.fillLine(line);
-  assert.equal(line.text, "If you do get a new one, you will reset your Wilderness task streak of 7. Is that okay? It won't affect your standard task streak of 12.");
+  assert.equal(line.text, "If I replace your assignment, you will reset your current Wilderness task streak of 7. Is that okay? It won't affect your standard task streak of 12.");
   assert.match(Masters.replaceTask(player, master(1)), /^Your new task is to kill/);
   assert.equal(varbit(player, "slayer_wilderness_tasks_completed"), 0);
   assert.equal(varbit(player, "slayer_tasks_completed"), 12);
@@ -1295,6 +1349,24 @@ test("a bag of salt or ice cooler is consumed when used too early, and salt work
   }
 });
 
+test("a rock hammer cracks a gargoyle at 8 hitpoints or lower, not 9 (Wiki: Gargoyle; 9 is the Gargoyle Smasher perk's)", () => {
+  const player = createPlayer();
+  player.inventory.push([4162, 1]);
+  player.performAnimation = () => {};
+  const gargoyle = npcNamed("Gargoyle");
+  let hitpoints = 9;
+  Object.assign(gargoyle, {
+    getAttribute: () => undefined, setAttribute() {},
+    getHitpoints: () => hitpoints, setHitpoints: (value) => { hitpoints = value; },
+    getCombat: () => ({ getKiller: () => player }),
+  });
+  Finishers.itemOnNpc({ player, target: gargoyle, itemId: 4162, handled: false });
+  assert.equal(player.messages.at(-1), "The gargoyle isn't weak enough to be affected by the rock hammer.");
+  hitpoints = 8;
+  Finishers.itemOnNpc({ player, target: gargoyle, itemId: 4162, handled: false });
+  assert.equal(player.messages.at(-1), "The gargoyle cracks apart.");
+});
+
 test("the rock hammer also finishes the Grotesque Guardians, each with its own line ('Dusk cracks apart.')", () => {
   const player = createPlayer();
   player.inventory.push([4162, 1]);
@@ -1328,6 +1400,22 @@ test("superiors: Bigger and Badder spawns one 1 time in 200, worth ten times its
   const superior = npcNamed("Insatiable Bloodveld");
   Superiors.npcKilled({ killer: player, npc: superior });
   assert.equal(player.xp.at(-1)[1], superior.getDefinition().getHitpoints() * 10);
+});
+
+// Wiki (Superior slayer monster, oldid 15413774): the Cockathrice and Nechryarch rows each span two monsters, and the
+// Moonlight Cockatrice and Greater Nechryael pages say they share the normal monster's superior.
+test("superiors: a Moonlight Cockatrice brings a Cockathrice and a Greater Nechryael a Nechryarch", () => {
+  const player = createPlayer();
+  Rewards.setUnlockBit(player, 35, true);
+  for (const [monster, superior, normal] of [
+    ["Moonlight Cockatrice", "Cockathrice", "Cockatrice"],
+    ["Greater Nechryael", "Nechryarch", "Nechryael"],
+  ]) {
+    assert.ok(Superiors.taskKill({ player, npc: npcNamed(monster) }, () => 0), monster);
+    assert.equal(CacheDefinitions.getNpc(spawned.at(-1).id).name, superior, monster);
+    // The superior's normal monster stays the one listed first (unique chance, ::superior).
+    assert.equal(CacheDefinitions.getNpc(Superiors.normalIdOf(npcNamed(superior))).name, normal, superior);
+  }
 });
 
 // Wiki (Superior slayer monster): a guaranteed Larran's key only "on-task in the Wilderness Slayer Cave".
@@ -1624,6 +1712,7 @@ test("completing a Mortimer task: his own streak and the points modifier (captur
   setVarbit(player, "slayer_modifier_id", Data.MODIFIER.POINTS);
   setVarbit(player, "slayer_modifier_value", 5);
   kill(player, npcNamed("Cave crawler"));
+  nextTick();
   assert.equal(varp(player, "slayer_mortimer_tasks_completed"), 2);
   assert.equal(varbit(player, "slayer_points"), 195);
   assert.equal(varbit(player, "slayer_tasks_completed"), 0, "not the standard streak");
@@ -1636,6 +1725,7 @@ test("completing a Mortimer task: his own streak and the points modifier (captur
   setVarbit(plain, "slayer_modifier_id", Data.MODIFIER.CLUES);
   setVarbit(plain, "slayer_modifier_value", 50);
   kill(plain, npcNamed("Cave crawler"));
+  nextTick();
   assert.equal(varbit(plain, "slayer_points"), 10);
   assert.equal(plain.messages.at(-1), "<col=ef1020>You've completed </col>1 Mortimer tasks<col=ef1020>; return to a Slayer master.</col>");
 });
@@ -2046,6 +2136,7 @@ test("a doubled kill on the last kill but one completes the task", t => {
   kill(player, npcNamed("Bloodveld"));
   assert.equal(varp(player, "slayer_count"), 0);
   assert.equal(varp(player, "slayer_target"), 0, "task cleared");
+  nextTick();
   assert.ok(player.messages.some(message => /completed your task/i.test(message)));
 });
 
@@ -2436,4 +2527,84 @@ test("the Dark Warriors' Fortress first floor is Wilderness, so Krystilia's task
     "the fortress's first floor is in the Wilderness");
   assert.equal(Tasks.countsFor(task, upper, null), true,
     "a fortress first-floor dark warrior counts for Krystilia's task");
+});
+
+// --- Hot Stuff (#7974): the TzHaar task's offer, its count, the swap, and the XP of the bosses' runs.
+
+/** Duradel's master id (slayer-masters.json "5"), one of the three with a TzHaar row. */
+const HOT_STUFF_MASTER = 5;
+
+function withHotStuff(player) {
+  const unlock = [...Data.get().unlocks.values()].find((entry) => entry.name === "Hot Stuff");
+  setVarp(player, "slayer_rewards_unlocks", 1 << unlock.bit);
+}
+
+/** Answers "combat-achievements:count" for `player`'s TzKal-Zuk kills, as the Inferno feeds it. */
+function withZukKills(t, player, total) {
+  const answer = (request) => { if (request.player === player && request.monster === "TzKal-Zuk") request.total = total; };
+  handlers.events.set("combat-achievements:count", [...(handlers.events.get("combat-achievements:count") ?? []), answer]);
+  t.after(() => handlers.events.set("combat-achievements:count", handlers.events.get("combat-achievements:count").filter((fn) => fn !== answer)));
+}
+
+test("Hot Stuff offers TzTok-Jad for a TzHaar task, TzKal-Zuk too after a kill of him; none without it, for another task or a partner's", (t) => {
+  const player = createPlayer();
+  giveTask(player, HOT_STUFF_MASTER, "Tzhaar", 150);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "no offer without Hot Stuff");
+  withHotStuff(player);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [Tasks.TZTOK_JAD_TASK_ID]);
+  withZukKills(t, player, 1);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [Tasks.TZKAL_ZUK_TASK_ID, Tasks.TZTOK_JAD_TASK_ID], "TzKal-Zuk first, as live lists them");
+  player.setAttribute(Tasks.PARTNER_TASK_ATTRIBUTE, "partner|key");
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "a partner's task: the offer is for a task undertaken alone");
+  player.setAttribute(Tasks.PARTNER_TASK_ATTRIBUTE, null);
+  giveTask(player, HOT_STUFF_MASTER, "Bloodveld", 150);
+  assert.deepEqual(Tasks.tzhaarOffer(player), [], "another task");
+  assert.deepEqual([taskId("Tzhaar"), taskId("TzTok-Jad"), taskId("TzKal-Zuk")], [Tasks.TZHAAR_TASK_ID, Tasks.TZTOK_JAD_TASK_ID, Tasks.TZKAL_ZUK_TASK_ID]);
+});
+
+test("a TzTok-Jad or TzKal-Zuk task is 1 kill, 2 with the Master rewards and 3 with the Grandmaster ones, while their points are held", () => {
+  const player = createPlayer();
+  for (const [claimed, met, max] of [[0, true, 1], [4, true, 1], [5, true, 2], [6, true, 3], [6, false, 1]]) {
+    const undo = withCombatAchievementTiers(player, claimed, met);
+    try {
+      assert.equal(Tasks.tzhaarBossMax(player), max, `${claimed} tiers, points ${met ? "held" : "not held"}`);
+    } finally { undo(); }
+  }
+});
+
+test("taking the offer swaps the task from the same master; a count out of range, or a boss not offered, keeps TzHaar", (t) => {
+  const player = createPlayer();
+  withHotStuff(player);
+  giveTask(player, HOT_STUFF_MASTER, "Tzhaar", 150);
+  setVarbit(player, "slayer_tasks_completed", 11);
+  const undo = withCombatAchievementTiers(player, 5);
+  t.after(undo);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 3), null, "3 is past the Master rewards' 2");
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 0), null);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZKAL_ZUK_TASK_ID, 1), null, "no TzKal-Zuk without a kill of him");
+  assert.equal(varp(player, "slayer_target"), Tasks.TZHAAR_TASK_ID);
+  assert.equal(varp(player, "slayer_count"), 150);
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 2), "Your new task is to kill 2 TzTok-Jad.");
+  assert.deepEqual([varp(player, "slayer_target"), varp(player, "slayer_count"), varp(player, "slayer_count_original")], [Tasks.TZTOK_JAD_TASK_ID, 2, 2]);
+  assert.equal(varbit(player, "slayer_master"), HOT_STUFF_MASTER, "the same master's, for the points");
+  assert.equal(varbit(player, "slayer_tasks_completed"), 11, "and the streak");
+  assert.equal(Tasks.takeTzhaarOffer(player, Tasks.TZTOK_JAD_TASK_ID, 1), null, "the offer went with the TzHaar task");
+});
+
+test("on a TzTok-Jad task a monster its encounter counts gives its hitpoints in Slayer XP and takes no kill off (Wiki: Slayer task/TzHaar)", (t) => {
+  const player = createPlayer();
+  giveTask(player, HOT_STUFF_MASTER, "TzTok-Jad", 1);
+  const inRun = npcNamed("Tz-Kih");
+  const prior = handlers.events.get("slayer:on-task-match");
+  // The Fight Caves answer for the monsters of the player's own run (TzhaarFightCaves.onTaskMatch).
+  handlers.events.set("slayer:on-task-match", [(request) => { if (request.npc === inRun) request.onTask = true; }]);
+  t.after(() => (prior ? handlers.events.set("slayer:on-task-match", prior) : handlers.events.delete("slayer:on-task-match")));
+  kill(player, inRun);
+  const hitpoints = inRun.getDefinition().getHitpoints();
+  assert.ok(hitpoints > 0);
+  assert.deepEqual(player.xp, [[Skill.SLAYER, hitpoints]]);
+  assert.equal(varp(player, "slayer_count"), 1, "no kill taken off the task");
+  assert.equal(player.getAttribute(Tasks.TASK_XP_ATTRIBUTE), hitpoints, "counted in the task's XP");
+  kill(player, npcNamed("Tz-Kih"));
+  assert.equal(player.xp.length, 1, "one outside the run gives nothing");
 });

@@ -20,6 +20,8 @@ const COCKTAILS = [
   { selector: 2, level: 18, mixed: 9566, product: "wizard_blizzard", mix: [["vodka", 2], ["gin", 1], ["lime", 1], ["lemon", 1], ["orange", 1]], finish: [["pineapple_chunks", 1], ["lime_slices", 1]], finishXp: 80 },
   { selector: 3, level: 20, mixed: 9567, product: "sgg", mix: [["vodka", 1], ["lime", 3]], finish: [["lime_slices", 1], ["equa_leaves", 1]], finishXp: 90 },
   { selector: 4, level: 32, mixed: MIXED_DRAGON_SHAKER, poured: MIXED_DRAGON_POURED, product: "drunk_dragon", mix: [["vodka", 1], ["gin", 1], ["dwellberries", 1]] },
+  // Wiki (Blurberry special): 37 Cooking, 180 XP. The menu's mix pays 30, the same as the other pours, and the glass pays the rest.
+  { selector: 6, level: 37, mixed: 9570, product: 2064, mix: [["vodka", 1], ["brandy", 1], ["gin", 1], ["lemon", 2], ["orange", 1]], finish: [["lemon_chunks", 1], ["orange_chunks", 1], ["equa_leaves", 1], ["lime_slices", 1]], finishXp: 150 },
 ];
 const BATTA = [
   { selector: 7, level: 25, result: 9478, ingredients: [["equa_leaves", 4], ["lime_chunks", 1], ["orange_chunks", 1], ["pineapple_chunks", 1]] },
@@ -33,7 +35,7 @@ const CRUNCHY = [
   { selector: 18, level: 14, result: 9583, ingredients: [["king_worm", 2], ["equa_leaves", 1]], spice: true },
   { selector: 19, level: 16, result: 9577, ingredients: [["chocolate_bar", 2]], spice: true },
 ];
-const MENUS = [COCKTAILS.concat([null, null]), BATTA, CRUNCHY];
+const MENUS = [[...COCKTAILS.filter((recipe) => recipe.selector < 5), null, COCKTAILS.find((recipe) => recipe.selector === 6)], BATTA, CRUNCHY];
 // The per-product Creation tables list Cooking 1 for these final garnish
 // operations; the higher recipe levels apply to the earlier preparation.
 const FINISH = [
@@ -120,7 +122,7 @@ function valid(player, session) {
 
 function openMenu(event, type) {
   const { player, item, slot, itemId } = event;
-  if (!alive(player) || player.isPlayerBot() || !plain(item) || player.getInventory().getItems()[slot] !== item) return;
+  if (!alive(player) || !plain(item) || player.getInventory().getItems()[slot] !== item) return;
   const ids = ui(), session = { type, item, slot, source: itemId, selected: null };
   sessions.delete(player);
   const sender = player.getPacketSender();
@@ -224,11 +226,15 @@ const FRUIT = {
   pineapple: [["Slice it into 4 rings", "pineapple_ring", 4, true, "You cut the pineapple into rings."],
     ["Dice it", "pineapple_chunks", 1, false, "You cut the pineapple into chunks."]],
   lemon: [["Dice", "lemon_chunks", 1], ["Slice", "lemon_slices", 1]],
-  orange: [["Dice", "orange_chunks", 1], ["Slice", "orange_slices", 1]],
+  // Rec RFD-GoblinGenerals tick 1129 and 105417 tick 375: Slice it first; the slice line is spam. No capture dices one.
+  orange: [["Slice it", "orange_slices", 1, false, "You cut the orange into slices."], ["Dice it", "orange_chunks", 1, false]],
   lime: [["Dice", "lime_chunks", 1], ["Slice", "lime_slices", 1]],
 };
 // Rec 227/01858 (Leagues), tick 14993; active skillmulti supports these labels and mode.
-const FRUIT_MENUS = { pineapple: { title: "How would you like to cut the pineapple?", mode: 12 } };
+const FRUIT_MENUS = {
+  pineapple: { title: "How would you like to cut the pineapple?", mode: 12 },
+  orange: { title: "How would you like to cut the orange?", mode: 12 },
+};
 
 function eligibleFruit(item, fruitId) {
   return item?.getId() === fruitId && item.getAmount() === 1 && plain(item);

@@ -19,8 +19,8 @@
  * - 9 talent_bow_echo_pass_accuracy: with a bow, echoes never miss (onCombatHitRoll forceAccurate).
  * - 10 talent_thrown_maxhit_echoes: with a thrown weapon, echoes have the pact's % chance (20) to
  *   max hit (onCombatHitRoll forceMaxHit).
- * - 11 talent_ranged_regen_echo_chance: when ammo is Regenerated (`league:pact-regenerated`
- *   { player, kind: "ammo", target?, special? }), the pact's % chance to fire an echo at the
+ * - 11 talent_ranged_regen_echo_chance: when ammo or a ranged weapon's charge is Regenerated
+ *   (`league:pact-regenerated` { player, kind: "ammo" | "charge", weaponId?, target?, special? }), the pact's % chance to fire an echo at the
  *   payload's target, else the player's combat target: one roll per event, however many copies
  *   (extra above 100%) it gave back.
  * - `league:pact-ranged-echo` { player, target, source, chance? }: one echo; source "melee"
@@ -432,8 +432,9 @@ function iceMaxHit(request) {
 }
 
 /** A landed ranged ice hit heals as a water spell's does, with both pacts. */
-function iceHitLanded({ attacker, hit }) {
-  if (!iceAsWater(attacker) || !effect(attacker, "talent_water_spell_bouce_heal") || !hit?.isAccurate?.()) return;
+function iceHitLanded({ attacker, target, hit }) {
+  // PvP: the water heal is an effect, off against players (Wiki; as Magic.LeaguePacts.js's own).
+  if (target?.isPlayer?.() || !iceAsWater(attacker) || !effect(attacker, "talent_water_spell_bouce_heal") || !hit?.isAccurate?.()) return;
   const amount = Math.floor(hit.getTotalDamage() * WATER_HEAL_FRACTION);
   if (amount > 0) api.emitCustomEvent("league:pact-heal", { player: attacker, amount });
 }
@@ -479,11 +480,17 @@ function sendStacks(player) {
   sender.sendVarbit(core.CacheDefinitions.getVarbitId("talent_bow_max_hit_stacks"), stacks.max);
 }
 
-/** talent_ranged_regen_echo_chance: Regenerated ammo may fire an echo (never from a special). */
-function regenerated({ player, kind, target, special }) {
-  if (kind !== "ammo" || special || player?.isSpecialActivated?.()) return;
+/** Regenerated ranged resources may fire an echo, never melee/magic charges or a special. */
+function regenerated({ player, kind, weaponId, target, special }) {
+  if (special || player?.isSpecialActivated?.()) return;
   const chance = effect(player, "talent_ranged_regen_echo_chance") / 100;
-  if (chance > 0) rollEcho(player, target ?? player.getCombat().getTarget(), chance);
+  if (!(chance > 0)) return;
+  if (kind === "charge") {
+    const weapon = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
+    // A charge belongs to the weapon that spent it, not another item or a later weapon swap.
+    if (weapon?.getId() !== weaponId || !core.RangedWeapon.getFor(player)) return;
+  } else if (kind !== "ammo") return;
+  rollEcho(player, target ?? player.getCombat().getTarget(), chance);
 }
 
 /** Another unit's echo (talent_2h_melee_echos sends source "melee"). */

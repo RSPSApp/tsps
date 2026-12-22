@@ -1,3 +1,5 @@
+import { WeatherMapRefresh } from "./loader/WeatherMapRefresh";
+import { recordNpcSnowContact, type NpcGroundContact, type SnowActorSubmissions } from "./npc/NpcGroundContact";
 import { sceneTileHeight } from "../game/scene/SceneGeometry";
 import { LocAnimated } from "./loc/LocAnimated";
 import type { MultiLocReloadGroup } from "./loc/MultiLocVarps";
@@ -168,7 +170,6 @@ import { InteractType } from "./InteractType";
 import { profiler } from "./PerformanceProfiler";
 import { PlayerChatheadFactory } from "./PlayerChatheadFactory";
 import { resolveFogRange } from "./RenderDistancePolicy";
-import { SceneFrameHold } from "./SceneFrameHold";
 import { Frustum } from "../game/Frustum";
 import { WebGLMapSquare } from "./WebGLMapSquare";
 import { RoofCutaway, type RoofPlaneMask } from "./RoofCutaway";
@@ -201,6 +202,7 @@ import {
 import { KNOWN_WATER_TEXTURE_IDS } from "./water/WaterTextureIds";
 
 import * as render from "./render";
+import { getCameraViewportRect } from "./render/viewportRect";
 import { getPerformancePolicy, type PerformancePolicy } from "../game/performance/PerformancePolicy";
 import { RENDER_CONSTANTS, TextureFilterMode, HD_AUTO_FOG_DEPTH_FACTOR } from "./render/constants";
 import type {
@@ -424,8 +426,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     textureColorTarget?: Texture;
     textureDepthTarget?: Renderbuffer;
     textureFramebuffer?: Framebuffer;
-    /** Presents the last scene while the player's square builds (SceneFrameHold). */
-    sceneFrameHold = new SceneFrameHold();
+    readonly weatherMapRefresh = new WeatherMapRefresh();
     /** The frame texture holding the last scene drawn over a ready square, and its size. */
     heldSceneFramebuffer?: Framebuffer;
     heldSceneWidth = 0;
@@ -522,6 +523,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     shaderFxHeight = 0;
     frameFogEnd = -1;
     frameFogHeight = 0;
+    frameFogBaseHeight = 0;
     // UI overlays
     public overlayManager?: OverlayManager;
     public gfxManager?: GfxManager;
@@ -615,6 +617,7 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     // Values: [hue (-1=no override, 0-63), sat (-1=no override, 0-7),
     //          lum (-1=no override, 0-127), amount (0-255, 0=disabled)]
     sceneHslOverride: vec4 = vec4.fromValues(-1, -1, -1, 0);
+    readonly weatherWind = new Float32Array(4);
 
     colorBanding: number = 255;
 
@@ -660,6 +663,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public cachedObjIds: Set<string> = new Set();
     public cachedNpcIds: Set<number> = new Set();
     public cachedPlayerIds: Set<number> = new Set(); // For player deduplication
+    public cachedWorldEntityIds: Set<number> = new Set();
+    public cachedStackedTileOwners: Map<number, number> = new Map();
+    public cachedClanMemberNames: Set<string> = new Set();
     // OSRS X-ray menu: track sub-tile positions where entities were found
     // Key format: (x << 16) | y where x,y are sub-tile coordinates
     public cachedXRayPositions: Set<number> = new Set();
@@ -708,6 +714,25 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     // ECS is authoritative for actors (NPCs and Players migrated)
     actorRenderCount: number = 0;
     actorRenderData: Uint16Array = new Uint16Array(16 * 8);
+    private readonly submittedSnowActors: SnowActorSubmissions = { players: new Set(), npcs: new Map() };
+    frameSnowActors: typeof this.submittedSnowActors | null = null;
+
+    collectSnowActors(enabled: boolean): void {
+        this.frameSnowActors = enabled ? this.submittedSnowActors : null;
+        if (!this.frameSnowActors) return;
+        this.frameSnowActors.players.clear();
+        this.frameSnowActors.npcs.clear();
+    }
+
+    submitSnowNpc(id: number, actorDataIndex: number, contact: NpcGroundContact | undefined): void {
+        const submitted = this.frameSnowActors?.npcs;
+        const offset = actorDataIndex * 8;
+        // Cosmetic models have no ECS actor index, and a full fade has no visible model.
+        const packed = this.actorRenderData[offset + 6];
+        if (!submitted || id < 0 || submitted.has(id) || packed === undefined || (packed & 0xff) === 255) return;
+        const elevation = (this.actorRenderData[offset + 7] << 16) >> 16;
+        recordNpcSnowContact(submitted, id, contact, this.getNpcModelYOffset() + elevation);
+    }
     public readonly unbatchedNpcRenderEntries: Array<{
         map: WebGLMapSquare;
         ecsId: number;
@@ -837,7 +862,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
     public mobileLoginViewportBaselineWidth: number = 0;
     public mobileLoginViewportBaselineHeight: number = 0;
     public allowMobileLoginInputBlur: boolean = false;
-    public preserveMobileLoginInputModeOnBlur: boolean = false;
     public readonly LOGIN_FIELD_BASE_Y = 201 + 15 + 15 + 10;
 
     // Player interaction state moved to PlayerInteractionSystem
@@ -856,6 +880,9 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
             this.getWorldEntityTransformForMap(map);
         this.sceneRaycaster.deckToWorldProvider = (entityIndex, fineX, fineY) =>
             this.projectDeckToWorld(entityIndex, fineX, fineY);
+        this.sceneRaycaster.fogShapeProvider = () => ({
+            fogEnd: this.frameFogEnd, fogHeight: this.frameFogHeight, fogBaseHeight: this.frameFogBaseHeight,
+        });
         this.sceneRaycaster.npcHeightProvider = (npcTypeId) => this.getNpcDefaultHeight(npcTypeId);
         this.sceneRaycaster.npcTrianglesProvider = (ecsId, serverId) =>
             this.buildNpcModelHighlightTriangles({
@@ -863,6 +890,14 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
                 ecsId,
                 serverId,
                 // Cache type for picking; the synthetic render type stays visual only.
+                npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
+                plane: 0,
+            });
+        this.sceneRaycaster.npcPickTrianglesProvider = (ecsId, serverId) =>
+            render.buildNpcPickTriangles(this, {
+                kind: "npc",
+                ecsId,
+                serverId,
                 npcTypeId: baseNpcTypeId(this.osrsClient.npcEcs.getNpcTypeId(ecsId)),
                 plane: 0,
             });
@@ -1239,10 +1274,6 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
 
     public mapOverheadColor(rawColor: number | undefined): number {
         return render.mapOverheadColor(this, rawColor);
-    }
-
-    public resolveModIcon(modIcon: number | undefined): number | undefined {
-        return render.resolveModIcon(this, modIcon);
     }
 
     public getSequenceVerticalOffsetTiles(seqId: number | undefined): number {
@@ -1975,6 +2006,11 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         return render.updateCameraFollow(this, deltaTime, timeSec);
     }
 
+    /** The camera's bounds after native viewport-shape/FOV clamping: where the scene is drawn. */
+    public getSceneViewportClipRect(): { x: number; y: number; width: number; height: number } {
+        return getCameraViewportRect(this.osrsClient.camera);
+    }
+
     public getSceneViewportWidgetRect(): { x: number; y: number; width: number; height: number } {
         return render.getSceneViewportWidgetRect(this);
     }
@@ -1984,8 +2020,8 @@ export class WebGLOsrsRenderer extends GameRenderer<WebGLMapSquare> {
         y: number;
         width: number;
         height: number;
-    }): void {
-        return render.clearSceneFramebuffer(this, viewportRect);
+    }, skyColor?: ArrayLike<number>): void {
+        return render.clearSceneFramebuffer(this, viewportRect, skyColor);
     }
 
     public updateHoveredTile(): void {

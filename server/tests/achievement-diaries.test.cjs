@@ -215,6 +215,23 @@ test("tier notices keep their delay and varbit without replacing dialogue or sur
   activeDialogue = false;
 });
 
+test("accepted stage progress prints the OSRS stage line only when a stage is given", () => {
+  const player = createPlayer();
+  const task = ARDOUGNE.tiers.easy.tasks[0].key;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 2), true);
+  assert.deepEqual(player.log, ["<col=0040ff>Achievement Diary Stage Task - Current stage: 2.</col>"]);
+  player.log.length = 0;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task), true, "a stage-less progress update stays chat-silent");
+  assert.deepEqual(player.log, []);
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, "not-a-diary-task", 1), false);
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 0), true, "a non-positive stage is not printed");
+  assert.deepEqual(player.log, []);
+  assert.equal(Progress.completeTask(player, ARDOUGNE, task), true);
+  player.log.length = 0;
+  assert.equal(Progress.notifyTaskProgress(player, ARDOUGNE, task, 3), false, "completed tasks print nothing");
+  assert.deepEqual(player.log, []);
+});
+
 test("accepted task events report new progress once and preserve player and diary identity", async () => {
   const ardougne = createPlayer();
   const start = acceptedTasks.length;
@@ -579,7 +596,7 @@ test('diary tasks follow successful native gameplay actions', async t => {
   }
   const completed = (player, diary, task) => Progress.doneTasks(player, Data.BY_KEY.get(diary)).has(task);
 
-  await t.test('claiming a higher diary tier upgrades owned gear and merges bank entries', () => {
+  await t.test('claiming a higher diary tier upgrades owned gear and removes banked lower-tier copies', () => {
     const diary = Data.BY_KEY.get('varrock');
     const easyId = diary.tiers.easy.rewardItems[0];
     const mediumId = diary.tiers.medium.rewardItems[0];
@@ -609,15 +626,14 @@ test('diary tasks follow successful native gameplay actions', async t => {
     player.getUpdateFlag().reset();
     assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
     assert.equal(inventory.getAmount(easyId), 0);
-    assert.equal(inventory.getAmount(mediumId), 3, 'the old and existing medium copies remain alongside the claimed reward');
+    assert.equal(inventory.getAmount(mediumId), 2, 'the upgraded easy copy and the existing medium copy remain, with no extra copy added');
     assert.deepEqual(inventory.getItems().find((item) => item.getId() === mediumId && item.getMeta()?.['diary-test'])?.getMeta(), { 'diary-test': 'preserved' });
     assert.equal(equipment.getItems()[slot].getId(), mediumId);
     assert.notDeepEqual(easyDefence, mediumDefence);
     assert.deepEqual(player.getBonusManager().getDefenceBonus(), mediumDefence);
     assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
     assert.equal(bank0.getAmount(easyId), 0);
-    assert.equal(bank0.getAmount(mediumId), 1, 'the medium placeholder is filled by the lower-tier bank copy');
-    assert.equal(core.Bank.usedSlots(player), 1, 'the upgraded bank item uses one slot, not a placeholder plus a stack');
+    assert.equal(bank0.getAmount(mediumId), 0, 'the banked copy is removed, not upgraded in the bank; the placeholder stays empty');
 
     for (const task of diary.tiers.hard.tasks) Progress.completeTask(player, diary, task.key);
     bank0.resetItems();
@@ -634,13 +650,59 @@ test('diary tasks follow successful native gameplay actions', async t => {
     assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
     assert.equal(inventory.getAmount(easyId), 0);
     assert.equal(inventory.getAmount(mediumId), 0);
-    assert.equal(inventory.getAmount(hardId), 4, 'all prior and same-tier copies survive the next upgrade');
+    assert.equal(inventory.getAmount(hardId), 2, 'every owned prior copy is upgraded and no extra copy is added');
     assert.equal(equipment.getItems()[slot].getId(), hardId);
     assert.deepEqual(player.getBonusManager().getDefenceBonus(), expectedHard.getBonusManager().getDefenceBonus());
     assert.equal(player.getUpdateFlag().flagged(core.Flag.APPEARANCE), true);
     assert.equal(bank0.getAmount(easyId) + bank1.getAmount(mediumId), 0);
-    assert.equal(bank2.getAmount(hardId), 4, 'two lower tiers merge into the existing hard-tier stack across tabs');
+    assert.equal(bank2.getAmount(hardId), 1, 'the banked hard-tier item is left alone');
     assert.equal(core.Bank.usedSlots(player), 1);
+  });
+
+  await t.test('claiming a higher diary tier hands out one reward item, upgrading an owned copy instead of adding another (#7938)', () => {
+    const diary = Data.BY_KEY.get('wilderness');
+    const easyId = diary.tiers.easy.rewardItems[0];
+    const mediumId = diary.tiers.medium.rewardItems[0];
+    const claim = (player) => assert.equal(Rewards.talkTo({ player, definition: { getName: () => diary.npc, getId: () => 0 } }), true);
+    const readyForMedium = (player) => {
+      for (const task of diary.tiers.easy.tasks) Progress.completeTask(player, diary, task.key);
+      Progress.claimTier(player, diary, 'easy');
+      for (const task of diary.tiers.medium.tasks) Progress.completeTask(player, diary, task.key);
+    };
+
+    const carrying = actor(3210, 3200);
+    readyForMedium(carrying);
+    carrying.getInventory().setItem(0, new core.Item(easyId, 1));
+    claim(carrying);
+    assert.equal(carrying.getInventory().getAmount(mediumId), 1, 'the carried sword is upgraded, with no second copy');
+    assert.equal(carrying.getInventory().getAmount(easyId), 0);
+
+    const lost = actor(3211, 3200);
+    readyForMedium(lost);
+    claim(lost);
+    assert.equal(lost.getInventory().getAmount(mediumId), 1, 'a lost sword is replaced by the claim');
+
+    const placeholder = actor(3212, 3200);
+    readyForMedium(placeholder);
+    placeholder.getBank(0).setItem(0, new core.Item(easyId, 0));
+    claim(placeholder);
+    assert.equal(placeholder.getInventory().getAmount(mediumId), 1, 'an empty bank placeholder is not an owned sword');
+
+    const banked = actor(3213, 3200);
+    readyForMedium(banked);
+    banked.getBank(0).setItem(0, new core.Item(easyId, 1));
+    claim(banked);
+    assert.equal(banked.getInventory().getAmount(mediumId), 1, 'a banked sword is removed from the bank and the new one goes in the inventory (rsprox 102, 1843, 1850, 1857)');
+    assert.equal(banked.getBank(0).getAmount(easyId), 0);
+    assert.equal(banked.getBank(0).getAmount(mediumId), 0);
+
+    const both = actor(3214, 3200);
+    readyForMedium(both);
+    both.getInventory().setItem(0, new core.Item(easyId, 1));
+    both.getBank(0).setItem(0, new core.Item(easyId, 1));
+    claim(both);
+    assert.equal(both.getInventory().getAmount(mediumId), 1, 'a carried and a banked copy end as one new sword');
+    assert.equal(both.getBank(0).getAmount(easyId), 0);
   });
 
   const TEA = 'steal-from-the-tea-stall-in-varrock';
@@ -704,15 +766,15 @@ test('diary tasks follow successful native gameplay actions', async t => {
     }
   });
 
-  await t.test('Sedridor parent morph credits the essence teleport once on tick four', () => {
+  await t.test('Sedridor parent morph credits the essence teleport once, as he casts it (rsprox 227/95)', () => {
     const player = actor(3104, 9571);
     player.setAttribute('quest.rune_mysteries.stage', 6); player.getPacketSender().sendConfig(63, 6);
     const npc = spawn(5034, 3103, 9571); // Cache's nameless Sedridor parent, resolved through varp 63.
     assert.equal(npc.getCurrentDefinition(player).getName(), 'Archmage Sedridor');
     assert.equal(PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getContentId(player), clickType: 3, handled: false }), true);
     PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getContentId(player), clickType: 3, handled: false });
+    assert.equal(completed(player, 'lumbridge', SEDRIDOR), true, 'four ticks before the landing');
     advance(3);
-    assert.equal(completed(player, 'lumbridge', SEDRIDOR), false);
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3104, 9571]);
     advance();
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
@@ -723,15 +785,27 @@ test('diary tasks follow successful native gameplay actions', async t => {
     assert.equal(credits.filter(event => event.player === player && event.task === SEDRIDOR).length, 1, 'repeated clicks during travel do not duplicate credit');
   });
 
-  await t.test('Cromperty right-click credits Ardougne Easy after landing once', () => {
+  await t.test('Aubury credits Varrock Easy as he casts the teleport (rsprox 227/70)', () => {
+    const player = actor(3253, 3402);
+    player.setAttribute('quest.rune_mysteries.stage', 6);
+    const npc = spawn(core.NpcIdentifiers.AUBURY_3, 3253, 3401);
+    assert.equal(npc.getCurrentDefinition(player).getName(), 'Aubury');
+    PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getId(), clickType: 4, handled: false });
+    assert.equal(completed(player, 'varrock', 'have-aubury-teleport-you-to-the-essence-mine'), true);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [3253, 3402]);
+    advance(4);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
+  });
+
+  await t.test('Cromperty right-click credits Ardougne Easy once, as he casts it (rsprox 911540)', () => {
     const player = actor(2682, 3326);
     player.setAttribute('quest.rune_mysteries.stage', 6);
     const npc = spawn(5314, 2683, 3326);
     assert.equal(npc.getCurrentDefinition(player).getName(), 'Wizard Cromperty');
     assert.equal(PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getId(), clickType: 3, handled: false }), true);
     PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getId(), clickType: 3, handled: false });
+    assert.equal(completed(player, 'ardougne', CROMPERTY), true, 'four ticks before the landing');
     advance(3);
-    assert.equal(completed(player, 'ardougne', CROMPERTY), false);
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2682, 3326]);
     advance();
     assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
@@ -739,7 +813,23 @@ test('diary tasks follow successful native gameplay actions', async t => {
     assert.equal(credits.filter(event => event.player === player && event.diary === 'ardougne' && event.task === CROMPERTY).length, 1);
   });
 
-  await t.test('Cromperty dialogue action EkCGKW teleports and credits after landing', () => {
+  await t.test('Brimstail reports his teleport as he casts it (rsprox 923339)', () => {
+    const player = actor(2408, 9818);
+    player.setAttribute('quest.rune_mysteries.stage', 6);
+    const reported = [];
+    PluginManager.createApi('BrimstailCastTest').onCustomEvent('runecrafting:brimstail-essence', (event) => reported.push(event.player));
+    const npc = spawn(core.NpcIdentifiers.BRIMSTAIL_3, 2409, 9818);
+    assert.equal(npc.getCurrentDefinition(player).getName(), 'Brimstail');
+    assert.equal(npc.getCurrentDefinition(player).getActions()[2], 'Teleport');
+    assert.equal(PluginManager.emitNpcInteraction({ player, npc, npcId: npc.getId(), clickType: 3, handled: false }), true);
+    assert.deepEqual(reported, [player]);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2408, 9818]);
+    advance(4);
+    assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2913, 4832]);
+    assert.equal(reported.length, 1);
+  });
+
+  await t.test('Cromperty dialogue action EkCGKW credits and teleports', () => {
     const player = actor(2682, 3326);
     player.setAttribute('quest.rune_mysteries.stage', 6);
     const npc = spawn(5314, 2683, 3326);
@@ -786,7 +876,7 @@ test('diary tasks follow successful native gameplay actions', async t => {
   });
 
   for (const reason of ['quest incomplete', 'blocked', 'cancelled', 'death', 'logout', 'other wizard']) {
-    await t.test(`Sedridor task is not awarded when ${reason}`, sub => {
+    await t.test(`Sedridor task: ${['cancelled', 'death', 'logout'].includes(reason) ? 'kept through a' : 'not awarded for'} ${reason}`, sub => {
       const player = actor(3104, 9571);
       if (reason !== 'quest incomplete') {
         player.setAttribute('quest.rune_mysteries.stage', 6); player.getPacketSender().sendConfig(63, 6);
@@ -798,14 +888,16 @@ test('diary tasks follow successful native gameplay actions', async t => {
       if (reason === 'death') PluginManager.emitPlayerDeath({ player });
       if (reason === 'logout') player.setRegistered(false);
       advance(4);
-      assert.equal(completed(player, 'lumbridge', SEDRIDOR), false);
-      assert.equal(credits.some(event => event.player === player && event.task === SEDRIDOR), false);
+      // The credit is the cast's, so a teleport cut short after it keeps the task.
+      const cast = ['cancelled', 'death', 'logout'].includes(reason);
+      assert.equal(completed(player, 'lumbridge', SEDRIDOR), cast);
+      assert.equal(credits.some(event => event.player === player && event.task === SEDRIDOR), cast);
       assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], reason === 'other wizard' ? [2913, 4832] : [3104, 9571]);
     });
   }
 
   for (const reason of ['quest incomplete', 'blocked', 'cancelled', 'death', 'logout', 'other wizard']) {
-    await t.test(`Cromperty task is not awarded when ${reason}`, sub => {
+    await t.test(`Cromperty task: ${['cancelled', 'death', 'logout'].includes(reason) ? 'kept through a' : 'not awarded for'} ${reason}`, sub => {
       const player = actor(2682, 3326);
       if (reason !== 'quest incomplete') player.setAttribute('quest.rune_mysteries.stage', 6);
       const npc = spawn(reason === 'other wizard' ? core.NpcIdentifiers.AUBURY_3 : 5314, 2683, 3326);
@@ -821,8 +913,9 @@ test('diary tasks follow successful native gameplay actions', async t => {
       if (reason === 'death') PluginManager.emitPlayerDeath({ player });
       if (reason === 'logout') player.setRegistered(false);
       advance(4);
-      assert.equal(completed(player, 'ardougne', CROMPERTY), false);
-      assert.equal(credits.some(event => event.player === player && event.diary === 'ardougne' && event.task === CROMPERTY), false);
+      const cast = ['cancelled', 'death', 'logout'].includes(reason);
+      assert.equal(completed(player, 'ardougne', CROMPERTY), cast);
+      assert.equal(credits.some(event => event.player === player && event.diary === 'ardougne' && event.task === CROMPERTY), cast);
       assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2682, 3326]);
     });
   }

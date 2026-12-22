@@ -130,6 +130,12 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   const SPIRIT_NPC_IDS = new Set([NIRRIE_NPC_ID, TIRRIE_NPC_ID, HALLAK_NPC_ID]);
   const GOLEM_NPC_IDS = new Set([BLACK_GOLEM_NPC_ID, WHITE_GOLEM_NPC_ID, GREY_GOLEM_NPC_ID]);
   const CHATTER_NPC_IDS = new Set([HABIBAH_NPC_ID, MESKHENET_NPC_ID, ZAHRA_NPC_ID]);
+  /** Their own talk outside the quest's asking-around stages: [before the quest, after it] (ids of data/definitions/npc-dialogues.json). */
+  const CHATTER_VARIANTS = new Map([
+    [HABIBAH_NPC_ID, ["standard-dialogue-before-spirits-of-the-elid", "standard-dialogue-after-the-completion-of-spirits-of-the-elid"]],
+    [MESKHENET_NPC_ID, ["standard-dialogue-before-spirits-of-the-elid", "standard-dialogue-after-spirits-of-the-elid"]],
+    [ZAHRA_NPC_ID, ["standard-dialogue-prior-to-spirits-of-the-elid", "standard-dialogue-after-completing-spirits-of-the-elid"]],
+  ]);
   const ASKING_VARIANTS = new Map([
     [ALI_THE_CARTER_NPC_ID, "asking-around-the-town-ali-the-carter"],
     [ROKUH_NPC_ID, "asking-around-the-town-rokuh"],
@@ -526,6 +532,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
 
   function selectVariant({ npcId, player }) {
     const stage = quest.getStage(player);
+    if (CHATTER_VARIANTS.has(npcId)) return CHATTER_VARIANTS.get(npcId)[quest.isComplete(player) ? 1 : 0];
     if (npcId === AWUSAH_NPC_ID) {
       if (quest.isComplete(player)) return null; // dedicated after-quest page
       if (stage <= STAGE_NOT_STARTED) return "starting-off";
@@ -598,9 +605,6 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     const text = String(event.text ?? "");
-    if (npcId === GENIE_NPC_ID) {
-      api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
-    }
     if (npcId === AWUSAH_NPC_ID && quest.getStage(player) === STAGE_SPIRITS) {
       if (text.includes("deep crevice in the desert to the west")) {
         quest.setStage(player, STAGE_MAYOR);
@@ -710,9 +714,10 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
    */
   function talkToChatter(event) {
     const { player, npcId } = event;
-    if (!CHATTER_NPC_IDS.has(npcId)) return;
+    // false: a name hook that returns anything else claims the click, and NpcDialogues never plays their own talk.
+    if (!CHATTER_NPC_IDS.has(npcId)) return false;
     const stage = quest.getStage(player);
-    if (stage < STAGE_STARTED || stage >= STAGE_SPIRITS) return;
+    if (stage < STAGE_STARTED || quest.isComplete(player)) return false;
     event.handled = true;
     startTranscript(
       api,
@@ -1115,6 +1120,8 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
       doorClickSource.delete(player);
       const clickY = source?.objectId === objectId ? source.y : player.getLocation().getY();
       player.moveTo(clickY > 9312 ? CREVICE_DOOR_SOUTH_TILE : CREVICE_DOOR_NORTH_TILE);
+      // The Desert Diary's visit is going in, before any talk (rsprox 227/1788 tick 5434).
+      if (clickY <= 9312) api.emitCustomEvent("diary:task", { player, diary: "desert", task: "visit-the-genie" });
     }
   }
 
@@ -1347,42 +1354,73 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     }
   }
 
+  const STATUETTE_HITPOINTS_BOOST = 7;
+
   function prayAtStatuette(player) {
+    const { ChatType, CombatSpecial, Sound, Sounds, WorldDefinition } = api.core;
     const skills = player.getSkillManager();
+    const sender = player.getPacketSender();
     const prayerBefore = skills.getCurrentLevel(Skill.PRAYER);
-    player.performAnimation(new Animation(645));
-    skills.setCurrentLevels(Skill.HITPOINTS, skills.getMaxLevel(Skill.HITPOINTS));
-    skills.updateSkill(Skill.HITPOINTS);
-    skills.setCurrentLevels(Skill.PRAYER, skills.getMaxLevel(Skill.PRAYER));
-    skills.updateSkill(Skill.PRAYER);
-    player.sendMessage("You feel Elidinis' blessing restore you.");
-    api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
+    const invigorated = player.getSpecialPercentage() < 100 || player.getRunEnergy() < 100;
+    // Messages, animation and sound as rsprox recordings 333 (rev 230), 1023 (rev 235) and 1788 (rev 227) send them;
+    // the animation and sound play only when Prayer is recharged.
+    if (prayerBefore < skills.getMaxLevel(Skill.PRAYER)) {
+      player.performAnimation(new Animation(645));
+      Sounds.sendSound(player, Sound.PRAYER_RECHARGE);
+      skills.setCurrentLevels(Skill.PRAYER, skills.getMaxLevel(Skill.PRAYER));
+      skills.updateSkill(Skill.PRAYER);
+      player.setPrayerPointDrain(0); // as other altars (Altars.plugin.js); inferred, not recorded here
+      sender.sendTypedMessage(ChatType.SPAM, "You recharge your prayer points.");
+    } else {
+      player.sendMessage("You already have full prayer points.");
+    }
+    // The diary's and then the league's task lines come straight after the Prayer line (rsprox 1788 t5542).
     // The Desert Diary's "Pray at the Elidinis statuette in Nardah" needs a prayer to restore (Wiki).
     if (prayerBefore < skills.getMaxLevel(Skill.PRAYER)) {
       api.emitCustomEvent("diary:task", { player, diary: "desert", task: "pray-at-the-elidinis-statuette-in-nardah" });
     }
+    api.emitCustomEvent("spirits-of-the-elid:statuette-prayed", { player });
+    // Wiki: Hitpoints restored with a +7 boost (a higher boost is kept), but not on a PvP world (15 May 2014).
+    const healing = { player, allowed: true };
+    api.emitCustomEvent("npc-healing:allowed", healing); // nor for a Deadman character (same page)
+    if (healing.allowed && !WorldDefinition.hasGlobalWorldTag("pvp")) {
+      const boosted = skills.getMaxLevel(Skill.HITPOINTS) + STATUETTE_HITPOINTS_BOOST;
+      skills.setCurrentLevels(Skill.HITPOINTS, Math.max(skills.getCurrentLevel(Skill.HITPOINTS), boosted));
+      skills.updateSkill(Skill.HITPOINTS);
+      sender.sendTypedMessage(ChatType.SPAM, "You feel much healthier after praying in the shrine.");
+    }
+    // Wiki: special attack and run energy restored, poison, venom and bleed cured. A new special attack
+    // restore replaces any pending one (RestoreSpecialAttackTask).
+    player.setSpecialActivated?.(false);
+    player.setRecoveringSpecialAttack?.(false);
+    player.setSpecialPercentage(100);
+    player.getSpecialAttackRestore?.().stop?.();
+    CombatSpecial.updateBar(player);
+    player.setRunEnergy(100);
+    sender.sendRunEnergy();
+    player.setPoisonDamage(0);
+    player.setVenomed(false);
+    api.emitCustomEvent("combat:clear-bleed", { target: player });
+    if (invigorated) sender.sendTypedMessage(ChatType.SPAM, "You feel invigorated.");
   }
 
   // ==========================================================================
   // Golem deaths
   // ==========================================================================
 
-  /** Only the matching melee style can hurt a guardian golem. */
+  /** Only the matching melee style can hurt a guardian golem (Wiki). */
+  function golemImmune(event) {
+    const player = event.attacker?.isPlayer?.() ? event.attacker.getAsPlayer() : null;
+    const style = event.combatType === CombatType.MELEE ? player?.getFightType?.()?.getBonusType?.() : null;
+    if (style !== GOLEM_WEAKNESS.get(event.npc.getId()).style) event.immune = true;
+  }
+
+  /** The hint, as a melee hit that would have hurt lands. */
   function handleGolemHit({ npc, hit }) {
     const weakness = GOLEM_WEAKNESS.get(npc?.getId?.());
-    if (!weakness) return;
-    if (hit?.getCombatType?.() !== CombatType.MELEE) {
-      for (const damage of hit?.getHits?.() ?? []) damage.setDamage(0);
-      return;
-    }
+    if (!weakness || hit.getCombatType?.() !== CombatType.MELEE || !(hit.getBlockedDamage?.() > 0)) return;
     const attacker = hit.getAttacker?.();
-    const player = attacker?.isPlayer?.() ? attacker.getAsPlayer?.() : null;
-    if (player?.getFightType?.()?.getBonusType?.() === weakness.style) return;
-    const dealt = hit.getTotalDamage?.() ?? 0;
-    for (const damage of hit?.getHits?.() ?? []) damage.setDamage(0);
-    if (player && dealt > 0) {
-      player.sendMessage(`You can only damage this golem with the ${weakness.name} attack style.`);
-    }
+    if (attacker?.isPlayer?.()) attacker.getAsPlayer().sendMessage(`You can only damage this golem with the ${weakness.name} attack style.`);
   }
 
   function handleNpcDeath(event) {
@@ -1544,6 +1582,7 @@ module.exports = function registerSpiritsOfTheElidQuest(api) {
     Shut: shutCupboard,
   });
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcImmune([...GOLEM_WEAKNESS.keys()], golemImmune);
   api.onNpcHitModify(handleGolemHit);
   api.onNpcInteraction("Habibah", { "Talk-to": talkToChatter });
   api.onNpcInteraction("Meskhenet", { "Talk-to": talkToChatter });

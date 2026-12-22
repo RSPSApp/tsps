@@ -63,12 +63,14 @@ const LAMPS = new Map([
 ]);
 
 let baseConditionHooks = 0;
+const fixturePlayers = [];
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   new NpcDefinitionLoader().load();
   baseConditionHooks = PluginManager.npcDialogueConditionHooks.length;
 });
 afterEach(() => {
+  for (const player of fixturePlayers.splice(0)) player.getSkillManager().stopSkillable();
   PluginManager.npcDialogueConditionHooks.length = baseConditionHooks;
 });
 
@@ -142,6 +144,7 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
   };
   const skillKey = (skill) => skill?.getName?.() ?? String(skill);
   const skills = {
+    stopSkillable() { player.getSkill()?.cancel(); player.setSkill(null); },
     getMaxLevel: (skill) => levels.get(skillKey(skill)) ?? 99,
     getExperience: (skill) => experience.get(skillKey(skill)) ?? 0,
     addExperience(skill, amount, multipliers) {
@@ -151,7 +154,17 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
     },
   };
   let menu = null;
+  let skill = null;
+  let location = new (PluginManager.getCoreApi().Location)(3260, 3444, 0);
   const player = {
+    getLocation: () => location,
+    moveTo: (next) => { location = next; },
+    getPrivateArea: () => null,
+    isRegistered: () => true,
+    getHitpoints: () => 10,
+    getIndex: () => 3100,
+    getSkill: () => skill,
+    setSkill: (next) => { skill = next; },
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => { attrs.set(key, value); },
     getInventory: () => inventory,
@@ -161,6 +174,7 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
     getSkillManager: () => skills,
     sendMessage: (message) => messages.push(message),
     performAnimation(animation) { (player.animations ??= []).push(animation.getId()); },
+    performGraphic(graphic) { (player.graphics ??= []).push(graphic.getId()); },
     getUsername: () => "museum-test", getDisplayName: () => "museum-test",
     getAppearance: () => ({ isMale: () => true }),
     getPacketSender: () => sender,
@@ -213,6 +227,7 @@ function makePlayer(attributes = {}, items = {}, equipped = []) {
   player.getVarp = (id) => sender.getVarp(id);
   player.setVarp = (id, value) => { varps.set(id, value); return player; };
   player.configs = configs;
+  fixturePlayers.push(player);
   return player;
 }
 
@@ -376,9 +391,10 @@ function questFixtures() {
 
 function cleanOne(world, player) {
   const originalRandom = Math.random;
-  Math.random = (() => { const values = [0.5, 0.01]; return () => values.shift() ?? 0.5; })();
+  Math.random = (() => { const values = [0, 0.5, 0.01]; return () => values.shift() ?? 0.5; })();
   try {
     itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    cleaningTicks(6);
   } finally {
     Math.random = originalRandom;
   }
@@ -387,9 +403,10 @@ function cleanOne(world, player) {
 function cleanAt(world, player, mainRoll, innerRoll = 0) {
   player.inventory.adds(I.UNCLEANED_FIND, 1);
   const originalRandom = Math.random;
-  Math.random = (() => { const values = [0.5, mainRoll, innerRoll]; return () => values.shift() ?? 0.5; })();
+  Math.random = (() => { const values = [0, 0.5, mainRoll, innerRoll]; return () => values.shift() ?? 0.5; })();
   try {
     itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    cleaningTicks(6);
   } finally {
     Math.random = originalRandom;
   }
@@ -739,7 +756,7 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
 
   // Cache-verified unremarkable outcomes.
   assert.equal(CacheDefinitions.getItem(687).name, "Broken arrow");
-  assert.equal(CacheDefinitions.getItem(690).name, "Broken glass");
+  assert.equal(CacheDefinitions.getItem(1469).name, "Broken glass");
   assert.equal(CacheDefinitions.getItem(1203).name, "Iron dagger");
   assert.equal(CacheDefinitions.getItem(1627).name, "Uncut jade");
   assert.equal(CacheDefinitions.getItem(526).name, "Bones");
@@ -791,7 +808,7 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
 
   // Conditional Unremarkable subtable boundaries: 26/26/26/13/13/13 of 117.
   const innerCases = [
-    [25.999, 687], [26, 690], [51.999, 690], [52, 1203], [77.999, 1203],
+    [25.999, 687], [26, 1469], [51.999, 1469], [52, 1203], [77.999, 1203],
     [78, 1627], [90.999, 1627], [91, 526], [103.999, 526], [104, 995],
   ];
   for (const [inner, itemId] of innerCases) {
@@ -799,6 +816,18 @@ test("Museum: cleaning uses the fixed /51 table and replaces suppressed uniques 
     cleanAt(world, p, 1 / 102, inner / 117);
     assert.equal(p.inventory.getAmount(itemId), itemId === 995 ? 5 : 1, `inner boundary ${inner} -> ${itemId}`);
   }
+});
+
+test("Museum: cleaning gives the common broken glass (1469), never the Digsite's (690)", () => {
+  const world = makeApi(questFixtures());
+  let common = 0;
+  for (let inner = 0; inner < 117; inner++) {
+    const p = cleaner({ [I.OLD_SYMBOL]: 1 });
+    cleanAt(world, p, 1 / 102, (inner + 0.5) / 117);
+    common += p.inventory.getAmount(1469);
+    assert.equal(p.inventory.getAmount(690), 0, `inner ${inner}`);
+  }
+  assert.equal(common, 26, "the broken glass keeps its 26 of 117");
 });
 
 test("Museum: placing a unique artefact removes its duplicates from inventory and bank", () => {
@@ -1011,6 +1040,52 @@ test("Museum: Curse of the Empty Lord report selects display 16's post-report te
 });
 
 
+const KING_PAINTING = 24620; // vm_timeline_king_painting, display 46
+const studyPainting = (world, player, objectId = KING_PAINTING, z = 2) =>
+  objectAction(world, "Painting", "Study", player, objectId, 3256, 3455, z);
+
+test("Museum: Study on the King Lathas painting opens display 46 with its 16 models (local 1002305 ticks 932-936)", () => {
+  const world = makeApi();
+  const player = makePlayer();
+  assert.equal(studyPainting(world, player).handled, true);
+  assert.deepEqual(player.varbits.at(-1), [12393, 1], "busy");
+  assert.deepEqual(player.strings, [
+    [(534 << 16) | 2, "5th Age - yr 98<br><br>A portrait of King Lathas of Ardougne."],
+    [(534 << 16) | 84, "46"],
+  ]);
+  const models = player.calls.filter(([key]) => key === "sendInterfaceRawModel").map(([, uid, model]) => [uid & 0xffff, model]);
+  const expected = [[66, 25520], ...Array.from({ length: 15 }, (_, i) => [67 + i, 25532 + i])];
+  assert.deepEqual(models, expected, "vm_timeline_king_lathas_painting_model_1-16");
+  assert.equal(player.calls.some(([key]) => key === "sendClientScript"), false, "no set_spinner for the painting");
+  const hide = player.calls.findIndex(([key, uid, hidden]) => key === "sendInterfaceDisplayState" && uid === ((534 << 16) | 64) && hidden === true);
+  const firstModel = player.calls.findIndex(([key]) => key === "sendInterfaceRawModel");
+  assert.ok(hide >= 0 && hide < firstModel, "vm_timeline_map_text hidden before the models");
+  const script = player.calls.findIndex(([key, id, args]) => key === "sendInterfaceScript" && id === 2524 && JSON.stringify(args) === "[0,100]");
+  const lastModel = player.calls.findLastIndex(([key]) => key === "sendInterfaceRawModel");
+  const open = player.calls.findIndex(([key, id]) => key === "sendInterface" && id === 534);
+  assert.ok(lastModel < script && script < open, "models, then script 2524, then the modal");
+
+  world.api.emitCustomEvent("interface:closed", { player, interfaceId: 534 });
+  assert.deepEqual(player.varbits.at(-1), [12393, 0], "closing it is the display cases' reset");
+});
+
+test("Museum: the painting shows the Wiki's post-Making History text once Minas has been told", () => {
+  const world = makeApi();
+  const player = makePlayer({ [STATE]: { minas: ["making_history"] } });
+  studyPainting(world, player);
+  assert.match(player.strings[0][1], /^5th Age - yr 98<br><br>One of the survivors of the great battle became king in year 98/);
+  assert.match(player.strings[0][1], /More information is available at a small museum north of Ardougne\.$/);
+});
+
+test("Museum: other Paintings, and the painting off its floor, are left to the rest of the server", () => {
+  const world = makeApi();
+  const player = makePlayer();
+  assert.equal(studyPainting(world, player, 24620, 1).handled, false);
+  assert.equal(studyPainting(world, player, 1, 2).handled, false);
+  assert.deepEqual(player.strings, []);
+});
+
+
 function hudPlayer(t) {
   const { Player } = require('../dist/game/entity/impl/player/Player');
   const { PlayerSession } = require('../dist/net/PlayerSession');
@@ -1078,4 +1153,220 @@ test('Museum: cache hall/stair-wing footprint covers all floors and retains the 
   }
   f.at(1750,4950); assert.equal(f.mounted(),true,'natural-history basement unchanged');
   f.at(3210,3424); assert.equal(f.mounted(),false,'teleport away closes the HUD');
+});
+
+
+function cleaningTicks(count) {
+  for (let i = 0; i < count; i++) PluginManager.getCoreApi().TaskManager.process();
+}
+
+test("each cleaning swing picks the rock pick or the brush, with its line, sequence, dust and synth (rsprox 923136)", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 2 });
+  const originalRandom = Math.random;
+  // Rock pick; the find crumbles (0.01 < 0.14); the next swing is the brush.
+  Math.random = (() => { const values = [0, 0.01, 0.99]; return () => values.shift() ?? 0.5; })();
+  try {
+    itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    assert.deepEqual(player.spam, ["You clean the find with your rock pick."]);
+    assert.deepEqual([player.animations, player.graphics], [[6459], [1076]]);
+    cleaningTicks(6);
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1);
+  assert.ok(player.spam.some((line) => line.startsWith("The find crumbles to dust")), "the crumble line is spam");
+  assert.deepEqual(player.spam.filter((line) => line.startsWith("You clean")), ["You clean the find with your rock pick.", "You clean the find with your brush."]);
+  assert.deepEqual([player.animations, player.graphics], [[6459, 6217], [1076, 1054]]);
+  assert.deepEqual(player.calls.filter(([key]) => key === "sendSoundEffect").map(([, id]) => id), [3593, 3594]);
+});
+
+// rsprox 923136 ticks 785, 790, 796 and 921773 ticks 18846, 18851, 18857: the first result 5 ticks after
+// the first swing, then every 6. Result lines are spam, except the five unique finds (game messages).
+test("cleaning results come 5 ticks after the first swing then every 6, with the recorded lines and types", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  const originalRandom = Math.random;
+  // Swing (tool 0), then a pottery find (no crumble; the common band), swing, then an old coin (unique), swing.
+  const values = [0, 0.5, 30.5 / 102, 0, 0.5, 13 / 102, 0];
+  Math.random = () => values.shift() ?? 0.99;
+  try {
+    itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+    cleaningTicks(4);
+    assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3, "nothing on the fourth tick");
+    cleaningTicks(1);
+    assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "the first result on the fifth tick");
+    assert.ok(player.spam.includes("You find some pottery."), "a common find is spam with the recorded line");
+    cleaningTicks(5);
+    assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "nothing five ticks later");
+    cleaningTicks(1);
+    assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1, "the next result six ticks after the first");
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.ok(player.messages.includes("You find a shiny coin."), "a unique find is a game message");
+  assert.ok(!player.spam.includes("You find a shiny coin."));
+});
+
+test("specimen rocks play the cached pickup animation on a successful Take", () => {
+  const world = makeApi(questFixtures()), player = cleaner();
+  objectAction(world, "Dig Site specimen rocks", "Take", player, ROCKS, 3261, 3440);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1);
+  assert.equal(player.animations?.at(-1), CacheDefinitions.getSeqId("human_pickuptable"));
+});
+
+test("Clean at the specimen table processes successive finds and cancels after relocation", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  world.object.get("Specimen table")?.Clean({ player, object: {}, objectId: TABLE, location: { x: 3259, y: 3444, z: 0 } });
+  cleaningTicks(6);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "one find after the cleaning cycle");
+  cleaningTicks(6);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1, "the next find needs no new click");
+  player.moveTo(new (PluginManager.getCoreApi().Location)(3200, 3200, 0));
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 1, "relocation retains the remaining input");
+  assert.equal(player.getSkill(), null);
+});
+
+test("using a clean necklace on an archaeologist presents item boxes and consumes the hand-in once", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.CLEAN_NECKLACE]: 1 });
+  const enchantRecipe = () => ({ player, spellName: "Lvl-3 Enchant", itemId: I.RUBY_NECKLACE, resultId: I.DIGSITE_PENDANT_5_, declined: false });
+  const before = enchantRecipe();
+  world.api.emitCustomEvent("magic:enchant-item-policy", before);
+  assert.equal(before.declined, true, "holding a clean necklace does not teach the enchantment yet");
+  assert.equal(before.message, "You have not yet discovered the secret to enchanting ruby necklaces.");
+  const event = itemOnNpc(world, player, I.CLEAN_NECKLACE, BARNABUS);
+  assert.equal(event.handled, true, "the selected necklace starts its canonical assessment");
+  const boxes = [];
+  for (let guard = 0; guard < 100; guard++) {
+    const current = player.manager.getCurrent?.();
+    if (!current) break;
+    if (current.constructor.name === "ItemStatementDialogue") {
+      if (boxes.length === 0) assert.equal(player.messages.some((text) => text.includes("The archaeologist shows")), false, "later boxes wait for their continue");
+      boxes.push(current.getText());
+    }
+    player.manager.advance();
+  }
+  assert.equal(boxes.length, 3);
+  assert.ok(boxes.at(-1).includes("You can make enchanted ruby necklaces."));
+  assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0);
+  assert.equal(player.messages.filter((text) => text.includes("The archaeologist shows")).length, 1, "each box has its ordinary single chat echo");
+  assert.ok(player.snapshot()[STATE].dig.shown.includes(I.CLEAN_NECKLACE));
+  const after = enchantRecipe();
+  world.api.emitCustomEvent("magic:enchant-item-policy", after);
+  assert.equal(after.declined, false, "the lesson unlocks ruby necklace enchanting");
+  assert.equal(after.message, undefined);
+  cleanAt(world, player, 24 / 102, 0);
+  assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0, "the learned necklace slot becomes an unremarkable find");
+  assert.equal(player.inventory.getAmount(687), 1);
+});
+
+test("Museum: any of the six archaeologists teaches the ruby necklace enchantment", () => {
+  const world = makeApi(questFixtures());
+  for (const archaeologist of [1903, 1904, 1905, 1906, 1907, 1908]) {
+    const player = cleaner({ [I.CLEAN_NECKLACE]: 1 });
+    const event = itemOnNpc(world, player, I.CLEAN_NECKLACE, archaeologist);
+    assert.equal(event.handled, true, `${archaeologist}: the clean necklace starts an assessment`);
+    play(player);
+    assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0, `${archaeologist}: hand-in consumes it`);
+    const recipe = {
+      player, spellName: "Lvl-3 Enchant", itemId: I.RUBY_NECKLACE,
+      resultId: I.DIGSITE_PENDANT_5_, declined: false,
+    };
+    world.api.emitCustomEvent("magic:enchant-item-policy", recipe);
+    assert.equal(recipe.declined, false, `${archaeologist}: the lesson unlocks ruby necklace enchanting`);
+  }
+});
+
+test("Museum: talking to an archaeologist about a clean necklace consumes it and teaches the lesson", () => {
+  const world = makeApi(questFixtures());
+  const player = cleaner({ [I.CLEAN_NECKLACE]: 1 });
+  const originalRandom = Math.random;
+  Math.random = () => 0.7; // choose the "I found something interesting." alternative uniformly.
+  try {
+    world.anyNpc["Talk-to"]({
+      player, npc: { getId: () => BARNABUS }, npcId: BARNABUS,
+      definition: world.api.core.NpcDefinition.forId(BARNABUS), handled: false,
+    });
+    play(player, "I found something interesting");
+  } finally {
+    Math.random = originalRandom;
+  }
+  assert.equal(player.inventory.getAmount(I.CLEAN_NECKLACE), 0);
+  assert.ok(player.snapshot()[STATE].dig.shown.includes(I.CLEAN_NECKLACE));
+  const recipe = {
+    player, spellName: "Lvl-3 Enchant", itemId: I.RUBY_NECKLACE,
+    resultId: I.DIGSITE_PENDANT_5_, declined: false,
+  };
+  world.api.emitCustomEvent("magic:enchant-item-policy", recipe);
+  assert.equal(recipe.declined, false);
+
+  const incomplete = makeApi(new Set());
+  const newcomer = makePlayer({ [STATE]: { dig: { shown: [I.CLEAN_NECKLACE] } } }, { [I.CLEAN_NECKLACE]: 1 }, []);
+  const refused = {
+    player: newcomer, spellName: "Lvl-3 Enchant", itemId: I.RUBY_NECKLACE,
+    resultId: I.DIGSITE_PENDANT_5_, declined: false,
+  };
+  incomplete.api.emitCustomEvent("magic:enchant-item-policy", refused);
+  assert.equal(refused.declined, true, "The Dig Site completion is required even with a shown necklace");
+});
+
+
+test("item-use cleaning shares the loop, restarts once, and retains input when tools disappear", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+  itemOnObject(world, player, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3, "clicks start a cycle without an early free result");
+  cleaningTicks(6);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "restarting leaves one running action");
+  player.inventory.deleteNumber(I.TROWEL, 1);
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 2, "a missing tool stops before consuming the next find");
+  assert.equal(player.getSkill(), null);
+  const remote = cleaner({ [I.UNCLEANED_FIND]: 1 });
+  remote.moveTo(new (PluginManager.getCoreApi().Location)(3200, 3200, 0));
+  itemOnObject(world, remote, I.UNCLEANED_FIND, TABLE, 3259, 3444);
+  cleaningTicks(12);
+  assert.equal(remote.inventory.getAmount(I.UNCLEANED_FIND), 1, "a stale table callback cannot begin remotely");
+});
+
+test("inventory hard-interruption cancels only Museum's active cleaning identity", () => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  const start = () => world.object.get("Specimen table").Clean({ player, object: {}, objectId: TABLE, location: { x: 3259, y: 3444, z: 0 } });
+  start();
+  world.api.emitCustomEvent("player:interaction-cleared", { player, reason: "item" });
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3);
+  assert.equal(player.getSkill(), null);
+  start();
+  let cancelled = 0;
+  const replacement = { cancel() { cancelled++; } };
+  player.setSkill(replacement);
+  world.api.emitCustomEvent("player:interaction-cleared", { player, reason: "item" });
+  assert.equal(player.getSkill(), replacement, "stale Museum action cannot clear a replacement skill");
+  assert.equal(cancelled, 0);
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3);
+  player.setSkill(null);
+});
+
+test("native inventory item-use clearPendingAction stops the next Museum cleaning commit", t => {
+  const world = makeApi(questFixtures()), player = cleaner({ [I.UNCLEANED_FIND]: 3 });
+  const { Player } = require("../dist/game/entity/impl/player/Player");
+  const { UseItemPacketListener } = require("../dist/net/packet/impl/UseItemPacketListener");
+  player.getCombat = () => ({ clearInteraction() {} });
+  player.getFollowing = () => null;
+  player.clearPendingAction = Player.prototype.clearPendingAction;
+  player.interactionCleared = Player.prototype.interactionCleared;
+  player.inventory.capacity = () => 28;
+  player.inventory.getItems = () => player.inventory.slots.map((_, slot) => player.inventory.get(slot));
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (event.player === player) world.api.emitCustomEvent(name, event);
+    else emit(name, event);
+  });
+  world.object.get("Specimen table").Clean({ player, object: {}, objectId: TABLE, location: { x: 3259, y: 3444, z: 0 } });
+  cleaningTicks(4); // the first result is due on the fifth tick
+  UseItemPacketListener.itemOnItem(player, player.inventory.slotOf(I.TROWEL), player.inventory.slotOf(I.ROCK_PICK));
+  assert.equal(player.getSkill(), null, "actual inventory-use producer clears Museum's skill");
+  cleaningTicks(12);
+  assert.equal(player.inventory.getAmount(I.UNCLEANED_FIND), 3, "replacing use retains every pending input");
 });

@@ -3,7 +3,7 @@
  * close, played as live OSRS does (docs/loc-teleports.md):
  * - plugins/world/data/loc-teleports.json: where a loc placement takes the player
  *   (scripts/sync-loc-teleports.cjs writes it from the rsprox capture database);
- * - plugins/world/data/loc-swaps.json: trapdoors and household drawers whose Open/Close swaps the loc
+ * - plugins/world/data/loc-swaps.json: trapdoors, household drawers and cupboards whose Open/Close swaps the loc
  *   for its other state (and an open drawer's Search, which only answers "The drawers are empty."),
  *   and (`toggles`) per-player multiloc trapdoors whose Open/Close sets the varbit showing the other
  *   state, kept across logins (Evil Dave's cellar trapdoor).
@@ -46,6 +46,7 @@
 const fs = require("fs");
 const path = require("path");
 const { listWarps, warpForObject, warpMenuActions, warpArrival } = require("./MapWarps");
+const LocRevert = require("../objects/LocRevert");
 
 const MINIMAP_STATE_VARBIT = 6719;
 const MINIMAP_OFF = 2;
@@ -66,6 +67,11 @@ const TOGGLED_ATTRIBUTE = "loc-teleports:toggled";
 const WARNING_SCREEN_ANSWER = Object.freeze({ animTick: 0, tick: 0 });
 /** The handler runs one tick after the arrival the captured ticks count from. */
 const HANDLER_TICK = 1;
+const KARUULM_ELEVATOR_ID = 34359;
+const KARUULM_LEVER_ANIMATION = 798; // rev242 human_boxlever
+const KARUULM_LEVER_SOUND = 2400;
+const KARUULM_DESCEND_SOUND = 1541;
+const elevatorRuns = new WeakMap();
 
 let core = null;
 let pluginApi = null;
@@ -88,8 +94,20 @@ function loadEntries() {
   return new Map(readDefinitions("loc-teleports.json").locs.map((entry) => [keyOf(entry.x, entry.y, entry.z, entry.op), entry]));
 }
 
+/** A swap row's key: "id:op", or "id:op@x,y,z" for a row that is one placement's alone (`at`). */
+function swapKey(id, op, at = null) {
+  return at ? `${id}:${op}@${at[0]},${at[1]},${at[2]}` : `${id}:${op}`;
+}
+
 function loadSwaps() {
-  return new Map(readDefinitions("loc-swaps.json").swaps.map((swap) => [`${swap.id}:${swap.op}`, swap]));
+  return new Map(readDefinitions("loc-swaps.json").swaps.map((swap) => [swapKey(swap.id, swap.op, swap.at), swap]));
+}
+
+/** The swap for this click: the placement's own row first (locked drawers), else the loc's. */
+function swapFor(object, op) {
+  const location = object.getLocation();
+  return swaps.get(swapKey(object.getId(), op, [location.getX(), location.getY(), location.getZ()]))
+    ?? swaps.get(swapKey(object.getId(), op));
 }
 
 function loadToggles() {
@@ -130,9 +148,9 @@ function fade(player, out) {
  * Runs `steps` (tick from the click -> actions) one tick at a time, with the player's movement
  * blocked until the last (or from tick `release` on, when given: the overlay can close after the
  * player may walk again). Steps due on the click's own tick run now. Stops if the player leaves,
- * dies or is moved off their tile before `holdUntil`.
+ * dies or is moved off their tile before `holdUntil`; `onCancel` runs when it stops before the last step.
  */
-function runSteps(player, steps, holdUntil, release = Infinity) {
+function runSteps(player, steps, holdUntil, release = Infinity, onCancel = null) {
   const { Task, TaskManager } = core;
   const movement = player.getMovementQueue();
   if (movement.isMovementBlocked()) return;
@@ -140,6 +158,7 @@ function runSteps(player, steps, holdUntil, release = Infinity) {
   const privateArea = player.getPrivateArea();
   const last = Math.max(...steps.keys());
   let tick = 0;
+  let finished = false;
   const run = () => {
     for (const step of steps.get(tick) ?? []) step();
   };
@@ -162,10 +181,19 @@ function runSteps(player, steps, holdUntil, release = Infinity) {
       }
       if (tick >= release) movement.setBlockMovement(false);
       run();
-      if (tick >= last) this.stop();
+      if (tick >= last) {
+        finished = true;
+        this.stop();
+      }
     }
     stop() {
       movement.setBlockMovement(false);
+      // Not tick < last: tick++ runs before the stop check, so a stop on the final tick comes before its steps.
+      if (!finished && onCancel) {
+        const cancel = onCancel;
+        onCancel = null;
+        cancel();
+      }
       super.stop();
     }
   })());
@@ -216,12 +244,103 @@ function playsNothingFirst({ anim, sound, fade, mesbox }) {
   return anim === undefined && sound === undefined && !fade && !mesbox;
 }
 
+/** The capture-sync catalog's inferred elevator row has no multi-step playback. */
+function isKaruulmElevator(entry) {
+  return entry?.id === KARUULM_ELEVATOR_ID && entry.op === 1
+    && entry.x === 1311 && entry.y === 3807 && entry.z === 0;
+}
+
+/**
+ * Public3014 t164–171 and3013 t648–655: walk north onto the platform, face the
+ * western lever two ticks later, pull it on +3, descend on +5 and face north.
+ * Keep this authored sequence here, not in the sync-written teleport catalog.
+ */
+function useKaruulmElevator(player, entry, destination) {
+  const movement = player.getMovementQueue();
+  if (elevatorRuns.has(player) || !movement.getMobility().canMove() || player.busy()
+    || !player.isRegistered() || player.isDyingReturn()) return;
+  const { Location, Task, TaskManager, World } = core;
+  const approach = new Location(1311, 3806, 0);
+  const platform = new Location(1311, 3807, 0);
+  if (!player.getLocation().equals(approach)) return;
+  const area = player.getPrivateArea();
+  const serial = player.getTeleportSerial();
+  const started = World.getProcessCycle();
+  const initialHold = movement.getBlockMovementGeneration();
+  let onto = null;
+  let hold = null;
+  let animated = false;
+  // One ordinary, collision-checked walking step; never force-move through the loc.
+  player.setPositionToFace(platform);
+  movement.reset().walkStep(0, 1);
+  const task = new (class extends Task {
+    constructor() { super(1, player.getIndex(), false); }
+    execute() {
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || player.isDyingReturn()
+        || player.busy() || player.getPrivateArea() !== area || player.getTeleportSerial() !== serial) {
+        this.stop();
+        return;
+      }
+      if (onto === null) {
+        if (movement.getBlockMovementGeneration() !== initialHold) {
+          this.stop();
+          return;
+        }
+        if (player.getLocation().equals(platform) && movement.getLastMoveCycle() >= started) {
+          onto = movement.getLastMoveCycle();
+          movement.setBlockMovement(true).reset();
+          hold = movement.getBlockMovementGeneration();
+        } else {
+          // The queued ordinary step has one movement pass to succeed. A freeze,
+          // collision or replacement click must not later revive the crossing.
+          if (!player.getLocation().equals(approach) || World.getProcessCycle() - started > 1) this.stop();
+          return;
+        }
+      }
+      if (!player.getLocation().equals(platform) || movement.getBlockMovementGeneration() !== hold) {
+        this.stop();
+        return;
+      }
+      const tick = World.getProcessCycle() - onto;
+      if (tick === 2) player.setPositionToFace(new Location(1310, 3807, 0));
+      if (tick === 3) {
+        player.performAnimation(new core.Animation(KARUULM_LEVER_ANIMATION));
+        animated = true;
+        player.getPacketSender().sendSound(KARUULM_LEVER_SOUND, 1, 0);
+      }
+      if (tick === 4) player.getPacketSender().sendSound(KARUULM_DESCEND_SOUND, 1, 20);
+      if (tick === 5) {
+        player.moveTo(new Location(...destination));
+        player.setPositionToFace(new Location(destination[0], destination[1] + 1, destination[2]));
+        if (player.getLocation().equals(new Location(...destination))) {
+          pluginApi.emitCustomEvent("loc-teleports:arrived", {
+            player, objectId: entry.id, location: { x: entry.x, y: entry.y, z: entry.z },
+          });
+        }
+        animated = false;
+        this.stop();
+      }
+    }
+    stop() {
+      if (hold !== null && movement.getBlockMovementGeneration() === hold) {
+        movement.setBlockMovement(false);
+        if (animated) player.performAnimation(core.Animation.DEFAULT_RESET_ANIMATION);
+      }
+      if (elevatorRuns.get(player) === this) elevatorRuns.delete(player);
+      super.stop();
+    }
+  })();
+  elevatorRuns.set(player, task);
+  TaskManager.submit(task);
+}
+
 /**
  * A loc teleport: animation and sound (and the fade out) on the animation's tick, the minimap
  * off a tick later, the move, then the fade back in a tick after it (`fadeInTicks` after it when
  * given) and the overlay closed two ticks later.
  */
 function travel(player, entry, destination, answer = null) {
+  if (isKaruulmElevator(entry)) return useKaruulmElevator(player, entry, destination);
   const { steps, at } = schedule();
   // After a question, the captured ticks count from the answer, which is handled on its own tick.
   const animTick = answer ? answer.animTick : fromClick(entry.animTick ?? entry.tick);
@@ -230,12 +349,22 @@ function travel(player, entry, destination, answer = null) {
   // move is on its captured tick (the Sorcerer's Tower Portal on the tick after arriving, local 1001616).
   const sharesTick = answer ? true : playsNothingFirst(entry);
   const moveTick = Math.max(sharesTick ? animTick : animTick + 1, answer ? answer.tick : fromClick(entry.tick));
+  // What a crossing stopped part way (death, moved off the tile, logout) must undo: the fade overlay and
+  // the minimap, which otherwise close and come back only on the scheduled ticks after the move.
+  let overlayOpen = false;
+  let minimapOff = false;
   at(animTick, () => {
     animateAndSound(player, entry);
-    if (entry.fade) fade(player, true);
+    if (entry.fade) {
+      fade(player, true);
+      overlayOpen = true;
+    }
     if (entry.mesbox) player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, entry.mesbox)));
   });
-  if (entry.fade) at(animTick + 1, () => player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF));
+  if (entry.fade) at(animTick + 1, () => {
+    player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+    minimapOff = true;
+  });
   if (entry.message) at(moveTick, () => sayCrossed(player, entry));
   const lines = entry.messages ?? [];
   // Lines up to the move: before it on its tick, none before the click is handled (tick 0).
@@ -259,24 +388,37 @@ function travel(player, entry, destination, answer = null) {
     if (entry.fadeInTicks !== undefined) release = fadeInTick + 1;
     at(fadeInTick, () => {
       player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+      minimapOff = false;
       fade(player, false);
     });
-    at(fadeInTick + 2, () => player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID));
+    at(fadeInTick + 2, () => {
+      player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+      overlayOpen = false;
+    });
   }
-  runSteps(player, steps, moveTick, release);
+  runSteps(player, steps, moveTick, release, () => {
+    if (!player.isRegistered()) return;
+    if (minimapOff) player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
+    if (overlayOpen) player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+  });
 }
 
-/** Puts `id` in place of the loc, for everyone (the game sends it as a zone update). */
-function replaceLoc(object, id) {
+/**
+ * Puts `id` in place of the loc, for everyone (the game sends it as a zone update). The map's loc
+ * comes back `revertTicks` later (LocRevert's 299 when the row has none).
+ */
+function replaceLoc(object, id, revertTicks) {
   const { GameObject, Location, ObjectManager } = core;
   const location = object.getLocation();
+  const next = new GameObject(id, new Location(location.getX(), location.getY(), location.getZ()), object.getType(), object.getFace(), null);
   ObjectManager.deregister(object, true);
-  ObjectManager.register(new GameObject(id, new Location(location.getX(), location.getY(), location.getZ()), object.getType(), object.getFace(), null), true);
+  ObjectManager.register(next, true);
+  LocRevert.swapped(core, object, next, revertTicks);
 }
 
 /**
  * A trapdoor's or drawer's Open or Close: the message, the animation and sound, then the swap.
- * A row without `becomes` (an open drawer's Search) only sends its message.
+ * A row without `becomes` (an open drawer's Search, Melzar's Maze's trapdoor) only sends its message.
  */
 function swapLoc(player, object, swap) {
   const { steps, at } = schedule();
@@ -285,7 +427,7 @@ function swapLoc(player, object, swap) {
   const swapTick = fromClick(swap.tick);
   if (swap.becomes != null) at(swapTick, () => {
     // Someone else may have opened or closed it meanwhile.
-    if (core.MapObjects.get(swap.id, object.getLocation(), object.getPrivateArea?.() ?? null) === object) replaceLoc(object, swap.becomes);
+    if (core.MapObjects.get(swap.id, object.getLocation(), object.getPrivateArea?.() ?? null) === object) replaceLoc(object, swap.becomes, swap.revertTicks);
   });
   runSteps(player, steps, swapTick);
 }
@@ -297,7 +439,7 @@ function swapLoc(player, object, swap) {
  */
 function answerStates(request) {
   if (!request || !Array.isArray(request.states)) return;
-  const row = swaps.get(`${request.objectId}:${request.clickType}`);
+  const row = swaps.get(swapKey(request.objectId, request.clickType));
   if (!row || row.becomes != null) return;
   for (const swap of swaps.values()) {
     if (swap.id === request.objectId && swap.becomes != null && !request.states.includes(swap.becomes)) request.states.push(swap.becomes);
@@ -513,7 +655,7 @@ function play(player, object, clickType) {
     travel(player, entry, destination);
     return true;
   }
-  const swap = object ? swaps.get(`${object.getId()}:${clickType}`) : null;
+  const swap = object ? swapFor(object, clickType) : null;
   if (!swap) return false;
   swapLoc(player, object, swap);
   return true;
@@ -610,7 +752,8 @@ function answerCaptured(request) {
 
 /** Route to an explicit threshold when surrounding walls block ordinary loc reach. */
 function routeToLoc(event) {
-  const approach = entryFor(event.object, event.clickType)?.approach;
+  const entry = entryFor(event.object, event.clickType);
+  const approach = isKaruulmElevator(entry) ? [1311, 3806, 0] : entry?.approach;
   if (!event.destination && approach) event.destination = { x: approach[0], y: approach[1], z: approach[2] };
 }
 

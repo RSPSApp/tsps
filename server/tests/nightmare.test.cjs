@@ -2,24 +2,24 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
+require("../dist/Server").Server.installProductionPathResolver();
 const Common = require("../plugins/bosses/nightmare/Common.Nightmare");
 
-const hooks = { custom: {}, npc: {}, drop: null, condition: null, buttons: {} };
-const COMPONENTS = { "gravestone_retrieval:items": 602 << 16 | 3, "gravestone_retrieval:button": 602 << 16 | 6, "gravestone_retrieval:discard": 602 << 16 | 14, "toplevel_osrs_stretch:mainmodal": 161 << 16 | 16 };
+const hooks = { custom: {}, npc: {}, condition: null };
 const achievementEvents = [];
 const fakeApi = {
   core: {
     Item: class { constructor(id, amount, meta) { this.id = id; this.amount = amount; this.meta = meta; } },
     ItemDefinition: { forId: (id) => ({ isStackable: () => id === 995, getGrandExchangeValue: () => 0 }) },
-    CacheDefinitions: { getComponentId: (name) => COMPONENTS[name], getVarpId: (name) => (name === "if1" ? 261 : 262) },
+    CacheDefinitions: { getComponentId: () => -1, getVarpId: () => -1, getVarbitId: () => -1 },
     examineItem() {},
   },
   persistAttribute() {},
-  onPlayerDeathItemDrop(handler) { hooks.drop = handler; },
-  onPlayerDeathDrops(handler) { hooks.deathDrops = handler; },
+  onPlayerDeathDrops() {},
+  onPlayerLogin() {},
   onNpcsInteraction(names, actions) { for (const name of names) hooks.npc[name] = actions; },
   onNpcDialogueCondition(handler) { hooks.condition = handler; },
-  onInterfaceActionButton(component, handler) { hooks.buttons[component] = handler; },
+  onInterfaceActionButton() {},
   onCustomEvent(name, handler) { (hooks.custom[name] ??= []).push(handler); },
   emitCustomEvent(name, event) {
     if (name === "combat-achievements:complete") achievementEvents.push(event);
@@ -30,6 +30,8 @@ Common.init(fakeApi);
 
 const Specials = require("../plugins/bosses/nightmare/Specials.Nightmare");
 const Spores = require("../plugins/bosses/nightmare/Spores.Nightmare");
+const Surge = require("../plugins/bosses/nightmare/Surge.Nightmare");
+const Flowers = require("../plugins/bosses/nightmare/Flowers.Nightmare");
 const Attacks = require("../plugins/bosses/nightmare/Attacks.Nightmare");
 const Claws = require("../plugins/bosses/nightmare/Claws.Nightmare");
 const Sleepwalkers = require("../plugins/bosses/nightmare/Sleepwalkers.Nightmare");
@@ -39,22 +41,6 @@ const CombatAchievements = require("../plugins/bosses/nightmare/CombatAchievemen
 const Dream = require("../plugins/bosses/nightmare/Dream.Nightmare");
 const Retrieval = require("../plugins/bosses/nightmare/Retrieval.Nightmare");
 Retrieval.attachRetrieval(fakeApi);
-// The shared fee contract (Gravestones' in the game): paid from the inventory here.
-fakeApi.onCustomEvent("gravestones:pay-fee", (request) => {
-  const { coins } = request.player;
-  if (coins.amount < request.amount) return;
-  coins.amount -= request.amount;
-  request.source = "inventory";
-  request.message = `Payment has been taken from your inventory: ${request.amount.toLocaleString("en-GB")} x Coins`;
-});
-
-/** Collect on a keeper, then the Item Retrieval Service's button twice: pay, then take. */
-function collectAll(player, name, id) {
-  hooks.npc[name].Collect({ player, definition: { getName: () => name, getId: () => id } });
-  assert.equal(player.open.has(602), true, "Collect opens the Item Retrieval Service (602)");
-  hooks.buttons[COMPONENTS["gravestone_retrieval:button"]]({ player });
-  hooks.buttons[COMPONENTS["gravestone_retrieval:button"]]({ player });
-}
 
 function fakePlayer() {
   const store = new Map();
@@ -239,61 +225,12 @@ test("the captured spore layouts and sleepwalker tiles are on the arena floor", 
   for (const lane of Common.data.surge.lanes) assert.equal(lane.length, 2);
 });
 
-test("a death in a dream leaves the items with its keeper, for 60,000 coins", () => {
+// The deaths, the fee and the interface are in hydra-guardians-retrieval.test.cjs, with the real engine.
+test("only the keeper who holds the items says so", () => {
   const player = fakePlayer();
-  const dream = { phosani: false, players: new Set([player]) };
-  const original = Dream.dreamOf;
-  Dream.dreamOf = (who) => (who === player ? dream : null);
-  try {
-    const event = { player, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, handled: false };
-    hooks.drop(event);
-    assert.equal(event.handled, true);
-  } finally {
-    Dream.dreamOf = original;
-  }
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE).holder, "shura");
+  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, { holder: "shura", items: [[4151, 1]], paid: false });
   assert.equal(hooks.condition({ player, definition: { getName: () => "Shura" }, text: "If the player has items in Shura's collection:" }), true);
   assert.equal(hooks.condition({ player, definition: { getName: () => "Sister Senga" }, text: "If the player has items in Sister Senga's collection:" }), false);
-  collectAll(player, "Shura", 9414);
-  assert.deepEqual(player.added, [[4151, 1]]);
-  assert.equal(player.coins.amount, 40_000);
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE), null);
-  assert.equal(player.configs.get(261), -1, "if1 clears once Shura holds nothing");
-});
-
-test("a second dream death loses the first death's items: the keeper holds only the new death's, fee due again, meta kept", () => {
-  const player = fakePlayer();
-  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, { holder: "shura", items: [[385, 5]], paid: true });
-  const dream = { phosani: false, players: new Set([player]) };
-  const original = Dream.dreamOf;
-  Dream.dreamOf = (who) => (who === player ? dream : null);
-  const death = {};
-  try {
-    hooks.drop({ player, location: death, shouldDropItems: true, item: { getId: () => 6585, getAmount: () => 1, getMeta: () => ({ charges: 30000 }) }, dropEligible: true, handled: false });
-    hooks.drop({ player, location: death, shouldDropItems: true, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, handled: false });
-    hooks.deathDrops({ player, location: death, items: [], untradeables: [] });
-  } finally {
-    Dream.dreamOf = original;
-  }
-  assert.deepEqual(player.messages, ["Your items left with Shura have been lost."], "said once, for the earlier lot");
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE).paid, false);
-  collectAll(player, "Shura", 9414);
-  assert.equal(player.coins.amount, 40_000, "the fee is taken for the new lot");
-  assert.deepEqual(player.added, [[6585, 1, { charges: 30000 }], [4151, 1]], "the same death's items stay together; the first death's food is gone");
-});
-
-test("a dream death that loses nothing still loses the earlier lot", () => {
-  const player = fakePlayer();
-  player.setAttribute(Common.HELD_ITEMS_ATTRIBUTE, { holder: "senga", items: [[385, 5]], paid: false });
-  const original = Dream.dreamOf;
-  Dream.dreamOf = (who) => (who === player ? { phosani: true, players: new Set([player]) } : null);
-  try {
-    hooks.deathDrops({ player, location: {}, items: [], untradeables: [] });
-  } finally {
-    Dream.dreamOf = original;
-  }
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE), null);
-  assert.deepEqual(player.messages, ["Your items left with Sister Senga have been lost."]);
 });
 
 test("Sister Senga's introduction never leaves an action mid-chain, and sets its varbits in order", () => {
@@ -502,7 +439,8 @@ function sporeFight(t, phosani = false) {
   const objects = new Set();
   const players = [];
   const achievements = [];
-  const location = (x, y) => ({ getX: () => x, getY: () => y, getZ: () => 0 });
+  let cycle = 0;
+  const location = (x, y) => ({ getX: () => x, getY: () => y, getZ: () => 0, clone() { return this; } });
   const movement = { setBlockMovement: () => movement, reset() {} };
   const fight = Object.assign(Object.create(Fight.Fight.prototype), {
     phosani, tick: 0, events: [], phase: 1, phaseCount: 3, hitpoints: 3200,
@@ -512,7 +450,11 @@ function sporeFight(t, phosani = false) {
     players: () => players,
     boss: {
       isRegistered: () => true, getCombat: () => ({ getLastAttack: () => ({ reset() {} }) }),
+      getLocation: () => location(100, 100), getSize: () => 5,
       moveTo() {}, performAnimation() {}, performGraphic() {}, showHitsplat() {},
+      telejump: (loc) => packets.push([fight.tick, "telejump", loc.getX(), loc.getY()]),
+      faceTile: (loc) => packets.push([fight.tick, "face", loc.getX(), loc.getY()]),
+      exactMove: (loc) => packets.push([fight.tick, "exactmove", loc.getX(), loc.getY()]),
       getMovementQueue: () => movement, setUntargetable() {},
       setNpcTransformationId: (id) => packets.push([fight.tick, "form", id]),
     },
@@ -527,12 +469,24 @@ function sporeFight(t, phosani = false) {
     core: {
       ...fakeApi.core,
       GameObject: class {
-        constructor(id, loc) { this.id = id; this.loc = loc; }
+        constructor(id, loc, type = 10, face = 0) { this.id = id; this.loc = loc; this.type = type; this.face = face; }
         getLocation() { return this.loc; }
+        getType() { return this.type; }
+        getFace() { return this.face; }
       },
       Animation: class { constructor(id) { this.id = id; } },
       Graphic: class { constructor(id) { this.id = id; } },
       ObjectManager: { register: (obj) => objects.add(obj), deregister: (obj) => objects.delete(obj) },
+      HitDamage: class { constructor(value, mask) { this.value = value; this.mask = mask; } },
+      HitMask: { RED: 16, BLUE: 12 },
+      World: { getProcessCycle: () => cycle },
+      Projectile: { centreOf: () => location(100, 100) },
+      PrayerHandler: {
+        PROTECT_FROM_MELEE: 0, PROTECT_FROM_MISSILES: 1, PROTECT_FROM_MAGIC: 2,
+        isActivated: (player, handle) => player.prayers.has(handle),
+        SMITE: 3,
+        getHeadHint: (player) => (player.prayers.has(0) ? 0 : player.prayers.has(1) ? 1 : player.prayers.has(2) ? 2 : player.prayers.has(3) ? 4 : -1),
+      },
       ChatType: { SPAM: 105 },
       Skill: { PRAYER: 5 },
     },
@@ -549,6 +503,14 @@ function sporeFight(t, phosani = false) {
       getLocation: () => player.tile, move: (x, y) => { player.tile = location(x, y); },
       isRegistered: () => true, isPlayer: () => true,
       isRunningReturn: () => player.running, setRunning: (running) => { player.running = running; },
+      prayers: new Set(),
+      getAppearance: () => player.appearance,
+      appearance: {
+        hint: -1,
+        getHeadHint() { return this.hint; },
+        setHeadHint(hint) { this.hint = hint; },
+      },
+      performGraphic(graphic) { record("graphic", graphic.id); },
       sendMessage: (text) => record("game", text), forceChat: (text) => record("overhead", text),
       getSkillManager: () => ({ getCurrentLevel: () => 85, setCurrentLevel() {} }),
       getPacketSender: () => ({
@@ -564,6 +526,7 @@ function sporeFight(t, phosani = false) {
   }
 
   function tick(move) {
+    cycle++;
     fight.process();
     move?.();
     for (const player of players) fight.processPlayer(player);
@@ -573,7 +536,7 @@ function sporeFight(t, phosani = false) {
   }
   const lines = () => packets.filter(([, type, text]) => type === "game" && [SPORE_INFECTED, SPORE_REINFECTED, SPORE_WORN].includes(text));
   const bursts = () => packets.filter(([, type, , anim]) => type === "loc" && anim === 8632);
-  return { fight, packets, objects, addPlayer, tick, until, lines, bursts, achievements };
+  return { fight, packets, objects, addPlayer, tick, until, lines, bursts, achievements, processCycle: () => cycle };
 }
 
 test("re-infection restarts the 25-tick duration and skips the yawn due on that tick", (t) => {
@@ -629,6 +592,21 @@ test("two spores arm at +5 and a player beside both bursts them at +6 after step
     ["game", "varp", "loc", "area sound", "loc", "area sound"]);
 });
 
+test("a second spore special clears the spores still standing from the first", (t) => {
+  t.mock.method(Common, "pick", () => [[5, 5], [10, 10]]);
+  const { fight, objects, until } = sporeFight(t);
+  Spores.start(fight);
+  until(5);
+  assert.deepEqual([...objects].map(({ id }) => id), [37739, 37739]);
+  Common.pick.mock.mockImplementation(() => [[20, 20]]);
+  Spores.start(fight);
+  until(11);
+  const standing = [...objects].filter(({ id }) => id === 37738 || id === 37739);
+  assert.deepEqual(standing.map(({ id, __sporeTile }) => [id, __sporeTile]), [[37739, [20, 20]]],
+    "only the second special's spore stands; the first special's spores are cleared");
+  assert.equal(fight.spores.locs.length, 1);
+});
+
 test("the thirtieth-tick mass burst checks the previous tile for infection", (t) => {
   t.mock.method(Common, "pick", () => [[5, 5], [6, 5]]);
   const { fight, addPlayer, tick, until, lines, bursts } = sporeFight(t, true);
@@ -669,7 +647,8 @@ test("Phosani's spores survive the charge, then burst at the blast and end drows
   assert.ok(player.running);
   assert.deepEqual(lines(), [[9, "game", SPORE_INFECTED]]);
   assert.deepEqual(packets.filter(([, kind]) => kind === "overhead"), [[11, "overhead", "*yawn*"]]);
-  assert.equal(objects.size, 0);
+  assert.deepEqual([...objects].map(({ id }) => id), [29733, 29733, 29733],
+    "each burst spore leaves the invisible loc live replaces it with (1757 4642)");
 });
 
 test("the Nightmare's last totem blast bursts the spores four ticks after the charge", (t) => {
@@ -717,4 +696,118 @@ test("the spore summon line is spam with its original colour and text", (t) => {
   Spores.start(fight);
   until(2);
   assert.deepEqual(packets.filter(([, , text]) => text === SPORE_SUMMONED), [[2, 105, SPORE_SUMMONED]]);
+});
+
+test("the withered flowers are replaced by the invisible loc live sends, on every tile (rsprox 1757 4092)", (t) => {
+  const { fight, objects, until } = sporeFight(t);
+  Flowers.start(fight);
+  until(5 + 9);
+  const placed = [...objects].map(({ loc, id }) => [loc.getX(), loc.getY(), id]);
+  assert.equal(placed.length, 39, "the cross: 20 safe tiles and 19 unsafe ones");
+  assert.ok(placed.every(([, , id]) => id === 37745 || id === 37742), "open flowers, safe and berries");
+  until(5 + 30 + 1);
+  assert.equal(objects.size, 39, "no flower is removed: each becomes the invisible loc");
+  assert.deepEqual([...objects].map(({ loc }) => [loc.getX(), loc.getY()]).sort(),
+    placed.map(([x, y]) => [x, y]).sort(), "the same tiles");
+  assert.ok([...objects].every(({ id }) => id === 29733));
+});
+
+test("her magic and ranged hits are struck on the tick they land, not when the shot leaves", (t) => {
+  const { fight, addPlayer, until } = sporeFight(t, true);
+  const player = addPlayer();
+  const strikes = [];
+  const shots = [];
+  t.mock.method(Math, "random", () => 0.9);
+  t.mock.method(Common, "projectile", (area, from, to, spec) => { shots.push({ tick: fight.tick, from, to, spec }); });
+  t.mock.method(Common, "strike", (npc, target, style, maxHit, delay, options) => {
+    strikes.push({ tick: fight.tick, style, maxHit, delay, prayed: options.prayed });
+  });
+  Attacks.attack(fight, player);
+  until(3);
+  assert.deepEqual(strikes, [], "nothing is struck while the shot is still in the air");
+  assert.equal(shots.length, 1, "the shot goes out three ticks after her animation");
+  assert.deepEqual([shots[0].from.getX(), shots[0].from.getY()], [100, 100], "from her centre tile");
+  assert.equal(shots[0].to, player.getLocation(), "at the player's tile, not locked onto them");
+  assert.equal(shots[0].spec.startHeight, 86.5, "the captured start height (346 on the wire)");
+  assert.equal(shots[0].spec.endHeight, 31);
+  until(4);
+  assert.equal(strikes.length, 1, "the hit lands on the fourth tick");
+  assert.equal(strikes[0].tick, 4);
+  assert.equal(strikes[0].delay, 0);
+  assert.equal(strikes[0].maxHit, Common.data.attacks.phosaniMaxHits.ranged);
+  assert.equal(strikes[0].prayed("ranged", "ranged"), 0, "the prayer is applied as the fight does");
+});
+
+test("her blast waits for the last sleepwalker's death animation, then blasts a tick later (rsprox 1757 4268-4269)", (t) => {
+  const { fight, packets, tick, until } = sporeFight(t);
+  let deathAnimated = null;
+  Sleepwalkers.attachSleepwalkers({
+    onCombatHitRoll() {}, onNpcHitModify() {}, onNpcDeath() {},
+    onNpcDeathAnimation(handler) { deathAnimated = handler; },
+  });
+  const walker = {
+    __nightmareFight: fight, __nightmareWalker: { walkAt: 0 },
+    isRegistered: () => true, getHitpoints: () => 0,
+    getLocation: () => ({ getX: () => 0, getY: () => 0, getZ: () => 0 }),
+  };
+  fight.walkers = [walker];
+  fight.sleepwalkState = { spawned: 1, absorbed: 0, risen: true, blasted: false, readyAt: 0, done() {} };
+  fight.boss.performAnimation = (animation) => packets.push([fight.tick, "anim", animation.id]);
+  const blasts = () => packets.filter(([, kind, id]) => kind === "anim" && id === Common.data.sleepwalkers.blastAnim);
+  tick();
+  assert.equal(fight.walkers.length, 0, "the dead walker leaves the walk");
+  assert.deepEqual(blasts(), [], "no blast while its death animation has not started");
+  until(3);
+  assert.deepEqual(blasts(), [], "the engine starts a moving walker's death animation two or three ticks after the killing hit");
+  deathAnimated({ npc: walker });
+  tick();
+  assert.deepEqual(blasts(), [[4, "anim", Common.data.sleepwalkers.blastAnim]], "the tick after the animation");
+});
+
+test("her curse shows the shuffled protection over the head while the prayerbook keeps the clicked one", (t) => {
+  const { fight, addPlayer, tick } = sporeFight(t);
+  const player = addPlayer();
+  player.prayers.add(2); // Protect from Magic, clicked
+  player.appearance.hint = 2;
+  fight.curse.set(player, { actions: 5, ending: false });
+  tick();
+  assert.equal(player.appearance.hint, 1, "overhead missiles; the prayerbook still shows magic");
+  player.prayers.clear();
+  player.prayers.add(1); // switched to missiles during the curse
+  tick();
+  assert.equal(player.appearance.hint, 0, "a switched prayer is shown shuffled too: missiles now stops melee");
+  player.prayers.clear();
+  tick();
+  assert.equal(player.appearance.hint, -1, "no protection: no overhead");
+  player.prayers.add(1);
+  fight.curse.delete(player);
+  tick();
+  assert.equal(player.appearance.hint, 1, "when the curse lifts the overhead is the clicked prayer again");
+});
+
+test("her curse leaves an overhead that is not a protection (Smite, Redemption, Retribution) as it is", (t) => {
+  const { fight, addPlayer, tick } = sporeFight(t);
+  const player = addPlayer();
+  player.prayers.add(3); // Smite: the curse shuffles only the three protections
+  player.appearance.hint = 4;
+  fight.curse.set(player, { actions: 5, ending: false });
+  tick();
+  assert.equal(player.appearance.hint, 4, "Smite stays over the head while cursed");
+  fight.curse.delete(player);
+  tick();
+  assert.equal(player.appearance.hint, 4, "and after the curse lifts");
+});
+
+test("she telejumps to the lane start facing the way she will surge (rsprox: every face coord along the surge)", (t) => {
+  const { fight, packets, until } = sporeFight(t);
+  Surge.start(fight);
+  until(Common.data.surge.surgeTicks);
+  const tele = packets.find(([, kind]) => kind === "telejump");
+  const face = packets.find(([, kind]) => kind === "face");
+  const move = packets.find(([, kind]) => kind === "exactmove");
+  assert.ok(tele && face && move, "a telejump, a face coord and the surge");
+  assert.equal(tele[0], Common.data.surge.jumpTicks, "she is at the lane start two ticks after leaving");
+  assert.equal(face[0], tele[0], "the face coord goes out with the telejump, as live's does");
+  const dir = (from, to) => [Math.sign(to[2] - from[2]), Math.sign(to[3] - from[3])];
+  assert.deepEqual(dir(tele, face), dir(tele, move), "she faces the way she surges");
 });

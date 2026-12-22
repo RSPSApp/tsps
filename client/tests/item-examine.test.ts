@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { itemExamineText, NOTED_EXAMINE, type ItemExamineDefinition } from "../game/itemExamine";
+import { itemExamineText, type ItemExamineDefinition } from "../game/itemExamine";
 
 // Cache-shaped rows for the three gold bar forms and a few edge cases.
 const DEFS: Record<number, ItemExamineDefinition> = {
@@ -15,7 +15,7 @@ const DEFS: Record<number, ItemExamineDefinition> = {
 const load = (id: number) => DEFS[id];
 
 assert.equal(itemExamineText(2357, load), "It's a bar of gold.", "a real item keeps its cache examine");
-assert.equal(itemExamineText(2358, load), NOTED_EXAMINE, "a note uses the shared line");
+assert.equal(itemExamineText(2358, load), "Swap this note at any bank for the equivalent item", "a note uses the shared line");
 assert.equal(itemExamineText(13890, load), "It's a bar of gold.", "a placeholder examines as its real item");
 assert.equal(itemExamineText(2, load), "No text", "an item with no examine falls back to its name");
 assert.equal(itemExamineText(3, load), null, "a placeholder whose base is unknown has nothing to show");

@@ -9,22 +9,45 @@ The new controller affects quest NPC 3616 only; Nightmare Zone forms are unchang
 
 - Materialized Treus uses floor tiles reachable from the owner's walking component, excluding
   crane footprints and cramped dead-end landing tiles. His initial cinematic spawn is retained.
+- His spawn tile is walled in, so the summon scene ends with one glide of its own: seven ticks
+  after the summon he fades out and glides to open floor (rev 243 run, ticks 1484-1497), then
+  holds still there until attacked.
 - Taking an attack starts the retreat cycle. He becomes the cache's non-attackable faded form,
   glides through obstacles, and reappears on connected, walkable ground. Existing HP is retained;
-  pending incoming damage is denied while intangible. Freezes cannot stop the encounter movement.
-- The hint arrow follows the same NPC. Normal combat targeting supplies facing while visible;
+  pending incoming damage is denied once he is in the faded form, but a hit landing on the
+  fade-out tick still counts (ticks 1611, 1632, 1653). He stays visible for a time that shrinks
+  with his hitpoints but never drops below 5 ticks, the shortest captured window, so ranged and
+  magic can land. Freezes cannot stop the encounter movement.
+- The hint arrow follows the same NPC: at the end of the summon `current_hint_arrow` (varbit
+  14192) goes to 7, the arrow is reset and then set on his NPC index (rev 243 run, tick 1491; the
+  only hint packet of the fight, 7 ticks after the summon; here it goes out when the
+  introduction ends, 3 ticks after it). His faded glide is sent as teleports without the jump flag
+  (ticks 1492-1496), so the client keeps him, and the arrow, in view. Normal combat targeting supplies facing while visible;
   movement is blocked and the scripted combat method adds no generic hits or attack sounds.
   Fading and suspension release the target; reappearance and re-entry reacquire it.
 - Outside an active crane or cart lane, pickaxe projectiles roll Ranged damage up to 15. Protect from Missiles reduces
   the damage to two thirds (maximum 10), rather than fully blocking it. A nearby visible Treus
   sometimes uses a standard melee roll up to 8 instead.
-- An adjacent loading crane faces and begins its swing on the same tick, plays sound 1608,
+- A loading crane swings at a fighter directly beside it, against one of its sides and not at a
+  corner (Wiki: "the square directly adjacent to them"; in the rev 243 run every swing aimed at
+  such a tile, and no tick settles the corners either way). It faces and begins its swing on the same tick, plays sound 1608,
   and applies up to 10 typeless damage on the next tick. The target is committed when the
   swing starts: moving around the crane does not cancel that pending impact. Shared cranes
   cannot select an opposite-side player without a matching visible swing.
-- Carts move along the straight cache-placed rail run they guard while an engaged fighter is
-  on that run. Overlap deals up to 9 typeless damage per cart per tick. They do not follow off-track
-  targets. Their visual position advances once per world cycle, while each owner's collision is
+- A cart rests at one end of its run. Two ticks after an engaged fighter steps on the run (rev 243
+  run, ticks 1565 to 1567 and 1585 to 1587) it sets off, if a fighter is still on the run then:
+  running across the tracks does not start it (Wiki: "can be easily avoided by running across
+  the tracks instead as the cart will only move when the player is in its target range"; ticks
+  1509, 1532-1533, 1539 and 1558: crossings drew no cart). Once started it rolls to the other
+  end, a tile a tick without stopping, as teleports without the jump flag and with no animation
+  (ticks 1567-1580: 2781,4462 to 2795,4462), and rests there, whoever is left on the run (the
+  fighter left the run at tick 1593 and the cart rolled on to its end at tick 1600). On the tick it rolls onto the fighter's tile the fighter is
+  shoved one tile on, also one tile past the cart's last tile: an exact move over client cycles 10
+  to 30 from the tile left, `human_stumble_back_continuous` (1441) and a facing back at the cart,
+  with a hitsplat and `cart_hit` (1603) every tick (ticks 1569-1580: 0, 0, 0, 5, 5, 0, 7, 0, 0, 5,
+  8, 4). The Wiki gives up to 9 a tick. The runs are a table in `Encounter.HauntedMine.js`, from
+  the tiles the carts were seen resting on (rsprox 1768, 1846, 3063 and two private runs). The
+  carts advance once per world cycle, while each owner's collision is
   checked on that owner's post-movement turn. Players without an active encounter take no damage.
 - The innocent-looking key stays on its existing crate spawn (2788,4455), with wandering and
   ordinary NPC stepping disabled by the room Area. It is reachable from beside the crate.
@@ -50,7 +73,7 @@ Verified against `osrs-242_2026-11-03` gamevals and actual map/NPC placements:
   `crane_posessed_mine` 3618; `hauntedmine_boss_cart` 3620.
 - `ghost_update_tendrill_attack` 5540 / `_summoning` 5545;
   `bossghost_fade_in` 1438 / `_fade_out` 1439.
-- `mining_crane_attack` 1452, `hauntedmine_cart_travel` 1453,
+- `mining_crane_attack` 1452,
   `pickaxe_summon_effect_spotanim` 308 / `pickaxe_travel_spotanim` 309.
 - `lotr_trackstraight`, curves and point tiles come directly from the room's cache placements.
   Machinery anchors come from its registered static NPCs; no replacement actors are spawned.
@@ -92,8 +115,16 @@ The Wiki does not specify all clocks or probabilities. These choices are explici
 - Crane target-selection range/sector and its recovery timer remain estimates. The face/swing
   ordering, sound and next-tick impact now follow recording 1768 rather than private calibration.
 - Idle fights expire after 1,000 ticks (ten minutes). The Wiki establishes eventual reset, not its timer.
-- Carts currently guard straight runs inferred from their cache starting rail. Retail curve/branch
-  selection, exact cart activation ranges and the low-HP acceleration schedule remain unpinned.
+- Ours: what starts a cart is only recorded for the one run (a fighter standing on it); a fighter
+  who crossed two other runs for a tick or two (ticks 1509, 1532-1533, 1539, 1558) drew no cart.
+  The two short runs on y 4456 were never recorded moving. A shove into a blocked tile moves no
+  one and deals no hit. A hold with no following shove ends by itself after 2 ticks.
+- The Wiki's "the cart will only move when the player is in its target range" is read as the
+  condition for a cart to start, the context it is given in (avoiding the cart by running across
+  the tracks). Read as a rule for a rolling cart too, it would differ from the recording (ticks
+  1593-1600), which is followed there. The Wiki's carts activating "much more
+  frequently" as Treus nears death are not implemented. The crane's recovery between swings is unchanged: back-to-back swings were recorded
+  (ticks 1560 and 1561).
 - Exact pickaxe accuracy and the unobserved sound variants still need comparison. The
   implementation uses the existing NPC's combat stats; it does not invent or override generated stats.
 
@@ -104,7 +135,7 @@ Private browser testing verified the encounter is playable and informed the abov
 
 `haunted-mine-terrain.test.cjs` now covers the real cache's reachable landing component, intro
 lock, fading/invulnerability/HP preservation, faster low-HP fades, projectile/prayer damage,
-committed crane impacts, rail-bound cart movement, multi-fighter ordering, spectator isolation, suspend /
+committed crane impacts, crane corners, cart runs and shoves, the hint arrow, multi-fighter ordering, spectator isolation, suspend /
 resume / expiry, lifecycle cleanup, stale replacement callbacks and the real quest summon /
 death / key progression. A real hit-queue test forces a successful roll and verifies a
 protected 15-damage pickaxe attack removes 10 HP.

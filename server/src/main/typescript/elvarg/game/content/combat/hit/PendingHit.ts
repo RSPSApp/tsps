@@ -96,6 +96,10 @@ export class PendingHit {
     private failedAccuracyChecks = 0;
     private handleAfterHitEffects: boolean;
     private experience = true;
+    /** PendingHitConfig.statusDamage. */
+    private statusDamage = false;
+    /** getBlockedDamage. */
+    private blockedDamage: number | undefined;
     /** Whether the hit sets off the target's Vengeance (an attack the Wiki says doesn't: the Echo Thermonuclear smoke devil's shots). */
     private vengeance = true;
     /** The skills the usual combat XP is split across, when not the attacker's fight style. */
@@ -113,10 +117,22 @@ export class PendingHit {
     private requireFirstAccurate = false;
     /** Spell selected when this hit was launched; the caster may clear it before impact. */
     private spell: CombatSpell | null = null;
+    /**
+     * False for the extra victims a burst or barrage catches around the target it was cast on. Only
+     * MagicCombatMethod sets it: every other hit, a chinchompa's blast victims included, keeps true.
+     */
+    private primaryTarget = true;
+    /**
+     * What of this hit's landing was already sent at the cast, delayed to the impact: an Ancient spell sends
+     * every victim's impact (or splash) graphic, block animation and sound on the cast tick.
+     */
+    private readonly queuedImpact = { graphic: false, sound: false, block: false };
     /** A roll hook (Verac's set) let this hit through protection prayers. */
     private protectionBypassed = false;
     /** Attack kind whose protection prayer is checked when the hit lands. */
     private protectionType: CombatType;
+    /** What the right protection prayer lets through of this hit, when not the usual share (setProtectionShare). */
+    private protectionShare: number | undefined;
     /** Protection/Elysian stages already run on this hit object, so a replay cannot double them. */
     private impactProtectionApplied = false;
     private impactIncomingApplied = false;
@@ -207,8 +223,12 @@ export class PendingHit {
             // Defensive reactions are resolved when the hit lands, not when it is rolled:
             // a PendingHit only records the raw damage (already capped to the target's HP).
             if (typeof delayOrConfig === "object" && delayOrConfig?.statusDamage === true) {
-                const amount = Math.max(0, Math.min(target.getHitpoints(), Math.floor(delayOrConfig.damage ?? 0)));
-                this.hits = [new HitDamage(amount, HitMask.RED)];
+                this.statusDamage = true;
+                const dealt = Math.max(0, Math.floor(delayOrConfig.damage ?? 0));
+                const unhurt = this.targetTakesNothing();
+                if (unhurt) this.blockedDamage = dealt;
+                const amount = unhurt ? 0 : Math.min(target.getHitpoints(), dealt);
+                this.hits = [unhurt ? new HitDamage(dealt, HitMask.RED).block() : new HitDamage(amount, HitMask.RED).markCounted()];
                 this.accurate = true;
                 this.totalDamage = amount;
                 this.experience = false;
@@ -256,6 +276,21 @@ export class PendingHit {
         return this;
     }
 
+    /** False when this is an extra victim a burst or barrage caught, not the target it was cast on. */
+    public setPrimaryTarget(primary: boolean): PendingHit {
+        this.primaryTarget = primary;
+        return this;
+    }
+
+    public isPrimaryTarget(): boolean {
+        return this.primaryTarget;
+    }
+
+    /** The parts of this hit's landing already sent at the cast (see queuedImpact); the landing skips them. */
+    public getQueuedImpact(): { graphic: boolean; sound: boolean; block: boolean } {
+        return this.queuedImpact;
+    }
+
     public getHits(): HitDamage[] {
         return this.hits;
     }
@@ -271,9 +306,8 @@ export class PendingHit {
     public capDamageToBudget(): void {
         if (!this.damageBudget) return;
         for (const damage of this.hits) {
-            const value = Math.max(0, Math.min(damage.getDamage(), this.damageBudget.remaining));
-            damage.setDamage(value);
-            this.damageBudget.remaining -= value;
+            damage.capTo(this.damageBudget.remaining);
+            this.damageBudget.remaining -= damage.getDamage();
         }
         this.updateTotalDamage();
     }
@@ -315,6 +349,20 @@ export class PendingHit {
     /** Content that rerolls the hit later may still declare it prayer-piercing. */
     public markProtectionBypassed(): void {
         this.protectionBypassed = true;
+    }
+
+    /**
+     * Lets the right protection prayer through for `share` of this hit (0.25: a quarter) instead of
+     * the usual share (none from an NPC, 60% between players). The prayer is still read at the
+     * usual time (applyProtectionPrayer), so a flick on the attack tick counts either way:
+     * prayer-piercing chip damage, unlike bypassProtectionPrayer, which ignores the prayer.
+     */
+    public setProtectionShare(share: number): void {
+        this.protectionShare = Number.isFinite(share) ? Math.max(0, share) : undefined;
+    }
+
+    public getProtectionShare(): number | undefined {
+        return this.protectionShare;
     }
 
     /** The attack kind whose protection prayer is checked when the hit is queued. */
@@ -383,6 +431,28 @@ export class PendingHit {
         return this.hitDelays;
     }
 
+    /** An NPC nothing hurts just now (NPC.setTakesNoDamage): every hit on it rolls a 0. */
+    private static takesNoDamage(target: Mobile): boolean {
+        return target?.isNpc?.() === true && target.getAsNpc?.()?.isTakingNoDamage?.() === true;
+    }
+
+    /** Whether the target is immune to this hit as it is rolled: its content says so (onNpcImmune), or nothing hurts it. */
+    private targetTakesNothing(): boolean {
+        return (this.target?.isNpc?.() === true
+            && PluginManager.isNpcImmune(this.target.getAsNpc?.(), this, this.combatType, this.attacker))
+            || PendingHit.takesNoDamage(this.target);
+    }
+
+    /** A burn or another fixed hit that isn't an attack of its own (PendingHitConfig.statusDamage). */
+    public isStatusDamage(): boolean {
+        return this.statusDamage;
+    }
+
+    /** What the target's immunity kept off it, before the hitpoints cap; undefined when it was not immune as this was rolled. */
+    public getBlockedDamage(): number | undefined {
+        return this.blockedDamage;
+    }
+
     private prepareHits(hitAmount: number, rollAccuracy: boolean, fixedDamage?: number, bypassProtectionPrayer = false): HitDamage[] {
         // Check the hit amounts.
         if (hitAmount > 4) {
@@ -400,6 +470,7 @@ export class PendingHit {
         // Utility-only specials (e.g. stat boosts that resolve outside the hit
         // pipeline) declare skipAttack and produce no hitsplat.
         const traits = fixedDamage === undefined && !this.ordinary ? CombatSpecial.activeTraitsFor(this.attacker) : null;
+        const standard = fixedDamage === undefined && !this.attacker.isSpecialActivated?.();
         // Keep the special identity paired with these traits before prepare hooks can change the attacker.
         const specialId = traits ? this.attacker.getAsPlayer().getCombatSpecial()?.getId() : undefined;
         if (traits?.skipAttack === true) {
@@ -436,17 +507,25 @@ export class PendingHit {
         // lands leaves the already-capped damage non-lethal. It also keeps XP
         // honest, since XP is awarded from this total at swing time rather than
         // from an uncapped overkill roll. Protection, Elysian and incoming-damage
-        // reactions are deliberately not applied here: they are read at impact.
+        // reactions are deliberately not applied here: they are read later, and scale
+        // the roll this cap cut rather than the capped amount (HitDamage.capTo).
         let remaining = Math.max(0, this.target.getHitpoints());
+        const unhurt = this.targetTakesNothing();
+        if (unhurt) this.blockedDamage = 0;
         const capToRemaining = (damage: HitDamage): HitDamage => {
             // Final per-splat roll adjustments precede HP/budget caps and swing-time XP.
             // `hits` is still being built: consumers edit `damage`, not getHits().
             PluginManager.emitCustomEvent("combat:hit-finalize", {
-                attacker: this.attacker, target: this.target, hit: this, damage,
+                attacker: this.attacker, target: this.target, hit: this, damage, standard,
             });
-            if (damage.getDamage() > remaining) {
-                damage.setDamage(remaining);
+            if (unhurt) {
+                this.blockedDamage = (this.blockedDamage ?? 0) + damage.getDamage();
+                // The roll itself is kept: a Blood spell still heals from it (CombatSpell.wouldHaveDealt).
+                damage.block();
+            } else {
+                damage.markCounted();
             }
+            damage.capTo(remaining);
             remaining -= damage.getDamage();
             return damage;
         };
@@ -642,8 +721,16 @@ export class PendingHit {
             successfulRolls = rollCount;
         } else {
             const fixed = traits.fixedAccuracyRollMultiplierWhenTargetAtOrBelowMaximumDamage;
-            if (fixed !== undefined && this.target.getHitpoints() <= DamageFormulas.sourceMaxHit(this.attacker, this.combatType)) {
-                successfulRolls = AccuracyFormulasDpsCalc.rollFixedAccuracy(this.attacker, this.target, attackType, fixed, defenceType, projectedDefenceLevel) ? 1 : 0;
+            if (fixed !== undefined) {
+                const sourceMax = DamageFormulas.sourceMaxHit(this.attacker, this.combatType);
+                // The special's own maximum (Sunspear: 70% of the max hit), not the unscaled max hit.
+                const maximumDamage = Math.max(0, Math.floor(sourceMax * (traits.maximumDamageMultiplier ?? 1))
+                    + Math.trunc(traits.maximumDamageBonus ?? 0));
+                if (this.target.getHitpoints() <= maximumDamage) {
+                    successfulRolls = AccuracyFormulasDpsCalc.rollFixedAccuracy(this.attacker, this.target, attackType, fixed, defenceType, projectedDefenceLevel) ? 1 : 0;
+                } else {
+                    successfulRolls = AccuracyFormulasDpsCalc.rollAccuracyCount(this.attacker, this.target, attackType, rollCount, defenceType, projectedDefenceLevel);
+                }
             } else {
                 successfulRolls = AccuracyFormulasDpsCalc.rollAccuracyCount(this.attacker, this.target, attackType, rollCount, defenceType, projectedDefenceLevel);
             }

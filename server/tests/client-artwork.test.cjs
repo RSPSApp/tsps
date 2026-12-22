@@ -16,12 +16,14 @@ test("the admin saves and resets both images served by the world", async t => {
   const background = fs.readFileSync(path.resolve(__dirname, "../../client/public/images/loading-bg.jpg"), "base64");
   const resources = new Map();
   const sprites = require("../plugins/world/CustomSprites.plugin");
-  sprites.register({ registerContentEndpoint: (name, handler) => resources.set(name, handler), log() {} });
+  let clientProfile;
+  sprites.register({ core: { WorldDefinition: { getWorldClientProfile: () => clientProfile } },
+    registerContentEndpoint: (name, handler) => resources.set(name, handler), log() {} });
   const sprite = () => resources.get("sprites")(null, ["30000"]);
   assert.equal(resources.has("client-background"), false);
   const title = () => resources.get("login-screen")(null, []);
   assert.equal(sprite(), undefined);
-  assert.deepEqual(title(), { showFlames: true, showLogo: true });
+  assert.deepEqual(title(), { showFlames: true, showLogo: true, hideWorldList: false });
 
   const token = "client-artwork-test-token";
   const access = { token, loopback: true, port: () => server.address().port };
@@ -40,11 +42,13 @@ test("the admin saves and resets both images served by the world", async t => {
   assert.equal((await save("background", background)).status, 200);
   assert.deepEqual(await (await fetch(base + "banner", { headers })).json(), { data: banner });
   assert.deepEqual(sprite(), { id: 30000, png: banner });
-  assert.deepEqual(title(), { showFlames: true, showLogo: true, jpg: background });
-  fs.writeFileSync("data/client-artwork/login-screen.json", JSON.stringify({ showFlames: false, showLogo: false }));
-  assert.deepEqual(title(), { showFlames: false, showLogo: false, jpg: background });
+  assert.deepEqual(title(), { showFlames: true, showLogo: true, hideWorldList: false, jpg: background });
+  fs.writeFileSync("data/client-artwork/login-screen.json", JSON.stringify({ showFlames: false, showLogo: false, hideWorldList: true }));
+  clientProfile = { name: "Test", required: ["real-weather"] };
+  assert.deepEqual(title(), { showFlames: false, showLogo: false, hideWorldList: true, jpg: background, clientProfile });
+  clientProfile = undefined;
   assert.equal((await save("banner", null)).status, 200);
   assert.equal((await save("background", null)).status, 200);
   assert.equal(sprite(), undefined);
-  assert.deepEqual(title(), { showFlames: false, showLogo: false });
+  assert.deepEqual(title(), { showFlames: false, showLogo: false, hideWorldList: true });
 });

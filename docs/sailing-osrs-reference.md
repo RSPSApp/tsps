@@ -95,7 +95,7 @@ Deck tile relative to each template zone, level 1 unless noted. Part ids depend 
 
 - **Speeds are fine units (1/128 tile) per tick.** 192 is 1.5 tiles, 256 is 2 and 320 is 2.5, matching the wiki's base speed for wooden, teak and camphor hulls.
 - **Per-style defence**, varps 5159-5165 (stab, slash, crush, magic, heavy, standard and light ranged): raft 24, 11, 6, 9, 4, 13, 26; skiff (camphor) 103, 76, 54, 66, 34, 68, 111.
-- **Resistances** (19248 storm, 19249 rapids, 19252 fetid water, 19253 crystal-flecked): 1 or 2 on the skiff and sloop, none on the raft.
+- **Resistances** (19248 storm, 19249 rapids, 19252 fetid water, 19253 crystal-flecked, 19254 tangled kelp, 19255 icy seas): 1 or 2 on the skiff and sloop, none on the raft.
 - Current HP (19181) is separate from max: the captured raft was at 13 of 20.
 
 ## Boarding
@@ -252,11 +252,12 @@ Captured buying a raft from Shipwright Sam at Port Sarim (rev 241, 2026-10-18) a
 
 From a capture of docking at Port Sarim's buoy and disembarking at its gangplank. The ports are the cache's, in `server/plugins/skills/sailing/data/sailing-ports.json`.
 
-**Ports** are db table 194: port id (column 0), name (1), the name in a sentence ("the Pandemonium", 2), the Sailing level to dock there (4), and a requirement for some (5, not used yet). There are 59 rows. Ids 32 and up are islands ("mooring points"), whose gangplanks are scenery rather than jetty planks.
+**Ports** are db table 194: port id (column 0), name (1), the name in a sentence ("the Pandemonium", 2), the Sailing level to dock there (4), and a requirement for some (5, not used yet). There are 62 rows in revision 243. Ids 32 and up are islands ("mooring points"), whose gangplanks are scenery rather than jetty planks.
 
 **Every port has a docking buoy and a gangplank**, placed by the cache map:
 - the buoy is loc **59769 + port id**, "Buoy" with op "Dock";
 - the gangplank is loc **59835 + port id**, a multiloc on varbit 19104 (Board / Disembark; ports also have Board-previous and Board-friend).
+- The Graveyard (61, revision 243) is outside both runs: its buoy is loc 63924 (`sailing_docking_buoy_the_graveyard`) and its mooring point 63925 (`sailing_mooring_the_graveyard`).
 
 Red Rock and Last Light have neither, so they're left out.
 
@@ -367,7 +368,7 @@ Transcript:Junior Jim).
 - **Flags** (column 29, table 184): oak logs ×4 and a rope are used, the fabric roll is needed and kept (Wiki: Flags). 34 XP. `sailing_boat_N_flag` (block +13; sidepanel 19169) is the row's column 13 (1-3); swamp cruiser's set 0 → 2.
 - **Eternal brazier** (column 31, table 185): Sailing 78, Construction 72, 1,373 XP (capture and Wiki). Sets `sailing_boat_N_brazier` (block +14; sidepanel 19170) to 1 and `sailing_sidepanel_boat_icyseas_resistant` (19255), from its stats row's column 32.
 - Each row's loc column is `[coord, id, rotation, shape]`; the coord is a tile of the type's base template, so its deck tile is the coord less the template's corner.
-- Sail patterns (column 27, table 230) are newer than the captures (rev 241); tsps doesn't build them yet.
+- **Sail patterns** (column 27, table 230; newer than the captures, so from the rev 243 cache and the Wiki's Sail patterns page): ten rows a boat type, in the order Plain, Black, Yellow, Purple, Green, Blue, Pink, Red, Fremennik, Ghostly. `sailing_boat_N_sail_pattern` (13313-13317, one per slot, outside the boat's block) is the option's position in that list, which script 9498 reads and 9067 looks up; there is no sidepanel varbit for it. Sailing 41 and Construction 27, for 10 dye, one Fremennik sail fabric (35029) or one ghostly sail fabric (35031), all used up; Plain needs level 1 and nothing. 10 Construction XP, or 1 for Plain (Wiki). The row's loc takes the plain cloth's place on the deck whatever the sails are made of, and has the same name, options and animations. Ours, for want of a recording: the build's message ("the sail pattern on your boat", after the tab's name), and that a pattern stays through a swap of the mast and sails.
 
 ### The cache's sailing tables
 
@@ -380,7 +381,8 @@ Everything a part is lives in db tables. tsps reads them at runtime (`CacheDefin
 | 177 | Keels | 3 loc [coord, id, rotation, shape], 6 Sailing, 7 Construction, 11 materials, 12 stats row |
 | 179 | Masts and sails | 15 loc [id, coord, rotation, shape], 6 Sailing, 7 Construction, 11 materials, 16 stats row |
 | 181 | Helms | 6 loc [coord, id, rotation, shape], 9 Sailing, 10 Construction, 14 materials, 15 stats row |
-| 164 | Part stats | 0 HP, 10 armour, 21 storm resistance, 22 rapids resistance, 24 base speed, 25 speed cap, 26 extra acceleration, 27 boost duration, 30 crystal-flecked immunity |
+| 164 | Part stats | 0 HP, 10 armour, 21 storm resistance, 22 rapids resistance, 24 base speed, 25 speed cap, 26 extra acceleration, 27 boost duration, 29 fetid water immunity (the inoculation station's row 8260), 30 crystal-flecked immunity, 31 tangled kelp immunity (adamant helms and better), 32 icy seas immunity (the eternal brazier) |
+| 230 | Sail patterns | 0 name, 6 Sailing, 7 Construction, 11 materials, 12 loc [id, coord, rotation, shape, seq] |
 | 184 | Flags | 0 name, 5 loc, 6 Sailing, 7 Construction, 11 materials, 13 flag number |
 | 185 | Eternal brazier (one per size) | 0 name, 6 loc, 7 Sailing, 8 Construction, 12 materials, 13 stats row |
 | 186 | Trims (cosmetic painted trims) | 0 name, 2 loc, 5 Sailing, 6 Construction, 10 materials (the paint) |
@@ -394,7 +396,8 @@ Everything a part is lives in db tables. tsps reads them at runtime (`CacheDefin
 - Armour = the keel's.
 - Speed and speed cap = the hull's.
 - Boost duration and storm resistance = the sails'. Acceleration = 64 + the sails' extra.
-- Rapids resistance = the helm's.
+- Rapids resistance and tangled kelp immunity = the helm's.
+- Crystal-flecked immunity = the keel's, icy seas immunity = the eternal brazier's, and fetid water immunity = a built inoculation station's.
 
 These reproduce every captured boat.
 
@@ -630,7 +633,7 @@ Refusals, each with sound 2277:
 - **Shipyard:**
   - The shown boat, and the owner while aboard it, are shown only to the owner. Other players in the shipyard see neither.
   - "Shipwright assistance" (paying to build without the Construction level) isn't built yet.
-  - Facilities are built, removed and replaced there. At sea the cargo hold, salvaging hooks and station, wind and gale catchers, cannons, range, anchor and crystal extractor work (docs/sailing.md); the inoculation station, chum stations, nets, fathom stone, bosun's workbench and eternal brazier are only placed.
+  - Facilities are built, removed and replaced there. At sea the cargo hold, salvaging hooks and station, wind and gale catchers, cannons, range, anchor and crystal extractor work, and the inoculation station and eternal brazier keep their hazards off (docs/sailing.md); the chum stations, nets, fathom stone and bosun's workbench are only placed.
   - Guessed rather than captured for facilities:
     - "Replace it." opens the hotspot's options, and building over a facility replaces it without a refund;
     - a hotspot's Build and a facility's Modify do nothing away from the shipyard;
@@ -676,3 +679,19 @@ Refusals, each with sound 2277:
 - Buying a boat: the refusals (Sailing level too low, no free slot, too few coins).
 - Shipwrights' workbench: large hull parts, Craft-hull-parts / Craft-repair-kits, and the level and
   missing-planks refusals for hull parts.
+
+## Missing charting tools: cargo hold reclamation
+
+The Wiki's [Sea charting tools](https://oldschool.runescape.wiki/w/Sea_charting#Tools)
+can be reclaimed from the hold when lost, without an earlier deposit. The new reclaim
+path checks inventory, every bank tab and equipment; both captain's-log versions count
+as owned, and diving gear is checked per part. Existing withdrawals of explicitly stored
+copies retain their behavior. A full inventory and the existing current-duck-at-sea veto
+still refuse without consuming stored state. This change does not add the separate
+right-click Take all operation.
+
+Active revision-242 script 9138 confirms the unlocks: captain's log always; spyglass needs
+varbit 18314 >= 50; duck also 18282 >= 40; crowbar also 18317 >= 20; diving gear also
+1895 >= 40. These predicates live with the authored tool rows in sailing-cargo.json.
+The crowbar threshold deliberately permits its quest's testing step before completion.
+No new rendered-client or full quest-route validation is claimed for this correction.

@@ -52,19 +52,88 @@ export class HitDamage {
     }
 
     public setDamage(damage: number): void {
+        if (this.blocked) return;
         this.damage = damage;
+        this.uncapped = undefined;
         this.update();
     }
 
     public incrementDamage(damage: number): void {
+        if (this.blocked) return;
         this.damage += damage;
+        this.uncapped = undefined;
         this.update();
     }
 
-    /** Scales the damage, rounding down as OSRS does (a 17 into a protection prayer in PvP is 10). */
-    public multiplyDamage(mod: number): void {
-        this.damage *= mod;
+    /**
+     * What this splat held before capTo cut it to the health its target had left; undefined when
+     * it was not cut, or was set to something else since.
+     */
+    private uncapped: number | undefined;
+
+    /**
+     * Caps the damage to the health the target has left for this splat, keeping the larger roll: a
+     * reduction that follows (a protection prayer between players, the Elysian spirit shield) takes
+     * its share of that roll, not of the capped amount. Scaling the capped amount left a player on
+     * 1 health untouched by every hit through their prayer (40% off 1, rounded down, is 0).
+     */
+    public capTo(limit: number): void {
+        if (!Number.isFinite(limit)) return; // no limit to cap to
+        const cap = Math.max(0, Math.floor(limit));
+        if (this.damage <= cap) return;
+        const rolled = this.uncapped ?? this.damage;
+        this.damage = cap;
         this.update();
+        this.uncapped = rolled;
+    }
+
+    /** The damage before capTo cut it to the target's health; the damage itself when it was not cut. */
+    public getUncappedDamage(): number {
+        return this.uncapped ?? this.damage;
+    }
+
+    /**
+     * Scales the damage, rounding down as OSRS does (a 17 into a protection prayer in PvP is 10).
+     * A splat capTo cut scales its uncapped roll and is capped again: to `limit` when given (the
+     * health a multi-splat hit has left for this splat), else to what it was cut to.
+     */
+    public multiplyDamage(mod: number, limit?: number): void {
+        if (this.blocked) return;
+        const scaled = (this.uncapped ?? this.damage) * mod;
+        const cap = limit ?? (this.uncapped !== undefined ? this.damage : undefined);
+        this.uncapped = undefined;
+        this.damage = scaled;
+        this.update();
+        if (cap !== undefined) this.capTo(cap);
+    }
+
+    /** Rolled at a target immune to it: see block. */
+    private blocked = false;
+
+    /**
+     * Makes this splat a 0 for good, for a target immune to the hit as it was rolled: whatever sets, adds to or
+     * scales the damage afterwards (a scythe's later hits, a special's own roll, a life leech) changes nothing.
+     * getUncappedDamage still gives what was rolled.
+     */
+    public block(): HitDamage {
+        this.capTo(0);
+        this.blocked = true;
+        return this;
+    }
+
+    /**
+     * Rolled while its target could be hurt: it lands in full even if the target has stopped taking
+     * damage by then (NPC.setTakesNoDamage). Damage without this is decided as it lands.
+     */
+    private counted = false;
+
+    public markCounted(): HitDamage {
+        this.counted = true;
+        return this;
+    }
+
+    public isCounted(): boolean {
+        return this.counted;
     }
 
     /** Damage is always whole: anything scaled (prayer, the Elysian, bolt effects) rounds down. */
@@ -131,7 +200,7 @@ export class HitDamage {
         return this.creditsSource;
     }
 
-    /** Damage rebounded by recoil, vengeance or retribution; a death from it doesn't trigger Retribution. */
+    /** A rebound; a death from it doesn't trigger Retribution. */
     private reflected = false;
 
     public markReflected(): HitDamage {

@@ -18,6 +18,7 @@ It covers the whole game, the hazards and Pete's item retrieval included.
 | `volcanicmine/Boulder.VolcanicMine.js` | The boulder down the central channel: stages, chips, fragments and side finds, the vortex. |
 | `volcanicmine/Hazards.VolcanicMine.js` | Lava beasts (their own ranged attack), earthquakes with stalactites, and meteors. |
 | `volcanicmine/Retrieval.VolcanicMine.js` | Pete keeping a dead player's items, and Retrieve for 150 Numulite. |
+| `volcanicmine/Nurmof.VolcanicMine.js` | Nurmof repairing the ore pack's broken dragon pickaxe for 2,500,000 coins. |
 | `data/volcanic-mine.json` | Tiles, ids, varbits, timings, points and XP, messages, dialogue and odds, each noted by its source. |
 
 The shop is Petrified Pete's Ore Shop (1457, generated data, opened by Shopkeepers on Pete's Trade). Its currency is Shopkeepers' "Volcanic Mine points" attribute, which the exit ladder pays into.
@@ -44,7 +45,9 @@ The shop is Petrified Pete's Ore Shop (1457, generated data, opened by Shopkeepe
   - At 0: "The mine has become too unstable! It's collapsing in!", and death 5 ticks later.
 - **Gas holes.** "Ouch! Hot hot!", over to the recorded far tile, and a 3-6 hit.
 - **Water.**
-  - TSPS permits 36 successful throws with the base vessel and 72 after Pete's persistent 10,000-point upgrade, following the [Heat-proof vessel Wiki page](https://oldschool.runescape.wiki/w/Heat-proof_vessel). The [Volcanic Mine Wiki page](https://oldschool.runescape.wiki/w/Volcanic_Mine) instead says 35 base and 70 upgraded. These sources conflict; the upgraded count has not been verified by our recordings. A throw hardens the lava in front (+1 point); it isn't allowed on the boulder channel.
+  - TSPS permits 36 successful throws with the base vessel and 72 after Pete's persistent 10,000-point upgrade, following the [Heat-proof vessel Wiki page](https://oldschool.runescape.wiki/w/Heat-proof_vessel). The [Volcanic Mine Wiki page](https://oldschool.runescape.wiki/w/Volcanic_Mine) instead says 35 base and 70 upgraded. These sources conflict; recordings have 36 alone (227/1858) and with 2 players (910571), and 70 with 3 players and the upgrade (910587).
+  - As the volcano awakens, a vessel loses 1.6% of its throws, rounded down, for each other player inside: 34 with 5 players, 30 with 13; upgraded, 70 with 3 and 51 with 20. The game sends the number of players itself (varbit 5937, `fossil_mine_numberplayers`). With the number at the awakening, all 29 recorded games whose water can be counted fit exactly (227/1858, 910571, 910574, 910587; 1 to 20 players), and players leaving later change nothing. Only a loss of 1.588% to 1.602% fits them all, so 1.6% is the round figure (ours). Past 20 players it is the same rule carried on (ours).
+  - The count is said whenever a multiple of five is left, with "one more throw" at one. The last throw takes the vessel. A throw hardens the lava in front (+1 point); it isn't allowed on the boulder channel.
   - The existing generic shop presents its heat-proof vessel row as the upgrade and consumes the delivered vessel into the unlock. Its Buy action and inventory-space check are TSPS policy, not confirmed retail behavior; the Large water container is the collection-log entry.
   - The crust lasts 74 + 65 + 10 ticks, then is lava again. Hardened lava can be walked on.
 - **The boulder.**
@@ -79,6 +82,12 @@ The shop is Petrified Pete's Ore Shop (1457, generated data, opened by Shopkeepe
   - "Petrified Pete has retrieved some of your items…"
   - Retrieve: "You need 150 x Numulite to retrieve your items." or "Death charges you 150 x Numulite." The fee comes from the pack first, then from what he holds.
   - Dying in the mine again replaces the lot (Wiki).
+
+## Nurmof's pickaxe repair (Wiki)
+
+Talking to Nurmof (Dwarven Mine) with a broken dragon pickaxe (27695) in the pack plays Transcript:Nurmof's "with a dragon pickaxe (broken) in inventory" conversation. With 2,500,000 coins in the inventory, "Yes, let's do it." or "That's rather expensive..." then "Okay then, let's do it." takes the coins. "Nurmof hands you the repaired dragon pickaxe." then puts a dragon pickaxe (11920) in the broken one's slot. With fewer coins he says the transcript's not-enough line and nothing changes. Without the broken pickaxe he gives his usual greeting.
+
+The Wiki writes "Okay then, let's do it." as the same as "Yes, let's do it.". The generic same-as-above jump doesn't reach that option in the menu around it, so `Nurmof.VolcanicMine.js` plays the Yes branch for it. Ours: no sound and no Nurmof leaving the room for the "hidden room" boxes. rsprox has no recording: OBJ 27695 and the messages "repaired dragon pickaxe" and "broken pickaxe" came back empty. Tests: `server/tests/broken-drop-repairs.test.cjs`.
 
 ## Not yet
 

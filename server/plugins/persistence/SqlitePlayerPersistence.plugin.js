@@ -208,7 +208,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
    * here, on the tick: the writer thread validates and stores it.
    */
   save(player, reason = "save") {
-    if (!player || !player.getUsername()) {
+    if (!player || !player.getUsername() || this.holdBack(player, reason)) {
       return;
     }
 
@@ -274,7 +274,31 @@ class SqlitePlayerPersistence extends PlayerPersistence {
       { kind: "row", json: copy.json },
       { kind: "history", json: copy.json, reason: ROLLBACK_REASON },
     ]);
+    // A login pending for the name reads the rolled-back save as it enters (PlayerPersistence.writtenOfflineSince).
+    this.noteOfflineWrite(username);
     return { snapshot: copy.snapshot, pending: false };
+  }
+
+  /**
+   * The names of saved characters whose attribute `key` equals `value` (a string): how a plan finds the
+   * saved bot accounts of a pool. Saves not yet committed count too.
+   */
+  findByAttribute(key, value) {
+    const attribute = `$.attributes."${String(key).replace(/"/g, "")}"`;
+    const found = new Map();
+    const rows = this.database.prepare("SELECT username AS key, json_extract(save_json, '$.displayName') AS name FROM player_saves WHERE json_extract(save_json, ?) = ?").all(attribute, value);
+    for (const row of rows) found.set(row.key, row.name || row.key);
+    for (const [key2, { json }] of this.unwritten) {
+      try {
+        const save = JSON.parse(json);
+        if (save?.attributes?.[key] === value) found.set(key2, save.displayName || key2);
+        else found.delete(key2);
+      } catch {
+        // an unreadable save is not a match
+      }
+    }
+    for (const key2 of this.deleted.keys()) found.delete(key2);
+    return [...found].filter(([key2]) => !key2.includes(":")).map(([, name]) => name);
   }
 
   exists(username, profile = MAIN_PROFILE) {
@@ -527,7 +551,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     const hp = Skill.HITPOINTS.getIndex();
     skills.level[hp] = 10;
     skills.maxLevel[hp] = 10;
-    skills.experience[hp] = 1184;
+    skills.experience[hp] = SkillManager.getExperienceForLevel(10);
     return skills;
   }
 

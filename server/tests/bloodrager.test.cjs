@@ -224,6 +224,41 @@ test('each accurate splat can shorten the next attack once, including broken arm
   assert.equal(player.getCombat().getAttackDelay(), 3, 'the second successful roll makes the next attack one tick sooner');
 });
 
+// rsprox captures 3929/3932: special_dual_macuahuitl_spotanim (2792) in slot 1 on the swing that
+// procs (the next swing comes 3 ticks later), and none on a 4-tick swing.
+function spotanims(player) {
+  const shown = [], original = player.performGraphicInSlot;
+  player.performGraphicInSlot = function (slot, graphic) { shown.push([slot, graphic?.getId()]); return original.call(this, slot, graphic); };
+  return shown;
+}
+test('a Bloodrager proc shows special_dual_macuahuitl_spotanim in slot 1', t => {
+  const { player, npc } = actors(t, true);
+  const shown = spotanims(player), sounds = [], original = core.Sounds.sendSound;
+  core.Sounds.sendSound = function (who, sound, ...rest) { if (who === player) sounds.push(sound?.getId()); return original.call(this, who, sound, ...rest); };
+  try { attack(player, npc, [true, true], [99, 0]); } finally { core.Sounds.sendSound = original; }
+  assert.equal(player.getCombat().getAttackDelay(), 3);
+  assert.deepEqual(shown, [[1, 2792]]);
+  assert.equal(sounds.filter(id => id === 7930).length, 1, 'the real swing sends its sound once');
+});
+test('a swing without a proc shows no spotanim', t => {
+  const { player, npc } = actors(t, true);
+  const shown = spotanims(player);
+  attack(player, npc, [true, true], [99, 99]);
+  assert.equal(player.getCombat().getAttackDelay(), 4);
+  assert.deepEqual(shown, []);
+});
+test('Blood Infusion shows its spotanim once, not a second proc spotanim', t => {
+  const { player, npc } = actors(t, true);
+  player.setCombatSpecial(core.CombatSpecial.getById('dual_macuahuitl'));
+  player.setSpecialPercentage(100); player.setSpecialActivated(true);
+  const shown = spotanims(player), graphics = [], original = player.performGraphic;
+  player.performGraphic = function (graphic) { graphics.push(graphic?.getId()); return original.call(this, graphic); };
+  attack(player, npc, [true, true], []);
+  assert.equal(player.getCombat().getAttackDelay(), 3);
+  assert.deepEqual(shown, []);
+  assert.deepEqual(graphics, [2792]);
+});
+
 test('a missing set leaves the regular attack delay unchanged', t => {
   const { player, npc } = actors(t, false);
   const result = attack(player, npc, [true, true], [0, 0]);

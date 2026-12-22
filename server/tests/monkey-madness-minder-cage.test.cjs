@@ -4,7 +4,7 @@
 // The capture transcript (chapter-3-getting-captured-by-the-monkey-minder) has no action step, so the placement hangs on that
 // line. Real plugin set, real player in monkey form at stage 8 (chapter 3), real NPC; the dialogue is continued with
 // dialogue_continue packets and an abandoned capture is closed with an interface_close packet, as the client sends them.
-// Not verified: the pen tile (2602,3280) and retail timing; no retail capture of this sequence is in the corpus.
+// The tiles and the fade are from rsprox capture local 1003132.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -22,8 +22,8 @@ const { Location } = require("../dist/game/model/Location");
 const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
 const runtime = require("../plugins/quests/QuestRuntime");
 
-const ZOO_PEN = new Location(2602, 3280, 0);
-const ZOO_OUTSIDE = new Location(2596, 3276, 0);
+const ZOO_PEN = new Location(2604, 3281, 0);
+const ZOO_OUTSIDE = new Location(2612, 3284, 0);
 const STAGE_CHAPTERS = 8;
 const FIRST_LINE = "Why do you monkeys keep trying to escape? Good thing I've caught you before you got away, you little scoundrel.";
 const CAGE_LINE = "Let's put you back in your cage where you belong...";
@@ -76,6 +76,11 @@ after(() => {
   }
   assert.deepEqual(hookErrors, [], "the native dialogue path has no plugin hook errors");
 });
+
+/** Lets a faded trip run its course. */
+function ticks(count) {
+  for (let i = 0; i < count; i++) core.TaskManager.process();
+}
 
 /** A player in monkey form at stage 8, outside the zoo pen, with a recording of the lines the dialogue shows. */
 function minderPlayer() {
@@ -134,6 +139,7 @@ test("the Minder's conversation plays before the player is placed in the zoo pen
   assert.ok(lines.includes(LAST_LINE), "his last line is spoken");
   assert.ok(!p.getLocation().equals(ZOO_PEN), "not in the pen while his last line is up (the move comes on continue)");
   await continueOnce();
+  ticks(8);
   assert.ok(p.getLocation().equals(ZOO_PEN), `placed in the zoo pen after his last line: at ${p.getLocation().getX()},${p.getLocation().getY()}`);
   assert.equal(p.getAttribute("quest.monkey_madness_i.monkey-captured"), true, "the capture flag is set, as before");
   assert.equal(p.getAttribute("quest.monkey_madness_i.minder-cage-from"), null, "the pending placement is cleared");
@@ -164,6 +170,7 @@ test("a capture abandoned before the last line leaves no placement, and talking 
   assert.ok(lines.includes(LAST_LINE), "the capture conversation runs again from the start");
   assert.ok(!p.getLocation().equals(ZOO_PEN), "not yet in the pen before the last line is continued past");
   await continueOnce();
+  ticks(8);
   assert.ok(p.getLocation().equals(ZOO_PEN), "placed in the pen after the retried capture's last line");
   assert.equal(p.getAttribute("quest.monkey_madness_i.monkey-captured"), true, "the retried capture sets the flag");
   assert.equal(diaryTasks.filter((task) => task === CAGE_DIARY_TASK).length, 1, "the cage diary task fires once, for the retried capture");
@@ -193,4 +200,108 @@ test("a stale pending placement after an abandoned capture cannot place the play
   assert.equal(lineEvent.after, undefined, "no placement is queued by the Minder last line");
   assert.notEqual(p.getAttribute("quest.monkey_madness_i.monkey-captured"), true, "the later chat does not set the capture flag");
   assert.equal(diaryTasks.length, 0, "no cage diary task from the later chat");
+});
+
+// #6614: Wiki Monkey (Monkey Madness I), rev15381016: it cannot be banked.
+// Real containers and registered bank/deposit-box handlers, not a permission-only substitute.
+const Bank = require('../dist/game/model/container/impl/Bank').Bank;
+const MONKEY = 4033;
+const MONKEY_BANK_TEXT = 'A magical force prevents you from banking this item!';
+function monkeyBanker(t, rows = [[MONKEY, 1]]) {
+  const f = minderPlayer();
+  f.p.getEquipment().resetItems();
+  const messages = [];
+  t.mock.method(f.p, 'sendMessage', text => { messages.push(text); return f.p; });
+  rows.forEach(([id, amount], slot) => f.p.getInventory().setItem(slot, new core.Item(id, amount)));
+  f.p.getBank(0).open();
+  assert.equal(Bank.isOpen(f.p), true);
+  t.after(() => { f.p.setRegistered(false); core.TaskManager.cancelTasks(f.p); });
+  return { ...f, messages };
+}
+const storedMonkeys = p => Array.from({ length: 10 }, (_, i) => p.getBank(i).getAmount(MONKEY)).reduce((a, b) => a + b, 0);
+
+test('monkey bank refuses ordinary Deposit-1 and Deposit-All, with no stage entitlement', t => {
+  for (const stage of [0, 8, 10]) {
+    const { p, quest, messages } = monkeyBanker(t, [[MONKEY, 1], [MONKEY, 1], [core.ItemIdentifiers.LOBSTER, 1]]);
+    quest.setStage(p, stage);
+    Bank.deposit(p, core.ItemIdentifiers.LOBSTER, 2, 1, false);
+    assert.equal(p.getBank(0).getAmount(core.ItemIdentifiers.LOBSTER), 1, 'ordinary positive actually deposits');
+    Bank.deposit(p, MONKEY, 0, 1, false);
+    Bank.deposit(p, MONKEY, 1, -1, false);
+    assert.equal(p.getInventory().getAmount(MONKEY), 2);
+    assert.equal(storedMonkeys(p), 0);
+    assert.deepEqual(messages, [MONKEY_BANK_TEXT, MONKEY_BANK_TEXT]);
+    messages.length = 0;
+    assert.equal(PM.emitCanBankItem(p, p.getInventory().forSlot(0), { quiet: true }), false);
+    assert.deepEqual(messages, [], 'quiet existing-policy checks refuse without chat spam');
+  }
+});
+
+test('monkey bank mixed Deposit inventory preserves every monkey and banks other items', t => {
+  const { p, messages } = monkeyBanker(t, [[MONKEY, 1], [core.ItemIdentifiers.LOBSTER, 1], [MONKEY, 1]]);
+  Bank.depositItems(p, p.getInventory(), false);
+  assert.equal(p.getInventory().getAmount(MONKEY), 2);
+  assert.equal(storedMonkeys(p), 0);
+  assert.equal(p.getBank(0).getAmount(core.ItemIdentifiers.LOBSTER), 1);
+  assert.deepEqual(messages, [MONKEY_BANK_TEXT], 'one refusal for the bulk operation');
+});
+
+test('monkey bank drag and ignoreReqs cannot bank it, but ordinary items still move', t => {
+  const { p } = monkeyBanker(t, [[MONKEY, 1], [core.ItemIdentifiers.LOBSTER, 1]]);
+  Bank.depositDragged(p, 0, MONKEY, 0);
+  p.getPacketSender().sendInterfaceRemoval();
+  Bank.deposit(p, MONKEY, 0, 1, true);
+  Bank.depositItems(p, p.getInventory(), true);
+  assert.equal(p.getInventory().getAmount(MONKEY), 1);
+  assert.equal(storedMonkeys(p), 0);
+  assert.equal(p.getBank(0).getAmount(core.ItemIdentifiers.LOBSTER), 1);
+});
+
+test('monkey bank actual deposit-box single and bulk handlers refuse it without blocking other deposits', t => {
+  const { p } = monkeyBanker(t, [[MONKEY, 1], [core.ItemIdentifiers.LOBSTER, 1], [MONKEY, 1]]);
+  PM.emitCustomEvent('bank:open-deposit-box', { player: p });
+  assert.equal(p.getInterfaceId(), Bank.DEPOSIT_BOX_INTERFACE_ID);
+  const box = Bank.DEPOSIT_BOX_INTERFACE_ID;
+  PM.emitInterfaceActionClick({ player: p, buttonId: (box << 16) | 24, groupId: box, childId: 24,
+    action: 2, slot: 0, itemId: MONKEY, handled: false });
+  PM.emitInterfaceActionClick({ player: p, buttonId: (box << 16) | 31, groupId: box, childId: 31,
+    action: 1, handled: false });
+  assert.equal(p.getInventory().getAmount(MONKEY), 2);
+  assert.equal(storedMonkeys(p), 0);
+  assert.equal(p.getBank(0).getAmount(core.ItemIdentifiers.LOBSTER), 1, 'real bulk handler reached banking');
+});
+
+test('monkey bank legacy tab/search withdrawals remain possible but cannot be deposited again', t => {
+  const { p } = monkeyBanker(t, []);
+  // Historical-save fixture, not a newly permitted deposit or a migration.
+  p.getBank(2).add(new core.Item(MONKEY, 2), false);
+  Bank.withdraw(p, MONKEY, p.getBank(2).getSlotForItemId(MONKEY), 1, 2);
+  assert.equal(p.getInventory().getAmount(MONKEY), 1);
+  assert.equal(storedMonkeys(p), 1);
+  Bank.deposit(p, MONKEY, p.getInventory().getSlotForItemId(MONKEY), -1, false);
+  assert.equal(p.getInventory().getAmount(MONKEY), 1);
+  assert.equal(storedMonkeys(p), 1);
+  Bank.search(p, 'monkey');
+  assert.equal(p.isSearchingBank(), true);
+  assert.equal(p.getBank(Bank.BANK_SEARCH_TAB_INDEX).getAmount(MONKEY), 1, 'legacy copy appears in actual search view');
+  Bank.withdraw(p, MONKEY, p.getBank(Bank.BANK_SEARCH_TAB_INDEX).getSlotForItemId(MONKEY), 1, Bank.BANK_SEARCH_TAB_INDEX);
+  assert.equal(p.getInventory().getAmount(MONKEY), 2);
+  assert.equal(storedMonkeys(p), 0, 'virtual search view excluded from physical bank total');
+  Bank.exitSearch(p, true);
+  Bank.depositItems(p, p.getInventory(), false);
+  assert.equal(p.getInventory().getAmount(MONKEY), 2);
+  assert.equal(storedMonkeys(p), 0, 'no loss or duplication after repeat refusal');
+});
+
+test('a teleport makes the backpack monkey vanish; other items stay (#6614)', t => {
+  const { p } = minderPlayer();
+  t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p.getIndex()); });
+  p.getInventory().setItem(0, new core.Item(MONKEY, 1));
+  p.getInventory().setItem(1, new core.Item(core.ItemIdentifiers.LOBSTER, 1));
+  core.TeleportHandler.teleport(p, new Location(3222, 3218, 0), core.TeleportType.NORMAL, false);
+  assert.equal(p.getInventory().getAmount(MONKEY), 1, 'still carried while the cast plays');
+  for (let i = 0; i < 10; i++) core.TaskManager.process();
+  assert.ok(p.getLocation().equals(new Location(3222, 3218, 0)), 'the teleport landed');
+  assert.equal(p.getInventory().getAmount(MONKEY), 0);
+  assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.LOBSTER), 1);
 });

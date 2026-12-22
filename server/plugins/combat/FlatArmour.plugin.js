@@ -9,8 +9,11 @@
  * or lower damage").
  *
  * Left alone (Wiki): magic from players (spells and powered staves, the Voidwaker special), thralls,
- * poison and venom, burns and recoil. Only hits a player deals pass here, so thralls and other NPCs
- * don't; poison, burns and recoil are queued past the hit-modify hook.
+ * poison and venom, burns and recoil. The adjustment runs on the "combat:hit-finalize" event, which
+ * PendingHit emits for each rolled splat of a hit, so only rolled hits reach it. This plugin skips
+ * any whose attacker isn't a player (thralls and other NPCs) or whose damage type isn't melee or
+ * ranged (magic). Poison and venom are queued as ready-made damage (addPendingDamage) and recoil is
+ * dealt from the after-hit handler, so neither is a rolled splat and neither passes the event.
  *
  * The values are the Wiki's list of NPCs with flat armour (data/npc-flat-armour.json), one row per
  * monster page, keyed by gameval. A player's landed hit is always at least 1 (combat rolls turn a

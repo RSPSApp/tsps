@@ -90,7 +90,7 @@ module.exports = function createMudfoot(api, common, deps) {
 
   /** Mudfoot and the outlaw for the stage; `followerAt` places a new follower (the store scene's return). */
   function sync(player, { followerAt } = {}) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const entry = state(player);
     const stage = stageOf(player);
     if (deps.inScene(player) || stage < STAGE.SENT || stage >= STAGE.COMPLETE) {

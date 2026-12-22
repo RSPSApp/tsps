@@ -1,14 +1,14 @@
 ---
 quest: A Night at the Theatre
 key: a_night_at_the_theatre
-status: in-progress
-tested: 2026-11-03
+status: passed-with-issues
+tested: 2026-12-05
 tester: agent
-model: DeepSeek V4.1 Flash
-commit: e21c6b5f1
+model: claude-opus-5-5
+commit: 7130e35c7
 cache: osrs-241_2026-10-20
 start: fresh
-travel: not run
+travel: travel_to
 ---
 
 # A Night at the Theatre
@@ -21,28 +21,54 @@ was made and unit-tested.
 
 ## Findings
 
-- **fixed** The quest published `tobquest_given_acid` (12974) from its login hook only, and
-  never published or restored `tobquest_done_tob` (12972). Capture 101 sets 12972 on the
-  Theatre completion at tick 27338 and 12974 when Daer Krand hands over the acid at tick
-  24272; capture 1695 already carries 12972 on login because that account had cleared
-  Theatre before. Both bits are now published on `player:bootstrap-complete` (after the login
-  bootstrap can clobber shared varps) and 12972 is also sent as soon as `tob:completed`
-  arrives.
-- **accepted difference** The plugin keeps a durable start stage of 10 and sends it as native
-  10. The capture accepts the quest at native **2** and walks 2, 4, 6, 8 during the first
-  conversation before holding 10. Stages 2-8 are transient dialogue steps; the plugin's
-  post-conversation wire value 10 is the same value the capture holds once the conversation
-  ends. No change made.
-- **accepted difference** The plugin's durable mid-conversation stages 31, 33, 35 and 41 are
-  values the native grid never holds; `varbitValue` rounds them up to 32, 34, 36 and 42. The
-  capture only contains even values in 2-86.
-- **not modelled** Capture 101 also sets `tobquest_used_notice_board` (6573, bit 26) and
-  `tobquest_stranger_op` (12973, bit 16) on the Theatre entry, and `tobquest_bonus_lamps`
-  (14610, bits 19-20) after the lamps. They are UI/session flags with no gameplay effect in
-  this server and are left alone; this is an unchecked visual difference, not a claimed match.
-- Covered by `server/tests/qh728-q083.test.cjs` (new bootstrap/raid-completion case).
+- **fixed** The nest leg needed an optional extra Stranger conversation to reach stage 22.
+  Both captures go from the head hand-in (native 20) straight to the spider cave, and the
+  cave entry sets 22 (101 tick 24002, 1695 tick 9914). Entering the cave now sets it.
+- **fixed** The crypt key went straight into the inventory; captured, it drops on the
+  vyrewatch's tile (1695 tick 9718). The gate now says "You unlock the gate." with sounds
+  2419 and 69 and holds native stage 12.
+- **fixed** Ranis' head was a single game message. It now plays the captured sequence: the
+  player's line, the held "You get to work..." box with the fade and saw sounds, the head
+  five ticks later, the item box and the three follow-up lines. Coffin repeat and full-bag
+  lines follow the transcript.
+- **fixed** Skeleton, sticky note, acid, egg sac, stepping stone and hespori messages now
+  match the captures: item boxes with their sounds, the note opens interface 291 with the
+  captured text, and the native stages 24, 26, 28 and 46 are held.
+- **fixed** The Stranger's hand-outs and hand-overs (eggs shown, head, acid, eggs, bark) are
+  item boxes, not chat lines.
+- **fixed** Lamps opened the XP reward window; captured, Rub opens a two-page chat menu and
+  an award box (1695 ticks 11121-11142).
+- **fixed** Skipping the Theatre with a completion now goes straight into the final memory,
+  as captured (1695 ticks 10954-10961).
+- **open** Native stage 14 (head removed) is not sent: the plugin's durable 14 already means
+  "handed over" in existing saves.
+- **open** The memory cutscenes are dialogue only (no fades or scenes). Post-quest Talk-to
+  opens with the lobby greeting, not live's "My master is very impressed...".
+- **open (other content)** travel_to routes through a Slepe house whose door is locked from
+  inside, and has no route out of Ranis' crypt.
+- **unverified** The lamp's under-50 refusal wording is not captured.
+- Earlier findings (2026-11-03): the Theatre sibling varbits fix stands.
 
 ## Runs
+
+### 2026-12-05 — capture parity and playthrough
+
+- **Captures:** [RSProx 1695](https://rsprox.net/download/1695) ticks 9380-11150 and
+  [RSProx 101](https://rsprox.net/download/101) ticks 22600-27545, compared step by step.
+- **Setup:** fresh account, 99 combat (`::master`), A Taste of Hope and its chain marked
+  complete, saw, Blisterwood flail, ghostspeak amulet, rune axe, sharks.
+- **Route:** Stranger (10) → crypt, vyrewatch key on the floor, gate (12), coffin sequence →
+  hand-in and memory (20) → spider cave entry (22) → skeleton (24), note (26) → Daer Krand
+  (28) → acid on the egg sac (30) → Stranger memories (35) → Nature Spirit (40) → stepping
+  stone, hespori fight (41/44, hitpoints lowered with `set_npc_hitpoints`), bark (46) →
+  Stranger (56).
+- **Not played:** the Theatre of Blood raid (needs a notice-board party). Stage 78 was set as
+  a fixture; the final memory then completed the quest with 4 lamps. One lamp rubbed for
+  Hitpoints through the menu. Relog kept stage 80 and 3 lamps.
+- **Travel:** one `::tele` after the start, out of a locked Slepe house that travel_to
+  routed into (see findings).
+- **Tests:** `tests/qh728-q083.test.cjs` (17 pass); `tests/quest-plugins.test.cjs` fails
+  the same 4 cases as main.
 
 ### 2026-11-03 — capture/source audit
 

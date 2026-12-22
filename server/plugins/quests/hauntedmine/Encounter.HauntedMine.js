@@ -7,19 +7,54 @@ const CARDINALS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const ATTACK_PERIOD = 4;
 // RSProx recording 1768: fade-in occurs 5-17 ticks after fade-out; faded steps cover 1-2 tiles.
 const MIN_GLIDE_TICKS = 5;
+/** Captured: the first fade-out lands this many ticks after the introduction ends (summon + 7). */
+const FIRST_FADE_TICKS = 4;
+/**
+ * Captured (rev 243 run): reappear to fade-out took 7, 5 and 5 ticks at 14, 10 and 6 of 30 health
+ * bar, and at 3 of 30 Treus was still visible 4 ticks after reappearing when he died. The window
+ * shrinks with his hitpoints but never below this, so delayed ranged and magic hits can land.
+ */
+const MIN_VISIBLE_TICKS = 5;
 const MAX_GLIDE_TICKS = 17;
 const PICKAXE_START_CYCLE = 20;
 const SOUND = Object.freeze({ summon: 1594, fadeOut: 1599, glide: 1598, glideAttack: 1602, fadeIn: 1601, pickaxe: 1611, crane: 1608 });
 const EXIT_TIMEOUT = 1000;
+/**
+ * The chamber carts' runs, by spawn tile (npc-spawns.json) and the run's other end. The carts
+ * rest at either end: rsprox 1768, 1846, 3063, local 1000344 and the rev 243 run show each cart
+ * at these tiles; the 2781-2795 run was recorded end to end (rev 243 run, ticks 1567-1600).
+ * Ours: the two short runs on y 4456 were never recorded moving; their ends are the tiles the
+ * carts were seen on.
+ */
+const CART_RUNS = Object.freeze([
+  { home: [2781, 4462], far: [2795, 4462] },
+  { home: [2783, 4446], far: [2783, 4453] },
+  { home: [2785, 4447], far: [2785, 4452] },
+  { home: [2785, 4456], far: [2783, 4456] },
+  { home: [2791, 4447], far: [2791, 4452] },
+  { home: [2791, 4456], far: [2794, 4456] },
+  { home: [2793, 4446], far: [2793, 4454] },
+]);
+/** Recorded twice (ticks 1565 to 1567, 1585 to 1587): a cart sets off 2 ticks after the player steps on its run. */
+const CART_START_TICKS = 2;
+/** Recorded exact move of a player shoved by a chamber cart (ticks 1569-1580): client cycles 10 to 30. */
+const CART_SHOVE_CYCLES = Object.freeze({ startCycle: 10, endCycle: 30 });
+/** Wiki (Treus Dayth): a cart deals up to 9 damage for every tick it pushes the player. */
+const CART_MAX_HIT = 9;
+const CART_HIT_SOUND = 1603; // cart_hit
+const HINT_VARBIT = 14192; // current_hint_arrow
+const HINT_NPC = 7;
 const key = at => `${at.getX()},${at.getY()}`;
 const distance = (a, b) => Math.max(Math.abs(a.getX() - b.getX()), Math.abs(a.getY() - b.getY()));
+const { createShove } = require("./Shove.HauntedMine");
 const inside = at => at?.getZ() === ROOM.plane && at.getX() >= ROOM.minX && at.getX() <= ROOM.maxX
   && at.getY() >= ROOM.minY && at.getY() <= ROOM.maxY;
 
 function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   const c = api.core;
   const states = new Map();
-  const cranes = [], carts = [], rails = new Map();
+  const shover = createShove(api);
+  const cranes = [], carts = [];
   let machineryLoaded = false, machineryCycle = -1;
   const id = (kind, name) => {
     const value = c.CacheDefinitions[kind](name);
@@ -38,15 +73,8 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     fadeIn: id('getSeqId', 'bossghost_fade_in'),
     pickaxeSummon: id('getSpotanimId', 'pickaxe_summon_effect_spotanim'),
     craneAttack: id('getSeqId', 'mining_crane_attack'),
-    cartTravel: id('getSeqId', 'hauntedmine_cart_travel'),
     pickaxe: id('getSpotanimId', 'pickaxe_travel_spotanim'),
   };
-  // Only cache-placed rail tiles can be used by the carts. Never route a cart off the actual track network.
-  const railIds = new Set(['lotr_trackstraight', 'lotr_trackcurve_a', 'lotr_trackcurve_b', 'lotr_trackcurve_c',
-    'lotr_trackcurve_d', 'lotr_track_points_a', 'lotr_track_points_b', 'lotr_track_points_c', 'lotr_track_points_d',
-    'lotr_track_points_a_mirrored', 'lotr_track_points_b_mirrored', 'lotr_track_points_c_mirrored',
-    'lotr_track_points_d_mirrored', 'track_points_a'].map(name => id('getLocId', name)));
-
   class ControlledCombat extends c.CombatMethod {
     type() { return c.CombatType.MELEE; }
     canAttack() { return true; }
@@ -81,24 +109,16 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     for (const npc of c.World.getNpcs()) {
       if (!npc?.isRegistered?.() || !inside(npc.getLocation()) || npc.getOwner()) continue;
       if (npc.getId() === ids.crane) cranes.push({ npc, next: -1 });
-      if (npc.getId() === ids.cart) carts.push({ npc, home: npc.getLocation().clone() });
-    }
-    for (let x = ROOM.minX; x <= ROOM.maxX; x++) for (let y = ROOM.minY; y <= ROOM.maxY; y++) {
-      const at = new c.Location(x, y, ROOM.plane);
-      if (c.MapObjects.getObjectsAt(at, null).some(loc => railIds.has(loc.getId()))) rails.set(key(at), at);
-    }
-    // A cart guards the straight run it is placed on, not every connected branch in the mine.
-    for (const cart of carts) {
-      const at = cart.home;
-      const span = (dx, dy) => {
-        let count = 1;
-        for (const sign of [-1, 1]) for (let n = 1; n < 32; n++) {
-          if (!rails.has(`${at.getX() + dx * n * sign},${at.getY() + dy * n * sign}`)) break;
-          count++;
-        }
-        return count;
-      };
-      cart.axis = span(1, 0) >= span(0, 1) ? 'x' : 'y';
+      if (npc.getId() !== ids.cart) continue;
+      const at = npc.getLocation();
+      const run = CART_RUNS.find(item => item.home[0] === at.getX() && item.home[1] === at.getY());
+      // A cart spawned off the recorded runs stays where it is.
+      if (!run) continue;
+      npc.getMovementQueue().reset(); npc.getMovementQueue().setBlockMovement(true);
+      carts.push({ npc, home: at.clone(), dx: Math.sign(run.far[0] - run.home[0]),
+        dy: Math.sign(run.far[1] - run.home[1]),
+        length: Math.abs(run.far[0] - run.home[0]) + Math.abs(run.far[1] - run.home[1]),
+        at: 0, heading: 1, rolling: false, startAt: null, movedAt: -1 });
     }
   }
 
@@ -132,7 +152,8 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   function resetMachinery() {
     if ([...states.values()].some(active)) return;
     for (const cart of carts) if (cart.npc.isRegistered()) {
-      cart.npc.getMovementQueue().reset(); cart.npc.moveTo(cart.home.clone()); cart.motion = null;
+      if (!cart.npc.getLocation().equals(cart.home)) cart.npc.moveTo(cart.home.clone());
+      Object.assign(cart, { at: 0, heading: 1, rolling: false, startAt: null, movedAt: -1 });
     }
     for (const crane of cranes) { crane.next = -1; crane.swing = null; crane.npc.setFaceAngle(null); }
     machineryCycle = -1;
@@ -145,14 +166,15 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     state.expiry?.stop(); pause(state);
     delete state.npc.__hauntedMineEncounter;
     if (removeNpc && state.npc.isRegistered()) api.removeNpc(state.npc);
-    player.getPacketSender().clearHintArrow();
+    shover.release(player);
+    hint(player, null);
     if (retire) onRetire(player);
     resetMachinery();
   }
 
   function suspend(state) {
     if (!states.has(state.player) || state.suspended) return;
-    state.suspended = true; pause(state); state.player.getPacketSender().clearHintArrow();
+    state.suspended = true; pause(state); shover.release(state.player); hint(state.player, null);
     state.expiry = new (class extends c.Task {
       constructor() { super(EXIT_TIMEOUT, null, false); }
       execute() { this.stop(); if (states.get(state.player) === state && state.suspended) stop(state.player); }
@@ -172,6 +194,18 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     npc.getMovementQueue().reset(); npc.getMovementQueue().setBlockMovement(true);
     if (!inside(player.getLocation())) suspend(state);
     return state;
+  }
+
+  /**
+   * Points the flashing arrow at Treus, or clears it: current_hint_arrow to 7, the arrow reset,
+   * then the arrow on his NPC index (rev 243 run, tick 1491, 7 ticks after the summon; here it
+   * goes out when the introduction ends, 3 ticks after it).
+   */
+  function hint(player, npc) {
+    const sender = player.getPacketSender();
+    sender.sendVarbit(HINT_VARBIT, npc ? HINT_NPC : 0);
+    sender.clearHintArrow();
+    if (npc) sender.sendEntityHint(npc);
   }
 
   function deal(state, kind, max) {
@@ -196,6 +230,18 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       origin.getY() - at.getY(), at.getY() - origin.getY() - size + 1, 0);
   };
 
+  /**
+   * Whether `at` is directly beside the crane: against one of its sides, not at a corner (Wiki,
+   * Treus Dayth: "the square directly adjacent to them"). Every recorded swing aimed at such a
+   * tile (rev 243 run); the recording has no tick that settles the corners either way.
+   */
+  const besideCrane = (crane, at) => {
+    const origin = crane.npc.getLocation(), size = crane.npc.getSize();
+    const dx = Math.max(origin.getX() - at.getX(), at.getX() - origin.getX() - size + 1, 0);
+    const dy = Math.max(origin.getY() - at.getY(), at.getY() - origin.getY() - size + 1, 0);
+    return dx + dy === 1;
+  };
+
   // Snap the fixed machinery toward the attacked side before its swing starts.
   // Eight sectors keep its damage direction tied to the rendered attack, not all sides.
   function craneBearing(crane, at) {
@@ -204,49 +250,40 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     return (Math.round(Math.atan2(-dx, -dy) * 4 / Math.PI) * 256) & 2047;
   }
 
-  function nextRailStep(from, target) {
-    if (!rails.has(key(from)) || !rails.has(key(target))) return null;
-    const queue = [from], visited = new Set([key(from)]), parents = new Map();
-    for (let cursor = 0; cursor < queue.length; cursor++) {
-      const at = queue[cursor];
-      if (key(at) === key(target)) {
-        let step = at;
-        while (parents.has(key(step)) && key(parents.get(key(step))) !== key(from)) step = parents.get(key(step));
-        return key(at) === key(from) ? from : step;
-      }
-      for (const [dx, dy] of CARDINALS) {
-        const to = rails.get(`${at.getX() + dx},${at.getY() + dy}`);
-        if (!to || visited.has(key(to))) continue;
-        visited.add(key(to)); parents.set(key(to), at); queue.push(to);
-      }
-    }
-    return null;
+  const cartTile = (cart, at = cart.at) => new c.Location(cart.home.getX() + cart.dx * at,
+    cart.home.getY() + cart.dy * at, ROOM.plane);
+
+  /** Whether `at` is a tile of the cart's run. */
+  function onRun(cart, at) {
+    const n = (at.getX() - cart.home.getX()) * cart.dx + (at.getY() - cart.home.getY()) * cart.dy;
+    return at.getZ() === ROOM.plane && n >= 0 && n <= cart.length && cartTile(cart, n).equals(at);
   }
 
-  function cartStep(cart, target) {
-    const from = cart.npc.getLocation(), horizontal = cart.axis === 'x';
-    if (horizontal ? target.getY() !== cart.home.getY() : target.getX() !== cart.home.getX()) return null;
-    if (!rails.has(key(target))) return null;
-    const to = new c.Location(from.getX() + (horizontal ? Math.sign(target.getX() - from.getX()) : 0),
-      from.getY() + (horizontal ? 0 : Math.sign(target.getY() - from.getY())), ROOM.plane);
-    return rails.has(key(to)) ? to : null;
-  }
-
+  /**
+   * One tick of the carts, once a world cycle. A resting cart sets off 2 ticks after a fighter
+   * steps on its run, if a fighter is still on the run then: running across the tracks does not
+   * start it (Wiki, Treus Dayth: "can be easily avoided by running across the tracks instead as
+   * the cart will only move when the player is in its target range"; rev 243 run, ticks 1509,
+   * 1532-1533, 1539, 1558: crossings drew no cart). Once started it rolls to the other end
+   * without stopping, whoever is left on the run (recorded: the fighter left the run at tick
+   * 1593 and the cart rolled on to its end at tick 1600), a tile a tick, as teleports without
+   * the jump flag and without an animation.
+   */
   function stepMachinery() {
     if (machineryCycle === now()) return;
     machineryCycle = now();
     const fighters = [...states.values()].filter(state => active(state) && now() >= state.readyAt);
     for (const cart of carts) {
-      cart.motion = null;
       if (!cart.npc.isRegistered()) continue;
-      const from = cart.npc.getLocation();
-      const target = fighters.filter(s => rails.has(key(s.player.getLocation())))
-        .sort((a, b) => distance(from, a.player.getLocation()) - distance(from, b.player.getLocation()))
-        .find(s => cartStep(cart, s.player.getLocation()));
-      if (!target) continue;
-      const to = cartStep(cart, target.player.getLocation());
-      cart.motion = { cycle: now(), from: from.clone(), to: to.clone() };
-      animate(cart.npc, ids.cartTravel); cart.npc.exactMove(to);
+      if (!cart.rolling) {
+        if (!fighters.some(s => onRun(cart, s.player.getLocation()))) { cart.startAt = null; continue; }
+        if (cart.startAt == null) cart.startAt = now() + CART_START_TICKS;
+        if (now() < cart.startAt) continue;
+        cart.startAt = null; cart.rolling = true;
+      }
+      cart.at += cart.heading; cart.movedAt = now();
+      cart.npc.teleportInView(cartTile(cart));
+      if (cart.at === 0 || cart.at === cart.length) { cart.rolling = false; cart.heading = -cart.heading; }
     }
   }
 
@@ -259,21 +296,33 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (state.suspended) {
       state.suspended = false; state.expiry?.stop(); state.pending = []; state.nextAttack = now() + ATTACK_PERIOD;
       if (state.phase === 'visible') state.npc.getCombat().attack(player);
-      player.getPacketSender().sendEntityHint(state.npc);
+      hint(player, state.npc);
     }
     if (state.npc.getHitpoints() <= 0) { pause(state); return; } // The quest's death hook awards progress.
     if (now() < state.readyAt) return;
     if (state.phase === 'intro') {
       state.phase = 'visible'; state.npc.getCombat().attack(player);
-      player.getPacketSender().sendEntityHint(state.npc);
+      hint(player, state.npc);
+      // RSProx (rev 243 run, ticks 1484-1497): Treus does not wait to be attacked. His spawn tile
+      // is walled in, so seven ticks after the summon he fades out and glides to open floor
+      // (visible again at T+13), where the fight starts.
+      if (!state.engaged) state.firstFadeAt = now() + FIRST_FADE_TICKS;
     }
     stepMachinery();
     // Each owner is tested on their own post-movement turn; a second fighter must not
     // be hit using the position they occupied before their movement this cycle.
-    for (const cart of carts) {
-      const motion = cart.motion;
-      if (motion?.cycle === now() && (key(player.getLocation()) === key(motion.from)
-          || key(player.getLocation()) === key(motion.to))) deal(state, 'cart', 9);
+    const cart = carts.find(item => item.movedAt === now() && item.npc.isRegistered()
+      && item.npc.getLocation().equals(player.getLocation()));
+    if (cart) {
+      // A cart that just reached its end has already turned: it pushed the way it came.
+      const travel = cart.rolling ? cart.heading : -cart.heading;
+      // Ours: a fighter the cart cannot move (the tile ahead is blocked) is not hit either.
+      if (shover.shove(player, cart.dx * travel, cart.dy * travel, { ...CART_SHOVE_CYCLES, again: cart.rolling })) {
+        deal(state, 'cart', CART_MAX_HIT);
+        player.getPacketSender().sendSoundEffect(CART_HIT_SOUND);
+      }
+    } else {
+      shover.release(player);
     }
     for (const hit of state.pending.filter(h => h.due <= now())) {
       if (hit.kind !== 'crane' || hit.source.npc.isRegistered()) deal(state, hit.kind, hit.max);
@@ -281,7 +330,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     state.pending = state.pending.filter(h => h.due > now());
     let reappeared = false;
     if (state.phase === 'fading' && now() > state.fadeAt) {
-      state.npc.setNpcTransformationId(ids.faded);
+      state.npc.setNpcTransformationId(ids.faded); state.npc.setUntargetable(true);
       state.phase = 'faded';
     }
     if (state.phase === 'faded') {
@@ -290,7 +339,8 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       const steps = Math.min(2, Math.ceil(state.glidePath.length / ticksLeft));
       let tile;
       for (let i = 0; i < steps; i++) tile = state.glidePath.shift();
-      if (tile) state.npc.moveTo(tile);
+      // Recorded as teleports without the jump flag (ticks 1492-1496): the arrow stays on him.
+      if (tile) state.npc.teleportInView(tile);
       if (now() >= state.appearAt && !state.glidePath.length) {
         state.npc.getCombat().attack(player);
         animate(state.npc, ids.fadeIn);
@@ -302,21 +352,24 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
       reappeared = true;
       state.phase = 'visible';
       state.nextFade = now() + visibleTicks(state);
-    } else if (state.engaged && state.phase === 'visible' && now() >= state.nextFade) {
+    } else if (state.phase === 'visible' && (state.engaged ? now() >= state.nextFade
+        : state.firstFadeAt != null && now() >= state.firstFadeAt)) {
       const landing = chooseGlideLanding(state);
       if (landing) {
         animate(state.npc, ids.fadeOut);
         player.getPacketSender().sendSoundEffect(SOUND.fadeOut);
         player.getPacketSender().sendSoundEffect(SOUND.glide);
-        state.npc.setUntargetable(true); state.npc.getCombat().clearInteraction(false);
+        // Captured: a hit landing on the fade-out tick still counts (ticks 1611, 1632 and 1653);
+        // Treus stops taking hits once he turns into the faded form on the next tick.
+        state.npc.getCombat().clearInteraction(false);
         state.glidePath = glidePath(state.npc.getLocation(), landing);
-        state.phase = 'fading'; state.fadeAt = now();
+        state.phase = 'fading'; state.fadeAt = now(); state.firstFadeAt = null;
         state.appearAt = now() + Math.max(MIN_GLIDE_TICKS, Math.ceil(state.glidePath.length / 2));
       }
     }
     if (now() < state.nextAttack) return;
     state.nextAttack = now() + ATTACK_PERIOD;
-    const crane = cranes.find(item => item.npc.isRegistered() && craneDistance(item, player.getLocation()) <= 1);
+    const crane = cranes.find(item => item.npc.isRegistered() && besideCrane(item, player.getLocation()));
     if (crane) {
       if (crane.next <= now()) {
         const bearing = craneBearing(crane, player.getLocation());
@@ -331,7 +384,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
         summonHazard(state, reappeared);
         deal(state, 'crane', 10);
       }
-    } else if (!carts.some(cart => cart.npc.isRegistered() && cartStep(cart, player.getLocation()) !== null)) {
+    } else if (!carts.some(cart => cart.npc.isRegistered() && onRun(cart, player.getLocation()))) {
       const close = distance(player.getLocation(), state.npc.getLocation()) <= 1 && state.phase === 'visible';
       const kind = close && Math.random() < 0.25 ? 'melee' : 'pickaxe';
       if (kind === 'pickaxe') {
@@ -386,16 +439,17 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   }
 
   function visibleTicks(state) {
-    return Math.max(1, Math.ceil(16 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
+    return Math.max(MIN_VISIBLE_TICKS, Math.ceil(16 * state.npc.getHitpoints() / state.npc.getMaxHitpoints()));
   }
 
   function attacked({ npc, hit }) {
     const state = npc.__hauntedMineEncounter;
     if (!state || states.get(state.player) !== state) return;
-    if (!active(state) || state.phase !== 'visible' || hit.getAttacker()?.getAsPlayer?.() !== state.player) {
+    const hittable = state.phase === 'visible' || state.phase === 'fading';
+    if (!active(state) || !hittable || hit.getAttacker()?.getAsPlayer?.() !== state.player) {
       hit.setTotalDamage(0); return;
     }
-    if (!state.engaged) { state.engaged = true; state.nextFade = now() + visibleTicks(state); }
+    if (!state.engaged) { state.engaged = true; state.firstFadeAt = null; state.nextFade = now() + visibleTicks(state); }
   }
 
   class RoomArea extends c.Area {
@@ -432,7 +486,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
   api.onNpcHitModify(attacked);
   api.onPlayerLogout(logout);
   api.onServerShutdown(shutdown);
-  return { start, stop, get: player => states.get(player), area, reachable, nextRailStep, ids, tick };
+  return { start, stop, get: player => states.get(player), area, reachable, ids, tick };
 }
 
 module.exports = { createTreusEncounter, ROOM };

@@ -30,6 +30,8 @@ const Rocky = require("./pets/Rocky.Pets");
 const RockGolem = require("./pets/RockGolem.Pets");
 const Phoenix = require("./pets/Phoenix.Pets");
 const CatInteract = require("./pets/CatInteract.Pets");
+const Chase = require("./pets/Chase.Pets");
+const { chaseVermin } = Chase;
 
 const CURRENT_PET_ATTRIBUTE = "pets:current";
 /** The item of the follower the player logged out with; re-summoned on login. */
@@ -695,17 +697,37 @@ function deliverPetItem(player, itemId) {
   return false;
 }
 
+/** A pet won by someone who has left the world: insured in their save, for Probita to return, or given to their new login. */
+function insureForAbsent(player, pet) {
+  const name = player.getUsername();
+  const online = World.getPlayerByName(name);
+  if (online) return awardPet(online, pet.itemId);
+  if (!pet.mainDrop && ownsPetFamily(player, pet)) return false;
+  if (pet.reclaimable === false || pet.mainDrop) {
+    ItemOnGroundManager.registerNonGlobal(player, new Item(pet.itemId));
+    return true;
+  }
+  const update = (save) => {
+    const owned = save.attributes?.[OWNED_ATTRIBUTE];
+    save.attributes = { ...(save.attributes ?? {}), [OWNED_ATTRIBUTE]: [...new Set([...(Array.isArray(owned) ? owned : []), pet.itemId])] };
+  };
+  pluginApi.core.GameConstants.PLAYER_PERSISTENCE.updateOffline(name, update, "pet-insurance", player.getProfile())
+    .catch((error) => console.warn(`[pets] could not insure ${name}'s pet`, error));
+  return true;
+}
+
 /**
  * Awards a pet the way OSRS does: a follower if there is none, otherwise into the
  * backpack; a pet the player already owns is a "would have been followed" miss,
  * unless the pet is a main drop (Abyssal orphan, Smol Heredit) which always lands.
  */
-function awardPet(player, itemId) {
+function awardPet(player, itemId, { npc = null } = {}) {
   const pet = getPetForItemId(itemId);
   if (!pet) return false;
   // Conditions the drop table cannot express (a diary gate) are enforced here; the roll is
   // consumed without a pet so the source can never grant it early.
   if (!Acquisition.eligible(player, pet)) return false;
+  if (player.hasLeftWorld?.()) return insureForAbsent(player, pet);
   if (ownsPetFamily(player, pet)) {
     if (pet.mainDrop) {
       deliverPetItem(player, pet.itemId);
@@ -720,8 +742,15 @@ function awardPet(player, itemId) {
     if (pet.reclaimable !== false) player.sendMessage(INSURED);
     syncCollectionLog(player, { silent: false });
   };
-  // "pets:obtained" { player, itemId, skill }: a new pet (a league's "Obtain any Skilling Pet"); `skill` a skilling pet's.
-  pluginApi?.emitCustomEvent?.("pets:obtained", { player, itemId: pet.itemId, skill: pet.skill?.getName?.() ?? null });
+  // "pets:obtained" { player, itemId, skill, experience, npc }: a new pet (a league's "Obtain any Skilling Pet", a clan
+  // broadcast); `skill` and `experience` a skilling pet's, `npc` the NPC whose drop it was (null elsewhere).
+  pluginApi?.emitCustomEvent?.("pets:obtained", {
+    player,
+    itemId: pet.itemId,
+    skill: pet.skill?.getName?.() ?? null,
+    experience: pet.skill != null ? player.getSkillManager?.()?.getExperience?.(pet.skill) ?? null : null,
+    npc,
+  });
   const following = player.getAttribute?.(CURRENT_PET_ATTRIBUTE)?.isRegistered?.() === true;
   if (following && player.getInventory().isFull()) {
     // OSRS then loses the pet to Probita; the owned record lets her return it.
@@ -753,16 +782,29 @@ function awardPetRequest(request) {
  * `pets:summon` { player, itemId, following }: content that hands a pet over in person (Gertrude's first
  * kitten) drops it as the player's follower, with no award, insurance or "followed" lines. With a
  * follower already out it goes into the inventory (or under the player when that is full), as a
- * reward drop does; `summoned` says the pet system took it, `following` whether it now follows.
+ * reward drop does; `summoned` says the pet system took it, `following` whether it now follows. Both
+ * answer what the player has afterwards, also when the drop fails part-way.
  */
 function summonPetRequest(request) {
   const player = request?.player;
   if (!player || !Number.isInteger(request.itemId) || !getPetForItemId(request.itemId)) return;
-  request.summoned = true;
-  drop(player, request.itemId, true, { silent: true });
-  const current = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
-  request.following = current?.isRegistered?.() === true && getPetByNpcId(current.getId())?.itemId === request.itemId;
-  request.pet = request.following ? current : null;
+  const before = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  const held = petItemCount(player, request.itemId);
+  try {
+    drop(player, request.itemId, true, { silent: true });
+  } finally {
+    const current = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+    request.summoned = (current != null && current !== before) || petItemCount(player, request.itemId) > held;
+    request.following = current?.isRegistered?.() === true && getPetByNpcId(current.getId())?.itemId === request.itemId;
+    request.pet = request.following ? current : null;
+  }
+}
+
+/** How many of this pet item the player has in the inventory and dropped on the ground. */
+function petItemCount(player, itemId) {
+  const dropped = World.getItems().filter((entry) => entry?.getItem().getId() === itemId
+    && !entry.isPendingRemoval() && ItemOnGroundManager.isOwner(player.getUsername(), entry));
+  return player.getInventory().getAmount(itemId) + dropped.length;
 }
 
 /** Does the player hold this pet item anywhere (follower, inventory, bank)? */
@@ -782,6 +824,17 @@ function holdsPetItem(player, itemId) {
 function answerCurrentPet(request) {
   const pet = request?.player?.getAttribute?.(CURRENT_PET_ATTRIBUTE);
   if (pet?.isRegistered?.()) request.pet = pet;
+}
+
+/** "pets:rat-pits-cat" { player, cat }: the following cat's stage and follower, if any. */
+function answerRatPitsCat(request) {
+  const player = request?.player;
+  if (!player) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const info = catInfoOf(getPetByNpcId(npc.getId()));
+  if (!info) return;
+  request.cat = { npc, stage: info.stage, colour: info.colour };
 }
 
 /**
@@ -835,7 +888,7 @@ function awardDroppedPets({ player, npc, npcId, drops, claim }) {
     const itemId = drops[index]?.itemId ?? drops[index]?.id;
     if (!getPetForItemId(itemId)) continue;
     drops.splice(index, 1);
-    awardPet(player, itemId);
+    awardPet(player, itemId, { npc });
   }
 }
 
@@ -1431,6 +1484,37 @@ function trainWilyCat(request) {
   request.trained = true;
 }
 
+/**
+ * "pets:cat-lost" { player, itemId }: a carried cat that died away from its owner takes its growth record with it. The one
+ * record is the follower's while a cat follows, and may be that of another carried cat of another stage.
+ */
+function forgetCat({ player, itemId }) {
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (npc?.isRegistered?.() && !isBeingRemoved(npc) && catInfoOf(getPetByNpcId(npc.getId()))) return;
+  const lost = CAT_BY_ITEM.get(itemId)?.stage, record = getCatState(player)?.stage;
+  if (lost && record && lost !== record) return;
+  clearCatState(player);
+  stopCatTask(player);
+}
+
+/** "pets:cats" { player, cats }: every cat with the player, the follower ({ stage, npc }) before the carried ones ({ stage, itemId, npcId }). */
+function answerCats(request) {
+  const player = request?.player;
+  if (!player) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  const following = npc?.isRegistered?.() && !isBeingRemoved(npc) ? catInfoOf(getPetByNpcId(npc.getId())) : null;
+  if (following) request.cats.push({ stage: following.stage, npc });
+  for (const item of player.getInventory?.()?.getItems?.() ?? []) {
+    const info = item ? CAT_BY_ITEM.get(item.getId()) : null;
+    if (info) request.cats.push({ stage: info.stage, itemId: item.getId(), npcId: getPetForItemId(item.getId())?.petId });
+  }
+}
+
+/** "pets:is-cat-food" { itemId, food }: whether a cat eats this fish. */
+function answerCatFood(request) {
+  request.food = catItemIsFood(request.itemId);
+}
+
 function runAwayCat(player) {
   const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
   if (npc) despawnPetNpc(npc);
@@ -1441,6 +1525,53 @@ function runAwayCat(player) {
   stopCatTask(player);
   syncFollowerIndex(player, null);
   player.sendMessage("Your kitten runs away.");
+}
+
+/** A combat death permanently removes the following cat (Wiki "Cat"). */
+function killRatPitsCat(request) {
+  const player = request?.player;
+  if (!player) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const info = catInfoOf(getPetByNpcId(npc.getId()));
+  if (!info) return;
+  despawnPetNpc(npc);
+  player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
+  player.setAttribute?.(LAST_PET_ATTRIBUTE, null);
+  player.setAttribute?.(ACTIVE_PET_ATTRIBUTE, null);
+  clearCatState(player);
+  stopCatTask(player);
+  syncFollowerIndex(player, null);
+  request.killed = true;
+}
+
+/**
+ * "pets:rat-pits-advance-growth" { player, minutes, advanced }: advance the following
+ * kitten/cat by the Wiki's 90-second growth unit (15 min -> 10 units, half -> 5 units).
+ */
+function advanceRatPitsGrowth(request) {
+  const player = request?.player;
+  const minutes = Number(request?.minutes) || 0;
+  if (!player || minutes <= 0) return;
+  const npc = player.getAttribute?.(CURRENT_PET_ATTRIBUTE);
+  if (!npc?.isRegistered?.() || npc.getOwner?.() !== player) return;
+  const pet = getPetByNpcId(npc.getId());
+  const info = catInfoOf(pet);
+  if (!info || !CAT_NEXT_STAGE[info.stage]) return;
+  let state = getCatState(player);
+  if (!state || state.stage !== info.stage) {
+    trackCatFollower(player, npc, pet);
+    state = getCatState(player);
+  }
+  if (!state || state.stage !== info.stage) return;
+  const growth = Math.max(1, Math.round(minutes * 60 / 90));
+  state.growth = (Number(state.growth) || 0) + growth;
+  const threshold = info.stage === "kitten" || info.stage === "hellkitten"
+    ? CAT_KITTEN_GROWTH
+    : CAT_ADULT_GROWTH;
+  if (state.growth >= threshold) advanceCatStage(player, npc, info, state);
+  else setCatState(player, state);
+  request.advanced = true;
 }
 
 function shooCat(player, npc) {
@@ -1458,10 +1589,6 @@ function catItemIsFood(itemId) {
   const name = ItemDefinitionClass?.forId?.(itemId)?.getName?.() ?? "";
   if (!name || /eel/i.test(name)) return false;
   return /\b(shrimps?|anchovies|sardine|herring|mackerel|trout|pike|salmon|tuna|lobster|swordfish|monkfish|shark|karambwanjis?|karambwans?|anglerfish|dark crab|manta ray|sea turtle|frog spawn|cod|bass|minnows?)\b/i.test(name);
-}
-
-function catNoun(info) {
-  return info.stage === "hellkitten" ? "hell-kitten" : info.stage === "kitten" ? "kitten" : "cat";
 }
 
 /** The kitten's overhead purr and sound, shared by feeding and the ball of wool (Transcript:Kitten). */
@@ -1602,68 +1729,42 @@ function strokeCat(player, npc) {
   return true;
 }
 
-function findVermin(npc) {
-  if (!World?.getNpcs) return null;
-  let best = null;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  for (const other of World.getNpcs()) {
-    if (!other || other === npc || other.isRegistered?.() === false) continue;
-    const name = other.getDefinition?.()?.getName?.();
-    if (name !== "Rat" && name !== "Hell-Rat") continue;
-    const distance = npc.getLocation().getDistance(other.getLocation());
-    if (distance <= 8 && distance < bestDistance) {
-      best = other;
-      bestDistance = distance;
-    }
-  }
-  return best;
+/** A catch counts on the cat's own record; the total, for the player's praise at 10, 50 and 100 (Chase.Pets). */
+function countCatch(player, info) {
+  const state = getCatState(player);
+  if (!state || state.stage !== info.stage) return 0;
+  state.ratsCaught = (Number(state.ratsCaught) || 0) + 1;
+  setCatState(player, state);
+  return state.ratsCaught;
 }
 
-function chaseVermin(player, npc, pet) {
-  const info = catInfoOf(pet);
-  if (!info || player.getAttribute?.(CURRENT_PET_ATTRIBUTE) !== npc) return false;
-  const vermin = findVermin(npc);
-  if (!vermin) {
-    player.sendMessage("There is nothing nearby for your pet to chase.");
-    return true;
-  }
-  const name = vermin.getDefinition?.()?.getName?.() ?? "rat";
-  if (Math.random() >= (CAT_RAT_CHANCE[info.stage] ?? 0.1)) {
-    player.sendMessage(`Your ${catNoun(info)} pounces, but the ${name.toLowerCase()} gets away.`);
-    return true;
-  }
-  const caughtLocation = vermin.getLocation?.().clone?.();
+function removeVermin(vermin) {
   despawnPetNpc(vermin);
   const respawnTicks = vermin.getDefinition?.()?.getRespawn?.() ?? 0;
   if (respawnTicks > 0 && TaskManagerRef?.submit && NPCRespawnTaskRef) {
     TaskManagerRef.submit(new NPCRespawnTaskRef(vermin, respawnTicks));
   }
-  pluginApi?.emitCustomEvent?.("pets:vermin-caught", {
-    player,
-    cat: npc,
-    verminName: name,
-    location: caughtLocation,
-  });
+}
+
+/** What a catch does to the cat itself: a lazy cat's retraining, and the hell-rats that turn a cat hellish. */
+function afterCatch(player, npc, info, name) {
   const state = getCatState(player);
   if (state && state.stage === info.stage && CAT_LAZY_STAGES.has(info.stage)) {
     countLazyRat(state);
     setCatState(player, state);
   }
-  if (name === "Hell-Rat" && state?.stage === info.stage && countHellRat(player, npc, info, state)) return true;
-  if (name === "Hell-Rat" && info.stage === "kitten") {
-    // Chasing a hell-rat turns any kitten into the generic Hell-kitten (Wiki, Cat).
-    const { npcId, itemId } = stagePetIds("hellkitten", state?.colour ?? 0);
-    if (state) {
-      state.stage = "hellkitten";
-      state.growth = 0;
-      setCatState(player, state);
-    }
-    replaceFollowerNpc(player, npc, npcId, itemId);
-    player.sendMessage("Your kitten catches the hell-rat and turns into a hell-kitten.");
-    return true;
+  if (name !== "Hell-Rat") return;
+  if (state?.stage === info.stage && countHellRat(player, npc, info, state)) return;
+  if (info.stage !== "kitten") return;
+  // Chasing a hell-rat turns any kitten into the generic Hell-kitten (Wiki, Cat).
+  const { npcId, itemId } = stagePetIds("hellkitten", state?.colour ?? 0);
+  if (state) {
+    state.stage = "hellkitten";
+    state.growth = 0;
+    setCatState(player, state);
   }
-  player.sendMessage(`Your ${catNoun(info)} catches the ${name.toLowerCase()}.`);
-  return true;
+  replaceFollowerNpc(player, npc, npcId, itemId);
+  player.sendMessage("Your kitten catches the hell-rat and turns into a hell-kitten.");
 }
 
 /** Cats are generic pets: they run off on death rather than waiting to catch up. */
@@ -1830,6 +1931,14 @@ function drop(player, itemId, reward, { silent = false } = {}) {
     player.setAttribute?.(CURRENT_PET_ATTRIBUTE, null);
   }
 
+  // "pets:can-drop": another follower (a quest's companion) can refuse the pet its place, with `message`.
+  const request = { player, itemId, reward, message: null };
+  if (!reward) pluginApi?.emitCustomEvent?.("pets:can-drop", request);
+  if (request.message) {
+    player.sendMessage(request.message);
+    return true;
+  }
+
   if (!player.getAttribute(CURRENT_PET_ATTRIBUTE)) {
     if (!canSummonPetHere(player, reward)) {
       log("drop_blocked_by_area", {
@@ -1851,6 +1960,7 @@ function drop(player, itemId, reward, { silent = false } = {}) {
     npc.setArea(player.getArea());
     applyStoredVariant(player, npc, pet);
     const spawnResult = spawnPetNpc(npc);
+    player.setAttribute(CURRENT_PET_ATTRIBUTE, npc);
     log(spawnResult.mode === "direct" ? "drop_spawn_added" : "drop_spawn_queued", {
       username,
       itemId: pet.itemId,
@@ -1865,7 +1975,6 @@ function drop(player, itemId, reward, { silent = false } = {}) {
       npcIndex: npc.getIndex?.() ?? null,
     });
 
-    player.setAttribute(CURRENT_PET_ATTRIBUTE, npc);
     const activeItemId = getPetByNpcId(npc.getId())?.itemId ?? pet.itemId;
     player.setAttribute(LAST_PET_ATTRIBUTE, activeItemId);
     player.setAttribute(ACTIVE_PET_ATTRIBUTE, activeItemId);
@@ -2197,34 +2306,7 @@ function restoreFollowerOnLogin(player) {
     }
     break;
   }
-  return summonOwnedPetOnBotLogin(player);
-}
-
-function summonOwnedPetOnBotLogin(player) {
-  if (!player?.isPlayerBot?.() || !player.isPlayerBot()) {
-    return false;
-  }
-  if (player.getAttribute?.(CURRENT_PET_ATTRIBUTE)) {
-    return false;
-  }
-
-  const ownedPet = findOwnedPetItemSource(player);
-  if (!ownedPet) {
-    return false;
-  }
-
-  // Use reward summon path to avoid interaction-side effects while auto-restoring bots.
-  const summoned = drop(player, ownedPet.itemId, true, { silent: true });
-  if (!summoned) {
-    return false;
-  }
-
-  if (ownedPet.source === "inventory") {
-    player.getInventory().deleteNumber(ownedPet.itemId, 1);
-  } else {
-    player.getBank(ownedPet.bankTab).deleteNumber(ownedPet.itemId, 1);
-  }
-  return true;
+  return false;
 }
 
 /** rune id -> rift guardian colour, chinchompa npc id -> baby chinchompa colour; filled at register. */
@@ -2408,6 +2490,8 @@ module.exports = {
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
     CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});
+    Chase.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, removing: isBeingRemoved, removeVermin, countCatch, afterCatch,
+      catchChance: (stage) => CAT_RAT_CHANCE[stage] ?? 0.1, nameOf: (npc) => npc.getDefinition?.()?.getName?.() ?? ""});
     TaskClass = api.core?.Task ?? null;
     TaskManagerRef = api.core?.TaskManager ?? null;
     NPCRespawnTaskRef = api.core?.NPCRespawnTask ?? null;
@@ -2434,6 +2518,12 @@ module.exports = {
     api.onCustomEvent("pets:skilling-roll", rollSkillingPet);
     api.onCustomEvent("npc-dialogue:action", reclaimPets);
     api.onCustomEvent("pets:current", answerCurrentPet);
+    api.onCustomEvent("pets:cat-lost", forgetCat);
+    api.onCustomEvent("pets:cats", answerCats);
+    api.onCustomEvent("pets:is-cat-food", answerCatFood);
+    api.onCustomEvent("pets:rat-pits-cat", answerRatPitsCat);
+    api.onCustomEvent("pets:rat-pits-advance-growth", advanceRatPitsGrowth);
+    api.onCustomEvent("pets:rat-pits-cat-died", killRatPitsCat);
     api.onCustomEvent("pets:owns", answerOwnsPet);
     api.onCustomEvent("pets:definitions", answerPetDefinitions);
     api.onCustomEvent("pets:eligible", answerPetEligibility);

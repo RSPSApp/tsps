@@ -133,8 +133,8 @@ function countCompletion(player, mode = "normal", raid = null) {
   const count = completionsOf(player, mode) + 1;
   player.setAttribute(ATTR_COMPLETIONS[mode], count);
   player.sendMessage(`Your completed ${COUNT_NAME[mode]} count is: <col=ff0000>${count}</col>.`);
-  // `deaths`: the party's deaths in the raid (a league's "without any party member dying").
-  Shared.api().emitCustomEvent("tob:completed", { player, mode, deaths: raid?.deaths ?? 0 });
+  // `deaths`: the party's deaths in the raid (a league's "without any party member dying"); `ticks` the challenge time and `size` the party size (a league's timed raids).
+  Shared.api().emitCustomEvent("tob:completed", { player, mode, deaths: raid?.deaths ?? 0, ticks: raid?.totalTicks, size: raid?.size });
   return count;
 }
 

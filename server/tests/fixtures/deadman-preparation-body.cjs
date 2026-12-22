@@ -42,7 +42,7 @@ for (const entry of fs.readdirSync(path.join(SERVER, "data", "definitions"))) {
 const world = JSON.parse(fs.readFileSync(path.join(SERVER, "data", "definitions", "world.json"), "utf8"));
 world.name = `Disposable preparation fixture: ${scenario}`;
 delete world.disabledPlugins;
-world.plugins = { ...world.plugins, JsonPlayerPersistence: true, SqlitePlayerPersistence: false, PlayerBots: false, TutorialIsland: false };
+world.plugins = { ...world.plugins, JsonPlayerPersistence: true, SqlitePlayerPersistence: false, TutorialIsland: false };
 if (lockRegression) world.plugins.PvpMode = true;
 world.pluginConfig = { ...world.pluginConfig, "DeadmanMode:enabled": profile === "deadman",
   "league:type": profile === "league" || (conflict && competing !== "hardcore") ? 4 : 0,
@@ -161,9 +161,7 @@ before(async () => {
 after(async () => {
   for (const player of actors) {
     if (player.isRegistered()) {
-      assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true, "cleanup logout phase: input accepted");
-      await new Promise(setImmediate);
-      core.World.process();
+      await requestLogout(player, "cleanup logout phase");
       assert.equal(player.isRegistered(), false, "cleanup logout phase: actor removed by ordinary world tick");
     }
   }
@@ -182,10 +180,30 @@ async function enter(name, password = PASSWORD) {
   return result.player;
 }
 
-async function logout(player) {
-  assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true);
+/**
+ * The logout button, as a client sends it. A Deadman character's logout opens the 7-second timer (interface 228)
+ * first, whatever their skull status (Wiki: Deadman Mode#Skull status), and goes through only when the client
+ * resumes it after the timer has run; this plays that, then lets the world tick remove the player.
+ */
+async function requestLogout(player, phase) {
+  assert.equal(dispatchClientMessages(player, [{ type: "logout" }]), true, `${phase}: input accepted`);
   await new Promise(setImmediate);
   core.World.process();
+  const timer = require(path.join(directory, "plugins/modes/deadman/Logout.DeadmanMode"))._test;
+  if (timer.open.has(player)) {
+    for (let tick = 0; tick < timer.TICKS; tick++) core.World.process();
+    assert.equal(dispatchClientMessages(player, [{
+      type: "widget_action", widgetId: (timer.INTERFACE << 16) | 4, groupId: timer.INTERFACE, childId: 4,
+      buttonNum: 1, opId: 1, slot: -1, itemId: -1,
+    }]), true, `${phase}: the timer is resumed`);
+    await new Promise(setImmediate);
+    core.World.process();
+    core.World.process();
+  }
+}
+
+async function logout(player) {
+  await requestLogout(player, "logout phase");
   await backend.flush();
   // World delegates to MobileList.search, which returns null when no actor matches.
   const remaining = core.World.getPlayerByName(player.getUsername());
@@ -228,9 +246,11 @@ if (!conflict) test("canonical profile init, main credentials, real login, snaps
     assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
     assert.equal(protection(player), 12 * 60 * 60 * 1000);
     const before = skills.getExperience(core.Skill.COOKING);
-    skills.addExperience(core.Skill.COOKING, 10, true);
     skills.addExperience(core.Skill.COOKING, 10, false);
-    assert.equal(skills.getExperience(core.Skill.COOKING), before, "unqualified XP cannot fall through");
+    assert.equal(skills.getExperience(core.Skill.COOKING), before + 10, "multipliers=false gains stay unmultiplied");
+    // Real core path: level 1 inside protection is 20x (Wiki Deadman Mode#Experience).
+    skills.addExperience(core.Skill.COOKING, 10, true);
+    assert.equal(skills.getExperience(core.Skill.COOKING), before + 10 + 10 * 20 * core.GameConstants.EXPERIENCE_MULTIPLIER);
   } else {
     const before = skills.getExperience(core.Skill.COOKING);
     skills.addExperience(core.Skill.COOKING, 10, true);
@@ -371,14 +391,18 @@ if (profile === "deadman" && !conflict) test("ordinary Doomsayer removal input c
   t.mock.timers.tick(60_000);
   assert.equal(protection(player), 0);
   if (lockRegression) await assertOrdinaryStatSetting(player, true);
-  player.getSkillManager().addExperience(core.Skill.COOKING, 10, false);
-  assert.equal(player.getSkillManager().getExperience(core.Skill.COOKING), before);
-  assert.equal(PM.emitCanAttack(player, other), false, "preparation lock remains after expiry (hook boundary only)");
+  // Protection over: the 10x-to-5x scale, at this level's linear rate (still real core addExperience).
+  const level = player.getSkillManager().getMaxLevel(core.Skill.COOKING);
+  player.getSkillManager().addExperience(core.Skill.COOKING, 10, true);
+  const rate = 10 - (5 * (Math.min(level, 50) - 1)) / 49;
+  assert.equal(player.getSkillManager().getExperience(core.Skill.COOKING),
+    before + Math.floor(10 * rate * core.GameConstants.EXPERIENCE_MULTIPLIER * 10 + 1e-6) / 10);
+  assert.equal(PM.emitCanAttack(player, other), false, "expired protection alone does not open PvP: the attacker still risks nothing (deadman-pvp-brackets-safezones.test.cjs covers the rules)");
   player.moveTo(new core.Location(3100, 3540, 0));
   other.moveTo(new core.Location(3101, 3540, 0));
   core.World.process();
   assert.equal(core.CombatFactory.canAttackByPolicy(player, other), core.CanAttackResponse.CANT_ATTACK_IN_AREA,
-    "canonical area/global policy also refuses; no landed combat or PvP runtime claim");
+    "canonical area/global policy also refuses an attacker risking nothing; no landed combat claim");
   const instant = await enter("DmmNow");
   instant.moveTo(new core.Location(3232, 3222, 0));
   await remove(instant, "Yes, remove my PvP protection right now.");
@@ -386,7 +410,8 @@ if (profile === "deadman" && !conflict) test("ordinary Doomsayer removal input c
   if (lockRegression) await assertOrdinaryStatSetting(instant, true);
   const instantXp = instant.getSkillManager().getExperience(core.Skill.COOKING);
   instant.getSkillManager().addExperiences(core.Skill.COOKING, 10);
-  assert.equal(instant.getSkillManager().getExperience(core.Skill.COOKING), instantXp);
+  assert.equal(instant.getSkillManager().getExperience(core.Skill.COOKING),
+    instantXp + 10 * 10 * core.GameConstants.EXPERIENCE_MULTIPLIER, "level 1, no protection: 10x");
   await logout(instant);
   await logout(player);
   await logout(other);
@@ -403,7 +428,7 @@ if (conflict) test("mixed profiles stop actual bootstrap before explicit game/ne
   for (const other of ["main", "league", "hardcore", "deadman"]) {
     assert.equal(backend.exists("DmmSeed", other), false);
   }
-  // Partial registration still retains the existing preparation locks.
+  // Partial registration still retains the XP gate (a non-Deadman actor gets no XP), and PvP between non-participants stays closed.
   const actor = new Player(null);
   const before = actor.getSkillManager().getExperience(core.Skill.COOKING);
   actor.getSkillManager().addExperience(core.Skill.COOKING, 10, true);

@@ -29,8 +29,31 @@ Prayer 72), so the unlock check runs before the level check.
 - `PrayerHandler.canUse` refuses a prayer below its Prayer level with `levelRefusal`, as a
   messagebox. The Deadeye / Mystic Vigour upgrades use the same line with their own name and level.
 
+## Quick-prayer orb
+
+Clicking the quick-prayer orb (Activate) refuses with a plain game message and no sound, and sends
+varp 375 (`quickprayer_active`, varbit 4103) back. The orb's cache script (7556) flips that varbit on
+the click, so without the resend the orb stays lit with no prayer on. The resend follows the line in
+every orb refusal of either kind in the local captures (1002313 is not among them, so was not checked):
+
+| Case | Text | Recordings |
+|---|---|---|
+| No quick prayers selected | You haven't selected any quick-prayers. | 237/01098 t7384, 241/1001364 t1364, 241/1001438 t5316 |
+| 0 Prayer points, quick prayers selected | You've run out of prayer points. | 243/1002313 t5770-5773 (one line per click), 227/1000351 t670 (local 101168), 227/1000304 t1407 (local 101104) |
+
+`QuickPrayers.toggleQuickPrayers` sends both. Ours: with 0 points *and* nothing selected the 0-point
+line wins; no capture has both at once.
+
+## A prayer clicked at 0 points
+
+The client answers by itself: cache script 462 prints "You need to recharge your Prayer at an altar."
+and plays synth 2673. The server sends no line and no sound of its own, only the prayer's state. In a
+sample of 24 such clicks from 17 recordings (100896 t3345 and 100899 t1485, for example) none has a server
+refusal message or synth 447, which ours used to add.
+
 ## Not covered
 
 - The level line is captured for Rigour and Augury only; every other prayer uses the same template.
-- Ours: a learnt Rigour/Augury with enough Prayer but under 70 Defence keeps the old chat line
-  ("You need a Defence level of at least 70 to use that prayer."); no capture has that case.
+- A learnt Rigour or Augury with enough Prayer but under 70 Defence uses the same chat line as
+  Chivalry and Piety, naming the prayer: "You need a Defence level of at least 70 to use Rigour."
+  Augury and Piety use their own names. No capture has that case.

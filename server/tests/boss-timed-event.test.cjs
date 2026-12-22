@@ -11,8 +11,16 @@ const api = {
   core,
   emitCustomEvent: (name, payload) => events.push([name, payload]),
   onPlayerDealtDamage() {},
+  persistAttribute() {},
 };
-const player = { getSkillManager: () => ({ getCurrentLevel: () => 70 }) };
+const attributes = new Map();
+const messages = [];
+const player = {
+  getSkillManager: () => ({ getCurrentLevel: () => 70 }),
+  getAttribute: (key) => attributes.get(key),
+  setAttribute: (key, value) => attributes.set(key, value),
+  sendMessage: (text) => messages.push(text),
+};
 const timed = () => events.filter(([name]) => name === "boss:timed").map(([, event]) => [event.boss, event.ticks]);
 
 test("Vorkath's kill carries live's fight ticks, from her awake form to her death animation", () => {
@@ -22,6 +30,12 @@ test("Vorkath's kill carries live's fight ticks, from her awake form to her deat
   cycle += 56 + 7 + 6; // live's 56-tick fight (rec 1851), after the 7-tick wake and the 6-tick death
   Vorkath.killed(player);
   assert.deepEqual(timed(), [["Vorkath", 56]]);
+  // The same ticks make her "Fight duration" line (live: 0.6 s a tick, to the nearest second).
+  assert.deepEqual(messages, ["Fight duration: <col=ff0000>0:34</col> (new personal best)"]);
+  Vorkath.woke(player);
+  cycle += 60 + 7 + 6;
+  Vorkath.killed(player);
+  assert.equal(messages[1], "Fight duration: <col=ff0000>0:36</col>. Personal best: 0:34");
 });
 
 test("Zulrah's kill carries the fight's ticks, on or off a Slayer task", () => {

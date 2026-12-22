@@ -133,3 +133,21 @@ test("a player without a session starts the restore timer without sending the ri
   assert.equal(p.isRecoveringSpecialAttack(), true);
   assert.deepEqual(sent, []);
 });
+
+test("a refill while a restore is pending leaves one restore running", (t) => {
+  // An altar or pool refills the bar while a restore is queued; spending it all again starts a new
+  // period, and the old task must not restore alongside it (5 ticks in, its pulse would come at 25).
+  const { p, tick } = setup(t);
+  p.setSpecialPercentage(100);
+  CombatSpecial.drain(p, 50, false);
+  tick(20);
+  p.setRecoveringSpecialAttack(false);
+  p.setSpecialPercentage(100);
+  p.getSpecialAttackRestore().stop();
+  tick(5);
+  CombatSpecial.drain(p, 100, false);
+  tick(49);
+  assert.equal(p.getSpecialPercentage(), 0, "no restore before the new period ends");
+  tick(1);
+  assert.equal(p.getSpecialPercentage(), 10, "one 10% restore at 50 ticks");
+});

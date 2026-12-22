@@ -10,11 +10,30 @@ const core = PluginManager.getCoreApi();
 const FROZEN = "<col=ef1020>You have been frozen!</col>";
 const THAW = "<col=ef1020>The freeze cast upon you is beginning to thaw.</col>";
 const FADE = "<col=ef1020>The holding effect is beginning to fade.</col>";
+const BUFF_BAR_START = 5931;
+const BOUND = 3092;
+let buffBarSync = null;
+
+/** The freeze buff-bar starts (script 5931, struct 3092) one buff-bar sync sends `p`, as their values. */
+function boundStarts(t, p) {
+  const starts = [];
+  t.mock.method(p.getPacketSender(), "sendClientScript", (id, struct, value) => {
+    if (id === BUFF_BAR_START && struct === BOUND) starts.push(value);
+    return p.getPacketSender();
+  });
+  buffBarSync({ player: p });
+  return starts;
+}
 
 before(async () => {
   await CachePipeline.initialize(process.cwd());
   require("../plugins/combat/StandardBindings.plugin").register(PluginManager.createApi("FreezesBindingTest"));
   require("../plugins/combat/Freezes.plugin").register(PluginManager.createApi("FreezesTest"));
+  // The buff bar's real combat:frozen listener, with its per-tick sync handed to the test.
+  const buffBarApi = Object.assign(Object.create(PluginManager.createApi("FreezesBuffBarTest")), {
+    onPlayerLogin: () => {}, onPlayerLogout: () => {}, onPlayerProcess: (fn) => { buffBarSync = fn; },
+  });
+  require("../plugins/interface/BuffBarStart.plugin").register(buffBarApi);
   require("../dist/game/definition/ObjectDefinition").ObjectDefinition.init();
 });
 
@@ -69,6 +88,31 @@ test("ice spells say 'You have been frozen!' in red as a spam message, and warn 
     assert.equal(target.p.getTimers().has(core.TimerKey.FREEZE), false);
     assert.equal(target.messages.filter((m) => m === THAW).length, 1);
   }
+});
+
+test("an NPC's ice barrage says 'You have been frozen!' as a game message, not spam", (t) => {
+  // Live: the Lunar Isle Suqahs' ice barrage sends it as a gamemessage (rsprox 241/911550 t8739, 243/930045 t4470).
+  const target = player(t, 2079, 3886), w = world(t, target);
+  const suqah = new core.NPC(core.NpcIdentifiers.SUQAH, new core.Location(2079, 3884));
+  boundStarts(t, target.p); // the login sync's clear
+  core.CombatSpells.ICE_BARRAGE.onHitCalc(iceHit(suqah, target.p));
+  assert.deepEqual(target.messages, [[core.ChatType.GAME, FROZEN]]);
+  assert.equal(target.p.getTimers().getTicks(core.TimerKey.FREEZE), 32);
+  // Live sent no Bound buff-bar start for the Suqahs' freezes (241/911550, 241/911554, 243/930045).
+  assert.deepEqual(boundStarts(t, target.p), [], "no Bound start for an NPC's freeze");
+  // Nor any thaw line: none in the Suqahs' 37 freezes in those recordings.
+  for (let tick = 1; tick <= 35; tick++) w.tick();
+  assert.equal(target.p.getTimers().has(core.TimerKey.FREEZE), false);
+  assert.deepEqual(target.messages, [[core.ChatType.GAME, FROZEN]], "no thaw warning for an NPC's freeze");
+});
+
+test("a player's ice barrage starts the Bound buff with the tick it ends on", (t) => {
+  // Live: buff_bar_start 3092 at map_clock + 32 (rsprox 242/911931 t2223, 243/922282 t385, 241/911664 t15645).
+  const caster = player(t, 3240, 3560), target = player(t, 3240, 3561);
+  world(t, caster, target);
+  boundStarts(t, target.p); // the login sync's clear
+  core.CombatSpells.ICE_BARRAGE.onHitCalc(iceHit(caster.p, target.p));
+  assert.deepEqual(boundStarts(t, target.p), [core.World.getProcessCycle() + 32]);
 });
 
 test("bind-type spells land silently and warn that the holding effect is beginning to fade", (t) => {

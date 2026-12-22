@@ -78,7 +78,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
   });
   require("../plugins/skills/Hunter.plugin").register(api);
   for (const startup of startups) startup();
-  assert.equal(H.data.creatures.length, 27);
+  assert.equal(H.data.creatures.length, 29); // + The Birds and the Wasps' honey buzzards
   assert.equal(H.data.implings.length, 12);
   assert.equal(Houses.bases.size, 4);
   assert.ok(hooks.some(hook => hook[0] === "onNpcRoute"));
@@ -114,12 +114,12 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
       counts, attrs, levels, baseLevels, experience, configs, equipment, banks, setSize(n) { size = n; },
       isRegistered: () => true, getHitpoints: () => 99, busy: () => false, getUsername: () => "hunter-test", getDisplayName: () => "hunter-test",
       getInventory: () => inv, getSkillManager: () => skillManager,
-      getBank: (tab = 0) => banks[tab], getCurrentBankTab: () => 0,
-      getEquipment: () => ({ getItems: () => [...equipment].map(([slot,id])=>new core.Item(id,1)), get: slot => new core.Item(equipment.get(slot)??-1,1),set(slot,item){equipment.set(slot,item.getId());},refreshItems(){} }),
+      getBank: (tab = 0) => banks[tab], getBanks: () => banks, getCurrentBankTab: () => 0,
+      getEquipment: () => ({ getAmount: id => [...equipment.values()].filter(e => e === id).length, getItems: () => [...equipment].map(([slot,id])=>new core.Item(id,1)), get: slot => new core.Item(equipment.get(slot)??-1,1),set(slot,item){equipment.set(slot,item.getId());},refreshItems(){} }),
       getPrivateArea: () => area, setArea(a) {area=a;}, getWildernessLevel: () => 0,
       getLocation: () => location, moveTo(p) { location = p; },
       getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-      getPacketSender: () => ({ sendConfig: (id, value) => configs.set(id, value), sendVarbit: (id,value) => configs.set(id,value), getVarbit: id => configs.get(id) ?? 0, sendProjectile() {}, sendGraphic() {}, sendGlobalGraphic() {}, sendSound() {},
+      getPacketSender: () => ({ sendConfig: (id, value) => configs.set(id, value), sendVarbit: (id,value) => configs.set(id,value), getVarbit: id => configs.get(id) ?? 0, sendProjectile() {}, sendEntityHint() {}, clearHintArrow() {}, sendGraphic() {}, sendGlobalGraphic() {}, sendSound() {},
         sendTypedMessage: (type, text) => messages.push(text), sendClientScript() {}, sendObjectAnimation() {} }),
       getCombat: () => ({ getTarget: () => null, getAttacker: () => null, getHitQueue: () => ({ addPendingDamage() {} }) }),
       getPrayerActive: () => ({}),
@@ -179,9 +179,10 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
       isVisible: () => visible, setVisible(v) { visible = v; }, isDyingFunction: () => false, getHitpoints: () => 1,
       getLocation: () => npcLocation, moveTo(p) { npcLocation = p; }, getSpawnPosition: () => trap.location.clone(),
       getMovementQueue: () => ({ reset() {}, isMovementBlocked: () => blocked, setBlockMovement(v) { blocked = v; } }),
-      getCombat: () => ({ getTarget: () => null, getAttacker: () => null, reset() {} }),
+      getCombat: () => ({ getTarget: () => null, getAttacker: () => null, reset() {} }), performAnimation() {},
     };
     p.moveTo(trap.location.clone().add(1, 0)); npcs = [npc]; advance(6);
+    assert.equal(trap.state, "luring", "the bird lands first"); advance(1);
     assert.equal(trap.state, "closing", "the trapping loc shows for two ticks");
     advance(2);
     assert.equal(trap.state, "caught"); assert.equal(visible, false);
@@ -348,7 +349,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     assert.equal(Crabs.bases.size,20);assert.equal(Drift.bases.size,2);
 
     // Moths use their published distinct net/barehand curves; a net throw resolves on the click's tick.
-    q.levels.set(Skill.HUNTER,75);q.equipment.set(core.Equipment.WEAPON_SLOT,I.MAGIC_BUTTERFLY_NET);
+    q.levels.set(Skill.HUNTER,75);q.equipment.set(core.Equipment.WEAPON_SLOT,I.MAGIC_INSECT_NET);
     q.counts.set(I.BUTTERFLY_JAR,1);
     const moth=prey(core.NpcIdentifiers.MOONLIGHT_MOTH,q.getLocation());
     Math.random=()=>0.85;
@@ -367,7 +368,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     iq.sendMessage=m=>said.push(m);iq.getPacketSender=()=>({...packets,sendSound:id=>sounds.push(id),sendTypedMessage:(type,m)=>said.push(type===core.ChatType.SPAM?`spam:${m}`:m)});
     iq.performAnimation=a=>grabs.push(a.getId());
     const puroTile=new core.Location(2567,4320,0),outsideTile=new core.Location(3000,3000,0);
-    iq.moveTo(puroTile);iq.equipment.set(core.Equipment.WEAPON_SLOT,I.BUTTERFLY_NET);iq.counts.set(I.IMPLING_JAR,2);
+    iq.moveTo(puroTile);iq.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);iq.counts.set(I.IMPLING_JAR,2);
     Math.random=()=>0;
     const baby=prey(N.BABY_IMPLING_2,puroTile.clone());
     Catching.catchNpc({player:iq,npc:baby,npcId:baby.getId()});
@@ -392,7 +393,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     iq.equipment.clear();iq.counts.set(I.IMPLING_JAR,1);iq.levels.set(Skill.HUNTER,45);said.length=0;
     Catching.catchNpc({player:iq,npc:earth,npcId:earth.getId()});
     assert.deepEqual(said,["You need a Hunter level of at least 46 to catch this impling barehanded."]);
-    iq.equipment.set(core.Equipment.WEAPON_SLOT,I.BUTTERFLY_NET);iq.levels.set(Skill.HUNTER,35);said.length=0;
+    iq.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);iq.levels.set(Skill.HUNTER,35);said.length=0;
     Catching.catchNpc({player:iq,npc:earth,npcId:earth.getId()});
     assert.deepEqual(said,["You need a Hunter level of at least 36 to catch this impling."]);
     assert.equal(iq.counts.get(I.IMPLING_JAR),1,"a refused catch keeps the jar");
@@ -420,30 +421,24 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
       if(crushBones)event.drops=event.drops.filter(drop=>drop.itemId!==I.BONES);
     };
     const hunter=()=>{const f=player();f.moveTo(falconTile);f.levels.set(Skill.HUNTER,70);f.equipment.set(core.Equipment.WEAPON_SLOT,I.FALCONERS_GLOVE_2);return f;};
-    // The catch resolves a tick after the send here (the kebbit is on the player's tile: 24 cycles of flight), the
-    // falcon_hit graphic (26 cycles) plays on the kebbit, and the falcon shows on its prey one tick later.
+    // At distance 0 (24 cycles), floor(24/30) + 1 = 1 tick: the hit graphic is sent on launch delayed to arrival,
+    // and the falcon appears immediately visible on the catch tick (ee08cc19, 00650d2d).
     let sentKebbit;const flights=[],baseFlight=core.Projectile.prototype.sendProjectile;
     core.Projectile.prototype.sendProjectile=function(){flights.push(this);};
-    const send=(f,reveal=true)=>{
+    const send=(f)=>{
       const kebbit=sentKebbit=prey(N.DASHING_KEBBIT,falconTile);
       Math.random=()=>0;Catching.catchNpc({player:f,npc:kebbit,npcId:kebbit.getId()});advance(1);Math.random=()=>0.5;
-      const bird=spawned.at(-1);
-      if(reveal)advance(1);
-      return bird;
+      return spawned.at(-1);
     };
     const full=hunter();full.setSize(0);
-    const falcon=send(full,false);
+    const falcon=send(full);
     assert.equal(falcon.getId(),N.GYR_FALCON_3,"the falcon catches the kebbit even with a full inventory");
     assert.deepEqual(full.graphics,[918],"the falcon launches off the glove (falcon_launch_anim)");
     assert.equal(flights.length,1);
     assert.equal(flights[0].projectileId,922,"the falcon flies as falcon_travel_anim");
     assert.equal(flights[0].lockon,sentKebbit,"locked on to the kebbit, so it follows it if it steps");
     assert.deepEqual([flights[0].getTiming().startCycleOffset,flights[0].getTiming().endCycleOffset],[24,24],"24 cycles to launch, 8 per tile");
-    assert.equal(falcon.isVisible(),false,"the falcon is hidden while it strikes");
-    Catching.retrieve({player:full,npc:falcon});advance(1);
-    assert.equal(full.experience.has(Skill.HUNTER),false,"it cannot be retrieved before it shows");
-    assert.equal(falcon.isRegistered(),true);
-    assert.equal(falcon.isVisible(),true,"the falcon shows on its prey once the hit has played");
+    assert.equal(falcon.isVisible(),true,"the falcon shows on its prey on the catch tick");
     Catching.retrieve({player:full,npc:falcon});advance(1);
     assert.equal(full.experience.get(Skill.HUNTER),156,"a full inventory still retrieves the falcon for the XP");
     assert.equal(falcon.isRegistered(),false);
@@ -459,13 +454,15 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     assert.equal(crusher.counts.has(I.BONES),false,"a bonecrusher takes the bones");
     assert.equal(crusher.counts.get(I.DASHING_KEBBIT_FUR),1);
     crushBones=false;
-    // A kebbit one tile away lands the falcon 2 cycles after the catch tick: that is a delay, not a Priority.
+    // A kebbit one tile away sends falcon_hit_anim (923) on the launch tick with delay = arrival (32 cycles)
+    // and resolves at floor(32/30) + 1 = 2 ticks (ee08cc19 t17518->t17520, 00650d2d).
     const near=hunter(),nearKebbit=prey(N.DASHING_KEBBIT,falconTile.transform(1,0)),hitGraphics=[],basePerform=nearKebbit.performGraphic;
     nearKebbit.performGraphic=function(g){hitGraphics.push(g);return basePerform.call(this,g);};
-    Math.random=()=>0;Catching.catchNpc({player:near,npc:nearKebbit,npcId:nearKebbit.getId()});advance(1);Math.random=()=>0.5;
-    assert.deepEqual(hitGraphics.map(g=>[g.id,g.delay,g.priority]),[[923,2,0]],"the hit graphic keeps its 2-cycle delay at one tile");
-    advance(100);
-    const slow=hunter();send(slow);advance(100);
+    Math.random=()=>0;Catching.catchNpc({player:near,npc:nearKebbit,npcId:nearKebbit.getId()});Math.random=()=>0.5;
+    assert.deepEqual(hitGraphics.map(g=>[g.id,g.delay,g.priority]),[[923,32,0]],"the hit graphic is sent on launch with delay=arrival (32 cycles at one tile)");
+    advance(2);
+    advance(101);
+    const slow=hunter();send(slow);advance(101);
     assert.equal(slow.messages.at(-1),"Your falcon has left its prey. You see it heading back toward the falconer.");
     assert.equal(slow.experience.has(Skill.HUNTER),false,"lost prey gives no XP");
     assert.equal(slow.equipment.get(core.Equipment.WEAPON_SLOT),I.FALCONERS_GLOVE_2);
@@ -488,7 +485,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     advance(15);q.moveTo(new core.Location(3100,3100));advance(1);
     assert.equal(Crabs.states(q)[crabId].value,1,"leaving resets caught traps as well as baited traps");
 
-    q.counts.clear();q.equipment.set(core.Equipment.WEAPON_SLOT,I.BUTTERFLY_NET);
+    q.counts.clear();q.equipment.set(core.Equipment.WEAPON_SLOT,I.INSECT_NET);
     const bat=prey(core.NpcIdentifiers.PSYKK_BAT,q.getLocation());
     Dungeon.catchBat({player:q,npc:bat,npcId:bat.getId()});q.levels.set(Skill.HUNTER,89);advance(2);
     assert.equal(q.counts.has(I.RAW_PSYKK_BAT_6_),false);
@@ -594,6 +591,15 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     Broavs.train({player:q,target:expert,itemId:I.UNCONSCIOUS_BROAV});assert.equal(q.counts.get(I.BROAV),1);
     Broavs.build({player:q,object:broavBase});advance(3);
     assert.equal([...objects].some(o=>o.getId()===core.ObjectIdentifiers.PIT_TRAP),false,"cannot catch a second broav while one is owned");
+    // Bank.owns on a real Bank: a banked broav still blocks a second, its placeholder (amount 0) does not.
+    {const {Player}=require("../dist/game/entity/impl/player/Player"),realBanks=[new Player(null).getBank(0)],fakeBanks=q.getBanks,fakeBank=q.getBank;
+     q.getBanks=()=>realBanks;q.getBank=()=>realBanks[0];q.counts.delete(I.BROAV);q.counts.set(I.LOGS,1);
+     realBanks[0].setItem(0,new core.Item(I.BROAV,1));Broavs.build({player:q,object:broavBase});advance(3);
+     assert.equal([...objects].some(o=>o.getId()===core.ObjectIdentifiers.PIT_TRAP),false,"a banked broav blocks a second");
+     realBanks[0].setItem(0,new core.Item(I.BROAV,0));assert.equal(realBanks[0].contains(I.BROAV),true,"the real bank keeps the placeholder");
+     Broavs.build({player:q,object:broavBase});advance(3);
+     assert.equal([...objects].some(o=>o.getId()===core.ObjectIdentifiers.PIT_TRAP),true,"a broav placeholder is no broav");
+     Broavs.cleanup({player:q});q.getBanks=fakeBanks;q.getBank=fakeBank;}
 
     q.counts.clear();const rumour=Rumours.state(q);rumour.unlocked=true;
     const taskIndex=Rumours.tasks.findIndex(t=>t.npc==='TROPICAL_WAGTAIL');
@@ -1650,10 +1656,11 @@ test("native autocast indicators clear on staff removal while remembering the de
   const update = BonusManager.update, assign = CombatSpecial.assign, bar = CombatSpecial.updateBar;
   BonusManager.update = CombatSpecial.assign = CombatSpecial.updateBar = () => {};
   try {
-    let staff = true, selected = null, fightType = null;
+    let staff = true, selected = null, defensive = false, fightType = null;
     const varbits = new Map();
     const sender = new Proxy({ sendVarbit(id, n) { varbits.set(id, n); return sender; } }, { get: (t, key) => t[key] ?? (() => sender) });
-    const p = { getCombat: () => ({ getAutocastSpell: () => selected, setAutocastSpell: s => { selected = s; } }),
+    const p = { getCombat: () => ({ getAutocastSpell: () => selected, setAutocastSpell: s => { selected = s; },
+      isAutocastDefensive: () => defensive, setAutocastDefensive: d => { defensive = d; } }),
       getEquipment: () => ({ hasStaffEquipped: () => staff, getWeapon: () => new Item(staff ? ItemIdentifiers.STAFF_OF_AIR : -1, 1), getItems: () => new Array(14).fill(new Item(-1, 0)) }),
       getPacketSender: () => sender, getFightType: () => fightType, setFightType: type => { fightType = type; },
       setWeapon(weapon) { this.weapon = weapon; }, getWeapon() { return this.weapon; }, autoRetaliateReturn: () => false, sendMessage() {},
@@ -1680,13 +1687,14 @@ test("choosing a style while autocasting turns autocast off, and autocast shows 
   const update = BonusManager.update;
   BonusManager.update = () => {};
   try {
-    let selected = null, fightType = FightType.STAFF_BASH;
+    let selected = null, defensive = false, fightType = FightType.STAFF_BASH;
     const varbits = new Map(), varps = new Map();
     const sender = new Proxy({
       sendVarbit(id, n) { varbits.set(id, n); return sender; },
       sendConfig(id, n) { varps.set(id, n); return sender; },
     }, { get: (t, key) => t[key] ?? (() => sender) });
-    const p = { getCombat: () => ({ getAutocastSpell: () => selected, setAutocastSpell: s => { selected = s; } }),
+    const p = { getCombat: () => ({ getAutocastSpell: () => selected, setAutocastSpell: s => { selected = s; },
+      isAutocastDefensive: () => defensive, setAutocastDefensive: d => { defensive = d; } }),
       getEquipment: () => ({ hasStaffEquipped: () => true, getWeapon: () => new Item(ItemIdentifiers.STAFF_OF_AIR, 1) }),
       getWeapon: () => WeaponInterfaces.STAFF,
       getPacketSender: () => sender, getFightType: () => fightType, setFightType: type => { fightType = type; },

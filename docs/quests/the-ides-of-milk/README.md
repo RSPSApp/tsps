@@ -2,13 +2,13 @@
 quest: The Ides of Milk
 key: the_ides_of_milk
 status: passed
-tested: 2026-11-02
+tested: 2026-12-05
 tester: agent
-model: DeepSeek V4.1 Flash
-commit:
-cache: osrs-241_2026-10-20
-start: fresh
-travel: travel_to
+model: claude-opus-5-5
+commit: 6bb4947e9
+cache: osrs-242_2026-11-03
+start: checkpoint
+travel: walk_to
 ---
 
 # The Ides of Milk
@@ -20,6 +20,13 @@ both are fixed.
 
 ## Findings
 
+- **fixed** (2026-12-05, from captures 105374/105346) After the quest the pen gate asked
+  "Release the bull?" and said "The bull enters."; live says "Release Brutus?" and "Brutus
+  enters.". Ringing the cowbell while his return is pending now says "...and hear something
+  approaching.". Each bull plays and unlocks Boss Moosic. The exit gate's Leave asks "Are you
+  sure you want to leave?" (Quick-escape does not). The lamp uses the captured two chat menus and
+  Yes/No confirmation instead of the stat-advance interface.
+
 - **fixed** The low-combat recommendation was a transcript message step, so it never blocked
   the start menu. It is now the start-menu warning every other recommended-combat quest uses.
 - **fixed** Gillie says "I'm sure he'll **be** happy to share some information with you" in
@@ -28,6 +35,17 @@ both are fixed.
   plus Professor Oddenstein's captured post-quest lines from 3209.
 
 ## Runs
+
+### 2026-12-05 — agent — claude-opus-5-5
+
+- **Start:** existing test account set to the completed stage with `::quest`, placed at the pen
+  with `::tele`; this run checks the post-quest changes only, not the full route.
+- **Checked:** the lamp's skill menus, confirmation and wish statement (1,000 Prayer XP);
+  "Release Brutus?" and "Brutus enters. The cows scatter."; the Boss Moosic unlock; a ring with
+  Brutus alive ("You ring the bell.") and with his return pending ("...and hear something
+  approaching."); kill count and fight duration; Leave's "Are you sure you want to leave?" and
+  the return outside the field.
+- **Not checked:** the quest route itself (unchanged since the 2026-11-02 run).
 
 ### 2026-11-02 — agent — DeepSeek V4.1 Flash
 

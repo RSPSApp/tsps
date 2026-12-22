@@ -180,12 +180,20 @@ function settleOnLogin({ player }) {
   if (player?.getAttribute?.(DRAINING_ATTRIBUTE) === true && !stands.has(player)) settle(player);
 }
 
+/**
+ * A death that cuts the cooldown short says so on the respawn tick, the line before "Oh dear, you are dead!"
+ * (rsprox 227/00543 t2155); the pending notice then finds the time moved.
+ */
+function deathAnnounce({ player }) {
+  const readyAt = Number(player?.getAttribute?.(READY_AT_ATTRIBUTE)) || 0;
+  if (readyAt <= 0) return;
+  if (readyAt > Date.now()) player.sendMessage(Common.message("lastStandReady"));
+  player.setAttribute(READY_AT_ATTRIBUTE, 0);
+}
+
 /** A real death ends the cooldown (Wiki). */
 function death({ player }) {
-  const readyAt = Number(player?.getAttribute?.(READY_AT_ATTRIBUTE)) || 0;
-  // A death that cuts the cooldown short says so there and then (rsprox 227/00543); the pending notice then finds the time moved.
-  if (readyAt > Date.now()) player.sendMessage(Common.message("lastStandReady"));
-  if (readyAt > 0) player.setAttribute(READY_AT_ATTRIBUTE, 0);
+  deathAnnounce({ player });
   if (player) end(player);
 }
 
@@ -199,6 +207,7 @@ module.exports = function attach(pluginApi) {
   api.onPlayerDealtDamage(dealtDamage);
   api.onCanEat(refuseFood);
   api.onCustomEvent("phoenix-necklace:eligible", necklaceEligible);
+  api.onCustomEvent("player:death-announce", deathAnnounce);
   api.onPlayerDeath(death);
   api.onPlayerLogout(settleOnLogout);
   api.onPlayerLogin(settleOnLogin);

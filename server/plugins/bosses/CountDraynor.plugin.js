@@ -43,9 +43,12 @@ function climbManorStairs(request) {
   // rsprox 105381, 105341, 1710: the two-wide stairs keep the column climbed from, and put
   // the player down clear of the candles.
   const column = Math.min(1, Math.max(0, request.player.getLocation().getX() - (entering ? 3115 : 3077)));
+  // Staircases are walked; live plays no climb animation (bug report 2026-12-05). The custom
+  // event carries no object, so Ladders cannot tell these are stairs: say so.
   pluginApi.emitCustomEvent(entering ? "ladders:climbDown" : "ladders:climbUp", {
     player: request.player,
     destination: entering ? new Location(3077 + column, 9771, 0) : new Location(3115 + column, 3356, 0),
+    animate: false,
   });
   request.handled = true;
 }
@@ -53,6 +56,11 @@ function climbManorStairs(request) {
 /** "count-draynor:arriving" { player }: a teleport into the crypt gets its own instance too. */
 function arriving({ player }) {
   player.setAttribute(ATTR_PENDING_INSTANCE, true);
+}
+
+/** Ours: a death in the crypt leaves the grave at the top of its stairs, in the manor. */
+function graveOutside(request) {
+  if (encounters.has(request.player)) request.tile = { x: 3115, y: 3356, z: 0 };
 }
 
 function cryptBoundary() {
@@ -206,7 +214,6 @@ function openCoffin({ player, object }) {
     area.npc = pluginApi.spawnNpc({ id: N.COUNT_DRAYNOR, x: 3078, y: 9774, z: 0, owner: player, ownerOnly: true });
     area.add(area.npc);
     area.npc.performAnimation(new Animation(3115));
-    area.npc.setCombatXpMultiplier(0.025);
     countStates.set(area.npc, {
       baseStats: [...area.npc.getCurrentDefinition().getStats()],
       drained: [0, 0, 0],
@@ -247,6 +254,7 @@ module.exports = {
     pluginApi = api;
     api.onCustomEvent("ladders:climb", climbManorStairs);
     api.onCustomEvent("count-draynor:arriving", arriving);
+    api.onCustomEvent("gravestones:grave-location", graveOutside);
     api.onObjectFirstClick(api.core.ObjectIdentifiers.COFFIN_46, openCoffin);
     api.registerArea(createCrypt());
     api.registerMeleeHitModifier(garlicDamage);

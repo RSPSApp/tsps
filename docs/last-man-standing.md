@@ -57,8 +57,13 @@ Everyone waits empty-handed: entering a waiting area stashes the player's things
 and leaving it through the barrier gives them back, as does the end of their game. Varbit
 `holding_inventory_location` is 2 while they are held and 0 once they are back. A teleport cast in a
 waiting area is refused with "Please use the door if you need to leave." (captured); anyone who
-leaves some other way (a staff teleport) gets them back on their next login. Bots wait the same way,
+leaves some other way (a staff teleport, a death) gets them back at once. Poison runs on past the barrier
+(Wiki, 17 November 2021). Whatever a player comes by while waiting is theirs: it is returned with the rest,
+or left on the floor by them when it doesn't fit. A game holds it with the rest (`extra` in the stash), and what
+a logout or a save has no room for waits in `last-man-standing:owed` for the next login. After a death it waits
+there until the respawn has moved the player, and until they are out of Death's Office, whose floor goes as they leave. A window open as the game starts is closed. Bots wait the same way,
 standing still with no brain until their game starts (the PvP brain would wander to the Wilderness and re-gear an empty bot).
+Shops (`::shops` and any other) stay shut while the things are held, as the Grand Exchange does.
 
 ## Load-outs
 
@@ -110,8 +115,10 @@ zone); the fog's edge is square (the markers are); no points for dying within a 
 start (captured at 48 ticks, the threshold isn't known); the ammo stacks from chests are 100.
 
 The player's own inventory, equipment, combat levels, spellbook, special and run energy are saved
-in `last-man-standing:stash` on arrival and restored on leaving. A save made mid-game (a crash or a
-restart) is restored on the next login, and the player is put in the lobby.
+in `last-man-standing:stash` on arrival and restored on leaving. A save made mid-game (an autosave, a crash
+or a restart) holds the player's own character, standing in the lobby (`Snapshot.LastManStanding.js`), so it
+does not depend on the plugin being on at the next login. Older mid-game saves still hold the stash, which is
+restored at login.
 
 ## The game's items
 
@@ -134,12 +141,14 @@ of 50 would you like? (0 - 13)"; a purchase takes the points, adds the items, pl
 reopens the shop. With no win Justine first explains that browsing is allowed, but buying
 tradeable rewards requires a win. This clarifies the recorded line, which misleadingly starts
 "Before I show you the rewards". Points are the existing
-`shop-currency:Last Man Standing Points`. Wiki: tradeable rewards need a win.
+`shop-currency:Last Man Standing Points`. Wiki: tradeable rewards need a win, or
+[Pete Kayer's final challenge](pete-kayers-challenges.md) completed; his vouchers used on Justine
+are worth a point each.
 
 ## Bots
 
 PvP bots fill a mode's waiting area while a real player waits for it (world config
-`LastManStanding:seedBots`, on by default). In the arena they fight on the PlayerBots PvP brain,
+`LastManStanding:seedBots`, on by default). In the arena they fight on the BotScripts PvP engine,
 pick the nearest free survivor, walk back into the safe zone when the fog has them, spend a key at
 once on its loot (and wear what fits), and never retreat. They log out when their game is over, and
 a game with only bots left ends. `LastManStanding:minPlayers` lowers the 24 (and Casual's 4) for
@@ -171,8 +180,10 @@ lacked (the script stopped there and left a bare rectangle on screen), and scree
   for "<col=000080>Redemption</col> is currently disabled here."; `emitPrayerDisabled` returns the
   message and how to show it.
 - `ChatType.BROADCAST` (14), the chat type of the fog and crate announcements.
-- Potions plugin: `potions:register-copy` `{ name, chain, emptyItemId }` registers another
-  plugin's own dose chain as a copy of a potion.
+- Potions plugin: `potions:register-copy` `{ name, chain, emptyItemId, of, pours, animation }` registers another
+  plugin's own dose chain as a copy of a potion: the one called `name`, or the one item `of` is a
+  dose of; `pours: false` keeps the copy out of pouring and `animation` gives it its own drinking
+  animation. A copy divides into its own empty vessel (`br_vial_empty` for the game's potions).
 - `ItemAliases`: an item that stands in for another in the id-keyed weapon tables (special attacks,
   ranged weapons, ammunition, weapon profiles, and the ammunition check), on `api.core`.
 - Combat: a player's melee hit on a player no longer takes a fixed extra tick; as for magic and

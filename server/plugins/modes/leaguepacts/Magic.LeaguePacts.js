@@ -12,8 +12,8 @@
  * copies above 100% and those a staff supplied, so the rune pacts below count them all (the pact
  * texts count per rune; ours).
  *
- * - talent_airrune_regen_prayer_restore (`league:pact-regenerated`, rune, combat): a N% roll per proc
- *   restores 1 Prayer per air rune regenerated, up to the base level (one roll a proc: our reading).
+ * - talent_airrune_regen_prayer_restore (`league:pact-regenerated`, rune, combat): each air rune
+ *   regenerated adds an N% chance to restore 1 Prayer (never more than one, up to the base level).
  * - talent_waterrune_regen_healing (same): heals N per water rune.
  * - talent_firerune_regen_damage_boost (same; onCombatHitDamage): N per fire rune is added to the
  *   next landed magic hitsplat. The regen is rolled as the cast pays, so the next hit is that cast's.
@@ -52,9 +52,11 @@
  * - talent_earth_reduce_defence (onCombatHitResolved): a landed earth spell lowers the target's
  *   Defence and Magic (an NPC's magic defence level) by 2.
  *
- * PvP: the Wiki names none of these; they all act on players too (ours), the max-hit and speed
- * ones as its stat boosts and attack speed. Ours as well: the water spells' +20% grows linearly
- * with the hitpoints fraction; the air rune prayer is one roll a proc.
+ * PvP (Wiki: stat boosts and attack speed apply; effects like Thorns, Echoes and Blindbag do not),
+ * read as its rule: the max-hit, damage and speed pacts and the Regenerate procs' own boosts apply
+ * against players; the air spell's forced max hit, the water heal, the fire burn and bounce and the
+ * earth drain do not. Ours as well: the water spells' +20% grows linearly
+ * with the hitpoints fraction; the air rune prayer adds N% to restore one point per regenerated rune.
  */
 const Common = require("./Common.LeaguePacts");
 const ElementalSpells = require("../../combat/elementalspells/Common.ElementalSpells");
@@ -81,7 +83,8 @@ const BOUNCE_RADIUS = 3;
 // rsprox 4086: the bounce's projectile flies 60 cycles at height 124, its start and end.
 const BOUNCE_TICKS = 2;
 const BOUNCE_CYCLES = 60;
-const BOUNCE_HEIGHT = 124;
+// Projectile/PacketSender heights are quarter-units; 31 becomes the recorded wire height 124.
+const BOUNCE_HEIGHT = 31;
 
 /** Spell-name prefix -> element, and the pact an Ancient family needs to count. */
 const FAMILIES = {
@@ -243,7 +246,8 @@ function maxHit(request) {
 
 /** talent_air_spell_max_hit_prayer_bonus: a landed air roll may become the max hit. */
 function rolled(event) {
-  if (event.combatType !== core.CombatType.MAGIC || !isPlayer(event.attacker)) return;
+  // PvP: a forced max hit is an effect, not a stat boost (Wiki).
+  if (event.combatType !== core.CombatType.MAGIC || !isPlayer(event.attacker) || isPlayer(event.target)) return;
   const perPrayer = Common.effect(event.attacker, "talent_air_spell_max_hit_prayer_bonus");
   const spell = selectedSpell(event.attacker);
   if (!perPrayer || elementOf(event.attacker, spell) !== "air") return;
@@ -320,6 +324,11 @@ function applyBurn(attacker, target) {
 /** Hits that are already a bounce. */
 const bouncedHits = new WeakSet();
 
+/** A bounce is not another cast for the quadrant/Twinflame staff to repeat. */
+function secondSpell(request) {
+  if (bouncedHits.has(request.hit)) request.allow = false;
+}
+
 /** One bounce: the spell again, from the target it landed on to another. */
 function bounceTo(attacker, from, to, spell, context) {
   const combat = attacker.getCombat();
@@ -364,7 +373,8 @@ function drain(target, skill) {
 
 /** A landed water, fire or earth spell: the heal, the burn and its bounce, the drain. */
 function hitResolved({ attacker, target, hit }) {
-  if (!isPlayer(attacker) || hit.getCombatType() !== core.CombatType.MAGIC || !hit.isAccurate()) return;
+  // PvP: the heal, the burn and the drain are effects, off against players (Wiki).
+  if (!isPlayer(attacker) || isPlayer(target) || hit.getCombatType() !== core.CombatType.MAGIC || !hit.isAccurate()) return;
   const element = elementOf(attacker, hit.getSpell?.());
   if (!element) return;
   if (element === "water" && Common.effect(attacker, "talent_water_spell_bouce_heal")) {
@@ -437,9 +447,9 @@ function boost(player, key, skill, increase, cap) {
 function runesRegenerated(player, itemId, amount, first) {
   const elements = runeElements.get(itemId) ?? [];
   const prayerChance = elements.includes("air") ? Common.effect(player, "talent_airrune_regen_prayer_restore") : 0;
-  if (prayerChance && Math.random() * 100 < prayerChance) {
+  if (prayerChance && Math.random() * 100 < prayerChance * amount) {
     const max = skills(player).getMaxLevel(core.Skill.PRAYER);
-    if (skills(player).getCurrentLevel(core.Skill.PRAYER) < max) skills(player).increaseCurrentLevel(core.Skill.PRAYER, amount, max);
+    if (skills(player).getCurrentLevel(core.Skill.PRAYER) < max) skills(player).increaseCurrentLevel(core.Skill.PRAYER, 1, max);
   }
   if (elements.includes("water")) heal(player, amount * Common.effect(player, "talent_waterrune_regen_healing"));
   const fire = elements.includes("fire") ? Common.effect(player, "talent_firerune_regen_damage_boost") : 0;
@@ -480,6 +490,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("magic:cast-committed", castCommitted);
   api.onCustomEvent("league:pact-regenerated", regenerated);
   api.onCustomEvent("elemental-spells:element", elementOverride);
+  api.onCustomEvent("elemental-spells:second-spell", secondSpell);
   api.onCombatHitDamage(hitDamage);
   api.onCombatHitResolved(hitResolved);
   api.onAttackSpeed(attackSpeed);

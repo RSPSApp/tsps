@@ -14,6 +14,7 @@
  *  - Items: reward items' effects
  *  - Weapons: the Thunder khopesh, the dogsword and the Sunlight spear
  *  - Sage: the tutor who hands lost items back
+ *  - Swarm: the first lesser demon of the Wizards' Tower calls its brethren
  * A world without the config loads nothing of it.
  */
 const Common = require("./gridmaster/Common.GridMaster");
@@ -45,5 +46,6 @@ module.exports = {
     require("./gridmaster/Items.GridMaster")(api);
     require("./gridmaster/Weapons.GridMaster")(api);
     require("./gridmaster/Sage.GridMaster")(api);
+    require("./gridmaster/Swarm.GridMaster")(api);
   },
 };

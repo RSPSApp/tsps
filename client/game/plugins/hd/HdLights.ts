@@ -1,9 +1,10 @@
 import { HD_OBJECT_LIGHTS_BY_ID, type HdObjectLightDefinition } from "./hdObjectLightData";
+import type { HdOptions } from "./HdConfig";
 import type { Model } from "../../../rs/model/Model";
 import { HdEntityLights, type HdEntityLightHost, type HdLightCandidate, type HdLightOptions } from "./HdEntityLights";
 
 export function hdLightSourceMask(options: HdLightOptions): number {
-    return Number(options.objectLights !== false) | (Number(options.npcLights) << 1) | (Number(options.petLights) << 2) |
+    return Number(options.objectLights !== false && options.objectLightStrength !== 0) | (Number(options.npcLights) << 1) | (Number(options.petLights) << 2) |
         (Number(options.thrallLights) << 3) | (Number(options.spotanimLights) << 4) | (Number(options.projectileLights) << 5);
 }
 
@@ -92,7 +93,7 @@ function collectMapLights(host: HdLightsHost, map: HdLightsMap, plane: number, c
                 const lz = baseZ + z + length / 2 + offsetZ;
                 const height = host.sampleHeightAtExactPlane(lx, lz, plane);
                 candidates.push({
-                    x: lx, y: height - light.height / 128, z: lz, light, seed: ids[i] ^ (x << 7) ^ z,
+                    x: lx, y: height - light.height / 128, z: lz, light, object: true, seed: ids[i] ^ (x << 7) ^ z,
                     distance: (lx - playerX) ** 2 + (lz - playerZ) ** 2,
                 });
             }
@@ -101,10 +102,12 @@ function collectMapLights(host: HdLightsHost, map: HdLightsMap, plane: number, c
 }
 
 function writeLights(candidates: HdLightCandidate[], positions: Float32Array, colors: Float32Array, time: number,
-    limit = positions.length / 4): number {
+    limit = positions.length / 4, options?: HdLightOptions): number {
     // Match the source's nearest-light budget, bounded by the shader's uniform capacity.
     candidates.sort(nearestFirst);
     const count = Math.min(limit, candidates.length);
+    const objectRange = (options?.objectLightRange ?? 100) / 100;
+    const objectStrength = (options?.objectLightStrength ?? 100) / 100;
     for (let i = 0; i < count; i++) {
         const candidate = candidates[i], light = candidate.light;
         const animation = animateHdLight(light, candidate.seed, time);
@@ -112,11 +115,11 @@ function writeLights(candidates: HdLightCandidate[], positions: Float32Array, co
         positions[offset] = candidate.x;
         positions[offset + 1] = candidate.y;
         positions[offset + 2] = candidate.z;
-        positions[offset + 3] = Math.max(0.5, light.radius / 128 * animation);
+        positions[offset + 3] = Math.max(0.5, light.radius / 128 * animation * (candidate.object ? objectRange : 1));
         colors[offset] = light.color[0];
         colors[offset + 1] = light.color[1];
         colors[offset + 2] = light.color[2];
-        colors[offset + 3] = light.strength / 16 * animation * (candidate.fade ?? 1);
+        colors[offset + 3] = light.strength / 16 * animation * (candidate.fade ?? 1) * (candidate.object ? objectStrength : 1);
     }
     return count;
 }
@@ -143,32 +146,33 @@ export class HdLights {
         options?: HdLightOptions, now?: number, limit = positions.length / 4, range = 16, plane = host.getPlayerRawPlane()): number {
         const generation = ++this.generation;
         const x = host.playerPosUni[0], z = host.playerPosUni[1];
-        const cacheX = range > 16 ? Math.floor(x) : x;
-        const cacheZ = range > 16 ? Math.floor(z) : z;
+        const objectRange = Math.ceil(range * Math.max(1, (options?.objectLightRange ?? 100) / 100));
+        const cacheX = objectRange > 16 ? Math.floor(x) : x;
+        const cacheZ = objectRange > 16 ? Math.floor(z) : z;
         let count = 0;
-        for (let m = 0; options?.objectLights !== false && m < host.mapManager.visibleMapCount; m++) {
+        for (let m = 0; options?.objectLights !== false && options?.objectLightStrength !== 0 && m < host.mapManager.visibleMapCount; m++) {
             const map = host.mapManager.visibleMaps[m];
             let input = this.maps.get(map);
             if (!input || input.revision !== revision || input.x !== cacheX || input.z !== cacheZ ||
-                input.plane !== plane || input.limit !== limit || input.range !== range) {
+                input.plane !== plane || input.limit !== limit || input.range !== objectRange) {
                 const candidates: HdLightCandidate[] = [];
-                collectMapLights(host, map, plane, candidates, range > 16 ? range + 1 : range);
+                collectMapLights(host, map, plane, candidates, objectRange > 16 ? objectRange + 1 : objectRange);
                 candidates.sort(nearestFirst);
                 // Retain only the global shader budget per map, including its array storage.
-                input = { revision, x: cacheX, z: cacheZ, plane, limit, range, seen: generation,
+                input = { revision, x: cacheX, z: cacheZ, plane, limit, range: objectRange, seen: generation,
                     candidates: candidates.length > limit ? candidates.slice(0, limit) : candidates };
                 this.maps.set(map, input);
             } else input.seen = generation;
             // Preserve the current map order for equal-distance lights, as the uncached scan does.
             for (const candidate of input.candidates) {
-                if (range > 16) candidate.distance = (candidate.x - x) ** 2 + (candidate.z - z) ** 2;
+                if (objectRange > 16) candidate.distance = (candidate.x - x) ** 2 + (candidate.z - z) ** 2;
                 this.candidates[count++] = candidate;
             }
         }
         this.candidates.length = count;
         for (const map of this.maps.keys()) if (this.maps.get(map)!.seen !== generation) this.maps.delete(map);
         if (options) this.entities.collect(host, options, this.candidates, now ?? performance.now(), hdLightOffset, range, plane);
-        return writeLights(this.candidates, positions, colors, time, limit);
+        return writeLights(this.candidates, positions, colors, time, limit, options);
     }
 
     dispose(): void {
@@ -176,4 +180,16 @@ export class HdLights {
         this.entities.clear();
         this.candidates.length = 0;
     }
+}
+
+/** The personal light has its own shader uniforms so scenery/NPC light budgets never evict it. */
+export function writeHdPlayerLight(host: Pick<HdLightsHost, "playerPosUni" | "sampleHeightAtExactPlane">,
+    options: Pick<HdOptions, "playerLight" | "playerLightStrength" | "playerLightRange" | "playerLightFadeStart">,
+    plane: number, active: boolean, out: Float32Array): void {
+    out.fill(0);
+    if (!active || !options.playerLight || options.playerLightStrength <= 0) return;
+    const x = host.playerPosUni[0], z = host.playerPosUni[1];
+    const y = host.sampleHeightAtExactPlane(x, z, plane) - 1.25;
+    if (![x, y, z].every(Number.isFinite)) return;
+    out.set([x, y, z, options.playerLightRange, options.playerLightStrength / 100, options.playerLightFadeStart / 100]);
 }

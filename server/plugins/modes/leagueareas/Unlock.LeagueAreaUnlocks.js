@@ -47,10 +47,14 @@ function login({ player, league }) {
 /** The areas whose quests, diary tasks and Combat Achievements were completed (area ids). */
 const CONTENT_ATTRIBUTE = "league:area-content";
 
-function contentGiven(player) {
-  const value = player.getAttribute(CONTENT_ATTRIBUTE);
+/** The areas whose diary tasks were completed: its own marker, so a character whose area content predates the diary tasks still gets them. */
+const DIARIES_ATTRIBUTE = "league:area-diaries";
+
+function listOf(player, key) {
+  const value = player.getAttribute(key);
   return Array.isArray(value) ? value.map(Number) : [];
 }
+const contentGiven = (player) => listOf(player, CONTENT_ATTRIBUTE);
 
 /**
  * What a league completes with an area (Demonic Pacts): its diary tasks (`diary:task`), its Combat
@@ -59,13 +63,27 @@ function contentGiven(player) {
 function completeAreaContent(player, type, areaId) {
   const rules = Common.league(type);
   if (!rules?.quests && !rules?.diaryTasks && !rules?.combatAchievements) return;
+  const diaries = listOf(player, DIARIES_ATTRIBUTE);
+  if (rules?.diaryTasks?.[areaId] && !diaries.includes(areaId)) {
+    player.setAttribute(DIARIES_ATTRIBUTE, [...diaries, areaId]);
+    // Only tasks not already done: a character whose diary tasks were given under `league:area-content` (Demonic Pacts)
+    // must not re-fire `diary:task`, which resets other diaries' multi-step progress (the Fremennik kings and tiara).
+    for (const [diary, , task] of rules.diaryTasks[areaId]) {
+      const query = { player, diary, task, done: false };
+      Common.api.emitCustomEvent("diary:has-task", query);
+      if (!query.done) Common.api.emitCustomEvent("diary:task", { player, diary, task });
+    }
+  }
   const given = contentGiven(player);
   if (given.includes(areaId)) return;
   player.setAttribute(CONTENT_ATTRIBUTE, [...given, areaId]);
-  for (const [diary, , task] of rules?.diaryTasks?.[areaId] ?? []) Common.api.emitCustomEvent("diary:task", { player, diary, task });
-  for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task });
+  // Silent: live shows no "Congratulations" line or popup for them, at the start (237/01098-01100) or on an unlock (237/01107,
+  // Morytania), only the tier-unlock line the points reach.
+  for (const task of rules?.combatAchievements?.[areaId] ?? []) Common.api.emitCustomEvent("combat-achievements:complete", { player, task, silent: true, unlockMessages: true });
   const quests = rules?.quests?.[areaId];
-  if (Array.isArray(quests) && quests.length) Common.api.emitCustomEvent("league:complete-quests", { player, quests });
+  // `questRewards: false` (Raging Echoes): the quests complete quietly, with no item rewards and no per-quest lines.
+  const quiet = rules?.questRewards === false;
+  if (Array.isArray(quests) && quests.length) Common.api.emitCustomEvent("league:complete-quests", quiet ? { player, quests, items: false, announce: false } : { player, quests });
 }
 
 /** An unlock changes what the world map shades: the league's content is sent again. */
@@ -214,11 +232,15 @@ function pointsChanged({ player, tasks, previousTasks }) {
   });
 }
 
-/** `league:areas` { player } -> league, unlocked (ids in order) and unlockedKeys (their keys), next ({ slot, tasks } or null), available. */
+/**
+ * `league:areas` { player } -> league, areas (every area of the league), unlocked (ids in order) and
+ * unlockedKeys (their keys), next ({ slot, tasks } or null), available.
+ */
 function answerAreas(query) {
   if (!query) return;
   const type = query.player ? Common.leagueOf(query.player) : null;
   query.league = type;
+  query.areas = type === null ? [] : [...(Common.league(type).areas ?? [])];
   query.unlocked = type === null ? [] : Common.unlocked(query.player);
   query.unlockedKeys = query.unlocked.map((id) => Common.area(id)?.key).filter(Boolean);
   query.next = type === null ? null : Common.nextSlot(type, query.player);
@@ -232,13 +254,14 @@ const LEAGUE_TYPE_CONFIG = "league:type";
  * `league:area-at` { x, y, player | league | base } -> area (id or null when open), name. The
  * world's league when none is given; `base: true` asks for the areas as the cache's region table
  * and the data place them, with no league's overrides (a death broadcast's "in Misthalin" on any
- * world).
+ * world); `orBase: true` asks for that only when the league has no areas of its own (a Shattered
+ * Relics task's "in the Fremennik Province").
  */
 function answerAreaAt(query) {
   if (!query) return;
   let type = query.player ? Common.leagueOf(query.player) : Number(query.league ?? Common.api.getPluginConfig(LEAGUE_TYPE_CONFIG, 0));
   if (!Common.league(type)) type = null;
-  if (query.base === true) query.area = Regions.areaAt(null, query.x | 0, query.y | 0);
+  if (query.base === true || (query.orBase === true && type === null)) query.area = Regions.areaAt(null, query.x | 0, query.y | 0);
   else query.area = type === null ? null : Regions.areaAt(type, query.x | 0, query.y | 0);
   query.name = query.area === null ? null : Common.area(query.area).name;
   // The area's key (its data name, e.g. "kourend"): what a rule that names areas compares against.
@@ -248,6 +271,7 @@ function answerAreaAt(query) {
 module.exports = function attach(api) {
   api.persistAttribute(Common.AREAS_ATTRIBUTE, []);
   api.persistAttribute(CONTENT_ATTRIBUTE, []);
+  api.persistAttribute(DIARIES_ATTRIBUTE, []);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("league:content-rows", contribute);
   api.onCustomEvent("league:area-unlocked", resendContent);

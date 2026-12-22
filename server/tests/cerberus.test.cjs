@@ -282,6 +282,39 @@ test('the winch lets in only a player on task, and Peek counts who is inside', (
   assert.equal(Lair.turnWinch({ player, location: { x: 1000, y: 1000, z: 0 } }), false);
 });
 
+test('off task she is refused to Thorns without a word (slayer:task-only); on task, or as the Echo, she is not', (t) => {
+  const arena = Lair.arenas.find((entry) => entry.name === 'north'); // its real Area: westArena() stubs its own
+  const player = fakePlayer(1304, 1290);
+  const cerberus = fakeNpc(Common.ids.npcs.attacking, 1302, 1314);
+  arena.cerberus = cerberus;
+  t.after(() => { arena.cerberus = null; });
+  const said = player.messages.length;
+  onTaskAnswer = () => false;
+  assert.equal(arena.area.refusesOffTask(player, cerberus), true);
+  assert.equal(arena.area.refusesOffTask(player, fakeNpc(1, 1240, 1241)), false, 'only Cerberus is task-only');
+  cerberus.__echoCerberus = true;
+  assert.equal(arena.area.refusesOffTask(player, cerberus), false, 'the Echo needs no task');
+  delete cerberus.__echoCerberus;
+  onTaskAnswer = () => true;
+  assert.equal(arena.area.refusesOffTask(player, cerberus), false);
+  assert.equal(player.messages.length, said);
+});
+
+test('in her arena she regenerates 1 hitpoint every 20 ticks (Wiki, User:Orion/Regen: Cerberus 20/20)', (t) => {
+  const arena = Lair.arenas.find((entry) => entry.name === 'north');
+  const cerberus = core.NPC.create(Common.ids.npcs.attacking, new core.Location(1302, 1314, 0));
+  cerberus.isRegistered = () => true;
+  cerberus.setNeedsPlacement(false);
+  arena.area.postEnter(cerberus);
+  t.after(() => { arena.cerberus = null; });
+  assert.equal(arena.cerberus, cerberus);
+  cerberus.setHitpoints(500);
+  for (let turn = 0; turn < 19; turn++) cerberus.process();
+  assert.equal(cerberus.getHitpoints(), 500, 'not before the 20th tick');
+  cerberus.process();
+  assert.equal(cerberus.getHitpoints(), 501);
+});
+
 test('the task is asked about as her attacking form, which carries the hellhound task', () => {
   const asked = [];
   onTaskAnswer = (request) => { asked.push(request.npcId); return true; };
@@ -292,10 +325,10 @@ test('the task is asked about as her attacking form, which carries the hellhound
 test("the Key Master's task conditions follow the player's task", () => {
   westArena();
   onTaskAnswer = () => true;
-  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: '2429x7' }), true);
-  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'eLHU2R' }), false);
+  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'CspKCd' }), true);
+  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'DoOeSZ' }), false);
   onTaskAnswer = () => false;
-  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'eLHU2R' }), true);
+  assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'DoOeSZ' }), true);
   assert.equal(Lair.keyMasterCondition({ player: fakePlayer(0, 0), stepId: 'other' }), null);
 });
 

@@ -1,3 +1,4 @@
+import { WEATHER_WIND_WGSL } from "./weatherWind.wgsl";
 /**
  * WGSL port of client/render/shaders/main.vert.glsl and the includes it pulls in:
  * multi-draw, scene-uniforms, branchless-logic, hsl-to-rgb, unpack-float, fog, material,
@@ -52,13 +53,7 @@ fn vs_main_depth(
 
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
-    if (scene.u_isNewTextureAnim > 0.5) {
-        out.v_texCoord = vertex.texCoord
-            + glslModVec2(glslMod(scene.u_currentTime, 128.0) * textureAnimation / 64.0, vec2<f32>(1.0));
-    } else {
-        out.v_texCoord = vertex.texCoord
-            + (scene.u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    out.v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     out.v_texId = vertex.textureId;
 
     let modelInfo = decodeModelInfo(offset, instance_index);
@@ -82,9 +77,14 @@ fn vs_main_depth(
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
+    var windOffset = vec3<f32>(0.0);
+    if (mapU.u_isWorldEntity == 0u) {
+        windOffset = weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+    }
     localPos /= 128.0;
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
 ${ext?.world.deformPosition ?? ""}
+    localPos += clamp(windOffset, vec3<f32>(-2.0), vec3<f32>(2.0));
 
     var viewPos = mapU.u_worldEntityTransform * (scene.u_viewMatrix * vec4<f32>(localPos, 1.0));
     viewPos.z += f32(modelInfo.plane) * PLANE_LAYER_EPSILON;
@@ -109,6 +109,8 @@ export function createMainVertexWgsl(ext?: WebGPUSceneShaders, depth: boolean = 
 // ── Bind groups (frozen layout, see client/render/webgpu/bindings.ts) ─────────────────────────
 
 ${SCENE_UNIFORMS_WGSL}
+
+${WEATHER_WIND_WGSL}
 
 @group(1) @binding(0) var u_textures: texture_2d_array<f32>;
 @group(1) @binding(1) var u_textureMaterials: texture_2d<u32>;
@@ -166,6 +168,14 @@ fn glslMod(x: f32, y: f32) -> f32 {
 
 fn glslModVec2(x: vec2<f32>, y: vec2<f32>) -> vec2<f32> {
     return x - y * floor(x / y);
+}
+
+// How far a scrolling texture has moved, in texture widths (animU, animV from its material).
+fn textureScroll(animation: vec2<f32>) -> vec2<f32> {
+    if (scene.u_isNewTextureAnim > 0.5) {
+        return glslModVec2(glslMod(scene.u_currentTime, 128.0) * animation / 64.0, vec2<f32>(1.0));
+    }
+    return (scene.u_currentTime / 0.02) * animation * TEXTURE_ANIM_UNIT;
 }
 
 fn when_eq(x: f32, y: f32) -> f32 {
@@ -535,13 +545,7 @@ fn vs_main(
     let material = getMaterial(vertex.textureId);
     let textureAnimation = vec2<f32>(f32(material.animU), f32(material.animV));
 
-    if (scene.u_isNewTextureAnim > 0.5) {
-        out.v_texCoord = vertex.texCoord
-            + glslModVec2(glslMod(scene.u_currentTime, 128.0) * textureAnimation / 64.0, vec2<f32>(1.0));
-    } else {
-        out.v_texCoord = vertex.texCoord
-            + (scene.u_currentTime / 0.02) * textureAnimation * TEXTURE_ANIM_UNIT;
-    }
+    out.v_texCoord = vertex.texCoord + textureScroll(textureAnimation);
     out.v_texId = vertex.textureId;
     out.v_alphaCutOff = material.alphaCutOff;
 
@@ -574,10 +578,15 @@ fn vs_main(
         localPos.y = min(localPos.y, -getHeightInterp(localPos.xz, modelInfo.plane) - GROUND_SNAP_LIFT);
     }
 
+    var windOffset = vec3<f32>(0.0);
+    if (mapU.u_isWorldEntity == 0u) {
+        windOffset = weatherWindOffset(vertex.pos, localPos, modelInfo.tilePos, drawInfo.gb, modelInfo.plane);
+    }
     localPos /= 128.0;
 
     localPos += vec3<f32>(mapU.u_mapPos.x, 0.0, mapU.u_mapPos.y) * 64.0;
 ${ext?.world.deformPosition ?? ""}
+    localPos += clamp(windOffset, vec3<f32>(-2.0), vec3<f32>(2.0));
     out.v_worldPos = localPos;
 
     let loadAlpha = smoothstep(0.0, 1.0, min(scene.u_currentTime - mapU.u_timeLoaded, 1.0));

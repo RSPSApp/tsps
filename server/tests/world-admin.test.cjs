@@ -102,6 +102,7 @@ async function start(t, env = {}, opts = {}) {
     getPluginConfig: (_key, fallback) => opts.playerTools ?? fallback,
     onServerStartup: (h) => { hooks.startup = h; },
     onServerShutdown: (h) => { hooks.shutdown = h; },
+    onCustomEvent: () => {},
     emitCustomEvent: (name, payload) => {
       state.events.push({ name, payload });
       opts.onCustomEvent?.(name, payload);
@@ -331,6 +332,8 @@ test("the editor links show only where the page is open on this machine, not on 
   // The server only ever sends http://localhost links for the flag asked for.
   assert.equal(localToolHref("https://evil.example/?edit=1", "edit", "localhost"), null);
   assert.equal(localToolHref("http://localhost:3000/?cache=1", "edit", "localhost"), null);
+  assert.equal(localToolHref("http://user:pw@localhost:3000/?cache=1", "cache", "localhost"), null);
+  assert.equal(localToolHref("http://localhost:3000/other?cache=1", "cache", "localhost"), null);
   assert.throws(() => localToolHref("not a url", "edit", "localhost"));
   // With neither link usable the whole Tools group is hidden, not just its links.
   assert.match(page, /document\.getElementById\("tool-group"\)\.hidden = !mapEditorShown && !cacheEditorShown && !pluginToolsShown;/);
@@ -520,7 +523,7 @@ test("the Players panel reads saved characters and keeps login credentials priva
   assert.equal((await request(port, { path: "/api/players" })).status, 401);
   const list = await request(port, { path: "/api/players", headers: auth });
   assert.deepEqual(list.json.players, [
-    { username: "Test Player", id: "test player", online: false, rights: 1, banned: false, muted: false, combat: 3, total: 16 },
+    { username: "Test Player", id: "test player", online: false, rights: 1, rankId: 1, banned: false, muted: false, combat: 3, total: 16 },
   ]);
   const details = await request(port, { path: "/api/players/save?name=test%20player", headers: auth });
   assert.equal(details.status, 200);
@@ -938,6 +941,96 @@ test("nobody online, or GameUpdate not loaded: shuts down immediately with the w
   assert.equal(state.writes.length, 1);
 });
 
+const restart = (port, body = {}, headers = {}) =>
+  request(port, { method: "POST", path: "/api/restart", headers: { ...auth, ...headers }, body });
+
+test("restart with players online runs the countdown, writes nothing, and can be cancelled", async (t) => {
+  const { port, state } = await start(t, { TSPS_SUPERVISED: "1" }, { online: 2 });
+  const first = await restart(port, { seconds: 300 });
+  assert.equal(first.status, 202);
+  assert.deepEqual(first.json, { applied: "countdown", seconds: 300 });
+  const starts = state.events.filter((e) => e.name === "GameUpdate:start");
+  assert.equal(starts.length, 1);
+  assert.equal(starts[0].payload.seconds, 300);
+  assert.equal(starts[0].payload.exitCode, 75);
+  assert.equal(starts[0].payload.afterPersist, undefined, "a restart has no config to write");
+  assert.equal(typeof starts[0].payload.onCancelled, "function");
+
+  assert.equal((await restart(port, { seconds: 60 })).status, 409, "one restart at a time");
+  assert.equal((await apply(port, { changes: {}, localHash: "hash-1" })).status, 409);
+  const cat = await request(port, { path: "/api/catalog", headers: auth });
+  assert.deepEqual(cat.json.pending, { kind: "countdown", seconds: 300, restart: true });
+
+  const cancel = await request(port, { method: "POST", path: "/api/cancel", headers: auth, body: {} });
+  assert.equal(cancel.json.cancelled, true);
+  assert.equal((await restart(port, {})).status, 202, "the default countdown once the first is cancelled");
+  assert.equal(state.events.filter((e) => e.name === "GameUpdate:start").at(-1).payload.seconds, 60);
+  assert.deepEqual(state.writes, []);
+});
+
+test("restart with nobody online shuts down at once as a restart, not a config save", async (t) => {
+  const { port, state } = await start(t, { npm_lifecycle_event: "dev" }, { online: 0 });
+  assert.equal((await restart(port, { seconds: 300 })).status, 202);
+  await tick();
+  assert.equal(state.shutdowns.length, 1);
+  assert.equal(state.shutdowns[0].reason, "restart");
+  const cat = await request(port, { path: "/api/catalog", headers: auth });
+  assert.deepEqual(cat.json.pending, { kind: "now", restart: true });
+  assert.equal(state.shutdowns[0].options.exitCode, 0);
+  assert.equal(state.events.filter((e) => e.name === "GameUpdate:start").length, 0);
+
+  // nodemon waits after a clean exit unless a file it watches changed: the hook writes one.
+  const { dir } = tempServerDir(t);
+  const savedCwd = process.cwd();
+  process.chdir(dir);
+  try {
+    state.shutdowns[0].options.afterPersist();
+  } finally {
+    process.chdir(savedCwd);
+  }
+  const marker = JSON.parse(fs.readFileSync(path.join(dir, "data", "definitions", "world-admin.restart.json"), "utf8"));
+  assert.ok(!Number.isNaN(Date.parse(marker.restartedAt)));
+});
+
+test("a cancelled restart's failure doesn't talk about a config write", async (t) => {
+  const { port, state } = await start(t, { TSPS_SUPERVISED: "1" }, { online: 0 });
+  assert.equal((await restart(port)).status, 202);
+  await tick();
+  state.shutdowns[0].options.onCancelled("a save failed");
+  const cat = await request(port, { path: "/api/catalog", headers: auth });
+  assert.equal(cat.json.pending, null);
+  assert.equal(cat.json.lastFailure.message, "Restart cancelled: a save failed.");
+});
+
+test("the page's countdown banner tells a plain restart from an Apply", () => {
+  const page = fs.readFileSync(path.join(__dirname, "../plugins/tools/worldadmin/panel/page.html"), "utf8");
+  const source = /function countdownMessage\([\s\S]*?\n {2}\}/.exec(page)?.[0];
+  assert.ok(source, "page.html words the banner with countdownMessage");
+  const countdownMessage = new Function(`${source}; return countdownMessage;`)();
+  for (const kind of ["countdown", "now"]) {
+    assert.doesNotMatch(countdownMessage({ kind, restart: true }, 30), /apply|world\.local\.json/i);
+    assert.match(countdownMessage({ kind, restart: false }, 30), /apply your changes/);
+  }
+  assert.match(countdownMessage({ kind: "countdown", restart: true }, 30), /30 s/);
+  assert.match(countdownMessage(null, 30), /started in game/);
+});
+
+test("restart is refused where nothing would start the server again, and checks its input and access", async (t) => {
+  const { port, state } = await start(t, {}, { online: 1 });
+  const manual = await restart(port, { seconds: 30 });
+  assert.equal(manual.status, 409);
+  assert.match(manual.json.error, /TSPS_SUPERVISED=1/);
+  assert.equal(state.events.filter((e) => e.name === "GameUpdate:start").length, 0);
+  assert.equal(state.shutdowns.length, 0);
+
+  for (const seconds of [0, -5, 1.5, "60", 24 * 60 * 60 + 1]) {
+    assert.equal((await restart(port, { seconds })).status, 400, `seconds ${JSON.stringify(seconds)}`);
+  }
+  assert.equal((await request(port, { method: "POST", path: "/api/restart", body: {} })).status, 401);
+  assert.equal((await restart(port, {}, { Origin: "https://evil.example" })).status, 403);
+  assert.equal((await request(port, { path: "/api/restart", headers: auth })).status, 405);
+});
+
 test("GameUpdate not loaded with players online: immediate shutdown", async (t) => {
   const { port, state } = await start(t, { TSPS_SUPERVISED: "1" }, { online: 4, gameUpdateLoaded: false });
   assert.equal((await apply(port, { changes: {}, localHash: "hash-1" })).status, 202);
@@ -1224,4 +1317,95 @@ test("active plugins contribute local editor shortcuts without hard-coded Creato
     { id: "npc-editor", label: "NPC editor", url: "http://localhost:3101/?cache=1&tool=content-builders&tool-view=npc" },
     { id: "gear-editor", label: "Gear editor", url: "http://localhost:3101/?cache=1&tool=content-builders&tool-view=gear" },
   ]);
+});
+
+
+test("stopped host resolves saved ranks and permission levels from its JSON catalog", async t => {
+  const { DatabaseSync } = require("node:sqlite");
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "world-admin-offline-ranks-"));
+  const original = process.env.PLAYER_SAVE_DATABASE_PATH;
+  process.env.PLAYER_SAVE_DATABASE_PATH = path.join(directory, "players.sqlite");
+  t.after(() => {
+    if (original === undefined) delete process.env.PLAYER_SAVE_DATABASE_PATH;
+    else process.env.PLAYER_SAVE_DATABASE_PATH = original;
+    fs.rmSync(directory, { recursive: true, force: true });
+  });
+  const db = new DatabaseSync(process.env.PLAYER_SAVE_DATABASE_PATH);
+  db.exec("CREATE TABLE player_saves (username TEXT PRIMARY KEY, save_json TEXT)");
+  const insert = db.prepare("INSERT INTO player_saves VALUES (?, ?)");
+  insert.run("supporter", JSON.stringify({ rankId: 50, rights: { id: 4 } }));
+  insert.run("deleted", JSON.stringify({ rankId: 999, rights: { id: 4 } }));
+  insert.run("legacy", JSON.stringify({ rights: { id: 1 } }));
+  db.close();
+  const ranks = [{ id: 0, name: "Player", permissionLevel: 0 }, { id: 1, name: "Moderator", permissionLevel: 1 },
+    { id: 50, name: "Supporter", permissionLevel: 0, crown: { kind: "sprite", id: 2000000 } }];
+  let result;
+  const response = { writeHead() {}, end(json) { result = JSON.parse(json); } };
+  const { playerRoutes } = require("../plugins/tools/worldadmin/Players.WorldAdmin");
+  assert.equal(await playerRoutes({ method: "GET" }, response, new URL("http://localhost/api/players"), undefined, { ranks }), true);
+  assert.deepEqual(result.ranks, ranks);
+  const rows = new Map(result.players.map(player => [player.id, player]));
+  assert.equal(rows.get("supporter").rankId, 50);
+  assert.equal(rows.get("supporter").rights, 0);
+  assert.equal(rows.get("deleted").rankId, 0);
+  assert.equal(rows.get("deleted").rights, 0);
+  assert.equal(rows.get("legacy").rankId, 1);
+  assert.equal(rows.get("legacy").rights, 1);
+});
+
+test("the world admin page can send a type-14 broadcast to every online player", async (t) => {
+  const sent = [];
+  const players = [
+    { getPacketSender: () => ({ sendTypedMessage: (type, text) => sent.push(["Alice", type, text]) }) },
+    { getPacketSender: () => ({ sendTypedMessage: (type, text) => sent.push(["Bob", type, text]) }) },
+  ];
+  const { port } = await start(t, {}, {
+    core: {
+      ChatType: { BROADCAST: 14 },
+      World: {
+        getPlayers: () => ({
+          sizeReturn: () => players.length,
+          forEach: (each) => players.forEach(each),
+          stream: () => players,
+        }),
+      },
+    },
+  });
+  const post = (body, headers = {}) => request(port, { method: "POST", path: "/api/broadcast", headers: { ...auth, ...headers }, body });
+
+  assert.equal((await request(port, { method: "POST", path: "/api/broadcast", body: { message: "Hello" } })).status, 401);
+  assert.equal((await request(port, { path: "/api/broadcast", headers: auth })).status, 405);
+  assert.equal((await post({ message: "Hello" }, { Origin: "https://evil.example" })).status, 403);
+  assert.equal((await post({ message: "   " })).status, 400);
+  assert.equal((await post({ message: "Hello", kind: "yell" })).status, 400);
+
+  const plain = await post({ message: "Lethal fog will soon fill the island!" });
+  assert.equal(plain.status, 200);
+  assert.deepEqual(plain.json, { ok: true, sent: 2, message: "Lethal fog will soon fill the island!" });
+  assert.deepEqual(sent, [
+    ["Alice", 14, "Lethal fog will soon fill the island!"],
+    ["Bob", 14, "Lethal fog will soon fill the island!"],
+  ]);
+
+  sent.length = 0;
+  const poll = await post({ message: "The Wyrmscraig rewards poll is open! Click here to vote.", kind: "poll" });
+  assert.equal(poll.json.message, "The Wyrmscraig rewards poll is open! Click here to vote.|p");
+  assert.equal(sent[0][2], "The Wyrmscraig rewards poll is open! Click here to vote.|p");
+
+  sent.length = 0;
+  const news = await post({ message: "Week one feedback is here! - click here for the newspost.|4", kind: "news" });
+  assert.equal(news.json.message, "Week one feedback is here! - click here for the newspost.|4");
+  assert.equal(sent[0][2], "Week one feedback is here! - click here for the newspost.|4");
+
+  sent.length = 0;
+  const curly = await post({ message: "This week\u2019s update is here!" });
+  assert.equal(curly.status, 200);
+  assert.equal(curly.json.message, "This week's update is here!");
+  assert.equal(sent[0][2], "This week's update is here!");
+
+  sent.length = 0;
+  assert.equal((await post({ message: "Hi \u0100bc there|4" })).status, 400);
+  assert.equal((await post({ message: "Quest | raid poll is open! Click here to vote.", kind: "poll" })).status, 400);
+  assert.equal((await post({ message: "Week one \u0001 feedback" })).status, 400);
+  assert.deepEqual(sent, []);
 });

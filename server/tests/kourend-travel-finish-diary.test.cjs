@@ -82,15 +82,34 @@ test("Tyss answers the transcript conditions and switches only when Arceuus is s
   assert.equal(player.getSpellbook(), core.MagicSpellbook.NORMAL, "Spellbook toggles back");
 });
 
-test("entering the Farming Guild zone credits once", async () => {
+test("the Farming Guild task needs a walk in through the main entrance, not a teleport inside", async () => {
   await setup();
-  const player = actor();
-  player.setLocation(new core.Location(1248, 3725, 0));
-  PluginManager.updatePlayerZones(player);
-  assert.equal(done(player, Finish._test.FARMING_GUILD_TASK), true);
-  PluginManager.updatePlayerZones(player);
-  assert.equal(Progress.tierCount(player, KOUREND, "medium"),
-    Progress.tierCount(player, KOUREND, "medium"));
+  const at = (x, y, z = 0) => new core.Location(x, y, z);
+  const move = (player, from, to) => {
+    player.setLocation(to);
+    PluginManager.emitPlayerLocationChange({ player, previous: from, location: to.clone() });
+  };
+
+  // The skills necklace lands at 1248,3725 and the Farming cape at 1247,3726 (Wiki: teleporting inside does not count).
+  const teleported = actor();
+  move(teleported, at(3200, 3200), at(1248, 3725));
+  move(teleported, at(1248, 3725), at(1247, 3726));
+  assert.equal(done(teleported, Finish._test.FARMING_GUILD_TASK), false);
+  PluginManager.updatePlayerZones(teleported);
+  assert.equal(done(teleported, Finish._test.FARMING_GUILD_TASK), false, "arriving in the guild's area is not entering");
+
+  // Leaving and walking back in through the door does.
+  move(teleported, at(1248, 3723), at(1248, 3722));
+  move(teleported, at(1248, 3722), at(1248, 3723));
+  assert.equal(done(teleported, Finish._test.FARMING_GUILD_TASK), true);
+
+  // A run through the door counts too; a step elsewhere along the south side does not.
+  const runner = actor();
+  move(runner, at(1249, 3721), at(1249, 3723));
+  assert.equal(done(runner, Finish._test.FARMING_GUILD_TASK), true);
+  const elsewhere = actor();
+  move(elsewhere, at(1240, 3722), at(1240, 3723));
+  assert.equal(done(elsewhere, Finish._test.FARMING_GUILD_TASK), false);
 });
 
 test("History and Jewellery pages can be added to the memoirs for 20 charges each", async () => {
@@ -114,6 +133,8 @@ test("History and Jewellery pages can be added to the memoirs for 20 charges eac
 test("Kharedst's memoirs credit the task only after all five city teleports", async (t) => {
   await setup();
   const player = actor();
+  const messages = [];
+  t.mock.method(player, "sendMessage", (message) => messages.push(String(message)));
   t.mock.method(core.TeleportHandler, "checkReqs", () => true);
   t.mock.method(core.TeleportHandler, "teleport", (_player, _target, _type, _warn, onArrival) => onArrival?.());
   const item = new core.Item(Travel._test.MEMOIRS_ID, 1);
@@ -121,13 +142,15 @@ test("Kharedst's memoirs credit the task only after all five city teleports", as
   for (const page of Travel._test.MEMOIRS_PAGES) setPage(player, page.varbit);
   Travel._test.setMemoirCharges(player, item, 100);
 
-  for (const page of Travel._test.MEMOIRS_PAGES.slice(0, -1)) {
+  for (const [index, page] of Travel._test.MEMOIRS_PAGES.slice(0, -1).entries()) {
     assert.equal(Travel._test.teleport(player, item, page), true);
     assert.equal(done(player, Finish._test.MEMOIRS_TASK), false);
+    assert.deepEqual(messages.at(-1), `<col=0040ff>Achievement Diary Stage Task - Current stage: ${index + 1}.</col>`);
   }
   const last = Travel._test.MEMOIRS_PAGES.at(-1);
   assert.equal(Travel._test.teleport(player, item, last), true);
   assert.equal(done(player, Finish._test.MEMOIRS_TASK), true);
+  assert.equal(messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 4);
   assert.equal(Travel._test.memoirCharges(player, item), 95);
 });
 

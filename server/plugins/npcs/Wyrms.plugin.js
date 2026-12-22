@@ -42,9 +42,16 @@ function beside(npc, target) {
   return (gapX === 1 && gapY === 0) || (gapX === 0 && gapY === 1);
 }
 
+/** When its projectile lands: so much a tile from the wyrm's south-west tile (recorded), though it starts at its centre. */
 function travelCycles(npc, target) {
   const { delay, length, perTile } = data().projectile;
   return delay + length + core().CombatPosition.projectileDistance(npc, target) * perTile;
+}
+
+function sendSounds(target, sounds) {
+  if (!target?.isPlayer?.() || !target.isRegistered?.() || !sounds?.length) return;
+  const { Sound, Sounds } = core();
+  for (const [id, delay] of sounds) Sounds.sendSound(target, new Sound(id, 1, delay, 0));
 }
 
 /** The combat method for one family; the provider makes one per attack, so it keeps no state between attacks. */
@@ -70,6 +77,10 @@ function methodFor(family) {
       return character.getCurrentDefinition?.()?.getAttackSpeed?.() || 4;
     }
 
+    playsOwnAttackSound() {
+      return Boolean(family.magic);
+    }
+
     start(character, target) {
       const melee = !family.magic || beside(character, target);
       this.style = melee ? CombatType.MELEE : CombatType.MAGIC;
@@ -80,6 +91,7 @@ function methodFor(family) {
         Projectile.createProjectile(character, target, attack.projectile, delay, travelCycles(character, target), startHeight, endHeight)
           .sendProjectile();
       }
+      if (family.magic) sendSounds(target, attack.sounds);
     }
 
     hits(character, target) {

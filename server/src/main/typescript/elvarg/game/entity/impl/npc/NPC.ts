@@ -24,6 +24,7 @@ import { GameConstants } from "../../../GameConstants";
 import { Animation } from "../../../model/Animation";
 import { PluginManager } from "../../../../plugins/PluginManager";
 import type { NpcSpawnLineage } from "./NpcSpawnLineage";
+import { measuredRegenTicks } from "./NpcRegenRates";
 import type { NpcTypeCustomisationView } from "../../../../net/protocol/ClientProtocol";
 
 /**
@@ -35,11 +36,15 @@ export type NpcHeadbar = { id: number; fill?: number; endFill?: number; duration
 /**
  * A glide the client plays between two tiles (OSRS npc exact_move): from the tile the NPC left
  * to where it now stands, from `startCycles` to `endCycles` client cycles into the tick, facing
- * `angle` (0 south, 512 west, 1024 north, 1536 east).
+ * `angle` (0 south, 512 west, 1024 north, 1536 east). `endOffsetX`/`endOffsetY` move the tile the
+ * glide ends on, from where the NPC stands: an NPC added on a tick glides one tile out as it
+ * appears while its own tile stays put.
  */
 export type NpcExactMove = {
     fromX: number;
     fromY: number;
+    endOffsetX: number;
+    endOffsetY: number;
     startCycles: number;
     endCycles: number;
     angle: number;
@@ -151,6 +156,11 @@ export class NPC extends Mobile {
     /** A tile to turn to this tick (OSRS npc face coord), sent with the NPC's update and cleared after it. */
     private faceTileState: { x: number; y: number } | null = null;
     /**
+     * A tile it keeps facing (OSRS npc face coord), sent again to each client that adds it, as
+     * live does: a viewer who comes into range sees it turned too. Kept until cleared.
+     */
+    private heldFaceTileState: { x: number; y: number } | null = null;
+    /**
      * A held facing (OSRS npc face angle), sent with every update while set so a viewer who
      * comes into range gets it too. The only way to turn an NPC whose turn speed is 0: the client
      * draws one at angle 0 when it is added.
@@ -172,6 +182,8 @@ export class NPC extends Mobile {
      */
     private typeCustomisation: NpcTypeCustomisationView | undefined = undefined;
     private typeCustomisationResetUntil = 0;
+    /** This one NPC's enabled menu options (live's `enabled_ops`); undefined: the type's own. */
+    private enabledOps: number | undefined = undefined;
     private isDying: boolean;
     private owner: Player;
     private ownerOnly: boolean = false;
@@ -189,10 +201,12 @@ export class NPC extends Mobile {
     private heldByDialogue: Player | null = null;
     /** Hits show their damage but never lower this NPC's hitpoints (a boss whose HP is a timer). */
     private hitpointsLocked: boolean = false;
+    /** Nothing hurts this NPC: what is rolled now is a 0 (a Jewelled Crab, Vasa Nistirio at a crystal). */
+    private takesNoDamage: boolean = false;
     /** The headbar (healthbar config id and its width) shown over this NPC, when not the default. */
     private healthBarOverride: { id: number; width: number } | null = null;
-    /** Scales the combat XP players get for damaging this NPC (OSRS gives some bosses less). */
-    private combatXpMultiplier: number = 1;
+    /** A plugin's own combat XP multiplier for this NPC, in place of getCombatXpMultiplier's default; null for none. */
+    private combatXpMultiplier: number | null = null;
     private readonly drainedLevels = new Map<Skill, { level: number; cycle: number }>();
     private statDrainImmune = false;
     /** Optional encounter-owned minimum combat levels; the default remains zero. */
@@ -204,6 +218,8 @@ export class NPC extends Mobile {
     private hitpointRegenClock = 0;
     /** Ticks per level a drained stat, or a hitpoint, comes back; a boss can restore faster (the Corporeal Beast). */
     private statRestoreTicks = NPC.STAT_RESTORE_TICKS;
+    /** The cycle regeneration was paused at (pauseRegeneration), or null while it runs. */
+    private regenerationPausedAt: number | null = null;
 
     constructor(id: number, position: Location) {
         super(position)
@@ -214,6 +230,10 @@ export class NPC extends Mobile {
             this.setHitpoints(this.hitpoints = 10);
         } else {
             this.setHitpoints(this.getDefinition().getHitpoints());
+            // A monster with a measured regen interval (Greater Nechryael 5, lesser demon 20...);
+            // an encounter plugin may still set its own after spawn.
+            const measured = measuredRegenTicks(this.getDefinition().getName());
+            if (measured !== undefined) this.statRestoreTicks = measured;
         }
     }
     private static NPC_IMPLEMENTATION_MAP: Map<number, any>;
@@ -239,12 +259,22 @@ export class NPC extends Mobile {
     }
 
     /**
-     * Can this npc walk through other NPCs?
-     * @return
+     * Flag for an NPC outside entity collision (osrs-docs: Entity Collision, "excluded NPCs"): it
+     * holds no NPC flag on the tiles it stands on, so other NPCs walk onto it, lowers none by
+     * leaving, and neither another NPC nor a player stops it, nor the full flag
+     * (docs/entity-collision.md).
      */
-    /** Flag for an NPC that, like a pet, is not stopped by other NPCs or players. */
     public static readonly WALK_THROUGH_ENTITIES_FLAG = "movement:walk-through-entities";
-    /** OSRS's "full" entity collision: players wait instead of stepping onto this NPC (the Agility Pyramid's moving blocks). */
+    /**
+     * Flag for an NPC that steps onto other NPCs but is otherwise ordinary: it still holds the NPC
+     * flag on its own tiles and lowers it by leaving, and players still stop it (Scurrius over his
+     * giant rats, docs/entity-collision.md).
+     */
+    public static readonly WALK_THROUGH_NPCS_FLAG = "movement:walk-through-npcs";
+    /**
+     * OSRS's "full" entity collision: players wait instead of stepping onto this NPC, and it stops
+     * ordinary NPCs even once its NPC flag is lowered (barricades, the Agility Pyramid's blocks).
+     */
     public static readonly BLOCKS_PLAYERS_FLAG = "movement:blocks-players";
     public static readonly BLOCKS_PROJECTILES_FLAG = "combat:blocks-projectiles";
     /**
@@ -258,11 +288,41 @@ export class NPC extends Mobile {
      */
     public static readonly HELD_WHEN_SPOKEN_TO_FLAG = "interaction:held-when-spoken-to";
 
+    /** Outside entity collision by its flag or its definition (npc-combat-defs.json `blockWalk: "none"`). */
+    private isOutsideEntityCollision(): boolean {
+        return this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "none";
+    }
+
+    /**
+     * Whether this NPC holds the NPC flag on the tiles it stands on, stopping other NPCs there. A
+     * follower holds none, though NPCs and players stop it like any other
+     * (docs/entity-collision.md, "Followers").
+     */
+    public holdsNpcFlag(): boolean {
+        return !this.pet && !this.isOutsideEntityCollision();
+    }
+
+    /** Whether another NPC's NPC flag leaves this one free to step. */
     public canWalkThroughNPCs(): boolean {
-        if (this.pet || this.hasFlag(NPC.WALK_THROUGH_ENTITIES_FLAG)) {
-            return true;
-        }
-        return false;
+        return this.isOutsideEntityCollision() || this.hasFlag(NPC.WALK_THROUGH_NPCS_FLAG);
+    }
+
+    /**
+     * Whether a player standing on a tile leaves this NPC free to step onto it. Ours: never one
+     * that holds the full flag, which would settle on a player and then refuse their steps.
+     */
+    public canWalkThroughPlayers(): boolean {
+        return !this.blocksPlayers() && this.isOutsideEntityCollision();
+    }
+
+    /** OSRS's "full" entity collision, from its flag or its definition (npc-combat-defs.json `blockWalk`). */
+    public blocksPlayers(): boolean {
+        return this.hasFlag(NPC.BLOCKS_PLAYERS_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "all";
+    }
+
+    /** Whether shots and line of sight stop at this NPC: the same NPCs that hold the full flag by definition. */
+    public blocksProjectiles(): boolean {
+        return this.hasFlag(NPC.BLOCKS_PROJECTILES_FLAG) || this.getCurrentDefinition()?.getBlockWalk?.() === "all";
     }
 
     public NPC(id: number, position: Location) {
@@ -372,6 +432,8 @@ export class NPC extends Mobile {
                     this.getFollowing() === interactingMobile
                     || this.getCombatFollowing() === interactingMobile
                     || this.getCombat().getTarget() === interactingMobile
+                    // A retreat faces the player it steps away from (rsprox 241/1001421 t7250-7262).
+                    || this.movementCoordinator.getRetreatTarget() === interactingMobile
                     || this.hasFlag("interaction:keep")
                     || heldByDialogue;
                 const targetUnregistered =
@@ -411,9 +473,12 @@ export class NPC extends Mobile {
             // doing - fighting, walking home or idle - so a reset monster keeps its damage. The
             // interval is the stat one: measured NPC regen rates list the same hitpoint and stat
             // rate for every NPC that regenerates both, 100 ticks unless listed (Wiki,
-            // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly").
+            // User:Orion/Regen; Monster: "All monsters will recover hitpoints fairly slowly"); the
+            // listed ordinary monsters are in data/definitions/npc-regen-rates.json, encounter
+            // rates in their plugins.
             // "combat:no-regen": an NPC that doesn't regenerate hitpoints (Nex, Vet'ion's hounds).
-            if (++this.hitpointRegenClock >= this.statRestoreTicks) {
+            // A paused NPC (pauseRegeneration: Zulrah under the swamp) keeps its clock where it stopped.
+            if (this.regenerationPausedAt === null && ++this.hitpointRegenClock >= this.statRestoreTicks) {
                 this.hitpointRegenClock = 0;
                 if (this.hitpoints > 0 && !this.hitpointsLocked && !this.hasFlag("combat:no-regen")
                     && this.hitpoints < this.getMaxHitpoints()) {
@@ -441,7 +506,8 @@ export class NPC extends Mobile {
 
     public appendDeath() {
         if (!this.isDying) {
-            if (PluginManager.emitNpcBeforeDeath({ npc: this, preventDeath: false })) {
+            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false, animateNow: false };
+            if (PluginManager.emitNpcBeforeDeath(beforeDeath)) {
                 return;
             }
             // A transformed or respawned NPC must not reuse rolls cached for its old state.
@@ -454,8 +520,10 @@ export class NPC extends Mobile {
                 player.getCombat().noteDyingOpponent(this);
                 player.getCombat().clearAttackerIf(this);
             }
-            TaskManager.submit(new NPCDeathTask(this));
+            const death = new NPCDeathTask(this, beforeDeath.animateAtOnce);
+            TaskManager.submit(death);
             this.isDying = true;
+            if (beforeDeath.animateNow) death.startNow();
         }
     }
 
@@ -628,7 +696,7 @@ export class NPC extends Mobile {
         const base = this.getMaxLevel(skill);
         const drained = this.drainedLevels.get(skill);
         if (!drained) return base;
-        const restored = Math.max(0, Math.floor((World.getProcessCycle() - drained.cycle) / this.statRestoreTicks));
+        const restored = Math.max(0, Math.floor((this.regenerationCycle() - drained.cycle) / this.statRestoreTicks));
         drained.level = Math.min(base, drained.level + restored);
         drained.cycle += restored * this.statRestoreTicks;
         if (drained.level === base) this.drainedLevels.delete(skill);
@@ -654,7 +722,7 @@ export class NPC extends Mobile {
         const base = this.getMaxLevel(skill);
         if (this.statDrainImmune && level < base) return;
         this.getCurrentLevel(skill);
-        const cycle = this.drainedLevels.get(skill)?.cycle ?? World.getProcessCycle();
+        const cycle = this.drainedLevels.get(skill)?.cycle ?? this.regenerationCycle();
         level = this.previewCurrentLevel(skill, level);
         if (level === base) this.drainedLevels.delete(skill);
         else this.drainedLevels.set(skill, { level, cycle });
@@ -687,6 +755,32 @@ export class NPC extends Mobile {
 
     public setStatRestoreTicks(ticks: number): void {
         this.statRestoreTicks = Math.max(1, Math.trunc(ticks));
+    }
+
+    /**
+     * Stops hitpoint and drained-stat regeneration where it stands until resumeRegeneration,
+     * which carries on from the same point (Wiki, User:Orion/Regen: Zulrah's regen pauses
+     * during its phase transitions). Pausing twice keeps the first pause.
+     */
+    public pauseRegeneration(): void {
+        if (this.regenerationPausedAt === null) this.regenerationPausedAt = World.getProcessCycle();
+    }
+
+    /** Resumes regeneration: drained stats owe nothing for the paused cycles. */
+    public resumeRegeneration(): void {
+        if (this.regenerationPausedAt === null) return;
+        const paused = Math.max(0, World.getProcessCycle() - this.regenerationPausedAt);
+        for (const drained of this.drainedLevels.values()) drained.cycle += paused;
+        this.regenerationPausedAt = null;
+    }
+
+    public isRegenerationPaused(): boolean {
+        return this.regenerationPausedAt !== null;
+    }
+
+    /** The cycle drained stats restore against: the pause's own while regeneration is paused. */
+    private regenerationCycle(): number {
+        return this.regenerationPausedAt ?? World.getProcessCycle();
     }
 
     /** Wiki NPC damage formula; configured caps still bound scripted attacks. */
@@ -824,6 +918,26 @@ export class NPC extends Mobile {
     }
 
     /** Owner-scoped spawns (quest instances) are only visible to their owner. */
+    private additionalObservers: ((player: Player) => boolean) | null = null;
+
+    /** Extra visual observers only; ownership still controls interactions and aggression. */
+    public setAdditionalObservers(predicate: ((player: Player) => boolean) | null): this {
+        this.additionalObservers = predicate;
+        return this;
+    }
+
+    /** Restrict a shared spawn while a viewer sees a personal scene actor in its place. */
+    private observerFilter?: (player: Player) => boolean;
+
+    public setObserverFilter(filter: (player: Player) => boolean): void {
+        this.observerFilter = filter;
+    }
+
+    public canBeObservedBy(player: Player): boolean {
+        if (this.observerFilter && !this.observerFilter(player)) return false;
+        return !this.ownerOnly || this.owner === player || this.additionalObservers?.(player) === true;
+    }
+
     public isOwnerOnly(): boolean {
         return this.ownerOnly;
     }
@@ -890,8 +1004,8 @@ export class NPC extends Mobile {
 
     /**
      * Changes this NPC's type for every viewer, e.g. a Leagues Echo boss: the normal boss with
-     * another model list, no recolours, its own name and combat level. Omitted fields keep the
-     * type's; null resets everything.
+     * another model list, no recolours, its own name and combat level, or no options at all
+     * (`noOps`, as live's enabled ops 0). Omitted fields keep the type's; null resets everything.
      */
     public setTypeCustomisation(customisation: NpcTypeCustomisationView | null): NPC {
         if (!customisation || !Object.values(customisation).some((value) => value !== undefined)) {
@@ -899,12 +1013,13 @@ export class NPC extends Mobile {
             this.typeCustomisationResetUntil = World.getProcessCycle() + 5;
             return this;
         }
-        const { models, recolours, name, combatLevel } = customisation;
+        const { models, recolours, name, combatLevel, noOps } = customisation;
         this.typeCustomisation = {
             ...(models ? { models: models.map((model) => model | 0) } : {}),
             ...(recolours ? { recolours: recolours.map(({ from, to }) => ({ from: from | 0, to: to | 0 })) } : {}),
             ...(name !== undefined ? { name: String(name) } : {}),
             ...(combatLevel !== undefined ? { combatLevel: combatLevel | 0 } : {}),
+            ...(noOps ? { noOps: true } : {}),
         };
         this.typeCustomisationResetUntil = 0;
         return this;
@@ -918,6 +1033,19 @@ export class NPC extends Mobile {
             return undefined;
         }
         return this.typeCustomisation;
+    }
+
+    /**
+     * Which of this type's five menu options are enabled for this one NPC (live's per-NPC
+     * `enabled_ops`): bit i set means option i+1, 0x1f all of them. Undefined: the type's own.
+     */
+    public setEnabledOps(mask: number): NPC {
+        this.enabledOps = mask & 0x1f;
+        return this;
+    }
+
+    public getEnabledOps(): number | undefined {
+        return this.enabledOps;
     }
 
     /** The customisation to send this update, or undefined when there is none (or a reset expired). */
@@ -994,21 +1122,29 @@ export class NPC extends Mobile {
      * Moves the NPC to `destination` at once and has clients glide it there from where it
      * stood, as OSRS does with a teleport and an exact_move in the same tick. By default the
      * glide takes the whole tick (cycles 0 to 30) and faces the way it travels.
+     *
+     * `endOffsetX`/`endOffsetY` end the glide that many tiles past `destination`, which the NPC's
+     * own tile does not follow: an NPC added on a tick glides one tile out as it appears, while
+     * the tile it stands on (and every packet after the glide) stays where it was.
      */
     public exactMove(
         destination: Location,
-        options: { startCycles?: number; endCycles?: number; angle?: number } = {}
+        options: { startCycles?: number; endCycles?: number; angle?: number; endOffsetX?: number; endOffsetY?: number } = {}
     ): NPC {
         const from = this.getLocation();
         const dx = destination.getX() - from.getX();
         const dy = destination.getY() - from.getY();
+        const endOffsetX = Math.trunc(options.endOffsetX ?? 0);
+        const endOffsetY = Math.trunc(options.endOffsetY ?? 0);
         this.moveTo(destination);
         this.exactMoveState = {
             fromX: from.getX(),
             fromY: from.getY(),
+            endOffsetX,
+            endOffsetY,
             startCycles: Math.max(0, Math.trunc(options.startCycles ?? 0)),
             endCycles: Math.max(0, Math.trunc(options.endCycles ?? 30)),
-            angle: (options.angle ?? NPC.travelAngle(dx, dy)) & 2047,
+            angle: (options.angle ?? NPC.travelAngle(dx + endOffsetX, dy + endOffsetY)) & 2047,
         };
         return this;
     }
@@ -1021,9 +1157,14 @@ export class NPC extends Mobile {
      * Moves the NPC to `destination` at once, staying in view, as OSRS's NPC telejump does: clients
      * see it snap there in place, its animation carrying on, rather than vanish for a tick and
      * come back (a plain moveTo) or glide (exactMove).
+     *
+     * A step it took earlier in the tick is dropped: the sync encodes a walk or run direction ahead
+     * of a changed tile, so it would send a one-tile step and leave clients showing it where it was.
      */
     public telejump(destination: Location): NPC {
         this.moveTo(destination);
+        this.setWalkingDirection(Direction.NONE);
+        this.setRunningDirection(Direction.NONE);
         this.telejumped = true;
         return this;
     }
@@ -1131,6 +1272,17 @@ export class NPC extends Mobile {
 
     public getFaceTile(): { x: number; y: number } | null {
         return this.faceTileState;
+    }
+
+    /** Turns it to `location` now and for every client that adds it later; null stops that. */
+    public holdFaceTile(location: Location | null): NPC {
+        this.heldFaceTileState = location ? { x: location.getX(), y: location.getY() } : null;
+        if (location) this.faceTile(location);
+        return this;
+    }
+
+    public getHeldFaceTile(): { x: number; y: number } | null {
+        return this.heldFaceTileState;
     }
 
     /**
@@ -1257,6 +1409,19 @@ export class NPC extends Mobile {
         return this.hitpointsLocked;
     }
 
+    /**
+     * For an NPC that nothing hurts, for good or for part of a fight. Its attackers' hits are 0s from the roll, so
+     * they pay no XP for damage, and direct damage (recoil, vengeance, a thrall, poison) lands as a 0. A hit rolled
+     * before it was set still lands in full (HitDamage.markCounted). setHitpointsLocked shows the damage instead.
+     */
+    public setTakesNoDamage(takesNoDamage: boolean): void {
+        this.takesNoDamage = takesNoDamage;
+    }
+
+    public isTakingNoDamage(): boolean {
+        return this.takesNoDamage;
+    }
+
     public setHealthBar(bar: { id: number; width: number } | null): void {
         this.healthBarOverride = bar;
     }
@@ -1265,12 +1430,35 @@ export class NPC extends Mobile {
         return this.healthBarOverride;
     }
 
-    public setCombatXpMultiplier(multiplier: number): void {
+    /** Replaces this NPC's default combat XP multiplier (never multiplies it); null goes back to the default. */
+    public setCombatXpMultiplier(multiplier: number | null): void {
         this.combatXpMultiplier = multiplier;
     }
 
-    public getCombatXpMultiplier(): number {
-        return this.combatXpMultiplier;
+    /**
+     * What the per-damage combat and Hitpoints XP a player gets for damaging this NPC is multiplied
+     * by (docs/combat-xp-bonus.md): a plugin's own value, else its current form's hand-set bonus
+     * (npc-combat-xp-bonuses.json), else the Wiki's formula on the stats of that form
+     * (Combat, revision 15419318, "PvM bonus experience", Mod Ash's
+     * correction of 19 April 2025). A result below 1 becomes 1: the Wiki gives 0% to the weak
+     * monsters whose result is negative, Cow (Nightmare Zone) Hard Mode (-2.5% if truncated) too.
+     * Levels and bonuses are the form's own, or its combat override's; drains do not change them.
+     * `player` resolves the form a multi-NPC shows that player (a nameless parent spawned in the world).
+     * osrsreboxed-db's scripts/monsters/combat_xp_bonuses.py picks the hand-set rows with the same
+     * formula, so a change to it needs the same change there.
+     */
+    public getCombatXpMultiplier(player?: Player): number {
+        if (this.combatXpMultiplier !== null) return this.combatXpMultiplier;
+        const definition = (player && this.getCurrentDefinition(player)) || this.getCurrentDefinition();
+        const handSet = definition?.getCombatXpBonus?.();
+        if (handSet != null) return (100 + handSet) / 100;
+        const stats = definition?.getStats();
+        if (!stats) return 1;
+        const level = (slot: number) => stats[slot] ?? 0;
+        const averageLevel = Math.floor((level(0) + level(1) + level(2) + Math.min(this.getMaxHitpoints(), 2000)) / 4);
+        const averageDefenceBonus = Math.floor((level(10) + level(11) + level(12)) / 3);
+        const steps = Math.floor((39 * averageLevel * (averageDefenceBonus + level(6) + level(5))) / 200000);
+        return steps > 0 ? 1 + steps / 40 : 1;
     }
 
     /**

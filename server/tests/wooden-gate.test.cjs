@@ -2638,3 +2638,36 @@ test('opening from inside a doorway can clear along the other same-side axis whe
     assert.deepEqual(ops.at(-1), ['register', 1536, 2650, 3298, 1]);
   } finally { h.restore(); }
 });
+
+test('the Border Guard does not take the toll while the player is busy with another obstacle', () => {
+  const h = buildAlKharidHarness();
+  try {
+    const player = alKharidPlayer(10, 3267, 3227);
+    player.setAttribute('alkharid-gate:leaf', '3268,3227,0');
+    player.setAttribute('agility.obstacle', {});
+    const action = { player, npcId: 4287, stepId: 'hyXjU_', handled: false, end: false };
+    h.handlers.custom.get('npc-dialogue:action')(action);
+    assert.equal(player.getCoins(), 10, 'the 10 coins stay with the player');
+    assert.equal(action.handled, false, 'the pay step is left unhandled');
+    assert.equal(player.packets.length, 0, 'the gate does not swing');
+  } finally {
+    h.restore();
+  }
+});
+
+test('the Al Kharid toll is not taken when the closed gate leaves are missing from the map', () => {
+  const h = buildAlKharidHarness();
+  try {
+    // Defensive: the server keeps both leaves on the map while the gate swings, so this is not a state
+    // another crossing produces, but crossGate would refuse here and the toll must not be taken first.
+    MapObjects.get = () => null;
+    const handler = h.handlers.object.get('Gate')['Pay-toll(10gp)'];
+    const player = alKharidPlayer(10, 3269, 3227);
+    handler({ player, object: gateLeaf(AL_KHARID_LEAF_SOUTH, 3227) });
+    assert.equal(player.getCoins(), 10, 'the 10 coins stay with the player');
+    assert.equal(player.packets.length, 0, 'the gate does not swing');
+    assert.ok(!player.messages.includes('You pay the guard.'));
+  } finally {
+    h.restore();
+  }
+});

@@ -1,11 +1,12 @@
-// A boat's core parts (hull, keel, sails, helm), its cosmetic ones (trim, flag, eternal brazier)
-// and what they make of it, read from the cache's
-// sailing tables: each boat type's row (table 166) lists its part options by tier, and each
-// option row gives the part's loc, Sailing and Construction levels, materials and stats row
-// (table 164). Construction XP isn't in the cache; it comes from the OSRS Wiki
+// A boat's core parts (hull, keel, sails, helm), its cosmetic ones (trim, sail pattern, flag,
+// eternal brazier) and what they make of it, read from the cache's sailing tables: each boat
+// type's row (table 166) lists its part options by tier, and each option row gives the part's loc,
+// Sailing and Construction levels, materials and stats row (table 164). Construction XP isn't in
+// the cache; it comes from the OSRS Wiki
 // (sailing-parts.json). Column meanings are in docs/sailing-osrs-reference.md.
 const { CacheDefinitions } = require("../../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const { content, boatType } = require("./SailingContent.Sailing");
+const { facilityStats } = require("./BoatFacilities.Sailing");
 
 /**
  * Where each part's option list and fields are, per part table. The lists are table 166's
@@ -21,19 +22,24 @@ const PART_COLUMNS = {
 };
 const PARTS = Object.keys(PART_COLUMNS);
 /**
- * The parts built once rather than by tier: table 166's flag_option (29), trim_option (30) and
- * brazier_option (31), and their rows' fields (tables 184, 186, 185). `loc` is the
- * [coord, id, rotation, shape] tuple's column. A trim's value is its position in the list (the
- * first seven are "No trim", one per hull tier); a flag's is its row's column 13; the brazier's 1.
+ * The parts built once rather than by tier: table 166's sail_pattern_option (27), flag_option
+ * (29), trim_option (30) and brazier_option (31), and their rows' fields (tables 230, 184, 186,
+ * 185). `loc` is the [coord, id, rotation, shape] tuple's column (a sail pattern's is
+ * [id, coord, rotation, shape, seq], like the sails'). A trim's value is its position in the list
+ * (the first seven are "No trim", one per hull tier); a sail pattern's too (0 is "Plain sail"), as
+ * the cache's script 9067 reads its varbit; a flag's is its row's column 13; the brazier's 1.
  */
 const COSMETIC_COLUMNS = {
   trim: { list: 30, sailing: 5, construction: 6, materials: 10, loc: 2 },
+  sailPattern: { list: 27, sailing: 6, construction: 7, materials: 11, loc: 12 },
   flag: { list: 29, sailing: 6, construction: 7, materials: 11, loc: 5, value: 13 },
   brazier: { list: 31, sailing: 7, construction: 8, materials: 12, loc: 6, stats: 13 },
 };
 const COSMETIC_PARTS = Object.keys(COSMETIC_COLUMNS);
 /** "No trim" rows, one per hull tier, come first in a trim list. */
 const UNPAINTED_TRIMS = 7;
+/** "Plain sail", first in a sail pattern list: the built sails' own cloth. */
+const PLAIN_SAIL = 0;
 /** The flags' fabric rolls are needed to build one, and kept (Wiki: Flags). */
 const KEPT_MATERIALS = new Set([31734, 31746, 31758]);
 /** Boat type row column: the recovery fee. */
@@ -48,7 +54,9 @@ const STAT = {
   speedCap: 25,
   extraAcceleration: 26,
   speedBoostDuration: 27,
+  fetidWaterResistance: 29,
   crystalFleckedResistance: 30,
+  tangledKelpResistance: 31,
   icySeasResistance: 32,
 };
 /** Acceleration without camphor-or-better sails (0.5 tiles). */
@@ -87,6 +95,11 @@ function brazierStats(boat) {
   return stats >= 0 ? CacheDefinitions.getDbRow(stats) : undefined;
 }
 
+/** Whether a facility on the boat (the inoculation station) keeps fetid water out: its stats row says so. */
+function fetidWaterResistance(boat) {
+  return Math.max(0, ...facilityStats(boat).map((row) => row.int(STAT.fetidWaterResistance, 0)));
+}
+
 /** The boat's stats from its parts: HP is the hull's plus the keel's, and so on. */
 function statsFromParts(hull, keel, sails, helm, brazier) {
   const stat = (row, column) => row?.int(column) ?? 0;
@@ -100,12 +113,16 @@ function statsFromParts(hull, keel, sails, helm, brazier) {
     stormResistance: stat(sails, STAT.stormResistance),
     rapidResistance: stat(helm, STAT.rapidResistance),
     crystalFleckedResistance: stat(keel, STAT.crystalFleckedResistance),
+    tangledKelpResistance: stat(helm, STAT.tangledKelpResistance),
     icySeasResistance: stat(brazier, STAT.icySeasResistance),
   };
 }
 
 function boatStats(boat) {
-  return statsFromParts(...["hull", "keel", "sails", "helm"].map(part => partStats(boat, part)), brazierStats(boat));
+  return {
+    ...statsFromParts(...["hull", "keel", "sails", "helm"].map(part => partStats(boat, part)), brazierStats(boat)),
+    fetidWaterResistance: fetidWaterResistance(boat),
+  };
 }
 
 /** A temporary boat's authored type row has parts, without any owned boat slot or tiers. */
@@ -140,6 +157,7 @@ function partTiers(boat) {
     sail: tierOf(boat, "sails"),
     steering: tierOf(boat, "helm"),
     trim: trimOf(boat),
+    sailPattern: boat.parts?.sailPattern ?? PLAIN_SAIL,
     flag: boat.parts?.flag ?? 0,
     brazier: boat.parts?.brazier ?? 0,
   };
@@ -155,9 +173,9 @@ function cosmeticOptions(type, part) {
   return typeRow(type)?.column(COSMETIC_COLUMNS[part].list) ?? [];
 }
 
-/** What an option sets its part to: a trim's list position, a flag's number, the brazier's 1. */
+/** What an option sets its part to: a trim's or sail pattern's list position, a flag's number, the brazier's 1. */
 function cosmeticValue(part, optionRow, options) {
-  if (part === "trim") return options.indexOf(optionRow);
+  if (part === "trim" || part === "sailPattern") return options.indexOf(optionRow);
   if (part === "flag") return CacheDefinitions.getDbRow(optionRow)?.int(COSMETIC_COLUMNS.flag.value, 0) ?? 0;
   return 1;
 }
@@ -243,10 +261,13 @@ function specFor(boat, base) {
 }
 
 /**
- * The sail cloth that goes with the built sails: the option's name says its material ("Teak mast
- * and canvas sails"), and boats.json `sailCloths` has that material's cloth loc for the boat's size.
+ * The sail cloth: the sail pattern's, whatever the sails are made of, or a plain one that goes with
+ * the built sails: the option's name says its material ("Teak mast and canvas sails"), and
+ * boats.json `sailCloths` has that material's cloth loc for the boat's size.
  */
 function sailClothFor(boat, base) {
+  const pattern = builtCosmetic(boat, "sailPattern")?.column(COSMETIC_COLUMNS.sailPattern.loc)?.[0];
+  if (typeof pattern === "number") return pattern;
   const material = /and (\w+) sails/i.exec(builtPart(boat, "sails")?.string(0) ?? "")?.[1]?.toLowerCase();
   return material ? base.sailCloths?.[material] : undefined;
 }
@@ -299,11 +320,13 @@ function requirementsOf(part, optionRow) {
 
 /** A build's Construction XP (Wiki); taking a trim's paint off gives none (ours). */
 function constructionXp(type, part, tier) {
+  if (part === "sailPattern") return content().parts?.sail_pattern_construction_xp?.[tier === PLAIN_SAIL ? "plain" : "pattern"] ?? 0;
   if (COSMETIC_COLUMNS[part]) return tier === undefined ? 0 : content().parts?.cosmetic_construction_xp?.[type]?.[part] ?? 0;
   return content().parts?.construction_xp?.[type]?.[part]?.[tier] ?? 0;
 }
 
 module.exports = {
+  cosmeticOptions,
   PARTS,
   PART_COLUMNS,
   COSMETIC_PARTS,

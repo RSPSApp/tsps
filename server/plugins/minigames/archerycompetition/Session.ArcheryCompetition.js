@@ -9,6 +9,11 @@
  * The player's accuracy reuses the core's ranged attack roll
  * (AccuracyFormulasDpsCalc.attackRangedRoll: effective ranged attack * (ranged attack + 64)),
  * which already applies visible boosts, prayers and gear.
+ *
+ * The round shows on the Target View (325) through three varps, as captured (local 1003245):
+ * targetcount (156) is 1 once paid and +1 a shot (its shots-left icons hide at 11), targetscore
+ * (157) is the score, and targethit (158) picks which arrow marker the target shows: 0 the centre,
+ * 1-10 spots further out, 11 none (a miss).
  */
 
 const PLAYED_ATTRIBUTE = "archery-competition:played";
@@ -18,15 +23,22 @@ const ENTRY_FEE = 200;
 const SHOTS_PER_ROUND = 10;
 const ARROWS_PER_ROUND = 10;
 
-/** Ring buckets in checked order, with the shot captions the wiki quotes. */
+const VARP = { COUNT: 156, SCORE: 157, HIT: 158 };
+
+/**
+ * Ring buckets in checked order, with the shot captions (Wiki; "Missed!", "Hit Blue!", "Hit Black!"
+ * and "Bulls-Eye!" captured) and the targethit markers each ring shows. Captured: bulls-eye 0, blue
+ * 8, black 9 and 10, miss 11. Ours: yellow 1 and 4, red 2, 3, 5 and 6, by each marker's distance from
+ * the centre on interface 325 against its ring labels.
+ */
 const RINGS = [
-  { ring: "black", defence: 1000, score: 10, caption: "Hit Black!" },
-  { ring: "blue", defence: 2000, score: 20, caption: "Hit Blue!" },
-  { ring: "red", defence: 3000, score: 30, caption: "Hit Red!" },
-  { ring: "yellow", defence: 4000, score: 50, caption: "Hit Yellow!" },
-  { ring: "bullseye", defence: 7000, score: 100, caption: "Bulls-Eye!" },
+  { ring: "black", defence: 1000, score: 10, caption: "Hit Black!", markers: [9, 10] },
+  { ring: "blue", defence: 2000, score: 20, caption: "Hit Blue!", markers: [7, 8] },
+  { ring: "red", defence: 3000, score: 30, caption: "Hit Red!", markers: [2, 3, 5, 6] },
+  { ring: "yellow", defence: 4000, score: 50, caption: "Hit Yellow!", markers: [1, 4] },
+  { ring: "bullseye", defence: 7000, score: 100, caption: "Bulls-Eye!", markers: [0] },
 ];
-const MISS = { ring: "miss", score: 0, caption: "You missed!" };
+const MISS = { ring: "miss", score: 0, caption: "Missed!", markers: [11] };
 
 const sessions = new Map();
 let api;
@@ -92,6 +104,12 @@ function markPlayed(player) {
   player.setAttribute(PLAYED_ATTRIBUTE, true);
 }
 
+function sendVarps(player, session) {
+  const sender = player.getPacketSender();
+  sender.sendConfig(VARP.COUNT, session ? session.shots + 1 : 0);
+  sender.sendConfig(VARP.SCORE, session ? session.score : 0);
+}
+
 /** A bow that fires bronze arrows, per the Wiki's "must be able to fire bronze arrows". */
 function bowEquipped(player) {
   const weapon = player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT];
@@ -124,9 +142,21 @@ function startRound(player) {
   if (!canStart(player)) return false;
   player.getInventory().deleteNumber(core.ItemIdentifiers.COINS, ENTRY_FEE);
   player.getInventory().addItem(new core.Item(core.ItemIdentifiers.BRONZE_ARROW, ARROWS_PER_ROUND));
-  sessions.set(player, { shots: 0, score: 0, provided: ARROWS_PER_ROUND, finished: false, ticketsAwarded: false });
+  const session = { shots: 0, fired: 0, score: 0, provided: ARROWS_PER_ROUND, finished: false, pending: false, ticketsAwarded: false };
+  sessions.set(player, session);
   markPlayed(player);
+  sendVarps(player, session);
   return true;
+}
+
+function shotsLeft(player) {
+  const session = sessions.get(player);
+  return session ? SHOTS_PER_ROUND - session.fired : 0;
+}
+
+/** A preset (untradeable, unbankable) copy: never one of the judge's plain arrows. */
+function isRestrictedArrow(item) {
+  return item?.isPresetItem?.() === true || item?.isUntradeable?.() === true || item?.isUnbankable?.() === true;
 }
 
 /**
@@ -138,7 +168,7 @@ function takeArrows(inventory, amount) {
     inventory.deleteNumber(core.ItemIdentifiers.BRONZE_ARROW, amount);
     return;
   }
-  const restricted = (item) => item.isPresetItem?.() === true || item.isUntradeable?.() === true || item.isUnbankable?.() === true;
+  const restricted = isRestrictedArrow;
   const slots = inventory.getItems().map((item, slot) => (item?.getId() === core.ItemIdentifiers.BRONZE_ARROW ? slot : -1)).filter((slot) => slot >= 0);
   slots.sort((a, b) => Number(restricted(inventory.getItems()[a])) - Number(restricted(inventory.getItems()[b])));
   let left = amount;
@@ -150,18 +180,34 @@ function takeArrows(inventory, amount) {
   }
 }
 
-/** One shot: consumes an arrow, adds the ring's score and XP share. Null when it can't shoot. */
-function takeShot(player, random = randomOverride ?? Math.random) {
+/** The shot leaves the bow: one worn bronze arrow is used and the result is pending (Targets). */
+function useArrow(player) {
   const session = sessions.get(player);
-  if (!session || session.finished) return null;
-  if (player.getInventory().getAmount(core.ItemIdentifiers.BRONZE_ARROW) <= 0) return null;
-  takeArrows(player.getInventory(), 1);
+  if (!session || session.finished || session.pending) return false;
+  const equipment = player.getEquipment();
+  const ammo = equipment.getItems()[core.Equipment.AMMUNITION_SLOT];
+  if (!ammo || ammo.getId() !== core.ItemIdentifiers.BRONZE_ARROW || ammo.getAmount() <= 0 || isRestrictedArrow(ammo)) return false;
+  if (ammo.getAmount() > 1) ammo.setAmount(ammo.getAmount() - 1);
+  else equipment.getItems()[core.Equipment.AMMUNITION_SLOT] = new core.Item(-1, 0);
+  equipment.refreshItems();
+  session.pending = true;
+  session.fired++;
+  if (session.provided > 0) session.provided--;
+  return true;
+}
+
+/** The shot lands: its ring, the score, the varps and the ring's XP share. Null without a shot in flight. */
+function scoreShotFor(player, random = randomOverride ?? Math.random) {
+  const session = sessions.get(player);
+  if (!session || !session.pending) return null;
+  session.pending = false;
   const shot = scoreShot(attackRoll(player), random);
   session.shots++;
   session.score += shot.score;
-  if (session.provided > 0) session.provided--;
-  if (shot.score > 0) player.getSkillManager().addExperiences(core.Skill.RANGED, xpFor(shot.score));
   if (session.shots >= SHOTS_PER_ROUND) session.finished = true;
+  sendVarps(player, session);
+  player.getPacketSender().sendConfig(VARP.HIT, shot.markers[Math.floor(random() * shot.markers.length)] ?? shot.markers[0]);
+  if (shot.score > 0) player.getSkillManager().addExperiences(core.Skill.RANGED, xpFor(shot.score));
   return shot;
 }
 
@@ -176,6 +222,8 @@ function claimTickets(player) {
   }
   // "archery-competition:score" { player, score, tickets }: the round's score, for a league's "Get 250/750/1000 Target points".
   api.emitCustomEvent("archery-competition:score", { player, score: session.score, tickets });
+  // 1003245 tick 321: the payout clears targetscore and targetcount.
+  sendVarps(player, null);
   return tickets;
 }
 
@@ -184,9 +232,21 @@ function endRound(player) {
   const session = sessions.get(player);
   if (!session) return;
   sessions.delete(player);
+  let left = session.provided;
+  const equipment = player.getEquipment();
+  const ammo = equipment.getItems()[core.Equipment.AMMUNITION_SLOT];
+  // Worn arrows count only when plain: a preset stack in the ammo slot is the player's, never the judge's.
+  if (left > 0 && ammo?.getId?.() === core.ItemIdentifiers.BRONZE_ARROW && ammo.getAmount() > 0 && !isRestrictedArrow(ammo)) {
+    const taken = Math.min(left, ammo.getAmount());
+    if (taken < ammo.getAmount()) ammo.setAmount(ammo.getAmount() - taken);
+    else equipment.getItems()[core.Equipment.AMMUNITION_SLOT] = new core.Item(-1, 0);
+    equipment.refreshItems();
+    left -= taken;
+  }
   const inventory = player.getInventory();
-  const remove = Math.min(session.provided, inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW));
+  const remove = Math.min(left, inventory.getAmount(core.ItemIdentifiers.BRONZE_ARROW));
   if (remove > 0) takeArrows(inventory, remove);
+  if (player.isRegistered?.() !== false) sendVarps(player, null);
 }
 
 function leave({ player }) {
@@ -219,13 +279,19 @@ Object.assign(module.exports, {
   bowEquipped,
   attackRoll,
   hasArrowRoom,
+  isRestrictedArrow,
   canStart,
   startRound,
-  takeShot,
+  shotsLeft,
+  useArrow,
+  scoreShotFor,
   claimTickets,
   endRound,
   _test: {
     sessions,
+    VARP,
+    RINGS,
+    MISS,
     accuracy,
     scoreShot,
     xpFor,

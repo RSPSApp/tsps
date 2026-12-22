@@ -27,6 +27,7 @@ import { ArchivedTypeLoader, decodeArchivedType } from "./codec/rs/config/Archiv
 import { ArchiveTypeLoader } from "./codec/rs/config/TypeLoader";
 import { SeqType } from "./codec/rs/config/seqtype/SeqType";
 import { ArchivedDefinitionRegistry, ArchivedDefinitionBundle, ArchivedDefinitionKind, ArchivedDefinitionContext } from "./codec/rs/config/ArchivedDefinitionRegistry";
+import { archivedDefinitionBytes } from "./codec/rs/config/ArchivedDefinitionBytes";
 import { MAX_GAME_MESSAGE_BYTES } from "../../net/BinaryChannel";
 import { encodeContentData } from "../../net/protocol/ClientProtocol";
 import { customAnimation, customAnimationRows, registerSampledAnimations, sampledAnimationPackets, type SampledAnimationRow } from "./CustomAnimations";
@@ -155,6 +156,11 @@ export class CacheDefinitions {
     private static enumArchive?: ReturnType<ReturnType<typeof CacheIndexDat2.fromStore>["getArchive"]>;
     /** The sprite index's reference table, read once: decoding it per name lookup took ~3 ms each. */
     private static spriteIndex?: CacheIndexDat2;
+    private static frames?: {
+        store: ReturnType<typeof CachePipeline.getStore>;
+        indexes: Map<number, CacheIndexDat2>;
+        frameMaps: Map<number, number | undefined>;
+    };
 
     private static getState() {
         return this.state ?? this.loadState();
@@ -262,6 +268,27 @@ export class CacheDefinitions {
 
     static getDefinitionArchiveBundles(): readonly ArchivedDefinitionBundle[] {
         return this.getState().archives.getBundles();
+    }
+
+    /**
+     * Every installed archived definition as a client cache file: its kind, id and bytes (base64), the
+     * registry's rebound ids written in. The RuneLite gateway serves them over JS5.
+     */
+    static getDefinitionArchiveFiles(): { kind: ArchivedDefinitionKind; id: number; dataBase64: string }[] {
+        const registry = this.getState().archives;
+        const files: { kind: ArchivedDefinitionKind; id: number; dataBase64: string }[] = [];
+        for (const kind of ["npc", "loc", "obj", "seq"] as const) {
+            for (const id of registry.ids(kind).sort((a, b) => a - b)) {
+                // One definition that can't be served must not take the others (or the gateway's league content) with it.
+                try {
+                    const bytes = archivedDefinitionBytes(kind, id, registry.getSource(kind, id)!);
+                    files.push({ kind, id, dataBase64: Buffer.from(bytes).toString("base64") });
+                } catch (error) {
+                    console.warn(`[cache] archived ${kind} ${id} is left out of the served files: ${(error as Error).message}`);
+                }
+            }
+        }
+        return files;
     }
 
     /** Validate a candidate and report semantic source changes without publishing it. */
@@ -484,6 +511,21 @@ export class CacheDefinitions {
         return id < 0 ? null : id;
     }
 
+    /** An interface's gameval name by group id (`bank`), or null. */
+    static getInterfaceName(group: number): string | null {
+        return this.getGamevals().allInterfaces().get(group)?.name ?? null;
+    }
+
+    /** Every named component of an interface group: component id to its gameval name. Empty when the cache has none. */
+    static getInterfaceComponents(group: number): Map<number, string> {
+        return this.getGamevals().allInterfaces().get(group)?.components ?? new Map();
+    }
+
+    /** `interface:component` for a packed widget uid, or null. */
+    static getComponentName(uid: number): string | null {
+        return this.getGamevals().componentName(uid);
+    }
+
     /** An interface component's packed id by its gameval name (`bankside:runepouch_top`), or null. */
     static getComponentId(name: string): number | null {
         return this.getGamevals().componentId(name);
@@ -527,6 +569,47 @@ export class CacheDefinitions {
         const params = file ? this.decodeStructParams(new Int8Array(file.data)) : new Map<number, number | string>();
         this.structParams.set(id, params);
         return params;
+    }
+
+    private static mapElementCache?: ReadonlyArray<{ id: number; name: string }>;
+
+    /**
+     * The world map's element definitions (config archive 35): the icon kinds the map shows, by id with their
+     * names ("Bank", "Altar", "Fishing spot"...). Only the name is read: it is all a script needs of an icon.
+     */
+    static getMapElements(): ReadonlyArray<{ id: number; name: string }> {
+        if (this.mapElementCache) return this.mapElementCache;
+        const archive = CacheIndexDat2.fromStore(IndexType.DAT2.configs, CachePipeline.getStore())
+            .getArchive(ConfigType.OSRS.mapFunctions);
+        const out: { id: number; name: string }[] = [];
+        for (let index = 0; index < archive.fileIds.length; index++) {
+            const id = archive.fileIds[index];
+            const file = archive.getFile(id);
+            if (!file) continue;
+            let name = "";
+            try {
+                const buffer = new ByteBuffer(new Int8Array(file.data));
+                for (let opcode = buffer.readUnsignedByte(); opcode !== 0; opcode = buffer.readUnsignedByte()) {
+                    if (opcode === 1 || opcode === 2) buffer.readBigSmart();
+                    else if (opcode === 3) { name = buffer.readString(); break; }
+                    else break; // the name always follows the sprites
+                }
+            } catch { /* an element without a readable name stays unnamed */ }
+            out.push({ id, name });
+        }
+        this.mapElementCache = out;
+        return out;
+    }
+
+    /** Every object definition that draws a world map icon: `{ id, element, name }` (the object id, the map element it shows, the object's name). */
+    static getMapIconObjects(): ReadonlyArray<{ id: number; element: number; name: string }> {
+        const loader = this.getState().objects;
+        const out: { id: number; element: number; name: string }[] = [];
+        for (let id = 0; id < loader.getCount(); id++) {
+            const definition = loader.load(id);
+            if (definition.mapFunctionId >= 0) out.push({ id, element: definition.mapFunctionId, name: CacheDefinitions.getObject(id)?.name ?? "" });
+        }
+        return out;
     }
 
     /** A struct file's params; also read from an older cache by scripts/league-era-cache.ts. */
@@ -662,7 +745,10 @@ export class CacheDefinitions {
             case "varbit":
                 return state.varbits.archive.getFile(id) !== undefined;
             case "seq":
-                return this.customSequences.has(id) || this.isCacheSeq(id);
+                // A registered sampled animation is a real sequence too (getSeq answers it), but it only
+                // plays on its own model: callers that link a sequence to another model check
+                // hasSampledAnimation as well.
+                return this.customSequences.has(id) || this.hasSampledAnimation(id) || this.isCacheSeq(id);
             case "spotanim":
                 return this.customSpotanims.has(id) || this.isCacheSpotanim(id);
             case "dbro":
@@ -740,6 +826,56 @@ export class CacheDefinitions {
         } catch {
             return undefined;
         }
+    }
+
+    /** Where an animation's first frame (or skeletal keyframes) is in the cache. */
+    private static firstFrame(id: number): { index: number; group: number; file: number } | undefined {
+        if (id < 0) return undefined;
+        const seq = this.getSeq(id);
+        const skeletal = seq.isSkeletalSeq();
+        const frame = skeletal ? seq.skeletalId : seq.frameIds?.[0];
+        if (frame === undefined) return undefined;
+        const index = skeletal ? IndexType.OSRS.animKeyFrames : IndexType.DAT2.animations;
+        return { index, group: frame >>> 16, file: frame & 0xffff };
+    }
+
+    /**
+     * The frame map (skeleton) an animation moves, or undefined when the cache has none to read. An
+     * animation only plays right on a model whose other animations use the same one. Decompresses the
+     * animation's frames on the first read, so ask for few at startup.
+     */
+    static getSeqFrameMapId(id: number): number | undefined {
+        // Opening an index reads its whole reference table, so each is kept.
+        const store = CachePipeline.getStore();
+        if (this.frames?.store !== store) this.frames = { store, indexes: new Map(), frameMaps: new Map() };
+        const { indexes, frameMaps } = this.frames;
+        if (frameMaps.has(id)) return frameMaps.get(id);
+        let frameMap: number | undefined;
+        try {
+            const at = this.firstFrame(id);
+            if (at) {
+                if (!indexes.has(at.index)) indexes.set(at.index, CacheIndexDat2.fromStore(at.index, store));
+                const data = indexes.get(at.index)!.getFile(at.group, at.file)?.data;
+                // A keyframe file starts with its version byte; a frame starts with the frame map.
+                const start = at.index === IndexType.OSRS.animKeyFrames ? 1 : 0;
+                if (data) frameMap = ((data[start] & 0xff) << 8) | (data[start + 1] & 0xff);
+            }
+        } catch {
+            frameMap = undefined;
+        }
+        frameMaps.set(id, frameMap);
+        return frameMap;
+    }
+
+    /** Whether two animations move different skeletons; false when either one's cannot be read. */
+    static haveDifferentFrameMaps(first: number, second: number): boolean {
+        const a = this.firstFrame(first);
+        const b = this.firstFrame(second);
+        if (!a || !b) return false;
+        // Frames kept in one group are one creature's: no need to open them.
+        if (a.index === b.index && a.group === b.group) return false;
+        const [mapA, mapB] = [this.getSeqFrameMapId(first), this.getSeqFrameMapId(second)];
+        return mapA !== undefined && mapB !== undefined && mapA !== mapB;
     }
 
     static resolveNpc(id: number, vars: Pick<VarManager, "getVarp" | "getVarbit">): NpcType | undefined {
@@ -1084,6 +1220,16 @@ export class CacheDefinitions {
         this.spellNamesByWidget = spellNamesByWidget;
         this.spellsByName = spellsByName;
         this.spellWidgetGroups = spellWidgetGroups;
+    }
+
+    /** A spell by its name ignoring case, spaces and punctuation ("TELEBLOCK" finds "Tele Block"). */
+    static getSpellByLooseName(name: string): { name: string; widgetId: number; itemId: number } | undefined {
+        this.ensureSpellMetadata();
+        const key = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+        for (const [spellName, spell] of this.spellsByName!) {
+            if (spellName.replace(/[^a-z0-9]/g, "") === key) return { name: spellName, ...spell };
+        }
+        return undefined;
     }
 
     static getSpellName(widgetId: number, itemId: number): string | undefined {

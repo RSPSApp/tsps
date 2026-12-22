@@ -15,7 +15,7 @@ const START_CONFIG = "league:start";
 /**
  * The varbits a league account carries (capture 227/00070 login): account, type, the tutorial's
  * stage (Tutorial's `league:tutorial-stage`, else the finished value the journal tab needs), the client's date (current_runeday, which live sends with the
- * journal and the Info panel reads) and, when the world says when its league began, that start.
+ * journal and the Info panel reads), Sailing blocked (content_restrict_sailing_serverside) and, when the world says when its league began, that start.
  */
 function sendVarbits(player, type) {
   const { varbits, varps, tutorialCompletedValue } = Common.data;
@@ -26,6 +26,9 @@ function sendVarbits(player, type) {
   Common.api.emitCustomEvent("league:tutorial-stage", tutorial);
   sender.sendVarbit(varbits.tutorialCompleted, tutorial.stage);
   sender.sendVarbit(varbits.runeday, Common.runeday());
+  // No league has Sailing: the client then leaves it out of the skills tab's total, which is the
+  // total the "Reach Total Level" tasks count (leagues.json `_sailingBlocked`).
+  sender.sendVarbit(varbits.sailingBlocked, 1);
   const start = Date.parse(String(Common.api.getPluginConfig(START_CONFIG, "")));
   if (Number.isFinite(start)) sender.sendConfig(varps.leagueStart, Math.floor(start / 60000));
 }

@@ -86,6 +86,12 @@ function fixture(t) {
   async function lesson() {
     await option(otto, 'Talk-to');
     for (let i = 0; i < 15 && !current()?.getOptions; i++) await resume();
+    // A new player hears Otto's first-time introduction first (rsprox 243/920851).
+    const intro = current()?.getOptions()?.indexOf(Training._test.INTRO.youThinkSo) ?? -1;
+    if (intro >= 0) {
+      await send({type: 'dialogue_continue', widgetId: (219 << 16) | 1, childIndex: intro + 1});
+      for (let i = 0; i < 15 && !current()?.getOptions; i++) await resume();
+    }
     const choices = current()?.getOptions();
     assert.ok(choices?.includes(Training._test.TOPIC.rod));
     await send({type: 'dialogue_continue', widgetId: (219 << 16) | 1,
@@ -317,8 +323,10 @@ test('disk SQLite save, worker flush and fresh-store load retain native rod prog
     const p = f.player;
     p.getPacketSender().sendInterfaceRemoval();
     PM.emitPlayerDisconnect({player: p});
-    core.World.getPlayers().removes(p); // Real onRemove/onLogout cancels the old session.
+    // The logout save, made before the player leaves the world as Player.onLogout makes it: a player who has
+    // left is not saved again. The fixture skips the real logout save (bot-skip-persistence), so make it here.
     persistence.save(p, 'rod-lesson-disk-regression');
+    core.World.getPlayers().removes(p); // Real onRemove/onLogout cancels the old session.
     await persistence.flush();
     assert.equal(persistence.unwritten.size, 0, 'worker has committed every queued row');
     assert.equal(persistence.inFlight.size, 0);

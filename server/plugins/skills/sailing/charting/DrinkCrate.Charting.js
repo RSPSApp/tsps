@@ -1,6 +1,8 @@
 // Drink crates (rsprox, 24 recordings): a sealed crate (59283) at each drink task's spot, pried
 // open from the deck with a crowbar for that spot's drink; drinking it charts the task (75 XP).
-//   Pry-open: the helm let go of; with no crowbar: "You require a crowbar to do that."; else
+//   Pry-open: the helm let go of; before Prying Times is complete: "Steve Beanie on the Pandemonium
+//   might be able to help you with prying open crates." (rsprox 3455 tick 1821, quest started, no
+//   crowbar); with no crowbar: "You require a crowbar to do that."; else
 //   sound 67 and the drink with "You pry open the crate and take a bottle of {drink} to sample.",
 //   or the drink in an item box with "The crate contains a bottle of {drink}, but you don't take it
 //   as you've already sampled it before." (charted, and not one of the few drinks that can be
@@ -15,6 +17,16 @@ const common = require("./Common.Charting");
 const poteen = require("./Poteen.Charting");
 const effects = require("./DrinkEffects.Charting");
 const fishier = require("./FishierStout.Charting");
+const warning = require("./DrinkWarning.Charting");
+// Recording 948: these always ask Yes/No, even with the general warning disabled.
+const DANGEROUS_DRINKS = new Set([
+  "blue_lagoon", "corpse_reviver", "creators_cocktail", "destructors_cocktail",
+  "crocodile_tears", "crystal_vodka", "fish_stoutier", "fishier_stout", "monkfish_stout",
+  "myths_mixer", "possible_albumen", "roberts_port", "snake_gravy", "soul_bottle",
+  "soul_juice", "underground_milk", "weiss_meltwater", "zogres_kiss", "zul_rye",
+].map(key => "drink_crate_" + key));
+const stats = require("./DrinkStats.Charting");
+const scenes = require("./DrinkScenes.Charting");
 
 const LOC_CRATE = 59283;
 const ITEM_CROWBAR = 31807;
@@ -32,6 +44,7 @@ const NO_WARNING_ATTRIBUTE = "charting:drink-no-warning";
 const WARNING_SETTING = 455;
 
 const NO_CROWBAR = "You require a crowbar to do that.";
+const NO_PRYING_TIMES = "Steve Beanie on the Pandemonium might be able to help you with prying open crates.";
 const WARNING = "This drink has been sealed in a crate for an unknown amount of time. It could do anything to you, good or bad. Are you sure you want to drink it?";
 const CHOICE = "Are you sure you want to drink this?";
 
@@ -94,12 +107,17 @@ function pryOpen(event) {
   const { player } = event;
   drinks();
   common.leaveHelm(player);
+  // Prying Times unlocks the crates (rsprox 3455: refused without a crowbar; ours: with one too).
+  if (!questComplete(player, "prying_times")) {
+    common.core().StatementDialogue.send(player, NO_PRYING_TIMES);
+    return;
+  }
   if (!player.getInventory().contains(ITEM_CROWBAR)) {
     common.core().StatementDialogue.send(player, NO_CROWBAR);
     return;
   }
-  // Prying Times unlocks the crates; ours: under it or 12 Sailing, the crate stays shut.
-  if (!questComplete(player, "prying_times") || player.getSkillManager().getCurrentLevel(common.core().Skill.SAILING) < LEVEL) {
+  // Ours: under 12 Sailing the crate stays shut.
+  if (player.getSkillManager().getCurrentLevel(common.core().Skill.SAILING) < LEVEL) {
     common.core().StatementDialogue.send(player, NO_CROWBAR);
     return;
   }
@@ -132,10 +150,11 @@ function drink(event) {
   // Until Prying Times is done its stout is the quest's to drink.
   if (spot.key === PRYING_TIMES_DRINK && !questComplete(player, "prying_times")) return;
   event.handled = true;
+  if (!aboardAllowed(player)) return;
   const target = { slot: event.slot, item: player.getInventory().getItems()[event.slot] };
   pendingChoices.set(player, target);
   const consume = () => swallow(player, spot, target);
-  if (spot.key === fishier.KEY) return fishier.warn(player, consume);
+  if (DANGEROUS_DRINKS.has(spot.key)) return warning.warn(player, consume);
   if (player.getAttribute(NO_WARNING_ATTRIBUTE) === true) {
     consume();
     return;
@@ -156,6 +175,18 @@ function choose(player, consume) {
     "No.", () => {});
 }
 
+/** Captured refusals precede the warning; rechecked when its answer resumes. */
+function aboardAllowed(player) {
+  const boat = common.core().BoatManager.getBoatAboard(player);
+  const text = !boat
+    ? "The label on the bottle indicates the drink would be best appreciated on deck. You should return to your boat before you drink it."
+    : boat.helmPlayerId === player.getIndex() ? "You shouldn't drink whilst navigating a boat." : null;
+  if (!text) return true;
+  const { DialogueChainBuilder, StatementDialogue } = common.core();
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+  return false;
+}
+
 function swallow(player, spot, target) {
   const { PlayerStatus } = common.core();
   if (player.isRegistered?.() === false || player.getHitpoints?.() <= 0
@@ -163,6 +194,7 @@ function swallow(player, spot, target) {
   if (target && (target.cancelled || pendingChoices.get(player) !== target
     || player.getInventory().getItems()[target.slot] !== target.item
     || target.item?.getId() !== spot.item || target.item.getAmount() < 1)) return;
+  if (!aboardAllowed(player)) return;
   if (!player.getInventory().contains(spot.item)) return;
   pendingChoices.delete(player);
   const { Animation, Graphic } = common.core();
@@ -171,7 +203,12 @@ function swallow(player, spot, target) {
   player.performAnimation(new Animation(SEQ_DRINK));
   player.performGraphic(new Graphic(SPOTANIM_DRINK, 0, SPOTANIM_HEIGHT));
   player.getPacketSender().sendSoundEffect(SOUND_DRINK, 1, 0);
-  common.complete(player, spot, { lines: [`You drink the bottle of ${drinkName(spot)}.`, ...(spot.drink?.lines ?? [])] });
+  // Status owners print these only when the condition was actually applied/cured.
+  const statusLines = new Set(["You have been poisoned!", "You have been poisoned by venom!", "You have become diseased!", "You're cured from disease."]);
+  const lines = (spot.drink?.lines ?? []).filter(line => !statusLines.has(line));
+  common.complete(player, spot, { lines: [`You drink the bottle of ${drinkName(spot)}.`, ...lines] });
+  stats.apply(player, spot);
+  scenes.apply(player, spot);
   if (spot.key === "drink_crate_puzzlers_poteen") poteen.start(player);
   effects.start(player, spot);
   if (spot.key === fishier.KEY) fishier.start(player);
@@ -181,8 +218,9 @@ function swallow(player, spot, target) {
 function placeCrates() {
   const { GameObject, Location, ObjectManager } = common.core();
   for (const spot of common.spotsOfType("drink_crate")) {
-    // Prying Times keeps its own crate (58405) on the grog's tile.
-    if (!spot.location || spot.key === PRYING_TIMES_DRINK) continue;
+    // The Prying Times grog crate is this same loc (rsprox 3455); the quest answers it first
+    // from the key test until it is complete (PryingTimes.Quest.js grogCrateFirst).
+    if (!spot.location) continue;
     ObjectManager.register(new GameObject(LOC_CRATE, new Location(spot.location[0], spot.location[1], 0), 10, 0, null), true);
   }
 }
@@ -204,6 +242,8 @@ function onLogin({ player }) {
 
 function attach(api) {
   common.init(api);
+  stats.attach(api);
+  scenes.attach(api);
   poteen.attach(api);
   effects.attach(api);
   fishier.attach(api);
@@ -224,5 +264,8 @@ module.exports.pryOpen = pryOpen;
 module.exports.drink = drink;
 module.exports.swallow = swallow;
 module.exports.drinks = drinks;
+module.exports.placeCrates = placeCrates;
 module.exports.warningSettingClicked = warningSettingClicked;
 module.exports.NO_WARNING_ATTRIBUTE = NO_WARNING_ATTRIBUTE;
+
+module.exports.DANGEROUS_DRINKS = DANGEROUS_DRINKS;

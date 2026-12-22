@@ -9,18 +9,32 @@
  * over the Catherby current through charting:duck-released, charting:complete and
  * charting:duck-collected.
  *
- * Stages (varbit 18282 "current_affairs", varp 4956 bits 0-6): the values follow
- * RuneLite Quest Helper's pinned stage map (0, 5, 10, 15, 20, 25, 30, 35, 40),
- * corroborated by the cache varbits: 5 started, 10 form cr-4p given/filled, 15
- * form handed in and Arhein told about the mayor, 20 mayor caught, 25 mayor
- * chained and audit started, 30 form 7r4-5h (audit passed), 35 signed form
- * handed in (by-law changed), 40 duck given, 45 complete. Collecting the duck
- * sets varbit 18602 (sailing_charting_current_duck_catherby_bay_complete) and
- * leaves the stage at 40, so Arhein selects "after charting the current" from
- * that flag, as Quest Helper's catherbyCharted requirement does. The eight form
- * answers ride in varbits 18290-18297 (varp 4957) and the dialogue flags in 18285-18289 (varp
- * 4956), as Quest Helper and the cache name them; the persisted
- * "current-affairs:*" attributes remain the save-relog source of truth.
+ * Stages (varbit 18282 "current_affairs", varp 4956 bits 0-6), as rsprox 3467
+ * (a full run) sets them: 5 on starting with Arhein, 10 as Catherine hands over
+ * form cr-4p, 15 at her "Then I wish you a very good day." after taking it, 20 at
+ * Arhein's "A wise choice. Go and see Harry...", 25 at the player's "I'll head
+ * over there right away." after the mayoral chain, 30 on the audit's last correct
+ * answer, 35 as Catherine stamps the signed form, 40 as Arhein hands over the
+ * duck, 45 on completion. Collecting the duck sets varbit 18602
+ * (sailing_charting_current_duck_catherby_bay_complete) and leaves the stage at
+ * 40, so Arhein selects "after charting the current" from that flag, as Quest
+ * Helper's catherbyCharted requirement does.
+ *
+ * Flags in varp 4956 (cache varbits; when 3467 sets each): 18283 arhein_met on
+ * Arhein's "The name's Arhein..." the first time he is spoken to; 18284 at the
+ * player's "Wait... What?" before the form; 18285 as Catherine takes the filled
+ * form; 18286 at Harry's "I can sell you the whole kit for 50 coins."; 18287 on
+ * buying the kit; 18288 at Catherine's "Very good. In that case, let us begin.";
+ * 18289 as she hands over form 7r4-5h. The eight answers (18290-18297, varp 4957)
+ * are set one by one as the form is filled, the eight audit-correct bits
+ * (18298-18305) one by one as the audit is answered. The persisted
+ * "current-affairs:*" attributes remain the save-relog source of truth; a stage
+ * move that waits for the end of a conversation is caught up from them if the
+ * player walks away first.
+ *
+ * Every hand-out box is an item box as 3467 shows it (MESSAGE_BOXES): the form,
+ * the kit (net and fishbowl), the mayor, form 7r4-5h, the signed form and mayor,
+ * the duck; "You share details..." is a plain statement box.
  *
  * Rewards (OSRS Wiki): 1 Quest point, 1,400 Sailing XP, 1,000 Fishing XP,
  * 25 sawmill coupon (oak plank); the player keeps the current duck and the Mayor
@@ -28,21 +42,31 @@
  *
  * Gaps/approximations:
  * - Form cr-4p is filled through the transcript's chatbox questions and the
- *   answers are replayed from the persisted attribute; the quiz with Catherine
+ *   answers are replayed from the persisted attribute. Catherine's audit
  *   resolves *after* the questions, which the transcript flatten cannot do
- *   (conditions are resolved before the menus are shown), so the audit is run
- *   with the page's own question texts and success/failure branches replayed
- *   through the NpcDialogues export QuestRuntime.startTranscript itself uses.
- *   On a wrong answer only the missed questions are re-asked, as the Wiki notes.
+ *   (conditions are resolved before the menus are shown), so the audit is one
+ *   conversation built from the page's own steps: her intro, each question line
+ *   and menu (an action step records the answer), then her passed or failed
+ *   branch. On a wrong answer only the missed questions are re-asked, as the
+ *   Wiki notes.
  * - Charting the Catherby current (sea charting's current_duck_catherby_bay task)
  *   is the "charting" step.
- * - Arhein has no post-quest variant on the page. A completed player with the
- *   duck keeps the post-quest page; without it, Quest Helper lets Arhein
- *   replace the reward, so the recorded without-duck branch is reused.
+ * - Arhein has no post-quest variant on the quest page. A completed player with
+ *   the duck gets Arhein's own page (its "lost the mayor" option included) without
+ *   its "What's with the duck?", which only leads into the quest; without the duck,
+ *   Quest Helper lets Arhein replace the reward, so the recorded without-duck
+ *   branch is reused.
  *   Catherine's and Harry's post-quest pages are used as-is.
  * - The mayor's Consult/Feed item options use the Mayor of Catherby item page.
  * - The charcoal is required to use Form cr-4p's "Fill-in" but is not consumed;
- *   the "You need some charcoal..." refusal is the one line not from the wiki.
+ *   its refusal ("You'll need some charcoal to fill in the form with.", an item
+ *   box with the form) is from rsprox 3467.
+ * - Not in 3467, so from the Wiki only: the cabinet's charcoal (shown as an item
+ *   box with the charcoal, like the other hand-outs), the lost-kit, lost-form,
+ *   lost-duck and lost-mayor branches, and a wrong audit answer.
+ * - "Councillor Catherine looks over the form." (the Wiki's, before either
+ *   branch) is not shown for a filled form in 3467, nor the repeated "Yes, I have
+ *   it here."; both are kept for an unfilled form.
  */
 module.exports = function registerCurrentAffairsQuest(api) {
   const { Item, Skill, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -80,7 +104,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
 
   const VARP_CURRENT_AFFAIRS = 4956; // "current_affairs_main"
   const VARBIT_CURRENT_AFFAIRS_STAGE = 18282; // "current_affairs", varp 4956 bits 0-6
-  const VARBIT_FORM_GIVEN = 18285;
+  const VARBIT_ARHEIN_MET = 18283;
+  const VARBIT_FORM_GIVEN = 18285; // set as Catherine takes the filled form (3467)
   const VARBIT_FORM_DIALOGUE = 18284;
   const VARBIT_HARRY_CHAT = 18286;
   const VARBIT_KIT_PURCHASED = 18287;
@@ -101,7 +126,20 @@ module.exports = function registerCurrentAffairsQuest(api) {
 
   const PAGE = "Current Affairs";
   const START_HOOK = "quest:current-affairs:start";
-  const AUDIT_RETRY_ACTION = "current-affairs:audit-retry";
+  const AUDIT_ANSWER_ACTION = "current-affairs:audit-answer";
+  const AUDIT_FINISH_ACTION = "current-affairs:audit-finish";
+  const FORM_LOOKED_OVER_ID = "Gsxlse";
+  const AUDIT_RETRY_STEP_ID = "ZlQdx9";
+
+  // Lines whose display moves state (rsprox 3467), set just before they show.
+  const ARHEIN_INTRO_LINE = "The name's Arhein.";
+  const FORM_DIALOGUE_LINE = "Wait... What?";
+  const FORM_HANDED_IN_LINE = "Then I wish you a very good day.";
+  const HARRY_PRICE_LINE = "I can sell you the whole kit for 50 coins.";
+  const HARRY_TOLD_LINE = "A wise choice. Go and see Harry at the fishing shop.";
+  const MAYOR_CHAINED_LINE = "I'll head over there right away.";
+  const AUDIT_BEGIN_LINE = "Very good. In that case, let us begin.";
+  const FORM_HERE_LINE = "Yes, I have it here.";
 
   // Variants started directly (npc-dialogue:start / startTranscript).
   const CABINET_SEARCH_VARIANT = "red-tape-searching-the-cabinet";
@@ -111,6 +149,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const FISHBOWL_DESTROYED_VARIANT =
     "long-live-the-mayor-talking-to-harry-after-buying-the-mayoral-election-kit-dropping-the-mayoral-fishbowl";
   const DUCK_DEPLOY_VARIANT = "going-with-the-flow-deploying-the-current-duck";
+  const SIGN_FORM_VARIANT = "long-live-the-mayor-having-the-mayor-sign-form-7r4-5h";
   const DUCK_COLLECT_VARIANT = "going-with-the-flow-retrieving-the-current-duck";
   const AUDIT_VARIANT = "long-live-the-mayor-talking-to-councillor-catherine-with-the-mayor";
   const AUDIT_CHAINED_CONDITION_ID = "sDvqog";
@@ -147,7 +186,19 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const DUCK_GIVEN_ACTION_ID = "P6m_pN";
   const DUCK_REPLACED_ACTION_ID = "VTzqPC";
   const NEW_MAYOR_ACTION_ID = "gfnjCi";
+  // Arhein's own page after the quest: "I'm sorry, but I've lost the mayor." and its new mayor.
+  const ARHEIN_AFTER_QUEST_VARIANT = "subsequent-dialogue";
+  const ARHEIN_DUCK_OPTION = "What's with the duck?";
+  const ARHEIN_LOST_MAYOR_CONDITION_ID = "xUxvjw";
+  const ARHEIN_NEW_MAYOR_ACTION_ID = "QgVqry";
+  const ARHEIN_MAYOR_COUNT = "[# of replaced mayors + 27]";
   const COMPLETE_ACTION_ID = "Qgq1vn";
+
+  // The catch (3467): a tick after reaching the tank, the player's 827 with sound 2603 and 1 Fishing XP.
+  const CATCH_ANIMATION = 827;
+  const CATCH_SOUND = 2603;
+  const CATCH_FISHING_XP = 1;
+  const CONSULT_ANIMATION = 13081; // the player's, as they ask the mayor (3467)
 
   const KIT_PRICE = 50;
   const SAILING_LEVEL = 22;
@@ -166,14 +217,54 @@ module.exports = function registerCurrentAffairsQuest(api) {
   const MAYORS_ASKED_ATTRIBUTE = "current-affairs:mayors-asked";
   const CURRENTS_CHARTED_ATTRIBUTE = "current-affairs:currents-charted";
   const STAGE_VERSION_ATTRIBUTE = "current-affairs:stage-v2";
+  const ARHEIN_MET_ATTRIBUTE = "current-affairs:arhein-met";
+  const FORM_HANDED_IN_ATTRIBUTE = "current-affairs:form-handed-in";
+  const HARRY_CHAT_ATTRIBUTE = "current-affairs:harry-chat";
+  const AUDIT_STARTED_ATTRIBUTE = "current-affairs:audit-started";
+
+  /** Message step id -> the item box 3467 shows it in (one or two items), or "statement". */
+  const MESSAGE_BOXES = new Map([
+    ["Xu9bQv", [FORM_CR_4P_ITEM_ID]], // Catherine hands you a form.
+    ["eu_rEs", [FORM_CR_4P_ITEM_ID]], // You start looking through the questions...
+    ["0c6vLl", [FORM_CR_4P_ITEM_ID]], // Mercifully, it looks like the form is finished.
+    [FORM_LOOKED_OVER_ID, [FORM_CR_4P_ITEM_ID]], // Catherine looks over the form. (Wiki only)
+    ["-1ABR0", [FORM_CR_4P_ITEM_ID]], // Catherine takes the completed form.
+    ["Nc76YA", [CHARCOAL_ITEM_ID]], // You search the cabinet and find some charcoal. (Wiki only)
+    ["z2S7Yd", [TINY_NET_ITEM_ID, MAYORAL_FISHBOWL_ITEM_ID]], // You buy a mayoral election kit...
+    ["YXGrto", [TINY_NET_ITEM_ID, MAYORAL_FISHBOWL_ITEM_ID]], // Harry gives you a tiny net... (Wiki only)
+    ["Ib-MuX", [MAYORAL_FISHBOWL_ITEM_ID]], // You drop the fishbowl... (Wiki only)
+    ["4Mni36", [MAYOR_ITEM_ID]], // You wave the net around...
+    ["I1rrjj", [MAYOR_ITEM_ID]], // ...The Mayor of Catherby sadly dies (Wiki only)
+    ["6KkslW", [MAYOR_ITEM_ID]], // the same, on the Mayor of Catherby page
+    ["-eMfrk", [MAYOR_ITEM_ID]], // You show Arhein the mayor.
+    [MAYOR_CHAINED_ACTION_ID, [MAYOR_ITEM_ID]], // Arhein places a small chain in the bowl.
+    ["jRHmfO", [MAYOR_ITEM_ID]], // You show Councillor Catherine the mayor.
+    [FORM2_GIVEN_ACTION_ID, [FORM_7R4_5H_ITEM_ID]], // Catherine hands you a form.
+    [FORM2_RECLAIMED_ACTION_ID, [FORM_7R4_5H_ITEM_ID]], // ...after losing it (Wiki only)
+    ["6m_HE-", [FORM_7R4_5H_SIGNED_ITEM_ID, MAYOR_ITEM_ID]], // The mayor eagerly signs the form...
+    // 3467 shows form cr-4p's model here, not the signed form's.
+    [SIGNED_TAKEN_ACTION_ID, [FORM_CR_4P_ITEM_ID]], // Catherine takes the completed form and stamps it.
+    [DUCK_GIVEN_ACTION_ID, [CURRENT_DUCK_ITEM_ID]], // Arhein hands you the duck.
+    [DUCK_REPLACED_ACTION_ID, [CURRENT_DUCK_ITEM_ID]], // the same, after losing him (Wiki only)
+    ["EvqEcg", [CURRENT_DUCK_ITEM_ID]], // The duck recognises your boat...
+    ["ME41zW", "statement"], // You share details on the currents around Catherby with Arhein.
+    [NEW_MAYOR_ACTION_ID, [MAYOR_ITEM_ID]], // Arhein gives you a new mayor. (Wiki only)
+    [ARHEIN_NEW_MAYOR_ACTION_ID, [MAYOR_ITEM_ID]], // the same, on Arhein's own page (Wiki only)
+    ["EPiJLX", [MAYOR_ITEM_ID]], // ...the fish seems to be indicating its agreement.
+    ["b-yDcN", [MAYOR_ITEM_ID]], // ...the fish seems to be indicating that it disagrees.
+    ["fLB6-b", [MAYOR_ITEM_ID]], // The mayor accepts your generous donation... (Wiki only)
+  ]);
 
   let quest;
   let transcriptPage = null;
   const fillStates = new WeakMap(); // player -> { index, answers }
-  const audits = new WeakMap(); // player -> { answers, asked, remaining }
+  const audits = new WeakMap(); // player -> { answers, asked }
+  const skipRepeatedYes = new WeakSet(); // a filled form: drop the page's second "Yes, I have it here."
   const catherineByPlayer = new WeakMap(); // player -> owner-only NPC
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
+  const banked = (player, itemId) =>
+    (player.getBanks?.() ?? []).some((bank) => Number(bank?.getAmount?.(itemId)) > 0);
   const freeSlots = (player) => player.getInventory().getFreeSlots();
 
   function page() {
@@ -231,7 +322,8 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const osf = getRegisteredQuests().find((entry) => entry.key === "one_small_favour");
     if (!osf || !osf.isStarted(player) || osf.isComplete(player)) return false;
     const stage = osf.getStage(player);
-    return stage === 12 || stage === 13 || stage === 28 || stage === 29;
+    // One Small Favour's T.R.A.S.H. ask (88, 90) and the weather report (190, 195), varp 416.
+    return stage === 88 || stage === 90 || stage === 190 || stage === 195;
   }
 
   // ==========================================================================
@@ -243,9 +335,10 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const stage = quest.getStage(player);
     if (quest.isComplete(player)) {
       // Quest Helper: a lost reward duck can be replaced by Arhein. Reuse the
-      // recorded without-duck branch; with the duck held keep the post-quest page.
+      // recorded without-duck branch; with the duck held, Talk-to plays Arhein's
+      // own page (arheinAfterQuest) and the NPC's default page stands otherwise.
       return held(player, CURRENT_DUCK_ITEM_ID)
-        ? "starting-off-talking-to-arhein-again"
+        ? null
         : "going-with-the-flow-talking-to-arhein-without-the-duck";
     }
     if (stage === 0) return "starting-off-talking-to-arhein";
@@ -314,7 +407,24 @@ module.exports = function registerCurrentAffairsQuest(api) {
     return "long-live-the-mayor-talking-to-councillor-catherine-after-handing-in-the-signed-form";
   }
 
+  /**
+   * 3467 moves the stage at the end of two conversations (15 after the form is
+   * taken, 25 after the chain); a player who walks away before that line keeps
+   * the earlier stage, so it is caught up from what already happened.
+   */
+  function catchUpStage(player) {
+    if (quest.isComplete(player)) return;
+    const stage = quest.getStage(player);
+    if (stage < STAGE_FORM_HANDED_IN && player.getAttribute(FORM_HANDED_IN_ATTRIBUTE) === true) {
+      quest.setStage(player, STAGE_FORM_HANDED_IN);
+    }
+    if (quest.getStage(player) < STAGE_MAYOR_CHAINED && isMayorChained(player)) {
+      quest.setStage(player, STAGE_MAYOR_CHAINED);
+    }
+  }
+
   function selectVariant({ npcId, player }) {
+    if (npcId === ARHEIN_NPC_ID || npcId === HARRY_NPC_ID || npcId === CATHERINE_NPC_ID) catchUpStage(player);
     if (npcId === ARHEIN_NPC_ID) return arheinVariant(player);
     if (npcId === HARRY_NPC_ID) return harryVariant(player);
     if (npcId === CATHERINE_NPC_ID) return catherineVariant(player);
@@ -363,6 +473,9 @@ module.exports = function registerCurrentAffairsQuest(api) {
         return true;
       case MAYOR_LOST_CONDITION_ID:
         return !held(player, MAYOR_ITEM_ID);
+      case ARHEIN_LOST_MAYOR_CONDITION_ID:
+        // A banked mayor isn't lost (inferred; Wiki: "If the player has lost the Mayor of Catherby").
+        return quest.isComplete(player) && !held(player, MAYOR_ITEM_ID) && !banked(player, MAYOR_ITEM_ID);
       default:
         return null;
     }
@@ -397,40 +510,55 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const firstChoice = Array.isArray(steps)
       ? steps.findIndex((step) => step.type === "choice" && step.options?.length)
       : -1;
-    if (firstChoice < 0) return (auditDataCache = null);
+    if (firstChoice < 1) return (auditDataCache = null);
     const questions = [];
     for (let index = firstChoice; index < steps.length; index++) {
       const step = steps[index];
       if (step.type !== "choice" || !step.options?.length) continue;
-      questions.push({
-        line: steps[index - 1]?.type === "line" ? steps[index - 1].text : undefined,
-        title: step.prompt ?? "Select an Option",
-        options: step.options.map((option) => String(option.text)),
-      });
+      const line = steps[index - 1]?.type === "line" ? steps[index - 1] : null;
+      questions.push({ line, prompt: step.prompt, options: step.options.map((option) => String(option.text)) });
     }
+    const branch = (id) => steps.find((step) => step.type === "condition" && step.id === id)?.steps ?? [];
     auditDataCache = {
       branches: record.branches,
-      // The line before the first menu is the first question; askQuestion plays it.
+      // Her greeting and the shown mayor, then the chained branch up to the first question's line.
       intro: [...variant.slice(0, variant.indexOf(chained)), ...steps.slice(0, firstChoice - 1)],
       questions,
-      passed:
-        steps.find((step) => step.type === "condition" && step.id === AUDIT_PASSED_CONDITION_ID)
-          ?.steps ?? [],
-      failed:
-        steps.find((step) => step.type === "condition" && step.id === AUDIT_FAILED_CONDITION_ID)
-          ?.steps ?? [],
+      passed: branch(AUDIT_PASSED_CONDITION_ID),
+      // The page's "asks the questions the player missed" marker is the re-asking itself.
+      failed: branch(AUDIT_FAILED_CONDITION_ID).filter((step) => step.id !== AUDIT_RETRY_STEP_ID),
     };
     return auditDataCache;
   }
 
-  /** Plays raw transcript steps (the audit intro/outcome) through the dialogue runtime. */
-  function playTranscriptSteps(player, steps) {
+  /** The asked questions as transcript steps: her line, the menu, an answer action per option; then the verdict. */
+  function auditQuestionSteps(indices) {
+    const steps = [];
+    for (const questionIndex of indices) {
+      const question = auditData().questions[questionIndex];
+      if (!question) continue;
+      if (question.line) steps.push(question.line);
+      steps.push({
+        type: "choice",
+        prompt: question.prompt,
+        options: question.options.map((text, optionIndex) => ({
+          text,
+          steps: [{ type: "action", action: AUDIT_ANSWER_ACTION, question: questionIndex, answer: optionIndex }],
+        })),
+      });
+    }
+    steps.push({ type: "action", action: AUDIT_FINISH_ACTION });
+    return steps;
+  }
+
+  /** Plays raw transcript steps as one conversation with Catherine through the dialogue runtime. */
+  function playCatherineSteps(player, npc, steps) {
     const { startDialogue: playDialogue } = require("../../npcs/NpcDialogues.plugin.js");
     const definition = api.core.NpcDefinition.forId(CATHERINE_NPC_ID);
-    const event = { player, npcId: CATHERINE_NPC_ID, npc: null, definition };
+    const event = { player, npcId: CATHERINE_NPC_ID, npc: npc ?? null, definition };
     const context = {
       player,
-      npc: null,
+      npc: npc ?? null,
       npcId: CATHERINE_NPC_ID,
       definition,
       pages: [{ page: PAGE, variants: [AUDIT_VARIANT] }],
@@ -438,92 +566,48 @@ module.exports = function registerCurrentAffairsQuest(api) {
     playDialogue(api, event, steps, auditData().branches, context);
   }
 
-  /** Raw wiki lines/messages -> QuestRuntime's simple dialogue steps. */
-  function toSpeechStep(step) {
-    if (typeof step.player === "string") return { player: [step.player] };
-    if (step.type === "line" && typeof step.text === "string") return { npc: [step.text] };
-    if (step.type === "message" && typeof step.text === "string") {
-      const text = step.text;
-      return { exec: (player) => player.sendMessage(text) };
-    }
-    return null;
-  }
-
-  function askQuestion(player, question, onAnswer) {
-    const options = question.options.map((text, index) => ({
-      text,
-      echo: false,
-      next: [{ exec: () => onAnswer(index) }],
-    }));
-    const steps = [];
-    if (question.line) steps.push({ npc: [question.line] });
-    steps.push({ title: question.title, options });
-    startDialogue(api, player, { npcId: CATHERINE_NPC_ID }, steps);
-  }
-
-  function askNextQuestion(player) {
-    const audit = audits.get(player);
-    if (!audit) return;
-    if (audit.remaining.length === 0) {
-      finishAudit(player);
-      return;
-    }
-    const questionIndex = audit.remaining[0];
-    const question = auditData().questions[questionIndex];
-    if (!question) {
-      audit.remaining.shift();
-      askNextQuestion(player);
-      return;
-    }
-    askQuestion(player, question, (optionIndex) => {
-      audit.answers[questionIndex] = optionIndex;
-      audit.asked.push(questionIndex);
-      audit.remaining.shift();
-      askNextQuestion(player);
-    });
-  }
-
-  function startAudit(player) {
+  function startAudit(player, npc) {
     const data = auditData();
     if (!data) return;
     fillStates.delete(player);
-    player.getPacketSender().sendVarbit(VARBIT_AUDIT_START, 1);
-    audits.set(player, {
-      answers: [],
-      asked: [],
-      remaining: data.questions.map((_, index) => index),
-    });
-    const steps = data.intro.map(toSpeechStep).filter(Boolean);
-    steps.push({ exec: () => askNextQuestion(player) });
-    startDialogue(api, player, { npcId: CATHERINE_NPC_ID }, steps);
+    audits.set(player, { answers: [], asked: [] });
+    playCatherineSteps(player, npc, [...data.intro, ...auditQuestionSteps(data.questions.map((_, index) => index))]);
   }
 
-  function finishAudit(player) {
+  /** One audit answer: recorded, and its correct bit set at once, as 3467 does. */
+  function answerAudit(event) {
+    const audit = audits.get(event.player);
+    const { question, answer } = event.step ?? {};
+    if (!audit || !Number.isInteger(question) || !Number.isInteger(answer)) return;
+    audit.answers[question] = answer;
+    audit.asked.push(question);
+    const expected = formAnswers(event.player);
+    const correct = !expected || expected[question] === answer;
+    event.player.getPacketSender().sendVarbit(VARBIT_FORM_Q1_CORRECT + question, correct ? 1 : 0);
+  }
+
+  /** After the asked questions: her passed branch (stage 30), or the missed questions again. */
+  function finishAudit(event) {
+    const { player } = event;
     const audit = audits.get(player);
     if (!audit) return;
-    audits.delete(player);
     const expected = formAnswers(player);
     const asked = [...new Set(audit.asked)];
     // A stage-jumped player (no stored answers) is passed rather than looped.
     const wrong = expected ? asked.filter((index) => audit.answers[index] !== expected[index]) : [];
-    const packet = player.getPacketSender();
-    for (const index of asked) packet.sendVarbit(VARBIT_FORM_Q1_CORRECT + index, wrong.includes(index) ? 0 : 1);
     if (wrong.length === 0) {
+      audits.delete(player);
       if (quest.getStage(player) < STAGE_FORM2_GIVEN) quest.setStage(player, STAGE_FORM2_GIVEN);
       // Capture 3467 leaves the completed form's answers and correctness bits
       // in place after the audit; they are part of the saved post-quest state.
-      for (let index = 0; index < QUESTION_COUNT; index++) {
-        packet.sendVarbit(VARBIT_FORM_Q1_CORRECT + index, 1);
-      }
+      const packet = player.getPacketSender();
+      for (let index = 0; index < QUESTION_COUNT; index++) packet.sendVarbit(VARBIT_FORM_Q1_CORRECT + index, 1);
       sendFormAnswerVarbits(player, expected);
-      playTranscriptSteps(player, auditData().passed);
+      event.steps = auditData().passed;
       return;
     }
-    audits.set(player, { answers: [], asked: [], remaining: wrong });
-    playTranscriptSteps(player, [
-      ...auditData().failed,
-      { type: "action", action: AUDIT_RETRY_ACTION },
-    ]);
+    audits.set(player, { answers: [], asked: [] });
+    event.steps = [...auditData().failed, ...auditQuestionSteps(wrong)];
   }
 
   // ==========================================================================
@@ -543,38 +627,80 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const optionIndex = question.options.indexOf(String(event.option));
     if (optionIndex < 0) return;
     state.answers[state.index] = optionIndex;
+    // 3467 sets each answer's varbit as it is chosen.
+    event.player.getPacketSender().sendVarbit(VARBIT_FORM_Q1 + state.index, optionIndex + 1);
     state.index++;
   }
 
-  /** Fills the wiki's "[X]" in Arhein's "mayor [X]" line. */
+  function setFlag(player, attribute, varbit) {
+    player.setAttribute(attribute, true);
+    player.getPacketSender().sendVarbit(varbit, 1);
+  }
+
+  /** State 3467 moves as a line shows (`before`), and the Wiki's "[X]" in Arhein's "mayor [X]" line. */
   function handleDialogueLine(event) {
-    if (event.npcId !== ARHEIN_NPC_ID || typeof event.text !== "string") return;
-    // Quest Helper moves the stage from "hear about the mayor" to "find one" at
-    // the end of Arhein's explanation, before the player leaves the conversation.
-    if (
-      event.text === "I'll help you replace the fish." &&
-      quest.getStage(event.player) === STAGE_FORM_HANDED_IN
-    ) {
-      quest.setStage(event.player, STAGE_MAYOR_CAUGHT);
+    const { player, npcId, text } = event;
+    if (typeof text !== "string") return;
+    if (npcId === ARHEIN_NPC_ID) {
+      if (text.startsWith(ARHEIN_INTRO_LINE)) {
+        event.before = () => setFlag(player, ARHEIN_MET_ATTRIBUTE, VARBIT_ARHEIN_MET);
+      } else if (text.startsWith(HARRY_TOLD_LINE) && quest.getStage(player) === STAGE_FORM_HANDED_IN) {
+        event.before = () => quest.setStage(player, STAGE_MAYOR_CAUGHT);
+      } else if (text === MAYOR_CHAINED_LINE && isMayorChained(player)) {
+        event.before = () => {
+          if (quest.getStage(player) < STAGE_MAYOR_CHAINED) quest.setStage(player, STAGE_MAYOR_CHAINED);
+        };
+      }
+      // The quest page writes the count as [X], Arhein's own page as "[# of replaced mayors + 27]".
+      const count = text.includes("[X]") ? "[X]" : text.includes(ARHEIN_MAYOR_COUNT) ? ARHEIN_MAYOR_COUNT : null;
+      if (count) event.text = text.replace(count, String(MAYORS_BEFORE + mayorsAsked(player)));
+      return;
     }
-    if (!event.text.includes("[X]")) return;
-    event.text = event.text.replace("[X]", String(MAYORS_BEFORE + mayorsAsked(event.player)));
+    if (npcId === HARRY_NPC_ID) {
+      if (text.startsWith(HARRY_PRICE_LINE)) event.before = () => setFlag(player, HARRY_CHAT_ATTRIBUTE, VARBIT_HARRY_CHAT);
+      return;
+    }
+    if (npcId !== CATHERINE_NPC_ID) return;
+    if (text === FORM_DIALOGUE_LINE) {
+      event.before = () => player.getPacketSender().sendVarbit(VARBIT_FORM_DIALOGUE, 1);
+    } else if (text === FORM_HERE_LINE && skipRepeatedYes.has(player)) {
+      skipRepeatedYes.delete(player);
+      event.skip = true;
+    } else if (text === FORM_HANDED_IN_LINE && player.getAttribute(FORM_HANDED_IN_ATTRIBUTE) === true) {
+      event.before = () => {
+        if (quest.getStage(player) < STAGE_FORM_HANDED_IN) quest.setStage(player, STAGE_FORM_HANDED_IN);
+      };
+    } else if (text === AUDIT_BEGIN_LINE && audits.has(player)) {
+      event.before = () => setFlag(player, AUDIT_STARTED_ATTRIBUTE, VARBIT_AUDIT_START);
+    }
+  }
+
+  /** The box 3467 shows a hand-out in, by its message step id. */
+  function boxMessage(event) {
+    const box = MESSAGE_BOXES.get(event.stepId);
+    if (!box) return;
+    event.box = box === "statement" ? { statement: true } : { items: box };
   }
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
-    if (event.action === AUDIT_RETRY_ACTION) {
+    if (event.action === AUDIT_ANSWER_ACTION || event.action === AUDIT_FINISH_ACTION) {
       if (npcId !== CATHERINE_NPC_ID || !audits.has(player)) return;
       event.handled = true;
-      // Starting the retry synchronously would be wiped by the transcript
-      // runtime's own close chain; close now and reopen next tick.
-      event.end = true;
-      const { CountdownTask, TaskManager } = api.core;
-      TaskManager.submit(new CountdownTask(player, 1, () => askNextQuestion(player)));
+      if (event.action === AUDIT_ANSWER_ACTION) answerAudit(event);
+      else finishAudit(event);
       return;
     }
-    if (npcId !== ARHEIN_NPC_ID && npcId !== HARRY_NPC_ID && npcId !== CATHERINE_NPC_ID) return;
+    if (npcId !== ARHEIN_NPC_ID && npcId !== HARRY_NPC_ID && npcId !== CATHERINE_NPC_ID && npcId !== MAYOR_NPC_ID) return;
     if (!stepId) return;
+    if (event.kind === "message") boxMessage(event);
+    // A filled form goes straight to being taken in 3467: no "looks over" box, no second "Yes, I have it here."
+    if (stepId === FORM_LOOKED_OVER_ID && formAnswers(player)) {
+      event.box = undefined;
+      event.handled = true;
+      skipRepeatedYes.add(player);
+      return;
+    }
 
     // Form cr-4p given (first Catherine talk, or after destroying the form).
     if (stepId === FORM_GIVEN_ACTION_ID) {
@@ -582,7 +708,6 @@ module.exports = function registerCurrentAffairsQuest(api) {
       player.getInventory().adds(FORM_CR_4P_ITEM_ID, 1);
       player.setAttribute(FORM_ANSWERS_ATTRIBUTE, "");
       sendFormAnswerVarbits(player, null);
-      player.getPacketSender().sendVarbit(VARBIT_FORM_GIVEN, 1);
       const stage = quest.getStage(player);
       if (stage <= STAGE_FORM_GIVEN) {
         quest.setStage(player, STAGE_FORM_GIVEN);
@@ -605,10 +730,11 @@ module.exports = function registerCurrentAffairsQuest(api) {
     }
     // "Councillor Catherine takes the completed form." The answers stay in the
     // persisted attribute: Catherine's audit still has to compare against them.
+    // 3467: 18285 here, the stage at her closing "Then I wish you a very good day.".
     if (stepId === FORM_TAKEN_ACTION_ID) {
       if (!held(player, FORM_CR_4P_ITEM_ID)) return;
       player.getInventory().deleteNumber(FORM_CR_4P_ITEM_ID, 1);
-      if (quest.getStage(player) < STAGE_FORM_HANDED_IN) quest.setStage(player, STAGE_FORM_HANDED_IN);
+      setFlag(player, FORM_HANDED_IN_ATTRIBUTE, VARBIT_FORM_GIVEN);
       return;
     }
     // "You buy a mayoral election kit from Harry for 50 coins."
@@ -629,9 +755,9 @@ module.exports = function registerCurrentAffairsQuest(api) {
       return;
     }
     // "Arhein places a small chain in the bowl."
+    // 3467 moves the stage at the player's "I'll head over there right away." that follows.
     if (stepId === MAYOR_CHAINED_ACTION_ID) {
       player.setAttribute(MAYOR_CHAINED_ATTRIBUTE, true);
-      if (quest.getStage(player) < STAGE_MAYOR_CHAINED) quest.setStage(player, STAGE_MAYOR_CHAINED);
       return;
     }
     // "Councillor Catherine hands you a form." (7r4-5h, audit passed)
@@ -663,7 +789,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
       return;
     }
     // "Arhein gives you a new mayor."
-    if (stepId === NEW_MAYOR_ACTION_ID) {
+    if (stepId === NEW_MAYOR_ACTION_ID || stepId === ARHEIN_NEW_MAYOR_ACTION_ID) {
       if (held(player, MAYOR_ITEM_ID)) return;
       player.getInventory().adds(MAYOR_ITEM_ID, 1);
       player.setAttribute(MAYORS_ASKED_ATTRIBUTE, mayorsAsked(player) + 1);
@@ -689,7 +815,9 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (stage < STAGE_FORM_GIVEN || quest.isComplete(player)) return;
     if (formAnswers(player)) return;
     if (!held(player, CHARCOAL_ITEM_ID)) {
-      player.sendMessage("You need some charcoal to fill in the form.");
+      const { DialogueChainBuilder, ItemStatementDialogue } = api.core;
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new ItemStatementDialogue(0, FORM_CR_4P_ITEM_ID, "You'll need some charcoal to fill in the form with.")));
       return;
     }
     fillStates.set(player, { index: 0, answers: [] });
@@ -716,6 +844,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
 
   function consultMayor(event) {
     event.handled = true;
+    event.player.performAnimation(new api.core.Animation(CONSULT_ANIMATION));
     startTranscript(api, event.player, MAYOR_NPC_ID, "Mayor of Catherby", "consulting-the-mayor");
   }
 
@@ -740,7 +869,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
       event.handled = true;
       player.getInventory().deleteNumber(FORM_7R4_5H_ITEM_ID, 1);
       player.getInventory().adds(FORM_7R4_5H_SIGNED_ITEM_ID, 1);
-      player.sendMessage("The mayor eagerly signs the form for you. You should return it to Councillor Catherine.");
+      startTranscript(api, player, MAYOR_NPC_ID, PAGE, SIGN_FORM_VARIANT);
       return;
     }
     if (other === FISH_FOOD_ITEM_ID) {
@@ -773,9 +902,19 @@ module.exports = function registerCurrentAffairsQuest(api) {
     if (!held(player, TINY_NET_ITEM_ID) || !held(player, MAYORAL_FISHBOWL_ITEM_ID)) return;
     if (held(player, MAYOR_ITEM_ID)) return;
     event.handled = true;
+    // 3467: the net goes in a tick after the player stops by the tank.
+    const { CountdownTask, TaskManager } = api.core;
+    TaskManager.submit(new CountdownTask(player, 1, () => landMayor(player)));
+  }
+
+  function landMayor(player) {
+    if (!held(player, TINY_NET_ITEM_ID) || !held(player, MAYORAL_FISHBOWL_ITEM_ID) || held(player, MAYOR_ITEM_ID)) return;
+    player.performAnimation(new api.core.Animation(CATCH_ANIMATION));
+    player.getPacketSender().sendSound(CATCH_SOUND, 1, 0);
     player.getInventory().deleteNumber(MAYORAL_FISHBOWL_ITEM_ID, 1);
     player.getInventory().adds(MAYOR_ITEM_ID, 1);
-    if (stage < STAGE_MAYOR_CAUGHT) quest.setStage(player, STAGE_MAYOR_CAUGHT);
+    player.getSkillManager().addExperiences(Skill.FISHING, CATCH_FISHING_XP);
+    if (quest.getStage(player) < STAGE_MAYOR_CAUGHT) quest.setStage(player, STAGE_MAYOR_CAUGHT);
     startTranscript(api, player, HARRY_NPC_ID, PAGE, CATCH_MAYOR_VARIANT);
   }
 
@@ -851,10 +990,70 @@ module.exports = function registerCurrentAffairsQuest(api) {
     const { player } = event;
     if (event.npcId !== CATHERINE_NPC_ID) return false;
     if (quest.isComplete(player)) return false;
+    catchUpStage(player);
     if (quest.getStage(player) !== STAGE_MAYOR_CHAINED) return false;
     if (!isMayorChained(player) || !held(player, MAYOR_ITEM_ID)) return false;
     if (!auditData()) return false;
-    startAudit(player);
+    startAudit(player, event.npc);
+  }
+
+  /**
+   * The first talk to Arhein (3467): "Hello there!", "Hello! Who are you?" and his
+   * introduction from his own page's initial dialogue (which sets arhein_met), then
+   * the quest page's menu in place of its "Hello again!".
+   */
+  function arheinTalkTo(event) {
+    const { player } = event;
+    if (event.npcId !== ARHEIN_NPC_ID) return false;
+    if (quest.isComplete(player) && held(player, CURRENT_DUCK_ITEM_ID)) return arheinAfterQuest(event);
+    if (arheinMet(player)) return false;
+    if (quest.getStage(player) !== 0 || otherQuestOwnsArhein(player)) return false;
+    const intro = loadTranscripts(api)?.Arhein?.variants?.["initial-dialogue"];
+    const variant = page()?.variants?.["starting-off-talking-to-arhein"];
+    if (!Array.isArray(intro) || !Array.isArray(variant)) return false;
+    const { startDialogue: playDialogue } = require("../../npcs/NpcDialogues.plugin.js");
+    const definition = api.core.NpcDefinition.forId(ARHEIN_NPC_ID);
+    const context = {
+      player,
+      npc: event.npc ?? null,
+      npcId: ARHEIN_NPC_ID,
+      definition,
+      pages: [{ page: PAGE, variants: ["starting-off-talking-to-arhein"] }],
+    };
+    playDialogue(api, { player, npcId: ARHEIN_NPC_ID, npc: event.npc ?? null, definition },
+      [...intro, ...variant.slice(1)], page().branches, context);
+  }
+
+  /**
+   * After the quest (the duck kept): Arhein's own page, the Wiki's current menu, with its "Lost the
+   * mayor" option. Its "What's with the duck?" only leads into the quest, which is over, so it goes;
+   * the menu is then 3467's in-quest shape without the quest's option.
+   */
+  function arheinAfterQuest(event) {
+    const { player } = event;
+    if (otherQuestOwnsArhein(player)) return false;
+    const arhein = loadTranscripts(api)?.Arhein;
+    const steps = arhein?.variants?.[ARHEIN_AFTER_QUEST_VARIANT];
+    if (!Array.isArray(steps)) return false;
+    const filtered = steps.map((step) => step?.type === "choice"
+      ? { ...step, options: step.options.filter((option) => option.text !== ARHEIN_DUCK_OPTION) }
+      : step);
+    const { startDialogue: playDialogue } = require("../../npcs/NpcDialogues.plugin.js");
+    const definition = api.core.NpcDefinition.forId(ARHEIN_NPC_ID);
+    const context = {
+      player,
+      npc: event.npc ?? null,
+      npcId: ARHEIN_NPC_ID,
+      definition,
+      pages: [{ page: "Arhein", variants: [ARHEIN_AFTER_QUEST_VARIANT] }],
+    };
+    playDialogue(api, { player, npcId: ARHEIN_NPC_ID, npc: event.npc ?? null, definition },
+      filtered, arhein.branches ?? {}, context);
+    return true;
+  }
+
+  function arheinMet(player) {
+    return player.getAttribute(ARHEIN_MET_ATTRIBUTE) === true || quest.getStage(player) > 0;
   }
 
   // ==========================================================================
@@ -896,14 +1095,20 @@ module.exports = function registerCurrentAffairsQuest(api) {
     refreshQuestList(player);
     sendFormAnswerVarbits(player);
     const packet = player.getPacketSender();
-    packet.sendVarbit(VARBIT_FORM_DIALOGUE, quest.getStage(player) >= STAGE_FORM_GIVEN ? 1 : 0);
-    packet.sendVarbit(VARBIT_FORM_GIVEN, quest.getStage(player) >= STAGE_FORM_GIVEN ? 1 : 0);
-    packet.sendVarbit(VARBIT_HARRY_CHAT, quest.getStage(player) >= STAGE_SIGNED_HANDED_IN ? 1 : 0);
-    packet.sendVarbit(VARBIT_KIT_PURCHASED, player.getAttribute(KIT_BOUGHT_ATTRIBUTE) === true ? 1 : 0);
-    packet.sendVarbit(VARBIT_AUDIT_START, quest.getStage(player) >= STAGE_MAYOR_CHAINED ? 1 : 0);
-    packet.sendVarbit(VARBIT_FORM2_GIVEN, quest.getStage(player) >= STAGE_FORM2_GIVEN ? 1 : 0);
+    catchUpStage(player);
+    const stage = quest.getStage(player);
+    const flag = (attribute) => player.getAttribute(attribute) === true;
+    const kitBought = flag(KIT_BOUGHT_ATTRIBUTE);
+    // As 3467 leaves them: each flag from the moment it is set (see the header).
+    packet.sendVarbit(VARBIT_ARHEIN_MET, arheinMet(player) ? 1 : 0);
+    packet.sendVarbit(VARBIT_FORM_DIALOGUE, stage >= STAGE_FORM_GIVEN ? 1 : 0);
+    packet.sendVarbit(VARBIT_FORM_GIVEN, stage >= STAGE_FORM_HANDED_IN || flag(FORM_HANDED_IN_ATTRIBUTE) ? 1 : 0);
+    packet.sendVarbit(VARBIT_HARRY_CHAT, kitBought || flag(HARRY_CHAT_ATTRIBUTE) ? 1 : 0);
+    packet.sendVarbit(VARBIT_KIT_PURCHASED, kitBought ? 1 : 0);
+    packet.sendVarbit(VARBIT_AUDIT_START, stage >= STAGE_FORM2_GIVEN || flag(AUDIT_STARTED_ATTRIBUTE) ? 1 : 0);
+    packet.sendVarbit(VARBIT_FORM2_GIVEN, stage >= STAGE_FORM2_GIVEN ? 1 : 0);
     for (let index = 0; index < QUESTION_COUNT; index++) {
-      packet.sendVarbit(VARBIT_FORM_Q1_CORRECT + index, quest.getStage(player) >= STAGE_FORM2_GIVEN ? 1 : 0);
+      packet.sendVarbit(VARBIT_FORM_Q1_CORRECT + index, stage >= STAGE_FORM2_GIVEN ? 1 : 0);
     }
     // Charted before sea charting kept the charts: the task counts as charted there too.
     if (currentsCharted(player)) api.emitCustomEvent("charting:mark", { player, spot: CATHERBY_CURRENT });
@@ -1039,6 +1244,10 @@ module.exports = function registerCurrentAffairsQuest(api) {
   api.persistAttribute(MAYORS_ASKED_ATTRIBUTE);
   api.persistAttribute(CURRENTS_CHARTED_ATTRIBUTE, false);
   api.persistAttribute(STAGE_VERSION_ATTRIBUTE, false);
+  api.persistAttribute(ARHEIN_MET_ATTRIBUTE, false);
+  api.persistAttribute(FORM_HANDED_IN_ATTRIBUTE, false);
+  api.persistAttribute(HARRY_CHAT_ATTRIBUTE, false);
+  api.persistAttribute(AUDIT_STARTED_ATTRIBUTE, false);
 
   quest = registerQuest(api, {
     key: "current_affairs",
@@ -1074,6 +1283,7 @@ module.exports = function registerCurrentAffairsQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectRoute(routeAquariumClick);
   api.onNpcInteraction("Councillor Catherine", { "Talk-to": catherineTalkTo });
+  api.onNpcInteraction("Arhein", { "Talk-to": arheinTalkTo });
   api.onCustomEvent("charting:duck-released", duckReleased);
   api.onCustomEvent("charting:complete", currentCharted);
   api.onCustomEvent("charting:duck-collected", duckCollected);

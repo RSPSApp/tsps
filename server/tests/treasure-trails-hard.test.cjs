@@ -107,7 +107,9 @@ test("every hard step is a distinct cache clue item with its fight, puzzle box o
   for (const step of data.steps.filter(entry => entry.encounter)) fights[`${step.family}:${step.encounter.npcIds[0]}`] = (fights[`${step.family}:${step.encounter.npcIds[0]}`] ?? 0) + 1;
   assert.deepEqual(fights, { "coordinate:2955": 32, "coordinate:2954": 21, "emote:1778": 14, "emote:1777": 3 });
   const boxes = data.steps.filter(step => step.puzzle);
-  assert.equal(boxes.length, 10);
+  const boxed = family => boxes.filter(step => step.family === family).length;
+  assert.deepEqual([boxed("anagram"), boxed("cipher"), boxed("cryptic"), boxes.length], [5, 5, 13, 23]);
+  assert.ok(boxes.every(step => !step.challenge));
   for (const step of boxes) {
     assert.equal(core.ItemDefinition.forId(step.puzzle.itemId).getName(), "Puzzle box (hard)", step.key);
     assert.equal(data.byItem.get(step.puzzle.itemId), step);
@@ -174,6 +176,29 @@ test("every puzzle-box NPC hands over the box, refuses it unsolved and gives the
     assert.equal(f.state().completed, 2, step.key);
     assert.equal(f.state().solved, undefined, `${step.key} the next step starts unsolved`);
   }
+});
+
+test("clicks solve the box on the interface, not the first box in the inventory (issue 8558)", () => {
+  const f = fixture();
+  const [first, second] = steps().filter(entry => entry.puzzle);
+  f.place(first, { slot: 0 });
+  f.talk(first.npcIds[0]); f.finish();
+  f.place(second, { slot: 10 });
+  f.talk(second.npcIds[0]); f.finish();
+  const boxes = f.items.flatMap((item, slot) => item && C.getItem(item.getId())?.name === "Puzzle box (hard)" ? [slot] : []);
+  assert.equal(boxes.length, 2);
+  const [, later] = boxes;
+  const key = Runtime.metaKey(HARD);
+  f.actions.get("Puzzle box (hard)").Open({ player: f.player, slot: later });
+  const session = Puzzle.boards().get(f.player);
+  assert.equal(session.token, f.items[later].getMetaValue(key).token, "the opened box owns the board");
+  session.board.splice(0, 25, ...Puzzle.solvedBoard());
+  Puzzle.slide(session.board, 23);
+  f.sent.length = 0;
+  f.press(24);
+  assert.equal(f.items[later].getMetaValue(key).solved, true, "the opened box is solved");
+  assert.notEqual(f.items[boxes[0]].getMetaValue(key).solved, true, "the other box is untouched");
+  assert.ok(f.sent.some(([name, inv]) => name === "sendInventory" && inv === C.getInventoryId("trail_puzzleinv")), "the board is resent");
 });
 
 test("Brambickle speaks his own puzzle-box transcript, with the player's name", () => {
@@ -538,14 +563,31 @@ for (const [name,id,x,y,z] of [
   assert.equal(f.state().completed,0);
 });
 
+/** The event ObjectActionPacketListener emits for a first-option click: its option is the menu text lower-cased. */
 function observatoryCrateEvent(f, object) {
-  const at = object.getLocation();
-  return { player:f.player,object,definition:object.getDefinition(),objectId:object.getId(),clickType:1,option:"Search",
+  const at = object.getLocation(), definition = object.getDefinition();
+  return { player:f.player,object,definition,objectId:object.getId(),clickType:1,option:definition.getInteractions()[0]?.toLowerCase(),
     location:{x:at.getX(),y:at.getY(),z:at.getZ()},handled:false };
 }
 
 test("Observatory map clue accepts the real cache crate variant at its exact target", () => {
   const f = fixture(),step = steps().find(s=>s.key === "cluehelper_map_hard_3");
+  core.RegionManager.init();
+  core.RegionManager.loadMapFiles(step.location.x,step.location.y);
+  const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(step.location.x,step.location.y,step.location.z)) ?? [];
+  const object = objects.find(o=>o.getDefinition().getName() === "Crate");
+  assert.ok(object,"crate placed by the actual cache at the clue tile");
+  assert.equal(step.locIds.includes(object.getId()),false,"reproduces stale helper loc id");
+  f.place(step,{completed:0});
+  const event = observatoryCrateEvent(f,object);
+  assert.equal(event.option,"search","the option as the packet listener passes it");
+  Runtime.search(event);
+  assert.equal(event.handled,true);
+  assert.equal(f.state().completed,1);
+});
+
+test("the Lumber Yard map clue accepts its real cache crate variant with the option the game sends", () => {
+  const f = fixture(),step = steps().find(s=>s.key === "cluehelper_map_hard_0");
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(step.location.x,step.location.y);
   const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(step.location.x,step.location.y,step.location.z)) ?? [];
@@ -560,11 +602,11 @@ test("Observatory map clue accepts the real cache crate variant at its exact tar
 });
 
 for(const [name,id,x,y,z,option,family] of [
-  ["nearby crate",18506,2458,3182,0,"Search","map"],
-  ["crate on another plane",18506,2457,3182,1,"Search","map"],
-  ["unrelated object",299,2457,3182,0,"Search","map"],
-  ["non-search action",18506,2457,3182,0,"Examine","map"],
-  ["cryptic with a different required id",18506,2457,3182,0,"Search","cryptic"],
+  ["nearby crate",18506,2458,3182,0,"search","map"],
+  ["crate on another plane",18506,2457,3182,1,"search","map"],
+  ["unrelated object",299,2457,3182,0,"search","map"],
+  ["non-search action",18506,2457,3182,0,"examine","map"],
+  ["cryptic with a different required id",18506,2457,3182,0,"search","cryptic"],
 ]) test(`Observatory map fallback rejects ${name}`,()=>{
   const f=fixture(),step={...steps().find(s=>s.key === "cluehelper_map_hard_3"),family};
   // place retains the selected cache row; mutate the fixture's resolved step for this negative case.

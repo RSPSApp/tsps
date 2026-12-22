@@ -5,14 +5,31 @@ const Patches = require("./Patches.Farming");
 const Tools = require("./Tools.Farming");
 const Gardeners = require("./Gardeners.Farming");
 
-// Every gardener stands within 7 tiles of its patch; Ceto (drift nets, 20 tiles from the
+// Nearly every gardener stands within 7 tiles of its patch; Ceto (drift nets, 20 tiles from the
 // underwater seaweed) and Cap'n Izzy No-Beard (agility arena, 12) also advertise Pay.
 const GARDENER_RANGE = 10;
+/**
+ * Gardeners whose patches lie beyond GARDENER_RANGE, by cache name: a wider reach bound to the patch types they look
+ * after. Alan (Farming Guild) "can be paid to look after crops planted in the allotment, cactus and bush patches"
+ * (Wiki: Alan (Farming Guild)); from his spawn (1265, 3734), wandering 2, the cactus (1264, 3747) is up to 15 tiles
+ * away and the southern allotment (1267, 3723) up to 13. His "which patch" question and its four options, in order,
+ * are Transcript:Alan (Farming Guild)'s; `labels` are patch corners.
+ */
+const GARDENER_REACH = {
+    Alan: {
+        range: 15, types: ["ALLOTMENT", "CACTUS", "BUSH"], which: "I might - which patch were you thinking of?",
+        labels: [[1264, 3747, "The Cactus Patch"], [1267, 3732, "The Northern Allotment Patch"],
+            [1267, 3723, "The Southern Allotment Patch"], [1260, 3733, "The Bush Patch"]],
+    },
+};
+const reachOf = (npc, definition) => GARDENER_REACH[(definition ?? npc.getDefinition?.())?.getName?.()] ?? null;
+const rangeOf = (npc, definition) => reachOf(npc, definition)?.range ?? GARDENER_RANGE;
 // Cache OC_ITEM_OP1; equipment op1 removes, op2 starts the item's worn options.
 const WORN_OPTION_PARAM = 451;
 /** All Settings > Gameplay: "Automatically smash empty plant pots", the same switch Otto toggles. */
 const AUTO_SMASH_POTS_SETTING = 381;
 const AUTO_SMASH_POTS_VARBIT = 9614; // brut_smash_pots_automatically
+const BARBARIAN_VARBITS = { planting: 9609, smashing: 9610 }; // brut_farming_planting, brut_farming_smashing
 const AUTO_SMASH_POTS_LOCKED = "You must complete the Farming portion of Barbarian Training to access this setting.";
 /** All Settings > Warnings: "Farming protection payment confirmation" (on: pay without asking). */
 const PROTECTION_SETTING = 295;
@@ -642,37 +659,51 @@ function offerAutoSwitch(player, npc) {
         player.sendMessage(`Automatic harvesting is now ${off ? "on" : "off"}.`);
     }]]);
 }
+/** The transcript's "Yes please." target ("Tool Leprechaun{{!}}Amazing Farming Equipment Store"). */
+const TOOL_STORE_TARGET = /Amazing Farming Equipment Store/;
+/** npc-spawns: the Weiss patch's Tool Leprechaun (cache 8406 transforms to 0 after Making Friends with My Arm). */
+const WEISS_TOOL_LEPRECHAUN_ID = 8406;
+const WEISS_LEPRECHAUN_CONDITION = "When talking to the Weiss Leprechaun:";
+/**
+ * The standard transcript's "Why are you here in Weiss?" option carries the Wiki's
+ * "When talking to the Weiss Leprechaun:" guard. Every leprechaun shares the name, so
+ * answer it from the spawn instead of showing the Weiss question everywhere.
+ */
+function leprechaunDialogueCondition(event) {
+    if (event.text !== WEISS_LEPRECHAUN_CONDITION) return;
+    return event.npc?.getRealId?.() === WEISS_TOOL_LEPRECHAUN_ID;
+}
+/**
+ * Talk-to's "Yes please." (npc-dialogues.json) opens the native storage. The transcript
+ * closes its chatbox as the step ends, so the store opens the tick after (no recording;
+ * the Wiki transcript only shows the store after the option).
+ */
+function leprechaunDialogueAction(event) {
+    const { player, npc } = event;
+    if (event.handled || event.action !== "open_interface" || !TOOL_STORE_TARGET.test(String(event.target ?? ""))) return;
+    const name = event.definition?.getName?.() ?? npc?.getDefinition?.()?.getName?.() ?? "";
+    if (!/^Tool Leprechaun/i.test(name) || !npc) return;
+    event.handled = true;
+    event.end = true;
+    const open = () => {
+        if (!player.isRegistered() || player.getDialogueManager().isActive()) return;
+        Tools.open(player, npc);
+    };
+    // After the chatbox closes: a PIN-protected farmer answers the keypad first, as Exchange
+    // does. Guarding while the transcript is still closing would send its interface removal
+    // over the keypad.
+    core.TaskManager.submit(new core.CountdownTask(player, 1, () => {
+        if (!player.isRegistered() || player.getDialogueManager().isActive()
+            || !player.getLocation().isWithinDistance(npc.getLocation(), 5)) return;
+        const pin = { player, feature: "tool-leprechaun", resume: open };
+        core.PluginManager.emitCustomEvent("bank-pin:guard", pin);
+        if (!pin.locked) open();
+    }));
+}
 function farmingNpc(event) {
     const { player, npc, definition } = event;
     const name = definition?.getName() ?? npc.getDefinition()?.getName() ?? "";
     const action = definition?.getActions()?.[event.clickType - 1]?.toLowerCase();
-    if (name === "Otto Godblessed" && action === "talk-to") {
-        event.handled = true;
-        Patches.choose(player, [["Learn barbarian Farming", () => {
-            if (!player.getLocation().isWithinDistance(npc.getLocation(), 5)) return;
-            const training = Patches.farmFor(player).barbarian ??= { planting: 0, smashing: 0, autoSmash: false };
-            if (!training.planting) { training.planting = 1; player.sendMessage("Plant a seed bare-handed, without carrying a seed dibber, then return to Otto."); }
-            else if (training.planting === 1) player.sendMessage("First successfully plant a seed bare-handed. Grapes do not count.");
-            else {
-                training.planting = 3;
-                player.getPacketSender().sendVarbit(9609, 3);
-                if (player.getSkillManager().getMaxLevel(core.Skill.FARMING) < 15) { player.sendMessage("You need level 15 Farming to learn pot-smashing."); return; }
-                if (!training.smashing) {
-                    training.smashing = 1; training.autoSmash = true;
-                    player.sendMessage("Plant a sapling and smash its empty pot, then return. Spirit trees do not count for training.");
-                } else if (training.smashing === 1) player.sendMessage("Plant a sapling and smash its empty pot before returning.");
-                else { training.smashing = 3; player.sendMessage("You have completed your barbarian Farming training."); }
-                player.getPacketSender().sendVarbit(9610, training.smashing).sendVarbit(9614, training.autoSmash ? 1 : 0);
-            }
-        }], ["Toggle automatic pot-smashing", () => {
-            if (!player.getLocation().isWithinDistance(npc.getLocation(), 5)) return;
-            const training = Patches.farmFor(player).barbarian;
-            if (!training?.smashing) { player.sendMessage("Learn pot-smashing first."); return; }
-            setAutoSmashPots(player, training, !training.autoSmash);
-            player.sendMessage(`Automatic pot-smashing is ${training.autoSmash ? "enabled" : "disabled"}.`);
-        }]]);
-        return;
-    }
     if (name === "Arno" && action === "talk-to") {
         event.handled = true;
         const farm = Patches.farmFor(player);
@@ -682,7 +713,11 @@ function farmingNpc(event) {
         }]]);
         return;
     }
-    if (/leprechaun/i.test(name)) {
+    if (/^Tool Leprechaun/i.test(name)) {
+        // Talk-to plays the NPC's transcript (NpcDialogues); its "Yes please." opens the
+        // store through leprechaunDialogueAction. Only a league's Overgrown relic replaces
+        // the transcript with its own automatic-harvest switch.
+        if (action === "talk-to" && !Patches.autoOffered(player)) return;
         event.handled = true;
         if (!player.getLocation().isWithinDistance(npc.getLocation(), 5)) return;
         const pin = { player, feature: "tool-leprechaun", resume: () => farmingNpc(event) };
@@ -692,13 +727,14 @@ function farmingNpc(event) {
             for (let slot = 0; slot < player.getInventory().capacity(); slot++) storeTool(player, slot);
             return;
         }
-        if (action === "talk-to" && Patches.autoOffered(player)) offerAutoSwitch(player, npc);
+        if (action === "talk-to") offerAutoSwitch(player, npc);
         else Tools.open(player, npc);
         return;
     }
     if (!isGardenerPayment(action) && action !== "pay-fare" && action !== "talk-to") return;
     const pos = npc.getLocation();
-    const patches = Data.CACHE.patches.filter(p => p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= GARDENER_RANGE && Math.abs(p.y - pos.getY()) <= GARDENER_RANGE);
+    const range = rangeOf(npc, definition);
+    const patches = Data.CACHE.patches.filter(p => p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= range && Math.abs(p.y - pos.getY()) <= range);
     // A "Pay" option alone does not make an NPC a gardener: Bonzo (contest fee), Saniboch
     // (Brimhaven entrance) and the Blast Furnace foreman all advertise Pay. A gardener only
     // exists where a patch does, so never claim an NPC with no patch nearby.
@@ -746,15 +782,17 @@ const PAY_PATCH_TYPES = { "tree patch": "TREE", "fruit tree": "FRUIT_TREE", "red
 const actionsOf = (npc, definition) => (definition ?? npc.getDefinition?.())?.getActions?.() ?? [];
 function namedPatchTypes(npc, definition) {
     return actionsOf(npc, definition)
-        .map(action => PAY_PATCH_TYPES[/^pay \((.+)\)$/i.exec(action ?? "")?.[1]?.toLowerCase()]).filter(Boolean);
+        .map(action => PAY_PATCH_TYPES[/^pay \((.+)\)$/i.exec(action ?? "")?.[1]?.toLowerCase()]).filter(Boolean)
+        .concat(reachOf(npc, definition)?.types ?? []);
 }
-const withinRange = (npc, p) => {
+const withinRange = (npc, p, definition) => {
     const pos = npc.getLocation();
-    return p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= GARDENER_RANGE && Math.abs(p.y - pos.getY()) <= GARDENER_RANGE;
+    const range = rangeOf(npc, definition);
+    return p.z === pos.getZ() && Math.abs(p.x - pos.getX()) <= range && Math.abs(p.y - pos.getY()) <= range;
 };
 /** Could `npc` look after `p`: a gardener (a Pay option) near it, whose named patch types (if any) include it. */
 function couldGarden(npc, p, definition) {
-    if (!actionsOf(npc, definition).some(isGardenerPayment) || !withinRange(npc, p)) return false;
+    if (!actionsOf(npc, definition).some(isGardenerPayment) || !withinRange(npc, p, definition)) return false;
     const named = namedPatchTypes(npc, definition);
     return !named.length || named.includes(p.type);
 }
@@ -785,6 +823,9 @@ const COMPASS = { north: "northern", south: "southern", east: "eastern", west: "
  * one. Ours: a patch other than an allotment is "the <type> patch", and one with no Pay direction is named by type.
  */
 function patchLabels(npc, patches, definition) {
+    const labelled = reachOf(npc, definition)?.labels
+        ?.map(([x, y, text]) => [text, patches.find(p => p.x === x && p.y === y)]).filter(([, p]) => p);
+    if (labelled?.length === patches.length) return labelled;
     const directions = actionsOf(npc, definition)
         .map(action => /^pay \((.+)\)$/i.exec(action ?? "")?.[1]?.toLowerCase()).filter(Boolean);
     const noun = p => p.type === "ALLOTMENT" ? "allotment" : `${p.type.toLowerCase().replace(/_/g, " ")} patch`;
@@ -871,7 +912,7 @@ function gardenerTalkAction(event) {
     const ask = mine.filter(p => !grownTree(player, p) || mine.length === 1);
     if (!ask.length) return;
     if (ask.length === 1) { Gardeners.play(player, npc, event.definition, lookAfterSteps(player, npc, ask[0])); return; }
-    Gardeners.play(player, npc, event.definition, [{ npc: "I might - which one were you thinking of?" }, { type: "choice",
+    Gardeners.play(player, npc, event.definition, [{ npc: reachOf(npc, event.definition)?.which ?? "I might - which one were you thinking of?" }, { type: "choice",
         options: patchLabels(npc, ask, event.definition).map(([text, p]) => ({ text, steps: [{ type: "action", action: LOOK_AFTER_ACTION, target: Data.patchKey(p) }] })) }]);
 }
 function gardenerProtection(event) {
@@ -949,8 +990,17 @@ function skipsProtectionConfirmation(player) {
 function setSkipProtectionConfirmation(player) {
     core.PluginManager.emitCustomEvent("settings:set", { player, settingId: PROTECTION_SETTING, value: 1 });
 }
-function setAutoSmashPots(player, training, on) {
-    training.autoSmash = on;
+/** Otto's Farming sections (BarbarianTraining): "planting" or "smashing" at 1 tasked, 2 done, 3 told. */
+function setBarbarianStage(player, section, stage) {
+    const training = Patches.farmFor(player).barbarian ??= { planting: 0, smashing: 0, autoSmash: false };
+    training[section] = stage;
+    player.getPacketSender().sendVarbit(BARBARIAN_VARBITS[section], stage);
+    // BarbarianTraining counts both sections in brut_miniquest (9613).
+    core.PluginManager.emitCustomEvent("barbarian-training:farming-stage", { player });
+}
+/** Otto's switch and the All Settings row. */
+function setAutoSmashPots(player, on) {
+    Patches.farmFor(player).barbarian.autoSmash = on;
     player.getPacketSender().sendVarbit(AUTO_SMASH_POTS_VARBIT, on ? 1 : 0);
 }
 function settingClicked(request) {
@@ -959,16 +1009,18 @@ function settingClicked(request) {
     const { player } = request;
     const training = Patches.farmFor(player).barbarian;
     if (training?.smashing !== 3) { player.sendMessage(AUTO_SMASH_POTS_LOCKED); return; }
-    setAutoSmashPots(player, training, !training.autoSmash);
+    setAutoSmashPots(player, !training.autoSmash);
 }
 /**
- * Login: the pot-smashing switch, and the gardener's old per-player "don't ask again" moved onto the
+ * Login: Otto's Farming sections, the pot-smashing switch, and the gardener's old per-player "don't ask again" moved onto the
  * protection confirmation setting once.
  */
 function settingsLogin({ player }) {
-    if (player.isPlayerBot?.() === true) return;
     const farm = Patches.farmFor(player);
     if (farm.barbarian?.autoSmash) player.getPacketSender().sendVarbit(AUTO_SMASH_POTS_VARBIT, 1);
+    // Otto's two Farming sections are saved state, sent again at login like the other sections BarbarianTraining restores.
+    if (farm.barbarian?.planting) player.getPacketSender().sendVarbit(BARBARIAN_VARBITS.planting, farm.barbarian.planting);
+    if (farm.barbarian?.smashing) player.getPacketSender().sendVarbit(BARBARIAN_VARBITS.smashing, farm.barbarian.smashing);
     if (farm.gardenerNoAsk !== undefined) {
         if (farm.gardenerNoAsk) setSkipProtectionConfirmation(player);
         delete farm.gardenerNoAsk;
@@ -1128,4 +1180,4 @@ function removeOneProduce(player, event, item, name) {
     return true;
 }
 
-Object.assign(module.exports, { gardenerTalkAction, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, gardenerProtection, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin });
+Object.assign(module.exports, { gardenerTalkAction, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, gardenerProtection, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin, setBarbarianStage, setAutoSmashPots });

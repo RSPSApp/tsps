@@ -7,6 +7,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { Item } = require("../dist/game/model/Item");
 const diary = require("../plugins/achievements/diaries/VarrockDiaryFinish.AchievementDiaries");
+const Progress = require("../plugins/achievements/diaries/Progress.AchievementDiaries");
 const apothecary = require("../plugins/npcs/Apothecary.plugin");
 const gertrude = require("../plugins/npcs/Gertrude.plugin");
 const asyff = require("../plugins/npcs/Asyff.plugin");
@@ -48,6 +49,7 @@ function diaryFixture(t) {
   const api = {
     core,
     persistAttribute() {},
+    onPlayerLogin() {},
     onNpcInteraction() {},
     onCustomEvent(name, handler) {
       const handlers = events.get(name) ?? [];
@@ -58,6 +60,7 @@ function diaryFixture(t) {
       for (const handler of events.get(name) ?? []) handler(event);
     },
   };
+  Progress(api);
   diary.register(api);
   api.onCustomEvent("diary:task", (event) => { tasks.push(event); taskKeys.add(event.task); });
   return { player, api, messages, tasks, taskKeys };
@@ -119,8 +122,13 @@ test("the spottier cape task needs Asyff's trade and then the cape worn", (t) =>
   f.player.getEquipment().setItem(core.Equipment.CAPE_SLOT, null);
   f.api.emitCustomEvent("asyff:spottier-cape-traded", { player: f.player, capeId: Y.SPOTTIER_CAPE });
   assert.equal(f.taskKeys.has(D.TASK.spottierCape), false, "traded but not worn");
+  assert.deepEqual(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")), [
+    "<col=0040ff>Achievement Diary Stage Task - Current stage: 1.</col>",
+  ], "trading the spottier cape is stage 1");
 
   wear(f, core.Equipment.CAPE_SLOT, Y.SPOTTIER_CAPE);
+  assert.equal(f.messages.filter((message) => message.includes("Achievement Diary Stage Task")).length, 1,
+    "equipping completes without another stage line");
   assert.equal(f.taskKeys.has(D.TASK.spottierCape), true);
 });
 
@@ -266,20 +274,28 @@ test("spottier cape trade takes 2 dashing kebbit furs and 800 coins, with no Hun
   assert.equal(poor.player.getInventory().getAmount(Y.DASHING_KEBBIT_FUR), 2);
 });
 
-test("only Asyff's Custom Fur Clothing dialogue opens the spottier cape service", (t) => {
+test("Asyff's and Pellem's Custom Fur Clothing dialogues open the spottier cape service; Nia's doesn't", (t) => {
   const f = serviceFixture(t, asyff);
   let started = 0;
   t.mock.method(f.player, "getDialogueManager", () => ({ startDialogues: () => { started++; } }));
-  for (const npcId of [core.NpcIdentifiers.NIA, core.NpcIdentifiers.PELLEM]) {
+  const open = (npcId) => {
     const event = { player: f.player, npcId, action: "open_interface", target: Y.CUSTOM_FUR_TARGET, handled: false };
     f.api.emitCustomEvent("npc-dialogue:action", event);
-    assert.equal(event.handled, false, "other fur merchants must keep their own service");
-  }
+    return event.handled;
+  };
+  assert.equal(open(core.NpcIdentifiers.NIA), false, "Nia keeps her own service");
   assert.equal(started, 0);
-  const event = { player: f.player, npcId: core.NpcIdentifiers.ASYFF, action: "open_interface", target: Y.CUSTOM_FUR_TARGET, handled: false };
-  f.api.emitCustomEvent("npc-dialogue:action", event);
-  assert.equal(event.handled, true);
+  // Pellem runs the same service from 46 Hunter (Wiki, Pellem: "Players must have 46 Hunter to be able to use any
+  // of Pellem's services"), as his own dialogue transcript's Custom Fur Clothing action shows.
+  f.player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 45);
+  assert.equal(open(core.NpcIdentifiers.PELLEM), true);
+  assert.equal(started, 0, "below 46 Hunter Pellem refuses");
+  assert.match(f.messages.at(-1), /46 Hunter/);
+  f.player.getSkillManager().setMaxLevel(core.Skill.HUNTER, 46);
+  assert.equal(open(core.NpcIdentifiers.PELLEM), true);
   assert.equal(started, 1);
+  assert.equal(open(core.NpcIdentifiers.ASYFF), true);
+  assert.equal(started, 2);
 });
 
 test("Asyff's Fur Clothing option opens the made-to-order trade", (t) => {

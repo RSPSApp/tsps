@@ -144,7 +144,7 @@ function enterArena(player) {
   bh.lobbyTicks.set(player, ticks);
   Hud.sendLobbyTimer(player, ticks);
   for (const prayer of core.PrayerHandler.PROTECTION_PRAYERS) core.PrayerHandler.deactivatePrayer(player, prayer);
-  if (player.isPlayerBot?.() !== true) player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "Attack", true);
+  player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "Attack", true);
   Targets.remindPenalty(player);
   api.emitCustomEvent("bounty-hunter:entered-arena", { player });
   Hud.sync(player);
@@ -158,7 +158,7 @@ function leaveArena(player, logout) {
     leftCrater(player, true);
     return;
   }
-  if (player.isPlayerBot?.() !== true) player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
+  player.getPacketSender().sendPlayerOption(ATTACK_OPTION_SLOT, "", false);
   Hud.sendImmunity(player, 0);
   Targets.remindPenalty(player);
   if (!bh.isLobbyTile(player.getLocation())) leftCrater(player, false);
@@ -322,7 +322,8 @@ function noPvpCombatExperience(event) {
   if (!bh.inArena(event.player) || !COMBAT_SKILLS.some((name) => core.Skill[name] === event.skill)) return;
   if (!isPlayer(event.player.getCombat().getTarget())) return;
   event.allow = false;
-  showFakeExperienceDrop(event.player, event.skill, event.experience);
+  // A question (SkillManager.canGainExperience) gains nothing, so it shows no drop.
+  if (!event.preview) showFakeExperienceDrop(event.player, event.skill, event.experience);
 }
 
 /** Noted for the exit gates: a player can't leave right after a special attack (7 June 2023). */
@@ -334,14 +335,20 @@ function allowWeapons(request) {
   if (bh.inArena(request.attacker) && bh.inArena(request.target)) request.allowed = true;
 }
 
-function allowLootKeys(request) {
-  if (bh.isArenaTile(request.killer.getLocation()) && bh.isArenaTile(request.victim.getLocation())) request.allowed = true;
+/** An arena fight counts as a Wilderness fight (loot keys, PvP statistics). */
+function allowArenaKill(request) {
+  if (bh.isArenaTile(request.killer?.getLocation?.()) && bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
+}
+
+/** A kill's loot keys go by where the victim died: the killer may have taken the Exit gate since. */
+function allowArenaKeys(request) {
+  if (bh.isArenaTile(request.victim?.getLocation?.())) request.allowed = true;
 }
 
 /** Respawning changes the destination, not the crater's dangerous-death rules. */
 function respawnInLobby(event) {
   const player = event.player;
-  if (event.handled || player.isPlayerBot?.() === true) return;
+  if (event.handled) return;
   const location = player.getLocation();
   if (!bh.isArenaTile(location) && !bh.isLobbyTile(location)) return;
   player.moveTo(new core.Location(bh.CRATER.lobbyArrival.x, bh.CRATER.lobbyArrival.y, 0));
@@ -366,7 +373,8 @@ module.exports = function attachArea(pluginApi, state) {
   api.onCombatHitResolved(endImmunity);
   api.onCustomEvent("bounty-hunter:weapon-area", allowWeapons);
   api.onCustomEvent("phoenix-necklace:eligible", blockPhoenixNecklace);
-  api.onCustomEvent("loot-keys:eligible-kill", allowLootKeys);
+  api.onCustomEvent("loot-keys:eligible-kill", allowArenaKeys);
+  api.onCustomEvent("pvp:wilderness-fight", allowArenaKill);
   api.onCustomEvent("player:respawn", respawnInLobby);
 };
 

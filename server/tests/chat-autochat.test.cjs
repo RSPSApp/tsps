@@ -81,6 +81,7 @@ test('an autochat line reaches listeners as type 90, or 91 from a player with a 
     const mod = listener('Mod Ash', 1, [2]);
     ChatPacketListener.handleText(mod.player, 'hello', true);
     assert.deepEqual(mod.frames[1], [ChatType.MODAUTOTYPER, '<img=2>Mod Ash', 'Hello']);
+    assert.deepEqual(mod.frames[0], ['overhead', 'Hello'], 'the crown is not drawn over the head');
 
     const plain = listener('Dave', 2, []);
     ChatPacketListener.handleText(plain.player, 'hello');
@@ -112,6 +113,35 @@ test('public chat is sentence-cased overhead and in the chatbox', () => {
     ChatPacketListener.handleText(speaker.player, 'hello there. how are you');
     assert.deepEqual(speaker.frames, [['overhead', 'Hello there. How are you'], [2, 'Bob', 'Hello there. How are you']]);
     assert.deepEqual(hears.frames, [[2, 'Bob', 'Hello there. How are you']]);
+  } finally {
+    World.getNearbyPlayersForUpdate = nearby;
+  }
+});
+
+// "<" and ">" go out as <lt> and <gt>, which the fonts draw literally. A raw "<" would start a
+// tag ("<img=1>" would draw a crown), and stripping them lost what was typed (#780).
+test('brackets in public chat are escaped, not stripped, after the 80-character cut', () => {
+  const nearby = World.getNearbyPlayersForUpdate;
+  World.getNearbyPlayersForUpdate = () => [];
+  try {
+    const speaker = listener('Bob', 7, []);
+    const hears = listener('Alice', 8, []);
+    speaker.player.getLocalPlayers = () => [hears.player];
+    ChatPacketListener.handleText(speaker.player, 'i <3 you <img=1> -> ok');
+    const text = 'I <lt>3 you <lt>img=1<gt> -<gt> ok';
+    assert.deepEqual(speaker.frames, [['overhead', text], [2, 'Bob', text]]);
+    assert.deepEqual(hears.frames, [[2, 'Bob', text]]);
+
+    const long = listener('Carol', 9, []);
+    ChatPacketListener.handleText(long.player, '<'.repeat(85));
+    assert.deepEqual(long.frames[0], ['overhead', '<lt>'.repeat(80)], 'cut at 80 typed characters, then escaped');
+
+    // The filter still reads the words without brackets: one can't split a blocked word.
+    const split = listener('Dave', 10, []);
+    const told = [];
+    split.player.sendMessage = (message) => told.push(message);
+    ChatPacketListener.handleText(split.player, 'visit site.c<o>m');
+    assert.deepEqual([split.frames, told], [[], ['Your message did not make it past the filter.']]);
   } finally {
     World.getNearbyPlayersForUpdate = nearby;
   }

@@ -46,7 +46,7 @@ test("translucent graphics of several priorities are painted lowest priority fir
     const buffer = new SceneBuffer(textureLoader, new Map(), model.verticesCount + 16, true);
     buffer.addModel(model, faces, undefined, true, new Uint16Array(model.verticesCount));
     const vertices = new Uint8Array(buffer.vertexBuf.byteArray());
-    const indices = new Int32Array(buffer.indices);
+    const indices = buffer.indices.slice();
     const facePriorities = Uint8Array.from(faces, (face) => face.renderLayer ?? face.priority);
     // Looking straight down -Z, so a more negative Z is farther.
     const view = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
@@ -55,10 +55,11 @@ test("translucent graphics of several priorities are painted lowest priority fir
     const band = (v: number) => (data.getUint32(v * ACTOR_VERTEX_STRIDE + 8, true) >>> 6) & 7;
 
     // Echo Amoxliatl's icicle spikes (spotanim 3712): black (4), dark red (5) and bright red (6)
-    // shells, the black outermost. Live paints the bright red last, over the black. The vertex
-    // packing still bands 4 with 5 for the depth bias, so the sort takes the cache priorities.
+    // shells, the black outermost. Live paints the bright red last, over the black. The sort takes
+    // the cache priorities; the vertex bands keep the model's three priorities apart too
+    // (VertexBuffer.packedPriorities, #8881).
     assert.deepEqual([...new Set(faces.map((face) => face.priority))].sort(), [4, 5, 6]);
-    assert.deepEqual([...new Set(Array.from(indices, band))].sort(), [4, 5]);
+    assert.deepEqual([...new Set(Array.from(indices, band))].sort(), [4, 5, 6]);
     assert.ok(hasMixedPriorities(vertices, indices, facePriorities));
 
     const sorted = getPainterIndices("spike", vertices, indices, view, 0, facePriorities).indices;

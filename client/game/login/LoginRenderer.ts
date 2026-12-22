@@ -5,10 +5,10 @@ import { LoginAction } from "./LoginAction";
 import type { LoginState } from "./LoginState";
 import { LOGIN_LAYOUT } from "./renderer/constants";
 import { FALLBACK_SERVERS } from "./renderer/constants";
-import type { LoginRendererHost } from "./renderer/host";
+import type { LoginRendererHost, LoginViewportMetrics } from "./renderer/host";
 import type { LoginLayoutConfig, LoginStretch, ServerListEntry, World } from "./renderer/types";
 import * as assets from "./renderer/assets";
-import { fetchLoginScreenAppearance } from "../../network/serverConnection/contentApi";
+import { fetchLoginScreenAppearance, readClientProfile, type WorldClientProfile } from "../../network/serverConnection/contentApi";
 import * as canvas from "./renderer/canvas";
 import * as controls from "./renderer/controls";
 import * as hover from "./renderer/hover";
@@ -52,6 +52,7 @@ export class LoginRenderer implements LoginRendererHost {
     containerHeight = LOGIN_LAYOUT.MAX_BG_HEIGHT;
     xPadding = 0;
     canvasWidth = this.SCENE_WIDTH;
+    safeInsets = { top: 0, right: 0, bottom: 0, left: 0 };
     canvasHeight = this.SCENE_HEIGHT;
     renderScale = 1;
     renderOffsetX = 0;
@@ -201,6 +202,14 @@ export class LoginRenderer implements LoginRendererHost {
     setMousePosition(x: number, y: number): void {
         hover.setMousePosition(this, x, y);
     }
+    /** The visual viewport in CSS pixels; its height shrinks while the soft keyboard is open. */
+    readMobileLoginViewportMetrics(): LoginViewportMetrics | undefined {
+        const viewport = typeof window === "undefined" ? undefined : window.visualViewport;
+        if (!viewport || !(viewport.width > 0) || !(viewport.height > 0)) return undefined;
+        const { width, height, offsetLeft, offsetTop } = viewport;
+        return { width, height, offsetLeft, offsetTop };
+    }
+
     updateLayout(
         canvasWidth: number,
         canvasHeight: number,
@@ -285,15 +294,22 @@ export class LoginRenderer implements LoginRendererHost {
     ): number {
         return getMobileWorldIndexAtPosition(this, state, x, y, width, height);
     }
-    async refreshClientBackground(): Promise<void> {
+    get loginAppearancePending(): boolean {
+        return !!this.titleBackgroundRequest;
+    }
+
+    async refreshClientBackground(onSettings?: (profile: WorldClientProfile | undefined, hideWorldList: boolean) => void): Promise<void> {
         this.titleBackgroundRequest?.abort();
-        this.showLoginFlames = true;
-        this.showClientLogo = true;
+        onSettings?.(undefined, false);
+        this.showLoginFlames = false;
+        this.showClientLogo = false;
+        let showFlames = true;
+        let showLogo = true;
         this.customTitleBackgroundImage?.close();
         this.customTitleBackgroundImage = undefined;
         const controller = new AbortController();
         this.titleBackgroundRequest = controller;
-        const timeout = setTimeout(() => controller.abort(), 3000);
+        const timeout = setTimeout(() => controller.abort(), 30_000);
         const aborted = new Promise<undefined>(resolve => {
             controller.signal.addEventListener("abort", () => resolve(undefined), { once: true });
         });
@@ -303,6 +319,7 @@ export class LoginRenderer implements LoginRendererHost {
                 aborted,
             ]);
             if (!appearance || controller.signal.aborted) return;
+            onSettings?.(readClientProfile(appearance.clientProfile), appearance.hideWorldList === true);
             const jpg = appearance.jpg;
             if (typeof jpg === "string" && jpg.length <= 956_000) {
                 const bytes = Uint8Array.from(atob(jpg), char => char.charCodeAt(0));
@@ -313,15 +330,23 @@ export class LoginRenderer implements LoginRendererHost {
                     }),
                     aborted,
                 ]);
-                if (!image) return;
+                if (!image || controller.signal.aborted) {
+                    image?.close();
+                    return;
+                }
                 this.customTitleBackgroundImage = image;
             }
-            this.showLoginFlames = appearance.showFlames !== false;
-            this.showClientLogo = appearance.showLogo !== false;
+            showFlames = appearance.showFlames !== false;
+            showLogo = appearance.showLogo !== false;
         } catch (error) {
             if (!controller.signal.aborted) console.debug("[LoginRenderer] World background unavailable", error);
         } finally {
             clearTimeout(timeout);
+            if (this.titleBackgroundRequest === controller) {
+                this.titleBackgroundRequest = undefined;
+                this.showLoginFlames = showFlames;
+                this.showClientLogo = showLogo;
+            }
         }
     }
 

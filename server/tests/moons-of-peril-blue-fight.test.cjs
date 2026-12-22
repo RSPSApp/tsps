@@ -83,13 +83,52 @@ test("the marked ice block shows the live headbar, empties on the last punch and
   assert.equal(block.isHitpointsLocked(), true);
   assert.equal(block.getHitpoints(), 72);
   const shown = [];
-  for (let punch = 0; punch < 9; punch++) {
+  // 9 a punch, eight to break it (rsprox 1693, rev 226, normal world: 72, 63, ... 0; league worlds show 8).
+  for (let punch = 0; punch < 8; punch++) {
     const part = { setDamage() {}, setSplatTypes() {} };
     Blue.hitBlock(block, { getHits: () => [part], getAttacker: () => player, updateTotalDamage() {} });
     shown.push(block.getDisplayedHealth().current);
   }
-  assert.deepEqual(shown, [64, 56, 48, 40, 32, 24, 16, 8, 0]);
+  assert.deepEqual(shown, [63, 54, 45, 36, 27, 18, 9, 0]);
   assert.equal(fight.state.retrieved, true, "the weapon is back");
+});
+
+test("walking in partway through Weapon Freeze gives a block scaled to the time left (rsprox 1104)", (t) => {
+  const { player, fight, last } = enter(t);
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));
+  // In 21 ticks into the special: the capture's block takes six punches (48 at rev 237's 8 a punch).
+  fight.startSpecial(Blue.freeze, 21);
+  assert.equal(fight.state.sapped, 54);
+  assert.equal(last("sapped"), 54);
+  const block = fight.state.blocks[fight.state.target];
+  const shown = [];
+  for (let punch = 0; punch < 6; punch++) {
+    const part = { setDamage() {}, setSplatTypes() {} };
+    Blue.hitBlock(block, { getHits: () => [part], getAttacker: () => player, updateTotalDamage() {} });
+    shown.push(block.getDisplayedHealth().current);
+  }
+  assert.deepEqual(shown, [45, 36, 27, 18, 9, 0]);
+  assert.equal(fight.state.retrieved, true, "the weapon is back after six punches");
+});
+
+test("Weapon Freeze keeps the full block from the start and at least one punch near the burst", (t) => {
+  const { fight } = enter(t);
+  for (const [offset, hp] of [[0, 72], [4, 72], [5, 72], [22, 45], [50, 9]]) {
+    fight.startSpecial(Blue.freeze, offset);
+    assert.equal(fight.state.sapped, hp, `offset ${offset}`);
+  }
+});
+
+test("walking in after the blocks burst freezes nothing", (t) => {
+  const { player, fight } = enter(t);
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));
+  let hurt = 0;
+  fight.hurt = () => { hurt++; return 1; };
+  fight.startSpecial(Blue.freeze, 52);
+  for (let offset = 52; offset <= 57; offset++) fight.tickSpecial(Blue.freeze, offset);
+  assert.equal(player.getEquipment().getItems()[core.Equipment.WEAPON_SLOT].getId(), core.ItemIdentifiers.DRAGON_DAGGER);
+  assert.equal(fight.state.blocks.length, 0);
+  assert.equal(hurt, 0);
 });
 
 test("the ice floor strikes three ticks after it rises, so a step on the second tick is in time", (t) => {

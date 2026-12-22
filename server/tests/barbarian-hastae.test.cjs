@@ -17,6 +17,8 @@ const {TEXT} = require('../plugins/npcs/barbariantraining/Hastae.BarbarianTraini
 
 const TRAINING = "Let's talk about my training.";
 const LEAVE = "I'd better get going.";
+const NOTES = "Do you have anything for me?";
+const SPIRITS = "Could you tell me more of these spirits you continually refer to?";
 let core, otto, serial = 0;
 const eliteKandarin = new WeakSet();
 const hookErrors = [], oldError = console.error;
@@ -62,7 +64,7 @@ function fixture(t, {trained = true, items = [], coins = 0} = {}) {
   p.setLocation(new core.Location(2502, 3487, 0));
   assert.equal(core.World.getPlayers().add(p), true);
   p.needsPlacement = false;
-  if (trained) p.setAttribute('barbarian-training', {fishingRod: 3, harpoon: 3, spear: 3, hasta: 3});
+  if (trained) p.setAttribute('barbarian-training', {fishingRod: 3, harpoon: 3, spear: 3, hasta: 3, firemaking: 3, pyreShips: 1});
   for (const id of items) p.getInventory().adds(id, 1);
   if (coins) p.getInventory().adds(core.ItemIdentifiers.COINS, coins);
   const connection = new ClientConnection(channel); connection.player = p;
@@ -116,7 +118,7 @@ const xyz = l => [l.getX(), l.getY(), l.getZ()];
 const at = p => xyz(p.getLocation());
 
 async function toSpearPrompt(f) {
-  assert.deepEqual(await f.talk(), [TRAINING, TEXT.top, LEAVE]);
+  assert.deepEqual(await f.talk(), [TRAINING, NOTES, TEXT.top, SPIRITS, LEAVE]);
   await f.choose(TEXT.top);
   assert.deepEqual(await f.readTo(), [TEXT.top, TEXT.topReply]);
   assert.deepEqual(f.current().getOptions(), [TEXT.spear, TEXT.forget], 'only what the player carries (rec 1529)');
@@ -161,7 +163,7 @@ test('the anvil scene plays the hammer form, its two strikes and the captured ca
   const I = core.ItemIdentifiers;
   const f = fixture(t, {items: [I.ZAMORAKIAN_HASTA]}), p = f.p;
   const scenes = Training._test.hastae()._test.Scenes;
-  assert.deepEqual(await f.talk(), [TRAINING, TEXT.top, LEAVE]);
+  assert.deepEqual(await f.talk(), [TRAINING, NOTES, TEXT.top, SPIRITS, LEAVE]);
   await f.choose(TEXT.top); await f.readTo();
   assert.deepEqual(f.current().getOptions(), [TEXT.hasta, TEXT.forget]);
   await f.choose(TEXT.hasta);
@@ -223,7 +225,7 @@ test('No. keeps the spear; untrained players get no spear conversion, but anyone
   assert.ok(!options.includes(TRAINING), 'untrained players keep the topics menu');
   untrained.p.getPacketSender().sendInterfaceRemoval();
   untrained.p.getInventory().adds(I.ZAMORAKIAN_HASTA, 1);
-  assert.deepEqual(await untrained.talk(), [TRAINING, TEXT.top, LEAVE]);
+  assert.deepEqual(await untrained.talk(), [TRAINING, TEXT.top, LEAVE], 'notes and the spirits come with the pyre ship lesson');
   await untrained.choose(TEXT.top); await untrained.readTo();
   assert.deepEqual(untrained.current().getOptions(), [TEXT.hasta, TEXT.forget]);
 });
@@ -259,4 +261,37 @@ test('a logout inside the scene keeps the spear and coins and saves the player o
   for (let i = 0; i < 16; i++) f.tick();
   assert.deepEqual(at(p), [2503, 3487, 0], 'saved at the exit');
   assert.deepEqual([count(p, I.ZAMORAKIAN_SPEAR), count(p, I.ZAMORAKIAN_HASTA), count(p, I.COINS)], [1, 0, 300000]);
+});
+
+
+test('Otto opens training directly until the pyre-ship lesson, including completed bow firemaking', async t => {
+  const f = fixture(t, {trained: false});
+  const topics = [Training._test.TOPIC.harpoon, Training._test.TOPIC.rod,
+    Training._test.TOPIC.firemaking, Training._test.TOPIC.farming, Training._test.TOPIC.leave];
+  const INTRO = Training._test.INTRO;
+  assert.deepEqual(await f.talk(), [INTRO.youThinkSo, INTRO.whoAreYou, INTRO.notRelated, INTRO.tooBusy],
+    'a new player hears Otto\'s first-time introduction (rsprox 243/920851)');
+  await f.choose(INTRO.youThinkSo);
+  await f.readTo();
+  assert.deepEqual(f.current().getOptions(), topics, 'then the recorded training topics directly');
+  f.p.getPacketSender().sendInterfaceRemoval();
+  f.p.setAttribute('barbarian-training', {firemaking: 3});
+  const afterFiremaking = await f.talk();
+  assert.ok(afterFiremaking.includes(Training._test.TOPIC.pyreShips), 'pyre ships can be learnt after firemaking');
+  assert.ok(!afterFiremaking.includes(TRAINING) && !afterFiremaking.includes(NOTES) && !afterFiremaking.includes(SPIRITS),
+    'the pyre-ship lesson is still needed before the top menu');
+});
+
+test('after learning of pyre ships My notes and spirits return to the recorded top menu', async t => {
+  const f = fixture(t, {trained: false}), p = f.p;
+  p.setAttribute('barbarian-training', {pyreShips: 1});
+  assert.deepEqual(await f.talk(), [TRAINING, NOTES, SPIRITS, LEAVE]);
+  await f.choose(NOTES);
+  await f.readTo();
+  assert.equal(count(p, core.ItemIdentifiers.MY_NOTES), 1, 'the actual dialogue gives the book');
+  assert.deepEqual(f.current().getOptions(), [TRAINING, SPIRITS, LEAVE], 'returns to the top menu with notes hidden');
+  await f.choose(SPIRITS);
+  await f.readTo();
+  assert.deepEqual(f.current().getOptions(), [TRAINING, SPIRITS, LEAVE], 'spirits returns directly to the same menu');
+  assert.equal(count(p, core.ItemIdentifiers.MY_NOTES), 1, 'no duplicate book');
 });

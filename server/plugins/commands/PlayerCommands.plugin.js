@@ -124,14 +124,16 @@ function canChangeSkull(player) {
 /**
  * A self-skull only adds to a skull already there: a red one stays red and the longer timer stays (Wiki, Skull
  * (status): nothing shortens a PvP skull but death), so these commands never shed a real skull's item loss.
- * When that changes nothing (the same skull, with at least as long left), nothing is sent either.
+ * When that changes nothing (the same skull, with at least as long left), nothing is sent either. The Forinthry
+ * surge's skull is a white one with its own icon, so ::skull leaves it as it is.
  */
 function skullAtLeast(player, type, duration) {
   const wasSkulled = player.isSkulled();
   const before = wasSkulled ? player.getSkullTimer() : 0;
-  const keepRed = wasSkulled && player.getSkullType() === SkullType.RED_SKULL;
-  const skull = keepRed ? SkullType.RED_SKULL : type;
-  if (wasSkulled && player.getSkullType() === skull && before >= core.Misc.getTicks(duration)) return;
+  const current = wasSkulled ? player.getSkullType() : null;
+  const keep = current === SkullType.RED_SKULL || (current === SkullType.FORINTHRY_SURGE && type === SkullType.WHITE_SKULL);
+  const skull = keep ? current : type;
+  if (current === skull && before >= core.Misc.getTicks(duration)) return;
   CombatFactory.skull(player, skull, duration);
   if (player.getSkullTimer() < before) player.setSkullTimer(before);
 }
@@ -203,7 +205,10 @@ module.exports = {
     }, undefined, "Open the store");
 
     api.registerCommand("timeplayed", ({ player }) => {
-      player.forceChat(`I've been playing for ${Misc.getFormattedPlayTime(player)}.`);
+      // The Character Summary's Time Played: the saved total plus this session.
+      const time = { player, milliseconds: 0 };
+      api.emitCustomEvent("account:play-time", time);
+      player.forceChat(`I've been playing for ${Misc.getFormattedPlayTime(time.milliseconds)}.`);
       return true;
     }, undefined, "Say your play time");
 

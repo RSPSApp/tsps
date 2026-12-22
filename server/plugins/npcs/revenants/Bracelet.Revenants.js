@@ -133,9 +133,9 @@ function uncharge({ player, item }) {
 function dismantle({ player, slot }) {
   const inventory = player.getInventory();
   if (inventory.getItems()[slot]?.getId?.() !== ITEMS.BRACELET_UNCHARGED) return;
-  inventory.deleteAtSlot(slot, 1);
-  inventory.adds(ITEMS.ETHER, DISMANTLE_ETHER);
-  player.sendMessage(`You dismantle the bracelet into ${DISMANTLE_ETHER} revenant ether.`);
+  const amount = DISMANTLE_ETHER;
+  if (!Revenants.exchangeForStack(player, [{ slot, id: ITEMS.BRACELET_UNCHARGED, amount: 1 }], ITEMS.ETHER, amount)) return;
+  player.sendMessage(`You dismantle the bracelet into ${amount.toLocaleString("en-US")} revenant ether.`);
 }
 
 /** Always lost on death; its ether drops beside it (Wiki). */
@@ -152,17 +152,26 @@ function emptyForDeathDrop(item) {
   return amount;
 }
 
-/** A charged bracelet drops uncharged, with its ether beside it (Wiki: always lost on death). */
+/**
+ * A charged bracelet, always lost (Wiki). A player's kill drops it uncharged with its ether beside it (Wiki); any other
+ * death loses it whole (rsprox 234/3276, ticks 6350-6354: back from Death still charged), with what else it loses
+ * (`extraDrops`): to a retrieval service or the grave, or the floor where there is neither, outside an instance.
+ */
 function braceletDeathDrop(event) {
   const id = event.item?.getId?.();
   if (id !== ITEMS.BRACELET_CHARGED || !event.shouldDropItems) return;
+  event.handled = true;
+  const killer = event.killer?.isPlayer?.() ? event.killer.getAsPlayer() : null;
+  if (!killer || killer === event.player) {
+    event.extraDrops.push(event.item);
+    return;
+  }
   const { core } = Revenants;
   const ether = emptyForDeathDrop(event.item);
-  // An Ironman killer takes neither: they drop for the victim (PlayerDeathTask.lootOwner).
-  const owner = event.killer?.isPlayer?.() ? core.PlayerDeathTask.lootOwner(event.player, event.killer.getAsPlayer()) : event.player;
-  core.ItemOnGroundManager.registerLocation(owner, new core.Item(ITEMS.BRACELET_UNCHARGED, 1), event.location);
-  if (ether > 0) core.ItemOnGroundManager.registerLocation(owner, new core.Item(ITEMS.ETHER, ether), event.location);
-  event.handled = true;
+  const drops = [new core.Item(ITEMS.BRACELET_UNCHARGED, 1)];
+  if (ether > 0) drops.push(new core.Item(ITEMS.ETHER, ether));
+  // An Ironman killer takes neither: they drop for the victim (PlayerDeathTask.dropLoot).
+  for (const drop of drops) core.PlayerDeathTask.dropLoot({ ...event, killer }, drop);
 }
 
 let pluginApi = null;
@@ -172,11 +181,12 @@ module.exports = function attachBracelet(api) {
   api.persistAttribute(ABSORB_ATTRIBUTE);
   api.onItemOnItem("Revenant ether", "Bracelet of ethereum", chargeWithEther);
   api.onItemOnItem("Revenant ether", "Bracelet of ethereum (uncharged)", chargeWithEther);
+  // Worn, both bracelets offer "Check" and "Toggle absorption" (no hyphen, unlike the inventory's).
   api.onItemAction("Bracelet of ethereum", {
-    Check: check, "Toggle-absorption": toggleAbsorption, Uncharge: uncharge,
+    Check: check, "Toggle-absorption": toggleAbsorption, "Toggle absorption": toggleAbsorption, Uncharge: uncharge,
   });
   api.onItemAction("Bracelet of ethereum (uncharged)", {
-    "Toggle-absorption": toggleAbsorption, Dismantle: dismantle,
+    Check: check, "Toggle-absorption": toggleAbsorption, "Toggle absorption": toggleAbsorption, Dismantle: dismantle,
   });
   api.onShouldKeepItemOnDeath(neverKept);
   api.onPlayerDeathItemDrop(braceletDeathDrop);

@@ -45,7 +45,6 @@ const names = (items) => items.map((item) => item.getDefinition().getName());
 test('Bounty Hunter bots use normal death drops, including Protect Item', (t) => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
-  const botLoot = require('../plugins/bots/runtime/DeathLoot.PlayerBots');
   const at = new Location(3446, 4005);
   const whip = new Item(I.ABYSSAL_WHIP, 1);
   const sword = new Item(I.RUNE_SCIMITAR, 1);
@@ -69,14 +68,8 @@ test('Bounty Hunter bots use normal death drops, including Protect Item', (t) =>
     PluginManager.emitPlayerDeathItemDrop = emitItemDrop;
     ItemOnGroundManager.registerLocation = register;
   });
-  botLoot.initBotDeathLootCoreAccess({
-    getWorld: () => ({}),
-    getItemOnGroundManager: () => ({ registerNonGlobals: () => assert.fail('BH must use core drops') }),
-  });
-  PluginManager.emitPlayerDeathItemDrop = (event) => {
-    botLoot.handleBotDeathItemDrop(event);
-    return event.handled;
-  };
+  // No bot handler: a bot's drop takes the player route (nothing marks it handled).
+  PluginManager.emitPlayerDeathItemDrop = (event) => event.handled;
   ItemOnGroundManager.registerLocation = (owner, item, position) => {
     assert.equal(owner, killer);
     assert.equal(position, at);
@@ -109,6 +102,28 @@ test('the kept items are the most valuable by Grand Exchange price, not store va
   assert.deepEqual(names(PlayerDeathTask.getItemsToKeep(fakePlayer({ items, skulled: true, protectItem: true }))), ['Ranger boots']);
 });
 
+test('a thin live quote does not take a kept slot: items rank by their guide price', (t) => {
+  // The live quote snapshot has an iron longsword at a 1,000,000 high against a 122 guide price; the
+  // in-game guide price is what the Wiki's "effective Grand Exchange value" and the interface's
+  // "Guide risk value" name. Set here so a price refresh cannot change the case.
+  const longsword = new Item(I.IRON_LONGSWORD, 1);
+  const boots = new Item(I.DRAGON_BOOTS, 1);
+  const definition = longsword.getDefinition();
+  const bootsDefinition = boots.getDefinition();
+  const previous = [definition.grandExchangeValue, definition.guidePrice, bootsDefinition.grandExchangeValue, bootsDefinition.guidePrice];
+  t.after(() => {
+    [definition.grandExchangeValue, definition.guidePrice, bootsDefinition.grandExchangeValue, bootsDefinition.guidePrice] = previous;
+  });
+  definition.grandExchangeValue = 1000000;
+  definition.guidePrice = 122;
+  bootsDefinition.grandExchangeValue = 180000;
+  bootsDefinition.guidePrice = 175000;
+  assert.equal(PlayerDeathTask.keepValue(longsword), 122);
+  assert.equal(PlayerDeathTask.keepValue(boots), 175000);
+  const kept = PlayerDeathTask.getItemsToKeep(fakePlayer({ items: [longsword, boots], skulled: true, protectItem: true }));
+  assert.deepEqual(names(kept), ['Dragon boots']);
+});
+
 test('an item with no Grand Exchange price is ranked by its high alchemy value (Wiki: Items Kept on Death)', () => {
   // Dragon defender: store value 68,007, so an alchemy value of 40,804, though it cannot be alchemised
   // (Wiki: Not alchemisable; item-alch.json gives it none). A dragon scimitar trades for more than the
@@ -125,7 +140,7 @@ test('an item with no Grand Exchange price is ranked by its high alchemy value (
   assert.deepEqual(names(PlayerDeathTask.getItemsToKeep(player)), ['Dragon scimitar']);
 });
 
-test('the Items Kept on Death interface shows what a death keeps, and prices the risk at Grand Exchange value', () => {
+test('the Items Kept on Death interface shows what a death keeps, and prices the risk at Grand Exchange guide price', () => {
   // rsprox recording 430: the kept list holds an untradeable max cape, and turning Protect Item on
   // moved a sanfew serum (store value 300) to the kept side, lowering the guide risk value by 18,569.
   const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -159,7 +174,7 @@ test('the Items Kept on Death interface shows what a death keeps, and prices the
   const kept = args.slice(6, 9).map((id) => new Item(id, 1).getDefinition().getName()).sort();
   assert.deepEqual(kept, ['Berserker ring', 'Max cape', 'Ranger boots']);
   const risk = [I.RUNE_PLATEBODY, I.RUNE_PLATELEGS, I.RUNE_KITESHIELD]
-    .reduce((sum, id) => sum + new Item(id, 1).getDefinition().getGrandExchangeValue(), 0);
+    .reduce((sum, id) => sum + new Item(id, 1).getDefinition().getGuidePrice(), 0);
   assert.equal(sent.strings[0], `Guide risk value:<br><col=ffffff>${risk.toLocaleString()}</col>`);
 });
 
@@ -319,9 +334,9 @@ test('the death preview does not protect unkept untradeables that a PvM grave ta
     ...fakePlayer({ items }),
     setInterfaceId() {}, getInterfaceId: () => 4, getPacketSender: () => sender,
   };
-  for (const exception of ['ultimate', 'bot', 'config-disabled', 'plugin-disabled']) {
+  // A bot makes a grave like any player, so it is no exception.
+  for (const exception of ['ultimate', 'config-disabled', 'plugin-disabled']) {
     player.ironmanMode = exception === 'ultimate' ? 'ultimate' : null;
-    player.isPlayerBot = () => exception === 'bot';
     gravesEnabled = exception !== 'config-disabled';
     if (exception === 'plugin-disabled') custom.delete('gravestones:makes-grave');
     handlers.get((387 << 16) | 5)({ player });
@@ -455,6 +470,57 @@ test('an unkept upgraded staff splits into its staff and orb for a Wilderness ki
     'a preset staff is deleted, never split into free components');
 });
 
+test('an unprotected Wilderness death of the bonecrusher necklace drops the tail and necklace for the killer and keeps the bonecrusher (Wiki)', (t) => {
+  const { PluginManager } = require('../dist/plugins/PluginManager');
+  const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  const emitItemDrop = PluginManager.emitPlayerDeathItemDrop;
+  const register = ItemOnGroundManager.registerLocation;
+  t.after(() => {
+    PluginManager.emitPlayerDeathItemDrop = emitItemDrop;
+    ItemOnGroundManager.registerLocation = register;
+  });
+  PluginManager.emitPlayerDeathItemDrop = (event) => event.handled;
+  const container = (items) => ({
+    getItems: () => items, getValidItems: () => items,
+    resetItems() { items.length = 0; return this; }, refreshItems() { return this; },
+  });
+  // `where` is the death spot; `worn` puts the necklace on (the amulet slot) instead of in the inventory.
+  const die = ({ where, skulled = false, protectItem = false, pvp = true, worn = false }) => {
+    const necklace = new Item(I.BONECRUSHER_NECKLACE, 1);
+    const inventory = container(worn ? [] : [necklace]);
+    const equipment = container(worn ? [necklace] : []);
+    const victim = {
+      ...fakePlayer({ items: [], skulled, protectItem, location: where }),
+      getInventory: () => inventory, getEquipment: () => equipment,
+      getUsername: () => 'Necklace', isPlayerBot: () => false, getDisplayName: () => 'Necklace',
+    };
+    const killer = pvp ? { getLocation: () => where, sendMessage() {}, isPlayer: () => true } : null;
+    const ground = [];
+    ItemOnGroundManager.registerLocation = (owner, item) => { ground.push(item); };
+    const kept = PlayerDeathTask.dropItems(victim, killer, where);
+    return { kept, ground, necklace };
+  };
+  for (const worn of [false, true]) {
+    const lost = die({ where: WILDERNESS, skulled: true, worn });
+    assert.deepEqual(names(lost.ground).sort(), ['Dragonbone necklace', 'Hydra tail'], `the killer's drop (worn: ${worn})`);
+    assert.deepEqual(names(lost.kept), ['Bonecrusher'], `only the bonecrusher stays (worn: ${worn})`);
+    assert.ok(!lost.kept.includes(lost.necklace) && !lost.ground.includes(lost.necklace), 'the necklace itself is gone');
+  }
+  // Protected: one of the kept items, so it stays whole (skulled with Protect Item keeps one item).
+  const protectedDeath = die({ where: WILDERNESS, skulled: true, protectItem: true });
+  assert.deepEqual(names(protectedDeath.kept), ['Bonecrusher necklace']);
+  assert.deepEqual(protectedDeath.ground, []);
+  const unskulled = die({ where: WILDERNESS });
+  assert.deepEqual(names(unskulled.kept), ['Bonecrusher necklace'], 'unskulled keeps three items');
+  // No player killer, or outside the Wilderness: whole, as before.
+  const pvm = die({ where: WILDERNESS, skulled: true, pvp: false });
+  assert.deepEqual(names(pvm.kept), ['Bonecrusher necklace']);
+  assert.deepEqual(pvm.ground, []);
+  const safe = die({ where: EDGEVILLE, skulled: true });
+  assert.deepEqual(names(safe.kept), ['Bonecrusher necklace']);
+  assert.deepEqual(safe.ground, []);
+});
+
 test('the Volatile and Eldritch specials show their cache graphics', () => {
   const { PluginManager } = require('../dist/plugins/PluginManager');
   const core = { ...PluginManager.getCoreApi(), CombatSpecial: { drain() {} } };
@@ -488,10 +554,10 @@ test('the Volatile and Eldritch specials show their cache graphics', () => {
 test('kept items retain their per-item charges and infusion after death',()=>{
  const {PluginManager}=require('../dist/plugins/PluginManager'),{ItemOnGroundManager}=require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
  const sword=new Item(I.ARCLIGHT_INACTIVE_,1).setMetaValue('arclight',{charges:0,infusion:7200}),kept=[];
- let carried=[sword];const inventory={getItems:()=>carried,getValidItems:()=>carried,resetItems(){carried=[];return this;},refreshItems(){return this;},addItem:i=>{kept.push(i);return inventory;},adds:(id,n)=>{kept.push(new Item(id,n));return inventory;}};
+ let carried=[sword];const inventory={getItems:()=>carried,getValidItems:()=>carried,resetItems(){carried=[];return this;},refreshItems(){return this;},canTake:()=>true,addItem:i=>{kept.push(i);return inventory;},adds:(id,n)=>{kept.push(new Item(id,n));return inventory;}};
  const equipment={getItems:()=>[],getValidItems:()=>[],resetItems(){return this;},refreshItems(){return this;}};
  const player={...fakePlayer({items:carried}),getInventory:()=>inventory,getEquipment:()=>equipment,getCombat:()=>({getRecentDamagerEntries:()=>[],getKiller:()=>null}),resetAttributes(){},isPlayerBot:()=>false,
-  getAttribute:()=>undefined,setAttribute(){},sendMessage(){},getPacketSender:()=>({sendJingle(){return this;}})};
+  getArea:()=>null,getAttribute:()=>undefined,setAttribute(){},sendMessage(){},getPacketSender:()=>({sendJingle(){return this;}})};
  const originals=new Map(['emitShouldDropItemsOnDeath','emitPlayerDeathItemDrop','emitPlayerDefeated','emitPlayerDeath'].map(k=>[k,PluginManager[k]])),register=ItemOnGroundManager.registerLocation;
  try{
   PluginManager.emitShouldDropItemsOnDeath=()=>true;PluginManager.emitPlayerDeathItemDrop=()=>false;PluginManager.emitPlayerDefeated=()=>{};PluginManager.emitPlayerDeath=()=>true;ItemOnGroundManager.registerLocation=()=>null;
@@ -520,22 +586,22 @@ test('ordinary preview matches completed death across skull and Protect Item sta
     const definition = ItemDefinition.forId(id);
     assert.notEqual(definition, ItemDefinition.DEFAULT, `real guide definition ${id}`);
     return { id, value, definition,
-      descriptor: Object.getOwnPropertyDescriptor(definition, 'grandExchangeValue') };
+      descriptor: Object.getOwnPropertyDescriptor(definition, 'guidePrice') };
   });
   assert.equal(new Set(priceInputs.map(input => input.definition)).size, prices.size, 'six distinct real definitions');
   // Register exact restoration before the first write, including setup/subtest failures.
   t.after(() => {
     for (const { definition, descriptor } of priceInputs) {
       if (descriptor === undefined) {
-        assert.equal(Reflect.deleteProperty(definition, 'grandExchangeValue'), true);
+        assert.equal(Reflect.deleteProperty(definition, 'guidePrice'), true);
       } else {
-        Object.defineProperty(definition, 'grandExchangeValue', descriptor);
+        Object.defineProperty(definition, 'guidePrice', descriptor);
       }
     }
   });
   for (const { id, value, definition, descriptor } of priceInputs) {
     assert.ok(descriptor === undefined || ('value' in descriptor && descriptor.writable), `writable guide input ${id}`);
-    Object.defineProperty(definition, 'grandExchangeValue', descriptor
+    Object.defineProperty(definition, 'guidePrice', descriptor
       ? { ...descriptor, value }
       : { value, writable: true, enumerable: true, configurable: true });
   }
@@ -619,8 +685,8 @@ test('ordinary preview matches completed death across skull and Protect Item sta
       assert.equal(item.isTradeable(), true, `ordinary tradeable ${item.getId()}`);
       assert.equal(item.isLostOnDeath(), false, `no preset/lost flag ${item.getId()}`);
       assert.equal(item.getMeta(), null, `no metadata ${item.getId()}`);
-      assert.equal(item.getDefinition().hasGrandExchangeValue(), true);
-      assert.equal(item.getDefinition().getGrandExchangeValue(), prices.get(item.getId()), `injected guide ${item.getId()}`);
+      assert.equal(item.getDefinition().hasGuidePrice(), true);
+      assert.equal(item.getDefinition().getGuidePrice(), prices.get(item.getId()), `injected guide ${item.getId()}`);
       assert.equal(PluginManager.emitShouldKeepItemOnDeath(player, item) ?? null, null, 'no special keep hook');
     }
     assert.equal(PluginManager.emitShouldDropItemsOnDeath(player, null) ?? null, null, 'ordinary core loss policy');

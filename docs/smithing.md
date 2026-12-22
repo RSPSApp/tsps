@@ -36,7 +36,8 @@ Smelting at furnaces and smithing at anvils (`server/plugins/skills/Smithing.plu
 
 - **Smith** opens interface 312 on the bar the player used, or the best carried bar they can make something from, or the lowest carried bar. It sets varbit `smithing_bar_type` and varp `makexcrafting` to the quantity the server will use: the player's remembered choice, or All if they have not chosen one (recs 1102, 1610; [Halloween 2017 & Make-All](https://secure.runescape.com/m=news/halloween-2017--make-all?oldschool=1)). The client highlights All when `makexcrafting >= min(28, bars)` (script 2928), so sending the bar count preselects All while the server smiths one (issue #830).
 - **With no bar:** message box "You should select an item from your inventory and use it on the anvil." (recs 321, 1105, 1515, 3315, 4012).
-- **A click** sets `smithing_bar_lasttype` and `smithing_item_lasttype`, closes the interface and plays `human_smithing` (898) on the same tick. The first item comes 3 ticks later, then one every 5, each replaying `human_smithing` 15 client cycles into its tick (recs 96, 1106, 1610, 1757, 3461).
+- **A click** sets `smithing_bar_lasttype` and `smithing_item_lasttype`, closes the interface and plays `human_smithing` (898) on the same tick. The first item comes 3 ticks later, then one every 5, each but the last replaying `human_smithing` 15 client cycles into its tick (recs 96, 1106, 1610, 1757, 3461; no replay with the final item in 1098, 1102, 3461).
+- **Closing** 312 by any route is followed by client script 6123 (recs 100, 100725). Opening it sets varc 989, which keeps typing from chat and the searches while a main modal is open, and nothing else clears it (issue #775). The clan hall piano (698) sets the same varc and is closed the same way; no recording shows that one.
 - **Above the player's level:** the interface closes with a message box naming the product in title case: "You need a Smithing level of 7 to make a Bronze Full Helm." (rec 68, Leagues V).
 - **Messages:** "You hammer the steel and make ten dart tips.", on the spam channel. Captured (rev 237+): a platebody, a plateskirt, fifteen arrowtips, ten crossbow bolts, a two-handed sword, ten dart tips, a dagger, an axe, a full helm, a medium helm, a kite shield, a square shield, a pair of plate legs, some keel parts, a mithril grapple tip, a bullseye lantern. The other phrases follow the same style **(unverified)**.
 - **Experience** is the bar's rate times the bars used (Wiki: 12.5 bronze ... 75 runite, 60 lovakite). Keel parts take 5 bars (187.5 XP for steel); Shayzien armour (1)-(5) comes from lovakite.
@@ -72,13 +73,13 @@ Smelting at furnaces and smithing at anvils (`server/plugins/skills/Smithing.plu
 
 [Barbarian Training](https://oldschool.runescape.wiki/w/Barbarian_Training#Smithing) requires Barbarian Fishing, Tai Bwo Wannai Trio, Tamayu's post-quest combat training and a nonboostable base Smithing level of 5. The lesson owner enforces that base level; higher-tier recipe levels continue to accept ordinary current-level boosts. This implementation interprets completed Barbarian Fishing as both existing rod and barehanded-fishing reports. Tai Bwo Wannai Trio completion alone does not substitute for claiming Tamayu's reward. No firemaking requirement is added from the conflicting comment in the local Quest Helper reference.
 
-Otto's spear topic plays the existing Wiki transcript's appropriate quest-condition branch. After the instruction, manufacture a spear on a barbarian anvil and report to Otto; he then offers the hasta instruction. Manufacture a hasta and report again. Reports do not consume the weapons. Each section saves its own 0/1/2/3 stage (untaught/instructed/manufactured/reported) in the existing `barbarian-training` object and synchronizes `brut_smith_spear` (3762) or `brut_smith_hasta` (3763) at login. A carried, bought or withdrawn weapon cannot advance manufacture progress.
+Otto's spear topic plays the existing Wiki transcript's appropriate quest-condition branch. After the instruction, manufacture a spear on a barbarian anvil and report to Otto ("I've created a spear!", then "I've created a hasta!"; rsprox 243/970002 ticks 5025 and 5144); he then offers the hasta instruction. Manufacture a hasta and report again. Reports do not consume the weapons. Each section saves its own 0/1/2/3 stage (untaught/instructed/manufactured/reported) in the existing `barbarian-training` object and synchronizes `brut_smith_spear` (3762) or `brut_smith_hasta` (3763) at login. A carried, bought or withdrawn weapon cannot advance manufacture progress.
 
 `Spears.Smithing` asks `smithing:unlocked` separately for `barbarian_spear` and `barbarian_hasta`. An unanswered request denies crafting; discovery of a registered whole miniquest is not a permission. The obsolete unwritten `barbarian-training:smithing` boolean does not fabricate either lesson. Permission is checked again when selecting a product and on every production tick. The existing two-entry menu remains; choosing an untaught hasta refuses without spending materials.
 
 The action keeps its original anvil, player tile, area and teleport serial through selection and production. Moving, teleporting away and back, losing permission/materials/hammer, or disconnecting cannot spend a later pair of inputs. It consumes unrestricted current bar/log slots, checks capacity after consumption and then grants the product, XP and compatible `smithing:success` event with `source: "barbarian-anvil"` and station provenance. Kandarin diary listeners keep their existing item event.
 
-Evidence limits: capture 237/01149 ticks 9533-9536 shows the Tai Bwo Wannai refusal. Capture 227/910394 shows the successful instruction but is Leagues V. No normal-world capture establishes the precise fishing conjunction or smithing lesson/report stage boundary. Recording progress when the required final NPC reply starts is an explicit choice consistent with the established rod lesson; missing or truncated instructions fail closed. This slice does not add Zamorakian conversion, equipment requirements or whole-miniquest completion aggregation.
+Evidence limits: capture 237/01149 ticks 9533-9536 shows the Tai Bwo Wannai refusal. Capture 227/910394 shows the successful instruction but is Leagues V. No normal-world capture establishes the precise fishing conjunction. Progress is recorded as the required final NPC reply starts, as in normal-world capture 243/970002 (ticks 4966, 5032, 5087 and 5157); missing or truncated instructions fail closed. This slice does not add Zamorakian conversion, equipment requirements or whole-miniquest completion aggregation.
 
 `server/tests/barbarian-smithing-native.test.cjs` exercises actual Player, Inventory, map anvil, NPC dialogue packets, CreationMenu, Smithing task, Tamayu reward transcript and PlayerSave codec/apply/login. Controlled quest/fishing prerequisite setup is distinguished from the reward and manufacturing paths actually exercised. Existing training, rod, smithing and Kandarin diary tests cover affected consumers; the full suite is not required for these plugin-local changes.
 
@@ -86,7 +87,7 @@ A rendered native walkthrough verified both complete instruction/craft/report pa
 
 ### Otto's hastae service
 
-`npcs/barbariantraining/Hastae.BarbarianTraining.js`. Carrying a Zamorakian spear (with the Fishing and Smithing parts told to Otto), a Zamorakian hasta or a broken dragon hasta, Otto's greeting leads to a top-level menu: "Let's talk about my training." (the training topics), "Can you help me with hastae?", "I'd better get going." (rsprox recording 1529, rev 224, tick 493). The hastae menu lists only the services for what the player carries, then "Actually, forget I asked." (rec 1529 tick 504). Words follow the Otto Godblessed transcript and rec 1529.
+`npcs/barbariantraining/Hastae.BarbarianTraining.js`. Carrying a Zamorakian spear (with the Fishing and Smithing parts told to Otto), a Zamorakian hasta or a broken dragon hasta, Otto's greeting leads to a top-level menu (Otto's other rows there are in `BarbarianTraining.plugin.js`, `opening`): "Let's talk about my training." (the training topics), "Can you help me with hastae?", "I'd better get going." (rsprox recording 1529, rev 224, tick 493). The hastae menu lists only the services for what the player carries, then "Actually, forget I asked." (rec 1529 tick 504). Words follow the Otto Godblessed transcript and rec 1529.
 
 - **Spear to hasta** **(rec 1529, Wiki)**: 300,000 coins, 150,000 with the Elite Kandarin Diary (`diary:is-complete`). Too few coins: "I can't afford that. Maybe another time." and nothing happens.
 - **Hasta to spear** **(rec 1533, Wiki)**: free; rec 1533 has its menus ("Can you convert Zamorakian hastae into spears?", "Do you wish to convert your hasta?" Yes./No.) and the No. reply ("Actually, forget I asked." / "As you wish."), not the conversion. **Broken dragon hasta to dragon hasta** **(Wiki)**: free. An untrained player repairing the broken hasta first hears Otto's warning and a red "~ WARNING ~ You do not have the requirements to wield a hasta!" box.
@@ -102,3 +103,56 @@ A rendered native walkthrough verified both complete instruction/craft/report pa
 - Elemental metal outside Elemental Workshop.
 - The level-up "You have unlocked: ..." messages.
 - Superheat Item still treats blurite as a 13 Smithing bar (the Wiki says 10 by spell).
+
+
+## Broken zombie axe repair
+
+[Broken zombie axe](https://oldschool.runescape.wiki/w/Broken_zombie_axe) and
+[Zombie axe](https://oldschool.runescape.wiki/w/Zombie_axe): use one unnoted broken axe on
+an ordinary anvil with a hammer (including a carried/equipped Imcando hammer) and 70 current
+Smithing; temporary boosts count. Eight ticks of work replace that exact inventory instance
+with one usable zombie axe and award 500 base Smithing XP through the ordinary XP pipeline.
+The full inventory case is safe because the consumed axe's slot becomes the repaired axe.
+The broken axe's Inspect message uses the Wiki transcript's below-70 / qualified wording.
+Recipes and text live in `server/plugins/skills/data/smithing.json`; `Repairs.Smithing.js`
+uses the existing Smithing timeline rather than a separate timer.
+
+Teleport, logout, death, loss/replacement of the input, hammer removal, Smithing
+drain and denied anvil access cancel or refuse the conversion; preset/restricted copies do
+not become ordinary tradeable items. Members-world access is checked both at admission and
+completion. No quest-completion gate is added: the recipe needs the skill, tools and item.
+The 8-tick duration, requirements, output, XP and Inspect transcript are Wiki-sourced;
+recording 232/03227 also confirms the prompt, item boxes, animation spacing, sounds and
+missing-hammer wording, as detailed below.
+Regression coverage is in the existing `server/tests/smithing.test.cjs`.
+
+### Zombie axe repair recording (232/03227)
+
+Use the broken axe on an anvil, or Smith with it carried: confirm “Repair your zombie axe?” with Yes/No. Yes starts the eight-tick action; ordinary walk clicks are ignored, while logout, death, teleport or lost requirements cancel safely. Hammering is at +0/+4, sounds 2396 and 2384 (delay 25, range 1 at the anvil) at +6, and conversion plus 500 base XP and the success item box at +8. Inspect uses an item box showing the broken axe. The recorded missing-hammer line is used. Level/members refusal wording and Smith priority with both bars and a broken axe are not capture-verified; this implementation offers the axe repair first. No closes the prompt without smithing anything.
+
+## Broken zombie helmet and Belle's folly repairs
+
+Both are rows in the same `repairs` list and go through the same code as the zombie axe
+(`Repairs.Smithing.js`): a Yes/No prompt, the item swapped in its own slot, 500 base Smithing XP
+and the success item box. 70 Smithing is needed for both, and boosts count. The Inspect texts are
+the Wiki transcripts' (Transcript:Broken zombie helmet, Transcript:Belle's folly (tarnished)).
+
+- **[Broken zombie helmet](https://oldschool.runescape.wiki/w/Broken_zombie_helmet)** (Wiki): used
+  on an anvil with a hammer, it takes 8 ticks and gives a zombie helmet. The prompt is "Repair your
+  zombie helmet?" and the success line "You successfully repair your zombie helmet." (Transcript:Zombie
+  helmet). Ours: the missing-hammer line and the sounds are the zombie axe's recorded ones with the
+  helmet named. No recording has the helmet.
+- **[Belle's folly (tarnished)](https://oldschool.runescape.wiki/w/Belle%27s_folly_(tarnished))**
+  (Wiki): used on the Giants' Foundry polishing wheel (44621) after Sleeping Giants, with no hammer
+  needed, it becomes Belle's folly at once: the Wiki recipe gives 0 ticks. The prompt is "Repair
+  Belle's folly?" and the success line "You successfully repair Belle's folly." (Transcript:Belle's
+  folly). A recipe's `loc` names the object it is worked at. `Smithing.plugin.js` hands item-on-object
+  uses that aren't an anvil to `Repairs.useOnFacility`, which matches the recipe's `loc` to the
+  clicked object. Below 70 Smithing the wheel says "You need a Smithing level of 70 to repair this
+  item." (ours, as for the axe). Before the quest is done, the use is left to the foundry's own
+  polishing wheel handler. Ours: no animation or sound (no capture). Anvils and the grindstone don't
+  repair it.
+
+rsprox has no recording of any of these items: OBJ searches for 30324, 30325, 31245 and 31248, and
+game-message searches for "tarnished", "zombie helmet" and "repair the helmet", came back empty.
+Tests: `server/tests/broken-drop-repairs.test.cjs` (real plugins and packets).

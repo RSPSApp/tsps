@@ -53,7 +53,8 @@ function build(I) {
     [I.CANDLE_LANTERN, { lit: I.CANDLE_LANTERN_3, level: 4, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
     [I.CANDLE_LANTERN_4, { lit: I.CANDLE_LANTERN_6, level: 4, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
     [I.UNLIT_BUG_LANTERN, { lit: I.LIT_BUG_LANTERN, level: 33 }],
-    [I.EMERALD_LANTERN, { lit: I.EMERALD_LANTERN_2, level: 49 }],
+    // Lunar Diplomacy capture (rev 243, a full run): the lanterns' spam line and synth 3226 on the click tick.
+    [I.EMERALD_LANTERN, { lit: I.EMERALD_LANTERN_2, level: 49, spam: "You light the lantern.", sound: LANTERN_LIGHT_SOUND }],
   ]);
 }
 
@@ -141,11 +142,15 @@ function lightOnObject(event) {
   applyLight(player, event.item, lights.get(core.ItemIdentifiers.UNLIT_TORCH));
 }
 
-/** "Extinguish" on the lit mining helmet (5013): the unlit one (5014), on the same instance. */
+/**
+ * "Extinguish" on the lit mining helmet (5013): the unlit one (5014), on the same instance, and a spam (filterable)
+ * line with no sound (rsprox 910365 ticks 17001, 17121, 17133 and 17144).
+ */
 function extinguishHelmet({ player, item }) {
   if (item?.getId() !== core.ItemIdentifiers.MINING_HELMET) return false;
   item.setId(core.ItemIdentifiers.MINING_HELMET_2);
   player.getInventory().refreshItems();
+  player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You extinguish the helmet.");
   return true;
 }
 

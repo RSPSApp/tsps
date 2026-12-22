@@ -63,6 +63,19 @@ module.exports = function registerFightArenaQuest(api) {
 
   // Fight Arena objects (cache ids 75-82; the generated names are generic).
   const ARMOUR_CHEST = ObjectIdentifiers.CHEST; // 75, shut, "Search"
+  const ARMOUR_CHEST_OPEN = ObjectIdentifiers.CHEST_2; // 76, the same chest open
+  // The search as live plays it (rev 241 capture ticks 7009-7013, rev 242 ticks 11338-11344): on arrival
+  // human_openchest and the open sound, both delay 10, and varbit busy 1; the next tick the chest opens with
+  // the pieces and their box (close and take sounds); it shuts two ticks later, and busy goes back to 0 when
+  // the box closes.
+  const CHEST_OPEN_SEQ = "human_openchest";
+  const CHEST_OPEN_DELAY = 10;
+  const BUSY_VARBIT = "busy";
+  const CHEST_OPEN_SOUND = 52;
+  const CHEST_CLOSE_SOUND = 51;
+  const CHEST_CLOSE_SOUND_DELAY = 45;
+  const TAKE_SOUND = 2582;
+  const CHEST_OPEN_TICKS = 2;
   const PRISON_DOOR = ObjectIdentifiers.PRISON_GATE_3; // 79, arena_prisondoor
   const SAMMY_CELL_DOOR = ObjectIdentifiers.PRISON_GATE_4; // 80, arena_jeremydoor
   const ARENA_DOOR = ObjectIdentifiers.DOOR_9; // 82, fightarena_door2
@@ -678,39 +691,143 @@ module.exports = function registerFightArenaQuest(api) {
   // Object interactions
   // ==========================================================================
 
-  function searchArmourChest(player) {
+  /** One box and its close: a message box, or an item box with one or two items. */
+  function box(player, text, items = []) {
+    const { DialogueChainBuilder, StatementDialogue, ItemStatementDialogue, DoubleItemStatementDialogue, EndDialogue } = api.core;
+    const dialogue = items.length === 2 ? new DoubleItemStatementDialogue(0, items[0], items[1], text)
+      : items.length === 1 ? new ItemStatementDialogue(0, items[0], text)
+        : new StatementDialogue(0, text);
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(dialogue).add(new EndDialogue(1)));
+  }
+
+  /** The player's own line, as the Wiki's "Using keys on a cell that does not contain Sammy Servil". */
+  function playerSays(player, text) {
+    const { DialogueChainBuilder, PlayerDialogue, EndDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, text)).add(new EndDialogue(1)));
+  }
+
+  /** The chest open for its two ticks, then shut again (a ground loc everyone sees, as live). */
+  let openChest = null;
+  function openArmourChest(shut) {
+    if (openChest || !shut?.getLocation) return;
+    const { GameObject, ObjectManager } = api.core;
+    const open = new GameObject(ARMOUR_CHEST_OPEN, shut.getLocation().clone(), shut.getType(), shut.getFace(), null);
+    ObjectManager.replaceInPlace(shut, open);
+    openChest = { shut, open };
+    TaskManager.submit(new CountdownTask(open, CHEST_OPEN_TICKS, () => {
+      ObjectManager.replaceInPlace(open, shut);
+      openChest = null;
+    }));
+  }
+
+  /** Players searching the chest or reading its box: busy until the box closes, by any route. */
+  const searching = new WeakSet();
+
+  function setBusy(player, value) {
+    player.getPacketSender().sendVarbit(api.core.CacheDefinitions.getVarbitId(BUSY_VARBIT), value);
+  }
+
+  function chestBoxClosed({ player }) {
+    if (!player || !searching.has(player)) return;
+    searching.delete(player);
+    setBusy(player, 0);
+  }
+
+  /**
+   * The search live plays on a click: the opening animation and sound, busy until the box closes, and `reveal` a tick
+   * later. `reveal` returns false when there is nothing to show after all. A hand-over is busy from the click (912123
+   * tick 11338); an empty search only from the box a tick later (`busyOnClick` false: 923214 tick 380, 923418 tick 587),
+   * and its `reveal` sets busy itself with `beginBusy`.
+   */
+  function beginBusy(player) {
+    searching.add(player);
+    setBusy(player, 1);
+  }
+
+  /**
+   * Each player's opening search task: one click plays it (912123 tick 11338: one oploc, one opening). The guard is the
+   * task's own running state, so a `TaskManager.cancelTasks(player)` (cutscenes, bot movement resets) that stops it
+   * before it fires frees the chest again instead of leaving every later click ignored.
+   */
+  const pendingSearch = new WeakMap();
+
+  function searchChest(player, reveal, busyOnClick = true) {
+    if (pendingSearch.get(player)?.isRunning?.()) return;
+    const { Animation, CacheDefinitions } = api.core;
+    const sender = player.getPacketSender();
+    player.performAnimation(new Animation(CacheDefinitions.getSeqId(CHEST_OPEN_SEQ), CHEST_OPEN_DELAY));
+    sender.sendSound(CHEST_OPEN_SOUND, 1, CHEST_OPEN_DELAY);
+    if (busyOnClick) beginBusy(player);
+    player.getMovementQueue?.()?.reset?.();
+    const task = new CountdownTask(player, 1, () => {
+      pendingSearch.delete(player);
+      if (player.isRegistered?.() === false) return;
+      if (reveal(sender) === false && !player.getDialogueManager().isActive?.()) chestBoxClosed({ player });
+    });
+    pendingSearch.set(player, task);
+    TaskManager.submit(task);
+  }
+
+  /** The pieces handed over a tick after the opening, with the box and sounds live sends with them. */
+  function takeArmour(player, chest, missing, text) {
+    searchChest(player, (sender) => {
+      // A piece taken or the bag filled meanwhile: nothing more is handed out.
+      const still = missing.filter((itemId) => itemId === KHAZARD_HELMET ? !hasHelmet(player) : !hasArmour(player));
+      if (still.length === 0 || freeSlots(player) < still.length) return false;
+      for (const itemId of still) player.getInventory().adds(itemId, 1);
+      if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
+      openArmourChest(chest);
+      sender.sendSound(CHEST_CLOSE_SOUND, 1, CHEST_CLOSE_SOUND_DELAY);
+      sender.sendSound(TAKE_SOUND, 1, 0);
+      box(player, text, still);
+      return true;
+    });
+  }
+
+  /**
+   * Both pieces already held or worn: the same opening, then the chest opens and shuts with a message box (rsprox
+   * 923214 ticks 379-380 and 923418 ticks 586-587, rev 243).
+   */
+  function findNothing(player, chest) {
+    searchChest(player, (sender) => {
+      if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
+      openArmourChest(chest);
+      sender.sendSound(CHEST_CLOSE_SOUND, 1, CHEST_CLOSE_SOUND_DELAY);
+      beginBusy(player);
+      box(player, "You search the chest, but find nothing of interest.");
+      return true;
+    }, false);
+  }
+
+  /**
+   * The armour chest. Live (local 1001680 and 1002138, tick 11339 in the latter) gives both pieces
+   * in a two-item box, "You search the chest and find a helmet and platebody."; the locked chest and the full
+   * bag are the Wiki transcript's boxes. One missing piece is ours: no source shows it.
+   */
+  function searchArmourChest(player, chest) {
     const stage = quest.getStage(player);
     if (stage < STAGE_STARTED) {
-      player.sendMessage("The chest is securely locked.");
+      box(player, "The chest is securely locked.");
       return;
     }
     const helmet = hasHelmet(player);
     const armour = hasArmour(player);
     if (helmet && armour) {
-      player.sendMessage("You search the chest, but find nothing.");
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
+      findNothing(player, chest);
       return;
     }
     const missing = [];
     if (!helmet) missing.push(KHAZARD_HELMET);
     if (!armour) missing.push(KHAZARD_ARMOUR);
     if (freeSlots(player) < missing.length) {
-      player.sendMessage(
-        "You search the chest and find a helmet and platebody. However, you don't have enough room to take them."
-      );
+      box(player, "You search the chest and find a helmet and platebody. However, you don't have enough room to take them.",
+        [KHAZARD_HELMET, KHAZARD_ARMOUR]);
       return;
     }
-    for (const itemId of missing) player.getInventory().adds(itemId, 1);
-    if (missing.length === 2) {
-      player.sendMessage("You search the chest, and find a helmet and armour of a Khazard guard.");
-    } else {
-      player.sendMessage(
-        missing[0] === KHAZARD_HELMET
-          ? "You search the chest, and find the helmet of a Khazard guard."
-          : "You search the chest, and find the armour of a Khazard guard."
-      );
-    }
-    if (stage === STAGE_STARTED) quest.setStage(player, STAGE_OBTAINED_ARMOUR);
+    const text = missing.length === 2 ? "You search the chest and find a helmet and platebody."
+      : missing[0] === KHAZARD_HELMET ? "You search the chest and find a helmet."
+        : "You search the chest and find a platebody.";
+    takeArmour(player, chest, missing, text);
   }
 
   function handleObjectInteraction(event) {
@@ -718,12 +835,12 @@ module.exports = function registerFightArenaQuest(api) {
     if (!player) return;
     if (objectId === ARMOUR_CHEST) {
       event.handled = true;
-      searchArmourChest(player);
+      searchArmourChest(player, event.object);
       return;
     }
     if (objectId === SAMMY_CELL_DOOR || objectId === PRISON_DOOR) {
       event.handled = true;
-      player.sendMessage("The gate is securely locked.");
+      box(player, "The gate is securely locked.");
       return;
     }
     if (objectId === escapeDoorId()) {
@@ -817,7 +934,7 @@ module.exports = function registerFightArenaQuest(api) {
     if (stage >= STAGE_ENTERED_OGRE_FIGHT && !outsideArena(player)) return;
     event.handled = true;
     if (stage < STAGE_ENTERED_OGRE_FIGHT) {
-      player.sendMessage("The door is securely locked.");
+      box(player, "The door is securely locked.");
       return;
     }
     // Once Khazard attacks there is no way back in (Wiki quick guide): a guard by the door turns on the player.
@@ -836,7 +953,7 @@ module.exports = function registerFightArenaQuest(api) {
       event.handled = true;
       const stage = quest.getStage(player);
       if (stage < STAGE_GIVEN_KHALI_BREW) {
-        player.sendMessage("The gate is securely locked.");
+        box(player, "The gate is securely locked.");
         return;
       }
       if (stage === STAGE_GIVEN_KHALI_BREW) {
@@ -854,7 +971,7 @@ module.exports = function registerFightArenaQuest(api) {
     }
     if (objectId === PRISON_DOOR) {
       event.handled = true;
-      player.sendMessage("The gate is locked, but Sammy's not in there anyway.");
+      playerSays(player, "The gate is locked, but Sammy's not in there anyway.");
     }
   }
 
@@ -956,6 +1073,7 @@ module.exports = function registerFightArenaQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("door:toggle", handleDoorToggle);
+  api.onCustomEvent("interface:closed", chestBoxClosed);
   api.onNpcInteraction(handleNpcInteraction);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });

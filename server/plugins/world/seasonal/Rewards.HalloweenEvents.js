@@ -24,10 +24,33 @@ function eligibleForTradeables(api, player) {
   return typeof request.seconds === "number" && Number.isFinite(request.seconds) && request.seconds >= rewards.tradeablePlaySeconds;
 }
 
-/** Holiday rewards Diango returns once unlocked: every previous Halloween event's. */
+/**
+ * What earlier Halloween events unlocked besides items. Live unlocks all of it partway through the
+ * current event, with every earlier item, in this order and with these lines
+ * (rsprox_transcripts/241/900136.txt t219). Only what is still locked is announced.
+ */
+function unlockExtras(api, player, announce = true) {
+  const send = (name, extra) => {
+    const request = { player, ...extra };
+    api.emitCustomEvent(name, request);
+    return announce && request.unlocked === true;
+  };
+  for (const varbit of ["emote_terrified", "emote_zombie_hand", "emote_ash"]) send("emotes:unlock", { varbit, announce });
+  if (send("makeover-mage:unlock-halloween-skins")) {
+    player.sendMessage("You've unlocked <col=ef1020>new skin colours</col> from the Makeover Mage.");
+  }
+  if (send("construction:unlock-holiday-style", { holiday: "Halloween" })) {
+    player.sendMessage("You've unlocked the <col=ef1020>Deathly Mansion</col> wallkit option for your player-owned house.");
+  }
+  send("emotes:unlock", { varbit: "emote_trick", announce });
+  send("item-styles:unlock-spider-hats", { announce });
+}
+
+/** Every previous Halloween event's rewards: the items Diango returns once unlocked, and the rest. */
 function unlockPrevious(api, player) {
   const request = { player, items: [...previousRewards] };
   api.emitCustomEvent("holiday-rewards:unlock", request);
+  unlockExtras(api, player);
   return request.accepted === true;
 }
 
@@ -107,18 +130,17 @@ function completed(api, player, completion) {
 function record(api, player, completion) {
   api.emitCustomEvent("events:record-completion", { player, completion });
 }
-/** A completed Halloween event unlocks the Makeover Mage's Halloween skin colours (Wiki, Makeover). */
-function unlockSkins(api, player) {
-  api.emitCustomEvent("makeover-mage:unlock-halloween-skins", { player });
-}
-/** Saves that claimed before EventScheduler kept completions (or skin unlocks) are imported on login. */
+/**
+ * Saves that claimed before EventScheduler kept completions are imported on login, and those past
+ * Diango's unlock get whatever it did not give them at the time.
+ */
 function importClaim(api, { player }) {
   let state;
   try { state = Progress.read(player); } catch { return; }
   if (state.stage === STAGE.COMPLETE) {
     record(api, player, COMPLETION);
-    unlockSkins(api, player);
   }
+  if (state.diangoIntro || state.stage === STAGE.COMPLETE) unlockExtras(api, player, false);
   if (state.tradeableClaimed) record(api, player, TRADEABLES_COMPLETION);
 }
 
@@ -137,12 +159,12 @@ function claim(api, player) {
     if (result.reason === "already-complete") {
       const claimed = completed(api, player, TRADEABLES_COMPLETION);
       Progress.update(api, player, next => next.stage === STAGE.JUDGED && (next.stage = STAGE.COMPLETE, next.tradeableClaimed = claimed, true));
-      unlockSkins(api, player);
+      unlockExtras(api, player);
     }
     return false;
   }
   Progress.update(api, player, next => next.stage === STAGE.JUDGED && (next.stage = STAGE.COMPLETE, next.tradeableClaimed = tradeables, true));
-  unlockSkins(api, player);
+  unlockExtras(api, player);
   if (tradeables) record(api, player, TRADEABLES_COMPLETION);
   announce(api, player, list);
   return list;

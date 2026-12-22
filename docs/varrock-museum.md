@@ -1,5 +1,42 @@
 # Varrock Museum: Historian Minas's reports
 
+## Specimen cleaning
+
+Take on the specimen rocks gives one uncleaned find and plays `human_pickuptable` (832).
+Clean on a specimen table, or using a find on it, starts the same cancellable action, then one
+ordinary cleaning roll every six ticks. The start and each roll that leaves a find to clean pick a
+tool at random: the rock pick (`vm_player_use_rockpick` 6459, spotanim 1076, synth 3593, spam "You
+clean the find with your rock pick.") or the brush (`vm_player_use_specimen_brush` 6217, spotanim
+1054, synth 3594, "You clean the find with your brush."), as rsprox 923136 and 921773 (rev 243, normal worlds) show. The first result comes 5 ticks after the first swing, then one every 6; every result line is spam except the five unique finds, which are game messages.
+Each roll consumes one carried find; the existing dust, unique and common reward tables stay in use.
+Walking, another interaction, relocation, logout, death or losing a required tool stops the action
+before another find is consumed. Both the starting reach and the player's original tile/instance
+are checked, so a stale table callback cannot clean from elsewhere.
+
+Using a clean necklace on any of the six archaeologists selects that item's existing transcript.
+Its three narrative steps appear as necklace item dialogue boxes, with the normal one-box-at-a-time
+continues and chat echoes. The hand-in consumes one necklace at the canonical taking step and
+remembers the discovery; subsequent cleaning cannot award another necklace after it is known.
+The lesson also unlocks enchanting ruby necklaces into Digsite pendants with Lvl-3 Enchant:
+before it, a ruby necklace cast is refused with "You have not yet discovered the secret to
+enchanting ruby necklaces." without spending runes or XP. The generated transcript is unchanged.
+No live recording covers that enchant refusal or its precedence over level/rune checks; those
+follow the Wiki only.
+
+Sources: the reporter's [video](https://www.youtube.com/watch?v=Ex2EkL8Q4BE), Take at 12:23,
+Clean at 12:28 and the necklace hand-in at 13:13–13:20; the accelerated cleaning segment's in-game
+clock and inventory changes support the six-tick cadence. The sequence names/ids come from the
+revision-242 cache. The [Uncleaned find](https://oldschool.runescape.wiki/w/Uncleaned_find) page
+confirms the cleaning kit, existing reward probabilities and necklace consumption/no further drops.
+The [Barnabus Hurma transcript](https://oldschool.runescape.wiki/w/Transcript:Barnabus_Hurma)
+supplies the item-box words. The [Clean necklace](https://oldschool.runescape.wiki/w/Clean_necklace)
+and [Digsite pendant](https://oldschool.runescape.wiki/w/Digsite_pendant) pages supply the
+enchantment lesson and its refusal message. `server/tests/qh728-museum.test.cjs` covers the
+registered actions, canonical dialogue, input costs, repeated use and interrupted cleaning. Existing
+museum display, Kudos and storage-crate behavior remains covered by its neighboring suites. The
+content inventory has no separate Museum entry; no content-task completion status changes with
+this repair.
+
 ## Cleaning-area entrance
 
 `server/plugins/areas/MuseumEntrance.plugin.js` guards the cleaning-area gate at
@@ -117,6 +154,34 @@ The five finds (old and ancient symbol, old and ancient coin, pottery) go in cas
 - Jewellery and the old chipped vase get the wrong-case line too; no capture uses them on a case.
 - A find used on an archaeologist is assessed itself, whatever else is carried. Talk-to's "I found
   something interesting." keeps the transcript's order.
+
+# Timeline painting: King Lathas (display 46)
+
+The painting (loc 24620, "Painting", option Study) on the second floor, by the north wall at
+3256,3455, opens the timeline display (vm_timeline, 534) like the display cases do.
+
+## From rsprox captures (local 1002305 ticks 932-939; revision 242)
+
+- Study, on arrival: busy (12393) 1, sequence 6383, the Kudos HUD closed, the text and display
+  number "46", `vm_timeline_map_text` hidden, then the painting's 16 model components
+  (`vm_timeline_king_lathas_painting_model_1`-`_16`, 534:66-81) get models 25520 and
+  25532-25546. No spinner script (the cases run `set_spinner`), then script 2524 `[0, 100]`
+  and the modal. Closing it is the display cases' reset.
+
+## From the Wiki (Transcript:Painting (Varrock Museum))
+
+- "5th Age - yr 98" and "A portrait of King Lathas of Ardougne.", and after telling Historian
+  Minas about Making History the longer text on the king's line and the marketplace.
+
+## Ours
+
+- Local 1002305 studied the painting (tick 932) before reporting Making History (`vm_lathas`
+  0 to 1 at tick 1728), so only the short text is recorded; the post-report text is the Wiki
+  transcript's.
+- Museum's Study hides `vm_timeline_map_text` on every timeline display it opens (live does for
+  the cases and the painting). The Golem's case 30 is that quest's own Study. Display 34 (world
+  map) differs live: 5 models, no spinner, and the caption shown again (1002305 tick 803); not
+  done yet.
 
 # Curator Haig Halen: Sailing salvaging relics
 

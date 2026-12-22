@@ -17,9 +17,9 @@
  * The dungeon is the rectangle of its NPC spawns (x 3018-3054, y 10118-10163) and a little around it, on
  * the Wilderness's own level map; the main God Wars Dungeon and the Wilderness Slayer Cave have the same
  * NPCs and do not count. The Emblem Trader task fires on his conversation's emblems line (the Wiki says
- * only "talk to him about emblems"; that line is inferred as the point of credit). Not credited here, and
- * why, is in the audit table of #2430: the orbs wait on the Kandarin PR's `crafting:made` event, the boss
- * trios need their own sequence state. The Muddy chest and the Rogues' chest are in
+ * only "talk to him about emblems"; that line is inferred as the point of credit). The earth and air
+ * orbs are credited from `crafting:made` in areas/wilderness/Diary.Wilderness.js. The boss trios have
+ * their own sequence state. The Muddy chest and the Rogues' chest are in
  * plugins/items/WildernessChests.plugin.js; the Resource Area's gate and fee are in areas/ResourceArea.plugin.js
  * and its three reachable tasks in WildernessResourceDiary.AchievementDiaries.js (the rune scimitar is not credited).
  */

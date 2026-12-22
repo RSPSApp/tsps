@@ -45,9 +45,12 @@ export class TaskManager {
                 const taskName = t?.constructor?.name ?? "UnknownTask";
                 const startedAt = Date.now();
                 const previousPlugin = PluginContext.enter(t.pluginName);
-                let keepRunning: boolean;
+                let keepRunning = true;
                 try {
                     keepRunning = t.tick();
+                } catch (e) {
+                    // Kept and retried next cycle: stopping it would end a world-wide ticker until a restart.
+                    console.error(`[tasks] ${taskName} (${t.pluginName ?? "core"}) failed`, e);
                 } finally {
                     PluginContext.exit(previousPlugin);
                 }
@@ -184,6 +187,12 @@ export class TaskManager {
     public static hasWalkToTask(key: Object): boolean {
         const matches = (task: Task) => task.isRunning() && task.key === key && task.type === TaskType.WALK_TO;
         return TaskManager.pendingTasks.toArray().some(matches) || TaskManager.activeTasks.some(matches);
+    }
+
+    /** Whether a running task still has rewards to settle for `player` (`Task.owes`). */
+    public static owesRewards(player: any): boolean {
+        const owes = (task: Task) => task.isRunning() && task.owes(player);
+        return TaskManager.pendingTasks.toArray().some(owes) || TaskManager.activeTasks.some(owes);
     }
 
     public static getTaskAmount(): number {

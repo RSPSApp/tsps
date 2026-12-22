@@ -130,6 +130,16 @@ test('refusing to ignore a friend leaves them in the owner’s channel', () => {
   assert.equal(Manager.join(member, 'Owner', true), true);
 });
 
+test('ignoring a friend leaves them on the list and says to remove them first', () => {
+  const owner = player('Owner');
+  const member = player('Member');
+  Manager.handleAction(owner, { action: 'add_friend', name: 'Member' });
+  Manager.handleAction(owner, { action: 'add_ignore', name: 'Member' });
+  assert.match(owner.texts(), /Please remove Member from your friend list first\./);
+  assert.equal(owner.getRelations().hasFriend(member.getLongUsername()), true);
+  assert.equal(owner.getRelations().hasIgnore(member.getLongUsername()), false);
+});
+
 test('a full ignore list does not remove the requested member from the channel', () => {
   const owner = player('Owner');
   const member = player('Member');

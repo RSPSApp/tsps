@@ -7,7 +7,8 @@
  * death runes; in the bank, Configure-Charges sets the charges it is topped up to on withdrawal.
  *
  * Ours: the Wiki quotes none of its messages or prompts, so they follow the bonecrusher's.
- * Not modelled: its death rules (always kept on a PvM death).
+ * A PvM death keeps it beyond the usual items (Wiki). A player kill does not: the death's
+ * ordinary keep count applies, and the charges stay on the player either way.
  */
 const CHARGES_ATTRIBUTE = "ash-sanctifier:charges";
 const INACTIVE_ATTRIBUTE = "ash-sanctifier:inactive";
@@ -201,6 +202,22 @@ function claimCondition(event) {
   }
 }
 
+/** Set by the Items Kept on Death screen while it is showing a player-kill preview. */
+const PREVIEW_PVP_ATTRIBUTE = "items-kept-on-death:preview-pvp";
+
+/**
+ * Wiki: always kept on a PvM death. A player who damaged this death, or a player-kill preview,
+ * leaves it to the ordinary keep count.
+ */
+function keepOnPvmDeath(event) {
+  if (event.item?.getId?.() !== sanctifierId()) return;
+  const player = event.player;
+  if (!player || player.getAttribute(PREVIEW_PVP_ATTRIBUTE) === 1) return;
+  const entries = player.__recentDeathDamagerEntries;
+  if (Array.isArray(entries) && entries.length > 0) return;
+  event.keep = true;
+}
+
 function handOver(request) {
   if (!isTyss(request) || request.text !== HAND_OVER_LINE) return;
   const { player } = request;
@@ -225,6 +242,7 @@ module.exports = {
     api.onCustomEvent(core.Bank.ITEM_OP_EVENT, bankItemOp);
     api.onCustomEvent(core.Bank.WITHDRAWN_ITEMS_EVENT, withdrawn);
     api.onCustomEvent("npc-drops:generated", scatterDrops);
+    api.onShouldKeepItemOnDeath(keepOnPvmDeath);
     api.onNpcDialogueCondition(claimCondition);
     api.onCustomEvent("npc-dialogue:line", handOver);
   },

@@ -11,13 +11,13 @@
  *   completing alone (the ones sharing a slot - five godswords, six god books - cannot be worn at
  *   once, so they are collected over time); `equip-count { items, count }`: that many different ones
  *   of the items over time ("N unique Echo Items"). Both keep what has been worn in
- *   `league:task-worn` (task id -> the worn units' keys), so the same item worn twice does not count
- *   twice and the progress survives a logout. A unit is an item name, an item id, or a list of
- *   either ("any of"); every equip kind understands all three, and `count` on a plain `equip` is the
+ *   `league:task-worn` (task id -> the worn units' keys, `unitKey`; older saves' index keys are moved on read), so the same item worn twice does not count
+ *   twice and the progress survives a logout. A unit is an item name, an item id, a list of
+ *   either ("any of"), or `{ all: [units] }` (every one worn together: a Barrows set); every equip kind understands all three, and `count` on a plain `equip` is the
  *   stack size the item must be worn with ("a stack of at least 100 Black Chinchompas").
  * - `produce { items, count }`: that many of the items made or gathered, whatever the skill:
  *   `skills:produced` { itemId, amount } (cooking, crafting, fletching, herblore, smithing),
- *   `fishing:success` { itemId }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId } and
+ *   `fishing:success` { itemId, amount? }, `woodcutting:success` { logId, logAmount? }, `mining:success` { itemId, amount? } and
  *   `runecrafting:success` { runeId, rolls, amountPerEssence }.
  * - `hunt { npcs, count }`: creatures caught, `hunter:success` { npcId }.
  * - `pickpocket { npcs, count }`: pockets picked, `thieving:success` { method: "pickpocket", target }.
@@ -26,7 +26,9 @@
  *   potion drunk (by its name, without doses), `potions:drunk` { name }, or a drink that is food
  *   (moon-lite, a LizardKicker), `food:eaten`; `eat-heal { heal }`: a food that restores at least
  *   that much, `food:eaten` { restores }.
- * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }; `burn-food
+ * - `burn { items, count }`: logs lit for a fire, `firemaking:success` { itemId }, or burnt by a relic
+ *   as they are chopped where its league's tasks count them, `league:log-burnt` { itemId, amount?, tasks: true }
+ *   (Woodsman: confirmed by players; Shattered Relics' Slash & Burn sends none, unconfirmed); `burn-food
  *   { count }`: food burnt cooking it, `cooking:burnt`; `bury { items | any, count }`: bones buried,
  *   `prayer:buried` { itemId } (by hand, not a bonecrusher's).
  * - `cast { spells, count }`: a spell whose cost is paid, `magic:cast-committed` { spell } (a
@@ -99,7 +101,8 @@
  *   `agility:lap` { course, count }; Yama's stepping stones count each stone as a lap.
  *
  * - `chop-logs { count }`: any logs chopped (`woodcutting:success` giving an item named "... logs");
- *   `cook { count }`: anything cooked on a fire or range (`skills:produced` of kind "cook").
+ *   `cook { count }`: anything cooked on a fire or range (`skills:produced` of kind "cook"), or by
+ *   Hotfoot as it is caught (kind "hotfoot", each fish).
  *   `prayer { any: true }` takes whichever prayer is switched on.
  *
  * - `enter { place }`: the player inside one of the catalog's named places (its boxes, zones).
@@ -127,10 +130,21 @@
 const Common = require("./Common.LeagueTasks");
 const Complete = require("./Complete.LeagueTasks");
 
+const CATSPEAK = ["Catspeak amulet", "Catspeak amulet(e)"];
+
 /** Progress toward open counted tasks: task id -> count. */
 const PROGRESS_ATTRIBUTE = "league:task-progress";
-/** The items worn over time toward open `equip-each` / `equip-count` tasks: task id -> { unit index: 1 }. */
+/** The items worn over time toward open `equip-each` / `equip-count` tasks: task id -> { unit key: 1 } (`unitKey`). */
 const WORN_ATTRIBUTE = "league:task-worn";
+/**
+ * Older saves keyed that progress by the unit's index in the task's list. Those keys move to the unit
+ * at that index, except for the tasks whose lists have changed since, where an index names another
+ * item: Demonic Pacts' echo item tasks went from 23 entries (the "Echo ..." items first) to the ten
+ * uniques, so their old keys are dropped. League type -> task ids (Raging Echoes shares an id, its list unchanged).
+ */
+const INDEX_KEYS_DROPPED = new Map([
+  [6, new Set(["equip-one-unique-echo-item", "equip-2-unique-echo-items", "equip-3-unique-echo-items", "equip-four-unique-echo-items"])],
+]);
 /** The items obtained over time toward open `obtain-all` tasks: task id -> { item id: 1 } (persisted). */
 const OBTAINED_ATTRIBUTE = "league:task-obtained";
 
@@ -197,10 +211,10 @@ function count(player, kind, name, amount = 1) {
 }
 
 /** `amount` toward each of `tasks` still open (and done in its area); the ones reaching their count complete. */
-function countTasks(player, type, tasks, amount = 1) {
+function countTasks(player, type, tasks, amount = 1, location) {
   if (!tasks?.length) return;
   const done = new Set(Common.completedIds(player));
-  const open = tasks.filter((task) => !done.has(task.id) && inArea(player, type, task) && conditionsMet(player, task));
+  const open = tasks.filter((task) => !done.has(task.id) && inArea(player, type, task, location) && conditionsMet(player, task));
   if (!open.length) return;
   const external = Common.catalog(type).external;
   if (external) {
@@ -210,30 +224,53 @@ function countTasks(player, type, tasks, amount = 1) {
   const progress = { ...progressOf(player) };
   const reached = [];
   for (const task of open) {
+    const need = Number(task.trigger.count) || 1;
     const total = (Number(progress[task.id]) || 0) + amount;
-    if (total >= (Number(task.trigger.count) || 1)) {
-      delete progress[task.id];
-      reached.push(task);
-    } else progress[task.id] = total;
+    progress[task.id] = Math.min(total, need);
+    if (total >= need) reached.push(task);
   }
   player.setAttribute(PROGRESS_ATTRIBUTE, progress);
-  for (const task of reached) Complete.complete(player, task.id, type);
+  completeAndClear(player, type, reached, PROGRESS_ATTRIBUTE);
+}
+
+/**
+ * Completes each task and only then drops its kept progress: a task its locked area refuses
+ * (Complete) keeps its progress, at its count, so the next deed after the unlock completes it.
+ */
+function completeAndClear(player, type, tasks, attribute) {
+  for (const task of tasks) {
+    if (!Complete.complete(player, task.id, type)) continue;
+    const kept = { ...(player.getAttribute(attribute) ?? {}) };
+    delete kept[task.id];
+    player.setAttribute(attribute, kept);
+  }
 }
 
 /**
  * A task with an `area` (the areas plugin's id: "Chop 100 Maples in Tirannwn") counts only deeds
  * done on its map there, where the player stands (`league:area-at`, as kill tasks); one with a
- * `place` only deeds done inside the place's bounds.
+ * `place` only deeds done inside the place's bounds. A supplied action location (the
+ * tree on a chop-logs event) takes precedence over the adjacent player tile.
  */
-function inArea(player, type, task) {
+function inArea(player, type, task, location) {
   if (task.trigger.area === undefined && task.trigger.place === undefined) return true;
-  const at = player.getLocation?.();
+  const at = location ?? player.getLocation?.();
   if (!at) return false;
-  if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, at.getX(), at.getY())) return false;
+  // A private fight's instance tile counts as the map tile it copies.
+  const tile = Common.sourceTile(player, at.getX(), at.getY(), at.getZ?.() ?? 0);
+  if (task.trigger.place !== undefined && !Common.inPlace(task.trigger.place, tile.x, tile.y)) return false;
   if (task.trigger.area === undefined) return true;
-  const query = { x: at.getX(), y: at.getY(), league: type, area: null };
+  const query = { x: tile.x, y: tile.y, league: type, orBase: true, area: null };
   Common.api.emitCustomEvent("league:area-at", query);
   return query.area === task.trigger.area;
+}
+
+/** `catspeak: true`: a catspeak amulet worn, or Dragon Slayer II's lasting cat speech. */
+function understandsCats(player) {
+  if (CATSPEAK.some((unit) => wornUnit(wornIndexOf(player), unit))) return true;
+  const ability = { player, understands: false };
+  Common.api.emitCustomEvent("catspeak:can-understand", ability);
+  return ability.understands;
 }
 
 /**
@@ -253,14 +290,16 @@ function conditionsMet(player, task) {
   const { wearingAll } = task.trigger;
   if (wearingAll && !wearingAll.every((unit) => wornUnit(wornIndexOf(player), unit))) return false;
   if (near && !isNear(player, near)) return false;
+  if (task.trigger.catspeak && !understandsCats(player)) return false;
   // `outside { rects, z? }`: not inside those boxes (a server area restated: "outside of the Mage Arena").
-  const outside = task.trigger.outside;
-  if (outside) {
+  const boxed = (box) => {
     const at = player.getLocation?.();
-    const inside = at && (outside.z === undefined || at.getZ() === outside.z)
-      && outside.rects.some(([minX, minY, maxX, maxY]) => at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY);
-    if (inside) return false;
-  }
+    return Boolean(at) && (box.z === undefined || at.getZ() === box.z)
+      && box.rects.some(([minX, minY, maxX, maxY]) => at.getX() >= minX && at.getX() <= maxX && at.getY() >= minY && at.getY() <= maxY);
+  };
+  if (task.trigger.outside && boxed(task.trigger.outside)) return false;
+  // `inside { rects, z? }`: only inside those boxes (a place the catalog has no name for: "Drink a beer in the Longhall").
+  if (task.trigger.inside && !boxed(task.trigger.inside)) return false;
   return true;
 }
 
@@ -349,6 +388,7 @@ function wornIndexOf(player) {
 /** Whether a trigger unit (an item name, a cache item id, or a list meaning "any of") is worn. */
 function wornUnit(worn, unit) {
   if (Array.isArray(unit)) return unit.some((each) => wornUnit(worn, each));
+  if (unit && typeof unit === "object") return unit.all.every((each) => wornUnit(worn, each)); // `{ all: [...] }`: a set worn together
   if (typeof unit === "number") return worn.byId.has(unit);
   return worn.byName.has(key(unit));
 }
@@ -362,10 +402,34 @@ function wornAmount(worn, unit) {
   return Number.isFinite(amount) ? Math.max(0, amount) : 1;
 }
 
-/** The worn-over-time units kept for the open equip tasks (task id -> { unit index: 1 }), persisted. */
+/**
+ * A unit's stored key, the same whatever its place in the list: an item name lower-cased, an item id
+ * as `#id`, "any of" as its keys joined by `|`, a set as `all(...)`. Never all digits, unlike the
+ * index keys older saves hold.
+ */
+function unitKey(unit) {
+  if (Array.isArray(unit)) return unit.map(unitKey).join("|");
+  if (unit && typeof unit === "object") return `all(${unit.all.map(unitKey).join(",")})`;
+  if (typeof unit === "number") return `#${unit}`;
+  return key(unit);
+}
+
+/** The worn-over-time units kept for the open equip tasks (task id -> { unit key: 1 }), persisted. */
 function wornOf(player) {
   const value = player.getAttribute(WORN_ATTRIBUTE);
   return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+}
+
+/** A task's kept units, an older save's index keys moved to their units' keys (`INDEX_KEYS_DROPPED`). */
+function seenOf(store, task, type) {
+  const kept = store[task.id] && typeof store[task.id] === "object" ? store[task.id] : {};
+  const dropped = INDEX_KEYS_DROPPED.get(type)?.has(task.id) === true;
+  const seen = {};
+  for (const stored of Object.keys(kept)) {
+    if (!/^\d+$/.test(stored)) seen[stored] = 1;
+    else if (!dropped && task.trigger.items[Number(stored)] !== undefined) seen[unitKey(task.trigger.items[Number(stored)])] = 1;
+  }
+  return seen;
 }
 
 function checkWorn(player) {
@@ -376,8 +440,9 @@ function checkWorn(player) {
   const worn = wornIndexOf(player);
   const done = new Set(Common.completedIds(player));
   let store = null;
+  const completed = [];
   for (const task of tasks) {
-    if (done.has(task.id) || !inArea(player, type, task)) continue;
+    if (done.has(task.id) || !inArea(player, type, task) || !conditionsMet(player, task)) continue;
     const { kind, items, sets, count } = task.trigger;
     if (kind === "prayer-bonus") {
       // "Equip enough items to reach a Prayer bonus of 15": the worn items' prayer bonus, as the
@@ -406,17 +471,20 @@ function checkWorn(player) {
     // books, the three Cerberus boots) all count. Each worn unit is kept once, so wearing the same one
     // again is no new unit, and the progress is persisted (a logout does not lose it).
     store ??= { ...wornOf(player) };
-    const seen = { ...(store[task.id] && typeof store[task.id] === "object" ? store[task.id] : {}) };
-    items.forEach((unit, index) => { if (wornUnit(worn, unit)) seen[index] = 1; });
+    const seen = seenOf(store, task, type);
+    for (const unit of items) if (wornUnit(worn, unit)) seen[unitKey(unit)] = 1;
+    // Only keys of the task's current units count (a list that has since lost an item).
+    const counted = items.filter((unit) => seen[unitKey(unit)] === 1).length;
     const alternatives = task.trigger.any === undefined ? [] : [].concat(task.trigger.any);
     const reached = (kind === "equip-count"
-      ? Object.keys(seen).length >= Math.max(1, Number(count) || 1)
-      : items.every((_unit, index) => seen[index] === 1))
+      ? counted >= Math.max(1, Number(count) || 1)
+      : counted === items.length)
       || alternatives.some((unit) => wornUnit(worn, unit));
-    if (reached) { delete store[task.id]; Complete.complete(player, task.id, type); }
-    else store[task.id] = seen;
+    store[task.id] = seen;
+    if (reached) completed.push(task);
   }
   if (store) player.setAttribute(WORN_ATTRIBUTE, store);
+  completeAndClear(player, type, completed, WORN_ATTRIBUTE);
 }
 
 function equipmentChanged({ player }) {
@@ -427,8 +495,9 @@ function produced({ player, itemId, amount }) {
   if (player) count(player, "produce", itemName(itemId), Number(amount ?? 1));
 }
 
-function gathered({ player, itemId }) {
-  if (player) count(player, "produce", itemName(itemId));
+/** Count the reported yield, including delivered Endless Harvest extras, or one for uncounted success events. */
+function gathered({ player, itemId, amount }) {
+  if (player) count(player, "produce", itemName(itemId), Number(amount) > 1 ? Number(amount) : 1);
 }
 
 function chopped({ player, logId, logAmount = 1 }) {
@@ -439,8 +508,8 @@ function crafted({ player, runeId, rolls, amountPerEssence }) {
   if (player) count(player, "produce", itemName(runeId), (Number(rolls) || 1) * (Number(amountPerEssence) || 1));
 }
 
-function hunted({ player, npcId }) {
-  if (player) count(player, "hunt", npcName(npcId));
+function hunted({ player, npcId, catches = 1 }) {
+  if (player) count(player, "hunt", npcName(npcId), catches);
 }
 
 /** The cache names the bakery stall both ways (Ardougne's, Fortis' and Cam Torum's are "Baker's stall"). */
@@ -481,8 +550,8 @@ function drank({ player, itemId, name }) {
   if (player) count(player, "drink", name ?? itemName(itemId));
 }
 
-function burnt({ player, itemId }) {
-  if (player) count(player, "burn", itemName(itemId));
+function burnt({ player, itemId, amount = 1 }) {
+  if (player) count(player, "burn", itemName(itemId), amount);
 }
 
 function burntFood({ player }) {
@@ -535,10 +604,9 @@ function picked({ player, plant }) {
     const counts = { ...(progress[task.id] && typeof progress[task.id] === "object" ? progress[task.id] : {}) };
     counts[wanted[0]] = Math.min(Number(wanted[1]), (Number(counts[wanted[0]]) || 0) + 1);
     const complete = Object.entries(task.trigger.plants).every(([name, need]) => (Number(counts[name]) || 0) >= Number(need));
-    if (complete) delete progress[task.id];
-    else progress[task.id] = counts;
+    progress[task.id] = counts;
     player.setAttribute(PROGRESS_ATTRIBUTE, progress);
-    if (complete) Complete.complete(player, task.id, type);
+    if (complete) completeAndClear(player, type, [task], PROGRESS_ATTRIBUTE);
   }
 }
 
@@ -728,6 +796,7 @@ function checkObtainAll(player, itemId) {
   if (!name) return;
   const done = new Set(Common.completedIds(player));
   let store = null;
+  const completed = [];
   for (const task of tasks) {
     if (done.has(task.id) || !inArea(player, type, task)) continue;
     const items = task.trigger.items ?? [];
@@ -735,10 +804,11 @@ function checkObtainAll(player, itemId) {
     store ??= { ...obtainedStoreOf(player) };
     const seen = { ...(store[task.id] && typeof store[task.id] === "object" ? store[task.id] : {}) };
     items.forEach((unit, index) => { if (key(unit) === name) seen[index] = 1; });
-    if (items.every((_unit, index) => seen[index] === 1)) { delete store[task.id]; Complete.complete(player, task.id, type); }
-    else store[task.id] = seen;
+    store[task.id] = seen;
+    if (items.every((_unit, index) => seen[index] === 1)) completed.push(task);
   }
   if (store) player.setAttribute(OBTAINED_ATTRIBUTE, store);
+  completeAndClear(player, type, completed, OBTAINED_ATTRIBUTE);
 }
 
 /** Kinds counted once per event, a filter on the event's payload (temple-trek's difficulty, pest-control's boat). */
@@ -773,7 +843,7 @@ const EVENT_KINDS = new Map([
   // Any logs chopped ("Chop any kind of logs"): a woodcutting success that gave logs, by the item's name.
   ["chop-logs", (_trigger, event) => Number(event.logAmount ?? 1) > 0 && /\blogs$/i.test(itemName(event.logId) ?? "")],
   // Something cooked on a fire or range (Cooking's `skills:produced` of kind "cook"), whatever it is.
-  ["cook", (_trigger, event) => event.skill === Common.core.Skill.COOKING && event.kind === "cook"],
+  ["cook", (_trigger, event) => event.skill === Common.core.Skill.COOKING && (event.kind === "cook" || event.kind === "hotfoot")],
   ["tob", (trigger, event) => trigger.modes.includes(event.mode)],
   // Counted from runecrafting:success's essence (see attach), not a custom event of its own.
   ["rc-essence", () => false],
@@ -825,7 +895,11 @@ function onEvent(kind) {
     const type = player ? Common.leagueOf(player) : null;
     if (type === null) return;
     const accepts = EVENT_KINDS.get(kind);
-    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)));
+    // A tree or station can lie across a place boundary from the adjacent player.
+    const location = kind === "chop-logs" ? event.location : event.stationLocation;
+    // Hotfoot's cooking (`skills:produced` kind "hotfoot") counts each fish it cooked.
+    const amount = event.kind === "hotfoot" ? Math.max(1, Number(event.amount) || 1) : 1;
+    countTasks(player, type, (indexOf(type).events.get(kind) ?? []).filter((task) => accepts(task.trigger, event)), amount, location);
   };
 }
 
@@ -977,6 +1051,13 @@ function login({ player, league }) {
   checkCollectionLog(player, league);
 }
 
+/** An area unlocked: what is worn and logged is checked again for the tasks its lock refused (Complete). */
+function areaUnlocked({ player, league }) {
+  if (!player || !Common.catalog(league)) return;
+  checkWorn(player);
+  checkCollectionLog(player, league);
+}
+
 module.exports = function attach(api) {
   api.persistAttribute(PROGRESS_ATTRIBUTE, {});
   api.persistAttribute(WORN_ATTRIBUTE, {});
@@ -1048,19 +1129,21 @@ module.exports = function attach(api) {
   // A Lunar spell by its name ("spellbook swap"), as the `cast` kind names it.
   api.onCustomEvent("magic:lunar-cast", ({ player, name }) => player && name && count(player, "cast", name));
   // Essence crafted into runes, whatever the rune (`rc-essence`): the essence the craft used.
-  // A combination craft counts the essence it bound (`runeAmount`), not what a failed bind lost.
-  api.onCustomEvent("runecrafting:success", ({ player, rolls, combination, runeAmount }) => {
+  // A combination craft counts the essence it bound (`runeAmount` less a runic extract's runes), not what a failed bind lost.
+  api.onCustomEvent("runecrafting:success", ({ player, rolls, combination, runeAmount, extractRunes }) => {
     const type = player ? Common.leagueOf(player) : null;
-    const essence = combination ? Number(runeAmount) : Number(rolls);
+    const essence = combination ? Number(runeAmount) - (Number(extractRunes) || 0) : Number(rolls);
     if (type !== null) countTasks(player, type, indexOf(type).events.get("rc-essence"), Math.max(0, essence || 0));
   });
   api.onCustomEvent("magic:item-spell-cast", cast);
   api.onCustomEvent("firemaking:success", burnt);
+  api.onCustomEvent("league:log-burnt", (event) => event.tasks === true && burnt(event));
   api.onCustomEvent("cooking:burnt", burntFood);
   api.onCustomEvent("prayer:buried", buried);
   api.onCustomEvent("potions:drunk", drank);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("tasks:login", login);
+  api.onCustomEvent("league:area-unlocked", areaUnlocked);
   // Obtain: each source event, told apart so a deed is only ever credited from the right one.
   api.onCustomEvent("collection-log:obtain", (event) => obtained("logged", event));
   api.onCustomEvent("npc-drops:roll", (event) => rolled("drop", event));
@@ -1072,7 +1155,11 @@ module.exports = function attach(api) {
   api.onCustomEvent("drift-net:caught", (event) => obtained("drift-net", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("fishing:junk", (event) => obtained("fishing", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
   api.onCustomEvent("hunter:impling-loot", implingLoot);
-  api.onCustomEvent("random-events:reward", (event) => obtained("random-event", { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 }));
+  api.onCustomEvent("random-events:reward", (event) => {
+    const reward = { player: event.player, itemId: event.itemId, amount: Number(event.amount ?? 1) || 1 };
+    obtained("random-event", reward);
+    if (event.source) obtained(event.source, reward);
+  });
   api.onCustomEvent("phantom-muspah:frozen-cache", (event) => obtained("cache-open", { player: event.player, itemId: event.itemId, amount: 1 }));
   api.onCustomEvent("woodcutting:nest-search", nestSearch);
   api.onCustomEvent("motherlode:nuggets", nuggets);

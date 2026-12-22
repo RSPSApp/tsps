@@ -71,6 +71,9 @@ class Lair {
       this.sire.setFlag("combat:no-regen");
       this.sire.setFlag("combat:no-retaliate");
       this.sire.setFlag("interaction:keep");
+      // Live's sleeping Sire faces the tile its panicking form turned to, and comes into each
+      // client's view facing it (rev 243 recording, 6 of 6).
+      this.sire.holdFaceTile(this.offset(Common.data.offsets.panicFace));
     }
     this.lungs = this.def.lungs.map(([x, y, rotation]) => {
       const tile = Common.toLocation([x, y, 0]);

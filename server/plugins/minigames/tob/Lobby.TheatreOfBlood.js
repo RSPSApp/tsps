@@ -85,7 +85,8 @@ function refreshHud(player) {
 function refreshParty(party, deferHudFor = null) {
   if (!party) return;
   for (const member of party.members) {
-    if (member !== deferHudFor) refreshHud(member);
+    // The members of a running raid have its HUD instead.
+    if (member !== deferHudFor && !party.raid?.players.includes(member)) refreshHud(member);
     if (isViewing(member, party)) openInformation(member, party);
   }
   for (const applicant of party.applicants) {
@@ -99,9 +100,14 @@ function enterVerSinhaza({ player }) {
   Shared.fade(player, 200);
 }
 
+/** In a raid, inside or on the way in; a member still outside has the lobby's ways out of the party. */
+function isRaiding(player) {
+  return Raid.raidOf(player)?.isInside(player) ?? false;
+}
+
 /** Leaving Ver Sinhaza (other than into the theatre) leaves a party or withdraws an application. */
 function leaveVerSinhaza({ player }) {
-  if (Raid.raidOf(player)) return;
+  if (isRaiding(player)) return;
   leaveParty(player, { leftLobby: true });
   player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
   player.getPacketSender().sendVarbit(VARBIT.PARTY_STATE, 0);
@@ -114,13 +120,27 @@ function leaveVerSinhaza({ player }) {
 
 function leaveParty(player, { leftLobby = false } = {}) {
   const party = Parties.partyOf(player);
-  if (!party || party.raid) return;
-  party.remove(player);
+  const raid = party?.raid;
+  // Only a member still outside: a logout inside keeps its place in the raid, and comes by here too (logoutFromLobby).
+  if (!party || raid && (raid.isInside(player) || !raid.players.includes(player))) return;
+  if (raid) raid.letGo(player);
+  else party.remove(player);
   pendingApplicantHud.delete(player);
-  // 227/01779 tick 13028 and 234/03299 tick 10627.
+  // No normal-world recording of the lobby-leave line; 227/01779 tick 13028 (Leagues V) and
+  // 234/03299 tick 10627 (Grid Master) carry it, corroboration only.
   if (leftLobby) player.sendMessage("You have left the lobby, so you have been removed from your party.");
+  // Varp 1740 (tob_mycontroller) goes back to -1 right after, as the normal-world disbands do
+  // (224/01429 tick 156, 224/01430 tick 22, 224/01431 tick 14).
+  player.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
   refreshParty(party);
   if (!leftLobby) refreshHud(player);
+}
+
+/** "tob:let-go" { player }: out of a raid they never went into. */
+function letGo({ player }) {
+  player.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
+  if (Shared.inVerSinhaza(player.getLocation())) refreshHud(player);
+  else player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
 }
 
 // ---------------------------------------------------------------- 364: the party list
@@ -171,8 +191,18 @@ function clickListButton(event) {
   if (slot === LIST_BUTTON.REFRESH) {
     openOverview(player);
   } else if (slot === LIST_BUTTON.MY_PARTY) {
-    if (Raid.raidOf(player)) return;
+    if (isRaiding(player)) return;
     const existing = Parties.partyOf(player);
+    if (existing?.raid) {
+      // Our wording: no recording has a member open this with the party inside.
+      Shared.options(player, "Your party is in the Theatre of Blood.",
+        "Leave the party.", () => {
+          leaveParty(player);
+          openOverview(player);
+        },
+        "Stay in the party.", () => {});
+      return;
+    }
     const party = existing ?? Parties.create(player);
     const applied = Parties.applicationOf(player);
     if (applied && applied !== party) {
@@ -265,12 +295,19 @@ function promptNumber(player, title, maximum, apply) {
 /** Apply, withdraw, leave or (the leader) disband, by the viewer's rights. */
 function primaryAction(player, party) {
   const rights = party.rightsOf(player);
+  if (party.raid && party.has(player)) {
+    leaveParty(player);
+    openOverview(player);
+    return;
+  }
   if (rights === RIGHTS.LEADER) {
     const members = [...party.members];
     const applicants = [...party.applicants];
     party.dispose();
     for (const member of members) {
       member.sendMessage("Your party has disbanded.");
+      // Then varp 1740 (tob_mycontroller) to -1: 224/01430 tick 22, 224/01431 tick 14.
+      member.getPacketSender().sendConfig(VARP.HAS_PARTY, -1);
       refreshHud(member);
       if (isViewing(member, party)) openOverview(member);
     }
@@ -416,6 +453,11 @@ function clickInformation(event) {
     }
     if (member === player) {
       primaryAction(player, party);
+      return;
+    }
+    // While the raid runs, only a member who hasn't gone in can be removed.
+    if (party.raid?.isInside(member)) {
+      openInformation(player, party);
       return;
     }
     member.sendMessage("You have been removed from the party.");
@@ -677,6 +719,10 @@ function useEntrance(event) {
     Shared.statement(player, `Your leader, ${Shared.partyDisplayName(party.leader)}, must go first.`);
     return true;
   }
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player, name: "Verzik Vitur", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return true;
   if (!player.getAttribute(ATTR.WARNED)) {
     const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -729,9 +775,16 @@ function enterTheatre(player, party) {
     "Cancel.", () => {});
 }
 
-/** Logging out in Ver Sinhaza leaves the party too (the HUD and lists follow). */
+/**
+ * Logging out in Ver Sinhaza leaves the party too (the HUD and lists follow), and its raid if they never went in: they
+ * have no place in it to come back to, and it would never be empty. Inside, the raid sees the logout itself.
+ */
 function logoutFromLobby({ player }) {
-  if (Raid.raidOf(player)) return;
+  const raid = Raid.raidOf(player);
+  if (raid) {
+    if (player.getArea?.() !== raid.area) raid.remove(player);
+    return;
+  }
   leaveParty(player);
   const applied = Parties.applicationOf(player);
   if (applied) {
@@ -751,6 +804,7 @@ module.exports = function registerTheatreLobby(api) {
   api.onZoneEnter(Shared.VER_SINHAZA, enterVerSinhaza);
   api.onZoneExit(Shared.VER_SINHAZA, leaveVerSinhaza);
   api.onPlayerLogout(logoutFromLobby);
+  api.onCustomEvent("tob:let-go", letGo);
   api.onPlayerLogin(syncNoticeBoardFlag);
   api.onServerStartup(announceActivity);
   Shared.onObject(api, Shared.OBJECT.NOTICE_BOARD, readNoticeBoard);

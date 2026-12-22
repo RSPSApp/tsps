@@ -4,19 +4,29 @@ Piscatoris falconry: Matthias lends a gyr falcon and falconer's glove, the playe
 kebbit, and the falcon holds the catch until it is retrieved. The code is
 `server/plugins/skills/hunter/Catching.Hunter.js` (`catchFalcon`, `collect`, `retrieve`,
 `process`) with the kebbit table in `Data.Hunter.js`; its test is the falconry part of
-`server/tests/skill-max-level.test.cjs`.
+`server/tests/skill-max-level.test.cjs`, with the flights, sounds, hint arrow, overlay timer,
+movement, and lines in `server/tests/falcon-return.test.cjs`.
 
 Recordings 948 and 3414 (rev 235) contain Matthias and the perches; 3414 also has the falconers'
-own flights. rev 242 recordings 911955 and 911946 show other players' falcons flying at kebbits;
-every sender in them is out of view, so no recording shows the launch graphic on a player. The
-flight numbers below come from those recordings; the rest follows the OSRS Wiki, fetched for
-this change:
+own flights. First-person normal-world rev 242–243 captures on `rsprox.com`
+([`ee08cc19`](https://rsprox.com/recordings/ee08cc1921074a3098419c7cca89a65f/) World 515 `2026-11-19`,
+[`00650d2d`](https://rsprox.com/recordings/00650d2d79154542bd31b46236896fd2/) World 612 `2026-12-21`,
+[`c998521c`](https://rsprox.com/recordings/c998521c25a34ea38d53134b5632f310/) World 472 `2026-12-04`,
+[`9471df2d`](https://rsprox.com/recordings/9471df2d4804402bb5541808361325a2/) World 461 `2026-12-06`,
+[`6358fd9e`](https://rsprox.com/recordings/6358fd9ecf394b8d9339fe19af6e3a97/) World 409 `2026-11-26`,
+[`7d7d54a6`](https://rsprox.com/recordings/7d7d54a687034bb6b0d39a8f6bbe6dd5/) World 332 `2026-11-28`,
+[`72831fc0`](https://rsprox.com/recordings/72831fc065e342d4be8eeac857b5a5f9/) World 317 `2026-11-29`)
+confirm the player launch graphic, launch/catch/retrieve synth sounds, `floor(cycles / 30) + 1`
+catch and miss timing, miss line, spam chat types, `add_overlaytimer_npc` (5471), and 101-tick
+unretrieved expiry. The rest follows the OSRS Wiki, fetched for this change:
 
 - [Falconry](https://oldschool.runescape.wiki/w/Falconry): after a catch the player retrieves
   the falcon and the drops. "Excess resources are discarded rather than dropped" (a full
-  inventory no longer stops the retrieval), and a bonecrusher kept in the inventory buries the
-  bones on retrieval. If the falcon isn't retrieved in time the game says "Your falcon has left
-  its prey. You see it heading back toward the falconer." and the lost prey gives no XP.
+  inventory no longer stops the retrieval), a bonecrusher kept in the inventory buries the
+  bones on retrieval, and since the 19 August 2026 Summer Sweep Up update players are no longer
+  prevented from moving while the falcon chases a kebbit. If the falcon isn't retrieved in time
+  the game says "Your falcon has left its prey. You see it heading back toward the falconer." and
+  the lost prey gives no XP.
 - [Spotted kebbit](https://oldschool.runescape.wiki/w/Spotted_kebbit) and
   [Dashing kebbit](https://oldschool.runescape.wiki/w/Dashing_kebbit): bones and fur always; the
   dashing kebbit also drops a raw dashing kebbit. Catch rates (about 55.9% at level 69 for the
@@ -30,20 +40,16 @@ this change:
 | Dashing kebbit | Bones, dashing kebbit fur and a raw dashing kebbit |
 | Spotted and dark kebbit | Bones and fur |
 | Bonecrusher | The bones go through `npc-drops:generated` like a kill's, so an active, charged bonecrusher crushes them for Prayer XP and they never reach the inventory |
-| Sending the falcon | The player launches with spotanim 918 (height 150) and `falcon_travel_anim` 922 flies to the kebbit, locked on to it: start cycle 24, 8 cycles per tile, start height 150, end height 5, angle 10, progress 64. The catch resolves on tick `max(1, floor((24 + 8 * tiles) / 30))` (1 tile 1, 7 tiles 2), the hit is spotanim 923 on the kebbit delayed to the projectile's end, and the falcon NPC shows once the 26-cycle `falcon_hit` has played, 1 to 2 ticks after the catch message. Sources: rsprox_transcripts/242/911955.txt:1857-1860 (7 tiles, end cycle 80, hit delay 80) and 911946.txt:244382 (1 tile, end cycle 32), and rsprox_transcripts/235/03414.txt:13009-13015 (the falconers' 918 at height 150 and 927 landing with a delay equal to the projectile's end) |
-| Unretrieved falcon | After 100 ticks the falcon leaves with the message above, no XP, and the glove shows the falcon back on it |
+| Sending the falcon | The player plays `human_falconer_attack` (5162), `falcon_launch_anim` (918, height 150), and synth sounds `hunting_falcon_fly` (2633) and `hunting_falcon_swoop` (2634) (`ee08cc19` t17492/t17532, `00650d2d` t4964/t5060). `falcon_travel_anim` (922) flies from cycle 24 at 8 cycles/tile (start height 150, end height 5, angle 10, progress 64) locked on to the kebbit, and `falcon_hit_anim` (923, height 0) is sent on the kebbit on the launch tick delayed to the projectile's end (`delay = arrival`). Flight runs independently of player movement so walking/running mid-flight does not cancel it (Wiki 19 August 2026 Summer Sweep Up; `ee08cc19` t17492 also launches on a run-arrival tick). |
+| Catch | Resolves at `floor(arrival / 30) + 1` ticks (1–4 tiles = 2 ticks, 5–7 tiles = 3 ticks across 51 rev 242–243 `rsprox.com` recordings, including `ee08cc19` and `00650d2d`). Spawns the falcon visible immediately on the kebbit's tile, sets `current_hint_arrow` (varbit 14192) to 5, resets and sends the NPC hint arrow, sends `add_overlaytimer_npc` (script 5471: `[npc_uid, 4, 109, 2031427, 1]`), plays `kebbit_hit` (528), and sends `"The falcon successfully swoops down and captures the kebbit."` as spam chat (`ee08cc19` t17495, `00650d2d` t4967). |
+| Miss | Sends the out-and-back projectile pair on the launch tick (`24 -> arrival`, `150 -> 50`; `arrival -> returnCycles`, `50 -> 100`, locked on player). At `floor(returnCycles / 30) + 1` ticks (including distance-3 `96` cycles = 4 ticks in `ee08cc19` t17609→t17613 / `c998521c` t1176→t1180, and distance-4 `120` cycles = 5 ticks in `c998521c` t1157→t1162 and `9471df2d` t1141→t1146 / t1500→t1505), restores the falcon to the glove and sends `"The falcon swoops down on the kebbit, but just misses catching it."` as spam chat (`ee08cc19` t17534/t17613/t17625, `00650d2d` t5063). |
+| Retrieve | `human_pickupfloor` (827), then 1 tick later `"You retrieve the falcon as well as the fur of the dead kebbit."` (or `"You retrieve the falcon."` when nothing fits) as spam chat, synth sound `pick` (2581), `current_hint_arrow` 0 and a hint reset (`ee08cc19` t17500–t17501, `00650d2d` t4974–t4975). |
+| Unretrieved falcon | After 101 ticks (`6358fd9e` t12426→t12527 and 10/10 natural rev 243 expiries; `5471` displays 109) the falcon leaves with `"Your falcon has left its prey. You see it heading back toward the falconer."` as a game message (also confirmed on `logout_transfer` world-hop exits in `7d7d54a6` t456 and `72831fc0` t4731), no XP, the glove shows the falcon back on it, and the hint arrow is cleared. |
 
 ## Not done
 
-- **Fur and meat pouches** (the Wiki says open ones collect the fur and the raw dashing kebbit):
-  the pouches don't exist in this server.
+- **Full-inventory bypass into open fur and meat pouches:** open pouches (`HunterPouches.StorageItems.js`) already collect falconry fur and raw dashing kebbit via `catchExchange` when inventory has room (`docs/storage-items.md`), but a 0-free-slot inventory still discards them instead of storing directly into an open pouch (Wiki 19 August 2026).
 - **Kebbity tuft** during a Hunter Rumour: the Rumours module owns it.
-- **Matthias' 500,000 coin investment** that makes falcons free: it needs the dialogue, which
-  nothing captured shows.
-- **Sending the falcon while moving** (Wiki, 2026 update): the flight time now follows the
-  recordings above, but the player still has to stand still while the falcon flies (the action
-  cancels on a step); the Wiki says movement is allowed.
-- **The launch graphic on a player:** no recording shows a player sending a falcon, so the 918
-  on the player at height 150 is taken from the falconers in rsprox_transcripts/235/03414.txt.
-  The hit's height on the kebbit is left at the default; the cited lines don't show it.
-- **The hint arrow** the Wiki describes over the falcon with its catch.
+- **Unretrieved falcon return to Matthias:** live leaves the glove empty after expiry (`6358fd9e`
+  t12527) so the player collects the falcon from Matthias for free; this server still restores the
+  falcon straight back to the glove.

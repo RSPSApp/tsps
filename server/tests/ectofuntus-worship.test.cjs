@@ -145,6 +145,20 @@ test("robe saving cannot bypass missing ingredients, Prayer requirements or the 
   assert.equal(rolls, 0, "requirements fail before the saving roll");
 });
 
+test("superior dragon bonemeal below 70 Prayer is refused, and a usable pot is still worshipped", () => {
+  const blocked = player({ meal: "pot_bonemeal_dragon_superior", prayer: 69 });
+  worship({ player: blocked.p });
+  assert.deepEqual(blocked.statements, ["You need a Prayer level of 70 to use these bones."]);
+  assert.equal(blocked.xp(), 0);
+  assert.equal(blocked.p.getInventory().getAmount(obj("pot_bonemeal_dragon_superior")), 1);
+
+  const mixed = player({ meal: "pot_bonemeal_bat", prayer: 69 });
+  mixed.p.getInventory().adds(obj("pot_bonemeal_dragon_superior"), 1);
+  worship({ player: mixed.p });
+  assert.equal(Math.round(mixed.xp() * 10), 212);
+  assert.equal(mixed.p.getInventory().getAmount(obj("pot_bonemeal_dragon_superior")), 1);
+});
+
 test("a saved offering at 995 tokens reaches the cap, then cannot award more", t => {
   t.mock.method(Math, "random", () => 0);
   const h = player({ tokens: 995, worn: ROBES });

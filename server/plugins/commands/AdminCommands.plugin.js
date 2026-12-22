@@ -9,6 +9,7 @@ const { PluginManager } = require("../../src/main/typescript/elvarg/plugins/Plug
 // The owner's noclip flag, the same key the movement code reads (game/model/movement/Noclip.ts).
 const { NOCLIP_ATTRIBUTE } = require("../../src/main/typescript/elvarg/game/model/movement/Noclip");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
+const AccountActions = require("../accounts/setup/Actions.AccountSetup");
 const { MagicSpellbook } = require("../../src/main/typescript/elvarg/game/model/MagicSpellbook");
 const { WeaponInterfaceManager } = require("../../src/main/typescript/elvarg/game/content/combat/WeaponInterfaceManager");
 const { Flag } = require("../../src/main/typescript/elvarg/game/model/Flag");
@@ -59,6 +60,11 @@ const FULL_RUN_ENERGY = 100;
 const MAX_PANEL_TEST_NPCS = 100;
 const panelTestNpcs = new WeakMap();
 const PanelSpawns = require("./Spawns.AdminCommands");
+const {
+  BROADCAST_POLL_SUFFIX,
+  BROADCAST_NEWS_SUFFIX,
+  prepareBroadcastMessage,
+} = require("./BroadcastText.AdminCommands");
 // Short forms ::setlevel takes that aren't the start of the skill's name (att, str, pray are).
 const SKILL_ALIASES = new Map([
   ["hp", "hitpoints"],
@@ -529,10 +535,52 @@ function npcSearchCommand({ player }) {
 }
 
 /** ::infrun - run energy stays full until ::infrun again or logging out. */
+function masterCommand({ player }) {
+  AccountActions.setAllLevels(player, true);
+  return true;
+}
+
+function resetSkillsCommand({ player }) {
+  AccountActions.setAllLevels(player, false);
+  return true;
+}
+
+/** ::sethp <hitpoints> [npc index or name] - an NPC's hitpoints: your target's, or the nearest by name or index. */
+function setNpcHpCommand({ player, parts }) {
+  const hitpoints = Number(parts[1]);
+  const which = parts.slice(2).join(" ").trim();
+  let npc = null;
+  if (/^\d+$/.test(which)) npc = World.getNpcs().get(Number(which));
+  else if (which) {
+    const wanted = which.toLowerCase();
+    npc = World.getNpcsNear(player.getLocation(), 20, player.getPrivateArea?.() ?? null)
+      .filter((candidate) => candidate.getDefinition?.()?.getName?.().toLowerCase().includes(wanted))
+      .sort((a, b) => a.getLocation().getDistance(player.getLocation()) - b.getLocation().getDistance(player.getLocation()))[0] ?? null;
+  } else npc = player.getCombat?.()?.getTarget?.() ?? null;
+  if (!npc?.getHitpoints) {
+    player.sendMessage("::sethp <hitpoints> [npc index or name]: fight it first, or name it");
+    return true;
+  }
+  try {
+    const set = AccountActions.setNpcHitpoints(npc, hitpoints);
+    player.sendMessage(`${npc.getDefinition?.()?.getName?.() ?? "NPC"} hitpoints: ${set.hitpoints}/${set.max}`);
+  } catch (error) {
+    player.sendMessage(error.message);
+  }
+  return true;
+}
+
+/** ::infhp - the panel's infinite-health testing mode, on or off. */
+function infiniteHealthCommand({ player }) {
+  const invulnerable = !AccountActions.godmode(player, "health");
+  AccountActions.setGodmode(player, "health", invulnerable);
+  player.sendMessage(`Invulnerable: ${invulnerable}`);
+  return true;
+}
+
 function infiniteRunEnergyCommand({ player }) {
-  const infinite = player.getAttribute(INFINITE_RUN_ENERGY_ATTRIBUTE) !== true;
-  player.setAttribute(INFINITE_RUN_ENERGY_ATTRIBUTE, infinite ? true : null);
-  keepRunEnergyFull({ player });
+  const infinite = !AccountActions.godmode(player, "run");
+  AccountActions.setGodmode(player, "run", infinite);
   player.sendMessage(infinite
     ? "Your run energy now stays full. ::infrun again to stop."
     : "Your run energy drains as normal again.");
@@ -551,14 +599,16 @@ function keepRunEnergyFull({ player }) {
 /** Read/set the existing session testing modes without impersonating a command. */
 function testingModes(event) {
   const { actor, player } = event;
-  if (!actor || !player) return;
+  // `system`: set by server code (an account setup), not by a player, so no rights apply.
+  if ((!actor && event.system !== true) || !player) return;
   const { PlayerRights, PluginManager } = pluginApi.core;
-  const owner = actor.getRights().getId() >= PlayerRights.OWNER.getId();
+  const owner = event.system === true || actor.getRights().getId() >= PlayerRights.OWNER.getId();
+  const may = (command) => event.system === true || (owner && PluginManager.playerHasCommandRights(actor, command));
   event.allowed = {
-    health: owner && PluginManager.playerHasCommandRights(actor, "infhp"),
-    run: owner && PluginManager.playerHasCommandRights(actor, "infrun"),
-    noclip: owner && PluginManager.playerHasCommandRights(actor, "noclip"),
-    ...Object.fromEntries(["prayer", "runes", "invisible", "special"].map(key => [key, owner && PluginManager.playerHasCommandRights(actor, "admin")])),
+    health: may("infhp"),
+    run: may("infrun"),
+    noclip: may("noclip"),
+    ...Object.fromEntries(["prayer", "runes", "invisible", "special"].map(key => [key, may("admin")])),
   };
   event.health = player.getAttribute(INFINITE_HEALTH_ATTRIBUTE) === true;
   event.run = player.getAttribute(INFINITE_RUN_ENERGY_ATTRIBUTE) === true;
@@ -726,15 +776,9 @@ function giveItemCommand(core, { player, parts }) {
     player.sendMessage(`Player ${name} is not online.`);
     return true;
   }
-  const inventory = target.getInventory();
   // Only what fits, as ::runes does, so the container never tells the target they
   // "couldn't hold all those items" without saying who sent them.
-  const room = inventory.getAddableAmount(new core.Item(id, amount));
-  const before = inventory.getAmount(id);
-  if (room > 0) {
-    inventory.adds(id, room);
-  }
-  const given = inventory.getAmount(id) - before;
+  const given = AccountActions.giveItem(target, id, amount);
   if (given <= 0) {
     player.sendMessage(`${target.getDisplayName()}'s inventory is full.`);
     return true;
@@ -780,13 +824,8 @@ function setLevelCommand({ player, parts }) {
     return true;
   }
   // What ::master does to every skill, for this one: boosts and drains go too.
-  target
-    .getSkillManager()
-    .setCurrentLevels(skill, level)
-    .setMaxLevel(skill, level)
-    .setExperience(skill, SkillManager.getExperienceForLevel(level));
-  WeaponInterfaceManager.assign(target);
-  target.getUpdateFlag().flag(Flag.APPEARANCE);
+  AccountActions.setLevel(target, skill, level);
+  AccountActions.refreshLook(target);
   if (target !== player) {
     target.sendMessage(`${player.getDisplayName()} set your ${skill.getName()} level to ${level}.`);
   }
@@ -1059,13 +1098,13 @@ function ipPunishmentCommand({ player, raw, parts }) {
     return true;
   }
   const { target } = moderationTarget(raw, parts);
-  const address = target?.getHostAddress() || (removing && isIP(input) ? input : "");
+  const address = PlayerPunishment.canonicalIP(target?.getHostAddress() || (removing && isIP(input) ? input : ""));
   if (!isIP(address)) {
     player.sendMessage(target ? "This player has no IP address." : `Player ${input} is not online.${removing ? " Use their IP address instead." : ""}`);
     return true;
   }
   // The login IP gate has no staff exemption: your own or a proxy's loopback address would lock out you or everyone behind it.
-  if (!removing && (address === player.getHostAddress() || /^(127\.|::1$|::ffff:127\.)/.test(address))) {
+  if (!removing && (address === PlayerPunishment.canonicalIP(player.getHostAddress()) || /^(127\.|::1$)/.test(address))) {
     player.sendMessage(`Refusing to IP ${mute ? "mute" : "ban"} ${address}: it is your own or a loopback address.`);
     return true;
   }
@@ -1085,7 +1124,7 @@ function ipPunishmentCommand({ player, raw, parts }) {
   }
   if (!mute && !removing) {
     World.getPlayers().forEach((other) => {
-      if (other?.getHostAddress() === address) other.requestLogout();
+      if (other && PlayerPunishment.canonicalIP(other.getHostAddress()) === address) other.requestLogout();
     });
   }
   return true;
@@ -1127,6 +1166,79 @@ class UpdateTask extends Task {
   }
 }
 
+function commandMessage(raw, base) {
+  const stripped = String(raw ?? "").replace(/^[:/]+/, "").trim();
+  if (stripped.length <= base.length) {
+    return "";
+  }
+  return stripped.slice(base.length).trim();
+}
+
+function sendBroadcast(player, message) {
+  player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.BROADCAST, message);
+}
+
+function preparedBroadcast(player, raw, base, usage, suffix) {
+  const typed = commandMessage(raw, base);
+  if (!typed) {
+    player.sendMessage(usage);
+    return "";
+  }
+  const prepared = prepareBroadcastMessage(typed, suffix);
+  if (prepared.error) {
+    player.sendMessage(prepared.error);
+    return "";
+  }
+  return prepared.message;
+}
+
+function broadcastToWorld(message) {
+  World.getPlayers().forEach((other) => {
+    if (other) {
+      sendBroadcast(other, message);
+    }
+  });
+}
+
+function broadcastCommand({ player, raw, base }) {
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcast message");
+  if (!message) {
+    return true;
+  }
+  broadcastToWorld(message);
+  player.sendMessage("Broadcast sent.");
+  return true;
+}
+
+function broadcastMeCommand({ player, raw, base }) {
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastme message");
+  if (!message) {
+    return true;
+  }
+  sendBroadcast(player, message);
+  return true;
+}
+
+function broadcastPollCommand({ player, raw, base }) {
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastpoll message", BROADCAST_POLL_SUFFIX);
+  if (!message) {
+    return true;
+  }
+  broadcastToWorld(message);
+  player.sendMessage("Poll broadcast sent.");
+  return true;
+}
+
+function broadcastNewsCommand({ player, raw, base }) {
+  const message = preparedBroadcast(player, raw, base, "Usage: ::broadcastnews message", BROADCAST_NEWS_SUFFIX);
+  if (!message) {
+    return true;
+  }
+  broadcastToWorld(message);
+  player.sendMessage("Newspost broadcast sent.");
+  return true;
+}
+
 let World;
 let SkillManager;
 let ObjectManager;
@@ -1148,6 +1260,7 @@ module.exports = {
     RegionManager = api.getRegionManager();
     PlayerPunishment = api.getPlayerPunishment();
     pluginApi = api;
+    AccountActions.init(api.core);
     api.registerCommand("tele", ({ player, parts }) => {
       if (parts.length < 3 || parts.length > 4) {
         player.sendMessage("Usage: ::tele x y [z]");
@@ -1160,7 +1273,7 @@ module.exports = {
         player.sendMessage("Usage: ::tele x y [z]");
         return true;
       }
-      player.moveTo(new Location(x, y, z));
+      AccountActions.moveTo(player, x, y, z);
       return true;
     }, PlayerRights.ADMINISTRATOR, "Teleport to coordinates");
 
@@ -1339,32 +1452,8 @@ module.exports = {
     registerSpellbookCommand("ancients", MagicSpellbook.ANCIENT);
     registerSpellbookCommand("arceuus", MagicSpellbook.ARCEUUS);
 
-    api.registerCommand("master", ({ player }) => {
-      for (const skill of Skill.values()) {
-        const level = SkillManager.getMaxAchievingLevel(skill);
-        player
-          .getSkillManager()
-          .setCurrentLevels(skill, level)
-          .setMaxLevel(skill, level)
-          .setExperience(skill, SkillManager.getExperienceForLevel(level));
-      }
-      WeaponInterfaceManager.assign(player);
-      player.getUpdateFlag().flag(Flag.APPEARANCE);
-      return true;
-    }, PlayerRights.OWNER, "Max all skills");
-
-    api.registerCommand("reset", ({ player }) => {
-      for (const skill of Skill.values()) {
-        const level = skill === Skill.HITPOINTS ? 10 : 1;
-        player
-          .getSkillManager()
-          .setCurrentLevels(skill, level)
-          .setMaxLevel(skill, level)
-          .setExperience(skill, SkillManager.getExperienceForLevel(level));
-      }
-      WeaponInterfaceManager.assign(player);
-      return true;
-    }, PlayerRights.OWNER, "Reset skills");
+    api.registerCommand("master", masterCommand, PlayerRights.OWNER, "Max all skills");
+    api.registerCommand("reset", resetSkillsCommand, PlayerRights.OWNER, "Reset skills");
 
     api.registerCommand("setlevel", setLevelCommand, PlayerRights.OWNER, "Set a skill level (skill level [player])");
 
@@ -1381,6 +1470,7 @@ module.exports = {
 
     api.registerCommand("items", itemSearchCommand, PlayerRights.ADMINISTRATOR, "Open item spawner");
     api.registerCommand("npcs", npcSearchCommand, PlayerRights.OWNER, "Search and spawn NPCs");
+    api.registerCommand("sethp", setNpcHpCommand, PlayerRights.OWNER, "Set an NPC's hitpoints (hitpoints [npc index or name])");
     api.onPlayerProcess(closeSpawnSearchOnMove);
 
     api.registerCommand("npc", npcSpawnCommand, PlayerRights.OWNER, "Spawn NPC");
@@ -1581,6 +1671,11 @@ module.exports = {
       return true;
     }, PlayerRights.OWNER, "Start server update");
 
+    api.registerCommand("broadcast", broadcastCommand, PlayerRights.ADMINISTRATOR, "Send a yellow broadcast above the chat box to every online player");
+    api.registerCommand("broadcastme", broadcastMeCommand, PlayerRights.ADMINISTRATOR, "Send a yellow broadcast above the chat box to yourself");
+    api.registerCommand("broadcastpoll", broadcastPollCommand, PlayerRights.ADMINISTRATOR, "Send a yellow poll broadcast (|p) to every online player");
+    api.registerCommand("broadcastnews", broadcastNewsCommand, PlayerRights.ADMINISTRATOR, "Send a yellow newspost broadcast (|4) to every online player");
+
     api.registerCommand("area", ({ player }) => {
       if (player.getArea()) {
         player.sendMessage("");
@@ -1591,12 +1686,7 @@ module.exports = {
       return true;
     }, PlayerRights.OWNER, "Show current area");
 
-    api.registerCommand("infhp", ({ player }) => {
-      const invulnerable = player.getAttribute(INFINITE_HEALTH_ATTRIBUTE) !== true;
-      player.setAttribute(INFINITE_HEALTH_ATTRIBUTE, invulnerable);
-      player.sendMessage(`Invulnerable: ${invulnerable}`);
-      return true;
-    }, PlayerRights.OWNER, "Toggle infinite health");
+    api.registerCommand("infhp", infiniteHealthCommand, PlayerRights.OWNER, "Toggle infinite health");
 
     api.registerCommand("infrun", infiniteRunEnergyCommand, PlayerRights.OWNER, "Toggle infinite run energy");
     api.onPlayerProcess(keepRunEnergyFull);
@@ -1626,8 +1716,9 @@ module.exports = {
                   ? 12
                   : 30;
 
-      player.setPoisonDamage(0);
-      CombatFactory.poisonEntity(player, poisonSeverity, typeToken === "venom" || typeToken === "v" ? 2 : 1);
+      AccountActions.poison(player, 0);
+      if (typeToken === "venom" || typeToken === "v") AccountActions.venom(player, true);
+      else AccountActions.poison(player, poisonSeverity);
       player.sendMessage(`Poison test applied: ${typeToken}.`);
       return true;
     }, PlayerRights.OWNER, "Apply poison");
@@ -1812,7 +1903,7 @@ module.exports = {
         return true;
       }
       const cappedAmount = Math.min(amount, Number.MAX_SAFE_INTEGER);
-      player.getInventory().adds(id, cappedAmount);
+      AccountActions.addItem(player, id, cappedAmount);
       player.sendMessage(`Spawned item ${id} x${cappedAmount}.`);
       return true;
     }, PlayerRights.ADMINISTRATOR, "Spawn an item");
@@ -1820,7 +1911,7 @@ module.exports = {
     api.registerCommand("give", giveItemCommand.bind(null, api.core), PlayerRights.ADMINISTRATOR, "Give a player an item (id [amount] player)");
 
     api.registerCommand("clearinv", ({ player }) => {
-      player.getInventory().resetItems().refreshItems();
+      AccountActions.clear(player, "inventory");
       player.sendMessage("Your inventory has been cleared.");
       api.emitCustomEvent("persistence:save", { player, reason: "inventory-clear" });
       return true;
@@ -1997,15 +2088,6 @@ module.exports = {
         return true;
       }, PlayerRights.DEVELOPER, "Test wall collision");
     }
-
-    // Legacy no-op command stubs from previous command package.
-    api.registerCommand("barrage", ({ player }) => {
-      return true;
-    }, PlayerRights.OWNER, "Legacy test command");
-
-    api.registerCommand("dialogue", ({ player }) => {
-      return true;
-    }, PlayerRights.OWNER, "Legacy test command");
   },
   _test: {
     itemSearchCommand,

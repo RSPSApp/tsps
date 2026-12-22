@@ -143,14 +143,22 @@ function setReward(player, mode, kind, echoDrops = null) {
   sendChest(player);
 }
 
+/** In the inventory, worn or in a bank tab (Bank.owns: a bank placeholder, the id at amount 0, owns nothing). */
 function ownsItem(player, id) {
-  return player.getInventory().contains(id) || player.getEquipment().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id));
+  return Shared.core().Bank.owns(player, id);
 }
+
+const OPEN_ANIMATION = 536; // human_openchest
+const OPEN_SOUND = 2402;
+const CHEST_TASK_KEY = "gauntlet:reward-chest";
+/** Players whose chest open is waiting for its delivery tick. */
+const OPENING = new WeakSet();
 
 /** Opens the chest: one free slot is needed; whatever doesn't fit goes on the ground. */
 function openChest(player, random = Math.random) {
   const reward = waitingReward(player);
+  // An open in its gap tick is still being delivered: a second click doesn't open it again.
+  if (OPENING.has(player)) return;
   if (!reward) {
     player.sendMessage("There is nothing waiting for you in this chest.");
     return;
@@ -160,27 +168,56 @@ function openChest(player, random = Math.random) {
     player.sendMessage("You need a free inventory space for whatever you may find in the chest.");
     return;
   }
+  // Live: "You open the chest.", human_openchest and sound 2402 on the open tick; the loot, its drop and collection
+  // log lines and "You find some treasure in the chest!" one tick later (126 of 126 recorded opens, e.g.
+  // 237/01158 t6313-t6314, 235/03285 t1451-t1452). Not keyed to the player, so a click in that tick can't cancel it. The reward stays saved until the delivery
+  // takes it, so a player who logs out in that tick keeps it for their next login.
+  const attribute = player.getAttribute(ATTR_REWARD);
+  player.sendMessage("You open the chest.");
+  player.performAnimation(new (Shared.core().Animation)(OPEN_ANIMATION));
+  player.getPacketSender().sendSound?.(OPEN_SOUND, 1, 0);
+  OPENING.add(player);
+  Shared.later(CHEST_TASK_KEY, 1, () => {
+    OPENING.delete(player);
+    // Gone (logged out) or the reward changed meanwhile: nothing is taken, the saved reward still waits.
+    if (player.isRegistered?.() === false || player.getAttribute(ATTR_REWARD) !== attribute) return;
+    deliverChest(player, reward, random);
+  });
+}
+
+function deliverChest(player, reward, random) {
+  setReward(player, null, null);
+  const inventory = player.getInventory();
   const { Item, ItemDefinition } = Shared.core();
   const boost = reward.kind === "completed" ? dropBoost(player, reward.mode) : null;
   const items = rollReward(reward, ownsItem(player, ID.GAUNTLET_CAPE), random, boost);
   if (reward.echo && Array.isArray(reward.echoDrops)) items.push(...reward.echoDrops.map(drop => ({ ...drop, id: drop.id ?? drop.itemId })));
-  setReward(player, null, null);
-  player.sendMessage("You open the chest.");
   // Pets turns a rolled Youngllef into a follower/backpack item and removes it here; a completed
   // Corrupted Gauntlet names its boss as the source (league echo orbs).
   const source = !reward.echo && reward.kind === "completed" && reward.mode === "corrupted" ? "Corrupted Hunllef" : undefined;
   Shared.api().emitCustomEvent("npc-drops:roll", { player, drops: items, source });
-  for (const reward of items) {
-    const noteId = reward.noted ? ItemDefinition.forId(reward.id)?.getNoteId?.() ?? -1 : -1;
-    const id = noteId >= 0 ? noteId : reward.id;
-    const room = inventory.getAddableAmount(new Item(id, reward.amount));
+  const tracked = [];
+  for (const entry of items) {
+    const noteId = entry.noted ? ItemDefinition.forId(entry.id)?.getNoteId?.() ?? -1 : -1;
+    const id = noteId >= 0 ? noteId : entry.id;
+    if (entry.amount > 0) tracked.push([id, entry.amount]);
+    const room = inventory.getAddableAmount(new Item(id, entry.amount));
     if (room > 0) inventory.adds(id, room);
-    if (room < reward.amount) {
+    if (room < entry.amount) {
       // A reward that brings its own ground options (a league echo orb's) keeps them on the floor.
-      Shared.api().getItemOnGroundManager().registerLocation(player, new Item(id, reward.amount - room), player.getLocation().clone(), undefined, reward.ground ?? {});
+      Shared.api().getItemOnGroundManager().registerLocation(player, new Item(id, entry.amount - room), player.getLocation().clone(), undefined, entry.ground ?? {});
     }
   }
   inventory.refreshItems();
+  if (tracked.length > 0) {
+    // Enum 4976: 12 = "The Gauntlet", 76 = "The Corrupted Gauntlet" (category 3 matches minigame sources on live)
+    Shared.api().emitCustomEvent("loot-tracker:add", {
+      player,
+      source: reward.mode === "corrupted" ? 76 : 12,
+      category: 3,
+      items: tracked,
+    });
+  }
   if (items.length > 0) player.sendMessage("You find some treasure in the chest!");
 }
 

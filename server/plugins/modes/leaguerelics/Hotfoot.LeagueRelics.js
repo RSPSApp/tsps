@@ -18,7 +18,8 @@
  * The processing hears `storage:gather` twice: first (attached before the other gathering
  * relics) it swaps the request's item for the cooked fish or bar, so a relic that banks or
  * doubles the harvest (Endless Harvest) handles the processed item; last, it hands what nobody
- * stored to the inventory in place of the raw item.
+ * stored to the inventory in place of the raw item. A processed item with nowhere to go (a full
+ * inventory, no container or relic room for it) is not made: the gather stays raw.
  * Running in the boots pays Agility XP (Wiki, Searing boots): 10 + floor(Agility level x 2/3) for
  * every 10 ticks in which the player moved 2 tiles (a run step; a diagonal pair around an object
  * nets less and doesn't count), before the league's rates; the base level, and the count kept
@@ -33,7 +34,7 @@ let effect;
 /** Ores smelted into a bar other than their own (iron into steel): ore id -> bar id. */
 let oreBars;
 
-/** Gathers being processed: request -> the raw item it replaced. */
+/** Gathers being processed, with the cooked output held before any storage/doubling listeners. */
 const processing = new WeakMap();
 
 function active(player) {
@@ -63,20 +64,39 @@ function process(request) {
   const { player, amount } = request;
   if (request.stored >= amount || !wearsBoots(player)) return;
   const result = processed(request.skill, request.itemId);
-  if (!result) return;
-  processing.set(request, request.itemId);
+  if (!result || !Common.processedHasRoom(player, request.skill, result.itemId, amount - request.stored)) return;
+  const inventory = player.getInventory();
+  const bank = player.getBank(core.Bank.getTabForItem(player, result.itemId));
+  processing.set(request, { ...result, inventory, bank, stored: request.stored, bankBefore: bank.getAmount(result.itemId), before: inventory.getAmount(result.itemId) + bank.getAmount(result.itemId) });
   request.itemId = result.itemId;
   if (result.xp > 0) player.getSkillManager().addExperiences(result.skill, result.xp * (amount - request.stored));
 }
 
-/** What nobody stored goes to the inventory as the processed item, in the raw item's place. */
+/**
+ * What nobody stored goes to the inventory as the processed item, in the raw item's place; what the
+ * inventory can't hold goes on the floor under the player rather than being lost (ours).
+ */
 function deliver(request) {
-  if (!processing.has(request)) return;
+  const product = processing.get(request);
+  if (!product) return;
   processing.delete(request);
+  const stored = Math.max(0, request.stored - product.stored);
   const left = request.amount - request.stored;
-  if (left <= 0) return;
-  request.player.getInventory().adds(request.itemId, left);
-  request.stored = request.amount;
+  let dropped = 0;
+  if (left > 0) {
+    dropped = Common.deliverProcessed(request.player, request.itemId, left);
+    request.stored = request.amount;
+  }
+  // stored counts accepted base output (including a Knapsack), before our inventory add.
+  // Endless Harvest either banks all remaining base + extras, or none: subtract that
+  // bank delta from stored so its base is not counted twice; its extras still count.
+  // Pre-conversion raw storage and rejected inventory adds never count.
+  const banked = product.bank.getAmount(product.itemId) - product.bankBefore;
+  const amount = product.inventory.getAmount(product.itemId) + product.bank.getAmount(product.itemId) - product.before
+    + Math.max(0, stored - banked) + dropped;
+  if (amount > 0) {
+    api.emitCustomEvent("skills:produced", { player: request.player, skill: product.skill, itemId: product.itemId, amount, xp: product.xp, kind: "hotfoot" });
+  }
 }
 
 function succeeds(request) {

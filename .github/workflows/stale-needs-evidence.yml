@@ -1,0 +1,40 @@
+name: Close issues awaiting evidence
+
+# Closes an issue labelled needs-evidence or question once it has had no
+# activity for 14 days: we asked the reporter for repro steps, a recording or
+# other details and heard nothing back. Only those labels are touched; every
+# other issue and all pull requests are ignored. Any comment or edit resets the
+# timer. evidence-reply.yml removes the labels when the reporter answers, and
+# reopens an issue closed here when the reporter comments on it.
+
+on:
+    schedule:
+        - cron: "17 4 * * *"
+    workflow_dispatch:
+
+permissions:
+    issues: write
+
+jobs:
+    stale:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/stale@v9
+              with:
+                  any-of-labels: needs-evidence,question
+                  days-before-issue-stale: 14
+                  days-before-issue-close: 0
+                  days-before-pr-stale: -1
+                  days-before-pr-close: -1
+                  stale-issue-label: stale
+                  close-issue-reason: not_planned
+                  # With days-before-issue-close at 0 the issue is closed on the run that
+                  # marks it stale, so this one comment is the closing comment. The
+                  # action's default stale text ("open 30 days ... closed in 5 days")
+                  # would be wrong here, and close-issue-message stays unset so the
+                  # issue gets no second comment.
+                  stale-issue-message: >
+                      Closing as not planned: this has been waiting on repro steps,
+                      evidence or an answer for 14 days with no reply. If it still happens on
+                      current main, reply here with the details or a recording and it
+                      will be reopened.

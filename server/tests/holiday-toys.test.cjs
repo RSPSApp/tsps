@@ -9,7 +9,7 @@ const {ItemActionPacketListener:Items}=require('../dist/net/packet/impl/ItemActi
 const toys=require('../plugins/items/data/holiday-toys.json');
 let core,c;
 before(async()=>{
- await CachePipeline.initialize(path.resolve(__dirname,'..'));core=PM.getCoreApi();c=core.CacheDefinitions;
+ await CachePipeline.initialize(path.resolve(__dirname,'..'));core=PM.getCoreApi();c=core.CacheDefinitions;core.ObjectDefinition.init();
  require('../plugins/world/HolidayRewards.plugin.js').register(PM.createApi('HolidayRewards'));
  require('../plugins/items/HolidayToys.plugin.js').register(PM.createApi('HolidayToys'));
 });
@@ -81,4 +81,85 @@ test('the Giant easter egg dances in safe places, worn or held, and refuses in t
  assert.deepEqual(wild.log.anims,[]);assert.deepEqual(wild.log.messages,['Perhaps you should play with your egg somewhere safer.']);
  const book=player('easter24_reward_book_easter');book.p.setLocation(new core.Location(3222,3218,0));click(book.p,book.container,book.slot,'Preach');
  assert.deepEqual(book.log.anims,[c.getSeqId('easter24_preach_seq')]);assert.match(book.log.says[0],/^All eggs doth shine glory/);
+});
+test('a snow globe makes a Snow pile 7 ticks later that lasts 24, one per zone; Take gives 3 snowballs after 2 ticks and delays the skilling timer',(t)=>{
+ let now=1e9;t.mock.method(Date,'now',()=>now);
+ const Snow=require('../plugins/items/holidaytoys/Snow.HolidayToys.js'),tick=n=>{for(let i=0;i<n;i++)core.TaskManager.process();};
+ const {p,container,slot,log}=player('xmas16_snowglobe');
+ p.setLocation(new core.Location(3222,3218,0));p.setRegistered(true);
+ const delays=[];PM.createApi('SnowTest').onCustomEvent('skills:delay',e=>delays.push(e.ticks));
+ click(p,container,slot,'Snow');
+ tick(6);assert.equal(Snow._test.piles.size,0,'nothing before the 7th tick');
+ tick(1);assert.equal(Snow._test.piles.size,1);assert.ok(log.messages.includes('You made some snow fall!'));
+ const [pile]=[...Snow._test.piles];assert.ok(Snow.PILE_IDS.includes(pile.getId()));
+ now+=600;click(p,container,slot,'Snow');tick(7);assert.equal(Snow._test.piles.size,1,'one pile per 8x8 zone');
+ Snow._test.take({player:p,object:pile});assert.deepEqual(delays,[3]);
+ tick(1);assert.equal(p.getInventory().getAmount(10501),0);tick(1);assert.equal(p.getInventory().getAmount(10501),3,'first batch 2 ticks in');
+ tick(3);assert.equal(p.getInventory().getAmount(10501),3);tick(1);assert.equal(p.getInventory().getAmount(10501),6,'then every 4');
+ tick(30);assert.equal(Snow._test.piles.size,0,'melted');
+ now+=600;click(p,container,slot,'Snow');tick(8);assert.equal(Snow._test.piles.size,1,'a new pile once the zone has been clear');
+});
+
+test('a landing plays the snowfall graphic and area sound on the pile tile (rsprox 223/01375: map_anim 1249 height 100, sound_area 3295 range 3)',(t)=>{
+ const Snow=require('../plugins/items/holidaytoys/Snow.HolidayToys.js'),tick=n=>{for(let i=0;i<n;i++)core.TaskManager.process();};
+ const {p,container,slot}=player('xmas16_snowglobe');
+ p.setLocation(new core.Location(3003,3271,0));p.setRegistered(true);
+ const gfx=[],sounds=[];
+ t.mock.method(core.GameObject.prototype,'performGraphic',function(g){gfx.push([this.getLocation().getX(),this.getLocation().getY(),g.getId(),g.getHeight?.()??g.height]);});
+ t.mock.method(core.Sounds,'playAreaSound',o=>sounds.push(o));
+ click(p,container,slot,'Snow');
+ tick(6);assert.deepEqual([gfx.length,sounds.length],[0,0],'nothing before the landing');
+ const before=Snow._test.piles.size;tick(1);assert.equal(Snow._test.piles.size,before+1);
+ assert.deepEqual(gfx,[[3003,3271,c.getSpotanimId('gublinch_snow_spell'),100]]);
+ assert.equal(c.getSpotanimId('gublinch_snow_spell'),1249);
+ assert.equal(sounds.length,1);assert.deepEqual([sounds[0].soundId,sounds[0].x,sounds[0].y,sounds[0].level,sounds[0].radius],[3295,3003,3271,0,3]);
+ tick(30);
+});
+test('Take stops when the player leaves the pile, and snow will not fall on a tile with scenery (the hat says so)',(t)=>{
+ let now=2e9;t.mock.method(Date,'now',()=>now);
+ const Snow=require('../plugins/items/holidaytoys/Snow.HolidayToys.js'),tick=n=>{for(let i=0;i<n;i++)core.TaskManager.process();};
+ const {p,container,slot,log}=player('xmas16_snowglobe');
+ p.setLocation(new core.Location(3230,3230,0));p.setRegistered(true);
+ click(p,container,slot,'Snow');tick(7);
+ const [pile]=[...Snow._test.piles];assert.ok(pile,'a pile fell');
+ Snow._test.take({player:p,object:pile});
+ tick(1);p.setLocation(new core.Location(3260,3260,0));tick(12);
+ assert.equal(p.getInventory().getAmount(10501),0,'nothing from a pile that is out of reach');
+ tick(30);
+ // A tile that holds scenery: no snow, and the hat refuses with its line, without the Prance.
+ const scenery=new core.GameObject(core.ObjectIdentifiers.ALTAR_55,new core.Location(3240,3240,0),10,0,null);
+ core.ObjectManager.register(scenery,true);
+ const hat=player('xmas16_snowglobe');hat.p.setLocation(new core.Location(3240,3240,0));hat.p.setRegistered(true);
+ click(hat.p,hat.container,hat.slot,'Snow');tick(8);
+ assert.equal(Snow._test.piles.size,0,'no snow on scenery');
+ hat.p.getEquipment().setItem(core.Equipment.HEAD_SLOT,new core.Item(core.ItemIdentifiers.REINDEER_HAT,1));
+ click(hat.p,hat.p.getEquipment(),core.Equipment.HEAD_SLOT,'Prance');
+ assert.ok(hat.log.messages.includes('This is not an appropriate place to play with your hat!'),hat.log.messages.join(' | '));
+ core.ObjectManager.deregister(scenery,true);
+});
+test('snow will not fall in Soul Wars\' waiting area (Wiki, Snow: Prohibited areas), neither from the hat nor as a landing; just outside it does',(t)=>{
+ let now=3e9;t.mock.method(Date,'now',()=>now);
+ const Snow=require('../plugins/items/holidaytoys/Snow.HolidayToys.js'),tick=n=>{for(let i=0;i<n;i++)core.TaskManager.process();};
+ const SoulCommon=require('../plugins/minigames/soulwars/Common.SoulWars.js'),Lobby=require('../plugins/minigames/soulwars/Lobby.SoulWars.js');
+ const swApi=PM.createApi('SoulWars');SoulCommon.init(swApi);Lobby.attachLobby(swApi);
+ const [x0,y0,x1,y1]=SoulCommon.data.lobby.waiting;
+ const inside=player('xmas16_snowglobe');inside.p.setLocation(new core.Location(x0,y0,0));inside.p.setRegistered(true);
+ click(inside.p,inside.container,inside.slot,'Snow');tick(8);
+ assert.equal(Snow._test.piles.size,0,'no snow in the waiting area');
+ inside.p.getEquipment().setItem(core.Equipment.HEAD_SLOT,new core.Item(core.ItemIdentifiers.REINDEER_HAT,1));
+ click(inside.p,inside.p.getEquipment(),core.Equipment.HEAD_SLOT,'Prance');
+ assert.ok(inside.log.messages.includes('This is not an appropriate place to play with your hat!'),inside.log.messages.join(' | '));
+ assert.equal(inside.log.anims.length,0,'no Prance');
+ const outside=player('xmas16_snowglobe');outside.p.setLocation(new core.Location(x0-5,y0,0));outside.p.setRegistered(true);
+ click(outside.p,outside.container,outside.slot,'Snow');tick(8);
+ assert.equal(Snow._test.piles.size,1,'snow falls just outside the waiting area');
+ tick(30);
+});
+test('every colour of toy horsey plays its sequence with the Wiki overhead (#783)',()=>{
+ for(const colour of ['black','brown','grey','white']){
+  const {p,container,slot,log}=player(`horsey_${colour}`);
+  click(p,container,slot,'Play-with');
+  assert.deepEqual(log.anims,[c.getSeqId(`human_playhorsey_${colour}`)],colour);
+  assert.deepEqual(log.says,['Just say neigh to gambling!'],colour);
+ }
 });

@@ -42,6 +42,8 @@ const quest = () => h.quest(KEY);
 const stage = (f) => quest().getStage(f.player);
 const varbit = (f, id) => f.player.getPacketSender().getVarbit(id);
 const count = (f, id) => f.player.getInventory().getAmount(id);
+/** The capture's player wore a catspeak amulet throughout (local 1002308 tick 36), so Kiko speaks to them. */
+const wearCatspeak = (f) => f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(I.CATSPEAK_AMULET, 1));
 const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
 const clear = (f) => { f.calls.length = 0; f.messages.length = 0; f.animations.length = 0; };
 const sounds = (f) => f.calls.filter((c) => c.name === "sendSoundEffect").map((c) => ({ tick: c.tick, id: c.args[0], delay: c.args[2] }));
@@ -213,6 +215,7 @@ test("afl_mastermet persists: after a save and reload Apatura opens with 'Nilsal
 
 test("t241-426: Verity, Wolf's mouse, Kiko's Pet (human_pickupfloor), the bed through 50878 before and after the mouse, Wolf's pyre fox hint", async (t) => {
   const f = actor(t, { tile: TILE.BURROW, stage: 1, attributes: { "at-first-light:stage-version": 1 } });
+  wearCatspeak(f);
   const verity = npcAt(f, NPC.VERITY, [1559, 9464, 0]);
   const wolf = npcAt(f, NPC.WOLF, [1554, 9462, 0]);
   const kiko = npcAt(f, NPC.KIKO, [1552, 9460, 0]);
@@ -416,6 +419,7 @@ test("t968-1037: Atza takes the sample (8), her chores line cries, the pile thro
 test("t1251: the jerboa tail on 50878 repairs the bed: afl_bedrepair and 11, then the box, human_crafting, stiching and 10 Crafting XP", async (t) => {
   const f = actor(t, { tile: TILE.BURROW, stage: 10, items: [[I.TRIMMED_FUR, 1], [I.JERBOA_TAIL, 1], [I.NEEDLE, 1]],
     attributes: { "at-first-light:stage-version": 1 } });
+  wearCatspeak(f);
   const xp = f.player.getSkillManager().getExperience(h.core.Skill.CRAFTING);
   const said = await play(f, () => useOnLoc(f, LOC.BED, I.JERBOA_TAIL));
   assert.deepEqual(said, [
@@ -445,7 +449,7 @@ test("journal as captured at stages 7, 8, 9 and 10 (ticks 764, 1004, 1063, 1133)
   assert.equal(at(12).at(-1), "<col=ff0000>QUEST COMPLETE!");
 });
 
-test("post-quest: Apatura's rumour milestones are skipped until their notes and key exist (her menu at once, tick 1329)", async (t) => {
+test("post-quest: Apatura's menu comes at once (tick 1329) until a rumour milestone is due, then she offers it", async (t) => {
   const f = actor(t, { stage: 12, attributes: { "at-first-light:stage-version": 1, "hunter.rumours": { assignments: {}, active: null, completed: 0, outfit: 0 } } });
   const apatura = npcAt(f, NPC.APATURA, [1554, 3033, 0]);
   const said = await play(f, () => h.talk(f, apatura), []);
@@ -454,9 +458,13 @@ test("post-quest: Apatura's rumour milestones are skipped until their notes and 
     "PLAYER: Nilsal, Apatura.",
     "MENU[Select an option]: What do you do here?|I'd better be off.",
   ]);
+  // The milestone notes and key are implemented (Rumours.Hunter.js), so a veteran with 60 rumours is
+  // offered the 50-rumour note first; once it is claimed her menu comes at once again.
   const veteran = actor(t, { stage: 12, attributes: { "at-first-light:stage-version": 1, "hunter.rumours": { assignments: {}, active: null, completed: 60, outfit: 0 } } });
-  // Her milestone notes and key aren't implemented, so she skips the milestones for now.
-  const asked = await play(veteran, () => h.talk(veteran, apatura), []);
+  const offered = await play(veteran, () => h.talk(veteran, apatura), []);
+  assert.equal(offered[2], "Guildmaster Apatura: I see you've been doing a lot of work for the guild of late. Would you like to learn a bit more about our history?");
+  const claimed = actor(t, { stage: 12, attributes: { "at-first-light:stage-version": 1, "hunter.rumours": { assignments: {}, active: null, completed: 60, outfit: 0, milestones: { 50: true } } } });
+  const asked = await play(claimed, () => h.talk(claimed, apatura), []);
   assert.equal(asked[2], "MENU[Select an option]: What do you do here?|I'd better be off.");
 });
 
@@ -540,6 +548,53 @@ test("a double click on the leafy bush picks one leaf", async (t) => {
   h.ticks(f, 3);
   assert.equal(count(f, I.SMOOTH_LEAF), 1);
   assert.equal(h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === I.SMOOTH_LEAF).length, 0);
+});
+
+test("#8549 without catspeak (local 1002820, recording 1108): Pet is the game message, the mouse an item box, the repair ends on its box", async (t) => {
+  const f = actor(t, { tile: TILE.KIKO, stage: 3, items: [[I.TOY_MOUSE_WOUND_, 1]], attributes: { "at-first-light:stage-version": 1 } });
+  const kiko = npcAt(f, NPC.KIKO, [1552, 9460, 0]);
+
+  // Recording 1108 tick 18075: the pet message alone, no "Can you scratch my belly next?".
+  const pet = await play(f, () => h.talk(f, kiko));
+  assert.deepEqual(pet, []);
+  assert.ok(f.messages.some((m) => m.text === "You pet the cat, who leans into your hand in return."));
+  assert.deepEqual(f.animations.map((a) => a.id), [827]);
+
+  // Local 1002820 ticks 849-852: the player's line, then the wound mouse in an item box; the bed waits for its own click (861).
+  clear(f);
+  const mouse = await play(f, () => useOnNpc(f, kiko, I.TOY_MOUSE_WOUND_));
+  assert.deepEqual(mouse, ["PLAYER: Here you go, little guy.", "ItemStatementDialogue: Kiko happily starts playing with the toy mouse."]);
+  assert.equal(varbit(f, VB.DISTRACT), 1);
+  assert.equal(varbit(f, VB.BEDCHECK), 0);
+  assert.equal(count(f, I.TOY_MOUSE_WOUND_), 0);
+  const bed = await play(f, () => click(f, LOC.BED));
+  assert.equal(bed.length, 1);
+  assert.match(bed[0], /^StatementDialogue: You check the cat's bed\./);
+  assert.equal(varbit(f, VB.BEDCHECK), 1);
+
+  // Local 1002820 tick 1592, recording 1108 ticks 18599-18602: the repair box, then the chat closes.
+  const g = actor(t, { tile: TILE.BURROW, stage: 10, items: [[I.TRIMMED_FUR, 1], [I.JERBOA_TAIL, 1], [I.NEEDLE, 1]],
+    attributes: { "at-first-light:stage-version": 1 } });
+  const repair = await play(g, () => useOnLoc(g, LOC.BED, I.JERBOA_TAIL));
+  assert.deepEqual(repair, ["StatementDialogue: You carefully fix up Kiko's bed."]);
+  assert.equal(stage(g), 11);
+  assert.equal(varbit(g, VB.BEDREPAIR), 1);
+});
+
+test("#8549 without catspeak, the bed checked holding the wound mouse: the mouse's item box stands for Kiko's 'A mouse? Fantastic!' (Wiki: the mouse 'on Kiko or the cat bed')", async (t) => {
+  const f = actor(t, { tile: TILE.KIKO, stage: 3, items: [[I.TOY_MOUSE_WOUND_, 1]], attributes: { "at-first-light:stage-version": 1 } });
+  const said = await play(f, () => click(f, LOC.BED));
+  // "Do you mind?" before it is unrecorded without catspeak and left as it was (PR Not covered).
+  assert.equal(said.length, 4);
+  assert.deepEqual(said.slice(1, 3), [
+    "PLAYER: Here you go, little guy.",
+    "ItemStatementDialogue: Kiko happily starts playing with the toy mouse.",
+  ]);
+  assert.match(said[3], /^StatementDialogue: You check the cat's bed\./);
+  assert.ok(!said.includes("Guild Hunter Kiko: A mouse? Fantastic!"));
+  assert.equal(varbit(f, VB.DISTRACT), 1);
+  assert.equal(varbit(f, VB.BEDCHECK), 1);
+  assert.equal(count(f, I.TOY_MOUSE_WOUND_), 0);
 });
 
 test("gating: the bushes, the bed and the pile answer nothing outside their stages", async (t) => {

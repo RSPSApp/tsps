@@ -63,7 +63,7 @@ function fakeNpc(id, x, y, { hp, max = hp, size = 4 } = {}) {
     setFaceAngle: (angle) => { npc.faceAngle = angle; },
     setFace: (direction) => { npc.spawnFace = direction; },
     setMobileInteraction: (mobile) => { npc.interacting = mobile; },
-    setHitpointsLocked: () => {},
+    setTakesNoDamage: () => {},
     getCombat: () => ({ reset: () => {} }),
     getMovementQueue: () => ({ setBlockMovement: () => {} }),
     isRegistered: () => true,
@@ -261,15 +261,15 @@ test("Dawn's blast traps only a player on its tile both the tick before it lands
   assert.equal(run(false, true), false, 'stepped on as it lands');
 });
 
-test('Definitely Not Dusk appears below 60% (Wiki) to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
+test('Definitely Not Dusk appears below two thirds (recorded) to the west and brings down debris 4 ticks after he lands, knocking out a player under a rock', () => {
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
-  dusk.hitpoints = 648;
+  dusk.hitpoints = 720;
   ticks(fight, player, 1);
-  assert.equal(fight.dnd, null, '60% exactly: not yet');
+  assert.equal(fight.dnd, null, 'two thirds exactly: not yet');
   assert.equal(roof.spawned.some((s) => s.role === 'definitely-not-dusk'), false);
-  dusk.hitpoints = 647;
+  dusk.hitpoints = 719;
   ticks(fight, player, 1);
   const dnd = roof.spawned.find((s) => s.role === 'definitely-not-dusk');
   assert.deepEqual([dnd.id, dnd.x, dnd.y], [ids.npcs.dndSpawn, 1685, 4573]);
@@ -295,16 +295,32 @@ test('Definitely Not Dusk appears below 60% (Wiki) to the west and brings down d
   assert.ok(player.damage.some((d) => d >= 10 && d <= 17), `10-17: ${player.damage}`);
 });
 
-test('phase 2 on the hit that takes Dusk below 30% (Wiki): he leaps south, the player is flung to the bell, and flames follow every attack', () => {
+test("Definitely Not Dusk's line sits where Leagues VI put it: not at 732 of Dusk's 1,098, but at 727 (recorded)", () => {
+  // Dusk's bar fills in 237/01144, 01150 and 01156 fit 1,098 hitpoints and nothing else. A hit leaving
+  // 732 (exactly two thirds) did not bring him (01144 t6158, the tick's first hitsplat); one leaving 727 did (01144 t6703), as did
+  // 722 (01156 t8199) and 720 (01144 t5736), which 65% would have missed.
+  const { dndBelow } = Common.data.echo.phases;
+  assert.ok(dndBelow > 727 / 1098 && dndBelow <= 732 / 1098, `within the recorded bounds: ${dndBelow}`);
+  for (const [left, comes] of [[732, false], [727, true], [722, true], [720, true]]) {
+    const { fight, dusk, player } = newFight(1696, 4574);
+    fight.nextDuskAttack = Infinity;
+    dusk.getMaxHitpoints = () => 1098;
+    dusk.hitpoints = left;
+    ticks(fight, player, 1);
+    assert.equal(fight.dnd != null, comes, `${left} of 1,098`);
+  }
+});
+
+test('phase 2 on the hit that takes Dusk below a third (recorded): he leaps south, the player is flung to the bell, and flames follow every attack', () => {
   const { fight, dusk, roof, player } = newFight(1696, 4574);
   const ids = Common.echoIds;
   fight.nextDuskAttack = Infinity;
   fight.dawn = fakeNpc(0, 0, 0, { hp: 0 });
   fight.dnd = fakeNpc(0, 0, 0, { hp: 0 });
-  dusk.hitpoints = 324;
+  dusk.hitpoints = 360;
   ticks(fight, player, 1);
-  assert.equal(fight.phase, 1, '30% exactly: not yet');
-  dusk.hitpoints = 323;
+  assert.equal(fight.phase, 1, 'a third exactly: not yet');
+  dusk.hitpoints = 359;
   ticks(fight, player, 1);
   assert.equal(fight.phase, 2);
   player.moveTo(loc(...Common.data.echo.arena.flungTo));
@@ -323,16 +339,20 @@ test('phase 2 on the hit that takes Dusk below 30% (Wiki): he leaps south, the p
   const line = player.tileGraphics.filter((g) => g.id === ids.spotanims.line);
   assert.equal(line.length, 8, 'straight down: one tile a step');
   assert.equal(player.damage.length, 0);
-  ticks(fight, player, 1);
-  assert.equal(player.damage.length, 7, "in the cone and on the line: the cone's three hits and four flames (Wiki)");
-  assert.ok(player.damage.slice(0, 3).every((d) => d >= 25 && d <= 34), 'the cone: 25-34 each from phase 2');
-  assert.ok(player.damage.slice(3).every((d) => d >= 15 && d <= 20), 'the flames: up to 20 each');
+  const rolls = [];
+  const roll = Common.randomInt;
+  Common.randomInt = (a, b) => { rolls.push([a, b]); return roll(a, b); };
+  try { ticks(fight, player, 1); } finally { Common.randomInt = roll; }
+  assert.ok(rolls.some(([a, b]) => a === 25 && b === 34), 'the phase-2 cone rolls up to 34 (237/01156 hits 29-37)');
+  assert.equal(player.damage.length, 3, "in the cone and on the line: the cone's one hit and two flames (237/01156 t8074: 18, 29, 19)");
+  assert.ok(player.damage[0] >= 25 && player.damage[0] <= 34, 'the cone: 25-34 in phase 2 (Wiki)');
+  assert.ok(player.damage.slice(1).every((d) => d >= 15 && d <= 20), 'the flames: 15-20 each');
   // On the line but out of the cone: the flames alone.
   player.damage.length = 0;
   fight.orbs = () => {}; // Two or more tiles out he throws orbs; only the flames matter here.
   player.moveTo(loc(1696, 4568));
   ticks(fight, player, 6);
-  assert.equal(player.damage.length, 4, 'four flame hits, no cone');
+  assert.equal(player.damage.length, 2, 'two flame hits, no cone');
   assert.ok(player.damage.every((d) => d >= 15 && d <= 20));
   assert.ok(objects.some((o) => o.getId() === ids.locs.fire), 'fire rises on the line');
   const fires = objects.length;
@@ -479,8 +499,10 @@ test("every style hurts Dusk (Echo) and Definitely Not Dusk; plain melee can't r
   for (const [npc, type, lands] of [[dusk, CombatType.MELEE, true], [dusk, CombatType.MAGIC, true], [dusk, CombatType.RANGED, true],
     [dawn, CombatType.MELEE, false], [dawn, CombatType.RANGED, true], [dnd, CombatType.MELEE, true], [dnd, CombatType.MAGIC, true]]) {
     const h = hit(type);
+    const event = { npc, hit: h, combatType: type, attacker, immune: false };
+    Roof.guardianImmune(event);
     Roof.guardianHit({ npc, hit: h });
-    assert.equal(h.parts[0].getDamage(), lands ? 12 : 0, `${npc.__ggRole ?? 'dusk'} ${type}`);
+    assert.equal(event.immune ? 0 : h.parts[0].getDamage(), lands ? 12 : 0, `${npc.__ggRole ?? 'dusk'} ${type}`);
   }
 });
 

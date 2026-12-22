@@ -15,16 +15,17 @@ Ticks count from the player's arrival at the patch.
 
 | Action | Tick 0 | Later | Lines |
 | --- | --- | --- | --- |
-| Rake | | swing `farming_raking` (2273) + sound 2442 at +2, then every 4 ticks; each swing after the first pulls a weed | none; no rake: "You need a rake to weed a farming patch." |
+| Rake | | swing `farming_raking` (2273) + sound 2442 at +2, then every 4 ticks; each swing after the first pulls a weed for 4 XP; with a full inventory the weed is lost and raking goes on (recorded 2026-12-17, two allotments) | none, full inventory included; no rake: "You need a rake to weed a farming patch." |
 | Plant a seed | `farming_seed_dibbing` (2291), bare-handed `farming_seed_dibbing_nodib` (10721), sound 2432, seeds removed | +3: patch, XP, line | spam "You plant a tarromin seed in the herb patch.", "You plant 3 potato seeds in the allotment.", "You plant a Bittercap mushroom spore in the bittercap mushroom patch." |
-| Plant a sapling | `human_dig` (830), sound 1470 | +1: sapling for an empty pot, patch, XP, line | spam "You plant the yew sapling in the tree patch.", "the magic tree sapling", "the palm tree sapling in the fruit tree patch.", hardwood: "You plant the plantpot in the hardwood tree patch.", "You plant the Spirit Tree sapling." |
+| Plant a sapling | `human_dig` (830), sound 1470 | +1: sapling for an empty pot (`plantpot_empty`, 5350; rsprox local 1001562, rev 241), patch, XP, line | spam "You plant the yew sapling in the tree patch.", "the magic tree sapling", "the palm tree sapling in the fruit tree patch.", hardwood: "You plant the plantpot in the hardwood tree patch.", "You plant the Spirit Tree sapling." |
 | Compost | `farming_pour_water` (2283), sound 2427 | +2: bucket emptied, patch, XP, line | game "You treat the tree patch with ultracompost." (the patch's name, the compost's name) |
-| Fill a plant pot | `farming_trowel_shortdig` (11121) | +2: filled pot | "You can only fill a plantpot from an empty farming patch.", "This patch needs weeding first." |
+| Fill a plant pot (the Empty plant pot, 5350: Wiki) | `farming_trowel_shortdig` (11121) | +2: filled pot | "You can only fill a plantpot from an empty farming patch.", "This patch needs weeding first." |
 | Inspect | | | game "This is a fruit tree patch. The soil has been treated with ultracompost. The patch has Palm tree growing in it and is at state 3/6." Empty: "The patch is empty and weeded." / "The patch needs weeding." Grown: "The patch (Crystal tree) is fully grown." Protected: a second line, "A nearby gardener is looking after this patch for you." |
 | Check health | | | spam "You examine the tree for signs of disease and find that it is in perfect health." ("the Spirit Tree", "the Calquat Tree", "the potato cactus"), then the Hespori seed roll |
 | Dig up | confirm "Are you sure you want to dig up this patch?" / "Yes, I want to clear it for new crops." / "No, I want to leave it as it is." | `human_dig` + 1470 at 0 and +3, cleared at +5 | spam "You start digging the farming patch..." then "You have successfully cleared this patch for new crops."; stumps: "You start digging up the (fruit) tree stump." / "You dig up the (fruit) tree stump."; a stump that regrows mid-dig ends the dig at +5 with the animation reset and gamemessage "You are too late - the tree has already regrown.", the tree kept (rsprox.net local 1000118 tick 358; fruit trees ours); no spade: "You need a spade to clear a farming patch." |
 | Wrong-state items (rsprox.net local 1000104, 1000253, 1000278, 1000296, 1000340, 1000454, 819) | | | all game, nothing used: a seed on weeds "This patch needs weeding first."; plant cure on an empty patch "This farming patch is empty.", on a growing crop "This patch doesn't need curing." (a weedy patch and a grown crop take the same, ours); an unpotted tree seed on its patch "You can only plant calquat tree seeds in a plantpot.", "willow tree seeds" (local 1000296), "Magic Tree seeds" (local 1000296, 1000253), "a crystal acorns" (other trees: "<crop> tree seeds", ours); a rake with no weeds "This bush patch doesn't need weeding right now." (the patch's name); compost on the hespori patch "This patch won't benefit from that kind of treatment." (Fertile Soil refuses with it before its runes go, ours) |
 | Chop without an axe | | | tree patches: "You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use."; fruit and crystal trees: "...that you have the Woodcutting level to use." |
+| Chop down a grown tree (local 1000118 tick 600; rsprox 1853 ticks 612-616, Leagues V) | the axe swing and "You swing your axe at the tree." | the felling roll: the patch turns to its stump, sequence -1 and sound 2734 on the same tick, and the chop ends | tree patches: nothing past the last "You get some ... logs."; fruit trees (no logs): spam "You chop down the fruit tree." (only a Leagues V recording has it). A redwood spot running out is not captured and keeps its earlier ending |
 | Cut a willow branch (local 1000402 ticks 31153-31165) | secateurs on the checked willow: `pruning_high` (2277), sound 2440 | +3: the branch, the patch value, line | spam "You cut a branch from the willow tree."; none grown: game "There are no branches ready to cut yet." (ours) |
 
 ## Willow branches
@@ -137,7 +138,11 @@ Pay (and Pay (north) ...) makes the protection offer below straight away. Talk-t
       sir/madam.
     - **Whose patches:** a Farming Guild gardener whose Pay option names its patch ("Pay (Redwood tree)") looks after
       that patch type only. Any other patch belongs to the nearest gardener who could look after it, so Alan, Nikkie,
-      Taylor, Alexandra and each Fossil Island squirrel keep to their own.
+      Taylor, Alexandra and each Fossil Island squirrel keep to their own. A gardener reaches patches within 10 tiles,
+      except Alan, who looks after the Guild's allotments, cactus and bush only and reaches 15 tiles (the cactus is
+      13 tiles from his spawn, the southern allotment 11; Wiki, Alan (Farming Guild)). His question is "I might -
+      which patch were you thinking of?" with "The Cactus Patch|The Northern Allotment Patch|The Southern Allotment
+      Patch|The Bush Patch" (Transcript:Alan (Farming Guild)).
     - **Wiki answers** (Transcript:Kragen, Transcript:Fayeth): "No, that's too much." and an empty inventory give
       "Well, I'm not wasting my time for free.", after "I'm afraid I don't have any (enough) of those at the
       moment." when the player has none (or not enough). Other states have their own lines:

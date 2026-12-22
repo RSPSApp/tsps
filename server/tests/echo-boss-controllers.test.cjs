@@ -33,6 +33,7 @@ class Area extends base.PrivateArea {
   destroy() { this.destroyed = true; for (const actor of this.entities) if (actor.isNpc?.()) actor.registered = false; this.entities = []; }
   postLeave(actor) { this.entities = this.entities.filter(other => other !== actor); actor.area = null; }
 }
+const movement = { setBlockMovement: () => movement, reset: () => movement };
 function actor(id, x, y, z) {
   const npc = { id, transform: -1, at: new base.Location(x,y,z), hp: 10, profile: { hp: 10, speed: 4, max: 1 }, area: null, registered: true,
     isNpc:()=>true,isPlayer:()=>false,getAsNpc:()=>npc,getId:()=>npc.transform>=0?npc.transform:id,getRealId:()=>id,
@@ -42,7 +43,7 @@ function actor(id, x, y, z) {
     prayers:[],setPrayerActive(id,on){npc.prayers[id]=on},headIcon:-1,setHeadIcon(icon){npc.headIcon=icon},getHeadIcon:()=>npc.headIcon,showHealthBar(){npc.barShown=true},setPositionToFace(){},
     getSize:()=>3,setFlag(){},setUntargetable(value){npc.untargetable=value},setHitpoints(value){npc.hp=value},
     setNpcTransformationId(value){npc.transform=value},getNpcTransformationId:()=>npc.transform,performAnimation(){},performGraphic(){},
-    getMovementQueue:()=>({setBlockMovement(){}}),isDyingFunction:()=>false,getPlayersWithinDistance:()=>[] };
+    getMovementQueue:()=>movement,isDyingFunction:()=>false,getPlayersWithinDistance:()=>[] };
   return npc;
 }
 function player(boss) {

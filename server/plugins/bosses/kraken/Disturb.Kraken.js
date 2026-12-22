@@ -147,6 +147,25 @@ function cancelExplosiveWake(player) {
   }
 }
 
+/** Whether the thrower is still where the tentacle timer needs them (the same test it applies). */
+function throwerStayed(wake, target) {
+  const { player } = wake;
+  return Shared.alive(player) && sameArea(player, target) && player.getArea() === wake.startingArea;
+}
+
+/**
+ * Whether a throw at `target` is still in flight. A wake whose thrower logged out, died or
+ * teleported away is dropped here, as the tentacle timer would drop it, so the next
+ * player's throw is not swallowed while that timer runs out.
+ */
+function wakePending(target) {
+  const wake = pendingWakes.get(target);
+  if (!wake) return false;
+  if (wake.tentaclesUp || throwerStayed(wake, target)) return true;
+  pendingWakes.delete(target);
+  return false;
+}
+
 /** Fishing explosive on the large whirlpool. Cave krakens still only surface via Disturb. */
 function explosive({ player, target, item, itemId, slot }) {
   const { BOSS, BOSS_WHIRLPOOL } = Shared.ids();
@@ -162,13 +181,13 @@ function explosive({ player, target, item, itemId, slot }) {
     }
     return;
   }
-  if (pendingWakes.has(target)) return true;
+  if (wakePending(target)) return true;
   const inventory = player.getInventory();
   if (!item || inventory.get(slot) !== item || item.getId() !== itemId || item.getAmount() < 1) return true;
 
   const startingRoom = target.getPrivateArea?.();
   const startingArea = player.getArea();
-  const wake = { player, tentaclesUp: false };
+  const wake = { player, startingArea, tentaclesUp: false };
   pendingWakes.set(target, wake);
   inventory.deleteAtSlot(slot, 1);
   const endCycles = Projectile.arrivalCycles(player, target, THROW_END_BASE_CYCLES, THROW_CYCLES_PER_TILE);
@@ -185,7 +204,7 @@ function explosive({ player, target, item, itemId, slot }) {
     && !startingRoom?.isDestroyed?.() && target.getPrivateArea() === startingRoom;
   later(tentacleRise, () => {
     if (pendingWakes.get(target) !== wake) return;
-    if (!canWake() || !Shared.alive(player) || !sameArea(player, target) || player.getArea() !== startingArea) {
+    if (!canWake() || !throwerStayed(wake, target)) {
       pendingWakes.delete(target);
       return;
     }

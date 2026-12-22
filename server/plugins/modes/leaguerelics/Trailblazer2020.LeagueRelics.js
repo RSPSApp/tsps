@@ -8,11 +8,12 @@
  * Accuracy is the Wiki's by target (the hit's victim, else the combat target): Quick Shot x2 against
  * NPCs and x1.5 against players, Double Cast x2.25 and x1.5; Double Cast's binding and ice spells
  * always land on a creature at +60 Magic attack bonus (+20 in Void mage). Quick Shot keeps no
- * chinchompas. Fluid Strikes' 15% damage reduction and four-hitpoints-a-minute regeneration are not done.
+ * chinchompas. Fluid Strikes' 15% damage reduction applies to every hit taken that is not fatal, and its regeneration is four times (twice on top of a Hitpoints cape).
  */
 const Common = require("./Common.LeagueRelics");
 
 let core;
+let emitEvent;
 let quick;
 let fluid;
 let cast;
@@ -83,8 +84,58 @@ function bindsLand(roll) {
   roll.forceAccurate = true;
 }
 
+/** Fluid Strikes: 15% less damage (rounded to nearest) on a hit that is not fatal against `hitpoints`. */
+function cutUnlessFatal(entity, hit, hitpoints) {
+  if (!entity?.isPlayer?.() || !(hit?.getDamage?.() > 0) || !Common.effectActive(entity, fluid)) return;
+  if (hit.getDamage() >= hitpoints) return;
+  hit.setDamage(Math.round(hit.getDamage() * fluid.damageTakenMultiplier));
+}
+
+/**
+ * Combat hits the relic has already judged. A combat hit is cut where main's incoming-damage modifiers run
+ * (its roll, or its impact for a PendingHit), so everything that reads the hit before it lands (ring of
+ * recoil, Vengeance, Smite, the attacker's XP, the escape crystal) sees the cut damage; it is then left
+ * alone where it lands. A hit judged fatal stays uncut there too, as on main.
+ */
+const judged = new WeakSet();
+
+/** Fluid Strikes on a combat hit (Wiki, 4 November 2020: not a fatal one). */
+function combatDamageTaken(entity, hit) {
+  if (!hit || judged.has(hit)) return;
+  if (!entity?.isPlayer?.() || !Common.effectActive(entity, fluid)) return;
+  judged.add(hit);
+  cutUnlessFatal(entity, hit, entity.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS));
+}
+
+/**
+ * Fluid Strikes on every other hit: "15% less damage from all sources" (poison, venom, recoil, queued typeless
+ * hits), but not a fatal one (Wiki, 4 November 2020). Taken where the hit lands, against the hitpoints left then.
+ */
+function damageTaken({ target, hit }) {
+  if (!hit || judged.has(hit)) return;
+  cutUnlessFatal(target, hit, target?.getHitpoints?.());
+}
+
+/**
+ * Fluid Strikes: each hitpoints regen heals four times as much. A Hitpoints or Max cape already halves the
+ * countdown, and the Wiki says the relic does not stack with it (it does with Rapid Heal): with only the cape
+ * the regen is doubled again, not quadrupled, which makes four a minute. Asked of the cape directly, as the
+ * listeners' order is not fixed.
+ */
+function regen(event) {
+  if (!Common.effectActive(event.player, fluid)) return;
+  const cape = { player: event.player, skill: "HITPOINTS", result: false };
+  emitEvent("skillcape:has-perk", cape);
+  const rapidHeal = core.PrayerHandler.isActivated(event.player, core.PrayerHandler.RAPID_HEAL);
+  event.amount *= cape.result && !rapidHeal ? fluid.regenMultiplier / 2 : fluid.regenMultiplier;
+}
+
 module.exports = function attach(api) {
   core = api.core;
+  emitEvent = (name, payload) => api.emitCustomEvent(name, payload);
+  api.registerIncomingDamageModifier(combatDamageTaken);
+  api.onCustomEvent("combat:damage-apply", damageTaken);
+  api.onCustomEvent("stats:hitpoints-regen", regen);
   ({ quickShot: quick, fluidStrikes: fluid, doubleCast: cast } = Common.data.effects);
   api.onAttackSpeed(attackSpeed);
   api.registerRangedAttackAccuracyModifier(rangedAccuracy);

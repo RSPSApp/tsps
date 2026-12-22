@@ -25,9 +25,10 @@ Trees, axes and logs are `server/plugins/skills/Woodcutting.plugin.js`; units wi
 
 ## Not done
 
-- The timer is Woodcutting's own: Mining and Fishing keep theirs, so mining a rock doesn't delay a tree clicked next.
-  Of the Wiki's delays only the knife on teak or mahogany logs sends `skills:delay`; herb and swamp tar, food and
-  kebbit claws don't yet. No capture shows 3-tick woodcutting.
+- One skilling timer is shared by Mining, Woodcutting and Fishing (`plugins/skills/SkillingTimer.js`, docs/mining.md), so
+  a roll in one delays the first roll in another. Of the Wiki's delays the knife on teak or mahogany logs and herb tar
+  send `skills:delay`; swamp tar, food and kebbit claws don't yet. No capture shows 3-tick woodcutting or a switch
+  between gathering skills.
 - One main-game re-click on a standing tree (1637 t5916, its swing a tick after the click) started afresh at +2,
   against the 6 that kept the timer. Leagues V and VI captures show many more such restarts (about a third of
   re-clicks, every one with the swing a tick or two after the click); their cause is not known.

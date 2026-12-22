@@ -5,12 +5,21 @@
  * "can't store" and "no space" refusals), 4242 (drink, one dose of each potion per click).
  *
  * Native contents interface: rsprox 4236/4237/4239/4242; cache 241 group 886, script 7338, inv 911.
- * Bank-side loadouts and potion storage are separate content.
+ * The bank opens bankmain and bankside together. bank_viewcontainer 5 (script 491) is this barrel's
+ * side view: four loadouts (dbtable prepot_device_loadout_ui) and a fill button. The bank setting
+ * "Chugging Barrel only fills from currently opened storage" (bank_chugging_fill_open) is on at 1.
  */
 const Potions = require("./Potions.plugin");
+const PotionStorage = require("../interface/banksettings/PotionStorage.BankSettings");
 const { examineItem } = require("../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
 const CONTENTS_ATTRIBUTE = "chugging-barrel:potions";
+/** Four bank loadouts, five slots each: { itemId, doses } or null. Empty is the saved default. */
+const LOADOUTS_ATTRIBUTE = "chugging-barrel:loadouts";
+/** Script 491 shows this barrel's bank side view when bank_viewcontainer is 5. */
+const BANK_VIEW = 5;
+const LOADOUTS = 4;
+const LOADOUT_SLOTS = 5;
 /** Wiki: a maximum of 100 doses per potion, and up to five different potions. */
 const DOSES_PER_POTION = 100;
 const POTION_TYPES = 5;
@@ -257,6 +266,7 @@ function drink({ player }) {
     player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, Potions.drinkLine(store.itemId) ?? MESSAGE.DRINK(store.name));
     // Each dose counts as a sip, right after its line (rsprox 238/04242.txt:42626-42643).
     Potions.countSip(player, store.itemId);
+    api.emitCustomEvent("potions:drinking", { player, itemId: store.itemId, name: dose.potion.name });
     dose.potion.effect(player);
     api.emitCustomEvent("potions:drunk", {
       player,
@@ -367,7 +377,7 @@ function current(player, session = SESSIONS.get(player)) {
 }
 
 function refresh(player) {
-  if (!current(player)) return;
+  if (!current(player) && !bankViewing(player)) return;
   const stored = Object.values(contents(player));
   player.getPacketSender().sendInventory(CONTENTS_INVENTORY, POTION_TYPES,
     Array.from({ length: POTION_TYPES }, (_, slot) => {
@@ -568,6 +578,252 @@ function drag(event) {
   }
 }
 
+let bankIds = null;
+
+function bankComponents() {
+  if (bankIds) return bankIds;
+  const component = (name) => core.CacheDefinitions.getComponentId(`bankside:${name}`);
+  const varp = (loadout, slot) => core.CacheDefinitions.getVarpId(`prepot_device_loadout_${loadout}_slot_${slot}_potion`);
+  const cap = (loadout, slot) => core.CacheDefinitions.getVarbitId(`prepot_device_loadout_${loadout}_slot_${slot}_cap`);
+  bankIds = {
+    load: [0, 1, 2, 3].map((loadout) => component(`prepot_device_loadout_${loadout}_load`)),
+    save: [0, 1, 2, 3].map((loadout) => component(`prepot_device_loadout_${loadout}_save`)),
+    fill: component("prepot_device_fill"),
+    dismiss: component("prepot_device_dismiss"),
+    fillOpen: core.CacheDefinitions.getVarbitId("bank_chugging_fill_open"),
+    currentTab: core.CacheDefinitions.getVarbitId("bank_currenttab"),
+    potion: [0, 1, 2, 3].map((loadout) => [0, 1, 2, 3, 4].map((slot) => varp(loadout, slot))),
+    cap: [0, 1, 2, 3].map((loadout) => [0, 1, 2, 3, 4].map((slot) => cap(loadout, slot))),
+  };
+  return bankIds;
+}
+
+function bankViewing(player) {
+  return core.Bank.isOpen(player)
+    && player.getPacketSender().getVarbit(core.Bank.VIEW_CONTAINER_VARBIT) === BANK_VIEW;
+}
+
+/** 1 means the cache's label is on: only the storage tab, or only the bank, whichever is open. */
+function fillSources(player) {
+  const known = bankComponents();
+  const sender = player.getPacketSender();
+  const onlyOpen = sender.getVarbit(known.fillOpen) === 1;
+  const storageOpen = sender.getVarbit(known.currentTab) === 15;
+  if (onlyOpen) return storageOpen ? ["storage"] : ["bank"];
+  return storageOpen ? ["storage", "bank"] : ["bank", "storage"];
+}
+
+function readLoadouts(player) {
+  const saved = player.getAttribute(LOADOUTS_ATTRIBUTE);
+  const rows = Array.isArray(saved) ? saved : [];
+  return Array.from({ length: LOADOUTS }, (_, index) => {
+    const row = Array.isArray(rows[index]) ? rows[index] : [];
+    return Array.from({ length: LOADOUT_SLOTS }, (__, slot) => {
+      const entry = row[slot];
+      if (!entry || !Number.isInteger(entry.itemId) || entry.itemId <= 0) return null;
+      const doses = Math.min(DOSES_PER_POTION, Math.max(0, Number(entry.doses) | 0));
+      return doses > 0 ? { itemId: entry.itemId, doses } : null;
+    });
+  });
+}
+
+function sendLoadout(player, index, slots) {
+  const known = bankComponents();
+  const sender = player.getPacketSender();
+  slots.forEach((entry, slot) => {
+    sender.sendConfig(known.potion[index][slot], entry?.itemId ?? 0);
+    sender.sendVarbit(known.cap[index][slot], entry?.doses ?? 0);
+  });
+}
+
+function sendAllLoadouts(player) {
+  readLoadouts(player).forEach((slots, index) => {
+    if (slots.some(Boolean)) sendLoadout(player, index, slots);
+  });
+}
+
+function oneDoseId(dose) {
+  return dose.entry.chain[dose.entry.chain.length - 1];
+}
+
+function plainDose(item) {
+  const definition = core.ItemDefinition.forId(item.getId());
+  const id = definition.isNoted() ? definition.unNote() : item.getId();
+  const dose = Potions.doseOf(id);
+  return dose && canStore(dose) && !item.getMeta?.() ? { dose, noted: definition.isNoted() } : null;
+}
+
+/** Whole noted potions, and part of an unnoted one. The remainder stays a lower dose in the bank. */
+function takeFromBank(player, dose, want) {
+  let left = want;
+  const dirty = new Set();
+  for (let tab = 0; tab < core.Bank.TOTAL_BANK_TABS && left > 0; tab++) {
+    if (tab === core.Bank.BANK_SEARCH_TAB_INDEX) continue;
+    const bank = player.getBank(tab);
+    const items = bank.getItems();
+    for (let slot = 0; slot < items.length && left > 0; slot++) {
+      const item = items[slot];
+      if (!item || item.getAmount() <= 0) continue;
+      const held = plainDose(item);
+      if (!held || held.dose.entry.chain !== dose.entry.chain) continue;
+      if (held.noted) {
+        if (held.dose.doses > left) continue;
+        const stacks = Math.min(item.getAmount(), Math.floor(left / held.dose.doses));
+        if (!stacks) continue;
+        const remain = item.getAmount() - stacks;
+        bank.setItem(slot, remain > 0 ? new core.Item(item.getId(), remain) : new core.Item(-1, 0));
+        left -= stacks * held.dose.doses;
+      } else {
+        // Banks store unnoted potions as a stack. Take whole potions, then put one partial back.
+        const per = held.dose.doses;
+        const potions = Math.min(item.getAmount(), Math.ceil(left / per));
+        if (!potions) continue;
+        const fromStack = potions * per;
+        const use = Math.min(fromStack, left);
+        const partial = fromStack - use;
+        const remainStack = item.getAmount() - potions;
+        const keep = (amount) => (amount > 0 ? new core.Item(item.getId(), amount) : new core.Item(-1, 0));
+        if (partial > 0) {
+          const partialId = held.dose.entry.chain[held.dose.entry.chain.length - partial];
+          const stacked = bank.getAmount(partialId) > 0;
+          if (remainStack > 0 && !stacked && bank.getFreeSlots() <= 0) {
+            const whole = Math.min(item.getAmount(), Math.floor(left / per));
+            if (!whole) continue;
+            bank.setItem(slot, keep(item.getAmount() - whole));
+            left -= whole * per;
+            dirty.add(tab);
+            continue;
+          }
+          bank.setItem(slot, keep(remainStack));
+          bank.add(new core.Item(partialId, 1), false);
+        } else {
+          bank.setItem(slot, keep(remainStack));
+        }
+        left -= use;
+      }
+      dirty.add(tab);
+    }
+  }
+  for (const tab of dirty) player.getBank(tab).refreshItems();
+  return want - left;
+}
+
+function pull(player, itemId, count) {
+  const dose = family(itemId);
+  if (!dose || !(count > 0)) return 0;
+  const stored = contents(player);
+  const key = familyKey(dose);
+  const name = `${dose.potion.name}(1)`;
+  if (stored[key]?.doses >= DOSES_PER_POTION || (!stored[key] && Object.keys(stored).length >= POTION_TYPES)) {
+    player.sendMessage(MESSAGE.FULL(name));
+    return 0;
+  }
+  const want = Math.min(count, DOSES_PER_POTION - (stored[key]?.doses ?? 0));
+  let left = want;
+  let fromBank = 0;
+  for (const source of fillSources(player)) {
+    if (left <= 0) break;
+    const taken = source === "storage" ? PotionStorage.takeDoses(player, itemId, left) : takeFromBank(player, dose, left);
+    if (source === "bank") fromBank += taken;
+    left -= taken;
+  }
+  const moved = want - left;
+  if (!moved) return 0;
+  stored[key] = {
+    itemId: stored[key]?.itemId ?? oneDoseId(dose),
+    name: dose.potion.name.toLowerCase(),
+    doses: (stored[key]?.doses ?? 0) + moved,
+    meta: stored[key]?.meta ?? null,
+    slot: stored[key]?.slot ?? freeSlot(stored),
+  };
+  save(player, stored);
+  player.sendMessage(fromBank === moved
+    ? `Your chugging barrel has been filled with ${moved} ${moved === 1 ? "dose" : "doses"} of ${name} from your bank.`
+    : MESSAGE.FILLED(moved, name));
+  return moved;
+}
+
+function fillFromSources(player) {
+  const plans = Object.values(contents(player)).map((store) => {
+    const dose = family(store.itemId);
+    return dose ? { itemId: oneDoseId(dose), need: DOSES_PER_POTION - store.doses } : null;
+  }).filter((plan) => plan && plan.need > 0);
+  for (const plan of plans) pull(player, plan.itemId, plan.need);
+}
+
+function dosesHeld(player, itemId) {
+  const dose = family(itemId);
+  if (!dose) return 0;
+  return contents(player)[familyKey(dose)]?.doses ?? 0;
+}
+
+function loadPreset(player, index) {
+  for (const entry of readLoadouts(player)[index]) {
+    if (!entry) continue;
+    const need = entry.doses - dosesHeld(player, entry.itemId);
+    if (need > 0) pull(player, entry.itemId, need);
+  }
+}
+
+function savePreset(player, index) {
+  const loadouts = readLoadouts(player);
+  const slots = Array.from({ length: LOADOUT_SLOTS }, () => null);
+  for (const store of Object.values(contents(player))) {
+    const dose = family(store.itemId);
+    if (!dose || store.slot < 0 || store.slot >= LOADOUT_SLOTS) continue;
+    slots[store.slot] = { itemId: oneDoseId(dose), doses: Math.min(store.doses, DOSES_PER_POTION) };
+  }
+  loadouts[index] = slots.some(Boolean) ? slots : null;
+  player.setAttribute(LOADOUTS_ATTRIBUTE, loadouts.some((row) => row?.some(Boolean)) ? loadouts : null);
+  sendLoadout(player, index, slots);
+}
+
+function openBankView(player, item) {
+  const sender = player.getPacketSender();
+  const known = bankComponents();
+  sender.sendVarbit(core.Bank.VIEW_CONTAINER_VARBIT, BANK_VIEW);
+  sender.sendConfig(core.Bank.VIEW_CONTAINER_OBJ_VARP, item.getId());
+  for (const id of [...known.load, ...known.save, known.fill, known.dismiss]) {
+    if (id != null) sender.sendInterfaceFlags(id, 1 << 1);
+  }
+  sendAllLoadouts(player);
+  refresh(player);
+}
+
+function dismissBankView(player) {
+  if (player.getPacketSender().getVarbit(core.Bank.VIEW_CONTAINER_VARBIT) !== BANK_VIEW) return;
+  player.getPacketSender().sendVarbit(core.Bank.VIEW_CONTAINER_VARBIT, 0);
+  player.getPacketSender().sendConfig(core.Bank.VIEW_CONTAINER_OBJ_VARP, -1);
+}
+
+function inventoryOp(event) {
+  if (event.item?.getId?.() !== core.ItemIdentifiers.CHUGGING_BARREL) return;
+  if (String(event.option ?? "").trim().toLowerCase() !== "open") return;
+  if (!core.Bank.isOpen(event.player)) return;
+  event.handled = true;
+  openBankView(event.player, event.item);
+}
+
+function bankClick(event) {
+  if (event.groupId !== core.Bank.SIDE_INTERFACE_ID) return;
+  const buttonId = (event.groupId << 16) | event.childId;
+  const known = bankComponents();
+  const load = known.load.indexOf(buttonId);
+  const saving = known.save.indexOf(buttonId);
+  if (load < 0 && saving < 0 && buttonId !== known.fill && buttonId !== known.dismiss) return;
+  event.handled = true;
+  const { player } = event;
+  if (!bankViewing(player)) return;
+  if (buttonId === known.dismiss) dismissBankView(player);
+  else if (buttonId === known.fill) fillFromSources(player);
+  else if (load >= 0) loadPreset(player, load);
+  else savePreset(player, saving);
+}
+
+function bankClosed({ player, interfaceId }) {
+  if (interfaceId === core.Bank.MAIN_INTERFACE_ID) dismissBankView(player);
+}
+
 module.exports = {
   name: "ChuggingBarrel",
   description: "Chugging barrel: assemble and dismantle it, store five potions at 100 doses each, and drink one dose of every potion in one click.",
@@ -577,13 +833,18 @@ module.exports = {
     api = pluginApi;
     core = pluginApi.core;
     api.persistAttribute(CONTENTS_ATTRIBUTE, null);
+    api.persistAttribute(LOADOUTS_ATTRIBUTE, null);
     api.onItemAction(ASSEMBLED_NAME, { Drink: drink, Open: open, Dismantle: dismantle });
     api.onItemAction(DISASSEMBLED_NAME, { Assemble: assemble });
     api.onItemOnItem(useOnBarrel);
     api.onInterfaceActionClick(click);
+    api.onInterfaceActionClick(bankClick);
     api.onCustomEvent("player:widget-action", drag);
+    api.onCustomEvent(core.Bank.INVENTORY_OP_EVENT, inventoryOp);
+    api.onPlayerLogin(({ player }) => sendAllLoadouts(player));
     api.onPlayerLogout(logout);
     api.onCustomEvent("interface:close", logout);
+    api.onCustomEvent("interface:closed", bankClosed);
     api.onInterfaceActionButton(CONFIRM_BUTTON, confirmDismantle);
     api.onCustomEvent("destroy-item:prompt", forgetDismantle);
   },

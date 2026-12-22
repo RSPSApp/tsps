@@ -3,8 +3,8 @@
  * instance (11x7 chunks, unturned) and moves the player in behind a fade, with Yama on his throne
  * to the north. The glowing portal to the south leads back to the Voice (Wiki). Leaving it any
  * way - the portal, a teleport, death, logging out - ends it; a player saved inside comes back by
- * the Voice. A death there is Yama's: the player wakes by the Voice (Wiki), who holds what they
- * dropped (Voice.Yama).
+ * the Voice. A death there is Yama's: the player wakes by the Voice (Wiki), where their grave is
+ * (Voice.Yama).
  */
 const Common = require("./Common.Yama");
 
@@ -36,6 +36,15 @@ function areaClass() {
 
     allowSummonPet() {
       return false;
+    }
+
+    /**
+     * The player's turn, once they have acted (the area is processed after their steps and clicks): the Judge's cast reads
+     * where they ended the tick. The domain holds NPCs too, which are processed here as well.
+     */
+    process(mobile) {
+      const { session } = this;
+      if (session?.fight && mobile.isPlayer?.() && mobile.getAsPlayer() === session.player) require("./Judge.Yama").cast(session.fight);
     }
 
     /** The throne, Yama and anything else spawned for the fight go with it. */
@@ -79,6 +88,14 @@ class Session {
     this.fight = null;
     this.died = false;
     this.ended = false;
+    this.previousViewDistance = null;
+  }
+
+  /** The domain is seen across, as live (the large NPC update): the throne from the arrival tile, the Judge from afar. */
+  widenView() {
+    const { player } = this;
+    this.previousViewDistance = player.getNpcViewDistance?.() ?? null;
+    player.setNpcViewDistance?.(Math.max(this.previousViewDistance ?? 0, Common.data.domain.npcViewDistance));
   }
 
   /** The captured chunks: all of plane 0, and plane 1 where its rows mark one. */
@@ -134,6 +151,7 @@ class Session {
     this.ended = true;
     sessions.delete(this.player);
     this.fight?.stop();
+    if (this.previousViewDistance != null) this.player.setNpcViewDistance?.(this.previousViewDistance);
     const sender = this.player.getPacketSender();
     sender.sendVarbit(Common.data.varbits.throneState, 0);
     sender.sendVarbit(Common.data.varbits.multiway, 0);
@@ -165,12 +183,13 @@ function enter(player) {
   Common.travel(player, domain.enterMessage, () => {
     if (session.ended) return;
     session.area.enter(player);
+    session.widenView();
     player.moveTo(session.tile(domain.arrival));
     player.setPositionToFace(session.tile([...domain.arrivalFace, 0]));
     player.setAttribute(Common.INSIDE_ATTRIBUTE, true);
     player.getPacketSender().sendVarbit(Common.data.varbits.multiway, 1);
     Common.playMusic(player, domain.music);
-  });
+  }, () => session.end());
   return true;
 }
 
@@ -195,6 +214,16 @@ function recoverOnLogin({ player }) {
   player.moveTo(Common.toLocation(Common.data.voice.respawn));
 }
 
+/**
+ * A death in here is Yama's, never that of a player met in the Chasm (a PvP world): their hit still in the air, a burn or a
+ * vengeance can land after the move in. As the death starts, before the killer is picked. One who dies before the move
+ * dies in the Chasm, and that player keeps the kill.
+ */
+function creditNoPlayer({ player }) {
+  const session = sessionOf(player);
+  if (session && player.getPrivateArea() === session.area) player.getCombat().clearDamageMap();
+}
+
 /** Yama has the last word, as the challenger falls (Wiki transcript; the first as captured). */
 function yamaGloats({ player }) {
   const session = sessionOf(player);
@@ -208,21 +237,22 @@ function yamaGloats({ player }) {
   yama.forceChat(line);
 }
 
-/** A death in the domain: the player wakes by the Voice, and it counts as soul debt. */
-function respawnByVoice(event) {
-  const session = sessionOf(event.player);
+/**
+ * A death in the domain counts as soul debt. As the player falls, not at the respawn: a first grave's
+ * visit to Death's Office takes that over.
+ */
+function countDeath({ victim: player }) {
+  const session = sessionOf(player);
   if (!session) return;
-  const { player } = event;
   session.died = true;
   player.setAttribute(Common.SOUL_DEBT_ATTRIBUTE, Common.count(player, Common.SOUL_DEBT_ATTRIBUTE) + 1);
   if (session.fight) player.setAttribute(Common.LAST_RESULT_ATTRIBUTE, "defeated");
-  leave(player);
-  // Here, not in a death handler of the Voice's own: this one handles the death, so the rest never run.
-  const held = player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE);
-  if (held?.announce) {
-    held.announce = false;
-    player.sendMessage(Common.data.retrieval.heldMessage);
-  }
+}
+
+/** The player wakes by the Voice. */
+function respawnByVoice(event) {
+  if (!sessionOf(event.player)) return;
+  leave(event.player);
   event.handled = true;
 }
 
@@ -232,8 +262,10 @@ function attachDomain(api) {
   api.persistAttribute(Common.LAST_RESULT_ATTRIBUTE);
   api.onPlayerLogin(recoverOnLogin);
   api.onObjectInteraction("Glowing portal", { Leave: leaveByPortal });
+  api.onPlayerBeforeDeath(creditNoPlayer);
   api.onPlayerBeforeDeath(yamaGloats);
+  api.onPlayerDefeated(countDeath);
   api.onPlayerDeath(respawnByVoice);
 }
 
-module.exports = { attachDomain, enter, leave, sessionOf, canEnter };
+module.exports = { attachDomain, enter, leave, sessionOf, canEnter, Session };

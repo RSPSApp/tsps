@@ -101,6 +101,7 @@ function boxRewards(request) {
   if (request.kind !== "box" || !active(request.player)) return;
   request.rewards = request.rewards.map(([id, count]) => [id, count * effect.boxTrapMultiplier]);
   request.xp *= effect.boxTrapMultiplier;
+  request.catches = (request.catches ?? 1) * effect.boxTrapMultiplier;
 }
 
 function boxLure(request) {

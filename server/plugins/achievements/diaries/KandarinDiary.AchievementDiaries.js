@@ -91,7 +91,7 @@ function picked({ player, itemId, plant }) {
   const picked = Math.min(5, previous + 1);
   player.setAttribute(FLAX_ATTRIBUTE, picked);
   if (picked === 5) credit(player, "collect-five-flax-from-the-seers-flax-fields");
-  else if (picked > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "collect-five-flax-from-the-seers-flax-fields");
+  else if (picked > previous) DiaryProgress.notifyTaskProgress(player, DIARY_DATA, "collect-five-flax-from-the-seers-flax-fields", picked);
 }
 
 function barbarianAssaultWave({ player }) {
@@ -129,7 +129,10 @@ function npcDeath({ killer, npc }) {
     const killed = previous | ELEMENTALS.get(name);
     killer.setAttribute(ELEMENTALS_ATTRIBUTE, killed);
     if (killed === ALL_ELEMENTALS) credit(killer, "defeat-one-of-each-elemental-in-the-workshop");
-    else if (killed !== previous) DiaryProgress.notifyTaskProgress(killer, DIARY_DATA, "defeat-one-of-each-elemental-in-the-workshop");
+    else if (killed !== previous) {
+      const defeated = [...ELEMENTALS.values()].filter((bit) => (killed & bit) !== 0).length;
+      DiaryProgress.notifyTaskProgress(killer, DIARY_DATA, "defeat-one-of-each-elemental-in-the-workshop", defeated);
+    }
   }
 }
 

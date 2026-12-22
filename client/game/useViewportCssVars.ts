@@ -35,8 +35,9 @@ export function useViewportCssVars(): void {
             const { width, height } = readViewportCssSize();
             // Keep the app at its pre-keyboard size while the on-screen keyboard is open;
             // otherwise the whole layout (and the canvas-rendered login panel) collapses
-            // into the sliver of viewport left above the keyboard.
-            if (shouldFreezeViewportForVirtualKeyboard(lastApplied, { width, height }, true)) {
+            // into the sliver of viewport left above the keyboard. The mobile chat sits at
+            // the top of the gameframe, so the full-size app already keeps it visible.
+            if (shouldFreezeViewportForVirtualKeyboard(lastApplied, { width, height })) {
                 return;
             }
             lastApplied = { width, height };

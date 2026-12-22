@@ -13,6 +13,10 @@ let catalogue;
 // [proc,script6854]: rows the client shows as available only after a reward.
 // Rows not listed are always available. Greenman masks and Fractured Archive capes
 // read Forestry/Archive unlock procs this plugin does not own, so those groups are left out.
+/** The 2023 event's spider hat variants, named as live names them when a Halloween event unlocks them. */
+const SPIDER_HATS = { hw23_reward_received_4: "Venenatis", hw23_reward_received_5: "Verzik",
+  hw23_reward_received_6: "Sarachnis", hw23_reward_received_7: "Old spider" };
+const SPIDER_HATS_ATTRIBUTE = "item-styles:spider-hats-unlocked";
 const AVAILABILITY = {
   // [proc,script2431] reads the client varc hw22_communitygoal_current_state_idx, which only
   // clientscript 2430 sets during the 2022 event. Nothing here sends it, so the client draws
@@ -32,6 +36,23 @@ let core, pluginApi;
 function varbit(player, name) {
   const id = core.CacheDefinitions.getVarbitId(name);
   return id == null ? 0 : player.getPacketSender().getVarbit(id);
+}
+
+/**
+ * `item-styles:unlock-spider-hats` { player, announce } saves the four variants. With `announce`,
+ * live's line follows each (rsprox_transcripts/241/900136.txt t219).
+ */
+function unlockSpiderHats({ player, announce }) {
+  if (player.getAttribute(SPIDER_HATS_ATTRIBUTE) === true) return;
+  player.setAttribute(SPIDER_HATS_ATTRIBUTE, true);
+  for (const [name, variant] of Object.entries(SPIDER_HATS)) {
+    player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(name), 1);
+    if (announce) player.sendMessage(`You've unlocked a variant for your spider hat: <col=ef1020>${variant}</col>`);
+  }
+}
+function restoreSpiderHats({ player }) {
+  if (player.getAttribute(SPIDER_HATS_ATTRIBUTE) !== true) return;
+  for (const name of Object.keys(SPIDER_HATS)) player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(name), 1);
 }
 
 function data() {
@@ -201,6 +222,9 @@ module.exports = {
   register(api) {
     core = api.core;
     pluginApi = api;
+    api.persistAttribute(SPIDER_HATS_ATTRIBUTE, false);
+    api.onPlayerLogin(restoreSpiderHats);
+    api.onCustomEvent("item-styles:unlock-spider-hats", unlockSpiderHats);
     api.onItemAction(open);
     api.onInterfaceActionClick(select);
     api.onCustomEvent("interface:closed", closed);

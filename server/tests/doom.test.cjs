@@ -28,7 +28,7 @@ const Records = require('../plugins/bosses/doom/Records.DoomOfMokhaiotl');
 const Burrow = require('../plugins/bosses/doom/Burrow.DoomOfMokhaiotl');
 const { chargeTicks } = require('../plugins/bosses/doom/Shield.DoomOfMokhaiotl');
 
-const hooks = { objects: [], prompts: [], hitModify: [], beforeDeath: [], attack: [], timing: [], roll: [], buttons: {}, login: [], zone: [] };
+const hooks = { objects: [], prompts: [], hitModify: [], immune: [], beforeDeath: [], attack: [], timing: [], roll: [], buttons: {}, login: [], zone: [] };
 let nextIndex = 1;
 const SIZES = { [Shared.NPC.DOOM]: 5, [Shared.NPC.EARTHEN_SHIELD]: 3 };
 
@@ -114,6 +114,7 @@ function fakeApi() {
     onObjectInteraction: (handler) => hooks.objects.push(handler),
     onCanAttack: (handler) => hooks.attack.push(handler),
     onNpcBeforeDeath: (handler) => hooks.beforeDeath.push(handler),
+    onNpcImmune: (_id, handler) => hooks.immune.push(handler),
     onNpcHitModify: (handler) => hooks.hitModify.push(handler),
     onObjectRoute: (handler) => (hooks.route ??= []).push(handler),
     onAttackTiming: (handler) => hooks.timing.push(handler),
@@ -158,6 +159,9 @@ function fakePlayer({ worldNpcView = 15 } = {}) {
     colours: [], scriptArgs: [], camera: [], hudLog: [], prayer: 30, maxPrayer: 70, special: 50,
     sounds: [], areaSounds: [], mapGfx: [], tints: [], npcView: worldNpcView,
     tint(tint) { p.tints.push(tint); },
+    amountAction: null,
+    setEnteredAmountAction(action) { p.amountAction = action; },
+    getEnteredAmountAction() { return p.amountAction; },
     setNpcViewDistance(distance) { p.npcView = distance ?? worldNpcView; },
     getNpcViewDistance: () => p.npcView,
     heal(amount) { p.hp = Math.min(99, p.hp + amount); },
@@ -202,6 +206,7 @@ function fakePlayer({ worldNpcView = 15 } = {}) {
         sendConfig: (id, value) => { varps.set(id, value); return sender; },
         getVarbit: (id) => varbits.get(id) ?? 0,
         sendSubInterface: () => sender,
+        closeSubInterface: () => sender,
         sendInterfaceDisplayState: (uid, hidden) => { p.hudLog.push(['hide', uid & 0xffff, hidden]); return sender; },
         sendInterfaceScript: (id, args) => { p.scripts.push(id); p.scriptArgs.push([id, args]); p.hudLog.push(['script', id, args?.at(-1)]); return sender; },
         sendInterfaceColour: (uid, colour) => { p.colours.push([uid & 0xffff, colour]); p.hudLog.push(['colour', uid & 0xffff, colour]); return sender; },
@@ -693,6 +698,9 @@ test('the hole shows the loot; claiming moves it to the chest; Leave ends the ru
   assert.deepEqual(player.inventories[Rewards.INVENTORY.HOLE], run.loot);
   const loot = run.loot.map((item) => ({ ...item }));
   Rewards.clickClaim({ player });
+  assert.equal(run.stage, 'hole', 'Claim asks first');
+  assert.equal(player.clientScripts.at(-1)[0], 4212, 'the claim popup (capture)');
+  player.getEnteredAmountAction().execute(1);
   assert.equal(run.stage, 'claimed');
   assert.deepEqual(player.clientScripts.at(-1), [7927, 0, 1, 0]);
   assert.deepEqual(Rewards.unclaimed(player), loot);
@@ -758,6 +766,10 @@ function hitBoss(run, player, type, damage) {
   const { HitDamage, HitMask } = PluginManager.getCoreApi();
   const parts = [new HitDamage(damage, HitMask.RED)];
   const hit = { getAttacker: () => player, getCombatType: () => type, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts.reduce((sum, part) => sum + part.getDamage(), 0) };
+  const event = { npc: run.boss, hit, combatType: type, attacker: player, immune: false };
+  if (run.boss.getId() === Shared.NPC.DOOM_SHIELDED) for (const handler of hooks.immune) handler(event);
+  hit.getBlockedDamage = () => (event.immune ? damage : undefined);
+  if (event.immune) parts[0].setDamage(0);
   for (const handler of hooks.hitModify) handler({ npc: run.boss, hit });
   return parts[0].getDamage();
 }
@@ -908,27 +920,118 @@ test('delve 5: after the shield it burrows, zooms past the player and surfaces i
   run.end('exit');
 });
 
-test('a car slam: rocks shelter the player, and a rock under its centre blocks it', () => {
+/** A delve-6 run with the Doom about to slam, its slam timing written down. */
+function slamReady(t) {
   const { player, run } = runAt(6);
+  run.attacks.active = true;
   run.attacks.phase = 'burrow';
   run.burrow.zoomsLeft = 3;
-  const centre = run.burrow.centre;
+  run.burrow.transformedAt = run.ticks;
+  t.mock.method(Shared, 'projectile', () => 3);
+  return { player, run, centre: run.burrow.centre };
+}
+
+test('a car slam lands 6 ticks after its anim: rocks shelter the player, and a rock under its centre blocks it (capture)', (t) => {
+  const { player, run, centre } = slamReady(t);
   player.location = new Location(centre.x, centre.y - 6, 0);
   run.hazards.addRock({ x: centre.x, y: centre.y - 4 });
   run.hazards.addRock({ x: centre.x + 6, y: centre.y });
   const before = player.damage.length;
   run.burrow.slam();
+  ticks(Burrow.BURROW.slamLands - 1);
+  assert.equal(run.hazards.rocks.length, 2, 'nothing yet');
+  ticks(1);
   assert.equal(player.damage.length, before, 'sheltered');
+  assert.equal(run.hazards.rocks.length, 2, 'the rocks it breaks go the tick after');
+  ticks(1);
   assert.equal(run.hazards.rocks.length, 0, 'unsheltered rocks break');
+  run.burrow.zoomsLeft = 3;
   run.hazards.addRock({ x: centre.x, y: centre.y });
   run.hazards.addRock({ x: centre.x + 6, y: centre.y });
   run.burrow.slam();
+  ticks(Burrow.BURROW.slamLands + 1);
   assert.equal(player.damage.length, before, 'rockblock');
   assert.equal(run.hazards.rocks.length, 1, 'only the blocking rock goes');
   run.hazards.clearRocks();
+  run.burrow.zoomsLeft = 3;
   run.burrow.slam();
+  ticks(Burrow.BURROW.slamLands);
   assert.equal(player.damage.length, before + 1, 'nothing in the way');
   run.end('exit');
+});
+
+test('a car slam: its anim and graphic delayed 120 cycles, then the floor ripples out to every unsheltered tile (capture)', (t) => {
+  const { player, run, centre } = slamReady(t);
+  const anims = [];
+  run.boss.performAnimation = (animation) => anims.push({ id: animation.getId(), delay: animation.delay });
+  const gfx = [];
+  run.boss.performGraphic = (graphic) => gfx.push({ id: graphic.getId(), delay: graphic.delay });
+  player.location = new Location(centre.x, centre.y - 6, 0);
+  run.hazards.addRock({ x: centre.x, y: centre.y + 4 });
+  run.burrow.slam();
+  assert.deepEqual(anims, [{ id: 12419, delay: 120 }]);
+  assert.deepEqual(gfx, [{ id: 3373, delay: 120 }]);
+  const ripple = () => player.mapGfx.filter((entry) => [3405, 3406, 3407].includes(entry.id));
+  ticks(Burrow.BURROW.slamLands - 1);
+  assert.equal(ripple().length, 0, 'no ripple before it lands');
+  ticks(1);
+  const tiles = ripple();
+  assert.ok(tiles.length > 300, `${tiles.length} tiles ripple (capture: 266-495)`);
+  const reach = (entry) => Math.max(Math.abs(entry.x - centre.x), Math.abs(entry.y - centre.y));
+  assert.ok(tiles.every((entry) => reach(entry) <= 15), 'within 15 tiles');
+  assert.ok(tiles.every((entry) => entry.delay === Math.max(0, reach(entry) - 2)), 'a cycle a tile past the second');
+  const at = (x, y) => tiles.some((entry) => entry.x === x && entry.y === y);
+  assert.ok(at(centre.x, centre.y - 6), 'under the player');
+  assert.ok(!at(centre.x, centre.y + 4), 'not on the rock');
+  assert.ok(!at(centre.x, centre.y + 6), 'nor in its shadow');
+  run.end('exit');
+});
+
+test('delve 6: burrowed orbs have no anim, fly 90 cycles from where it stood, every other tick from its transform (capture)', (t) => {
+  const { player, run } = runAt(6);
+  run.boss.tickOf = () => run.ticks;
+  run.attacks.active = true;
+  const south = Shared.shift({ x: 1311, y: 9564 }, true);
+  player.location = new Location(south.x, south.y, 0);
+  const orbs = [];
+  t.mock.method(Shared, 'projectile', (area, from, to, id, flight) => {
+    orbs.push({ id, tick: run.ticks, from: { x: from.getX(), y: from.getY() }, flight });
+    return Math.ceil(flight.end / 30);
+  });
+  const anims = [];
+  run.boss.performAnimation = (animation) => anims.push({ id: animation.getId(), tick: run.ticks });
+  run.attacks.phase = 'shield';
+  run.shield.start();
+  run.shield.damage(500);
+  const centres = new Map();
+  for (let i = 0; i < 80 && run.attacks.phase === 'burrow'; i++) {
+    const at = run.boss.location;
+    centres.set(run.ticks + 1, { x: at.getX() + 2, y: at.getY() + 2 });
+    ticks(1);
+  }
+  assert.equal(run.attacks.phase, 'attacks', 'surfaced');
+  const transformedAt = run.burrow.transformedAt;
+  assert.ok(orbs.length >= 3 && orbs.length <= 9, `${orbs.length} orbs (capture: 1-3 a zoom)`);
+  for (const orb of orbs) {
+    assert.ok([3378, 3379, 3380].includes(orb.id));
+    assert.deepEqual(orb.flight, { delay: 0, end: 90, startHeight: 387, endHeight: 100, angle: 30, progress: 147 });
+    assert.equal((orb.tick - transformedAt) % 2, 1, `orb at ${orb.tick - transformedAt} ticks after the transform`);
+    assert.deepEqual(orb.from, centres.get(orb.tick), 'from the centre it stood on at the tick\'s start');
+  }
+  const burrowed = anims.filter((anim) => anim.tick > transformedAt && anim.tick < run.ticks);
+  assert.ok(!burrowed.some((anim) => anim.id === Boss.ANIM.ORB), 'never the standing orb anim while burrowed');
+  const slams = anims.filter((anim) => anim.id === 12419).map((anim) => anim.tick);
+  const moves = anims.filter((anim) => anim.id === 12417).map((anim) => anim.tick);
+  assert.equal(slams.length, 3, 'three slams');
+  for (const slam of slams) assert.ok(moves.includes(slam - 1) && !moves.includes(slam), 'the tick after it stops');
+  assert.equal(moves.filter((tick) => tick > slams[0]).at(0) - slams[0], 13, 'next zoom: eye 10 after the slam, moving 3 after');
+  const emerge = anims.find((anim) => anim.id === 12418 && anim.tick > slams[2]);
+  assert.equal(emerge.tick - slams[2], 6, 'surfaces as the last slam lands');
+  run.end('exit');
+});
+
+test('the burrowed Doom moves 4 tiles a tick at delves 5-6, 6 at 7 and 8 from 8 (capture)', () => {
+  assert.deepEqual([5, 6, 7, 8, 9].map(Burrow.speed), [4, 4, 6, 8, 8]);
 });
 
 test('the burrowed Doom tramples the player in its path', () => {
@@ -1582,4 +1685,14 @@ test('a unique waiting asks before descending, but not once content has swapped 
   } finally {
     customEvents.set('npc-drops:roll', previous);
   }
+});
+
+test('the risk question reads the whole pile: a unique from an earlier delve still warns (235/03342 t243-t493, six descents with one Eye of ayak)', () => {
+  const Loot = require('../plugins/bosses/doom/Loot.DoomOfMokhaiotl');
+  const run = Object.create(Run.DoomRun.prototype);
+  run.loot = [{ id: 1150, amount: 1 }, { id: Loot.ITEM.EYE_OF_AYAK, amount: 1 }];
+  assert.equal(run.uniqueWaiting, true);
+  assert.equal(run.waitingUnique(), Loot.ITEM.EYE_OF_AYAK);
+  run.loot = [{ id: 1150, amount: 1 }];
+  assert.equal(run.uniqueWaiting, false);
 });

@@ -6,8 +6,8 @@
  * (8 on Longrange): the cache's. Its attack plays drygore_blowpipe_attack and the dart's own
  * projectile, as the Raging Echoes League's version (the same item, without the burn) does live.
  *
- * Passives, a Leagues VI character's only (Wiki: Drygore blowpipe; Demonic Pacts League/Echo
- * bosses and echo equipment):
+ * Passives, a Leagues V (Raging Echoes) or VI character's only (Wiki: Drygore blowpipe; Raging
+ * Echoes League and Demonic Pacts League/Echo bosses and echo equipment); the burn is Leagues VI's:
  * - Accuracy: as Osmumten's fang, two attack rolls against the one defence roll; the attack hits
  *   if either beats it. onCombatHitRoll can only force a hit, so it forces one at the chance that
  *   lifts the core's single roll to the two-roll chance: (p2 - p1) / (1 - p1). Every ranged roll
@@ -21,17 +21,21 @@ const ATTACK_SEQUENCE = "drygore_blowpipe_attack";
 let core;
 let pluginApi;
 
-/** Leagues VI (Demonic Pacts) item: its effects are a Leagues VI character's only (LeagueMode's `league:profile`). */
+/** A Raging Echoes (5) and Demonic Pacts (6) echo item: its effects are those leagues' characters' only (LeagueMode's `league:profile`). */
+const RAGING_ECHOES = 5;
 const LEAGUE_VI = 6;
-function inLeagueSix(player) {
+function leagueOf(player) {
   const query = { player, league: null };
   pluginApi.emitCustomEvent("league:profile", query);
-  return Number(query.league) === LEAGUE_VI;
+  return Number(query.league);
+}
+function inLeagueSix(player) {
+  return leagueOf(player) === LEAGUE_VI;
 }
 
 function wieldsDrygore(player) {
   const weapon = player?.getEquipment?.().get?.(core.Equipment.WEAPON_SLOT);
-  return weapon?.getId?.() === core.ItemIdentifiers.DRYGORE_BLOWPIPE && inLeagueSix(player);
+  return weapon?.getId?.() === core.ItemIdentifiers.DRYGORE_BLOWPIPE && [RAGING_ECHOES, LEAGUE_VI].includes(leagueOf(player));
 }
 
 /**
@@ -97,7 +101,7 @@ function initialize(api) {
 
 module.exports = {
   name: "DrygoreBlowpipe",
-  description: "The Drygore blowpipe: its attack, and in Leagues VI its double accuracy roll and burn.",
+  description: "The Drygore blowpipe: its attack, its double accuracy roll in Leagues V and VI, and its burn in Leagues VI.",
   members: true,
   register(api) {
     initialize(api);

@@ -37,6 +37,10 @@ BerryBushes.register({
     },
     getTaskManager: () => ({ submit: (task) => tasks.push(task) }),
     onObjectInteraction: (name, actions) => { hooks[name] = actions; },
+    persistAttribute() {},
+    onPlayerLogin() {},
+    onPlayerLogout() {},
+    onCustomEvent: (name, fn) => { hooks[name] = fn; },
 });
 
 let freeSlots = 10;

@@ -292,6 +292,38 @@ test('a world record that cannot be written gives nothing and records nothing', 
   assert.deepEqual(saved[SANTA], {claimed: 1, by: {[f.p.getUsername().toLowerCase()]: 1}});
 });
 
+test('no chat notice on login or window open unless the world turns SeasonalRares:announce on; ::rares works either way', t => {
+  const NOTICE = 'Seasonal rares are being given out. Type ::rares to claim yours.';
+  const f = actor(t);
+  t.mock.method(core.World, 'getPlayers', () => [f.p]);
+  const reads = [];
+  let announce;
+  t.mock.method(rareApi, 'getPluginConfig', (key, fallback) => {
+    reads.push([key, fallback]);
+    return announce === undefined ? fallback : announce;
+  });
+  command(f, 'forceevent christmas-2025 off');
+  for (const value of [undefined, false, 'true']) {
+    announce = value;
+    command(f, 'forceevent christmas-2025 on');
+    PM.emitPlayerLogin({player: f.p, username: f.p.getUsername()});
+    command(f, 'forceevent christmas-2025 off');
+    assert.ok(!f.messages.includes(NOTICE), `no notice with announce ${String(value)}`);
+  }
+  assert.deepEqual(reads.at(-1), ['SeasonalRares:announce', false]);
+  command(f, 'forceevent christmas-2025 on');
+  command(f, 'rares');
+  assert.ok(options(f).some(option => /partyhat \(1 left for you\)$/.test(option)), `::rares still lists the rares: ${options(f).join(' | ')}`);
+  f.p.getPacketSender().sendInterfaceRemoval();
+
+  announce = true;
+  command(f, 'forceevent christmas-2025 off');
+  command(f, 'forceevent christmas-2025 on');
+  assert.equal(f.messages.filter(message => message === NOTICE).length, 1, 'the window opening is announced');
+  PM.emitPlayerLogin({player: f.p, username: f.p.getUsername()});
+  assert.equal(f.messages.filter(message => message === NOTICE).length, 2, 'login during the window is announced');
+});
+
 test('the claim message uses an before a vowel', t => {
   const f = actor(t);
   command(f, 'forceevent easter-2026 on');

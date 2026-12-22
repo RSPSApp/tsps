@@ -56,6 +56,7 @@ const api = {
   onGroundItemPickup(handler) { groundPickups.push(handler); },
   sendMultiChatboxPrompt(...args) { prompt = args; },
   onItemAction() {},
+  onShouldKeepItemOnDeath() {},
   onItemOnItem() {},
   onObjectInteraction() {},
   onPlayerLogin() {},
@@ -509,6 +510,42 @@ test("by default a Bury click buries only the clicked bone on the click's tick, 
     assert.equal(who.slots.filter(item => item.getId() === Items.BONES).length, 2);
     assert.equal(burialTasks.some(task => task.isRunning()), false);
   }
+});
+
+test("burying inside the level-38 Chaos Temple church asks, and the other temples do not", () => {
+  const inside = burialPlayer([Items.BONES]);
+  inside.state.location = new Location(2947, 3820, 0);
+  assert.equal(clickBury(inside), true);
+  assert.equal(prompt[1], "Are you sure you want to do that?");
+  assert.deepEqual([prompt[2], prompt[4]], ["Bury the bone", "Cancel"]);
+  assert.equal(inside.slots[0].getId(), Items.BONES);
+  assert.equal(inside.xp.get(Skill.PRAYER), undefined);
+  prompt[5]();
+  assert.equal(inside.slots[0].getId(), Items.BONES);
+
+  const confirmed = burialPlayer([Items.BONES]);
+  confirmed.state.location = new Location(2950, 3816, 0);
+  clickBury(confirmed);
+  prompt[3]();
+  assert.equal(confirmed.xp.get(Skill.PRAYER), 4.5);
+  assert.equal(confirmed.slots[0].getId(), -1);
+  tickBurials(1);
+  assert.deepEqual(confirmed.messages, ["You dig a hole in the ground...", "You bury the bones."]);
+
+  for (const at of [[2947, 3820, 1], [2945, 3820, 0], [3240, 3608, 0]]) {
+    prompt = null;
+    const who = burialPlayer([Items.BONES]);
+    who.state.location = new Location(at[0], at[1], at[2]);
+    clickBury(who);
+    assert.equal(prompt, null, String(at));
+    assert.equal(who.slots[0].getId(), -1, String(at));
+  }
+
+  prompt = null;
+  const crushed = player({ at: [2947, 3820] });
+  assert.equal(bury(crushed, Items.BONES), true);
+  assert.equal(prompt, null);
+  assert.equal(crushed.xp.get(Skill.PRAYER), 4.5);
 });
 
 test("every bone sends the same two burial messages, not its own name", () => {

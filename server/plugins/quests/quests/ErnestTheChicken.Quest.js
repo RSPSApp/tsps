@@ -2,7 +2,6 @@
 module.exports = function registerErnestTheChickenQuest(api) {
   const { giveReward } = require("../QuestRuntime");
   const {
-    GameObject,
     Location,
     HitDamage,
     HitMask,
@@ -15,10 +14,16 @@ module.exports = function registerErnestTheChickenQuest(api) {
     DialogueChainBuilder, PlayerDialogue, ActionDialogue,
   } = api.core;
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
+  // The manor's haunted doors, bookcases, panelled doors and the secret-room lever, as the live
+  // capture captures/draynor_manor.bin (rev 243.1) shows them: see objects/PassThroughLoc.js.
+  const PassThroughLoc = require("../../objects/PassThroughLoc");
 
   const VERONICA_NPC_ID = NpcIdentifiers.VERONICA;
   const ODDENSTEIN_NPC_ID = NpcIdentifiers.PROFESSOR_ODDENSTEIN;
   const ERNEST_NPC_ID = NpcIdentifiers.ERNEST;
+  /** The machine room's actors (rsprox 106205): the chicken is ernest_multichicken, Ernest ernest_multiernest. */
+  const MACHINE_CHICKEN_NPC_ID = 2831;
+  const MACHINE_ERNEST_NPC_ID = 6142;
 
   const VARP_ERNEST = 32;
   /** varp "ernestlever": levers A-F are bits 1-6 (varbits 1788-1793). */
@@ -44,11 +49,36 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const CLOSET_DOOR = ObjectIdentifiers.DOOR_14;
   const MANOR_ENTRANCE_DOORS = [ObjectIdentifiers.LARGE_DOOR_5, ObjectIdentifiers.LARGE_DOOR_6];
   const MANOR_EXIT_DOOR = ObjectIdentifiers.DOOR_15;
-  /** Door 131's alcove (the skeleton and rubber tube) is one tile east of it. */
-  const CLOSET_THROUGH = { x: 1, y: 0 };
+  /** A loc id from the cache's gamevals, resolved lazily because the cache loads before us. */
+  const locId = (name) => api.core.CacheDefinitions.getLocId(name) ?? null;
+
   const LADDER_UP = ObjectIdentifiers.LADDER_5;
   const LADDER_DOWN = ObjectIdentifiers.LADDER_6;
   const BOOKCASES = [ObjectIdentifiers.BOOKCASE, ObjectIdentifiers.BOOKCASE_2];
+  /** The two closed bookcase panels and where their open forms slide to (capture t39, t117). */
+  const BOOKCASE_PANELS = [
+    [ObjectIdentifiers.BOOKCASE, 3097, 3358, 0],
+    [ObjectIdentifiers.BOOKCASE_2, 3097, 3359, 0],
+  ];
+  const BOOKCASE_OPEN_PANELS = [
+    [ObjectIdentifiers.BOOKCASE_3, 3097, 3357, 0, 10, 0],
+    [ObjectIdentifiers.BOOKCASE_3, 3097, 3360, 0, 10, 0],
+  ];
+  /**
+   * Captured sounds (capture draynor_manor.bin): bigdoor_open 46 / bigdoor_close 45 on the front
+   * doors, creakydoor_open 56 on the backdoor, door_open 62 on a panelled door, coffin_open 54 on
+   * the bookcases, bookcase_open_and_close 42 on the lever's exit, lever 2400, and the ladder's
+   * ernest_clunk 1565 with delay 5.
+   */
+  const SOUND_BIGDOOR_OPEN = 46;
+  const SOUND_BIGDOOR_CLOSE = 45;
+  const SOUND_CREAKYDOOR_OPEN = 56;
+  const SOUND_BOOKCASE_OPEN = 54;
+  const SOUND_BOOKCASE_LEVER = 42;
+  const SOUND_LADDER_CLUNK = 1565;
+  const LADDER_CLUNK_DELAY = 5;
+  /** The client's BUSY varbit while the lever and wardrobe sequences play (capture t113-t117). */
+  const BUSY_VARBIT = 12393;
 
   /**
    * The basement lever/pulley puzzle. Base lever objects 146-151 are named "null"
@@ -65,26 +95,11 @@ module.exports = function registerErnestTheChickenQuest(api) {
     [151, ObjectIdentifiers.LEVER_F, ObjectIdentifiers.LEVER_F_2],
   ];
 
-  /** Puzzle lever base tiles, in the same order as PUZZLE_LEVER_IDS (from the cache map). */
-  const PUZZLE_LEVER_TILES = [
-    [3108, 9745],
-    [3118, 9752],
-    [3112, 9760],
-    [3108, 9767],
-    [3097, 9767],
-    [3096, 9765],
-  ];
-
   /** The 9 puzzle door base ids (137-145 are nameless in the cache), in DOOR_TILES order. */
   const PUZZLE_DOOR_IDS = [137, 138, 139, 140, 141, 142, 143, 144, 145];
-  /** iron_door_open (Wiki, List of sound IDs), as seen live with Visual Sounds (reported in #2270; no capture). */
+  /** iron_door_open; rsprox 106205 sends it on every crossing with delay 15. */
   const PUZZLE_DOOR_SOUND = 71;
   const DOORS = [...PUZZLE_DOOR_IDS, ObjectIdentifiers.DOOR_274];
-  /** Resolved door variants: 11449 closed, 11450 ajar (offers Open). */
-  const DOOR_CLOSED = ObjectIdentifiers.DOOR_273;
-  const DOOR_OPEN = ObjectIdentifiers.DOOR_274;
-  /** The manor basement region; loc swaps are only sent to players standing in it. */
-  const BASEMENT_BOUNDS = { minX: 3072, maxX: 3135, minY: 9600, maxY: 9855 };
 
   /** Door tiles, in the reference's door order, used to map a click to a state. */
   const DOOR_TILES = [
@@ -112,6 +127,8 @@ module.exports = function registerErnestTheChickenQuest(api) {
   const MACHINE_ACTION_ID = "7lApN_", COMPLETE_ACTION_ID = "2wle32";
   const scenes = new WeakMap();
   const actions = new WeakMap();
+  /** The current secret-room lever pull, so a later walk or teleport cancels its delayed steps. */
+  const secretRoomExits = new WeakMap();
   const START_HOOK = "quest:ernest-the-chicken:start";
   class ErnestScene extends PrivateArea {
     constructor(player) { super([new Boundary(3106, 3115, 3362, 3370, 2)]); this.player = player; }
@@ -144,25 +161,28 @@ module.exports = function registerErnestTheChickenQuest(api) {
       if (npc) scene.enter(npc);
       return npc;
     };
-    const professor = actor(ODDENSTEIN_NPC_ID, 3110, 3367);
-    const chicken = actor(NpcIdentifiers.CHICKEN_16, 3110, 3365);
+    // rsprox 106205: the professor stands at 3111,3367 throughout. In 105337 he walks there first;
+    // standing still is one of the recorded cases.
+    const professor = actor(ODDENSTEIN_NPC_ID, 3111, 3367);
+    const chicken = actor(MACHINE_CHICKEN_NPC_ID, 3110, 3365);
     player.getMovementQueue().reset().setBlockMovement(true); player.setUntargetable(true);
-    later(scene, 1, () => professor?.moveTo(new Location(3111, 3367, 2)));
     later(scene, 2, () => { player.sendMessage("Oddenstein starts up the machine."); professor?.performAnimation(new Animation(832)); });
     later(scene, 4, () => { player.sendMessage("The machine hums and shakes."); player.getPacketSender().sendSoundEffect(1790, 1, 0); });
     later(scene, 7, () => {
       const at = new Location(3111, 3366, 2);
-      player.getPacketSender().sendGraphic(new Graphic(173), at);
+      // rsprox 106205 [12445]: MapAnim 173 height 50; projectile 174 heights 50->0, cycles 15-45,
+      // progress 0, locked on the chicken (2831); the chicken's spot anim 80 lands with it
+      // (delay 45, height 0).
+      player.getPacketSender().sendGraphic(new Graphic(173, GraphicHeight.MIDDLE), at);
       if (chicken) {
-        // stunned (80): height 124 with no delay in 148 of 164 recordings; this scene itself is not recorded.
-        chicken.performGraphic(new Graphic(80, GraphicHeight.SURGE_IMPACT));
-        player.getPacketSender().sendProjectile(at, chicken.getLocation(), 0, 45, 174, 12, 0, chicken, 15, 0);
+        chicken.performGraphic(Graphic.delayed(80, 45, GraphicHeight.LOW));
+        player.getPacketSender().sendProjectile(at, chicken.getLocation(), 0, 45, 174, 12.5, 0, chicken, 15, 0, 0);
       }
       player.getPacketSender().sendSoundEffect(187, 2, 0);
     });
     later(scene, 9, () => {
       if (chicken) api.removeNpc(chicken);
-      actor(ERNEST_NPC_ID, 3110, 3365);
+      actor(MACHINE_ERNEST_NPC_ID, 3110, 3365);
       player.setAttribute(TRANSFORMED_ATTRIBUTE, 1);
       player.getPacketSender().sendConfig(VARP_ERNEST, 3).sendSoundEffect(1564, 1, 0);
       player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
@@ -252,34 +272,109 @@ module.exports = function registerErnestTheChickenQuest(api) {
     ];
   }
 
+  /** The clicked door's loc, or the map's copy when a caller only has its tile. */
+  function doorObject(object, objectId, location) {
+    if (object?.getLocation) return object;
+    const at = location ?? {};
+    return MapObjects.get(objectId, new Location(at.x, at.y, at.z ?? 0), null);
+  }
+
+  function playSound(player, id, delay = 0) {
+    player.getPacketSender().sendSoundEffect(id, 1, delay);
+  }
+
+  /** The captured open state of the front doors: both leaves, both blockers, both open leaves. */
+  function frontDoorOpenLocs() {
+    const wall = locId("inviswall");
+    const left = locId("haunteddoorl_inactive");
+    const right = locId("haunteddoorr_inactive");
+    return [
+      [wall, 3108, 3353, 0, 0, 1],
+      [wall, 3109, 3353, 0, 0, 1],
+      [left, 3108, 3354, 0, 0, 0],
+      [right, 3109, 3354, 0, 0, 2],
+    ];
+  }
+  const FRONT_DOOR_CLOSED = [
+    [ObjectIdentifiers.LARGE_DOOR_5, 3108, 3353, 0],
+    [ObjectIdentifiers.LARGE_DOOR_6, 3109, 3353, 0],
+  ];
+
   /**
-   * Teleport the player to the far side of a door/bookcase they clicked. Door 131
-   * is unclipped, so the default route can stop on the door tile itself; `through`
-   * says which side it opens to then (the closet's alcove lies east).
+   * The front doors (capture ticks 13-15): both leaves open together, bigdoor_open 46, the player
+   * steps inside; the next tick "The doors slam shut behind you." with bigdoor_close 45, and both
+   * leaves are back two ticks after the click.
    */
-  function crossDoor(player, tile, through) {
-    const position = player.getLocation();
-    const z = tile.z ?? position.getZ();
-    const dx = position.getX() - tile.x;
-    const dy = position.getY() - tile.y;
-    let x = position.getX();
-    let y = position.getY();
-    if (dx === 0 && dy === 0) {
-      if (!through) return;
-      x = tile.x + through.x;
-      y = tile.y + through.y;
-    } else if (Math.abs(dx) > Math.abs(dy)) {
-      x = tile.x - Math.sign(dx);
-    } else {
-      y = tile.y - Math.sign(dy);
-    }
-    player.moveTo(new Location(x, y, z));
+  function openFrontDoors(player, object) {
+    const opened = frontDoorOpenLocs();
+    if (opened.some(([id]) => id == null)) return false;
+    const restore = PassThroughLoc.swapLocs(api.core, FRONT_DOOR_CLOSED, opened);
+    playSound(player, SOUND_BIGDOOR_OPEN);
+    PassThroughLoc.walk(api, player, [PassThroughLoc.wallDoorDestination(object, player.getLocation())], {
+      // A league's "Enter Draynor Manor (through the front door)": the crossing, not the click.
+      // A walk click or teleport that replaces the route never awards it.
+      onArrive: () => api.emitCustomEvent("draynor-manor:front-door", { player }),
+    });
+    later(null, 1, () => {
+      player.sendMessage("The doors slam shut behind you.");
+      playSound(player, SOUND_BIGDOOR_CLOSE);
+    });
+    later(null, 2, restore);
+    return true;
   }
 
   /**
-   * Door 131's click routes onto the door tile (it has no clipping), where
-   * crossDoor cannot tell which way the player came from. Route to the tile on
-   * the clicked side first, so the crossing mirrors through to the other side.
+   * The backdoor (capture ticks 161-163): inviswall on its tile and the inactive leaf one tile
+   * past (rotation 0), creakydoor_open 56, no message, restored two ticks later.
+   */
+  function openBackDoor(player, object) {
+    const wall = locId("inviswall");
+    const leaf = locId("hauntedbackdoor_inactive");
+    if (wall == null || leaf == null) return false;
+    const at = object.getLocation();
+    const face = object.getFace() & 3;
+    const [dx, dy] = PassThroughLoc.PAST_EDGE[face];
+    const restore = PassThroughLoc.swapLocs(api.core,
+      [[object.getId(), at.getX(), at.getY(), at.getZ()]],
+      [
+        [wall, at.getX(), at.getY(), at.getZ(), 0, face],
+        [leaf, at.getX() + dx, at.getY() + dy, at.getZ(), 0, (face + 1) & 3],
+      ]);
+    playSound(player, SOUND_CREAKYDOOR_OPEN);
+    PassThroughLoc.walk(api, player, [PassThroughLoc.wallDoorDestination(object, player.getLocation())]);
+    later(null, 2, restore);
+    return true;
+  }
+
+  /**
+   * The closet door (earlier capture, rsprox 106205 [12159]): unlock message and sound, then the
+   * inviswall 38848 on the doorway and the open leaf 11445 one tile east for two ticks.
+   */
+  function openClosetDoorCrossing(player, object) {
+    const wall = locId("inviswall");
+    const leaf = locId("draynorpanelleddoor_inactive");
+    if (wall == null || leaf == null) return false;
+    const at = object.getLocation();
+    const face = object.getFace() & 3;
+    const [dx, dy] = PassThroughLoc.PAST_EDGE[face];
+    player.sendMessage("You unlock the door.");
+    playSound(player, SOUND_DOOR_UNLOCK);
+    playSound(player, SOUND_DOOR_OPEN);
+    const restore = PassThroughLoc.swapLocs(api.core,
+      [[object.getId(), at.getX(), at.getY(), at.getZ()]],
+      [
+        [wall, at.getX(), at.getY(), at.getZ(), 0, face],
+        [leaf, at.getX() + dx, at.getY() + dy, at.getZ(), 0, (face + 1) & 3],
+      ]);
+    PassThroughLoc.walk(api, player, [PassThroughLoc.pastDoorwayDestination(object, player.getLocation())]);
+    later(null, 2, restore);
+    return true;
+  }
+
+  /**
+   * Door 131's click routes onto the door tile (it has no clipping), where the crossing cannot
+   * tell which way the player came from. Route to the tile on the clicked side first, so the
+   * crossing mirrors through to the other side.
    */
   function routeClosetDoor(event) {
     if (event.objectId !== CLOSET_DOOR || !event.object?.getLocation) return;
@@ -289,26 +384,23 @@ module.exports = function registerErnestTheChickenQuest(api) {
     event.destination = { x: tile.getX() + side, y: tile.getY(), z: tile.getZ() };
   }
 
-  function useManorDoor({ player, objectId, location }) {
+  function useManorDoor({ player, object, objectId, location }) {
     if (!MANOR_ENTRANCE_DOORS.includes(objectId) && objectId !== MANOR_EXIT_DOOR) return false;
     if (MANOR_ENTRANCE_DOORS.includes(objectId) && player.getLocation().getY() >= location.y) {
-      player.sendMessage("The doors won't open. You need to find another way out.");
+      player.sendMessage("The doors won't open.");
       return true;
     }
-    crossDoor(player, location, { x: 0, y: 1 });
-    if (MANOR_ENTRANCE_DOORS.includes(objectId)) {
-      player.sendMessage("The doors slam shut behind you.");
-      // A league's "Enter Draynor Manor (through the front door)".
-      api.emitCustomEvent("draynor-manor:front-door", { player });
-    }
-    return true;
+    return MANOR_ENTRANCE_DOORS.includes(objectId)
+      ? openFrontDoors(player, object)
+      : openBackDoor(player, object);
   }
 
+  /** The front doors route to the tile in front of them; the backdoor is used from either side
+   *  as the player stands there, with no forced step north first (capture t159-163, item 5). */
   function routeManorDoor(event) {
-    const entrance = MANOR_ENTRANCE_DOORS.includes(event.objectId);
-    if (!entrance && event.objectId !== MANOR_EXIT_DOOR) return;
+    if (!MANOR_ENTRANCE_DOORS.includes(event.objectId)) return;
     const tile = event.object.getLocation();
-    const north = event.sourceLocation.y >= tile.getY() + (entrance ? 1 : 0);
+    const north = event.sourceLocation.y >= tile.getY() + 1;
     event.destination = { x: tile.getX(), y: tile.getY() + (north ? 1 : -1), z: tile.getZ() };
   }
 
@@ -319,48 +411,13 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   /**
-   * Show one resolved multi-loc variant to a single player. The client keeps
-   * LOC_ADD_CHANGE locs and reuses them on scene rebuilds, so the puzzle stays
-   * per-player (each player's varps resolve their own doors).
+   * The levers and doors are client multi-locs resolved from varp 33 (lever bits 1-6) and varp
+   * 668 (door bits 0-8): the capture (t75) sends those configs and no loc change at all. Sending
+   * a per-player 11449/11450 variant on top of the map's multi-loc left a second loc on the gate
+   * tile, so the first crossing showed the map door and the opened 1553 together.
    */
-  function sendLocVariant(player, baseId, tile, replacementId) {
-    const position = player.getLocation();
-    if (
-      position.getZ() !== 0 ||
-      position.getX() < BASEMENT_BOUNDS.minX || position.getX() > BASEMENT_BOUNDS.maxX ||
-      position.getY() < BASEMENT_BOUNDS.minY || position.getY() > BASEMENT_BOUNDS.maxY
-    ) {
-      return;
-    }
-    const location = new Location(tile[0], tile[1], 0);
-    const base = MapObjects.get(baseId, location, null);
-    if (!base) return;
-    player.getPacketSender().sendObject(
-      new GameObject(replacementId, location, base.getType(), base.getFace(), null)
-    );
-  }
-
-  function syncPuzzleVisuals(player, previous, bits) {
-    if (previous === bits) return;
-    for (let index = 0; index < PUZZLE_LEVER_IDS.length; index++) {
-      const was = (previous & (1 << index)) !== 0;
-      const now = (bits & (1 << index)) !== 0;
-      if (was === now) continue;
-      // PUZZLE_LEVER_IDS[index] = [base, up, down].
-      const variant = now ? PUZZLE_LEVER_IDS[index][2] : PUZZLE_LEVER_IDS[index][1];
-      sendLocVariant(player, PUZZLE_LEVER_IDS[index][0], PUZZLE_LEVER_TILES[index], variant);
-    }
-    const previousStates = getErnestPuzzleDoorStates(previous);
-    const states = getErnestPuzzleDoorStates(bits);
-    for (let index = 0; index < states.length; index++) {
-      if (previousStates[index] === states[index]) continue;
-      sendLocVariant(player, PUZZLE_DOOR_IDS[index], DOOR_TILES[index], states[index] ? DOOR_OPEN : DOOR_CLOSED);
-    }
-  }
-
   function syncLevers(player, bits) {
     const value = bits & 0x3f;
-    const previous = attr(player, LEVERS_ATTRIBUTE);
     setAttr(player, LEVERS_ATTRIBUTE, value);
     const sender = player.getPacketSender();
     // Levers A-F are varp 33 bits 1-6 (bit 0 is unused).
@@ -372,13 +429,23 @@ module.exports = function registerErnestTheChickenQuest(api) {
       if (states[index]) doorBits |= 1 << index;
     }
     sender.sendConfig(VARP_DOORS, doorBits);
-    syncPuzzleVisuals(player, previous, value);
   }
 
   function bite(player, message) {
     if (message) player.sendMessage(message);
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1, HitMask.RED)]);
   }
+
+  /** Sounds and locs from rsprox 106205 / 105337. */
+  const SOUND_COMPOST_DIG = 1470;
+  const SOUND_FOOD_POUR = 1566;
+  const SOUND_FOUNTAIN = 2601;
+  const SOUND_DOOR_LOCKED = 2402;
+  const SOUND_DOOR_UNLOCK = 2419;
+  const SOUND_DOOR_OPEN = 58;
+  const SOUND_LEVER = 2400;
+  const SECRET_ROOM_LEVER_DOWN = 161;
+  const PULL_LEVER_ANIMATION = 834;
 
   function searchCompost(player) {
     player.sendMessage("You find nothing but rotting vegetables. Perhaps a spade would help.");
@@ -391,6 +458,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     if (actions.has(player)) return;
     const token = {}; actions.set(player, token);
     player.performAnimation(new Animation(830));
+    player.getPacketSender().sendSoundEffect(SOUND_COMPOST_DIG, 1, 0);
     player.sendMessage("You dig through the compost...");
     later(player, 3, () => {
       if (actions.get(player) !== token) return;
@@ -407,6 +475,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     if (hasItem(player, GAUGE)) { player.sendMessage("There is nothing else in the fountain."); return; }
     const token = {}; actions.set(player, token);
     player.performAnimation(new Animation(881));
+    player.getPacketSender().sendSoundEffect(SOUND_FOUNTAIN, 1, 0);
     later(player, 1, () => {
       if (actions.get(player) !== token) return;
       actions.delete(player);
@@ -416,12 +485,17 @@ module.exports = function registerErnestTheChickenQuest(api) {
           bite(player, "Something in the water bites you.");
           player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new PlayerDialogue(0, "... and a lot of piranhas! I can't get the gauge out.")));
         } else {
-          if (!hasItem(player, GAUGE) && !player.getInventory().isFull()) {
-            player.getInventory().adds(GAUGE, 1);
-            player.sendMessage("You get the pressure gauge from the fountain.");
-          } else if (player.getInventory().isFull()) player.sendMessage("You need a free inventory slot.");
-          player.getDialogueManager().reset();
-          player.getPacketSender().sendInterfaceRemoval();
+          // rsprox 106205 [12357]: "... and a lot of dead fish." comes before the gauge.
+          player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+            .add(new PlayerDialogue(0, "... and a lot of dead fish."))
+            .add(new ActionDialogue(1, { execute: () => {
+              if (!hasItem(player, GAUGE) && !player.getInventory().isFull()) {
+                player.getInventory().adds(GAUGE, 1);
+                player.sendMessage("You get the pressure gauge from the fountain.");
+              } else if (player.getInventory().isFull()) player.sendMessage("You need a free inventory slot.");
+              player.getDialogueManager().reset();
+              player.getPacketSender().sendInterfaceRemoval();
+            } })));
         }
       } }));
       player.getDialogueManager().startDialogues(chain);
@@ -434,9 +508,14 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const token = {}; actions.set(player, token);
     player.getInventory().deleteNumber(item, 1);
     player.performAnimation(new Animation(881));
+    player.getPacketSender().sendSoundEffect(SOUND_FOOD_POUR, 1, 0);
     player.sendMessage(`You pour the ${poisoned ? "poisoned " : ""}fish food into the fountain.`);
     if (poisoned) setAttr(player, FOUNTAIN_ATTRIBUTE, 1);
-    later(player, 2, () => { if (actions.get(player) === token) player.sendMessage("The piranhas start eating the food..."); });
+    later(player, 2, () => {
+      if (actions.get(player) !== token) return;
+      player.getPacketSender().sendSoundEffect(SOUND_FOUNTAIN, 1, 0);
+      player.sendMessage("The piranhas start eating the food...");
+    });
     later(player, 5, () => {
       if (actions.get(player) !== token) return;
       actions.delete(player);
@@ -455,17 +534,45 @@ module.exports = function registerErnestTheChickenQuest(api) {
     player.sendMessage("You poison the fish food.");
   }
 
-  function searchBookcase(player, tile) {
-    player.sendMessage("You pull a book and the bookcase swings aside.");
-    player.moveTo(new Location(tile.x + (player.getLocation().getX() < tile.x ? 1 : -1), player.getLocation().getY(), tile.z ?? player.getLocation().getZ()));
+  /**
+   * The bookcases' passage is the middle column (3097,3358/3359); the panels slide outward to
+   * 3357/3360. Entering from the east walks to (3096, nearest middle row) and leaving to
+   * (3098, nearest middle row), stepping diagonally into the middle first so the route never
+   * crosses the panel tiles (bug report item 4).
+   */
+  function bookcasePath(here, targetX) {
+    const targetY = Math.abs(here.getY() - 3358) <= Math.abs(here.getY() - 3359) ? 3358 : 3359;
+    if (here.getX() === 3097) return [[targetX, targetY]];
+    return [[3097, targetY], [targetX, targetY]];
   }
 
-  function openClosetDoor(player, tile) {
+  /**
+   * The bookcases (capture ticks 39-41): "You've found a secret door!" and coffin_open 54 as the
+   * two panels slide OUTWARD to 157 at (3097,3357) and (3097,3360), clearing the middle tiles;
+   * the player walks in; the panels are back two ticks later.
+   */
+  function searchBookcase(player, tile) {
+    const here = player.getLocation();
+    player.sendMessage("You've found a secret door!");
+    playSound(player, SOUND_BOOKCASE_OPEN);
+    const restore = PassThroughLoc.swapLocs(api.core, BOOKCASE_PANELS, BOOKCASE_OPEN_PANELS);
+    const insideX = here.getX() < 3097 ? 3098 : 3096;
+    PassThroughLoc.walk(api, player, bookcasePath(here, insideX));
+    later(null, 2, restore);
+  }
+
+  function openClosetDoor(player, tile, object) {
     if (!hasItem(player, KEY)) {
       player.sendMessage("The door is locked.");
+      playSound(player, SOUND_DOOR_LOCKED);
       return;
     }
-    crossDoor(player, tile, CLOSET_THROUGH);
+    openClosetDoorCrossing(player, doorObject(object, CLOSET_DOOR, tile));
+  }
+
+  /** Using the small key on the door is the same crossing as its Open. */
+  function unlockClosetDoor(player, tile, object) {
+    openClosetDoorCrossing(player, doorObject(object, CLOSET_DOOR, tile));
   }
 
   /**
@@ -500,6 +607,17 @@ module.exports = function registerErnestTheChickenQuest(api) {
 
   const puzzleDoorStep = (object) => WALL_STEPS.get(object?.getFace?.());
 
+  /** inactiveprisondoor_l: the gate's two-tick open form (capture t82, t92). */
+  const GATE_OPEN = locId("inactiveprisondoor_l") ?? 1553;
+
+  /**
+   * A basement prison gate (capture t76-t94): the click plays iron_door_open 71 delay 15; the
+   * tick the player actually stands on the gate, 1553 replaces it with the BUSY varbit; they walk
+   * off it on the next tick, BUSY clears, and the gate reverts two ticks after opening (t82 ->
+   * t84, t92 -> t94). The swap follows the step, not a fixed offset from the click, so an
+   * adjacent click opens on the next tick and a longer approach opens when it arrives. The
+   * player walks through instead of being moved.
+   */
   function usePuzzleDoor(player, tile, object) {
     const index = DOOR_TILES.findIndex(([x, y]) => x === tile.x && y === tile.y);
     const states = getErnestPuzzleDoorStates(attr(player, LEVERS_ATTRIBUTE));
@@ -512,8 +630,26 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const position = player.getLocation();
     const wallSide = (position.getX() - tile.x) * step.x + (position.getY() - tile.y) * step.y > 0;
     const direction = wallSide ? -1 : 1;
-    player.moveTo(new Location(tile.x + direction * step.x, tile.y + direction * step.y, tile.z ?? position.getZ()));
-    player.getPacketSender().sendSoundEffect(PUZZLE_DOOR_SOUND, 1, 0);
+    const gateZ = tile.z ?? position.getZ();
+    let opened = false;
+    player.getPacketSender().sendSoundEffect(PUZZLE_DOOR_SOUND, 1, 15);
+    PassThroughLoc.walk(
+      api,
+      player,
+      [[tile.x + direction * step.x, tile.y + direction * step.y, gateZ]],
+      {
+        onStep: (at) => {
+          if (opened || at.getX() !== tile.x || at.getY() !== tile.y || at.getZ() !== gateZ) return;
+          opened = true;
+          const restore = PassThroughLoc.swapLocs(api.core,
+            [[object.getId(), tile.x, tile.y, gateZ]],
+            [[GATE_OPEN, tile.x, tile.y, gateZ, 0, ((object.getFace?.() ?? 0) + 1) & 3]]);
+          player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+          later(null, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0));
+          later(null, 2, restore);
+        },
+      },
+    );
   }
 
   /**
@@ -544,11 +680,61 @@ module.exports = function registerErnestTheChickenQuest(api) {
     event.destination = { x: best.x, y: best.y, z: tile.getZ() };
   }
 
-  /** The secret room's eastern-wall lever opens the bookcase and moves you out through it. */
-  function exitSecretRoom(player) {
+  /**
+   * The secret room's eastern-wall lever (capture ticks 113-119): human_leverdown 834, 160 -> 161
+   * on its own tile (shape 4, rotation 2), lever 2400 and the BUSY varbit at +0; the lever is up
+   * again at +3; the player steps south at +2 and through the bookcases at +4, whose panels move
+   * outward with bookcase_open_and_close 42 and slide back at +6.
+   */
+  function exitSecretRoom(player, tile) {
     if (player.getLocation().getX() >= SECRET_ROOM_EXIT_X) return;
+    const here = player.getLocation();
+    const attempt = {};
+    secretRoomExits.set(player, attempt);
+    /** Still the player who pulled the lever, on the tile the next delayed step expects. */
+    const stillThere = (x, y) => secretRoomExits.get(player) === attempt
+      && player.isRegistered() && player.getHitpoints() > 0
+      && player.getLocation().getZ() === here.getZ()
+      && player.getLocation().getX() === x && player.getLocation().getY() === y;
+    /** The client BUSY varbit is ours from the pull; every way out of the sequence clears it once. */
+    let busy = true;
+    const clearBusy = () => {
+      if (!busy) return;
+      busy = false;
+      player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    };
+    const cancel = () => {
+      if (secretRoomExits.get(player) === attempt) secretRoomExits.delete(player);
+      clearBusy();
+    };
     player.sendMessage("The lever opens the secret door!");
-    player.moveTo(new Location(SECRET_ROOM_EXIT_X, player.getLocation().getY(), 0));
+    player.performAnimation(new Animation(PULL_LEVER_ANIMATION));
+    playSound(player, SOUND_LEVER);
+    const leverUp = PassThroughLoc.swapLocs(api.core,
+      [[SECRET_ROOM_LEVER, 3096, 3357, 0]],
+      [[SECRET_ROOM_LEVER_DOWN, 3096, 3357, 0, 4, 2]]);
+    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    later(null, 2, () => {
+      // A walk click or teleport in the delay cancels the exit; the lever and bookcases still restore.
+      if (!stillThere(here.getX(), here.getY())) {
+        cancel();
+        return;
+      }
+      PassThroughLoc.walk(api, player, [[here.getX(), 3358]]);
+    });
+    later(null, 3, leverUp);
+    later(null, 4, () => {
+      if (!stillThere(here.getX(), 3358)) {
+        cancel();
+        return;
+      }
+      secretRoomExits.delete(player);
+      playSound(player, SOUND_BOOKCASE_LEVER);
+      const restore = PassThroughLoc.swapLocs(api.core, BOOKCASE_PANELS, BOOKCASE_OPEN_PANELS);
+      PassThroughLoc.walk(api, player, [[SECRET_ROOM_EXIT_X, 3358]]);
+      clearBusy();
+      later(null, 2, restore);
+    });
   }
 
   /**
@@ -562,12 +748,21 @@ module.exports = function registerErnestTheChickenQuest(api) {
     const { player, objectId } = request;
     if (objectId !== LADDER_UP && objectId !== LADDER_DOWN) return;
     syncLevers(player, 0);
+    // Live puts the player on the walkable tile south of the destination ladder, never on its
+    // own (blocked) tile (bug report 2026-12-05: the basement ladder landed on top of the
+    // secret room's ladder and the way back on top of the basement one).
     const destination = objectId === LADDER_UP
-      ? new Location(3092, 3362, 0) // secret room
-      : new Location(3117, 9754, 0); // basement
+      ? new Location(3092, 3361, 0) // secret room, south of ladder 133 at 3092,3362
+      : new Location(3117, 9753, 0); // basement, south of ladder 132 at 3117,9754
     api.emitCustomEvent(objectId === LADDER_UP ? "ladders:climbUp" : "ladders:climbDown", {
       player,
       destination,
+      // Capture ticks 61-62 / 106-107: pickup-floor/reach-for-ladder, "You climb up the ladder."
+      // on the up climb only, and ernest_clunk 1565 with client delay 5 on the down teleport only
+      // (the ascent at 107 sends the message and teleport with no sound).
+      message: objectId === LADDER_UP ? "You climb up the ladder." : null,
+      sound: objectId === LADDER_DOWN ? SOUND_LADDER_CLUNK : null,
+      soundDelay: LADDER_CLUNK_DELAY,
     });
     request.handled = true;
   }
@@ -582,7 +777,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   function reward(player) {
-    giveReward(player, COINS, 300);
+    giveReward(player, COINS, 500);
   }
 
   function selectVariant({ npcId, player }) {
@@ -655,6 +850,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
         player.setAttribute(HANDIN_ATTRIBUTE, 1);
         player.getPacketSender().sendVarbit(HANDIN_VARBIT, 1);
         player.sendMessage("You give a rubber tube, a pressure gauge, ");
+        player.sendMessage("and a can of oil to the professor.");
       }
       return;
     }
@@ -672,7 +868,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
   }
 
   /** The lever/door state lives in a persisted attribute; restore its visuals on login. */
-  function handleLogout({ player }) { leaveScene(player); actions.delete(player); }
+  function handleLogout({ player }) {
+    // A crossing's borrowed clipping must not survive the logout save.
+    PassThroughLoc.endWalk(player);
+    leaveScene(player);
+    actions.delete(player);
+  }
 
   function handleLogin({ player }) {
     syncLevers(player, attr(player, LEVERS_ATTRIBUTE));
@@ -694,7 +895,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return;
     }
     if (objectId === CLOSET_DOOR && itemId === KEY) {
-      crossDoor(player, event.location, CLOSET_THROUGH);
+      unlockClosetDoor(player, event.location, event.object);
       event.handled = true;
       return;
     }
@@ -734,7 +935,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return;
     }
     if (objectId === SECRET_ROOM_LEVER && option.includes("pull")) {
-      exitSecretRoom(player);
+      exitSecretRoom(player, location);
       event.handled = true;
       return;
     }
@@ -749,7 +950,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
       return;
     }
     if (objectId === CLOSET_DOOR && option.includes("open")) {
-      openClosetDoor(player, location);
+      openClosetDoor(player, location, event.object);
       event.handled = true;
       return;
     }
@@ -779,10 +980,12 @@ module.exports = function registerErnestTheChickenQuest(api) {
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 4,
-    otherRewards: ["An antique lamp giving 500 XP"],
+    otherRewards: ["An Antique Lamp"],
     scrollItemId: ItemIdentifiers.FEATHER,
     completionJingleId: 153,
-    rewardItemLabel: "300 Coins",
+    rewardItemLabel: "500 Coins",
+    // rsprox 106205 [12458]: the scroll lists the lamp, then the coins.
+    rewardOrder: ["xp", "other", "item"],
     buildJournal,
     onReward: rewardOnCompletion,
   });

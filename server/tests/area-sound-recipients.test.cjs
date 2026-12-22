@@ -196,7 +196,7 @@ test('a bow shot on a player is heard nearby, while a dark bow stays the archer\
   assertPrivate(fight, Sound.DARK_BOW_FIRE.getId(), 'dark bow with one arrow on a player');
   attacker.p.getEquipment().setItem(Equipment.AMMUNITION_SLOT, new Item(ItemIdentifiers.BRONZE_ARROW, 50));
   shoot(WeaponInterfaces.DARK_BOW, ItemIdentifiers.DARK_BOW, RangedWeapon.DARK_BOW);
-  assertPrivate(fight, Sound.SHOOT_BOW_QUIET.getId(), 'dark bow with two arrows on a player');
+  assertPrivate(fight, Sound.DARK_BOW_DOUBLEFIRE.getId(), 'dark bow with two arrows on a player');
 });
 
 test('an ancient cast uses its element\'s sound, private on an npc and an area sound on a player', (t) => {

@@ -16,8 +16,9 @@ const ARRIVAL_TILE = { x: 3615, y: 9460 };
 // Cache params for equipment actions, shared with Jewellery.plugin.js.
 const WORN_OPTION_PARAM = 451;
 const FIRST_WORN_OPTION_CLICK = 2;
-const NO_SPACE = "9nafop";
-const RECLAIM = "xm3rMD";
+// Step ids in Transcript:Lumbridge Guide's standard dialogue ("I lost that amulet you gave me.") and the locket exchange.
+const NO_SPACE = "ZSerBk";
+const RECLAIM = "z2W5bj";
 const EXCHANGE = "HnwS8y";
 
 /**
@@ -28,11 +29,8 @@ const COLOUR_ATTRIBUTE = "guardians-of-the-rift:amulet-colour";
 
 function owns(player) {
   const { Bank } = Shared.core();
-  const index = AMULETS.findIndex(name => {
-    const id = Shared.obj(name);
-    return player.getInventory().contains(id) || player.getEquipment().contains(id)
-      || player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.contains(id));
-  });
+  // Bank.owns: inventory, worn and the bank tabs; a placeholder (the id at amount 0) owns nothing.
+  const index = AMULETS.findIndex(name => Bank.owns(player, Shared.obj(name)));
   if (index >= 0) player.setAttribute(COLOUR_ATTRIBUTE, index);
   return index >= 0;
 }

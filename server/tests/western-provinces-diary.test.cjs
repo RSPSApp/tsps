@@ -31,6 +31,8 @@ const reset = () => { events.length = 0; };
 
 function player(at = [2500, 3500, 0], extra = {}) {
   let location = new core.Location(...at);
+  const attributes = new Map();
+  const messages = [];
   const who = {
     isRegistered: () => true,
     getHitpoints: () => 99,
@@ -38,10 +40,16 @@ function player(at = [2500, 3500, 0], extra = {}) {
     getLocation: () => location,
     moveTo: (next) => { location = next; },
     getEquipment: () => ({ getItems: () => [], get: () => new core.Item(-1, 0) }),
+    getAttribute: (key) => attributes.get(key),
+    setAttribute: (key, value) => attributes.set(key, value),
+    sendMessage: (message) => messages.push(String(message)),
+    messages,
     ...extra,
   };
   return who;
 }
+
+const stageMessage = (stage) => `<col=0040ff>Achievement Diary Stage Task - Current stage: ${stage}.</col>`;
 
 const objectAt = (x, y, z, name) => ({ getLocation: () => new core.Location(x, y, z), getDefinition: () => ({ getName: () => name }) });
 const npcAt = (x, y, z, name) => ({ getLocation: () => new core.Location(x, y, z), getDefinition: () => ({ getName: () => name }) });
@@ -103,12 +111,14 @@ test('travel credits the Gnome Stronghold spirit tree, the Feldip glider and the
   reset();
   const who = player();
   fire('spirit-trees:travelled', { player: who, tree: 'Gnome Stronghold' });
+  assert.deepEqual(tasks(), [], 'choosing the tree is not arriving (rsprox 243/921762)');
+  fire('spirit-trees:arrived', { player: who, tree: 'Gnome Stronghold' });
   fire('gnome-gliders:arrived', { player: who, destination: { area: 'Feldip Hills' } });
   // The flight's own payload: the eyrie it reached, wherever in it the landing tile is.
   fire('eagle-transport:arrived', { player: who, eyrie: 'jungle', to: [2520, 9322, 0] });
   assert.deepEqual(tasks(), [T.spiritTree, T.feldipGlider, T.feldipEagle]);
   reset();
-  fire('spirit-trees:travelled', { player: who, tree: 'Feldip Hills' });
+  fire('spirit-trees:arrived', { player: who, tree: 'Feldip Hills' });
   fire('gnome-gliders:arrived', { player: who, destination: { area: 'Ape Atoll' } });
   fire('eagle-transport:arrived', { player: who, eyrie: 'peak', to: [2026, 4959, 3] });
   assert.deepEqual(tasks(), []);
@@ -177,6 +187,13 @@ test('mining credits the named ore at its Wiki mine only', () => {
   mine(who, 2489, 9909, ids.GOLD_ORE);
   mine(who, 2279, 3159, ids.ADAMANTITE_ORE);
   assert.deepEqual(tasks(), [T.ironPiscatoris, T.goldGrandTree, T.adamantiteTirannwn]);
+  // Wiki: "or the Trahaearn mine in Prifddinas"; its rocks are at 3282-3286, 12455-12459.
+  reset();
+  mine(who, 3282, 12458, ids.ADAMANTITE_ORE);
+  assert.deepEqual(tasks(), [T.adamantiteTirannwn]);
+  reset();
+  mine(who, 3298, 3317, ids.ADAMANTITE_ORE);
+  assert.deepEqual(tasks(), [], 'the Al Kharid mine is not Tirannwn');
   reset();
   mine(who, 3100, 3300, ids.IRON_ORE);
   mine(who, 2338, 3640, ids.COAL);
@@ -196,8 +213,10 @@ test('bass is credited on Ape Atoll; monkfish needs the Piscatoris catch and coo
 
   const cook = player([2320, 3700]);
   fire('fishing:success', { player: cook, itemId: ids.RAW_MONKFISH });
+  assert.deepEqual(cook.messages, [stageMessage(1)], 'catching the Piscatoris monkfish is stage 1');
   fire('cooking:success', { player: cook, itemId: ids.MONKFISH });
   assert.deepEqual(tasks(), [T.monkfishPiscatoris]);
+  assert.deepEqual(cook.messages.filter((message) => message.includes('Achievement Diary Stage Task')), [stageMessage(1)]);
   reset();
   const cold = player([2320, 3700]);
   fire('cooking:success', { player: cold, itemId: ids.MONKFISH });
@@ -212,10 +231,24 @@ test('teak and mahogany need the Ape Atoll chop before the burn', () => {
   assert.deepEqual(tasks(), [], 'brought-in logs alone');
   fire('woodcutting:success', { player: who, logId: ids.TEAK_LOGS });
   fire('woodcutting:success', { player: who, logId: ids.MAHOGANY_LOGS });
+  assert.deepEqual(who.messages, [stageMessage(1), stageMessage(1)], 'each Ape Atoll chop is stage 1');
   fire('firemaking:success', { player: who, itemId: ids.MAHOGANY_LOGS });
   assert.deepEqual(tasks(), [T.mahoganyApeAtoll]);
   fire('firemaking:success', { player: who, itemId: ids.TEAK_LOGS });
   assert.deepEqual(tasks(), [T.mahoganyApeAtoll, T.teakApeAtoll]);
+  assert.equal(who.messages.filter((message) => message.includes('Achievement Diary Stage Task')).length, 2);
+});
+
+test('Ape Atoll logs burnt at the Void Knights\' Outpost do not count; anywhere on the atoll does', () => {
+  const ids = core.ItemIdentifiers;
+  for (const [tile, expected] of [[[2658, 2660], []], [[2653, 2674], []], [[2805, 2762], [T.teakApeAtoll]], [[2711, 2802], [T.teakApeAtoll]]]) {
+    reset();
+    const who = player([2773, 2699]);
+    fire('woodcutting:success', { player: who, logId: ids.TEAK_LOGS });
+    who.moveTo(new core.Location(tile[0], tile[1], 0));
+    fire('firemaking:success', { player: who, itemId: ids.TEAK_LOGS });
+    assert.deepEqual(tasks(), expected, tile.join(','));
+  }
 });
 
 
@@ -282,11 +315,12 @@ test('chompy hats credit the tiers whose kill count was reached when the hat was
 test('the two Western agility shortcuts credit by their own names', () => {
   reset();
   const who = player();
-  fire('agility:obstacle', { player: who, shortcut: 'Rocks (Tree Gnome Stronghold, down)' });
+  // rsprox 237/1149 tick 8633: out of the Stronghold towards Otto's Grotto, landing on 2489,3521.
+  fire('agility:obstacle', { player: who, shortcut: 'Rocks (Tree Gnome Stronghold, up)' });
   fire('agility:obstacle', { player: who, shortcut: 'Rocks (Tirannwn advanced)' });
   assert.deepEqual(tasks(), [T.grandTreeShortcut, T.elvenOverpass]);
   reset();
-  fire('agility:obstacle', { player: who, shortcut: 'Rocks (Tree Gnome Stronghold, up)' });
+  fire('agility:obstacle', { player: who, shortcut: 'Rocks (Tree Gnome Stronghold, down)' });
   fire('agility:obstacle', { player: who, shortcut: 'Rocks (Tirannwn medium)' });
   assert.deepEqual(tasks(), []);
 });

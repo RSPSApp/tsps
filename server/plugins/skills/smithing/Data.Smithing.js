@@ -22,6 +22,7 @@ let core = null;
 let products = null;
 let cannonballList = null;
 let spearList = null;
+let repairList = null;
 
 /** The anvil's product grid, interface "smithing". */
 function smithingInterface() {
@@ -143,6 +144,15 @@ function anvilBars() {
   return layout.bars.map(({ bar }) => bar);
 }
 
+/** Broken items repaired at anvils; all item identifiers are resolved from the active cache. */
+function repairs() {
+  return repairList ??= data.repairs.map(recipe => {
+    const inputId = core.ItemIdentifiers[recipe.input], outputId = core.ItemIdentifiers[recipe.output];
+    if (!Number.isInteger(inputId) || !Number.isInteger(outputId)) throw new Error(`Smithing: unknown repair ${recipe.name}`);
+    return { ...recipe, inputId, outputId };
+  });
+}
+
 module.exports = {
   SMELTING_RECIPES,
   smithingInterface,
@@ -153,6 +163,7 @@ module.exports = {
   anvilBars,
   questName,
   cannonballs,
+  repairs,
   bluriteProducts,
   spears,
 };

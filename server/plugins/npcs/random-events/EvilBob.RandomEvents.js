@@ -83,7 +83,14 @@ const SHAPES = [
   { npcs: [5491, 5492], lever: 11034 },
   { npcs: [5493, 369], lever: 10751 },
 ];
-const BALLOON_IDS = SHAPES.flatMap(shape => shape.npcs);
+// Popping a balloon bursts it on its tile and moves the animal to another tile of the cage on the
+// tick the key arrives (rsprox 4067 cycles 5096/5097, 5142/5143, 5166/5167 and rsprox 555
+// 6068/6069, 6107/6108, 6148/6149: graphic 524 and sound 2384, then a telejump to a different
+// in-room tile, 7-14 tiles away). It then wanders back, so it never stays under the cursor. The
+// cage's floor is the grid the planted balloons and their recorded landing tiles occupy.
+const BALLOON_CAGE = { minX: 2078, maxX: 2093, minY: 4459, maxY: 4472 };
+const BALLOON_MIN_LANDING_DISTANCE = 7;
+const BALLOON_RELOCATE_TICKS = 2;
 const POP_ANIMATION = 794;
 const POP_GRAPHIC = 524;
 const POP_SOUND = 2384;
@@ -100,6 +107,10 @@ const KEYS_NEEDED = 3;
 const EXIT_X = 2097; // Live starts the escape when the player reaches this tile.
 const EXIT_ROWS = [4466, 4467];
 const EXIT_WALK_X = 2099;
+const IGNORE_CLIPPING = "movement:ignore-clipping"; // MovementQueue.IGNORE_CLIPPING_FLAG
+// Set while the walk-out borrows the flag: the player's earlier value. Flags are saved, so a save
+// made in that window must be able to give the flag back at the next login.
+const WALKOUT_ATTRIBUTE = "random-events:prison-walkout-prior-clipping";
 const FREEDOM_JINGLE = 150;
 const ESCAPE_TICKS = 7;
 const REWARD_DIALOGUE_TICKS = 3;
@@ -123,7 +134,7 @@ module.exports = function attach(api, Events) {
     for (const page of pages) {
       if (page.box) builder.add(new api.core.StatementDialogue(index++, page.box));
       else if (page.me) builder.add(new api.core.PlayerDialogue(index++, page.text, page.anim));
-      else builder.add(new api.core.NpcDialogue(index++, page.npc, page.text, undefined, page.anim));
+      else builder.add(new api.core.NpcDialogue(index++, page.npc, page.text, undefined, page.anim ?? headDefault(page.npc)));
     }
     if (options) {
       builder.add(new api.core.ActionDialogue(index++, {
@@ -138,6 +149,12 @@ module.exports = function attach(api, Events) {
       } }));
     } else builder.add(new api.core.EndDialogue(index));
     player.getDialogueManager().startDialogues(builder);
+  }
+
+  // Every recorded Bob line uses one of his own head animations (555, 567, 609, 562; rsprox 73,
+  // 1718, 100688). The calm default leaves his cat head glitched, so unrecorded lines use 567.
+  function headDefault(npc) {
+    return [N.EVIL_BOB, N.EVIL_BOB_2, N.EVIL_BOB_3].includes(npc) ? PLAIN : undefined;
   }
 
   function after(player, ticks, action) {
@@ -155,6 +172,11 @@ module.exports = function attach(api, Events) {
     player.performAnimation(new api.core.Animation(TELEPORT_ANIMATION));
     player.performGraphic(new api.core.Graphic(TELEPORT_GRAPHIC));
     player.getPacketSender().sendSound(sound, 1, 0);
+  }
+
+  /** Ends the teleport animation on landing; 714 otherwise holds its last, shrunk frame (#7444). */
+  function landed(player) {
+    player.performAnimation(api.core.Animation.DEFAULT_RESET_ANIMATION ?? new api.core.Animation(65535));
   }
 
   // Two definitions share the cat so the natural scheduler offers either half at random and
@@ -194,6 +216,7 @@ module.exports = function attach(api, Events) {
     teleportEffects(player, ISLAND_TELEPORT_SOUND);
     after(player, ISLAND_TELEPORT_TICKS, () => {
       const [x, y] = ISLAND_ARRIVALS[Math.floor(Math.random() * ISLAND_ARRIVALS.length)];
+      landed(player);
       teleport({ kind: "evilbob", arrive: { x, y, z: 0 }, teleportRefusal: REFUSAL, onStart: enterIsland });
     });
   }
@@ -367,6 +390,11 @@ module.exports = function attach(api, Events) {
     }
     session.data.leaving = true;
     const player = session.player;
+    // Live stands on the portal tile and turns east, at Bob, a tick before the raspberry (rsprox 73,
+    // 1718: face_angle 1536). The portal is solid here, so the walk ends on Bob's own tile, east of
+    // it: facing a tile further east keeps the same heading wherever the player stopped.
+    const here = player.getLocation();
+    player.setPositionToFace(new api.core.Location(here.getX() + 1, here.getY(), here.getZ()));
     player.performAnimation(new api.core.Animation(RASPBERRY_ANIMATION, RASPBERRY_ANIMATION_DELAY));
     Teleports.later(session, PORTAL_SAY_TICKS, () => player.forceChat("Be seeing you!"));
     Teleports.later(session, PORTAL_TELEPORT_TICKS, () => teleportEffects(player, ISLAND_TELEPORT_SOUND));
@@ -379,6 +407,7 @@ module.exports = function attach(api, Events) {
     const magic = player.getSkillManager().getMaxLevel(api.core.Skill.MAGIC);
     const skill = magic >= MAGIC_XP_LEVEL && Math.random() < 0.5 ? api.core.Skill.MAGIC : api.core.Skill.FISHING;
     Teleports.finish(session, { completed: true });
+    landed(player);
     player.getSkillManager().addExperience(skill, ISLAND_XP, true);
     say(player, [
       { me: true, text: "Now what was that all about? Did any of that really happen?", anim: 555 },
@@ -504,12 +533,15 @@ module.exports = function attach(api, Events) {
 
   function startPrison(player, teleport) {
     teleportEffects(player, PRISON_TELEPORT_SOUND);
-    after(player, PRISON_TELEPORT_TICKS, () => teleport({
-      kind: "prison",
-      arrive: { x: PRISON_ARRIVAL[0], y: PRISON_ARRIVAL[1], z: 0 },
-      teleportRefusal: REFUSAL,
-      onStart: enterPrison,
-    }));
+    after(player, PRISON_TELEPORT_TICKS, () => {
+      landed(player);
+      teleport({
+        kind: "prison",
+        arrive: { x: PRISON_ARRIVAL[0], y: PRISON_ARRIVAL[1], z: 0 },
+        teleportRefusal: REFUSAL,
+        onStart: enterPrison,
+      });
+    });
   }
 
   function enterPrison(session) {
@@ -620,6 +652,63 @@ module.exports = function attach(api, Events) {
     });
   }
 
+  // A balloon that burst on this tick ignores another Pop until its telejump lands; two players
+  // sharing the cage still turn one balloon into one key.
+  const bursting = new WeakSet();
+
+  /**
+   * A free tile of the cage at least `BALLOON_MIN_LANDING_DISTANCE` tiles from the balloon, and
+   * never the tile that just burst. The balloon may wander between the pop and the key tick, so
+   * the burst tile has to be excluded separately from the tile it currently stands on. Recorded
+   * pops always teleport the animal well across the room, so a random near tile is not good
+   * enough; the deterministic scan also prefers a far tile before it settles for a near one.
+   */
+  function balloonLanding(from, burst) {
+    const chebyshev = location =>
+      Math.max(Math.abs(location.getX() - from.getX()), Math.abs(location.getY() - from.getY()));
+    const free = (location, minimum) => chebyshev(location) >= minimum &&
+      !location.equals(burst) && !api.core.RegionManager?.blocked?.(location, null);
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const location = new api.core.Location(
+        BALLOON_CAGE.minX + Math.floor(Math.random() * (BALLOON_CAGE.maxX - BALLOON_CAGE.minX + 1)),
+        BALLOON_CAGE.minY + Math.floor(Math.random() * (BALLOON_CAGE.maxY - BALLOON_CAGE.minY + 1)),
+        from.getZ());
+      if (free(location, BALLOON_MIN_LANDING_DISTANCE)) return location;
+    }
+    const scan = minimum => {
+      for (let x = BALLOON_CAGE.minX; x <= BALLOON_CAGE.maxX; x++) {
+        for (let y = BALLOON_CAGE.minY; y <= BALLOON_CAGE.maxY; y++) {
+          const location = new api.core.Location(x, y, from.getZ());
+          if (free(location, minimum)) return location;
+        }
+      }
+      return null;
+    };
+    // A miss must not leave the animal on the tile it burst on; only settle for a near tile when
+    // the room has no far free tile at all.
+    return scan(BALLOON_MIN_LANDING_DISTANCE) ?? scan(1);
+  }
+
+  /**
+   * Moves the burst balloon off its tile on the key tick with a telejump, as live snaps the same
+   * NPC in place (rsprox prints it as a telejump) instead of removing it and adding it back. Its
+   * own task, not the session's: a player who logs out or leaves in those two ticks must not
+   * leave a balloon stuck where it was popped for everyone else sharing the cage.
+   */
+  function relocateBalloon(npc, burst) {
+    const task = new (class extends api.core.Task {
+      constructor() { super(BALLOON_RELOCATE_TICKS, npc); }
+      execute() {
+        this.stop();
+        bursting.delete(npc);
+        if (!npc.isRegistered?.()) return;
+        const landing = balloonLanding(npc.getLocation(), burst);
+        if (landing) npc.telejump(landing);
+      }
+    })();
+    api.getTaskManager().submit(task);
+  }
+
   function popBalloon(event) {
     const session = Teleports.sessionOf(event.player);
     if (!session || session.kind !== "prison") return false;
@@ -637,11 +726,14 @@ module.exports = function attach(api, Events) {
       holdingKey(player);
       return true;
     }
-    if (session.data.popping) return true;
+    const npc = event.npc;
+    if (!npc || session.data.popping || bursting.has(npc)) return true;
     session.data.popping = true;
-    const location = event.npc.getLocation();
+    bursting.add(npc);
+    const location = npc.getLocation();
     const correct = session.data.required.npcs.includes(event.npcId);
     player.performAnimation(new api.core.Animation(POP_ANIMATION));
+    relocateBalloon(npc, location);
     Teleports.later(session, 1, () => {
       const sender = player.getPacketSender();
       sender.sendGraphic(new api.core.Graphic(POP_GRAPHIC), location);
@@ -748,11 +840,23 @@ module.exports = function attach(api, Events) {
     const { player } = session;
     player.sendMessage("You quickly escape the prison with Pete.");
     player.getPacketSender().sendJingle(FREEDOM_JINGLE);
+    // The cleared barriers are multilocs that still clip server-side; live walks through them.
+    player.setAttribute(WALKOUT_ATTRIBUTE, player.hasFlag?.(IGNORE_CLIPPING) === true);
+    player.setFlag?.(IGNORE_CLIPPING, true);
+    Teleports.onEnd(session, () => settleWalkout({ player }));
     player.getMovementQueue?.().addFirstStep(new api.core.Location(EXIT_WALK_X, location.getY(), 0));
     Teleports.later(session, ESCAPE_TICKS, () => {
       Teleports.finish(session);
       after(player, REWARD_DIALOGUE_TICKS, () => reward(player));
     });
+  }
+
+  /** Gives the borrowed clipping flag back, when the walk-out ends or at a login that missed its end. */
+  function settleWalkout({ player }) {
+    const prior = player.getAttribute(WALKOUT_ATTRIBUTE);
+    if (typeof prior !== "boolean") return;
+    player.setAttribute(WALKOUT_ATTRIBUTE, null);
+    if (!prior) player.removeFlag?.(IGNORE_CLIPPING);
   }
 
   function reward(player) {
@@ -784,6 +888,8 @@ module.exports = function attach(api, Events) {
 
   api.onCustomEvent(Events.DEFINITIONS_EVENT, payload => payload.definitions.push(
     definition("evilbob"), definition("prison")));
+  api.persistAttribute(WALKOUT_ATTRIBUTE, null);
+  api.onPlayerLogin(settleWalkout);
   api.onNpcInteraction("Servant", { "Talk-to": talkServant });
   api.onNpcInteraction("Evil Bob", { "Talk-to": talkIslandBob });
   api.onObjectInteraction(useNet);
@@ -793,7 +899,7 @@ module.exports = function attach(api, Events) {
   api.onGroundItemPickup(takeNet);
   api.onObjectInteraction(pullLever);
   api.onObjectInteraction(lockedDoor);
-  api.onNpcClick(BALLOON_IDS, 1, popBalloon);
+  api.onNpcInteraction("Balloon Animal", { Pop: popBalloon });
   api.onItemOnNpc(giveKey);
   api.onNpcInteraction("Prison Pete", { "Talk-to": talkPete });
 };

@@ -25,7 +25,7 @@ before(async () => {
     plugin.register({
       core,
       onServerStartup: (handler) => { if (handler.name === "defineWards") handler(); },
-      onPlayerLogin() {}, onPlayerMapSquareChange() {}, onPlayerLogout() {},
+      onPlayerLogin() {}, onPlayerMapSquareChange() {}, onPlayerLogout() {}, onCustomEvent() {},
       emitCustomEvent: (name, request) => { request.protected = shielded; },
     });
   }
@@ -113,6 +113,17 @@ test("Filliman's camp turns the decay away with its own line", () => {
   assert.equal(outside.protected, false);
 });
 
+test("a ward drops a running decay timer without the over line", () => {
+  const { decay, timers } = SwampDecay._test;
+  const player = fakePlayer(3440, 3340);
+  decay(player);
+  assert.equal(timers.has(player), true);
+  shielded = true;
+  decay(player);
+  assert.equal(timers.has(player), false);
+  assert.deepEqual(player.messages, []);
+});
+
 test("a blessed sickle or the Rod of Ivandis stops the timer; content may protect against a strike", () => {
   const { decay, timers } = SwampDecay._test;
   for (const ward of [core.ItemIdentifiers.SILVER_SICKLE_B_, core.ItemIdentifiers.ROD_OF_IVANDIS_1_]) {
@@ -152,7 +163,7 @@ test("walking out through the north gate stops the decay timer; a teleport past 
   assert.equal(timers.has(teleporter), true);
 });
 
-test("the cold drains every skill by 1 each ten ticks, never below 1, and empties run and special first", () => {
+test("the cold drains every skill by 1 each ten ticks, never below 1, empties run first and special every time, and hits 1 a tick on", () => {
   const { chill } = Chill._test;
   const player = fakePlayer(2890, 3720);
   repeat(9, () => chill(player));
@@ -160,12 +171,18 @@ test("the cold drains every skill by 1 each ten ticks, never below 1, and emptie
   chill(player);
   for (const skill of core.Skill.values()) assert.equal(player.level(skill), 49);
   assert.deepEqual([player.run, player.special], [0, 0]);
+  assert.deepEqual(player.hits, [], "capture: the stats on the x0 tick, the hit on the x1");
+  nextTick();
+  assert.deepEqual(player.hits.map((hit) => hit.getDamage()), [1]);
   player.run = player.special = 60;
   player.getSkillManager().setLevel(core.Skill.HITPOINTS, 1);
   repeat(10, () => chill(player));
   assert.equal(player.level(core.Skill.ATTACK), 48);
   assert.equal(player.level(core.Skill.HITPOINTS), 1, "the cold never kills");
-  assert.deepEqual([player.run, player.special], [60, 60], "only the first drain empties them");
+  assert.deepEqual([player.run, player.special], [60, 0], "only the first drain empties run; every drain empties special (capture: varp 300 to 0 each cold tick)");
+  player.getHitpoints = () => 1;
+  nextTick();
+  assert.equal(player.hits.length, 1, "no hit at 1 hitpoint");
 });
 
 test("the cold waits for an open interface, stops outside, and may be protected against", () => {

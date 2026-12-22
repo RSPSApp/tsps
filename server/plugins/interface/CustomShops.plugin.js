@@ -28,6 +28,7 @@ const LEFT_ROW_UIDS = Array.from({ length: LEFT_ROW_COUNT }, (_, row) => uid(COM
 const LIST_CONTENT_HEIGHT = LEFT_ROW_COUNT * LEFT_ROW_HEIGHT;
 const selectedShopIds = new WeakMap();
 
+let pluginApi;
 let CombatFactory;
 let ItemDefinition;
 
@@ -51,7 +52,14 @@ function selectedShop(player, shops) {
   return first;
 }
 
+/** "custom-shops:can-open" { player, allow, message }: other content may keep ::shops shut where the player is. */
 function canUseShops(player) {
+  const request = { player, allow: true, message: null };
+  pluginApi?.emitCustomEvent?.("custom-shops:can-open", request);
+  if (!request.allow) {
+    if (request.message) player.sendMessage(request.message);
+    return false;
+  }
   if (Wilderness.isIn(player)) {
     player.sendMessage("You cannot open shops in the Wilderness.");
     return false;
@@ -192,6 +200,7 @@ function selectShopButton({ player, buttonId }) {
 }
 
 function initialize(api) {
+  pluginApi = api;
   CombatFactory = api.getCombatFactory();
   ItemDefinition = api.core.ItemDefinition;
 }
@@ -203,7 +212,7 @@ module.exports = {
     api.onServerStartup(initialize.bind(null, api));
     api.persistAttribute(BUY_NOTED_ATTRIBUTE, false);
     api.registerCustomInterface(INTERFACE_DEFINITION);
-    api.registerCommand("shops", openShops, undefined, "Browse custom shops");
+    api.registerCommand("shops", openShops, api.core.PlayerRights.NONE, "Browse custom shops");
     api.onInterfaceActionButton(LEFT_ROW_UIDS, selectShopButton);
     api.onInterfaceActionButton(uid(COMPONENT.NOTED_TOGGLE), toggleNoted);
     api.onCustomEvent("shop:delivery", deliverNoted);

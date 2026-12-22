@@ -88,6 +88,7 @@ function player() {
     isPlayer: () => true, isNpc: () => false, getAsPlayer: () => p, isRegistered: () => true,
     getCombat: () => ({getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
+    forcePositionToFace: at => { p.facing = [location.getX(), location.getY(), at.getX(), at.getY()]; },
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
   }; p.manager = new DialogueManager(p); return p;
 }
@@ -142,13 +143,15 @@ test('Ribbiting starts the private hop-off after the invitation, replays exact c
   p.manager.advance(); assert.equal(p.blocked, true); h.tick(3);
   assert.deepEqual(p.log.find(row => row[0] === 'sendCameraMoveTo'), ['sendCameraMoveTo', 1685, 2989, 550, { rate: 232, rate2: 100, heightRelative: false }]);
   assert.deepEqual(p.log.find(row => row[0] === 'sendCameraLookAt'), ['sendCameraLookAt', 1697, 2981, 350, { rate: 232, rate2: 100, heightRelative: false }]);
-  assert.equal(p.getArea().getNpcs().length, 9); h.tick(3);
+  assert.equal(p.getArea().getNpcs().length, 9);
+  assert.deepEqual(p.facing, [1696, 2983, 1694, 2983], 'lands beside Gary looking west at the hoppers (226/1695 tick 9104, 237/1102 tick 5861)'); h.tick(3);
   h.continueUntil(p, () => p.text.includes("first contender")); p.manager.advance(); h.tick(1);
   const sue = h.npcs.find(npc => npc.id === 12948); assert.deepEqual(sue.exact, { startCycles: 7, endCycles: 24, angle: 512 });
   h.tick(2); assert.match(p.text, /corker/);
   h.continueUntil(p, () => p.text.includes('Next up')); p.manager.advance(); h.tick(1);
   const cuthbert = h.npcs.find(npc => npc.id === 12956); assert.deepEqual(cuthbert.exact, { startCycles: 13, endCycles: 30, angle: 512 });
   h.tick(6); assert.match(p.text, /he's dead/);
+  h.continueUntil(p, () => p.text.includes("I'm sorry, what")); assert.deepEqual(p.facing, [1696, 2983, 1696, 2982], 'turns to Gary to question him');
   h.continueUntil(p, () => p.text.includes('winner!')); p.manager.advance(); assert.equal(h.quest.getStage(p), 16);
   h.tick(6); assert.equal(p.getArea(), null); assert.equal(p.blocked, false); assert.match(p.text, /talks underway/);
   assert.ok(p.log.some(row => row[0] === 'sendCameraReset'));
@@ -205,7 +208,7 @@ function driveRuff(h, p) {
   for (let count = 0; count < 100 && !p.blocked; count++) {
     const dog = h.npcs.findLast(npc => !npc.removed && [16504,16505].includes(npc.id));
     assert.ok(dog); if (dog.walkingTo) { dog.moveTo(dog.walkingTo); p.moveTo(dog.walkingTo); }
-    h.areas[0].process(p);
+    h.tick(1);
     if (h.quest.getStage(p) === 25) return;
   }
 }
@@ -330,10 +333,9 @@ test('Ruff desktop recovery waits for the real Welcome Play root swap before mou
 });
 
 test('Ruff skip-Welcome accounts resume after bootstrap, while logout cancels queued recovery', async () => {
-  for(const kind of ['mobile','new','bot','wilderness']) {
+  for(const kind of ['mobile','new','wilderness']) {
     const h=harness('ARuffSituation'), p=player(); require('../plugins/interface/WelcomeScreen.plugin').register(h.api);
     if(kind==='mobile')p.attrs.set('mobile-client',true);
-    if(kind==='bot')p.isPlayerBot=()=>true;
     if(kind==='wilderness')p.moveTo(new core.Location(3200,3600,0));
     p.attrs.set('a-ruff-situation:stage-version',1); h.quest.setStage(p,85);
     h.hooks.onPlayerLogin.forEach(fn=>fn({player:p,isNewAccount:kind==='new'}));

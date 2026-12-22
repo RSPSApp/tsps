@@ -188,7 +188,7 @@ test("Krystilia's and Ferox's points cost 5 million coins once, from the invento
   assert.equal(T.pointOf(player), 'lumbridge');
 });
 
-test('a death another plugin placed, and bots, are left alone', () => {
+test('a death another plugin placed is left alone; a bot respawns at its own point', () => {
   const player = actor(5_000_000);
   action(player, 'Krystilia', 'Player pays 5 million coins and their respawn point is set to Edgeville.');
   player.moveTo(new core.Location(3200, 3200, 0));
@@ -196,7 +196,7 @@ test('a death another plugin placed, and bots, are left alone', () => {
   PM.emitCustomEvent('player:respawn', taken);
   assert.deepEqual(at(player), [3200, 3200, 0]);
   player.isPlayerBot = () => true;
-  assert.equal(died(player).handled, false);
+  assert.equal(died(player).handled, true);
 });
 
 // PvP mode opens presets after a death at the respawn point: the player's own (Edgeville, Ferox Enclave), not
@@ -232,5 +232,35 @@ test('the Knight Waves grant Camelot and set the respawn point', () => {
   assert.equal(T.pointOf(player), 'camelot');
   assert.deepEqual(where(player), [2757, 3478, 0]);
   PM.emitCustomEvent('respawn-point:grant', { player, key: 'lumbridge', set: true });
+  assert.equal(T.pointOf(player), 'lumbridge');
+});
+
+test('the points with a spawn varbit set it, as live does (RuneLite Shortest Path reads them)', () => {
+  const player = actor();
+  const varbits = () => Object.fromEntries(Object.entries(T.SPAWN_VARBITS).map(([key, id]) => [key, player.getPacketSender().getVarbit(id)]));
+  const none = { falador: 0, camelot: 0, edgeville: 0, kourend: 0, fortis: 0 };
+  assert.deepEqual(varbits(), none);
+  done.add(`recruitment_drive:${player.getUsername()}`);
+  line(player, 'Sir Tiffy Cashien', 'Yes, I want to respawn in Falador.', 'player').before();
+  assert.deepEqual(varbits(), { ...none, falador: 1 });
+  PM.emitCustomEvent('respawn-point:grant', { player, key: 'camelot', set: true });
+  assert.deepEqual(varbits(), { ...none, camelot: 1 }, 'a switch turns the old one off');
+  done.add(`song_of_the_elves:${player.getUsername()}`);
+  line(player, 'Crefydd', 'Then it shall be so. From now on, you will respawn in Prifddinas.').before();
+  assert.equal(T.pointOf(player), 'prifddinas');
+  assert.deepEqual(varbits(), none, 'Prifddinas has no varbit');
+  player.setAttribute(T.POINT_ATTRIBUTE, 'edgeville');
+  PM.emitPlayerLogin({ player, username: player.getUsername() });
+  assert.deepEqual(varbits(), { ...none, edgeville: 1 }, 'login sends the saved point');
+});
+
+test('Brugsen Bursen sets the Grand Exchange and back to Lumbridge (Deadman worlds\' talk)', () => {
+  const player = actor();
+  assert.equal(ask(player, 'Brugsen Bursen', "If the player's respawn location is not at the Grand Exchange:"), true);
+  line(player, 'Brugsen Bursen', 'Okay, you can respawn here when you die. Let me know if you change your mind.').before();
+  assert.equal(ask(player, 'Brugsen Bursen', "If the player's respawn location is at the Grand Exchange:"), true);
+  const at = T.locationOf(player);
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], [3163, 3478, 0]);
+  line(player, 'Brugsen Bursen', 'Please yourself. You will now respawn in Lumbridge when you die. Let me know if you change your mind.').before();
   assert.equal(T.pointOf(player), 'lumbridge');
 });

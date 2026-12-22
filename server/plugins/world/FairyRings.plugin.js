@@ -52,8 +52,7 @@ const DARK_WARNING = 15;
 const DARK_WARNING_CODE = "AJQ";
 
 const HIDEOUT_COMPONENT = 140;
-const HIDEOUT_CODE = "AIR";
-const HIDEOUT_TEXT = "<col=ffffff>AIR</col> DLR DJQ AJS<br><col=ff981f>Fairy Queen's Hideout</col>";
+const HIDEOUT_CODES = ["AIR", "DLR", "DJQ", "AJS"];
 const FAVOURITE_TEXT = 141;
 const FAVOURITE_CODE_TEXT = 151;
 /** The favourites' remove stars; component 166 is not one. */
@@ -290,6 +289,13 @@ function sendFavourites(player, slots) {
   });
 }
 
+/** Read the quest owner's next leg; opening or presetting the log never advances it. */
+function hideoutCode(player) {
+  const request = { player, code: HIDEOUT_CODES[0] };
+  pluginApi.emitCustomEvent("fairy-rings:hideout-code", request);
+  return HIDEOUT_CODES.includes(request.code) ? request.code : HIDEOUT_CODES[0];
+}
+
 /** The used codes, less the favourites (shown in their own slots instead), the hideout and the favourites. */
 function sendTravelLog(player) {
   const sender = player.getPacketSender();
@@ -300,7 +306,9 @@ function sendTravelLog(player) {
     const shown = used.has(ring.code) && !slots.includes(ring.code);
     sender.sendString(shown ? ring.logText : "", (LOG_INTERFACE << 16) | ring.logComponent);
   }
-  sender.sendString(HIDEOUT_TEXT, (LOG_INTERFACE << 16) | HIDEOUT_COMPONENT);
+  const nextCode = hideoutCode(player);
+  const sequence = HIDEOUT_CODES.map(code => code === nextCode ? `<col=ffffff>${code}</col>` : code).join(" ");
+  sender.sendString(`${sequence}<br><col=ff981f>Fairy Queen's Hideout</col>`, (LOG_INTERFACE << 16) | HIDEOUT_COMPONENT);
   sendFavourites(player, slots);
 }
 
@@ -701,7 +709,7 @@ function logAction(player, childId, op) {
     return;
   }
   if (childId === HIDEOUT_COMPONENT) {
-    useCode(player, HIDEOUT_CODE);
+    useCode(player, hideoutCode(player));
     return;
   }
   const ring = ringsByComponent.get(childId);

@@ -15,7 +15,7 @@ let charge;
 const api = new Proxy({
   core: PluginManager.getCoreApi(),
   persistAttribute() {},
-  onItemOnItem(a, b, handler) { charge = handler; },
+  onItemOnItem(a, b, handler) { if (a === "Ecto-token" && b === "Bonecrusher") charge = handler; },
   onCustomEvent(name, handler) { events.set(name, [...(events.get(name) ?? []), handler]); },
   emitCustomEvent(name, event) { for (const handler of events.get(name) ?? []) handler(event); },
 }, { get: (target, key) => target[key] ?? (() => {}) });

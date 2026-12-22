@@ -31,6 +31,7 @@ const BLACK_DEMON = 1432; // 40% water weakness
 const HILL_GIANT = 2098; // 25% earth weakness
 const GUARD = 397; // no elemental weakness
 let accurate = true;
+let pacts;
 const projectiles = [];
 
 before(async () => {
@@ -42,11 +43,16 @@ before(async () => {
   require("../plugins/items/ElementalStaves.plugin").register(PluginManager.createApi("QuadrantElementalStaves"));
   require("../plugins/items/ShadowflameQuadrant.plugin").register(PluginManager.createApi("QuadrantPlugin"));
   PluginManager.createApi("QuadrantAccuracy").onCombatHitRoll((roll) => { if (accurate) roll.forceAccurate = true; });
+  const pactApi = PluginManager.createApi("QuadrantPactTest");
+  pactApi.onCustomEvent("league:profile", (request) => { request.league = request.player.getAttribute("league:type") ?? null; });
+  pacts = require("../plugins/modes/leaguepacts/Common.LeaguePacts");
+  pacts.init(pactApi);
+  require("../plugins/modes/leaguepacts/Magic.LeaguePacts")(pactApi);
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(3220, 3220);
   const send = core.Projectile.prototype.sendProjectile;
   core.Projectile.prototype.sendProjectile = function () {
-    projectiles.push({ id: this.projectileId, ...this.getTiming() });
+    projectiles.push({ id: this.projectileId, start: this.start.clone(), startHeight: this.startHeight, endHeight: this.endHeight, ...this.getTiming() });
   };
   void send;
 });
@@ -292,4 +298,44 @@ test("on a melee style it reaches 8 tiles but never swings, keeping its target",
   assert.ok(distance <= 8 && distance > 1, `it stops within 8 tiles, short of melee distance (${distance})`);
   const staff = wielder(t, { weapon: I.STAFF_OF_FIRE });
   assert.equal(core.CombatFactory.getMethod(staff).attackDistance(staff), 1, "a plain staff still melees at 1 tile");
+});
+
+
+test("a single fire cast bounces each original hit, with no quadrant spell behind a bounce", (t) => {
+  accurate = true;
+  t.mock.method(Math, "random", () => 0.7);
+  const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+  t.mock.method(AreaManager, "inMulti", () => true);
+  for (const [weapon, originalHits] of [[I.SHADOWFLAME_QUADRANT, 2], [I.STAFF_OF_FIRE, 1]]) {
+    const player = wielder(t, { weapon });
+    player.setProfile("league");
+    player.setAttribute("league:type", 6);
+    pacts.save(player, pacts.nodes.filter((node) => node.varbit === "talent_fire_spell_burn_bounce").map((node) => node.index));
+    assert.ok(pacts.effect(player, "talent_fire_spell_burn_bounce") > 0);
+    const target = npc(t, GUARD);
+    const neighbours = [npc(t, GUARD, 3218, 3224), npc(t, GUARD, 3222, 3224), npc(t, GUARD, 3222, 3226)];
+    player.getLocalNpcs = () => new Set([target, ...neighbours]);
+    Autocasting.setAutocast(player, core.CombatSpells.FIRE_BLAST);
+    player.getInventory().add(new core.Item(I.DEATH_RUNE, 100));
+    player.getInventory().add(new core.Item(I.AIR_RUNE, 100));
+    const resolved = [];
+    PluginManager.createApi(`BounceObserver${weapon}`).onCombatHitResolved((event) => {
+      if (event.attacker === player) resolved.push(event);
+    });
+    projectiles.length = 0;
+    player.getCombat().attack(target);
+    fight(player, target, 1);
+    player.getCombat().reset(); // exactly one cast; its already-queued hits still land
+    for (let tick = 0; tick < 12; tick++) {
+      fight(player, target, 1);
+      for (const each of neighbours) each.getCombat().getHitQueue().process(core.World.processCycle);
+    }
+    assert.equal(runes(player, I.DEATH_RUNE), 99, "one paid cast");
+    assert.equal(resolved.filter((event) => event.target === target).length, originalHits, "only the cast and, with the quadrant, its 40% second hit");
+    assert.equal(resolved.length, originalHits * 3, "each original hit bounces twice; bounces produce no further spells");
+    const bounces = projectiles.filter((shot) => !shot.start.equals(player.getLocation()));
+    assert.equal(bounces.length, originalHits * 2, "two target-to-neighbour projectiles per original hit, no chain");
+    assert.deepEqual(bounces.map((shot) => [shot.startHeight, shot.endHeight]), Array(originalHits * 2).fill([31, 31]), "engine height 31 sends the recorded wire height 124");
+    assert.deepEqual(bounces.map((shot) => shot.endCycleOffset), Array(originalHits * 2).fill(60));
+  }
 });

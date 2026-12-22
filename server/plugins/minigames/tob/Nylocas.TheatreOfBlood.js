@@ -172,7 +172,6 @@ class NylocasRoom extends Raid.Room {
     this.pendingSplits = 0;
     this.clearedTicks = 0;
     this.vasilias = null;
-    this.dyingTicks = 0;
     /** On the Rocks: player to { cycle, count }. */
     this.barrages = new Map();
   }
@@ -183,15 +182,20 @@ class NylocasRoom extends Raid.Room {
     for (const [key, def] of Object.entries(SUPPORTS)) {
       const npc = this.spawn(this.ids.support, { x: def.x, y: def.y, z: 0 }, { scale: false, scripted: true });
       if (!npc) continue;
-      npc.setMaxHitpoints(this.supportMax);
-      npc.setHitpoints(this.supportMax);
+      this.raid.toughen(npc, this.supportMax);
       this.supports.set(key, npc);
     }
+    this.supportMax = Math.floor(this.supportMax * this.raid.difficulty.hitpoints);
   }
 
   /** A support with no hitpoints left collapses here, not through the usual death. */
   holdsOn(npc) {
     return [...this.supports.values()].includes(npc);
+  }
+
+  /** Small and big wave nylocas have room-owned death effects/splits timed from the killing tick. */
+  deathAnimationAtOnce(npc) {
+    return npc.__tobRoom === this && (npc.__nylo?.size === "small" || npc.__nylo?.size === "big");
   }
 
   healthBar() {
@@ -209,8 +213,7 @@ class NylocasRoom extends Raid.Room {
     const hitpoints = typeof value === "object"
       ? value[Math.max(1, Math.min(5, this.raid.size))]
       : Math.max(1, Math.floor(value * Shared.MODES[this.raid.mode].hitpoints(this.raid.size)));
-    npc.setMaxHitpoints?.(hitpoints);
-    npc.setHitpoints(hitpoints);
+    this.raid.toughen(npc, hitpoints);
   }
 
   tick() {
@@ -518,11 +521,9 @@ class NylocasRoom extends Raid.Room {
       this.complete();
       return;
     }
-    if (npc.getHitpoints() <= 0) {
-      // Captured: the wave is over as it disappears, 5 ticks after its death animation starts.
-      if (++this.dyingTicks >= BOSS.deathTicks) this.complete();
-      return;
-    }
+    // The wave ends when he disappears, not a fixed number of ticks after the killing hit:
+    // a walking Vasilias' death animation can start later than a standing one's.
+    if (npc.getHitpoints() <= 0) return;
     this.tickBoss(npc);
   }
 

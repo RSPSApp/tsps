@@ -12,10 +12,13 @@ import type { PlayerRights } from "../game/model/rights/PlayerRights";
 export interface PluginLoginPending {
   username: string;
   credentialName: string;
+  isNewLoginAccount: boolean;
   profile: import("../game/entity/impl/player/persistence/PlayerProfile").PlayerProfile;
   passwordHash: string;
   save: any | null;
   loginTokens: import("../net/login/LoginTokens").LoginTokenEntry[] | null;
+  /** The client logged back in by itself after its connection dropped. */
+  reconnect?: boolean;
 }
 
 export interface PluginLoginConnection {
@@ -57,10 +60,16 @@ export interface PluginPlayerLocationChangeEvent {
 export interface PluginPlayerLoginEvent {
   player: any;
   username: string;
-  /** True only when login created a player because no saved account exists (or no save for this profile). */
+  /** True when the selected character has no playable save for this profile. */
   isNewAccount?: boolean;
+  /** Primary credential name, even when the selected character is an alternate. */
+  accountName?: string;
+  /** No existing profile for the primary supplied credentials. */
+  isNewLoginAccount?: boolean;
   /** "main", or the world's own character chosen at login, such as "league" or "hardcore" (persistence/PlayerProfile). */
   profile?: string;
+  /** True when the client resumed a dropped connection by itself rather than from the login screen. */
+  reconnect?: boolean;
 }
 
 export interface PluginPlayerDisconnectEvent {
@@ -85,6 +94,7 @@ export type PluginSocialPacketEvent = {
     | { type: "chat_filter"; publicMode: number; privateMode: number; tradeMode: number }
     | { type: "report_abuse"; name: string; ruleId: number; mute: boolean }
     | { type: "chat"; text: string; messageType: "friends_chat" }
+    // As typed (cut to 80): "<" and ">" are not escaped, so escape them before showing the text.
     | { type: "public_chat"; text: string; autoChat: boolean };
 };
 
@@ -166,6 +176,8 @@ export interface PluginObjectRouteEvent {
   clickType: number;
   sourceLocation: { x: number; y: number; z: number };
   destination: { x: number; y: number; z: number } | null;
+  /** The inventory item used on the loc, when the walk is for an item use. */
+  itemId?: number;
   /** Additional blocked approach sides, in the object's unrotated local frame. */
   blockAccessFlags?: number;
   /**
@@ -181,6 +193,13 @@ export interface PluginObjectRouteEvent {
   operateBeforeMovement?: boolean;
   /** Extra pre-movement passes to wait after an approach reaches the object; in-reach clicks stay immediate. */
   operateBeforeMovementApproachDelay?: number;
+  /**
+   * Run this operation on the tick the walk into the loc's reach completes, rather than on the
+   * tick after it: live answers a click made from a distance on the arrival tick, so a Scabaras
+   * matching plate turns as the player steps beside it. Unset, an operation that arrives on the
+   * tick it stepped still waits for the next one, as every other object click in the game does.
+   */
+  operateOnArrival?: boolean;
   /** Keep local facing unchanged until an opted-in delayed approach reaches its captured wait turn. */
   deferInitialFaceUntilApproachDelay?: boolean;
 }
@@ -208,6 +227,13 @@ export interface PluginNpcRouteEvent extends PluginNpcInteractionEvent {
   itemId?: number;
   /** A plugin-owned interaction that ignores the normal projectile clip within `range`. */
   ignoreProjectileClip?: boolean;
+  /**
+   * One tile's reach with the corners in it: the interaction fires from a diagonal tile beside
+   * the NPC when both tiles beside that corner can be walked onto, while the walk still aims at
+   * a side tile (a Zebak jug pushed from the corner the player already stands on). Unset, a
+   * one-tile reach is the route finder's own side adjacency.
+   */
+  reachDiagonal?: boolean;
 }
 
 /**
@@ -295,6 +321,27 @@ export interface PluginNpcDeathEvent {
 export interface PluginNpcBeforeDeathEvent {
   npc: any;
   preventDeath: boolean;
+  /**
+   * Set by a plugin that plays the death itself from here: the death task then animates on its first run, the
+   * tick after, even if the NPC was walking (NPCDeathTask otherwise waits for it to stand still).
+   */
+  animateAtOnce?: boolean;
+  /**
+   * Set by a plugin whose NPC dies on live with the killing hit's own tick: the death animation and its sound
+   * play here, not on the death task's first run the tick after. `deathTicks` still counts from the animation.
+   */
+  animateNow?: boolean;
+}
+
+/**
+ * Fired when an NPC's death animation starts: the tick the client is shown it, which can be
+ * later than the killing hit (a moving NPC waits to stand still, see NPCDeathTask). The NPC is
+ * still in the world; `onNpcDeath` follows when it is removed.
+ */
+export interface PluginNpcDeathAnimationEvent {
+  npc: any;
+  npcId: number;
+  location: { x: number; y: number; z: number };
 }
 
 /**
@@ -304,6 +351,20 @@ export interface PluginNpcBeforeDeathEvent {
 export interface PluginNpcHitModifyEvent {
   npc: any;
   hit: any;
+}
+
+/**
+ * A hit being rolled at an NPC, before any of its hitsplats, burns and other status damage included
+ * (hit.isStatusDamage()): set `immune` when nothing of it can hurt the
+ * NPC now. Every hitsplat is then a 0 from the roll, so it pays no damage XP; the hit keeps what they would
+ * have done (PendingHit.getBlockedDamage). A hit rolled before the immunity began still lands in full.
+ */
+export interface PluginNpcImmuneEvent {
+  npc: any;
+  hit: any;
+  combatType: any;
+  attacker: any;
+  immune: boolean;
 }
 
 /** A hit about to land on a player; handlers may change `hit` (e.g. setTotalDamage) as for NPCs. */
@@ -395,6 +456,8 @@ export interface PluginCanGainExperienceEvent {
   skill: any;
   experience: number;
   allow: boolean | null;
+  /** Only asked (SkillManager.canGainExperience): no gain follows, so a hook shows nothing for it. */
+  preview?: boolean;
   /**
    * Multiplies the gain after the world's rate (1 leaves it alone); a hook that sets a rate
    * multiplies what it finds, so several stack. A league profile's rate lives here.
@@ -549,6 +612,8 @@ export interface PluginPlayerDeathItemDropEvent {
   /** Whether the item is one the death keeps (protected), rather than one it loses. */
   kept: boolean;
   location: any;
+  /** The area the death's drops lie in with `location` (PlayerDeathTask.dropArea); null is the open world. Set by core. */
+  area?: any;
   shouldDropItems: boolean;
   /** Whether core would create a normal floor item for this item. */
   dropEligible: boolean;
@@ -571,6 +636,8 @@ export interface PluginPlayerDeathDropsEvent {
   location: any;
   items: any[];
   untradeables: any[];
+  /** Those of `items` that hooks added as `extraDrops`: no per-item hook saw them (Extras.Gravestones.js). */
+  extras?: any[];
   /** Item ids per slot before the death emptied them (-1 for an empty slot). */
   layout: { inventory: number[]; equipment: number[] };
 }
@@ -749,8 +816,9 @@ export interface PluginItemUseFilter {
   /** Omit to accept both noted and unnoted items. */
   noted?: boolean;
   /**
-   * Item on object only: run after every other handler, and only when none handled the use. For an
-   * object's own refusal in place of "Nothing interesting happens." ("You can't cook that.").
+   * Item on object or NPC only: run after every other handler, and only when none handled the use.
+   * For an object's or NPC's own refusal ("You can't cook that.", a repairer's "Sorry friend, but I
+   * can't do anything with that.").
    */
   fallback?: boolean;
   /**
@@ -907,6 +975,8 @@ export interface PluginItemActionEvent {
   slot: number;
   clickType: number;
   option?: string;
+  /** A consumable action selected inside an open bank or deposit box. */
+  preserveInterface?: boolean;
   /** The submenu entry's index, 1-based (the wire index plus one). */
   subOpId?: number;
   /** The submenu entry's cache label ("Xeric's Glade" under Rub), set by emitItemAction. */
@@ -921,6 +991,9 @@ export interface PluginItemDropEvent {
   itemId: number;
   slot: number;
   dropToGround: boolean;
+  /** How the dropped stack lies on the floor, if not as an ordinary drop: a policy may keep it the owner's
+   * (`goesGlobal: false`) or give it its own lifetime in ticks (`despawnDelay`, a juggled clue scroll's hour). */
+  ground?: { goesGlobal?: boolean; despawnDelay?: number };
   handled: boolean;
 }
 
@@ -1048,7 +1121,7 @@ export interface PluginRangedAmmoResolver {
 export interface PluginRangedAmmoHandler {
   checkAmmo(player: any, amountRequired: number, silent?: boolean): boolean | null;
   /** `delayTicks`: the shot's flight time; floor drops and the count apply as it lands. */
-  decrementAmmo(player: any, pos: any, amount: number, delayTicks?: number): boolean;
+  decrementAmmo(player: any, pos: any, amount: number, delayTicks?: number, target?: any): boolean;
 }
 
 /** A container that can supply runes the inventory cannot, e.g. a rune pouch. */
@@ -1179,12 +1252,15 @@ export interface PluginApi {
     definition: PluginNpcInteractionDefinition
   ): void;
   onNpcDeath(handler: (event: PluginNpcDeathEvent) => void): void;
+  onNpcDeathAnimation(handler: (event: PluginNpcDeathAnimationEvent) => void): void;
   onNpcBeforeDeath(handler: (event: PluginNpcBeforeDeathEvent) => void): void;
   /**
    * Last-second changes to a hit landing on an NPC. `stage: "base"` handlers (target stats such
    * as flat armour) run before all others, so content that reads or spends the damage sees it.
    */
   onNpcHitModify(handler: (event: PluginNpcHitModifyEvent) => void, options?: { stage?: "base" }): void;
+  /** Asked as a hit is rolled at an NPC whose present id (its form's, when transformed) is one of `npcIds`. */
+  onNpcImmune(npcIds: number | readonly number[], handler: (event: PluginNpcImmuneEvent) => void): void;
   onPlayerHitModify(handler: (event: PluginPlayerHitModifyEvent) => void): void;
   onCanAttack(handler: (event: PluginCanAttackEvent) => void): void;
   onCanTeleport(handler: (event: PluginCanTeleportEvent) => void): void;
@@ -1481,6 +1557,8 @@ export interface PluginApi {
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */
   emitNpcInteraction(event: PluginNpcInteractionEvent): boolean;
+  /** Whether the player's loc or NPC option handlers are running right now (not a task they started). */
+  inLocOrNpcInteraction(player: any): boolean;
   emitWorldEntityInteraction(event: PluginWorldEntityInteractionEvent): boolean;
   emitNpcAttackOption(event: PluginNpcAttackOptionEvent): boolean;
   /** Runs the item-on-object handlers as a use would (a bot cooking on a range). */
@@ -1640,6 +1718,8 @@ export interface PluginApi {
  * Typed as `any` on purpose: this is a deliberately thin, evolving surface.
  */
 export interface PluginCoreApi {
+  Player: typeof import("../game/entity/impl/player/Player").Player;
+  PlayerSession: typeof import("../net/PlayerSession").PlayerSession;
   CrossFloor: typeof import("../game/CrossFloor").CrossFloor;
   WorldConfigCatalog: typeof import("./WorldConfigCatalog").WorldConfigCatalog;
   WorldConfigStore: typeof import("../game/definition/WorldConfigStore").WorldConfigStore;
@@ -1697,18 +1777,23 @@ export interface PluginCoreApi {
   Item: any;
   Flag: any;
   Appearance: any;
+  BotPlayerSession: any;
+  PlayerSave: any;
   Direction: any;
   Equipment: any;
   Bank: any;
   Inventory: any;
   PlayerStatus: any;
   Task: any;
+  /** `TaskType.WALK_TO` tasks tick after movement (TaskManager.processWalkTo). */
+  TaskType: any;
   CountdownTask: any;
   ForceMovement: any;
   ForceMovementTask: any;
   TimedObjectReplacementTask: any;
   TaskManager: any;
   NPCRespawnTask: any;
+  NPCDeathTask: any;
   ItemIdentifiers: any;
   ItemIds: any;
   NpcIdentifiers: any;
@@ -1741,16 +1826,21 @@ export interface PluginCoreApi {
   encodeClanSettingsDelta: typeof import("../net/protocol/ClientProtocol").encodeClanSettingsDelta;
   encodeClanVar: typeof import("../net/protocol/ClientProtocol").encodeClanVar;
   MOBILE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE;
+  NATIVE_CLIENT_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE;
   XPDROPS_ENABLED_ATTRIBUTE: typeof import("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE;
   encodeGameframeBootstrap: typeof import("../net/protocol/ClientProtocol").encodeGameframeBootstrap;
   resolveGameframeRoot: typeof import("../net/protocol/ClientProtocol").resolveGameframeRoot;
   orbsGroupFor: typeof import("../net/protocol/ClientProtocol").orbsGroupFor;
   dataOrbsHidden: typeof import("../net/protocol/ClientProtocol").dataOrbsHidden;
   encodeFinePosition: typeof import("../net/protocol/ClientProtocol").encodeFinePosition;
+  /** A bare jingle (no track re-send), for plugins that time music themselves. */
+  encodePlayJingle: typeof import("../net/protocol/ClientProtocol").encodePlayJingle;
   Boundary: any;
   PolygonalBoundary: any;
   Area: any;
   ServerPerf: any;
+  /** The world's areas (multi-combat, Wilderness...): what areaManager().inMulti and the rest read. */
+  AreaManager: any;
   /** The ::pluginperf data: per-plugin hook and area timings, collected only while enabled. */
   PluginPerf: {
     snapshot(limit?: number): any[];
@@ -1821,6 +1911,7 @@ export interface PluginCoreApi {
   EndDialogue: any;
   CreationMenu: any;
   PlayerRights: any;
+  PlayerRanks: any;
   Server: any;
   PluginManager: any;
   CustomInterfaceRegistry: any;
@@ -1835,6 +1926,8 @@ export interface PluginCoreApi {
   /** The parked owner left the world: release the controlled player and close the owner's connection. */
   endPlayerControl: (controlled: any) => boolean;
   dispatchClientMessages: (player: any, messages: any[]) => boolean;
+  /** Gives a server bot a client input queue, so client messages can drive it (the player SDK). */
+  attachBotInput: (player: any) => boolean;
   connectHeadlessClient: (username: string, password: string) => Promise<{ player?: any; error?: string }>;
   CachePipeline: typeof import("../game/cache/CachePipeline").CachePipeline;
   CacheIndexDat2: typeof import("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2;

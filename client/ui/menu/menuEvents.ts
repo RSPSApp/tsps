@@ -1,3 +1,4 @@
+import { HapticEvent, haptic, isHapticInteractionOpcode } from "../../game/input/Haptics";
 import type { SimpleMenuEntry } from "./MenuEngine";
 import type { MenuTransformContext } from "./menuTransforms";
 
@@ -37,6 +38,8 @@ export function pluginShouldOpenMenu(open: boolean): boolean { return hooks?.sho
 /** Nested widget/world dispatches describe one click and must post it only once. */
 export function dispatchMenuAction(action: MenuActionData, dispatch: (action: MenuActionData) => void): void {
     const nested = dispatchDepth !== 0;
+    // One pulse per interaction with the world; interface ops and Walk here stay silent.
+    if (!nested && isHapticInteractionOpcode(action.opcode)) haptic(HapticEvent.OP);
     dispatchDepth++;
     try {
         if (!nested && hooks?.click(action)) return;

@@ -3,7 +3,7 @@
   "source": "https://oldschool.runescape.wiki/w/Shortcuts",
   "shortcuts": [
     {
-      "name": "Wilderness Agility Course door (to the course)",
+      "name": "Wilderness Agility Course door (to the course)", "shortcut": false,
       "object": 23555,
       "level": 52,
       "route": [2998,3916,0],
@@ -1178,7 +1178,7 @@
       "requires": [
         {
           "skills": {"agility":79},
-          "quest": {"key":"legends_quest","message":"You need to complete Legends' Quest to use this shortcut."}
+          "quest": {"key":"legends_quest","message":{"mesbox":"The vine looks extremely weak. It's not going to be able to support you."}}
         }
       ],
       "script": "karamjaVines",
@@ -1336,7 +1336,7 @@
       }
     },
     {
-      "name": "Climbing rocks (Agility Pyramid)",
+      "name": "Climbing rocks (Agility Pyramid)", "shortcut": false,
       "object": [11948,11949],
       "at": [[3335,2826,0],[3335,2827,0],[3335,2828,0],[3335,2829,0],[3337,2826,0],[3337,2827,0],[3337,2828,0],[3337,2829,0],[3349,2827,0],[3349,2828,0],[3349,2829,0],[3351,2827,0],[3351,2828,0],[3351,2829,0]],
       "level": 30,
@@ -1884,8 +1884,12 @@
       "name": "Broken bridge (Rellekka)",
       "object": [4615,4616],
       "level": 1,
+      "xp": 1,
+      "fail": {"baseChance": 50, "neverFailLevel": 100, "fromLevel": 1, "xp": 0.7},
       "script": "rellekkaBrokenBridge",
-      "params": {"eastEnd":[2598,3608]}
+      "params": {"westEnd":[2596,3608],"eastEnd":[2598,3608]},
+      "unverified": "the dive's success chance (one capture, a failure at level 73; the Wiki gives the XP and damage only)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 326-398"
     },
     {
       "name": "Rope bridge (Neitiznot)",
@@ -1924,20 +1928,50 @@
     },
     {
       "name": "Basalt rocks (Lighthouse)",
-      "object": [4550,4551,4552,4553,4554,4555,4556,4557,4558,4559],
+      "object": [4550,4551],
       "level": 1,
       "script": "basaltRocks",
-      "params": {
-        "jumps": [
-          [[2522,3597],[2522,3595]],
-          [[2522,3600],[2522,3602]],
-          [[2518,3611],[2516,3611]],
-          [[2514,3613],[2514,3615]],
-          [[2514,3617],[2514,3619]]
-        ],
-        "beach": {"object":4550,"y":3595},
-        "shore": {"object":4559,"y":3619}
-      }
+      "params": {"pair": [[2522,3595],[2522,3597]], "beach": {"object": 4550, "y": 3595}},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4552,4553],
+      "level": 1,
+      "xp": 2,
+      "fail": {"low": 5, "high": 255, "xp": 0.5},
+      "script": "basaltRocks",
+      "params": {"pair": [[2522,3600],[2522,3602]], "fall": {"dx": -1, "washY": 3595}},
+      "unverified": "a slip going south (the capture's slip is northwards)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4554,4555],
+      "level": 1,
+      "xp": 2,
+      "script": "basaltRocks",
+      "params": {"pair": [[2518,3611],[2516,3611]]},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4556,4557],
+      "level": 1,
+      "xp": 2,
+      "fail": {"low": 5, "high": 255, "xp": 0.5},
+      "script": "basaltRocks",
+      "params": {"pair": [[2514,3613],[2514,3615]], "fall": {"dx": -1, "washY": 3619}},
+      "unverified": "the slip here and where it washes the player (no capture slips on this pair; the shore to the north is nearer than the beach)",
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
+    },
+    {
+      "name": "Basalt rocks (Lighthouse)",
+      "object": [4558,4559],
+      "level": 1,
+      "script": "basaltRocks",
+      "params": {"pair": [[2514,3617],[2514,3619]], "shore": {"object": 4559, "y": 3619}},
+      "note": "rsprox capture HorrorFromTheDeep (rev 243) ticks 81-578, 105508"
     },
     {
       "name": "Crevice (Fremennik Slayer Dungeon)",
@@ -2375,48 +2409,68 @@
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1706,10077,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 34,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1716,10056,0]}
+        {"tele":[1716,10056,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1716,10057,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 34,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1706,10078,0]}
+        {"tele":[1706,10078,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1648,10008,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 17,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1646,10000,0]}
+        {"tele":[1646,10000,0]},
+        {"wait":1}
       ]
     },
     {
       "name": "Crack (Catacombs of Kourend)",
       "object": 28892,
       "at": [1646,10001,0],
+      "busy": true,
+      "keepAnimation": true,
+      "note": "rsprox captures local 1000456 tick 13944 (north to south), local 1002223 tick 308 and local 1001988 tick 6017 (south crack both ways): spam line, BUSY, human_pipesqueeze then human_pipeunsqueeze with the teleport a tick later, BUSY clearing the tick after with no animation reset",
       "level": 17,
       "steps": [
+        {"msg":{"spam":"You squeeze through the narrow tunnel."}},
         {"anim":"SQUEEZE_WINDOW"},
         {"wait":1},
         {"anim":"SQUEEZE_WINDOW_OUT"},
-        {"tele":[1648,10009,0]}
+        {"tele":[1648,10009,0]},
+        {"wait":1}
       ]
     },
     {
@@ -2515,8 +2569,11 @@
       "object": 34397,
       "at": [1324,3778,0],
       "level": 29,
+      "busy": true,
+      "note": "rsprox local 1002943, 1002734 and 19 more (rev 231-243): exactmove 3777->3785 over 120 cycles facing north (angle 1024), human_climbing_loop, climbing_loop x5 delay 5, BUSY on; the animation resets and BUSY clears 5 ticks after the move starts",
       "steps": [
-        {"move":[1324,3785],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5},
+        {"sound":2454,"loops":5,"delay":5},
+        {"move":[1324,3785],"anim":"CLIMB_LOOP","speed":[0,120],"ticks":5,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2525,8 +2582,9 @@
       "object": 34397,
       "at": [1324,3784,0],
       "level": 29,
+      "unverified": "no recording climbs down; the player faces the mountain (north) as on the way up, as players report (issue #5158) and the Wyrmscraig cliff is captured both ways",
       "steps": [
-        {"move":[1324,3777],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5},
+        {"move":[1324,3777],"anim":"CLIMB_ROCKS","speed":[0,180],"ticks":5,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2536,10 +2594,14 @@
       "at": [1324,3788,0],
       "level": 62,
       "levelMessage": "You need an Agility level of 62 to climb these rocks.",
+      "busy": true,
+      "note": "rsprox local 1002943 and 5 more (rev 231-243): exactmove 3787->3790 over 60 cycles with climbing_loop x3, the walk to 3791, exactmove 3791->3795 over 90 cycles with climbing_loop x4, both facing north (angle 1024) with human_climbing_loop, BUSY for the climb",
       "steps": [
-        {"move":[1324,3790],"anim":"CLIMB_ROCKS","speed":[0,60]},
+        {"sound":2454,"loops":3,"delay":5},
+        {"move":[1324,3790],"anim":"CLIMB_LOOP","speed":[0,60],"dir":"north"},
         {"walk":[[1324,3791]]},
-        {"move":[1324,3795],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2},
+        {"sound":2454,"loops":4,"delay":5},
+        {"move":[1324,3795],"anim":"CLIMB_LOOP","speed":[0,90],"ticks":2,"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2549,10 +2611,11 @@
       "at": [1324,3794,0],
       "level": 62,
       "levelMessage": "You need an Agility level of 62 to climb these rocks.",
+      "unverified": "no recording climbs down; the player faces the mountain (north) as on the way up, as players report (issue #5158) and the Wyrmscraig cliff is captured both ways",
       "steps": [
-        {"move":[1324,3791],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2},
+        {"move":[1324,3791],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":2,"dir":"north"},
         {"walk":[[1324,3790]]},
-        {"move":[1324,3787],"anim":"CLIMB_ROCKS","speed":[0,60]},
+        {"move":[1324,3787],"anim":"CLIMB_ROCKS","speed":[0,60],"dir":"north"},
         {"anim":-1}
       ]
     },
@@ -2794,35 +2857,39 @@
     },
     {
       "name": "Rocks (Catherby)",
-      "object": 17042,
+      "object": [17042,17043],
       "at": [2869,3429,0],
       "level": 32,
-      "unverified": "the grapple's steps and both ends (no capture; ends from the map)",
+      "script": "catherbyRocks",
+      "refuseFirst": true,
+      "refusalTiming": "click",
       "requires": [
         {
+          "method": "grapple",
           "skills": {"agility":32,"strength":35,"ranged":35},
           "equipped": [
             {"slot":"weapon","name":"crossbow","message":"You need a crossbow equipped to do that."},
             {"slot":"ammunition","ids":[9419],"message":"You need a mithril grapple tipped bolt with a rope to do that."}
           ]
-        },
-        {
-          "skills": {"agility":68},
-          "cross": [
-            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,60],"ticks":2},
-            {"anim":-1}
-          ]
         }
       ],
+      "note": "rsprox 357 (rev 230, normal world) ticks 442-464 and 1259-1281: from 2864,3429 the player walks to 2866,3429; two ticks after arriving, 4460 (xbows_human_shoot_grapple_up_cliff) and sound 2928 (delay 55); three ticks later the rope 17067 on 2867-2869,3429, rock 17043 and sound 2454 (7 loops, delay 55); then one tile every two ticks to 2867, 2868 and 2869,3430; tabs back two ticks after landing; rope and rock restored 14 ticks after the rope appears. The 1/25 grapple break (tick 456) is not implemented. Recorded differences: live hides the tabs on the click while walking and sends loc_del on 2869,3429 over ground decoration 17030; here the crossing opens on arrival and the decoration is put back. The launch area is the captured row 3429, x 2864-2866; rows 3428/3430 are unrecorded and refused. The range check runs before the gear/skill checks (\"refuseFirst\"), as ticks 183-202 show, and the gear/skill refusal comes from where the player stands on the click (\"refusalTiming\": \"click\"; tick 206 from 2864,3429). The barehanded 68-Agility climb is the separate Rocks (Catherby hilltop) entry.",
+      "unverified": "the 1/25 mith grapple break chance (captured in rsprox 357 tick 456; not implemented)"
+    },
+    {
+      "name": "Rocks (Catherby hilltop)",
+      "object": [62423,62424],
+      "at": [[2867,3428,0],[2868,3428,0]],
+      "level": 68,
+      "busy": true,
+      "note": "The barehanded climb beside the grapple rocks (17042), on its own rocks since the 12 August 2026 update. Local capture 1002301 (rev 243) tick 1399: Climb on 62423 from 2866,3428 - BUSY on, exactmove 2866->2869 over 60 cycles facing east, human_climbing_loop, climbing_loop x5 delay 5; BUSY off and the animation reset 3 ticks later; no message, no XP (Wiki: Rocks (Catherby), 0 XP)",
+      "unverified": "the 62424 direction (west) is uncaptured; it mirrors 62423's capture",
       "between": {
-        "ends": [[2869,3428,0],[2869,3430,0]],
+        "ends": [[2866,3428,0],[2869,3428,0]],
         "cross": [
-          {"face":"object"},
-          {"anim":"FIRE_GRAPPLE"},
-          {"gfx":"GRAPPLE_GRAPHIC"},
-          {"wait":6},
-          {"anim":-1},
-          {"tele":"to"}
+          {"sound":2454,"loops":5,"delay":5},
+          {"move":"to","anim":"CLIMB_LOOP","speed":[0,60],"ticks":3},
+          {"anim":-1}
         ]
       }
     },
@@ -2926,7 +2993,7 @@
       "object": 17062,
       "at": [2841,3434,0],
       "level": 36,
-      "unverified": "the grapple's steps and both ends (no capture; ends from the map)",
+      "script": "catherbyCrossbowTree",
       "requires": [
         {
           "method": "grapple",
@@ -2939,23 +3006,14 @@
         {
           "method": "barehanded",
           "skills": {"agility":72},
-          "cross": [
-            {"move":"to","anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
+          "steps": [
+            {"move":[2841,3433,0],"anim":"CLIMB_ROCKS","speed":[0,90],"ticks":3},
             {"anim":-1}
           ]
         }
       ],
-      "between": {
-        "ends": [[2840,3434,0],[2843,3434,0]],
-        "cross": [
-          {"face":"object"},
-          {"anim":"FIRE_GRAPPLE"},
-          {"gfx":"GRAPPLE_GRAPHIC"},
-          {"wait":6},
-          {"anim":-1},
-          {"tele":"to"}
-        ]
-      }
+      "note": "rsprox 358 (rev 230, normal world) ticks 1454-1481: one-way from the Obelisk of Water island (route to 2841,3425); five ticks after arriving, 4230 (xbows_human_fire_and_reload) and sound 2928; three ticks later rock 17065, rope 17034 on 2841,3427-3433 and tree 17063; four ticks later teleport to 2841,3432 with 4468 (xbows_water_obelisk_swimming_anim), exact move 2841,3425 -> 2841,3430 over 160 cycles facing north, watersplash 68 (delay 6) on 2841,3428 and sound 2929 (delay 3); next tick walk to 2841,3433; tabs back three ticks later; rope and tree restored 14 ticks after the rope appears. From the Catherby shore the click answers \"I can't do that from here.\" (tick 1481). The 1/25 grapple break is not implemented. Recorded differences: live hides the tabs on the click while walking and sends loc_del on 2841,3433 over ground decoration 730; here the crossing opens on arrival and the decoration is put back.",
+      "unverified": "the barehanded 72-Agility crossing (no capture; it lands on 2841,3433) and the 1/25 mith grapple break chance (not implemented)"
     },
     {
       "name": "Stepping stone (Nemus Retreat)",
@@ -3151,14 +3209,33 @@
       "object": 62412,
       "level": 52,
       "xp": 2.5,
-      "unverified": "the movement and both shores (no capture; from the map)",
+      "busy": true,
+      "keepAnimation": true,
+      "unverified": "north, from the cow field: it mirrors the captured way south",
       "between": {
         "ends": [[3193,3338,0],[3193,3346,0]],
         "via": [[3193,3340],[3193,3342],[3193,3344]],
         "cross": [
-          {"use":"hops","args":["...via","to"]}
+          {"move":"via0","anim":"JUMP","delay":15,"speed":[30,45],"ticks":0},
+          {"tele":"via0","preserveForceMovement":true},
+          {"sound":2461,"delay":20},
+          {"wait":2},
+          {"move":"via1","anim":"JUMP","delay":15,"speed":[30,45],"ticks":0},
+          {"tele":"via1","preserveForceMovement":true},
+          {"sound":2461,"delay":20},
+          {"wait":2},
+          {"move":"via2","anim":"JUMP","delay":15,"speed":[30,45],"ticks":0},
+          {"tele":"via2","preserveForceMovement":true},
+          {"sound":2461,"delay":20},
+          {"xp":2.5},
+          {"wait":2},
+          {"move":"to","anim":"JUMP","delay":15,"speed":[30,45],"ticks":0},
+          {"tele":"to","preserveForceMovement":true},
+          {"sound":2461,"delay":20},
+          {"wait":2}
         ]
-      }
+      },
+      "note": "Local captures 1002281 (ticks 715 and 884) and 1002550 (tick 250), rev 242, both from the guild side: BUSY on, a hop every 2 ticks (human_spot_jump delay 15, exact move cycles 30-45 landing on the tick, jump sound 2461 delay 20), 2.5 XP with the third hop and 2.5 with BUSY off 2 ticks after the last, and no animation reset. Wiki (Stepping stone (Champions' Guild south)): 2.5 XP twice, 5 a crossing. The way back mirrors it."
     },
     {
       "name": "Rocks (Aldarin)",
@@ -3871,8 +3948,8 @@
       "at": [3334,10119,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3333,10119,0],[3336,10119,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3334,10118,0],[3334,10122,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (2)",
@@ -3880,8 +3957,8 @@
       "at": [3334,10121,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3334,10118,0],[3334,10123,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3334,10118,0],[3334,10122,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (3)",
@@ -3889,8 +3966,8 @@
       "at": [3342,10149,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3342,10148,0],[3342,10153,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3342,10148,0],[3342,10154,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (4)",
@@ -3898,8 +3975,8 @@
       "at": [3342,10153,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3342,10148,0],[3342,10155,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "note": "rsprox 230/02949, crossed both ways: human_crawling (delay 10) the tick after arriving, the message and the landing a tick later, on the open tile past the pair.",
+      "between": {"ends":[[3342,10148,0],[3342,10154,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (5)",
@@ -3907,8 +3984,8 @@
       "at": [3434,10091,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10090,0],[3434,10093,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3434,10090,0],[3434,10094,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (6)",
@@ -3916,8 +3993,8 @@
       "at": [3434,10093,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10090,0],[3434,10095,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3434,10090,0],[3434,10094,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (7)",
@@ -3925,8 +4002,8 @@
       "at": [3435,10112,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3434,10112,0],[3436,10112,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3435,10111,0],[3435,10116,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Crevice (Wilderness Slayer Cave) (8)",
@@ -3934,8 +4011,8 @@
       "at": [3435,10115,0],
       "level": 77,
       "xp": 10,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {"ends":[[3435,10111,0],[3435,10117,0]],"cross":[{"use":"tunnel","args":["to"]}]}
+      "unverified": "both ends (no capture of this pair; taken from the map the way the captured pairs land, rsprox 230/02949)",
+      "between": {"ends":[[3435,10111,0],[3435,10116,0]],"cross":[{"anim":"DARK_TUNNEL","delay":10},{"wait":1},{"msg":"You crawl through the narrow crevice."},{"tele":"to"}]}
     },
     {
       "name": "Tight gap (North Iorwerth Dungeon)",

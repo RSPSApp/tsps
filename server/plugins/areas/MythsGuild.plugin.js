@@ -22,6 +22,10 @@
  *   takes the player to that guild. A live capture (revision 242, 2026-11-21) of each: two ticks
  *   after the player reaches the portal, "You step through the portal..." (a spam-filtered game
  *   message), the move and synth sound 200 all land on the same tick, with no animation.
+ * - **Primula** (7953) teaches super antifire, which "must first be learned by speaking to" her, and so
+ *   must the extended one (Wiki: Super antifire potion 15364835, Extended super antifire 15434122).
+ *   rsprox 3279 (a Grid Master world, tick 5635): varbit super_antifire_unlocked is set on the tick
+ *   that the message box opens. Her two greetings and the option that goes away are the Wiki transcript's (14862232).
  */
 
 const BASEMENT = { x: 1937, y: 9008, z: 1 };
@@ -62,6 +66,13 @@ const PORTALS = {
 const PORTAL_DELAY_TICKS = 2;
 const PORTAL_MESSAGE = "You step through the portal...";
 const PORTAL_SOUND = 200;
+
+const PRIMULA_PAGE = "Primula";
+/** Her transcript's message step that teaches the potion. */
+const TEACHES_STEP = "uBkQU3";
+const SUPER_ANTIFIRE_UNLOCK = "super_antifire";
+const SUPER_ANTIFIRE_TAUGHT_ATTRIBUTE = "myths-guild:super-antifire-taught";
+const SUPER_ANTIFIRE_VARBIT = "super_antifire_unlocked";
 
 let api = null;
 let core = null;
@@ -126,14 +137,48 @@ function enterLegendsPortal({ player }) {
   enterPortal(player, PORTALS["Portal of Legends"]);
 }
 
+const knowsSuperAntifire = (player) => player.getAttribute(SUPER_ANTIFIRE_TAUGHT_ATTRIBUTE) === true;
+
+function sendSuperAntifireVarbit({ player }) {
+  player.getPacketSender().sendVarbit(core.CacheDefinitions.getVarbitId(SUPER_ANTIFIRE_VARBIT), knowsSuperAntifire(player) ? 1 : 0);
+}
+
+/** "herblore:unlocked": whether Primula has taught the player super antifire. */
+function answerHerbloreUnlock(request) {
+  if (request?.player && request.unlock === SUPER_ANTIFIRE_UNLOCK) request.allowed = knowsSuperAntifire(request.player);
+}
+
+function answerPrimulaCondition({ player, definition, text }) {
+  if (definition?.getName?.() !== PRIMULA_PAGE) return null;
+  switch (text) {
+    case "If the player hasn't learned how to make super antifire potions:":
+    case "If the player hasn't learned how to make super antifire potions yet:": return !knowsSuperAntifire(player);
+    case "If the player has learned how to make super antifire potions:": return knowsSuperAntifire(player);
+    default: return null;
+  }
+}
+
+function teachSuperAntifire(event) {
+  if (event.handled || event.stepId !== TEACHES_STEP) return;
+  event.handled = true;
+  event.box = { statement: true };
+  event.player.setAttribute(SUPER_ANTIFIRE_TAUGHT_ATTRIBUTE, true);
+  sendSuperAntifireVarbit(event);
+}
+
 module.exports = {
   name: "MythsGuild",
-  description: "The Myths' Guild's statue down to its basement, the guild dog's Pet, its top floor's edges and its three guild portals.",
+  description: "The Myths' Guild's statue down to its basement, the guild dog's Pet, its top floor's edges, its three guild portals and Primula's super antifire lesson.",
   members: true,
   _test: { enterBasement, petDog, BASEMENT, DOG_LINE, DOG_ANSWER, PET_ANIMATION, isTopFloor, clipTopFloorVoid, PORTALS, PORTAL_DELAY_TICKS, PORTAL_MESSAGE, PORTAL_SOUND, enterPortal },
   register(pluginApi) {
     api = pluginApi;
     core = api.core;
+    api.persistAttribute(SUPER_ANTIFIRE_TAUGHT_ATTRIBUTE, false);
+    api.onPlayerLogin(sendSuperAntifireVarbit);
+    api.onCustomEvent("herblore:unlocked", answerHerbloreUnlock);
+    api.onNpcDialogueCondition(answerPrimulaCondition);
+    api.onCustomEvent("npc-dialogue:action", teachSuperAntifire);
     api.onObjectInteraction("Mythic Statue", { Enter: enterBasement });
     api.onNpcInteraction("Dog", { Pet: petDog });
     api.onServerStartup(clipTopFloorVoid);

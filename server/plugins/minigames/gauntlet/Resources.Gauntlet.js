@@ -5,10 +5,16 @@
  *
  * Wiki: deposits, phren roots and linum give 3 each, fishing spots 4, grym roots 1, with no level
  * needed; gathering may also give crystal shards. A spent node turns into its depleted version
- * (the next object id). How rooms are stocked follows Near-Reality: three in four rooms get
- * 1-3 gathering nodes (at most 2 in demi-boss rooms), one in five a few grym roots, placed by
- * the walls, apart from each other and clear of the doorways. A demi-boss room holds only its
- * demi-boss. The rest gets monsters (phase 4), recorded on the room for now.
+ * (the next object id).
+ *
+ * What a room holds follows live (rsprox 3276, 3285 and 1158: 214 lit rooms of 13 mazes). A room
+ * without a demi-boss is one of four kinds, and no recorded room was anything else:
+ * - resource: three of one resource and up to two more nodes, no monsters;
+ * - weak: three weak monsters and up to two nodes;
+ * - strong: two strong monsters and up to two nodes;
+ * - mixed: five nodes and up to two rats.
+ * A demi-boss room holds its demi-boss and up to two nodes. The counts below are the recorded
+ * rooms', used as weights; live's own odds aren't known. Monsters.Gauntlet.js spawns the monsters.
  *
  * Gathering follows live (rsprox captures, docs/gauntlet.md): the start message and animation on
  * arrival, the first yield a tick later and one every 3 ticks after, each with the animation again
@@ -17,6 +23,7 @@
  */
 
 const Shared = require("./Shared.Gauntlet");
+const GauntletMap = require("./Map.Gauntlet");
 const Items = require("./Items.Gauntlet");
 
 const RESOURCES = {
@@ -24,7 +31,7 @@ const RESOURCES = {
     ids: { regular: 36064, corrupted: 35967 }, size: 1, harvests: 3, item: "ore", tool: "pickaxe",
     skill: "MINING", animation: { regular: 8347, corrupted: 8348 },
     xp: 10, sound: { yield: 3600 },
-    start: "You swing your pick at the rock.", gained: "You manage to mine some ore.",
+    start: "You swing your pick at the rock.", gained: "You manage to mine some ore.", tracker: "mining:count-ore",
     noTool: "You need a pickaxe to mine this rock.", full: "Your inventory is too full to hold any more ore.",
     spent: "You mine the last of the salvageable ore from the rock.",
   },
@@ -32,7 +39,7 @@ const RESOURCES = {
     ids: { regular: 36066, corrupted: 35969 }, size: 1, harvests: 3, item: "bark", tool: "axe",
     skill: "WOODCUTTING", animation: { regular: 8324, corrupted: 8325 },
     xp: 10, sound: { area: 2735, spent: 2734 },
-    start: "You swing your axe at the roots.", gained: "You get some bark.",
+    start: "You swing your axe at the roots.", gained: "You get some bark.", tracker: "woodcutting:count-log",
     noTool: "You need an axe to chop bark from these roots.", full: "Your inventory is too full to hold any more bark.",
     spent: "You chop the last of the salvageable bark from the roots.",
   },
@@ -40,7 +47,7 @@ const RESOURCES = {
     ids: { regular: 36068, corrupted: 35971 }, size: 2, harvests: 4, item: "rawPaddlefish", tool: "harpoon",
     skill: "FISHING", animation: { regular: 8336, corrupted: 8337 },
     xp: 10, sound: {}, fullBox: true,
-    start: "You start harpooning fish.", gained: "You manage to catch a fish.",
+    start: "You start harpooning fish.", gained: "You manage to catch a fish.", tracker: "fishing:count-fish",
     noTool: "You need a harpoon to catch these fish.", full: "You can't carry any more fish.",
     spent: "You catch the last of the fish.",
   },
@@ -68,11 +75,65 @@ const SHARDS = { min: 10, max: 30 };
 /** The player's sound when a full inventory stops gathering (rsprox 3276 tick 10599, local 1000628). */
 const FULL_SOUND = 2277;
 const OBJECT_TYPE = 10;
-// The doorway strips of a room's inner floor (offsets 2-13), kept clear.
-const DOORWAY = { from: 6, to: 9 };
+
+// Recorded rooms, as [count, value] weights.
+/** The kind of room by its distance from the Hunllef's (1 beside it, 3 the rim); the inner count leaves out the guaranteed rooms. */
+const ROOM_KINDS = {
+  1: [[8, "resource"], [14, "weak"], [8, "mixed"]],
+  2: [[38, "resource"], [9, "weak"], [12, "strong"], [16, "mixed"]],
+  3: [[40, "resource"], [21, "strong"], [3, "mixed"]],
+};
+/** A resource room's three of a kind, and all a mixed room holds. */
+const RESOURCE_ROOM_NODES = 3;
+const MIXED_ROOM_NODES = 5;
+/** How many more nodes: with a resource room's three, and in a room of monsters or a demi-boss. */
+const RESOURCE_ROOM_EXTRAS = [[65, 0], [25, 1], [7, 2]];
+const MONSTER_ROOM_NODES = [[34, 0], [39, 1], [17, 2]];
+/** What those are: half of them grym roots (56 of 112). In a mixed room a third are (41 of 135). */
+const EXTRA_NODES = [[4, "grym"], [1, "deposit"], [1, "roots"], [1, "fishing"], [1, "linum"]];
+const MIXED_NODES = [[2, "grym"], [1, "deposit"], [1, "roots"], [1, "fishing"], [1, "linum"]];
+
+/**
+ * Where nodes stand: five 2x2 pads in each room template, by its type and chunk Y, as the pad's
+ * south-western tile in the unturned room. All 538 recorded nodes stood on them, never two on one:
+ * a fishing spot fills its pad, the others stand on any of its four tiles.
+ * Only ten corner rooms are recorded, so the last pad of corner 706, the last three of 708 and the last two of 710
+ * are ours.
+ */
+const NODE_PAD_SIZE = 2;
+const NODE_PADS = {
+  MIDDLE: {
+    704: [[2, 2], [2, 12], [7, 5], [12, 2], [12, 12]],
+    706: [[2, 2], [2, 12], [8, 11], [12, 2], [12, 12]],
+    708: [[2, 2], [2, 12], [10, 6], [12, 2], [12, 12]],
+    710: [[2, 12], [4, 12], [9, 5], [12, 10], [12, 12]],
+  },
+  EDGE: {
+    704: [[2, 2], [3, 10], [11, 5], [11, 10], [12, 2]],
+    706: [[2, 12], [3, 8], [9, 11], [10, 3], [11, 6]],
+    708: [[5, 5], [5, 7], [5, 9], [10, 3], [10, 11]],
+    710: [[2, 12], [4, 8], [7, 3], [10, 8], [12, 12]],
+  },
+  CORNER: {
+    704: [[2, 2], [2, 12], [3, 6], [9, 2], [12, 2]],
+    706: [[2, 5], [6, 3], [12, 2], [12, 12], [2, 12]],
+    708: [[2, 12], [4, 2], [8, 11], [12, 2], [12, 12]],
+    710: [[2, 2], [6, 3], [11, 9], [2, 12], [12, 2]],
+  },
+};
 
 function randomInt(random, min, max) {
   return min + Math.floor(random() * (max - min + 1));
+}
+
+/** One value of a [weight, value] list. */
+function weighted(random, table) {
+  let roll = random() * table.reduce((sum, [weight]) => sum + weight, 0);
+  for (const [weight, value] of table) {
+    if (roll < weight) return value;
+    roll -= weight;
+  }
+  return table[table.length - 1][1];
 }
 
 function shuffle(list, random) {
@@ -94,99 +155,27 @@ function resourceById(id) {
 
 // ------------------------------------------------------------------ stocking rooms
 
-function clipAt(map, tile) {
-  const { RegionManager } = Shared.core();
-  return RegionManager.getClipping(tile.getX(), tile.getY(), tile.getZ(), map);
+/** What a room is: its demi-boss's, its guaranteed kind (Map.Gauntlet.js), or by its distance from the Hunllef's room. */
+function roomKind(room, random) {
+  if (room.demiBoss) return "demi";
+  if (room.guarantee) return room.guarantee === "monsters" ? "weak" : "resource";
+  const { CENTRE } = GauntletMap;
+  return weighted(random, ROOM_KINDS[Math.max(Math.abs(room.gridX - CENTRE), Math.abs(room.gridY - CENTRE))]);
 }
 
-/** Inner-floor tiles beside a wall or object, as single tiles and 2x2 squares. */
-function spawnSpots(map, room) {
-  const { RegionManager } = Shared.core();
-  const free = (x, y) => (clipAt(map, map.roomTile(room, x, y)) & RegionManager.BLOCKED_MASK) === 0;
-  const doorway = (x, y) => ((x === 2 || x === 13) && y >= DOORWAY.from && y <= DOORWAY.to)
-    || ((y === 2 || y === 13) && x >= DOORWAY.from && x <= DOORWAY.to);
-  const single = [];
-  const square = [];
-  for (let x = 2; x <= 13; x++) {
-    for (let y = 2; y <= 13; y++) {
-      if (doorway(x, y) || !free(x, y)) continue;
-      const nearWall = [[0, 1], [0, -1], [1, 0], [-1, 0], [0, 2], [0, -2], [2, 0], [-2, 0]]
-        .some(([dx, dy]) => !free(x + dx, y + dy));
-      if (!nearWall) continue;
-      single.push({ x, y });
-      if (x < 13 && y < 13 && free(x + 1, y) && free(x, y + 1) && free(x + 1, y + 1)) square.push({ x, y });
-    }
-  }
-  return { single, square };
+/** The nodes a room of that kind gets. */
+function roomNodes(room, kind, random) {
+  const more = (count, table) => Array.from({ length: count }, () => weighted(random, table));
+  if (kind === "mixed") return more(MIXED_ROOM_NODES, MIXED_NODES);
+  if (kind !== "resource") return more(weighted(random, MONSTER_ROOM_NODES), EXTRA_NODES);
+  const main = room.guarantee ?? GATHERING[randomInt(random, 0, GATHERING.length - 1)];
+  return [...Array(RESOURCE_ROOM_NODES).fill(main), ...more(weighted(random, RESOURCE_ROOM_EXTRAS), EXTRA_NODES)];
 }
 
-/** Takes a spot and everything too close to it: neighbours, and its row and column. */
-function claim(spots, spot, size) {
-  const near = (other) => Math.abs(other.x - spot.x) <= size && Math.abs(other.y - spot.y) <= size;
-  for (const list of [spots.single, spots.square]) {
-    for (let i = list.length - 1; i >= 0; i--) {
-      if (near(list[i]) || list[i].x === spot.x || list[i].y === spot.y) list.splice(i, 1);
-    }
-  }
-}
-
-// The inner floor tiles each doorway opens onto, and the approach kept clear in front of them.
-const DOORWAY_TILES = [[2, 7], [2, 8], [13, 7], [13, 8], [7, 2], [8, 2], [7, 13], [8, 13]];
-const APPROACH = 3;
-
-function inApproach(x, y) {
-  const across = (v) => v >= DOORWAY.from && v <= DOORWAY.to;
-  return (across(y) && (x < 2 + APPROACH || x > 13 - APPROACH))
-    || (across(x) && (y < 2 + APPROACH || y > 13 - APPROACH));
-}
-
-/**
- * Whether every doorway of the room can still reach every other once `blocked` tiles (a node
- * about to be placed) are taken. A spawned node must never wall off a way through the room.
- */
-function staysConnected(map, room, blocked) {
-  const { RegionManager } = Shared.core();
-  const key = (x, y) => `${x},${y}`;
-  const open = (x, y) => x >= 2 && x <= 13 && y >= 2 && y <= 13 && !blocked.has(key(x, y))
-    && (clipAt(map, map.roomTile(room, x, y)) & RegionManager.BLOCKED_MASK) === 0;
-  const doorways = DOORWAY_TILES.filter(([x, y]) => open(x, y) && leadsOut(map, room, x, y));
-  if (doorways.length < 2) return true;
-  const seen = new Set([key(...doorways[0])]);
-  const queue = [doorways[0]];
-  while (queue.length) {
-    const [x, y] = queue.shift();
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const nx = x + dx;
-      const ny = y + dy;
-      if (seen.has(key(nx, ny)) || !open(nx, ny)) continue;
-      const from = map.roomTile(room, x, y);
-      if (!RegionManager.canMove(from.getX(), from.getY(), from.getX() + dx, from.getY() + dy, from.getZ(), 1, 1, map)) continue;
-      seen.add(key(nx, ny));
-      queue.push([nx, ny]);
-    }
-  }
-  return doorways.every(([x, y]) => seen.has(key(x, y)));
-}
-
-/** Whether a doorway tile has a passage beyond it (rim rooms have closed sides). */
-function leadsOut(map, room, x, y) {
-  const { RegionManager } = Shared.core();
-  const dx = x === 2 ? -1 : x === 13 ? 1 : 0;
-  const dy = y === 2 ? -1 : y === 13 ? 1 : 0;
-  const from = map.roomTile(room, x, y);
-  return RegionManager.canMove(from.getX(), from.getY(), from.getX() + dx, from.getY() + dy, from.getZ(), 1, 1, map);
-}
-
-/** A spot's tiles, if it can take a node there without blocking a doorway or a way through. */
-function placeable(map, room, spot, size) {
-  const tiles = [];
-  for (let dx = 0; dx < size; dx++) {
-    for (let dy = 0; dy < size; dy++) {
-      if (inApproach(spot.x + dx, spot.y + dy)) return false;
-      tiles.push(`${spot.x + dx},${spot.y + dy}`);
-    }
-  }
-  return staysConnected(map, room, new Set(tiles));
+/** The room's five node pads, turned with it. */
+function nodePads(room) {
+  return NODE_PADS[room.type][room.template.chunkY]
+    .map(([x, y]) => GauntletMap.turnSquare({ x, y }, NODE_PAD_SIZE, room.rotation));
 }
 
 function spawnResource(map, room, key, spot, random) {
@@ -200,33 +189,17 @@ function spawnResource(map, room, key, spot, random) {
   return object;
 }
 
-/** Stocks a newly lit room. Returns what was placed, for tests and the run's records. */
+/** Stocks a newly lit room and settles its kind. Returns what was placed, for tests and the run's records. */
 function stockRoom(map, room, random = Math.random) {
   if (room.special || room.stocked) return [];
   room.stocked = true;
-  if (room.demiBoss) return [];
-  const spots = spawnSpots(map, room);
-  shuffle(spots.single, random);
-  shuffle(spots.square, random);
-  const placed = [];
-  const place = (key) => {
-    const size = RESOURCES[key].size;
-    const spot = (size > 1 ? spots.square : spots.single).find((candidate) => placeable(map, room, candidate, size));
-    if (!spot) return;
-    claim(spots, spot, size);
-    placed.push({ key, object: spawnResource(map, room, key, spot, random) });
-  };
-  const gathering = random() >= 0.25;
-  room.monsters = !gathering || random() >= 0.25;
-  if (gathering) {
-    const count = randomInt(random, room.monsters ? 1 : 2, 3);
-    for (let i = 0; i < count; i++) place(GATHERING[Math.floor(random() * GATHERING.length)]);
-  }
-  if (random() < 0.2) {
-    const roots = randomInt(random, 1, random() < 1 / 3 ? 3 : 2);
-    for (let i = 0; i < roots; i++) place("grym");
-  }
-  return placed;
+  room.kind = roomKind(room, random);
+  const pads = shuffle(nodePads(room), random);
+  return roomNodes(room, room.kind, random).map((key, i) => {
+    const slack = NODE_PAD_SIZE - RESOURCES[key].size;
+    const spot = { x: pads[i].x + randomInt(random, 0, slack), y: pads[i].y + randomInt(random, 0, slack) };
+    return { key, object: spawnResource(map, room, key, spot, random) };
+  });
 }
 
 // ------------------------------------------------------------------ gathering
@@ -323,6 +296,8 @@ function gather(run, player, object, random = run.random) {
     if (!last) player.performAnimation(animation);
     player.getInventory().adds(item, 1);
     player.getInventory().refreshItems();
+    // The ore, logs and fish trackers count each yield, as outside (local 1000628/1000629).
+    if (resource.tracker) Shared.api().emitCustomEvent(resource.tracker, { player, amount: 1 });
     player.sendMessage(resource.gained);
     player.getSkillManager().addExperiences(Skill[resource.skill], resource.xp);
     rollShards(player, items, random);
@@ -369,5 +344,5 @@ function stopGathering(player) {
 }
 
 module.exports = {
-  RESOURCES, GATHERING, FIRST_YIELD_TICKS, YIELD_TICKS, SHARD_CHANCE, SHARDS, resourceById, spawnSpots, staysConnected, stockRoom, replaceObject, gather, stopGathering,
+  RESOURCES, GATHERING, FIRST_YIELD_TICKS, YIELD_TICKS, SHARD_CHANCE, SHARDS, resourceById, NODE_PADS, nodePads, stockRoom, replaceObject, gather, stopGathering,
 };

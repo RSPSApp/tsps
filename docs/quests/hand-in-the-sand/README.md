@@ -85,7 +85,7 @@ Smaller timing differences, left as the transcript orders them: Bert's scroll an
 
 ## Not implemented
 
-- Bert's post-quest daily 84 buckets of sand to the bank and the Wizards' Guild rune store unlock.
+- The Wizards' Guild rune store unlock. Bert's daily 84 buckets are ArdougneBertSandDiary.
 - Whether the shop door must be open for the lens (Wiki: "stand in the doorway while the door is open"). Ours: the use
   always walks to the doorway tile (3016,3259) and runs there; the capture has no closed-door attempt. Any item used on
   the counter at the lens step takes the same walk, since the route doesn't name the item.

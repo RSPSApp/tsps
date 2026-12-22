@@ -67,6 +67,14 @@ where a message box is noted. The lines are in `server/plugins/objects/data/crat
   capture).
 - Left to other handlers: quest crates (Goblin Village, Myreque, Waterfall Quest, ...), the
   Motherlode Mine crates and clue-step crates.
-- `grim_basement_crate_many` ("Boxes"): "You search the boxes but find nothing." (3246, 36
-  searches). Not done: in the same recording some searches find leather gloves, a cabbage,
-  thread or a needle instead; nothing gives the odds.
+- `grim_basement_crate_many` ("Boxes", Grim Tales' Witch's House basement), 3246 ticks
+  1702-2209, 43 searches: 27 "You search the boxes but find nothing."; 16 add an item on the
+  handler tick, with no animation or sound, and "You find (the item) in the bottom of one of
+  the boxes!": "an old cabbage" (`cabbage`) 5, "a sewing needle" (`needle`) 4, "some sewing thread"
+  (`thread`) 3, "a pair of leather gloves" 2, "a pair of leather boots" 2. Ours: those counts
+  are the weights (`finds` in crate-search.json; the Wiki gives no rates); a find with no room
+  gives the empty line (the recording never had a full inventory).
+- `dttd_machine_crate_open_with_lid` (Death to the Dorgeshuun's empty crates by the water
+  mill): after the quest, "The crate is empty." (3179 tick 13286, dttd_main 13), answered by
+  `Mill.DeathToTheDorgeshuun.js`; during the quest's last chapter it plays Zanik's lines. Before
+  the quest is unrecorded and keeps the plain crate line.

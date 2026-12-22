@@ -695,3 +695,22 @@ test("mith grapple: tip on a mithril bolt, then a rope, with the recorded lines,
   assert.equal(p.count("MITH_GRAPPLE"), 0);
   assert.equal(p.count("ROPE"), 0);
 });
+
+test("celastrus bark on a knife sets the skilling timer to 4, a moonlight antler on a chisel to 3 (Wiki Tick manipulation)", () => {
+  const delays = [];
+  const listen = ({ player: who, ticks }) => delays.push([who, ticks]);
+  (hooks.events["skills:delay"] ??= []).push(listen);
+  try {
+    const bark = player({ level: 70, items: { KNIFE: 1, CELASTRUS_BARK: 1 } });
+    assert.equal(use(bark, "KNIFE", "CELASTRUS_BARK"), true);
+    if (bark.menu()) bark.menu().execute(I.BATTLESTAFF, 1);
+    assert.deepEqual(delays, [[bark, 4]]);
+    delays.length = 0;
+    const antler = player({ level: 80, items: { CHISEL: 1, MOONLIGHT_ANTELOPE_ANTLER: 1 } });
+    assert.equal(use(antler, "CHISEL", "MOONLIGHT_ANTELOPE_ANTLER"), true);
+    if (antler.menu()) antler.menu().execute(I.MOONLIGHT_ANTLER_BOLTS, 1);
+    assert.deepEqual(delays, [[antler, 3]]);
+  } finally {
+    hooks.events["skills:delay"].splice(hooks.events["skills:delay"].indexOf(listen), 1);
+  }
+});

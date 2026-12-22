@@ -24,6 +24,7 @@ const Items = require("../plugins/minigames/barbarianassault/Items.BarbarianAssa
 const Match = require("../plugins/minigames/barbarianassault/Match.BarbarianAssault");
 const Shop = require("../plugins/minigames/barbarianassault/Shop.BarbarianAssault");
 const Points = require("../plugins/minigames/barbarianassault/Points.BarbarianAssault");
+const Gambles = require("../plugins/minigames/barbarianassault/Gambles.BarbarianAssault");
 const BarbarianAssault = require("../plugins/minigames/BarbarianAssault.plugin");
 
 const { Ammunition } = require("../dist/game/content/combat/ranged/RangedData");
@@ -233,10 +234,29 @@ test("shop purchases cannot leave a second balance for high gambles", () => {
   player.setAttribute("barbarian-assault:honour", 2000); // A pre-fix save's duplicated total.
   assert.equal(Points.roleCurrency.remove(player, 375), true);
   assert.deepEqual(data.ROLES.map((role) => Points.points(player, role)), [125, 125, 125, 125]);
-  assert.equal(Points.highGamble(player, () => 0).reason, "points");
+  assert.equal(Gambles.gamble(player, "high", undefined, () => 0).reason, "points");
   assert.equal(Points.roleCurrency.remove(player, 125), true);
   assert.equal(Points.honourOf(player), 0);
-  assert.equal(Points.highGamble(player, () => 0).allowed, false);
+  assert.equal(Gambles.gamble(player, "high", undefined, () => 0).allowed, false);
+});
+
+test("upgrading a role tells the league the level and the lowest of the four", (t) => {
+  const player = createPlayer("role-lowest");
+  const announced = [];
+  const original = api.emitCustomEvent;
+  api.emitCustomEvent = (name, payload) => announced.push([name, payload]);
+  t.after(() => { api.emitCustomEvent = original; });
+  for (const role of data.ROLES) Points.setLevel(player, role, 5);
+  Points.setLevel(player, data.ROLE.HEALER, 4);
+  Points.award(player, data.ROLE.HEALER, 2000);
+  Points.setQueenKilled(player, true);
+  assert.equal(Points.upgradeRole(player, data.ROLE.HEALER), true);
+  const levelled = announced.filter(([name]) => name === "barbarian-assault:role-levelled").map(([, payload]) => payload);
+  assert.deepEqual(levelled.map(({ level, lowest }) => [level, lowest]), [[5, 5]], "the last role to 5 makes the lowest 5");
+  Points.setLevel(player, data.ROLE.HEALER, 3);
+  Points.award(player, data.ROLE.HEALER, 2000);
+  Points.upgradeRole(player, data.ROLE.HEALER);
+  assert.equal(announced.filter(([name]) => name === "barbarian-assault:role-levelled").at(-1)[1].lowest, 4, "one role behind keeps the lowest there");
 });
 
 test("role upgrades and gambles spend the same role balance", () => {
@@ -245,7 +265,7 @@ test("role upgrades and gambles spend the same role balance", () => {
   Points.award(player, data.ROLE.ATTACKER, 700);
   assert.equal(Points.upgradeRole(player, data.ROLE.ATTACKER), true);
   assert.equal(Points.honourOf(player), 500);
-  assert.equal(Points.highGamble(player, () => 1).allowed, true);
+  assert.equal(Gambles.gamble(player, "high", undefined, () => 1).allowed, true);
   assert.equal(Points.points(player, data.ROLE.ATTACKER), 0);
   assert.equal(Points.upgradeRole(player, data.ROLE.ATTACKER), false);
 });
@@ -254,9 +274,9 @@ test("gambling debits only the chosen role and cannot spend it twice", () => {
   const player = createPlayer("gambler");
   Points.setQueenKilled(player, true);
   for (const role of data.ROLES) Points.award(player, role, 500);
-  assert.equal(Points.highGamble(player, () => 1, data.ROLE.HEALER).allowed, true);
+  assert.equal(Gambles.gamble(player, "high", data.ROLE.HEALER, () => 1).allowed, true);
   assert.deepEqual(data.ROLES.map((role) => Points.points(player, role)), [500, 500, 500, 0]);
-  assert.equal(Points.highGamble(player, () => 0, data.ROLE.HEALER).reason, "points");
+  assert.equal(Gambles.gamble(player, "high", data.ROLE.HEALER, () => 0).reason, "points");
   assert.equal(player.getAttribute("barbarian-assault:high-gambles"), 1);
   assert.equal(Points.roleCurrency.remove(player, 100), false);
 });
@@ -265,33 +285,12 @@ test("a high gamble cannot combine points from different roles or use a legacy-o
   const player = createPlayer("split-points");
   Points.setQueenKilled(player, true);
   player.setAttribute("barbarian-assault:honour", 2000);
-  assert.equal(Points.highGamble(player, () => 0).allowed, false);
+  assert.equal(Gambles.gamble(player, "high", undefined, () => 0).allowed, false);
   Points.award(player, data.ROLE.ATTACKER, 300);
   Points.award(player, data.ROLE.HEALER, 300);
-  assert.equal(Points.highGamble(player, () => 0).reason, "points");
+  assert.equal(Gambles.gamble(player, "high", undefined, () => 0).reason, "points");
   assert.equal(Points.honourOf(player), 600);
   assert.equal(player.getAttribute("barbarian-assault:high-gambles"), undefined);
-});
-
-test("the high-gamble prompt lets the player choose the paying role", () => {
-  const player = createPlayer("role-choice");
-  Points.setQueenKilled(player, true);
-  Points.award(player, data.ROLE.HEALER, 500);
-  const previous = api.sendMultiChatboxPrompt;
-  let choices;
-  api.sendMultiChatboxPrompt = (_player, _title, ...options) => { choices = options; };
-  try {
-    Points.highGamblePrompt(player);
-    assert.equal(Points.honourOf(player), 500, "opening the prompt spends nothing");
-    assert.equal(choices.length, data.ROLES.length * 2);
-    const healer = choices.indexOf("Healer (500)");
-    assert.ok(healer >= 0);
-    choices[healer + 1]();
-    assert.equal(Points.points(player, data.ROLE.HEALER), 0);
-    assert.equal(player.getAttribute("barbarian-assault:high-gambles"), 1);
-  } finally {
-    api.sendMultiChatboxPrompt = previous;
-  }
 });
 
 test("legacy honour events credit one capped role balance, not a second wallet", () => {
@@ -747,6 +746,31 @@ test("the wave's closing line names the boosted Honour Points", () => {
   }
 });
 
+test("the saved wave: the one being played, one more after a win, wave 1 after wave 10, unchanged by a loss", () => {
+  // Wiki (Gambles oldid 15338353, Honour points oldid 15300924): low and medium gambles need wave 3
+  // and 6 reached "without resetting or completing Wave 10"; completing wave 10 resets to wave 1.
+  for (const [wave, next] of [[1, 2], [2, 3], [5, 6], [9, 10], [10, 1]]) {
+    const { match, players: [player] } = createMatch([data.ROLE.HEALER]);
+    match.wave = wave;
+    match.scoreWave = () => new Map([[player, 0]]);
+    try {
+      match.completeWave(true);
+      assert.equal(Points.wave(player), next, `after winning wave ${wave}`);
+    } finally {
+      match.finish(false);
+    }
+  }
+  const { match, players: [player, partner] } = createMatch([data.ROLE.HEALER, data.ROLE.DEFENDER]);
+  Points.setWave(player, 9);
+  match.spawnWave = () => {};
+  match.wave = 4;
+  match.beginWave();
+  assert.deepEqual([Points.wave(player), Points.wave(partner)], [4, 4], "every player is on the wave being played");
+  match.completeWave(false);
+  assert.deepEqual([Points.wave(player), Points.wave(partner)], [4, 4], "a lost wave keeps it");
+  assert.equal(Points.wave(createPlayer("fresh")), 1, "a player who never played is on wave 1");
+});
+
 test("the arena is multi-combat: a player under attack can still hit a second Penance", (t) => {
   const { AreaManager } = require("../dist/game/model/areas/AreaManager");
   const { match, players } = createMatch([data.ROLE.ATTACKER, data.ROLE.DEFENDER]);
@@ -807,4 +831,43 @@ test("the Queen's yellow egg is visible to and takeable by the whole team", (t) 
     m.processQueen();
     return [...m.groundItems].find((item) => item.getItem().getId() === data.ITEM.YELLOW_EGG);
   });
+});
+
+test("an egg a Collector has no room for stays on the ground", (t) => {
+  const { match, collector, egg } = eggChecks(t, (m) => {
+    m.dropEgg({ getLocation: () => new core.Location(1889, 5460, 0) });
+    return [...m.groundItems].find((item) => data.EGG_CALL[item.getItem().getId()]);
+  });
+  const call = data.EGG_CALL[egg.getItem().getId()];
+  match.calls[data.ROLE.COLLECTOR] = { heard: call };
+  const state = match.players.get(collector);
+  state.bag[call] = Items.collectorCapacity(collector);
+  collector.getInventory().adds(BRONZE_SWORD, 28);
+  assert.equal(match.handleGroundItem({ player: collector, groundItem: egg, groundItemId: egg.getItem().getId(), handled: false }), true);
+  assert.ok(collector.messages.some((m) => m.includes("no room")), "the Collector is told there is no room");
+  assert.ok(match.groundItems.has(egg), "the egg is still tracked on the ground");
+  assert.equal(ItemOnGroundManager.canSee(collector, egg), true, "and still visible");
+  assert.equal(state.stats.eggsCollected, 0, "it was not counted as collected");
+});
+
+test("the Queen's yellow egg a Collector has no room for stays on the ground", (t) => {
+  const { match, collector, egg } = eggChecks(t, (m) => {
+    m.arena = data.ARENA.queen;
+    m.queen = { getHitpoints: () => 100, getLocation: () => new core.Location(1889, 5400, 0) };
+    m.wave = 10; m.queenSpawned = true; m.elapsedTicks = 1e6; m.queenNextEgg = 0; m.queenNextSpawn = Infinity;
+    m.processQueen();
+    return [...m.groundItems].find((item) => item.getItem().getId() === data.ITEM.YELLOW_EGG);
+  });
+  collector.getInventory().adds(BRONZE_SWORD, 28);
+  const take = () => match.handleGroundItem({ player: collector, groundItem: egg, groundItemId: data.ITEM.YELLOW_EGG, handled: false });
+  assert.equal(take(), true);
+  assert.equal(take(), true, "a second click is still refused");
+  assert.ok(collector.messages.some((m) => m.includes("no room")), "the Collector is told there is no room");
+  assert.ok(match.groundItems.has(egg), "the egg is still tracked on the ground");
+  assert.equal(ItemOnGroundManager.canSee(collector, egg), true, "and still visible");
+  assert.equal(collector.getInventory().getAmount(data.ITEM.YELLOW_EGG), 0);
+  collector.getInventory().delete(BRONZE_SWORD, 1);
+  assert.equal(take(), true);
+  assert.ok(!match.groundItems.has(egg), "with room the egg is taken");
+  assert.equal(collector.getInventory().getAmount(data.ITEM.YELLOW_EGG), 1);
 });

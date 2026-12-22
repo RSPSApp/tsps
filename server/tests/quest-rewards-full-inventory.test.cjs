@@ -83,7 +83,7 @@ test("the runtime's own completion coin lands under the player when the coin sta
   assert.equal(droppedAmount(f, I.COINS), 25000, "all 25,000, the capped stack takes none");
 });
 
-// Ikov's optional dungeon boots are displayed on its scroll, not granted on completion.
+// Ikov's optional dungeon boots are not granted on completion.
 // These are registered reward-API fixtures with supplied inventory, not an earned ending.
 for (const boots of [0, 1]) {
   for (const experience of [true, false]) {
@@ -92,8 +92,9 @@ for (const boots of [0, 1]) {
       assert.ok(quest, "the production plugin registered Temple of Ikov");
       assert.equal(quest.rewardItemId, undefined, "completion has no optional pickup item grant");
       assert.equal(quest.rewardItemLabel, undefined);
-      assert.equal(quest.scrollItemId, I.BOOTS_OF_LIGHTNESS, "the completion scroll retains its item illustration");
-      assert.ok(quest.otherRewards.includes("Boots of lightness (optional dungeon pickup)"));
+      // The user's rev 243 capture TempleOfIkov tick 3173: a yew longbow and the three reward lines only.
+      assert.equal(quest.scrollItemId, I.YEW_LONGBOW, "the completion scroll shows live's yew longbow");
+      assert.equal(quest.otherRewards, undefined);
       if (boots) f.p.getInventory().setItem(0, new core.Item(I.BOOTS_OF_LIGHTNESS, 1));
       f.p.getInventory().getItems()[27].setMeta({ "test:quest-reward": { nested: [1, 2] } });
       f.p.getEquipment().setItem(core.Equipment.WEAPON_SLOT,

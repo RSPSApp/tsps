@@ -3,6 +3,7 @@
 const { api, World, Animation, ChatType, CountdownTask, EffectSpells, Flag, Location, Skill, ItemIdentifiers,
   ItemDefinition, PlayerRights, Task, TaskManager, DialogueChainBuilder, OptionDialogue } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
+const { actionExperience } = require("../SkillActions");
 const ConstructionCore = require("./Core.Construction");
 const Saws = require("../../items/Saws");
 const Hammers = require("../../items/Hammers");
@@ -33,10 +34,12 @@ const Dungeon = require("./Dungeon.Construction");
 const ThroneRoom = require("./ThroneRoom.Construction");
 const Menagerie = require("./Menagerie.Construction");
 const Decorations = require("./Decorations.Construction");
+const GoblinDecorations = require("./GoblinDecorations.Construction");
 const GamesRoom = require("./GamesRoom.Construction");
 const CombatRings = require("./CombatRings.Construction");
 const Tea = require("./Tea.Construction");
 const Topiary = require("./Topiary.Construction");
+const Pumpkin = require("./Pumpkin.Construction");
 const TipJar = require("./TipJar.Construction");
 const Bookcase = require("./Bookcase.Construction");
 const Scrying = require("./Scrying.Construction");
@@ -52,10 +55,7 @@ const HAMMER_ID = ItemIdentifiers.HAMMER;
 const HAMMERS = [HAMMER_ID, ItemIdentifiers.IMCANDO_HAMMER, ItemIdentifiers.IMCANDO_HAMMER_OFF_HAND_];
 const SAW_ID = ItemIdentifiers.SAW;
 const TINDERBOX_ID = ItemIdentifiers.TINDERBOX;
-// Wiki (Nails): with several kinds carried, the higher tier goes first.
-const NAIL_IDS = [ItemIdentifiers.DRAGON_NAILS, ItemIdentifiers.RUNE_NAILS, ItemIdentifiers.ADAMANTITE_NAILS,
-  ItemIdentifiers.MITHRIL_NAILS, ItemIdentifiers.BLACK_NAILS, ItemIdentifiers.STEEL_NAILS,
-  ItemIdentifiers.IRON_NAILS, ItemIdentifiers.BRONZE_NAILS];
+const NAIL_IDS = ConstructionCore.nailIds(ItemIdentifiers);
 // The workshop's tool stores, in upgrade order.
 const TOOL_STORES = ["TOOL_STORE_1", "TOOL_STORE_2", "TOOL_STORE_3", "TOOL_STORE_4", "TOOL_STORE_5"];
 const BUILD_ANIMATION = Ids.seq("human_poh_build");
@@ -74,6 +74,10 @@ const GARDEN_CENTERPIECE_HOTSPOT_ID = Ids.loc("poh_crude_garden_1"); // the gard
 const ROOM_DOOR_HOTSPOT_IDS = [...new Set([...Data.ROOM_DOOR_HOTSPOT_IDS, ...Estate.HOUSE_STYLES.flatMap(style => style.doorHotspots)])];
 const COINS_ID = ItemIdentifiers.COINS;
 const { HOUSE_ATTRIBUTE } = Data;
+// ::creativehouse (developer, kept across logins): builds in the player's house skip levels, tools,
+// materials, nails, water and room coins, and give no experience. The house's layout rules still apply.
+const CREATIVE_ATTRIBUTE = "construction:creative";
+const CREATIVE_LEVEL = 99;
 const FURNITURE_BUILD_INTERFACE = Ids.iface("poh_furniture_creation");
 const FURNITURE_BUILD_LIST_UID = (FURNITURE_BUILD_INTERFACE << 16) | 2;
 // poh_furniture_creation's scripts: one furniture entry, then the list (no gamevals for scripts).
@@ -305,6 +309,8 @@ function enterHouse(player, buildingMode, diaryEntryContext = null, via = "telep
   player.getPacketSender().sendVarbit(HOUSE_LOCKED_VARBIT, house.save.locked ? 1 : 0);
   syncHouseOptions(player);
   syncKickOption(player);
+  GoblinDecorations.onHouseEnter(player, house);
+  SuperiorGarden.onHouseEnter(player, house);
   if (via === "options") player.sendMessage(buildingMode ? "Building mode is now on." : "Building mode is now off.");
   if (canCreditDiaryTask && house.owner === player && houseFor(player) === house) {
     api.emitCustomEvent("diary:task", { player, diary: "ardougne", task: ARDOUGNE_HARD_POH_TASK });
@@ -407,8 +413,8 @@ function teleportIntoHouse(player, buildingMode, landing = null) {
   showHouseLoading(player, { sound: false, jingle: houseFor(player).save });
   loadHouse(player, { 2: () => hideHouseLoading(player) });
   // A teleport into the house is an entry too; no portal, so `location` is null (the Kebos diary's
-  // Hosidius-portal task stays the portal's).
-  api.emitCustomEvent("poh:entered", { player, location: null });
+  // Hosidius-portal task stays the portal's). `buildingMode`: entered in Build mode.
+  api.emitCustomEvent("poh:entered", { player, location: null, buildingMode: Boolean(houseFor(player)?.buildingMode) });
 }
 
 function hasFollower(player) {
@@ -747,6 +753,20 @@ function constructionLevel(player) {
   return player.getSkillManager().getCurrentLevel(Skill.CONSTRUCTION);
 }
 
+function isCreative(player) {
+  return player.getAttribute(CREATIVE_ATTRIBUTE) === true;
+}
+
+/** ::creativehouse - toggles free building (CREATIVE_ATTRIBUTE). */
+function toggleCreative({ player }) {
+  const on = !isCreative(player);
+  player.setAttribute(CREATIVE_ATTRIBUTE, on);
+  player.sendMessage(on
+    ? "Creative building is on: house builds need no levels, tools, materials or coins, and give no experience."
+    : "Creative building is off.");
+  return true;
+}
+
 /**
  * The level a piece of furniture is built at: the Construction level, plus an invisible boost
  * carried items give ("construction:level-boost" `{ player, buildable, boost }`, the crystal saw's +3)
@@ -755,7 +775,7 @@ function constructionLevel(player) {
  */
 function furnitureLevel(player, buildable) {
   const level = constructionLevel(player);
-  if (buildable?.tool === "watering-can" || (buildable && GardenPlants.isGardenPlant(buildable))) return level;
+  if (buildable && GardenPlants.needsWater(buildable)) return level;
   const request = { player, buildable, boost: 0 };
   api.emitCustomEvent("construction:level-boost", request);
   return level + Math.max(0, Number(request.boost) || 0);
@@ -823,8 +843,8 @@ function selectRoomFromInterface(event) {
   if (!room) { event.player.sendMessage("That room is not available yet."); return true; }
   const copy = pending.house.getOnlyCopy(room);
   // Too few coins is a chat line, and the room list stays open.
-  if (!copy && !pending.house.canPlaceRoom(room, pending.target, constructionLevel(event.player))
-    && event.player.getInventory().getAmount(COINS_ID) < room.cost) {
+  if (!copy && !pending.house.canPlaceRoom(room, pending.target, isCreative(event.player) ? CREATIVE_LEVEL : constructionLevel(event.player))
+    && !isCreative(event.player) && event.player.getInventory().getAmount(COINS_ID) < room.cost) {
     event.player.sendMessage(CANT_AFFORD_ROOM);
     sendRoomList(event.player);
     return true;
@@ -870,8 +890,8 @@ function roomMenu(player, house, target, room, rotation, moving = null) {
 
 /** rsprox captures (poh_add_room:list): the coins are checked when the room is picked, in the chat. */
 function roomProblem(player, house, target, room) {
-  return house.canPlaceRoom(room, target, constructionLevel(player))
-    ?? (player.getInventory().getAmount(COINS_ID) < room.cost ? CANT_AFFORD_ROOM : null);
+  return house.canPlaceRoom(room, target, isCreative(player) ? CREATIVE_LEVEL : constructionLevel(player))
+    ?? (!isCreative(player) && player.getInventory().getAmount(COINS_ID) < room.cost ? CANT_AFFORD_ROOM : null);
 }
 
 /**
@@ -947,10 +967,10 @@ function buildRoom(player, viewer, reopenViewer = true) {
   } else {
     const problem = roomProblem(player, house, target, room);
     if (problem) return Menu.refuse(player, problem);
-    player.getInventory().delete(COINS_ID, room.cost);
+    if (!isCreative(player)) player.getInventory().delete(COINS_ID, room.cost);
     house.placeRoom(target, room, rotation);
     // `construction:room-built` { player, room }: a new room paid for (a league's "Build a room"), not a move.
-    api.emitCustomEvent("construction:room-built", { player, room: room.key ?? room.name ?? null });
+    if (!isCreative(player)) api.emitCustomEvent("construction:room-built", { player, room: room.key ?? room.name ?? null });
   }
   rebuildRooms(player, house, reopenViewer ? () => openHouseViewer(player) : undefined);
 }
@@ -1087,7 +1107,11 @@ function isSeated(player) {
 function toggleBuildingMode(player, house, on) {
   if (house.buildingMode === on) return;
   closeHouseOptions(player);
-  if (isSeated(player)) { player.sendMessage("You cannot enter or leave building mode while sitting down."); return; }
+  if (isSeated(player)) {
+    player.sendMessage("You cannot enter or leave building mode while sitting down.");
+    getUpFromChair(player);
+    return;
+  }
   enterHouse(player, on, null, "options");
 }
 
@@ -1213,7 +1237,7 @@ function spiritTreeHouse(request) {
   request.built = hasSpiritTree(save);
 }
 
-/** The tile beside the house's spirit tree: east of its footprint, on its south row. */
+/** The tile beside the house's spirit tree: east of its footprint, on its south row. A spade turn does not move the footprint. */
 function spiritTreeLanding(house) {
   const entry = house.furnitureEntries().find(({ furniture, room }) => isSpiritTree(furniture) && house.furnitureObjectId(room, furniture) >= 0);
   if (!entry) return null;
@@ -1410,8 +1434,10 @@ function formatBuildable(buildable) {
  */
 function getBuildMaterials(player, house, target, buildable) {
   if (buildable.invalidLevels) return "This build has an unsupported skill requirement.";
-  if (furnitureLevel(player, buildable) < buildable.level) return `You need Construction level ${buildable.level} to build that.`;
-  for (const requirement of buildable.secondaryLevels ?? []) {
+  // Creative building covers builds on a hotspot; flatpacks (no target) still cost their materials.
+  const creative = target != null && isCreative(player);
+  if (!creative && furnitureLevel(player, buildable) < buildable.level) return `You need Construction level ${buildable.level} to build that.`;
+  for (const requirement of creative ? [] : buildable.secondaryLevels ?? []) {
     const skill = Skill.values().find(candidate => candidate.getClientId() === requirement.statId);
     if (!skill || !Number.isInteger(requirement.level) || requirement.level < 1) return "This build has an unsupported skill requirement.";
     // The cache's second skills: Farming (spirit trees), Cooking (the kitchen barrels), Smithing (the armour displays)
@@ -1421,8 +1447,8 @@ function getBuildMaterials(player, house, target, buildable) {
     if (player.getSkillManager().getCurrentLevel(skill) < requirement.level)
       return `You need ${skill === Skill.RUNECRAFTING ? "Runecraft" : skill.getName()} level ${requirement.level} to build that.`;
   }
-  // Natural teleports use a filled watering can instead (Wiki: Teleport space).
-  if (buildable.tool !== "watering-can" && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
+  // Garden plants, themes and natural teleports use a filled watering can instead (Wiki: Formal garden; Theme space; Teleport space).
+  if (!creative && !GardenPlants.needsOnlyWater(buildable) && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
   // A flatpack is made away from any hotspot: no furniture there to upgrade.
   const existing = target ? house.getFurnitureAtTarget(target)?.buildableKey : undefined;
   const previous = buildable.materials.find(material => Data.BUILDABLE_BY_KEY.has(material.source))?.source;
@@ -1434,6 +1460,13 @@ function getBuildMaterials(player, house, target, buildable) {
     return "That can only be built if the hotspot is empty.";
   }
   if (target && previous && existing !== previous) return "That can only be built by upgrading the previous piece of furniture.";
+  // Wiki (Portal nexus, Amulet space): "Only one of each amulet can be mounted." A `onePerRoom` piece already
+  // standing on another hotspot of the room shows as unavailable. Ours: the line (no recording of the refusal).
+  if (target && buildable.onePerRoom && Object.values(house.getRoom(target.position)?.furnitureByLocation ?? {})
+    .some(furniture => furniture.buildableKey === buildable.key && furniture.hotspotKey !== target.hotspotKey)) {
+    return "You can only mount one of those in this room.";
+  }
+  if (creative) return new Map();
   const plantRefusal = GardenPlants.refusal(player, buildable);
   if (plantRefusal) return plantRefusal;
   const requiredItems = new Map();
@@ -1524,7 +1557,7 @@ function buildFurniture(player, house, target, buildable) {
   const materials = getBuildMaterials(player, house, target, buildable);
   if (!(materials instanceof Map)) return Menu.refuse(player, materials);
   if (!GardenPlants.animate(player, buildable)) hammer(player, buildable.buildAnimationId, buildable.buildSound !== false);
-  if (nailsOf(buildable) === 0) return completeFurniture(player, house, target, buildable, materials);
+  if (nailsOf(buildable) === 0 || isCreative(player)) return completeFurniture(player, house, target, buildable, materials);
   hammerNails(player, buildable, {
     building: () => houseFor(player) === house && isBuildingMode(player),
     rest: (withoutNails) => getBuildMaterials(player, house, target, withoutNails),
@@ -1574,8 +1607,10 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
 }
 
 function completeFurniture(player, house, target, buildable, materials) {
-  useMaterials(player, buildable, materials);
-  player.getSkillManager().addExperiences(Skill.CONSTRUCTION, CarpenterOutfit.withBonus(player, buildable.experience));
+  if (target && isCreative(player)) return placeFurniture(player, house, target, buildable);
+  if (!buildable.keepsMaterials) useMaterials(player, buildable, materials);
+  player.getSkillManager().addExperiences(Skill.CONSTRUCTION,
+    actionExperience(api, player, "CONSTRUCTION", null, CarpenterOutfit.withBonus(player, buildable.experience)));
   // Wiki (Spirit tree (Construction), Spirit tree & fairy ring): a planted spirit tree gives Farming experience too.
   if (buildable.farmingExperience > 0) player.getSkillManager().addExperiences(Skill.FARMING, buildable.farmingExperience);
   // Wiki (Mithril armour (Construction), Rune case space): 25 experience in the piece's second skill too.
@@ -1586,9 +1621,15 @@ function completeFurniture(player, house, target, buildable, materials) {
     }
   }
   GardenPlants.complete(player, buildable);
-  house.setFurniture(target, buildable);
+  placeFurniture(player, house, target, buildable);
+}
+
+/** The piece goes in and the house redraws (what a build does once its costs are paid). */
+function placeFurniture(player, house, target, buildable) {
+  house.setFurniture(target, buildable, isCreative(player));
+  GoblinDecorations.inheritDecorations(house, buildable.savesAs ?? buildable.key);
   // `key` and `hotspot` flat, for triggers that match a field ("OAK_LARDER" on a kitchen's hotspot).
-  api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
+  if (!isCreative(player)) api.emitCustomEvent("construction:furniture-built", { player, buildable, key: buildable.key, hotspot: target.hotspotKey });
   // Keyed to the house, so a click straight after the build doesn't cancel the redraw.
   TaskManager.submit(new CountdownTask(house, 1, () => {
     if (houseFor(player) === house) rebuildHouse(player, house);
@@ -1687,6 +1728,14 @@ function tryRemoveFurniture(event) {
   return removeFurniturePrompt(player, house, event.location, event.objectId, type);
 }
 
+/** What removing a piece gives back (`returnsMaterials`): the Greenman statue (Wiki: Greenman statue (Construction)). */
+function returnedMaterials(furniture) {
+  // A piece built in creative mode cost nothing, so nothing comes back, whatever the mode is now.
+  if (furniture?.free) return [];
+  const buildable = Data.BUILDABLE_BY_KEY.get(furniture?.buildableKey);
+  return buildable?.returnsMaterials ? buildable.materials : [];
+}
+
 /** "Really remove it?" for the building-mode owner, then the piece at `location` comes out. */
 function removeFurniturePrompt(player, house, location, objectId, type) {
   const problem = house.canRemoveFurniture(location, objectId, type);
@@ -1699,8 +1748,13 @@ function removeFurniturePrompt(player, house, location, objectId, type) {
     if (houseFor(player) !== house || !isBuildingMode(player)) return;
     const currentProblem = house.canRemoveFurniture(location, objectId, type);
     if (currentProblem) return Menu.refuse(player, currentProblem);
+    const returned = returnedMaterials(house.getFurnitureAt(location, objectId, type));
+    const amount = returned.reduce((total, material) => total + material.amount, 0);
+    // Ours: no recording or Wiki line for removing one with a full inventory.
+    if (player.getInventory().getFreeSlots() < amount) return player.sendMessage("You don't have enough inventory space.");
     const furniture = house.removeFurniture(location, objectId, type);
     if (!furniture) return;
+    for (const material of returned) player.getInventory().adds(material.itemId, material.amount);
     player.performAnimation(new Animation(REMOVE_ANIMATION));
     rebuildHouse(player, house);
     api.emitCustomEvent("construction:furniture-removed", { player, house, furniture });
@@ -1757,6 +1811,7 @@ const THRONE_READY_ANIMATIONS = THRONES.map((_, index) => Ids.seq(`chair_sit_rea
 const DINING_BENCHES = ["WOODEN_BENCH", "OAK_BENCH", "CARVED_OAK_BENCH", "TEAK_BENCH", "CARVED_TEAK_BENCH", "MAHOGANY_BENCH", "GILDED_BENCH"];
 const BENCH_READY_ANIMATIONS = DINING_BENCHES.map((_, index) => Ids.seq(`chair_sit_ready_diningchairs_${index + 1}`));
 const CHAIR_SIT_ANIMATION = Ids.seq("chair_sit");
+const CHAIR_GET_UP_ANIMATION = Ids.seq("chair_get_up");
 // A half-turn takes 32 client cycles; allow two server ticks before sitting.
 const CHAIR_TURN_TICKS = 2;
 const seatedPlayers = new WeakMap();
@@ -1792,6 +1847,18 @@ function standFromChair(player) {
   }
   const animation = character.getAnimation()?.getId();
   if (animation === CHAIR_SIT_ANIMATION || animation === seat.ready) character.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+}
+
+/**
+ * rsprox_transcripts/229/00275.txt tick 11475: a refused building-mode toggle gets a seated player
+ * up in the same tick (chair_get_up, back onto the tile they sat down from).
+ */
+function getUpFromChair(player) {
+  const seat = seatedPlayers.get(player);
+  if (!seat?.sitting || player.getPrivateArea() !== seat.house || !player.getLocation().equals(seat.location)) return;
+  standFromChair(player);
+  player.moveTo(seat.front.clone());
+  player.performAnimation(new Animation(CHAIR_GET_UP_ANIMATION));
 }
 
 function sitOnChair({ player, object, objectId, location }) {
@@ -1936,7 +2003,7 @@ function loadOwnHouse(player, buildingMode, location, diaryEntryContext, walked 
   const save = houseStateFor(player);
   const enter = () => {
     enterHouse(player, buildingMode, diaryEntryContext, "portal");
-    if (houseFor(player)) api.emitCustomEvent("poh:entered", { player, location });
+    if (houseFor(player)) api.emitCustomEvent("poh:entered", { player, location, buildingMode: Boolean(houseFor(player)?.buildingMode) });
   };
   if (walked) {
     showHouseLoading(player, { jingle: save });
@@ -1985,6 +2052,8 @@ function enterBuildingHouse(event, walked = walkedToPortal(event)) {
  * Wiki, Player-owned house: deaths anywhere in an active house keep items,
  * restore stats and leave by its portal, including player kills on PvP worlds.
  * CombatRings' earlier hook retains its separate in-house defeat behavior.
+ * Every "player:died" observer still hears it, as a safe death in the house: a Hardcore group loses
+ * a life there (Wiki, Ironman Mode: a house death "is NOT SAFE for Hardcore Group Ironman").
  */
 function safeHouseDeath(event) {
   const { player } = event;
@@ -1992,6 +2061,7 @@ function safeHouseDeath(event) {
   if (event.preventDeath || !house || house.isDestroyed() || !house.getPlayers().includes(player)) return;
   event.preventDeath = true;
   const combat = player.getCombat();
+  const killer = combat.getKiller?.(true) ?? null;
   combat.reset();
   combat.setUnderAttack(null);
   combat.getHitQueue().clear();
@@ -2000,6 +2070,7 @@ function safeHouseDeath(event) {
   World.getPlayers().forEach(other => { if (other !== player) other.getCombat().removeDamager(player); });
   player.setFollowing(null);
   player.resetAttributes();
+  api.emitCustomEvent("player:died", { player, killer, itemsLost: false, area: house });
   exitHouse(player);
 }
 
@@ -2073,9 +2144,14 @@ function refuseHouseVengeance(event) {
 }
 
 const hotspotIds = [...Data.HOTSPOT_BY_OBJECT_ID.keys()].filter(id => id >= 0);
-const furnitureObjectIds = [...new Set(Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)))];
 
 function attach(api) {
+  // Read at attach, not at load: Instance.Construction requires this module, so when it is loaded first its
+  // exports are still empty while this file runs.
+  const furnitureObjectIds = [...new Set([
+    ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
+    ...Object.values(Instance.CURTAIN_WALL_DECO),
+  ])];
   EstateAgent.attachEstateAgents(api);
   Servants.attachServants(api);
   Menu.attachMenus(api);
@@ -2094,10 +2170,12 @@ function attach(api) {
   ThroneRoom.attachThroneRoom(api);
   Menagerie.attachMenagerie(api);
   Decorations.attachDecorations(api);
+  GoblinDecorations.attachGoblinDecorations(api);
   GamesRoom.attachGamesRoom(api);
   CombatRings.attachCombatRings(api);
   Tea.attachTea(api);
   Topiary.attachTopiary(api);
+  Pumpkin.attachPumpkin(api);
   TipJar.attachTipJar(api);
   Bookcase.attachBookcase(api);
   Storage.attachStorage(api);
@@ -2124,6 +2202,8 @@ function attach(api) {
   api.registerCommand("deletehouse", Commands.deleteHouse, PlayerRights.DEVELOPER, "Delete your house, so you have to buy a new one");
   api.registerCommand("maxhouse", MaxHouse.maxHouse, PlayerRights.DEVELOPER, "Replace your house with one of every room, fully furnished (::restorehouse undoes it)");
   api.registerCommand("restorehouse", MaxHouse.restoreHouse, PlayerRights.DEVELOPER, "Bring back the house ::maxhouse replaced");
+  api.registerCommand("creativehouse", toggleCreative, PlayerRights.DEVELOPER, "Toggle building in your house without levels, tools, materials or coins (no experience)");
+  api.persistAttribute(CREATIVE_ATTRIBUTE, false);
   api.onCustomEvent("construction:random-house", MaxHouse.randomHouse);
   api.persistAttribute(MaxHouse.BACKUP_ATTRIBUTE, null);
   api.onObjectFirstClick(ROOM_DOOR_HOTSPOT_IDS, openRoomDoor);
@@ -2159,4 +2239,4 @@ function attach(api) {
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });

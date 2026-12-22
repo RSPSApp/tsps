@@ -264,6 +264,88 @@ test("a port master cancels a task and its crates, and has nothing to cancel or 
   assert.deepEqual(player.inventory.map((item) => item.getId()), [common.DATA.coinBags[1]]);
 });
 
+/** Talk-to's menu choice, as NpcDialogues emits it, then each queued chain's entries run in order. */
+function talkChoose(player, npc, option) {
+  const choice = { player, npc, npcId: npc.getId(), definition: { getName: () => "Port master" }, option };
+  hooks.custom["npc-dialogue:choice"](choice);
+  return choice;
+}
+
+const ran = new WeakSet();
+function said(player) {
+  const lines = [];
+  for (let i = 0; i < player.dialogues.length; i++) {
+    for (const entry of player.dialogues[i].getDialogues().values()) {
+      if (typeof entry.getText === "function") lines.push(entry.getText());
+      else if (!ran.has(entry)) { ran.add(entry); entry.send(player); }
+    }
+  }
+  return lines;
+}
+
+test("Talk-to's claim option hands in the rewards instead of only saying so (rsprox 3467 t19-20)", () => {
+  const player = createPlayer();
+  const npc = { getId: () => 15471 };
+  const empty = talkChoose(player, npc, "I'd like to claim my port task rewards.");
+  assert.equal(empty.end, true, "the transcript's unanswered conditions don't play");
+  assert.deepEqual(said(player), ["I'd like to claim my port task rewards.",
+    "According to my records, you don't have any port task rewards to claim."]);
+
+  const paid = createPlayer();
+  paid.setAttribute(common.UNCLAIMED_ATTRIBUTE, [common.DATA.coinBags[1]]);
+  talkChoose(paid, npc, "I'd like to claim my port task rewards.");
+  assert.deepEqual(said(paid), ["I'd like to claim my port task rewards.", "Thanks, sailor. Here's your payment."]);
+  assert.deepEqual(paid.inventory.map((item) => item.getId()), [common.DATA.coinBags[1]]);
+  assert.deepEqual(paid.getAttribute(common.UNCLAIMED_ATTRIBUTE), []);
+});
+
+test("Talk-to's cancel option lists the held tasks and cancels the one picked (Wiki transcript)", () => {
+  const player = createPlayer();
+  const npc = { getId: () => 15471 };
+  talkChoose(player, npc, "I'd like to cancel a port task.");
+  assert.deepEqual(said(player), ["I'd like to cancel a port task.", "I'm afraid you don't have any assigned tasks for me to cancel."]);
+
+  const holder = createPlayer();
+  holder.setAttribute(common.SLOTS_ATTRIBUTE, [{ id: JEWELLERY_TASK, taken: 0, delivered: 0 }]);
+  hooks.prompt = undefined;
+  talkChoose(holder, npc, "I'd like to cancel a port task.");
+  assert.deepEqual(said(holder), ["I'd like to cancel a port task."]);
+  assert.equal(hooks.prompt.title, "Select a port task to cancel.");
+  assert.deepEqual(hooks.prompt.pairs.filter((entry) => typeof entry === "string"),
+    [common.taskById(JEWELLERY_TASK).name, "Never mind"]);
+  hooks.prompt.pairs[1]();
+  assert.equal(common.slots(holder)[0], null);
+  assert.ok(holder.log.some((line) => line.startsWith("message You have cancelled the ")));
+  assert.equal(said(holder).at(-1), "There you go. That's all sorted for you.");
+});
+
+test("five held tasks: the cancel picker pages with More... (a menu holds 5 options)", () => {
+  const player = createPlayer();
+  const npc = { getId: () => 15471 };
+  const ids = common.DATA.tasks.filter((task) => task.cancellable !== false).slice(0, 5).map((task) => task.id);
+  player.setAttribute(common.SLOTS_ATTRIBUTE, ids.map((id) => ({ id, taken: 0, delivered: 0 })));
+  hooks.prompt = undefined;
+  talkChoose(player, npc, "I'd like to cancel a port task.");
+  said(player);
+  const first = hooks.prompt.pairs.filter((entry) => typeof entry === "string");
+  assert.deepEqual(first, [...ids.slice(0, 4).map((id) => common.taskById(id).name), "More..."]);
+  hooks.prompt.pairs[9]();
+  assert.deepEqual(hooks.prompt.pairs.filter((entry) => typeof entry === "string"), [common.taskById(ids[4]).name, "Never mind"]);
+  hooks.prompt.pairs[1]();
+  assert.equal(common.slots(player)[4], null);
+  assert.equal(common.slots(player)[0]?.id, ids[0]);
+});
+
+test("Talk-to leaves other NPCs' options and the port master's other options to the transcript", () => {
+  const player = createPlayer();
+  const npc = { getId: () => 15471 };
+  assert.equal(talkChoose(player, npc, "I'm good, thanks.").end, undefined);
+  const other = { player, npc, definition: { getName: () => "Junior Jim" }, option: "I'd like to claim my port task rewards." };
+  hooks.custom["npc-dialogue:choice"](other);
+  assert.equal(other.end, undefined);
+  assert.equal(player.dialogues.length, 0);
+});
+
 test("crewmates carrying crates: the ledger counts theirs, says they'll help, and takes theirs first (rsprox)", () => {
   const SCIMITARS = 31; // Corsair Cove scimitar delivery: 3 crates from the Pandemonium, as recorded
   const crate = common.taskById(SCIMITARS).crate;

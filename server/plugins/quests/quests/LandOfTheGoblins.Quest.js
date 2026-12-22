@@ -56,8 +56,10 @@
  * Gaps / approximations:
  *  - The Goblin Cave map exists (the chamber around 2617,9797 and guards at 2580,9852
  *    are walkable), so the cave is entered (loc 2, mcannoncave, played by LocTeleports as
- *    captured) and walked normally. The temple staircase loc is absent from this cache (MapObjects is empty
- *    at 2581,9853), so accepting the guards moves the player inside the temple.
+ *    captured) and walked normally. The temple staircase (loc 43261 at 2581,9852) takes a goblin
+ *    the guards have named down to 3744,4305 as rsprox 1694 does: step onto 2581,9851, face the
+ *    stairs, fade, land four ticks later. The continue on the guards' "You go into temple now"
+ *    starts the same descent.
  *  - Goblin form uses the supported player appearance transform
  *    (setNpcTransformationId with the six lotg unarmoured goblins), the type varbit and
  *    transform graphic/animation. Sunlight/combat reversal and the custom name chathead
@@ -190,12 +192,11 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // NPCs (cache names in NpcIdentifiers.ts).
   const GRUBFOOT_NPC_ID = NpcIdentifiers.GRUBFOOT_8; // 11255, mine entrance / lab
   const GRUBFOOT_POST_NPC_ID = NpcIdentifiers.GRUBFOOT_9; // 11259, Goblin Village after the quest
-  const OLDAK_LAB_NPC_ID = NpcIdentifiers.OLDAK; // 11265, lab id (no spawn; ASOH spawns 11384 there)
-  const OLDAK_ALT_NPC_ID = NpcIdentifiers.OLDAK_2; // 11266, alternate lab id
-  const OLDAK_RING_NPC_ID = NpcIdentifiers.OLDAK_3; // 11384, the lab Oldak ASOH spawns, and the fungus-ring one
-  const OLDAK_YUBIUSK_NPC_ID = NpcIdentifiers.OLDAK_4; // 11385, Yu'biusk portal
-  /** Every lab Oldak id (11384 is another quest's spawn, and its own ring variant). */
-  const OLDAK_LAB_NPC_IDS = new Set([OLDAK_LAB_NPC_ID, OLDAK_ALT_NPC_ID]);
+  const OLDAK_LAB_NPC_ID = NpcIdentifiers.OLDAK_3; // 11384 dorgesh_oldak_there, the world spawn 11398's form
+  const OLDAK_CUTSCENE_NPC_ID = NpcIdentifiers.OLDAK; // 11265 lotg_oldak_cutscene (no spawn)
+  const OLDAK_RING_NPC_ID = NpcIdentifiers.OLDAK_4; // 11385 dorgesh_oldak_there_1op, without Buy-sphere
+  const OLDAK_YUBIUSK_NPC_ID = NpcIdentifiers.OLDAK_2; // 11266 lotg_oldak_yubiusk
+  const OLDAK_LAB_NPC_IDS = new Set([OLDAK_LAB_NPC_ID, OLDAK_CUTSCENE_NPC_ID]);
   const ZANIK_LAB_NPC_ID = NpcIdentifiers.ZANIK_17; // 11260
   const ZANIK_CAVE_NPC_ID = NpcIdentifiers.ZANIK_18; // 11261
   const ZANIK_PRISON_NPC_ID = NpcIdentifiers.ZANIK_21; // 11264
@@ -354,7 +355,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const BLACK_MUSHROOMS_OBJECT_ID = ObjectIdentifiers.BLACK_MUSHROOMS; // 6311, Pick (black dye)
   const STRANGE_BOX_OBJECT_ID = ObjectIdentifiers.STRANGE_BOX; // 43246, Open
   const CRYPT_GATE_OBJECT_ID = ObjectIdentifiers.GATE_231; // 43278, Open
+  /** Goblin Cave staircase down to the Temple of Tribes (rsprox 1694, revision 226, ticks 1649-1672). */
+  const TEMPLE_STAIRCASE_OBJECT_ID = ObjectIdentifiers.STAIRS_243; // 43261, Climb-down
   const QUEST_OBJECT_IDS = new Set([
+    TEMPLE_STAIRCASE_OBJECT_ID,
     SPHERE_CRATE_OBJECT_ID,
     ARMOUR_CRATE_OBJECT_ID,
     TEMPLE_DOOR_OBJECT_ID,
@@ -440,6 +444,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   /** Where Oldak's free trip lands (rsprox 1694, revision 226, tick 569). */
   const OLDAK_TRIP_TILE = { x: 2610, y: 9807 };
   const TEMPLE_INSIDE_TILE = { x: 3744, y: 4306 };
+  /** The staircase walk stops on this tile, facing the stairs to the north (rsprox 1694, ticks 985 and 1669). */
+  const TEMPLE_STAIRS_TILE = { x: 2581, y: 9851 };
+  /** Where the staircase lands in the temple (rsprox 1694, ticks 988 and 1672). */
+  const TEMPLE_ARRIVAL_TILE = { x: 3744, y: 4305 };
   const HIGH_PRIEST_TILE = { x: 3744, y: 4326 };
   const PREACHER_TILE = { x: 3748, y: 4317 };
   // Temple spawn tiles are the capture 1694 actor adds (not the Quest Helper
@@ -472,11 +480,14 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     { from: { x: 3736, y: 4312 }, to: { x: 3734, y: 4310 } }, // purple
   ];
   const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
-  const RING_OLDAK_TILE = { x: 2743, y: 5221 };
-  const RING_ZANIK_TILE = { x: 2733, y: 5222 };
-  const YUBIUSK_OLDAK_TILE = { x: 3540, y: 4384 };
+  // rsprox 1694 (revision 226): at the fungus ring Oldak faces south and Zanik east (ticks 2465 and 2467). In
+  // Yu'biusk, once the arrival is over (tick 2568), Oldak stands by the portal facing north-west (from tick 2559)
+  // and the player two tiles north of him.
+  const RING_OLDAK_TILE = { x: 2741, y: 5220 };
+  const RING_ZANIK_TILE = { x: 2737, y: 5220 };
+  const YUBIUSK_OLDAK_TILE = { x: 3572, y: 4371 };
   const YUBIUSK_ZANIK_TILE = { x: 3538, y: 4380 };
-  const YUBIUSK_TELEPORT_TILE = { x: 3540, y: 4386 };
+  const YUBIUSK_TELEPORT_TILE = { x: 3572, y: 4373 };
   const LAB_RETURN_TILE = { x: 2703, y: 5367 };
 
   const BLACK_MUSHROOM_ZONE = { minX: 2560, maxX: 2630, minY: 9780, maxY: 9870, levels: [0] };
@@ -806,6 +817,80 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     pollGuardPass(player, token, 4);
   }
 
+  /**
+   * rsprox 1694: the player steps onto the staircase tile (2581,9851), faces the stairs (north,
+   * angle 1024), the screen fades (clientscript 948), they land at 3744,4305 four ticks after
+   * reaching the tile and the fade-in follows a tick later (ticks 1668 -> 1672 -> 1673; after
+   * the guards' chat 983 -> 988 -> 989; 1702 ticks 4536 and 4733 the same). An object handler
+   * already runs a tick after the last step, so a player standing on the tile lands three ticks
+   * later. The player is held from the tile to the landing; one who is not on the tile by then
+   * (walked off, teleported) is not moved.
+   */
+  function descendToTemple(player) {
+    const onStairs = () => {
+      const here = player.getLocation();
+      return here.getX() === TEMPLE_STAIRS_TILE.x && here.getY() === TEMPLE_STAIRS_TILE.y;
+    };
+    // `faceAt`/`fadeAt` are ticks after the hold starts: on the stairs 0/0 (1669/1670 from the
+    // handler at 1669), after the guards' continue 1/2 (the step at 983, face 985, fade 986).
+    const hold = (land, faceAt = 0, fadeAt = 0) => {
+      Scenes.controls(player, true);
+      const face = () => player.setPositionToFace?.(new Location(TEMPLE_STAIRS_TILE.x, TEMPLE_STAIRS_TILE.y + 1, 0));
+      if (faceAt) Scenes.later(player, faceAt, face);
+      else face();
+      if (fadeAt) Scenes.later(player, fadeAt, () => Scenes.fade(player, true));
+      else Scenes.fade(player, true);
+      Scenes.later(player, land - 1, () => {
+        Scenes.controls(player, false);
+        if (!onStairs()) {
+          Scenes.closeFade(player);
+          return;
+        }
+        teleport(player, TEMPLE_ARRIVAL_TILE);
+        Scenes.later(player, 1, () => Scenes.fade(player, false));
+      });
+    };
+    if (onStairs()) {
+      Scenes.later(player, 1, () => (onStairs() ? hold(3) : undefined));
+      return;
+    }
+    // From a guard's side the walk is one step: hold on arrival, give up if they went elsewhere.
+    walkGuardPass(player, TEMPLE_STAIRS_TILE);
+    Scenes.later(player, 1, () => {
+      finishGuardPass(player);
+      if (onStairs()) hold(5, 1, 2);
+    });
+  }
+
+  /** The guards' route only descends from beside the stairs (the guards stand at 2580/2582,9852). */
+  function besideTempleStairs(player) {
+    const here = player.getLocation();
+    return here.getZ() === 0
+      && Math.max(Math.abs(here.getX() - TEMPLE_STAIRS_TILE.x), Math.abs(here.getY() - TEMPLE_STAIRS_TILE.y)) <= 1;
+  }
+
+  /** Climb-down on loc 43261: goblins the guards have let in go down; anyone else is stopped. */
+  function climbTempleStairs(player) {
+    const stage = quest.getStage(player);
+    const complete = quest.isComplete(player);
+    const goblin = hasBit(player, BIT_GOBLIN_FORM);
+    if (goblin && (complete || stage >= STAGE_TEMPLE)) {
+      descendToTemple(player);
+      return;
+    }
+    const guardId = NpcIdentifiers.GOBLIN_GUARD_2;
+    if (goblin && questActive(player) && stage >= STAGE_MAGE) {
+      // Not named yet: the guards' "What you want?" chat, as talking to them.
+      startTranscript(api, player, guardId, PAGE, "the-temple-of-tribes-talking-to-goblin-guards");
+      return;
+    }
+    // rsprox 1694 tick 1654, a human at stage 34: chathead 11314, animation 614.
+    const refused = complete || stage >= STAGE_REFUSED || hasBit(player, BIT_GUARDS_REFUSED);
+    oldakChat(player, guardId, [["npc", refused
+      ? "Go away, human! We already tell you not to come in!"
+      : "Humans not allowed! Only goblins allowed!", CHATANGRY1]]);
+  }
+
   /** Any ordinary walk request cancels the scoped pass movement. */
   function cancelGuardPass(event) {
     finishGuardPass(event.player);
@@ -813,7 +898,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   /** Spawns exactly the NPCs the player's current stage/state calls for. */
   function syncQuestNpcs(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     const complete = quest.isComplete(player);
 
@@ -869,15 +954,15 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     }
 
     if (questActive(player) && stage === STAGE_MACHINE) {
-      moveTracked(player, "oldak-ring", OLDAK_RING_NPC_ID, RING_OLDAK_TILE);
-      moveTracked(player, "zanik-ring", ZANIK_RING_NPC_ID, RING_ZANIK_TILE);
+      moveTracked(player, "oldak-ring", OLDAK_RING_NPC_ID, RING_OLDAK_TILE, 0, api.core.Direction.SOUTH.getId());
+      moveTracked(player, "zanik-ring", ZANIK_RING_NPC_ID, RING_ZANIK_TILE, 0, api.core.Direction.EAST.getId());
     } else {
       removeTracked(player, "oldak-ring");
       removeTracked(player, "zanik-ring");
     }
 
     if (questActive(player) && stage >= STAGE_YUBIUSK && stage < STAGE_BOX) {
-      moveTracked(player, "oldak-yubiusk", OLDAK_YUBIUSK_NPC_ID, YUBIUSK_OLDAK_TILE);
+      moveTracked(player, "oldak-yubiusk", OLDAK_YUBIUSK_NPC_ID, YUBIUSK_OLDAK_TILE, 0, api.core.Direction.NORTH_WEST.getId());
       moveTracked(player, "zanik-yubiusk", ZANIK_YUBIUSK_NPC_ID, YUBIUSK_ZANIK_TILE);
     } else {
       removeTracked(player, "oldak-yubiusk");
@@ -988,11 +1073,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return "the-temple-of-tribes-talking-to-zanik-again";
     }
     if (npcId === OLDAK_RING_NPC_ID) {
-      // 11384 is both the ring Oldak and the lab one Another Slice of H.A.M.
-      // spawns; only the machine stage wants the ring conversation.
-      return stage === STAGE_MACHINE
-        ? "path-to-yu-biusk-talking-to-oldak"
-        : selectOldakLabVariant(player, stage);
+      return stage === STAGE_MACHINE ? "path-to-yu-biusk-talking-to-oldak" : null;
     }
     if (npcId === ZANIK_RING_NPC_ID) {
       return stage === STAGE_MACHINE ? "path-to-yu-biusk-talking-to-zanik" : null;
@@ -1178,6 +1259,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   // Oldak's spheres: Buy-sphere and Talk-to's "Can I buy a teleport sphere please?" lead to one
   // menu (Transcript:Oldak; rsprox 3191 for the lines the Wiki lacks, the chathead animations and
   // the item box).
+  const CHATANGRY1 = 614;
   const CHATQUIZ1 = 554;
   const CHATHAP1 = 567;
   const CHATHAP2 = 568;
@@ -1337,10 +1419,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && /^Yes, me/.test(text)) {
       setBit(player, BIT_GOBLIN_NAME);
       setStage(player, STAGE_TEMPLE);
-      teleport(player, TEMPLE_INSIDE_TILE);
+      // "You go into temple now, <name>." follows; its continue starts the descent (handleDialogueLine).
       return;
     }
-    if (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID) {
+    if (OLDAK_LAB_NPC_IDS.has(npcId)) {
       if (text === "Can I buy a teleport sphere please?") {
         event.end = true;
         offerSpheres(player, npcId, true);
@@ -1381,13 +1463,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     Scenes.controls(player, true, true);
     Scenes.fade(player, true);
     Scenes.camera(player, [3568, 4366, 450], [3576, 4374, 250], { rate: 232, rate2: 232 });
-    Scenes.later(player, 3, () => {
-      Scenes.fade(player, false);
-      Scenes.camera(player, [3546, 4389, 580], [3537, 4389, 380], { rate: 232, rate2: 232 });
-    });
-    Scenes.later(player, 8, () => {
-      Scenes.camera(player, [3534, 4396, 650], [3537, 4390, 350]);
-    });
+    Scenes.later(player, 3, () => Scenes.fade(player, false));
     Scenes.later(player, 10, () => {
       setFairyRingAnimating(player, 0);
       finishCutscene(player);
@@ -1521,7 +1597,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (
-      (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID) &&
+      npcId === OLDAK_RING_NPC_ID &&
       quest.getStage(player) === STAGE_MACHINE &&
       value.includes("The inner circle has a radius of one zurg")
     ) {
@@ -1536,6 +1612,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         return;
       }
       if (quest.getStage(player) === STAGE_REFUSED) setStage(player, STAGE_MAGE);
+      return;
+    }
+    if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && value.startsWith("You go into temple now")) {
+      // rsprox 1694 tick 983: the descent follows the continue on this line.
+      event.after = () => {
+        if (quest.getStage(player) >= STAGE_TEMPLE && besideTempleStairs(player)) descendToTemple(player);
+      };
       return;
     }
     if (ENTRANCE_GUARD_NPC_IDS.has(npcId) && value.includes("Only goblins allowed")) {
@@ -1561,7 +1644,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (
-      (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === OLDAK_RING_NPC_ID || npcId === ZANIK_LAB_NPC_ID) &&
+      (OLDAK_LAB_NPC_IDS.has(npcId) || npcId === ZANIK_LAB_NPC_ID) &&
       value.includes("meet us by the fungus ring") &&
       quest.getStage(player) === STAGE_YUBIUSK_KNOWN
     ) {
@@ -1665,7 +1748,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       startTranscript(api, player, npcId, PAGE, variant, withoutWikiMarkers);
       return;
     }
-    if (option === "Buy-sphere" && npcId === OLDAK_RING_NPC_ID) {
+    if (option === "Buy-sphere" && npcId === OLDAK_LAB_NPC_ID) {
       event.handled = true;
       offerSpheres(player, npcId, false);
       return;
@@ -1902,6 +1985,10 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       searchArmourCrate(player);
       return;
     }
+    if (objectId === TEMPLE_STAIRCASE_OBJECT_ID) {
+      climbTempleStairs(player);
+      return;
+    }
     if (objectId === TEMPLE_DOOR_OBJECT_ID) {
       const y = player.getLocation().getY();
       teleport(player, y >= 4305 ? CAVE_TELEPORT_TILE : TEMPLE_INSIDE_TILE);
@@ -2121,7 +2208,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
 
   function handleQuestZoneEnter(event) {
     const { player } = event;
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     if (quest.getStage(player) === STAGE_TEMPLE && inZone(player, TEMPLE_ZONE)) {
       setStage(player, STAGE_SPHERE);
     }
@@ -2221,7 +2308,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
         "<str>The machine worked and opened a portal to Yu'biusk.</str>",
         "",
         "We arrived in <col=800000>Yu'biusk</col>. I should look around",
-        "and find the <col=800000>strange box</col> to the north.",
+        "and find the <col=800000>strange box</col> to the north-west.",
       ];
     }
     if (stage >= STAGE_MACHINE) {

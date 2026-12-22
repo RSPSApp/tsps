@@ -308,6 +308,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   let quest;
   const spawnedByPlayer = new Map();
   const fightByPlayer = new Map();
+  const RANIS_FIGHT_RADIUS = 16; // ours
   const warningPending = new WeakSet();
   const flailPurchasePending = new WeakSet();
   const lastImmuneMessage = new WeakMap();
@@ -458,7 +459,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
   // ---------------------------------------------------------------------------
 
   function spawnKey(player, key, npcId, tile) {
-    if (!player || player.isPlayerBot?.() === true) return null;
+    if (!player) return null;
     let map = spawnedByPlayer.get(player);
     if (!map) {
       map = new Map();
@@ -518,7 +519,7 @@ module.exports = function registerTasteOfHopeQuest(api) {
 
   /** Keeps exactly the quest NPCs the current stage needs present. */
   function applyStageSpawns(player) {
-    if (!player || player.isPlayerBot?.() === true) return;
+    if (!player) return;
     const stage = quest.getStage(player);
     // The old base under Old Man Ral: Safalaan for the epilogue, and Vertida for
     // the pre- and post-quest flail reclaim (her page outlives completion).
@@ -1367,6 +1368,13 @@ module.exports = function registerTasteOfHopeQuest(api) {
     }
   }
 
+  /** Whether a death now is one to Ranis: his fight is in the open courtyard. */
+  function fightingRanis(player) {
+    const ranis = fightByPlayer.get(player)?.ranis;
+    return quest.getStage(player) === STAGE_FIGHT && ranis?.isRegistered?.() === true
+      && player.getLocation().isWithinDistance(ranis.getLocation(), RANIS_FIGHT_RADIUS);
+  }
+
   function handleRanisDeath(player, npc) {
     const state = fightByPlayer.get(player);
     if (state?.ranis !== npc) return;
@@ -1872,7 +1880,6 @@ module.exports = function registerTasteOfHopeQuest(api) {
     postEnter(character) {
       if (!character?.isPlayer?.()) return;
       const player = character.getAsPlayer();
-      if (player.isPlayerBot?.() === true) return;
       const stage = quest.getStage(player);
       if (stage < STAGE_NOTES_DELIVERED || stage >= STAGE_ABOMINATION) return;
       warningPending.add(player);
@@ -1978,5 +1985,6 @@ module.exports = function registerTasteOfHopeQuest(api) {
   api.onItemAction("Tome of Experience", { Read: readTome });
   api.registerArea(new HideoutWarningArea([HIDEOUT_BOUNDS]));
   api.onPlayerLogin(handleLogin);
+  require("./Retrieval.TasteOfHope")(api, { fighting: fightingRanis });
   api.onPlayerLogout(handleLogout);
 };

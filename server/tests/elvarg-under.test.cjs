@@ -2,8 +2,10 @@
 //
 // #2386. Standing under Elvarg: she has to move before she can hit again (Wiki: Dragon Slayer I,
 // "You may consider standing under Elvarg while eating, as it takes her a moment to move and hit you again").
-// It's the combat core's rule for every large NPC now (Wiki, Aggressiveness: "The tile underneath the NPC
+// It's the combat core's rule for every NPC now (Wiki, Aggressiveness: "The tile underneath the NPC
 // itself is not part of the attack range"): boxed in, she waits rather than fighting on from under the player.
+// Each tick she picks a cardinal direction at random and steps it if she can (large-npc-under-target.test.cjs);
+// here her pick is held east, open in her lair, so the ticks to clear are known.
 //
 // Native fixture: the real plugins, Combat and movement, the real elvarg:enter and lair area, and a real move
 // packet. Ticks are driven by hand, and the quest stage is set directly. No client ran. The tick figures follow from her size
@@ -19,6 +21,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { Combat } = require("../dist/game/content/combat/Combat");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const WALL = [2847, 9636];
@@ -43,6 +46,7 @@ after(() => PM.emitServerShutdown({}));
 
 function fixture(t, [x, y]) {
   let cycle = 1000;
+  t.mock.method(Combat, "pickStepOffDirection", () => [1, 0]);
   t.mock.method(core.World, "getProcessCycle", () => cycle);
   const channel = {
     kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
@@ -135,7 +139,7 @@ test("Elvarg: under her she stops attacking and moves, then attacks again once c
   assert.equal(hitWhileUnder, 0, "no attack while the player is under her");
   assert.notDeepEqual(at(f.npc), start, "she moved");
   assert.ok(clearedAfter > 0, "she came clear of the player");
-  assert.ok(clearedAfter <= 4, `promptly, by the shortest way, as a random walk needn't: ${clearedAfter}`);
+  assert.equal(clearedAfter, 2, `a tile a tick east, two to clear the player: ${clearedAfter}`);
   assert.ok(attacks(f.seen) > 0, "and attacks again");
 });
 
@@ -224,4 +228,73 @@ test("Elvarg: a player walking under her: she moves off and attacks once they st
   assert.equal(hitWhileUnder, 0, "no attack while they're under her");
   assert.equal(overlapped(f), false, "she came clear once they stopped");
   assert.ok(attacks(f.seen) > 0, "and attacks");
+});
+
+// RSProx ad3d17b3bc2a41959eb0c3ca0f646ab4, t20291/20295/20299/20303.
+test("Elvarg's shield line is filterable once per breath in the quest lair", t => {
+  const { encodeChatMessage } = require("../dist/net/protocol/ClientProtocol");
+  const f = fixture(t, [2847, 9635]);
+  f.p.getEquipment().set(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.ANTI_DRAGON_SHIELD));
+  const wire = t.mock.method(f.p.getSession(), "sendClientPacket");
+  for (let i = 0; i < 8 && !attacks(f.seen); i++) f.tick();
+  assert.deepEqual(f.seen.filter(id => id === BREATH || id === MELEE), [BREATH]);
+  const line = "Your shield absorbs most of the dragon fire.";
+  const count = packet => wire.mock.calls.filter(call => packet.equals(call.arguments[0])).length;
+  assert.deepEqual({
+    spam: count(encodeChatMessage("game", line, "", "", -1, 105)),
+    ordinary: count(encodeChatMessage("game", line)),
+  }, { spam: 1, ordinary: 0 });
+});
+
+// Live 900232 t3489–3600, 923265 t5538–5626, 923385 t764–843 (quest lair, anti-dragon shield worn).
+async function protectedBreath(t, { superAntifire = false, prayer = false }) {
+  const { encodeChatMessage } = require("../dist/net/protocol/ClientProtocol");
+  const { ItemActionPacketListener } = require("../dist/net/packet/impl/ItemActionPacketListener");
+  const f = fixture(t, [2847, 9635]);
+  f.p.getEquipment().set(core.Equipment.SHIELD_SLOT, new core.Item(core.ItemIdentifiers.ANTI_DRAGON_SHIELD));
+  const native = async (packet) => { await f.c.dispatch([packet]); f.c.processTurnPackets(); };
+  if (superAntifire) {
+    const itemId = core.ItemIdentifiers.EXTENDED_SUPER_ANTIFIRE_4_;
+    f.p.getInventory().set(0, new core.Item(itemId));
+    const op = [2, 3, 4, 5, 6, 7].find((n) => ItemActionPacketListener.resolveInventoryWidgetAction(itemId, n)?.option === "Drink");
+    await native({ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0, buttonNum: op, slot: 0, itemId });
+  }
+  if (prayer) {
+    f.p.getSkillManager().setMaxLevels(core.Skill.PRAYER, 70, false);
+    const childId = core.PrayerHandler.childForPrayer(core.PrayerHandler.PROTECT_FROM_MAGIC, f.p);
+    await native({ type: "widget_action", widgetId: (541 << 16) | childId, groupId: 541, childId, buttonNum: 1 });
+    assert.equal(core.PrayerHandler.isActivated(f.p, core.PrayerHandler.PROTECT_FROM_MAGIC), true, "Protect from Magic is on");
+  }
+  const wire = t.mock.method(f.p.getSession(), "sendClientPacket");
+  for (let i = 0; i < 8 && !attacks(f.seen); i++) f.tick();
+  assert.deepEqual(f.seen.filter((id) => id === BREATH || id === MELEE), [BREATH]);
+  const lines = [
+    "Your shield absorbs most of the dragon fire.",
+    "Your prayers resist some of the dragon fire!",
+    "Your super antifire potion protects you from the dragon fire!",
+    "You are completely protected from the dragon fire.",
+  ];
+  const sent = [];
+  for (const call of wire.mock.calls) {
+    for (const line of lines) {
+      if (encodeChatMessage("game", line, "", "", -1, 105).equals(call.arguments[0])) sent.push(`spam: ${line}`);
+      if (encodeChatMessage("game", line).equals(call.arguments[0])) sent.push(`game: ${line}`);
+    }
+  }
+  return sent;
+}
+
+test("Elvarg: with the shield and a super antifire, only the potion's line, filterable", async (t) => {
+  assert.deepEqual(await protectedBreath(t, { superAntifire: true }),
+    ["spam: Your super antifire potion protects you from the dragon fire!"]);
+});
+
+test("Elvarg: with the shield, a super antifire and Protect from Magic, still only the potion's line", async (t) => {
+  assert.deepEqual(await protectedBreath(t, { superAntifire: true, prayer: true }),
+    ["spam: Your super antifire potion protects you from the dragon fire!"]);
+});
+
+test("Elvarg: with the shield and Protect from Magic, the shield's line then the prayer's, both filterable", async (t) => {
+  assert.deepEqual(await protectedBreath(t, { prayer: true }),
+    ["spam: Your shield absorbs most of the dragon fire.", "spam: Your prayers resist some of the dragon fire!"]);
 });

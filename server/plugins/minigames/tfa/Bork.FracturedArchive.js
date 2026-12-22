@@ -11,8 +11,7 @@
  *   - Bork (16640, 4x4) at 4194,5603 and the Smorks' tower (16641, 3x3) at 4190,5598, both facing
  *     the entrance; nine projectile-blocking locs on the tower's tiles.
  *   - The bar is npc 16642 (bork_smork_hp_ui_handler) with Bork's hitpoints, and the second bar
- *     shows the Smorks' (colours 9312/22784/31104). Hitpoints by party size: Bork 1,500/2,180/2,810,
- *     the Smorks about 40% of that.
+ *     shows the Smorks' (colours 9312/22784/31104).
  *   - Bork's flat armour is 10 (0 while dazed; 2 against magic), the Smorks' 2 (Wiki).
  * - The start: sound 12769. Bork goes for the first player in (Wiki), facing and following them.
  * - Bork's gong (gong_melee01, synth 10051), eight ticks in and then every 7, 6, 5 or 4 ticks as
@@ -64,9 +63,12 @@ const LAYOUT = {
   smork: { x: 4190, y: 5598, z: 0 },
   arena: { minX: 4184, maxX: 4198, minY: 5591, maxY: 5607, z: 0 },
 };
-/** Wiki (Strategies), after the duo buff: Bork 1,820 / 2,180 / 2,810 ..., the Smorks to 2,130 for eight. */
-const BORK_HP = { 2: 1820, 3: 2180, 4: 2810 };
-const SMORK_HP = { 2: 720, 3: 870, 4: 1120, 5: 1370, 6: 1630 };
+/**
+ * By party size (Wiki, Bork 15419408). For two its table still has 1,500 and 600, from before the 11 November 2026
+ * update; its infoboxes and the cache have 1,650 and 650, from which the larger parties' figures follow.
+ */
+const BORK_HP = { 2: 1650, 3: 2390, 4: 3090, 5: 3780, 6: 4470, 7: 5160, 8: 5850 };
+const SMORK_HP = { 2: 650, 3: 940, 4: 1220, 5: 1490, 6: 1760, 7: 2030, 8: 2300 };
 /** Bork remembers his last four targets and switches to someone else (Wiki). */
 const TARGET_MEMORY = 4;
 const EXTRA_COLOURS = [9312, 22784, 31104];
@@ -108,6 +110,12 @@ const FLIGHT = [150, 120, 90, 90];
  */
 const ARMOUR = { BORK: 8, BORK_STEP: 2, BORK_MAX: 14, BORK_MAGIC: 2, SMORK: 2 };
 
+/**
+ * Wiki (The Fractured Archive/Strategies, 15430133): the ranged volley, "If unblocked", can "inflict bleed starting at 2
+ * damage" (the shared bleed, #8060); the potion volley does not. The recordings are a spectator's and show no bleed;
+ * that every ranged hit that deals damage bleeds is ours.
+ */
+const VOLLEY_BLEED = 2;
 const DAMAGE = { GONG: 30, VOLLEY: 25, NAPALM: 35, NAPALM_ON_BORK: [25, 30], OIL: [6, 7], BURN: 2, BOMB: 40, SHOCKWAVE: 35 };
 
 const LINES = {
@@ -293,7 +301,13 @@ class BorkRoom extends Raid.Room {
     this.smork.setPositionToFace(Shared.randomOf(targets).getLocation());
     for (const player of targets) {
       const ticks = Shared.projectile(this.area, this.smork, player, projectile, { delay: 0, end: flight, startHeight: 270, endHeight: 100, angle: 20, progress: 100 });
-      this.strike(this.smork, player, magic ? "magic" : "ranged", DAMAGE.VOLLEY, ticks, { prayerMultiplier: 0 });
+      const hit = this.strike(this.smork, player, magic ? "magic" : "ranged", DAMAGE.VOLLEY, ticks, { prayerMultiplier: 0 });
+      if (magic) continue;
+      for (const part of hit.getHits()) {
+        part.onApplied((taken) => {
+          if (taken > 0) Shared.api().emitCustomEvent("combat:bleed", { target: player, damage: VOLLEY_BLEED });
+        });
+      }
     }
   }
 
@@ -709,4 +723,4 @@ module.exports = function registerBork(api) {
   api.onCombatHitDamage(hitDamage);
 };
 
-Object.assign(module.exports, { BorkRoom, LAYOUT, BORK_HP, SMORK_HP, TIME, DAMAGE, splash, inArena });
+Object.assign(module.exports, { BorkRoom, LAYOUT, BORK_HP, SMORK_HP, TIME, DAMAGE, VOLLEY_BLEED, splash, inArena });

@@ -24,7 +24,7 @@ const Shrine = require('../plugins/bosses/zulrah/Shrine.Zulrah');
 const Access = require('../plugins/bosses/zulrah/Access.Zulrah');
 const NpcDrops = require('../plugins/npcs/NpcDrops.plugin');
 
-const hooks = { objects: {}, npcs: {}, prompts: [], custom: {}, attack: [], drops: [], death: [], npcDeath: [], emitted: [], questStages: new Map() };
+const hooks = { objects: {}, npcs: {}, prompts: [], custom: {}, attack: [], npcDeath: [], emitted: [], questStages: new Map() };
 let nextIndex = 1;
 
 function fakeNpc(id, x, y) {
@@ -84,8 +84,8 @@ function fakeApi() {
     onNpcDialogueCondition: (fn) => { hooks.condition = fn; },
     onNpcHitModify() {},
     onCanAttack: (handler) => hooks.attack.push(handler),
-    onPlayerDeathItemDrop: (handler) => hooks.drops.push(handler),
-    onPlayerDeath: (handler) => hooks.death.push(handler),
+    onPlayerDeathDrops() {},
+    onInterfaceActionButton() {},
     registerCommand() {},
     sendMultiChatboxPrompt: (player, title, ...args) => hooks.prompts.push({ player, title, args }),
     spawnNpc: ({ id, x, y }) => fakeNpc(id, x, y),
@@ -116,8 +116,10 @@ function fakePlayer() {
   const attributes = new Map();
   const varbits = new Map();
   const inventory = fakeInventory();
+  const sounds = [];
+  const areaSounds = [];
   const p = {
-    location: new Location(2213, 3056, 0), area: null, messages: [], statements: [], damage: [], target: null,
+    location: new Location(2213, 3056, 0), area: null, messages: [], statements: [], damage: [], sounds, areaSounds, target: null,
     dialogueActive: true, hp: 99, inventory,
     isPlayer: () => true,
     isNpc: () => false,
@@ -125,6 +127,7 @@ function fakePlayer() {
     getAsPlayer: () => p,
     isRegistered: () => true,
     getLocation: () => p.location,
+    getSize: () => 1,
     moveTo(location) { p.location = location; },
     getArea: () => p.area,
     setArea(area) { p.area = area; },
@@ -146,6 +149,8 @@ function fakePlayer() {
         getVarbit: (id) => varbits.get(id) ?? 0,
         getVarp: () => 0,
         sendSubInterface: () => sender,
+        sendSound: (id, volume, delay) => { sounds.push({ id, volume, delay }); return sender; },
+        sendAreaSound: (id, x, y, z, loops, delay, radius) => { areaSounds.push({ id, x, y, z, loops, delay, radius }); return sender; },
       };
       return sender;
     },
@@ -530,6 +535,77 @@ test('leaving the shrine ends the fight and takes everything with it', () => {
   assert.equal(fight.hazards.clouds.length, 0);
 });
 
+test('a hurt Zulrah regains 1 hitpoint every 5 ticks, in every form, paused while it dives (Wiki, User:Orion/Regen: Zulrah 5/5)', (t) => {
+  const core = PluginManager.getCoreApi();
+  const { player, fight } = startedFight();
+  t.after(() => fight.end());
+  let zulrah = null;
+  fight.spawnNpc = (id, tile) => {
+    zulrah = core.NPC.create(id, new Location(tile.x, tile.y, 0));
+    zulrah.isRegistered = () => true;
+    zulrah.setNeedsPlacement(false);
+    return zulrah;
+  };
+  player.dialogueActive = false;
+  ticks(1);
+  assert.equal(fight.zulrah, zulrah, 'the real NPC rose');
+  zulrah.setMobileInteraction(null);
+  zulrah.setHitpoints(400);
+  for (let turn = 0; turn < 4; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 400, 'not before the 5th tick');
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 401);
+  // Its form changes on the same NPC (resurface): the rate stays.
+  zulrah.setNpcTransformationId(Shared.NPC.BLUE);
+  for (let turn = 0; turn < 5; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'the blue form keeps the 5-tick rate');
+  // Wiki (User:Orion/Regen): its regen pauses during a phase change and does not start over.
+  for (let turn = 0; turn < 3; turn++) zulrah.process();
+  fight.dive();
+  for (let turn = 0; turn < 12; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'nothing while it is under the swamp');
+  fight.resurface({ at: 'east', form: 'red' });
+  zulrah.setMobileInteraction(null);
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 402, 'the clock goes on from 3, so not on the first tick back up');
+  zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 403, 'but on the 5th tick counting the 3 before the dive');
+  for (let turn = 0; turn < 5; turn++) zulrah.process();
+  assert.equal(zulrah.getHitpoints(), 404, 'and every 5 ticks after');
+});
+
+test('a stat drained before a dive regains nothing for the dive itself (Wiki, User:Orion/Regen)', (t) => {
+  const core = PluginManager.getCoreApi();
+  const { Skill } = core;
+  let cycle = 1000;
+  t.mock.method(core.World, 'getProcessCycle', () => cycle);
+  const { player, fight } = startedFight();
+  t.after(() => fight.end());
+  let zulrah = null;
+  fight.spawnNpc = (id, tile) => {
+    zulrah = core.NPC.create(id, new Location(tile.x, tile.y, 0));
+    zulrah.isRegistered = () => true;
+    zulrah.setNeedsPlacement(false);
+    return zulrah;
+  };
+  player.dialogueActive = false;
+  ticks(1);
+  const base = zulrah.getMaxLevel(Skill.DEFENCE);
+  zulrah.setCurrentLevels(Skill.DEFENCE, base - 20);
+  cycle += 3;
+  fight.dive();
+  assert.equal(zulrah.isRegenerationPaused(), true);
+  cycle += 30;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 20, 'nothing comes back under the swamp');
+  fight.resurface({ at: 'east', form: 'red' });
+  assert.equal(zulrah.isRegenerationPaused(), false);
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 20, 'nor for the dive once it is back up');
+  cycle += 2;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 19, 'the 5th tick counts the 3 before the dive');
+  cycle += 5;
+  assert.equal(zulrah.getCurrentLevel(Skill.DEFENCE), base - 18);
+});
+
 // ------------------------------------------------------------------ hazards
 
 test('a cloud hurts 1-4 on its 3x3 tiles for 30 ticks', () => {
@@ -603,93 +679,14 @@ test('a kill counts, times the fight, drops the loot under the player and leaves
   fight.end();
 });
 
-test('Zul-Gwenwynig holds what a shrine death would drop, and the boat waits until it is collected', () => {
-  const { Item } = PluginManager.getCoreApi();
-  const { player, fight } = startedFight();
-  player.location = new Location(2268, 3070, 0);
-  const drop = (item, eligible = true) => {
-    const event = { player, item, dropEligible: eligible, shouldDropItems: true, handled: false };
-    hooks.drops.forEach((handler) => handler(event));
-    return event.handled;
-  };
-  assert.equal(drop(new Item(4151, 1)), true);
-  assert.equal(drop(new Item(560, 250)), true);
-  assert.equal(drop(new Item(1, 1), false), false, 'what is lost anyway stays lost');
-  hooks.death.forEach((handler) => handler({ player }));
-  assert.match(player.messages.at(-1), /Priestess Zul-Gwenwynig has retrieved some of your items/);
-  fight.end();
-  player.location = new Location(2213, 3056, 0);
-  hooks.prompts.length = 0;
-  Shrine.quickBoard({ player });
-  assert.equal(Fight.fightOf(player), null, 'the boat refuses');
-  Shrine.collect({ player });
-  assert.equal(player.inventory.getAmount(4151), 1);
-  assert.equal(player.inventory.getAmount(560), 250);
-  assert.equal(player.getAttribute(Shared.ATTR.RETRIEVAL), null);
-});
-
-test('after 50 kills reclaiming costs 100,000 coins; dying elsewhere first loses the items', () => {
-  const { Item } = PluginManager.getCoreApi();
+// Her service itself is in hydra-guardians-retrieval.test.cjs and retrieval-service-gaps.test.cjs, with the real engine.
+test('the boat waits while Zul-Gwenwynig holds items', () => {
   const player = fakePlayer();
-  player.setAttribute(Shared.ATTR.KILLS, 50);
+  player.setAttribute('zulrah:access', 3);
   player.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[4151, 1]], paid: false });
-  Shrine.collect({ player });
-  assert.equal(player.inventory.getAmount(4151), 0, 'no coins, no items');
-  player.inventory.add(new Item(995, 150000));
-  Shrine.collect({ player });
-  assert.equal(player.inventory.getAmount(4151), 1);
-  assert.equal(player.inventory.getAmount(995), 50000);
-  player.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[4151, 1]], paid: false });
-  hooks.drops.forEach((handler) => handler({ player, item: new Item(995, 1), dropEligible: true, shouldDropItems: true, handled: false }));
-  assert.equal(player.getAttribute(Shared.ATTR.RETRIEVAL), null, 'an unsafe death elsewhere loses them');
-});
-
-test('a second shrine death before collecting loses the first death items (Wiki: permanently lost); one death items gather', () => {
-  const { Item } = PluginManager.getCoreApi();
-  const { player, fight } = startedFight();
-  player.location = new Location(2268, 3070, 0);
-  player.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[11802, 1]], paid: false }); // from an earlier death
-  for (const item of [new Item(4151, 1), new Item(560, 250)]) {
-    hooks.drops.forEach((handler) => handler({ player, item, dropEligible: true, shouldDropItems: true, handled: false }));
-  }
-  assert.deepEqual(player.getAttribute(Shared.ATTR.RETRIEVAL).items, [[4151, 1], [560, 250]], 'only this death items');
-  fight.end();
-});
-
-// Wiki (Zulrah): held items are "permanently lost if the player dies an unsafe death before reclaiming them". A death
-// with nothing to drop never reaches the item-drop hook, so the hold from an earlier death survived it.
-test('an unsafe death with nothing to drop still loses what she held; a safe one keeps it', () => {
-  const died = (player, itemsLost) => {
-    hooks.death.forEach((handler) => handler({ player, itemsLost, handled: false }));
-    (hooks.custom['player:died'] ?? []).forEach((handler) => handler({ player, itemsLost }));
-  };
-  const { player, fight } = startedFight();
-  player.location = new Location(2268, 3070, 0);
-  player.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[11802, 1]], paid: false }); // from an earlier death
-  const before = player.messages.length;
-  died(player, true); // at the shrine, empty-handed
-  assert.equal(player.getAttribute(Shared.ATTR.RETRIEVAL), null, 'lost at the shrine');
-  assert.equal(player.messages.slice(before).some((m) => /has retrieved some of your items/.test(m)), false, 'nothing new announced');
-  fight.end();
-
-  const elsewhere = fakePlayer();
-  elsewhere.setAttribute(Shared.ATTR.RETRIEVAL, { items: [[4151, 1]], paid: false });
-  died(elsewhere, false); // a safe death (a minigame)
-  assert.deepEqual(elsewhere.getAttribute(Shared.ATTR.RETRIEVAL).items, [[4151, 1]], 'a safe death keeps them');
-  died(elsewhere, true); // an unsafe one elsewhere, empty-handed
-  assert.equal(elsewhere.getAttribute(Shared.ATTR.RETRIEVAL), null, 'lost elsewhere');
-});
-
-test("a shrine death's own items stay held through the death that took them", () => {
-  const { Item } = PluginManager.getCoreApi();
-  const { player, fight } = startedFight();
-  player.location = new Location(2268, 3070, 0);
-  hooks.drops.forEach((handler) => handler({ player, item: new Item(4151, 1), dropEligible: true, shouldDropItems: true, handled: false }));
-  hooks.death.forEach((handler) => handler({ player, itemsLost: true, handled: false }));
-  (hooks.custom['player:died'] ?? []).forEach((handler) => handler({ player, itemsLost: true }));
-  assert.deepEqual(player.getAttribute(Shared.ATTR.RETRIEVAL).items, [[4151, 1]]);
-  assert.match(player.messages.at(-1), /Priestess Zul-Gwenwynig has retrieved some of your items/);
-  fight.end();
+  Shrine.quickBoard({ player });
+  ticks(3);
+  assert.equal(Fight.fightOf(player) ?? null, null, 'the boat refuses');
 });
 
 test('the boat asks first; Quick-Board goes straight to the shrine', () => {
@@ -749,6 +746,11 @@ test('Zul-Gwenwynig hands held items back on Talk-to; otherwise her transcript p
 // ------------------------------------------------------------------ drops
 
 test('Zulrah rolls its table twice a kill, and its scales always', () => {
+  // A roll can reach the location talisman, which the plugin names through its registered API.
+  NpcDrops.register({
+    core: PluginManager.getCoreApi(), getItemOnGroundManager() {}, onNpcDeath() {}, registerCommand() {}, log() {},
+    getPluginConfig: (_name, fallback) => fallback, onCustomEvent() {}, emitCustomEvent() {},
+  });
   NpcDrops.__internals.loadDrops();
   const table = NpcDrops.__internals.tablesByNpc.get(Shared.NPC.GREEN)[0];
   assert.equal(table.rolls, 2);
@@ -818,15 +820,12 @@ test('the Port Tyras gate is checked too: before Regicide stage 10 the boat is r
   fight.end();
 });
 
-test('the real Regicide quest allows boarding at the Port Tyras milestone (stage 10), not only on completion', () => {
-  const { ObjectIdentifiers } = PluginManager.getCoreApi();
+test('the real Regicide quest allows boarding from the Port Tyras milestone (stage 10), not only on completion', () => {
   const events = new Map();
-  let interact = null;
   const base = {
     core: PluginManager.getCoreApi(),
     onCustomEvent: (name, handler) => (events.get(name) ?? events.set(name, []).get(name)).push(handler),
     emitCustomEvent: (name, payload) => { for (const handler of events.get(name) ?? []) handler(payload); },
-    onObjectInteraction: (handler) => { interact = handler; },
     persistAttribute() {},
   };
   const api = new Proxy(base, { get: (target, key) => (key in target ? target[key] : () => {}) });
@@ -847,10 +846,8 @@ test('the real Regicide quest allows boarding at the Port Tyras milestone (stage
     sendMessage() {},
   };
 
-  // Reach the camp the way Regicide does: stage 9, then the dense forest crossing sets stage 10.
-  regicide.setStage(player, 9);
-  interact({ player, objectId: ObjectIdentifiers.DENSE_FOREST_4, location: { x: 2303, y: 3214, z: 0 }, handled: false });
-  assert.equal(regicide.getStage(player), 10, 'the crossing is the Port Tyras milestone');
+  // The forest crossing into Tyras Camp (3999) sets stage 10: tests/regicide-obstacles.test.cjs plays it.
+  regicide.setStage(player, 10);
   assert.equal(regicide.isComplete(player), false, 'Regicide is still unfinished');
 
   const previous = Shared.api();
@@ -950,4 +947,239 @@ test('past the High Priestess: held retrieval items or a login on the shrine; wi
   const visited = fakePlayer();
   visited.setAttribute('zulrah:access', 3);
   assert.equal(Access.chooseVariant({ player: visited, definition: named('Priestess Zul-Gwenwynig') }), Access.VARIANT.priestess.after);
+});
+
+// ------------------------------------------------------------------ normal-world rev 241 parity (rsprox 241/911521)
+
+test('Zulrah and snakeling attacks, hazards, resurface and tail emit live rev 241 area/synth sounds without bogus cloud-expiry or magic-impact sounds', (t) => {
+  const core = PluginManager.getCoreApi();
+  t.mock.method(core.CombatFactory, 'duringHitRoll', () => {});
+  t.mock.method(core.CombatFactory, 'applyStyleDamage', () => {});
+  t.mock.method(core.CombatFactory, 'addPendingHit', () => {});
+  t.mock.method(core.Projectile.prototype, 'sendProjectile', () => {});
+
+  const { player, fight } = startedFight({ rotation: 0 });
+  t.after(() => fight.end());
+  player.dialogueActive = false;
+  ticks(1);
+  player.location = new Location(2272, 3078, 0);
+
+  // Ranged attack: area 213 range 4 at Zulrah centre + synth 214 delay 90 (never 224).
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.attack('ranged');
+  assert.deepEqual(player.areaSounds, [{ id: 213, x: 2268, y: 3075, z: 0, loops: 1, delay: 0, radius: 4 }]);
+  assert.deepEqual(player.sounds, [{ id: 214, volume: 1, delay: 90 }]);
+
+  // Magic attack: area 162 range 4 at Zulrah centre + synth 163 delay 90.
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.attack('magic');
+  assert.deepEqual(player.areaSounds, [{ id: 162, x: 2268, y: 3075, z: 0, loops: 1, delay: 0, radius: 4 }]);
+  assert.deepEqual(player.sounds, [{ id: 163, volume: 1, delay: 90 }]);
+
+  // Cloud spit (area 790 range 7), cloud land (area 1930 range 4 at cloud centre), and NO sound on 30-tick expiry.
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.spitClouds([2269, 3069, 2272, 3069]);
+  assert.deepEqual(player.areaSounds, [{ id: 790, x: 2268, y: 3075, z: 0, loops: 1, delay: 0, radius: 7 }]);
+  assert.deepEqual(player.sounds, []);
+
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.hazards.addCloud({ x: 2269, y: 3069 });
+  assert.deepEqual(player.areaSounds, [{ id: 1930, x: 2269, y: 3069, z: 0, loops: 1, delay: 0, radius: 4 }]);
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  for (let i = 0; i <= Hazards.CLOUD.ticks; i++) fight.hazards.tickClouds(player);
+  assert.equal(fight.hazards.clouds.length, 0);
+  assert.deepEqual(player.sounds, [], 'no 795/796 sound on natural cloud expiry');
+  assert.deepEqual(player.areaSounds, []);
+
+  // Snakeling spit (area 788 range 7), spawn (area 797 range 3 at spawn tile), melee (synth 794), magic (area 224 range 3, NO delayed 794).
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.spitSnakeling([2263, 3076]);
+  assert.deepEqual(player.areaSounds, [{ id: 788, x: 2268, y: 3075, z: 0, loops: 1, delay: 0, radius: 7 }]);
+
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.random = () => 0.9;
+  const melee = fight.hazards.addSnakeling({ x: 2263, y: 3073 });
+  assert.deepEqual(player.areaSounds, [{ id: 797, x: 2263, y: 3073, z: 0, loops: 1, delay: 0, radius: 3 }]);
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  new (Hazards.MeleeSnakeling())().start(melee, player);
+  assert.deepEqual(player.sounds, [{ id: 794, volume: 1, delay: 0 }]);
+  assert.deepEqual(player.areaSounds, []);
+
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.random = () => 0.1;
+  const magic = fight.hazards.addSnakeling({ x: 2263, y: 3076 });
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  new (Hazards.MagicSnakeling())().start(magic, player);
+  assert.deepEqual(player.areaSounds, [{ id: 224, x: 2263, y: 3076, z: 0, loops: 1, delay: 0, radius: 3 }]);
+  assert.deepEqual(player.sounds, [], 'magic snakeling emits no delayed 794 impact sound');
+
+  // Resurface emits area 2496 range 9 at Zulrah's pre-telejump SW tile.
+  player.sounds.length = 0;
+  player.areaSounds.length = 0;
+  fight.resurface({ at: 'west', form: 'blue' });
+  assert.deepEqual(player.areaSounds, [{ id: 2496, x: 2266, y: 3073, z: 0, loops: 1, delay: 0, radius: 9 }]);
+
+  // Tail strike emits area 2720 range 2 beside Zulrah, not by design on the aimed tile (rsprox 241/911521,
+  // 237/1161, 234/3276 (the 5807 north-west corner row is 234/3276 t8689, its only sample): aimed tile at the swing, swing anim -> sound tile; Zulrah's centre is 2268, 3075).
+  const recorded = [
+    [[2272, 3078], 5807, [2272, 3077]], [[2274, 3077], 5807, [2273, 3074]], [[2274, 3077], 5806, [2273, 3076]],
+    [[2264, 3072], 5806, [2263, 3074]], [[2264, 3072], 5807, [2263, 3076]], [[2262, 3076], 5806, [2263, 3074]],
+    [[2262, 3076], 5807, [2263, 3076]], [[2264, 3078], 5806, [2264, 3077]], [[2264, 3078], 5807, [2264, 3078]],
+    [[2272, 3072], 5806, [2273, 3076]], [[2272, 3077], 5807, [2272, 3077]],
+  ];
+  fight.zulrah.moveTo(new Location(2266, 3073, 0));
+  for (const [[ax, ay], anim, [sx, sy]] of recorded) {
+    player.sounds.length = 0;
+    player.areaSounds.length = 0;
+    player.location = new Location(2213, 3056, 0);
+    fight.tailTarget = new Location(ax, ay, 0);
+    fight.tailAnim = anim;
+    fight.strikeTail(false);
+    assert.deepEqual(player.areaSounds, [{ id: 2720, x: sx, y: sy, z: 0, loops: 1, delay: 0, radius: 2 }], `aimed ${ax},${ay} anim ${anim}`);
+  }
+});
+
+test('tail strike timing follows swing animation: 5806 strikes at +6 (+8 next aim, +9 dive) and 5807 at +5 (+7 next aim, +8 dive)', (t) => {
+  const runTail = (tiles) => {
+    const { player, fight } = startedFight({ rotation: 0 });
+    t.after(() => fight.end());
+    player.dialogueActive = false;
+    ticks(1);
+    const events = [];
+    let swingIndex = 0;
+    const origAim = fight.aimTail.bind(fight);
+    fight.aimTail = () => {
+      const [x, y] = tiles[Math.min(swingIndex++, tiles.length - 1)];
+      player.location = new Location(x, y, 0);
+      origAim();
+      events.push([fight.ticks, 'aim', fight.tailAnim]);
+    };
+    fight.strikeTail = (first) => events.push([fight.ticks, first ? 'strike1' : 'strike2', fight.tailAnim]);
+    fight.dive = () => {
+      events.push([fight.ticks, 'dive']);
+      fight.stage = 'won';
+      return 3;
+    };
+    fight.beginPhase({ at: 'middle', form: 'red', steps: [['melee']] }, false);
+    fight.nextAt = fight.ticks + 1;
+    ticks(25);
+    const start = events[0][0];
+    return events.slice(0, 5).map(([tick, kind, anim]) => (anim ? [tick - start, kind, anim] : [tick - start, kind]));
+  };
+
+  // Both swings anim 5807 (west north tip): +5, +7, +12, +15.
+  assert.deepEqual(runTail([[2264, 3076], [2264, 3076]]), [
+    [0, 'aim', Fight.ANIM.TAIL_RIGHT],
+    [5, 'strike1', Fight.ANIM.TAIL_RIGHT],
+    [7, 'aim', Fight.ANIM.TAIL_RIGHT],
+    [12, 'strike2', Fight.ANIM.TAIL_RIGHT],
+    [15, 'dive'],
+  ]);
+
+  // Mixed 5806 then 5807 (east north tip then west north tip): +6, +8, +13, +16.
+  assert.deepEqual(runTail([[2272, 3076], [2264, 3076]]), [
+    [0, 'aim', Fight.ANIM.TAIL_LEFT],
+    [6, 'strike1', Fight.ANIM.TAIL_LEFT],
+    [8, 'aim', Fight.ANIM.TAIL_RIGHT],
+    [13, 'strike2', Fight.ANIM.TAIL_RIGHT],
+    [16, 'dive'],
+  ]);
+
+  // Both swings anim 5806 (east north tip): +6, +8, +14, +17.
+  assert.deepEqual(runTail([[2272, 3076], [2272, 3076]]), [
+    [0, 'aim', Fight.ANIM.TAIL_LEFT],
+    [6, 'strike1', Fight.ANIM.TAIL_LEFT],
+    [8, 'aim', Fight.ANIM.TAIL_LEFT],
+    [14, 'strike2', Fight.ANIM.TAIL_LEFT],
+    [17, 'dive'],
+  ]);
+});
+
+test('rotation 1 phase 7 and rotation 3 phases 3, 7, 9 and 11 match live rev 241 cloud/orb tiles, order and WAIT transitions', () => {
+  // Rotation 1 phase 7 (south green, index 5 in ROTATIONS[0]): WAIT between clouds and orbs, orbs (2272,3069) and (2273,3078).
+  const rot1P7 = Rotations.ROTATIONS[0][5];
+  assert.deepEqual(rot1P7.steps, [
+    ['clouds', [2269, 3069, 2272, 3069]],
+    ['clouds', [2263, 3070, 2266, 3069]],
+    ['clouds', [2263, 3073, 2263, 3076]],
+    ['wait', 1],
+    ['snakeling', [2272, 3069]],
+    ['snakeling', [2273, 3075]],
+    ['snakeling', [2273, 3078]],
+    ['snakeling', [2273, 3072]],
+  ]);
+
+  // Rotation 3 phase 3 (middle red, index 1 in ROTATIONS[2]): cloud (2272,3069) and pair order (2263,3073; 2263,3070).
+  const rot3P3 = Rotations.ROTATIONS[2][1];
+  assert.deepEqual(rot3P3.steps, [
+    ['clouds', [2273, 3078, 2273, 3075]],
+    ['snakeling', [2273, 3072]],
+    ['clouds', [2272, 3069, 2269, 3069]],
+    ['snakeling', [2266, 3069]],
+    ['clouds', [2263, 3073, 2263, 3070]],
+    ['snakeling', [2263, 3076]],
+    ['melee'],
+  ]);
+
+  // Rotation 3 phase 7 (middle green, index 5 in ROTATIONS[2]): WAIT between clouds and orbs + live cloud pair order.
+  const rot3P7 = Rotations.ROTATIONS[2][5];
+  assert.deepEqual(rot3P7.steps, [
+    ['clouds', [2273, 3075, 2273, 3078]],
+    ['clouds', [2272, 3069, 2273, 3072]],
+    ['clouds', [2269, 3069, 2266, 3069]],
+    ['wait', 1],
+    ['snakeling', [2263, 3070]],
+    ['snakeling', [2263, 3076]],
+    ['snakeling', [2263, 3073]],
+  ]);
+
+  // Rotation 3 phase 9 (middle blue, index 7 in ROTATIONS[2]): live cloud pair order, no WAIT before orbs.
+  const rot3P9 = Rotations.ROTATIONS[2][7];
+  assert.deepEqual(rot3P9.steps, [
+    ['magic', 5],
+    ['clouds', [2263, 3073, 2263, 3076]],
+    ['clouds', [2266, 3069, 2263, 3070]],
+    ['snakeling', [2269, 3069]],
+    ['snakeling', [2272, 3069]],
+    ['snakeling', [2273, 3072]],
+  ]);
+
+  // Rotation 3 phase 11 (middle blue, index 9 in ROTATIONS[2]): third orb is east shore (2273,3072), not west (2263,3072).
+  const rot3P11 = Rotations.ROTATIONS[2][9];
+  assert.deepEqual(rot3P11.steps, [
+    ['snakeling', [2263, 3076]],
+    ['snakeling', [2263, 3070]],
+    ['snakeling', [2273, 3072]],
+    ['snakeling', [2273, 3078]],
+  ]);
+
+  // Verify runtime WAIT scheduling (+4 ticks from last cloud to first orb, +4 to dive) on both newly-WAITed phases.
+  const runPhase = (phase) => {
+    const { player, fight } = startedFight({ rotation: 0 });
+    player.dialogueActive = false;
+    ticks(1);
+    const log = [];
+    fight.spitClouds = () => { log.push([fight.ticks, 'C']); return 3; };
+    fight.spitSnakeling = () => { log.push([fight.ticks, 'S']); return 3; };
+    fight.dive = () => { log.push([fight.ticks, 'dive']); fight.stage = 'won'; return 3; };
+    fight.beginPhase(phase, false);
+    const start = fight.ticks;
+    fight.nextAt = start + 3;
+    ticks(35);
+    fight.end();
+    return log.map(([tick, kind]) => [tick - start, kind]);
+  };
+
+  assert.deepEqual(runPhase(rot1P7), [[3, 'C'], [6, 'C'], [9, 'C'], [13, 'S'], [16, 'S'], [19, 'S'], [22, 'S'], [26, 'dive']]);
+  assert.deepEqual(runPhase(rot3P7), [[3, 'C'], [6, 'C'], [9, 'C'], [13, 'S'], [16, 'S'], [19, 'S'], [23, 'dive']]);
 });

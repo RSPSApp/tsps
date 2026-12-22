@@ -4,14 +4,12 @@ const { test } = require("node:test");
 
 const Common = require("../plugins/bosses/yama/Common.Yama");
 
-const VALUES = { 4151: 1_500_000, 11832: 15_000_000, 385: 200, 6585: 300_000 };
 const hooks = { variants: [], custom: {}, npc: {}, login: [], item: {} };
-let ironmanMode = "none";
 let aKingdomDividedComplete = false;
 
 const fakeApi = {
   core: {
-    ItemDefinition: { forId: (id) => ({ getGrandExchangeValue: () => VALUES[id] ?? 0, isStackable: () => id === 995 }) },
+    ItemDefinition: { forId: (id) => ({ isStackable: () => id === 995 }) },
     Item: class { constructor(id, amount, meta) { this.id = id; this.amount = amount; this.meta = meta; } },
     ItemIdentifiers: { FORGOTTEN_LOCKBOX: 30763 },
     DialogueChainBuilder: class { constructor() { this.dialogues = []; } add(...d) { this.dialogues.push(...d); return this; } },
@@ -25,14 +23,12 @@ const fakeApi = {
     (hooks.custom[name] ??= []).push(handler);
   },
   emitCustomEvent(name, payload) {
-    if (name === "ironman:mode") payload.mode = ironmanMode;
     if (name === "quest:is-complete" && payload.key === "a_kingdom_divided") payload.complete = aKingdomDividedComplete;
     for (const handler of hooks.custom[name] ?? []) handler(payload);
   },
   onNpcInteraction(name, actions) { hooks.npc[name] = actions; },
   onItemAction(name, actions) { hooks.item[name] = actions; },
   onObjectInteraction() {},
-  onPlayerDeathItemDrop(handler) { hooks.drop = handler; },
   onPlayerDeath() {},
   onPlayerBeforeDeath() {},
   onNpcDeath() {},
@@ -89,19 +85,6 @@ test("Yama's domain requires A Kingdom Divided", () => {
   aKingdomDividedComplete = false;
 });
 
-test("the Voice holds a death's items for the gravestone's fee, discounted for Yama's first 10 kills", () => {
-  ironmanMode = "none";
-  const fresh = fakePlayer();
-  // 10,000 for the 1.5m item, 100,000 for the 15m one, 1,000 for the 300k one, nothing for food; 75% off.
-  assert.equal(Voice.retrievalFee(fresh, [[4151, 1], [11832, 1], [6585, 1], [385, 20]]), Math.floor((10_000 + 100_000 + 1_000) * 0.25));
-  const veteran = fakePlayer({ [Common.SUCCESS_COUNT_ATTRIBUTE]: 10 });
-  assert.equal(Voice.retrievalFee(veteran, [[4151, 1]]), 10_000);
-  assert.equal(Voice.retrievalFee(veteran, [[11832, 6]]), 500_000, "capped");
-  ironmanMode = "hardcore";
-  assert.equal(Voice.retrievalFee(veteran, [[4151, 1]]), 5_000, "half for an Ironman");
-  ironmanMode = "none";
-});
-
 test("Yama greets by the contract and the last fight, once", () => {
   const Domain = require("../plugins/bosses/yama/Domain.Yama");
   const player = fakePlayer();
@@ -136,131 +119,7 @@ test("fight lengths print as m:ss", () => {
   assert.equal(Fight.formatTicks(175), "1:45");
 });
 
-test("a death in the domain leaves the items with the Voice, who hands them back for the fee", () => {
-  const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const inventory = new Map([[995, 5_000]]);
-  const player = fakePlayer();
-  player.messages = [];
-  player.sendMessage = (text) => player.messages.push(text);
-  player.getInventory = () => ({
-    getAmount: (id) => inventory.get(id) ?? 0,
-    delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-    contains: (id) => inventory.has(id),
-    getFreeSlots: () => 20,
-    getAddableAmount: (item) => Math.min(item.amount, 2147483647 - (inventory.get(item.id) ?? 0)),
-    add: (item) => inventory.set(item.id, (inventory.get(item.id) ?? 0) + item.amount),
-    refreshItems() {},
-  });
-  const original = Domain.sessionOf;
-  Domain.sessionOf = () => ({});
-  try {
-    const drop = { player, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, shouldDropItems: true, handled: false };
-    hooks.drop(drop);
-    assert.equal(drop.handled, true, "nothing drops in the domain");
-  } finally {
-    Domain.sessionOf = original;
-  }
-  assert.deepEqual(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE).items, [[4151, 1, null]]);
-  // 10,000 for the 1.5m item, 75% off: 2,500 of the 5,000 coins.
-  assert.equal(hooks.npc["Voice of Yama"]["Talk-to"]({ player }), true);
-  assert.equal(inventory.get(995), 2_500);
-  assert.equal(inventory.get(4151), 1);
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE), null);
-});
-
-// The grave by the Voice fixes Yama's discount at the death (graveByVoice); the items the Voice holds do too, so a kill
-// before reclaiming doesn't change the fee for the same death. A merge keeps the greater multiplier, as a grave's does.
-test("the Voice's fee keeps the discount of the death, not the kill count at reclaim", () => {
-  const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const inventory = new Map([[995, 50_000]]);
-  const player = fakePlayer();
-  player.messages = [];
-  player.sendMessage = (text) => player.messages.push(text);
-  player.getInventory = () => ({
-    getAmount: (id) => inventory.get(id) ?? 0,
-    delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-    contains: (id) => inventory.has(id),
-    getFreeSlots: () => 20,
-    getAddableAmount: (item) => Math.min(item.amount, 2147483647 - (inventory.get(item.id) ?? 0)),
-    add: (item) => inventory.set(item.id, (inventory.get(item.id) ?? 0) + item.amount),
-    refreshItems() {},
-  });
-  const die = () => hooks.drop({ player, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, shouldDropItems: true, handled: false });
-  const original = Domain.sessionOf;
-  Domain.sessionOf = () => ({});
-  try {
-    die(); // 0 kills: discounted
-    player.setAttribute(Common.SUCCESS_COUNT_ATTRIBUTE, 10); // a 10th kill before reclaiming
-    hooks.npc["Voice of Yama"]["Talk-to"]({ player });
-    assert.equal(inventory.get(995), 47_500, "the death's 75% off still applies: 2,500");
-
-    die(); // 10 kills: full fee
-    player.setAttribute(Common.SUCCESS_COUNT_ATTRIBUTE, 0);
-    die(); // a discounted death merged into it keeps the full fee
-    hooks.npc["Voice of Yama"]["Talk-to"]({ player });
-    assert.equal(inventory.get(995), 27_500, "20,000 for both whips, no discount picked up by the merge");
-  } finally {
-    Domain.sessionOf = original;
-  }
-});
-
-test("a death while the Voice still holds a paid-for remainder is charged again, as a gravestone's merge is", () => {
-  const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const inventory = new Map([[995, 20_000]]);
-  const player = fakePlayer({ [Common.HELD_ITEMS_ATTRIBUTE]: { items: [[385, 5]], paid: true } });
-  player.messages = [];
-  player.sendMessage = (text) => player.messages.push(text);
-  player.getInventory = () => ({
-    getAmount: (id) => inventory.get(id) ?? 0,
-    delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-    contains: (id) => inventory.has(id),
-    getFreeSlots: () => 20,
-    getAddableAmount: (item) => Math.min(item.amount, 2147483647 - (inventory.get(item.id) ?? 0)),
-    add: (item) => inventory.set(item.id, (inventory.get(item.id) ?? 0) + item.amount),
-    refreshItems() {},
-  });
-  const original = Domain.sessionOf;
-  Domain.sessionOf = () => ({});
-  try {
-    hooks.drop({ player, item: { getId: () => 4151, getAmount: () => 1 }, dropEligible: true, shouldDropItems: true, handled: false });
-  } finally {
-    Domain.sessionOf = original;
-  }
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE).paid, false, "the new death's items are not already paid for");
-  hooks.npc["Voice of Yama"]["Talk-to"]({ player });
-  assert.equal(inventory.get(4151), 1);
-  assert.ok(inventory.get(995) < 20_000, "the fee is taken for the merged lot");
-});
-
-test("the Voice hands an item back with its meta (charges), as it was when the player died", () => {
-  const Domain = require("../plugins/bosses/yama/Domain.Yama");
-  const inventory = new Map([[995, 20_000]]);
-  const added = [];
-  const player = fakePlayer();
-  player.sendMessage = () => {};
-  player.getInventory = () => ({
-    getAmount: (id) => inventory.get(id) ?? 0,
-    delete: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) - amount),
-    contains: (id) => inventory.has(id),
-    getFreeSlots: () => 20,
-    getAddableAmount: (item) => item.amount,
-    add: (item) => added.push(item),
-    refreshItems() {},
-  });
-  const original = Domain.sessionOf;
-  Domain.sessionOf = () => ({});
-  try {
-    hooks.drop({ player, item: { getId: () => 6585, getAmount: () => 1, getMeta: () => ({ charges: 30000 }) }, dropEligible: true, shouldDropItems: true, handled: false });
-  } finally {
-    Domain.sessionOf = original;
-  }
-  hooks.npc["Voice of Yama"]["Talk-to"]({ player });
-  assert.equal(added.length, 1);
-  assert.equal(added[0].id, 6585);
-  assert.deepEqual(added[0].meta, { charges: 30000 });
-});
-
-test("a domain death's grave (for what the Voice doesn't hold) is by the Voice, with Yama's discount", () => {
+test("a domain death's grave is by the Voice, with Yama's discount", () => {
   const Domain = require("../plugins/bosses/yama/Domain.Yama");
   const player = fakePlayer();
   const original = Domain.sessionOf;
@@ -273,17 +132,10 @@ test("a domain death's grave (for what the Voice doesn't hold) is by the Voice, 
   }
   const [x, y, z = 0] = Common.data.voice.respawn;
   assert.deepEqual(request.tile, { x, y, z });
-  assert.equal(request.feeMultiplier, Common.data.retrieval.discountFactor);
+  assert.equal(request.feeMultiplier, Common.data.graveFee.discountFactor);
   const outside = { player, location: null, tile: null, feeMultiplier: 1 };
   fakeApi.emitCustomEvent("gravestones:grave-location", outside);
   assert.equal(outside.tile, null, "a death elsewhere is left alone");
-});
-
-test("an unsafe death elsewhere loses what the Voice holds", () => {
-  const player = fakePlayer({ [Common.HELD_ITEMS_ATTRIBUTE]: { items: [[4151, 1]], paid: false } });
-  player.sendMessage = () => {};
-  hooks.drop({ player, item: { getId: () => 1, getAmount: () => 1 }, dropEligible: true, shouldDropItems: true });
-  assert.equal(player.getAttribute(Common.HELD_ITEMS_ATTRIBUTE), null);
 });
 
 const Hazards = require("../plugins/bosses/yama/Hazards.Yama");
@@ -302,6 +154,24 @@ test("a cardinal Shadow Crash's shadows cover the captured bowtie", () => {
   assert.ok(!cells.some(({ dx, dy }) => dx === 1 && dy === 0));
 });
 
+// Live (940002:790 rocks at (1502, 10086), (1500, 10088) and (1504, 10084); 793 its 38 shadows, as x,y,delay).
+test("a diagonal Shadow Crash's shadows fill the rock line's two quadrants out to 5 steps, 6 cycles a step", () => {
+  const live = [
+    "1497,10086,0", "1498,10086,6", "1498,10087,0", "1499,10086,12", "1499,10087,6", "1499,10088,0", "1500,10086,18",
+    "1500,10087,12", "1500,10088,6", "1501,10086,24", "1501,10087,18", "1501,10088,12", "1501,10090,0", "1502,10081,0",
+    "1502,10082,6", "1502,10083,12", "1502,10084,18", "1502,10085,24", "1502,10086,30", "1502,10087,24", "1502,10088,18",
+    "1502,10090,6", "1502,10091,0", "1503,10082,0", "1503,10083,6", "1503,10084,12", "1503,10085,18", "1503,10086,24",
+    "1504,10083,0", "1504,10084,6", "1504,10085,12", "1504,10086,18", "1505,10084,0", "1505,10085,6", "1505,10086,12",
+    "1506,10085,0", "1506,10086,6", "1507,10086,0",
+  ];
+  const [cx, cy] = [1502, 10086];
+  const cells = Hazards.bowtie([1, -1], 2).filter(({ dx, dy }) => Hazards.onFloor(cx + dx, cy + dy));
+  assert.deepEqual(cells.map(({ dx, dy, delay }) => `${cx + dx},${cy + dy},${delay}`).sort(), [...live].sort());
+  // The mirror diagonal covers the other pair of quadrants.
+  const mirror = new Set(Hazards.bowtie([1, 1], 2).map(({ dx, dy }) => `${dx},${dy}`));
+  assert.ok(mirror.has("4,1") && mirror.has("-1,-4") && !mirror.has("1,-1"));
+});
+
 test("a shadow wave reaches each tile at its captured step", () => {
   // The south-east wave as captured: the east edge first, the north-west corner last.
   assert.equal(Hazards.waveStep("southEast", 1516, 10074), 10);
@@ -309,23 +179,27 @@ test("a shadow wave reaches each tile at its captured step", () => {
   assert.equal(Hazards.waveStep("southEast", 1499, 10093), 46);
   // The south-west one, as captured: a step behind the mirror of it.
   assert.equal(Hazards.waveStep("southWest", 1489, 10074), 11);
-  // A pair shifted a column east crosses a column further east.
-  const crossing = (shift) => {
+  // A pair crosses at the same column every time.
+  const crossing = () => {
     for (let x = 1480; x < 1530; x++) {
-      if (Hazards.waveStep("southEast", x, 10080, shift) === Hazards.waveStep("southWest", x, 10080, shift)) return x;
+      if (Hazards.waveStep("southEast", x, 10080) === Hazards.waveStep("southWest", x, 10080)) return x;
     }
     return null;
   };
-  assert.equal(crossing(1), crossing(0) + 1);
+  assert.equal(crossing(), 1502);
 });
 
-test("void flares stand in for one shadow special a phase, where the Wiki says", () => {
+test("void flares come before the 2nd or 3rd shadow special (1st or 2nd after fire), one roll a fight, and again every third shadow turn", () => {
   for (let i = 0; i < 50; i++) {
     const fight = {};
     const firstSpecial = Attacks.startRotation(fight);
-    const allowed = firstSpecial === "shadow" ? [3, 5] : [2, 4];
-    assert.ok(allowed.includes(fight.rotation.flareSlot), `${firstSpecial} first: slot ${fight.rotation.flareSlot}`);
+    const { flareShadow } = fight.rotation;
+    assert.ok((firstSpecial === "shadow" ? [2, 3] : [1, 2]).includes(flareShadow), `${firstSpecial} first: ${flareShadow}`);
     assert.equal(firstSpecial, Attacks.OTHER[fight.rotation.opening]);
+    // The next phase's rotation keeps the fight's roll.
+    const choice = fight.flareChoice;
+    Attacks.startRotation(fight);
+    assert.equal(fight.flareChoice, choice);
   }
 });
 
@@ -368,9 +242,11 @@ test("opening a Forgotten lockbox consumes it and gives its reward", () => {
 });
 
 test("Yama's specials use the Wiki's damage numbers", () => {
-  const { specials, flares, judge } = Common.data;
-  assert.equal(specials.rockfall.maxHit, 46);
-  assert.equal(specials.spike.maxHit, 46);
+  const { specials, judge } = Common.data;
+  const flares = { damage: Common.rules(null).flares.fullDamage };
+  // The phase 1 specials are not in the Wiki: the rock 35-53 and the spike 33-50 fit 24 unprotected hits; the standard attacks' 46 is the Wiki's.
+  assert.deepEqual([specials.rockfall.minHit, specials.rockfall.maxHit], [35, 53]);
+  assert.deepEqual([specials.spike.minHit, specials.spike.maxHit], [33, 50]);
   assert.deepEqual(specials.meteor.byDistance, [[1, "kill"], [2, 80], [3, 40]]);
   assert.equal(specials.stomp.maxHit, 80);
   assert.deepEqual(flares.damage["1"], [42, 45]);

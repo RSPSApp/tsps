@@ -1,6 +1,6 @@
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
-const { inDemonicPacts, inGridMaster } = require("./EchoItems");
+const { inDemonicPacts, inGridMaster, inRagingEchoes } = require("./EchoItems");
 
 const STAFF_GROUPS = [
   [[ItemIdentifiers.STAFF_OF_AIR, ItemIdentifiers.AIR_BATTLESTAFF, ItemIdentifiers.MYSTIC_AIR_STAFF], [ItemIdentifiers.AIR_RUNE]],
@@ -20,7 +20,7 @@ const STAFF_GROUPS = [
 ];
 
 /**
- * Shield-slot items that supply runes the same way, for a Demonic Pacts character (EchoItems.js).
+ * Shield-slot items that supply runes the same way, for a Demonic Pacts, Raging Echoes or Grid Master character (EchoItems.js).
  * Wiki (Devil's element): unlimited air, water, earth and fire runes.
  */
 const OFFHAND_GROUPS = [
@@ -33,12 +33,15 @@ function wornId(player, slot) {
   return player?.getEquipment?.()?.get?.(slot)?.getId?.() ?? -1;
 }
 
+function staffRunes(weaponId) {
+  return STAFF_GROUPS.find(([staffIds]) => staffIds.includes(weaponId))?.[1] ?? [];
+}
+
 function suppliedRunes(player) {
-  const weaponId = wornId(player, Equipment.WEAPON_SLOT);
-  const weapon = STAFF_GROUPS.find(([staffIds]) => staffIds.includes(weaponId))?.[1] ?? [];
+  const weapon = staffRunes(wornId(player, Equipment.WEAPON_SLOT));
   const shieldId = wornId(player, Equipment.SHIELD_SLOT);
   const offhand = OFFHAND_GROUPS.find(([ids]) => ids.includes(shieldId))?.[1] ?? [];
-  if (!offhand.length || !pluginApi || !(inDemonicPacts(pluginApi, player) || inGridMaster(pluginApi, player))) return weapon;
+  if (!offhand.length || !pluginApi || !(inDemonicPacts(pluginApi, player) || inRagingEchoes(pluginApi, player) || inGridMaster(pluginApi, player))) return weapon;
   return [...new Set([...weapon, ...offhand])];
 }
 
@@ -54,6 +57,7 @@ function reportSuppliedRunes(request) {
 }
 
 module.exports = {
+  staffRunes,
   name: "ElementalStaves",
   description: "Elemental staves, battlestaves, the Kodai wand, the twinflame staff, the Shadowflame quadrant and the Devil's element supply their element's runes to spells automatically.",
   register(api) {

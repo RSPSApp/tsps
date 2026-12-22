@@ -240,16 +240,25 @@ const isZalcano = (npc) => [Common.ids.npcs.armoured, Common.ids.npcs.weakened].
 const isGolem = (npc) => npc?.getId?.() === Common.ids.npcs.golem;
 
 /** Only tephra on her armour and the golems, only mining once she has fallen. */
+function canHurt(npc, hit) {
+  const fight = npc.__zalFight;
+  const method = hit.getCombatMethod?.() ?? hit.method;
+  const down = fight?.phase === DOWN && npc === fight.npc;
+  return Boolean(fight) && fight.phase !== DEAD && (down ? Tephra.isMining(method) : Tephra.isThrow(method));
+}
+
+/** Any other attack does nothing from its roll ("immune to traditional combat damage", Wiki). */
+function immune(event) {
+  if ((isZalcano(event.npc) || isGolem(event.npc)) && !canHurt(event.npc, event.hit)) event.immune = true;
+}
+
 function hitModify({ npc, hit }) {
   if (!isZalcano(npc) && !isGolem(npc)) return;
   const fight = npc.__zalFight;
-  const method = hit.getCombatMethod?.() ?? hit.method;
   const attacker = hit.getAttacker?.();
   const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
-  const down = fight?.phase === DOWN && npc === fight.npc;
-  const allowed = Boolean(fight) && fight.phase !== DEAD && (down ? Tephra.isMining(method) : Tephra.isThrow(method));
   const parts = hit.getHits?.() ?? [];
-  if (!allowed) {
+  if (!canHurt(npc, hit)) {
     for (const part of parts) part.setDamage(0);
     hit.updateTotalDamage?.();
     return;
@@ -344,6 +353,8 @@ function attach(api) {
   api.onObjectInteraction("Altar", { Imbue: imbue });
   api.onNpcInteraction("Zalcano", { Mine: mineZalcano });
   api.registerCombatMethodResolver({ resolve: Tephra.resolveMethod });
+  const { armoured, weakened, golem } = Common.ids.npcs;
+  api.onNpcImmune([armoured, weakened, golem].flat(), immune);
   api.onNpcHitModify(hitModify);
   api.onNpcBeforeDeath(beforeDeath);
   api.onNpcDeath(npcDied);
@@ -356,5 +367,5 @@ function attach(api) {
 
 module.exports = {
   attach, prison, world, players, tick, startFight, endAll, zalcanoDied, platform, pass, peek,
-  hitModify, beforeDeath, npcDied, claimDrops, blockWorldSpawn, defineArea,
+  immune, hitModify, beforeDeath, npcDied, claimDrops, blockWorldSpawn, defineArea,
 };

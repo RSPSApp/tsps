@@ -16,6 +16,11 @@ const name = (player) => player.getDisplayName();
 /** Pay: the recorded menu; the 3,000 option shown struck through when it can't be afforded. */
 function pay(player) {
   const { data } = Common;
+  // Recording 227/910571, 910574, 910587: Pay with an entry already paid is this line and no menu.
+  if (paid(player)) {
+    Common.chat(player, [["npc", Common.message("alreadyPaid")]]);
+    return;
+  }
   const numulite = player.getInventory().getAmount(data.items.numulite);
   if (numulite < data.entry.fee) {
     Common.chat(player, [["npc", Common.message("tooPoor")]]);
@@ -27,7 +32,7 @@ function pay(player) {
   Common.menu(player, "Select an Option", [
     [Common.message("payMenuOne"), () => {
       Common.closeChat(player);
-      if (player.getInventory().getAmount(data.items.numulite) < data.entry.fee) return;
+      if (paid(player) || player.getInventory().getAmount(data.items.numulite) < data.entry.fee) return;
       player.getInventory().delete(data.items.numulite, data.entry.fee);
       player.setAttribute(data.attributes.paid, true);
       player.sendMessage(Common.message("paidLine"));
@@ -37,10 +42,11 @@ function pay(player) {
     }],
     [permanent, () => {
       Common.closeChat(player);
-      if (player.getInventory().getAmount(data.items.numulite) < data.entry.permanentFee) return;
+      if (player.getAttribute(data.attributes.permanent) === true || player.getInventory().getAmount(data.items.numulite) < data.entry.permanentFee) return;
       player.getInventory().delete(data.items.numulite, data.entry.permanentFee);
       player.setAttribute(data.attributes.permanent, true);
-      Common.chat(player, [["npc", Common.message("permanentThanks", { name: name(player) })]]);
+      // Recording 227/910570 tick 260 (2026-11-14): this one line and no Pete dialogue.
+      player.sendMessage(Common.message("permanentLine"));
     }],
     [Common.message("payMenuKeep"), () => Common.closeChat(player)],
   ]);

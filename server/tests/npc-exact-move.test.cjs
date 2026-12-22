@@ -27,7 +27,7 @@ test('exactMove moves the NPC at once and keeps the glide for this tick only', (
   const npc = new NPC(14709, new Location(3421, 6435, 0));
   npc.exactMove(new Location(3417, 6439, 0));
   assert.deepEqual([npc.getLocation().getX(), npc.getLocation().getY()], [3417, 6439]);
-  assert.deepEqual(npc.getExactMove(), { fromX: 3421, fromY: 6435, startCycles: 0, endCycles: 30, angle: 768 });
+  assert.deepEqual(npc.getExactMove(), { fromX: 3421, fromY: 6435, endOffsetX: 0, endOffsetY: 0, startCycles: 0, endCycles: 30, angle: 768 });
   const view = PlayerSession.prototype.exactMoveView.call(null, npc.getExactMove(), npc.getLocation());
   assert.deepEqual(view, {
     startDeltaX: 4, startDeltaY: -4, endDeltaX: 0, endDeltaY: 0,
@@ -36,7 +36,7 @@ test('exactMove moves the NPC at once and keeps the glide for this tick only', (
   npc.resetUpdating();
   assert.equal(npc.getExactMove(), null);
   npc.exactMove(new Location(3420, 6439, 0), { startCycles: 5, endCycles: 40, angle: 100 });
-  assert.deepEqual(npc.getExactMove(), { fromX: 3417, fromY: 6439, startCycles: 5, endCycles: 40, angle: 100 });
+  assert.deepEqual(npc.getExactMove(), { fromX: 3417, fromY: 6439, endOffsetX: 0, endOffsetY: 0, startCycles: 5, endCycles: 40, angle: 100 });
 });
 
 test('a gliding NPC stays in view in its teleport tick; a plain teleport still leaves it for that tick', () => {
@@ -173,6 +173,27 @@ test('NPC facing setters reach native NPC_INFO through the real session sync', (
   assert.equal(npc.getInteractingMobile(), target);
 });
 
+// RSProx 1695 t9112 (and 1102 t5870, Leagues): the hopping frog's move prints as `teleport`, not `telejump`. With the
+// jump flag RuneLite draws it on the lily pad, then slides it back over the start delay (issue 8250).
+test('an exact move reaches the client as a teleport without the jump flag; a telejump keeps it', () => {
+  const { createNpcSyncState, encodeNpcSync } = require('../dist/net/protocol/ClientProtocol');
+  const local = { x: 1696, y: 2983, level: 0 };
+  const jumpBit = (move) => {
+    const npc = new NPC(12948, new Location(1694, 2982, 0));
+    npc.setIndex(8);
+    const session = new PlayerSession({ isOpen: true });
+    const state = createNpcSyncState();
+    encodeNpcSync(1, local, [session.createNpcView(npc)], state);
+    move(npc);
+    const body = encodeNpcSync(2, local, [session.createNpcView(npc)], state).subarray(14);
+    const bit = 8 + 3 + 16 + 1 + 1; // count, the removal, then the re-add's index, block and world view
+    return (body[bit >> 3] >> (7 - (bit & 7))) & 1;
+  };
+  const pad = new Location(1692, 2982, 0);
+  assert.equal(jumpBit((npc) => npc.exactMove(pad, { startCycles: 7, endCycles: 24, angle: 512 })), 0);
+  assert.equal(jumpBit((npc) => npc.telejump(pad)), 1);
+});
+
 test('players walk through NPCs, while NPCs still block each other', () => {
   const { World } = require('../dist/game/World');
   const { MovementQueue } = require('../dist/game/model/movement/MovementQueue');
@@ -193,7 +214,7 @@ test('players walk through NPCs, while NPCs still block each other', () => {
 
     const otherNpc = {
       isNpc: () => true, isPlayer: () => false, getSize: () => 1,
-      getPrivateArea: () => null, canWalkThroughNPCs: () => false,
+      getPrivateArea: () => null, canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false,
     };
     const npcBlocked = (x, y) => MovementQueue.prototype.isDynamicallyOccupied.call(
       { character: otherNpc }, new Location(x, y, 0));
@@ -217,7 +238,7 @@ test('the NPC flag is a bit a tile: a player crossing it, or an NPC stepping off
   assert.ok(World.getNpcs().add(a, true), 'registered');
   assert.ok(World.getNpcs().add(b, true), 'registered');
   const mover = {
-    isNpc: () => true, isPlayer: () => false, getSize: () => 1, getPrivateArea: () => null, canWalkThroughNPCs: () => false,
+    isNpc: () => true, isPlayer: () => false, getSize: () => 1, getPrivateArea: () => null, canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false,
   };
   const blocked = (x, y) => MovementQueue.prototype.isDynamicallyOccupied.call({ character: mover }, at(x, y));
   const player = { getPrivateArea: () => null, claimTileOccupancy() {}, getNpcViewDistance: () => 15, getTeleportSerial: () => 0, isRegistered: () => false };
@@ -254,7 +275,7 @@ test('only an NPC holding the flag lowers it, and the full flag keeps blocking N
   for (const npc of [hidden, visible, barricade]) assert.ok(World.getNpcs().add(npc, true), 'registered');
   hidden.setVisible(false);
   const mover = {
-    isNpc: () => true, isPlayer: () => false, getSize: () => 1, getPrivateArea: () => null, canWalkThroughNPCs: () => false,
+    isNpc: () => true, isPlayer: () => false, getSize: () => 1, getPrivateArea: () => null, canWalkThroughNPCs: () => false, canWalkThroughPlayers: () => false,
   };
   const blocked = (x, y) => MovementQueue.prototype.isDynamicallyOccupied.call({ character: mover }, at(x, y));
   const player = { getPrivateArea: () => null, claimTileOccupancy() {}, getNpcViewDistance: () => 15, getTeleportSerial: () => 0, isRegistered: () => false };

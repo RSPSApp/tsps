@@ -61,15 +61,13 @@ module.exports = function registerBearYourSoulQuest(api) {
 
   const KEY_MASTER_PAGE = "Key Master";
   const KEY_MASTER_REPAIR_VARIANT = "during-bear-your-soul";
-  const KEY_MASTER_STANDARD_VARIANT = "standard-dialogue";
+  const KEY_MASTER_POST_QUEST_VARIANT = "after-bear-your-soul";
   const MESSAGE_REPAIR = "VKnY1K";
   const REPAIR_TICKS = 2;
 
   const LISTEN_QUESTION = "Can you hear many other people around here?";
-  const LISTEN_SPEAKER = "Keeper of Keys";
   /** Filled by the line hook with the Cerberus lair's head count. */
   const LISTEN_PLACEHOLDER = "[adventurers in each cave]";
-  const ABOUT_VOICES = "Uh-oh! Tell me about those voices.";
   /** Chathead animations rsprox 1702 and 3250 send for these lines. */
   const EXPRESSION = { thanks: 567, question: 554, answer: 590, voices: 614 };
 
@@ -263,63 +261,27 @@ module.exports = function registerBearYourSoulQuest(api) {
   // The Key Master
   // ==========================================================================
 
-  /** The "Can you hear many other people around here?" option of his menus. */
-  function listenOption() {
-    return {
-      text: LISTEN_QUESTION,
-      steps: [
-        { player: LISTEN_QUESTION, expression: EXPRESSION.question },
-        { type: "line", speaker: LISTEN_SPEAKER, text: LISTEN_PLACEHOLDER, expression: EXPRESSION.answer },
-      ],
-    };
-  }
-
-  /** A transcript choice with the listen option put before its closing one. */
-  function withListenOption(choice, closingText) {
-    const at = choice.options.findIndex((option) => option.text === closingText);
-    const options = [...choice.options];
-    options.splice(at < 0 ? options.length : at, 0, listenOption());
-    return { ...choice, options };
-  }
-
-  function repairSteps(steps) {
-    return steps.map((step) => (step.type === "choice" ? withListenOption(step, "Thanks, I will.") : step));
-  }
-
-  /** After the miniquest (rsprox 3250): thanks, the voices, then the Wiki's curse menu. */
-  function postQuestSteps(standard) {
-    const curseMenu = standard.find((step) => step.type === "choice");
-    if (!curseMenu) return standard;
-    return [
-      { player: "Thanks for repairing my soul bearer.", expression: EXPRESSION.thanks },
-      { npc: "The voices! The voices in my head!", expression: EXPRESSION.voices },
-      {
-        type: "choice",
-        options: [
-          {
-            text: ABOUT_VOICES,
-            steps: [
-              { player: ABOUT_VOICES },
-              { npc: "They changed me and cursed me to remain here!", expression: EXPRESSION.voices },
-              withListenOption(curseMenu, "Goodbye."),
-            ],
-          },
-          listenOption(),
-        ],
-      },
-    ];
-  }
+  /** Chathead animations for his lines that rsprox 1702 and 3250 send, keyed by text. */
+  const EXPRESSION_BY_TEXT = new Map([
+    ["Thanks for repairing my soul bearer.", EXPRESSION.thanks],
+    ["The voices! The voices in my head!", EXPRESSION.voices],
+    ["They changed me and cursed me to remain here!", EXPRESSION.voices],
+    [LISTEN_QUESTION, EXPRESSION.question],
+    [LISTEN_PLACEHOLDER, EXPRESSION.answer],
+  ]);
 
   function talkToKeyMaster(event) {
     const { player, npc } = event;
     if (stageOf(player) >= STAGE_STARTED && has(player, DAMAGED_SOUL_BEARER)) {
-      return startTranscript(api, player, KEY_MASTER, KEY_MASTER_PAGE, KEY_MASTER_REPAIR_VARIANT, repairSteps, npc);
+      return startTranscript(api, player, KEY_MASTER, KEY_MASTER_PAGE, KEY_MASTER_REPAIR_VARIANT, undefined, npc);
     }
     if (!quest.isComplete(player)) return false;
-    return startTranscript(api, player, KEY_MASTER, KEY_MASTER_PAGE, KEY_MASTER_STANDARD_VARIANT, postQuestSteps, npc);
+    return startTranscript(api, player, KEY_MASTER, KEY_MASTER_PAGE, KEY_MASTER_POST_QUEST_VARIANT, undefined, npc);
   }
 
   function fillCaveCount(event) {
+    const expression = EXPRESSION_BY_TEXT.get(event.text);
+    if (expression !== undefined) event.expression = expression;
     if (event.text !== LISTEN_PLACEHOLDER) return;
     const request = { player: event.player, text: null };
     api.emitCustomEvent("cerberus:adventurers", request);

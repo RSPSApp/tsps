@@ -149,7 +149,7 @@ test("the data holds the Wiki's rabbit: one spawn in the cave, its stats and imm
   const drops = require("../data/definitions/npc-drops.json");
   const table = find(drops, (value) => value.table_id === "rabbit_prifddinas");
   assert.deepEqual(table.entries.map(({ item_id, always }) => [item_id, always]), [[CRYSTAL_GRAIL, true]]);
-  assert.deepEqual(table.tertiary.map(({ item_id, rarity }) => [item_id, rarity]), [[RABBIT_BONE, 0.25]]);
+  assert.deepEqual(table.tertiary.map(({ item_id, rarity }) => [item_id, rarity]), [[RABBIT_BONE, 1]]);
   assert.ok(table.tertiary[0].notes.some((note) => note.includes("Rag and Bone Man II")));
 });
 
@@ -236,12 +236,13 @@ test("it attacks at the Wiki's speed, 3, from the generated data: the plugin doe
   assert.equal(Rabbit.ATTACK_SPEED, undefined);
 });
 
-test("its death plays rabbit_update_death and keeps it 5 ticks before the grail lands, as captured", () => {
+test("its death plays rabbit_update_death and keeps it 3 ticks before the grail lands, as captured", () => {
   const definition = core.NpcDefinition.forId(RABBIT);
   assert.equal(gamevals.namesOf(GamevalKind.SEQ).get(definition.getDeathAnim()), "rabbit_update_death");
   assert.deepEqual([definition.getAttackAnim(), definition.getDefenceAnim(), definition.getDeathAnim()], [6090, 6091, 6092]);
-  // Live: killing hit T, the drop and removal on T+6; NPCDeathTask animates on T+1 and removes deathTicks later.
-  assert.equal(definition.getDeathTicks(), 5);
+  // Live: killing hit T after a step, the animation on T+3, the drop and removal on T+6. NPCDeathTask animates
+  // 3 ticks after the last step and removes deathTicks later.
+  assert.equal(definition.getDeathTicks(), 3);
 });
 
 test("its Magic defence roll uses its Defence level in place of its Magic level", () => {
@@ -343,7 +344,7 @@ test("a player can't block it: it walks under players, a fresh or respawned rabb
   }
 });
 
-test("every kill drops the crystal grail; the rabbit bone only during Rag and Bone Man II", () => {
+test("every kill drops the crystal grail; the rabbit bone on every kill during Rag and Bone Man II", () => {
   const NpcDrops = require("../plugins/npcs/NpcDrops.plugin");
   // RagAndBoneManII.Quest.js answers the bone's quest condition: allowed only while the quest
   // is in progress and the bone not yet handed in.
@@ -375,11 +376,12 @@ test("every kill drops the crystal grail; the rabbit bone only during Rag and Bo
       assert.equal(drops.filter((drop) => drop.itemId === CRYSTAL_GRAIL).length, 1, `grail at ${random}: ${JSON.stringify(drops)}`);
       assert.equal(bones(drops), 0, "no bone outside the quest");
     }
+    // Wiki (Rag and Bone Man II, osrsreboxed-db#228): the quest's bones are guaranteed while it runs.
     duringQuest = true;
-    Math.random = () => 0;
-    assert.equal(bones(__internals.rollTable(table, killer, npc)), 1, "during the quest, a lucky roll drops it");
-    Math.random = () => 0.999;
-    assert.equal(bones(__internals.rollTable(table, killer, npc)), 0, "and an unlucky one doesn't (1/4)");
+    for (const random of [0, 0.5, 0.999]) {
+      Math.random = () => random;
+      assert.equal(bones(__internals.rollTable(table, killer, npc)), 1, `during the quest every kill drops it (${random})`);
+    }
   } finally {
     Math.random = original;
   }

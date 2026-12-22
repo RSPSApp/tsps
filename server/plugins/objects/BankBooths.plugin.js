@@ -58,15 +58,6 @@ function openBank(api, player) {
     return true;
   }
 
-  if (player.isPlayerBot?.() === true) {
-    // Bots do not need full interface/container refresh work just to use bank
-    // operations. They only need banking state + interface marker.
-    player.setStatus?.(PlayerStatus.BANKING);
-    player.setEnteredSyntaxAction?.(null);
-    player.setInterfaceId?.(Bank.MAIN_INTERFACE_ID);
-    return true;
-  }
-
   player.getBank(player.getCurrentBankTab()).open();
   return true;
 }
@@ -262,6 +253,8 @@ function unnoteOnBanker(api, event) {
     inventory.deleteNumber(itemId, count);
     inventory.adds(unnoted, count);
     inventory.refreshItems();
+    // "bank:unnoted" { player, itemId, count }: notes exchanged for items at a banker (Deadman's eating block hears it).
+    api.emitCustomEvent("bank:unnoted", { player, itemId: unnoted, count });
     const text = count === 1 ? "The bank exchanges your banknote for an item." : "The bank exchanges your banknotes for items.";
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, unnoted, text)));
   }, "No", () => {});
@@ -319,7 +312,7 @@ module.exports = {
   handleBankButton,
   handleBankInterfaceAction,
   register(api) {
-    api.onObjectInteraction("Bank booth", { Bank: openBankFromInteraction.bind(null, api), Use: openBankFromInteraction.bind(null, api) });
+    api.onObjectInteraction("Bank booth", { Bank: openBankFromBooth.bind(null, api), Use: openBankFromBooth.bind(null, api) });
     // Burgh de Rott's booth (12798) is named "Bank Booth" in the cache.
     api.onObjectInteraction("Bank Booth", { Bank: openBankFromBooth.bind(null, api) });
     api.onObjectInteraction("Bank chest", { Use: openBankFromInteraction.bind(null, api) });

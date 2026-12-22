@@ -9,13 +9,14 @@
  *   safe glyph glows. 3: "You suddenly feel drained..." - up to 15 damage, which heals the Moon.
  * - 7, then every 6 (seven times): blood pools on the ring next to the Moon, gone after 5 ticks;
  *   up to 6, healing the Moon twice that. 10, then every 6: the jaguars strike the two tiles in
- *   front of them; up to 9, healing the Moon three times that.
+ *   front of them, checked after movement on the strike tick; up to 9, healing the Moon three times that.
  * - Hitting the jaguar by the safe glyph gives back the sapped hitpoints (Wiki: up to 25); "This
  *   jaguar doesn't possess any of your blood!" once none is left, or on any other jaguar.
  * - 43: the sigils fade, 45 the jaguars stop, 49 they go.
  * Blood Rain (Full Moon):
  * - 3: the player is thrown to a random tile; 4: blood fire rings the arena; 8 the Moon fades and
- *   leaves at 10. 7-25: blood pools rain down every tick, lasting 5 ticks; up to 9, healing the
+ *   leaves at 10. 7-25: blood pools rain down every tick; each explodes 4 ticks after it lands
+ *   (despawn animation) and goes a tick later; up to 9, healing the
  *   Moon twice that. Every 4 ticks the Moon loses a hitpoint (Wiki: off the pools chips it).
  * - 26: the Moon comes back. The fire and the pools go when the special ends.
  */
@@ -49,10 +50,17 @@ function jaguarsStart(fight, offset) {
   fight.state.jaguars = [];
   fight.state.pools = [];
   fight.state.poolWaves = 0;
+  fight.state.jaguarImpacts = [];
   Common.varbit(fight.player, "focus", fight.state.safe);
   Common.varbit(fight.player, "sapped", sapped);
   // Joined part-way: what has already happened is set up at once.
   for (let tick = 0; tick < offset; tick++) jaguarsTick(fight, tick, { catchingUp: true });
+  // Catch-up never replays historical hits. A late entrant's own drain is
+  // scheduled three ticks after entry, not applied on the join tick.
+  if (offset >= 3 && offset + 3 < spec().retreat) {
+    fight.state.lateRaiseAt = offset + 1;
+    fight.state.lateDrainAt = offset + 3;
+  }
 }
 
 function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
@@ -64,11 +72,25 @@ function jaguarsTick(fight, offset, { catchingUp = false } = {}) {
   }
   if (offset === 1 && !catchingUp) Common.sound(player, s.raiseSound);
   if (offset === 2) raiseJaguars(fight);
-  if (offset === 3 && !catchingUp) drain(fight);
+  if (!catchingUp) {
+    if (fight.state.lateRaiseAt === offset) {
+      Common.sound(player, s.raiseSound);
+      fight.state.lateRaiseAt = null;
+    }
+    if (fight.state.lateDrainAt === offset) {
+      const jaguar = s.jaguars[fight.state.safe];
+      Common.projectile(player, Common.tileAt(fight.moon, [2, 2]), Common.tileAt(fight.moon, jaguar.tile), s.raiseProjectile);
+      drain(fight);
+      fight.state.lateDrainAt = null;
+    } else if (offset === 3 && fight.state.lateDrainAt == null) drain(fight);
+  }
   if (offset === 3) for (const loc of fight.state.sigils ?? []) Common.locAnim(player, loc, s.sigilIdleAnim);
-  if (!catchingUp && offset >= s.poolFirst && (offset - s.poolFirst) % s.every === 0 && fight.state.poolWaves < s.waves) addRingPools(fight);
+  // Age the standing pools before this tick's wave lands: a pool is age 0 on the tick it lands,
+  // so it explodes 3 ticks later, on the jaguars' strike tick (rsprox 1693, rev 226, normal world;
+  // 1104 agrees on this).
   if (!catchingUp) tickPools(fight);
-  if (!catchingUp && offset >= s.strikeFirst && (offset - s.strikeFirst) % s.every === 0) strike(fight);
+  if (!catchingUp && offset >= s.poolFirst && (offset - s.poolFirst) % s.every === 0 && fight.state.poolWaves < s.waves) addRingPools(fight);
+  if (!catchingUp && offset >= s.strikeFirst && offset < s.retreat && (offset - s.strikeFirst) % s.every === 0) strike(fight);
   if (offset === s.sigilsGo) dropSigils(fight);
   if (offset === s.retreat) retreat(fight);
   if (offset === s.remove) {
@@ -96,6 +118,8 @@ function raiseJaguars(fight) {
 }
 
 function drain(fight) {
+  if (fight.state.initialDrained) return;
+  fight.state.initialDrained = true;
   const { player } = fight;
   player.sendMessage(spec().drainMessage);
   const dealt = fight.hurt(Common.randomInt(1, spec().drainMax));
@@ -110,7 +134,13 @@ function addRingPools(fight) {
   fight.state.pools.push({ locs, hit: false, age: 0 });
 }
 
-/** Pools age: the despawn animation after 3 ticks, gone after 5; standing in a fresh one hurts. */
+/**
+ * Pools age: the despawn animation (the explosion cue) after 3 ticks, gone after 5. A pool hurts only
+ * on that cue, as the rain's do, to a player on it before this tick's movement: rsprox 1693 (rev 226,
+ * normal world) ticks 2941-2942, a player stepping off on the cue tick is still hit; one stepping on is
+ * not (2917, 2929, 2935, 2947); one standing on a forming pool takes nothing. It goes on after the
+ * jaguars retreat: the last wave lands at 43 and explodes at 46 (1104: 24396-24399).
+ */
 function tickPools(fight) {
   const s = spec();
   const here = Pieces.playerOffset(fight);
@@ -122,7 +152,7 @@ function tickPools(fight) {
       fight.state.pools.splice(fight.state.pools.indexOf(pool), 1);
       continue;
     }
-    if (pool.hit || pool.age >= s.poolDespawnAge) continue;
+    if (pool.hit || pool.age !== s.poolDespawnAge) continue;
     const under = pool.locs.find(({ tile }) => sameTile(tile, here));
     if (!under) continue;
     pool.hit = true;
@@ -135,15 +165,27 @@ function tickPools(fight) {
 function strike(fight) {
   const s = spec();
   Common.sounds(fight.player, s.strikeSounds);
-  const here = Pieces.playerOffset(fight);
-  let struck = false;
   for (const jaguar of fight.state.jaguars ?? []) {
     if (jaguar.npc?.isRegistered?.()) Common.animate(jaguar.npc, s.strikeAnim);
-    if (!struck && jaguar.front.some((tile) => sameTile(tile, here))) struck = true;
   }
-  if (!struck) return;
-  const dealt = fight.hurt(Common.randomInt(1, s.strikeMax));
-  fight.heal(dealt * s.strikeHeal);
+  fight.state.jaguarImpacts.push(Common.core.World.getProcessCycle());
+}
+
+/** Resolve the cleave after this tick's input and movement, before a return step. */
+function jaguarImpacts(fight) {
+  const pending = fight.state.jaguarImpacts;
+  if (!pending?.length) return;
+  const now = Common.core.World.getProcessCycle();
+  const due = pending.filter(cycle => cycle === now);
+  fight.state.jaguarImpacts = pending.filter(cycle => cycle > now);
+  if (fight.ended || fight.killed || !Common.alive(fight.player) || fight.state.retreated) return;
+  const here = Pieces.playerOffset(fight);
+  for (const cycle of due) {
+    const struck = fight.state.jaguars?.some(jaguar => jaguar.npc?.isRegistered?.() && jaguar.front.some(tile => sameTile(tile, here)));
+    if (!struck) continue;
+    const dealt = fight.hurt(Common.randomInt(1, spec().strikeMax));
+    fight.heal(dealt * spec().strikeHeal);
+  }
 }
 
 function dropSigils(fight) {
@@ -166,6 +208,9 @@ function retreat(fight) {
 }
 
 function jaguarsStop(fight) {
+  fight.state.lateRaiseAt = null;
+  fight.state.lateDrainAt = null;
+  fight.state.jaguarImpacts = [];
   Pieces.clear(fight);
   if (fight.player.isRegistered()) Common.varbit(fight.player, "sapped", 0);
 }
@@ -193,14 +238,17 @@ function hitJaguar(npc, hit) {
     fight.player.sendMessage(spec().noBloodMessage);
     return true;
   }
-  const back = Math.min(damage, fight.state.sapped);
+  const { Skill } = Common.core;
+  const skills = fight.player.getSkillManager();
+  const current = skills.getCurrentLevel(Skill.HITPOINTS);
+  const max = skills.getMaxLevel(Skill.HITPOINTS);
+  // Jaguar damage returns approximately 20% as health, not damage-for-health.
+  // Full health must not silently consume blood that has not been restored.
+  const back = Math.min(Math.floor(damage / 5), fight.state.sapped, Math.max(0, max - current));
   if (back <= 0) return true;
   fight.state.sapped -= back;
   Common.varbit(fight.player, "sapped", fight.state.sapped);
-  const { Skill } = Common.core;
-  const skills = fight.player.getSkillManager();
-  const max = skills.getMaxLevel(Skill.HITPOINTS);
-  skills.setCurrentLevel(Skill.HITPOINTS, Math.min(max, skills.getCurrentLevel(Skill.HITPOINTS) + back), true);
+  skills.setCurrentLevel(Skill.HITPOINTS, current + back, true);
   fight.player.showHitsplat(back, { mine: HEAL_SPLAT, others: HEAL_SPLAT });
   return true;
 }
@@ -226,8 +274,10 @@ function rainTick(fight, offset) {
   if (offset === s.throwAt) Pieces.knockBack(fight, rainTile());
   if (offset === s.fireAt) addFire(fight);
   if (offset === s.soundsAt) for (const id of s.areaSounds) Common.areaSound(fight.player, Common.tileAt(fight.moon, [2, 2]), [id, 0], 20);
-  if (offset >= s.poolsFrom && offset <= s.poolsTo) rainPools(fight, offset);
+  // Age the standing pools before this tick's rain falls: a pool is age 0 on the tick it lands,
+  // so it explodes 4 ticks later and goes on the 5th (rsprox 1104, 3276, 1693: every rain pool).
   ageRain(fight);
+  if (offset >= s.poolsFrom && offset <= s.poolsTo) rainPools(fight, offset);
   if (offset >= s.poolsFrom && offset <= s.poolsTo && ++fight.state.chip % s.chipEvery === 0) fight.selfDamage(1);
 }
 
@@ -245,7 +295,8 @@ function addFire(fight) {
   for (const { tile, rotation } of tiles) {
     const along = rotation === 1 ? tile[0] : tile[1];
     const fromCorner = Math.min(along - min, max - along) - 1;
-    Pieces.addLoc(fight, s.fire, tile, { rotation, anim: s.fireAnims[Math.min(fromCorner, s.fireAnims.length - 1)] });
+    // Moonfire (51054) is solid in the cache, as on the Blue Moon's ring.
+    Pieces.addLoc(fight, s.fire, tile, { rotation, anim: s.fireAnims[Math.min(fromCorner, s.fireAnims.length - 1)], solid: true });
   }
 }
 
@@ -278,7 +329,9 @@ function ageRain(fight) {
       fight.state.rain.splice(fight.state.rain.indexOf(pool), 1);
       continue;
     }
-    if (pool.hit || !sameTile(pool.tile, here)) continue;
+    // The growing pool is a warning. Only its explosion cue can damage a player;
+    // entering the fading aftermath must not turn it into a persistent contact hazard.
+    if (pool.hit || pool.age !== s.despawnAge || !sameTile(pool.tile, here)) continue;
     pool.hit = true;
     Common.locAnim(fight.player, pool.loc, Common.data.specials.jaguars.poolAttackAnim);
     const dealt = fight.hurt(Common.randomInt(1, s.max));
@@ -315,7 +368,7 @@ function onHit({ npc, hit }) {
 }
 
 module.exports = function attachBloodMoon(api) {
-  Cycle.registerSpecial("jaguars", { name: "jaguars", start: jaguarsStart, tick: jaguarsTick, stop: jaguarsStop, shared: jaguarsShared });
+  Cycle.registerSpecial("jaguars", { name: "jaguars", start: jaguarsStart, tick: jaguarsTick, stop: jaguarsStop, shared: jaguarsShared, afterMovement: jaguarImpacts });
   Cycle.registerSpecial("rain", { name: "rain", start: rainStart, tick: rainTick, stop: rainStop, shared: rainShared, landing: rainLanding });
   api.onNpcHitModify(onHit);
 };

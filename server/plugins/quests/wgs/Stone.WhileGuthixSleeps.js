@@ -52,7 +52,7 @@ module.exports=function registerStone({api,stage,advance,play,replace,hit}){
   a.boss=spawn(a,INTRO,4135,4383,750);play(p,INTRO,'into-the-chasm-the-balance-elemental');
  }
  function afterBalance(a){a.started=false;a.pending=[];a.boss=null;spawn(a,MOVARIO,4134,4386);spawn(a,DARVE,4133,4386);}
- function startBalance(a){if(a.started)return;remove(a,a.boss);a.boss=spawn(a,BALANCE,4135,4383,750);a.boss.getMovementQueue().setBlockMovement(true);a.started=true;advance(a.player,805);}
+ function startBalance(a){if(a.started)return;remove(a,a.boss);a.boss=spawn(a,BALANCE,4135,4383,750);a.boss.getMovementQueue().setBlockMovement(true);a.boss.setFlag('combat:smart-pathing');a.started=true;advance(a.player,805);}
  function touch({player:p,objectId,definition}){const id=definition?.id??objectId;if(id!==STONE||stage(p)!==820||!sessions.has(p))return false;const a=sessions.get(p);if(a.viewing)return true;a.viewing=true;p.getCombat().reset();p.getMovementQueue().setBlockMovement(true);play(p,MOVARIO,'into-the-chasm-touching-the-stone-of-jas');return true;}
  function startDemons(a){
   const p=a.player;advance(p,850);a.started=false;p.getMovementQueue().setBlockMovement(false);

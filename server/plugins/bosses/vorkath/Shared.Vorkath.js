@@ -20,6 +20,10 @@
  * pools, the spawn's landing distance, her projectiles' flights and impacts, the fireball's
  * impact and the breath messages. The ids above all appear in them. Still unverified: acid
  * and rapid-fire damage, the spawn's walk and explosion, and anything marked below.
+ *
+ * Checked again against three live kills recorded with RSProx (2026-12-08, revision 243; facts in
+ * docs/vorkath.md): her shots' hit tick, her head, the end of the acid phase, the spawn's death,
+ * her first turn, her health bar, the bomb's damage one tile away and the fight duration line.
  */
 const SLEEPING_ID = 8059;
 /** vorkath_sleeping_noop: what she is while she rises, between the poke and waking. */
@@ -47,20 +51,31 @@ const ATTACK_SPEED_TICKS = 5;
 const ATTACK_DISTANCE = 10;
 const STANDARDS_BEFORE_SPECIAL = 6;
 /**
- * rsprox captures (496 fights): the first special follows 5 standard attacks, every later one
- * 6. The counter starts at this value on waking.
+ * Her first turn is the tick after she turns awake, then one every 5 ticks. A player who attacks
+ * her on that first turn is answered at once, and 6 standard attacks come before the first special
+ * (three live kills, 2026-12-08, the player attacking on that tick each time). Left alone, she
+ * spends that turn and first attacks 6 ticks after waking, and the first special follows 5
+ * (rsprox captures, 496 fights): the counter starts at this value then.
  */
 const FIRST_SPECIAL_HEAD_START = 1;
 /** Captured: she turns awake (8061) 7 ticks into the rise and attacks 6 ticks after that. */
 const WAKE_TICKS = 7;
+const FIRST_TURN_TICKS = WAKE_TICKS + 1;
 const FIRST_ATTACK_TICKS = 13;
+/**
+ * Her health bar: headbar 21, 140 wide (live: her fills, 128 at 687 of 750 and 119 at 640, fit
+ * 140, as the sloop's bar 21 does).
+ */
+const HEALTH_BAR = Object.freeze({ id: 21, width: 140 });
 
 const MELEE_MAX = 32;
 const RANGED_MAX = 32;
 /** Wiki infobox: the Dragon Slayer II form's ranged attack caps at 28; the post-quest form's at 32. */
 const QUEST_RANGED_MAX = 28;
 const MAGIC_MAX = 30;
-const FIREBALL_MAX = 121;
+/** Wiki (Vorkath/Strategies): the bomb deals 80-120 on its tile and half (40-60) one tile away. */
+const FIREBALL_MIN = 80;
+const FIREBALL_MAX = 120;
 const RAPID_MIN = 25;
 const RAPID_MAX = 41;
 const POOL_MIN = 1;
@@ -93,6 +108,10 @@ const ATTR_PHASE = "vorkath:phase";
 const ATTR_WAKE_UNTIL = "vorkath:wake-until";
 const ATTR_FIRST_ATTACK_AT = "vorkath:first-attack-at";
 const ATTR_AWAKE_ID = "vorkath:awake-id";
+/** Her answer on the first turn is decided once: the cycle of that turn, until it passes. */
+const ATTR_FIRST_TURN_AT = "vorkath:first-turn-at";
+/** Player attribute: the fastest kill's duration in ticks, for "Fight duration ... Personal best". */
+const ATTR_BEST_TICKS = "vorkath:best-ticks";
 
 function awakeIdForPlayer(player) {
   const stage = Number(player?.getAttribute?.("quest.dragon_slayer_ii.stage") ?? 0);
@@ -180,7 +199,15 @@ function dragonfireCaps({ shield, prayer, potion, variant }) {
   return { cap, resistedCap, reduction, variantPenalty };
 }
 
-/** Fireball damage from one roll: full on the tile, halved adjacent, none further out. */
+/** One roll of the bomb's damage on its tile (80-120); `random(n)` returns 0..n. */
+function fireballRoll(random) {
+  return FIREBALL_MIN + random(FIREBALL_MAX - FIREBALL_MIN);
+}
+
+/**
+ * The bomb's damage from one roll: full on the tile, halved one tile away, none further out (Wiki;
+ * live: 48 one tile away).
+ */
 function fireballDamage(roll, distance) {
   if (distance <= 0) return roll;
   if (distance === 1) return Math.floor(roll / 2);
@@ -194,18 +221,29 @@ function spawnExplosionDamage(hitpoints) {
 }
 
 /**
- * Her shots, as rsprox captures show them: from her head (two tiles from the middle of her
- * 7x7 body toward the target), starting 30 cycles in and landing 70 + 5 cycles a tile later
- * (80 at 2 tiles, 115 at 9), heights 35 to 31, angle 14, progress 128. The impact graphic
- * goes out with the shot, delayed to land with it (height 124; the ice block has none).
+ * Her shots, as rsprox captures show them: from her head, starting 30 cycles in and landing
+ * 70 + 5 cycles a tile later (80 at 2 tiles, 115 at 9), heights 35 to 31, angle 14, progress 128.
+ * The impact graphic goes out with the shot, delayed to land with it (height 124; the ice block
+ * has none).
  */
 const SHOT = Object.freeze({ delay: 30, base: 70, perTile: 5, startHeight: 35, endHeight: 31, angle: 14, progress: 128 });
 const SHOT_IMPACT_HEIGHT = 124;
+/** Her lobbed projectiles (bomb, acid, spawn, rapid fire) leave at progress 128 too (live). */
+const LOB_PROGRESS = 128;
 
-function headTile(core, npc, target) {
+/**
+ * Her head: two tiles from the middle of her 7x7 body toward `to`, rounded to the nearest tile
+ * (live, every shot and bomb of three kills: (-1, -2) for a target 2 west and 4 south of her
+ * middle, (0, -2) for one 1 east and 4 south). `to` is a Location or an entity.
+ */
+function headTile(core, npc, to) {
   const centre = core.Projectile.centreOf(npc);
-  const to = target.getLocation();
-  return centre.transform(2 * Math.sign(to.getX() - centre.getX()), 2 * Math.sign(to.getY() - centre.getY()));
+  const at = typeof to?.getLocation === "function" ? to.getLocation() : to;
+  const dx = at.getX() - centre.getX();
+  const dy = at.getY() - centre.getY();
+  const length = Math.hypot(dx, dy);
+  if (length === 0) return centre;
+  return centre.transform(Math.round((2 * dx) / length), Math.round((2 * dy) / length));
 }
 
 /** Sends a shot and its impact graphic; returns the flight's end, in client cycles. */
@@ -227,11 +265,12 @@ function sendShot(core, npc, target, projectileId, impactGfx, impactHeight = SHO
 }
 
 /**
- * The hit (or the freeze) lands on the first tick at or after the shot: a hit N ticks out splats
- * 30N cycles after the send, so floor() splatted before the shot arrived (#1862; Projectile.ticksToLand).
+ * The hit (or the freeze) lands floor(flight / 30) ticks after the attack, before the shot is drawn
+ * landing: live, all 64 of her shots of 80 and 85 cycles in three kills hit 2 ticks after the
+ * attack (the hit splat shows under the arriving shot).
  */
 function shotHitDelay(end) {
-  return Math.max(1, Math.ceil((end ?? SHOT.base) / 30));
+  return Math.max(1, Math.floor((end ?? SHOT.base) / 30));
 }
 
 /**
@@ -254,7 +293,6 @@ const SOUND = Object.freeze({
   ACID_POOL: 3308,
   RAPID_LAUNCH: 3749,
   RAPID_IMPACT: 158,
-  PRAYERS_DISABLED: 2675,
   FREEZE: 1784,
   SPAWN_LANDS: 232,
 });
@@ -271,6 +309,26 @@ function playShotSounds(player, kind, end) {
   if (!sounds) return;
   for (const [id, delay] of sounds.launch) playSound(player, id, delay);
   playSound(player, sounds.impact, end);
+}
+
+/** Whether the player has precise timing on (the "option_precise_timing" varbit). */
+function preciseTiming(core, player) {
+  const id = core?.CacheDefinitions?.getVarbitId?.("option_precise_timing");
+  return Number.isInteger(id) && player?.getPacketSender?.()?.getVarbit?.(id) === 1;
+}
+
+/**
+ * A fight duration as shown: m:ss to the nearest second (live: 187, 155 and 224 ticks showed 1:52,
+ * 1:33 and 2:14), or m:ss.cc with precise timing on.
+ */
+function formatTicks(ticks, precise = false) {
+  const pad = (value) => String(value).padStart(2, "0");
+  if (!precise) {
+    const total = Math.round(ticks * 0.6);
+    return `${Math.floor(total / 60)}:${pad(total % 60)}`;
+  }
+  const centis = Math.round(ticks * 60);
+  return `${Math.floor(centis / 6000)}:${pad(Math.floor((centis % 6000) / 100))}.${pad(centis % 100)}`;
 }
 
 /** An area sound on a tile, for the players at her fight. */
@@ -387,11 +445,14 @@ module.exports = {
   STANDARDS_BEFORE_SPECIAL,
   FIRST_SPECIAL_HEAD_START,
   WAKE_TICKS,
+  FIRST_TURN_TICKS,
   FIRST_ATTACK_TICKS,
+  HEALTH_BAR,
   MELEE_MAX,
   RANGED_MAX,
   QUEST_RANGED_MAX,
   MAGIC_MAX,
+  FIREBALL_MIN,
   FIREBALL_MAX,
   RAPID_MIN,
   RAPID_MAX,
@@ -412,6 +473,8 @@ module.exports = {
   ATTR_WAKE_UNTIL,
   ATTR_FIRST_ATTACK_AT,
   ATTR_AWAKE_ID,
+  ATTR_FIRST_TURN_AT,
+  ATTR_BEST_TICKS,
   awakeIdForPlayer,
   awakeIdForNpc,
   isAwakeId,
@@ -428,13 +491,17 @@ module.exports = {
   Attack,
   chooseStandard,
   dragonfireCaps,
+  fireballRoll,
   fireballDamage,
   spawnExplosionDamage,
   SHOT,
+  LOB_PROGRESS,
   SOUND,
   SOUND_RANGE,
   playSound,
   playShotSounds,
+  preciseTiming,
+  formatTicks,
   areaSound,
   tileGraphic,
   headTile,
@@ -447,6 +514,7 @@ module.exports = {
   _test: {
     chooseStandard,
     dragonfireCaps,
+    fireballRoll,
     fireballDamage,
     spawnExplosionDamage,
     underBoss,

@@ -5,7 +5,6 @@ import { EventBus } from "../runelite/client/eventbus/EventBus";
 import { CLIENT_TOKEN } from "../runelite/client/plugins/PluginInjector";
 import { PluginManager } from "../runelite/client/plugins/PluginManager";
 import { ClientPluginManager } from "../game/plugins/ClientPluginManager";
-import { GpuPlugin } from "../game/plugins/gpu/GpuPlugin";
 import { PerformanceConfig, PerformanceMode } from "../game/performance/PerformanceConfig";
 import {
     _setAutoCacheForTests,
@@ -55,8 +54,7 @@ async function setupPlugins(mode: PerformanceMode, renderDistance = 25) {
     };
     manager.getInjector().provide(CLIENT_TOKEN, client);
     config.setConfigValue(PerformanceConfig, "mode", mode);
-    manager.loadCorePlugins([GpuPlugin, PerformancePlugin]);
-    await manager.setPluginEnabled(GpuPlugin, true);
+    manager.loadCorePlugins([PerformancePlugin]);
     const clientPlugins = new ClientPluginManager();
     for (const plugin of manager.getPlugins()) clientPlugins.add(plugin);
     return { config, client, clientPlugins, manager };
@@ -109,45 +107,12 @@ test("1b. applyPerformancePolicy sets the exact sample count and Medium disables
     assert.equal(renderer.performanceMsaaSamples, 4);
 });
 
-test("3. GpuPlugin re-reads after a Performance policy change", async () => {
-    const { config, clientPlugins } = await setupPlugins(PerformanceMode.HIGH);
-    let gpu = clientPlugins.gpuSettings();
-    assert.ok(gpu);
-    assert.equal(gpu.msaaSamples, 2, "RuneLite's GPU default on the High preset");
-    assert.equal(gpu.fpsLimit, 240);
-
-    config.setConfigValue(PerformanceConfig, "mode", PerformanceMode.LOW);
-    gpu = clientPlugins.gpuSettings();
-    assert.ok(gpu);
-    assert.equal(gpu.msaaSamples, 0, "Low turns scene AA off");
-    assert.equal(gpu.fpsLimit, 30, "Low's FPS cap applies");
-});
-
 test("3b. The Performance settings plugin is not toggleable", async () => {
     assert.equal(PerformancePlugin.descriptor.toggleable, false);
     const { manager } = await setupPlugins(PerformanceMode.MEDIUM);
     await manager.setPluginEnabled(PerformancePlugin, false);
     assert.equal(manager.isEnabled(PerformancePlugin), true,
         "stored/attempted disable is ignored so config changes keep applying");
-});
-
-test("4. Untouched GPU draw distance keeps the client's longer choice", async () => {
-    const { clientPlugins } = await setupPlugins(PerformanceMode.MEDIUM, 70);
-    const gpu = clientPlugins.gpuSettings();
-    assert.ok(gpu);
-    assert.equal(gpu.drawDistance, 70, "an untouched GPU draw must not become the preset cap");
-
-    const { resolveEffectiveRenderDistanceTiles } = await import("../render/render/draw2");
-    const { resolveBrowserQualityProfile } = await import("../render/render/quality");
-    const host: any = {
-        osrsClient: {
-            clientPlugins, renderDistance: 70, lodDistance: 68,
-            isOnLoginScreen: () => false,
-        },
-        syncBrowserQualityProfile: () => resolveBrowserQualityProfile(host),
-    };
-    assert.equal(resolveEffectiveRenderDistanceTiles(host, 1), 70,
-        "Medium must not reduce a longer distance the user chose");
 });
 
 test("5. Selecting Auto in the config panel clears the cached probe result", async () => {

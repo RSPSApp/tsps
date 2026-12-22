@@ -9,6 +9,7 @@
 <link rel="icon" type="image/svg+xml" href="/panel/favicon.svg">
 <link rel="stylesheet" href="/panel/panel.css">
 <script src="/panel/panel.js"></script>
+<script src="/panel/Players.WorldAdmin.js"></script>
 <script src="/panel/PlayerTools.WorldAdmin.js"></script>
 <link rel="stylesheet" href="/panel/PlayerTools.WorldAdmin.css">
 <style>
@@ -128,6 +129,13 @@
   input::placeholder, textarea::placeholder { color: var(--muted); }
   .search { flex: 0 1 280px; min-width: 0; }
   .search input { width: 100%; padding: 0 12px; }
+  .broadcast-form {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin: 16px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel);
+  }
+  .broadcast-form label { color: var(--muted); font-size: 13px; }
+  .broadcast-form input[type="text"] { flex: 1 1 240px; min-width: 0; padding: 0 12px; }
+  .broadcast-form select { min-width: 120px; padding: 0 10px; }
 
   dialog, .overlay-box, .tip, .banner, .badge, .map-view { border: 1px solid var(--line); }
   .banner { border-radius: 8px; padding: 10px 12px; margin: 16px 0 0; display: flex; gap: 12px; align-items: flex-start; }
@@ -138,12 +146,28 @@
   #dismiss-local-host-disclaimer { flex: none; width: 28px; min-height: 28px; padding: 0; border: 0; background: transparent; color: inherit; font-size: 20px; line-height: 1; }
   #dismiss-local-host-disclaimer:hover { background: var(--line); }
   .banner.info { background: var(--info-bg); color: var(--info); }
+  /* flash(): toasts in the corner; info and warnings fade on their own, errors stay until closed */
+  #flashes { position: fixed; right: 20px; bottom: 20px; z-index: 1000; display: flex; flex-direction: column-reverse; gap: 8px; width: min(380px, calc(100vw - 40px)); pointer-events: none; }
+  .toast { pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; padding: 10px 8px 10px 12px; border-radius: 8px; border: 1px solid var(--line); border-left: 3px solid var(--info); background: #1b1c1f; color: var(--text); box-shadow: 0 6px 20px rgba(0, 0, 0, .45); font-size: .92em; transition: opacity .25s, transform .25s; }
+  .toast.warn { border-left-color: var(--warn); } .toast.error { border-left-color: var(--error); }
+  .toast > .text { flex: 1 1 auto; overflow-wrap: anywhere; }
+  .toast > button { border: 0; background: none; color: var(--muted); padding: 0 6px; font-size: 1.1em; line-height: 1.2; cursor: pointer; }
+  .toast > button:hover { color: var(--text); }
+  .toast.leaving { opacity: 0; transform: translateX(16px); }
 
   #panel-settings { container-type: inline-size; }
-  #panel-settings:has(#settings-tab-images[aria-selected="true"]) #local-host-disclaimer { display: none; }
+  #panel-settings:has(#settings-tab-client[aria-selected="true"]) #local-host-disclaimer { display: none; }
   .settings-categories { display: flex; gap: 24px; margin-top: 16px; border-bottom: 1px solid var(--rule); }
   .settings-categories button { padding: 7px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: transparent; color: var(--muted); }
   .settings-categories button[aria-selected="true"] { border-bottom-color: var(--accent); color: var(--text); }
+  #settings-client { --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --host-rule: var(--rule); }
+  #settings-client .host-world-category-tabs { display: flex; gap: 22px; margin: 12px 0 20px; border-bottom: 1px solid var(--rule); }
+  #settings-client .host-world-category-tabs button { padding: 9px 0; background: none; border: 0; border-radius: 0; border-bottom: 2px solid transparent; color: var(--muted); }
+  #settings-client .host-world-category-tabs button[aria-selected="true"] { color: var(--accent); border-color: var(--accent); }
+  #local-client-panel fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+  #local-client-panel .host-command-search input { width: 100%; }
+  #local-client-panel .host-images-rows > .host-setting { box-shadow: inset 0 1px 0 #2a2b30; }
+  #local-client-panel .host-image-setting strong { font-weight: 500; font-size: 14px; }
   .settings-grid {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px; margin-top: 24px;
@@ -285,6 +309,16 @@
       <div id="flashes" aria-live="polite"></div>
       <div id="banners" aria-live="polite"></div>
       <div id="countdown-banner"></div>
+      <form id="broadcast-form" class="broadcast-form">
+        <label for="broadcast-message">Broadcast</label>
+        <input type="text" id="broadcast-message" maxlength="200" placeholder="Yellow notice above the chat box" autocomplete="off">
+        <select id="broadcast-kind" aria-label="Broadcast kind">
+          <option value="plain">Plain</option>
+          <option value="poll">Poll</option>
+          <option value="news">Newspost</option>
+        </select>
+        <button type="submit" class="primary" id="broadcast-send">Send</button>
+      </form>
       <div id="panel-settings" role="tabpanel" aria-labelledby="tab-settings">
         <div id="local-host-disclaimer" class="banner warn">
           <div class="text">
@@ -295,12 +329,10 @@
         </div>
         <div class="settings-categories" role="tablist" aria-label="Settings categories">
           <button type="button" id="settings-tab-general" role="tab" aria-selected="true" aria-controls="settings-fields">General</button>
-          <button type="button" id="settings-tab-images" role="tab" aria-selected="false" aria-controls="settings-images" tabindex="-1">Images</button>
+          <button type="button" id="settings-tab-client" role="tab" aria-selected="false" aria-controls="settings-client" tabindex="-1">Client</button>
         </div>
         <div id="settings-fields" role="tabpanel" aria-labelledby="settings-tab-general"></div>
-        <div id="settings-images" role="tabpanel" aria-labelledby="settings-tab-images" hidden>
-          <div id="settings-image-options" class="settings-grid"></div>
-          <div id="settings-image-previews"></div>
+        <div id="settings-client" role="tabpanel" aria-labelledby="settings-tab-client" hidden>
         </div>
       </div>
       <div id="panel-players" role="tabpanel" aria-labelledby="tab-players" hidden></div>
@@ -554,11 +586,21 @@
       row.el.classList.add("settings-wide");
       settingsRows.push(row);
     }
-    var imageOptions = document.getElementById("settings-image-options");
     var gameframe = worldOptions.has("gameframe") ? pluginPanel.optionRow("world", worldOptions.get("gameframe"), null) : null;
-    imageOptions.replaceChildren(...(gameframe ? [gameframe.el] : []));
+    var profile = worldOptions.get("clientProfile");
+    function renderClient() {
+      if (settingsCategory !== "client" && !clientPanel) return;
+      clientPanel ||= window.LocalPanelComponents.clientPanel(document.getElementById("settings-client"), api);
+      clientPanel(gameframe?.el, profile && pluginPanel.currentValue("world", profile), readOnly() || busy(), function (next) {
+        if (!profile || readOnly() || busy()) return;
+        pluginPanel.setEdit("world", profile, next);
+        renderClient();
+      });
+    }
+    refreshClient = renderClient;
+    renderClient();
     catalog.world.forEach(function (option) {
-      if (option.key !== "gameframe" && !settingOrder.includes(option.key)) addWideSetting("world", option);
+      if (option.key !== "gameframe" && option.key !== "clientProfile" && !settingOrder.includes(option.key)) addWideSetting("world", option);
     });
     var optionsByPlugin = new Map();
     catalog.options.forEach(function (o) {
@@ -611,31 +653,28 @@
 
   var sections = ["settings", "players", "plugins", "bots"];
   var settingsCategory = "general";
-  var imagePreviewsMounted = false;
+  var clientPanel, refreshClient;
   function selectSettingsCategory(category) {
     settingsCategory = category;
-    var images = category === "images";
-    ["general", "images"].forEach(function (name) {
+    var client = category === "client";
+    ["general", "client"].forEach(function (name) {
       var button = document.getElementById("settings-tab-" + name);
       button.setAttribute("aria-selected", String(name === category));
       button.tabIndex = name === category ? 0 : -1;
     });
-    document.getElementById("settings-fields").hidden = images;
-    document.getElementById("settings-images").hidden = !images;
-    if (state.tab === "settings") document.querySelector("header .search").hidden = images;
-    if (images && !imagePreviewsMounted) {
-      window.LocalPanelComponents.imagesPanel(document.getElementById("settings-image-previews"), api);
-      imagePreviewsMounted = true;
-    }
+    document.getElementById("settings-fields").hidden = client;
+    document.getElementById("settings-client").hidden = !client;
+    if (state.tab === "settings") document.querySelector("header .search").hidden = client;
+    if (client) refreshClient?.();
   }
   document.querySelector(".settings-categories").addEventListener("click", function (event) {
     var button = event.target.closest("[role=tab]");
-    if (button) selectSettingsCategory(button.id === "settings-tab-images" ? "images" : "general");
+    if (button) selectSettingsCategory(button.id === "settings-tab-client" ? "client" : "general");
   });
   document.querySelector(".settings-categories").addEventListener("keydown", function (event) {
     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
-    var next = event.key === "Home" ? "general" : event.key === "End" ? "images" : settingsCategory === "general" ? "images" : "general";
+    var next = event.key === "Home" ? "general" : event.key === "End" ? "client" : settingsCategory === "general" ? "client" : "general";
     selectSettingsCategory(next);
     document.getElementById("settings-tab-" + next).focus();
   });
@@ -655,7 +694,7 @@
     var title = tab[0].toUpperCase() + tab.slice(1);
     document.getElementById("page-title").textContent = title;
     document.getElementById("search").placeholder = "Search " + title.toLowerCase();
-    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || (tab === "settings" && settingsCategory === "images");
+    document.querySelector("header .search").hidden = tab === "players" || tab === "bots" || (tab === "settings" && settingsCategory === "client");
     document.querySelector(".workspace > footer").hidden = tab === "players" || tab === "bots";
     if (tab === "players") {
       playersPanel ||= window.LocalPlayers.mount(document.getElementById("panel-players"), el, api, flash);
@@ -722,6 +761,9 @@
     document.getElementById("server-power-label").textContent = label === "Stop" ? "■ Stop" : "Start";
     power.disabled = !data.serverStatus || busy || !!data.pending || !!data.countdown?.scheduled;
     document.getElementById("server-restart").disabled = power.disabled || !running;
+    document.getElementById("broadcast-send").disabled = !running;
+    document.getElementById("broadcast-message").disabled = !running;
+    document.getElementById("broadcast-kind").disabled = !running;
     if (playersPanel) playersPanel.setOnline(running);
   }
 
@@ -743,6 +785,29 @@
     controlServer(this.getAttribute("aria-label") === "Stop server" ? "stop" : "start");
   });
   document.getElementById("server-restart").addEventListener("click", function () { controlServer("restart"); });
+  document.getElementById("broadcast-form").addEventListener("submit", async function (event) {
+    event.preventDefault();
+    var input = document.getElementById("broadcast-message");
+    var kind = document.getElementById("broadcast-kind");
+    var send = document.getElementById("broadcast-send");
+    var message = input.value.trim();
+    if (!message) {
+      flash("error", "Enter a broadcast message.");
+      input.focus();
+      return;
+    }
+    send.disabled = true;
+    try {
+      var result = await api("/api/broadcast", { message: message, kind: kind.value });
+      if (!result.ok) throw new Error(result.body?.error || "The server did not accept the broadcast.");
+      flash("info", "Broadcast sent to " + result.body.sent + (result.body.sent === 1 ? " player." : " players."));
+      input.value = "";
+    } catch (error) {
+      flash("error", error.message);
+    } finally {
+      send.disabled = !serverOnline;
+    }
+  });
 
   // ---------- edits, footer ----------
 
@@ -778,6 +843,7 @@
   document.getElementById("discard").addEventListener("click", function () {
     state.edits = { world: {}, plugins: {}, pluginConfig: {} };
     state.rows.forEach(function (r) { r.invalid = false; r.refresh(); });
+    refreshClient?.();
     updateFooter();
   });
 
@@ -851,6 +917,19 @@
     });
   }
 
+  /** What the countdown banner says: `pending` is this page's Apply or an /api/restart, null for a countdown started in game. */
+  function countdownMessage(pending, remaining) {
+    if (!pending) return "A world update countdown started in game is running (" + remaining + " s left). Wait for it or cancel it before saving.";
+    if (pending.restart) {
+      return pending.kind === "countdown"
+        ? "Restarting the server in " + remaining + " s, without a config change."
+        : "Restarting the server now…";
+    }
+    return pending.kind === "countdown"
+      ? "Restarting to apply your changes in " + remaining + " s. world.local.json is written when the countdown ends."
+      : "Restarting now to apply your changes…";
+  }
+
   /** The running countdown: built once per kind, then only its text changes (role=timer is not announced on every tick). */
   function renderCountdownBanner() {
     var box = document.getElementById("countdown-banner");
@@ -873,20 +952,27 @@
         cancellable ? el("button", { type: "button", text: "Cancel", "aria-label": "Cancel the restart", onclick: cancelCountdown }) : null,
       ]));
     }
-    state.countdownText.textContent = ours
-      ? (d.pending.kind === "countdown"
-        ? "Restarting to apply your changes in " + remaining + " s. world.local.json is written when the countdown ends."
-        : "Restarting now to apply your changes…")
-      : "A world update countdown started in game is running (" + remaining + " s left). Wait for it or cancel it before saving.";
+    state.countdownText.textContent = countdownMessage(d.pending, remaining);
   }
 
-  function flash(kind, text) {
+  /** A toast: info fades after 5 s, a warning after 9 s, an error stays; `ms` overrides (0 = until closed). Hovering holds it. */
+  function flash(kind, text, ms) {
     var box = document.getElementById("flashes");
-    var node = el("div", { className: "banner " + kind, role: kind === "error" ? "alert" : "status" }, [
+    var life = ms !== undefined ? ms : kind === "error" ? 0 : kind === "warn" ? 9000 : 5000;
+    Array.prototype.forEach.call(box.children, function (old) { if (old.dataset.text === kind + text) old.remove(); });
+    var timer = null;
+    var close = function () { clearTimeout(timer); node.classList.add("leaving"); setTimeout(function () { node.remove(); }, 250); };
+    var arm = function () { clearTimeout(timer); if (life) timer = setTimeout(close, life); };
+    var node = el("div", { className: "toast " + kind, role: kind === "error" ? "alert" : "status" }, [
       el("div", { className: "text", text: text }),
-      el("button", { type: "button", text: "Dismiss", onclick: function () { node.remove(); } }),
+      el("button", { type: "button", text: "×", "aria-label": "Close", onclick: close }),
     ]);
+    node.dataset.text = kind + text;
+    node.addEventListener("mouseenter", function () { clearTimeout(timer); });
+    node.addEventListener("mouseleave", arm);
     box.insertBefore(node, box.firstChild);
+    while (box.children.length > 5) box.lastChild.remove();
+    arm();
     return node;
   }
 
@@ -937,7 +1023,7 @@
   /** What an accepted Apply came to; stays up until dismissed or the next accepted Apply. */
   function showOutcome(kind, text) {
     clearOutcome();
-    state.outcomeNote = flash(kind, text);
+    state.outcomeNote = flash(kind, text, kind === "info" ? 8000 : 0);
   }
   function clearOutcome() {
     if (state.outcomeNote) state.outcomeNote.remove();
@@ -1071,12 +1157,13 @@
   }
 
   function cancelCountdown() {
+    var plainRestart = !!(state.data && state.data.pending && state.data.pending.restart);
     api("/api/cancel", {}).then(function (res) {
       if (!res.ok) flash("error", "Cancel failed: " + ((res.body && res.body.error) || "HTTP " + res.status));
       else if (res.body && res.body.cancelled) {
         state.applied = false;
         state.appliedHash = null;
-        flash("info", "Restart cancelled. world.local.json was not changed.");
+        flash("info", plainRestart ? "Restart cancelled." : "Restart cancelled. world.local.json was not changed.");
       }
       else flash("warn", "There was no countdown to cancel.");
       load(false);
@@ -1210,7 +1297,7 @@
 
   var initialTab = new URLSearchParams(window.location.search).get("view");
   if (sections.includes(initialTab)) selectTab(initialTab);
-  if (new URLSearchParams(location.search).get("settings") === "images") selectSettingsCategory("images");
+  if (["client", "images", "client-profile"].includes(new URLSearchParams(location.search).get("settings"))) selectSettingsCategory("client");
   load(true);
 })();
 </script>

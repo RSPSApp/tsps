@@ -10,16 +10,35 @@ import { ARROW_KEY_CODES, type ArrowKey, asArrowKey, cameraArrowFor } from "./Ca
 const CHATBOX_INPUT_UID = (162 << 16) | 58;
 const CHATBOX_GROUP = 162;
 /** The chatbox's key listener (script 73) types into the chat line only while both show. */
-const CHAT_LINE_PARTS = [(CHATBOX_GROUP << 16) | 56, (CHATBOX_GROUP << 16) | 57];
+export const CHAT_LINE_PARTS = [(CHATBOX_GROUP << 16) | 56, (CHATBOX_GROUP << 16) | 57];
 
-/** A shown component that takes typed keys (if_setonkey). */
-function listensForKeys(widgets: WidgetManager, widget: WidgetNode | null | undefined): boolean {
+/** A component that takes typed keys (if_setonkey). */
+export function hasKeyListener(widget: WidgetNode | null | undefined): boolean {
     const w = widget as any;
-    if (!w?.eventHandlers?.onKey && !(Array.isArray(w?.onKey) && w.onKey.length > 0)) return false;
-    return !widgets.isEffectivelyHidden(w.uid);
+    return !!w?.eventHandlers?.onKey || (Array.isArray(w?.onKey) && w.onKey.length > 0);
+}
+
+/** A shown component that takes typed keys. */
+function listensForKeys(widgets: WidgetManager, widget: WidgetNode | null | undefined): boolean {
+    return hasKeyListener(widget) && !widgets.isEffectivelyHidden(widget!.uid);
 }
 /** Redraws the chat line from VarC 335; the chatbox key listener (script 73) runs it after each key. */
 export const CHAT_LINE_REDRAW_SCRIPT = 223;
+
+/** Writes "Name: Press Enter to Chat..." over the chat line the cache drew. */
+export function drawLockedChatLine(widgets: WidgetManager | undefined): void {
+    const line = widgets?.getWidgetByUid(CHATBOX_INPUT_UID);
+    const text = typeof line?.text === "string" ? lockedChatLine(line.text) : undefined;
+    if (!widgets || !line || text === undefined || text === line.text) return;
+    line.text = text;
+    widgets.invalidateWidgetRender(line, "wasd-camera");
+}
+
+/** Runs the chatbox's own redraw of the chat line. */
+export function redrawChatLine(client: Pick<OsrsClient, "widgetManager" | "executeScriptListener">): void {
+    const chatbox = client.widgetManager?.findWidget(CHATBOX_GROUP, 0);
+    if (chatbox) client.executeScriptListener(chatbox, [CHAT_LINE_REDRAW_SCRIPT]);
+}
 
 /** WASD camera's on/off switch, wherever it is shown and kept. */
 export interface WasdCameraSetting {
@@ -130,13 +149,7 @@ export class WasdCamera implements KeyRemapper {
      * as RuneLite's setChatboxInput callback sets it. VarC 335 keeps what was typed.
      */
     chatLineRedrawn(): void {
-        if (!this.isChatInputBlocked()) return;
-        const widgets = this.client.widgetManager;
-        const line = widgets?.getWidgetByUid(CHATBOX_INPUT_UID);
-        const text = typeof line?.text === "string" ? lockedChatLine(line.text) : undefined;
-        if (!line || text === undefined || text === line.text) return;
-        line.text = text;
-        widgets.invalidateWidgetRender(line, "wasd-camera");
+        if (this.isChatInputBlocked()) drawLockedChatLine(this.client.widgetManager);
     }
 
     /**
@@ -193,7 +206,6 @@ export class WasdCamera implements KeyRemapper {
     /** Runs the chatbox's own redraw, which calls chatLineRedrawn when it finishes. */
     private redrawChatLine(): void {
         this.redrawPending = false;
-        const chatbox = this.client.widgetManager?.findWidget(162, 0);
-        if (chatbox) this.client.executeScriptListener(chatbox, [CHAT_LINE_REDRAW_SCRIPT]);
+        redrawChatLine(this.client);
     }
 }

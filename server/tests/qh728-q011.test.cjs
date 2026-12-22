@@ -248,6 +248,11 @@ test('Brother Kojo watch route uses the canonical chart/sextant variant and gran
   assert.ok(dialogueIndex['3606'].some(entry => entry.page === 'Transcript:Brother Kojo' &&
     entry.variants.includes('with-a-chart-and-sextant-in-the-inventory')), 'the generated index exposes the natural page/variant');
 
+  // Capture 2597: the watch is in the pack as its item box opens; the receive step after it adds nothing.
+  const box = { player: p, npcId: K, kind: 'message', stepId: 'TTCGJG', handled: false };
+  h.events['npc-dialogue:action'].forEach(handler => handler(box));
+  assert.deepEqual(box.box, { items: [core.ItemIdentifiers.WATCH] }, 'an item box showing the watch');
+  assert.equal(p.items.get(core.ItemIdentifiers.WATCH), 1, 'the watch is given as the box opens');
   const receive = { player: p, npcId: K, stepId: '-2P78v', handled: false };
   h.events['npc-dialogue:action'].forEach(handler => handler(receive));
   assert.equal(receive.handled, true);

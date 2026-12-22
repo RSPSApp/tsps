@@ -10,7 +10,11 @@ const ALREADY_CHARTED = "You have already charted this and can get no further in
 const NO_ROOM = "You don't have enough inventory space.";
 /** Locs whose gameval name differs from their task's row name. */
 const LOC_NAMES = Object.freeze({ generic_rowboat_port_khazard: "sailing_charting_generic_rowboat_strait_of_khazard" });
-/** The two tasks charted by using a Port Sarim loc (the Wiki: the board at 3030,3198, the station at 3029,3207). */
+/**
+ * The two tasks charted by using a Port Sarim loc (the Wiki: the board at 3030,3198, the station at
+ * 3029,3207). The object listener lower-cases the option it hands hooks; bot and plugin callers
+ * build the event themselves, so the option is compared without case.
+ */
 const USED_AT_PORT_SARIM = Object.freeze([
   { key: "generic_board_port_sarim", name: "Notice board", option: "Inspect" },
   { key: "generic_salvage_station_port_sarim", name: "Salvaging station", option: "Sort-salvage" },
@@ -18,7 +22,9 @@ const USED_AT_PORT_SARIM = Object.freeze([
 const PORT_SARIM_REACH = 3;
 /**
  * The crab statue on Wintumber Island also hands over a Medallion fragment (rsprox 944: the
- * collection log line, then this object box, with the fragment in the inventory).
+ * collection log line, then this object box, with the fragment in the inventory). Charting it
+ * while ashore unlocks the crab dance emote (Wiki: Wintumber Island). A later Chart while ashore
+ * still unlocks it if the monument was already charted. Charting from the boat does not.
  */
 const CRAB_STATUE = Object.freeze({
   key: "generic_crab_statue",
@@ -40,8 +46,20 @@ function spotsByLoc() {
   return byLoc;
 }
 
+/** Ashore at the monument, not on a boat. The Wiki only unlocks the emote from the island. */
+function ashore(player) {
+  return common.core().Sailing.instanceAboard(player) == null;
+}
+
+/** Charting the monument while ashore unlocks the crab dance. No unlock line is recorded. */
+function unlockCrabDance(player) {
+  if (!ashore(player)) return;
+  common.api().emitCustomEvent("emotes:unlock", { player, varbit: "emote_crab" });
+}
+
 function chart(player, spot) {
   if (common.isCharted(player, spot)) {
+    if (spot.key === CRAB_STATUE.key) unlockCrabDance(player);
     player.sendMessage(ALREADY_CHARTED);
     return;
   }
@@ -49,7 +67,9 @@ function chart(player, spot) {
   common.afterHelm(player, () => {
     if (common.isCharted(player, spot) || !roomForReward(player, spot)) return;
     player.performAnimation(new (common.core().Animation)(SEQ_WRITING));
-    if (common.complete(player, spot) && spot.key === CRAB_STATUE.key) crabFragment(player);
+    if (!common.complete(player, spot) || spot.key !== CRAB_STATUE.key) return;
+    crabFragment(player);
+    unlockCrabDance(player);
   });
 }
 
@@ -83,11 +103,15 @@ function onLoc(event) {
 /** The board's Inspect and the station's Sort-salvage chart their task first, then go on as usual. */
 function onPortSarimLoc(event) {
   const name = event.definition?.getName?.();
-  const used = USED_AT_PORT_SARIM.find((each) => each.name === name && each.option === event.option);
+  const option = String(event.option ?? "").toLowerCase();
+  const used = USED_AT_PORT_SARIM.find((each) => each.name === name && each.option.toLowerCase() === option);
   if (!used) return;
   const spot = common.spotByKey(used.key);
-  const [x, y] = spot?.location ?? [];
-  if (!spot || Math.max(Math.abs(event.location.x - x), Math.abs(event.location.y - y)) > PORT_SARIM_REACH) return;
+  const location = spot?.location;
+  if (!Array.isArray(location) || location.length < 2) return;
+  const [x, y] = location;
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+  if (Math.max(Math.abs(event.location.x - x), Math.abs(event.location.y - y)) > PORT_SARIM_REACH) return;
   if (!common.isCharted(event.player, spot)) common.complete(event.player, spot);
 }
 

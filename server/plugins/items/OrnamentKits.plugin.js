@@ -182,6 +182,28 @@ function cosmeticOnDeath(query) {
   }
 }
 
+/** Ordinary recolours only: free preset/restricted copies must never become real loot. */
+function deathRecolour(item) {
+  const entry = byResult.get(item?.getId?.());
+  return entry?.cleaningCloth && !restricted(item) && !item.isLostOnDeath?.() ? entry : null;
+}
+
+/** Items Kept on Death rev15403330: an unprotected PvP recolour drops its base, destroying the dye. */
+function loseRecolourOnPvpDeath(event) {
+  const entry = deathRecolour(event.item);
+  if (!entry || event.kept || event.shouldDropItems !== true || !event.killer
+    || event.killer === event.player || event.killer.isPlayer?.() !== true) return;
+  // PlayerDeath already selected dangerous loss and captured the killer before its animation.
+  // Do not requalify current tiles: that killer may have left the area while the victim was dying.
+  // Keep the same item/count/metadata. Generic death routing retains loot ownership, keys and mode policy.
+  event.item.setId(entry.base);
+  event.dropEligible = event.item.isPlayerTradeable();
+}
+
+function lostRecolourToPvpKiller(query) {
+  if (deathRecolour(query.item)) query.lost = true;
+}
+
 /** Revert from the item's Revert/Dismantle option, returning the kit for entries that specify it. */
 function revertItem(event) {
   if (event.option !== "Revert" && event.option !== "Dismantle" && event.option !== "Detach") {
@@ -276,6 +298,8 @@ module.exports = {
     api.onItemOnItem(cleanDye, { noted: false });
     api.onItemAction(revertItem);
     api.onCustomEvent("player-death:cosmetic", cosmeticOnDeath);
+    api.onPlayerDeathItemDrop(loseRecolourOnPvpDeath);
+    api.onCustomEvent("items:lost-to-pvp-killer", lostRecolourToPvpKiller);
     api.log("registered", { pairs: byKitAndBase.size, variants: byResult.size });
   },
 };

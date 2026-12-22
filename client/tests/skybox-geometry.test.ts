@@ -77,7 +77,8 @@ assert.deepEqual(uniforms, [3200, -5, 3400], "Center the cache model on the curr
 assert.deepEqual(pipelines.map(pipeline => [
     pipeline.fragment?.entryPoint, pipeline.multisample?.count, pipeline.depthStencil?.depthWriteEnabled,
 ]), [
-    ["fs_skybox", 1, false], ["fs_hdrSkybox", 1, false], ["fs_hdrSkybox", 4, false],
+    // The HDR pass is only drawn multisampled here, so its single-sampled pipeline is never built.
+    ["fs_skybox", 1, false], ["fs_hdrSkybox", 4, false],
 ], "SD and HDR pipelines keep alpha blending and never write world depth");
 skybox.setModel(-1);
 skybox.draw(pass, camera, "bgra8unorm", 1);

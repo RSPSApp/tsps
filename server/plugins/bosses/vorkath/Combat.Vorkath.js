@@ -6,11 +6,14 @@
  * impact graphics, messages and breath side-effects exactly when the hit does. Counters and
  * phases live on NPC attributes (the method is rebuilt every attack); the ticking special
  * tasks live in Specials.Vorkath.js. Damage rules (immunity, halving, Crumble Undead,
- * reflected hits) are enforced in modifyHit below, never here.
+ * reflected hits) are enforced in spawnImmune and modifyHit below, never here.
  */
 const Shared = require("./Shared.Vorkath");
 const Specials = require("./Specials.Vorkath");
 const { getDragonfireProtectionTier, DragonfireProtectionTier, emitDragonfireBreath, sendDragonfireMessages } = require("../../combat/DragonfireProtection");
+
+/** Awake, in the quest's fight and after it. */
+const VORKATH_IDS = new Set([Shared.QUEST_AWAKE_ID, Shared.AWAKE_ID]);
 
 const MELEE_ANIMATION = 7951;
 const RANGED_ANIMATION = 7952;
@@ -31,10 +34,8 @@ const PRAYER_IMPACT_GFX = 1473;
 
 /** The breaths' names in her messages (rsprox captures). */
 const BREATH_NAMES = Object.freeze({ dragonfire: "fiery", venom: "venomous", prayer: "corrupting" });
-const PRAYERS_DISABLED_MESSAGE = "<col=ff3045>Your prayers have been disabled!</col>";
+const PRAYERS_DISABLED_MESSAGE = "@mes_hl_red@Your prayers have been disabled!</col>";
 const IMMUNE_MESSAGE = "The dragon is currently immune to your attacks.";
-const IMMUNE_TOLD_ATTRIBUTE = "vorkath:immune-told";
-const IMMUNE_MESSAGE_SPACING = 5;
 /** Multi-hour poison immunity: Vorkath is immune outright (Wiki) and the engine has no
  * innate NPC immunity, so hits keep the timer topped up (see modifyHit). */
 const POISON_IMMUNITY_SECONDS = 3600;
@@ -125,12 +126,13 @@ function breathOutcome(npc, player, variant) {
 /**
  * Tile-targeted shots use the captured flight values (delay, duration, arc), with
  * heights quartered like DoomShared does: this engine's height params run 4x
- * below capture units. They leave from her middle, not the corner of her 7x7 body.
+ * below capture units. They leave from her head toward the tile, at progress 128 (live).
  */
 function sendTileProjectile(npc, tile, projectileId, flight) {
+  const to = new core.Location(tile.x, tile.y, npc.getLocation().getZ());
   new core.Projectile(
-    core.Projectile.centreOf(npc),
-    new core.Location(tile.x, tile.y, npc.getLocation().getZ()),
+    Shared.headTile(core, npc, to),
+    to,
     null,
     projectileId,
     flight.delay,
@@ -138,18 +140,23 @@ function sendTileProjectile(npc, tile, projectileId, flight) {
     flight.startHeight,
     flight.endHeight,
     npc.getPrivateArea(),
-  ).withAngle(flight.angle).sendProjectile();
+  ).withAngle(flight.angle).withProgress(Shared.LOB_PROGRESS).sendProjectile();
 }
 
 const FIREBALL_FLIGHT = { delay: 0, duration: 120, angle: 46, startHeight: 85, endHeight: 9 };
 const FIREBALL_IMPACT_HEIGHT = 38;
+/** Live: the bomb's launch (7960) goes out with a 2-cycle delay; the spawn's throw has none. */
+const FIREBALL_ANIMATION_DELAY = 2;
 
 function globalGraphic(npc, gfxId, height, tile) {
   return Shared.tileGraphic(core, npc, gfxId, height, tile);
 }
 
 function launchFireball(npc, target) {
-  npc.performAnimation(new core.Animation(HIGH_ANIMATION));
+  // Set directly: Animation's second argument reads 0-2 as a priority.
+  const launch = new core.Animation(HIGH_ANIMATION);
+  launch.delay = FIREBALL_ANIMATION_DELAY;
+  npc.performAnimation(launch);
   Shared.playSound(target, Shared.SOUND.FIREBALL_LAUNCH, 20);
   afterTicks(1, target, () => {
     if (!npc.isRegistered?.() || (npc.getHitpoints?.() ?? 1) <= 0) return;
@@ -164,7 +171,7 @@ function launchFireball(npc, target) {
 function explodeFireball(npc, tile) {
   const viewers = globalGraphic(npc, DRAGONFIRE_IMPACT_GFX, FIREBALL_IMPACT_HEIGHT, tile);
   Shared.areaSound(npc, Shared.SOUND.FIREBALL_IMPACT, tile, Shared.SOUND_RANGE.FIREBALL_IMPACT);
-  const roll = core.Misc.getRandom(Shared.FIREBALL_MAX);
+  const roll = Shared.fireballRoll((n) => core.Misc.getRandom(n));
   for (const viewer of viewers) {
     const position = viewer.getLocation();
     if ((viewer.getHitpoints?.() ?? 1) <= 0) continue;
@@ -204,7 +211,6 @@ function modifyHit(event) {
   keepPoisonImmune(npc);
   const hits = hit.getHits?.() ?? [];
   if (hits.length === 0) return;
-  if (hits.length === 0) return;
   if (hits.some((part) => part.isReflected?.() === true)) {
     zeroHits(hit, hits);
     return;
@@ -219,11 +225,6 @@ function modifyHit(event) {
     return;
   }
   const phase = npc.getAttribute?.(Shared.ATTR_PHASE) ?? Shared.PHASE_ACTIVE;
-  if (phase === Shared.PHASE_SPAWN) {
-    zeroHits(hit, hits);
-    tellImmune(attacker);
-    return;
-  }
   if (phase === Shared.PHASE_ACID) {
     for (const part of hits) {
       part.setDamage(Math.floor((part.getDamage?.() ?? 0) / 2));
@@ -233,17 +234,33 @@ function modifyHit(event) {
 }
 
 /**
- * During the spawn her hits land as 0 with "The dragon is currently immune to your attacks."
- * (rsprox captures). The message shows on about 2 in 5 of those hits; the 5-tick spacing
- * is ours.
+ * An attack made during the spawn does nothing and says so as it is made, each time; a shot already in flight
+ * as the phase began lands in full (rsprox captures, 270-odd spawn phases, e.g. rsprox_transcripts/227/00100.txt).
  */
-function tellImmune(attacker) {
-  const player = attacker?.isPlayer?.() ? attacker.getAsPlayer() : null;
-  if (!player) return;
-  const now = core.World.getProcessCycle();
-  if (now < (player.getAttribute(IMMUNE_TOLD_ATTRIBUTE) ?? 0)) return;
-  player.setAttribute(IMMUNE_TOLD_ATTRIBUTE, now + IMMUNE_MESSAGE_SPACING);
-  player.sendMessage(IMMUNE_MESSAGE);
+function spawnImmune(event) {
+  if ((event.npc.getAttribute?.(Shared.ATTR_PHASE) ?? null) !== Shared.PHASE_SPAWN) return;
+  event.immune = true;
+  if (event.attacker?.isPlayer?.() && !event.hit.isStatusDamage?.()) event.attacker.getAsPlayer().sendMessage(IMMUNE_MESSAGE);
+}
+
+/** "magic:thrall-attack": no thrall hurts Vorkath (the Wiki infobox: immunethrall = Yes). */
+function thrallAttack(event) {
+  if (VORKATH_IDS.has(event.target?.getId?.())) event.cancelled = true;
+}
+
+/** Wiki: Crumble Undead hits the spawn only "provided that the player's Magic attack bonus is above -64". */
+const CRUMBLE_MIN_MAGIC_BONUS = -64;
+
+/**
+ * Crumble Undead never splashes on the spawn (Wiki: it "will always hit") above that bonus. The roll
+ * comes as the spell is cast, while the caster's combat still holds it.
+ */
+function crumbleAlwaysHits(roll) {
+  if (roll.target?.getId?.() !== Shared.SPAWN_ID || !roll.attacker?.isPlayer?.()) return;
+  const spellId = roll.attacker.getCombat?.().getCastSpell?.()?.spellId?.() ?? null;
+  if (spellId !== core.CombatSpells.CRUMBLE_UNDEAD.spellId()) return;
+  const bonus = roll.attacker.getBonusManager?.().getAttackBonus?.()[core.BonusManager.ATTACK_MAGIC] ?? 0;
+  if (bonus > CRUMBLE_MIN_MAGIC_BONUS) roll.forceAccurate = true;
 }
 
 function zeroHits(hit, hits) {
@@ -259,10 +276,15 @@ function keepPoisonImmune(npc) {
   npc.getCombat?.().getPoisonImmunityTimer?.().start?.(POISON_IMMUNITY_SECONDS);
 }
 
+/**
+ * Crumble Undead always kills the spawn (Wiki; live: 38 on each of five casts). The hit carries its
+ * spell: a hand cast's spell is cleared from the caster's combat once cast, before the hit lands.
+ */
 function crumbleSpawn(npc, hit) {
   const attacker = hit.getAttacker?.();
   if (!attacker?.isPlayer?.()) return;
-  const spellId = attacker.getCombat?.().getCastSpell?.()?.spellId?.() ?? null;
+  const spell = hit.getSpell?.() ?? attacker.getCombat?.().getCastSpell?.() ?? null;
+  const spellId = spell?.spellId?.() ?? null;
   if (spellId !== core.CombatSpells.CRUMBLE_UNDEAD.spellId()) return;
   const hits = hit.getHits?.() ?? [];
   if (hits.length === 0) return;
@@ -363,10 +385,9 @@ function combatClass() {
         CombatFactory.poisonEntity(target, 6, 2);
       }
       if (breath.variant === Shared.Attack.PRAYER) {
-        PrayerHandler.deactivatePrayers(target);
+        // Live: silent (six of six); the prayer sound after it is the player turning one back on.
+        PrayerHandler.deactivatePrayers(target, false);
         target.sendMessage(PRAYERS_DISABLED_MESSAGE);
-        // Captured a tick after the hit.
-        afterTicks(1, target, () => Shared.playSound(target, Shared.SOUND.PRAYERS_DISABLED));
       }
     }
 
@@ -391,7 +412,10 @@ function attach(pluginApi) {
   core = pluginApi.core;
   PrayerHandler = pluginApi.getPrayerHandler();
   CombatFactory = pluginApi.getCombatFactory();
+  pluginApi.onNpcImmune([...VORKATH_IDS], spawnImmune);
+  pluginApi.onCustomEvent?.("magic:thrall-attack", thrallAttack);
   pluginApi.onNpcHitModify(modifyHit);
+  pluginApi.onCombatHitRoll(crumbleAlwaysHits);
   pluginApi.registerNpcCombatMethodProvider(
     [core.NpcIdentifiers.VORKATH_4, core.NpcIdentifiers.VORKATH_5],
     combatClass(),
@@ -406,5 +430,5 @@ module.exports = {
   edgeDistance,
   isAdjacent,
   breathOutcome,
-  _test: { edgeDistance, isAdjacent, breathMessages, sendBreathLine },
+  _test: { edgeDistance, isAdjacent, breathMessages, sendBreathLine, crumbleAlwaysHits },
 };

@@ -40,7 +40,15 @@ new attribute is absent, so a pre-upgrade save keeps its successful pool claims.
 the Kalphite Queen, Guardians of the Rift, clue tiers and the pages above).
 
 - **The log's own tally** (`clog.counts`) is the fallback for a category nobody answers for.
-- **Still absent:** the per-item `collection_item_*` varbits.
+- **Page and item varbits:** every `collection_*_completed` page with a current category is sent
+  0/1 at login and 1 when it completes (124 pages; The Fractured Archive has no completion varbit
+  in this cache, and `collection_other_venators_completed` has no category). A page's slug is its
+  varbit name without `collection_` and `_completed`, and the alias table maps it to the category
+  (`other_motherlode` → Motherlode Mine, `bosses_zulrah` → Zulrah, `clues_easy` → Easy Treasure
+  Trails, ...). An incomplete page is sent **0**, never left unset, because the category row's
+  colour comes from this flag. The `collection_item_*` varbits are the obtained counts, clamped to
+  each varbit's width, sent at login and after every obtain (repeat fills included), not only when
+  a slot first fills.
 
 From another plugin:
 
@@ -60,7 +68,7 @@ api.emitCustomEvent("collection-log:stored-count", { player, category: "Temporos
 **Admin command:**
 - `::clog <item name|id> [amount]` obtains through the real path;
 - `::clog count <category> <n>` sets a count;
-- `::clog reset` clears the log.
+- `::clog reset` clears the log, including every page and item varbit.
 
 ## The cache
 
@@ -69,7 +77,18 @@ api.emitCustomEvent("collection-log:stored-count", { player, category: "Temporos
 | Tabs | Structs 471–475: param 682 the name, 683 an enum of category key → category struct, 684 the tab index |
 | A category | Struct param 689 the name, 690 an enum of position → item |
 
-Our cache (revision 237) has 5 tabs, 122 categories and 1,703 distinct items. Live OSRS, where the captures come from, has a few more categories (57 boss categories to our 55), so category keys differ between the two. The client uses the same cache as the server, so they always agree with each other.
+Our cache (revision 242) has 5 tabs, 125 categories and 1,738 distinct items. Live OSRS captures
+can come from a different revision, so category keys may differ between the two. The client uses
+the same cache as the server, so they always agree with each other.
+
+The same item can exist under several cache ids: an unused or older copy can share its name and
+cache definition with the one slot the log holds. An id that is not itself a log slot, whose name
+belongs to exactly one slot and whose examine, price, weight, model, rendering, tradeability, note
+link and wear slots match it, fills that slot (the old `Coal bag` 764 and `Gem bag` 766 fill 12019
+and 12020); a noted copy fills its unnoted slot. An item with its own bank placeholder is a
+released item in its own right, not a copy (a pet variant is the exception: it fills the base
+pet's slot), and placeholders own nothing. A name shared by several slots (the many
+`Chompy bird hat` ids) is left alone.
 
 The client reads the log straight from its cache too. It used to override these enums and struct params with a bundled snapshot of an older cache (revision 235, `client/common/collectionlog/`). That put its categories one off from the cache, e.g. Zulrah at 53 instead of 54, so the snapshot was removed.
 
@@ -123,6 +142,34 @@ The client reads the log straight from its cache too. It used to override these 
 | 5 ticks later | The total, highscore and tab counts, and the recent items shifted down |
 | 13 ticks after the popup opened | The popup is closed |
 
+**When the popup opens.** Every recording with a "New item added to your collection log" line was checked: 1,140 lines in 464 recordings. In 914 of them a popup (660, script 3343) followed. Of those, 890 had no popup already showing, and in all 890 the popup came on the line's tick or one tick after it. Grouped by where the item came from (the tick's client input, then the line's neighbours):
+
+| Where the item came from | Live: same tick | Live: 1 tick later | Ours before | Ours now |
+| --- | --- | --- | --- | --- |
+| A loc or NPC option in that tick (oploc, opnpc) | 3 | 71 | 71 match | 71 match |
+| A kill's drop (kill count, drop line or ground drop), champion scrolls apart | about 26 | 349 | about 26 match | 349 match |
+| A champion scroll (7 of 7, e.g. 242/920224 t350) | 7 | 0 | 7 match | 7 match |
+| A raid chest's "found something special" (8 Theatre of Blood, 1 Chambers of Xeric) | 1 | 8 | 1 match | 9 match |
+| A Treasure Trail reward casket | 70 | 0 | 70 match | 70 match |
+| Another interface or inventory click (if_button, resume) | 68 | 4 | 68 match | 68 match |
+| No client input, other | 117 | 157 | 117 match | about 201 match |
+| Other (walk clicks, challenge timeboard, an item op) | 4 | 5 | 4 match | 4 match |
+
+The rule now:
+- **A tick after the line:** loot, meaning every `npc-drops:roll` (a kill's drop, and the reward rolls of Wintertodt, Tempoross, the Guardians of the Rift, the Gauntlet, the raids and the rest), the Theatre of Blood chest and salvage sorting (`popupLater` on `collection-log:obtain`; sorting 7 of 7 late, e.g. 242/900184 t875, 243/921434 t315), and an item handed over while a loc or NPC option is being handled (`api.inLocOrNpcInteraction(player)`). A roll, or one drop in it, opts out with `popupLater: false`.
+- **On the line's tick:** everything else, including champion scrolls (`gateScrollDrops` marks the scroll it keeps), the Doom of Mokhaiotl's loot, skilling rolls and pets (Hespori seed, Rocky, rock golem), marks of grace, interface rewards (Treasure Trail caskets, the Rogues' Den crates, Kovac's reward) and random events.
+
+**The Doom of Mokhaiotl's loot is logged when it is claimed, not on the kill.** All 7 recorded Doom lines (6 claims) come as the player confirms "Are you sure you want to claim your loot?", while the end-of-level interface (919) reopens on its claiming screen, after any number of levels: on the confirm's own tick in 235/03340 t3322, t4189 and t4711, 234/03285 t9700 and 237/01164 t661 (two lines), and one tick after it in 235/03342 (confirm t519, line t520). The popup comes on the line's tick for 5 of the 7; the Demon tear's in 234/03285 (t9731, behind three Combat Achievement popups) and in 237/01164 (t674, behind the waystone's) opens later, queued behind another popup. Its roll passes `collectionLog: false`, and the run logs its pile as it is kept (`keepLoot`: Claim & Leave, or leaving with the loot sent to the lobby's chest). Loot lost to a death is never logged. Ours asks the same question (popup 289, script 4212) and claims and logs on its Confirm, so the line comes on the confirm's tick. The Dom pet is not part of this: Pets takes it out of the delve's roll and logs it on the kill (`syncCollectionLog`). No recording shows the lobby-chest route or the Dom's line.
+
+The line and the sound always stay on their own tick. Several items queue as ever, each popup a tick after its line. A player who leaves the world in that tick gets no popup; the item is logged either way.
+
+The no-input row is estimated from the items' sources: 118 of its 157 late lines are loot or loc rewards, and 72 of its 117 same-tick lines are skilling, pets or interface rewards. In all, about 779 of the 890 now match, up from 364. About 111 are left that no rule we found separates:
+- about 26 kill drops that came on the line's tick (the 7 champion scrolls are taken out of the earlier 33);
+- about 73 in the no-input row, 38 of them items we could not place;
+- 3 loc or NPC options on the line's tick;
+- 4 interface clicks a tick later;
+- 5 in the "Other" row.
+
 **The Collection log book** (item 22711), as captured (rsprox local 1001237, rev 231): "Read" opens the log as above on the **next** tick (ticks 2185 and 2245, both one tick late); "Collections overview" opens the overview on the click's tick (tick 2197), sending `current_runeday` first. From the book there is no log to close, so no `if_closesub` or script 2158 comes before it; with the log already open it is closed first, as from the burger.
 
 A boss category's **Combat Achievements button** (621:21) closes the log and opens that boss's Combat Achievements page (`combat-achievements:open`; [combat-achievements.md](combat-achievements.md)).
@@ -133,7 +180,8 @@ A boss category's **Combat Achievements button** (621:21) closes the log and ope
 - **The book's return to a POH bookcase** (captured in local 1001237 at tick 2251: `poh_larder_examine`, sound 1412, "You return the book to the bookcase."): left to Construction.
 - **The worn book's options** ("Collection Log", "Collections Overview" on the equipment tab): no recording, so unhandled. Whether a later click cancels the book's one-tick Read is not captured either; ours doesn't.
 - **`current_runeday` from the side journal's summary tab**, which live also sends; that tab is not part of the log.
-- **The per-item varbits** OSRS sends at login for a few items (`collection_item_*`, e.g. Zulrah's scales) and the `collection_other_*_completed` flags.
+- **The per-item varbits' unresolved symbols and `collection_other_venators_completed`** stay
+  unsent: the cache names no current category or item for them.
 - **Loot that doesn't go through `npc-drops:roll` yet:** additional reward sources, raids chests and clue caskets. Each needs a `collection-log:obtain` in a follow-up; unimplemented content has no acquisition route yet.
 - **The remaining "opened" and "completed" counts:** boss pages (including Dagannoth Kings and The
   Mad Angel) and Last Man Standing's games played, wins and kills now answer (see "A category's

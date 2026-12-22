@@ -116,12 +116,13 @@ for (const config of [
     } finally {Math.random=saved;}
   });
   const gains=[],payloads=[],addXp=skills.addExperiences.bind(skills),emit=PM.emitCustomEvent.bind(PM);
-  let successes=0;
+  let successes=0; const streaks=[];
   t.mock.method(skills,'addExperiences',(skill,amount)=>{if(skill===core.Skill.MINING)gains.push(amount);return addXp(skill,amount);});
   t.mock.method(PM,'emitCustomEvent',(name,request)=>{
     const result=emit(name,request);
     if(request?.player===p) {
       if(name==='mining:success')successes++;
+      if(name==='mining:streak')streaks.push(request.streak);
       if(name==='storage:gather'&&request.itemId===oreId)payloads.push(request.xp);
     }
     return result;
@@ -130,6 +131,7 @@ for (const config of [
   await f.c.dispatch([{type:'object_option',id:rockId,x:x+1,y,action:'Mine'}]);
   for(let i=0;i<90&&successes===0;i++) miningCancellationTurn(f);
   assert.equal(successes,1,'one actual base gather, without recursive relic gathers');
+  assert.deepEqual(streaks,[1],'the first landed roll starts a streak (a league\'s rocks in a row)');
   const logical=config.armour?2:1, duplicate=config.slots===1?0:logical;
   const each=baseXp*config.multiplier;
   assert.deepEqual(gains,Array(logical+duplicate).fill(each),'only delivered duplicates earn their matching outfit XP');
@@ -385,4 +387,41 @@ test('Varrock armour ordinary ore tier boundaries through the registered listene
       assert.equal(request.bonuses.length,tier>=minimum ? 1 : 0,`tier ${tier}, ore ${oreId}`);
     }
   }
+});
+
+// "Mine 5 gem rocks in a row without failing in Shilo Village": a streak is one mine's. Rolls landed
+// on the same rock type in another mine start it again, so four elsewhere and one in Shilo are not five.
+test('a mining streak is one mine\'s: the same rock type in another mine starts it again', async t=>{
+  const f=actor(t,1666,3136), p=f.p, I=core.ItemIdentifiers;
+  p.setAttribute('bot-skip-persistence',true);
+  const skills=p.getSkillManager();
+  skills.setMaxLevel(core.Skill.MINING,99); skills.setCurrentLevel(core.Skill.MINING,99);
+  p.getInventory().add(new core.Item(I.RUNE_PICKAXE),false);
+  const rockId=core.CacheDefinitions.getLocId('ironrock2');
+  const streaks=[], emit=PM.emitCustomEvent.bind(PM);
+  t.mock.method(PM,'emitCustomEvent',(name,request)=>{
+    if(name==='mining:streak'&&request?.player===p)streaks.push(request.streak);
+    return emit(name,request);
+  });
+  const mineOnce=async(x,y)=>{
+    p.moveTo(new core.Location(x,y,0)); p.needsPlacement=false;
+    const at=new core.Location(x+1,y,0), rock=new core.GameObject(rockId,at,10,0,null);
+    core.ObjectManager.register(rock,true);
+    t.after(()=>{ const current=core.MapObjects.get(rockId,at,null); if(current===rock)core.ObjectManager.deregister(rock,true); });
+    const before=streaks.length;
+    const saved=Math.random;
+    Math.random=()=>/\bat rollAttempt \(/.test(new Error().stack)?0.01:0.99;
+    try {
+      await f.c.dispatch([{type:'object_option',id:rockId,x:x+1,y,action:'Mine'}]);
+      for(let i=0;i<90&&streaks.length===before;i++) miningCancellationTurn(f);
+    } finally {Math.random=saved;}
+    for(const task of [...core.TaskManager.activeTasks,...core.TaskManager.pendingTasks.toArray()]) if(task.originalRockObject===rock)task.stop();
+    return streaks.slice(before);
+  };
+  assert.deepEqual(await mineOnce(1666,3136),[1]);
+  assert.deepEqual(await mineOnce(1666,3139),[2],'another rock of the type in the same mine carries the streak on');
+  assert.deepEqual(await mineOnce(3222,3218),[1],'the same rock type in another mine starts again');
+  const {sameMine}=require('../plugins/skills/Mining.plugin');
+  assert.equal(sameMine({x:2823,y:3001},{x:2830,y:9390}),true,'Shilo Village\'s surface and underground gem rocks are one mine');
+  assert.equal(sameMine({x:2117,y:3903},{x:2823,y:3001}),false,'Lunar Isle is not Shilo Village');
 });

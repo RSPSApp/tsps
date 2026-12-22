@@ -75,8 +75,10 @@ Never edit generated JSON by hand.
   capture (`<br>`) become spaces.
 - **The dataset:** `Joshua-F/osrs-examines@771afcf0e0661d6f3ea72a5b5090e58099e73afd` (2026-11-25), `locs.csv` +
   `npcs.csv`. Update `REVISION` and `HASHES` in the fork’s `scripts/examines/gaps.py` after auditing a newer export.
-- **Four known holes:** both Hallowed Sepulchre coffins (12110, 12111) and both Hunter guild
-  members (13423, 13424) have an empty examine in the capture, so they still fall back.
+- **Five objects** in revision 243 are absent from the capture and use the generic fallback.
+  They are Debris (63484, 63485), Shipwreck (63929), Gap (63935) and Cooking pot (63941).
+- **Four NPCs** have empty examine text in the capture and still fall back.
+  They are the Hallowed Sepulchre coffins (12110, 12111) and Hunter guild members (13423, 13424).
 - **Pruning:** `tests/osrs-examines-import.test.cjs` fails if a gap id gains text from another
   source; regenerate the gaps when the Wiki dump catches up.
 
@@ -92,7 +94,7 @@ Never edit generated JSON by hand.
 
 The item cache has no examine for either, so `ItemDefinition.getExamine()` supplies it:
 
-- **Noted items** all use `Swap this note at any bank for the equivalent item.` — one shared
+- **Noted items** all use `Swap this note at any bank for the equivalent item` — one shared
   line, not per-item text.
 - **Bank placeholders** (the faded bank slot entries, `placeholderTemplate` set in the cache)
   examine as the real item they stand in for, through the cache's `placeholder` id.

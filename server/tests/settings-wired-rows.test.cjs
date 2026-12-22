@@ -306,6 +306,21 @@ test('every wired row is in the cache, is the type its handler expects, and name
   }
 });
 
+test('snow overlays show the inverse of the disabled varbit, and a click keeps that choice', () => {
+  const SNOW = 436;
+  const DISABLED = 16236;
+  assert.equal(catalog.get(SNOW), TOGGLE);
+  assert.equal(settingsJson[SNOW].varbit, DISABLED);
+  assert.deepEqual(readerCase(TOGGLE_READER, SNOW), [[0, 1], [PUSH_VARBIT, DISABLED], [4001, 0]]);
+  const p = player();
+  assert.equal(p.getPacketSender().getVarbit(DISABLED), 0, 'a fresh account still shows the snow');
+  assert.equal(click(p, SNOW), true);
+  assert.equal(p.getPacketSender().getVarbit(DISABLED), 1, 'the click turns the overlays off');
+  const next = player(p.attributes);
+  handlers.restoreSettings({ player: next });
+  assert.equal(next.getPacketSender().getVarbit(DISABLED), 1, 'the choice comes back at login');
+});
+
 test('a wired toggle flips on click, and its choice comes back at the next login', () => {
   for (const [id, varbit] of Object.entries({ ...TOGGLES, ...SAVED_TOGGLES })) {
     const p = player();

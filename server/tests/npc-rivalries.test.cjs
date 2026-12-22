@@ -18,8 +18,8 @@ const core = PluginManager.getCoreApi();
 const LIZARDMAN = core.NpcIdentifiers.LIZARDMAN;
 const LIZARDMAN_SHAMAN = core.NpcIdentifiers.LIZARDMAN_SHAMAN;
 const CANYON_SOLDIER = core.NpcIdentifiers.SOLDIER_9;
-/** Lizardman Canyon, east of the canyon soldiers' spawns. Nothing here reads the map. */
-const FIELD = { x: 1480, y: 3700 };
+/** North-east of Lizardman Canyon, in single-way combat. Nothing here reads the map. */
+const FIELD = { x: 1480, y: 3740 };
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));

@@ -204,6 +204,9 @@ function spawnEncounter(session) {
   // way. The engine otherwise stands its ground once in range (Combat.ts); this is the
   // same combat:close-in flag ToA's Akkha uses to keep walking in while attacking.
   boss.setFlag?.("combat:close-in");
+  // Captured: she walks around the lair's rock clusters to reach the player instead of sticking
+  // to their faces (the route finder, not the naive chase; Combat.SMART_PATHING_FLAG).
+  boss.setFlag?.("combat:smart-pathing");
   // The lair is multiway: the boss and her brood may attack together.
   boss.setMultiCombat?.(true);
   boss.performAnimation(new core.Animation(11482));
@@ -286,11 +289,19 @@ function enterInstance(player) {
   return true;
 }
 
+/** A death leaves the grave outside the lair (rsprox 1084, 1085, 1157: on this tile or beside it). */
+function graveOutside(request) {
+  if (!areaOf(request.player)) return;
+  const [x, y, z = 0] = OUTSIDE_TILE;
+  request.tile = { x, y, z };
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   defineAreaClasses();
   pluginApi.registerArea(new LairArea());
+  pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
 module.exports = {

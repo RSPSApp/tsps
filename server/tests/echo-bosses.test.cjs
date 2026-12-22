@@ -22,8 +22,8 @@ function pluginApi() {
     getPluginConfig: (key, fallback) => config.has(key) ? config.get(key) : fallback,
     emitCustomEvent: (name, event) => events.push({ name, event }) };
 }
-function leaguePlayer(name, { orb = true } = {}) {
-  const attributes = new Map([['league:type', 6]]);
+function leaguePlayer(name, { orb = true, league = 6 } = {}) {
+  const attributes = new Map([['league:type', league]]);
   return { name, getProfile: () => 'league', getAttribute: key => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
     isRegistered: () => true, getHitpoints: () => 99, getInventory: () => ({ contains: () => orb }) };
 }
@@ -41,7 +41,8 @@ before(async () => {
 test('every Echo role dresses its normal boss with the Wiki profile, leaving the normal definition alone', () => {
   const api = pluginApi(); Actors.attach(api);
   for (const entry of Actors.ROLES) {
-    const npc = spawn(entry.normal), profile = variants.bosses[entry.boss].profiles[entry.profile];
+    const npc = entry.normalId ? core.NPC.create(entry.normalId, new core.Location(3200, 3200, 0)) : spawn(entry.normal);
+    const profile = entry.profileFile ? require(`../plugins/modes/data/${entry.profileFile}`)[entry.boss] : variants.bosses[entry.boss].profiles[entry.profile];
     const definition = NpcDefinition.forId(npc.getId()), before = { hp: definition.getHitpoints(), speed: definition.getAttackSpeed(), stats: [...definition.getStats()] };
     assert.ok(Actors.dress(npc, entry.boss, entry.role, true), `${entry.boss} ${entry.role}`);
     assert.equal(npc.getMaxHitpoints(), profile.hitpoints); assert.equal(npc.getHitpoints(), profile.hitpoints);
@@ -198,6 +199,28 @@ test('Echo equipment: listed rate, guarantee at twice it, boss rare multiplier o
   assert.deepEqual(roll('thermonuclear-smoke-devil', 1, {}, sequence([0, 0.99])), [thermy[0]], 'each Thermy item rolls on its own');
 });
 
+test("Raging Echoes equipment: its own table, 1/20 Drygore and 1/25 monarchs, ring and Devil's element, guaranteed at twice that", () => {
+  const api = pluginApi(); Loot.attach(api);
+  const roll = (boss, kills, received = {}, random = () => 0.99) => Loot.rollUniques(boss, kills, received, random, 5).map(drop => drop.itemId);
+  assert.deepEqual(roll('kalphite-queen', 39), [], 'not before 40');
+  assert.deepEqual(roll('kalphite-queen', 40), [ItemIdentifiers.DRYGORE_BLOWPIPE_EMPTY_], 'the 40th guarantees the Drygore blowpipe');
+  assert.deepEqual(roll('kalphite-queen', 1, {}, () => 0.99 / 20), [ItemIdentifiers.DRYGORE_BLOWPIPE_EMPTY_], '1/20');
+  assert.deepEqual(roll('kalphite-queen', 1, {}, () => 1.5 / 20), []);
+  assert.deepEqual(roll('dagannoth-kings', 50), [ItemIdentifiers.AMULET_OF_THE_MONARCHS, ItemIdentifiers.EMPEROR_RING], 'both on the 50th');
+  assert.deepEqual(roll('thermonuclear-smoke-devil', 50), [ItemIdentifiers.DEVILS_ELEMENT], "the Devil's element, 1/25");
+  assert.deepEqual(roll('corrupted-hunllef', 30), [ItemIdentifiers.CRYSTAL_BLESSING], 'the crystal blessing, 1/15');
+  assert.deepEqual(roll('grotesque-guardians', 50), [ItemIdentifiers.GLOVES_OF_THE_DAMNED], 'the Gloves of the Damned, 1/25 (their effect is Barrows.ts\'s)');
+  assert.deepEqual(roll('cerberus', 50), [ItemIdentifiers.THE_DOGSWORD], 'the dogsword, 1/25');
+  assert.deepEqual(roll('king-black-dragon', 50), [ItemIdentifiers.THUNDER_KHOPESH, ItemIdentifiers.THOUSAND_DRAGON_WARD], 'the khopesh and the ward, 1/25 each');
+  assert.deepEqual(roll('hespori', 29), [], "not before the 30th");
+  assert.deepEqual(roll('hespori', 30), [ItemIdentifiers.NATURES_REPRISAL], "the 30th Hespori (Echo) kill guarantees Nature's reprisal (Wiki)");
+  assert.deepEqual(roll('hespori', 1, {}, () => 0.99 / 15), [ItemIdentifiers.NATURES_REPRISAL], '1/15');
+  assert.deepEqual(roll('hespori', 1, {}, () => 1.5 / 15), []);
+  assert.deepEqual(Loot.rollUniques('kalphite-queen', 60, {}, () => 0.99, 6).map(drop => drop.itemId), [ItemIdentifiers.DRYGORE_BLOWPIPE_EMPTY_], "Demonic Pacts' existing empty-pipe guarantee stays unchanged");
+  assert.deepEqual(roll("cerberus", 1, {}, () => 0), [ItemIdentifiers.THE_DOGSWORD], "deterministic dogsword hit");
+  assert.deepEqual(roll("cerberus", 1, {}, () => 0.99), [], "deterministic dogsword miss");
+});
+
 test('kill-count and time messages as live sends them (rsprox.net 1158/1161)', () => {
   const Progress = require('../plugins/modes/echobosses/Progress.EchoBosses');
   const api = pluginApi(); Progress.attach(api);
@@ -217,6 +240,23 @@ test('kill-count and time messages as live sends them (rsprox.net 1158/1161)', (
   ]);
 });
 
+test("Varlamore's counters belong to the league's own boss: Amoxliatl's count survives in Demonic Pacts, Sol Heredit's in Raging Echoes", () => {
+  const Progress = require('../plugins/modes/echobosses/Progress.EchoBosses');
+  Progress.attach(pluginApi());
+  const varlamore = (league, kills, best) => {
+    const player = leaguePlayer(`EchoVarlamore${league}`, { league });
+    const written = [];
+    Object.assign(player, { sendMessage() {}, getPacketSender: () => ({ sendVarbit: (id, value) => written.push([id, value]) }) });
+    player.setAttribute(Progress.PROGRESS_ATTRIBUTE, { version: 1, kills, best });
+    Progress.login({ player });
+    const cache = core.CacheDefinitions;
+    const last = (name) => written.filter(([id]) => id === cache.getVarbitId(name)).at(-1)?.[1];
+    return [last('league_echo_killcount_varlamore'), last('league_echo_pb_varlamore')];
+  };
+  assert.deepEqual(varlamore(6, { amoxliatl: 5 }, { amoxliatl: 300 }), [5, 300], "Sol Heredit's empty row no longer overwrites Amoxliatl's");
+  assert.deepEqual(varlamore(5, { 'sol-heredit': 3 }, { 'sol-heredit': 200 }), [3, 200]);
+});
+
 test('Loot counts completions, remembers what was received and delivers through the encounter', () => {
   const api = pluginApi(); Loot.attach(api);
   const player = leaguePlayer('EchoLoot');
@@ -232,4 +272,31 @@ test('Loot counts completions, remembers what was received and delivers through 
   player.setAttribute(Loot.LOOT_ATTRIBUTE, { version: 2 });
   assert.deepEqual(Loot.complete({ player, boss: 'cerberus', npcs: [] }), { success: false }, 'a malformed save is never overwritten');
   assert.equal(ItemIdentifiers.COINS > 0, true);
+});
+
+test("Raging Echoes: the shared Echoes run, credit and count toward its own tasks; Amoxliatl's is Demonic Pacts' only; no Pacts equipment drops", (t) => {
+  const Progress = require('../plugins/modes/echobosses/Progress.EchoBosses');
+  const api = pluginApi(); Actors.attach(api); Loot.attach(api); Sessions.attach(api); Progress.attach(api);
+  const player = leaguePlayer('EchoRagingEchoes', { league: 5 });
+  Object.assign(player, { sendMessage() {}, getPacketSender: () => ({ sendVarbit() {} }) });
+  const claim = { player, boss: 'cerberus', token: null };
+  Sessions.claim(claim);
+  assert.ok(claim.token, 'a Raging Echoes character with the orb may fight the Echo');
+  const amoxliatl = { player, boss: 'amoxliatl', token: null };
+  Sessions.release({ player, token: claim.token });
+  Sessions.claim(amoxliatl);
+  assert.equal(amoxliatl.token, null, "Amoxliatl's Echo is Demonic Pacts'");
+  const again = { player, boss: 'cerberus', token: null };
+  Sessions.claim(again);
+  const npc = spawn('cerberus_attacking');
+  Sessions.configure({ player, boss: 'cerberus', role: 'boss', npc, token: again.token, configured: false });
+  const done = { player, boss: 'cerberus', token: again.token, npcs: [npc], location: npc.getLocation() };
+  t.mock.method(Math, "random", () => 0.99);
+  Sessions.completed(done);
+  assert.equal(done.completed, true);
+  const credited = events.find(row => row.name === 'echo-boss:credited').event;
+  Progress.credited(credited);
+  const completes = events.filter(row => row.name === 'league:complete-task').map(row => row.event.id);
+  assert.deepEqual(completes, ['kill-1-unique-echo-boss'], "Raging Echoes' own task names, not Demonic Pacts'");
+  assert.equal(events.some(row => row.name === 'npc-drops:roll'), false, "the dogsword miss is deterministic");
 });

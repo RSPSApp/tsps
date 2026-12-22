@@ -8,6 +8,7 @@ import { setPacketSocket } from "../../packet";
 import {
     DEFAULT_URL,
     KEEPALIVE_INTERVAL_MS,
+    LOGIN_FLAG_RECONNECT,
     RECONNECT_DELAY_INITIAL_MS,
     WS_GLOBAL_KEY,
     WS_SUPPRESS_RECONNECT_KEY,
@@ -21,6 +22,7 @@ import type { GameSocket } from "./GameSocket";
 import { send } from "./send";
 import { WebRtcGameSocket } from "./WebRtcGameSocket";
 import { CustomItemRegistry } from "../../../custom/items/CustomItemRegistry";
+import { resetServerSprites } from "../../../custom/sprites/ServerSprites";
 import { CustomModelRegistry } from "../../../custom/items/CustomModelRegistry";
 import { replaceDefinitionArchives } from "../../../custom/archives/ArchivedDefinitionStore";
 import { clearWorldOverlays } from "../../../common/gamemode/GamemodeContentStore";
@@ -58,6 +60,7 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
         replaceDefinitionArchives([]);
         replaceCustomDefinitions([]);
         clearWorldOverlays();
+        resetServerSprites();
         const client = (globalThis as any).__osrsClient;
         client?.objTypeLoader?.clearCache();
         client?.objModelLoader?.clearCache();
@@ -116,7 +119,8 @@ export function initServerConnection(url: string = DEFAULT_URL): void {
                         username: state.sessionUsername,
                         password: state.sessionPassword,
                         revision: state.sessionRevision,
-                        flags: state.sessionLoginFlags,
+                        // A first login whose connection failed before the server answered is still a login.
+                        flags: state.sessionLoginFlags | (state.hasLoggedIn ? LOGIN_FLAG_RECONNECT : 0),
                     },
                 } as any);
             }

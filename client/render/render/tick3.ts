@@ -304,76 +304,92 @@ export function _ecsUpdateNpcClient(host: WebGLOsrsRendererHost, map: WebGLMapSq
                             ? (((map.npcWalkFrameLengths[batchIndex] ??
                                 map.npcIdleFrameLengths[batchIndex]) as number[]) ?? undefined)
                             : undefined;
+                const nextMovementSeqId = movementSeqId | 0;
                 const currentMovementSeqId = ecs.getMovementSeqId?.(id) | 0;
 
-                if ((movementSeqId | 0) !== (currentMovementSeqId | 0)) {
-                    ecs.setMovementSeqId?.(id, movementSeqId | 0);
-                    ecs.setMovementFrameIndex?.(id, 0);
-                    ecs.setMovementAnimTick?.(id, 0);
-                    ecs.setMovementLoopCount?.(id, 0);
+                if (nextMovementSeqId !== currentMovementSeqId) {
+                    // OSRS: movement frames are NOT reset on seq change between valid sequences;
+                    // bounds checks in stepping reset if needed.
+                    ecs.setMovementSeqId?.(id, nextMovementSeqId);
                 }
 
-                let movementSeqType: any | undefined;
-                if (movementSeqId >= 0) {
-                    try {
-                        movementSeqType = host.osrsClient.seqTypeLoader.load(movementSeqId | 0);
-                    } catch {}
-                }
-
-                let movementFrameCount = Math.max(1, (movementAnim?.frames.length ?? 0) | 0);
-                if (movementFrameCount <= 1 && movementSeqId >= 0) {
+                if (nextMovementSeqId < 0) {
                     if (
-                        !!movementSeqType?.isSkeletalSeq?.() ||
-                        (movementSeqType?.skeletalId ?? -1) >= 0
+                        (ecs.getMovementFrameIndex?.(id) | 0) !== 0 ||
+                        (ecs.getMovementAnimTick?.(id) | 0) !== 0 ||
+                        (ecs.getMovementLoopCount?.(id) | 0) !== 0
                     ) {
-                        movementFrameCount = Math.max(
-                            1,
-                            movementSeqType?.getSkeletalDuration?.() | 0,
-                        );
-                    } else if (Array.isArray(movementSeqType?.frameIds)) {
-                        movementFrameCount = Math.max(1, movementSeqType.frameIds.length | 0);
-                        if (!movementLengths) {
-                            movementLengths = new Array<number>(movementFrameCount).fill(1);
-                            for (let k = 0; k < movementFrameCount; k++) {
-                                try {
-                                    movementLengths[k] =
-                                        movementSeqType.getFrameLength(
-                                            host.osrsClient.seqFrameLoader,
-                                            k | 0,
-                                        ) | 0;
-                                } catch {}
+                        ecs.setMovementFrameIndex?.(id, 0);
+                        ecs.setMovementAnimTick?.(id, 0);
+                        ecs.setMovementLoopCount?.(id, 0);
+                    }
+                } else {
+                    let movementSeqType: any | undefined;
+                    try {
+                        movementSeqType = host.osrsClient.seqTypeLoader.load(nextMovementSeqId);
+                    } catch {}
+
+                    let movementFrameCount = Math.max(1, (movementAnim?.frames.length ?? 0) | 0);
+                    if (movementFrameCount <= 1) {
+                        if (
+                            !!movementSeqType?.isSkeletalSeq?.() ||
+                            (movementSeqType?.skeletalId ?? -1) >= 0
+                        ) {
+                            movementFrameCount = Math.max(
+                                1,
+                                movementSeqType?.getSkeletalDuration?.() | 0,
+                            );
+                        } else if (Array.isArray(movementSeqType?.frameIds)) {
+                            movementFrameCount = Math.max(1, movementSeqType.frameIds.length | 0);
+                            if (!movementLengths || movementLengths.length < movementFrameCount) {
+                                // Share SeqType.frameLengths directly (matching WebGPU actorPacking.ts)
+                                // so batched 1-frame placeholders do not allocate per NPC per cycle.
+                                if (Array.isArray(movementSeqType.frameLengths)) {
+                                    movementLengths = movementSeqType.frameLengths;
+                                } else {
+                                    movementLengths = new Array<number>(movementFrameCount).fill(1);
+                                    for (let k = 0; k < movementFrameCount; k++) {
+                                        try {
+                                            movementLengths[k] =
+                                                movementSeqType.getFrameLength(
+                                                    host.osrsClient.seqFrameLoader,
+                                                    k | 0,
+                                                ) | 0;
+                                        } catch {}
+                                    }
+                                }
                             }
                         }
                     }
-                }
-                const movementStep = host.stepNpcSequenceTrack(
-                    ecs.getMovementFrameIndex?.(id) | 0,
-                    ecs.getMovementAnimTick?.(id) | 0,
-                    ecs.getMovementLoopCount?.(id) | 0,
-                    movementFrameCount | 0,
-                    movementLengths,
-                    movementSeqType,
-                    false,
-                );
-                ecs.setMovementFrameIndex?.(id, movementStep.frameIndex | 0);
-                ecs.setMovementAnimTick?.(id, movementStep.animTick | 0);
-                ecs.setMovementLoopCount?.(id, movementStep.loopCount | 0);
+                    const movementStep = host.stepNpcSequenceTrack(
+                        ecs.getMovementFrameIndex?.(id) | 0,
+                        ecs.getMovementAnimTick?.(id) | 0,
+                        ecs.getMovementLoopCount?.(id) | 0,
+                        movementFrameCount | 0,
+                        movementLengths,
+                        movementSeqType,
+                        false,
+                    );
+                    ecs.setMovementFrameIndex?.(id, movementStep.frameIndex | 0);
+                    ecs.setMovementAnimTick?.(id, movementStep.animTick | 0);
+                    ecs.setMovementLoopCount?.(id, movementStep.loopCount | 0);
 
-                if (movementStep.frameAdvanced && movementSeqType?.frameSounds?.size) {
-                    try {
-                        host.osrsClient.handleSeqFrameSounds(
-                            movementSeqType,
-                            movementStep.frameIndex | 0,
-                            {
-                                position: {
-                                    x: npcWorldX,
-                                    y: npcWorldY,
-                                    z: (ecs.getLevel(id) | 0) * 128,
+                    if (movementStep.frameAdvanced && movementSeqType?.frameSounds?.size) {
+                        try {
+                            host.osrsClient.handleSeqFrameSounds(
+                                movementSeqType,
+                                movementStep.frameIndex | 0,
+                                {
+                                    position: {
+                                        x: npcWorldX,
+                                        y: npcWorldY,
+                                        z: (ecs.getLevel(id) | 0) * 128,
+                                    },
+                                    isLocalPlayer: false,
                                 },
-                                isLocalPlayer: false,
-                            },
-                        );
-                    } catch {}
+                            );
+                        } catch {}
+                    }
                 }
 
                 if (seqId >= 0 && seqDelay === 0 && ecs.hasSeqStartedBy(id, stepCycle)) {

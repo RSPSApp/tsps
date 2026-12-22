@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/falcon-return.test.cjs
 //
-// Falconry (rsprox local 1001530 and the other captures, rev 242/243): retrieving a caught kebbit
-// only removes the falcon NPC; the only return flight live sends is on a miss, as an out-and-back
-// pair sent on the launch tick. These drive the real catchFalcon/retrieve paths.
+// Falconry (rev 242 ee08cc19, rev 243 00650d2d / c998521c / 9471df2d / 6358fd9e): launch/catch/retrieve
+// sounds, floor(cycles/30)+1 catch & miss timing, launch-tick hit graphic 923, add_overlaytimer_npc (5471),
+// spam chat types, mid-flight movement, 101-tick expiry, and miss return flights. Drives real catchFalcon/retrieve paths.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { test, before, after } = require("node:test");
@@ -78,15 +78,21 @@ function spawnKebbit() {
   return PM.spawnNpc({ id: spotted.npc, x: 2380, y: 3606, z: 0, wanderRadius: 0 });
 }
 
-test("a miss sends the recorded out-and-back pair on the launch tick", (t) => {
+test("a miss sends the recorded out-and-back pair, launch sounds 2633/2634, and the live spam miss line on the return tick even if the player moves", (t) => {
   const { player, tick } = harness(t);
   const random = Math.random;
   const recording = recordProjectiles();
+  const log = recordHints(player);
   Math.random = () => 0.999;
   try {
     const kebbit = spawnKebbit();
     Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
     assert.equal(recording.sent.length, 2, "both legs on the launch tick");
+    assert.deepEqual(
+      log.filter(([kind]) => kind === "sound"),
+      [["sound", 2633, 1, 0], ["sound", 2634, 1, 0]],
+      "launch plays hunting_falcon_fly (2633) and hunting_falcon_swoop (2634)",
+    );
     const [out, back] = recording.sent;
     assert.equal(out.projectileId, 922);
     assert.equal(out.lockon, null, "leg 1 aims at the kebbit's tile, no NPC lock");
@@ -103,20 +109,49 @@ test("a miss sends the recorded out-and-back pair on the launch tick", (t) => {
     assert.equal(back.speed, out.speed + 16 * 4, "16 cycles per tile back");
     assert.deepEqual([back.angle, back.progress], [0, 0]);
 
-    const returnTicks = Math.ceil(back.speed / 30);
+    // Move while the falcon is flying; moving does not cancel the flight (Wiki 19 Aug 2026).
+    player.setLocation(new core.Location(2378, 3604, 0));
+    log.length = 0;
+    // Distance 4 miss: returnCycles = 120 -> floor(120/30) + 1 = 5 ticks (c998521c t1157->t1162, 9471df2d t1141->t1146).
+    const returnTicks = Math.floor(back.speed / 30) + 1;
+    assert.equal(back.speed, 120);
+    assert.equal(returnTicks, 5, "distance-4 120-cycle miss resolves in 5 ticks, not 4");
     for (let elapsed = 1; elapsed < returnTicks; elapsed++) {
       tick();
       assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE,
         "the glove stays empty while the return leg is flying");
+      assert.equal(log.some(([kind, text]) => kind === "spam" || (kind === "message" && /evades|misses/i.test(text))), false,
+        "no premature miss line before the return tick");
       Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
       assert.equal(recording.sent.length, 2, "a second falcon cannot launch before the return lands");
     }
     tick();
     assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE_2);
+    assert.deepEqual(
+      log.filter(([kind]) => kind === "spam"),
+      [["spam", "The falcon swoops down on the kebbit, but just misses catching it."]],
+      "live spam miss line lands on the exact return tick (ee08cc19 t17534, 00650d2d t5063, c998521c t1162)",
+    );
+
+    // Distance 3 miss (96 cycles -> floor(96/30) + 1 = 4 ticks; c998521c t1176->t1180, ee08cc19 t17609->t17613).
+    player.setLocation(new core.Location(2377, 3606, 0)); // 3 tiles west of kebbit at (2380, 3606)
+    log.length = 0;
     Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
     assert.equal(recording.sent.length, 4, "the next launch is available when the return lands");
+    const back3 = recording.sent[3];
+    assert.equal(back3.speed, 96);
+    for (let elapsed = 1; elapsed < 4; elapsed++) {
+      tick();
+      assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE);
+    }
+    tick();
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), core.ItemIdentifiers.FALCONERS_GLOVE_2,
+      "distance-3 96-cycle miss resolves on tick +4");
+
+    Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+    assert.equal(recording.sent.length, 6);
     PM.emitPlayerLogout({ player, username: player.getUsername() });
-    for (let i = 0; i < returnTicks; i++) tick();
+    for (let i = 0; i < 4; i++) tick();
     assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1,
       "cleanup cancels a pending return instead of putting the glove back on");
   } finally {
@@ -144,6 +179,179 @@ test("retrieving a caught falcon sends no return flight", (t) => {
     Catching.retrieve({ player, npc: falcon });
     for (let i = 0; i < 2; i++) tick();
     assert.deepEqual(recording.sent, [], "live sends no projectile back on retrieve");
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+/**
+ * Records the hint-arrow, sound, CS2 script, spam, and game-message packets falconry sends this player,
+ * in order (the real PacketSender still sends them).
+ */
+function recordHints(player) {
+  const sender = player.getPacketSender();
+  const log = [];
+  const varbit = core.CacheDefinitions.getVarbitId("current_hint_arrow");
+  for (const name of ["sendEntityHint", "clearHintArrow", "sendVarbit", "sendSound", "sendClientScript", "sendTypedMessage"]) {
+    const original = sender[name].bind(sender);
+    sender[name] = (...args) => {
+      if (name === "sendEntityHint") log.push(["arrow", args[0]]);
+      else if (name === "clearHintArrow") log.push(["reset"]);
+      else if (name === "sendVarbit" && args[0] === varbit) log.push(["varbit", args[1]]);
+      else if (name === "sendSound") log.push(["sound", args[0], args[1], args[2]]);
+      else if (name === "sendClientScript" && args[0] === 5471) log.push(["script", ...args]);
+      else if (name === "sendTypedMessage" && args[0] === core.ChatType.SPAM) log.push(["spam", args[1]]);
+      return original(...args);
+    };
+  }
+  const message = player.sendMessage.bind(player);
+  player.sendMessage = (text, ...rest) => { log.push(["message", text]); return message(text, ...rest); };
+  return log;
+}
+
+const CATCH = "The falcon successfully swoops down and captures the kebbit.";
+const ownFalcon = (player) => [...core.World.getNpcs()].find((npc) => npc?.getId() === spotted.falcon && npc.getOwner?.() === player);
+
+/** Sends the falcon (recording hit graphic 923 on the launch tick) and ticks to the catch line. */
+function catchOne(player, tick, log, { moveMidFlight = false } = {}) {
+  const kebbit = spawnKebbit(); // 4 tiles east -> arrival = 24 + 8*4 = 56 -> floor(56/30) + 1 = 2 ticks
+  const hitGraphics = [];
+  const baseGraphic = kebbit.performGraphic.bind(kebbit);
+  kebbit.performGraphic = (g) => { hitGraphics.push([g.getId(), g.getDelay(), g.getHeight()]); return baseGraphic(g); };
+  log.length = 0;
+  Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+  assert.deepEqual(hitGraphics, [[923, 56, 0]], "falcon_hit_anim (923, delay=arrival) sent on the launch tick");
+  assert.deepEqual(
+    log.filter(([kind]) => kind === "sound"),
+    [["sound", 2633, 1, 0], ["sound", 2634, 1, 0]],
+    "launch plays 2633 and 2634",
+  );
+  if (moveMidFlight) player.setLocation(new core.Location(2374, 3604, 0));
+  log.length = 0;
+  tick(); // tick +1: still in flight (floor(56/30) + 1 === 2)
+  assert.equal(ownFalcon(player), undefined, "not caught yet on tick +1 for 4-tile flight (ee08cc19 t17542->t17544)");
+  log.length = 0;
+  tick(); // tick +2: catch resolves
+  const falcon = ownFalcon(player);
+  assert.ok(falcon, "the falcon holds the catch on tick +2 (floor(56/30) + 1)");
+  return falcon;
+}
+
+/** Stands the player next to the falcon and retrieves it. */
+function retrieveOne(player, tick, falcon, log) {
+  assert.ok(falcon.isVisible(), "the falcon is immediately visible on the catch tick (ee08cc19 t17495, 00650d2d t4967)");
+  log.length = 0;
+  player.setLocation(new core.Location(falcon.getLocation().getX() - 1, falcon.getLocation().getY(), 0));
+  Catching.retrieve({ player, npc: falcon });
+  for (let i = 0; i < 2; i++) tick();
+  assert.equal(falcon.isRegistered(), false, "the falcon was retrieved");
+}
+
+const filtered = (log) => log.filter(([kind, text]) => (kind !== "message" && kind !== "spam") || /falcon/.test(text));
+
+// Rev 242 ee08cc19 t17492-t17501 & rev 243 00650d2d t4964-t4975: launch sends 923 (delay=arrival) +
+// sounds 2633/2634; at floor(arrival/30)+1 ticks the falcon appears immediately with current_hint_arrow 5,
+// hint arrow, add_overlaytimer_npc (5471), sound 528, and spam catch line; moving mid-flight does not
+// cancel (Wiki 19 Aug 2026); retrieving plays sound 2581, spam retrieve line, and clears the arrow.
+test("catch resolves at floor(arrival/30)+1 even when moving mid-flight, with 5471, sounds 528/2581, spam lines, and hint arrow", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    const log = recordHints(player);
+    const falcon = catchOne(player, tick, log, { moveMidFlight: true });
+    assert.equal(falcon.isVisible(), true, "falcon is visible immediately on the catch tick");
+    const npcUid = ((falcon.getId() << 16) | (falcon.getIndex() & 0xFFFF)) >>> 0;
+    assert.deepEqual(filtered(log), [
+      ["varbit", 5],
+      ["reset"],
+      ["arrow", falcon],
+      ["script", 5471, npcUid, 4, 109, 2031427, 1],
+      ["sound", 528, 1, 0],
+      ["spam", CATCH],
+    ]);
+    retrieveOne(player, tick, falcon, log);
+    assert.deepEqual(filtered(log), [
+      ["spam", "You retrieve the falcon as well as the fur of the dead kebbit."],
+      ["sound", 2581, 1, 0],
+      ["varbit", 0],
+      ["reset"],
+    ]);
+    assert.ok(player.getInventory().contains(spotted.fur), "the fur was given");
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+// Rev 243 00650d2d (e.g. t5209, t5222, t5240) & 920669 t6067: with a full pack nothing is given,
+// the short spam line and sound 2581 still play.
+test("retrieving with a full inventory says only that the falcon is retrieved and plays sound 2581", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    const log = recordHints(player);
+    const falcon = catchOne(player, tick, log);
+    const inventory = player.getInventory();
+    for (let slot = 0; slot < inventory.capacity(); slot++) inventory.set(slot, new core.Item(core.ItemIdentifiers.LOGS, 1));
+    retrieveOne(player, tick, falcon, log);
+    assert.deepEqual(filtered(log), [
+      ["spam", "You retrieve the falcon."],
+      ["sound", 2581, 1, 0],
+      ["varbit", 0],
+      ["reset"],
+    ]);
+    assert.equal(inventory.contains(spotted.fur), false, "nothing fits");
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+test("leaving the falconry grounds mid-flight cancels the pending catch and releases the kebbit reservation", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    const kebbit = spawnKebbit();
+    Catching.catchNpc({ player, npc: kebbit, npcId: spotted.npc });
+    assert.equal(Context.H.reserved.has(kebbit), true, "kebbit is reserved while falcon flies");
+    player.setLocation(new core.Location(3222, 3218, 0)); // teleport out of falconry grounds
+    tick();
+    tick();
+    assert.equal(Context.H.reserved.has(kebbit), false, "kebbit reservation released on leave");
+    assert.equal(ownFalcon(player), undefined, "no falcon spawned after leaving grounds");
+    assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(), -1, "glove removed outside grounds");
+  } finally {
+    Math.random = random;
+    recording.restore();
+  }
+});
+
+test("the hint arrow is cleared and game message sent when the falcon leaves its prey at 101 ticks", (t) => {
+  const { player, tick } = harness(t);
+  const random = Math.random;
+  const recording = recordProjectiles();
+  Math.random = () => 0;
+  try {
+    const log = recordHints(player);
+    const falcon = catchOne(player, tick, log);
+    log.length = 0;
+    for (let i = 0; i < 100; i++) tick();
+    assert.equal(falcon.isRegistered(), true, "still holding prey at tick +100 (6358fd9e t12426->t12527)");
+    tick(); // tick +101: natural expiry
+    assert.equal(falcon.isRegistered(), false, "the falcon flew off at tick +101");
+    assert.ok(log.some(([kind, text]) => kind === "message"
+      && text === "Your falcon has left its prey. You see it heading back toward the falconer."),
+      "unretrieved expiry is a normal game message (6358fd9e t12527)");
+    const hints = log.filter(([kind]) => kind === "varbit" || kind === "reset" || kind === "arrow");
+    assert.deepEqual(hints.slice(-2), [["varbit", 0], ["reset"]]);
+    assert.equal(hints.filter(([kind]) => kind !== "reset").length, 1, "one clear, no arrow sent again");
   } finally {
     Math.random = random;
     recording.restore();

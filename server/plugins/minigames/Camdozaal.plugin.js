@@ -9,6 +9,7 @@ module.exports = {
     require("./camdozaal/Exchange.Camdozaal")(api);
     require("./camdozaal/Ramarno.Camdozaal")(api);
     require("./camdozaal/Rewards.Camdozaal")(api);
+    require("./camdozaal/Relics.Camdozaal")(api);
     require("./camdozaal/Actions.Camdozaal")(api);
     require("./camdozaal/Barrels.Camdozaal")(api);
     require("./camdozaal/Fish.Camdozaal")(api);

@@ -56,7 +56,8 @@ function rollMain({ outOf, main }, fishingLevel, random) {
   const drops = entry.items.map((item) => drop(item, random));
   if (entry.oneOf) drops.push(drop(pick(entry.oneOf, random), random));
   if (entry.fish != null) drops.push(rollFish(fishingLevel, entry.fish, random));
-  return drops;
+  // A 0 from a [0, max] range gives nothing (the H.A.M. small chests' 0-99 coins).
+  return drops.filter((item) => item.amount > 0);
 }
 
 /** How much more likely the chance `rules` ("drops:chance", a league's boosted drops) make a pre-roll's items. */

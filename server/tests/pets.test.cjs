@@ -64,10 +64,11 @@ function advance(ticks) {
     }
   }
 }
+const catStrokes = [];
 Pets.register({
   core: { ItemIdentifiers, NpcIdentifiers, ItemDefinition, CacheDefinitions, PlayerDialogue, DialogueChainBuilder, Animation, CountdownTask, TaskManager: taskManager },
   getWorld: () => world,
-  getRegionManager: () => ({ blocked: () => true }),
+  getRegionManager: () => ({ blocked: () => true, canProjectileMove: () => true, getClipping: () => 0 }),
   getItemOnGroundManager: () => ({ registerNonGlobal() {}, registerLocation() {} }),
   persistAttribute() {},
   onCustomEvent: (name, handler) => {
@@ -79,6 +80,7 @@ Pets.register({
       collectionLogObtains.push(request);
       request.player.messages?.push?.(`[log ${request.itemId}${request.silent ? " silent" : ""}]`);
     }
+    if (name === "cat:stroked") catStrokes.push(request);
     // Stub the public diary query here; real service coverage is in chompy-pet-acquisition.
     if (name === "diary:is-reward-claimed") request.claimed = request.player.getAttribute("achievement-diaries:rewards")?.western?.includes("elite") === true;
   },
@@ -150,6 +152,7 @@ function createPlayer({ level = 99, xp = 13034431 } = {}) {
     getSkillManager: () => ({ getMaxLevel: () => level, getExperience: () => xp }),
     getInventory: () => ({
       isFull: () => inventory.length >= 28,
+      getFreeSlots: () => 28 - inventory.length,
       adds: (itemId) => inventory.push(itemId),
       deleteNumber: (itemId, amount) => {
         for (let i = 0; i < amount; i++) inventory.splice(inventory.indexOf(itemId), 1);
@@ -160,6 +163,7 @@ function createPlayer({ level = 99, xp = 13034431 } = {}) {
     getBank: () => ({ adds: () => true, contains: () => false }),
     getPacketSender: () => ({
       sendConfig() {},
+      sendVarbit() {},
       sendSoundEffect(id) { sounds.push(id); },
     }),
     getDialogueManager: () => ({ startDialogues: (chain) => dialogues.push(chain?.entry ?? null) }),
@@ -203,6 +207,20 @@ function createPetNpc(player, npcId) {
     forceChat(message) {
       this.chats.push(message);
     },
+    exactMove(to, options) {
+      this.leap = { to, ...options };
+    },
+  };
+}
+
+/** A rat (or hell-rat) one tile east of the player's cat. */
+function createVermin(name, at = new Location(1, 0, 0)) {
+  return {
+    chats: [],
+    isRegistered: () => true,
+    getLocation: () => at,
+    getDefinition: () => ({ getName: () => name }),
+    forceChat(message) { this.chats.push(message); },
   };
 }
 
@@ -768,9 +786,17 @@ test("an adult cat's Interact menu has no Guess age, and Shoo away asks first (r
   assert.equal(prompt.title, "Interact with cat");
   assert.deepEqual(prompt.pairs.filter((_, index) => index % 2 === 0), ["Stroke", "Chase Vermin", "Shoo away"]);
 
-  // The stroke's attention clock (what the player sees is CatInteract's, tested natively).
-  assert.equal(Pets.__internals.strokeCat(player, npc), true);
+  // The Stroke option (CatInteract.stroke): an accepted stroke emits `cat:stroked` once, a refused one (the services
+  // refuse a cat of another stage) emits nothing. The attention clock is the services' own.
+  catStrokes.length = 0;
+  prompt.pairs[1](player);
+  assert.deepEqual(catStrokes.map(({ player: who, npcId }) => [who, npcId]), [[player, 1619]], "one stroke, one event");
   assert.ok(player.getAttribute("pets:cat").attentionAt > Date.now());
+  const state = player.getAttribute("pets:cat");
+  player.setAttribute("pets:cat", { ...state, stage: "kitten" }); // not this cat's stage: the services refuse
+  prompt.pairs[1](player);
+  assert.equal(catStrokes.length, 1, "a refused stroke is no event");
+  player.setAttribute("pets:cat", state);
 
   const shoo = prompt.pairs[5];
   shoo(player);
@@ -790,25 +816,28 @@ test("chasing vermin catches a rat and a hell-rat makes a hell-kitten", () => {
   player.setAttribute("pets:current", kitten);
   Pets.__internals.trackCatFollower(player, kitten, Pets.__internals.PET_BY_ID.get(5591));
 
-  const rat = {
-    isRegistered: () => true,
-    getLocation: () => new Location(1, 0, 0),
-    getDefinition: () => ({ getName: () => "Rat" }),
-  };
+  const rat = createVermin("Rat");
   npcApi.npcs.push(rat);
   Math.random = () => 0;
   assert.equal(Pets.__internals.chaseVermin(player, kitten, Pets.__internals.PET_BY_ID.get(5591)), true);
+  assert.deepEqual(player.chats, ["Go on puss...kill that rat!"]);
+  advance(1);
+  assert.deepEqual(kitten.chats, ["Meeeeeoooowww!"]);
+  advance(1);
+  assert.deepEqual(rat.chats, ["Eek!"]);
+  assert.equal(kitten.leap.endCycles, 15, "15 cycles a tile");
+  assert.equal(npcApi.removeQueue.includes(rat), false, "the rat is there until the catch");
+  advance(5);
   assert.ok(npcApi.removeQueue.includes(rat));
-  assert.match(player.messages.at(-1), /catches the rat/);
+  assert.equal(player.chats.at(-1), "Hey well done puss, you got it!");
+  assert.equal(kitten.chats.at(-1), "MeeeoooooW!");
+  assert.deepEqual(player.sounds.slice(-3), [333, 713, 339]);
 
-  const hellRat = {
-    isRegistered: () => true,
-    getLocation: () => new Location(1, 0, 0),
-    getDefinition: () => ({ getName: () => "Hell-Rat" }),
-  };
+  const hellRat = createVermin("Hell-Rat");
   npcApi.npcs.length = 0;
   npcApi.npcs.push(hellRat);
   assert.equal(Pets.__internals.chaseVermin(player, kitten, Pets.__internals.PET_BY_ID.get(5591)), true);
+  advance(7);
   assert.equal(player.getAttribute("pets:current").getId(), 5597);
   assert.equal(player.getAttribute("pets:cat").stage, "hellkitten");
   assert.equal(player.getAttribute("pets:last"), 7583);
@@ -821,17 +850,14 @@ test("an overgrown cat never catches vermin (Wiki: Overgrown cat)", () => {
     player.setAttribute("pets:current", cat);
     const pet = Pets.__internals.PET_BY_ID.get(petId);
     Pets.__internals.trackCatFollower(player, cat, pet);
-    const rat = {
-      isRegistered: () => true,
-      getLocation: () => new Location(1, 0, 0),
-      getDefinition: () => ({ getName: () => "Rat" }),
-    };
+    const rat = createVermin("Rat");
     npcApi.npcs.length = 0;
     npcApi.npcs.push(rat);
     Math.random = () => 0;
     assert.equal(Pets.__internals.chaseVermin(player, cat, pet), true);
+    advance(7);
     assert.equal(npcApi.removeQueue.includes(rat), false, `pet ${petId} leaves the rat`);
-    assert.match(player.messages.at(-1), /gets away/);
+    assert.equal(player.messages.at(-1), "The rat manages to get away!");
   }
   npcApi.npcs.length = 0;
 });
@@ -868,9 +894,7 @@ test("no shop sells pet items", () => {
 
 test("Penance Princess is gated behind a Queen kill and a 500-point high gamble", () => {
   const player = createPlayer();
-  assert.deepEqual(BarbarianAssault._test.highGamble(player, () => 0), {
-    allowed: false, reason: "queen", pet: false, awarded: false,
-  });
+  assert.deepEqual(BarbarianAssault._test.highGamble(player, () => 0), { allowed: false, reason: "queen" });
   assert.equal(player.inventory.includes(BarbarianAssault._test.PENANCE_PET_ITEM_ID), false);
 
   BarbarianAssault._test.recordQueenKill(player);
@@ -879,9 +903,8 @@ test("Penance Princess is gated behind a Queen kill and a 500-point high gamble"
   assert.equal(BarbarianAssault._test.highGamble(player, () => 0).reason, "points");
 
   BarbarianAssault._test.addHonour({ player, points: 500 });
-  assert.deepEqual(BarbarianAssault._test.highGamble(player, () => 0), {
-    allowed: true, pet: true, awarded: true,
-  });
+  const won = BarbarianAssault._test.highGamble(player, () => 0);
+  assert.deepEqual([won.allowed, won.pet, won.awarded], [true, true, true]);
   assert.ok(player.inventory.includes(BarbarianAssault._test.PENANCE_PET_ITEM_ID));
   assert.equal(BarbarianAssault._test.honourOf(player), BarbarianAssault._test.QUEEN_KILL_HONOUR);
   assert.equal(player.getAttribute("barbarian-assault:high-gambles"), 1);
@@ -891,9 +914,8 @@ test("a high gamble can miss the pet and still spends the honour points", () => 
   const player = createPlayer();
   BarbarianAssault._test.recordQueenKill(player);
   BarbarianAssault._test.addHonour({ player, points: 500 });
-  assert.deepEqual(BarbarianAssault._test.highGamble(player, () => 0.999999), {
-    allowed: true, pet: false, awarded: false,
-  });
+  const missed = BarbarianAssault._test.highGamble(player, () => 0.999999);
+  assert.deepEqual([missed.allowed, missed.pet, missed.awarded], [true, false, false]);
   assert.equal(player.inventory.includes(BarbarianAssault._test.PENANCE_PET_ITEM_ID), false);
   assert.equal(BarbarianAssault._test.honourOf(player), BarbarianAssault._test.QUEEN_KILL_HONOUR);
 });

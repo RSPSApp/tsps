@@ -36,7 +36,8 @@ function halveMeleeDamage(entity, hitDamage, context = {}) {
     return;
   }
   if (context.type === core.CombatType.MELEE) {
-    hitDamage.setDamage(Math.floor(hitDamage.getDamage() / 2));
+    // Halves the roll, not the roll capped to the health left (HitDamage.capTo): half of 1 is 0.
+    hitDamage.multiplyDamage(0.5);
   }
 }
 

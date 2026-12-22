@@ -1,5 +1,7 @@
 const fs = require("fs");
 const path = require("path");
+const Assets = require("../tools/cache-editor/Assets.CacheEditor.cjs");
+const ROOT = path.resolve(__dirname, "../..");
 const { readArtwork, readLoginScreenSettings } = require("./ClientArtwork");
 
 /**
@@ -10,6 +12,7 @@ const { readArtwork, readLoginScreenSettings } = require("./ClientArtwork");
 const SPRITES_DIRECTORY = path.resolve(process.cwd(), "data/sprites");
 const FILE_NAME = /^(\d+)(?:-[a-z0-9-]+)?\.png$/;
 const WELCOME_BANNER_SPRITE = 30000;
+let getWorldClientProfile;
 let sprites = new Map();
 
 function loadSprites(directory = SPRITES_DIRECTORY) {
@@ -25,20 +28,21 @@ function loadSprites(directory = SPRITES_DIRECTORY) {
 /** GET /api/sprites lists the ids; /api/sprites/<id> is { id, png } with the PNG in base64. */
 function spritesResource(_query, segments) {
   if (!segments.length) {
-    const ids = [...sprites.keys()];
+    const ids = [...new Set([...sprites.keys(), ...Assets.assetsOf(ROOT).filter(asset => asset.kind === "sprite").map(asset => asset.id)])];
     if (!sprites.has(WELCOME_BANNER_SPRITE) && readArtwork("banner")) ids.push(WELCOME_BANNER_SPRITE);
     return ids;
   }
   if (segments.length !== 1) return undefined;
   const id = Number(segments[0]);
-  const png = (id === WELCOME_BANNER_SPRITE ? readArtwork("banner") : null) ?? sprites.get(id);
+  const png = (id === WELCOME_BANNER_SPRITE ? readArtwork("banner") : null) ?? sprites.get(id) ?? Assets.sprite(ROOT, id)?.png;
   return png === undefined ? undefined : { id, png };
 }
 
 function loginScreenResource(_query, segments) {
   if (segments.length) return undefined;
   const jpg = readArtwork("background");
-  return { ...readLoginScreenSettings(), ...(jpg ? { jpg } : {}) };
+  const clientProfile = getWorldClientProfile();
+  return { ...readLoginScreenSettings(), ...(clientProfile && { clientProfile }), ...(jpg ? { jpg } : {}) };
 }
 
 module.exports = {
@@ -46,6 +50,7 @@ module.exports = {
   description: "Serves the world's own sprites (data/sprites) to the browser client over the content API.",
   _test: { loadSprites, spritesResource },
   register(api) {
+    getWorldClientProfile = api.core.WorldDefinition.getWorldClientProfile;
     sprites = loadSprites();
     api.registerContentEndpoint("sprites", spritesResource);
     api.registerContentEndpoint("login-screen", loginScreenResource);

@@ -201,7 +201,7 @@ test('dying mid-dig leaves her visible and stops the burrow', t => {
   assert.ok(s.npc.getLocation().equals(at), 'no resurfacing elsewhere');
 });
 
-test('she makes her resurface spot home: no walk back, no retreat regeneration, and dies home', t => {
+test('she makes her resurface spot home: no walk back, keeps regenerating, and dies home', t => {
   const s = scene(t);
   const lair = s.npc.getSpawnPosition().clone();
   s.attack(12);
@@ -211,10 +211,12 @@ test('she makes her resurface spot home: no walk back, no retreat regeneration, 
   assert.equal(spot.equals(lair), false);
   assert.ok(s.npc.getSpawnPosition().equals(spot), 'home is where she came up');
   const { CoordinateState } = require('../dist/game/entity/impl/npc/NPCMovementCoordinator');
-  // Home, not away or retreating: no walk back, and no retreat regeneration (NPC.process).
+  // Home, not away or retreating: no walk back.
   assert.equal(s.npc.getMovementCoordinator().getCoordinateState(), CoordinateState.HOME);
-  assert.equal(s.npc.hasFlag('combat:no-regen'), true, 'nor the 20-second out-of-combat regeneration');
-  assert.equal(s.npc.clone().hasFlag('combat:no-regen'), false, 'her next life regenerates as usual');
+  // Burrowing doesn't stop her regenerating: 1 hitpoint per 100 ticks (Wiki, User:Orion/Regen: Giant Mole).
+  const wounded = s.npc.getHitpoints();
+  for (let turn = 0; turn < 100; turn++) s.npc.process();
+  assert.equal(s.npc.getHitpoints(), wounded + 1, 'she heals a hitpoint after burrowing');
   s.hooks.onNpcBeforeDeath({ npc: s.npc });
   assert.ok(s.npc.getSpawnPosition().equals(lair), 'her respawn clone comes back at the lair spawn');
   assert.ok(s.npc.clone().getLocation().equals(lair));
@@ -333,16 +335,24 @@ test('the real thrall attack path can trigger a burrow after its damage lands', 
   t.mock.method(core.World, 'getAddNPCQueue', () => []);
   t.mock.method(core.World, 'getRemoveNPCQueue', () => []);
   s.p.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99);
-  s.p.getCombat().setTarget(s.npc);
   // The spell definition uses this cache NPC (its display name is intentionally null).
   const GREATER_GHOST_NPC_ID = 10880;
   ArceuusThralls.summon(s.p, GREATER_GHOST_NPC_ID, 0, 3, 6);
+  // A thrall fights the last NPC its owner hit, not the owner's clicked target: the owner's landed
+  // hit on the Mole is what engages it.
+  ArceuusThralls.noteOwnerHit(s.p, s.npc);
   // The thrall rolls three damage, then the Mole's independent burrow roll is zero.
   let calls = 0;
   t.mock.method(core.Misc, 'getRandom', () => calls++ === 0 ? 3 : 0);
-  for (let i = 0; i < 4; i++) for (const task of [...s.tasks]) if (task.isRunning()) task.tick();
+  // Its first attack is due four ticks out, and its splat lands the tick after (live's melee +1).
+  for (let tick = 1; tick <= 4; tick++) {
+    s.advance(tick);
+    for (const task of [...s.tasks]) if (task.isRunning()) task.tick();
+  }
   assert.equal(s.npc.getHitpoints(), 80, 'thrall has only queued its damage');
-  s.step(1);
+  s.advance(5);
+  for (const task of [...s.tasks]) if (task.isRunning()) task.tick();
+  s.step(5);
   assert.equal(s.npc.getHitpoints(), 77);
   assert.equal(s.npc.isUntargetable(), true);
 });
@@ -399,7 +409,7 @@ test('without a light source the dig is refused with the captured line: no anima
 test('with the Fire of Eternal Light built (my2arm_fire_mole) no light source is needed', t => {
   const s = scene(t);
   const Darkness = require('../plugins/world/Darkness.plugin');
-  Darkness.register({ core, registerArea() {}, onItemDropPolicy() {}, log() {}, emitCustomEvent() {} });
+  Darkness.register({ core, registerArea() {}, onItemDropPolicy() {}, onCanAttack() {}, log() {}, emitCustomEvent() {} });
   const fire = core.CacheDefinitions.getVarbitId('my2arm_fire_mole');
   assert.equal(fire, 6532);
   let built = 0;
@@ -423,8 +433,14 @@ function instanceScene(t, { coins = 30000, hard = 0, iron = false, light = true 
     onObjectInteraction: (name, actions) => { named[name] = actions; },
     onItemOnObject: (item, object, handler) => { hooks.itemOnObject = handler; },
     sendMultiChatboxPrompt: (player, title, ...pairs) => { prompts.push({ title, pairs }); return true; },
-    onPlayerLogin: handler => { hooks.login = handler; },
-    onNpcDeath: handler => { hooks.death = handler; },
+    onPlayerLogin: handler => {
+      hooks.logins = [...(hooks.logins ?? []), handler];
+      hooks.login = (event) => { for (const each of hooks.logins) each(event); };
+    },
+    onNpcDeath: handler => {
+      hooks.deaths = [...(hooks.deaths ?? []), handler];
+      hooks.death = (event) => { for (const each of hooks.deaths) each(event); };
+    },
     onCustomEvent: (name, handler) => { hooks[name] = handler; },
     emitCustomEvent: (name, query) => { if (name === 'ironman:mode' && iron) query.mode = 'standard'; },
     spawnNpc: ({ id, x, y, z }) => {
@@ -607,7 +623,8 @@ test('a rented instance takes the fee from the bank and drops the player into a 
 
   // The instance is as dark as the public lair.
   s.p.getInventory().delete(core.ItemIdentifiers.LIT_CANDLE, 1);
-  assert.equal(instance.canAttack(s.p, mole), false, 'no attacking her in the dark');
+  // Darkness's attack refusal reads the tile, so it covers the private copy too.
+  assert.equal(require('../plugins/world/Darkness.plugin').canAttackInDarknessAt(s.p), false, 'no attacking her in the dark');
   for (let tick = 0; tick < 15; tick++) instance.process(s.p);
   assert.equal(s.messages.at(-1), 'You hear tiny insects skittering over the ground...');
 

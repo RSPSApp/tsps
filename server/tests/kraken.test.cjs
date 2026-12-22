@@ -380,12 +380,21 @@ test("the real Slayer task producer controls public and private attack guards", 
   boss.setNpcTransformationId(core.NpcIdentifiers.KRAKEN);
   assert.equal(publicArea.canAttack(actor.player, boss), false);
   assert.equal(room.canAttack(actor.player, boss), false);
+  const taskOnly = () => {
+    const request = { player: actor.player, npc: boss, refused: false };
+    PluginManager.emitCustomEvent("slayer:task-only", request);
+    return request.refused;
+  };
+  assert.equal(taskOnly(), true, "slayer:task-only answers from the areas");
+  assert.equal(publicArea.refusesOffTask(actor.player, boss), true);
   const taskId = Data.npcTaskId(core.NpcIdentifiers.KRAKEN);
   assert.ok(Number.isInteger(taskId) && taskId > 0, "active cache binds Kraken to a Slayer task");
   State.setVarp(actor.player, "slayer_target", taskId);
   State.setVarp(actor.player, "slayer_count", 10);
   assert.equal(publicArea.canAttack(actor.player, boss), null);
   assert.equal(room.canAttack(actor.player, boss), null);
+  assert.equal(taskOnly(), false);
+  assert.equal(publicArea.refusesOffTask(actor.player, boss), false);
 });
 
 test("bank rental debits exactly one fee while insufficient funds change nothing", async t => {
@@ -1040,6 +1049,35 @@ test("leaving the public room before the wake keeps the explosive spent and allo
   tickUntil(core, () => boss.getId() === KRAKEN, 10, "the next throw completes after the abandoned wake");
   assert.equal(player.getInventory().getAmount(core.ItemIdentifiers.FISHING_EXPLOSIVE), 0);
 });
+
+for (const leave of ["logout", "teleport"]) {
+  test(`a public wake abandoned by ${leave} does not swallow another player's throw`, async t => {
+    const { core, PluginManager, actor, player, boss, tentacles, throwExplosive } =
+      await explosiveFixture(t, 2280, 10031, "public");
+    const { WHIRLPOOL_2, KRAKEN, ENORMOUS_TENTACLE } = core.NpcIdentifiers;
+    const { FISHING_EXPLOSIVE } = core.ItemIdentifiers;
+    const other = nativeActor(t, core, actor.errors).player;
+    other.getInventory().adds(FISHING_EXPLOSIVE, 1);
+    other.moveTo(new core.Location(2281, 10031, 0));
+    other.setNeedsPlacement(false);
+    throwExplosive();
+    if (leave === "logout") {
+      core.World.getRemovePlayerQueue().push(player);
+    } else {
+      player.moveTo(new core.Location(3222, 3218, 0));
+    }
+    core.World.process();
+    assert.equal(leave === "logout" ? player.isRegistered() : player.getArea() === other.getArea(), false);
+    assert.equal(boss.getId(), WHIRLPOOL_2);
+    const slot = other.getInventory().getSlotForItemId(FISHING_EXPLOSIVE);
+    const item = other.getInventory().get(slot);
+    PluginManager.emitItemOnNpc({ player: other, target: boss, item, slot,
+      itemId: item.getId(), npcId: boss.getId(), handled: false });
+    assert.equal(other.getInventory().getAmount(FISHING_EXPLOSIVE), 0, "the second throw is accepted and spent");
+    tickUntil(core, () => boss.getId() === KRAKEN, 12, "the second player's throw wakes the boss");
+    assert.deepEqual(tentacles.map(npc => npc.getId()), Array(4).fill(ENORMOUS_TENTACLE));
+  });
+}
 
 for (const [roomType, random, delay] of [["public", 0, 10], ["private", 1 - Number.EPSILON, 14]]) {
   test(`the ${roomType} boss and all four tentacle whirlpools return together on removal +${delay}`, async t => {

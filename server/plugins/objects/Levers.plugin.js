@@ -217,22 +217,31 @@ function landedInKeep(player) {
 function landed(player, destination) {
   if (destination.intoKeep) landedInKeep(player);
   for (const task of destination.diaryTasks ?? []) api.emitCustomEvent("diary:task", { player, ...task });
+  // "levers:landed" { player, objectId, option }: a pull that really teleported (Leagues' "Use a Lever to Teleport to Edgeville").
+  api.emitCustomEvent("levers:landed", { player, objectId: destination.objectId, option: destination.option });
 }
 
-function pull(player, object, lever, destination, onLanding = () => landed(player, destination), options = {}) {
+function pull(player, object, lever, destination, onLanding = () => landed(player, destination), options = {}, confirmed = false) {
   // Someone else's pull has it down (a walk to it or a warning answered meanwhile): the down loc
   // has no options, so nothing happens.
   if (!core.MapObjects.exists(object)) return;
   const to = new core.Location(destination.to[0], destination.to[1], destination.to[2] ?? 0);
   if (!core.TeleportHandler.checkReqs(player, to, Infinity)) return;
-  ObstacleRunner.run({ player, object }, pullSteps(lever, destination, onLanding, options), {
-    // A pull cut short (death, logout) never reaches the landing step's busy 0 and release.
+  // A pull is a teleport: content may delay or refuse it (`teleport:confirm`, as TeleportHandler.confirm asks).
+  const request = {
+    player, handled: false, refused: () => {},
+    recheck: () => core.MapObjects.exists(object) && core.TeleportHandler.checkReqs(player, to, Infinity),
+    proceed: () => ObstacleRunner.run({ player, object }, pullSteps(lever, destination, onLanding, options), {
+    // A pull cut short (death) or landed at once (logout, shutdown) never reaches the landing step's busy 0 and release.
     onFinish: (completed) => {
-      if (completed) return;
+      if (completed && !player.isTeleportingReturn?.()) return;
       player.getPacketSender().sendVarbit(ids.busy, 0);
       release(player);
     },
-  });
+  }),
+  };
+  if (!confirmed) api.emitCustomEvent("teleport:confirm", request);
+  if (!request.handled) request.proceed();
 }
 
 function skipsWarning(player) {
@@ -270,8 +279,10 @@ function warn(player, object, lever, destination) {
 function useLever(event) {
   resolve();
   const lever = leverIds.get(event.objectId);
-  const destination = lever?.[event.definition?.getInteractions()?.[event.clickType - 1]];
-  if (!destination) return false;
+  const option = event.definition?.getInteractions()?.[event.clickType - 1];
+  const found = lever?.[option];
+  if (!found) return false;
+  const destination = { ...found, objectId: event.objectId, option: String(option).toLowerCase() };
   const { player, object } = event;
   if (ObstacleRunner.isBusy(player)) return true;
   if (lever.warn && !skipsWarning(player)) warn(player, object, lever, destination);
@@ -294,14 +305,15 @@ function initialize(pluginApi) {
  * A plugin's own lever (the King Black Dragon's): the captured pull and its lever's down loc, then the
  * teleport, with the lines its owner gives (the KBD entrance lever's, rsprox_transcripts/242/900155.txt).
  */
-function pullOwnLever({ player, destination, onArrival, object, down, message = null, landed = null }) {
+// `confirmed`: the emitter already asked `teleport:confirm` (it takes a fee for the pull).
+function pullOwnLever({ player, destination, onArrival, object, down, message = null, landed = null, confirmed = false }) {
   resolve();
   if (ObstacleRunner.isBusy(player)) return;
   const downName = down ?? WILDERNESS_LEVER_DOWN;
   const downId = core.CacheDefinitions.getLocId(downName);
   if (!Number.isInteger(downId)) throw new Error(`[Levers] unknown gameval ${downName}`);
   const to = [destination.getX(), destination.getY(), destination.getZ()];
-  pull(player, object, { downId }, { to, landed }, () => onArrival?.(), { message });
+  pull(player, object, { downId }, { to, landed }, () => onArrival?.(), { message }, confirmed);
 }
 
 function teleport(event) {

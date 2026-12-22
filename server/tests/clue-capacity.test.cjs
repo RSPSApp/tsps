@@ -20,7 +20,7 @@ function fixture(complete = true, members = true) {
   const api = {core: {...core, WorldDefinition: {isMembersWorld: () => members}},
     persistAttribute: (key, value) => persisted.set(key, value), onPlayerLogin: fn => logins.push(fn),
     onItemAction: (name, handlers) => actions.set(name, handlers), onGroundItemPickup() {},
-    onNpcDialogueCondition() {}, onPlayerLogout() {},
+    onNpcDialogueCondition() {}, onPlayerLogout() {}, onItemDropPolicy() {},
     onCustomEvent(name, fn) { if (!events.has(name)) events.set(name, []); events.get(name).push(fn); },
     emitCustomEvent(name, request) { for (const fn of events.get(name) ?? []) fn(request); },
   };
@@ -311,7 +311,7 @@ test("case registration retains consumed bonuses through the actual player save/
 test("retrieval owners expose stored items without consuming or changing them, and boxes respect them", () => {
   require("../plugins/skills/farming/Core.Farming").init({core});
   const sources = [
-    [require("../plugins/bosses/zulrah/Shrine.Zulrah"), "zulrah:retrieval", {items: [[23182, 1]]}],
+    [require("../plugins/bosses/zulrah/Retrieval.Zulrah"), "zulrah:retrieval", {items: [[23182, 1]]}],
     [require("../plugins/bosses/nightmare/Retrieval.Nightmare"), "nightmare:held-items", {holder: "shura", items: [[23182, 1]]}],
     [require("../plugins/bosses/yama/Voice.Yama"), "yama:held-items", {items: [[23182, 1]]}],
     [require("../plugins/minigames/tob/Retrieval.TheatreOfBlood"), "tob:retrieval", {items: [{id: 23182, amount: 1}], paid: false}],

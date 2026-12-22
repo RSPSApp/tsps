@@ -1,5 +1,5 @@
 const { TYPE_MODEL, TYPE_TEXT, TYPE_RECTANGLE, FLAG_OP1, FLAG_OP2, createWidgetGroup } = require('../widgetGroup');
-const GROUP_ID = 30023;
+const { BESTIARY_GROUP_ID: GROUP_ID } = require('../monsterexamine/Access.MonsterExamine');
 const MAIN_MODAL_UID = (161 << 16) | 16;
 const SLOTS = 40;
 const GROUP_SLOTS = 24;

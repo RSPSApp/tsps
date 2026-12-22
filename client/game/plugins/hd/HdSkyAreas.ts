@@ -44,7 +44,6 @@ export interface HdSkyAreaOptions {
 export type HdSkyAreaHost = EnvironmentHost & { osrsClient?: { varManager?: Variables } };
 const areas = rawAreas as unknown as readonly SkyZone[];
 const candidatesByRegion = new Map<number, readonly SkyZone[]>();
-const defaultSky: HdSkyArea = { hasSky: true };
 const indoorSky: HdSkyArea = { hasSky: false };
 
 function candidatesAt(x: number, z: number): readonly SkyZone[] {
@@ -60,10 +59,11 @@ function candidatesAt(x: number, z: number): readonly SkyZone[] {
 }
 
 /** Look up the authored sky at a world tile or at the copied source tile of an instance. */
-export function resolveHdSkyArea(host: HdSkyAreaHost, worldX: number, worldZ: number, worldPlane: number,
+export function resolveHdSkyArea(host: Partial<HdSkyAreaHost>, worldX: number, worldZ: number, worldPlane: number,
     options?: HdSkyAreaOptions): HdResolvedSkyArea {
     let x = Math.floor(worldX), z = Math.floor(worldZ), plane = worldPlane;
     if (host.instanceActive) {
+        if (host.instanceRegionX === undefined || host.instanceRegionY === undefined) return indoorSky;
         const cx = (x >> 3) - (host.instanceRegionX - 6);
         const cz = (z >> 3) - (host.instanceRegionY - 6);
         // Match the renderable top/bridge plane first, then fall back to a populated lower plane.
@@ -91,5 +91,7 @@ export function resolveHdSkyArea(host: HdSkyAreaHost, worldX: number, worldZ: nu
             compare[operator]((kind === "bit" ? vars.getVarbit(id) : vars.getVarp(id)) ?? 0, value)))) continue;
         return zone;
     }
-    return z >= 4160 ? indoorSky : defaultSky;
+    // The upstream OVERWORLD AABBs are explicit. Unmatched map coordinates use
+    // Environment.DEFAULT, including underground rooms below the mainland.
+    return indoorSky;
 }

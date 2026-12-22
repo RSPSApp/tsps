@@ -40,6 +40,12 @@ function runEnergyDrain(entity, amount) {
   return passive(entity, "runEnergy") ? 0 : amount;
 }
 
+/** Farming ticks every minute instead of five (tier 1 of Raging Echoes and Demonic Pacts): `farming:player-growth-rate`, asked as a farm is read. */
+function farmingTicks(request) {
+  const ticks = passive(request.player, "farmingTicks");
+  if (ticks) request.rate *= ticks.multiplier;
+}
+
 /** Raging Echoes tier 3: the combat skills' XP, Hitpoints and Prayer included, x2 on top of the league's rate. */
 function combatExperience(event) {
   const combat = passive(event.player, "combatXp");
@@ -55,6 +61,29 @@ function minigamePoints(request) {
   if (type === null || !Common.passives(type).minigamePoints?.minigames?.includes(request.minigame)) return;
   const multiplier = tierValue(request.player, "minigamePoints");
   if (multiplier) request.points = Math.floor(request.points * multiplier);
+}
+
+/**
+ * `minigame:chance` { player, minigame, kind, multiplier }: a find the passive lists (`chances`, minigame:kind: the
+ * Mining Guild's minerals, Motherlode Mine's nuggets, the Rogues' Den lobby safe, Fossil Island's fossils) is that
+ * many times as likely, at the points' rate (the Wiki's "Boosted minigame points" lists them with the others).
+ */
+function minigameChance(request) {
+  if (!request?.player) return;
+  const type = Common.leagueOf(request.player);
+  const rules = type === null ? null : Common.passives(type).minigamePoints;
+  if (!rules?.chances?.includes(`${request.minigame}:${request.kind}`)) return;
+  const multiplier = tierValue(request.player, "minigamePoints");
+  if (multiplier) request.multiplier = (Number(request.multiplier) || 1) * multiplier;
+}
+
+/** `big-chompy-bird-hunting:kill-credit` { player, kills }: a chompy kill counts as many as the points' rate (the Wiki's "Chompy bird killcount"). */
+function chompyKills(request) {
+  if (!request?.player) return;
+  const type = Common.leagueOf(request.player);
+  if (type === null || !Common.passives(type).minigamePoints?.chompyKills) return;
+  const multiplier = tierValue(request.player, "minigamePoints");
+  if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
@@ -85,14 +114,177 @@ function scrollBoxes(request) {
   request.capacity = Number.POSITIVE_INFINITY;
 }
 
+const REFUNDED_ATTRIBUTE = "league:bigger-and-badder-refunded";
+
+/**
+ * Wiki (Trailblazer Reloaded League/Relics, tier 4): "If already purchased, 150 slayer reward points
+ * are refunded." Once, when the tier is reached (or at the next login) by a character that bought the
+ * unlock before the passive gave it.
+ */
+function refundBiggerAndBadder({ player }) {
+  const slayer = player ? passive(player, "slayer") : null;
+  if (!slayer?.refundPoints || player.getAttribute(REFUNDED_ATTRIBUTE)) return;
+  const unlock = { player, name: "Bigger and Badder", unlocked: false };
+  Common.api.emitCustomEvent("slayer:has-unlock", unlock);
+  // Settled at the first check with the passive on: buying it after the tier is not "already purchased".
+  player.setAttribute(REFUNDED_ATTRIBUTE, true);
+  if (!unlock.unlocked) return;
+  Common.api.emitCustomEvent("slayer:grant-points", { player, points: slayer.refundPoints });
+  player.sendMessage(`You are refunded ${slayer.refundPoints} Slayer reward points for Bigger and Badder.`);
+}
+
+function refundBiggerAndBadderLater({ player }) {
+  Common.later(player, 1, () => refundBiggerAndBadder({ player }));
+}
+
+/** `loot-keys:disabled` { player, disabled }: loot keys are off on Raging Echoes and Demonic Pacts worlds. */
+function lootKeysOff(request) {
+  if (passive(request.player, "lootKeysOff")) request.disabled = true;
+}
+
+/** The victims of a Wilderness PvP death treated as PvM (their grave goes to the respawn point), and when. */
+const pvpAsPvm = new WeakMap();
+
+/** `player-death:treat-as-pvm` { player, killer, pvm }: a Wilderness PvP death is a PvM death (items to a grave). */
+function wildernessPvm(request) {
+  if (!passive(request.player, "lootKeysOff") || !Common.core.Wilderness.isIn(request.player)) return;
+  request.pvm = true;
+  pvpAsPvm.set(request.player, { time: Date.now() });
+}
+
+/** `gravestones:grave-location` { player, location, tile }: that death's grave moves to the respawn point (Wiki, Areas/Wilderness). */
+function pvpGraveLocation(request) {
+  const death = pvpAsPvm.get(request.player);
+  if (!death || Date.now() - death.time > 5000 || request.tile) return;
+  const point = { player: request.player, location: null };
+  Common.api.emitCustomEvent("respawn-point:location", point);
+  // The league's own landing: a respawn point in a locked area lands at the league home (`league:respawn-tile`).
+  const landing = { player: request.player, tile: point.location ?? Common.core.GameConstants.DEFAULT_LOCATION };
+  Common.api.emitCustomEvent("league:respawn-tile", landing);
+  const respawn = landing.tile;
+  request.tile = { x: respawn.getX(), y: respawn.getY(), z: respawn.getZ() };
+}
+
+/**
+ * The league world's respawn rule (Raging Echoes and Demonic Pacts): the recorded ticks for the rocks and trees measured in
+ * league recordings (`respawn.rocks` / `respawn.trees`, by name), else the Wiki's "3x in most cases" (`divisor`), at least a tick.
+ */
+function respawnRule() {
+  const type = Common.worldLeague();
+  return type === null ? null : Common.passives(type).respawn ?? null;
+}
+
+function faster(ticks, recorded) {
+  const rule = respawnRule();
+  if (!rule || !Number.isFinite(ticks)) return ticks;
+  // Recorded normal trees follow the main game's own roll (59-98): 14 to 18 a tenth each, 19 the other half.
+  if (recorded === "scaled") return Math.min(20, Math.floor((ticks + 1) / 4)) - 1;
+  if (Number.isFinite(recorded)) return Math.max(1, recorded);
+  return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
+}
+
+function respawnNpc(request) {
+  request.ticks = faster(request.ticks);
+}
+
+function respawnRock(request) {
+  request.ticks = faster(request.ticks, respawnRule()?.rocks?.[request.rock]);
+}
+
+function respawnTree(event) {
+  if (!event.handled) event.respawnTicks = faster(event.respawnTicks, respawnRule()?.trees?.[event.tree?.name]);
+}
+
+/** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
+function minigameXpReward(request) {
+  const entry = passive(request.player, "minigameXpOff");
+  if (!entry?.minigames.includes(request.minigame)) return;
+  request.allow = false;
+  request.message = entry.message;
+}
+
+/** `tormented-synapse:instant` { player, instant }: Raging Echoes' Inspect converts a synapse to emberlight, a scorching bow or a purging staff. */
+function synapseInstant(request) {
+  if (passive(request.player, "synapseInstant")) request.instant = true;
+}
+
+/** `zulrah:damage-cap` { player, uncapped }: Raging Echoes and Demonic Pacts have no cap on a hit on Zulrah. */
+function zulrahDamageCap(request) {
+  if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
+}
+
+/**
+ * `raid:difficulty` { player, raid, hardMode, raidLevel, buffs }: Demonic Pacts' Chambers of Xeric Challenge
+ * Mode, Theatre of Blood Hard Mode and 500+ Tombs of Amascut hit harder and have tougher monsters.
+ */
+function raidDifficulty(request) {
+  const rules = passive(request.player, "raidDifficulty");
+  if (!rules) return;
+  if (request.raid === "toa" ? request.raidLevel >= rules.toaRaidLevel : request.hardMode) {
+    request.buffs = { hitpoints: rules.hitpoints, defence: rules.defence, damage: rules.damage };
+  }
+}
+
+/**
+ * `raid:team-uniques` { player, raid, hardMode, raidLevel, team }: in Raging Echoes and Demonic Pacts a unique
+ * in the Theatre of Blood's Hard Mode, or in a Tombs of Amascut raid at 500+, gives every raider one.
+ */
+function teamUniques(request) {
+  const rules = passive(request.player, "teamUniques");
+  if (!rules) return;
+  if (request.raid === "tob" ? request.hardMode : request.raidLevel >= rules.toaRaidLevel) request.team = true;
+}
+
+/** `scythe:blood-cost` { player, runesPerCharge }: Raging Echoes' and Demonic Pacts' scythe of vitur charges with blood runes only. */
+function scytheBloodCost(request) {
+  const cost = passive(request.player, "scytheBloodRunes");
+  if (cost) request.runesPerCharge = cost.runesPerCharge;
+}
+
+/** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
+function wildernessBossGate(request) {
+  if (passive(request.player, "wildernessBossesOpen")) request.open = true;
+}
+
+/**
+ * `dizanas-quiver:ava-recovery` { player, recovery }: Demonic Pacts' Dizana's quiver saves ammo without an Ava's device applied (Wiki,
+ * Demonic_Pacts_League: "ammo saving enabled by default"). The Wiki and the recordings give no rate: 80% (Ava's assembler's) is the
+ * project owner's decision, with Ava's accumulator's 72% the alternative. Neither is sourced.
+ */
+function quiverAmmoSaving(request) {
+  const entry = passive(request.player, "quiverAmmoSaving");
+  if (entry) request.recovery = Math.max(request.recovery, entry.recovery);
+}
+
 module.exports = function attach(api) {
+  api.persistAttribute(REFUNDED_ATTRIBUTE, false);
+  // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
+  api.onCustomEvent("league:login", refundBiggerAndBadderLater);
+  api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);
+  api.onCustomEvent("farming:player-growth-rate", farmingTicks);
   api.onCustomEvent("minigame:points", minigamePoints);
+  api.onCustomEvent("minigame:chance", minigameChance);
+  api.onCustomEvent("big-chompy-bird-hunting:kill-credit", chompyKills);
   api.onCustomEvent("slayer:master-access", slayerMasterAccess);
   api.onCustomEvent("slayer:task-reward", slayerTaskReward);
   api.onCustomEvent("slayer:superior-spawn", superiorSpawn);
   api.onCustomEvent("treasure-trails:scroll-boxes", scrollBoxes);
+  api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
+  api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
+  api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
+  api.onCustomEvent("npc:respawn-ticks", respawnNpc);
+  api.onCustomEvent("mining:respawn-ticks", respawnRock);
+  api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
+  api.onCustomEvent("minigame:xp-reward", minigameXpReward);
+  api.onCustomEvent("tormented-synapse:instant", synapseInstant);
+  api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("raid:difficulty", raidDifficulty);
+  api.onCustomEvent("raid:team-uniques", teamUniques);
+  api.onCustomEvent("scythe:blood-cost", scytheBloodCost);
+  api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 
 module.exports.passive = passive;

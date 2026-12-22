@@ -248,7 +248,7 @@ test('post-quest Efaritay reclaims a lost Tome once and never duplicates or lose
       { page: 'Efaritay Hallow', variants: ['standard-dialogue', 'if-the-tome-of-experience-was-destroyed'] },
       { page: 'The Blood Moon Rises', variants: ['post-quest-dialogue-efaritay'] },
     ] })).find(Boolean) ?? null;
-  const reclaim = () => ({ player: p, stepId: '8qI8YD', handled: false });
+  const reclaim = () => ({ player: p, stepId: 'zysH8P', handled: false });
   assert.deepEqual(variant(), { page: 'Efaritay Hallow', variant: 'if-the-tome-of-experience-was-destroyed' });
 
   const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -548,6 +548,15 @@ test('final victory resumes at 172 after death and cannot be confirmed twice', (
   assert.equal(h.removed.length, once);
 });
 
+test("the Wyrd's ear protection counts an unworn slayer helmet (slayer:helmet, Culling Spree)", () => {
+  const h = harness();
+  const { hasWyrdEarProtection } = require('../plugins/quests/quests/TheBloodMoonRises.Quest')._test;
+  const bare = { getEquipment: () => ({ get: () => null }) };
+  assert.equal(hasWyrdEarProtection(bare), false);
+  h.api.onCustomEvent('slayer:helmet', (request) => { request.worn = 'imbued'; });
+  assert.equal(hasWyrdEarProtection(bare), true);
+});
+
 test('repeated gather input spawns one boss and logout cleans every actor', () => {
   const h = harness(), p = player();
   enablePrereqs(h, new Set(PREREQS));
@@ -605,26 +614,8 @@ test('same raw line on another quest page cannot advance Blood Moon state', () =
   assert.equal(p.attrs.get('the-blood-moon-rises:start-dialogue-complete'), undefined);
 });
 
-test('hideout departure runs the captured fade and hideout camera, then resets', () => {
-  const h = harness(), p = player('Alice');
-  enablePrereqs(h, new Set(PREREQS));
-  h.quest.setStage(p, 20);
-  p.attrs.set('quest.the_blood_moon_rises.hideout-shrine-inspected', true);
-  for (const [slot, item] of [[core.Equipment.BODY_SLOT, I.VYRE_NOBLE_TOP], [core.Equipment.LEG_SLOT, I.VYRE_NOBLE_LEGS], [core.Equipment.FEET_SLOT, I.VYRE_NOBLE_SHOES]])
-    p.equipment.set(slot, { getId: () => item });
-  const talk = h.npcInteractions.get('Ivan Strom')['Talk-to'];
-  assert.ok(talk({ player: p, npcId: N.IVAN_STROM_13, definition: { getName: () => 'Ivan Strom' } }));
-  choose(p, "I'm ready.");
-  assert.ok(p.packets.interfaces.some(args => args[0] === ((161 << 16) | 1)), 'fade overlay opened');
-  assert.ok(p.packets.cameras.some(args => args[0] === 'move' && args[1] === 3597 && args[2] === 9617 && args[3] === 370));
-  assert.ok(p.packets.cameras.some(args => args[0] === 'look' && args[1] === 3602 && args[2] === 9610 && args[3] === 369));
-  h.tick(2);
-  assert.ok(p.packets.interfaces.some(args => args[3]?.postScripts?.[0]?.args?.[1] === 0), 'fade back in scheduled');
-  p.attrs.set('quest.the_blood_moon_rises.hideout-defense-complete', true);
-  p.packets.cameras.length = 0;
-  h.emit('npc-dialogue:action', { player: p, stepId: 'fiqzZ7', kind: 'action' });
-  assert.ok(p.packets.cameras.some(args => args[0] === 'reset'), 'escape restores the camera');
-});
+// The departure, Lowerniel's speech and the defence of Ivan (rsprox 4288, 483-1070) are tested on the real path in
+// bmr-courtyard.test.cjs.
 
 test('gathering scene plays the captured crowd camera and fade, and relog resets it', () => {
   const h = harness(), p = player('Alice');
@@ -733,38 +724,7 @@ test('shipped Fence 61269 Inspect follows the named object hook at the broken fe
   assert.ok(p.manager.getCurrent(), 'inspection transcript started');
 });
 
-test('real Lowerniel speech releases departure controls before the defence fight', () => {
-  const h = harness(), p = player('Alice');
-  enablePrereqs(h, new Set(PREREQS));
-  h.quest.setStage(p, 20);
-  p.attrs.set('quest.the_blood_moon_rises.hideout-shrine-inspected', true);
-  for (const [slot, item] of [[core.Equipment.BODY_SLOT, I.VYRE_NOBLE_TOP], [core.Equipment.LEG_SLOT, I.VYRE_NOBLE_LEGS], [core.Equipment.FEET_SLOT, I.VYRE_NOBLE_SHOES]])
-    p.equipment.set(slot, { getId: () => item });
-
-  const talk = h.npcInteractions.get('Ivan Strom')['Talk-to'];
-  assert.ok(talk({ player: p, npcId: N.IVAN_STROM_13, definition: { getName: () => 'Ivan Strom' } }));
-  choose(p, "I'm ready.");
-  assert.equal(h.quest.getStage(p), 20);
-  assert.equal(p.movementBlocked, true, 'departure holds the player during the speech');
-  assert.equal(p.varbits.get(542), 1);
-
-  // Real transcript: advance to the final Lowerniel line, then continue past it.
-  continueUntil(p, () => p.manager.getCurrent()?.getText?.()?.startsWith('As a starting point'));
-  p.manager.advance();
-  h.tick(2);
-
-  assert.equal(p.movementBlocked, false, 'controls released before the fight starts');
-  assert.equal(p.varbits.get(542), 0);
-  assert.equal(p.varbits.get(6719), 0);
-  const area = p.attrs.get('quest.the_blood_moon_rises.hideout-defense-area');
-  assert.ok(area && area.name === undefined && typeof area.canAttack === 'function', 'real defence area created');
-  const enemies = h.npcs.filter(npc => [3717, 3718, 3719].includes(npc.id));
-  assert.equal(enemies.length, 3, 'opening vyrewatch spawned');
-  for (const npc of enemies) {
-    assert.equal(npc.getArea(), area);
-    assert.equal(area.canAttack(p, npc), true, 'defence NPCs are targetable after release');
-  }
-});
+// The speech's end releasing the controls for the fight: bmr-courtyard.test.cjs.
 
 test('real gathering scene releases held controls before the combat encounter', () => {
   const h = harness(), p = player('Alice');
@@ -1154,6 +1114,7 @@ test('Paterdomus fight is reached through the captured side trapdoor, cellar lad
   const { RsmodRouteFinding } = require('../dist/game/model/movement/path/RsmodRouteFinding');
   const { Sounds } = require('../dist/game/Sounds');
   const { Task } = require('../dist/game/task/Task');
+  const { CountdownTask } = require('../dist/game/task/impl/CountdownTask');
   const { ObjectIdentifiers } = require('../dist/util/ObjectIdentifiers');
   const { Sound } = require('../dist/game/Sound');
   const { Animation } = require('../dist/game/model/Animation');
@@ -1192,7 +1153,7 @@ test('Paterdomus fight is reached through the captured side trapdoor, cellar lad
   const custom = new Map(), generic = [], named = new Map();
   const pluginApi = {
     core: { CacheDefinitions, GameObject, Location, MapObjects,
-      Sounds, ObjectIdentifiers, ObjectDefinition, Sound, Task, TaskManager, Animation,
+      Sounds, ObjectIdentifiers, ObjectDefinition, Sound, Task, CountdownTask, TaskManager, Animation,
       DialogueChainBuilder, StatementDialogue, NpcDialogue, ObjectManager },
     getObjectManager: () => ObjectManager,
     getTaskManager: () => TaskManager,

@@ -29,9 +29,11 @@ function kills(player) {
 }
 /** Translate an instance tile back to the source room used by the encounter data. */
 function source(session, location) {
+  // A session in another copied map (Desert Treasure II's prison) names its own source origin.
+  const [originX, originY] = session.origin ?? [data.instance.sourceChunkX * 8, data.instance.sourceChunkY * 8];
   return [
-    (location.getX?.() ?? location.x) - session.area.getBaseX() + data.instance.sourceChunkX * 8,
-    (location.getY?.() ?? location.y) - session.area.getBaseY() + data.instance.sourceChunkY * 8,
+    (location.getX?.() ?? location.x) - session.area.getBaseX() + originX,
+    (location.getY?.() ?? location.y) - session.area.getBaseY() + originY,
   ];
 }
 function protectedFrom(player, prayer) {
@@ -136,7 +138,10 @@ function drainPrayer(player, amount) {
 function faceCovered(player) {
   const head = player.getEquipment().get(api.core.Equipment.HEAD_SLOT);
   const name = head?.getDefinition?.()?.getName?.()?.toLowerCase() || "";
-  return name === "gas mask" || name.includes("slayer helmet");
+  if (name === "gas mask" || name.includes("slayer helmet")) return true;
+  const helmet = { player, worn: null }; // a league relic's helmet, unworn
+  api.emitCustomEvent("slayer:helmet", helmet);
+  return helmet.worn !== null;
 }
 function clearSupplies(player) {
   const { arder, musca, arderPowder, muscaPowder, salt, poison } = data.items;

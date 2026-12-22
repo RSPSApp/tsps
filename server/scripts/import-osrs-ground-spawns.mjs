@@ -15,6 +15,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const SOURCE_PIN = Object.freeze({
@@ -52,9 +53,6 @@ const OWNED_EXACT = new Map([
   ["2349:1466:9573:0", "TheFinalDawn.Quest.js Teumo's basement barrels"],
   ["946:1646:3095:0", "TheFinalDawn.Quest.js safehouse loot"],
   ["307:1331:3330:0", "ShadowsOfCustodia.Quest.js definition provider"],
-  ["2347:1207:3108:0", "Scrambled.Quest.js per-player hammer"],
-  ["8794:1212:3093:0", "Scrambled.Quest.js per-player saw"],
-  ["960:1238:3076:0", "Scrambled.Quest.js per-player planks"],
   ["245:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
   // Its 7-tick respawn is taken from the Deep Wilderness Dungeon page and captures (4abb2bfb7).
   ["23489:3018:10353:0", "WineOfZamorak.plugin.js Deep Wilderness Dungeon wine"],
@@ -94,6 +92,21 @@ const CAPTURE_CONFIRMED_REPLACEMENTS = new Map([
   ["1895:2691:3218:0", 1891],
   // Half a redberry pie, listed as the whole pie
   ["2333:3042:3952:0", 2325],
+]);
+// Wiki tiles that live recordings place one tile away (a normal-world recording beats the Wiki,
+// docs/quests/clock-tower/README.md): the white cog is added on 2577,9655 in rsprox 242/912009 (tick 10872, five
+// more adds and the pickup at 11471), 242/912116 and 242/912233, the Wiki lists it on 2578,9655.
+// Keyed by the source row, valued by the tile the spawn takes; the legacy definition moves with it.
+const CAPTURE_CONFIRMED_TILES = new Map([
+  ["20:2578:9655:0", { x:2577, y:9655 }],
+]);
+// Respawn timers that a live recording measures where the infobox says 100 (a normal-world recording
+// beats the Wiki, docs/quests/clock-tower/README.md): in rsprox 242/912009 the blue cog taken at tick 11143
+// is back at 11234 and the rat poison taken at 11377 is back at 11468, 91 ticks each. The black, red and
+// white cogs have no measured pair and keep the infobox timer.
+const CAPTURE_CONFIRMED_RESPAWNS = new Map([
+  ["22:2574:9633:0", 91],
+  ["24:2564:9662:0", 91],
 ]);
 // Rows inside instanced areas whose plugins build the floor per player or party.
 const OWNED_LOCATIONS = [
@@ -177,10 +190,84 @@ function conflictingCaseAliases(rows) {
   return conflicts;
 }
 
+// Coordinate-system support is audited per map, not per item. The producer preserves
+// mapID in row_parameters; its x/y are the Wiki display positions. Map 42's cache
+// sections provide the actual Hive planes/tiles. Other maps await their own audit.
+const PROJECTED_MAP_IDS = new Set([42]);
+// Live recording 224/01511 (world 448) places this cactus 2 tiles north of the cache projection
+// (obj_add at 3470,9502). Keyed by the projected tile; applied after the cache projection.
+const PROJECTED_TILE_CORRECTIONS = new Map([
+  ["3138:3470:9500:0", { x:3470, y:9502, plane:0 }],
+]);
+
+export function projectMapSpawns(source, existing, areas) {
+  const moves = new Map();
+  const rows = source.rows.map(row => {
+    const parameters = (row.row_parameters ?? []).filter(p => p.name === "mapID");
+    if (row.unresolved_reasons.length || parameters.length !== 1 || !PROJECTED_MAP_IDS.has(Number(parameters[0].value))) return row;
+    const area = areas.get(Number(parameters[0].value));
+    if (!area) throw new Error("Missing audited map area " + parameters[0].value);
+    const tile = area.coord(row.x, row.y);
+    if (!tile) throw new Error("Unmapped display coordinate: " + rowKey(row));
+    const fix = PROJECTED_TILE_CORRECTIONS.get([row.id,tile.x,tile.y,tile.plane].join(":"));
+    const projected = { ...row, x: fix?.x ?? tile.x, y: fix?.y ?? tile.y, plane: fix?.plane ?? tile.plane };
+    const key = rowKey(row);
+    if (moves.has(key) && rowKey(moves.get(key)) !== rowKey(projected)) throw new Error("Ambiguous map projection: " + key);
+    moves.set(key, projected);
+    // A definition already sitting on the uncorrected projected tile moves with the correction.
+    if (fix) moves.set(keyOf(row.id, tile.x, tile.y, tile.plane), projected);
+    return projected;
+  });
+  // Move only exact rows imported from these source positions. Their unrelated
+  // fields and all other definitions survive. Never leave a duplicate on the map.
+  const definitions = existing.map(d => {
+    const row = moves.get(definitionKey(d));
+    return row ? { ...d, location: { x:row.x, y:row.y, z:row.plane } } : d;
+  });
+  return { source: { ...source, rows }, definitions };
+}
+
+export async function loadProjectedMapAreas() {
+  const require = createRequire(import.meta.url);
+  const ts = require("typescript");
+  const previous = require.extensions[".ts"];
+  let WorldMapArea;
+  try {
+    require.extensions[".ts"] = (module, file) => module._compile(ts.transpileModule(fs.readFileSync(file, "utf8"), {
+      compilerOptions: { module:ts.ModuleKind.CommonJS, target:ts.ScriptTarget.ES2022 },
+    }).outputText, file);
+    // Reuse the client's decoder rather than duplicating cache section layouts.
+    ({ WorldMapArea } = require("../../client/rs/map/WorldMapArea.ts"));
+  } finally {
+    if (previous) require.extensions[".ts"] = previous;
+    else delete require.extensions[".ts"];
+  }
+  const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+  const { CacheIndexDat2 } = require("../dist/game/cache/codec/rs/cache/CacheIndex");
+  const { IndexType } = require("../dist/game/cache/codec/rs/cache/IndexType");
+  await CachePipeline.initialize(path.resolve(here,".."));
+  const archive = CacheIndexDat2.fromStore(IndexType.OSRS.worldMap, CachePipeline.getStore()).getArchive(0);
+  return new Map([...PROJECTED_MAP_IDS].map(id => {
+    const file = archive.getFile(id);
+    if (!file) throw new Error("Missing map details: " + id);
+    return [id, WorldMapArea.decode(id, new Int8Array(file.data))];
+  }));
+}
+
 export function importSpawns(source, existing) {
   if (source.schema !== 1 || !Array.isArray(source.rows) || !Array.isArray(existing)) {
     throw new Error("Expected source schema1 and an array of existing definitions");
   }
+  source = { ...source, rows: source.rows.map(row => {
+    const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
+    const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
+    const respawn = CAPTURE_CONFIRMED_RESPAWNS.get(rowKey(row));
+    return respawn ? { ...moved, infobox_respawn_ticks: respawn, wikiRespawnTicks: row.infobox_respawn_ticks } : moved;
+  }) };
+  existing = existing.map(d => {
+    const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));
+    return tile ? { ...d, location:{ ...d.location, ...tile } } : d;
+  });
   const aliasConflicts = conflictingCaseAliases(source.rows);
   const reconciled = reconcilePickupReplacements(source.rows.filter(row => !aliasConflicts.has(row)), existing);
   existing = reconciled.definitions;
@@ -319,7 +406,7 @@ export function importSpawns(source, existing) {
     counts, rows:report } };
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
   const options = {};
   for (let i=0;i<args.length;i++) {
@@ -336,7 +423,8 @@ function main() {
   if (sourceHash !== SOURCE_PIN.exportSha256 || source.input_sha256 !== SOURCE_PIN.inputSha256) {
     throw new Error("Pinned source export changed; re-audit source conditions and update the explicit pin before importing");
   }
-  const result = importSpawns(source,JSON.parse(fs.readFileSync(existingFile,"utf8")));
+  const projected = projectMapSpawns(source, JSON.parse(fs.readFileSync(existingFile,"utf8")), await loadProjectedMapAreas());
+  const result = importSpawns(projected.source, projected.definitions);
   result.report.sourceRepository = SOURCE_PIN.repository;
   result.report.sourceRevision = SOURCE_PIN.revision;
   result.report.sourceExportSha256 = crypto.createHash("sha256").update(raw).digest("hex");
@@ -351,4 +439,4 @@ function main() {
   if (options.report) fs.writeFileSync(options.report,JSON.stringify(result.report,null,2)+"\n");
   console.log(JSON.stringify({ definitions:result.definitions.length, counts:result.report.counts }));
 }
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => { console.error(error); process.exitCode = 1; });

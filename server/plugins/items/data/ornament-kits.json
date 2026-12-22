@@ -1,5 +1,5 @@
 {
- "$comment": "Ornament kit transformations transcribed from https://oldschool.runescape.wiki/w/Ornament_kit; whip mixes and reusable cloth removal from https://oldschool.runescape.wiki/w/Volcanic_abyssal_whip and Frozen_abyssal_whip. Applying a kit consumes it and swaps the base item id for the ornamented id. An entry has \"refund\": true where the Wiki page of the ornamented item says dismantling or reverting it returns the kit; the rest are left as they were.",
+ "$comment": "Ornament kit transformations transcribed from https://oldschool.runescape.wiki/w/Ornament_kit; whip mixes and reusable cloth removal from https://oldschool.runescape.wiki/w/Volcanic_abyssal_whip and Frozen_abyssal_whip. The Fremennik graceful ornament kit (35027) redesigns one plain graceful piece and is used up (https://oldschool.runescape.wiki/w/Fremennik_graceful_ornament_kit); the cache gives the Fremennik pieces (35039-35056) no Revert option. Applying a kit consumes it and swaps the base item id for the ornamented id. Ancient fabric (34641) turns an imbued god cape, or its Deadman version, into the ancient one for good (https://oldschool.runescape.wiki/w/Ancient_fabric); on a max cape it is plugins/items/data/skillcapes.json's `fabric`. An entry has \"refund\": true where the Wiki page of the ornamented item says dismantling or reverting it returns the kit; the rest are left as they were.",
  "source": "https://oldschool.runescape.wiki/w/Ornament_kit",
  "kits": [
   {
@@ -729,6 +729,48 @@
    "name": "Varlamore graceful boots"
   },
   {
+   "kit": 35027,
+   "base": 11850,
+   "result": 35039,
+   "worn": 35041,
+   "name": "Fremennik graceful hood"
+  },
+  {
+   "kit": 35027,
+   "base": 11852,
+   "result": 35042,
+   "worn": 35044,
+   "name": "Fremennik graceful cape"
+  },
+  {
+   "kit": 35027,
+   "base": 11854,
+   "result": 35045,
+   "worn": 35047,
+   "name": "Fremennik graceful top"
+  },
+  {
+   "kit": 35027,
+   "base": 11856,
+   "result": 35048,
+   "worn": 35050,
+   "name": "Fremennik graceful legs"
+  },
+  {
+   "kit": 35027,
+   "base": 11858,
+   "result": 35051,
+   "worn": 35053,
+   "name": "Fremennik graceful gloves"
+  },
+  {
+   "kit": 35027,
+   "base": 11860,
+   "result": 35054,
+   "worn": 35056,
+   "name": "Fremennik graceful boots"
+  },
+  {
    "kit": 30451,
    "base": 4708,
    "result": 30445,
@@ -1272,6 +1314,48 @@
    "refund": true
   },
   {
+   "kit": 34641,
+   "base": 21791,
+   "result": 34633,
+   "name": "Ancient fabric",
+   "revertable": false
+  },
+  {
+   "kit": 34641,
+   "base": 21793,
+   "result": 34633,
+   "name": "Ancient fabric",
+   "revertable": false
+  },
+  {
+   "kit": 34641,
+   "base": 21795,
+   "result": 34633,
+   "name": "Ancient fabric",
+   "revertable": false
+  },
+  {
+   "kit": 34641,
+   "base": 29613,
+   "result": 34607,
+   "name": "Ancient fabric",
+   "revertable": false
+  },
+  {
+   "kit": 34641,
+   "base": 29615,
+   "result": 34607,
+   "name": "Ancient fabric",
+   "revertable": false
+  },
+  {
+   "kit": 34641,
+   "base": 29617,
+   "result": 34607,
+   "name": "Ancient fabric",
+   "revertable": false
+  },
+  {
    "kit": 28336,
    "base": 26382,
    "result": 28254,
@@ -1511,28 +1595,28 @@
   {
    "kit": 12757,
    "base": 11235,
-   "result": 12765,
+   "result": 12766,
    "name": "Blue dark bow paint",
    "cleaningCloth": true
   },
   {
    "kit": 12759,
    "base": 11235,
-   "result": 12767,
+   "result": 12765,
    "name": "Green dark bow paint",
    "cleaningCloth": true
   },
   {
    "kit": 12761,
    "base": 11235,
-   "result": 15072,
+   "result": 12767,
    "name": "Yellow dark bow paint",
    "cleaningCloth": true
   },
   {
    "kit": 12763,
    "base": 11235,
-   "result": 15074,
+   "result": 12768,
    "name": "White dark bow paint",
    "cleaningCloth": true
   },

@@ -463,7 +463,9 @@ test("the Grand Exchange Clerk's unpaid-voucher branch never plays: Talk-to pays
 test("Lumbridge tutor conditions use actual Adventure Path participation", (t) => {
     const f = actor(t);
     login(f.p);
-    const npcId = core.NpcIdentifiers.MAGIC_COMBAT_TUTOR;
+    // The Magic combat tutor is gone in revision 243 (3218 is Farmer Bea, whom the tutor hooks leave alone), so a tutor
+    // that still stands answers: the Melee tutor, Captain Harlan.
+    const npcId = core.NpcIdentifiers.CAPTAIN_HARLAN;
     assert.equal(
         PluginManager.emitNpcDialogueCondition({
             player: f.p,

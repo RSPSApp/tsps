@@ -25,8 +25,35 @@ Tests: `server/tests/light-sources.test.cjs`.
 - With a second light carried, the lantern goes out normally (1000134 tick 365, a lit black
   candle carried).
 
+## The mining helmet
+
+- **Light** (tinderbox on unlit 5014 -> lit 5013): "You light the helmet's lamp." as a spam line and synth 3226, no
+  sequence (rsprox 1843 tick 5193; 910365 ticks 16998, 17118, 17130 and 17141).
+- **Extinguish** (5013 -> 5014): "You extinguish the helmet." as a spam line, no sound (910365 ticks 17001, 17121, 17133
+  and 17144).
+- **Below 65 Firemaking:** "You need a Firemaking level of 65 to light a mining helmet." as a game message (910228 tick
+  17195).
+- Not captured: Extinguish on a helmet that is the last light in the dark.
+
+## The lamp oil still
+
+Recorded at Miltog's still in Dorgesh-Kaan (rsprox 3189 ticks 1390-1901, rev 232) and at the Chemist's in
+Rimmington (468 ticks 5536-5545, rev 233; 3308 ticks 399-402, rev 234, a sapphire lantern).
+
+Swamp tar goes on the still, then the empty lamp or lantern goes on the still. Tar used straight on a lantern
+does not fuel it (Wiki: Lamp oil; #7871).
+
+- Empty lamp or lantern, no oil: "You will have to make some oil in the still first." (game message).
+- Tar: "You refine some swamp tar into lamp oil." (game message in Dorgesh-Kaan, spam in Rimmington), one tar used, varbit 281 becomes 1.
+- Tar with oil already in: "There is already oil in the still." in Dorgesh-Kaan, "There is already lamp oil in the
+  still." in Rimmington (game messages), no tar used.
+- Filling: "You put some oil in the lamp." or "You put some oil in the lantern." (spam), varbit 281 becomes 0.
+
 ## Ours
 
+- The emerald lantern fills with the other lanterns' line (not captured).
+- The two stills share their oil: tar refined at one fills a lamp at the other. Inferred from the single varbit (281)
+  that both set and clear, and that shows the Rimmington still as full; no recording carries oil between them.
 - The black candle lantern's lighting line and sound are the white one's (not captured).
 - The lit emerald lantern (9065 -> 9064) is put out with the candle lantern's lines ("You
   extinguish the lantern." spam, and its refusal as the last light): its own were not captured.

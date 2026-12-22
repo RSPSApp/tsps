@@ -7,8 +7,15 @@ const NMZ_HARD_ELVARG_ID = 6118; // "Elvarg (hard)", the Nightmare Zone dragon
 const ELVARG_IDS = [ELVARG_BASE_ID, 817, 8033, 6349, NMZ_HARD_ELVARG_ID];
 /** The quest dragons' cache max hit is 1, so their melee is capped here; the hard one's cache max hit (22) is higher. */
 const QUEST_MELEE_MAX_HIT = 8;
+const SUPER_ANTIFIRE_SHIELD_MESSAGE = "Your super antifire potion protects you from the dragon fire!";
+const PRAYER_SHIELD_MESSAGE = "Your prayers resist some of the dragon fire!";
 const ELVARG_KILLED_ATTRIBUTE = "dragon-slayer:elvarg-killed";
 const INSIDE_LAIR_ATTRIBUTE = "elvarg:inside-lair";
+// Quest encounter only, normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4:
+// private melee at t20347, then two area sounds on the death animation at t20350.
+const MELEE_SOUND = 408;
+const DEATH_SOUND = 409;
+const STOMP_SOUND = 3752;
 const MELEE_ANIMATION = 80;
 const BREATH_ANIMATION = 81;
 const BREATH_PROJECTILE = 130;
@@ -158,9 +165,22 @@ function leaveLair({ player }) {
   player.getCombat().reset();
 }
 
+function questEncounter(npc) {
+  const area = npc?.getArea?.();
+  return area && area.npc === npc && encounters.get(area.owner) === area ? area : null;
+}
+
+function playDeathSounds({ npc }) {
+  const area = questEncounter(npc);
+  if (!area || !area.owner.isRegistered()) return;
+  const at = npc.getLocation(), sender = area.owner.getPacketSender();
+  sender.sendAreaSound(DEATH_SOUND, at.getX(), at.getY(), at.getZ(), 1, 7, 10);
+  sender.sendAreaSound(STOMP_SOUND, at.getX(), at.getY(), at.getZ(), 1, 70, 10);
+}
+
 function elvargDied({ npc }) {
-  const area = npc?.getArea();
-  if (!area || area.npc !== npc || encounters.get(area.owner) !== area) return;
+  const area = questEncounter(npc);
+  if (!area) return;
   area.killed = true;
   area.active = false;
   npc.__skipDefaultRespawn = true;
@@ -177,13 +197,20 @@ function cleanupPlayer({ player }) {
   player.moveTo(outsideWall());
 }
 
+/** Ours: a death leaves the grave on the near side of the wall the player climbs over. */
+function graveOutside(request) {
+  if (!encounters.has(request.player)) return;
+  const at = outsideWall();
+  request.tile = { x: at.getX(), y: at.getY(), z: at.getZ() };
+}
+
 function restorePlayer({ player }) {
   if (!player.getAttribute(INSIDE_LAIR_ATTRIBUTE)) return;
   player.setAttribute(INSIDE_LAIR_ATTRIBUTE, false);
   player.moveTo(outsideWall());
 }
 
-function dragonfireDamage(player) {
+function dragonfireDamage(character, player) {
   const { CombatEquipment, PrayerHandler, Misc } = pluginApi.core;
   const shield = CombatEquipment.hasDragonProtectionGear(player);
   const prayer = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MAGIC);
@@ -194,7 +221,21 @@ function dragonfireDamage(player) {
   const message = shield ? "Your shield absorbs most of the dragon fire." :
     superPotion ? "You are completely protected from the dragon fire." :
       prayer || potion ? "You manage to resist some of the dragon fire." : "You're horribly burnt by the dragon fire!";
-  player.sendMessage(message);
+  const spam = (text) => player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, text);
+  // Quest Elvarg only: rev 243 ad3d17b3 at 20291–20303 sends the shield line as spam.
+  if (shield && encounters.get(player)?.npc === character) {
+    // Live 900232, 923265 and 923385 (shield worn, Protect from Magic on or off): a super antifire sends only
+    // its own line, as spam. 900232 t3493: with Protect from Magic and no potion, the prayer line follows the
+    // shield's, also spam.
+    if (superPotion) {
+      spam(SUPER_ANTIFIRE_SHIELD_MESSAGE);
+    } else {
+      spam(message);
+      if (prayer && !potion) spam(PRAYER_SHIELD_MESSAGE);
+    }
+  } else {
+    player.sendMessage(message);
+  }
   sendDragonfireMessages(player, emitDragonfireBreath(null, player, []));
   const skills = player.getSkillManager(), prayerLevel = skills.getCurrentLevel(pluginApi.core.Skill.PRAYER);
   if (prayerLevel >= 10) skills.setCurrentLevels(pluginApi.core.Skill.PRAYER, prayerLevel - Math.floor(prayerLevel / 10));
@@ -231,14 +272,19 @@ function installCombatMethod() {
       if (this.dragonfire) {
         this.breathTicks = Math.max(BREATH_MIN_HIT_TICKS, Math.floor(breathArrival(character, target) / CYCLES_PER_TICK));
         breathe(character, target);
-      } else character.performAnimation(new Animation(MELEE_ANIMATION));
+      } else {
+        character.performAnimation(new Animation(MELEE_ANIMATION));
+        if (questEncounter(character)?.owner === target && target.isRegistered()) {
+          target.getPacketSender().sendSoundEffect(MELEE_SOUND, 1, 0);
+        }
+      }
     }
     attackSpeed() { return 4; }
     attackDistance() { return 8; }
     type() { return this.dragonfire ? CombatType.MAGIC : CombatType.MELEE; }
     hits(character, target) {
       const hit = new PendingHit(character, target, this, { delay: this.dragonfire ? this.breathTicks : 1, rollAccuracy: !this.dragonfire });
-      hit.setTotalDamage(this.dragonfire ? (target.isPlayer() ? dragonfireDamage(target.getAsPlayer()) : Misc.randomInclusive(0, 70)) : Math.min(Math.max(QUEST_MELEE_MAX_HIT, character.getDefinition().getMaxHit()), hit.getTotalDamage()));
+      hit.setTotalDamage(this.dragonfire ? (target.isPlayer() ? dragonfireDamage(character, target.getAsPlayer()) : Misc.randomInclusive(0, 70)) : Math.min(Math.max(QUEST_MELEE_MAX_HIT, character.getDefinition().getMaxHit()), hit.getTotalDamage()));
       // dragonfireDamage already applied Protect from Magic; leave the custom total alone.
       if (this.dragonfire) hit.markProtectionBypassed();
       return [hit];
@@ -264,8 +310,10 @@ module.exports = {
     api.onServerStartup(installCombatMethod);
     api.onCustomEvent("elvarg:enter", enterLair);
     api.onCustomEvent("elvarg:leave", leaveLair);
+    api.onNpcDeathAnimation(playDeathSounds);
     api.onNpcDeath(elvargDied);
     api.onPlayerLogin(restorePlayer);
+    api.onCustomEvent("gravestones:grave-location", graveOutside);
     api.onPlayerLogout(cleanupPlayer);
     api.onPlayerDisconnect(cleanupPlayer);
   },

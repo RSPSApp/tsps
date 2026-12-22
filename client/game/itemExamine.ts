@@ -1,5 +1,5 @@
 /** Every bank note's examine: the server's ItemDefinition.NOTED_EXAMINE sends the same line. */
-export const NOTED_EXAMINE = "Swap this note at any bank for the equivalent item.";
+export const NOTED_EXAMINE = "Swap this note at any bank for the equivalent item";
 
 /** The item fields the local examine reads. */
 export type ItemExamineDefinition = {

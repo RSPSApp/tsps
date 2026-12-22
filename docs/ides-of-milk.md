@@ -44,7 +44,7 @@ The boss temporarily owns coordinate facing through `combat:keep-facing`, cleari
 
 Charges check the bull's swept 3x3 footprint against the cache's walls, including diagonal fences, and keep it inside its existing private field. The bull holds its position during the charge windup even if the player sidesteps. A blocked charge is rejected in full: adjacent players get a stomp, while a distant player brings ordinary melee pursuit back into range. Interior scenery remains passable during a charge, as the Wiki describes; the Plant at (3257,3289) is a regression control. The private field's southern boundary remains an instance constraint, not a claimed OSRS fence location.
 
-Quest kills suppress normal loot, return the player from the private field, and show the Brutus tag once as both game message and continued statement. Postquest kills retain the field and its loot; canonical respawn is 36 ticks and ringing the cowbell restarts the wait at 13 ticks. Cancelled timers cannot spawn duplicates after a subsequent kill. The reported RuneLite respawn-overlay mismatch is tracked separately in [issue 2164](https://github.com/RSPSApp/tsps/issues/2164); retest after the charge visibility repair before assuming a separate integration defect. Brutus grants double normal combat XP. Leaving or logging out clears private actors, tasks and busy flags.
+Quest kills suppress normal loot, return the player from the private field, and show the Brutus tag once as both game message and continued statement. Postquest kills retain the field and its loot; canonical respawn is 36 ticks and ringing the cowbell restarts the wait at 13 ticks. Cancelled timers cannot spawn duplicates after a subsequent kill. The reported RuneLite respawn-overlay mismatch is tracked separately in [issue 2164](https://github.com/RSPSApp/tsps/issues/2164); retest after the charge visibility repair before assuming a separate integration defect. Brutus grants double normal combat XP, his infobox's +100% (rsprox 4153 shows it); Demonic Brutus' infobox gives no value, so he gets the formula's 32.5% ([combat-xp-bonus.md](combat-xp-bonus.md)). Leaving or logging out clears private actors, tasks and busy flags.
 
 Cowbell charging, worn actions, Ring sounds and milking are documented in [the Lumbridge/Vampyre evidence notes](f2p-lumbridge-vampyre.md#cowbell-amulet-follow-up).
 
@@ -80,6 +80,29 @@ Not modelled: Demonic Brutus's three ghost bulls and their clockwise order, the 
 Hitpoints, the counter-clockwise order at one third, the phase-two orbs, his enchanted-bolt immunity (no immunity flag
 exists), the pushing of players away from obstacles, and Brutus's 15-tick anti-safespot behaviour. The Wiki gives no
 tick counts or positions for them.
+
+## 2026-12-05: later captures (105374, 105346, post-quest fights)
+
+Two later full playthroughs (105374, revision 241; 105346, revision 240) and several post-quest
+Brutus sessions (105358-105383) were compared with the plugin. Fixed from 105374:
+
+- After the quest the pen gate asks "Release Brutus?" (tick 1550), not "Release the bull?", and
+  the entry statement is "Brutus enters. The cows scatter." (1555); the quest fight keeps "The
+  bull enters." (1163).
+- Boss Moosic (song 859) plays from the first bull until the player leaves the field, and the
+  first bull unlocks it (1165). It stays between bulls: the song 147 at the tick-1610 kill is the
+  silent track before a jingle. The arena's music hook restores area music on leaving.
+- Ringing the cowbell while Brutus's return is pending says "You ring the bell... and hear
+  something approaching." (1620); otherwise "You ring the bell."
+- The field's exit gate "Leave" asks "Are you sure you want to leave?" Yes/No (1972); "Quick-escape" still leaves at once.
+- The magic lamp uses two chat menus (Attack./Strength./Defence./Ranged./More options...;
+  Magic./Hitpoints./Prayer/Previous options...), then "Use the lamp to receive 1,000 <skill>
+  experience?", then the "Your wish has been granted!" statement (1530-1543), instead of the
+  stat-advance interface.
+
+Respawn timing: the captures show 35 ticks from the kill-count message to the next bull and 12
+from a ring, against the Wiki's 36 and 13. Those may count from different ticks, so the Wiki's
+figures stay.
 
 ## 2026-11-02 audit
 

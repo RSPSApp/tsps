@@ -57,8 +57,10 @@ import {
   PluginSpellOnItemEvent,
   PluginSpellCastEvent,
   PluginNpcDeathEvent,
+  PluginNpcDeathAnimationEvent,
   PluginNpcBeforeDeathEvent,
   PluginNpcHitModifyEvent,
+  PluginNpcImmuneEvent,
   PluginPlayerHitModifyEvent,
   PluginNpcAggressionToleranceEvent,
   PluginNpcInteractionEvent,
@@ -337,11 +339,14 @@ export class PluginManager {
     handler: (event: PluginNpcDialogueConditionEvent) => boolean | null | undefined;
   }> = [];
   private static npcDeathHooks: PluginHook<PluginNpcDeathEvent>[] = [];
+  private static npcDeathAnimationHooks: PluginHook<PluginNpcDeathAnimationEvent>[] = [];
   private static npcBeforeDeathHooks: PluginHook<PluginNpcBeforeDeathEvent>[] = [];
   private static playerBeforeDeathHooks: PluginHook<PluginPlayerBeforeDeathEvent>[] = [];
   private static npcHitModifyHooks: PluginHook<PluginNpcHitModifyEvent>[] = [];
   /** How many of npcHitModifyHooks (at its front) were registered with stage "base". */
   private static npcHitModifyBaseCount = 0;
+  /** By NPC id, so that a hit on any other NPC costs one map miss. */
+  private static npcImmuneHooks = new Map<number, PluginHook<PluginNpcImmuneEvent>[]>();
   private static playerHitModifyHooks: PluginHook<PluginPlayerHitModifyEvent>[] = [];
   private static zoneHooks: Array<{
     pluginName: string;
@@ -398,6 +403,7 @@ export class PluginManager {
   private static itemOnObjectFallbackHooks: PluginHook<PluginItemOnObjectEvent>[] = [];
   private static itemOnItemHooks: PluginHook<PluginItemOnItemEvent>[] = [];
   private static itemOnNpcHooks: PluginHook<PluginItemOnNpcEvent>[] = [];
+  private static itemOnNpcFallbackHooks: PluginHook<PluginItemOnNpcEvent>[] = [];
   private static itemOnPlayerHooks: PluginHook<PluginItemOnPlayerEvent>[] = [];
   private static itemOnGroundItemHooks: PluginHook<PluginItemOnGroundItemEvent>[] =
     [];
@@ -730,28 +736,13 @@ export class PluginManager {
       return;
     }
 
-    const disablePlayerBots =
-      process.argv.includes("--disablePlayerBots") ||
-      process.env.DISABLE_PLAYER_BOTS === "1";
-
     let disabledCount = 0;
-    const filteredPluginFiles = pluginFiles.filter((pluginPath) => {
-      if (
-        disablePlayerBots &&
-        pluginPath.includes(path.sep + "bots" + path.sep) &&
-        pluginPath.endsWith("PlayerBots.plugin.js")
-      ) {
-        disabledCount++;
-        return false;
-      }
-      return true;
-    });
 
     // The exported name is only known after evaluation; filter by filename first.
     const scopedSettings: ScopedPluginSettings = new Map();
     const { switches, defaultEnabled } = PluginManager.loadPluginSwitches(scopedSettings);
     const switchFor = (name: string) => switches.get(normalizePluginName(name));
-    const enabledPluginFiles = filteredPluginFiles.filter((pluginPath) => {
+    const enabledPluginFiles = pluginFiles.filter((pluginPath) => {
       if (switchFor(pluginNameFromFile(pluginPath)) !== false) {
         return true;
       }
@@ -1148,6 +1139,10 @@ export class PluginManager {
     }
   }
 
+  public static hasCustomEventListeners(eventName: PluginCustomEventName): boolean {
+    return PluginManager.customEventHooks.has(eventName);
+  }
+
   public static emitCustomEvent(
     eventName: PluginCustomEventName,
     payload: any
@@ -1200,12 +1195,39 @@ export class PluginManager {
     }
   }
 
+  /** Players whose loc or NPC option handlers are running right now (`inLocOrNpcInteraction`). */
+  private static readonly locOrNpcInteractions = new Map<any, number>();
+
+  /**
+   * Whether `player`'s loc or NPC option is being handled at this moment: what a handler does now (not in a task it
+   * starts) happens inside the interaction, as live's collection log popup tells apart (docs/collection-log.md).
+   */
+  public static inLocOrNpcInteraction(player: any): boolean {
+    return (PluginManager.locOrNpcInteractions.get(player) ?? 0) > 0;
+  }
+
+  private static duringLocOrNpcInteraction<T>(player: any, run: () => T): T {
+    const map = PluginManager.locOrNpcInteractions;
+    map.set(player, (map.get(player) ?? 0) + 1);
+    try {
+      return run();
+    } finally {
+      const left = (map.get(player) ?? 1) - 1;
+      if (left > 0) map.set(player, left);
+      else map.delete(player);
+    }
+  }
+
   public static emitObjectInteraction(
     event: PluginObjectInteractionEvent
   ): boolean {
     if (!event || !event.player || !event.object || event.handled) {
       return false;
     }
+    return PluginManager.duringLocOrNpcInteraction(event.player, () => PluginManager.runObjectInteraction(event));
+  }
+
+  private static runObjectInteraction(event: PluginObjectInteractionEvent): boolean {
     if (PluginManager.nextObjectHookOrder === 0 && !PluginManager.beforeObjectInteractionHooks.length) {
       return false;
     }
@@ -1280,6 +1302,10 @@ export class PluginManager {
     if (!event || !event.player || !event.npc) {
       return false;
     }
+    return PluginManager.duringLocOrNpcInteraction(event.player, () => PluginManager.runNpcInteraction(event));
+  }
+
+  private static runNpcInteraction(event: PluginNpcInteractionEvent): boolean {
 
     event.definition ??= event.npc.getCurrentDefinition?.(event.player);
 
@@ -1361,6 +1387,15 @@ export class PluginManager {
     }
   }
 
+  public static emitNpcDeathAnimation(event: PluginNpcDeathAnimationEvent): void {
+    if (PluginManager.npcDeathAnimationHooks.length === 0) {
+      return;
+    }
+    for (const hook of PluginManager.npcDeathAnimationHooks) {
+      PluginManager.executeHook(hook, event, "npc_death_animation", "npc_death_animation");
+    }
+  }
+
   public static emitNpcBeforeDeath(event: PluginNpcBeforeDeathEvent): boolean {
     for (const hook of PluginManager.npcBeforeDeathHooks) {
       PluginManager.executeHook(hook, event, "npc_before_death", "npc_before_death");
@@ -1377,6 +1412,17 @@ export class PluginManager {
       PluginManager.executeHook(hook, event, "npc_hit_modify", "npc_hit_modify");
     }
     return event.hit;
+  }
+
+  public static isNpcImmune(npc: any, hit: any, combatType: any, attacker: any): boolean {
+    const hooks = PluginManager.npcImmuneHooks.get(npc?.getId?.());
+    if (!hooks) return false;
+    const event: PluginNpcImmuneEvent = { npc, hit, combatType, attacker, immune: false };
+    for (const hook of hooks) {
+      PluginManager.executeHook(hook, event, "npc_immune", "npc_immune");
+      if (event.immune === true) return true;
+    }
+    return false;
   }
 
   public static emitPlayerHitModify(player: any, hit: any): any {
@@ -1709,9 +1755,9 @@ export class PluginManager {
    * `multiplier` (1 when none set one). Every hook runs, so a rate set by one and a refusal by
    * another are both seen; a refusal wins.
    */
-  public static emitCanGainExperience(player: any, skill: any, experience: number): { allow: boolean | null; multiplier: number } {
+  public static emitCanGainExperience(player: any, skill: any, experience: number, preview = false): { allow: boolean | null; multiplier: number } {
     if (PluginManager.canGainExperienceHooks.length === 0) return { allow: null, multiplier: 1 };
-    const event: PluginCanGainExperienceEvent = { player, skill, experience, allow: null, multiplier: 1 };
+    const event: PluginCanGainExperienceEvent = { player, skill, experience, allow: null, multiplier: 1, preview };
     for (const hook of PluginManager.canGainExperienceHooks) {
       PluginManager.executeHook(hook, event, "can_gain_experience", "can_gain_experience");
       if (event.allow === false) return { allow: false, multiplier: 1 };
@@ -1983,6 +2029,9 @@ export class PluginManager {
     for (const hook of PluginManager.itemOnNpcHooks) {
       PluginManager.executeHook(hook, event, "item_on_npc", "item_on_npc");
     }
+    for (const hook of PluginManager.itemOnNpcFallbackHooks) {
+      PluginManager.executeHook(hook, event, "item_on_npc", "item_on_npc");
+    }
     return event.handled === true;
   }
 
@@ -2070,6 +2119,14 @@ export class PluginManager {
     if (event && event.subOption == null && Number.isInteger(event.itemId)) {
       const subOption = PluginManager.itemActionSubOption(CacheDefinitions.getItem(event.itemId), event);
       if (subOption !== null) event.subOption = subOption;
+    }
+    // A worn click (IF_BUTTON) carries no option text: name it from the item's worn options
+    // (params 451+) once, so a catch-all hook matching `event.option` sees "Check" as it does
+    // from the inventory. Remove (op1) stays unnamed.
+    if (event && !event.option && Number.isInteger(event.itemId) &&
+      event.interfaceId === getEquipmentClass().INVENTORY_INTERFACE_ID) {
+      const option = PluginManager.itemActionOption(CacheDefinitions.getItem(event.itemId), event);
+      if (option) event.option = option;
     }
     for (const hook of PluginManager.itemActionHooks) {
       PluginManager.executeHook(hook, event, "item_action", "item_action");
@@ -2698,6 +2755,8 @@ export class PluginManager {
     const combat = "../game/content/combat";
     const model = "../game/model";
     PluginManager.pluginCoreApi = Object.freeze({
+      Player: require("../game/entity/impl/player/Player").Player,
+      PlayerSession: require("../net/PlayerSession").PlayerSession,
       CrossFloor: require("../game/CrossFloor").CrossFloor,
       WorldConfigCatalog: require("./WorldConfigCatalog").WorldConfigCatalog,
       WorldConfigStore: require("../game/definition/WorldConfigStore").WorldConfigStore,
@@ -2757,18 +2816,23 @@ export class PluginManager {
       Item: require(`${model}/Item`).Item,
       Flag: require(`${model}/Flag`).Flag,
       Appearance: require(`${model}/Appearance`).Appearance,
+      // A bot account: its session with no client and its save (the bot frameworks spawn with these; Player is above).
+      BotPlayerSession: require("../net/BotPlayerSession").BotPlayerSession,
+      PlayerSave: require("../game/entity/impl/player/persistence/PlayerSave").PlayerSave,
       Direction: require(`${model}/Direction`).Direction,
       Equipment: require(`${model}/container/impl/Equipment`).Equipment,
       Bank: require(`${model}/container/impl/Bank`).Bank,
       Inventory: require(`${model}/container/impl/Inventory`).Inventory,
       PlayerStatus: require(`${model}/PlayerStatus`).PlayerStatus,
       Task: require("../game/task/Task").Task,
+      TaskType: require("../game/task/TaskType").TaskType,
       CountdownTask: require("../game/task/impl/CountdownTask").CountdownTask,
       ForceMovement: require(`${model}/ForceMovement`).ForceMovement,
       ForceMovementTask: require("../game/task/impl/ForceMovementTask").ForceMovementTask,
       TimedObjectReplacementTask: require("../game/task/impl/TimedObjectReplacementTask").TimedObjectReplacementTask,
       TaskManager: require("../game/task/TaskManager").TaskManager,
       NPCRespawnTask: require("../game/task/impl/NPCRespawnTask").NPCRespawnTask,
+      NPCDeathTask: require("../game/task/impl/NPCDeathTask").NPCDeathTask,
       ItemIdentifiers: require("../util/ItemIdentifiers").ItemIdentifiers,
       ItemIds: require("../util/IdEnums").ItemIds,
       NpcIdentifiers: require("../util/NpcIdentifiers").NpcIdentifiers,
@@ -2791,16 +2855,19 @@ export class PluginManager {
       encodeClanSettingsDelta: require("../net/protocol/ClientProtocol").encodeClanSettingsDelta,
       encodeClanVar: require("../net/protocol/ClientProtocol").encodeClanVar,
       MOBILE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").MOBILE_CLIENT_ATTRIBUTE,
+      NATIVE_CLIENT_ATTRIBUTE: require("../net/protocol/ClientProtocol").NATIVE_CLIENT_ATTRIBUTE,
       XPDROPS_ENABLED_ATTRIBUTE: require("../net/protocol/ClientProtocol").XPDROPS_ENABLED_ATTRIBUTE,
       encodeGameframeBootstrap: require("../net/protocol/ClientProtocol").encodeGameframeBootstrap,
       resolveGameframeRoot: require("../net/protocol/ClientProtocol").resolveGameframeRoot,
       orbsGroupFor: require("../net/protocol/ClientProtocol").orbsGroupFor,
       dataOrbsHidden: require("../net/protocol/ClientProtocol").dataOrbsHidden,
       encodeFinePosition: require("../net/protocol/ClientProtocol").encodeFinePosition,
+      encodePlayJingle: require("../net/protocol/ClientProtocol").encodePlayJingle,
       Boundary: require(`${model}/Boundary`).Boundary,
       PolygonalBoundary: require(`${model}/PolygonalBoundary`).PolygonalBoundary,
       Area: require(`${model}/areas/Area`).Area,
       ServerPerf: require("../util/ServerPerf").ServerPerf,
+      AreaManager: require(`${model}/areas/AreaManager`).AreaManager,
       PluginPerf: Object.freeze({
         snapshot: (limit?: number) => PluginManager.getPluginPerformanceSnapshot(limit),
         reset: () => PluginManager.resetPluginPerformanceStats(),
@@ -2877,6 +2944,7 @@ export class PluginManager {
       EndDialogue: require(`${model}/dialogues/entries/impl/EndDialogue`).EndDialogue,
       CreationMenu: require(`${model}/menu/CreationMenu`).CreationMenu,
       PlayerRights: require("../game/model/rights/PlayerRights").PlayerRights,
+      PlayerRanks: require("../game/model/rights/PlayerRanks").PlayerRanks,
       Server: require("../Server").Server,
       PluginManager: require("./PluginManager").PluginManager,
       CustomInterfaceRegistry,
@@ -2889,6 +2957,7 @@ export class PluginManager {
       releasePlayerControl: require("../net/NetworkBuilder").releasePlayerControl,
       endPlayerControl: require("../net/NetworkBuilder").endPlayerControl,
       dispatchClientMessages: require("../net/NetworkBuilder").dispatchClientMessages,
+      attachBotInput: require("../net/NetworkBuilder").attachBotInput,
       connectHeadlessClient: require("../net/NetworkBuilder").connectHeadlessClient,
       CachePipeline: require("../game/cache/CachePipeline").CachePipeline,
       CacheIndexDat2: require("../game/cache/codec/rs/cache/CacheIndex").CacheIndexDat2,
@@ -3640,6 +3709,19 @@ export class PluginManager {
           },
         });
       },
+      onNpcDeathAnimation: (handler) => {
+        if (typeof handler !== "function") {
+          return;
+        }
+        PluginManager.npcDeathAnimationHooks.push({
+          ...hookProfile(handler),
+          handler: (event) => {
+            if (event?.npc) {
+              handler(event);
+            }
+          },
+        });
+      },
       onNpcBeforeDeath: (handler) => {
         if (typeof handler !== "function") {
           return;
@@ -4059,6 +4141,15 @@ export class PluginManager {
         if (typeof handler !== "function") return;
         PluginManager.combatHitRollHooks.push({ ...hookProfile(handler), handler });
       },
+      onNpcImmune: (npcIds, handler) => {
+        if (typeof handler !== "function") return;
+        for (const id of new Set(Array.isArray(npcIds) ? npcIds : [npcIds])) {
+          if (!Number.isInteger(id)) continue;
+          const hooks = PluginManager.npcImmuneHooks.get(id) ?? [];
+          hooks.push({ ...hookProfile(handler), handler });
+          PluginManager.npcImmuneHooks.set(id, hooks);
+        }
+      },
       onCombatHitDamage: (handler) => {
         if (typeof handler !== "function") return;
         PluginManager.combatHitDamageHooks.push({ ...hookProfile(handler), handler });
@@ -4257,7 +4348,8 @@ export class PluginManager {
         if (typeof handler !== "function") {
           return;
         }
-        PluginManager.itemOnNpcHooks.push({
+        const hooks = filter?.fallback ? PluginManager.itemOnNpcFallbackHooks : PluginManager.itemOnNpcHooks;
+        hooks.push({
           ...hookProfile(handler),
           handler: (event) => {
             if (!event || event.handled || !event.player || !event.target || !event.item) {
@@ -4802,6 +4894,7 @@ export class PluginManager {
       emitFiremakingBlocked: (event) => PluginManager.emitFiremakingBlocked(event),
       emitObjectInteraction: (event) => PluginManager.emitObjectInteraction(event),
       emitNpcInteraction: (event) => PluginManager.emitNpcInteraction(event),
+      inLocOrNpcInteraction: (player) => PluginManager.inLocOrNpcInteraction(player),
       emitWorldEntityInteraction: (event) => PluginManager.emitWorldEntityInteraction(event),
       emitNpcAttackOption: (event) => PluginManager.emitNpcAttackOption(event),
       emitItemOnObject: (event) => PluginManager.emitItemOnObject(event),
@@ -5153,10 +5246,10 @@ export class PluginManager {
     return null;
   }
 
-  public static decrementRangedAmmo(player: any, pos: any, amount: number, delayTicks = 0): boolean {
+  public static decrementRangedAmmo(player: any, pos: any, amount: number, delayTicks = 0, target?: any): boolean {
     for (const entry of PluginManager.rangedAmmoHandlers) {
       try {
-        if (entry.handler.decrementAmmo(player, pos, amount, delayTicks) === true) {
+        if (entry.handler.decrementAmmo(player, pos, amount, delayTicks, target) === true) {
           return true;
         }
       } catch (err) {

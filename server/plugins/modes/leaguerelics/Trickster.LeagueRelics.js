@@ -3,8 +3,8 @@
  * Thieving, Agility, Hunter and Firemaking actions always succeed, the coin pouch limit is
  * tripled, a pickpocket repeats itself and its loot is doubled and noted, box traps lure faster
  * (ours: the trap's look for prey every 2 ticks instead of 5) with double loot and XP, impling
- * jars never break, and up to nine logs burn in one action. The Sage's greaves are not in this
- * cache.
+ * jars never break, and up to nine logs burn in one action. It also grants the Sage's greaves
+ * (custom item 50002; their running XP is in CornerCutter.LeagueRelics.js).
  */
 const Common = require("./Common.LeagueRelics");
 
@@ -62,6 +62,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("thieving:pickpocket-target", pickpocketTarget);
   api.onCustomEvent("thieving:loot", loot);
   api.onCustomEvent("thieving:done", pickpocketAgain);
+  // Only the chart roll (Ape Atoll's stalls); level, inventory and access refusals stay with the stall.
+  api.onCustomEvent("thieving:stall-roll", succeeds);
   api.onCustomEvent("agility:roll", succeeds);
   api.onCustomEvent("hunter:catch-chance", catchChance);
   api.onCustomEvent("hunter:rewards", boxRewards);

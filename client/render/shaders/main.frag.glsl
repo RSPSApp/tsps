@@ -1,6 +1,8 @@
 #version 300 es
 
 precision highp float;
+// Packed HSL needs all 16 unsigned bits, including blue hues above 32767.
+precision highp int;
 
 layout(std140, column_major) uniform;
 
@@ -20,6 +22,7 @@ uniform highp int u_sceneBorderSize;
 uniform float u_worldEntityOpacity;
 
 #include "./includes/material.glsl";
+#include "./includes/native-texture-uv.glsl";
 
 in vec4 v_color;
 centroid in vec2 v_hslScreen;
@@ -32,6 +35,19 @@ flat in float v_plane;
 #ifdef ACTOR_FADE
 // The NPC's fade (npc.vert.glsl): 0 opaque to 1 invisible.
 flat in float v_transparency;
+// How far under the water's surface this point lies (npc.vert.glsl); 0 off water.
+in float v_waterDepth;
+
+// A sea creature swims under the surface with only its fin out: the cache's water types
+// (config group 73, all five) see 0.6 metres into the water (extinction_visibility_metres).
+// Ours: a metre taken as a tile (128 units), and the fade linear over that depth.
+const float ACTOR_WATER_VISIBILITY = 0.6 * 128.0;
+
+// How much of an actor's point still shows through the water above it: 1 at the surface, 0 from
+// the visibility depth down.
+float actorWaterVisibility(float depth) {
+    return clamp(1.0 - depth / ACTOR_WATER_VISIBILITY, 0.0, 1.0);
+}
 #endif
 
 layout(location = 0) out vec4 fragColor;
@@ -288,7 +304,8 @@ vec4 sampleModelTexture(uint textureId, vec2 texCoord) {
 }
 
 void main() {
-    vec4 textureColor = sampleModelTexture(v_texId, v_texCoord);
+    vec2 texCoord = nativeTextureUv(v_texId, v_texCoord);
+    vec4 textureColor = sampleModelTexture(v_texId, texCoord);
     float alpha = textureColor.a * v_color.a;
 
 #ifdef DISCARD_ALPHA
@@ -307,8 +324,8 @@ void main() {
         float frame0 = floor(frameT);
         float frame1 = mod(frame0 + 1.0, float(frameCount));
         float tMix = fract(frameT);
-        vec4 tex0 = texture(u_textures, vec3(v_texCoord, float(v_texId) + frame0), -2.0).bgra;
-        vec4 tex1 = texture(u_textures, vec3(v_texCoord, float(v_texId) + frame1), -2.0).bgra;
+        vec4 tex0 = texture(u_textures, vec3(texCoord, float(v_texId) + frame0), -2.0).bgra;
+        vec4 tex1 = texture(u_textures, vec3(texCoord, float(v_texId) + frame1), -2.0).bgra;
         textureColor = mix(tex0, tex1, tMix);
         alpha = textureColor.a * v_color.a;
     }
@@ -349,6 +366,14 @@ void main() {
     // moves toward 253 of 255 by the model's fade. NPC draws blend in the opaque pass too.
     float fade = v_transparency * 255.0 / 256.0;
     alpha -= fade * max(alpha - 2.0 / 255.0, 0.0);
+    // Under water the actor shows only as far as the water lets it: the sea drawn behind it shows
+    // through, and below the visibility depth nothing is drawn (no depth either).
+    if (v_waterDepth > 0.0) {
+        alpha *= actorWaterVisibility(v_waterDepth);
+        if (alpha < 1.0 / 255.0) {
+            discard;
+        }
+    }
 #endif
     fragColor = vec4(clamp(finalRgb, 0.0, 1.0), alpha * u_worldEntityOpacity);
 }

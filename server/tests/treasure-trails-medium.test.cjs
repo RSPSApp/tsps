@@ -148,15 +148,16 @@ test("challenge NPCs speak their own transcript where it has the words", () => {
   assert.equal(f.box().getText(), "Baraek has given you another clue scroll!");
 });
 
-test("an NPC with no transcript lines hands over its challenge scroll at once", () => {
+test("an NPC with no transcript of its own asks in the tier's shared words", () => {
   const f = fixture();
-  const otto = steps().find(step => step.challenge && C.getNpc(step.npcIds[0])?.name === "Otto Godblessed");
-  f.place(otto);
+  const horphis = steps().find(step => step.challenge && C.getNpc(step.npcIds[0])?.name === "Horphis");
+  f.place(horphis);
   played.length = 0;
-  f.talk(otto.npcIds[0]);
-  assert.deepEqual(played, []);
-  assert.equal(f.items[1].getId(), otto.challenge.itemId, "no dialogue is left holding the hand-over");
-  assert.equal(f.box().getText(), "Otto Godblessed has given you a challenge scroll!");
+  f.talk(horphis.npcIds[0]);
+  assert.deepEqual(played, [{ npc: "I have a question for you." }]);
+  f.finish();
+  assert.equal(f.items[1].getId(), horphis.challenge.itemId);
+  assert.equal(f.box().getText(), "Horphis has given you a challenge scroll!");
 });
 
 test("plain anagram, cipher and cryptic NPCs complete after their dialogue", () => {
@@ -481,4 +482,26 @@ test("Uri displays the casket after a final emote joins an existing stack", () =
   assert.equal(inventory.get(0).getId(), -1);
   f.finish();
   assert.equal(f.box().getItemId(), casket);
+});
+
+test("crate maps accept the crate the cache places on their tile, with the option the game sends", () => {
+  // The clue helper names crate 366 for both, but the Clock Tower's crate is 354 and McGrubor's Wood's is 357.
+  core.RegionManager.init();
+  for (const key of ["cluehelper_map_medium_4", "cluehelper_map_medium_2"]) {
+    const f = fixture(), step = steps().find(s => s.key === key);
+    core.RegionManager.loadMapFiles(step.location.x, step.location.y);
+    const objects = core.MapObjects.mapObjects.get(core.MapObjects.getHash(step.location.x, step.location.y, step.location.z)) ?? [];
+    const object = objects.find(o => o.getDefinition().getName() === "Crate");
+    assert.ok(object, `${key}: a crate placed by the cache at the clue tile`);
+    assert.equal(step.locIds.includes(object.getId()), false, `${key}: reproduces the stale helper loc id`);
+    f.place(step);
+    const at = object.getLocation(), definition = object.getDefinition();
+    // As ObjectActionPacketListener emits it: the menu option lower-cased.
+    const event = { player: f.player, object, definition, objectId: object.getId(), clickType: 1, option: definition.getInteractions()[0]?.toLowerCase(),
+      location: { x: at.getX(), y: at.getY(), z: at.getZ() }, handled: false };
+    assert.equal(event.option, "search");
+    Runtime.search(event);
+    assert.equal(event.handled, true, key);
+    assert.equal(f.state().completed, 1, key);
+  }
 });

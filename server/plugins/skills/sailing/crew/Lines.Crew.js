@@ -12,19 +12,22 @@ const SITUATIONS = Object.freeze({
   helm: ["at-sea-randomly-while-at-the-helm", "while-at-sea-randomly-while-at-the-helm"],
   trim: ["at-sea-trimming-the-sails"],
   hook: ["at-sea-while-at-the-salvaging-hook", "at-sea-randomly-while-at-the-salvaging-hook"],
-  salvaged: ["at-sea-recovering-salvaging"],
+  salvaged: ["at-sea-recovering-salvage"],
 });
 /** Lines under one condition of a variant, by what happened. */
 const CONDITIONAL = Object.freeze({
-  salvaged: ["at-sea-recovering-salvaging", /with space in the cargo hold/i],
-  holdFull: ["at-sea-recovering-salvaging", /cargo hold is full/i],
-  tooComplicated: ["at-sea-recovering-salvaging", /sailing level for the ship/i],
+  salvaged: ["at-sea-recovering-salvage", /with space in the cargo hold/i],
+  holdFull: ["at-sea-recovering-salvage", /cargo hold is full/i],
+  tooComplicated: ["at-sea-recovering-salvage", /sailing level for the ship/i],
   noRepairKits: ["at-sea-making-repairs", /no repair kits/i],
   repaired: ["at-sea-making-repairs", /there are repair kits/i],
   noAmmo: ["at-sea-idle-at-cannon", /no cannon balls/i],
 });
 /** Said only when their transcript has it; a crewmate without one says the captured line instead. */
 const NO_FALLBACK = new Set(["helm", "hook", "repaired", "noAmmo"]);
+/** At a salvaging hook in waters unsafe for the boat (rsprox 958, 959); Jenkins only ever woos. */
+const UNSAFE = "It's not safe to salvage while in hazardous waters.";
+const WORDLESS = "ghost_jenkins";
 const FALLBACK = ["while-at-sea", "at-sea-while-idle"];
 
 /** Per crewmate id: situation -> lines. Read once, keeping only the crew pages. */
@@ -134,4 +137,11 @@ function say(npc, crew, situation) {
   return line;
 }
 
-module.exports = { SITUATIONS, lineFor, say, npcLines, variantSteps, stepsAfter, findStep };
+/** Has a crewmate say why they can't salvage here. */
+function sayUnsafe(npc, crew) {
+  if (crew.key === WORDLESS) return say(npc, crew, "hook") ?? say(npc, crew, "idle");
+  npc.forceChat(UNSAFE);
+  return UNSAFE;
+}
+
+module.exports = { SITUATIONS, lineFor, say, sayUnsafe, npcLines, variantSteps, stepsAfter, findStep };

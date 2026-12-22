@@ -1299,3 +1299,14 @@
         font-size: 12px;
     }
 }
+
+.cache-editor-sprite-preview {
+    width: auto;
+    height: auto;
+    max-width: 64px;
+    max-height: 64px;
+    vertical-align: middle;
+    margin-right: 8px;
+    image-rendering: pixelated;
+    background: repeating-conic-gradient(#36383c 0% 25%, #25272a 0% 50%) 0 / 8px 8px;
+}

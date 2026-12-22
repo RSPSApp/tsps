@@ -4,11 +4,14 @@
  * from the cache (Data.CollectionLog); see docs/collection-log.md for the captured packets.
  *
  * Loot counts the moment it drops: every "npc-drops:roll" (NPC drops, and the rewards of the
- * Gauntlet, Doom, Wintertodt, the Colosseum, the Inferno and ToA) is read once its handlers have
+ * Gauntlet, Wintertodt, the Colosseum, the Inferno and ToA) is read once its handlers have
  * finished editing it. A roll that is not the kill itself - a boss's pet re-roll, or loot whose
  * kill its plugin counts through "collection-log:count" - passes `countKill: false` so it logs
- * items without tallying a second kill. Other sources and plugins use events:
- *   api.emitCustomEvent("collection-log:obtain", { player, itemId, amount?, category?, ensure?, silent? })
+ * items without tallying a second kill. A roll, or one of its drops, whose popup live opens on the
+ * line's tick passes `popupLater: false`; every other roll's popup comes a tick later. A roll that
+ * its plugin logs at another moment passes `collectionLog: false` (the Doom logs its loot on claiming). Other sources and plugins use events:
+ *   api.emitCustomEvent("collection-log:obtain", { player, itemId, amount?, category?, ensure?, silent?, popupLater? })
+ *     (`popupLater`: the popup a tick after the line, as loot gets; see docs/collection-log.md)
  *   api.emitCustomEvent("collection-log:count", { player, category: "Zulrah", amount? })
  *   answer "collection-log:category-count" { player, category, struct, count, extraCounts? } with kept counts
  *   hear "collection-log:category-shown" { player, category, struct } when a page is drawn, for its own varbits
@@ -17,6 +20,8 @@
  *   ask "collection-log:kill-count" { player, category } -> count: a category's kill count (0 for none)
  *   ask "collection-log:stored-count" { player, category } -> count: the log's own fallback tally (migration)
  *   hear "collection-log:slot-filled" { player, itemId }: any slot filled, silent and ensured ones too
+ *   hear "collection-log:item-obtained" { player, itemId, amount }: every obtain, repeats included
+ *   hear "collection-log:reset" { player }: the log was cleared; page and item flags go back to 0
  *   hear "collection-log:new-item" { player, itemId }: an item newly earned and announced, from any source
  *   api.emitCustomEvent("collection-log:open", { player, category? })  open it, at a category by name
  *
@@ -75,7 +80,8 @@ function slotsQuery(query) {
 
 /** "collection-log:obtained" { player, itemId } -> count, for a logged item only (the Lost Property shop's "obtained before"). */
 function obtainedQuery(query) {
-  if (query?.player && Data.isLogged(Number(query.itemId))) query.count = Progress.obtained(query.player, Number(query.itemId));
+  const itemId = Data.logItemId(Number(query?.itemId));
+  if (query?.player && itemId != null) query.count = Progress.obtained(query.player, itemId);
 }
 
 /** A loot roll, read once every handler has finished with it. */
@@ -88,21 +94,28 @@ function onLoot(event) {
     if (name && event.countKill !== false && !npc?.getAttribute?.("echo-boss:encounter")) {
       for (const category of categoriesForNpc(name)) Progress.addCategoryCount(player, category);
     }
+    // A roll logged later by its own plugin (the Doom's loot, on claiming) passes `collectionLog: false`.
+    if (event.collectionLog === false) return;
     for (const drop of drops) {
       const itemId = Number(drop?.itemId ?? drop?.id);
       const amount = Number(drop?.amount ?? 1);
-      if (Number.isInteger(itemId)) Progress.obtain(player, itemId, amount);
+      // Loot's popup comes a tick after its line unless the roll or the drop opts out with
+      // `popupLater: false` (champion scrolls; docs/collection-log.md).
+      const popupLater = drop?.popupLater ?? event.popupLater ?? true;
+      if (Number.isInteger(itemId)) Progress.obtain(player, itemId, amount, { popupLater: popupLater !== false });
     }
   });
 }
 
 function onObtain(request) {
-  if (request?.category && !Data.categoriesOf(Number(request.itemId)).some((category) => category.name === request.category)) return;
-  if (request?.player) request.added = Progress.obtain(request.player, Number(request.itemId), Number(request.amount ?? 1), request);
+  const itemId = Data.logItemId(Number(request?.itemId));
+  if (itemId == null) return;
+  if (request.category && !Data.categoriesOf(itemId).some((category) => category.name === request.category)) return;
+  if (request.player) request.added = Progress.obtain(request.player, itemId, Number(request.amount ?? 1), request);
 }
 
 function isLoggedItem(request) {
-  request.logged = Data.isLogged(request.itemId);
+  request.logged = Data.logItemId(Number(request.itemId)) != null;
 }
 
 function onCount(request) {
@@ -172,6 +185,7 @@ module.exports = {
   register(api) {
     Data(api);
     Progress(api);
+    require("./collectionlog/ItemVarbits.CollectionLog")(api);
     Interface(api);
     api.onCustomEvent("npc-drops:roll", onLoot);
     api.onCustomEvent("collection-log:obtain", onObtain);

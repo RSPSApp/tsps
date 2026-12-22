@@ -107,14 +107,11 @@ test('same-god gear, neutral gear and god equipment only carried in inventory do
   }
 });
 
-test('the Guthix portal retains its god through the empty-lobby bot prompt', (t) => {
+test('the Guthix portal keeps its god when it assigns a team', (t) => {
   const p = player(t, [core.ItemIdentifiers.SARADOMIN_FULL_HELM]);
   t.mock.method(p, 'smartMove', () => {});
   const id = core.ObjectIdentifiers.GUTHIX_PORTAL;
   lobbyObject({ player: p, object: { getId: () => id, getLocation: () => game.data.LOBBY_TELEPORT }, clickType: 1 });
-  assert.ok(prompt);
-  const none = prompt.pairs.indexOf('None');
-  prompt.pairs[none + 1]();
   assert.equal(game.getTeamId(p), game.TEAM.ZAMORAK, 'balanced selection assigns a team');
   game.applyWaitingForm(p);
   assert.equal(p.getNpcTransformationId(), core.CacheDefinitions.getNpcId('castlewars_sheep'), 'the entry portal controls the animal');
@@ -525,7 +522,7 @@ test('native Castle Wars supplies work with production plugin ordering and the c
 
   // Reuse this one production-order registration and canonical NPC for native Trade too.
   const PLAUDITS = 'castlewars:plaudits';
-  const { ATTR_SKIP_PERSISTENCE } = require('../plugins/bots/runtime/PersistenceConstants.PlayerBots');
+  const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
   function shopActor(subtest) {
     let h;
     const errors = [];
@@ -753,20 +750,18 @@ test('native Castle Wars supplies work with production plugin ordering and the c
   });
 
   await t.test('early games, full bags and free worlds cannot create plaudits without delivered tickets', (subtest) => {
-    for (const scenario of ['early', 'late-entry', 'full', 'full-stack', 'free', 'bot', 'other-bot', 'unregistered']) {
+    for (const scenario of ['early', 'late-entry', 'full', 'full-stack', 'free', 'unregistered']) {
       const first = shopActor(subtest), second = shopActor(subtest);
       startRewardMatch(first, second, subtest, scenario === 'late-entry' ? 1400 : 0);
       if (scenario !== 'early') cycle += scenario === 'late-entry' ? 100 : 1500;
       if (scenario.startsWith('full')) for (let slot = 0; slot < 28; slot++) first.p.getInventory().setItem(slot, new core.Item(1277, 1));
       if (scenario === 'full-stack') first.p.getInventory().setItem(0, new core.Item(4067, 10));
       if (scenario === 'unregistered') first.p.setRegistered(false);
-      if (scenario === 'bot') first.p.setAttribute(match.BOT_KEY, true);
-      if (scenario === 'other-bot') first.p.setPlayerBot(true);
       const members = subtest.mock.method(core.WorldDefinition, 'isMembersWorld', () => scenario !== 'free');
       match.endGame();
       members.mock.restore();
       assert.equal(first.p.getAttribute(PLAUDITS) ?? 0, 0, scenario);
-      assert.equal(first.p.getInventory().getAmount(4067), scenario === 'full-stack' ? 10 : ['free', 'bot', 'other-bot'].includes(scenario) ? 1 : 0, scenario);
+      assert.equal(first.p.getInventory().getAmount(4067), scenario === 'full-stack' ? 10 : scenario === 'free' ? 1 : 0, scenario);
       if (scenario === 'full') {
         assert.equal(first.p.getInventory().getAmount(1277), 28, 'no item is displaced');
         assert.equal(first.p.getAttribute('castlewars:games-played'), 1, 'the result is recorded even when currency cannot fit');

@@ -57,7 +57,7 @@ Hard has 186 steps:
 | Anagram | NPC / loc | 17 / 1 | 13 question challenges, 5 puzzle boxes |
 | Cipher | NPC | 11 | 6 questions, 5 puzzle boxes |
 | Coordinate | Dig | 54 | 53 summon a wizard named by the row: Saradomin 2955 (32), Zamorak 2954 (21) |
-| Cryptic | NPC / loc / dig | 23 / 17 / 18 | 3 question challenges |
+| Cryptic | NPC / loc / dig | 23 / 17 / 18 | 3 question challenges, 13 puzzle boxes |
 | Emote | Tile, outfit, Uri | 17 | the row names a double agent: 1778 (14), 1777 (3) |
 | Fairy ring | Dig | 11 | read as "The cryptic reveals where to dig:" then the code, as on the Wiki |
 | Map | Dig / crate | 4 / 3 | |
@@ -103,7 +103,9 @@ beginner runtime does. Master has 265 steps, plus Falo's 20 songs:
 
 The challenge answers are read from the cache. They agree with the Wiki's challenge-scroll guide
 (the osrsreboxed-db `clue-challenges.json` export) on 89 of 90 questions. The exception is the Old
-Crone's Slayer Tower question: the cache says 623, the Wiki 619. The game uses the cache.
+Crone's Slayer Tower question: the cache says 623, but the Wiki and every recording say 619 (rsprox 571 tick 2065),
+and so does the game. The Zoo keeper's question has two answers in the cache: 50, and 51 once Eagles' Peak is
+complete (Wiki, challenge scroll guide).
 
 ## Trail state
 
@@ -142,13 +144,16 @@ assumption.
     The challenge carries the same trail token and revision; it is not a second trail.
   - Reading the challenge scroll shows the question.
   - The next talk shows the NPC's question-request line, then opens the number prompt labelled
-    "Enter amount:". A wrong answer costs nothing; the right one consumes both scrolls in one
+    "Enter amount:". 0 is an answer too (Charlie the Tramp's). A wrong answer costs nothing; the right one consumes both scrolls in one
     inventory refresh and gives the next clue or casket with an item dialogue.
   - Without its matching clue in the inventory, the challenge remains readable but cannot advance
     a trail. Repeated answers and stale dialogue callbacks cannot grant another step.
   - The words come from the NPC's transcript. The "talk again" variant goes under nine names
     (`when-talked-to-again`, `answering-the-clue`, …), and the wrong/correct branches under several
-    wordings; any missing part uses the most common transcript wording.
+    wordings; any missing part uses the wording most transcripts of the tier share ("I have a question for
+    you.", "Correct!" and "No, try again." for medium). The recordings of Captain Tobias and Charlie the Tramp
+    have the first two.
+  - Elite's scroll works differently; see "Shared challenge scrolls" below.
 - **Key** (medium cryptic): killing one of the step's NPCs drops its key (`npc-drops:add`) while
   the trail is held and the player has no key. The target loc then opens only with the key, which
   is used up. Contextual drop events also run when the NPC has no base drop table. A search without
@@ -174,10 +179,17 @@ assumption.
   - The cache gives a target tile but no area, so the 3-tile radius follows the beginner runtime's
     usual value. This is an assumption.
 - **Puzzle box** (hard; `Puzzle.TreasureTrails.js`, Wiki "Puzzle box" and the puzzle box guide):
-  - **Hand-over:** the first talk adds the step's box alongside the held clue, on one of the
-    tier's images (hard: castle, tree, troll).
-    - The box pairs with its clue by gameval name (`<clue gameval>_puzzlebox`).
-    - The image is stored in the trail meta.
+  - **Hand-over:** the first talk adds the step's box alongside the held clue, with the
+    box's own picture (hard: castle, tree or troll).
+    - The box pairs with its clue by gameval name (`<clue gameval>_puzzlebox`). For the 13 cryptics that is
+      the only mark: the cryptic table has no challenge column.
+    - The box arrives with the NPC's last line, then an item box says "The guardian mummy has given you a
+      puzzle box!" (rsprox 227/00559 ticks 1209-1210). Master's box arrives with its item box.
+    - Each hard box always holds the same picture, listed per clue in `Tiers.TreasureTrails.js`. The Wiki's
+      Puzzle box page gives it for 21 of the 23. The recordings open 13 of them, 185 times, always with the same
+      picture: 11 as on the Wiki, and the two it doesn't list (24494 and 28917; rsprox 559 tick 298, 1106 tick 2454).
+      The other ten are from the Wiki alone. Master's NPC picks one of four boxes, each with its own picture.
+      The image is stored in the trail meta.
   - **The board:**
     - Opening the box shows interface `trail_slidepuzzle`. Its board is inventory `trail_puzzleinv`
       (slots 0–24, an empty slot is the blank), and varp `if1` picks the image.
@@ -191,7 +203,7 @@ assumption.
     - Solving it marks the trail; talking to the NPC with the solved box gives the next clue.
     - The NPC's words come from its transcript: the "having solved" / "without having solved"
       variants or the "holding the puzzle box" branches.
-    - "[player name]" is filled in.
+    - "[player name]" and "[mister/miss]" are filled in.
 - **Fights** (hard; Wiki coordinates guide, "Saradomin wizard", "Double agent"):
   - **Coordinate digs:** the first correct dig summons the step's wizard, owned by the player,
     seen only by them and attacking at once. Digging again does nothing while it lives. Its death
@@ -210,7 +222,14 @@ assumption.
   elite anagram hands over `trail_elite_anagram_challenge`, and Sherlock hands over
   `trail_elite_skill_challenge`. Like every challenge, the scroll is carried beside its clue and
   linked to it by the trail's token, so Read finds that trail's own question or task, and one item
-  stands for many rows.
+  stands for many rows. The anagram scroll is not answered to the NPC (rsprox 571 ticks 2062-2069, 91, 1768,
+  1862):
+  - It comes with the NPC's line ("Answer this, please."), with no item box. Talking again repeats the line.
+  - Reading it shows the question and asks "Please answer the question:". The right answer closes the scroll
+    with "Well done, hand this back!", and reading it again says "You've already solved this challenge! Go
+    hand it back."
+  - The NPC then thanks the player and gives the next clue or casket.
+  - No recording has a wrong answer. Ours: the scroll stays open and asks again.
 - **Check steps** (every clue scroll, and both elite challenge scrolls): "You have completed N steps
   on this <tier> clue scroll." (rsprox captures 1057 ticks 501, 874, 3556, and 21 more across every
   tier). On a challenge scroll it counts its clue's steps. Ours: a scroll whose clue is gone counts
@@ -415,6 +434,23 @@ wrong:
 | Wizards' Tower | `trail_map03` | `trail_map11` |
 
 That is a separate fix; this change leaves beginner untouched.
+
+### Steps on a league
+
+A league character is only given steps inside the areas they have unlocked (Wiki: Demonic Pacts
+League/Relics, "Players will only receive clue steps they can access within an unlocked region"),
+through `league:area-at` (`trails/LeagueAreas.TreasureTrails.js`). A square no area names reads as open, so
+every step tile must sit on a square `league-areas.json` names, or be open on the Wiki (Zanaris,
+Puro-Puro, the Abyss in Demonic Pacts). `node scripts/audit-league-clue-areas.cjs <league>` (from
+`server/`, after `yarn build`) lists the step tiles that are not; `tests/treasure-trails-league-areas.test.cjs`
+runs it for leagues 4, 5 and 6. Steps only Sailing reaches (`league-clue-areas.json` `sailing`) are never
+given to a league character, since no league has Sailing. An elite "kill a ..." step has no tile: it is open
+where one of its NPCs' world spawns is. Live also gates some steps one by one, by the areas their items or
+route need; those are `league-clue-areas.json` `steps` (`never`, `all` or `any` area keys, per league, each
+with its source: the Fortis Grand Museum yawn needs Kandarin for its turquoise robe top, and Demonic Pacts'
+changelog and relic footnote give BJR 1123, the agility pyramid cheer, the Obelisk of Air coordinate and the
+catacombs arclight step; Raging Echoes' changelog gives Iban's temple and "Panic at the area flowers meet
+snow"). These rules are the same whatever relics the player chose.
 
 ## STASH units
 
@@ -638,6 +674,9 @@ PR #890 review verification independently decoded RSProx recordings
 - An unarmed walker was killed by a wizard once. The clue survived, and the next dig summoned a fresh
   wizard, as the Wiki describes.
 
+- `tests/treasure-trails-hand-overs-native.test.cjs` drives what an NPC asks for first by native Talk-to, Read
+  and amount packets: Charlie's 0, the Zoo keeper's two answers, the Old crone's scroll (right, wrong, read again,
+  no room, clue or scroll gone, an earlier step's scroll), a clue that needs nothing, and each hard box's picture.
 - `tests/treasure-trails-elite.test.cjs` covers all 124 elite steps. It checks:
   - the skipped rows (three kill steps, four Sherlock tasks);
   - all 12 anagram challenges on the shared scroll;

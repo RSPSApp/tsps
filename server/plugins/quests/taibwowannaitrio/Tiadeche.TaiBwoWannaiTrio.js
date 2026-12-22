@@ -36,7 +36,6 @@ module.exports = function attachTiadeche(api, t) {
   const HAS_MANUAL = "D6zlGH";
   const MANUAL_BOX = "IaGlW4";
   const TRAINS = "B1PNYN";
-  const KNOWLEDGE = "OGt54i";
   const FISHING_XP = "C5UYJa";
   const OCTOPUS_POT = 1193; // human_octopus_pot
   const MANUAL_JINGLE = 189;
@@ -142,9 +141,6 @@ module.exports = function attachTiadeche(api, t) {
         return;
       case TRAINS:
         event.box = { items: [ITEM.RAW_KARAMBWAN] };
-        return;
-      case KNOWLEDGE:
-        event.box = { statement: true };
         return;
       case FISHING_XP:
         if (progress(player) < TIADECHE.CLAIMED) {

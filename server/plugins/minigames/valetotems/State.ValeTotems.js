@@ -212,7 +212,7 @@ function inValley(location) {
 
 /** Sites without spirits get some, and the player joins the ent visits. */
 function join(player) {
-  if (active.has(player) || player.isPlayerBot?.() === true) return;
+  if (active.has(player)) return;
   active.add(player);
   for (const site of SITES) {
     if (get(player, site, "animal_1") === 0) rollAnimals(player, site);
@@ -221,7 +221,7 @@ function join(player) {
 
 /** On login: the saved varps go back to the client. */
 function restore({ player }) {
-  if (!player || player.isPlayerBot?.() === true) return;
+  if (!player) return;
   const snapshot = player.getAttribute(VARPS_ATTRIBUTE);
   const sender = player.getPacketSender();
   for (const [name, value] of Object.entries(snapshot && typeof snapshot === "object" ? snapshot : {})) {

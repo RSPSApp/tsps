@@ -13,7 +13,7 @@
  * cellar wall 6898/6899 -> 6904 shelves (0) / 6903 rubble (1-3) / 6905 hole (4-12) /
  * nothing (13+), floor 6900 -> 6902 rubble (1-10). The legacy saved stages below
  * retain gameplay/old-save compatibility; nativeProgress maps them to the cache/QH
- * phases, whose completion is 11:
+ * phases, whose completion is 11 (12 once Death to the Dorgeshuun is done too):
  *
  *   0 not started
  *   1 asking around Lumbridge about the cellar
@@ -63,8 +63,10 @@ module.exports = function registerLostTribeQuest(api) {
   const {
     Animation,
     CountdownTask,
+    DialogueChainBuilder,
     GameObject,
     Item,
+    ItemStatementDialogue,
     ItemDefinition,
     ItemIdentifiers,
     Location,
@@ -90,6 +92,7 @@ module.exports = function registerLostTribeQuest(api) {
 
   const VARP = 465; // "lost_tribe"
   const VARBIT_STAGE = 532; // lost_tribe_quest, bits 0-10
+  const SEQUEL = "death_to_the_dorgeshuun";
   const VARBIT_RETURNED_BROOCH = 533;
   const VARBIT_HAM = 534; // bits 13-14: bit 0 robes, bit 1 silverware
   const VARBIT_HOLE2 = 538; // lost_tribe_hole_2_dug
@@ -336,7 +339,8 @@ module.exports = function registerLostTribeQuest(api) {
   }
 
   function nativeProgress(stage, player) {
-    if (stage >= STAGE_COMPLETE) return 11;
+    // Death to the Dorgeshuun moves it on once more: Mistag and Kazgar's quick travel options are on 12 (captured).
+    if (stage >= STAGE_COMPLETE) return hasQuest(player, SEQUEL) ? 12 : 11;
     if (stage >= STAGE_TREATY) return 10;
     if (stage === STAGE_MISTAG) return getContact(player) >= 2 ? 9 : 8;
     if (stage === STAGE_FIND_GENERALS) {
@@ -347,6 +351,10 @@ module.exports = function registerLostTribeQuest(api) {
     if (stage >= STAGE_FIND_RELDO) return 5;
     if (stage === STAGE_SHOW_BROOCH) return 4;
     return stage;
+  }
+
+  function sequelChanged({ player, key }) {
+    if (key === SEQUEL) player.getPacketSender().sendVarbit(VARBIT_STAGE, nativeProgress(quest.getStage(player), player));
   }
 
   function refreshSideVarbits(player) {
@@ -422,16 +430,6 @@ module.exports = function registerLostTribeQuest(api) {
 
   function localNpc(player, ids) {
     return [...(player.getLocalNpcs?.() ?? [])].find((npc) => ids.has(npc.getId())) ?? null;
-  }
-
-  /** Mirrors the player through a wall that runs east-west (steps in y). */
-  function stepThroughY(player, location) {
-    const current = player.getLocation();
-    const destination =
-      current.getY() <= location.y
-        ? new Location(location.x, location.y + 2, current.getZ())
-        : new Location(location.x, location.y - 2, current.getZ());
-    player.moveTo(destination);
   }
 
   function ensureBrooch(player) {
@@ -1143,6 +1141,34 @@ module.exports = function registerLostTribeQuest(api) {
     }));
   }
 
+  /**
+   * The mine's blocked tunnel (the deep hole south of Kazgar), dug with a pickaxe before it can be squeezed through, as
+   * the Agility shortcut there asks (Death to the Dorgeshuun's way to the Tears, issue #8247). Captured (recording
+   * 1002637, ticks 2621-2624): the pickaxe's own swing, then three ticks on varbit 538 set and an item box of the pickaxe.
+   */
+  function digTunnel(event) {
+    const { player } = event;
+    if (tileKey(event.location) !== DEEP_HOLE_TILE) return;
+    const resolved = ObjectDefinition.forPlayer(event.objectId, player)?.id ?? event.objectId;
+    if (resolved !== ObjectIdentifiers.HOLE_9) return;
+    const used = mining.PICKAXES.find((entry) => entry.id === event.itemId);
+    if (!used || hasBit(player, BIT_HOLE2)) return;
+    event.handled = true;
+    const movement = player.getMovementQueue();
+    movement.reset();
+    movement.setBlockMovement(true);
+    player.setPositionToFace(new Location(event.location.x, event.location.y, 0));
+    player.performAnimation(mining.swingAnimation(used, {}));
+    TaskManager.submit(new CountdownTask(player, DIG_TICKS, () => {
+      movement.setBlockMovement(false);
+      if (!player.isRegistered()) return;
+      player.performAnimation(new Animation(-1));
+      setBit(player, BIT_HOLE2);
+      player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+        .add(new ItemStatementDialogue(0, event.itemId, "You dig a narrow tunnel through the rocks.")));
+    }));
+  }
+
   function searchSigmundChest(event) {
     const { player } = event;
     event.handled = true;
@@ -1219,12 +1245,6 @@ module.exports = function registerLostTribeQuest(api) {
     const key = tileKey(location);
     if (id === ObjectIdentifiers.HOLE_8 && CELLAR_WALL_TILES.has(key)) {
       event.handled = cellarHole.squeeze(event.player, location);
-      return;
-    }
-    if (id === ObjectIdentifiers.HOLE_9 && tileKey(location) === DEEP_HOLE_TILE) {
-      event.handled = true;
-      if (!hasBit(event.player, BIT_HOLE2)) setBit(event.player, BIT_HOLE2);
-      stepThroughY(event.player, location);
       return;
     }
     if (SIGMUND_CHEST_LOCATIONS.has(`${id}:${tileKey(location, true)}`)) {
@@ -1447,6 +1467,8 @@ module.exports = function registerLostTribeQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(digRubble, { noted: false });
+  api.onItemOnObject(digTunnel, { noted: false });
   api.onGroundItemPickup(handleGroundItemPickup);
+  api.onCustomEvent("quest:stage-changed", sequelChanged);
   api.onPlayerLogin(handleLogin);
 };

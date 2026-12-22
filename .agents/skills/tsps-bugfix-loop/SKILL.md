@@ -39,6 +39,10 @@ Follow root/server AGENTS.md. This skill owns bugfix work; PR review stays separ
   and complete patch, including new files; disclose limits and reuse unchanged proof.
 - Publish ready PRs only when authorized. `Fixes #N` means complete; otherwise use
   `Refs #N`. Respect drafts/holds/owners and verify linkage and closure after merge.
+- When the issue can't be reproduced or needs more from the reporter, ask in a comment and
+  add `needs-evidence` or `question`. A labelled issue with no activity for 14 days is
+  closed; a reporter comment removes the labels or reopens it
+  ([bug loop](../../../docs/bug-loop.md#waiting-on-the-reporter)).
 - Clean owned scratch on every completion, merge and check. Stop owned servers/browsers,
   retire eligible worktrees safely and reserve enough disk for the next task.
 

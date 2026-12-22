@@ -107,7 +107,7 @@ const SKILLCAPE_ROWS = [
     [[13221, 13222, 14204, 14205], 4751],
     [[13280, 13342, 13329, 21186, 13331, 13333, 13335, 13337, 20760, 21284,
         21285, 24133, 21776, 24232, 21780, 24233, 21784, 24234, 21898, 24135,
-        24134, 24855, 27363, 27365, 28902, 28906], 7121, 1286, 8],
+        24134, 24855, 27363, 27365, 28902, 28906, 34625], 7121, 1286, 8],
 ];
 
 const SKILLCAPE_EMOTES = new Map();
@@ -136,7 +136,8 @@ function isUnlocked(player, lock) {
 
 /**
  * `emotes:unlock` { player, varbit: "emote_glassbox" } saves and sends one emote varbit.
- * Sets `unlocked` when it wasn't unlocked before, so the caller can say so.
+ * Sets `unlocked` when it wasn't unlocked before, so the caller can say so; `announce: true`
+ * sends live's holiday event line for it (rsprox_transcripts/241/900136.txt t219).
  */
 function unlockEmote(request) {
     const { player, varbit } = request;
@@ -144,6 +145,10 @@ function unlockEmote(request) {
     const id = api.core.CacheDefinitions.getVarbitId(varbit);
     const saved = unlockedVarbits(player);
     if (id == null || saved.includes(varbit)) return;
+    if (request.announce) {
+        const { name } = Object.values(LOCKS).find((lock) => lock.varbit === varbit);
+        player.sendMessage(`You've unlocked an emote: <col=ef1020>${name}</col>`);
+    }
     player.setAttribute(UNLOCKED_ATTRIBUTE, [...saved, varbit]);
     player.getPacketSender().sendVarbit(id, 1);
     request.unlocked = true;
@@ -237,6 +242,16 @@ function performEmote({ player, slot, action }) {
 
     const lock = LOCKS[slot];
     if (lock && !isUnlocked(player, lock)) {
+        if (lock.followUp) {
+            // Live opens a second box, naming where to get it, after the first is dismissed
+            // (the Stronghold of Security emotes, recorded in emotes.txt).
+            const { DialogueChainBuilder, StatementDialogue, EndDialogue } = api.core;
+            player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+                .add(new StatementDialogue(0, lock.message))
+                .add(new StatementDialogue(1, lock.followUp))
+                .add(new EndDialogue(2)));
+            return true;
+        }
         api.core.StatementDialogue.send(player, lock.message);
         return true;
     }
@@ -244,7 +259,7 @@ function performEmote({ player, slot, action }) {
     const emote = resolveEmote(player, slot, action, api);
     if (!emote) {
         if (EMOTES[slot].airGuitar) {
-            player.sendMessage("You need the Music cape to perform Air Guitar.");
+            player.sendMessage("You need to have bought a music cape and have all music tracks unlocked (apart from holiday events) in order to perform that emote.");
             return true;
         }
         const cape = player.getEquipment().getItems()[Equipment.CAPE_SLOT];

@@ -1,6 +1,13 @@
 import type { SceneFragment } from "../buffer/SceneBuffer";
 
-type Chunk = { signature: string; fragment: SceneFragment };
+type Chunk = {
+    /** Every input the chunk's packing read. Squares stored by older builds have a string, which never matches. */
+    signature: Float64Array | string;
+    fragment: SceneFragment;
+    vertexByteOffset: number;
+    vertexOffset: number;
+    indexOffset: number;
+};
 
 let defaultMaxSquares = 4;
 let defaultMaxBytes = 128 << 20;
@@ -33,6 +40,26 @@ export class SceneChunkCache {
         return this.squares.get(squareId);
     }
 
+    /** IndexedDB clones shared buffer views once, rather than storing another copy of the mesh. */
+    geometryView(squareId: number, vertices: Uint8Array, indices: Int32Array): Map<number, Chunk> | undefined {
+        const chunks = this.squares.get(squareId);
+        if (!chunks) return undefined;
+        const result = new Map<number, Chunk>();
+        for (const [key, chunk] of chunks) {
+            const fragment = chunk.fragment;
+            const vertexBytes = chunk.vertexByteOffset, indexCount = chunk.indexOffset;
+            if (vertexBytes + fragment.vertexBytes.length > vertices.length ||
+                indexCount + fragment.indices.length > indices.length) return undefined;
+            result.set(key, { ...chunk, fragment: {
+                ...fragment,
+                vertexBytes: vertices.subarray(vertexBytes, vertexBytes + fragment.vertexBytes.length),
+                indices: indices.subarray(indexCount, indexCount + fragment.indices.length),
+                indexBase: chunk.vertexOffset,
+            } });
+        }
+        return result;
+    }
+
     /** Replaces a square's chunks with the ones its latest build used (older ones are gone). */
     store(squareId: number, chunks: Map<number, Chunk>): void {
         const previous = this.squares.get(squareId);
@@ -50,6 +77,18 @@ export class SceneChunkCache {
         }
     }
 
+    /** Whether a square of this many bytes could be stored at all. */
+    fits(bytes: number): boolean {
+        return bytes <= this.maxBytes;
+    }
+
+    /** Drops a square's chunks, as storing chunks too big to keep does. */
+    forget(squareId: number): void {
+        const previous = this.squares.get(squareId);
+        if (previous) this.bytes -= SceneChunkCache.size(previous);
+        this.squares.delete(squareId);
+    }
+
     clear(): void {
         this.squares.clear();
         this.bytes = 0;
@@ -57,7 +96,13 @@ export class SceneChunkCache {
 
     private static size(chunks: Map<number, Chunk>): number {
         let size = 0;
-        for (const chunk of chunks.values()) size += chunk.fragment.byteLength + chunk.signature.length * 2;
+        const buffers = new Set<ArrayBufferLike>();
+        for (const chunk of chunks.values()) {
+            buffers.add(chunk.fragment.vertexBytes.buffer);
+            buffers.add(chunk.fragment.indices.buffer);
+            size += typeof chunk.signature === "string" ? chunk.signature.length * 2 : chunk.signature.byteLength;
+        }
+        for (const buffer of buffers) size += buffer.byteLength;
         return size;
     }
 }

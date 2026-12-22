@@ -9,7 +9,7 @@ const { HitDamage } = require("../../../src/main/typescript/elvarg/game/content/
 const { HitMask } = require("../../../src/main/typescript/elvarg/game/content/combat/hit/HitMask");
 const { RegionManager } = require("../../../src/main/typescript/elvarg/game/collision/RegionManager");
 const { findBestPickaxe } = require("../../skills/Mining.plugin");
-const { ObjectManager, nearbyPlayers, areaSound } = require("./World.MotherlodeMine");
+const { ObjectManager, nearbyPlayers, scenePlayers, areaSound } = require("./World.MotherlodeMine");
 
 const ROCKFALLS = new Set([26679, 26680]);
 /** As captured: it's gone 2 ticks after the swing, for 10 XP (Wiki). */
@@ -18,12 +18,28 @@ const ROCKFALL_XP = 10;
 const MINED_SOUND = 3600;
 /** Captured 78 ticks; OpenRune's (ISC) 80-100. */
 const RESPAWN_TICKS = [78, 100];
-/** The collapse as captured: two falling rocks (projectile 645) from up to 2 tiles away, and a crash. */
+/** The collapse as captured (including rev 241 d6cfc3ea t3518, t3880, t5304): two falling rocks (projectile 645), tile splash (spotanim 305, delay 30), and crash sound 360. */
 const FALLING_ROCK = 645;
 const FALL_CYCLES = 30;
 const FALLS = [{ delay: 0, height: 1000 }, { delay: 10, height: 900 }];
 const FALL_END_HEIGHT = 25;
+const FALL_SPLASH_SPOTANIM = "castlewars_catapult_splash"; // 305
 const CRASH_SOUND = 360;
+let core = null;
+let fallSplashGraphicId = null;
+
+function init(api) {
+  core = api.core;
+}
+
+function rockfallSplashGraphicId() {
+  if (fallSplashGraphicId == null) {
+    const id = core.CacheDefinitions.getSpotanimId(FALL_SPLASH_SPOTANIM);
+    if (!Number.isInteger(id)) throw new Error(`[MotherlodeMine] unknown spotanim gameval ${FALL_SPLASH_SPOTANIM}`);
+    fallSplashGraphicId = id;
+  }
+  return fallSplashGraphicId;
+}
 /** Wiki: 1-4 damage to players on the tile. */
 const DAMAGE = [1, 4];
 const NEIGHBOURS = [[0, 1], [1, 0], [0, -1], [-1, 0]];
@@ -60,13 +76,15 @@ function clearRockfall(player, object, now) {
 /** The rocks start falling; they land a tick later. */
 function collapse(entry, now) {
   const target = entry.object.getLocation();
-  for (const player of nearbyPlayers(target.getX(), target.getY())) {
+  const splash = core.Graphic.delayed(rockfallSplashGraphicId(), FALL_CYCLES);
+  for (const player of scenePlayers(target.getX(), target.getY())) {
     for (const fall of FALLS) {
       const source = new Location(target.getX() + random([-2, 2]), target.getY() + random([-2, 2]), 0);
       player.getPacketSender().sendProjectile(
         source, target, 0, FALL_CYCLES, FALLING_ROCK, fall.height / 4, FALL_END_HEIGHT / 4, 0, fall.delay, 0, 0,
       );
     }
+    player.getPacketSender().sendGraphic(splash, target);
   }
   areaSound(CRASH_SOUND, [target.getX(), target.getY()], { delay: FALL_CYCLES, radius: 2 });
   entry.landsAt = now + 1;
@@ -108,4 +126,4 @@ function forget(player) {
   miners.delete(player);
 }
 
-module.exports = { mineRockfall, tick, forget, cleared, ROCKFALLS };
+module.exports = { init, mineRockfall, tick, forget, cleared, ROCKFALLS };

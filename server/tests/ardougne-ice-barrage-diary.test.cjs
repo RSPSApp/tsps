@@ -236,7 +236,9 @@ test("a secondary barrage impact does not stand in for the primary cast target",
   const hits = buildCastHits(caster, primary, { localPlayers: [primary, secondary] });
   assert.equal(hits.length, 2);
   assert.equal(hits[0].getHandleAfterHitEffects(), true);
-  assert.equal(hits[1].getHandleAfterHitEffects(), false);
+  assert.equal(hits[0].isPrimaryTarget(), true);
+  assert.equal(hits[1].getHandleAfterHitEffects(), true, "the caught victim is a full hit, with its own impact");
+  assert.equal(hits[1].isPrimaryTarget(), false, "but it is not the target the spell was cast on");
   queueHits([hits[1]]);
   processImpact(hits[1]);
   assert.equal(Progress.tierCount(caster, diary, "elite"), 0);

@@ -1,3 +1,7 @@
+import { textTemplateValueEnd } from "./textTemplateValueEnd";
+import { resolveConditionalTextTemplates } from "./conditionalTextTemplates";
+import { resolveNumericTextTemplates } from "./numericTextTemplates";
+
 /**
  * Text templates in client script strings (rev 241, 2026-10-20 cache on): `<str_name=value>`
  * defines a value and draws nothing, and `<str_name>` draws it, so a script can name a quest once
@@ -79,13 +83,19 @@ export function resolveTextTemplates(text: string): string {
 
 function resolveText(text: string, keepEscapes: boolean, placeMacros = true): string {
     if (!text) return text;
-    if (text.indexOf(DEFINITION_PREFIX) === -1 && text.indexOf("@") === -1 && text.indexOf("<at>") === -1) return text;
+    if (text.indexOf(DEFINITION_PREFIX) === -1 && text.indexOf("<int") === -1 && text.indexOf("<long") === -1 && text.indexOf("<bool") === -1 && text.indexOf("<cond,") === -1 && text.indexOf("@") === -1 && text.indexOf("<at>") === -1) return text;
     const cached = keepEscapes ? undefined : resolved.get(text);
     if (cached !== undefined) return cached;
 
-    const source = placeMacros ? expandTextMacros(text) : text;
+    const source = resolveNumericTextTemplates(resolveConditionalTextTemplates(placeMacros ? expandTextMacros(text) : text));
+    // One pass in text order, as the native formatter does: a reference reads the closest
+    // definition before it, so a name defined twice draws each value in its place.
     const values = new Map<string, string>();
-    let stripped = "";
+    // Only a name that was defined is a reference: `<str>` alone is strikethrough.
+    const place = (part: string) => part.replace(/<str([a-z0-9_]+)>/gi, (tag, name: string) =>
+        values.has(name.toLowerCase()) ? values.get(name.toLowerCase())! : name.startsWith("_") ? "" : tag);
+    let placed = "";
+    let pending = "";
     let i = 0;
     while (i < source.length) {
         const start = source.indexOf(DEFINITION_PREFIX, i);
@@ -94,22 +104,19 @@ function resolveText(text: string, keepEscapes: boolean, placeMacros = true): st
         const close = source.indexOf(">", start);
         const name = equals === -1 ? "" : source.slice(start + DEFINITION_PREFIX.length, equals);
         if (equals === -1 || (close !== -1 && close < equals) || !NAME.test(name)) {
-            // A reference (or not a template at all): kept for the second pass.
-            stripped += source.slice(i, start + 1);
+            // A reference (or not a template at all): placed with the values defined before it.
+            pending += source.slice(i, start + 1);
             i = start + 1;
             continue;
         }
-        const end = valueEnd(source, equals + 1);
+        const end = textTemplateValueEnd(source, equals + 1);
         if (end === -1) break;
-        stripped += source.slice(i, start);
+        placed += place(pending + source.slice(i, start));
+        pending = "";
         values.set(name.toLowerCase(), source.slice(equals + 1, end));
         i = end + 1;
     }
-    stripped += source.slice(i);
-
-    // Only a name that was defined is a reference: `<str>` alone is strikethrough.
-    const placed = stripped.replace(/<str([a-z0-9_]+)>/gi, (tag, name: string) =>
-        values.has(name.toLowerCase()) ? values.get(name.toLowerCase())! : name.startsWith("_") ? "" : tag);
+    placed += place(pending + source.slice(i));
     const out = keepEscapes ? placed : placed.replace(/<at>/g, "@");
     if (!keepEscapes) {
         if (resolved.size >= MAX_CACHED) resolved.delete(resolved.keys().next().value as string);
@@ -121,18 +128,4 @@ function resolveText(text: string, keepEscapes: boolean, placeMacros = true): st
 /** Templates placed, with macros and `<at>` left as they are (for code that strips markup next). */
 export function resolveTextTemplatesKeepingEscapes(text: string): string {
     return resolveText(text, true, false);
-}
-
-/** The `>` that closes a definition whose value starts at `from`, skipping tags inside it. */
-function valueEnd(text: string, from: number): number {
-    let depth = 0;
-    for (let i = from; i < text.length; i++) {
-        const ch = text.charCodeAt(i);
-        if (ch === 60 /* < */) depth++;
-        else if (ch === 62 /* > */) {
-            if (depth === 0) return i;
-            depth--;
-        }
-    }
-    return -1;
 }

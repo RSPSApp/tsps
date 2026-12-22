@@ -13,8 +13,10 @@
  *   41-60 -> 79, 61-90 -> 120, 91+ -> 159. These are cache NPCs 1861-1866.
  * - It despawns when the player is more than three tiles away.
  * - Each tree has one spirit: repeated attempts do not stack another.
- * Not built here: the guardians' reduced combat experience and fire-spell weakness, which belong
- * to the shared combat XP/weakness paths rather than this spawn.
+ * Fighting one pays 2.5% of the usual combat experience (Wiki: Enchanted Valley), the tree
+ * spirits' -97.5% in data/definitions/npc-combat-xp-bonuses.json; a spell's base experience is
+ * unchanged (docs/combat-xp-bonus.md). The 35% fire weakness is already on the monster stats.
+ * Fishing spots and rocks do not wake a guardian.
  *
  * The Wiki does not say which tile it appears on. The recordings (rsprox_transcripts/227/00075.txt,
  * 227/01704.txt, 227/01705.txt) show the chop's "You swing your axe at the tree." and the axe's

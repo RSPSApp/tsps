@@ -31,7 +31,7 @@ function locationOf(player, family) {
   const active = player.getAttribute(CURRENT_PET_ATTRIBUTE);
   if (active?.isRegistered() && variants.some(p => p.petId === active.getId())) return 3;
   if (variants.some(p => player.getInventory().contains(p.itemId))) return 2;
-  if (variants.some(p => player.getBanks().some((bank, tab) => tab !== core.Bank.BANK_SEARCH_TAB_INDEX && bank?.contains(p.itemId)))) return 1;
+  if (core.Bank.owns(player, variants.map(p => p.itemId))) return 1; // banked (not carried, checked above); a placeholder owns nothing
   for (const pet of variants) {
     const request = {player, itemId: pet.itemId, held: false};
     api.emitCustomEvent("pets:held-elsewhere", request);
@@ -42,7 +42,7 @@ function locationOf(player, family) {
   api.emitCustomEvent("gravestones:state", storage);
   const stored = [...(storage.grave?.items ?? []), ...(storage.office ?? [])];
   if (variants.some(p => stored.some(entry => entry && entry.id === p.itemId && entry.amount > 0))) return 4;
-  // So is one an item-retrieval NPC keeps after a death (Zulrah, Vorkath, the Voice of Yama, ...).
+  // So is one an item-retrieval NPC keeps after a death (Zulrah, Vorkath, the Nightmare, ...).
   const retrieval = {player, items: []};
   api.emitCustomEvent("item-retrieval:items", retrieval);
   if (variants.some(p => retrieval.items.some(entry => entry && entry.itemId === p.itemId && entry.amount > 0))) return 4;

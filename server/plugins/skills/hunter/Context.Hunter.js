@@ -1,8 +1,11 @@
 "use strict";
 
 const Saws = require("../../items/Saws");
+const { actionExperience } = require("../SkillActions");
 const H = { api: null, core: null, data: null, tick: 0, players: new Set(), traps: new Set(), actions: new Map(), reserved: new Map(), hidden: new Map() };
 const ANIM = Object.freeze({ SET: 5208, TAKE: 5207, SMALL: 5212, NET: 6605, OLD_NET: 6606, HANDS: 782, IMPLING_HANDS: 7171, IMPLING_CAUGHT: 6615, FALCON: 5162, NOOSE: 5255, TEASE: 5236, JUMP: 3067, BIRDHOUSE: 7057, BIRDHOUSE_IMCANDO: 8916, KICK: 423, PICKUP: 827, HERBI_APPEAR: 7687, HERBI_STUN: 7688, HERBI_BURROW: 7690, CAT_FALL: 5234, ANTELOPE_FALL: 10928 });
+
+const SPECIAL_HUNT_METHODS = new Set(["broav", "herbiboar-tracking", "moss-lizard", "raid-bat"]);
 
 function level(player, skill = H.core.Skill.HUNTER) {
   return player.getSkillManager().getCurrentLevel(skill);
@@ -163,7 +166,8 @@ function chinchompaPetBase(npcId) {
 }
 
 function xp(player, amount, method, npcId, extra = {}) {
-  player.getSkillManager().addExperiences(H.core.Skill.HUNTER, amount);
+  const gained = SPECIAL_HUNT_METHODS.has(method) ? amount : actionExperience(H.api, player, "HUNTER", null, amount);
+  player.getSkillManager().addExperiences(H.core.Skill.HUNTER, gained);
   H.api.emitCustomEvent("hunter:success", { player, skill: H.core.Skill.HUNTER, method, npcId, xp: amount, petBase: chinchompaPetBase(npcId), ...extra });
 }
 
@@ -250,11 +254,18 @@ function processActions() {
       action.step = null;
       run();
     } else if (H.tick >= action.due) {
-      H.actions.delete(player);
-      if (action.reset !== false) player.performAnimation(H.core.Animation.DEFAULT_RESET_ANIMATION);
-      action.finish();
+      finish(player);
     }
   }
+}
+
+/** Ends the player's running action now and runs what it was for. */
+function finish(player) {
+  const action = H.actions.get(player);
+  if (!action) return;
+  H.actions.delete(player);
+  if (action.reset !== false) player.performAnimation(H.core.Animation.DEFAULT_RESET_ANIMATION);
+  action.finish();
 }
 
 function hide(npc, ticks = 10, animationTicks = 0) {
@@ -294,6 +305,13 @@ function removeObject(object) {
   if (index !== -1) removed.splice(index, 1);
 }
 
+/** The form a clue takes for this player (`treasure-trails:clue-item`): a scroll box once content unlocks boxes. */
+function clueItem(player, itemId) {
+  const request = { player, itemId };
+  H.api?.emitCustomEvent?.("treasure-trails:clue-item", request);
+  return request.itemId;
+}
+
 function ownsClue(player, tier) {
   const request = { player, tier, allowed: null };
   H.api?.emitCustomEvent?.("treasure-trails:can-receive", request);
@@ -317,4 +335,4 @@ function questStage(player, key) {
 }
 
 module.exports = { H, ANIM, level, requireLevel, hasTool, distance, nearby, active, available, roll, dropMultiplier, rewardItems,
-  footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue };
+  footprintDistance, exchange, catchExchange, catchRefusal, drop, xp, probability, outfit, addOutfitSetText, outfitCatchBonus, chance, choose, cancel, begin, finish, processActions, hide, reveal, processHidden, removeObject, questComplete, questStage, ownsClue, clueItem };

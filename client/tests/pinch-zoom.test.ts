@@ -41,7 +41,10 @@ function fixture(increment = 25) {
     };
     const deps: any = { getCs2Vm: () => vm, getMinimapZoomEnabled: () => true,
         getMenuOpen: () => false, getRenderer: () => ({}),
-        getVarManager: () => ({ getVarcInt: (id: number) => (id === 73 ? 256 : 320) + zoom }),
+        getVarManager: () => ({
+            getVarcInt: (id: number) => (id === 73 ? 256 : 320) + zoom,
+            getVarbit: () => 0,
+        }),
         applyMinimapWheelZoom: () => minimapCalls++ };
     input.onTouchStart(event());
     return {

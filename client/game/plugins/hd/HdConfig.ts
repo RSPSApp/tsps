@@ -9,6 +9,7 @@ const general = "generalSettings";
 const shadows = "shadowSettings";
 const lighting = "lightingSettings";
 const daylight = "daylightCycleSettings";
+const brightness = "brightnessSettings";
 const environment = "environmentSettings";
 const miscellaneous = "miscellaneousSettings";
 const legacy = "legacySettings";
@@ -141,8 +142,49 @@ const items = {
         section: general, position: 18, units: "%", range: { min: -500, max: 500 }, default: 100,
     }),
     brightness: ConfigItem({
-        keyName: "screenBrightness", name: "Brightness", description: "Controls the brightness of the world without changing the interface.",
-        section: general, position: 19, units: "%", range: { min: 25, max: 400 }, default: 100,
+        keyName: "screenBrightness", name: "Brightness", description: "Controls the brightness of the world without changing the interface. Use legacy brightness overrides this control.",
+        section: brightness, position: 0, units: "%", range: { min: 25, max: 400 }, default: 100,
+    }),
+
+    darkAreaBrightness: ConfigItem({
+        name: "Indoor brightness", description: "Scales lighting in enclosed and underground areas. 100% preserves the original atmosphere.",
+        section: brightness, position: 3, units: "%", range: { min: 0, max: 400 }, default: 100,
+    }),
+    ambientBrightness: ConfigItem({
+        name: "Ambient light", description: "Scales the diffuse background light on terrain, NPCs and scenery.",
+        section: brightness, position: 4, units: "%", range: { min: 0, max: 400 }, default: 100,
+    }),
+    minimumAmbientLight: ConfigItem({
+        name: "Minimum ambient light", description: "Adds neutral fill when a scene is too dark. 0 allows complete darkness.",
+        section: brightness, position: 5, units: "%", range: { min: 0, max: 100 }, default: 0,
+    }),
+    directionalBrightness: ConfigItem({
+        name: "Directional light", description: "Scales sunlight, moonlight and authored directional light independently of ambient light.",
+        section: brightness, position: 6, units: "%", range: { min: 0, max: 400 }, default: 100,
+    }),
+    objectLightStrength: ConfigItem({
+        name: "World light strength", description: "Scales emitted light from torches, lamps and other scenery lights.",
+        section: brightness, position: 7, units: "%", range: { min: 0, max: 400 }, default: 100,
+    }),
+    objectLightRange: ConfigItem({
+        name: "World light range", description: "Scales how far light from scenery sources reaches.",
+        section: brightness, position: 8, units: "%", range: { min: 25, max: 300 }, default: 100,
+    }),
+    playerLight: ConfigItem({
+        name: "Player light", description: "Adds a local light that follows your character, even when scenery lights are disabled.",
+        section: brightness, position: 9, default: false,
+    }),
+    playerLightStrength: ConfigItem({
+        name: "Player light strength", description: "Controls how brightly your character lights up nearby surfaces.",
+        section: brightness, position: 10, units: "%", range: { min: 0, max: 500 }, default: 100,
+    }),
+    playerLightRange: ConfigItem({
+        name: "Player light range", description: "The distance at which your character's light reaches zero.",
+        section: brightness, position: 11, units: " tiles", range: { min: 1, max: 24 }, default: 8,
+    }),
+    playerLightFadeStart: ConfigItem({
+        name: "Player light fade start", description: "The share of the range where light begins to fade. 0% fades throughout the radius.",
+        section: brightness, position: 12, units: "%", range: { min: 0, max: 95 }, default: 0,
     }),
 
     shadowMode: ConfigItem<HdShadowMode>({
@@ -242,8 +284,8 @@ const items = {
         default: "default",
     }),
     nightBrightness: ConfigItem({
-        name: "Night brightness", description: "Brightens the world at night. Set to 0 to disable night adaptation.",
-        section: daylight, position: 1, units: "%", range: { min: 0, max: 300 }, default: 100,
+        name: "Night brightness", description: "Brightens areas with a daylight cycle at night. Use Indoor brightness for caves, or enable Night adaptation everywhere. Set to 0 for natural moonlight.",
+        section: brightness, position: 1, units: "%", range: { min: 0, max: 300 }, default: 100,
     }),
     stars: ConfigItem<(typeof starModes)[keyof typeof starModes]>({
         name: "Stars", description: "Choose how the stars move across the sky.",
@@ -528,8 +570,8 @@ const items = {
     }),
     nightAdaptationEverywhere: ConfigItem({
         keyName: "experimentalNightAdaptationEverywhere",
-        name: "Night adaptation everywhere", description: "Applies the Night brightness setting in all dark areas.",
-        section: experimental, position: 5, default: false,
+        name: "Night adaptation everywhere", description: "Also applies Night brightness in areas without a daylight cycle.",
+        section: brightness, position: 2, default: false,
     }),
     tiledLighting: ConfigItem<HdTiledLighting>({
         name: "Tiled lighting", description: "Lets nearby tiles use their own lights when many lights are visible. Automatic is off on low-end devices.",
@@ -554,12 +596,13 @@ export const HdConfig = {
             [general]: ConfigSection({ name: "General", position: 0, closedByDefault: true }),
             [shadows]: ConfigSection({ name: "Shadows", position: 1, closedByDefault: true }),
             [lighting]: ConfigSection({ name: "Lighting", position: 2, closedByDefault: true }),
-            [daylight]: ConfigSection({ name: "Day & night", position: 3, closedByDefault: false }),
-            [environment]: ConfigSection({ name: "Environment", position: 4, closedByDefault: true }),
-            [miscellaneous]: ConfigSection({ name: "Miscellaneous", position: 5, closedByDefault: true }),
-            [legacy]: ConfigSection({ name: "Legacy", position: 6, closedByDefault: true }),
-            [experimental]: ConfigSection({ name: "Experimental", position: 7, closedByDefault: true }),
-            [technical]: ConfigSection({ name: "Technical", position: 8, closedByDefault: true }),
+            [brightness]: ConfigSection({ name: "Brightness", position: 3, closedByDefault: false }),
+            [daylight]: ConfigSection({ name: "Day & night", position: 4, closedByDefault: false }),
+            [environment]: ConfigSection({ name: "Environment", position: 5, closedByDefault: true }),
+            [miscellaneous]: ConfigSection({ name: "Miscellaneous", position: 6, closedByDefault: true }),
+            [legacy]: ConfigSection({ name: "Legacy", position: 7, closedByDefault: true }),
+            [experimental]: ConfigSection({ name: "Experimental", position: 8, closedByDefault: true }),
+            [technical]: ConfigSection({ name: "Technical", position: 9, closedByDefault: true }),
         },
     }),
     items,

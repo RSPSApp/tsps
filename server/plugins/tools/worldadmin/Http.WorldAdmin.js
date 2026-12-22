@@ -12,6 +12,9 @@ const PANEL_DIRECTORY = path.join(__dirname, "panel");
 const PAGE_FILE = path.join(PANEL_DIRECTORY, "page.html");
 const PANEL_ASSETS = new Map([
   ["panel.js", "application/javascript; charset=utf-8"],
+  ["Players.WorldAdmin.js", "application/javascript; charset=utf-8"],
+  ["silver-crown.png", "image/png"],
+  ["gold-crown.png", "image/png"],
   ["panel.css", "text/css; charset=utf-8"],
   ["bot-management.js", "application/javascript; charset=utf-8"],
   ["PlayerTools.WorldAdmin.js", "application/javascript; charset=utf-8"],
@@ -228,12 +231,14 @@ function createRequestHandler(access, actions, worldSettingKeys) {
       send(response, result.status, result.body);
       return;
     }
-    const post = { "/api/preview": "preview", "/api/apply": "apply", "/api/cancel": "cancel" }[url.pathname];
+    const post = {
+      "/api/preview": "preview", "/api/apply": "apply", "/api/restart": "restart", "/api/cancel": "cancel",
+    }[url.pathname];
     if (!post) throw new HttpError(404, "Not found");
     if (method !== "POST") throw new HttpError(405, "Method not allowed");
     if (!originAllowed(request)) throw new HttpError(403, "Cross-origin request refused");
     const body = await readJson(request);
-    if (post !== "cancel") {
+    if (post === "preview" || post === "apply") {
       checkChanges(body.changes, allowedWorldKeys);
       if (typeof body.localHash !== "string") throw new HttpError(400, "localHash must be a string");
     }

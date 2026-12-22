@@ -131,10 +131,14 @@ test('registered Mountain Daughter start after actual rope entry', async t => {
       assert.ok(f.messages.some(message=>/Agility.*10|10.*Agility/i.test(message)),'refusal explains the Agility requirement');
       return;
     }
-    assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY(),f.p.getLocation().getZ()],[2764,3667,0]);
+    // Live (rsprox 105827 t21597-t21602): tie the rope, drop to 2766,3663 a tick later, rope comes loose.
+    assert.ok(f.messages.includes('You tie the rope around the boulder and prepare to climb down.'));
+    core.World.process();core.World.process();
+    assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY(),f.p.getLocation().getZ()],[2766,3663,0]);
     assert.equal(f.p.getInventory().getAmount(core.ItemIdentifiers.ROPE),1);
+    for(let i=0;i<5;i++) core.World.process();
+    assert.ok(f.messages.includes('You pull on the rope and miraculously, it comes loose.'));
     finishDialogue(f);
-    core.World.process();
     assert.equal(f.p.isNeedsPlacement(),false,'real World turn completed placement');
     assert.equal(f.p.busy(),false,'player is idle before speaking to Hamal');
   }
@@ -219,6 +223,8 @@ test('registered Mountain Daughter start after actual rope entry', async t => {
     assert.equal(quest.getStage(f.p),10);
     f.p.getPacketSender().sendInterfaceRemoval();f.p.getDialogueManager().reset();
     assert.equal(crossRockslide(f),true);
-    assert.deepEqual([f.p.getLocation().getX(),f.p.getLocation().getY(),f.p.getLocation().getZ()],[2761,3661,0]);
+    // Live climbs keep the rockslide column and land one tile past it (t21183: 2761,3660 -> 2761,3657).
+    assert.equal(f.p.getLocation().getY(),3660);
+    assert.ok([2760,2761].includes(f.p.getLocation().getX()));
   });
 });

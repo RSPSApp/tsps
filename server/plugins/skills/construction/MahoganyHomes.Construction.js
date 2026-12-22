@@ -55,6 +55,17 @@ const HOMES = (() => {
   }
   return [...homes.values()].filter(home => home.client != null);
 })();
+/** League area ids of the contract cities (league-areas.json): Varrock, Falador, Ardougne, Hosidius. */
+const CITY_AREAS = { varrock: 1, falador: 3, ardy: 4, hosidius: 20 };
+
+/** A league character's contracts stay in unlocked areas (Wiki, Trailblazer_Reloaded_League); anyone else draws from all. */
+function openHomes(player) {
+  const request = { player };
+  api.emitCustomEvent("league:areas", request);
+  if (request.league == null) return HOMES;
+  return HOMES.filter((home) => request.unlocked.includes(CITY_AREAS[home.city]));
+}
+
 const TIERS = [
   { name: "Beginner", level: 1, plank: Items.PLANK, planks: "planks", buildXp: 22.5, repairXp: 127.5, contractXp: 500, points: 2 },
   { name: "Novice", level: 20, plank: Items.OAK_PLANK, planks: "oak planks", buildXp: 48, repairXp: 160, contractXp: 1250, points: 3 },
@@ -374,7 +385,10 @@ function assign(player, npcId, tierIndex) {
     // Ours: not captured.
     return say(player, npcId, [`You'll need a Construction level of ${tier.level} for ${tier.name.toLowerCase()} contracts.`]);
   }
-  const home = HOMES[Math.floor(Math.random() * HOMES.length)];
+  const homes = openHomes(player);
+  // Ours: not captured. A league character with none of the four cities open.
+  if (!homes.length) return say(player, npcId, ["We've no clients in any area you have unlocked."]);
+  const home = homes[Math.floor(Math.random() * homes.length)];
   const layouts = LAYOUTS[clientName(home)][tierIndex];
   const layout = layouts[Math.floor(Math.random() * layouts.length)];
   const states = {};
@@ -604,4 +618,4 @@ function attachMahoganyHomes(api) {
   for (const home of HOMES) api.onZoneExit(home.area, leaveHome);
 }
 
-Object.assign(module.exports, { attachMahoganyHomes, finishJob, HOMES });
+Object.assign(module.exports, { attachMahoganyHomes, finishJob, openHomes, HOMES });

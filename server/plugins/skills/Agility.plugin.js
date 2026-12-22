@@ -1,3 +1,4 @@
+const { actionExperience } = require("./SkillActions");
 const ObstacleRunner = require("./agility/ObstacleRunner.Agility");
 const { COURSES } = require("./agility/courses/Courses.Agility");
 const Pyramid = require("./agility/courses/AgilityPyramid.Agility");
@@ -265,10 +266,10 @@ function lapClock() {
 }
 
 /** Agility XP; on a course, the helper is told what was actually gained (in tenths, after rates). */
-function addAgilityXp(player, xp, course = null) {
+function addAgilityXp(player, xp, course = null, successful = true) {
   const skills = player.getSkillManager();
   const before = skills.getExperience(core.Skill.AGILITY);
-  skills.addExperiences(core.Skill.AGILITY, xp);
+  skills.addExperiences(core.Skill.AGILITY, course && successful ? actionExperience(pluginApi, player, "AGILITY", null, xp) : xp);
   const gained = Math.round((skills.getExperience(core.Skill.AGILITY) - before) * 10);
   if (course?.helper != null && gained > 0) {
     player.getPacketSender().sendClientScript(ADD_XP_SCRIPT, gained);
@@ -506,6 +507,19 @@ function rollMarkOfGrace(player, course) {
   return spawn.items;
 }
 
+/**
+ * "agility:roll-mark" { player, course }: a course whose lap is not a run of its obstacles (Dorgesh-Kaan's delivery to
+ * Turgall) rolls its mark of grace when content says the lap is done; the roll goes in the loot tracker as a lap's does.
+ */
+function rollMarkForContent({ player, course: key }) {
+  const course = COURSES.find((entry) => entry.key === key);
+  if (!player || !course?.marks) return;
+  const found = rollMarkOfGrace(player, course);
+  if (course.lootSource != null) {
+    pluginApi.emitCustomEvent("loot-tracker:add", { player, source: course.lootSource, category: LOOT_TRACKER_CATEGORY, items: found });
+  }
+}
+
 /** The player's course marks on the floor; dropped marks go public and age as usual. */
 function spawnedMarks(username) {
   return ItemOnGroundManager.ownedBy(username).filter(isCourseMark);
@@ -611,7 +625,13 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   const reward = success ? diaryXp ?? obstacle.xp : fail?.xp;
   const xp = typeof reward === "function" ? reward(player) : reward;
   if (xp > 0) {
-    addAgilityXp(player, xp, obstacle.course);
+    addAgilityXp(player, xp, obstacle.course, success);
+  }
+  // XP in other skills for the obstacle (`skillXp`: Dorgesh-Kaan's pylons pay Ranged and Strength too, Wiki).
+  if (success) {
+    for (const [skillName, amount] of Object.entries(obstacle.skillXp ?? {})) {
+      player.getSkillManager().addExperiences(core.Skill[skillName.toUpperCase()], amount);
+    }
   }
   const endMessage = success ? obstacle.end : fail?.end;
   if (endMessage) {
@@ -623,10 +643,17 @@ function finishObstacle(player, obstacle, success, completed, fail = obstacle.fa
   // Rooftop obstacles restore 1.5% energy each (rsprox 339 and 3154, main game: 150 of 10,000 on
   // every XP tick); shortcuts and other courses do not. Energy is kept in whole percent, so the
   // half carries over to the next obstacle.
+  let energy = 0;
   if (obstacle.course?.name.includes("Rooftop")) {
     const restored = (player.getAttribute(ROOFTOP_ENERGY_CARRY_ATTRIBUTE) ?? 0) + ROOFTOP_ENERGY_RESTORE;
-    player.setAttribute(ROOFTOP_ENERGY_CARRY_ATTRIBUTE, restored - Math.floor(restored));
-    player.setRunEnergy(player.getRunEnergy() + Math.floor(restored));
+    energy = Math.floor(restored);
+    player.setAttribute(ROOFTOP_ENERGY_CARRY_ATTRIBUTE, restored - energy);
+  }
+  const completion = { player, course: obstacle.course?.key, energyUnits: 0 };
+  if (completion.course && xp > 0) pluginApi.emitCustomEvent("agility:course-obstacle-completed", completion);
+  if (Number.isSafeInteger(completion.energyUnits) && completion.energyUnits > 0) energy += completion.energyUnits / 100;
+  if (energy > 0) {
+    player.setRunEnergy(Math.min(100, player.getRunEnergy() + energy));
     player.getPacketSender().sendRunEnergy();
   }
   obstacle.onSuccess?.(player);
@@ -659,21 +686,22 @@ function skillMessage(skillName, level) {
  * Why `requirement` isn't met, or null. Quests and diaries this server doesn't know are no bar.
  * An Agility level short of it gets the obstacle's own `levelMessage` when it has one.
  */
-function unmet(player, requirement, levelMessage) {
+function unmet(player, requirement, levelMessage, waiveAgility = false) {
   for (const [skillName, level] of Object.entries(requirement.skills ?? {})) {
+    if (waiveAgility && skillName === "agility") continue;
     const skill = core.Skill[skillName.toUpperCase()];
     if (player.getSkillManager().getCurrentLevel(skill) < level) {
       return (skillName === "agility" && levelMessage) || skillMessage(skillName, level);
     }
   }
   const worn = player.getEquipment().getItems();
-  for (const item of requirement.equipped ?? []) {
+  for (const item of [].concat(requirement.equipped ?? [])) {
     const held = worn[core.Equipment[`${item.slot.toUpperCase()}_SLOT`]];
     const name = String(held?.getDefinition?.()?.getName?.() ?? "").toLowerCase();
     const matches = item.ids ? item.ids.includes(held?.getId?.()) : item.name ? name.includes(item.name) : false;
     if (!matches) return item.message;
   }
-  for (const item of requirement.items ?? []) {
+  for (const item of [].concat(requirement.items ?? [])) {
     if (!item.ids.some((id) => player.getInventory().contains(id))) return item.message;
   }
   for (const { key, stage = "complete", message } of [].concat(requirement.quest ?? [])) {
@@ -705,14 +733,19 @@ function unmet(player, requirement, levelMessage) {
  * Agility level.
  */
 function usable(player, obstacle, level) {
+  // Content may waive the Agility level of a shortcut ("agility:waive-level", a Deadman charm); items, quests and
+  // other skills still apply.
+  const waiver = { player, obstacle, level, shortcut: !obstacle.course && obstacle.shortcut !== false, waived: false };
+  pluginApi.emitCustomEvent("agility:waive-level", waiver);
+  const waived = waiver.shortcut && waiver.waived === true;
   if (!obstacle.requires) {
-    return agilityLevel(player) < level
+    return !waived && agilityLevel(player) < level
       ? { refusal: obstacle.levelMessage ?? `You need an Agility level of at least ${level} to attempt this.` }
       : { obstacle };
   }
   let refusal = null;
   for (const alternative of obstacle.requires) {
-    const reason = unmet(player, alternative, obstacle.levelMessage);
+    const reason = unmet(player, alternative, obstacle.levelMessage, waived);
     if (!reason) {
       const { steps, start, end } = alternative;
       return { obstacle: { ...obstacle, ...(alternative.method ? { method: alternative.method } : {}), ...(steps ? { steps } : {}), ...(start ? { start } : {}), ...(end ? { end } : {}) } };
@@ -722,18 +755,33 @@ function usable(player, obstacle, level) {
   return { refusal };
 }
 
+/** A precondition's refusal: a game message, or any message ObstacleRunner.sendMessage plays (`{ mesbox }`, ...). */
+function refuse(player, blocked) {
+  if (typeof blocked === "string") player.sendMessage(blocked);
+  else ObstacleRunner.sendMessage(player, blocked);
+}
+
 function attemptObstacle(player, context, entry) {
   const objectId = context.obj.id;
   const level = resolve(entry.level, context);
+  if (entry.refuseFirst) {
+    const blocked = entry.precondition?.(context);
+    if (blocked) {
+      refuse(player, blocked);
+      return;
+    }
+  }
   const { obstacle, refusal } = usable(player, entry, level);
   if (refusal) {
     ObstacleRunner.sendMessage(player, refusal);
     return;
   }
-  const blocked = obstacle.precondition?.(context);
-  if (blocked) {
-    player.sendMessage(blocked);
-    return;
+  if (!entry.refuseFirst) {
+    const blocked = obstacle.precondition?.(context);
+    if (blocked) {
+      refuse(player, blocked);
+      return;
+    }
   }
   if (obstacle.confirm && !context.confirmed) {
     confirmObstacle(player, context, entry, obstacle.confirm);
@@ -745,7 +793,7 @@ function attemptObstacle(player, context, entry) {
   // Content may make the roll succeed ("agility:roll", a league relic); a forced failure stays one.
   // `canFail` (a scripted shortcut's) says whether this way across can fail at all (Brimhaven's lava stones: only southwards).
   const safe = !forced && obstacle.canFail?.(context) === false;
-  const roll = { player, objectId, success: !forced && (safe || rollSuccess(player, obstacle, level)) };
+  const roll = { player, objectId, course: obstacle.course?.key, success: !forced && (safe || rollSuccess(player, obstacle, level)) };
   if (!forced) pluginApi.emitCustomEvent("agility:roll", roll);
   const success = roll.success;
   const resolved = resolve(success ? obstacle.steps : fail.steps, context);
@@ -835,7 +883,8 @@ function routeToObstacle(event) {
   if (!obstacle || interactionClickType(obstacle, event.definition ?? event.object.getDefinition?.()) !== event.clickType) return;
   if (obstacle.refusalTiming === "click" && !ObstacleRunner.isBusy(event.player)) {
     const context = objectContext(event.player, event.object);
-    if (usable(event.player, obstacle, resolve(obstacle.level, context)).refusal) {
+    const preconditionRefusal = obstacle.refuseFirst ? obstacle.precondition?.(context) : null;
+    if (!preconditionRefusal && usable(event.player, obstacle, resolve(obstacle.level, context)).refusal) {
       clickRefusals.set(event.player, obstacle);
       // Already in reach: answered where the player stands (rsprox_transcripts/227/910392.txt tick 14761, the Shilo
       // stepping stone from 5 tiles, idle); otherwise on the step that brings them in reach (227/910356.txt
@@ -945,8 +994,27 @@ function blockTeleportMidObstacle(event) {
 
 function finishObstacleOnLogout({ player }) {
   logoutObstacleCompletions.add(player);
-  ObstacleRunner.completeNow(player);
-  logoutObstacleCompletions.delete(player);
+  try {
+    ObstacleRunner.completeNow(player);
+  } finally {
+    logoutObstacleCompletions.delete(player);
+  }
+}
+
+/** The most landings a shutdown gives one player: a landing can start the run's next part (the Rogues' Den's way out). */
+const SHUTDOWN_LANDINGS = 5;
+
+/** A shutdown saves the players without logging them out, so each lands first, as at a logout. */
+function finishObstaclesOnShutdown() {
+  for (const player of core.World.getPlayers()) {
+    if (!player) continue;
+    try {
+      for (let i = 0; i < SHUTDOWN_LANDINGS && ObstacleRunner.isBusy(player); i++) finishObstacleOnLogout({ player });
+    } catch (err) {
+      // The others still land before the save.
+      console.error("[Agility] landing at the shutdown failed", err);
+    }
+  }
 }
 
 buildIndex();
@@ -958,6 +1026,9 @@ module.exports = {
   register(api) {
     pluginApi = api;
     core = api.core;
+    // The River Lum raft and the Kandarin shortcut call QuestScenes.restoreSideTabs, which needs api.core for the
+    // combat tab's category line even when the Quests plugin is off.
+    require("../quests/QuestScenes").init(api.core);
     ItemOnGroundManager = api.getItemOnGroundManager();
     ObstacleRunner.init(api);
     KaruulmPipe.init(api);
@@ -978,6 +1049,7 @@ module.exports = {
     api.onCanTeleport(blockTeleportMidObstacle);
     api.registerRunEnergyRestoreModifier(pauseEnergyRecoveryMidObstacle);
     api.onPlayerLogout(finishObstacleOnLogout);
+    api.onServerShutdown(finishObstaclesOnShutdown);
     api.onPlayerLogout(pauseMarksOnLogout);
     api.onPlayerLogin(resumeMarksOnLogin);
     api.onPlayerLogin(Pyramid.syncPyramidTop);
@@ -986,6 +1058,7 @@ module.exports = {
     api.onPlayerProcess(({ player }) => Pyramid.clearPyramidTop(player));
     api.onCustomEvent("ground-items:taken", creditMarkTaken);
     api.onCustomEvent("agility:course-find-taken", courseFindTaken);
+    api.onCustomEvent("agility:roll-mark", rollMarkForContent);
     api.onCustomEvent("interface:closed", KaruulmPipe.boxClosed);
 
     api.log("registered", {

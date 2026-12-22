@@ -25,6 +25,11 @@
  * brazier; 0 hides both). Varbit 2430 lunar_brazier_lit lights the Dream Hall
  * ceremonial brazier (multiloc 17025 at 2072,3911).
  *
+ * In the dream the player cannot use Prayer or any teleport, the ring of life and escape crystals included; the
+ * lectern "at the north of the arena is the only way to leave" (Wiki: Dream Mentor 15350904). The Wiki has a line for
+ * neither refusal here: the teleport's is Lunar Diplomacy's, which is the same Dream World, and the Prayer line is
+ * ours.
+ *
  * Rewards per the OSRS Wiki: 2 Quest points, 15,000 Hitpoints and 10,000 Magic
  * XP, a dreamy lamp, the seven Dream Mentor Lunar spells and Lunar Isle bank
  * access without a Seal of Passage.
@@ -41,9 +46,10 @@
  *  - The world's Jack at 2099,3921 stands on the unwalkable bank counter, so the
  *    quest spawns its own owner-only Jack on the bank floor at 2099,3919 while
  *    stages 16-29 run (same pattern as Lunar Diplomacy's Baba Yaga/Jack).
- *  - Astral Contact is not implemented, so "gearing-up-astral-contacting-cyrisus"
- *    and "gearing-up-showing-him-gear-through-astral-contact" never play; the
- *    in-person variant carries both beats of the gear check.
+ *  - NPC Contact during the armour errand, before the player has the chest, plays
+ *    "gearing-up-astral-contacting-cyrisus". Showing the chest through the spell
+ *    is one recorded example of varying lines, so that talk is not played. The
+ *    in-person gear check still carries that beat.
  *  - The fight is one owner-only boss at a time in the Dream World arena
  *    (1824,5144-5152,2). A Doubt is not summoned, the overhead dialogue
  *    variants are not played, and the arena's one static Inadequacy
@@ -53,6 +59,8 @@
  */
 module.exports = function registerDreamMentorQuest(api) {
   const {
+    Area,
+    Boundary,
     CacheDefinitions,
     ItemDefinition,
     ItemIdentifiers,
@@ -60,9 +68,11 @@ module.exports = function registerDreamMentorQuest(api) {
     NpcIdentifiers,
     ObjectDefinition,
     ObjectIdentifiers,
+    PrayerHandler,
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const { refuseTeleport, silenceEscapes } = require("../lunardiplomacy/Dream.LunarDiplomacy");
 
   const PAGE = "Dream Mentor";
   const START_HOOK = "quest:dream-mentor:start";
@@ -185,6 +195,9 @@ module.exports = function registerDreamMentorQuest(api) {
   };
 
   const DREAM_ENTRY = new Location(1824, 5156, 2);
+  /** The arena's whole floor on the map; nothing around it can be walked on. */
+  const DREAM_ARENA = new Boundary(1809, 1840, 5136, 5167, 2);
+  const PRAYER_REFUSED = "You can't use Prayer in the dream.";
   const DREAM_EXIT = new Location(2074, 3913, 0);
   const STATIC_INADEQUACY_TILE = { x: 1823, y: 5149, z: 2 };
   const BOSS_TILES = [
@@ -196,6 +209,9 @@ module.exports = function registerDreamMentorQuest(api) {
   const ONEIROMANCER_TILE = { x: 2149, y: 3867 };
   const BRAZIER_TILE = { x: 2074, y: 3911 };
   const JACK_BANK_TILE = { x: 2099, y: 3919 };
+  /** Jack's own booth in the Lunar Isle bank; the Sirsal Bankers serve the two west of it. */
+  const JACK_BOOTH = { id: 16700, x: 2099, y: 3920 }; // lunar_moonclan_bankbooth
+  const JACK_BOOTH_EMPTY = "There doesn't seem to be anyone working at this booth.";
 
   const RANDOM_CONVO_ACTIONS = new Set(["u0G8_8", "FGAqZp", "m-cazF", "o18slu"]);
 
@@ -613,6 +629,15 @@ module.exports = function registerDreamMentorQuest(api) {
     recoveryChat(player, npcId);
   }
 
+  /** Cyrisus on NPC Contact, before the chest: his "visit the bank" lines. */
+  function contactCyrisus(event) {
+    if (event.contactId !== 13 || event.handled) return;
+    const { player } = event;
+    if (stageOf(player) !== STAGE_ARMOUR || held(player, CHEST_ITEM_ID)) return;
+    event.handled = true;
+    startTranscript(api, player, CYRISUS_SITTING_NPC_ID, PAGE, "gearing-up-astral-contacting-cyrisus");
+  }
+
   function talkCaveNpcAtArmour(player, npcId) {
     const stage = stageOf(player);
     if (stage === STAGE_ARMOUR) {
@@ -707,6 +732,23 @@ module.exports = function registerDreamMentorQuest(api) {
       if (npc?.getId?.() === JACK_NPC_ID && npc.getOwner?.() === player) return npc;
     }
     return null;
+  }
+
+  /** Nobody stands behind Jack's booth until the quest brings him there (rsprox, a Lunar Diplomacy run: the line below). */
+  function jackBoothClosed(player, object) {
+    const location = object?.getLocation?.();
+    return object?.getId?.() === JACK_BOOTH.id && location?.getX() === JACK_BOOTH.x && location?.getY() === JACK_BOOTH.y
+      && !quest.isComplete(player) && stageOf(player) < STAGE_ARMOUR;
+  }
+
+  function answerBoothClosed(request) {
+    if (request.player && jackBoothClosed(request.player, request.object)) request.closed = true;
+  }
+
+  function useJackBooth(event) {
+    if (!jackBoothClosed(event.player, event.object)) return false;
+    event.player.sendMessage(JACK_BOOTH_EMPTY);
+    return true;
   }
 
   function ensureJack(player) {
@@ -861,6 +903,24 @@ module.exports = function registerDreamMentorQuest(api) {
     player.setAttribute(BOSS_INDEX_ATTRIBUTE, 0);
     restoreStaticInadequacy();
     player.moveTo(DREAM_EXIT);
+  }
+
+  class DreamArena extends Area {
+    postEnter(mobile) {
+      if (mobile.isPlayer()) PrayerHandler.deactivatePrayers(mobile);
+    }
+
+    canTeleport(player) {
+      return refuseTeleport(api.core, player);
+    }
+  }
+
+  const inArena = (player) => DREAM_ARENA.inside(player.getLocation());
+
+  function refusePrayer(event) {
+    if (!inArena(event.player)) return;
+    event.disabled = true;
+    event.message = PRAYER_REFUSED;
   }
 
   function respawnDreamBossOnLogin(player) {
@@ -1195,8 +1255,13 @@ module.exports = function registerDreamMentorQuest(api) {
 
   function leaveLectern(event) {
     const { player } = event;
-    if (event.objectId !== OUR_LIVES_OBJECT_ID || stageOf(player) !== STAGE_DREAM) return;
+    if (event.objectId !== OUR_LIVES_OBJECT_ID) return;
     event.handled = true;
+    // The only way out, so it also works for a player whom the quest does not expect here (ours).
+    if (stageOf(player) !== STAGE_DREAM) {
+      leaveDream(player);
+      return;
+    }
     startTranscript(api, player, cyrisusNpcId(player), PAGE, "cyrisus-courage-leaving-the-dream");
   }
 
@@ -1340,18 +1405,24 @@ module.exports = function registerDreamMentorQuest(api) {
   api.onNpcInteraction("Cyrisus", { "Talk-to": talkCyrisus });
   api.onNpcInteraction("Oneiromancer", { "Talk-to": talkOneiromancer });
   api.onNpcInteraction("'Bird's-Eye' Jack", { "Talk-to": talkJack });
+  api.onCustomEvent("bank:booth-closed", answerBoothClosed);
+  api.onObjectInteraction("Bank booth", { Bank: useJackBooth, Use: useJackBooth, Collect: useJackBooth });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("magic:npc-contact-selected", contactCyrisus);
   api.onItemOnNpc(handleItemOnNpc, { noted: false });
   api.onItemOnItem(handleItemOnItem, { noted: false });
   api.onItemOnObject(handleItemOnObject, { noted: false });
   api.onItemAction("Cyrisus's chest", { "Look-in": lookInChest });
   api.onItemAction("Dreamy lamp", { Rub: rubDreamyLamp });
   api.onObjectInteraction("Our lives", { Leave: leaveLectern });
+  api.registerArea(new DreamArena([DREAM_ARENA]));
+  api.onPrayerDisabled(refusePrayer);
+  silenceEscapes(api, inArena);
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);

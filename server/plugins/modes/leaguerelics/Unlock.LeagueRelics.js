@@ -301,7 +301,8 @@ function login({ player }) {
 /** `league:highest-tier` { player } -> tier: the highest tier index chosen (LeagueMode's XP rate reads it). */
 function answerHighestTier(query) {
   if (!query?.player || Common.leagueOf(query.player) === null) return;
-  query.tier = Common.highestTier(query.player);
+  // Never lowers another answer: a league without relic tiers (Shattered Relics) answers its own.
+  query.tier = Math.max(query.tier ?? -1, Common.highestTier(query.player));
 }
 
 /** `league:has-relic` { player, relic: key } -> active: the character's league has that relic and chose it. */
@@ -332,7 +333,33 @@ function reset(player) {
   Common.api.emitCustomEvent("league:relics-reset", { player, league: Common.leagueOf(player) });
 }
 
+/** Ordinary items a relic also hands out (Trailblazer Reloaded's rune pouch) keep their own death rule. */
+const NOT_RELIC_ITEMS = new Set(["rune pouch"]);
+
+/**
+ * A league's relic items are never lost on death (rsprox 1161, 1156: the Evil eye and the Arcane grimoire;
+ * 1749: the Crystal of Echoes and the Clue compass, all beyond the kept count), so a grave never holds one
+ * for the Leagues Tutor to hand out a second. Matched by name too: another form of the item is the same item.
+ */
+function keepRelicItem(event) {
+  const type = Common.leagueOf(event.player);
+  if (type === null || event.keep === false) return;
+  const { ItemDefinition } = Common.core;
+  const nameOf = (id) => String(ItemDefinition.forId(id)?.getName?.() ?? "").toLowerCase();
+  const ids = Common.catalog(type).tiers.flatMap((tier) => tier.relics).flatMap(grantedItems);
+  const id = event.item.getId();
+  // Trailblazer League (2020)'s tools were destroyed on death (Wiki, Trailblazer pickaxe, Past appearances).
+  if (Common.destroyedOnDeath(type, id)) {
+    event.keep = false;
+    return;
+  }
+  const name = nameOf(id);
+  if (NOT_RELIC_ITEMS.has(name)) return;
+  if (ids.includes(id) || (name !== "" && ids.some((granted) => nameOf(granted) === name))) event.keep = true;
+}
+
 module.exports = function attach(api) {
+  api.onShouldKeepItemOnDeath(keepRelicItem);
   api.onCustomEvent("league:grant-relic", grantPerk);
   api.onCustomEvent("league:relic-items", perkItems);
   api.persistAttribute(Common.RELICS_ATTRIBUTE, {});

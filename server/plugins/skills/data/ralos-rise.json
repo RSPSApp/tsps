@@ -75,8 +75,8 @@
     "refill": "You pour some more blessed wine into the libation bowl.",
     "bowlLevel": "You need a Prayer level of {level} to sacrifice at the libation bowl.",
     "check": "The libation bowl has enough {wine} left to sacrifice {count} more blessed bone shards.",
-    "noSoulShards": "You don't have any soul shards to sacrifice into the libation bowl.",
-    "sunfireWineMissing": "You need two sunfire splinters, a jug of wine, and a pestle and<br>mortar to create sunfire wine."
+    "sunfireWineMissing": "You need two sunfire splinters, a jug of wine, and a pestle and<br>mortar to create sunfire wine.",
+    "noSoulShards": "You don't have any soul shards to sacrifice into the libation bowl."
   },
   "_messages": "Ours (no recording or Wiki text): altarLevel, superiorLevel, breakdownLevel, noChisel, bowlLevel, check and noSoulShards. The recordings show the bless lines only for 7 to 24 items, so they are used for one too."
 }

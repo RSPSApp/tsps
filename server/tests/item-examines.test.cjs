@@ -25,7 +25,7 @@ test("a real item keeps the cache's examine", () => {
 
 test("every bank note uses the shared note examine", () => {
   assert.equal(ItemDefinition.forId(NOTED_GOLD_BAR).getExamine(), ItemDefinition.NOTED_EXAMINE);
-  assert.equal(ItemDefinition.NOTED_EXAMINE, "Swap this note at any bank for the equivalent item.");
+  assert.equal(ItemDefinition.NOTED_EXAMINE, "Swap this note at any bank for the equivalent item");
 });
 
 test("a bank placeholder examines as the item it stands in for", () => {

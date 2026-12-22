@@ -5,6 +5,7 @@ import type { LoginRenderer } from "../../../game/login/LoginRenderer";
 import type { LoginState } from "../../../game/login/LoginState";
 import { withRenderTransform } from "../../../game/login/renderer/layout/config";
 import { getLogicalFirePositions } from "../../../game/login/renderer/layout/geometry";
+import { computeTitleStateHash } from "../../../game/login/renderer/render/titleScene";
 import { drawServerListOverlay } from "../../../game/login/renderer/render/serverListOverlay";
 import { LoadingMessageOverlay } from "../../../ui/devoverlay/LoadingMessageOverlay";
 import type { OverlayUpdateArgs } from "../../../ui/devoverlay/Overlay";
@@ -27,6 +28,7 @@ const WELCOME_SCREEN_GROUP_ID = 378;
 export class WebgpuUiPresentation {
     private loginCanvas: HTMLCanvasElement;
     private loginCtx: CanvasRenderingContext2D | null = null;
+    private loginSurfaceKey = "";
     private hudFxCanvas: HTMLCanvasElement;
     private hudFxCtx: CanvasRenderingContext2D | null = null;
     private readonly loadingMessageOverlay: LoadingMessageOverlay;
@@ -65,6 +67,7 @@ export class WebgpuUiPresentation {
         this.mobileLoginInput.sync(false);
 
         if (renderer.uiHidden) {
+            this.loginSurfaceKey = "";
             this.hide(this.loginCanvas);
             if (osrsClient.isLoggedIn()) this.updateHudFx(timeMs, deltaMs, bufW, bufH);
             else this.hide(this.hudFxCanvas);
@@ -72,6 +75,7 @@ export class WebgpuUiPresentation {
         }
 
         if (osrsClient.isLoggedIn()) {
+            this.loginSurfaceKey = "";
             // The logout tab's World Switcher opens the server list over the game.
             if (osrsClient.loginState.serverListOpen) this.drawInGameServerList(metrics, bufW, bufH);
             else this.hide(this.loginCanvas);
@@ -163,6 +167,7 @@ export class WebgpuUiPresentation {
                 : undefined);
         if (osrsClient.scenePreviewEnabled && !editorLoading) {
             // Dev preview replaces the title with the world; nothing to cover it with.
+            this.loginSurfaceKey = "";
             this.hide(this.loginCanvas);
             return;
         }
@@ -177,29 +182,44 @@ export class WebgpuUiPresentation {
         loginState.hoveredServerIndex = loginRenderer.computeHoveredServerIndex(loginState);
         loginRenderer.updateExtensionHover(loginState);
 
+        let titleSurface = false;
+        let staticChanged = true;
         if (editorLoading) {
+            this.loginSurfaceKey = "";
             loginRenderer.drawInitial(loginState, layoutW, layoutH, layoutW, layoutH);
             const ctx = loginRenderer.getCanvas(layoutW, layoutH).getContext("2d");
             if (ctx) drawEditModeLoadingScreen(loginRenderer, ctx, editorLoading);
         } else if (osrsClient.gameState === GameState.DOWNLOADING) {
+            this.loginSurfaceKey = "";
             loginRenderer.drawDownload(loginState, layoutW, layoutH, layoutW, layoutH);
         } else if (osrsClient.gameState === GameState.LOADING) {
+            this.loginSurfaceKey = "";
             loginRenderer.drawInitial(loginState, layoutW, layoutH, layoutW, layoutH);
         } else {
-            // skipFire=true: the title cache holds the static surface; the fire is stamped on
-            // the braziers every frame below (the cached redraw only runs on caret/state
-            // changes, so drawing it inside the cache would animate at ~2fps).
-            loginRenderer.drawTitle(
-                loginState,
-                osrsClient.gameState,
-                layoutW,
-                layoutH,
-                true,
-                false,
-                layoutW,
-                layoutH,
+            titleSurface = true;
+            // skipFire=true: the title cache holds the static surface; fire is drawn over it.
+            // Only rebuild the static layer when the state that decides its pixels changes.
+            const stateHash = computeTitleStateHash(
+                loginRenderer, loginState, osrsClient.gameState,
+                layoutW, layoutH, layoutW, layoutH, true,
             );
-            this.drawFire(loginRenderer, layoutW, layoutH, loginState);
+            const surfaceKey = `${stateHash}|${layoutW}|${layoutH}|${bufW}|${bufH}|${
+                metrics.renderScaleX}|${metrics.renderScaleY}|${metrics.renderOffsetX}|${metrics.renderOffsetY}`;
+            // Hovering a world in the open world-select grid is drawn outside the cache.
+            staticChanged = loginState.worldSelectOpen || surfaceKey !== this.loginSurfaceKey;
+            if (staticChanged) {
+                loginRenderer.drawTitle(
+                    loginState,
+                    osrsClient.gameState,
+                    layoutW,
+                    layoutH,
+                    true,
+                    false,
+                    layoutW,
+                    layoutH,
+                );
+                this.loginSurfaceKey = surfaceKey;
+            }
         }
 
         const canvas = this.loginCanvas;
@@ -210,24 +230,42 @@ export class WebgpuUiPresentation {
         const src = loginRenderer.getCanvas(layoutW, layoutH);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.imageSmoothingEnabled = false;
-        // Opaque black under the surface hides the (skipped) world behind it.
-        ctx.fillStyle = "#000000";
-        ctx.fillRect(0, 0, bufW, bufH);
         // Clamp the source like the WebGL login quad's UV clamp so each layout pixel maps to
         // exactly `renderScale` device pixels instead of resampling the overshoot.
         const srcW = Math.min(layoutW, bufW / Math.max(1e-6, metrics.renderScaleX));
         const srcH = Math.min(layoutH, bufH / Math.max(1e-6, metrics.renderScaleY));
-        ctx.drawImage(
-            src,
-            0,
-            0,
-            srcW,
-            srcH,
-            metrics.renderOffsetX,
-            metrics.renderOffsetY,
-            bufW - metrics.renderOffsetX,
-            bufH - metrics.renderOffsetY,
-        );
+        const dstW = bufW - metrics.renderOffsetX;
+        const dstH = bufH - metrics.renderOffsetY;
+        if (staticChanged) {
+            // Opaque black under the surface hides the (skipped) world behind it.
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, bufW, bufH);
+            ctx.drawImage(
+                src,
+                0,
+                0,
+                srcW,
+                srcH,
+                metrics.renderOffsetX,
+                metrics.renderOffsetY,
+                dstW,
+                dstH,
+            );
+        }
+        if (titleSurface) {
+            this.drawFire(
+                loginRenderer,
+                loginState,
+                ctx,
+                metrics,
+                src,
+                srcW,
+                srcH,
+                dstW / Math.max(1e-6, srcW),
+                dstH / Math.max(1e-6, srcH),
+                !staticChanged,
+            );
+        }
         this.show(canvas);
     }
 
@@ -249,15 +287,21 @@ export class WebgpuUiPresentation {
     }
 
     /**
-     * Stamps the current fire frame on both braziers. Mirrors LoginOverlay's per-frame fire
-     * texture (and titleScene's cached draw placement); the title itself is cached with
-     * skipFire=true.
+     * Stamps the current fire frame on both braziers, restoring only those small rectangles
+     * from the cached title. On the steady login screen this avoids rebuilding and rescaling
+     * the full title canvas every frame.
      */
     private drawFire(
         loginRenderer: LoginRenderer,
-        layoutW: number,
-        layoutH: number,
         loginState: LoginState,
+        ctx: CanvasRenderingContext2D,
+        metrics: UiRenderMetrics,
+        src: HTMLCanvasElement,
+        srcW: number,
+        srcH: number,
+        deviceScaleX: number,
+        deviceScaleY: number,
+        restoreBackground: boolean,
     ): void {
         if (
             !loginRenderer.showLoginFlames ||
@@ -269,28 +313,48 @@ export class WebgpuUiPresentation {
         }
         const fireCanvas = loginRenderer.getFireAnimation()?.updateAndGetCanvas(loginRenderer.cycle);
         if (!fireCanvas) return;
-        const ctx = loginRenderer.getCanvas(layoutW, layoutH).getContext("2d");
-        if (!ctx) return;
-        withRenderTransform(loginRenderer, ctx, () => {
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(
-                loginRenderer.containerX,
-                0,
-                loginRenderer.containerWidth,
-                loginRenderer.containerHeight,
-            );
-            ctx.clip();
-            const firePos = getLogicalFirePositions(loginRenderer);
-            for (const x of [firePos.leftX, firePos.rightX]) {
-                ctx.save();
-                ctx.translate(x, firePos.y);
-                ctx.scale(firePos.scale, firePos.scale);
-                ctx.drawImage(fireCanvas, 0, 0);
-                ctx.restore();
+        const firePos = getLogicalFirePositions(loginRenderer);
+        const renderScale = loginRenderer.renderScale;
+        const offsetX = loginRenderer.renderOffsetX;
+        const offsetY = loginRenderer.renderOffsetY;
+        // Same clip as drawing into the title canvas through withRenderTransform.
+        const clipX = offsetX + loginRenderer.containerX * renderScale;
+        const clipY = offsetY;
+        const clipW = loginRenderer.containerWidth * renderScale;
+        const clipH = loginRenderer.containerHeight * renderScale;
+        const scale = Math.max(1e-6, renderScale);
+        const fireScale = firePos.scale * scale;
+        const fireW = 128 * fireScale;
+        const fireH = 264 * fireScale;
+        const renderY = offsetY + firePos.y * scale;
+        const dstOffsetX = metrics.renderOffsetX;
+        const dstOffsetY = metrics.renderOffsetY;
+        for (const x of [firePos.leftX, firePos.rightX]) {
+            const renderX = offsetX + x * scale;
+            const rawX0 = Math.max(renderX, clipX, 0);
+            const rawY0 = Math.max(renderY, clipY, 0);
+            const rawX1 = Math.min(renderX + fireW, clipX + clipW, srcW);
+            const rawY1 = Math.min(renderY + fireH, clipY + clipH, srcH);
+            if (rawX1 <= rawX0 || rawY1 <= rawY0) continue;
+            // Whole layout pixels keep the restored rectangle aligned with the full title blit.
+            const x0 = Math.floor(rawX0);
+            const y0 = Math.floor(rawY0);
+            const x1 = Math.min(srcW, Math.ceil(rawX1));
+            const y1 = Math.min(srcH, Math.ceil(rawY1));
+            if (x1 <= x0 || y1 <= y0) continue;
+            const dx = dstOffsetX + x0 * deviceScaleX;
+            const dy = dstOffsetY + y0 * deviceScaleY;
+            const dw = (x1 - x0) * deviceScaleX;
+            const dh = (y1 - y0) * deviceScaleY;
+            if (restoreBackground) {
+                ctx.drawImage(src, x0, y0, x1 - x0, y1 - y0, dx, dy, dw, dh);
             }
-            ctx.restore();
-        });
+            const fireX = Math.max(0, ((x0 - renderX) / fireW) * 128);
+            const fireY = Math.max(0, ((y0 - renderY) / fireH) * 264);
+            const fireSrcW = Math.min(128, ((x1 - renderX) / fireW) * 128) - fireX;
+            const fireSrcH = Math.min(264, ((y1 - renderY) / fireH) * 264) - fireY;
+            ctx.drawImage(fireCanvas, fireX, fireY, fireSrcW, fireSrcH, dx, dy, dw, dh);
+        }
     }
 
     private drawLoadingMessage(
@@ -312,25 +376,22 @@ export class WebgpuUiPresentation {
     private updateHudFx(timeMs: number, deltaMs: number, bufW: number, bufH: number): void {
         const osrsClient = this.renderer.osrsClient;
         const canvas = this.hudFxCanvas;
-        this.resize(canvas, bufW, bufH);
-        const ctx = canvas.getContext("2d");
-        if (!ctx) return;
-        this.hudFxCtx = ctx;
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.clearRect(0, 0, bufW, bufH);
         // Sky clears and HD/FXAA cover the full target; mask them without clipping canvas input.
         const viewport = this.renderer.getSceneViewportClipRect();
         const hasGutters =
             viewport.x > 0 || viewport.y > 0 ||
             viewport.x + viewport.width < bufW || viewport.y + viewport.height < bufH;
-        if (hasGutters) {
+        if (this.renderer.uiHidden) {
+            if (!hasGutters) {
+                this.hide(canvas);
+                return;
+            }
+            const ctx = this.prepareHudFxCtx(bufW, bufH);
+            if (!ctx) return;
             ctx.fillStyle = "#000000";
             ctx.fillRect(0, 0, bufW, bufH);
             ctx.clearRect(viewport.x, viewport.y, viewport.width, viewport.height);
-        }
-        if (this.renderer.uiHidden) {
-            if (hasGutters) this.show(canvas);
-            else this.hide(canvas);
+            this.show(canvas);
             return;
         }
 
@@ -338,6 +399,8 @@ export class WebgpuUiPresentation {
         if (rootInterface === WELCOME_SCREEN_GROUP_ID) {
             // The loaded scene stays hot but must not show behind the Welcome Screen; the widget
             // DOM canvas (transparent around its widgets) composites on top of this black layer.
+            const ctx = this.prepareHudFxCtx(bufW, bufH);
+            if (!ctx) return;
             ctx.fillStyle = "#000000";
             ctx.fillRect(0, 0, bufW, bufH);
             this.show(canvas);
@@ -346,13 +409,36 @@ export class WebgpuUiPresentation {
 
         const args = makeOverlayArgs(timeMs, deltaMs, bufW, bufH);
         this.loadingMessageOverlay.update(args);
-        let hasContent = hasGutters;
-        if (this.loadingMessageOverlay.isVisible()) {
-            this.loadingMessageOverlay.drawTo2D(ctx);
-            hasContent = true;
+        const loadingVisible = this.loadingMessageOverlay.isVisible();
+        if (!hasGutters && !loadingVisible) {
+            this.hide(canvas);
+            return;
         }
-        if (hasContent) this.show(canvas);
-        else this.hide(canvas);
+
+        const ctx = this.prepareHudFxCtx(bufW, bufH);
+        if (!ctx) return;
+        if (hasGutters) {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, bufW, bufH);
+            ctx.clearRect(viewport.x, viewport.y, viewport.width, viewport.height);
+        }
+        if (loadingVisible) this.loadingMessageOverlay.drawTo2D(ctx);
+        this.show(canvas);
+    }
+
+    /**
+     * Clears the HUD FX canvas only when it is about to be drawn. Clearing a full-resolution
+     * 2D canvas every frame was several milliseconds on mobile even when it was hidden.
+     */
+    private prepareHudFxCtx(bufW: number, bufH: number): CanvasRenderingContext2D | undefined {
+        const canvas = this.hudFxCanvas;
+        this.resize(canvas, bufW, bufH);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return undefined;
+        this.hudFxCtx = ctx;
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.clearRect(0, 0, bufW, bufH);
+        return ctx;
     }
 
     // -------------------------------------------------------------- canvases

@@ -24,10 +24,9 @@ In the first run, 234 weapons got a type they didn't have and 112 had theirs cor
 - Arclight is a slash sword, not a two-handed sword;
 - the Elder maul's type was in the cache's "egg" category (32); it's blunt (2).
 
-New types for categories tsps had none for: `BLADED_STAFF`, `BULWARK`, `GUN`, `MULTI_MELEE` (Infernal tecpatl), `SLASH_FLAIL` (Hallowed flail) and `EXTENDING_CHAINMACE` (Obligator, from the Wiki's "Extending Chain Mace"). `yarn dump:item-combat-styles` filled their styles from the cache.
+New types for categories tsps had none for: `BLADED_STAFF`, `BULWARK`, `GUN`, `MULTI_MELEE` (Infernal tecpatl), `SLASH_FLAIL` (Hallowed flail) and `EXTENDING_CHAINMACE` (Obligator, from the Wiki's "Extending Chain Mace") and `TRIBRID` (Nature's reprisal, the cache's `tribrid` category 31: Melee, Ranged (Rapid), Magic (Defensive); the combat method follows the chosen style, `plugins/items/NaturesReprisal.plugin.js`). `yarn dump:item-combat-styles` filled their styles from the cache.
 
 **Left without a type** (listed in the test):
-- **Nature's reprisal** ("Multi-style"): its attacks change combat method with the chosen style, which the combat engine can't do yet.
 - **Broken axes, the Teasing stick and Arrav's axe:** no Wiki combat style.
 
 ## Attack speed
@@ -85,8 +84,14 @@ From the most specific source to the least:
 4. the attack style's animation.
 
 - **Per attack type:** `attackAnim` is one animation for every style, or one per attack type: the Soulreaper axe has `{"slash": 10171, "crush": 10172}` (`ancient_axe_slash` / `ancient_axe_crush`).
+- **Tzhaar-ket-om:** the plain maul (6528) and its ornamented copy (23235) carry `"attackAnim": 2661` (`dragon_pickaxe_anim`, the maul swing). Their `WARHAMMER` type keeps the Wiki's Pound/Pummel/Block styles, but its own 401 (`human_blunt_pound`) is a one-handed hammer swing. The plain maul used that 2661 when it was on `MAUL` before the weapon types were synced, and the (t) copy follows it; RSProx 1102 (revision 237, Leagues VI) attacks with 2661 at ticks 19930 and 20038.
 - **Against NPCs:** the cache has separate animations for some ranged attacks on NPCs, named `..._pvn`. A style's `npcAnimation`, or a profile's `npcAttackAnimation`, is used when the target is an NPC; the plain one when it's a player. The captures (all on NPCs) show the `_pvn` ones. There's no capture of these attacks on players, so the plain ones stay there.
 - **Twin weapons swing both weapons** (#6812): rsprox captures show `barrow_torag_crush` (2068) on every attack with Torag's hammers (rsprox.net 2600 and 2601, revision 229), Sulphur blades (local 1001301 in the Slash style, 1001302 in Block; revision 237) and the Glacial temotli (local 1001302, in Pound). Every style recorded agrees, so it's used for all of them; Chop and Lunge with the blades, Pummel and Block with the temotli, weren't recorded. Their `item-gameplay.json` rows carry `"attackAnim": 2068`; their types' single-weapon swings (390/386 for the slash sword, 401 for the warhammer) showed one blade. The blades and the temotli block with `human_sword_def` (388) in the same recordings, the hammers with `human_unarmedblock` (424). The cache's `sulphur_blade_slash` (10990) is never sent there. The Infernal tecpatl isn't changed here. The Earthbound tecpatl has no capture and keeps its type's stab-sword swings.
+- **Dual macuahuitl** (28997, and 29850 in Last Man Standing): rsprox captures 3929 and 3932 (revision 236, about 1,500 swings, mostly on Sarachnis) show `pmoon_macuahuitl_crush` (10989) with `synth_sound 7930` on every swing, and `human_unarmedblock` (424) as its block. Both rows carry `"attackAnim": 10989` for every style, in place of the mace type's 401/400. The recordings don't say which style was used, but 10989 is the cache's only macuahuitl swing. The sequence has no frame sounds, so `DualMacuahuitl.SpecialAttack.js` registers 7930 as the weapon's attack sound. A Bloodrager proc shows `special_dual_macuahuitl_spotanim` (2792) in slot 1 on the swing that procs, and the next swing comes 3 ticks later instead of 4.
+- **Dragon cane** (12373): rsprox capture 1854 shows a player attacking twice with `human_axe_chop` (393), not the polestaff type's 401. The row carries `"attackAnim": 393` for every style; the capture doesn't say which style was used. No capture shows another polestaff attacking, so the type keeps 401.
+- **Partisans and salamanders block with their own family** (#794): `human_dspear_block` (383) for the Keris partisans (captures 1757, 1788, 1845, 1852, 1864) and `human_sword_def` (388) for the salamanders (1607 red, 105513 swamp lizard), all without a shield, in place of the bare-handed 424. The Keris partisan of amascut and the orange, black and Tecu salamanders have no capture of a block and follow their family.
+- **Barrows blocks** (#795): players block with `human_spear_block` (430) holding Guthan's warspear (rsprox.net 1774 tick 6810, 2233 tick 30) and `human_unarmedblock` (424) holding Dharok's greataxe (rsprox.net 1885 tick 19989, 1852 tick 772, 1140 tick 8752). With a degraded Verac's flail it is `barrow_guthan_defend` (2063): 58 blocks across 10 player sightings, all in Leagues V recordings (revision 227) that aren't on rsprox.net, e.g. `20241222T192107-b7dcf2e.bin` tick 863 and `20241218T231553-a3e3932.bin` tick 266. Verac himself blocks with 2063 too (`npc-captured-animations.json`). The degraded flails and warspears had 424, and every greataxe the granite maul's 1666. No capture blocks with the undegraded flail, the three 50 versions, the greataxe 25 or the copies 25516 and 27189, so those follow the rest of their weapon.
+- **Bone mace** (28792): a local rsprox capture (`20261220T070125`, revision 243, a normal world, a Scurrius fight) shows `barrow_guthan_crush` (2062) on all 32 swings, in Pound, Pummel, Spike and Block. Its row carries `"attackAnim": 2062`, in place of the mace type's 401. The swing sounds are `flail_crush` (1323), and `flail_stab` (1324) on Spike, registered in `Combat.RatBoneWeapons.js` as the weapon's `attackSoundByType` (a profile's swing sounds by the style's attack type), in place of 2508 and 2509.
 
 Every weapon's resolved animation, and every type's style animations, were reviewed against the
 Wiki's combat styles and the cache's sequence names in [audits/weapons.md](audits/weapons.md).
@@ -112,7 +117,7 @@ The weapon view of the capture index (attacks with each weapon equipped, special
 | Blisterwood flail | `ivandis_flail_attack` 8010 | the staff's | 21 of 21 |
 | Wolfbane | `stab_wolbanedagger` 6095 | the sword's | 4 of 4 |
 | Soulreaper axe | `ancient_axe_crush` 10172 (slash styles: `ancient_axe_slash` 10171) | the battleaxe's | 9 of 11 |
-| Zombie axe | `godwars_godsword_zamorak_player` 7004 | the battleaxe's | 22 of 26 |
+| Zombie axe | slash `godwars_godsword_zamorak_player` 7004; crush `battleaxe_crush` 3852 | scalar 7004 overrode Smash | slash 22 of 26; Smash rec 3227 (rev 232) |
 | Sunlight spear | `league_5_spear_shield_stab` 11931 (slash: `_slash` 11932) | the sword's | 3 of 3 |
 | Hallowed flail | `human_weapons_hallowed_flail01_attack01` 14244, sound 1713 | none (no type) | 2 of 2 |
 | Infernal tecpatl | `human_infernal_tecpatl_attack` 13763, sound 11456 | none (no type) | 1 (Leagues world) |
@@ -121,6 +126,13 @@ The weapon view of the capture index (attacks with each weapon equipped, special
 | Ballistas (type, on NPCs) | `ballista_attack_pvn` 7555 | 7218 | heavy ballista, 2 |
 | Chinchompas (type) | `human_chinchompa_attack_pvn` 7618 on NPCs; `human_chinchompa_attack` 2779 on players | 288 / 282 / 281: `unicorn_walk`, `spider_death`, `spider_block` | 4 |
 | Axes (type) | `human_axe_hack` 395 for chop, hack and block | `human_blunt_pound` 401 for every style | dragon axe, 4 of 6 |
+
+Recording [3227](https://rsprox.net/download/3227), revision 232: the same player equips
+`zombie_axe` at tick 3552 (equipment update), selects Chop at 3679, and attacks
+with 7004 at 3688; after `com_mode` changes 1 -> 2 at 3763, the attack at 3765 uses
+`battleaxe_crush` 3852. The subsequent Block attacks return to 7004. The item now stores
+per-attack-type animations, as the Soulreaper axe already does; no battleaxe-wide style
+or accuracy changes are needed. Cache revision 242 confirms both sequence names.
 
 The captures also confirm, unchanged: the Abyssal whip, the two-handed swords' slash, the Elder maul, the Dragon dagger, Arkan blade, Thunder khopesh and Emberlight's slash, the Noxious halberd, the shortbows' and longbows' 426, and the Toxic blowpipe.
 
@@ -148,7 +160,7 @@ The bow shows the arrow being drawn: the ammunition's `<ammo>_arrow_launch` spot
 - **Bladed staffs (Jab, Swipe, Fend):** no capture. They keep the staff animations they had (401 / 406).
 - **Staffs, wands and sceptres** attack with spells, and spells use their cast animations. The captures' main rows for them are the player blocking. The Warped sceptre's `pog_warped_sceptre_attack` (10501) is captured but not used: its attacks are spells.
 - The Warped sceptre spell uses `VFX_WARPED_SCEPTRE_CAST` (10500), with cast/projectile/impact spotanims 2567/2569/2568 and charge-count varbit `CHARGES_WARPED_SCEPTRE_QUANTITY` (16155), from the client gameval definitions. Its 4-tick speed, 7-tile range (9 on Longrange), 62 Magic requirement, and base max-hit formula are from the [OSRS Wiki item page](https://oldschool.runescape.wiki/w/Warped_sceptre), not another RSPS.
-- **Weak captures, left alone:** banners (`human_banner_spike`, 3 recordings, one style), the Bone mace (`barrow_guthan_crush`, half the attacks), the Twinflame staff.
+- **Weak captures, left alone:** banners (`human_banner_spike`, 3 recordings, one style), the Twinflame staff.
 - **Weapons outside the captures' coverage** keep their type's animations. 69 weapons have attacks in 3 or more recordings; the rest need a capture or the Wiki.
 
 ## Remaining ranged and magic checks (PR #797)
@@ -227,8 +239,10 @@ The bow shows the arrow being drawn: the ammunition's `<ammo>_arrow_launch` spot
   own rules: resistance below 100% and no `"combat:unfreezable"` flag). Known but not modelled yet: the
   [Smoke sceptre](https://oldschool.runescape.wiki/w/Smoke_ancient_sceptre?action=raw)'s 20%
   healing reduction for 6 seconds (10 ticks) on poisoned targets hit by Smoke spells (tsps has no
-  healing-reduction effect). Only the
-  Shadow sceptre's Strength/Defence drains have no exact Wiki values.
+  healing-reduction effect). The
+  [Shadow sceptre](https://oldschool.runescape.wiki/w/Shadow_ancient_sceptre?action=raw)'s Shadow spells
+  also lower Strength and Defence, each unless it is already lowered, by the Attack drain's own 11%
+  (rush, burst) or 16.5% (blitz, barrage) (Wiki: Shadow spells, revision 15008756).
 - [Zuriel's staff (bh)](https://oldschool.runescape.wiki/w/Zuriel%27s_staff_(bh)?action=raw)
   (`ZurielsStaff.plugin.js`, activated cache id 27920 only): standard and Ancient Magicks
   offensive spells cast in 4 ticks, hand casts included (the page has no autocast-only rule,

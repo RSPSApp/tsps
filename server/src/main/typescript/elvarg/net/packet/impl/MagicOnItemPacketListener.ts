@@ -333,7 +333,7 @@ export class MagicOnItemPacketListener {
    * `box` is a whole question of its own, shown alone without the "Really cast" line, and asks
    * whatever `text` says (a clue scroll's "Wouldn't you rather solve the clue?", rsprox 1000473).
    */
-  private castAlchemy(player: any, spellId: number, slot: number, itemId: number, confirmed = false, source?: unknown): void {
+  private castAlchemy(player: any, spellId: number, slot: number, itemId: number, confirmed = false, source?: unknown, automatic = false): void {
     const inventory = player.getInventory();
     const clickedItem = inventory.getItems()[slot];
     if (!clickedItem || clickedItem.getId() !== itemId) {
@@ -366,13 +366,22 @@ export class MagicOnItemPacketListener {
     // the server's own untradeable flag (PvP preset items) keeps an item out. A plugin that turns
     // the cast into something else clears `confirm`, `keepItem` and `recast`.
     const policy = { player, itemId, spellId, high: isHighAlch, allowed: !item.isUntradeable?.()
-      && definition.getHighAlchValue() > 0 && definition.getLowAlchValue() > 0,
+      && (definition.isAlchable?.() ?? (definition.getHighAlchValue() > 0 && definition.getLowAlchValue() > 0)),
       coins: isHighAlch ? definition.getHighAlchValue() : definition.getLowAlchValue(),
       castTicks: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_CAST_TICKS : MagicOnItemPacketListener.LOW_ALCH_CAST_TICKS,
       confirm: [warning.text, warning.box].some(line => typeof line === "string" && line.length > 0),
       // Content may lower the level, waive the runes, keep the item or cast again on what is left (a league relic).
-      requiredLevel, freeRunes: false, keepItem: false, recast: false };
+      requiredLevel, freeRunes: false, keepItem: false, recast: false,
+      // The cast's own animation and graphic (a cosmetic override may swap them).
+      animation: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_ANIMATION : MagicOnItemPacketListener.LOW_ALCH_ANIMATION,
+      graphic: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_GRAPHIC : MagicOnItemPacketListener.LOW_ALCH_GRAPHIC };
     PluginManager.emitCustomEvent("magic:alchemy-policy", policy);
+    // `pause`: a relic's automatic cast waits a tick (Golden God: paused during production skilling, tried again on the
+    // next tick); the keep roll it made is made again then.
+    if (automatic && (policy as any).pause === true) {
+      this.queueAlchemy(player, { spellId, slot, itemId, item: inventory.getItems()[slot], source, automatic: true }, 1);
+      return;
+    }
     // Content may cast faster ("skills:action-interval", a league relic's 2-tick pace), from the pace the policy settled on.
     const pace = { player, skill: Skill.MAGIC, kind: "alchemy", ticks: policy.castTicks };
     PluginManager.emitCustomEvent("skills:action-interval", pace);
@@ -385,7 +394,12 @@ export class MagicOnItemPacketListener {
     if (PluginManager.emitSpellDisabled(player, MagicSpellbook.NORMAL, spellId, spell) === true) {
       return;
     }
-    if (itemId === ItemIdentifiers.COINS || !policy.allowed || !Number.isSafeInteger(policy.coins) || policy.coins < 0) {
+    // rsprox 910506: coins have their own line.
+    if (itemId === ItemIdentifiers.COINS) {
+      player.sendMessage("Coins are already made of gold.");
+      return;
+    }
+    if (!policy.allowed || !Number.isSafeInteger(policy.coins) || policy.coins < 0) {
       player.sendMessage("This spell can not be cast on this item.");
       return;
     }
@@ -407,7 +421,11 @@ export class MagicOnItemPacketListener {
       player.sendMessage(Spell.missingItemsMessage(player, Spell.inventoryShortfall(player, runes)));
       return;
     }
-    if (!payment.allowAnySpellbook && player.getSpellbook()?.getInterfaceId?.() !== MagicSpellbook.NORMAL.getInterfaceId()) {
+    // A relic's automatic recast keeps going on another spellbook: Leagues V recordings 227/00075 (Lunar ticks
+    // 10720-10941, 43 casts at 517,500 coins) and 227/00086 (Lunar ticks 11716-11860); Wiki, Golden God: "Automatic
+    // alching will keep going if you switch spellbooks". Only the clicked cast needs the standard book open.
+    if (!payment.allowAnySpellbook && !automatic
+      && player.getSpellbook()?.getInterfaceId?.() !== MagicSpellbook.NORMAL.getInterfaceId()) {
       return;
     }
     // An existing matching coin stack cannot overflow, even when other slots are free.
@@ -443,26 +461,26 @@ export class MagicOnItemPacketListener {
     if (policy.keepItem !== true) inventory.deleteAtSlot(alchemySlot, 1);
     if (!payment.free) this.consumeRunes(player, runes);
     // Only a cast from the spellbook is the swap's one spell: the Explorer's ring panel's own alchemy, which any book
-    // may use (allowAnySpellbook), leaves a Spellbook Swap alone.
+    // may use (allowAnySpellbook), leaves a Spellbook Swap alone. A relic's automatic recast ends it: recording
+    // 227/00086 tick 11349, the swap's standard book returns to Lunar on the tick the automatic High Alchemy lands.
     if (!payment.allowAnySpellbook) Spell.endSpellbookSwap(player);
     player.setAttribute(MagicOnItemPacketListener.ALCH_NEXT_CAST_ATTRIBUTE, now + policy.castTicks);
     // "magic:item-spell-cast" { player, spell }: an alchemy cast on an item (a league's "Cast Low
     // Level Alchemy"); combat casts report "magic:cast-committed" instead.
     PluginManager.emitCustomEvent("magic:item-spell-cast", { player, spell });
 
-    player.performAnimation(new Animation(isHighAlch
-      ? MagicOnItemPacketListener.HIGH_ALCH_ANIMATION
-      : MagicOnItemPacketListener.LOW_ALCH_ANIMATION));
+    player.performAnimation(new Animation(policy.animation));
     Sounds.sendSound(player, isHighAlch ? Sound.HIGH_ALCHEMY : Sound.LOW_ALCHEMY);
     if (policy.coins > 0) inventory.adds(ItemIdentifiers.COINS, policy.coins);
     payment.commit?.();
     // `coins`: what the cast paid (a league's "Convert an item into at least 500 coins").
     PluginManager.emitCustomEvent("magic:alchemy-completed", { player, itemId, spellId, coins: policy.coins });
-    player.performGraphic(new Graphic(isHighAlch
-      ? MagicOnItemPacketListener.HIGH_ALCH_GRAPHIC
-      : MagicOnItemPacketListener.LOW_ALCH_GRAPHIC, GraphicHeight.HIGH));
+    player.performGraphic(new Graphic(policy.graphic, GraphicHeight.HIGH));
     if (payment.experience > 0) player.getSkillManager().addExperiences(Skill.MAGIC, payment.experience);
-    if (!payment.keepTab) player.getPacketSender().sendTab(6);
+    // Only a clicked cast opens the spellbook: a relic's automatic recast leaves the open tab alone (Leagues V
+    // recordings 227/00075: 14 clicked casts, 13 toplevel_sidebutton_switch 6, none among the automatic ones;
+    // 227/00086: 4 and 4).
+    if (!payment.keepTab && !automatic) player.getPacketSender().sendTab(6);
     // Cast again on what is left in the slot, once this cast ends (a league relic's automatic alchemy).
     if (policy.recast === true && inventory.getItems()[slot]?.getId() === itemId) {
       this.queueAlchemy(player, { spellId, slot, itemId, item: inventory.getItems()[slot], source, automatic: true }, policy.castTicks);
@@ -493,7 +511,7 @@ export class MagicOnItemPacketListener {
         const sender = player.getPacketSender?.();
         if (!queued.automatic
           && (player.hasBlockingInterface?.() || sender?.hasInputPrompt?.())) return;
-        listener.castAlchemy(player, queued.spellId, queued.slot, queued.itemId, true, queued.source);
+        listener.castAlchemy(player, queued.spellId, queued.slot, queued.itemId, true, queued.source, queued.automatic === true);
       }
     });
   }

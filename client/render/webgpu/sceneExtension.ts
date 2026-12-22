@@ -18,6 +18,7 @@ import type { WebGPURenderer } from "./WebGPURenderer";
 export const SCENE_EXTENSION_FIRST_BINDING = 6;
 /** First free @location in the world VertexOutput / actor ActorVertexOutput structs. */
 export const WORLD_EXTENSION_FIRST_LOCATION = 8;
+/** Actor extensions take locations 5 to 11: 12 is the water depth, 13 to 15 the core's own. */
 export const ACTOR_EXTENSION_FIRST_LOCATION = 5;
 
 /**
@@ -106,6 +107,12 @@ export interface WebGPUSceneFrameTargets {
     depthView: GPUTextureView;
     /** The frame's swapchain view; write the composited image here exactly once. */
     canvasView: GPUTextureView;
+    /**
+     * Whether this frame's world pass drew the world. False at the title screen, and in game
+     * while the scene pipelines still compile (../multisample.ts): `beforeScene` has not run
+     * then and the targets hold only the clear colour, so nothing may be drawn onto the world.
+     */
+    worldDrawn: boolean;
 }
 
 export interface WebGPUSceneExtension {
@@ -134,6 +141,8 @@ export interface WebGPUSceneExtension {
     beforeScene?(renderer: WebGPURenderer, encoder: GPUCommandEncoder): void;
     /** Draw an extension background within the active scene viewport before world geometry. */
     drawBackground?(renderer: WebGPURenderer, pass: GPURenderPassEncoder, sampleCount: number): void;
+    /** Whether afterScene reads or depth-tests against world depth. Defaults to retaining it. */
+    needsSceneDepth?(renderer: WebGPURenderer, worldDrawn: boolean): boolean;
     /**
      * Runs on active frames after the world pass ended and before the screen/HUD pass, in the
      * frame's encoder. With `sceneColorFormat` set, `frame` carries the HDR scene and depth.

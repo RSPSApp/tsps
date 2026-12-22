@@ -6,7 +6,9 @@ Charles McAtless. Six kinds: **generic** spots (a loc with Chart), **spyglass** 
 ducks**, **drink crates**, **weather trolls** and **mermaid guides**.
 
 Plugin: `server/plugins/skills/sailing/Charting.Sailing.js`, with its units in `charting/` and its
-data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`.
+data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`, plus
+`server/tests/sea-charting-port-sarim.test.cjs` for the two Port Sarim locs through the real object
+listener.
 
 ## Sources
 
@@ -26,8 +28,11 @@ data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`.
   - DB table 154 (`sailing_charting_core`): each task's unique id, hint (the task text), sea,
     secondary sea, kind (the kind's table, 155-160) and whether a current duck pays XP again.
     The kinds' tables only link back to it; their other columns are empty in our cache.
-  - DB table 201 (`sailing_sea`): seas, oceans and the bonus groups, with their level and
-    whether a fully charted sea opens rapids.
+  - DB table 201 (`sailing_sea`): seas, oceans and the bonus groups, with their level. Its
+    `has_charting_rapids` column is named in the gamevals but absent from our cache's rows, so
+    `seasWithoutRapids` in `data/charting.json` stands in: every sea opens rapids except
+    Backwater, Porth Gwenith and The Storm Tempor (rsprox 939, 948; the other 67 seas send the
+    rapids line in 907-948, 3455, 3467, 3792 and rev 243 922114, 922260).
   - Varps 5016-5027 (`sailing_charting_completion_0..11`): task n is bit `n & 31` of varp
     `5016 + (n >> 5)`, as script 9004 reads it. Varps 5028-5033: each sea's (bit = its unique id)
     completion and ever-completed bits. Varp 5034: the oceans' owed bonuses (bit = ocean id).
@@ -49,7 +54,7 @@ data in `data/charting.json`. Tests: `server/tests/sea-charting.test.cjs`.
 | `Weather` | Meaty Aura Logist's Collect-data (station, hand-in, refusals), Take-reading's wind and the filled station, the empty station's Inspect. |
 | `DrinkCrate` | The 65 sealed crates (Pry-open from the deck), the drinks, the drinking warning. |
 | `Mermaid` | The five mermaid guides: Talk-to, Dive (gear, level, riddle, item-search answers, the dive). |
-| `Tutor` | Chartin' Charles's training: his transcript's conditions and lectures, Get-training, the owed bonuses paid. |
+| `Tutor` | Chartin' Charles's training: his transcript's conditions and lectures, Get-training, the owed bonuses paid, and the spare spyglass he hands a player without one. |
 | `Generic` | The 92 Chart locs, the Port Sarim task board and salvaging station, the crab statue's Medallion fragment. |
 | `Dev` | `::chart go <task>`, `::chart done <task>`, `::chart reset [task]`, `::chart find <text>` (developers). |
 
@@ -184,7 +189,10 @@ captured tiles). Collect-data is used from the deck.
 
 **Drink crates** (rsprox, 24 recordings): a sealed crate (59283, sent with the zone, shape 10,
 rotation 0) on each drink task's tile, Pry-open from the deck.
-- The helm let go of; no crowbar: the box `You require a crowbar to do that.`
+- The helm let go of; before Prying Times is complete: the box `Steve Beanie on the Pandemonium
+  might be able to help you with prying open crates.` (rsprox 3455 tick 1821, without a crowbar;
+  ours: the same with one);
+  after it, no crowbar: the box `You require a crowbar to do that.`
 - Sound 67 and the drink, with the object box `You pry open the crate and take a bottle of
   {drink} to sample.`; holding that drink already: `The crate contains a bottle of {drink}, but
   you don't take it as you already have one.`
@@ -193,8 +201,11 @@ rotation 0) on each drink task's tile, Pry-open from the deck.
   want to drink this?` with `Yes.`, `Yes, and don't ask again.` (varbit 19609, saved) and `No.`
 - Drinking: `You drink the bottle of {drink}.` and the drink's own lines, animation 11288,
   graphic 2871 (height 92), sound 2401, the bottle gone, the charting (75 XP).
-- Prying Times charts its grog (drink_crate_prying_times) with its own crate (58405) and
-  transcript, through `charting:chart`; after the quest the stout is an ordinary drink.
+- Prying Times' grog crate is the same drink crate (59283, Pry-open) at drink_crate_prying_times
+  (rsprox 3455). From the key test (quest stage 25) until the quest is complete the quest answers
+  it first (`onBeforeObjectInteraction`) with its transcript: the helm let go of, sound 67 and the
+  pry line beside the stout, as at any crate; the drink charts through `charting:chart`. Before
+  stage 25 and after the quest it is an ordinary drink crate.
 
 **Mermaid guides** (rsprox 939, 944 and others): Victoria, Marina, Selina, Gloria and Christina
 Kebbit-Monkfish (15155-15159), one at each diving task's spot (none were in `npc-spawns.json`;

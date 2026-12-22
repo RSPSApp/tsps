@@ -234,17 +234,19 @@ function grantOnce(api, request) {
   player.setAttribute(COMPLETIONS_ATTRIBUTE, [...completions(player), key]);
   request.granted = true;
   request.reason = null;
+  api.emitCustomEvent("events:completion-recorded", { player, completion: key });
 }
 
 // Records a completion without granting anything: content imports claims its own saves
 // already show (before this helper existed) and settles rewards handed out another way.
 // Idempotent, and independent of the event window.
-function recordCompletion(request) {
+function recordCompletion(api, request) {
   if (!request?.player) return;
   const key = completionKey(request);
   request.recorded = key !== null;
   if (key === null || completions(request.player).includes(key)) return;
   request.player.setAttribute(COMPLETIONS_ATTRIBUTE, [...completions(request.player), key]);
+  api.emitCustomEvent("events:completion-recorded", { player: request.player, completion: key });
 }
 
 function forceEvent(api, { player, parts }) {
@@ -283,7 +285,7 @@ module.exports = {
     api.persistAttribute(COMPLETIONS_ATTRIBUTE, []);
     api.onCustomEvent("events:status", answerStatus);
     api.onCustomEvent("events:completed", answerCompleted);
-    api.onCustomEvent("events:record-completion", recordCompletion);
+    api.onCustomEvent("events:record-completion", recordCompletion.bind(null, api));
     api.onCustomEvent("events:grant-reward", grantReward.bind(null, api));
     api.registerCommand("forceevent", forceEvent.bind(null, api), api.core.PlayerRights.OWNER,
       "Override a configured holiday window for testing; reset restores the calendar");

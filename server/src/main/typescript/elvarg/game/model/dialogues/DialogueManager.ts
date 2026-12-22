@@ -6,7 +6,9 @@ import { TestStaticDialogue } from '../../model/dialogues/builders/impl/TestStat
 import { DialogueOption } from "./DialogueOption";
 import { OptionDialogue } from "./entries/impl/OptionDialogue";
 import { ActionDialogue } from "./entries/impl/ActionDialogue";
+import { EndDialogue } from "./entries/impl/EndDialogue";
 import { MultiChatboxPrompt } from "../menu/MultiChatboxPrompt";
+import { ItemStatementDialogue } from "./entries/impl/ItemStatementDialogue";
 import { DialogueIdentifiers } from "../../../util/DialogueIdentifiers";
 
 interface StaticDialogueDefinition {
@@ -64,6 +66,17 @@ export class DialogueManager {
         return this.isActive() ? this.owner : undefined;
     }
 
+    /** A gameframe bootstrap replaces the chat pane, but must not restart its dialogue chain. */
+    public refreshCurrent(): void {
+        const current = this.getCurrent();
+        const sender = this.player.getPacketSender();
+        // Actions and endings execute code; only redraw an already-presented visible entry.
+        // Another feature may have overlaid its own chatbox without ending this chain.
+        if (!current || current instanceof ActionDialogue || current instanceof EndDialogue ||
+            sender.getChatboxGroupId() < 0 || sender.getChatboxOwner() !== this.owner) return;
+        sender.withChatboxOwner(this.owner, () => current.redisplay(this.player));
+    }
+
     public canContinue(widgetId: number): boolean {
         return this.isActive() && this.player.getPacketSender().isChatboxInterface(widgetId >>> 16);
     }
@@ -78,6 +91,10 @@ export class DialogueManager {
             return true;
         }
         if (!this.isActive()) return this.closeUnownedBox(widgetId);
+        // An item box with buttons of its own ("No|Yes") answers with the pressed button's slot.
+        if (current instanceof ItemStatementDialogue && current.hasButtons()) {
+            return ItemStatementDialogue.isUniverse(widgetId) && current.press(childIndex);
+        }
         if (!this.canContinue(widgetId)) return false;
         // An overhead line or a held moment leaves the previous chatbox up; held Space
         // would otherwise end the chain under its timer.

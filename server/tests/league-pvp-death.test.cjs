@@ -45,7 +45,7 @@ test("a Trailblazer Reloaded Wilderness PvP death loses nothing; a PvM one still
   const p = leaguer(t, 4);
   assert.equal(PM.emitShouldDropItemsOnDeath(p, leaguer(t, 4)), false);
   assert.equal(PM.emitShouldDropItemsOnDeath(p, null), null);
-  p.setLocation(new core.Location(1640, 3100, 0));
+  p.setLocation(new core.Location(2850, 2980, 0));
   assert.equal(PM.emitShouldDropItemsOnDeath(p, leaguer(t, 4)), null);
 });
 

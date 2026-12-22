@@ -480,6 +480,7 @@ function onAction(event) {
 module.exports = {
   name: "DialogueHandouts",
   description: "NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it.",
+  coinTest,
   _test: { PUBS, HEALS, SCRIPTED, coinTest, answerCondition, onAction, setApi: (api) => { pluginApi = api; } },
   register(api) {
     pluginApi = api;

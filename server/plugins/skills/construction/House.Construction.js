@@ -774,7 +774,7 @@ function toggleCreative({ player }) {
  */
 function furnitureLevel(player, buildable) {
   const level = constructionLevel(player);
-  if (buildable?.tool === "watering-can" || (buildable && GardenPlants.isGardenPlant(buildable))) return level;
+  if (buildable && GardenPlants.needsWater(buildable)) return level;
   const request = { player, buildable, boost: 0 };
   api.emitCustomEvent("construction:level-boost", request);
   return level + Math.max(0, Number(request.boost) || 0);
@@ -1446,9 +1446,8 @@ function getBuildMaterials(player, house, target, buildable) {
     if (player.getSkillManager().getCurrentLevel(skill) < requirement.level)
       return `You need ${skill === Skill.RUNECRAFTING ? "Runecraft" : skill.getName()} level ${requirement.level} to build that.`;
   }
-  // Natural teleports and garden plants use a filled watering can instead (Wiki: Teleport space; Formal garden).
-  const wateringBuild = buildable.tool === "watering-can" || GardenPlants.needsOnlyWater(buildable);
-  if (!creative && !wateringBuild && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
+  // Garden plants, themes and natural teleports use a filled watering can instead (Wiki: Formal garden; Theme space; Teleport space).
+  if (!creative && !GardenPlants.needsOnlyWater(buildable) && (!hasHammer(player) || !hasSaw(player))) return "You need a saw and a hammer in order to make furniture.";
   // A flatpack is made away from any hotspot: no furniture there to upgrade.
   const existing = target ? house.getFurnitureAtTarget(target)?.buildableKey : undefined;
   const previous = buildable.materials.find(material => Data.BUILDABLE_BY_KEY.has(material.source))?.source;

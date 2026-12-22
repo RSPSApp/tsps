@@ -8,7 +8,7 @@
  * - Xarth (16684, 3x3) at 4190,5534, facing west. Three rubble heaps (2x2) at 4193,5530,
  *   4196,5536 and 4193,5540. Music 896.
  * - Phase one is three cycles of 31 ticks:
- *   - five magic attacks four ticks apart (fireball 4034 at a player);
+ *   - five magic attacks four ticks apart (fireball 4034 at a player), or his slash at one beside him (Wiki);
  *   - an AoE (aoe_01, sounds 9221, 9335, 9215): projanim 4378 at each player's tile, with a
  *     shadow and its hit 120 cycles later;
  *   - three ticks later the flame blast (flame_blast_01, sounds 9224, 9210, 9215, 9259, and 9240
@@ -24,7 +24,8 @@
  * - Phase two starts on the third wave's tick:
  *   - seven arena fires (one to seven tiles from him, mostly two to five) and the eight corpse
  *     piles on the edge burning;
- *   - ranged attacks (projectile 4374 at a player) seven and eleven ticks in, then a 21-tick
+ *   - ranged attacks (projectile 4374 at a player; his slash takes the place of about half of those at someone
+ *     beside him) seven and eleven ticks in, then a 21-tick
  *     cycle from fifteen: two magic attacks (three for five players) two ticks apart at edge
  *     tiles, four ranged attacks four ticks apart from five ticks in, three more fires at twelve;
  *   - three ticks after each magic attack a Corpse (16687, 62 hitpoints) fades in on that tile and
@@ -102,6 +103,14 @@ const BIND_TICKS = 2;
  * that deals damage bleeds, are ours.
  */
 const MELEE_BLEED = { DAMAGE: 2, CHANCE: 1 / 4 };
+/**
+ * How often an attack at someone beside him is his slash. Wiki (The Fractured Archive/Strategies 15437710): "melee is
+ * used in both phases", with magic in the first and ranged in the second. Captured in phase two (241/900111, 900112,
+ * 900114-900116): 17 slashes, and 19 ranged attacks at a player on a tile next to him, so about even; nearly all are
+ * from one recording. In phase one nobody recorded stood next to him, so there the same chance is ours. So is the reach
+ * (next to his footprint, corners too).
+ */
+const SLASH_CHANCE = 1 / 2;
 const FIRES_AT_START = 7;
 const FIRES_PER_CYCLE = 3;
 const CORPSE_HP = 62;
@@ -147,12 +156,13 @@ class XarthRoom extends Raid.Room {
     if (cycle < this.order.length - 1) this.later(TIME.CYCLE_ONE, () => this.phaseOneCycle());
   }
 
-  /** At the closest player (Wiki). */
+  /** At the closest player (Wiki): magic, or for one beside him perhaps his slash. */
   magic() {
     const fighters = this.fighters();
     const closest = Math.min(...fighters.map((p) => Shared.distanceTo(this.boss, Shared.tileOf(p))));
     const player = Shared.randomOf(fighters.filter((p) => Shared.distanceTo(this.boss, Shared.tileOf(p)) === closest));
     if (!player || this.dead) return;
+    if (closest <= 1 && this.slashes()) return this.melee(player);
     this.boss.setPositionToFace(player.getLocation());
     this.boss.performAnimation(anim("xarth_attack_magic_01"));
     Shared.projectile(this.area, this.boss, player, named("spotanim", "luc2_undead_demon_fireball_proj_big"), { delay: 30, end: 90, angle: 0, progress: 160, startHeight: 470, endHeight: 120 });
@@ -262,11 +272,11 @@ class XarthRoom extends Raid.Room {
 
   ranged() {
     if (this.dead) return;
-    // Anyone in reach gets his slash instead, straight through Protect from Melee (Wiki).
+    // Someone beside him comes first (Wiki: he prioritises the closest), and gets either his slash or this (captured).
     const beside = this.fighters().filter((p) => Shared.distanceTo(this.boss, Shared.tileOf(p)) <= 1);
-    if (beside.length) return this.melee(Shared.randomOf(beside));
-    const player = Shared.randomOf(this.fighters());
+    const player = Shared.randomOf(beside.length ? beside : this.fighters());
     if (!player) return;
+    if (beside.length && this.slashes()) return this.melee(player);
     this.boss.setPositionToFace(player.getLocation());
     this.boss.performAnimation(anim("xarth_attack_ranged_01"));
     this.boss.performGraphic(spot("vfx_xarth_attack_ranged_spotanim_01"));
@@ -289,6 +299,11 @@ class XarthRoom extends Raid.Room {
         if (taken > 0) Shared.api().emitCustomEvent("combat:bleed", { target: player, damage: MELEE_BLEED.DAMAGE });
       });
     }
+  }
+
+  /** Whether an attack at someone beside him is his slash (SLASH_CHANCE). */
+  slashes() {
+    return Math.random() < SLASH_CHANCE;
   }
 
   /** Whether this slash bleeds (MELEE_BLEED: the chance is ours). */
@@ -554,4 +569,4 @@ module.exports = function registerXarth(api) {
   api.onPlayerHitModify(playerHit);
 };
 
-Object.assign(module.exports, { XarthRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, BURN, BIND_TICKS, MELEE_BLEED, inWedge, shelter });
+Object.assign(module.exports, { XarthRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, BURN, BIND_TICKS, MELEE_BLEED, SLASH_CHANCE, inWedge, shelter });

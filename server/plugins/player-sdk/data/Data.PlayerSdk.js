@@ -168,6 +168,18 @@ function build(core) {
           mapSceneId: loc.mapSceneId ?? -1, mapFunctionId: loc.mapFunctionId ?? -1, transforms: Array.isArray(loc.transforms) ? [...loc.transforms] : null,
           transformVarbit: loc.transformVarbit ?? -1, transformVarp: loc.transformVarp ?? -1 });
       },
+      /**
+       * The emote tab, in its order: `{ index, name, sprite, loopFirst }` each, from the enums the tab's own scripts name and draw
+       * an emote with (1000 and 1001). `loopFirst`: its first option is Loop, not Perform (4998 and 4999, scripts 4105 and 4106). `index` is what write.emote takes. Whether an emote is unlocked is not said: a locked one clicked
+       * answers with a message, as a player finds out.
+       */
+      emotes: () => {
+        const values = (id) => core.CacheDefinitions.getEnumValues(id);
+        const sprites = values(1001), loops = values(4999), loopLeads = values(4998);
+        const on = (flags, index) => Number(flags.get(index) ?? 0) === 1;
+        return [...values(1000)].map(([index, name]) => Object.freeze({ index: Number(index), name: String(name), sprite: Number(sprites.get(index) ?? -1), loopFirst: on(loops, index) && on(loopLeads, index) }))
+          .sort((a, b) => a.index - b.index);
+      },
       /** A varbit's bits in its varp, as the client's cache holds them: `{ varp, lsb, msb }`, or null. */
       varbitType: (id) => {
         if (!Number.isInteger(id) || id < 0) return null;

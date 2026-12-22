@@ -1511,7 +1511,7 @@
   },
   "write_emote": {
     "signature": "sdk.client.write.emote(index, loop = false)",
-    "description": "Perform an emote by its index in the emote tab.",
+    "description": "Perform an emote by its index in the emote tab (data.cache.emotes() lists them by name and sprite).",
     "section": "write"
   },
   "write_examineNpc": {

@@ -219,3 +219,70 @@ for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /ends|
     assert.equal(all(a, PARTNERS), 1);
   });
 }
+
+/** A new login from the player's save, read back from its file format. */
+function relogin(t, f) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+  const save = codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec)));
+  const next = actor(t, OUTSIDE);
+  save.applyToPlayer(next.player);
+  h.PM.emitPlayerLogin({ player: next.player, username: next.player.getUsername() });
+  h.ticks(next, 3);
+  return next;
+}
+
+for (const [name, enter] of Object.entries(ACTIVITIES).filter(([name]) => /leaving|Soul Wars|Brewing/.test(name))) {
+  for (const full of ["the player's own", "the activity's items"]) {
+    test(`${name.split(",")[0]}, a logout with a pack full of ${full}: the offer comes back at the next login`, (t) => {
+      const { a, b, items } = enter.call(ACTIVITIES, t);
+      h.ticks(b, 1);
+      for (const f of [a, b]) f.player.getInventory().resetItems();
+      trade(a, b, [...items, OWN], 1);
+      for (const f of [a, b]) fill(f, (k) => (full === "the player's own" ? JUNK[k] : items[0]));
+      a.player.onLogout();
+      assert.equal(lying(a, OWN), 0, "nothing of theirs is left where they were");
+      assert.equal(all(b, PARTNERS), 1, "the partner's offer, where they stand");
+      const next = relogin(t, a);
+      assert.equal(all(next, OWN), 1);
+      for (const g of ground(next, OWN)) assert.ok(g.getPosition().getDistance(next.player.getLocation()) <= 8);
+      // The Graveyard's own stay in the room, where this login is; elsewhere it is outside.
+      if (!name.startsWith("Creature")) for (const id of items) assert.equal(all(next, id), 0, `${id} stays behind`);
+    });
+  }
+}
+
+/** One of two trading beside an activity is moved into it as it starts; the other is not in it. */
+const STARTS = {
+  "Soul Wars"(t) {
+    const { items, lobby } = require("../plugins/minigames/soulwars/Common.SoulWars").data;
+    const { Game } = require("../plugins/minigames/soulwars/Match.SoulWars");
+    const [a, b, c] = [0, 1, 2].map(() => actor(t, lobby.afterGame));
+    return { a, b, item: items.fragment, start() { const game = new Game([a.player, c.player]); game.start(); t.after(() => game.finish(null)); } };
+  },
+  "Trouble Brewing"(t) {
+    const [a, b, c] = [3812, 3812, 3813].map((x) => actor(t, [x, 3020, 0]));
+    for (const f of [a, b, c]) h.tick(f);
+    return { a, b, item: 8972, start() {
+      const game = require("../plugins/minigames/troublebrewing/Game.TroubleBrewing").startNew({ red: [], blue: [a.player, c.player] });
+      t.after(() => game.finish());
+    } };
+  },
+};
+
+for (const [name, enter] of Object.entries(STARTS)) {
+  test(`${name} starts for one side of a trade: it cannot be completed from inside`, (t) => {
+    const { a, b, item, start } = enter(t);
+    trade(a, b, [OWN], 1);
+    start();
+    h.ticks(a, 3);
+    const inventory = a.player.getInventory();
+    inventory.adds(item, 1);
+    a.player.getTrading().handleItem(item, 1, inventory.getSlotForItemId(item), inventory, a.player.getTrading().getContainer());
+    for (const f of [a, b, a, b]) f.player.getTrading().acceptTrade();
+    assert.deepEqual([amount(b, item), amount(b, OWN), amount(a, PARTNERS)], [0, 0, 0], "nothing changed hands");
+    assert.deepEqual([amount(a, item), amount(a, OWN), amount(b, PARTNERS)], [1, 1, 1], "each has their own back");
+  });
+}

@@ -41,6 +41,10 @@ class PlayerItemContainer extends ItemContainer {
   }
 
 export class Trading {
+    /** PlayerSave.WINDOW_ITEMS_ATTRIBUTE: a player's items that wait beside a full inventory for the next login. */
+    private static readonly WINDOW_ITEMS_ATTRIBUTE = "inventory:window-items";
+    /** How far apart the two may be as they accept: as far as players see each other. */
+    private static readonly MAX_DISTANCE = 15;
     public static readonly INVENTORY_CONTAINER_INTERFACE: number = 3322;
     private static readonly OFFER_INTERFACE = 335;
     private static readonly CONFIRM_INTERFACE = 334;
@@ -153,6 +157,12 @@ export class Trading {
         return PluginManager.emitCanTrade(player, target) !== false;
     }
 
+    /** Whether the two still stand together: a game or raid that starts moves its players with their trades open. */
+    private static together(player: Player, target: Player): boolean {
+        return (player.getPrivateArea?.() ?? null) === (target.getPrivateArea?.() ?? null)
+            && player.getLocation?.()?.isWithinDistance(target.getLocation(), Trading.MAX_DISTANCE) !== false;
+    }
+
     public requestTrade(t_: Player) {
         if (!Trading.canTrade(this.player, t_)) {
             this.player.sendMessage("You cannot trade here.");
@@ -239,28 +249,28 @@ export class Trading {
     private abort(message: string) {
         this.player.getSession().sendClientPacket(encodeTradeClose(message));
         const inventory = this.player.getInventory();
-        const beside: Item[] = [];
         let dropped = false;
+        // Not on the floor at a logout: the next login may be elsewhere, and an instance's floor goes with it. What does not
+        // fit waits beside the inventory, as Guide prices keeps it: an activity being left takes its own items from there,
+        // and the rest comes back at the login (OpenWindowItems).
+        const waiting: { id: number, amount: number, meta: unknown }[] = [];
         this.container.getItems().forEach((item, slot) => {
             if (item == null || item.getId() <= 0 || item.getAmount() <= 0) return;
             if (Trading.canHold(inventory, item)) {
                 this.container.switchItem(inventory, item.clone(), false, slot, false);
-            } else if (this.player.isLoggingOut() && this.player.getPrivateArea()) {
-                // Kept beside the inventory, as Guide prices' items are: the floor goes with the instance.
-                beside.push(item.clone());
+            } else if (this.player.isLoggingOut?.()) {
+                waiting.push({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null });
             } else {
                 // resetAttributes clears the container below.
                 ItemOnGroundManager.registers(this.player, item.clone());
                 dropped = true;
             }
         });
-        inventory.refreshItems();
-        if (beside.length > 0) {
-            const { PlayerSave } = require("../entity/impl/player/persistence/PlayerSave") as typeof import("../entity/impl/player/persistence/PlayerSave");
-            const rows = this.player.getAttribute(PlayerSave.WINDOW_ITEMS_ATTRIBUTE);
-            this.player.setAttribute(PlayerSave.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(rows) ? rows : []),
-                ...beside.map((item) => ({ id: item.getId(), amount: item.getAmount(), meta: item.getMeta() ?? null }))]);
+        if (waiting.length > 0) {
+            const rows = this.player.getAttribute(Trading.WINDOW_ITEMS_ATTRIBUTE);
+            this.player.setAttribute(Trading.WINDOW_ITEMS_ATTRIBUTE, [...(Array.isArray(rows) ? rows : []), ...waiting]);
         }
+        inventory.refreshItems();
         this.resetAttributes();
         this.player.sendMessage(message);
         if (dropped) {
@@ -270,7 +280,7 @@ export class Trading {
     }
 
     public acceptTrade() {
-        if (this.interact && !Trading.canTrade(this.player, this.interact)) {
+        if (this.interact && (!Trading.canTrade(this.player, this.interact) || !Trading.together(this.player, this.interact))) {
             this.closeTrade();
             return;
         }

@@ -399,12 +399,53 @@ test('legacy completed Dragon Slayer saves finish Oziach congratulations without
 });
 
 
-test('Wormbrain cannot take10000coins when a full backpack cannot receive the map', () => {
-  const h=harness('DragonSlayer'),p=player();h.quest.setStage(p,2);p.full=true;p.items.set(I.COINS,10001);
-  const action=h.action(p,N.WORMBRAIN,'I8YYjs');assert.equal(p.items.get(I.COINS),10001);assert.equal(p.items.get(I.MAP_PART_2),undefined);assert.equal(action.end,true);
-  p.full=false;h.action(p,N.WORMBRAIN,'I8YYjs');assert.equal(p.items.get(I.COINS),1);assert.equal(p.items.get(I.MAP_PART_2),1);
+test('Wormbrain trades the map piece at the item box and thanks the player after Continue', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  p.attrs.set('dragon-slayer:instructions', 0);
+  p.items.set(I.COINS, 10001);
+  h.talk(p, N.WORMBRAIN);
+  for (const option of [
+    "I believe you've got a piece of map that I need.",
+    "I suppose I could pay you for the map piece...",
+    "Alright then, 10,000 it is.",
+  ]) {
+    h.continueUntil(p, () => p.prompt);
+    h.choose(p, option);
+  }
+  assert.match(p.text, /10,000 coins it is/);
+  assert.equal(p.items.get(I.COINS), 10001);
+  p.log.length = 0;
+  p.manager.advance();
+  const receipt = 'You buy the map piece from Wormbrain.';
+  assert.equal(p.text, receipt);
+  assert.equal(p.items.get(I.COINS), 1);
+  assert.equal(p.items.get(I.MAP_PART_2), 1);
+  assert.ok(!p.messages.includes(receipt));
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendTypedMessage'),
+    [['sendTypedMessage', core.ChatType.MESBOX, receipt]]);
+  assert.deepEqual(p.log.filter(row => row[0] === 'sendItemOnInterfaces'),
+    [['sendItemOnInterfaces', (193 << 16) | 1, I.MAP_PART_2, 400]]);
+  p.manager.advance();
+  assert.match(p.text, /Fank you very much/);
+  assert.equal(p.items.get(I.COINS), 1);
+  assert.equal(p.items.get(I.MAP_PART_2), 1);
 });
 
+test('Wormbrain only shows a receipt when payment and delivery succeed', () => {
+  const h = harness('DragonSlayer'), p = player();
+  h.quest.setStage(p, 2);
+  for (const [coins, full, owned] of [[10001, true, false], [9999, false, false], [20000, false, true]]) {
+    p.full = full;
+    p.items.set(I.COINS, coins);
+    if (owned) p.items.set(I.MAP_PART_2, 1);
+    const action = h.action(p, N.WORMBRAIN, 'I8YYjs');
+    assert.equal(action.end, true);
+    assert.equal(action.box, undefined);
+    assert.equal(p.items.get(I.COINS), coins);
+    assert.equal(p.items.get(I.MAP_PART_2), owned ? 1 : undefined);
+  }
+});
 
 test('Dragon Slayer replays captured camera commands in order, with dialogue-triggered pans and timed fire shots', () => {
   const h = harness('DragonSlayer'), p = player();

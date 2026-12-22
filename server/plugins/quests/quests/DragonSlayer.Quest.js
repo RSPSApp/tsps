@@ -816,15 +816,27 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
 
     if (npcId === WORMBRAIN_NPC_ID && stepId === "I8YYjs") {
-      if (hasItem(player, ITEM.coins, 10000) && !ownsMapPiece(player, ITEM.mapWormbrain)) {
-        const inventory = player.getInventory();
-        if (inventory.isFull() && inventory.getAmount(ITEM.coins) > 10000) {
-          player.sendMessage("You need a free inventory slot for the map piece."); event.handled = true; event.end = true; return;
-        }
-        inventory.deleteNumber(ITEM.coins, 10000);
-        if (!giveItem(player, ITEM.mapWormbrain)) { inventory.adds(ITEM.coins, 10000); event.handled = true; event.end = true; }
+      // Rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4 t19583: payment and map arrive
+      // with objectbox 193. Continue at t19586 leads to Wormbrain's thanks.
+      const inventory = player.getInventory();
+      const coins = inventory.getAmount(ITEM.coins);
+      if (coins < 10000 || ownsMapPiece(player, ITEM.mapWormbrain)) {
+        event.end = true;
+        return;
       }
-      return; // leave the transcript's own message to play
+      if (inventory.isFull() && coins > 10000) {
+        player.sendMessage("You need a free inventory slot for the map piece.");
+        event.end = true;
+        return;
+      }
+      inventory.deleteNumber(ITEM.coins, 10000);
+      if (!giveItem(player, ITEM.mapWormbrain)) {
+        inventory.adds(ITEM.coins, 10000);
+        event.end = true;
+        return;
+      }
+      event.box = { items: [ITEM.mapWormbrain] };
+      return;
     }
 
     if (handleMapChestStep(event)) return;

@@ -81,7 +81,7 @@ function duskBeforeDeath({ npc }) {
   if (!fight || !Common.isDusk(npc) || !roof || roof.echo) return;
   Common.later(1, () => {
     if (roof.finished === fight || !npc.isDyingFunction()) return;
-    // No time for a kill that will be nobody's: their last damage too long ago.
+    // No time for a kill that will be nobody's: none of the damage was a player's.
     const player = npc.getCombat().getKiller(false);
     if (!player) return;
     roof.finished = fight;

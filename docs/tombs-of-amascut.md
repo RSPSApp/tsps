@@ -607,8 +607,16 @@ full-inventory line, which no capture shows.
   the miner's scoped list keeps it for the other NPC that makes it and leaves it to the room.
 - **Wording and ordering:** the trailing orbs materialise *around* you, and the shadows line goes out a tick after the
   crossing hit (live 4 of 4).
-- **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or once the shots on their
-  way reach a threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
+- **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
+  XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
+  and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
+  stops exactly on the threshold (no crossing in 20 recordings goes past it). Attacks made with the crossing shot
+  still in the air are rolled and paid the same way and land what is left (3280 pays for 17 and 6 at 5821 and 5822; 6
+  lands at 5823). All the hits of one player's attack share the room (ours: no recording has a multi-hit attack crossing a
+  threshold); other players' attacks have their own. A thrall's hit stops at the threshold too (1759, 930108 and 1838: 23
+  crossings, none past it).
+- **Immunity:** what is rolled at Akkha in a shaded quadrant, in the style he prays against, or on the tick he reaches a
+  threshold is a 0 that pays no damage XP (`onNpcImmune`; 192 "currently immune" ticks in ten recordings,
   none with XP). "Akkha is currently immune to your attacks" goes to the attacker as the attack is made (recording 14
   shadows 2312, swing and line 2316; 1753 swing and line 1158, shadows 1159), never twice within 6 ticks (581 ticks 7615, 7621,
   7627). An immune shadow says so on the swing too (1753 tick 9213).
@@ -677,7 +685,7 @@ red zero the engine draws when a hit's damage is zeroed. What is rolled at the f
 or at a siphon with ranged or magic, is a 0 from the roll (`onNpcImmune`; Wiki). A shot already on its way as the skulls go out
 lands in full: 19 recordings from 227 to 243 show damage 2 or 3 ticks after the skulls, 101 swings 13069 and 13122 with the
 XP for the 13 and 29 that land, 930108 for 9 and 7. Only 14 (rev 223) has a 0 (4109). No thrall attacks the Warden while the
-skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect.
+skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect. The combat masteries' 60% prayer penetration lets 60% of an attack made during the skulls through, with XP for that: in Leagues V 101, 1753 and 1852 land 13 to 36 (the 60% is the Wiki's; the shots are too few to measure it).
 
 The splat goes on each **part** of the hit. What `onNpcHitModify` hands over is the `PendingHit` wrapper, which has
 neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting it on the wrapper was a silent no-op

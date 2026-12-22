@@ -17986,6 +17986,9 @@ test('Dragon Slayer II resolves both Alec prerequisite transcript branches', asy
     assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), false);
     completed.set('dream_mentor', true);
     alec({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE });
+    assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), undefined, 'the offer itself starts nothing');
+    api.emitCustomEvent('npc-dialogue:choice', { player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, option: 'Yes.',
+      playing: { page: 'Dragon Slayer II', variant: 'starting-out-talking-to-alec-kincade' } });
     assert.equal(attributes.get('quest.dragon_slayer_ii.stage'), 1);
     assert.equal(conditions[0]({ player, npcId: api.core.NpcIdentifiers.ALEC_KINCADE, stepId: '7iH3Yl' }), true,
       'the qualifying transcript branch is shown');

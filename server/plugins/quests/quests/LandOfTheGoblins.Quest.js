@@ -105,6 +105,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const VARBIT_MACHINE_1 = 13603; // lotg_connectors_1 (varp 3355 bits 12-15)
   const VARBIT_MACHINE_2 = 13604; // lotg_connectors_2
   const VARBIT_MACHINE_3 = 13605; // lotg_connectors_3
+  const VARBIT_IN_CRYPT = 13608; // lotg_in_crypt (varp 3355 bit 26)
   const VARBIT_FAIRY_RING_ANIMATING = 13611; // lotg_fairy_ring_animating (varp 3355 bits 29-30)
   const VARBIT_MACHINE_EXPLAINED = 13618; // lotg_machine_explained (varp 3356 bit 20)
   const MACHINE_INTERFACE = 738;
@@ -499,6 +500,8 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   const TEMPLE_ZONE = { minX: 3690, maxX: 3800, minY: 4260, maxY: 4420, levels: [0] };
   const RING_ZONE = { minX: 2710, maxX: 2765, minY: 5200, maxY: 5245, levels: [0] };
   const MAGE_ZONE = { minX: 2900, maxX: 2940, minY: 3305, maxY: 3345, levels: [0] };
+  /** The room behind the crypt door. */
+  const CRYPT_ZONE = { minX: 3739, maxX: 3745, minY: 4382, maxY: 4392, levels: [0] };
   const YUBIUSK_ZONE = { minX: 3500, maxX: 3900, minY: 4340, maxY: 4420, levels: [0] };
 
   const GOBLIN_NAMES = ["Dung", "Grub", "Spit", "Wart", "Bone", "Zog"];
@@ -2550,6 +2553,9 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
   api.onZoneEnter(RING_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(MAGE_ZONE, handleQuestZoneEnter);
   api.onZoneEnter(YUBIUSK_ZONE, handleQuestZoneEnter);
+  // 1 on arriving (rsprox 1694 tick 1909, 1702 tick 4779), 0 on leaving (ticks 2246 and 5645).
+  api.onZoneEnter(CRYPT_ZONE, ({ player }) => player.getPacketSender().sendVarbit(VARBIT_IN_CRYPT, 1));
+  api.onZoneExit(CRYPT_ZONE, ({ player }) => player.getPacketSender().sendVarbit(VARBIT_IN_CRYPT, 0));
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onWalkRoute(cancelGuardPass);

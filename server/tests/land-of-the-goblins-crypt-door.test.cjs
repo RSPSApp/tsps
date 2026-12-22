@@ -4,6 +4,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { encodeVarbit } = require("../dist/net/protocol/ClientProtocol");
 
 const KEYS_STAGE = 34, CRYPT_STAGE = 36, SNOTHEAD_STAGE = 38, COMPLETE_STAGE = 56;
 const DOOR = 43088, DOOR_TILE = [3743, 4332], ARRIVE = [3743, 4331], MIDDLE = [3744, 4331], CRYPT = [3742, 4382];
@@ -183,4 +184,38 @@ test("a key dropped while they turn unlocks nothing; a logout under the door sav
     h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
     assert.deepEqual([where(f), h.stage(f)], [MIDDLE, CRYPT_STAGE], `${wait} ticks after Yes`);
   }
+});
+
+test("the client is told it is in the crypt on arrival, and that it is not when it leaves", async (t) => {
+  const IN_CRYPT = 13608; // lotg_in_crypt
+  const packets = (f) => {
+    const sent = [], session = f.player.getSession(), send = session.sendClientPacket.bind(session);
+    session.sendClientPacket = (packet) => {
+      const value = [0, 1].find((bit) => encodeVarbit(IN_CRYPT, bit).equals(packet));
+      if (value !== undefined) sent.push([f.tick, value]);
+      return send(packet);
+    };
+    return sent;
+  };
+  for (const f of [actor(t), actor(t, { stage: COMPLETE_STAGE, items: [], bits: UNLOCKED_BIT })]) {
+    const sent = packets(f);
+    if (h.stage(f) === COMPLETE_STAGE) await arrive(f);
+    else { await unlock(f); await answer(f, 1); }
+    const arrived = until(f, () => where(f).join() === CRYPT.join());
+    assert.deepEqual(sent, [[arrived, 1]], "1694 tick 1909, 1702 tick 4779");
+    h.ticks(f, 2);
+    await walk(f, [3742, 4391]);
+    h.quest().setStage(f.player, h.stage(f)); // the stage shares its varp
+    h.ticks(f, 12);
+    assert.deepEqual([where(f), sent.length], [[3742, 4391], 1]);
+    assert.equal((f.player.getPacketSender().getVarp(3355) >>> 26) & 1, 1);
+    teleport(f, LUMBRIDGE);
+    h.tick(f);
+    assert.deepEqual(sent.slice(1), [[f.tick, 0]], "1694 tick 2246");
+  }
+
+  const back = h.actor(t, { stage: COMPLETE_STAGE, at: [...CRYPT, 0], done: [], items: [], attributes: { "land-of-the-goblins:migration": 3 } });
+  const sent = packets(back);
+  h.tick(back);
+  assert.deepEqual(sent, [[1, 1]], "a login in the crypt");
 });

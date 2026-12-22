@@ -9006,14 +9006,16 @@
           "implementedIn": [
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/DeathOnTheIsle.Quest.js",
-            "server/plugins/quests/Quests.plugin.js"
+            "server/plugins/quests/Quests.plugin.js",
+            "server/tests/grand-exchange-held-belongings.test.cjs"
           ],
           "devNotes": [
             "PR #680 reworked it against RSProx recording 1695: native stages 0-50, the staff entrance, party/cellar investigation, evidence and accusations, the real nonlethal Adala fight, backstage clues and the staged finale; the butler holds and returns the original inventory/equipment. Remaining inferences are in docs/p2p-varlamore-group-2-parity.md.",
             "Main 8403b60db (4 November 2026): #2063 — Quests: restore captured auxiliary varbits on login. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3485 Restore twin weapon hits while preserving combat overrides and passives.",
             "2026-11-24, main 74609edfe: The evidence hand-over shows the flask and note (https://github.com/RSPSApp/tsps/pull/4611), the cellar, bookshelf, backstage and entryway crossings were fixed (https://github.com/RSPSApp/tsps/pull/6433) and the start link follows the chatbox background (https://github.com/RSPSApp/tsps/pull/5648). Verified by server/tests/qh728-q016.test.cjs and server/tests/p2p-varlamore-group-2-parity.test.cjs. All tasks were already done; no status change.",
-            "2026-12-08: Matched against RSProx full runs 1106 and 1695 and played 0-50 headless: captured fade timing and landings, the arrest-room exit, window/wine/pickpocket/rock effects, clue and evidence boxes, Adala's boss swap with spectators, the staged stage fight, held gear returned on exit, the Costumer's clue-gated menu, and captured NPC spawn tiles. Open: pickpocket failure, window Agility XP, spectator call timing, music unlock. See docs/quests/death-on-the-isle/README.md."
+            "2026-12-08: Matched against RSProx full runs 1106 and 1695 and played 0-50 headless: captured fade timing and landings, the arrest-room exit, window/wine/pickpocket/rock effects, clue and evidence boxes, Adala's boss swap with spectators, the staged stage fight, held gear returned on exit, the Costumer's clue-gated menu, and captured NPC spawn tiles. Open: pickpocket failure, window Agility XP, spectator call timing, music unlock. See docs/quests/death-on-the-isle/README.md.",
+            "2026-12-22, branch fix/quest-cells-grand-exchange: the Grand Exchange, its history and the Collection Box stay shut in the villa while the Head Butler holds the player's things. Verified by server/tests/grand-exchange-held-belongings.test.cjs. Statuses unchanged."
           ],
           "taskDetails": [
             {
@@ -21500,7 +21502,8 @@
             "server/plugins/quests/dt2/Scar.DesertTreasureII.js",
             "server/plugins/quests/dt2/Lassar.DesertTreasureII.js",
             "server/plugins/quests/dt2/Finale.DesertTreasureII.js",
-            "server/plugins/quests/dt2/Journal.DesertTreasureII.js"
+            "server/plugins/quests/dt2/Journal.DesertTreasureII.js",
+            "server/tests/grand-exchange-held-belongings.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
@@ -21510,7 +21513,8 @@
             "2026-12-14, issue #7909: the Scar essence mine (docs/scar-essence-mine.md): the way in during and after the quest, Hagus, the amalgamations, Ventriculus, the coffer and the runic extracts at the altars. Verified by server/tests/scar-essence-mine.test.cjs and runecrafting-extracts.test.cjs. Remaining: chunk amounts by level and rock depletion are estimates, and extracts wait for sunfire and aether runes.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #3046 Quests: room checks that relied on adds failing now check first (DT2 prison keys, Blood Moon items). #2931 Respect floor-decoration collision in plugin walkable-tile checks.",
             "2026-11-24, main 74609edfe: Ketla no longer gives a second blackstone fragment while one is banked (https://github.com/RSPSApp/tsps/pull/4775); the medallion item box and mushroom spam line follow the capture (https://github.com/RSPSApp/tsps/pull/4468); the Figure's prayers let prayer-penetrating hits through (https://github.com/RSPSApp/tsps/pull/5154); the Forsaken Assassin fires its recorded mithril-arrow shot (https://github.com/RSPSApp/tsps/pull/5830, https://github.com/RSPSApp/tsps/pull/5925); the start link follows the chatbox (https://github.com/RSPSApp/tsps/pull/5650). Reward items: the quest's Vardorvis kill lets the Ultor ring be worn (https://github.com/RSPSApp/tsps/pull/4431), ring-to-icon chiselling needs the quest (https://github.com/RSPSApp/tsps/pull/4911) and the quartzes combine with the ancient sceptre (https://github.com/RSPSApp/tsps/pull/5264). Verified by server/tests/dt2-ketla-fragment-bank.test.cjs, server/tests/ultor-ring-quest-vardorvis.test.cjs, server/tests/guard-3272-projectile.test.cjs and docs/quartz-sceptres.md. All tasks were already done; no status change.",
-            "2026-12-07, https://github.com/RSPSApp/tsps/pull/7496: every chapter compared with rsprox 1703 and the Wiki, and its scenes, varbit steps, boxes and sounds moved into server/plugins/quests/dt2/. Fixes player dead ends: the Stranglewood temple doors, Ghorrock's keyless gates, arena exit and west-room Assassin, the Scar brain holds, Lassar's sanity during dialogue and the lost blackstone fragment, the finale's white smoke and post-quest vault door. Verified by a per-chapter in-game run recorded in docs/quests/desert-treasure-ii/README.md and server/tests/quest-plugins.test.cjs, dt2-*.test.cjs. Not played in game: the Leviathan and Whisperer kills. All tasks were already done; no status change."
+            "2026-12-07, https://github.com/RSPSApp/tsps/pull/7496: every chapter compared with rsprox 1703 and the Wiki, and its scenes, varbit steps, boxes and sounds moved into server/plugins/quests/dt2/. Fixes player dead ends: the Stranglewood temple doors, Ghorrock's keyless gates, arena exit and west-room Assassin, the Scar brain holds, Lassar's sanity during dialogue and the lost blackstone fragment, the finale's white smoke and post-quest vault door. Verified by a per-chapter in-game run recorded in docs/quests/desert-treasure-ii/README.md and server/tests/quest-plugins.test.cjs, dt2-*.test.cjs. Not played in game: the Leviathan and Whisperer kills. All tasks were already done; no status change.",
+            "2026-12-22, branch fix/quest-cells-grand-exchange: the Grand Exchange, its history and the Collection Box stay shut in Ghorrock Prison and the last cell until the chest gives the player's things back; outside they open as anywhere. Verified by server/tests/grand-exchange-held-belongings.test.cjs. Statuses unchanged."
           ],
           "taskDetails": [
             {

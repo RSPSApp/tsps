@@ -2388,16 +2388,19 @@ module.exports = function registerDesertTreasureII(api) {
     }
   }
 
+  /** The Mysterious Figure's temple: the cell, its passage and the altar. */
+  function inFinalCell(location) {
+    const x = location?.getX?.() ?? location?.x;
+    const y = location?.getY?.() ?? location?.y;
+    const z = location?.getZ?.() ?? location?.z ?? 0;
+    return z === 0 && x >= 3082 && x <= 3122 && y >= 9243 && y <= 9271;
+  }
   class FinalFigureCellArea extends api.core.Area {
     getName() { return "Mysterious Figure's Cell (Desert Treasure II)"; }
     canTeleport(player) {
-      const location = player?.getLocation?.();
-      const x = location?.getX?.() ?? location?.x;
-      const y = location?.getY?.() ?? location?.y;
-      const z = location?.getZ?.() ?? location?.z ?? 0;
       if (!inLastMedallionTrial(player) || (!player.getAttribute(FINAL_CELL_ACTIVE)
         && !player.getAttribute(FINAL_FIGURE_DEFEATED))
-        || z !== 0 || x < 3082 || x > 3122 || y < 9243 || y > 9271) return null;
+        || !inFinalCell(player?.getLocation?.())) return null;
       player.sendMessage("A strange magical force blocks your teleport."); // rsprox 1703 t16536
       return false;
     }
@@ -7020,6 +7023,7 @@ module.exports = function registerDesertTreasureII(api) {
   function storeFinalCellGear(p, attribute = FINAL_CELL_GEAR) {
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
     p.setAttribute(attribute, { inventory: save(p.getInventory()), equipment: save(p.getEquipment()) });
+    if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const clear = (container) => {
       container.setItems(container.getItems().map(() => new Item(-1, 0)));
       container.refreshItems();
@@ -7036,6 +7040,15 @@ module.exports = function registerDesertTreasureII(api) {
     const gear = p.getAttribute(SUCELLUS_PRISON_GEAR);
     gear.inventory = gear.inventory.map(item => cellItems.has(item[0]) ? [-1, 0, null] : item);
     for (const item of kept) p.getInventory().adds(item.getId(), item.getAmount());
+  }
+  /**
+   * The Grand Exchange stays shut in Ghorrock Prison and the last cell until the chest there gives the
+   * player's things back. Outside (a death, a teleport) it opens as anywhere else.
+   */
+  function exchangeInCells(event) {
+    const { player } = event;
+    const inPrison = player.getAttribute(SUCELLUS_PRISON_GEAR) && player.getPrivateArea() instanceof SucellusArea;
+    if (inPrison || (player.getAttribute(FINAL_CELL_GEAR) && inFinalCell(player.getLocation()))) event.allow = false;
   }
   function allowScarFood(request) {
     if (request?.area !== "the-scar" || !request.player) return;
@@ -7478,6 +7491,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDialogueCondition(resolveSucellusCellCondition);
   api.onNpcDialogueCondition(resolveOtherQuestCondition);
   api.onCustomEvent("food:area", allowScarFood);
+  api.onCustomEvent("grand-exchange:can-open", exchangeInCells);
   api.onCustomEvent("dt2:sucellus-prison-return-stash", returnSucellusPrisonStash);
   api.onCustomEvent("dt2:sucellus-prison-complete", completeSucellusPrison);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);

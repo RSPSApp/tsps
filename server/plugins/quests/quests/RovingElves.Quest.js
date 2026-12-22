@@ -146,7 +146,10 @@ module.exports = function registerRovingElvesQuest(api) {
   const giveSeed = (player) => player.getInventory().forceAdd(player, new Item(ENCHANTED_SEED_ITEM_ID, 1));
   const take = (player, itemId, amount = 1) => player.getInventory().deleteNumber(itemId, amount);
   const hasOldSeed = (player) => held(player, OLD_SEED_ITEM_ID);
-  const hasEnchantedSeed = (player) => held(player, ENCHANTED_SEED_ITEM_ID);
+  /** Carried, or the player's own on the ground, where a full inventory puts it: it is not lost yet. */
+  const hasEnchantedSeed = (player) => held(player, ENCHANTED_SEED_ITEM_ID)
+    || api.getItemOnGroundManager().ownedBy(player.getUsername())
+      .some((item) => item.getItem().getId() === ENCHANTED_SEED_ITEM_ID);
 
   function questComplete(player, key) {
     const request = { player, key, complete: null };

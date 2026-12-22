@@ -20870,7 +20870,7 @@
             "No plugin exists yet; item-delivery then dungeon/boss quest, so model on server/plugins/quests/quests/VampyreSlayer.Quest.js.",
             "The 'Olaf's Quest' page in npc-dialogues.json carries 20 variants ('talking-to-olaf-if-the-fremennik-trials-has-not-been-completed'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The start selector must branch on The Fremennik Trials completion ('...has-not-been-completed' vs '...has-been-completed').",
-            "2026-12-22, fix/quest-items-no-room: the damp planks land under the player when the inventory has no room, and the quest moves on. Olaf again replaces lost carvings, planks and the map, also for a player with unused bank tabs. Verified by server/tests/quest-items-no-room.test.cjs."
+            "2026-12-22, fix/quest-items-no-room: the damp planks land under the player when the inventory has no room, and the quest moves on. Olaf again replaces lost carvings, planks and the map, also for a player with unused bank tabs. Planks of theirs still on the ground are not replaced. Verified by server/tests/quest-items-no-room.test.cjs."
           ],
           "taskDetails": [
             {
@@ -31023,7 +31023,8 @@
             "registerQuest needs varpId, startedValue and completionValue; this slice carries no varp ids, so read the quest's VarPlayer from RuneLite VarPlayerID or the cache before calling it (never reuse another quest's varp).",
             "2026-12-22 (pr/9179-roving-elves-crystal-bow): the reward, Islwyn and Ilfeen hand out today's crystal bow and shield (the reward with 500 charges), not the removed New ones.",
             "2026-12-22, fix/shattered-relics-overflow: the reward bow or shield that does not fit a full inventory lands under the player, as every quest reward does (it was lost). Verified by server/tests/quest-rewards-full-inventory.test.cjs.",
-            "2026-12-22, fix/quest-items-full-inventory: the replacement and the enchanted seed land under the player when the inventory has no room. Verified by server/tests/quest-rewards-full-inventory.test.cjs."
+            "2026-12-22, fix/quest-items-full-inventory: the replacement and the enchanted seed land under the player when the inventory has no room. Verified by server/tests/quest-rewards-full-inventory.test.cjs.",
+            "2026-12-22, fix/quest-items-no-room: Eluned gives no second enchanted seed while the player's own still lies on the ground. Verified by server/tests/quest-items-no-room.test.cjs."
           ],
           "taskDetails": [
             {

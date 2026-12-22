@@ -248,3 +248,39 @@ test("an NPC with the walk-through-NPCs flag steps onto NPCs, still holds its ti
   mover.removeFlag(NPC.WALK_THROUGH_NPCS_FLAG);
   assert.equal(stopped(mover, 1, 0), true, "without it, an ordinary NPC again");
 });
+
+/** An NPC only `owner` sees (a quest's personal spawn: api.spawnNpc({ owner, ownerOnly: true })). */
+function privateNpcAt(t, dx, dy, owner) {
+  const npc = npcAt(t, dx, dy);
+  npc.setOwner(owner);
+  npc.setOwnerOnly(true);
+  return npc;
+}
+
+test("a personal NPC is not stopped by another player's personal NPC, nor by a player who cannot see it", (t) => {
+  // Live 2026-12-22, A Ruff Situation: 40 players' own stray dogs and guards stood on the same tiles, and each
+  // dog waited behind the next for a step none of them could take, so only one player at a time could follow hers.
+  const owner = playerAt(t, 5, 5), other = playerAt(t, 6, 6);
+  const dog = privateNpcAt(t, 0, 0, owner);
+  privateNpcAt(t, 1, 0, other);
+  playerAt(t, 0, 1);
+  assert.equal(stopped(dog, 1, 0), false, "another player's personal NPC is not in this world for its owner");
+  assert.equal(stopped(dog, 0, 1), false, "a player who cannot see it does not stop it");
+});
+
+test("a personal NPC is still stopped by its owner, by a shared NPC and by its owner's other personal NPCs", (t) => {
+  const owner = playerAt(t, 0, 1);
+  const dog = privateNpcAt(t, 0, 0, owner);
+  npcAt(t, 1, 0);
+  privateNpcAt(t, -1, 0, owner);
+  assert.equal(stopped(dog, 0, 1), true, "its owner stands there");
+  assert.equal(stopped(dog, 1, 0), true, "everyone sees the shared NPC");
+  assert.equal(stopped(dog, -1, 0), true, "the owner sees both");
+});
+
+test("a shared NPC is still stopped by a personal NPC: its owner sees both", (t) => {
+  const owner = playerAt(t, 5, 5);
+  const guard = npcAt(t, 0, 0);
+  privateNpcAt(t, 1, 0, owner);
+  assert.equal(stopped(guard, 1, 0), true);
+});

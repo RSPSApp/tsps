@@ -370,7 +370,9 @@ export class World {
         // see every player standing there.
         blockingNpcsOnly = false,
         /** A step's source: tiles its footprint already covers are skipped (World.coversTile). */
-        from: Location | null = null
+        from: Location | null = null,
+        /** A moving NPC only its owner sees: players who cannot see it do not stop it (World.seenTogether). */
+        mover: NPC | null = null
     ): boolean {
         if (!location) return false;
         for (let x = 0; x < Math.max(1, size); x++) {
@@ -379,7 +381,8 @@ export class World {
                 const key = World.getNpcTileKey(location.getX() + x, location.getY() + y, location.getZ());
                 if (World.playerTileOccupants.get(key)?.some((player) => player && player !== ignoredPlayer &&
                     (privateArea === undefined || player.getPrivateArea() === privateArea) &&
-                    (!blockingNpcsOnly || player.isOccupyingTile?.() !== false))) {
+                    (!blockingNpcsOnly || player.isOccupyingTile?.() !== false) &&
+                    (!mover || mover.canBeObservedBy(player)))) {
                     return true;
                 }
             }
@@ -535,6 +538,19 @@ export class World {
      * (`byFlag`) neither does any other NPC without the NPC flag (NPC.holdsNpcFlag), unless it
      * holds the full flag.
      */
+    /**
+     * Whether some player sees both NPCs, so they can stand in each other's way. A personal spawn
+     * (ownerOnly: a quest's own stray dog, guard or scene actor) is out of the world for everyone but
+     * its owner, so it neither stops nor is stopped by another player's personal spawns: forty
+     * players' own dogs on one street used to queue behind each other and none could walk (A Ruff
+     * Situation, 2026-12-22). A shared NPC and a personal one still collide: the owner sees both.
+     */
+    public static seenTogether(a: NPC, b: NPC): boolean {
+        if (a.isOwnerOnly?.() && !b.canBeObservedBy(a.getOwner())) return false;
+        if (b.isOwnerOnly?.() && !a.canBeObservedBy(b.getOwner())) return false;
+        return true;
+    }
+
     public static isNpcOccupyingTile(
         location: Location | null | undefined,
         ignoredNpc: NPC | null = null,
@@ -561,7 +577,8 @@ export class World {
                     // The full flag (barricades, pyramid blocks) is separate from the NPC flag and
                     // still blocks NPCs once the NPC flag is lowered (osrs-docs: Entity Collision).
                     !(byFlag && !npc.blocksPlayers() && World.clearedNpcFlags.get(npc)?.has(key)) &&
-                    (privateArea === undefined || npc.getPrivateArea() === privateArea))) {
+                    (privateArea === undefined || npc.getPrivateArea() === privateArea) &&
+                    (!byFlag || !ignoredNpc || World.seenTogether(ignoredNpc, npc)))) {
                     return true;
                 }
             }

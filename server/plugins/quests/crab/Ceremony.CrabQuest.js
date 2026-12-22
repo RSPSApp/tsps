@@ -269,7 +269,7 @@ module.exports = function createCrabCeremony(api) {
         npc.getMovementQueue().reset().addFirstStep(tile(ceremony, event.move.to));
       }
     }
-    if (event.place) ceremony.actors.get(event.place.key)?.moveTo(tile(ceremony, event.place.to));
+    if (event.place) ceremony.actors.get(event.place.key)?.teleportInView(tile(ceremony, event.place.to));
     if (event.transform) ceremony.actors.get(event.transform.key)?.setNpcTransformationId(event.transform.id);
     if (event.actorAnimation) ceremony.actors.get(event.actorAnimation.key)?.performAnimation(new Animation(event.actorAnimation.id));
     if (event.actorSay) ceremony.actors.get(event.actorSay.key)?.forceChat(event.actorSay.text);

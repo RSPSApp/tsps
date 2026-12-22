@@ -22767,7 +22767,7 @@
               "loc:2258",
               "loc:2235"
             ],
-            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
+            "verifiedCommit": "bde2e700d27779862f6de98e51420b771cb80aee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Cairn Isle's bridge fall: the Wiki says three hits of floor(HP / 11); recordings show floor(HP / 10) (74 HP: 7 each, 64 HP: 6 each, 59 HP: 5 each).",
@@ -24371,7 +24371,7 @@
               "npc:5784",
               "seq:2046"
             ],
-            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
+            "verifiedCommit": "bde2e700d27779862f6de98e51420b771cb80aee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Weekly login reminders: Wiki Juna and Tears of Guthix Changes (23 June 2016) say players speak to Juna to enable reminders, but rev 243 normal-world recordings (609f0313 t0, 133b499a t18, d6035f9f t0, 303ae327 t21) show reminders enabled by default."
@@ -25253,7 +25253,7 @@
               "loc:2183",
               "loc:2185"
             ],
-            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
+            "verifiedCommit": "bde2e700d27779862f6de98e51420b771cb80aee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -27268,7 +27268,7 @@
               "npc:882",
               "obj:4818"
             ],
-            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
+            "verifiedCommit": "bde2e700d27779862f6de98e51420b771cb80aee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/quests/zogre-flesh-eaters/README.md",
@@ -33048,7 +33048,7 @@
               "npc:603",
               "obj:6714"
             ],
-            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
+            "verifiedCommit": "bde2e700d27779862f6de98e51420b771cb80aee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/quests/rum-deal/README.md"
@@ -48606,7 +48606,7 @@
               "varbit:15728",
               "npc:16304"
             ],
-            "verifiedCommit": "03f3d7ff12d265bacb10b82a0eeeb67cb9c02d87",
+            "verifiedCommit": "bde2e700d27779862f6de98e51420b771cb80aee",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/golem-crafting.md",

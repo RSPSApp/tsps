@@ -280,7 +280,7 @@ function fishPet(event) {
 const FORESTER_ARMS = "Bartender (Forester's Arms)";
 const FOOD = new Map([
   ["vK7RXN", { cost: STEW_COST, item: STEW, receive: "EKnotq" }],
-  ["V1d7Na", { cost: 16, item: 2332, receive: "Y4aArb" }], // meat pie
+  ["V1d7Na", { cost: 16, item: 2327, receive: "Y4aArb" }], // meat pie
   ["jEvkgA", { cost: 2, item: 1917, receive: "4KV5Yt" }], // beer
 ]);
 

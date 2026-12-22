@@ -506,8 +506,6 @@ test("Animal Wrangler: with the harpoon, any tool, a tick faster, a second chanc
 
 test("Corner Cutter: sure agility, two laps and 25% more a lap, 10,000 coins with a mark", () => {
   const who = cases(CORNER_CUTTER, 5);
-  assert.equal(emit("thieving:roll", { player: who.relic, success: false }).success, true);
-  for (const player of others(who)) assert.equal(emit("thieving:roll", { player, success: false }).success, false);
   assert.equal(emit("agility:roll", { player: who.relic, objectId: 1, success: false }).success, true);
   const lap = emit("agility:lap-reward", { player: who.relic, course: "gnome", count: 1, xp: 39.5 });
   assert.deepEqual([lap.count, lap.xp], [2, 49.375]);

@@ -610,7 +610,7 @@ full-inventory line, which no capture shows.
 - **Thresholds:** a roll is no more than the hitpoints he has above the next threshold as the attack is made, and pays
   XP for that (1751 with 25, 31, 4 and 47 left is paid for exactly those; the same in 844, 1753, 1757, 1759, 3280, 3429
   and 3431, and no swing there pays for more). It is cut again as it lands if other hits have used up the room, and he
-  stops exactly on the threshold (every one of 153 crossings in 19 recordings). Attacks made with the crossing shot
+  stops exactly on the threshold (no crossing in 20 recordings goes past it). Attacks made with the crossing shot
   still in the air are rolled and paid the same way and land what is left (3280 pays for 17 and 6 at 5821 and 5822; 6
   lands at 5823). All the hits of one player's attack share the room (ours: no recording has a multi-hit attack crossing a
   threshold); other players' attacks have their own. A thrall's hit stops at the threshold too (1759, 930108 and 1838: 23

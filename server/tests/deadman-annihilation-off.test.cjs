@@ -56,6 +56,7 @@ test("pickpocketing in town is untouched with Deadman off", (t) => {
   const sent = [];
   p.sendMessage = (m) => sent.push(m);
   p.setLocation(new core.Location(3220, 3220, 0));
-  PM.emitNpcInteraction({ player: p, npc: { getDefinition: () => ({ getName: () => "Man" }) }, definition: { getName: () => "Man", getInteractions: () => ["Pickpocket"] }, npcId: 1, npcIndex: 1, clickType: 1, location: { x: 3220, y: 3220, z: 0 }, handled: false });
+  const man = core.NpcDefinition.forId(3106);
+  PM.emitNpcInteraction({ player: p, npc: {}, definition: man, npcId: 3106, npcIndex: 1, clickType: man.getActions().indexOf("Pickpocket") + 1, location: { x: 3220, y: 3220, z: 0 }, handled: false });
   assert.ok(!sent.some((m) => m.includes("guarded")));
 });

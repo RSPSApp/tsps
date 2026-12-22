@@ -226,3 +226,5 @@ Missing from Annihilation, because they also hold permanent-only values and are 
 **Annihilation's closed content** (Wiki: Deadman: Annihilation#Disabled content and restrictions): Pest Control's gangplanks, Temple Trekking's followers, the Arceuus Library customers and pickpocketing inside safezones, keyed in `data/iterations.json` (`closed`, `pickpocketClosedInGuardedZones`). The refusal line for the first three is the minigame one (ours here).
 
 Also missing from Annihilation with `Gates`: the raid and protected-boss entrances, and its 500,000 raid lobby rule.
+
+Using food on a follower or the requested book on a library customer is refused too (`content:closed`), and a refused Hero pickpocket with 80 Thieving still completes the Ardougne diary task (Wiki, 11 February 2026).

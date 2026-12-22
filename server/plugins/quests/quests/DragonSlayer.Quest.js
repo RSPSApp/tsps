@@ -520,6 +520,25 @@ module.exports = function registerDragonSlayerQuest(api) {
     player.setForceMovement(null);
     player.getMovementQueue().setBlockMovement(false); player.setUntargetable(false);
   }
+  // Rev 243 ad3d17b3, ticks 20035–20099. Match the transcript by opening words,
+  // so a skipped line cannot shift the next speaker's expression.
+  const VOYAGE_LINES = [
+    // Prefix, chathead sequence, optional start of the second line.
+    ["Ah, it's good to feel", 568, "again!"],
+    ["And this is a mighty", 589, "she handles"],
+    ["How much longer until", 554],
+    ["Not long now!", 568, "see Crandor"],
+    ["Looks like there's a storm", 611, "won't be able"],
+    ["Oh, well. The weather", 610],
+    ["Did you see that?", 571],
+    ["See what?", 554],
+    ["I thought I saw", 588],
+    ["It's the dragon!", 596],
+    ["We're going to sink!", 596],
+    ["Look! Land ahead!", 571],
+    ["We're going to crash!", 596],
+  ];
+
   function handleLine(request) {
     const {player, npcId} = request, text = String(request.text);
     if (npcId === GUILDMASTER_NPC_ID && text.startsWith("You'll have to speak to Oziach")) request.before = () => {
@@ -550,6 +569,12 @@ module.exports = function registerDragonSlayerQuest(api) {
     }
     const scene = scenes.get(player);
     if (!(scene instanceof VoyageScene) || npcId !== NED_SCENE_ID) return;
+    const line = VOYAGE_LINES.find(([prefix]) => text.startsWith(prefix));
+    if (line) {
+      const [, expression, secondLine] = line;
+      request.expression = expression;
+      if (secondLine) request.text = text.replace(" " + secondLine, "<br>" + secondLine);
+    }
     if (request.step?.speaker === "Cabin Boy Jenkins") request.speakerId = JENKINS_SCENE_ID;
     else if (request.step?.speaker === "Captain Ned") request.speakerId = NED_SCENE_ID;
     if (text.startsWith("Ah, it's good to feel")) request.before = () => {

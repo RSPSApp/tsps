@@ -43,8 +43,15 @@ function takeOut(container, discard) {
   }
 }
 
-/** Back into the inventory; what it cannot take goes on the ground at `overflowAt`. Returns whether anything did. */
+/**
+ * Back into the inventory; what it cannot take goes on the ground at `overflowAt`, or waits for the next login of a player
+ * who is held in an instance without a connection. Returns whether anything went on the ground.
+ */
 function giveBack(player, container, overflowAt) {
+  if (player.isHeldInInstance?.()) {
+    holdContents(player, container);
+    return false;
+  }
   const inventory = player.getInventory();
   // Often called before the player has left an instance: outside it, the items must not belong to it.
   const instance = player.getPrivateArea();

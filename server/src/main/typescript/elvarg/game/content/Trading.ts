@@ -240,21 +240,24 @@ export class Trading {
         this.abort("Trade declined.");
         if (partner != null && partner.getTrading().getInteract() == this.player
             && partner.getTrading().getState() >= TradeState.TRADE_SCREEN) {
-            partner.getTrading().abort("Other player declined trade.");
+            // Not their choice: in an instance, whose floor goes with it, what doesn't fit waits for room.
+            const area = partner.getPrivateArea?.();
+            partner.getTrading().abort("Other player declined trade.",
+                this.player.isHeldInInstance?.() === true && area != null && !area.countsAsMainWorld());
         }
     }
 
-    private abort(message: string) {
+    private abort(message: string, holdOverflow = false) {
         this.player.getSession().sendClientPacket(encodeTradeClose(message));
         const inventory = this.player.getInventory();
         let dropped = false;
-        // Not on the floor as a player leaves the world: the next login may be elsewhere, and an instance's floor goes with it.
+        // Not on the floor as a player leaves: the next login may be elsewhere, and an instance's floor goes with it.
         const waiting: Item[] = [];
         this.container.getItems().forEach((item, slot) => {
             if (item == null || item.getId() <= 0 || item.getAmount() <= 0) return;
             if (Trading.canHold(inventory, item)) {
                 this.container.switchItem(inventory, item.clone(), false, slot, false);
-            } else if (this.player.isLeavingWorld?.()) {
+            } else if (holdOverflow || this.player.keepsOverflow?.()) {
                 waiting.push(item.clone());
             } else {
                 // resetAttributes clears the container below.
@@ -270,6 +273,10 @@ export class Trading {
             this.player.sendMessage("Your inventory is full, so some of your offered items were dropped on the floor.");
         }
         this.player.getPacketSender().sendInterfaceRemoval();
+        if (waiting.length > 0 && !this.player.isQueuedToLeave()) {
+            this.player.sendMessage("Your inventory is full, so some of your offered items will be returned once there is room.");
+            PluginManager.emitCustomEvent("window-items:return", { player: this.player });
+        }
     }
 
     public acceptTrade() {

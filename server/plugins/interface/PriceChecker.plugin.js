@@ -250,11 +250,11 @@ function returnItems({ player, interfaceId }) {
   }
   // "price-checker:logout" { player }: an activity they are in takes its own items back first, as at its other exits.
   if (player.isLeavingWorld?.() && priceChecker.getValidItems().length > 0) pluginApi.emitCustomEvent("price-checker:logout", { player });
-  // Closing can't be refused, so what doesn't fit goes on the floor. Not at a logout inside an instance or on their boat:
-  // the floor there is gone with the instance, and the next login is aboard again (Sailing.onLogin). It is kept beside the
+  // Closing can't be refused, so what doesn't fit goes on the floor. Not at a logout inside an instance or on their boat,
+  // nor before it while they are held there without a connection: the floor there is gone with the instance, and the next login is aboard again (Sailing.onLogin). It is kept beside the
   // inventory (as a save with the window open keeps it) and comes back at that login, wherever it puts the player.
   const inventory = player.getInventory();
-  const keep = player.isLeavingWorld?.() && (!!player.getPrivateArea?.() || sailing(player));
+  const keep = player.keepsOverflow?.() && (!!player.getPrivateArea?.() || sailing(player));
   const waiting = [];
   let dropped = false;
   for (const item of priceChecker.getValidItems()) {

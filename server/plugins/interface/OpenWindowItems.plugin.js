@@ -35,10 +35,11 @@ function removeTemporaryItems(api, { player, discard }) {
 
 /**
  * What waits comes back, once there is room or a floor that stays: what falls inside an instance goes with it, so there it
- * waits for room in the inventory or for the player to leave. A death under way settles the items itself. True once done.
+ * waits for room in the inventory or for the player to leave. A death under way settles the items itself. One whose
+ * connection is gone gets them at the next login. True once done.
  */
 function comeBack(api, player) {
-  if (!Array.isArray(player.getAttribute(WINDOW_ITEMS_ATTRIBUTE))) return true;
+  if (!Array.isArray(player.getAttribute(WINDOW_ITEMS_ATTRIBUTE)) || player.isQueuedToLeave()) return true;
   const area = player.getPrivateArea();
   if (!area || area.countsAsMainWorld?.()) {
     giveBack(api, player);

@@ -81,8 +81,8 @@ all of them (`server/plugins/items/skillcapes/MetalAttraction.SkillCapes.js`); i
   swallows the item in the places the Wiki lists as not allowing drops: "Ava's contraption makes an
   odd burping sound." They are a house in building mode or on a seat, the sea floor off Fossil
   Island, the Fishing Trawler's wreck and the Chambers of Xeric lobby. Each one's plugin answers
-  `avas-device:drop` `{ player, refused }`. Of the four, only the lobby also refuses an item the
-  player drops by hand here.
+  `avas-device:drop` `{ player, refused }`. All but the sea floor also refuse an item the player drops
+  by hand; there a recording shows one landing ([Fossil Island underwater](fossil-island-underwater.md)).
 - **Commune**, on the worn device or a carried one, stops and starts it. The setting is the
   player's, shared with the Ranging and max capes (`skillcapes:accumulator-junk-off`). Its lines are
   the max cape's in recording 3139, ticks 9845-9848 (start) and 10078-10081 (stop); a worn

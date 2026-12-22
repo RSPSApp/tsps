@@ -74,6 +74,8 @@ module.exports = function registerHopespearsWill(api) {
     { x: 3742, y: 4391 },
   ];
   const INVOKE_ANIMATION = 9289; // lotg_player_invokes_high_priest
+  const GOBLIN_INVOKE_ANIMATION = 9290; // lotg_goblin_invokes_high_priest (rsprox 1694 tick 1920)
+  const GOBLIN_FORM_VARBIT = 13612;
   const BURY_ANIMATION = 827; // human_pickupfloor
   const BURY_SOUND = 2738;
   // Yu'biusk: Land of the Goblins' arrival (3572,4373) and the capture's burial tile (3571,4374) are in it.
@@ -84,6 +86,8 @@ module.exports = function registerHopespearsWill(api) {
   let quest = null;
   /** player -> the priest it summoned (one at a time, owned by that player). */
   const summoned = new WeakMap();
+  /** player -> their last click on a grave; a new one replaces it. */
+  const calling = new WeakMap();
   /** Priests attacked with a weapon, armour or a spell at any point: they keep their bones. */
   const ritualBroken = new WeakSet();
 
@@ -168,45 +172,65 @@ module.exports = function registerHopespearsWill(api) {
 
   // ------------------------------------------------------------------ Graves
 
-  /** The step back from the grave, then the names (ticks after arriving as captured). */
-  function stepBackFromGrave(player, index, grave) {
+  /**
+   * The step back from the grave, then the names: six ticks from arriving to the menu (rsprox 1702 ticks 4831-4837,
+   * 1694 ticks 1968-1974). `known` is how many of the names, in order, the player has learned; `raise(player, index,
+   * tile)` answers the right one.
+   */
+  function stepBackFromGrave(player, index, grave, known = NAMES.length, raise = raisePriest) {
     const { CountdownTask, Location } = api.core;
     const tile = CALLER_TILES[index];
-    const at = (ticks, run) => api.getTaskManager().submit(new CountdownTask(player, ticks, run));
+    const call = {};
+    calling.set(player, call);
+    const at = (ticks, run) => api.getTaskManager().submit(new CountdownTask(player, ticks, () => {
+      if (calling.get(player) === call) run();
+    }));
     const face = () => player.setPositionToFace(new Location(grave.x, grave.y, grave.z));
-    at(1, face);
-    // Queued a tick early: the walk is taken on the following tick, the capture's second.
-    at(1, () => {
-      player.getMovementQueue().reset();
-      player.getMovementQueue().addSteps(new Location(tile.x, tile.y, grave.z));
-    });
-    at(4, face);
-    at(6, () => {
-      const here = player.getLocation();
-      if (here.getX() === tile.x && here.getY() === tile.y) sayName(player, index);
+    // The click is handled two ticks after arriving, the tick of the capture's step back.
+    face();
+    player.getMovementQueue().reset();
+    player.getMovementQueue().addSteps(new Location(tile.x, tile.y, grave.z));
+    at(2, face);
+    at(4, () => {
+      if (isCaller(player, index)) sayName(player, index, known, raise);
     });
   }
 
-  function sayName(player, graveIndex) {
+  /** Alive, and on the tile the step back from this grave ends on. */
+  function isCaller(player, index) {
+    const here = player.getLocation();
+    const tile = CALLER_TILES[index];
+    return here.getX() === tile.x && here.getY() === tile.y && here.getZ() === 0 && !player.isDyingReturn();
+  }
+
+  function sayName(player, graveIndex, known, raise) {
     const { DialogueChainBuilder, OptionDialogue, PlayerDialogue, ActionDialogue } = api.core;
     const manager = player.getDialogueManager();
+    const say = (chosen) => {
+      const goblin = player.getPacketSender().getVarbit(GOBLIN_FORM_VARBIT) === 1;
+      player.performAnimation(new Animation(goblin ? GOBLIN_INVOKE_ANIMATION : INVOKE_ANIMATION));
+      const chain = new DialogueChainBuilder().add(new PlayerDialogue(0, `${NAMES[chosen]}.`));
+      chain.add(new ActionDialogue(1, {
+        execute: () => {
+          player.getPacketSender().sendInterfaceRemoval();
+          // Ours: a name that isn't this grave's raises nothing (no capture says otherwise).
+          if (chosen === graveIndex && isCaller(player, graveIndex)) raise(player, graveIndex, PRIEST_TILES[graveIndex]);
+        },
+      }));
+      manager.startDialogues(chain);
+    };
+    // One name known: no menu (rsprox 1694 tick 1920).
+    if (known === 1) {
+      say(0);
+      return;
+    }
     const menu = new OptionDialogue(0, {
       executeOption: (option) => {
         if (manager.getCurrent() !== menu) return;
         const chosen = option - 1;
-        if (chosen < 0 || chosen >= NAMES.length) return;
-        player.performAnimation(new Animation(INVOKE_ANIMATION));
-        const chain = new DialogueChainBuilder().add(new PlayerDialogue(0, `${NAMES[chosen]}.`));
-        chain.add(new ActionDialogue(1, {
-          execute: () => {
-            player.getPacketSender().sendInterfaceRemoval();
-            // Ours: a name that isn't this grave's raises nothing (no capture says otherwise).
-            if (chosen === graveIndex) raisePriest(player, graveIndex);
-          },
-        }));
-        manager.startDialogues(chain);
+        if (chosen >= 0 && chosen < known) say(chosen);
       },
-    }, ...NAMES.map((name) => `${name}.`));
+    }, ...NAMES.slice(0, known).map((name) => `${name}.`));
     manager.startDialogues(new DialogueChainBuilder().add(menu));
   }
 
@@ -384,6 +408,9 @@ module.exports = function registerHopespearsWill(api) {
   api.onCustomEvent("combat:attack-started", watchRitual);
   api.onCustomEvent("npc-drops:context", withholdBone);
   api.onObjectInteraction(handleObject);
+  // "high-priest:call" { player, index, grave, known, raise }: Land of the Goblins' own graves.
+  api.onCustomEvent("high-priest:call", ({ player, index, grave, known, raise }) =>
+    stepBackFromGrave(player, index, grave, known, raise));
   api.onNpcDeath(handleNpcDeath);
   api.onNpcBeforeDeath(despawnOldBones);
   api.onShouldKeepItemOnDeath(keepNoBone);

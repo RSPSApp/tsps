@@ -428,7 +428,10 @@ function graveSpot(player, location) {
   if (!request.tile && player.getPrivateArea?.()) {
     const point = { player, location: null };
     Common.api().emitCustomEvent("respawn-point:location", point);
-    const respawn = point.location ?? Common.core().GameConstants.DEFAULT_LOCATION;
+    // A league may land that respawn elsewhere (`league:respawn-tile`).
+    const landing = { player, tile: point.location ?? Common.core().GameConstants.DEFAULT_LOCATION };
+    Common.api().emitCustomEvent("league:respawn-tile", landing);
+    const respawn = landing.tile;
     request.tile = { x: respawn.getX(), y: respawn.getY(), z: respawn.getZ() };
   }
   return { tile: request.tile, feeMultiplier: feeMultiplier(request.feeMultiplier) };

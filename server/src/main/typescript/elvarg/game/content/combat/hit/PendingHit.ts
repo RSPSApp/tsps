@@ -219,7 +219,8 @@ export class PendingHit {
             // Defensive reactions are resolved when the hit lands, not when it is rolled:
             // a PendingHit only records the raw damage (already capped to the target's HP).
             if (typeof delayOrConfig === "object" && delayOrConfig?.statusDamage === true) {
-                const amount = Math.max(0, Math.min(target.getHitpoints(), Math.floor(delayOrConfig.damage ?? 0)));
+                const amount = PendingHit.takesNoDamage(target) ? 0
+                    : Math.max(0, Math.min(target.getHitpoints(), Math.floor(delayOrConfig.damage ?? 0)));
                 this.hits = [new HitDamage(amount, HitMask.RED)];
                 this.accurate = true;
                 this.totalDamage = amount;
@@ -423,6 +424,11 @@ export class PendingHit {
         return this.hitDelays;
     }
 
+    /** An NPC nothing hurts (NPC.setTakesNoDamage): every hit on it rolls a 0. */
+    private static takesNoDamage(target: Mobile): boolean {
+        return target?.isNpc?.() === true && target.getAsNpc?.()?.isTakingNoDamage?.() === true;
+    }
+
     private prepareHits(hitAmount: number, rollAccuracy: boolean, fixedDamage?: number, bypassProtectionPrayer = false): HitDamage[] {
         // Check the hit amounts.
         if (hitAmount > 4) {
@@ -480,12 +486,14 @@ export class PendingHit {
         // reactions are deliberately not applied here: they are read later, and scale
         // the roll this cap cut rather than the capped amount (HitDamage.capTo).
         let remaining = Math.max(0, this.target.getHitpoints());
+        const unhurt = PendingHit.takesNoDamage(this.target);
         const capToRemaining = (damage: HitDamage): HitDamage => {
             // Final per-splat roll adjustments precede HP/budget caps and swing-time XP.
             // `hits` is still being built: consumers edit `damage`, not getHits().
             PluginManager.emitCustomEvent("combat:hit-finalize", {
                 attacker: this.attacker, target: this.target, hit: this, damage, standard,
             });
+            if (unhurt) damage.setDamage(0);
             damage.capTo(remaining);
             remaining -= damage.getDamage();
             return damage;

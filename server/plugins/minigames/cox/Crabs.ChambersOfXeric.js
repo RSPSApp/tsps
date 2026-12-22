@@ -6,7 +6,7 @@
  * lit crystals shatter the dark crystal blocking the way on.
  *
  * Wiki (Jewelled Crab; Chambers of Xeric/Strategies, Crab puzzle; Gaining points):
- * - The crabs can't be hurt; striking one turns it red (melee), blue (magic) or green (ranged),
+ * - The crabs can't be hurt (NPC.setTakesNoDamage: recoil, Vengeance and thralls included); striking one turns it red (melee), blue (magic) or green (ranged),
  *   and a player's attack doesn't repeat after changing its colour. "Smash" with a hammer or a
  *   blunt weapon turns it red and stuns it: 50-60 ticks solo, 30-40 for 2-3 raiders, 20-30
  *   for 4-5, 10-20 for 6+.
@@ -27,6 +27,8 @@
  *   last, with sound 2425, range 10). With four lit: the crabs go 4 ticks later and the dark
  *   crystal shatters at 5 (gfx 1326 on three tiles, 5 cycles apart; sounds 1021 and, 5 cycles
  *   later, 3821, range 10).
+ * - Every hitsplat on a crab is a 0, and none pays combat XP (also 236/911325, 239/930011 and 239/930012:
+ *   140 hitsplats from melee, bows and powered staves). None of them shows a rebound on a crab.
  * - Struck, a crab blocks (1313) and keeps its colour 11-13 ticks. Smashing: the player 1755; on
  *   the crab gfx 245 (30 cycles' delay, height 100), sounds 556 and 2727 (range 5); it stays put
  *   for the Wiki's stun but is red only 7-9 ticks. Crabs bite with 2368 every 4 ticks (9 at most).
@@ -109,7 +111,9 @@ class CrabsRoom extends Raid.Room {
     const variant = this.record.variant;
     for (const spot of CRAB_TILES[variant]) {
       const crab = this.spawnNpc(CRAB.WHITE, this.tile(spot.x, spot.y), { scale: false, wanderRadius: 3 });
-      if (crab) this.crabs.push(crab);
+      if (!crab) continue;
+      crab.setTakesNoDamage(true);
+      this.crabs.push(crab);
     }
     this.crystalTiles = SMALL_CRYSTAL_TILES[variant].map((spot) => this.tile(spot.x, spot.y));
     const dark = DARK_CRYSTAL_TILES[variant];
@@ -294,11 +298,9 @@ class CrabsRoom extends Raid.Room {
     });
   }
 
-  /** Crabs take no damage. Player attacks already set the colour on their swing. */
+  /** Player attacks already set the colour on their swing. */
   modifyHit(npc, hit) {
     if (!this.crabs.includes(npc)) return;
-    for (const part of hit.getHits()) part.setDamage(0);
-    hit.updateTotalDamage();
     if (!hit.getAttacker?.()?.isPlayer?.()) this.colour(npc, attackColour(hit.getCombatType?.()));
   }
 

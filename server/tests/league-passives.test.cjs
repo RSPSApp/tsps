@@ -985,3 +985,15 @@ test("slayer: Bigger and Badder bought before Trailblazer Reloaded tier 4 refund
     delete custom["slayer:grant-points"];
   }
 });
+
+test("joining Demonic Pacts completes \"I was here first!\"; other leagues do not", () => {
+  const asked = [];
+  custom["combat-achievements:complete"] = [({ task, silent }) => asked.push(silent ? task : `${task} (announced)`)];
+  for (const [name, type] of [["herefirstpacts", 6], ["herefirstecho", 5]]) {
+    const player = character(name, "league", 0, type);
+    asked.length = 0;
+    for (const handler of custom["league:login"]) handler({ player, league: type });
+    runLater();
+    assert.equal(asked.includes("I was here first!"), type === 6, name);
+  }
+});

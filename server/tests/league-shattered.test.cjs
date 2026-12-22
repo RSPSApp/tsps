@@ -178,6 +178,7 @@ test("the journal mounts Shattered Relics' own side panel; other leagues keep 65
   const shattered = settled("journal-3");
   click(shattered, 629, 34);
   assert.deepEqual(shattered.sent.subs.at(-1), [uid(629, 43), SIDE_PANEL]);
+  assert.equal(emit("league:complete-task", { player: shattered, id: "open-the-leagues-menu" }).completed, false, "paid by the click");
   const echoes = character("journal-5", { league: 5 });
   worldLeague = 5;
   try {
@@ -481,6 +482,22 @@ test("the other classes' items, skills and fragments", () => {
   }
   assert.deepEqual([845, 884, 1379, 556, 558].map((item) => CacheDefinitions.getItem(item).name),
     ["Oak longbow", "Iron arrow", "Staff", "Air rune", "Mind rune"]);
+});
+
+test("fragment tasks: the first and tenth fragment at the last level complete their tasks", () => {
+  const player = settled("fragment-tasks");
+  const { fragmentXp } = require("../plugins/modes/data/league-shattered.json");
+  const max = fragmentXp.levels.at(-1);
+  // Asking to complete says whether it was still open: false once the fragments have paid it.
+  const open = (id) => emit("league:complete-task", { player, id }).completed;
+  emit("league:grant-fragment", { player, id: 4, xp: max - 1 });
+  emit("league:grant-fragment", { player, id: 4, xp: max });
+  assert.equal(open("max-out-1-fragment"), false);
+  for (const id of [1, 2, 3, 5, 6, 7, 8, 9]) emit("league:grant-fragment", { player, id, xp: max });
+  assert.equal(open("max-out-10-fragments"), true, "nine are not ten");
+  const other = settled("fragment-tasks-10");
+  for (let id = 1; id <= 10; id++) emit("league:grant-fragment", { player: other, id, xp: max });
+  assert.equal(emit("league:complete-task", { player: other, id: "max-out-10-fragments" }).completed, false);
 });
 
 test("fragments: equip owned ones into open slots, unequip, unequip all, and keep them over a relog", (t) => {

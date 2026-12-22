@@ -26,6 +26,7 @@ const Flares = require("./Flares.Yama");
 const Hazards = require("./Hazards.Yama");
 const Attacks = require("./Attacks.Yama");
 const Domain = require("./Domain.Yama");
+const CombatAchievements = require("./CombatAchievements.Yama");
 
 const OVERLAY_ATMOSPHERE_UID = (161 << 16) | 1;
 const FADE_OVERLAY = 174;
@@ -115,6 +116,7 @@ function begin(fight) {
     fight.hideHud();
     fall(fight, transition.landTicks - transition.fallTicks, () => {
       player.getPacketSender().sendVarbit(transition.phaseVarbit, 1);
+      CombatAchievements.exiled(fight);
       player.moveTo(fight.session.tile(transition.landing));
       player.setPositionToFace(fight.session.tile([transition.landing[0], transition.landing[1] + 5, 0]));
       spawnJudge(fight);
@@ -227,7 +229,7 @@ function sendSurges(fight) {
 function surgeHit(fight, surge) {
   surge.hit = true;
   const { player } = fight;
-  Hits.damage(player, Hits.randomInt(0, Common.data.judge.surge.maxHit));
+  Hits.damage(player, Hits.randomInt(0, Common.data.judge.surge.maxHit), { source: "fire" });
   player.performGraphicInSlot(2, Hits.graphic(Common.data.judge.surge.spot, { height: Common.data.judge.surge.spotHeight }));
   player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
 }
@@ -281,7 +283,10 @@ function fireball(fight, counted = true) {
   fight.at(spec.hitTicks, () => {
     if (!state.npc?.isRegistered()) return;
     const [px, py] = session.worldTile(player.getLocation());
-    if (px === tx && py === ty) Hits.damage(player, Hits.randomInt(...spec.damage));
+    if (px === tx && py === ty) {
+      Hits.damage(player, Hits.randomInt(...spec.damage), { source: "fire" });
+      player.getPacketSender().sendVarbit(Common.data.transition.damageVarbit, 1);
+    }
     const [jx, jy] = session.worldTile(state.npc.getLocation());
     if (tx >= jx && tx < jx + 3 && ty >= jy && ty < jy + 3) {
       const { HitDamage, HitMask } = Common.core;
@@ -310,6 +315,7 @@ function judgeHitModify({ npc, hit }) {
     || (type === CombatType.MELEE && prayers === "meleeRanged")
     || (type === CombatType.MAGIC && prayers === "rangedMagic");
   if (blocked) {
+    CombatAchievements.wrongStyle(fight);
     for (const part of hit.getHits()) part.setDamage(0);
     hit.updateTotalDamage?.();
   }
@@ -404,6 +410,7 @@ function onJudgeDeath(event) {
       sender.sendVarbit(Common.data.varbits.busy, 1);
       sender.sendVarbit(transition.damageVarbit, 0);
       sender.sendVarbit(transition.phaseVarbit, 0);
+      CombatAchievements.returned(fight);
       fight.yama?.moveTo(fight.session.tile(transition.yamaReturn));
     });
     fight.at(judge.returnTicks + 1, () => {

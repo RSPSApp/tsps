@@ -121,7 +121,7 @@ function explode(fight, flare) {
   if (soaked) Glyphs.blocked(fight, flare.element, READ);
   else {
     fight.at(1, () => {
-      if (!rules.lethal) Hits.damage(fight.player, damage);
+      if (!rules.lethal) Hits.damage(fight.player, damage, { source: "flare" });
       // A contract's lethal explosion: the challenger dies, whatever they heal as it lands (Contracts.process).
       else fight.lethalBlast = true;
     });

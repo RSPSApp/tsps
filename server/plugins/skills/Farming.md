@@ -202,21 +202,37 @@ missing spades, full inventory and dead/fruit-tree exclusions.
 
 ### Tithe Farm plots
 
-The farm has 41 plots: the 40 in `farming-data.json` and one in the south alcove at 1820,3482.
+The farm has 41 plots: the 40 in `farming-data.json` and one in the south alcove at 1820,3482, a constant in
+`Tithe.Farming.js`. `generate-farming-data.ts` keeps only plots from y 3485 up, so the file lacks it. Regenerating it
+with today's cache and RuneLite would also change crop timings and patch states.
 
-A plant, water or harvest swing plays on the click's tick; the plot, the seed or fruit and the XP change on the
-next. A can loses its dose on the swing. Each stage lasts 100 ticks from planting, a plant still dry at the end of
-one dies, and a dead plant leaves an empty plot 100 ticks later. Grown plants stay.
+A player standing beside the plant swings on the click's tick. After a walk, planting swings one tick after the last
+step; watering, harvesting and depositing swing two after it, live's arrive delay (`plugins/objects/ArriveDelay.js`).
+The plot, the seed or fruit and the XP change on the tick after the swing. A can loses its dose on the swing. An
+ordinary watering can used on a Golovanova plant draws its water and plays its sound. The Water option draws nothing
+and is silent, and so is a can used on a Bologano or Logavano plant: no public recording shows either.
+
+Each stage lasts 100 ticks from planting, a plant still dry at the end of one dies, and a dead plant leaves an empty
+plot 100 ticks later. Grown plants stay.
 
 A deposit lands a tick after its swing too. Reaching the 75th fruit says "You receive a bonus for harvesting fruit
 from at least 75 seeds."; the 100th opens the box about the farmer emptying the sack. The overlay shows the counts,
 so a smaller deposit says nothing. Live also shows the full sack after any deposit, once for 19 ticks; ours does not.
 
 Source: [rsprox.com af6afa0d](https://rsprox.com/recordings/af6afa0d78294779aa9b7d8bdf23f8a5/?from=321&to=333#t322)
-(revision 243, normal world, Golovanova only): planting 322/323, watering 325/326, harvest 1425/1426, a death at
-1289 and its plot empty at 1389, the alcove plot at 1143, a deposit of 105 fruit at 4691/4692 (100 taken, 9,060 XP,
-35 points), one of 20 fruit at 5359/5360 (120 XP, 6 points, no line). Bologano and Logavano follow the same timing
-by inference, and so does a fertilised plant's 100 ticks as a dead one: no recording shows either.
+(revision 243, normal world, Golovanova only):
+
+- Planting 322/323; after a walk, the last step at 328 and the swing at 329, the same in all 192 walked plantings.
+- Watering while standing there 325/326, all 200 of them three ticks after the planting. After a walk, the last step at
+  518 and the swing at 520, the same in all 312.
+- Harvest: last step 1423, swing 1425, fruit 1426, the same gap in all 120.
+- A plant dry at its second stage at 1189, dead at 1289, its plot empty at 1389. All 80 deaths take 100 ticks to clear.
+- The alcove plot planted at 1143.
+- A deposit of 105 fruit: last step 4689, swing 4691, 100 taken at 4692 for 9,060 XP and 35 points. One of 20 fruit:
+  last step 5357, swing 5359, 1,200 XP and 6 points at 5360, with no line.
+
+By inference: Bologano, Logavano and the Water option follow the same timing, a harvest or deposit from beside the plant
+or sack swings at once, and a dead fertilised plant takes 100 ticks to clear. No public recording shows any of these.
 
 ### Native Tithe status overlay
 

@@ -28,6 +28,7 @@ before(async () => {
   PM.emitServerStartup({});
   Date.now = () => clock;
 });
+const SACK = { x: 1820, y: 3500 };
 after(() => {
   Date.now = realNow;
   try { PM.emitServerShutdown({}); assert.deepEqual(errors, []); } finally { console.error = originalError; }
@@ -57,6 +58,42 @@ const plotId = (f, plot) => f.area.getObjects().find(o => o.getLocation().getX()
 const use = (f, name, plot) => ({ type: 'item_on_object', itemId: Data.itemId(name), slot: f.p.getInventory().getSlotForItemId(Data.itemId(name)),
   widgetId: 149 << 16, objectId: plotId(f, plot), x: plot.x, y: plot.y });
 const click = (f, action, plot) => ({ type: 'object_option', id: plotId(f, plot), x: plot.x, y: plot.y, action });
+const deposit = () => ({ type: 'object_option', id: core.ObjectIdentifiers.SACK_16, ...SACK, action: 'Deposit' });
+const walk = (x, y) => ({ type: 'move', worldX: x, worldY: y, modifierFlags: 0 });
+/** Walks to a tile with a walk click and stands there. */
+async function stand(f, x, y) {
+  await f.c.dispatch([walk(x, y)]);
+  for (let i = 0; i < 40; i++) {
+    turn(f);
+    if (f.p.getLocation().getX() === x && f.p.getLocation().getY() === y) { wait(f, 2); return; }
+  }
+  assert.fail('never arrived');
+}
+/** Clicks, then the ticks from the last step to the swing and from the swing to `landed`; no step gives null. */
+async function timing(f, packet, landed) {
+  const steps = f.p.getMovementQueue().getLastMoveCycle(), clicked = core.World.getProcessCycle();
+  await swing(f, packet);
+  const at = core.World.getProcessCycle(), last = f.p.getMovementQueue().getLastMoveCycle();
+  let ticks = 0;
+  while (!landed() && ticks < 5) { turn(f); ticks++; }
+  return { step: last === steps ? null : at - last, click: at - clicked, landed: ticks };
+}
+/** Clicks from a walk away and runs up to the tick the op arrives on, one before its swing. */
+async function arriving(f, packet) {
+  await f.c.dispatch([packet]);
+  const q = f.p.getMovementQueue(), from = q.getLastMoveCycle(), swings = f.swings.length;
+  for (let i = 0; i < 40; i++) {
+    turn(f);
+    if (q.getLastMoveCycle() !== from && !q.steppedThisWorldCycle()) { assert.equal(f.swings.length, swings, 'no swing yet'); return; }
+  }
+  assert.fail('never arrived');
+}
+/** A plant grown for harvest, watered with the can through every stage. */
+async function grown(f) {
+  await planted(f);
+  for (let stage = 0; stage < 3; stage++) { await swing(f, click(f, 'Water', PLOT)); wait(f, 100); }
+  assert.equal(plotId(f, PLOT), GROWN);
+}
 const wait = (f, ticks) => { for (let i = 0; i < ticks; i++) turn(f); };
 
 async function farm(t, items = [['Golovanova seed', 5], ['Seed dibber', 1], ['Spade', 1], ['Watering can(8)', 1]]) {
@@ -156,8 +193,7 @@ test('105 fruit fill the sack a tick after the swing: 35 points, 9,060 XP, the b
   const f = await farm(t, [['Golovanova seed', 1], ['Golovanova fruit', 105]]), xp = [];
   t.mock.method(f.p.getSkillManager(), 'addExperiences', (skill, gained) => { xp.push(gained); return f.p.getSkillManager(); });
   const score = require('../plugins/skills/farming/Tithe.Farming').scoreFor(f.p);
-  const sack = { type: 'object_option', id: core.ObjectIdentifiers.SACK_16, x: 1820, y: 3500, action: 'Deposit' };
-  assert.equal(await swing(f, sack), 832);
+  assert.equal(await swing(f, deposit()), 832);
   assert.deepEqual([amount(f, 'Golovanova fruit'), score.points, xp.length], [105, 0, 0]);
   turn(f);
   assert.deepEqual([amount(f, 'Golovanova fruit'), score.points, score.score], [5, 35, 0]);
@@ -168,14 +204,121 @@ test('105 fruit fill the sack a tick after the swing: 35 points, 9,060 XP, the b
   assert.equal(box.getText(), "The farmer empties the fruit sack as it's filled with 100 fruit, and provides you with a bonus 2 points.");
 });
 
-test('a deposit of 20 fruit gives 6 points with neither line, also when the player walks off on the swing (t5359, t5360)', async t => {
-  const f = await farm(t, [['Golovanova seed', 1], ['Golovanova fruit', 20]]);
+test('a deposit of 20 fruit gives 1,200 XP and 6 points with neither line, also when the player walks off on the swing (t5359, t5360)', async t => {
+  const f = await farm(t, [['Golovanova seed', 1], ['Golovanova fruit', 20]]), xp = [];
+  t.mock.method(f.p.getSkillManager(), 'addExperiences', (skill, gained) => { xp.push(gained); return f.p.getSkillManager(); });
   const score = require('../plugins/skills/farming/Tithe.Farming').scoreFor(f.p);
-  await swing(f, { type: 'object_option', id: core.ObjectIdentifiers.SACK_16, x: 1820, y: 3500, action: 'Deposit' });
-  await f.c.dispatch([{ type: 'move', worldX: 1815, worldY: 3501, modifierFlags: 0 }]);
+  await swing(f, deposit());
+  await f.c.dispatch([walk(1815, 3501)]);
   turn(f);
   assert.deepEqual([amount(f, 'Golovanova fruit'), score.score, score.points, f.said], [0, 20, 6, []]);
+  assert.equal(xp.reduce((a, b) => a + b), 1200);
   assert.ok(!f.p.getDialogueManager().getCurrent());
+});
+
+test('after a walk, planting swings one tick after the last step (t328, t329)', async t => {
+  const f = await farm(t);
+  await stand(f, 1813, 3501);
+  assert.deepEqual(await timing(f, use(f, 'Golovanova seed', PLOT), () => plotId(f, PLOT) === DRY).then(({ step, landed }) => [step, landed]), [1, 1]);
+});
+
+// The recording only waters by using the can (518/520, 325, 332); the Water option takes the same timing by inference.
+for (const [name, packet] of [['a can used on the plant', f => use(f, 'Watering can(8)', PLOT)], ['the Water option', f => click(f, 'Water', PLOT)]]) {
+  test(`after a walk, ${name} swings two ticks after the last step`, async t => {
+    const f = await farm(t);
+    await planted(f);
+    await stand(f, 1813, 3501);
+    const { step, landed } = await timing(f, packet(f), () => plotId(f, PLOT) === WET);
+    assert.deepEqual([step, landed], [2, 1]);
+  });
+
+  test(`from beside the plant, ${name} swings on the click's tick`, async t => {
+    const f = await farm(t);
+    await planted(f);
+    wait(f, 2);
+    assert.deepEqual(await timing(f, packet(f), () => plotId(f, PLOT) === WET), { step: null, click: 1, landed: 1 });
+  });
+}
+
+test('after a walk, a harvest swings two ticks after the last step (t1423, t1425)', async t => {
+  const f = await farm(t);
+  await grown(f);
+  await stand(f, 1813, 3501);
+  const { step, landed } = await timing(f, click(f, 'Harvest', PLOT), () => plotId(f, PLOT) === EMPTY);
+  assert.deepEqual([step, landed, amount(f, 'Golovanova fruit')], [2, 1, 1]);
+});
+
+test("a harvest from beside the plant swings on the click's tick", async t => {
+  const f = await farm(t);
+  await grown(f);
+  assert.deepEqual(await timing(f, click(f, 'Harvest', PLOT), () => plotId(f, PLOT) === EMPTY), { step: null, click: 1, landed: 1 });
+  assert.equal(amount(f, 'Golovanova fruit'), 1);
+});
+
+test("a deposit swings two ticks after the last step, and from beside the sack on the click's tick (t4689, t4691)", async t => {
+  const f = await farm(t, [['Golovanova seed', 1], ['Golovanova fruit', 20]]);
+  const { step, landed } = await timing(f, deposit(), () => amount(f, 'Golovanova fruit') === 0);
+  assert.deepEqual([step, landed], [2, 1]);
+  f.p.getInventory().add(new core.Item(Data.itemId('Golovanova fruit'), 5), false);
+  wait(f, 2);
+  assert.deepEqual(await timing(f, deposit(), () => amount(f, 'Golovanova fruit') === 0), { step: null, click: 1, landed: 1 });
+});
+
+test('clicks on the tick the swing is due are ignored, and two clicks in one tick pour once', async t => {
+  const f = await farm(t);
+  await planted(f);
+  await stand(f, 1813, 3501);
+  await f.c.dispatch([use(f, 'Watering can(8)', PLOT)]);
+  await arriving(f, use(f, 'Watering can(8)', PLOT));
+  const tile = f.p.getLocation().clone();
+  await f.c.dispatch([click(f, 'Water', PLOT), walk(1813, 3503)]);
+  turn(f);
+  assert.equal(f.swings.at(-1), 2293);
+  assert.ok(f.p.getLocation().equals(tile));
+  wait(f, 3);
+  assert.deepEqual([amount(f, 'Watering can(7)'), plotId(f, PLOT)], [1, WET]);
+  const still = await farm(t);
+  await planted(still);
+  wait(still, 2);
+  await still.c.dispatch([click(still, 'Water', PLOT), click(still, 'Water', PLOT)]);
+  wait(still, 3);
+  assert.deepEqual([amount(still, 'Watering can(7)'), plotId(still, PLOT)], [1, WET]);
+});
+
+test('between the last step and the swing: the can dropped, the plant dead, a teleport, a death or a logout pours nothing', async t => {
+  const ready = async () => { const f = await farm(t); await planted(f); await stand(f, 1813, 3501); return f; };
+  const pours = f => f.swings.filter(id => id === 2293).length;
+  const dropped = await ready();
+  await arriving(dropped, use(dropped, 'Watering can(8)', PLOT));
+  dropped.p.getInventory().deleteNumber(Data.itemId('Watering can(8)'), 1);
+  wait(dropped, 3);
+  assert.deepEqual([pours(dropped), plotId(dropped, PLOT)], [0, DRY]);
+
+  const late = await ready();
+  await arriving(late, use(late, 'Watering can(8)', PLOT));
+  clock += 60_000;
+  wait(late, 3);
+  assert.deepEqual([pours(late), amount(late, 'Watering can(8)'), plotId(late, PLOT)], [0, 1, DEAD]);
+
+  const gone = await ready();
+  await arriving(gone, use(gone, 'Watering can(8)', PLOT));
+  gone.p.moveTo(new core.Location(3222, 3218, 0)); gone.p.needsPlacement = false;
+  wait(gone, 3);
+  assert.deepEqual([pours(gone), amount(gone, 'Watering can(8)'), gone.area.isDestroyed()], [0, 1, true]);
+
+  const dying = await ready();
+  await arriving(dying, use(dying, 'Watering can(8)', PLOT));
+  dying.p.setHitpoints(0);
+  dying.p.appendDeath();
+  wait(dying, 3);
+  assert.equal(pours(dying), 0);
+
+  const leaver = await ready();
+  await arriving(leaver, use(leaver, 'Watering can(8)', PLOT));
+  PM.emitPlayerLogout({ player: leaver.p, username: leaver.p.getUsername() });
+  leaver.p.setRegistered(false);
+  core.TaskManager.process();
+  assert.deepEqual([pours(leaver), amount(leaver, 'Watering can(8)'), leaver.area.isDestroyed()], [0, 1, true]);
 });
 
 test('a second seed, a walk or a logout on the swing tick neither doubles nor loses the planting', async t => {
@@ -186,7 +329,7 @@ test('a second seed, a walk or a logout on the swing tick neither doubles nor lo
   assert.deepEqual([amount(again, 'Golovanova seed'), plotId(again, PLOT)], [4, DRY]);
   const walker = await farm(t);
   await swing(walker, use(walker, 'Golovanova seed', PLOT));
-  await walker.c.dispatch([{ type: 'move', worldX: 1808, worldY: 3501, modifierFlags: 0 }]);
+  await walker.c.dispatch([walk(1808, 3501)]);
   turn(walker);
   assert.deepEqual([amount(walker, 'Golovanova seed'), plotId(walker, PLOT)], [4, DRY]);
   const leaver = await farm(t);

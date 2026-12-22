@@ -5,6 +5,7 @@ const Patches = require("./Patches.Farming");
 const Guild = require("./Guild.Farming");
 const Bologa = require("./Bologa.Farming");
 const Rewards = require("./Rewards.Farming");
+const { afterArrival } = require("../../objects/ArriveDelay");
 
 const BOLOGA_UNLOCK_COST = 75000;
 
@@ -33,7 +34,10 @@ class TitheArea extends core.PrivateArea {
 }
 const GAMES = new WeakMap();
 const OUTSIDE_DOOR = { x: 1804, y: 3501, z: 0 };
-/** The plot in the south alcove. The generated plot list starts at y 3485, so it is not in there (cache map; planted in the same recording at 1143). */
+/**
+ * The plot in the south alcove, from the cache map (planted in the same recording at 1143). generate-farming-data.ts keeps
+ * only plots from y 3485 up, so farming-data.json lacks it; regenerating that file today would change crop timings too.
+ */
 const ALCOVE_PLOT = { x: 1820, y: 3482, z: 0, shape: 10, face: 0 };
 function scoreFor(player) { return Patches.farmFor(player).tithe ??= { points: 0, score: 0 }; }
 /** The farm's floor, [minX, maxX, minY, maxY]: the field, its south alcove and the rooms at the two ends. The path round it is outside. */
@@ -122,6 +126,17 @@ function titheProcess({ player }) {
     }
 }
 /**
+ * Watering, harvesting and depositing wait live's arrive delay (ArriveDelay.js): after a walk they swing two ticks after
+ * the last step, and at once for a player already standing there. Planting never waits: one tick after the last step
+ * (same recording: a harvest steps at 1423 and swings at 1425, a planting steps at 328 and swings at 329).
+ */
+function onArrival(player, game, action) {
+    afterArrival(core, player, () => {
+        titheProcess({ player });
+        if (GAMES.get(player) === game && !game.busy) action();
+    });
+}
+/**
  * The tick after a plant, water, harvest or deposit swing, when live changes the plot or sack and hands over what it gave
  * (recording above: 322/323, 325/326, 1425/1426, 4691/4692). The farm takes no other click until then; nothing lands
  * once the run is over.
@@ -134,7 +149,9 @@ function land(player, game, action) {
     });
 }
 function water(player, game, plot, id, slot) {
-    const plant = plot.plant, used = id === undefined ? undefined : core.CacheDefinitions.getItem(id).name;
+    const plant = plot.plant;
+    if (!plant || plant.dead || plant.watered || plant.stage === 3) return;
+    const used = id === undefined ? undefined : core.CacheDefinitions.getItem(id).name;
     if (!Patches.water(player, id, slot)) return;
     const effects = CROPS[plant.crop].effects;
     if (effects && /^Watering can\([1-8]\)$/.test(used ?? "")) {
@@ -147,7 +164,9 @@ function water(player, game, plot, id, slot) {
     });
 }
 function harvest(player, game, plot) {
-    const plant = plot.plant, crop = CROPS[plant.crop], fruit = Data.itemId(crop.name + " fruit"), inventory = player.getInventory();
+    const plant = plot.plant;
+    if (plant?.stage !== 3) return;
+    const crop = CROPS[plant.crop], fruit = Data.itemId(crop.name + " fruit"), inventory = player.getInventory();
     if (inventory.isFull() && !inventory.contains(fruit)) { inventory.full(); return; }
     const effects = crop.effects;
     player.performAnimation(new core.Animation(effects?.harvestAnimation ?? 2282));
@@ -260,7 +279,7 @@ function titheObject(event) {
     if (!game) return;
     if ([core.ObjectIdentifiers.SACK_16, core.ObjectIdentifiers.SACK_17].includes(id)) {
         event.handled = true;
-        if (!game.busy) deposit(player, game);
+        if (!game.busy) onArrival(player, game, () => deposit(player, game));
         return;
     }
     const plot = game.plots.get(`${event.location.x}:${event.location.y}`);
@@ -270,8 +289,8 @@ function titheObject(event) {
     const state = plot.plant;
     if (!state || game.busy) return;
     if (state.dead) { if (Patches.requireTool(player, "Spade")) { plot.plant = undefined; player.performAnimation(new core.Animation(830)); } }
-    else if (state.stage === 3) harvest(player, game, plot);
-    else if (!state.watered) water(player, game, plot);
+    else if (state.stage === 3) onArrival(player, game, () => harvest(player, game, plot));
+    else if (!state.watered) onArrival(player, game, () => water(player, game, plot));
     redraw(game, plot);
 }
 function titheItem(event) {
@@ -294,7 +313,7 @@ function titheItem(event) {
             plot.plant.nextAt = Date.now() + Math.max(0, plot.plant.nextAt - Date.now()) / 2;
             player.performAnimation(new core.Animation(2283));
         } else if (!plot.plant.watered && /watering can|Gricoller's can/i.test(core.CacheDefinitions.getItem(id).name)) {
-            water(player, game, plot, id, event.itemSlot);
+            onArrival(player, game, () => water(player, game, plot, id, event.itemSlot));
         }
     }
     redraw(game, plot);

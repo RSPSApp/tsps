@@ -26,6 +26,8 @@ contacts in `server/plugins/interface/NpcContact.plugin.js` with `server/plugins
 
 - Slayer masters (Turael, Mazchna, Vannaka, Chaeldar, Nieve, Duradel, Krystilia, Konar, Spria, Mortimer):
   the NPC's own Talk-to through `npc-dialogue:start`, with no NPC in the world.
+  Their menu has no "Have you any rewards for me, or anything to trade?" row: no recorded contact shows it
+  (rsprox 823, 1142, 1150, 1698, 4056), and the Wiki's Astral Contact page lists only the task.
 - Ours: a second click on the spell before the list has opened is ignored, so one list costs one cast.
 - Ours: dying, logging out or any modal opening before the list does ends the cast unpaid (no capture
   shows either), so it never pays or opens the list in a later life or over that modal. That counts the

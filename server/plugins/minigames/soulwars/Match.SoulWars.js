@@ -381,6 +381,9 @@ function clearGameItems(player) {
   const { items, barricades } = Common.data;
   const ids = [items.fragment, items.bones, items.bandages, items.explosive, ...items.potions, items.capes.blue, items.capes.red,
     barricades.items.blue, barricades.items.red];
+  // What Guide prices holds of the game's goes too, before the window closes: the player's own then come back into
+  // the room it leaves and, when that is not enough, onto the ground in the lobby they are sent to.
+  Common.api.emitCustomEvent("price-checker:remove-temporary-items", { player, discard: (id) => ids.includes(id), keepOpen: true });
   const inventory = player.getInventory();
   for (const id of ids) {
     const amount = inventory.getAmount(id);
@@ -394,6 +397,7 @@ function clearGameItems(player) {
     equipment.refreshItems?.();
   }
   inventory.refreshItems?.();
+  Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: Common.toLocation(Common.data.lobby.afterGame) });
 }
 
 /** Logged in from a mid-game save with no game to return to: the game's items go and the lobby, as leaving does. */
@@ -406,6 +410,9 @@ function recoverOnLogin({ player }) {
 function attachMatch(api) {
   api.persistAttribute(IN_GAME_ATTRIBUTE, false);
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("price-checker:logout", ({ player }) => {
+    if (current?.teams.has(player)) clearGameItems(player);
+  });
 }
 
 const attackRules = [];

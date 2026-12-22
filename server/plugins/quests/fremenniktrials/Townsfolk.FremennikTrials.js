@@ -136,7 +136,7 @@ let api = null;
  * moment" answer and then the requirements message box.
  */
 const BRUNDT_OPTIONS = new Map([
-  ["Ask about a Seal of Passage", "lunar_diplomacy"],
+  ["Ask about a Seal of Passage.", "lunar_diplomacy"],
   ["Ask about the mountain camp.", "mountain_daughter"],
 ]);
 const ASK_FOR_QUEST = "Ask for a quest.";

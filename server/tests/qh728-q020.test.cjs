@@ -114,7 +114,7 @@ function harness() {
   const spawned = [];
   const removedNpcs = [];
   const submittedTasks = [];
-  const testCore = { ...core, TaskManager: { submit: task => submittedTasks.push(task) },
+  const testCore = { ...core, TaskManager: { submit: task => { task.setRunning(true); submittedTasks.push(task); } },
     World: { getNpcs: () => npcs } };
   const api = new Proxy({
     core: testCore,
@@ -150,9 +150,20 @@ function harness() {
   }, { get: (target, key) => target[key] ?? noop });
   require('../plugins/quests/quests/DesertTreasureI.Quest')(api);
   return { events, variants, conditions, itemOnNpc, itemOnItem, itemOnObject,
-    objectInteraction, npcDeaths, npcBeforeDeaths, login, startup, zoneEnters, npcs, spawned,
+    objectInteraction, npcDeaths, npcBeforeDeaths, login, startup, zoneEnters, npcs, spawned, tasks: submittedTasks,
     removedNpcs, submittedTasks, quest: runtime.getRegisteredQuests().at(-1) };
 }
+
+/** Runs `ticks` game ticks of the tasks the plugin submitted (Dessous rises seven ticks after the pour). */
+function runTicks(h, ticks) {
+  for (let tick = 0; tick < ticks; tick++) for (const task of [...h.tasks]) if (task.isRunning()) task.tick();
+}
+/** A frozen block's last hitpoint gone under the player's blows: the before-death hook frees its troll. */
+const smashBlock = (h, p, id) => {
+  const event = { npc: { getId: () => id, getCombat: () => ({ getLastDamager: () => p, reset: noop }) }, preventDeath: false };
+  fire(h.npcBeforeDeaths, event);
+  return event;
+};
 
 const fire = (handlers, event) => handlers.forEach(handler => handler(event));
 const variantOf = (h, p, npcId) => h.variants.at(-1)({ player: p, npcId });
@@ -253,9 +264,12 @@ test('blood-diamond pot chain keeps the real item ids and Malak hands in the dia
   assert.equal(p.items.get(I.BLESSED_POT_3), 1, 'an incomplete pot is not poured');
 
   const tomb = { player: p, objectId: 6437, itemId: I.BLESSED_POT_4, handled: false };
+  p.setLocation(3570, 3403, 0);
   fire(h.itemOnObject, tomb);
   assert.equal(tomb.handled, true);
   assert.equal(p.items.get(I.BLESSED_POT_4) ?? 0, 0, 'the complete pot is consumed on the tomb');
+  assert.equal(h.spawned.length, 0, 'the tomb opens four ticks after the pour and he rises on the seventh');
+  runTicks(h, 7);
   assert.equal(h.spawned.filter(npc => npc.id === core.NpcIdentifiers.DESSOUS).length, 1,
     'Dessous is spawned once');
 
@@ -280,15 +294,15 @@ test('Kamil does not drop the ice diamond; freeing both troll parents earns it',
   const h = harness();
   const p = makePlayer();
   h.quest.setStage(p, 11);
-  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.KAMIL });
+  p.attrs.set('desert-treasure-i:ice-agreed', 1);
+  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.KAMIL, npc: { getId: () => core.NpcIdentifiers.KAMIL } });
   assert.equal(p.items.get(I.ICE_DIAMOND) ?? 0, 0, 'Kamil leaves no ice diamond');
 
-  const block1 = { getId: () => 1969, getLocation: () => new core.Location(2826, 3808, 2) };
-  const block2 = { getId: () => 1970, getLocation: () => new core.Location(2826, 3812, 2) };
-  h.npcs.push(block1, block2);
-  h.events['any-npc']['Smash-ice']({ player: p, npc: block1, npcId: 1969 });
+  // The blocks wait for Kamil's death, then each block's last hitpoint frees its parent (the fight is covered in
+  // desert-treasure-i-parity.test.cjs).
+  smashBlock(h, p, 1969);
   assert.equal(p.items.get(I.ICE_DIAMOND) ?? 0, 0);
-  h.events['any-npc']['Smash-ice']({ player: p, npc: block2, npcId: 1970 });
+  smashBlock(h, p, 1970);
   // The blocks are multinpcs: the freed parents are the same world spawns, shown through varbits 380/381.
   assert.equal(h.spawned.length, 0, 'no parents are spawned');
   assert.equal(h.removedNpcs.length, 0, 'the world spawns stay for everyone else');
@@ -299,8 +313,7 @@ test('Kamil does not drop the ice diamond; freeing both troll parents earns it',
   p.setLocation(2837, 3804, 0);
   fire(h.objectInteraction, { player: p, objectId: 6455, handled: false });
   assert.deepEqual(p.moves.at(-1), [2838, 3803, 1], 'spiked boots climb the ice ledge onto the Ice Path');
-  fire(h.objectInteraction, { player: p, objectId: 6462, handled: false });
-  assert.deepEqual(p.moves.at(-1), [2851, 3810, 2], 'the small ice gate leads onto the ice bridge');
+  // The small ice gate now squeezes the player onto the bridge over eight ticks (desert-treasure-i-engine.test.cjs).
 
   assertParentsHandOver(h, p);
   assert.equal(variantOf(h, p, core.NpcIdentifiers.TROLL_FATHER), 'ice-diamond-talking-to-the-troll-father-at-the-ice-gate');
@@ -347,7 +360,7 @@ test('shadow diamond drops as a real ground item at Damis and reappears on zone 
   p.items.delete(I.SHADOW_DIAMOND);
   core.ItemOnGroundManager.deregister(first);
   p.setLocation(2700, 5080, 0);
-  const zone = h.zoneEnters.find(entry => entry.zone.minX === 2700 && entry.zone.minY === 5080);
+  const zone = h.zoneEnters.find(entry => entry.zone.minX === 2730 && entry.zone.minY === 5071);
   assert.ok(zone, 'the shadow multi-combat zone is registered');
   zone.handler({ player: p });
   const recoveryTile = new core.Location(2745, 5115, 0);
@@ -495,7 +508,9 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
   fire(h.itemOnItem, { player: p, usedItemId: I.GARLIC_POWDER, usedWithItemId: I.BLESSED_POT_2, handled: false });
   p.items.set(I.SPICE, 1);
   fire(h.itemOnItem, { player: p, usedItemId: I.SPICE, usedWithItemId: I.BLESSED_POT_3, handled: false });
+  p.setLocation(3570, 3403, 0);
   fire(h.itemOnObject, { player: p, objectId: 6437, itemId: I.BLESSED_POT_4, handled: false });
+  runTicks(h, 7);
   fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.DESSOUS,
     npc: h.spawned.filter(npc => npc.id === core.NpcIdentifiers.DESSOUS).at(-1) });
   assert.equal(variantOf(h, p, core.NpcIdentifiers.MALAK), 'blood-diamond-talking-to-malak-after-defeating-dessous');
@@ -509,12 +524,9 @@ test('registered-dispatch chain reaches completion from a fresh stage 0 (not a l
     'five ice trolls thaw the cave mouth (multiloc 6440 on varbit 378)');
   fire(h.objectInteraction, { player: p, objectId: 6440, handled: false });
   assert.deepEqual(p.moves.at(-1), [2874, 3720, 0], 'the thawed cave can be entered');
-  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.KAMIL });
-  const block1 = { getId: () => 1969, getLocation: () => new core.Location(2826, 3808, 2) };
-  const block2 = { getId: () => 1970, getLocation: () => new core.Location(2826, 3812, 2) };
-  h.npcs.push(block1, block2);
-  h.events['any-npc']['Smash-ice']({ player: p, npc: block1, npcId: 1969 });
-  h.events['any-npc']['Smash-ice']({ player: p, npc: block2, npcId: 1970 });
+  fire(h.npcDeaths, { player: p, killer: p, npcId: core.NpcIdentifiers.KAMIL, npc: { getId: () => core.NpcIdentifiers.KAMIL } });
+  smashBlock(h, p, 1969);
+  smashBlock(h, p, 1970);
   assertParentsHandOver(h, p);
   assert.equal(h.quest.getStage(p), 12, 'the fourth diamond earned');
 

@@ -10,7 +10,7 @@ Status: done so far are the maze, the lobby, the run (entry, timer, exits, death
 | --- | --- |
 | `Shared.Gauntlet.js` | Ids, varbits, tiles and helpers such as fades (50 cycles; entering a run and finishing one move the player 3 ticks after the fade-out and fade back in the tick after the move, rsprox 3276 and 3285) and dialogues. |
 | `Map.Gauntlet.js` | The maze: its layout, the room templates and turns, and lighting rooms. |
-| `Equipment.Gauntlet.js` | Durable storage and exact-slot recovery of original inventory/equipment; transfer guards while saves are pending. |
+| `Equipment.Gauntlet.js` | Durable storage and exact-slot recovery of original inventory/equipment; transfer guards while saves are pending; a save made during a run holds the player's own things, standing in the lobby. |
 | `RunState.Gauntlet.js` | One player's run: the starting kit, the preparation timer, the boss phase, ending a run, and stats. |
 | `Lobby.*` | The Gauntlet Portal in Prifddinas, the lobby's teleport platform, Bryn and the entrance. |
 | `Run.*` | Nodes, the exit platform, the teleport crystal, the barrier, death, teleports and login recovery. |
@@ -66,6 +66,8 @@ The Corrupted Gauntlet uses the same layout 8 chunks east. Rim and corner rooms 
 - have a reward waiting (varbit 9179).
 
 His lines come from the Wiki transcript. Carried inventory and equipment are automatically stored for the run and returned in their original slots, with quantities and metadata intact, including for Ultimate Ironmen ([Wiki: minigames](https://oldschool.runescape.wiki/w/Ultimate_Ironman_Guide/Minigames)). Entry waits for the storage save to finish before replacing either container. Exit, death, logout and interrupted-server recovery restore the originals; temporary Gauntlet items never leave with them. Recovery also waits for its save before allowing item transfers. Failed writes retain the recovery record and keep transfers blocked until a reconnect can retry; malformed records require assistance rather than discarding items.
+
+Shops (`::shops` and any other) stay shut from the entry until the player's own things are back, as the Grand Exchange does.
 
 A Demonic Pacts character who selected Flask of Fervour and carries its flask retains a temporary copy in the run. Entry resets its cooldown and cancels the old ready notification; activation does not consume it. The original returns with the rest of the stored equipment. This uses the [Wiki's Gauntlet flask rules](https://oldschool.runescape.wiki/w/Flask_of_fervour_(item)); automatic supply when no flask was carried is not asserted.
 
@@ -178,7 +180,9 @@ Crystal and corrupted paddlefish heal 16 and combo-eat like karambwan (Wiki).
 3. Grind 10 shards into 10 dust with the pestle and mortar.
 4. Add the 10 dust to make an Egniol potion (3), for 10 Herblore XP.
 
-It restores prayer like a prayer potion, gives 40% run energy, and works as a stamina potion. The Wiki doesn't say whether a vial is left after the last dose. Guides have players make a vial per potion, so the last dose leaves nothing.
+It restores prayer like a prayer potion, gives 40% run energy, and works as a stamina potion. The last dose leaves the run's empty vial, which automatic vial smashing breaks (Wiki, changes of 2 July 2020).
+
+A spare spike, orb or bowstring can be ground with the pestle and mortar into 80 shards, after a confirmation (Wiki). Live's wording, animation and sound for it aren't recorded.
 
 **Floor items.** Whatever lies on the maze's floor, a kill's drops and what the player drops alike, lasts 18,000 ticks, so it outlasts the run: live sends each with 18,000 ticks left (rsprox 3276, 3285). The usual 200 or 300 ticks apply everywhere else.
 
@@ -240,7 +244,7 @@ The Hunllef waits in the boss room from the start of a run, walking about its ar
 | Tornadoes | Crystalline 1 / 2 / 3, Corrupted 2 / 3 / 4, above 66% / 33–66% / below 33% HP. They chase you for 20 ticks; damage by armour tier is in the table below. The summon is never a style's last attack. |
 | Floor | Three pattern sets by those thirds. Tiles turn blue (crimson) then orange, faster each phase; orange tiles deal 10–20 a tick. Floor loc 36149 (36046), +1 blue, +2 orange. |
 
-**Max hits** by the lowest tier of a full crystal set (none / basic / attuned / perfected):
+**Max hits** by armour tier, the sum of the tiers worn over three, rounded down (none / basic / attuned / perfected):
 
 | | Correct prayer | No prayer | Tornado |
 | --- | --- | --- | --- |

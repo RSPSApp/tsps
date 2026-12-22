@@ -610,7 +610,8 @@ module.exports = function registerMourningsEndPartIQuest(api) {
       case "qEuEsp": {
         // "Eluned hands you a tiny crystal seed."
         if (![...TELEPORT_CRYSTALS].some((itemId) => held(player, itemId))) {
-          give(player, TELEPORT_CRYSTAL_4, 1);
+          // Given once: with no room it lies by the player.
+          player.getInventory().forceAdd(player, new api.core.Item(TELEPORT_CRYSTAL_4, 1));
         }
         player.getPacketSender().sendVarbit(VARBIT_SEE_ELUNED, 1);
         advance(player, STAGE_STARTED);

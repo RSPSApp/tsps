@@ -43,10 +43,13 @@ diary (rev 235), which are Wiki only.
   him again from tick 148 on, once back above its own half. Every one of these visible heals came with the player
   beside the healer on its turn: the ninth run's 83, the first run's two (ticks 3133 and 3143) and both captures'; the
   healers' heals from farther off were all the silent heals of Jad below. Ours: on its attack turn, in reach of the
-  player, it heals itself or a healer within 1 tile under half health by 5 in place of the attack, one at random if
+  player, it heals itself or a healer within 3 tiles under half health by 5 in place of the attack, one at random if
   two can be healed, then Jad (under half health, within 6 tiles of his south-west tile), then attacks twice before
-  it can heal again (the Yt-MejKot's rule, with the same lizard-cleric animations). One heal in that public run came
-  from 2 tiles; ours keeps the Wiki's "adjacent".
+  it can heal again (the Yt-MejKot's rule, with the same lizard-cleric animations). The 3 tiles beat the Wiki's
+  "adjacent": of 21 heals of another healer in recordings 83, 3276 and 911524, 15 came from 1 tile, 5 from 2 with both
+  standing still (911524, ticks 5931, 5943, 5955, 5972 and 5984) and 1 from 3 (83, tick 8817), counted from where the
+  healer stepped to on its turn (it was 4 off the tick before). On no turn it could heal was a living healer under half
+  health 2 or 3 tiles off passed over. No such turn shows one farther off, so the end at 3 is ours.
 - **A healer not fighting the player heals Jad silently.** It makes for Jad and, its own tile within the 6 tiles
   of his south-west tile, heals him on its attack turn every 4 ticks: 5 hitpoints, with the heal animation and
   graphic 444 at height 256 on him — but no hitsplat and no sound, so only his health bar shows the heal. The bar

@@ -177,6 +177,8 @@ function respawnRule() {
 function faster(ticks, recorded) {
   const rule = respawnRule();
   if (!rule || !Number.isFinite(ticks)) return ticks;
+  // Recorded normal trees follow the main game's own roll (59-98): 14 to 18 a tenth each, 19 the other half.
+  if (recorded === "scaled") return Math.min(20, Math.floor((ticks + 1) / 4)) - 1;
   if (Number.isFinite(recorded)) return Math.max(1, recorded);
   return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }

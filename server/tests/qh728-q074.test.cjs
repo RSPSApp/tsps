@@ -102,6 +102,8 @@ function makePlayer() {
     isPlayer: () => true,
     getAsPlayer: () => player,
     isRegistered: () => true,
+    getHitpoints: () => 10,
+    getInterfaceId: () => -1,
     getUsername: () => 'qh728-q074', getDisplayName: () => 'qh728-q074',
   };
   return player;
@@ -360,6 +362,8 @@ function runnerPlayer() {
     isPlayer: () => true,
     getAsPlayer: () => p,
     isRegistered: () => true,
+    getHitpoints: () => 10,
+    getInterfaceId: () => -1,
   };
   p.manager = new DialogueManager(p);
   return p;

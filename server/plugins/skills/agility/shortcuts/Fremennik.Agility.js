@@ -103,7 +103,7 @@ module.exports = {
   /**
    * Neitiznot's rope bridges, from the tile beside the clicked end to the one past the other end: three tiles a tick
    * apart, two pairs of tiles over the middle (still at a walk) and two more tiles, then the player faces along the bridge.
-   * Capture 3026 (rev 231), four crossings northwards; the way south is the same steps.
+   * North in capture 3026 (rev 231) and 243/970784 (tick 7224), south in 243/970784 (ticks 4374-4381, 4449-4456).
    */
   neitiznotRopeBridge: () => {
     // The end clicked, not where the player is: much of the north banks lies south of their bridge's end.

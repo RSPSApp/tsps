@@ -19,6 +19,8 @@ const QuestRuntime = require("../plugins/quests/QuestRuntime");
 const LOGS = 10812, ROPE = 954, KNIFE = 946, COINS = 995;
 const SHARK = 385, SWORD = 1277, INVENTORY = 149 << 16;
 const LAY = 827, WORK = 5756, JUMP = 3067;
+const PICK = 2581, HAMMER = 2101;
+const MELEE = (541 << 16) | 23, MISSILES = (541 << 16) | 22;
 const FLAGS = "quest.the_fremennik_isles.bridges";
 const WEST = { x: 2314, south: 21310, north: 21311, varbit: 3313, gap: 21628, bit: 1 };
 const MIDDLE = { x: 2355, south: 21312, north: 21313, varbit: 3314, gap: 21630, bit: 2 };
@@ -105,6 +107,13 @@ function actor(t, { stage = 9, at = [2314, 3839, 0], items = KIT, levels = {}, f
   });
   const sound = sender.sendSoundEffect.bind(sender);
   t.mock.method(sender, "sendSoundEffect", (id, ...rest) => { note("sound", id, rest[1]); return sound(id, ...rest); });
+  const areaSound = sender.sendAreaSound.bind(sender);
+  t.mock.method(sender, "sendAreaSound", (id, x, y, level, loops, delay, radius, ...rest) => {
+    if (id === PICK || id === HAMMER) note("heard", id, x, y, radius);
+    return areaSound(id, x, y, level, loops, delay, radius, ...rest);
+  });
+  const pace = player.setTemporaryMovementType.bind(player);
+  t.mock.method(player, "setTemporaryMovementType", (type) => { if (type) note("pace", type); pace(type); });
   f.now = () => core.World.getProcessCycle() - f.start;
   f.y = () => player.getLocation().getY();
   f.at = () => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
@@ -152,7 +161,7 @@ function record(f, done) {
   const first = steps.find((entry) => entry[1] === "logs")?.[0];
   assert.ok(first != null, "the repair used logs");
   const shift = (list) => list.map(([at, ...rest]) => [at - first, ...rest]);
-  return { steps: shift(steps), log: shift(f.log) };
+  return { steps: shift(steps), log: shift(f.log), end: f.now() - first };
 }
 const of = (list, kind) => list.filter((entry) => entry[1] === kind).map(([at, , ...rest]) => [at, ...rest]);
 
@@ -169,16 +178,23 @@ for (const [name, bridge, end] of [["west", WEST, "south"], ["middle", MIDDLE, "
   test(`Repair plays both gaps, step for step (${name})`, (t) => {
     const north = end === "south";
     const f = actor(t, { at: [bridge.x, north ? 3839 : 3848, 0] });
-    const { steps, log } = repair(f, bridge, end);
+    const bystander = actor(t, { at: [bridge.x + 3, 3839, 0] });
+    bystander.start = core.World.getProcessCycle();
+    const { steps, log, end: released } = repair(f, bridge, end);
     const y = (n) => (north ? 3839 + n : 3848 - n);
     assert.deepEqual(of(steps, "y"), [
-      [-3, y(1)], [-2, y(2)], [-1, y(3)], [4, y(4)], [17, y(5)], [29, y(6)], [30, y(7)], [31, y(8)], [32, y(9)],
+      [-3, y(1)], [-2, y(3)], [4, y(4)], [17, y(5)], [29, y(7)], [30, y(8)], [31, y(9)],
     ], "the walk: to the first gap, over each gap as it is mended, then off the far end");
+    assert.deepEqual(of(log, "pace"), [[-2, 1], [29, 1]], "two tiles a tick, at a walk");
+    assert.equal(released, 33);
     assert.deepEqual(of(steps, "logs"), [[0, -2], [14, -2]]);
     assert.deepEqual(of(steps, "rope"), [[5, -2], [19, -2]]);
     assert.deepEqual(of(log, "anim"), [[0, LAY], [5, LAY], [6, WORK], [14, LAY], [19, LAY], [20, WORK]]);
     const along = north ? "north" : "south";
-    assert.deepEqual(of(log, "face").filter(([at]) => at > 0), [[5, "east"], [14, along], [18, "west"], [28, along]]);
+    assert.deepEqual(of(log, "face").filter(([at]) => at > -2), [[-1, along], [5, "east"], [14, along], [18, "west"], [28, along]]);
+    const sounds = [[0, PICK, y(3)], [5, PICK, y(4)], [6, HAMMER, y(4)], [14, PICK, y(4)], [19, PICK, y(5)], [20, HAMMER, y(5)]];
+    assert.deepEqual(of(log, "heard"), sounds.map(([at, id, tile]) => [at, id, bridge.x, tile, 5]));
+    assert.deepEqual(bystander.seen("heard").map(([, ...rest]) => rest), of(log, "heard").map(([, ...rest]) => rest), "players nearby hear it too");
     // Each gap's own piece keeps its rotation; the near one is a whole piece of its own until the varbit covers both.
     const near = y(4), face = near === 3843 ? 0 : 2;
     assert.deepEqual(of(log, "loc"), [[4, 21509, near, face], [17, bridge.gap, near, face]]);
@@ -219,20 +235,47 @@ test("a boosted Construction level repairs (Wiki: boostable)", (t) => {
   assert.equal(f.player.getAttribute(FLAGS), 1);
 });
 
-test("prayers can't be switched during the repair, but one that is on stays on", async (t) => {
+test("prayer clicks made during the repair run in order as it ends; one that is on stays on (243/970784 t4336-4370)", async (t) => {
   const f = actor(t);
-  const melee = (541 << 16) | 23;
-  const orb = core.CacheDefinitions.getComponentId("orbs:prayerbutton");
-  P.activatePrayerPrayerId(f.player, P.PROTECT_FROM_MISSILES);
+  const on = (prayer) => P.isActivated(f.player, prayer) === true;
+  const both = () => [on(P.PROTECT_FROM_MELEE), on(P.PROTECT_FROM_MISSILES)];
+  P.activatePrayerPrayerId(f.player, P.THICK_SKIN);
   click(f, WEST, "south", REPAIR);
+  until("the bridge", () => f.y() === 3840);
+  await press(f, MELEE);
   until("the first logs", () => f.has(LOGS) === 2);
-  await press(f, melee);
-  await press(f, orb);
-  assert.equal(P.isActivated(f.player, P.PROTECT_FROM_MELEE) === true, false, "the prayer tab");
-  assert.equal(P.isActivated(f.player, P.PROTECT_FROM_MISSILES), true, "the one from before");
-  until("the far end", () => f.y() === 3848 && !f.player.getCombat().isHeldStall());
-  await press(f, melee);
-  assert.equal(P.isActivated(f.player, P.PROTECT_FROM_MELEE), true, "and again after it");
+  await press(f, MISSILES);
+  for (let i = 0; i < 60 && f.player.getCombat().isHeldStall(); i++) {
+    assert.deepEqual([...both(), on(P.THICK_SKIN)], [false, false, true], "nothing changes on the bridge");
+    tick();
+  }
+  assert.deepEqual([f.y(), ...both(), on(P.THICK_SKIN)], [3848, false, true, true], "melee, then missiles in its place");
+  await press(f, MELEE);
+  assert.deepEqual(both(), [true, false], "and at once again after it");
+});
+
+test("the quick-prayer orb waits for the repair's end too; a death or a kick loses the clicks", async (t) => {
+  const orb = core.CacheDefinitions.getComponentId("orbs:prayerbutton");
+  const start = async () => {
+    const f = actor(t);
+    f.player.getQuickPrayers().toggle(P.PROTECT_FROM_MELEE);
+    click(f, WEST, "south", REPAIR);
+    until("the first logs", () => f.has(LOGS) === 2);
+    await press(f, orb);
+    f.on = () => P.isActivated(f.player, P.PROTECT_FROM_MELEE) === true;
+    assert.equal(f.on(), false);
+    return f;
+  };
+  const done = await start();
+  until("the far end", () => !done.player.getCombat().isHeldStall());
+  assert.equal(done.on(), true);
+  const dead = await start();
+  dead.player.setHitpoints(0);
+  until("the repair's end", () => !dead.player.getCombat().isHeldStall());
+  assert.equal(dead.on(), false);
+  const kicked = await start();
+  core.World.getPlayers().removes(kicked.player);
+  assert.deepEqual([kicked.at(), kicked.on()], [[2314, 3848, 0], false]);
 });
 
 test("the inventory, worn items and spells do nothing during the repair", async (t) => {
@@ -250,7 +293,7 @@ test("the inventory, worn items and spells do nothing during the repair", async 
   };
   f.player.setHitpoints(50);
   click(f, WEST, "south", REPAIR);
-  until("the bridge", () => f.y() === 3841);
+  until("the bridge", () => f.y() === 3842);
   await tried();
   assert.deepEqual([...f.materials(), f.has(SHARK), f.has(SWORD), f.player.getHitpoints()], [4, 4, 1, 1, 50], "nothing dropped, eaten or wielded");
   until("the far end", () => f.y() === 3848 && !f.player.getCombat().isHeldStall());
@@ -326,7 +369,7 @@ test("a death mid-repair pays for it; a quest started over mid-repair leaves its
 test("cut short before the first logs, a repair costs nothing; after them, it counts", (t) => {
   const early = actor(t);
   click(early, WEST, "south", REPAIR);
-  until("the bridge", () => early.y() === 3841);
+  until("the bridge", () => early.y() === 3842);
   early.player.moveTo(new core.Location(2314, 3830, 0));
   tick(3);
   assert.deepEqual([early.materials(), early.player.getAttribute(FLAGS), early.y()], [[4, 4], 0, 3830]);

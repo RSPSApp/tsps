@@ -1896,7 +1896,7 @@
       "object": [21306,21307,21308,21309,21310,21311,21312,21313],
       "level": 1,
       "script": "neitiznotRopeBridge",
-      "note": "rsprox capture 3026 ticks 11-18 (21306), 1536-1543 (21312) and 2222-2230 (21310): an ordinary walk with no pose, animation, message, Agility level or XP"
+      "note": "rsprox capture 3026 ticks 11-18 (21306), 1536-1543 (21312) and 2222-2230 (21310) northwards, 243/970784 ticks 4374-4381 (21311) and 4449-4456 (21313) southwards: an ordinary walk with no pose, animation, message, Agility level or XP"
     },
     {
       "name": "Rope bridge (Central Fremennik Isles mine)",

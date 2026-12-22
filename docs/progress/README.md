@@ -46,19 +46,19 @@ Example note (replace placeholders with actual evidence):
 > <public documentation/tests and actual results>. <Task name> remains in progress:
 > <specific remaining behavior or evidence gap>.
 
-## Parity block (pilot)
+## Parity block
 
-Ten pilot items (all 4 Raids and 6 Bosses) carry an optional `parity` block recording aspect-level
-1:1 OSRS verification state alongside generated `rsprox.net` and OSRS Wiki metadata in
+All 526 items carry a `parity` block recording aspect-level 1:1 OSRS verification state alongside
+generated `rsprox.net` and OSRS Wiki metadata in
 [`docs/parity/generated-index.json`](https://github.com/RSPSApp/tsps/blob/main/docs/parity/generated-index.json). See
 [`docs/parity/README.md`](../parity/README.md) for the schema and rules.
 
-Updating `parity` is optional during the Phase 1 pilot. If you touch a pilot item's `parity` block
-or `searchHints`, validate it (and regenerate the index if `searchHints` changed):
+If you touch an item's `parity` block or `searchHints`, validate it (and refresh the generated index
+if `searchHints` or `wiki` changed):
 
 ```bash
 node scripts/check-parity-ledger.mjs
-node scripts/refresh-parity-ledger.mjs
+node scripts/refresh-parity-ledger.mjs --item "<Category>/<Item>"
 ```
 
 ## Website integration

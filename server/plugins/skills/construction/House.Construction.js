@@ -61,6 +61,13 @@ const NAIL_IDS = ConstructionCore.nailIds(ItemIdentifiers);
 const TOOL_STORES = ["TOOL_STORE_1", "TOOL_STORE_2", "TOOL_STORE_3", "TOOL_STORE_4", "TOOL_STORE_5"];
 const BUILD_ANIMATION = Ids.seq("human_poh_build");
 const BUILD_SOUND = 938;
+// Spaces where the part clicked decides the build animation, over the piece's own: the combat ring's wall parts
+// (poh_gr_1_wall_*; its floor parts play human_poh_build_floor, rsprox 2770, 2772 and 2773) and the halls' stair spaces, where
+// a rug plays human_poh_build (252 tick 790 and 2620 tick 13504; no recording places one from the hall's rug spaces).
+const PART_ANIMATIONS = new Map([
+  ...Array.from({ length: 11 }, (_, i) => [15277 + i, Ids.seq("human_poh_build_wall")]),
+  ...[15380, 15381, 15390, 15391].map(id => [id, BUILD_ANIMATION]),
+]);
 // poh_portal_op: Yanille's portal once the Ardougne diary has changed it.
 const DIARY_PORTAL_ID = Ids.loc("poh_portal_op");
 const YANILLE_HOUSE_LOCATION_ID = 6;
@@ -173,6 +180,8 @@ const lastVisited = new WeakMap();
 /** A teleport on its way to a group mate's house (Teleport to House's Group options): player -> owner. */
 const groupVisits = new WeakMap();
 const pendingFurnitureMenus = new WeakMap();
+/** House to the nail tasks of the pieces being hammered in there, by space. */
+const hammeringIn = new WeakMap();
 
 function defaultHouse() {
   return require("./StorageState.Construction").defaultHouse();
@@ -1558,20 +1567,25 @@ function hammer(player, animationId = BUILD_ANIMATION, sound = true) {
  * rsprox captures (poh_furniture_creation:contents, rev 226-239): a piece without nails takes its
  * materials and gives its XP on the pick, and shows a tick later. With nails, nothing goes on the
  * pick; each tick after it hammers in one nail (see hammerNails), and the last nail takes the rest
- * and gives the XP. No build sentence.
+ * and gives the XP. No build sentence. Ours: a pick for a space whose nails are still going in does nothing,
+ * so they aren't used twice for one piece.
  */
 function buildFurniture(player, house, target, buildable) {
   if (houseFor(player) !== house || !isBuildingMode(player)) return;
+  const { plane, x, y } = target.position, space = `${plane}:${x}:${y}:${target.hotspotKey}`;
+  const nailing = hammeringIn.get(house) ?? new Map();
+  if (nailing.get(space)?.isRunning()) return;
   const materials = getBuildMaterials(player, house, target, buildable);
   if (!(materials instanceof Map)) return Menu.refuse(player, materials);
   const nailed = nailsOf(buildable) > 0 && !isCreative(player);
-  if (!GardenPlants.animate(player, buildable)) hammer(player, nailed ? BUILD_ANIMATION : buildable.buildAnimationId, buildable.buildSound !== false);
+  if (!GardenPlants.animate(player, buildable)) hammer(player, nailed ? BUILD_ANIMATION : PART_ANIMATIONS.get(target.sourceObjectId) ?? buildable.buildAnimationId, buildable.buildSound !== false);
   if (!nailed) return completeFurniture(player, house, target, buildable, materials);
-  hammerNails(player, buildable, {
+  nailing.set(space, hammerNails(player, buildable, {
     building: () => houseFor(player) === house && isBuildingMode(player),
     rest: (withoutNails) => getBuildMaterials(player, house, target, withoutNails),
     complete: (rest) => completeFurniture(player, house, target, buildable, rest),
-  });
+  }));
+  hammeringIn.set(house, nailing);
 }
 
 function nailsOf(buildable) {
@@ -1585,12 +1599,12 @@ function nailsOf(buildable) {
  * 258, wooden shelves 268, cat basket 265, shuttered window 2851). A workbench's last nail
  * (`lastNail: false`) is silent and has no animation of its own: the workbench takes over from it.
  * Once the last nail is in, `rest` checks the other materials again and `complete` uses them. Nails
- * also bend in live OSRS, at a rate neither the captures nor the Wiki give, so they don't here.
+ * also bend in live OSRS, at a rate neither the captures nor the Wiki give, so they don't here. Returns the task.
  */
 function hammerNails(player, buildable, { building, rest, complete, lastNail = true, nailAnimation = BUILD_ANIMATION }) {
   const nails = nailsOf(buildable);
   let used = 0;
-  TaskManager.submit(new (class extends Task {
+  const task = new (class extends Task {
     constructor() { super(1, player.getIndex(), false); }
     execute() {
       if (!player.isRegistered() || !building()) return this.stop();
@@ -1614,7 +1628,9 @@ function hammerNails(player, buildable, { building, rest, complete, lastNail = t
       if (!(materials instanceof Map)) return Menu.refuse(player, materials);
       complete(materials);
     }
-  })());
+  })();
+  TaskManager.submit(task);
+  return task;
 }
 
 function completeFurniture(player, house, target, buildable, materials) {

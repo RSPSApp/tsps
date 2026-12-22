@@ -89,10 +89,10 @@ function settle() {
 
 const buildOption = (id) => (core.ObjectDefinition.forId(id).getInteractions() ?? []).indexOf("Build") + 1;
 
-function spaceIn(house, position, hotspotKey) {
+function spaceIn(house, position, hotspotKey, part) {
   for (const tile of house.hotspotTiles(position)) {
     if (Data.hotspotIn(house.getRoom(position).roomKey, tile.id)?.key !== hotspotKey) continue;
-    if (!buildOption(tile.id)) continue;
+    if (!buildOption(tile.id) || (part && tile.id !== part)) continue;
     const target = house.getFurnitureTarget({ x: tile.x, y: tile.y, z: tile.plane }, tile.id);
     if (target?.hotspotKey === hotspotKey && !house.getFurnitureAtTarget(target)) {
       return { id: tile.id, x: tile.x, y: tile.y, z: tile.plane };
@@ -101,8 +101,8 @@ function spaceIn(house, position, hotspotKey) {
   return assert.fail(`the room has a ${hotspotKey}`);
 }
 
-function openMenu(t, { player, house }, position, hotspotKey) {
-  const { id, x, y, z } = spaceIn(house, position, hotspotKey);
+function openMenu(t, { player, house }, position, hotspotKey, part) {
+  const { id, x, y, z } = spaceIn(house, position, hotspotKey, part);
   const scripts = [];
   const sender = player.getPacketSender();
   const script = sender.sendClientScript.bind(sender);
@@ -210,6 +210,62 @@ test("each pair of curtains goes up with the wall animation, torn ones on their 
     assert.notEqual(roomFurniture(f.house, PARLOUR, "CURTAINS").length, 0, key);
     assert.deepEqual(played, expected, key);
   }
+});
+
+// The clicked part's id is in the recordings: 15277 is the ring space's wall, 15291 and 15292 its floor, 15390 the halls'
+// stair space. rsprox 2770 (ticks 113, 914), 2771 (196), 2772 (81, 505, 571, 2687), 2773 (2915) and 230/00310 (480); rugs
+// 252 (790) and 2620 (13504).
+test("the part clicked decides the animation in the combat ring's space and the halls' stair spaces", (t) => {
+  const [hammer, floor, wall] = ["human_poh_build", "human_poh_build_floor", "human_poh_build_wall"].map((name) => C.getSeqId(name));
+  const ring = ["COMBAT_ROOM", "COMBAT_RING"], hall = ["QUEST_HALL_UP", "QUEST_HALL_STAIRS_UP"];
+  for (const [[roomKey, hotspotKey], key, part, expected] of [
+    [ring, "BOXING_RING", 15292, floor], [ring, "BOXING_RING", 15277, wall], [ring, "FENCING_RING", 15292, floor],
+    [ring, "FENCING_RING", 15277, wall], [ring, "COMBAT_RING", 15277, wall], [ring, "RANGING_PEDESTALS", 15292, floor],
+    [ring, "RANGING_PEDESTALS", 15291, floor], [ring, "BALANCE_BEAM", 15292, floor], [hall, "HALL_RUG", 15390, hammer],
+    // Not recorded: the other parts and pieces follow the part.
+    [ring, "COMBAT_RING", 15288, floor], [ring, "BALANCE_BEAM", 15287, wall], [ring, "RANGING_PEDESTALS", 15277, wall],
+    [hall, "HALL_LEAGUE_RUG", 15390, hammer], [hall, "HALL_RUG", 15387, floor],
+  ]) {
+    const f = owner(t, { rooms: { "4,6": { roomKey, rotation: 0, furniture: {} } } });
+    giveMaterials(f.inventory, key);
+    const menu = openMenu(t, f, HALL, hotspotKey, part);
+    const played = [];
+    t.mock.method(f.player, "performAnimation", (animation) => played.push(animation.getId()));
+    pick(f.player, menu.rows, Data.BUILDABLE_BY_KEY.get(key).menuRowId);
+    assert.ok(roomFurniture(f.house, HALL, hotspotKey).some((piece) => piece.buildableKey === key), key);
+    assert.deepEqual(played, [expected], `${key} on ${part}`);
+  }
+});
+
+test("a piece picked again while its nails go in uses one set, and other spaces can still be built in", (t) => {
+  const f = owner(t, { rooms: { "4,6": { roomKey: "PARLOUR", rotation: 0, furniture: {} } } });
+  const nails = core.ItemIdentifiers.IRON_NAILS;
+  for (let i = 0; i < 3; i++) giveMaterials(f.inventory, "TORN_CURTAINS");
+  f.inventory.add(new core.Item(nails, 9), false);
+  const choose = (position, key) => {
+    const { rows } = openMenu(t, f, position, "CURTAINS");
+    const index = rows.find((entry) => entry[2] === Data.BUILDABLE_BY_KEY.get(key).menuRowId)[1];
+    PM.emitInterfaceActionClick({ player: f.player, groupId: MENU, childId: 2, slot: index, action: index, buttonId: (MENU << 16) | 2, handled: false });
+  };
+  choose(PARLOUR, "TORN_CURTAINS");
+  core.TaskManager.process();
+  choose(PARLOUR, "TORN_CURTAINS");
+  choose(OTHER_PARLOUR, "TORN_CURTAINS");
+  settle();
+  assert.notEqual(roomFurniture(f.house, PARLOUR, "CURTAINS").length, 0);
+  assert.notEqual(roomFurniture(f.house, OTHER_PARLOUR, "CURTAINS").length, 0);
+  assert.equal(f.inventory.getAmount(nails), 3, "three nails for each room's curtains");
+
+  // A build that ran out of nails can be started again.
+  f.house.save.rooms[1][4][5].furnitureByLocation = {};
+  choose(PARLOUR, "TORN_CURTAINS");
+  f.inventory.delete(nails, 3);
+  settle();
+  assert.equal(roomFurniture(f.house, PARLOUR, "CURTAINS").length, 0);
+  f.inventory.add(new core.Item(nails, 3), false);
+  choose(PARLOUR, "TORN_CURTAINS");
+  settle();
+  assert.notEqual(roomFurniture(f.house, PARLOUR, "CURTAINS").length, 0);
 });
 
 test("building a League rug fills that room only, and Remove returns the rug", (t) => {

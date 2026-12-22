@@ -140,14 +140,14 @@ test("the nails before the last play the hammering animation, the last one the p
   }
 });
 
-// The first tick each piece's build is recorded at: [key, recording, tick]. 75 and 85 are rev 227, 2856 and up
+// The first tick each piece's build is recorded at: [key, recording, tick]. 75, 85 and 910466 are rev 227, 2856 and up
 // rev 230, the rest rev 229.
 const RECORDED_BUILDS = {
-  human_poh_build: [["STONE_FIREPLACE", 261, 80], ["FIREPIT", 269, 1045], ["FIREPIT_WITH_HOOK", 269, 1201],
+  human_poh_build: [["STONE_FIREPLACE", 261, 80], ["MARBLE_FIREPLACE", 910466, 20202], ["FIREPIT", 269, 1045], ["FIREPIT_WITH_HOOK", 269, 1201],
     ["ROPE_BELL_PULL", 274, 4201], ["BELL_PULL", 274, 5126], ["POSH_BELL_PULL", 274, 5265],
     ["CLAY_ATTACK_STONE", 2761, 80], ["LIMESTONE_ATTACK_STONE", 2761, 3285], ["MARBLE_ATTACK_STONE", 2761, 4485],
     ["LESSER_MAGICAL_BALANCE", 75, 15536], ["MEDIUM_MAGICAL_BALANCE", 85, 277], ["GREATER_MAGICAL_BALANCE", 2746, 9309]],
-  human_poh_build_floor: [["RANGING_PEDESTALS", 2771, 197], ["BALANCE_BEAM", 2773, 2915],
+  human_poh_build_floor: [["BOXING_RING", 2770, 113], ["FENCING_RING", 2772, 571], ["RANGING_PEDESTALS", 2771, 197], ["BALANCE_BEAM", 2773, 2915],
     ["SIMPLE_ARENA", 2777, 1055], ["ADVANCED_ARENA", 2777, 2347], ["GLORIOUS_ARENA", 2777, 2759],
     ["GRASSLAND_HABITAT", 2791, 1948], ["FOREST_HABITAT", 2791, 6750], ["DESERT_HABITAT", 2792, 42],
     ["POLAR_HABITAT", 2792, 1258], ["VOLCANIC_HABITAT", 2792, 2020],
@@ -158,7 +158,7 @@ const RECORDED_BUILDS = {
 };
 // Not recorded themselves; the pieces above that go in the same space are, and every recorded space has one animation.
 const SAME_SPACE = {
-  STONE_FIREPLACE: ["CLAY_FIREPLACE", "MARBLE_FIREPLACE"], FIREPIT: ["FIREPIT_WITH_POT"],
+  STONE_FIREPLACE: ["CLAY_FIREPLACE"], FIREPIT: ["FIREPIT_WITH_POT"],
   OAK_TRAPDOOR: ["TEAK_TRAPDOOR", "MAHOGANY_TRAPDOOR"], OAK_DOOR: ["STEEL_PLATED_DOOR", "MARBLE_DOOR"],
   BOUNDARY_STONES: ["STONE_WALL", "IRON_RAILINGS", "PICKET_FENCE", "GARDEN_FENCE"], REDWOOD_FENCE: ["OBSIDIAN_FENCE"],
 };

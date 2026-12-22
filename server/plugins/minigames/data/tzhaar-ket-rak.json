@@ -21,7 +21,7 @@
     "landTicks": 3,
     "fadeInTicks": 6,
     "jadTicks": 18,
-    "_releaseTicks": "rsprox.net 3886 and 3891 (rev 235, normal worlds, 15 entries, all alike; ticks of 3886's first, picked on 137): minimap_state 2 the tick after the pick (138) and 0 with the fade back in (143). busy goes to 0 and the cleared overlay closes 13 ticks after the pick (150, readyTicks). No first step comes before 14 (151, releaseTicks): clicks up to and on 13 are dropped (3886's entry picked on 367: the exit clicked on every tick from 375 to 380, not on 381, first step on 382). player_in_inferno is 1 from the landing (140) until the player is back outside (159).",
+    "_releaseTicks": "rsprox.net 3886 and 3891 (rev 235, normal worlds, 15 entries, all alike; ticks of 3886's first, picked on 137): minimap_state 2 the tick after the pick (138) and 0 with the fade back in (143). busy goes to 0 and the cleared overlay closes 13 ticks after the pick (150, readyTicks). No first step comes before 14 (151, releaseTicks). 3886 t367: the exit clicked on every tick from 375 to 380 (13), not on 381, first step on 382. 3886 t1287 and t1401 have a click on 13 (1300, 1414), none on 14, and still take their first step on 14 (1301, 1415). Inference: those clicks reached the server a tick late. player_in_inferno is 1 from the landing (140) until the player is back outside (159).",
     "minimapOffTicks": 1,
     "minimapOff": 2,
     "readyTicks": 13,

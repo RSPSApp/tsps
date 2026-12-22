@@ -13,42 +13,28 @@ const { test } = require("node:test");
 const fs = require("node:fs");
 const path = require("node:path");
 require("../dist/Server").Server.installProductionPathResolver();
-const Groups = require("../plugins/player-sdk/Groups.PlayerSdk");
-const { PlayerSDK } = require("../plugins/player-sdk/Sdk.PlayerSdk");
-const { PlayerActions } = require("../plugins/player-sdk/PlayerActions.PlayerSdk");
+const Groups = require("../plugins/player-sdk/runtime/Groups.PlayerSdk");
+const { PlayerSDK } = require("../plugins/player-sdk/runtime/Sdk.PlayerSdk");
+const { PlayerActions } = require("../plugins/player-sdk/runtime/PlayerActions.PlayerSdk");
 
 const DIR = path.join(__dirname, "../plugins/player-sdk");
 const ACCESSORS = /CacheDefinitions|ItemDefinition|NpcDefinition|ObjectDefinition|RegionManager|CollisionMap|\bCollision\b/g;
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
-function bodies(file, className) {
-  const lines = fs.readFileSync(path.join(DIR, file), "utf8").split("\n");
-  const start = lines.findIndex((line) => line.startsWith(`class ${className}`));
-  const end = lines.findIndex((line, i) => i > start && line === "}");
-  const out = new Map();
-  for (let i = start + 1; i < end; i++) {
-    const match = /^ {2}(?:static )?(?:async )?(?:get )?([a-zA-Z_#]\w*)\(.*\) \{$/.exec(lines[i]);
-    if (!match || ["if", "for", "while", "switch", "catch"].includes(match[1])) continue;
-    let j = i + 1;
-    while (j < end && lines[j] !== "  }") j++;
-    out.set(match[1], strip(lines.slice(i + 1, j).join("\n")));
-    i = j;
-  }
-  return out;
-}
+const Files = require("./helpers/sdk-files.cjs");
+const bodies = (core) => Files.bodies(core);
 
-const sdkBodies = bodies("Sdk.PlayerSdk.js", "PlayerSDK");
-const queryBodies = bodies("Queries.PlayerSdk.js", "ClientQueries");
+const sdkBodies = bodies("Sdk.PlayerSdk.js");
+const queryBodies = bodies("Queries.PlayerSdk.js");
 const layout = Groups.layout(PlayerSDK, PlayerActions);
 
 const ITEM_RULE = "an item's stat or requirement read from its definition, combined with the player's own packet-built worn gear; to go to sdk.data.db's item stats";
 const MAP_RULE = "a map fact in the player's own map layer (an instance's template map the client's region rebuild loaded): per player, so not a static sdk.data entry";
 const CEILINGS = {
-  read: {
+  read: {},
+  queries: {
     weaponInterface: [1, ITEM_RULE], staffEquipped: [1, ITEM_RULE], onCooldown: [1, ITEM_RULE], getCombatStyle: [1, ITEM_RULE],
     getWorldEntities: [1, "the cache's name for a world entity (boat) the client's frame names by id"],
-  },
-  queries: {
     maxHit: [1, ITEM_RULE], strengthBonus: [1, ITEM_RULE], attackReach: [1, ITEM_RULE], canWear: [1, ITEM_RULE],
     tileBlocked: [1, MAP_RULE], projectileClear: [1, MAP_RULE], fireTileClear: [2, MAP_RULE],
     canReachEntity: [1, "an NPC's size from its definition (the client's cache has the same)"],
@@ -90,13 +76,13 @@ for (const group of ["read", "queries", "write"]) {
 }
 
 test("the message builders' accessor uses only go down", () => {
-  const text = strip(fs.readFileSync(path.join(DIR, "Messages.PlayerSdk.js"), "utf8"));
+  const text = strip(fs.readFileSync(Files.find("Messages.PlayerSdk.js"), "utf8"));
   assert.ok(count(text) <= MESSAGES_CEILING[0], `Messages.PlayerSdk.js: ${count(text)} > ${MESSAGES_CEILING[0]}`);
   assert.ok(count(text) >= MESSAGES_CEILING[0], `lower MESSAGES_CEILING to ${count(text)}`);
 });
 
 test("the pure map and definition facts a script asks for live in sdk.data, not sdk.client", () => {
-  const { entriesOf } = require("../plugins/player-sdk/DataBuckets.PlayerSdk");
+  const { entriesOf } = require("../plugins/player-sdk/data/DataBuckets.PlayerSdk");
   assert.ok(entriesOf().cache.includes("water"), "water is a map fact: sdk.data.cache.water");
   assert.ok(![...layout.queries.values()].some((entry) => entry.name === "water"), "and not a client query");
 });

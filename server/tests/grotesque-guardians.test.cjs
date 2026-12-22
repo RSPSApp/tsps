@@ -884,26 +884,9 @@ test("Dusk's blocked hits say why: his stone armour against ranged and magic, hi
   assert.equal(player.messages.at(-1), 'Dusk is defending himself with his wing! He absorbs the attack.');
 });
 
-test('the kill gives the fight duration from the bell and the personal best', () => {
-  const dusk = fakeGuardian(Common.ids.npcs.duskPhase4, 1689, 4573);
-  const fight = { stop: () => {} };
-  const roof = { fight, startedAt: 0, clearGuardians: () => {} };
-  dusk.__ggFight = fight;
-  dusk.__ggRoof = roof;
-  const player = fakePlayer();
-  const original = core.World.getProcessCycle;
-  core.World.getProcessCycle = () => 139;
-  try {
-    tasks = [];
-    Kills.guardianDeath({ npc: dusk, killer: player });
-    flush();
-  } finally {
-    core.World.getProcessCycle = original;
-  }
-  assert.equal(player.messages.at(-1), 'Fight duration: <col=ff0000>1:23.4</col>. Personal best: 1:23.4');
-  assert.equal(player.getAttribute(Common.BEST_ATTRIBUTE), 139);
+// The line itself, from a real kill: grotesque-guardians-combat-achievements.test.cjs.
+test('a duration of 100 ticks reads 1:00.0', () => {
   assert.equal(Common.formatTicks(100), '1:00.0');
-  tasks = [];
 });
 
 test('Dawn\'s and enraged Dusk\'s ranged hits land with well-formed projectiles (#1862)', t => {

@@ -20,6 +20,7 @@
 const fs = require("fs");
 const path = require("path");
 const { actionExperience } = require("../SkillActions");
+const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 
 const THIEVING_ANIMATION = 881;
 const PICKPOCKET_COOLDOWN_MS = 1200;
@@ -51,12 +52,6 @@ const ROGUE_SET_TEXT = 22;
 const ROGUE_SLOTS = ["HEAD_SLOT", "BODY_SLOT", "LEG_SLOT", "HANDS_SLOT", "FEET_SLOT"];
 const ROGUE_CHANCE_PER_PIECE = 0.15;
 const FIRE_CAPES = new Set(["fire cape", "fire max cape", "infernal cape", "infernal max cape"]);
-function clueItems() { return {
-  easy: [core.ItemIdentifiers.CLUE_SCROLL_EASY_, core.ItemIdentifiers.SCROLL_BOX_EASY_],
-  medium: [core.ItemIdentifiers.CLUE_SCROLL_MEDIUM_, core.ItemIdentifiers.SCROLL_BOX_MEDIUM_],
-  hard: [core.ItemIdentifiers.CLUE_SCROLL_HARD_, core.ItemIdentifiers.SCROLL_BOX_HARD_],
-  elite: [core.ItemIdentifiers.CLUE_SCROLL_ELITE_, core.ItemIdentifiers.SCROLL_BOX_ELITE_],
-}; }
 
 const DATA = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "pickpocketing.json"), "utf8"));
 const TARGETS = DATA.targets;
@@ -78,13 +73,20 @@ const POUCH_COINS = new Map(TARGETS.filter((t) => t.coinPouch).map((t) => [t.coi
 const caughtAt = new WeakMap();
 // The newest admitted attempt owns interaction cleanup and any requested repeat.
 const latestAttempt = new WeakMap();
-/** The attempt whose click marker speaks for each player, until its repeat is decided. */
+/** Each player's newest attempt, with its click marker or, once it asked for another go, the repeat waiting to start. */
 const marked = new WeakMap();
 
-/** A refused Pickpocket click on the same NPC (a double click) is no reason to end a chain: mark the attempt again. */
+/**
+ * A refused Pickpocket click on the same NPC (a double click) is no reason to end a chain, though the click cancelled
+ * the player's keyed tasks: mark the attempt again, or send its waiting repeat again. rsprox 1104 (Larcenist), ticks
+ * 13967 and 34163: a click on the tick an attempt succeeds, and the next attempt still comes a tick later.
+ */
 function remark(player, npc) {
   const attempt = marked.get(player);
-  if (attempt?.npc === npc && !attempt.unclicked.isRunning()) attempt.mark();
+  if (attempt?.npc !== npc) return;
+  if (attempt.repeat) {
+    if (!attempt.repeat.isRunning()) attempt.goAgain();
+  } else if (!attempt.unclicked.isRunning()) attempt.mark();
 }
 const CAUGHT_HOLD_TICKS = 3;
 /** The `catcher` NPCs walking towards a player, each to its approach task: one catch at a time. */
@@ -228,27 +230,6 @@ function tableRate(player, target, entry) {
   return rateOf(entry.rate);
 }
 
-/** Content may lift the clue cap and box the drops (a Deadman charm, `treasure-trails:scroll-boxes` and `:clue-item`). */
-function uncappedClues(player) {
-  const request = { player, unlocked: false };
-  pluginApi?.emitCustomEvent?.("treasure-trails:scroll-boxes", request);
-  return request.capacity === Infinity;
-}
-
-function clueItem(player, itemId) {
-  const request = { player, itemId };
-  pluginApi?.emitCustomEvent?.("treasure-trails:clue-item", request);
-  return request.itemId;
-}
-
-/** Wiki (Clue scroll): one clue of each tier at a time, in any form, carried or banked. */
-function ownsClue(player, tier) {
-  const names = new Set(["clue scroll", "clue bottle", "clue nest", "scroll box"].map((kind) => `${kind} (${tier})`));
-  const holds = (container) => container?.getItems?.().some((item) => item?.getAmount?.() > 0 && item.getId() > 0 &&
-    names.has(String(core.ItemDefinition.forId(item.getId())?.getName?.() ?? "").toLowerCase()));
-  return holds(player.getInventory()) || Array.from({ length: core.Bank.TOTAL_BANK_TABS }, (_, tab) => player.getBank(tab)).some(holds);
-}
-
 /** Any of these items carried, worn or banked: a target that hands out one at a time refuses. */
 function ownsAny(player, ids) {
   const wanted = new Set(ids);
@@ -277,10 +258,9 @@ function rollLoot(player, target, random = Math.random) {
     const multiplier = boost && entry.name ? boost(entry.name) : 1;
     if (random() >= rateOf(entry.rate) * multiplier) continue;
     if (entry.clue) {
-      // Wiki: rolling a clue while already holding one of that tier gives nothing.
-      if (!uncappedClues(player) && ownsClue(player, entry.clue)) return loot;
-      const [scroll, box] = clueItems()[entry.clue];
-      return [...loot, { id: clueItem(player, questComplete(player, "x_marks_the_spot") ? box : scroll), amount: 1, clue: true }];
+      // Wiki: rolling a clue the player can hold no more of gives nothing.
+      const id = awardClue(pluginApi, player, entry.clue, core.ItemIdentifiers[`CLUE_SCROLL_${entry.clue.toUpperCase()}_`]);
+      return id === null ? loot : [...loot, { id, amount: 1, clue: true }];
     }
     return [...loot, rolled(entry, roll(entry.amount, random))];
   }
@@ -316,7 +296,11 @@ function storedGems(player, id, amount) {
  */
 function giveLoot(player, target, loot, random = Math.random, multiplier = 1, extraPouchCoins = false) {
   // `single` loot is never doubled.
-  const times = target.single ? 1 : (random() < rogueDoubleChance(player) ? 2 : 1) * Math.max(1, multiplier | 0);
+  const rogueDoubled = !target.single && random() < rogueDoubleChance(player);
+  const times = target.single ? 1 : (rogueDoubled ? 2 : 1) * Math.max(1, multiplier | 0);
+  // After the success line, before the loot (https://rsprox.com/recordings/669231df71e54e08b040dac9666a414d/?from=7030&to=7032#t7031).
+  // Ours: nothing is said when there is only a clue, which is never doubled.
+  if (rogueDoubled && loot.some(({ clue }) => !clue)) say(player, target, "Your rogue clothing allows you to steal twice as much loot!");
   const inventory = player.getInventory();
   const given = [];
   for (const item of loot) {
@@ -688,6 +672,12 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     core.TaskManager.submit(this.unclicked);
   }
 
+  /** The next attempt, a tick later; keyed to the player, so any click cancels it. */
+  goAgain() {
+    this.repeat = new core.CountdownTask(this.player.getIndex(), 1, () => pickpocketAgain(this.event));
+    core.TaskManager.submit(this.repeat);
+  }
+
   /** Ends the attempt with `show`'s refusal, and the player stops tracking the NPC. */
   refuse(show) {
     const { player, npc } = this;
@@ -740,7 +730,7 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
     // while the player still tracks this NPC, since a click between the attempt and this outcome (a Walk) has
     // already cleared that, and this task, not keyed to the player, still resolves.
     if (done.again && this.unclicked.isRunning() && player.getInteractingMobile?.() === npc) {
-      core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
+      this.goAgain();
       return;
     }
     // Not for a `catcher`: one still walking up never reports back, so its blocked strike ends the chain.
@@ -748,7 +738,7 @@ function pickpocketTask(player, npc, target, name, event) { return new (class ex
       caught.afterStrike = (stunned) => {
         if (!this.unclicked.isRunning() || player.getInteractingMobile?.() !== npc) return;
         if (stunned) player.setMobileInteraction(null);
-        else core.TaskManager.submit(new core.CountdownTask(player.getIndex(), 1, () => pickpocketAgain(event)));
+        else this.goAgain();
         this.unclicked.stop();
       };
       return;

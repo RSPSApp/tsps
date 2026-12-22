@@ -515,15 +515,29 @@ The Wiki pools every league's points. This server knows one league per account, 
 character played. On this server's NPC spawns only `::leagueshop` reaches the shop: the one Leagues
 Tutor spawned (315, Lumbridge) has neither Trade nor Rewards.
 
-### Reloaded animation scrolls
+### League animation scrolls
 
 The Trailblazer Reloaded reward scrolls unlock their cosmetic override when read (Wiki "Animation
 overrides"): the home teleport (`combat/HomeTeleports.plugin.js`, picker entry 7, 21 ticks), and
 death, Vengeance and alchemy (`combat/AnimationOverrides.plugin.js`). The cache's picker (525)
 toggles them: the spell's "Animation" option, or "Can I change how I die?" at Death. Sequence ids are
 the cache's; no recording shows one, so timing, the dialogue lines beyond the Wiki's and which
-respawn tick plays are ours. Not done: the rejuvenation pool scroll (the POH pool's theme) and the
-Raging Echoes scrolls.
+respawn tick plays are ours. The Raging Echoes death and Astral Contact scrolls work
+the same way (the picker's Raging Echoes entries; Astral Contact unlocks by bit 1 of varp 4565).
+Not done: the rejuvenation pool scroll (the POH pool's theme) and the Raging Echoes house scrolls.
+
+### God Wars Dungeon kill count
+
+A league character's God Wars kill count never goes down: the boss doors (Nex's too) and the rope
+keep it (`godwars:keep-essence`; Wiki, "Revenant Cave Tweaks and Leagues II Fixes"). The first 40
+kills are still needed.
+
+### Player-owned house kits
+
+The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus
+and marble portal scrolls decorate their piece (`skills/construction/Ornaments.Construction.js`): use
+the scroll on it in building mode; "Revert" (the pool) or "Remove" gives the scroll back and leaves
+the furniture. Not done: the Raging Echoes rug and curtains, and the Demonic Pacts throne scroll.
 
 ## Shattered Relics
 
@@ -533,6 +547,9 @@ Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMo
 March 2022, before the captures' rev 223), so every packet is from the cache's scripts and every
 rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (varbit 10032).
 
+- **Catherby:** a new character starts beside the Sage and every spellbook's home teleport goes
+  there (Wiki, Shattered Relics League; the tile is ours). Unlocking Obor, Bryophyta or Skotizo
+  gives 5 giant keys, mossy keys or dark totems (Wiki /Guide), into the inventory, else the bank.
 - **Side panel (736):** the journal's Leagues tab mounts it instead of 656
   (`journal.sidePanelByLeague`). It draws points, tasks and Sage's Renown from varps. Its Info
   button opens the Info panel, Tasks emits `league:open-tasks` (the task list, `Interface.LeagueTasks`
@@ -662,8 +679,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   the workbench's flatpacks, through House's `useMaterials`), Enchanted Jeweler
   `magic:enchant-pieces` (jewellery only, not a quest's enchanted rod or sickle),
   Rumple-Bow-String `magic:spell-batch` (Spin Flax) and Alchemaniac `magic:alchemy-policy` (High
-  Alchemy only, by the policy's new `high`). Rune Escape zeroes the Ourania Altar's mind, body and
-  elemental weights (`runecrafting:ourania-weights`), the rest keeping their odds against each
+  Alchemy only, by the policy's new `high`). Rune Escape zeroes the Ourania Altar's mind weight at level 1, body too at 2, and
+  the four elemental weights at 3 (`runecrafting:ourania-weights`), the rest keeping their odds against each
   other (ours; the Wiki only says those runes are no longer received).
 
 - **Skilling effects** (`league/FragmentSkilling.LeagueMode.js`, data `skillingEffects`): the
@@ -691,7 +708,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   Motherlode Mine's golden nuggets and Fossil Island's unidentified fossils, from drift nets and
   the Volcanic Mine, likelier) pay x2/x3/x4, through the
   minigames' `minigame:points` (tier passives, below) and new `minigame:chance`, and the quest's
-  `big-chompy-bird-hunting:kill-credit`.
+  `big-chompy-bird-hunting:kill-credit`. Rogues' Chompy Farm also raises the Rogues' Den maze safe's chance by 10/20/40% of itself (ours: the safe's roll is Mod Ash's slip chance, scaled).
 - **The Sage's items** (`league/FragmentSage.LeagueMode.js`, data `sageEffects`): Endless
   Knowledge, Last Recall and Trailblazer give the item their set struct names (param 1471: the
   Arcane grimoire, the Crystal of memories, which this cache calls Crystal of Echoes, and the
@@ -709,7 +726,12 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   second Teleport-back returns to where the first was used. Home teleports, fairy rings, spirit
   trees and Wilderness obelisks move the player themselves and send the same event. The waystone's Teleport lists the league's twelve
   waystones in pages, not past Wilderness level 20, Canifis needing Priest in Peril and Prifddinas
-  Song of the Elves; the tiles are this server's (the Wiki names only the towns).
+  Song of the Elves.
+- **Waystones** (`league/Waystones.LeagueMode.js`): the twelve stand at the Wiki's pins (Waystone
+  (Shattered Relics League)) as the cache's multilocs 43068-43079 (varbits 13509-13520). Activate
+  turns one on for the character; its Teleport offers the other activated ones. The portable
+  waystone reaches all twelve. Arriving beside a stone (south where it is free), the two messages and
+  requiring activation at both ends are this server's.
 
 - **Slot passives:** this league has no relic tiers; its tiers are the fragment slots (Wiki
   /Shattered_Relics_League, Tiers), so `Fragments.LeagueMode` answers `league:highest-tier` with
@@ -782,11 +804,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   mode) ask `league:boss-locked` too, and refuse the way in before any warning (refusing entry is
   ours).
 
-Not yet: the Rogues' Den safe (Rogues' Chompy Farm's likelier crack: the Wiki names the safe at
-the end of the maze, whose roll here is a slip chance it gives no base for); Plank
-Stretcher outside a house build, as Mahogany Homes; the ranged weapons' own charges, which
-no hook reports; the league's waystone objects themselves (only the portable one's teleports
-are here). Fishing has no clue bottles of
+Not yet: the ranged weapons' own charges, which
+no hook reports. Fishing has no clue bottles of
 its own, so Message In A Bottle reaches only Hunter's aerial fishing and drift nets for bottles.
 A listed fragment can also be dragged onto a slot (no recording; the cache's drag scripts):
 each fragment's icon gets DEPTH1, a slot's fragment (735:36) and its frame (735:35) DRAGTARGET,
@@ -902,15 +921,15 @@ varp `league_relic_effect_toggle_1` with the recorded "Relic - ..." lines (237/0
 | 4 | Conniving Clues | done |
 | 4 | Butler's Bell | done but for the bell's Check (its line is in no source): Ring summons the Demon butler beside its owner (not in an instance; in view, he asks to be spoken to), one job of the cache's butlers_bell_actions at its rate a minute or half that processed, rolled on the Wiki's weighted tables, reckoned from the clock (offline too), 10 XP a processed item in the row's skill; Talk-to and Collect as the Wiki transcript, the collection shown on 954. Ours, unsourced: the job menu (the cache's nouns), where he stands and when he leaves, the collection banked, and the stop at the change's collection (his work stops until a new job is assigned — nothing accrues while the player is away or re-talks, offline too; a request left half-done leaves the old job running, as live); the new-job flow itself (apology, collection, conversation ended; the player re-talks for the new job) is the live transcript's (`league-butlers-bell.json` `_ours`) |
 | 5 | Nature's Accord | partial: noted yields, undying crops, kept seeds, the Fairy mushroom (its real fairy ring dials and spirit tree menu, as Fairy's Flight), Tree Gnome Village on unlock, no Farming level to plant, make a seedling or a scarecrow (`farming:level-rules`); the Tithe Farm too (Wiki: seeds saved 20% of the time, any seed at level 1 (also from the seed table), plants that cannot die, tenfold fruit and harvest XP: `tithe-farm:plant-rules`, `tithe-farm:pick`, `farming:level-rules` kind `tithe`); not the spirit tree count |
-| 5 | Larcenist | partial: sure pickpockets, tenfold pouches and noted loot, repeats, stalls that stay stocked and guards that never catch you (`thieving:stall-watch`); a repeating pickpocket follows the NPC as it wanders (1104-1106: the player steps with it, no clicks, an attempt every 2 ticks until a click or the pouch limit); not the Varlamore house valuables: house thieving (stealing valuables) is not on the server, a minigame of its own |
+| 5 | Larcenist | partial: sure pickpockets, tenfold pouches and noted loot, repeats, stalls that stay stocked and guards that never catch you (`thieving:stall-watch`); a repeating pickpocket follows the NPC as it wanders (1104-1106: the player steps with it, no clicks, an attempt every 2 ticks until a click or the pouch limit); tenfold Varlamore house valuables (`house-robbery:loot`) |
 | 5 | Soul Harvest | partial: shards from bones, ashes (our 0.8 x XP; the Wiki gives none), crops (`farming:harvested`, as well as the crop itself, one a 4 base XP: before Nature's Accord's tenfold, Wiki Notes) and health checks (`farming:check-health`), bound as pure essence, at the Ourania Altar and for combination runes too, and as dark essence fragments at Kourend's Blood Altar (`runecrafting:essence`), sacrificed at the Teomat's libation bowl (550 Prayer XP a 100, no wine: `LibationBowl.RalosRise.js`); not the minigame altars |
 | 6 | Grimoire | done (every prayer as well) |
 | 6 | Eternal Sustenance | done |
 | 6 | Culling Spree | partial: the three-task choice, one a boss from the unlocked areas with Like a Boss, and a typed count of 5-200 (`slayer:task-offer`, a chatbox menu: no Leagues VI recording has a Culling Spree holder, and the cache's slayer_task_choice (236) is now Mortimer's, reading his rows), free perks, elite clues per superior, a 50% second superior (`slayer:superior-again`), the Slayer helmet (i)'s boosts and protection unworn (`slayer:helmet`); its facemask and nose peg protection also covers Nex's Smoke virus, Duke Sucellus's gas, the sulphur mine (clouds and mining) the Smoke Dungeon's smoke and the Blood Moon Rises' Wyrd screech; not the equipment screen's Slayer line, which reads the worn item |
-| 7 | Flow State | done but for stealing valuables (not on the server) and diabolic worms (no Fishing spot uses them here): a 2-tick pace for Fishing, Mining, Woodcutting, Cooking, Firemaking (lighting, campfire tending), bone offering, Fletching, Smithing (furnace, anvil, cannonballs: the Wiki's current list), Crafting, Farming (raking, harvesting), alchemy, Superheat Item, enchanting and transmutation (`skills:action-interval`), Wintertodt's root chopping and fletching and brazier lighting, Tempoross's harpooning, with a fletching knife's tick off after it (1 tick) |
+| 7 | Flow State | done: a 2-tick pace for Fishing, Mining, Woodcutting, Cooking, Firemaking (lighting, campfire tending), bone offering, Fletching, Smithing (furnace, anvil, cannonballs: the Wiki's current list), Crafting, Farming (raking, harvesting), alchemy, Superheat Item, enchanting and transmutation (`skills:action-interval`), Wintertodt's root chopping and fletching and brazier lighting, Tempoross's harpooning, stealing valuables' searches, with a fletching knife's tick off after it (1 tick) |
 | 7 | Reloaded | done (a pick from tiers 1 to 6) |
-| 8 | Executioner | done: the execute (never Yama or the Gemstone Crab) and the axe's 6 tiles of reach for its owner, 8 on Longrange (`onCombatAttackDistance` over the profile's 5, 7 on Longrange: its `longRangeFightType`; Trailblazer Reloaded's stays 5 and 7) |
-| 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Auto-loot (Wiki): while the minion is out and Looting items is on, the owner's kill drops worth at least the threshold (Grand Exchange value of one) are taken from the floor through the ground pickup (a second looting bag stays, herbs and gems go to an open herb sack or gem bag when the noted setting is off; every pile that will not be noted, a fire feather say, is offered to the pickup hooks first so quest guards apply), noted by the noted setting, while the inventory has room, once every `npc-drops:generated` listener has run and the drops are placed (`npc-drops:placed`: a drop another plugin claims, or one that merged into a stack the player dropped earlier, is never looted; where and when are ours: no source says). Not the AoE (no source gives its reach), whose setting is stored for it |
+| 8 | Executioner | done: the execute (never Yama or the Gemstone Crab) and the axe's 6 tiles of reach for its owner, 8 on Longrange (`onCombatAttackDistance` over the profile's 5, 7 on Longrange: its `longRangeFightType`; Trailblazer Reloaded's stays 5 and 7); the Gauntlet takes it in (`gauntlet:starting-kit`) |
+| 8 | Minion | partial: Blow summons the minion for 30 minutes with the recorded melee spawn and the client's buff timer (league_guardian_active, map_clock), Banish; it follows and fights its owner's NPC, or with none the NPC fighting its owner (never a player, Yama or the Gemstone Crab), every 3 ticks in the target's weakest style, attack roll 45,000, 3 to 10 +2 a unique Zamorak item fed to the whistle (up to five, the Wiki's list by id), each hit holding off the target's regeneration; a thrall's pursuit and reach (ours). Its look is the cache's debug_thrall_imp_melee / _ranged / _magic, transformed on a change of style: the models and bas live dresses league_guardian in (server-only columns). The whistle's Rules set league_guardian_aoe_disabled, _follow_disabled (honoured: it waits between fights), _pickup_items_disabled, _pickup_noted_disabled and league_guardian_pickup_value, saved and sent at login; Check says the time left (both unrecorded: lines ours). Auto-loot (Wiki): while the minion is out and Looting items is on, the owner's kill drops worth at least the threshold (Grand Exchange value of one) are taken from the floor through the ground pickup (a second looting bag stays, herbs and gems go to an open herb sack or gem bag when the noted setting is off; every pile that will not be noted, a fire feather say, is offered to the pickup hooks first so quest guards apply), noted by the noted setting, while the inventory has room, once every `npc-drops:generated` listener has run and the drops are placed (`npc-drops:placed`: a drop another plugin claims, or one that merged into a stack the player dropped earlier, is never looted; where and when are ours: no source says). Not the AoE (no source gives its reach), whose setting is stored for it; the Gauntlet takes it in (`gauntlet:starting-kit`) |
 | 8 | Flask of Fervour | done: explosions 1, 3 and 5 ticks on with the recorded impacts (237/01158), 30% to players the area lets the owner fight; the buff bar's cooldown varp as the map_clock tick it ends on (the clock + 301 on Activate, each cut, at login), now that core sends map_clock every tick |
 
 Barbarian Gathering uses the cache sequences for tool-free mining and woodcutting

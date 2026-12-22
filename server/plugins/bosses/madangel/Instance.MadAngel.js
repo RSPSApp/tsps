@@ -203,7 +203,7 @@ function graveOutside(request) {
 }
 
 function attachInstance(api) {
-  api.persistAttribute(Common.INSIDE_ATTRIBUTE);
+  api.persistAttribute(Common.INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
 }

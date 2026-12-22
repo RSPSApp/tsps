@@ -19,8 +19,8 @@
  *   as "Blood moon helm" before the rename.
  * - Repair (EquipmentRepair): 500 coins per point lost (Wiki; Module:Moons item repair calculator 15110655), to the
  *   new piece (2600 ticks 3564-3568).
- * - Death (Wiki: Items Kept on Death 15433911, degradeable items): an unkept new or used piece goes to a player
- *   killer in the Wilderness as its broken form; after a PvM death nothing breaks and an unkept used piece goes to
+ * - Death (Wiki: Items Kept on Death 15433911, degradeable items): an unkept new or used piece goes to the
+ *   killer on a PvP death (PlayerDeathTask.isPvpDeath) as its broken form; after a PvM death nothing breaks and an unkept used piece goes to
  *   the grave; the Items Kept on Death preview follows this, showing a used piece lost in the Wilderness.
  *
  * Ours, each because no recording or Wiki text covers it:
@@ -152,13 +152,13 @@ function breakOnDrop({ item }) {
 }
 
 /**
- * A player kill in the Wilderness or on PvP-world ground (as Barrows', Wilderness.isIn) gives the killer an unkept
+ * A dangerous PvP death (as Barrows', PlayerDeathTask.isPvpDeath) gives the killer an unkept
  * new or used piece broken; after any other death it is lost as it is. A death that keeps everything (an owner's or a
  * developer's) breaks nothing. The broken piece is tradeable, so a loot key takes it: the used piece's drop was judged
  * before this hook, as untradeable.
  */
 function breakOnDeath(event) {
-  const pvp = event.killer?.isPlayer?.() === true && event.killer !== event.player && core.Wilderness.isIn(event.player);
+  const pvp = core.PlayerDeathTask.isPvpDeath(event.player, event.killer);
   const id = event.item?.getId?.();
   if (!pvp || event.kept || event.shouldDropItems === false || (!isNew(id) && !isUsed(id))) return;
   setCharges(event.item, 0);

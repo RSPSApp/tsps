@@ -482,7 +482,7 @@ function attach(pluginApi) {
   core = pluginApi.core;
   defineAreas();
   api.persistAttribute(Shared.DEATHS_ATTRIBUTE, 0);
-  api.persistAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, false);
+  api.persistAttribute(Shared.INSIDE_PRIVATE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(TAALA_INTRO_ATTRIBUTE, false);
   api.persistAttribute(ENCOUNTERED_ATTRIBUTE, false);
   api.onServerStartup(startPublic);

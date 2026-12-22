@@ -118,6 +118,7 @@ function indexTransports(data) {
  *   { menu, id, object }, or null; used where no transport row crosses the wall
  * @param usable (transport) => true when the route may take it
  * @param goalReach how close to `to` counts as there (0: the exact tile)
+ * @param box { minX, minY, maxX, maxY } or null: steps outside it are not taken (a coarse route's hop, TravelAreas)
  * @returns {{ steps: {x, y, z, via?}[], cost, expansions } | null} where `via` is the transport
  *   that reached that step (walks have none)
  */
@@ -127,11 +128,51 @@ function planTravel(options) {
 }
 
 /**
+ * The tiles one step from (x, y, z), as searchTravel takes them: straight and diagonal walks, a closed door no transport row crosses
+ * (door cost), and the transports clicked from that tile (`transports: false` leaves them out). Each `{ x, y, z, cost, via? }`.
+ */
+function stepsFrom(x, y, z, { getFlag, transportsAt, doorAt = () => null, usable = () => true, transports = true }) {
+  const out = [];
+  for (const move of STRAIGHT) {
+    const nx = x + move.dx;
+    const ny = y + move.dy;
+    const flag = getFlag(nx, ny, z);
+    if (flag & FLOOR_BLOCKED) continue;
+    // A closed door blocking its whole tile (a diagonal door, a gate loc) is opened like one in a wall.
+    const onTile = (flag & LOC) !== 0;
+    if (onTile || flag & move.wall) {
+      // Through a wall only by a closed door with no transport row of its own.
+      if (transportsAt(x, y, z).some(({ to: [tx, ty, tz] }) => tx === nx && ty === ny && tz === z)) continue;
+      const found = onTile ? doorAt(nx, ny, z) : doorAt(nx, ny, z) ?? doorAt(x, y, z);
+      const door = found && { ...found, from: [x, y, z], to: [nx, ny, z] };
+      if (door && usable(door)) out.push({ x: nx, y: ny, z, cost: DOOR_COST, via: door });
+      continue;
+    }
+    out.push({ x: nx, y: ny, z, cost: 1 });
+  }
+  for (const move of DIAGONAL) {
+    const nx = x + move.dx;
+    const ny = y + move.dy;
+    if (getFlag(nx, ny, z) & (BLOCKED | move.corner)) continue;
+    if (getFlag(nx, y, z) & (BLOCKED | move.x)) continue;
+    if (getFlag(x, ny, z) & (BLOCKED | move.y)) continue;
+    out.push({ x: nx, y: ny, z, cost: 1 });
+  }
+  for (const transport of transports ? transportsAt(x, y, z) : []) {
+    if (!usable(transport)) continue;
+    const [tx, ty, tz] = transport.to;
+    const span = chebyshev({ x, y }, { x: tx, y: ty });
+    out.push({ x: tx, y: ty, z: tz, cost: Math.max(1, transport.ticks ?? span, span <= 1 ? DOOR_COST : 0), via: transport });
+  }
+  return out;
+}
+
+/**
  * planTravel as a generator: the same search, yielding after every `slice` expansions (never, by default) so a caller can spread
  * one search over several game ticks. Its return value is planTravel's; `limited` marks a search stopped by `maxExpansions`
  * with tiles still open (unknown, not proven unreachable), on a null result as `{ limited: true }`.
  */
-function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS, slice = Infinity }) {
+function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, usable = () => true, goalReach = GOAL_REACH, maxExpansions = MAX_EXPANSIONS, slice = Infinity, box = null }) {
   const g = new Map();
   const parent = new Map();
   const via = new Map();
@@ -174,36 +215,10 @@ function* searchTravel({ from, to, getFlag, transportsAt, doorAt = () => null, u
       found = current;
       break;
     }
-    for (const move of STRAIGHT) {
-      const nx = x + move.dx;
-      const ny = y + move.dy;
-      const flag = getFlag(nx, ny, z);
-      if (flag & FLOOR_BLOCKED) continue;
-      // A closed door blocking its whole tile (a diagonal door, a gate loc) is opened like one in a wall.
-      const onTile = (flag & LOC) !== 0;
-      if (onTile || flag & move.wall) {
-        // Through a wall only by a closed door with no transport row of its own.
-        if (transportsAt(x, y, z).some(({ to: [tx, ty, tz] }) => tx === nx && ty === ny && tz === z)) continue;
-        const found = onTile ? doorAt(nx, ny, z) : doorAt(nx, ny, z) ?? doorAt(x, y, z);
-        const door = found && { ...found, from: [x, y, z], to: [nx, ny, z] };
-        if (door && usable(door)) relax(current, key(nx, ny, z), DOOR_COST, door);
-        continue;
-      }
-      relax(current, key(nx, ny, z), 1, null);
-    }
-    for (const move of DIAGONAL) {
-      const nx = x + move.dx;
-      const ny = y + move.dy;
-      if (getFlag(nx, ny, z) & (BLOCKED | move.corner)) continue;
-      if (getFlag(nx, y, z) & (BLOCKED | move.x)) continue;
-      if (getFlag(x, ny, z) & (BLOCKED | move.y)) continue;
-      relax(current, key(nx, ny, z), 1, null);
-    }
-    for (const transport of transportsAt(x, y, z)) {
-      if (!usable(transport)) continue;
-      const [tx, ty, tz] = transport.to;
-      const span = chebyshev({ x, y }, { x: tx, y: ty });
-      relax(current, key(tx, ty, tz), Math.max(1, transport.ticks ?? span, span <= 1 ? DOOR_COST : 0), transport);
+    for (const step of stepsFrom(x, y, z, { getFlag, transportsAt, doorAt, usable })) {
+      // A hop of a coarse route (TravelAreas) stays inside its areas: `box` { minX, minY, maxX, maxY }.
+      if (box && (step.x < box.minX || step.x > box.maxX || step.y < box.minY || step.y > box.maxY)) continue;
+      relax(current, key(step.x, step.y, step.z), step.cost, step.via);
     }
   }
   if (found === null) return open.size > 0 && expansions >= maxExpansions ? { limited: true, expansions } : null;
@@ -312,4 +327,4 @@ function skipPlan(tiles, { areaAt, unsafe = () => false, margin = SKIP_MARGIN, m
   return steps;
 }
 
-module.exports = { planTravel, searchTravel, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };
+module.exports = { planTravel, searchTravel, stepsFrom, toLegs, indexTransports, unmetRequirements, skipPlan, key, BLOCKED };

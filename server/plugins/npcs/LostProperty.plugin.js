@@ -21,7 +21,7 @@
  *
  * The fee comes out of the inventory first, then the bank, when the inventory is short (Wiki:
  * "taken directly from the player's bank"). Not done: items kept in the player-owned house
- * counting as owned.
+ * counting as owned, and Perdu's owed quest experience (greeting, below).
  */
 const DATA = require("./data/lost-property.json");
 
@@ -189,6 +189,19 @@ function fromDialogue(request) {
   })());
 }
 
+/**
+ * Perdu's first line (Wiki: Transcript:Perdu). Live offers the experience owed for quests finished before
+ * their rewards were raised (30 November 2022, 3 November 2026). Our saves keep no record of the
+ * experience a quest paid, so nobody is known to be owed any: he greets everyone with his shop, as the
+ * Lumbridge Guide skips the same offer (lumbridgeguide/Dialogue.LumbridgeGuide.js).
+ */
+function greeting({ pages, text }) {
+  if (!pages?.some(({ page }) => page === "Perdu")) return null;
+  if (text === "If the player has experience to claim:") return false;
+  if (text === "If the player does not have experience to claim:") return true;
+  return null;
+}
+
 function listOpen(player) {
   return player.getInterfaceId() === cache().group && player.getHitpoints?.() > 0;
 }
@@ -313,6 +326,7 @@ module.exports = {
     api.persistAttribute(NO_WARNING_ATTRIBUTE, false);
     api.onNpcsInteraction(["Perdu", "Chris"], { Trade: trade });
     api.onInterfaceActionClick(click);
+    api.onNpcDialogueCondition(greeting);
     api.onCustomEvent("npc-dialogue:action", fromDialogue);
   },
   _test: { available, rowsByItem, claimedTier, masks, open, trade, fromDialogue, setApi(value) { pluginApi = value; core = value.core; rows = null; ids = null; } },

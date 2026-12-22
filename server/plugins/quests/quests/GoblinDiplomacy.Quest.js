@@ -660,5 +660,5 @@ module.exports = function registerGoblinDiplomacyQuest(api) {
   api.onNpcInteraction("General Bentnoze", { "Talk-to": handleGeneralTalk });
   api.onNpcInteraction("General Wartface", { "Talk-to": handleGeneralTalk });
   api.persistAttribute(CRATES_ATTRIBUTE, 0);
-  api.persistAttribute(LEGACY_SCENE_ATTRIBUTE, 0);
+  api.persistAttribute(LEGACY_SCENE_ATTRIBUTE, 0, { boundToPlace: true });
 };

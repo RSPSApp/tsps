@@ -120,6 +120,7 @@ function playerFixture(options = {}) {
     getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, isMovementBlocked: () => false }),
     setForceMovement(move) { this.forceMovement = move; },
     setPositionToFace() {},
+    busy: () => false,
     getForceMovement() { return this.forceMovement ?? null; },
     performAnimation(animation) { calls.push(['animation', animation?.getId?.()]); },
     sendMessage(text) { messages.push(text); },

@@ -35,6 +35,7 @@ const ThroneRoom = require("./ThroneRoom.Construction");
 const Menagerie = require("./Menagerie.Construction");
 const Decorations = require("./Decorations.Construction");
 const GoblinDecorations = require("./GoblinDecorations.Construction");
+const Ornaments = require("./Ornaments.Construction");
 const GamesRoom = require("./GamesRoom.Construction");
 const CombatRings = require("./CombatRings.Construction");
 const Tea = require("./Tea.Construction");
@@ -310,6 +311,7 @@ function enterHouse(player, buildingMode, diaryEntryContext = null, via = "telep
   syncHouseOptions(player);
   syncKickOption(player);
   GoblinDecorations.onHouseEnter(player, house);
+  if (house?.owner === player) Ornaments.syncVarbits(house);
   SuperiorGarden.onHouseEnter(player, house);
   if (via === "options") player.sendMessage(buildingMode ? "Building mode is now on." : "Building mode is now off.");
   if (canCreditDiaryTask && house.owner === player && houseFor(player) === house) {
@@ -1104,6 +1106,11 @@ function isSeated(player) {
   return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.sitting ? seat.location : seat.front);
 }
 
+/** "avas-device:drop": an Ava's device can't leave its find in building mode or by a seat (Wiki: Ava's device). */
+function refuseDeviceDrop(request) {
+  if (isBuildingMode(request.player) || isSeated(request.player)) request.refused = true;
+}
+
 function toggleBuildingMode(player, house, on) {
   if (house.buildingMode === on) return;
   closeHouseOptions(player);
@@ -1774,7 +1781,7 @@ function onObject(event) {
 }
 
 function onItemOnObject(event) {
-  if (Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event)) return true;
+  if (Ornaments.useScroll(event) || Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event)) return true;
   if ((event.itemId === TINDERBOX_ID || event.itemId === ItemIdentifiers.MARRENTILL) && Altars.lightHouseBurner(event)) return true;
   if (!HAMMERS.includes(event.itemId) && event.itemId !== SAW_ID) return false;
   return openBuildMenu(event);
@@ -1785,6 +1792,7 @@ function handleFurnitureAction(event) {
   if (!house) return;
   const action = event.definition?.getInteractions()?.[event.clickType - 1]?.toLowerCase();
   if (action === "sit-on" && sitOnChair(event)) { event.handled = true; return; }
+  if ((action === "remove" || action === "revert") && Ornaments.takeOff(event)) { event.handled = true; return; }
   if (action === "remove") { if (tryRemoveFurniture(event)) event.handled = true; return; }
   if (action === "upgrade") {
     if (!isBuildingMode(event.player)) { event.player.sendMessage("Only the owner can upgrade furniture in building mode."); event.handled = true; return; }
@@ -2171,6 +2179,7 @@ function attach(api) {
   Menagerie.attachMenagerie(api);
   Decorations.attachDecorations(api);
   GoblinDecorations.attachGoblinDecorations(api);
+  Ornaments.attach(api);
   GamesRoom.attachGamesRoom(api);
   CombatRings.attachCombatRings(api);
   Tea.attachTea(api);
@@ -2231,6 +2240,7 @@ function attach(api) {
   api.onCustomEvent("construction:spirit-tree", spiritTreeHouse);
   api.onCustomEvent("construction:spirit-tree-travel", spiritTreeTravel);
   api.onCustomEvent("construction:exit-house", exitHouseTo);
+  api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);
   api.onPlayerBeforeDeath(safeHouseDeath);
   api.onPlayerLogin(loginHouse);

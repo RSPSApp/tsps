@@ -73,6 +73,9 @@
   },
 
   "_sage": "The Sage (Wiki The_Sage_(Shattered_Relics_League)): NPC 11232 (Talk-to, Check-pets, Collect-items) at Catherby, 2774, 3433, the league's Leagues Tutor. No spawn is recorded and the main world's spawns don't have it, so a world running this league spawns it there. Talk-to plays its transcript; its \"Do I have any League items to collect?\" and Collect-items hand over `items`: per quest pack, what the Wiki's /Unlocks table says can be claimed from the Sage (Gnome I the Karamjan monkey greegree, Elf I Iban's staff, Elf II a crystal shield or a crystal bow, Morytania II Drakan's medallion, Fairy I magic secateurs and a Dramen staff, Heroes ice gloves), for every pack unlocked, its prerequisites too. An inner list is a choice of one. The Sage gives what the character owns none of (carried, worn or banked; the transcript: \"It doesn't look like you need any League items right now\"), so a lost one can be collected again, and one a quest's own reward gave (A Taste of Hope's medallion, Roving Elves' crystal bow or shield) isn't given twice. The crystal pair is the new crystal bow / shield Roving Elves gives.",
+  "_home": "Wiki Shattered Relics League: players begin on the outskirts of Catherby, by The Sage, and the home teleport of every spellbook is redirected to Catherby. The tile beside the Sage is this server's.",
+  "home": [2772, 3433, 0],
+
   "sage": {
     "npc": 11232,
     "spawn": [2774, 3433, 0],
@@ -122,6 +125,12 @@
       "npcParam": 1436,
       "entryChildren": 4,
       "selectChild": 0,
+      "_unlockItems": "Wiki /Guide, Bosses footnotes: unlocking these provides 5 keys or totems (giant key, mossy key, dark totem).",
+      "unlockItems": {
+        "7416": { "item": 20754, "amount": 5 },
+        "8195": { "item": 22374, "amount": 5 },
+        "7286": { "item": 19685, "amount": 5 }
+      },
       "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks: their doors and boat ask `league:boss-locked`, as the Gauntlet's entrance and Zulrah's boat do. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
       "messageCooldownMs": 6000,
       "names": {
@@ -309,7 +318,7 @@
     "dineAndDash": { "fragment": 40, "kinds": ["cook"] },
     "mixologist": { "fragment": 43, "secondarySavePercent": [20, 50, 100] },
     "justDruid": { "fragment": 44, "kinds": ["clean"] },
-    "runeEscape": { "fragment": 48, "runes": ["MIND_RUNE", "BODY_RUNE", "AIR_RUNE", "WATER_RUNE", "EARTH_RUNE", "FIRE_RUNE"] },
+    "runeEscape": { "fragment": 48, "runesByLevel": [["MIND_RUNE"], ["BODY_RUNE"], ["AIR_RUNE", "WATER_RUNE", "EARTH_RUNE", "FIRE_RUNE"]] },
     "rootyTooty": { "fragment": 47 },
     "theAlchemist": { "set": 2, "actions": 28, "batch": { "COOKING": ["cook", "wine"], "HERBLORE": ["clean", "mix"] } },
     "theCraftsman": {
@@ -352,7 +361,7 @@
   "_minigameEffects": "The minigame fragments (Wiki /Fragments and each fragment's page), used by plugins/modes/league/FragmentMinigames.LeagueMode.js. Each level's number in the cache (params 1456-1458: 100/200/300) is the percent more of a minigame's points (`minigame:points`) or chance (`minigame:chance`): x2/x3/x4. `points` names the minigames whose `minigame:points` { player, minigame, points } a fragment raises (the tier passives' event), `chances` the minigame and kind of each find. Rogues' Chompy Farm's chompy kills a kill counts for are only in its level texts (2/3/4). Barbarian Assault's honour points count with Barbarian Pest Wars (`minigame:points`). Not here: the Rogues' Den safe (this server has none). Fossil Island's fossils here are Hunter's drift nets' and the Volcanic Mine's side finds; numulite is no fossil.",
   "minigameEffects": {
     "barbarianPestWars": { "fragment": 51, "points": ["pest-control", "soul-wars", "barbarian-assault"] },
-    "roguesChompyFarm": { "fragment": 52, "points": ["tithe-farm"], "chompyKills": [2, 3, 4] },
+    "roguesChompyFarm": { "fragment": 52, "points": ["tithe-farm"], "chompyKills": [2, 3, 4], "mazeSafeChance": [10, 20, 40] },
     "mothersMagicFossils": {
       "fragment": 53,
       "points": ["mage-training-arena"],
@@ -360,7 +369,7 @@
     }
   },
 
-  "_sageEffects": "The three sets that give an item (Wiki /Fragments and each set's page), used by plugins/modes/league/FragmentSage.LeagueMode.js. The item is the set struct's param 1471 (the Arcane grimoire, the Crystal of memories, which this cache names Crystal of Echoes, and the Portable waystone). The Wiki says the Sage gives it; here it is handed over when the set becomes active and the character holds none (in the inventory, worn, banked, in its grave, at Death's Office or with an item-retrieval NPC), into the inventory, else the bank, else the floor (ours). Like the Arcane grimoire (Leagues polish), holding the item is the token: it keeps working when the set comes off (the Wiki doesn't say). The Crystal of memories' Teleport-back returns to where the character's last teleport began, unless that was in an instance or `noRecall` (the Wiki's exclusions this server has: Fossil Island's underwater area, Entrana, the rune essence mine, Pyramid Plunder, the Agility Pyramid's upper floors, Mogre Camp and Crash Island's dungeon; the boxes are ours). Every teleport counts, the crystal's own too (so a second Teleport-back returns to where the first was used), and home teleports, fairy rings, spirit trees and Wilderness obelisks, which move the player themselves, send the same `teleport:landed`, up to Wilderness level 20 (ours). The Portable waystone teleports to any of the league's twelve waystones (Wiki: Waystone (Shattered Relics League)), not past Wilderness level 20 (Wiki), with the quest a place needs; the Wiki names only the towns, so every tile is this server's (city teleport landings where one exists).",
+  "_sageEffects": "The three sets that give an item (Wiki /Fragments and each set's page), used by plugins/modes/league/FragmentSage.LeagueMode.js. The item is the set struct's param 1471 (the Arcane grimoire, the Crystal of memories, which this cache names Crystal of Echoes, and the Portable waystone). The Wiki says the Sage gives it; here it is handed over when the set becomes active and the character holds none (in the inventory, worn, banked, in its grave, at Death's Office or with an item-retrieval NPC), into the inventory, else the bank, else the floor (ours). Like the Arcane grimoire (Leagues polish), holding the item is the token: it keeps working when the set comes off (the Wiki doesn't say). The Crystal of memories' Teleport-back returns to where the character's last teleport began, unless that was in an instance or `noRecall` (the Wiki's exclusions this server has: Fossil Island's underwater area, Entrana, the rune essence mine, Pyramid Plunder, the Agility Pyramid's upper floors, Mogre Camp and Crash Island's dungeon; the boxes are ours). Every teleport counts, the crystal's own too (so a second Teleport-back returns to where the first was used), and home teleports, fairy rings, spirit trees and Wilderness obelisks, which move the player themselves, send the same `teleport:landed`, up to Wilderness level 20 (ours). The Portable waystone teleports to any of the league's twelve waystones (Wiki: Waystone (Shattered Relics League)), not past Wilderness level 20 (Wiki), with the quest a place needs; the arrival tiles are beside the Wiki's waystone pins (`waystone.places`).",
   "sageEffects": {
     "sets": [7, 11, 13],
     "crystal": { "wildernessLevel": 20 },
@@ -375,20 +384,21 @@
       { "name": "Crash Island Dungeon", "minX": 3019, "maxX": 3028, "minY": 5484, "maxY": 5492, "z": 0 }
     ],
     "waystone": {
+      "_places": "In the order of the live menu (Wiki /Guide, 'Getting around'). `stone` is the Wiki's pin (Waystone (Shattered Relics League)); `loc` the cache's multiloc, which shows Activate or Teleport by its own varbit. Arriving beside the stone (south where it is free) is ours.",
       "wildernessLevel": 20,
       "places": [
-        { "name": "Al Kharid", "tile": [3293, 3163, 0] },
-        { "name": "Ardougne", "tile": [2661, 3301, 0] },
-        { "name": "Brimhaven", "tile": [2758, 3178, 0] },
-        { "name": "Canifis", "tile": [3494, 3485, 0], "quest": "priest_in_peril", "questName": "Priest in Peril" },
-        { "name": "Catherby", "tile": [2809, 3436, 0] },
-        { "name": "Falador", "tile": [2964, 3378, 0] },
-        { "name": "Ferox Enclave", "tile": [3151, 3636, 0] },
-        { "name": "Rellekka", "tile": [2670, 3632, 0] },
-        { "name": "Kourend", "tile": [1643, 3672, 0] },
-        { "name": "Lumbridge", "tile": [3222, 3218, 0] },
-        { "name": "Prifddinas", "tile": [3239, 6076, 0], "quest": "song_of_the_elves", "questName": "Song of the Elves" },
-        { "name": "Varrock", "tile": [3213, 3424, 0] }
+        { "name": "Lumbridge", "loc": 43068, "stone": [3233, 3216, 0], "tile": [3233, 3215, 0] },
+        { "name": "Falador", "loc": 43069, "stone": [2968, 3385, 0], "tile": [2968, 3384, 0] },
+        { "name": "Varrock", "loc": 43070, "stone": [3221, 3427, 0], "tile": [3220, 3427, 0] },
+        { "name": "Al Kharid", "loc": 43071, "stone": [3296, 3183, 0], "tile": [3296, 3182, 0] },
+        { "name": "Catherby", "loc": 43072, "stone": [2778, 3434, 0], "tile": [2777, 3434, 0] },
+        { "name": "Ardougne", "loc": 43073, "stone": [2679, 3302, 0], "tile": [2678, 3302, 0] },
+        { "name": "Brimhaven", "loc": 43074, "stone": [2805, 3186, 0], "tile": [2805, 3185, 0] },
+        { "name": "Rellekka", "loc": 43075, "stone": [2659, 3641, 0], "tile": [2659, 3640, 0] },
+        { "name": "Ferox Enclave", "loc": 43076, "stone": [3147, 3638, 0], "tile": [3147, 3637, 0] },
+        { "name": "Canifis", "loc": 43077, "stone": [3498, 3488, 0], "tile": [3498, 3487, 0], "quest": "priest_in_peril", "questName": "Priest in Peril" },
+        { "name": "Prifddinas", "loc": 43078, "stone": [3267, 6068, 0], "tile": [3267, 6067, 0], "quest": "song_of_the_elves", "questName": "Song of the Elves" },
+        { "name": "Kourend", "loc": 43079, "stone": [1663, 3677, 0], "tile": [1663, 3676, 0] }
       ]
     }
   },
@@ -430,6 +440,9 @@
     "sageItemFloor": "The Sage's power reaches you: {item} falls to the floor.",
     "waystoneChoose": "Choose a waystone",
     "waystoneMore": "More...",
+    "_waystoneActivate": "No message is recorded for activating a waystone; these two are this server's.",
+    "waystoneActivated": "You activate the {name} waystone.",
+    "waystoneNone": "You haven't activated any other waystones yet.",
     "waystoneQuest": "You need to complete {quest} to use that waystone."
   }
 }

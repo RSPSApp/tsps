@@ -222,7 +222,7 @@ function roomNpcDied(event) {
 module.exports = function registerRaid(api) {
   Shared.bind(api);
   api.persistAttribute(ATTR_SKIP_WARNING, false);
-  api.persistAttribute(Raid.ATTR_LOGOUT);
+  api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   api.persistAttribute(Raid.ATTR_DEATHS, 0);
   api.onObjectInteraction("Archive Door", { Enter: enterArchive });
   api.onObjectInteraction("Passageway", { Exit: exitArchive });

@@ -23,6 +23,7 @@ function useOnObject(changeSlot) {
     getInventory: () => ({ capacity: () => 28, getItems: () => slots }),
     getMovementQueue: () => ({ reset() {}, walkToReset() {}, walkToObject: (_, { execute }) => { arrive = execute; } }),
     setPositionToFace() {},
+    busy: () => false,
     sendMessage: (message) => messages.push(message),
   };
   const saved = [MapObjects.getPrivateArea, MapObjects.stillStands, PluginManager.emitItemOnObject, PluginManager.emitCanUseItem];

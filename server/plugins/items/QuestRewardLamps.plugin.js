@@ -7,7 +7,8 @@
  *   34748 Black Knights' Fortress, 34749 Demon Slayer: 1,000 XP in a combat skill or Prayer
  *
  * The quests hand them out ("quest-lamps:give" { player, lamp, count }), may refuse a rub ("quest-lamps:use"
- * { player, itemId, allowed }) and hear of each lamp used ("quest-lamps:used" { player, itemId }). The line is
+ * { player, itemId, allowed }) and hear of each lamp used ("quest-lamps:used" { player, itemId }). None can be banked,
+ * and each quest's NPC gives back the ones lost unused (Replacements.QuestRewardLamps.js). The line is
  * Shield of Arrav's recorded one (revision 243 capture ShieldOfArrav-BlackArmGang tick 1474).
  */
 const LAMP_IDS = Object.freeze({

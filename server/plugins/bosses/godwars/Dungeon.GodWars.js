@@ -15,6 +15,7 @@
 const agilityWaived = require("../../skills/AgilityWaiver");
 const Common = require("./Common.GodWars");
 const Combat = require("./Combat.GodWars");
+const CombatAchievements = require("./CombatAchievements.GodWars");
 const Rules = require("./Rules.GodWars");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
@@ -67,6 +68,7 @@ function resetChamber(faction) {
     if (!npc || !ids.has(npc.getId()) || npc.getPrivateArea() || npc.getHitpoints() <= 0) return;
     if (!Common.inBox(faction.room, npc.getLocation().getX(), npc.getLocation().getY(), npc.getLocation().getZ())) return;
     npc.getCombat().reset();
+    CombatAchievements.forget(npc);
     npc.setHitpoints(npc.getMaxHitpoints());
     for (const skill of stats) npc.setCurrentLevels(skill, npc.getMaxLevel(skill));
   });
@@ -240,10 +242,7 @@ function climbDown({ player }) {
     player.sendMessage("You tie your rope to the hole.");
     return true;
   }
-  // `godwars:keep-essence` { player, keep }: a game mode may let the kill count stay (Deadman).
-  const essence = { player, keep: false };
-  Common.api.emitCustomEvent("godwars:keep-essence", essence);
-  if (!essence.keep) Common.resetEssence(player);
+  if (!Common.keepsEssence(player)) Common.resetEssence(player);
   // rsprox: spam at the hole (230/02960.txt:14115, 224/01461.txt:6718).
   player.getPacketSender().sendTypedMessage(Common.core.ChatType.SPAM, "You climb down the rope.");
   player.performAnimation(new Common.core.Animation(entrance.climbAnim));

@@ -494,7 +494,7 @@ function attach(api) {
   api.onPlayerDisconnect(gone);
   api.onPlayerLogout(gone);
   api.onPlayerLogin(recover);
-  api.persistAttribute(C.IN_MATCH_ATTRIBUTE, false);
+  api.persistAttribute(C.IN_MATCH_ATTRIBUTE, false, { boundToPlace: true });
   api.onServerShutdown(shutdown);
 }
 module.exports = { start, enter, leave, forfeit, exit, attach, shutdown, active, dying };

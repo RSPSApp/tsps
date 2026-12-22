@@ -602,6 +602,8 @@ export interface PluginShouldDropItemsOnDeathEvent {
 export interface PluginShouldKeepItemOnDeathEvent {
   player: any;
   item: any;
+  /** The death's player killer, null for a death to no player (PvM), undefined when the caller doesn't say. */
+  killer?: any;
   keep: boolean | null;
 }
 
@@ -647,6 +649,8 @@ export interface PluginCanEquipEvent {
   slot: number;
   item: any;
   allow: boolean | null;
+  /** The item came by itself (an Ava's device's find), not by a click: answer without a message or a penalty. */
+  unprompted: boolean;
 }
 
 export interface PluginCanUnequipEvent {
@@ -1503,8 +1507,16 @@ export interface PluginApi {
   /**
    * Save and restore this player attribute; values must be JSON-compatible.
    * With a default, a value equal to it isn't saved, and a save without the key loads it.
+   * A saved attribute no plugin registers on this world isn't loaded, and stays in the save as it is.
+   * `boundToPlace` is for the mark of being in a room or a scene, which moves the player out at login:
+   * a player who loads away from where it was saved doesn't get it (see displacedAttribute).
    */
-  persistAttribute(key: string, defaultValue?: unknown): void;
+  persistAttribute(key: string, defaultValue?: unknown, options?: { boundToPlace?: boolean }): void;
+  /**
+   * The value of a `boundToPlace` attribute this login left out, because the player loaded somewhere
+   * else than it was saved: content that lends items or takes a fee settles it without moving them.
+   */
+  displacedAttribute(player: any, key: string): unknown;
   setPlayerPersistence(persistence: PlayerPersistence): void;
   setExperienceRate(rate: number): void;
   /**
@@ -1552,7 +1564,7 @@ export interface PluginApi {
   emitCanDrink(player: any, itemId: number): boolean | null;
   emitCanBank(player: any, source?: string): boolean | null;
   emitCanBankItem(player: any, item: any, options?: { quiet?: boolean; container?: any; slot?: number; bulk?: boolean; emptyAll?: boolean }): boolean | null;
-  emitShouldKeepItemOnDeath(player: any, item: any): boolean | null;
+  emitShouldKeepItemOnDeath(player: any, item: any, killer?: any): boolean | null;
   emitFiremakingBlocked(event: PluginFiremakingBlockedEvent): boolean;
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */
@@ -1694,10 +1706,11 @@ export interface PluginApi {
   registerCombatSpecial(definition: PluginCombatSpecialDefinition): void;
   registerCombatMethodResolver(resolver: PluginCombatMethodResolver): void;
   /**
-   * Makes an NPC menu option start a fight as "Attack" does, for every NPC that has it (the
-   * Nightmare's totems' "Charge"): clicking it attacks, and spells can be cast on them.
+   * Makes an NPC menu option start a fight as "Attack" does on the NPCs with these ids (the
+   * Nightmare's totems' "Charge"): clicking it attacks, and spells can be cast on them. Any other
+   * NPC's option of the same name stays an ordinary one.
    */
-  registerNpcCombatOption(option: string): void;
+  registerNpcCombatOption(option: string, npcIds: number | number[]): void;
   /**
    * Registers a combat method provider for one or more NPC IDs.
    * @param npcIds identifiers to bring under this method

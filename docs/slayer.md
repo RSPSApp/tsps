@@ -70,6 +70,9 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 
 ## Client state
 
+- **Combat bracelet:** a charged one tells its wearer the count every 10 kills ([Wiki](https://oldschool.runescape.wiki/w/Combat_bracelet)),
+  as the count changes to a multiple of 10 ([recorded](https://rsprox.com/recordings/9fea59ec00954c7b9f854a9521545510/?from=2875&to=2879#t2877)).
+  Unrecorded, so silent: a partner's kill, and extra credit that steps over a multiple of 10.
 - **Task:** varps `slayer_count`, `slayer_target`, `slayer_count_original` and `slayer_area`;
   varbits `slayer_master` and `slayer_target_bossid`.
 - **Progress:** varbits `slayer_points`, `slayer_tasks_completed` and
@@ -597,6 +600,8 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
   The Soul Wars ids (zeal) aren't built.
 - **Finishing items:** the gargoyle's "The gargoyle cracks apart." and the zygomite's "The Zygomite
   is covered in fungicide. It bubbles away to nothing!"
+- **Who a finished kill is credited to** (ours; no source found): whoever had the kill at the last damage, however
+  long the monster then waits for its item. Kill credit otherwise forgets damage after a minute.
 - **Finishing thresholds** (Wiki pages Rockslug and Desert Lizard): a bag of salt finishes a
   rockslug at 4 or fewer hitpoints, an ice cooler a desert lizard below 5. Used above that, the bag
   or cooler is consumed with no effect.

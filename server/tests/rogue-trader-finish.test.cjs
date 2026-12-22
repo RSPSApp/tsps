@@ -60,7 +60,7 @@ test('carpet fares: 200, 100 with the Ring of Charos(a) (Wiki, as before)', asyn
   const f = H.actor(t), npc = rugMerchant(f);
   assert.equal(await fareTitle(f, npc), 'Carpet rides cost 200 coins.');
   f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(RING_OF_CHAROS_A, 1));
-  assert.equal(await fareTitle(f, npc), 'Carpet rides cost 100 coins.');
+  assert.equal(await fareTitle(f, npc), 'Your charm gets you a fee of 100 coins.');
 });
 
 test('with 914 = 1 the fare is 100, and 75 with the Ring of Charos(a) (Wiki: Rogue Trader)', async (t) => {
@@ -68,7 +68,7 @@ test('with 914 = 1 the fare is 100, and 75 with the Ring of Charos(a) (Wiki: Rog
   H.setState(f, { cheapflights: 1 });
   assert.equal(await fareTitle(f, npc), 'Carpet rides cost 100 coins.');
   f.p.getEquipment().setItem(core.Equipment.RING_SLOT, new core.Item(RING_OF_CHAROS_A, 1));
-  assert.equal(await fareTitle(f, npc), 'Carpet rides cost 75 coins.');
+  assert.equal(await fareTitle(f, npc), 'Your charm gets you a fee of 75 coins.');
 });
 
 test('the discount asked for early (3169 t8248) counts the same', async (t) => {

@@ -51,7 +51,7 @@ module.exports = function createPoison(api, ids, state, script, scenes) {
     if (basket) return [npcSays("Ah, I see you've lost your snake charming flute. Here you go, now leave me alone! You're distracting my punters... er, I mean, crowd.")];
     return [
       npcSays("If you're that desperate to try, have my patented snake charming starter kit. It comes with a special snake charming flute and a basket to keep your charmed snakes in. Now, leave me alone!"),
-      box(ITEM.SNAKE_CHARM, "The snake charmer gives you a snake charming flute and a basket."),
+      statement("The snake charmer gives you a snake charming flute and a basket."),
     ];
   }
 
@@ -168,7 +168,7 @@ module.exports = function createPoison(api, ids, state, script, scenes) {
   function takeBeer(event) {
     if (!isBeerTable(event)) return false;
     event.handled = true;
-    script.alone(event.player, NPC.OPERATOR, [playerSays("I'm not going to rob a stranger's beer, I don't want their germs!")]);
+    event.player.sendMessage("I'm not going to rob a stranger's beer, I don't want their germs!"); // t4499
   }
 
   return { charmer, coinOnBowl, fluteOnSnake, itemOnTable, takeBeer, _test: { setRandom: (fn) => { random = fn ?? Math.random; } } };

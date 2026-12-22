@@ -159,12 +159,16 @@ const said = (lines, text) => assert.ok(lines.some((line) => String(line).includ
 test("the whole quest, in the recording's order", async (t) => {
   const f = character(t);
   f.give(I.COINS, 2000);
-  await f.talk(3533, "Are you really the greatest salesman in the world?", "I'd like to help you, but...", "Yes.", "No, I'm really too busy.");
+  const start = await f.talk(3533, "Are you really the greatest salesman in the world?", "I'd like to help you, but...", "Yes.", "No, I'm really too busy.");
+  assert.equal(start[1], "Hello to you too."); // t57
   assert.equal(f.stage(), 1);
+  assert.equal(f.carried(I.COINS), 1990, "his junk, sold before the last menu (t197)");
   for (let beer = 1; beer <= 3; beer++) {
     f.give(I.BEER);
     const drunk = core.NPC.create(11871, f.player.getLocation().clone());
+    const drinks = t.mock.method(drunk, "performAnimation", () => {});
     assert.equal(f.useOnNpc(I.BEER, drunk), true);
+    assert.deepEqual(drinks.mock.calls.map(({ arguments: [animation] }) => [animation.getId(), animation.getDelay()]), [[1327, 5]]); // t1046
     await f.talkOn();
     assert.equal(f.attr("drink"), beer);
   }
@@ -174,6 +178,7 @@ test("the whole quest, in the recording's order", async (t) => {
   assert.deepEqual([f.stage(), f.attr("talk-gangs")], [2, 2]);
   said(await f.talk(1975), "Maybe if I got both gangs a camel");
   assert.equal(f.stage(), 3);
+  said(await f.talk(1975), "Maybe if I got both gangs a camel"); // again at t1202
 
   // The price just refused is left out (t1302); 500 buys two receipts and stage 4 (t1316).
   let lines = await f.talk(11877, "Are those camels around the side for sale?", "What price do you want for both of them?",
@@ -272,8 +277,10 @@ test("the whole quest, in the recording's order", async (t) => {
   await f.talkOn();
   assert.deepEqual([f.stage(), f.carried(I.JEWELS), f.varbits.get(varb().SAFE_DIGIT)], [15, 1, 0]);
 
-  await f.talk(11888);
+  lines = await f.talk(11888);
   assert.deepEqual([f.stage(), f.attr("given-jewels"), f.carried(I.JEWELS)], [16, 1, 0]);
+  assert.ok(lines.indexOf("Aw! You can count on me to find the traitor.") === lines.indexOf("You can count on me to find out.") + 1
+    && lines.includes("You can count on me to find out."), "t3290, t3294");
   await f.talk(6138);
   assert.equal(f.attr("found-trait"), 1);
   await f.talk(11888);
@@ -331,7 +338,9 @@ test("the whole quest, in the recording's order", async (t) => {
   await f.talkOn();
   assert.equal(f.attr("bandit-boss"), 1);
   fight(f.spawned(core.NpcIdentifiers.BANDIT_CHAMPION));
+  const ending = f.log.length;
   await f.talkOn();
+  assert.equal(f.log.slice(ending).filter((line) => String(line).startsWith("I'll go talk to a villager now")).length, 1); // t5104
   assert.equal(f.stage(), 26);
   said(f.log, "You've been had!");
   assert.equal(f.varbits.get(varb().MAYOR_MULTIVAR), 2);
@@ -348,7 +357,7 @@ test("the whole quest, in the recording's order", async (t) => {
   assert.equal(f.stage(), 28);
   assert.ok(f.carried(I.COINS) >= before + 490 && f.carried(I.COINS) <= before + 500, "500, less a junk sale");
   assert.ok(f.player.getSkillManager().getExperience(core.Skill.THIEVING) > thieving);
-  assert.equal(f.carried(I.KEYS) + f.carried(I.NOTE) + f.carried(I.NOTE_2), 0);
+  assert.equal(f.carried(I.KEYS), 1, "the keys stay (t6141)");
 });
 
 test("what goes wrong on the way: full packs, lost things, the wrong time and the wrong sequence", async (t) => {
@@ -376,6 +385,22 @@ test("what goes wrong on the way: full packs, lost things, the wrong time and th
   assert.equal(refuses.attr("urchin"), 2);
   await refuses.talk(3539);
   assert.deepEqual([refuses.attr("urchin"), refuses.carried(I.COINS)], [1, 10]);
+
+  // Paid, refused or never settled, the same after the quest: he takes his money once.
+  const owes = character(t, { stage: 28 });
+  owes.give(I.COINS, 30);
+  owes.player.setAttribute("the-feud:urchin", 0);
+  await owes.talk(3539, "Here you go, thanks.", "No thanks.");
+  assert.deepEqual([owes.attr("urchin"), owes.carried(I.COINS)], [1, 20]);
+  await owes.talk(3539);
+  assert.equal(owes.carried(I.COINS), 20);
+
+  // The Wiki: nobody can be picked before the Operator asks for it.
+  const early = character(t, { stage: 2, at: [3300, 3100, 0] });
+  early.click(early.place(6139), "Pickpocket");
+  early.turn(6);
+  said(early.log, "You fail to pick the villager's pocket.");
+  assert.equal(early.carried(I.COINS), 0);
 
   // Keys: no room at first, a second set when lost (t2392).
   const keys = character(t, { stage: 12 });
@@ -432,6 +457,12 @@ test("what goes wrong on the way: full packs, lost things, the wrong time and th
   charmer.turn(11);
   assert.equal(charmer.log.at(-1), "msg You have nowhere to put the snake.");
   assert.equal(charmer.stage(), 17);
+});
+
+test("somebody else's beer answers in the chatbox (t4499)", (t) => {
+  const f = character(t, { stage: 22 });
+  assert.equal(f.operate(6246, 3356, 2957, 0, "Take-beer"), true);
+  assert.equal(f.log.at(-1), "msg I'm not going to rob a stranger's beer, I don't want their germs!");
 });
 
 test("a fighter left behind is sent again by his leader, and the reward is paid once", async (t) => {

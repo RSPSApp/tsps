@@ -28,6 +28,7 @@ const createFlute = require("../thefeud/Flute.TheFeud");
 const createFights = require("../thefeud/Fights.TheFeud");
 
 const KEY = "the_feud";
+const DRINKS_TICKS = 30;
 const THIEVING_XP = 15000;
 const COINS = 500;
 /** The town's bandits: the two multis of the capture and the forms they take. */
@@ -61,21 +62,12 @@ module.exports = function registerTheFeudQuest(api) {
     return buildJournal(handle.getStage(player), facts);
   }
 
-  const LEFTOVERS = [ITEM.KEYS, ITEM.JEWELS, ITEM.RECEIPT, ITEM.NOTE_FIBONACCI, ITEM.NOTE_NUMBERS, ITEM.POISON, ITEM.BASKET_FULL];
-  function clearLeftovers(player) {
-    for (const id of LEFTOVERS) {
-      const amount = player.getInventory().getAmount(id);
-      if (amount > 0) player.getInventory().deleteNumber(id, amount);
-    }
-  }
-
   const owns = (player, id) => player.getInventory().getAmount(id) > 0 || (player.getBank?.()?.getAmount?.(id) ?? 0) > 0
     || (player.getEquipment?.()?.getItems?.() ?? []).some((item) => item?.getId?.() === id);
 
   /** Ali pays during the talk (t5840); a completion that skipped it (a quest pack) pays here, with the scroll's items. */
   function reward(player) {
     player.getSkillManager().addExperiences(core.Skill.THIEVING, THIEVING_XP);
-    clearLeftovers(player);
     if (state.get(player, "aliMoney")) return;
     state.set(player, "aliMoney", 1);
     giveReward(player, ITEM.COINS, COINS);
@@ -92,7 +84,6 @@ module.exports = function registerTheFeudQuest(api) {
 
   function login({ player }) {
     state.migrate(player);
-    if (quest.isComplete(player)) clearLeftovers(player); // saves finished before the reward took them
     state.sync(player);
   }
 
@@ -131,6 +122,20 @@ module.exports = function registerTheFeudQuest(api) {
     return true;
   }
 
+  /**
+   * Drunken Ali drinks on his own: on multiples of 30 ticks from one another, about every other time (recording
+   * 1003247, sequence delay 8; the beers handed to him have 5).
+   */
+  function drunkenAliDrinks() {
+    let ali = null;
+    core.TaskManager.submit(new (class DrunkenAliTask extends core.Task {
+      execute() {
+        if (!ali?.isRegistered?.()) ali = [...api.getWorld().getNpcs()].find((npc) => npc?.getId?.() === NPC.DRUNKEN_ALI) ?? null;
+        if (ali && Math.random() < 0.5) ali.performAnimation(new core.Animation(ids.SEQ.DRINK, 8));
+      }
+    })(DRINKS_TICKS));
+  }
+
   /** "ugthanki-dung:sauce-poured": the journal's next line (t4319). */
   function saucePoured({ player }) {
     if (quest.isStarted(player) && !quest.isComplete(player)) state.set(player, "usedSauce", 1);
@@ -156,6 +161,7 @@ module.exports = function registerTheFeudQuest(api) {
     onReward: reward,
   });
 
+  api.onServerStartup(drunkenAliDrinks);
   api.onCustomEvent("npc-dialogue:action", script.handleAction);
   api.onCustomEvent("npc-dialogue:line", script.handleLine);
   api.onCustomEvent("quest:stage-changed", stageChanged);

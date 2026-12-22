@@ -61,10 +61,11 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   function aliStart(player) {
     const lowCombat = player.getSkillManager().getCombatLevel() < 40;
     const warning = branchOf(variant("getting-started"), "fUE8zu")?.find((step) => step.type === "message");
-    const steps = replace(variant("getting-started"), {
+    const steps = replace(withWares(variant("getting-started")), {
       fUE8zu: lowCombat && warning ? [statement(warning.text)] : [],
     });
-    return withWares(mapSteps(steps, (step) => {
+    return mapSteps(steps, (step) => {
+      if (textOf(step).startsWith("Good day and welcome back to Al Kharid")) return [step, playerSays("Hello to you too.")]; // t119
       if (step.type !== "choice" || step.prompt !== "Start The Feud quest?") return undefined;
       return [{ ...step, options: step.options.map((option) => {
         const { hook, quest, ...rest } = option;
@@ -80,7 +81,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
           return rest.steps;
         })] };
       }) }];
-    }));
+    });
   }
 
   /** The reward talk (t5804-5925): the coins with their box, the junk again, and the quest done by either answer. */
@@ -145,6 +146,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     if (itemId !== ITEM.BEER) return play(event, variant("when-using-any-other-item-on-drunken-ali", "Drunken Ali"));
     if (!has(player, ITEM.BEER)) return false;
     take(player, ITEM.BEER);
+    event.npc?.performAnimation(new api.core.Animation(ids.SEQ.DRINK, 5)); // t1046, 1060, 1071
     if (stageOf(player) !== STAGE.STARTED) return play(event, variant("when-using-a-beer-on-drunken-ali", "Drunken Ali"));
     const drunk = Math.min(state.get(player, "drink"), BEERS.length - 1);
     const steps = variant(BEERS[drunk]);
@@ -167,7 +169,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     const stage = stageOf(player);
     const page = variant("steps", BARMAN_PAGE);
     const topic = (text) => spoken(text, rejoin(optionOf(page, text), () => [barmanAgain()]));
-    const options = [{ text: "Yes, I'd like a drink please.", steps: [playerSays("Yes, I'd like a drink please."), openShop(BAR)] }];
+    const options = [{ text: "Yes, I'd like a drink please.", steps: [openShop(BAR)] }];
     options.push(stage >= STAGE.MAYOR_TOLD
       ? spoken("What's going on in town?", optionOf(variant("reporting-back-to-ali-morrisane-talking-to-ali-the-barman"), "What's going on in town?"))
       : topic("What's going on in town?"));
@@ -390,10 +392,11 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
       .filter((step) => !String(step.player ?? "").startsWith("Maybe if I got both gangs"));
     return play(event, [...steps, pick((player) => {
       const heard = state.get(player, "talkGangs");
-      if (stageOf(player) !== STAGE.GANGS_KNOWN || (heard & gang) !== 0) return [];
-      state.set(player, "talkGangs", heard | gang);
-      if ((heard | gang) !== GANG.BOTH) return [];
-      state.setStage(player, STAGE.CAMELS_WANTED);
+      if (stageOf(player) === STAGE.GANGS_KNOWN) {
+        state.set(player, "talkGangs", heard | gang);
+        if ((heard | gang) !== GANG.BOTH) return [];
+        state.setStage(player, STAGE.CAMELS_WANTED);
+      } // heard again he has the same idea (t1202)
       return [playerSays("Maybe if I got both gangs a camel, I could use the mutual goodwill to find out what happened to Ali's nephew.")];
     })]);
   }
@@ -504,7 +507,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
         return branchOf(steps, "KY4SjA").map((step) => (step.type === "message" ? statement(step.text) : step));
       }
       give(player, ITEM.OAK_BLACKJACK);
-      return [box(ITEM.OAK_BLACKJACK, "Ali The Operator hands you a Blackjack made out of oak."), END];
+      return [statement("Ali The Operator hands you a Blackjack made out of oak."), END];
     });
     return operatorSteps(replace(steps, { "KY4SjA": [judge], "Xi_BRp": [], r7Fk13: [] }));
   }
@@ -517,7 +520,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     return [...before(steps, key), pick((player) => {
       if (free(player) < 1 && !hasKeys(player)) return [keyLine, ...branchOf(steps, "PS9Zkl")];
       if (state.advance(player, STAGE.POCKET_THREE, STAGE.BURGLARY) && !hasKeys(player)) give(player, ITEM.KEYS);
-      return [keyLine, box(ITEM.KEYS, KEYS_BOX), playerSays("Anything else?"), npcSays("No! Now get going.")];
+      return [keyLine, statement(KEYS_BOX), playerSays("Anything else?"), npcSays("No! Now get going.")];
     })];
   }
 
@@ -527,7 +530,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     return operatorSteps([steps[0], steps[1], pick((player) => {
       if (hasKeys(player)) return operatorSteps(problem);
       give(player, ITEM.KEYS); // with his line (t2392)
-      return [npcSays("So you've lost your keys then. It's lucky I keep a spare pair."), box(ITEM.KEYS, KEYS_BOX), END];
+      return [npcSays("So you've lost your keys then. It's lucky I keep a spare pair."), statement(KEYS_BOX), END];
     })]);
   }
 
@@ -537,7 +540,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     return operatorSteps([steps[0], pick((who) => {
       if (hasKeys(who)) return [];
       give(who, ITEM.KEYS);
-      return [playerSays("I've lost the keys you gave me."), npcSays("It's lucky I keep a spare pair."), box(ITEM.KEYS, KEYS_BOX), END];
+      return [playerSays("I've lost the keys you gave me."), npcSays("It's lucky I keep a spare pair."), statement(KEYS_BOX), END];
     }), ...steps.slice(2)]);
   }
 
@@ -553,7 +556,8 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
       return [statement("You hand Ali the Operator the jewels."), ...jobSteps(job)];
     })];
   }
-  const jobSteps = (job) => ahead(job.filter((step) => step.type !== "message"), "Aw! You can count on me", advance(STAGE.JEWELS, STAGE.TRAITOR));
+  const jobSteps = (job) => ahead(job.filter((step) => step.type !== "message"), "Aw! You can count on me",
+    advance(STAGE.JEWELS, STAGE.TRAITOR), playerSays("You can count on me to find out."));
 
   function operator(event) {
     const { player } = event;
@@ -615,7 +619,7 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
         take(who, ITEM.DUNG);
         give(who, ITEM.POISON);
         state.setStage(who, STAGE.POISON_MADE);
-        return [box(ITEM.POISON, step.text)];
+        return [statement(step.text)];
       })] }));
     }
     if (stage === STAGE.POISON_MADE) {
@@ -655,7 +659,8 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
   function villager(event) {
     const { player } = event;
     if (hooks.isUnconscious(event.npc)) {
-      return startTranscript(api, player, event.npcId, S.PAGE, "getting-started", () => [playerSays("I can't talk to them. They're unconscious.")], event.npc ?? null);
+      event.handled = true;
+      return void player.sendMessage("I can't talk to them. They're unconscious."); // t2287
     }
     const stage = stageOf(player);
     const talked = state.get(player, "talkVillager");
@@ -718,7 +723,6 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     const stage = stageOf(player);
     if (event.npcId !== NPC.URCHIN) return false;
     // Rogue Trader's errand with him has been answered already (RogueTrader registers first).
-    if (stage >= STAGE.COMPLETE) return play(event, variant("after-the-feud", "Street urchin"));
     if (stage === STAGE.POCKET_ONE) return play(event, hooks.distraction(event));
     if (stage < STAGE.POCKET_ONE) {
       const early = stage === STAGE.NOT_STARTED ? variant("before-the-feud", "Street urchin") : variant("asking-the-locals-talking-to-a-street-urchin");
@@ -728,8 +732,9 @@ module.exports = function createTalk(api, ids, state, script, hooks) {
     const urchinState = state.get(player, "urchin");
     if (urchinState === URCHIN.UNPAID) return play(event, urchinWantsPay());
     if (urchinState === URCHIN.REFUSED) return play(event, urchinWantsDouble());
-    if (stage >= STAGE.TOUGH_GUY_DEAD) return play(event, variant("celebrating-your-victory-talking-to-a-street-urchin"));
+    if (stage >= STAGE.TOUGH_GUY_DEAD && stage < STAGE.COMPLETE) return play(event, variant("celebrating-your-victory-talking-to-a-street-urchin"));
     if (state.get(player, "closestVillager") === 2) {
+      if (stage >= STAGE.COMPLETE) return play(event, variant("after-the-feud-after-failing-to-distract-again", "Street urchin"));
       return play(event, rejoin(variant("pickpocketing-part-three-talking-to-a-street-urchin-after-failing-the-distraction-again"), () => [urchinAgain()]));
     }
     return play(event, hooks.distractionAgain(event));

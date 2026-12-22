@@ -70,9 +70,9 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
     const inventory = player.getInventory();
     if (inventory.getFreeSlots() < 1 && inventory.getAmount(ids.ITEM.COINS) < 1) return inventory.full();
     const stage = state.getStage(player);
-    // Before the first job they are picked like anybody (the Wiki); after it only a distracted or unconscious one is.
+    // The Wiki's quest page: it always fails until the Operator asks for it; after that pocket it needs a trick.
     const out = isUnconscious(npc);
-    const works = out || stage <= STAGE.POCKET_JOB || stage === STAGE.DISTRACTED;
+    const works = out || stage === STAGE.POCKET_JOB || stage === STAGE.DISTRACTED;
     player.setPositionToFace(npc.getLocation());
     pocketing.add(player);
     if (works) scenes.later(player, PICK_TICKS, () => picked(player, npc, out));
@@ -181,7 +181,7 @@ module.exports = function createVillagers(api, ids, state, script, scenes) {
   function lure(event) {
     if (!ready(event)) return event.handled === true;
     const { npc } = event;
-    if (isUnconscious(npc)) return void script.alone(event.player, event.npcId, [playerSays("I can't talk to them. They're unconscious.")]);
+    if (isUnconscious(npc)) return void event.player.sendMessage("I can't do that. They're unconscious.");
     script.play(event, [...script.variant("pickpocketing-part-three-luring-a-villager"), run((player) => {
       npc.setFollowing(player);
       core.TaskManager.submit(new core.CountdownTask(npc, LURE_TICKS, () => { if (npc.getFollowing() === player) npc.setFollowing(null); }));

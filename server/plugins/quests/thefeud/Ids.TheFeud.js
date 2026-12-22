@@ -65,6 +65,7 @@ module.exports = function createIds(core) {
   });
 
   const SEQ = Object.freeze({
+    DRINK: 1327, // Drunken Ali
     PICKPOCKET: 881,
     PICKPOCKET_UNCONSCIOUS: 827,
     KNOCK_OUT: 401, // human_blunt_pound

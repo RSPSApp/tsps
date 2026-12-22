@@ -105,7 +105,7 @@ module.exports = function createFights(api, ids, state, script, scenes) {
     const { player } = event;
     const stage = state.getStage(player);
     if (stage === STAGE.CHAMPION_DEAD) {
-      return script.play(event, [...script.variant("finishing-up-talking-to-the-bandit-leader"),
+      return script.play(event, [...before(script.variant("finishing-up-talking-to-the-bandit-leader"), "I'll go talk to a villager now"),
         playerSays("I'll go talk to a villager now, just to prove you wrong. Now get out of here before I really get angry with you.")]); // t5104
     }
     if (stage !== STAGE.TOUGH_GUY_DEAD) return false;

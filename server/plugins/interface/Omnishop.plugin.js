@@ -22,6 +22,7 @@
  * - "omnishop:bought" { player, shop, itemId, amount }: after a unit is paid for and given.
  * - "omnishop:purchase" { player, shop, stock, itemId, handled }: once a unit is paid for;
  *   `handled` means the owner gave something else (an unlock), so no item is handed over.
+ * - "omnishop:ordered" { player, shop, stock, units }: after one click's order, with how many went through.
  * - "omnishop:units" { player, shop, stock, single }: a transaction-multiplier-0 row buys one
  *   unit an order; its owner sets `single` false where live buys the clicked amount (the
  *   Agility Arena Store's Agility XP, rsprox 75, 1863, 4308).
@@ -346,7 +347,10 @@ function singleUnit(player, shop, entry) {
 function buy(player, shop, entry, quantity) {
   const units = entry.single && singleUnit(player, shop, entry) ? 1
     : entry.maxPurchase > 0 ? Math.min(quantity, entry.maxPurchase) : quantity;
-  for (let unit = 0; unit < units; unit++) if (!buyOne(player, shop, entry)) break;
+  let bought = 0;
+  while (bought < units && buyOne(player, shop, entry)) bought++;
+  // "omnishop:ordered" { player, shop, stock, units }: one click's whole order, once it is through.
+  if (bought) pluginApi.emitCustomEvent("omnishop:ordered", { player, shop: shop.name, stock: cache().getDbRowName(entry.row), units: bought });
   pluginApi.emitCustomEvent("persistence:save", { player, reason: "omnishop" });
 }
 

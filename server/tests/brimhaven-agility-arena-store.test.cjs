@@ -266,3 +266,16 @@ test("other items on Jackie are left alone", (t) => {
   Store.useOldTicket(event);
   assert.equal(event.handled, false);
 });
+
+test("an Agility XP order reports the tickets it traded at once", async (t) => {
+  const orders = [];
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "omnishop:ordered") orders.push([event.stock, event.units]);
+    return emit(name, event);
+  });
+  const f = shopper(t, [[Items.AGILITY_ARENA_TICKET_3, 3]]);
+  f.trade();
+  await f.buy(ENTRY.XP, 4);
+  assert.deepEqual(orders, [[Store.STOCK.XP, 3]]);
+});

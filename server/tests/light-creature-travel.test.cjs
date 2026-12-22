@@ -12,6 +12,7 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { NPC } = require("../dist/game/entity/impl/npc/NPC");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
@@ -58,7 +59,7 @@ function player(t, name, wgs, [x, y, z = 2], { lantern = true, league = null } =
     const send = on[method].bind(on);
     on[method] = (...args) => { const entry = format(...args); if (entry) log.push(entry); return send(...args); };
   };
-  spy(sender, "sendVarbit", (id, value) => (id === 4606 || id === 6719) && `varbit ${id}=${value}`);
+  spy(sender, "sendVarbit", (id, value) => [4606, 6719, 10827].includes(id) && `varbit ${id}=${value}`);
   spy(sender, "sendSong", (id, fades) => `song ${id} ${fades?.fadeOutSpeed}`);
   spy(sender, "sendSound", (id) => `sound ${id}`);
   spy(sender, "sendCameraReset", () => "camera reset");
@@ -212,7 +213,7 @@ test("the way down plays as recorded, tick for tick", (t) => {
   assert.deepEqual(seen[5], ["fade 0,0,0,255,50"]);
   assert.deepEqual(seen[21], ["fade 0,255,0,0,50"], "17 ticks into the fall");
   assert.deepEqual(seen[24], ["varbit 4606=0", "animation -1", "camera reset", "sound 1792"]);
-  assert.deepEqual(seen[26], ["varbit 6719=0", "fade 0,0,0,255,50"]);
+  assert.deepEqual(seen[26], ["varbit 6719=0", "fade 0,0,0,255,50"], "wgs_temple_instance stays 0 after the quest (234/3308)");
   assert.deepEqual(Object.keys(seen).map(Number), [1, 2, 3, 4, 5, 21, 24, 26], "and nothing else, no line on a later descent");
   assert.equal(p.getDialogueManager().isActive(), false);
   assert.equal(quest("while_guthix_sleeps").getStage(p), 900);
@@ -250,7 +251,10 @@ test("the quest's first descent has no menu, Movario's light spell and the playe
   assert.deepEqual(at(p), [4075, 4601, 0]);
   assert.equal(quest("while_guthix_sleeps").getStage(p), 720, "the stage as they land");
   assert.equal(p.getDialogueManager().isActive(), false);
-  tick(2);
+  tick();
+  since();
+  tick();
+  assert.deepEqual(since().filter((entry) => entry.startsWith("varbit")), ["varbit 6719=0", "varbit 10827=1"], "wgs_temple_instance (6902)");
   assert.equal(p.getDialogueManager().isActive(), true, "their line comes with the screen");
   tick(2);
   assert.equal(p.getMovementQueue().isMovementBlocked(), false);
@@ -338,4 +342,108 @@ test("the ledge has no creature of its own: only the chasm's drifting ones", (t)
   PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false, profile: "main" });
   const own = [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === p && npc.getId() === LIGHT_CREATURE);
   assert.equal(own.length, 0);
+});
+
+const bottom = (p) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === p && npc.getId() === 401);
+/** In the chasm without the trip, as a temple teleport or the way back from the temple arrives. */
+const inChasm = (p, x = 4075, y = 4601) => PM.emitCustomEvent("wgs:enter-chasm", { player: p, tile: new core.Location(x, y, 0) });
+
+// 226/1696 t448, 226/1698 t6900, 227/552 t14249, 227/1754 t19446, 227/910259 t5047, 227/910330 t18687.
+test("six light creatures wander over the bottom, and leave with the player", (t) => {
+  const { p } = player(t, "ltbottom", 900, [3226, 9529]);
+  inChasm(p);
+  const six = bottom(p);
+  assert.equal(six.length, 6);
+  assert.equal([...core.World.getNpcs()].some((npc) => npc?.getOwner?.() === p && npc.getId() === LIGHT_CREATURE), false, "none that stands still");
+  let moved = 0, still = 0;
+  const last = new Map(six.map((npc) => [npc, at(npc)]));
+  for (let i = 0; i < 400; i++) {
+    tick();
+    for (const npc of six) {
+      AreaManager.process(npc); // as each NPC's own tick does
+      assert.equal(npc.getPrivateArea(), p.getPrivateArea(), "in the player's chasm all over the pit");
+      const [x, y, z] = at(npc), [ox, oy] = last.get(npc);
+      assert.ok(x >= 4068 && x <= 4090 && y >= 4595 && y <= 4611 && z === 0, `inside the pit's bounds: ${x},${y}`);
+      assert.ok(Math.abs(x - ox) <= 1 && Math.abs(y - oy) <= 1, "a tile a tick");
+      if (x === ox && y === oy) still++; else moved++;
+      last.set(npc, [x, y, z]);
+    }
+  }
+  assert.ok(moved > still * 0.6 && still > moved * 0.1, `it walks and rests (${moved} steps, ${still} still)`);
+  p.moveTo(new core.Location(3222, 3218, 0));
+  AreaManager.process(p);
+  const where = six.map((npc) => at(npc).join());
+  tick(30);
+  assert.deepEqual(six.map((npc) => at(npc).join()), where, "they stop when the player has gone");
+  assert.equal(bottom(p).length, 0, "and are taken away");
+});
+
+test("a creature at the bottom carries the player back up, reached from the edge of the pit", (t) => {
+  for (const [name, wgs, use] of [["ltup1", 900, attract], ["ltup2", 900, useLantern]]) {
+    const { p } = player(t, name, wgs, [3226, 9529]);
+    inChasm(p);
+    const npc = bottom(p)[0];
+    const route = { ...event(p, npc), location: { x: npc.getLocation().getX(), y: npc.getLocation().getY(), z: 0 } };
+    PM.emitNpcRoute(route);
+    assert.equal(route.range, 8);
+    assert.equal(route.ignoreProjectileClip, true);
+    assert.equal(use(p, npc), true);
+    assert.deepEqual(at(p), [3229, 9527, 2]);
+    AreaManager.process(p);
+    assert.equal(bottom(p).length, 0);
+  }
+});
+
+// 1 in the chasm; 0 in the temple in Leagues V (227/552 t14302), 2 in the quest's (226/1698 t7301); 0 once out (t8460).
+test("wgs_temple_instance follows the player a tick after each move", (t) => {
+  const league = player(t, "ltinstance1", 0, [3226, 9529], { league: 5 });
+  inChasm(league.p);
+  league.since();
+  tick();
+  assert.deepEqual(league.since(), ["varbit 10827=1"]);
+  PM.emitCustomEvent("wgs:enter-temple", { player: league.p });
+  assert.deepEqual(league.since().filter((entry) => entry.includes("10827")), []);
+  tick();
+  assert.deepEqual(league.since(), ["varbit 10827=0"], "the temple everyone shares");
+
+  const { p, since } = player(t, "ltinstance2", 760, [3226, 9529]);
+  PM.emitCustomEvent("wgs:return-chasm", { player: p });
+  tick();
+  assert.ok(since().includes("varbit 10827=1"));
+  PM.emitCustomEvent("wgs:enter-temple", { player: p });
+  assert.deepEqual(at(p), [4061, 4466, 0]);
+  since();
+  tick();
+  assert.deepEqual(since(), ["varbit 10827=2"], "the quest's own temple");
+  tick(3);
+  assert.deepEqual(since(), [], "once");
+  p.moveTo(new core.Location(1944, 5696, 2));
+  tick();
+  assert.deepEqual(since(), ["varbit 10827=0"]);
+
+  const done = player(t, "ltinstance3", 900, [3226, 9529]);
+  inChasm(done.p);
+  tick(2);
+  assert.equal(done.since().some((entry) => entry.includes("10827")), false, "never after the quest (234/3308)");
+});
+
+test("a logout or a server stop at the bottom leaves no creature behind, and each login has its own", (t) => {
+  for (const [name, wgs, want] of [["ltbye1", 900, [4075, 4601, 0]], ["ltbye2", 720, [3229, 9527, 2]]]) {
+    const { p } = player(t, name, wgs, [3226, 9529]);
+    if (wgs === 900) inChasm(p);
+    else { overTheDrop(p, creature(3226, 9527)); tick(30); }
+    assert.equal(bottom(p).length, 6);
+    PM.callArea(p.getArea(), "leave", p, true);
+    PM.emitPlayerLogout({ player: p, username: p.getUsername() });
+    assert.equal(bottom(p).length, 0);
+    assert.deepEqual(at(p), want, name);
+    PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false, profile: "main" });
+    assert.equal(bottom(p).length, wgs === 900 ? 6 : 0, "and the next login has its own six");
+  }
+  for (const [name, wgs, want, count] of [["ltstopped1", 900, [4075, 4601, 0], 6], ["ltstopped2", 720, [3229, 9527, 2], 0]]) {
+    const { p } = player(t, name, wgs, [4075, 4601, 0]);
+    PM.emitPlayerLogin({ player: p, username: p.getUsername(), isNewAccount: false, profile: "main" });
+    assert.deepEqual(at(p), want, name);
+    assert.equal(bottom(p).length, count, name);
+  }
 });

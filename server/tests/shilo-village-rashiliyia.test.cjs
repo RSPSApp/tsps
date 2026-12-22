@@ -104,8 +104,118 @@ test("tomb exit: Open is locked even with the key, the line then three overhead 
   assert.deepEqual(own.map((s) => s.tick - own[0].tick), [0, 2, 4]);
   assert.deepEqual(h.at(f), [2928, 9526], "still inside");
   await itemOn(f, BONE_KEY, EXIT);
-  h.ticks(f, 2);
-  assert.deepEqual(h.at(f), [2916, 3093]);
+  h.ticks(f, 8);
+  assert.deepEqual(h.at(f), OUTSIDE);
+});
+
+const OUTSIDE = [2916, 3093];
+const BUSY = 12393;
+const KEY_OUT = [
+  "You unlock the door with the key.",
+  "The doors creak open revealing bright daylight.",
+  "You walk outside into the warmth of the jungle heat.",
+];
+const keyOutTicks = (f) => KEY_OUT.map((text) => f.messages.filter((m) => m.text === text).map((m) => m.tick));
+const keyActor = (t, at = [2928, 9526]) => h.actor(t, { at, stage: STAGE.BEADS, items: [BONE_KEY], beads: true });
+const keyPacket = (f) => ({
+  type: "item_on_object", objectId: EXIT[0], x: EXIT[1], y: EXIT[2], itemId: BONE_KEY,
+  slot: f.player.getInventory().getSlotForItemId(BONE_KEY), widgetId: 149 << 16,
+});
+/** The key used on the exit from beside it, up to the unlock. */
+async function unlockExit(f) {
+  await itemOn(f, BONE_KEY, EXIT);
+  for (let i = 0; i < 4 && !lines(f).includes(KEY_OUT[0]); i++) h.tick(f);
+  assert.ok(lines(f).includes(KEY_OUT[0]), "control: unlocked");
+}
+
+for (const from of [[2928, 9518], [2928, 9524], [2928, 9521]]) {
+  test(`tomb exit from ${from}: the key unlocks it the tick after arriving, then BUSY and the lines at 1, 2 and 4, and outside at 6 (be4024c7 t2497-2504)`, async (t) => {
+    const f = keyActor(t, from);
+    f.player.setRunning(true);
+    h.ticks(f, 2);
+    await f.connection.dispatch([keyPacket(f)]);
+    let arrived = null;
+    let outside = null;
+    for (let i = 0; i < 24 && outside == null; i++) {
+      h.turn(f);
+      if (arrived == null && h.at(f)[1] === EXIT[2] - 1) arrived = f.tick;
+      if (String(h.at(f)) === String(OUTSIDE)) outside = f.tick;
+    }
+    const unlock = arrived + 1;
+    assert.deepEqual(keyOutTicks(f), [[unlock], [unlock + 2], [unlock + 4]], `arrived ${arrived}`);
+    assert.equal(outside, unlock + 6);
+    assert.deepEqual(f.calls.filter((c) => c.name === "sendSoundEffect" && c.args[0] === 2410).map((c) => c.tick), [unlock]);
+    assert.deepEqual(f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === BUSY).map((c) => [c.tick, c.args[1]]),
+      [[unlock + 1, 1], [unlock + 6, 0]]);
+  });
+}
+
+// Pinning tests: all but the logout also pass on main, where the way out was instant.
+for (const [name, between] of [
+  ["the key dropped", (f) => h.drop(f, BONE_KEY)],
+  ["a move elsewhere", (f) => f.player.moveTo(new h.core.Location(3222, 3218, 0))],
+  ["a logout", (f) => f.player.onLogout()],
+  ["a walk back", (f) => f.connection.dispatch([{ type: "move", worldX: 2928, worldY: 9519, modifierFlags: 0 }])],
+]) {
+  test(`tomb exit: ${name} on the walk there leaves it locked`, async (t) => {
+    const f = keyActor(t, [2928, 9518]);
+    h.ticks(f, 2);
+    await f.connection.dispatch([keyPacket(f)]);
+    h.ticks(f, 2);
+    assert.notDeepEqual(h.at(f), [2928, 9518], "control: on the way");
+    await between(f);
+    if (name === "a logout") h.core.World.getPlayers().remove(f.player);
+    h.ticks(f, 16);
+    assert.equal(keyOutTicks(f)[0].length, 0);
+    assert.notDeepEqual(h.at(f), OUTSIDE);
+  });
+}
+
+test("tomb exit: once unlocked, a dropped key doesn't stop the way out, and a second use or an Open changes nothing", async (t) => {
+  const f = keyActor(t);
+  await unlockExit(f);
+  await f.connection.dispatch([keyPacket(f)]);
+  h.tick(f);
+  await f.connection.dispatch([{ type: "object_option", id: EXIT[0], x: EXIT[1], y: EXIT[2], clickType: 1 }]);
+  h.tick(f);
+  await h.drop(f, BONE_KEY);
+  h.ticks(f, 10);
+  assert.deepEqual(h.at(f), OUTSIDE);
+  assert.deepEqual(keyOutTicks(f).map((ticks) => ticks.length), [1, 1, 1]);
+  assert.equal(lines(f).includes("The door seems to be locked!"), false);
+  assert.equal(varbits(f, BUSY).at(-1), 0);
+});
+
+// Pinning test: also passes on main.
+test("tomb exit: two uses on one tick play one way out", async (t) => {
+  const f = keyActor(t);
+  h.ticks(f, 3);
+  await f.connection.dispatch([keyPacket(f), keyPacket(f)]);
+  h.ticks(f, 10);
+  assert.deepEqual(keyOutTicks(f).map((ticks) => ticks.length), [1, 1, 1]);
+  assert.deepEqual(h.at(f), OUTSIDE);
+});
+
+test("tomb exit: once unlocked, a move elsewhere ends it there with BUSY cleared; a teleport is refused; a logout is outside", async (t) => {
+  const moved = keyActor(t);
+  await unlockExit(moved);
+  h.ticks(moved, 2);
+  moved.player.moveTo(new h.core.Location(3222, 3218, 0));
+  h.ticks(moved, 8);
+  assert.deepEqual(h.at(moved), [3222, 3218]);
+  assert.equal(lines(moved).includes(KEY_OUT[2]), false);
+  assert.equal(varbits(moved, BUSY).at(-1), 0);
+
+  const cast = keyActor(t);
+  await unlockExit(cast);
+  h.tick(cast);
+  assert.equal(h.core.TeleportHandler.checkReqs(cast.player, new h.core.Location(3222, 3218, 0)), false);
+
+  const left = keyActor(t);
+  await unlockExit(left);
+  left.player.onLogout();
+  assert.deepEqual(h.at(left), OUTSIDE);
+  assert.equal(varbits(left, BUSY).at(-1), 0);
 });
 
 test("ancient gate: with the beads, the glow line, stage 11, the open gate for two ticks with sound 69, through to 2929,9515; Search doesn't open it (t4062-4069)", async (t) => {

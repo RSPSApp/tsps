@@ -37,7 +37,7 @@ players are the plan's bots, a minigame's instance) come from the plan as parame
 | 10 | **Chatter** | It talks in a fight as a player types (`sdk.client.write.say`): a greeting, taunts on a cooldown, a line when its opponent prays or safes, one after a kill or its own death. Never a command. | `chatter` |
 | 11 | **Bounty Hunter targets** | Through the Ferox portal into the fort, coins into the Coffer, through a gate; hunts the target its overlay names (else the nearest free player), fights it, and may leave through a gate when low on food. | `tests/minigame-bot-scripts.test.cjs`, live over the agent MCP |
 | 12 | **Castle Wars roles** | Joins its team's portal, leaves the spawn room by what it can see, and plays its role (doorman, guard, flag, attacker), fighting the other team's players. | `tests/minigame-bot-scripts.test.cjs`, live over the agent MCP |
-| 13 | **Safe ground** | In a fight it never steps from PvP ground onto safe ground. Found on safe ground with food left and nobody on it, it walks back to where it last stood on PvP ground. | `tests/pvp-fighter-stuck.test.cjs` |
+| 13 | **Safe ground** | In a fight it never steps from PvP ground onto safe ground (a bank on a PvP world, the Ferox Enclave and the strip by its barriers). Found on safe ground with food left and nobody on it, it walks back to where it last stood on PvP ground. | `tests/pvp-fighter-stuck.test.cjs`, `tests/player-sdk-ferox-safe-ground.test.cjs` |
 | 14 | **Never locked up** | It eats before it clicks anything else on its turn. A staff that refuses its autocast (a Staff of the dead and an Ancient spell) is left alone after three clicks. | `tests/pvp-fighter-stuck.test.cjs` |
 
 ## What the plan does, not the script

@@ -303,11 +303,12 @@ Recordings 820 (a whole fight at the portal), 843 and 3389.
 
 ## Guardians, from rsprox captures
 
-Recordings 820, 3282 and 3389.
+Recordings 820, 3282, 3389, 930011 and 930012.
 
-- Stepping on the far row: both sweep (440, sound 2524); the player is thrown a tile back (anim 1258) to the near row, which is safe, hit by each, 38 points from each.
+- The gap is two tiles deep. Invisible blockers (26209) stand past its far row, on the way on, until both guardians are down.
+- Stepping on the far row: both sweep (440, sound 2524 on the far row beside each); the player is thrown a tile back (anim 1258) to the near row, which is safe, hit by each, 38 points from each.
 - Melee 1203 (sound 2533); stomp 4278 (sound 3188) with a falling rock (projectile 645, gfx 305) landing the next tick (sound 360).
-- Crumbling: 836 and sound 977, then the same NPC turns to its remains 2 ticks later, with "The Stone Guardian slain by X dropped seeds for all."; with both down the gap opens 3 ticks after.
+- Crumbling: 836 and sound 977, then the same NPC turns to its remains 2 ticks later, with "The Stone Guardian slain by X dropped seeds for all." and the seeds on the far row beside it; with both down the gap opens 3 ticks after.
 
 ## Skeletal Mystics, from rsprox captures
 

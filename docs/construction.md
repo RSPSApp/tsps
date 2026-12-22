@@ -221,6 +221,15 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
 - **Clockmaker's bench:** menus by table tier, then "Select a toy" / "Select a horsey colour"
   (captures); 15 Crafting experience per product, levels from the Wiki. The watch's
   missing-materials message is inferred from the captured ones.
+- **No dropping:** in building mode the Drop option, a pet's included, says "You cannot drop items
+  while in building mode." and the item stays, with no sound (rsprox.net recs 246, 254, 265, 267-269,
+  289, 2572, 2593, 2598, 2600, 2773 and 2783, rev 229). It is refused on a chair or bench (Wiki, Ava's
+  device) and a workbench's stool ("the player cannot drop items while sitting", Wiki, Wooden
+  workbench) too; a throne is taken to be the same. No capture shows that one: "You cannot drop items
+  while sitting down." is ours, and the player stays seated. The refusal comes before an item's own
+  Drop (`HandDrops.js`), so nitroglycerin doesn't explode. Destroy still works, and what doesn't fit
+  the pack still falls to the floor. A table takes no item in building mode; using one from a seat
+  gets the player up first.
 - **Workbench:** Work-at opens the flatpack categories (enum 3526), then the category's
   furniture; a pick makes the flatpack with the furniture's materials and experience, up to the
   bench's level. The player sits down on the bench's stool as the flatpack is finished and works

@@ -744,7 +744,9 @@ Ascent's correct handler could run. Testing the owning handler alone missed that
 `tests/dialogue-conditions-answered.test.cjs` asks the loaded plugins every condition on the pages NPCs
 play, for a new player, one with every quest done and three part-way. A condition nothing answers counts
 as true when no condition beside it does, and an option it guards is always shown. The test names it: answer
-it from the plugin that owns the content, or add it to `tests/data/dialogue-conditions-unanswered.json` under a
+it from the plugin that owns the content, list its step in `plugins/npcs/data/dialogue-common-conditions.json` when its
+wording alone settles it (a completed quest or diary tier, a number of coins) and a talk in game takes and gives what
+the branch says, or add it to `tests/data/dialogue-conditions-unanswered.json` under a
 reason, with how many steps of the page ask it. Take an entry off the list once it is answered or its page
 no longer has it; the test fails until you do. It checks that there is an answer, not that the answer is
 right, and it leaves out event and activity pages (`"activation": "explicit"`).

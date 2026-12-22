@@ -13,6 +13,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const dialogues = require("../plugins/npcs/NpcDialogues.plugin");
+const { commonCondition } = require("../plugins/npcs/npcdialogues/CommonConditions.NpcDialogues");
 const { getRegisteredQuests } = require("../plugins/quests/QuestRuntime");
 
 const LIST = path.join(__dirname, "data", "dialogue-conditions-unanswered.json");
@@ -159,6 +160,7 @@ function conditionsOf(record, variant) {
 
 /** Every condition that plays: whether something answered it, and an NPC it was asked of. */
 function askEveryCondition() {
+  const api = { core, emitCustomEvent: (name, payload) => PM.emitCustomEvent(name, payload) };
   const data = definitions("npc-dialogues.json");
   const all = players();
   const asked = new Map();
@@ -177,7 +179,8 @@ function askEveryCondition() {
           // One of many of a name (every banker) is asked for one player.
           for (const who of names.get(name) > 4 ? all.slice(2, 3) : all) {
             const answer = PM.emitNpcDialogueCondition({ player: who, ...event, playing: { page, variant: variant || undefined }, text, stepId })
-              ?? dialogues.combatLevelCondition(who, text) ?? dialogues.skillLevelCondition(who, text);
+              ?? dialogues.combatLevelCondition(who, text) ?? dialogues.skillLevelCondition(who, text)
+              ?? commonCondition(api, who, page, stepId, text);
             if (typeof answer === "boolean") { entry.answered = true; break; }
           }
         }

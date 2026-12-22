@@ -12,10 +12,6 @@
  },
  "pages": {
   "A Kingdom Divided": {
-   "quest": {
-    "If the player has completed Song of the Elves:": 1,
-    "If the player has not completed Song of the Elves:": 1
-   },
    "account": {
     "On members worlds:": 1,
     "On non-members worlds:": 1
@@ -101,9 +97,6 @@
    }
   },
   "Ahab": {
-   "quest": {
-    "Before completing Pirate's Treasure:": 1
-   },
    "state": {
     "If the player does not own the ship used during Dragon Slayer:": 1,
     "If the player owns the ship used during Dragon Slayer:": 1
@@ -225,12 +218,6 @@
     "If the player has less than 20 Molch pearls in their inventory:": 1,
     "If the player has something equipped in gloves or weapon slot:": 2,
     "Without the skill requirements:": 1
-   }
-  },
-  "Alviss": {
-   "quest": {
-    "If Royal Trouble is complete:": 1,
-    "If the player has not finished Royal Trouble:": 1
    }
   },
   "Alwyn": {
@@ -385,7 +372,6 @@
   "Archmage Sedridor": {
    "quest": {
     "If the player did not speak to the Mage of Zamorak about the abyssal incantation post-quest:": 1,
-    "If the player has completed Desert Treasure II - The Fallen Empire:": 1,
     "If the player spoke to the Mage of Zamorak about the Z.M.I. post-quest:": 1
    },
    "state": {
@@ -451,22 +437,14 @@
     "If Aurelia is distracting a wealthy citizen while being talked to": 1
    }
   },
-  "Ava": {
-   "quest": {
-    "If the player has completed Pandemonium:": 1
-   }
-  },
   "Aya": {
    "quest": {
-    "After completing While Guthix Sleeps:": 1,
     "During While Guthix Sleeps:": 1
    }
   },
   "Baba Yaga": {
    "quest": {
-    "If the player has completed the Lunar Diplomacy quest:": 1,
-    "If the player has finished Lunar Diplomacy but not unlocked the Ourania Teleport:": 1,
-    "If the player has not completed the Lunar Diplomacy quest:": 1
+    "If the player has finished Lunar Diplomacy but not unlocked the Ourania Teleport:": 1
    }
   },
   "Banker": {
@@ -696,25 +674,13 @@
     "If the player has 2 coins:": 2
    }
   },
-  "Bartender (Forester's Arms)": {
-   "items": {
-    "If the player does not have at least 2 coins:": 1,
-    "If the player does not have at least 20 coins:": 1,
-    "If the player does not have least 16 coins:": 1,
-    "If the player has at least 16 coins:": 1,
-    "If the player has at least 2 coins:": 1,
-    "If the player has at least 20 coins:": 1
-   }
-  },
   "Bartender (Rusty Anchor Inn)": {
    "refused": {
     "If the player does not have 2 coins:": 1,
     "If the player has 2 coins:": 1
    },
    "quest": {
-    "If the player has completed Goblin Diplomacy": 1,
-    "If the player has started but not finished Alfred Grimhand's Barcrawl": 1,
-    "If the player hasn't completed Goblin Diplomacy": 1
+    "If the player has started but not finished Alfred Grimhand's Barcrawl": 1
    },
    "items": {
     "If the player does not have at least 8 coins": 1,
@@ -751,9 +717,7 @@
   },
   "Belona": {
    "quest": {
-    "If the player has completed the Elite Falador Diary:": 1,
-    "If the player has not been granted access to the diary amethyst mine:": 1,
-    "If the player has not completed the Elite Falador Diary:": 1
+    "If the player has not been granted access to the diary amethyst mine:": 1
    }
   },
   "Below Ice Mountain": {
@@ -827,8 +791,7 @@
   },
   "Bobawu": {
    "refused": {
-    "If Monkey Madness II is completed:": 1,
-    "If Monkey Madness II is not completed:": 2,
+    "If Monkey Madness II is not completed:": 1,
     "If more than one lap has been completed:": 1,
     "If no laps have been completed:": 1,
     "If one lap has been completed:": 1
@@ -874,12 +837,6 @@
   "Bran": {
    "skill": {
     "If this dialogue is chosen while located in the north-western corner of the upper level of the Brimhaven Dungeon, specifically near the floor vine decorations far north of the Fire Giants:": 1
-   }
-  },
-  "Breive": {
-   "quest": {
-    "If the player has completed Monkey Madness II:": 1,
-    "If the player has not completed Monkey Madness II:": 1
    }
   },
   "Brian O'Richard": {
@@ -1174,14 +1131,10 @@
     "If the player does not have 57 Sailing:": 1,
     "If the player has 57 Sailing:": 1,
     "If the player has charted 8 seas in the Western Ocean and 5 seas in the Shrouded Ocean:": 1,
-    "If the player has completed Current Affairs:": 1,
-    "If the player has completed Prying Times:": 1,
     "If the player has completely charted 5 seas in the Ardent Ocean and 5 seas in the Unquiet Ocean:": 1,
     "If the player has completely charted 50 seas:": 1,
     "If the player has completely charted 70 seas:": 1,
     "If the player has not charted 8 seas in the Western Ocean and 5 seas in the Shrouded Ocean:": 1,
-    "If the player has not completed Current Affairs:": 1,
-    "If the player has not completed Prying Times:": 1,
     "If the player hasn't completely charted 5 seas in the Ardent Ocean and 5 seas in the Unquiet Ocean:": 1,
     "If the player hasn't completely charted 50 seas:": 1,
     "If the player hasn't completely charted 70 seas:": 1
@@ -1317,12 +1270,6 @@
   "Cosmic Being": {
    "quest": {
     "During Fairytale II - Cure a Queen": 1
-   }
-  },
-  "Councillor Andrews": {
-   "quest": {
-    "If the player has completed The Queen of Thieves:": 1,
-    "If the player has not completed The Queen of Thieves:": 1
    }
   },
   "Count Check": {
@@ -1598,32 +1545,6 @@
     "If the value of the item puts the player over the maximum amount of Void knight commendation points:": 18
    }
   },
-  "Donie": {
-   "quest": {
-    "If the player has completed Cook's Assistant:": 1,
-    "If the player has completed Demon Slayer:": 1,
-    "If the player has completed Doric's Quest:": 1,
-    "If the player has completed Ernest the Chicken:": 1,
-    "If the player has completed Imp Catcher:": 1,
-    "If the player has completed Pirate's Treasure:": 1,
-    "If the player has completed Romeo & Juliet:": 1,
-    "If the player has completed Rune Mysteries:": 1,
-    "If the player has completed Sheep Shearer:": 1,
-    "If the player has completed Vampyre Slayer:": 1,
-    "If the player has completed Witch's Potion:": 1,
-    "If the player has not completed Cook's Assistant:": 1,
-    "If the player has not completed Demon Slayer:": 1,
-    "If the player has not completed Doric's Quest:": 1,
-    "If the player has not completed Ernest the Chicken:": 1,
-    "If the player has not completed Imp Catcher:": 1,
-    "If the player has not completed Pirate's Treasure:": 1,
-    "If the player has not completed Romeo & Juliet:": 1,
-    "If the player has not completed Rune Mysteries:": 1,
-    "If the player has not completed Sheep Shearer:": 1,
-    "If the player has not completed Vampyre Slayer:": 1,
-    "If the player has not completed Witch's Potion:": 1
-   }
-  },
   "Doomsayer": {
    "scene": {
     "Have less than 5 minutes of protection left:": 1,
@@ -1821,23 +1742,6 @@
     "If the player ran out of time:": 1
    }
   },
-  "Effigy": {
-   "quest": {
-    "If the player has completed Making History:": 1
-   }
-  },
-  "Ektheme": {
-   "refused": {
-    "If the player has completed Tale of the Righteous:": 2,
-    "If the player has not completed Tale of the Righteous:": 2
-   }
-  },
-  "Elder Gnome child": {
-   "quest": {
-    "If the player has completed Monkey Madness II:": 1,
-    "If the player has not completed Monkey Madness II:": 1
-   }
-  },
   "Elder Guard": {
    "scene": {
     "If the player wishes to enter Awowogei's throne room:": 1,
@@ -1981,9 +1885,6 @@
    }
   },
   "Eyatlalli": {
-   "quest": {
-    "If the player has completed The Final Dawn": 1
-   },
    "items": {
     "If the player has sulphurous essence in their inventory:": 1,
     "If the player lost their weapon during the Blue Moon fight:": 1
@@ -2218,22 +2119,11 @@
     "If the player ran out of time:": 1
    }
   },
-  "Fullangr": {
-   "quest": {
-    "If the player has not completed Royal Trouble:": 1
-   }
-  },
   "Fyiona Fray (easy)": {
    "own": {
     "After The Blood Moon Rises:": 1,
     "Before The Blood Moon Rises:": 1,
     "If the player has a follower:": 1
-   }
-  },
-  "Gallow": {
-   "quest": {
-    "If the player has completed A Kingdom Divided:": 1,
-    "If the player has not completed A Kingdom Divided:": 1
    }
   },
   "Garden of Tranquillity": {
@@ -2262,9 +2152,8 @@
   "Garth (Theatre of Blood)": {
    "quest": {
     "After completing A Taste of Hope:": 1,
-    "After completing Sins of the Father:": 2,
-    "Before completing A Taste of Hope:": 1,
-    "Before completing Sins of the Father:": 1
+    "After completing Sins of the Father:": 1,
+    "Before completing A Taste of Hope:": 1
    }
   },
   "Gatekeeper": {
@@ -2279,32 +2168,6 @@
     "With a beer or dwarven stout:": 1,
     "With a jug of wine:": 1,
     "Without a beer, jug of wine, or dwarven stout:": 1
-   }
-  },
-  "Gee": {
-   "quest": {
-    "If the player has completed Cook's Assistant:": 1,
-    "If the player has completed Demon Slayer:": 1,
-    "If the player has completed Doric's Quest:": 1,
-    "If the player has completed Ernest the Chicken:": 1,
-    "If the player has completed Imp Catcher:": 1,
-    "If the player has completed Pirate's Treasure:": 1,
-    "If the player has completed Romeo & Juliet:": 1,
-    "If the player has completed Rune Mysteries:": 1,
-    "If the player has completed Sheep Shearer:": 1,
-    "If the player has completed Vampyre Slayer:": 1,
-    "If the player has completed Witch's Potion:": 1,
-    "If the player has not completed Cook's Assistant:": 1,
-    "If the player has not completed Demon Slayer:": 1,
-    "If the player has not completed Doric's Quest:": 1,
-    "If the player has not completed Ernest the Chicken:": 1,
-    "If the player has not completed Imp Catcher:": 1,
-    "If the player has not completed Pirate's Treasure:": 1,
-    "If the player has not completed Romeo & Juliet:": 1,
-    "If the player has not completed Rune Mysteries:": 1,
-    "If the player has not completed Sheep Shearer:": 1,
-    "If the player has not completed Vampyre Slayer:": 1,
-    "If the player has not completed Witch's Potion:": 1
    }
   },
   "Gelin": {
@@ -2349,10 +2212,6 @@
    }
   },
   "Geoff": {
-   "quest": {
-    "If the player has completed Sheep Herder:": 1,
-    "If the player has not yet completed Sheep Herder:": 1
-   },
    "state": {
     "If the player has never trapped goats before:": 1,
     "If the player has trapped goats before first speaking to Geoff:": 1
@@ -2509,12 +2368,6 @@
     "If the player does not have enough coins in their inventory:": 1
    }
   },
-  "Gnosi": {
-   "quest": {
-    "If the player has completed Tale of the Righteous:": 1,
-    "If the player has not completed Tale of the Righteous:": 1
-   }
-  },
   "Goblin (Goblin Village)": {
    "items": {
     "If the goblin is wearing green:": 1,
@@ -2595,21 +2448,10 @@
     "If the player is the group's leader:": 1
    }
   },
-  "Guard (Jatizso)": {
-   "quest": {
-    "If the player has completed The Fremennik Isles:": 1
-   }
-  },
   "Guard (Mountain Camp)": {
    "quest": {
     "If the player has done The Fremennik Trials:": 1,
     "If the player has not done The Fremennik Trials:": 1
-   }
-  },
-  "Guard (dwarf)": {
-   "quest": {
-    "If the player has completed Dwarf Cannon:": 1,
-    "If the player has not completed Dwarf Cannon:": 1
    }
   },
   "Guard Vemmeldo": {
@@ -2769,12 +2611,6 @@
     "If claiming items would result in more than 28 items inside the bag of supplies:": 1
    }
   },
-  "Helvia": {
-   "quest": {
-    "If the player has completed The Final Dawn:": 1,
-    "If the player has not completed The Final Dawn:": 1
-   }
-  },
   "Heroes' Quest": {
    "scene": {
     "If Grip is alive and any of the pirate guards are nearby": 1,
@@ -2796,10 +2632,6 @@
    }
   },
   "Hieve": {
-   "quest": {
-    "If the player has completed Monkey Madness II:": 1,
-    "If the player has not completed Monkey Madness II:": 1
-   },
    "state": {
     "If the player does not have bronze, iron or steel dragons as a slayer task:": 1,
     "If the player has bronze, iron or steel dragons as a slayer task:": 1
@@ -2859,12 +2691,6 @@
     "After While Guthix Sleeps:": 1
    }
   },
-  "Hunting expert (Red chinchompa hunting ground)": {
-   "quest": {
-    "If the player has completed the hard tier of the Western Provinces achievement diary:": 1,
-    "If the player has not completed the hard tier of the Western Provinces achievement diary:": 1
-   }
-  },
   "Huntmaster Gilman (Novice)": {
    "own": {
     "If the player can afford:": 2,
@@ -2878,12 +2704,6 @@
     "If the player previously had an unfinished rumour with this Guild Hunter:": 1,
     "If the player used the Quick-Rumour option:": 1,
     "If the player used the Talk option:": 1
-   }
-  },
-  "Ignisia": {
-   "quest": {
-    "If the player has completed The Forsaken Tower:": 1,
-    "If the player has not completed The Forsaken Tower:": 1
    }
   },
   "Ikkle Hydra": {
@@ -2901,10 +2721,6 @@
    }
   },
   "Imerominia": {
-   "refused": {
-    "If the player has completed A Kingdom Divided:": 1,
-    "If the player has not completed A Kingdom Divided:": 1
-   },
    "chat": {
     "If the player has asked her about Camorra already:": 1,
     "If the player has not asked her about Camorra yet:": 1
@@ -2972,12 +2788,6 @@
     "If the player has over 150 Kudos, but has not claimed any of the previous rewards:": 1
    }
   },
-  "Inga (Sunset Coast)": {
-   "quest": {
-    "If player has completed The Fremennik Trials:": 1,
-    "If the player has not completed The Fremennik Trials:": 1
-   }
-  },
   "Into the Tombs": {
    "items": {
     "If the player has enough inventory space:": 1,
@@ -3018,7 +2828,7 @@
     "After completing Pirate's Treasure and Goblin Diplomacy:": 1,
     "Before completing Goblin Diplomacy:": 1,
     "Before completing Pirate's Treasure and Goblin Diplomacy:": 1,
-    "Before completing Pirate's Treasure:": 2
+    "Before completing Pirate's Treasure:": 1
    }
   },
   "Jacky Jester": {
@@ -3039,22 +2849,10 @@
     "If the player does not satisfy all three conditions:": 1
    }
   },
-  "Jagbakoba": {
-   "quest": {
-    "If the player has completed My Arm's Big Adventure": 1
-   }
-  },
-  "Jari": {
-   "quest": {
-    "If the player has not finished Royal Trouble:": 1
-   }
-  },
   "Jatziri, Teoki of Ralos": {
    "quest": {
     "Having completed The Final Dawn:": 1,
-    "Having completed Twilight's Promise but not The Heart of Darkness:": 1,
-    "If the player has completed Scrambled!:": 1,
-    "If the player has not completed Scrambled!:": 1
+    "Having completed Twilight's Promise but not The Heart of Darkness:": 1
    },
    "skill": {
     "If the player is already full Hitpoints:": 1
@@ -3177,12 +2975,6 @@
     "During The Giant Dwarf:": 1
    }
   },
-  "Kebba": {
-   "quest": {
-    "If the player has completed Troubled Tortugans:": 1,
-    "If the player has not completed Troubled Tortugans:": 1
-   }
-  },
   "Kelyn": {
    "state": {
     "{{tmissing|Unknown condition}}:": 2
@@ -3225,12 +3017,6 @@
     "If the player has completed Shield of Arrav:": 2
    }
   },
-  "Kjut": {
-   "quest": {
-    "If the player has completed the Forgettable Tale... quest:": 1,
-    "If the player has not completed the Forgettable Tale... quest:": 1
-   }
-  },
   "Knight (Sir Gerry)": {
    "refused": {
     "If the player has completed Recruitment Drive:": 1,
@@ -3266,10 +3052,6 @@
    }
   },
   "Kragen": {
-   "quest": {
-    "If the player has finished Song of the Elves:": 1,
-    "If the player has not finished Song of the Elves:": 1
-   },
    "items": {
     "If the player does not have any of the payment:": 5,
     "If the player does not have enough coins:": 7,
@@ -3300,7 +3082,6 @@
   },
   "Kuradal": {
    "quest": {
-    "After completing While Guthix Sleeps:": 1,
     "During While Guthix Sleeps:": 1
    },
    "items": {
@@ -3504,19 +3285,7 @@
     "After completing Pirate's Treasure and Goblin Diplomacy:": 1,
     "Before completing Goblin Diplomacy:": 1,
     "Before completing Pirate's Treasure and Goblin Diplomacy:": 1,
-    "Before completing Pirate's Treasure:": 2
-   }
-  },
-  "Lord Shiro Shayzien": {
-   "quest": {
-    "If the player has completed A Kingdom Divided:": 1,
-    "If the player has not completed A Kingdom Divided:": 1
-   }
-  },
-  "Lord Trobin Arceuus": {
-   "quest": {
-    "If the player has completed A Kingdom Divided:": 1,
-    "If the player has not completed A Kingdom Divided:": 1
+    "Before completing Pirate's Treasure:": 1
    }
   },
   "Lost wooden crate": {
@@ -3653,13 +3422,6 @@
     "If the player does not have an airtight pot, or an empty pot and pot lid:": 1,
     "If the player has an airtight pot, or an empty pot and pot lid:": 1
    },
-   "quest": {
-    "If Enter the Abyss has been completed:": 1,
-    "If Enter the Abyss hasn't been completed:": 1,
-    "If Rune Mysteries has been completed:": 1,
-    "If Rune Mysteries hasn't been completed:": 1,
-    "If the player has completed Swan Song:": 1
-   },
    "items": {
     "If the player is wearing equipment aligned with Guthix:": 1,
     "If the player is wearing equipment aligned with Saradomin:": 1,
@@ -3680,8 +3442,6 @@
   },
   "Marisi": {
    "quest": {
-    "If the player has finished Song of the Elves:": 1,
-    "If the player has not finished Song of the Elves:": 1,
     "If {{SCP|Quest}}Fairytale I has been started but not completed:": 1
    },
    "items": {
@@ -3740,11 +3500,6 @@
    "state": {
     "If buying 1 helm:": 1,
     "If buying more than 1 helm:": 1
-   }
-  },
-  "Mazchna": {
-   "quest": {
-    "After completing While Guthix Sleeps:": 1
    }
   },
   "Meaty Aura Logist": {
@@ -3871,12 +3626,6 @@
     "After progressing far enough in Land of the Goblins:": 1
    }
   },
-  "Mountain Daughter": {
-   "quest": {
-    "If The Fremennik Trials has been completed:": 1,
-    "If The Fremennik Trials hasn't been completed:": 1
-   }
-  },
   "Mourning's End Part II": {
    "scene": {
     "After the player has turned in all the items:": 1
@@ -3928,9 +3677,6 @@
    }
   },
   "Murky Matt (runes)": {
-   "quest": {
-    "If Lunar Diplomacy has been completed:": 1
-   },
    "items": {
     "If the player does not have any ruby rings if their inventory:": 1,
     "If the player does not have inventory space:": 1,
@@ -3955,12 +3701,6 @@
    "state": {
     "If the trawler is at sea:": 1,
     "If the trawler is in port:": 1
-   }
-  },
-  "Myndill": {
-   "quest": {
-    "If The Giant Dwarf has been completed:": 1,
-    "If The Giant Dwarf hasn't been completed:": 1
    }
   },
   "Mysterious Bandit": {
@@ -4141,11 +3881,6 @@
     "If the player drank the wine:": 1
    }
   },
-  "Odmar": {
-   "quest": {
-    "If the Giant Dwarf has been completed:": 1
-   }
-  },
   "Old Man Ral": {
    "scene": {
     "When given the correct answer:": 1,
@@ -4219,12 +3954,6 @@
     "If the player has not completed the Smithing portion of Barbarian Training:": 1,
     "If the player has plant pot smashing disabled:": 1,
     "If the player has plant pot smashing enabled:": 1
-   }
-  },
-  "Overseer Khougo": {
-   "refused": {
-    "If the player has completed Perilous Moons:": 1,
-    "If the player has not completed Perilous Moons:": 1
    }
   },
   "Pandemonium": {
@@ -4389,9 +4118,6 @@
    "scene": {
     "If the player has inventory space:": 2
    },
-   "quest": {
-    "If Shield of Arrav has been completed:": 2
-   },
    "items": {
     "If the player is carrying 101 or more coins:": 1,
     "If the player is carrying 21-100 coins:": 1,
@@ -4417,9 +4143,6 @@
     "If the player ran out of time:": 1,
     "If the reward is a birds nest:": 1,
     "If the reward is anything else:": 1
-   },
-   "quest": {
-    "If the player has completed A Tail of Two Cats:": 1
    }
   },
   "Prying Times": {
@@ -4430,12 +4153,6 @@
   "Purple Pewter Secretary": {
    "own": {
     "If the player is talking to the Purple Pewter Secretary and wearing H.A.M. robes:": 1
-   }
-  },
-  "Queen Zyanyi Arkan": {
-   "quest": {
-    "If A Kingdom Divided has been completed:": 1,
-    "If A Kingdom Divided has not been completed:": 1
    }
   },
   "Quiz Master": {
@@ -4631,9 +4348,7 @@
    },
    "quest": {
     "After The Blood Moon Rises:": 1,
-    "Before The Blood Moon Rises:": 1,
-    "If Vampyre Slayer is completed:": 1,
-    "If Vampyre Slayer is not completed:": 1
+    "Before The Blood Moon Rises:": 1
    }
   },
   "Rogue Trader": {
@@ -5319,7 +5034,6 @@
   "Sir Tiffy Cashien": {
    "quest": {
     "If the player has completed Desert Treasure II:": 1,
-    "If the player has completed Secrets of the North:": 1,
     "If the player has not completed Desert Treasure II:": 1
    }
   },
@@ -5332,24 +5046,6 @@
    "state": {
     "If the player has not yet defeated The Nightmare:": 1,
     "If the player has previously defeated The Nightmare, there is a chance the following branch will be displayed:": 1
-   }
-  },
-  "Sister Sevi": {
-   "quest": {
-    "If the player has completed Sins of the Father:": 2,
-    "If the player has not completed Sins of the Father:": 2
-   }
-  },
-  "Sister Toen": {
-   "quest": {
-    "If the player has completed Sins of the Father:": 2,
-    "If the player has not completed Sins of the Father:": 2
-   }
-  },
-  "Sister Yram": {
-   "quest": {
-    "If the player has completed Sins of the Father:": 2,
-    "If the player has not completed Sins of the Father:": 2
    }
   },
   "Skully": {
@@ -5483,12 +5179,6 @@
     "If this is the first time the house is being redecorated:": 1
    }
   },
-  "Sorceress": {
-   "quest": {
-    "If the player has completed Beneath Cursed Sands": 1,
-    "If the player hasn't completed Beneath Cursed Sands": 1
-   }
-  },
   "Spirit Angler (Reward pool)": {
    "refused": {
     "If the player does not have a fishing net:": 1,
@@ -5542,9 +5232,8 @@
    "quest": {
     "After completing Between a Rock... and Forgettable Tale... (?):": 1,
     "After completing Forgettable Tale... (?):": 1,
-    "After completing The Giant Dwarf:": 2,
-    "Before completing The Giant Dwarf:": 2,
-    "If Dwarf Cannon has been completed:": 1
+    "After completing The Giant Dwarf:": 1,
+    "Before completing The Giant Dwarf:": 1
    }
   },
   "Swan Song": {
@@ -5615,10 +5304,6 @@
     "If the player has planted White berry seeds in the patch:": 1,
     "If the player has planted poison ivy seeds in the patch:": 1
    },
-   "quest": {
-    "If the player has finished Song of the Elves:": 1,
-    "If the player has not finished Song of the Elves:": 1
-   },
    "items": {
     "If the player does not have any of the payment:": 5,
     "If the player does not have enough coins:": 7,
@@ -5644,10 +5329,6 @@
    }
   },
   "Tegdak": {
-   "quest": {
-    "If the player has completed Land of the Goblins:": 1,
-    "If the player has not completed Land of the Goblins:": 1
-   },
    "items": {
     "If the player does not have any free inventory spaces:": 1,
     "If the player does not have enough coins:": 1,
@@ -5915,12 +5596,6 @@
   "Thurgo": {
    "chat": {
     "If the player has talked to Ramarno after completing Below Ice Mountain:": 1
-   }
-  },
-  "Thurid": {
-   "quest": {
-    "If player has completed The Fremennik Trials:": 1,
-    "If the player has not completed The Fremennik Trials:": 1
    }
   },
   "Thyria": {
@@ -6236,12 +5911,6 @@
     "If the player has not completed Monkey Madness II:": 1
    }
   },
-  "Well-dressed man": {
-   "quest": {
-    "If the player has completed Death on the Isle:": 3,
-    "If the player has not completed Death on the Isle:": 3
-   }
-  },
   "Wesley": {
    "scene": {
     "Every 25 to 45 ticks:": 1
@@ -6287,11 +5956,6 @@
    "state": {
     "If the player is in the Shadow Realm within the Lassar Undercity:": 1,
     "Unconfirmed condition- If the player is in the fortress below Trollweiss(?):": 1
-   }
-  },
-  "Wizard Frumscone": {
-   "quest": {
-    "After the completion of Swan Song:": 1
    }
   },
   "Wizard Jalarast": {
@@ -6409,18 +6073,9 @@
    }
   },
   "Zanik": {
-   "quest": {
-    "After completing Another Slice of H.A.M.:": 1
-   },
    "items": {
     "After completing Another Slice of H.A.M. and if the player doesn't have the ancient mace:": 1,
     "After completing Another Slice of H.A.M. and if the player has the ancient mace:": 1
-   }
-  },
-  "Zeke": {
-   "quest": {
-    "If the player has completed Monkey Madness I:": 1,
-    "If the player has not completed Monkey Madness I:": 1
    }
   },
   "Zembo": {

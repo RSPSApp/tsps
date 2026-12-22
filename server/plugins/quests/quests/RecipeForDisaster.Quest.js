@@ -4912,6 +4912,13 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     ItemOnGroundManager.registerLocation(player, new Item(ItemIdentifiers.SNAKE_CORPSE, 1), at);
   }
 
+  /** The drop table's "Always" corpse is the one handleBigSnakeDeath gives; left in, a kill drops two (#8321). */
+  function stripBigSnakeCorpse({ npcId, drops }) {
+    if (npcId !== NpcIdentifiers.BIG_SNAKE) return;
+    const index = drops.findIndex((drop) => drop.itemId === ItemIdentifiers.SNAKE_CORPSE);
+    if (index >= 0) drops.splice(index, 1);
+  }
+
   function refuseHotCake(event) {
     if (event.npcId !== NpcIdentifiers.MOUNTAIN_DWARF
       || event.itemId !== ItemIdentifiers.DWARVEN_ROCK_CAKE || stage(event.player) < STAGE_OPENING_COMPLETE) return;
@@ -5388,6 +5395,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
   api.onNpcDeath(handleAmikCombatDrop);
   api.onGroundItemPickup(handleAmikPickup);
   api.onNpcDeath(handleBigSnakeDeath);
+  api.onCustomEvent("npc-drops:roll", stripBigSnakeCorpse);
   api.onCanAttack(enforceFlambeedIceGloves);
   api.onPrayerDisabled(disableFinalRoomPrayers);
   api.onNpcDeath(coolCakeAfterIcefiend);

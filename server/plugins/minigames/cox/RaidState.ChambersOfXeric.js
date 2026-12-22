@@ -610,12 +610,13 @@ class Raid {
     }
     const room = this.roomAt(deathSpot);
     this.deaths.push(`${player.getUsername()}: death at ${room?.key ?? (this.map.inOlmChamber(deathSpot) ? "Great Olm" : "the chambers")}`);
-    this.dropRaidItems(player, deathSpot);
+    this.dropRaidItems(player, deathSpot, this.respawn.clone?.() ?? this.respawn);
     player.moveTo(this.respawn);
     for (const raider of this.players) this.refreshPoints(raider);
   }
 
-  dropRaidItems(player, spot) {
+  /** `comeBackAt`: where the player's own things go if the inventory cannot take them back from Guide prices. */
+  dropRaidItems(player, spot, comeBackAt = player.getLocation().clone()) {
     const { ItemOnGroundManager, Item } = Shared.core();
     const inventory = player.getInventory();
     const items = inventory.getItems?.() ?? [];
@@ -626,7 +627,17 @@ class Raid {
       inventory.setItem(slot, new Item(-1, 0));
       dropped = true;
     });
+    // The raid's items in Guide prices drop with them; the window then closes into the room that made.
+    Shared.api().emitCustomEvent("price-checker:remove-temporary-items", {
+      player, keepOpen: true,
+      discard: (id, item) => {
+        if (!Shared.isRaidItem(id)) return false;
+        ItemOnGroundManager.registerLocation(player, new Item(id, item.getAmount(), item.getMeta()), spot);
+        return true;
+      },
+    });
     if (dropped) inventory.refreshItems();
+    Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: comeBackAt });
   }
 
   // ---------------------------------------------------------------- leaving
@@ -694,7 +705,7 @@ class Raid {
     }
     // Out of the raid: stats go back to base. Not on a logout: the raider may rejoin, and login resets them if not.
     if (!logout) Shared.restoreStats(player);
-    this.dropRaidItems(player, player.getLocation().clone());
+    this.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
     if (logout) this.hideRaidHud(player);
     for (const hook of leaveHooks) hook(this, player, logout);
   }

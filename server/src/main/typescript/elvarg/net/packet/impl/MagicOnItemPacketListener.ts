@@ -371,7 +371,10 @@ export class MagicOnItemPacketListener {
       castTicks: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_CAST_TICKS : MagicOnItemPacketListener.LOW_ALCH_CAST_TICKS,
       confirm: [warning.text, warning.box].some(line => typeof line === "string" && line.length > 0),
       // Content may lower the level, waive the runes, keep the item or cast again on what is left (a league relic).
-      requiredLevel, freeRunes: false, keepItem: false, recast: false };
+      requiredLevel, freeRunes: false, keepItem: false, recast: false,
+      // The cast's own animation and graphic (a cosmetic override may swap them).
+      animation: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_ANIMATION : MagicOnItemPacketListener.LOW_ALCH_ANIMATION,
+      graphic: isHighAlch ? MagicOnItemPacketListener.HIGH_ALCH_GRAPHIC : MagicOnItemPacketListener.LOW_ALCH_GRAPHIC };
     PluginManager.emitCustomEvent("magic:alchemy-policy", policy);
     // `pause`: a relic's automatic cast waits a tick (Golden God: paused during production skilling, tried again on the
     // next tick); the keep roll it made is made again then.
@@ -466,17 +469,13 @@ export class MagicOnItemPacketListener {
     // Level Alchemy"); combat casts report "magic:cast-committed" instead.
     PluginManager.emitCustomEvent("magic:item-spell-cast", { player, spell });
 
-    player.performAnimation(new Animation(isHighAlch
-      ? MagicOnItemPacketListener.HIGH_ALCH_ANIMATION
-      : MagicOnItemPacketListener.LOW_ALCH_ANIMATION));
+    player.performAnimation(new Animation(policy.animation));
     Sounds.sendSound(player, isHighAlch ? Sound.HIGH_ALCHEMY : Sound.LOW_ALCHEMY);
     if (policy.coins > 0) inventory.adds(ItemIdentifiers.COINS, policy.coins);
     payment.commit?.();
     // `coins`: what the cast paid (a league's "Convert an item into at least 500 coins").
     PluginManager.emitCustomEvent("magic:alchemy-completed", { player, itemId, spellId, coins: policy.coins });
-    player.performGraphic(new Graphic(isHighAlch
-      ? MagicOnItemPacketListener.HIGH_ALCH_GRAPHIC
-      : MagicOnItemPacketListener.LOW_ALCH_GRAPHIC, GraphicHeight.HIGH));
+    player.performGraphic(new Graphic(policy.graphic, GraphicHeight.HIGH));
     if (payment.experience > 0) player.getSkillManager().addExperiences(Skill.MAGIC, payment.experience);
     // Only a clicked cast opens the spellbook: a relic's automatic recast leaves the open tab alone (Leagues V
     // recordings 227/00075: 14 clicked casts, 13 toplevel_sidebutton_switch 6, none among the automatic ones;

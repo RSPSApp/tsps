@@ -526,6 +526,9 @@ module.exports = function registerTouristTrapQuest(api) {
       return missingDartMaterials(player) === MATERIAL_CONDITIONS.get(value);
     }
     const has = (itemId, amount = 1) => held(player, itemId, amount);
+    // Only the sailing talk is known to distract Siad (the Wiki's quest guide), so the tricks of a dragon, a fire
+    // or an escape get the page's failed answers.
+    if (npcId === CAPTAIN_SIAD_NPC_ID && /the captain is distracted|captain siad is successfully distracted/.test(value)) return false;
     if (npcId === MINE_CART_DRIVER_NPC_ID && stepId === DRIVER_INSUFFICIENT_COINS_CONDITION_ID) return !has(COINS_ITEM_ID, DRIVER_BRIBE_COINS);
     if (value.includes("does not have 5 coins")) return !has(COINS_ITEM_ID, 5);
     if (value.includes("has any filled waterskins")) return false;

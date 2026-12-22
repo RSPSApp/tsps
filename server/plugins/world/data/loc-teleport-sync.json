@@ -168,6 +168,10 @@
       "requires": [
         {"varbit": 16694, "atLeast": 1, "refuse": {}}
       ]},
+    {"name": "atjun_ladder_multi", "x": 2825, "y": 2998, "z": 0, "source": "https://oldschool.runescape.wiki/w/Shilo_Village_mine (the underground part is for the Medium Karamja Diary); the ladder shows once its reward is claimed (atjun_med_reward, varbit 3598). No refusal: the client shows no ladder",
+      "requires": [
+        {"varbit": 3598, "atLeast": 1, "refuse": {}}
+      ]},
     {"name": "araxxor_boss_tunnel_multi", "x": 3655, "y": 9814, "z": 0, "source": "https://oldschool.runescape.wiki/w/Araxxor (92 Slayer, Morytania access, an araxyte or spider task); no refusal captured, the lines are the lair's own",
       "requires": [
         {"skill": "slayer", "atLeast": 92, "refuse": {"message": "You need a Slayer level of at least 92 to enter Araxxor's lair."}},

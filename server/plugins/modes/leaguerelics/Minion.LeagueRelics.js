@@ -307,6 +307,8 @@ function summon(player) {
   const here = player.getLocation();
   const npc = api.spawnNpc({ id: styleNpc("melee"), x: here.getX(), y: here.getY(), z: here.getZ(), owner: player, wanderRadius: 0 });
   if (!npc) return;
+  // Summoned inside an instance (the Gauntlet, Vorkath), it is in the owner's instance.
+  player.getPrivateArea()?.add(npc);
   npc.setPet(true);
   // Ours: a summon keeps passing NPCs and players, unlike a follower pet.
   npc.setFlag?.("movement:walk-through-entities");
@@ -426,6 +428,11 @@ function login({ player }) {
   sendRules(player);
 }
 
+/** Wiki: the whistle may be taken into the Gauntlet. */
+function gauntletKit({ player, carried }) {
+  if (active(player)) Common.keepInGauntlet(player, carried, (item) => core.ItemDefinition.forId(item.id)?.getName?.() === DATA.whistle);
+}
+
 function logout({ player }) {
   dismiss(player);
 }
@@ -446,6 +453,7 @@ module.exports = function attach(pluginApi) {
   api.onCustomEvent("ground-items:reward", noteTaken);
   api.onCustomEvent("league:login", login);
   api.onPlayerLogout(logout);
+  api.onCustomEvent("gauntlet:starting-kit", gauntletKit);
 };
 
 Object.assign(module.exports, {

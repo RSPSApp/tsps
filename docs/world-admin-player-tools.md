@@ -45,7 +45,7 @@ in the existing Bots pane.
 
 Online skill and position previews read the live player. Other save-preview
 fields show the persisted snapshot. Each new gameplay action saves the live
-entity through the configured player persistence backend and waits for `flush()`. A save
+entity through the configured player persistence backend and waits for `flush(player)`. A save
 failure explicitly reports that the live change already happened; repeating an
 item or quest grant in that situation can duplicate rewards.
 

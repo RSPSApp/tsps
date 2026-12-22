@@ -5,7 +5,7 @@ status: passed
 tested: 2026-12-22
 tester: agent
 model: claude-opus-5-6
-commit: 13f31022db51
+commit: 75aa01e6c8be
 cache: osrs-243_2026-12-09
 start: fresh
 travel: walk_to
@@ -56,6 +56,13 @@ Ours, because nothing records it:
 - **open** Hunting diseased goats on Wyrmscraig, which the Wiki says the quest unlocks, isn't in the game yet.
 
 ## Runs
+
+### 2026-12-22 · agent · claude-opus-5-6 (plague jacket)
+
+- **Why:** the jacket took gloves off before it was sure to go on. Nothing else changed since the recheck
+  below, so only the jacket was played again.
+- **Result:** worn over gloves, the jacket goes on and the gloves go to the pack; they don't go back on over it.
+- **Not checked:** the refusal in a real duel. A test covers it with a hook that refuses the same way.
 
 ### 2026-12-22 · agent · claude-opus-5-6 (recheck)
 

@@ -68,12 +68,18 @@ function afflictionOf(player) {
   return { poison, venomed, lastVenom: venomed ? player.getLastVenomDamage() : undefined };
 }
 
+/** Closes what is open, so items a window holds (price checker, trade) are back in the inventory. */
+function closeWindows(player) {
+  if (player.getInterfaceId() > 0) player.getPacketSender().sendInterfaceRemoval();
+}
+
 /**
  * Puts the player's own character aside, leaving them empty-handed. False, and nothing
  * touched, when one is already held: a second fight must not start on top of it.
  */
 function save(player, exit, affliction = afflictionOf(player)) {
   if (stashed(player)) return false;
+  closeWindows(player);
   // A Spellbook Swap running as they come in ends here, as a save does (PlayerSave): the stash keeps the Lunar book
   // it returns to, and no swap is left to flip the game's book to Lunar or to strand the swapped book after it.
   Common.core.Spell.endSpellbookSwap(player);
@@ -171,6 +177,9 @@ function restore(player) {
   const stash = stashed(player);
   if (!stash) return false;
   stashes.delete(player);
+  // Emptied first: what an open window still holds is the fight's, and goes with the rest of its items.
+  clear(player);
+  closeWindows(player);
   const { Skill, MagicSpellbook, Flag, WeaponInterfaceManager, BonusManager, CombatSpecial } = Common.core;
   fill(player.getInventory(), stash.inventory);
   fill(player.getEquipment(), stash.equipment);
@@ -250,7 +259,13 @@ function snapshot({ player, save: playerSave }) {
   playerSave.attributes = attributes;
 }
 
+/** The Grand Exchange stays shut while the player's own character is put aside. */
+function exchangeEntry(event) {
+  if (stashed(event.player)) event.allow = false;
+}
+
 function attachStash(api) {
+  api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
   api.onCustomEvent("persistence:snapshot", snapshot);
 }
 

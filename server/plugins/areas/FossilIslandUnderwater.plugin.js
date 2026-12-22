@@ -23,6 +23,7 @@
 const DATA = require("./data/fossil-island-underwater.json");
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
 const Tears = require("./fossilislandunderwater/Tears.FossilIslandUnderwater");
+const Mairin = require("./fossilislandunderwater/Mairin.FossilIslandUnderwater");
 const Training = require("./fossilislandunderwater/Training.FossilIslandUnderwater");
 const MerfolkTrident = require("./fossilislandunderwater/MerfolkTrident.FossilIslandUnderwater");
 
@@ -298,6 +299,7 @@ module.exports = {
     api.onPlayerLogout(logout);
     Tears.attach(api, shared, DATA.tears);
     Training.attach(api, DATA.training);
+    Mairin.attach(api);
     MerfolkTrident.attach(api, shared, DATA.tears);
   },
 };

@@ -197,7 +197,8 @@ function producerFixture() {
   cove.crew = 1;
   cove.area = { enter() {} };
   cove.tile = (tile) => tile;
-  const sender = { sendVarbit() {}, sendSound() { return sender; }, sendClientScript() {}, getVarbit: () => 0 };
+  const sender = { sendVarbit() {}, sendSound() { return sender; }, sendClientScript() {},
+    sendTypedMessage() { return sender; }, getVarbit: () => 0 };
   const location = { equals: () => true };
   let route = null;
   const inventory = {

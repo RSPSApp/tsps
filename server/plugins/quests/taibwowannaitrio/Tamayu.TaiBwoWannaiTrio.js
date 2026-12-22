@@ -47,9 +47,16 @@ module.exports = function attachTamayu(api, t) {
   const HUNT_ACTIONS = new Set(["cMkbX1", "zgrp9r", "xSocoz", "KekPyC", "Ve2N_Y", "qnTEqZ"]);
   const WATCH_HUNT = "cMkbX1";
   const MONKEY_USED = "4tWPCu";
-  const CORPSE_BOX = "ytBoha";
-  const SKIN_BOX = "cFhcr_";
-  const SKIN = "c_cWgA";
+  const CORPSE_AFTER_HELPING = "Nlbvib";
+  const STUFFED_AFTER_HELPING = "wse2Me";
+  const SKIN_USED = "HwAiQh";
+  /** The skinning's steps after his win, then before it with the corpse and with the stuffed monkey. */
+  const CORPSE_BOXES = new Set(["ytBoha", "IovZxH", "CU4-_l"]);
+  const SKIN_BOXES = new Set(["cFhcr_", "6urGU4", "ByvKXL"]);
+  const SKIN_STEPS = new Set(["c_cWgA", "VR4cnH", "Asufke", "6FTqNu", "Zdvxr0"]);
+  /** "I could slay the Shaikahan for you.", or "I have already slain the Shaikahan!" once the player has. */
+  const [OFFER_TO_SLAY, OFFER_TO_SLAY_AGAIN] = ["2ljjJX", "6UrR9L"];
+  const [ALREADY_SLAIN, ALREADY_SLAIN_AGAIN] = ["-Ltq_O", "iQ3lO7"];
   const TRAINS = "kg_Pvp";
   const FIGHTING_XP = "EuOV9w";
   const SPEAR_REWARD_BOX = "7o6_Kf";
@@ -89,7 +96,10 @@ module.exports = function attachTamayu(api, t) {
   const agility = (player) => t.state(player, KEY.AGILITY);
   const flags = (player) => t.state(player, KEY.SPEAR);
   const used = (player) => t.lastUsedItem.get(player);
+  /** "After helping him (e.g. having given him a spear and an agility potion)" (Wiki transcript). */
+  const helped = (player) => Boolean(flags(player) & 1) && agility(player) > 0;
   const watched = (player) => progress(player) >= TAMAYU.WATCHED;
+  const hasSlain = (player) => t.state(player, KEY.SHAIKAHAN_SLAIN) > 0;
   const huntOver = (player) => progress(player) >= TAMAYU.DONE;
 
   function variant({ player, npcId }) {
@@ -110,7 +120,12 @@ module.exports = function attachTamayu(api, t) {
     const doses = POTIONS.get(item) ?? 0;
     if (DOSE_CONDITIONS.has(stepId)) return doses === DOSE_CONDITIONS.get(stepId);
     switch (stepId) {
-      case MONKEY_TOO_EARLY: return (item === ITEM.MONKEY_CORPSE || item === ITEM.STUFFED_MONKEY) && !huntOver(player);
+      case MONKEY_TOO_EARLY: return (item === ITEM.MONKEY_CORPSE || item === ITEM.STUFFED_MONKEY) && !helped(player) && !huntOver(player);
+      case CORPSE_AFTER_HELPING: return item === ITEM.MONKEY_CORPSE && helped(player);
+      case STUFFED_AFTER_HELPING: return item === ITEM.STUFFED_MONKEY && helped(player);
+      case SKIN_USED: return item === ITEM.MONKEY_SKIN;
+      case OFFER_TO_SLAY: case OFFER_TO_SLAY_AGAIN: return !hasSlain(player);
+      case ALREADY_SLAIN: case ALREADY_SLAIN_AGAIN: return hasSlain(player);
       // A partial potion before the spear has the Wiki's "beginning to match" lines; a full one (and any after
       // the spear) the dose branches, as both captures hand a four-dose one first.
       case POTION_BEFORE_SPEAR: return doses > 0 && doses < 4 && !(flags(player) & 1) && watched(player);
@@ -181,7 +196,7 @@ module.exports = function attachTamayu(api, t) {
       event.handled = true;
       return;
     }
-    if (stepId === CORPSE_BOX) {
+    if (CORPSE_BOXES.has(stepId)) {
       const item = used(player);
       if (item !== ITEM.MONKEY_CORPSE && item !== ITEM.STUFFED_MONKEY) return;
       t.take(player, item);
@@ -190,7 +205,7 @@ module.exports = function attachTamayu(api, t) {
       event.after = () => t.later(player, 1, () => t.npcAnimation(npc, SKINNING));
       return;
     }
-    if (stepId === SKIN_BOX) {
+    if (SKIN_BOXES.has(stepId)) {
       event.box = { items: [ITEM.MONKEY_SKIN], delayTicks: 4 };
       t.giveLater(player, 4, () => {
         t.give(player, ITEM.MONKEY_SKIN);
@@ -199,7 +214,7 @@ module.exports = function attachTamayu(api, t) {
       t.lastUsedItem.delete(player);
       return;
     }
-    if (stepId === SKIN) {
+    if (SKIN_STEPS.has(stepId)) {
       event.handled = true; // came with the box
       return;
     }
@@ -315,10 +330,20 @@ module.exports = function attachTamayu(api, t) {
       event.handled = true;
       return;
     }
+    if (itemId === ITEM.MONKEY_SKIN) {
+      t.lastUsedItem.set(player, itemId);
+      t.play(player, npcId, VARIANT.USED, undefined, npc);
+      event.handled = true;
+      return;
+    }
     if (huntOver(player) || !watched(player) || (!POTIONS.has(itemId) && !isSpear(itemId))) return;
     t.lastUsedItem.set(player, itemId);
     t.play(player, npcId, VARIANT.USED, undefined, npc);
     event.handled = true;
+  }
+
+  function shaikahanDied({ killer, npcId }) {
+    if (npcId === NPC.SHAIKAHAN && killer?.isPlayer?.()) t.setState(killer, KEY.SHAIKAHAN_SLAIN, 1);
   }
 
   function logout({ player }) {
@@ -337,6 +362,7 @@ module.exports = function attachTamayu(api, t) {
   api.onCustomEvent("npc-dialogue:line", line);
   api.onCustomEvent("npc-dialogue:action", action);
   api.onItemOnNpc(useOn);
+  api.onNpcDeath(shaikahanDied);
   api.onPlayerLogout(logout);
   return { VARIANT, playHunt };
 };

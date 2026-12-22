@@ -177,6 +177,8 @@ function respawnRule() {
 function faster(ticks, recorded) {
   const rule = respawnRule();
   if (!rule || !Number.isFinite(ticks)) return ticks;
+  // Recorded normal trees follow the main game's own roll (59-98): 14 to 18 a tenth each, 19 the other half.
+  if (recorded === "scaled") return Math.min(20, Math.floor((ticks + 1) / 4)) - 1;
   if (Number.isFinite(recorded)) return Math.max(1, recorded);
   return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }
@@ -209,6 +211,22 @@ function synapseInstant(request) {
 /** `zulrah:damage-cap` { player, uncapped }: Raging Echoes and Demonic Pacts have no cap on a hit on Zulrah. */
 function zulrahDamageCap(request) {
   if (passive(request.player, "zulrahUncapped")) request.uncapped = true;
+}
+
+/**
+ * `raid:team-uniques` { player, raid, hardMode, raidLevel, team }: in Raging Echoes and Demonic Pacts a unique
+ * in the Theatre of Blood's Hard Mode, or in a Tombs of Amascut raid at 500+, gives every raider one.
+ */
+function teamUniques(request) {
+  const rules = passive(request.player, "teamUniques");
+  if (!rules) return;
+  if (request.raid === "tob" ? request.hardMode : request.raidLevel >= rules.toaRaidLevel) request.team = true;
+}
+
+/** `scythe:blood-cost` { player, runesPerCharge }: Raging Echoes' and Demonic Pacts' scythe of vitur charges with blood runes only. */
+function scytheBloodCost(request) {
+  const cost = passive(request.player, "scytheBloodRunes");
+  if (cost) request.runesPerCharge = cost.runesPerCharge;
 }
 
 /** `wilderness-boss:gate` { player, open }: Demonic Pacts' Wilderness bosses need no medium Wilderness Diary. */
@@ -251,6 +269,8 @@ module.exports = function attach(api) {
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);
   api.onCustomEvent("tormented-synapse:instant", synapseInstant);
   api.onCustomEvent("zulrah:damage-cap", zulrahDamageCap);
+  api.onCustomEvent("raid:team-uniques", teamUniques);
+  api.onCustomEvent("scythe:blood-cost", scytheBloodCost);
   api.onCustomEvent("wilderness-boss:gate", wildernessBossGate);
 };
 

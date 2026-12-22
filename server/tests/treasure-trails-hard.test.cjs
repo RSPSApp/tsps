@@ -107,7 +107,9 @@ test("every hard step is a distinct cache clue item with its fight, puzzle box o
   for (const step of data.steps.filter(entry => entry.encounter)) fights[`${step.family}:${step.encounter.npcIds[0]}`] = (fights[`${step.family}:${step.encounter.npcIds[0]}`] ?? 0) + 1;
   assert.deepEqual(fights, { "coordinate:2955": 32, "coordinate:2954": 21, "emote:1778": 14, "emote:1777": 3 });
   const boxes = data.steps.filter(step => step.puzzle);
-  assert.equal(boxes.length, 10);
+  const boxed = family => boxes.filter(step => step.family === family).length;
+  assert.deepEqual([boxed("anagram"), boxed("cipher"), boxed("cryptic"), boxes.length], [5, 5, 13, 23]);
+  assert.ok(boxes.every(step => !step.challenge));
   for (const step of boxes) {
     assert.equal(core.ItemDefinition.forId(step.puzzle.itemId).getName(), "Puzzle box (hard)", step.key);
     assert.equal(data.byItem.get(step.puzzle.itemId), step);

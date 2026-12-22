@@ -389,7 +389,10 @@ function assign(player, master, random = Math.random, gate = partnerFor(player, 
   if (refused) return { refused };
   const short = partnerShortfall(player, master, partner);
   if (short) return { refused: short };
-  const choices = assignable(player, master, partner);
+  // "slayer:task-weights" { player, master, choices }: content may weigh the tasks its own way.
+  const weighing = { player, master: master.id, choices: assignable(player, master, partner) };
+  api.emitCustomEvent("slayer:task-weights", weighing);
+  const choices = weighing.choices;
   const previous = choices.find((entry) => entry.task.id === player.getAttribute(PREVIOUS_TASK_ATTRIBUTE));
   const repeat = previous && hasSlayerCape(player, true) && random() < CAPE_REPEAT_CHANCE;
   const entry = repeat ? previous : weightedPick(choices, random);
@@ -945,7 +948,10 @@ function complete(player, task) {
   const streakVarbit = task.masterId === KRYSTILIA ? "slayer_wilderness_tasks_completed" : "slayer_tasks_completed";
   const streak = State.varbit(player, streakVarbit) + 1;
   State.setVarbit(player, streakVarbit, streak);
-  const base = basePoints(player, master);
+  // "slayer:base-points" { player, master, points }: content may give every master the same.
+  const awarded = { player, master: master?.id ?? null, points: basePoints(player, master) };
+  api.emitCustomEvent("slayer:base-points", awarded);
+  const base = awarded.points;
   if (base === NO_POINTS) {
     tellNextTick(player, fill(NO_POINTS_MASTER, { streak }));
     return;

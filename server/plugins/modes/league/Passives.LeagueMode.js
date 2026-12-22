@@ -89,6 +89,33 @@ function chompyKills(request) {
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
+  const rules = request?.player ? passive(request.player, "slayerMasters") : null;
+  if (rules) request.allowed = request.player.getSkillManager().getCombatLevel() >= rules.combat
+    && request.player.getSkillManager().getMaxLevel(Common.api.core.Skill.SLAYER) >= request.master.slayer;
+}
+
+const KRYSTILIA = 7;
+
+/** `slayer:base-points`: every master awards the league's points. */
+function slayerBasePoints(request) {
+  const rules = passive(request.player, "slayerMasters");
+  if (rules) request.points = rules.points;
+}
+
+/** `slayer:task-weights`: one weight for a task whichever master is asked (rows are copied, not changed). */
+function slayerTaskWeights(request) {
+  const rules = passive(request.player, "slayerMasters");
+  if (!rules) return;
+  request.choices = request.choices.map((entry) => {
+    const weight = rules.weights[entry.task.displayName];
+    return weight === undefined ? entry : { ...entry, weight };
+  });
+}
+
+/** `slayer:keys-anywhere`: a task target killed in the Wilderness may drop Larran's key, whoever gave the task. */
+function wildernessTaskKeys(request) {
+  if (request.offTask || !request.npc || !passive(request.player, "slayerMasters")) return;
+  if (Common.api.core.Wilderness.isInLocation(request.npc.getLocation())) request.masters.push(KRYSTILIA);
 }
 
 /** `slayer:task-reward` { player, master, freeTasks, multiplier }: 5x task points, from the first task. */
@@ -281,6 +308,9 @@ module.exports = function attach(api) {
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("slayer:base-points", slayerBasePoints);
+  api.onCustomEvent("slayer:task-weights", slayerTaskWeights);
+  api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);

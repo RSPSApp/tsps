@@ -55,8 +55,11 @@ function sound(id, at, radius, delay = 0) {
   core.Sounds.playAreaSound({ soundId: id, x: at.getX(), y: at.getY(), level: at.getZ(), radius, delay });
 }
 
-function damage(player, amount) {
-  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(amount, core.HitMask.RED)]);
+/** `source` is the shaman for its own attacks; its spawns' explosions name nobody. */
+function damage(player, amount, source = null) {
+  const hit = new core.HitDamage(amount, core.HitMask.RED);
+  if (source) hit.setSource(source);
+  player.getCombat().getHitQueue().addPendingDamage([hit]);
 }
 
 /** A protectable hit that rolls accuracy: the protection prayer stops it all. */
@@ -118,7 +121,7 @@ function acid(npc, player) {
     sound(1070, tile, 8);
     if (!inReach(npc, player) || player.getLocation().getDistance(tile) > 1) return;
     const amount = Math.floor(core.Misc.randomInclusive(25, 30) * acidShare(player));
-    if (amount > 0) damage(player, amount);
+    if (amount > 0) damage(player, amount, npc);
     // Severity is hit x 5 (Wiki: poison 10).
     if (core.Misc.randomInclusive(0, 3) === 0) core.CombatFactory.poisonEntity(player, 50);
   });
@@ -148,7 +151,7 @@ function jump(npc, player) {
     const where = player.getLocation();
     const under = (value, from) => value >= from && value < from + size;
     if (inReach(npc, player) && under(where.getX(), landing.getX()) && under(where.getY(), landing.getY())) {
-      damage(player, core.Misc.randomInclusive(20, 25));
+      damage(player, core.Misc.randomInclusive(20, 25), npc);
     }
   });
   later(JUMP_TICKS + 2, () => {
@@ -257,5 +260,6 @@ module.exports = {
     core = api.core;
     api.registerNpcCombatMethodProvider(SHAMANS, combatMethod(), { singleton: false });
   },
+  TEMPLE_SHAMAN,
   _test: { attack, jump, summon, acidShare, beside, ranged, acid },
 };

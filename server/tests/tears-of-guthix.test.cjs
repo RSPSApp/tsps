@@ -238,20 +238,33 @@ test("the chasm's light creatures are nine multinpc spawns that drift a tile a t
   Chasm._test.setRandom(Math.random);
 });
 
-test("WGS leaves the crossing creatures to Tears and still handles its northern descent", () => {
-  const h = captureApi(), plays = [];
+test("While Guthix Sleeps answers where the chasm's creatures go and only takes the one at the bottom itself", () => {
+  const h = captureApi();
+  let stage = 0, open = false;
   require("../plugins/quests/wgs/Chasm.WhileGuthixSleeps")({
-    api: h.api, ATTRIBUTES: [], stage: () => 720, open: () => false, held: () => true, play: (...args) => plays.push(args),
+    api: h.api, ATTRIBUTES: [], stage: () => stage, open: () => open, held: () => true, play: () => {},
   });
   const attract = h.hooks.onNpcInteraction.find(([name]) => name === "Light creature")[1].Attract;
   const player = { getLocation: () => new core.Location(3235, 9526, 2) };
   const npc = (y) => ({ getId: () => 5435, getLocation: () => new core.Location(3226, y, 2) });
-  assert.equal(attract({ player, npcId: 5435, npc: npc(9518) }), false);
-  const crossing = { player, itemId: 4702, target: npc(9518) };
-  h.hooks.onItemOnNpc[0][0](crossing);
-  assert.equal(crossing.handled, undefined);
-  assert.equal(attract({ player, npcId: 5435, npc: npc(9525) }), true);
-  assert.equal(plays[0][2], "into-the-chasm-attracting-a-light-creature");
+  for (const y of [9518, 9525]) {
+    assert.equal(attract({ player, npcId: 5435, npc: npc(y) }), false);
+    const lantern = { player, itemId: 4702, target: npc(y) };
+    h.hooks.onItemOnNpc[0][0](lantern);
+    assert.equal(lantern.handled, undefined);
+  }
+  const ask = h.hooks.onCustomEvent.find(([name]) => name === "tears-of-guthix:journey")[1];
+  const answer = (at, done = false) => {
+    stage = at; open = done;
+    const request = { player, menu: false, into: false, refusal: null };
+    ask(request);
+    return [request.menu, request.into, Boolean(request.refusal)];
+  };
+  assert.deepEqual(answer(690), [false, false, false], "before the ledge scene the crossing is Tears of Guthix's alone");
+  assert.deepEqual(answer(700), [false, false, true], "Movario first");
+  assert.deepEqual(answer(710), [false, true, false], "the first time straight down (226/1698, wgs 710)");
+  assert.deepEqual(answer(720), [true, false, false]);
+  assert.deepEqual(answer(0, true), [true, false, false], "the chasm open without the quest (227/910655)");
 });
 
 test("simultaneous visits share the cave and its streams and each cleans up on logout or reward", () => {

@@ -172,6 +172,11 @@ function processSeat(player, house) {
     || player.getMovementQueue().hasPendingWork() || !isSeatedPose(seat, player.getAnimation()?.getId())) standUp(player);
 }
 
+function isSeated(player) {
+  const seat = seats.get(player);
+  return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.stool.getLocation());
+}
+
 function standUp(player) {
   const seat = seats.get(player);
   if (!seat) return;
@@ -254,4 +259,4 @@ function attachWorkbench(api) {
   api.onPlayerLogout(deliverOnLogout);
 }
 
-Object.assign(module.exports, { attachWorkbench, processSeat, standUp, _test: { makeFlatpack, processSeat, standUp, FLATPACK_OF, FLATPACK_TICKS } });
+Object.assign(module.exports, { attachWorkbench, processSeat, standUp, isSeated, _test: { makeFlatpack, processSeat, standUp, FLATPACK_OF, FLATPACK_TICKS } });

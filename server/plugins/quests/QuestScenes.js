@@ -108,6 +108,18 @@ function setCutsceneInterface(player, on) {
   else restoreSideTabs(player);
 }
 
+/**
+ * Whether `player` still stands in `area`, for a scene's own way out: one who died in it is at their respawn when the
+ * scene ends, and stays there.
+ */
+function standsIn(area, player) {
+  const at = player.getLocation?.();
+  if (!at) return true; // a test's stub player
+  if (typeof area?.contains === "function") return area.contains(at);
+  // A test's stub area has no boundaries.
+  return area?.getBoundaries?.()?.some((boundary) => boundary.inside(at)) ?? true;
+}
+
 function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   init(api.core);
   const {
@@ -493,4 +505,4 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
   };
 }
 
-module.exports = { init, createQuestScenes, CAMERA_RATES, setCutsceneInterface, cinematicState, hideSideTabs, restoreSideTabs };
+module.exports = { init, createQuestScenes, standsIn, CAMERA_RATES, setCutsceneInterface, cinematicState, hideSideTabs, restoreSideTabs };

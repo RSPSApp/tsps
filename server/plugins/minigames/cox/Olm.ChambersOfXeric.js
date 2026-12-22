@@ -950,7 +950,8 @@ class OlmRoom extends Raid.Room {
     const humidify = !vessel && !spell && this.canHumidify(player);
     const item = vessel ?? (spell || humidify ? null : [WATER_GOURD, ...WATERING_CANS].find((id) => Shared.has(player, id)));
     if (!spell && !humidify && !item) {
-      player.sendMessage("Only water, ice spells or humidify can douse this flame!");
+      // rsprox 227/910501 tick 4552 and 227/910547, 910565, 910599, 236/911325: this game message.
+      player.sendMessage("The magical fire doesn't seem likely to be affected by anything you're carrying.");
       return;
     }
     player.setPositionToFace(tile);

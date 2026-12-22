@@ -200,7 +200,6 @@ function producerFixture() {
   const sender = { sendVarbit() {}, sendSound() { return sender; }, sendClientScript() {},
     sendTypedMessage() { return sender; }, getVarbit: () => 0 };
   const location = { equals: () => true };
-  let route = null;
   const inventory = {
     contains: () => true,
     getItems: () => [{ getId: () => Shared.ITEM.RAW }],
@@ -214,12 +213,11 @@ function producerFixture() {
     getInventory: () => inventory,
     getSkillManager: () => ({ getMaxLevel: () => 99, addExperiences() {} }),
     getEquipment: () => ({ contains: () => false, getItems: () => [] }),
-    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; },
-      walkToEntity(npc, action, ...options) { route = { npc, action, options }; } }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
   };
   cove.arrive(player, 0);
   cove.fight = { tethers: { untether() {} }, addPoints() {} };
-  return { player, cove, scheduled, route: () => route };
+  return { player, cove, scheduled };
 }
 
 test("the real Douse handler completes Master of Buckets on the fifth fire", () => {
@@ -228,14 +226,10 @@ test("the real Douse handler completes Master of Buckets on the fifth fire", () 
   const { player, cove } = fixture;
   let fire = {};
   cove.fight.attacks = { fireOf: () => fire, extinguish() { fire = {}; } };
-  const npc = { __temporossCove: cove, getId: () => Shared.NPC.FIRE,
-    getCurrentDefinition: () => ({ getActions: () => ["Douse"] }), getLocation: () => ({}) };
-  let handler;
-  attachAttacks({ onNpcInteraction() {}, onItemOnNpc() {}, onNpcAttackOption(hook) { handler = hook; } });
-  const douseOne = () => {
-    handler({ player, npc, clickType: 1, handled: false });
-    fixture.route().action();
-  };
+  const npc = { __temporossCove: cove, getId: () => Shared.NPC.FIRE, getLocation: () => ({}) };
+  let douse;
+  attachAttacks({ onNpcInteraction(_name, hooks) { douse = hooks.Douse; }, onItemOnNpc() {} });
+  const douseOne = () => douse({ player, npc });
   for (let i = 0; i < 4; i++) douseOne();
   assert.deepEqual(tasks(), []);
   douseOne();

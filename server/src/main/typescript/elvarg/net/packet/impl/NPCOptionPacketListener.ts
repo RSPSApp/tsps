@@ -39,7 +39,7 @@ export class NPCOptionPacketListener {
 
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (NpcDefinition.isCombatOption(option)) {
+    if (NpcDefinition.isCombatOption(option, definition?.getId?.())) {
       if (!definition?.isAttackable() || npc.getHitpoints?.() <= 0) {
         trace("DROPPED: not attackable / hp<=0", npc);
         return;
@@ -64,7 +64,7 @@ export class NPCOptionPacketListener {
 
       const definition = npc.getCurrentDefinition(player);
       const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-      if (NpcDefinition.isCombatOption(option)) return;
+      if (NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
 
       NPCOptionPacketListener.operate(player, npc, index, clickType, definition, option);
 
@@ -108,7 +108,7 @@ export class NPCOptionPacketListener {
   private static operateAcross(player: any, npc: any, index: number, clickType: number): void {
     const definition = npc.getCurrentDefinition(player);
     const option = definition?.getActions()?.[clickType - 1]?.toLowerCase();
-    if (!option || NpcDefinition.isCombatOption(option)) return;
+    if (!option || NpcDefinition.isCombatOption(option, definition?.getId?.())) return;
     if (!BoatManager.rootLocation(player).isWithinDistance(BoatManager.rootLocation(npc), OTHER_SHIP_REACH_TILES)) {
       player.sendMessage("I can't reach that!");
       return;

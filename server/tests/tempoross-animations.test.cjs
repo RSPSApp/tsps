@@ -191,7 +191,6 @@ function actionPlayer() {
   const sender = { sendVarbit() {}, sendSound() { return sender; }, sendTypedMessage() { return sender; } };
   const location = { equals: () => true };
   let used = 0;
-  let route = null;
   const inventory = {
     contains: () => true,
     getItems: () => [{ getId: () => Shared.ITEM.RAW }],
@@ -201,14 +200,13 @@ function actionPlayer() {
     moveTo() {}, setAttribute() {}, getPacketSender: () => sender,
     getLocation: () => location, isRegistered: () => true,
     performAnimation() {}, setPositionToFace() {}, sendMessage() {}, getInventory: () => inventory,
-    getMovementQueue: () => ({ walkToEntity(npc, action, ...options) { route = { npc, action, options }; } }),
   };
   cove.arrive(player, 0);
   cove.fight = { tethers: { untether() {} } };
-  return { player, cove, tasks, used: () => used, route: () => route };
+  return { player, cove, tasks, used: () => used };
 }
 
-test("Douse combat option waits for reaching the fire and rechecks it on arrival", () => {
+test("Douse puts a fire out once, and never one removed while approaching", () => {
   const fixture = actionPlayer();
   const { player, cove } = fixture;
   let fire = {};
@@ -216,23 +214,15 @@ test("Douse combat option waits for reaching the fire and rechecks it on arrival
   cove.fight.attacks = { fireOf: () => fire, extinguish() { fire = null; } };
   cove.fight.addPoints = () => points++;
   const npc = {
-    __temporossCove: cove, getId: () => Shared.NPC.FIRE,
-    getCurrentDefinition: () => ({ getActions: () => ["Douse"] }),
-    getLocation: () => ({}),
+    __temporossCove: cove, getId: () => Shared.NPC.FIRE, getLocation: () => ({}),
   };
-  let handler;
-  attachAttacks({ onNpcInteraction() {}, onItemOnNpc() {}, onNpcAttackOption(hook) { handler = hook; } });
-  const event = { player, npc, clickType: 1, handled: false };
-  handler(event);
-  assert.equal(event.handled, true);
-  assert.equal(fixture.used(), 0, "distant click must not consume water");
-  assert.equal(points, 0);
-  assert.equal(fixture.route().npc, npc);
-  assert.deepEqual(fixture.route().options, [1, false, true]);
-  fixture.route().action();
+  // The engine walks to the fire before it calls this (npc-combat-options-native.test.cjs).
+  let douse;
+  attachAttacks({ onNpcInteraction(_name, hooks) { douse = hooks.Douse; }, onItemOnNpc() {} });
+  assert.equal(douse({ player, npc }), true);
   assert.equal(fixture.used(), 1);
   assert.equal(points, 1);
-  fixture.route().action();
+  assert.equal(douse({ player, npc }), true);
   assert.equal(fixture.used(), 1, "a fire removed while approaching cannot be doused again");
 });
 

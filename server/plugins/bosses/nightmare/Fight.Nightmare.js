@@ -727,7 +727,7 @@ function attachFight(api) {
     npcs.phosani.husks.magic, npcs.phosani.husks.ranged, npcs.phosani.parasite, npcs.phosani.parasiteWeak, npcs.phosani.sleepwalker,
   ];
   for (const id of minions) api.registerNpcCombatMethodProvider(id, minion);
-  api.registerNpcCombatOption("Charge");
+  api.registerNpcCombatOption("Charge", npcs.totems.flatMap(({ ready, charged }) => [ready, charged]));
   api.onNpcHitModify(modifyHit);
   api.onCombatHitResolved(hitResolved);
   api.onCombatHitRoll(crushOnMinions);

@@ -695,6 +695,10 @@ Captures of the build menu (`poh_furniture_creation`, 542 picks in 123 recording
   (`Oak chair|Oak plank: 2<br><br><br>`).
 - A pick plays the piece's animation with synth 938 (111 of 123 recordings). Without nails it
   takes the materials and gives the XP on that tick; the piece shows a tick later.
+- The space decides the animation (`human_poh_build`, `_wall` or `_floor`), not the piece: of the 66 spaces with
+  two or more pieces recorded, 65 have one each. In the combat ring's the part clicked decides: the wall gives
+  `_wall`, the floor `_floor` (recordings 2770 and 2772). A rug placed from the hall's stairs plays
+  `human_poh_build` (252 and 2620). Not done: the boxing, fencing and combat rings and the rugs play one each.
 - With nails nothing goes on the pick, which plays `human_poh_build`; each tick after it uses one nail
   ("You use a nail.", spam), with that animation every tick and the sound every second tick. The last
   nail plays the piece's own animation, takes the rest and gives the XP (recordings 258, 265, 268 and

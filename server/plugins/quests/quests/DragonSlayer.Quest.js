@@ -1243,6 +1243,15 @@ module.exports = function registerDragonSlayerQuest(api) {
     const { player, stepId } = event;
     if (ORACLE_LID_STEPS.has(stepId)) {
       event.box = { statement: true };
+      // Rev 243, 9105ee12 at 2915–2924. Box 229 has explicit breaks, history uses spaces.
+      if (stepId === "a4P9BG") {
+        event.text = event.text.replace("beg of you", "beg<br>of you").replace("piece, but", "piece,<br>but");
+      } else if (stepId === "BHT54J") {
+        event.text = event.text.replace("home, devoured", "home,<br>devoured")
+          .replace("But revenge", "But<br>revenge").replace("risk bringing", "risk<br>bringing");
+      } else if (stepId === MAP_CHESTS.oracle.lidLast) {
+        event.text = event.text.replace("this: if", "this:<br>if").replace("than my land", "than<br>my land");
+      }
       if (stepId === MAP_CHESTS.oracle.lidLast) event.after = () => {
         const object = chestInUse.get(player); chestInUse.delete(player);
         if (object) openChest(player, object, LOC.oracleChestOpen);

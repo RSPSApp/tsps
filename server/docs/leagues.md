@@ -111,7 +111,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:rank` | `{ player } -> { rank, name, next }` (ranks reached 0-7, the next threshold) | LeagueMode (Rank) |
 | `league:statistics` | `{ player } -> { counters }` (the summary's rows by name) | LeagueMode (Statistics) |
 | `league:joined` | `{ player, league }` the first time a character joins its league | LeagueMode (Tutorial) listens |
-| `league:area-unlocked` | `{ player, league, area, slot }` when an area is unlocked | Area unlocks (#1352) emits; Tutorial listens |
+| `league:area-unlocked` | `{ player, league, area, slot, lines }` when an area is unlocked; chat lines pushed to `lines` are sent just before the area's own | Area unlocks (#1352) emits; Tutorial and the area items listen |
 | `league:tutorial-stage` | `{ player } -> { stage }` (league_tutorial_completed while a tutorial runs) | LeagueMode (Tutorial) |
 | `screen-highlight:show` / `:close` / `:finished` | a walkthrough in an interface (see Tutorial) | ScreenHighlight |
 | `interface:opened` | `{ player, groupId, targetUid, type }` whenever a group is mounted (core, PacketSender) | Tutorial listens |
@@ -650,7 +650,8 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   bonuses, as they skip every magic max hit modifier.
 - **Gathering effects** (`league/FragmentGathering.LeagueMode.js`, data `gatheringEffects`): the
   harvesting fragments, Message In A Bottle, Greedy Gatherer and Personal Banker, through the
-  skills' own events. Chef's Catch cooks a caught fish (`cooking:cooked`), Molten Miner smelts an
+  skills' own events (Tempoross and aerial fishing by `league:minigame-gather`;
+  harpoonfish never leave the cove, so they are not banked). Chef's Catch cooks a caught fish (`cooking:cooked`), Molten Miner smelts an
   ore into the bar whose main ore it is (`smithing:bar-for-ore`; coal makes nothing) and Slash &
   Burn burns a log (`firemaking:log-xp`), each with that skill's XP whatever its level. Greedy
   Gatherer brings two or three of each Mining, Woodcutting, Fishing and Farming resource with the
@@ -1531,6 +1532,9 @@ Tier 1 counts once the character chose its first relic.
 - **Combat XP** (Raging Echoes tier 3 x2; Demonic Pacts tier 3 x1.5): Attack, Strength, Defence,
   Ranged, Magic, Hitpoints and Prayer gains multiplied on top of the league rate (multiplicative, as the Wiki says; Slayer is not
   listed and not included).
+- **Forestry events** (Demonic Pacts, always): the Wiki's "3x more likely" is applied to the chopping before an
+  event only (a third is needed, `forestry:event-odds`). The 40-120 s buffer and falling trees are unchanged,
+  so steady chopping brings only slightly more events.
 - **Dizana's quiver** (Demonic Pacts, always): ammo saving is on without an Ava's device applied
   ([Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League#Boss_and_drop_changes): "Dizana's quiver had ammo saving enabled by default").
   The Wiki and the recordings give no rate. 80% (Ava's assembler's) is the project owner's decision; Ava's accumulator's 72% was the
@@ -2141,6 +2145,27 @@ AIS/AJP/CKQ and the charter ships' Varlamore routes gate on) is set at creation,
 `league:varlamore-visited` (varbits are not saved) and sent again at every login, so a character
 made before the rule gets it too; any other character's first visit still comes from the
 quetzals' first Fortis landing.
+
+**Items an area gives.** Unlocking the Fremennik Province puts a pair of ice gloves in the bank in
+Trailblazer (2020), Reloaded, Raging Echoes and Demonic Pacts (Wiki, each league's Fremennik page),
+with the line recorded in Raging Echoes (227/01710, 910219, 910392: "Some Ice gloves have been added
+to your bank!..."), sent fourteen ticks on, just before the area's own line. A character that owns a pair gets none; smiths gloves (i) are not a pair (227/00551,
+01750: the Sage gives one to a character with those in the bank). With no room in the bank nothing is added and
+the line says so (ours). The Sage or Leagues Tutor gives a pair to anyone with the area who owns none.
+
+**Collect-items.** Raging Echoes' Sage and Demonic Pacts' Leagues Tutor give a Dramen staff on every ask (the
+data's `always`): all 17 recorded ones do, first of all, with one carried (227/910220 t25877, 910520
+t3086, 237/01107 t5093) or up to three banked (227/910334 t2170). The spade, impling jar, both
+strange devices and ice gloves come only when none is carried, worn or banked, in the same recordings. One item
+shows the single item box; two or more show the first two in the double one (227/00551 t13702, 01718
+t1480, 237/01098 t300). Trailblazer Reloaded's Sage, never recorded, still gives the staff only to a
+character without one. Four recorded asks also gave a Locator orb (227/910298, 910466, 237/01107,
+01156), one with the same areas as a character who got none (910250): what decides it is not known, so
+it is not given here.
+
+The data is `areaItems` (area id to items) in league-relics.json, under the league's `sage` or, for
+Demonic Pacts, its `tutor`. The other areas recorded being unlocked in those two leagues (Karamja,
+Asgarnia, Kandarin, Morytania, the Kharidian Desert, Tirannwn, Kourend) name no item.
 
 **The way to Vardorvis.** The Stranglewood counts as Varlamore in Raging Echoes and Demonic Pacts, so
 on those worlds the League Navigator (14145, `plugins/areas/LeagueNavigator.plugin.js`) takes players

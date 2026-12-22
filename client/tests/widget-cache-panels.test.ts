@@ -373,6 +373,9 @@ import { resolveTextTemplates } from "../rs/font/textTemplates";
         // Revision 243's spellbook script greys an Ancient spell until Desert Treasure I is done (varbit 358 = 15, with the book at 4070 = 1);
         // a player in that book has finished it, and the server sends the varbit.
         cacheVm.context.varManager.setServerVarbit(358, 15);
+        // Humidify and Spellbook Swap name Dream Mentor as their quest (spell param 1189 = 33, read by script 4128 from varbit 3618, 28 or more; Dream Mentor is done at 30), and the others Lunar Diplomacy (param 1189 = 88, varbit 2448, done at 190).
+        cacheVm.context.varManager.setServerVarbit(3618, 30);
+        cacheVm.context.varManager.setServerVarbit(2448, 190);
         cacheVm.runScriptEvent({ args: spellbook.onLoad, widget: spellbook });
         const spell = wm.getWidgetByUid(definition.widgetId);
         const checkAvailable = (available: boolean) => {

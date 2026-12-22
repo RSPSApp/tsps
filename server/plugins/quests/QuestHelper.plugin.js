@@ -6,7 +6,7 @@ const {getRegisteredQuests}=require('./QuestRuntime');
 const {createRfdRenderer,completionProjection}=require('./questhelper/RecipeForDisaster.QuestHelper');
 const {createEligibility}=require('./questhelper/Recommendations.QuestHelper');
 const {contractState}=require('./questhelper/Contract.QuestHelper');
-const {fillRequested}=require('./questhelper/Requests.QuestHelper');
+const {fillRequested,locDefinition}=require('./questhelper/Requests.QuestHelper');
 let runtime,pluginApi;
 // Starts a built bridge itself when no QUEST_HELPER_TOKEN/URL is configured.
 const launcher=new QuestHelperLauncher();
@@ -39,6 +39,7 @@ function register(api){
   fillRequests:(player,requests,snapshot)=>fillRequested(snapshot,requests,{
    varbit:id=>{const value=player.getPacketSender?.()?.getVarbit?.(id);return typeof value==='number'?value:Number.NaN;},
    definition:id=>api.core.CacheDefinitions.getVarbit(id),
+   objectDefinition:id=>{const sender=player.getPacketSender?.();return locDefinition(target=>api.core.CacheDefinitions.getObject(target),id,{varbit:v=>sender?.getVarbit?.(v)??0,varp:v=>sender?.getVarp?.(v)??0});},
   }),
   nativeResult:(request,player)=>request.questKey==='recipe_for_disaster'?rfd(request,player):null,
   projectState:projectState,

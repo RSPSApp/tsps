@@ -133,6 +133,19 @@ function muddyLoot(random = Math.random, members = membersWorld()) {
   return loot;
 }
 
+/** Content may lift the clue cap and box the drops (a Deadman charm, `treasure-trails:scroll-boxes` and `:clue-item`). */
+function uncappedClues(player) {
+  const request = { player, unlocked: false };
+  api.emitCustomEvent("treasure-trails:scroll-boxes", request);
+  return request.capacity === Infinity;
+}
+
+function clueItem(player, itemId) {
+  const request = { player, itemId };
+  api.emitCustomEvent("treasure-trails:clue-item", request);
+  return request.itemId;
+}
+
 function holds(player, tier) {
   const names = new Set(["clue scroll", "clue bottle", "clue nest", "scroll box"].map((kind) => `${kind} (${tier})`));
   const has = (container) => container?.getItems?.().some((item) => item?.getAmount?.() > 0 && item.getId() > 0
@@ -147,7 +160,7 @@ function roguesLoot(player, hard, random = Math.random) {
   const imbued = require("./RingOfWealth.plugin").isWearingImbuedRingOfWealth(player);
   if (random() < (imbued ? HARD_CLUE_CHANCE_IMBUED : HARD_CLUE_CHANCE)) {
     // Wiki: a hard clue rolled while one is already held gives a prayer potion(2) instead.
-    loot.push(holds(player, "hard") ? new core.Item(ids().PRAYER_POTION_2_, 1) : new core.Item(ids().CLUE_SCROLL_HARD_, 1));
+    loot.push(!uncappedClues(player) && holds(player, "hard") ? new core.Item(ids().PRAYER_POTION_2_, 1) : new core.Item(clueItem(player, ids().CLUE_SCROLL_HARD_), 1));
   }
   return { loot, text };
 }

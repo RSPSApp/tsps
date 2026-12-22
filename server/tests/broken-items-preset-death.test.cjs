@@ -102,9 +102,12 @@ test("an Ironman killer's downgraded emblem drops for the victim; a normal kille
     if (ironman) killer.p.setAttribute("ironman:mode", "ironman");
     victim.inv.setItem(0, new core.Item(12750, 1)); // a tier 4 emblem: drops as tier 3
     const owners = [];
-    const register = core.ItemOnGroundManager.registerNonGlobals;
-    const mock = t.mock.method(core.ItemOnGroundManager, "registerNonGlobals", (owner, item, ...rest) => {
-      if (item.getId() === 12749) owners.push(owner?.getUsername?.());
+    const register = core.ItemOnGroundManager.registerLocation;
+    const mock = t.mock.method(core.ItemOnGroundManager, "registerLocation", (owner, item, ...rest) => {
+      if (item.getId() === 12749) {
+        owners.push(owner?.getUsername?.());
+        assert.equal(rest[2]?.goesGlobal, false, "only ever its owner's");
+      }
       return register.call(core.ItemOnGroundManager, owner, item, ...rest);
     });
     die(t, victim, killer);

@@ -164,7 +164,8 @@ module.exports = {
     api.onCustomEvent("adminpanel:teleport-destinations", describeTeleports);
     ringIds = new Set([core.ItemIdentifiers.RING_OF_LIFE]);
     api.persistAttribute(ARDOUGNE_ATTRIBUTE, false);
-    api.registerIncomingDamageModifier(onIncomingDamage);
+    // Once every plugin has loaded: it judges the hit after other reductions (Deadman sigils).
+    api.onServerStartup(() => api.registerIncomingDamageModifier(onIncomingDamage));
     api.onCustomEvent("ring-of-life:activate", onLowWarmth);
     api.onItemAction("Ring of life", { "Toggle-respawn": toggleRespawn });
   },

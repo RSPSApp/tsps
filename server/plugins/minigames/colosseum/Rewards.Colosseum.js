@@ -86,6 +86,31 @@ function start(run) {
   run.player.getPacketSender().sendConfig(VARP_CURRENT_GLORY, 0);
 }
 
+/** An Echo run skips the waves: the chest starts with wave 12's loot ready (Wiki: it rolls wave 12's drops). */
+function startEcho(run) {
+  run.loot = { rewards: [], future: Loot.roll(Shared.FINAL_WAVE, run.player, run.random), previous: [] };
+  run.glory = 0;
+  run.player.getPacketSender().sendConfig(VARP_CURRENT_GLORY, 0);
+}
+
+/**
+ * Sol (Echo) has fallen: wave 12's loot, the Varlamore orb's absence aside, and the Echo equipment `extra` go into the
+ * chest. Ours: no Glory for an Echo run (the Wiki gives none).
+ */
+function echoCompleted(run, extra) {
+  const earned = run.loot.future;
+  const equipment = extra.map(({ itemId, amount }) => ({ id: itemId, amount }));
+  merge(run.loot.rewards, earned);
+  merge(run.loot.rewards, equipment);
+  Loot.received(run.player, earned);
+  run.loot.previous = earned;
+  run.loot.future = [];
+  run.loot.victoryLoot = [...earned, ...equipment];
+  if (Loot.rollsPet(run.random)) {
+    Shared.api().emitCustomEvent("npc-drops:roll", { player: run.player, drops: [{ itemId: Loot.SMOL_HEREDIT, amount: 1 }] });
+  }
+}
+
 function sendInventories(run) {
   const sender = run.player.getPacketSender();
   sender.sendInventory(INVENTORY.REWARDS, INVENTORY_SIZE, run.loot.rewards);
@@ -141,7 +166,14 @@ function waveCompleted(run) {
   // player may still press Continue into a run that dies and loses everything.
   run.loot.previous = earned;
   run.loot.future = wave < Shared.FINAL_WAVE ? Loot.roll(wave + 1, run.player, run.random) : [];
-  if (wave >= Shared.FINAL_WAVE) run.loot.victoryLoot = earned;
+  if (wave >= Shared.FINAL_WAVE) {
+    // `colosseum:victory-drops` { player, source, drops }: a league adds its own (Raging Echoes' Varlamore echo orb).
+    const extra = [];
+    Shared.api().emitCustomEvent("colosseum:victory-drops", { player: run.player, source: "Fortis Colosseum", drops: extra });
+    const orbs = extra.map((drop) => ({ id: drop.id ?? drop.itemId, amount: drop.amount }));
+    merge(run.loot.rewards, orbs);
+    run.loot.victoryLoot = [...earned, ...orbs];
+  }
   if (wave >= Shared.FINAL_WAVE && Loot.rollsPet(run.random)) {
     Shared.api().emitCustomEvent("npc-drops:roll", { player: run.player, drops: [{ itemId: Loot.SMOL_HEREDIT, amount: 1 }] });
   }
@@ -465,6 +497,6 @@ module.exports = function registerColosseumRewards(api) {
 
 Object.assign(module.exports, {
   INVENTORY, CHEST, MINIMUS_BY_CHEST, VARP_CURRENT_GLORY,
-  start, intermission, gloryFor, waveCompleted, keepGlory, lost, bringOutChest, bringOutMinimus, announceVictory, announceClaim, removeChest,
+  start, startEcho, echoCompleted, intermission, gloryFor, waveCompleted, keepGlory, lost, bringOutChest, bringOutMinimus, announceVictory, announceClaim, removeChest,
   openChest, valueOf, rewardsOf, countChest,
 });

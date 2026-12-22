@@ -290,9 +290,10 @@ test("simultaneous visits are private, share the world's stream colours and clea
   h.api.emitCustomEvent = (name, request) => { if (name === "diary:is-complete") request.complete = true; };
   Cave._test.games.get(second).tears = 10;
   Cave.finish(second);
-  secondArea.process(second); // outside Juna: drink and release the instance
+  secondArea.process(second); // outside Juna: schedules 3-tick delay before drinking and releases the instance
   assert.equal(secondArea.isDestroyed(), true);
-  tasks.at(-1).execute();
+  tasks.at(-1).execute(); // 3 ticks after landing: startDrink (reopens tabs, schedules 2-tick reward)
+  tasks.at(-1).execute(); // 2 ticks later: awards XP and cleans up
   assert.equal(Cave.isPlaying(second), false);
   assert.equal(second.getAttribute(Cave.LAST_VISIT_ATTRIBUTE).day, Cave.today());
   assert.equal(second.getAttribute("tears-of-guthix:personal-best"), 10);
@@ -305,10 +306,15 @@ test("simultaneous visits are private, share the world's stream colours and clea
   Cave.enter(third);
   const thirdArea = third.getPrivateArea();
   third.setLocation(new core.Location(3257, 9517, 2));
-  thirdArea.process(third);
+  thirdArea.process(third); // arrival tick unlocks with full QP remaining
+  assert.equal(Cave._test.games.get(third).started, true);
   assert.equal(Cave._test.games.get(third).leaving, false);
-  thirdArea.process(third);
-  assert.equal(Cave._test.games.get(third).leaving, true, "one tick per quest point");
+  thirdArea.process(third); // free control tick (no decrement, live t63)
+  assert.equal(Cave._test.games.get(third).leaving, false);
+  thirdArea.process(third); // tick 1 of 2
+  assert.equal(Cave._test.games.get(third).leaving, false);
+  thirdArea.process(third); // tick 2 of 2
+  assert.equal(Cave._test.games.get(third).leaving, true, "one tick per quest point after grace tick");
   h.hooks.onPlayerBeforeDeath[0][0]({ player: third });
   assert.equal(thirdArea.isDestroyed(), true);
   assert.equal(third.getEquipment().getSlot(core.Equipment.WEAPON_SLOT), -1, "the bowl is removed before death item handling");
@@ -359,18 +365,24 @@ test("the walk in and out goes past Juna's tail (3253,9516), never through her b
   player.getPacketSender = () => new Proxy({}, { get: () => () => {} });
   player.getInventory().refreshItems = () => {};
   player.getEquipment().refreshItems = () => {};
-  const steps = [];
   const movement = player.getMovementQueue();
-  const add = movement.addSteps.bind(movement);
-  t.mock.method(movement, "addSteps", (to) => { steps.push([to.getX(), to.getY()]); return add(to); });
-  Cave.enter(player);
-  const sourced = (list) => list.map(([x, y]) => {
-    const at = player.getPrivateArea()?.toSource?.(new core.Location(x, y, 2));
-    return at ? [at.getX(), at.getY()] : [x, y];
+  const walked = [];
+  const stepHeld = movement.stepWhileHeld.bind(movement);
+  t.mock.method(movement, "stepWhileHeld", (dx, dy) => {
+    const next = player.getLocation().transform(dx, dy);
+    walked.push([next.getX(), next.getY()]);
+    player.setLocation(next);
+    return stepHeld(dx, dy);
   });
-  assert.deepEqual(sourced(steps), [[3251, 9516], [3253, 9516], [3253, 9517], [3257, 9517]], "in: past her tail, as 1002637 ticks 1251-1258");
-  steps.length = 0;
+  Cave.enter(player);
+  const area = player.getPrivateArea();
+  for (let i = 0; i < 10 && !Cave._test.games.get(player).started; i++) area.process(player);
+  assert.deepEqual(walked, [[3252, 9516], [3253, 9516], [3253, 9517], [3254, 9517], [3255, 9517], [3256, 9517], [3257, 9517]],
+    "in: past her tail, as 1002637 ticks 1251-1258");
+  walked.length = 0;
   Cave.finish(player);
-  assert.deepEqual(sourced(steps), [[3253, 9517], [3253, 9516], [3251, 9516]], "out the same way, as ticks 1264-1266");
+  for (let i = 0; i < 10 && !player.getLocation().equals(new core.Location(3251, 9516, 2)); i++) area.process(player);
+  assert.deepEqual(walked, [[3256, 9517], [3255, 9517], [3254, 9517], [3253, 9517], [3253, 9516], [3252, 9516], [3251, 9516]],
+    "out the same way, as ticks 1264-1266");
   h.hooks.onPlayerLogout[0][0]({ player });
 });

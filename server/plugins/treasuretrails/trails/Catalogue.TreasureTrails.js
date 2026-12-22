@@ -11,6 +11,9 @@ const WORN_SLOTS = { hat: "HEAD_SLOT", back: "CAPE_SLOT", front: "AMULET_SLOT", 
   legs: "LEG_SLOT", hands: "HANDS_SLOT", feet: "FEET_SLOT", ring: "RING_SLOT", quiver: "AMMUNITION_SLOT" };
 // Sherlock's rows are steps only where the clue is the task (master); elsewhere they have no clue item.
 const STEP_TABLES = ["anagram", "cipher", "coordinate", "cryptic", "emote", "fairyring", "hotcold", "map", "music", "skillchallenge"];
+// Where the cache's answer is not the one the game takes: the Old crone's Slayer Tower question is 623 in the
+// cache, but 619 on the Wiki and in every recording (rsprox 571 tick 2065 and 10 more).
+const ANSWERS = new Map([["cluehelper_challenge_question_old_crone", 619]]);
 const MAP_INTERFACES = require("./data/map-interfaces.json");
 
 function coordinate(packed) {
@@ -83,8 +86,10 @@ function load(core, tier) {
   function challenge(row) {
     const challengeRow = value(row, "challenge") == null ? null : C.getDbRow(value(row, "challenge"));
     if (!challengeRow || tableName(challengeRow) !== "cluehelper_challenge_question") return null;
-    const [question, answer] = values(challengeRow, "question");
-    return { row: challengeRow.id, key: C.getDbRowName(challengeRow.id), question, answer };
+    // The Zoo keeper's row lists its question twice: 50 animals, then 51.
+    const [question, answer, , laterAnswer] = values(challengeRow, "question");
+    const key = C.getDbRowName(challengeRow.id);
+    return { row: challengeRow.id, key, question, answer: ANSWERS.get(key) ?? answer, ...(laterAnswer != null && { laterAnswer }) };
   }
   /** The fight a dig or emote summons; the cache names the exact NPC per step. */
   function encounter(row) {
@@ -160,7 +165,8 @@ function load(core, tier) {
     if (definition.name === scrollName && !itemByRow.has(row)) itemByRow.set(row, id);
     if (definition.name === challengeName && !challengeByRow.has(row)) challengeByRow.set(row, id);
   }
-  // Paired items go by gameval name: a puzzle box is "<clue gameval>_puzzlebox"; where a row has
+  // Paired items go by gameval name: a puzzle box is "<clue gameval>_puzzlebox", which is also what marks
+  // the hard cryptics that have one, as the cryptic table has no challenge column; where a row has
   // no challenge scroll of its own (elite), the tier shares "trail_<tier>_<family>_challenge", and
   // Sherlock's clues ("trail_<tier>_skill_exp<n>") share "trail_<tier>_skill_challenge".
   const objIdByName = new Map([...C.getObjNames()].map(([id, objName]) => [objName, id]));
@@ -175,12 +181,15 @@ function load(core, tier) {
     const itemId = clueItem(step);
     const resolved = { ...step, itemId };
     if (step.challenge) resolved.challenge = { ...step.challenge,
+      // The shared scroll is answered by reading it, not by talking to the NPC (rsprox 571 ticks 2062-2069).
+      onScroll: !challengeByRow.has(step.row),
       itemId: challengeByRow.get(step.row) ?? objIdByName.get(`trail_${tier.name}_${step.family}_challenge`) ?? null };
-    if (step.puzzle) {
-      const kind = step.puzzle.kind;
-      const itemIds = tierBoxes ?? [objIdByName.get(`${C.getObjNames().get(itemId)}_puzzlebox`)].filter(id => id != null);
+    const itemIds = tierBoxes ?? [objIdByName.get(`${C.getObjNames().get(itemId)}_puzzlebox`)].filter(id => id != null);
+    const kind = step.puzzle?.kind ?? (!tierBoxes && itemIds.length ? "puzzle" : null);
+    if (kind) {
       // "puzzle_or_light": the NPC hands over one or the other.
-      resolved.puzzle = kind === "light" ? null : { kind, itemId: itemIds[0] ?? null, itemIds };
+      const image = tier.puzzleImageByClue?.get(C.getObjNames().get(itemId)?.replace(/^trail_(?:clue_)?hard_/, ""));
+      resolved.puzzle = kind === "light" ? null : { kind, itemId: itemIds[0] ?? null, itemIds, ...(image && { image }) };
       if (kind !== "puzzle") resolved.light = { itemId: objIdByName.get("light_puzzle_box") ?? null };
       if (!resolved.puzzle) delete resolved.puzzle;
     }

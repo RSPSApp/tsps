@@ -8,6 +8,7 @@
 
 const Shared = require("./Shared.TombsOfAmascut");
 const Parties = require("./Parties.TombsOfAmascut");
+const { difficultyOf, buffDefence } = require("../RaidDifficulty");
 const CombatAchievements = require("./CombatAchievements.TombsOfAmascut");
 const Retrieval = require("./Retrieval.TombsOfAmascut");
 
@@ -849,10 +850,14 @@ class Raid {
   // ---------------------------------------------------------------- scaling
 
   /** Wiki: +0.4% hitpoints per raid level, +90% per extra player up to three, +60% after. */
+  get difficulty() {
+    return difficultyOf(this, Shared.api(), this.players, { raid: "toa", raidLevel: this.settings.raidLevel });
+  }
+
   hitpointFactor(pathLevel) {
     const size = Math.max(1, this.original.size);
     const party = 1 + 0.9 * (Math.min(size, 3) - 1) + 0.6 * Math.max(0, size - 3);
-    return (1 + 0.004 * this.settings.raidLevel) * party * pathFactor(pathLevel);
+    return (1 + 0.004 * this.settings.raidLevel) * party * pathFactor(pathLevel) * this.difficulty.hitpoints;
   }
 
   damageFactor(pathLevel) {
@@ -871,6 +876,7 @@ class Raid {
     npc.setHitpoints(hitpoints);
     // Wiki: accuracy and the defence roll also rise 2% per 5 raid levels (base x (1 + level / 250)).
     npc.setRollFactor(1 + this.settings.raidLevel / 250);
+    buffDefence(npc, this.difficulty, Shared.core().Skill);
   }
 
   // ---------------------------------------------------------------- rooms
@@ -1127,16 +1133,20 @@ class Raid {
    * items go to the chest, losing what it held). An escape crystal in the inventory is used up and
    * turns all of that into an eject (Wiki, 26 March 2025). Hence the saved note: the raid may not
    * outlive them, or the server.
+   *
+   * A member who has died in the encounter is still in it: a ghost waits for the party to complete
+   * or fail the challenge, wherever in the room it stands. Its logout is counted as the death it
+   * already is, not a second one, and an escape crystal does nothing for it.
    */
   onLogout(player) {
     const room = this.roomFor(player);
     const member = this.member(player);
-    const encounter = !!room?.isStarted() && room.inChallenge(player) && !member.ghost;
-    const crystal = player.getInventory().contains(Shared.escapeCrystalId());
+    const encounter = !!room?.isStarted() && (member.ghost || room.inChallenge(player));
+    const crystal = !member.ghost && player.getInventory().contains(Shared.escapeCrystalId());
     if (crystal) player.getInventory().delete(Shared.escapeCrystalId(), 1);
     player.setAttribute(ATTR_LOGOUT, { encounter: encounter && !crystal, attempts: this.permittedTeamDeaths !== -1, crystal });
     const username = player.getUsername();
-    if (encounter && !crystal) this.countDeath(player, member, room);
+    if (encounter && !crystal && !member.ghost) this.countDeath(player, member, room);
     if (crystal) room?.onPlayerLeave(player);
     this.players = this.players.filter((other) => other !== player);
     if (crystal) {
@@ -1224,6 +1234,9 @@ class Raid {
    */
   leave(player, { teleport = true, logout = false, arrived = null, completed = false } = {}) {
     if (!this.players.includes(player)) return;
+    // A death still under way when the raid lets the member go is the raid's: it keeps their items
+    // and leaves the chest alone (Raid.keepItemsOnDeath).
+    if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
     this.roomFor(player)?.onPlayerLeave(player);
     this.departedPoints += this.lootPoints(player);
     this.departed.push({ name: Shared.displayName(player), member: this.member(player) });
@@ -1252,6 +1265,8 @@ class Raid {
     if (this.leader === player && this.players.length > 0) this.promoteLeader();
     if (teleport) {
       Shared.fadeMove(player, () => {
+        // A death begun during the fade is the raid's too, wherever the move puts it.
+        if (player.isFinishingDeath?.() === true) tombsDeaths.add(player);
         if (player.getArea?.() === this.area) this.area.leave(player, false);
         player.moveTo(Shared.loc({ x: Shared.LOBBY_RETURN.x + Shared.random(0, 2), y: Shared.LOBBY_RETURN.y + Shared.random(0, 1) }));
         arrived?.();
@@ -1377,8 +1392,10 @@ class Raid {
    */
   checkTeamWipe(room) {
     if (!room.isStarted()) return;
-    const standing = this.players.some((player) => this.roomFor(player) === room && player.getHitpoints() > 0
-      && (room.inChallenge(player) || !this.member(player).ghost) && !this.member(player).ghost);
+    // A member whose death is still under way counts until it ends: the death finishes as the raid's,
+    // and its own check follows (onPlayerDied).
+    const standing = this.players.some((player) => this.roomFor(player) === room && !this.member(player).ghost
+      && (player.getHitpoints() > 0 || player.isFinishingDeath?.() === true));
     if (standing) return;
     this.teamDeaths++;
     const retry = this.permittedTeamDeaths === -1 || this.teamDeaths < this.permittedTeamDeaths;
@@ -1407,17 +1424,28 @@ class Raid {
   }
 
   fail() {
+    if (this.over) return;
+    // A death under way finishes first, as the raid's death: its items are then stored with the rest.
+    if (this.players.some((player) => player.isFinishingDeath?.() === true) && (this.failWaits = (this.failWaits ?? 0) + 1) <= FAIL_DEATH_WAIT_TICKS) {
+      Shared.later(this, 1, () => this.fail());
+      return;
+    }
+    // Everyone's first: the first trade to close gives a raider's offer back too, into the room this makes.
+    for (const player of this.players) takeBack(player);
+    // Then what each has in an open window joins their own items, so no offer falls as its trade closes.
+    for (const player of this.players) Shared.api().emitCustomEvent("window-items:hold", { player });
     for (const player of [...this.players]) {
       this.revive(player);
       player.sendMessage("You failed to survive the Tombs of Amascut.");
       Shared.jingle(player, Shared.JINGLE.FAILURE);
-      removeRaidItems(player);
+      removeRaidItems(player, { everyone: true });
       player.resetAttributes();
       const stored = Retrieval.storeLost(player);
       this.leave(player, {
         teleport: true,
         arrived: () => {
           if (stored > 0) player.sendMessage(Retrieval.RETRIEVED_LINE);
+          Shared.api().emitCustomEvent("window-items:return", { player });
         },
       });
     }
@@ -1708,6 +1736,10 @@ const WALK_THE_PATH_RAISES = [2, 1, 1];
  */
 const BOSS_DROP_DESPAWN_TICKS = 18000;
 const WIPE_CHECK_TICKS = 2;
+/** Deaths that are the tombs', until they finish: begun in the tombs, or under way as the raid let the member go. */
+const tombsDeaths = new WeakSet();
+/** The most ticks a failed raid waits for a member's death to finish: twice the 5 a death takes. */
+const FAIL_DEATH_WAIT_TICKS = 10;
 /** 227/00554 tick 11748; one recording, the only wipe with locusts on a raid that retries. */
 const WIPE_HONEY_LOCUSTS = 2;
 const FADE_ARRIVAL_TICKS = 4;
@@ -1761,7 +1793,17 @@ function killCounts(player) {
   return { entry: 0, normal: 0, expert: 0, ...(player.getAttribute(ATTR_KILL_COUNTS) ?? {}) };
 }
 
-function removeRaidItems(player) {
+/**
+ * The tombs' own items stay behind, those in Guide prices or on offer in a trade too. Both close, and the player's own
+ * come back; what they have no room for lands in the lobby, not in the tombs.
+ */
+function removeRaidItems(player, { everyone = false } = {}) {
+  takeBack(player);
+  Shared.api().emitCustomEvent("price-checker:close", { player, overflowAt: Shared.loc(Shared.LOBBY_RETURN), everyone });
+}
+
+function takeBack(player) {
+  Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, discard: isRaidItem, keepOpen: true });
   const inventory = player.getInventory();
   for (const item of inventory.getValidItems()) {
     if (raidItems.has(item.getId())) inventory.delete(item.getId(), item.getAmount());
@@ -1809,6 +1851,7 @@ module.exports = {
   raids,
   absentees,
   ATTR_LOGOUT,
+  tombsDeaths,
   killCounts,
   statsOf,
   ATTR_STATS,

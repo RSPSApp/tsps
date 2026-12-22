@@ -248,6 +248,18 @@ let shopNamesByKeeper = null;
 // flagged `tertiary` with every row's wiki `notes` (many are conditional: "only if you have an elite clue"); repeated tertiary rows of
 // one item are alternatives too (highest chance, notes kept). Static wiki knowledge, as `shops`, not the server's loot rolls.
 let dropList = null;
+// The wiki's monster facts (monsters-complete.json, osrsreboxed-db), the few a player reads before going near one; read once.
+let monsterList = null;
+function monsterCatalogue() {
+  if (!monsterList) {
+    const dump = JSON.parse(require("node:fs").readFileSync(path.join(DEFINITIONS, "monsters-complete.json"), "utf8"));
+    monsterList = Object.values(dump).filter((m) => m && Number.isInteger(m.id) && m.name).map((m) => Object.freeze({
+      id: m.id, name: m.name, combatLevel: m.combat_level ?? null, aggressive: m.aggressive === true, poisonous: m.poisonous === true,
+      maxHit: m.max_hit ?? null, attackSpeed: m.attack_speed ?? null, members: m.members === true,
+    }));
+  }
+  return monsterList;
+}
 // Several drop lists of the same kind of thing (an NPC's alternative tables, same-name NPCs): each item at its highest chance, tertiary
 // only when every list that has it has it as tertiary, with the notes of all of them.
 function mergeDrops(lists) {
@@ -507,7 +519,7 @@ class ClientQueries {
 
   /** A token for the instance the player is in (null in the open world): equal tokens, same instance. */
   instance(handle) {
-    return tokenOf(this._region(handle));
+    return tokenOf(this._srv(handle)?.getPrivateArea?.());
   }
 
   /**
@@ -866,7 +878,7 @@ function tokenOf(object) {
 module.exports = { ClientQueries, setHandlesArePlayers, bindCore, bindBotWorld, worldServer, hostServer, playerServer, PLAYER_ACTIONS, coreApi, ATTR_BOT_OWNER, NPC_CLUSTER_KINDS, clusterForms };
 
 // The helpers the topic files share with this class (they are the same bindings, not copies).
-Object.defineProperty(module.exports, "shared", { value: { ANIMATION_RECENT, ATTR_BOT_OWNER, ATTR_CLAN_CHANNEL, BANK_GROUP, CHATBOX_MODAL_UID, CORE_EVENTS, CURRENT_PRESET_ATTRIBUTE, ClientQueries, DEFAULT_FORM_KINDS, DEFINITIONS, EFFECT_TELE_BLOCK, EFFECT_VENGEANCE, HACKS, KNIGHT_WAVES_COMPLETE, MAIN_MODAL_UID, MULTI_ICON_VARBIT, NPC_CLUSTER_KINDS, PLAYER_ACTIONS, SLOT_UPGRADE_VARBITS, STRENGTH_BONUS_INDEX, UNFIGHTABLE, UNLOCK_VARBITS, WORN_SLOT_IDS, areaManager, bindBotWorld, bindCore, botWorld, canAttackByWildernessLevel, checkersByCore, clientPlayer, clusterForms, coreApi, dropCatalogue, entitiesOf, eventApi, gameObject, gameObjectIn, generalStoreKeepers, handles, hostServer, isEntity, itemsOf, locationOf, mergeDrops, objectRecord, path, payloadOf, plain, playerServer, players, reachCheckers, serverPerf, setHandlesArePlayers, shopCatalogue, skillOf, skillSessions, styleOf, subscribe, tileOf, tokenOf, tokens, worldServer }, enumerable: false });
+Object.defineProperty(module.exports, "shared", { value: { ANIMATION_RECENT, ATTR_BOT_OWNER, ATTR_CLAN_CHANNEL, BANK_GROUP, CHATBOX_MODAL_UID, CORE_EVENTS, CURRENT_PRESET_ATTRIBUTE, ClientQueries, DEFAULT_FORM_KINDS, DEFINITIONS, EFFECT_TELE_BLOCK, EFFECT_VENGEANCE, HACKS, KNIGHT_WAVES_COMPLETE, MAIN_MODAL_UID, MULTI_ICON_VARBIT, NPC_CLUSTER_KINDS, PLAYER_ACTIONS, SLOT_UPGRADE_VARBITS, STRENGTH_BONUS_INDEX, UNFIGHTABLE, UNLOCK_VARBITS, WORN_SLOT_IDS, areaManager, bindBotWorld, bindCore, botWorld, canAttackByWildernessLevel, checkersByCore, clientPlayer, clusterForms, coreApi, dropCatalogue, entitiesOf, eventApi, gameObject, gameObjectIn, generalStoreKeepers, handles, hostServer, isEntity, itemsOf, locationOf, mergeDrops, monsterCatalogue, objectRecord, path, payloadOf, plain, playerServer, players, reachCheckers, serverPerf, setHandlesArePlayers, shopCatalogue, skillOf, skillSessions, styleOf, subscribe, tileOf, tokenOf, tokens, worldServer }, enumerable: false });
 
 // The methods of ClientQueries, by group and topic (docs/player-sdk.md, "Where the code lives").
 require("./Install.PlayerSdk").register("Queries", ClientQueries);

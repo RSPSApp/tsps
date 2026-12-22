@@ -24,7 +24,11 @@ test('the conditional-quantity import preserves upstream table identities and NP
     // hill-giant and icefiend tables and drops six stale NPC ids: 1150 tables, 3237 NPCs.
     // osrsreboxed-db d28e85e741 (Fractured Archive) adds Bork, The Smorks and Xarth and six NPC ids: 1153, 3243.
     assert.equal(Object.keys(dump.tables).length, 1153);
-    assert.equal(Object.keys(dump.npcs).length, 3243);
+    // RSPSApp/osrsreboxed-db#228 (imported by #8770) refreshes the Zombie page, which now lists the
+    // unused level 24 zombie 53 as its own version: one more NPC, 3244, on the level 24 table.
+    assert.equal(Object.keys(dump.npcs).length, 3244);
+    assert.equal(dump.meta.npc_count, Object.keys(dump.npcs).length, 'meta counts every NPC');
+    assert.deepEqual(dump.npcs[53].tables, ['zombie_drop_table24'], 'unused level 24 zombie 53 keeps its own version');
     for (const id of [8058, 8060, 13686]) assert.ok(dump.npcs[id], `upstream variant ${id}`);
     for (const id of [8058, 8060, 13686]) assert.deepEqual(dump.npcs[id].tables, [], `quest variant ${id} has no normal boss loot`);
     for (const id of [8059, 8061, 13685]) assert.ok(dump.npcs[id].tables.length > 0, `post-quest variant ${id} retains its table`);

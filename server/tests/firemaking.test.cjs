@@ -517,6 +517,19 @@ test("bow lighting requires 65 Firemaking for maple logs and retains the bow thr
   assert.equal(h.xp(), 135);
 });
 
+test("a shortbow lights logs with its own animation (6714), a tinderbox with 733 (rsprox 243/970002, 970004)", async t => {
+  const h = await campfireHarness(t);
+  h.inventory.set(h.I.OAK_LOGS, 2);
+  h.inventory.set(h.I.SHORTBOW, 1);
+  h.hooks.combine({ player: h.player, usedItemId: h.I.SHORTBOW, usedWithItemId: h.I.OAK_LOGS });
+  assert.equal(h.animations.at(-1), 6714);
+  h.tick(4);
+  h.animations.length = 0;
+  h.inventory.set(h.I.TINDERBOX, 1);
+  h.hooks.combine({ player: h.player, usedItemId: h.I.TINDERBOX, usedWithItemId: h.I.OAK_LOGS });
+  assert.equal(h.animations.at(-1), 733);
+});
+
 test("dropping the bow or losing the boosted bow level cancels a pending fire", async t => {
   const h = await campfireHarness(t);
   let level = 65;
@@ -705,7 +718,7 @@ test("native manual walk cancels lighting before the roll while automatic succes
   const I = core.ItemIdentifiers;
   const fireId = core.ObjectIdentifiers.FIRE_23;
   let index = 1840;
-  for (const mode of ["normal-auto-step", "manual-before-roll"]) await t.test(mode, async t => {
+  for (const mode of ["normal-auto-step", "manual-before-roll", "running-at-click"]) await t.test(mode, async t => {
     const channel = {
       kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true,
       close() {}, onData() {}, onError() {}, onClose() {},
@@ -775,6 +788,15 @@ test("native manual walk cancels lighting before the roll while automatic succes
     };
     assert.equal(fires().length, 0);
     assert.equal(total(I.LOGS), 1);
+    if (mode === "running-at-click") {
+      // Live stops the run where the player stands and lights the log there (rsprox local
+      // 1001424, 1001439, 1001443). The run starts east of the fire tile and is still queued.
+      p.setLocation(new core.Location(anchor.getX() - 2, anchor.getY(), 0));
+      await c.dispatch([{ type: "move", worldX: anchor.getX() + 6, worldY: anchor.getY(), modifierFlags: 0, run: true }]);
+      turn();
+      assert.ok(p.getLocation().equals(anchor), "ran onto the fire tile: " + JSON.stringify(snapshot("running")));
+      assert.ok(p.getMovementQueue().size() > 0, "the run is still queued at the click");
+    }
     await c.dispatch([{
       type: "inventory_use_on", itemId: I.TINDERBOX, slot: p.getInventory().getSlotForItemId(I.TINDERBOX),
       target: { kind: "inventory", id: I.LOGS, slot: p.getInventory().getSlotForItemId(I.LOGS) },

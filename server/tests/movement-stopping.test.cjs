@@ -372,3 +372,23 @@ test('a real non-sheep NPC consumes distant retreat segments and recovers its un
   assert.ok(npc.getSpawnPosition().equals(home));
   assert.equal(npc.getMovementCoordinator().getRadius(), 3);
 });
+
+
+test('manual combat casts replace a running route; a later pre-cast movement click cancels the interaction', () => {
+  const core=PluginManager.getCoreApi();
+  for(const spell of [core.CombatSpells.BIND,core.CombatSpells.FIRE_SURGE,core.CombatSpells.ICE_BARRAGE]) {
+    const p=new Player(null);p.getSession=()=>({sendClientPacket:()=>true});
+    p.setLocation(new Location(3200,3200,0));
+    const target=new NPC(1,new Location(3203,3200,0));
+    p.getMovementQueue().requestWalk(new Location(3208,3200),true);
+    assert.ok(p.getMovementQueue().size()>0);
+    p.getCombat().castSpellOn(target,spell);
+    assert.equal(p.getMovementQueue().size(),0,'cast selection replaces the old run');
+    assert.equal(p.getCombat().getTarget(),target);
+    assert.equal(p.getCombat().getCastSpell(),spell);
+    const connection=new ClientConnection({isOpen:()=>true,send:()=>true,onData(){},onError(){},onClose(){}});
+    connection.player=p;connection.walk(3208,3200,0,true);
+    assert.equal(p.getCombat().getTarget(),null,'movement before commitment still cancels the pending action');
+    assert.ok(p.getMovementQueue().size()>0);
+  }
+});

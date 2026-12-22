@@ -54,7 +54,7 @@ function deployBot(kit = "main_whip", profile = "standard") {
   const event = {
     action: "deploy", script: "pvp_fighter", count: 1, names: [`NpcBot${nextName++}`], source: "test",
     params: { profile, kit, hotspot: "roaming", fightsPerHour: 0 },
-    setup: [{ onboarded: true }, { pvpKit: { kit, profile } }],
+    setup: { onboarded: true },
     location: { x: AT.x, y: AT.y, z: 0 },
   };
   PM.emitCustomEvent("bots:control", event);

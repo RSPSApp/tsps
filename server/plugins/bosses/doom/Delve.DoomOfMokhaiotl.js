@@ -53,7 +53,9 @@ function holeFromAnywhere(event) {
 function useHole(event) {
   const run = runIn(event.player);
   if (!run) return false;
-  if (event.option === "Descend") run.askToDescend();
+  if (event.option === "Descend") {
+    if (run.stage === "hole") Rewards.askToDescend(run);
+  }
   else if (run.stage === "claimed") Rewards.openClaim(run.player, { level: run.level });
   else if (run.stage === "hole") Rewards.openHole(run);
   return true;

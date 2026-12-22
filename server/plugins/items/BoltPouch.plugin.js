@@ -100,6 +100,14 @@ function sendSlots(player, force = false) {
   });
 }
 
+/** "bolt-pouch:disabled" { player, disabled, message }: content that closes the pouch (Deadman) sets `disabled`. Inert with no listener. */
+function closed(player, quiet = false) {
+  const request = { player, disabled: false, message: "That isn't available on this world." };
+  api.emitCustomEvent("bolt-pouch:disabled", request);
+  if (request.disabled && !quiet) player.sendMessage(request.message);
+  return request.disabled === true;
+}
+
 /** Adds up to `amount` of `ammoId`, to its slot or else the first empty one; returns how many went in. */
 function store(player, ammoId, amount) {
   const current = slots(player);
@@ -121,6 +129,7 @@ function useOnPouch(event) {
   const ammo = isPouch(usedItem) ? usedWithItem : isPouch(usedWithItem) ? usedItem : null;
   if (!ammo || typeOf(ammo.getId()) === 0) return;
   event.handled = true;
+  if (closed(player)) return;
   const inventory = player.getInventory();
   const plain = inventory.getItems().filter((item) => item?.getId() === ammo.getId() && isStorable(item));
   if (plain.length === 0) {
@@ -147,6 +156,7 @@ function useOnPouch(event) {
  * the Wiki's picture shows it.
  */
 function open({ player }) {
+  if (closed(player)) return true;
   const sender = player.getPacketSender();
   const group = core.CacheDefinitions.getInterfaceId("xbows_pouch");
   sender.sendInterfaceRemoval();
@@ -306,6 +316,7 @@ function pickupIntoPouch(event) {
   if (event.handled || player?.getPacketSender?.().getVarbit?.(varbit(AMMO_PICKUP_VARBIT)) !== 1) return;
   if (!hasPouch(player) || quiverOnPerson(player)) return;
   if (player.getEquipment().get(core.Equipment.AMMUNITION_SLOT)?.getId?.() === groundItemId) return;
+  if (closed(player, true)) return;
   const slot = () => slots(player).findIndex((entry) => entry?.id === groundItemId);
   if (slot() < 0) return;
   takeInto(api, event, {

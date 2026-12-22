@@ -319,8 +319,7 @@ class VerzikRoom extends Raid.Room {
     const base = Shared.byMode(raid, PHASE_HITPOINTS)[phase];
     const share = raid.isEntry ? ENTRY_TEAM[Math.min(raid.size, Shared.MAX_PARTY_SIZE)] ?? 1 : Shared.MODES[raid.mode].hitpoints(raid.size);
     const hitpoints = Math.max(1, Math.floor(base * share));
-    npc.setMaxHitpoints?.(hitpoints);
-    npc.setHitpoints(hitpoints);
+    raid.toughen(npc, hitpoints);
   }
 
   /** Talk-to: captured (554, 1852), any member can start her, not only the leader. */
@@ -856,6 +855,7 @@ class VerzikRoom extends Raid.Room {
       Shared.areaSound(this.area, tile, SOUND.ATHANATOS_LAND_2);
       const athanatos = this.spawn(this.ids.ATHANATOS, { x: tile.x - 1, y: tile.y - 1, z: 0 }, { scale: false, scripted: true });
       if (!athanatos) return;
+      this.raid.toughen(athanatos, athanatos.getHitpoints());
       const { Animation } = Shared.core();
       athanatos.performAnimation(new Animation(ANIMATION.ATHANATOS_SPAWN));
       athanatos.setMobileInteraction(this.verzik);
@@ -887,6 +887,7 @@ class VerzikRoom extends Raid.Room {
       const style = Shared.randomOf(NYLO.order);
       const nylo = this.spawn(this.ids.NYLOS[style], NYLO_TILES[index % NYLO_TILES.length], { scale: false, scripted: true });
       if (!nylo) return;
+      this.raid.toughen(nylo, nylo.getHitpoints());
       nylo.__verzikNylo = { style, target: player, age: 0 };
       this.minions.add(nylo);
     });

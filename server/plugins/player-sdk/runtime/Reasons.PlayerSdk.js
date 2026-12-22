@@ -438,6 +438,7 @@ const REASONS = Object.freeze({
   "queries.objectOnRoute": "a rule over the map and the object catalogue (collision, object index, map icons)",
   "data.cache.objectSites": "cache: the map and the object catalogue (collision, object index, map icons); a site's quests from LOC_QUESTS and the skills' own gate data (furnaces.json quests), with quest names from the quest registry",
   "data.db.drops": "db: the wiki's monster drop tables (npc-drops.json and its shared tables), as a player looks them up",
+  "data.db.monsters": "db: the wiki's monster facts (monsters-complete.json: combat level, aggressive, poisonous, max hit), as a player looks a monster up",
   "data.db.shops": "db: the game's shop list (shops.json: each shop's keepers and stock), as the wiki lists it",
   "data.db.itemValue": "db: the cache's item definitions and the Grand Exchange guide prices (what the GE, a price check and the Wiki show)",
   "data.server.presetsLoadButton": "server: the cache and the wiki-style game tables (static data a client also has); the id lives in the PvP presets content, which only the server knows; exported, not required at runtime",

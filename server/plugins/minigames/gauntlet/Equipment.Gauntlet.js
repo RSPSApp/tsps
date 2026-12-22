@@ -95,6 +95,11 @@ function recover(player) {
     return true;
   }
   if (escrow.stored !== false) {
+    // Emptied before a window closes: what it holds is the run's, and goes with the rest.
+    Shared.clearItems(player);
+    Shared.api().emitCustomEvent("price-checker:close", { player });
+    // The same, as a save kept it beside the inventory (PlayerSave).
+    player.setAttribute("inventory:window-items", null);
     player.getInventory().setItems(inventory).refreshItems();
     player.getEquipment().setItems(equipment).refreshItems();
     player.resetAttributes(); // Combat interface, bonuses and appearance must use the restored gear.
@@ -145,9 +150,55 @@ function entered(run) {
   lock(run.player, false);
 }
 
+/**
+ * A save taken during a run (an autosave, a crash, a restart) holds the player's own things and
+ * levels, standing in the lobby, as recover() would leave them, instead of the run's kit with theirs
+ * put aside. The save is then whole by itself, whether or not the plugin is on when it is next loaded.
+ * The live player is not touched. A save from before this still holds the escrow, for recover().
+ * Before the kit replaces their things (`stored` false) the save already has them, and is left as it is.
+ */
+function snapshotSave({ player, save }) {
+  const key = player.getAttribute(ESCROW_ATTRIBUTE) ? ESCROW_ATTRIBUTE : LEGACY_ECHO_ATTRIBUTE;
+  const escrow = player.getAttribute(key);
+  if (!escrow || escrow.stored === false) return;
+  const inventory = decode(escrow.inventory, player.getInventory().getItems().length);
+  const equipment = decode(escrow.equipment, player.getEquipment().getItems().length);
+  if (escrow.version !== 1 || !inventory || !equipment) return; // Kept as it is, for assistance.
+  save.setInventory(inventory);
+  save.setEquipment(equipment);
+  // The rest is what recover()'s resetAttributes gives back.
+  const { Skill, SkullType } = Shared.core();
+  const skills = save.getSkills();
+  for (const skill of Skill.values()) skills.level[skill.getIndex()] = player.getSkillManager().getRestingLevel(skill);
+  save.setRunEnergy(100);
+  save.setHasVengeance(false);
+  save.setPoisonDamage(0);
+  save.setVenomed(false);
+  save.lastVenomDamage = undefined;
+  save.setPoisonImmunityTimer(0);
+  save.poisonClock = undefined;
+  save.setSkullTimer(0);
+  save.setSkullType(SkullType.WHITE_SKULL);
+  save.setPosition(Shared.loc(Shared.LOBBY));
+  const attributes = { ...(save.attributes ?? {}) };
+  delete attributes[key];
+  delete attributes[require("./RunState.Gauntlet").ATTR_RUN];
+  save.attributes = attributes;
+}
+
 function refuseTransfer(event) {
   if (event.action === "bonus") return; // Equipment-stat reads never move an item.
   if (locked.has(event.player) || locked.has(event.target)) event.allow = false;
+}
+/** The Grand Exchange stays shut from the entry until the player's own things are back. */
+function exchangeEntry(event) {
+  if (locked.has(event.player) || has(event.player) || require("./RunState.Gauntlet").runOf(event.player)) event.allow = false;
+}
+/** Shops stay shut from the entry until the player's own things are back, as the Grand Exchange does. */
+function shopsInRun(event) {
+  if (!(locked.has(event.player) || has(event.player) || require("./RunState.Gauntlet").runOf(event.player))) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
 }
 function blockWidget(event) {
   if (locked.has(event.player)) event.handled = true;
@@ -158,13 +209,17 @@ function register(api) {
   api.onCanBank(refuseTransfer);
   api.onCanBankItem(refuseTransfer);
   api.onCanShop(refuseTransfer);
+  api.onCanShop(shopsInRun);
+  api.onCustomEvent("custom-shops:can-open", shopsInRun);
   api.onCanTrade(refuseTransfer);
   api.onCanEquip(refuseTransfer);
   api.onCanUnequip(refuseTransfer);
   api.onCanUseItem(refuseTransfer);
   api.onCustomEvent("player:widget-action", blockWidget);
+  api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
+  api.onCustomEvent("persistence:snapshot", snapshotSave);
 }
 
 function hold(player) { lock(player, true); }
 
-module.exports = { ESCROW_ATTRIBUTE, LEGACY_ECHO_ATTRIBUTE, snapshot, decode, has, begin, replace, recover, entered, hold, register };
+module.exports = { ESCROW_ATTRIBUTE, LEGACY_ECHO_ATTRIBUTE, snapshot, decode, has, begin, replace, recover, entered, hold, snapshotSave, register };

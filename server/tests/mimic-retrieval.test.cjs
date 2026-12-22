@@ -1,4 +1,5 @@
-// Native PlayerDeathTask and Mimic plugin callbacks, with world/sender/dispatcher adapters.
+// Native PlayerDeathTask and Mimic plugin callbacks, with world/sender/dispatcher adapters. What every retrieval service
+// does (each source's share of the fee, a part that fails, the question) is in hydra-guardians-retrieval.test.cjs.
 const previousBotsSetting = process.env.DISABLE_PLAYER_BOTS;
 process.env.DISABLE_PLAYER_BOTS = '1';
 const assert = require('node:assert/strict');
@@ -43,7 +44,7 @@ before(async () => {
   assert.equal(Number(signature[2]), 0);
 });
 
-for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 'stale-stored', 'postcommit']) test(`Mimic retrieval feedback: ${focus} after a real death`, t => {
+for (const focus of ['entry', 'payment']) test(`Mimic retrieval feedback: ${focus} after a real death`, t => {
   const hooks = { drops: [], custom: new Map(), objects: new Map(), buttons: new Map(), keep: [], dropPolicy: [], logout: [] };
   let dropDispatches = 0, grave = null;
   const scheduled = [], players = [], spawned = [], errors = [], grounds = [], feeRequests = [], messages = [], scripts = [];
@@ -210,7 +211,7 @@ for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 's
   player.setSkullTimer(100);
   player.setHitpoints(10);
   player.getPrayerActive().fill(false);
-  iron.setMode(player, focus === 'coffer' ? 'none' : 'ultimate');
+  iron.setMode(player, 'ultimate');
   const casket = new Item(core.ItemIdentifiers.MIMIC, 1);
   const State = require('../plugins/bosses/mimic/State.Mimic');
   const entry = State.initialize(casket, 'elite', 5);
@@ -235,7 +236,7 @@ for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 's
   assert.equal(Lair.sessionOf(area).owner, player);
   assert.equal(require('../plugins/bosses/mimic/Challenge.Mimic').challenge({ player, npc: Lair.sessionOf(area).casket }), true);
   assert.equal(Lair.sessionOf(area).boss, Lair.sessionOf(area).casket);
-  assert.deepEqual(PlayerDeathTask.getItemsToKeep(player), [], focus === 'coffer' ? 'skulled normal player keeps none' : 'registered UIM keep hook');
+  assert.deepEqual(PlayerDeathTask.getItemsToKeep(player), [], 'registered UIM keep hook');
   const task = beginDeath(player);
   for (let tick = 0; tick < 5; tick++) task.execute();
   assert.equal(task.isStopped(), true);
@@ -281,29 +282,15 @@ for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 's
     assert.deepEqual(player.getAttribute('mimic:retrieval'), lot, 'starting a fight does not consume the old lot');
     return;
   }
-  if (focus === 'coffer') {
-    const credit = { player, amount: 100000, ok: false };
-    api.emitCustomEvent('gravestones:coffer-adjust', credit);
-    assert.equal(credit.ok, true);
-    assert.equal(hooks.objects.get('<col=ffff00>Strange casket</col>').Search({ player }), true);
-    const payButtons = hooks.buttons.get(core.CacheDefinitions.getComponentId('gravestone_retrieval:button'));
-    for (const fn of payButtons) fn({ player });
-    assert.equal(player.getAttribute('mimic:retrieval').paid, true);
-    assert.equal(player.getAttribute('gravestones:coffer'), 10000);
-    assert.equal(player.getAttribute('mimic:retrieval').items.find(row => row?.id === core.ItemIdentifiers.COINS).amount, 100000);
-    assert.ok(scripts.some(([id, args]) => id === 3478 && args[0] === 90000 && args[1] === 10000),
-      'paid script receives the nonzero remaining coffer');
-    return;
-  }
   varps.set(core.CacheDefinitions.getVarpId('if3'), 1); // prior shared retrieval interface state
   assert.equal(hooks.objects.get('<col=ffff00>Strange casket</col>').Search({ player }), true);
   assert.equal(varps.get(core.CacheDefinitions.getVarpId('if3')), 0, 'unsupported Bank-All is not exposed');
-  assert.equal(hidden.get(core.CacheDefinitions.getComponentId('gravestone_retrieval:discard')), true);
-  assert.equal(hidden.get(core.CacheDefinitions.getComponentId('gravestone_retrieval:discard_gfx')), true);
+  for (const name of ['discard', 'discard_gfx']) assert.notEqual(hidden.get(core.CacheDefinitions.getComponentId(`gravestone_retrieval:${name}`)), true, 'Discard-All shows');
   assert.match(strings.get(core.CacheDefinitions.getComponentId('gravestone_retrieval:info')), /Stack count:/);
   assert.equal(varps.get(core.CacheDefinitions.getVarpId('if1')), 17, 'Mimic unpaid state');
   const button = hooks.buttons.get(core.CacheDefinitions.getComponentId('gravestone_retrieval:button'));
   assert.ok(button && button.length > 0);
+  varbits.set(core.CacheDefinitions.getVarbitId('gravestone_disable_warning'), 1); // paying doesn't ask first
   for (const fn of button) fn({ player });
   const paid = player.getAttribute('mimic:retrieval');
   assert.equal(paid.paid, true);
@@ -323,7 +310,7 @@ for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 's
   assert.ok(recoveredTackle);
   player.getInventory().resetItems();
   player.getInventory().setItem(0, recoveredCasket);
-  player.getInventory().setItem(1, new Item(core.ItemIdentifiers.COINS, focus === 'stale-stored' ? 60000 : 10000));
+  player.getInventory().setItem(1, new Item(core.ItemIdentifiers.COINS, 10000));
   player.getInventory().setItem(2, new Item(core.ItemIdentifiers.ABYSSAL_WHIP, 1));
   player.getInventory().setItem(3, new Item(core.ItemIdentifiers.RUNE_DEFENDER, 1));
   player.getInventory().setItem(4, recoveredTackle);
@@ -351,77 +338,18 @@ for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 's
   hooks.objects.get('<col=ffff00>Strange casket</col>').Search({ player });
   assert.equal(varps.get(core.CacheDefinitions.getVarpId('if1')), 17);
   assert.equal(varps.get(core.CacheDefinitions.getVarpId('if2')), 30000, 'actual coffer balance displayed');
-  if (focus === 'stale-stored') {
-    const paidScripts = scripts.filter(([id]) => id === 3478).length;
-    const observers = hooks.custom.get('gravestones:pay-fee');
-    const changeStored = request => {
-      if (request.player === player && request.amount === 30000) {
-        player.getAttribute('mimic:retrieval').items.find(row => row?.id === core.ItemIdentifiers.COINS).amount = 0;
-      }
-    };
-    observers.push(changeStored);
-    for (const fn of button) fn({ player });
-    observers.splice(observers.indexOf(changeStored), 1);
-    assert.equal(player.getAttribute('mimic:retrieval').paid, false, 'changed held funds cannot complete the fee');
-    assert.equal(player.getAttribute('gravestones:coffer'), 30000, 'coffer debit was restored');
-    assert.equal(scripts.filter(([id]) => id === 3478).length, paidScripts);
-    return;
-  }
   const beforeShortfall = structuredClone(secondLot);
   for (const fn of button) fn({ player });
   assert.deepEqual(player.getAttribute('mimic:retrieval'), beforeShortfall, 'shortfall leaves lot untouched');
   assert.equal(player.getAttribute('gravestones:coffer'), 30000, 'shortfall does not debit coffer');
   player.getBank(0).add(new Item(core.ItemIdentifiers.COINS, 60000), false);
-  if (focus === 'postcommit') {
-    const paidScripts = scripts.filter(([id]) => id === 3478).length;
-    const observers = hooks.custom.get('gravestones:state');
-    const switchAfterCommit = request => {
-      if (request.player === player && player.getAttribute('mimic:retrieval')?.paid) player.__retrievalOwner = 'other-service';
-    };
-    observers.push(switchAfterCommit);
-    for (const fn of button) fn({ player });
-    observers.splice(observers.indexOf(switchAfterCommit), 1);
-    assert.equal(player.getAttribute('mimic:retrieval').paid, true, 'the funded payment was committed');
-    assert.equal(player.__retrievalOwner, 'other-service');
-    assert.equal(varps.get(core.CacheDefinitions.getVarpId('if1')), 17, 'do not paint stale paid state over the new owner');
-    assert.equal(scripts.filter(([id]) => id === 3478).length, paidScripts);
-    return;
-  }
-  if (focus === 'rollback') {
-    // A synchronous fee observer switches the shared interface owner after the second debit.
-    // Both real source balances and the original lot must be restored before returning.
-    const oldLot = structuredClone(player.getAttribute('mimic:retrieval'));
-    const paidScripts = scripts.filter(([id]) => id === 3478).length;
-    const observers = hooks.custom.get('gravestones:pay-fee');
-    const switchOwner = request => { if (request.player === player && request.amount === 60000) player.__retrievalOwner = 'other-service'; };
-    observers.push(switchOwner);
-    for (const fn of button) fn({ player });
-    observers.splice(observers.indexOf(switchOwner), 1);
-    assert.deepEqual(player.getAttribute('mimic:retrieval'), oldLot, 'changed owner cannot commit a paid lot');
-    assert.equal(player.getAttribute('gravestones:coffer'), 30000, 'coffer refund receipt');
-    assert.equal(player.getBank(0).getAmount(core.ItemIdentifiers.COINS), 60000, 'bank refund receipt');
-    assert.equal(scripts.filter(([id]) => id === 3478).length, paidScripts, 'aborted payment does not refresh another service');
-    return;
-  }
-  if (focus === 'short-debit') {
-    // A container that removes one coin too few must not turn a partial debit into a paid lot.
-    const oldLot = structuredClone(player.getAttribute('mimic:retrieval'));
-    const bank = player.getBank(0), deleted = bank.deleted;
-    bank.deleted = function (id, amount, refresh) { return deleted.call(this, id, amount - 1, refresh); };
-    try { for (const fn of button) fn({ player }); } finally { bank.deleted = deleted; }
-    assert.deepEqual(player.getAttribute('mimic:retrieval'), oldLot);
-    assert.equal(player.getAttribute('gravestones:coffer'), 30000);
-    assert.equal(bank.getAmount(core.ItemIdentifiers.COINS), 60000);
-    return;
-  }
   for (const fn of button) fn({ player });
   const secondPaid = player.getAttribute('mimic:retrieval');
   assert.equal(secondPaid.paid, true);
   assert.deepEqual(feeRequests.slice(-2), [{ amount: 30000, source: 'coffer' }, { amount: 60000, source: 'bank' }],
     'partial coffer and remaining bank payment use the shared fee service');
-  assert.ok(messages.some(text => text.includes("Death's Coffer") && text.includes('30,000')));
-  assert.ok(messages.some(text => text.includes('your bank') && text.includes('60,000')));
-  assert.ok(messages.some(text => text.includes('your stored items') && text.includes('90,000')));
+  assert.deepEqual(messages.slice(-2), ['Payment has been taken from your bank: 60,000 x Coins',
+    "Death charges you 90,000 x Coins. You have nothing left in Death's Coffer."]);
   assert.ok(scripts.some(([id, args]) => id === 3478 && args[0] === 90000 && args[1] === 0), 'paid interface script');
   assert.equal(player.getAttribute('gravestones:coffer') ?? 0, 0);
   assert.equal(varps.get(core.CacheDefinitions.getVarpId('if2')), 0);
@@ -510,7 +438,7 @@ for (const focus of ['entry', 'payment', 'coffer', 'rollback', 'short-debit', 's
   const sharedBeforeUim = feeRequests.length;
   for (const fn of button) fn({ player: simultaneous });
   assert.equal(feeRequests.length, sharedBeforeUim, 'UIM carried payment does not consult the shared bank/coffer path');
-  assert.ok(messages.some(text => text.includes('your inventory') && text.includes('90,000')));
+  assert.equal(messages.at(-1), 'Death charges you 90,000 x Coins.');
   assert.equal(simultaneous.getInventory().getAmount(core.ItemIdentifiers.COINS), 0);
   assert.equal(simultaneous.getInventory().getFreeSlots(), 1, 'paying from carried coins makes room');
   assert.equal(simultaneous.getAttribute('mimic:retrieval').paid, true);

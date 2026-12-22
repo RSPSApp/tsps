@@ -3,7 +3,7 @@
 // The `data` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Skilling
 
-const { dropCatalogue, mergeDrops } = require("../runtime/Queries.PlayerSdk").shared;
+const { dropCatalogue, mergeDrops, monsterCatalogue } = require("../runtime/Queries.PlayerSdk").shared;
 
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesDataSkilling {
@@ -70,6 +70,18 @@ class QueriesDataSkilling {
       if (item) out.push({ npc: { id: npc.id, name: npc.name }, rarity: item.rarity, ...(item.tertiary ? { tertiary: true, ...(item.notes ? { notes: [...item.notes] } : {}) } : {}) });
     }
     return out.sort(likeliest);
+  }
+
+  /**
+   * A monster's wiki facts, as a player looks them up before going near it (static: monsters-complete.json). `query.npc` (an NPC id or
+   * name): `[{ id, name, combatLevel, aggressive, poisonous, maxHit, attackSpeed, members }]`; a name covers every level of it (each
+   * Giant rat), by id one entry. Empty for an unknown monster or no query. `aggressive` is the wiki's flag: whether it attacks a player
+   * on sight (within the game's level rule, which the caller applies).
+   */
+  monsters(query = {}) {
+    if (query.npc === undefined) return [];
+    const match = typeof query.npc === "number" ? (m) => m.id === query.npc : (m) => m.name.toLowerCase() === String(query.npc).toLowerCase();
+    return monsterCatalogue().filter(match).map((m) => ({ ...m }));
   }
 
   /** A smelting recipe by bar name ("bronze_bar", "Iron bar") or bar id: `{ barId, name, ingredients: [[itemId, amount]] }`, or null. */

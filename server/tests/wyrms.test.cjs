@@ -161,3 +161,59 @@ test("a superior Shadow Wyrm casts its own projectile, and melees up to the Wiki
     assert.deepEqual(wyrm.shown, ["anim 8271", "anim 8270"]);
   }
 });
+
+test("magic-capable wyrms play their own melee/magic attack sounds while wyrmlings delegate to NpcCombatSounds", () => {
+  const playerTarget = (x, y) => {
+    const heard = [];
+    const self = {
+      heard,
+      getLocation: () => new Location(x, y, 0),
+      getSize: () => 1,
+      isPlayer: () => true,
+      getAsPlayer: () => self,
+      isRegistered: () => true,
+      isUnwatchedBot: () => false,
+      getPacketSender: () => ({ sendSoundEffect: (id, _loops, delay) => heard.push([id, delay]) }),
+    };
+    return self;
+  };
+  for (const [id, size, closeX, farX] of [[8611, 3, 13, 18], [10399, 5, 15, 20], [12585, 5, 15, 20]]) {
+    const Method = providerFor(id);
+    const wyrm = mobile(id, 10, 10, size);
+    const close = playerTarget(closeX, 11);
+    const melee = new Method();
+    assert.equal(melee.playsOwnAttackSound(), true, `${id} playsOwnAttackSound`);
+    melee.start(wyrm, close);
+    assert.deepEqual(close.heard, [[4085, 0]], `${id} melee attack sound`);
+
+    const far = playerTarget(farX, 11);
+    const magic = new Method();
+    magic.start(wyrm, far);
+    assert.deepEqual(far.heard, [[4085, 5], [1965, 20]], `${id} magic attack sounds`);
+  }
+  for (const id of [13031, 13032, 16296, 16297]) {
+    const Method = providerFor(id);
+    const wyrmling = mobile(id, 10, 10, 2);
+    const target = playerTarget(12, 10);
+    const method = new Method();
+    assert.equal(method.playsOwnAttackSound(), false, `wyrmling ${id} does not play own attack sound`);
+    method.start(wyrmling, target);
+    assert.deepEqual(target.heard, [], `wyrmling ${id} sends no plugin attack sound`);
+  }
+
+  // sendSounds safely no-ops for an NPC target, a logged-out player, or a target missing isRegistered.
+  const Method = providerFor(8611);
+  const wyrm = mobile(8611, 10, 10, 3);
+  const npcTarget = { ...playerTarget(13, 11), isPlayer: () => false };
+  new Method().start(wyrm, npcTarget);
+  assert.deepEqual(npcTarget.heard, [], "NPC target receives no private synth sound");
+
+  const loggedOut = { ...playerTarget(18, 11), isRegistered: () => false };
+  new Method().start(wyrm, loggedOut);
+  assert.deepEqual(loggedOut.heard, [], "logged-out player receives no private synth sound");
+
+  const unregistered = playerTarget(13, 11);
+  delete unregistered.isRegistered;
+  new Method().start(wyrm, unregistered);
+  assert.deepEqual(unregistered.heard, [], "target without isRegistered receives no private synth sound");
+});

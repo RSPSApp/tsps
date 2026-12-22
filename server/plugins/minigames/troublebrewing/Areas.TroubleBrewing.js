@@ -34,8 +34,25 @@ function createArena() {
   return new TroubleBrewingArena();
 }
 
+/** The walled part of the arena, on every floor: only a game leads in, and none of it is walked to from the island. */
+const ENCLOSED = { minX: 3776, maxX: 3839, minY: 2944, maxY: 3007 };
+
+function enclosed(at) {
+  return at.getX() >= ENCLOSED.minX && at.getX() <= ENCLOSED.maxX && at.getY() >= ENCLOSED.minY && at.getY() <= ENCLOSED.maxY && at.getZ() <= 2;
+}
+
+/** Saved mid-game and the game is over (the server stopped): its items go, and the player is back in the lobby. */
+function recoverOnLogin({ player }) {
+  if (Game.gameOf(player) || (!player.getAttribute(Common.IN_GAME_ATTRIBUTE) && !enclosed(player.getLocation()))) return;
+  player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
+  Game.clearItems(player);
+  player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
+}
+
 module.exports = function attachAreas(api) {
   api.registerArea(createArena());
+  api.persistAttribute(Common.IN_GAME_ATTRIBUTE);
+  api.onPlayerLogin(recoverOnLogin);
 };
 
 module.exports.createArena = createArena;

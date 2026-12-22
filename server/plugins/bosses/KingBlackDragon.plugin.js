@@ -14,12 +14,17 @@ const SPIDER_ROOM_LADDER_LANDING = [3069, 10255, 0];
 const SPIDER_ROOM_LEVER_LANDING = [3067, 10254, 0];
 const ENTRANCE_LEVER_TILE = [3067, 10253, 0];
 const LAVA_MAZE_LADDER_LANDING = [3016, 3849, 0];
-// The entrance lever's lines, both spam (rsprox_transcripts/242/900155.txt ticks 1109 and 1114). The
-// lair lever's pull line is every captured lever's; no capture records a line on its landing.
+// The entrance lever's lines, both spam (rsprox_transcripts/242/900155.txt ticks 1109 and 1114).
+// The lair lever's pull and landing lines are both spam (rsprox.com recording
+// 4e067f435fb347878b852d8f71da2924, rev 243, ticks 1455 and 1460).
 const PULL_MESSAGE = { spam: "You pull the lever..." };
 const INTO_LAIR_MESSAGE = { spam: "... and teleport into the Dragon's lair." };
+const OUT_OF_LAIR_MESSAGE = { spam: "... and teleport out of the Dragon's lair." };
 
 const { DragonfireProtectionTier, emitDragonfireBreath, getDragonfireProtectionTier, sendDragonfireMessages } = require("../combat/DragonfireProtection");
+
+const Echo = require("./kingblackdragon/Echo.KingBlackDragon");
+const Instance = require("./kingblackdragon/Instance.KingBlackDragon");
 
 const Breath = {
   DRAGON: 0,
@@ -126,9 +131,14 @@ const ECHO_BOSS = "king-black-dragon";
 const ECHO_INSIDE_ATTRIBUTE = "king-black-dragon:echo-inside";
 const echoSessions = new Map();
 
-/** Echo placeholder: the normal King Black Dragon with its breath tables, protection and
- * effects; no Echo specials. Wiki does not specify an applicable Echo breath cap, so the normal
- * 65/50 tables remain. EchoBosses gives this instance the Echo HP, stats and attack speed. */
+function hasEchoSession(player) {
+  return echoSessions.has(player);
+}
+
+/** The Echo King Black Dragon: the normal one's breath tables, protection and effects, fighting as
+ * kingblackdragon/Echo.KingBlackDragon.js says (six breaths, no melee, the brood at half health, the enrage).
+ * Wiki does not specify an Echo breath cap, so the normal 65/50 tables remain. EchoBosses gives this instance the
+ * Echo HP, stats and attack speed. */
 function startEcho(request) {
   if (request.boss !== ECHO_BOSS || request.handled) return;
   request.handled = true;
@@ -178,6 +188,7 @@ function beginEcho(player) {
     const configure = { player, boss: ECHO_BOSS, role: "boss", npc: session.npc, token: session.token, configured: false };
     api.emitCustomEvent("echo-boss:configure", configure);
     if (!configure.configured) throw new Error("Echo KBD could not be configured");
+    Echo.begin(session);
     session.area.enter(player);
     player.moveTo(new Location(...KING_BLACK_DRAGON_LAIR));
     player.setAttribute(ECHO_INSIDE_ATTRIBUTE, true);
@@ -204,7 +215,7 @@ function endEcho(session) {
 
 function echoDeath({ npc }) {
   const session = npc?.__kbdEchoSession;
-  if (!session || session.ended || session.completed) return;
+  if (!session || session.ended || session.completed || npc !== session.npc) return; // the brood's deaths do not complete the fight
   session.completed = true;
   api.emitCustomEvent("echo-boss:completed", { player: session.player, boss: ECHO_BOSS, token: session.token, npcs: [npc], location: Projectile.centreOf(npc) });
 }
@@ -214,6 +225,13 @@ function echoLogout({ player }) {
   endEcho(session);
 }
 function echoPlayerDeath({ player }) { endEcho(echoSessions.get(player)); }
+/** A death in the echo's copy leaves the grave by the lever (Wiki, Instance: a private King Black Dragon). */
+function graveOutside(request) {
+  if (!echoSessions.has(request.player)) return;
+  const [x, y, z = 0] = SPIDER_ROOM_LEVER_LANDING;
+  request.tile = { x, y, z };
+}
+
 function echoShutdown() { for (const session of [...echoSessions.values()]) echoLogout({ player: session.player }); }
 function echoLogin({ player }) {
   if (!player.getAttribute(ECHO_INSIDE_ATTRIBUTE)) return;
@@ -235,7 +253,8 @@ function climbUpToLavaMaze({ player }) {
 
 /**
  * The spider room's lever into the lair; a league character carrying the echo orb is asked first
- * ("echo-boss:entry"). Its Commune and Private options are not implemented.
+ * ("echo-boss:entry"). Its Private option is handled by kingblackdragon/Instance.KingBlackDragon.js;
+ * Commune is not implemented.
  */
 function pullEntranceLever({ player, object }) {
   const entry = { player, boss: "king-black-dragon", enter: () => teleportIntoLair(player, object), handled: false };
@@ -262,7 +281,15 @@ function teleportIntoLair(player, lever) {
 
 /** The lair's lever, back out beside the spider room's lever. */
 function pullLairLever({ player, object }) {
-  api.emitCustomEvent("lever:teleport", { player, object, message: PULL_MESSAGE, destination: new Location(...SPIDER_ROOM_LEVER_LANDING) });
+  const payload = {
+    player,
+    object,
+    message: PULL_MESSAGE,
+    landed: OUT_OF_LAIR_MESSAGE,
+    destination: new Location(...SPIDER_ROOM_LEVER_LANDING),
+  };
+  if (Instance.inInstance(player)) payload.onArrival = () => Instance.leave(player);
+  api.emitCustomEvent("lever:teleport", payload);
   return true;
 }
 
@@ -289,6 +316,14 @@ function combatClass(pluginApi) {
     }
 
     start(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character) {
+        // Standard dragonfire is a hit, so the method is a magic one; the other breaths act on their own ticks.
+        this.currentAttackType = CombatType.MAGIC;
+        this.currentBreath = Breath.DRAGON;
+        Echo.start(echo, character, target);
+        return;
+      }
       if (this.currentAttackType === CombatType.MAGIC) {
         character.performAnimation(new Animation(84));
         let projectileId = 393;
@@ -332,6 +367,8 @@ function combatClass(pluginApi) {
     }
 
     hits(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character && !Echo.isStandard(echo)) return [];
       // The burn lands when the fire does, not before it.
       const hitDelay =
         this.currentAttackType === CombatType.MAGIC ? Projectile.arrivalTicks(character, target) : 1;
@@ -382,6 +419,11 @@ function combatClass(pluginApi) {
     }
 
     finished(character, target) {
+      const echo = character.__kbdEchoSession;
+      if (echo && echo.npc === character) {
+        Echo.choose(echo);
+        return;
+      }
       // Distance from the dragon's body, not its south-west corner: standing at its east
       // side read as 5 tiles away, so it breathed on you point blank instead of biting.
       if (character.calculateDistance(target) <= 1) {
@@ -417,16 +459,33 @@ module.exports = {
       [NpcIdentifiers.KING_BLACK_DRAGON, NpcIdentifiers.KING_BLACK_DRAGON_2, NpcIdentifiers.KING_BLACK_DRAGON_3],
       combatClass(pluginApi),
     );
+    Echo.init(pluginApi, {
+      drain: (player, amount) => {
+        const skills = player.getSkillManager();
+        for (const skill of core.Skill.values()) if (skill !== core.Skill.HITPOINTS) skills.decreaseCurrentLevel(skill, amount, skill === core.Skill.PRAYER ? 0 : 1);
+      },
+      freeze: (player, ticks) => CombatFactory.freezeTicks(player, ticks),
+      envenom: (player) => CombatFactory.poisonEntity(player, 6, 2),
+      dragonfire: (player, attacker) => {
+        const shield = CombatEquipment.hasDragonProtectionGear(player);
+        const tier = getDragonfireProtectionTier(player);
+        sendBreathMessages(player, { shield, prayer: false, tier });
+        sendDragonfireMessages(player, emitDragonfireBreath(attacker, player, []));
+        return Misc.randomInclusive(0, breathMax(false, { shield, prayer: false, tier }));
+      },
+    });
     pluginApi.onObjectFirstClick(KBD_LADDER_DOWN_OBJECT_ID, climbDownToSpiderRoom);
     pluginApi.onObjectFirstClick(KBD_LADDER_UP_OBJECT_ID, climbUpToLavaMaze);
     pluginApi.onObjectFirstClick(KBD_ENTRANCE_LEVER_OBJECT_ID, pullEntranceLever);
     pluginApi.onObjectFirstClick(KBD_LAIR_LEVER_OBJECT_ID, pullLairLever);
+    Instance.init(pluginApi, { hasOtherSession: hasEchoSession });
     pluginApi.persistAttribute(ECHO_INSIDE_ATTRIBUTE);
     pluginApi.onCustomEvent("echo-boss:start", startEcho);
     pluginApi.onNpcDeath(echoDeath);
     pluginApi.onPlayerLogout(echoLogout);
     pluginApi.onPlayerDeath(echoPlayerDeath);
     pluginApi.onPlayerLogin(echoLogin);
+    pluginApi.onCustomEvent("gravestones:grave-location", graveOutside);
     pluginApi.onServerShutdown(echoShutdown);
   },
   _test: { breathMax, FIERY_BREATH_MAX, SPECIAL_BREATH_MAX, DragonfireProtectionTier },

@@ -108,8 +108,7 @@ class SotetsegRoom extends Raid.Room {
       const hitpoints = typeof table === "object"
         ? table[Math.max(1, Math.min(5, this.raid.size))]
         : Math.floor(table * Shared.MODES[this.raid.mode].hitpoints(this.raid.size));
-      this.sotetseg.setMaxHitpoints?.(hitpoints);
-      this.sotetseg.setHitpoints(hitpoints);
+      this.raid.toughen(this.sotetseg, hitpoints);
       this.sotetseg.getMovementQueue().setBlockMovement(true);
     }
     this.maze = null;

@@ -161,7 +161,8 @@ test('AFL mandatory route runs stage 0 to 12 through the real NPC, object, item 
   p.items.set(I.TOY_MOUSE, 0); p.items.set(I.TOY_MOUSE_WOUND_, 1);
   h.hooks.onItemOnNpc[0]({ player: p, itemId: I.TOY_MOUSE_WOUND_, npcId: N.GUILD_HUNTER_KIKO });
   assert.equal(p.items.get(I.TOY_MOUSE_WOUND_), 0); assert.equal(p.varbits.get(9839), 1);
-  h.continueUntil(p, () => p.text === 'A mouse? Fantastic!'); h.finish(p);
+  // No catspeak on this route: the mouse's item box, not Kiko's "A mouse? Fantastic!" (#8549, local 1002820 tick 852).
+  h.continueUntil(p, () => p.text === 'Kiko happily starts playing with the toy mouse.'); h.finish(p);
 
   objectClick(h, p, 53011);
   assert.match(p.text, /You check the cat's bed/); assert.equal(p.varbits.get(9837), 1); assert.equal(h.quest.getStage(p), 3);
@@ -238,6 +239,7 @@ test('AFL Kiko petting understands inventory and equipped catspeak amulets durin
   const petMessage = 'You pet the cat, who leans into your hand in return.';
 
   petKiko(h, p); assert.ok(p.messages.includes(petMessage), 'no amulet shows the ordinary pet message');
+  assert.ok(!p.text.startsWith('Can you scratch my belly'), 'and Kiko says nothing without catspeak (#8549)');
   for (const id of [I.CATSPEAK_AMULET, I.CATSPEAK_AMULET_E_, I.CATSPEAK_AMULET_2, I.CATSPEAK_AMULET_E__2]) {
     p.items.set(id, 1); p.amulet = undefined;
     petKiko(h, p); assert.ok(!p.messages.includes(petMessage), `inventory amulet ${id} understands Kiko`);

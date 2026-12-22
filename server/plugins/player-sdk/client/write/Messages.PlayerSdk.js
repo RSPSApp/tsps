@@ -276,9 +276,17 @@ function closeModal() {
 }
 
 /** The interface group the client shows in its chatbox (what it was sent to mount there), or 0. */
+// The chatbox's modal slot, where a dialogue is mounted (getDialog reads the same one). Other interfaces sit in the chatbox too
+// (Tutorial Island's hint box, 263, at 162:567), and a click on the dialogue must not go to them.
+const CHATBOX_MODAL_UID = (162 << 16) | 568;
+
 function chatboxGroup(p) {
-  for (const [groupId, mount] of clientView().track(p, world()).widgets.mounts) if (mount.targetUid >>> 16 === 162) return groupId;
-  return 0;
+  let any = 0;
+  for (const [groupId, mount] of clientView().track(p, world()).widgets.mounts) {
+    if (mount.targetUid === CHATBOX_MODAL_UID) return groupId;
+    if (!any && mount.targetUid >>> 16 === 162) any = groupId;
+  }
+  return any;
 }
 
 /** "Click here to continue" on the chatbox dialogue shown now. */

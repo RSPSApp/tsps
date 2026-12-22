@@ -100,7 +100,7 @@ const READ_SOURCES = {
 // (tests/player-sdk-data.test.cjs). Each name is also the method of the query engine that answers it.
 const DATA_METHODS = Object.freeze({
   cache: Object.freeze(["objectSites", "water", "membersWorld", "membersArea"]),
-  db: Object.freeze(["drops", "shops", "itemValue"]),
+  db: Object.freeze(["drops", "shops", "itemValue", "monsters"]),
   server: Object.freeze([
     "presetsLoadButton", "wildernessHotspots", "agilityCourses", "salvageSites", "sailingDock", "fishingTool", "fireNames", "logIds",
     "smeltingRecipe", "skillMethods", "catalogObjectIds", "npcClusters", "npcClusterKeys", "slayerTaskMonsters",

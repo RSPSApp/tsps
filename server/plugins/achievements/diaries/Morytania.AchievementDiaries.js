@@ -13,6 +13,8 @@ const DIARY = "morytania";
 const DiaryProgress = require("./Progress.AchievementDiaries");
 const DIARY_DATA = require("./Data.AchievementDiaries").BY_KEY.get(DIARY);
 const MAHOGANY_ATTRIBUTE = "morytania-diary:mahogany-chopped";
+const SALVE_ATTRIBUTE = "morytania-diary:salve-shortcut-stage";
+const SALVE_TASK = "use-the-shortcut-to-get-to-the-bridge-over-the-s";
 
 /** Skill requirement for the Morytania advanced spike chain (Wiki). */
 const ADVANCED_SPIKE_CHAIN = { shortcut: "Spikey chain (Slayer Tower)", x: 3447, y: 3576 };
@@ -21,7 +23,11 @@ const NATURE_GROTTO_ALTAR = { x: 3441, y: 9740, z: 1 };
 /** Mazchna's master id in plugins/skills/data/slayer-masters.json. */
 const MAZCHNA_MASTER_ID = 2;
 /** Port Phasmatys objects (cache loc dumps): the town's range and furnace. */
-const PORT_PHASMATYS_RANGE = { id: 16641, x: 3676, y: 3467 };
+/**
+ * The cache places this range (loc 16641) twice: in Port Phasmatys at 3676,3467 and in Slepe at 3697,3360.
+ * The task names the Port Phasmatys one, so its tile is checked too.
+ */
+const PORT_PHASMATYS_RANGE = { id: 16641, x: 3676, y: 3467, z: 0 };
 const PORT_PHASMATYS_FURNACE = { x: 3688, y: 3478 };
 /** Mort Myre Swamp, from NatureSpirit's Boundary (3380, 3590, 3310, 3457, 0): south of the Gate's fence, not Canifis. */
 const SWAMP = { minX: 3380, maxX: 3590, minY: 3310, maxY: 3457, z: 0 };
@@ -35,7 +41,8 @@ const SLAYER_TOWER = [
 /** Braindeath Island's Fever spiders (npc-spawns.json: 2140-2150, 5093-5103). */
 const BRAINDEATH = { minX: 2100, maxX: 2200, minY: 5050, maxY: 5150 };
 /** Mos Le'Harmless (Jungle horror spawns and the charter landing, 3671,2931). */
-const MOS_LE_HARMLESS = { minX: 3650, maxX: 3800, minY: 2930, maxY: 3070 };
+// Its map squares' east edge: a mahogany tree stands at 3825,3055, and rsprox 227/1846 (tick 11002) burnt its logs at 3826,3058.
+const MOS_LE_HARMLESS = { minX: 3650, maxX: 3839, minY: 2930, maxY: 3070 };
 /**
  * The Abandoned Mine's lower levels (map squares 42-43, 69-71). Its "Mithril ore vein" locs are at
  * 2783-2788, 4596-4599 and 2798-2807, 4438-4450 (cache placements), the five and eight veins the
@@ -82,9 +89,12 @@ function near(player, point, distance = 3) {
 // ---------------------------------------------------------------- easy
 
 /** Cook a thin Snail on the Port Phasmatys range. */
-function cooked({ player, itemId, objectId }) {
+function cooked({ player, itemId, objectId, objectLocation }) {
   if (itemId !== api.core.ItemIdentifiers.THIN_SNAIL_MEAT) return;
-  if (objectId !== PORT_PHASMATYS_RANGE.id) return;
+  if (objectId !== PORT_PHASMATYS_RANGE.id || !objectLocation) return;
+  const { x, y, z } = PORT_PHASMATYS_RANGE;
+  if ((objectLocation.getX?.() ?? objectLocation.x) !== x || (objectLocation.getY?.() ?? objectLocation.y) !== y
+    || (objectLocation.getZ?.() ?? objectLocation.z) !== z) return;
   emit(player, "cook-a-thin-snail-on-the-port-phasmatys-range");
 }
 
@@ -190,9 +200,24 @@ function shortcut({ player, location, shortcut: name }) {
   emit(player, "climb-the-advanced-spike-chain-within-slayer-tow");
 }
 
+/**
+ * The shortcut to the bridge over the Salve is three crossings in order (rsprox 227/1846): the ornate railing east to
+ * 3424,3476 (tick 10760, stage 1), the rocks down to 3427,3477 (10765, stage 2), and the railing north to 3425,3484
+ * (10774, done).
+ */
 function salveShortcut({ player, shortcut: name }) {
-  if (name !== "Rocks (Mort Myre, down)") return;
-  emit(player, "use-the-shortcut-to-get-to-the-bridge-over-the-s");
+  const stage = Number(player.getAttribute(SALVE_ATTRIBUTE)) || 0;
+  const location = at(player);
+  const reach = (next) => {
+    player.setAttribute(SALVE_ATTRIBUTE, next);
+    DiaryProgress.notifyTaskProgress(player, DIARY_DATA, SALVE_TASK, next);
+  };
+  if (name === "Ornate railing" && location.getX() >= 3424 && stage === 0) reach(1);
+  else if (name === "Rocks (Mort Myre, down)" && stage === 1) reach(2);
+  else if (name === "Ornate railing (north)" && location.getY() >= 3484 && stage === 2) {
+    player.setAttribute(SALVE_ATTRIBUTE, 0);
+    emit(player, SALVE_TASK);
+  }
 }
 
 /** Harvest watermelon on Harmony Island or bittercap mushrooms in Canifis. */
@@ -220,7 +245,7 @@ function mined({ player, itemId }) {
 
 // ---------------------------------------------------------------- elite
 
-/** Cremate shade remains on magic or redwood pyre logs. */
+/** Cremate shade remains on magic or redwood pyre logs: as the fire takes, 3 ticks after lighting (rsprox 227/1846 tick 10262). */
 function cremated({ player, wood }) {
   if (wood !== "magic" && wood !== "redwood") return;
   emit(player, "cremate-any-shade-remains-on-a-magic-or-redwood");
@@ -278,6 +303,7 @@ module.exports = function attachMorytania(pluginApi) {
   api = pluginApi;
   const persist = api.persistAttribute ?? (() => {});
   persist(MAHOGANY_ATTRIBUTE, false);
+  persist(SALVE_ATTRIBUTE, 0);
 
   api.onCustomEvent("cooking:success", cooked);
   api.onCustomEvent("slayer:task-assigned", assigned);
@@ -296,7 +322,7 @@ module.exports = function attachMorytania(pluginApi) {
   api.onCustomEvent("agility:obstacle", shortcut);
   api.onCustomEvent("agility:obstacle", salveShortcut);
   api.onCustomEvent("mining:success", mined);
-  api.onCustomEvent("shades-of-mortton:cremated", cremated);
+  api.onCustomEvent("shades-of-mortton:burning", cremated);
   api.onCustomEvent("crafting:made", crafted);
   api.onCustomEvent("barrows:chest-looted", barrowsChest);
   api.onCustomEvent("altar:nature", natureAltar);

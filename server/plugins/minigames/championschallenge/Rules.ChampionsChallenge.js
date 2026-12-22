@@ -14,6 +14,7 @@
  *   Lesser Demon Champion).
  * Rules apply in the arena of a basement with that champion's challenge on.
  */
+const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const Common = require("./Common.ChampionsChallenge");
 
 const STYLES = Object.freeze({ Melee: "MELEE", Ranged: "RANGED", Magic: "MAGIC" });
@@ -148,6 +149,8 @@ function attachRules(api) {
   api.onPrayerDisabled(noPrayer);
   api.onSpecialAttackDisabled(noSpecialAttack);
   api.onCanEquip(equipRule);
+  // What the statue checked is what the fight is fought with.
+  shutRemoteSupplies(api, (player) => fightOf(player) !== null);
 }
 
 module.exports = { attachRules, canAttack, entryRefusal, isEquipmentMaterial, prepare, styleRefusal };

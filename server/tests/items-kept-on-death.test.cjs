@@ -102,6 +102,28 @@ test('the kept items are the most valuable by Grand Exchange price, not store va
   assert.deepEqual(names(PlayerDeathTask.getItemsToKeep(fakePlayer({ items, skulled: true, protectItem: true }))), ['Ranger boots']);
 });
 
+test('a thin live quote does not take a kept slot: items rank by their guide price', (t) => {
+  // The live quote snapshot has an iron longsword at a 1,000,000 high against a 122 guide price; the
+  // in-game guide price is what the Wiki's "effective Grand Exchange value" and the interface's
+  // "Guide risk value" name. Set here so a price refresh cannot change the case.
+  const longsword = new Item(I.IRON_LONGSWORD, 1);
+  const boots = new Item(I.DRAGON_BOOTS, 1);
+  const definition = longsword.getDefinition();
+  const bootsDefinition = boots.getDefinition();
+  const previous = [definition.grandExchangeValue, definition.guidePrice, bootsDefinition.grandExchangeValue, bootsDefinition.guidePrice];
+  t.after(() => {
+    [definition.grandExchangeValue, definition.guidePrice, bootsDefinition.grandExchangeValue, bootsDefinition.guidePrice] = previous;
+  });
+  definition.grandExchangeValue = 1000000;
+  definition.guidePrice = 122;
+  bootsDefinition.grandExchangeValue = 180000;
+  bootsDefinition.guidePrice = 175000;
+  assert.equal(PlayerDeathTask.keepValue(longsword), 122);
+  assert.equal(PlayerDeathTask.keepValue(boots), 175000);
+  const kept = PlayerDeathTask.getItemsToKeep(fakePlayer({ items: [longsword, boots], skulled: true, protectItem: true }));
+  assert.deepEqual(names(kept), ['Dragon boots']);
+});
+
 test('an item with no Grand Exchange price is ranked by its high alchemy value (Wiki: Items Kept on Death)', () => {
   // Dragon defender: store value 68,007, so an alchemy value of 40,804, though it cannot be alchemised
   // (Wiki: Not alchemisable; item-alch.json gives it none). A dragon scimitar trades for more than the
@@ -118,7 +140,7 @@ test('an item with no Grand Exchange price is ranked by its high alchemy value (
   assert.deepEqual(names(PlayerDeathTask.getItemsToKeep(player)), ['Dragon scimitar']);
 });
 
-test('the Items Kept on Death interface shows what a death keeps, and prices the risk at Grand Exchange value', () => {
+test('the Items Kept on Death interface shows what a death keeps, and prices the risk at Grand Exchange guide price', () => {
   // rsprox recording 430: the kept list holds an untradeable max cape, and turning Protect Item on
   // moved a sanfew serum (store value 300) to the kept side, lowering the guide risk value by 18,569.
   const { PluginManager } = require('../dist/plugins/PluginManager');
@@ -152,7 +174,7 @@ test('the Items Kept on Death interface shows what a death keeps, and prices the
   const kept = args.slice(6, 9).map((id) => new Item(id, 1).getDefinition().getName()).sort();
   assert.deepEqual(kept, ['Berserker ring', 'Max cape', 'Ranger boots']);
   const risk = [I.RUNE_PLATEBODY, I.RUNE_PLATELEGS, I.RUNE_KITESHIELD]
-    .reduce((sum, id) => sum + new Item(id, 1).getDefinition().getGrandExchangeValue(), 0);
+    .reduce((sum, id) => sum + new Item(id, 1).getDefinition().getGuidePrice(), 0);
   assert.equal(sent.strings[0], `Guide risk value:<br><col=ffffff>${risk.toLocaleString()}</col>`);
 });
 
@@ -564,22 +586,22 @@ test('ordinary preview matches completed death across skull and Protect Item sta
     const definition = ItemDefinition.forId(id);
     assert.notEqual(definition, ItemDefinition.DEFAULT, `real guide definition ${id}`);
     return { id, value, definition,
-      descriptor: Object.getOwnPropertyDescriptor(definition, 'grandExchangeValue') };
+      descriptor: Object.getOwnPropertyDescriptor(definition, 'guidePrice') };
   });
   assert.equal(new Set(priceInputs.map(input => input.definition)).size, prices.size, 'six distinct real definitions');
   // Register exact restoration before the first write, including setup/subtest failures.
   t.after(() => {
     for (const { definition, descriptor } of priceInputs) {
       if (descriptor === undefined) {
-        assert.equal(Reflect.deleteProperty(definition, 'grandExchangeValue'), true);
+        assert.equal(Reflect.deleteProperty(definition, 'guidePrice'), true);
       } else {
-        Object.defineProperty(definition, 'grandExchangeValue', descriptor);
+        Object.defineProperty(definition, 'guidePrice', descriptor);
       }
     }
   });
   for (const { id, value, definition, descriptor } of priceInputs) {
     assert.ok(descriptor === undefined || ('value' in descriptor && descriptor.writable), `writable guide input ${id}`);
-    Object.defineProperty(definition, 'grandExchangeValue', descriptor
+    Object.defineProperty(definition, 'guidePrice', descriptor
       ? { ...descriptor, value }
       : { value, writable: true, enumerable: true, configurable: true });
   }
@@ -663,8 +685,8 @@ test('ordinary preview matches completed death across skull and Protect Item sta
       assert.equal(item.isTradeable(), true, `ordinary tradeable ${item.getId()}`);
       assert.equal(item.isLostOnDeath(), false, `no preset/lost flag ${item.getId()}`);
       assert.equal(item.getMeta(), null, `no metadata ${item.getId()}`);
-      assert.equal(item.getDefinition().hasGrandExchangeValue(), true);
-      assert.equal(item.getDefinition().getGrandExchangeValue(), prices.get(item.getId()), `injected guide ${item.getId()}`);
+      assert.equal(item.getDefinition().hasGuidePrice(), true);
+      assert.equal(item.getDefinition().getGuidePrice(), prices.get(item.getId()), `injected guide ${item.getId()}`);
       assert.equal(PluginManager.emitShouldKeepItemOnDeath(player, item) ?? null, null, 'no special keep hook');
     }
     assert.equal(PluginManager.emitShouldDropItemsOnDeath(player, null) ?? null, null, 'ordinary core loss policy');

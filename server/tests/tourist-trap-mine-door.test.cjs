@@ -243,7 +243,7 @@ test('the pineapple request unlocks Shabim before teleporting out; mere greeting
   assert.equal(quest().getStage(f.p),9,'request is saved before leaving the mine');
   f.p.moveTo(new core.Location(3173,3026,0)); // a teleport, with no mine-door/camp-gate handler
   assert.equal(PM.emitNpcDialogueVariant({player:f.p,npcId:core.NpcIdentifiers.AL_SHABIM}),'the-quest-for-tenti-s-talking-to-al-shabim');
-  const other=actor(t,3279,9415,7);PM.emitCustomEvent('npc-dialogue:action',{player:other.p,npcId:4667,stepId:'jZJCvV'});
+  const other=actor(t,3279,9415,7);PM.emitCustomEvent('npc-dialogue:action',{player:other.p,npcId:4667,stepId:'UW10f3'});
   assert.equal(quest().getStage(other.p),8);assert.notEqual(PM.emitNpcDialogueVariant({player:other.p,npcId:core.NpcIdentifiers.AL_SHABIM}),'the-quest-for-tenti-s-talking-to-al-shabim');
 });
 

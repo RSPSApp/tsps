@@ -307,11 +307,23 @@ function respawnInChamber(event) {
   Common.later(Common.data.respawnTicks, () => chamber.area.spawn(chamber.row, chamber.slot));
 }
 
+/**
+ * A death in a boss room, shared or private, leaves the grave outside its door (Wiki, God Wars Dungeon:
+ * "dying inside one of the four God Wars Dungeon boss rooms").
+ */
+function graveOutside(request) {
+  const inside = chamberOf(request.player);
+  if (!inside) return;
+  const [x, y, z = 0] = inside[0].door.outside;
+  request.tile = { x, y, z };
+}
+
 function attachChambers(api) {
   loadChamberSpawns();
   api.persistAttribute(Common.ALTAR_ATTRIBUTE);
   api.persistAttribute(Common.CHAMBER_ATTRIBUTE);
   api.onPlayerLogin(recoverOnLogin);
+  api.onCustomEvent("gravestones:grave-location", graveOutside);
   const doors = Common.factions.map((faction) => faction.door.id);
   const altars = Common.factions.map((faction) => faction.altar);
   api.onObjectFirstClick(doors, openDoor);

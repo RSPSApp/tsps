@@ -316,6 +316,13 @@ function exit({ player }) {
   return true;
 }
 
+/** Ours: a death in the cavern leaves the grave outside its plant door. */
+function graveOutside(request) {
+  if (!sessions.has(request.player)) return;
+  const [x, y, z] = OUTSIDE_TILE;
+  request.tile = { x, y, z };
+}
+
 function cleanup({ player }) {
   for (const [npc, run] of chasing) if (run.player === player) chasing.delete(npc);
   const session = sessions.get(player);
@@ -325,8 +332,10 @@ function cleanup({ player }) {
   session.area.destroy();
 }
 
+/** The cavern's own water. Its map square corner also holds Ceto's side and the sea floor to the south-east. */
 function inCavern(location) {
-  return location.getZ() === 1 && location.getX() >= 3730 && location.getX() <= 3752 && location.getY() >= 10285 && location.getY() <= 10305;
+  const x = location.getX(), y = location.getY();
+  return location.getZ() === 1 && x >= 3737 && x <= (y === 10288 ? 3747 : 3749) && y >= 10288 && y <= 10301;
 }
 
 // ponytail: one passive shoal per minute; exact passive timing is unpublished.
@@ -354,4 +363,4 @@ function process() {
 }
 
 module.exports = { ATTRIBUTE, initialize, state, enter, levels, permitted, hasAccess, buyDay, buyPermanent, setup, chase, harvest, inspect, takeDown, use, exit,
-  cleanup, process, login, sync, experience, rewards, fossil, bases };
+  graveOutside, cleanup, process, login, sync, experience, rewards, fossil, bases };

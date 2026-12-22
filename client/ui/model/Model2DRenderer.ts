@@ -408,11 +408,13 @@ export class Model2DRenderer {
         // A model larger than that which fills its widget (the spyglass's frame, a full-screen
         // overlay) is cut to what the widget shows, around the widget's centre where it is
         // drawn, rather than to its first 1024 pixels from the left (which drew half the frame).
+        // A model may well be drawn outside a small widget (The Feud's safe: 32 by 32 pixels), so
+        // never to less than the cap.
         let maxW = MAX_BBOX;
         let maxH = MAX_BBOX;
         if (widget && (maxX - minX > MAX_BBOX || maxY - minY > MAX_BBOX)) {
-            const halfW = Math.ceil(Math.max(1, widget.width | 0) / 2) + BORDER;
-            const halfH = Math.ceil(Math.max(1, widget.height | 0) / 2) + BORDER;
+            const halfW = Math.ceil(Math.max(MAX_BBOX, widget.width | 0) / 2) + BORDER;
+            const halfH = Math.ceil(Math.max(MAX_BBOX, widget.height | 0) / 2) + BORDER;
             minX = Math.max(minX, -halfW);
             maxX = Math.min(maxX, halfW);
             minY = Math.max(minY, -halfH);

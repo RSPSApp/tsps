@@ -457,6 +457,13 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   (`rsprox:RFD-Finish`), in the Lumbridge dining room. The user's RFD-Finish recording (revision 243.1, indexed as
   243/930084) adds her at 3212,3226 (tick 66), 3209,3226 (326) and 3209,3225 (616). See
   [Recipe for Disaster](quests/recipe-for-disaster/README.md).
+- **Pollnivneach, The Feud (#9007):** nine rows now hold the multinpc parent live adds, on the tiles they had, in place of the
+  bare visible NPC, and one row is new; all with `wanderRadius` 0. Recording 243/930113 adds each parent (tick of its first
+  `add`): Ali the Operator 11888 (630), Ali the Camel 11884 (442) and 11885 (443), Ali the Hag 11880 (376), Ali the Camel Man
+  11877 (430), Ali the Kebab seller 11875 (426), Ali the Snake Charmer 11882 (438), Drunken Ali 11871 (436) and Ali The barman
+  11873 (437). The Operator, camels, hag, camel man, kebab seller and barman wander a few tiles there; ours stand still, as
+  before. New: the second Menaphite Leader `feud_menap_boss2` (6137) at 3334,2956 (4658), beside the first, 6136 (4508), whose
+  row was already there. See [The Feud](quests/the-feud/README.md).
 - **Wandering dogs (#7698):** nine rows, one multinpc per lost dog: Border Collie (16399), Corgi (16401), Greyhound
   (16403), Samoyed (16405), Bernese Mountain Dog (16407), Shiba (16409) and Yorkie (16413) from normal-world recordings of
   revisions 241-243 and their Wiki rectangles, Chihuahua (16397) and Husky (16411) from their Wiki rectangles alone. Each
@@ -481,3 +488,16 @@ west, east and north sides; the ruby harvests' 10 is half the widest single crea
 242 recordings. The engine has only a square radius, and the ground south of the area is mostly wall (y 3390-3391), so
 on that side 10 adds only a few open tiles on y 3391 (x 2973-2977, 2981-2982 and 2985); 9 already reached row 3392,
 and no recording goes south of z 3393. Details and recordings: [npc-spawn-captures.md](npc-spawn-captures.md).
+
+## Brundt on the Island of Stone
+
+One row's id is set by hand: Brundt the Chieftain at 2466,4010 is `vikingexile_brundt_island_multi` (9269), as recorded
+(rsprox 227/01768 t3705, shown there as 9267), not its visible form 9267. Varbit 9459 shows 9267 (Talk-to) at 85-99 and 9268 (Talk-to,
+Collect) at 100-115, and hides him otherwise. See [Quest item retrieval services](gravestones.md#quest-item-retrieval-services).
+
+## The King's Ransom jury
+
+The *Jury* (`kr_jury_dummy`, 4334) at 1815,4272 has `wanderRadius` 0. It is the unseen dummy that speaks for the seated jury
+(locs 25944-25947 around it): "Why, that's a very good argument." appears over the jury box in the trial of
+[this playthrough](https://youtu.be/CjuSY543Scc?t=304). With the default radius it walked the courtroom and took the remark with it.
+No recording of the trial was found (rsprox.net, 2026-12-21), so that it stands still is read from that video and from where it is placed.

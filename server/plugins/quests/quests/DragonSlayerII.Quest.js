@@ -1238,7 +1238,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function talkTorfinnForKey({ player: p, npcId }) {
     if (stage(p) === S.FLEET) {
-      talk(p, npcId, "the-assault-talking-to-torfinn");
+      talk(p, npcId, "the-assault-talking-to-torfinn", retrieval.answerItems);
       return;
     }
     if (stage(p) === S.GALVEK) {
@@ -2701,6 +2701,13 @@ module.exports = function registerDragonSlayerII(api) {
     p.setAttribute(ATTR_REMATCH, true);
     spawnGalvek(p);
   }
+  /** The fight whose deaths an item retrieval service covers (Retrieval.DragonSlayerII.js); the rematch loses nothing. */
+  function retrievedFight(p) {
+    const area = p.getAttribute(ATTR_AREA);
+    if (!(area instanceof QuestArea) || p.getPrivateArea?.() !== area || inRematch(p)) return null;
+    const s = stage(p);
+    return s === S.DREAM ? "robert" : s === S.FLEET || s === S.GALVEK ? "assault" : null;
+  }
   function onPlayerDeath(event) {
     const { player: p } = event;
     if (inRematch(p)) {
@@ -2991,6 +2998,7 @@ module.exports = function registerDragonSlayerII(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(onLogin);
   api.onPlayerLogout(onPlayerLogout);
+  const retrieval = require("./Retrieval.DragonSlayerII")(api, { fight: retrievedFight });
   api.onPlayerDeath(onPlayerDeath);
   api.onShouldDropItemsOnDeath(keepRematchItems);
   api.onCustomEvent("player:death-bones", noRematchBones);

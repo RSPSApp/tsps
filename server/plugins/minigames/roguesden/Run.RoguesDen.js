@@ -29,7 +29,7 @@ const VARIANTS = {
   safe: "while-inside-the-maze-interacting-with-the-wall-safes",
   caught: "while-inside-the-maze-getting-caught-by-the-rogue-guards-hit-by-the-moving-spin-blade-obstacles-or-hit-by-any-other-less-dangerous-obstacles-except-for-the-contortion-bars",
   firstPendulum: "while-inside-the-maze-hit-by-the-first-pendulum",
-  jewel: "while-inside-the-maze-activating-the-mystic-jewel",
+  jewel: "while-inside-the-maze-activating-the-mystic-jewel-inside-the-maze",
 };
 
 class Run {

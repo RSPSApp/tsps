@@ -8,6 +8,7 @@
  * - Ferox: Ferox Enclave, for a one-off 5 million coins;
  * - Asteros Arceuus: Kourend Castle, after A Kingdom Divided;
  * - Gloria: Civitas illa Fortis, at Challenger rank (5,000 Glory);
+ * - Brugsen Bursen: the Grand Exchange, on Deadman worlds only (his transcript offers it nowhere else);
  * and each of them back to Lumbridge. Their generated transcripts carry the words: this plugin
  * answers their "If the player's respawn point is (not) ...:" conditions and makes the change
  * on their confirming line, action or menu option (plugins/world/data/respawn-points.json).

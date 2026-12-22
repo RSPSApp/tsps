@@ -142,6 +142,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const HUGI_CLOTHES_VARIANT = "clothes-fit-for-a-king-talking-to-hugi";
   const HUGI_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-hugi-with-the-knight-s-sword-incomplete";
   const RELDO_IMCANDO_VARIANT = "an-axe-fit-for-a-king-talking-to-reldo-with-the-knight-s-sword-incomplete";
+  const THURGO_REPAIRED_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-he-has-repaired-the-axe";
   const THURGO_AXE_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
   const SECRETARY_TURN_IN_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-turning-in-items";
@@ -385,6 +386,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const BOOK_GIVEN_ATTRIBUTE = "quest.giant_dwarf.book-given";
   const MODEL_ATTRIBUTE = "quest.giant_dwarf.model";
   const PAIR_ATTRIBUTE = "quest.giant_dwarf.pair";
+  const AXE_REPAIRED_ATTRIBUTE = "quest.giant_dwarf.axe-repaired";
   const FIXED_AXE_ATTRIBUTE = "quest.giant_dwarf.fixed-axe";
   const DECLINED_ATTRIBUTE = "quest.giant_dwarf.declined";
   const VELDABAN_INTRODUCED_ATTRIBUTE = "quest.giant_dwarf.veldaban-introduced";
@@ -627,6 +629,20 @@ module.exports = function registerGiantDwarfQuest(api) {
     return false;
   }
 
+  function hasOneBoot(player) {
+    return hasItem(player, LEFT_BOOT_ITEM) !== hasItem(player, RIGHT_BOOT_ITEM);
+  }
+
+  /** Thurgo has repaired it, before or after the sapphires went on. */
+  function axeRepaired(player) {
+    return flag(player, AXE_REPAIRED_ATTRIBUTE) || flag(player, FIXED_AXE_ATTRIBUTE);
+  }
+
+  /** Lost after the repair: Santiri sends the player back to Thurgo, who has found it on the beach. */
+  function lostRepairedAxe(player) {
+    return axeRepaired(player) && !hasAnyAxe(player) && !hasModelBit(player, MODEL_AXE);
+  }
+
   function companyId(player) {
     return numberAttribute(player, COMPANY_ATTRIBUTE);
   }
@@ -833,7 +849,8 @@ module.exports = function registerGiantDwarfQuest(api) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
       const repairable =
         hasItem(player, AXE_ITEM) || hasItem(player, AXE_SHARPENED_ITEM) || hasItem(player, AXE_SAPPHIRES_ITEM);
-      return repairable ? THURGO_AXE_VARIANT : null;
+      if (repairable) return THURGO_AXE_VARIANT;
+      return lostRepairedAxe(player) ? THURGO_REPAIRED_VARIANT : null;
     }
     return null;
   }
@@ -894,6 +911,11 @@ module.exports = function registerGiantDwarfQuest(api) {
   function answerCondition(event) {
     const { player, stepId } = event;
     switch (stepId) {
+      // Myndill: "If the player is partway through The Giant Dwarf:" / "Otherwise:" (re-fetched Wiki).
+      case "rw1oCs":
+        return stageOf(player) >= STAGE_STARTED && stageOf(player) < STAGE_COMPLETE;
+      case "XY4BDM":
+        return !(stageOf(player) >= STAGE_STARTED && stageOf(player) < STAGE_COMPLETE);
       // Commander Veldaban's Between a Rock... branches and the meeting.
       case "N3znPB":
         return questComplete(player, BETWEEN_A_ROCK);
@@ -950,7 +972,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "tFYZ8M":
         return bootCase.get(player) === "clear";
       case "vl8wAf":
-        return (hasItem(player, LEFT_BOOT_ITEM) ? 1 : 0) + (hasItem(player, RIGHT_BOOT_ITEM) ? 1 : 0) === 1;
+        return hasOneBoot(player);
       case "vaffGf":
         return hasItem(player, LEFT_BOOT_ITEM) && hasItem(player, RIGHT_BOOT_ITEM);
       case "k_3nAW":
@@ -982,7 +1004,12 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "sQb13v":
         return hasAnyAxe(player);
       case "qL1UIV":
-        return axeStarted(player) && !hasAnyAxe(player);
+        return axeStarted(player) && !hasAnyAxe(player) && !axeRepaired(player);
+      case "qFX6T8":
+      case "gugFNR":
+        return lostRepairedAxe(player);
+      case "eZxzb6":
+        return hasAnyAxe(player);
       case "ejl4Ta":
         return hasItem(player, AXE_SAPPHIRES_ITEM);
       case "Cm7FiC":
@@ -1008,7 +1035,9 @@ module.exports = function registerGiantDwarfQuest(api) {
 
       // The head of a dwarf (Blasidar's item progress).
       case "FQow_g":
-        return !hasModelBit(player, MODEL_BOOTS) && !hasItem(player, EXQUISITE_BOOTS_ITEM);
+        return !hasModelBit(player, MODEL_BOOTS) && !hasItem(player, EXQUISITE_BOOTS_ITEM) && !hasOneBoot(player);
+      case "vle8ye":
+        return !hasModelBit(player, MODEL_BOOTS) && !hasItem(player, EXQUISITE_BOOTS_ITEM) && hasOneBoot(player);
       case "CZdTAG":
         return hasItem(player, EXQUISITE_BOOTS_ITEM);
       case "Oc0Nou":
@@ -1026,6 +1055,10 @@ module.exports = function registerGiantDwarfQuest(api) {
         );
       case "bKTj1I":
         return hasItem(player, CLOTHES_ITEM);
+      case "kH-fYV":
+        return hasModelBit(player, MODEL_BOOTS) && hasModelBit(player, MODEL_CLOTHES);
+      case "0SWTvT":
+        return !(hasModelBit(player, MODEL_BOOTS) && hasModelBit(player, MODEL_CLOTHES));
       case "hCNaGR":
         return !hasModelBit(player, MODEL_AXE) && !hasItem(player, AXE_RESTORED_ITEM);
       case "_CrNlB":
@@ -1162,6 +1195,12 @@ module.exports = function registerGiantDwarfQuest(api) {
         text.startsWith("I found it, actually")
       ) {
         giveAxe(player);
+      }
+      return;
+    }
+    if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) {
+      if (lostRepairedAxe(player)) {
+        player.getInventory().adds(flag(player, FIXED_AXE_ATTRIBUTE) ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
       }
       return;
     }
@@ -1325,6 +1364,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (hasItem(player, AXE_ITEM)) {
       player.getInventory().deleteNumber(AXE_ITEM, 1);
       player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
+      player.setAttribute(AXE_REPAIRED_ATTRIBUTE, true);
     }
   }
 
@@ -2204,6 +2244,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     BOOK_GIVEN_ATTRIBUTE,
     MODEL_ATTRIBUTE,
     PAIR_ATTRIBUTE,
+    AXE_REPAIRED_ATTRIBUTE,
     FIXED_AXE_ATTRIBUTE,
     DECLINED_ATTRIBUTE,
     VELDABAN_INTRODUCED_ATTRIBUTE,

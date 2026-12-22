@@ -31,16 +31,16 @@ test('canonical Brutus rows load the Wiki respawn without losing cache combat an
 });
 
 function harness(name) {
-  const hooks = {}, events = {}, tasks = [];
+  const hooks = {}, events = {}, tasks = [], persisted = [];
   const api = new Proxy({
     core: { ...core, TaskManager: { submit: (task) => tasks.push(task) } },
     onCustomEvent: (name, handler) => (events[name] ??= []).push(handler),
     emitCustomEvent: (name, event) => (events[name] ?? []).forEach(handler => handler(event)),
-    persistAttribute: noop,
+    persistAttribute: (key) => persisted.push(key),
   }, { get: (target, key) => target[key] ?? ((...args) => { (hooks[key] ??= []).push(args.find(arg => typeof arg === 'function')); }) });
   require(`../plugins/quests/quests/${name}.Quest`)(api);
   const quest = getRegisteredQuests().at(-1);
-  return { api, hooks, events, tasks, quest,
+  return { api, hooks, events, tasks, persisted, quest,
     emit: (name, event) => (events[name] ?? []).forEach(handler => handler(event)),
     line(p, npcId, text) { const event = { player: p, npcId, text }; this.emit('npc-dialogue:line', event); return event; },
     action(p, npcId, stepId) { const event = { player: p, npcId, stepId }; this.emit('npc-dialogue:action', event); return event; },
@@ -100,15 +100,16 @@ test('Cook remembers partial deliveries and does not ask for or consume duplicat
   const h = harness('CooksAssistant'), p = player();
   start(h, p, N.COOK_7, 'quest:cook-s-assistant:start');
   p.items.set(I.EGG, 2);
-  h.line(p, N.COOK_7, "Here's a fresh egg.").after();
+  // Each ingredient leaves the inventory as its line opens (rsprox 227/910181 ticks 2495-2497), so the line's before hook takes it.
+  h.line(p, N.COOK_7, "Here's a fresh egg.").before();
   assert.equal(p.items.get(I.EGG), 1);
   assert.equal(h.line(p, N.COOK_7, "Here's a fresh egg.").skip, true);
   assert.match(h.action(p, N.COOK_7, 'UxCH5X').text, /milk.*flour/);
   assert.ok(!h.action(p, N.COOK_7, 'UxCH5X').text.includes('egg'));
   assert.ok(h.quest.buildJournal(p, h.quest).includes('<str>an egg</str>'));
   p.items.set(I.BUCKET_OF_MILK, 1); p.items.set(I.POT_OF_FLOUR, 1);
-  h.line(p, N.COOK_7, "Here's a bucket of milk.").after();
-  h.line(p, N.COOK_7, "Here's a pot of flour.").after();
+  h.line(p, N.COOK_7, "Here's a bucket of milk.").before();
+  h.line(p, N.COOK_7, "Here's a pot of flour.").before();
   assert.equal(h.hooks.onNpcDialogueCondition[0]({ npcId: N.COOK_7, player: p, text: 'If the player has the ingredients:' }), true,
     'reopening an interrupted final conversation can still finish');
   h.line(p, N.COOK_7, "Maybe, but I won't be holding my breath.").after();
@@ -226,6 +227,17 @@ test('Harlow takes one beer, remembers it in vampire_secondary and hands over on
   assert.equal(variant(), 'dr-harlow-talking-to-dr-harlow-after-getting-the-stake');
   p.items.delete(I.STAKE); p.getBanks = () => [{ getAmount: id => id === I.STAKE ? 1 : 0 }];
   assert.equal(h.hooks.onNpcDialogueCondition[0]({ npcId: N.DR_HARLOW, player: p, text: 'If the player lost the stake:' }), false);
+});
+
+test('Dr Harlow asks about the Count once after Vampyre Slayer, then only for a drink', () => {
+  const h = harness('VampyreSlayer'), p = player();
+  const talk = () => h.hooks.onNpcDialogueVariant[0]({ npcId: N.DR_HARLOW, player: p }).variant;
+  h.quest.setStage(p, 3);
+  assert.equal(talk(), 'single-time-dialogue-after-vampyre-slayer');
+  assert.equal(talk(), 'standard-dialogue');
+  assert.ok(h.persisted.includes('vampyre-slayer:harlow-greeted'), 'the once-only flag survives a relog');
+  const pages = require('../data/definitions/npc-dialogues.json')['Dr Harlow'].variants;
+  assert.equal(pages['single-time-dialogue-after-vampyre-slayer'][0].npc ?? pages['single-time-dialogue-after-vampyre-slayer'][0].text, 'Yoush back! Killed that vampyre yet?');
 });
 
 test('Morgan marks the legends and the relieved talk in vampire_secondary', () => {

@@ -174,7 +174,7 @@ A cast every 5 ticks with seq 1979, max 29, only once called (captured; the Wiki
 ## Loot (`Loot.Nex.js`, Wiki)
 
 Rolled on her table in `data/definitions/npc-drops.json` (the Wiki's drops), shared out by damage as the Wiki's drop mechanics describe:
-- Everyone present with at least 1% of the damage to Nex, her mages and the reavers (the Wiki: "a set amount of minimum damage", no figure; 1% is ours).
+- Everyone present when she dies with at least 1% of the damage to Nex, her mages and the reavers (the Wiki: "a set amount of minimum damage", no figure; 1% is ours). The reward comes as Wrath lands, seven ticks later: a player who leaves or dies in between still gets their loot, kill count, personal best and Combat Achievements, once; their loot lands where they now stand, as theirs, where they can pick it up (a private chamber closes once everyone has left it; neither the Wiki nor any recording covers this case); one who comes in after she died gets nothing. Logging out waits for it, whichever way it comes ([logging out](./logout.md)): the button is refused until then, so that player can take their loot under her first, and one held there on the way out by a lost connection, a kick or a server update gets theirs in the prison's entry room, where they are saved, to pick up on their next login; someone who has left the world all the same, because that hold ran out, gets their kill count and best time in their save, their loot where they logged out and a pet insured, but not the Combat Achievements. If everyone leaves a private chamber in between, the kill is paid as it closes. The share of someone who left or died before her death is not handed to the others (Wiki, Nex/Strategies).
 - "Two common drops are guaranteed after each kill": two rolls of her main table make the kill's lump, and each player gets their share of its quantities.
 - Uniques "1/43 ... divided by contribution": each player rolls the unique entries with their chance scaled by their share; the separate rolls (blood essence, rune sword, nihil shards, ...) and tertiaries (elite clue, Nexling) likewise.
 - The MVP gets +10% quantities and unique chance, and the big bones (her table's always-drop).
@@ -183,7 +183,7 @@ Rolled on her table in `data/definitions/npc-drops.json` (the Wiki's drops), sha
 
 ## Reclaim chests (`Reclaim.Nex.js`)
 
-A death in either chamber: what would drop goes to the chests (42854) instead; 100,000 coins to reclaim (Wiki); dying again first loses it. The empty chest's message box is captured; the death message, the barrier's warning and the rest are ours.
+A death in either chamber: what would drop goes to the chests (42854) instead; 100,000 coins to reclaim (Wiki); an unsafe death anywhere before that loses it, along with whatever was paid for but not yet taken (Wiki, Item Retrieval Service: "permanently lost should the player die anywhere in an unsafe death"). Untradeables, a looting bag's contents and a charged bracelet of ethereum go there too (Wiki, Items Kept on Death: "All non-protected items are stored in that associated interface"). A ranked Group Ironman who leaves their group loses what the chests hold as they lose the rest. Everything must fit in the inventory (ours); a lot too big for any inventory is paid for once and taken in parts, the rest free to collect later (ours). The empty chest's message box is captured; the death message, the barrier's warning and the rest are ours.
 
 ## The Ancient Forge and Torva (`Forge.Nex.js`, rec 819)
 

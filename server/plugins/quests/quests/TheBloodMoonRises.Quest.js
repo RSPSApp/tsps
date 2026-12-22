@@ -227,6 +227,13 @@ module.exports = function registerTheBloodMoonRises(api) {
     VENATOR_5: 16217,
     VENATOR_GIBBOUS: 16216,
   });
+  // The castle's Venators 16213-16217 (combat 195, 160 hitpoints in the cache and on the Wiki's "Venator (The
+  // Blood Moon Rises)" page). That page leaves max hit and attack speed empty, so the imported definition has
+  // neither: rsprox_transcripts/239/04288.txt has their melee land every 5 ticks (4716, 4721, 4726, 4731 on
+  // 16215), and 21 is the standard NPC formula for strength 200 with no strength bonus (the highest hit
+  // recorded is 18).
+  const CASTLE_VENATOR_IDS = [16213, 16214, 16215, 16216, 16217];
+  const CASTLE_VENATOR_COMBAT = Object.freeze({ maxHit: 21, attackSpeed: 5 });
   const CASTLE_ROOM = Object.freeze({
     LOBBY: 1, DINING: 2, THRONE: 3, SOUTH_OF_THRONE: 4, EAST_STAIR_GROUND: 5, STORAGE: 6,
     STUDY: 7, WEST_DINING: 8, THRONE_STORAGE: 9, LARDER: 10, KITCHEN: 11, GALLERY_HALL: 12,
@@ -5592,6 +5599,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     if (existing && existing.getHitpoints?.() > 0 &&
       (existing.getId?.() ?? existing.id) === id) return existing;
     if (existing) removeCastleActor(player, key);
+    if (CASTLE_VENATOR_IDS.includes(id)) Object.assign(api.core.NpcDefinition.forId(id), CASTLE_VENATOR_COMBAT);
     const npc = api.spawnNpc({ id, x: tile[0], y: tile[1], z: tile[2] ?? 0,
       wanderRadius: 0, owner: player, ownerOnly: true });
     if (!npc) return null;
@@ -5878,7 +5886,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     const player = event?.player;
     if (!player) return;
     if (quest.isComplete(player)) {
-      if (event.stepId === "8qI8YD") {
+      if (event.stepId === "zysH8P") {
         // Canonical post-quest Efaritay recovery for a lost/destroyed tome.
         // The shared completion add cannot place it in a full inventory, so
         // this is the normal route to reclaim it without duplicating a held,
@@ -6168,7 +6176,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       publishHallIntegrity(player, state);
       spawnSiegeAranei(player);
     }
-    if (event.stepId === "Sut83Q") {
+    if (event.stepId === "4RPoGA") {
       if (!preparationReady(player)) {
         player.sendMessage("Before the siege, finish your preparations with Ivan, Veliaf, Vanescula and Sugadinti, and bring the Hallowed flail and blisterwood stakes.");
         return;
@@ -8797,7 +8805,7 @@ module.exports = function registerTheBloodMoonRises(api) {
     "D5qF0g": STAGE.BLOOD_HUNT,
     "sw9z49": STAGE.BLOOD_HUNT,
     "lKvIyH": STAGE.BLOOD_HUNT,
-    "Sut83Q": STAGE.SIEGE,
+    "4RPoGA": STAGE.SIEGE,
     "vqg4qO": STAGE.SIEGE,
     "1JPVz5": STAGE.THEATRE,
     "4G5OZg": STAGE.WYRDS,
@@ -9053,7 +9061,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onNpcBeforeDeath(handleWyrdBeforeDeath);
   api.onNpcBeforeDeath(handleGatheringDrakanBeforeDeath);
   api.onPlayerBeforeDeath(handleWyrdPlayerBeforeDeath);
-  module.exports._test = { hasWyrdEarProtection };
+  module.exports._test = { hasWyrdEarProtection, quest, syncCastleActors };
   api.onCombatHitRoll(allowWyrdHitThroughPrayer);
   api.onCustomEvent("world:object-examine", inspectWyrdFence);
   api.onObjectInteraction("Fence", { Inspect: inspectWyrdFence });

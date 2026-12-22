@@ -86,8 +86,12 @@ test('sauce on the trough after The Feud drops a pile for 100 ticks; a bucket ta
   assert.equal(useOn(p, I.RED_HOT_SAUCE, core.ObjectIdentifiers.TROUGH_7, [3341, 2962, 0]).handled, true);
   assert.equal(p.getInventory().getAmount(I.RED_HOT_SAUCE), 1, 'the sauce can be re-used indefinitely (Wiki)');
   assert.equal(pileAt(TROUGH_DUNG), false, 'a moment later');
-  ticks(2);
-  assert.equal(pileAt(TROUGH_DUNG), true);
+  ticks(6);
+  assert.equal(messages.at(-1), 'You pour some hot kebab sauce in the trough.'); // recording 243/930113 t4319
+  ticks(19);
+  assert.equal(pileAt(TROUGH_DUNG), false);
+  ticks(1);
+  assert.equal(pileAt(TROUGH_DUNG), true, '26 ticks after the pouring (t4313, t4339)');
 
   const pickUp = { player: p, objectId: core.ObjectIdentifiers.DUNG, clickType: 1, option: 'Pick-up', handled: false,
     object: { getId: () => core.ObjectIdentifiers.DUNG, getDefinition: () => core.CacheDefinitions.getLoc?.(core.ObjectIdentifiers.DUNG) ?? null },
@@ -103,7 +107,7 @@ test('sauce on the trough after The Feud drops a pile for 100 ticks; a bucket ta
 
   ticks(60);
   useOn(p, I.RED_HOT_SAUCE, core.ObjectIdentifiers.TROUGH_7, [3341, 2962, 0]);
-  ticks(2 + 60);
+  ticks(26 + 60);
   assert.equal(pileAt(TROUGH_DUNG), true, 'another drop restarts the 100 ticks');
   ticks(40);
   assert.equal(pileAt(TROUGH_DUNG), false, 'gone 100 ticks after the last drop');

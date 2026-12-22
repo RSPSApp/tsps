@@ -99,6 +99,11 @@ export class ItemDefinition {
     private bloodMoneyValue: number;
     private highAlch: number;
     private lowAlch: number;
+    /**
+     * True when item-alch.json lists the item with values, even 0 coins (the Wiki's "0 coins": live alchs an
+     * arrow shaft for nothing, rsprox 910209); false when it lists it empty ("Not alchemisable").
+     */
+    private alchable?: boolean;
     private dropValue: number;
     private noteId: number = -1;
     private placeholderId: number = -1;
@@ -237,6 +242,11 @@ export class ItemDefinition {
 
     public getLowAlchValue(): number {
         return this.lowAlch;
+    }
+
+    /** Whether alchemy takes the item: listed with values (0 coins counts), or else paying something for both spells. */
+    public isAlchable(): boolean {
+        return this.alchable === true || (this.highAlch > 0 && this.lowAlch > 0);
     }
 
     public getDropValue(): number {

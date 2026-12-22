@@ -393,10 +393,13 @@ test('entering: put on 2411,5114 and run to 2399,5089, wave 1 when the entry lin
   assert.equal(out.allow, true, 'no wave yet: a logout goes straight through');
   tick(30);
   assert.equal(npcs.length, 0, 'no wave while the line is up');
+  const started = () => events.filter(([name]) => name === 'fight-caves:wave-started').map(([, event]) => event.wave);
+  assert.deepEqual(started(), [], 'nor is the attempt counted');
   player.closeDialogue();
   tick(1);
   assert.deepEqual(npcs.map((npc) => npc.getId()), [core.NpcIdentifiers.TZ_KIH_3], 'wave 1 the tick it closes');
   assert.equal(player.messages.at(-1), '<col=ef1020>Wave: 1</col>');
+  assert.deepEqual(started(), [1], "the Karamja Diary's attempt comes with the line");
   assert.deepEqual(player.jingles, [], 'no jingle for the first wave');
   npcs[0].setHitpoints(0);
   tick(4);

@@ -110,6 +110,12 @@ const FLIGHT = [150, 120, 90, 90];
  */
 const ARMOUR = { BORK: 8, BORK_STEP: 2, BORK_MAX: 14, BORK_MAGIC: 2, SMORK: 2 };
 
+/**
+ * Wiki (The Fractured Archive/Strategies, 15430133): the ranged volley, "If unblocked", can "inflict bleed starting at 2
+ * damage" (the shared bleed, #8060); the potion volley does not. The recordings are a spectator's and show no bleed;
+ * that every ranged hit that deals damage bleeds is ours.
+ */
+const VOLLEY_BLEED = 2;
 const DAMAGE = { GONG: 30, VOLLEY: 25, NAPALM: 35, NAPALM_ON_BORK: [25, 30], OIL: [6, 7], BURN: 2, BOMB: 40, SHOCKWAVE: 35 };
 
 const LINES = {
@@ -295,7 +301,13 @@ class BorkRoom extends Raid.Room {
     this.smork.setPositionToFace(Shared.randomOf(targets).getLocation());
     for (const player of targets) {
       const ticks = Shared.projectile(this.area, this.smork, player, projectile, { delay: 0, end: flight, startHeight: 270, endHeight: 100, angle: 20, progress: 100 });
-      this.strike(this.smork, player, magic ? "magic" : "ranged", DAMAGE.VOLLEY, ticks, { prayerMultiplier: 0 });
+      const hit = this.strike(this.smork, player, magic ? "magic" : "ranged", DAMAGE.VOLLEY, ticks, { prayerMultiplier: 0 });
+      if (magic) continue;
+      for (const part of hit.getHits()) {
+        part.onApplied((taken) => {
+          if (taken > 0) Shared.api().emitCustomEvent("combat:bleed", { target: player, damage: VOLLEY_BLEED });
+        });
+      }
     }
   }
 
@@ -711,4 +723,4 @@ module.exports = function registerBork(api) {
   api.onCombatHitDamage(hitDamage);
 };
 
-Object.assign(module.exports, { BorkRoom, LAYOUT, BORK_HP, SMORK_HP, TIME, DAMAGE, splash, inArena });
+Object.assign(module.exports, { BorkRoom, LAYOUT, BORK_HP, SMORK_HP, TIME, DAMAGE, VOLLEY_BLEED, splash, inArena });

@@ -28,6 +28,7 @@ module.exports = {
     require("./league/Passives.LeagueMode")(api);
     require("./league/BoostedDrops.LeagueMode")(api);
     require("./league/ComboDrops.LeagueMode")(api);
+    require("./league/Voucher.LeagueMode")(api);
     require("./league/EchoOrbs.LeagueMode")(api);
     require("./league/ShopStock.LeagueMode")(api);
     require("./league/Shattered.LeagueMode")(api);

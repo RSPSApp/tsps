@@ -326,6 +326,11 @@ export interface PluginNpcBeforeDeathEvent {
    * tick after, even if the NPC was walking (NPCDeathTask otherwise waits for it to stand still).
    */
   animateAtOnce?: boolean;
+  /**
+   * Set by a plugin whose NPC dies on live with the killing hit's own tick: the death animation and its sound
+   * play here, not on the death task's first run the tick after. `deathTicks` still counts from the animation.
+   */
+  animateNow?: boolean;
 }
 
 /**
@@ -593,6 +598,8 @@ export interface PluginPlayerDeathItemDropEvent {
   /** Whether the item is one the death keeps (protected), rather than one it loses. */
   kept: boolean;
   location: any;
+  /** The area the death's drops lie in with `location` (PlayerDeathTask.dropArea); null is the open world. Set by core. */
+  area?: any;
   shouldDropItems: boolean;
   /** Whether core would create a normal floor item for this item. */
   dropEligible: boolean;
@@ -615,6 +622,8 @@ export interface PluginPlayerDeathDropsEvent {
   location: any;
   items: any[];
   untradeables: any[];
+  /** Those of `items` that hooks added as `extraDrops`: no per-item hook saw them (Extras.Gravestones.js). */
+  extras?: any[];
   /** Item ids per slot before the death emptied them (-1 for an empty slot). */
   layout: { inventory: number[]; equipment: number[] };
 }
@@ -1532,6 +1541,8 @@ export interface PluginApi {
   emitObjectInteraction(event: PluginObjectInteractionEvent): boolean;
   /** Runs the NPC option handlers as a click would (a bot fishing a spot). */
   emitNpcInteraction(event: PluginNpcInteractionEvent): boolean;
+  /** Whether the player's loc or NPC option handlers are running right now (not a task they started). */
+  inLocOrNpcInteraction(player: any): boolean;
   emitWorldEntityInteraction(event: PluginWorldEntityInteractionEvent): boolean;
   emitNpcAttackOption(event: PluginNpcAttackOptionEvent): boolean;
   /** Runs the item-on-object handlers as a use would (a bot cooking on a range). */

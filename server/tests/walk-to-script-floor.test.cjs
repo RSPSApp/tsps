@@ -7,7 +7,7 @@ const { script } = require("../plugins/bots/bot-scripts/WalkToScript.plugin");
 
 test("walk_to passes the tile's plane to walkTo, so a walk to another floor takes the stairs", async () => {
   const calls = [];
-  const sdk = { actions: { walkTo: async (...args) => { calls.push(args); return { success: true, message: "Arrived" }; } } };
+  const sdk = { client: { actions: { walkTo: async (...args) => { calls.push(args); return { success: true, message: "Arrived" }; } } } };
   await script.run({ sdk, params: { tile: { x: 3205, y: 3209, z: 1 }, tolerance: 2, run: true }, log() {} });
   assert.deepEqual(calls, [[3205, 3209, 2, { run: true, z: 1 }]]);
 });

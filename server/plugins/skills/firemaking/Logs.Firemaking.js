@@ -9,7 +9,12 @@ const SESSION_MODE = Object.freeze({
   TEND: "tend",
 });
 
-let TINDERBOX_ID, FIRE_OBJECT_ID, CAMPFIRE_OBJECT_ID, LIGHT_FIRE_ANIMATION;
+let TINDERBOX_ID, FIRE_OBJECT_ID, CAMPFIRE_OBJECT_ID, LIGHT_FIRE_ANIMATION, SHORTBOW_LIGHT_ANIMATION;
+
+/** The lighting animation: a shortbow's own (brut_player_firemaking_shortbow, rsprox 243/970002 and 970004), else the tinderbox's. Other bows have no recording. */
+function lightAnimation(session) {
+  return session?.bow && session.bowId === ItemIds.SHORTBOW ? SHORTBOW_LIGHT_ANIMATION : LIGHT_FIRE_ANIMATION;
+}
 const FIRE_OBJECT_TYPE = 10;
 const FIRE_OBJECT_FACE = 0;
 const LIGHTABLE_LOGS = [];
@@ -63,6 +68,9 @@ let sessionTick = 0;
 
 // Runtime fires and campfires owned by this plugin, keyed by GameObject instance.
 const activeFires = new Map();
+
+/** Synth played when the mining helmet is lit, the same as a lantern's. */
+const HELMET_LIGHT_SOUND = 3226;
 
 function spam(player, text) {
   player.getPacketSender().sendTypedMessage(ChatType.SPAM, text);
@@ -423,6 +431,10 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   // recording 1035: the log leaves the inventory and appears underfoot on the click tick).
   const fromInventory = source.mode === SESSION_MODE.INVENTORY;
   if (fromInventory) {
+    // Live stops a walk or run on the tile the player stands on and lights the log there
+    // (rsprox local 1001424, 1001439, 1001443: running/walking at the click, idle after it).
+    // Left queued, the next step cancelled the session and stranded the log on the ground.
+    player.getMovementQueue()?.reset?.();
     inventory.deleteNumber(log.itemId, 1);
     ItemOnGroundManager.registerLocation(player, new Item(log.itemId, 1), sessionLocation, privateArea);
   }
@@ -444,7 +456,7 @@ function startFiremakingAttempt(player, log, source, activeSessions) {
   // No explicit FIRE_LIGHT here: animation 733 has sound 2597 baked into
   // frames 8 and 10 in the cache, so sending it too made lighting a fire
   // play three overlapping "strike" sounds instead of one.
-  player.performAnimation(LIGHT_FIRE_ANIMATION);
+  player.performAnimation(lightAnimation(activeSessions.get(player)));
   return true;
 }
 
@@ -699,7 +711,7 @@ function processFiremakingTick(activeSessions, currentTick) {
     const light = { player, success: !!session.log.colour || rollLightingSuccess(getFiremakingLevel(player)) };
     pluginApi.emitCustomEvent("firemaking:light-roll", light);
     if (!light.success) {
-      player.performAnimation(LIGHT_FIRE_ANIMATION);
+      player.performAnimation(lightAnimation(session));
       // Content may light faster ("skills:action-interval", a league relic's 2-tick pace).
       session.nextActionTick = currentTick + actionInterval(pluginApi, player, Skill.FIREMAKING, "light", LIGHT_ATTEMPT_INTERVAL_TICKS);
       continue;
@@ -769,7 +781,8 @@ function handleItemOnItem(event, activeSessions) {
   if (helmetId === ItemIds.MINING_HELMET_2) {
     event.handled = true;
     if (getFiremakingLevel(player) < 65) {
-      player.sendMessage("You need a Firemaking level of at least 65 to light a mining helmet.");
+      // rsprox 910228 tick 17195.
+      player.sendMessage("You need a Firemaking level of 65 to light a mining helmet.");
       return;
     }
     // The helmet that was clicked: its marks (a preset copy) stay with it.
@@ -777,7 +790,9 @@ function handleItemOnItem(event, activeSessions) {
     if (!helmet) return;
     helmet.setId(ItemIds.MINING_HELMET);
     player.getInventory().refreshItems();
-    player.sendMessage("You light your mining helmet.");
+    // A spam (filterable) line and the lanterns' synth, with no sequence (rsprox 1843 tick 5193; 910365 ticks 16998-17141).
+    spam(player, "You light the helmet's lamp.");
+    player.getPacketSender().sendSound(HELMET_LIGHT_SOUND, 100, 0);
     pluginApi.emitCustomEvent("firemaking:success", {
       player,
       skill: Skill.FIREMAKING,
@@ -1110,6 +1125,7 @@ function attach(api) {
   FIRE_OBJECT_ID = ObjectIds.FIRE_23; // cache gameval fire: ordinary player-made and permanent fires
   CAMPFIRE_OBJECT_ID = ObjectIds.FORESTERS_CAMPFIRE;
   LIGHT_FIRE_ANIMATION = new Animation(733);
+  SHORTBOW_LIGHT_ANIMATION = new Animation(6714);
   TENDING_ANIMATIONS.clear();
   // Cache forestry_campfire_burning_* sequences; willow is also observed in recording 1723.
   for (const [itemId, seq] of [

@@ -47,6 +47,8 @@ function channelView(key) {
 
 /** A test's answer to "group-pvm:can-start" (Group Ironman's rules), or null for none. */
 let groupPvm = null;
+/** A test's answer to "league:boss-locked", or null for none. */
+let lockBoss = null;
 
 function fakeApi() {
   return {
@@ -68,6 +70,8 @@ function fakeApi() {
         payload.mode = modes.get(payload.player) ?? 'none';
       } else if (name === 'group-pvm:can-start') {
         groupPvm?.(payload);
+      } else if (name === 'league:boss-locked') {
+        lockBoss?.(payload);
       }
     },
     sendMultiChatboxPrompt(player, title, ...args) { player.prompts.push({ title, args }); },
@@ -360,6 +364,20 @@ test('team sizes and the completion message are as live has them', () => {
   assert.equal(Rewards.teamSize(3), '3 players');
   assert.equal(Rewards.teamSize(50), '24+ players');
   assert.equal(Shared.formatTicks(905), '9:03');
+});
+
+test('a league with the Chambers locked (Shattered Relics) refuses the entrance, before the warning', (t) => {
+  Parties.clear();
+  const leader = fakePlayer('Locked');
+  channelWith('Locked', leader);
+  Lobby.makeParty(leader);
+  const asked = [];
+  lockBoss = (query) => { asked.push(query.name); query.locked = true; };
+  t.after(() => { lockBoss = null; });
+  Lobby.enterChambers({ player: leader });
+  assert.deepEqual(asked, ['Great Olm']);
+  assert.equal(leader.statements.length, 0);
+  assert.ok(!Parties.partyOf(leader).raid);
 });
 
 test('a raid: in, started by the leader, points, a safe death, and out', () => {
@@ -1300,4 +1318,12 @@ test('Tekton is never frozen or bound (Wiki: "immune to binding effects, should 
   assert.equal(spawned.hasFlag('combat:unfreezable'), true);
   core.CombatFactory.freezeTicks(spawned, 20, null, null, 'bind');
   assert.equal(spawned.getTimers().has(core.TimerKey.FREEZE), false);
+});
+
+test('a Demonic Pacts Challenge Mode monster has +50% hitpoints and +25% Defence', () => {
+  const inputs = { size: 1, maxCombat: 126, maxHitpoints: 99, challenge: true };
+  const plain = Monsters.scale(7540, inputs);
+  const tough = Monsters.scale(7540, { ...inputs, buffs: { hitpoints: 1.5, defence: 1.25, damage: 1.25 } });
+  assert.equal(tough.hitpoints, Math.floor(plain.hitpoints * 1.5));
+  assert.equal(tough.stats[Monsters.LEVELS.DEFENCE], Math.floor(plain.stats[Monsters.LEVELS.DEFENCE] * 1.25));
 });

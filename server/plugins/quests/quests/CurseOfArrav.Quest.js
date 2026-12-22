@@ -39,8 +39,10 @@
  * - the mastaba lever locs are placed without actions (50203/50204), so they are
  *   replaced with the pull-able lever (50205) at login; the pulled model and the
  *   per-player varbit transforms are not simulated, only the real varbits sent;
- * - the floor-tile puzzle and its disable lever (55784, no actions) are not
- *   simulated - the crossing is walked normally (levels 20-28 are compressed:
+ * - the floor-tile puzzle is not simulated - the crossing is walked normally. Its
+ *   disable lever is the map multiloc 55784 (varbit 11483 "coa_floor_puzzle_disabled":
+ *   0 shows Lever 50205 "Pull", 1 the pulled 50206); Pull sets 11483 and plays the
+ *   Wiki transcript line (levels 20-28 are compressed:
  *   the tunnel Cave 55779 is registered at the closed entrance 50583 and moves
  *   the player straight to the fort cellar, skipping the rubble maze);
  * - the base trapdoor is registered (50689 is placed with no actions) and the
@@ -76,6 +78,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const VARBIT_COA = 11479; // "coa"
   const VARBIT_LEVER_NORTH = 11481; // "coa_mastaba_lever_1"
   const VARBIT_LEVER_SOUTH = 11482; // "coa_mastaba_lever_2"
+  const VARBIT_FLOOR_PUZZLE_DISABLED = 11483; // "coa_floor_puzzle_disabled"
 
   const STAGE_NOT_STARTED = 0;
   const STAGE_STARTED = 2;
@@ -122,6 +125,10 @@ module.exports = function registerCurseOfArravQuest(api) {
   const PLACED_NORTH_LEVER_OBJECT_ID = 50203;
   const PLACED_SOUTH_LEVER_OBJECT_ID = 50204;
   const LEVER_OBJECT_ID = ObjectIdentifiers.LEVER_68; // 50205, "Lever" Pull
+  // The floor grid's lever is placed as the multiloc 55784 ("coa_mastaba_floor_puzzle_lever")
+  // at 3735,4719 and 3863,4719; varbit 11483 picks 50205 (Pull) or 50206 (pulled, no ops).
+  // It shares 50205 with the mastaba levers, so it is told apart by the parent id.
+  const FLOOR_PUZZLE_LEVER_OBJECT_ID = 55784;
   const TUNNEL_ENTRANCE_CLOSED_OBJECT_ID = 50583; // placed 4x4 "null", no actions
   const BASE_TRAPDOOR_CLOSED_OBJECT_ID = 50689; // placed "null", no actions
 
@@ -175,6 +182,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const BIT_TABLE_NOTES = 1 << 6;
   const BIT_LEVER_NORTH_PULLED = 1 << 7;
   const BIT_LEVER_SOUTH_PULLED = 1 << 8;
+  const BIT_FLOOR_PUZZLE_DISABLED = 1 << 9;
 
   const BASE_ELIAS_TILE = { x: 3341, y: 3516 };
   const OASIS_ELIAS_TILE = { x: 3505, y: 3037 };
@@ -208,6 +216,11 @@ module.exports = function registerCurseOfArravQuest(api) {
   const CONDITION_JAR_EMPTY = "qRYEJO";
   const CONDITION_JAR_PARTIAL = "2_tSJQ";
   const CONDITION_ARRAV_DOOR_ATTEMPT = "xAKtDX";
+  // The heart heist's three searches, "With a full inventory:" (Wiki transcript, re-fetched 2026-12-22).
+  const CONDITION_LOST_JAR_FULL = "_28xV1"; // Elias at the base: the jar lost and no room for another
+  const CONDITION_EAST_TABLE_FULL = "YED9Y0";
+  const CONDITION_WEST_TABLE_FULL = "c5PL-8";
+  const CONDITION_CHEST_FULL = "QBtMuS";
 
   const CONDITION_IDS = new Set([
     CONDITION_LEVER_NO_KEY,
@@ -228,6 +241,10 @@ module.exports = function registerCurseOfArravQuest(api) {
     CONDITION_JAR_EMPTY,
     CONDITION_JAR_PARTIAL,
     CONDITION_ARRAV_DOOR_ATTEMPT,
+    CONDITION_LOST_JAR_FULL,
+    CONDITION_EAST_TABLE_FULL,
+    CONDITION_WEST_TABLE_FULL,
+    CONDITION_CHEST_FULL,
   ]);
 
   // Action / message step ids.
@@ -242,6 +259,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   const ACTION_JAR_GIFT_BASE = "Gkvvt9"; // "Elias gives you a canopic jar."
   const ACTION_JAR_GIFT_AGAIN = "4QJiv7"; // "Elias gives you a canopic jar."
   const ACTION_NOTES_FOUND = "4cfDVS"; // notes on the east table
+  const ACTION_STRIPS_FOUND = "O5mqcZ"; // "You search the table and find some strange pieces of paper with holes in."
   const ACTION_CODE_KEY_FOUND = "g3M02d"; // "You unlock the chest and find a code key inside."
   const ACTION_QUEST_COMPLETE = "zKzGTb"; // "Congratulations! Quest complete!"
 
@@ -257,6 +275,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     ACTION_JAR_GIFT_BASE,
     ACTION_JAR_GIFT_AGAIN,
     ACTION_NOTES_FOUND,
+    ACTION_STRIPS_FOUND,
     ACTION_CODE_KEY_FOUND,
     ACTION_QUEST_COMPLETE,
   ]);
@@ -413,8 +432,13 @@ module.exports = function registerCurseOfArravQuest(api) {
 
   function sendLeverVarbits(player) {
     const sender = player.getPacketSender();
-    sender.sendVarbit(VARBIT_LEVER_NORTH, hasBit(player, BIT_LEVER_NORTH_PULLED) ? 2 : 0);
-    sender.sendVarbit(VARBIT_LEVER_SOUTH, hasBit(player, BIT_LEVER_SOUTH_PULLED) ? 2 : 0);
+    // Rev 241-243 recordings: 143 of the 158 accounts that log in finished (coa = 60) get 11481 = 2, 11482 = 2 and
+    // 11483 = 1 at tick 0, pulled here or not; the other 15 (rev 242, no coa_message_read either) look like
+    // stage-set accounts and get none of them.
+    const finished = quest.isComplete(player);
+    sender.sendVarbit(VARBIT_LEVER_NORTH, hasBit(player, BIT_LEVER_NORTH_PULLED) || finished ? 2 : 0);
+    sender.sendVarbit(VARBIT_LEVER_SOUTH, hasBit(player, BIT_LEVER_SOUTH_PULLED) || finished ? 2 : 0);
+    sender.sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, hasBit(player, BIT_FLOOR_PUZZLE_DISABLED) || finished ? 1 : 0);
   }
 
   // ==========================================================================
@@ -638,6 +662,13 @@ module.exports = function registerCurseOfArravQuest(api) {
       // Arrav's "east door before talking" prelude
       case CONDITION_ARRAV_DOOR_ATTEMPT:
         return false;
+      // The heart heist searches: a full pack plays the transcript's "not enough room" line and takes nothing.
+      case CONDITION_LOST_JAR_FULL:
+        return !held(player, CANOPIC_JAR_FULL_ITEM_ID) && player.getInventory().getFreeSlots() === 0;
+      case CONDITION_EAST_TABLE_FULL:
+      case CONDITION_WEST_TABLE_FULL:
+      case CONDITION_CHEST_FULL:
+        return player.getInventory().getFreeSlots() === 0;
       default:
         return null;
     }
@@ -766,6 +797,9 @@ module.exports = function registerCurseOfArravQuest(api) {
       case ACTION_NOTES_FOUND:
         setBit(player, BIT_TABLE_NOTES);
         return;
+      case ACTION_STRIPS_FOUND:
+        if (!held(player, DECODER_STRIPS_ITEM_ID)) player.getInventory().adds(DECODER_STRIPS_ITEM_ID, 1);
+        return;
       case ACTION_CODE_KEY_FOUND:
         if (held(player, CODE_KEY_ITEM_ID)) return;
         player.getInventory().adds(CODE_KEY_ITEM_ID, 1);
@@ -808,6 +842,20 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (!questActive(player)) return;
     if (quest.getStage(player) < STAGE_ENTERED_TOMB) return;
     startPageTranscript(player, "tomb-raiding-pulling-the-lever");
+  }
+
+  /**
+   * The floor grid's lever. Wiki (The Curse of Arrav): "Pull the lever on the other side of the
+   * coloured tiles to disable them"; Transcript: "You pull the lever and hear a rumbling coming
+   * from the floor grid." The pulled child 50206 has no ops, so it answers once.
+   */
+  function handleFloorPuzzleLever(event) {
+    const { player } = event;
+    event.handled = true;
+    if (hasBit(player, BIT_FLOOR_PUZZLE_DISABLED)) return;
+    setBit(player, BIT_FLOOR_PUZZLE_DISABLED);
+    player.getPacketSender().sendVarbit(VARBIT_FLOOR_PUZZLE_DISABLED, 1);
+    startPageTranscript(player, "tomb-raiding-pulling-the-lever-after-the-floor-grid");
   }
 
   function handleSkeleton(event) {
@@ -942,7 +990,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     event.handled = true;
     if (!questActive(player)) return;
     if (objectId === ObjectIdentifiers.TABLE_406) {
-      if (!held(player, DECODER_STRIPS_ITEM_ID)) player.getInventory().adds(DECODER_STRIPS_ITEM_ID, 1);
+      // The strips come with the transcript's own line (ACTION_STRIPS_FOUND), after its full-pack check.
       startPageTranscript(player, "heart-heist-searching-the-west-table");
       return;
     }
@@ -956,7 +1004,7 @@ module.exports = function registerCurseOfArravQuest(api) {
     if (!questActive(player)) return;
     if (quest.getStage(player) < STAGE_MET_AT_BASE) return;
     if (held(player, CODE_KEY_ITEM_ID)) return;
-    if (!hasRoom(player)) return;
+    // A full pack is the transcript's own "not enough room" branch (CONDITION_CHEST_FULL).
     startPageTranscript(player, "heart-heist-searching-the-chest");
   }
 
@@ -1043,6 +1091,7 @@ module.exports = function registerCurseOfArravQuest(api) {
   function handleObjectInteraction(event) {
     const { player, objectId } = event;
     if (!player) return;
+    if (objectId === FLOOR_PUZZLE_LEVER_OBJECT_ID) return handleFloorPuzzleLever(event);
     if (objectId === LEVER_OBJECT_ID) return handleLever(event);
     if (SKELETON_OBJECT_IDS.has(objectId)) return handleSkeleton(event);
     if (objectId === IMPOSING_DOORS_OBJECT_ID) return handleImposingDoors(event);

@@ -83316,10 +83316,10 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Chop, shape and ride from Barbarian Village, Edgeville, Ferox Enclave and each River Dougne station, clicking from both ends of the tree.",
+                "Chop, shape and ride from Barbarian Village and Ferox Enclave, clicking from both ends of the tree, and ride to Edgeville.",
                 "Take a waka to Ferox Enclave and to the Wilderness pond, once with the warning left on.",
                 "Chop with a bronze axe at a low level until an attempt fails; click Float and Paddle from a tile other than the shape tile.",
-                "Store and take back an axe with an assistant, with a full inventory too, and log out during the ride."
+                "Log out during the ride."
               ]
             },
             "aspects": [
@@ -83365,11 +83365,35 @@
                       "Dugout at the Champions' Guild: state 2, 6, 12, 60 Woodcutting XP; stable dugout 90 XP elsewhere in the recordings."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/df89a2d4ff8d4d1095dd7e0999fc9de3/?from=4099&to=4178"
+                  },
+                  {
+                    "id": "4005",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-03",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Landing and sinking canoe at the five River Dougne stations, as ours has them: Castle Wars (2436,3134) and (2439,3131), t1660; Tree Gnome Village (2485,3188) and (2483,3186), t2258; Ardougne Zoo (2577,3261) and (2576,3258), t2799; Chaos Druid Tower (2571,3360) and (2574,3361), t3055; Tree Gnome Stronghold (2523,3408) and (2522,3411), t3251."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  },
+                  {
+                    "id": "4045",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-09",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Edgeville station states 0, 9, 10, 4, 8, 14, 0 with a Waka (t131-t186); landing at Barbarian Village (3109,3415), sinking canoe at (3109,3411), as ours has them."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
                   }
                 ],
                 "uncovered": [
-                  "Only Lumbridge and the Champions' Guild as starts, and Lumbridge, the Champions' Guild and Barbarian Village as landings, are on rsprox.com. Edgeville and the River Dougne rest on rsprox.net 4005 and 4045 as cited in the repository, not reread here.",
-                  "The Ferox Enclave and Wilderness pond landing and sinking tiles are not recorded."
+                  "Lumbridge and the Champions' Guild as starts, and Lumbridge, the Champions' Guild and Barbarian Village as landings, are on rsprox.com (all 4 recordings are rev 243, normal world 498, tagged bot). Edgeville as a start and the five River Dougne stations rest on public rev 237 rsprox.net recordings 4005, 4045 and 3996. Barbarian Village and Ferox Enclave as starts, and Edgeville as a landing, have no normal-world public recording read here.",
+                  "The Ferox Enclave and Wilderness pond landing and sinking tiles have no public recording."
                 ]
               },
               {
@@ -83414,12 +83438,48 @@
                       "The menu opens on the click's tick from the shape tile itself."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/2548e99ed5fc44d0a82776f1de48dede/?from=8701&to=8770"
+                  },
+                  {
+                    "id": "4005",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-03",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Chop tile, then shape tile, at the five River Dougne stations: Castle Wars (2441,3135), (2439,3135); Tree Gnome Village (2485,3190), (2485,3192); Ardougne Zoo (2579,3260), (2577,3260); Chaos Druid Tower (2573,3358), (2575,3358); Tree Gnome Stronghold (2525,3408), (2527,3408). Each Waka is carved in 4 ticks with no failed attempt, for 150 Woodcutting XP (t1578-t7280)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  },
+                  {
+                    "id": "4045",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-09",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Edgeville with no axe: the Chop-down refusal (t54) and the assistant's refusal to store one (t60). Edgeville's chop tile (3132,3508) and shape tile (3132,3510), dragon axe (t130-t147)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  },
+                  {
+                    "id": "3996",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-01",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "The same two Edgeville tiles with an infernal axe, chopped just after the assistant says he already has the player's axe (t2887-t2919). Taking the axe back with a full inventory is refused (t737)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
                   }
                 ],
                 "uncovered": [
-                  "On main: no walk to the chop or shape tile, carving starts and ends a tick early, and a failed attempt takes 4 ticks instead of 6.",
-                  "The chop and shape tiles of the other eight stations are not on rsprox.com.",
-                  "No public recording shows a failed Chop-down attempt, a level, axe or distance refusal, or Float and Paddle used away from the shape tile."
+                  "On main: no walk to the chop or shape tile, carving starts and ends a tick early, and a failed attempt takes 4 ticks instead of 6. All 9 rsprox.com trips (world 498, tagged bot) use only a steel axe and carve only Stable dugout (8) and Dugout (1); all 11 trips in rsprox.net 4005, 4045 and 3996 carve a Waka with an infernal or dragon axe. Carving a Log, and every other axe, have no public recording read here.",
+                  "The chop and shape tiles of Barbarian Village and Ferox Enclave have no public recording read here.",
+                  "No public recording read here shows a failed Chop-down attempt, a level or distance refusal, or Float and Paddle used away from the shape tile."
                 ]
               },
               {
@@ -83452,14 +83512,62 @@
                       "The same ticks in a second recording."
                     ],
                     "excerptRef": "https://rsprox.com/recordings/df89a2d4ff8d4d1095dd7e0999fc9de3/?from=533&to=570"
+                  },
+                  {
+                    "id": "rsprox.com:08ff605c5d6640bbbb4e8e47c744e88b",
+                    "visibility": "public",
+                    "revision": 243,
+                    "captureDate": "2026-12-19",
+                    "worldActivity": "normal world 498",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Lumbridge to Champions' Guild ride (t2122-t2155): moves to river at t2124 (T+2), waits +2 after rebuild for map_build_complete before rowing at t2126 (T+4), moves to landing at t2151 (rowing+25), waits +2 after rebuild before arrival and fade-in at t2153 (T+31, rowing+27), closes fade overlay at t2155 (arrival+2)."
+                    ],
+                    "excerptRef": "https://rsprox.com/recordings/08ff605c5d6640bbbb4e8e47c744e88b/?from=2122&to=2155"
+                  },
+                  {
+                    "id": "4005",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-03",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Nine rides between River Dougne stations, each the same: counted from the fade, rowing at +3, landing at +28, arrival line, sinking canoe and fade-in at +29 (first t1631-t1660, last t7251-t7280)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  },
+                  {
+                    "id": "4045",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-09",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Edgeville to Barbarian Village, fade t156: rowing t159 (+3), landing t184 (+28), arrival t186 (+30)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
+                  },
+                  {
+                    "id": "3996",
+                    "visibility": "public",
+                    "revision": 237,
+                    "captureDate": "2026-04-01",
+                    "worldActivity": "-",
+                    "qualifiesForTargetMode": true,
+                    "covered": [
+                      "Edgeville to Barbarian Village, fade t3177: rowing t3180 (+3), landing t3205 (+28), arrival t3207 (+30)."
+                    ],
+                    "excerptRef": "https://rsprox.net/database"
                   }
                 ],
                 "uncovered": [
-                  "On main: the rowing and arrival come a tick early, the side tabs stay open and the landing does not fade in.",
-                  "Live moves the player to the landing a tick before the arrival, under the black screen; ours does both on the arrival.",
-                  "Live waits for the client's map: in one ride of nine the rowing and the arrival each came a tick later. Ours is fixed.",
+                  "On main: the rowing (T+2) and arrival (T+28) are 1 tick earlier than live's 8-of-9 minimum (T+3/T+29; and 2 and 3 ticks earlier than 08ff605c t2122-t2155 at T+4/T+31), the side tabs stay open and the landing does not fade in.",
+                  "Live moves the player to the landing at rowing+25 under the black screen, then arrives after map_build_complete (on rsprox.com +1 tick in 8 of 9 trips, +2 ticks in 08ff605c t2151-t2153); ours does both on the arrival.",
+                  "Live waits for client map_build_complete after each rebuild (minimum +1): on rsprox.com 8 of 9 trips row at T+3 and arrive at T+29 (+1 after each rebuild), while 08ff605c t2122-t2155 waits +2 after each rebuild and compounds to T+4 rowing (t2126) and T+31 arrival (t2153, rowing+27). On rsprox.net, counted from the fade, all 11 trips row at +3; 4005's nine arrive at +29, 4045 and 3996 at +30. Ours uses fixed ticks.",
                   "Ours does not close the XP drops, send busy, or set the area-sound override during the ride.",
-                  "The cave ride, the native Wilderness warning and the assistants' dialogue are not on rsprox.com."
+                  "The cave ride and the native Wilderness warning have no public recording read here. The assistants' dialogue is on rsprox.net 4005, 4045 and 3996 but was not compared with ours line by line."
                 ]
               },
               {

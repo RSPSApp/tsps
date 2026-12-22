@@ -83,6 +83,19 @@ test('a melee hit on the NPC plays its hit sound to the attacker', (t) => {
   assert.deepEqual(f.heard, [HIT_SOUND]);
 });
 
+test("Melzar's Maze key rat sends one private hit and death sound (#4745)", (t) => {
+  // Normal rev 243 ad3d17b3bc2a41959eb0c3ca0f646ab4, ticks 19126 and 19128.
+  const f = fighter(t, 3969);
+  const hit = encodeSound(713, { loops: 1, delay: 0 });
+  const death = encodeSound(711, { loops: 1, delay: 0 });
+  const sounds = () => f.frames.filter(frame => frame[0] === hit[0]);
+  CombatFactory.executeHit(new PendingHit(f.player, f.npc, CombatFactory.MELEE_COMBAT, 0));
+  assert.deepEqual(sounds(), [hit]);
+  f.npc.getCombat().addDamage(f.player, 10);
+  new NPCDeathTask(f.npc, true).execute();
+  assert.deepEqual(sounds(), [hit, death]);
+});
+
 test('a player\'s spell that splashes plays no hit sound', (t) => {
   const f = fighter(t);
   const splash = new PendingHit(f.player, f.npc, CombatFactory.MAGIC_COMBAT, 0);

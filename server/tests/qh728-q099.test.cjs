@@ -289,3 +289,21 @@ test('issue 4383: the quest leaves west Varrock, the Grand Exchange and Barbaria
     WORLD_ZONE_BOUNDARIES.pvp.splice(WORLD_ZONE_BOUNDARIES.pvp.indexOf(everywhere), 1);
   }
 });
+
+test('after the first cutscene the stray dog follows from the player side and is the follower in varp 447, as Quest Helper reads it', () => {
+  // Live 2026-12-22: the dog stood by the goblins 19 tiles off, follower_npc was never set, so Quest Helper sent every player
+  // back to the den ("Talk to the stray dog in its den") while its section said to take her to Picklenose.
+  const h = harness(), p = player();
+  clean(p);
+  p.moveTo(new core.Location(3148, 3455, 0));
+  h.quest.setStage(p, 55);
+  h.login(p);
+  const dog = h.npcs.findLast(npc => !npc.removed && npc.id === N.STRAY_DOG_9);
+  assert.ok(dog, 'the following dog is spawned');
+  assert.equal(dog.following, p);
+  assert.ok(dog.getLocation().getDistance(p.getLocation()) <= 1, 'beside the player, not at the goblins');
+  assert.equal(p.configs.get(447), (N.STRAY_DOG_9 << 16) | dog.getIndex(), 'follower_npc = id << 16 | index');
+  h.namedNpcs.get('Stray dog').Dismiss({ player: p, npcId: N.STRAY_DOG_9 });
+  assert.equal(p.getAttribute('quest.a_ruff_situation.dog-waiting'), true);
+  assert.equal(p.configs.get(447), -1, 'a dismissed dog waits and is no follower');
+});

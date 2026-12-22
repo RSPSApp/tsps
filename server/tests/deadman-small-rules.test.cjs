@@ -55,7 +55,7 @@ test("the looting bag takes items anywhere outside the guarded zones and nowhere
   where(p, 3213, 3428); // Varrock
   const inside = ask("looting-bag:usable", { player: p, usable: true, message: "x" });
   assert.equal(inside.usable, false);
-  assert.match(inside.message, /guarded area/);
+  assert.equal(inside.message, "You can't put items in the looting bag in a guarded area.");
   p.setLocation(new core.Location(3213, 3428, 1)); // upstairs is inside too
   assert.equal(ask("looting-bag:usable", { player: p, usable: true, message: "x" }).usable, false);
   const main = character(t, [], "main");

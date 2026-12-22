@@ -6,7 +6,7 @@
  *   outside of these guarded areas" (Town protection): `looting-bag:usable` is true outside the safezones
  *   (Safezones.DeadmanMode.js) and false inside them, whatever the Wilderness says.
  * - "Minigame Teleports" are disabled (Other disabled content and restrictions): `minigame-teleport:allowed`.
- * The refusal lines for the bag and the teleports are ours (the Wiki gives none).
+ * The bag's refusal is the recorded line (rsprox 241/911423 ticks 17097, 17104); the teleports' is ours.
  */
 const Safezones = require("./Safezones.DeadmanMode");
 
@@ -22,7 +22,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("looting-bag:usable", (request) => {
     if (!Common.participant(request.player)) return;
     request.usable = !Safezones.zoneAt(request.player.getLocation());
-    if (!request.usable) request.message = "You can't put items in the looting bag inside a guarded area.";
+    if (!request.usable) request.message = "You can't put items in the looting bag in a guarded area.";
   });
   api.onCustomEvent("minigame-teleport:allowed", (request) => {
     if (Common.participant(request.player)) request.allowed = false;

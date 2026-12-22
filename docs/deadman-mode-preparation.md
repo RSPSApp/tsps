@@ -165,7 +165,7 @@ Not done: the 500,000 risk near a Deadman chest (chest slice), the Barbarian Ass
 
 ## Small rules (`deadman/Rules.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345). The looting bag takes items anywhere outside the safezones (`Safezones.DeadmanMode.js`) and nowhere inside them; the minigame teleports are closed (Wiki: Deadman Mode#Town protection, #Other disabled content and restrictions). The refusal lines are ours.
+Iteration: permanent Deadman (world 345). The looting bag takes items anywhere outside the safezones (`Safezones.DeadmanMode.js`) and nowhere inside them; the minigame teleports are closed (Wiki: Deadman Mode#Town protection, #Other disabled content and restrictions). The bag's refusal is recorded (rsprox 241/911423 tick 17097); the teleport line is ours.
 
 ## Bolt pouch (`deadman/Closed.DeadmanMode.js`)
 

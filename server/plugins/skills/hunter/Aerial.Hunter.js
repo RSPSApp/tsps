@@ -72,6 +72,7 @@ function fish({ player, npc, npcId }) {
     const gather = { player, itemId: fish, amount, stored: 0, skill: H.core.Skill.FISHING, xp: def.fishingXp };
     if (fish !== I.GOLDEN_TENCH) H.api.emitCustomEvent("league:minigame-gather", gather);
     if (gather.stored < amount && !exchange(player, [], [[fish, amount]]) && fish === I.GOLDEN_TENCH) require("./Context.Hunter").drop(player, [[fish, amount]], player.getLocation());
+    if (fish === I.GOLDEN_TENCH) H.api.emitCustomEvent("collection-log:obtain", { player, itemId: fish, amount });
     const denominator = Math.max(1, 100 - (combined - 40) * 25 / 59);
     if (Math.random() < 1.5 / denominator) {
       // Content may raise the pearls ("minigame:points" { player, minigame, points }).

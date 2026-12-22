@@ -310,6 +310,8 @@ function player(overrides = {}) {
       addExperiences: (skill, amount) => xp.push([skill.getIndex?.() ?? skill, amount]),
     }),
     getUsername: () => 'Parity', getDisplayName: () => 'Parity',
+    isDyingReturn: () => false,
+    getInterfaceId: () => log.findLast(([name]) => name === 'sendInterface')?.[1] ?? -1,
     isPlayer: () => true,
     isNpc: () => false,
     isRegistered: () => true,
@@ -407,7 +409,7 @@ test('LOTG potion needs no equipment and the temple route reaches freed Zanik', 
   const drink = { player: p, itemId: I.GOBLIN_POTION_4_, option: 'Drink' };
   h.hooks.onItemAction[0](drink);
   assert.equal(h.quest.getStage(p), 16);
-  assert.match(p.messages.at(-1), /remove your equipment/);
+  assert.match(p.manager.getCurrent().getText(), /^You must unequip all of your items/);
 
   p.equipment.length = 0;
   h.hooks.onItemAction[0]({ player: p, itemId: I.GOBLIN_POTION_4_, option: 'Drink' });
@@ -475,7 +477,7 @@ test('LOTG potion ignores empty equipment placeholders but refuses a real worn i
   worn.equipment.push(new core.Item(I.GOBLIN_MAIL, 1));
   worn.items.set(I.GOBLIN_POTION_4_, 1);
   h.hooks.onItemAction[0]({ player: worn, itemId: I.GOBLIN_POTION_4_, option: 'Drink' });
-  assert.match(worn.messages.at(-1), /remove your equipment/);
+  assert.match(worn.manager.getCurrent().getText(), /^You must unequip all of your items/);
   assert.equal(h.quest.getStage(worn), 16, 'a real equipped item still refuses the potion');
 });
 
@@ -690,6 +692,7 @@ test('LOTG Bighead unlocks keys and the six keys open the crypt', () => {
   ];
   for (const [priest, key, tribe] of priestKeys) {
     npcInteraction(h, p, priest, 2, actions(['Talk-to', 'Pickpocket', null, null]));
+    h.tick(1);
     assert.equal(p.items.get(key), 1, `${tribe} priest ${priest} gives its own key`);
   }
   npcInteraction(h, p, N.PRIEST_12, 2, actions(['Talk-to', 'Pickpocket', null, null]));
@@ -1560,6 +1563,7 @@ test('LOTG lost or full-bag priest keys can be re-earned without a permanent key
   h.quest.setStage(p, 34);
   p.attrs.set('quest.land_of_the_goblins.keys', 1 << 0); // key previously stolen, item lost
   npcInteractionWith(h, p, priest(N.PRIEST_12), 2, actions(['Talk-to', 'Pickpocket']));
+  h.tick(1);
   assert.equal(p.items.get(I.SARAGORGAK_KEY), 1, 'lost key is pickpocketed again');
 
   const full = player();

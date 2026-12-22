@@ -14,7 +14,7 @@
  * table's per-ore maximums, so the exact count follows from the prices instead of a separate
  * total. Recording 227/910574 (2026-11-14): a pack that gives only ores says nothing (the ores just arrive); one with the
  * broken pickaxe says "You find something unexpected in the ore pack... it's a broken pickaxe!" and shows it in an item box
- * ("...broken pickaxe, cool!", tick 7697); a pack that does not fit says "You will need another [2 free inventory spaces|free
+ * ("...broken pickaxe, cool!", tick 7697) and in the collection log; a pack that does not fit says "You will need another [2 free inventory spaces|free
  * inventory space] before you can open the pack." (ticks 6645 and 6651).
  */
 
@@ -50,8 +50,6 @@ const MAX_AMOUNT = {
 const MESSAGE = {
   PICKAXE: "You find something unexpected in the ore pack... it's a broken pickaxe!",
   PICKAXE_BOX: "You find something unexpected in the ore pack... it's a broken pickaxe, cool!",
-  // Not recorded (Raging Echoes' pack comes repaired): ours.
-  REPAIRED: "You also find a dragon pickaxe!",
   SPACE: (slots) => slots === 1
     ? "You will need another free inventory space before you can open the pack."
     : `You will need another ${slots} free inventory spaces before you can open the pack.`,
@@ -150,11 +148,10 @@ function openOrePack({ player, itemId }) {
   for (const [id, amount] of rewards) inventory.adds(id, amount);
   inventory.refreshItems();
   if (!pickaxe) return true;
-  if (drops[0]?.id !== BROKEN_PICKAXE_ID) {
-    player.sendMessage(MESSAGE.REPAIRED);
-    return true;
-  }
+  // Recording 227/910574 tick 7697 (Raging Echoes, whose pack gives the finished pickaxe, 11920): the line, the item box
+  // and the log's popup, all on this tick, are the broken pickaxe's. It has its own collection log slot.
   player.sendMessage(MESSAGE.PICKAXE);
+  emit?.("collection-log:obtain", { player, itemId: BROKEN_PICKAXE_ID, amount: 1 });
   Common.itemBox(player, BROKEN_PICKAXE_ID, MESSAGE.PICKAXE_BOX);
   return true;
 }

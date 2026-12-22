@@ -881,8 +881,8 @@ test('only pursuit after the third special stops below 100 HP and leaves the rem
         assert.equal(f.player.getTimers().has(core.TimerKey.FREEZE), true);
     }
 });
-test('normal source spawn suppression leaves quest and unrelated spawns untouched', () => {
-    for (const [npcId, x, expected] of [[12204, 2655, false], [12206, 2399, null], [12204, 3000, null]]) {
+test('neither of the map\'s own Whisperers spawns in a cathedral, and unrelated spawns are untouched', () => {
+    for (const [npcId, x, expected] of [[12204, 2655, false], [12206, 2399, false], [12206, 3000, null], [12204, 3000, null], [12234, 2399, null]]) {
         const event = { npcId, location: new core.Location(x, 6369, 0), allow: null };
         Site.suppressSpawn(event);
         assert.equal(event.allow, expected);

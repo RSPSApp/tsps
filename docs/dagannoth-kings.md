@@ -146,7 +146,7 @@ intervals of 4 ticks, the next commonest 8 of 5). It used to be 60/40 for every 
 
 | Style | Projectile | Start | End | Angle, progress | Heights | Launch sound | Impact, sent with the cast and delayed to the end |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Ranged | `horror_spines_travel` (294) | 10 | 46 + 5 a tile | 25, 50 | 27 to 27 | 1623 | none |
+| Ranged | `horror_spines_travel` (294) | 10 | 46 + 5 a tile | 25, 50 | 27.5 to 27.5 | 1623 | none |
 | Magic, hit | `waterstrike_travel` (94) | 51 | 46 + 5 a tile | 16, 64 | 43 to 31 | none | `waterstrike_impact` (95), height 124, sound 212 |
 | Magic, splash | the same | 51 | 46 + 5 a tile | 16, 64 | 43 to 31 | none | `failedspell_impact` (85), height 124, sound 227, no hitsplat |
 
@@ -158,8 +158,12 @@ spinolyp or king shot landing had no splat on their tick; we read the rest as ot
 poison severity 30 lands exactly there. The magic drains 1 prayer point on a damaging hit.
 - **Recordings:** rsprox captures 1000243, 1000273, 1000371, 1000416, 1000433, 1000513, 1000564 (private, rev 227), 1856 and 1863
 (rev 227), all Leagues V worlds, and 3433 (rev 235, a Grid Master world). None is a normal world, so they rank below the Wiki
-(sources.md); the Wiki gives no timing or ids, and nothing it says disagrees. The two revisions agree on every figure above.
+(sources.md); the Wiki gives no timing or ids, and nothing it says disagrees. The two revisions agree on every figure above
+except how heights are logged: rev 227 in quarters, rounded down (27 and 43 to 31), rev 235 as sent (110 and 172 to 124).
+The table has the sent values divided by 4, which is what `sendProjectile` takes.
 - **Not matched yet:** they are recorded attacking from up to 15 tiles (10 here), and staying under for 35, 45 or 50 ticks (5 here).
+When the player fires a bow on the tick a Water Strike is cast, the arrow's launch graphic replaces the impact or splash
+graphic (one graphic slot is used); live shows both, the launch in slot 1 (recording 1856, tick 1595).
 - **Magic defence:** the magic rolls ranged accuracy against Ranged defence (Mod
 Ash; `accuracyDefenceType`), with magic damage and the Magic splash graphic - the
 Kree'arra pattern. Prayer-wise it is Magic: Protect from Magic blocks it.

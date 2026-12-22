@@ -291,7 +291,7 @@ test("a spinolyp's spines and Water Strike fly and land as recorded", (t) => {
   // [tiles, end cycle, ticks to the hitsplat], as in the captures' distance table.
   for (const [tiles, end, ticks] of [[1, 51, 1], [2, 56, 1], [3, 61, 2], [8, 86, 2], [9, 91, 3], [10, 96, 3]]) {
     const spines = spinolypShot(t, 5947, tiles);
-    assert.deepEqual(timing(spines.shot), [294, 10, end, 25, 50, 27, 27]);
+    assert.deepEqual(timing(spines.shot), [294, 10, end, 25, 50, 27.5, 27.5]);
     assert.equal(spines.hit.getDelay(), ticks, `spines at ${tiles}`);
     assert.deepEqual(spines.sounds, [[1623, 2900, 0, 10]], "the launch sound, at the spinolyp");
     assert.equal(spines.player.getGraphic() ?? null, null, "spines have no impact graphic");

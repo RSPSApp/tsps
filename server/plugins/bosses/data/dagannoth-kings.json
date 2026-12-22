@@ -53,14 +53,14 @@
     "supreme": 475
   },
   "spinolyp": {
-    "$comment": "Spinolyp attacks (Fight.Spinolyp.DagannothKings.js; docs/dagannoth-kings.md, Spinolyps). Names are cache gamevals; delays, ends and heights are the recordings' (client cycles, 30 a tick). `styles` is per form.",
+    "$comment": "Spinolyp attacks (Fight.Spinolyp.DagannothKings.js; docs/dagannoth-kings.md, Spinolyps). Names are cache gamevals; delays and ends are the recordings' (client cycles, 30 a tick); heights are a quarter of the packet's, which `sendProjectile` multiplies by 4. `styles` is per form.",
     "styles": { "5947": ["ranged"], "5961": ["magic"], "5963": ["ranged", "magic"] },
     "endBase": 46,
     "endPerTile": 5,
     "soundRange": 10,
     "ranged": {
       "projectile": "horror_spines_travel",
-      "arc": { "delay": 10, "angle": 25, "progress": 50, "startHeight": 27, "endHeight": 27 },
+      "arc": { "delay": 10, "angle": 25, "progress": 50, "startHeight": 27.5, "endHeight": 27.5 },
       "launchSound": 1623
     },
     "magic": {

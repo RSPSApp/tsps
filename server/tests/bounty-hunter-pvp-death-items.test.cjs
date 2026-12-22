@@ -174,6 +174,18 @@ test("a protected Dizana's quiver or max cape comes out of the arena whole, with
   }
 });
 
+test("locked and blessed quivers break in the arena as in shallow Wilderness, and are never mangled", (t) => {
+  for (const [id, broken, repair] of [
+    [I.DIZANAS_QUIVER_L_, I.DIZANAS_QUIVER_L_BROKEN_, 270_000],
+    [I.BLESSED_DIZANAS_QUIVER, I.BLESSED_DIZANAS_QUIVER_BROKEN_, 400_000],
+    [I.BLESSED_DIZANAS_QUIVER_L_, I.BLESSED_DIZANAS_QUIVER_L_BROKEN_, 400_000],
+  ]) {
+    const [wilderness, east, west] = [WILDERNESS, ARENA_EAST, ARENA_WEST].map((tile) => die(t, tile, actor(t, tile), { items: [[id]] }));
+    assert.deepEqual([wilderness.ids.held, wilderness.coins], [[broken], repair]);
+    for (const arena of [east, west]) assert.deepEqual([arena.held, arena.loot], [wilderness.held, wilderness.loot]);
+  }
+});
+
 test("an ether weapon loses its ether in the arena even when it is protected", (t) => {
   const items = [[I.WEBWEAVER_BOW, { "webweaver-bow:charges": 300, "webweaver-bow:deposit": true }]];
   const { ids, ether } = die(t, ARENA_EAST, actor(t, ARENA_EAST), { items, skulled: false });

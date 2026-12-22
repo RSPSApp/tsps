@@ -20,7 +20,7 @@ after(() => fs.rmSync(SCOREBOARD_FILE, { force: true }));
 const Common = require("../plugins/bosses/maggotking/Common.MaggotKing");
 const Instance = require("../plugins/bosses/maggotking/Instance.MaggotKing");
 const Rewards = require("../plugins/bosses/maggotking/Rewards.MaggotKing");
-const { FLOOR, CARRION, BILE_STICKY } = require("../plugins/bosses/maggotking/Fight.MaggotKing");
+const { FLOOR, CARRION, BILE_POISON, BILE_STICKY } = require("../plugins/bosses/maggotking/Fight.MaggotKing");
 /** Low enough for his melee phase after a screech, high enough for the screech to hurt through a protection prayer. */
 const HITPOINTS = 900;
 /** Ticks a warning shadow's tile stays dangerous: the longest wait, the falling carrion's, is four. */
@@ -52,20 +52,29 @@ function goIn(v) {
 
 const at = (v) => v.session.worldTile(v.player.getLocation());
 
-/** The nearest tile of the row with no shadow, no bile and no larva on it; where the player already is, if it can be. */
+/**
+ * The nearest tile of the row with no shadow, no bile and no larva on it; where the player already is, if it can be,
+ * but in front of him once he slams, to reach him. With every tile under a shadow, the one that will fall last.
+ */
 function safeTile(v, row) {
   const { fight } = v.session;
   const now = v.core.World.getProcessCycle();
   const larvae = [...fight.larvae].map(({ npc }) => v.session.worldTile(npc.getLocation()).join());
-  const safe = (x) => {
+  /** Ticks until what its shadow warned of has fallen; none, and it is safe. */
+  const danger = (x) => Math.max(0, (v.shadows.get([x, row].join()) ?? -Infinity) + SHADOW_TICKS - now);
+  const clear = (x) => {
     const tile = [x, row];
     const floor = fight.floor.get(fight.key(v.session.tile(tile)));
-    return !(now - (v.shadows.get(tile.join()) ?? -Infinity) < SHADOW_TICKS)
-      && (!floor || floor.getId() === CARRION) && !larvae.includes(tile.join());
+    return (!floor || floor.getId() === CARRION) && !larvae.includes(tile.join());
   };
   const [x] = at(v);
   const row15 = Array.from({ length: FLOOR.maxX - FLOOR.minX + 1 }, (_, i) => FLOOR.minX + i);
-  return row15.filter(safe).sort((a, b) => Math.abs(a - x) - Math.abs(b - x))[0];
+  const [bossX] = v.session.worldTile(v.session.boss.getLocation());
+  const outOfReach = (tile) => (fight.phase === "melee" ? Math.max(0, bossX - tile, tile - (bossX + v.session.boss.getSize() - 1)) : 0);
+  const tiles = row15.filter(clear);
+  const safe = tiles.filter((tile) => danger(tile) === 0)
+    .sort((a, b) => outOfReach(a) - outOfReach(b) || Math.abs(a - x) - Math.abs(b - x));
+  return safe[0] ?? tiles.sort((a, b) => danger(b) - danger(a))[0];
 }
 
 /**
@@ -207,6 +216,27 @@ test("Trying to fit in fails with the wrong weapon in hand as he comes, or with 
   fightOn(swapped, {}, 1);
   kill(swapped);
   assert.deepEqual(own(swapped), FIGHT_TASKS.filter((task) => task !== "Trying to fit in"));
+
+  const larva = await enter(t, { inventory: ["Magic shortbow", ["Rune arrow", 100]] });
+  const { core, player, session } = larva;
+  larva.input(() => larva.clickItem(core.ItemIdentifiers.MAGIC_SHORTBOW, "Wield"));
+  larva.input(() => larva.clickItem(core.ItemIdentifiers.RUNE_ARROW, "Wield"));
+  let shot = false;
+  larva.PM.createApi("MaggotLarvaShot").onCustomEvent("combat:attack-finished", ({ attacker, target }) => {
+    if (attacker === player && target.__maggotLarva) shot = true;
+  });
+  play(larva, () => session.fight.larvae.size > 0, { larvaeLive: true });
+  for (let i = 0; i < 12 && !shot; i++) {
+    larva.input(() => {
+      const [target] = session.fight.larvae;
+      if (target && !player.getCombat().getTarget()) larva.clickNpc(target.npc, "Attack");
+    });
+  }
+  assert.ok(shot, "a larva shot at");
+  larva.input(() => larva.clickItem(core.ItemIdentifiers.SUNSPEAR, "Wield"));
+  fightOn(larva, {}, 1);
+  kill(larva);
+  assert.ok(!larva.earned.includes("Trying to fit in"), "one attack on a larva counts too");
 });
 
 for (const [name, faults, setup = {}, done] of [
@@ -238,6 +268,20 @@ test("bile that falls on the player fails Perfect Maggot King even when a serpen
   assert.equal(v.hurt + player.getCombat().getHitQueue().getPoisonSplatCount(), 0, "nothing hurt");
   kill(v);
   assert.deepEqual(own(v), ["Cordoned Off", "Digging in", "Trying to fit in"]);
+
+  nextKing(v);
+  const next = v.session.fight;
+  const removeFloor = next.removeFloor.bind(next);
+  let walkedInto = 0;
+  next.removeFloor = (tile) => {
+    const gone = removeFloor(tile);
+    if (gone?.getId() === BILE_POISON && tile.equals(player.getLocation())) walkedInto++;
+    return gone;
+  };
+  play(v, () => walkedInto > 0, { standOn: BILE_POISON });
+  assert.equal(v.hurt + player.getCombat().getHitQueue().getPoisonSplatCount(), 0, "nothing hurt");
+  kill(v);
+  assert.ok(v.earned.includes("Perfect Maggot King"), "poisonous bile already on the ground is allowed through the helm");
 });
 
 test("Maggot King Speed Chaser: the first five fights of a visit in nine minutes, the time between them not counted", async (t) => {

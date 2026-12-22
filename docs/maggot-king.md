@@ -161,7 +161,7 @@ is the cache's; the rules are the Wiki's page for each task.
 
 Not settled by the Wiki or any public recording: whether a punish that hits 0 counts as made (it does here), and whether his
 poison ticking after a protected spit is avoidable damage (it is here). A fight that fails a task without a recorded
-failure line says nothing. `tests/maggot-king-combat-achievements.test.cjs` plays each task's pass and failure in the lair.
+failure line says nothing. `server/tests/maggot-king-combat-achievements.test.cjs` plays each task's pass and its failures in the lair.
 
 
 ## The Maggot King scoreboard

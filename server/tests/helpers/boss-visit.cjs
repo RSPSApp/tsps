@@ -5,7 +5,7 @@
 //
 //   const v = await bossVisit(t, { at: [2539, 2216], equipment: ["Abyssal whip"] });
 //   v.input(() => v.clickObject(62250, [2538, 2215], "Climb"));
-//   v.kill(boss);
+//   v.lethalHit(boss);
 //   assert.ok(v.earned.includes("Perfect Mad Angel"));
 const assert = require("node:assert/strict");
 const path = require("node:path");

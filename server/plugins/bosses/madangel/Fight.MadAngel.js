@@ -40,8 +40,6 @@ const KEEP_FACING_FLAG = "combat:keep-facing";
 let MeleeStyle = null;
 /** The scripted blows in flight: PendingHit -> its kind, resolved as it lands. */
 const blows = new WeakMap();
-/** The player's hits launched with a dodge's reward: PendingHit -> the reward, applied as it lands. */
-const enhancedHits = new WeakMap();
 
 /** The half of the arena between `front` and the sword's `side`: its key ("ES", "WN", ...). */
 function quarter(front, side) {
@@ -107,7 +105,7 @@ class Fight {
     this.dying = false;
     this.stopped = false;
     this.hudShown = false;
-    /** The player's swing being made: the reward it carries, and the hit that took it. */
+    /** The player's attack being made: the dodge's reward it carries, and whether a roll of it used that. */
     this.swing = null;
     this.challenges = new Achievements.Challenges();
   }
@@ -331,13 +329,14 @@ class Fight {
     this.npc.performAnimation(new Animation(melee.anim));
     target.getPacketSender?.()?.sendSoundEffect(melee.sound, 1, 0);
     const hit = new PendingHit(this.npc, target, meleeStyle(), melee.hitDelay);
-    // Protect from Melee doesn't block it: it lowers the max hit from 31 to 5 (Wiki).
-    if (PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MELEE)) {
-      for (const damage of hit.getHits()) damage.setDamage(Math.floor((damage.getDamage() * melee.protectedMaxHit) / melee.maxHit));
-      hit.setTotalDamage(hit.getHits().reduce((sum, damage) => sum + damage.getDamage(), 0));
-    } else {
-      Achievements.markAvoidable(hit);
-    }
+    // Protect from Melee doesn't block it: it lowers the max hit from 31 to 5 (Wiki). The engine reads the prayer
+    // after this tick's clicks (CombatFactory.applyProtectionPrayer) and marks the hit in the same step.
+    hit.setProtectionShare(melee.protectedMaxHit / melee.maxHit);
+    const mark = hit.markImpactProtectionApplied.bind(hit);
+    hit.markImpactProtectionApplied = () => {
+      if (!PrayerHandler.isProtecting(target, hit.getProtectionType())) Achievements.markAvoidable(hit);
+      mark();
+    };
     return [hit];
   }
 
@@ -647,7 +646,7 @@ function fightOf(attacker, target) {
 function swingStarts({ attacker, target }) {
   const fight = fightOf(attacker, target);
   if (!fight) return;
-  fight.swing = { buff: attacker.getAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE) ?? null, hit: null };
+  fight.swing = { buff: attacker.getAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE) ?? null, used: false };
   fight.challenges.attacked();
 }
 
@@ -657,42 +656,36 @@ function swingEnds({ attacker, target }) {
   const swing = fight?.swing;
   if (!swing) return;
   fight.swing = null;
-  if (!swing.buff || !swing.hit) return;
+  if (!swing.used) return;
   attacker.setAttribute(NEXT_ATTACK_BUFF_ATTRIBUTE, null);
   fight.challenges.enhanced(swing.buff);
 }
 
-/** Its swings roll past Protect from Melee (the fight scales them down instead). */
-function angelHitRoll(roll) {
-  if (roll.attacker?.__madAngel && roll.combatType === Common.core.CombatType.MELEE) roll.bypassProtectionPrayer = true;
-  const buff = fightOf(roll.attacker, roll.target)?.swing?.buff;
-  if (!buff) return;
+/**
+ * The reward's accuracy: every roll of the attack after a cleave; after a smite only the first, which is a max hit
+ * too (Wiki: "max hits are guaranteed on the first hitsplat").
+ */
+function rewardedRoll(roll) {
+  const swing = fightOf(roll.attacker, roll.target)?.swing;
+  if (!swing?.buff || (swing.buff === "max" && swing.used)) return;
+  swing.used = true;
   roll.forceAccurate = true;
-  if (buff === "max") roll.forceMaxHit = true;
+  if (swing.buff === "max") roll.forceMaxHit = true;
 }
 
-/** The swing's first hit carries the reward to its landing. */
-function hitRolled({ attacker, target, hit }) {
+/** Dragon claws and the like roll until one lands: with a reward the first does. */
+function rewardedClaws({ attacker, target, accuracyRolls }) {
   const swing = fightOf(attacker, target)?.swing;
-  if (!swing?.buff || swing.hit) return;
-  swing.hit = hit;
-  enhancedHits.set(hit, swing.buff);
+  if (!swing?.buff) return;
+  swing.used = true;
+  accuracyRolls[0].forceAccurate = true;
 }
 
-/** An "accurate" hit lands for at least half the player's max hit. */
-function angelHitModify({ npc, hit }) {
-  if (!npc?.__madAngel) return;
-  const buff = enhancedHits.get(hit);
-  if (!buff) return;
-  enhancedHits.delete(hit);
-  if (buff !== "accurate") return;
-  const { DamageFormulas } = Common.core;
-  const max = DamageFormulas.sourceMaxHit(hit.getAttacker(), hit.getCombatType());
-  const floor = Math.floor(max / 2);
-  for (const damage of hit.getHits()) {
-    if (damage.getDamage() < floor) damage.setDamage(floor);
-  }
-  hit.setTotalDamage(hit.getHits().reduce((sum, damage) => sum + damage.getDamage(), 0));
+/** After a cleave "damage rolls below 50% of their maximum hit will be raised to 50%" (Wiki): each hitsplat's own. */
+function rewardedDamage({ attacker, target, damage }) {
+  if (fightOf(attacker, target)?.swing?.buff !== "accurate") return;
+  const least = Math.floor(damage.getRolledMaximum() / 2);
+  if (damage.getDamage() < least) damage.setDamage(least);
 }
 
 /** One of its scripted blows lands on the player, after their clicks this tick. */
@@ -708,11 +701,11 @@ function attachFight(api) {
   for (const id of new Set([Common.data.npcs.fighting, Common.data.questNpcs?.fighting].filter(Number.isInteger))) {
     api.registerNpcCombatMethodProvider(id, combatClass());
   }
-  api.onCombatHitRoll(angelHitRoll);
+  api.onCombatHitRoll(rewardedRoll);
+  api.onCombatHitDamage(rewardedDamage);
+  api.onCustomEvent("combat:first-successful-accuracy", rewardedClaws);
   api.onCustomEvent("combat:attack-started", swingStarts);
   api.onCustomEvent("combat:attack-finished", swingEnds);
-  api.onCustomEvent("combat:hit-finalize", hitRolled);
-  api.onNpcHitModify(angelHitModify);
   api.onPlayerHitModify(angelBlowLands);
 }
 

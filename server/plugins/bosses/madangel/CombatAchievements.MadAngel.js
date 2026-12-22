@@ -1,7 +1,6 @@
 /**
  * The Mad Angel's Combat Achievements (plugins/achievements/combatachievements/): its kill count and best
- * fight time are the plugin's own (Kills.MadAngel). Its death counts through the NPC's name; the
- * speed tasks on one fight's length are in plugins/achievements/combatachievements/tasks/. Judged
+ * fight time are the plugin's own (Kills.MadAngel). Its death counts through the NPC's name. Judged
  * here, for the post-quest angel only, task wording from the cache and the rest from the Wiki's
  * page for each task:
  * - Dancing Queen: "6 consecutive enhanced attacks by dodging the sweep attack successfully during
@@ -12,7 +11,8 @@
  * - Juggling Act: "attacking her between each bounce of the blast attack during her enrage phase":
  *   an enraged ball bounced all three times, with an attack between each bounce and the next.
  * - Perfect Mad Angel: no "avoidable damage": nothing from a cleave, an explosion or a smite, and
- *   no standard swing taken without Protect from Melee (through it a swing still hits up to 5).
+ *   no standard swing taken without Protect from Melee on the tick she swings (through it one still
+ *   hits up to 5).
  * - Mad Angel Speed-Runner: the fifth kill within 10 minutes of entering her arena.
  * - This Is Madness: fifteen kills without leaving her arena.
  */

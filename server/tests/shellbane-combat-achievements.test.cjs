@@ -39,6 +39,7 @@ function goIn(v) {
   v.input(() => v.clickObject(Common.ids.locs.entrance, ENTRANCE, "Enter"));
   v.until(() => Cave.caveOf(v.player)?.boss, 10, "in the cave");
   v.cave = Cave.caveOf(v.player);
+  v.enteredCycle = v.core.World.getProcessCycle();
 }
 
 function leave(v) {
@@ -46,17 +47,19 @@ function leave(v) {
   v.until(() => !Cave.caveOf(v.player), 60, "outside");
 }
 
+const killCount = (v) => Number(v.player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0;
+
 /** Its next life, `ticks` long before the hit that kills it. */
 function kill(v, ticks = 1) {
   const { cave } = v;
   v.until(() => cave.boss?.isRegistered(), 30, "it is there");
-  const { kills } = cave.visit;
+  const kills = killCount(v);
   v.ticks(ticks);
   v.lethalHit(cave.boss);
-  v.until(() => cave.visit.kills === kills + 1, 20, "it dies");
+  v.until(() => killCount(v) === kills + 1, 20, "it dies");
 }
 
-const now = (v) => v.core.World.getProcessCycle() - v.cave.visit.since;
+const now = (v) => v.core.World.getProcessCycle() - v.enteredCycle;
 
 test("Dry Cleaning: everything taken off while the spit corrodes it earns the kill's task; letting it run out doesn't", async (t) => {
   const cleaned = await enter(t);
@@ -72,7 +75,20 @@ test("Dry Cleaning: everything taken off while the spit corrodes it earns the ki
   v.until(() => corroding(v), 3000, "its spit lands");
   v.input(() => v.remove(v.core.ItemIdentifiers.LEATHER_BODY));
   assert.equal(corroding(v), true, "one item off isn't enough");
-  v.until(() => !corroding(v), 60, "it runs out");
+  // Another spit would start the corrosion again: the player steps aside from each.
+  let side = 1;
+  const dodge = () => {
+    const at = v.player.getLocation();
+    if (!v.cave.fight.spit?.tile.equals(at)) return;
+    v.stand(at.transform(side, 0));
+    side = -side;
+  };
+  for (let i = 0; i < 60 && corroding(v); i++) {
+    dodge();
+    v.tick();
+  }
+  assert.equal(corroding(v), false, "it runs out");
+  dodge();
   v.input(() => v.remove());
   kill(v);
   assert.ok(!v.earned.includes("Dry Cleaning"));

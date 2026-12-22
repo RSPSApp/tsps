@@ -27,10 +27,10 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | Vorkath | speed (timed from her waking), Faithless Encounter, The Walk, Dodging the Dragon and Extended Encounter (kills in a row without leaving her area; her specials' damage) |
 | Araxxor | count, the three speed tasks (N kills in 10:00 in one stay), Perfect Araxxor (I and II), Relaxxor, Let it seep in, Araxyte Betrayal, Arachnid Lover, Swimming in Venom |
 | Skotizo | counts, Demonic Weakening, Demonbane Weaponry, Up for the Challenge, Demon Evasion, Precise Positioning |
-| The Mad Angel | count, speed, Dancing Queen, Smite Fight, Juggling Act, Perfect Mad Angel, Mad Angel Speed-Runner (five kills in 10:00 of entering), This Is Madness (fifteen in one stay). See [wyrmscraig.md](wyrmscraig.md) |
-| Maggot King | count, speed, King-sized clobbering, Perfect Maggot King, Cordoned Off, Digging in, Trying to fit in, Maggot King Speed Chaser, Camping the King. See [maggot-king.md](maggot-king.md) |
-| Shellbane gryphon | count, speed, Dry Cleaning, Perfect Shellbane, Featherweight Fighter, Shellbane Speedrunner (ten kills in 12:30 of entering), Shellbane Survivor (25 in one stay) (`plugins/bosses/shellbane/CombatAchievements.ShellbaneGryphon.js`) |
-| Brutus | count, speed, Beef vs Beef, Smarter than a Cow, Brutus Speed-Trialist (three ticks from his entry to the killing hit); the quest plugin reports his fight, the rules are in `combatachievements/tasks/`. See [ides-of-milk.md](ides-of-milk.md) |
+| The Mad Angel | count, Dancing Queen, Smite Fight, Juggling Act, Perfect Mad Angel, Mad Angel Speed-Runner (five kills in 10:00 of entering), This Is Madness (fifteen in one stay). See [wyrmscraig.md](wyrmscraig.md) |
+| Maggot King | count, King-sized clobbering, Perfect Maggot King, Cordoned Off, Digging in, Trying to fit in, Maggot King Speed Chaser, Camping the King. See [maggot-king.md](maggot-king.md) |
+| Shellbane gryphon | count, Dry Cleaning, Perfect Shellbane, Featherweight Fighter, Shellbane Speedrunner (ten kills in 12:30 of entering), Shellbane Survivor (25 in one stay) (`plugins/bosses/shellbane/CombatAchievements.ShellbaneGryphon.js`) |
+| Brutus | count, Beef vs Beef, Smarter than a Cow, Brutus Speed-Trialist (three ticks from his entry to the killing hit); the quest plugin reports his fight, the rules are in `combatachievements/tasks/`. See [ides-of-milk.md](ides-of-milk.md) |
 
 That's 397 of the 655 tasks: Easy 27/41, Medium 40/64, Hard 42/89, Elite 107/166, Master 102/173, Grandmaster 79/122 (the Chambers of Xeric's 40 and the Theatre of Blood's 50 on the 305 before them). Most of the rest belong to content this server doesn't have yet (the Nightmare, the Desert Treasure II bosses) or need a boss's own mechanics reported (ToA's rooms, Doom's grubs, the GWD instances).
 

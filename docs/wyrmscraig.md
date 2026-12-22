@@ -81,7 +81,7 @@ Grace's ([its doc](quests/fallen-from-grace/README.md)).
   - the dust starts on the centre (delay 0), then 2 cycles under the angel and 2 more per tile out.
   - All ten captured cleaves match tile for tile, delays included; the test checks their sizes.
 - **Being caught:** up to 31, halved by Protect from Melee. The tile is where the player stood before moving that tick.
-- **Dodging:** out of the quarter, beside the angel on the far side from the sword (not behind it), the player's next attack is sure to land for at least half their max hit (Wiki). The attack takes the reward as it is made, so a swing already in the air when she cleaves doesn't use it up.
+- **Dodging:** out of the quarter, beside the angel on the far side from the sword (not behind it), the player's next attack is sure to land, each of its hitsplats for at least half that hitsplat's own max hit (Wiki). The attack takes the reward as it is made, so a swing already in the air when she cleaves doesn't use it up.
 
 **Blast:**
 - **The throw:** animation 14443 and graphic 4014. The ball (4015) flies to a tile 1–2 tiles from the player, never the player's own, its shadow (1448) on the tile. It lands 6 ticks later (enraged: 5).
@@ -92,9 +92,9 @@ Grace's ([its doc](quests/fallen-from-grace/README.md)).
 **Smite:**
 - **The charge:** animation 4590 and graphic 4011 (enraged: 8543 and 4012).
 - **The strikes:** 5 ticks in (enraged: 5, 9 and 11, as captured). The impact graphic (4013) plays on the player, and the hit lands a tick later.
-- **Protect from Magic turned on in that tick** blocks it all, and makes the player's next hit a max hit. Already on, the player takes a quarter. Off, up to 31.
+- **Protect from Magic turned on in that tick** blocks it all, and makes the first hitsplat of the player's next attack a max hit. Already on, the player takes a quarter. Off, up to 31.
 - **Its turns:** the smite also holds the turn that falls on its last strike, so the next special comes 18 ticks after the enraged smite started.
-- **The prayer it reads:** the cleaves, the explosion and the smites land in the player's own turn (`onPlayerHitModify`), after that tick's clicks, so a prayer flicked on the tick counts as on live.
+- **The prayer it reads:** the cleaves, the explosion and the smites land in the player's own turn (`onPlayerHitModify`), after that tick's clicks, so a prayer flicked on the tick counts as on live. Its standard swing reads Protect from Melee at the same point.
 
 **Enrage:**
 - **When:** at 350 hitpoints, at its next attack: "...!", a turn of 4 ticks.

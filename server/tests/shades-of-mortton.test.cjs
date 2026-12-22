@@ -96,7 +96,7 @@ function fakePlayer(at = new Location(3485, 3321, 0)) {
     getBank: tab => p.banks[tab], getEquipment: () => ({getItems: () => [], getAmount: () => 0}),
     getLocation: () => p.location, moveTo(l) { p.location = l; },
     getInventory: () => p.inventory, sendMessage: (m) => p.messages.push(m), performAnimation() {},
-    getPacketSender: () => ({ sendSound() {}, sendInterfaceRemoval() {} }),
+    getPacketSender: () => ({ sendSound() {}, sendInterfaceRemoval() {}, sendTypedMessage: (type, m) => p.messages.push(m) }),
     getDialogueManager: () => ({
       startDialogues(builder) { for (const page of builder.getDialogues().values()) if (page.getText) p.pages.push(page.getText()); },
       reset() {},
@@ -385,6 +385,7 @@ function realBurner() {
   p.getSession = () => ({ sendClientPacket() {}, write() {} });
   p.messages = [];
   p.sendMessage = (m) => p.messages.push(m);
+  p.getPacketSender().sendTypedMessage = (type, m) => p.messages.push(m);
   p.stage = 85;
   p.setUsername(`Burner ${++realBurners}`);
   const skills = p.getSkillManager();
@@ -630,7 +631,7 @@ test('a cremation reward stays private for 500 world cycles', async t => {
       if (position) for (const object of World.getObjects()) if (!priorObjects.has(object) && object.getLocation().equals(position) && !ownedObjects.includes(object)) ownedObjects.push(object);
       for (const object of ownedObjects) if (World.getObjects().includes(object)) core.ObjectManager.deregister(object,true);
       if(position && actors[0]) for(const npc of [...World.getNpcs(),...World.getAddNPCQueue(),...World.getRemoveNPCQueue()]) {
-        if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().equals(position)
+        if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().getDistance(position)<=1
           && npc.getPrivateArea()===actors[0].getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
       }
       for (const npc of ownedNpcs) {
@@ -710,11 +711,11 @@ test('a cremation reward stays private for 500 world cycles', async t => {
   assert.equal(PluginManager.emitObjectInteraction({player:owner,object:ready,objectId:ready.getId(),definition,clickType,handled:false}),true);
   function worldTurn() {
     for (const npc of [...World.getAddNPCQueue(),...World.getRemoveNPCQueue()]) if (!priorNpcs.has(npc)
-      && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().equals(position)
+      && npc.getId()===Common.npcId(Common.data.pyres.spirit) && npc.getLocation().getDistance(position)<=1
       && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
     World.process();
     for (const npc of World.getNpcs()) if (!priorNpcs.has(npc) && npc.getId()===Common.npcId(Common.data.pyres.spirit)
-      && npc.getLocation().equals(position) && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
+      && npc.getLocation().getDistance(position)<=1 && npc.getPrivateArea()===owner.getPrivateArea() && !ownedNpcs.includes(npc)) ownedNpcs.push(npc);
     for (const object of World.getObjects()) if (!priorObjects.has(object) && object.getLocation().equals(position) && !ownedObjects.includes(object)) ownedObjects.push(object);
   }
   for(let i=0;i<30 && !reward;i++) worldTurn();

@@ -8,7 +8,7 @@
  * Nimbleness: unlimited run energy and no natural Prayer drain.
  * Accumulation and Stockpiling's gathering effects are in Gathering.DeadmanMode.js.
  * Not built yet: Nimbleness' marks of grace and auto-pickpocketing, and the clue,
- * Runecraft and minigame effects of Accumulation and Stockpiling.
+ * minigame effects of Accumulation and Stockpiling.
  */
 const Common = require("./Common.DeadmanMode");
 

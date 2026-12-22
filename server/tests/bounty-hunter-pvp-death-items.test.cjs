@@ -166,6 +166,14 @@ test("the three protected items stay whole in the arena and only the fourth brea
   for (const arena of [east, west]) assert.deepEqual([arena.held, arena.loot], [wilderness.held, wilderness.loot]);
 });
 
+test("a protected Dizana's quiver or max cape comes out of the arena whole, with its ammo", (t) => {
+  for (const id of [I.DIZANAS_QUIVER, I.DIZANAS_MAX_CAPE]) for (const tile of [ARENA_EAST, ARENA_WEST]) {
+    const { victim, ids } = die(t, tile, actor(t, tile), { items: [[id], [I.ABYSSAL_WHIP]], skulled: false });
+    assert.deepEqual([ids.held.toSorted(), ids.loot], [[id, I.ABYSSAL_WHIP].toSorted(), [I.BONES]], "only bones for the killer");
+    assert.deepEqual(victim.getAttribute(QUIVER_AMMO), { id: I.DRAGON_ARROW, amount: 500 });
+  }
+});
+
 test("an ether weapon loses its ether in the arena even when it is protected", (t) => {
   const items = [[I.WEBWEAVER_BOW, { "webweaver-bow:charges": 300, "webweaver-bow:deposit": true }]];
   const { ids, ether } = die(t, ARENA_EAST, actor(t, ARENA_EAST), { items, skulled: false });

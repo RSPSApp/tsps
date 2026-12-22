@@ -28,7 +28,7 @@ Other rules ask only for a player killer, wherever the death is, so they already
 
 An arena death to anything but a player follows the PvM rules, on both sides of the arena.
 
-- **Not covered:** the Items Kept on Death preview goes by its own toggles and not by where the player stands, so it shows the PvP breaks only with its Wilderness toggle on, in the arena as anywhere. The Wiki's 30-second rule (a player hit by another player who leaves the Wilderness and dies soon after) is not implemented. A Dizana's quiver goes by the Wilderness level alone outside the arena, so on a PvP world's ground outside the Wilderness it still doesn't break. It also breaks when it is one of the kept items, and a kept Dizana's max cape loses its stored ammo, in the arena as in the Wilderness.
+- **Not covered:** the Items Kept on Death preview goes by its own toggles and not by where the player stands, so it shows the PvP breaks only with its Wilderness toggle on, in the arena as anywhere. The Wiki's 30-second rule (a player hit by another player who leaves the Wilderness and dies soon after) is not implemented. A Dizana's quiver goes by the Wilderness level alone outside the arena, so on a PvP world's ground outside the Wilderness it still doesn't break.
 
 ## Never kept on death (Wiki: Items Kept on Death, "Items that are never kept")
 

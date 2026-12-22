@@ -170,14 +170,18 @@ test("the Strong Tree grapple, not the barehanded swim, credits the crossbow tas
   api.emitCustomEvent("agility:obstacle", { player: bare, shortcut: "Strong Tree (Karamja)", method: "barehanded" });
   assert.equal(done(bare).has(F.TASK.crossbow), false);
   // rsprox 227/1858: the first grapple lands on the island and gives nothing, the second gives the task.
-  for (const [island, shore] of [[3136, 3127], [3133, 3142]]) {
-    const first = playerAt(2874, island);
-    api.emitCustomEvent("agility:obstacle", { player: first, shortcut: "Strong Tree (Karamja)", method: "grapple" });
-    assert.equal(done(first).has(F.TASK.crossbow), false, `on the island at ${island}`);
-    const second = playerAt(2874, shore);
-    api.emitCustomEvent("agility:obstacle", { player: second, shortcut: "Strong Tree (Karamja)", method: "grapple" });
-    assert.ok(done(second).has(F.TASK.crossbow), `on the shore at ${shore}`);
-  }
+  const cross = (...landings) => {
+    const player = playerAt(2874, 3142);
+    return landings.map((y) => {
+      player.getLocation = () => new core.Location(2874, y, 0);
+      api.emitCustomEvent("agility:obstacle", { player, shortcut: "Strong Tree (Karamja)", method: "grapple" });
+      return done(player).has(F.TASK.crossbow);
+    });
+  };
+  assert.deepEqual(cross(3136, 3127), [false, true], "going south, as recorded");
+  assert.deepEqual(cross(3133, 3142), [false, true], "going north");
+  assert.deepEqual(cross(3136, 3142), [false, false], "to the island and back is not a crossing");
+  assert.deepEqual(cross(3133, 3127), [false, false], "nor from the south");
 
   const wrong = playerAt(2874, 3142);
   api.emitCustomEvent("agility:obstacle", { player: wrong, shortcut: "Stepping stones (Eastern Brimhaven Dungeon)" });

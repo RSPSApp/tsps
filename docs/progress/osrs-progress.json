@@ -59713,7 +59713,8 @@
             "2026-12-22, branch pr/l6-house-robbery-relics: stealing valuables now takes Larcenist (ten valuables a theft, 140 for the shiny object, XP unchanged; rsprox 1104) and Flow State (a search roll every 2 ticks; Wiki only). Verified by thieving-house-robbery and league-relics-demonic-pacts tests.",
             "2026-12-22, branch pr/l5-l6-gauntlet-relic-kit: a carried Guardian horn, Sage's axe (Executioner) or Minion whistle now joins the Gauntlet starting kit (Wiki), and the guardian and minion are summoned into the owner's instance. Verified by gauntlet tests.",
             "2026-12-22, branch pr/l6-area-auto-tasks: Asgarnia, Morytania and Kourend now auto-complete 'Give Thurgo a redberry pie', 'Smuggle some Rum' and 'Craft 100 Aether runes', and Morytania the Ectophial medium diary task (Wiki changes of 23 April 2026). Verified by league-areas tests.",
-            "2026-12-22, branch pr/l5-echo-ca-killcounts: Echo boss kills now count towards Combat Achievements kill-count tasks (Wiki, 10 December 2024). Verified by echo-combat-achievement-kills."
+            "2026-12-22, branch pr/l5-echo-ca-killcounts: Echo boss kills now count towards Combat Achievements kill-count tasks (Wiki, 10 December 2024). Verified by echo-combat-achievement-kills.",
+            "2026-12-22 (branch feat/league-area-items): unlocking the Fremennik Province banks ice gloves and the Leagues Tutor gives a lost pair back (Wiki). He gives a Dramen staff on every ask and shows two items in one box (rsprox 237/01098, 01107, 01156). Verified by league-sage-reclaim.test.cjs. No recording unlocks it in this league: the line is Raging Echoes' with the tutor's place."
           ],
           "taskDetails": [
             {
@@ -60523,7 +60524,8 @@
             "2026-12-21: Raging Echoes: reading the Echo home teleport scroll (Demonic Pacts: the Impish ritual scroll) unlocks its home teleport animation.",
             "2026-12-21: Raging Echoes and Demonic Pacts: a unique in Theatre of Blood Hard Mode or a 500+ Tombs of Amascut raid gives every raider their own (passive teamUniques, event raid:team-uniques).",
             "2026-12-21: Demonic Pacts: CoX Challenge Mode, ToB Hard Mode and 500+ ToA have +50% hitpoints, +25% Defence and +25% damage.",
-            "2026-12-22 (branch fix/league-tree-respawn-times): Raging Echoes and Demonic Pacts: teak and mahogany trees come back in 2 ticks, maple in 14, yew and magic in 19, as recorded (rsprox 70, 75, 559, 1098, 1104); before they took a third of the main game's time. A tree on a farming patch keeps the main game's time (rsprox 910435 ticks 4324-4420)."
+            "2026-12-22 (branch fix/league-tree-respawn-times): Raging Echoes and Demonic Pacts: teak and mahogany trees come back in 2 ticks, maple in 14, yew and magic in 19, as recorded (rsprox 70, 75, 559, 1098, 1104); before they took a third of the main game's time. A tree on a farming patch keeps the main game's time (rsprox 910435 ticks 4324-4420).",
+            "2026-12-22 (branch feat/league-area-items): unlocking the Fremennik Province banks ice gloves with the recorded line (rsprox 227/01710, 910219, 910392), and the Sage gives a lost pair back (227/00551, 01750). A full bank takes none and the Sage owes them. The Sage gives a Dramen staff on every ask, owned or not, and shows two items in one box (14 recorded asks). Verified by league-sage-reclaim.test.cjs. The line now comes in Trailblazer (2020) and Reloaded too."
           ],
           "taskDetails": [
             {

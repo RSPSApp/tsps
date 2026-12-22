@@ -1664,6 +1664,12 @@ runtime has no per-step save to carry across scrolls); the crystal of memories's
 The ironman restriction is under "The league character" above: every league character is a standard
 Ironman.
 
+Demonic Pacts' Chambers of Xeric Challenge Mode, Theatre of Blood Hard Mode and Tombs of Amascut at
+level 500 or more have monsters with 50% more hitpoints and 25% more Defence, and hit raiders 25%
+harder (`raidDifficulty`, event `raid:difficulty`, `minigames/RaidDifficulty.js`;
+[Wiki](https://oldschool.runescape.wiki/w/Demonic_Pacts_League)). A raider's own overload damage is
+unchanged.
+
 The Echo home teleport scroll (Raging Echoes reward) unlocks its home teleport animation, picker
 entry 8 (`combat/HomeTeleports.plugin.js`, varbit 17584; ids from the cache, not captured). The
 Demonic Pacts Impish ritual scroll does the same for entry 10 (varbit 13332).

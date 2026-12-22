@@ -746,10 +746,18 @@ async function nativeDestroyConfirmation() {
             await connection.dispatch(outgoing.splice(0));
             connection.processTurnPackets();
         };
-        const openBankIncinerator = async (sourceSlot: number, itemId: number) => {
+        // Since 2fa3a97559 the drop only shows the client's own confirm button (bankmain:incinerator_confirm): nothing opens and nothing
+        // burns until its op 1 (sub = display slot + 1, obj = the stack) arrives, as rsprox 232/03219 and 243/923846 record it.
+        const dropOnIncinerator = async (sourceSlot: number, itemId: number) => {
             await dragOntoIncinerator(sourceSlot, itemId);
-            assert.equal(player.getPacketSender().isChatboxInterface(584), true);
-            assert.equal(wm.getWidgetByUid((584 << 16) | 5).itemId, itemId);
+            assert.equal(player.getPacketSender().isChatboxInterface(584), false, 'the drop opens no destroy prompt');
+        };
+        const confirmIncinerator = (displaySlot: number, itemId: number) => core.Bank.handleWidgetAction(player, {
+            groupId: core.Bank.MAIN_INTERFACE_ID, childId: core.Bank.INCINERATOR_CONFIRM_CHILD, buttonNum: 1, slot: displaySlot + 1, itemId,
+        });
+        const burn = async (sourceSlot: number, itemId: number) => {
+            await dropOnIncinerator(sourceSlot, itemId);
+            confirmIncinerator(sourceSlot, itemId);
         };
 
         // Whole stack + neighbouring stack + a save snapshot taken after the mutation.
@@ -757,7 +765,10 @@ async function nativeDestroyConfirmation() {
             player.getBank(0).add(new core.Item(995, 5), false);
             player.getBank(0).add(new core.Item(556, 2), false);
         });
-        await openBankIncinerator(0, 995); key('1'); await resume(1);
+        await dropOnIncinerator(0, 995);
+        assert.equal(player.getBank(0).getAmount(995), 5, 'the drop alone burns nothing');
+        assert.equal(bankSaves.length, 0);
+        confirmIncinerator(0, 995);
         assert.equal(player.getBank(0).getAmount(995), 0, 'the whole bank stack is destroyed');
         assert.equal(player.getBank(0).getAmount(556), 2, 'the neighbouring stack is untouched');
         assert.equal(bankSaves.length, 1, 'the confirmed mutation requests a durable save');
@@ -769,54 +780,26 @@ async function nativeDestroyConfirmation() {
         assert.equal(player.getInterfaceId(), core.Bank.MAIN_INTERFACE_ID, 'confirming keeps the bank open');
         assert.equal(player.getStatus(), core.PlayerStatus.BANKING);
 
-        // Cancellation leaves the stack, its neighbour and persistence alone.
+        // A confirm naming another item than the slot holds burns nothing (a changed or reordered stack).
         openScene(0, () => {
             player.getBank(0).add(new core.Item(995, 5), false);
             player.getBank(0).add(new core.Item(556, 2), false);
         });
-        await openBankIncinerator(0, 995); key('2'); await resume(0);
-        assert.equal(player.getBank(0).getAmount(995), 5, 'cancelling leaves the bank stack');
-        assert.equal(player.getBank(0).getAmount(556), 2);
-        assert.equal(bankSaves.length, 1, 'cancelling does not request a save');
-        assert.equal(player.getInterfaceId(), core.Bank.MAIN_INTERFACE_ID, 'cancelling keeps the bank open');
-        assert.equal(player.getStatus(), core.PlayerStatus.BANKING);
-
-        // A changed amount invalidates the prompt.
-        openScene(0, () => player.getBank(0).add(new core.Item(995, 5), false));
-        await openBankIncinerator(0, 995);
-        player.getBank(0).getItems()[0].setAmount(4);
-        key('1'); await resume(1);
-        assert.equal(player.getBank(0).getAmount(995), 4, 'an amount change cannot destroy the stack');
-        assert.equal(bankSaves.length, 1, 'a stale prompt does not request a save');
-
-        // Reordering after the prompt cannot destroy the neighbour now in the original slot.
-        openScene(0, () => {
-            player.getBank(0).add(new core.Item(995, 5), false);
-            player.getBank(0).add(new core.Item(556, 2), false);
-        });
-        await openBankIncinerator(0, 995);
+        await dropOnIncinerator(0, 995);
         player.getBank(0).swap(0, 1);
-        key('1'); await resume(1);
+        confirmIncinerator(0, 995);
         assert.equal(player.getBank(0).getAmount(995), 5, 'the reordered source stack remains');
         assert.equal(player.getBank(0).getAmount(556), 2, 'the new occupant of the old slot remains');
-        assert.equal(bankSaves.length, 1, 'a reordered prompt does not request a save');
-
-        // A nested metadata change invalidates the prompt.
-        openScene(0, () => player.getBank(0).add(new core.Item(11907, 1, { charges: 5, state: { used: 0 } }), false));
-        await openBankIncinerator(0, 11907);
-        player.getBank(0).getItems()[0].getMeta().state.used = 1;
-        key('1'); await resume(1);
-        assert.equal(player.getBank(0).getAmount(11907), 1, 'a nested metadata change cannot destroy the stack');
-        assert.deepEqual(player.getBank(0).getItems()[0].getMeta(), { charges: 5, state: { used: 1 } });
-        assert.equal(bankSaves.length, 1, 'a stale metadata prompt does not request a save');
+        confirmIncinerator(5, 995);
+        assert.equal(player.getBank(0).getAmount(995), 5, 'an empty display slot burns nothing');
+        assert.equal(bankSaves.length, 1, 'refused confirmations do not request a save');
 
         // A bank item in a nonzero tab resolves through the actual display slot.
         openScene(2, () => {
             player.getBank(1).add(new core.Item(995, 4), false);
             player.getBank(2).add(new core.Item(556, 3), false);
         });
-        await openBankIncinerator(1, 556);
-        key('1'); await resume(1);
+        await burn(1, 556);
         assert.equal(player.getBank(2).getAmount(556), 0, 'the nonzero-tab stack is destroyed');
         assert.equal(player.getBank(1).getAmount(995), 4);
         assert.equal(bankSaves.length, 2);
@@ -826,8 +809,7 @@ async function nativeDestroyConfirmation() {
             player.getBank(1).add(new core.Item(556, 2), false);
             player.getBank(0).add(new core.Item(995, 5), false);
         });
-        await openBankIncinerator(1, 995);
-        key('1'); await resume(1);
+        await burn(1, 995);
         assert.equal(player.getBank(0).getAmount(995), 0, 'the all-items stack is destroyed');
         assert.equal(player.getBank(1).getAmount(556), 2);
         assert.equal(bankSaves.length, 3);
@@ -840,33 +822,16 @@ async function nativeDestroyConfirmation() {
         core.Bank.search(player, 'coins');
         assert.equal(player.isSearchingBank(), true);
         assert.equal(player.getBank(core.Bank.BANK_SEARCH_TAB_INDEX).getItems()[0].getId(), 995);
-        await openBankIncinerator(0, 995);
-        key('1'); await resume(1);
+        await burn(0, 995);
         assert.equal(player.getBank(0).getAmount(995), 0, 'the searched stack is destroyed');
         assert.equal(player.getBank(1).getAmount(556), 2);
         assert.equal(bankSaves.length, 4);
 
-        // Closed prompt: the old confirmation cannot destroy anything.
-        openScene(0, () => player.getBank(0).add(new core.Item(995, 5), false));
-        await openBankIncinerator(0, 995);
-        player.getPacketSender().sendInterfaceRemoval();
-        await connection.dispatch([{ type: 'dialogue_continue', widgetId: 584 << 16, childIndex: 1 }]); connection.processTurnPackets();
-        assert.equal(player.getBank(0).getAmount(995), 5, 'a closed prompt cannot destroy');
-        assert.equal(bankSaves.length, 4);
-
-        // Replaced 584: a later prompt is not ours, so it is neither confirmed nor closed.
-        openScene(0, () => player.getBank(0).add(new core.Item(995, 5), false));
-        await openBankIncinerator(0, 995);
-        DropItemPacketListener.destroyItemInterface(player, player.getBank(0).getItems()[0]);
-        await connection.dispatch([{ type: 'dialogue_continue', widgetId: 584 << 16, childIndex: 1 }]); connection.processTurnPackets();
-        assert.equal(player.getBank(0).getAmount(995), 5, 'a replacement prompt cannot destroy the bank stack');
-        assert.equal(player.getPacketSender().isChatboxInterface(584), true, 'the replacement UI is left open');
-        assert.equal(bankSaves.length, 4);
-
-        // Placeholders have nothing to destroy and never open a prompt.
+        // Placeholders have nothing to destroy.
         openScene(0, () => player.getBank(0).add(new core.Item(995, 0), false));
-        await dragOntoIncinerator(0, 995);
+        await burn(0, 995);
         assert.equal(player.getPacketSender().isChatboxInterface(584), false, 'a placeholder is not destroyed');
+        assert.equal(bankSaves.length, 4);
 
         // Refresh compacts nonzero tabs: a same-ID neighbour is not the deleted stack.
         const discarded: any[] = [];
@@ -877,7 +842,7 @@ async function nativeDestroyConfirmation() {
             player.getBank(1).add(new core.Item(11907, 1, { charges: 5 }), false);
             player.getBank(1).add(new core.Item(11907, 1, { charges: 10 }), false);
         });
-        await openBankIncinerator(0, 11907); key('1'); await resume(1);
+        await burn(0, 11907);
         assert.deepEqual(player.getBank(1).getValidItems().map((item: any) => item.getMeta()), [{ charges: 10 }]);
         assert.equal(bankSaves.length, 5, 'compaction cannot suppress the successful removal save');
         assert.deepEqual(discarded.map(item => item.getMeta()), [{ charges: 5 }], 'the removed stack reaches its owner');
@@ -966,18 +931,20 @@ async function nativeSpecialOrbSendsOneServerAuthoritativeInput() {
         setPacketSocket(socket);
         const client: any = {
             cs2Vm: vm, varManager: vm.context.varManager, applyAudioVarpChange() {}, setRoofsHidden() {},
-            settings: { leftClickOpensMenu: false }, mouseCamEnabled: true,
+            settings: { leftClickOpensMenu: false }, mouseCamEnabled: true, scheduleMobilePopoutLayout() {}, inputManager: { setMinimenuLongPressMs() {} },
         };
         // The callback re-applies the control-setting vars on every varp change; run the real method.
         const vars = require('../common/vars');
         const { ClientState } = require('../game/ClientState');
         const controlSettings: any = { exports: null };
+        // Every constant common/vars exports is in scope, so a var the method starts to read does not need a new parameter here.
+        const varNames = Object.keys(vars).filter((name) => /^[A-Z][A-Z0-9_]*$/.test(name));
         new Function(
-            'VARP_MOUSE_BUTTONS', 'VARBIT_MOUSECAM_DISABLED', 'VARBIT_FOLLOWEROPS_DEPRIORITISED', 'ClientState', 'module',
+            ...varNames, 'ClientState', 'module',
             ts.transpileModule('module.exports = (' + controlSettingVars + ');', {
                 compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
             }).outputText,
-        )(vars.VARP_MOUSE_BUTTONS, vars.VARBIT_MOUSECAM_DISABLED, vars.VARBIT_FOLLOWEROPS_DEPRIORITISED, ClientState, controlSettings);
+        )(...varNames.map((name) => vars[name]), ClientState, controlSettings);
         client.applyControlSettingVars = controlSettings.exports;
         const body = ts.transpileModule('module.exports = (' + varpCallback + ');', {
             compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS },
@@ -987,8 +954,8 @@ async function nativeSpecialOrbSendsOneServerAuthoritativeInput() {
             const exported: any = { exports: null };
             new Function(
                 'TRANSMIT_VARPS', 'sendVarpTransmit', 'isServerConnected', 'markVarTransmit',
-                'VARP_OPTION_RUN', 'VARP_OPTION_ATTACK_PRIORITY_PLAYER', 'VARP_OPTION_ATTACK_PRIORITY_NPC', 'module', body,
-            ).call(client, transmitted, sendVarpTransmit, () => true, () => {}, 173, 1107, 1306, exported);
+                'VARP_OPTION_RUN', 'VARP_OPTION_ATTACK_PRIORITY_PLAYER', 'VARP_OPTION_ATTACK_PRIORITY_NPC', 'VARP_POPOUT_PANEL_SETTINGS', 'markStockTransmit', 'module', body,
+            ).call(client, transmitted, sendVarpTransmit, () => true, () => {}, 173, 1107, 1306, 3417, () => {}, exported);
             vm.context.varManager.onVarpChange = exported.exports;
         };
         installVarpCallback();

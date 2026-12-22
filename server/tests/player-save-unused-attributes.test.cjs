@@ -81,6 +81,44 @@ test("an attribute registered after the login is the player's once they have a v
   assert.deepEqual(saved(player), {}, "the default is saved under neither spelling");
 });
 
+test("an attribute registered after the login, set and then removed, stays removed", () => {
+  const player = load({ "test-late:removed": 4, "test-late:cleared": 5 });
+  PlayerSave.persistAttribute("test-late:removed");
+  PlayerSave.persistAttribute("test-late:cleared", null);
+  player.setAttribute("test-late:removed", 9);
+  player.setAttribute("test-late:removed", undefined);
+  player.setAttribute("test-late:cleared", undefined);
+  assert.deepEqual(saved(player), {});
+});
+
+test("a save's kept values are its own: changing them changes neither the player nor a later save", () => {
+  const player = load({ "test-copy:pouch": [{ id: 556, amount: 3 }] });
+  const first = saved(player);
+  first["test-copy:pouch"][0].amount = 99;
+  first["test-copy:pouch"].push(null);
+  assert.deepEqual(saved(player), { "test-copy:pouch": [{ id: 556, amount: 3 }] });
+});
+
+test("an attribute bound to a place holds only near where it was saved, across worlds that do not register it", () => {
+  const room = [["test-room:inside", false, { boundToPlace: true }], ["test-room:kills", 0]];
+  const visit = (options) => world({ name: "visitor", ...options });
+  assert.deepEqual(visit({ register: room, at: [8300, 1700, 0], set: { "test-room:inside": true, "test-room:kills": 3 } }).places, { "test-room:inside": [8300, 1700, 0] });
+  assert.equal(visit({ register: room }).loaded["test-room:inside"], true, "a login where they left");
+  assert.deepEqual(visit({ register: [], at: [3222, 3218, 0] }).places, { "test-room:inside": [8300, 1700, 0] });
+  const back = visit({ register: room });
+  assert.deepEqual(back.loaded, { "test-room:inside": false, "test-room:kills": 3 });
+  assert.deepEqual(back.displaced, { "test-room:inside": true });
+  assert.deepEqual([back.saved, back.places], [{ "test-room:kills": 3 }, null], "it is cleared");
+});
+
+test("an unmade save keeps no places", () => {
+  PlayerSave.persistAttribute("test-reset:inside", false, { boundToPlace: true });
+  const save = PlayerSave.fromPlayer(load({ "test-reset:inside": true }));
+  assert.deepEqual(Object.keys(save.attributePlaces), ["test-reset:inside"]);
+  save.unmake();
+  assert.equal(save.attributePlaces, undefined);
+});
+
 test("a camelCase key is kept as it is and loads under its kebab-case one where that is registered", () => {
   const kept = PlayerSave.fromPlayer(load({ "testOld:defender": true }));
   assert.deepEqual(kept.attributes, { "testOld:defender": true });

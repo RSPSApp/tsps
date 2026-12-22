@@ -600,7 +600,7 @@ function createArea() {
 }
 function enter({player,objectId}) {
   if(objectId!==RAID_ENTRANCE)return false;
-  if(player.getAttribute(TREASURE_READY_ATTRIBUTE)===true){restoreCompletedRaid(player);return true;}
+  if(player.getAttribute(TREASURE_READY_ATTRIBUTE)){restoreCompletedRaid(player);return true;}
   if(!player.getAttribute(PARTY_ATTRIBUTE))return false;
   // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
   const lock = { player, name: "Verzik Vitur", notify: true, locked: false };
@@ -744,7 +744,8 @@ function item(event) {
   api.emitCustomEvent("potions:apply-stamina",{player,durationMs:60_000});
 }
 function restoreCompletedRaid(player) {
-  if(RAIDS.has(player)||player.getAttribute(TREASURE_READY_ATTRIBUTE)!==true)return false;
+  if(RAIDS.has(player)||!player.getAttribute(TREASURE_READY_ATTRIBUTE))return false;
+  player.setAttribute(TREASURE_READY_ATTRIBUTE,true);
   const area=createArea(),raid={player,area,npcs:new Set(),objects:new Set(),effects:[],pools:[],room:5,mode:"entry",complete:true,started:false,rewardReady:false,rewardClaimed:false};
   RAIDS.set(player,raid);area.enter(player);player.getMovementQueue?.().setBlockMovement?.(false);player.moveTo(loc(ROOMS[5].entry));
   raid.stranger=spawn(raid,core.NpcIdentifiers.MYSTERIOUS_STRANGER_4,[ROOMS[5].entry[0]+1,ROOMS[5].entry[1],ROOMS[5].entry[2]]);
@@ -754,7 +755,9 @@ function restoreCompletedRaid(player) {
   return true;
 }
 function login({player}) {
-  if(restoreCompletedRaid(player))return;
+  // Somewhere else than they left the raid: the reward waits for them to enter the Theatre again.
+  if(api.displacedAttribute(player,TREASURE_READY_ATTRIBUTE))player.setAttribute(TREASURE_READY_ATTRIBUTE,"waiting");
+  if(player.getAttribute(TREASURE_READY_ATTRIBUTE)===true&&restoreCompletedRaid(player))return;
   // The party raid brings its own back (Raid.returnAfterLogout) and puts everyone else out.
 }
 module.exports=function registerEntryTheatreOfBlood(pluginApi) {
@@ -765,7 +768,7 @@ module.exports=function registerEntryTheatreOfBlood(pluginApi) {
     hits(npc,player) { return [new core.PendingHit(npc,player,this)]; }
   }
   NYLO_METHODS=[core.CombatType.MELEE,core.CombatType.RANGED,core.CombatType.MAGIC].map(type=>new NylocasCombatMethod(type));
-  api.persistAttribute(TREASURE_READY_ATTRIBUTE);
+  api.persistAttribute(TREASURE_READY_ATTRIBUTE, undefined, { boundToPlace: true });
   api.onObjectInteraction("Theatre of Blood",{Enter:enter});
   api.onObjectInteraction("Barrier",{Pass:barrier});
   api.onObjectInteraction("Formidable passage",{Enter:passage,"Quick-Enter":passage});

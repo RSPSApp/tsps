@@ -1506,8 +1506,15 @@ export interface PluginApi {
    * Save and restore this player attribute; values must be JSON-compatible.
    * With a default, a value equal to it isn't saved, and a save without the key loads it.
    * A saved attribute no plugin registers on this world isn't loaded, and stays in the save as it is.
+   * `boundToPlace` is for the mark of being in a room or a scene, which moves the player out at login:
+   * a player who loads away from where it was saved doesn't get it (see displacedAttribute).
    */
-  persistAttribute(key: string, defaultValue?: unknown): void;
+  persistAttribute(key: string, defaultValue?: unknown, options?: { boundToPlace?: boolean }): void;
+  /**
+   * The value of a `boundToPlace` attribute this login left out, because the player loaded somewhere
+   * else than it was saved: content that lends items or takes a fee settles it without moving them.
+   */
+  displacedAttribute(player: any, key: string): unknown;
   setPlayerPersistence(persistence: PlayerPersistence): void;
   setExperienceRate(rate: number): void;
   /**

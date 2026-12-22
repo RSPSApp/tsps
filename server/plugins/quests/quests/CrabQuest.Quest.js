@@ -2337,7 +2337,7 @@ module.exports = function registerCrabQuestQuest(api) {
   api.persistAttribute(MATERIALS_FISHED_ATTRIBUTE);
   api.persistAttribute(FLOATSAM_CAUGHT_ATTRIBUTE, 0);
   api.persistAttribute(BAND_COMPLETE_ATTRIBUTE, false);
-  api.persistAttribute(IN_INSTANCE_ATTRIBUTE, false);
+  api.persistAttribute(IN_INSTANCE_ATTRIBUTE, false, { boundToPlace: true });
   api.persistAttribute(INSTRUMENT_MADE_ATTRIBUTE);
   api.persistAttribute(INSTRUMENT_NAME_ATTRIBUTE);
   api.persistAttribute(MAGIC_TREE_MET_ATTRIBUTE);

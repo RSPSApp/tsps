@@ -845,7 +845,7 @@ function echoShutdown() { for (const player of [...ECHO_FIGHTS.keys()]) hesporiL
 function attachEcho(pluginApi) {
     api = pluginApi;
     api.persistAttribute(ECHO_LOOT_ATTRIBUTE, []);
-    api.persistAttribute(ECHO_INSIDE_ATTRIBUTE);
+    api.persistAttribute(ECHO_INSIDE_ATTRIBUTE, undefined, { boundToPlace: true });
     api.onCustomEvent("echo-boss:start", startEcho);
     api.onPlayerLogin(echoLogin);
     api.onServerShutdown(echoShutdown);

@@ -420,13 +420,14 @@ function clearGameItems(player) {
 
 /** Logged in from a mid-game save with no game to return to: the game's items go and the lobby, as leaving does. */
 function recoverOnLogin({ player }) {
+  if (Common.api.displacedAttribute(player, IN_GAME_ATTRIBUTE)) clearGameItems(player);
   if (player.getAttribute(IN_GAME_ATTRIBUTE) !== true || current?.teams.has(player)) return;
   clearGameItems(player);
   player.moveTo(Common.toLocation(Common.data.lobby.afterGame));
 }
 
 function attachMatch(api) {
-  api.persistAttribute(IN_GAME_ATTRIBUTE, false);
+  api.persistAttribute(IN_GAME_ATTRIBUTE, false, { boundToPlace: true });
   api.onPlayerLogin(recoverOnLogin);
   api.onCustomEvent("price-checker:logout", ({ player }) => {
     if (current?.teams.has(player)) clearGameItems(player);

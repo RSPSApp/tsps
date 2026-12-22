@@ -210,7 +210,7 @@ module.exports = function registerWhileGuthixSleeps(api) {
   require('../wgs/Temple.WhileGuthixSleeps')(context);
   require('../wgs/Stone.WhileGuthixSleeps')(context);
   require('../wgs/Rewards.WhileGuthixSleeps')(context);
-  for(const key of ATTRIBUTES)api.persistAttribute(key);
+  for(const key of ATTRIBUTES)api.persistAttribute(key,undefined,{boundToPlace:key==='while-guthix-sleeps:in-base'});
   api.onNpcInteraction('Ivy Sophista',{'Talk-to':ivy});
   api.onNpcInteraction('Thaerisk',{'Talk-to':thaerisk});
   api.onNpcInteraction('Khazard Launderer',{'Talk-to':launderer});

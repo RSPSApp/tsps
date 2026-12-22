@@ -114,9 +114,17 @@ another league or Deadman iteration) aren't on the player, and every save of tha
 for the next world that registers them.
 
 - A registered attribute is saved from the player: a value equal to its default, or removed, isn't in the save.
-- An attribute registered after the login is saved from the player once they have a value for it.
+- An attribute registered after the login is saved from the player once it has been set on them. Set and then
+  removed, it stays removed.
 - A value content sets for an attribute nothing registers isn't saved.
 - `PlayerSave.unmake` keeps only the login tokens, and each profile (main, league, Deadman, Hardcore) has its own save.
+- `{ boundToPlace: true }` as the third argument is for the mark of being in a room or a scene, which moves the player
+  out at login. The save has the tile it was saved at (`attributePlaces`), and a login more than 32 tiles from there, or
+  on another plane, starts at the default: the player stays where they are and the mark is cleared. A mark saved
+  without a tile holds everywhere. Content that lends items or owes something back settles that with
+  `api.displacedAttribute(player, key)`, the value left out at this login.
+- A login handler that puts belongings back takes only the content's own items; what else the player has by then is
+  theirs and stays, or comes back beside them.
 - An attribute whose plugin is gone for good stays in the save. To drop it, register it and set it to its default.
 
 ## Development restarts on Windows

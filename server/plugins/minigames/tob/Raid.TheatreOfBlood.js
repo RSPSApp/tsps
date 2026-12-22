@@ -176,9 +176,15 @@ function leaveTheatreItems(player) {
  * Back after a logout: into the party's room if the raid is still on. If it isn't, a logout
  * mid-fight was a death, and the items go to the retrieval chest; anyone still standing in
  * the theatre (a save made mid-raid, a Blood Moon Rises encounter) is put outside. Whoever
- * doesn't go back in leaves the Theatre's own items behind.
+ * doesn't go back in leaves the Theatre's own items behind. One who logs in somewhere else than they
+ * left it is no longer in the raid, and stays where they are.
  */
 function returnAfterLogout({ player }) {
+  const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
+  if (away) {
+    Raid.byId(away.raid)?.forget(player);
+    leaveTheatreItems(player);
+  }
   const left = player.getAttribute(Raid.ATTR_LOGOUT);
   if (left) {
     const raid = Raid.byId(left.raid);
@@ -220,7 +226,7 @@ function routeToTreasureRoom(event) {
 
 module.exports = function registerTheatreRaid(api) {
   Shared.bind(api);
-  api.persistAttribute(Raid.ATTR_LOGOUT);
+  api.persistAttribute(Raid.ATTR_LOGOUT, undefined, { boundToPlace: true });
   Shared.onObject(api, OBJECT.BARRIER, passBarrier);
   Shared.onObject(api, [OBJECT.PASSAGE, OBJECT.XARPUS_DOOR, OBJECT.TREASURE_ROOM], usePassage);
   api.onObjectRoute(routeToTreasureRoom);

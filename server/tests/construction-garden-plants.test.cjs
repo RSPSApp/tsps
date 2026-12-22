@@ -72,7 +72,8 @@ test("a plant needs a watering can with water", () => {
   assert.ok(House.getBuildMaterials(player, null, undefined, plant) instanceof Map);
 });
 
-// Wiki (Formal garden, Hedging): bagged plants take a watering can alone; no saw or hammer.
+// Wiki (Formal garden, Hedging): bagged plants take a watering can alone; no saw or hammer. Recordings 911430,
+// 923299 and 923725 plant with neither.
 test("a plant is built without a saw and hammer, and other furniture still needs them", () => {
   const plant = Data.BUILDABLE_BY_KEY.get("PLANT");
   const withCan = builder("Watering can(1)", false);

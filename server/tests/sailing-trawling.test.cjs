@@ -1110,3 +1110,26 @@ test("the cargo hold refuses whoever works a net on the click, from every net, a
     }
   }
 });
+
+test("five minutes without a click or a key end the work; any other click keeps it going", () => {
+  const at = sloopAt("Sunset Bay", { phase: 1110 });
+  const { captain, hotspots: [starboard] } = at;
+  const numb = "<col=ef1020>Your hands grow numb from holding the net in place for a long time without moving.</col>";
+  try {
+    withRandom(MISS, () => {
+      at.click(captain, starboard, "Operate");
+      captain.lastInputCycle = World.processCycle;
+      at.tick(400);
+      // Something else in the client, such as a tab.
+      captain.lastInputCycle = World.processCycle;
+      at.tick(499);
+      assert.equal(captain.varbits.get(19103), starboard + 1);
+      assert.ok(!captain.chat.includes(numb));
+      at.tick(1);
+    });
+    assert.equal(captain.chat.at(-1), numb);
+    assert.equal(captain.varbits.get(19103), 0);
+  } finally {
+    at.leave();
+  }
+});

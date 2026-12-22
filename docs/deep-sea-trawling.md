@@ -94,6 +94,10 @@ Rope, linen, hemp and cotton, on the skiff's one net hotspot and the sloop's two
   tick 3881) and not at 10 (907 tick 3880), and `E6_TMkNIGV0` (16 March 2026, 340 to 364) shows one catching at
   about 8.75. That it is a square, and that it is eight tiles, is inferred: a circle does not fit the video, and
   no distance from the middle of the boat fits the recordings. Each net checks for itself.
+- **Idling.** Five minutes without any input to the client end the work, with "Your hands grow numb from
+  holding the net in place for a long time without moving." Jagex's news post of 15 July 2026 and the Wiki's
+  Sailing page (15438212) say no interaction with the client; its Deep sea trawling page says with the net. Any click
+  or key counts here (`Player.lastInputCycle`). Live also counts mouse and camera movement, which this client does not send.
 - **Depth.** Lower and Raise, on the net or the side panel, move it a step at once. A net's depth is
   the net's: everyone at it shares it, and a boat's two nets are apart.
 - **Levels.** The net's Sailing level counts on every roll, so a boost has to last; the shoal's

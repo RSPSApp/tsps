@@ -71,6 +71,8 @@ module.exports = {
   spam, fishName, netDepth, netMoved, shoalMoved, caught,
   OPERATE: "You begin operating the trawling net...",
   NEEDS_LOWERING: "The net will need lowering to begin catching fish from any nearby shoals.",
+  /** Its colour is the Wiki's (Deep sea trawling 15435465, Changes). */
+  NUMB: coloured("ef1020", "Your hands grow numb from holding the net in place for a long time without moving."),
   PAINT: coloured(PURPLE, "You've received some paint!"),
   EXTRA_FISH: "Trawler's trust: You catch an additional fish.",
   noSpace: (itemId) => `Your net has no more space for any ${common.core().CacheDefinitions.getItem(itemId).name.toLowerCase()}.`,

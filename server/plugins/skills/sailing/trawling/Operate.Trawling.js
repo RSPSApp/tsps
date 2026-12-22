@@ -20,6 +20,8 @@ const { DEPTH, species } = common;
 
 const ROLL_TICKS = 3;
 const CLICKED_ROLL_TICKS = 2;
+/** Five minutes without a word from the player's client end the work (update of 15 July 2026). */
+const IDLE_TICKS = 500;
 const ANGLERS_PAINT = 32096;
 /** One in this many catches, a mixed shoal's more often (Wiki, Angler's paint 15370630). */
 const PAINT_ONE_IN = 18000;
@@ -32,7 +34,7 @@ const fishingLine = (kind) => `You need a Fishing level of ${kind.level} to catc
 const NO_FURTHER = "The net won't go any deeper.";
 const ALREADY_RAISED = "The net is already out of the water.";
 
-/** Everyone at a net: { boat, owned, net, stance, told }. */
+/** Everyone at a net: { boat, owned, net, stance, told, since }. */
 const sessions = new Map();
 /** The tick each player's last roll came on, which a new click cannot shorten. */
 const lastRolls = new WeakMap();
@@ -121,7 +123,7 @@ function operate(event) {
     stop(player);
     // A crewmate at the net leaves it to the player, as at a hook: the captain's crew, whoever takes it.
     PluginManager.emitCustomEvent("sailing:hook-taken", { player: Sailing.ownerOf(boat), by: player, boat, hotspot: net.hotspot });
-    session = { boat, owned, net, stance: player.getLocation().clone(), told: undefined };
+    session = { boat, owned, net, stance: player.getLocation().clone(), told: undefined, since: common.clock() };
     sessions.set(player, session);
     const sender = player.getPacketSender();
     sender.sendVarbit(VARBIT.HOTSPOT_NUMBER, net.hotspot + 1);
@@ -131,6 +133,7 @@ function operate(event) {
   player.sendMessage(lines.OPERATE);
   describe(player, session);
   session.clicked = true;
+  session.since = common.clock();
   return true;
 }
 
@@ -261,6 +264,13 @@ function pose(player, { net }, depth, shoal) {
 
 function workNet(player, session) {
   if (!stillAt(player, session) || refused(player, session)) {
+    stop(player);
+    return;
+  }
+  // Jagex's news post has it as no interaction "with the client", so any click or key counts, not the
+  // net's alone. Mouse and camera movement are not sent to the server.
+  if (common.clock() - Math.max(session.since, player.lastInputCycle ?? 0) >= IDLE_TICKS) {
+    player.sendMessage(lines.NUMB);
     stop(player);
     return;
   }

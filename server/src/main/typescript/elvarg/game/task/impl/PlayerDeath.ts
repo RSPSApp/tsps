@@ -491,6 +491,41 @@ export class PlayerDeathTask extends Task {
     }
 
     /**
+     * `player-death:pvp-ground` { player, location, level }: ground outside the Wilderness where a player kill costs
+     * the victim's items what it does in the Wilderness (Bounty Hunter's arena). The content that owns the ground
+     * answers the Wilderness level its deaths count as; `level` stays null everywhere else.
+     */
+    private static claimedPvpLevel(player: Player, location: Location | null | undefined): number | null {
+        const query: { player: Player; location: Location | null | undefined; level: number | null } =
+            { player, location, level: null };
+        PluginManager.emitCustomEvent("player-death:pvp-ground", query);
+        return query.level;
+    }
+
+    /**
+     * Whether a death is a dangerous PvP one, which the items that break, split or lose their ether to a player killer
+     * ask (docs/items-kept-on-death.md, "Which deaths are PvP deaths"): killed by another player, on Wilderness or
+     * PvP-world ground (`Wilderness.isIn`) or on ground its content claims (`player-death:pvp-ground`). Only the victim's
+     * tile counts: a killer who leaves during the death animation does not undo the loss.
+     */
+    public static isPvpDeath(player: Player, killer: Player | null | undefined,
+        location: Location | null | undefined = player.getLocation()): boolean {
+        if (!killer || killer === player || killer.isPlayer?.() === false) return false;
+        return Wilderness.isInLocation(location) || PlayerDeathTask.claimedPvpLevel(player, location) != null;
+    }
+
+    /**
+     * The Wilderness level a death counts as, for the rules that change above level 20. On claimed ground a player
+     * kill has the level its content answered, and any other death none, whatever the Wilderness strips say there.
+     */
+    public static deathWildernessLevel(player: Player, byPlayer: boolean): number {
+        const location = player.getLocation();
+        const claimed = PlayerDeathTask.claimedPvpLevel(player, location);
+        if (claimed != null) return byPlayer ? claimed : 0;
+        return Number(Wilderness.levelAt(location.getX(), location.getY())) || 0;
+    }
+
+    /**
      * How many items a death keeps: the usual count (three, none skulled, one more with Protect Item), then
      * what a mode says (`player-death:kept-count` { player, killer, playerKill, skulled, count }: a mode plugin may
      * change `count`; nothing listens on an ordinary world). `killer` is the player who killed `player`, if any.
@@ -517,11 +552,6 @@ export class PlayerDeathTask extends Task {
         return (player.getSkullTimer() > 0 ? 0 : 3) + (protectItem ? 1 : 0);
     }
 
-    /**
-     * Killed by a player in the Wilderness, an unkept item with tradeable components (an upgraded
-     * Nightmare staff: the staff and its orb, `deathComponents` in item-gameplay.json) drops as
-     * those components for the killer, and the item itself is gone (Wiki).
-     */
     /** The item id in each inventory and equipment slot, -1 where empty. */
     private static slotLayout(player: Player): { inventory: number[]; equipment: number[] } {
         const ids = (items: Item[]) => items.map((item) => (item && item.getId() > 0 && item.getAmount() > 0 ? item.getId() : -1));
@@ -538,8 +568,13 @@ export class PlayerDeathTask extends Task {
             && player.getAttribute(MORTAL_DEVELOPER_ATTRIBUTE) !== true;
     }
 
+    /**
+     * On a PvP death (`isPvpDeath`), an unkept item with tradeable components (an upgraded
+     * Nightmare staff: the staff and its orb, `deathComponents` in item-gameplay.json) drops as
+     * those components for the killer, and the item itself is gone (Wiki).
+     */
     private static splitIntoComponents(player: Player, killer: Player | null | undefined, kept: Item[], items: Item[]): Item[] {
-        if (!killer || killer === player || !Wilderness.isIn(player)) return items;
+        if (!PlayerDeathTask.isPvpDeath(player, killer)) return items;
         if (PlayerDeathTask.keepsEverything(player)) return items;
         return items.flatMap((item) => {
             const components = item.getDefinition().getDeathComponents();

@@ -37240,7 +37240,8 @@
             "server/plugins/items/LootKeys.plugin.js",
             "server/tests/bounty-hunter.test.cjs",
             "server/tests/bounty-hunter-bots.test.cjs",
-            "server/tests/bounty-hunter-rewards.test.cjs"
+            "server/tests/bounty-hunter-rewards.test.cjs",
+            "server/tests/bounty-hunter-pvp-death-items.test.cjs"
           ],
           "devNotes": [
             "Main 62d662706: #1478 spawn tiles reachable from a fort gate, complete bot kits after death, and 60 bots in five level bands.",
@@ -37253,7 +37254,8 @@
             "Main 82657e165: #1603 crater deaths no longer disconnect browser-world players and bots are weighted by style; #1605 researched PvP bot builds with wearable gear and switches.",
             "Main 3b61a15a8 (6 November 2026): #2227 Bounty Hunter: show fake XP drops when combat XP is blocked; #2388 fix: match the four-tick player death window; #2397 Stop coffers and Nex's chest losing what a stack can't hold; #2695 Fix rev 241 client actions the server dropped or misrouted (Accept Aid, teleport warnings, furnace, nexus, clans, fairy log, close buttons). Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4228 Wilderness teleports: warn before the spells and tablets, as live. #4002 Bounty Hunter: the coffer takes coins from the bank too. #3228 fix: the phoenix necklace heals the wearer at 20% Hitpoints. 4 merged PRs changed recorded implementation files for this entry.",
-            "2026-11-24, main 74609edfe: Presets are allowed in the safe lobby (https://github.com/RSPSApp/tsps/pull/4608), the rogue level difference is configurable (https://github.com/RSPSApp/tsps/pull/4449), Teleport to Target names the Tele Block time left (https://github.com/RSPSApp/tsps/pull/4953) and Zuriel's staff (bh) is limited to the permitted PvP areas (https://github.com/RSPSApp/tsps/pull/5617). All tasks stay done."
+            "2026-11-24, main 74609edfe: Presets are allowed in the safe lobby (https://github.com/RSPSApp/tsps/pull/4608), the rogue level difference is configurable (https://github.com/RSPSApp/tsps/pull/4449), Teleport to Target names the Tele Block time left (https://github.com/RSPSApp/tsps/pull/4953) and Zuriel's staff (bh) is limited to the permitted PvP areas (https://github.com/RSPSApp/tsps/pull/5617). All tasks stay done.",
+            "2026-12-22, branch fix/bounty-hunter-pvp-death-6002 (refs https://github.com/RSPSApp/tsps/issues/6002): a player killed by another player in the arena now loses items as in any other dangerous PvP death, by the rules below level 20 Wilderness: unprotected capes, defenders and Void break and pay the killer their repair cost, Barrows and Moon pieces drop broken, the Neitiznot faceguard, black mask (i), Slayer helmet (i), upgraded Nightmare staffs, Avernic treads and bonecrusher necklace drop as their parts, ether weapons lose their ether, and Dizana's quiver breaks (on the arena's west side it was destroyed, even by an NPC, because the Wilderness level strip reaches there). The item plugins ask one shared check, PlayerDeathTask.isPvpDeath, and the arena answers it; it does not become a PvP zone, and these rules stay off in Fort Daimon and for deaths to anything but a player. Sources: Bounty Hunter is Back! (24 May 2023; Wiki revision 14413029) and Items Kept on Death (revision 15433911); no recording of an arena death was found. Verified by server/tests/bounty-hunter-pvp-death-items.test.cjs and by real kills on a local server. All tasks stay done. Limits: the Items Kept on Death preview goes by its own toggles, not by the arena; docs/items-kept-on-death.md lists the rest."
           ],
           "taskDetails": [
             {

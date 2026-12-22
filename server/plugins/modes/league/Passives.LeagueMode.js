@@ -86,6 +86,12 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
+/** Joining Demonic Pacts completes "I was here first!" (Wiki: League changes); completing it again does nothing. */
+function hereFirst({ player }) {
+  if (!player || Common.leagueOf(player) !== 6) return;
+  Common.later(player, 1, () => Common.api.emitCustomEvent("combat-achievements:complete", { player, task: "I was here first!" }));
+}
+
 /** Demonic Pacts' starting master is Chaeldar: master levels do not gate assignments. Task requirements still apply. */
 function slayerMasterAccess(request) {
   if (request?.player && Common.leagueOf(request.player) === 6) request.allowed = true;
@@ -260,6 +266,7 @@ module.exports = function attach(api) {
   api.persistAttribute(REFUNDED_ATTRIBUTE, false);
   // Login runs before Slayer restores its saved unlocks, so ask a tick later; the relic unlock is immediate.
   api.onCustomEvent("league:login", refundBiggerAndBadderLater);
+  api.onCustomEvent("league:login", hereFirst);
   api.onCustomEvent("league:relic-unlocked", refundBiggerAndBadder);
   api.registerRunEnergyDrainModifier(runEnergyDrain);
   api.onCanGainExperience(combatExperience);

@@ -4,15 +4,16 @@
  * Olaf's Quest inside the Brine Rat Cavern: the picture wall, the broken walkway, the rusty gate and
  * the shipwreck's chest.
  *
- * Every id, tile, message and tick below comes from three rsprox recordings:
- *   OA 5c233a3a07df4e2fa5e7d38ec2bddf4c, OB 262fc23ac5d74db8bb3016c683aefb16 and
- *   OL 9834b296c050474f88565f5f718f2e42 (https://rsprox.com/recordings/<id>).
+ * Main recordings (https://rsprox.com/recordings/<id>):
+ *   OA 5c233a3a07df4e2fa5e7d38ec2bddf4c, OB 262fc23ac5d74db8bb3016c683aefb16,
+ *   OL 9834b296c050474f88565f5f718f2e42 and b2614bb21a4d4a9c917e44aaf5e3671b (the gate fall).
  * "Ours" marks what none of them shows.
  */
 const PassThroughLoc = require("../../objects/PassThroughLoc");
 
 module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
   const {
+    CacheDefinitions,
     CountdownTask,
     Direction,
     ForceMovement,
@@ -186,9 +187,8 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
 
   const FALLS_ATTRIBUTE = "quest.olafs_quest.falls";
   const FALLS_VARBIT = 3549;
-  /** Ours: OB falls on two of four tries, both at the first section; nothing shows the real odds. */
+  /** Ours: the recordings show where players slip, but not the odds. */
   const FALL_CHANCE = 0.5;
-  const MOST_FALLS = 2;
   const FALL_ANIMATION_ID = 6124;
   /** ForceMovement's own direction number; live sends the angle, 1024 (OB t11355, t11581). */
   const FACING_NORTH = 2;
@@ -210,13 +210,13 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
     const wash = () => player.moveTo(new Location(WASHED_UP.x, WASHED_UP.y, 0));
     player.setAttribute(FALLS_ATTRIBUTE, falls(player) + 1);
     varbit(player, FALLS_VARBIT, falls(player));
-    let inWater = false;
+    let waterTile = null;
     scenes.play(player, {
       1: () => {
         player.sendMessage("You slip and fall off the slippery, rotten walkway!");
         const from = player.getLocation().clone();
-        inWater = true;
-        player.moveTo(new Location(from.getX(), from.getY() + 2, 0));
+        waterTile = new Location(from.getX(), from.getY() + 2, 0);
+        player.moveTo(waterTile);
         player.setForceMovement(new ForceMovement(from, new Location(0, 2), 0, 20, FACING_NORTH, FALL_ANIMATION_ID));
       },
       2: () => {
@@ -225,7 +225,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
         scenes.fade(player, true);
       },
       5: () => {
-        inWater = false;
+        waterTile = null;
         wash();
       },
       7: () => scenes.fade(player, false),
@@ -238,8 +238,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
         player.setForceMovement(null);
         scenes.closeFade(player);
         // Logging out mid-fall must not leave them in the water.
-        const at = player.getLocation();
-        if (inWater && at.getX() === 2721 && at.getY() === WALKWAY_Y + 2) wash();
+        if (waterTile?.equals(player.getLocation())) wash();
       },
     });
   }
@@ -266,7 +265,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
       player.sendMessage("You need three ropes to secure the barrel in place."); // ours
       return;
     }
-    if (section.falls && player.getLocation().getX() < section.x && falls(player) < MOST_FALLS && Math.random() < FALL_CHANCE) {
+    if (section.falls && player.getLocation().getX() < section.x && Math.random() < FALL_CHANCE) {
       fallOff(player);
       return;
     }
@@ -324,9 +323,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
   const GATE_KEY_COMPONENT = 14;
   const GATE_TEXT = "This gate has several locks, which seem to match with the rusty key's handle.";
   const GATE_OPEN_SCRIPT_ARGS = [2762262, 0];
-  /** The five keys, 11039-11043; the window shows models 24144-24148 in the same order. */
   const FIRST_KEY_ID = ItemIdentifiers.KEY_12;
-  const FIRST_KEY_MODEL_ID = 24144;
   const KEY_IDS = [0, 1, 2, 3, 4].map((offset) => FIRST_KEY_ID + offset);
   /** Lock component to the key it takes: square, cross, triangle, circle, star. */
   const LOCKS = new Map([[9, 11040], [10, 11039], [11, 11041], [12, 11042], [13, 11043]]);
@@ -342,6 +339,11 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
       walkThrough(player, gate, GATE_OPEN_ID); // ours: no recording goes back through it
       return;
     }
+    // b2614bb2 t21944-21945: both sections repaired, then a slip on the gate tile.
+    if (player.getLocation().equals(gate.getLocation()) && Math.random() < FALL_CHANCE) {
+      fallOff(player);
+      return;
+    }
     const keyId = usedKeyId ?? heldKey(player);
     if (keyId === null) {
       player.sendMessage("The gate is locked. One of the skeletons here must carry a key."); // ours
@@ -351,7 +353,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
       const uid = (GATE_INTERFACE_ID << 16) | GATE_KEY_COMPONENT;
       gateByPlayer.set(player, { gate, keyId });
       player.getPacketSender()
-        .sendInterfaceRawModel(uid, FIRST_KEY_MODEL_ID + (keyId - FIRST_KEY_ID))
+        .sendInterfaceRawModel(uid, CacheDefinitions.getItem(keyId).model)
         .sendInterfaceAngle(uid, 500, 510, 247)
         .sendInterfaceScript(OPEN_SCRIPT_ID, GATE_OPEN_SCRIPT_ARGS)
         .sendInterface(GATE_INTERFACE_ID);
@@ -384,7 +386,8 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
   /** The key only its finder can see, gone after five minutes (OB t11740). */
   function dropKey(player, npc) {
     if (quest().getStage(player) < stages.IN_CAVE) return;
-    if (bits.has(player, bits.GATE_OPEN) || heldKey(player) !== null) return;
+    // rsprox.net 1858 (Leagues V) t29737-29797: keys still drop at stage 80 unless one is held.
+    if (heldKey(player) !== null) return;
     const itemId = KEY_IDS[Math.floor(Math.random() * KEY_IDS.length)];
     groundItems.registerLocation(player, new Item(itemId, 1), npc.getLocation(), player.getPrivateArea(), {
       goesGlobal: false,

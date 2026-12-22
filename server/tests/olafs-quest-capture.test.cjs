@@ -1,5 +1,5 @@
 // Run after `yarn build`: node --test tests/olafs-quest-capture.test.cjs
-// Olaf's Quest as three live playthroughs have it (rsprox, revision 243):
+// Olaf's Quest from live playthroughs (rsprox, revision 243):
 //   OA = 5c233a3a07df4e2fa5e7d38ec2bddf4c (the whole quest, ticks 1843-2784)
 //   OB = 262fc23ac5d74db8bb3016c683aefb16 (two falls off the walkway, ticks 11350-11590)
 //   OL = 9834b296c050474f88565f5f718f2e42 (the "can't run" walkway message, tick 768)
@@ -425,10 +425,10 @@ test("walkway: running stops onto (2722,10168); each section takes a barrel and 
 
 // https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11350&to=11366#t11354
 // https://rsprox.com/recordings/262fc23ac5d74db8bb3016c683aefb16/?from=11577&to=11592#t11580
-test("the fall: only at the first section, at most twice, keeping the barrel and ropes, holding the player, then the coast [OB 11354-11364]", async (t) => {
+test("repeated falls at the first section: keeping the barrel and ropes, holding the player, then the coast [OB 11354-11364]", async (t) => {
   mockRandom(t, 0);
   const f = actor(t, [2721, 10168, 0], 70);
-  for (const falls of [1, 2]) {
+  for (const falls of [1, 2, 3]) {
     ticks(f, 5); // back from the coast: OB's second fall is ~200 ticks after the first
     f.p.setLocation(new core.Location(2721, 10168, 0));
     f.p.needsPlacement = false; // the session clears it once the client is placed
@@ -465,31 +465,27 @@ test("the fall: only at the first section, at most twice, keeping the barrel and
     assert.deepEqual(xyz(f), [2729, 3749, 0], "the clicks during the fall did not move the player");
     assert.deepEqual([has(f, I.BARREL), has(f, I.ROPE)], [1, 3], "barrel and ropes kept");
   }
+});
 
-  // a third try with the same roll repairs the section: at most two falls
-  ticks(f, 5);
-  f.p.setLocation(new core.Location(2721, 10168, 0));
-  f.p.needsPlacement = false;
-  f.log.length = 0;
-  const c = f.tick;
-  await useOn(f, I.BARREL, 23213, 2722, 10168);
+// https://rsprox.com/recordings/b2614bb21a4d4a9c917e44aaf5e3671b/?from=21923&to=21954#t21944
+test("a fall at the rusty gate after both repairs keeps the key and survives logout", async (t) => {
+  mockRandom(t, 0);
+  const f = actor(t, [2724, 10168, 0], 70);
+  f.p.setAttribute("quest.olafs_quest.bits", 0b1100);
+  give(f, 11041);
+  await clickLoc(f, 23216, 2725, 10168);
+  assert.deepEqual(xyz(f), [2725, 10168, 0]);
   tick(f);
-  assert.equal(varbit(f, V.WALK1), 1, "repaired at the third try");
-  assert.equal(varbit(f, V.FALLS), 2);
-  assert.equal(said(f, "You slip and fall off the slippery, rotten walkway!").length, 0);
-  ticks(f, 4);
-  assert.deepEqual(xyz(f), [2721, 10168, 0]);
-
-  // the second section never throws the player off
-  f.p.setLocation(new core.Location(2723, 10168, 0));
-  give(f, I.BARREL); give(f, I.ROPE); give(f, I.ROPE); give(f, I.ROPE);
-  await useOn(f, I.BARREL, 23214, 2724, 10168);
-  ticks(f, 6);
-  assert.equal(varbit(f, V.WALK2), 1);
-  assert.equal(varbit(f, V.FALLS), 2);
-  assert.equal(said(f, "You slip and fall off the slippery, rotten walkway!").length, 0);
-  assert.deepEqual(xyz(f), [2723, 10168, 0]);
-  assert.ok(f.tick > c);
+  assert.deepEqual(f.varbits.filter(([, id]) => id === V.FALLS), [[2, V.FALLS, 1]]);
+  tick(f);
+  assert.deepEqual(xyz(f), [2725, 10170, 0]);
+  assert.equal(said(f, "You slip and fall off the slippery, rotten walkway!").length, 1);
+  assert.equal(line(f), undefined);
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  assert.deepEqual(xyz(f), [2729, 3749, 0]);
+  assert.equal(has(f, 11041), 1);
+  const sent = login(f);
+  assert.deepEqual([sent[V.WALK1], sent[V.WALK2], sent[V.FALLS]], [1, 1, 1]);
 });
 
 test("the fall is safe on logout: a player who leaves mid-fall is left on the walkway or the coast, never in the water, and keeps the barrel and ropes", async (t) => {
@@ -510,8 +506,48 @@ test("the fall is safe on logout: a player who leaves mid-fall is left on the wa
   }
 });
 
+// OL t779 and b2614bb21a4d4a9c917e44aaf5e3671b t22187 show 24147. All five models come from the cache.
+test("the gate shows the model of each rusty key", async (t) => {
+  mockRandom(t, 0.999);
+  for (const [key, model] of [[11039, 24144], [11040, 24145], [11041, 24147], [11042, 24143], [11043, 24146]]) {
+    const f = actor(t, [2725, 10168, 0], 70);
+    give(f, key);
+    await openBox(f, 23216, 2725, 10168);
+    assert.deepEqual(f.models, [[GATE_UID(14), model]], `key ${key}`);
+  }
+});
+
+// rsprox.net 1858 (Leagues V), stage 80 at login, keys at t29737/29744/29746, none while held at t29797.
+test("skeletons still drop keys after unlocking the gate and completing the quest unless one is held", async (t) => {
+  mockRandom(t, 0.999);
+  const f = actor(t, [2725, 10168, 0], 70);
+  const ground = core.ItemOnGroundManager;
+  const keys = () => ground.ownedBy(f.p.getUsername()).filter((item) => item.getItem().getId() >= 11039 && item.getItem().getId() <= 11043).length;
+  const skeleton = { getId: () => 4491, getOwner: () => null, getLocation: () => new core.Location(2725, 10160, 0) };
+  const kill = () => PM.emitNpcDeath({ killer: f.p, npc: skeleton, npcId: 4491 });
+  kill();
+  assert.equal(keys(), 1);
+  give(f, I.KEY);
+  kill();
+  assert.equal(keys(), 1, "no more while a key is held");
+  await openBox(f, 23216, 2725, 10168);
+  await button(f, GATE_UID(10));
+  ticks(f, 2);
+  assert.equal(has(f, I.KEY), 0);
+  kill();
+  assert.equal(keys(), 2, "the open gate and a key on the ground do not prevent a drop");
+  olaf().complete(f.p);
+  assert.equal(varbit(f, V.STAGE), 80);
+  kill();
+  assert.equal(keys(), 3, "still drops after completion");
+  give(f, 11041);
+  kill();
+  assert.equal(keys(), 3, "no more while a key is held after completion");
+});
+
 // https://rsprox.com/recordings/5c233a3a07df4e2fa5e7d38ec2bddf4c/?from=2665&to=2676#t2673
 test("rusty gate: the message box, then 252 with only the key slot's model; the right lock opens it, the wrong one does not [OA 2665-2676]", async (t) => {
+  mockRandom(t, 0.999);
   const f = actor(t, [2725, 10168, 0], 70);
   give(f, I.KEY);
   let c = f.tick;
@@ -523,7 +559,7 @@ test("rusty gate: the message box, then 252 with only the key slot's model; the 
   await resume(f);
   assert.ok(f.opened.some(([, id]) => id === 252), "continue opens 252");
   assert.equal(f.p.getPacketSender().getChatboxGroupId(), -1, "and closes the text box (OA t2672)");
-  assert.deepEqual(f.models, [[GATE_UID(14), 24144 + (I.KEY - 11039)]], "only 252:14 gets a model: the key's");
+  assert.deepEqual(f.models, [[GATE_UID(14), 24144]], "only 252:14 gets a model: the key's");
 
   // a wrong lock: nothing opens and the key stays
   f.sounds.length = 0;
@@ -656,28 +692,20 @@ test("ours: a wrong picture opens nothing, another option turns nothing, and the
   assert.deepEqual(V.DISKS.map((id) => varbit(f, id)), [4, 2, 2, 2]);
 });
 
-test("ours: the gate stays shut without a key, a skeleton drops one again until one is held, and the key used is the one in the lock", async (t) => {
+test("ours: the gate stays shut without a key and uses the selected key when several are held", async (t) => {
+  mockRandom(t, 0.999);
   const f = actor(t, [2725, 10168, 0], 70);
   await clickLoc(f, 23216, 2725, 10168);
   ticks(f, 2);
   assert.equal(said(f, "The gate is locked. One of the skeletons here must carry a key.").length, 1);
   assert.ok(!f.opened.some(([, id]) => id === 252));
 
-  const ground = core.ItemOnGroundManager;
-  const keys = () => ground.ownedBy(f.p.getUsername()).filter((item) => item.getItem().getId() >= 11039 && item.getItem().getId() <= 11043).length;
-  const skeleton = { getId: () => 4491, getOwner: () => null, getLocation: () => new core.Location(2725, 10160, 0) };
-  const kill = () => PM.emitNpcDeath({ killer: f.p, npc: skeleton, npcId: 4491 });
-  kill(); kill();
-  assert.equal(keys(), 2, "a key not picked up does not stop the next");
   give(f, 11039); give(f, 11043);
-  kill();
-  assert.equal(keys(), 2, "no more while a key is held");
-
   await useOn(f, 11043, 23216, 2725, 10168);
   for (let i = 0; i < 2 && !line(f); i++) tick(f);
   f.models.length = 0;
   await resume(f);
-  assert.deepEqual(f.models, [[GATE_UID(14), 24148]], "the star key that was used");
+  assert.deepEqual(f.models, [[GATE_UID(14), 24146]], "the star key that was used");
   await button(f, GATE_UID(10));
   assert.deepEqual([has(f, 11039), has(f, 11043)], [1, 1], "the cross key is held, but not in the lock");
   await button(f, GATE_UID(13));

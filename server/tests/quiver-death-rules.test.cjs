@@ -1,0 +1,98 @@
+// Run after `yarn build`: node --test tests/quiver-death-rules.test.cjs
+// PvP deaths and the items plugins pay the killer for (Dizana's quiver, breakable items, the looting bag, the ring of
+// wealth (i)): a death that keeps everything (an owner's or a developer's) keeps them as they are, with nothing for the
+// killer, and only a player's own quiver pays coins. Real engine: every plugin loaded, real players in the Wilderness,
+// the real PlayerDeathTask.dropItems and the defeated hooks.
+process.env.DISABLE_PLAYER_BOTS = "1";
+const assert = require("node:assert/strict");
+const path = require("node:path");
+const { before, after, test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
+const { CachePipeline } = require("../dist/game/cache/CachePipeline");
+const { PluginManager: PM } = require("../dist/plugins/PluginManager");
+const { Player } = require("../dist/game/entity/impl/player/Player");
+const { PlayerSession } = require("../dist/net/PlayerSession");
+const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
+const { CHARGE_META } = require("../plugins/items/DizanasQuiver.plugin");
+
+const SHALLOW = [3100, 3600]; // level 11
+const DEEP = [3100, 3750]; // level 30
+const QUIVER_AMMO = "dizanas-quiver";
+
+let core, I;
+let next = 9900;
+before(async () => {
+  await CachePipeline.initialize(path.resolve(__dirname, ".."));
+  PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
+  core = PM.getCoreApi();
+  I = core.ItemIdentifiers;
+  PM.emitServerStartup({});
+});
+after(() => PM.emitServerShutdown({}));
+
+function actor(t, tile) {
+  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
+  const p = new Player(new PlayerSession(channel));
+  p.setIndex(next++);
+  p.setUsername("qdr" + p.getIndex());
+  p.setRegistered(true);
+  p.setAttribute("bot-skip-persistence", true);
+  p.setLocation(new core.Location(...tile, 0));
+  p.needsPlacement = false;
+  t.after(() => { p.setRegistered(false); core.TaskManager.cancelTasks(p); });
+  return p;
+}
+
+/** A skulled victim holding `items` (and 500 stored dragon arrows) is killed at `tile`: what it has afterwards, and what the killer gets. */
+function die(t, tile, items, rights = null) {
+  const victim = actor(t, tile), killer = actor(t, tile);
+  if (rights) victim.setRights(rights);
+  items.forEach((item, slot) => victim.getInventory().setItem(slot, item));
+  victim.setAttribute(QUIVER_AMMO, { id: I.DRAGON_ARROW, amount: 500 });
+  core.CombatFactory.skull(victim, core.SkullType.WHITE_SKULL, core.CombatFactory.PVP_SKULL_SECONDS);
+  const loot = [];
+  const mock = t.mock.method(core.ItemOnGroundManager, "registerLocation", (_owner, item) => { loot.push([item.getId(), item.getAmount()]); });
+  PlayerDeathTask.returnKeptItems(victim, PlayerDeathTask.dropItems(victim, killer, victim.getLocation()));
+  PM.emitPlayerDefeated(killer, victim);
+  mock.mock.restore();
+  const coins = killer.getInventory().getAmount(I.COINS);
+  if (coins > 0) loot.push([I.COINS, coins]);
+  return { held: victim.getInventory().getValidItems(), ammo: victim.getAttribute(QUIVER_AMMO) ?? null, loot };
+}
+
+const ids = (items) => items.map((item) => item.getId()).sort((a, b) => a - b);
+const AMMO = () => ({ id: I.DRAGON_ARROW, amount: 500 });
+
+test("a death that keeps everything keeps the quiver, breakable items, looting bag and ring imbue as they are", (t) => {
+  const LootingBag = require("../plugins/items/LootingBag.plugin")._test;
+  for (const rights of [core.PlayerRights.OWNER, core.PlayerRights.DEVELOPER]) {
+    for (const tile of [SHALLOW, DEEP]) {
+      const quiver = new core.Item(I.DIZANAS_QUIVER, 1);
+      quiver.setMetaValue(CHARGE_META, 1000);
+      const bag = new core.Item(I.LOOTING_BAG_2, 1);
+      assert.equal(LootingBag.store(bag, new core.Item(I.ABYSSAL_WHIP, 1)), 1);
+      const items = [quiver, bag, ...[I.DIZANAS_MAX_CAPE, I.INFERNAL_CAPE, I.FIRE_CAPE, I.RING_OF_WEALTH_I_].map((id) => new core.Item(id, 1))];
+      const before = ids(items);
+      const { held, ammo, loot } = die(t, tile, items, rights);
+      assert.deepEqual(ids(held), before);
+      assert.equal(held.find((item) => item.getId() === I.DIZANAS_QUIVER).getMetaValue(CHARGE_META), 1000);
+      const contents = [];
+      PM.emitCustomEvent("storage:contents", { item: held.find((item) => item.getId() === I.LOOTING_BAG_2), contents });
+      assert.deepEqual(contents, [{ id: I.ABYSSAL_WHIP, amount: 1 }]);
+      assert.deepEqual([ammo, loot], [AMMO(), []]);
+    }
+  }
+});
+
+test("a preset copy of the quiver pays no coins; the player's own stored ammo drops as usual", (t) => {
+  for (const tile of [SHALLOW, DEEP]) {
+    for (const id of [I.DIZANAS_QUIVER, I.DIZANAS_QUIVER_L_, I.BLESSED_DIZANAS_QUIVER, I.BLESSED_DIZANAS_QUIVER_L_]) {
+      const copy = new core.Item(id, 1);
+      for (const meta of ["UNTRADEABLE_META", "UNBANKABLE_META", "PRESET_META"]) copy.setMetaValue(core.Item[meta], true);
+      const { held, ammo, loot } = die(t, tile, [copy]);
+      const locked = id === I.DIZANAS_QUIVER_L_ || id === I.BLESSED_DIZANAS_QUIVER_L_;
+      assert.deepEqual([held.length, ammo], [0, null]);
+      assert.deepEqual(loot, tile === DEEP && locked ? [] : [[I.DRAGON_ARROW, 500]]);
+    }
+  }
+});

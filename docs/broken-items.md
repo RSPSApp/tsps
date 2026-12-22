@@ -7,6 +7,7 @@ Untradeable combat items (fire capes, defenders, Void, Fighter torso and others)
 - **PvM deaths:** nothing breaks, in or out of the Wilderness. The item goes to the grave like any other untradeable ([gravestones](gravestones.md)).
 - **PvP deaths:** a death in the Wilderness (or a PvP zone) where the killer is a player.
 - **Protected items** (the 3 or 4 a death keeps) never break.
+- **A death that keeps everything** (an owner's or a developer's) breaks nothing and pays the killer nothing. A Dizana's quiver, a looting bag and a ring of wealth (i)'s imbue are kept the same way.
 - **Up to level 20 Wilderness:** an unprotected breakable item stays in the victim's inventory as its `(broken)` form, and the killer gets its repair cost in coins.
 - **Above level 20:**
   - Items Perdu can lock (infernal capes, Void, Fighter torso, ancient sceptres, Dizana's max cape) are lost unless locked. The killer still gets the repair cost.

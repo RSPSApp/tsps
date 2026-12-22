@@ -11,7 +11,7 @@ const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/ta
  *   Items Perdu can't lock break as below level 20.
  * - The killer gets the repair cost in coins, or 500,000 for a mangled item.
  *
- * Protected items never break. Before one breaks, `broken-items:pvp-death` { player, killer, item, location, area, shouldDropItems }
+ * Protected items never break, nor does anything in a death that keeps everything (an owner's or a developer's). Before one breaks, `broken-items:pvp-death` { player, killer, item, location, area, shouldDropItems }
  * is emitted with the item still in its original form.
  */
 const Common = require("./Common.BrokenItems");
@@ -47,7 +47,7 @@ function breakable(item) {
 
 function breakOnPvpDeath(event) {
   const { player, killer, item } = event;
-  if (event.kept || !isPvpDeath(player, killer)) return;
+  if (event.kept || event.shouldDropItems === false || !isPvpDeath(player, killer)) return;
   const found = breakable(item);
   if (!found) return;
   const { entry, form } = found;

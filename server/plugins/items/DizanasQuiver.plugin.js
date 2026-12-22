@@ -750,10 +750,12 @@ function maxCapeDeathAmmo(event) {
  * A Wilderness death's rules for a quiver it does not protect. One of the kept items does not break (Wiki,
  * Spindel/Strategies 15433868: the repair fee is due "if not a protected item in a PVP death"). Ours: it keeps its
  * charges and ammo too, also in a death to no player. The ammo still goes when an unprotected quiver is lost with it.
+ * A death that keeps everything (an owner's or a developer's) leaves the quiver and its ammo alone. Only a player's own
+ * quiver pays the killer: a preset or meta-untradeable copy pays no coins, as Death.BrokenItems has it for the rest.
  */
 function deathItemDrop(event) {
   const { player, item } = event;
-  if (event.kept) return;
+  if (event.kept || event.shouldDropItems === false) return;
   if (!stageOf(item?.getId?.())) {
     maxCapeDeathAmmo(event);
     return;
@@ -762,14 +764,15 @@ function deathItemDrop(event) {
   if (level <= 0) return;
   const ammo = stored(player);
   const byPlayer = event.killer && event.killer !== player && event.killer.isPlayer?.() === true;
+  const pays = byPlayer && item.isPresetItem?.() !== true && item.isUntradeable?.() !== true;
   const locked = isLocked(item.getId());
   if (level <= 20) {
     item.setId(brokenIdFor(item.getId()));
-    if (byPlayer) dropCoins(event, REPAIR_COST);
+    if (pays) dropCoins(event, REPAIR_COST);
   } else if (!locked) {
     item.setId(-1);
     event.handled = true;
-    if (byPlayer) dropCoins(event, WILDERNESS_RECLAIM);
+    if (pays) dropCoins(event, WILDERNESS_RECLAIM);
   }
   // Above 20 a locked quiver is kept, but its ammo is lost rather than dropped (Wiki).
   if (ammo && event.location && (level <= 20 || !locked)) {

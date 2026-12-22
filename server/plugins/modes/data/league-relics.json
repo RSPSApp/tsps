@@ -502,6 +502,8 @@
       "sage": {
         "_comment": "Trailblazer League (2020)'s tutor, the Leagues Tutor (Wiki 'Leagues Tutor (Trailblazer League)': Lumbridge Castle courtyard, map pin 3225,3212; options Talk-to, Check-pets, Collect-items; the Trailblazer tools' Past appearances: 'If lost, it was reclaimable from the Leagues Tutor'). The cache has the Lumbridge tutor already: multinpc 317 `league_tutor` at 3226,3215 (data/definitions/npc-spawns.json) transforms on varbit 10031 `league_account` to [316, -1], and tsps never sets that varbit, so it shows as 316 `league_tutor_normal` (Talk-to, Trade, Claim-trophies) to everyone. The Wiki's league-world version is 315 `league_tutor_league` (Talk-to, Check-pets, Collect-items), not used here. So nothing is spawned (no `spawn`): a league 2 character talking to the NPC within `nearDistance` of `near` gets this menu. There is no Leagues Tutor at the Grand Exchange. Lines are ours.",
         "npc": 316, "name": "Leagues Tutor", "near": [3226, 3215, 0], "nearDistance": 10,
+        "_areaItems": "Wiki, the Fremennik Province page: ice gloves are placed in the bank on unlocking the region and can be reclaimed from the tutor if lost.",
+        "areaItems": { "8": ["ICE_GLOVES"] },
         "messages": {"ask": "Do I have any League items to collect?", "received": "You receive some League items from the Leagues Tutor.", "nothing": "You have no League items to collect.", "full": "You don't have enough inventory space for the rest of your League items."}
       },
       "iconSprite": "league_4_relics",
@@ -684,8 +686,11 @@
       "sage": {
         "_comment": "Trailblazer Reloaded's tutor, the Sage (Wiki 'The Sage (Trailblazer Reloaded League)': in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards; it provided the items unlocked from relics, the crystal of memories (with the tier 3 relic's grants) and a Dramen staff). The cache's NPC 14144 (league_sage) carries only Talk-to, as for Raging Echoes, so Collect-items is a Talk-to choice; the lines are ours. `items` are what it hands out beside the relics' (Wiki), each once.",
         "npc": 14144,
+        "page": "The Sage (Trailblazer Reloaded League)",
         "spawn": [3223, 3214, 0],
         "items": ["DRAMEN_STAFF"],
+        "_areaItems": "Wiki, the Fremennik Province page: ice gloves are placed in the bank on unlocking the region and can be reclaimed from the tutor if lost.",
+        "areaItems": { "8": ["ICE_GLOVES"] },
         "messages": {
           "ask": "Do I have any League items to collect?",
           "received": "You receive some League items from the Sage.",
@@ -773,6 +778,7 @@
       "sage": {
         "_comment": "Raging Echoes' tutor, the Sage (Wiki 'The Sage (Raging Echoes League)': 'the tutor for the Raging Echoes League', in the Lumbridge Castle courtyard on League worlds, map pin 3223,3214; options Talk-to, Check-pets, Collect-items, Rewards, it 'provided items unlocked from relics', and, Raging_Echoes_League, Player restrictions, a free Dramen staff; Claimable items: also a Spade, an Impling jar and both Strange devices, and one Collect-items gives all five, rsprox 227/01718 t1480 and 227/910216 t525). The cache's NPC 14144 (league_sage) carries only Talk-to, as the Sage was removed on 22 January 2025, so Collect-items is offered as a Talk-to choice instead. The received lines are recorded (rsprox 227/910520 t3074, 227/01718 t1480); the others are ours.",
         "npc": 14144,
+        "page": "The Sage (Raging Echoes League)",
         "items": ["DRAMEN_STAFF", "STRANGE_DEVICE", "STRANGE_DEVICE_2", "SPADE", "IMPLING_JAR"],
         "spawn": [3223, 3214, 0],
         "messages": {

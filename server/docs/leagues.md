@@ -158,6 +158,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `cooking:cooked`, `smithing:bar-for-ore`, `crafting:cut-gem`, `fletching:shafts` | Cooking, Smelting, Gems, Fletching | lookups: what a raw item, ore, uncut gem or log turns into and the XP |
 | `hunter:catch-chance`, `hunter:rewards`, `hunter:lure-interval`, `hunter:jar-kept` | Hunter | `{ player, npcId, chance }` in the shared roll; `{ player, kind, npcId, rewards, xp }` for a trap's catch; `{ player, kind, ticks }` between an idle trap's looks; `{ player, kept }` for an impling jar |
 | `thieving:loot`, `thieving:done`, `thieving:deplete-stall`, `thieving:stall-watch`; `pouchLimit` and `alwaysSucceeds` on `thieving:pickpocket-target` | Thieving | `{ player, npc, target, loot }` before the loot is handed over; `{ player, kind, npc \| object, succeeded, again }` after a pickpocket or theft (again repeats the click a tick later, while neither the player nor the NPC has moved); `{ player, object, handled }` before a stall empties; `thieving:stall-watch` `{ player, object, unseen }` before a theft's guard and owner check (`unseen` skips it) |
+| `thieving:roll` | Thieving locks, doors, chests, safes, the blackjack, Pyramid Plunder | `{ player, success }` after the roll; content may force it |
 | `agility:roll`, `agility:lap-reward`, `agility:mark`, `agility:mark-chance`, `agility:mark-taken` | Agility | `{ player, objectId, success }` after the obstacle roll; `{ player, course, count, xp }` before a lap is recorded; `{ player, location, items }` as a mark spawns; `{ player, course, chance }` before a lap's mark roll (after the overlevel cut); `{ player, course, completesLap, items }` as a course's own mark is picked up (with room for it): `completesLap` finishes a lap of that course, `items` go to the inventory (the floor when full) |
 | `agility:course-item` | Agility, as an obstacle's own find is handed over (Prifddinas's portal shard) | `{ player, course, itemId, amount }`: `amount` may change; what the inventory can't take goes to the floor |
 | `skills:level-boost` | Crafting, Smithing, Herblore, Fletching and Cooking, where they check their own level | `{ player, skill, boost }`: an invisible boost |
@@ -524,7 +525,7 @@ toggles them: the spell's "Animation" option, or "Can I change how I die?" at De
 the cache's; no recording shows one, so timing, the dialogue lines beyond the Wiki's and which
 respawn tick plays are ours. The Raging Echoes death and Astral Contact scrolls work
 the same way (the picker's Raging Echoes entries; Astral Contact unlocks by bit 1 of varp 4565).
-Not done: the rejuvenation pool scroll (the POH pool's theme) and the Raging Echoes house scrolls.
+The rejuvenation pool scroll and the Raging Echoes house scrolls are the house kits below.
 
 ### God Wars Dungeon kill count
 
@@ -534,10 +535,17 @@ kills are still needed.
 
 ### Player-owned house kits
 
-The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus
-and marble portal scrolls decorate their piece (`skills/construction/Ornaments.Construction.js`): use
-the scroll on it in building mode; "Revert" (the pool) or "Remove" gives the scroll back and leaves
-the furniture. Not done: the Raging Echoes rug and curtains, and the Demonic Pacts throne scroll.
+The Leagues IV rejuvenation pool scroll restyles every ornate rejuvenation pool in the house
+(`skills/construction/Ornaments.Construction.js`): use it on one in building mode; Revert clears
+the theme from every ornate pool and returns one scroll. A newly built or loaded ornate pool
+takes the fiery look, and `poh_decor_leagues_4_pool` follows the house. The Raging Echoes spirit
+tree, scrying pool, portal nexus and marble portal scrolls decorate one piece each: use the
+scroll on it in building mode; Remove gives the scroll back and leaves the furniture. After a
+view on a decorated scrying pool, the player returns to the house entrance portal. A decorated
+marble portal keeps that look after a logout. The Raging
+Echoes rug and curtains are ordinary furniture: the build menu lists each greyed when that League
+item is missing, building fills that room, Remove returns only the League item, and deleting the
+room gives that item back. A walled League curtain draws the League wall decoration. Not done: the Demonic Pacts throne scroll.
 
 ## Shattered Relics
 
@@ -602,8 +610,11 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   XP; a kill may turn up the combat one, by the NPC's hitpoints, carrying the NPC's tier on the
   item (the Wiki's boss lists; any other NPC tier 1). Break opens it into a fragment not yet
   mastered whose own item it is (enum 4136 param 1462), for combat of its tier (param 1454) or the
-  nearest with one left: new at level 1, or 500 XP for one already owned (Wiki). The rates are this
-  server's; misc fragments have no listed source, so only `::fragment` gives their item.
+  nearest with one left: new at level 1, or 500 XP for one already owned (Wiki). A skill's item
+  opens only into that skill's fragments (data `skillFragments`; once all are level 3 it drops no
+  more), one not yet owned three times as likely (a hotfix favoured them; the weight is ours).
+  Magic XP rolls only out of combat. Misc items come from clue caskets and minigame payouts
+  (Wiki). The rates are this server's.
 - **Effects (batch 1):** Unholy Warrior / Ranger / Wizard (accuracy at 0 Prayer points),
   Bottomless Quiver (ammunition and bow charges saved, through the core `combat:ammo-saving`),
   Arcane Conduit (runes and powered-staff charges), Larger Recharger, Divine Restoration,
@@ -1130,10 +1141,15 @@ These relics have their effects (`leaguerelics/*.LeagueRelics.js`, numbers in th
   jars never break (`hunter:jar-kept`), and up to nine logs burn in one action
   (`firemaking:logs-per-action`, one fire, XP for each). It grants the Sage's greaves (see Corner Cutter). Not here: the barbarian firemaking hotfix. "Always succeed" covers what the Agility,
   Hunter, Thieving and Firemaking plugins roll themselves: Ape Atoll's stalls ask `thieving:stall-roll` (only the
-  chance roll; the stall's level and inventory refusals stay); the Werewolf course goes through the
+  chance roll; the stall's level and inventory refusals stay); every other Thieving chance roll (blackjacking, H.A.M.
+  trapdoor and cells, picklock and soul chests, locked, Ardougne Castle, Yanille dungeon and Port Sarim jail doors and
+  the Chaos Druid Tower trap, Rogues' Den lobby safes, Fossil Island underwater searches, the Tombs of Amascut lobby
+  sack, the Abyss eyes, player-owned house dungeon door picks, dairy cow cowbells, Hallowed Sepulchre coffins, the Chambers of
+  Xeric thieving chests, house robbery searches, Pyramid Plunder urns, doors, spear traps and chest swarms) asks `thieving:roll` (not the Rogues' Den maze
+  safes or rolls inside quests); the Werewolf course goes through the
   Agility plugin's roll so it always succeeds; the Brimhaven Agility Arena's traps (darts, blades, spikes, pads)
   ask `agility:roll` too (`objectId` is -1 for pressure pads, which have no loc; below the trap's level it still always fails; the broken planks are not rolls);
-  the Hallowed Sepulchre and the Chambers of Xeric tightrope (a level check) are not rolls here.
+  the Hallowed Sepulchre's Agility obstacles and the Chambers of Xeric tightrope (a level check) are not rolls here.
 
 ### Raging Echoes' gathering relics
 
@@ -3389,3 +3405,8 @@ baseline hash and preserved league types. This does not regenerate Trailblazer 2
 `generate-league2-tasks.mjs` still needs the offline Wiki database. The 7474 regeneration uses
 main `6e2a5415bfa8ed3697ec1388988cd219ee312dbe`'s catalog (SHA-256
 `a238d58649d21c271f656e586abb4722299b7682247cb1d34ea2c069ed0d3aac`) for league 2.
+
+Echo boss kills count towards the Combat Achievements kill-count tasks (Wiki, Raging Echoes, 10 December
+2024): the tasks compare the normal kill count plus the saved Echo count (`echo-boss:progress`), checked after
+each Echo kill's lines and at login; the normal count and its varp stay as they are. Sol Heredit and the Corrupted Hunllef are
+reported by the Colosseum and the Gauntlet.

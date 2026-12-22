@@ -3287,6 +3287,11 @@ module.exports = function registerTheFinalDawnQuest(api) {
     clearSafehouseLoot(player);
     clearTeumoBarrels(player);
     clearTrackedNpcs(player);
+    // The next login starts the crypt's wave again (handleLogin).
+    const world = api.getWorld();
+    for (const npc of [...(world?.getNpcsOwnedBy?.(player) ?? world?.getNpcs?.() ?? [])]) {
+      if ([CULTIST_MELEE_ID, CULTIST_RANGED_ID].includes(npc?.getId?.()) && npc.getOwner?.() === player) api.removeNpc(npc);
+    }
   }
 
   function buildJournal(player, questHandle) {

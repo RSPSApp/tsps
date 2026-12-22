@@ -230,7 +230,7 @@ function savedBet({ player, items }) {
   if (amount > 0) items.push(new core.Item(core.ItemIdentifiers.COINS, amount));
 }
 
-/** Coins go to the inventory as far as they fit (stack included); overflow is dropped under the player. */
+/** Coins go to the inventory as far as they fit (stack included); the rest under the player, or kept for the next login as they leave. */
 function payCoins(player, amount) {
   const total = Math.max(0, Math.trunc(Number(amount) || 0));
   if (!player || total <= 0) return 0;
@@ -247,7 +247,8 @@ function payCoins(player, amount) {
     }
   }
   const rest = total - fits;
-  if (rest > 0) {
+  if (rest > 0 && player.isLeavingWorld?.()) player.keepForNextLogin([new core.Item(coins, rest)]);
+  else if (rest > 0) {
     const at = player.getLocation?.();
     if (at) core.ItemOnGroundManager.registerLocation(player, new core.Item(coins, rest), at.clone());
   }

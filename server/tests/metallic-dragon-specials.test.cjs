@@ -468,3 +468,19 @@ for (const id of [265, 266, 267, 268]) {
     });
   }
 }
+
+// Rev 243, 9d2729d2 t6449/6453 (brutal green), t6462/6466 (mithril).
+for (const id of [2918, 2919, 139]) {
+  for (const [style, roll, animation] of [["melee", 1, 80], ["firebreath", 0, 81]]) {
+    test(`dragon ${id} scopes sound 3750 to recorded firebreath launches: ${style} (#4745)`, (t) => {
+      const f = fight(t, { id, dragonAt: [1554, 5072], at: [1553, 5073] });
+      const random = core.Misc.randomInclusive;
+      t.mock.method(core.Misc, "randomInclusive", (min, max) =>
+        min === 0 && max === 5 ? roll : random.call(core.Misc, min, max));
+      const launch = firstAttack(f);
+      assert.equal(f.log.attacks[0][1], animation);
+      assert.deepEqual(f.log.sounds.filter(([, sound]) => sound === 3750),
+        id !== 139 && animation === 81 ? [[launch, 3750, 0]] : []);
+    });
+  }
+}

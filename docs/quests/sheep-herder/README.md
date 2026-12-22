@@ -5,7 +5,7 @@ status: passed
 tested: 2026-12-22
 tester: agent
 model: claude-opus-5-6
-commit: 6983d1834939
+commit: 13f31022db51
 cache: osrs-243_2026-12-09
 start: fresh
 travel: walk_to
@@ -15,7 +15,8 @@ travel: walk_to
 
 Built from rsprox captures: local recording 1003243 (revision 243, the whole quest, "t" is a tick of
 it) and the herding in 1001597, 1001677, 1002073, 1003051, 1003173, 1003174 and 1003185. A fresh
-account finished it on 2026-12-22; the differences that run found are fixed, bar one to check by eye.
+account finished it on 2026-12-22; the differences
+that run found are fixed, and it finished again on the fixed code.
 
 ## Findings
 
@@ -49,10 +50,21 @@ Ours, because nothing records it:
 - An incinerated colour, or a prod outside the quest, moves the sheep but never pens it.
 - The journal line of an incinerated sheep while others remain, and the completed journal.
 
+- **open** The penned sheep shows about 125 ms after the loose one goes; live swaps them in one tick. The
+  client builds the first pose of any newly shown NPC in the background, so this isn't the quest's own.
 - **open** The quest rating box live opens under the scroll. No quest here has it.
 - **open** Hunting diseased goats on Wyrmscraig, which the Wiki says the quest unlocks, isn't in the game yet.
 
 ## Runs
+
+### 2026-12-22 · agent · claude-opus-5-6 (recheck)
+
+- **Start:** fresh accounts, same route. The first jump (green) ran on the commit before; the other three
+  colours, the finish and everything below on the commit above.
+- **Result:** finished again, paid once. "BAAAAA!" and the sheep show through each jump. 14 prods on 14 ticks
+  in a row moved a sheep 14 tiles; prodded from the side it takes the step it was on, then turns. A penned
+  sheep survives logout, the save file and login.
+- **Not checked:** a logout during the jump on this commit, two players prodding one sheep, sounds by ear.
 
 ### 2026-12-22 · agent · claude-opus-5-6
 

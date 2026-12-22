@@ -143,7 +143,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | Shades of Mort'ton | untested |  |  |  |  |
 | [Shadow of the Storm](shadow-of-the-storm/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [Shadows of Custodia](shadows-of-custodia/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 2 |
-| [Sheep Herder](sheep-herder/README.md) | ✅ passed | 2026-12-22 | agent | claude-opus-5-6 | 2 |
+| [Sheep Herder](sheep-herder/README.md) | ✅ passed | 2026-12-22 | agent | claude-opus-5-6 | 3 |
 | [Sheep Shearer](sheep-shearer/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [Shield of Arrav](shield-of-arrav/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 |  |
 | [Shilo Village](shilo-village/README.md) | 🔁 needs recheck | 2026-11-16 | agent | claude-opus-5-5 |  |

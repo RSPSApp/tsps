@@ -20,6 +20,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const { buffDamage } = require("../RaidDifficulty");
 
 const ANIM = { CLIMB_DOWN: 827, CLIMB_UP: 828 };
 const TAB = { REFRESH: 2, START: 14 };
@@ -239,6 +240,7 @@ function removeRaidItems(player) {
     });
     if (removed) container.refreshItems();
   }
+  Shared.api().emitCustomEvent("price-checker:remove-temporary-items", { player, discard: Shared.isRaidItem });
 }
 
 /** Back into the raid if it is still on and they were in it from the start; else outside. */
@@ -303,6 +305,7 @@ module.exports = function registerCoxRaid(api) {
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
   api.onPlayerDeath(respawnInRaid);
   api.onCustomEvent("player:dying", markRaidDeath);
+  api.onCustomEvent("combat:damage-apply", buffRaiderDamage);
   api.onCustomEvent("price-checker:logout", ({ player }) => {
     Raid.raidOf(player)?.dropRaidItems(player, player.getLocation().clone(), Shared.loc(Shared.OUTSIDE));
   });
@@ -328,4 +331,10 @@ module.exports.climbRope = climbRope;
 module.exports.startRaid = startRaid;
 module.exports.damagePoints = damagePoints;
 module.exports.returnOnLogin = returnOnLogin;
+/** A league's raids hit harder ("combat:damage-apply" { target, hit }). */
+function buffRaiderDamage({ target, hit }) {
+  const raid = target?.isPlayer?.() ? Raid.raidOf(target.getAsPlayer?.() ?? target) : null;
+  if (raid) buffDamage(hit, raid.difficulty);
+}
+
 module.exports.roomNpcRolledHit = roomNpcRolledHit;

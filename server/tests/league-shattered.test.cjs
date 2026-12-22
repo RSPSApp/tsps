@@ -770,6 +770,19 @@ test("unlocks: tabs, entries, and Accept paid in renown", () => {
   assert.equal(player.sent.varbits.get(13367), 1, "Obor (NPC 7416, script 5831)");
   assert.equal(emit("league:renown", { player }).renown, 2);
   assert.deepEqual(emit("league:unlocks", { player }).bosses, [7416]);
+  assert.equal(player.getInventory().getAmount(20754), 5, "Obor comes with 5 giant keys (Wiki /Guide)");
+});
+
+test("Catherby: a new character starts beside the Sage, and home teleports go there", () => {
+  const player = character("homer");
+  assert.deepEqual([player.getLocation().getX(), player.getLocation().getY()], [2772, 3433]);
+  const request = emit("magic:home-teleport-destination", { player, destination: new core.Location(3222, 3218, 0) });
+  assert.deepEqual([request.destination.getX(), request.destination.getY()], [2772, 3433]);
+  core.RegionManager.loadMapFiles(2772, 3433);
+  assert.equal(core.RegionManager.getClipping(2772, 3433, 0, null) & 0x1280100, 0, "the tile is free");
+  const other = character("trailblazer", { league: 2 });
+  const elsewhere = emit("magic:home-teleport-destination", { player: other, destination: new core.Location(3222, 3218, 0) });
+  assert.equal(elsewhere.destination.getX(), 3222);
 });
 
 test("every tab's entries are clickable where scripts 5813 / 5815 / 5817 put Select (12, 4 and 5 children apart)", () => {

@@ -73,6 +73,9 @@
   },
 
   "_sage": "The Sage (Wiki The_Sage_(Shattered_Relics_League)): NPC 11232 (Talk-to, Check-pets, Collect-items) at Catherby, 2774, 3433, the league's Leagues Tutor. No spawn is recorded and the main world's spawns don't have it, so a world running this league spawns it there. Talk-to plays its transcript; its \"Do I have any League items to collect?\" and Collect-items hand over `items`: per quest pack, what the Wiki's /Unlocks table says can be claimed from the Sage (Gnome I the Karamjan monkey greegree, Elf I Iban's staff, Elf II a crystal shield or a crystal bow, Morytania II Drakan's medallion, Fairy I magic secateurs and a Dramen staff, Heroes ice gloves), for every pack unlocked, its prerequisites too. An inner list is a choice of one. The Sage gives what the character owns none of (carried, worn or banked; the transcript: \"It doesn't look like you need any League items right now\"), so a lost one can be collected again, and one a quest's own reward gave (A Taste of Hope's medallion, Roving Elves' crystal bow or shield) isn't given twice. The crystal pair is the new crystal bow / shield Roving Elves gives.",
+  "_home": "Wiki Shattered Relics League: players begin on the outskirts of Catherby, by The Sage, and the home teleport of every spellbook is redirected to Catherby. The tile beside the Sage is this server's.",
+  "home": [2772, 3433, 0],
+
   "sage": {
     "npc": 11232,
     "spawn": [2774, 3433, 0],
@@ -122,6 +125,12 @@
       "npcParam": 1436,
       "entryChildren": 4,
       "selectChild": 0,
+      "_unlockItems": "Wiki /Guide, Bosses footnotes: unlocking these provides 5 keys or totems (giant key, mossy key, dark totem).",
+      "unlockItems": {
+        "7416": { "item": 20754, "amount": 5 },
+        "8195": { "item": 22374, "amount": 5 },
+        "7286": { "item": 19686, "amount": 5 }
+      },
       "_names": "The NPCs a locked boss stops a character attacking (Wiki /Unlocks: locked bosses can't be fought; the Wilderness's are not in the list, the Mimic is free), by the cache's NPC names: the unlock's own NPC (param 1436) and the rest of a group (Barrows' brothers, the Dagannoth Kings, Dusk and Dawn, both Hunllefs, Phosani's Nightmare). Raids are locked by their final boss (Great Olm and its claws, Verzik Vitur). Wintertodt and Tempoross are skilling bosses no one attacks: their doors and boat ask `league:boss-locked`, as the Gauntlet's entrance and Zulrah's boat do. `messageCooldownMs` keeps the refusal to one message per boss that long: a cannon, a multi-target attack and the boss's own hits (auto-retaliate) all ask again and again.",
       "messageCooldownMs": 6000,
       "names": {

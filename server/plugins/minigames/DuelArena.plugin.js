@@ -1,3 +1,4 @@
+const { shutRemoteSupplies, PRESETS_AND_RARES } = require("../interface/RemoteSupplies");
 const { CombatFactory } = require("../../src/main/typescript/elvarg/game/content/combat/CombatFactory");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -399,6 +400,11 @@ function end(session, loser) {
     pluginApi.emitCustomEvent("persistence:save", { player, reason: "duel-settlement" });
   }
 }
+/** "persistence:window-items": a stake leaves the inventory as the fight starts, and is still its owner's until the end. */
+function savedStake({ player, items }) {
+  const session = sessions.get(player);
+  if (session?.stage === "fight") items.push(...session.offers.get(player).values());
+}
 function snapshot(player) {
   return [player.getInventory(), player.getEquipment()].map(container =>
     container.getItems().map(item => `${item.getId()}:${item.getAmount()}:${JSON.stringify(item.getMeta?.() ?? null)}`).join(",")).join(";");
@@ -740,6 +746,12 @@ function handleDeath(event) {
 function preventDuringDuel(event) {
   if (sessions.has(event.player)) event.allow = false;
 }
+/** Shops stay shut in a PvP Arena duel, like the Grand Exchange: ::shops and any other. */
+function shopsInDuel(event) {
+  if (!Stash.stashed(event.player)) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
+}
 function canEat(event) {
   if (event.player.getDueling().inDuel() && hasRule(event.player, DuelRule.NO_FOOD)) event.allow = false;
 }
@@ -816,6 +828,7 @@ module.exports = {
     api.onPlayerDisconnect(disconnect);
     api.onPlayerLogout(disconnect);
     api.onPlayerDeath(handleDeath);
+    api.onCustomEvent("persistence:window-items", savedStake);
     api.onCustomEvent("pvp:count-stats", excludePvpStats);
     api.onCustomEvent("combat:safe-pvp", describeSafePvp);
     api.onShouldDropItemsOnDeath(shouldDrop);
@@ -824,6 +837,8 @@ module.exports = {
     api.onCanTrade(preventDuringDuel);
     api.onCanBank(preventDuringDuel);
     api.onCanShop(preventDuringDuel);
+    api.onCanShop(shopsInDuel);
+    api.onCustomEvent("custom-shops:can-open", shopsInDuel);
     api.onCanEat(canEat);
     api.onCustomEvent("phoenix-necklace:eligible", necklaceEligible);
     api.onCanDrink(canDrink);
@@ -834,6 +849,7 @@ module.exports = {
     Hospital.attach(api);
     Matchmaking.attach(api, { inArena: inZone });
     Stash.attachStash(api);
+    shutRemoteSupplies(api, (player) => Boolean(Stash.stashed(player)), PRESETS_AND_RARES); // they fight with lent things
     Loadouts.attachLoadouts(api, { offersLoadouts: offersChallenge });
     Battle.attachBattle(api, { leftFight: refreshMenu });
     UnrankedDuel.attachUnranked(api, { request: legacyChallenge, pending: legacyPending, busy: legacyBusy });

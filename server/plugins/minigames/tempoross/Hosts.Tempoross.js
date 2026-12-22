@@ -19,7 +19,7 @@ function sailHome(player) {
   if (!cove) return;
   player.getPacketSender().sendJingle(JINGLE.BOAT, 0);
   cove.leave(player);
-  player.sendMessage("You sail back to the Ruins of Unkah.");
+  Shared.spam(player, "You sail back to the Ruins of Unkah.");
 }
 
 function forfeit(event) {

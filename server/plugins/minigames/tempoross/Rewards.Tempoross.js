@@ -136,7 +136,7 @@ function giveReward(player, reward, take) {
   // update (227/01858 [4120]): RuneLite's loot tracker snapshots the inventory on it and records what the update adds.
   const text = reward.amount > 1 ? `${reward.amount.toLocaleString("en-US")} x ${itemName(reward.id)}` : itemName(reward.id);
   if (reward.unique || reward.id === Shared.core().ItemIdentifiers.SOAKED_PAGE) player.sendMessage(`You found some loot: <col=ef1020>${text}</col>`);
-  else player.getPacketSender().sendTypedMessage(Shared.core().ChatType.SPAM, `You found some loot: ${text}`);
+  else Shared.spam(player, `You found some loot: ${text}`);
   inventory.adds(reward.id, reward.amount);
   inventory.refreshItems();
   Shared.api().emitCustomEvent("collection-log:obtain", { player, itemId: reward.id, amount: reward.amount });

@@ -46,6 +46,12 @@ module.exports = function registerKnightsSwordQuest(api) {
   const QUEST_START_HOOK = "quest:the-knight-s-sword:start";
   const PIE_HANDOVER_MESSAGE_ID = "1U_fgy"; // "You hand over the pie."
   const PORTRAIT_GIVE_ACTION_ID = "3_D_pF"; // action "Portrait"
+  // Thurgo's own page, after the quest: another pie, and another sword.
+  const ANOTHER_PIE_OPTION = "Would you like a redberry pie?";
+  const ANOTHER_PIE_MESSAGE_ID = "-NgeFj"; // "You hand over the pie. ..."
+  const ANOTHER_SWORD_ACTION_ID = "Pxwbxo";
+  const ANOTHER_SWORD_CONDITIONS = { Uhwcdt: true, "9KLZO4": false }; // step id -> answer with the ore and bars
+  const ANOTHER_PIE_CONDITIONS = { xdHeYu: true, YtsiqS: false }; // when "Another? By Guthix, ..." plays isn't known
   const SWORD_SMITH_MESSAGE_ID = "7zBX9C"; // "You give the blurite ore and iron bars…"
   const SWORD_HANDIN_ACTION_ID = "7-huYO"; // action "Blurite sword"
 
@@ -283,7 +289,9 @@ module.exports = function registerKnightsSwordQuest(api) {
     return null;
   }
 
-  function answerCondition({ npcId, player, text }) {
+  const hasSwordMaterials = (player) => hasItem(player, BLURITE_ORE_ITEM_ID) && hasItem(player, IRON_BAR_ITEM_ID, 2);
+
+  function answerCondition({ npcId, player, text, stepId }) {
     const value = String(text).toLowerCase();
     if (npcId === SQUIRE_NPC_ID) {
       if (value.includes(CONDITION_NOT_MET_THURGO)) return !metThurgo(player);
@@ -299,6 +307,8 @@ module.exports = function registerKnightsSwordQuest(api) {
       return null;
     }
     if (npcId === THURGO_NPC_ID) {
+      if (Object.hasOwn(ANOTHER_SWORD_CONDITIONS, stepId)) return hasSwordMaterials(player) === ANOTHER_SWORD_CONDITIONS[stepId];
+      if (Object.hasOwn(ANOTHER_PIE_CONDITIONS, stepId)) return ANOTHER_PIE_CONDITIONS[stepId];
       if (value.includes(CONDITION_NOT_ALREADY_MET_THURGO)) return !metThurgo(player);
       if (value.includes(CONDITION_MET_THURGO)) return metThurgo(player);
       return null;
@@ -333,6 +343,12 @@ module.exports = function registerKnightsSwordQuest(api) {
     }
   }
 
+  /** After the quest he is offered a pie only by someone carrying one (rsprox 232/03131: no such option without). */
+  function offerAnotherPie(event) {
+    if (event.npcId !== THURGO_NPC_ID || quest.getStage(event.player) < STAGE_COMPLETE || !Array.isArray(event.options)) return;
+    if (!hasItem(event.player, REDBERRY_PIE_ITEM_ID)) event.options = event.options.filter(({ text }) => text !== ANOTHER_PIE_OPTION);
+  }
+
   function warnBeforeStart(event) {
     if (event.npcId !== SQUIRE_NPC_ID || !String(event.prompt).includes("Start The Knight's Sword")) return;
     const mining = event.player.getSkillManager().getCurrentLevel(Skill.MINING) < 10;
@@ -349,6 +365,8 @@ module.exports = function registerKnightsSwordQuest(api) {
         const tail = findTail(option.steps ?? [], id);
         if (tail) return tail;
       }
+      const tail = findTail(steps[i].steps ?? [], id);
+      if (tail) return tail;
     }
     return null;
   }
@@ -380,8 +398,23 @@ module.exports = function registerKnightsSwordQuest(api) {
     const { player } = event;
     event.handled = true;
     if (quest.getStage(player) !== STAGE_FIND_IMCANDO_DWARF || !hasItem(player, REDBERRY_PIE_ITEM_ID)) { event.end = true; return; }
-    player.getInventory().deleteNumber(REDBERRY_PIE_ITEM_ID, 1);
     quest.setStage(player, STAGE_GAVE_THURGO_PIE);
+    eatPie(player, () => startTranscript(api, player, THURGO_NPC_ID, PAGE_QUESTS, VARIANT_THURGO_WITH_PIE,
+      steps => findTail(steps, "QZPa_e") ?? []));
+  }
+
+  /** Any later pie: the same three boxes, then his thanks on his own page. */
+  function feedThurgoAgain(event) {
+    const { player } = event;
+    event.handled = true;
+    if (quest.getStage(player) < STAGE_COMPLETE || !hasItem(player, REDBERRY_PIE_ITEM_ID)) { event.end = true; return; }
+    eatPie(player, () => startTranscript(api, player, THURGO_NPC_ID, PAGE_THURGO, VARIANT_AFTER_QUEST,
+      steps => [...(findTail(steps, ANOTHER_PIE_MESSAGE_ID) ?? []).slice(0, 1), ...steps])); // his thanks, then his menu again
+  }
+
+  /** Takes a pie; he eats it over nine ticks (rsprox 227/910356, 241/911425), then `thanks` plays. */
+  function eatPie(player, thanks) {
+    player.getInventory().deleteNumber(REDBERRY_PIE_ITEM_ID, 1);
     api.emitCustomEvent("knights-sword:pie-given", { player });
     const manager = player.getDialogueManager(), chain = new DialogueChainBuilder();
     chain.add(new ItemStatementDialogue(0, REDBERRY_PIE_ITEM_ID, "You hand over the pie.<br> <br> "));
@@ -400,8 +433,7 @@ module.exports = function registerKnightsSwordQuest(api) {
       if (!valid()) return;
       const done = new DialogueChainBuilder();
       done.add(new ItemStatementDialogue(0, REDBERRY_PIE_ITEM_ID, "You hand over the pie.<br>Thurgo eats the pie.<br>Thurgo pats his stomach."));
-      done.add(new ActionDialogue(1, { execute: () => startTranscript(api, player, THURGO_NPC_ID, PAGE_QUESTS, VARIANT_THURGO_WITH_PIE,
-        steps => findTail(steps, "QZPa_e") ?? []) }));
+      done.add(new ActionDialogue(1, { execute: thanks }));
       manager.startDialogues(done);
     }));
   }
@@ -411,7 +443,16 @@ module.exports = function registerKnightsSwordQuest(api) {
 
     if (npcId === THURGO_NPC_ID) {
       if (stepId === PIE_HANDOVER_MESSAGE_ID) return feedThurgo(event);
-      if (stepId === "4UKOc3") { event.box = { statement: true }; return; }
+      if (stepId === ANOTHER_PIE_MESSAGE_ID) return feedThurgoAgain(event);
+      if (stepId === ANOTHER_SWORD_ACTION_ID) {
+        event.handled = true;
+        if (quest.getStage(player) < STAGE_COMPLETE || !hasSwordMaterials(player)) { event.end = true; return; }
+        player.getInventory().deleteNumber(BLURITE_ORE_ITEM_ID, 1);
+        player.getInventory().deleteNumber(IRON_BAR_ITEM_ID, 2);
+        player.getInventory().adds(BLURITE_SWORD_ITEM_ID, 1);
+        return;
+      }
+      if (stepId === "4UKOc3" || stepId === "EWOYJR") { event.box = { statement: true }; return; }
       if (stepId === "KYiD0w") {
         if (!hasItem(player, PORTRAIT_ITEM_ID)) { event.end = true; return; }
         event.text = "You give the portrait to Thurgo. Thurgo studies the portrait.";
@@ -565,6 +606,7 @@ module.exports = function registerKnightsSwordQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleQuestLine);
   api.onCustomEvent("npc-dialogue:menu", warnBeforeStart);
+  api.onCustomEvent("npc-dialogue:menu", offerAnotherPie);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onObjectInteraction("Cupboard", { Open: openCupboard, Search: searchCupboardObject, Shut: shutCupboard });
   api.onNpcInteraction("Thurgo", { "Talk-to": thurgoTalkTo });

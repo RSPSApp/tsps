@@ -41,7 +41,10 @@ function sameInstance(player, target) {
 
 /** Wiki 16 March 2017: single-way PvP (and single-way Wilderness) blocks Teleother. */
 function inSingleWayPvp(api, player) {
-  return api.core.Wilderness.isIn(player) && !api.getAreaManager().inMulti(player);
+  // "magic:single-way-restricted": a world rule that treats this spot as single-way PvP (Deadman).
+  const request = { player, restricted: false };
+  api.emitCustomEvent("magic:single-way-restricted", request);
+  return request.restricted || (api.core.Wilderness.isIn(player) && !api.getAreaManager().inMulti(player));
 }
 
 function spellFor(core, name, data) {

@@ -23,9 +23,10 @@ before(async () => {
 const ticks = (n) => { for (let i = 0; i < n; i++) Patches.tick(); };
 /** A player at a patch of `type`; `said` records [channel, text] with 'game' or 'spam', `sounds` the synth ids. */
 function fixture(t, type, items = []) {
-    const player = new Player(null), said = [], sounds = [], anims = [];
+    const player = new Player(null), said = [], sounds = [], anims = [], varbits = [];
     const sender = new Proxy({}, { get: (_, name) => name === 'sendTypedMessage' ? (_type, text) => { said.push(['spam', text]); return sender; }
-        : name === 'sendSound' ? id => { sounds.push(id); return sender; } : () => sender });
+        : name === 'sendSound' ? id => { sounds.push(id); return sender; }
+        : name === 'sendVarbit' ? (id, value) => { varbits.push([id, value]); return sender; } : () => sender });
     player.getPacketSender = () => sender; player.sendMessage = text => said.push(['game', text]);
     player.performAnimation = animation => anims.push(animation.getId());
     player.busy = () => false; player.getClickDelay().elapsedTime = () => true;
@@ -42,7 +43,7 @@ function fixture(t, type, items = []) {
         t.mock.method(core.ObjectDefinition, 'forPlayer', () => ({ getInteractions: () => [option] }));
         hooks.onObjectInteraction(event());
     };
-    return { player, patch, state, said, sounds, anims, use, click };
+    return { player, patch, state, said, sounds, anims, varbits, use, click };
 }
 
 test('a seed is dibbed with its sound and named with the patch three ticks later', t => {
@@ -473,4 +474,48 @@ test('a can dropped on a well is refused with its message box and stays empty', 
     f.use(0);
     assert.equal(f.boxes.length, 1, 'the refusal is a message box');
     assert.deepEqual([f.names(), f.anims, f.sounds, f.said], [['Watering can'], [], [], []]);
+});
+
+test("Otto's Farming tasks as recorded: the varbits and the line as the seed takes root or the pot is smashed (243/970002)", t => {
+    const LEARNED = ['game', 'You feel you have learned more of barbarian ways. Otto might wish to talk to you more.'];
+    const train = (f, barbarian) => { Patches.farmFor(f.player).barbarian = barbarian; return barbarian; };
+    const sections = f => f.varbits.filter(([id]) => [9609, 9610, 9614].includes(id));
+    const pots = f => f.player.getInventory().getAmount(Data.itemId('Empty plant pot'));
+    t.mock.method(Math, 'random', () => 0.99); // no crushed seeds
+
+    const bare = fixture(t, 'FLOWER', ['Marigold seed']);
+    train(bare, { planting: 1, smashing: 0, autoSmash: false });
+    bare.use('Marigold seed');
+    ticks(2);
+    assert.deepEqual(sections(bare), [], 'not while the seed is dibbed (tick 2455)');
+    ticks(1);
+    assert.deepEqual(sections(bare), [[9609, 2]], 'three ticks later (tick 2458)');
+    assert.deepEqual(bare.said, [LEARNED, ['spam', 'You plant a marigold seed in the flower patch.']]);
+
+    // autoSmash true: a save from when Otto's task itself turned the smashing on.
+    for (const autoSmash of [false, true]) {
+        const oak = fixture(t, 'TREE', ['Spade', 'Oak sapling']);
+        const training = train(oak, { planting: 3, smashing: 1, autoSmash });
+        oak.use('Oak sapling');
+        assert.deepEqual(sections(oak), [], 'not while it is dug in (tick 3285)');
+        ticks(1);
+        assert.deepEqual(sections(oak), [[9610, 2], [9614, 1]], 'the next tick (tick 3286)');
+        assert.deepEqual(training, { planting: 3, smashing: 2, autoSmash: true });
+        assert.deepEqual(oak.said, [LEARNED, ['spam', 'You plant the oak sapling in the tree patch.']]);
+        assert.equal(pots(oak), 0);
+    }
+
+    // A done task sends and says nothing again; a spirit tree does not count, so its pot stays; the switch keeps its say.
+    for (const [type, item, tool, barbarian, left] of [['FLOWER', 'Marigold seed', null, { planting: 2, smashing: 0, autoSmash: false }, 0],
+        ['TREE', 'Oak sapling', 'Spade', { planting: 3, smashing: 2, autoSmash: true }, 0],
+        ['TREE', 'Oak sapling', 'Spade', { planting: 3, smashing: 3, autoSmash: false }, 1],
+        ['SPIRIT_TREE', 'Spirit sapling', 'Spade', { planting: 3, smashing: 1, autoSmash: false }, 1]]) {
+        const f = fixture(t, type, [tool, item].filter(Boolean));
+        const training = train(f, { ...barbarian });
+        f.use(item);
+        ticks(3);
+        assert.ok(f.state.crop, `${item} is planted`);
+        assert.deepEqual([sections(f), training, pots(f)], [[], barbarian, left], item);
+        assert.ok(!f.said.some(([, text]) => text === LEARNED[1]), item);
+    }
 });

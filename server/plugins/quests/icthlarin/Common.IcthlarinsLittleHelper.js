@@ -224,18 +224,24 @@ function createCommon(api, state) {
     return true;
   }
 
-  /** The cat comes out of the inventory to follow again (the Sphinx's "Good day.", t585). */
+  /**
+   * The cat comes out of the inventory to follow again (the Sphinx's "Good day.", t585), as the
+   * pet system answers: `summoned` says it took the item, `following` whether the cat now follows.
+   */
   function dropCat(player) {
-    if (catFollower(player)) return true;
+    const current = { player, pet: null };
+    api.emitCustomEvent("pets:current", current);
+    if (current.pet) return CAT_NPCS.has(current.pet.getId?.());
     const slot = catItemSlot(player);
     if (slot < 0) return false;
-    const itemId = player.getInventory().getItems()[slot].getId();
-    const request = { player, itemId, summoned: false, following: false };
+    const inventory = player.getInventory();
+    const item = inventory.getItems()[slot];
+    inventory.set(slot, new Item(-1, 0));
+    const request = { player, itemId: item.getId(), summoned: false, following: false };
     api.emitCustomEvent("pets:summon", request);
-    if (!request.following) return false;
-    player.getInventory().set(slot, new Item(-1, 0));
-    player.getInventory().refreshItems();
-    return true;
+    if (!request.summoned) inventory.set(slot, item);
+    inventory.refreshItems();
+    return request.following;
   }
 
   /** The Sphinx keeps the cat (Wiki): every cat the player carries or leads goes. */

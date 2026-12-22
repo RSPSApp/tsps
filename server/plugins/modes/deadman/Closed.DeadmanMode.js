@@ -37,6 +37,8 @@ const NPC_LINES = new Map([
 const LMS_ENTRANCES = ["br_casual_entrance", "br_competitive_entrance", "br_highstake_entrance"];
 const SOUL_WARS_BARRIER = "soul_wars_main_waiting_area_barrier";
 const VOLCANIC_ENTRANCE = 31031;
+/** The Yanille house portal (Construction's house-locations.json), closed on Deadman (Wiki: "Yanille POH Portal"). */
+const YANILLE_PORTAL = 15482;
 const PETE = 7776;
 let lines = null;
 
@@ -55,7 +57,7 @@ module.exports = function attach(api) {
   const O = api.core.ObjectIdentifiers;
   const ids = api.core.CacheDefinitions;
   lines = new Map([[O.ZAMORAK_PORTAL, PORTAL], [O.SARADOMIN_PORTAL, PORTAL], [O.GUTHIX_PORTAL, PORTAL],
-    [O.HOT_VENT_DOOR_3, MINIGAME], [VOLCANIC_ENTRANCE, MINIGAME], [ids.getLocId(SOUL_WARS_BARRIER), MINIGAME]]);
+    [O.HOT_VENT_DOOR_3, MINIGAME], [VOLCANIC_ENTRANCE, MINIGAME], [YANILLE_PORTAL, PORTAL], [ids.getLocId(SOUL_WARS_BARRIER), MINIGAME]]);
   for (const name of LMS_ENTRANCES) lines.set(ids.getLocId(name), LMS);
   /** The portal and minigame lines are recorded as one-line message boxes (type=mesbox, 229:3); only the LMS line is a game message. */
   const messageBox = (api2, player, text) => {

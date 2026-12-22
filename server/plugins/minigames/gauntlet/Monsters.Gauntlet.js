@@ -3,10 +3,11 @@
 /**
  * The Gauntlet's monsters: who a lit room holds, and what they drop.
  *
- * Rooms (Near-Reality): a room marked for monsters gets, three times in four away from the rim,
- * 1-4 weak monsters (rat, spider, bat); otherwise 2 strong ones (unicorn, scorpion, wolf). Each
- * demi-boss room (bear, dragon, dark beast; two of each per maze) holds its demi-boss on the
- * room's pad (DEMI_PADS). Stats, attack styles and aggression come from the monster data (Wiki).
+ * Rooms, by the kind Resources.Gauntlet.js settled (rsprox 3276, 3285 and 1158): three weak
+ * monsters (rat, spider, bat), two strong ones (unicorn, scorpion, wolf), or up to two rats in a
+ * mixed room; a resource room has none. Each demi-boss room (bear, dragon, dark beast; two of
+ * each per maze) holds its demi-boss on the room's pad (DEMI_PADS). Stats, attack styles and
+ * aggression come from the monster data (Wiki).
  *
  * Drops (Wiki, the Corrupted Gauntlet pages, whose weights are exact; the crystalline pages
  * only say common/uncommon, so both modes use them):
@@ -114,24 +115,13 @@ function freeSquares(map, room, size) {
   return squares;
 }
 
-/** A pad's south-western tile once its room is turned: the 4x4 pad turns as one piece. */
-function turnPad(pad, rotation) {
-  const last = GauntletMap.ROOM_TILES - DEMI_PAD_SIZE;
-  switch (rotation & 3) {
-    case 1: return { x: pad.y, y: last - pad.x };
-    case 2: return { x: last - pad.x, y: last - pad.y };
-    case 3: return { x: last - pad.y, y: pad.x };
-    default: return { x: pad.x, y: pad.y };
-  }
-}
-
 /**
  * The room tile a demi-boss of `size` appears on: its room's pad, or - should scenery ever stand
  * there, or the room have no pad on record - the free square nearest it.
  */
 function demiSpot(map, room, size) {
   const pad = DEMI_PADS[room.template?.chunkY];
-  const spot = pad && room.type === "EDGE" ? turnPad(pad, room.rotation) : DEMI_FALLBACK;
+  const spot = pad && room.type === "EDGE" ? GauntletMap.turnSquare(pad, DEMI_PAD_SIZE, room.rotation) : DEMI_FALLBACK;
   if (fits(map, room, spot.x, spot.y, size)) return spot;
   const distance = (other) => Math.max(Math.abs(other.x - spot.x), Math.abs(other.y - spot.y));
   return freeSquares(map, room, size).reduce((best, other) => (best && distance(best) <= distance(other) ? best : other), null) ?? spot;
@@ -163,7 +153,15 @@ function demiBounds(map, room, size) {
   };
 }
 
-/** Populates a newly lit room. Returns the NPCs spawned. */
+/** Which monsters a room of that kind draws from, and how many it gets. */
+function roomMonsters(kind, random) {
+  if (kind === "weak") return [WEAK, 3];
+  if (kind === "strong") return [STRONG, 2];
+  if (kind === "mixed") return [["rat"], randomInt(random, 0, 2)];
+  return [[], 0];
+}
+
+/** Populates a newly lit room, once it is stocked. Returns the NPCs spawned. */
 function populateRoom(run, room, random = run.random) {
   if (room.special || room.populated) return [];
   room.populated = true;
@@ -177,15 +175,10 @@ function populateRoom(run, room, random = run.random) {
     }
     return spawned;
   }
-  if (!room.monsters) return spawned;
-  const rim = room.gridX === 0 || room.gridY === 0 || room.gridX === 6 || room.gridY === 6;
-  // The inner rooms' guarantee (Map.Gauntlet.js): one room holds at least three weak monsters.
-  const forced = room.guarantee === "monsters";
-  const weak = (!rim && random() < 0.75) || forced;
-  const count = forced ? randomInt(random, 3, 4) : weak ? randomInt(random, 1, 4) : 2;
+  const [keys, count] = roomMonsters(room.kind, random);
   const taken = [];
   for (let i = 0; i < count; i++) {
-    const key = pick(weak ? WEAK : STRONG, random);
+    const key = pick(keys, random);
     const id = MONSTERS[key].ids[run.mode];
     const size = npcSize(id);
     const spots = freeSquares(run.map, room, size).filter((spot) =>

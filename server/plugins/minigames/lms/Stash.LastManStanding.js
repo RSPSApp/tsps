@@ -35,9 +35,15 @@ function stashed(player) {
   return player.getAttribute(Common.ATTRIBUTES.stash) ?? null;
 }
 
+/** Closes what is open, so items a window holds (price checker, trade) are back in the inventory. */
+function closeWindows(player) {
+  if (player.getInterfaceId() > 0) player.getPacketSender().sendInterfaceRemoval();
+}
+
 /** Saves everything the game replaces; a second call while one is held keeps the first. */
 function save(player) {
   if (stashed(player)) return;
+  closeWindows(player);
   // A Spellbook Swap running as they come in ends here, as a save does (PlayerSave): the stash keeps the Lunar book
   // it returns to, and no swap is left to flip the game's book to Lunar or to strand the swapped book after it.
   Common.core.Spell.endSpellbookSwap(player);
@@ -129,10 +135,67 @@ function fill(container, items) {
   container.refreshItems();
 }
 
-/** Everything back as it was before the game; nothing to do when nothing is held. */
-function restore(player) {
+/** Adds what fits of `entries` ([id, amount, meta]) to `container` and returns the rest. */
+function fit(container, entries) {
+  const { Item } = Common.core;
+  const left = [];
+  for (const [id, amount, meta] of entries) {
+    const item = new Item(id, amount, meta ? { ...meta } : null);
+    const fits = Math.max(0, Math.min(amount, container.getAddableAmount(item)));
+    if (fits > 0) container.add(item.clone().setAmount(fits), false);
+    if (fits < amount) left.push([id, amount - fits, meta ?? null]);
+  }
+  return left;
+}
+
+/**
+ * What the player came by while waiting, into their inventory. What doesn't fit goes on the floor by them, or at `at`
+ * (outside, for a player still in the game's instance); with `later` (a logout, a death) it is saved for `handOver`.
+ */
+function giveExtra(player, entries, { at = null, later = false } = {}) {
+  if (!entries?.length) return;
+  const { Item, ItemOnGroundManager } = Common.core;
+  const left = fit(player.getInventory(), entries);
+  player.getInventory().refreshItems();
+  if (left.length === 0) return;
+  if (later) {
+    player.setAttribute(Common.ATTRIBUTES.owed, [...(player.getAttribute(Common.ATTRIBUTES.owed) ?? []), ...left]);
+    return;
+  }
+  const area = at ? null : player.getPrivateArea();
+  for (const [id, amount, meta] of left) {
+    ItemOnGroundManager.registerLocation(player, new Item(id, amount, meta ? { ...meta } : null), at ?? player.getLocation().clone(), area);
+  }
+}
+
+/**
+ * Gives what is still owed (`giveExtra`'s `later`) from the next tick, once the player stands where it can lie: a
+ * respawn has moved them by then, and an instance (Death's Office) takes what lies in it along as they leave. Until
+ * then it stays in the saved attribute, so a logout or a crash leaves it for the next login.
+ */
+function handOver(player) {
+  if (!player.getAttribute(Common.ATTRIBUTES.owed)) return;
+  Common.every(() => {
+    const owed = player.getAttribute(Common.ATTRIBUTES.owed);
+    if (!owed || player.hasLeftWorld()) return false;
+    if (stashed(player) || player.getPrivateArea()) return true;
+    player.setAttribute(Common.ATTRIBUTES.owed, null);
+    giveExtra(player, owed);
+    return false;
+  });
+}
+
+/**
+ * Everything back as it was before the game, with what they came by while waiting for it (`options`: giveExtra);
+ * nothing to do when nothing is held.
+ */
+function restore(player, options) {
   const stash = stashed(player);
   if (!stash) return false;
+  // Emptied first: what an open window still holds is the game's, and goes with the rest of its items.
+  clear(player);
+  closeWindows(player);
+  player.setAttribute("inventory:window-items", null); // The same, as a save kept them (PlayerSave).
   const { Skill, MagicSpellbook, Flag, WeaponInterfaceManager, BonusManager, CombatSpecial } = Common.core;
   fill(player.getInventory(), stash.inventory);
   fill(player.getEquipment(), stash.equipment);
@@ -158,6 +221,7 @@ function restore(player) {
   WeaponInterfaceManager.assign(player);
   BonusManager.update(player);
   player.getUpdateFlag().flag(Flag.APPEARANCE);
+  giveExtra(player, stash.extra, options);
   return true;
 }
 
@@ -166,15 +230,63 @@ function restore(player) {
  * are put in the lobby rather than on an arena copy that no longer exists.
  */
 function login({ player }) {
-  if (!stashed(player)) return;
+  if (stashed(player)) {
+    const [x, y] = Common.pick(Common.data.lobby.afterGame);
+    player.moveTo(new Common.core.Location(x, y, 0));
+    giveBack(player);
+  }
+  handOver(player);
+}
+
+/** What the player carries and wears, as the stash holds items. */
+function carried(player) {
+  return [...itemsOf(player.getInventory()), ...itemsOf(player.getEquipment())].filter(Boolean);
+}
+
+/** Puts a waiting player's things aside. Nothing is lent until a game starts, so what they come by meanwhile is theirs. */
+function saveWaiting(player) {
+  giveBack(player);
+  save(player);
+  player.setAttribute(Common.ATTRIBUTES.stash, { ...stashed(player), waiting: true });
+}
+
+/** Their things put aside as a game starts; whatever they came by while waiting is held with them, as `extra`. */
+function saveForGame(player) {
+  if (!stashed(player)?.waiting) return save(player);
+  closeWindows(player);
+  player.setAttribute(Common.ATTRIBUTES.stash, { ...stashed(player), waiting: false, extra: carried(player) });
+  clear(player);
+}
+
+/** Everything back. A waiting player also keeps what they carry now (`options`: giveExtra, for what doesn't fit). */
+function giveBack(player, options) {
+  if (!stashed(player)?.waiting) return restore(player, options);
+  closeWindows(player);
+  const own = carried(player);
   restore(player);
-  const [x, y] = Common.pick(Common.data.lobby.afterGame);
-  player.moveTo(new Common.core.Location(x, y, 0));
+  giveExtra(player, own, options);
+  return true;
+}
+
+/** The Grand Exchange stays shut while the player's things are held: they play with lent ones. */
+function exchangeEntry(event) {
+  if (stashed(event.player)) event.allow = false;
+}
+
+/** Shops stay shut while the player's things are held, as the Grand Exchange does. */
+function shopsHeld(event) {
+  if (!stashed(event.player)) return;
+  event.allow = false;
+  if ("message" in event) event.message = "You can't open shops here.";
 }
 
 function attachStash(api) {
   api.persistAttribute(Common.ATTRIBUTES.stash, null);
+  api.persistAttribute(Common.ATTRIBUTES.owed, null);
+  api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
+  api.onCanShop(shopsHeld);
+  api.onCustomEvent("custom-shops:can-open", shopsHeld);
   api.onPlayerLogin(login);
 }
 
-module.exports = { attachStash, save, restore, stashed, clear, COMBAT_SKILLS };
+module.exports = { attachStash, save, saveWaiting, saveForGame, restore, giveBack, handOver, stashed, clear, fit, COMBAT_SKILLS };

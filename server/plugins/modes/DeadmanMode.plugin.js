@@ -13,6 +13,7 @@ module.exports = {
   },
   register(api) {
     require("./deadman/WorldType.DeadmanMode")(api);
+    require("./deadman/Survival.DeadmanMode")(api);
     require("./deadman/Preparation.DeadmanMode")(api);
     require("./deadman/Safezones.DeadmanMode")(api);
     require("./deadman/Attack.DeadmanMode")(api);
@@ -21,5 +22,7 @@ module.exports = {
     require("./deadman/Fees.DeadmanMode")(api);
     require("./deadman/Death.DeadmanMode")(api);
     require("./deadman/Gates.DeadmanMode")(api);
+    require("./deadman/Drops.DeadmanMode")(api);
+    require("./deadman/Spells.DeadmanMode")(api);
   },
 };

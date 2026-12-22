@@ -147,6 +147,8 @@ function answerCondition({ player, definition, text, stepId }) {
   if (stepId === "1ihJX1") return isUltimate(player);
   if (stepId === "I64ie9") return !isUltimate(player);
   if (stepId === "2dc69A") return false;
+  // So neither is the option that turns it on offered, nor the one that turns it off.
+  if (stepId === "WE1mLm" || stepId === "WRZmJI") return false;
   switch (text) {
     case UIM_CONDITION: return isUltimate(player);
     case NOT_UIM_CONDITION: return !isUltimate(player);

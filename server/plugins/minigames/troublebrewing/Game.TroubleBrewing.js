@@ -56,6 +56,8 @@ class Game {
     const [x, y, z] = Common.BASE[team].spawn;
     player.moveTo(new Common.core.Location(x, y, z));
     this.contribution.set(player, 0);
+    player.setAttribute(Common.OWN_AXE_ATTRIBUTE, wieldsBronzeAxe(player) || player.getInventory().contains(itemIds().axe));
+    player.setAttribute(Common.IN_GAME_ATTRIBUTE, true);
   }
 
   teamOf(player) {
@@ -295,12 +297,20 @@ class Game {
     const winner = scores.red === scores.blue ? null : scores.red > scores.blue ? "red" : "blue";
 
     for (const player of [...this.teams.keys()]) {
-      const team = this.teamOf(player);
       if (typeof player.isRegistered === "function" && !player.isRegistered()) {
+        const team = this.teamOf(player);
         this.teams.delete(player);
         this.members[team].delete(player);
         continue;
       }
+      // Before the first trade closes, as that gives both sides' offers back: into the room this makes, and what still
+      // does not fit lands in the lobby, not behind the walls.
+      clearPack(player);
+      player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
+    }
+
+    for (const player of [...this.teams.keys()]) {
+      const team = this.teamOf(player);
       // Content may raise the pieces of eight ("minigame:points").
       const award = { player, minigame: "trouble-brewing", points: scores[team] * 10 + Math.min(100, this.contributed(player)) };
       Common.api.emitCustomEvent("minigame:points", award);
@@ -310,8 +320,8 @@ class Game {
       Common.api.emitCustomEvent("trouble-brewing:completed", {
         player, team, winner, score: scores[team], otherScore: scores[Common.other(team)], pieces,
       });
+      player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
       clearItems(player);
-      player.moveTo(Common.toLocation(Common.LOBBY_RETURN));
       this.teams.delete(player);
       this.members[team].delete(player);
     }
@@ -334,6 +344,7 @@ class Game {
     this.teams.delete(player);
     this.members[team].delete(player);
     this.contribution.delete(player);
+    player.setAttribute(Common.IN_GAME_ATTRIBUTE, null);
     clearItems(player);
   }
 }
@@ -352,13 +363,57 @@ function newState() {
   };
 }
 
-function clearItems(player) {
+function wieldsBronzeAxe(player) {
+  return player.getEquipment().getItems()[Common.core.Equipment.WEAPON_SLOT]?.getId() === itemIds().axe;
+}
+
+/** The game's items in the pack go. Returns how many bronze axes of the player's own are still to be found elsewhere. */
+function clearPack(player) {
+  const axe = itemIds().axe;
   const inventory = player.getInventory();
+  // A player who came in with a bronze axe leaves with exactly one, wherever it is by then: wielded, in the pack or in
+  // the window. The table's axe looks the same, so one is kept and the rest go; none is handed out if theirs is gone.
+  let keep = player.getAttribute(Common.OWN_AXE_ATTRIBUTE) === true && !wieldsBronzeAxe(player) ? 1 : 0;
   for (const id of gameItems()) {
-    const amount = inventory.getAmount(id);
+    let amount = inventory.getAmount(id);
+    if (id === axe && keep > 0 && amount > 0) { amount -= 1; keep -= 1; }
     if (amount > 0) inventory.deleteNumber(id, amount);
   }
+  return keep;
+}
+
+function clearItems(player) {
+  // An open trade gives its offer back first, into the room the pack's game items leave, so the items in it are
+  // handled with the rest.
+  if (player.getTrading?.().getInteract?.()) {
+    clearPack(player);
+    player.getTrading().closeTrade();
+  }
+  // The game's items in Guide prices go first, then the window closes into the room the clean-up made; what still does not
+  // fit lands in the lobby they are sent to.
+  const ids = gameItems();
+  const axe = itemIds().axe;
+  const inventory = player.getInventory();
+  let keep = clearPack(player);
+  Common.api.emitCustomEvent("price-checker:remove-temporary-items", {
+    player,
+    discard: (id) => {
+      if (id === axe && keep > 0) { keep -= 1; return false; }
+      return ids.has(id);
+    },
+    keepOpen: true,
+  });
   inventory.refreshItems?.();
+  // The table's axe can be wielded; one the player came in with stays theirs.
+  if (player.getAttribute(Common.OWN_AXE_ATTRIBUTE) === false && wieldsBronzeAxe(player)) {
+    const { BonusManager, Equipment, Flag, Item, WeaponInterfaceManager } = Common.core;
+    player.getEquipment().setItem(Equipment.WEAPON_SLOT, new Item(-1, 0));
+    player.getEquipment().refreshItems();
+    WeaponInterfaceManager.assign(player);
+    BonusManager.update(player);
+    player.getUpdateFlag().flag(Flag.APPEARANCE);
+  }
+  Common.api.emitCustomEvent("price-checker:close", { player, overflowAt: Common.toLocation(Common.LOBBY_RETURN) });
 }
 
 /** Every game item, for the station units. */

@@ -3,6 +3,16 @@
 Plugin: `server/plugins/interface/GrandExchange.plugin.js` (offers, collection, history), with
 `grandexchange/Sets.GrandExchange.js` and `grandexchange/Prices.GrandExchange.js`.
 
+## Abort offer
+
+From the details screen (465:23, dynamic child 0) or an offer's right-click in the list (465:7-14, dynamic child 2:
+op 1 View, op 2 Abort, op 3 Modify; [flags](https://rsprox.com/recordings/eebd69e9a9da42048b61c057a9dba430/?from=9&to=15#t10)).
+Either sends the spam line "Sending Abort request..." and stops the offer, its input waiting in the collection slot
+([details](https://rsprox.com/recordings/387b0757f46c45e29ae209dbb689dc90/?from=3502&to=3506#t3504),
+[list](https://rsprox.com/recordings/55eb951085de40f1bdfe8a34ded7649e/?from=193&to=200#t195), which stays open). An
+offer that has already completed adds "You cannot abort this offer at the moment."
+([recorded](https://rsprox.com/recordings/68af9cfd89fc42c7ba5ec91a8eedd215/?from=2015&to=2019#t2017)).
+
 ## Modify offer
 
 The offer details screen has Abort (465:23, dynamic child 0) and Modify (dynamic child 1). The
@@ -24,4 +34,4 @@ Ours (no recording covers them): an exchange closed or reopened during the two t
 another view in it (home, another offer, a new setup), or an inventory without room for the input,
 leaves the stopped offer in its collection slot, as Abort does. The countdown belongs to the view
 that started it, so it never collects or replaces a setup the player has opened since. Modify on an
-offer that has already completed answers with Abort's "That offer has already completed."
+offer that has already completed answers "That offer has already completed."

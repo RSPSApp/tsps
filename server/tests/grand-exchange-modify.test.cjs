@@ -259,3 +259,60 @@ test('a logout during the wait leaves the stopped offer saved in its collection 
   assert.ok(f.offers()[6]?.aborted, 'still waiting to collect');
   assert.equal(f.p.getInventory().getAmount(IRON_BAR_NOTE), 0, 'nothing handed to a logged-out player');
 });
+
+/** The abort lines `f` is sent, with their channel. */
+function typed(t, f) {
+  const lines = [];
+  t.mock.method(f.p.getPacketSender(), 'sendTypedMessage', function (type, text) { lines.push([type, text]); return this; });
+  return lines;
+}
+const SENDING = 'Sending Abort request...';
+
+test('Abort offer in the list (op 2) stops that offer and stays on the list (rsprox.com 55eb9510 t195-t200)', async t => {
+  const f = trader(t, { itemId: IRON_BAR, sell: true, slot: 1, quantity: 3, price: 100 });
+  const lines = typed(t, f);
+  const varbits = t.mock.method(f.p.getPacketSender(), 'sendVarbit');
+  await button(f, 8, 2, 2);
+  assert.equal(f.offers()[1].aborted, true);
+  assert.deepEqual(lines, [[core.ChatType.SPAM, SENDING]]);
+  assert.deepEqual(f.messages, []);
+  assert.equal(varbits.mock.callCount(), 0, 'no offer is opened');
+  // Again, as 68af9cfd t2017: the request, then the refusal.
+  await button(f, 8, 2, 2);
+  assert.deepEqual(lines, Array(2).fill([core.ChatType.SPAM, SENDING]));
+  assert.deepEqual(f.messages, ['You cannot abort this offer at the moment.']);
+  await button(f, 9, 2, 2);
+  assert.equal(lines.length, 2, 'an empty slot has nothing to abort');
+});
+
+test('Abort in the details says the same line (rsprox.com 387b0757 t3504)', async t => {
+  const f = trader(t, { itemId: IRON_BAR, sell: true, slot: 2, quantity: 3, price: 100 });
+  const lines = typed(t, f);
+  await button(f, 9, 2);
+  await button(f, 23, 0);
+  assert.equal(f.offers()[2].aborted, true);
+  assert.deepEqual(lines, [[core.ChatType.SPAM, SENDING]]);
+  assert.deepEqual(f.messages, []);
+});
+
+test('Modify offer in the list (op 3) reopens the setup, as from the details', async t => {
+  const f = trader(t, { itemId: IRON_BAR, sell: true, slot: 2, quantity: 3, price: 100 });
+  await button(f, 9, 2, 3);
+  tick();
+  tick();
+  const setup = plugin._test.getOffer(f.p);
+  assert.deepEqual([setup.sell, setup.slot, setup.itemId, setup.quantity, setup.price], [true, 2, IRON_BAR, 3, 100]);
+  assert.equal(f.offers()[2], undefined);
+});
+
+test('opening the exchange allows View, Abort and Modify on a listed offer (rsprox.com eebd69e9 t10)', t => {
+  const f = trader(t, { itemId: IRON_BAR, sell: true, slot: 0, quantity: 1, price: 100 });
+  const flags = t.mock.method(f.p.getPacketSender(), 'sendInterfaceFlagsRange');
+  f.p.setInterfaceId(-1);
+  plugin._test.openGrandExchange({ player: f.p });
+  const sent = flags.mock.calls.map((call) => call.arguments);
+  for (let child = 7; child <= 14; child++) {
+    const uid = (GE << 16) | child;
+    assert.deepEqual(sent.filter(([id]) => id === uid), [[uid, 2, 2, 14], [uid, 3, 4, 2]]);
+  }
+});

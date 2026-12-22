@@ -398,7 +398,7 @@ function exchange(t, config = {}, realSender = null, { members = true, membersIt
     return timers.length;
   });
   plugin.register(new Proxy({
-    core: { WorldDefinition: { isMembersWorld: () => members }, PlayerRights: require('../dist/game/model/rights/PlayerRights').PlayerRights },
+    core: { ChatType: require('../dist/net/protocol/ClientProtocol').ChatType, WorldDefinition: { isMembersWorld: () => members }, PlayerRights: require('../dist/game/model/rights/PlayerRights').PlayerRights },
     getPluginConfig: (key, defaultValue) => Object.hasOwn(config, key) ? config[key] : defaultValue,
     emitCustomEvent: emitEvent,
     onCustomEvent: (eventName, handler) => {

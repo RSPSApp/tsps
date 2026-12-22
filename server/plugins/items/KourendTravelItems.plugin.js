@@ -157,7 +157,13 @@ function teleport(player, item, page) {
   core.TeleportHandler.confirm(player, target, (carried) => {
     if (memoirCharges(player, carried) <= 0) return;
     setMemoirCharges(player, carried, memoirCharges(player, carried) - 1);
+    const left = memoirCharges(player, carried);
     core.TeleportHandler.teleport(player, target, core.TeleportType.NORMAL, false, () => {
+      // Told on arrival (https://rsprox.com/recordings/0aa6caa37b274465b89edc1f63b2a2e1/?from=4864&to=4869#t4868).
+      // No recording has a Book of the Dead teleport's.
+      if (carried.getId() === MEMOIRS_ID) {
+        player.sendMessage(`Kharedst's Memoirs now has <col=800080>${left}</col> memories remaining.`);
+      }
       api.emitCustomEvent("kharedst:teleported", { player, city: page.key });
     });
   }, WILDERNESS_LEVEL, { item });

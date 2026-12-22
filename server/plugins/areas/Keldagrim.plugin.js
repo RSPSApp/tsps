@@ -59,6 +59,10 @@ function init(api) {
 function goThrough(event) {
   const to = PASSAGES.get(event.objectId);
   if (!to) return false;
+  // Every recorded line is on the way in, none on the way out (https://rsprox.com/recordings/34775a8adc6b410e81677eeb1086bce5/?from=2025&to=2027#t2026).
+  if (event.objectId === core.ObjectIdentifiers.CAVE_ENTRANCE_29) {
+    event.player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, "You're just about able to squeeze through.");
+  }
   event.player.moveTo(new core.Location(to[0], to[1], 0));
 }
 

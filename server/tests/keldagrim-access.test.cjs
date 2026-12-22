@@ -15,7 +15,9 @@ test("the Rellekka tunnel and cave passage reach the Dwarven Boatman without The
   Rellekka.register({ core, onObjectInteraction() {} });
 
   const landings = [];
+  const said = [];
   const player = {
+    getPacketSender: () => ({ sendTypedMessage: (type, text) => said.push([type, text]) }),
     moveTo: (location) => landings.push([location.getX(), location.getY()]),
     sendMessage: () => {},
   };
@@ -26,6 +28,11 @@ test("the Rellekka tunnel and cave passage reach the Dwarven Boatman without The
   Keldagrim._test.goThrough({ player, objectId: core.ObjectIdentifiers.CAVE_ENTRANCE_29 });
   assert.deepEqual(landings.at(-1), [2838, 10124],
     "the cave passage reaches the boatman, who starts the quest and takes the player into the city");
+  // https://rsprox.com/recordings/34775a8adc6b410e81677eeb1086bce5/?from=2025&to=2027#t2026
+  const squeeze = [[core.ChatType.SPAM, "You're just about able to squeeze through."]];
+  assert.deepEqual(said, squeeze);
+  Keldagrim._test.goThrough({ player, objectId: core.ObjectIdentifiers.ENTRANCE_8 });
+  assert.deepEqual(said, squeeze, "nothing more on the way out");
 });
 
 test("only the city, not the boatman's entrance-mine dock, marks Keldagrim visited", () => {

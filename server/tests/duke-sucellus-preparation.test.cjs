@@ -156,6 +156,24 @@ test("vat Check and refusal messages use the messagebox rather than ordinary cha
   assert.ok(h.packets.some((packet) => packet[0] === "sendString" && packet[1] === "The vat is currently fermenting."));
 });
 
+test("feeding turns the player to him at once and lets go a tick later, whatever the click set before (1751: face, then entity=null)", (t) => {
+  const h = Harness.harness(t);
+  const session = h.enter();
+  h.add(h.C.data.items.poison, 2);
+  h.move([3041, 6451]);
+  // The NPC click faces the tile of his south-west corner, which turns the player west of a seven-tile boss.
+  h.p.setPositionToFace(session.boss.getLocation());
+  h.Prep.feed({ player: h.p, npc: session.boss });
+  assert.ok(h.p.getInteractingMobile() === session.boss, "faces him");
+  assert.ok(h.p.getPositionToFace() == null, "no corner tile left beside the entity");
+  h.step(2);
+  assert.ok(h.p.getInteractingMobile() == null, "let go a tick later");
+  h.p.setPositionToFace(session.boss.getLocation());
+  h.Prep.feed({ player: h.p, npc: session.boss });
+  assert.ok(h.p.getInteractingMobile() === session.boss, "the second potion faces him as well");
+  assert.ok(h.p.getPositionToFace() == null);
+});
+
 test("feeding preserves supported powder use and shows the captured animation, sound and hitsplat", (t) => {
   const h = Harness.harness(t);
   const session = h.enter();
@@ -170,7 +188,11 @@ test("feeding preserves supported powder use and shows the captured animation, s
   assert.equal(session.meter, 5, "the documented normal-mode powder alternative remains supported");
   assert.equal(session.boss.getTickHits().at(-1).getDamage(), 5);
   assert.ok(animations.includes(h.core.CacheDefinitions.getSeqId("human_pickuptable_walkmerge")));
-  assert.ok(h.packets.some((packet) => packet[0] === "sendSoundEffect" && packet[1] === 7249 && packet[3] === 30));
+  const roars = () => h.packets.filter((packet) => packet[0] === "sendSoundEffect" && packet[1] === 7249);
+  assert.deepEqual(roars(), [], "not on the feeding's own tick");
+  h.step();
+  assert.equal(roars().length, 1, "the tick after the feeding, in all 156 captured feedings");
+  assert.equal(roars()[0][3], 0, "with no delay");
   h.add(items.poison, 2);
   h.Prep.feed({ player: h.p, npc: session.boss });
   h.Prep.feed({ player: h.p, npc: session.boss });

@@ -346,7 +346,7 @@ test("Brawler's Resolve: melee speed halved, +50% accuracy and defences, double 
     assert.equal(emit("combat:consume-charge", { player, itemId: 1, skip: false }).skip, false, `${player.getUsername()} spends the charge`);
   }
 
-  for (const kind of ["poison", "venom", "dragonfire", "disease", "icy-breath", "bleed"]) {
+  for (const kind of ["poison", "venom", "dragonfire", "disease", "icy-breath", "bleed", "corruption"]) {
     assert.equal(emit("combat:status-apply", { target: who.relic, kind, allow: true }).allow, false, `immune to ${kind}`);
     for (const player of others(who)) assert.equal(emit("combat:status-apply", { target: player, kind, allow: true }).allow, true);
   }

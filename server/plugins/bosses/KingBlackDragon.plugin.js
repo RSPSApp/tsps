@@ -402,7 +402,7 @@ function combatClass(pluginApi) {
         if (Misc.randomInclusive(0, denominator) === 0) {
           switch (this.currentBreath) {
             case Breath.ICE:
-              CombatFactory.freezeTicks(player, ICE_FREEZE_TICKS, null, null, "icy-breath");
+              CombatFactory.freezeTicks(player, ICE_FREEZE_TICKS, "You're chilled to the bone by the dragon's icy breath!", null, "icy-breath");
               break;
             case Breath.POISON:
               CombatFactory.poisonEntity(player, POISON_SEVERITY);

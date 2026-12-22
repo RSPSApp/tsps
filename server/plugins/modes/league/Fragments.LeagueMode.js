@@ -102,6 +102,7 @@ function sendFragments(player) {
 function sendSlots(player) {
   const sender = player.getPacketSender();
   slots(player).forEach((id, slot) => sender.sendVarbit(config().slotVarbits[slot], id));
+  reportTasks(player);
 }
 
 function grant(request) {
@@ -221,6 +222,21 @@ function award(player, id) {
   return { duplicate: had > 0 };
 }
 
+/**
+ * Shattered Relics' fragment tasks: fragments at the last level, and sets active at their last tier
+ * with the equipped fragments. Completing a task twice does nothing.
+ */
+function reportTasks(player) {
+  const done = (id) => Common.api.emitCustomEvent("league:complete-task", { player, id });
+  const maxed = Object.values(owned(player)).filter((xp) => Number(xp) >= maxXp()).length;
+  if (maxed >= 1) done("max-out-1-fragment");
+  if (maxed >= 10) done("max-out-10-fragments");
+  if (maxed >= ids().size) done("max-out-all-fragments");
+  readSetPieces();
+  const full = [...setPieces].filter(([set, [, second]]) => setTier(player, set) === (second > 0 ? 2 : 1)).length;
+  for (let count = 1; count <= Math.min(full, 3); count++) done(`activate-${count}-set-effect${count > 1 ? "s" : ""}`);
+}
+
 /** Whether a fragment can still be found: not owned yet, or owned below the last level. */
 function findable(player, id) {
   return xpOf(player, id) < maxXp();
@@ -247,6 +263,7 @@ function experienceGained({ player }) {
   player.setAttribute(FRAGMENTS_ATTRIBUTE, xp);
   const sender = player.getPacketSender();
   for (const id of equipped) sender.sendVarbit(config().xpVarbitBase + id - 1, Math.min(0xffff, Number(xp[id]) || 0));
+  reportTasks(player);
 }
 
 function levelQuery(request) {

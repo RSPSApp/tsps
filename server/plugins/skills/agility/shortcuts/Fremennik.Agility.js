@@ -14,6 +14,8 @@ const BASALT_WASHED_MESSAGE = "The tide sweeps you back to shore.";
 /** horrorbridgeleft (36) and horrorbridgeright (37): Horror from the Deep's planks on the broken bridge. */
 const BRIDGE_PLANK_VARBITS = [36, 37];
 const BRIDGE_BALANCE_SOUND = 2451; // balancing_ledge
+/** The south ends of Neitiznot's rope bridges; each north end is the next id. */
+const NEITIZNOT_SOUTH_ENDS = new Set([21306, 21308, 21310, 21312]);
 
 function tileDistance(a, x, y) {
   return Math.max(Math.abs(a[0] - x), Math.abs(a[1] - y));
@@ -104,7 +106,8 @@ module.exports = {
    * Capture 3026 (rev 231), four crossings northwards; the way south is the same steps.
    */
   neitiznotRopeBridge: () => {
-    const northwards = ({ pos, obj }) => pos.y <= obj.y;
+    // The end clicked, not where the player is: much of the north banks lies south of their bridge's end.
+    const northwards = ({ obj }) => NEITIZNOT_SOUTH_ENDS.has(obj.id);
     const step = (context) => (northwards(context) ? 1 : -1);
     return {
       route: (context) => [context.obj.x, context.obj.y - step(context), context.obj.z],

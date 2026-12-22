@@ -15,8 +15,8 @@
  *  - Wiki (The Fremennik Isles, Bridge repairs): Construction 20 is boostable; prayers can't be activated during the
  *    repair, but last if they were on before; the damage taken meanwhile lands at once after it.
  *
- * Ours: from the north end the same steps run southwards (every repair seen starts from the south), and logging out waits
- * for the repair, as the player is in a script.
+ * Ours: from the north end the same steps run southwards (every repair seen starts from the south). Logging out waits for
+ * the repair, and the inventory, worn items and spells do nothing until it ends, as the player is in a script.
  */
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
@@ -44,8 +44,9 @@ const REPAIR_LEVEL = 20;
 const PER_GAP = 2;
 const GAPS = 2;
 
-/** The prayer tab and the quick-prayer orb. The orb's setup (its other options) only opens an interface. */
-const PRAYER_GROUP = "prayerbook";
+/** The interfaces whose buttons do nothing meanwhile: a dropped log would otherwise be laid all the same. */
+const HELD_INTERFACES = ["inventory", "wornitems", "magic_spellbook", "prayerbook"];
+/** The quick-prayer orb is held too; its setup (its other options) only opens an interface. */
 const PRAYER_ORBS = ["orbs:prayerbutton", "orbs_nomap:prayerbutton", "orbs_osm:prayerbutton"];
 
 /**
@@ -148,19 +149,23 @@ function createBridges(api, { repaired, setRepaired }) {
       { faceDir: along },
       { wait: 1 },
       { walk: [tile(5), tile(6), tile(7), tile(8)] },
-    ], { onFinish: () => finish(player, bridge, near) });
+    ], { onFinish: (completed) => finish(player, bridge, near, new Location(...tile(-1), 0), completed) });
   }
 
   /**
-   * The repair's end, played out or cut short (a kick or a lost connection runs it through; an admin's teleport stops it
-   * where it is). Materials are never lost for nothing: once the first logs are down, the repair counts as done.
+   * The repair's end, played out or cut short (a kick or a lost connection runs its walk through; an admin's teleport or
+   * a death stops it where it is). Once the first logs are down it counts as done, and takes the rest of the materials.
+   * Before that nothing happened: a player who leaves the game there is back where they started.
    */
-  function finish(player, bridge, near) {
+  function finish(player, bridge, near, start, completed) {
     const used = repairing.get(player);
     repairing.delete(player);
     player.endDelay();
     player.getCombat().releaseFullStall();
-    if (!used?.size) return;
+    if (!used?.size) {
+      if (completed) player.setLocation(start);
+      return;
+    }
     for (const itemId of MATERIALS) {
       const left = PER_GAP * GAPS - (used.get(itemId) ?? 0);
       if (left > 0) player.getInventory().deleteNumber(itemId, left);
@@ -168,18 +173,17 @@ function createBridges(api, { repaired, setRepaired }) {
     if (!(repaired(player) & bridge.bit)) mend(player, bridge, near);
   }
 
-  let prayerWidgets;
+  let held;
   /** Wiki: prayers can't be activated during the repair. */
-  function holdPrayers(event) {
+  function holdButtons(event) {
     const { player, packet } = event;
     if (!packet || !repairing.has(player)) return;
-    prayerWidgets ??= {
-      group: CacheDefinitions.getInterfaceId(PRAYER_GROUP),
-      orbs: new Set(PRAYER_ORBS.map((name) => CacheDefinitions.getComponentId(name)).filter(Number.isInteger)),
+    const ids = (names, lookup) => new Set(names.map((name) => lookup.call(CacheDefinitions, name)).filter(Number.isInteger));
+    held ??= {
+      groups: ids(HELD_INTERFACES, CacheDefinitions.getInterfaceId),
+      orbs: ids(PRAYER_ORBS, CacheDefinitions.getComponentId),
     };
-    if (packet.groupId === prayerWidgets.group || (prayerWidgets.orbs.has(packet.widgetId) && packet.buttonNum === 1)) {
-      event.handled = true;
-    }
+    if (held.groups.has(packet.groupId) || (held.orbs.has(packet.widgetId) && packet.buttonNum === 1)) event.handled = true;
   }
 
   function holdLogout(event) {
@@ -187,7 +191,7 @@ function createBridges(api, { repaired, setRepaired }) {
   }
 
   function register() {
-    api.onCustomEvent("player:widget-action", holdPrayers);
+    api.onCustomEvent("player:widget-action", holdButtons);
     api.onCanLogout(holdLogout);
   }
 

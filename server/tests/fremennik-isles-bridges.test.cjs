@@ -17,6 +17,7 @@ const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectAc
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const LOGS = 10812, ROPE = 954, KNIFE = 946, COINS = 995;
+const SHARK = 385, SWORD = 1277, INVENTORY = 149 << 16;
 const LAY = 827, WORK = 5756, JUMP = 3067;
 const FLAGS = "quest.the_fremennik_isles.bridges";
 const WEST = { x: 2314, south: 21310, north: 21311, varbit: 3313, gap: 21628, bit: 1 };
@@ -131,8 +132,8 @@ function until(what, done, limit = 60) {
 function click(f, bridge, end, option) {
   new ObjectActionPacketListener().executeAction(f.player, bridge[end], bridge.x, end === "south" ? 3840 : 3847, option);
 }
-async function press(f, widgetId, buttonNum = 1) {
-  await f.connection.dispatch([{ type: "widget_action", groupId: widgetId >>> 16, childId: widgetId & 0xffff, widgetId, slot: -1, buttonNum }]);
+async function press(f, widgetId, buttonNum = 1, item = { slot: -1 }) {
+  await f.connection.dispatch([{ type: "widget_action", groupId: widgetId >>> 16, childId: widgetId & 0xffff, widgetId, ...item, buttonNum }]);
   f.connection.processTurnPackets();
 }
 
@@ -234,6 +235,31 @@ test("prayers can't be switched during the repair, but one that is on stays on",
   assert.equal(P.isActivated(f.player, P.PROTECT_FROM_MELEE), true, "and again after it");
 });
 
+test("the inventory, worn items and spells do nothing during the repair", async (t) => {
+  const f = actor(t, { items: [...KIT, [SHARK, 1], [SWORD, 1]] });
+  const slotOf = (id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+  // The RuneLite gateway sends every inventory option as a button (IF_BUTTONX on 149:0), which the repair's stall lets through.
+  const use = (id, buttonNum) => press(f, INVENTORY, buttonNum, { slot: slotOf(id), itemId: id });
+  const tried = async () => {
+    await use(LOGS, 7); // Drop
+    await use(ROPE, 7);
+    await use(SHARK, 2); // Eat
+    await use(SWORD, 3); // Wield
+    await press(f, core.CacheDefinitions.getComponentId("magic_spellbook:varrock_teleport"));
+    tick();
+  };
+  f.player.setHitpoints(50);
+  click(f, WEST, "south", REPAIR);
+  until("the bridge", () => f.y() === 3841);
+  await tried();
+  assert.deepEqual([...f.materials(), f.has(SHARK), f.has(SWORD), f.player.getHitpoints()], [4, 4, 1, 1, 50], "nothing dropped, eaten or wielded");
+  until("the far end", () => f.y() === 3848 && !f.player.getCombat().isHeldStall());
+  assert.deepEqual([f.materials(), f.player.getAttribute(FLAGS), f.at()], [[0, 0], 1, [2314, 3848, 0]]);
+  await use(SWORD, 3);
+  tick();
+  assert.equal(f.has(SWORD), 0, "and work again after it");
+});
+
 test("hits taken during the repair land together after it", (t) => {
   const f = actor(t);
   click(f, WEST, "south", REPAIR);
@@ -266,6 +292,35 @@ test("the Logout button waits; a kick mid-repair still leaves the bridge repaire
   assert.deepEqual(f.at(), [2314, 3848, 0], "saved beyond the bridge");
   assert.equal(f.player.getAttribute(FLAGS), 1);
   assert.deepEqual(f.materials(), [0, 0], "and paid for");
+});
+
+test("a kick before the first logs is no way over the broken bridge", (t) => {
+  for (const [end, home] of [["south", 3839], ["north", 3848]]) {
+    const f = actor(t, { at: [2314, home, 0] });
+    click(f, WEST, end, REPAIR);
+    until("the bridge", () => f.y() !== home);
+    core.World.getPlayers().removes(f.player);
+    assert.deepEqual([f.at(), f.materials(), f.player.getAttribute(FLAGS)], [[2314, home, 0], [4, 4], 0]);
+  }
+});
+
+test("a death mid-repair pays for it; a quest started over mid-repair leaves its bridge broken", (t) => {
+  const dead = actor(t);
+  click(dead, WEST, "south", REPAIR);
+  until("the first logs", () => dead.has(LOGS) === 2);
+  dead.player.setHitpoints(0);
+  tick();
+  until("back on their feet", () => dead.player.getHitpoints() > 0 && !dead.player.isDyingFunction?.());
+  assert.equal(dead.player.getAttribute(FLAGS), 1);
+  assert.equal(dead.player.getCombat().isHeldStall(), false);
+  assert.equal(dead.player.isDelayed(), false);
+
+  const reset = actor(t);
+  click(reset, WEST, "south", REPAIR);
+  until("the first logs", () => reset.has(LOGS) === 2);
+  quest.setStage(reset.player, 0);
+  until("the far end", () => reset.y() === 3848 && !reset.player.getCombat().isHeldStall());
+  assert.deepEqual([reset.player.getAttribute(FLAGS), reset.player.getPacketSender().getVarbit(WEST.varbit)], [0, 0]);
 });
 
 test("cut short before the first logs, a repair costs nothing; after them, it counts", (t) => {
@@ -338,6 +393,22 @@ test("the unbroken bridges need no Agility level either", (t) => {
     const f = actor(t, { stage: 0, at: [bridge.x, from, 0], levels: { agility: 1 } });
     assert.deepEqual(cross(f, bridge, "south", WALK, south).at(-1), [7, from + 9]);
     assert.deepEqual(f.messages, []);
+  }
+});
+
+test("one click crosses from anywhere on the bank, also from tiles beyond the bridge's end", (t) => {
+  const banks = [
+    [{ x: 2317, north: 21307 }, "north", 3831, 3823, [[2321, 3831], [2329, 3825]]],
+    [{ x: 2343, north: 21309 }, "north", 3828, 3820, [[2346, 3828], [2353, 3824]]],
+    [{ x: 2317, south: 21306 }, "south", 3824, 3832, [[2316, 3821]]],
+    [WEST, "north", 3847, 3839, [[2313, 3850]]],
+  ];
+  for (const [bridge, end, y, far, from] of banks) for (const tile of from) {
+    const f = actor(t, { stage: 340, flags: 3, at: [...tile, 0], levels: { agility: 1 } });
+    new ObjectActionPacketListener().executeAction(f.player, bridge[end], bridge.x, y, WALK);
+    until(`${end} end ${bridge[end]} from ${tile}`, () => f.y() === far);
+    tick(2);
+    assert.deepEqual([f.at(), f.messages], [[bridge.x, far, 0], []]);
   }
 });
 

@@ -106,7 +106,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const MAWNIS_BUROWGAR = NpcIdentifiers.MAWNIS_BUROWGAR; // 1878
   const MAWNIS_BUROWGAR_2 = NpcIdentifiers.MAWNIS_BUROWGAR_2; // 1879
   const MAWNIS_BUROWGAR_3 = NpcIdentifiers.MAWNIS_BUROWGAR_3; // 2980
-  // Nameless spawn parent (transforms to 1878/1879 with the fris_m_b3-b5 bits).
+  // Nameless spawn parent (transforms to 1878/1879 with the fris_king varbit, 3316).
   const MAWNIS_BUROWGAR_SPAWN = 2979;
   const MAWNIS_IDS = new Set([
     MAWNIS_BUROWGAR,
@@ -1679,7 +1679,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   const bridges = createBridges(api, {
     repaired: bridgesRepaired,
-    setRepaired: (player, bit) => setFlag(player, BRIDGES_ATTRIBUTE, bit),
+    // A quest started over while a repair plays keeps its broken bridges.
+    setRepaired: (player, bit) => { if (stageOf(player) >= STAGE_STARTED) setFlag(player, BRIDGES_ATTRIBUTE, bit); },
   });
 
   /** The two bridges Thakkrad wants repaired. A repaired one is crossed as the Agility shortcut it is. */

@@ -97,6 +97,10 @@ function tickLobby() {
 // ------------------------------------------------------------------ boarding
 
 function canBoard(player) {
+  // A league that locks bosses (Shattered Relics) refuses the way in, and says so.
+  const lock = { player: player, name: "Tempoross", notify: true, locked: false };
+  Shared.api().emitCustomEvent("league:boss-locked", lock);
+  if (lock.locked) return false;
   if (Shared.baseLevel(player, "FISHING") >= DATA.fishingLevel) return true;
   const { DialogueChainBuilder, NpcDialogue, StatementDialogue, EndDialogue } = Shared.core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -169,7 +173,7 @@ function depart(players) {
   if (crew.length === 0) return;
   for (const player of crew) {
     lobby.aboard.delete(player);
-    player.sendMessage("The Spirit Anglers weigh anchor and sail you out to face Tempoross.");
+    Shared.spam(player, "The Spirit Anglers weigh anchor and sail you out to face Tempoross.");
     player.getPacketSender().sendJingle(JINGLE.BOAT, 0);
     player.getPacketSender().sendSound(SOUND.BOAT, 100, 10);
     closeLobbyHud({ player });
@@ -196,13 +200,13 @@ function routeToLadder(event) {
 
 // ------------------------------------------------------------------ ferries
 
-function ferry(player, tile, message) {
+function ferry(player, tile, arrive) {
   Shared.stopAction(player);
   Shared.fade(player, true);
   Shared.later(player, FERRY_TICKS, () => {
     if (!player.isRegistered()) return;
     player.moveTo(Shared.loc(tile));
-    player.sendMessage(message);
+    arrive();
     player.getPacketSender().sendJingle(JINGLE.BOAT, 0);
     player.getPacketSender().sendSound(SOUND.BOAT, 100, 10);
     Shared.fade(player, false);
@@ -210,12 +214,12 @@ function ferry(player, tile, message) {
 }
 
 function toRuins({ player }) {
-  ferry(player, LOBBY.ferryArrival, "You ride the little boat south to the Ruins of Unkah.");
+  ferry(player, LOBBY.ferryArrival, () => Shared.spam(player, "You ride the little boat south to the Ruins of Unkah."));
   return true;
 }
 
 function toAlKharid({ player }) {
-  ferry(player, LOBBY.alKharidArrival, "You ride the little boat north to Al Kharid.");
+  ferry(player, LOBBY.alKharidArrival, () => Shared.spam(player, "You ride the little boat north to Al Kharid."));
   return true;
 }
 

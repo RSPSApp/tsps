@@ -209,6 +209,10 @@ test("a pylon needs the mith grapple (1843 t5077), then swings across both ways 
   assert.deepEqual(["agility", "ranged", "strength"].map((skill) => xp(f.p, skill)), [18, 18, 18]);
   assert.ok(f.messages.includes("You fire your grapple at the pylon..."));
   assert.ok(f.messages.includes("...and swing safely to the other side."));
+  // The elite Lumbridge task comes with that line (1843 t5093).
+  const lumbridge = require("../plugins/achievements/diaries/Data.AchievementDiaries").BY_KEY.get("lumbridge");
+  assert.ok(require("../plugins/achievements/diaries/Progress.AchievementDiaries").doneTasks(f.p, lumbridge)
+    .has("grapple-across-a-pylon-on-the-dorgesh-kaan-agili"));
   cross(f, PYLON, 2710, 5242);
   assert.deepEqual(tile(f.p), [2709, 5241, 3], "and back, as captured (t5139-5146)");
 });

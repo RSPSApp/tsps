@@ -149,6 +149,10 @@ function refuseTransfer(event) {
   if (event.action === "bonus") return; // Equipment-stat reads never move an item.
   if (locked.has(event.player) || locked.has(event.target)) event.allow = false;
 }
+/** The Grand Exchange stays shut from the entry until the player's own things are back. */
+function exchangeEntry(event) {
+  if (locked.has(event.player) || has(event.player) || require("./RunState.Gauntlet").runOf(event.player)) event.allow = false;
+}
 function blockWidget(event) {
   if (locked.has(event.player)) event.handled = true;
 }
@@ -163,6 +167,7 @@ function register(api) {
   api.onCanUnequip(refuseTransfer);
   api.onCanUseItem(refuseTransfer);
   api.onCustomEvent("player:widget-action", blockWidget);
+  api.onCustomEvent("grand-exchange:can-open", exchangeEntry);
 }
 
 function hold(player) { lock(player, true); }

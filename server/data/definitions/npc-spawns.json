@@ -23627,7 +23627,7 @@
   {"level":1,"name":"Brother Jered","x":3046,"y":3488,"id":2578},
   {"level":1,"name":"Mysterious ghost","x":3052,"y":3496,"id":6109,"wanderRadius":1},
   {"level":1,"name":"Monk","x":3056,"y":3497,"id":2579,"wanderRadius":3},
-  {"level":1,"name":"Kharid Scorpion","x":3058,"y":3488,"id":5230,"wanderRadius":3},
+  {"level":1,"name":"Kharid Scorpion","x":3058,"y":3488,"id":5230,"wanderRadius":4},
   {"level":2,"name":"Black Knight","x":3014,"y":3516,"id":517},
   {"level":2,"name":"Black Knight","x":3023,"y":3514,"id":517},
   {"level":2,"name":"Black Knight","x":3026,"y":3507,"id":517},

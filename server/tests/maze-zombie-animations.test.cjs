@@ -70,6 +70,7 @@ test("the key zombie swings with 5571, dies with 5575 and is removed 7 ticks aft
   assert.deepEqual(swings.map(([, c]) => c), swingSounds.map(([, c]) => c), "each swing animation is on its sound's tick (#9014)");
   const queue = core.World.getRemoveNPCQueue();
   let removed = -1;
+  f.npc.getCombat().addDamage(f.p, 1); // the death sound goes to damagers or the killer; every swing in the fight may have missed
   f.npc.setHitpoints(0);
   let animated = -1;
   for (let i = 0; i < 16; i++) {

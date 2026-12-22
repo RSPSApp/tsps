@@ -541,7 +541,8 @@ function chargeWithRunes(player, scythe, per) {
     return;
   }
   if (most() < 1) {
-    player.sendMessage(`You need at least ${per} blood runes to charge your scythe.`);
+    const own = core.ItemDefinition.forId(scythe.getId())?.getName?.() || "Scythe of vitur (uncharged)";
+    player.sendMessage(`You don't appear to have any blood runes which you can use to charge your ${own}.`);
     return;
   }
   dialogues.count(player, `How many charges do you want to apply? (Up to ${format(most())})`, (requested) => {
@@ -575,12 +576,8 @@ function chargeScythe(event) {
     return;
   }
   const per = bloodOnly(player);
-  if (per) {
-    if (otherId !== bloodRuneId) return;
-    event.handled = true;
-    chargeWithRunes(player, scythe, per);
-    return;
-  }
+  // Blood runes alone pay for the Charge option only: using them on the scythe does nothing (rsprox 227/01845 t5118).
+  if (per) return;
   const inventory = player.getInventory();
   const room = MAX_CHARGES - charges(scythe);
   if (room < CHARGES_PER_VIAL) {

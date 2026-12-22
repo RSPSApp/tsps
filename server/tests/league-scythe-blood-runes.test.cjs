@@ -57,3 +57,18 @@ test("a main character's scythe is not charged with runes alone", (t) => {
   assert.equal(p.getInventory().getItems()[0].getId(), core.ItemIdentifiers.SCYTHE_OF_VITUR_UNCHARGED_);
   assert.equal(p.getInventory().getAmount(core.ItemIdentifiers.BLOOD_RUNE), 2000);
 });
+
+test("league: without blood runes Charge says so, and runes used on the scythe do nothing", (t) => {
+  const p = charger(t, 5, 0);
+  const messages = [];
+  p.sendMessage = (m) => { messages.push(m); };
+  charge(p);
+  assert.match(messages.at(-1), /^You don't appear to have any blood runes which you can use to charge your Scythe of vitur \(uncharged\)\.$/i);
+  p.getInventory().adds(core.ItemIdentifiers.BLOOD_RUNE, 2000);
+  const Scythe = require("../plugins/items/ScytheOfVitur.plugin");
+  const [scythe, runes] = p.getInventory().getItems();
+  const event = { player: p, usedItem: runes, usedWithItem: scythe, usedItemId: runes.getId(), usedWithItemId: scythe.getId(), handled: false };
+  Scythe._test.chargeScythe(event);
+  assert.equal(event.handled, false);
+  assert.equal(p.getEnteredAmountAction() ?? null, null);
+});

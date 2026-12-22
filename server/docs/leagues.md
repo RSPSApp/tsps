@@ -1642,7 +1642,8 @@ icon, Zulrah's magic fang, the four Desert Treasure II vestiges) and Doom of Mok
 descent then asks nothing: the warning is for the delve's own uniques), and
 the rollers that emit `drops:rolled { player, source, drops }` (the Theatre of Blood's avernic hilt,
 the Chambers of Xeric's kodai insignia, the Colosseum's echo crystal, the brimstone chest's broken
-hasta, a Frozen Cache's ancient icon). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
+hasta, a Frozen Cache's ancient icon,
+and, in Raging Echoes only, the Volcanic Mine ore pack's broken dragon pickaxe, which comes repaired). A finished item is one, unnoted, whatever the part's stack (ours: the Colosseum's 2-3 echo
 crystals give one pair of echo boots). Boosted drops still match the parts' names, as they roll.
 
 ### Raids megarare voucher
@@ -1661,7 +1662,7 @@ Ironman.
 
 The Scythe of vitur charges with blood runes only in Raging Echoes and Demonic Pacts
 (`scytheBloodRunes`, 3 a charge, no vials; [Wiki](https://oldschool.runescape.wiki/w/Raids_megarare_voucher)):
-the uncharged scythe's Charge, or blood runes used on it, asks how many charges to apply
+the uncharged scythe's Charge asks how many charges to apply
 (rsprox 227/01845 ticks 5122-5125). The vyre well takes 300 runes a set and gives no vials back.
 
 ## Combat masteries (Raging Echoes)

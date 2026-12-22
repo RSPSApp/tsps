@@ -285,6 +285,21 @@ module.exports = function registerDragonSlayerQuest(api) {
   const PAGE = "Dragon Slayer I";
   const OZIACH_PAGE = "Oziach";
   const ORACLE_PAGE = "Oracle";
+  const KLARENSE_SALE = "an-old-crandorian-ship-talking-to-klarense";
+  // Rev 243, 654dcbf7 ticks 11242–11299. Match the opening words so optional replies don't shift later lines.
+  const SALE_LINES = [
+    ["Hello there! Interested", 590, "sure I can", "than any"],
+    ["A much better price?", 554],
+    ["Well, she's not quite", 588],
+    ["Not seaworthy?", 554],
+    ["Because this isn't", 569, "Lumbridge,", "size, she's"],
+    ["Except she's not", 554],
+    ["No, but a bit", 567],
+    ["I'd like to buy her.", 554],
+    ["Of course! How does", 569, "throw in", "decks and"],
+    ["Yep, sounds good.", 567],
+    ["Okey-dokey!", 567],
+  ];
   const KLARENSE_PAGE = "Klarense";
   const NED_PAGE = "Ned";
 
@@ -566,8 +581,21 @@ module.exports = function registerDragonSlayerQuest(api) {
       if (quest.getStage(player) !== STAGE_GUILDMASTER) return;
       player.setAttribute(INSTRUCTIONS_ATTRIBUTE, 31); quest.setStage(player, STAGE_OZIACH); syncState({player});
     };
+    if (request.playing?.page === PAGE && request.playing.variant === KLARENSE_SALE) {
+      const line = SALE_LINES.find(([prefix]) => text.startsWith(prefix));
+      if (line && (text !== "Yep, sounds good." || hasItem(player, ITEM.coins, 2000))) {
+        const [, expression, ...breaks] = line;
+        request.expression = expression;
+        for (const word of breaks) request.text = request.text.replace(" " + word, "<br>" + word);
+      }
+    }
     if (npcId === KLARENSE_NPC_ID && text === "Okey-dokey! She's all yours!") request.before = () => {
-      if (quest.getStage(player) !== STAGE_OZIACH || !hasItem(player, ITEM.coins, 2000)) return;
+      if (quest.getStage(player) !== STAGE_OZIACH || !hasItem(player, ITEM.coins, 2000)) {
+        // The offer was accepted earlier. Stop the pending success line if payment is no longer valid.
+        player.getDialogueManager().reset();
+        player.getPacketSender().sendInterfaceRemoval();
+        return;
+      }
       player.getInventory().deleteNumber(ITEM.coins, 2000); quest.setStage(player, STAGE_BOUGHT_SHIP);
     };
     if (npcId === ORACLE_NPC_ID && text.startsWith("The map's behind a door below")) request.before = () => {
@@ -688,7 +716,7 @@ module.exports = function registerDragonSlayerQuest(api) {
       }
       // No pre-Oziach refusal variant; the purchase is refused in the
       // condition handler instead.
-      return { page: PAGE, variant: "an-old-crandorian-ship-talking-to-klarense" };
+      return { page: PAGE, variant: KLARENSE_SALE };
     }
 
     if (npcId === WORMBRAIN_NPC_ID) {

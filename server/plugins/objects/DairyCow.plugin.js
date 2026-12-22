@@ -3,6 +3,7 @@
  *
  *   Dairy cow > Milk            empty bucket -> bucket of milk (milking animation); with no
  *                               empty bucket, a bottomless milk bucket fills a use every 7 ticks
+ *                               (6 with the cowbell amulet); an empty bucket takes 2
  *   Dairy cow > Steal-cowbell   15 Thieving, 16 XP; success 50%@1 -> 78%@99,
  *                               stuns you on failure
  *
@@ -22,6 +23,11 @@ const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemI
 
 const MILKING_ANIMATION = new Animation(2305);
 const THIEVING_ANIMATION = new Animation(881);
+
+// rsprox 3179 (world 367, rev 232) t11864-11866 and t11870-11872: an empty bucket fills 2 ticks
+// after the click, with sound 372. No recording shows the cowbell amulet, so it doesn't change this.
+const MILK_TICKS = 2;
+const MILK_SOUND = 372;
 
 const STEAL_LEVEL = 15;
 const STEAL_XP = 16;
@@ -55,10 +61,9 @@ function milkCow(event) {
   }
   const from = player.getLocation().clone();
   const token = {};
-  const faster = wearsCowbell(player);
   milking.set(player, token);
   player.performAnimation(MILKING_ANIMATION);
-  TaskManager.submit(new pluginApi.core.CountdownTask(player, faster ? 6 : 7, () => {
+  TaskManager.submit(new pluginApi.core.CountdownTask(player, MILK_TICKS, () => {
     if (milking.get(player) !== token) return;
     milking.delete(player);
     if (!player.isRegistered() || !player.getLocation().equals(from) ||
@@ -66,6 +71,7 @@ function milkCow(event) {
     player.getInventory().deleteNumber(ItemIdentifiers.BUCKET, 1);
     player.getInventory().adds(ItemIdentifiers.BUCKET_OF_MILK, 1);
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
+    Sounds.sendSoundEffect(player, MILK_SOUND, 1, 0, 0);
     // rsprox: a spam line (10 recordings).
     player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You milk the cow.");
     // `dairy-cow:milked` { player }: a bucket filled (a league's "Milk a Cow").

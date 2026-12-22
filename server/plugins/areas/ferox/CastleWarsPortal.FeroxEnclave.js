@@ -1,18 +1,19 @@
 /**
- * The Castle Wars portal just outside The Old Nite pub (Wiki: Castle Wars portal; OSRS Wiki,
- * Ferox Enclave; docs/ferox-enclave.md):
- *
- * - "Enter" warns that there is no return portal to Ferox Enclave from Castle Wars, and on "Yes."
- *   teleports a tick later to the Castle Wars lobby. Free-to-play worlds can come back through
- *   the lobby's double doors; the return destination, prompt text and timing are our choices.
+ * The Castle Wars portal just outside The Old Nite pub (docs/ferox-enclave.md). "Enter" warns that
+ * nothing at Castle Wars brings you back, then asks; "Yes" lands you in the lobby with the answer
+ * and the teleport sound (rsprox.com 728aadba6aac4523a418204b50b283c2 ticks 5374-5380).
+ * Free-to-play worlds can come back through the lobby's double doors; the return destination,
+ * prompt text and timing are our choices.
  */
 const { Location } = require("../../../src/main/typescript/elvarg/game/model/Location");
 const Ferox = require("./Common.FeroxEnclave");
 
-/** The lobby spot the ring of dueling's Castle Wars teleport uses (Teleports.Jewellery.js). */
-const LOBBY = new Location(2440, 3090, 0);
-// The Wiki names the warning only; the wording is ours.
-const WARNING = "There is no return portal to Ferox Enclave from Castle Wars.";
+const LOBBY = new Location(2440, 3089, 0);
+// Inferred from 22 recorded arrivals covering 18 of the square's 49 tiles.
+const LOBBY_SPREAD = 3;
+const QUESTION = "Teleport to Castle Wars?";
+const WARNING = `${QUESTION}<br>There is no portal at Castle Wars to return you to the Enclave.`;
+const TELEPORT_SOUND = 200;
 
 // The return location and the question's wording/timing are TSPS choices, not captures.
 const RETURN = require('./FreeForAll.FeroxEnclave').RETURN;
@@ -38,11 +39,9 @@ function useLobbyDoor(request) {
 }
 
 function teleport(player) {
-  Ferox.releaseBusy(player);
-  Ferox.later(player, 1, () => {
-    player.getPacketSender().sendVarbit(Ferox.BUSY_VARBIT, 0);
-    player.moveTo(LOBBY.clone());
-  });
+  Ferox.clearBusy(player);
+  player.smartMove(LOBBY, LOBBY_SPREAD);
+  player.getPacketSender().sendSound(TELEPORT_SOUND, 1, 0);
 }
 
 function enter({ player }) {
@@ -52,9 +51,9 @@ function enter({ player }) {
     new ActionDialogue(1, {
       execute: () => {
         Ferox.holdBusy(player);
-        Ferox.api.sendMultiChatboxPrompt(player, "Enter the Castle Wars portal?",
-          "Yes.", teleport,
-          "No.", () => Ferox.clearBusy(player));
+        Ferox.api.sendMultiChatboxPrompt(player, QUESTION,
+          "Yes", teleport,
+          "No", () => Ferox.clearBusy(player));
       },
     }),
   ));
@@ -65,4 +64,4 @@ module.exports = function attachCastleWarsPortal(api) {
   api.onCustomEvent("door:toggle", useLobbyDoor);
 };
 
-Object.assign(module.exports, { enter, teleport, LOBBY, WARNING });
+Object.assign(module.exports, { enter, teleport, LOBBY, LOBBY_SPREAD, WARNING });

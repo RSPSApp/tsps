@@ -744,9 +744,10 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   and no recording of it exists, so playing it would mean inventing it.
 - **Locks:** a locked skill gives no XP, and a locked boss can't be attacked, by the player or its
   thrall (its NPC names are in the data, raids by their final boss). Kraken's Disturb and Vorkath's
-  Poke ask `league:boss-locked` before waking them. Wintertodt and Tempoross aren't attacked, so
-  their locks aren't enforced, and instance entries (Zulrah, the Gauntlet, raids) aren't refused,
-  only the fights inside. The Wiki gives no message for either lock; the boss one is this
+  Poke ask `league:boss-locked` before waking them. So do Wintertodt's doors, Tempoross' rope
+  ladder, the Gauntlet's entrance and Zulrah's boat, which refuse the way in (refusing entry is
+  ours; the Wiki says the content is locked). Raid entries aren't refused, only the final fights
+  inside. The Wiki gives no message for either lock; the boss one is this
   server's, said once per boss every few seconds.
 
 Not yet: Barbarian Assault's honour points and the Rogues' Den safe, which this server

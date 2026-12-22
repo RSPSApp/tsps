@@ -4816,7 +4816,7 @@ export class PluginManager {
       registerItemShopCurrency: (itemId, options) => {
         ShopManager.registerItemCurrency(itemId, options);
       },
-      persistAttribute: (key, defaultValue, options) => PlayerSave.persistAttribute(key, defaultValue, options),
+      persistAttribute: (key, defaultValue, options) => PlayerSave.persistAttribute(key, defaultValue, options, pluginName),
       displacedAttribute: (player, key) => PlayerSave.displacedAttribute(player, key),
       setPlayerPersistence: (persistence) => {
         if (

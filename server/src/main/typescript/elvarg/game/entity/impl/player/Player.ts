@@ -72,6 +72,8 @@ import { type LocMergeBounds, validateLocMerge } from "../../../../net/protocol/
 import { Music } from "../../../Music";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
+/** All Settings: this server's main interface, but an overlay on live (IF_OPENSUB type 1), so play goes on behind it. */
+const ALL_SETTINGS_INTERFACE_ID = 134;
 const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
     18: 0,
     // The music settings the client sets: only their bits of varp 19 (Music.SETTINGS_MASK).
@@ -1132,6 +1134,7 @@ export class Player extends Mobile {
     }
 
     private mainInterfaceAllowsGameplay(groupId: number): boolean {
+        if (groupId === ALL_SETTINGS_INTERFACE_ID) return true;
         const { CustomInterfaceRegistry } = require("../../../interfaces/CustomInterfaceRegistry") as typeof import("../../../interfaces/CustomInterfaceRegistry");
         return CustomInterfaceRegistry.get(groupId)?.lifecycle?.blocksGameplay === false;
     }

@@ -525,6 +525,13 @@ the cache's; no recording shows one, so timing, the dialogue lines beyond the Wi
 respawn tick plays are ours. Not done: the rejuvenation pool scroll (the POH pool's theme) and the
 Raging Echoes scrolls.
 
+### Player-owned house kits
+
+The Leagues IV rejuvenation pool scroll and the Raging Echoes spirit tree, scrying pool, portal nexus
+and marble portal scrolls decorate their piece (`skills/construction/Ornaments.Construction.js`): use
+the scroll on it in building mode; "Revert" (the pool) or "Remove" gives the scroll back and leaves
+the furniture. Not done: the Raging Echoes rug and curtains, and the Demonic Pacts throne scroll.
+
 ## Shattered Relics
 
 Leagues III's own screens (`league/Shattered.LeagueMode.js`, `Fragments.LeagueMode.js`,

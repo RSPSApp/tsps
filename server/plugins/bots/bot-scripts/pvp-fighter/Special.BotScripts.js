@@ -3,12 +3,13 @@
 // Special attacks: the fighter spends its bar on its opponent, with the weapon it holds or by switching
 // to a spec weapon it carries (the switch is one click; the special and the attack follow once the client
 // shows the weapon in hand), more often when the special could finish the fight; then it switches back
-// to its main weapon. Veterans and elites may switch to a granite maul and smash at once (a "1-tick").
+// to its main weapon. A weapon it has to draw for this waits until the opponent is at half health, or could be finished. Veterans and elites may switch to a granite maul and smash at once (a "1-tick").
 
 const Gear = require("./Gear.BotScripts");
 
 const SWITCH_BACK_MS = [700, 1300];
 const HOLD_KO_WEAPON_MS = [15000, 20000];
+const KO_HEALTH_RATIO = 0.5;
 const between = ([min, max]) => min + Math.floor(Math.random() * (max - min + 1));
 
 /** The opponent's hitpoints as a player judges them: its health bar on a hitpoints level like its own. */
@@ -45,9 +46,12 @@ function canSpec(sdk, foe, special) {
 function wants(sdk, state, foe, profile, special, weaponId) {
   if (!canSpec(sdk, foe, special)) return false;
   const me = sdk.client.read.self();
+  const finishes = finisher(sdk, foe, special, weaponId);
+  const drawn = state.mainWeapon != null && weaponId !== state.mainWeapon;
+  if (drawn && !finishes && sdk.client.read.healthRatio(foe) > KO_HEALTH_RATIO) return false;
   const hpRatio = sdk.client.read.hitpoints(me) / Math.max(1, sdk.client.read.maxLevel(me, "hitpoints"));
   const pressured = hpRatio <= (profile.specPressureHpRatio ?? 0.3) && (state.biggestHit ?? 0) > 0;
-  const chance = finisher(sdk, foe, special, weaponId) ? Math.min(0.995, profile.specUseChance + 0.08) : profile.specUseChance * (pressured ? 0.3 : 0.15);
+  const chance = finishes ? Math.min(0.995, profile.specUseChance + 0.08) : profile.specUseChance * (pressured ? 0.3 : 0.15);
   return Math.random() <= chance;
 }
 

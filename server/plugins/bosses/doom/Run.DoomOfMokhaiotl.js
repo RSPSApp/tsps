@@ -452,11 +452,11 @@ class DoomRun {
 
   /**
    * Wiki: dying after descending loses the run's loot; leaving any other way without claiming
-   * leaves it in the lobby's chest.
+   * leaves it in the lobby's chest. `stage` is where the run was when it ended.
    */
-  settleLoot(reason) {
+  settleLoot(reason, stage) {
     if (this.loot.length === 0) return;
-    if (reason === "death" && this.stage !== "hole") {
+    if (reason === "death" && stage !== "hole") {
       this.loot = [];
       this.player.sendMessage("The loot you had earned is lost.");
       return;
@@ -497,13 +497,14 @@ class DoomRun {
    */
   end(reason, { fromArea = false } = {}) {
     if (this.stage === "ended") return;
+    const stage = this.stage;
     this.stage = "ended";
     this.task?.stop?.();
     runs.delete(this.player);
     const player = this.player;
     player.setAttribute(ATTR.RUN, null);
     player.setNpcViewDistance?.(null);
-    this.settleLoot(reason);
+    this.settleLoot(reason, stage);
     if (reason === "claimed" || reason === "exit" || reason === "death") this.restoreView();
     this.attacks.stop();
     this.shield.stop();

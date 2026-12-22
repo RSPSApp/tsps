@@ -107,7 +107,7 @@ function itemNamed(name) {
   }
   return item(name);
 }
-const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
+const LEAGUES = [{ type: 6, name: "Demonic Pacts" }, { type: 3, name: "Shattered Relics" }, { type: 4, name: "Trailblazer Reloaded" }, { type: 5, name: "Raging Echoes" }];
 /** A league's catalog tasks with the trigger the league really uses (the overlay replaces a derived one). */
 const tasksOf = (type) => {
   const overlay = require("../plugins/modes/data/league-task-triggers.json")[String(type)];
@@ -245,14 +245,17 @@ const CA = {
   "ca-tier": (tr) => {
     const tier = tierName(tr.tier);
     assert.ok(tier, `no tier ${tr.tier}`);
+    if (tr.all) return { before: tier.tasks.slice(0, -1), last: [tier.tasks[tier.tasks.length - 1]] };
     const lower = CAData().tiers().filter((each) => each.tier < tier.tier).flatMap((each) => each.tasks);
     // The tier's points are met by finishing every task up to it; leave its last task for the end.
     return { before: [...lower, ...tier.tasks.slice(0, -1)], last: [tier.tasks[tier.tasks.length - 1]] };
   },
   "ca-count": (tr) => {
-    const pool = allTasks().filter((task) => tr.type !== "speed" || /speed/i.test(task.typeName));
+    const pool = tr.tier ? tierName(tr.tier).tasks : allTasks().filter((task) => tr.type !== "speed" || /speed/i.test(task.typeName));
     assert.ok(pool.length >= tr.count, `only ${pool.length} tasks`);
-    return { before: pool.slice(0, tr.count - 1), last: [pool[tr.count - 1]] };
+    // A tier's count: as many of another tier done first, which must not count.
+    const others = tr.tier ? allTasks().filter((task) => !pool.includes(task)).slice(0, tr.count) : [];
+    return { before: [...others, ...pool.slice(0, tr.count - 1)], last: [pool[tr.count - 1]] };
   },
   "ca-points": (tr) => {
     // Heaviest tasks first, then lighter ones, to land exactly one point short.

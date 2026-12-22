@@ -25,6 +25,16 @@ Tests: `server/tests/light-sources.test.cjs`.
 - With a second light carried, the lantern goes out normally (1000134 tick 365, a lit black
   candle carried).
 
+## The mining helmet
+
+- **Light** (tinderbox on unlit 5014 -> lit 5013): "You light the helmet's lamp." as a spam line and synth 3226, no
+  sequence (rsprox 1843 tick 5193; 910365 ticks 16998, 17118, 17130 and 17141).
+- **Extinguish** (5013 -> 5014): "You extinguish the helmet." as a spam line, no sound (910365 ticks 17001, 17121, 17133
+  and 17144).
+- **Below 65 Firemaking:** "You need a Firemaking level of 65 to light a mining helmet." as a game message (910228 tick
+  17195).
+- Not captured: Extinguish on a helmet that is the last light in the dark.
+
 ## The lamp oil still
 
 Recorded at Miltog's still in Dorgesh-Kaan (rsprox 3189 ticks 1390-1901, rev 232) and at the Chemist's in

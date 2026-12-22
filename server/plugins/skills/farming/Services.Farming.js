@@ -29,6 +29,7 @@ const WORN_OPTION_PARAM = 451;
 /** All Settings > Gameplay: "Automatically smash empty plant pots", the same switch Otto toggles. */
 const AUTO_SMASH_POTS_SETTING = 381;
 const AUTO_SMASH_POTS_VARBIT = 9614; // brut_smash_pots_automatically
+const BARBARIAN_VARBITS = { planting: 9609, smashing: 9610 }; // brut_farming_planting, brut_farming_smashing
 const AUTO_SMASH_POTS_LOCKED = "You must complete the Farming portion of Barbarian Training to access this setting.";
 /** All Settings > Warnings: "Farming protection payment confirmation" (on: pay without asking). */
 const PROTECTION_SETTING = 295;
@@ -703,37 +704,6 @@ function farmingNpc(event) {
     const { player, npc, definition } = event;
     const name = definition?.getName() ?? npc.getDefinition()?.getName() ?? "";
     const action = definition?.getActions()?.[event.clickType - 1]?.toLowerCase();
-    if (name === "Otto Godblessed" && action === "talk-to") {
-        event.handled = true;
-        Patches.choose(player, [["Learn barbarian Farming", () => {
-            if (!player.getLocation().isWithinDistance(npc.getLocation(), 5)) return;
-            const training = Patches.farmFor(player).barbarian ??= { planting: 0, smashing: 0, autoSmash: false };
-            // BarbarianTraining counts both Farming sections in brut_miniquest (9613).
-            const miniquest = () => core.PluginManager.emitCustomEvent("barbarian-training:farming-stage", { player });
-            if (!training.planting) { training.planting = 1; miniquest(); player.sendMessage("Plant a seed bare-handed, without carrying a seed dibber, then return to Otto."); }
-            else if (training.planting === 1) player.sendMessage("First successfully plant a seed bare-handed. Grapes do not count.");
-            else {
-                training.planting = 3;
-                player.getPacketSender().sendVarbit(9609, 3);
-                miniquest();
-                if (player.getSkillManager().getMaxLevel(core.Skill.FARMING) < 15) { player.sendMessage("You need level 15 Farming to learn pot-smashing."); return; }
-                if (!training.smashing) {
-                    training.smashing = 1; training.autoSmash = true;
-                    player.sendMessage("Plant a sapling and smash its empty pot, then return. Spirit trees do not count for training.");
-                } else if (training.smashing === 1) player.sendMessage("Plant a sapling and smash its empty pot before returning.");
-                else { training.smashing = 3; player.sendMessage("You have completed your barbarian Farming training."); }
-                player.getPacketSender().sendVarbit(9610, training.smashing).sendVarbit(9614, training.autoSmash ? 1 : 0);
-                miniquest();
-            }
-        }], ["Toggle automatic pot-smashing", () => {
-            if (!player.getLocation().isWithinDistance(npc.getLocation(), 5)) return;
-            const training = Patches.farmFor(player).barbarian;
-            if (!training?.smashing) { player.sendMessage("Learn pot-smashing first."); return; }
-            setAutoSmashPots(player, training, !training.autoSmash);
-            player.sendMessage(`Automatic pot-smashing is ${training.autoSmash ? "enabled" : "disabled"}.`);
-        }]]);
-        return;
-    }
     if (name === "Arno" && action === "talk-to") {
         event.handled = true;
         const farm = Patches.farmFor(player);
@@ -1020,8 +990,17 @@ function skipsProtectionConfirmation(player) {
 function setSkipProtectionConfirmation(player) {
     core.PluginManager.emitCustomEvent("settings:set", { player, settingId: PROTECTION_SETTING, value: 1 });
 }
-function setAutoSmashPots(player, training, on) {
-    training.autoSmash = on;
+/** Otto's Farming sections (BarbarianTraining): "planting" or "smashing" at 1 tasked, 2 done, 3 told. */
+function setBarbarianStage(player, section, stage) {
+    const training = Patches.farmFor(player).barbarian ??= { planting: 0, smashing: 0, autoSmash: false };
+    training[section] = stage;
+    player.getPacketSender().sendVarbit(BARBARIAN_VARBITS[section], stage);
+    // BarbarianTraining counts both sections in brut_miniquest (9613).
+    core.PluginManager.emitCustomEvent("barbarian-training:farming-stage", { player });
+}
+/** Otto's switch and the All Settings row. */
+function setAutoSmashPots(player, on) {
+    Patches.farmFor(player).barbarian.autoSmash = on;
     player.getPacketSender().sendVarbit(AUTO_SMASH_POTS_VARBIT, on ? 1 : 0);
 }
 function settingClicked(request) {
@@ -1030,15 +1009,18 @@ function settingClicked(request) {
     const { player } = request;
     const training = Patches.farmFor(player).barbarian;
     if (training?.smashing !== 3) { player.sendMessage(AUTO_SMASH_POTS_LOCKED); return; }
-    setAutoSmashPots(player, training, !training.autoSmash);
+    setAutoSmashPots(player, !training.autoSmash);
 }
 /**
- * Login: the pot-smashing switch, and the gardener's old per-player "don't ask again" moved onto the
+ * Login: Otto's Farming sections, the pot-smashing switch, and the gardener's old per-player "don't ask again" moved onto the
  * protection confirmation setting once.
  */
 function settingsLogin({ player }) {
     const farm = Patches.farmFor(player);
     if (farm.barbarian?.autoSmash) player.getPacketSender().sendVarbit(AUTO_SMASH_POTS_VARBIT, 1);
+    // Otto's two Farming sections are saved state, sent again at login like the other sections BarbarianTraining restores.
+    if (farm.barbarian?.planting) player.getPacketSender().sendVarbit(BARBARIAN_VARBITS.planting, farm.barbarian.planting);
+    if (farm.barbarian?.smashing) player.getPacketSender().sendVarbit(BARBARIAN_VARBITS.smashing, farm.barbarian.smashing);
     if (farm.gardenerNoAsk !== undefined) {
         if (farm.gardenerNoAsk) setSkipProtectionConfirmation(player);
         delete farm.gardenerNoAsk;
@@ -1198,4 +1180,4 @@ function removeOneProduce(player, event, item, name) {
     return true;
 }
 
-Object.assign(module.exports, { gardenerTalkAction, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, gardenerProtection, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin });
+Object.assign(module.exports, { gardenerTalkAction, cropRewards, binValue, binAction, useBottomless, farmingItemPair, growSeedlings, waterContainers, humidified, farmingItemOnNpc, farmingNpc, leprechaunDialogueAction, leprechaunDialogueCondition, gardenerProtection, farmingItemAction, storeTool, takeBinStep, settingClicked, settingsLogin, setBarbarianStage, setAutoSmashPots });

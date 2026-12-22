@@ -674,8 +674,10 @@ alike: 53 appears in all 42 fights with a shield hit, 55 as the max hit in 22 of
 87 x 53 and 4 x 55. A hit that does nothing - the wrong style, or any hit while the siphons are up - is the block
 splat **12** (13 on the shield forms in one kill, 294 on the final Warden, 100 on a siphon over the corpus), not the
 red zero the engine draws when a hit's damage is zeroed. What is rolled at the final Warden while the skulls are out,
-or at a siphon with ranged or magic, is a 0 from the roll (`onNpcImmune`; Wiki). A shot in flight as the skulls go out lands a
-0 too (recording 14 swing 4105, 0 at 4109).
+or at a siphon with ranged or magic, is a 0 from the roll (`onNpcImmune`; Wiki). A shot already on its way as the skulls go out
+lands in full: 19 recordings from 227 to 243 show damage 2 or 3 ticks after the skulls, 101 swings 13069 and 13122 with the
+XP for the 13 and 29 that land, 930108 for 9 and 7. Only 14 (rev 223) has a 0 (4109). No thrall attacks the Warden while the
+skulls are out, or a siphon (930108). A burn does hurt a siphon: the Wiki says so of the Eclipse atlatl's set effect.
 
 The splat goes on each **part** of the hit. What `onNpcHitModify` hands over is the `PendingHit` wrapper, which has
 neither `setSplatTypes` nor `isMaxHit` - its `HitDamage` parts do - so setting it on the wrapper was a silent no-op

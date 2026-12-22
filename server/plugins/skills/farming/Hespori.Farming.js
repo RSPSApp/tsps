@@ -411,7 +411,8 @@ function hesporiHit(event) {
         return;
     }
     if (fight.flowers.includes(event.target) && !fight.quest) event.target.setHitpoints(0);
-    else if (event.target === fight.boss && fight.phase < 3) {
+    // The next flowers wake once the last ones are dead (Wiki: three sets, at the start and at 66% and 33% health).
+    else if (event.target === fight.boss && fight.phase < 3 && !shieldedByFlowers(fight.boss)) {
         const remaining = fight.boss.getHitpoints() - fight.boss.getCombat().getHitQueue().getQueuedDamage();
         if (remaining > 0 && remaining <= fight.maxHitpoints * (1 - fight.phase / 3)) flowers(fight);
     }

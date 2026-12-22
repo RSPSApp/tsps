@@ -1,8 +1,8 @@
 // Run after `yarn build`: node --test tests/immune-bosses-2.test.cjs
 // Real players, NPCs and hits, every plugin loaded: what is rolled at a boss that can't be hurt just now is a 0 that
 // pays no damage XP, and each of them can still be killed. Akkha (rsprox 14, 844 and 1753), the Hespori (3282, 910522
-// and 1695), Verzik Vitur (3299), Vet'ion (3411 and 3409), Nex in her siphon (807 and 808); the Wiki for the Judge of Yama,
-// the unstable ice, the energy siphons and the final Warden.
+// and 1695), Verzik Vitur (3299), Vet'ion (3411 and 3409), Nex in her siphon (807 and 808), the final Warden (101 and
+// 930108); the Wiki for the Judge of Yama, the unstable ice and the energy siphons.
 const assert = require("node:assert/strict");
 const { after, before, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -95,6 +95,19 @@ function statusNothing(player, npc, style = "RANGED") {
   land(npc);
   assert.equal(npc.getHitpoints(), hitpoints);
   assert.deepEqual(player.messages, []);
+}
+
+/** The hitpoints a burn's first pulse takes. */
+function burned(t, player, npc) {
+  let pulse;
+  const submit = t.mock.method(core.TaskManager, "submit", (task) => { task.setRunning(true); pulse = task; });
+  h.PM.emitCustomEvent("combat:burn", { attacker: player, target: npc, damage: 10, severity: "strong" });
+  submit.mock.restore();
+  const hitpoints = npc.getHitpoints();
+  pulse.execute();
+  land(npc);
+  h.PM.emitCustomEvent("combat:clear-burn", { target: npc });
+  return hitpoints - npc.getHitpoints();
 }
 
 function thralled(player, npc) {
@@ -255,6 +268,30 @@ for (const [where, told] of [["Farming Guild", "The Hespori is currently immune 
   });
 }
 
+test("the Hespori's flowers wake three times, each set once the last one is dead, with two shots in flight too", (t) => {
+  const player = fighter(t);
+  const { boss, flowers } = hespori(t, player, false);
+  let sets = 1;
+  const { spawnNpc } = core.PluginManager;
+  t.mock.method(core.PluginManager, "spawnNpc", (spawn) => { sets += 0.25; return spawnNpc(spawn); });
+  const fell = (count = 4) => { for (const flower of flowers().slice(0, count)) flower.setHitpoints(0); };
+  fell();
+  boss.setHitpoints(205);
+  swing(player, boss, "RANGED", 20);
+  swing(player, boss, "RANGED", 90);
+  land(boss);
+  assert.deepEqual([boss.getHitpoints(), sets], [95, 2], "both land, one new set");
+  fell(2);
+  nothing(player, boss, "MELEE");
+  assert.equal(sets, 2, "two flowers alive");
+  fell();
+  hurts(player, boss, "MELEE");
+  assert.equal(sets, 3);
+  fell();
+  hurts(player, boss, "MELEE");
+  assert.equal(sets, 3, "no fourth set");
+});
+
 test("Verzik's third phase: an attack is refused with the line as she walks or charges; shots on their way land", (t) => {
   holdDeath(t);
   const player = fighter(t);
@@ -365,10 +402,11 @@ test("Amoxliatl's unstable ice breaks to melee alone", (t) => {
   nothing(player, block, "RANGED");
   nothing(player, block, "MAGIC");
   weaponsDoNothing(t, player, block, "volatile nightmare staff special");
+  assert.equal(thralled(player, block), false);
   kill(player, block, () => "MELEE");
 });
 
-test("an energy siphon takes only melee; the final Warden takes nothing while the skulls are out", (t) => {
+test("an energy siphon takes only melee and burns; the final Warden nothing new while the skulls are out", (t) => {
   holdDeath(t);
   const player = fighter(t);
   const { NpcIdentifiers: N } = core;
@@ -378,14 +416,23 @@ test("an energy siphon takes only melee; the final Warden takes nothing while th
     const room = Object.assign(Object.create(WardensFinalRoom.prototype), { warden, destroyed: false, skullAttack: false, raid: { failTask() {} } });
     warden.__toaRoom = room;
     hurts(player, warden, "MELEE");
-    assert.equal(landsAfter(player, warden, "RANGED", () => { room.skullAttack = true; }), 0, "in flight as they go out");
+    assert.equal(thralled(player, warden), true);
+    assert.equal(landsAfter(player, warden, "RANGED", () => { room.skullAttack = true; }), 10, "in flight as they go out");
+    assert.equal(thralled(player, warden), false);
+    statusNothing(player, warden);
     for (const style of STYLES) nothing(player, warden, style);
     weaponsDoNothing(t, player, warden, "scythe of vitur");
     const siphon = monster(t, N.COL_00FFFF_ENERGY_SIPHON_COL, 2);
     siphon.__toaRoom = room;
-    siphon.__toaSiphon = { spent: true };
+    siphon.__toaSiphon = { spent: false };
     nothing(player, siphon, "RANGED");
     nothing(player, siphon, "MAGIC");
+    assert.equal(thralled(player, siphon), false);
+    statusNothing(player, siphon, "MAGIC");
+    assert.equal(burned(t, player, siphon), 1, "a burn, the Eclipse atlatl's");
+    siphon.setHitpoints(2);
+    siphon.__toaSiphon.spent = true;
+    assert.equal(burned(t, player, siphon), 0, "spent");
     swing(player, siphon, "MELEE");
     land(siphon);
     assert.equal(siphon.getHitpoints(), 1);
@@ -401,13 +448,22 @@ test("a hit rolled at Nex in her siphon pays nothing and heals her", (t) => {
   const { canAttackIn } = require("../plugins/bosses/nex/Chamber.Nex");
   const nex = monster(t, 11278, 3400);
   nex.setHitpoints(1500);
+  const sounds = [];
+  /** The sounds since the last call: as the hit landed, and a tick later. */
+  const heard = () => {
+    const landed = sounds.splice(0).length;
+    for (const { tick, action } of fight.events.splice(0)) if (tick === fight.tick + 1) action();
+    return [landed, sounds.splice(0).length];
+  };
   const fight = Object.assign(Object.create(Fight.prototype), {
     boss: nex, stage: "fighting", tick: 10, immuneUntil: 0, siphonUntil: 0, phaseIndex: 2, contribution: new Map(), reavers: [],
-    vulnerable: new Set(), mages: new Map(), record: { siphonHealed: false }, hudShown: new Set(), areaSound() {},
+    vulnerable: new Set(), mages: new Map(), record: { siphonHealed: false }, hudShown: new Set(), events: [], areaSound(sound) { sounds.push(sound); },
   });
   nex.__nexFight = fight;
   hurts(player, nex, "RANGED");
+  assert.deepEqual(heard(), [1, 0]);
   assert.equal(landsAfter(player, nex, "RANGED", () => { fight.siphonUntil = 18; }), -10, "in flight as she kneels");
+  assert.deepEqual(heard(), [0, 1], "a heal is heard a tick later");
   assert.notEqual(canAttackIn(player, nex), false, "she can be attacked");
   for (const style of STYLES) {
     const hitpoints = nex.getHitpoints();
@@ -417,6 +473,7 @@ test("a hit rolled at Nex in her siphon pays nothing and heals her", (t) => {
     assert.deepEqual(splats.mock.calls.map(({ arguments: [splat] }) => [splat.getDamage(), splat.getSplatType(true)]), [[10, 6]], "the heal alone");
     splats.mock.restore();
     assert.equal(nex.getHitpoints(), hitpoints + 10, `${style} heals her by what it would have done`);
+    assert.deepEqual(heard(), [0, 1]);
   }
   assert.equal(fight.record.siphonHealed, true);
   fight.tick = 18;

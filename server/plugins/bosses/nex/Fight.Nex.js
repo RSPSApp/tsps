@@ -456,6 +456,11 @@ class Fight {
     this.record.siphonHealed = true;
   }
 
+  /** A hit that heals her is heard a tick after it lands (rsprox 807 heals at 654 and 1008, sounds at 655 and 1009). */
+  siphonSound() {
+    this.at(1, () => this.areaSound(Common.data.fight.hitSound));
+  }
+
   /** A hit on her, by the fight's rules. */
   hitBoss(hit) {
     const blocked = hit.getBlockedDamage?.();
@@ -464,6 +469,7 @@ class Fight {
       // ticks 652 and 1006, 808 tick 574, 3284 tick 446).
       if (blocked > 0 && this.isSiphoning() && !this.isImmune()) {
         this.siphonHeal(blocked);
+        this.siphonSound();
         hit.withoutHitsplat();
       }
       return;
@@ -495,12 +501,13 @@ class Fight {
       zero();
       return;
     }
-    if (!direct) this.areaSound(fight.hitSound);
     if (this.tick < this.siphonUntil && total > 0) {
       zero();
       this.siphonHeal(total);
+      if (!direct) this.siphonSound();
       return;
     }
+    if (!direct) this.areaSound(fight.hitSound);
     const phase = this.phase();
     if (phase.key === "zaros") {
       const { CombatType } = Common.core;

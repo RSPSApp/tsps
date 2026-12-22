@@ -114,7 +114,7 @@ The barrier at (2909, 5202) is a multiloc on varbit 13184 (`nex_barrier`), as ca
 - A player's hit rolled at her in the siphon is a 0 that pays no damage XP and heals her as it lands by what it would have done, the heal its only hitsplat (807 ticks 652 and 1006, 808 tick 574, 3284 tick 446).
 - Zaros: seq 9179, spotanim 2016, 500 hitpoints back as a heal hitsplat (captured). Soul Split (11280) from her first attack, Deflect Melee (11281) four attacks later, none (11278) four after that, and round (captured as far as the fights went; the Wiki for the cycle).
 - Her Defence can be lowered by 10 at most (Wiki). The engine's regeneration is off for her and the mages (their attacks are the fight's).
-- Every hit on her: sound_area 5304 (captured).
+- Every hit on her: sound_area 5304 as it lands, or a tick later when it heals her in the siphon (captured: 807 heals at 654 and 1008, sounds at 655 and 1009; 808 heals at 576 and 578, sounds at 577 and 579).
 - She keeps her target for four attacks, then the nearest other player in range (Wiki). Out of range she walks; after 9 ticks unable to attack she flies (seq 9187, a 30-cycle glide) to beside her target, immune meanwhile (captured; the Wiki for the immunity).
 
 ### Her attacks (`Attacks.Nex.js`)

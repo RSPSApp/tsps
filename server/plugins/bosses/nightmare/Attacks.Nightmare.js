@@ -38,13 +38,18 @@ function inMeleeReach(npc, target, location) {
   return (tx !== 0 && sx === tx) || (ty !== 0 && sy === ty);
 }
 
+/** Whether the player's protection prayer, shuffled by her curse, is the one for `style`. */
+function stops(fight, player, style, prayer) {
+  return Boolean(prayer) && require("./Specials.Nightmare").blockedBy(fight, player, prayer) === style;
+}
+
 /** The damage multiplier for a style against the player's prayer (and her curse). */
 function prayerFactor(fight, player, style, prayer) {
-  const blocked = prayer ? require("./Specials.Nightmare").blockedBy(fight, player, prayer) : null;
+  const stopped = stops(fight, player, style, prayer);
   const { attacks } = Common.data;
-  if (fight.phosani) return blocked === style ? 0 : 1;
+  if (fight.phosani) return stopped ? 0 : 1;
   if (!prayer) return 1;
-  return blocked === style ? attacks.rightPrayer : attacks.wrongPrayer;
+  return stopped ? attacks.rightPrayer : attacks.wrongPrayer;
 }
 
 const PROTECTIONS = { magic: "PROTECT_FROM_MAGIC", ranged: "PROTECT_FROM_MISSILES", melee: "PROTECT_FROM_MELEE" };
@@ -99,6 +104,19 @@ function processPlayer(fight, player) {
   Common.sounds(player, [[spec.impactSound ?? 223, at.end]]);
 }
 
+/** Her attack lands on a player, marked with its style when their prayer did not stop it (Perfect Nightmare). */
+function land(fight, player, style, options = {}) {
+  let stopped = false;
+  const hit = Common.strike(fight.boss, player, style, maxHit(fight, style), 0, {
+    ...options,
+    prayed: (s, prayer) => {
+      stopped = stops(fight, player, s, prayer);
+      return prayerFactor(fight, player, s, prayer);
+    },
+  });
+  if (!stopped) hit.__nightmareOffPrayer = style;
+}
+
 /** One standard attack at `target`'s side of the arena. */
 function attack(fight, target) {
   const boss = fight.boss;
@@ -117,10 +135,7 @@ function attack(fight, target) {
       if (fight.stopped || !boss.isRegistered()) return;
       for (const player of fight.players()) {
         if (!inMeleeReach(boss, target, player.getLocation())) continue;
-        Common.strike(boss, player, "melee", maxHit(fight, "melee"), 0, {
-          accurate: true,
-          prayed: (s, prayer) => prayerFactor(fight, player, s, prayer),
-        });
+        land(fight, player, "melee", { accurate: true });
         Common.sounds(player, [spec.hitSound]);
       }
     });
@@ -142,11 +157,7 @@ function attack(fight, target) {
   // and still lands the hit on the tick the client is shown it.
   fight.at(spec.hitTicks, () => {
     if (fight.stopped || !boss.isRegistered()) return;
-    for (const player of fight.players()) {
-      Common.strike(boss, player, style, maxHit(fight, style), 0, {
-        prayed: (s, prayer) => prayerFactor(fight, player, s, prayer),
-      });
-    }
+    for (const player of fight.players()) land(fight, player, style);
   });
 }
 

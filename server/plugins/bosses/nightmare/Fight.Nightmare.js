@@ -353,11 +353,13 @@ class Fight {
     return { current: this.hitpoints, max, bar: Common.data.hud.healthBar };
   }
 
-  /** Healing (flowers on the wrong side, parasites): her shield, or a totem's charge back. */
+  /** Healing (flowers on the wrong side, parasites): her shield, up to its full. Returns what it restored. */
   healShield(amount) {
-    if (this.stage !== "shield" || amount <= 0) return;
+    if (this.stage !== "shield" || amount <= 0) return 0;
+    const before = this.shield;
     this.shield = Math.min(this.shieldMax, this.shield + amount);
     this.updateHud();
+    return this.shield - before;
   }
 
   // ------------------------------------------------------------------ the HUD
@@ -511,8 +513,9 @@ class Fight {
     const monster = this.phosani ? "Phosani's Nightmare" : "The Nightmare";
     // A league's timed kill ("in 3:00 or less with 5 players or less"): the duration in ticks and the team size.
     Common.api.emitCustomEvent("nightmare:killed", { player, phosani: this.phosani === true, ticks, team });
+    CombatAchievements.soloKill(this, player);
     Common.api.emitCustomEvent("combat-achievements:kill", { player, monster, count: kills });
-    CombatAchievements.judge(this, player);
+    CombatAchievements.judge(this, player, ticks);
     Common.api.emitCustomEvent("collection-log:count", { player, category: "The Nightmare" });
   }
 
@@ -678,12 +681,20 @@ function modifyHit({ npc, hit }) {
   else if (Number.isInteger(npc.__nightmareTotem)) Totems.hit(fight, npc, hit);
 }
 
-/** Phosani's perfection task allows damage from husks and weakened parasites. */
+/**
+ * The perfection tasks' hits: The Nightmare's own that the player's prayer did not stop (Attacks.land marks them), and
+ * in Phosani's dream any but a husk's or a weakened parasite's.
+ */
 function hitResolved({ attacker, target, hit }) {
   const fight = fightOf(attacker);
-  if (!fight?.phosani || !target?.isPlayer?.()) return;
+  if (!fight || !target?.isPlayer?.()) return;
+  const damage = hit?.getTotalDamage?.() ?? 0;
+  if (!fight.phosani) {
+    if (hit?.__nightmareOffPrayer) CombatAchievements.hitOffPrayer(fight, target.getAsPlayer(), hit.__nightmareOffPrayer, damage);
+    return;
+  }
   const allowed = Boolean(attacker.__nightmareHusk || attacker.__nightmareParasite?.weak === true);
-  if (!allowed) CombatAchievements.damageTaken(fight, target.getAsPlayer(), hit?.getTotalDamage?.() ?? 0);
+  if (!allowed) CombatAchievements.damageTaken(fight, target.getAsPlayer(), damage);
 }
 
 /** Totems are charged only while they're ready; the blast form can't be touched. */

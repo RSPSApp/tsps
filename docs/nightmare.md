@@ -24,7 +24,7 @@ The captures are all from Leagues V/VI and Grid Master worlds (revisions 227-237
 | `Loot.Nightmare.js` | Who gets loot and where it lands. |
 | `Sanctuary.Nightmare.js` | The Pool of Nightmares, Sister Senga's introduction, Shura's and Senga's Collect. |
 | `Retrieval.Nightmare.js` | Shura and Sister Senga keeping what a death leaves behind. |
-| `CombatAchievements.Nightmare.js` | Kill counts and best times for Combat Achievements. |
+| `CombatAchievements.Nightmare.js` | Combat Achievements: kill counts, best times and every task the fight decides. |
 | `Commands.Nightmare.js` | Developer commands. |
 
 Two small generic changes outside the plugin: `api.registerNpcCombatOption(option)` makes an NPC menu option other than "Attack" start a fight (the totems' "Charge"; spells can then be cast on them too), and NpcDrops' `"npc-drops:roll-table"` takes `npcId` to roll that NPC's own table (every eligible player in a group gets a roll). `data/definitions/npc-combat-defs.json` gives every form of both bosses, the totems, husks, parasites and sleepwalkers their captured animations (none for her and the totems; the minions' deaths), so the engine's human block animation never plays on them.
@@ -127,7 +127,31 @@ are the kill messages' own, a death counts when it wakes the player by the Pool,
 numbers are kept in `data/saves/nightmare-scoreboard.json` (written once per kill). A team kill
 counts once for each player credited.
 
+## Combat Achievements
+
+All 24 tasks of the two bosses can be earned. The rules are the cache's descriptions; what they leave open:
+
+| Task | Rule | Source |
+| --- | --- | --- |
+| Speed tasks | The time in the kill message, under the limit. "(Solo)" and "(5-Scale)" are the team she woke to: one, or exactly five. | captures (1875 19669: four players in 2:22, no 5-Scale task; 555 686: five in 2:37, all three); Wiki (The Nightmare: "The team size is counted when the fight starts") |
+| Sleep Tight | The same team of one, and the first task of the kill. | capture (1148 4426, 1757 4872) |
+| Perfect Nightmare | One player's mistake loses it for the whole team, those who then leave included: a rift or standing under her as they open, a corpse flower, her surge, an uncured parasite bursting out, being infected by her spores, or damage from her own attack off prayer. Husks may hit off prayer. | cache; captures (552, 553, 555; husks 553 1776-1778 with the kill at 2382; spores 554 16507) |
+| A Long Trip | No prayer point lost by anyone from the tick she wakes until she dies. A thrall's cost is free. | cache; captures (553 76-85, 552 22183); Wiki (thralls) |
+| Terrible Parent | Alone, with at most 100 put back on her shield by parasites. | cache |
+| Explosion! | One player's two husks die on one tick; it completes there, not at the kill. Phosani's husks don't count. | capture (1875 14640); Wiki |
+| Can't Wake Up | Five kills of Phosani's in one dream; leaving it in any way starts the count over. | cache |
+
+Perfect Nightmare and A Long Trip tell everyone in the dream who lost them, once a fight: "You have failed A Long Trip: Name was the first to lose a prayer point.", "You have failed Perfect Nightmare: Name got hit by a magic attack off prayer." (or "ranged"; "got hit by a rift.", "got hit by standing under the Nightmare."), as captured.
+
+The captures are Leagues V and VI worlds.
+
 ## Not captured, so ours
+
+- Perfect Nightmare's failure lines for melee off prayer, a corpse flower, her surge, an uncured parasite and her spores. The other tasks send no failure line.
+- An attack of hers off prayer that does no damage doesn't lose Perfect Nightmare: the cache says "take damage off prayer". In 555 (tick 417) the line came with no hitpoints lost, but Leagues relics can take damage away.
+- A parasite's own shots don't lose Perfect Nightmare, as husks' don't.
+- Perfect Nightmare and A Long Trip stop being watched as her death begins.
+- Only what a parasite's heal really put back counts for Terrible Parent, not what went over her full shield.
 
 - The Nightmare's scoreboard was never read in a recording; it follows Phosani's layout under the
   cache title.

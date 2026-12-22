@@ -504,7 +504,7 @@ export class NPC extends Mobile {
 
     public appendDeath() {
         if (!this.isDying) {
-            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false };
+            const beforeDeath = { npc: this, preventDeath: false, animateAtOnce: false, animateNow: false };
             if (PluginManager.emitNpcBeforeDeath(beforeDeath)) {
                 return;
             }
@@ -518,8 +518,10 @@ export class NPC extends Mobile {
                 player.getCombat().noteDyingOpponent(this);
                 player.getCombat().clearAttackerIf(this);
             }
-            TaskManager.submit(new NPCDeathTask(this, beforeDeath.animateAtOnce));
+            const death = new NPCDeathTask(this, beforeDeath.animateAtOnce);
+            TaskManager.submit(death);
             this.isDying = true;
+            if (beforeDeath.animateNow) death.startNow();
         }
     }
 

@@ -6,7 +6,8 @@
     { "names": ["Dust devil", "Choke devil"], "protection": ["Facemask", "Gas mask", "Slayer helmet"], "hit": 16, "drainTo": { "ATTACK": "all", "STRENGTH": "all", "RANGED": "all", "MAGIC": "all", "AGILITY": "half", "DEFENCE": "half", "PRAYER": "half" } },
     { "names": ["Smoke devil"], "protection": ["Facemask", "Gas mask", "Slayer helmet"], "drainTo": { "ATTACK": "all", "STRENGTH": "all", "RANGED": "all", "MAGIC": "all", "AGILITY": "half", "DEFENCE": "half", "PRAYER": "half" } },
     { "names": ["Thermonuclear smoke devil", "Nuclear smoke devil"], "protection": ["Facemask", "Gas mask", "Slayer helmet"], "hit": 15, "drainTo": { "ATTACK": "all", "STRENGTH": "all", "RANGED": "all", "MAGIC": "all", "AGILITY": "half", "DEFENCE": "half", "PRAYER": "half" } },
-    { "names": ["Basilisk", "Basilisk Youngling", "Basilisk Knight", "Basilisk Sentinel", "Monstrous basilisk", "Monstrous Basilisk", "Cockatrice", "Cockathrice", "Moonlight Cockatrice"], "protection": ["Mirror shield", "V's shield"], "drainPercent": 10, "drain": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"] },
+    { "names": ["Basilisk Youngling"], "protection": ["Mirror shield"], "drainPercent": 10, "drain": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"] },
+    { "names": ["Basilisk", "Basilisk Knight", "Basilisk Sentinel", "Monstrous basilisk", "Monstrous Basilisk", "Cockatrice", "Cockathrice", "Moonlight Cockatrice"], "protection": ["Mirror shield", "V's shield"], "drainPercent": 10, "drain": ["ATTACK", "STRENGTH", "DEFENCE", "RANGED", "MAGIC"] },
     { "names": ["Wall beast"], "protection": ["Spiny helmet", "Slayer helmet"], "grab": true, "hit": 18 },
     { "names": ["Sourhog"], "protection": ["Reinforced goggles", "Slayer helmet"], "hitRange": [20, 30], "drainPercent": 90, "drainOfCurrent": true, "drain": ["ATTACK", "DEFENCE"], "forceChat": "Argh! My eyes!" },
     { "names": ["Fever spider"], "protection": ["Slayer gloves"], "hitHitpointsPercent": 12.5 }

@@ -1092,6 +1092,15 @@ function equip(player, slots) {
   return player;
 }
 
+test("V's shield protects from basilisks but not the Basilisk Youngling, which takes a mirror shield (Wiki: V's shield, Basilisk Youngling)", () => {
+  const row = (name) => Equipment.GEAR.monsters.find((monster) => monster.names.includes(name));
+  const vs = equip(createPlayer(), { 5: core.ItemIdentifiers.VS_SHIELD });
+  const mirror = equip(createPlayer(), { 5: core.ItemIdentifiers.MIRROR_SHIELD });
+  assert.deepEqual(["Basilisk", "Basilisk Knight", "Cockatrice"].map((name) => Equipment.protectedFrom(vs, row(name))), [true, true, true]);
+  assert.equal(Equipment.protectedFrom(vs, row("Basilisk Youngling")), false);
+  assert.equal(Equipment.protectedFrom(mirror, row("Basilisk Youngling")), true);
+});
+
 test("protective gear: a dust devil hits a bare face for 16 and drains", () => {
   const player = equip(createPlayer(), {});
   const devil = npcNamed("Dust devil");

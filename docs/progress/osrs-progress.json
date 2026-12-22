@@ -18997,7 +18997,8 @@
           "implementedIn": [
             "server/plugins/quests/quests/IcthlarinsLittleHelper.Quest.js",
             "server/plugins/quests/icthlarin",
-            "server/plugins/quests/QuestRuntime.js"
+            "server/plugins/quests/QuestRuntime.js",
+            "server/plugins/quests/QuestWallCrushers.js"
           ],
           "devNotes": [
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/IcthlarinsLittleHelper.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP. Remaining gap: the riddle interface is replayed as chatbox prompts.",
@@ -19010,7 +19011,8 @@
             "2026-11-24, main 74609edfe: The Sphinx's riddle conversation now carries on into the grave-robbing accusation and its token step (https://github.com/RSPSApp/tsps/pull/5445). Verified by server/tests/icthlarin-step-ids.test.cjs. Implement objectives and world interactions remains in-progress: the riddle interface is still replayed as chatbox prompts.",
             "2026-11-28, branch feat/quest-icthlarins-little-helper: rebuilt from the user's whole-run rsprox capture (local 1002310, rev 243) in server/plugins/quests/icthlarin/: live's stage values and ics_* varbits; Klenter's Pyramid as a private copy per visit with its mummies and scarab swarm; the three flashbacks with the jar/symbol swap, sepia and overlay 146; the tile puzzle (interface 147) with its scramble, counter and jingle; the pit jump (camera, exactmove, 20% energy, Agility chance, fall); the jars and apparitions; the ceremony cutscene, possessed priest and potion; Icthlarin's flashback; the quarantined gates; the journal as live wrote it; live's chathead and expression on every captured line. Verified by server/tests/icthlarins-little-helper-capture.test.cjs (replaces icthlarin-step-ids and qh728-q060) and docs/quests/ictlharins-little-helper/README.md. Implement objectives and world interactions remains in-progress: the pyramid's wall crushers and pit traps, the sarcophagi's loot and the possessed priest's recovery timer are not modelled (no capture or rates).",
             "2026-12-22: at the pyramid door the quest follows the pet system's answer when the cat a player carries comes out to follow. Verified by server/tests/icthlarins-little-helper-capture.test.cjs. Task statuses are unchanged.",
-            "2026-12-22: buckets of sap, piles of salt and linen are ordinary items (Wiki) and stay with the player when the quest ends and at later logins; the quest's own items still go. Verified by server/tests/login-cleanup-bounds.test.cjs. Task statuses unchanged."
+            "2026-12-22: buckets of sap, piles of salt and linen are ordinary items (Wiki) and stay with the player when the quest ends and at later logins; the quest's own items still go. Verified by server/tests/login-cleanup-bounds.test.cjs. Task statuses unchanged.",
+            "2026-12-22, #7978: Klenter's Pyramid's wall crushers hit, from rsprox local 1002681 and 1003078 (docs/quests/ictlharins-little-helper/README.md). Remaining: the pyramid's pit traps, whose tiles no source gives."
           ],
           "taskDetails": [
             {
@@ -26798,7 +26800,9 @@
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/contact/Traps.Contact.js",
             "server/plugins/quests/contact/Scenes.Contact.js",
-            "server/plugins/quests/contact/Boss.Contact.js"
+            "server/plugins/quests/contact/Boss.Contact.js",
+            "server/plugins/quests/contact/Hazards.Contact.js",
+            "server/plugins/quests/QuestWallCrushers.js"
           ],
           "devNotes": [
             "PR #462 (b0ba9f98): ported in server/plugins/quests/quests/Contact.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
@@ -26808,7 +26812,8 @@
             "Main 8403b60db (4 November 2026): #2063 — Quests: restore captured auxiliary varbits on login. Prior task credit and any documented puzzle/follower/cutscene substitutions remain unchanged.",
             "Main 3e9ee2d67 (11 November 2026) changes touching recorded implementation: #4234 Settings: camera shake effects follow the combat and atmospheric camera shake settings. #3911 XP rewards: diary, quest and minigame lamps, tomes and rewards take the world and account rates. #2803 Quests: Unlock Sorceress's Garden through Osman dialogue.",
             "2026-11-24, main 74609edfe: The dungeon spike and spear traps can be set off, evaded or disabled as captured (https://github.com/RSPSApp/tsps/pull/5546), and a set-off trap's hit lands once the player stops moving (https://github.com/RSPSApp/tsps/pull/5841). Verified by docs/quests/contact/README.md and server/tests/contact-traps.test.cjs. All tasks were already done; no status change.",
-            "2026-12-09, branch fix/contact-parity (1698afd539): the three cut-scenes (bridge, Osman and Jex, the cave-in) play in instanced copies as in RSProx 106029, the Giant Scarab has its captured melee/ranged attacks and summons scarab mages and locust riders, one Keris drops on its centre tile, and the stage and progress varbits move on the captured lines. Played from a fresh start to completion through the agent MCP (docs/quests/contact/README.md); tests server/tests/contact-scenes.test.cjs and server/tests/remaining-desert-parity.test.cjs. The cavern's Climb-up ladder works inside the fight copy (server/tests/contact-cavern-ladder.test.cjs). Not done: the Wiki's mystical poison, the darkness overlay. All tasks were already done; no status change."
+            "2026-12-09, branch fix/contact-parity (1698afd539): the three cut-scenes (bridge, Osman and Jex, the cave-in) play in instanced copies as in RSProx 106029, the Giant Scarab has its captured melee/ranged attacks and summons scarab mages and locust riders, one Keris drops on its centre tile, and the stage and progress varbits move on the captured lines. Played from a fresh start to completion through the agent MCP (docs/quests/contact/README.md); tests server/tests/contact-scenes.test.cjs and server/tests/remaining-desert-parity.test.cjs. The cavern's Climb-up ladder works inside the fight copy (server/tests/contact-cavern-ladder.test.cjs). Not done: the Wiki's mystical poison, the darkness overlay. All tasks were already done; no status change.",
+            "2026-12-22, #7978: the Sophanem Dungeon's wall crushers, sand pits and scarab traps work, from rsprox 3015, 3016 and local 1002026 (docs/quests/contact/README.md; server/tests/contact-hazards.test.cjs). Not covered: the dungeon's darkness, and scarab mages putting lights out."
           ],
           "taskDetails": [
             {

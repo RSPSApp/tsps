@@ -143,13 +143,12 @@ function goToWaystone(player, place) {
 }
 
 /** A paged chatbox menu of the waystones; "More..." shows the next page, the last page leads back to the first. */
-function waystoneMenu(player, from = 0) {
-  const places = effects().waystone.places;
+function waystoneMenu(player, from = 0, places = effects().waystone.places) {
   const room = PAGE_SIZE - 1;
   const page = places.slice(from, from + room);
   const options = page.flatMap((place) => [place.name, () => goToWaystone(player, place)]);
   const next = from + room < places.length ? from + room : 0;
-  options.push(data.messages.waystoneMore, () => waystoneMenu(player, next));
+  if (places.length > room) options.push(data.messages.waystoneMore, () => waystoneMenu(player, next, places));
   Common.api.sendMultiChatboxPrompt(player, data.messages.waystoneChoose, ...options);
 }
 
@@ -169,4 +168,5 @@ module.exports = function attach(api) {
 };
 
 module.exports.recallAllowed = recallAllowed;
+module.exports.waystoneMenu = waystoneMenu;
 module.exports._test = { grantItems, holds, rememberTeleport, teleportBack, checkMemory, goToWaystone, waystoneMenu, RECALL_ATTRIBUTE };

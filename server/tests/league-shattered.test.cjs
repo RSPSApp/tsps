@@ -1039,3 +1039,20 @@ test("a locked Wintertodt, Tempoross, Gauntlet or Zulrah refuses the way in", (t
   assert.deepEqual(enter("../plugins/minigames/gauntlet/Lobby.Gauntlet", "Enter", {}), refusal("The Gauntlet"));
   assert.deepEqual(enter("../plugins/bosses/zulrah/Shrine.Zulrah", "Board", {}), refusal("Zulrah"));
 });
+
+test("Camelot II and Troll III ask for what they give beyond quests (Wiki /Unlocks)", () => {
+  const heard = [];
+  for (const name of ["knight-waves:auto-complete", "fire-pits:light-all"]) (custom[name] ??= []).push(() => heard.push(name));
+  const player = settled("extras");
+  const packs = [...CacheDefinitions.getEnumValues(4131).entries()].sort(([a], [b]) => a - b)
+    .map(([, struct]) => CacheDefinitions.getStructParams(Number(struct)));
+  emit("league:award-renown", { player, amount: 500 });
+  at(player, CATHERBY_BANK);
+  click(player, SIDE_PANEL, 35);
+  click(player, UNLOCKS, 9, { slot: 18 });
+  for (const name of ["Camelot II", "Troll III"]) {
+    click(player, UNLOCKS, 18, { slot: 5 * packs.findIndex((params) => params.get(1437) === name) });
+    click(player, UNLOCKS, 47);
+  }
+  assert.deepEqual(heard, ["knight-waves:auto-complete", "fire-pits:light-all"]);
+});

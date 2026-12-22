@@ -379,7 +379,13 @@ function unlock(player, tab, entry) {
   save(player, state);
   if (TABS[tab] === "skills") completeSkillQuest(player, entry.skill);
   if (TABS[tab] === "bosses") giveBossItems(player, entry.npc);
-  if (TABS[tab] === "quests") completeQuests(player, entry.name);
+  if (TABS[tab] === "quests") {
+    completeQuests(player, entry.name);
+    // What a pack gives beyond its quests (data `event`; Wiki /Unlocks, Additional Content Access).
+    for (const name of [entry.name, ...prerequisites(entry.name)]) {
+      if (pack(name)?.event) Common.api.emitCustomEvent(pack(name).event, { player });
+    }
+  }
 }
 
 /** Accept (733:47): the entry shown, paid in Sage's Renown. */

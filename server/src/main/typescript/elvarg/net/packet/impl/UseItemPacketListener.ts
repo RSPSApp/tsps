@@ -71,6 +71,9 @@ export class UseItemPacketListener {
     }
 
     const useItem = () => {
+      // The click only starts the walk. A trade that opened, a teleport or a death on the way ends
+      // the use, as busy() refuses an object's own option (ObjectActionPacketListener).
+      if (player.busy()) return;
       if (!MapObjects.stillStands(player, objectId, objectLocation, object)) return;
       // The item was checked at the click; dropped, banked or moved during the walk, the use is gone.
       if (player.getInventory().getItems()[itemSlot]?.getId() !== itemId) return;
@@ -225,6 +228,8 @@ export class UseItemPacketListener {
     }
     player.getMovementQueue().walkToObject(object, {
       execute: () => {
+        // As for an item: a trade, a teleport or a death on the way ends the cast.
+        if (player.busy()) return;
         if (!MapObjects.stillStands(player, objectId, location, object)) return;
         player.getMovementQueue().reset();
         player.getMovementQueue().walkToReset();

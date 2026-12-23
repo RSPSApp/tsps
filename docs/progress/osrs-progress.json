@@ -62868,7 +62868,8 @@
             "2026-12-22, branch pr/l5-l6-minigame-closures: Nightmare Zone dreams and Last Man Standing are shut in Leagues II, IV, V and VI (Wiki pages of each). Verified by league-passives, nightmare-zone, last-man-standing.",
             "2026-12-22, fix/league-closures: Bounty Hunter's portal and arena are shut in Leagues II, IV, V and VI as the Wiki's pages say, and no league character can start Pandemonium or the other six quests that need Sailing (minigame:closed, quest:closed). The crater can still be left, a quest under way goes on, and whoever is aboard the Pandemonium ship can get off. Refusal wording is ours except Anne's own lines.",
             "2026-12-22, branch pr/l5-orepack-chewed-boost: the Volcanic Mine ore pack's pickaxe and the chewed bones' dragon full helm take the boosted drop rate. Verified by volcanic-ore-pack and barbarian-pyres.",
-            "2026-12-22, branch pr/l5-ground-item-respawn: respawnable ground items come back three times as fast on Raging Echoes and Demonic Pacts worlds (Wiki for Raging Echoes; recorded in both: a 100-tick item is back in 22 to 28 ticks in rsprox 227/00069, 227/01718 and 227/01788, and 23 to 29 in 237/01098, 237/01102 and 237/01108; live also shortens a wait by the players on the world). Verified by league-passives."
+            "2026-12-22, branch pr/l5-ground-item-respawn: respawnable ground items come back three times as fast on Raging Echoes and Demonic Pacts worlds (Wiki for Raging Echoes; recorded in both: a 100-tick item is back in 22 to 28 ticks in rsprox 227/00069, 227/01718 and 227/01788, and 23 to 29 in 237/01098, 237/01102 and 237/01108; live also shortens a wait by the players on the world). Verified by league-passives.",
+            "2026-12-22, branch pr/l-reward-points-login-line: a main-world login that grants new league points prints the two recorded lines. Verified by league-records."
           ],
           "taskDetails": [
             {

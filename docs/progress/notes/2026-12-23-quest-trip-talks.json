@@ -1,0 +1,9 @@
+{
+  "item": "World, NPCs & transport/NPC dialogue",
+  "note": "2026-12-23, branch fix/quest-trip-talks: a talk's line, choice and action events carry the tile it began on, so a trip asked for in a talk without an NPC of its own (Sedridor's in Temple of the Eye, Brimstail's in The Eyes of Glouphrie, the Killerwatt portal's warning) follows the rules of the click that opened the talk; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/areas/KillerwattPlane.plugin.js",
+    "server/plugins/npcs/NpcDialogues.plugin.js",
+    "server/tests/transport-last-clicks.test.cjs"
+  ]
+}

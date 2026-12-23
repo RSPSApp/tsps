@@ -281,7 +281,7 @@ test("Entrana by the teleport list: carrying a weapon it never starts, and a sto
 
 async function balloonTo(f, button) {
   const Common = require("../plugins/world/balloontransport/Common.BalloonTransport");
-  const action = { player: f.player, action: "open_interface", target: "Balloon transport system", handled: false, end: false };
+  const action = { player: f.player, startedOn: f.player.getLocation().clone(), action: "open_interface", target: "Balloon transport system", handled: false, end: false };
   h.PM.emitCustomEvent("npc-dialogue:action", action);
   h.core.TaskManager.process();
   const widgetId = h.core.CacheDefinitions.getComponentId(button);

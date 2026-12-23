@@ -388,9 +388,14 @@ function applyAncientBrew(player, magicFlat, magicPercent) {
   }
 }
 
-const MENAPHITE_SKILLS = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC, Skill.HITPOINTS];
+/**
+ * The stats a Menaphite remedy restores. Not Hitpoints: the Wiki's "combat stats (excluding prayer)" are the ones that
+ * can be drained, its Hitpoints page lists every way to heal and the remedy isn't one, and RuneLite's item stats
+ * (ItemStatChanges) give the remedy these five.
+ */
+const MENAPHITE_SKILLS = [Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC];
 
-/** Menaphite remedy (Wiki): 6 + 16% of every combat stat, never above base. */
+/** Menaphite remedy (Wiki): 6 + 16% of each, never above base. */
 function restoreCombatStats(player) {
   for (const skill of MENAPHITE_SKILLS) {
     const max = getMaxLevel(player, skill);

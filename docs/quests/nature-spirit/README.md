@@ -121,6 +121,16 @@ All the chat closes for the scene, then the next line shows on the given tick.
 - **Altar of nature** (1494, 1516): "You recharge your prayer points at the altar of nature." up
   to two above the level, then "You have already boosted your prayer points.".
 
+## Journal
+
+`server/plugins/quests/naturespirit/Journal.NatureSpirit.js`. A live recording of the whole quest (rev 241) opens the journal 19
+times, from the start to the end; those pages are its lines and colours exactly, "Fillimans" and "pesuading" included. Quest Helper
+reads two of them: "The Mort Myre Fungi was absorbed..." and "The spell scroll was absorbed...".
+
+Ours, as no recording opens them: Filliman met without the amulet of ghostspeak (15), the Bloom cast with nothing picked (45), one
+offering placed and not the other (the recorded lines of each), no silver sickle carried (70) and the sickle's Bloom cast with
+nothing picked (80). The not-started line is as before.
+
 ## Not covered
 
 - The stepping-stone bridge (3522) still uses the generic crossing; live jumps with 769 and an

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Death Plateau",
+  "note": "2026-12-23, branch fix/death-plateau-stages-rsprox-parity: the quest starts with Denulth's \"Well citizen, the Prince is fond of puzzles...\" (with the \"You've started a new quest\" message), and moves on with Eohric's \"Harold is staying at the Toad and Chicken.\", Harold's \"I don't want to talk about it!\" and Eohric's \"Hmm. Harold has got in trouble...\", not on \"Yes.\" or on Talk-to; Tenzing's climbing boots come with the player's \"OK, I'll get those for you.\". Five rsprox.com recordings (revisions 241 to 243, normal worlds) agree on these moments: 3fcb0403010546d3b54fd899e04a13cc ticks 2267, 2331, 2414, 2490 and 3167; 8fd9be94da2142159ab9018bb7c331c7 ticks 23925, 24017, 24101, 24170 and 24801; 105a3ef2f012432689795ce221c7ac21 ticks 9713, 9787, 9886, 9958 and 10702; dd5606754e6e443e95fc6a6ff5bd0e10 ticks 4886, 4952, 5038, 5084 and 5603; 617bcca175814499a883d0959ff2959c ticks 2233, 2291, 2380, 2438 and 2945. With a full pack the boots drop to the floor instead of being lost, from the Wiki's transcript (\"Drops to floor with no inventory space.\", on the replacement pair); no public recording shows a full pack. Verified by server/tests/death-plateau-stages.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/death-plateau-stages.test.cjs"
+  ]
+}

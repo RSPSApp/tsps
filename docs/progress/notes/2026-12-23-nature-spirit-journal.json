@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Nature Spirit",
+  "note": "2026-12-23, branch fix/journals-helper-lines-1: the whole quest journal, page for page as a live recording of the quest sends it, so Quest Helper's guide moves on once the fungus and the spell are on their stones. The few pages no recording opens are listed as ours in docs/quests/nature-spirit/README.md. Verified by server/tests/nature-spirit-journal.test.cjs and the real Quest Helper bridge with none, one and both offerings placed. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/naturespirit/Journal.NatureSpirit.js",
+    "server/tests/nature-spirit-journal.test.cjs"
+  ]
+}

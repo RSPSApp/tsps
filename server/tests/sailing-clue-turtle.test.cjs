@@ -82,6 +82,7 @@ function setup({ sailable = () => true } = {}) {
     BoatManager: {
       all: () => boats,
       isSailable: (x, y) => sailable(x, y),
+      isUnderHull: (boat, x, y) => x === 100 && Math.abs(y - 100) <= 1,
       getSpec: () => ({ walkableDeck: [{ x: 0, y: 0 }] }),
       getBoatAboard: (player) => player.boat,
       rootLocation: () => new Location(100, 100, 0),
@@ -314,7 +315,7 @@ test("after X Marks the Spot the bottle holds a scroll box", () => {
 test("under the boat: the message, and nothing else", () => {
   const player = sailor();
   player.boat = boatAt(player);
-  const npc = spawnFor(player, 100, 100);
+  const npc = spawnFor(player, 100, 101); // under the hull, a tile past the deck
   assert.equal(turtle.underTheBoat(player, npc), true);
   world.handlers.retrieve({ player, npc, handled: false });
   for (let t = 0; t < 6; t++) world.clock.runTick();
@@ -364,7 +365,7 @@ test("a walk that ends elsewhere drops the retrieve; a second click on the way s
   player.boat = boatAt(player, { hotspotData: [] });
   let location = new Location(0, 0, 1);
   player.getLocation = () => location;
-  const npc = spawnFor(player, 100, 100); // under the boat, so an arrival says so
+  const npc = spawnFor(player, 100, 101); // under the boat, so an arrival says so
   const core = require("../plugins/skills/sailing/seacombat/Common.SeaCombat").core();
   core.BoatManager.deckTileToward = () => new Location(1, 0, 1);
   world.handlers.retrieve({ player, npc, handled: false });

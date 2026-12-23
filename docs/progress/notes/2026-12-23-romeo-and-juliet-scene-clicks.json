@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Romeo & Juliet",
+  "note": "2026-12-23, branch fix/scene-click-guards: A world click, the run orb, a quest list row, a side tab click or an emote in Juliet's scene and the crypt no longer closes the line they wait for, which left the player held in them. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/RomeoAndJuliet.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

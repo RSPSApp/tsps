@@ -631,11 +631,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
     })(1));
   }
 
-  /** World clicks are ignored while Marcellus is gone: they would close the box. */
-  function ignoreInputWhileChecking(input) {
-    if (checkingDung.has(input.player)) input.handled = true;
-  }
-
   /** The clear overlay stays up for the talk, as live's does; one that breaks off closes it the next tick. */
   function closeFadeAfterTalk(player) {
     TaskManager.submit(new (class extends Task {
@@ -1150,7 +1145,6 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
-  api.onCustomEvent("player:world-input", ignoreInputWhileChecking);
   api.onItemAction(handleItemAction);
   api.onObjectRoute(approachLilyPad);
   api.onObjectClick([LILY_PAD_MULTILOC_ID, ObjectIdentifiers.LILY_PAD_2], 1, handleLilyPad);
@@ -1164,5 +1158,5 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  holdSceneClicks(api, (player) => scenes.has(player));
+  holdSceneClicks(api, (player) => scenes.has(player) || checkingDung.has(player));
 };

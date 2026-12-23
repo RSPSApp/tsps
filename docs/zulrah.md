@@ -186,6 +186,7 @@ Near-Reality's tables were checked against the Wiki and corrected:
 **Messages:**
 - "Your Zulrah kill count is: N." and "Fight duration: m:ss.xx", 6 ticks after the death animation starts (its death ticks). The duration reads 3 ticks less than Zulrah's rise to its death animation (rsprox, 24 kills).
 - The kill count and personal best are saved.
+- A player who dies with Zulrah has the kill too ([npc-drops.md](npc-drops.md#a-kill-as-its-player-dies)).
 
 ## Dying
 

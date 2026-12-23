@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Hand in the Sand",
+  "note": "2026-12-23, branch fix/scene-click-guards: A world click, the run orb, a quest list row, a side tab click or an emote no longer leaves the player held in the sandpit cutscene. Escape keeps its box too; it used to end the cutscene, to be played again (ours either way). Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. The three ticks between the sandpit and Zavistic's next line are held too, so Escape no longer keeps that line from coming (ours). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/HandInTheSand.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

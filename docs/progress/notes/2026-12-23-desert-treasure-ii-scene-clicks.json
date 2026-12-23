@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-23, branch fix/scene-click-guards: The run orb, a quest list row, a side tab click or an emote during the scenes in the vault and at the altar no longer closes the line they wait for, which left the player held or without tabs, minimap and camera. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/DesertTreasureII.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-arena-gates-rsprox-parity: the arena's gates open one leaf with sound 71, and Dad's first line comes alone as the entrance opens, with varbit 4 (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t506, t647; eccb0e8991794333b2b680e655c7bfc1 t467, t640; 13e499ba511e42998cd4ae7c54da083c t7426, t7519; 6246aaf50a0b49e09046af97d38ae021 t22021, t22185). Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-arena-gates.test.cjs"]
+}

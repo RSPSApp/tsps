@@ -149,14 +149,17 @@ function facilityNamed(name) {
  * Placeholders face 1 on either side. As captured: a hook on a west hotspot at 1, a range on
  * an east one at 1, cargo holds and the inoculation station on the centre line at 0. Chum
  * stations and spreaders face in like a range although they work over the side (rsprox: every
- * placement, 431 across both boats and both sides, at the side's opposite).
+ * placement, 431 across both boats and both sides, at the side's opposite). Fathom stones and
+ * pearls face out although they do not (rsprox: 34 placements in 13 recordings, all on sloops, as
+ * 907 and 4306), so that the one side they can be used from is the deck's.
  */
 function rotationOf(hotspot, facilityRow) {
   if (hotspot.side === 0) return 0;
   if (facilityRow === undefined) return 1;
   const row = CacheDefinitions.getDbRow(facilityRow);
   const overSide = (row?.column(FACILITY.overSide)?.length ?? 0) > 0;
-  const facesIn = !overSide || /chum/i.test(row?.string(FACILITY.name) ?? "");
+  const name = row?.string(FACILITY.name) ?? "";
+  const facesIn = (!overSide && !/fathom/i.test(name)) || /chum/i.test(name);
   return facesIn ? (hotspot.side + 2) & 3 : hotspot.side;
 }
 

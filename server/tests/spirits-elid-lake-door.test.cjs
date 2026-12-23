@@ -102,6 +102,7 @@ function setup(username = 'elid-lake-door-test') {
     getPacketSender: () => sender,
     getInventory: () => ({
       getAmount: () => 0,
+      contains: () => false,
       getItems: () => [],
       deleteNumber() {},
       adds() {},
@@ -213,4 +214,16 @@ test('control: the doors stay locked until all three channels are clear', () => 
   h.player.setAttribute(BITS_ATTRIBUTE, 0);
   assert.deepEqual(h.cross(LAKE_DOOR, GOLEM_SIDE), GOLEM_SIDE, 'the player does not move');
   assert.equal(h.messages.at(-1), 'The door is locked.');
+});
+
+test("the ancestral door: a player standing right at it, on its own tile, is still on the entrance side", () => {
+  const ANCESTRAL_DOOR = 10427; // 3353,9544, its wall on the tile's north edge
+  assert.ok(RegionManager.canMove(3353, 9543, 3353, 9544, 0, 1, 1, null), 'the door tile is reached from the entrance');
+  assert.equal(RegionManager.canMove(3353, 9544, 3353, 9545, 0, 1, 1, null), false, 'the door closes it to the north');
+  const h = setup('elid-ancestral-door');
+  for (const from of [[3353, 9543, 0], [3353, 9544, 0]]) {
+    assert.deepEqual(h.cross(ANCESTRAL_DOOR, from), from, 'without the key the player stays');
+    assert.equal(h.messages.pop(), 'The door is locked.');
+  }
+  assert.deepEqual(h.cross(ANCESTRAL_DOOR, [3353, 9545, 0]), DUNGEON_ENTRY, 'from beyond it leads back to the entrance');
 });

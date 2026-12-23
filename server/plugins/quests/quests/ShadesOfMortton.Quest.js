@@ -532,8 +532,12 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     refreshAltar();
   }
 
-  /** After a player's own turn: a refresh a box held back comes on the tick the box closes (ea271680 t226). */
-  function afterTurn({ player }) {
+  /**
+   * In a player's own turn: a refresh a box held back comes on the tick the box closes (ea271680 t226). The temple lies
+   * in Nature Spirit's swamp area, which passes on its players' turns. That area starts at y 3310: in the temple's four
+   * rows south of it (3306-3309) the refresh comes one tick later, from templeTick.
+   */
+  function duringTurn({ player }) {
     if (hudShown.has(player)) refreshStatus(player);
   }
 
@@ -1785,5 +1789,5 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   api.onCustomEvent("shades-of-mortton:burning", cremated);
   api.onRegionLoaded(installAltar);
   api.onPlayerLogin(handleLogin);
-  api.onPlayerProcess(afterTurn);
+  api.onCustomEvent("mort-myre:process", duringTurn);
 };

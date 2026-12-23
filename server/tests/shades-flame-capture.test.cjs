@@ -30,11 +30,6 @@ async function click(f, id, [x, y]) {
   h.tick(f);
 }
 
-/** One server tick as World.process orders it: the player's own turn, then the plugins' turn after it. */
-function turn(f) {
-  h.tick(f);
-  h.PM.emitPlayerProcess({ player: f.player });
-}
 const VARP_SANCTITY = 345;
 /** What the client is sent for the sanctity, as [ticks after `from`, value]. */
 const shownSanctity = (f, from) => f.packets.filter((p) => p.tick >= from)
@@ -115,10 +110,10 @@ async function onTheBeat(f) {
   f.player.setAttribute(SANCTITY, was - 10);
   for (let i = 0; i < 8; i++) {
     const from = f.tick + 1;
-    turn(f);
+    h.tick(f);
     if (!shownSanctity(f, from).length) continue;
     f.player.setAttribute(SANCTITY, was);
-    for (let n = 0; n < 4; n++) turn(f);
+    for (let n = 0; n < 4; n++) h.tick(f);
     assert.equal(shownSanctity(f, f.tick).length, 1);
     return;
   }
@@ -131,9 +126,9 @@ test("the sanctity shown falls on the status's next 4-tick refresh, not with the
     const f = await actor(t, [I.OLIVE_OIL_4_], 340);
     await onTheBeat(f);
     // An action on a refresh tick comes after it.
-    if (wait === 0) for (let n = 0; n < 3; n++) turn(f);
+    if (wait === 0) for (let n = 0; n < 3; n++) h.tick(f);
     const at = await useOnFlame(f, I.OLIVE_OIL_4_);
-    for (let n = 0; n < 6; n++) turn(f);
+    for (let n = 0; n < 6; n++) h.tick(f);
     assert.equal(sanctity(f), 304);
     assert.deepEqual(shownSanctity(f, at), [[first, 30]], `oil ${wait} ticks after a refresh`);
   }
@@ -142,19 +137,74 @@ test("the sanctity shown falls on the status's next 4-tick refresh, not with the
 test("a refresh due while the serum's box is open comes as it closes, and the next 4 ticks later (ea271680 t219-t230)", async (t) => {
   const f = await actor(t, [I.SERUM_207_2_], 340);
   await onTheBeat(f);
-  turn(f);
+  h.tick(f);
   const at = await useOnFlame(f, I.SERUM_207_2_);
-  for (let n = 0; n < 6; n++) turn(f);
+  for (let n = 0; n < 6; n++) h.tick(f);
   assert.deepEqual(shownSanctity(f, at), [], "held while the box is open");
   const group = f.player.getPacketSender().getChatboxGroupId();
   assert.equal(group, 193);
   await f.connection.dispatch([{ type: "dialogue_continue", widgetId: group << 16, childIndex: -1 }]);
-  turn(f);
+  h.tick(f);
   const closed = f.tick;
   assert.deepEqual(shownSanctity(f, at), [[closed - at, 24]], "sent as it closes");
   f.player.setAttribute(SANCTITY, 230);
-  for (let n = 0; n < 5; n++) turn(f);
+  for (let n = 0; n < 5; n++) h.tick(f);
   assert.deepEqual(shownSanctity(f, closed + 1).map(([after, value]) => [after + 1, value]), [[4, 23]]);
+});
+
+/** Changes the sanctity every tick, so each refresh is seen, and returns the ticks (from the next one) it was sent on. */
+function refreshes(f, ticks) {
+  const from = f.tick + 1;
+  for (let n = 0; n < ticks; n++) {
+    f.player.setAttribute(SANCTITY, 500 + (n % 3) * 10);
+    h.tick(f);
+  }
+  return shownSanctity(f, from).map(([at]) => at);
+}
+
+test("the status is refreshed from the tick after it opens until the player leaves, on one beat however often they return", async (t) => {
+  const f = await actor(t, [], 500);
+  const inside = new core.Location(...INSIDE, 0), outside = new core.Location(3490, 3316, 0);
+  f.player.moveTo(outside);
+  h.ticks(f, 2);
+  assert.deepEqual(refreshes(f, 12), [], "not outside the temple");
+  f.player.moveTo(inside);
+  assert.deepEqual(refreshes(f, 12), [1, 5, 9], "opens on the first tick, sent on the second");
+  for (let n = 0; n < 3; n++) {
+    f.player.moveTo(outside);
+    h.tick(f);
+    f.player.moveTo(inside);
+    h.tick(f);
+  }
+  const beat = refreshes(f, 13);
+  assert.deepEqual(beat.map((at) => at - beat[0]), beat.map((_, n) => n * 4));
+  assert.ok(beat.length >= 3);
+  f.player.moveTo(outside);
+  h.tick(f);
+  assert.deepEqual(refreshes(f, 12), [], "stops on leaving");
+  f.player.moveTo(inside);
+  h.ticks(f, 3);
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  core.World.getPlayers().remove(f.player);
+  h.tick(f);
+  assert.deepEqual(refreshes(f, 12), [], "stops on logging out");
+});
+
+test("in the temple's rows south of the swamp's area a held refresh comes one tick after the box closes", async (t) => {
+  for (const [y, late] of [[3316, 0], [3308, 1]]) {
+    const f = await actor(t, [], 500);
+    f.player.moveTo(new core.Location(3505, y, 0));
+    h.ticks(f, 6);
+    f.player.getPacketSender().sendInterfaceRemoval(true);
+    core.StatementDialogue.send(f.player, "A box.");
+    assert.deepEqual(refreshes(f, 9), [], `y ${y}: held`);
+    const from = f.tick + 1;
+    f.player.setAttribute(SANCTITY, 520);
+    const group = f.player.getPacketSender().getChatboxGroupId();
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: group << 16, childIndex: -1 }]);
+    h.ticks(f, 3);
+    assert.deepEqual(shownSanctity(f, from), [[late, 52]], `y ${y}`);
+  }
 });
 
 test("dying between two vials ends it: the serum, the sanctity and the death animation are left alone", async (t) => {

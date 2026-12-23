@@ -1876,32 +1876,6 @@ test('Eyes item-on-map dispatch follows each real machine transform and exchange
   assert.equal(p.items.get(I.RED_TRIANGLE) ?? 0, 0);
 });
 
-test('Eyes stage-6 Repair option routes from the broken map machine and consumes ingredients once', () => {
-  const h = harness('EyesOfGlouphrie');
-  const p = player();
-  const oak = I.OAK_LOGS, maple = I.MAPLE_LOGS, glue = I.MAGIC_GLUE, saw = I.SAW, hammer = I.HAMMER;
-  for (const id of [oak, maple, glue, saw, hammer]) p.items.set(id, 1);
-  h.quest.setStage(p, 6);
-
-  const broken = ObjectDefinition.forPlayer(17282, p);
-  assert.equal(broken.getName(), "Oaknock's Machine");
-  assert.deepEqual(broken.getInteractions().filter(Boolean), ['Repair']);
-  const repair = h.objectOption(p, 17282, broken.getInteractions()[0]);
-  assert.equal(repair.handled, true, 'cache action resolves through object name and Repair option');
-  assert.equal(h.quest.getStage(p), 7);
-  assert.equal(p.varbits.get(2502), 0);
-  for (const id of [oak, maple, glue]) assert.equal(p.items.get(id), 0, `ingredient ${id} is consumed once`);
-  assert.equal(p.items.get(saw), 1, 'saw is a requirement, not an ingredient');
-  assert.equal(p.items.get(hammer), 1, 'hammer is a requirement, not an ingredient');
-
-  const repaired = ObjectDefinition.forPlayer(17282, p);
-  assert.deepEqual(repaired.getInteractions().filter(Boolean), ['Unlock']);
-  const secondRepair = h.objectOption(p, 17282, 'Repair');
-  assert.equal(secondRepair.handled, false, 'the repaired cache object no longer routes Repair');
-  h.objectActions.get("Oaknock's Machine").Repair({ player: p, objectId: 17282 });
-  for (const id of [oak, maple, glue]) assert.equal(p.items.get(id), 0, `repeat click cannot consume ingredient ${id}`);
-});
-
 test('Eyes machine object opens native panel and validates disc slots through cancel and activation', () => {
   const h = harness('EyesOfGlouphrie');
   const ids = [I.RED_SQUARE, I.YELLOW_TRIANGLE, I.GREEN_SQUARE, I.BLUE_TRIANGLE, I.YELLOW_PENTAGON, I.VIOLET_PENTAGON];

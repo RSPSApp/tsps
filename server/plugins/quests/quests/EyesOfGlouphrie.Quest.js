@@ -47,6 +47,7 @@
  *   (varbit 2514) are not tracked, and extracting sap from the pine tree is not.
  */
 const Saws = require("../../items/Saws");
+const { createRepair } = require("../eyesofglouphrie/Repair.EyesOfGlouphrie");
 
 module.exports = function registerEyesOfGlouphrieQuest(api) {
   const {
@@ -182,7 +183,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const TRANSCRIPT_INSPECT_BROKEN = "the-anti-illusion-machine-inspecting-the-broken-machine";
   const TRANSCRIPT_INSPECT_BROKEN_AGAIN = "the-anti-illusion-machine-inspecting-the-broken-machine-again";
   const TRANSCRIPT_MAKE_GLUE = "the-anti-illusion-machine-making-magic-glue";
-  const TRANSCRIPT_REPAIRING = "the-anti-illusion-machine-repairing-the-machine";
   const TRANSCRIPT_PANEL = "the-anti-illusion-machine-inspecting-the-machine-panel";
   const TRANSCRIPT_NOT_OPERATIONAL = "the-anti-illusion-machine-using-the-machine-attempting-to-activate-the-machine-without-the-correct-discs";
   const TRANSCRIPT_ALREADY_WORKING = "the-anti-illusion-machine-attempting-to-operate-the-machine-after-it-activates";
@@ -198,7 +198,16 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
    */
   const CONTINUE_MARKER_STEP_IDS = new Set(["nEEScV", "B-nJgN", "Lhdq1_"]);
 
+  /** The damage is told in boxes, unlike the page's other messages. */
+  const DAMAGE_BOX_STEP_IDS = new Set(["EL4wxK", "RBl2oW", "eWHbkg"]);
+  const REPAIR_BEGINS = "You start repairing the machine.";
+  const REPAIR_FIXED = "You've fixed it! It seems to be working now, though it does appear to be locked.";
+  const GRIND_ANIMATION = 364; // human_herbing_grind
+  const GRIND_SOUND = 2608; // grind
+  const MIX_SOUND = 2611; // vial_mix
+
   let quest;
+  const repair = createRepair(api.core, { begins: REPAIR_BEGINS, fixed: REPAIR_FIXED, finish: finishRepair });
   const spiesByPlayer = new Map();
   // Cache 2757: the side layer is populated by interface_inv_init (149).
   const EXCHANGER_INTERFACE = 111, LOCK_INTERFACE = 145, MACHINE_INTERFACE = 189, DISC_SIDE_INTERFACE = 185;
@@ -676,6 +685,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       event.handled = true;
       return;
     }
+    if (DAMAGE_BOX_STEP_IDS.has(stepId)) {
+      event.handled = true;
+      event.box = { statement: true };
+      return;
+    }
     if (stepId === "23cJOm") { // Hazelmere gives the violet pentagon
       event.handled = true;
       if (grantItem(player, VIOLET_PENTAGON_ITEM_ID, 1) && quest.getStage(player) === STAGE_SENT_TO_HAZELMERE) {
@@ -763,21 +777,24 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       player.sendMessage(`You need a Construction level of ${CONSTRUCTION_REQUIREMENT} to repair this machine.`);
       return;
     }
-    if (!hasRepairItems(player)) {
-      const firstInspection = stage < STAGE_INSPECTED;
-      if (firstInspection) quest.setStage(player, STAGE_INSPECTED);
-      playVariant(
-        player,
-        BRIMSTAIL_SPAWN_NPC_ID,
-        firstInspection ? TRANSCRIPT_INSPECT_BROKEN : TRANSCRIPT_INSPECT_BROKEN_AGAIN
-      );
+    // The first click only looks at the damage, whatever is carried.
+    if (stage < STAGE_INSPECTED) {
+      quest.setStage(player, STAGE_INSPECTED);
+      playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_INSPECT_BROKEN);
       return;
     }
-    player.getInventory().deleteNumber(OAK_LOGS_ITEM_ID, 1);
-    player.getInventory().deleteNumber(MAPLE_LOGS_ITEM_ID, 1);
-    player.getInventory().deleteNumber(MAGIC_GLUE_ITEM_ID, 1);
+    if (!hasRepairItems(player)) {
+      playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_INSPECT_BROKEN_AGAIN);
+      return;
+    }
+    repair.start(player);
+  }
+
+  /** The repair's last tick; something dropped meanwhile leaves the machine as it was. */
+  function finishRepair(player) {
+    if (quest.getStage(player) !== STAGE_INSPECTED || !hasRepairItems(player)) return;
+    for (const id of [OAK_LOGS_ITEM_ID, MAPLE_LOGS_ITEM_ID, MAGIC_GLUE_ITEM_ID]) player.getInventory().deleteNumber(id, 1);
     quest.setStage(player, STAGE_REPAIRED);
-    playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_REPAIRING);
   }
 
   const MACHINE_LOOK_TEXT = "You look at the machine. It's an impressive piece of work, though it<br>"
@@ -1166,6 +1183,16 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     }
   }
 
+  /** The product takes its ingredient's slot, once that is empty. */
+  function intoSlot(inventory, slot, itemId) {
+    if (inventory.getAmount(itemId) > 0 || (inventory.getItems()[slot]?.getId() ?? -1) > 0) {
+      inventory.adds(itemId, 1);
+      return;
+    }
+    inventory.setItem(slot, new api.core.Item(itemId, 1));
+    inventory.refreshItems();
+  }
+
   function handleItemOnItem(event) {
     const { player, usedItemId, usedWithItemId } = event;
     const ids = new Set([usedItemId, usedWithItemId]);
@@ -1178,14 +1205,18 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
         return;
       }
       inventory.deleteNumber(MUD_RUNE_ITEM_ID, 1);
-      inventory.adds(GROUND_MUD_RUNES_ITEM_ID, 1);
+      intoSlot(inventory, usedItemId === MUD_RUNE_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot, GROUND_MUD_RUNES_ITEM_ID);
+      player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, "You grind the mud runes into a powder.");
+      player.performAnimation(new api.core.Animation(GRIND_ANIMATION));
+      player.getPacketSender().sendSound(GRIND_SOUND, 1, 0);
       return;
     }
     if (ids.has(GROUND_MUD_RUNES_ITEM_ID) && ids.has(BUCKET_OF_SAP_ITEM_ID)) {
       event.handled = true;
       player.getInventory().deleteNumber(GROUND_MUD_RUNES_ITEM_ID, 1);
       player.getInventory().deleteNumber(BUCKET_OF_SAP_ITEM_ID, 1);
-      player.getInventory().adds(MAGIC_GLUE_ITEM_ID, 1);
+      intoSlot(player.getInventory(), usedItemId === BUCKET_OF_SAP_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot, MAGIC_GLUE_ITEM_ID);
+      player.getPacketSender().sendSound(MIX_SOUND, 1, 0);
       playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_MAKE_GLUE);
     }
   }
@@ -1320,7 +1351,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     Unlock: unlockMachine,
     Operate: operateMachine,
   });
-  api.onObjectInteraction("Oaknock's exchanger", { Use: useExchanger });
+  api.onObjectInteraction("Oaknock's machine", { Repair: repairMachine }); // the levers beside it, 17240
+  api.onObjectInteraction("Oaknock's exchanger", { Use: useExchanger, Repair: repairMachine });
   api.onObjectInteraction("Singing bowl", { Inspect: inspectBowl, "Sing-crystal": singCrystal });
   api.onObjectRoute(routeBowlInspect);
   api.onObjectInteraction("Machine panel", { Inspect: inspectPanel });

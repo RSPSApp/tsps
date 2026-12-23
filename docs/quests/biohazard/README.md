@@ -27,8 +27,9 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   item box (193, or 11 for Elena's sample and broline); its `{{mes}}` lines are chat ("The pigeons
   don't want to leave.", the gas mask/gown/trapdoor refusals, the empty cupboard and crate).
 - **Cupboards** (Jerico 2056/2057, Nurse Sarah 2062/2063). Open: "You open the cupboard.", then
-  human_openchest (536) and cupboard_open (58) a tick later, the open loc the tick after (74-76,
-  385-387). Close (op 2, "Close"): message, human_closechest (535) and the sound at once, the shut
+  human_openchest (536) and cupboard_open (58) once the arrive delay is over, the open loc the tick after: at once for
+  a player already standing there (public recordings 3dbbd0ed t412-413, a8eb6d76 t559-560), a tick later after a walk
+  (74-76, 385-387; 3dbbd0ed t689-691). Close (op 2, "Close"): message, human_closechest (535) and the sound at once, the shut
   loc a tick later (88-89, 411-412); Jerico's sound is 58, Nurse Sarah's door_close (60). Jerico's
   Search: the bird feed box, then the feed arrives with "Mmm, bird feed!" (79-80); already held, "I
   don't need any more bird feed." (84-85).

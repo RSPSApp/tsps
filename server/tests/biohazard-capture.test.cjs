@@ -212,12 +212,11 @@ test("logging out mid-crossing still puts the walls back", () => {
   assert.ok(objectAt(2066, 2558, 3267) && objectAt(2066, 2557, 3267));
 });
 
-test("Jerico's cupboard: open message, reach a tick later, open loc after; feed with the player's line", () => {
+// Already standing there the reach is at once (biohazard-cupboards.test.cjs has the walk up to it).
+test("Jerico's cupboard: open message and reach, open loc a tick after; feed with the player's line", () => {
   const player = actor(2, 2611, 3325);
   objectOption(player, 2056, 2611, 3326, 0, "Open");
   assert.deepEqual(player.log.messages, ["You open the cupboard."]);
-  assert.deepEqual(player.log.anims, []);
-  tick(player);
   assert.deepEqual(player.log.anims, [536]);
   assert.deepEqual(player.log.sounds, [58]);
   assert.ok(objectAt(2056, 2611, 3326));

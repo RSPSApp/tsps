@@ -31,6 +31,7 @@ module.exports = function registerBiohazardQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const { died } = require("../../world/Landing");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   let obstacleRunnerReady = false;
 
@@ -1150,9 +1151,10 @@ module.exports = function registerBiohazardQuest(api) {
   }
 
   /**
-   * Both quest cupboards: "You open the cupboard.", the reach and its sound a tick later, the
-   * open loc the tick after (ticks 74-76, 385-387); closing is message, reach and sound at
-   * once and the shut loc a tick later (ticks 88-89, 411-412).
+   * Both quest cupboards: "You open the cupboard.", then, once the arrive delay is over, the reach and its sound, and
+   * the open loc a tick later: at once for a player already standing there (3dbbd0ed t412-413, a8eb6d76 t559-560), a
+   * tick after the message for one who has just walked up (3dbbd0ed t689-691; ticks 74-76, 385-387). Closing is
+   * message, reach and sound at once and the shut loc a tick later (ticks 88-89, 411-412).
    */
   function openCupboard(event) {
     const { player, objectId, object } = event;
@@ -1161,12 +1163,13 @@ module.exports = function registerBiohazardQuest(api) {
     if (openId == null) return false;
     event.handled = true;
     player.sendMessage("You open the cupboard.");
-    later(player, 1, () => {
+    afterArrival(api.core, player, () => {
+      if (!present(player)) return;
       animate(player, OPEN_CUPBOARD_ANIMATION);
       sendSound(player, CUPBOARD_OPEN_SOUND);
-    });
-    later(player, 2, () => {
-      if (api.core.MapObjects.get(objectId, object.getLocation())) replaceObject(object, openId);
+      later(player, 1, () => {
+        if (api.core.MapObjects.get(objectId, object.getLocation())) replaceObject(object, openId);
+      });
     });
     return true;
   }
@@ -1611,6 +1614,7 @@ module.exports = function registerBiohazardQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onNpcBeforeDeath(noteUncreditedKill);
   api.onNpcDeathAnimation(mournerFalls);
+  ignoreInputWhenDue(api);
   api.onObjectInteraction("Cupboard", { Open: openCupboard, Search: searchCupboard, Close: shutCupboard });
   api.onObjectInteraction("Watchtower", { Investigate: investigateWatchtower });
   api.onObjectInteraction("Cauldron", { Inspect: inspectCauldron });

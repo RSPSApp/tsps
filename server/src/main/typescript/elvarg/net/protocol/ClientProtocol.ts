@@ -1,4 +1,5 @@
 import { BitWriter } from "./BitWriter";
+import { SIDE_TAB_STONE_CHILDREN } from "./SideTabStones";
 import { CLIENT_PACKET_LENGTHS as CLIENT_PACKET_LENGTHS, ClientPacketId as HighClientPacket } from "./ClientPackets";
 import { CLIENT_PACKET_LENGTHS as NATIVE_CLIENT_PACKET_LENGTHS, ClientPacketId as NativeClientPacket } from "./NativeClientPackets";
 import { SERVER_PACKET_LENGTHS, ServerPacketId } from "./ServerPackets";
@@ -2636,15 +2637,6 @@ export const ATTACK_PRIORITY_NPC_BUTTONS_UID = (116 << 16) | 39;
 const ATTACK_PRIORITY_PLAYER_OPTIONS = 5;
 const ATTACK_PRIORITY_NPC_OPTIONS = 4;
 
-// The side tabs' stones (toplevel*:stone0 to stone13) in each gameframe root. The client draws their
-// right-click options, but only sends the ones the server has enabled on the active root's stone.
-const SIDE_TAB_STONE_CHILDREN: Record<number, readonly number[]> = {
-  161: [59, 60, 61, 62, 63, 64, 65, 43, 44, 45, 46, 47, 48, 49],
-  548: [64, 65, 66, 67, 68, 69, 70, 48, 49, 50, 51, 52, 53, 54],
-  164: [52, 53, 54, 55, 56, 57, 58, 38, 39, 40, 34, 41, 42, 43],
-  601: [101, 71, 102, 97, 98, 99, 100, 74, 76, 75, 44, 77, 72, 73], // the mobile toplevel_osm
-};
-
 /**
  * The stones with options the server answers: [tab, the tab's interface, how many options are enabled], as live sends
  * them on every gameframe (rsprox 241/911413). The logout stone's World Switcher is the client's own.
@@ -2658,11 +2650,6 @@ const SIDE_TAB_STONE_OPTIONS: ReadonlyArray<readonly [tab: number, group: number
   [9, 429, 2], // Ignore List / Friends List
   [11, 116, 4], // Controls, Audio, Display
 ];
-
-/** A side tab's stone in every gameframe root. */
-export function sideTabStoneUids(tab: number): number[] {
-  return Object.entries(SIDE_TAB_STONE_CHILDREN).map(([root, stones]) => (Number(root) << 16) | stones[tab]);
-}
 
 function sideTabStoneEntries(root: number): Array<[group: number, packet: Buffer]> {
   const [frame, stones] = SIDE_TAB_STONE_CHILDREN[root] ? [root, SIDE_TAB_STONE_CHILDREN[root]] : [161, SIDE_TAB_STONE_CHILDREN[161]];

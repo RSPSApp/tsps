@@ -4,7 +4,7 @@
  * the tab and the interface click with every one of them (rsprox 241/911413 ticks 19, 128, 152, 157, 168 and 187;
  * 911410, 911411). A stone's first option sends neither: the client switches to the tab by itself.
  */
-const { sideTabStoneUids } = require("../../src/main/typescript/elvarg/net/protocol/ClientProtocol");
+const { sideTabStoneUids } = require("../../src/main/typescript/elvarg/net/protocol/SideTabStones");
 
 const SIDE_BUTTON_SWITCH_SOUND = 2266;
 

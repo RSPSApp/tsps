@@ -118,8 +118,9 @@ function fakePlayer(x = 1695, y = 4575) {
       contains: (id) => (player.items.get(id) ?? 0) > 0,
       deleteNumber: (id, n) => player.items.set(id, (player.items.get(id) ?? 0) - n),
     }),
-    getCombat: () => ({ reset: () => {}, getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }) }),
-    getMovementQueue: () => ({ reset: () => {}, setBlockMovement: (value) => { player.blocked = value; } }),
+    getCombat: () => ({ reset: () => {}, holdFullStall: () => {}, getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }) }),
+    getMovementQueue: () => ({ reset() { return this; }, setBlockMovement: (value) => { player.blocked = value; } }),
+    delayFor: () => {},
   };
   return player;
 }
@@ -692,6 +693,7 @@ test('the bell: the player strikes it, the bell loc swings with sound 3879, and 
   assert.deepEqual(player.locAnims, [[bell, Common.ids.seqs.bell]], 'the swing is the bell loc\'s');
   assert.deepEqual(player.sounds, [[3879, 20]]);
   assert.equal(player.boxes.length, 0, 'Quick-start has no message');
+  assert.equal(player.blocked, true, 'held');
   assert.equal(started, 0, 'not straight away');
   Roof.ringBell({ player, objectId: 31669, object: bell, option: 'ring' });
   assert.equal(player.anims.length, 1, 'ringing again while they wake does nothing');

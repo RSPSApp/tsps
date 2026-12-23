@@ -161,7 +161,7 @@
   },
   "actions_dropItem": {
     "signature": "sdk.client.actions.dropItem(target, amount = \"all\")",
-    "description": "Drop matching items: `amount` stacks/slots, or \"all\".",
+    "description": "Drop an item (a string is its whole name, a RegExp as written): `amount` stacks/slots, or \"all\".",
     "section": "Items"
   },
   "actions_eatFood": {
@@ -171,7 +171,7 @@
   },
   "actions_enchantItem": {
     "signature": "sdk.client.actions.enchantItem(target, spell, { timeoutTicks = 5 } = {})",
-    "description": "Cast a spell on an inventory item (alchemy, enchanting).",
+    "description": "Cast a spell on an inventory item (alchemy, enchanting): a string is its whole name, a RegExp as written.",
     "section": "Combat and prayer"
   },
   "actions_equipItem": {
@@ -231,7 +231,7 @@
   },
   "actions_offerTradeItems": {
     "signature": "sdk.client.actions.offerTradeItems(items)",
-    "description": "Offer items on the open trade screen: `[{ item, amount }]` (amount \"all\" for every one).",
+    "description": "Offer items on the open trade screen: `[{ item, amount }]` (a string is the item's whole name, a RegExp as written; amount \"all\" for every one).",
     "section": "Trading with players"
   },
   "actions_openBank": {
@@ -361,17 +361,17 @@
   },
   "actions_useItemOnItem": {
     "signature": "sdk.client.actions.useItemOnItem(item, other, { timeoutTicks = 10 } = {})",
-    "description": "Use one inventory item on another (a knife on logs, a needle on leather).",
+    "description": "Use one inventory item on another (a knife on logs, a needle on leather): a string is the whole name, a RegExp as written.",
     "section": "Clicking things"
   },
   "actions_useItemOnLoc": {
     "signature": "sdk.client.actions.useItemOnLoc(item, target, { timeoutTicks = 30 } = {})",
-    "description": "Use an inventory item on a map object (a furnace, a range, a door), walking to it.",
+    "description": "Use an inventory item (a string is its whole name, a RegExp as written) on a map object (a furnace, a range, a door), walking to it.",
     "section": "Clicking things"
   },
   "actions_useItemOnNpc": {
     "signature": "sdk.client.actions.useItemOnNpc(item, target, { timeoutTicks = 30 } = {})",
-    "description": "Use an inventory item on an NPC, walking to it.",
+    "description": "Use an inventory item (a string is its whole name, a RegExp as written) on an NPC, walking to it.",
     "section": "Clicking things"
   },
   "actions_wait": {

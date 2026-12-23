@@ -79,12 +79,13 @@ As the Wiki gives it for the three main bosses (the singles lairs follow the sam
 
 | | Callisto (6609) | Artio (11992) |
 | --- | --- | --- |
-| Melee (Wiki) | 35-55, halved by Protect from Melee | 15-35 |
+| Melee (Wiki) | 35-55, halved by Protect from Melee | 15-35, a third through Protect from Melee (recorded) |
 | Ranged (Wiki) | up to 31, blocked by Protect from Missiles | up to 17 |
 | Roar graphic | 2352 `fx_callisto_enrage` | 2353 `fx_callisto_enrage_small` |
 
 - **Cadence** (captured, hundreds of attacks): melee 6 ticks to the next attack, ranged 5, the orb 8; the first attack 7 ticks after the spawn (`npc_callisto_spawn01`). The Wiki's attack speeds (4 and 5) don't match the captures.
 - **Melee** (`npc_callisto_attack_melee01`) on a target next to the bear, diagonals included; the same blow lands on anyone next to the target (Wiki).
+- **Artio through Protect from Melee:** every one of 331 recorded hits was 4-10 ([234/829](https://rsprox.net/download/829), [3286](https://rsprox.net/download/3286), [3294](https://rsprox.net/download/3294), [3295](https://rsprox.net/download/3295)). Without the prayer the same player in the same gear took 13-30. Those are 15-35 less the 15% described under "Recorded damage" below; a third of 13-30 is 4-10, a half would be 6-15. The Wiki's Artio page only says the prayer protects partially, and its Strategies page says about 50%. The mode does not explain it: Calvar'ion's lightning is cut by a plain half in the same mode, for a player with the same relics and masteries. The gear differs there (Virtus and another max cape instead of Torva and an infernal one), and none of it is known to change a protection prayer. Callisto was never recorded with the prayer on, so his half is the Wiki's.
 - **Ranged** (`attack_ranged01`, cast graphic 2349): at everyone in the lair when it can't reach. Each crescent rolls the server's NPC accuracy (Callisto Ranged 200 with +100, Artio 120 with +60, Wiki and the cache) against the player's Ranged defence; a miss is a 0. Artio's crescents dealt damage about one time in six in the recordings (the formula gives about one in eight). The melee swing has a minimum hit and never dealt 0 in the recordings, with or without Protect from Melee, so it rolls no accuracy; the orb and the traps don't either. Projectile 2350, cycles 30 to 30 + 6 per tile (from the bear's middle, plus one), heights 0 to 40, angle 10, progress 50; impact 2351 and sound 6968 delayed to its arrival.
 - **Knockback orb** (`attack_magic01`): every 8-12 attacks (captured: 8-12 attacks, 50-70 ticks apart). Projectile 133 (`windblast_travel`), cycles 60 to 60 + 12 per tile, heights 40/40. It lands floor(end / 30) ticks later; unless Protect from Magic is on, everyone within a tile of the target is thrown 3 tiles away from the bear (a move with `human_troll_flyback_withsound`, sounds 6934 and 6960), and 3 ticks later takes 5, plus 15 for each tile a wall stopped them short; a trap that stops them deals the 5 and springs on them (Wiki, Artio's page).
 - **Roars** at 66% and 33% (`npc_callisto_enraged01` with the roar graphic), the tick after the hit that crossed. The roar shakes off a freeze, and the next attack is 6 ticks later.
@@ -105,13 +106,26 @@ While his hounds live, or as he rises, a hit is a 0 from the roll and pays no da
 
 | | Vet'ion (6611, second form 6612) | Calvar'ion (11993, second form 11994) |
 | --- | --- | --- |
-| Lightning | up to 30 on the bolt's tile, 15 next to it | 26 / 13 |
-| Shield bash (Wiki) | up to 35 | up to 26 |
+| Shield bash, first form | 25-35 | 13-20 |
+| Shield bash, second form | 29-45 | 15-26 |
+| Lightning, melee swing | 20-40 on the bolt's tile, 0-21 next to it | 17-34 on the bolt's tile, 0-16 next to it |
+| Lightning, magic swing | the same | 14-21 and 0-12 |
 | Hellhounds | 6613, then Greater 6614 | 12107, then Greater 12108 |
 
-Damage in the second form is a quarter higher (Vet'ion's 35 bash becomes the Wiki's 44). Lightning values are the captured maxima.
+**Recorded damage.** The recordings are all from Grid Master, where the player's combat masteries take 15% off damage taken ([Wiki](https://oldschool.runescape.wiki/w/Grid_Master/Combat_Masteries)). A hit of `d` shows as `d - floor(0.15 x d)`: Artio's 15-35 shows as 13-30 and Callisto's 35-55 as 30-47. The numbers above have that undone.
 
-- **Lightning**, every attack he isn't bashing: a magic (`npc_vetion_attack_magic_01/02`, cast graphic 2344/2345) or a melee swing (`attack_melee_01/02`, graphic 2348), said aloud (19 captured lines; capitals in the second form). One bolt on or next to each player in the lair (up to 7) and 4 more within 8 tiles, shown at once (2346, orange 2347 in the second form); 3 ticks later each strikes its 3x3.
+- Calvar'ion's bash, first form: 53 hits showed 12-17, so 13-20. The Wiki's "up to 26" names no form; it fits the second.
+- Calvar'ion's bash, second form: thin. Six hits showed 13-22 (15-25). The top is the Wiki's 26; the bottom is the lowest hit seen.
+- Vet'ion's bash, first form: thin. Eight hits showed 22-30, so 25-35; the Wiki also says up to 35.
+- Vet'ion's bash, second form: thin. Thirteen hits showed 25-39, so 29-45. The Wiki's maximum is 44, which would show as 38; one hit was a 39 ([235/3411](https://rsprox.net/download/3411)).
+- Calvar'ion's melee swing: 118 hits on the bolt's tile showed 15-29. Eight were lower: 12 and 13 on a player standing still, which is not explained, and six of 2-13 on a moving one, who may have been a tile off. 106 next to it showed 0-14. The 29s are above the Wiki's maximum of 26.
+- Calvar'ion's magic swing: thin on the bolt's tile. Eight hits on a player standing still showed 12-18; of thirteen on a moving one, ten were in that range, one was a 7 and two were 19 and 22. 44 next to the bolt showed 0-11.
+- Calvar'ion's second form: thin, but its hits next to a bolt fit the first form's numbers, not a quarter more, so both forms use the same.
+- Vet'ion's lightning: thin. In the first form two hits on the bolt's tile showed 33 and 34 (39 and 40) and those next to it 0-18 (0-21). In the second, three on the tile showed 24-31 (28-36) and those next to it 0-17 (0-20), so both forms use the first form's top. The bottom of 20 is ours: half the top, as for Calvar'ion's melee swing. There are too few to tell his swings apart.
+
+**Protection prayers.** The Wiki says they are ineffective against Calvar'ion's lightning. One recording, [235/3403](https://rsprox.net/download/3403), shows Protect from Melee halving that of his melee swing: seven hits on the bolt's tile were 7-14 instead of 15-29, and fourteen next to it 0-8 instead of 0-14. The magic swing's was not cut by Protect from Melee, nor the melee swing's by Protect from Magic, nor the bash by Protect from Melee. Protect from Magic against the magic swing was not recorded and does nothing, as the Wiki says. Neither was any prayer against Vet'ion's lightning or the bolts of the rebirth, which stay unprotected.
+
+- **Lightning**, every attack he isn't bashing: a magic (`npc_vetion_attack_magic_01/02`, cast graphic 2344/2345) or a melee swing (`attack_melee_01/02`, graphic 2348), said aloud (19 captured lines; capitals in the second form). One bolt on or next to each player in the lair (up to 7) and 4 more within 8 tiles, shown at once (2346, orange 2347 in the second form); 3 ticks later each strikes its 3x3. Two bolts over a player are two hits, as recorded for both bosses. The rebirth's ring uses the melee swing's numbers for Calvar'ion (ours).
 - **Shield bash** (`defend_parry_01/02`, 8 captured lines, about one attack in six next to a player): shadows (1446) on one side two deep (widening by a tile each row), a corner's two-deep L, or one deep all round him; 3 ticks later dust (2184) and the hit on those standing in them or under him (Wiki: "or standing underneath him"; his own tiles get no shadow or dust, as captured), with "The shield bash staggers you, slowing your next attack!" and 8 ticks before they may attack.
 - **Hellhounds** at half health: 3 ticks after the hit that crossed, `defend_shield_01/02` and one of six lines, and two hounds within 6 tiles. He takes no damage while they live, and a tenth before they come. When the last dies he says one of four lines.
 - **Rebirth** at 0 in his first form, as captured: a tick on he becomes his rising form (12002 / 11995); the next tick "Now... DO IT AGAIN!!!" and twelve orange bolts in a ring 3 tiles from his middle (standing under him is safe); then `npc_vetion_enrage_01` with 2345; 5 ticks after the death he is his second form at full health, his Attack, Strength, Defence, Magic and Ranged restored (the first form's reductions reset), attacking every 5 ticks instead of 6.

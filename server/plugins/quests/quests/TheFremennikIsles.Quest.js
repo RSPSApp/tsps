@@ -1560,23 +1560,11 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return actions[event.clickType - 1] ?? "";
   }
 
-  // Each piece with the slot it is worn in: a worn piece still counts as owned.
-  const JESTER_PIECES = [
-    [JESTER_HAT, Equipment.HEAD_SLOT],
-    [JESTER_TOP, Equipment.BODY_SLOT],
-    [JESTER_TIGHTS, Equipment.LEG_SLOT],
-    [JESTER_BOOTS, Equipment.FEET_SLOT],
-  ];
+  const JESTER_PIECES = [JESTER_HAT, JESTER_TOP, JESTER_TIGHTS, JESTER_BOOTS];
 
-  /** In any bank tab but the search tab: a banked piece is owned, so the chest doesn't give it again. */
-  function banked(player, itemId) {
-    const searchTab = api.core.Bank.BANK_SEARCH_TAB_INDEX;
-    return (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(itemId));
-  }
-
+  /** A piece carried, worn or banked is owned, so the chest doesn't give it again; a bank placeholder is not the piece. */
   function missingJesterPieces(player) {
-    return JESTER_PIECES.filter(([id, slot]) => !hasItem(player, id) && equipped(player, slot) !== id && !banked(player, id))
-      .map(([id]) => id);
+    return JESTER_PIECES.filter((id) => !api.core.Bank.owns(player, id));
   }
 
   function openJesterChest(event) {

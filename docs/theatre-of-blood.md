@@ -235,6 +235,9 @@ A barrier of a room the party has already left lets anyone through, and Verzik's
 - Members who logged out return outside: with their items after a logout outside a fight, without them (in the retrieval chest) after one in a fight or the jail.
 - A member who never went in leaves the raid by logging out, by the notice board or by leaving Ver Sinhaza, and simply leaves the raid when it ends, keeping their place, hitpoints and fight (ours).
 - Each room is started by the party's leader; while the leader is logged out, by the next member inside in party order, and the leader leads again on returning (ours: recordings show "Your leader, …, must go first." but never a leader away).
+- Once a room is won, a member still in it isn't fighting, whatever room the party has reached: a relog there is safe and leads to the party's room. A member who dies there gets up in the party's room and is in it from then on.
+- The vault is no fight, and its chests are settled once per raid.
+- The entrance's questions only count in Ver Sinhaza, for someone still in that party.
 - Back in the jail with nobody left fighting, the wipe follows (ours).
 - While the raid runs, the party details screen can only remove a member who hasn't gone in, and its buttons leave the raid's HUD in place.
 - A wipe waits for a death still under way to finish (ours).
@@ -260,7 +263,7 @@ After Bloat and Sotetseg (Wiki): points by the player's share of the damage, a b
 ## The vault
 
 From the Wiki's Monumental chest page, by mode as in [Modes](#modes):
-- **The chests:** one per player at the Wiki's tiles in party order. A player who logs out and comes back keeps the same chest (its loot is lost, see below). Each is a multiloc on varbits 6450–6454 (`tob_treasureroom_chest_0`–`4`). Opening shows the loot interface (23; inventory 612).
+- **The chests:** one per player at the Wiki's tiles in party order. A player who logs out and comes back keeps the same chest (its loot is lost, see below). One who is logged out when the party first reaches the vault has a place and a roll like everyone else's, waiting for their return while the raid lasts; the others' chances are what they are with everyone there (ours: the Wiki only says a relog after Verzik's death returns you to the party). One who left for good has none. Each is a multiloc on varbits 6450–6454 (`tob_treasureroom_chest_0`–`4`). Opening shows the loot interface (23; inventory 612).
 - **A unique** replaces the common loot. The party in the Theatre hears "<name> found something special: <item>", both in red, when the finder opens their own chest, two ticks after the Open (captured). A Sanguine or Holy ornament kit and the Sanguine dust in the same chest are told the same way, after the unique's line, the kits before the dust (Leagues V recordings 227/910318, 227/910403 and, with no unique, 227/910344; the Wiki is silent; Lil' Zik is not told). The collection log's chat line comes with the loot interface (227/01779 t8334, 227/01837 t7061). Claimed at the Rewards Chest in Ver Sinhaza instead, only the finder sees it (our choice, as the Tombs of Amascut do).
 - **Commons:** three rolls of the 1/30 table, noted; Bank-all banks them as the items themselves. A player who did no damage gets a cabbage and a message (22475).
 - **Leaving:** the teleport crystal asks "Make sure you've collected all your stuff!" with "Leave the Theatre." / "Stay in the Theatre." (captured).

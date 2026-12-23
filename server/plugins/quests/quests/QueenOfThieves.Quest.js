@@ -60,10 +60,12 @@ module.exports = function registerQueenOfThievesQuest(api) {
     ChatType,
     TaskManager,
     CountdownTask,
+    Task,
     TimedObjectReplacementTask,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const PAGE = "The Queen of Thieves";
 
@@ -177,20 +179,24 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const CHEST_TYPE = 10;
   const CHEST_FACE = 0;
   /**
-   * The one-click picklock (capture ticks 4450-4458, the player beside the chest at 4450): two
-   * ticks on human_lockedchest (537) and "You attempt to picklock the chest."; two more "You
-   * manage to unlock the chest." and synth 52; two more human_openchest (536), "You steal an
-   * important looking letter.", the letter, varbit 11 and the open chest; synth 51 (delay 15) a
-   * tick later; the closed chest back a tick after that. The handler itself runs a tick after
-   * the player arrives, so its delays are one shorter.
+   * The one-click picklock, in ticks from human_lockedchest (537) and "You attempt to picklock the
+   * chest.": two on "You manage to unlock the chest." and synth 52; two more human_openchest (536),
+   * "You steal an important looking letter.", the letter, varbit 11 and the open chest; synth 51
+   * (delay 15) a tick later; the closed chest back a tick after that, and the player is free. The
+   * attempt waits live's arrive delay (../../objects/ArriveDelay.js): two ticks after the last step
+   * (capture ticks 4450-4452), at once for a player already there (rsprox.com 186dbc79 tick 2284).
+   * The busy varbit goes on with the attempt after a walk, a tick later without one, and off as the
+   * chest closes (217b60fc ticks 1044-1050, 186dbc79 ticks 2285-2290).
    */
   const PICKLOCK = {
-    attemptTicks: 1, attemptAnimation: 537, attemptMessage: "You attempt to picklock the chest.",
-    unlockTicks: 3, unlockMessage: "You manage to unlock the chest.", unlockSound: 52,
-    stealTicks: 5, stealAnimation: 536, stealMessage: "You steal an important looking letter.",
-    openSoundTicks: 6, openSound: 51, openSoundDelay: 15,
+    attemptAnimation: 537, attemptMessage: "You attempt to picklock the chest.",
+    unlockTicks: 2, unlockMessage: "You manage to unlock the chest.", unlockSound: 52,
+    stealTicks: 4, stealAnimation: 536, stealMessage: "You steal an important looking letter.",
+    openSoundTicks: 5, openSound: 51, openSoundDelay: 15,
     openForTicks: 2,
+    freeTicks: 6,
   };
+  const BUSY_VARBIT = 12393; // busy
 
   const MANHOLE_TILE = { x: 1813, y: 3745, z: 0 };
   // Capture ticks 3994 and 4324: the ladder puts the player west of the manhole.
@@ -605,45 +611,80 @@ module.exports = function registerQueenOfThievesQuest(api) {
    * text: "You can reobtain this from the chest in Councillor Hughes' house.").
    */
   function picklockChest(player, chest) {
-    if (busy.has(player)) return;
+    if (!canPicklock(player)) return;
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    // Asked again after the delay: a second click in the same tick, or an item picked up meanwhile.
+    afterArrival(api.core, player, () => {
+      if (canPicklock(player)) startPicklock(player, chest, walkedUp);
+    });
+  }
+
+  function canPicklock(player) {
+    if (busy.has(player)) return false;
     const stage = quest.getStage(player);
     // No capture or Wiki line covers these three refusals; the wording is ours.
     if (stage < STAGE_QUEEN_REVEALED || stage >= STAGE_LETTER_GIVEN) {
       player.sendMessage("You have no reason to pick the lock on this chest.");
-      return;
+      return false;
     }
     if (hasLetter(player)) {
       player.sendMessage("The chest is empty.");
-      return;
+      return false;
     }
     if (player.getInventory().isFull()) {
       player.sendMessage("You need a free inventory space.");
-      return;
+      return false;
     }
+    return true;
+  }
+
+  function startPicklock(player, chest, walkedUp) {
+    const sender = player.getPacketSender();
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const start = player.getLocation().clone();
+    const area = player.getPrivateArea();
     busy.add(player);
-    player.getMovementQueue().reset().setBlockMovement(true);
-    later(player, PICKLOCK.attemptTicks, () => {
-      player.performAnimation(new Animation(PICKLOCK.attemptAnimation));
-      player.sendMessage(PICKLOCK.attemptMessage);
-    });
-    later(player, PICKLOCK.unlockTicks, () => {
-      player.sendMessage(PICKLOCK.unlockMessage);
-      player.getPacketSender().sendSound(PICKLOCK.unlockSound, 1, 0);
-    });
-    later(player, PICKLOCK.stealTicks, () => {
-      player.performAnimation(new Animation(PICKLOCK.stealAnimation));
-      player.sendMessage(PICKLOCK.stealMessage);
-      player.getInventory().adds(LETTER_ITEM_ID, 1);
-      advance(player, STAGE_LETTER_FOUND);
-      // The swap is in place and puts the map's own chest back, so its clipping never lapses.
-      const open = new GameObject(CHEST_OPEN_OBJECT_ID,
-        new Location(CHEST_TILE.x, CHEST_TILE.y, CHEST_TILE.z), CHEST_TYPE, CHEST_FACE, chest.getPrivateArea?.() ?? null);
-      TaskManager.submit(new TimedObjectReplacementTask(chest, open, PICKLOCK.openForTicks, true));
+    if (walkedUp) sender.sendVarbit(BUSY_VARBIT, 1);
+    player.performAnimation(new Animation(PICKLOCK.attemptAnimation));
+    player.sendMessage(PICKLOCK.attemptMessage);
+    const free = () => {
       busy.delete(player);
-      player.getMovementQueue().setBlockMovement(false);
-    });
-    later(player, PICKLOCK.openSoundTicks, () =>
-      player.getPacketSender().sendSound(PICKLOCK.openSound, 1, PICKLOCK.openSoundDelay));
+      if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+      sender.sendVarbit(BUSY_VARBIT, 0);
+    };
+    // Not keyed by the player: whatever cancels a player's tasks would leave them held.
+    let ticks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        ticks++;
+        const here = player.isRegistered() && !player.isDyingReturn() && player.getHitpoints() > 0
+          && player.getLocation().equals(start) && player.getPrivateArea() === area;
+        if (!here || ticks >= PICKLOCK.freeTicks) {
+          this.stop();
+          free();
+          return;
+        }
+        if (ticks === 1 && !walkedUp) sender.sendVarbit(BUSY_VARBIT, 1);
+        if (ticks === PICKLOCK.unlockTicks) {
+          player.sendMessage(PICKLOCK.unlockMessage);
+          sender.sendSound(PICKLOCK.unlockSound, 1, 0);
+        }
+        if (ticks === PICKLOCK.stealTicks) stealLetter(player, chest);
+        if (ticks === PICKLOCK.openSoundTicks) sender.sendSound(PICKLOCK.openSound, 1, PICKLOCK.openSoundDelay);
+      }
+    })(1));
+  }
+
+  function stealLetter(player, chest) {
+    player.performAnimation(new Animation(PICKLOCK.stealAnimation));
+    player.sendMessage(PICKLOCK.stealMessage);
+    player.getInventory().adds(LETTER_ITEM_ID, 1);
+    advance(player, STAGE_LETTER_FOUND);
+    // The swap is in place and puts the map's own chest back, so its clipping never lapses.
+    const open = new GameObject(CHEST_OPEN_OBJECT_ID,
+      new Location(CHEST_TILE.x, CHEST_TILE.y, CHEST_TILE.z), CHEST_TYPE, CHEST_FACE, chest.getPrivateArea?.() ?? null);
+    TaskManager.submit(new TimedObjectReplacementTask(chest, open, PICKLOCK.openForTicks, true));
   }
 
   const atTentDoor = (player) => {
@@ -961,6 +1002,7 @@ module.exports = function registerQueenOfThievesQuest(api) {
   api.onNpcInteraction("Poor looking man", { "Talk-to": talkPoorLooking });
   api.onNpcInteraction("Poor looking woman", { "Talk-to": talkPoorLooking });
   ObstacleRunner.init(api);
+  ignoreInputWhenDue(api);
   api.onObjectInteraction(handleObjectInteraction);
   api.onCustomEvent("ladders:climb", claimManholeClimb);
   api.onCustomEvent("quest:completed-scroll-closed", closeCompletedScroll);

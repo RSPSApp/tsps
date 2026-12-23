@@ -37,7 +37,7 @@ A chamber is a scripted public arena, so `Combat.engage` gives its general and b
 
 ### The Wilderness dungeon
 
-The followers of the Wilderness God Wars Dungeon attack by the same rule (`Common.followerAggression`): "Like the main God Wars Dungeon, all monsters in the dungeon are aggressive to any player unless they have equipped at least one item that is devoted to their god. The entire area counts as the Wilderness." ([Wiki](https://oldschool.runescape.wiki/w/Wilderness_God_Wars_Dungeon)). Its large cavern (3008-3071, 10112-10175, plane 0) is an area of its own that runs the Wilderness plugin's rules (`wilderness:rules`) for everything else. It isn't part of the main dungeon: no essence, overlay or `godwars:kill`.
+The followers of the Wilderness God Wars Dungeon attack by the same rule (`Common.followerAggression`): "Like the main God Wars Dungeon, all monsters in the dungeon are aggressive to any player unless they have equipped at least one item that is devoted to their god. The entire area counts as the Wilderness." ([Wiki](https://oldschool.runescape.wiki/w/Wilderness_God_Wars_Dungeon)). Its large cavern (3008-3071, 10112-10175, plane 0) is an area of its own that runs the Wilderness plugin's rules (`wilderness:rules`) for everything else. It is multi-way combat (Wiki; rsprox 1463 has the multi-way varbit 4605 on there), and Armadyl's followers can't be hit in melee without a halberd or salamander, as in the main dungeon. It isn't part of the main dungeon: no essence, overlay or `godwars:kill`.
 
 ### God items
 

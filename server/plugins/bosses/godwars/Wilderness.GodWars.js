@@ -6,8 +6,12 @@
  *
  * It is Wilderness, not a part of the main dungeon: an actor holds one area, so this one runs the Wilderness
  * plugin's own rules ("wilderness:rules"), and it keeps no essence or kill count.
+ *
+ * Multi-way combat: "The large cavern in which the followers fight is a multi-way combat zone" (Wiki), and rsprox 1463
+ * (rev 224, a normal world) has the multi-way varbit on throughout it.
  */
 const Common = require("./Common.GodWars");
+const Combat = require("./Combat.GodWars");
 
 /** The cavern the followers stand in; the small entrance cavern above it is on plane 3 and holds none. */
 const CAVERN = { minX: 3008, maxX: 3071, minY: 10112, maxY: 10175, z: 0 };
@@ -26,6 +30,10 @@ function createCavernArea(api) {
   };
 
   class WildernessGodWarsDungeon extends Area {
+    isMulti() {
+      return true;
+    }
+
     process(mobile) {
       rules()?.process(mobile);
     }
@@ -39,6 +47,8 @@ function createCavernArea(api) {
     }
 
     canAttack(attacker, target, method) {
+      // Aviansies fly here too (Wiki, Aviansie).
+      if (Combat.deniesMelee(attacker, target, method) === false) return false;
       return rules()?.canAttack(attacker, target, method) ?? null;
     }
 

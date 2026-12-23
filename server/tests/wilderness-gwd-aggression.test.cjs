@@ -6,7 +6,8 @@
 // test puts the follower in the player's local list itself.
 // - Wiki, Wilderness God Wars Dungeon: "Like the main God Wars Dungeon, all monsters in the dungeon are aggressive to
 //   any player unless they have equipped at least one item that is devoted to their god. The entire area counts as
-//   the Wilderness."
+//   the Wilderness." and "The large cavern in which the followers fight is a multi-way combat zone" (rsprox 1463 too).
+// - Wiki, Aviansie: "immune to being directly targeted by melee attacks except for salamanders and halberds".
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -154,4 +155,34 @@ test("the cavern is still Wilderness: player fights, their level range and the t
 
   assert.equal(PM.callArea(player.getArea(), "canTeleport", player, 20), false, "teleports are blocked");
   assert.ok(messages.some((text) => /Wilderness/.test(text)), messages.join(" | "));
+});
+
+test("the cavern is multi-way combat: two followers fight one player", (t) => {
+  const { player } = visitor(t, CAVERN);
+  assert.equal(AreaManager.inMulti(player), true);
+  const { player: ledge } = visitor(t, [3065, 10159, 3]);
+  assert.equal(AreaManager.inMulti(ledge), false, "the entrance ledge on plane 3");
+
+  const { id } = FOLLOWERS[0];
+  const [first, second] = [-1, 1].map((dy) => api.spawnNpc({ id, x: CAVERN[0] - 1, y: CAVERN[1] + dy, z: 0, wanderRadius: 0 }));
+  t.after(() => [first, second].forEach((npc) => api.removeNpc(npc)));
+  const near = player.getLocalNpcs();
+  const hunting = () => [first, second].every((npc) => npc.getCombat().getTarget() === player);
+  for (let i = 0; i < 20 && !hunting(); i++) {
+    for (const npc of [first, second]) if (!near.includes(npc)) near.push(npc);
+    player.setHitpoints(99);
+    core.World.process();
+  }
+  assert.ok(hunting(), "both at once");
+});
+
+test("an aviansie there can't be hit in melee, but a halberd reaches it", (t) => {
+  const { player, messages } = visitor(t, CAVERN);
+  const { id } = FOLLOWERS.find((spawn) => Common.factionForNpc(spawn.id).key === "armadyl");
+  const npc = api.spawnNpc({ id, x: CAVERN[0] - 1, y: CAVERN[1], z: 0, wanderRadius: 0 });
+  t.after(() => api.removeNpc(npc));
+  assert.notEqual(CombatFactory.canAttack(player, CombatFactory.getMethod(player), npc), CanAttackResponse.CAN_ATTACK);
+  assert.ok(messages.some((text) => /flying too high/.test(text)), messages.join(" | "));
+  player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.RUNE_HALBERD, 1));
+  assert.equal(CombatFactory.canAttack(player, CombatFactory.getMethod(player), npc), CanAttackResponse.CAN_ATTACK);
 });

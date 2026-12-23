@@ -295,8 +295,12 @@ test("the Assassin's lockpick, lost before the padlocked gate, is found under th
   // Also the save of a player whose pack was full when he gave it: 22, and no lockpick.
   const f = enterPrison(t, { "sucellus-cell-escaped": true, "sucellus-cell-progress": 7, "sucellus-prison-progress": 22, "sucellus-assassin-gone": true });
   assert.equal(await pickPadlock(f), false, "not without a lockpick");
-  const inCell = prisonTile(f, 2922, 6375, 2);
-  at(f, inCell.getX(), inCell.getY(), 2);
+  // The cell's door shut behind the player: it opens again from outside.
+  const outside = prisonTile(f, 2921, 6375, 2);
+  const inCell = () => f.player.getLocation().getX() > outside.getX();
+  at(f, outside.getX(), outside.getY(), 2);
+  await search(f, 49120, [2921, 6375, 2]);
+  assert.equal(inCell(), true, "through the cell's door");
   const bed = () => search(f, 49514, [2924, 6374, 2]);
   fill(f);
   await bed();
@@ -308,6 +312,8 @@ test("the Assassin's lockpick, lost before the padlocked gate, is found under th
   await bed();
   assert.equal(count(f, I.LOCKPICK_4), 1, "one at a time");
   await dismiss(f);
+  await search(f, 49120, [2921, 6375, 2]);
+  assert.equal(inCell(), false, "and out again");
   assert.equal(await pickPadlock(f), true);
 });
 

@@ -37775,7 +37775,8 @@
             "server/plugins/quests/dt2/Lassar.DesertTreasureII.js",
             "server/plugins/quests/dt2/Finale.DesertTreasureII.js",
             "server/plugins/quests/dt2/Journal.DesertTreasureII.js",
-            "server/tests/grand-exchange-held-belongings.test.cjs"
+            "server/tests/grand-exchange-held-belongings.test.cjs",
+            "server/tests/dt2-dead-ends.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",

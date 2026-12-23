@@ -338,6 +338,13 @@ function configOption({ player }) {
 
 // ------------------------------------------------------------------ deaths
 
+/** Whether a player's kill is a PvP death; one long after their last fight is not (`wilderness:pvp-death`). */
+function killedByPlayer(player, killer) {
+  const query = { player, pvp: killer?.isPlayer?.() === true };
+  if (query.pvp) api?.emitCustomEvent("wilderness:pvp-death", query);
+  return query.pvp;
+}
+
 /**
  * Dying in the caves, or to another player anywhere in the Wilderness, loses the fee; another
  * player who killed them gets it as loot (Wiki). Runs before the respawn, so the player is still
@@ -347,7 +354,7 @@ function onDeath({ player, killer }) {
   const fee = entryFee(player);
   if (fee === 0 || !feePaid(player)) return;
   const location = player.getLocation();
-  const byPlayer = !!killer?.isPlayer?.();
+  const byPlayer = killedByPlayer(player, killer);
   const inside = inCaves(location);
   if (!inside && !(byPlayer && Wilderness.isIn(player))) return;
   player.setAttribute(FEE_PAID_ATTRIBUTE, false);

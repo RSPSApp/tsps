@@ -564,7 +564,6 @@ test("drinks eaten as food: wine, tea and four cocktails heal, apply their Wiki 
   assert.equal(wine.hp, 51, "Jug of wine heals 11 (Wiki: Jug of wine)");
   assert.equal(wine.level(core.Skill.ATTACK), 58, "and lowers Attack by 2");
   assert.equal(wine.slots[0].getId(), id("JUG"));
-  assert.equal(wine.messages[0], "spam: You drink the wine.");
 
   const half = drink("HALF_FULL_WINE_JUG");
   assert.equal(half.hp, 47, "Half full wine jug heals 7 (Wiki: Half full wine jug)");
@@ -602,6 +601,43 @@ test("drinks eaten as food: wine, tea and four cocktails heal, apply their Wiki 
     full.eat(0);
     assert.deepEqual(full.messages, lines, `${name} at full health sends the same lines`);
   }
+});
+
+test("jug of wine: the dizzy line says whether it healed (rsprox recs 1000216, 1000155, 1000359)", () => {
+  // The half full jug follows the full one (ours: no recording drinks it).
+  for (const name of ["JUG_OF_WINE", "HALF_FULL_WINE_JUG"]) {
+    const drunk = (hp) => {
+      const player = createPlayer({ hp });
+      player.give(0, id(name));
+      player.eat(0);
+      return player;
+    };
+    const healed = ["spam: You drink the wine.", "spam: It makes you feel a bit dizzy, but it heals some health."];
+    assert.deepEqual(drunk(40).messages, healed, `${name} below full Hitpoints (rec 1000216 tick 2020)`);
+    assert.deepEqual(drunk(98).messages, healed, `${name} healing a single Hitpoint`);
+    const full = drunk(99);
+    assert.deepEqual(full.messages, ["spam: You drink the wine.", "spam: It makes you feel a bit dizzy."],
+      `${name} at full Hitpoints (rec 1000216 tick 2032)`);
+    assert.equal(full.level(core.Skill.ATTACK), 58, "Attack is lowered either way");
+  }
+});
+
+test("drinks leave tracking_food_eaten alone, food raises it (rsprox recs 948, 1104, 1000216, 1002587)", () => {
+  const drinks = [...Food.foodItemIds()].filter((itemId) => Food.foodBite(itemId).food.option === "Drink");
+  for (const name of ["JUG_OF_WINE", "HALF_FULL_WINE_JUG", "BOTTLE_OF_WINE", "CUP_OF_TEA", "FRUIT_BLAST", "PINEAPPLE_PUNCH"]) {
+    assert.ok(drinks.includes(id(name)), name);
+  }
+  for (const itemId of drinks) {
+    const player = createPlayer({ hp: 40 });
+    player.give(0, itemId);
+    player.eat(0);
+    assert.ok(player.messages.length > 0, `${itemId} is drunk`);
+    assert.equal(player.varps.has(4518), false, `${itemId} is not counted`);
+  }
+  const eater = createPlayer({ hp: 40 });
+  eater.give(0, id("SHARK"));
+  eater.eat(0);
+  assert.equal(eater.varps.get(4518), 1);
 });
 
 test("a cocktail's glass goes to the first free slot, not the drink's (rsprox captures)", () => {

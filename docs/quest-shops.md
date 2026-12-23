@@ -44,7 +44,7 @@ shops share his Trade with no Default, so his Trade still opens nothing.
   lightness: Temple of Ikov started), a god cape came from the Mage Arena statues, the collection
   log has the item (Colossal blade, Thread of Elidinis), or, for the diary rows, a tier's reward
   was claimed. Rows whose quest or miniquest this server doesn't have stay hidden.
-- An entry also hides while the player owns one (inventory, worn or bank), unless the item is on
+- An entry also hides while the player owns one (inventory, worn or bank, not a bank placeholder), unless the item is on
   the Wiki's exceptions list (diary rewards, god capes and books, Ava's devices, and so on).
 - Buy takes the entry's price (inventory coins, then the bank) and gives one item, then reopens
   the list with that entry picked. Short of coins: "That costs <n> coins."; no room: "You don't

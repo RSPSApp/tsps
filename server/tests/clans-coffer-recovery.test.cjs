@@ -489,6 +489,21 @@ test('what a player can\'t cover stays owed until they have it, and is settled o
   await backend.flush();
 });
 
+test('a login says and writes nothing about what stays owed, though another member\'s entry comes after it', () => {
+  const { player, name, clanName } = atCoffer(0);
+  const back = login(name, asSaved(player));
+  const journal = [
+    { account: Core.accountOf(player), profile: 'main', sequence: Number.MAX_SAFE_INTEGER, owed: true, delta: 600 },
+    { account: Core.accountOf(newPlayer('coffermate')), profile: 'main', sequence: 1, delta: 700 },
+  ];
+  Store.byName(clanName).cofferJournal = journal;
+  setCoffer(clanName, 700);
+  const lines = [];
+  back.sendMessage = (line) => lines.push(line);
+  Hall.recoverCoffer(back);
+  assert.deepEqual([lines, onDisk(clanName).coffer, onDisk(clanName).cofferJournal], [[], 700, journal]);
+});
+
 for (const [title, held, given, total] of [
   ['a player with no coins', 0, 1000, 0],
   ['a player who still owes some', 0, 400, 0],

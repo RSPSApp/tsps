@@ -141,8 +141,8 @@ relics are the first askers; nothing changes when nobody answers):
 
 | Event | Owner | Payload |
 | --- | --- | --- |
-| `ranged:ammo-saving` | core `CombatFactory.decrementAmmo`, the blowpipe, chinchompa and Dizana's quiver handlers | `{ player, itemId, amount, saved, extra }`: `saved` shots are neither broken nor dropped; `extra` shots are given back on top |
-| `combat:consume-charge` | the powered staves, the crystal and venator bows, scythe, crystal halberd, Arclight, warped sceptre, bone staff, revenant weapons, Webweaver bow, Tonalztics of Ralos and the abyssal tentacle | `{ player, itemId, skip, extra }`: `skip` keeps the charge; `extra` charges are given back on top |
+| `ranged:ammo-saving` | core `CombatFactory.decrementAmmo`, the blowpipe, chinchompa and Dizana's quiver handlers | `{ player, itemId, amount, saved, extra }`: `saved` shots are neither broken nor dropped; `extra` shots are given back on top. A blowpipe's dart and a shot from Dizana's quiver also carry `ownSpending`: no other ranged ammo handler is asked for them |
+| `combat:consume-charge` | the powered staves, the crystal and venator bows, the toxic blowpipe (`itemId` is the scale), scythe, crystal halberd, Arclight, warped sceptre, bone staff, revenant weapons, Webweaver bow, Tonalztics of Ralos and the abyssal tentacle | `{ player, itemId, skip, extra }`: `skip` keeps the charge; `extra` charges are given back on top |
 | `combat:bolt-proc-chance` | EnchantedBolts | `{ player, target, itemId, chance }` after the gear's and the special's multipliers |
 | `combat:status-apply` | core `CombatFactory.poisonEntity` (poison, venom), DragonfireProtection (dragonfire) | `{ target, kind, allow }`; `allow = false` and the status never takes |
 | `combat-special:cost` | core `CombatSpecial` (the energy check and the drain) | `{ player, specialId, cost, available, allow, phase }`; `phase` is "check" or "drain"; `allow` lets a short player use it |
@@ -697,6 +697,10 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   the four elemental weights at 3 (`runecrafting:ourania-weights`), the rest keeping their odds against each
   other (ours; the Wiki only says those runes are no longer received).
 
+- **Fragment effects elsewhere:** Seedy Business also keeps a seed sown in a plant pot
+  (`farming:sow-pot`), Hot On The Trail hears pyre logs alight at Mort'ton
+  (`shades-of-mortton:burning`), Mother's Magic Fossils stops a sulliuscep's mushrooms
+  (`woodcutting:sulliuscep-mushroom`) and Deeper Pockets adds its line after the rogue outfit's.
 - **Skilling effects** (`league/FragmentSkilling.LeagueMode.js`, data `skillingEffects`): the
   skilling fragments and Clued In. Praying Respects buries and scatters the remains a kill drops
   through Prayer's own `prayer:bury` (which now scatters demonic ashes too) at 50/100/200% of their
@@ -787,13 +791,14 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   itself stays incomplete. Demonic Pacts' area lists (`league:complete-quests`) complete their
   rescues the same way; their "Another Cook's Quest" is no rescue and is skipped. The Frozen Door
   and Enter the Abyss are registered miniquests, so Desert II and Temple Knight II complete them;
-  Architectural Alliance, which this server doesn't have, is skipped. The packs' other content
-  (Kourend favour, the Camelot training room's waves, Troll III's fire pits) isn't given.
+  Architectural Alliance, which this server doesn't have, is skipped. Camelot II also does the
+  eight Knight Waves and Troll III lights every fire pit (data `event`, sent again at login for a
+  held pack); Kourend favour isn't given.
 - **The Sage (NPC 11232):** a world running Shattered Relics spawns it at Catherby (2774, 3433,
   the Wiki's map; the main world's spawns don't have it). Talk-to plays its transcript. Its "Do I
   have any League items to collect?" (the transcript's two conditions and its "You receive an item
   from the Sage." action) and Collect-items hand over what the unlocked packs let a character
-  claim (Wiki /Unlocks): Gnome I the Karamjan monkey greegree, Elf I Iban's staff, Elf II a new
+  claim (Wiki /Unlocks): Gnome I the Karamjan monkey greegree and the M'speak amulet, Elf I Iban's staff, Elf II a new
   crystal bow or shield (a menu), Morytania II Drakan's medallion, Fairy I magic secateurs and a
   Dramen staff, Heroes ice gloves. Only what the character owns none of, carried, worn or banked
   (a bank placeholder doesn't count): a lost one can be collected again, as the transcript's "I'll
@@ -1827,7 +1832,9 @@ progress in `league:mastery-progress`.
 - **The passives** (`Passives.LeagueCombatMasteries.js`), live once any style reached the tier:
   1 a 95% roll keeps the runes (`magic:rune-saving`), the staff's charge (`combat:consume-charge`)
   and the ammunition (the ranged ammo handler claims the decrement, so nothing is used or
-  dropped); 2 every heal +20% (the core's new `stats:heal`, emitted by `Player.setHitpoints`
+  dropped; a blowpipe's dart and Dizana's quiver ask `ranged:ammo-saving`, a blowpipe's scale
+  `combat:consume-charge`; a chinchompa is always spent, as recorded);
+  2 every heal +20% (the core's new `stats:heal`, emitted by `Player.setHitpoints`
   whenever hitpoints rise: a raised heal reaches full hitpoints at most, an overheal keeps its own
   target); 3 the three attack rolls x2 (the accuracy modifiers); 4 damage taken x0.85 (the
   incoming-damage modifier); 5 Prayer restores x1.25 (the core's new `skills:restore`, emitted by

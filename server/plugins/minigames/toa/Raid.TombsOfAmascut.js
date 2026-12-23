@@ -146,7 +146,7 @@ function loggedIn(event) {
   // Somewhere else than they left the raid: they are no longer in it, and stay where they are.
   const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
   if (raid && !away && raid.rejoin(player)) return;
-  if (raid) Raid.absentees.delete(player.getUsername());
+  raid?.forget(player.getUsername());
   if (noted) {
     player.setAttribute(Raid.ATTR_LOGOUT, null);
     Raid.removeRaidItems(player);
@@ -162,6 +162,8 @@ function loggedIn(event) {
 
 function useTeleportCrystal(event) {
   const room = raidRoom(event.player);
+  // The Wardens' is the way to the burial chamber, also for those the party has left behind there.
+  if (!room && Raid.raidOf(event.player)?.roomKey === "REWARD") return followParty(event.player);
   if (!room || !room.def.challenge) return false;
   if (room.def.next === "REWARD" && room.isCompleted()) {
     room.raid.advance(event.player, true);

@@ -21,6 +21,7 @@ covers something, this page says so.
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
 | `Heraldry` | Family-crest looks on oak/teak/gilded wall decorations and the round, square and kite shields |
 | `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
+| `DropWarning` | The question a guest gets before dropping an item |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
 | `Menagerie` | Pet houses, the pet list, roaming pets, the desert habitat's cactus |
@@ -761,6 +762,17 @@ can only lock your own house." (message box). Remove board advert asks the board
 advert?" (Yes. / No.); Yes says "Your house is no longer being advertised.". A guest gets "This is
 not your portal to configure." and an owner with no advert up "You are not currently advertising
 your house." (both game messages).
+
+**A guest's drops** (`DropWarning.Construction.js`; rsprox.net recs 2529 and 2530, rev 229, the same
+guest and host on two logins): Drop in someone else's house asks first, in a message box: "Are you
+sure you want to put that down in \<owner>'s house? If you are expelled you will not be able to recover
+it.", then "Select an option" with "Put it down." and "Don't put it down.". The first drops the item
+(2529 ticks 2696-2700, 2530 ticks 1828-1834). Later drops in that house don't ask, after leaving and
+coming back too (2529 ticks 2718, 2838 and 2874), until the guest's next login (2530 tick 936).
+Walking away from the box keeps the item, and the next drop asks again (2530 ticks 936 and 1828).
+The owner's own drops don't ask. An item that has another warning too, such as the valuable item
+one, asks both in turn. Ours, not recorded: "Don't put it down." only closes the box, and a yes
+counts for that owner's house alone.
 
 A new house's save lists its garden's exit portal by hotspot only; loading a house now places
 such furniture, so the portal shows, and you arrive in front of it.

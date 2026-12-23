@@ -8,19 +8,23 @@
  *   The shots fly 25 + 2 per tile cycles and land with their impact (fx_venenatis_ranged/magic_impact).
  * - Every fourth attack, bites included, starts a two-tile-per-tick run on that tick. The next
  *   attack follows floor(distance / 2) + 2 ticks later (rsprox 235/3376, 3377, 3364, 3366, 3372).
- * - The first attack of each cycle calls two more spiderlings. While any live, her attacks hit through
- *   protection prayers. Each spiderling's resolved bite drains a Prayer point.
- * - The eleventh attack also throws a sticky web at the player's tile (fx_venenatis_web,
- *   4 ticks in the air): it spreads into a 7x7 web (its corners cut) for 39 ticks. Each tick a
- *   player stands in it costs 3 hitpoints, 3 Prayer and 10% run energy: "You feel yourself drained
- *   by the webs!"
+ * - Her bites, spits and webs roll accuracy as an ordinary NPC attack does (her levels and attack bonus against the
+ *   player's levels and gear); a miss is a 0 and brings no share from the spiderlings (docs/wilderness-bosses.md).
+ * - The first attack of each cycle calls two more spiderlings (Spindel never has more than ten). Each
+ *   living one raises the top of a second roll by 2, up to 30. That roll is added to the blow and goes
+ *   through protection prayers, which stop only the blow itself. A player's hit on a spiderling is
+ *   always their maximum. Each spiderling's resolved bite drains a Prayer point.
+ * - The eleventh attack also throws a sticky web at the player's tile (fx_venenatis_web, 4 ticks in
+ *   the air). It lies for 39 ticks: 7x7 for Venenatis and 5x5 for Spindel, inside a rim of edge pieces
+ *   that does nothing. A player who began the tick on it loses 3 hitpoints, 3 Prayer and 10% run
+ *   energy: "You feel yourself drained by the webs!", at most every 4 ticks.
  */
 const Common = require("./Common.WildernessBosses");
 const Caves = require("./Caves.WildernessBosses");
 
 const SPIDERS = Object.freeze({
-  6610: Object.freeze({ key: "venenatis", spiderling: 12000, melee: 21, ranged: 35, magic: 30 }),
-  11998: Object.freeze({ key: "spindel", spiderling: 12001, melee: 14, ranged: 31, magic: 24 }),
+  6610: Object.freeze({ key: "venenatis", spiderling: 12000, melee: 21, ranged: 35, magic: 30, webReach: 3 }),
+  11998: Object.freeze({ key: "spindel", spiderling: 12001, melee: 14, ranged: 31, magic: 24, webReach: 2, maxSpiderlings: 10 }),
 });
 
 const ANIMATION = Object.freeze({ ranged: 9989, magic: 9990, melee: 9991, spawn: 9993 });
@@ -34,6 +38,7 @@ const WEB_LANDS_TICKS = 4;
 const WEB_LIFETIME_TICKS = 39;
 const WEB_LOC = Object.freeze({ centre: 47084, edge: 47085, corner: 47086 });
 const WEB_DRAIN = Object.freeze({ damage: 3, prayer: 3, runEnergy: 10 });
+const WEB_MESSAGE_TICKS = 4;
 const WEB_MESSAGE = "You feel yourself drained by the webs!";
 const SPIDERLING_MESSAGE = "You feel yourself drained by the spiderling.";
 
@@ -48,23 +53,30 @@ const MAX_RUN_DISTANCE = 13;
 const MOVE_BOX = Object.freeze({ minDx: -6, maxDx: 7, minDy: -7, maxDy: 8 });
 const SPIDERLINGS = 2;
 const SPIDERLING_RANGE = 6;
+// Jagex (Wilderness Boss Rework Tweaks & More, 2 February 2023): the spiderlings scale an additional damage
+// component on top of the base damage; its maximum is capped at 30 and then rolled. The 2 for each spiderling
+// is what the recordings show through the right prayer (docs/wilderness-bosses.md).
+const BROOD_DAMAGE_EACH = 2;
+const BROOD_DAMAGE_CAP = 30;
 const SPIDERLING_DEATH_DELAY = 5;
 
 /**
- * The web as captured around the tile it lands on: [dx, dy, loc, rotation]. A 5x5 of centre
- * pieces with corner pieces at its corners, and three edge pieces along each side.
+ * The web as captured around the tile it lands on: [dx, dy, loc, rotation]. A square of centre pieces
+ * `reach` tiles each way with corner pieces at its corners, and a rim of edge pieces along each side.
  */
-const WEB_PATTERN = Object.freeze([
-  [-1, -3, "edge", 1], [0, -3, "edge", 1], [1, -3, "edge", 1],
-  [-2, -2, "corner", 1], [-1, -2, "centre", 0], [0, -2, "centre", 0], [1, -2, "centre", 0], [2, -2, "corner", 0],
-  [-2, -1, "centre", 0], [-1, -1, "centre", 0], [0, -1, "centre", 0], [1, -1, "centre", 0], [2, -1, "centre", 0],
-  [-2, 0, "centre", 0], [-1, 0, "centre", 0], [0, 0, "centre", 0], [1, 0, "centre", 0], [2, 0, "centre", 0],
-  [-2, 1, "centre", 0], [-1, 1, "centre", 0], [0, 1, "centre", 0], [1, 1, "centre", 0], [2, 1, "centre", 0],
-  [-2, 2, "corner", 2], [-1, 2, "centre", 0], [0, 2, "centre", 0], [1, 2, "centre", 0], [2, 2, "corner", 3],
-  [-1, 3, "edge", 3], [0, 3, "edge", 3], [1, 3, "edge", 3],
-  [3, -1, "edge", 0], [3, 0, "edge", 0], [3, 1, "edge", 0],
-  [-3, -1, "edge", 2], [-3, 0, "edge", 2], [-3, 1, "edge", 2],
-]);
+function webPattern(reach) {
+  const pattern = [];
+  for (let dx = -reach; dx <= reach; dx++) {
+    for (let dy = -reach; dy <= reach; dy++) {
+      if (Math.abs(dx) < reach || Math.abs(dy) < reach) pattern.push([dx, dy, "centre", 0]);
+    }
+  }
+  pattern.push([-reach, -reach, "corner", 1], [reach, -reach, "corner", 0], [-reach, reach, "corner", 2], [reach, reach, "corner", 3]);
+  for (let along = 1 - reach; along < reach; along++) {
+    pattern.push([along, -reach - 1, "edge", 1], [along, reach + 1, "edge", 3], [reach + 1, along, "edge", 0], [-reach - 1, along, "edge", 2]);
+  }
+  return pattern;
+}
 
 const CYCLE_ATTRIBUTE = "wilderness-bosses:spider-cycle";
 
@@ -75,8 +87,10 @@ let PrayerHandler = null;
 const broods = new WeakMap();
 /** lair key -> Map("x,y" -> { object, until }) of web tiles */
 const webs = new Map();
-/** player -> lair key whose web drained them last tick (one message a visit) */
-const caught = new WeakMap();
+/** player -> the cycle they last ended on a web */
+const onWeb = new WeakMap();
+/** player -> the cycle of their last web message */
+const webMessages = new WeakMap();
 /** boss npc -> active run task */
 const runs = new Map();
 
@@ -102,8 +116,15 @@ function centre(npc) {
   return { x: base.getX() + 2, y: base.getY() + 2, z: base.getZ() };
 }
 
-function prayerBlocks(player, prayer, npc) {
-  return PrayerHandler.isActivated(player, prayer) && broodOf(npc).spiderlings.length === 0;
+/**
+ * A blow that lands (the server's NPC accuracy roll for `style`, against the player's levels and gear): the blow, unless
+ * the right prayer stops it, plus the living spiderlings' share, which no prayer stops. A blow that misses brings no share.
+ */
+function rollDamage(player, prayer, npc, maximum, style) {
+  if (!Common.lands(npc, player, style)) return 0;
+  const blow = PrayerHandler.isActivated(player, prayer) ? 0 : Common.randomBetween(0, maximum);
+  const share = Math.min(BROOD_DAMAGE_CAP, BROOD_DAMAGE_EACH * broodOf(npc).spiderlings.length);
+  return blow + (share > 0 ? Common.randomBetween(0, share) : 0);
 }
 
 // ------------------------------------------------------------------ attacks
@@ -120,7 +141,7 @@ function shoot(npc, method, spider, target, kind) {
     .withSource(npc).withAngle(SHOT_SHAPE.angle).withProgress(SHOT_SHAPE.progress).sendProjectile();
   target.performGraphic(new core.Graphic(shot.impact, end, shot.impactHeight));
   const prayer = kind === "ranged" ? PrayerHandler.PROTECT_FROM_MISSILES : PrayerHandler.PROTECT_FROM_MAGIC;
-  const damage = prayerBlocks(target, prayer, npc) ? 0 : Common.randomBetween(0, spider[kind]);
+  const damage = rollDamage(target, prayer, npc, spider[kind], kind === "ranged" ? core.CombatType.RANGED : core.CombatType.MAGIC);
   // Splat on the first tick at or after the shot lands; floor - 1 hit before it (#1862).
   Common.bossHit(npc, method, target, damage, shotHitTicks(end));
 }
@@ -131,7 +152,7 @@ function shotHitTicks(end) {
 
 function bite(npc, method, spider, target) {
   npc.performAnimation(new core.Animation(ANIMATION.melee));
-  const damage = prayerBlocks(target, PrayerHandler.PROTECT_FROM_MELEE, npc) ? 0 : Common.randomBetween(0, spider.melee);
+  const damage = rollDamage(target, PrayerHandler.PROTECT_FROM_MELEE, npc, spider.melee, core.CombatType.MELEE);
   Common.bossHit(npc, method, target, damage, 0);
 }
 
@@ -258,7 +279,8 @@ function callSpiderlings(npc, spider, target) {
       if (Common.edgeDistance(npc, x, y) >= 1 && Common.open(x, y, from.z)) tiles.push([x, y]);
     }
   }
-  for (let i = 0; i < SPIDERLINGS && tiles.length > 0; i++) {
+  const calls = Math.min(SPIDERLINGS, (spider.maxSpiderlings ?? Infinity) - brood.spiderlings.length);
+  for (let i = 0; i < calls && tiles.length > 0; i++) {
     const [[x, y]] = tiles.splice(Common.randomBetween(0, tiles.length - 1), 1);
     // The plugin spawn API registers the NPC before this attack tick's client update.
     const spiderling = api.spawnNpc({ id: spider.spiderling, x, y, z: from.z, wanderRadius: 20 });
@@ -282,6 +304,19 @@ function dismissBrood(spiderlings, die) {
       else core.World.getRemoveNPCQueue().push(spiderling);
     }
   }
+}
+
+/** Only the summoned combat spiderlings, never pets or unrelated NPCs. */
+function isSpiderling(npc) {
+  const spider = spiderOf(npc?.__wildernessBoss);
+  return !!spider && npc.getRealId() === spider.spiderling;
+}
+
+/** Wiki: player attacks always deal maximum damage to spiderlings. */
+function spiderlingHitRoll(roll) {
+  if (!roll.attacker?.isPlayer?.() || !isSpiderling(roll.target)) return;
+  roll.forceAccurate = true;
+  roll.forceMaxHit = true;
 }
 
 /** A spiderling's bite drains a Prayer point, whatever it hits. */
@@ -320,7 +355,7 @@ function throwWeb(npc, spider, target) {
 function spreadWeb(spider, land) {
   const map = websOf(spider.key);
   const until = core.World.getProcessCycle() + WEB_LIFETIME_TICKS;
-  for (const [dx, dy, piece, rotation] of WEB_PATTERN) {
+  for (const [dx, dy, piece, rotation] of webPattern(spider.webReach)) {
     const x = land.getX() + dx;
     const y = land.getY() + dy;
     if (!Common.open(x, y, land.getZ())) continue;
@@ -329,7 +364,7 @@ function spreadWeb(spider, land) {
     if (old) api.getObjectManager().deregister(old.object, true);
     const object = new core.GameObject(WEB_LOC[piece], new core.Location(x, y, land.getZ()), 10, rotation, null);
     api.getObjectManager().register(object, true);
-    const web = { object, until };
+    const web = { object, until, drains: piece !== "edge" };
     map.set(key, web);
     Common.later(WEB_LIFETIME_TICKS, () => {
       if (map.get(key) !== web) return;
@@ -339,16 +374,20 @@ function spreadWeb(spider, land) {
   }
 }
 
-/** Per tick, for each player in her lair: the web's drain while they stand in it. */
+/**
+ * Per tick, for each player in her lair: the web's drain. As captured it takes whoever began the tick on
+ * the web, so the first drain is the tick after it lands or is stepped on, and stepping off costs one more.
+ */
 function playerTick(player, lair) {
+  const cycle = core.World.getProcessCycle();
+  const drained = onWeb.get(player) === cycle - 1;
   const location = player.getLocation();
   const web = websOf(lair.key).get(`${location.getX()},${location.getY()}`);
-  if (!web) {
-    caught.delete(player);
-    return;
-  }
-  if (caught.get(player) !== lair.key) {
-    caught.set(player, lair.key);
+  if (web?.drains && web.object.getLocation().equals(location)) onWeb.set(player, cycle);
+  else onWeb.delete(player);
+  if (!drained) return;
+  if (cycle - (webMessages.get(player) ?? -Infinity) >= WEB_MESSAGE_TICKS) {
+    webMessages.set(player, cycle);
     player.getPacketSender().sendTypedMessage(core.ChatType.SPAM, WEB_MESSAGE);
   }
   player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(WEB_DRAIN.damage, core.HitMask.RED)]);
@@ -451,8 +490,9 @@ function attach(pluginApi) {
   pluginApi.registerNpcCombatMethodProvider(Object.keys(SPIDERS).map(Number), combatClass(), { singleton: false });
   pluginApi.onNpcBeforeDeath(beforeDeath);
   pluginApi.onPlayerBeforeDeath(beforeTargetDeath);
+  pluginApi.onCombatHitRoll(spiderlingHitRoll);
   pluginApi.onCombatHitResolved(spiderlingBite);
   for (const spider of Object.values(SPIDERS)) Common.FIGHTS.set(spider.key, { spawned, reset, playerTick });
 }
 
-module.exports = { attach, _test: { SPIDERS, WEB_PATTERN, SHOT_SHAPE, shotHitTicks } };
+module.exports = { attach, _test: { SPIDERS, webPattern, SHOT_SHAPE, shotHitTicks } };

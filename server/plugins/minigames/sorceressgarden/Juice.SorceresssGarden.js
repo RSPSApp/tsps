@@ -27,6 +27,9 @@ const {
 
 const SPYMASTER_NAMES = ["Osman", "Selim"];
 const HELD_JUICE_CONDITION_ID = "XwQHGY";
+/** The same question in Selim's transcript, with its opposite. */
+const SELIM_HELD_JUICE_CONDITION_ID = "NHGOO5";
+const SELIM_NO_JUICE_CONDITION_ID = "3-Vq49";
 
 const TOO_FEW_FRUIT_LINE = "I think I should wait until I have enough fruit to make a full glass.";
 
@@ -47,10 +50,12 @@ function heldJuice(player) {
   return null;
 }
 
-/** The transcript uses this condition before its juice hand-in lines. */
+/** The transcripts use these conditions before their juice hand-in lines. */
 function answerCondition({ player, stepId } = {}) {
-  if (!player || stepId !== HELD_JUICE_CONDITION_ID) return null;
-  return heldJuice(player) !== null;
+  if (!player) return null;
+  if (stepId === HELD_JUICE_CONDITION_ID || stepId === SELIM_HELD_JUICE_CONDITION_ID) return heldJuice(player) !== null;
+  if (stepId === SELIM_NO_JUICE_CONDITION_ID) return heldJuice(player) === null;
+  return null;
 }
 
 function brew(event) {

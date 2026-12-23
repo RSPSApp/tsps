@@ -370,3 +370,17 @@ test("another character of the same name leaves the entry alone", async (t) => {
   Journal.recover(league);
   assert.deepEqual([stored(id, COINS), Store.journalOf(id).length], [500, 1]);
 });
+
+test("nothing is said or written about what stays owed, though another member's entry comes after it", () => {
+  const { id, members: [player, other] } = groupOf(2);
+  const entry = (member, rest) => ({ account: String(encoded(member.getUsername())), profile: "main", ...rest });
+  const journal = [
+    entry(player, { sequence: Number.MAX_SAFE_INTEGER, owed: true, items: [[COINS, 600]] }),
+    entry(other, { sequence: 1, items: [[COINS, 700]] }),
+  ];
+  Store.commit(id, [{ id: COINS, amount: 700 }], journal);
+  const lines = [];
+  player.sendMessage = (line) => lines.push(line);
+  assert.equal(Journal.recover(player), true);
+  assert.deepEqual([lines, stored(id, COINS), Store.journalOf(id)], [[], 700, journal]);
+});

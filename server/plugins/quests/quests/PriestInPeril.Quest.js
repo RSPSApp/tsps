@@ -111,7 +111,8 @@ module.exports = function registerPriestInPerilQuest(api) {
   /** Drezel's post-quest "receive" step that hands back a lost Wolfbane. */
   const WOLFBANE_RETURN_ACTION_ID = "cb-Z4u";
   const WOLFBANE_ITEM_IDS = [ItemIdentifiers.WOLFBANE, ItemIdentifiers.WOLFBANE_2];
-  const POST_QUEST_DREZEL_VARIANT = "standard-dialogue-after-priest-in-peril";
+  /** The King's and Drezel's own pages both name their talk after this quest so. */
+  const POST_QUEST_VARIANT = "standard-dialogue-after-priest-in-peril";
   /** Set at "Quest complete!" and cleared by Drezel's blessing: varp 302 shows 60 until then. */
   const AWAITING_BLESSING_ATTRIBUTE = "priest-in-peril:awaiting-blessing";
   const ESSENCE_REMAINING_BLANK = "[1-50]";
@@ -462,7 +463,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     if (shieldStage >= SHIELD_OF_ARRAV_HAND_IN_STAGE && shieldStage < SHIELD_OF_ARRAV_COMPLETE_STAGE
       && SHIELD_OF_ARRAV_HAND_IN_ITEMS.some((id) => held(player, id))) return null;
     if (stage >= STAGE_COMPLETE) {
-      return { page: "King Roald", variant: "standard-dialogue-after-priest-in-peril" };
+      return { page: "King Roald", variant: POST_QUEST_VARIANT };
     }
     if (stage >= STAGE_MEET_IN_MAUSOLEUM) {
       return "after-drezel-is-freed-and-the-vampyre-is-sealed-talking-to-king-roald-again";
@@ -485,7 +486,7 @@ module.exports = function registerPriestInPerilQuest(api) {
 
   /** The Drezel in the mausoleum takes the essence once the vampyre is sealed. */
   function mausoleumDrezelVariant(stage, player) {
-    if (stage >= STAGE_COMPLETE) return { page: DREZEL_PAGE, variant: POST_QUEST_DREZEL_VARIANT };
+    if (stage >= STAGE_COMPLETE) return { page: DREZEL_PAGE, variant: POST_QUEST_VARIANT };
     if (stage >= STAGE_REPAIRING_BARRIER) {
       // Paid in full: talkToPaidMausoleumDrezel resumes after the hand-in.
       if (essenceAllHandedIn(player)) return FINAL_ESSENCE_VARIANT;
@@ -580,6 +581,34 @@ module.exports = function registerPriestInPerilQuest(api) {
     event.handled = playAfterCompletion(player, npc);
   }
 
+  const LOST_DAGGER_LINE = "I've lost my wolfbane dagger.";
+  const HEIRLOOM_LINE = "It's a family heirloom after all!";
+  /** "If the player has lost their wolfbane dagger:" on Drezel's page. */
+  const LOST_DAGGER_STEP_ID = "pepn_m";
+  /**
+   * The dagger's return as rsprox.net 365 plays it (t4930-4933): the player asks once, where the page has it again after
+   * the dagger, Drezel's "Yes, I know!" has a comma and his last sentence is a box of its own. The heads are put on these
+   * lines alone: the page's next talk, In Aid of the Myreque's lost library key, also ends with "Thanks for that!".
+   */
+  function returnDaggerSteps(page) {
+    return page.map((step) => step.id === LOST_DAGGER_STEP_ID ? { ...step, steps: speakDaggerSteps(step.steps) } : step);
+  }
+
+  function speakDaggerSteps(steps) {
+    return steps.flatMap((step, index) => {
+      if (step.steps) return [{ ...step, steps: speakDaggerSteps(step.steps) }];
+      if (step.player === LOST_DAGGER_LINE && steps[index - 1]?.id === WOLFBANE_RETURN_ACTION_ID) return [];
+      if (!step.npc?.endsWith(` ${HEIRLOOM_LINE}`)) return [withDaggerHead(step)];
+      const returned = step.npc.slice(0, -HEIRLOOM_LINE.length - 1).replace(/^Yes I know!/, "Yes, I know!");
+      return [withDaggerHead({ ...step, npc: returned }), withDaggerHead({ npc: HEIRLOOM_LINE })];
+    });
+  }
+
+  function withDaggerHead(step) {
+    const expression = CHATHEADS.lostDagger.player[step.player] ?? CHATHEADS.lostDagger.npc[step.npc];
+    return expression === undefined ? step : { ...step, expression };
+  }
+
   /**
    * Drezel's post-quest page (Transcript:Drezel) opens with "If the player has lost their
    * wolfbane dagger:", but once the quest is done Nature Spirit's variants answer his Talk-to.
@@ -590,8 +619,8 @@ module.exports = function registerPriestInPerilQuest(api) {
     const { player, npc, npcId, clickType } = event;
     if (event.handled || npcId !== DREZEL_NPC_ID || clickType !== 1) return;
     if (!quest.isComplete(player) || awaitingBlessing(player) || ownsWolfbane(player)) return;
-    event.handled = startTranscript(api, player, DREZEL_NPC_ID, DREZEL_PAGE, POST_QUEST_DREZEL_VARIANT,
-      undefined, npc);
+    event.handled = startTranscript(api, player, DREZEL_NPC_ID, DREZEL_PAGE, POST_QUEST_VARIANT,
+      returnDaggerSteps, npc);
   }
 
   /** Which transcript variant the speaker plays. */
@@ -1046,6 +1075,28 @@ module.exports = function registerPriestInPerilQuest(api) {
     ["Mysterious Voice 2", NpcIdentifiers.MONK_OF_ZAMORAK_6],
   ]);
 
+  // The chat animation live sends with each line, by speaker and words, from the public recordings listed in
+  // docs/quests/priest-in-peril/README.md. Two lines live changed between 2 and 8 November 2026 have the newer head. A
+  // line repeated in a talk none of them shows gets the same head there (inferred). `afterQuest`: the King's page,
+  // which this plugin plays once the quest is done. `lostDagger`: Drezel's return of the dagger (see returnDaggerSteps).
+  const CHATHEADS = require("../data/priest-in-peril-chatheads.json");
+
+  /**
+   * Only on the quest's own page and in the King's talk after it: Drezel, the King and the player say the same words with
+   * other heads elsewhere. The dagger's return carries its heads itself (returnDaggerSteps).
+   */
+  function animateHead(event) {
+    const { playing, step } = event;
+    if (!playing || event.expression !== undefined) return;
+    const isPlayer = typeof step.player === "string";
+    if (playing.page === PAGE) {
+      event.expression = isPlayer ? CHATHEADS.player[step.player] : CHATHEADS[step.speaker]?.[step.text];
+    } else if (playing.variant === POST_QUEST_VARIANT) {
+      const heads = CHATHEADS.afterQuest[playing.page];
+      event.expression = isPlayer ? heads?.player[step.player] : heads?.npc[step.npc];
+    }
+  }
+
   function showVoiceHeads(event) {
     if (event.npcId !== MYSTERIOUS_VOICE_NPC_ID || event.speakerId != null) return;
     const head = VOICE_HEADS.get(event.step?.speaker);
@@ -1419,6 +1470,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   api.onCustomEvent("door:toggle", handleMausoleumGate);
   api.onCustomEvent("npc-dialogue:line", agreeToKillDog);
   api.onCustomEvent("npc-dialogue:line", showVoiceHeads);
+  api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("ladders:climb", claimNorthTrapdoorClimb);
   api.onNpcDeath(handleGuardianDeath);
   api.onNpcDeath(handleHoodedMonkDeath);

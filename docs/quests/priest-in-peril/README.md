@@ -177,6 +177,22 @@ Newest first.
 - **fixed (live capture)** The two voices behind the temple door now wear the monks' chat heads
   the recording shows: "Mysterious Voice" 3484, "Mysterious Voice 2" 3486 (the plugin used one
   head, 12240, for both). Unit-tested; the head itself was not seen in a client.
+- **fixed (live capture, 2026-12-23)** Chat heads: 137 of the quest's lines carry the animation live sends with them,
+  where nearly every line had the default (589, right for 10 of them). Ten rsprox.com recordings on normal worlds were read:
+  b63de824bdba4e69aa92d65753388aa8, 3fcb0403010546d3b54fd899e04a13cc, ff298b272aa3422bacb43862f3a02bec,
+  fa1a85db5eac42f38cefcc2750ca4b91, 6128eda81d784b418a1c97bb20e92d65, e68afb9808ff4aff87ca11799ccae242,
+  f1af1a4548214cc99975ccd2dddb7d5f, e17eda3ce5a24aaea111ee7aba5d8353, cd06b7e1b28f4a0b89f455018a1cbbd6 and
+  fe1eb0e6708f4afc83d109e92ec258de. They agree on every line but two. "You have news of Drezel for me?" is 588 and "Well, I
+  went to the temple and spoke to... Drezel. ..." 589 in the two oldest (b63de824 tick 643, 16 October; 3fcb0403 tick
+  10582, 2 November), 554 and 576 in the six since (ff298b27 18003, fa1a85db 20253, 6128eda8 844, e17eda3c 8038, cd06b7e1
+  665, fe1eb0e6 657): live updated the quest between 2 and 8 November, so the newer ones are used. Two rsprox.net
+  recordings (normal worlds, varp 302 at 61) add what follows the quest: "Not really." to the King is 588 (3220, revision
+  232, ticks 9195-9198), and the lost dagger has -1, 590, 588 and 588, or -1 and 589 with a full inventory (365, revision
+  231, ticks 4930-4933 and 4810-4812). There the player asks once and "It's a family heirloom after all!" is a box of its
+  own; ours now does the same. Both are older than live's rewrite of 30 June 2026; our words there are the same.
+  Every line without a recorded head was searched on both sites. Lines none of them
+  shows keep the default. A recorded line repeated in a talk none of them shows gets its head there too: inferred.
+  Covered by `tests/priest-in-peril-chat-heads.test.cjs`.
 - **checked, no change (travel_to)** `travel_to` climbs the temple's stairs: it finds the real
   stairs by name (61189 up at 3417,3492 landing 3416,3493,1; 61190 at the south stairs landing
   3416,3484,1; the click note says the data's id 16671 differs). The captured landings match.

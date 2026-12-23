@@ -284,6 +284,7 @@ test("a grasp does up to 18, a fifth of it through Protect from Magic, on the ti
 
 test("a grasp that hurts binds one time in ten, two in ten once marked, and shows another graphic", async (t) => {
   for (const [marked, roll, binds] of [[false, 0.09, true], [false, 0.15, false], [true, 0.15, true], [true, 0.25, false]]) {
+    const before = steady(t); // the first grasp binds nobody
     const f = actor(t, 100);
     await enter(t, f);
     process_(f, 3);
@@ -292,6 +293,7 @@ test("a grasp that hurts binds one time in ten, two in ten once marked, and show
     await walk(f, marked ? 3032 : 3033, marked ? 5936 : 5937); // onto a Mark of Darkness, or not
     process_(f, 2);
     f.spots.length = 0;
+    before.mock.restore();
     const hits = t.mock.method(PendingHit.prototype, "getTotalDamage", () => 5);
     const mock = t.mock.method(Math, "random", () => roll);
     process_(f);

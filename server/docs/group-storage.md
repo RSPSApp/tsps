@@ -84,6 +84,7 @@ saved, so they were undone." *(ours)*
 - What another member has since taken comes out of the player's own inventory, bank or worn items.
 - What the storage has no place for, as it is full or its group has ended, goes to the player.
 - The last two are kept as an entry in turn, until the player's save has them.
+- Several storages are one sum: what one gives the player can make up for another, and so can a clan's coffer.
 - Entries belong to the storage, so a player who has left the group is settled in the same way.
 
 As the server starts, before anyone can log in, what the stored saves don't hold is undone for every storage
@@ -136,6 +137,7 @@ arrive as the group ends.
 | `interface:closed`, logout | listened | end the session without saving |
 | `player:bootstrap-complete` | listened | settles the player's journal entries |
 | server startup | listened | settles every storage with the stored saves |
+| `journals:settle` `{ player, settled }` | both | a storage or a clan's coffer asks the other to settle first, when the player hasn't enough to make up for theirs; `settled` false: it couldn't |
 
 Tests: `server/tests/group-storage.test.cjs`, `server/tests/group-storage-recovery.test.cjs`
 and `server/tests/stores-settle-at-start.test.cjs`.

@@ -449,6 +449,47 @@ test('one player\'s coffers in two clans are settled together, and another playe
   }
 });
 
+for (const [title, held, given, total] of [
+  ['a player with no coins', 0, 1000, 0],
+  ['a player who is left with some', 0, 400, 0],
+  ['a player who gets some', 0, 1600, 600],
+  ['a player with a full stack', 2147483647, 1000, 2147483647],
+]) {
+  test(`one coffer has no room and another is short: ${title}`, (t) => {
+    const { player, name, clanName } = atCoffer(0);
+    const other = atCoffer(0);
+    if (held) player.getInventory().adds(COINS, held);
+    const save = asSaved(player);
+    hold(t);
+    const dropped = t.mock.method(core.ItemOnGroundManager, 'register');
+    // Neither is in their save: `given` out of the first, which is full by now, and 1,000 into the second, since spent.
+    const entry = { account: Core.accountOf(player), profile: 'main' };
+    Store.byName(clanName).cofferJournal = [{ ...entry, sequence: 1, delta: -given }];
+    Store.byName(other.clanName).cofferJournal = [{ ...entry, sequence: 2, delta: 1000 }];
+    setCoffer(clanName, 2147483647);
+    setCoffer(other.clanName, 0);
+    for (let round = 0; round < 2; round++) {
+      const back = login(name, save);
+      assert.deepEqual([wealthOf(back), onDisk(clanName).coffer, onDisk(other.clanName).coffer], [total, 2147483647, 0], `login ${round + 1}`);
+      assert.deepEqual([onDisk(clanName), onDisk(other.clanName)].map(({ cofferJournal }) => cofferJournal.map(({ delta }) => delta)),
+        [[-given], [Math.min(1000, held + given)]]);
+    }
+    assert.equal(dropped.mock.callCount(), 0);
+  });
+}
+
+test('the bank\'s search tab holds no coins of its own', (t) => {
+  const { player, clanName } = atCoffer(0);
+  player.getBank(0).add(new core.Item(COINS, 100), false);
+  player.getBank(core.Bank.BANK_SEARCH_TAB_INDEX).add(new core.Item(COINS, 100), false);
+  hold(t);
+  Store.byName(clanName).cofferJournal = [{ account: Core.accountOf(player), profile: 'main', sequence: 1, delta: 1000 }];
+  setCoffer(clanName, 0);
+  Hall.useCoffer({ player });
+  assert.equal(player.getBank(0).getAmount(COINS), 0);
+  assert.deepEqual(onDisk(clanName).cofferJournal.map(({ delta }) => delta), [100]);
+});
+
 test('a clans file that can\'t be written settles nothing, and the coffer stays shut until it is', (t) => {
   t.mock.method(console, 'error', () => {});
   const { player, name, clanName } = atCoffer(1000);

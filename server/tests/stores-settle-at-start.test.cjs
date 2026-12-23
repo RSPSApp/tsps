@@ -328,6 +328,38 @@ test("a coffer with no room for all of it leaves the rest to the player", async 
   await backend.flush();
 });
 
+for (const [title, given, left] of [["just as much", 5, 0], ["more", 7, 2], ["less", 3, 0]]) {
+  // The first of these has no room for what a player took out, and the second is short of 5 they put in.
+  for (const [full, short] of [["a clan's coffer", "a clan's coffer"], ["Group Storage", "Group Storage"], ["a clan's coffer", "Group Storage"], ["Group Storage", "a clan's coffer"]]) {
+    test(`${full} with no room and ${short} that is short, after a start: ${title} comes back`, async (t) => {
+      serial += 1;
+      const player = newPlayer(`both${serial}`);
+      const id = full === short && full === "Group Storage" ? WHIP : COINS;
+      await store(player);
+      const keys = [[full, -given, MAX], [short, 5, 0]].map(([name, amount, coffer], at) => {
+        serial += 1;
+        const { key } = STORES[name].make(1);
+        const entry = { profile: "main", sequence: 1 };
+        if (name === "Group Storage") {
+          const slots = coffer ? Array.from({ length: Store.MAX_CAPACITY }, (_, slot) => ({ id: 1 + slot, amount: 1 })) : [];
+          Store.commit(key, slots, [{ ...entry, account: STORES[name].account(player), sequence: at + 1, items: [[id, amount]] }]);
+        } else {
+          Object.assign(ClanStore.byKey(key), { coffer, cofferJournal: [{ ...entry, account: Clans.accountOf(player), sequence: at + 1, delta: amount }] });
+          ClanStore.save();
+        }
+        return key;
+      });
+      start();
+      start();
+      assert.deepEqual([STORES[full].journal(keys[0]), STORES[short].journal(keys[1])].map(([entry]) => entry.items?.[0][1] ?? entry.delta), [-given, 5]);
+      const back = login(player.getUsername()).player;
+      assert.equal(held(back, id, NOTED_WHIP), left);
+      assert.equal(back.getInventory().getAmount(id === WHIP ? NOTED_WHIP : id), left);
+      await backend.flush();
+    });
+  }
+}
+
 test("one storage whose entries can't be read leaves the others to be settled", async (t) => {
   t.mock.method(console, "error", () => {});
   const kind = STORES["Group Storage"];

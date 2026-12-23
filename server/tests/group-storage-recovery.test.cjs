@@ -14,6 +14,7 @@ process.env.PLAYER_SAVE_DATABASE_PATH = path.join(dir, "players.sqlite");
 process.env.PLAYER_SAVE_IMPORT_LEGACY_JSON = "0";
 process.env.TSPS_GROUP_STORAGE_FILE = path.join(dir, "group-storage.json");
 process.env.TSPS_GROUPS_FILE = path.join(dir, "groups.json");
+process.env.TSPS_CLANS_FILE = path.join(dir, "clans.json");
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
@@ -23,6 +24,8 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const { Misc } = require("../dist/util/Misc");
 const { Access, Buttons, Journal, Session, Store } = require("../plugins/interface/GroupStorage.plugin")._test;
 const Groups = require("../plugins/interface/Grouping.plugin")._test.Store;
+const Clans = require("../plugins/interface/clans/Core.Clans");
+const ClanStore = require("../plugins/interface/clans/Store.Clans");
 
 const WHIP = 4151, NOTED_WHIP = 4152, COINS = 995;
 let core, backend, next = 1900, serial = 0;
@@ -106,9 +109,10 @@ function holdWrites() {
 /** What `player` would be stored as now, as text: a save applied to a player shares its items with them. */
 const saveOf = (player) => JSON.stringify(PlayerSave.fromPlayer(player), backend.replacer.bind(backend));
 
-/** The storage file read again, and this member logged in with `save`. */
+/** The files read again, and this member logged in with `save`. */
 function login(player, save) {
   Store.reset();
+  ClanStore.reset();
   const back = newPlayer(player.getUsername());
   backend.hydratePlayerSave(JSON.parse(save, backend.reviver.bind(backend))).applyToPlayer(back);
   PM.emitCustomEvent("player:bootstrap-complete", { player: back, username: back.getUsername() });
@@ -228,6 +232,54 @@ test("a member who has left the group is settled, with the group still there or 
   Store.end(id, 1234);
   const otherBack = login(other, otherSave);
   assert.deepEqual([heldBy(otherBack, WHIP), stored(id, WHIP)], [1, 0]);
+});
+
+const FULL = () => Array.from({ length: Store.MAX_CAPACITY }, (_, slot) => ({ id: 1 + slot, amount: 1 }));
+/** Leaves `amount` of `id` in the journal of a storage with these slots: moved after the player's save. */
+const unsaved = (player, groupId, slots, sequence, id, amount) =>
+  Store.commit(groupId, slots, [{ account: String(encoded(player.getUsername())), profile: "main", sequence, items: [[id, amount]] }]);
+
+for (const [title, given, left] of [["just as much", 5, 0], ["more", 7, 2], ["less", 3, 0]]) {
+  test(`one storage has no room and another is short: the first gives back ${title}`, async (t) => {
+    const { id: short, members: [player] } = groupOf(1);
+    const { id: full } = groupOf(1);
+    const save = saveOf(player);
+    t.after(holdWrites());
+    unsaved(player, short, [], 1, WHIP, 5);
+    unsaved(player, full, FULL(), 2, WHIP, -given);
+    for (let round = 0; round < 2; round++) {
+      assert.equal(heldBy(login(player, save), WHIP, NOTED_WHIP), left, `login ${round + 1}`);
+      assert.deepEqual([short, full].map((id) => Store.journalOf(id).map(({ items }) => items)), [[[[WHIP, Math.min(5, given)]]], [[[WHIP, -given]]]]);
+    }
+  });
+}
+
+for (const giver of ["the storage", "the coffer"]) {
+  test(`a storage and a clan's coffer: what ${giver} has no room for makes up for the other`, async (t) => {
+    const { id, members: [player] } = groupOf(1);
+    Clans.createClan(`Both ${serial}`, [player]);
+    const save = saveOf(player);
+    t.after(holdWrites());
+    const amount = giver === "the storage" ? -5 : 5;
+    unsaved(player, id, amount < 0 ? FULL() : [], 1, COINS, amount);
+    const clan = ClanStore.byName(`Both ${serial}`);
+    Object.assign(clan, { coffer: amount < 0 ? 0 : 2147483647, cofferJournal: [{ account: Clans.accountOf(player), profile: "main", sequence: 1, delta: -amount }] });
+    ClanStore.save();
+    for (let round = 0; round < 2; round++) {
+      assert.equal(heldBy(login(player, save), COINS), 0, `login ${round + 1}`);
+      assert.deepEqual([Store.journalOf(id)[0].items, ClanStore.byName(`Both ${serial}`).cofferJournal[0].delta], [[[COINS, amount]], -amount]);
+    }
+  });
+}
+
+test("the bank's search tab holds nothing of its own", async (t) => {
+  const { id, members: [player] } = groupOf(1);
+  t.after(holdWrites());
+  for (const tab of [0, core.Bank.BANK_SEARCH_TAB_INDEX]) player.getBank(tab).add(new core.Item(WHIP, 2), false);
+  unsaved(player, id, [], 1, WHIP, 5);
+  assert.equal(Journal.recover(player), true);
+  assert.equal(player.getBank(0).getAmount(WHIP), 0);
+  assert.deepEqual(Store.journalOf(id).map(({ items }) => items), [[[WHIP, 2]]]);
 });
 
 test("a member who can't be saved moves nothing", async () => {

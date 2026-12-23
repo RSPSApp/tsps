@@ -20,11 +20,17 @@ const SEQUENCE_ATTRIBUTE = "group-storage:sequence";
 /** Ours. */
 const UNDONE = "Your last group storage changes weren't saved, so they were undone.";
 
+/** Players whose entries are being settled now. */
+const settling = new WeakSet();
+
 let api;
 
 function init(pluginApi) {
   api = pluginApi;
   api.persistAttribute(SEQUENCE_ATTRIBUTE, 0);
+  api.onCustomEvent("journals:settle", (request) => {
+    if (!recover(request.player)) request.settled = false;
+  });
 }
 
 function characterOf(player) {
@@ -76,10 +82,13 @@ function forgetOnceStored(player) {
     .catch((error) => console.error("[group-storage] Keeping journal entries: the player save isn't stored yet", error));
 }
 
+/** The player's bank tabs; the search tab repeats what is in the others. */
+const bankTabs = (player) => (player.getBanks?.() ?? []).filter((_, tab) => tab !== api.core.Bank.BANK_SEARCH_TAB_INDEX);
+
 /** The player's slots that hold `id` or its note, as { container, slot, amount }: inventory, bank, then worn. */
 function slotsHolding(player, id) {
   const ids = [id, Items.notedOf(id)].filter((own) => own > 0);
-  return [player.getInventory(), ...(player.getBanks?.() ?? []), player.getEquipment()].filter(Boolean)
+  return [player.getInventory(), ...bankTabs(player), player.getEquipment()].filter(Boolean)
     .flatMap((container) => container.getItems().flatMap((item, slot) =>
       (item && ids.includes(item.getId()) && item.getAmount() > 0 && !item.getMeta?.() ? [{ container, slot, amount: item.getAmount() }] : [])));
 }
@@ -124,39 +133,32 @@ function takeOut(slots, id, amount) {
 }
 
 /**
- * One storage as if the `lost` entries never happened: { slots, own }. `own` is the player's part, as
- * [[id, amount]]: what another member has since taken comes out of their own items (above 0), and what
- * the storage has no place for, as it is full or its group has ended, goes to them (below 0).
- * `promised` counts what is already to be taken from them.
+ * One storage without `net` ([[id, amount]], above 0 deposited): { slots, left }. `left` is what it is
+ * short of (above 0), as another member has since taken it, and what it has no place for (below 0), as
+ * it is full or its group has ended. Takes first, to make room for what goes back.
  */
-function undone(player, groupId, lost, promised) {
+function without(groupId, net) {
   const slots = Store.slotsOf(groupId, Store.MAX_CAPACITY);
   const ended = Store.endedAt(groupId) > 0;
-  const net = new Map();
-  for (const [id, amount] of lost.flatMap((entry) => entry.items)) net.set(id, (net.get(id) ?? 0) + amount);
-  const own = [];
-  for (const [id, amount] of net) {
-    if (amount > 0) {
-      const before = promised.get(id) ?? 0;
-      const theirs = Math.min(takeOut(slots, id, amount), heldBy(player, id) - before);
-      if (theirs > 0) own.push([id, theirs]);
-      promised.set(id, before + theirs);
-    } else if (amount < 0) {
-      const over = ended ? -amount : putBack(slots, id, -amount);
-      if (over > 0) own.push([id, -over]);
-    }
-  }
-  return { slots, own };
+  const left = [];
+  for (const [id, amount] of net) if (amount > 0) left.push([id, takeOut(slots, id, amount)]);
+  for (const [id, amount] of net) if (amount < 0) left.push([id, ended ? amount : -putBack(slots, id, -amount)]);
+  return { slots, left: left.filter(([, amount]) => amount !== 0) };
 }
 
-/** The player's part of what was undone. */
+/** [[id, amount]] with each id once. */
+function summed(items) {
+  const net = new Map();
+  for (const [id, amount] of items) net.set(id, (net.get(id) ?? 0) + amount);
+  return [...net].filter(([, amount]) => amount !== 0);
+}
+
+/** The player's part of what was undone, taken from them (above 0) before the rest is given. */
 function settle(player, own) {
   let worn = false;
+  for (const [id, amount] of own) if (amount > 0) worn = takeFrom(player, id, amount) || worn;
   for (const [id, amount] of own) {
-    if (amount > 0) {
-      worn = takeFrom(player, id, amount) || worn;
-      continue;
-    }
+    if (amount > 0) continue;
     const noted = amount < -1 ? Items.notedOf(id) : -1;
     player.getInventory().forceAdd(player, new api.core.Item(noted > 0 ? noted : id, -amount));
   }
@@ -167,51 +169,63 @@ function settle(player, own) {
   api.core.BonusManager?.update?.(player);
 }
 
+/** Whether what else the player has in a journal is settled: it can give them what they owe here. */
+function settledElsewhere(player) {
+  const request = { player, settled: true };
+  api.emitCustomEvent("journals:settle", request);
+  return request.settled;
+}
+
 /**
  * At login, and before a storage opens: undoes what the player's save doesn't hold, and lets the rest
- * go once it is stored. The player's part of an undone entry is an entry of its own, so that it is
- * settled once too. False when it couldn't be written; the entries and the player then stay as they were.
+ * go once it is stored. What a storage is short of comes out of the player's own items, and what it has
+ * no place for goes to them; that part is an entry of its own, so that it is settled once too. Their
+ * storages are one sum: what one gives can make up for another. False when it couldn't be written; the
+ * entries and the player then stay as they were.
  */
 function recover(player) {
-  const character = characterOf(player);
-  const saved = sequenceOf(player);
-  const isLost = (entry) => isCharacter(entry, character) && entry.sequence > saved;
+  if (settling.has(player)) return true;
+  settling.add(player);
   try {
-    const open = Store.all().filter(([, { journal }]) => journal.some(isLost));
-    if (open.length) {
-      const promised = new Map();
-      const owed = [];
-      const changes = open.map(([groupId, { journal }]) => {
-        const { slots, own } = undone(player, groupId, journal.filter(isLost), promised);
-        const kept = journal.filter((entry) => !isLost(entry));
-        if (own.length) kept.push({ ...character, sequence: saved + 1, items: own });
-        owed.push(...own);
-        return [groupId, slots, kept];
-      });
-      Store.replace(changes);
-      if (owed.length) {
-        player.setAttribute(SEQUENCE_ATTRIBUTE, saved + 1);
-        settle(player, owed);
-        api.emitCustomEvent("persistence:save", { player, reason: "group-storage" });
-      }
-      player.sendMessage(UNDONE);
-    }
+    if (!settleStorages(player)) return false;
   } catch (error) {
     console.error("[group-storage] Couldn't settle a storage", error);
     return false;
+  } finally {
+    settling.delete(player);
   }
   forgetOnceStored(player);
   return true;
 }
 
-/** A storage without `net` ([[id, amount]], above 0 deposited): takes first, to make room for what goes back. */
-function undoStored(groupId, net) {
-  const slots = Store.slotsOf(groupId, Store.MAX_CAPACITY);
-  const ended = Store.endedAt(groupId) > 0;
-  const left = [];
-  for (const [id, amount] of net) if (amount > 0) left.push([id, takeOut(slots, id, amount)]);
-  for (const [id, amount] of net) if (amount < 0) left.push([id, ended ? amount : -putBack(slots, id, -amount)]);
-  return { state: slots, left };
+function settleStorages(player) {
+  const character = characterOf(player);
+  const saved = sequenceOf(player);
+  const isLost = (entry) => isCharacter(entry, character) && entry.sequence > saved;
+  const parts = Store.all().filter(([, { journal }]) => journal.some(isLost)).map(([groupId, { journal }]) => ({
+    groupId, kept: journal.filter((entry) => !isLost(entry)),
+    ...without(groupId, summed(journal.filter(isLost).flatMap((entry) => entry.items))),
+  }));
+  if (!parts.length) return true;
+  const all = parts.flatMap(({ left }) => left);
+  if (summed(all).some(([id, amount]) => amount > heldBy(player, id)) && !settledElsewhere(player)) return false;
+  const carried = new Map(all.map(([id]) => [id, heldBy(player, id)]));
+  for (const [id, amount] of all) if (amount < 0) carried.set(id, carried.get(id) - amount);
+  const owed = [];
+  const changes = parts.map(({ groupId, slots, left, kept }) => {
+    const own = left.map(([id, amount]) => [id, Math.min(amount, carried.get(id))]).filter(([, amount]) => amount !== 0);
+    for (const [id, amount] of own) if (amount > 0) carried.set(id, carried.get(id) - amount);
+    owed.push(...own);
+    return [groupId, slots, own.length ? [...kept, { ...character, sequence: saved + 1, items: own }] : kept];
+  });
+  Store.replace(changes);
+  if (owed.length) {
+    player.setAttribute(SEQUENCE_ATTRIBUTE, saved + 1);
+    settle(player, summed(owed));
+    api.emitCustomEvent("persistence:save", { player, reason: "group-storage" });
+  }
+  player.sendMessage(UNDONE);
+  return true;
 }
 
 /** As the server starts (SettleAtStart). */
@@ -223,7 +237,10 @@ function settleStored() {
     journals: () => Store.all().filter(([, { journal }]) => journal.length).map(([key, { journal }]) => ({ key, journal })),
     itemsOf: (entry) => entry.items,
     entryOf: (character, items) => ({ ...character, items }),
-    undo: undoStored,
+    undo(groupId, net) {
+      const { slots, left } = without(groupId, net);
+      return { state: slots, left };
+    },
     write: (changes) => Store.replace(changes.map(({ key, state, journal }) => [key, state, journal])),
   });
 }

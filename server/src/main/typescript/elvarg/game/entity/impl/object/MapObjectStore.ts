@@ -102,8 +102,10 @@ export class MapObjectStore extends Map<number, GameObject[]> {
         if (objects.length === 0) return undefined;
         region.tiles--;
         this.packedTiles--;
-        super.set(key, objects);
-        return objects;
+        // An array that was pushed to keeps room for more, which adds up over millions of tiles.
+        const exact = objects.length === 1 ? [objects[0]] : objects.slice();
+        super.set(key, exact);
+        return exact;
     }
 
     public override has(key: number): boolean {
@@ -244,13 +246,13 @@ export class MapObjectStore extends Map<number, GameObject[]> {
 
     /** The packed region a key belongs to, if it has one. */
     private packedAt(key: number): PackedRegion | undefined {
-        if (!(key >= 0 && key < KEY_LIMIT)) return undefined;
+        if (!isTile(key)) return undefined;
         return this.regions[regionOf(key)];
     }
 
     /** A tile used while its region is still loading (a neighbour's load can look over the border). */
     private sealFor(key: number): void {
-        if (key >= 0 && key < KEY_LIMIT) this.seal(regionOf(key));
+        if (isTile(key)) this.seal(regionOf(key));
     }
 
     private sealAll(): void {
@@ -284,6 +286,11 @@ export class MapObjectStore extends Map<number, GameObject[]> {
         }
         return dropped;
     }
+}
+
+/** Whether a key is a tile of the map. A caller's coordinates may have a fraction, which no tile has. */
+function isTile(key: number): boolean {
+    return Number.isInteger(key) && key >= 0 && key < KEY_LIMIT;
 }
 
 function tileOf(row: number): number {

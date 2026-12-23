@@ -113,6 +113,24 @@ test('keys that are not map tiles are ordinary Map keys', () => {
   assert.equal(store.unpackedTiles, 0);
 });
 
+test('a key between two tiles finds nothing and leaves the tile its objects', () => {
+  const at = key(3200, 3200);
+  for (const odd of [key(3200, 3200.5), at + 0.25]) {
+    const store = packed([[900, 3200, 3200, 0, 10, 0]]);
+    assert.equal(store.get(odd), undefined);
+    assert.equal(store.has(odd), false);
+    assert.equal(store.delete(odd), false);
+    store.set(odd, []);
+    assert.equal(store.size, 2);
+    assert.deepEqual(store.get(at).map(seen), [[900, 3200, 3200, 0, 10, 0]]);
+    // The same while the region's objects are still being added.
+    const loading = new MapObjectStore();
+    loading.addPacked(900, 3200, 3200, 0, 10, 0);
+    assert.equal(loading.get(odd), undefined);
+    assert.deepEqual(loading.get(at).map(seen), [[900, 3200, 3200, 0, 10, 0]]);
+  }
+});
+
 test('random reads and writes match a plain Map', () => {
   let state = 6036;
   const random = (n) => (state = state * 48271 % 2147483647) % n;

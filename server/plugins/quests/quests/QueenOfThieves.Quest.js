@@ -4,7 +4,7 @@
  * Words come from the "The Queen of Thieves" transcript page; this plugin supplies
  * the variant selector for Tomas Lawry (7904), Robert O'Reilly (7905), Devan Rutter
  * (7906), the Queen of Thieves (7908) and the poor-looking locals (6982-6985/7923),
- * the prose-condition answers, the start hook, the stew hand-in, the sewers manhole
+ * the prose-condition answers, the start, the stew hand-in, the sewers manhole
  * and Warrens tent doorway, the non-combat murder of Conrad King (7907, "Murder"
  * option -> "Brutally."/"Softly." choice, no combat), the Councillor Hughes chest,
  * the letter hand-in and the Lady Shauna reward.
@@ -62,11 +62,10 @@ module.exports = function registerQueenOfThievesQuest(api) {
     CountdownTask,
     TimedObjectReplacementTask,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 
   const PAGE = "The Queen of Thieves";
-  const START_HOOK = "quest:the-queen-of-thieves:start";
 
   const VARP_PISCQUEST = 1672; // piscquest_main
   const VARBIT_PISCQUEST_STAGE = 6037; // piscquest, bits 0-5
@@ -153,6 +152,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
     NpcIdentifiers.POOR_LOOKING_WOMAN_2, // 6985
     NpcIdentifiers.POOR_LOOKING_WOMAN_3, // 7923
   ]);
+
+  /** The speaker of a poor looking man's or woman's lines on the transcript page. */
+  const POOR_LOOKING_SPEAKER = "Poor looking man/woman";
 
   const STEW_ITEM_ID = ItemIdentifiers.STEW; // 2003
   const STEW_ITEM_ID_2 = ItemIdentifiers.STEW_2; // 2004
@@ -359,15 +361,6 @@ module.exports = function registerQueenOfThievesQuest(api) {
     return null;
   }
 
-  /** The "Yes." start option carries the quest slug; commit the start there. */
-  function handleStartHook(event) {
-    const { player, npcId, hook } = event;
-    if (hook !== START_HOOK || npcId !== TOMAS_LAWRY_NPC_ID) return;
-    if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
-    if (!meetsRequirements(player)) return;
-    quest.setStage(player, STAGE_STARTED);
-  }
-
   /**
    * Stage changes on the line live makes them on. The event arrives as the conversation is
    * built, so each change waits in the line's `before`, which runs as the line comes up.
@@ -385,6 +378,29 @@ module.exports = function registerQueenOfThievesQuest(api) {
         }
         player.getInventory().adds(FISHERS_FLUTE_ITEM_ID, 1);
       });
+    }
+    if (event.npcId === TOMAS_LAWRY_NPC_ID) {
+      // Live starts the quest on this line, once "Absolutely." is continued, not on "Yes." (rsprox.com 217b60fc
+      // ticks 342-345, and four more recordings).
+      if (/^Excellent\. The Saviours of Kourend must have their headquarters somewhere nearby\./.test(text)) {
+        chain(event, "before", () => {
+          if (quest.getStage(player) !== STAGE_NOT_STARTED || !meetsRequirements(player)) return;
+          quest.setStage(player, STAGE_STARTED);
+          player.sendMessage(questStartMessage(player, PAGE));
+        });
+      }
+      return;
+    }
+    if (POOR_LOOKING_NPC_IDS.has(event.npcId)) {
+      // The transcript's one label for both; live names the one spoken to ("Poor looking woman", 217b60fc tick 383).
+      if (event.step?.speaker === POOR_LOOKING_SPEAKER) event.speakerName = event.definition.getName();
+      // Live: varbit 2 as Robert is named (217b60fc tick 393, d1745173 tick 419), not on Talk-to.
+      if (/^However, word on the streets is that Robert O'Reilly/.test(text)) {
+        chain(event, "before", () => {
+          if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_ASKED_LOCALS);
+        });
+      }
+      return;
     }
     if (event.npcId === ROBERT_OREILLY_NPC_ID) {
       // Capture tick 3783: varbit 3 as Robert names his price, stew in the inventory or not.
@@ -496,7 +512,6 @@ module.exports = function registerQueenOfThievesQuest(api) {
       startTranscript(api, player, event.npcId, PAGE, POOR_LOOKING_AGAIN_VARIANT);
       return;
     }
-    quest.setStage(player, STAGE_ASKED_LOCALS);
     startTranscript(api, player, event.npcId, PAGE, POOR_LOOKING_FIRST_VARIANT);
   }
 
@@ -927,7 +942,6 @@ module.exports = function registerQueenOfThievesQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleAppearanceBootstrap);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onNpcInteraction("Conrad King", { Murder: murderConrad });

@@ -3,7 +3,7 @@
 `server/plugins/npcs/DormantNpcs.plugin.js`, with data in `server/data/definitions/dormant-npcs.json`: NPCs that lie dormant until woken, rise as their awake form, fight, and sink back after resting. Each family in the data has its dormant and awake ids, its rise and sink animations (with their lengths in ticks), and what wakes it:
 - `approach`: the disguised crabs below, woken by a player stepping next to them;
 - `attacked`: wyrms and wyrmlings, superior Shadow Wyrms included, woken when a player attacks them; they never attack while dormant ([wyrms.md](wyrms.md));
-- `picked`: Zanaris' zygomites, woken when a player picks their Fungi (below).
+- `picked`: Zanaris' zygomites and the Ancient Zygomites, woken when a player picks their Fungi (below).
 
 Anything still rising can't attack (a `canAttack` check). Before this, the plugin only handled crabs (`DisguisedCrabs`); the persisted rock-crab kill count keeps its old name, `disguised-crabs:rock-crab-kills`.
 
@@ -99,7 +99,16 @@ Picking needs no Slayer level: the capture's player had under 57 Slayer and stil
 - melee, with sound `unarmed_punch` (2566);
 - ranged, with the spore projectile `slayer_zygomite_spores_spotanim` (576; start 35, end 40-45, heights 92 to 124) and sounds `zygo_spore_cast_and_fire` (1965) and `zygo_spore_impact` (1966, delay 40-45).
 
-Fossil Island's Ancient Fungi (471 to 7797) work the same way, but have only Leagues captures, so they aren't in the data yet.
+## Ancient Zygomites (Fossil Island and the Stalker Den)
+
+Both places spawn only the caps, 471, which show "Ancient Fungi" (8690) with Pick and stand still: 27 in Fossil Island's Mushroom Forest and nine in the Stalker Den. The Wiki's Ancient Zygomite page says they first appear as fungi in both. A cap turns into the zygomite (7797, level 109) in place.
+
+**Picking** is from Leagues V recordings (rsprox 86, 572 and 1844, rev 227; eight picks on Fossil Island): no normal-world recording shows one. A normal-world recording (3040, rev 231) does show the pair, 471 transformed to 7797 and fighting. Tick 0 is the player's arrival next to the cap:
+1. Tick 1: the player plays 3335 with sound 2581, as at Zanaris.
+2. Tick 2: the cap, still a cap, plays `zygomite_fade_out` (3329) with spotanim `slayer_ancient_zygomite_jump_out_spotanim_large` (1391) and sound `zygo_grow` (1963): `capRise` in the data.
+3. Tick 4: it transforms into the zygomite, facing the picker, with no animation of its own and its options on. It attacks on that same tick in four of the eight picks (`revealTicks` 0).
+
+**Ours:** the refusal while fighting and the rest rules are Zanaris'. No recording shows a cap picked during a fight, or an unkilled Ancient Zygomite turning back.
 
 ## Aggression tolerance (core)
 

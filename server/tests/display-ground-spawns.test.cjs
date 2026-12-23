@@ -8,7 +8,7 @@ const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loa
 
 h.key = "olafs_quest";
 before(async () => {
-  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953], [3616, 3197]], { definitions: true });
+  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953], [3616, 3197], [3168, 2413], [3133, 2413], [3184, 3726], [2650, 3218]], { definitions: true });
   new GroundItemSpawnDefinitionLoader().load();
 });
 after(h.teardown);
@@ -103,4 +103,20 @@ test("Trouble Brewing's guides: two takes in one tick give one guide, and the ne
   await take(f, DISPLAY, at);
   assert.equal(has(f, GUIDE), 2, "free to take again once it has finished");
   assert.deepEqual(f.animations.map(({ id }) => id), [827, 827]);
+});
+
+test("the Summer Shore's keepsakes: neither a take nor Telekinetic Grab gets one", async (t) => {
+  for (const [id, at] of [[31251, [3172, 2428, 0]], [31252, [3167, 2423, 0]], [31253, [3168, 2399, 0]], [31254, [3133, 2413, 1]]]) {
+    assert.ok(pile(id, at), `${id} lies there`);
+    const f = visitor(t, at);
+    f.animations.length = 0;
+    await take(f, id, at);
+    assert.deepEqual(texts(f), ["You shouldn't go taking things without permission."], `${id}`);
+    assert.deepEqual(f.animations, []);
+    f.messages.length = 0;
+    await grab(f, id, at);
+    assert.deepEqual(texts(f), ["You can't cast this spell on that object."], `${id}`);
+    assert.equal(has(f, id), 0);
+    assert.ok(pile(id, at), "still there");
+  }
 });

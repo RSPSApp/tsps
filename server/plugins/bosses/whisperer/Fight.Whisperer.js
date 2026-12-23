@@ -131,7 +131,9 @@ class Fight {
     move(this.player);
     // Capture 3285: the boss telejumps between the realms and stays in view (a plain moveTo
     // hides it for a tick); the tentacles are removed and added again, as a moveTo does.
-    move(this.boss, true);
+    // Beaten, she stays in the Shadow Realm: out of view once the player is back (3281, 5850).
+    if (!this.over)
+      move(this.boss, true);
     for (const tentacle of this.tentacles) {
       move(tentacle.npc);
       tentacle.x += offset;
@@ -139,7 +141,8 @@ class Fight {
     }
     this.shadow = shadow;
     // Capture 3281: the boss swaps slot 0 to 49220 in the Shadow Realm, tentacles add two slots.
-    Common.models(this.boss, shadow ? [Common.data.models.bossShadowSlot0] : null);
+    if (!this.over)
+      Common.models(this.boss, shadow ? [Common.data.models.bossShadowSlot0] : null);
     for (const tentacle of this.tentacles)
       Common.models(tentacle.npc, shadow ? Common.data.models.tentacleShadow : null);
     this.entrance(shadow ? Common.data.objects.entranceShadow : Common.data.objects.escape);
@@ -441,6 +444,8 @@ class Fight {
     Common.sync(this);
   }
   fadeOutOfShadow() {
+    if (this.session.ended || !this.player.isRegistered())
+      return;
     const fade = Common.data.killFade, sender = this.player.getPacketSender();
     sender.sendClientScript(fade.script, 0, 255, 0, 0, fade.cycles);
     Common.sound(this.player, fade.sound);
@@ -536,6 +541,26 @@ function bindingCounter(event) {
   if (['BIND', 'SNARE', 'ENTANGLE', 'ICE_RUSH', 'ICE_BURST', 'ICE_BLITZ', 'ICE_BARRAGE'].some(name => CombatSpells[name] === spell))
     event.forceAccurate = true;
 }
+/**
+ * A kill in the Shadow Realm: the player is back in the cathedral the tick before the kill count and the loot
+ * (3281, 5845-5851: death animation, +4 fade out, +5 back as it fades in, +6 the count). Desert Treasure II's kill
+ * fades with the count instead (1703, 16245-16252), from onDeath.
+ */
+function onDeathAnimation({ npc }) {
+  const fight = fightOf(npc);
+  if (!fight || npc !== fight.boss || !fight.over || fight.session.quest || !fight.shadow)
+    return;
+  Common.later(npc.getCurrentDefinition().getDeathTicks() - Common.data.killFade.beforeCount, () => fight.fadeOutOfShadow());
+}
+/** She falls in the Shadow Realm, but her loot lies on the same tile of the cathedral, where the player goes. */
+function lootLocation(event) {
+  if (fightOf(event.npc)?.boss === event.npc)
+    event.location = materialTwin(event.location);
+}
+function materialTwin(at) {
+  const { arena, realmOffset } = Common.data.site;
+  return at.getX() < arena[0] ? new Common.core.Location(at.getX() + realmOffset, at.getY(), at.getZ()) : at;
+}
 function onDeath({ npc }) {
   const fight = fightOf(npc);
   if (!fight)
@@ -547,8 +572,7 @@ function onDeath({ npc }) {
   if (!fight.over || fight.stopped || fight.session.ended || fight.wonAlready)
     return;
   fight.wonAlready = true;
-  // The fade out of the Shadow Realm comes with the kill count, after the death animation, not on the
-  // lethal hit (1703: last hit 16244, fade and count 16251; 3281: 2754, 2759).
+  // Still there only in the quest's kill, whose fade comes with the kill count (1703, 16251).
   if (fight.shadow)
     fight.fadeOutOfShadow();
   const player = fight.player;
@@ -587,13 +611,24 @@ function onDeath({ npc }) {
  */
 function wonQuest(fight) {
   const { player, boss } = fight;
-  const at = boss.getLocation(), offset = Common.data.site.realmOffset;
-  const x = at.getX() < Common.data.site.arena[0] ? at.getX() + offset : at.getX();
-  Common.api.emitCustomEvent('whisperer:quest-kill', { player, x, y: at.getY(), z: 0 });
+  const at = materialTwin(boss.getLocation());
+  Common.api.emitCustomEvent('whisperer:quest-kill', { player, x: at.getX(), y: at.getY(), z: 0 });
   Common.later(1, () => {
-    if (!fight.session.ended)
-      fight.session.area.leave(player, false);
+    if (fight.session.ended)
+      return;
+    keepFloor(player, fight.session.area);
+    fight.session.area.leave(player, false);
   });
+}
+/**
+ * The quest's player stays standing in the cathedral, so what lies in her arena (the loot) outlasts the fight's
+ * instance. Outside it lie the instance's copies of the quest's own keys and schematics, which end with it.
+ */
+function keepFloor(player, area) {
+  const { ItemOnGroundManager } = Common.core;
+  for (const item of ItemOnGroundManager.ownedBy(player.getUsername()))
+    if (item.getPrivateArea() === area && Common.inBounds(Common.data.site.arena, item.getPosition()))
+      ItemOnGroundManager.relocate(item, item.getPosition(), null);
 }
 /** Its own kill count and Combat Achievement; the normal count and records stay put. */
 function wonAwakened(fight) {
@@ -643,10 +678,12 @@ function attach(api) {
   api.onCustomEvent('slayer:target-eligible', slayerEligible);
   api.registerNpcCombatMethodProvider(Common.data.npcs.boss, combatClass());
   api.onNpcBeforeDeath(beforeDeath);
+  api.onNpcDeathAnimation(onDeathAnimation);
   api.onNpcDeath(onDeath);
   api.onNpcHitModify(modifyHit);
   api.onCombatHitRoll(Rewards.attack);
   api.onCombatHitRoll(bindingCounter);
   api.onCustomEvent('npc-drops:context', dropContext);
+  api.onCustomEvent('npc-drops:location', lootLocation);
 }
-module.exports = { Fight, beforeDeath, onDeath, modifyHit, dropContext, bindingCounter, attach };
+module.exports = { Fight, beforeDeath, onDeathAnimation, onDeath, modifyHit, dropContext, bindingCounter, attach };

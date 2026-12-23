@@ -90,14 +90,10 @@ module.exports = function registerWatchtowerQuest(api) {
   // ------------------------------------------------------------------ helpers
 
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
-  function bankHas(player, itemId) {
-    try {
-      return Number(player.getBank?.()?.getAmount?.(itemId) ?? 0) > 0;
-    } catch {
-      return false;
-    }
-  }
-  const owns = (player, itemId) => held(player, itemId) || bankHas(player, itemId);
+  /** Carried or in any bank tab. */
+  const owns = (player, itemId) => api.core.Bank.owns(player, itemId);
+  /** In the bank and not carried: "stored somewhere". */
+  const bankHas = (player, itemId) => !held(player, itemId) && owns(player, itemId);
   const give = (player, itemId) => { if (!held(player, itemId)) player.getInventory().adds(itemId, 1); };
   const take = (player, itemId, amount = 1) => { if (held(player, itemId)) player.getInventory().deleteNumber(itemId, amount); };
   const stage = (player) => quest.getStage(player);

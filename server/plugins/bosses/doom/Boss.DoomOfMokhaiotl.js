@@ -33,8 +33,7 @@
  * orbs); orbs fly with angle 30 and progress 147, rock launches with 50 and 124. From delve 5 a
  * rock flies to cycle 180 (not 210) and bursts 6 ticks after the throw (not 7).
  * Guesses: shockwaves every 100 ticks after the first at delves 1-4; the red orb's impact
- * graphic, 2491 (between the others, on the same animation); orbs landing at cycle 115 from
- * delve 6.
+ * graphic, 2491 (between the others, on the same animation).
  */
 
 const Shared = require("./Shared.DoomOfMokhaiotl");
@@ -52,8 +51,12 @@ const ORB = {
   magic: { projectile: 3379, impact: 2492 },
   melee: { projectile: 3378, impact: 2491 },
 };
-/** Capture: orbs land at cycle 205 at delves 1-2, 175 at 3-4, 145 at 5 (guess: 115 from 6). */
-const ORB_END = [205, 205, 175, 175, 145, 115];
+/**
+ * Capture: orbs land at cycle 205 at delves 1-2, 175 at 3-4 and 145 from delve 5 on (every one
+ * of 58 orbs at delves 5-8 in four recordings, and of 14 at delves 9+ in a fifth). The Wiki's
+ * table reads 115 from delve 6; the recordings don't show it.
+ */
+const ORB_END = [205, 205, 175, 175, 145];
 function orbFlight(level) {
   return { delay: 55, end: ORB_END[Math.min(level, ORB_END.length) - 1], startHeight: 387, endHeight: 100, angle: 30, progress: 147 };
 }
@@ -407,29 +410,31 @@ class AttackCycle {
   }
 
   /**
-   * Wiki: from delve 8 two identical rocks, whose debris never overlap; the first rock's orbs
-   * wait for the second to burst. Guess: the second is thrown 3 ticks after the first.
+   * Capture: from delve 8 one throw (one anim) launches two rocks on the same tick, to the same
+   * tile, the second flying 3 ticks longer (cycles 180 and 270): they burst 6 and 9 ticks on, and
+   * each lands 3 ticks after its burst with its own set of orbs (10 of 10 throws, delves 8 to 49).
+   * Wiki: the two are identical and the second cannot target the first's tiles (burstRock).
    */
   rockThrow() {
     const delve = this.run.delve;
     const style = this.run.random() < 0.5 ? "ranged" : "magic";
-    if (delve.rockThrows < 2) {
-      this.throwRock(style, { orbs: delve.rockOrbs });
-      return;
-    }
-    let first = [];
-    this.throwRock(style, { orbs: 0, landed: (tiles) => { first = tiles; } });
-    this.after(SECOND_ROCK_TICKS, () => this.throwRock(style, { orbs: delve.rockOrbs * 2, exclude: () => first }));
+    this.throwRock(style, { orbs: delve.rockOrbs, rocks: delve.rockThrows });
   }
 
-  throwRock(style, { orbs, exclude = () => [], landed = () => {} }) {
+  throwRock(style, { orbs, rocks = 1 }) {
     const { Animation } = Shared.core();
     const boss = this.boss;
     const at = burstTile(boss, this.player);
     boss.performAnimation(new Animation(ANIM.ROCK_THROW));
-    this.rocksUp++;
-    Shared.projectile(this.run.area, boss, Shared.loc(at), ROCK_LAUNCH[style], rockFlight(this.run.level));
-    this.after(rockBurstTicks(this.run.level), () => landed(this.run.hazards.burstRock(at, style, { orbs, exclude: exclude() })));
+    this.rocksUp += rocks;
+    const level = this.run.level;
+    let earlier = [];
+    for (let rock = 0; rock < rocks; rock++) {
+      const extra = rock * SECOND_ROCK_TICKS;
+      const flight = rockFlight(level);
+      Shared.projectile(this.run.area, boss, Shared.loc(at), ROCK_LAUNCH[style], { ...flight, end: flight.end + 30 * extra });
+      this.after(rockBurstTicks(level) + extra, () => { earlier = earlier.concat(this.run.hazards.burstRock(at, style, { orbs, exclude: earlier })); });
+    }
   }
 
   // ---------------------------------------------------------------- the melee charge

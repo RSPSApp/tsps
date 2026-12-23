@@ -348,6 +348,7 @@ beforeEach(() => {
         handler(event);
       });
     },
+    onServerStartup: () => {},
     onPlayerLogout: (handler) => (hooks.logout = handler),
     onSocialPacket: (handler) => (hooks.social = hooks.social ?? []).push(handler),
     onInterfaceActionClick: (handler) => hooks.clicks.push(handler),

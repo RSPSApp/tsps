@@ -352,20 +352,21 @@ function clickLootItem(event) {
   if (!entry) return;
   const op = event.opId ?? event.action;
   if (op === 4) {
-    player.setEnteredAmountAction({ execute: (value) => takeSome(player, loot, slot, value | 0) });
+    player.setEnteredAmountAction({ execute: (value) => lootOpen(player) && takeSome(player, entry, value | 0) });
     player.getPacketSender().sendEnterAmountPrompt("Enter amount:");
     return;
   }
-  takeSome(player, loot, slot, op === 2 ? 5 : op === 3 ? entry.amount : 1);
+  takeSome(player, entry, op === 2 ? 5 : op === 3 ? entry.amount : 1);
 }
 
-function takeSome(player, loot, slot, amount) {
-  const entry = loot[slot];
-  if (!entry) return;
+/** By the stack and not its slot: the chest may have changed while the amount was asked. */
+function takeSome(player, entry, amount) {
+  const loot = Rewards.lootOf(player);
+  if (!loot.includes(entry)) return;
   entry.amount -= take(player, entry, amount, "inventory");
-  if (entry.amount <= 0) loot.splice(slot, 1);
-  Rewards.setLoot(player, loot);
-  sendLoot(player, loot);
+  const left = loot.filter((other) => other.amount > 0);
+  Rewards.setLoot(player, left);
+  sendLoot(player, left);
 }
 
 // ------------------------------------------------------------------ objects and the spirit

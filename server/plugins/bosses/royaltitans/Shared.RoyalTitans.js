@@ -386,8 +386,8 @@ function hitPlayer(attacker, player, damage) {
   return null;
 }
 
-/** Runs `action` `ticks` ticks from now (at least one). */
-function later(ticks, action) {
+/** Runs `action` `ticks` ticks from now (at least one). It pays `owed`, if given: their logout waits for it (Task.owes). */
+function later(ticks, action, owed = null) {
   const { Task, TaskManager } = core;
   TaskManager.submit(new (class extends Task {
     constructor() {
@@ -396,6 +396,9 @@ function later(ticks, action) {
     execute() {
       this.stop();
       action();
+    }
+    owes(player) {
+      return player === owed;
     }
   })());
 }

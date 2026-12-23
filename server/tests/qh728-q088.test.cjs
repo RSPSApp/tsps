@@ -167,6 +167,7 @@ function setup() {
     isRegistered: () => true,
     isPlayer: () => true,
     sendMessage(message) { messages.push(message); },
+    setRunEnergy() {},
   };
 
   const ItemDefinition = {

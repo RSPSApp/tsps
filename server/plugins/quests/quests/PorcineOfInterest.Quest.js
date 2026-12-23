@@ -163,8 +163,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   const corpseByPlayer = new Map();
   const caves = new WeakMap();
   const notes = new WeakSet();
+  const afterScroll = new WeakSet();
+  const { completionScrollKey } = require("../QuestRuntime");
   const SKELETON_VARIANT = "inside-the-cave-investigating-the-skeleton";
   const NOTE_GROUP = 222;
+  const COMPLETION_SCROLL_GROUP = 153;
   const NOTE_LINES = ["", "", "This is what I get for exploring uncharted caves.", "Looks like I'm trapped down here - My entry", "rope slipped off and now there's nowhere to go", "but deeper. I think I'd be safer just waiting and", "praying for rescue. If anyone finds this, get out", "while you can.", "", "", ""];
 
   const held = (player, itemId, amount = 1) =>
@@ -841,6 +844,11 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       case "w1i1Mg":
         event.handled = true;
         if (quest.getStage(player) >= STAGE_BOUNTY_COLLECTED && !quest.isComplete(player)) {
+          event.end = true; // Her chatbox closes and the scroll opens on this tick; the offer follows the scroll.
+          afterScroll.add(player);
+          // Refilled on the scroll's tick in all five recordings (f63dde9689ae49f994b8686b3d13c38a t7423).
+          player.setRunEnergy(100);
+          player.getPacketSender().sendRunEnergy();
           quest.complete(player);
         }
         return;
@@ -854,6 +862,14 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       default:
         return;
     }
+  }
+
+  /** Spria's task offer opens as the scroll closes (554f05c8cb2a47e583ba6ae4fca47675 t1427). */
+  function scrollClosed({ player, interfaceId }) {
+    if (interfaceId !== COMPLETION_SCROLL_GROUP || completionScrollKey(player) !== quest.key || !afterScroll.delete(player)) return;
+    if (!player.isRegistered() || player.getHitpoints() <= 0) return;
+    startTranscript(api, player, SPRIA_DIALOGUE_NPC_ID, PAGE, "finishing-up-talking-to-spria",
+      steps => steps.slice(steps.findIndex(step => step.id === "w1i1Mg") + 1));
   }
 
   // ==========================================================================
@@ -1147,9 +1163,12 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.SLAYER.getIndex(), amount: SLAYER_XP_REWARD, label: "Slayer" }],
-    scrollItemId: COINS_ITEM_ID,
-    rewardItemLabel: "5,000 Coins",
-    otherRewards: [`${SLAYER_POINTS_REWARD} Slayer reward points`],
+    // The scroll in five public recordings (f63dde9689ae49f994b8686b3d13c38a t7423): the coins were Sarah's, not on it.
+    scrollItemId: SOURHOG_FOOT_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardText: ["1 Quest Point", "1,000 Slayer XP", `${SLAYER_POINTS_REWARD} Slayer Reward Points`, "Some Reinforced Goggles"],
+    completionJingleId: 152, // quest complete 1
     buildJournal,
     onReward: grantRewards,
   });
@@ -1169,6 +1188,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   api.onCustomEvent("npc-dialogue:condition", handleConditionStep);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("interface:closed", noteClosed);
+  api.onCustomEvent("interface:closed", scrollClosed);
   api.onBeforeObjectInteraction(gateCaveRope);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject, { noted: false });

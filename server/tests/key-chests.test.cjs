@@ -45,12 +45,13 @@ const randoms = (...values) => () => (values.length ? values.shift() : 0.5);
 test("every chest, key and loot item is in the cache, and each main table fits its roll", () => {
   for (const entry of Data.get().chests) {
     assert.ok(entry.locId != null, entry.name);
-    assert.equal(CacheDefinitions.getObject(entry.locId).name, ["Crystal chest", "Sinister chest"].includes(entry.name) ? "Closed chest" : entry.name);
+    // The Ancient Vault's chest is the multiloc; what it shows after Desert Treasure II has the name and the option.
+    const shown = CacheDefinitions.getObject(entry.gemChest ? CacheDefinitions.getLocId("dt2_vault_quartz_chest_multi_op") : entry.locId);
+    assert.equal(shown.name, ["Crystal chest", "Sinister chest"].includes(entry.name) ? "Closed chest" : entry.name);
     const total = entry.loot.main.reduce((sum, row) => sum + row.weight, 0);
     if (entry.loot.outOf != null) assert.ok(total <= entry.loot.outOf, `${entry.name}: ${total} > ${entry.loot.outOf}`);
     for (const name of ["Unlock", "Open"]) {
-      const options = CacheDefinitions.getObject(entry.locId).actions;
-      if (options.includes(name)) assert.ok(objects.get(CacheDefinitions.getObject(entry.locId).name)?.[name], `${entry.name} ${name}`);
+      if (shown.actions.includes(name)) assert.ok(objects.get(shown.name)?.[name], `${entry.name} ${name}`);
     }
   }
   assert.equal(Data.get().chests.find((entry) => entry.key === "larranBig").loot.main.reduce((sum, row) => sum + row.weight, 0), 60);
@@ -501,6 +502,80 @@ test("the moon key chest without a key: the Wiki's locked line, no sound; Open, 
   const other = CacheDefinitions.getLocId("chestclosed");
   assert.equal(objects.get("Chest").Open({ player, objectId: other, object: lockerObject() }), false, "other chests fall through");
   assert.equal(objects.get("Chest").Check({ player, objectId: moon().locId, object: lockerObject() }), false, "no count to check");
+});
+
+// The Ancient Vault's chest (Wiki: Chest (Ancient Vault), rev 15433152; rsprox 1827, 3168).
+const QUARTZ = {
+  quartzBlood: ["blood_quartz", [["dragon_platelegs", 1], ["dragon_dart_tip", 100], ["bloodrune", 500], ["potato_tuna+sweetcorn", 100, true], ["runite_ore", 20, true]]],
+  quartzIce: ["ice_quartz", [["mistrune", 500], ["raw_seaturtle", 100, true], ["dragon_arrowheads", 100], ["dragon_platelegs", 1], ["runite_ore", 20, true]]],
+  quartzShadow: ["shadow_quartz", [["raw_monkfish", 100, true], ["soulrune", 500], ["dragon_plateskirt", 1], ["steamrune", 500], ["runite_ore", 20, true]]],
+  quartzSmoke: ["smoke_quartz", [["smokerune", 500], ["raw_mantaray", 100, true], ["dragon_bolts_unfeathered", 100], ["gold_ore", 400, true], ["dragon_javelin_head", 100]]],
+};
+const VAULT_CHEST = CacheDefinitions.getLocId("dt2_vault_quartz_chest_multi"), VAULT_CHEST_OPEN = CacheDefinitions.getLocId("dt2_vault_quartz_chest_open");
+const NO_GEM = "The chest is securely locked. Rather than a key, it looks like gem could fit inside the lock...";
+
+function createQuartzPlayer(keys) {
+  ticks(10); // the chests that the tests above left open
+  const player = createMoonPlayer({ key: 0 });
+  for (const key of keys) player.inventory.set(obj(key), 1);
+  player.boxes = [];
+  player.getDialogueManager = () => ({
+    startDialogues: (chain) => {
+      const box = chain.getDialogues().get(0);
+      player.boxes.push([box.getItemId?.() ?? null, box.getText()]);
+    },
+  });
+  return player;
+}
+
+test("the Ancient Vault's chest: each quartz has its own five rewards, one in five each", () => {
+  for (const [key, [quartz, rewards]] of Object.entries(QUARTZ)) {
+    const entry = chest(key);
+    assert.deepEqual([entry.locId, entry.openLocId, entry.keyId], [VAULT_CHEST, VAULT_CHEST_OPEN, obj(quartz)], key);
+    assert.deepEqual([entry.loot.outOf, entry.loot.main.map((row) => row.weight)], [5, [1, 1, 1, 1, 1]], key);
+    rewards.forEach(([item, amount, noted = false], index) => {
+      assert.deepEqual(Loot.roll(entry, 1, randoms((index + 0.5) / 5)), [{ itemId: obj(item), amount, noted }], `${key} ${item}`);
+    });
+    const name = CacheDefinitions.getItem(entry.keyId).name;
+    assert.ok(itemOnObject.some(([item, object]) => item === name && object === "Chest"), `${name} used on it`);
+  }
+  assert.ok(objects.get("Chest")?.Unlock);
+});
+
+test("opening it with a smoke quartz (rsprox 1827, ticks 564-566): the quartz first, then the line, the loot and its box, open for a tick", () => {
+  const player = createQuartzPlayer(["smoke_quartz"]);
+  const registered = [];
+  const line = "You open the chest and find 400 gold ores inside!";
+  withRandom([3.5 / 5], () => {
+    Chests.openChest(chest("quartzSmoke"), player, lockerObject());
+    assert.equal(player.inventory.get(obj("smoke_quartz")), 0, "gone with the click");
+    assert.deepEqual([player.animations, player.sounds, player.messages], [[[CacheDefinitions.getSeqId("human_openchest"), 10]], [[52, 10]], []]);
+    ticks(1, registered);
+  });
+  assert.deepEqual(player.messages, [`spam: ${line}`]);
+  assert.deepEqual(player.added, [[core.ItemDefinition.forId(obj("gold_ore")).getNoteId(), 400]]);
+  assert.deepEqual(player.sounds.slice(1), [[51, 15], [2582, 0]]);
+  assert.deepEqual(player.boxes, [[obj("gold_ore"), line]]);
+  assert.deepEqual(registered, [VAULT_CHEST_OPEN]);
+  ticks(1, registered);
+  assert.deepEqual(registered, [VAULT_CHEST_OPEN, VAULT_CHEST]);
+  assert.equal(player.attributes.get(Chests.OPENING_ATTRIBUTE), false);
+});
+
+test("the chest without a quartz (rsprox 3168, tick 11202): the line as spam and in a box, with sound 2402", () => {
+  const player = createQuartzPlayer([]);
+  Chests.openChest(chest("quartzBlood"), player, lockerObject());
+  assert.deepEqual([player.messages, player.boxes, player.sounds, player.animations], [[`spam: ${NO_GEM}`], [[null, NO_GEM]], [[2402, 0]], []]);
+});
+
+test("a logout while the chest opens gives the quartz back, and no loot", () => {
+  const player = createQuartzPlayer(["ice_quartz"]);
+  const registered = [];
+  Chests.openChest(chest("quartzIce"), player, lockerObject());
+  PluginManager.emitPlayerLogout({ player, username: "quartz" });
+  assert.deepEqual(player.added, [[obj("ice_quartz"), 1]]);
+  ticks(2, registered);
+  assert.deepEqual([player.added.length, registered], [1, []]);
 });
 
 test("the moon key halves join into a moon key; a crystal half and a moon half don't", () => {

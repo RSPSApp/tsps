@@ -67,6 +67,17 @@ Newest first.
     door 49507 (3168 t12571) or after the aftermath (1703 to t18142). It shows Exit on door 49508, which
     leads to 3296,6425 (2337 t66, 3168 t12667).
   - A finished player who logs out in these rooms stays there; before that they still return to 3510,2971.
+- **fixed** (2026-12-23) Six smaller faults, five of them in the vault and with the Duke.
+  - Asgarnia Smith answers in the vault from the first look round to the last medallion. He was silent from Terry
+    Balando's talk on. The four talks of the chapters go by the medallions placed (Wiki transcript, rev 15410007). Ours:
+    with none placed and none in the pack he gives the talk before them, as the next has the player say they have one.
+  - A medallion on another's statue: "That's the wrong medallion for this statue." (transcript). Nothing happened.
+  - The vault's plaque can be read at any time, after the quest too (3168 [10977]-[10982]).
+  - The Mysterious Figure's six shouts come in turn and are worded by her hitpoints, above 120 or not (transcript; 1703
+    [16891]-[17161]). Eight of the twelve were said, two of them out of turn.
+  - The sleeping Duke's Feed option works, and he takes the two powders too, 5 of his 200 each (Wiki: Duke Sucellus, rev
+    15432780; the quest's page, rev 15401542). Only a poison used on him did anything.
+  - The lower vault's chest opens with a quartz ([key-chests.md](../../key-chests.md)).
 - **fixed** (2026-12-22) Ghorrock, the asylum: the Duke's room follows the boss's on what the
   quest's capture shows (1703 ticks 10463-11235): the supplies two ticks after the arrival and the
   room's clocks from the arrival's tick; a feeding faces the Duke for a tick and he roars the tick
@@ -313,6 +324,15 @@ Newest first.
   `ring-of-shadows` (14) pass.
 - **Not checked:** the safe-spot accuracy effect at the Scar, letter text, music and animation
   effects by eye (no client).
+
+### 2026-12-23 · agent · the six smaller faults above
+
+- **Start:** fresh accounts set up at stage 7 (dt2 42), one with the quest finished. Aid: `::tele` to the vault's door and rooms.
+- **Result:** Smith talked with a medallion in the pack and with one placed; a medallion on another's statue stayed in the
+  pack; the plaque opened during the quest and after it; the sleeping Duke took a powder and two poisons, by Feed and used on
+  him, and woke with a full bar; the lower vault's chest opened by Unlock with a blood quartz and with a smoke quartz used on
+  it, and stayed shut without one. The Figure's shouts were tested, not played.
+- **Checks:** `dt2-vault-talks.test.cjs` (new), `key-chests`, `quest-plugins`, `dt2-*`, `duke-sucellus*`.
 
 ### 2026-12-10 · agent · claude-opus-5-5 · source review, no run
 

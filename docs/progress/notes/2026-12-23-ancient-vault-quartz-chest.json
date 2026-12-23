@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Object interactions",
+  "note": "2026-12-23, branch fix/desert-treasure-ii-vault-talks: the Ancient Vault's chest opens with a blood, ice, shadow or smoke quartz, each with its own five rewards (Wiki, rsprox 1827 and 3168; docs/key-chests.md). Verified by server/tests/key-chests.test.cjs and in game."
+}

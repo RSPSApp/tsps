@@ -1,5 +1,5 @@
 {
-  "_description": "Chests opened with a key (docs/key-chests.md). Loot from the OSRS Wiki's pages for each chest; item names are cache obj gamevals. An item is [obj, amount] or [obj, [min, max]], with \"noted\" when the Wiki gives the amount as noted. A hit pre-roll is the whole reward; otherwise the always items and one main roll out of outOf (the rest of outOf is nothing). A main entry gives its items, one of its oneOf, or a fish (fish: the quantity scale, see fishTable). A loot that names another chest is that chest's (the H.A.M. small chests share one table). An amount of 0 gives nothing (the small chests' coins, 0-99). 'unlockLine' goes with the opening animation and 'lootLine' with the loot, unless the chest shows an item box; 'findLines' adds a line for each item after the loot ('You find 54 coins!', 'You find a ruby!'). 'openTicks' is how long the chest shows open (1 when absent). 'gasLine' and 'poison' (its first hit) come before the 'lootLine'.",
+  "_description": "Chests opened with a key (docs/key-chests.md). Loot from the OSRS Wiki's pages for each chest; item names are cache obj gamevals. An item is [obj, amount] or [obj, [min, max]], with \"noted\" when the Wiki gives the amount as noted. A hit pre-roll is the whole reward; otherwise the always items and one main roll out of outOf (the rest of outOf is nothing). A main entry gives its items, one of its oneOf, or a fish (fish: the quantity scale, see fishTable). A loot that names another chest is that chest's (the H.A.M. small chests share one table). An amount of 0 gives nothing (the small chests' coins, 0-99). 'unlockLine' goes with the opening animation and 'lootLine' with the loot, unless the chest shows an item box; 'findLines' adds a line for each item after the loot ('You find 54 coins!', 'You find a ruby!'). 'openTicks' is how long the chest shows open (1 when absent). 'gasLine' and 'poison' (its first hit) come before the 'lootLine'. Entries with the same loc are one chest with more than one key (the Ancient Vault's four quartzes); there 'found' is a reward as its line names it.",
   "chests": {
     "crystal": {
       "name": "Crystal chest",
@@ -410,6 +410,90 @@
       "findLines": true,
       "openTicks": 4,
       "loot": "hamSteel"
+    },
+    "quartzBlood": {
+      "name": "Chest",
+      "loc": "dt2_vault_quartz_chest_multi",
+      "openLoc": "dt2_vault_quartz_chest_open",
+      "key": "blood_quartz",
+      "gemChest": true,
+      "locked": "The chest is securely locked. Rather than a key, it looks like gem could fit inside the lock...",
+      "lockedSound": true,
+      "lockedBox": true,
+      "lootLine": "You open the chest and find {loot} inside!",
+      "loot": {
+        "outOf": 5,
+        "main": [
+          { "weight": 1, "items": [["dragon_platelegs", 1]], "found": "some dragon platelegs" },
+          { "weight": 1, "items": [["dragon_dart_tip", 100]], "found": "100 dragon dart tips" },
+          { "weight": 1, "items": [["bloodrune", 500]], "found": "500 blood runes" },
+          { "weight": 1, "items": [["potato_tuna+sweetcorn", 100, "noted"]], "found": "100 tuna potatoes" },
+          { "weight": 1, "items": [["runite_ore", 20, "noted"]], "found": "20 runite ores" }
+        ]
+      }
+    },
+    "quartzIce": {
+      "name": "Chest",
+      "loc": "dt2_vault_quartz_chest_multi",
+      "openLoc": "dt2_vault_quartz_chest_open",
+      "key": "ice_quartz",
+      "gemChest": true,
+      "locked": "The chest is securely locked. Rather than a key, it looks like gem could fit inside the lock...",
+      "lockedSound": true,
+      "lockedBox": true,
+      "lootLine": "You open the chest and find {loot} inside!",
+      "loot": {
+        "outOf": 5,
+        "main": [
+          { "weight": 1, "items": [["mistrune", 500]], "found": "500 mist runes" },
+          { "weight": 1, "items": [["raw_seaturtle", 100, "noted"]], "found": "100 raw sea turtles" },
+          { "weight": 1, "items": [["dragon_arrowheads", 100]], "found": "100 dragon arrowtips" },
+          { "weight": 1, "items": [["dragon_platelegs", 1]], "found": "some dragon platelegs" },
+          { "weight": 1, "items": [["runite_ore", 20, "noted"]], "found": "20 runite ores" }
+        ]
+      }
+    },
+    "quartzShadow": {
+      "name": "Chest",
+      "loc": "dt2_vault_quartz_chest_multi",
+      "openLoc": "dt2_vault_quartz_chest_open",
+      "key": "shadow_quartz",
+      "gemChest": true,
+      "locked": "The chest is securely locked. Rather than a key, it looks like gem could fit inside the lock...",
+      "lockedSound": true,
+      "lockedBox": true,
+      "lootLine": "You open the chest and find {loot} inside!",
+      "loot": {
+        "outOf": 5,
+        "main": [
+          { "weight": 1, "items": [["raw_monkfish", 100, "noted"]], "found": "100 raw monkfish" },
+          { "weight": 1, "items": [["soulrune", 500]], "found": "500 soul runes" },
+          { "weight": 1, "items": [["dragon_plateskirt", 1]], "found": "a dragon plateskirt" },
+          { "weight": 1, "items": [["steamrune", 500]], "found": "500 steam runes" },
+          { "weight": 1, "items": [["runite_ore", 20, "noted"]], "found": "20 runite ores" }
+        ]
+      }
+    },
+    "quartzSmoke": {
+      "name": "Chest",
+      "loc": "dt2_vault_quartz_chest_multi",
+      "openLoc": "dt2_vault_quartz_chest_open",
+      "key": "smoke_quartz",
+      "gemChest": true,
+      "locked": "The chest is securely locked. Rather than a key, it looks like gem could fit inside the lock...",
+      "lockedSound": true,
+      "lockedBox": true,
+      "lootLine": "You open the chest and find {loot} inside!",
+      "loot": {
+        "outOf": 5,
+        "main": [
+          { "weight": 1, "items": [["smokerune", 500]], "found": "500 smoke runes" },
+          { "weight": 1, "items": [["raw_mantaray", 100, "noted"]], "found": "100 raw manta rays" },
+          { "weight": 1, "items": [["dragon_bolts_unfeathered", 100]], "found": "100 dragon bolts (unf)" },
+          { "weight": 1, "items": [["gold_ore", 400, "noted"]], "found": "400 gold ores" },
+          { "weight": 1, "items": [["dragon_javelin_head", 100]], "found": "100 dragon javelin tips" }
+        ]
+      }
     }
   },
   "fishTable": {

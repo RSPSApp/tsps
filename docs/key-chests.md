@@ -15,6 +15,7 @@ enhanced crystal key. Members only.
 | Zombie Pirate's Locker (loc 53222, open 53223) | Shipwreck east of the Chaos Temple, level 14 Wilderness | Zombie pirate key | Open, or the key |
 | Moon key chest ("Chest", loc 55235, open 55236) | Ruins of Tapoyauik, northern section | Moon key | Open, or the key |
 | Small chests (locs 15722, 15723, 15724 and 15726, open 15725) | H.A.M. Storerooms, below the H.A.M. Hideout | Steel, bronze, silver and iron key (H.A.M.) | Open, or the key |
+| Ancient Vault chest (multiloc 49557, open 49560) | The Ancient Vault's lower level, 3289,6404 | Blood, ice, shadow or smoke quartz | Unlock, or the quartz |
 
 The brimstone and Larran's keys come from Konar's and Krystilia's Slayer tasks
 (`plugins/skills/slayer/Keys.Slayer.js`, [slayer.md](slayer.md)). The Elven chest is open to
@@ -69,6 +70,25 @@ Classic Wiki: Transcript:Sinister chest):
   sound (the transcript lacks one); the animation and sound are the crystal chest's too.
 - **Loot:** always 3 ranarr, 2 harralander, 1 irit, 1 avantoe, 1 kwuarm and 1 torstol, grimy and noted. What doesn't fit
   goes under the player, as with every key chest.
+
+**Ancient Vault chest** (Wiki: Chest (Ancient Vault), rev 15433152; recording 1827, rev 227, ticks 564-567, an opening
+with a smoke quartz; 3168, tick 11202, a click without one). The cache shows the Unlock option at `dt2` (14862) 118, a
+finished Desert Treasure II.
+
+| Tick | What |
+| --- | --- |
+| 0 | The quartz goes; animation `human_openchest` (delay 10), sound 52 (delay 10) |
+| 1 | "You open the chest and find 400 gold ores inside!" as spam, the loot, sounds 51 (delay 15) and 2582, and a box of the item with the same line; the chest becomes loc 49560 for everyone |
+| 2 | The chest is loc 49557 again |
+
+- **Loot:** each quartz has its own five rewards, one in five each. Recorded lines: "400 gold ores", "100 dragon bolts
+  (unf)", "100 raw manta rays" and "500 smoke runes"; the other rewards are worded alike. Ours: "some dragon platelegs"
+  and "a dragon plateskirt", as no recording shows either.
+- **Without a quartz:** "The chest is securely locked. Rather than a key, it looks like gem could fit inside the lock..."
+  as spam and in a box, with sound 2402.
+- **More than one kind carried:** Unlock takes blood, then ice, shadow and smoke (ours: live's choice isn't recorded);
+  a quartz used on the chest is the one it takes.
+- **A logout or a shutdown** between the quartz and the loot gives the quartz back, as the locker's key.
 
 **H.A.M. small chests** (Wiki: Small chest, the four H.A.M. keys; three YouTube videos, 2021
 https://www.youtube.com/watch?v=HTsAXRUkAhU, 2023 https://www.youtube.com/watch?v=m8FpSbzquxo and 2026

@@ -3875,17 +3875,25 @@ module.exports = function registerDesertTreasureII(api) {
     scarLive.spam(p, "<col=06600c>The nerve correctly overloads the ritual.");
   }
 
-  /** Arder-musca poison on the sleeping Duke: the boss plugin's poison bar, 125 of 200 a dose (1703, 219475-219566). */
-  function handleSucellusItemOnNpc(event) {
-    const { player: p, itemId } = event ?? {};
+  /**
+   * The sleeping Duke's Feed option (Wiki: Duke Sucellus, rev 15432780), or Arder-musca poison or one of the two powders
+   * used on him: the boss plugin's poison bar, 125 of 200 a poison (1703, 219475-219566). Feed takes a poison first, then
+   * whichever powder comes first in the inventory, and has the line for neither, as the boss's own.
+   */
+  function handleSucellusFeed(event) {
+    const { player: p } = event ?? {};
     const npc = event?.npc ?? event?.target;
-    if (!inChapter(p, "sucellus") || itemId !== I.ARDER_MUSCA_POISON
-      || !npc?.__dt2Sucellus || npc.getOwner?.() !== p || !has(p, itemId)) return false;
+    const foods = [I.ARDER_MUSCA_POISON, I.ARDER_POWDER, I.MUSCA_POWDER];
+    if (!inChapter(p, "sucellus") || !npc?.__dt2Sucellus || npc.getOwner?.() !== p
+      || (event.itemId != null && (!foods.includes(event.itemId) || !has(p, event.itemId)))) return false;
     event.handled = true;
     const arena = p.getAttribute(SUCELLUS_AREA)?.arena;
     if (npc.__dt2SucellusAwake || !arena) return true;
+    const item = event.itemId ?? (has(p, foods[0]) ? foods[0]
+      : p.getInventory().getItems().find((held) => held?.getAmount() > 0 && foods.includes(held.getId()))?.getId());
+    if (item == null) return p.sendMessage("You don't have anything to feed him."), true;
     arena.boss = npc;
-    if (ghorrock.feedDuke(arena, npc)) {
+    if (ghorrock.feedDuke(arena, npc, item) && item === I.ARDER_MUSCA_POISON) {
       p.setAttribute(SUCELLUS_POISONS, Math.min(2, (Number(p.getAttribute(SUCELLUS_POISONS)) || 0) + 1));
     }
     return true;
@@ -4916,8 +4924,18 @@ module.exports = function registerDesertTreasureII(api) {
     startTranscript(api, p, npcId, PAGE, variant, select);
     if (next) setStage(p, next);
   }
+  /** Smith while the medallions are looked for, by how many are placed (Wiki transcript, rev 15410007). */
+  const SMITH_CHAPTER_TALKS = [
+    "carnifex-maximus-vardorvis-talking-to-asgarnia-smith",
+    "carnifex-maximus-vardorvis-talking-to-asgarnia-smith-talking-to-asgarnia-smith-after-placing-one-medallion",
+    "praefectus-classis-perseriya-talking-to-asgarnia-smith-after-placing-two-medallions",
+    "duke-sucellus-of-the-sixth-legion-talking-to-asgarnia-smith-after-placing-three-medallions",
+  ];
   function talkSmith({ player: p, npcId }) {
-    if (![S.STARTED, S.VAULT, S.FINALE].includes(stage(p))) return false;
+    if (stage(p) < S.STARTED || stage(p) >= S.COMPLETE) return false;
+    if (stage(p) === S.CHAPTERS && (placedCount(p) > 0 || carriesUnplacedMedallion(p))) {
+      return talk(p, npcId, SMITH_CHAPTER_TALKS[Math.min(placedCount(p), SMITH_CHAPTER_TALKS.length - 1)]);
+    }
     if (stage(p) === S.FINALE && p.getAttribute(FINAL_WIGHTS_COMPLETE)) {
       talk(p, npcId, "the-desert-treasure-aftermath");
       return;
@@ -4943,6 +4961,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     // VAULT (10) comes with "So we're agreed?..." (Opening.DesertTreasureII.js), not as the talk starts.
     if (stage(p) === S.STARTED) return talk(p, npcId, "familiar-faces-talking-to-asgarnia-smith-after-inspecting-the-vault");
+    // The transcript's only talk until a medallion is found: its next has the player say they have one.
     talk(p, npcId, "familiar-faces-talking-to-asgarnia-smith-after-inspecting-the-vault-talking-to-asgarnia-smith-again");
   }
   function talkTerry({ player: p, npcId }) {
@@ -6076,6 +6095,8 @@ module.exports = function registerDesertTreasureII(api) {
         : `The statue looks like it's meant to be holding something. A plaque on it reads: '${STATUE_TITLES[index]}'`);
       return true;
     }
+    // The plaque stays readable, after the quest too (rsprox 3168, ticks 10977-10982).
+    if (objectId === O.PLAQUE_35 && s >= S.STARTED) return openVaultPlaque(p), true;
     if (vaultTile && ([O.VAULT_DOOR, O.VAULT_DOOR_2, O.VAULT_DOOR_3].includes(objectId)
       || (objectId === O.STEPS_23 && vaultTile.x === 3925 && vaultTile.y === 9630))) {
       opening.leaveVault(p, () => leaveVault(p));
@@ -6345,6 +6366,13 @@ module.exports = function registerDesertTreasureII(api) {
     const { player: p, itemId, objectId, location } = event;
     if (lassarCity.handleItemOnObject(event)) return true;
     const vaultTile = vaultSourceTile(p, location);
+    if (vaultTile && STATUES.has(objectId) && stage(p) === S.CHAPTERS && STATUE_ITEMS.includes(itemId)
+      && itemId !== STATUE_ITEMS[STATUES.get(objectId)]) {
+      // Wiki transcript, rev 15410007: "Placing it on the wrong statue".
+      event.handled = true;
+      statement(p, "That's the wrong medallion for this statue.");
+      return true;
+    }
     if (vaultTile && STATUES.has(objectId)) {
       const index = STATUES.get(objectId);
       const locations = [[3941, 9635], [3931, 9635], [3931, 9625], [3941, 9625]];
@@ -7651,7 +7679,7 @@ module.exports = function registerDesertTreasureII(api) {
   } });
   api.onNpcInteraction("Vardorvis", { "Talk-to": talkVardorvisBoss });
   api.onNpcInteraction("The Leviathan", { "Talk-to": talkLeviathanBoss });
-  api.onNpcInteraction("Duke Sucellus", { "Talk-to": talkSucellusBoss });
+  api.onNpcInteraction("Duke Sucellus", { "Talk-to": talkSucellusBoss, Feed: handleSucellusFeed });
   api.onNpcInteraction("Assassin", { "Talk-to": talkSucellusWestAssassin });
   api.onNpcDeath(handleDeath);
   api.onNpcBeforeDeath(kasondeBeforeDeath);
@@ -7661,7 +7689,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.registerNpcCombatMethodProvider(N.KETLA_THE_UNWORTHY, KetlaCombat);
   api.onCombatHitResolved(trackFinalFigureAttack);
   api.onItemOnNpc(handleNerveOnCatalyst);
-  api.onItemOnNpc(handleSucellusItemOnNpc);
+  api.onItemOnNpc(handleSucellusFeed);
   api.onCombatHitResolved(handleSucellusHitResolved);
   api.onNpcDeathAnimation(handleSucellusDeathAnimation);
   api.onGroundItemPickup(handleSucellusGroundItemPickup);

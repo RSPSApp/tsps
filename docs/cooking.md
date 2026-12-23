@@ -112,7 +112,8 @@ highest). Every charted food stops burning by 150 on every cooker.
   `brimstone_lava_crater` (34335, "Sulphur Vent") powers bottled dragonbreath and is not a
   cooker.
 - **Lines** (spam channel). "You successfully cook a shark." / "an anglerfish" / "some shrimps"
-  for most fish; "You cook a bass.", "You manage to cook a tuna.", "You cook the rabbit.", "You
+  for most fish; "You cook a bass.", "You roast a lobster."
+  ([`d1b4ac36` t503](https://rsprox.com/recordings/d1b4ac363f014e87bfe3a96ee29a6fde/?from=502&to=504#t503)), "You manage to cook a tuna.", "You cook the rabbit.", "You
   cook a piece of meat.", "You cook the thin snail.", "You successfully bake some bread.", and for
   a karambwan before Tai Bwo Wannai Trio "You cook the karambwan. It looks very dodgy." The
   Sailing fish: "You successfully cook the giant krill." (and the haddock, yellowfin, halibut,

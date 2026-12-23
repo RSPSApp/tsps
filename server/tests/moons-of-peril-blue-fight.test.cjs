@@ -60,6 +60,25 @@ test("the Moon loses a hundredth of its health on each of an attack's first thre
   assert.deepEqual(seen, [445, 441, 437, 437]);
 });
 
+test("no burn but an incendiary cannonball's takes hold of a fighting Moon (Wiki: immune to strong burns)", () => {
+  for (const moon of Common.MOONS) {
+    const { npc } = Cycle.arenaOf(moon);
+    const burns = ["normal", "strong", "incendiary"].map((severity) => {
+      const burn = { attacker: null, target: npc, damage: 10, severity };
+      PM.emitCustomEvent("combat:burn", burn);
+      PM.emitCustomEvent("combat:clear-burn", { target: npc });
+      return burn.applied === true;
+    });
+    assert.deepEqual(burns, [false, false, true], moon);
+    const pact = { target: npc, allow: true };
+    PM.emitCustomEvent("league-pacts:burn", pact);
+    assert.equal(pact.allow, false, `${moon}: the Demonic Pacts' fire burn`);
+  }
+  const outside = { target: new core.NPC(core.NpcIdentifiers.CERBERUS, new core.Location(3200, 3200, 0)), allow: true };
+  PM.emitCustomEvent("league-pacts:burn", outside);
+  assert.equal(outside.allow, true, "the pact burns a monster outside the Moons' arenas");
+});
+
 test("Weapon Freeze hides the Moon behind its stand-in until it leaves", (t) => {
   const { player, arena, fight, last } = enter(t);
   player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));

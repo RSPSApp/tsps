@@ -258,7 +258,7 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
 - **Refused:** items worth under 10,000 each, untradeables and bonds. Ultimate Ironmen aren't invited.
 
 ## First-death tutorial (Wiki)
-- **Trigger:** the first death that makes a grave, for a player who hasn't met Death. The respawn goes to Death's Office, and the grave's timer shows 1501 and holds.
+- **Trigger:** the first death that makes a grave, for a player who hasn't met Death. The respawn goes to Death's Office, and the grave's timer shows 1501 and holds. The office takes the player at the respawn (`player:respawn`, or `player:respawned` when a death hook made the respawn itself: a quest's, a respawn point's), after every death hook and `player:died` observer has run, so the first death reaches every plugin as any other death does and the office has the player last. The timer starts when the player leaves the office, and at once for a grave made without a death (a failed run of the Fractured Archive).
 - **The menu:** Death explains graves, then offers four topics, struck through once heard.
   - "I think I'm done here." and the exit portal wait until all four are heard ("I haven't finished talking to you yet, …").
   - Afterwards the portal leads to the respawn point.

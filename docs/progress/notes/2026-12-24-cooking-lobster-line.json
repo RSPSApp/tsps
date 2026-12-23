@@ -1,0 +1,8 @@
+{
+  "item": "Skills/Cooking",
+  "note": "2026-12-24, branch fix/recorded-skill-messages: a cooked lobster says \"You roast a lobster.\", and Empty Dish on a burnt pie gives the pie dish back. Verified by server/tests/cooking.test.cjs and server/tests/empty-burnt-pie.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/cooking.test.cjs",
+    "server/tests/empty-burnt-pie.test.cjs"
+  ]
+}

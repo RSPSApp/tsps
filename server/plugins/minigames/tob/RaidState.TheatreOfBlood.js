@@ -88,7 +88,7 @@ function areaClass() {
     }
 
     postLeave(mobile, logout) {
-      if (mobile.isPlayer?.() && this.raid.isSpectator(mobile.getAsPlayer())) this.raid.spectators.delete(mobile.getAsPlayer());
+      if (mobile.isPlayer?.() && this.raid.isSpectator(mobile.getAsPlayer())) this.raid.stopWatching(mobile.getAsPlayer(), logout);
       else if (mobile.isPlayer?.()) this.raid.onAreaLeave(mobile.getAsPlayer(), logout);
       super.postLeave(mobile, logout);
     }
@@ -126,6 +126,10 @@ class Member {
   constructor() {
     /** The room the player is in, or null while still on their way in. */
     this.roomKey = null;
+    /** Whether they have been in the raid before it was won: it is theirs from then on, dead or logged out too. */
+    this.tookPart = false;
+    /** The last wave's line, for one who was logged out as Verzik fell: their completion waits for their return. */
+    this.wonAway = null;
     this.jailed = false;
     this.inFight = false;
     this.deaths = 0;
@@ -274,7 +278,7 @@ class Room {
   }
 
   /**
-   * Completing a room restores everyone (captured message) - hitpoints, prayer, special attack and
+   * Completing a room restores everyone in the raid (captured message) - hitpoints, prayer, special attack and
    * run energy - frees the jailed and reports the times.
    */
   complete() {
@@ -287,12 +291,12 @@ class Room {
     if (this.def.next === "REWARDS") {
       raid.overallTicks = Shared.cycle() - (raid.startCycle || Shared.cycle());
       // Who took part, kept for the strategy table even if they leave or log out in the vault.
-      raid.roster = [...raid.members].map(([player, member]) => ({ name: Shared.displayName(player), member }));
+      raid.roster = raid.takingPart();
     }
     const duration = `Duration: <col=ff0000>${Shared.formatTicks(ticks)}</col>`;
     const total = `Total: <col=ff0000>${Shared.formatTicks(raid.totalTicks)}</col>`;
     const wave = `Wave '${this.def.name}' ${Shared.MODES[raid.mode].tag} complete!<br>${duration}`;
-    for (const player of raid.players) {
+    for (const player of raid.raiders()) {
       player.getPacketSender().sendJingle?.(ROOM_COMPLETE_JINGLE, 0);
       // The last wave's line and the raid's records come from Stats (as captured).
       if (this.def.next === "REWARDS") Shared.api().emitCustomEvent("tob:raid-won", { raid, player, wave });
@@ -301,6 +305,8 @@ class Room {
       raid.restore(player);
       if (raid.member(player).jailed) raid.release(player, this);
     }
+    // Those logged out for now have won it too: like their chest, it waits for them while the raid lasts (rejoin).
+    if (this.def.next === "REWARDS") for (const { member } of raid.away.values()) if (member.tookPart) member.wonAway = wave;
     this.onComplete();
     if (this.def.chest) {
       raid.grantSupplyPoints(this);
@@ -475,6 +481,8 @@ class Raid {
     this.roster = null;
     /** The vault's chests, as first set out (Rewards.*). */
     this.vault = null;
+    /** Whether the party has taken the Dawnbringer from the skeleton in Xarpus' room (Verzik.*). */
+    this.dawnbringerFound = false;
     this.lastCycle = -1;
     /** Players watching (Spectate.*): never members; they see what the raid's area sees. */
     this.spectators = new Set();
@@ -488,6 +496,15 @@ class Raid {
 
   isSpectator(player) {
     return this.spectators.has(player);
+  }
+
+  /** A spectator is an ordinary player again, whichever way they left the area: a teleport, the HUD's Exit, a logout. */
+  stopWatching(player, logout = false) {
+    if (!this.spectators.delete(player)) return;
+    this.members.delete(player);
+    player.getMovementQueue().setBlockMovement(false);
+    player.setUntargetable(false);
+    if (!logout) this.closeHud(player);
   }
 
   get isEntry() {
@@ -506,7 +523,7 @@ class Raid {
     Shared.api().emitCustomEvent("tob:task-failed", { raid: this, task, reason });
   }
 
-  completeTask(task, players = this.players) {
+  completeTask(task, players = this.raiders()) {
     Shared.api().emitCustomEvent("tob:task-complete", { raid: this, task, players });
   }
 
@@ -523,12 +540,25 @@ class Raid {
     return member;
   }
 
-  /** Everyone still in the raid, those logged out for now too, in party order: [player, member] pairs. */
+  /**
+   * The members who have gone in. A party member who never did is in Ver Sinhaza still: the raid's rooms, tasks and loot
+   * aren't theirs (ours; the leader leaves without them).
+   */
+  raiders() {
+    return this.players.filter((player) => this.member(player).tookPart);
+  }
+
+  /** The strategy table's rows, for the same members as the chests: a name and what they did. */
+  takingPart() {
+    return this.roll().map(([player, member]) => ({ name: Shared.displayName(player), member }));
+  }
+
+  /** Everyone who went in and is still in the raid, those logged out for now too, in party order: [player, member] pairs. */
   roll() {
     const order = this.party.members.map((player) => player.getUsername());
     const place = ([player]) => order.indexOf(player.getUsername());
     return [
-      ...this.players.map((player) => [player, this.member(player)]),
+      ...this.raiders().map((player) => [player, this.member(player)]),
       ...[...this.away.values()].map(({ player, member }) => [player, member]),
     ].sort((a, b) => place(a) - place(b));
   }
@@ -601,6 +631,8 @@ class Raid {
     player.moveTo(Shared.loc(room.def.entrance));
     member.roomKey = room.key;
     member.inFight = false;
+    // Too late once Verzik has fallen: the roster is set then.
+    if (!this.roster) member.tookPart = true;
     Shared.fade(player, 255, room.def.name);
     this.openHud(player);
     this.playMusic(player, room);
@@ -747,7 +779,7 @@ class Raid {
   /** Each player's points for the chest after `room`; the onion if they died in both rooms. */
   grantSupplyPoints(room) {
     const keys = SUPPLY_ROOMS[room.key] ?? [room.key];
-    for (const player of this.players) {
+    for (const player of this.raiders()) {
       const member = this.member(player);
       member.staminaBought = false;
       member.onion = keys.every((key) => member.roomStats(key).deaths > 0);
@@ -778,7 +810,7 @@ class Raid {
     member.deathTile = Shared.tileOf(player);
     // A room can take something off the dead before the jail: Verzik's Dawnbringer is dropped
     // for the rest of the party (Wiki: "drop instantly on death so other players can use it").
-    room.onMemberDied?.(player, member);
+    room.onMemberGone?.(player);
     this.loseRetrievals(player);
     this.tellDeath(player);
     Shared.fade(player, 255, "If your party survives the wave, you will respawn.");
@@ -906,6 +938,7 @@ class Raid {
       Shared.api().emitCustomEvent("tob:entry-wipe", { raid: this, player });
       player.sendMessage("You may retry this challenge. Entry Mode has unlimited attempts.");
     }
+    rebuilt.onRetry?.();
   }
 
   fail() {
@@ -979,6 +1012,8 @@ class Raid {
   /** Takes a player out of the raid and their party. */
   remove(player) {
     const member = this.members.get(player);
+    // What the party still needs stays with it when a living member leaves the fight, by any way out.
+    if (!this.failed && this.isFighting(player)) this.room.onMemberGone?.(player);
     // Their own items must not fall in the instance they are leaving.
     Shared.removeDawnbringer(player, { overflowAt: this.isInside(player) ? Shared.loc(Shared.OUTSIDE) : undefined });
     Shared.removeBandages(player);
@@ -1020,7 +1055,11 @@ class Raid {
   onLogout(player) {
     const member = this.member(player);
     const fight = this.isFighting(player);
-    if (fight) member.deaths++;
+    if (fight) {
+      member.deaths++;
+      // As in any death here, what the party still needs stays with it: Verzik's Dawnbringer.
+      this.room.onMemberGone?.(player);
+    }
     // Once the raid has failed, the dead have paid: their items are in the chest already.
     const died = !this.failed && (fight || member.jailed);
     // The member (deaths, damage, supply points) is kept for when they come back.
@@ -1075,6 +1114,16 @@ class Raid {
     }
     this.openHud(player);
     Shared.fade(player, 255, "You have rejoined your party.");
+    const member = this.member(player);
+    if (member.wonAway) {
+      // Once the login is done; gone again by then, it keeps waiting.
+      Shared.later(player, 1, () => {
+        const wave = member.wonAway;
+        if (!wave || this.members.get(player) !== member) return;
+        member.wonAway = null;
+        Shared.api().emitCustomEvent("tob:raid-won", { raid: this, player, wave });
+      });
+    }
     return true;
   }
 
@@ -1161,7 +1210,8 @@ const SUPPLY_ROOMS = { BLOAT: ["MAIDEN", "BLOAT"], SOTETSEG: ["NYLOCAS", "SOTETS
 
 function supplyGrade(raid, player, keys) {
   const damageOf = (other) => keys.reduce((sum, key) => sum + raid.member(other).roomStats(key).damage, 0);
-  const average = raid.players.reduce((sum, other) => sum + damageOf(other), 0) / Math.max(1, raid.players.length);
+  const raiders = raid.raiders();
+  const average = raiders.reduce((sum, other) => sum + damageOf(other), 0) / Math.max(1, raiders.length);
   const share = average > 0 ? damageOf(player) / average : 1;
   let grade = share >= 1.25 ? 2 : share <= 0.75 ? 0 : 1;
   for (const key of keys) grade -= raid.member(player).roomStats(key).deaths;

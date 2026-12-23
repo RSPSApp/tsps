@@ -109,7 +109,7 @@ class PriceCheckerContainer extends ItemContainer {
       const source = inventory.getItems()[index];
       if (!source || source.getId() !== id || !source.isSellable()) continue;
       const take = Math.min(left, source.getAmount());
-      const piece = source.clone().setAmount(take);
+      const piece = source.clone().setAmount(take).toPlainForm();
       if (this.getAddableAmount(piece) < take) {
         this.full();
         break;

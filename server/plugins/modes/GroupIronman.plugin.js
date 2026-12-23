@@ -30,6 +30,7 @@ const Events = require("./groupironman/Events.GroupIronman");
 const Hardcore = require("./groupironman/Hardcore.GroupIronman");
 const Houses = require("./groupironman/Houses.GroupIronman");
 const Leaving = require("./groupironman/Leaving.GroupIronman");
+const Newcomers = require("./groupironman/Newcomers.GroupIronman");
 const Node = require("./groupironman/Node.GroupIronman");
 const Pvm = require("./groupironman/Pvm.GroupIronman");
 const Recruiting = require("./groupironman/Recruiting.GroupIronman");
@@ -49,6 +50,8 @@ module.exports = {
   register(api) {
     Common.init(api);
     api.persistAttribute(Variants.EXPERIENCED_ATTRIBUTE, false);
+    api.persistAttribute(Newcomers.NEWCOMER_ATTRIBUTE, false);
+    api.persistAttribute(Newcomers.DIED_ATTRIBUTE, false);
     api.persistAttribute(Unranked.UNRANKED_AT_ATTRIBUTE, 0);
     api.persistAttribute(Restrictions.KILLS_ATTRIBUTE, []);
     api.persistAttribute(Houses.LAST_HOUSE_ATTRIBUTE, "");
@@ -66,6 +69,8 @@ module.exports = {
     api.onCustomEvent("ironman:change-mode", Unranked.changeMode);
     api.onCustomEvent("group-storage:limit", Wealth.storageLimit);
     api.onCustomEvent("group-storage:can-withdraw", Wealth.canWithdraw);
+    api.onCustomEvent("group-storage:can-withdraw", Newcomers.canWithdraw);
+    api.onCustomEvent("group-storage:can-deposit", Newcomers.canDeposit);
     api.onCustomEvent("group-storage:withdrawn", Wealth.withdrawn);
     api.onCustomEvent("group-storage:capacity", Unlocks.capacity);
     api.onCustomEvent("group-storage:unlocks", Unlocks.storageButton);
@@ -80,6 +85,16 @@ module.exports = {
     api.onCustomEvent("combat-achievements:team-size", Pvm.teamSize);
     api.onCanEquip(Restrictions.canEquip);
     api.onCanTrade(Wealth.canTrade);
+    api.onCanTrade(Newcomers.canTrade);
+    api.onTradeRequest(Newcomers.tradeRequest);
+    api.onGroundItemPickup(Newcomers.pickup);
+    api.onCustomEvent("magic:can-telekinetic-grab", Newcomers.canTake);
+    api.onCustomEvent("ground-item:can-store", Newcomers.canTake);
+    api.onCustomEvent("teleport:can-start", Newcomers.canTeleport);
+    api.onCustomEvent("player:death-announce", Newcomers.died);
+    api.onCustomEvent("deaths-office:left", ({ player }) => Newcomers.backFromDeath(player));
+    api.onCustomEvent("deaths-office:exit", (request) => Newcomers.officeExit(request, Node.NODE_ARRIVAL));
+    api.onCustomEvent("player:respawn", (event) => Newcomers.respawn(event, Node.NODE_ARRIVAL));
     api.onTradeCompleted(Wealth.tradeCompleted);
     api.onCustomEvent("player:died", Hardcore.death);
     api.onCustomEvent("player:died-away", Hardcore.death);
@@ -104,5 +119,5 @@ module.exports = {
     api.onItemAction("Hardcore group ironman helm", { Teleport: Node.helmTeleport });
     api.onServerStartup(Unranked.start);
   },
-  _test: { Armour, Chat, Commands, Common, Events, Hardcore, Houses, Leaving, Node, Pvm, Recruiting, Restrictions, Settings, Store, Tab, Unlocks, Unranked, Variants, Wealth, Wipe },
+  _test: { Armour, Chat, Commands, Common, Events, Hardcore, Houses, Leaving, Newcomers, Node, Pvm, Recruiting, Restrictions, Settings, Store, Tab, Unlocks, Unranked, Variants, Wealth, Wipe },
 };

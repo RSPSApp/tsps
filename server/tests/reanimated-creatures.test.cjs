@@ -266,5 +266,6 @@ test("left behind it goes within 30 seconds, and the next cast works", (t) => {
   client.player.moveTo(new core.Location(3205, 3225, 0));
   ticks(50);
   assert.equal(goblin.isRegistered(), false);
+  client.player.moveTo(new core.Location(...OPEN, 0));
   raise(client, "Basic Reanimation", I.ENSOULED_GOBLIN_HEAD_2);
 });

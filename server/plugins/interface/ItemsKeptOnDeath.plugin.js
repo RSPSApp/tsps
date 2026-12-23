@@ -38,6 +38,19 @@ function getSettings(player) {
   return settings;
 }
 
+/**
+ * What the previewed death costs where the player stands. `items-kept-on-death:place` { player, pvp }: content whose
+ * ground makes a death to anything cost what a player's kill does (the Revenant Caves) answers true. The toggles still
+ * show as the player set them; with the PvP one off, clientscript 974 heads the lost items "DROPPED near where you die".
+ */
+function costsHere(player, settings) {
+  const place = { player, pvp: false };
+  pluginApi.emitCustomEvent("items-kept-on-death:place", place);
+  if (!place.pvp) return settings;
+  return { ...settings, playerKill: true,
+    wildernessLevel: Math.max(settings.wildernessLevel, core.PlayerDeathTask.deathWildernessLevel(player, true)) };
+}
+
 function getAmountToKeep(player, settings) {
   const count = settings.skullActive && player.getSkullType() === core.SkullType.RED_SKULL
     ? 0 : (settings.skullActive ? 0 : 3) + (settings.protectItemPrayer ? 1 : 0);
@@ -52,13 +65,13 @@ function getAmountToKeep(player, settings) {
  * ornamented item the death protects beyond the count is listed with the other items, marked
  * kept; the PvP and Wilderness toggles show a death that does not protect it.
  */
-function getKeptItems(player, settings) {
+function getKeptItems(player, count, settings) {
   const cosmetics = !settings.playerKill && settings.wildernessLevel === 0
     && core.PlayerDeathTask.protectsCosmetics(player, null);
   // The keep hook cannot see these toggles. A PvM preview is 0, so a PvM-only keep still applies.
   player.setAttribute("items-kept-on-death:preview-pvp", settings.playerKill ? 1 : 0);
   try {
-    return core.PlayerDeathTask.getKeptItems(player, getAmountToKeep(player, settings), cosmetics, undefined,
+    return core.PlayerDeathTask.getKeptItems(player, count, cosmetics, undefined,
       settings.playerKill ? undefined : null);
   } finally {
     player.setAttribute("items-kept-on-death:preview-pvp", 0);
@@ -79,9 +92,13 @@ function neverKept(item) {
   return query.neverKept === true;
 }
 
-/** An untradeable a PvP death takes for the killer (SlayerHelmet's black mask (i), `items:lost-to-pvp-killer`). */
+/**
+ * An untradeable a PvP death takes for the killer: one that comes apart (an upgraded Nightmare staff), or what its plugin
+ * says (`items:lost-to-pvp-killer` { item, wildernessLevel, lost }: SlayerHelmet's black mask (i)).
+ */
 function lostToPvpKiller(item, settings) {
-  if (!settings.playerKill) return false;
+  if (!settings.playerKill || item.isLostOnDeath()) return false;
+  if (item.getDefinition().getDeathComponents().length > 0) return true;
   const query = { item, wildernessLevel: settings.wildernessLevel, lost: false };
   pluginApi.emitCustomEvent("items:lost-to-pvp-killer", query);
   return query.lost === true;
@@ -144,11 +161,14 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
       pluginApi.emitCustomEvent("gravestones:makes-grave", itemGrave);
       makesGrave = itemGrave.makesGrave;
     }
+    // What the killer gets never reaches the grave (Permanent Deadman's takes the other untradeables).
+    const lostToKiller = !protectedItems.has(item) && lostToPvpKiller(item, settings);
+    if (lostToKiller) makesGrave = false;
     const tradeable = item.isPlayerTradeable();
     // A mode that never keeps an item (an Ultimate Ironman, untradeables too), as the death asks it.
     const modeLoses = core.PluginManager.emitShouldKeepItemOnDeath(player, item) === false;
     const lostOnDeath = !protectedItems.has(item)
-      && (modeLoses || tradeable || item.isLostOnDeath() || makesGrave || lostToPvpKiller(item, settings));
+      && (modeLoses || tradeable || item.isLostOnDeath() || makesGrave || lostToKiller);
     items.push({
       slot: items.length,
       itemId: item.getId(),
@@ -169,11 +189,12 @@ function getDeathItems(player, toKeep, settings, cosmetic = []) {
 }
 
 function open(player, settings = getSettings(player)) {
-  const { ranked, always, cosmetic } = getKeptItems(player, settings);
+  const costs = costsHere(player, settings);
+  const { ranked, always, cosmetic } = getKeptItems(player, getAmountToKeep(player, settings), costs);
   // What a plugin keeps beyond the count is listed with the other items, marked kept, and not in the top row, which has
   // four slots (recorded: League items in 237/04060, 238/01240 and 238/01244, a locked max cape in 234/00780, 237/04030).
   const toKeep = ranked;
-  const deathItems = getDeathItems(player, toKeep, settings, [...always, ...cosmetic]);
+  const deathItems = getDeathItems(player, toKeep, costs, [...always, ...cosmetic]);
   const keptItemIds = toKeep.map((item) => item.getId());
   while (keptItemIds.length < 4) keptItemIds.push(-1);
   player.setInterfaceId(ITEMS_KEPT_ON_DEATH_INTERFACE_ID);

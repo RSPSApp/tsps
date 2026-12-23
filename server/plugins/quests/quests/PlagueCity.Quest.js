@@ -22,7 +22,7 @@
  * Bravek (warrant), 28 freed Elena, 29 complete, 30 read scroll.
  */
 
-const { died, aboard } = require("../../world/Landing");
+const { died } = require("../../world/Landing");
 
 module.exports = function registerPlagueCityQuest(api) {
   const {
@@ -32,6 +32,7 @@ module.exports = function registerPlagueCityQuest(api) {
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const ArriveDelay = require("../../objects/ArriveDelay");
 
   // The chat animation live sends with each line, by speaker and words: six public rsprox.com recordings
   // (docs/quests/plague-city/README.md, "Chat heads"), which agree on every line they show.
@@ -157,6 +158,7 @@ module.exports = function registerPlagueCityQuest(api) {
   const SEWER_LANDING = [2518, 9759, 0]; // tick 191
   const MUD_PILE_TOP = [2566, 3331, 0]; // tick 878
   const PIPE_FOOT = [2514, 9739, 0];
+  const PIPE_WALK_TICKS = 4;
   const PIPE_INSIDE = [2514, 9736, 0]; // the exactmove's end, tick 316
   const WEST_ARDOUGNE_MANHOLE_EXIT = [2529, 3304, 0]; // tick 322
   const MANHOLE_LANDING = [2514, 9739, 0]; // tick 335
@@ -257,25 +259,50 @@ module.exports = function registerPlagueCityQuest(api) {
     (location?.getX?.() ?? location?.x) === x && (location?.getY?.() ?? location?.y) === y
     && (location?.getZ?.() ?? location?.z ?? 0) === z;
   const tile = ([x, y, z = 0]) => new Location(x, y, z);
+  const tileOf = (player) => ({ x: player.getLocation().getX(), y: player.getLocation().getY(), z: player.getLocation().getZ() });
   const sound = (player, id) => Sounds.sendSound(player, new Sound(id, 1, 0, 0));
   const later = (player, ticks, fn) => TaskManager.submit(new CountdownTask(player, ticks, fn));
-  /** A way that ends without its landing: the player died on it. */
-  const stayed = (player) => {
-    fadeIn(player);
-    player.getMovementQueue().setBlockMovement(false);
-  };
   const statement = (player, text) => StatementDialogue.send(player, text);
+  /** A crossing's first box has no "Click here to continue"; it shows again with one once the player is across. */
+  function heldStatement(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
+      new ActionDialogue(0, { execute: () => StatementDialogue.send(player, text, false) }, true)));
+    heldBoxes.set(player, player.getDialogueManager().getCurrent());
+  }
+  /** Each player's last box without a continue: nothing but the script that opened it can close it. */
+  const heldBoxes = new WeakMap();
   function itemBox(player, itemId, text) {
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, itemId, text)));
   }
   /** The fade overlay (174) as live sends it over the dig, the pipe and the manhole. */
   const fadeOut = (player) => Scenes.fade(player, true);
   const fadeIn = (player) => Scenes.fade(player, false);
+  /**
+   * Whether a scripted step may still act for the player: not dead, and not on their way out by a spell or a tablet, which
+   * leaves them standing where they were for three or four ticks. (Scenes.later never runs for one who logged out.)
+   */
+  const present = (player) => player.getHitpoints() > 0 && !died(player) && !player.isTeleportingReturn();
 
   function biohazardStarted(player) {
     const request = { player, key: "biohazard", started: false };
     api.emitCustomEvent("quest:is-started", request);
     return request.started === true;
+  }
+
+  /**
+   * The next step of a crossing or a scene. A player who died, began a teleport or was moved off `where` meanwhile only gets
+   * the screen (when it was dark), the chatbox and the controls back; a teleport has its own hold on the controls.
+   */
+  function crossingStep(player, ticks, where, step, { dark = true } = {}) {
+    Scenes.later(player, ticks, () => {
+      if (present(player) && at(player.getLocation(), ...where)) return void step();
+      digging.delete(player);
+      player.setForceMovement?.(null);
+      const box = heldBoxes.get(player);
+      if (box && player.getDialogueManager().getCurrent() === box) player.getPacketSender().sendInterfaceRemoval();
+      if (dark) fadeIn(player);
+      if (!player.isTeleportingReturn()) player.getMovementQueue().setBlockMovement(false);
+    });
   }
 
   function inWestArdougne(location) {
@@ -932,8 +959,8 @@ module.exports = function registerPlagueCityQuest(api) {
   }
 
   /**
-   * Ticks 188-194: the dig, the fade and the box; three ticks later the player and Edmond are in
-   * the sewer, the box shows again over the fade back in, and both go three ticks after that.
+   * Six public recordings (4d03aefa t729-733): the dig, the fade and a box that waits; three ticks later the player
+   * and Edmond are in the sewer, and a tick after that the fade back in and the box again, now with its continue.
    */
   function digTunnel(player) {
     const stage = quest.getStage(player);
@@ -949,15 +976,22 @@ module.exports = function registerPlagueCityQuest(api) {
     player.performAnimation(new Animation(DIG_ANIMATION));
     sound(player, DIG_SOUND);
     fadeOut(player);
-    statement(player, text);
-    later(player, 3, () => {
+    heldStatement(player, text);
+    const { x, y, z } = tileOf(player);
+    crossingStep(player, 3, [x, y, z], () => {
       digging.delete(player);
-      if (died(player)) return stayed(player);
       quest.setStage(player, STAGE_TUNNEL_OPEN);
       player.moveTo(tile(SEWER_LANDING));
+      arrive(player, SEWER_LANDING, text);
+    });
+  }
+
+  /** The tick after a crossing's landing: the screen, the box with its continue and the controls. */
+  function arrive(player, landing, text) {
+    crossingStep(player, 1, landing, () => {
       fadeIn(player);
       statement(player, text);
-      later(player, 2, () => player.getMovementQueue().setBlockMovement(false));
+      player.getMovementQueue().setBlockMovement(false);
     });
   }
 
@@ -1063,9 +1097,13 @@ module.exports = function registerPlagueCityQuest(api) {
     });
   }
 
+  /** Players walking up to the pipe. */
+  const climbing = new WeakSet();
+
   /**
-   * Ticks 314-322: the squeeze up the pipe (an exactmove three tiles in, the animation and sound),
-   * the box and fade a tick later, and five ticks after that West Ardougne by the manhole.
+   * Six public recordings (4d03aefa t846-855, ff5de9ca t777-784): the player turns to the pipe and a tick later, from
+   * the tile below it, squeezes up it (an exactmove three tiles in, the animation and sound). The box, without its
+   * continue, and the fade come a tick later, and five ticks after that West Ardougne by the manhole.
    */
   function climbPipe(event) {
     if (event.objectId !== ObjectIdentifiers.PIPE || !at(event.location, 2514, 9737)) return false;
@@ -1078,6 +1116,31 @@ module.exports = function registerPlagueCityQuest(api) {
       startTranscript(api, player, EDMOND_NPC_ID, PAGE, "starting-the-quest-interacting-with-the-pipe-climb-up-pipe", (steps) => steps.slice(1));
       return true;
     }
+    if (climbing.has(player)) return true;
+    climbing.add(player);
+    player.getMovementQueue().reset();
+    let tries = PIPE_WALK_TICKS;
+    const approach = () => {
+      const here = player.getLocation();
+      if (!present(player) || !wearingGasMask(player) || here.getDistance(tile(PIPE_FOOT)) > 2 || tries-- <= 0) return void climbing.delete(player);
+      if (at(here, ...PIPE_FOOT)) {
+        climbing.delete(player);
+        return void squeezeUpPipe(player);
+      }
+      // 4d03aefa t846-849, b5689ba0 t1183-1186: from beside the pipe the player walks below it first, a tile a tick.
+      player.getMovementQueue().addSteps(here.getY() < PIPE_FOOT[1] ? new Location(here.getX(), PIPE_FOOT[1], 0) : tile(PIPE_FOOT));
+      Scenes.later(player, 1, approach);
+    };
+    Scenes.later(player, 1, approach);
+    return true;
+  }
+
+  /** A click on the way to the pipe is ignored: live's script has the player meanwhile. */
+  function holdPipeClimb(input) {
+    if (climbing.has(input.player)) input.handled = true;
+  }
+
+  function squeezeUpPipe(player) {
     const text = "You climb up through the sewer pipe.";
     const from = tile(PIPE_FOOT);
     player.getMovementQueue().reset().setBlockMovement(true);
@@ -1085,22 +1148,19 @@ module.exports = function registerPlagueCityQuest(api) {
     player.setForceMovement(new ForceMovement(from, new Location(0, PIPE_INSIDE[1] - PIPE_FOOT[1], 0), 30, 126, 2, PIPE_SQUEEZE_ANIMATION));
     player.performAnimation(new Animation(PIPE_SQUEEZE_ANIMATION, 30));
     sound(player, SQUEEZE_SOUND);
-    const inPipe = aboard(player);
-    later(player, 1, () => {
+    crossingStep(player, 1, PIPE_INSIDE, () => {
       player.setForceMovement?.(null);
       fadeOut(player);
-      statement(player, text);
-    });
-    later(player, 6, () => {
-      if (!inPipe()) return stayed(player);
-      player.moveTo(tile(WEST_ARDOUGNE_MANHOLE_EXIT));
-      if (!manholeOpen()) setManhole(true);
-      sound(player, MANHOLE_OPEN_SOUND);
-      fadeIn(player);
-      statement(player, text);
-      player.getMovementQueue().setBlockMovement(false);
-    });
-    return true;
+      heldStatement(player, text);
+      crossingStep(player, 5, PIPE_INSIDE, () => {
+        player.moveTo(tile(WEST_ARDOUGNE_MANHOLE_EXIT));
+        if (!manholeOpen()) setManhole(true);
+        sound(player, MANHOLE_OPEN_SOUND);
+        fadeIn(player);
+        statement(player, text);
+        player.getMovementQueue().setBlockMovement(false);
+      });
+    }, { dark: false }); // the fade comes with the box
   }
 
   /**
@@ -1138,7 +1198,8 @@ module.exports = function registerPlagueCityQuest(api) {
     }
   }
 
-  /** Ticks 332-336 (and 857-861): the reach down, the box and fade, the sewer three ticks later. */
+  /** Six public recordings (4d03aefa t1432-1436): the reach down with the fade and a box that waits, the sewer three
+   * ticks later, and the fade back in with the box's continue the tick after that. */
   function climbDownManhole(event) {
     if (!at(event.location, MANHOLE_TILE[0], MANHOLE_TILE[1])) return false;
     const { player } = event;
@@ -1146,21 +1207,24 @@ module.exports = function registerPlagueCityQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(MANHOLE_CLIMB_ANIMATION));
     fadeOut(player);
-    statement(player, text);
-    later(player, 3, () => {
-      if (died(player)) return stayed(player);
+    heldStatement(player, text);
+    const { x, y, z } = tileOf(player);
+    crossingStep(player, 3, [x, y, z], () => {
       player.moveTo(tile(MANHOLE_LANDING));
-      fadeIn(player);
-      statement(player, text);
-      player.getMovementQueue().setBlockMovement(false);
+      arrive(player, MANHOLE_LANDING, text);
     });
     return true;
   }
 
-  /** Ticks 877-878: the reach, then Edmond's garden a tick later with a filterable message. */
+  /**
+   * The reach, then Edmond's garden a tick later with a filterable message. Five public recordings have the arrive
+   * delay (4d03aefa t1455-1458); b5689ba0 t1820-1823, clicked once there, has none.
+   */
   function climbMudPile(event) {
     if (event.objectId !== ObjectIdentifiers.MUD_PILE_2 || !at(event.location, 2519, 9759)) return false;
-    climbTo(event.player, MUD_PILE_TOP, "You climb up the mud pile.");
+    ArriveDelay.afterArrival(api.core, event.player, () => {
+      if (present(event.player)) climbTo(event.player, MUD_PILE_TOP, "You climb up the mud pile.");
+    });
     return true;
   }
 
@@ -1174,9 +1238,11 @@ module.exports = function registerPlagueCityQuest(api) {
   function climbTo(player, destination, message) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(MUD_PILE_CLIMB_ANIMATION));
-    later(player, 1, () => {
+    const { x, y, z } = tileOf(player);
+    Scenes.later(player, 1, () => {
+      if (player.isTeleportingReturn()) return;
       player.getMovementQueue().setBlockMovement(false);
-      if (died(player)) return;
+      if (!present(player) || !at(player.getLocation(), x, y, z)) return;
       player.getPacketSender().sendTypedMessage(api.core.ChatType.SPAM, message);
       player.moveTo(tile(destination));
     });
@@ -1239,7 +1305,8 @@ module.exports = function registerPlagueCityQuest(api) {
    * has started its own rule keeps it on, to that quest's end, so only one quest answers.
    */
   function maskMustStay(player) {
-    return wearingGasMask(player) && inWestArdougne(player.getLocation()) && !biohazardStarted(player);
+    const here = player.getLocation();
+    return wearingGasMask(player) && ((inWestArdougne(here) && !biohazardStarted(player)) || at(here, ...PIPE_INSIDE));
   }
 
   function keepMaskOn(event) {
@@ -1272,6 +1339,8 @@ module.exports = function registerPlagueCityQuest(api) {
   }
 
   function handleLogin({ player }) {
+    // One who logged out halfway up the pipe is below it again.
+    if (at(player.getLocation(), ...PIPE_INSIDE)) player.moveTo(tile(PIPE_FOOT));
     syncObjects({ player });
     refreshQuestList(player);
   }
@@ -1326,6 +1395,7 @@ module.exports = function registerPlagueCityQuest(api) {
   api.onBeforeObjectInteraction(manholeCover);
   api.onObjectInteraction("Mud pile", { Climb: climbMudPile });
   api.onObjectInteraction("Dug hole", { "Climb-down": climbDownHole });
+  api.onCustomEvent("player:world-input", holdPipeClimb);
   api.onObjectInteraction("Stairs", { "Walk-up": walkStairs, "Walk-down": walkStairs });
   api.onObjectInteraction("Spooky stairs", { "Walk-up": walkStairs, "Walk-down": walkStairs });
   api.onObjectInteraction("Cupboard", { Open: cupboard, Close: cupboard, Search: cupboard });
@@ -1345,4 +1415,5 @@ module.exports = function registerPlagueCityQuest(api) {
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction("Ardougne teleport scroll", { Read: readScroll });
   api.onPlayerLogin(handleLogin);
+  ArriveDelay.ignoreInputWhenDue(api);
 };

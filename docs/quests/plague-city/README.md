@@ -56,7 +56,8 @@ gulps (672-675), growling "Grruurgh!" with the box; his next line follows its co
 same (public recordings: used, ff5de9ca t1253 and three more; Talk-to, 4d03aefa t1236 and b5689ba0 t1597).
 
 **The dig (188-194).** Spade on the soft mud: the animation, the fade out and the box; three ticks
-later the player is on 2518,9759 in the sewer, the fade comes back in and the box shows again.
+later the player is on 2518,9759 in the sewer; a tick after that the fade comes back in and the box, which
+had no continue until then, shows again with one (six public recordings, 4d03aefa t729-733).
 
 **The grill scene (266-304).** "Alright, let's get to it..." then a fade out over an empty message
 box; three ticks later a copy of the sewer (rebuild_region from 2496,9728) with the player on
@@ -67,7 +68,12 @@ and the fade in a tick later; three ticks after that both play `lift_and_pull` 3
 line and the player's answer; then a fade out and, two ticks on, the real sewer at 2514,9740 with
 the pipe open.
 
-**Travel.** The pipe (2542 at 2514,9737): without a worn gas mask Edmond's "I can't let you enter
+**Travel.** Six public recordings show each crossing. Its first box has no continue. The player is below the
+pipe and turned to it a tick before the squeeze (ff5de9ca t777-778), and from beside it walks below it first
+(4d03aefa t846-849); the manhole down fades back in a tick
+after the landing (t1432-1436); the mud pile has the arrive delay (t1455-1458), but not when clicked from
+beside it (b5689ba0 t1821-1823). Ours: clicks on the way up to the pipe are ignored, a player who logged
+out inside it is back below it, and one who dies or begins a teleport on the way is not carried across. The pipe (2542 at 2514,9737): without a worn gas mask Edmond's "I can't let you enter
 the city without your gas mask on." (340); with it the player moves 2514,9739 -> 2514,9736 by an
 exactmove (cycles 30 and 126) with `plaguecity_human_doublepipesqueeze` 3195 (delay 30) and sound
 2489, the box and fade a tick later, and five ticks after that stands on 2529,3304 in West Ardougne

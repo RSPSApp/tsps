@@ -74,6 +74,32 @@ test("a player who teleports away on the crossing isn't brought back to the isla
   assert.equal(f.player.hasFlag("movement:ignore-clipping"), false);
 });
 
+test("a second click on the rope, on any tick of the crossing or on all of them, still ends on the island", async (t) => {
+  const again = { type: "object_option", id: ROCK_ROPE, x: 2511, y: 3477, clickType: 1 };
+  for (const clicks of [[1], [2], [3], [4], [5], [6], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]]) {
+    const f = actor(t, { at: [2512, 3476, 0] });
+    await h.dispatch(f, again);
+    for (let tick = 1; tick <= 25; tick++) {
+      h.tick(f);
+      if (clicks.includes(tick)) await f.connection.dispatch([again]);
+    }
+    assert.deepEqual(tile(f), ISLAND, `clicked again on ${clicks}`);
+  }
+});
+
+test("a click on an item left on the bank doesn't stop the crossing", async (t) => {
+  for (const clicks of [[2], [3], [4], [5], [6], [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]]) {
+    const f = actor(t, { at: [2512, 3476, 0] });
+    h.core.ItemOnGroundManager.registerLocation(f.player, new h.core.Item(ROPE_ITEM, 1), new h.core.Location(2512, 3476, 0));
+    await h.dispatch(f, { type: "object_option", id: ROCK_ROPE, x: 2511, y: 3477, clickType: 1 });
+    for (let tick = 1; tick <= 30; tick++) {
+      h.tick(f);
+      if (clicks.includes(tick)) await f.connection.dispatch([{ type: "ground_item_action", itemId: ROPE_ITEM, x: 2512, y: 3476, option: "Take" }]);
+    }
+    assert.deepEqual(tile(f), ISLAND, `clicked the item on ${clicks}`);
+  }
+});
+
 test("a player who dies on the crossing isn't carried on to the island", async (t) => {
   const f = actor(t);
   await h.dispatch(f, { type: "object_option", id: ROCK_ROPE, x: 2511, y: 3477, clickType: 1 });

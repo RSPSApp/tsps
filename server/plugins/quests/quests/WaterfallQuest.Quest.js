@@ -717,11 +717,18 @@ module.exports = function registerWaterfallQuest(api) {
     const arrived = here.getX() === endX && here.getY() === endY;
     if (arrived || ticks <= 0) {
       finishCrossingMove(player);
+      // Held up all the way (clicking on every tick, say): nobody can walk out of the river, so end it where it leads.
+      if (!arrived && isInRiver(here) && player.getHitpoints() > 0) player.moveTo(new Location(endX, endY, here.getZ()));
       state.onArrive?.();
       return;
     }
-    // A click mid-water empties or replaces the queue: the scripted steps go back.
-    if (queue.points?.length === 0) queueCrossingPath(player, state.path);
+    // A click mid-water, on whatever it is, walks nowhere: the scripted steps go back.
+    const clicked = TaskManager.hasWalkToTask(player.getIndex());
+    if (clicked) {
+      TaskManager.cancelWalkToTasks(player.getIndex());
+      queue.reset();
+    }
+    if (clicked || queue.points?.length === 0) queueCrossingPath(player, state.path);
     Scenes.later(player, 1, () => pollCrossingMove(player, token, ticks - 1));
   }
 
@@ -1527,7 +1534,11 @@ module.exports = function registerWaterfallQuest(api) {
 
   /** The rock/rope and swim point are used from the north bank, not their own tile. */
   function routeWaterfallCrossing(event) {
-    if (CROSSING_ROCK_IDS.has(event.objectId)) {
+    if (crossingMoves.has(event.player)) {
+      // A second click mid-crossing: walking to the rock again would work against the crossing.
+      const { x, y, z } = event.sourceLocation;
+      event.destination = { x, y, z };
+    } else if (CROSSING_ROCK_IDS.has(event.objectId)) {
       const tile = event.sourceLocation.y <= 3471 ? ISLAND_LANDING : ROCK_ROUTE_TILE;
       event.destination = { x: tile.getX(), y: tile.getY(), z: event.sourceLocation.z };
     } else if (event.objectId === DIARY_ROCK_ROPE_ID) {

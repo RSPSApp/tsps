@@ -268,6 +268,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     NpcIdentifiers.CAPTAIN_VIBIA_3, // 14301
     VIBIA_OUTSIDE_ID,
     VIBIA_INSIDE_ID,
+    14252, // vmq4_captain_vibia_basement
   ]);
   const EYATLALLI_IDS = new Set([
     NpcIdentifiers.EYATLALLI, // 12869
@@ -299,6 +300,19 @@ module.exports = function registerTheFinalDawnQuest(api) {
     [14371, 1648, 9495, 1652, 9492], // Kualti hasta
     [NpcIdentifiers.CAPTAIN_VIBIA_2, 1652, 9490, 1652, 9492], // Vibia
   ];
+  // Who stands there once the cutscene ends (3128 tick 1198): the basement's own forms, which can be talked to at stages 25
+  // and 26. The cutscene copies above have no options. Each faces the way it is recorded.
+  const INTERROGATION_WAITING_CAST = [
+    [14249, 1653, 9494, 1652, 9493], // vmq4_servius_basement
+    [14250, 1655, 9492, 1655, 9491], // vmq4_janus_dead_basement
+    [14251, 1653, 9492, 1652, 9492], // vmq4_queen_basement
+    [14252, 1652, 9490, 1652, 9491], // vmq4_captain_vibia_basement
+    [14253, 1649, 9490, 1649, 9491], // vmq4_kualti_warhammer_basement
+    [14254, 1651, 9495, 1651, 9494], // vmq4_kualti_scimitar_basement
+    [14255, 1648, 9495, 1648, 9494], // vmq4_kualti_hasta_basement
+    [14256, 1646, 9490, 1646, 9491], // vmq4_kualti_battleaxe_basement
+  ];
+  const INTERROGATION_ZONE = { minX: 1644, maxX: 1660, minY: 9486, maxY: 9500, levels: [0] };
   const FURIA_TALK_ID = NpcIdentifiers.FURIA_TULLUS_10; // 14330 prisoner
   const EMISSARY_TEMPLE_ID = NpcIdentifiers.EMISSARY_ASCENDED; // 13706
   // Captured temple-family NPCs; 13744 is the visible transformed Ascended.
@@ -641,6 +655,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const ACTION_SACK_GIVEN = "pghDpt";
   const ACTION_JANUS_CAPTURE = "XR0VTA";
   const ACTION_INTERROGATE_ARRIVE = "ZWqy3O";
+  const ACTION_INTERROGATION_ENDS = "UUadRX";
   const ACTION_TRAVEL_CAM_TORUM = "U0zok7";
   const ACTION_CAM_TORUM_ENDS = "_IdqnD";
   const ACTION_ATTALA_DEPART = "Suwm5i";
@@ -1142,7 +1157,17 @@ module.exports = function registerTheFinalDawnQuest(api) {
       play(player, npcId, "infiltration-ii-talking-to-servius-talking-to-servius-again-after-meeting-with-queen-zyanyi");
       return true;
     }
-    if (stage >= STAGE_REPORTED && stage <= STAGE_JANUS) {
+    if (stage === STAGE_REPORTED) {
+      // The report is the same talk with either of them.
+      play(player, npcId, "home-invasion-talking-to-queen-zyanyi-or-servius");
+      setStage(player, STAGE_SAFEHOUSE);
+      return true;
+    }
+    if (stage >= STAGE_SAFEHOUSE && stage < STAGE_QUEEN_CAM) {
+      play(player, npcId, "home-invasion-talking-to-queen-zyanyi-or-servius-talking-to-servius-again");
+      return true;
+    }
+    if (stage >= STAGE_QUEEN_CAM && stage < STAGE_CAM_TORUM) {
       play(player, npcId, "home-invasion-interrogating-janus-talking-to-servius-before-leaving-for-cam-torum");
       return true;
     }
@@ -1543,6 +1568,31 @@ module.exports = function registerTheFinalDawnQuest(api) {
       Scenes.fade(player, false);
     });
     return scene;
+  }
+
+  /** The cutscene's copies make way for the people who wait with the player, who may now leave as from any place. */
+  function placeWaitingCast(scene) {
+    for (const npc of [...scene.actors]) Scenes.removeActor(scene, npc);
+    for (const [id, x, y, faceX, faceY] of INTERROGATION_WAITING_CAST) Scenes.actor(scene, id, [x, y, 0], [faceX, faceY]);
+    scene.rules = { canTeleport: () => null };
+  }
+
+  /** The cutscene ends (3128 ticks 1196-1202): out, the waiting cast and the camera back two ticks later, in, the talk goes on. */
+  function endInterrogationCutscene(player, resume) {
+    const scene = Scenes.get(player);
+    Scenes.fade(player, true);
+    Scenes.later(scene, 2, () => {
+      placeWaitingCast(scene);
+      player.getPacketSender().sendCameraReset();
+    });
+    Scenes.later(scene, 4, () => Scenes.fade(player, false));
+    Scenes.later(scene, 6, resume);
+  }
+
+  /** A player who left the basement without the Queen's trip finds them still waiting there. */
+  function handleInterrogationZoneEnter({ player }) {
+    if (quest.getStage(player) !== STAGE_QUEEN_CAM || Scenes.get(player)) return;
+    placeWaitingCast(Scenes.open(player, "janus-interrogation", INTERROGATION_BOUNDS));
   }
 
   /** The part of the captured transcript after ZWqy3O, so login resumes at the Queen scene. */
@@ -3145,6 +3195,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
         openInterrogationScene(player, true);
         setStage(player, STAGE_QUEEN_CAM);
         return;
+      case ACTION_INTERROGATION_ENDS:
+        if (npcId !== JANUS_UNCONSCIOUS_ID || Scenes.get(player)?.name !== "janus-interrogation") return;
+        event.wait = (resume) => endInterrogationCutscene(player, resume);
+        return;
       case ACTION_TRAVEL_CAM_TORUM:
         if (npcId !== JANUS_UNCONSCIOUS_ID && !QUEEN_IDS.has(npcId)) return;
         Scenes.end(player, false);
@@ -3453,6 +3507,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   }
   api.onZoneEnter(SERMON_ZONE, handleSermonZoneEnter);
   api.onZoneEnter(SAFEHOUSE_ZONE, handleSafehouseZoneEnter);
+  api.onZoneEnter(INTERROGATION_ZONE, handleInterrogationZoneEnter);
   api.onZoneExit(SAFEHOUSE_ZONE, ({ player }) => clearSafehouseLoot(player));
   api.onZoneEnter(TEUMO_BASEMENT_ZONE, handleTeumoBasementEnter);
   api.onZoneExit(TEUMO_BASEMENT_ZONE, handleTeumoBasementExit);

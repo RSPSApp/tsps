@@ -143,7 +143,9 @@ function harness(name) {
       while (!player.prompt) {
         assert.ok(limit-- > 0, 'dialogue stalled');
         assert.ok(player.manager.getCurrent(), 'dialogue ended');
-        player.manager.advance();
+        // An idle entry is a cutscene the talk waits for: it goes on by itself.
+        if (player.manager.getCurrent() instanceof core.ActionDialogue) this.tick(1);
+        else player.manager.advance();
       }
     },
     choose(player, label) {
@@ -178,6 +180,7 @@ function player(level = 99, current = 99) {
     sendObjectRemoval: object => { clientRemovals.push(object); return packet; },
     sendObject: object => { clientSpawns.push(object); return packet; },
     sendInterface: id => { p.interface = id; return packet; },
+    getChatboxGroupId: () => -1,
     sendInterfaceScript: (id, args) => { p.interfaceScript = { id, args }; return packet; },
     sendEnterAmountPrompt: title => { p.amountPrompt = title; return packet; },
   }, { get: (t, key) => t[key] ?? (() => packet) });
@@ -670,8 +673,8 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1650, 9493, 0],
     'player lands on the captured basement tile');
   const basement = p.getArea();
-  for (const id of [14307, 14245, 14290, 14368, 14367, 14371, 14299]) {
-    assert.ok(basement?.entities.some(npc => npc.id === id), `interrogation actor ${id} attached`);
+  for (const id of [14249, 14250, 14251, 14252, 14253, 14254, 14255, 14256]) {
+    assert.ok(basement?.entities.some(npc => npc.id === id && !npc.removed), `waiting actor ${id} attached`);
   }
   assert.ok(p.prompt?.options.includes("Yes, let's go."), 'the travel choice is reachable from the real transcript');
   h.choose(p, "Yes, let's go.");
@@ -702,10 +705,10 @@ test('The Final Dawn interrogation decline restores movement and stage25 login r
 
   assert.equal(h.quest.getStage(p), 25, 'declining does not advance the stage');
   assert.equal(p.blocked, false, 'declining restores normal movement');
-  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14290), 'usable Queen remains in the scene');
+  assert.ok(p.getArea()?.entities.some(npc => npc.id === 14251 && !npc.removed), 'usable Queen remains in the scene');
   const keyCount = [...p.items.values()].reduce((sum, value) => sum + value, 0);
-  assert.ok(CacheDefinitions.getNpc(14290).actions.includes('Talk-to'), 'Queen retry actor has a real Talk-to action');
-  h.namedNpcs.get('Queen Zyanyi Arkan')['Talk-to']({ player: p, npcId: 14290 });
+  assert.ok(CacheDefinitions.getNpc(14294).actions.includes('Talk-to'), 'the form the waiting Queen shows has a real Talk-to action');
+  h.namedNpcs.get('Queen Zyanyi Arkan')['Talk-to']({ player: p, npcId: 14251 });
   assert.equal(h.quest.getStage(p), 25, 'Queen retry keeps stage25 until a real Yes');
   h.advanceToPrompt(p, 200);
   assert.ok(p.prompt?.options.includes("Yes, let's go."), 'Queen retry reaches the canonical travel choice');

@@ -255,8 +255,9 @@ class Fight {
     // Rubble stays through the six-tick death animation; Rewards crumbles it after the kill.
     this.events = []; this.cancelDamage(); this.hazards.clearActors(); this.endStunPose();
     Common.areaSound(this.player, this.session.area, Common.data.arena.centre, "death");
-    // The quest's stays, empty, until after the kill (Quest.Leviathan).
-    if (!this.quest) Common.api.emitCustomEvent("boss-hud:hide", { player: this.player, fade: false, afterTicks: 0 });
+    // The quest's empties with the death animation (rsprox 1703, 8600) and stays until after the kill (Quest.Leviathan).
+    if (this.quest) Common.api.emitCustomEvent("boss-hud:update", { player: this.player, current: 0 });
+    else Common.api.emitCustomEvent("boss-hud:hide", { player: this.player, fade: false, afterTicks: 0 });
   }
   stop() {
     if (this.stopped) return;

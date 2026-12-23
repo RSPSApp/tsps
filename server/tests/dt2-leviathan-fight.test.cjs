@@ -399,18 +399,24 @@ test("the kill is the quest's: one count line, no time, no task, and the rubble 
   const seen = watch(t, v);
   v.lethalHit(v.boss);
   const counted = () => v.messages.filter((text) => /Your Leviathan kill count is/.test(text)).length;
+  const bar = () => [6099, 6100].map((id) => v.player.getPacketSender().getVarbit(id)); // current and maximum
+  v.until(() => seen.seqs.some(([, seq]) => seq === DEATH), 4, "it dies");
+  assert.deepEqual(bar(), [0, 720], "its health bar empties with the death animation (rsprox 1703, 8600)");
   v.until(() => counted() === 1, 14, "the kill is counted");
   const died = seen.seqs.find(([, seq]) => seq === DEATH);
   assert.equal(v.now() - died[0], 6, "six ticks after its death animation (rsprox 1703, 8600 and 8606)");
-  assert.notEqual(v.hud.at(-1)[0], "hide", "its empty health bar is still there");
+  assert.notEqual(v.hud.at(-1)[0], "hide", "the empty bar is still there");
+  assert.deepEqual(bar(), [0, 720]);
   assert.ok(v.rubble().length > 0, "the rubble is still there");
   v.ticks(1);
   assert.equal(v.rubble().length, 0);
   v.ticks(2);
   assert.notEqual(v.hud.at(-1)[0], "hide");
   v.ticks(1);
-  assert.equal(v.hud.at(-1)[0], "hide", "four ticks after the kill");
-  v.ticks(9);
+  assert.equal(v.hud.at(-1)[0], "hide", "it fades four ticks after the kill");
+  v.ticks(4);
+  assert.deepEqual(bar(), [0, 0], "and is cleared four later");
+  v.ticks(5);
   assert.equal(counted(), 1);
   assert.ok(!v.messages.some((text) => /Fight duration|Perfect Leviathan/.test(text)));
   assert.deepEqual([v.earned, v.failed], [[], []]);

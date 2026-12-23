@@ -327,7 +327,7 @@ recorded player's stuns, bites and damage and compares every attack animation fr
 | Stun | Message two ticks after the impact, reset on the third, next attack 13 ticks after the reset (twice); the volley's count and the tier carry on | 13 ticks, not 15 and an interval |
 | Bite | 8524, 8550, 8582; damage the tick after (3 of 3), the prayer read on its own tick (8524: melee changed for magic in that tick, 17 damage); next attack four ticks later, at any speed; not counted as an orb | Damage on its own tick; the interval of the volley |
 | Enrage | 8569 at 26 of 137 on the bar; first orb after five ticks, then one every four; rocks after 8 ticks, then every 10 | Every two; every 8 |
-| Death | Animation 10293 on 8600, gone with the kill count on 8606; the empty health bar fades on 8610 and is cleared on 8614 | The same six ticks. The bar of the boss after the quest goes with its last hitpoint, not checked |
+| Death | Animation 10293 on 8600, gone with the kill count on 8606; the health bar empties on 8600, fades on 8610 and is cleared on 8614 | The same six ticks. The bar of the boss after the quest goes with its last hitpoint, not checked |
 | Message colours | Stun `06600c`, "focuses on you" `ef0083`: the green and the pink of an opaque chatbox (the Leagues captures have the transparent one's `229628` and `ff289d`) | None: both bosses follow the player's chatbox |
 
 Not in the recording, so taken from the boss after the quest: which volley a hit on its back sets it back to (the

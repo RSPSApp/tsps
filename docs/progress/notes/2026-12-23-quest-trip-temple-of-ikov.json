@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Temple of Ikov",
+  "note": "2026-12-23, branch fix/quest-trip-talks: Winelda's teleport over the lava follows the rules of the click that opened the talk, and takes the limpwurt roots as it goes; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TempleOfIkov.Quest.js"
+  ]
+}

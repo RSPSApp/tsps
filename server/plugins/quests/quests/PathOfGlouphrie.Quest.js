@@ -220,7 +220,6 @@ module.exports = function registerPathOfGlouphrieQuest(api) {
     "GcmILY",
     "QyHx26", // tree talk: never carried a chime
     "AocdR6", // post-quest lamp hand-out preamble
-    "3ZrkVR", // post-quest Longramble tail
   ]);
   const COMPLETE_STEP_ID = "Lv5xyo";
   const FINAL_READY_ACTION_IDS = new Set(["05g2kM", "5N6PuB"]);

@@ -90,8 +90,9 @@ function tierFor(logId) {
   return tiersByLog.get(logId) ?? null;
 }
 
-/** A burnt log may turn up a scroll box of its tier, when the player may hold another. */
-function logBurnt({ player, itemId }) {
+/** A burnt log may turn up a scroll box of its tier, when the player may hold another. The infernal axe's (`source`) is not burnt by hand. */
+function logBurnt({ player, itemId, source }) {
+  if (source === "infernal") return;
   scrollBox(player, tierFor(itemId));
 }
 

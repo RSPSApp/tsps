@@ -269,8 +269,8 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const HAS_STEW_STEP_IDS = new Set(["3xoB3Z", "QqVuJ4"]);
   // Action/message step ids.
   const STEW_GIVEN_MESSAGE_ID = "SuV2zA"; // "You give Robert O'Reilly some stew."
-  // Brutal / "softly" murder: the ids before and after the options gain their recorded full stops.
-  const CONRAD_KILLED_MESSAGE_IDS = new Set(["29NrrK", "ekB1KV", "We79QI", "bjKEMf"]);
+  // Brutal / "softly" murder.
+  const CONRAD_KILLED_MESSAGE_IDS = new Set(["We79QI", "bjKEMf"]);
   const LETTER_TAKEN_MESSAGE_ID = "CI6IE4"; // "Tomas takes the letter."
   const QUEST_COMPLETE_ACTION_ID = "4FEXH_"; // "Congratulations! Quest complete!"
 

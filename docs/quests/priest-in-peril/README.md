@@ -26,6 +26,30 @@ records the 2026-11-01 run; the quest needs a whole run on the merged code.
 
 Newest first.
 
+- **fixed (live capture, 2026-12-23)** Handing in the essence and the completion, against rsprox.com recordings on normal
+  worlds (ff298b272aa3422bacb43862f3a02bec, e68afb9808ff4aff87ca11799ccae242, f1af1a4548214cc99975ccd2dddb7d5f,
+  e17eda3ce5a24aaea111ee7aba5d8353, fe1eb0e6708f4afc83d109e92ec258de, cd06b7e1b28f4a0b89f455018a1cbbd6: 8 November to 6
+  December):
+  - Varp 302 is 59 with the last essence and 60 on completion (ff298b27 ticks 19989 and 20010, e68afb98 1565 and 1599,
+    f1af1a45 1855 and 1884, fe1eb0e6 2151 and 2174, cd06b7e1 2184 and 2204, e17eda3c 10304 and 10339). The two older recordings,
+    b63de824bdba4e69aa92d65753388aa8 (16 October, tick 1983) and 2026-11-02 (tick 13457), have 60 with the last essence:
+    live changed in between, so this follows the newer six.
+  - The essence box comes straight after the player's words; the Wiki's "Quickly, give them to me!" is in no recording. A
+    batch after the first is "some more essence" also when it is not the last (f1af1a45 tick 1245, b63de824 tick 1434).
+  - Essence used on Drezel is handed in at once (e68afb98 tick 1114, b63de824 tick 1437).
+  - The completion scroll opens with the completion, with live's four lines, jingle 153 and the dagger at 76,128, and the
+    talk goes on when it is closed (fe1eb0e6 ticks 2174 to 2176, f1af1a45 1884 to 1891). It used to wait for the whole
+    talk to end. The level-up comes after the talk (cd06b7e1 tick 2277).
+  - The last question is "Is there anything else I can do to help you out?" (cd06b7e1 tick 2268, f1af1a45 tick 1989).
+    What it leads to is in no public recording read, so it still ends the talk.
+  - Live's completion tick has more, shared by every quest and not sent here (fe1eb0e6 2174, f1af1a45 1884, cd06b7e1 2204,
+    e17eda3c 10339, ff298b27 20010): the silence track (147) before the jingle, clientscripts 5931 `[4499, 0]` and 4871
+    `[0]`, the recent-quest varps 6230 to 6239, the rating prompt (interface 983) and a full refill of the run energy
+    (cd06b7e1: 5563 at 2203, 10000 at 2204).
+
+  **Ours:** closing the scroll by walking off, a teleport or death leaves the rest of the talk for the next click on
+  Drezel, where f1af1a45 (tick 1894) also picks it up. Using the very last essence on him is inferred from the others.
+  Covered by `tests/priest-in-peril-hand-in.test.cjs`.
 - **fixed** The Temple Guardian refused bows and melee when the player had a remembered autocast
   spell but no staff equipped (`Autocasting.isActive` false). `GuardianRoomArea.canAttack` read
   `Combat.getSelectedSpell()`, which still returns the remembered default spell, and answered
@@ -47,22 +71,23 @@ Newest first.
   - Blessed water on the coffin now plays throw_bucketofwater (1077), and
     priestperil_coffin_spell (272) on 3413,3486,2 and 3413,3487,2 with delay 34. It also plays
     synth 1733 with delay 30 (tick 11568).
-  - Varp 302 went straight to 61, and the hand-in capped at 59. Live climbs to 60 with the
+  - (Superseded on 2026-12-23, above: live now sends 59 with the last essence.) Varp 302 went
+    straight to 61, and the hand-in capped at 59. Live climbs to 60 with the
     last essence (tick 13457), stays at 60 through "Quest complete!", and goes to 61 when
     Drezel's "Drezel blesses you..." message plays later in the same conversation (tick 13629).
     The gap after completion is kept in `priest-in-peril:awaiting-blessing`. Saves completed
     before this have no such flag and stay at 61.
     **Ours:** someone who walks off in that gap gets the final conversation back from the step
     after "Quest complete!" when they next talk to the mausoleum Drezel. The Holy barrier still
-    opens on completion. Neither case is captured.
+    opens on completion, which is not captured.
   - A lost Wolfbane could not be had back. Drezel's post-quest page (Transcript:Drezel) starts
     with "If the player has lost their wolfbane dagger:", but once the quest is done Nature
     Spirit's variants answer his Talk-to, so that page never played. **Ours (entry point):**
     with the dagger lost, the Talk-to now plays his page. Its lost-dagger branch is answered
     from the inventory, equipment and banks (both Wolfbane ids), along with its inventory-full
     pair, and its "receive" step gives one dagger back.
-  - On a fresh account, the Prayer level-up box at "Quest complete!" ends the conversation before the blessing, so the
-    resume above is what reaches varp 61 there.
+  - (On a fresh account the Prayer level-up box used to end the conversation at "Quest complete!"; since 2026-12-23, above,
+    it waits for the end of the talk.)
   Covered by `tests/priest-in-peril.test.cjs`; checked in game on a headless account, worktree
   slot 40. That covered the well, the unlock (key gone, varp 6), the water blessing, the coffin
   (both 272 graphics, varp 7), the hand-in (60, then 61 after talking again), a relog at 61,

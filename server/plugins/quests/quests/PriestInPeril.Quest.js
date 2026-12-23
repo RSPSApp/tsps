@@ -10,8 +10,8 @@
  * Saved stages (quest.priest_in_peril.stage): 10 started, 20 guardian killed,
  * 30 told King Roald, 40 met Drezel, 43 cell unlocked, 46 vampyre sealed,
  * 50 asked to meet in the mausoleum, 55 repairing the barrier, 60 complete.
- * Live sends 60 with the last essence and 61 once Drezel blesses the player at the end of
- * the same conversation (AWAITING_BLESSING_ATTRIBUTE holds the gap after completion).
+ * Live sends 60 on completion and 61 once Drezel blesses the player at the end of the same
+ * conversation, which goes on when the scroll closes (AWAITING_BLESSING_ATTRIBUTE holds the gap).
  * The client sees OSRS's own varp 302 values (see wireValue); saves made before
  * 43/46/55 existed keep their meaning (an old 50 had the vampyre sealed).
  */
@@ -23,9 +23,10 @@ module.exports = function registerPriestInPerilQuest(api) {
     CombatType, CombatMethod, MeleeCombatMethod, MagicCombatMethod, CombatSpells, Projectile, Animation, Graphic, GraphicHeight,
     Sounds, Sound,
   } = api.core;
-  const { registerQuest, startTranscript, startDialogue, refreshQuestList } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, startDialogue, refreshQuestList, completionScrollKey } = require("../QuestRuntime");
   const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
+  const QUEST_KEY = "priest_in_peril";
   const PAGE = "Priest in Peril";
   const DREZEL_PAGE = "Drezel";
 
@@ -64,13 +65,14 @@ module.exports = function registerPriestInPerilQuest(api) {
    * Varp 302 as live OSRS sends it (Quest Helper's PriestInPeril steps; the cache's
    * transforms key on the same values): 1 started, 2 agreed to kill the dog,
    * 3 dog killed, 4 King told, 5 met Drezel, 6 cell unlocked, 7 coffin sealed,
-   * 8 meet in the mausoleum, 10-60 essence (60 minus the essence still owed: 60 with the last
-   * hand-in, capture 2026-11-02 tick 13457), 60 complete, 61 blessed for Morytania (tick 13629).
+   * 8 meet in the mausoleum, 10-59 essence (10 plus what is handed in, and 59 with the last of it), 60 complete,
+   * 61 blessed for Morytania. Recordings up to 2 November 2026 went to 60 with the last hand-in; the six since,
+   * 8 November to 6 December, keep 59 until the quest is complete.
    * The guardian 3487 shows at 0-2, the cell Drezel at 4-8, the mausoleum Drezel at 8-61.
    */
   function wireValue(stage, player) {
     if (stage >= STAGE_COMPLETE) return awaitingBlessing(player) ? 60 : 61;
-    if (stage >= STAGE_REPAIRING_BARRIER) return 10 + Math.min(ESSENCE_REQUIRED, essenceHandedIn(player));
+    if (stage >= STAGE_REPAIRING_BARRIER) return Math.min(LAST_ESSENCE_VALUE, 10 + essenceHandedIn(player));
     if (stage >= STAGE_MEET_IN_MAUSOLEUM) return 8;
     if (stage >= STAGE_VAMPYRE_SEALED) return 7;
     if (stage >= STAGE_CELL_UNLOCKED) return 6;
@@ -91,6 +93,8 @@ module.exports = function registerPriestInPerilQuest(api) {
   const PURE_ESSENCE_ITEM_ID = ItemIdentifiers.PURE_ESSENCE;
   const NOTED_ESSENCE_ITEM_IDS = [ItemIdentifiers.RUNE_ESSENCE_2, ItemIdentifiers.PURE_ESSENCE_2];
   const ESSENCE_REQUIRED = 50;
+  /** Varp 302 once all the essence is handed in. */
+  const LAST_ESSENCE_VALUE = 59;
 
   const START_HOOK = "quest:priest-in-peril:start";
   /** Transcript action that ends the "giving the last of the essence" branch. */
@@ -111,6 +115,20 @@ module.exports = function registerPriestInPerilQuest(api) {
   /** Set at "Quest complete!" and cleared by Drezel's blessing: varp 302 shows 60 until then. */
   const AWAITING_BLESSING_ATTRIBUTE = "priest-in-peril:awaiting-blessing";
   const ESSENCE_REMAINING_BLANK = "[1-50]";
+  /** Drezel's reply before the hand-in, on the transcript page only: in the recordings the essence box follows at once. */
+  const UNRECORDED_HAND_IN_LINE = "Quickly, give them to me!";
+  /** The player's words for a first batch, and for any after it. */
+  const FIRST_ESSENCE_LINE = "I brought you some rune essence.";
+  const MORE_ESSENCE_LINE = "I brought you some more essence.";
+  const PARTIAL_ESSENCE_VARIANT = "repairing-the-barrier-bringing-drezel-essence";
+  /** The question after the blessing: the transcript page's words, and live's. */
+  const TRANSCRIPT_HELP_OPTION = "Do you know of anything I can do in Morytania?";
+  const HELP_OPTION = "Is there anything else I can do to help you out?";
+  /** The quest completion scroll (questscroll), its jingle, and how it shows the dagger. */
+  const COMPLETION_SCROLL_GROUP = 153;
+  const COMPLETION_JINGLE = 153;
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [76, 128];
   const ESSENCE_HANDED_ATTRIBUTE = "priest-in-peril:essence-handed-in";
   /** How many times Drezel has blessed water: his "first time" lines follow the first blessing. */
   const BLESSINGS_ATTRIBUTE = "priest-in-peril:blessings";
@@ -474,7 +492,7 @@ module.exports = function registerPriestInPerilQuest(api) {
       if (essenceCount(player) > 0) {
         return essenceHandedIn(player) + essenceCount(player) >= ESSENCE_REQUIRED
           ? FINAL_ESSENCE_VARIANT
-          : "repairing-the-barrier-bringing-drezel-essence";
+          : PARTIAL_ESSENCE_VARIANT;
       }
       if (NOTED_ESSENCE_ITEM_IDS.some((itemId) => held(player, itemId))) {
         return "repairing-the-barrier-bringing-drezel-noted-essence";
@@ -552,15 +570,14 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   /**
-   * Ours (not captured): complete but walked off before the blessing (varp 302 still 60).
-   * Talking to the mausoleum Drezel resumes the final conversation after "Quest complete!".
+   * Complete but walked off before the blessing (varp 302 still 60): talking to the mausoleum Drezel
+   * resumes the final conversation after "Quest complete!" (rsprox.com f1af1a45 tick 1894).
    */
   function talkToUnblessedDrezel(event) {
     const { player, npc, npcId, clickType } = event;
     if (npcId !== DREZEL_NPC_ID || clickType !== 1 || !inMausoleum(npc)) return;
     if (!quest.isComplete(player) || !awaitingBlessing(player)) return;
-    event.handled = startTranscript(api, player, DREZEL_NPC_ID, PAGE, FINAL_ESSENCE_VARIANT,
-      (steps) => steps.slice(steps.findIndex((step) => step?.id === COMPLETE_ACTION_ID) + 1), npc);
+    event.handled = playAfterCompletion(player, npc);
   }
 
   /**
@@ -732,10 +749,71 @@ module.exports = function registerPriestInPerilQuest(api) {
     }
     if (stepId !== COMPLETE_ACTION_ID) return;
     if (quest.getStage(player) === STAGE_REPAIRING_BARRIER && essenceHandedIn(player) >= ESSENCE_REQUIRED) {
-      // Set first, so completing keeps 60; the blessing a few lines on sends 61.
+      // Set first, so completing sends 60; the blessing a few lines on sends 61.
       player.setAttribute(AWAITING_BLESSING_ATTRIBUTE, true);
+      // The chat closes for the scroll, and the talk goes on once that is closed (resumeAfterScroll).
+      afterScroll.set(player, { npc: event.npc, at: player.getLocation().clone() });
+      event.handled = true;
+      event.end = true;
       quest.complete(player);
     }
+  }
+
+  /** Players whose completion scroll is up, with the Drezel they were talking to and where they stood. */
+  const afterScroll = new WeakMap();
+  /** Players whose own IF_CLOSE is closing that scroll. */
+  const closingScroll = new WeakSet();
+
+  /**
+   * "So can I pass through that barrier now?" comes on the tick the player closes the scroll. A player who left, or
+   * closed it by walking off, picks the talk up again at Drezel (talkToUnblessedDrezel).
+   */
+  function resumeAfterScroll({ player }) {
+    const talk = afterScroll.get(player);
+    if (!talk || completionScrollKey(player) !== QUEST_KEY) return;
+    afterScroll.delete(player);
+    if (!awaitingBlessing(player) || !player.isRegistered() || player.isDyingReturn() || player.isTeleportingReturn()
+      || !player.getLocation().equals(talk.at)) return;
+    playAfterCompletion(player, talk.npc);
+  }
+
+  /** IF_CLOSE, which the scroll's button sends as well (quest:completed-scroll-closed); a walk closes it with neither. */
+  function closeScroll({ player }) {
+    if (afterScroll.has(player) && player.getInterfaceId() === COMPLETION_SCROLL_GROUP) closingScroll.add(player);
+  }
+
+  function scrollClosed(event) {
+    if (event.interfaceId === COMPLETION_SCROLL_GROUP && closingScroll.delete(event.player)) resumeAfterScroll(event);
+  }
+
+  function playAfterCompletion(player, npc) {
+    return startTranscript(api, player, DREZEL_NPC_ID, PAGE, FINAL_ESSENCE_VARIANT,
+      (steps) => steps.slice(steps.findIndex((step) => step?.id === COMPLETE_ACTION_ID) + 1), npc);
+  }
+
+  /** The hand-in's words as recorded, on the quest's own page only. */
+  function speakHandIn(event) {
+    if (event.playing?.page !== PAGE) return;
+    if (event.text === UNRECORDED_HAND_IN_LINE) event.skip = true;
+    else if (event.text === FIRST_ESSENCE_LINE && event.playing.variant === PARTIAL_ESSENCE_VARIANT
+      && essenceHandedIn(event.player) > 0) event.text = MORE_ESSENCE_LINE;
+  }
+
+  /** Live's words for the last menu's first option; what it leads to is in no public recording read. */
+  function nameHelpOption(menu) {
+    if (menu.npcId !== DREZEL_NPC_ID || !Array.isArray(menu.options)) return;
+    if (!menu.options.some((option) => option.text === TRANSCRIPT_HELP_OPTION)) return;
+    menu.options = menu.options.map((option) => option.text === TRANSCRIPT_HELP_OPTION ? { ...option, text: HELP_OPTION } : option);
+  }
+
+  /** Essence used on Drezel is handed in without a word from the player. */
+  function useEssenceOnDrezel(event) {
+    const { player, target: npc, itemId } = event;
+    if (event.npcId !== DREZEL_NPC_ID || !inMausoleum(npc)) return;
+    if (itemId !== RUNE_ESSENCE_ITEM_ID && itemId !== PURE_ESSENCE_ITEM_ID) return;
+    if (quest.getStage(player) !== STAGE_REPAIRING_BARRIER || essenceAllHandedIn(player)) return;
+    event.handled = startTranscript(api, player, DREZEL_NPC_ID, PAGE, mausoleumDrezelVariant(STAGE_REPAIRING_BARRIER, player),
+      (steps) => steps.slice(steps.findIndex((step) => ESSENCE_MESSAGE_IDS.has(step?.id))), npc);
   }
 
   /** Fill Drezel's "[1-50] more" blank with the essence still owed. */
@@ -1292,7 +1370,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   quest = registerQuest(api, {
-    key: "priest_in_peril",
+    key: QUEST_KEY,
     name: "Priest in Peril",
     varpId: VARP_PRIEST_IN_PERIL,
     startedValue: STAGE_STARTED,
@@ -1300,8 +1378,11 @@ module.exports = function registerPriestInPerilQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.PRAYER.getIndex(), amount: 1406, label: "Prayer" }],
     rewardItemId: ItemIdentifiers.WOLFBANE,
-    rewardItemLabel: "Wolfbane dagger",
-    otherRewards: ["Access to Morytania"],
+    // The scroll as sent on rsprox.com fe1eb0e6 tick 2174.
+    rewardText: ["1 Quest Point", "Access to Morytania", "1,406 Prayer XP", "The Wolfbane Dagger"],
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
     varpValue: wireValue,
@@ -1328,6 +1409,12 @@ module.exports = function registerPriestInPerilQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", setVarbitOnLine);
   api.onCustomEvent("npc-dialogue:line", fillEssenceLine);
+  api.onCustomEvent("npc-dialogue:line", speakHandIn);
+  api.onCustomEvent("npc-dialogue:menu", nameHelpOption);
+  api.onCustomEvent("interface:close", closeScroll);
+  api.onCustomEvent("interface:closed", scrollClosed);
+  api.onCustomEvent("quest:completed-scroll-closed", resumeAfterScroll);
+  api.onItemOnNpc(useEssenceOnDrezel);
   api.onCustomEvent("door:toggle", handleLargeDoor);
   api.onCustomEvent("door:toggle", handleMausoleumGate);
   api.onCustomEvent("npc-dialogue:line", agreeToKillDog);

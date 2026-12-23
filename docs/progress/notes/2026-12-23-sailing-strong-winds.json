@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23, branch feat/784-sailing-strong-winds (https://github.com/RSPSApp/tsps/issues/784): strong winds, about 60% of ocean encounters, blow ahead of a sailing boat and bring its sails' gusts every few ticks for 16 or 17 ticks once caught, as in 49 rsprox recordings of them (e.g. 235/939 t705-730; docs/sailing.md). Verified by server/tests/sailing-strong-winds.test.cjs. Task statuses are unchanged. Not recorded, so ours: how near the boat must be, the winds' direction, that only their player catches them, and none in a Barracuda Trial. Remaining scope: the other ocean encounters (mysterious glow, lost crate, castaway, giant clam, ocean man, lost casket). Not tried in a client.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/StrongWinds.Sailing.js",
+    "server/plugins/skills/sailing/Trim.Helm.js",
+    "server/plugins/skills/sailing/ClueTurtle.Sailing.js",
+    "server/tests/sailing-strong-winds.test.cjs"
+  ]
+}

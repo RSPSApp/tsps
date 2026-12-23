@@ -6,8 +6,9 @@
  * 2/6 after one failed roll and so on, sure after six. The timer pauses while the boat is still,
  * restarts on a spawn, gets 20 ticks back (up to its full length) each time the player
  * disembarks, and starts over on login. The encounter is one of the Wiki's list by its share;
- * the clue turtle is about 2.5% of them. Ours: the other encounters don't exist yet, so their
- * share spawns nothing. It appears ahead of the bow and is gone after a minute.
+ * strong winds (StrongWinds.Sailing) are about 60% of them and the clue turtle 2.5%. An encounter
+ * appears ahead of the bow and is gone after a minute. Ours: the others don't exist yet, so their
+ * share spawns nothing, and strong winds stay out of a Barracuda Trial.
  *
  * Retrieve: from the boat's deck, within reach of it. A player at the helm lets go of it (the
  * boat stops as leaving the helm does), walks to the deck tile nearest the turtle and faces it.
@@ -24,13 +25,15 @@
 const { hasKeg } = require("./Kegs.Sailing");
 const seaCommon = require("./seacombat/Common.SeaCombat");
 const Creatures = require("./seacombat/Creatures.SeaCombat");
+const StrongWinds = require("./StrongWinds.Sailing");
+const { runs: trialRuns } = require("./barracudatrials/Common.BarracudaTrials");
 
 const CLUE_TURTLE = 15124;
 const ENCOUNTER_TICKS = 120;
 const STOUT_ENCOUNTER_TICKS = 115;
 const DISEMBARK_TICKS = 20;
 const ROLL_SIDES = 6;
-/** Ocean encounters by their share of spawns (Wiki: Ocean encounters). Only the turtle exists. */
+/** Ocean encounters by their share of spawns (Wiki: Ocean encounters). Only the winds and the turtle exist. */
 const ENCOUNTERS = Object.freeze([
   { key: "strong_winds", share: 60 },
   { key: "mysterious_glow", share: 12 },
@@ -144,6 +147,11 @@ function spawnTurtle(player, boat, random = Math.random) {
   return npc;
 }
 
+function spawnWinds(player, boat, random = Math.random) {
+  const tile = spawnTile(boat, random);
+  return tile && StrongWinds.spawn(player, tile, random);
+}
+
 function remove(npc) {
   turtles.delete(npc);
   npc.setScriptedMovement?.(false);
@@ -154,6 +162,7 @@ function remove(npc) {
 /** Every moving boat's encounter timer, and turtles whose minute is up. */
 function onTick(random = Math.random) {
   tick++;
+  StrongWinds.onTick(random);
   for (const [npc, turtle] of turtles) {
     if (!npc.isRegistered?.()) turtles.delete(npc);
     else if (!turtle.retrieving && tick >= turtle.expiresAt) remove(npc);
@@ -164,7 +173,9 @@ function onTick(random = Math.random) {
     if (!player || core.Sailing.instanceAboard(player) !== boat) continue;
     const interval = intervalFor(core.Sailing.activeBoat(player));
     if (!countDown(timerOf(player, interval), interval, random)) continue;
-    if (rollEncounter(random) !== "clue_turtle") continue;
+    const encounter = rollEncounter(random);
+    if (encounter === "strong_winds" && !trialRuns.has(player)) spawnWinds(player, boat, random);
+    if (encounter !== "clue_turtle") continue;
     if (player.getSkillManager().getCurrentLevel(core.Skill.SAILING) < MIN_LEVEL) continue;
     spawnTurtle(player, boat, random);
   }
@@ -293,6 +304,13 @@ function command({ player }) {
   if (!spawnTurtle(player, boat)) player.sendMessage("No open water ahead.");
 }
 
+/** ::strongwinds - strong winds ahead of the boat you're aboard. */
+function windsCommand({ player }) {
+  const boat = core.Sailing.instanceAboard(player);
+  if (!boat) return void player.sendMessage("Board your own boat first.");
+  if (!spawnWinds(player, boat)) player.sendMessage("No open water ahead.");
+}
+
 function onLogout({ player }) {
   timers.delete(player);
 }
@@ -310,6 +328,7 @@ function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
   seaCommon.init(api);
+  StrongWinds.attach(api);
 }
 
 module.exports = {
@@ -331,5 +350,6 @@ module.exports = {
     api.onCustomEvent("sailing:left", onLeft);
     api.onPlayerLogout(onLogout);
     api.registerCommand("clueturtle", command, core.PlayerRights.DEVELOPER, "Spawn a clue turtle ahead of your boat");
+    api.registerCommand("strongwinds", windsCommand, core.PlayerRights.DEVELOPER, "Spawn strong winds ahead of your boat");
   },
 };

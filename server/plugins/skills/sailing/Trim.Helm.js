@@ -8,6 +8,9 @@
  * - either way the end is "The wind dies down and your sails with it."
  * The timer keeps running while the sails are down, so raising them late can catch a gust at
  * once; a boat's first one comes 49 ticks after its sails are first set.
+ * Strong winds (StrongWinds.Sailing) bring the gusts 46 ticks sooner while they last: 4 ticks after a trim, 3 after a gust
+ * that died down or a mote's release, and also while the sails are trimmed, when a trim starts the boost over (49
+ * recorded winds, e.g. rsprox 235/939 t714: gusts at 0, 6 and 11, trims at 2, 7 and 12).
  * A crewmate at the helm trims each gust 3 ticks in (rsprox): the captain gets the messages and a
  * share of the trim's XP ("You gain some experience by watching your crew work."), the crewmate
  * the helm's animations. Trimming is worth the sails' tier in XP (Wiki, Sails).
@@ -59,10 +62,16 @@ const SOUND_CREW_TRIM_AREA = 10807;
 const CREW_TRIM_AREA_RANGE = 5;
 /** A crewmate at the helm trims a gust this many ticks after it comes (rsprox: 253 -> 256). */
 const CREW_TRIM_TICKS = 3;
+/** ...and never sooner than this after the last trim (strong winds, rsprox 231/381 t11906, t12008, t12207). */
+const CREW_TRIM_COOLDOWN = 10;
+/** Strong winds: how long they last, and how much sooner they bring a gust. */
+const STRONG_WINDS_TICKS = 17;
+const STRONG_WINDS_SOONER = 46;
 
 const GUST_MESSAGE = "You feel a gust of wind.";
 const TRIM_MESSAGE = "You trim the sails, catching the wind for a burst of speed!";
 const LULL_MESSAGE = "The wind dies down and your sails with it.";
+const STRONG_WINDS_OVER_MESSAGE = "The strong winds have died down.";
 
 /** Per boat: its clock (ticks since it was first set sailing) and the wind's state. */
 const winds = new WeakMap();
@@ -120,7 +129,7 @@ function startGust(player, boat, wind) {
   player.sendMessage(GUST_MESSAGE);
   setSailClothOps(player, boat, true, true);
   animateSails(player, boat, sailState(boat), sailState(boat));
-  if (trim) windOnSails(player, boat, trim.gust);
+  if (trim) windOnSails(player, boat, wind.boostEnds === undefined ? trim.gust : trim.boost);
   playSound(player, SOUND_GUST);
   PluginManager.emitCustomEvent("sailing:gust", { player, boat });
 }
@@ -163,6 +172,7 @@ function trimSails(player, boat, { actor = player, crew = false } = {}) {
   const spec = BoatManager.getSpec(boat);
   wind.gustEnds = undefined;
   wind.trimmedAt = wind.clock;
+  wind.helmTrimAt = wind.clock;
   wind.burstAt = World.processCycle | 0;
   const duration = spec?.stats?.speedBoostDuration ?? DEFAULT_BOOST_TICKS;
   const boost = { player, boat, extraTicks: 0 };
@@ -209,6 +219,7 @@ function trimSails(player, boat, { actor = player, crew = false } = {}) {
 function storedTrim(player, boat, wind, { actor, crew }) {
   const trim = boatAnim(boat, "trim");
   wind.gustEnds = undefined;
+  wind.helmTrimAt = wind.clock;
   wind.nextGust = wind.clock + GUST_DELAY_AFTER_TRIM;
   if (trim) {
     actor.performAnimation(new Animation(trim.player.trim));
@@ -264,8 +275,33 @@ function clearTrimExtension(boat) {
   if (wind.clock >= wind.boostEnds) boat.boostSpeed = undefined;
 }
 
+/** Whether the boat's next gust is due. */
+function gustDue(boat, wind) {
+  return sailsUp(boat) && wind.clock >= wind.nextGust - (wind.strongEnds === undefined ? 0 : STRONG_WINDS_SOONER);
+}
+
+/** Whether a crewmate at the helm trims the waiting gust this tick. */
+function crewTrims(wind) {
+  return wind.clock === Math.max(wind.gustStarted + CREW_TRIM_TICKS, wind.helmTrimAt + CREW_TRIM_COOLDOWN);
+}
+
+/** Strong winds catch the boat's sails. */
+function startStrongWinds(boat) {
+  const wind = windFor(boat);
+  wind.strongEnds = wind.clock + STRONG_WINDS_TICKS;
+}
+
+function inStrongWinds(boat) {
+  return winds.get(boat)?.strongEnds !== undefined;
+}
+
 function tickWind(boat, wind) {
   wind.clock++;
+  if (wind.strongEnds !== undefined && wind.clock >= wind.strongEnds) {
+    wind.strongEnds = undefined;
+    const owner = World.getPlayers().get(boat.ownerPlayerId);
+    if (owner && Sailing.instanceAboard(owner) === boat) owner.sendMessage(STRONG_WINDS_OVER_MESSAGE);
+  }
   const operator = helmOperator(boat);
   const player = operator?.player;
   const trim = boatAnim(boat, "trim");
@@ -282,7 +318,16 @@ function tickWind(boat, wind) {
     return;
   }
   if (wind.boostEnds !== undefined) {
-    if (wind.clock >= wind.boostEnds) return lull(operator, boat, wind);
+    if (wind.clock >= wind.boostEnds) {
+      lull(operator, boat, wind);
+      // Strong winds bring the next gust at once (rsprox 235/941 t473, 235/3607 t306).
+      if (wind.strongEnds !== undefined && gustDue(boat, wind)) startGust(player, boat, wind);
+      return;
+    }
+    if (wind.gustEnds !== undefined && operator.crew && crewTrims(wind)) {
+      trimSails(player, boat, { actor: operator.actor, crew: true });
+      return;
+    }
     if (trim) {
       // The wind shows on set sails only (rsprox: lowering them stops it at once).
       if (sailsUp(boat)) windOnSails(player, boat, trim.boost);
@@ -291,25 +336,27 @@ function tickWind(boat, wind) {
         animateDeckLocs(player, boat, isHelm, trim.helm.loop);
       }
     }
+    if (wind.strongEnds !== undefined && wind.gustEnds === undefined && gustDue(boat, wind)) startGust(player, boat, wind);
     return;
   }
   if (wind.gustEnds !== undefined) {
     if (wind.clock >= wind.gustEnds) return lull(operator, boat, wind);
-    if (operator.crew && wind.clock - wind.gustStarted === CREW_TRIM_TICKS) {
+    if (operator.crew && crewTrims(wind)) {
       trimSails(player, boat, { actor: operator.actor, crew: true });
       return;
     }
     if (trim && sailsUp(boat)) windOnSails(player, boat, trim.gust);
     return;
   }
-  if (sailsUp(boat) && wind.clock >= wind.nextGust) startGust(player, boat, wind);
+  if (gustDue(boat, wind)) startGust(player, boat, wind);
 }
 
 /** Sets the boat's wind going the first time its sails are set; it runs as long as the boat. */
 function windFor(boat) {
   let wind = winds.get(boat);
   if (wind) return wind;
-  wind = { clock: 0, nextGust: FIRST_GUST_DELAY, gustStarted: 0, gustEnds: undefined, boostEnds: undefined, trimmedAt: 0 };
+  wind = { clock: 0, nextGust: FIRST_GUST_DELAY, gustStarted: 0, gustEnds: undefined, boostEnds: undefined, trimmedAt: 0,
+    helmTrimAt: -Infinity, strongEnds: undefined };
   winds.set(boat, wind);
   TaskManager.submit(new (class extends Task {
     constructor() { super(1, boat, false); }
@@ -335,6 +382,9 @@ module.exports = {
   burstStart,
   clearTrimExtension,
   windFor,
+  sailsUp,
+  startStrongWinds,
+  inStrongWinds,
   canTrim,
   trimSails,
   isTrimmed,
@@ -345,4 +395,5 @@ module.exports = {
   GUST_DELAY_AFTER_LULL,
   FIRST_GUST_DELAY,
   CREW_TRIM_TICKS,
+  STRONG_WINDS_TICKS,
 };

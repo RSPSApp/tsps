@@ -527,7 +527,7 @@ What that means in practice, since every content plugin was cleared of its bot c
   skipped), its script answering every first-login screen with client clicks, and a saved one where it left off, even
   on a row that names it (`tests/plan-row-onboarding.test.cjs`). The bots host answers neither event.
 - What is left is listed, with reasons, in `tests/content-bot-checks.test.cjs`: admin tooling,
-  storage, and the PvP fairness rules (bot kill counts, loot keys, the Ice Barrage diary task)
+  storage, and the PvP fairness rules (bot kill counts, loot keys)
   and random events. Anything new fails that test.
 
 ### Minigame scripts

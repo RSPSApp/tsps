@@ -12,7 +12,7 @@ module.exports=function registerSurok({api,stage,advance,held,give,play}){
  const fights=new WeakMap(),targets=new WeakMap(),climbing=new WeakSet();
  const loc=(x,y,z=2)=>new Location(x,y,z),dressed=p=>ROBES.every(id=>p.getEquipment().contains(id));
  const spell=p=>p.getCombat().getSelectedSpell()??p.getCombat().getCastSpell();
- const damage=(p,n)=>p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED)]);
+ const damage=(p,n)=>p.getCombat().getHitQueue().addPendingDamage([new HitDamage(n,HitMask.RED).markAttack()]);
  const random=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
  function remove(f,n){if(n){targets.delete(n);f.enemies.delete(n);api.removeNpc(n);}}
  function spawn(f,id,x,y,hp){

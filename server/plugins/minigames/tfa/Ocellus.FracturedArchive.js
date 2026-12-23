@@ -1641,7 +1641,7 @@ class OcellusRoom extends Raid.Room {
       const dealt = hit.getTotalDamage?.() ?? 0;
       zero();
       const reflected = Math.floor(dealt * DAMAGE.DEFLECT_SHARE);
-      if (attacker?.isPlayer?.() && reflected > 0) Shared.damageNow(attacker, reflected);
+      if (attacker?.isPlayer?.() && reflected > 0) Shared.damageNow(attacker, reflected, "RED", { attack: false });
       return;
     }
     if (this.halfDamage) {

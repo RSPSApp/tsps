@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Monkey Madness I",
+  "note": "2026-12-23, branch fix/journals-helper-lines-2: the journal is laid out by chapter as a live recording shows it, lists what Zooknock needs with each item struck out once he has it, and says when Awowogei's favour is earnt, so Quest Helper's guide moves on at each. Sources (one recorded page, Quest Helper's texts, RuneScape 3's story, ours) are in docs/quests/monkey-madness-i/README.md. Verified by server/tests/monkey-madness-i-journal.test.cjs and the real Quest Helper bridge at eight part-steps. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessi/Journal.MonkeyMadnessI.js",
+    "server/tests/monkey-madness-i-journal.test.cjs"
+  ]
+}

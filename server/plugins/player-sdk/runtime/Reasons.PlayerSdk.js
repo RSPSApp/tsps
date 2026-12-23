@@ -282,7 +282,7 @@ const REASONS = Object.freeze({
   "read.getTemplateTile": "packets: the map, hint, projectile, graphic and event packets (ClientView)",
   "read.getTradeState": "packets: the interface mount, widget text, item and script packets (ClientView widgets)",
   "read.getQuestHelper": "packets: the quest-helper plugin messages the server sent the client (ClientQuestHelper.PlayerSdk.js), as a player's Quest Helper panel shows them",
-  "read.getQuestHelperSnapshot": "packets: the client scene (NPCs, locs and ground items in view), the inventory, equipment, skill, varp/varbit and widget text packets (ClientView), as a client's Quest Helper sends them",
+  "read.getQuestHelperSnapshot": "packets: the client scene (NPCs, locs and ground items in view), the inventory, equipment, skill, varp/varbit, widget text, place, model and hidden, and region rebuild packets (ClientView; how an open interface is drawn before them is in the cache; the rebuild names the zones a private copy of a place is made of), as a client's Quest Helper sends them",
   "read.getVarbit": "packets: the varp and varbit packets (ClientView widgets.vars)",
   "read.getSlayerTask": "packets: the Slayer varps and varbits the client was sent (ClientView widgets.vars); the task named from the cache's slayer_task table and the area from its slayer_area table as the client's overlay draws them, the master from the Slayer plugin's master list (slayer-masters.json, the names a player sees)",
   "read.getVarp": "packets: the varp and varbit packets (ClientView widgets.vars)",

@@ -104,6 +104,115 @@ export interface CustomDefinitionBytes {
     data: string;
 }
 
+const IF3_MARKER = 0xff;
+const LAYER_COMPONENT = 0;
+const TEXT_COMPONENT = 4;
+const MODEL_COMPONENT = 6;
+const CONTENT_TYPE_BYTES = 2;
+/** Width, height and the four size and position modes. */
+const SIZE_BYTES = 8;
+const HIDDEN_BYTES = 1;
+const FONT_BYTES = 2;
+/** The scroll size and the click-through flag. */
+const LAYER_BYTES = 5;
+const FLAGS_BYTES = 3;
+/** Drag zone, drag time and the scroll bar flag. */
+const DRAG_BYTES = 3;
+const INT_ARGUMENT = 0;
+/** The client's scripts that draw a window's frame and write its title, their first text argument (the plain and the resized frame). */
+const WINDOW_FRAME_SCRIPTS = new Set([227, 703]);
+const IF1_BUTTON_TYPE_BYTES = 1;
+/** Width, height and opacity. */
+const IF1_SIZE_BYTES = 5;
+const IF1_HOVER_BYTES = 2;
+const IF1_CONDITION_BYTES = 3;
+/** Two alignments, line height, font and shadow. */
+const IF1_TEXT_STYLE_BYTES = 6;
+const NO_PARENT = 0xffff;
+
+/** How the cache draws an interface component until the server changes it. */
+export interface InterfaceComponentLook {
+    x: number;
+    y: number;
+    /** The component it is inside of, by id, or null. */
+    parent: number | null;
+    /** A text component's own words. */
+    text?: string;
+    /** A model component's own model. */
+    model?: number;
+    /** The title of the window whose frame this is: the client's frame script writes it when the window opens. */
+    title?: string;
+}
+
+/** A component as the cache has it (the layouts the client's WidgetLoader decodes: IF3, and the older IF1 of the first quests' puzzles). */
+function interfaceComponentLook(data: Int8Array): InterfaceComponentLook {
+    const buf = new ByteBuffer(data);
+    const first = buf.readUnsignedByte();
+    return first === IF3_MARKER ? if3Look(buf) : if1Look(buf, first);
+}
+
+function placedLook(x: number, y: number, parent: number): InterfaceComponentLook {
+    return { x, y, parent: parent === NO_PARENT ? null : parent };
+}
+
+function if3Look(buf: ByteBuffer): InterfaceComponentLook {
+    const type = buf.readUnsignedByte();
+    buf.offset += CONTENT_TYPE_BYTES;
+    const x = buf.readShort();
+    const y = buf.readShort();
+    buf.offset += SIZE_BYTES;
+    const look = placedLook(x, y, buf.readUnsignedShort());
+    buf.offset += HIDDEN_BYTES;
+    if (type === MODEL_COMPONENT) look.model = buf.readInt();
+    if (type === TEXT_COMPONENT) {
+        buf.offset += FONT_BYTES;
+        look.text = buf.readString();
+    }
+    if (type === LAYER_COMPONENT) {
+        buf.offset += LAYER_BYTES;
+        const title = windowTitle(loadScript(buf));
+        if (title) look.title = title;
+    }
+    return look;
+}
+
+/** The script a component runs as it loads and its arguments, read from behind the component's own fields. */
+function loadScript(buf: ByteBuffer): Array<number | string> {
+    buf.offset += FLAGS_BYTES;
+    buf.readString();
+    for (let actions = buf.readUnsignedByte(); actions > 0; actions--) buf.readString();
+    buf.offset += DRAG_BYTES;
+    buf.readString();
+    return Array.from({ length: buf.readUnsignedByte() }, () => (buf.readUnsignedByte() === INT_ARGUMENT ? buf.readInt() : buf.readString()));
+}
+
+function windowTitle([script, ...args]: Array<number | string>): string | undefined {
+    if (!WINDOW_FRAME_SCRIPTS.has(Number(script))) return undefined;
+    return args.find((arg): arg is string => typeof arg === "string");
+}
+
+function if1Look(buf: ByteBuffer, type: number): InterfaceComponentLook {
+    buf.offset += IF1_BUTTON_TYPE_BYTES + CONTENT_TYPE_BYTES;
+    const x = buf.readShort();
+    const y = buf.readShort();
+    buf.offset += IF1_SIZE_BYTES;
+    const look = placedLook(x, y, buf.readUnsignedShort());
+    buf.offset += IF1_HOVER_BYTES;
+    // Its conditions and the small scripts that feed them come before its own fields.
+    const conditions = buf.readUnsignedByte();
+    buf.offset += conditions * IF1_CONDITION_BYTES;
+    for (let scripts = buf.readUnsignedByte(); scripts > 0; scripts--) {
+        const length = buf.readUnsignedShort();
+        buf.offset += length * 2;
+    }
+    if (type === MODEL_COMPONENT) look.model = buf.readInt();
+    if (type === TEXT_COMPONENT) {
+        buf.offset += IF1_TEXT_STYLE_BYTES;
+        look.text = buf.readString();
+    }
+    return look;
+}
+
 export class CacheDefinitions {
     static readonly ITEM_VISUALS_VERSION=1;
     private static readonly SPELL_WIDGET_PARAM_ID = 596;
@@ -519,6 +628,25 @@ export class CacheDefinitions {
     /** Every named component of an interface group: component id to its gameval name. Empty when the cache has none. */
     static getInterfaceComponents(group: number): Map<number, string> {
         return this.getGamevals().allInterfaces().get(group)?.components ?? new Map();
+    }
+
+    private static interfaceIndex?: CacheIndexDat2;
+    private static interfaceLooks = new Map<number, Map<number, InterfaceComponentLook>>();
+
+    /** How the cache draws an interface group's components: component id to its look. Empty when the cache has none. */
+    static getInterfaceLooks(group: number): Map<number, InterfaceComponentLook> {
+        const known = this.interfaceLooks.get(group);
+        if (known) return known;
+        this.interfaceIndex ??= CacheIndexDat2.fromStore(IndexType.DAT2.interfaces, CachePipeline.getStore());
+        const looks = new Map<number, InterfaceComponentLook>();
+        const files = this.interfaceIndex.getFileIds(group);
+        const archive = files?.length ? this.interfaceIndex.getArchive(group) : null;
+        for (const id of files ?? []) {
+            const data = archive?.getFile(id)?.data;
+            if (data?.length) looks.set(id, interfaceComponentLook(data));
+        }
+        this.interfaceLooks.set(group, looks);
+        return looks;
     }
 
     /** `interface:component` for a packed widget uid, or null. */

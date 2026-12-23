@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Dragon Slayer II",
+  "note": "2026-12-23, branch fix/sphinx-cat-ears: while Bob waits with the Sphinx, \"Talk about something else.\" is her own talk (non-quest dialogue on the Wiki), so a player without a cat no longer hears about one. Worn cat ears put the Wiki's own menu before her talk (Transcript:Sphinx), and so do hell cat ears (their own item page). That a quest's own menu comes before the ears' one is ours; the Wiki does not say. Verified by server/tests/sphinx-spare-catspeak-amulet.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/sphinx-spare-catspeak-amulet.test.cjs"
+  ]
+}

@@ -17,6 +17,7 @@ const Exams = require("../digsite/Exams.DigSite");
 const Finds = require("../digsite/Finds.DigSite");
 const Shafts = require("../digsite/Shafts.DigSite");
 const Chemicals = require("../digsite/Chemicals.DigSite");
+const { journalLines } = require("../digsite/Journal.DigSite");
 
 const { STAGE } = S;
 
@@ -29,49 +30,19 @@ const ARCENIA_RESPAWN_TICKS = 100; // Wiki: Arcenia root
 const ARCENIA_TILES = [[3368, 9770], [3364, 9764], [3347, 9754], [3350, 9759]];
 const TEMPLE_COPY_OFFSET = 64;
 
-const done = (line) => `<str>${line}</str>`;
-
-function examJournal(player, stage) {
-  if (stage === STAGE.STARTED) {
-    return player.getAttribute(S.STAMPED_ATTRIBUTE) === true
-      ? ["The curator stamped my letter of recommendation.", "I should take it back to the <col=800000>Examiner</col>."]
-      : ["The examiner gave me a letter of recommendation.",
-        "I should get it stamped by the <col=800000>Curator</col> of Varrock's museum."];
-  }
-  const level = stage - STAGE.EXAM_1 + 1;
-  return [
-    ...(level > 1 ? [done(`I passed the level ${level - 1} Earth Sciences exam.`)] : []),
-    `I should learn the answers from the <col=800000>students</col> at the Digsite and take the level ${level} exam.`,
-  ];
-}
-
-function discoveryJournal(player, stage) {
-  const passed = done("I passed all three Earth Sciences exams.");
-  if (stage === STAGE.TALISMAN) {
-    return player.getAttribute(S.EXPERT_LETTER_ATTRIBUTE) === true
-      ? [passed, "Terry Balando gave me an invitation. I should give it to a <col=800000>Digsite workman</col>."]
-      : [passed, "I should find something at a <col=800000>level 3 dig</col> to show <col=800000>Terry Balando</col>."];
-  }
-  const allowed = done("I have been allowed to use the private dig shafts.");
-  if (stage === STAGE.SHAFTS) {
-    return [passed, allowed, "There is something behind the <col=800000>bricks</col> underground. I need a way to move them."];
-  }
-  if (stage === STAGE.FUSE) {
-    return [passed, allowed, "The compound is on the <col=800000>bricks</col>. I need to light it."];
-  }
-  return [passed, allowed, done("I blew the bricks apart."),
-    "I should take the <col=800000>stone tablet</col> to <col=800000>Terry Balando</col>."];
-}
-
 function buildJournal(player, questHandle) {
-  const stage = questHandle.getStage(player);
-  if (stage >= STAGE.COMPLETE) {
-    return [done("I passed the Dig Site examinations."), done("I uncovered an ancient altar beneath the Dig Site."),
-      "", "<col=ff0000>QUEST COMPLETE!</col>"];
-  }
-  if (stage >= STAGE.TALISMAN) return discoveryJournal(player, stage);
-  if (stage >= STAGE.STARTED) return examJournal(player, stage);
-  return ["I can start this quest by talking to an <col=800000>Examiner</col> in the <col=800000>Exam Centre</col> south of the <col=800000>Digsite</col>."];
+  const students = [...Exams.STUDENTS.values()];
+  const each = (value) => Object.fromEntries(students.map((student) => [student.key, value(student)]));
+  const flag = (attribute) => player.getAttribute(attribute) === true;
+  return journalLines({
+    stage: questHandle.getStage(player),
+    stamped: flag(S.STAMPED_ATTRIBUTE),
+    asked: each((student) => Number(player.getAttribute(student.attribute)) > 0),
+    learnt: each((student) => Exams.learnt(player, student.key)),
+    opal: flag(S.OPAL_ASKED_ATTRIBUTE),
+    invited: flag(S.EXPERT_LETTER_ATTRIBUTE),
+    searched: flag(S.BRICKS_SEARCHED_ATTRIBUTE),
+  });
 }
 
 function grantReward(player) {
@@ -123,6 +94,7 @@ module.exports = function registerDigSiteQuest(api) {
     rewardItemLabel: "2 Gold Bars",
     scrollItemId: ItemIdentifiers.ANCIENT_TALISMAN,
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   }));
   Exams.attach(api);

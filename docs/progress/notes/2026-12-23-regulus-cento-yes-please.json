@@ -1,0 +1,4 @@
+{
+  "item": "World, NPCs & transport/Quetzal transport",
+  "note": "2026-12-23, branch fix/regulus-cento-yes-please: \"Yes please.\" to Regulus Cento, at Varrock and at Fortis, flies as his Travel option does, from the click past \"Then we will depart at once.\" (rsprox 243/923508, 243/923870). In Fortis he asks about the return outside the quests too, gives an unfinished welcome again, and no longer has the Teomat question once Twilight's Promise is over. Changing Renu's appearance is not built: no recording picks it. Verified by server/tests/regulus-cento-talk.test.cjs. Task statuses are unchanged."
+}

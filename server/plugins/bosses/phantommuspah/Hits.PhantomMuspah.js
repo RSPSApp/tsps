@@ -56,7 +56,7 @@ function strike(npc, player, style, maxHit, delay, { throughPrayer = 0 } = {}) {
 function damage(player, amount) {
   const { HitDamage, HitMask } = Common.core;
   const value = Math.max(0, Math.floor(amount));
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
   return value;
 }
 

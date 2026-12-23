@@ -185,7 +185,7 @@ function damage(target, amount, fight = null, allowedForPerfect = false) {
   if (fight?.phosani && !allowedForPerfect) {
     require("./CombatAchievements.Nightmare").damageTaken(fight, target, value);
   }
-  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE)]);
+  target.getCombat().getHitQueue().addPendingDamage([new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
 }
 
 function heal(target, amount) {

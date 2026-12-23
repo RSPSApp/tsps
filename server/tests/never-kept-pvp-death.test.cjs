@@ -128,6 +128,17 @@ test("a PvM death destroys them too; a rune pouch still goes to the grave", (t) 
   }
 });
 
+test("a developer, who keeps everything, keeps them in a PvP and a PvM death", (t) => {
+  for (const [killer, at] of [[actor(t), WILDERNESS()], [null, LUMBRIDGE()]]) {
+    const victim = actor(t);
+    victim.setRights(core.PlayerRights.DEVELOPER);
+    NEVER_KEPT().forEach((id, slot) => victim.getInventory().setItem(slot, new core.Item(id, 1)));
+    const { floor, kept } = die(t, victim, killer, at);
+    assert.deepEqual(kept.sort(), NEVER_KEPT().sort());
+    assert.deepEqual(floor, []);
+  }
+});
+
 test("dark essence fragments vanish on death (Wiki): PvP, PvM, skulled or not, and the screen says deleted", (t) => {
   const Fragments = require("../plugins/skills/runecrafting/DarkEssence.Runecrafting");
   const fragments = () => {

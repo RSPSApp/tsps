@@ -507,15 +507,17 @@ test("Harold's door: the player's refusal line before Eohric, the knock and Haro
   }
 });
 
-test('fresh login sends stage 0 and the start hook advances to the canonical 10 wire value', () => {
+test("fresh login sends stage 0 and Denulth's line about the Prince advances to the canonical 10 wire value", () => {
   const { quest } = registered;
   const player = playerFixture();
   login(player);
   assert.deepEqual(lastConfig(player, VARP), { id: VARP, value: 0 });
 
-  PluginManager.emitCustomEvent('npc-dialogue:hook', {
-    player, npcId: N().DENULTH, hook: 'quest:death-plateau:start',
-  });
+  const text = "Well citizen, the Prince is fond of puzzles. Why we couldn't just have a key is beyond me!";
+  const line = { player, npcId: N().DENULTH, text, step: { text }, playing: { page: PAGE } };
+  PluginManager.emitCustomEvent('npc-dialogue:line', line);
+  assert.equal(quest.getStage(player), 0, 'building the conversation starts nothing');
+  line.before();
   assert.equal(quest.getStage(player), 10);
   assert.deepEqual(lastConfig(player, VARP), { id: VARP, value: 10 });
 

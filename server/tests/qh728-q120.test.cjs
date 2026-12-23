@@ -357,24 +357,25 @@ test('cave and stronghold handoffs are registered and scoped', () => {
   const h = harness();
   const p = makePlayer();
 
+  // From the arena to Trollheim as recorded, e.g. rsprox 243/920759 t7544-7568; the way back mirrors it (not recorded).
   const caveSouth = useObject(h, p, 'Cave Entrance', 'Enter', O.CAVE_ENTRANCE_22, 2903, 3644);
   assert.equal(caveSouth.handled, true);
-  assert.deepEqual(p.moves.at(-1), [2907, 10035, 0]);
+  assert.deepEqual(p.moves.at(-1), [2907, 10019, 0]);
 
   const caveNorth = useObject(h, p, 'Cave Entrance', 'Enter', O.CAVE_ENTRANCE_22, 2907, 3652);
   assert.equal(caveNorth.handled, true);
-  assert.deepEqual(p.moves.at(-1), [2907, 10019, 0]);
+  assert.deepEqual(p.moves.at(-1), [2907, 10035, 0]);
 
   useObject(h, p, 'Cave Exit', 'Exit', O.CAVE_EXIT_11, 2906, 10036);
-  assert.deepEqual(p.moves.at(-1), [2904, 3643, 0]);
-  useObject(h, p, 'Cave Exit', 'Exit', O.CAVE_EXIT_11, 2906, 10017);
   assert.deepEqual(p.moves.at(-1), [2908, 3654, 0]);
+  useObject(h, p, 'Cave Exit', 'Exit', O.CAVE_EXIT_11, 2906, 10017);
+  assert.deepEqual(p.moves.at(-1), [2904, 3643, 0]);
 
   useObject(h, p, 'Stronghold', 'Enter', O.STRONGHOLD, 2839, 3689);
-  assert.deepEqual(p.moves.at(-1), [2836, 10090, 2]);
+  assert.deepEqual(p.moves.at(-1), [2837, 10090, 2]);
 
   useObject(h, p, 'Exit', 'Leave', O.EXIT_3, 2838, 10089, 2);
-  assert.deepEqual(p.moves.at(-1), [2841, 3690, 0]);
+  assert.deepEqual(p.moves.at(-1), [2840, 3690, 0]);
 
   const unrelated = useObject(h, p, 'Exit', 'Leave', 999, 100, 100, 0);
   assert.equal(unrelated.handled, false, 'unrelated Exit loc is not claimed');

@@ -105,6 +105,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   const MEZAN_NPC_ID = NpcIdentifiers.KNIGHT_OF_VARLAMORE_21; // 12914
   const CITIZEN_NPC_ID = NpcIdentifiers.CITIZEN_27; // 12929
   const REGULUS_NPC_ID = NpcIdentifiers.REGULUS_CENTO_3; // 12885
+  const TEOMAT_QUESTION = "I was told to ask you about getting to the Teomat.";
   // The resolved knight content ids are absent from npc-dialogue-index.json, so the
   // generic name lookup would play the unrelated "Knight of Varlamore" page.
   const KNIGHT_CONTENT_IDS = [ARRUN_NPC_ID, CLAUDIA_NPC_ID, NEL_NPC_ID, VELAM_NPC_ID,
@@ -632,6 +633,12 @@ module.exports = function registerTwilightPromiseQuest(api) {
 
   function handleChoice({ player, npcId, option }) {
     if (npcId === MEZAN_NPC_ID && option === "I'm ready. Let's do this.") player.__tpMezanReady = true;
+  }
+
+  /** Regulus's question about the Teomat is the quest's: once it is over his menu is without it (rsprox 243/923508 tick 409). */
+  function trimRegulusMenu(notice) {
+    if (notice.npcId !== REGULUS_NPC_ID || stage(notice.player) < STAGE_COMPLETE) return;
+    notice.options = notice.options.filter((option) => option.text !== TEOMAT_QUESTION);
   }
 
   /** Line events fire as a run of lines is queued, so a change made as a line shows goes in `before`. */
@@ -1680,6 +1687,7 @@ module.exports = function registerTwilightPromiseQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
+  api.onCustomEvent("npc-dialogue:menu", trimRegulusMenu);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:action", handleFedBox);

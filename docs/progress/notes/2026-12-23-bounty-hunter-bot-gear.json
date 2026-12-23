@@ -1,6 +1,6 @@
 {
   "item": "Minigames/Bounty Hunter",
-  "note": "2026-12-23, branch fix/bounty-hunter-bot-gear: the crater's bots can draw all 33 (bh) weapons and armour pieces and the ornamented items, except the elder maul (or), the ornamented dragon crossbow, scimitar and mace, and the hats. Morrigan's javelin and throwing axe (bh) are never used up, the dragon longsword, dragon mace and barrelchest anchor (bh) have their special attacks and only work in the permitted areas, and corrupted Ancient Warriors' armour needs 20 Defence (each item's Wiki page). Verified by server/tests/bounty-hunter-bot-gear.test.cjs and by bots fighting with each new weapon. Tasks unchanged.",
+  "note": "2026-12-23, branch fix/bounty-hunter-bot-gear: the crater's bots can draw all 33 (bh) weapons and armour pieces and the ornamented items, except the elder maul (or), the ornamented dragon crossbow, scimitar and mace, and the hats. Morrigan's javelin and throwing axe (bh) are never used up, the dragon longsword, dragon mace and barrelchest anchor (bh) have their special attacks, all five only work in the permitted areas, a Clan Wars battle is now one of those, and corrupted Ancient Warriors' armour needs 20 Defence (each item's Wiki page). Verified by server/tests/bounty-hunter-bot-gear.test.cjs and by bots fighting with each new weapon. Tasks unchanged.",
   "implementedIn": [
     "server/plugins/player-sdk/plan/pvp/data/bounty-hunter-gear.json",
     "server/tests/bounty-hunter-bot-gear.test.cjs"

@@ -1,6 +1,7 @@
 /**
- * Wiki: imbued weapons can only attack inside the listed PvP minigames and combat rings. Zuriel's staff (bh) too
- * (Wiki: "it can only be used within" the same areas; only the activated staff can be wielded, cache).
+ * Wiki: imbued weapons can only attack inside the listed PvP minigames and combat rings. Zuriel's staff (bh) and
+ * Morrigan's javelin (bh) and throwing axe (bh) too (Wiki: "it can only be used within" the same areas; only the
+ * activated ones can be wielded, cache).
  */
 
 function restrictWeapon(api, event) {
@@ -11,7 +12,8 @@ function restrictWeapon(api, event) {
   const { ItemIdentifiers: I } = core;
   if (![I.DARK_BOW_BH_, I.ABYSSAL_DAGGER_BH_, I.ABYSSAL_DAGGER_BH_P_,
     I.ABYSSAL_DAGGER_BH_P_PLUS_, I.ABYSSAL_DAGGER_BH_P_PLUS_PLUS_, I.ZURIELS_STAFF_BH_,
-    I.BARRELCHEST_ANCHOR_BH_, I.DRAGON_LONGSWORD_BH_, I.DRAGON_MACE_BH_].includes(weapon?.getId())) return;
+    I.BARRELCHEST_ANCHOR_BH_, I.DRAGON_LONGSWORD_BH_, I.DRAGON_MACE_BH_,
+    I.MORRIGANS_JAVELIN_BH_, I.MORRIGANS_THROWING_AXE_BH_].includes(weapon?.getId())) return;
   const request = { attacker, target, allowed: false };
   api.emitCustomEvent("bounty-hunter:weapon-area", request);
   if (!request.allowed) {
@@ -32,7 +34,7 @@ function keepThrown(core, player) {
 
 module.exports = {
   name: "BountyHunterWeapons",
-  description: "Restricts imbued Bounty Hunter weapons, like the dark bow (BH), abyssal daggers (BH), barrelchest anchor (bh), dragon longsword (bh), dragon mace (bh) and Zuriel's staff (bh), to permitted PvP minigames and combat rings. Keeps Morrigan's thrown weapons (bh) from being used up.",
+  description: "Restricts imbued Bounty Hunter weapons, like the dark bow (BH), abyssal daggers (BH), barrelchest anchor (bh), dragon longsword (bh), dragon mace (bh), Zuriel's staff (bh) and Morrigan's javelin and throwing axe (bh), to permitted PvP minigames and combat rings. Keeps Morrigan's two from being used up.",
   members: true,
   register(pluginApi) {
     pluginApi.onCanAttack(restrictWeapon.bind(null, pluginApi));

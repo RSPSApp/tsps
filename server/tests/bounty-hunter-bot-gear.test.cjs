@@ -143,6 +143,26 @@ test("a throw doesn't use up Morrigan's javelin (bh) or throwing axe (bh); an or
   assert.equal(weapon(p).getAmount(), 4);
 });
 
+test("Morrigan's (bh) weapons can't attack a monster in Lumbridge, but can attack in the crater (Wiki)", (t) => {
+  const { CombatFactory, CanAttackResponse } = require("../dist/game/content/combat/CombatFactory");
+  const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+  const LUMBRIDGE = [3225, 3235];
+  const goblin = core.NPC.create(3029, new core.Location(...LUMBRIDGE));
+  const fighter = (tile, id) => {
+    const p = actor(t, tile);
+    AreaManager.process(p); // enters the crater
+    t.after(() => p.getArea()?.leave(p, true));
+    if (id) wields(p, id);
+    return p;
+  };
+  const opponent = fighter([ARENA[0] + 2, ARENA[1]]);
+  for (const [id, anywhere] of [[I.MORRIGANS_JAVELIN_BH_, false], [I.MORRIGANS_THROWING_AXE_BH_, false], [I.DRAGON_THROWNAXE, true]]) {
+    assert.equal(CombatFactory.canAttackByPolicy(fighter(LUMBRIDGE, id), goblin, CombatFactory.RANGED_COMBAT),
+      anywhere ? CanAttackResponse.CAN_ATTACK : CanAttackResponse.CANT_ATTACK_IN_AREA, `${id} in Lumbridge`);
+    assert.equal(PM.emitCanAttack(fighter(ARENA, id), opponent), null, `${id} in the crater`);
+  }
+});
+
 test("Morrigan's javelin (bh) is still held after its special", (t) => {
   const p = actor(t, ARENA);
   const target = actor(t, [ARENA[0] + 2, ARENA[1]]);

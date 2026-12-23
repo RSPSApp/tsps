@@ -1131,9 +1131,12 @@ test('dying inside the copy closes it, and the player is brought back to a fresh
   const f = actor(t); const scene = await enterCave(f);
   const inside = [...scene.inside.keys()][0];
   PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  let diedAt = null;
+  PM.createApi('CaveDeath' + Date.now()).onPlayerBeforeDeath(({ player }) => { if (player === f.p) diedAt = [player.getLocation().getX(), player.getLocation().getY()]; });
   f.p.setHitpoints(0);
   for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
   tick(3);
+  assert.deepEqual(diedAt, [2130, 5645], 'the death, and its drops, are at the real cavern');
   assert.equal(scene.closing, true, 'the copy is closed');
   assert.equal(f.p.getPrivateArea(), null);
   assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0, 'none left behind');
@@ -1148,9 +1151,11 @@ test('logging out inside the copy closes it, and the next login is put in a fres
   const inside = [...scene.inside.keys()][0];
   PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
   const persistence = new (require('../plugins/persistence/JsonPlayerPersistence.plugin').JsonPlayerPersistence)();
+  // The real order of a logout: the area is left first, then the hooks, then the save is made.
+  f.p.onLogout();
   const raw = JSON.stringify(PlayerSave.fromPlayer(f.p), persistence.replacer.bind(persistence));
-  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
   assert.equal(scene.closing, true);
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2130, 5645], 'saved at the real cavern, not at an instance tile');
   tick(3);
   assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0);
   const g = actor(t);
@@ -1159,4 +1164,21 @@ test('logging out inside the copy closes it, and the next login is put in a fres
   until(() => g.p.getPrivateArea() != null, 60, 'back in a copy');
   assert.equal(g.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 1);
   assert.equal(g.p.getPrivateArea().inside.size, 1);
+});
+
+test('a save made at the real cavern at the quest (before the copy existed) is put into a copy at the next login', async t => {
+  const f = actor(t); quest.setStage(f.p, 155);
+  core.RegionManager.loadMapFiles(2130, 5646, 0);
+  f.p.moveTo(new core.Location(2130, 5646, 0)); settle(f);
+  f.p.setAttribute('quest.monkey_madness_ii.crash-tortured', 1);
+  const persistence = new (require('../plugins/persistence/JsonPlayerPersistence.plugin').JsonPlayerPersistence)();
+  const raw = JSON.stringify(PlayerSave.fromPlayer(f.p), persistence.replacer.bind(persistence));
+  const g = actor(t);
+  persistence.hydratePlayerSave(JSON.parse(raw, persistence.reviver.bind(persistence))).applyToPlayer(g.p);
+  PM.emitPlayerLogin({ player: g.p, username: g.p.getUsername(), isNewAccount: false }); settle(g);
+  until(() => g.p.getPrivateArea() != null, 60, 'a copy is built');
+  assert.equal(g.p.getPrivateArea().inside.size, 1, 'with what is still to be beaten');
+  const mine = caveGorillas(g, [7150, 7151]).filter(n => !g.p.getPrivateArea().outside.includes(n))[0];
+  PM.emitNpcDeath({ killer: g.p, npc: mine, npcId: mine.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  assert.equal(g.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 2, 'its kills count');
 });

@@ -48,6 +48,8 @@ function attach(api, { progress, active }) {
 
     postLeave(mobile, logout) {
       super.postLeave(mobile, logout);
+      // A logout inside the copy is saved at the real cavern, not at an instance tile that is gone at the next login.
+      if (mobile === this.owner && logout && !this.closing) mobile.moveTo(new Location(...LANDING));
       if (mobile === this.owner) close(this);
     }
   }
@@ -118,12 +120,27 @@ function attach(api, { progress, active }) {
     return null;
   }
 
+  /** The real cavern (its own area, as the quest's own zone): a player standing there at the quest has no copy yet. */
+  const inRealCave = (at) => at.getZ() === 0 && at.getX() >= 2050 && at.getX() <= 2167 && at.getY() >= 5640 && at.getY() <= 5695;
+
   function login({ player }) {
-    if (player.getAttribute(ATTRIBUTE) !== true) return;
-    player.setAttribute(ATTRIBUTE, false);
-    player.moveTo(new Location(...LANDING));
-    if (active(player)) enter(player); // the copy is rebuilt with what is still to be beaten
+    const bound = player.getAttribute(ATTRIBUTE) === true;
+    if (bound) {
+      player.setAttribute(ATTRIBUTE, false);
+      player.moveTo(new Location(...LANDING));
+    }
+    // A save made inside the copy (it is put at the cavern on logout), or one made before the copy existed, is put into one.
+    if ((bound || (!player.getPrivateArea() && inRealCave(player.getLocation()))) && active(player)) enter(player); // rebuilt with what is still to be beaten
   }
+
+  /** A death in the copy drops at the real cavern, outside the instance. */
+  api.onPlayerBeforeDeath(({ player }) => {
+    const scene = scenes.get(player);
+    if (!scene || scene.closing) return;
+    if (player.getPrivateArea() === scene) scene.leave(player, false);
+    player.moveTo(new Location(...LANDING));
+    close(scene);
+  });
 
   api.persistAttribute(ATTRIBUTE, false, { boundToPlace: true });
   api.onPlayerLogin(login);

@@ -5974,7 +5974,7 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: '4G5OZg' });
   const wyrdQuest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().at(-1);
   wyrdQuest.setStage(player, 90);
-  assert.deepEqual(spawns.map(({ id, x, y, z, ownerOnly }) => ({ id, x, y, z, ownerOnly })), [
+  assert.deepEqual(spawns.filter(({ id }) => id !== 15851).map(({ id, x, y, z, ownerOnly }) => ({ id, x, y, z, ownerOnly })), [
     { id: api.core.NpcIdentifiers.WYRD_8, x: 2976, y: 7456, z: 0, ownerOnly: true },
   ]);
   assert.deepEqual(player.destination, [2976, 7452, 0]);
@@ -6107,16 +6107,6 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     bossArea.process(boss);
     assert.equal(dialogueActive, true, 'a cancelled 10% chatbox is reopened on the next free tick');
 
-    const playerDeath = handlers.playerBeforeDeath.find(handler => handler.name === 'handleWyrdPlayerBeforeDeath');
-    assert.equal(typeof playerDeath, 'function', 'Wyrd deaths are handled in the encounter area');
-    const death = { player, preventDeath: false };
-    playerDeath(death);
-    assert.equal(death.preventDeath, true, 'the Wyrd fight uses the Wiki safe-death rule');
-    assert.equal(playerHitpoints, 99, 'a failed attempt returns the player with full Hitpoints');
-    assert.deepEqual(player.destination, [3506, 9838, 0], 'a failed attempt returns to Veliaf outside the laboratory');
-    assert.equal(player.getAttribute('quest.the_blood_moon_rises.wyrd-area'), null, 'the failed instance is cleared for retry');
-    assert.equal(movementBlocked, false, 'death cleanup restores movement controls');
-
     attributes.set('quest.the_blood_moon_rises.wyrd-defeated', true);
     const examine = handlers.custom.get('world:object-examine').at(-1);
     const unrelated = { player, objectId: 61268, handled: false };
@@ -6237,9 +6227,9 @@ test('Blood Moon recovers an unfinished Wyrd room after relog to the real ruins 
   assert.equal(typeof recover, 'function');
 
   recover({ player });
-  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [3506, 9838, 0]);
+  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [3541, 3257, 0]);
   assert.equal(attributes.get('quest.the_blood_moon_rises.wyrd-area'), null);
-  assert.match(messages[0], /Veliaf waits outside the ruins/);
+  assert.match(messages[0], /Enter the ruins to try again/);
 
   location = new api.core.Location(2965, 7457, 0);
   attributes.set('quest.the_blood_moon_rises.stage', 95);

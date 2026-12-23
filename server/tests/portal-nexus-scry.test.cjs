@@ -139,12 +139,22 @@ test('Scry Mode: a pick views the destination, then counts the players there and
   assert.equal(House.houseFor(f.p), null, 'the view is outside the house');
   assert.deepEqual(at(f), [3219, 3217, 0]);
   assert.equal(f.p.getPacketSender().isChatboxInterface(229), true);
+  // rsprox 2901 tick 552 / 2899 tick 1036: the view tick hides the player and transforms them into NPC 716.
+  assert.equal(f.p.isAppearanceHidden(), true);
+  assert.equal(f.p.getNpcTransformationId(), 716);
+  core.TaskManager.process();
+  // 2901 tick 555: still hidden, transform cleared.
+  assert.equal(f.p.isAppearanceHidden(), true);
+  assert.equal(f.p.getNpcTransformationId(), -1);
   const overlay = core.CacheDefinitions.getInterfaceId('poh_scrying_pool');
   assert.ok(overlay > 0);
   await continueBox(f);
   assert.ok(f.messages.includes('You see no adventurers in the area.'), f.messages.join(' | '));
   for (let tick = 0; tick < 4; tick++) core.TaskManager.process();
   assert.ok(House.houseFor(f.p), 'back in the house');
+  // 2901 tick 557: visible again.
+  assert.equal(f.p.isAppearanceHidden(), false);
+  assert.equal(f.p.getNpcTransformationId(), -1);
 });
 
 test('Scry Mode: other players near the view are counted', async t => {
@@ -154,6 +164,7 @@ test('Scry Mode: other players near the view are counted', async t => {
   await scryOn(f);
   await pause(f, 'rows1', 0);
   assert.deepEqual(at(f), [2960, 3385, 0]);
+  assert.equal(f.p.isAppearanceHidden(), true);
   await continueBox(f);
   assert.ok(f.messages.includes('You see 2 adventurers in the area.'), f.messages.join(' | '));
 });
@@ -185,6 +196,19 @@ test('Scry Mode: building mode refuses it and a Wilderness destination only coun
   assert.ok(f.messages.includes('You see no adventurers in the area.'));
   assert.equal(f.p.getInterfaceId(), -1);
   assert.ok(House.houseFor(f.p), 'no view of the Wilderness');
+});
+
+// rsprox 239/04260: Teleport Menu rows and keys are enabled 0-40 (rev 230 captures used 0-30).
+test('nexus Teleport Menu enables destination rows 0-40', async t => {
+  const f = actor(t, { slots: ['lumbridge teleport'] });
+  const sender = f.p.getPacketSender(), flags = [];
+  const range = sender.sendInterfaceFlagsRange.bind(sender);
+  t.mock.method(sender, 'sendInterfaceFlagsRange', (uid, ...args) => { flags.push([uid, ...args]); return range(uid, ...args); });
+  objectAction(f, 'teleport menu');
+  const rows = core.CacheDefinitions.getComponentId('telenexus_teleport:rows1');
+  const keys = core.CacheDefinitions.getComponentId('telenexus_teleport:key_listeners');
+  assert.ok(flags.some(([uid, from, to]) => uid === rows && from === 0 && to === 40), JSON.stringify(flags));
+  assert.ok(flags.some(([uid, from, to]) => uid === keys && from === 0 && to === 40), JSON.stringify(flags));
 });
 
 test('nexus teleports land anywhere in the spell\'s 5x5 square', async t => {

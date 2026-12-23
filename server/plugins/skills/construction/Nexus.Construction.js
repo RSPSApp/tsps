@@ -27,7 +27,11 @@ const Scrying = require("./Scrying.Construction");
 //   makes it the left-click destination and left_click_options 2/3 picks it or its alternate;
 //   left_text clears it ("Drag from the slotted list to the portal to set the left click
 //   destination."); Done saves the temp varbits, clears poh_nexus_id and closes (captured), or,
-//   when the slots changed, the client shows the cost panel and Confirm saves.
+//   when the slots changed, the client shows the cost panel and Confirm saves. Live draws that
+//   cost list with script 149 on confirm_details / inventory 619 (rsprox 238/04248 tick 27).
+//   When the slot sums match, Done if_closes and the close itself saves a reorder or left-click
+//   (4248 tick 396 writes temp left-click 3). The world option is the loc op override, not a
+//   varbit rewrite: house loads send the nexus with ops={0=Grand Exchange} (4248).
 //   Removing: a slotted row dropped on the non-slotted panel (list1) empties that temp slot and
 //   leaves the rows after it in place; Confirm saves the slots closed up (rsprox 230/02894 ticks
 //   849-850 and 927, 238/04248 line 9437). Adding (non_slotted row i is enum 1375's i-th
@@ -36,7 +40,11 @@ const Scrying = require("./Scrying.Construction");
 //   costs 1,000x the spell's runes from the inventory on Done, needs its Magic level, and removing
 //   refunds nothing (Wiki). A drop without the runes is refused at once ("To use X as a
 //   destination: You need ...", rsprox 238/04248) and changes no slot.
-//   Marble holds 4, gilded 8, crystalline 41 (Wiki).
+//   Marble holds 4, gilded 8, crystalline 41 (Wiki). Rev 238+ enables configuration rows 1-41
+//   and Teleport Menu rows 0-40 (rsprox 238/04248, 239/04260); rev 230 used 1-31 and 0-30.
+//   Boat is enum 1375/1377 id 41 (struct 6423, alternate Last Boat 191 / struct 1187). Adding it
+//   is captured (239/04260 tick 45: rune refusal). Using Boat or Last Boat from the nexus is not
+//   in any local or public recording, so a pick still has no landing.
 const MENU = Ids.iface("telenexus_teleport"), CONFIG = Ids.iface("telenexus");
 // toplevel_mainmodal_open (-1, -1), run before either nexus modal as live does (rsprox 2890, 2966,
 // 4248, 4260): a modal before it (the bank's -2) can leave the main modal stretched.
@@ -64,6 +72,8 @@ const TIERS = { MARBLE_PORTAL_NEXUS: { id: 1, slots: 4 }, GILDED_PORTAL_NEXUS: {
 // rows2: the alternates. The Grand Exchange and Seers' Village land in the squares of their spells'
 // alternate options (SpellTeleports); Yanille on its captured tile.
 const ALTERNATES = [[151, [3163, 3478, 0], "varrock teleport"], [154, [2726, 3484, 0], "camelot teleport"], [156, [2583, 3095, 0]]];
+// Crystalline holds 41 destinations (Wiki; cache enum 1375). Live rev 238+ flags that many rows.
+const CONFIG_ROWS = 41, MENU_ROWS = 40;
 // Troll Stronghold and Weiss are not spellbook teleports, so houseDestinations has no landing.
 // Wiki (Portal chamber): Troll Stronghold lands outside the cave entrance; Weiss uses the icy
 // basalt landing (BasaltTeleports, captured). Roof landings for 73 Agility and the hard Fremennik
@@ -112,7 +122,10 @@ function destinations() {
   for (const [id, struct] of CacheDefinitions.getEnumValues(1377)) {
     const params = CacheDefinitions.getStructParams(struct);
     const name = String(params.get(660) ?? "");
-    const spellName = `${SPELL_NAMES[name.toLowerCase()] ?? name.toLowerCase()} teleport`;
+    // Boat / Last Boat are not house-spell destinations (cache names; Wiki: Teleport to Boat).
+    const boat = name.toLowerCase() === "boat", lastBoat = name.toLowerCase() === "last boat";
+    const spellName = boat ? "teleport to boat" : lastBoat ? "last boat"
+      : `${SPELL_NAMES[name.toLowerCase()] ?? name.toLowerCase()} teleport`;
     const spell = spells.find(data => data.name === spellName);
     const runes = [[664, 668], [665, 669], [666, 670], [667, 671]]
       .map(([item, amount]) => [params.get(item), params.get(amount)]).filter(([item]) => item != null);
@@ -120,6 +133,7 @@ function destinations() {
     destinationsById.set(id, {
       id, name, spellName, runes, level: Number(params.get(673) ?? 1), alternateOf: alternate?.[2],
       alternate: params.get(679) != null ? [...CacheDefinitions.getEnumValues(1377)].find(([, s]) => s === params.get(679))?.[0] : undefined,
+      boat: boat || lastBoat,
       tile: alternate ? new Location(...alternate[1])
         : spell?.destination ?? (HOUSE_LANDINGS[spellName] ? new Location(...HOUSE_LANDINGS[spellName]) : null),
     });
@@ -223,7 +237,7 @@ function openMenu(player, found) {
   sender.sendVarbit(SCRY, scryMode(player) ? 1 : 0);
   sender.sendInterfaceScript(MAIN_MODAL_OPEN, [-1, -1]);
   sender.sendInterface(MENU);
-  for (const [child, end] of [[ROWS, 30], [KEYS, 30], [ALT_ROWS, 2], [ALT_KEYS, 2]]) sender.sendInterfaceFlagsRange((MENU << 16) | child, 0, end, PAUSEBUTTON);
+  for (const [child, end] of [[ROWS, MENU_ROWS], [KEYS, MENU_ROWS], [ALT_ROWS, 2], [ALT_KEYS, 2]]) sender.sendInterfaceFlagsRange((MENU << 16) | child, 0, end, PAUSEBUTTON);
   sender.sendInterfaceFlagsRange((MENU << 16) | OPTIONS_LAYER, 2, 3, PAUSEBUTTON);
   if (scryMode(player)) sender.sendInterfaceFlagsRange((MENU << 16) | NEXUS_MODEL, -1, -1, PAUSEBUTTON);
   open.set(player, { ...found, mode: "menu" });
@@ -242,9 +256,11 @@ function configuration(event) {
   sendConfig(player, session);
   sender.sendInterfaceScript(MAIN_MODAL_OPEN, [-1, -1]);
   sender.sendInterface(CONFIG);
-  sender.sendInterfaceFlagsRange((CONFIG << 16) | SLOTTED, 1, 31, DEPTH5 | DRAG_TARGET);
-  sender.sendInterfaceFlagsRange((CONFIG << 16) | NON_SLOTTED, 1, 31, DEPTH5);
+  sender.sendInterfaceFlagsRange((CONFIG << 16) | SLOTTED, 1, CONFIG_ROWS, DEPTH5 | DRAG_TARGET);
+  sender.sendInterfaceFlagsRange((CONFIG << 16) | NON_SLOTTED, 1, CONFIG_ROWS, DEPTH5);
   sender.sendInterfaceFlagsRange((CONFIG << 16) | LEFT_CLICK_OPTIONS, 0, 3, OP1);
+  // Live draws inventory 619 on confirm_details (rsprox 238/04248 tick 27, 239/04260 tick 39).
+  sender.sendInterfaceScript(149, [(CONFIG << 16) | CONFIRM_DETAILS, COST_INV, 6, 5, 0, -1, "", "", "", "", ""]);
   sender.sendInterfaceFlagsRange((CONFIG << 16) | CONFIRM_DETAILS, 0, 29, OP10);
   return true;
 }
@@ -322,14 +338,19 @@ function configClick(event, session) {
   sendConfig(player, session);
 }
 
+/** Client script 2659 compares the sum of the temp slot varbits with the saved ones. */
+function slotsUnchanged(player, session) {
+  const sum = (slots) => slots.reduce((total, id) => total + id, 0);
+  return sum(session.slots) === sum(stateOf(player, session.furniture).slots);
+}
+
 /**
- * Done (client script telenexus_okbutton_click): the client compares the sum of the temp slot
- * varbits with the saved ones. Equal, it closes by itself, so a reorder or a new left-click
- * destination saves here; different, it shows the cost panel and waits for Confirm.
+ * Done (client script telenexus_okbutton_click): equal slot sums if_close, so a reorder or a
+ * new left-click destination saves on that close; different, the client shows the cost panel
+ * and waits for Confirm. A transmitted Done packet still saves the equal-sum case.
  */
 function doneClicked(player, session) {
-  const sum = (slots) => slots.reduce((total, id) => total + id, 0);
-  if (sum(session.slots) === sum(stateOf(player, session.furniture).slots)) return done(player, session);
+  if (slotsUnchanged(player, session)) return done(player, session);
 }
 
 /** Done: pay for new destinations (inventory runes, the spell's Magic level), then save. */
@@ -348,7 +369,7 @@ function done(player, session) {
   const added = slots.filter(id => !stateOf(player, session.furniture).slots.includes(id));
   for (const id of added) {
     const destination = destinations().get(id);
-    if (destination && !Portals.mayConfigureHouseDestination(player, destination.spellName)) return;
+    if (destination && !mayConfigureNexusDestination(player, destination)) return;
   }
   const magic = player.getSkillManager().getMaxLevel(Skill.MAGIC);
   const tooHigh = added.map(id => destinations().get(id)).find(data => data && data.level > magic);
@@ -366,7 +387,27 @@ function done(player, session) {
   sendState(player, state.slots, state.left, TEMP_VARBITS, LEFT_TEMP);
   player.getPacketSender().sendVarbit(NEXUS_ID, 0);
   player.getPacketSender().sendInterfaceRemoval();
+  applyLeftClickOp(player);
   open.delete(player);
+}
+
+/**
+ * Wiki (Portal nexus): directing needs the same Magic level and quest as the spell. Boat is
+ * Teleport to Boat (Pandemonium). The nexus refusal text for that quest is not captured; the
+ * portal chamber's "direct this teleport" line is reused.
+ */
+function mayConfigureNexusDestination(player, destination) {
+  if (destination.boat) {
+    const query = { player, key: "pandemonium", complete: false };
+    api.emitCustomEvent("quest:is-complete", query);
+    if (query.complete === true) return true;
+    const unlock = { player, name: "teleport to boat", unlocked: false };
+    api.emitCustomEvent("magic:spell-unlocked", unlock);
+    if (unlock.unlocked === true) return true;
+    player.sendMessage("You need to complete Pandemonium to direct this teleport.");
+    return false;
+  }
+  return Portals.mayConfigureHouseDestination(player, destination.spellName);
 }
 
 function interfaceClick(event) {
@@ -437,6 +478,28 @@ function forgetDestinations({ player, furniture, room }) {
   if (!nexus || !player.getAttribute(STATE_ATTRIBUTE)) return;
   player.setAttribute(STATE_ATTRIBUTE, { slots: [], left: 0 });
   sendState(player, [], 0, SLOT_VARBITS, LEFT);
+  applyLeftClickOp(player);
+}
+
+/**
+ * Live house loads send the nexus loc three times; the last packet overrides op1 with the
+ * saved left-click destination name (rsprox 238/04248: ops={0=Grand Exchange}). Cache locs
+ * stay "Teleport". Other ops keep their cache names: Configuration (op 3) still works after
+ * that override. Unset left-click is not captured; the loc is resent without an override so
+ * the cache "Teleport" shows again. 4248 tick 396 saves a new left-click and does not resend
+ * the loc; we resend it so the world option updates without leaving the house.
+ */
+function applyLeftClickOp(player) {
+  const house = House.houseFor(player);
+  if (!house?.furnitureObjects) return;
+  const left = player.getAttribute(STATE_ATTRIBUTE)?.left ?? 0;
+  const name = left ? destinations().get(left)?.name : null;
+  for (const object of house.furnitureObjects) {
+    const at = object.getLocation();
+    const furniture = house.getFurnitureAt({ x: at.getX(), y: at.getY(), z: at.getZ() }, object.getId(), object.getType());
+    if (!furniture || !TIERS[furniture.buildableKey]) continue;
+    player.getPacketSender().sendObject(object, name ? { 0: name } : undefined);
+  }
 }
 
 /** The Teleport Menu stops chat input (its key listeners); the configuration doesn't (rsprox captures). */
@@ -453,12 +516,20 @@ function attachNexus(api) {
   api.onCustomEvent("construction:room-removed", forgetDestinations);
   api.onInterfaceActionClick(interfaceClick);
   api.onCustomEvent("player:widget-action", drag);
-  api.onCustomEvent("interface:close", ({ player }) => open.delete(player));
+  api.onCustomEvent("interface:close", ({ player }) => {
+    const session = open.get(player);
+    // Live Done with unchanged slot sums if_closes (script 2659) and sends CloseModal, not a
+    // Done click: rsprox 238/04248 tick 396 saves left-click Varrock that way. The same close
+    // after a left-click or reorder has to save here. Changed slots wait for Confirm.
+    if (session?.mode === "config" && slotsUnchanged(player, session)) done(player, session);
+    open.delete(player);
+  });
   api.onCustomEvent("interface:closed", restoreChatInput);
   api.onPlayerLogin(({ player }) => {
     const state = player.getAttribute(STATE_ATTRIBUTE);
     if (state) sendState(player, state.slots, state.left, SLOT_VARBITS, LEFT);
     if (scryMode(player)) player.getPacketSender().sendVarbit(SCRY, 1);
+    applyLeftClickOp(player);
   });
 }
 
@@ -470,4 +541,4 @@ function nexusOption(event, action) {
   return false;
 }
 
-Object.assign(module.exports, { attachNexus, nexusOption, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });
+Object.assign(module.exports, { attachNexus, nexusOption, applyLeftClickOp, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });

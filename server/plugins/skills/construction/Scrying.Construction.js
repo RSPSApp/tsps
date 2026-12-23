@@ -13,11 +13,14 @@ const Portals = require("./Portals.Construction");
 // continue, when "You see N adventurers in the area." ("You see no adventurers in the area.") and
 // they come back to the pool. A Raging Echoes scrying pool returns them to the house entrance
 // portal instead (Wiki: Scrying pool). The portal nexus's Scry Mode views the same way (Nexus).
-// Direct-portal is the portal chamber's (Portals). The live game hides the scrying player; this
-// server has no hidden players, so they stand at the destination while they look.
+// Direct-portal is the portal chamber's (Portals). Live hides the scrying player and, on the view
+// tick, transforms them into NPC 716 (rsprox 2901 tick 552, 2899 ticks 1036/1056/1251/1315/1328;
+// continue keeps hidden and clears the transform, return unhides: 2901 ticks 555 and 557).
 const OVERLAY = Ids.iface("poh_scrying_pool");
 const OVERLAY_ATMOSPHERE_UID = Ids.component("toplevel_osrs_stretch:overlay_atmosphere");
 const LOOK_TICKS = 50;
+/** Live view-tick transform (rsprox 2901, 2899): NPC 716, cache name "null". */
+const SCRY_NPC = 716;
 /** Ours: how far from the viewed tile other players count as "in the area" (the view distance). */
 const AREA_DISTANCE = 15;
 /** Where a view looks from, when it isn't the teleport's landing (captured views). */
@@ -28,6 +31,21 @@ const VIEW_TILES = new Map([
 
 /** player -> where to put them back */
 const scrying = new WeakMap();
+
+/** Live: hidden for the whole view; NPC 716 only on the tick the view starts. */
+function hideViewer(player) {
+  player.setAppearanceHidden(true);
+  player.setNpcTransformationId(SCRY_NPC);
+  TaskManager.submit(new CountdownTask(player, 1, () => {
+    if (!scrying.has(player) || !player.isRegistered()) return;
+    player.setNpcTransformationId(-1);
+  }));
+}
+
+function showViewer(player) {
+  player.setNpcTransformationId(-1);
+  player.setAppearanceHidden(false);
+}
 
 function poolAt(event) {
   const house = House.houseFor(event.player);
@@ -99,6 +117,7 @@ function look(player, house, name, destination, entrance = false) {
   const back = { owner: house.owner.getUsername(), own: house.owner === player, position, dx: at.getX() - corner.getX(), dy: at.getY() - corner.getY(), exit: Estate.houseExit(house.save), houseLocation: Estate.houseLocation(house.save).id, tile, entrance: !!entrance };
   scrying.set(player, back);
   house.exitHouse(player, tile.clone());
+  hideViewer(player);
   player.getMovementQueue().setBlockMovement(true).reset();
   player.getPacketSender().sendSubInterface(OVERLAY_ATMOSPHERE_UID, OVERLAY, 1);
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -116,6 +135,7 @@ function comeBack(player, continued = false) {
   const back = scrying.get(player);
   if (!back || !player.isRegistered()) return;
   scrying.delete(player);
+  showViewer(player);
   if (continued) player.sendMessage(adventurers(player, back.tile));
   player.getMovementQueue().setBlockMovement(false);
   player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);
@@ -138,6 +158,7 @@ function loggedOut({ player }) {
   const back = scrying.get(player);
   if (!back) return;
   scrying.delete(player);
+  showViewer(player);
   player.moveTo(back.exit);
 }
 

@@ -483,6 +483,177 @@ test('nexus: reordering an already saved Marim does not require a new unlock', a
   assert.deepEqual(f.p.getAttribute('construction:nexus'), { slots: [varrock.id, 8], left: 8 });
 });
 
+// rsprox 238/04248 and 239/04260: configuration lists are enabled for rows 1-41 (rev 230 used 1-31).
+test('nexus: configuration enables slotted and available rows 1-41', t => {
+  const f = actor(t, 'nexus');
+  const sender = f.p.getPacketSender(), flags = [];
+  const range = sender.sendInterfaceFlagsRange.bind(sender);
+  t.mock.method(sender, 'sendInterfaceFlagsRange', (uid, ...args) => { flags.push([uid, ...args]); return range(uid, ...args); });
+  nexusOpen(f);
+  const slotted = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const available = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  assert.ok(flags.some(([uid, from, to]) => uid === slotted && from === 1 && to === 41), JSON.stringify(flags));
+  assert.ok(flags.some(([uid, from, to]) => uid === available && from === 1 && to === 41), JSON.stringify(flags));
+});
+
+// rsprox 238/04248 tick 27 and 239/04260 tick 39: configuration draws inventory 619 on confirm_details.
+test('nexus: configuration draws the cost list with script 149', t => {
+  const f = actor(t, 'nexus');
+  const sender = f.p.getPacketSender(), scripts = [];
+  const script = sender.sendInterfaceScript.bind(sender);
+  t.mock.method(sender, 'sendInterfaceScript', (id, args, ...rest) => { scripts.push([id, args]); return script(id, args, ...rest); });
+  nexusOpen(f);
+  const details = core.CacheDefinitions.getComponentId('telenexus:confirm_details');
+  assert.ok(scripts.some(([id, args]) => id === 149 && args?.[0] === details && args?.[1] === 619), JSON.stringify(scripts));
+});
+
+// rsprox 238/04248 ticks 260-261: drag slotted row 1 onto click_layer, then radio sub 3.
+test('nexus: dragging a slot onto the portal sets the left-click destination', async t => {
+  const f = actor(t, 'nexus');
+  const varrock = [...Nexus.destinations().values()].find(d => d.spellName === 'varrock teleport');
+  f.p.setAttribute('construction:nexus', { slots: [varrock.id], left: 0 });
+  const group = nexusOpen(f);
+  const slotted = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const portal = core.CacheDefinitions.getComponentId('telenexus:click_layer');
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: slotted, targetWidgetId: portal,
+    sourceSlot: 1, targetSlot: -1, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_left_click_temp')), varrock.id);
+  const done = core.CacheDefinitions.getComponentId('telenexus:telenexus_donebutton');
+  await f.conn.dispatch([{ type: 'widget_action', widgetId: done, groupId: group,
+    childId: done & 0xffff, slot: -1, buttonNum: 1 }]);
+  f.conn.processTurnPackets();
+  assert.equal(f.p.getAttribute('construction:nexus').left, varrock.id);
+});
+
+// rsprox 238/04248 tick 396: left-click changed, then CloseModal. Live writes temp varp 1806=3
+// and does not resend the nexus loc; we save the left-click and resend the loc with op1 named.
+test('nexus: closing after a left-click change saves it', async t => {
+  const f = actor(t, 'nexus');
+  const varrock = [...Nexus.destinations().values()].find(d => d.spellName === 'varrock teleport');
+  f.p.setAttribute('construction:nexus', { slots: [varrock.id], left: 0 });
+  nexusOpen(f);
+  const slotted = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  const portal = core.CacheDefinitions.getComponentId('telenexus:click_layer');
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: slotted, targetWidgetId: portal,
+    sourceSlot: 1, targetSlot: -1, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  const sent = [];
+  const sender = f.p.getPacketSender(), sendObject = sender.sendObject.bind(sender);
+  t.mock.method(sender, 'sendObject', (object, ops) => { sent.push({ id: object.getId(), ops }); return sendObject(object, ops); });
+  await f.conn.dispatch([{ type: 'interface_close' }]);
+  f.conn.processTurnPackets();
+  assert.equal(f.p.getAttribute('construction:nexus').left, varrock.id);
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_left_click')), varrock.id);
+  assert.ok(sent.some(entry => entry.id === f.object.getId() && entry.ops?.[0] === varrock.name), JSON.stringify(sent));
+});
+
+// rsprox 238/04248 house load: the third nexus loc_add_change_v3 carries ops={0=Grand Exchange}.
+test('nexus: house furniture sends the saved left-click destination as op1', t => {
+  const f = actor(t, 'nexus');
+  const lumbridge = [...Nexus.destinations().values()].find(d => d.spellName === 'lumbridge teleport');
+  f.p.setAttribute('construction:nexus', { slots: [lumbridge.id], left: lumbridge.id });
+  const sent = [];
+  const sender = f.p.getPacketSender(), sendObject = sender.sendObject.bind(sender);
+  t.mock.method(sender, 'sendObject', (object, ops) => { sent.push({ id: object.getId(), ops }); return sendObject(object, ops); });
+  f.house.refreshFurniture(f.p);
+  assert.ok(sent.some(entry => entry.id === f.object.getId() && entry.ops?.[0] === 'Lumbridge'), JSON.stringify(sent));
+});
+
+test('nexus: closing after adding a destination does not save it', async t => {
+  const f = actor(t, 'nexus');
+  const varrock = [...Nexus.destinations().values()].find(d => d.spellName === 'varrock teleport');
+  giveRunes(f, varrock.id);
+  nexusOpen(f);
+  const row = [...core.CacheDefinitions.getEnumValues(1375)].find(([, value]) => value === varrock.id)?.[0];
+  const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const to = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: to,
+    sourceSlot: row, targetSlot: 1, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  await f.conn.dispatch([{ type: 'interface_close' }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual(f.p.getAttribute('construction:nexus')?.slots ?? [], []);
+});
+
+test('nexus: Marim dropped without noted bananas is refused', async t => {
+  const f = actor(t, 'nexus', { rescued: true });
+  const messages = [], send = f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p, 'sendMessage', (...args) => { messages.push(args[0]); return send(...args); });
+  for (const [item, amount] of Nexus.destinations().get(8).runes) {
+    if (item !== 1964) f.p.getInventory().add(new core.Item(item, amount), false);
+  }
+  nexusOpen(f);
+  const row = [...core.CacheDefinitions.getEnumValues(1375)].find(([, value]) => value === 8)?.[0];
+  const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const to = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: to,
+    sourceSlot: row, targetSlot: 1, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual(messages, ['To use Marim as a destination:<br>You need 1000 x bananas.<br>']);
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1_temp')), 0);
+});
+
+// rsprox 239/04260 tick 45: dropping Boat without its runes prints the captured refusal.
+test('nexus: Boat dropped without runes is refused as captured', async t => {
+  const f = actor(t, 'nexus');
+  const messages = [], send = f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p, 'sendMessage', (...args) => { messages.push(args[0]); return send(...args); });
+  nexusOpen(f);
+  const boat = Nexus.destinations().get(41);
+  assert.equal(boat.name, 'Boat');
+  assert.equal(boat.level, 67);
+  assert.deepEqual(boat.runes, [[563, 2000], [557, 2000], [555, 2000]]);
+  const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const to = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: to,
+    sourceSlot: 41, targetSlot: 1, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  assert.deepEqual(messages, ['To use Boat as a destination:<br>You need 2000 x law runes.<br>'
+    + 'You need 2000 x earth runes.<br>You need 2000 x water runes.<br>']);
+  assert.equal(f.p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1_temp')), 0);
+});
+
+test('nexus: Boat can be added after Pandemonium, and a pick does not invent a landing', async t => {
+  const f = actor(t, 'nexus');
+  const pandemonium = require('../plugins/quests/QuestRuntime').getRegisteredQuests().find(q => q.key === 'pandemonium');
+  assert.ok(pandemonium);
+  pandemonium.setStage(f.p, pandemonium.completionValue);
+  giveRunes(f, 41);
+  await nexusReady(f, 41); await nexusConfirm(f);
+  assert.deepEqual(f.p.getAttribute('construction:nexus').slots, [41]);
+  for (const [id] of Nexus.destinations().get(41).runes) assert.equal(f.p.getInventory().getAmount(id), 0);
+  const messages = [], send = f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p, 'sendMessage', (...args) => { messages.push(args[0]); return send(...args); });
+  objectAction(f, 'teleport menu');
+  const rows = core.CacheDefinitions.getComponentId('telenexus_teleport:rows1');
+  await f.conn.dispatch([{ type: 'dialogue_continue', widgetId: rows, childIndex: 0 }]);
+  f.conn.processTurnPackets();
+  // No recording shows using Boat or Last Boat from the nexus; the pick must not invent a landing.
+  assert.ok(House.houseFor(f.p), 'Boat pick stays in the house');
+  assert.ok(messages.includes("That destination isn't available yet."), messages.join(' | '));
+});
+
+test('nexus: Boat is refused on Done until Pandemonium is complete', async t => {
+  const f = actor(t, 'nexus');
+  const messages = [], send = f.p.sendMessage.bind(f.p);
+  t.mock.method(f.p, 'sendMessage', (...args) => { messages.push(args[0]); return send(...args); });
+  giveRunes(f, 41);
+  nexusOpen(f);
+  const from = core.CacheDefinitions.getComponentId('telenexus:non_slotted_list');
+  const to = core.CacheDefinitions.getComponentId('telenexus:slotted_list');
+  await f.conn.dispatch([{ type: 'widget_drag', sourceWidgetId: from, targetWidgetId: to,
+    sourceSlot: 41, targetSlot: 1, sourceItemId: -1, targetItemId: -1 }]);
+  f.conn.processTurnPackets();
+  const done = core.CacheDefinitions.getComponentId('telenexus:telenexus_donebutton');
+  await f.conn.dispatch([{ type: 'widget_action', widgetId: done, groupId: done >>> 16,
+    childId: done & 0xffff, slot: -1, buttonNum: 1 }]);
+  f.conn.processTurnPackets();
+  await nexusConfirm(f);
+  assert.ok(messages.includes('You need to complete Pandemonium to direct this teleport.'), messages.join(' | '));
+  assert.deepEqual(f.p.getAttribute('construction:nexus')?.slots ?? [], []);
+});
+
 test('nexus: stale removed furniture cannot commit a previously opened configuration', async t => {
   const f = actor(t, 'nexus', { rescued: true }), existing = seedExisting(f, 'nexus');
   const messages = [], send = f.p.sendMessage.bind(f.p);

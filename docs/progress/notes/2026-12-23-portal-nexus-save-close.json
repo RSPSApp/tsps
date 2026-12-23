@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch main: portal nexus Configuration Save & Close follows the live close. Cache script 2659 if_closes when the slot sums match, and rsprox 238/04248 tick 396 then saves left-click Varrock from that CloseModal; a close after a left-click or reorder now saves the same way. Adding or removing a destination still waits for Confirm. Configuration also runs captured script 149 on confirm_details with inventory 619 (4248 tick 27, 239/04260 tick 39) so the cost panel can draw the runes. Verified by server/tests/ape-poh-configuration.test.cjs, client/tests/nexus-config-save-close.test.ts and docs/construction.md. Task statuses unchanged. Using Teleport to Boat or Last Boat from the nexus is still unimplemented.",
+  "implementedIn": [
+    "server/plugins/skills/construction/Nexus.Construction.js",
+    "server/tests/ape-poh-configuration.test.cjs",
+    "client/tests/nexus-config-save-close.test.ts",
+    "docs/construction.md"
+  ]
+}

@@ -190,6 +190,9 @@ export function processWidgetClickInput(
                 // the container whose op is Apply Changes) runs its onClick and lets the click
                 // reach the widget beneath that offers the op. "No op" is no op offered in the
                 // menu (no op text): the face also carries an onOp script, 9126, for ops it has none of.
+                // The same pass-through reaches a draggable row under a press-only layer. Portal
+                // nexus configuration keeps telenexus:cost_bounds (19:30, onClick 2657) visible
+                // over the slotted list; live still drags those rows (rsprox 238/04248).
                 const clickOnly =
                     hasHandlers &&
                     !!(w.eventHandlers?.onClick || w.onClick) &&
@@ -198,7 +201,10 @@ export function processWidgetClickInput(
                     !isPauseButtonWidget &&
                     !hasSpellAction &&
                     !(!isDynamicWidget && hasTransmitOps && !opsCleared);
-                if (clickOnly && clickHits.slice(0, i).some((below: any) => offersMenuOp(below, getWidgetFlags, getWidgetOpMask))) {
+                const pressReachesBeneath = (below: any) =>
+                    offersMenuOp(below, getWidgetFlags, getWidgetOpMask) ||
+                    widgetInteraction.isWidgetDraggable(below);
+                if (clickOnly && clickHits.slice(0, i).some(pressReachesBeneath)) {
                     const scaleX = w._absScaleX ?? 1;
                     const scaleY = w._absScaleY ?? 1;
                     const pressCtx: Partial<ScriptEvent> = {

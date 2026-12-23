@@ -47,7 +47,7 @@ them.
   click, the blade and its box on the next. The whetstone's own Use asks first (Wiki transcript, not recorded).
 - **Stringing** takes a bow string or a charge of the bow string spool (Wiki), plays sound 2606 and gives 50
   Fletching experience.
-- **The orb** goes only into an undegraded large pouch or a colossal pouch. The small pouch's refusal is recorded;
+- **The orb** goes only into a large or colossal pouch that isn't degraded (Wiki). The small pouch's refusal is recorded;
   the medium and giant ones' are the Wiki transcript's. Fill on a pouch does the same as using the orb on it.
 - **Entrana.** The monks don't notice the orb in a pouch; the bare orb is refused.
 - **The theft** (t882-930) plays in a private copy of the island. The tick table is the header of
@@ -56,7 +56,7 @@ them.
 - **Colossal pouch.** The Wiki says only that it survives the blast. Giving it back as the plain pouch when the orb is
   placed is our decision.
 - **Lost on death:** the bow-sword, the orb and the large pouch with the orb (Wiki item pages). The monk gives another
-  orb when it is lost.
+  orb when it is lost. A colossal pouch with the orb is kept as any other: its Wiki page doesn't say.
 - **Rewards:** 1 quest point, 6,500 Smithing, 5,000 Fletching and 5,000 Runecraft experience; jingle 154.
 
 ## Not recorded
@@ -68,6 +68,8 @@ such packet.
 
 ## Findings
 
+- **open** Fill with the loose orb held puts the orb in the pouch even when essence is held too. The recorded Fills
+  (t623, t636) had no essence, so live's order isn't known.
 - **open** An item no plugin takes gives no "Nothing interesting happens." on an NPC, here the orb's pouch on an
   Entrana monk (t831). Shared: `UseItemPacketListener.itemOnNpc`.
 - **open** Entrana's monks heal without "You feel a little better." (t841), and the altar writes "Prayer points" where

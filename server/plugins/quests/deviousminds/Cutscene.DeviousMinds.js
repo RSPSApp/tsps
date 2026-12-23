@@ -89,6 +89,23 @@ module.exports = function createDeviousMindsCutscene(api, ctx) {
     });
   }
 
+  /** Whether the player is in the real church; something may have taken them away while the scene had no copy open. */
+  function inChurch(player) {
+    const tile = player.getLocation();
+    const [[west, east, south, north, plane]] = BOUNDS;
+    return tile.getX() >= west && tile.getX() <= east && tile.getY() >= south && tile.getY() <= north && tile.getZ() === plane;
+  }
+
+  /** Lets go of a player who is elsewhere: no scene and no talk there, the High Priest has it for them later. */
+  function abandon(player) {
+    playing.delete(player);
+    Scenes.cancel(player);
+    Scenes.closeFade(player);
+    player.getMovementQueue().setBlockMovement(false);
+    closeChat(player);
+    ctx.onInterrupted(player);
+  }
+
   function sceneVars(player, on) {
     const sender = player.getPacketSender();
     for (const [name, value] of SCENE_VARBITS) sender.sendVarbit(CacheDefinitions.getVarbitId(name), on ? value : 0);
@@ -188,7 +205,7 @@ module.exports = function createDeviousMindsCutscene(api, ctx) {
       Scenes.fade(player, true);
       holdUnseen(player);
     });
-    beat(3, () => openChurch(player, state));
+    beat(3, () => (inChurch(player) ? openChurch(player, state) : abandon(player)));
     beat(4, () => Scenes.camera(player, CAMERA.move, CAMERA.look));
     beat(5, () => {
       Scenes.fade(player, false);
@@ -313,6 +330,7 @@ module.exports = function createDeviousMindsCutscene(api, ctx) {
       areaSong(player);
     });
     beat(48, () => {
+      if (!inChurch(player)) return abandon(player);
       playing.delete(player);
       Scenes.closeFade(player);
       player.getMovementQueue().setBlockMovement(false);

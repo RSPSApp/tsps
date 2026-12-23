@@ -256,7 +256,7 @@ test('pouches: which take the orb, by use and by Fill, and what each says', asyn
     assert.deepEqual([h.shown(f)?.who, h.shown(f)?.text], ['StatementDialogue', text], `${pouch} ${way}`);
     assert.equal(count(f, ORB), 1);
   }
-  for (const [pouch, filled] of [[LARGE, ORB_POUCH], [COLOSSAL, COLOSSAL_ORB], [COLOSSAL_WORN, COLOSSAL_ORB]]) for (const way of ['use', 'Fill']) {
+  for (const [pouch, filled] of [[LARGE, ORB_POUCH], [COLOSSAL, COLOSSAL_ORB]]) for (const way of ['use', 'Fill']) {
     const f = actor(t, { stage: 4, at: PATERDOMUS, items: [ORB, pouch] });
     if (way === 'use') await useOnItem(f, ORB, pouch); else await option(f, pouch, 'Fill');
     assert.equal(h.shown(f)?.text, 'You hide the orb in the pouch.');
@@ -269,9 +269,15 @@ test('pouches: which take the orb, by use and by Fill, and what each says', asyn
     assert.equal(h.shown(f)?.text, 'You remove the orb from the pouch.');
     assert.deepEqual([count(f, ORB), count(f, pouch), count(f, filled), h.stage(f)], [1, 1, 0, 4]);
   }
-  const worn = actor(t, { stage: 4, at: PATERDOMUS, items: [ORB, LARGE_WORN] });
-  await useOnItem(worn, ORB, LARGE_WORN);
-  assert.deepEqual([count(worn, ORB), count(worn, LARGE_WORN)], [1, 1], 'a degraded large pouch takes no orb');
+  for (const pouch of [LARGE_WORN, COLOSSAL_WORN]) {
+    const worn = actor(t, { stage: 4, at: PATERDOMUS, items: [ORB, pouch] });
+    await useOnItem(worn, ORB, pouch);
+    assert.deepEqual([count(worn, ORB), count(worn, pouch), h.stage(worn)], [1, 1, 4], `degraded ${pouch} takes no orb`);
+  }
+  // A degraded colossal pouch filled before that rule still comes back as itself.
+  const saved = actor(t, { stage: 5, at: PATERDOMUS, items: [COLOSSAL_ORB], attributes: { 'devious-minds:colossal-orb-base-pouch': COLOSSAL_WORN } });
+  await option(saved, COLOSSAL_ORB, 'Empty');
+  assert.deepEqual([count(saved, ORB), count(saved, COLOSSAL_WORN)], [1, 1]);
 });
 
 test('an orb pouch is full; without the orb in hand Fill is Runecraft\'s', async (t) => {
@@ -497,5 +503,58 @@ test('a talk walked away from after any line goes on to the same end', async (t)
       assert.ok(ends(f), `${name}, left after line ${lines}: stage ${h.stage(f)}`);
       if (over) break;
     }
+  }
+});
+
+test('the sword gone during the grind: no blade and no box about one', async (t) => {
+  const f = actor(t, { stage: 1, at: BY_WHETSTONE, items: [MITHRIL_2H] });
+  await useOnLoc(f, MITHRIL_2H, ...WHETSTONE);
+  for (let i = 0; i < 6 && !f.animations.some(({ id }) => id === 2999); i++) h.tick(f);
+  assert.equal(count(f, MITHRIL_2H), 1, 'still grinding');
+  f.player.getInventory().deleteNumber(MITHRIL_2H, 1);
+  for (let i = 0; i < 6; i++) {
+    h.tick(f);
+    assert.doesNotMatch(h.shown(f)?.text ?? '', /slender/);
+  }
+  assert.deepEqual([count(f, BLADE), h.stage(f)], [0, 1]);
+  f.player.getInventory().adds(MITHRIL_2H, 1);
+  await useOnLoc(f, MITHRIL_2H, ...WHETSTONE);
+  h.ticks(f, 6);
+  assert.equal(count(f, BLADE), 1, 'and it can be done again');
+});
+
+test('a boost that runs out after "Yes." does not lose the start', async (t) => {
+  const f = actor(t, { at: PATERDOMUS, levels: { FLETCHING: 48 } });
+  f.player.getSkillManager().setCurrentLevel(core.Skill.FLETCHING, 50, false);
+  await h.talk(f, h.spawn(f, MONK, [3406, 3495, 0]));
+  while (h.shown(f).who !== 'menu') await h.continueLine(f);
+  await h.choose(f, 'Yes.');
+  f.player.getSkillManager().setCurrentLevel(core.Skill.FLETCHING, 48, false);
+  await finish(f);
+  assert.equal(h.stage(f), 1);
+});
+
+test('after the theft the player turns to the High Priest; taken elsewhere, he keeps the talk for later', async (t) => {
+  const near = actor(t, { stage: 5, at: BY_ALTAR, items: [ORB_POUCH] });
+  const priest = h.spawn(near, PRIEST, [2850, 3348, 0]);
+  const faced = [];
+  const face = near.player.setPositionToFace;
+  near.player.setPositionToFace = function (tile, ...rest) { if (tile) faced.push([tile.getX(), tile.getY()]); return face.call(this, tile, ...rest); };
+  await useOnLoc(near, ORB_POUCH, ...CHURCH_ALTAR);
+  play(near, 60);
+  assert.equal(h.shown(near)?.text, 'The relic! This is a disaster!');
+  assert.deepEqual(faced.at(-1), [priest.getLocation().getX(), priest.getLocation().getY()]);
+  for (const ticks of [2, 46]) {
+    const f = actor(t, { stage: 5, at: BY_ALTAR, items: [ORB_POUCH] });
+    await useOnLoc(f, ORB_POUCH, ...CHURCH_ALTAR);
+    const zero = f.animations.find(({ id }) => id === 832).tick;
+    play(f, zero + ticks - f.tick);
+    f.player.moveTo(new core.Location(...PATERDOMUS));
+    play(f, 60);
+    assert.deepEqual(spot(f), PATERDOMUS, `tick ${ticks}: left where they are`);
+    assert.equal(h.shown(f), null, `tick ${ticks}: no talk`);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+    assert.deepEqual(wires(f), [40, 2, 2, 1, 1, 1]);
+    assert.equal(sceneNpcs(f).length, 0);
   }
 });

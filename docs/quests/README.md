@@ -50,7 +50,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Demon Slayer](demon-slayer/README.md) | 🔁 needs recheck | 2026-12-08 | agent | claude-opus-5-5 | 6 |
 | [Desert Treasure I](desert-treasure-i/README.md) | 🔁 needs recheck | 2026-12-19 | agent | claude-opus-5-5 | 2 |
 | [Desert Treasure II - The Fallen Empire](desert-treasure-ii/README.md) | 🔁 needs recheck | 2026-12-10 | agent | claude-opus-5-5 | 13 |
-| [Devious Minds](devious-minds/README.md) | 🔁 needs recheck | 2026-12-23 | agent | claude-opus-5-6 | 4 |
+| [Devious Minds](devious-minds/README.md) | 🔁 needs recheck | 2026-12-23 | agent | claude-opus-5-6 | 5 |
 | [Doric's Quest](dorics-quest/README.md) | 🔁 needs recheck | 2026-12-07 | agent | claude-opus-5-5 |  |
 | [Dragon Slayer I](dragon-slayer-i/README.md) | ⚠️ passed with issues | 2026-10-25 | community |  | 1 |
 | Dragon Slayer II | untested |  |  |  |  |

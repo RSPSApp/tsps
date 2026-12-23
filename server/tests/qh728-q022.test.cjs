@@ -365,7 +365,7 @@ test('emptying the orb pouch refuses at full inventory and succeeds on retry', (
 test('colossal orb pouch Check and Empty preserve the pouch form', () => {
   const h = setup();
   const orb = core.ItemIdentifiers.ORB;
-  const basePouch = core.ItemIdentifiers.COLOSSAL_POUCH_3;
+  const basePouch = core.ItemIdentifiers.COLOSSAL_POUCH;
   const filledPouch = core.ItemIdentifiers.COLOSSAL_POUCH_5;
   h.at(4, { [orb]: 1, [basePouch]: 1 });
   h.itemOnItem(orb, basePouch);

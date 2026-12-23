@@ -63,6 +63,7 @@ module.exports = function registerDeviousMindsQuest(api) {
   const ORB_ITEM_ID = ItemIdentifiers.ORB; // 6821
   const LARGE_POUCH_ITEM_ID = ItemIdentifiers.LARGE_POUCH; // 5512 (5513 is degraded)
   const ORB_POUCH_ITEM_ID = ItemIdentifiers.LARGE_POUCH_3; // 6819 (large pouch, Devious Minds)
+  /** What an orb-filled colossal pouch may have been: a degraded one takes no orb, but older saves filled them. */
   const COLOSSAL_POUCH_ITEM_IDS = new Set([
     ItemIdentifiers.COLOSSAL_POUCH, // 26784
     ItemIdentifiers.COLOSSAL_POUCH_3, // 26786
@@ -117,6 +118,7 @@ module.exports = function registerDeviousMindsQuest(api) {
   const WHETSTONE_SPIN_ANIMATION = 2997;
   const GRIND_SOUND = 1485; // devious_grind
   const GRIND_TICKS = 2;
+  const GRIND_REACH = 3;
   const STRING_SOUND = 2606; // string_bow
   const STRING_XP = 50;
   const PLACE_ANIMATION = 832; // human_pickuptable
@@ -129,6 +131,8 @@ module.exports = function registerDeviousMindsQuest(api) {
   const EXPLAIN_FADE_IN_TICK = 4;
   const COLOSSAL_FILL_LEVEL = 85;
   const COMPLETION_JINGLE = 154;
+  /** How far from the altar the High Priest may stand and still be turned to after the theft. */
+  const PRIEST_REACH = 20;
 
   const SMITHING_LEVEL = 65;
   const RUNECRAFT_LEVEL = 50;
@@ -401,7 +405,8 @@ module.exports = function registerDeviousMindsQuest(api) {
   }
 
   function startQuest(player) {
-    if (quest.getStage(player) !== 0 || !meetsStartRequirements(player)) return;
+    // The start talk is only played to someone who meets the requirements; a boost that runs out during it doesn't count.
+    if (quest.getStage(player) !== 0 || !PREREQUISITES.every(({ key }) => isQuestComplete(player, key))) return;
     meetMonk(player);
     quest.setStage(player, STAGE_STARTED);
     player.sendMessage(questStartMessage(player, PAGE));
@@ -560,7 +565,11 @@ module.exports = function registerDeviousMindsQuest(api) {
     later(player, GRIND_TICKS, () => {
       busyGrinding.delete(player);
       spin(WHETSTONE_SPIN_ANIMATION);
-      if (!canGrind(player)) return;
+      // The sword gone, or the player: nothing is ground, and the box doesn't say so.
+      if (!canGrind(player) || (whetstone && !player.getLocation().isWithinDistance(whetstone.getLocation(), GRIND_REACH))) {
+        player.getDialogueManager().reset();
+        return;
+      }
       player.getInventory().deleteNumber(MITHRIL_2H_SWORD_ITEM_ID, 1);
       player.getInventory().adds(SLENDER_BLADE_ITEM_ID, 1);
       advance(player, STAGE_STARTED, STAGE_SLENDER_BLADE);
@@ -607,7 +616,8 @@ module.exports = function registerDeviousMindsQuest(api) {
 
   // ---------------------------------------------------------------- the orb and its pouch
 
-  /** The orb used on a pouch, or the pouch's Fill with the orb held. False for anything that is no essence pouch. */
+  /** The orb used on a pouch, or the pouch's Fill with the orb held. False for what takes no orb and says nothing: a
+   *  degraded large or colossal pouch (Wiki: "Your pouch must not be degraded"), or no pouch at all. */
   function putOrbInPouch(player, pouchId) {
     const refusal = pouchId === SMALL_POUCH_ITEM_ID ? V_ORB_SMALL
       : MEDIUM_POUCH_ITEM_IDS.has(pouchId) ? V_ORB_MEDIUM
@@ -616,7 +626,7 @@ module.exports = function registerDeviousMindsQuest(api) {
       startTranscript(api, player, MONK_NPC_ID, PAGE, refusal);
       return true;
     }
-    const colossal = COLOSSAL_POUCH_ITEM_IDS.has(pouchId);
+    const colossal = pouchId === ItemIdentifiers.COLOSSAL_POUCH;
     if (!colossal && pouchId !== LARGE_POUCH_ITEM_ID) return false;
     const filledId = colossal ? COLOSSAL_ORB_POUCH_ITEM_ID : ORB_POUCH_ITEM_ID;
     player.getInventory().deleteNumber(ORB_ITEM_ID, 1);
@@ -731,7 +741,10 @@ module.exports = function registerDeviousMindsQuest(api) {
 
   function priestAfterTheft(player) {
     theftOver(player);
-    startTranscript(api, player, HIGH_PRIEST_NPC_ID, PAGE, V_SURPRISE);
+    const priest = [...api.core.World.getNpcs()].find((npc) => npc && HIGH_PRIEST_NPC_IDS.has(npc.getId())
+      && npc.getLocation().isWithinDistance(player.getLocation(), PRIEST_REACH));
+    if (priest) player.setPositionToFace(priest.getLocation());
+    startTranscript(api, player, HIGH_PRIEST_NPC_ID, PAGE, V_SURPRISE, undefined, priest);
   }
 
   // ---------------------------------------------------------------- items and NPCs

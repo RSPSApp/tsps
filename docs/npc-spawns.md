@@ -553,3 +553,9 @@ boats sailing by. No recording shows a spawn tile or a radius as such: each row 
 The two live recordings each show one crab, for a tick or a few, so which of the three it was is read from its tile. The Wiki pins Jim's
 Limbo version at 2018,2665, inside his box. The sync had skipped him as a quest stage, which he isn't: he is there for everyone. The duck
 was the common one (1839), placed from the Wiki.
+
+## Scruffy (Hazeel Cult)
+
+Scruffy (11979) is a row placed by hand at 2562,3278, facing south, `wanderRadius` 0. The recording is
+rsprox.com d4cf049a51874054b417a1a712bddfcc (tick 1745). The client shows and hides him by `hazeelcult` (varbit 14779). See
+[Hazeel Cult](quests/hazeel-cult/README.md).

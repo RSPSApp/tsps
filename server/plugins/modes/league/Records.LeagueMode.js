@@ -182,6 +182,14 @@ function claimTrophies({ player }) {
   return openTrophies(player);
 }
 
+/** Shattered Relics' tutor stands on a league world, where trophies can't be claimed: ours, not captured. */
+function claimOnLeagueWorld({ player, npcId }) {
+  if (openTrophies(player)) return true;
+  const { DialogueChainBuilder, NpcDialogue } = coreApi;
+  player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, npcId, "League trophies are claimed in the main game.")));
+  return true;
+}
+
 /** The Leagues Tutor's conversation ends in open_interface "League trophies". */
 function dialogueAction(event) {
   if (event.handled || event.action !== "open_interface" || event.target !== TROPHIES_TARGET || !isMainGame(event.player)) return;
@@ -296,7 +304,7 @@ module.exports = function attach(api) {
   api.onPlayerLogout(logout);
   api.onCustomEvent("league:account-points", accountPoints);
   api.onNpcInteraction(TUTOR, { "Claim-trophies": claimTrophies });
-  api.onNpcInteraction("League Tutor", { "Claim-trophies": claimTrophies }); // Shattered Relics' (11233)
+  api.onNpcInteraction("League Tutor", { "Claim-trophies": claimOnLeagueWorld }); // Shattered Relics' (11233)
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onObjectInteraction(SCROLL, { "League-statistics": scrollStatistics, "League-rankings": scrollRankings, "League-firsts": scrollFirsts });
   coreApi = api.core;

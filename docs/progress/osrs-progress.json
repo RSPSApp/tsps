@@ -95187,7 +95187,7 @@
               "npc:7304",
               "varbit:5195"
             ],
-            "verifiedCommit": "7c4b78af186b27b11d5c13a63af67e8aac707041",
+            "verifiedCommit": "8ff8499aa19d0f7013804bc0fdcc1fb48f2c31b5",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [
               "Double agent: the Wiki says the first step of a trail has no double agent. Two master trails have one on their first step (1034 t188-t193, 3929 t261-t456).",
@@ -95375,11 +95375,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the Brassican Mage comes with a smoke puff and a hint arrow and without a shout, and does not throw cabbages every 3 ticks (403 t5001, 2969 t634).",
+                  "The Brassican Mage's first cabbage comes on the tick it appears in five of seven recorded summons and a tick later in two (1034 t3764-t3765, 3929 t1153-t1154); on main it is always a tick later. It stays with a player 14 tiles from the dig and is gone after 16; the 15 on main is our choice.",
                   "Ancient Wizards, light boxes, Falo the Bard and logging out part-way: no public recording found.",
                   "A strange device felt with a master clue on another kind of step: main says it is inactive; no public recording found."
                 ],
-                "notes": "Now as recorded: Watson takes the clues through his talk's options, has Check, and his noticeboard answers (3931 t2912-t2934); a first step can have a double agent (1034 t188-t193, 3929 t456); a torn part comes with \"Here you go.\", and Juna has her closing line (3929 t2183). A Sherlock clue now reads \"Show this to Sherlock.\" and counts its task only once he has set it (1034 t1404-t1901, 1035 t363-t554); Jorral has his full talk, and a device already held works on his clue without him (1034 t2338-t2772, 3929 t783)."
+                "notes": "Now as recorded: Watson takes the clues through his talk's options, has Check, and his noticeboard answers (3931 t2912-t2934); a first step can have a double agent (1034 t188-t193, 3929 t456); a torn part comes with \"Here you go.\", and Juna has her closing line (3929 t2183). A Sherlock clue now reads \"Show this to Sherlock.\" and counts its task only once he has set it (1034 t1404-t1901, 1035 t363-t554); Jorral has his full talk, and a device already held works on his clue without him (1034 t2338-t2772, 3929 t783). The Brassican Mage now calls out as it appears, without a smoke puff or a hint arrow, throws a cabbage every 3 ticks and leaves a player who goes too far, as recorded (#9681: 1034 t3662-t3816, 3929 t1111-t1182)."
               },
               {
                 "id": "implement-rewards-and-unlocks",

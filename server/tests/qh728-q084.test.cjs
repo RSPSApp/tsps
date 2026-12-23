@@ -247,10 +247,13 @@ function setup({ realWire = false, realTranscript = false } = {}) {
     api.emitCustomEvent('npc-dialogue:action', event);
     return event;
   };
-  const hook = (name, npcId = N.OBSERVATORY_PROFESSOR) => {
-    const event = { player, npcId, hook: name, definition: { getId: () => npcId } };
-    api.emitCustomEvent('npc-dialogue:hook', event);
-    return event;
+  /** A line of the quest's page is shown and continued: its handlers' `before` and `after` run. */
+  const line = (text, variant, npcId = N.OBSERVATORY_PROFESSOR) => {
+    const request = { player, npcId, text, step: {}, playing: { page: PAGE, variant } };
+    api.emitCustomEvent('npc-dialogue:line', request);
+    request.before?.();
+    request.after?.();
+    return request;
   };
   const object = (objectId, option) => {
     const loc = new core.Location(2364, 9355, 0);
@@ -335,7 +338,7 @@ function setup({ realWire = false, realTranscript = false } = {}) {
       PluginManager.emitNpcDialogueCondition = event => { for (const fn of conditionHooks) { const result=fn(event);if(result!=null)return result; }return null; };
       try { callback(); } finally { PluginManager.emitNpcDialogueCondition=previous; }
     },
-    variant, condition, action, hook, object, npc, itemOnItem, ladder, login, give,
+    variant, condition, action, line, object, npc, itemOnItem, ladder, login, give,
     stage: () => quest.getStage(player),
     setStage: (value) => quest.setStage(player, value),
     setFreeSlots: (value) => { freeSlots = value; },
@@ -352,14 +355,19 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   assert.equal(h.varbits.get(VARP), 0, 'fresh stage 0 is replayed on login');
   assert.equal(h.variant(N.OBSERVATORY_PROFESSOR), 'starting-off');
 
-  h.hook('quest:observatory-quest:start');
+  h.line("Okay, I'll be right back.", 'starting-off');
   assert.equal(h.stage(), 1);
   assert.equal(h.varbits.get(VARP), 1);
   const sign = h.attributes.get(CONSTELLATION);
   assert.ok(SIGN_ORDER.includes(sign), 'the start rolls the star sign');
   assert.equal(h.varbits.get(STAR_SIGN), SIGN_ORDER.indexOf(sign), 'observatory_starsign is sent with the stage (tick 131)');
+  const choice = h.attributes.get(CHEST_CHOICE);
+  assert.ok([0, 1, 2].includes(choice), 'and the start picks the key chest');
+  assert.equal(h.varbits.get(3827), choice);
+  h.attributes.set(CHEST_CHOICE, 0);
 
   h.give(I.PLANK, 3);
+  assert.equal(h.line("Yes, I've got them. Here they are.", 'returning-with-three-planks').pauseTicks, 1);
   h.action('p1dp6a');
   assert.equal(h.stage(), 2);
   assert.equal(h.items.get(I.PLANK), undefined);
@@ -375,10 +383,6 @@ test('registered route: stage 0 through the canonical completion wire and wine c
   h.action('Y5Z4-D');
   assert.equal(h.stage(), 4);
   assert.equal(h.items.get(I.MOLTEN_GLASS), undefined);
-  const choice = h.attributes.get(CHEST_CHOICE);
-  assert.ok([0, 1, 2].includes(choice), 'the glass hand-in picks the key chest');
-  assert.equal(h.varbits.get(3827), choice);
-  h.attributes.set(CHEST_CHOICE, 0);
 
   const opened = h.object(O.CHEST_79, 'Open');
   assert.equal(opened.handled, true, 'a marked chest opens');

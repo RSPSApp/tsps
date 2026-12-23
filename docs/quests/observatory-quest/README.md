@@ -33,13 +33,36 @@ capture (#4118). Unchecked: the full-inventory reward branch, the assistant's wi
 
 From the user's capture 20261110T110141-5ab63b4 (revision 242, start to finish). Ticks are the capture's.
 
-- **Start (131):** observatory_starsign (3828) is set with varp 112 = 1. Its 0-11 order is the professor's menu
-  order: Aquarius, Capricorn, Sagittarius, Scorpio / Libra, Virgo, Leo / Cancer, Gemini, Taurus / Aries, Pisces
-  (menus at 1626-1631; Quest Helper keys the same values). The capture's 9 is Taurus.
-- **Hand-ins (140, 156, 171, 1022, 1040):** the player plays 6291 on the hand-over line's continue; the item goes
-  and the stage moves with the professor's next line. The mould hand-in (1013) starts at "Did you bring me the
-  mould?"; the glass comes back in an item box (1023). The lens hand-in asks "Is the lens finished?" first (1038),
-  and the lens and mould go at the closing message box, after a fade (1045-1047).
+- **Start (131):** as "Okay, I'll be right back." shows, not on "Yes.": observatory_starsign (3828), then varp 112 =
+  1, then observatory_chestchoice (3827), and "You've started a new quest: Observatory Quest" ([a9b64555
+  t4578](https://rsprox.com/recordings/a9b6455537984b13a826b1e85179f995/?from=4570&to=4590#t4578), [76224f49
+  t12408](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=12400&to=12420#t12408), [3feb9315
+  t17717](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=17709&to=17729#t17717), [077a870d
+  t9239](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=9231&to=9251#t9239), [6fda120d
+  t488](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=480&to=500#t488), [2a59f747
+  t578](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=570&to=590#t578); the choice is not sent
+  when it is 0). The sign's 0-11 order is the professor's menu order: Aquarius, Capricorn, Sagittarius, Scorpio /
+  Libra, Virgo, Leo / Cancer, Gemini, Taurus / Aries, Pisces (menus at 1626-1631; Quest Helper keys the same values).
+  The capture's 9 is Taurus.
+- **Hand-ins (140, 156, 171, 1022, 1040):** on the hand-over line's continue the chat closes and the player and the
+  professor both play 6291, he turned to the player; a tick later the item goes, the stage moves and the next line
+  shows. Planks, bronze, glass, mould and lens in one recording: [6fda120d
+  t517-518](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=509&to=530#t517), [6fda120d
+  t567-568](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=559&to=580#t567), [6fda120d
+  t615-616](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=607&to=628#t615), [6fda120d
+  t1344-1345](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1336&to=1357#t1344), [6fda120d
+  t1382-1383](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1374&to=1395#t1382); the other five
+  agree. The mould hand-in (1013) starts at "Did you bring me the mould?"; the glass comes back in an item box (1023).
+  The lens hand-in asks "Is the lens finished?" first (1038). The lens and mould go after "Okay. See you there.": the
+  screen fades out as it is continued, and two ticks later the closing box, the stage and the fade in come together
+  ([a9b64555 t5573-5575](https://rsprox.com/recordings/a9b6455537984b13a826b1e85179f995/?from=5565&to=5587#t5573),
+  [76224f49 t13042-13044](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=13034&to=13056#t13042),
+  [3feb9315 t18558-18560](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=18550&to=18572#t18558),
+  [077a870d t9972-9974](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=9964&to=9986#t9972),
+  [6fda120d t1403-1405](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1395&to=1417#t1403),
+  [2a59f747 t1564-1566](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1556&to=1578#t1564)); the
+  clear overlay goes as the box is continued. **Ours:** whatever ends the talk in the dark, the light
+  comes back after those two ticks, and the lens is kept.
 - **Dungeon stairs (227-239):** the surface stairs open cws_warning_9 (interface 560), counting each showing in
   varbit 3859; Proceed closes it and the player is below two ticks later.
 - **Chests (466-717):** Open: "You open the chest.", 536, loc anim 6851, sound 52, the open loc a tick later.

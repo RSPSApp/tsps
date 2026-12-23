@@ -9,8 +9,8 @@
  *
  * What the player sees follows live OSRS (RSProx capture 20261110T110141-5ab63b4, rev 242,
  * docs/quests/observatory-quest/README.md has the facts and ticks):
- * - the start rolls the star sign (observatory_starsign 3828), the glass hand-in which marked
- *   dungeon chest holds the kitchen key (observatory_chestchoice 3827);
+ * - the start rolls the star sign (observatory_starsign 3828) and which marked dungeon chest
+ *   holds the kitchen key (observatory_chestchoice 3827);
  * - the surface stairs warn first (cws_warning_9, interface 560, shown by WarningScreens);
  * - the three marked chests open, are searched and close; the sleeping guard sleeps until
  *   prodded, when a goblin guard takes his place and attacks;
@@ -58,7 +58,29 @@ module.exports = function registerObservatoryQuest(api) {
   const CHEST_CHOICE_ATTRIBUTE = "observatory-quest:chest-choice";
   const CUTSCENE_SEEN_ATTRIBUTE = "observatory-quest:cutscene-seen";
 
-  const START_HOOK = "quest:observatory-quest:start";
+  const { questStartMessage } = require("../QuestRuntime");
+  /** The quest starts as this line shows, not on "Yes." (rsprox.com 6fda120d t488; five more, docs README). */
+  const START_VARIANT = "starting-off";
+  const START_LINE = "Okay, I'll be right back.";
+  /**
+   * The line each hand-in follows. On its continue the chat closes and both hold out a hand; the item, the stage and the
+   * next line come a tick later (6fda120d t517-518, t567-568, t615-616, t1344-1345, t1382-1383).
+   */
+  const HAND_OVER_LINES = new Set([
+    "Yes, I've got them. Here they are.",
+    "I certainly do. Here you go.",
+    "Here it is.",
+    "You can use the mould with molten glass to make a new lens.",
+    "Yes, here it is. You may as well take this mould too.",
+  ]);
+  const HAND_OVER_TICKS = 1;
+  /** The last line of the lens hand-in: the screen fades out, and the closing box comes with the fade in (t1403-1405). */
+  const FAREWELL_LINE = "Okay. See you there.";
+  const FAREWELL_FADE_TICKS = 2;
+  const FADE_UID = (161 << 16) | 1;
+  const FADE_INTERFACE = 174;
+  const FADE_SCRIPT = 948;
+  const FADE_CYCLES = 50;
 
   /**
    * The signs in observatory_starsign order, which is also the professor's menu order (capture
@@ -412,11 +434,27 @@ module.exports = function registerObservatoryQuest(api) {
     return sign;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!PROFESSOR_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
+  function startQuest(player) {
     if (quest.getStage(player) >= STAGE_PLANKS) return;
     ensureSign(player);
     quest.setStage(player, STAGE_PLANKS);
+    rollChestChoice(player);
+    player.sendMessage(questStartMessage(player, "Observatory Quest"));
+  }
+
+  /** The start, the hand-ins and the farewell, each at the line live has it at. */
+  function moveOnWithLine(request) {
+    const { player, npc, npcId, playing, text } = request;
+    if (!PROFESSOR_NPC_IDS.has(npcId) || playing?.page !== PAGE) return;
+    if (playing.variant === START_VARIANT && text === START_LINE) {
+      request.before = () => startQuest(player);
+    } else if (HAND_OVER_LINES.has(text)) {
+      request.pauseTicks = HAND_OVER_TICKS;
+      request.after = () => handOver(player, npc);
+    } else if (text === FAREWELL_LINE) {
+      request.pauseTicks = FAREWELL_FADE_TICKS;
+      request.after = () => fadeAround(player);
+    }
   }
 
   function grantConstellationReward(player, sign) {
@@ -426,25 +464,58 @@ module.exports = function registerObservatoryQuest(api) {
     if (sign.xp) player.getSkillManager().addExperiences(sign.xp[0], sign.xp[1]);
   }
 
-  /** Ours (when): the key's chest is picked as the professor asks for the mould. */
+  /** The key's chest is picked as the quest starts, after the stage (6fda120d t488, 76224f49 t12408). */
   function rollChestChoice(player) {
     const choice = Math.floor(Math.random() * DUNGEON_CHESTS.length);
     player.setAttribute(CHEST_CHOICE_ATTRIBUTE, choice);
     player.getPacketSender().sendVarbit(VARBIT_CHEST_CHOICE, choice);
   }
 
-  function handOver(player) {
+  /** The player and the professor both play the hand-over, he turned to the player. */
+  function handOver(player, professor) {
     player.performAnimation(new Animation(ANIM.handOver));
+    if (professor?.isRegistered?.() !== true) return;
+    professor.setPositionToFace(player.getLocation());
+    professor.performAnimation(new Animation(ANIM.handOver));
   }
 
-  function fadeAround(player) {
-    const sender = player.getPacketSender();
-    const uid = (161 << 16) | 1;
-    sender.mountSubInterface(uid, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 255, 0, 0, 50] }] });
-    later(player, 2, () => {
-      const mount = sender.mountSubInterface(uid, 174, 1, { postScripts: [{ scriptId: 948, args: [0, 0, 0, 255, 50] }] });
-      later(player, 3, () => sender.closeSubInterfaceMount(mount));
+  function fade(player, out) {
+    return player.getPacketSender().mountSubInterface(FADE_UID, FADE_INTERFACE, 1, {
+      postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, FADE_CYCLES] : [0, 0, 0, 255, FADE_CYCLES] }],
     });
+  }
+
+  /**
+   * Out now and in again as the box comes, whether or not the player stayed for it. The clear overlay goes as the box
+   * is continued (t1409), or closed another way. The task is keyed to itself: anything that cancels the player's own tasks
+   * would leave the screen black. It cancels the talk's pause too, so that is ended here and the lens is asked for again.
+   */
+  function fadeAround(player) {
+    fade(player, true);
+    const task = new api.core.Task(1, {});
+    let ticks = 0, mount = null, waiting = null;
+    task.execute = () => {
+      if (player.isRegistered?.() === false) return task.stop();
+      const dialogues = player.getDialogueManager();
+      ticks++;
+      if (ticks < FAREWELL_FADE_TICKS) return;
+      if (ticks === FAREWELL_FADE_TICKS) {
+        waiting = dialogues.getCurrent?.() ?? null; // the pause, which the talk ends later on this tick
+        mount = fade(player, false);
+        return;
+      }
+      if (waiting && dialogues.getCurrent?.() === waiting) player.getPacketSender().sendInterfaceRemoval();
+      if (ticks < 2 * FAREWELL_FADE_TICKS || dialogues.isActive?.()) return;
+      task.stop();
+      player.getPacketSender().closeSubInterfaceMount(mount);
+    };
+    TaskManager.submit(task);
+  }
+
+  /** Ours (no public recording): the item is gone between the line and its hand-in, so the talk ends there. */
+  function refuse(event) {
+    event.handled = true;
+    event.end = true;
   }
 
   /** Item hand-ins, the assistant's wine and the after-viewing completion action. */
@@ -463,33 +534,28 @@ module.exports = function registerObservatoryQuest(api) {
     const stage = quest.getStage(player);
     switch (stepId) {
       case PLANK_HAND_IN_ACTION:
-        if (stage !== STAGE_PLANKS || !has(player, PLANK, 3)) return;
-        handOver(player);
+        if (stage !== STAGE_PLANKS || !has(player, PLANK, 3)) return refuse(event);
         player.getInventory().deleteNumber(PLANK, 3);
         quest.setStage(player, STAGE_BRONZE);
         return;
       case BRONZE_HAND_IN_ACTION:
-        if (stage !== STAGE_BRONZE || !has(player, BRONZE_BAR)) return;
-        handOver(player);
+        if (stage !== STAGE_BRONZE || !has(player, BRONZE_BAR)) return refuse(event);
         player.getInventory().deleteNumber(BRONZE_BAR, 1);
         quest.setStage(player, STAGE_GLASS);
         return;
       case GLASS_HAND_IN_ACTION:
-        if (stage !== STAGE_GLASS || !has(player, MOLTEN_GLASS)) return;
-        handOver(player);
+        if (stage !== STAGE_GLASS || !has(player, MOLTEN_GLASS)) return refuse(event);
         player.getInventory().deleteNumber(MOLTEN_GLASS, 1);
-        rollChestChoice(player);
         quest.setStage(player, STAGE_MOULD);
         return;
       case GLASS_RETURN_ACTION:
-        if (stage !== STAGE_MOULD || !has(player, LENS_MOULD)) return;
-        handOver(player);
+        if (stage !== STAGE_MOULD || !has(player, LENS_MOULD)) return refuse(event);
         if (!has(player, MOLTEN_GLASS)) player.getInventory().adds(MOLTEN_GLASS, 1);
         quest.setStage(player, STAGE_LENS);
         return;
       case LENS_HAND_IN_ACTION:
-        // Live hands it over here but takes it at the closing message (tick 1047).
-        if (stage === STAGE_LENS && has(player, OBSERVATORY_LENS)) handOver(player);
+        // Live has it held out here but takes it at the closing message (6fda120d t1405).
+        if (stage !== STAGE_LENS || !has(player, OBSERVATORY_LENS)) refuse(event);
         return;
       case CARRIES_ON_MESSAGE:
         if (kind === "message") event.box = { statement: true };
@@ -500,12 +566,12 @@ module.exports = function registerObservatoryQuest(api) {
       case GONE_AHEAD_MESSAGE:
         // A message box, as live shows it (tick 1047).
         if (kind === "message") event.box = { statement: true };
-        if (stage !== STAGE_LENS || !has(player, OBSERVATORY_LENS)) return;
+        if (stage !== STAGE_LENS || !has(player, OBSERVATORY_LENS)) return refuse(event);
         player.getInventory().deleteNumber(OBSERVATORY_LENS, 1);
         player.getInventory().deleteNumber(LENS_MOULD, 1);
         syncMouldPresence(player);
         quest.setStage(player, STAGE_TELESCOPE);
-        fadeAround(player);
+        event.after = () => player.getPacketSender().closeSubInterface(FADE_UID);
         return;
       default:
         break;
@@ -930,10 +996,10 @@ module.exports = function registerObservatoryQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcInteraction("Sleeping guard", { Prod: prodSleepingGuard });
   api.onNpcDeath(handleNpcDeath);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:choice", handleSignChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", moveOnWithLine);
   api.onCustomEvent("ladders:climb", claimObservatoryClimb);
   api.onCustomEvent("door:toggle", handleKitchenGate);
   api.onInterfaceActionClick(telescopeClose);

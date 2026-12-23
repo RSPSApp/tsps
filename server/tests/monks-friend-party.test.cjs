@@ -68,6 +68,7 @@ function enter(t, options) {
   const { connection } = f;
   f.player.getSession().setTurnPacketProcessor(
     () => connection.processTurnPackets(), () => connection.hasTurnInput(), () => connection.lastQueuedWorldClick());
+  World.wakeRegions(); // as a login does: without it no NPC is in the player's view until somebody walks
   return f;
 }
 

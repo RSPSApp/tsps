@@ -34,7 +34,8 @@
  *   shield; two at a time at delves 5-7; from delve 8 giant ones (14788/14789: 4 hitpoints, a
  *   4x4 blast, tripled penalties). Larvae give up after about 20 seconds once the Doom has
  *   burrowed elsewhere. From delve 7 a rock's orbs land 2 ticks after its debris; at delve 8 two
- *   rocks are thrown at once, their debris never overlapping (Boss.rockThrow).
+ *   rocks are thrown at once, the second never targeting the first's tiles (Boss.rockThrow,
+ *   burstRock).
  * In game (player report): larvae path around rocks rather than crawling through them, and a
  *   larva reaching the Doom hurts the player at most 12 (20 from delve 8, 30 for a giant).
  * Guesses: a giant larva one time in three at delve 8, adding one charge; one more piece of rock
@@ -411,7 +412,12 @@ class HazardSet {
 
   // ---------------------------------------------------------------- rocks
 
-  /** The thrown rock bursts over the player (capture timings). */
+  /**
+   * The thrown rock bursts over the player (capture timings). `exclude` is the first rock's tiles
+   * when this is the second of a double throw: the second rock never targets them. If the player
+   * stands on one, the rock lands on one of its own pieces instead (235/3343 t571, 237/1168 t2348);
+   * elsewhere it lands on the player's tile (237/1168 t1279, t3223).
+   */
   burstRock(at, style, { orbs = this.run.delve.rockOrbs, exclude = [] } = {}) {
     const { PrayerHandler } = Shared.core();
     const player = this.player;
@@ -420,8 +426,11 @@ class HazardSet {
     for (const prayer of [PrayerHandler.PROTECT_FROM_MAGIC, PrayerHandler.PROTECT_FROM_MISSILES, PrayerHandler.PROTECT_FROM_MELEE]) {
       if (PrayerHandler.isActivated(player, prayer)) PrayerHandler.deactivatePrayer(player, prayer);
     }
-    const marked = Shared.tileOf(player);
-    const tiles = [marked, ...this.debrisTiles(marked, exclude)];
+    const here = Shared.tileOf(player);
+    const covered = exclude.some((tile) => tile.x === here.x && tile.y === here.y);
+    const debris = this.debrisTiles(here, exclude, covered ? 1 : 0);
+    const marked = covered && debris.length ? debris.splice(Shared.random(0, debris.length - 1), 1)[0] : here;
+    const tiles = [marked, ...debris];
     const from = Shared.loc(at);
     const ends = tiles.map((tile) => 60 + 3 * from.getDistance(Shared.loc(tile)));
     tiles.forEach((tile, index) => {
@@ -440,10 +449,11 @@ class HazardSet {
     return tiles;
   }
 
-  debrisTiles(centre, exclude = []) {
+  /** The pieces around `centre`, besides the one on it; `extra` more when the centre is left out. */
+  debrisTiles(centre, exclude = [], extra = 0) {
     const tiles = [];
     const taken = new Set([`${centre.x},${centre.y}`, ...exclude.map((tile) => `${tile.x},${tile.y}`)]);
-    const pieces = rockPieces(this.run.level) - 1;
+    const pieces = rockPieces(this.run.level) - 1 + extra;
     for (let attempt = 0; attempt < 120 && tiles.length < pieces; attempt++) {
       const tile = { x: centre.x + Shared.random(-ROCK.spread, ROCK.spread), y: centre.y + Shared.random(-ROCK.spread, ROCK.spread), z: 0 };
       const key = `${tile.x},${tile.y}`;

@@ -1525,6 +1525,55 @@ test('from delve 8 one throw launches two rocks on one tick, bursting 6 and 9 ti
   }
 });
 
+test('the second rock of a double throw never targets the first rock\'s tiles: on one, the player is left out and it lands on one of its pieces (capture)', () => {
+  const key = (tile) => `${tile.x},${tile.y}`;
+  const throwTwice = (level, step) => {
+    const { player, run } = runAt(level);
+    run.attacks.active = true;
+    const bursts = [];
+    const burst = run.hazards.burstRock.bind(run.hazards);
+    run.hazards.burstRock = (...args) => {
+      const here = { x: player.location.getX(), y: player.location.getY() };
+      const tiles = burst(...args);
+      bursts.push({ here, tiles });
+      return tiles;
+    };
+    run.attacks.rockThrow();
+    ticks(7);
+    if (step) step(player, run, bursts[0]);
+    ticks(9);
+    const rocks = run.hazards.rocks.map((rock) => key({ x: rock.getLocation().getX(), y: rock.getLocation().getY() }));
+    run.end('exit');
+    return { bursts, rocks };
+  };
+  for (const level of [8, 30]) {
+    // Standing still: the player is on the first rock's tile at the second burst (235/3343 t571).
+    const still = throwTwice(level);
+    const [first, second] = still.bursts;
+    assert.equal(key(first.tiles[0]), key(first.here), `delve ${level}: the first rock targets the player`);
+    assert.equal(key(second.here), key(first.tiles[0]), `delve ${level}: still on the first rock's tile, before its push`);
+    const firstTiles = new Set(first.tiles.map(key));
+    assert.ok(!second.tiles.some((tile) => key(tile) === key(second.here)), `delve ${level}: the player's tile is left out`);
+    assert.ok(!second.tiles.some((tile) => firstTiles.has(key(tile))), `delve ${level}: none of the first rock's tiles`);
+    assert.deepEqual(still.rocks, [key(first.tiles[0]), key(second.tiles[0])], `delve ${level}: the second rock on one of its own pieces`);
+    // Stepping off the first rock's tiles: the second rock targets the player again (237/1168 t3223).
+    const moved = throwTwice(level, (player, run, firstBurst) => {
+      const taken = new Set(firstBurst.tiles.map(key));
+      const centre = { x: player.location.getX(), y: player.location.getY() };
+      const free = [];
+      for (let dx = -6; dx <= 6; dx++) {
+        for (let dy = -6; dy <= 6; dy++) {
+          const tile = { x: centre.x + dx, y: centre.y + dy, z: 0 };
+          if (!taken.has(key(tile)) && Shared.onFloor(tile) && Shared.floorFree(run.area, tile)) free.push(tile);
+        }
+      }
+      player.location = new Location(free[0].x, free[0].y, 0);
+    });
+    assert.ok(!new Set(moved.bursts[0].tiles.map(key)).has(key(moved.bursts[1].here)), `delve ${level}: off the first rock's tiles`);
+    assert.equal(key(moved.bursts[1].tiles[0]), key(moved.bursts[1].here), `delve ${level}: the second rock targets the player's tile`);
+  }
+});
+
 test('an orb\'s launch sound, and its impact graphic and sound only when not prayed against (capture)', () => {
   const { player, run } = surfacedRun();
   run.attacks.active = true;

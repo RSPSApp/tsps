@@ -414,7 +414,7 @@ class AttackCycle {
    * Capture: from delve 8 one throw (one anim) launches two rocks on the same tick, to the same
    * tile, the second flying 3 ticks longer (cycles 180 and 270): they burst 6 and 9 ticks on, and
    * each lands 3 ticks after its burst with its own set of orbs (10 of 10 throws, delves 8 to 49).
-   * Wiki: the two are identical and their debris never overlaps.
+   * Wiki: the two are identical and the second cannot target the first's tiles (burstRock).
    */
   rockThrow() {
     const delve = this.run.delve;

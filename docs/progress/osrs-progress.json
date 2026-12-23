@@ -17470,7 +17470,8 @@
             "PR #447 (bf3c8efb): ported in server/plugins/quests/quests/GardenOfDeath.Quest.js - transcript-driven (words in npc-dialogues.json; the plugin owns stage varbit/variant selection, conditions, spawns, journal and rewards) and played stage 0 to completion through the agent MCP.",
             "No plugin exists yet; model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'The Garden of Death' page in npc-dialogues.json carries 19 variants ('starting-the-quest-climbing-down-hole-before-reading-journal'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
-            "The start is object-driven (climb down the hole / read the journal), not NPC dialogue."
+            "The start is object-driven (climb down the hole / read the journal), not NPC dialogue.",
+            "2026-12-22: closing the first or the last stone tablet shows its note in an item box, and \"Take the note?\" follows the box's Continue instead of opening at once; the first tablet's line says the note is stuck to the back of the tablet, as live does (rsprox.com 4dfe341f t1630-1635 and t2482-2488, cb452112 t2826-2830)."
           ],
           "taskDetails": [
             {

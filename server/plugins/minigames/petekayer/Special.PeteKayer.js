@@ -69,19 +69,24 @@ function begin(session) {
   startStage(session, COMBO);
 }
 
+/** The stage's kit, whole again: for a new stage, and for a player who has dropped or used up some of it. */
+function handKit(session) {
+  Session.swapKit(session, kitOf(session));
+}
+
 function startStage(session, stage) {
   const { player } = session;
   setStage(session, stage);
   Object.assign(session, { opened: null, blow: null, shown: null, shownFor: 0, briefed: false });
   player.getCombat().reset();
   Session.refill(player);
-  Session.swapKit(session, kitOf(session));
+  handKit(session);
   session.prayed = threat(player);
   session.foes = stageOf(session).foes.map(([name, tile]) => {
     const npc = Session.spawn(session, npcId(name), tile, SOUTH);
     npc.setFlag("combat:no-retaliate", true);
     standing.add(npc);
-    return { npc, prayer: null, beaten: false, down: 0 };
+    return { npc, prayer: null, falls: null, down: 0 };
   });
   Talk.converse(session, stageOf(session).talk);
 }
@@ -98,6 +103,7 @@ function setScore(session, score) {
 }
 
 function explainAgain(session) {
+  handKit(session);
   Talk.repeat(session, stageOf(session).talk);
 }
 
@@ -142,8 +148,8 @@ function live(session, foe) {
     if (--foe.down === 0) remove(session, foe);
     return;
   }
-  if (foe.beaten) {
-    if (!npc.getCombat().getHitQueue().hasPendingWork()) fall(session, foe);
+  if (foe.falls !== null) {
+    if (session.tick > foe.falls) fall(session, foe);
     return;
   }
   npc.setPositionToFace(session.player.getLocation());
@@ -184,7 +190,7 @@ function roam(session, npc) {
   if (step) npc.getMovementQueue().walkStep(step[0], step[1]);
 }
 
-/** Every hit of the blow that beat him has landed: he falls, whatever it did. */
+/** Every hit of the blow that beat him has landed: he falls, whatever they came to. */
 function fall(session, foe) {
   const { npc } = foe;
   const { Animation, PrayerHandler } = Common.core;
@@ -208,7 +214,7 @@ function attackStarted({ attacker, target }) {
   const session = attacker.isPlayer() ? specialSession(attacker) : null;
   if (!session) return;
   const foe = session.foes.find(({ npc }) => npc === target);
-  session.blow = foe ? { foe, left: foe.npc.getHitpoints() - 1, ...judge(session, foe) } : null;
+  session.blow = foe ? { foe, prayer: foe.prayer, left: foe.npc.getHitpoints() - 1, lands: null, ...judge(session, foe) } : null;
 }
 
 function judge(session, foe) {
@@ -216,7 +222,7 @@ function judge(session, foe) {
   const isSpecial = player.isSpecialActivated();
   if (stage !== COMBO) {
     const wins = isSpecial && foe.prayer !== threat(player);
-    return { isSpecial, wins, sure: wins && stage === SWITCH };
+    return { isSpecial, wins, sure: wins && stage !== PRACTICE };
   }
   const [opener, finisher] = special.combo.map(objId);
   const opens = isSpecial && weaponOf(player) === opener;
@@ -224,7 +230,7 @@ function judge(session, foe) {
   return { isSpecial, opens, wins, sure: opens || wins };
 }
 
-/** A blow that did what the stage asks for hits, and as hard as it can: the timing is the test, not the roll. */
+/** A blow that did what the stage asks for hits: the timing is the test, not the roll. A few specials still roll how hard. */
 function sureHit(roll) {
   const blow = roll.attacker.isPlayer() ? specialSession(roll.attacker)?.blow : null;
   if (!blow?.sure || blow.foe.npc !== roll.target) return;
@@ -245,17 +251,31 @@ function asBetweenPlayers({ target, hit }) {
   if (standing.has(target)) hit.setProtectionShare(Session.PROTECTED_SHARE);
 }
 
+/** When the last of the blow's hits lands: an arrow flies for a while, and the claws strike again a tick later. */
+function hitQueued({ player, target, hit }) {
+  const blow = specialSession(player)?.blow;
+  if (blow?.foe.npc !== target) return;
+  const delays = hit.getHitDelays() ?? [0];
+  const last = hit.getDelay() + Common.core.CombatFactory.hitProcessingDelay(hit) + Math.max(...delays) - Math.min(...delays);
+  blow.lands = Math.max(blow.lands ?? 0, last);
+}
+
+/** A special that made no hits is no blow, and a second one in the same tick (the maul's is instant) is the same draw. */
 function attackFinished({ attacker }) {
   const session = attacker.isPlayer() ? specialSession(attacker) : null;
   const blow = session?.blow;
-  if (!blow || blow.foe.beaten) return;
+  if (!blow) return;
   session.blow = null;
-  if (session.stage === FASTER) catchOut(session, blow);
-  else if (session.stage === PRACTICE) scorePractice(session, blow);
-  else {
+  if (blow.lands === null || blow.foe.falls !== null) return;
+  if (session.stage === COMBO || session.stage === SWITCH) {
     if (blow.opens) session.opened = session.tick;
-    if (blow.wins) blow.foe.beaten = true;
+    if (blow.wins) blow.foe.falls = session.tick + blow.lands;
+    return;
   }
+  if (blow.wins && session.caughtAt === session.tick) return;
+  if (blow.wins) session.caughtAt = session.tick;
+  if (session.stage === FASTER) catchOut(session, blow);
+  else scorePractice(session, blow);
 }
 
 function catchOut(session, { isSpecial, wins }) {
@@ -275,13 +295,13 @@ function complete(session) {
 
 function offerLeave(session) {
   const { stay, leave } = practice.ask;
-  Talk.converse(session, [], { options: [[stay, () => {}], [leave, () => Session.end(session.player)]] });
+  Talk.converse(session, [], { options: [[stay, () => handKit(session)], [leave, () => Session.end(session.player)]] });
 }
 
-/** Counted while he defends himself: specials in a row that he had no prayer up against. */
-function scorePractice(session, { isSpecial, wins }) {
+/** Counted while he has a prayer up: specials in a row that got past it. */
+function scorePractice(session, { isSpecial, wins, prayer }) {
   const { player } = session;
-  if (!isSpecial || !session.practising || !session.prays) return;
+  if (!isSpecial || prayer === null) return;
   setScore(session, wins ? session.score + 1 : 0);
   if (session.score > Common.saved(player, BEST)) Common.saveVarbit(player, BEST, session.score);
 }
@@ -314,6 +334,7 @@ function attachSpecial(api) {
   api.onCombatHitRoll(sureHit);
   api.onCustomEvent("combat:hit-finalize", leaveOne);
   api.onPlayerDealtDamage(asBetweenPlayers);
+  api.onCustomEvent("combat:hit-queued", hitQueued);
   api.onCustomEvent("combat:attack-finished", attackFinished);
   api.onNpcBeforeDeath(neverDies);
   api.onNpcInteraction(practice.partner, {

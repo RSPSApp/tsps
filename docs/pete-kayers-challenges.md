@@ -129,20 +129,21 @@ From stage 2 an opponent prays against the weapon the player holds, by what its 
 magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or
 the one before; Kevin only to one drawn in the same tick. Their prayers take 40% off, as a player's would, where a
 monster's would block the hit. In stages 1 and 2 a special that does what is asked always beats its opponent, and
-nothing else does.
+nothing else does. Talking to Pete repeats what the stage asks for and hands its kit again, for a player who has
+dropped or used up some of it.
 
 Then Kevin can be practised on. Start-practice and Stop-practice turn his defence on and off; Toggle prayers and
-Toggle movement choose what it is made of. The scoreboard counts the specials in a row that got past his prayers,
-and keeps the best. Talking to Pete offers more of it or the way out. The first completion gives 20 blighted super
+Toggle movement choose what it is made of. The scoreboard counts the specials in a row that got past a prayer he had
+up, and keeps the best. Talking to Pete offers more of it or the way out. The first completion gives 20 blighted super
 restores.
 
 ## The kits
 
 A kit is the cache's own copies of real items (`br_ags`, `fake_deathrune`). `server/plugins/items/ItemCopies.js`
 gives a copy the special attack, ammunition and potion of the item it copies. Last Man Standing and these challenges
-both register them, so either works in a world without the other. A
-special that asks which weapon is held (`CombatSpecial.weaponIdFor`) is told the original, so the dragon knives' special
-works with the copies as well. The noxious halberd's needs poison or venom, which nothing in the challenges gives.
+both register them, so either works in a world without the other. A special that asks which weapon is held
+(`CombatSpecial.weaponIdFor`) is told the original, so the dragon knives' special works with the copies as well. The
+noxious halberd's needs poison or venom, which nothing in the challenges gives.
 
 ## Rewards
 

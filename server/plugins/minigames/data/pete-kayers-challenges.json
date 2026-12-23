@@ -348,7 +348,7 @@
     "special.stages reaction: the ticks an opponent needs to pray against a weapon he sees. The Wiki only says that in stage 2 the weapon and the special have to come almost together, and in stage 3 together",
     "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
     "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch; special.stack is how many of each arrow, knife and thrownaxe",
-    "special: the blows a stage asks for always hit, in stages 1 and 2 for all they can, and beat the opponent; energy costs nothing; missing in stage 3 doesn't set the count back",
-    "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that he had no prayer up against, while he is defending himself with prayers on)"
+    "special: a blow a stage asks for always hits, and in stages 1 and 2 beats the opponent whatever it hits; energy costs nothing; Talk-to on Pete hands the stage's kit again; missing in stage 3 doesn't set the count back",
+    "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)"
   ]
 }

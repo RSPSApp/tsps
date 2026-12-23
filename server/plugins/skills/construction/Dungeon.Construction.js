@@ -119,6 +119,9 @@ function refreshMonsters(house) {
   for (const entry of house.furnitureEntries()) {
     const npcId = MONSTERS[entry.furniture.buildableKey];
     if (!npcId || spawned.has(entry.furniture) || state.dead.has(entry.furniture)) continue;
+    // The oubliette's floor space has many placements and the Rocnar's statue stands on only one of them;
+    // live has one Rocnar, on the statue's tile (rsprox.net 2874 ticks 1336-1347, rev 230).
+    if (house.furnitureObjectId(entry.room, entry.furniture) < 0) continue;
     const npc = PluginManager.spawnNpc({ id: npcId, x: entry.location.getX(), y: entry.location.getY(), z: entry.location.getZ(), wanderRadius: 0 });
     if (!npc) continue;
     npc.__skipDefaultRespawn = true; // back when the house next loads, not inside a closed instance

@@ -157,3 +157,81 @@ test("the lever asks Challenge mode or PvP challenge mode, then PvP lets players
   Dungeon.processOccupant(owner.p, house);
   assert.equal(CombatFactory.canAttackByPolicy(owner.p, guest.p), CanAttackResponse.CANT_ATTACK_IN_AREA);
 });
+
+/** How many of each monster stand in the house, as "id@x,y,z" with room-local tiles. */
+function standing(house) {
+  const ids = new Set(["poh_skeleton", "poh_guarddog", "poh_hobgoblin", "poh_troll", "poh_giantspider", "poh_hellhound", "poh_babyreddragon",
+    "poh_kalphite_soldier", "poh_steel_dragon", "poh_dagganoth", "poh_tok_xil", "poh_demon", "poh_rune_dragon", "poh_oub_monster1"].map((name) => C.getNpcId(name)));
+  return [...house.getNpcs()].filter((npc) => ids.has(npc.getId())).map((npc) => place(npc)).sort();
+}
+
+function place(entity) {
+  const at = entity.getLocation();
+  return `${at.getX()},${at.getY()},${at.getZ()}`;
+}
+
+function monsterHouse(t, rooms) {
+  const owner = player(t, "chalmonster");
+  const save = Instance.createDefaultHouseSave();
+  for (const [y, roomKey, rotation, furniture] of rooms) save.rooms[0][4][y] = { roomKey, rotation, furniture };
+  owner.p.setAttribute("construction:house", save);
+  owner.p.moveTo(new core.Location(2954, 3224, 0));
+  owner.p.setNeedsPlacement(false);
+  t.after(() => House.releaseHouse(owner.p, true));
+  t.mock.method(House, "saveHouse", () => {});
+  assert.equal(House.enterHouse(owner.p, false), true);
+  const statues = (house) => house.furnitureObjects.filter((object) => rooms.some(([, , , furniture]) => Object.values(furniture)
+    .some((key) => Data.BUILDABLE_BY_KEY.get(key).objectIds.includes(object.getId())))).map(place).sort();
+  return { owner, house: House.houseFor(owner.p), statues };
+}
+
+test("every monster statue makes one monster, on the statue's tile, however often a challenge mode is turned on", (t) => {
+  const guards = ["SKELETON_GUARD", "GUARD_DOG", "HOBGOBLIN", "TROLL_GUARD", "HUGE_SPIDER", "HELLHOUND", "BABY_RED_DRAGON"];
+  const guardians = ["DEMON", "KALPHITE_SOLDIER", "TOK_XIL", "DAGANNOTH", "STEEL_DRAGON", "RUNE_DRAGON"];
+  for (let i = 0; i < guards.length; i++) {
+    const guard = guards[i];
+    // Two pits with a Rocnar each, turned differently, and a guard or guardian in every other dungeon room.
+    const { owner, house, statues } = monsterHouse(t, [
+      [1, "OUBLIETTE", i % 4, { OUBLIETTE_FLOOR_SPACE: "ROCNAR", OUBLIETTE_GUARD: guard }],
+      [2, "OUBLIETTE", (i + 1) % 4, { OUBLIETTE_FLOOR_SPACE: "ROCNAR" }],
+      [3, "DUNGEON_CORRIDOR", i % 4, { DUNGEON_GUARD: guard }],
+      [4, "DUNGEON_JUNCTION", i % 4, { DUNGEON_GUARD: guard }],
+      [5, "DUNGEON_STAIRS", i % 4, { DUNGEON_STAIRS_GUARD_1: guard, DUNGEON_STAIRS_GUARD_2: guard }],
+      [6, "TREASURE_ROOM", i % 4, { TREASURE_BOSS: guardians[i % guardians.length] }],
+    ]);
+    const expected = statues(house);
+    assert.equal(expected.length, 8, `${guard}: eight statues`);
+    for (const pvp of [false, true, true]) {
+      Dungeon.setChallengeMode(house, true, pvp);
+      assert.deepEqual(standing(house), expected, `${guard}: one monster for each statue`);
+      assert.deepEqual(statues(house), [], `${guard}: the statues are gone`);
+      Dungeon.setChallengeMode(house, false);
+      assert.deepEqual(standing(house), [], `${guard}: no monster stays`);
+      assert.deepEqual(statues(house), expected, `${guard}: the statues are back`);
+    }
+    House.releaseHouse(owner.p, true);
+  }
+});
+
+test("a guest, leaving and coming back add no Rocnar", (t) => {
+  const { owner, house, statues } = monsterHouse(t, [[1, "OUBLIETTE", 0, { OUBLIETTE_FLOOR_SPACE: "ROCNAR" }]]);
+  const [statue] = statues(house);
+  Dungeon.setChallengeMode(house, true, true);
+  const guest = player(t, "chalrocnar");
+  house.enter(guest.p);
+  assert.deepEqual(standing(house), [statue]);
+  house.leave(guest.p, false);
+  house.enter(guest.p);
+  house.rebuild(owner.p, false);
+  assert.deepEqual(standing(house), [statue]);
+  house.leave(guest.p, false);
+  House.releaseHouse(owner.p, true);
+  owner.p.moveTo(new core.Location(2954, 3224, 0));
+  owner.p.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(owner.p, false), true);
+  const again = House.houseFor(owner.p);
+  assert.deepEqual(standing(again), [], "a house entered again starts with its statues");
+  assert.equal(statues(again).length, 1);
+  Dungeon.setChallengeMode(again, true);
+  assert.equal(standing(again).length, 1);
+});

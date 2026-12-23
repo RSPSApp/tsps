@@ -3,6 +3,7 @@
 const { stations } = require("../data/canoes.json");
 // shortcut: Ferox/pond arrivals use checked cache-bank tiles; replace with captured landings when available.
 const { createQuestScenes } = require("../../quests/QuestScenes");
+const { maySetOff, tileOf } = require("../LastClick");
 const TYPES = [
   { id: 1, button: 20, level: 12, xp: 30, name: "log" },
   { id: 2, button: 18, level: 27, xp: 60, name: "dugout" },
@@ -214,7 +215,7 @@ function closeMenu(player, busy = false) {
 }
 
 function openMenu(player, station, group, buttons, modalArgs) {
-  const menu = { station, group };
+  const menu = { station, group, at: tileOf(player) };
   player.setAttribute(MENU_ATTRIBUTE, menu);
   scenes.later(player, 1, () => { if (player.getAttribute(MENU_ATTRIBUTE) === menu) setBusy(player, true); });
   player.getPacketSender().sendInterfaceScript(2524, modalArgs);
@@ -599,10 +600,14 @@ function select({ player, buttonId, groupId = buttonId >>> 16, childId = buttonI
   const type = TYPES.find((t) => state(player, menu.station) === t.id + 10);
   if (!to || !type || !canTravel(menu.station, to, type)) return;
   const warn = to.id === 0 && player.getPacketSender().getVarbit(WILDERNESS_WARNING_DISABLED_VARBIT) !== 1;
+  const depart = () => {
+    if (maySetOff(player, { from: menu.at })) travel(player, menu.station, to, type);
+    else setBusy(player, false);
+  };
   closeMenu(player, !warn);
   if (warn) {
-    api.sendMultiChatboxPrompt(player, "Travel into the Wilderness? This is a one-way trip.", "Yes, take me into the Wilderness.", () => travel(player, menu.station, to, type), "No, stay here.", () => {});
-  } else travel(player, menu.station, to, type);
+    api.sendMultiChatboxPrompt(player, "Travel into the Wilderness? This is a one-way trip.", "Yes, take me into the Wilderness.", depart, "No, stay here.", () => {});
+  } else depart();
 }
 
 function menuClosed({ player, interfaceId }) {

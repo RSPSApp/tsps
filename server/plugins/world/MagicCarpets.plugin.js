@@ -18,6 +18,7 @@
  * it (1003246 t1364, t3717); the "not enough coins" message is this server's wording. The discount is asked of plugins/npcs/RogueTrader.plugin.js by the "rogue-trader:cheap-flights" event.
  */
 const DATA = require("./data/magic-carpets.json");
+const { maySetOff, tileOf } = require("./LastClick");
 
 const RUG_MERCHANT = "Rug Merchant";
 /** How far a merchant may stand from his station's take-off tile. */
@@ -132,9 +133,11 @@ function riding(player) {
   return player.getAttribute(RIDE_ATTRIBUTE) != null;
 }
 
-function depart(player, from, to) {
+/** `place`: where the ride was asked for (LastClick.js). A station the rider may not go to refuses before the fare. */
+function depart(player, from, to, place) {
   const route = ROUTES.get(`${from.key}>${to}`);
-  if (!route || riding(player)) return;
+  if (!route || riding(player) || !maySetOff(player, place)) return;
+  if (!core.TeleportHandler.destinationAllowed(player, toLocation(player, route.walkOff))) return;
   const fare = fareFor(player);
   const inventory = player.getInventory();
   if (fare > 0) {
@@ -159,7 +162,8 @@ function openTravelMenu(event) {
   if (!station) return false;
   if (riding(player)) return true;
   const fare = fareFor(player);
-  const pairs = destinations(player, station).flatMap((key) => [STATIONS.get(key).label, () => depart(player, station, key)]);
+  const place = { from: tileOf(player) };
+  const pairs = destinations(player, station).flatMap((key) => [STATIONS.get(key).label, () => depart(player, station, key, place)]);
   pluginApi.sendMultiChatboxPrompt(player, fareTitle(player, fare), ...pairs, "Cancel", closeChat);
   return true;
 }
@@ -195,7 +199,7 @@ function travelLine(request) {
   if (definition?.getName?.() !== RUG_MERCHANT || typeof step?.player !== "string") return;
   const station = stationOf(npc);
   const to = station?.talk?.[step.player];
-  if (to) request.after = () => depart(player, station, to);
+  if (to) request.after = () => depart(player, station, to, { npc });
 }
 
 function blockTeleport(event) {

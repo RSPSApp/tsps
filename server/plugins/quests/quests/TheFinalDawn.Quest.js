@@ -196,7 +196,9 @@ module.exports = function registerTheFinalDawnQuest(api) {
     14376, // vmq4_servius_palace
   ]);
   const SERVIUS_BASEMENT_ID = 14311; // vmq4_servius_teumo_house_downstairs (captured Talk-to variant)
-  const SERVIUS_CRYPT_ID = 14309; // vmq4_servius_tal_teklan
+  const SERVIUS_CRYPT_ID = 14309; // vmq4_servius_tal_teklan (the cache shows him from stage 45)
+  // Ours, for stage 44: a player who left before Attala's talk was over finds him in Tal Teklan as well, or nobody could take them on.
+  const SERVIUS_VISIBLE_ID = NpcIdentifiers.SERVIUS_TEOKAN_OF_RALOS_8; // 14377, vmq4_servius_vis
   const QUEEN_IDS = new Set([
     NpcIdentifiers.QUEEN_ZYANYI_ARKAN, // 11012
     NpcIdentifiers.QUEEN_ZYANYI_ARKAN_2, // 13695
@@ -600,6 +602,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   const FINAL_RANUL_VARBIT = 16696; // vmq4_final_chamber_ranul_inspect
   const FINAL_TABLET_VARBIT = 16697; // vmq4_final_chamber_tablet_inspect
   const FINAL_DOOR_VARBIT = 16717; // vmq4_final_chamber_door_inspect
+  const SERVIUS_DOWNSTAIRS_VARBIT = 16668; // vmq4_servius_palace_vis: 1 shows him on the palace's ground floor (14054)
   const WAVE_ATTRIBUTE = "the-final-dawn:wave";
   const SAFEHOUSE_ATTRIBUTE = "quest.the_final_dawn.safehouse-talked";
   const TEUMO_INTRO_ATTRIBUTE = "quest.the_final_dawn.teumo-intro";
@@ -1059,7 +1062,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     // A saved stage-62 fight resumes with the captured Metzli actor; spawnMetzli is idempotent.
     if (stage === STAGE_METZLI) spawnMetzli(player);
     syncTracked(player, "servius-teklan", stage === STAGE_TWINS || stage === STAGE_ATTALA_DONE || stage === STAGE_CRYPT
-      ? { id: SERVIUS_CRYPT_ID, x: 1236, y: 3105, z: 0, wanderRadius: 0 }
+      ? { id: stage === STAGE_TWINS ? SERVIUS_VISIBLE_ID : SERVIUS_CRYPT_ID, x: 1236, y: 3105, z: 0, wanderRadius: 0 }
       : null);
     const itzlaTile = itzlaTileForStage(stage);
     const sunPuzzle = stage === STAGE_CAVERN;
@@ -1094,6 +1097,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     const sun = Math.max(0, Math.min(3, Number(player.getAttribute(SUN_ATTRIBUTE)) || 0));
     const moon = Math.max(0, Math.min(3, Number(player.getAttribute(MOON_ATTRIBUTE)) || 0));
     const sender = player.getPacketSender();
+    // He leaves the ground floor for good as the meeting upstairs ends (3128 tick 139, 1162 tick 7462).
+    if (stage >= STAGE_TASKED) sender.sendVarbit(SERVIUS_DOWNSTAIRS_VARBIT, 0);
     sender.sendVarbit(BEER_GIVEN_VARBIT, stage >= STAGE_TEUMO_BASEMENT ? 1 : 0);
     // The key actually opening the drawers is only represented by its result:
     // the canvas was taken or has already been used on the painting.
@@ -1147,6 +1152,22 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // Talk-to handlers
   // ==========================================================================
 
+  /** The meeting with the Queen, from the cutscene's opening on, out of the talk that starts the quest. */
+  function meetingSteps() {
+    const find = (steps) => {
+      const opens = steps.findIndex((step) => step.id === ACTION_MEETING_OPENS);
+      if (opens >= 0) return steps.slice(opens);
+      for (const step of steps) {
+        for (const branch of [step, ...(step.options ?? [])]) {
+          const found = Array.isArray(branch.steps) ? find(branch.steps) : null;
+          if (found) return found;
+        }
+      }
+      return null;
+    };
+    return find(loadTranscripts(api)?.[PAGE]?.variants?.["infiltration-ii-talking-to-servius"] ?? []) ?? [];
+  }
+
   function talkServius(event) {
     const npcId = npcIdOf(event);
     if (!SERVIUS_IDS.has(npcId)) return false;
@@ -1159,8 +1180,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     if (!questActive(player)) {
-      // Cache 14054 transforms to 13694/14377 on varbit 16668; all are the
-      // same palace Servius and must be able to offer the start.
+      // Cache 14054 transforms to 13694 on varbit 16668: the palace Servius, who offers the start.
       if (!SERVIUS_IDS.has(npcId)) return false;
       // The Heart of Darkness owns Servius for its own stage-74 hand-in; only
       // offer the next quest's start once that quest is actually complete.
@@ -1169,8 +1189,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       return true;
     }
     const stage = quest.getStage(player);
-    if (stage === STAGE_STARTED) {
-      play(player, npcId, "infiltration-ii-talking-to-servius-talking-to-servius-again-before-going-to-meet-with-queen-zyanyi");
+    if (stage < STAGE_TASKED) {
+      // The transcript's next step only points back at the meeting, so play the meeting itself in its place.
+      play(player, npcId, "infiltration-ii-talking-to-servius-talking-to-servius-again-before-going-to-meet-with-queen-zyanyi",
+        (steps) => [...steps.filter((step) => step.type !== "jump"), ...meetingSteps()]);
       return true;
     }
     if (stage < STAGE_REPORTED) {
@@ -3374,7 +3396,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
 
   function handleLogin({ player }) {
     if (quest.getStage(player) === 0 && questComplete(player, "the_heart_of_darkness")) {
-      player.getPacketSender().sendVarbit(16668, 1);
+      player.getPacketSender().sendVarbit(SERVIUS_DOWNSTAIRS_VARBIT, 1);
     }
     markSermonLogin(player);
     // Saves from before the offer had its own stage: outside the basement at 25, the player had left the group.
@@ -3443,7 +3465,10 @@ module.exports = function registerTheFinalDawnQuest(api) {
       ];
     }
     const lines = [];
-    if (stage < STAGE_REPORTED) {
+    if (stage < STAGE_TASKED) {
+      lines.push("<col=800000>Queen Zyanyi</col> wants to speak with me. <col=800000>Servius</col> is waiting on the");
+      lines.push("ground floor of the <col=800000>Sunrise Palace</col> to take me to her.");
+    } else if (stage < STAGE_REPORTED) {
       lines.push("I have agreed to infiltrate the <col=800000>Twilight Emissaries</col>");
       lines.push("for Queen Zyanyi and find out what they are doing with Itzla.");
       if (stage >= STAGE_SERMON) lines.push("I watched Metzli present Itzla at the Twilight Temple.");
@@ -3475,7 +3500,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
       lines.push("In <col=800000>Neypotzli</col> the Tullus twins are after the keystone.");
       if (stage >= STAGE_NEYPOTZLI) lines.push("Eyatlalli gave me a keystone fragment to track them.");
       if (stage >= STAGE_TWINS) lines.push("The twins escaped, but I defeated Lucius and Chimalli.");
-      lines.push("I should report to the Queen at Tal Teklan.");
+      if (stage >= STAGE_TWINS) lines.push("I should report to <col=800000>Servius</col> in <col=800000>Tal Teklan</col>.");
     } else if (stage < STAGE_CAVERN) {
       lines.push("The <col=800000>Crypt of Tonali</col> is under attack by the cult.");
       if (stage >= STAGE_WAVES) lines.push("I am holding the crypt against the cultists.");

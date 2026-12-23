@@ -94,3 +94,11 @@ the ground, and leagues recordings 1098, 1108, 1718, 1788, 1843 and 1846 for the
 - Not done: an Ironman lighting another player's dropped log gets "You're an Ironman, so
   you can't take items that other players have dropped." in one recording (1613, rev 225);
   tsps lights it.
+
+## Poisoned dynamite
+
+`firemaking/PoisonDynamite.Firemaking.js`: a cave nightshade or a nightshade on a pot of dynamite makes
+[dynamite(p)](https://oldschool.runescape.wiki/w/Dynamite(p)) at 50 Firemaking (boosts count), for no XP, one
+every 2 ticks. It took three nightshade until 23 September 2026. No recording shows it: the menu for more than
+one and the refusal "You need a Firemaking level of 50 to make that." are ours. Lighting or throwing dynamite(p)
+is not implemented.

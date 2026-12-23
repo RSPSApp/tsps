@@ -814,6 +814,12 @@ function deathItemDrop(event) {
   clearQuiverState(player, item);
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: as deathItemDrop, an unlocked quiver is destroyed above level 20. */
+function answerLostToPvpKiller(query) {
+  const id = query?.item?.getId?.();
+  if (stageOf(id) && !isLocked(id) && Number(query.wildernessLevel) > 20) query.lost = true;
+}
+
 /**
  * With Ammo-picking behaviour on, ground ammo matching the worn quiver's goes into it. Ours:
  * ammo that matches the worn ammo slot too goes there first (the Ranged combat tutor's pickup).
@@ -890,6 +896,7 @@ module.exports = {
     api.onItemOnItem(itemOnItem, { noted: false });
     api.onCombatHitResolved(spendCharge);
     api.onPlayerDeathItemDrop(deathItemDrop);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
     api.onCustomEvent("broken-items:pvp-death", maxCapeDeathAmmo);
     api.onCustomEvent("broken-items:death-cost", answerDeathCost);
     api.onCustomEvent("item:fill-charges", fillCharges);

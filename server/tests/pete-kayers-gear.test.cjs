@@ -366,6 +366,7 @@ test("the fifth stage completes it, with the supplies Pete owes for it", async (
   Completion.claim(f.p);
   Completion.claim(f.p);
   assert.equal(f.inv.getAmount(restores), 20, "once");
+  assert.equal(varbit(f, "pvptut_gear_switch_rewards_claimed"), 1, "and his menu shows it");
 });
 
 test("in practice the scoreboard keeps the best streak, and he is faster or slower when asked", async (t) => {

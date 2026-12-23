@@ -13,7 +13,9 @@ let core, I, N;
 before(async () => {
   h.key = "shades_of_mortton";
   await h.setup([[3489, 3296]], { definitions: true });
+  new (require("../dist/game/definition/loader/impl/ShopDefinitionLoader").ShopDefinitionLoader)().load();
   core = h.core;
+  core.ShopManager.initialize();
   I = core.ItemIdentifiers;
   N = core.NpcIdentifiers;
 });
@@ -179,13 +181,21 @@ test("the remains: Razmire keeps two and opens his stores, Ulsquire one, then th
   assert.equal(h.stage(f), 45);
   assert.equal(amount(f, I.LOAR_REMAINS), 3);
 
-  const opened = [];
-  t.mock.method(core.ShopManager, "open", (_player, id) => { opened.push(id); return true; });
+  // What really opened: other plugins may refuse a shop (quest-shops.json), so the shop's own event counts.
+  const opened = [], emit = h.PM.emitCustomEvent;
+  t.mock.method(h.PM, "emitCustomEvent", function (name, event) {
+    if (name === "shop:opened" && event.player === f.player) opened.push(event.shopId);
+    return emit.call(this, name, event);
+  });
   await h.choose(f, "Can I see the building store please?");
   h.ticks(f, 3);
-  await h.talk(f, npc, 3);
-  h.ticks(f, 8);
-  assert.deepEqual(opened, [1293, 1294]);
+  f.player.getPacketSender().sendInterfaceRemoval();
+  for (const option of [3, 4]) {
+    await h.talk(f, npc, option);
+    h.ticks(f, 3);
+    f.player.getPacketSender().sendInterfaceRemoval();
+  }
+  assert.deepEqual(opened, [1293, 1294, 1293]);
 
   said = await h.converse(f, () => h.talk(f, priest));
   assert.equal(said.at(-1), "ItemStatementDialogue: You show the shade remains to the priest. He wanders off to study the bones.");
@@ -358,6 +368,8 @@ test("the Diary starts the quest on Yes only, opens at its first spread and hold
   await h.choose(f, "Yes.");
   assert.equal(h.stage(f), 5);
   assert.ok(f.messages.some(({ text }) => /You've started a new quest/.test(text)));
+  h.ticks(f, 2);
+  assert.equal(f.player.getInterfaceId(), 392, "the book is still open once the conversation has closed");
   const page = (component) => f.calls.filter(({ name, args }) => name === "sendString" && args[1] === ((392 << 16) | component)).at(-1)?.args[0];
   assert.equal(page(6), "Diary of Herbi Flax");
   assert.match(page(44), /Page 11/);
@@ -365,11 +377,13 @@ test("the Diary starts the quest on Yes only, opens at its first spread and hold
   assert.equal(SPREADS.length, 13);
   assert.ok(SPREADS.flat().every((side) => side.length <= 15));
 
-  const low = actor(t, 0, [I.DIARY_2]);
-  low.player.getSkillManager().setMaxLevels(core.Skill.HERBLORE, 1);
-  await read(low);
-  if (h.shown(low)?.who === "menu") await h.choose(low, "Yes.");
-  assert.equal(h.stage(low), 0, "15 Herblore is required");
+  // Wiki: the three skills are not needed to start, Priest in Peril is.
+  for (const [done, stage] of [[["priest_in_peril"], 5], [[], 0]]) {
+    const low = h.actor(t, { at: AT, items: [I.DIARY_2], done });
+    await read(low);
+    await h.choose(low, "Yes.");
+    assert.equal(h.stage(low), stage);
+  }
 });
 
 test("the Apothecary trades the Diary for Herblore training, once", async (t) => {

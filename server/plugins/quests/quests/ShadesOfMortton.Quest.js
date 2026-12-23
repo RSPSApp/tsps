@@ -125,6 +125,8 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const SANCTIFY_ANIMATION = 832;
   const OIL_POUR_SOUND = 1772;
   const SERUM_SANCTIFIED_MESSAGE = "You sanctify serum 207 in the sacred flame and rename it to serum 208.";
+  // rsprox 227/1000574 t71.
+  const OIL_SANCTITY_MESSAGE = "You need to increase your sanctity to at least 10% before you can use the sacred flame. Using the sacred flame reduces your sanctity.";
   const SERUM_SANCTITY_MESSAGE = "You need to increase your sanctity to at least 20% before you can use the sacred flame for this purpose. Using the sacred flame reduces your sanctity.";
   // rsprox.com ea2716803db74e4eaff10031ee015b01 t20-t230 and 5da7a0577277491b8173df00b3aa4767 t26-t243: the status is
   // sent what changed one tick after it opens and every 4 ticks from there; one due while a box is open waits for
@@ -617,12 +619,6 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     player.getSkillManager().addExperiences(Skill.HERBLORE, 2000);
   }
 
-  /** Wiki: 20 Crafting, 15 Herblore, 5 Firemaking and Priest in Peril. */
-  const REQUIRED_SKILLS = [
-    { skill: Skill.CRAFTING, level: 20, label: "Crafting" },
-    { skill: Skill.HERBLORE, level: 15, label: "Herblore" },
-    { skill: Skill.FIREMAKING, level: 5, label: "Firemaking" },
-  ];
 
   function questIsComplete(player, key) {
     const request = { player, key, complete: undefined };
@@ -630,45 +626,22 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     return request.complete === true;
   }
 
-  function meetsStartRequirements(player) {
-    return missingSkillRequirements(player).length === 0 && questIsComplete(player, "priest_in_peril");
-  }
-
-  function notifyStartRequirements(player) {
-    notifySkillRequirements(player);
-    if (!questIsComplete(player, "priest_in_peril")) {
-      player.sendMessage("You must complete Priest in Peril to start this quest.");
-    }
-  }
-
-  function missingSkillRequirements(player) {
-    const skills = player.getSkillManager();
-    return REQUIRED_SKILLS.filter((requirement) => skills.getMaxLevel(requirement.skill) < requirement.level);
-  }
-
-  function meetsSkillRequirements(player) {
-    return missingSkillRequirements(player).length === 0;
-  }
-
-  function notifySkillRequirements(player) {
-    for (const requirement of missingSkillRequirements(player)) {
-      player.sendMessage(
-        `You need a ${requirement.label} level of at least ${requirement.level} to start this quest.`
-      );
-    }
-  }
-
-  /** "Yes." to the Diary's question: the quest starts and the book opens. */
+  /**
+   * "Yes." to the Diary's question. The Wiki has the three skills as not required to start (each is asked for where it
+   * is used), only Priest in Peril. The book opens a tick on, once the conversation has closed its interface.
+   */
   function startFromDiary(player) {
     if (quest.getStage(player) < STAGE_READ_DIARY) {
-      if (!meetsStartRequirements(player)) {
-        notifyStartRequirements(player);
+      if (!questIsComplete(player, "priest_in_peril")) {
+        player.sendMessage("You must complete Priest in Peril to start this quest.");
         return;
       }
       quest.setStage(player, STAGE_READ_DIARY);
       player.sendMessage(questStartMessage(player, quest.name));
     }
-    openBook(player, Diary.TITLE, DIARY_PAGES);
+    TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (player.isRegistered() && !player.busy()) openBook(player, Diary.TITLE, DIARY_PAGES);
+    }));
   }
 
   /** Count the shades killed for Razmire and narrate each kill. */
@@ -1158,7 +1131,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
         }
         if (result === "refused") return false;
         if (result === "sanctity") {
-          player.sendMessage("You don't have enough sanctity to do that.");
+          showBox(player, new api.core.StatementDialogue(0, OIL_SANCTITY_MESSAGE));
           return false;
         }
       }

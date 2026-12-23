@@ -52,6 +52,11 @@ pyres, the catacombs and their chests are the minigame's (`server/plugins/miniga
 - **Villagers** (231/03088 t3515-t3520): the dose, the cured form and a line of thanks; the reward with its box as that
   is continued.
 - **The Diary on the Apothecary** (t1686-t1705): 335 Herblore experience for the Diary, once.
+- **Starting** needs Priest in Peril only; the Wiki has 20 Crafting, 15 Herblore and 5 Firemaking as not required to
+  start. Each is asked for where it is used: serum 207, the repair, the pyre logs.
+- **Razmire's two stores** are open from stage 45 (t415-t423).
+- **The Shade Lair's doors**: "The door seems locked. Perhaps you need a key." without one (t1417), the iron door's sound
+  as they swing open (t1370), and a line and the same sound on leaving (t1407).
 - **The scroll** shows the purple silver key and lists the points and the two skills only (t1218), with jingle 154.
 - **The journal** was recorded at stages 5, 15, 25, 45, 50, 70 and 80.
 
@@ -64,6 +69,7 @@ pyres, the catacombs and their chests are the minigame's (`server/plugins/miniga
 
 ## Ours
 
+- The Diary opens one tick after "Yes.", once the conversation has closed; live opens it on the same tick (t75).
 - With nobody talking to them Razmire and Ulsquire look cured for 300 ticks and a villager for 100: no recording shows
   when they turn back by themselves.
 - The journal at the stages no recording opened it (10, 40, 47, 55 to 65, 85) is worded from the recorded lines around it.

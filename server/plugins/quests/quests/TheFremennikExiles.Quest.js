@@ -2015,6 +2015,16 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     }
     // The Waterbirth cave entrances (8929/8930) deliberately fall through to
     // LocTeleports, which plays their captured landings inside the real dungeon.
+    // Craft-rune on the Astral Altar enchants the imbued glass (rsprox 227/01768: a plain first click,
+    // nothing used on it). Someone short of astral runes can still bind the essence they carry.
+    if (objectId === ASTRAL_ALTAR && String(event.option ?? "").toLowerCase() === "craft-rune"
+      && hasItem(player, MOLTEN_GLASS_I_ITEM)
+      && stageOf(player) >= STAGE_COMPONENTS && stageOf(player) < STAGE_MARKET
+      && (hasItem(player, ASTRAL_RUNE_ITEM, 100) || !hasItem(player, ItemIdentifiers.PURE_ESSENCE))) {
+      event.handled = true;
+      startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-lunar-glass-enchanting-the-molten-glass-i");
+      return;
+    }
     if (objectId === STRANGE_ALTAR || rawId === STRANGE_ALTAR) {
       if (summonFossegrimen(player)) event.handled = true;
     }

@@ -206,6 +206,7 @@ function player(level = 99, current = 99) {
     getEquipment: () => ({ getAmount: () => 0, get: slot => (slot === core.Equipment.BODY_SLOT ? { getId: () => I.EMISSARY_ROBE_TOP } : { getId: () => I.EMISSARY_ROBE_BOTTOM }) }),
     getLocation: () => location,
     moveTo: to => { location = to; },
+    setLocation: to => { location = to; },
     getArea: () => area,
     setArea: value => { area = value; },
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement(value) { p.blocked = value; return this; },
@@ -226,6 +227,12 @@ function player(level = 99, current = 99) {
   };
   p.manager = new DialogueManager(p);
   return p;
+}
+
+/** The meeting with Katlo plays in a copy of Cam Torum whose corner is 1392,9472. */
+function camTorumTile(p) {
+  const at = p.getLocation(), copy = p.getArea();
+  return [at.getX() - copy.getBaseX() + 1392, at.getY() - copy.getBaseY() + 9472, at.getZ()];
 }
 
 function advanceTranscript(h, p, keepGoing, limit = 200) {
@@ -683,9 +690,8 @@ test('The Final Dawn stage23 reopens the owner door, reaches Janus and starts in
     h.tick(1);
   }
   assert.equal(h.quest.getStage(p), 27, 'real Yes/U0zok7 reaches the Cam Torum travel stage');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1440, 9519, 1],
-    'real U0zok7 lands at the captured Cam Torum tile');
-  assert.equal(p.getArea(), null, 'interrogation scene is cleaned on U0zok7');
+  assert.deepEqual(camTorumTile(p), [1440, 9519, 1], 'real U0zok7 lands at the captured Cam Torum tile');
+  assert.ok(basement.entities.every(npc => npc.removed), 'interrogation scene is cleaned on U0zok7');
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
 });
 
@@ -733,7 +739,7 @@ test('The Final Dawn interrogation decline restores movement and a login finds t
     h.tick(1);
   }
   assert.equal(h.quest.getStage(p), 27, 'real Yes after login reaches Cam Torum');
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [1440, 9519, 1]);
+  assert.deepEqual(camTorumTile(p), [1440, 9519, 1]);
   for (const fn of h.hooks.onPlayerLogout) fn({ player: p });
 });
 

@@ -24,8 +24,8 @@
  *   full shield.
  * - Enraged (below a third): in the air with no ranged attacks; every 20 ticks a special, five
  *   ticks later enraged_phase01 with "The Archive Guardian focuses intently on you!", ten ticks
- *   later 43 damage on that player, through prayer. A battery about four tiles from where it
- *   lands takes the blast instead (a hit of its full hitpoints, guthixian_battery_despawn, a
+ *   later 43 damage on that player (duo), shared by whoever stands in the beam (Wiki). A
+ *   battery about four tiles from where it lands takes the blast instead (a hit of its full hitpoints, guthixian_battery_despawn, a
  *   camera shake, the destroyed battery), the player takes 20, and four ticks later the
  *   Guardian loses 40% of its shield. The second battery grounds it at once, taking the rest of
  *   the shield and as much again from its health. On the ground for good, its special, a dive
@@ -112,9 +112,18 @@ const DAMAGE = {
   /** A battery's overflow, or a full charge on the ground, takes at most this share of its health (Wiki). */
   BATTERY_HEALTH_SHARE: 0.15,
   POISON: 10,
+  /**
+   * The beam's total for each player still fighting, split between everyone it hits (beam). Captured: 43 on the
+   * target of a duo. The Wiki (The Fractured Archive/Strategies, Archive Guardian) has it shared, fatal "when two or
+   * more players are present" and "99+", but no total: 43 a player is an estimate that fits all three.
+   */
   BEAM: 43,
+  /** Protect from Magic, or a wall in the way, each let two thirds through, multiplied (Wiki). */
+  BEAM_REDUCED: 2 / 3,
   BEAM_ABSORBED: 20,
 };
+/** How far from the beam's middle line a player's tile still shares it, in tiles (estimate: a tile-wide beam). */
+const BEAM_HALF_WIDTH = 0.5;
 
 /** Hitpoints by party size (Wiki, Archive Guardian 15435392): the shield and the health pool on the ground. */
 const SHIELD = { 2: 550, 3: 800, 4: 1030, 5: 1260, 6: 1490, 7: 1720, 8: 1950 };
@@ -579,10 +588,17 @@ class GuardianRoom extends Raid.Room {
     this.guardian.performAnimation(new Animation(Shared.id("seq", "GUARDIAN_ENRAGED")));
     this.guardian.performGraphicInSlot(2, Shared.gfx(Shared.id("spotanim", "ENRAGED")));
     target.sendMessage(FOCUS_MESSAGE);
+    // Everyone is told whom it is after (Wiki), so they can share the beam.
+    for (const player of this.fighters()) {
+      if (player !== target) player.sendMessage(FOCUS_MESSAGE.replace("on you!", `on ${Shared.displayName(target)}!`));
+    }
     this.later(TIME.BEAM_AFTER_FOCUS, () => this.beam(target));
   }
 
-  /** The beam lands where the player stands; a live battery close by takes it instead. */
+  /**
+   * The beam lands where the player stands; a live battery close by takes it instead. Otherwise it is split evenly
+   * between the target and everyone on their tile or in the line of fire, each reducing their own share (Wiki).
+   */
   beam(target) {
     if (!this.fighters().includes(target) || (this.phase !== PHASE.FLYING && !this.final)) return;
     const at = target.getLocation();
@@ -592,12 +608,40 @@ class GuardianRoom extends Raid.Room {
     const activeId = Shared.id("npc", "BATTERY_ACTIVE");
     const battery = this.batteries.find((npc) => npc.getId() === activeId && !npc.__tfaDestroyed && Shared.distanceTo(npc, at) <= BATTERY_REACH);
     if (!battery) {
-      Shared.damage(target, DAMAGE.BEAM);
+      const fighters = this.fighters();
+      const hit = fighters.filter((player) => player === target || this.inBeam(player, at));
+      const share = (DAMAGE.BEAM * fighters.length) / hit.length;
+      for (const player of hit) Shared.damage(player, Math.floor(share * this.beamReduction(player) + 1e-9));
       return;
     }
     Shared.damage(target, DAMAGE.BEAM_ABSORBED);
     // The beam fills it at once (captured: a hit of its full hitpoints); its death breaks it.
     Shared.damage(battery, battery.getHitpoints(), "YELLOW");
+  }
+
+  /** On the target's tile, or in the line from its middle through that tile and on past it. */
+  inBeam(player, at) {
+    const tile = player.getLocation();
+    if (tile.getX() === at.getX() && tile.getY() === at.getY()) return true;
+    const from = this.guardian.getLocation();
+    const middle = (this.guardian.getSize() - 1) / 2;
+    const beamX = at.getX() - from.getX() - middle;
+    const beamY = at.getY() - from.getY() - middle;
+    const length = Math.hypot(beamX, beamY);
+    // Straight down on a target under its middle: only their tile.
+    if (length === 0) return false;
+    const x = tile.getX() - from.getX() - middle;
+    const y = tile.getY() - from.getY() - middle;
+    return x * beamX + y * beamY > 0 && Math.abs(x * beamY - y * beamX) / length <= BEAM_HALF_WIDTH;
+  }
+
+  /** What a player's prayer and cover let through of their share of the beam. */
+  beamReduction(player) {
+    const { RegionManager } = Shared.core();
+    const size = this.guardian.getSize();
+    const open = RegionManager.withProjectileActors([this.guardian, player], () =>
+      RegionManager.canProjectileAttackBounds(this.guardian.getLocation(), player.getLocation(), size, size, 1, 1, this.area));
+    return (Shared.isProtected(player, "magic") ? DAMAGE.BEAM_REDUCED : 1) * (open ? 1 : DAMAGE.BEAM_REDUCED);
   }
 
   destroyBattery(battery) {

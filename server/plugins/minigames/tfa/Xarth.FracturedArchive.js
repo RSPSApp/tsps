@@ -81,9 +81,15 @@ const TIME = {
 };
 /**
  * Max hits 36 magic, 34 ranged (Wiki infobox). The Fractured Archive/Strategies 15437710: an AoE fireball deals "up to
- * 20", the blast 45, and "around 25" behind a heap (its 7 is behind a player standing in for one, which isn't done).
+ * 20", the blast 45, "around 25" behind a heap and 7 behind a player standing in for one.
  */
-const DAMAGE = { MAGIC: 36, AOE: 20, WAVE: 45, SHELTERED: 25, RANGED: 34, MELEE: 34, FIRE: 6 };
+const DAMAGE = { MAGIC: 36, AOE: 20, WAVE: 45, SHELTERED: 25, BEHIND_PLAYER: 7, RANGED: 34, MELEE: 34, FIRE: 6 };
+/**
+ * What the protection prayers let through (Wiki, The Fractured Archive/Strategies, 28 November 2026). Protect from
+ * Magic only partly blocks his magic, "a max hit of 9 through prayer" with its 5 stacks: 7 of 36 before them (the fifth
+ * is worked out from that). Protect from Melee halves his slash.
+ */
+const THROUGH_PRAYER = { MAGIC: 1 / 5, MELEE: 1 / 2 };
 /** How far from his footprint the arena fires land (captured: 107 fires). */
 const FIRE_DISTANCES = [[1, 4], [2, 15], [3, 31], [4, 28], [5, 21], [6, 6], [7, 2]];
 /** The heaps, by index into LAYOUT.rubble: south and north first (one at random), east second. */
@@ -91,10 +97,11 @@ const HEAP = { SOUTH: 0, EAST: 1, NORTH: 2 };
 /**
  * Burn stacks (Wiki, The Fractured Archive/Strategies 15437710): "8% more damage taken for each
  * active burn stack with a maximum of 8"; the blast inflicts 3, behind a heap 2. Burn 15410099:
- * each magic attack "resets the duration and increases the stack by 1". TICKS is an estimate:
- * the standard burn's 40 ticks (Burn).
+ * each magic attack "resets the duration and increases the stack by 1", by 2 "in 4+ scales", "up to 5" (Strategies, 28
+ * November 2026; the infobox's 63 explosion is 45 with 5 stacks); behind a player who takes the
+ * blast, 1 (both pages). TICKS is an estimate: the standard burn's 40 ticks (Burn).
  */
-const BURN = { PER_STACK: 0.08, MAX: 8, MAGIC: 1, BLAST: 3, SHELTERED: 2, FIRE: 1, TICKS: 40 };
+const BURN = { PERCENT: 8, MAX: 8, MAGIC: 1, MAGIC_LARGE: 2, LARGE_PARTY: 4, MAGIC_MAX: 5, BLAST: 3, SHELTERED: 2, BEHIND_PLAYER: 1, FIRE: 1, TICKS: 40 };
 /** The AoE's bind: until its fireballs leave (captured: 60 of their 120 cycles), as a tormented demon's does (Wiki). */
 const BIND_TICKS = 2;
 /**
@@ -166,7 +173,7 @@ class XarthRoom extends Raid.Room {
     this.boss.setPositionToFace(player.getLocation());
     this.boss.performAnimation(anim("xarth_attack_magic_01"));
     Shared.projectile(this.area, this.boss, player, named("spotanim", "luc2_undead_demon_fireball_proj_big"), { delay: 30, end: 90, angle: 0, progress: 160, startHeight: 470, endHeight: 120 });
-    this.strike(this.boss, player, "magic", DAMAGE.MAGIC, 3, { prayerMultiplier: 0 });
+    this.strike(this.boss, player, "magic", DAMAGE.MAGIC, 3, { prayerMultiplier: THROUGH_PRAYER.MAGIC });
   }
 
   aoe() {
@@ -219,7 +226,7 @@ class XarthRoom extends Raid.Room {
         }
       }
       Shared.areaSound(this.area, this.boss, 10579);
-      this.hitOn(full, DAMAGE.WAVE, BURN.BLAST);
+      this.waveOn(full);
       this.hitOn(sheltered, DAMAGE.SHELTERED, BURN.SHELTERED);
       if (heap) this.collapse(heap);
       if (all) this.startPhaseTwo();
@@ -284,7 +291,7 @@ class XarthRoom extends Raid.Room {
     this.strike(this.boss, player, "ranged", DAMAGE.RANGED, 4, { prayerMultiplier: 0 });
   }
 
-  /** His slash (Wiki: max 34, through Protect from Melee); the animation only if the cache has it. */
+  /** His slash (Wiki: max 34, halved by Protect from Melee); the animation only if the cache has it. */
   melee(player) {
     this.boss.setPositionToFace(player.getLocation());
     try {
@@ -292,7 +299,7 @@ class XarthRoom extends Raid.Room {
     } catch {
       // No melee sequence under that name: the hit lands without one.
     }
-    const hit = this.strike(this.boss, player, "melee", DAMAGE.MELEE, 1, { prayable: false });
+    const hit = this.strike(this.boss, player, "melee", DAMAGE.MELEE, 1, { prayerMultiplier: THROUGH_PRAYER.MELEE });
     if (!this.meleeBleeds()) return;
     for (const part of hit.getHits()) {
       part.onApplied((taken) => {
@@ -379,14 +386,34 @@ class XarthRoom extends Raid.Room {
     }
   }
 
+  /**
+   * The wave on the players on its open tiles. A player in front of others on the same row or column stands in for a
+   * heap: they take it all and those behind take little (Wiki: "a player can act as a pillar"). On one tile, all take it.
+   */
+  waveOn(tiles) {
+    const open = this.fighters().filter((player) => {
+      const at = Shared.tileOf(player);
+      return tiles.some((tile) => tile.x === at.x && tile.y === at.y);
+    });
+    const behind = open.filter((player) => open.some((other) => other !== player && inFront(Shared.tileOf(other), Shared.tileOf(player))));
+    for (const player of open) {
+      if (behind.includes(player)) this.hitPlayer(player, DAMAGE.BEHIND_PLAYER, BURN.BEHIND_PLAYER);
+      else this.hitPlayer(player, DAMAGE.WAVE, BURN.BLAST);
+    }
+  }
+
   /** Damage on whoever stands on `tiles`, raised by their burn, which then takes `stacks` more. */
   hitOn(tiles, damage, stacks = 0) {
     for (const player of this.fighters()) {
       const at = Shared.tileOf(player);
       if (!tiles.some((tile) => tile.x === at.x && tile.y === at.y)) continue;
-      Shared.damage(player, this.burnt(player, Shared.random(Math.floor(damage / 2), damage)));
-      if (stacks > 0) this.addBurn(player, stacks);
+      this.hitPlayer(player, damage, stacks);
     }
+  }
+
+  hitPlayer(player, damage, stacks) {
+    Shared.damage(player, this.burnt(player, Shared.random(Math.floor(damage / 2), damage)));
+    if (stacks > 0) this.addBurn(player, stacks);
   }
 
   // ---------------------------------------------------------------- burn
@@ -402,17 +429,18 @@ class XarthRoom extends Raid.Room {
     return burn.stacks;
   }
 
-  /** More stacks, at most 8, and the burn's timer restarted. */
-  addBurn(player, stacks) {
-    this.burns.set(player, { stacks: Math.min(BURN.MAX, this.burnStacks(player) + stacks), until: Shared.cycle() + BURN.TICKS });
+  /** More stacks, up to `most` (never fewer than they had), and the burn's timer restarted. */
+  addBurn(player, stacks, most = BURN.MAX) {
+    const had = this.burnStacks(player);
+    this.burns.set(player, { stacks: Math.max(had, Math.min(most, had + stacks)), until: Shared.cycle() + BURN.TICKS });
   }
 
   /** `damage` with 8% more for each of the player's stacks. */
   burnt(player, damage) {
-    return Math.floor(damage * (1 + BURN.PER_STACK * this.burnStacks(player)));
+    return Math.floor((damage * (100 + BURN.PERCENT * this.burnStacks(player))) / 100);
   }
 
-  /** His hits landing on a player: raised by their burn; a phase one magic attack then adds a stack. */
+  /** His hits landing on a player: raised by their burn; a phase one magic attack then adds to it. */
   modifyPlayerHit(player, hit) {
     if (this.dead || hit?.getAttacker?.() !== this.boss || !this.fighters().includes(player)) return;
     const stacks = this.burnStacks(player);
@@ -420,7 +448,7 @@ class XarthRoom extends Raid.Room {
       for (const part of hit.getHits?.() ?? []) part.setDamage(this.burnt(player, part.getDamage()));
       hit.updateTotalDamage?.();
     }
-    if (!this.phaseTwo && hit.getCombatType?.() === Shared.core().CombatType.MAGIC) this.addBurn(player, BURN.MAGIC);
+    if (!this.phaseTwo && hit.getCombatType?.() === Shared.core().CombatType.MAGIC) this.addBurn(player, this.size >= BURN.LARGE_PARTY ? BURN.MAGIC_LARGE : BURN.MAGIC, BURN.MAGIC_MAX);
   }
 
   // ---------------------------------------------------------------- deaths
@@ -513,6 +541,13 @@ function inWedge(tile, heap) {
   return out >= 1 && tile.y >= by - out && tile.y <= by + 2 + out;
 }
 
+/** Whether `front` is between him and `tile` on the same row or column. */
+function inFront(front, tile) {
+  const { x: bx, y: by } = LAYOUT.boss;
+  const between = (a, b, base) => (b > base + 2 && a > base + 2 && a < b) || (b < base && a < base && a > b);
+  return (front.y === tile.y && between(front.x, tile.x, bx)) || (front.x === tile.x && between(front.y, tile.y, by));
+}
+
 /**
  * How a falling heap shelters a tile from the wave (fitted to the captures): "full" when it is
  * the heap or the heap blocks the line of sight from his centre tile, "partial" (the smaller
@@ -569,4 +604,4 @@ module.exports = function registerXarth(api) {
   api.onPlayerHitModify(playerHit);
 };
 
-Object.assign(module.exports, { XarthRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, BURN, BIND_TICKS, MELEE_BLEED, SLASH_CHANCE, inWedge, shelter });
+Object.assign(module.exports, { XarthRoom, LAYOUT, HITPOINTS, TIME, DAMAGE, THROUGH_PRAYER, BURN, BIND_TICKS, MELEE_BLEED, SLASH_CHANCE, inWedge, shelter });

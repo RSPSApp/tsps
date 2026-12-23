@@ -1,0 +1,8 @@
+{
+  "item": "Consumables/Tablets & teleport items",
+  "note": "2026-12-23, branch fix/teleport-crystals: teleport crystals (5) to (1) answer Prifddinas (once Song of the Elves is complete) and Toggle, as the eternal crystal does, each teleport for one charge and the last leaving the crystal teleport seed. Lletya now lands at 2328, 3170, the Wiki's tile and the eternal crystal's, instead of 2352, 3170. Source: Teleport crystal (revision 15438140). Ours: the refusal line before Song of the Elves, as no recording or Wiki page has one. Tests: server/tests/charged-teleport-crystals.test.cjs.",
+  "implementedIn": [
+    "server/plugins/items/EternalTeleportCrystal.plugin.js",
+    "server/tests/charged-teleport-crystals.test.cjs"
+  ]
+}

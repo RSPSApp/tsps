@@ -14809,50 +14809,6 @@ test("Mourning's End I publishes and restores the completed Arianwyn briefing", 
   }
 });
 
-test("Mourning's End I last teleport crystal charge becomes a saveable seed", (t) => {
-  const { api: base } = mockApi();
-  // The crystal teleports through TeleportHandler now; its own checks need a real player, so they pass here.
-  const moved = [];
-  t.mock.method(base.core.TeleportHandler, 'checkReqs', () => true);
-  t.mock.method(base.core.TeleportHandler, 'teleport', (_player, location, _type, _warn, onArrival) => {
-    moved.push([location.getX(), location.getY(), location.getZ()]);
-    onArrival?.();
-  });
-  const itemActions = new Map();
-  const api = new Proxy(base, {
-    get: (target, prop) => prop === 'onItemAction'
-      ? (name, actions) => itemActions.set(name, actions)
-      : target[prop],
-  });
-  require('../plugins/quests/quests/MourningsEndPartI.Quest')(api);
-  const items = new Map([[6102, 1]]);
-  const messages = [];
-  const inventory = {
-    getAmount: (id) => items.get(id) ?? 0,
-    deleteNumber(id, amount) {
-      const left = (items.get(id) ?? 0) - amount;
-      if (left > 0) items.set(id, left); else items.delete(id);
-      return true;
-    },
-    adds(id, amount) { items.set(id, (items.get(id) ?? 0) + amount); return true; },
-  };
-  const player = {
-    getInventory: () => inventory,
-    moveTo: (location) => moved.push([location.getX(), location.getY(), location.getZ()]),
-    sendMessage: (message) => messages.push(message),
-  };
-  const event = { player, itemId: 6102, handled: false };
-  itemActions.get('Teleport crystal (1)').Lletya(event);
-  assert.equal(event.handled, true);
-  assert.equal(items.get(6102), undefined);
-  assert.equal(items.get(6103), 1);
-  assert.equal(items.has(undefined), false, 'a depleted crystal must not add an undefined item id');
-  assert.ok([...items.keys()].every(Number.isFinite));
-  assert.deepEqual(moved, [[2352, 3170, 0]]);
-  assert.equal(messages.length, 1);
-
-});
-
 
 function questScene(name) {
   const { api, handlers } = mockApi();

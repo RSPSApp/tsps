@@ -149,7 +149,7 @@ if(options.unpowered){interact(player,3409,2734,9887,'Pull');ticks(2);}
  if(!options.cold){useSetup(player,I.A_STONE_BOWL,18519,2718,9871);
 ticks(2);
 useSetup(player,I.A_STONE_BOWL_2,3410,2725,9874);
-ticks(4);
+ticks(5); // one in front of the furnace, four until it lights
 }
  const stage=quest().getStage(player);
 assert.equal(stage&(1<<5),1<<5);

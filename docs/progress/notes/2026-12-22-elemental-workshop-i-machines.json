@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Elemental Workshop I",
+  "note": "2026-12-22, branch fix/elemental-workshop-i-machines-rsprox-parity: workshop machines: the water controls and the lava trough wait out the arrive delay, the player is held (varbit busy) while a control turns, the bowl fills and the furnace works, the lava and the ore go in from the tile in front of the furnace a tick after the player steps there, and the bar comes out four ticks after the ore, as in four rsprox.com recordings of the quest and, for the furnace, two of Elemental Workshop II (docs/quests/elemental-workshop-i/README.md). Verified by server/tests/elemental-workshop-i-machines.test.cjs. Statuses unchanged."
+}

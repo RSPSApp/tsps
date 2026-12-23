@@ -209,23 +209,25 @@ function diedInCave({ victim: player }) {
   Scoreboard.died(player);
 }
 
-/**
- * A player attacking the gryphon while it is stunned beats the knockback (Wiki); the attack after
- * that counter is the free one, so it is spent first.
- */
-function onAttackStarted({ attacker, target }) {
-  const npc = target?.isNpc?.() ? target.getAsNpc() : null;
+/** The fight of the gryphon `npc`, if it is one. */
+function fightOf(npc) {
   const fight = npc?.__sgCave?.fight;
-  if (!fight || fight.boss !== npc) return;
-  fight.spendFreeAttack(attacker);
-  fight.counterKnockback(attacker);
+  return fight?.boss === npc ? fight : null;
+}
+
+/** Clicking the gryphon while it is stunned beats the knockback (Wiki). */
+function onAttackClick({ player, npc }) {
+  fightOf(npc)?.counterKnockback(player);
+}
+
+/** The attack after that click is the free one. */
+function onAttackStarted({ attacker, target }) {
+  if (target?.isNpc?.()) fightOf(target.getAsNpc())?.spendFreeAttack(attacker);
 }
 
 /** The counter's extra attack ignores the attack delay (Wiki: Shellbane_gryphon/Strategies). */
 function attackTiming(event) {
-  const npc = event.target?.isNpc?.() ? event.target.getAsNpc() : null;
-  const fight = npc?.__sgCave?.fight;
-  if (fight?.boss === npc && fight.hasFreeAttack(event.attacker)) event.ignoreDelay = true;
+  if (event.target?.isNpc?.() && fightOf(event.target.getAsNpc())?.hasFreeAttack(event.attacker)) event.ignoreDelay = true;
 }
 
 /**
@@ -271,10 +273,11 @@ function attach(api) {
   api.onObjectInteraction("Cave exit", { Exit: exit });
   api.onPlayerLogout(leaveWorld);
   api.onPlayerDisconnect(leaveWorld);
+  api.onNpcAttackOption(onAttackClick);
   api.onCustomEvent("combat:attack-started", onAttackStarted);
   api.onAttackTiming(attackTiming);
   api.onPlayerDefeated(diedInCave);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
 }
 
-module.exports = { attach, Cave, caveOf, goIn, leaveCave, enter, exit, onAttackStarted, attackTiming, diedInCave, CAVE_ATTRIBUTE };
+module.exports = { attach, Cave, caveOf, goIn, leaveCave, enter, exit, onAttackClick, onAttackStarted, attackTiming, diedInCave, CAVE_ATTRIBUTE };

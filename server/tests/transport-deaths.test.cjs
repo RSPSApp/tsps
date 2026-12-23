@@ -185,6 +185,8 @@ for (const [name, station, button] of [["Ferox Enclave", FEROX, TO_EDGEVILLE], [
 }
 
 test("another player can take the items from the dock, once", async (t) => {
+  // What the earlier cases left on the dock is not this case's.
+  for (const item of [...World.getItems()]) core.ItemOnGroundManager.deregister(item);
   const { other, left } = await diesOfVenom(t, FEROX, TO_EDGEVILLE, { fought: true, marked: true });
   assert.equal(left.floor.filter((row) => row.includes("Abyssal whip")).length, 1, left.floor.join("; "));
   const take = () => other.send({ type: "ground_item_action", itemId: I.ABYSSAL_WHIP, x: FEROX.shape[0], y: FEROX.shape[1], option: "Take" });

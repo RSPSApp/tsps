@@ -437,7 +437,7 @@ export class Player extends Mobile {
         // combat or for a death, can.
         if (this.loggingOut) return;
         if (!this.isDying) {
-            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string } =
+            const beforeDeath: { player: Player; preventDeath: boolean; announce: boolean; message?: string; delay?: number } =
                 { player: this, preventDeath: false, announce: true };
             if (PluginManager.emitPlayerBeforeDeath(beforeDeath)) {
                 return;
@@ -451,7 +451,8 @@ export class Player extends Mobile {
                 if (other !== this) other.getCombat().removeDamager(this);
             });
             this.deathTask = new PlayerDeathTask(this, beforeDeath.announce !== false,
-                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined);
+                typeof beforeDeath.message === "string" ? beforeDeath.message : undefined,
+                typeof beforeDeath.delay === "number" ? beforeDeath.delay : PlayerDeathTask.DEATH_DELAY_TICKS);
             TaskManager.submit(this.deathTask);
             this.isDying = true;
             this.deathBeganCycle = World.getProcessCycle();

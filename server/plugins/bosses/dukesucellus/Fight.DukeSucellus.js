@@ -276,8 +276,9 @@ class Fight {
     if (task.onTask)
       this.completedOnSlayerTask = true;
   }
+  /** His last hitpoint. A player who died just before him, and is still in the asylum, has the kill too (docs/npc-drops.md, "A kill as its player dies"). */
   fell() {
-    if (this.over || this.stopped || !this.active)
+    if (this.over || this.session.ended || !this.active)
       return;
     Hazards.clearAwakened(this);
     // Slayer's death handler may complete the assignment before won() runs.

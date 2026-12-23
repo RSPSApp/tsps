@@ -55,6 +55,12 @@ A private room closes with whatever lies on its floor. A kill's own loot is kept
 
 Loot that lay there longer goes with the room, as everything else on its floor does. No recording shows a player leaving the world in those ticks, so this is ours. Loot everyone sees at once (the Chambers of Xeric) is nobody's to keep. A plugin that lays a kill's loot itself takes its floor options from `npc-drops:ground-options`, which mark it as loot. `server/tests/private-room-loot-logout.test.cjs` plays three rooms.
 
+## A kill as its player dies
+
+A boss that has fallen is a kill, also for a player who dies with it. Live gives the kill count and the fight's duration once each, on the boss's usual tick (a new personal best and a combat task too, in the recordings where one was earned), whether the player's last hitpoint goes a tick before the boss's (Vorkath, rsprox 227/910530 t23225 and t23226; the awakened Leviathan, 227/01751 t13110 and t13111), on the same tick (Zulrah, 227/910306 t29797; Vorkath, 227/00543 t2147, 227/00572 t22311) or after it (Vorkath, 227/910492 t1737 and t1741). All are from Leagues worlds.
+
+Zulrah, the Phantom Muspah, Araxxor, Yama and Duke Sucellus keep their own count and end their fight as the player leaves the room, so each counts a kill that is still to come then. One who walks or teleports out in those ticks has it too, which is ours. Zulrah, the Muspah, Araxxor and Duke count on their usual tick; Yama's count is an event of his fight, and comes as the player leaves if that is earlier. What belongs to the room (Zulrah's scroll, Araxxor's corpse, the next Muspah, Duke's loot graphic) is only for a player still there. We have no recording of the last four, nor of Zulrah a tick before or after: that they follow the others is ours. A player who has respawned before the boss falls has no kill. This is about the count only; for Duke's loot see [a death with the boss](#a-death-with-the-boss). `server/tests/boss-kill-count-with-death.test.cjs` plays each.
+
 ## Regenerating
 
 The two generated files come from the OSRS Wiki's drop tables, through osrsreboxed-db:

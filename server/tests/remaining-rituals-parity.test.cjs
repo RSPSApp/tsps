@@ -203,6 +203,7 @@ function setup(pluginPath) {
     isRegistered: () => true,
     performAnimation() {},
   };
+  require('./side-tabs-stand-in.cjs')(player);
   const emit = (name, event = {}) => {
     const payload = { player, pages: quest.key === "tai_bwo_wannai_trio" ? [{ page: quest.name }] : [], ...event };
     api.emitCustomEvent(name, payload);

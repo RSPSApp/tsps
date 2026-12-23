@@ -5964,13 +5964,14 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     getPacketSender: () => new Proxy({
       sendVarbit: (id, value) => nativeVarbits.push([id, value]),
       sendGraphic: (graphic, location) => graphics.push([graphic.getId(), location.getX(), location.getY()]),
-    }, { get: (target, prop) => prop in target ? target[prop] : () => {} }),
+    }, { get: (target, prop, sender) => prop in target ? target[prop] : () => sender }),
     moveTo: (location) => {
       player.destination = [location.getX(), location.getY(), location.getZ()];
       playerLocation = new api.core.Location(location.getX(), location.getY(), location.getZ());
     },
     sendMessage() {},
   };
+  require('./side-tabs-stand-in.cjs')(player);
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: '4G5OZg' });
   const wyrdQuest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().at(-1);
   wyrdQuest.setStage(player, 90);

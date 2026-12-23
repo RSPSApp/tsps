@@ -302,8 +302,8 @@ module.exports = function createSliceVillage(api, stage, hooks) {
     if (!state.actors.zanik) stage.actor(state, "zanik", ZANIK_ID, [2447, 5428, 0], [2441, 5427]);
     const area = state.scene.area;
     for (const [id, amount] of [[CROSSBOW_ITEM, 1], [BOLTS_ITEM, BOLTS_AMOUNT]]) {
-      ItemOnGroundManager.registerLocation(state.player, new Item(id, amount),
-        stage.Scenes.tileFor(state.scene, TOWER_ITEMS_TILE), area, { goesGlobal: false });
+      stage.Scenes.prop(ItemOnGroundManager.registerLocation(state.player, new Item(id, amount),
+        stage.Scenes.tileFor(state.scene, TOWER_ITEMS_TILE), area, { goesGlobal: false }));
     }
   }
 

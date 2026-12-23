@@ -225,7 +225,7 @@ function player(level = 99, current = 99) {
     getWorld: () => null,
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return require('./side-tabs-stand-in.cjs')(p);
 }
 
 function advanceTranscript(h, p, keepGoing, limit = 200) {

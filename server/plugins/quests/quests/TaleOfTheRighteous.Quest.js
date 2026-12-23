@@ -153,6 +153,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const DUSTY_NOTE_ITEM_ID = ItemIdentifiers.DUSTY_NOTE; // 25706
   const HISTORY_AND_HEARSAY_ITEM_ID = ItemIdentifiers.HISTORY_AND_HEARSAY; // 21766
   const COINS_ITEM_ID = ItemIdentifiers.COINS; // 995
+  const SCROLL_CRYSTAL_ITEM_ID = 22366; // shayzienquest_crystal_dummy, only ever a model on the scroll
+  const COMPLETION_JINGLE = 154; // quest complete 3
 
   // The cave mouth is a multi-loc (shayzienquest_cave, no identifier constant)
   // that resolves to the crevices by stage varbit 6358; item-on-object events
@@ -375,6 +377,9 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       case COMPLETE_ACTION_ID:
         event.handled = true;
         if (quest.getStage(player) >= STAGE_HOME_TRASHED && !quest.isComplete(player)) {
+          // The talk stops for the scroll, and goes on once it is closed (afterScroll).
+          event.end = true;
+          talkAfterScroll.set(player, { npcId: event.npcId, npc: event.npc ?? null });
           quest.complete(player);
         }
         return;
@@ -385,6 +390,19 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       default:
         return;
     }
+  }
+
+  /** Who a player was talking to when they completed the quest, while its scroll is up. */
+  const talkAfterScroll = new WeakMap();
+
+  /** The scroll's close button: Lord Shayzien goes on to his ordinary questions. */
+  function afterScroll({ player, key }) {
+    const talk = key === quest.key ? talkAfterScroll.get(player) : null;
+    if (!talk) return;
+    talkAfterScroll.delete(player);
+    if (player.getHitpoints() <= 0) return;
+    startTranscript(api, player, talk.npcId, "Lord Shiro Shayzien", "standard-dialogue",
+      ([, ...questions]) => [{ npc: "Need anything else citizen?" }, ...questions], talk.npc);
   }
 
   function handleChoice(event) {
@@ -714,6 +732,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     removePhileas(player);
     clearCaveNpcs(player);
     caveBoulders.leave(player);
+    talkAfterScroll.delete(player);
   }
 
   quest = registerQuest(api, {
@@ -728,8 +747,14 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.MINING.getIndex(), amount: 1500, label: "Mining" }],
     rewardItemId: HISTORY_AND_HEARSAY_ITEM_ID,
-    rewardItemLabel: "History and Hearsay (Kharedst's memoirs page)",
-    otherRewards: ["8,000 Coins", "Shayzien graceful outfit recolour", "Nightmare Zone: Corrupt Lizardman"],
+    // The scroll as five public rsprox.com recordings show it (docs/quests/tale-of-the-righteous/README.md).
+    rewardItemLabel: "A Memoir Page",
+    otherRewards: ["8,000 Coins"],
+    rewardOrder: ["xp", "other", "item"],
+    scrollItemId: SCROLL_CRYSTAL_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -741,6 +766,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("ladders:climb", claimCaveRopeClimb);
+  api.onCustomEvent("quest:completed-scroll-closed", afterScroll);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnObject(handleItemOnObject);
   api.onNpcClick([ARCHEIO_NPC_ID], 3, handleArcheioTeleportOption);

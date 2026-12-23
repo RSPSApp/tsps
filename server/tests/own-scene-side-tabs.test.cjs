@@ -197,6 +197,36 @@ test("While Guthix Sleeps: the ambush ends on the temple's roof, and the ledges 
   }
 });
 
+test("While Guthix Sleeps: the roof's ledge, clicked from the rock, starts the ambush once and is a plain jump after it", async (t) => {
+  const ledge = (f) => f.connection.dispatch([{ type: "object_option", id: 53289, x: 2947, y: 3822, clickType: 1 }]);
+  const f = await begin(t, { ...SCENES.find(({ name }) => name === "While Guthix Sleeps"), start: () => new Promise(setImmediate) }); // the login settles first
+  h.tick(f);
+  await ledge(f);
+  for (let i = 0; i < 5 && !f.player.getPrivateArea(); i++) h.tick(f);
+  const ambush = f.player.getPrivateArea(), spot = at(f);
+  assert.equal(ambush !== null, true, "the ambush starts");
+  assert.equal(held(f), true);
+  let during = 0;
+  for (let i = 0; i < 200 && h.stage(f) !== 650; i++) {
+    await step(f, ledge);
+    if (h.stage(f) === 650) break;
+    during++;
+    assert.equal(f.player.getPrivateArea() === ambush, true, "the same ambush goes on");
+    assert.deepEqual(at(f), spot);
+  }
+  assert.equal(during > 3, true);
+  assert.deepEqual(at(f), [2957, 3819, 1]);
+  f.player.moveTo(new h.core.Location(2943, 3822, 1));
+  h.tick(f);
+  await ledge(f);
+  for (let i = 0; i < 5; i++) h.tick(f);
+  assert.deepEqual(at(f), [2947, 3822, 1]);
+  assert.equal(f.player.getPrivateArea(), null, "the ambush doesn't play again");
+  assert.equal(held(f), false);
+  assert.equal(f.tabs.closed.length, 1);
+  assert.equal(f.tabs.back.length, 1);
+});
+
 test("Ernest's machine keeps the tabs open, and nothing is dropped while it holds the player", async (t) => {
   const f = await begin(t, { key: "ernest_the_chicken", at: [3111, 3368, 2], stage: 2, attributes: { "ernest-the-chicken:parts-handed-in": 1 },
     start: action("PROFESSOR_ODDENSTEIN", "ig6Dot") });

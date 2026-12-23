@@ -44,7 +44,7 @@
  *   77  Garkor revealed Le Smith is on Ape Atoll
  *   78  Le Smith revealed the airship fleet
  *   80  Garkor's order: sabotage the airships (and arrival on the platform)
- *   82  six charges planted
+ *   82  six charges planted and the platform left by its ladder
  *   83  Garkor's order: find Glough's secret laboratory
  *   85  entered the laboratory (tortured gorillas out)
  *   90  the three laboratory gorillas subdued
@@ -441,6 +441,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const KOB_SPAWN = new Location(2831, 10061, 2);
   const KEEF_SPAWN = new Location(2543, 3031, 0);
   const PLATFORM_ENTRY = new Location(...platform.START);
+  // Ours: the free tile beside the rowboat's guard (2693,2784); no source shows where the boat puts the player down.
+  const ROWBOAT_LANDING = new Location(2694, 2784, 0);
   const LAB_ENTRY = new Location(2207, 5447, 0);
   const LAB_STUNTED_GORILLA_ID = NpcIdentifiers.STUNTED_DEMONIC_GORILLA; // 7098, Climb-on
   const LAB_RIDE_ATTRIBUTE = "monkey-madness-ii:lab-gorilla-ride";
@@ -1077,7 +1079,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleBoatGuardTalk(event) {
     const { player, npcId } = event;
     event.handled = true;
-    play(player, npcId, "chapter-iii-talking-to-the-monkey-guard");
+    // Wiki (Airship Platform): "The player cannot return to the platform after destroying it."
+    play(player, npcId, stageOf(player) >= STAGE_SHIPS_SABOTAGED
+      ? "chapter-iii-talking-to-the-monkey-guard-after-the-sabotage" : "chapter-iii-talking-to-the-monkey-guard");
     return true;
   }
 
@@ -1672,6 +1676,23 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-getting-caught-by-the-guards");
   }
 
+  /** All six charges are in place. */
+  function platformRigged(player) {
+    return SABOTAGE_TARGET_IDS.every((_, index) => attribute(player, PLANTED_MASK_ATTRIBUTE) & (1 << index));
+  }
+
+  /**
+   * Down the ladder to the boat and back to Ape Atoll. With the last charge in place this blows the platform up; until
+   * then the player can come back. Wiki (Monkey Madness II): "When you finish planting all the charges, if you teleport
+   * out; you will need to come back via the boat and then go down then leave via the same ladder you came in."
+   */
+  function leavePlatform(player) {
+    player.moveTo(ROWBOAT_LANDING.clone());
+    if (stageOf(player) !== STAGE_PLATFORM || !platformRigged(player)) return;
+    advance(player, STAGE_SHIPS_SABOTAGED);
+    play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-leaving-the-platform");
+  }
+
   /** What each compromised location says before the player has a filled satchel (its own transcript section). */
   function investigateVariant(objectId) {
     if (objectId === ObjectIdentifiers.GAS_CYLINDER || objectId === ObjectIdentifiers.GAS_CYLINDER_2) {
@@ -1702,12 +1723,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     player.setAttribute(PLANTED_MASK_ATTRIBUTE, mask | bit);
     player.getInventory().deleteNumber(FILLED_SATCHEL_ITEM, 1);
-    const planted = SABOTAGE_TARGET_IDS.filter((_, i) => (mask | bit) & (1 << i)).length;
     player.sendMessage("You plant a satchel of explosives.");
-    if (planted >= SABOTAGE_TARGET_IDS.length) {
-      play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-after-planting-the-last-explosive");
-      advance(player, STAGE_SHIPS_SABOTAGED);
-    }
+    if (platformRigged(player)) play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-after-planting-the-last-explosive");
   }
 
   function enterCrashSite(player) {
@@ -2170,6 +2187,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         "I should report back to <col=800000>Garkor</col>.",
       ];
     }
+    if (stage >= STAGE_PLATFORM && platformRigged(player)) {
+      return [
+        "<str>I planted explosives all over the airship platform.</str>",
+        "",
+        "I should get back to the <col=800000>boat</col> and leave.",
+      ];
+    }
     if (stage >= STAGE_PLATFORM) {
       return [
         "<str>I reached the airship construction platform.</str>",
@@ -2407,7 +2431,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     experienceWithheld: player => quest.experienceWithheld(player),
   });
 
-  platform.attach(api, { onCaught: caughtOnPlatform });
+  platform.attach(api, { onCaught: caughtOnPlatform, onLeave: leavePlatform });
 
   require("../monkeymadnessii/Dungeon.MonkeyMadnessII").attach(api, {
     hasAccess: player => stageOf(player) >= STAGE_ARCHER_ASKED,

@@ -63,6 +63,12 @@ const ROUTES = Object.freeze({
 const END_TICKS = 3;
 const SIGHT_AHEAD = 2;
 
+const VINE_PLANE = 2;
+/** The walkway on either side of the gap the vines (28654, four tiles long from x 2081, on y 5408 and 5409) hang over. */
+const VINE_BANKS = [2080, 2085];
+const VINE_SWING = 750; // human_ropeswing, as the vines in Kruk's Dungeon
+const VINE_XP = 2; // Wiki, Vine (Monkey Madness II, airship)
+
 /** Every tile of a route, from its first end to its last. */
 function routeTiles(corners) {
   const tiles = [corners[0]];
@@ -77,9 +83,12 @@ function routeTiles(corners) {
   return tiles;
 }
 
-/** `onCaught(player)`: a guard saw them, and they are back at the start. */
-function attach(api, { onCaught }) {
-  const { Area, Boundary, Location, RegionManager } = api.core;
+/**
+ * `onCaught(player)`: a guard saw them, and they are back at the start. `onLeave(player)`: they take the ladder down to
+ * the boat; the quest moves them.
+ */
+function attach(api, { onCaught, onLeave }) {
+  const { Area, Boundary, Location, ObjectIdentifiers: O, RegionManager } = api.core;
   const patrols = new WeakMap();
 
   function patrolOf(npc) {
@@ -156,8 +165,42 @@ function attach(api, { onCaught }) {
     }
   }
 
+  const optionOf = (event) => event.definition?.getActions?.()[event.clickType - 1];
+  const isSwing = (event) => event.objectId === O.VINE_26 && optionOf(event) === "Swing"
+    && event.object?.getLocation().getZ() === VINE_PLANE;
+
+  /** The click walks to the end of the walkway on the player's side, in the clicked vine's row. */
+  function routeVine(event) {
+    if (event.itemId != null || event.destination || !isSwing(event)) return;
+    const x = event.sourceLocation.x <= VINE_BANKS[0] ? VINE_BANKS[0] : VINE_BANKS[1];
+    event.destination = { x, y: event.object.getLocation().getY(), z: VINE_PLANE };
+  }
+
+  /** Ours: no check of the vine's 55 Agility, which the quest already asks for, as no source has a refusal. */
+  function swingVine(event) {
+    if (event.handled || !isSwing(event)) return;
+    event.handled = true;
+    const { player } = event;
+    const from = player.getLocation();
+    const y = event.object.getLocation().getY();
+    if (obstacle.isBusy(player) || from.getY() !== y || !VINE_BANKS.includes(from.getX())) return;
+    const to = VINE_BANKS[0] + VINE_BANKS[1] - from.getX();
+    obstacle.run({ player }, [{ move: [to, y, VINE_PLANE], anim: VINE_SWING, ticks: 2 }, { xp: VINE_XP }], { agility: true });
+  }
+
+  /** The ladder to the boat has no other end on the map, so the generic ladders leave it alone. */
+  function climbToBoat(event) {
+    if (event.handled || event.objectId !== O.LADDER_346) return;
+    if (event.object.getDefinition().getActions()[event.clickType - 1] !== "Climb-down") return;
+    event.handled = true;
+    onLeave(event.player);
+  }
+
   const { minX, maxX, minY, maxY } = PLATFORM;
   api.registerArea(new AirshipPlatform(FLOORS.map((z) => new Boundary(minX, maxX, minY, maxY, z))));
+  api.onObjectRoute(routeVine);
+  api.onObjectInteraction(swingVine);
+  api.onCustomEvent("ladders:climb", climbToBoat);
 }
 
 module.exports = { attach, START, _test: { ROUTES, END_TICKS, SIGHT_AHEAD, routeTiles } };

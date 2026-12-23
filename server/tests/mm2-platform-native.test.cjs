@@ -194,3 +194,54 @@ test("every leg of the sabotage can be walked there and back without being seen"
     }
   }
 });
+
+for (const y of [5408, 5409]) {
+  test(`the vine on ${y} swings a player over the gap both ways`, async (t) => {
+    const f = actor(t, [2078, 5409, 2]);
+    const xp = () => f.player.getSkillManager().getExperience(h.core.Skill.AGILITY);
+    const before = xp();
+    await click(f, 28654, 2081, y, "Swing");
+    assert.deepEqual(position(f), [2085, y, 2]);
+    assert.ok(f.animations.some((animation) => animation.id === 750));
+    assert.equal(xp() - before, 2);
+    await click(f, 28654, 2081, y, "Swing");
+    assert.deepEqual(position(f), [2080, y, 2]);
+    assert.equal(xp() - before, 4);
+  });
+}
+
+const PLANTED = "quest.monkey_madness_ii.planted";
+
+test("the ladder at the start leads to the boat and the platform stays open until every charge is planted", async (t) => {
+  const f = actor(t, [2067, 5404, 1], [], PLATFORM_STAGE, { [PLANTED]: 0b011111 });
+  await click(f, 28620, 2065, 5404, "Climb-down");
+  assert.deepEqual(position(f), [2694, 2784, 0]);
+  assert.equal(h.core.RegionManager.blocked(f.player.getLocation(), null), false);
+  assert.equal(h.stage(f), PLATFORM_STAGE);
+});
+
+test("with the sixth charge planted the ladder ends the sabotage, and the boat takes nobody back", async (t) => {
+  const f = actor(t, [2097, 5394, 3], [h.core.ItemIdentifiers.SATCHEL_2], PLATFORM_STAGE, { [PLANTED]: 0b011111 });
+  await click(f, 28626, 2096, 5393, "Investigate");
+  assert.ok(said(f, "You have placed explosives on enough compromised locations to take down the entire platform."));
+  assert.equal(h.stage(f), PLATFORM_STAGE);
+  f.player.moveTo(new h.core.Location(...START));
+  f.player.getPacketSender().sendInterfaceRemoval();
+  ticks(2);
+  await click(f, 28620, 2065, 5404, "Climb-down");
+  assert.deepEqual(position(f), [2694, 2784, 0]);
+  assert.ok(said(f, "You narrowly escape the explosions as you row away from the platform."));
+  assert.equal(h.stage(f), 82);
+
+  const { f: again, guard } = await askGuard(t, 82, { [PLANTED]: 0b111111 });
+  const lines = await h.converse(again, () => h.talk(again, guard), ["I would like to go back to the construction platform."]);
+  assert.ok(lines.some((line) => /off limits until further notice/.test(line)), lines.join(" / "));
+  assert.deepEqual(position(again), [2694, 2784, 0]);
+});
+
+test("a player with all charges planted who left another way can take the boat back", async (t) => {
+  const { f, guard } = await askGuard(t, PLATFORM_STAGE, { [PLANTED]: 0b111111 });
+  await h.converse(f, () => h.talk(f, guard), ["What's going on here?", "Construction platform?", "Can I visit the platform?"]);
+  ticks(1);
+  assert.deepEqual(position(f), START);
+});

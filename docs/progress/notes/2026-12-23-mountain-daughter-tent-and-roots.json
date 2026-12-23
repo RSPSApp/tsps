@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Mountain Daughter",
+  "note": "2026-12-23, branch fix/quests-progress-and-camp-objects: the two flaps of the Mountain Camp's southern tent (5891, 5893, \"Go-through\") let a player in and out; before, nothing happened, so nobody could reach the Ancient Rock inside. As recorded, both flaps open for two ticks, \"You go into the peculiar looking tent.\" comes on the way in, and the guard asks about half a rock on the way out. The roots along the mud pond (5885, \"Dig-below\") give mud as the pond does. The SDK's route planner walks through the flaps. Evidence: rsprox.com recordings 53fafec2fb674c3eb73e5a90199f92af (t21642-t21669) and a35486c48f65468fb04055209e28f1aa (t479 roots, t1254-t1297 tent). The Wiki's swamp paste for the tall tree is still missing. Verified by server/tests/mountain-daughter-live-parity.test.cjs and server/tests/player-sdk-walk-tent-door.test.cjs. Task statuses unchanged."
+}

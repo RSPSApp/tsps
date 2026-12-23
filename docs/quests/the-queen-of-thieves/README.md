@@ -22,11 +22,24 @@ Played from Tomas Lawry to Lady Shauna's reward against an RSProx revision 242 r
 - **fixed** Councillor Hughes's chest was a private overlay; it is now the map's own Picklock chest with the recorded messages, animations and two-tick steps.
 - **fixed** Conrad's murder, the tent doorway (a one-tile walk, kept by Devan until Conrad is dead), the item boxes for the stew and the letter, and the completion scroll (letter, reward lines, jingle, Lady Shauna's line when it closes).
 - **fixed** Completion now shows Sophia Hughes and Tomas Lawry in Kourend Castle and removes Tomas from the port.
-- **open** Wording that differs from the recording (Tomas's "on behalf of the Kourend Council" line and the menu after it, "No." in the start prompt, "So you want me to kill someone?", "the Queen", full stops on Conrad's options) is fixed in the dialogue dumper and arrives with its next import.
+- **fixed** Wording: every line and menu five public recordings show (below) is now the dialogue dump's.
+- **fixed** Chat heads: those 110 lines carry the animation live sends with each; the five recordings agree on every one. The heads go by the words, so a recorded line repeated in a talk none of them shows (for example the stew brought later, back to the Queen after walking off, Tomas during the quest) gets its recorded head there too: inferred. Lines none of them shows anywhere (declining, the Disciples of Yama question, "Do you have my stew yet?") keep the default head. The poor looking men get the heads recorded for a woman: our reading of a shared script.
 - **open** Not in the recording, so kept as our reading: Devan turning the player away from the tent before Conrad is dead, declining his task (it still sets the task, as his line says Conrad can be found), the chest's refusal messages, and Conrad's last words (the Wiki's four; the one the recording has is worded as recorded, "Oh wow!").
 - **fixed** Reward flag varbit 6038 reset to 0 after relog; fixed by bootstrap replay.
 - **open** Memoir charges/teleports, graceful recolour and letter-reading are not implemented.
 - **open** Veos/Magoro transport attempts did nothing.
+
+## Public recordings
+
+All on rsprox.com, normal worlds, each playing the whole quest:
+
+| Recording | Date | Revision | Ticks |
+| --- | --- | --- | --- |
+| [427e2a86](https://rsprox.com/recordings/427e2a86dee6450c859eca6217a36def/?from=3655&to=3738#t3738) | 2026-11-11 | 242 | 3655-4763 |
+| [765b4881](https://rsprox.com/recordings/765b4881d8e34aedad9f98dd647ead40/?from=637&to=760#t760) | 2026-11-26 | 243 | 637-1990 |
+| [186dbc79](https://rsprox.com/recordings/186dbc795b4348d0b8364e314ba15890/?from=1441&to=1558#t1558) | 2026-11-14 | 242 | 1441-2589 |
+| [d1745173](https://rsprox.com/recordings/d174517363d44f45a4cc72e23763a6b9/?from=277&to=370#t370) | 2026-12-15 | 243 | 277-1240 |
+| [217b60fc](https://rsprox.com/recordings/217b60fcdf4c450c8b336b8448cf4714/?from=247&to=345#t345) | 2026-12-16 | 243 | 247-1306 |
 
 ## Runs
 

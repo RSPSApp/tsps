@@ -20,7 +20,7 @@
  * NPCs: Islwyn 7780/8675, Eluned 5304/8766/8767, Ilfeen 8676/8769. The roving
  * pair is not in npc-spawns.json (the world spawns under those names are Song of
  * the Elves bodies), so a per-player owner-only copy of each is spawned at the
- * wiki start spot (2289,3146) once Regicide is complete, and removed on logout.
+ * recorded places (ISLWYN_SPAWN) once Regicide is complete, and removed on logout.
  *
  * Rewards (OSRS Wiki + cache row 122): 1 Quest point, 10,000 Strength XP and a
  * used crystal bow or crystal shield with 500 charges, chosen in the transcript.
@@ -124,9 +124,13 @@ module.exports = function registerRovingElvesQuest(api) {
   const WRONG_PLACE_VARIANT = "rest-in-peace-planting-the-seed-trying-to-plant-the-seed-at-an-incorrect-location";
   const PLANTED_VARIANT = "rest-in-peace-planting-the-seed-planting-the-seed-in-the-chalice-of-eternity-cavern";
 
-  const ISLWYN_SPAWN_TILE = { x: 2289, y: 3146, z: 0 }; // cache row 122 startcoord (2289,3146)
-  const ELUNED_SPAWN_TILE = { x: 2290, y: 3145, z: 0 };
-  const ILFEEN_SPAWN_TILE = { x: 2291, y: 3148, z: 0 };
+  // The western camp: all 13 recordings of the pair's quest forms (7780 and 8766: rsprox 1103, 1105, 1149, 923091, 923738,
+  // 930093, 970670 with the quest just started, ...) have them there, wandering 2203-2210,3154-3162 and 2203-2208,3156-3162.
+  // Cache row 122's start point (2289,3146) is their other camp; nobody was recorded meeting them at it.
+  const ISLWYN_SPAWN = { x: 2206, y: 3158, z: 0, wanderRadius: 4 };
+  const ELUNED_SPAWN = { x: 2205, y: 3159, z: 0, wanderRadius: 3 };
+  // Ilfeen (8676) walks the woods to the north-east, 2221-2263,3209-3216 (rsprox 1107, 1149, 923091, 923738, 930093).
+  const ILFEEN_SPAWN = { x: 2242, y: 3212, z: 0, wanderRadius: 21 };
   const ILFEEN_MET_ATTRIBUTE = "quest.roving_elves.ilfeen-met";
   const chantCount = (player) => Math.max(0, Number(player.getAttribute(ILFEEN_CHANTS_ATTRIBUTE)) || 0);
   const chantPrice = (player, shield) => {
@@ -481,13 +485,10 @@ module.exports = function registerRovingElvesQuest(api) {
   // NPC spawning (owner-only roving pair, only reachable after Regicide)
   // ==========================================================================
 
-  function spawnRovingNpc(player, id, tile) {
+  function spawnRovingNpc(player, id, spawn) {
     return api.spawnNpc({
       id,
-      x: tile.x,
-      y: tile.y,
-      z: tile.z,
-      wanderRadius: 0,
+      ...spawn,
       owner: player,
       ownerOnly: true,
     });
@@ -498,9 +499,9 @@ module.exports = function registerRovingElvesQuest(api) {
     if (rovingNpcsByPlayer.has(player)) return;
     if (!questComplete(player, "regicide")) return;
     const spawned = [
-      spawnRovingNpc(player, ISLWYN_NPC_ID, ISLWYN_SPAWN_TILE),
-      spawnRovingNpc(player, ELUNED_NPC_ID, ELUNED_SPAWN_TILE),
-      spawnRovingNpc(player, ILFEEN_NPC_ID, ILFEEN_SPAWN_TILE),
+      spawnRovingNpc(player, ISLWYN_NPC_ID, ISLWYN_SPAWN),
+      spawnRovingNpc(player, ELUNED_NPC_ID, ELUNED_SPAWN),
+      spawnRovingNpc(player, ILFEEN_NPC_ID, ILFEEN_SPAWN),
     ].filter(Boolean);
     rovingNpcsByPlayer.set(player, spawned);
   }

@@ -399,7 +399,7 @@ test("the shop opens as captured, with the points left and one row per reward", 
   const main = veteran("shopper", 5000);
   assert.equal(main.sent.varps.get(REWARD_POINTS), 5000, "the points left go out at login");
   assert.deepEqual(main.sent.messages.filter((line) => line.includes("League ")), [
-    "You've been granted 5000 League Points. You now have 5000 League Points in total.",
+    "You've been granted 5000 League Points.",
     "You currently have 5000 League points avaliable to spend.",
   ], "the captured login lines");
   assert.equal(trade(main), true);

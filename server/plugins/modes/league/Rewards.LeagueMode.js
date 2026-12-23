@@ -227,7 +227,9 @@ function announceGrant(player) {
   const granted = total - (Number(player.getAttribute(GRANTED_ATTRIBUTE)) || 0);
   if (granted <= 0) return;
   player.setAttribute(GRANTED_ATTRIBUTE, total);
-  player.sendMessage(`You've been granted ${granted} League Points. You now have ${total} League Points in total.`);
+  // A first grant has no second sentence (rsprox 240/911347).
+  const running = total > granted ? ` You now have ${total} League Points in total.` : "";
+  player.sendMessage(`You've been granted ${granted} League Points.${running}`);
   player.sendMessage(`You currently have ${available(player)} League points avaliable to spend.`);
 }
 

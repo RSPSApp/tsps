@@ -125,13 +125,14 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => ({
+      refreshItems: noop,
       getAmount: (id) => inventory.get(id) ?? 0,
       adds: (id, amount) => { inventory.set(id, (inventory.get(id) ?? 0) + amount); return true; },
       deleteNumber: (id, amount) => inventory.set(id, Math.max(0, (inventory.get(id) ?? 0) - amount)),
       isFull: () => p.inventoryFull,
       getFreeSlots: () => p.inventoryFull ? 0 : 28,
     }),
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, refreshItems: noop }), getSpellbook: () => ({ getInterfaceId: () => 938 }),
     getSkillManager: () => ({
       getMaxLevel: (skill) => skill === core.Skill.WOODCUTTING ? woodcutting : 99,
       addExperiences: (skill, amount) => p.xp.push([skill.getIndex(), amount]),

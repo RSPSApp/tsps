@@ -70,6 +70,15 @@ stay on the Wiki transcript.
   relog, where no battle song starts, none is ended. The loot tracker hears of him on the tick he goes (script 7191). A
   kill nobody is credited with (a ring of recoil, Vengeance, poison) ends the fight too, a tick after he is gone and
   without the death sound (ours; no public recording shows one).
+- **fixed** The frog hop-off closed the side tabs and took the minimap away on the fade's first tick, and kept the menus
+  on npcs and ground items and the client's normal state. Live changes all of it two ticks into the fade out and undoes
+  it two ticks into the closing one (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 ticks 861 and 908,
+  5c233a3a07df4e2fa5e7d38ec2bddf4c 821 and 872, ebad4536d9a847b387ba6cc5a537950c 5029 and 5079,
+  1cd8a386473d4f2b84efdddabdd26aea 7830 and 7914): also the experience drops, the field of view, draw distance, roof and
+  area sound overrides. The area's song is sent again with the first change and with the closing light (910, 877, 5084,
+  7916). A player who is moved, dies or logs out on any tick of it is let go there and then (ours).
+- **open** The hop-off plays in an area of its own on the real map; live copies the map into an instance with flies in it
+  and also hides scenery menus (same ticks).
 - **open** The love letter's "Read" shows three chat lines; no recording shows how live displays it.
   The bed search and its message were also not recorded (plain message here, a plushy-style item box
   is likely).

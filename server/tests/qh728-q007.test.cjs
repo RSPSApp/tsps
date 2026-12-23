@@ -391,6 +391,8 @@ test('Biohazard stage 0 route reaches completion through its real handlers', () 
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 1);
 
   assert.equal(run.invoke.variant(N.JERICO), 'getting-started-talking-to-jerico');
+  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 1, 'not as his talk opens');
+  run.invoke.line(N.JERICO, 'I have arranged for two of them to aid you with a rope ladder. Omart is waiting for you at the southern end of the wall.');
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 2);
 
   assert.equal(run.invoke.object('Cupboard', 'Open', {
@@ -495,8 +497,9 @@ test('Biohazard stage 0 route reaches completion through its real handlers', () 
   }
 
   assert.equal(run.invoke.variant(N.CHEMIST), 'visiting-the-chemist-house-in-rimmington-talking-to-chemist');
-  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 12);
+  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 10, 'not as his talk opens');
   run.invoke.action(N.CHEMIST, 'CQkuOd');
+  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 12);
   assert.equal(run.items.get(I.TOUCH_PAPER), 1);
 
   assert.equal(
@@ -547,6 +550,8 @@ test('Biohazard stage 0 route reaches completion through its real handlers', () 
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 14);
 
   assert.equal(run.invoke.variant(N.ELENA_2), 'return-to-ardougne-talking-to-elena-after-talking-to-guidor');
+  assert.equal(run.attributes.get(BIOHAZARD_STAGE), 14, 'not as her talk opens');
+  run.invoke.line(N.ELENA_2, 'Yes. King Lathas of East Ardougne. He was the one that had the wall built.');
   assert.equal(run.attributes.get(BIOHAZARD_STAGE), 15);
 
   assert.equal(
@@ -602,14 +607,12 @@ test('Biohazard recovery, full-bag and guard-search branches use the real handle
   assert.equal(touchPaper.handled, false);
 
   const fullChemist = setup({ stage: 12, completed: ['plague_city'], freeSlots: 0 });
+  const dropped = [];
+  fullChemist.api.getItemOnGroundManager = () => ({ registerLocation: (_, item) => dropped.push(item.getId()) });
   const fullChemistAction = fullChemist.invoke.action(N.CHEMIST, '9S8xcG');
   assert.equal(fullChemist.items.get(I.TOUCH_PAPER), undefined);
-  assert.equal(fullChemistAction.handled, true);
-  assert.equal(fullChemistAction.end, true);
-  assert.ok(!fullChemist.messages.some((message) => /gives you some touch paper/.test(message)));
-  fullChemist.setFreeSlots(1);
-  fullChemist.invoke.action(N.CHEMIST, '9S8xcG');
-  assert.equal(fullChemist.items.get(I.TOUCH_PAPER), 1);
+  assert.deepEqual(dropped, [I.TOUCH_PAPER]);
+  assert.equal(fullChemistAction.handled, false);
 
   const stage7 = setup({ stage: 7, completed: ['plague_city'] });
   assert.equal(stage7.invoke.object('Crate', 'Search', { objectId: 2064 }), true);
@@ -1120,7 +1123,7 @@ test('canonical handout messages render exactly once after a successful grant', 
 });
 
 test('capacity-blocked handout messages are not emitted falsely', () => {
-  for (const handout of HANDOUTS) {
+  for (const handout of HANDOUTS.filter(({ name }) => name !== '9S8xcG')) {
     const run = setup({ stage: handout.stage, completed: ['plague_city'], freeSlots: 0 });
     const before = run.messages.length;
     assert.equal(runCanonicalHandout(run, handout), true, handout.name);

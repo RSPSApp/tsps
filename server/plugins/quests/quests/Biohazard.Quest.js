@@ -419,6 +419,10 @@ module.exports = function registerBiohazardQuest(api) {
     return true;
   }
 
+  function dropFor(player, item, at) {
+    api.getItemOnGroundManager().registerLocation(player, item, at.clone(), player.getPrivateArea?.() ?? null);
+  }
+
   function vialFromText(text) {
     const value = String(text).toLowerCase();
     if (value.includes("ethenea")) return ETHENEA_ITEM_ID;
@@ -656,10 +660,7 @@ module.exports = function registerBiohazardQuest(api) {
     if (stage === STAGE_REPORTED_TO_ELENA) {
       return "return-to-ardougne-talking-to-elena-after-talking-to-guidor-talking-to-elena-again-before-talking-to-the-king";
     }
-    if (stage === STAGE_FOUND_SECRET) {
-      quest.setStage(player, STAGE_REPORTED_TO_ELENA);
-      return "return-to-ardougne-talking-to-elena-after-talking-to-guidor";
-    }
+    if (stage === STAGE_FOUND_SECRET) return "return-to-ardougne-talking-to-elena-after-talking-to-guidor";
     if (stage >= STAGE_GIVEN_DISTILLATOR) {
       return "delivering-the-samples-talking-to-elena-again-before-visiting-the-chemist";
     }
@@ -745,10 +746,7 @@ module.exports = function registerBiohazardQuest(api) {
       if (stage < STAGE_STARTED && !plagueCityComplete(player)) return null;
       return elenaVariant(stage, player);
     }
-    if (npcId === JERICO_NPC_ID) {
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_SPOKEN_TO_JERICO);
-      return jericoVariant(stage);
-    }
+    if (npcId === JERICO_NPC_ID) return jericoVariant(stage);
     if (OMART_NPC_IDS.has(npcId)) {
       // Crossing is an action at the end of the menu, not on opening it.
       return omartVariant(stage);
@@ -763,10 +761,7 @@ module.exports = function registerBiohazardQuest(api) {
       // once that quest has started.
       if ((Number(player.getAttribute("quest.regicide.stage")) || 0) >= 1) return null;
       if (stage < STAGE_GIVEN_DISTILLATOR) return null;
-      if (stage === STAGE_GIVEN_DISTILLATOR) {
-        quest.setStage(player, STAGE_SPOKEN_TO_CHEMIST);
-        return "visiting-the-chemist-house-in-rimmington-talking-to-chemist";
-      }
+      if (stage === STAGE_GIVEN_DISTILLATOR) return "visiting-the-chemist-house-in-rimmington-talking-to-chemist";
       return "visiting-the-chemist-house-in-rimmington-talking-to-the-chemist-again";
     }
     if (npcId === JULIE_NPC_ID) {
@@ -913,6 +908,21 @@ module.exports = function registerBiohazardQuest(api) {
     });
   }
 
+  /** Lines that move the quest on as they are shown: Jerico's (3dbbd0ed t395, a8eb6d76 t543), and Elena's (a8eb6d76 t1861). */
+  const LINE_STAGES = [
+    [new Set([JERICO_NPC_ID]), "I have arranged for two of them to aid you", STAGE_STARTED, STAGE_SPOKEN_TO_JERICO],
+    [ELENA_NPC_IDS, "Yes. King Lathas of East Ardougne.", STAGE_FOUND_SECRET, STAGE_REPORTED_TO_ELENA],
+  ];
+
+  function moveStageOnLine(event) {
+    const { player, npcId, playing: talk, text } = event;
+    if (talk?.page !== PAGE) return;
+    const row = LINE_STAGES.find(([npcIds, words]) => npcIds.has(npcId) && String(text).startsWith(words));
+    if (!row) return;
+    const [, , from, to] = row;
+    whenShown(event, () => { if (quest.getStage(player) === from) quest.setStage(player, to); });
+  }
+
   /** Lines the quest acts on: the feed, Julie's request, and the doors a conversation opens. */
   function handleLine(request) {
     const { player, text, pages } = request;
@@ -995,10 +1005,20 @@ module.exports = function registerBiohazardQuest(api) {
       clearResolvedFailedReservations(player);
       return;
     }
-    if (npcId === CHEMIST_NPC_ID && (stepId === "CQkuOd" || stepId === "9S8xcG")) {
+    if (npcId === CHEMIST_NPC_ID && stepId === "9S8xcG") {
+      // "Touch paper falls to ground with full inventory" (the Wiki's transcript).
+      if (held(player, TOUCH_PAPER_ITEM_ID)) return;
+      if (freeSlots(player) > 0) player.getInventory().adds(TOUCH_PAPER_ITEM_ID, 1);
+      else dropFor(player, new api.core.Item(TOUCH_PAPER_ITEM_ID, 1), player.getLocation());
+      return;
+    }
+    if (npcId === CHEMIST_NPC_ID && stepId === "CQkuOd") {
       if (!giveMissingItems(player, [TOUCH_PAPER_ITEM_ID])) {
         event.handled = true;
         event.end = true;
+      } else if (quest.getStage(player) === STAGE_GIVEN_DISTILLATOR) {
+        // With the touch paper's box (3dbbd0ed t1163).
+        quest.setStage(player, STAGE_SPOKEN_TO_CHEMIST);
       }
       return;
     }
@@ -1604,6 +1624,7 @@ module.exports = function registerBiohazardQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", startOnLine);
+  api.onCustomEvent("npc-dialogue:line", moveStageOnLine);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-drops:roll", keepKeyForQuest);

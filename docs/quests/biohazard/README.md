@@ -23,6 +23,10 @@ below are that recording's. `Biohazard.Quest.js` follows it:
 
 - **Start.** Stage 1, with "You've started a new quest", on Elena's "My father's friend Jerico is in
   communication with West Ardougne." (six public rsprox.com recordings, 3dbbd0ed t300), two lines after "Yes.".
+- **Stages.** 1 → 2 on Jerico's "I have arranged for two of them to aid you with a rope ladder." (3dbbd0ed t395,
+  a8eb6d76 t543), 10 → 12 with the box "The chemist gives you some touch paper." (3dbbd0ed t1163), 14 → 15 on Elena's
+  "Yes. King Lathas of East Ardougne." (a8eb6d76 t1861); a player who leaves sooner has the talk again.
+  The chemist's second touch paper "falls to ground with full inventory" (the Wiki's transcript).
 - **Boxes.** Every Wiki `{{tbox}}` line is a message box (229) or, with the Wiki's picture, an
   item box (193, or 11 for Elena's sample and broline); its `{{mes}}` lines are chat ("The pigeons
   don't want to leave.", the gas mask/gown/trapdoor refusals, the empty cupboard and crate).

@@ -154,8 +154,12 @@ const RUN_VARP = 173;
  * For a quest with its own scene, whose next step follows from the open line: while `inScene(player)`, Escape, a world
  * click and the clicks above do nothing. Each closed the line, and the player stayed held in the scene until a relog. Ours:
  * no recording tries them, but live marks the player busy.
+ *
+ * A quest that keeps its own record of who is in a scene must drop it on every way out, or the clicks stay held outside:
+ * `died(player)` runs when a player dies in it (some scenes have no copy yet, or none at all), and `scene.left` tells `onEnd`
+ * that the player was moved out rather than let out by the quest.
  */
-function holdSceneClicks(api, inScene) {
+function holdSceneClicks(api, inScene, died = null) {
   init(api.core);
   function hold(event) {
     if (event?.player && inScene(event.player)) event.handled = true;
@@ -177,6 +181,7 @@ function holdSceneClicks(api, inScene) {
   api.onCustomEvent("player:world-input", hold);
   api.onCustomEvent("player:widget-action", holdTabs);
   api.onCustomEvent("player:varp-transmit", holdRun);
+  if (died) api.onCustomEvent("player:died", ({ player }) => { if (player && inScene(player)) died(player); });
 }
 
 /** When a scene's `controls` last held a player: { from, until }, `until` null while they do. */
@@ -223,6 +228,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
           // Cleared first so end() doesn't leave it again; `leftArea` still tells end() it was a copy.
           scene.area = null;
           scene.leftArea = this;
+          scene.left = true;
           end(mobile, logout);
         }
         super.postLeave(mobile, logout);
@@ -301,6 +307,7 @@ function createQuestScenes(api, { onEnd, recoveryAttribute } = {}) {
       const scene = scenes.get(this.owner);
       if (mobile !== this.owner || scene?.area !== this || scene.leaving || this.inBounds(mobile.getLocation())) return;
       scene.leaving = true;
+      scene.left = true;
       TaskManager.submit(new CountdownTask(scene, 1, () => { if (scenes.get(mobile) === scene) end(mobile, false); }));
     }
   };

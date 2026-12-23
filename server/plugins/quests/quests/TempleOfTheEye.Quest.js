@@ -773,6 +773,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
         for (const member of ARRIVAL_CAST) setSpawn(actor, member.key, null, false);
       }
       super.postLeave(actor, logout);
+      // The quest's own moves take the scene's kind off first.
+      if (actor === this.owner && !logout && currentSceneKind(actor) === "incantation" && sceneAreas.get(actor)?.incantation === this) incantationLeft(actor);
     }
     getName() { return this.sceneName; }
     getMusicTrack() { return this.musicTrack ?? null; }
@@ -866,8 +868,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     clearTutorialLocs(player);
     const oldKind = currentSceneKind(player);
     const old = sceneAreas.get(player)?.[oldKind];
-    if (old && !old.isDestroyed() && player.getPrivateArea?.() === old) old.leave(player, false);
     sceneKinds.delete(player);
+    if (old && !old.isDestroyed() && player.getPrivateArea?.() === old) old.leave(player, false);
     const area = ensureSceneArea(player, kind);
     area.musicTrack = SCENE_MUSIC[kind];
     area.enter(player);
@@ -881,8 +883,8 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     clearSpawns(player);
     clearTutorialLocs(player);
     const area = sceneAreas.get(player)?.[kind];
-    if (area && !area.isDestroyed() && player.getPrivateArea?.() === area) area.leave(player, false);
     sceneKinds.delete(player);
+    if (area && !area.isDestroyed() && player.getPrivateArea?.() === area) area.leave(player, false);
   }
 
   function destroyScenes(player) {
@@ -2530,6 +2532,37 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   function leaveIncantation(player) {
     leaveScene(player);
     player.moveTo(new Location(INCANTATION_PLAYER_TILE.x, INCANTATION_PLAYER_TILE.y, INCANTATION_PLAYER_TILE.z));
+  }
+
+  /**
+   * A death in a cutscene drops the chat, and its last lines, which let the player go, never come: it lets go now. The
+   * incantation goes with its copy and its timers, to be watched again. Ours: no recording shows it.
+   */
+  function diedInScene({ player }) {
+    if (!player || !cinematicTabs.has(player)) return;
+    if (incantationPlaying.delete(player) || currentSceneKind(player) === "incantation") {
+      Scenes.cancel(player);
+      // A first death has them in Death's Office by now.
+      if (currentSceneKind(player) === "incantation" && standsIn(sceneAreasFor(player).incantation, player)) leaveIncantation(player);
+      else if (currentSceneKind(player) === "incantation") leaveScene(player);
+      syncSpawns(player);
+      Scenes.closeFade?.(player);
+    }
+    endScene(player);
+  }
+
+  /** Moved out of the incantation's copy: as above, a tick later, when a scene the player went to holds them itself. */
+  function incantationLeft(player) {
+    sceneKinds.delete(player);
+    incantationPlaying.delete(player);
+    Scenes.cancel(player);
+    clearSpawns(player);
+    Scenes.later(player, 1, () => {
+      syncSpawns(player);
+      Scenes.closeFade?.(player);
+      if (player.getPrivateArea()) cinematicTabs.delete(player);
+      else endScene(player);
+    });
   }
 
   /** "The five of you enter the portal.": fade out, and the temple arrival two ticks later. */
@@ -4572,6 +4605,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", titleStartMenu);
   holdSceneClicks(api, inSceneTalk);
+  api.onCustomEvent("player:died", diedInScene);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);

@@ -267,8 +267,7 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
 
   /** "The flashback ends" (t3325): stage 25, out to the door, the last line. */
   function lastFlashbackEnds(player, event) {
-    inLastFlashback.delete(player);
-    if (stage(player) !== STAGE.ICTHLARIN_NEXT) return;
+    if (stage(player) !== STAGE.ICTHLARIN_NEXT) return void inLastFlashback.delete(player);
     state.setStage(player, STAGE.FINISH);
     common.sfx(player, "hypnotise");
     common.fade(player, common.FADE.FROM_PAST);
@@ -279,6 +278,7 @@ function createCeremony(api, state, common, { STAGE, VARBIT, JARS, pyramid, getQ
     common.later(player, 2, () => {
       state.set(player, VARBIT.FLASHBACK, 0);
       pyramid.toTown(player);
+      inLastFlashback.delete(player);
       Scenes.controls(player, false);
       Scenes.restoreTabs(player);
       player.getPacketSender().sendCameraReset();

@@ -335,6 +335,8 @@ module.exports = function registerHandInTheSandQuest(api) {
   const distractionRolls = new WeakMap();
   /** The sandpit scene each player is in, with its Bert. */
   const cutscenes = new Map();
+  /** Back at the bell, until Zavistic's next line: a click before it would keep the line from coming. */
+  const awaitingZavistic = new WeakSet();
 
   const held = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
 
@@ -1259,6 +1261,8 @@ module.exports = function registerHandInTheSandQuest(api) {
       bell.summon(player, ZAVISTIC_AFTER_CUTSCENE, api.core.Direction.SOUTH_WEST.id);
       Scenes.restoreTabs(player);
       Scenes.fade(player, false);
+      awaitingZavistic.add(player);
+      Scenes.later(player, CUTSCENE.LINE_AFTER_SECOND_BOX - CUTSCENE.RETURN_AFTER_SECOND_BOX, () => awaitingZavistic.delete(player));
     });
   }
 
@@ -1272,6 +1276,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   function handleLogout({ player }) {
     const state = cutscenes.get(player);
     if (state && !state.scene) cutscenes.delete(player);
+    awaitingZavistic.delete(player);
   }
 
   // ==========================================================================
@@ -1539,7 +1544,7 @@ module.exports = function registerHandInTheSandQuest(api) {
   api.onItemAction(handleItemAction);
   api.onPlayerLogin(handleLogin);
   // The sandpit is left from its second box's continue.
-  holdSceneClicks(api, (player) => cutscenes.has(player));
+  holdSceneClicks(api, (player) => cutscenes.has(player) || awaitingZavistic.has(player));
   api.onPlayerLogout(handleLogout);
   api.onCustomEvent("player:bootstrap-complete", syncAuxiliaries);
 };

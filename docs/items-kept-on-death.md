@@ -20,6 +20,7 @@ How `PlayerDeathTask` (`server/src/main/typescript/elvarg/game/task/impl/PlayerD
 
 - **The Wilderness and a PvP world's ground** (`Wilderness.isIn`).
 - **Bounty Hunter's arena in Daimon's Crater**, which is no `pvp` zone. `Area.BountyHunter.js` claims its tiles through `player-death:pvp-ground` { player, location, level }, and other content can do the same for ground of its own. Fort Daimon, the crater's lobby, is not claimed.
+- **Outside the Wilderness, within 30 seconds of another player's hit in it** ([below](#leaving-the-wilderness)).
 - Only the victim's tile counts, so a killer who leaves during the death animation doesn't undo the loss.
 
 Other rules ask only for a player killer, wherever the death is, so they already ran in the arena, and run in Fort Daimon too: the quest rewards that become coins, rune and bolt pouches, ornament kits and cleaning-cloth recolours, the ornate maul handle, the ring of wealth's imbue and the storage containers.
@@ -30,7 +31,18 @@ A player's kill on a PvP world's ground outside the Wilderness is also level 1: 
 
 An arena death to anything but a player follows the PvM rules, on both sides of the arena.
 
-- **Not covered:** the Items Kept on Death preview goes by its own toggles and not by where the player stands, so it shows the PvP breaks only with its Wilderness toggle on, in the arena as anywhere. The Wiki's 30-second rule (a player hit by another player who leaves the Wilderness and dies soon after) is not implemented.
+- **Not covered:** the Items Kept on Death preview goes by its own toggles and not by where the player stands, so it shows the PvP breaks only with its Wilderness toggle on, in the arena as anywhere. The same official post makes a death in the Wilderness more than 30 seconds after the last player combat a PvM death too; here it is a PvP death for as long as a player is credited with it (60 seconds).
+
+### Leaving the Wilderness
+
+`areas/wilderness/EscapeDeath.Wilderness.js`, for a player whom another player hit in the Wilderness and who then dies outside it, to anything ([Items Kept on Death, revision 15433911](https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15433911), "Player versus Player death outside the Wilderness"):
+
+- **Within 30 seconds (50 ticks) of the last hit,** "without banking, healing, or logging out": "a PvP death under 20 Wilderness". Unprotected items break and drop as in the Wilderness at level 1, wherever the hit was. How the player left (on foot or by teleport) makes no difference.
+- **After "more than 30 seconds",** or once one of those three ended it: "a normal PvM death", so the items go to the grave and none to the player who hit them (the bones still do). The official post on the same change says so too: "The PKer can no longer receive your loot" ([Changes to Sailing & LMS Rewards Eligibility](https://oldschool.runescape.wiki/w/Update:Changes_to_Sailing_%26_LMS_Rewards_Eligibility), 27 May 2026).
+- **The loot** goes to whom the server credits with the kill, as for any death: the player who did the most damage in the last 60 seconds. Loot keys work as in the Wilderness: the loot goes in the killer's key and the victim's own keys transfer, unless the killer last attacked more than 18 seconds before. After the 30 seconds the victim's keys are lost ("removed instead", [Loot key](https://oldschool.runescape.wiki/w/Loot_key)).
+- Before, nothing broke outside the Wilderness, and the tradeable items dropped for the credited player for the full 60 seconds.
+- **Ours,** where the sources don't say: a splash or a 0 counts as a hit; healing of any kind counts once the player is out of the Wilderness or in Ferox Enclave; hitpoints that regenerate by themselves (two at a time with a regen bracelet) or come with a level gained don't; opening a bank or a deposit in a deposit box counts as banking; a new loot key can be made outside the Wilderness. A player's hit that lands outside (an arrow in flight) neither starts nor extends the 30 seconds, and a player it kills after them loses items as before, not as in a PvM death. In a league whose Wilderness kills cost no items, these cost none either.
+- **Unchanged:** a death on Wilderness or PvP-world ground, or in Bounty Hunter's arena, goes by the ground, however long ago the last hit was, and a kill counts for the credited player in statistics as before.
 
 ## Never kept on death (Wiki: Items Kept on Death, "Items that are never kept")
 

@@ -6,7 +6,7 @@ Untradeable combat items (fire capes, defenders, Void, Fighter torso and others)
 
 - **PvM deaths:** nothing breaks, in or out of the Wilderness, but for an unlocked Dizana's quiver (below). An unlocked item goes to the grave like any other untradeable ([gravestones](gravestones.md)).
 - **Locked items on a PvM death** stay with the player, whole, at any Wilderness level, and take none of the kept slots ([Wiki: (l)](https://oldschool.runescape.wiki/w/(l)), "will stay with the player, in unbroken and unmangled form"; [Items Kept on Death](https://oldschool.runescape.wiki/w/Items_Kept_on_Death), "automatically protected"). Recorded: the PvM preview in 234/00780 and 237/04030 marks a locked infernal max cape kept, outside the three kept items, and unlocked breakables for the grave. Worn ones stay worn ((l): "they will stay equipped after respawning"; 236/911325 tick 4332 clears every worn slot in use but the locked infernal cape's), a raid wipe that takes items included; `player-death:stays-worn` asks for each kept item. An `(l)` item Perdu no longer locks behaves like the plain one, and an Ultimate Ironman keeps nothing.
-- **PvP deaths:** a player killer, in the Wilderness, on a PvP world or in Bounty Hunter's arena ([which deaths are PvP deaths](items-kept-on-death.md#which-deaths-are-pvp-deaths)). The arena and a PvP world's ground outside the Wilderness follow the rule up to level 20.
+- **PvP deaths:** a player killer, in the Wilderness, on a PvP world or in Bounty Hunter's arena, or within 30 seconds of a player's hit in the Wilderness after leaving it ([which deaths are PvP deaths](items-kept-on-death.md#which-deaths-are-pvp-deaths)). The arena, a PvP world's ground outside the Wilderness and a death after leaving follow the rule up to level 20.
 - **Protected items** (the 3 or 4 a death keeps) never break.
 - **A death that keeps everything** (an owner's or a developer's) breaks nothing and pays the killer nothing. A Dizana's quiver, a looting bag and a ring of wealth (i)'s imbue are kept the same way.
 - **Up to level 20 Wilderness:** an unprotected breakable item stays in the victim's inventory as its `(broken)` form, and the killer gets its repair cost in coins.
@@ -83,5 +83,4 @@ The lock captures predate the Trouver rework of 17 June 2026, so the lockable it
 
 - **Ornamented items:** Void and Fighter torso `(or)`, Dragon defender `(t)`. Their ornament kits go to the killer.
 - **Decorative armour:** the Castle Wars gold pieces share one name across many ids, so they can't be paired by name.
-- **The 30-second rule:** a player hit by another player who leaves the Wilderness and dies within 30 seconds still has a PvP death.
 - **Chris and the PvP world armour stands**, which also repair.

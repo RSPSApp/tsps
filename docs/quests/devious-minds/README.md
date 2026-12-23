@@ -51,8 +51,8 @@ them.
   the medium and giant ones' are the Wiki transcript's. Fill on a pouch does the same as using the orb on it.
 - **Entrana.** The monks don't notice the orb in a pouch; the bare orb is refused.
 - **The theft** (t882-930) plays in a private copy of the island. The tick table is the header of
-  `Cutscene.DeviousMinds.js`. However it is left (logout, death), the pouch is gone, the player is by the altar and
-  the High Priest has the next talk.
+  `Cutscene.DeviousMinds.js`. However it is left (logout, death), the pouch is gone and the High Priest has
+  the next talk; a logout leaves the player by the altar, a death takes its usual respawn without his talk opening.
 - **Colossal pouch.** The Wiki says only that it survives the blast. Giving it back as the plain pouch when the orb is
   placed is our decision.
 - **Lost on death:** the bow-sword, the orb and the large pouch with the orb (Wiki item pages). The monk gives another

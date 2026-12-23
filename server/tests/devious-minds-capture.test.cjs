@@ -91,7 +91,9 @@ function source(f, mobile) {
 test('the monk: the first talk, the start on his own line, and what each talk leaves', async (t) => {
   const f = actor(t, { at: PATERDOMUS });
   assert.deepEqual(wires(f), [0, 0, 0, 0, 0, 0]);
+  record(f, t);
   const said = await talkTo(f, MONK, [3406, 3495, 0], ['Yes.']);
+  assert.equal(f.anims.at(-1), 567, 'the player\'s head on the last line (recording t221), not the monk\'s 590 before it');
   assert.equal(said[0], 'Monk: Good day to you, adventurer.');
   const opening = said.slice(0, said.findIndex((line) => line.startsWith('MENU')));
   assert.equal(opening.length, 7, JSON.stringify(opening));
@@ -556,5 +558,30 @@ test('after the theft the player turns to the High Priest; taken elsewhere, he k
     assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
     assert.deepEqual(wires(f), [40, 2, 2, 1, 1, 1]);
     assert.equal(sceneNpcs(f).length, 0);
+  }
+});
+
+test('dying around the scene\'s ends: no talk over the death or the respawn, and the priest keeps it', async (t) => {
+  for (const ticks of [2, 43, 44, 45, 46, 47]) {
+    const f = actor(t, { stage: 5, at: BY_ALTAR, items: [ORB_POUCH] });
+    await useOnLoc(f, ORB_POUCH, ...CHURCH_ALTAR);
+    const zero = f.animations.find(({ id }) => id === 832).tick;
+    play(f, zero + ticks - f.tick);
+    f.player.setHitpoints(0);
+    assert.equal(f.player.isDyingReturn(), true, `tick ${ticks}`);
+    for (let i = 0; i < 20 && f.player.isDyingReturn(); i++) {
+      play(f, 1);
+      assert.equal(h.shown(f), null, `tick ${ticks}: no talk while dying`);
+      if (i > 0 && f.player.isDyingReturn()) assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, `tick ${ticks}: held while dying`);
+    }
+    assert.equal(f.player.isDyingReturn(), false, `tick ${ticks}: respawned`);
+    play(f, 60);
+    assert.equal(h.shown(f), null, `tick ${ticks}: no talk after the respawn`);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `tick ${ticks}`);
+    assert.deepEqual([varbit(f, 542), varbit(f, 6719), sceneNpcs(f).length], [0, 0, 0], `tick ${ticks}`);
+    assert.deepEqual(wires(f), [40, 2, 2, 1, 1, 1], `tick ${ticks}`);
+    const said = await talkTo(f, PRIEST, [spot(f)[0], spot(f)[1] + 1, 0]);
+    assert.equal(said[0], 'High Priest: The relic! This is a disaster!', `tick ${ticks}`);
+    assert.equal(h.stage(f), 7);
   }
 });

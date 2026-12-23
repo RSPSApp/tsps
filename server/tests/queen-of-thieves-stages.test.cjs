@@ -138,3 +138,20 @@ test("a citizen never moves a later stage back", async (t) => {
   await play(f, npc);
   assert.equal(h.stage(f), 4);
 });
+
+test("before the quest and after it a citizen talks about their own life", async (t) => {
+  const complete = h.quest().completionValue;
+  for (const key of ["POOR_LOOKING_WOMAN_3", "POOR_LOOKING_WOMAN", "POOR_LOOKING_WOMAN_2", "POOR_LOOKING_MAN", "POOR_LOOKING_MAN_2"]) {
+    for (const stage of [0, complete]) {
+      const { f, npc } = meet(t, N[key], CITIZEN, stage);
+      const seen = await play(f, npc);
+      assert.deepEqual(seen.slice(0, 3).map(([text]) => text), [
+        "Hey there, is this where you live?",
+        "Yes it is! Don't look down your nose at me. I have to put up with an awful lot to earn my living, life is a daily struggle.",
+        "Sorry, I am just curious. Why is life so difficult here?",
+      ], `${key} at ${stage}`);
+      assert.ok(seen.length >= 4, "one of the five answers follows");
+      assert.equal(h.stage(f), stage);
+    }
+  }
+});

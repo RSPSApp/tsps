@@ -54,6 +54,13 @@ stay on the Wiki transcript.
   1cd8a386473d4f2b84efdddabdd26aea 7754-7780). A player who walks up to the tree swings two ticks after the last step
   (1cd8a386 tick 7756); one already there swings on the click (the other three). `busy` (12393, named only in 00f9e47a)
   stays on until the box or line closes: ticks 809-816 at the tree, 817-825 at the pad.
+- **fixed** The chest's lock and the dung each came a tick early after a walk, the chest unlocked with one unlock sound
+  where live sends two, planting the plushy took the minimap away for a tick, and Cuthbert's shout was printed a second
+  time as a plain chat line. Live acts two ticks after the last step at both (rsprox.com
+  00f9e47ab3884a55b2c1fd82c66653b4 ticks 1132-1134, 1178, 1239-1245; 5c233a3a07df4e2fa5e7d38ec2bddf4c 1130-1132, 1155,
+  1180-1187; ebad4536d9a847b387ba6cc5a537950c 5331-5333, 5376, 5399-5405; 1cd8a386473d4f2b84efdddabdd26aea 8252-8254,
+  8322, 8390-8393). None of them clicks either from beside it; ours acts at once then (inferred). `busy` (12393, named
+  only in 00f9e47a) is on from the lock to the end of the found box (1134-1184) and for the dung's box (1241-1245).
 - **open** The love letter's "Read" shows three chat lines; no recording shows how live displays it.
   The bed search and its message were also not recorded (plain message here, a plushy-style item box
   is likely).

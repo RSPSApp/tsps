@@ -108,7 +108,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
   const STROM_WALL_OBJECT_ID = 58425; // varbit 18329
   const QUEST_GRYPHON_NPC_IDS = new Set([15009, 15010]); // the lair's and the Little Pearl's
   const PALM_OBJECT_IDS = new Set([58415, 58416, 58417]); // island palms, Shake
-  const WEST_CAVE_OBJECT_ID = 57908; // the west gryphon caves, shut until the quest is done
+  const GRYPHON_CAVE_OBJECT_IDS = new Set([57908, 57915]); // the west and east gryphon caves, shut until the quest is done
   // The five finds in order (capture 3456): other plants and rockslides show nothing.
   const TRAIL = [
     { objectId: 58445, x: 3167, y: 2410 }, // the monument in town
@@ -786,10 +786,13 @@ module.exports = function registerTroubledTortugansQuest(api) {
     return true;
   }
 
-  /** The other gryphon caves are the quest's reward (Wiki: the ability to fight gryphons). */
-  function guardWestCaves(event) {
+  /**
+   * The other gryphon caves are the quest's reward (Wiki: the ability to fight gryphons). The line is
+   * the west cave's; no source has the east cave's, so it uses the same one.
+   */
+  function guardGryphonCaves(event) {
     const { player, objectId, option } = event;
-    if (event.handled || objectId !== WEST_CAVE_OBJECT_ID || option?.toLowerCase() !== "enter"
+    if (event.handled || !GRYPHON_CAVE_OBJECT_IDS.has(objectId) || option?.toLowerCase() !== "enter"
       || quest.isComplete(player)) return;
     event.handled = true;
     player.sendMessage("You approach the entry, but hear a loud screeching coming from within. You decide it's best not to enter.");
@@ -1028,7 +1031,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
   api.onObjectInteraction("Cave exit", { Exit: Lair.exit, "Quick-exit": Lair.exit });
   api.onObjectInteraction("Mooring point", { Escape: Pearl.escape, "Quick-escape": Pearl.escape });
   api.onBeforeObjectInteraction(Pearl.beforeMooring);
-  api.onBeforeObjectInteraction(guardWestCaves);
+  api.onBeforeObjectInteraction(guardGryphonCaves);
   api.onNpcDeath(handleNpcDeath);
   api.onCustomEvent("npc-drops:claim", claimQuestDrops);
   api.onCustomEvent("sailing:boarded", handleBoarded);

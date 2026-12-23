@@ -246,6 +246,8 @@ With auto-equip on, the next tick puts the worn items back on, and in revision 2
   - `deaths-office:exit` { player, destination } can change where the portal leads, and
     `deaths-office:left` { player, destination } follows once it has.
   - Hardcore Worlds use all six ([hardcore-worlds.md](hardcore-worlds.md)).
+- `deaths-office:outside` { player, tile } answers the portal's tile for a player who is in the office or
+  logged out in it: a boss's loot for one who has lost connection lies there (Nex, the Nightmare).
 
 ## Death's Coffer (captured)
 - **Sacrifice** opens `death_coffer` (670) with `death_coffer_side` (671) over the inventory (`interface_inv_init`, "Select"), the display blank.

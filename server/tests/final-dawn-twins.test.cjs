@@ -543,11 +543,8 @@ test("Lucius' special lands on nobody who left the fight in its windup: teleport
       }
       lucius.animations.length = 0;
       if (cast != null && mode === "respawn" && i === cast + 6) {
-        assert.ok(p.getHitpoints() > 0 && p.isDyingFunction?.() !== true, "respawned before the landing");
-        // Back in the arena in the new life, off the safe spot, the tick before it lands.
-        p.moveTo(spot.getLocation().transform(-3, 0));
-        p.setNeedsPlacement(false);
-        magicPrayer(p, true);
+        // A death takes seven ticks, so it ends as the special lands: it lands on one still dying, who takes nothing.
+        assert.ok(p.getHitpoints() === 0 && p.isDyingReturn(), "still dying as it lands");
         p.log.length = 0;
       }
       if (cast != null && i > cast + (mode === "respawn" ? 6 : 0) && i <= cast + 9) {
@@ -558,7 +555,8 @@ test("Lucius' special lands on nobody who left the fight in its windup: teleport
     assert.ok(cast != null, "he cast it");
     assert.ok(!events.some((e) => e.graphic === Twins._test.SPOT.luciusSpecialImpact), `${mode}: no impact ${JSON.stringify(events)}`);
     assert.ok(!events.some((e) => e.message === PRAYERS_DISABLED), `${mode}: no prayer loss`);
-    assert.equal(core.PrayerHandler.isActivated(p, core.PrayerHandler.PROTECT_FROM_MAGIC), true, `${mode}: the prayer stays on`);
+    // A death ends the prayers; the one who teleported out keeps theirs.
+    if (mode === "teleport") assert.equal(core.PrayerHandler.isActivated(p, core.PrayerHandler.PROTECT_FROM_MAGIC), true, `${mode}: the prayer stays on`);
     assert.equal(p.getHitpoints(), 99, `${mode}: no damage`);
     assert.ok(events.some((e) => e.spotGone === true), `${mode}: the safe spot still goes`);
     for (const npc of [...twinsOf(), ...safeSpots()]) PM.removeNpc(npc);

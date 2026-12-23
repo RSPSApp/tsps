@@ -1752,5 +1752,5 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   settleAtShutdown(api, dampTinderbox);
-  api.onCustomEvent("player:dying", handleDying);
+  api.onCustomEvent("player:death-held", handleDying);
 };

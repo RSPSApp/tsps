@@ -149,6 +149,6 @@ module.exports = {
   register(pluginApi) {
     api = pluginApi;
     core = pluginApi.core;
-    pluginApi.onCustomEvent("player:dying", retribute);
+    pluginApi.onCustomEvent("player:death-held", retribute);
   },
 };

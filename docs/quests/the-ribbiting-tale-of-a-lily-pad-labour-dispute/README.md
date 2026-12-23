@@ -32,12 +32,6 @@ stay on the Wiki transcript.
   1294-1307, 5c233a3a07df4e2fa5e7d38ec2bddf4c 1215-1231, ebad4536d9a847b387ba6cc5a537950c 5430-5445,
   1cd8a386473d4f2b84efdddabdd26aea from 8573). Clicks on Marcellus meanwhile do nothing in two of them; ours ignores
   every world click then.
-- **open** The recorded wording differs from the Wiki transcript the dialogue is generated from:
-  "Well," with a comma in about twenty lines ("Well, provided that doesn't happen", "Well, I had a
-  chat with them"), "Cuthbert." in place of "Cuthbert?", "This is a dark day" in place of "This is
-  dark day", and the introduction line that ends "Mr Lonesome over there is" / "Cuthbert." as two
-  lines. The dumper correction is merged (RSPSApp/osrsreboxed-db#181) but not imported yet, so the
-  quest still says the Wiki's words.
 - **fixed** Every line showed the default chat head. Each of the 191 different lines in the four public recordings now
   has the head they give it (the spoken lines at rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 ticks 369-400, 433-541,
   568-626, 658-742, 760-802, 812, 839-973, 1000-1039, 1072-1099, 1212-1219, 1285-1292, 1301-1304 and 1333-1365;

@@ -36,7 +36,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const {
     Animation, Boundary, CountdownTask, DialogueChainBuilder, ActionDialogue,
     ChatType, GameObject, Graphic, Location, ObjectManager, PrivateArea,
-    StatementDialogue, TaskManager,
+    StatementDialogue, Task, TaskManager,
     Equipment,
     ItemIdentifiers,
     NpcIdentifiers,
@@ -169,12 +169,16 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const CHEST_CODE_ROW = 3511;
   const NALIA_CODE = 334490; // Captured resume_p_countdialog value for the NALIA combination.
   const FADE_UID = (161 << 16) | 1;
+  const MINIMAP_STATE_VARBIT = 6719; // minimap_state
+  const MINIMAP_OFF = 2;
+  const DUNG_CHECK_TICKS = 4;
   const HOP_VARIANT = "democracy-at-work-watching-the-frog-hop-off";
   const TERMS_VARIANT = "peace-talks-talking-to-gary-or-sue";
   const scenes = new WeakMap();
   const pendingChests = new WeakMap();
   const playerTasks = new WeakMap();
   const actions = new WeakSet();
+  const checkingDung = new WeakSet();
   const acceptedStarts = new WeakSet();
   const HEADS = { Marcellus: 13401, Gary: 13402, Dave: 13403, Sue: 13404, Jane: 13405, Cuthbert: 13406 };
   const HOP_ACTORS = [
@@ -552,6 +556,9 @@ module.exports = function registerRibbitingTaleQuest(api) {
         }
         event.box = { items: [PLUSHY_ITEM_ID] }; // captures 1695, 105696, 106075: a plushy item box
         return;
+      case "1Fi7pF": // Marcellus goes to check on the dung
+        checkDung(player, event);
+        return;
       case "dYtaJi": // sabotaged the lily pad
         return;
       case "6_EtxY": // placed the plushy in the dung
@@ -568,6 +575,61 @@ module.exports = function registerRibbitingTaleQuest(api) {
       default:
         return;
     }
+  }
+
+  /**
+   * Marcellus goes to look, in all four public recordings (rsprox.com 00f9e47a ticks 1294-1307, 5c233a3a 1215-1231,
+   * ebad4536 5430-5445, 1cd8a386 from 8573): the box and the fade out come on one tick, the minimap goes off the next,
+   * and on the fourth the screen and the minimap come back and the box gets its continue. Until then the player is held:
+   * ebad4536 and 5c233a3a click Marcellus twice for nothing.
+   */
+  function checkDung(player, event) {
+    event.box = { statement: true, holdTicks: DUNG_CHECK_TICKS };
+    const sender = player.getPacketSender();
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const start = player.getLocation().clone();
+    checkingDung.add(player);
+    fade(player, true);
+    // Not keyed by the player: whatever cancels a player's tasks would leave them held in the dark.
+    let ticks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (!player.isRegistered()) {
+          checkingDung.delete(player);
+          return void this.stop();
+        }
+        ticks++;
+        const here = !player.isDyingReturn() && player.getHitpoints() > 0 && player.getLocation().equals(start);
+        if (here && ticks < DUNG_CHECK_TICKS) {
+          if (ticks === 1) sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+          return;
+        }
+        this.stop();
+        checkingDung.delete(player);
+        if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+        sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+        fade(player, false);
+        if (!here) sender.sendInterfaceRemoval(); // moved or killed: the talk is over
+        closeFadeAfterTalk(player);
+      }
+    })(1));
+  }
+
+  /** World clicks are ignored while Marcellus is gone: they would close the box. */
+  function ignoreInputWhileChecking(input) {
+    if (checkingDung.has(input.player)) input.handled = true;
+  }
+
+  /** The clear overlay stays up for the talk, as live's does; one that breaks off closes it the next tick. */
+  function closeFadeAfterTalk(player) {
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (player.isRegistered() && player.getDialogueManager().getCurrent()) return;
+        this.stop();
+        if (player.isRegistered() && !scenes.has(player)) player.getPacketSender().closeSubInterface(FADE_UID);
+      }
+    })(1));
   }
 
   function handleAction(event) {
@@ -597,13 +659,8 @@ module.exports = function registerRibbitingTaleQuest(api) {
         event.handled = true;
         finishHop(player);
         return;
-      case "vUhq-Q": // Marcellus checks the dung behind the recorded fade.
+      case "vUhq-Q": // the fade comes with the box that follows it (checkDung)
         event.handled = true;
-        freeze(player); fade(player, true);
-        later(player, 4, () => fade(player, false));
-        later(player, 6, () => startTranscript(api, player, MARCELLUS_NPC_ID, PAGE,
-          "peace-talks-telling-marcellus-of-the-evidence", steps => steps.slice(steps.findIndex(step => step.id === stepId) + 1)));
-        later(player, 8, () => player.getPacketSender().closeSubInterface(FADE_UID));
         return;
       default:
         return;
@@ -662,6 +719,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
         event.before = () => advance(player, STAGE_BLAME);
       } else if (stage === STAGE_CUTHBERT_DEAD && text.includes("Tell them we have a deal")) {
         event.before = () => advance(player, STAGE_ACCEPTED);
+        event.after = () => player.getPacketSender().closeSubInterface(FADE_UID);
       }
       return;
     }
@@ -1059,6 +1117,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("player:world-input", ignoreInputWhileChecking);
   api.onItemAction(handleItemAction);
   api.onObjectRoute(approachLilyPad);
   api.onObjectClick([LILY_PAD_MULTILOC_ID, ObjectIdentifiers.LILY_PAD_2], 1, handleLilyPad);

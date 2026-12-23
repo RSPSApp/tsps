@@ -27,6 +27,13 @@ stay on the Wiki transcript.
 
 ## Findings
 
+- **fixed** While Marcellus checked the dung the chatbox was empty, "Marcellus goes to check on the dung..." came as a
+  chat line two ticks after the light, and the talk went on by itself. Live opens the box with those words on the tick
+  the screen fades out, takes the minimap away the tick after, and four ticks in brings both back and gives the box its
+  "Click here to continue"; the clear overlay closes with the talk (rsprox.com 00f9e47ab3884a55b2c1fd82c66653b4 ticks
+  1294-1307, 5c233a3a07df4e2fa5e7d38ec2bddf4c 1215-1231, ebad4536d9a847b387ba6cc5a537950c 5430-5445,
+  1cd8a386473d4f2b84efdddabdd26aea from 8573). Clicks on Marcellus meanwhile do nothing in two of them; ours ignores
+  every world click then.
 - **open** The recorded wording differs from the Wiki transcript the dialogue is generated from:
   "Well," with a comma in about twenty lines ("Well, provided that doesn't happen", "Well, I had a
   chat with them"), "Cuthbert." in place of "Cuthbert?", "This is a dark day" in place of "This is

@@ -884,6 +884,19 @@ function firemakingComplete(request) {
   if (request?.player) request.complete = state(request.player).pyreShips === TOLD;
 }
 
+/**
+ * "barbarian-training:sections-complete" { player, sections, complete }: whether Otto has been told of each
+ * of `sections`: "fishing" (rod and barehanded), "firemaking" (the bow fire, not the pyre ship), "smithing".
+ */
+const SECTION_COMPLETE = {
+  fishing: finishedFishing,
+  firemaking: (player) => state(player).firemaking === TOLD,
+  smithing: learnedHastae,
+};
+function sectionsComplete(request) {
+  if (request?.player) request.complete = request.sections.every((section) => SECTION_COMPLETE[section](request.player));
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = api.core;
@@ -891,6 +904,7 @@ function attach(pluginApi) {
   hastae = Hastae.createHastae(api, { play, ask, near, restricted, canConvertSpears, learnedHastae });
   api.onCustomEvent("quest:complete-all-miniquests", completeForCommand);
   api.onCustomEvent("barbarian-training:firemaking-complete", firemakingComplete);
+  api.onCustomEvent("barbarian-training:sections-complete", sectionsComplete);
   api.onCustomEvent("barbarian-training:farming-stage", farmingStage);
   api.onPlayerLogin(loggedIn);
   api.onBeforeNpcInteraction(talkToOtto);

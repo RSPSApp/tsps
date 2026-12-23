@@ -4689,11 +4689,18 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return request.claimed === true;
   }
 
+  /** The council members freed: the subquests the chest's stock and its weapons count (Wiki: Culinaromancer's Chest). */
+  const rescueCount = (player) => (flags(player) & ALL_RESCUES).toString(2).replaceAll("0", "").length;
+
+  /** "recipe-for-disaster:subquests" { player, count }: 0 to 8; a finished quest means every rescue. */
+  function answerSubquests(request) {
+    if (request?.player) request.count = quest.isComplete(request.player) ? 8 : rescueCount(request.player);
+  }
+
   function chestShopName(player, food) {
     const variants = food ? CHEST_FOOD_VARIANTS : CHEST_ITEM_VARIANTS;
     if (quest.isComplete(player)) return `${CHEST_SHOP} (${variants[chestDiscount(player) ? 1 : 0]})`;
-    const rescued = (flags(player) & ALL_RESCUES).toString(2).replaceAll("0", "").length;
-    return `${CHEST_SHOP} (${variants[rescued + 2]})`;
+    return `${CHEST_SHOP} (${variants[rescueCount(player) + 2]})`;
   }
 
   // Apply the canonical full-stock coefficients before rounding. Stock-dependent
@@ -5570,6 +5577,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
+  api.onCustomEvent("recipe-for-disaster:subquests", answerSubquests);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:line", handleStartLine);
   api.onCustomEvent("recipe-for-disaster:rescue-status", handleRescueStatusQuery);

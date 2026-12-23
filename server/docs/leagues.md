@@ -164,6 +164,7 @@ relics are the first askers; nothing changes when nobody answers):
 | `agility:course-item` | Agility, as an obstacle's own find is handed over (Prifddinas's portal shard) | `{ player, course, itemId, amount }`: `amount` may change; what the inventory can't take goes to the floor |
 | `skills:level-boost` | Crafting, Smithing, Herblore, Fletching and Cooking, where they check their own level | `{ player, skill, boost }`: an invisible boost |
 | `skills:actions-per-cycle` | every make-X loop of those five skills (smithing sessions, fletching, mixing, cleaning, the crafting loops, pottery, cooking) | `{ player, skill, kind, recipe?, actions }`: how many items one cycle makes; `kind` names the loop (`smelt`, `smith`, `cannonballs`, the fletching group, `mix`, `clean`, `gems`, `leather`, ...) |
+| `skills:action-scheduled` | SkillActions and repeating Crafting sessions | `{ player, skill, ticks }` reports the final wait after content, tools and world speed. Golden God holds automatic alchemy through this wait. |
 | `skills:action-interval` | Mining, Woodcutting, Cooking (fires, ranges), Firemaking, BoneAltars, Fletching, Smithing sessions, Crafting loops and pottery, Farming (rake, harvest), core alchemy, Superheat Item, jewellery enchanting, Transmute's casts, Wintertodt (roots chopped and fletched, a brazier lit), Tempoross (harpooning) (`SkillActions.actionInterval`) | `{ player, skill, kind, ticks }`: the ticks to the loop's next roll, item, offering or cast; a listener may lower `ticks` (never under 1); a tool's saving (a fletching knife's tick) comes off after the answer, so the two stack; `kind` names the loop (`mine`, `chop`, `cook`, `light`, `tend`, `offer`, the fletching group, a smithing session's type, a crafting kind, `rake`, `harvest`, `alchemy`, `superheat`, `enchant`, `transmute`, `roots` (Woodcutting and Fletching at Wintertodt), `brazier`, `tempoross`) |
 | `skills:produced` | each product of those loops | `{ player, skill, itemId, amount, xp }` once it is made |
 | `herblore:mix` | Herblore, before a potion's ingredients go | `{ player, recipe, consume, returns, productId }`: a listener may lower a `consume` or `returns` count or change the product |
@@ -1564,10 +1565,15 @@ Tier 1 counts once the character chose its first relic.
   the time, as recorded), oak, willow, teak and mahogany 2, maple 14, yew and magic 19 (maple is recorded in Leagues VI only,
   mahogany in Leagues V only; both leagues use the one time). Every other rock, tree and NPC takes a third of its time (`divisor` 3, at least a tick; Wiki
   "3x in most cases", "much higher" for some, such as runite rocks: the rest is ours, no recording of NPC respawns).
-  Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`) and `npc:respawn-ticks`.
+  Respawning ground items take a third too, as recorded in both leagues: a 100-tick item is back in 22 to 28 ticks in Leagues V
+  (rsprox 227/00069, 227/01718 and 227/01788) and 23 to 29 in Leagues VI (237/01098, 237/01102 and 237/01108), a 30-tick one in
+  6 to 7 (227/00086, 227/01710) and 7 to 8 (237/01104, 237/01108). Live also shortens every wait by the players on the world
+  ([Wiki](https://oldschool.runescape.wiki/w/Item_spawn)), which no world here does.
+  Hooks `mining:respawn-ticks`, `woodcutting:deplete-tree` (`tree`, `respawnTicks`), `npc:respawn-ticks` and
+  `ground-item:respawn` (`item`, `ticks`).
   A tree on a farming patch keeps the main game's wait (`patchTicks` of `woodcutting:deplete-tree`): in Leagues V a magic
   patch's stump stood at least 96 ticks (rsprox 910435 ticks 4324-4420) and a yew's 43 until it was dug up (910375 ticks 831-874).
-  Ground items are not covered. In the Mining Guild's members' area the guild's halving runs first: a
+  In the Mining Guild's members' area the guild's halving runs first: a
   recorded rock time replaces it (coal stays 11), while an unrecorded rock takes half and then a third
   (ours: no recording of a league character in the guild).
 - **Minigame experience** (Raging Echoes, always): Soul Wars and Pest Control sell none
@@ -1642,9 +1648,10 @@ Tier 1 counts once the character chose its first relic.
   (`Vale offerings`; 1/100 times the uniques' boosts averaged by their weights, so each keeps its
   share), each high-tier seed pack roll's Hespori seed (`Seed pack`; its own chance that many
   times, the other seeds sharing the rest), a silver chest's runescroll roll (`Shades of
-  Mort'ton`) and a glory's 1/25,000 at the Fountain of Rune (`Fountain of Rune`).
-  Sources in the data that nothing asks for yet: the Shrine, chewed bones (no dragon full helm
-  from them here) and the Volcanic Mine ore pack.
+  Mort'ton`), a glory's 1/25,000 at the Fountain of Rune (`Fountain of Rune`), the Volcanic Mine
+  ore pack's 1/100 dragon pickaxe (`Ore pack (Volcanic Mine)`) and the 1/256 dragon full helm from
+  chewed bones on a funeral pyre (`Chewed bones`).
+  The one source in the data that nothing asks for yet is the Shrine.
 - **Minigame points** (Trailblazer Reloaded 3x/5x/8x from tiers 2/5/7; Raging Echoes and Demonic
   Pacts 4x/8x from tiers 1/4): a minigame asks `minigame:points { player, minigame, points }` as it awards and
   the league multiplies `points` (floored) when the passive's `minigames` (leagues.json) lists it. Other
@@ -3162,7 +3169,7 @@ animation and the completing flower also blooms. See [Vale Totems](../../docs/va
   plain battlestaff is not an elemental one). "Equip any piece of Crystal Armour" and the full set are
   the helm, body and legs, including a degraded piece. "Equip a piece of Beekeeper's Outfit" is the
   outfit page's pieces. "Equip a full set of tier 5 Shayzien armour", of Graceful and of the prospector
-  kit are those pages' pieces (a graceful recolour shares the cache's name, so it is the same set).
+  kit are those pages' pieces (a graceful recolour shares the cache's name, so it is the same set). Trailblazer Reloaded's prospector outfit also takes golden pieces, mixed (6 December 2023 changes).
   "Equip a completed God Book" is the six books; "Equip a Damaged God
   book" is the cache's "Damaged book". "Equip any Team cape in the Wilderness" is the cache's team
   capes, worn there. "Equip any Godsword"/"any spear (kp)" and the recoloured Graceful, the guild

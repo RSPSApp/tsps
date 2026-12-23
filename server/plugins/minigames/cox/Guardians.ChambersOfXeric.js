@@ -5,7 +5,7 @@
  * whoever tries to slip between them is knocked back.
  *
  * Wiki (Guardian (Chambers of Xeric); Chambers of Xeric, Gaining points):
- * - Only pickaxes hurt them, the damage times (50 + Mining + the pickaxe's level) / 150, the
+ * - Only pickaxes hurt them, by their own melee attacks and not a spell cast with one worn, the damage times (50 + Mining + the pickaxe's level) / 150, the
  *   pickaxe's level counting no higher than a dragon pickaxe's.
  * - Hitpoints: 151 x (1 + team / 2) + average Mining x team.
  * - Melee (max 20, 33 in Challenge Mode; attack speed 4), and now and then a stomp hitting a 3x3
@@ -13,10 +13,10 @@
  *   gives it (20 Normal, 33 Challenge Mode), grown with the scaled Strength.
  * - Stepping between them gets you knocked back for moderate damage, and some points.
  * - 3-5 each of buchu, noxifer and golpar seeds from each. Challenge Mode hitpoints 375 (+50%).
- * rsprox captures (recordings 820, 3282, 3389):
+ * rsprox captures (recordings 820, 3282, 3389, 930011, 930012):
  * - The gap is two tiles deep. Stepping on its far row (variants 1 and 2 checked): both guardians
- *   sweep (440) with sound 2524 (range 4) at the gap; the player is thrown a tile back to the
- *   near row (exact move over 10 client cycles, anim 1258, still facing the gap), takes a hit
+ *   sweep (440), each with sound 2524 (range 4) on the far row beside it; the player is thrown a tile back to the
+ *   near row (exact move over 10 client cycles, anim 1258, facing the way they are thrown), takes a hit
  *   from each living one on that tick (seen: 5, 7, 14, 15), and gets 38 points from each. The
  *   near row is safe to stand on.
  * - Melee: 1203 with sound 2533 (range 6), landing that tick. Stomp (about 1 in 4 up close, and
@@ -27,13 +27,13 @@
  *   tile that is.
  * - Crumbling: 836 with sound 977 (range 6); 2 ticks later the guardian turns to its remains (id
  *   + 2) with "The Stone Guardian slain by <name> dropped seeds for all." and the seeds on the
- *   near row beside it; with both down, the gap opens 3 ticks after the second.
- * - The 7570 stands on the first of each room's guardian tiles. Tiles fitted in all three
- *   recordings (variant 1 turned 1 and 3, variant 2 unturned). No capture has variant 0.
+ *   far row beside it; with both down, the gap opens 3 ticks after the second.
+ * - The 7570 stands on the first of each room's guardian tiles. Tiles fitted in all five
+ *   recordings (variant 1 turned 1 and 3, variant 2 unturned), the blockers past the far row on the way
+ *   on. No capture has variant 0.
  * - Solo totals of 220 at Mining 68 and 377 at 99 in Challenge Mode: a hitpoint over the Wiki's
  *   formula each time, which is kept here. Challenge Mode's +50% holds.
- * Not on the Wiki and not in any capture: the invisible blockers (26209) past the far row, only
- *   there to stop a run skipping it; knock-back damage (each guardian 0-15); the stomp's base (the
+ * Not on the Wiki and not in any capture: knock-back damage (each guardian 0-15); the stomp's base (the
  *   Wiki's max hit too, so 20 Normal and 33 Challenge Mode, where the captures saw a stomp of 29
  *   at solo Challenge Mode).
  */
@@ -57,11 +57,11 @@ const SEEDS_EACH = { MIN: 3, MAX: 5 };
 /** Cache tiles by version: the two guardians, then the gap's far row. */
 const GUARDIAN_TILES = [
   [{ x: 3276, y: 5265 }, { x: 3276, y: 5269 }, { x: 3276, y: 5267 }, { x: 3276, y: 5268 }],
-  [{ x: 3312, y: 5271 }, { x: 3308, y: 5271 }, { x: 3310, y: 5271 }, { x: 3311, y: 5271 }],
-  [{ x: 3344, y: 5268 }, { x: 3344, y: 5272 }, { x: 3344, y: 5271 }, { x: 3344, y: 5270 }],
+  [{ x: 3312, y: 5271 }, { x: 3308, y: 5271 }, { x: 3310, y: 5272 }, { x: 3311, y: 5272 }],
+  [{ x: 3344, y: 5268 }, { x: 3344, y: 5272 }, { x: 3345, y: 5271 }, { x: 3345, y: 5270 }],
 ];
 /** Past the far row, the same order. */
-const BLOCKED_TILES = [[{ x: 3275, y: 5267 }, { x: 3275, y: 5268 }], [{ x: 3310, y: 5270 }, { x: 3311, y: 5270 }], [{ x: 3343, y: 5271 }, { x: 3343, y: 5270 }]];
+const BLOCKED_TILES = [[{ x: 3275, y: 5267 }, { x: 3275, y: 5268 }], [{ x: 3310, y: 5273 }, { x: 3311, y: 5273 }], [{ x: 3346, y: 5271 }, { x: 3346, y: 5270 }]];
 
 /** Wiki: 151 x (1 + team / 2) + average Mining x team. */
 function guardianHitpoints(team, averageMining, challenge) {
@@ -69,17 +69,20 @@ function guardianHitpoints(team, averageMining, challenge) {
   return challenge ? Math.floor(hitpoints * 1.5) : hitpoints;
 }
 
-/** Wiki: (50 + Mining + pickaxe level, at most a dragon pickaxe's) / 150; 0 without a pickaxe. */
+/**
+ * Wiki: (50 + Mining + pickaxe level, at most a dragon pickaxe's) / 150; 0 without a pickaxe, or for a `hit` that isn't
+ * the pickaxe's own ("all other sources of damage will not count"): a spell cast or a missile that lands while one is worn.
+ */
 function pickaxeFactor(player, hit) {
-  const { Equipment } = Shared.core();
+  const { CombatType, Equipment } = Shared.core();
+  if (hit && hit.getCombatType() !== CombatType.MELEE) return 0;
   const weapon = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId?.();
   // Any pickaxe Mining knows (crystal, 3rd age, trailblazer...), by the level it needs.
   const request = { itemId: weapon, pickaxe: null };
   Shared.api().emitCustomEvent("mining:pickaxe", request);
   let pickaxe = request.pickaxe;
   // Barbarian Gathering's empty hands punch as a dragon pickaxe or better (Wiki): content's stand-in ("mining:tool").
-  // Only a punch or kick: a spell cast with empty hands is not one.
-  if (!pickaxe && !(weapon > 0) && (!hit || hit.getCombatType() === Shared.core().CombatType.MELEE)) {
+  if (!pickaxe && !(weapon > 0)) {
     const hands = { player, pickaxes: require("../../skills/Mining.plugin").PICKAXES, pickaxe: null };
     Shared.api().emitCustomEvent("mining:tool", hands);
     pickaxe = hands.pickaxe && { rank: DRAGON_PICKAXE_LEVEL };
@@ -142,6 +145,12 @@ class GuardiansRoom extends Raid.Room {
     }
   }
 
+  /** The far row's tile beside a guardian: where its sweep sounds and its seeds land. */
+  farTileBy(npc) {
+    const at = npc.getLocation();
+    return [...this.behind].sort((a, b) => a.getDistance(at) - b.getDistance(at))[0];
+  }
+
   /** On the far row: both sweep; thrown a tile back to the near row, a hit and 38 points from each. */
   knockBack(player, index) {
     const living = this.living();
@@ -150,14 +159,14 @@ class GuardiansRoom extends Raid.Room {
     for (const guardian of living) {
       guardian.setPositionToFace(player.getLocation());
       Shared.animate(guardian, ANIM.SWEEP);
+      Shared.areaSound(this.raiders(), SOUND.SWEEP, this.farTileBy(guardian), { range: 4 });
     }
-    for (const tile of this.blocked) Shared.areaSound(this.raiders(), SOUND.SWEEP, tile, { range: 4 });
     const at = player.getLocation();
     const past = this.blocked[index];
     const dx = Math.sign(at.getX() - past.getX());
     const dy = Math.sign(at.getY() - past.getY());
-    // Facing the gap as they go: thrown east they face west (512).
-    const direction = dx > 0 ? 512 : dx < 0 ? 1536 : dy > 0 ? 0 : 1024;
+    // Facing the way they are thrown (rsprox 3282 t6457, 820 t1690/t4235). Indexes: north, east, south, west.
+    const direction = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 0 : 2;
     const { ForceMovement, ForceMovementTask, Location, TaskManager } = Shared.core();
     player.getMovementQueue().reset();
     TaskManager.submit(new ForceMovementTask(player, 1,
@@ -222,6 +231,11 @@ class GuardiansRoom extends Raid.Room {
     return npc.__coxCrumbled === true || hit.isStatusDamage?.() === true || !attacker?.isPlayer?.() || pickaxeFactor(attacker.getAsPlayer(), hit) === 0;
   }
 
+  /** Wiki: "all other sources of damage will not count"; a rebound is not the pickaxe's. */
+  blocksRebounds(npc) {
+    return this.guardians.includes(npc);
+  }
+
   /** What lands once it has crumbled does nothing: its remains are kept at 1 hitpoint. */
   modifyHit(npc, hit) {
     if (!this.guardians.includes(npc) || (!npc.__coxCrumbled && hit.rolledResistance)) return;
@@ -270,21 +284,16 @@ class GuardiansRoom extends Raid.Room {
     return true;
   }
 
-  /** Kept alive as its remains, a guardian's drop is the room's to make: on the near row beside it. */
+  /** Kept alive as its remains, a guardian's drop is the room's to make: on the far row beside it. */
   dropSeeds(npc, killer) {
     const owner = killer?.isRegistered?.() ? killer : this.raiders()[0];
     if (!owner) return;
     for (const player of this.raid.players) {
       Shared.raidMessage(player, `The Stone Guardian slain by ${Shared.displayName(owner)} dropped seeds for all.`);
     }
-    const { Item, ItemOnGroundManager, Location } = Shared.core();
-    const at = npc.getLocation();
-    const nearest = this.behind.map((tile, index) => ({ tile, index }))
-      .sort((a, b) => a.tile.getDistance(at) - b.tile.getDistance(at))[0];
-    const far = nearest.tile;
-    const past = this.blocked[nearest.index];
-    const near = new Location(far.getX() * 2 - past.getX(), far.getY() * 2 - past.getY(), far.getZ());
-    for (const id of SEEDS) ItemOnGroundManager.registerLocation(owner, new Item(id, Shared.random(SEEDS_EACH.MIN, SEEDS_EACH.MAX)), near, undefined, { public: true });
+    const { Item, ItemOnGroundManager } = Shared.core();
+    const tile = this.farTileBy(npc);
+    for (const id of SEEDS) ItemOnGroundManager.registerLocation(owner, new Item(id, Shared.random(SEEDS_EACH.MIN, SEEDS_EACH.MAX)), tile, undefined, { public: true });
   }
 }
 

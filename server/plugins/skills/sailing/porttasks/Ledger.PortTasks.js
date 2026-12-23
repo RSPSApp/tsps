@@ -17,6 +17,8 @@ const BAG_XP = [400, 1000, 2500, 6000];
 const REWARD_BAG_CHANCE = 1 / 5;
 const SHARK_PAINT = 32090;
 const SHARK_PAINT_CHANCE = 1 / 36;
+/** rsprox 242/900167, 242/912183, 243/922369 (rev 235 said "recieved"). */
+const PAINT_MESSAGE = "@mes_hl_pur@You've received some paint!";
 
 const HANDS_FULL = "You cannot pick up any cargo as your hands are full.";
 const CREW_HELP = ", but your crew can help with that.";
@@ -160,6 +162,12 @@ function rewardBag(task, random = Math.random) {
   return random() < REWARD_BAG_CHANCE && reward ? reward : common.DATA.coinBags[size];
 }
 
+/** "You have finished the <task> port task and been given 1 x Tiny port coin bag as payment." (rsprox 242/900167, 243/922369). */
+function finishedLine(task, itemId, amount) {
+  const name = common.core().CacheDefinitions.getItem(itemId)?.name;
+  return `You have finished the ${common.blue(task.name)} port task and been given ${common.blue(`${amount} x ${name}`)} as payment.`;
+}
+
 /** Gives a reward, or keeps it for the port master's Claim-rewards when the inventory is full. */
 function give(player, itemId) {
   const inventory = player.getInventory();
@@ -172,12 +180,14 @@ function give(player, itemId) {
 
 /**
  * The shark paint a finished courier or bounty task may add. It is logged as it is won, with the popup on the same
- * tick (rsprox 242/912183 t1742), also when it waits at the port master: claiming it there logs nothing more.
+ * tick and the paint's own line after it (rsprox 242/912183 t1742), also when it waits at the port master: claiming it
+ * there logs and says nothing more.
  */
 function rollSharkPaint(player, random = Math.random) {
   if (random() >= SHARK_PAINT_CHANCE) return;
   give(player, SHARK_PAINT);
   common.core().PluginManager.emitCustomEvent("collection-log:obtain", { player, itemId: SHARK_PAINT, amount: 1 });
+  player.sendMessage(PAINT_MESSAGE);
 }
 
 /** Tasks completed in all and today (the day's count restarts at midnight, UTC). */
@@ -196,8 +206,9 @@ function complete(player, index, task, random = Math.random) {
   held[index] = null;
   common.setSlots(player, held);
   player.getSkillManager().addExperiences(Skill.SAILING, task.xp);
-  if (task.noReward !== true) {
-    give(player, rewardBag(task, random));
+  const bag = task.noReward === true ? null : rewardBag(task, random);
+  if (bag !== null) {
+    give(player, bag);
     rollSharkPaint(player, random);
   }
   countCompletion(player);
@@ -208,7 +219,8 @@ function complete(player, index, task, random = Math.random) {
     itemBox(player, task.crate, `You deliver the ${common.crateName(task.crate)}.`);
     return;
   }
-  player.sendMessage(`You have finished the ${common.blue(task.name)} port task.`);
+  // One that pays nothing (Prying Times' looty) names no payment, rsprox 235/03455 t1113.
+  player.sendMessage(bag === null ? `You have finished the ${common.blue(task.name)} port task.` : finishedLine(task, bag, 1));
   itemBox(player, task.crate, `You deliver the ${common.crateName(task.crate)} and complete your courier task!`);
 }
 
@@ -336,5 +348,6 @@ module.exports.depositWarningText = depositWarningText;
 module.exports.DEPOSIT_OPTIONS = DEPOSIT_OPTIONS;
 module.exports.DEPOSIT_WARNING_VARBIT = DEPOSIT_WARNING_VARBIT;
 module.exports.rollSharkPaint = rollSharkPaint;
+module.exports.finishedLine = finishedLine;
 module.exports.SHARK_PAINT = SHARK_PAINT;
 module.exports.SHARK_PAINT_CHANCE = SHARK_PAINT_CHANCE;

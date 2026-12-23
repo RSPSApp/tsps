@@ -5,7 +5,7 @@ const { Worker } = require("worker_threads");
 const { PrayerData } = require("../../src/main/typescript/elvarg/game/content/PrayerHandler");
 const { Skills } = require("../../src/main/typescript/elvarg/game/content/skill/SkillManager");
 const { PlayerPersistence } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerPersistence");
-const { MAIN_PROFILE, profileStorageKey } = PlayerPersistence;
+const { MAIN_PROFILE, profileStorageKey, SaveLinks } = PlayerPersistence;
 const { PlayerSave } = require("../../src/main/typescript/elvarg/game/entity/impl/player/persistence/PlayerSave");
 const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
@@ -22,6 +22,8 @@ const { validateSerializedSave } = require("./ValidateSave.SqlitePlayerPersisten
 
 /** Consecutive startup failures before flushing reports an unavailable writer. */
 const MAX_WRITER_FAILURES = 3;
+/** The history's reason for a save made along with a linked player's. */
+const LINKED_REASON = "linked";
 
 function legacyJsonImportEnabled() {
   const value = String(process.env.PLAYER_SAVE_IMPORT_LEGACY_JSON ?? "0")
@@ -87,6 +89,9 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     this.failedWrites = new Map();
     /** Callers waiting for one message's answer: seq -> [{ resolve, reject, username }] (see waitForWrite). */
     this.writeWaiters = new Map();
+    /** username -> [{ seq, state }]: what left the player before the save in message `seq` (SaveLinks), settled once that or a later one is stored. */
+    this.unsettled = new Map();
+    this.links = new SaveLinks();
     this.idleWaiters = [];
     this.sequence = 0;
     this.writerFailures = 0;
@@ -219,6 +224,7 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     for (const { username, writes, offline, since = seq } of players) {
       if (this.unwritten.get(username)?.seq === seq) this.unwritten.delete(username);
       if (this.deleted.get(username) === seq) this.deleted.delete(username);
+      if (ok) this.settle(username, since);
       const row = writes.find((write) => write.kind === "row");
       if (!(this.unstored.get(username)?.since > since)) {
         if (ok) this.unstored.delete(username);
@@ -251,13 +257,24 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     }
   }
 
+  /** The player's state first sent in message `since` is stored: nothing that left them before it needs their save any more. */
+  settle(username, since) {
+    const left = this.unsettled.get(username)?.filter((entry) => {
+      if (entry.seq <= since) entry.state.player = null;
+      return entry.seq > since;
+    });
+    if (left?.length > 0) this.unsettled.set(username, left);
+    else this.unsettled.delete(username);
+  }
+
   /**
    * The players of a refused message whose own save could be stored: theirs is sent again, with the others' last state
    * that could be (`unstored`), so a trade between them stays whole. Not when their save was made in one go with a
    * refused one: that trade can't be stored on both sides, and on one side alone its items would be there twice or not at all.
+   * One only linked with them (SaveLinks) holds nobody back, nor is held back.
    */
   sparedOf(players, refused = []) {
-    const together = players.filter((player) => player.since === undefined);
+    const together = players.filter((player) => player.since === undefined && !player.linked);
     const split = together.some((player) => refused.includes(player.username));
     return new Set(players.filter((player) => refused.length > 0 && !refused.includes(player.username) && !(split && together.includes(player)))
       .map((player) => player.username));
@@ -308,20 +325,49 @@ class SqlitePlayerPersistence extends PlayerPersistence {
     this.saveTogether([player], reason);
   }
 
-  /** Every save is made before any is sent, and they go as one message: all of them are stored or none. */
+  /**
+   * Every save is made before any is sent, and they go as one message: all of them are stored or none. Players linked with
+   * them (SaveLinks) go along; one of those whose save is refused is left out.
+   */
   saveTogether(players, reason = "save") {
-    const saves = players
-      .filter((player) => player && player.getUsername() && !this.holdBack(player, reason))
-      .map((player) => {
-        try {
-          return this.writesOf(player, reason);
-        } catch (error) {
-          this.noteRefused(player, error);
-          throw error;
-        }
-      });
-    if (saves.length === 1) this.enqueue(saves[0].username, saves[0].writes);
-    else if (saves.length > 1) this.enqueueTogether(saves);
+    this.saveJoinedFirst(players);
+    const asked = this.savable(players, reason);
+    if (asked.length === 0) return;
+    const saves = asked.map((player) => {
+      try {
+        return this.writesOf(player, reason);
+      } catch (error) {
+        this.noteRefused(player, error);
+        this.links.drop(player);
+        throw error;
+      }
+    });
+    // One who left and logged in again can be linked as both: those in the world first, whose state follows on from the last save.
+    const linked = this.linkedWith(asked).sort((a, b) => Number(!!a.hasLeftWorld?.()) - Number(!!b.hasLeftWorld?.()));
+    for (const player of linked) {
+      if (player.hasLeftWorld?.()) {
+        const username = this.keyOf(player);
+        const last = this.unwritten.get(username) ?? this.unstored.get(username);
+        if (last && !this.deleted.has(username) && !saves.some((save) => save.username === username)) saves.push({ username, writes: last.writes, since: last.since, offline: last.offline });
+        continue;
+      }
+      try {
+        saves.push({ ...this.writesOf(player, LINKED_REASON), linked: true });
+      } catch (error) {
+        this.noteRefused(player, error);
+        console.error(`[persistence] Could not snapshot ${player.getUsername()}, linked with a player being saved`, error);
+      }
+    }
+    const states = this.saveSent([...asked, ...linked]);
+    const seq = this.enqueueTogether(saves);
+    for (const [player, state] of states) {
+      const username = this.keyOf(player);
+      this.unsettled.set(username, [...(this.unsettled.get(username) ?? []), { seq, state }]);
+    }
+  }
+
+  keyOf(player) {
+    return this.saveKey(player.getUsername(), player.getProfile?.() ?? MAIN_PROFILE);
   }
 
   /** A save that couldn't even be made: what the player has unsaved is kept for a shutdown, as for one the writer refuses. */

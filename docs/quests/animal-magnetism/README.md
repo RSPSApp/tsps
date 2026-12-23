@@ -52,7 +52,9 @@ in osrsreboxed-db's `capture-sources.json`.
   Magnetism quest?" Yes./No. (t98). Her Trade and Devices are her "busy with my research" line until the quest
   is done (t158, t162, t2335), then her shop (Ava's Odds and Ends) and Ava's Devices (interface 67).
 - **Heads.** Every line carries the spawn's id as its chathead: 4408 Ava, 4410 the Witch, 4415 Malcolm, 13651
-  the Slayer Master; the chat animations per line are in `data/lines.json`, read from the capture.
+  the Slayer Master; the chat animations per line are in `data/lines.json`, read from the capture; the six
+  lines it has not got (Alice's first talk about the chickens, the player's Necrovarus line to the crone) are from
+  rsprox.com bddf481588aa420ea6249abd7f2f843b (t6848-6867) and 6a2e12566b9e46298af1fce846130f3c (t1051).
 - **Malcolm** is understood with a ghostspeak amulet worn or Morytania legs 2 or better (Wiki, Ghostspeak
   amulet); without either every talk at every stage is "Woo woo!" and items used on him get no
   remark (the Wiki's general rule; not recorded); the crone wants the amulet itself, which she makes hers from.
@@ -85,6 +87,10 @@ in osrsreboxed-db's `capture-sources.json`.
 - **The container** (t3577): sound 3278, 50 Crafting XP, no animation or message.
 - **Destroy notes** of the crone-made amulet, the blessed axe and the twigs are recorded (t1451, t3184,
   t3443); the other items' are their Wiki pages'.
+- **The scroll** shows the accumulator (10499) at zoom 400, placed at 78,128, whichever device is handed out. On
+  rsprox.com (revision 243, normal worlds) 6a2e12566b9e46298af1fce846130f3c gives the attractor under it (t2449);
+  c8aad1271f484ae8b7d09803c79f8a0d (t7183), bddf481588aa420ea6249abd7f2f843b (t9076) and
+  31a9052e37cf465e86c9ec9226ab5ea1 (t19596) give the accumulator.
 - **Journal.** The capture opened it at stages 10, 100 and 190; those pages are sent as recorded.
 
 ## Public recordings of the chase

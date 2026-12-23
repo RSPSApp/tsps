@@ -39,12 +39,18 @@ function actor(t, who, stage, { items = [], amulet = true, done = REQUIRED, leve
   f.npc = who in SPAWN ? h.spawn(f, SPAWN[who], AT[who]) : null;
   f.sent = [];
   const sender = f.player.getPacketSender();
-  for (const name of ["sendInterfaceDisplayState", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendJingle", "sendAreaSound", "sendInterface", "sendClientScript"]) {
+  for (const name of ["sendInterfaceDisplayState", "sendCameraMoveTo", "sendCameraLookAt", "sendCameraReset", "sendJingle", "sendAreaSound", "sendInterface", "sendClientScript", "sendInterfacePosition"]) {
     const original = sender[name].bind(sender);
     sender[name] = (...args) => { f.sent.push({ tick: f.tick, name, args }); return original(...args); };
   }
   return f;
 }
+/** The completion scroll's model: [item, zoom] and where it is placed. */
+const SCROLL_MODEL = (153 << 16) | 5;
+const scrollModel = (f) => ({
+  item: f.calls.filter((call) => call.name === "sendItemOnInterfaces" && call.args[0] === SCROLL_MODEL).map((call) => call.args.slice(1)),
+  place: f.sent.filter((call) => call.name === "sendInterfacePosition" && call.args[0] === SCROLL_MODEL).map((call) => call.args.slice(1)),
+});
 const count = (f, id) => f.player.getInventory().getAmount(id);
 const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
 const xp = (f, skill) => f.player.getSkillManager().getExperience(skill);
@@ -246,6 +252,34 @@ test("Alice's other stages: savings, bank pass, the reminders and her thanks fro
     await h.continueLine(f);
     assert.equal(h.shown(f).text, "What are you selling?|Can you give me any Farming advice?|I'm okay, thank you.");
   }
+});
+
+// rsprox.com bddf481588aa420ea6249abd7f2f843b, ticks 6839-6867: Alice before Malcolm has been talked to.
+test("Alice's first talk about the chickens has live's chat animations", async (t) => {
+  const f = actor(t, "alice", 10);
+  await h.talk(f, f.npc);
+  for (const [text, animation] of [
+    ["I am after one of your, er, unhealthier poultry.", 555],
+    ["You need those useless, undead chickens?", 589],
+    ["You need to talk to my husband", 589],
+    ["Whyever would this be?", 554],
+    ["Can't you see, he is dead.", 610],
+  ]) {
+    await until(f, text, ["I'm here about a quest."]);
+    assert.equal(expression(f), animation, text);
+  }
+  await h.continueLine(f);
+  assert.equal(h.stage(f), 10, "only Malcolm moves the quest on");
+});
+
+// rsprox.com 6a2e12566b9e46298af1fce846130f3c, tick 1051: Ghosts Ahoy is done, so the player reminds her of it.
+test("after Ghosts Ahoy the player recalls Necrovarus to the crone with live's chat animation", async (t) => {
+  const f = actor(t, "crone", 70, { done: [...REQUIRED, "ghosts_ahoy"] });
+  await h.talk(f, f.npc);
+  await until(f, "In addition, when I was attempting to thwart Necrovarus", ["I'm here about the farmers east of here."]);
+  assert.equal(expression(f), 591);
+  await h.continueLine(f);
+  assert.match(h.shown(f).text, /^Well, the poor young lady has such family problems/);
 });
 
 test("the crone: the hair is a message box, the amulet comes when the second talk ends (1411-1429, 1453)", async (t) => {
@@ -876,6 +910,8 @@ test("the pattern, the container (3577) and the reward (3580-3582)", async (t) =
   const scroll = f.calls.filter((call) => call.name === "sendString" && (call.args[1] >> 16) === 153).map((call) => call.args[0]).filter(Boolean);
   assert.deepEqual(scroll.slice(-6), ["1 Quest Point", "2,500 Woodcutting XP", "1,000 Crafting XP", "1,000 Fletching XP", "1,000 Slayer XP", "An Ava's Device"]);
   assert.ok(texts(f).some((text) => /Congratulations, you've completed a quest/.test(text)));
+  // rsprox.com c8aad1271f484ae8b7d09803c79f8a0d, tick 7183.
+  assert.deepEqual(scrollModel(f), { item: [[I.AVAS_ACCUMULATOR, 400]], place: [[78, 128]] });
 });
 
 test("below 50 Ranged the reward is the attractor; missing container parts are named", async (t) => {
@@ -886,6 +922,8 @@ test("below 50 Ranged the reward is the attractor; missing container parts are n
   assert.equal(h.stage(f), 240);
   assert.equal(count(f, I.AVAS_ATTRACTOR), 1);
   assert.equal(count(f, I.AVAS_ACCUMULATOR), 0);
+  // rsprox.com 6a2e12566b9e46298af1fce846130f3c, tick 2449: the attractor in the pack, the accumulator on the scroll.
+  assert.deepEqual(scrollModel(f), { item: [[I.AVAS_ACCUMULATOR, 400]], place: [[78, 128]] });
 
   const parts = actor(t, "ava", 220, { items: [I.A_PATTERN, I.POLISHED_BUTTONS] });
   await useItems(parts, I.A_PATTERN, I.POLISHED_BUTTONS);

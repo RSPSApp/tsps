@@ -191,9 +191,16 @@ function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
 }
 
-/** `revenant-caves:fee`: waived (Trailblazer Reloaded's Wilderness). */
+/** `revenant-caves:fee`: waived in the Wilderness of Trailblazer Reloaded, Raging Echoes and Demonic Pacts. */
 function revenantFee(request) {
   if (passive(request.player, "revenantFeeWaived")) request.fee = 0;
+}
+
+/** `agility-dispenser:rules`: no fee, and a death keeps the lap count (Raging Echoes' and Demonic Pacts' Wilderness). */
+function wildernessAgility(rules) {
+  if (!passive(rules.player, "wildernessAgilityFree")) return;
+  rules.fee = 0;
+  rules.deathKeepsStreak = true;
 }
 
 /** `agility:mark-overlevel`: marks of grace are not cut for out-levelling a course. */
@@ -254,8 +261,21 @@ function faster(ticks, recorded) {
   return rule.divisor > 1 ? Math.max(1, Math.floor(ticks / rule.divisor)) : ticks;
 }
 
+/**
+ * "npc:respawn-ticks" { npc, ticks, leagueTicks? }, from removal to return. `leagueTicks` is what a league world recorded for
+ * this NPC (the Alchemical Hydra's lair), and is used as it is. Otherwise the main game's whole cycle is a tick longer than
+ * that wait, and a league world takes a third of the cycle, rounded down (49 -> 15, 29 -> 9, 24 -> 7, 14 -> 4). Every NPC
+ * recorded returning on both kinds of world follows it (docs/npc-respawns.md).
+ */
 function respawnNpc(request) {
-  request.ticks = faster(request.ticks);
+  const rule = respawnRule();
+  if (!rule) return;
+  if (Number.isFinite(request.leagueTicks)) {
+    request.ticks = Math.max(1, request.leagueTicks);
+    return;
+  }
+  if (!(rule.divisor > 1) || !Number.isFinite(request.ticks)) return;
+  request.ticks = Math.max(1, Math.floor((request.ticks + 1) / rule.divisor) - 1);
 }
 
 function respawnRock(request) {
@@ -264,6 +284,11 @@ function respawnRock(request) {
 
 function respawnTree(event) {
   if (!event.handled) event.respawnTicks = faster(event.respawnTicks, respawnRule()?.trees?.[event.tree?.name]);
+}
+
+/** "ground-item:respawn" { item, ticks }: a taken ground item comes back in a third of its wait. */
+function respawnItem(request) {
+  request.ticks = faster(request.ticks);
 }
 
 /** `minigame:xp-reward` { player, minigame, allow, message }: Raging Echoes sells no Soul Wars or Pest Control experience. */
@@ -352,11 +377,13 @@ module.exports = function attach(api) {
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
   api.onCustomEvent("revenant-caves:fee", revenantFee);
+  api.onCustomEvent("agility-dispenser:rules", wildernessAgility);
   api.onCustomEvent("agility:mark-overlevel", markOverlevel);
   api.onCanShop(disabledShop);
   api.onCustomEvent("player-death:treat-as-pvm", wildernessPvm);
   api.onCustomEvent("gravestones:grave-location", pvpGraveLocation);
   api.onCustomEvent("npc:respawn-ticks", respawnNpc);
+  api.onCustomEvent("ground-item:respawn", respawnItem);
   api.onCustomEvent("mining:respawn-ticks", respawnRock);
   api.onCustomEvent("woodcutting:deplete-tree", respawnTree);
   api.onCustomEvent("minigame:xp-reward", minigameXpReward);

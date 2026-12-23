@@ -7,6 +7,7 @@ const { actionExperience } = require("../SkillActions");
 const ConstructionCore = require("./Core.Construction");
 const Saws = require("../../items/Saws");
 const Hammers = require("../../items/Hammers");
+const { refuseHandDrops } = require("../../items/HandDrops");
 const EstateAgent = require("./EstateAgent.Construction");
 const Servants = require("./Servants.Construction");
 const Estate = require("./Estate.Construction");
@@ -36,6 +37,7 @@ const Menagerie = require("./Menagerie.Construction");
 const Decorations = require("./Decorations.Construction");
 const GoblinDecorations = require("./GoblinDecorations.Construction");
 const Ornaments = require("./Ornaments.Construction");
+const Heraldry = require("./Heraldry.Construction");
 const GamesRoom = require("./GamesRoom.Construction");
 const CombatRings = require("./CombatRings.Construction");
 const Tea = require("./Tea.Construction");
@@ -792,10 +794,21 @@ function furnitureLevel(player, buildable) {
   return level + Math.max(0, Number(request.boost) || 0);
 }
 
-/** Saves the owner's house after furniture changed in place (no rebuild). */
-function saveHouse(house) {
+/**
+ * Saves the owner's house after furniture changed in place (no rebuild). `visitor`: who put coins in it or took them,
+ * stored in the same write.
+ */
+function saveHouse(house, visitor = house.owner) {
   house.owner.setAttribute(HOUSE_ATTRIBUTE, house.save);
-  api.emitCustomEvent("persistence:save", { player: house.owner, reason: "construction" });
+  const who = visitor === house.owner ? { player: house.owner } : { players: [house.owner, visitor] };
+  api.emitCustomEvent("persistence:save", { ...who, reason: "construction" });
+}
+/** Whether the owner and a visitor can both be saved. Asked before coins go between them: if not, none do, as in a trade. */
+function canSaveBoth(house, visitor) {
+  if (visitor === house.owner) return true;
+  const saving = { players: [house.owner, visitor], allowed: true };
+  api.emitCustomEvent("persistence:can-save", saving);
+  return saving.allowed;
 }
 function rebuildHouse(player, house) {
   player.setAttribute(HOUSE_ATTRIBUTE, house.save);
@@ -2223,6 +2236,20 @@ function refuseHouseVengeance(event) {
   event.disabled = true;
 }
 
+/**
+ * Why the player can't drop an item where they are in a house, or null.
+ * - Building mode: "You cannot drop items while in building mode.", the item stays and no sound plays (rsprox.net 254
+ *   ticks 17-18, 246 tick 949 and eleven more, rev 229). A pet too (Wiki: Pet).
+ * - On a chair or bench (Wiki: Ava's device) or a workbench's stool ("the player cannot drop items while sitting", Wiki:
+ *   Wooden workbench); a throne is taken to be the same. No capture shows it, so the line is ours, after building
+ *   mode's and its toggle's "... while sitting down." (rsprox.net 275 tick 11475).
+ */
+function dropRefusal(player) {
+  if (isBuildingMode(player)) return "You cannot drop items while in building mode.";
+  const onChair = isSeated(player) && seatedPlayers.get(player).sitting; // not while still turning round in front of it
+  return onChair || Workbench.isSeated(player) ? "You cannot drop items while sitting down." : null;
+}
+
 const hotspotIds = [...Data.HOTSPOT_BY_OBJECT_ID.keys()].filter(id => id >= 0);
 
 function attach(api) {
@@ -2231,6 +2258,7 @@ function attach(api) {
   const furnitureObjectIds = [...new Set([
     ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
     ...Object.values(Instance.CURTAIN_WALL_DECO),
+    ...Heraldry.locIds(),
   ])];
   EstateAgent.attachEstateAgents(api);
   Servants.attachServants(api);
@@ -2308,6 +2336,8 @@ function attach(api) {
   api.onCustomEvent("construction:house-tablet", houseTablet);
   api.onCustomEvent("construction:group-house", groupHouse);
   api.onCustomEvent("construction:owns-house", ownsHouse);
+  // "poh:owner" { player, owner }: whose house `player` stands in (the League hall's scroll).
+  api.onCustomEvent("poh:owner", (query) => { query.owner = houseFor(query.player)?.owner ?? query.owner; });
   api.onCustomEvent("construction:grant-house", grantHouse);
   api.onCustomEvent("construction:spirit-tree", spiritTreeHouse);
   api.onCustomEvent("construction:spirit-tree-travel", spiritTreeTravel);
@@ -2316,6 +2346,7 @@ function attach(api) {
   api.onCustomEvent("construction:exit-house", exitHouseTo);
   api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
   api.onSpellDisabled(refuseHouseVengeance);
+  refuseHandDrops(api, dropRefusal);
   api.onPlayerBeforeDeath(safeHouseDeath);
   api.onPlayerLogin(loginHouse);
   api.onPlayerMapSquareChange(recordRegionVisit);
@@ -2323,4 +2354,4 @@ function attach(api) {
   api.onPlayerLogout(logoutHouse);
 }
 
-Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });
+Object.assign(module.exports, { isCreative, completeFurniture, enterHouse, visitHouse, storedAmount, houseStateFor, releaseHouse, canVisitHouse, syncHouseOptions, isSeatedForDinner, houseFor, saveHouse, canSaveBoth, rebuildHouse, rebuildRooms, removeRoomPrompt, isBuildingMode, constructionLevel, furnitureLevel, hasHammer, hasSaw, getBuildMaterials, useMaterial, useMaterials, hammer, hammerNails, nailsOf, hotspotChoices, chooseFurniture, removeFurniturePrompt, furnitureCreationText, processOccupant, leftHouse, attach });

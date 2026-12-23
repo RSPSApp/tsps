@@ -48,7 +48,7 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
   Ours: the obstacles' chances and damage, where the boulder can be pushed from, where Echned appears.
 - **Nezikchened:** capture t3369-3660, t6872-7122 and t8005-8154. Wiki: the dark path with its three heroes, the dagger,
   holy water's lines. Ours: the drains' remainders, bolt hits of 1 to 20, the dagger's rate, when he leaves.
-- **Yommi tree and totem:** capture t7200-8180. Wiki: 45 Herblore, 50 Woodcutting and a rune axe, the log table. Ours: the
+- **Yommi tree and totem:** capture t7200-8180. Wiki: 45 Herblore, a seed's chance of growing, 50 Woodcutting and a rune axe, the log table. Ours: the
   rot time past the sapling (53 ticks, the sapling's), one tree per player.
 
 ## Not built
@@ -63,6 +63,15 @@ items, NPCs and obstacles); anything with neither source is marked **Ours** belo
 
 ## Findings
 
+- **fixed** (2026-12-23) Gold bars in the pack closed every anvil to other smithing for anyone who had learned the golden
+  bowl: Smith asked about the bowl and "No." did nothing. Ours: "No." now goes on to whatever else is made there (Lunar
+  Diplomacy's helm), then to the anvil; the Wiki's talk ends at "No."
+- **fixed** (2026-12-23) Confuse, Weaken or Curse clicked on Ungadulu started a fight, or was refused, instead of playing the
+  Wiki's scene: he can be attacked, so the cast never reached the quest. **Ours:** the scene's casts keep a fight's pace,
+  and do nothing and cost nothing while Nezikchened is out.
+- **fixed** (2026-12-23) A Yommi seed never failed. The Wiki gives 40 to 243 in 256 from level 1 to 99 and "You planted the
+  seed incorrectly in the fertile soil". **Second source only:** "The plant withers and dies.", and that a
+  failure costs the one seed and leaves the soil, from LostCity's rebuild (quest_legends.rs2).
 - **open** The barrels by the winch do nothing when smashed (see Not built).
 - **open** Echned's hit for "I don't have the dagger" is a tenth of the player's hitpoints; the Wiki notes one hit of 13 at 75.
 - **open** An item with no use on an NPC or on another item says nothing; live says "Nothing interesting happens." This is

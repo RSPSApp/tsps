@@ -84,6 +84,44 @@ test("a gold bar on an anvil: the menu, and on Yes the bowl four ticks on for bo
   assert.equal(quest("legends_quest").getStage(f.player), STAGE.VESSEL);
 });
 
+/** The anvil's own Smith option. */
+async function smith(f) {
+  const at = anvil.getLocation();
+  await f.connection.dispatch([{ type: "object_option", id: anvil.getId(), x: at.getX(), y: at.getY(), clickType: 1 }]);
+  for (let i = 0; i < 12 && !H.shown(f) && !interfaceOpen(f); i++) H.tick(f);
+}
+
+test("Smith with gold bars in the pack asks about the bowl, and on No the anvil opens for the other bars", async (t) => {
+  const bar = core.ItemIdentifiers.BRONZE_BAR;
+  for (const stage of [STAGE.VESSEL, STAGE.COMPLETE]) {
+    const f = player(t, { stage, items: [ITEM.SKETCH, ITEM.HAMMER, ITEM.GOLD_BAR, bar, bar] });
+    await smith(f);
+    assert.deepEqual(menu(f), MENU);
+    assert.ok(!interfaceOpen(f));
+    await H.choose(f, "No.");
+    H.ticks(f, 2);
+    assert.ok(interfaceOpen(f), `at stage ${stage}`);
+  }
+  const f = player(t);
+  await useBar(f);
+  await H.choose(f, "No.");
+  H.ticks(f, 2);
+  assert.ok(!interfaceOpen(f), "a gold bar used on the anvil has nothing else to make");
+  assert.deepEqual([menu(f), held(f)], [null, [1, 1, 2, 0]]);
+});
+
+test("No. to the bowl leaves the click to Lunar Diplomacy's helm", async (t) => {
+  const { LUNAR_BAR } = core.ItemIdentifiers;
+  const f = player(t, { items: [...KIT, LUNAR_BAR] });
+  quest("lunar_diplomacy").setStage(f.player, 155); // the staff handed in: Oneiromancer's clothes
+  await smith(f);
+  assert.deepEqual(menu(f), MENU);
+  await H.choose(f, "No.");
+  H.ticks(f, 2);
+  assert.equal(menu(f)?.[0], "Would you like to make a Lunar helm?");
+  assert.ok(!interfaceOpen(f));
+});
+
 test("the sketch on a gold bar away from an anvil makes nothing", async (t) => {
   const f = player(t, { at: [3222, 3218, 0] });
   const inventory = f.player.getInventory();

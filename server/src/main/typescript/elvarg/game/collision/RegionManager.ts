@@ -13,6 +13,7 @@ import { Region } from './Region'
 import * as fs from "fs";
 import { PluginManager } from "../../plugins/PluginManager";
 import { MapRegionReplacementManager } from "./MapRegionReplacementManager";
+import { NativeClientMap } from "./NativeClientMap";
 import { CacheMaps } from "../cache/CacheMaps";
 import { CachePipeline } from "../cache/CachePipeline";
 import { isWaterOverlayId } from "../cache/TerrainWater";
@@ -1145,6 +1146,7 @@ export class RegionManager {
             return false;
         }
         RegionManager.acrossBorder(regionId, () => RegionManager.loadAgain(regionId, region));
+        NativeClientMap.refresh(regionId);
         return region.isLoaded();
     }
 

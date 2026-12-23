@@ -375,6 +375,7 @@ module.exports = function registerJunglePotionQuest(api) {
         .add(new StatementDialogue(0, CLIMB_OUT_MESSAGE))
         .add(new ActionDialogue(1, { execute: () => {
           player.getPacketSender().sendInterfaceRemoval();
+          if (player.isRegistered?.() === false) return;
           player.moveTo(new Location(POTHOLE_EXTERIOR.x, POTHOLE_EXTERIOR.y, POTHOLE_EXTERIOR.z));
         } }))
     );

@@ -33,6 +33,7 @@ export class NPCDeathTask extends Task {
     private damagers: Player[] = [];
     private lastDamager: Player | null = null;
     private lastDamagerWeaponId = -1;
+    private lastToAttack: Player | null = null;
     /** Whether the first run has settled who gets the kill. */
     private credited = false;
     private remains: { ticks: number; respawnTicks?: number } | null = null;
@@ -58,6 +59,7 @@ export class NPCDeathTask extends Task {
         // Wiki (Death Charge): the last player to hit it, not the top damager, gets the restore.
         this.lastDamager = this.npc.getCombat().getLastDamager();
         this.lastDamagerWeaponId = this.lastDamager?.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
+        this.lastToAttack = this.npc.getCombat().getLastToAttack();
         this.killer = this.npc.getCombat().getKiller(true);
         this.credited = true;
         this.npc.getCombat().reset();
@@ -119,6 +121,7 @@ export class NPCDeathTask extends Task {
                         damagers: this.damagers,
                         lastDamager: this.lastDamager,
                         lastDamagerWeaponId: this.lastDamagerWeaponId,
+                        lastToAttack: this.lastToAttack,
                         npc: this.npc,
                         npcId: this.npc.getContentId(this.killer),
                         location: {
@@ -147,8 +150,9 @@ export class NPCDeathTask extends Task {
         if (this.credited && this.killer == null) return false;
         const area = this.npc.getPrivateArea();
         if (area != null && player.getPrivateArea() === area) return true;
-        if (!this.credited) return this.npc.getCombat().damageMapContains(player);
-        return this.killer === player || this.lastDamager === player || this.damagers.includes(player);
+        const combat = this.npc.getCombat();
+        if (!this.credited) return combat.damageMapContains(player) || combat.getLastToAttack() === player;
+        return this.killer === player || this.lastDamager === player || this.lastToAttack === player || this.damagers.includes(player);
     }
 
     /**

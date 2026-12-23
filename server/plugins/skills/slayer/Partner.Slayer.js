@@ -541,14 +541,15 @@ function closeEnough(a, b) {
 }
 
 /**
- * "slayer:partner-kill" { player, npc, killed, task } (Tasks.npcKilled): a kill that counted for the killer's
+ * "slayer:partner-kill" { player, npc, killed, task, sharers } (Tasks.creditKill): a kill that counted for the killer's
  * task counts for their partner's too when it is still the task they share, the partner is on this
  * world within 30 tiles, and their task isn't done. A partner who has finished cannot contribute, and the
  * killer's own count is already taken (Wiki). Otherwise the killer is told the partner is too far, unless
  * the kill was in a solo private instance. A boss task's kill in an instance is the killer's alone
- * ("instanced boss Slayer Tasks, where only one player's kills will count").
+ * ("instanced boss Slayer Tasks, where only one player's kills will count"). Partners who split the kill (`sharers`)
+ * each had it counted already, bracelets and all.
  */
-function partnerKill({ player, npc, killed, task }) {
+function partnerKill({ player, npc, killed, task, sharers }) {
   const shared = player ? Tasks.partnerTask(player) : null;
   if (!shared) return;
   const partner = partnerOf(player);
@@ -556,6 +557,7 @@ function partnerKill({ player, npc, killed, task }) {
   const other = playerByKey(partner.key);
   // Offline or on another world: nothing to compare a distance with, and nothing said (ours).
   if (!other || Tasks.partnerTask(other) !== identity(player) || !Tasks.current(other)) return;
+  if (sharers.includes(other)) return;
   const instance = privateArea(player);
   if (instance && task?.taskId === Data.BOSS_TASK_ID) return;
   if (!closeEnough(player, other)) {

@@ -1149,6 +1149,7 @@ export class CombatFactory {
         }
 
         // Add this hit to the target's hitQueue.
+        target.getCombat().noteAttackMadeBy?.(attacker);
         target.getCombat().getHitQueue().addPendingHit(
             qHit,
             World.getProcessCycle() + qHit.getDelay() + CombatFactory.hitProcessingDelay(qHit),

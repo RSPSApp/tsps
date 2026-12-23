@@ -75,6 +75,8 @@ export class Combat {
     private lastDamager: Player | null = null;
     /** When `addDamage` last recorded any. */
     private readonly lastRecorded = new TickStopwatch();
+    /** On a monster, the players who attacked it and when, the last to attack at the end (noteAttackMadeBy). */
+    private attackedBy: Map<Player, TickStopwatch> | null = null;
     /** Set by keepDamageCredit: the records age no further than the last damage. */
     private creditKept = false;
     /** The other fights that recorded this player (its damage, or it as their last target), so that leaving
@@ -893,6 +895,21 @@ export class Combat {
         if (attacker.isPlayer()) this.damageMap?.get(attacker as Player)?.noteAttack();
     }
 
+    /**
+     * `attacker` attacked this monster: noted as the attack is made, not as it lands, and whatever it deals. A burn,
+     * recoil or thrall is no attack.
+     */
+    public noteAttackMadeBy(attacker: Mobile): void {
+        if (!attacker.isPlayer() || !this.character.isNpc()) return;
+        const player = attacker as Player;
+        const attackerCombat = Combat.of(player);
+        if (attackerCombat?.leftWorld && !player.isRegistered()) return;
+        attackerCombat?.noteRecordedIn(this);
+        // Taken out first: a map keeps insertion order, which has to be the order of each player's last attack.
+        this.attackedBy?.delete(player);
+        (this.attackedBy ??= new Map()).set(player, new TickStopwatch().reset());
+    }
+
     /** A character's own fight state; null for stand-ins without one. */
     private static of(character: Mobile): Combat | null {
         const combat = character.getCombat?.();
@@ -922,6 +939,7 @@ export class Combat {
     private forgetIn(other: Combat): void {
         const character = this.character;
         if (other.damageMap?.delete(character as Player) && other.damageMap.size === 0) other.damageMap = null;
+        other.attackedBy?.delete(character as Player);
         if (other.lastDamager === character) other.lastDamager = null;
         if (other.lastAttackTarget === character) other.lastAttackTarget = null;
         other.hitQueue.forgetSource(character);
@@ -949,7 +967,12 @@ export class Combat {
 
     /** The age of a player's damage that DAMAGE_CACHE_TIMEOUT is held against, in milliseconds. */
     private creditAge(cached: HitDamageCache): number {
-        return cached.getStopwatch() - (this.creditKept ? this.lastRecorded.elapsed() : 0);
+        return this.agedSinceDamage(cached.getStopwatch());
+    }
+
+    /** `elapsed` milliseconds, less those since the last damage when credit is kept (keepDamageCredit). */
+    private agedSinceDamage(elapsed: number): number {
+        return elapsed - (this.creditKept ? this.lastRecorded.elapsed() : 0);
     }
 
     /** The player who damaged this character most recently, while that damage still counts. */
@@ -975,12 +998,14 @@ export class Combat {
     /** Forgets recorded player damage; a fight that disengaged must not win a later kill. */
     public clearDamageMap(): void {
         this.damageMap = null;
+        this.attackedBy = null;
         this.creditKept = false;
     }
 
     /** Forgets one player's damage, so the dead do not win a later kill. */
     public removeDamager(player: Player): void {
         this.damageMap?.delete(player);
+        this.attackedBy?.delete(player);
     }
 
     public damageMapContains(player: Player): boolean {
@@ -1008,6 +1033,18 @@ export class Combat {
             if (cached.getAttackOrder() <= order || !player.isRegistered() || !this.damageMapContains(player)) continue;
             order = cached.getAttackOrder();
             last = player;
+        }
+        return last;
+    }
+
+    /**
+     * The player who attacked this monster last, for as long as damage would count: the last to make an attack, even
+     * one that dealt 0 while another player's arrow was still in the air (Wiki, Slayer/Experience table).
+     */
+    public getLastToAttack(): Player | null {
+        let last: Player | null = null;
+        for (const [player, made] of this.attackedBy ?? []) {
+            if (player.isRegistered() && this.agedSinceDamage(made.elapsed()) < CombatConstants.DAMAGE_CACHE_TIMEOUT) last = player;
         }
         return last;
     }

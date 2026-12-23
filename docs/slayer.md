@@ -219,6 +219,17 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 - **Counting:** a kill counts when the monster counts for the task. Konar's kills must be in her
   area, and Krystilia's in the Wilderness.
 - **XP:** a monster's hitpoints in Slayer XP.
+- **Shared by two players** (Wiki, Slayer/Experience table): half the XP goes to the player who dealt the most
+  damage and half to the one who attacked last, each rounded down to one decimal; one who did both gets it all.
+  - **Attacked last** is the last attack made, not the last to land: a 0 counts, also while another player's arrow is
+    still in the air. Burns, poison, recoil and thralls are no attack. `Combat.getLastToAttack`, sent with the death
+    event as `lastToAttack`. Like damage, an attack counts for 60 seconds, and until its player leaves the world (ours).
+  - **Each player's own task:** the kill takes one off each task it counts for, with that player's bracelet, unlocks
+    and roll for a superior (Wiki, Superior slayer monster: any player with partial credit). A half whose player has no
+    task for the monster goes to nobody.
+  - **The loot** is still the most damage's alone, and so is the roll for a brimstone or Larran's key (ours).
+  - **Ironmen** another player helped get half at most, even with the most damage and the last attack: `docs/ironman.md`.
+    Content can lower a player's share the same way, on `slayer:kill-share` `{ player, damagers, share }`.
 - **Counted as the task's by an encounter** (`slayer:on-task-match`: the Fight Caves' monsters on a
   TzTok-Jad task, the Inferno's on a TzKal-Zuk one): the monster's hitpoints in Slayer XP, added to
   the task's XP for its completion line, and no kill taken off the task (Wiki, Slayer task/TzHaar:
@@ -507,6 +518,7 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     distances), and in the same private instance or both outside one;
   - the partner's task isn't done, and the monster counts for it (Konar's area, Krystilia's
     Wilderness included).
+  Partners who split the kill's XP (§ Kills) have each had it counted already, so neither is credited again.
   The partner's credit is one kill: none of the killer's unlocks or bracelets, and no XP — Slayer XP
   stays the killer's (Wiki). A slaughter bracelet that keeps its wearer's count still lets the kill
   count for the partner. A partner who has finished cannot contribute to the other's task (Wiki).

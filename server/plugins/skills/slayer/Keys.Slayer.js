@@ -16,8 +16,9 @@
  *
  * The key lands with the kill's loot, on "slayer:task-kill" (Tasks.Slayer.js), which is only
  * sent for kills that count: Konar's in her area, Krystilia's in the Wilderness. It lies where that loot
- * does ("npc-drops:location"). A kill credited before its loot (`lootLater`: the Alchemical Hydra) has its
- * key rolled with the credit and put down with the loot, as its death event comes.
+ * does ("npc-drops:location"), so only the player who gets a shared kill's loot rolls for one (ours). A kill
+ * credited before its loot (`lootLater`: the Alchemical Hydra) has its key rolled with the credit and put
+ * down with the loot, as its death event comes.
  */
 const Superiors = require("./Superiors.Slayer");
 const Tasks = require("./Tasks.Slayer");
@@ -81,7 +82,8 @@ function chance(key, npc) {
 }
 
 /** "slayer:task-kill" { player, npc }: sent before the kill is taken off the task (a kill only counted as on task, `offTask`, is no task's). */
-function taskKill({ player, npc, npcId, offTask, lootLater }, random = Math.random) {
+function taskKill({ player, npc, npcId, offTask, lootLater, loot }, random = Math.random) {
+  if (loot === false) return;
   // A kill that only counts as on task has no master's key, unless a relic gives them (Raging Echoes' Slayer Master:
   // "slayer:keys-anywhere" lists the masters whose key may drop from any kill, on task or not: Wiki "killing monsters").
   const query = { player, npc, offTask: offTask === true, masters: [] };

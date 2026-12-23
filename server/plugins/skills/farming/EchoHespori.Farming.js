@@ -289,7 +289,7 @@ class EchoHespori {
             if (!covered.has(key(at.getX(), at.getY()))) return;
             const [low, high] = vines.damage;
             const damage = Math.min(this.player.getHitpoints(), randomInt(low, high, this.random));
-            this.player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+            this.player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
         });
     }
 

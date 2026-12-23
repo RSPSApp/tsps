@@ -1080,11 +1080,12 @@ export class Combat {
     /**
      * A hit from `attacker` came due but a full stall is holding it (HitQueue). It still counts as
      * being in combat for the logout timer, or an obstacle would let the target log out before
-     * the hit lands; the attacker, retaliation and the rest wait for the hit itself.
+     * the hit lands; the attacker, retaliation and the rest wait for the hit itself. Bare damage that is
+     * a monster's attack (HitDamage.countsAsAttack) marks it as it lands, with a null `attacker` when it names none.
      */
-    public markHeldHit(attacker: Mobile): void {
+    public markHeldHit(attacker: Mobile | null): void {
         this.lastAttackedCycle = World.getProcessCycle();
-        if (attacker.isPlayer()) this.lastAttackedByPlayerCycle = World.getProcessCycle();
+        if (attacker?.isPlayer()) this.lastAttackedByPlayerCycle = World.getProcessCycle();
     }
     /** Ticks since a player last hit this character, or Infinity when none has. */
     public ticksSinceAttackedByPlayer(): number {

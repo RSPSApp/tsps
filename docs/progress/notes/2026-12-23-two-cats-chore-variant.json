@@ -1,0 +1,7 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-23, branch fix/two-cats-chore-variant: the quest names the cat's chore talk only for the cats the dialogue index lists it for, which leaves out the wily and lazy ones added in #9717. Nothing changes in game. Verified by server/tests/quest-dialogue.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/quest-dialogue.test.cjs"
+  ]
+}

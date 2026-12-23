@@ -178,7 +178,7 @@ function explodeFireball(npc, tile) {
     const distance = Math.max(Math.abs(position.getX() - tile.x), Math.abs(position.getY() - tile.y));
     const damage = Shared.fireballDamage(roll, distance);
     if (damage > 0) {
-      viewer.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+      viewer.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
     }
   }
 }

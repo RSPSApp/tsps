@@ -489,13 +489,9 @@ module.exports = {
       // Wiki (Items Kept on Death): an unprotected piece goes to the grave unbroken after a PvM death, and to the
       // PKer as its broken version; a protected piece is kept as it is. A PvP death is the one Death.BrokenItems
       // breaks items on (PlayerDeathTask.isPvpDeath). A death that keeps everything (an owner's or a developer's)
-      // breaks no piece.
+      // breaks no piece. A used amulet of the damned goes with the other items never kept (NeverKeptOnDeath.plugin.js).
       const pvp = api.core.PlayerDeathTask.isPvpDeath(event.player, event.killer);
       if (Barrows.isBarrowsItem(event.item?.getId?.()) && !event.kept && event.shouldDropItems !== false && pvp) setDurability(event.item, 0);
-      if (event.item?.getId?.() === Barrows.AMULET_OF_THE_DAMNED) {
-        event.item.setId(-1);
-        event.handled = true;
-      }
     });
     api.onCustomEvent("item:drop-warning", dropWarning);
     api.onCustomEvent("item:dropping", breakOnDrop);

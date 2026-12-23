@@ -290,7 +290,7 @@ function createWorld() {
       static delayed(id, delay, height = 0) { return Object.assign(new this(id), { delay, height }); }
       static atHeight(id, height, delay = 0) { return this.delayed(id, delay, height); }
     },
-    HitDamage: class { constructor(damage) { this.damage = damage; } },
+    HitDamage: class { constructor(damage) { this.damage = damage; } markAttack() { this.attack = true; return this; } },
     HitMask: { RED: 1, BLUE: 0 },
     GameObject: class { constructor(id, location, type, face) { Object.assign(this, { id, location, type, face }); } },
     ObjectManager: {

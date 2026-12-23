@@ -2828,11 +2828,6 @@
     "If the bank has space:": 1
    }
   },
-  "Jorral": {
-   "scene": {
-    "If the player's inventory is full:": 2
-   }
-  },
   "Julia": {
    "chat": {
     "If Julia is distracting a wealthy citizen while being talked to": 1

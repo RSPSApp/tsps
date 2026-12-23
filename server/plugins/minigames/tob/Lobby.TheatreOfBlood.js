@@ -758,14 +758,20 @@ function askAboutCrystals(player, party) {
     });
 }
 
+/** The entrance's questions can be answered late: only from Ver Sinhaza, by someone still in that party. */
+function mayStillEnter(player, party) {
+  return Shared.inVerSinhaza(player.getLocation()) && Parties.partyOf(player) === party && !party.raid?.isInside(player);
+}
+
 function enterTheatre(player, party) {
+  if (!mayStillEnter(player, party)) return;
   if (party.raid) {
     party.raid.enter(player);
     return;
   }
   Shared.options(player, `Is your party ready? Members: ${party.members.length}. Mode: ${Shared.MODES[party.mode].name}.`,
     "Yes, let's go!", () => {
-      if (party.raid || !party.isLeader(player)) return;
+      if (!mayStillEnter(player, party) || party.raid || !party.isLeader(player)) return;
       if (party.mode === "hard" && !party.members.every(Stats.canPlayHard)) {
         player.sendMessage(HARD_LOCKED);
         return;

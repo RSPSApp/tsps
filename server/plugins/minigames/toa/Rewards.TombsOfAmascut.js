@@ -165,7 +165,7 @@ function lootSpin(unique) {
 function rollLoot(raid) {
   if (raid.lootRolled) return;
   raid.lootRolled = true;
-  raid.chestSlots = new Map(raid.players.map((player, slot) => [player, slot]));
+  raid.chestSlots = new Map(raid.roll().map((player, slot) => [player, slot]));
   const { uniqueWinner, petWinner } = Rewards.rollRaidLoot(raid);
   // The party hears of the unique when its finder claims it (announceUnique).
   if (uniqueWinner) raid.sarcophagusOwner = uniqueWinner;
@@ -175,6 +175,11 @@ function rollLoot(raid) {
 
 function raidWon({ raid }) {
   rollLoot(raid);
+}
+
+/** Back in the raid: what was rolled while they were logged out is theirs now. */
+function rejoined({ player, previous }) {
+  Rewards.takeHeldLoot(player, previous);
 }
 
 /** As in OSRS, the party hears of a unique once its finder claims it. */
@@ -502,6 +507,7 @@ module.exports = function registerTombsRewards(api) {
   Raid.registerRoom("REWARD", RewardRoom);
   api.onObjectInteraction(openChest);
   api.onCustomEvent("toa:raid-won", raidWon);
+  api.onCustomEvent("toa:rejoined", rejoined);
   api.onNpcInteraction(talkToSpirit);
   api.onInterfaceActionButton((Shared.INTERFACE.LOOT << 16) | LOOT_COMPONENT.BANK_ALL, clickBankAll);
   api.onInterfaceActionButton((Shared.INTERFACE.LOOT << 16) | LOOT_COMPONENT.INVENTORY_ALL, clickInventoryAll);

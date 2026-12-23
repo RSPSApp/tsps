@@ -674,7 +674,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
 
     talk(harness, p, N.MONKEY_GUARD_4);
     drive(p, ["What's going on here?", 'Construction platform?', 'Can I visit the platform?']);
-    assert.deepEqual(p.moves.at(-1), [2078, 5397, 1]);
+    assert.deepEqual(p.moves.at(-1), [2066, 5404, 1]);
 
     object(harness, p, O.CRATE_237, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 6);
@@ -687,6 +687,14 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
       O.GAS_CYLINDER, O.GAS_CYLINDER_2,
     ]) object(harness, p, id, 'Investigate');
     assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 0, 'each sabotage point consumes one filled satchel');
+    expected(80);
+    drive(p);
+    harness.api.emitCustomEvent('ladders:climb', {
+      player: p, objectId: O.LADDER_346, clickType: 1, handled: false,
+      object: { getDefinition: () => ({ getActions: () => ['Climb-down'] }) },
+    });
+    drive(p);
+    assert.deepEqual(p.moves.at(-1), [2694, 2784, 0], 'the ladder leads to the boat');
     expected(82);
 
     talk(harness, p, N.GARKOR_3);

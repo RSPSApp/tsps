@@ -7664,7 +7664,7 @@
               "interface:409",
               "loc:15590"
             ],
-            "verifiedCommit": "3c377dddadb831db013388d2802edcfbe55185d8",
+            "verifiedCommit": "69c9c65d8f7e63454bd8a506849d55d8b92abb9c",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -7823,11 +7823,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main Lawgof stays where he is and speaks at once after \"That's fantastic, well done!\"; live he walks to the cannon and speaks 3 ticks after the chat closes (eb578e8d t990-996, a1f3b1ae t2989-2995, 835c79e4 t5510-5516, 59a6ff70 t3153-3159, f2d78b67 t6877-6883).",
                   "Talks between steps, refusals, a full pack and lost items (toolkit, notes, mould, remains, railings): no public recording found.",
-                  "59 of the quest's 133 lines are in no public recording read; their chat animations are the default."
+                  "59 of the quest's 133 lines are in no public recording read; their chat animations are the default.",
+                  "Leaving while Lawgof looks at the cannon: no public recording found; on main it ends the talk."
                 ],
-                "notes": "The 74 recorded lines now have live's chat animations, and a fixed railing answers \"I think I've already fixed this one.\" (c35b54b0, 59a6ff70, 483e3449)."
+                "notes": "The 74 recorded lines now have live's chat animations, and a fixed railing answers \"I think I've already fixed this one.\" (c35b54b0, 59a6ff70, 483e3449). Lawgof now walks to the cannon after \"That's fantastic, well done!\" and speaks 3 ticks after the chat closes (a1f3b1ae t2989-t2995, 835c79e4 t5510-t5516, 59a6ff70 t3153-t3159)."
               },
               {
                 "id": "implement-objectives-and-world-interactions",
@@ -41914,7 +41914,7 @@
               "npc:6805",
               "obj:19525"
             ],
-            "verifiedCommit": "7525339a9cb90bd1e28a7544691aef25025ffe9f",
+            "verifiedCommit": "f7ab34f404bb1764ed674d22b3cc756afd635a31",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "docs": [
               "docs/quests/monkey-madness-ii/README.md"
@@ -41924,7 +41924,7 @@
               "needed": true,
               "targetMode": "normal",
               "steps": [
-                "Chapter III: enter Kruk dungeon as Kruk, cross the monkeybars, ride the stunted gorilla (does the greegree stay usable there); die in the lab and re-enter.",
+                "Chapter III: enter Kruk's Dungeon with a greegree on, cross the monkeybars as Kruk, ride the stunted gorilla and fight on it; die in the laboratory and come back.",
                 "Kob and Keef with Protect from Melee on; log out mid-fight and challenge again. Get caught on the airship platform and leave it.",
                 "Kruk fight attacks, the Crash Site four-gorilla fight with a death, then the post-quest trapdoor, rematch brazier and reward scroll."
               ]
@@ -41940,7 +41940,7 @@
                 "uncovered": [
                   "Skills, five quests and Freeing King Awowogei are checked. The Grand Tree balloon route the Wiki requires is not (stated in the header)."
                 ],
-                "notes": "Wiki: Details. Code: MonkeyMadnessII.Quest.js:534, 763-827."
+                "notes": "Wiki: Details. Code: MonkeyMadnessII.Quest.js:550, 838-902."
               },
               {
                 "id": "tree-and-anita",
@@ -41952,7 +41952,7 @@
                 "uncovered": [
                   "Anita moves to stage 15 from the first line, whether or not the handkerchief is held, and also if the player answers that Glough is seeing someone else."
                 ],
-                "notes": "Wiki: Chapter I. Code: MonkeyMadnessII.Quest.js:803, 1140, 1374-."
+                "notes": "Wiki: Chapter I. Code: MonkeyMadnessII.Quest.js:878, 1219, 1453-."
               },
               {
                 "id": "upper-floor",
@@ -41964,7 +41964,7 @@
                 "uncovered": [
                   "The statue only prints a message; the cupboard opens without it. The brush, note and book can each be got again."
                 ],
-                "notes": "Wiki: Chapter I. Code: MonkeyMadnessII.Quest.js:1419-."
+                "notes": "Wiki: Chapter I. Code: MonkeyMadnessII.Quest.js:1498-."
               },
               {
                 "id": "note-puzzle",
@@ -41976,7 +41976,7 @@
                 "uncovered": [
                   "Lemon, candles, grapes and brush agree. The Wiki also allows a lit candle; only the house candles work."
                 ],
-                "notes": "Wiki: Chapter I steps 1-4. Code: MonkeyMadnessII.Quest.js:1734-1808."
+                "notes": "Wiki: Chapter I steps 1-4. Code: MonkeyMadnessII.Quest.js:1847-1921."
               },
               {
                 "id": "translation-book",
@@ -41986,7 +41986,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Wiki: Details items; Transcript. Code: MonkeyMadnessII.Quest.js:763-827."
+                "notes": "Wiki: Details items; Transcript. Code: MonkeyMadnessII.Quest.js:838-902."
               },
               {
                 "id": "translation",
@@ -41998,7 +41998,7 @@
                 "uncovered": [
                   "Narnode can be shown the note at stage 20, before it is decrypted (no check that a scrawled note is held). The puzzle is still needed for Anita."
                 ],
-                "notes": "Wiki: Chapter I. Code: MonkeyMadnessII.Quest.js:763-827."
+                "notes": "Wiki: Chapter I. Code: MonkeyMadnessII.Quest.js:838-902."
               },
               {
                 "id": "lori-auguste",
@@ -42008,7 +42008,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Wiki: Chapter I. Code: MonkeyMadnessII.Quest.js:827-, 1231-."
+                "notes": "Wiki: Chapter I. Code: MonkeyMadnessII.Quest.js:902-, 1310-."
               },
               {
                 "id": "garkor-awowogei-archer",
@@ -42020,7 +42020,7 @@
                 "uncovered": [
                   "Wiki: the player comes with the M'speak amulet and a greegree. The quest's handlers for Awowogei and the monkey archer check neither."
                 ],
-                "notes": "Wiki: Chapter II. Code: MonkeyMadnessII.Quest.js:845-1023."
+                "notes": "Wiki: Chapter II. Code: MonkeyMadnessII.Quest.js:920-1098."
               },
               {
                 "id": "trapdoor",
@@ -42030,7 +42030,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Wiki: Chapter II. Code: MonkeyMadnessII.Quest.js:1611-1639."
+                "notes": "Wiki: Chapter II. Code: MonkeyMadnessII.Quest.js:1698-1724."
               },
               {
                 "id": "agility-route",
@@ -42042,7 +42042,7 @@
                 "uncovered": [
                   "Per-player forks with \"this route feels wrong\" are present. Fork list and fail chance (an estimate) were not compared with the map."
                 ],
-                "notes": "Wiki: The Agility Route. Code: Dungeon.MonkeyMadnessII.js:49-75, 311-335."
+                "notes": "Wiki: The Agility Route. Code: Dungeon.MonkeyMadnessII.js:49-87, 337-361."
               },
               {
                 "id": "tank-route",
@@ -42054,7 +42054,7 @@
                 "uncovered": [
                   "Chests, keys, doors and rockfall exist. Both chests of a room open (Wiki: only one). Lock picking was not found. Web slashing not checked."
                 ],
-                "notes": "Wiki: The Tanking Route. Code: Dungeon.MonkeyMadnessII.js:248-300, 338, 449-."
+                "notes": "Wiki: The Tanking Route. Code: Dungeon.MonkeyMadnessII.js:274-326, 364, 475-."
               },
               {
                 "id": "dungeon-traps",
@@ -42088,7 +42088,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No Kruk combat method found, so no ranged attack is coded. npc-max-hits lists both; whether generic combat uses that was not checked."
+                  "No Kruk combat method found, so no ranged attack is coded (docs/quests/monkey-madness-ii/README.md says so too). He now follows the player anywhere in his arena."
                 ],
                 "notes": "Wiki: Killing Kruk (max 37 ranged, 33 melee). Code: no combat method for 6805."
               },
@@ -42102,7 +42102,7 @@
                 "uncovered": [
                   "The paw goes to the inventory, or the ground, as Kruk dies; on the Wiki the player takes it from his remains. Losing it and finding the remains again agrees with its destroy text."
                 ],
-                "notes": "Wiki: Kruk's paw; Killing Kruk. Code: MonkeyMadnessII.Quest.js:696-718, 1613, 1928-."
+                "notes": "Wiki: Kruk's paw; Killing Kruk. Code: MonkeyMadnessII.Quest.js:717-739, 1700, 2041-."
               },
               {
                 "id": "zooknock-greegree",
@@ -42112,7 +42112,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Wiki: Kruk monkey greegree page. Code: MonkeyMadnessII.Quest.js:949-991."
+                "notes": "Wiki: Kruk monkey greegree page. Code: MonkeyMadnessII.Quest.js:1024-1066."
               },
               {
                 "id": "awowogei-as-kruk",
@@ -42124,7 +42124,7 @@
                 "uncovered": [
                   "Garkor at stage 70 advances straight to 72: the Awowogei meeting can be skipped."
                 ],
-                "notes": "Wiki: Chapter II. Code: MonkeyMadnessII.Quest.js:845-897, 992-."
+                "notes": "Wiki: Chapter II. Code: MonkeyMadnessII.Quest.js:920-972, 1067-."
               },
               {
                 "id": "kob-keef-challenge",
@@ -42136,7 +42136,7 @@
                 "uncovered": [
                   "The fighter appears when the challenge is accepted, and again at login while the challenge is open. What happens to him when the player dies or walks away was not compared."
                 ],
-                "notes": "Wiki: Defeating Kob and Keef; Quick guide. Code: MonkeyMadnessII.Quest.js:616, 719-730, 1039-1059, 1267-1283."
+                "notes": "Wiki: Defeating Kob and Keef; Quick guide. Code: MonkeyMadnessII.Quest.js:632, 740-751, 1114-1134, 1346-1362."
               },
               {
                 "id": "kob-keef-prayer",
@@ -42160,7 +42160,7 @@
                 "uncovered": [
                   "One of the four places only (stated in the header)."
                 ],
-                "notes": "Wiki: Assistant Le Smith. Code: MonkeyMadnessII.Quest.js:1060-."
+                "notes": "Wiki: Assistant Le Smith. Code: MonkeyMadnessII.Quest.js:1135-."
               },
               {
                 "id": "boat-guard",
@@ -42170,9 +42170,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "The choice moves the player without the Kruk disguise, and again after the sabotage (Wiki: off limits)."
+                  "The choice moves the player without the Kruk disguise the Wiki asks for. After the sabotage the guard no longer takes them, as on the Wiki."
                 ],
-                "notes": "Wiki: Back in Ape Atoll; Transcript monkey guard. Code: MonkeyMadnessII.Quest.js:1287-1297."
+                "notes": "Wiki: Back in Ape Atoll; Transcript monkey guard. Code: MonkeyMadnessII.Quest.js:1366-1376."
               },
               {
                 "id": "satchels-charges",
@@ -42184,19 +42184,19 @@
                 "uncovered": [
                   "Wiki: the satchels cannot be banked. Nothing here stops it. The crate, the barrel, the six places and keeping planted charges agree."
                 ],
-                "notes": "Wiki: Monkey Gear Solid; Satchel page. Code: MonkeyMadnessII.Quest.js:1521-1553, 1666-1692."
+                "notes": "Wiki: Monkey Gear Solid; Satchel page. Code: MonkeyMadnessII.Quest.js:1603-1635, 1783-1805."
               },
               {
                 "id": "stealth",
                 "name": "Guards, getting caught, soaked explosives",
-                "state": "unimplemented",
+                "state": "unverified",
                 "provenance": "seeded-from-docs",
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No guards or line of sight."
+                  "Built from the Wiki: 22 guards walk the platform, one that sees the player says \"!\" and puts them back at the start, filled satchels are emptied, and empty satchels and planted charges stay. Each guard's stretch, its pauses and its sight of three tiles (the Wiki: 2 to 4) are our choice; the Wiki gives no patrol patterns to compare."
                 ],
-                "notes": "Wiki: Monkey Gear Solid. Code: none."
+                "notes": "Wiki: Monkey Gear Solid; Trivia. Code: Platform.MonkeyMadnessII.js; MonkeyMadnessII.Quest.js:1746-1754."
               },
               {
                 "id": "leave-platform",
@@ -42206,9 +42206,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "No quest handler found for rowing back; map transports not checked."
+                  "The ladder leads back to the boat at any time, and leaving by it with all six charges planted ends the sabotage, as on the Wiki. Where the player lands on Ape Atoll is our choice."
                 ],
-                "notes": "Wiki: Monkey Gear Solid. Code: not found."
+                "notes": "Wiki: Monkey Gear Solid. Code: Platform.MonkeyMadnessII.js; MonkeyMadnessII.Quest.js:1765-1770."
               },
               {
                 "id": "lab-access",
@@ -42218,9 +42218,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "The stunted gorilla demands a worn Kruk greegree, but a greegree can only be wielded on Ape Atoll and in the dungeons under it (x 2688-2815) and comes off on leaving them; Kruk's dungeon and the laboratory lie outside. Read from the code, not run. No monkeybar handler found. Leaving the lab by the passage lands at 2910,9096, outside Kruk dungeon (MonkeyMadnessII.Quest.js:1476)."
+                  "Built from the Wiki: greegrees work again by the monkeybars and in the laboratory, only Kruk's form gets across the bars, the stunted gorilla asks for his greegree, and the passage leads back into Kruk's Dungeon once the player is off the gorilla. The bars' ticks and the southern edge of the area by them are our choice. Read from the code, not run."
                 ],
-                "notes": "Wiki: Back to Kruk's dungeon. Code: MonkeyMadnessII.Quest.js:1098-1113, 1640-1665; Greegrees.plugin.js:83, 151, 229, 277."
+                "notes": "Wiki: Back to Kruk's dungeon; Kruk's Dungeon. Code: MonkeyMadnessII.Quest.js:1175-1192, 1725-1739; Dungeon.MonkeyMadnessII.js, barsSteps and swingBars; Greegrees.plugin.js:99, 166."
               },
               {
                 "id": "lab-gorillas",
@@ -42230,9 +42230,9 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Ride is a flag: no mount or gorilla stats; gorillas are killed rather than driven into cages."
+                  "The gorillas are killed; on the Wiki they go back into the cage at low health. The player now fights with the stunted gorilla's own levels, takes the stairs to the lower room and gets off on a holding area, as on the Wiki."
                 ],
-                "notes": "Wiki: Back to Kruk's dungeon. Code: MonkeyMadnessII.Quest.js:731-742, 1928-."
+                "notes": "Wiki: Back to Kruk's dungeon. Code: MonkeyMadnessII.Quest.js:808-817, 2041-."
               },
               {
                 "id": "device",
@@ -42242,7 +42242,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Wiki: Transcript: At the secret lab; Charged onyx. Code: MonkeyMadnessII.Quest.js:1488-1520."
+                "notes": "Wiki: Transcript: At the secret lab; Charged onyx. Code: MonkeyMadnessII.Quest.js:1570-1602."
               },
               {
                 "id": "after-lab",
@@ -42254,7 +42254,7 @@
                 "uncovered": [
                   "Awowogei accepts the report with no disguise. Cutscene not compared."
                 ],
-                "notes": "Wiki: end of Chapter III. Code: MonkeyMadnessII.Quest.js:845-897, 992-."
+                "notes": "Wiki: end of Chapter III. Code: MonkeyMadnessII.Quest.js:920-972, 1067-."
               },
               {
                 "id": "warn-and-recruit",
@@ -42264,7 +42264,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Wiki: Chapter IV; Transcript Nieve. Code: MonkeyMadnessII.Quest.js:763-827, 1080-."
+                "notes": "Wiki: Chapter IV; Transcript Nieve. Code: MonkeyMadnessII.Quest.js:838-902, 1157-."
               },
               {
                 "id": "stronghold-gorillas",
@@ -42276,7 +42276,7 @@
                 "uncovered": [
                   "Four fixed spawns appear on talking to Nieve; count and melee agree, placement not compared."
                 ],
-                "notes": "Wiki: Chapter IV. Code: MonkeyMadnessII.Quest.js:742-757, 1928-."
+                "notes": "Wiki: Chapter IV. Code: MonkeyMadnessII.Quest.js:817-832, 2041-."
               },
               {
                 "id": "nieve-companion",
@@ -42300,7 +42300,7 @@
                 "uncovered": [
                   "Shared static spawns, not an instance; kills persist after death or leaving (Wiki: start over); no demonic jumping down on a tortured kill."
                 ],
-                "notes": "Wiki: Chapter IV. Code: MonkeyMadnessII.Quest.js:1693-1728, 1928-2034."
+                "notes": "Wiki: Chapter IV. Code: MonkeyMadnessII.Quest.js:1806-1841, 2041-2151."
               },
               {
                 "id": "demonic-mechanics",
@@ -42346,7 +42346,7 @@
                 "uncovered": [
                   "Wiki: Zooknock teleports the player outside the cavern. Here the player is put at 2130,5645, inside it. His offer of a teleport to the king, the report and the completion agree."
                 ],
-                "notes": "Wiki: Finishing up; Transcript. Code: MonkeyMadnessII.Quest.js:949-991, 1140-1228."
+                "notes": "Wiki: Finishing up; Transcript. Code: MonkeyMadnessII.Quest.js:1024-1066, 1219-1307."
               },
               {
                 "id": "rewards",
@@ -42356,7 +42356,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Wiki: Rewards; Changes 30 Nov 2022. Code: MonkeyMadnessII.Quest.js:2036-2056."
+                "notes": "Wiki: Rewards; Changes 30 Nov 2022. Code: MonkeyMadnessII.Quest.js:2153-2173."
               },
               {
                 "id": "duke-lamps",
@@ -42390,7 +42390,7 @@
                 "uncovered": [
                   "Not compared."
                 ],
-                "notes": "Wiki: none. Code: MonkeyMadnessII.Quest.js:2057-."
+                "notes": "Wiki: none. Code: MonkeyMadnessII.Quest.js:2174-."
               },
               {
                 "id": "dialogue",
@@ -42412,7 +42412,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [],
-                "notes": "Wiki: Royal seed pod. Code: MonkeyMadnessII.Quest.js:1891-1908."
+                "notes": "Wiki: Royal seed pod. Code: MonkeyMadnessII.Quest.js:2004-2021."
               },
               {
                 "id": "seed-pod-replace",
@@ -42436,7 +42436,7 @@
                 "uncovered": [
                   "The trapdoor says \"Just some jungle grass\" at stage 195."
                 ],
-                "notes": "Wiki: Kruk's Dungeon; Maniacal monkey (Hunter). Code: MonkeyMadnessII.Quest.js:1611-1639."
+                "notes": "Wiki: Kruk's Dungeon; Maniacal monkey (Hunter). Code: MonkeyMadnessII.Quest.js:1698-1724."
               },
               {
                 "id": "demonic-access",
@@ -42448,7 +42448,7 @@
                 "uncovered": [
                   "Entry works; whether the generic teleport also lets a player in without the quest was not checked."
                 ],
-                "notes": "Wiki: Rewards. Code: MonkeyMadnessII.Quest.js:1693-1728; loc-teleports.json:365."
+                "notes": "Wiki: Rewards. Code: MonkeyMadnessII.Quest.js:1806-1841; loc-teleports.json:365."
               },
               {
                 "id": "glider",
@@ -42504,7 +42504,7 @@
                 "uncovered": [
                   "Present; list not compared."
                 ],
-                "notes": "Wiki: Rewards. Code: MonkeyMadnessII.Quest.js:949-991."
+                "notes": "Wiki: Rewards. Code: MonkeyMadnessII.Quest.js:1024-1066."
               },
               {
                 "id": "rematch",
@@ -42540,7 +42540,7 @@
                 "uncovered": [
                   "No deletion on completion."
                 ],
-                "notes": "Wiki: Changes 12 May 2016. Code: MonkeyMadnessII.Quest.js:2036-2056."
+                "notes": "Wiki: Changes 12 May 2016. Code: MonkeyMadnessII.Quest.js:2153-2173."
               },
               {
                 "id": "ids",

@@ -81,7 +81,7 @@ The animations in `npc-combat-defs.json` are RuneLite's names: attack 1683, bloc
 
 **Stats:** drained stats come back a level every 20 ticks. This uses a new per-NPC `setStatRestoreTicks` in core; the default stays 100.
 
-**Damage reduction** (Wiki): melee and ranged deal half unless the weapon is Corpbane and used on a stab style.
+**Damage reduction** (Wiki): melee and ranged deal half unless the weapon is Corpbane and used on a stab style. The half is taken off the roll, before the cut to the hitpoints it has left, so the hit that finishes it still does. Anything else that lets only part of a hit through should do the same, with `PendingHit.multiplyRolls` or `changeRolls`.
 - Corpbane: spears (not hastas), halberds, Osmumten's fang, the Thunder khopesh, King's barrage.
 - Matched by name. Magic does full damage.
 

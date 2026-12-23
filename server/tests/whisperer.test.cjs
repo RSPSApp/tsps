@@ -11,6 +11,7 @@ const Common = require('../plugins/bosses/whisperer/Common.Whisperer');
 const { Fight, beforeDeath, modifyHit, dropContext, bindingCounter } = require('../plugins/bosses/whisperer/Fight.Whisperer');
 const Specials = require('../plugins/bosses/whisperer/Specials.Whisperer');
 const Site = require('../plugins/bosses/whisperer/Site.Whisperer');
+const { withRolls } = require('./helpers/roll-hit.cjs');
 let core;
 const scoreboardFile = path.resolve(__dirname,'../data/saves/whisperer-scoreboard.json');
 beforeEach(t => {
@@ -397,7 +398,7 @@ test('the enrage keeps the combat XP bonus of her full hitpoints', () => {
 test('special incoming damage reduction uses current realm and soul vulnerability', () => {
     const f = fixture();
     f.fight.special = { kind: 'seeds' };
-    const hit = { parts: [new core.HitDamage(100, core.HitMask.RED)], getHits() { return this.parts; }, updateTotalDamage() { } };
+    const hit = withRolls({ parts: [new core.HitDamage(100, core.HitMask.RED)], getHits() { return this.parts; }, updateTotalDamage() { } });
     modifyHit({ npc: f.boss, hit });
     assert.equal(hit.parts[0].getDamage(), 30);
     f.fight.shadow = true;

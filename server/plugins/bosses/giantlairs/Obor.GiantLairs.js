@@ -139,9 +139,7 @@ function rangedDamage(hit, target) {
   const { CombatFactory, PrayerHandler } = core;
   CombatFactory.applyStyleDamage(hit, DATA.maxHit.ranged, { bypassProtectionPrayer: true });
   if (!target.isPlayer?.() || !PrayerHandler.isActivated(target, PrayerHandler.PROTECT_FROM_MISSILES)) return;
-  const damage = hit.getHits()[0];
-  if (damage) damage.setDamage(Math.floor(damage.getDamage() / 2));
-  hit.updateTotalDamage();
+  hit.multiplyRolls(0.5);
 }
 
 function defineOborCombatMethod() {

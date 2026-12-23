@@ -357,8 +357,7 @@ class AttackCycle {
     const hit = new PendingHit(this.boss, player, styleMethod(style), { delay, rollAccuracy: false });
     CombatFactory.applyStyleDamage(hit, maxHit, { bypassProtectionPrayer: halvedByPrayer });
     if (halvedByPrayer && Shared.isProtected(player, style)) {
-      for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() / 2));
-      hit.updateTotalDamage();
+      hit.multiplyRolls(0.5);
     }
     CombatFactory.addPendingHit(hit);
   }

@@ -98,13 +98,23 @@ export class HitDamage {
      * health a multi-splat hit has left for this splat), else to what it was cut to.
      */
     public multiplyDamage(mod: number, limit?: number): void {
+        this.changeRoll((rolled) => rolled * mod, limit);
+    }
+
+    /** multiplyDamage for any change to the roll (flat armour, a boss's own maximum): `change` gets the uncapped roll. */
+    public changeRoll(change: (rolled: number) => number, limit?: number): void {
         if (this.blocked) return;
-        const scaled = (this.uncapped ?? this.damage) * mod;
+        const changed = change(this.uncapped ?? this.damage);
         const cap = limit ?? (this.uncapped !== undefined ? this.damage : undefined);
         this.uncapped = undefined;
-        this.damage = scaled;
+        this.damage = changed;
         this.update();
         if (cap !== undefined) this.capTo(cap);
+    }
+
+    /** Whether capTo cut this splat, and nothing has set it since. */
+    public isCapped(): boolean {
+        return this.uncapped !== undefined;
     }
 
     /** Rolled at a target immune to it: see block. */

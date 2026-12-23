@@ -445,8 +445,7 @@ function hitModify({ npc, hit }) {
   // This also recovers a previously missed threshold: schedule before reducing
   // subsequent damage, instead of leaving the fight permanently at 10% damage.
   if (hp <= half) {
-    for (const part of parts) part.setDamage(Math.floor((part.getDamage?.() ?? 0) * RESISTANCE_BEFORE_HOUNDS));
-    hit.updateTotalDamage?.();
+    hit.multiplyRolls(RESISTANCE_BEFORE_HOUNDS);
   }
 }
 

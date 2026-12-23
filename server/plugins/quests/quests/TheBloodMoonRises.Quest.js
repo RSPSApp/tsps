@@ -1076,7 +1076,7 @@ module.exports = function registerTheBloodMoonRises(api) {
       : api.core.CombatFactory.MELEE_COMBAT;
     const hit = method.hits(encounter.boss, encounter.player)[0];
     if (!hit) return;
-    hit.setTotalDamage(Math.floor(Math.min(maxDamage, hit.getTotalDamage()) * multiplier));
+    hit.changeRolls((rolled) => Math.min(maxDamage, rolled) * multiplier);
     api.core.CombatFactory.addPendingHit(hit);
   }
 

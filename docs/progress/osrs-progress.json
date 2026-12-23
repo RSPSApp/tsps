@@ -53345,9 +53345,11 @@
             "server/src/main/typescript/elvarg/game/content/wilderness/Wilderness.ts",
             "server/src/main/typescript/elvarg/game/entity/impl/npc/NPC.ts",
             "server/tests/corporeal-beast.test.cjs",
+            "server/tests/reduced-damage-last-hitpoint.test.cjs",
             "docs/corporeal-beast.md"
           ],
           "devNotes": [
+            "2026-12-23, branch fix/reduced-damage-last-hitpoint (Closes #9554): half damage comes off the roll before the cut to the hitpoints left, so the Beast can be finished with a weapon it takes half from (1 left used to become 0). Other reductions that came after the cut do the same through PendingHit.multiplyRolls and changeRolls. server/tests/reduced-damage-last-hitpoint.test.cjs.",
             "PR #230 (e21da216): the Corporeal Beast at bosses/CorporealBeast.plugin.js — both Wilderness lair copies with multi-combat (core fix: Wilderness.isMulti now tests the plane), the cave/exit/passage, the Corp overlay (interface 13, varbit 999 damage count), spawns, noted Wiki drops to the top damager, a ::teleports entry and ::corpkill.",
             "Encounter: melee/magic/draining/splitting attacks every 4 ticks, Protect from Magic taking a third off, the 7-tick stomp/empty-room/crowd regeneration, 20-tick stat restore (new core NPC.setStatRestoreTicks), and half damage unless a Corpbane weapon stabs. Dark core: spawn rules, jumping to the northernmost player, leeching and the poison stun.",
             "Spirit shields: holy-elixir blessing, sigil attachment at an anvil, and the spectral shield halving the Beast's prayer drain; the elysian passive already lives in core combat.",

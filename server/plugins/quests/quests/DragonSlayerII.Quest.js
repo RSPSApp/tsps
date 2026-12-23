@@ -1018,6 +1018,10 @@ module.exports = function registerDragonSlayerII(api) {
     p.getPacketSender?.().sendVarbit?.(6104, nativeStage);
   }
   function nativeStage(value, player) {
+    if (value === S.DREAM) {
+      // Bob's cache spawns show by the Sphinx at 95 and, alone, by the Lunar Isle brazier at 110.
+      return [90, 95, 110][Number(player?.getAttribute?.(ATTR_DREAM_PROGRESS)) || 0];
+    }
     if (value === S.FLEET) {
       if (player?.getAttribute?.(ATTR_ASSAULT_DEFENSE_ACTIVE)) return 175;
       if (player?.getAttribute?.(ATTR_ASSAULT_DEFENDED)) {
@@ -1031,7 +1035,7 @@ module.exports = function registerDragonSlayerII(api) {
   }
   function syncFleetNativeStage({ player: p }) {
     const value = stage(p);
-    if (value !== S.FLEET && value !== S.GALVEK) return;
+    if (value !== S.DREAM && value !== S.FLEET && value !== S.GALVEK) return;
     const sender = p.getPacketSender?.();
     const desired = nativeStage(value, p);
     if (sender?.getVarbit?.(6104) !== desired) sender?.sendVarbit?.(6104, desired);

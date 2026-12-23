@@ -3,6 +3,7 @@
 // runs as World.process does. Every packet sender call is recorded with its tick.
 const assert = require("node:assert/strict");
 const path = require("node:path");
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./helpers/isolated-plugin-runtime.cjs")("between-a-rock");
 process.env.DISABLE_PLAYER_BOTS = "1";
 require("../dist/Server").Server.installProductionPathResolver();
 const { CachePipeline } = require("../dist/game/cache/CachePipeline");

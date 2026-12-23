@@ -1,6 +1,7 @@
 /** The loaded server and the fixtures shared by the npc-dialogue-event-entrypoints*.test.cjs files. */
 const assert = require('node:assert/strict');
 const path = require('node:path');
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require('./isolated-plugin-runtime.cjs')('npc-dialogue-event');
 process.env.DISABLE_PLAYER_BOTS = '1';
 const { Server } = require('../../dist/Server');
 Server.installProductionPathResolver();

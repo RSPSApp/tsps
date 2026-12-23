@@ -334,6 +334,20 @@ module.exports = function registerBiohazardQuest(api) {
     return ELENA_LOAN.filter((itemId) => !held(player, itemId) && !courierVials.has(itemId));
   }
 
+  /** Every copy the player has: those carried and, with `banked`, those in the bank too. */
+  function takeAll(player, itemId, banked = false) {
+    const carried = player.getInventory().getAmount(itemId);
+    if (carried > 0) player.getInventory().deleteNumber(itemId, carried);
+    if (banked) removeBanked(player, itemId);
+  }
+
+  function removeBanked(player, itemId) {
+    player.getBanks().forEach((bank, tab) => {
+      const amount = tab === api.core.Bank.BANK_SEARCH_TAB_INDEX ? 0 : Number(bank?.getAmount(itemId) ?? 0);
+      if (amount > 0) bank.deleteNumber(itemId, amount);
+    });
+  }
+
   /** Adds each missing item only when the bag can hold all of them. */
   function giveMissingItems(player, itemIds, fullMessage) {
     const missing = itemIds.filter((itemId) => !held(player, itemId));
@@ -656,9 +670,8 @@ module.exports = function registerBiohazardQuest(api) {
 
   function grantReward(player) {
     player.getSkillManager().addExperiences(Skill.THIEVING, 1250);
-    // The cage key leaves the backpack as the quest completes (tick 1241).
-    const keys = player.getInventory().getAmount(MOURNER_KEY_ITEM_ID);
-    if (keys > 0) player.getInventory().deleteNumber(MOURNER_KEY_ITEM_ID, keys);
+    // The cage key leaves the backpack as the quest completes (tick 1241), and every copy the bank (Wiki).
+    takeAll(player, MOURNER_KEY_ITEM_ID, true);
   }
 
   function elenaVariant(stage, player) {
@@ -865,10 +878,12 @@ module.exports = function registerBiohazardQuest(api) {
     if (value.includes("no inventory space")) {
       // uk2LGd guards Elena's multi-item replacement; a partially free bag is
       // still too small when it cannot hold every missing sample/vial.
+      if (stepId === "1GYcGy" && quest.getStage(player) >= STAGE_USED_BIRD_FEED) return false;
       if (stepId === "uk2LGd") return freeSlots(player) < elenaMissingItems(player).length;
       return inventory.isFull();
     }
-    if (value.includes("already has bird feed")) return held(player, BIRD_FEED_ITEM_ID);
+    // Once some is thrown the player "will no longer be able to acquire any more bird feed" (Wiki). Ours: his words for it.
+    if (value.includes("already has bird feed")) return held(player, BIRD_FEED_ITEM_ID) || quest.getStage(player) >= STAGE_USED_BIRD_FEED;
     // The pigeon cage's two branches, then the feed's (getting-started-opening-pigeon-cage,
     // getting-started-throwing-bird-feed).
     if (value.includes("in the wrong place or has not thrown the bird feed")) {
@@ -1002,10 +1017,9 @@ module.exports = function registerBiohazardQuest(api) {
         endTalk(player);
         return;
       }
-      for (const itemId of [PLAGUE_SAMPLE_ITEM_ID, ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID,
-        SULPHURIC_BROLINE_ITEM_ID, TOUCH_PAPER_ITEM_ID]) {
-        player.getInventory().deleteNumber(itemId, 1);
-      }
+      // The Wiki: every copy of the vials carried, and of the other two in the bank as well.
+      for (const itemId of [ETHENEA_ITEM_ID, LIQUID_HONEY_ITEM_ID, SULPHURIC_BROLINE_ITEM_ID]) takeAll(player, itemId);
+      for (const itemId of [PLAGUE_SAMPLE_ITEM_ID, TOUCH_PAPER_ITEM_ID]) takeAll(player, itemId, true);
       quest.setStage(player, STAGE_FOUND_SECRET);
     });
   }
@@ -1102,6 +1116,8 @@ module.exports = function registerBiohazardQuest(api) {
       const vial = vialFromText(text);
       if (vial && held(player, vial)) {
         player.getInventory().deleteNumber(vial, 1);
+        // The Wiki: the bank's copies go as each vial is given to the one who will bring it.
+        if (vial === rimmington.vial) removeBanked(player, vial);
         const given = givenVials(player);
         given.set(rimmington.role, vial);
         saveGivenVials(player, given);
@@ -1173,7 +1189,7 @@ module.exports = function registerBiohazardQuest(api) {
     switch (stepId) {
       case "K9XBDO": // the feed lands on the watchtower
         if (stage !== STAGE_SPOKEN_TO_JERICO || !held(player, BIRD_FEED_ITEM_ID)) return stop();
-        player.getInventory().deleteNumber(BIRD_FEED_ITEM_ID, 1);
+        takeAll(player, BIRD_FEED_ITEM_ID, true); // "will delete additional copies" (Wiki, Bird feed)
         quest.setStage(player, STAGE_USED_BIRD_FEED);
         return true;
       case "NoNFvc": // the pigeons fly
@@ -1210,7 +1226,10 @@ module.exports = function registerBiohazardQuest(api) {
           if (takes) player.getInventory().adds(DISTILLATOR_ITEM_ID, 1);
           return stop();
         }
-        if (takes) quest.setStage(player, STAGE_GIVEN_DISTILLATOR);
+        if (takes) {
+          takeAll(player, DISTILLATOR_ITEM_ID, true); // "from the player's bank and inventory" (Wiki, Distillator)
+          quest.setStage(player, STAGE_GIVEN_DISTILLATOR);
+        }
         return true;
       }
       default:

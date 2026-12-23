@@ -116,7 +116,7 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
     getPrivateArea: () => null,
     getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, didMovePreviousCycle: () => false }),
     getUsername: () => 'Q007', getDisplayName: () => 'Q007',
-    isRegistered: () => true, getHitpoints: () => 10, isTeleportingReturn: () => false,
+    getBanks: () => [], isRegistered: () => true, getHitpoints: () => 10, isTeleportingReturn: () => false,
   };
   freeToAct(player);
 

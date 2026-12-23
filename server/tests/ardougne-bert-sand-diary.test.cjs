@@ -84,6 +84,8 @@ function makeBank({ amount = 0, free = 1 } = {}) {
     free,
     getAmount(id) { return id === SAND_ITEM_ID ? this.amount : 0; },
     getFreeSlots() { return this.free; },
+    contains(id) { return this.getAmount(id) > 0; },
+    getItems() { return []; },
     getAddableAmount(item) {
       if (this.amount > 0) return Math.min(item.getAmount(), 0x7fffffff - this.amount);
       return this.free > 0 ? item.getAmount() : 0;
@@ -108,7 +110,8 @@ function makePlayer({ complete = true, tabs = [makeBank()], mode = "normal", las
     tabs,
     getAttribute(key) { return attributes.get(key); },
     setAttribute(key, value) { attributes.set(key, value); },
-    getBanks() { return tabs; },
+    getBank(tab) { return tabs[tab] ?? makeBank({ free: 0 }); },
+    getCurrentBankTab() { return 0; },
     sendMessage() {},
     attributes,
   };

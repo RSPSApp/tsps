@@ -34,17 +34,11 @@ function isUltimateIronman(api, player) {
   return query.mode === "ultimate" || player.getAttribute?.("ironman:mode") === "ultimate";
 }
 
-function bankTabs(api, player) {
-  const excluded = api.core.Bank.BANK_SEARCH_TAB_INDEX;
-  // Tabs are made on first use, so a bank never opened has none: the main tab is where the sand goes.
-  player.getBank?.(0);
-  return (player.getBanks?.() ?? []).filter((bank, tab) => bank && tab !== excluded);
-}
-
+/** The tab a deposit would use (the one with the player's sand or its placeholder, else one with room), if all of it fits. */
 function deliveryBank(api, player) {
   const item = new api.core.Item(api.core.ItemIdentifiers.BUCKET_OF_SAND, SAND_AMOUNT);
-  const banks = bankTabs(api, player);
-  return banks.find((bank) => bank.getAddableAmount?.(item) >= SAND_AMOUNT) ?? null;
+  const bank = player.getBank(api.core.Bank.getTabForItem(player, item.getId()));
+  return bank.getAddableAmount(item) >= SAND_AMOUNT ? bank : null;
 }
 
 function hasDeliverySpace(api, player) {
@@ -187,7 +181,7 @@ function payClaim(api, player, now) {
 module.exports = {
   dependsOn: ["Quests"],
   register,
-  _test: { isComplete, isUltimateIronman, bankTabs, deliveryBank, hasDeliverySpace, selectVariant, today, payClaim, onSandPitFilled,
+  _test: { isComplete, isUltimateIronman, deliveryBank, hasDeliverySpace, selectVariant, today, payClaim, onSandPitFilled,
     QUEST_STAGE_ATTRIBUTE, INTRO_SEEN_ATTRIBUTE, LAST_DELIVERY_ATTRIBUTE, BANK_SPACE_CONDITION_ID,
     SAND_AMOUNT,
     INTRO_MESSAGE_ID, INTRO_VARIANT, DAILY_VARIANT, DISABLED_VARIANT, ENABLED_ATTRIBUTE },

@@ -216,6 +216,8 @@ class ZulrahFight {
     this.startedAt = 0;
     this.teleport = null;
     this.stage = "waiting";
+    /** Zulrah had fallen when the fight ended: the cycle it ended on, until the kill is counted. */
+    this.fellBeforeEnd = null;
     this.task = null;
     fights.set(player, this);
   }
@@ -596,13 +598,15 @@ class ZulrahFight {
     this.stage = "won";
   }
 
-  /** The kill's ticks, from Zulrah rising to its death. */
+  /** The kill's ticks, from Zulrah rising to its death, also when the fight ended in between. */
   duration() {
-    return this.ticks - this.startedAt;
+    const sinceEnd = this.fellBeforeEnd === null ? 0 : Shared.core().World.getProcessCycle() - this.fellBeforeEnd;
+    return this.ticks - this.startedAt + sinceEnd;
   }
 
   end({ fromArea = false } = {}) {
     if (this.stage === "ended") return;
+    if (this.stage === "fight" && this.zulrah?.getHitpoints() <= 0) this.fellBeforeEnd = Shared.core().World.getProcessCycle();
     this.stage = "ended";
     this.task?.stop?.();
     fights.delete(this.player);

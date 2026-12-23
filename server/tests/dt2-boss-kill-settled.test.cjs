@@ -313,11 +313,11 @@ async function awakened(name, t) {
  * The kill counts, once, with the quest's step; its loot is nowhere: not outside, not on any floor of the player's, not
  * in their pack and not waiting for them, and nobody else can see it.
  */
-function assertLost(v, { kills, key, step }, from, before, what, count = 1) {
+function assertLost(v, { kills, key, step }, from, before, what) {
   assert.ok(from.isDestroyed(), `${what}: the room is gone`);
   assert.equal(v.lootEvents, 1, `${what}: one roll of the loot`);
-  assert.equal(v.messages.filter((text) => /kill count is/.test(text)).length, count, `${what}: the kill count is told once`);
-  if (kills) assert.equal(v.player.getAttribute(kills) ?? 0, count, `${what}: the kill count`);
+  assert.equal(v.messages.filter((text) => /kill count is/.test(text)).length, 1, `${what}: the kill count is told once`);
+  if (kills) assert.equal(v.player.getAttribute(kills), 1, `${what}: the kill count`);
   const lying = [...v.core.World.getItems()].filter((item) => !before.has(item) && !item.isPendingRemoval());
   const rolled = new Set([...v.rolled, key]);
   assert.deepEqual(lying.filter((item) => rolled.has(item.getItem().getId())).map((item) => item.getItem().getId()), [], `${what}: none of it lies anywhere`);
@@ -370,9 +370,6 @@ test("a dead player's own hits kill no boss: no kill, no loot", async (t) => {
   }
 });
 
-/** Duke's own fight, not the quest's, ends as its player dies: he may still fall, with a roll of his loot, but it counts for nobody. */
-const countsFor = (name, ticks) => (ticks < 0 && /^Duke Sucellus(, awakened)?$/.test(name) ? 0 : 1);
-
 const DEATHS = [
   ...Object.entries(FIGHTS).map(([name, fight]) => [name, fight, (t) => fight.enter(t)]),
   ...["Vardorvis", "the Leviathan", "Duke Sucellus", "the Whisperer"].map((name) => [`${name}, awakened`, {}, (t) => awakened(name, t)]),
@@ -388,7 +385,7 @@ for (const [name, fight, enter] of DEATHS) {
       if (ticks > 1 && counted(v)) break;
       deaths++;
       v.ticks(16);
-      assertLost(v, fight, from, before, `dying ${ticks} ticks after the killing hit`, countsFor(name, ticks));
+      assertLost(v, fight, from, before, `dying ${ticks} ticks after the killing hit`);
       assert.ok(v.player.isRegistered() && v.player.getHitpoints() > 0, "back at the respawn");
     }
     assert.ok(deaths >= 3);
@@ -403,7 +400,7 @@ test("a player who dies with the boss and loses the connection finds nothing at 
     v.player.requestLogout();
     v.ticks(24);
     assert.equal(v.player.isRegistered(), false);
-    assertLost(v, FIGHTS[name], from, before, `${name}, dying ${ticks} ticks after the killing hit`, countsFor(name, ticks));
+    assertLost(v, FIGHTS[name], from, before, `${name}, dying ${ticks} ticks after the killing hit`);
   }
 });
 

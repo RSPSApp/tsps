@@ -79,6 +79,7 @@ function immune(player) {
 /** Araxxor spawned for this player: a fight starts. */
 function spawned(player, boss) {
   const at = boss.getLocation();
+  if (states.get(player)?.ended) states.delete(player);
   stateOf(player).fight = {
     spawnedAt: tick(),
     bossTile: { x: at.getX(), y: at.getY() },
@@ -200,6 +201,7 @@ function killed(player, ownKills, announce) {
   const state = stateOf(player);
   const fight = state.fight;
   state.fight = null;
+  if (state.ended) states.delete(player);
   if (!fight) return total;
   // A task lost on the kill tick, before this tick's flush, is still told.
   flushFailures(player, fight, true);
@@ -220,9 +222,16 @@ function killed(player, ownKills, announce) {
   return total;
 }
 
-/** Leaving the lair ends the run of kills. */
+/** She falls: this fight's kill is still to be counted. */
+function fell(player) {
+  const fight = fightOf(player);
+  if (fight) fight.fell = true;
+}
+
+/** Leaving the lair ends the run of kills, after the one still to be counted. */
 function left(player) {
-  states.delete(player);
+  if (fightOf(player)?.fell) stateOf(player).ended = true;
+  else states.delete(player);
 }
 
 function answerKillCount({ player, counts }) {
@@ -263,6 +272,7 @@ module.exports = {
   hitResolved,
   npcDeath,
   killed,
+  fell,
   left,
   _test: { states, SPEED_LIMIT_TICKS },
 };

@@ -88,6 +88,7 @@ function bossDying({ npc }) {
   const session = sessionOf(npc);
   if (!session) return;
   npc.setAttribute?.(Shared.ATTR_DYING, true);
+  CombatAchievements.fell(session.player);
   const after = (ticks, action) => afterDeathAnimation(npc, ticks, action);
   after(0, () => { session.deathAt = core.World.getProcessCycle(); });
   Specials.endFight(npc);
@@ -117,9 +118,16 @@ function bossDied(event) {
   else becomeCorpse(npc, session, ticks);
 }
 
-/** +5: the corpse on her middle, its locs, the music again and the kill messages. */
+/**
+ * +5: the corpse on her middle, its locs, the music again and the kill messages. The kill stands from her last
+ * hitpoint: a player who died with her and has respawned by now has it without a corpse (docs/npc-drops.md, "A kill as
+ * its player dies").
+ */
 function becomeCorpse(npc, session, ticks) {
-  if (!npc.isRegistered?.() || session.area?.isDestroyed?.() === true) return;
+  if (!npc.isRegistered?.() || session.area?.isDestroyed?.() === true) {
+    if (session.player?.isRegistered?.()) recordKill(session.player, ticks);
+    return;
+  }
   npc.setModelCustomisation?.(null);
   npc.setNpcTransformationId(Shared.CORPSE_ID);
   // Captured as a jump: the 3x3 corpse is drawn where her middle was.

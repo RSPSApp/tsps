@@ -481,6 +481,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     new Location(2438, 3457, 0),
   ];
   const CRASH_LANDING = new Location(2130, 5645, 0);
+const CRASH_ROPE_ID = 28687; // the cavern's exit rope
+const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entrance is entered from
   const CRASH_ZONE = { minX: 2050, maxX: 2167, minY: 5640, maxY: 5695, levels: [0] };
   const GRAND_TREE_KING = new Location(2465, 3496, 0);
   const AWOWOGEI_SPAWN = new Location(2803, 2764, 0);
@@ -1526,6 +1528,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const { player } = event;
     const objectId = event.objectId;
     const option = optionOf(event);
+    if (objectId === CRASH_ROPE_ID && cave.sceneFor(player)) {
+      // The rope of the player's own copy: the world's rope table knows only the real cave's tiles.
+      event.handled = true;
+      player.moveTo(CRASH_OUTSIDE);
+      return;
+    }
 
     if ((objectId === TREE_INVESTIGATE_ID || objectId === BRANCH_TREE_MULTI_ID) && option === "Investigate") {
       event.handled = true;

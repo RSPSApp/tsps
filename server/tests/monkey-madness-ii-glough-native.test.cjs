@@ -1112,3 +1112,51 @@ test('back at the cave a half-way player who left is put into a fresh copy with 
   PM.emitNpcDeath({ killer: f.p, npc: demonic, npcId: demonic.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
   assert.equal(quest.getStage(f.p), 160, 'the last of the four finishes the cave');
 });
+
+test('the rope inside the copy takes the player out to the cavern entrance and closes the copy', async t => {
+  const f = actor(t); const scene = await enterCave(f);
+  const rope = scene.sourceTile(2129, 5647);
+  const near = scene.sourceTile(2129, 5645);
+  f.p.moveTo(new core.Location(near.getX(), near.getY(), 0)); settle(f);
+  await input(f, { type: 'object_option', id: 28687, x: rope.getX(), y: rope.getY(), clickType: 1, action: 'Climb-up' }, 12);
+  until(() => f.p.getPrivateArea() == null, 20, 'the rope leads out of the copy');
+  assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2026, 5611]);
+  tick(3);
+  assert.equal(scene.closing, true);
+  assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0);
+  assert.equal(quest.getStage(f.p), 155, 'the quest stays at the cave; the next Enter makes a fresh copy');
+});
+
+test('dying inside the copy closes it, and the player is brought back to a fresh one with the kills kept', async t => {
+  const f = actor(t); const scene = await enterCave(f);
+  const inside = [...scene.inside.keys()][0];
+  PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  f.p.setHitpoints(0);
+  for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
+  tick(3);
+  assert.equal(scene.closing, true, 'the copy is closed');
+  assert.equal(f.p.getPrivateArea(), null);
+  assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0, 'none left behind');
+  assert.equal(f.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 1, 'the kill is kept');
+  f.p.setHitpoints(99);
+  const again = await enterCave(f, 155);
+  assert.equal(again.inside.size, 1, 'one tortured gorilla left');
+});
+
+test('logging out inside the copy closes it, and the next login is put in a fresh one with the kills kept', async t => {
+  const f = actor(t); const scene = await enterCave(f);
+  const inside = [...scene.inside.keys()][0];
+  PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
+  const persistence = new (require('../plugins/persistence/JsonPlayerPersistence.plugin').JsonPlayerPersistence)();
+  const raw = JSON.stringify(PlayerSave.fromPlayer(f.p), persistence.replacer.bind(persistence));
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  assert.equal(scene.closing, true);
+  tick(3);
+  assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0);
+  const g = actor(t);
+  persistence.hydratePlayerSave(JSON.parse(raw, persistence.reviver.bind(persistence))).applyToPlayer(g.p);
+  PM.emitPlayerLogin({ player: g.p, username: g.p.getUsername(), isNewAccount: false }); settle(g);
+  until(() => g.p.getPrivateArea() != null, 60, 'back in a copy');
+  assert.equal(g.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 1);
+  assert.equal(g.p.getPrivateArea().inside.size, 1);
+});

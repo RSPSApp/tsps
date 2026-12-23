@@ -41,7 +41,7 @@
   },
   "actions_buyFromShop": {
     "signature": "sdk.client.actions.buyFromShop(target, amount = 1)",
-    "description": "Buy `amount` of a stock item in 50/10/5/1 clicks (at most 50 clicks; more is refused before the first).",
+    "description": "Buy `amount` of a stock item (a string is its whole name, a RegExp as written) in 50/10/5/1 clicks (at most 50 clicks; more is refused before the first).",
     "section": "Banks and shops"
   },
   "actions_cancelGEOffer": {
@@ -141,7 +141,7 @@
   },
   "actions_depositItem": {
     "signature": "sdk.client.actions.depositItem(target, amount = -1)",
-    "description": "Deposit matching items; amount -1 (or \"all\") deposits every one. Success is items seen leaving the inventory: `deposited` says how many.",
+    "description": "Deposit an item (a string is its whole name, a RegExp as written); amount -1 (or \"all\") deposits every one. Success is items seen leaving the inventory: `deposited` says how many.",
     "section": "Banks and shops"
   },
   "actions_depositToGroupStorage": {
@@ -446,7 +446,7 @@
   },
   "actions_withdrawItem": {
     "signature": "sdk.client.actions.withdrawItem(target, amount = 1, { asNote = false } = {})",
-    "description": "Withdraw an item from the open bank: an amount, or as notes. Success is that item seen arriving: `withdrawn` of `requested` (less when the inventory filled up).",
+    "description": "Withdraw an item (a string is its whole name, a RegExp as written) from the open bank: an amount, or as notes. Success is that item seen arriving: `withdrawn` of `requested` (less when the inventory filled up).",
     "section": "Banks and shops"
   },
   "queries_accountMode": {

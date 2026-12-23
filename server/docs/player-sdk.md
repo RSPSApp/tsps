@@ -131,8 +131,9 @@ Bank and shop: `openBank` (the nearest loc or NPC in view offering *Bank*, whate
 one when the first cannot be reached; `depositBox: true` takes a deposit box last), `closeBank`, `depositItem`, `withdrawItem`, `openShop`,
 `closeShop`, `buyFromShop`, `sellToShop`. `openDepositBox` opens a bank deposit box; with it open `depositItem` and `depositAll` deposit
 into it. These report what the client was shown, never that a click was sent: `withdrawItem` gives `withdrawn` of `requested`, `depositItem`
-`deposited`, and both fail when the item did not move. `sellToShop` takes a string as the item's whole name ("Logs" never sells Oak logs; a
-RegExp or an entry for anything wider), sells and counts that one item id, and both shop actions refuse an amount that is not a whole number
+`deposited`, and both fail when the item did not move. Wherever one of these picks an item to
+move (bank, deposit box, shop, group storage), a string is the item's whole name ("Logs" never takes Oak logs; a RegExp or an entry
+for anything wider). `sellToShop` sells and counts that one item id, and both shop actions refuse an amount that is not a whole number
 (`bad_amount`) or needs over 50 clicks (`too_many_clicks`) before the first. A Group Ironman opens the group storage from the open bank (`openGroupStorage`), then `depositToGroupStorage`,
 `withdrawFromGroupStorage` and `saveGroupStorage` (moves are kept only by Save, as in game); `sdk.client.queries.getGroupStorage()` lists it.
 A click the game answers with "I can't reach that!" fails with `reason: "cant_reach"` that tick (`waitForSettle` returns

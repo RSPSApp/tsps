@@ -178,7 +178,7 @@ class PlayerActions {
   }
 
   /**
-   * The inventory's items a sale may take, in slot order: the one item asked for, never a similar name. A string is the whole name
+   * The inventory's items a sale or a deposit may take, in slot order: the one item asked for, never a similar name. A string is the whole name
    * (case does not matter), a RegExp as written, a number the id (else that item's note, or the item of that note), and an entry its
    * own id, its slot first. `_inv` is the wider search for finding things.
    */
@@ -188,13 +188,18 @@ class PlayerActions {
       const same = items.filter((item) => item.id === target);
       return same.length ? same : items.filter((item) => this._unnoted(item.id) === this._unnoted(target));
     }
-    if (isRegExp(target)) { const regex = toRegex(target); return items.filter((item) => regex.test(item.name)); }
-    if (target && typeof target === "object") {
+    if (target && typeof target === "object" && !isRegExp(target)) {
       const same = items.filter((item) => item.id === target.id);
       return [...same.filter((item) => item.slot === target.slot), ...same.filter((item) => item.slot !== target.slot)];
     }
+    return this._named(items, target);
+  }
+
+  /** The items a name asks for, never a similar one: a string is the whole name (case does not matter), a RegExp is as written. */
+  _named(items, target) {
+    if (isRegExp(target)) { const regex = toRegex(target); return items.filter((item) => regex.test(item.name)); }
     const name = String(target ?? "").toLowerCase();
-    return items.filter((item) => item.name.toLowerCase() === name);
+    return items.filter((item) => String(item.name).toLowerCase() === name);
   }
 
   /** The item a note stands for (the cache's link), or the item itself. */
@@ -237,8 +242,7 @@ class PlayerActions {
   async _groupStorageOp(componentName, inventoryName, target, amount, verb) {
     const main = this.sdk.data.cache.interface("shared_bank");
     if (main == null || !this.sdk.client.read.isInterfaceOpen(main)) return fail("storage_closed", "The group storage is not open");
-    const regex = toRegex(target);
-    const item = this.sdk.client.read.getWidgetItems(this.sdk.data.cache.inv(inventoryName)).find((entry) => regex.test(entry.name));
+    const [item] = this._named(this.sdk.client.read.getWidgetItems(this.sdk.data.cache.inv(inventoryName)), target);
     if (!item) return fail("no_item", `No ${target} there`);
     const op = amount === 1 ? 2 : amount === 5 ? 3 : amount === 10 ? 4 : amount === -1 || amount === "all" ? 7 : 6;
     this.sdk.client.write.clickComponentWithOption(this.sdk.data.cache.component(componentName), op, item.slot, item.id);

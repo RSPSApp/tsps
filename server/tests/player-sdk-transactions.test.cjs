@@ -181,6 +181,42 @@ test("depositItem and depositAll report what left the inventory, and a refusal a
   assert.deepEqual([(await no.actions.depositItem("Logs")).reason, (await no.actions.depositAll()).reason], ["not_deposited", "not_deposited"]);
 });
 
+// A name is the whole name everywhere an item is picked to move: Oak logs stand first in each place, and Logs are asked for.
+const OAK_FIRST = [{ slot: 0, id: OAK_LOGS, name: "Oak logs", count: 100, price: 1 }, { slot: 1, id: LOGS, name: "Logs", count: 100, price: 1 }];
+const oakBank = (slots, on, items = OAK_FIRST) => client({ slots, on, read: { isBankOpen: () => true, getBankItems: () => items,
+  findBankItem: (p) => items.find((i) => (typeof p === "string" ? i.name.toLowerCase().includes(p.toLowerCase()) : p.test(i.name))) ?? null } });
+
+test("withdrawItem takes the item of that whole name, not a similar one before it; a pattern is as written", async () => {
+  const c = oakBank([], { bankWithdraw: (c, slot, amount) => c.slots.push([OAK_FIRST[slot].id, amount]) });
+  assert.deepEqual([(await c.actions.withdrawItem("logs", 5)).withdrawn, c.amount(LOGS), c.amount(OAK_LOGS)], [5, 5, 0]);
+  await c.actions.withdrawItem(/logs/i, 1);
+  assert.equal(c.amount(OAK_LOGS), 1);
+  const none = oakBank([], {}, OAK_FIRST.slice(0, 1));
+  assert.deepEqual([(await none.actions.withdrawItem("Logs", 5)).reason, none.clicks.length], ["not_in_bank", 0]);
+});
+
+test("depositItem puts away the item of that whole name, and nothing when only a similar one is carried", async () => {
+  const c = oakBank([[OAK_LOGS, 1], [LOGS, 1]], { bankDeposit: (c, slot) => { c.slots[slot] = null; } });
+  assert.deepEqual([(await c.actions.depositItem("Logs")).deposited, c.amount(LOGS), c.amount(OAK_LOGS)], [1, 0, 1]);
+  assert.deepEqual([(await c.actions.depositItem("Logs")).reason, c.amount(OAK_LOGS)], ["no_item", 1]);
+});
+
+test("buyFromShop buys the item of that whole name, and nothing when only a similar one is stocked", async () => {
+  const c = shop([], { items: OAK_FIRST });
+  assert.deepEqual([(await c.actions.buyFromShop("Logs", 1)).bought, c.amount(LOGS), c.amount(OAK_LOGS)], [1, 1, 0]);
+  const none = shop([], { items: OAK_FIRST.slice(0, 1) });
+  assert.deepEqual([(await none.actions.buyFromShop("Logs", 1)).reason, none.clicks.length], ["not_stocked", 0]);
+});
+
+test("the group storage moves the item of that whole name", async () => {
+  const c = client({ read: { isInterfaceOpen: () => true, getWidgetItems: () => OAK_FIRST } });
+  c.sdk.data.cache.interface = () => 724;
+  c.sdk.data.cache.inv = () => 1;
+  assert.equal((await c.actions.withdrawFromGroupStorage("Logs", 1)).item.id, LOGS);
+  assert.equal((await c.actions.depositToGroupStorage("Logs")).item.id, LOGS);
+  assert.equal((await c.actions.withdrawFromGroupStorage("Log", 1)).reason, "no_item");
+});
+
 // --- The Grand Exchange (S1, S3) ----------------------------------------------------------------------------------------------
 
 const ge = (child) => (465 << 16) | child;

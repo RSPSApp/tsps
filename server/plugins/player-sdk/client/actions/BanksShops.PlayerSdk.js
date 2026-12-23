@@ -3,7 +3,7 @@
 // The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Banks and shops
 
-const { BANK_NOTE_VARBIT, CANT_REACH, fail, isRegExp, ok, pickByName } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+const { BANK_NOTE_VARBIT, CANT_REACH, fail, isRegExp, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsBanksShops {
@@ -107,12 +107,12 @@ class ActionsActionsBanksShops {
     return this.closeInterface();
   }
 
-  /** Deposit matching items; amount -1 (or "all") deposits every one. Success is items seen leaving the inventory: `deposited` says how many. */
+  /** Deposit an item (a string is its whole name, a RegExp as written); amount -1 (or "all") deposits every one. Success is items seen leaving the inventory: `deposited` says how many. */
   async depositItem(target, amount = -1) {
     const box = !this.sdk.client.read.isBankOpen() && this._depositBoxOpen();
     if (!this.sdk.client.read.isBankOpen() && !box) return fail("bank_closed", "Neither the bank nor a deposit box is open");
-    const item = this._inv(target);
-    if (!item) return fail("no_item", `No ${target} in the inventory`);
+    const [item] = this._held(target);
+    if (!item) return fail("no_item", `No ${target?.name ?? target} in the inventory`);
     const deposit = amount === -1 ? "all" : amount;
     const before = this._countIds(item.id);
     if (box) {
@@ -145,13 +145,13 @@ class ActionsActionsBanksShops {
   }
 
   /**
-   * Withdraw an item from the open bank: an amount, or as notes. Success is that item seen arriving: `withdrawn` of `requested`
+   * Withdraw an item (a string is its whole name, a RegExp as written) from the open bank: an amount, or as notes. Success is that item seen arriving: `withdrawn` of `requested`
    * (less when the inventory filled up).
    */
   async withdrawItem(target, amount = 1, { asNote = false } = {}) {
     if (!this.sdk.client.read.isBankOpen()) return fail("bank_closed", "The bank is not open");
     const item = typeof target === "number" ? this.sdk.client.read.getBankItems().find((entry) => entry.id === target)
-      : typeof target === "object" && !isRegExp(target) ? target : this.sdk.client.read.findBankItem(target);
+      : typeof target === "object" && !isRegExp(target) ? target : this._named(this.sdk.client.read.getBankItems(), target)[0];
     if (!item) return fail("not_in_bank", `No ${target} in the bank`);
     // bankmain:note toggles item/note withdrawal; varbit 3958 is 1 while notes are on.
     if (asNote !== (this.sdk.client.read.getVarbit(BANK_NOTE_VARBIT) === 1)) {
@@ -192,11 +192,11 @@ class ActionsActionsBanksShops {
     return this.closeInterface();
   }
 
-  /** Buy `amount` of a stock item in 50/10/5/1 clicks (at most 50 clicks; more is refused before the first). */
+  /** Buy `amount` of a stock item (a string is its whole name, a RegExp as written) in 50/10/5/1 clicks (at most 50 clicks; more is refused before the first). */
   async buyFromShop(target, amount = 1) {
     const shop = this.sdk.client.read.getShop();
     if (!shop) return fail("shop_closed", "No shop is open");
-    const stock = typeof target === "object" && !isRegExp(target) ? target : pickByName(shop.items, target);
+    const stock = typeof target === "object" && !isRegExp(target) ? target : this._named(shop.items, target)[0];
     if (!stock) return fail("not_stocked", `The shop has no ${target}`);
     const clickSizes = this._shopClicks(amount);
     if (!Array.isArray(clickSizes)) return clickSizes;

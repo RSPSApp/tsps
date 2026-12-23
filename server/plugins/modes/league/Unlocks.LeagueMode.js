@@ -518,7 +518,10 @@ function query(request) {
 }
 
 function login({ player }) {
-  if (isShattered(player)) sendUnlocks(player);
+  if (!isShattered(player)) return;
+  sendUnlocks(player);
+  // A Kourend III bought before the pack's tasks were credited; each deed awards once.
+  if (unlocked(player).quests.includes("Kourend III")) Common.api.emitCustomEvent("league:pack-completed", { player, pack: "Kourend III" });
 }
 
 function buttons() {

@@ -2527,9 +2527,11 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     const { player } = event;
     if (!player) return;
     const pair = new Set([event.usedItemId, event.usedWithItemId]);
-    const hasSigil = pair.has(V_SIGIL_E_ITEM) || pair.has(V_SIGIL_ITEM);
-    const hasShield = [...FREMENNIK_SHIELD_ITEMS].some((id) => pair.has(id));
-    if (!hasSigil || !hasShield) return;
+    // Any two of the four parts will do: rsprox 227/01768 tick 3282 uses the sigil on the polishing rock.
+    const part = (id) => id === LUNAR_GLASS_ITEM || id === POLISHING_ROCK_ITEM || id === V_SIGIL_E_ITEM
+      || id === V_SIGIL_ITEM || [...FREMENNIK_SHIELD_ITEMS].includes(id);
+    if (pair.size !== 2 || ![...pair].every(part)) return;
+    if (![...FREMENNIK_SHIELD_ITEMS].some((id) => hasItem(player, id))) return;
     event.handled = true;
     if (!hasItem(player, GLASSBLOWING_PIPE_ITEM)) {
       player.sendMessage("You need a glassblowing pipe to work the lunar glass.");

@@ -149,9 +149,10 @@ const seq = (name) => core.CacheDefinitions.getSeqId(name);
 const texts = (lines) => lines.filter((l) => l[0] !== 'options').map((l) => l[2]);
 
 test('Shilop and Wilough talk from the clicked boy\'s side, with their own heads (capture ticks 148-218)', async (t) => {
-  const f = fixture(t, [3220, 3431, 0]);
-  const shilop = f.npc(N().SHILOP, [3220, 3433, 0]);
-  const wilough = f.npc(N().WILOUGH, [3221, 3433, 0]);
+  const f = fixture(t, [3221, 3437, 0]);
+  // The stall between them: Shilop doesn't see his brother here (rsprox.com bc9ac9144ffa421585e144ea3511429f tick 944).
+  const shilop = f.npc(N().SHILOP, [3222, 3436, 0]);
+  const wilough = f.npc(N().WILOUGH, [3219, 3437, 0]);
   quest.setStage(f.p, 1);
   await f.clickNpc(shilop, 1);
   let lines = await f.talk([2]);
@@ -604,10 +605,10 @@ test('a banked kitten: the crate holds no second one', async (t) => {
   assert.equal(f.p.getInventory().getAmount(I().FLUFFS_KITTEN), 0);
 });
 
-test('paying Shilop: the coins and the stage go as the coins box shows; Shilop gives both directions (recording 1001963, ticks 9151-9178)', async (t) => {
-  const f = fixture(t, [3220, 3431, 0]);
-  const shilop = f.npc(N().SHILOP, [3220, 3433, 0]);
-  f.npc(N().WILOUGH, [3221, 3433, 0]);
+test('paying Shilop out of his brother\'s sight: the coins and the stage go as the coins box shows; Shilop gives both directions (recording 1001963, ticks 9151-9178)', async (t) => {
+  const f = fixture(t, [3221, 3437, 0]);
+  const shilop = f.npc(N().SHILOP, [3222, 3436, 0]);
+  f.npc(N().WILOUGH, [3219, 3437, 0]);
   quest.setStage(f.p, 1);
   f.give(I().COINS, 150);
   await f.clickNpc(shilop, 1);

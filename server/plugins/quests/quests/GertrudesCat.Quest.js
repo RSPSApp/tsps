@@ -3,7 +3,7 @@
  *
  * Gertrude (7284/7723) and the boys Shilop (3501) / Wilough (3503) talk from the "Gertrude's Cat"
  * transcript page, picked here by stage and by which boy was clicked (live words the talk from the
- * clicked boy's side). Fluffs (3497) is indexed only for her post-quest catspeak pages, so her quest
+ * clicked boy's side, and lets his brother chip in while they see each other). Fluffs (3497) is indexed only for her post-quest catspeak pages, so her quest
  * clicks, hand-overs and the return scene are played here, on the recorded ticks, with their words
  * read from the same page. The crates in the lumber yard are "Crate" NPCs (kittens_mew 3499).
  *
@@ -13,9 +13,11 @@
 module.exports = function registerGertrudesCatQuest(api) {
   const {
     Skill, ItemIdentifiers, NpcIdentifiers, Task, TaskManager, Area, Boundary, Sounds, Misc, Animation, Location,
-    CacheDefinitions, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue,
+    CacheDefinitions, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue, RegionManager, World,
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, giveReward, questStartMessage } = require("../QuestRuntime");
+
+  const HEADS = require("../data/chathead-animations.json");
 
   const PAGE = "Gertrude's Cat";
 
@@ -71,16 +73,28 @@ module.exports = function registerGertrudesCatQuest(api) {
   /** The boys' talk is worded from the clicked boy's side (capture ticks 148-290, 765-782). */
   const BOY_VARIANTS = {
     [SHILOP_NPC_ID]: {
-      first: "talking-to-shilop-and-wilough",
       paid: "talking-to-shilop-and-wilough-talking-to-them-again",
       found: "finding-fluffs-talking-to-shilop-and-wilough-again",
     },
     [WILOUGH_NPC_ID]: {
-      first: "talking-to-shilop-and-wilough-talking-to-wilough",
       paid: "talking-to-shilop-and-wilough-talking-to-wilough-again",
       found: "finding-fluffs-talking-to-wilough-again",
     },
   };
+  /**
+   * The first talk, by whether the clicked boy sees his brother as it opens. Alone he says every line and takes the
+   * coins with the box; together his brother chips in and the coins go with the last line. The page words the one for
+   * Shilop and the other for Wilough, and each is played for the other boy with the two swapped. rsprox.com, normal
+   * worlds: Shilop alone bc9ac9144ffa421585e144ea3511429f tick 944, 4dfe341f46a8418e9538f71cb8ec6564 tick 9089,
+   * d1e95306cf6a48ca9716ec84bde90087 tick 408; Shilop with Wilough f580d17cd2a646819c3e4574a06fbf7f tick 2958,
+   * b3ad9e0e3b004712aa75126a9c0300e8 tick 1336; Wilough with Shilop 734ba552922f49e581c0b293a7f2b3f1 tick 481,
+   * 7f956b11db934176b73f133eb84d4960 tick 9129. That it goes by sight is inferred from where the boys stood in those
+   * seven; Wilough alone is inferred from Shilop alone.
+   */
+  const FIRST_TALK_ALONE = "talking-to-shilop-and-wilough";
+  const FIRST_TALK_TOGETHER = "talking-to-shilop-and-wilough-talking-to-wilough";
+  const BROTHER = { [SHILOP_NPC_ID]: WILOUGH_NPC_ID, [WILOUGH_NPC_ID]: SHILOP_NPC_ID };
+  const BROTHER_NAME = { Shilop: "Wilough", Wilough: "Shilop" };
   /** The head the player's own cat speaks with, by player: the follower's or the carried cat's NPC. */
   const ownCatHeads = new WeakMap();
   const CATSPEAK_CAT_FOLLOWS_ID = "IgSdRS";
@@ -116,7 +130,7 @@ module.exports = function registerGertrudesCatQuest(api) {
   const START_HOOK = "quest:gertrude-s-cat:start";
   const COINS_TEXT = "You give the lad 100 coins.";
   const COINS_BOX_ID = "gertrudes-cat:coins-box";
-  /** The pay branch's last line; paying Wilough, the coins go and the stage moves once it is continued (tick 274). */
+  /** The pay branch's last line; with both boys in the talk, the coins go and the stage moves once it is continued (tick 274). */
   const PAID_LAST_LINE = "Well, you'll have to find the broken fence to get in. I'm sure you can manage that.";
   const RECEIVE_KITTEN_ACTION_ID = "hXsla7";
   const FOOD_ACTION_ID = "LPHGJg";
@@ -311,14 +325,45 @@ module.exports = function registerGertrudesCatQuest(api) {
   }
 
   /**
-   * Before paying: the first talk; after paying: where Fluffs is (tick 281-290); once Fluffs is found
+   * Before paying: talkToBoy plays the first talk; after paying: where Fluffs is (tick 281-290); once Fluffs is found
    * (recorded at stage 5, tick 765; the Wiki puts it after the milk): the boy's boasting, after the quest too.
    */
   function boyVariant(npcId, stage) {
     const variants = BOY_VARIANTS[npcId];
-    if (!variants || stage < STAGE_STARTED) return null;
-    const variant = stage >= STAGE_GAVE_MILK ? variants.found : stage >= STAGE_PAID_BOY ? variants.paid : variants.first;
-    return { page: PAGE, variant };
+    if (!variants || stage < STAGE_PAID_BOY) return null;
+    return { page: PAGE, variant: stage >= STAGE_GAVE_MILK ? variants.found : variants.paid };
+  }
+
+  function seesBrother(boy) {
+    const at = boy.getLocation();
+    return World.getNpcs().search((npc) => npc?.getId() === BROTHER[boy.getId()] && npc.isVisible()
+      && npc.getLocation().getZ() === at.getZ()
+      && RegionManager.canProjectileAttackReturn(at, npc.getLocation(), 1, null)) !== null;
+  }
+
+  /** The same talk with the two boys' lines swapped. */
+  const swapBoys = (steps) => JSON.parse(JSON.stringify(steps), (key, value) => {
+    if (key === "speaker") return BROTHER_NAME[value] ?? value;
+    if (key === "speaker_ids") return value.map((id) => BROTHER[id] ?? id);
+    return value;
+  });
+
+  function talkToBoy(event) {
+    const { player, npc, npcId } = event;
+    if (!BROTHER[npcId] || !npc || quest.getStage(player) !== STAGE_STARTED) return false;
+    event.handled = true;
+    const together = seesBrother(npc);
+    const writtenFor = together ? WILOUGH_NPC_ID : SHILOP_NPC_ID;
+    startTranscript(api, player, npcId, PAGE, together ? FIRST_TALK_TOGETHER : FIRST_TALK_ALONE,
+      npcId === writtenFor ? null : swapBoys, npc);
+    return true;
+  }
+
+  /** The boys' heads are the same whichever of them says a line, so a line only his brother is recorded with has the same head. */
+  function setBoysHead(request) {
+    const { step } = request;
+    if (request.playing?.page !== PAGE || !BROTHER_NAME[step?.speaker] || request.expression !== undefined) return;
+    request.expression = HEADS[step.speaker]?.[step.text] ?? HEADS[BROTHER_NAME[step.speaker]]?.[step.text];
   }
 
   function selectVariant({ npcId, player }) {
@@ -394,9 +439,9 @@ module.exports = function registerGertrudesCatQuest(api) {
   }
 
   /**
-   * The coins box (an objectbox with the coins). Paying Shilop, the coins go and the stage moves as the
-   * box shows (local recording 1001963 tick 9154); paying Wilough, once the branch's last line is
-   * continued (the whole-quest capture, ticks 267-274).
+   * The coins box (an objectbox with the coins). Paying a boy alone, the coins go and the stage moves as the
+   * box shows (rsprox.com 4dfe341f46a8418e9538f71cb8ec6564 tick 9154); with his brother in the talk, once the
+   * branch's last line is continued (f580d17cd2a646819c3e4574a06fbf7f ticks 3008-3023).
    */
   function payTheBoys(event, stage) {
     const { player } = event;
@@ -407,7 +452,7 @@ module.exports = function registerGertrudesCatQuest(api) {
       event.end = true;
       return;
     }
-    if (event.npcId === SHILOP_NPC_ID) pay(player);
+    if (event.playing?.variant === FIRST_TALK_ALONE) pay(player);
     else pendingPayments.set(player, true);
     event.steps = [{ type: "message", id: COINS_BOX_ID, text: COINS_TEXT }];
   }
@@ -927,11 +972,14 @@ module.exports = function registerGertrudesCatQuest(api) {
   api.onCustomEvent("quest:stage-changed", resetKittenCrate);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcInteraction("Gertrude", { "Talk-to": handleGertrudeInteraction });
+  api.onNpcInteraction("Shilop", { "Talk-to": talkToBoy });
+  api.onNpcInteraction("Wilough", { "Talk-to": talkToBoy });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", commitPaymentAfterLastLine);
   api.onCustomEvent("npc-dialogue:line", bindFluffsLine);
+  api.onCustomEvent("npc-dialogue:line", setBoysHead);
   api.onPlayerLogout(handleLogout);
   api.onPlayerLogin(handleLogin);
   api.onNpcInteraction(handleFluffsInteraction);

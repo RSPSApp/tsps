@@ -1346,7 +1346,8 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
 
   /**
    * A single item is made at once: all six rsprox.com uses with one bar. With two bars the menu opens, even for one recipe
-   * (the claw, f0b763e5 t897; a1475de8 t717 has two recipes). Inferred: the shield and the helmets with two bars, the claw with one.
+   * (the claw, f0b763e5 t897; a1475de8 t717 has two recipes). Inferred: with two bars
+   * the shield, the mind shield and the helmets, with one the claw and the mind shield.
    */
   function openWorkbench(player, preferredSlot, firstTicks) {
     const list = recipes(player);

@@ -159,6 +159,7 @@ for (const [name, stage, bar, book, product] of [
   ["the elemental shield", MACHINE_FLOOR, "ELEMENTAL_METAL", "SLASHED_BOOK", "ELEMENTAL_SHIELD"],
   ["the elemental helmet", COMPLETE, "ELEMENTAL_METAL", "BEATEN_BOOK", "ELEMENTAL_HELMET"],
   ["the mind helmet", COMPLETE, "PRIMED_MIND_BAR", "BEATEN_BOOK", "MIND_HELMET"],
+  ["the mind shield", COMPLETE, "PRIMED_MIND_BAR", "SLASHED_BOOK", "MIND_SHIELD"],
 ]) {
   test(`two bars and ${name} alone: the menu asks how many, and a click while hammering opens no other`, async (t) => {
     const f = smithTwo(t, BESIDE, stage, [[I[bar], 2], [I[book]]]);
@@ -211,7 +212,7 @@ test("a cancelled task on any tick leaves the bar and the bench usable", async (
 
 const STOPS = {
   "a walk": (f) => h.walk(f, 2716, 9892),
-  "a teleport": (f) => f.p.moveTo(new h.core.Location(3222, 3218, 0)),
+  "being moved away": (f) => f.p.moveTo(new h.core.Location(3222, 3218, 0)),
   "a death": (f) => f.p.setHitpoints(0),
   "a logout": (f) => h.logout(f),
   "the hammer gone": (f) => f.p.getInventory().deleteNumber(I.HAMMER, 1),
@@ -237,6 +238,60 @@ for (const [name, stop] of Object.entries(STOPS)) {
     }
   });
 }
+
+/** A smith who can cast Varrock Teleport and carries its tablet. */
+const traveller = (t, at) => {
+  const f = smith(t, at);
+  const { Skill, SkillManager } = h.core;
+  f.p.getSkillManager().setMaxLevels(Skill.MAGIC, 50, false).setExperience(Skill.MAGIC, SkillManager.getExperienceForLevel(50)).setCurrentLevels(Skill.MAGIC, 50, false);
+  for (const [id, amount] of [[I.AIR_RUNE, 3], [I.FIRE_RUNE, 1], [I.LAW_RUNE, 1], [I.VARROCK_TELEPORT, 1]]) f.p.getInventory().adds(id, amount);
+  return f;
+};
+const breakTablet = (f) => f.connection.dispatch([{
+  type: "inventory_action", slot: f.p.getInventory().getSlotForItemId(I.VARROCK_TELEPORT), itemId: I.VARROCK_TELEPORT, widgetId: 149 << 16, option: "Break", optionIndex: 1,
+}]);
+const castVarrock = (f) => {
+  const { widgetId } = h.core.CacheDefinitions.getSpellByName("Varrock Teleport");
+  return f.connection.dispatch([{ type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot: -1, buttonNum: 1 }]);
+};
+const inVarrock = (f) => Math.abs(h.at(f)[0] - 3213) <= 2 && Math.abs(h.at(f)[1] - 3424) <= 2;
+/** Uses the bar, goes on to `ticks` after the click, sends the teleport and waits for the landing. */
+const leaveAfter = async (t, from, ticks, teleport) => {
+  const f = traveller(t, from);
+  await use(f);
+  h.tick(f, ticks);
+  assert.equal(h.count(f, I.ELEMENTAL_SHIELD), 0);
+  await teleport(f);
+  h.tick(f, 10);
+  return f;
+};
+
+test("a teleport tablet stops the hammering: the bar and the quest stay as they were", async (t) => {
+  for (const [from, ticks] of [[BESIDE, 1], [BESIDE, 2], [BESIDE, 3], [ABOVE, 3], [ABOVE, 4]]) {
+    const f = await leaveAfter(t, from, ticks, breakTablet);
+    assert.equal(h.since(f, 0, /^anim 896/).length, 1, "it was hammering");
+    assert.ok(inVarrock(f), `${from} ${ticks}`);
+    assert.deepEqual([h.count(f, I.VARROCK_TELEPORT), h.count(f, I.ELEMENTAL_SHIELD), h.count(f, I.ELEMENTAL_METAL)], [0, 0, 1], `${from} ${ticks}`);
+    assert.equal(h.stage(f), READY);
+    h.logout(f);
+  }
+  // In the arrive delay the click is ignored, like a walk click: the tablet is kept and the shield is made.
+  const f = await leaveAfter(t, ABOVE, 2, breakTablet);
+  assert.deepEqual([inVarrock(f), h.count(f, I.VARROCK_TELEPORT), h.count(f, I.ELEMENTAL_SHIELD)], [false, 1, 1]);
+});
+
+// Ours: no public recording found shows what live does.
+test("a teleport cast from the spellbook does not stop the hammering: the shield is made and the quest completes during the cast", async (t) => {
+  for (const [from, ticks] of [[BESIDE, 1], [BESIDE, 2], [BESIDE, 3], [ABOVE, 2], [ABOVE, 3], [ABOVE, 4]]) {
+    const f = await leaveAfter(t, from, ticks, castVarrock);
+    assert.ok(inVarrock(f), `${from} ${ticks}`);
+    const made = f.seen.findIndex(([, line]) => line === MADE);
+    assert.ok(made > 0 && made < f.seen.findLastIndex(([, line]) => line.startsWith("at ")), "before the landing");
+    assert.deepEqual([h.count(f, I.LAW_RUNE), h.count(f, I.ELEMENTAL_SHIELD), h.count(f, I.ELEMENTAL_METAL)], [0, 1, 0], `${from} ${ticks}`);
+    assert.equal(h.quest().isComplete(f.p), true);
+    h.logout(f);
+  }
+});
 
 test("a second click while hammering makes one shield, and the bench works again afterwards", async (t) => {
   const f = smith(t, BESIDE);

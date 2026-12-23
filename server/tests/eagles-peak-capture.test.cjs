@@ -686,7 +686,10 @@ for (const [how, leave] of [
   ["a teleport", (f) => { f.player.moveTo(new H.core.Location(2607, 3265, 0)); }],
 ]) {
   test(`${how} while the kebbit flees: it goes with the room, no feather and no error`, async (t) => {
-    const { f, kebbit } = await kebbitOut(t);
+    const { f, at, kebbit } = await kebbitOut(t);
+    // Pinned over the wander chance: it stays where it landed, four tiles from the tunnel. From two or fewer its feather
+    // is due by the tick after the player leaves here.
+    const pinned = t.mock.method(Math, "random", () => 0.99);
     await threaten(f, kebbit);
     await H.until(f, "Taunt the kebbit.");
     await H.choose(f, "Taunt the kebbit.");
@@ -694,6 +697,8 @@ for (const [how, leave] of [
     await H.continueLine(f);
     H.tick(f);
     assert.ok(messages(f).includes("The kebbit scurries away..."));
+    pinned.mock.restore();
+    assert.deepEqual(H.xy(kebbit.getLocation()), [...at(1971, 4883), 2], "halfway to the tunnel");
     leave(f);
     H.ticks(f, 10);
     assert.equal(kebbit.isRegistered(), false);

@@ -220,15 +220,22 @@ function activate(event) {
   return true;
 }
 
+const isSymbol = (item) => item?.getId?.() === api.core.ItemIdentifiers.ENCHANTED_SYMBOL;
+
 /** Wiki: dying with the symbol destroys it unless it is one of the kept items. */
 function lostOnDeath(event) {
   if (event.kept || event.shouldDropItems === false) return;
-  if (event.item?.getId?.() === api.core.ItemIdentifiers.ENCHANTED_SYMBOL) event.handled = true;
+  if (isSymbol(event.item)) event.handled = true;
+}
+
+/** For the Items Kept on Death screen: `items:never-kept-on-death` { item, neverKept }. */
+function answerNeverKept(query) {
+  if (isSymbol(query.item)) query.neverKept = true;
 }
 
 /** Destroy, as the Wiki words it. */
 function destroyPrompt(prompt) {
-  if (prompt.item?.getId?.() !== api.core.ItemIdentifiers.ENCHANTED_SYMBOL) return;
+  if (!isSymbol(prompt.item)) return;
   prompt.warning = "Kolodion will offer you a replacement at the Mage Arena bank.";
 }
 
@@ -244,6 +251,7 @@ module.exports = function registerSymbol(pluginApi) {
   api.onItemAction("Enchanted symbol", { Activate: activate });
   api.onCustomEvent("destroy-item:prompt", destroyPrompt);
   api.onPlayerDeathItemDrop(lostOnDeath);
+  api.onCustomEvent("items:never-kept-on-death", answerNeverKept);
   api.onPlayerLogin(resumeTimer);
 };
 

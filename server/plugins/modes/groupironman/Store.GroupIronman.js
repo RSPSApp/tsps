@@ -8,7 +8,7 @@
  *           prestige: boolean, lives: number (Hardcore), originals: [account keys],
  *           received: { account key: coins' worth received from the group },
  *           unlocks: [the storage unlock tasks' bits the group has done],
- *           settledLogouts: { account key: id of their last logout that cost a life } }
+ *           settledLogouts: { account key: [the ids of their logouts that cost a life, at most one per life the group had] } }
  *
  * and the accounts that have left a group and not yet chosen what they become (pending).
  */

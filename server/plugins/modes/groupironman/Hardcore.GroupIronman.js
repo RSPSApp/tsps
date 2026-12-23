@@ -50,8 +50,9 @@ function death(event) {
   const record = hardcoreRecord(group);
   if (!record) return;
   if (id) {
-    if (record.settledLogouts?.[account] === id) return;
-    record.settledLogouts = { ...record.settledLogouts, [account]: id };
+    const settled = record.settledLogouts?.[account] ?? [];
+    if (settled.includes(id)) return;
+    record.settledLogouts = { ...record.settledLogouts, [account]: [...settled, id] };
   }
   loseLife(record, group, player.getDisplayName?.() ?? player.getUsername(), "lifeLost");
   Common.api.emitCustomEvent("persistence:save", { player, reason: "hardcore-death" });

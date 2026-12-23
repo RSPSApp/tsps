@@ -377,6 +377,11 @@ test('the choice for a logout is made once: an older save that tells it again as
     away(restored, 'another');
     assert.equal(restored.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), true, 'another logout');
   }
+  for (const logout of ['logout-15', 'logout-7']) {
+    const restored = player();
+    away(restored, logout);
+    assert.equal(restored.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), undefined, `${logout} was chosen over before`);
+  }
   assert.equal(saves.get('main:Fast Plank').attributes[Common.DIED_LOGOUT_ATTRIBUTE], undefined, 'nothing of it goes with a Transfer');
 });
 

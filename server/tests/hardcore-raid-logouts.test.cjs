@@ -314,7 +314,7 @@ for (const [place, options] of [["theatre", {}], ["tombs", { attempts: true }]])
     const { record, both: [first] } = together(t, place, options);
     await gone(first);
     const name = first.player.getUsername();
-    const saves = [copyOfSave(name), copyOfSave(name)];
+    const saves = Array.from({ length: 4 }, () => copyOfSave(name));
     const asked = [];
     PM.createApi("LogoutSaveTest").onCustomEvent("persistence:save", ({ player, reason }) => asked.push([player.getUsername(), reason]));
     const back = login(name);
@@ -326,8 +326,15 @@ for (const [place, options] of [["theatre", {}], ["tombs", { attempts: true }]])
     await gone(again, "kick");
     const key = place === "theatre" ? "tob:logout" : "toa:logout";
     saves[1].attributes[key] = { ...saves[1].attributes[key], id: "another" };
-    login(name, saves[1]);
+    const third = login(name, saves[1]);
     assert.equal(record.lives, 1, "another logout");
+    await gone(third, "kick");
+    for (const save of [saves[2], saves[3]]) {
+      const { attributes } = save;
+      if (save === saves[3]) attributes[key] = { ...attributes[key], id: "another" };
+      await gone(login(name, save), "kick");
+      assert.equal(record.lives, 1, `${save === saves[2] ? "the first" : "the second"} logout again`);
+    }
   });
 
   for (const [crystal, after] of [[false, "ironman"], [true, "hardcore"]]) {

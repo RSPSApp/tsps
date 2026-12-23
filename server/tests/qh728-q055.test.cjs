@@ -683,17 +683,17 @@ test('earned Hazeel auxiliary state replays native poison checkpoint and preserv
   const ids = { HAZEELCULT_CLIVET_LOCATION: 14769, HAZEELCULT_ALOMONE_VIS: 14770, HAZEELCULT_ALOMONE_MET: 14771,
     HAZEELCULT_GIVEN_ARMOUR: 14772, HAZEELCULT_JONES_CUTSCENE: 14773,
     HAZEELCULT_POISON_SUCCESS: 14775, HAZEELCULT_GIVEN_AMULET: 14776, HAZEELCULT_GIVEN_SCROLL: 14780,
-    HAZEELCULT_FOUND_ARMOUR: 14778, CARNILLEAN_DOG_VIS: 14779, HAZEELCULT_GIVEN_POISON: 14782 };
+    HAZEELCULT_SEWER_CHAT: 14777, HAZEELCULT_FOUND_ARMOUR: 14778, CARNILLEAN_DOG_VIS: 14779, HAZEELCULT_GIVEN_POISON: 14782 };
   for (const [name, id] of Object.entries(ids)) assert.equal(CacheDefinitions.getVarbitId(name.toLowerCase()), id);
   p.attrs.set('quest.hazeel_cult.stage', 4);
   p.attrs.set('quest.hazeel_cult.side', 1);
   h.login(p);
-  assert.equal(p.varbits.get(14775), 0);
+  assert.equal(p.varbits.get(14779), 0);
   p.items.set(I.POISON, 1);
   h.itemOnObject(p, O.RANGE, I.POISON);
-  assert.equal(p.varbits.get(14775), 1);
+  assert.equal(p.varbits.get(14779), 1);
   p.varbits.clear(); p.varps.clear();
-  const def = CacheDefinitions.getVarbit(14775);
+  const def = CacheDefinitions.getVarbit(14779);
   let ownedMask = 0;
   for (const id of Object.values(ids)) {
     const d = CacheDefinitions.getVarbit(id);
@@ -702,14 +702,14 @@ test('earned Hazeel auxiliary state replays native poison checkpoint and preserv
   const siblings = 0x5a5a5a5a & ~ownedMask;
   p.varps.set(def.baseVar, siblings);
   h.login(p);
-  assert.equal(p.varbits.get(14775), 1, 'existing stage-five save reconstructs earned poison');
+  assert.equal(p.varbits.get(14779), 1, 'existing stage-five save reconstructs earned poison');
   assert.equal(p.varps.get(def.baseVar) & ~ownedMask, siblings);
   assert.equal(p.varbits.get(14780), 0, 'no invented scroll hand-in');
   p.varps.set(def.baseVar, siblings);
   p.varbits.clear();
   const stage = h.quest.getStage(p), xp = [...p.xp], coins = p.items.get(I.COINS);
   h.emit('player:bootstrap-complete', { player: p });
-  assert.equal(p.varbits.get(14775), 1, 'bootstrap restores earned poison after its backing varp reset');
+  assert.equal(p.varbits.get(14779), 1, 'bootstrap restores earned poison after its backing varp reset');
   assert.equal(p.varbits.get(14769), 0, 'bootstrap preserves the Hazeel branch');
   assert.equal(p.varps.get(def.baseVar) & ~ownedMask, siblings);
   assert.equal(h.quest.getStage(p), stage);

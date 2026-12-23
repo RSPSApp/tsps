@@ -11,7 +11,7 @@ const { h, CARNILLEAN, HAZEEL, CAVE, HIDEOUT, MANSION, setup, enter, own, sentAt
 
 const DEFAULT_HEAD = 589;
 const CUPBOARD_SHUT = 2850, CUPBOARD_OPEN = 2851, CUPBOARD = [2573, 3267], UPSTAIRS = [2572, 3267, 1];
-const HALL = [2569, 3271, 0]; // where main keeps Jones
+const HALL = [2569, 3271, 0]; // where the server keeps Jones
 const DECIDED = "Alright, I've made my decision.";
 
 /** [talk, side, stage, NPC, where, items, picks, the heads of its spoken lines in order]. */
@@ -23,7 +23,7 @@ const TALKS = [
   ["Clivet joined, d4cf ticks 1583-1697", CARNILLEAN, 2, "CLIVET", CAVE, [], [DECIDED, "I'll help you.", "Alright, how do I do it?"],
     [588, 592, 554, 592, 614, 593, 615, 606, 554, 616, 617, 617, 554, 616, 591, 555, 594, 591, 554, 588, 554, 588, 591, 554, 590, 588, 590, 590]],
   ["Alomone's threat, ticks 6054-6074", CARNILLEAN, 4, "ALOMONE", HIDEOUT, [], [], [614, 615, 616, 576, 614]],
-  ["Jones confronted, ticks 6200-6225", CARNILLEAN, 4, "BUTLER_JONES", HALL, [], [], [588, 588, 615, 576, 614, 615, 614]],
+  ["Jones confronted, ticks 6200-6225", CARNILLEAN, 6, "BUTLER_JONES", HALL, [], [], [588, 588, 615, 576, 614, 615, 614]],
   ["the armour handed in, ticks 6231-6291", CARNILLEAN, 6, "CERIL_CARNILLEAN", MANSION, ["CARNILLEAN_ARMOUR"], [],
     [554, 567, 568, 569, 576, 615, 616, 593, 616, 591, 615, 567]],
   ["Ceril on his dog, d4cf ticks 1803-1827", HAZEEL, 5, "CERIL_CARNILLEAN", MANSION, [], [], [588, 611, 613, 554, 612, 610, 615, 575]],
@@ -59,8 +59,7 @@ test("Jones's arrest, ticks 6341-6445: every line has its recorded head", async 
 });
 
 test("Jones asked about the scroll, d4cf ticks 2246-2260", async (t) => {
-  // Main plays this talk only once the player has the next stage and no scroll.
-  const f = enter(t, { side: HAZEEL, stage: 7, at: HALL });
+  const f = enter(t, { side: HAZEEL, stage: 6, at: HALL });
   await h.talk(f, own(f, h.core.NpcIdentifiers.BUTLER_JONES));
   assert.deepEqual(headsOf(await play(f)), [588, 588, 555, 591, 555]);
 });

@@ -37,6 +37,8 @@ module.exports = function registerHazeelCultQuest(api) {
   ]);
   // 1202 is the id the world spawn actually uses; 12101 is the post-quest variant.
   const HENRYETA_IDS = new Set([NpcIdentifiers.HENRYETA_CARNILLEAN, NpcIdentifiers.HENRYETA_CARNILLEAN_2]);
+  const PHILIPE_IDS = new Set([NpcIdentifiers.PHILIPE_CARNILLEAN]);
+  const CLAUS_IDS = new Set([NpcIdentifiers.CLAUS_THE_CHEF]);
   const CULTIST_IDS = new Set([
     NpcIdentifiers.HAZEEL_CULTIST,
     NpcIdentifiers.HAZEEL_CULTIST_2,
@@ -300,7 +302,18 @@ module.exports = function registerHazeelCultQuest(api) {
   const VARBIT_FOUND_ARMOUR = 14778;
   const VARBIT_GIVEN_SCROLL = 14780;
   const VARBIT_GIVEN_POISON = 14782;
+  const VARBIT_SEWER_CHAT = 14777;
   const MARK_GIVEN_ATTRIBUTE = "hazeel-cult:mark-given";
+  const SEWER_CHAT_ATTRIBUTE = "hazeel-cult:sewer-chat";
+  const TOLD_OF_DOG_ATTRIBUTE = "hazeel-cult:told-of-dog";
+  /** The lines that set one, as they are shown (d4cf049a51874054b417a1a712bddfcc [2073, 1821]). */
+  const LINE_ATTRIBUTES = new Map([
+    ["For that, you'll need this.", SEWER_CHAT_ATTRIBUTE],
+    ["Your dog got poisoned? That's not right.", TOLD_OF_DOG_ATTRIBUTE],
+  ]);
+  // The Wiki's page leaves the guard's last line open-ended; and it writes Philipe's greeting both ways, one of them live's.
+  const GUARD_OPEN_END_ID = "Dwfnnw";
+  const PHILIPE_SECOND_GREETING = "Hello.";
   const ALOMONE_HOSTILE_ATTRIBUTE = "hazeel-cult:alomone-hostile";
   const ALOMONE_THREAT = "Well you won't live long enough";
   const ALOMONE_STRIKE_TICKS = 2;
@@ -317,8 +330,10 @@ module.exports = function registerHazeelCultQuest(api) {
     sender.sendVarbit(VARBIT_GIVEN_ARMOUR, carnillean && (stage >= STAGE_RETURNED_ARMOUR || armourGiven(player)) ? 1 : 0);
     sender.sendVarbit(VARBIT_FOUND_ARMOUR, carnillean && (stage >= STAGE_RETURNED_ARMOUR || armourGiven(player) || has(player, ARMOUR)) ? 1 : 0);
     sender.sendVarbit(VARBIT_JONES_CUTSCENE, carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
-    sender.sendVarbit(VARBIT_POISON_SUCCESS, !carnillean && stage >= STAGE_POISONED_FOOD ? 1 : 0);
+    sender.sendVarbit(VARBIT_POISON_SUCCESS, !carnillean && player.getAttribute(TOLD_OF_DOG_ATTRIBUTE) === true ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_AMULET, player.getAttribute(MARK_GIVEN_ATTRIBUTE) === true || has(player, HAZEEL_MARK) ? 1 : 0);
+    sender.sendVarbit(VARBIT_SEWER_CHAT, !carnillean && (player.getAttribute(SEWER_CHAT_ATTRIBUTE) === true
+      || player.getAttribute(MARK_GIVEN_ATTRIBUTE) === true) ? 1 : 0);
     sender.sendVarbit(VARBIT_SCRUFFY, carnillean || stage < STAGE_POISONED_FOOD ? 0 : stage < STAGE_FINISHED_SIDE_TASK ? 1 : 2);
     sender.sendVarbit(VARBIT_GIVEN_SCROLL, !carnillean && stage >= STAGE_COMPLETE ? 1 : 0);
     sender.sendVarbit(VARBIT_GIVEN_POISON, !carnillean && (stage >= STAGE_POISONED_FOOD || has(player, POISON)) ? 1 : 0);
@@ -336,17 +351,20 @@ module.exports = function registerHazeelCultQuest(api) {
       if (stage >= STAGE_COMPLETE) {
         return { page: "Ceril Carnillean", variant: "after-hazeel-cult-sided-with-hazeel" };
       }
-      if (stage >= STAGE_RETURNED_ARMOUR) return "the-scroll-talking-to-ceril";
-      if (stage >= STAGE_POISONED_FOOD) return "joining-the-hazeel-side-talking-to-ceril-after-the-poisoning";
+      if (stage >= STAGE_RETURNED_ARMOUR) return "the-scroll-talking-to-ceril-after-obtaining-the-scroll";
+      if (stage >= STAGE_FINISHED_SIDE_TASK) return "the-scroll-talking-to-ceril";
+      if (stage >= STAGE_POISONED_FOOD) {
+        return player.getAttribute(TOLD_OF_DOG_ATTRIBUTE) === true
+          ? "joining-the-hazeel-side-talking-to-ceril-again-after-the-poisoning"
+          : "joining-the-hazeel-side-talking-to-ceril-after-the-poisoning";
+      }
       return "joining-the-hazeel-side-talking-to-ceril";
     }
     if (stage >= STAGE_COMPLETE) return "after-quest-completion-talking-to-ceril";
     if (stage === STAGE_FINISHED_SIDE_TASK && (has(player, ARMOUR) || armourGiven(player))) {
       return "joining-the-carnillean-side-returning-the-armour";
     }
-    if (stage >= STAGE_FINISHED_SIDE_TASK) {
-      return "joining-the-carnillean-side-returning-the-armour-talking-to-cecil";
-    }
+    if (stage >= STAGE_RETURNED_ARMOUR) return "joining-the-carnillean-side-returning-the-armour-talking-to-cecil";
     return "starting-off-talking-to-ceril-again";
   }
 
@@ -361,9 +379,12 @@ module.exports = function registerHazeelCultQuest(api) {
       if (stage >= STAGE_COMPLETE) {
         return { page: "Clivet", variant: "after-hazeel-cult-sided-with-hazeel" };
       }
-      if (stage >= STAGE_RETURNED_ARMOUR) return "the-scroll-talking-to-clivet-again";
-      if (stage >= STAGE_POISONED_FOOD) return "the-scroll-talking-to-clivet";
-      return "joining-the-hazeel-side-talking-to-clivet-again";
+      if (stage < STAGE_POISONED_FOOD) return "joining-the-hazeel-side-talking-to-clivet-again";
+      const given = player.getAttribute(MARK_GIVEN_ATTRIBUTE) === true;
+      if (!given && player.getAttribute(SEWER_CHAT_ATTRIBUTE) !== true) return "the-scroll-talking-to-clivet";
+      if (!given) return "the-scroll-talking-to-clivet-if-the-player-did-not-have-enough-space-for-the-amulet";
+      if (!has(player, HAZEEL_MARK)) return "the-scroll-reclaiming-a-lost-amulet";
+      return stage < STAGE_FINISHED_SIDE_TASK ? "the-scroll-talking-to-clivet-again" : "the-scroll-talking-to-clivet-again-2";
     }
     return "joining-the-carnillean-side-talking-to-clivet";
   }
@@ -388,19 +409,72 @@ module.exports = function registerHazeelCultQuest(api) {
     if (stage === STAGE_STARTED) return "starting-off-talking-to-butler-jones";
     if (side(player) === SIDE_HAZEEL) {
       if (stage >= STAGE_COMPLETE) return { page: "Butler Jones", variant: "after-hazeel-cult" };
-      if (stage >= STAGE_RETURNED_ARMOUR) {
-        return has(player, HAZEEL_SCROLL)
-          ? "the-scroll-talking-to-jones-after-obtaining-the-scroll"
-          : "the-scroll-talking-to-butler-jones";
-      }
+      if (stage >= STAGE_RETURNED_ARMOUR) return "the-scroll-talking-to-jones-after-obtaining-the-scroll";
+      if (stage >= STAGE_FINISHED_SIDE_TASK) return "the-scroll-talking-to-butler-jones"; // d4cf049a51874054b417a1a712bddfcc [2246]
       if (stage >= STAGE_POISONED_FOOD) return "joining-the-hazeel-side-talking-to-butler-jones-after-the-poisoning";
       return "joining-the-hazeel-side-talking-to-butler-jones";
     }
     if (stage >= STAGE_COMPLETE) return null;
-    if (stage >= STAGE_FINISHED_SIDE_TASK) {
-      return "joining-the-carnillean-side-returning-the-armour-talking-to-butler-jones";
-    }
-    return "joining-the-carnillean-side-talking-to-butler-jones";
+    if (stage >= STAGE_RETURNED_ARMOUR) return "joining-the-carnillean-side-returning-the-armour-talking-to-butler-jones";
+    // Alomone gave him away (27244c3571ca431f87a34e7dd54baf61 [6199-6225], before the armour is handed in).
+    if (stage >= STAGE_FINISHED_SIDE_TASK || alomoneHostile(player)) return "joining-the-carnillean-side-talking-to-butler-jones";
+    return "starting-off-talking-to-butler-jones";
+  }
+
+  /**
+   * The rest of the household, by the Wiki transcript's own sections (no public recording talks to them): before the quest,
+   * while the player looks for the cult, once Ceril has turned on them, with Hazeel, after the poisoning, with the scroll,
+   * and after either ending. No `before` is the NPC's own page.
+   */
+  const HOUSEHOLD = [
+    [GUARD_IDS, {
+      before: "starting-off-talking-to-the-guard",
+      looking: "starting-off-talking-to-the-guard",
+      accused: "joining-the-carnillean-side-returning-the-armour-talking-to-the-guard",
+      hazeel: "joining-the-hazeel-side-talking-to-the-guard",
+      poisoned: "joining-the-hazeel-side-talking-to-the-guard-again",
+      scroll: "the-scroll-talking-to-the-guard-after-obtaining-the-scroll",
+      carnilleanEnding: "after-quest-completion-talking-to-guard",
+      hazeelEnding: { page: "Guard (Carnillean)", variant: "after-hazeel-cult-sided-with-hazeel" },
+    }],
+    [HENRYETA_IDS, {
+      before: "starting-off-talking-to-henryeta",
+      looking: "starting-off-talking-to-henryeta",
+      accused: "joining-the-carnillean-side-returning-the-armour-talking-to-henryeta",
+      hazeel: "joining-the-hazeel-side-talking-to-henryeta",
+      poisoned: "joining-the-hazeel-side-talking-to-henryeta-after-the-poisoning",
+      scroll: "the-scroll-talking-to-hentryeta-after-obtaining-the-scroll",
+      carnilleanEnding: "after-quest-completion-talking-to-henryeta",
+      hazeelEnding: { page: "Henryeta Carnillean", variant: "after-hazeel-cult-sided-with-hazeel" },
+    }],
+    [PHILIPE_IDS, {
+      looking: "starting-off-talking-to-philipe",
+      accused: "joining-the-carnillean-side-returning-the-armour-talking-to-philipe",
+      hazeel: "joining-the-hazeel-side-talking-to-philipe",
+      poisoned: "joining-the-hazeel-side-talking-to-philipe-again",
+      scroll: "the-scroll-talking-to-philipe-after-obtaining-the-scroll",
+      carnilleanEnding: "after-quest-completion-talking-to-philipe",
+      hazeelEnding: "the-scroll-talking-to-philipe-after-obtaining-the-scroll",
+    }],
+    [CLAUS_IDS, {
+      looking: "starting-off-talking-to-claus",
+      accused: "joining-the-carnillean-side-returning-the-armour-talking-to-claus-the-chef",
+      hazeel: "joining-the-hazeel-side-talking-to-claus",
+      poisoned: "joining-the-hazeel-side-talking-to-claus-after-the-poisoning",
+      scroll: "the-scroll-talking-to-claus-after-obtaining-the-scroll",
+      carnilleanEnding: "after-quest-completion-talking-to-claus",
+      hazeelEnding: { page: "Claus the Chef", variant: "after-hazeel-cult-sided-with-hazeel" },
+    }],
+  ];
+
+  function householdVariant(player, talks) {
+    const stage = quest.getStage(player);
+    if (stage < STAGE_STARTED) return talks.before ?? null;
+    const withHazeel = side(player) === SIDE_HAZEEL;
+    if (stage >= STAGE_COMPLETE) return withHazeel ? talks.hazeelEnding : talks.carnilleanEnding;
+    if (!withHazeel) return stage >= STAGE_RETURNED_ARMOUR ? talks.accused : talks.looking;
+    if (stage >= STAGE_RETURNED_ARMOUR) return talks.scroll;
+    return stage >= STAGE_POISONED_FOOD ? talks.poisoned : talks.hazeel;
   }
 
   function selectVariant({ npcId, player }) {
@@ -409,26 +483,8 @@ module.exports = function registerHazeelCultQuest(api) {
     if (ALOMONE_IDS.has(npcId)) return alomoneVariant(player);
     if (JONES_IDS.has(npcId)) return jonesVariant(player);
     const stage = quest.getStage(player);
-    if (GUARD_IDS.has(npcId)) {
-      if (stage < STAGE_STARTED) return "starting-off-talking-to-the-guard";
-      if (stage >= STAGE_COMPLETE) {
-        return side(player) === SIDE_HAZEEL
-          ? { page: "Guard (Carnillean)", variant: "after-hazeel-cult-sided-with-hazeel" }
-          : "after-quest-completion-talking-to-guard";
-      }
-      if (side(player) === SIDE_HAZEEL) return "joining-the-hazeel-side-talking-to-the-guard";
-      return "starting-off-talking-to-the-guard";
-    }
-    if (HENRYETA_IDS.has(npcId)) {
-      if (stage < STAGE_STARTED) return "starting-off-talking-to-henryeta";
-      if (stage >= STAGE_COMPLETE) {
-        return side(player) === SIDE_HAZEEL
-          ? { page: "Henryeta Carnillean", variant: "after-hazeel-cult-sided-with-hazeel" }
-          : "after-quest-completion-talking-to-henryeta";
-      }
-      if (side(player) === SIDE_HAZEEL) return "joining-the-hazeel-side-talking-to-henryeta";
-      return "joining-the-carnillean-side-returning-the-armour-talking-to-henryeta";
-    }
+    const household = HOUSEHOLD.find(([npcIds]) => npcIds.has(npcId));
+    if (household) return householdVariant(player, household[1]);
     if (CULTIST_IDS.has(npcId)) {
       if (stage < STAGE_CHOSEN_SIDE) return null;
       return side(player) === SIDE_HAZEEL
@@ -439,7 +495,7 @@ module.exports = function registerHazeelCultQuest(api) {
   }
 
   function answerCondition({ player, npcId, text }) {
-    if (![CERIL_IDS, CLIVET_IDS, ALOMONE_IDS, JONES_IDS, GUARD_IDS, HENRYETA_IDS, CULTIST_IDS].some(ids => ids.has(npcId))) return null;
+    if (![CERIL_IDS, CLIVET_IDS, ALOMONE_IDS, JONES_IDS, GUARD_IDS, HENRYETA_IDS, PHILIPE_IDS, CLAUS_IDS, CULTIST_IDS].some(ids => ids.has(npcId))) return null;
     const value = String(text).toLowerCase();
     const full = player.getInventory().isFull?.() === true;
     if (value.includes("below level 10 combat")) {
@@ -472,6 +528,19 @@ module.exports = function registerHazeelCultQuest(api) {
     [CLIVET_IDS, "Here, take this poison and pour it", STAGE_SPOKEN_TO_CLIVET, STAGE_CHOSEN_SIDE, SIDE_HAZEEL],
     [ALOMONE_IDS, "Now, go with haste.", STAGE_POISONED_FOOD, STAGE_FINISHED_SIDE_TASK, SIDE_HAZEEL],
   ];
+
+  function markWithLine(request) {
+    const { player, playing, text, before } = request;
+    if (!player || playing?.page !== TRANSCRIPT_PAGE) return;
+    if (PHILIPE_IDS.has(request.npcId) && text === PHILIPE_SECOND_GREETING) request.skip = true;
+    const attribute = LINE_ATTRIBUTES.get(text);
+    if (!attribute) return;
+    request.before = () => {
+      before?.();
+      player.setAttribute(attribute, true);
+      syncAuxiliaryState(player);
+    };
+  }
 
   /** A talk's lines are all announced before they are shown, so the stage waits for the line itself. */
   function moveStageWithLine(request) {
@@ -536,6 +605,12 @@ module.exports = function registerHazeelCultQuest(api) {
     }
     if (kind === "message" && MESSAGE_ITEMS.has(stepId)) {
       const itemId = MESSAGE_ITEMS.get(stepId);
+      if (!has(player, itemId) && player.getInventory().isFull?.() === true) {
+        // Only the amulet offered again has no condition of its own for this; the words are its first offer's.
+        player.sendMessage("Clivet tries to give you an amulet, but you don't have enough room to take it.");
+        event.end = true;
+        return;
+      }
       // Every one of them is an item box (rsprox.com d4cf049a51874054b417a1a712bddfcc [1701, 2076]).
       event.box = { items: [itemId] };
       if (!has(player, itemId) && player.getInventory().isFull?.() !== true) {
@@ -550,6 +625,10 @@ module.exports = function registerHazeelCultQuest(api) {
           setStage(player, STAGE_RETURNED_ARMOUR);
         }
       }
+      return;
+    }
+    if (stepId === GUARD_OPEN_END_ID) {
+      event.handled = true;
       return;
     }
     if (stepId === "w_5wEv") {
@@ -1387,6 +1466,8 @@ module.exports = function registerHazeelCultQuest(api) {
 
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
   api.persistAttribute(MARK_GIVEN_ATTRIBUTE, false);
+  api.persistAttribute(SEWER_CHAT_ATTRIBUTE, false);
+  api.persistAttribute(TOLD_OF_DOG_ATTRIBUTE, false);
   api.persistAttribute(ALOMONE_HOSTILE_ATTRIBUTE, false);
   api.persistAttribute(ARMOUR_GIVEN_ATTRIBUTE, false);
   api.persistAttribute(SIDE_ATTR);
@@ -1395,6 +1476,7 @@ module.exports = function registerHazeelCultQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", moveStageWithLine);
+  api.onCustomEvent("npc-dialogue:line", markWithLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", skipToAfterArmour);
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);

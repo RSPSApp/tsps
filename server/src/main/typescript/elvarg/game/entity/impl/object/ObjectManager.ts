@@ -397,7 +397,9 @@ export class ObjectManager {
         // Only map objects have to stay hidden when a scene reloads. Runtime objects (fires,
         // traps, temporary locs) used to pile up here for good: every scene load re-sent their
         // removals and every register/deregister scanned them all.
-        if (!mapObject) {
+        // A destroyed instance's objects are left out too: nobody loads that scene again, and destroy()
+        // has already cleared its entries, so one added now would keep the scene and its player for good.
+        if (!mapObject || object.getPrivateArea()?.isDestroyed()) {
             return;
         }
         const alreadyMarkedRemoved = World.getRemovedObjects().some((removed) =>

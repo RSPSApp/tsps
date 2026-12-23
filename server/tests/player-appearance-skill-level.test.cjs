@@ -13,6 +13,7 @@ const { createPlayerSyncState } = require("../dist/net/protocol/ClientProtocol")
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { Animation } = require("../dist/game/model/Animation");
 const { Direction } = require("../dist/game/model/Direction");
+const { Flag } = require("../dist/game/model/Flag");
 const { Location } = require("../dist/game/model/Location");
 
 const player = { getSkillManager: () => ({ getTotalLevel: () => 1750, getCombatLevel: () => 126 }) };
@@ -67,4 +68,29 @@ test("a newly visible player sends their retained angle without repeating it on 
   actor.setMobileInteraction(watcher);
   watcher.setLocation(new Location(3202, 3200, 0));
   assert.equal(observerSession.createPlayerView(actor).faceDirection, 1536, "a moving interaction target takes precedence");
+});
+
+test("a watcher is resent a known player's appearance only when it changes, and a new player on the same index gets their own", () => {
+  const session = new PlayerSession(null);
+  const watcher = new Player(session, new Location(3200, 3200, 0));
+  watcher.setIndex(1);
+  session.setPlayer(watcher);
+  session.playerSyncState = createPlayerSyncState(1, { x: 3200, y: 3200, level: 0 });
+  session.playerSyncState.lastTiles.set(2, { x: 3201, y: 3200, level: 0 }); // already in view
+  const visitor = (name) => {
+    const actor = new Player(null, new Location(3201, 3200, 0));
+    actor.setIndex(2);
+    actor.setUsername(name);
+    actor.resetUpdating();
+    return actor;
+  };
+  const block = (actor) => session.createPlayerView(actor).appearance;
+  const first = visitor("firstactor");
+  const known = block(first);
+  assert.ok(known?.length > 0, "an appearance block");
+  assert.equal(block(first), known, "nothing changed: the same block");
+  first.getUpdateFlag().flag(Flag.APPEARANCE);
+  assert.notEqual(block(first), known, "changed: built again");
+  const second = visitor("secondactor");
+  assert.notDeepEqual(block(second), block(first), "the next player with that index has their own name in it");
 });

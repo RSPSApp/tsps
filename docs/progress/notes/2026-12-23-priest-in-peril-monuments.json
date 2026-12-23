@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Priest in Peril",
+  "note": "2026-12-23, branch fix/priest-in-peril-rsprox-parity: The iron key is on a monument of the player's own instead of always the north-eastern one, as rsprox.com recordings on normal worlds show (b63de824bdba4e69aa92d65753388aa8 t1137-1180, north-west; ff298b272aa3422bacb43862f3a02bec t18376-18415 and cd06b7e1b28f4a0b89f455018a1cbbd6 t1107, east; fe1eb0e6708f4afc83d109e92ec258de t1130, south-east; fa1a85db5eac42f38cefcc2750ca4b91 t20674-20800 and 6128eda81d784b418a1c97bb20e92d65 t1286-1390, south; e17eda3ce5a24aaea111ee7aba5d8353 t8448-8508, west). Study has live's line breaks and emblem size, using a monument waits for the arrival, and the key swap has its animation, sound and words. When live draws the place is not known: ours draws it on first use. Verified by server/tests/priest-in-peril-monuments.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/priest-in-peril-monuments.test.cjs"
+  ]
+}

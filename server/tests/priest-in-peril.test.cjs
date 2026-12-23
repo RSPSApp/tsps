@@ -165,6 +165,11 @@ function harness({ shieldOfArrav = false } = {}) {
     }
     return null;
   };
+  /** Shows one line of the quest's page: its `before` runs as it appears. */
+  h.say = (speaker, text) => h.emit('npc-dialogue:line', {
+    npcId: N.DREZEL, playing: { page: 'Priest in Peril' }, text,
+    step: speaker === 'player' ? { player: text } : { type: 'line', speaker, text },
+  }).before?.();
   h.condition = (text, npcId) => {
     for (const handler of conditions) {
       const value = handler({ player, text, npcId });
@@ -188,6 +193,11 @@ function harness({ shieldOfArrav = false } = {}) {
 }
 
 const lastPlayed = () => played.at(-1);
+// The lines the quest moves on with (priest-in-peril-talks.test.cjs plays them for real).
+const GET_BACK = ['King Roald', 'Now you get back there and get this mess sorted out. If you don\'t do whatever is necessary'];
+const RIGHT_SO = ['player', 'Right. So, I need to find the key to your cell and do something about the vampyre. Got it.'];
+const MEET_ME = ['Drezel', 'Excellent work, adventurer! Now, meet me down in the mausoleum.'];
+const FIFTY = ['Drezel', 'Exactly. If you could bring me fifty essence, I should be able to reverse the damage done.'];
 const drezelActor = () => {
   const anims = [];
   return { anims, performAnimation: (animation) => anims.push(animation.getId()) };
@@ -300,6 +310,7 @@ test('joining or completing Shield of Arrav cannot hide Priest in Peril at King 
   assert.equal(h.talk(N.KING_ROALD), 'starting-the-quest', 'a leftover certificate after completion cannot block it');
   h.player.attrs.set(STAGE, 20);
   assert.equal(h.talk(N.KING_ROALD), 'you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog');
+  h.say(...GET_BACK);
   assert.equal(h.stage(), 30, 'the resumed Priest dialogue still updates the quest');
 });
 
@@ -321,6 +332,7 @@ test('unfinished Shield of Arrav hand-ins keep priority without advancing Priest
   }
   h.player.items.clear();
   assert.equal(h.talk(N.KING_ROALD), 'you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog');
+  h.say(...GET_BACK);
   assert.equal(h.stage(), 30, 'without a hand-in Priest in Peril regains the conversation');
 });
 
@@ -348,10 +360,13 @@ test('the route sends live varp 302 values from start to completion', () => {
   assert.equal(h.wire(), 3);
 
   assert.equal(h.talk(N.KING_ROALD), 'you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog');
+  assert.equal(h.wire(), 3, 'not before he has heard of it');
+  h.say(...GET_BACK);
   assert.equal(h.wire(), 4);
   // Live meets Drezel through the cell gate's Open (capture 2026-11-02 tick 11162).
   assert.ok(h.object('Cell gate', 'Open', ...CELL_GATE));
   assert.equal(lastPlayed().variant, 'saving-drezel-and-the-world-meeting-drezel');
+  h.say(...RIGHT_SO);
   assert.equal(h.wire(), 5);
   assert.equal(h.talk(N.DREZEL), 'saving-drezel-and-the-world-talking-to-drezel-again');
 
@@ -407,8 +422,10 @@ test('the route sends live varp 302 values from start to completion', () => {
   assert.deepEqual(player.tileGraphics.splice(0), [[272, 34, 3413, 3486, 2], [272, 34, 3413, 3487, 2]]);
   assert.deepEqual(player.sounds.splice(0), [[1733, 30]]);
   assert.equal(h.talk(N.DREZEL), 'after-drezel-is-freed-and-the-vampyre-is-sealed');
+  h.say(...MEET_ME);
   assert.equal(h.wire(), 8);
   assert.equal(h.talk(N.DREZEL, MAUSOLEUM), 'repairing-the-barrier');
+  h.say(...FIFTY);
   assert.equal(h.wire(), 10, 'varp 302 = 60 minus the 50 essence owed');
 
   player.inventory.adds(I.RUNE_ESSENCE, 28);
@@ -501,6 +518,7 @@ test('saves from before the cell and coffin stages keep their meaning', () => {
   assert.equal(h.wire(), 8);
   assert.equal(h.talk(N.DREZEL), 'after-drezel-is-freed-and-the-vampyre-is-sealed-talking-to-drezel-again');
   assert.equal(h.talk(N.DREZEL, MAUSOLEUM), 'repairing-the-barrier');
+  h.say(...FIFTY);
   assert.equal(h.stage(), 55);
 });
 

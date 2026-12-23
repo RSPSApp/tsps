@@ -228,6 +228,31 @@ Newest first.
   which the capture sync left to it ("You climb down through the trapdoor...", 3405,9906;
   rsprox.net #365, #4288). The captures show no confirmation prompt; Quest Helper's "Yes."
   is out of date. Fixed in #1817.
+- **fixed (live capture, 2026-12-23)** What the talks say and when they count, against rsprox.com recordings on normal
+  worlds: b63de824bdba4e69aa92d65753388aa8 (b63d, 16 October), ff298b272aa3422bacb43862f3a02bec (ff29, 8 November),
+  fa1a85db5eac42f38cefcc2750ca4b91 (fa1a), 6128eda81d784b418a1c97bb20e92d65 (6128) and e68afb9808ff4aff87ca11799ccae242
+  (e68a, all 18 November), e17eda3ce5a24aaea111ee7aba5d8353 (e17e, 3 December),
+  cd06b7e1b28f4a0b89f455018a1cbbd6 (cd06) and fe1eb0e6708f4afc83d109e92ec258de (fe1e, both 6 December).
+  - Varp 302 moves as a line is shown, not as the talk starts, so a talk broken off before it is told again: 4 with "Now
+    you get back there..." (b63d 658, ff29 18037, fa1a 20322, e17e 8088, cd06 701, fe1e 695), 5 with "Right. So..." (b63d
+    977, ff29 18601, fa1a 21032, cd06 984, fe1e 1010), 8 with "...Now, meet me down in the mausoleum..." (b63d 1293, ff29
+    18769, fa1a 21245, cd06 1274, fe1e 1300), 10 with "Exactly. If you could bring me fifty essence..." (b63d 1413, ff29
+    19003, cd06 1433, fe1e 1467).
+  - A player who meets Drezel with the golden or iron key says so, and Drezel's plan is shorter (b63d 965-977, ff29
+    18551-18601, fa1a 20946-21032, cd06 935-984, 6128 1575-1634, e17e 8654-8720, fe1e
+    958-1010). Its last line is "Right. So I need to unlock your cell..." in the newer six; the two older recordings, b63d
+    (977) and 3fcb0403010546d3b54fd899e04a13cc (2 November, 11296), have "Right. So, I need to find the key..." although the
+    player had it. "What do we do?" is said aloud.
+  - In the mausoleum Drezel knows the guardian is dead in all six recordings since 8 November that have this talk (ff29
+    18935-18959, 6128 1991-1998, e68a 153-166, e17e 9017-9029, cd06 1389-1397, fe1e 1418-1429). b63d (1402-1404) and
+    3fcb0403 (11715-11727) have the Wiki's words: live changed between 2 and 8 November, and this follows the newer six.
+  - "Well, it was a bit suspicious, but you told me to help Drezel!" (every recording with this talk, e.g. cd06 679).
+    None of them had spoken to the King between the voice and the dog. The Wiki's "I tried to tell you it was a bit
+    suspicious..." is kept for a player who had (inferred).
+  - Drezel's talk at the unlocked cell starts again with "The key fit the lock!" (b63d 1274).
+
+  **Inferred:** a player without a key says "What do we do?" as well; the rest of that meeting is the Wiki's. Covered by
+  `tests/priest-in-peril-talks.test.cjs`.
 - **fixed** Varp 302 moved to 2 when the Mysterious Voice conversation started, so turning
   the voice away also counted as agreeing. It now moves once the player continues past "Then please, deal
   with that dog for me.". Fixed in #1817.

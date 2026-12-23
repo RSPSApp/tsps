@@ -211,6 +211,43 @@ module.exports = function registerPriestInPerilQuest(api) {
   const CHURCH_TRAPDOOR_APPROACH = { x: 3421, y: 3485, z: 0 };
   /** rsprox.net #365 and #4288: Climb-down lands beside the ladder below. */
   const NORTH_TRAPDOOR_LANDING = new Location(3405, 9906, 0);
+  /**
+   * The lines the quest moves on with, by how they start: live changes varp 302 on the tick each is shown, so a talk
+   * broken off before it is told again. [speaker, start of the line, from stage, to stage]
+   */
+  const STAGE_LINES = [
+    ["King Roald", "Now you get back there and get this mess sorted out.", STAGE_GUARDIAN_KILLED, STAGE_TOLD_KING_ROALD],
+    ["player", "Right. So", STAGE_TOLD_KING_ROALD, STAGE_MET_DREZEL],
+    ["Drezel", "Excellent work, adventurer! Now, meet me down in the mausoleum.", STAGE_VAMPYRE_SEALED, STAGE_MEET_IN_MAUSOLEUM],
+    ["Drezel", "Exactly. If you could bring me fifty essence", STAGE_MEET_IN_MAUSOLEUM, STAGE_REPAIRING_BARRIER],
+  ];
+  /** Set once the King has heard about the job at the temple while the dog was alive: he was warned. */
+  const KING_WARNED_ATTRIBUTE = "priest-in-peril:king-warned";
+  const KING_WARNED_VARIANT = "at-the-temple-talking-to-king-roald-after-accepting-to-kill-the-dog";
+  const MEETING_VARIANT = "saving-drezel-and-the-world-meeting-drezel";
+  const CELL_FIRST = /^First, we need to get me out of this cell\./;
+  /**
+   * Lines live words differently from the transcript page since its update between 2 and 8 November 2026, with the chat
+   * animation they came with: [start of the page's line, live's line, animation, when].
+   */
+  const NEWER_LINES = [
+    ["I tried to tell you it was a bit suspicious", "Well, it was a bit suspicious, but you told me to help Drezel!", 576,
+      (player) => !player.getAttribute(KING_WARNED_ATTRIBUTE)],
+    ["Ah, [player name]. Glad you made it.", "Ah, [player name]. Glad you made it. Things are worse than I feared down here. It seems those Zamorakians were able to kill the guardian of this place. There was nothing to stop their desecration.", 613],
+    ["How bad is it?", "Ah... that's... not good. How bad is the damage?", 554],
+    ["From what I can tell, those Zamorakians used some kind of potion", "From what I can tell, they used some kind of potion to pollute the Salve. With this being the source, it has already started to spread down the river.", 612],
+  ];
+  /** Meeting Drezel with a key already in hand: the lines of the meeting that change. */
+  const MEETING_WITH_KEY = [
+    [CELL_FIRST, [{ type: "line", speaker: "Drezel", text: "First, we need to get me out of this cell. The leader of those Zamorakians probably has the key.", expression: 589 }]],
+    [/^So I need to go and find this key\./, [
+      { player: "Yes, I think I might have it here.", expression: 567 },
+      { type: "line", speaker: "Drezel", text: "Excellent work! However, that isn't our only problem.", expression: 588 },
+      { player: "What do you mean?", expression: 554 },
+    ]],
+    [/^I'm afraid so\. When the Salve/, [{ type: "line", speaker: "Drezel", text: "When the Salve was first blessed, a small number of vampyres were left trapped on this side of it. They were heavily weakened, but still posed a dangerous threat.", expression: 591 }]],
+    [/^Right\. So, I need to find the key/, [{ player: "Right. So I need to unlock your cell and do something about the vampyre. Got it.", expression: 589 }]],
+  ];
   /** The voice's last line before the player agrees to deal with the dog. */
   const DOG_REQUEST_LINE = "Then please, deal with that dog for me.";
   const HOLY_BARRIER_LANDING = new Location(3423, 3485, 0);
@@ -471,14 +508,10 @@ module.exports = function registerPriestInPerilQuest(api) {
     if (stage >= STAGE_CELL_UNLOCKED) return "talking-to-drezel-with-the-iron-key-updating-king-roald";
     if (stage >= STAGE_MET_DREZEL) return "saving-drezel-and-the-world-updating-king-roald";
     if (stage >= STAGE_TOLD_KING_ROALD) return "you-killed-a-dog-talking-to-him-again";
-    if (stage >= STAGE_GUARDIAN_KILLED) {
-      // Telling him about the dog is what completes "report back to King Roald".
-      quest.setStage(player, STAGE_TOLD_KING_ROALD);
-      return "you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog";
-    }
+    if (stage >= STAGE_GUARDIAN_KILLED) return "you-killed-a-dog-talking-to-king-roald-about-the-now-dead-dog";
     if (stage >= STAGE_STARTED) {
       return agreedToKillDog(player)
-        ? "at-the-temple-talking-to-king-roald-after-accepting-to-kill-the-dog"
+        ? KING_WARNED_VARIANT
         : "starting-the-quest-talking-to-king-roald-again";
     }
     return "starting-the-quest";
@@ -502,10 +535,7 @@ module.exports = function registerPriestInPerilQuest(api) {
         ? "repairing-the-barrier-talking-to-drezel-again-2"
         : "repairing-the-barrier-talking-to-drezel-again";
     }
-    if (stage >= STAGE_MEET_IN_MAUSOLEUM) {
-      quest.setStage(player, STAGE_REPAIRING_BARRIER);
-      return "repairing-the-barrier";
-    }
+    if (stage >= STAGE_MEET_IN_MAUSOLEUM) return "repairing-the-barrier";
     return null;
   }
 
@@ -514,10 +544,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     if (stage >= STAGE_MEET_IN_MAUSOLEUM) {
       return "after-drezel-is-freed-and-the-vampyre-is-sealed-talking-to-drezel-again";
     }
-    if (stage >= STAGE_VAMPYRE_SEALED) {
-      quest.setStage(player, STAGE_MEET_IN_MAUSOLEUM);
-      return "after-drezel-is-freed-and-the-vampyre-is-sealed";
-    }
+    if (stage >= STAGE_VAMPYRE_SEALED) return "after-drezel-is-freed-and-the-vampyre-is-sealed";
     // Without blessed water, talkToUnlockedDrezel already played his conversation.
     if (stage >= STAGE_CELL_UNLOCKED) return "talking-to-drezel-with-the-iron-key-talking-to-drezel-with-blessed-water";
     if (stage >= STAGE_MET_DREZEL) {
@@ -528,13 +555,69 @@ module.exports = function registerPriestInPerilQuest(api) {
       }
       return "saving-drezel-and-the-world-talking-to-drezel-again";
     }
-    quest.setStage(player, STAGE_MET_DREZEL);
-    return "saving-drezel-and-the-world-meeting-drezel";
+    return MEETING_VARIANT;
+  }
+
+  /** Moves the quest on as one of STAGE_LINES is shown. */
+  function advanceOnLine(event) {
+    const { player, step } = event;
+    if (event.playing?.page !== PAGE) return;
+    const words = step.player ?? step.text ?? "";
+    const line = STAGE_LINES.find(([speaker, start, from]) => speaker === (step.player ? "player" : step.speaker)
+      && words.startsWith(start) && quest.getStage(player) === from);
+    const warned = event.playing.variant === KING_WARNED_VARIANT && words === "But-";
+    if (!line && !warned) return;
+    const before = event.before;
+    event.before = () => {
+      before?.();
+      if (warned) player.setAttribute(KING_WARNED_ATTRIBUTE, true);
+      if (line && quest.getStage(player) === line[2]) quest.setStage(player, line[3]);
+    };
+  }
+
+  /** Live's newer words for NEWER_LINES. */
+  function speakNewerLines(event) {
+    if (event.playing?.page !== PAGE) return;
+    const words = event.step.player ?? event.step.text ?? "";
+    const line = NEWER_LINES.find(([start, , , when]) => words.startsWith(start) && (when?.(event.player) ?? true));
+    if (line) [, event.text, event.expression] = line;
+  }
+
+  /**
+   * The meeting: "What do we do?" is said aloud, and with a key in hand Drezel's plan starts from it (MEETING_WITH_KEY).
+   * The page's second answer only jumps into the first one's talk, so it is written out here.
+   */
+  function meetingSteps(steps, player) {
+    const at = steps.findIndex((step) => step.type === "choice");
+    const [warriors, plan] = steps[at]?.options ?? [];
+    if (!warriors || !plan) return steps;
+    const hasKey = held(player, GOLDEN_KEY_ITEM_ID) || held(player, IRON_KEY_ITEM_ID);
+    const words = hasKey
+      ? warriors.steps.flatMap((step) => MEETING_WITH_KEY.find(([line]) => line.test(step.player ?? step.text ?? ""))?.[1] ?? [step])
+      : warriors.steps;
+    const first = words.findIndex((step) => CELL_FIRST.test(step.text ?? ""));
+    return [...steps.slice(0, at), { ...steps[at], options: [
+      { ...warriors, steps: words },
+      { ...plan, steps: [{ player: plan.text, expression: 554 }, ...words.slice(first)] },
+    ] }, ...steps.slice(at + 1)];
+  }
+
+  /** Drezel's Talk-to for the meeting, as the cell gate's Open plays it. */
+  function talkToMeetDrezel(event) {
+    const { player, npc, npcId, clickType } = event;
+    const stage = quest.getStage(player);
+    if (event.handled || npcId !== DREZEL_NPC_ID || clickType !== 1 || inMausoleum(npc)) return;
+    if (stage < STAGE_TOLD_KING_ROALD || stage >= STAGE_MET_DREZEL) return;
+    event.handled = playMeeting(player, npc);
+  }
+
+  function playMeeting(player, npc = null) {
+    return startTranscript(api, player, DREZEL_NPC_ID, PAGE, MEETING_VARIANT, (steps) => meetingSteps(steps, player), npc);
   }
 
   const UNLOCK_VARIANT = "talking-to-drezel-with-the-iron-key-unlocking-drezel-s-cell";
-  /** The unlock message and "The key fit the lock!" open the variant; the rest is Drezel's. */
-  const UNLOCK_OPENING_STEPS = 2;
+  /** The unlock message opens the variant; the player says "The key fit the lock!" again each time. */
+  const UNLOCK_OPENING_STEPS = 1;
 
   function needsUnlockedTalk(player) {
     return quest.getStage(player) === STAGE_CELL_UNLOCKED
@@ -1169,8 +1252,10 @@ module.exports = function registerPriestInPerilQuest(api) {
       passCellGate(player, object);
     } else if (stage >= STAGE_MET_DREZEL && held(player, IRON_KEY_ITEM_ID)) {
       unlockCellGate(player);
-    } else if (stage >= STAGE_TOLD_KING_ROALD) {
+    } else if (stage >= STAGE_MET_DREZEL) {
       playPage(player, cellDrezelVariant(stage, player));
+    } else if (stage >= STAGE_TOLD_KING_ROALD) {
+      playMeeting(player);
     } else {
       playPage(player, "pre-quest-attempting-to-open-the-gate");
     }
@@ -1449,6 +1534,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   api.persistAttribute(KEY_PLACE_ATTRIBUTE, -1);
   api.persistAttribute(MAUSOLEUM_GATE_UNLOCKED_ATTRIBUTE, false);
   api.persistAttribute(AWAITING_BLESSING_ATTRIBUTE, false);
+  api.persistAttribute(KING_WARNED_ATTRIBUTE, false);
 
   ignoreInputWhenDue(api);
   api.registerArea(new GuardianRoomArea([GUARDIAN_ROOM]));
@@ -1469,12 +1555,15 @@ module.exports = function registerPriestInPerilQuest(api) {
   api.onCustomEvent("door:toggle", handleLargeDoor);
   api.onCustomEvent("door:toggle", handleMausoleumGate);
   api.onCustomEvent("npc-dialogue:line", agreeToKillDog);
+  api.onCustomEvent("npc-dialogue:line", speakNewerLines);
+  api.onCustomEvent("npc-dialogue:line", advanceOnLine);
   api.onCustomEvent("npc-dialogue:line", showVoiceHeads);
   api.onCustomEvent("npc-dialogue:line", animateHead);
   api.onCustomEvent("ladders:climb", claimNorthTrapdoorClimb);
   api.onNpcDeath(handleGuardianDeath);
   api.onNpcDeath(handleHoodedMonkDeath);
   api.registerNpcCombatMethodProvider([...MONK_CASTERS.keys()], MonkOfZamorakCombat, { singleton: false });
+  api.onNpcInteraction(talkToMeetDrezel);
   api.onNpcInteraction(talkToUnlockedDrezel);
   api.onNpcInteraction(talkToPaidMausoleumDrezel);
   api.onNpcInteraction(talkToUnblessedDrezel);

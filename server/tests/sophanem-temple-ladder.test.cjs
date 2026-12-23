@@ -26,6 +26,7 @@ const CELLAR = [2765, 5131, 0];
 const CELLAR_LADDER = { id: 20280, at: [2765, 5130, 0] };
 const DUNGEON = [2166, 4409, 2];
 const DUNGEON_LADDER = { id: 20281, at: [2166, 4410, 2] };
+const BLUEFIN_CRATE = 32380;
 const BANK_INTERFACE = 12;
 const DEPOSIT_BOX_INTERFACE = 192;
 const COLLECT_INTERFACE = 402;
@@ -157,6 +158,50 @@ test("the bank is shut until the quest is complete", async (t) => {
   for (const stage of [0, 40, 120]) assert.deepEqual(await bankEverywhere(t, stage), closed, `contact ${stage}`);
   const open = Object.fromEntries(BANKING.map(([name, , , , opens]) => [name, [opens, false]]));
   assert.deepEqual(await bankEverywhere(t, quest().completionValue), open);
+});
+
+/** What is used on a booth and a banker there: one of each kind the bank does something with, and a plain item. */
+const itemKinds = () => {
+  const { COINS, PLATINUM_TOKEN, RUNE_POUCH_NOTE, COPPER_ORE } = core.ItemIdentifiers;
+  return { coins: [COINS, 5000], "platinum tokens": [PLATINUM_TOKEN, 5], "a rune pouch note": [RUNE_POUCH_NOTE, 1],
+    banknotes: [core.ItemDefinition.forId(COPPER_ORE).getNoteId(), 3], "a fish crate": [BLUEFIN_CRATE, 1], "a plain item": [COPPER_ORE, 1] };
+};
+/** Uses the item on a booth (20325) or on a banker (3888): what the player holds after it, and what they were shown. */
+async function useAtBank(t, stage, [id, amount], onBanker) {
+  const f = actor(t, [2799, 5168, 0]);
+  quest().setStage(f.player, stage);
+  const inventory = f.player.getInventory();
+  inventory.adds(id, amount);
+  let target = { kind: "loc", id: 20325, x: 2799, y: 5170 };
+  if (onBanker) {
+    const banker = core.NPC.create(3888, new core.Location(2799, 5169, 0));
+    core.World.getNpcs().add(banker);
+    t.after(() => core.World.getNpcs().remove(banker));
+    target = { kind: "npc", id: banker.getIndex(), index: banker.getIndex() };
+  }
+  ticks(f, 2);
+  const held = () => inventory.getValidItems().map((item) => [item.getId(), item.getAmount()]);
+  const before = held();
+  await f.connection.dispatch([{ type: "inventory_use_on", slot: inventory.getSlotForItemId(id), itemId: id, target }]);
+  ticks(f, 8);
+  const asked = f.player.getDialogueManager().getCurrent() != null || core.MultiChatboxPrompt.getPending(f.player) != null;
+  return { refused: f.messages.filter((line) => line === SHUT).length, kept: JSON.stringify(held()) === JSON.stringify(before), asked };
+}
+
+test("nor does it take or exchange an item used on a booth or a banker until then", async (t) => {
+  for (const [kind, item] of Object.entries(itemKinds())) {
+    for (const onBanker of [false, true]) {
+      const where = `${kind} on a ${onBanker ? "banker" : "booth"}`;
+      for (const stage of [0, 40]) {
+        assert.deepEqual(await useAtBank(t, stage, item, onBanker), { refused: 1, kept: true, asked: false }, `${where}, contact ${stage}`);
+      }
+      const after = await useAtBank(t, quest().completionValue, item, onBanker);
+      assert.equal(after.refused, 0, `${where}, after the quest`);
+      // A booth does nothing with banknotes or a plain item.
+      const answers = onBanker || !["banknotes", "a plain item"].includes(kind);
+      assert.equal(after.asked || !after.kept, answers, `${where}, after the quest: the bank answers`);
+    }
+  }
 });
 
 test("nobody is locked in: from the dungeon to the bank's room, and out to the temple", async (t) => {

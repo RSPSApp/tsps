@@ -137,14 +137,30 @@ const COINS_PER_TOKEN = 1000;
 const MAX_STACK = 0x7fffffff;
 const BANK_OBJECT_NAMES = new Set(["Bank booth", "Bank Booth", "Bank chest", "Bank Chest"]);
 
+const banksForItems = (event, definition) => BANK_OBJECT_NAMES.has(definition?.getName?.()) || definition?.getName?.() === "Banker"
+  || (event.target && definition?.getActions?.()?.includes?.("Bank"));
+
+/**
+ * Any item used on a booth, a chest or a banker where nobody serves yet: the same question as a booth's Bank
+ * ("bank:booth-closed", here with the `item` and, at a banker, the `npc`). The content that answers gives its own
+ * `message`; nothing is taken or exchanged. Heard before every handler below.
+ */
+function refuseWhereClosed(api, event) {
+  const definition = event.object ? event.object.getDefinition?.() : event.definition ?? event.target?.getDefinition?.();
+  if (!banksForItems(event, definition)) return;
+  const request = { player: event.player, object: event.object, objectId: event.objectId, npc: event.target, item: event.item, closed: false, message: null };
+  api.emitCustomEvent("bank:booth-closed", request);
+  if (!request.closed) return;
+  event.handled = true;
+  event.player.sendMessage(request.message ?? "Nothing interesting happens.");
+}
+
 /**
  * An unnoted item used on a booth, a chest or a banker, for the content whose item it is
  * ("bank:item-used" { player, item, slot, handled }: a fish crate), before the banker's own answers.
  */
 function useItemAtBank(api, event, definition, slot) {
-  const banks = BANK_OBJECT_NAMES.has(definition?.getName?.()) || definition?.getName?.() === "Banker"
-    || (event.target && definition?.getActions?.()?.includes?.("Bank"));
-  const item = banks && event.player.getInventory().getItems()[slot];
+  const item = banksForItems(event, definition) && event.player.getInventory().getItems()[slot];
   if (!item || item.getId() !== event.itemId) return;
   const request = { player: event.player, item, slot, handled: false };
   api.emitCustomEvent("bank:item-used", request);
@@ -336,6 +352,8 @@ module.exports = {
     api.onObjectInteraction("Big chest", { Use: openBankFromInteraction.bind(null, api) });
     api.onNpcInteraction("Banker", { "Talk-to": talkToBanker.bind(null, api), Bank: openBankFromInteraction.bind(null, api) });
     api.onCustomEvent("npc-dialogue:action", bankerDialogueAction.bind(null, api));
+    api.onItemOnNpc(refuseWhereClosed.bind(null, api));
+    api.onItemOnObject(refuseWhereClosed.bind(null, api));
     api.onItemOnNpc(useRunePouchNoteOnBanker.bind(null, api));
     api.onItemOnObject(useRunePouchNoteOnBankObject.bind(null, api));
     api.onItemOnNpc((event) => useItemAtBank(api, event, event.definition ?? event.target?.getDefinition?.(), event.slot), { noted: false });

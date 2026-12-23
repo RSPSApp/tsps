@@ -63,7 +63,8 @@ start to completion through the agent MCP.
   3315,2796, where the bank's ladder lands.
 - **fixed** The bank served anyone who came up the dungeon's ladder during the quest. Its booths, bankers
   and deposit box are shut until the quest is complete (Wiki, Sophanem Dungeon: "access to the bank
-  itself requiring full completion of the quest"). The refusal's words are ours.
+  itself requiring full completion of the quest"). An item used on a booth or a banker
+  there is refused too, and nothing is taken or exchanged. The refusal's words are ours.
 - **open** Where the dungeon's ladder up (20281) leads during the quest. The recordings that climb it are of
   players who had finished the quest, and the Wiki and Quest Helper don't say. It still leads to the bank's
   room, whose ladder goes on to the temple.

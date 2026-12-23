@@ -956,6 +956,13 @@ module.exports = function registerContactQuest(api) {
     event.player.sendMessage(BANK_SHUT);
   }
 
+  /** An item used on a booth or a banker there; their options ask the two around this one. */
+  function refuseItems(request) {
+    if (!request.item || request.closed || !bankIsShut(request.player)) return;
+    request.closed = true;
+    request.message = BANK_SHUT;
+  }
+
   /** Collect, on a booth or a banker there. */
   function refuseCollect(request) {
     if (!request.allow || !bankIsShut(request.player)) return;
@@ -1371,6 +1378,7 @@ module.exports = function registerContactQuest(api) {
   api.onCustomEvent("npc-drops:location", placeKeris);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onCanBank(refuseBank);
+  api.onCustomEvent("bank:booth-closed", refuseItems);
   api.onCustomEvent("grand-exchange:can-open", refuseCollect);
   api.onCustomEvent("player:bootstrap-complete", syncContactVarps);
   api.onObjectInteraction(handleObjectInteraction);

@@ -69,12 +69,6 @@ function createCommon(api, state) {
       ItemIdentifiers.GHOSTSPEAK_AMULET_4].filter(Number.isInteger),
   });
 
-  /** Live's cats and kittens: the follower npc and its item (Gertrude's Cat's family, hellcats, overgrown). */
-  const CAT_ITEMS = Object.freeze([1555, 1556, 1557, 1558, 1559, 1560, 1561, 1562, 1563, 1564, 1565, 1566, 1567, 1568, 1569,
-    1570, 1571, 1572, 7581, 7582, 7583]);
-  const CAT_NPCS = Object.freeze(new Set([1619, 1620, 1621, 1622, 1623, 1624, 1625, 5591, 5592, 5593, 5594, 5595, 5596, 5597,
-    5598, 5599, 5600, 5601, 5602, 5603, 5604, 6662, 6663, 6664, 6665, 6666, 6667, 6668]));
-
   const held = (player, itemId, amount = 1) => player.getInventory().getAmount(itemId) >= amount;
   const holdsAny = (player, ids) => ids.some((id) => held(player, id));
 
@@ -187,19 +181,22 @@ function createCommon(api, state) {
   // The cat
   // ---------------------------------------------------------------------------
 
-  /** The player's cat following them, if any (Pets answers "pets:current"). */
-  function catFollower(player) {
-    const request = { player, pet: null };
-    api.emitCustomEvent("pets:current", request);
-    const pet = request.pet;
-    return pet && CAT_NPCS.has(pet.getId?.()) ? pet : null;
+  /** Every cat with the player, kitten to lazy hellcat, as the pet system knows them: { npc } or { itemId }. */
+  function cats(player) {
+    const request = { player, cats: [] };
+    api.emitCustomEvent("pets:cats", request);
+    return request.cats;
   }
+
+  /** The player's cat following them, if any. */
+  const catFollower = (player) => cats(player).find((cat) => cat.npc)?.npc ?? null;
 
   function catItemSlot(player) {
-    return player.getInventory().getItems().findIndex((item) => item && CAT_ITEMS.includes(item.getId()));
+    const itemId = cats(player).find((cat) => cat.itemId)?.itemId;
+    return itemId ? player.getInventory().getSlotForItemId(itemId) : -1;
   }
 
-  const hasCat = (player) => !!catFollower(player) || catItemSlot(player) >= 0;
+  const hasCat = (player) => cats(player).length > 0;
 
   /** The follower's item (the Pets definitions pair each npc with its item). */
   function catItemFor(npc) {
@@ -231,7 +228,7 @@ function createCommon(api, state) {
   function dropCat(player) {
     const current = { player, pet: null };
     api.emitCustomEvent("pets:current", current);
-    if (current.pet) return CAT_NPCS.has(current.pet.getId?.());
+    if (current.pet) return !!catFollower(player);
     const slot = catItemSlot(player);
     if (slot < 0) return false;
     const inventory = player.getInventory();
@@ -248,9 +245,8 @@ function createCommon(api, state) {
   function loseCat(player) {
     const npc = catFollower(player);
     if (npc) api.emitCustomEvent("pets:release", { player, npc, released: false });
-    for (const id of CAT_ITEMS) {
-      const amount = player.getInventory().getAmount(id);
-      if (amount > 0) player.getInventory().deleteNumber(id, amount);
+    for (const { itemId } of cats(player)) {
+      if (itemId) player.getInventory().deleteNumber(itemId, 1);
     }
   }
 
@@ -264,7 +260,7 @@ function createCommon(api, state) {
   }
 
   return {
-    PAGE, FADE, SOUND, SEQ, SPOTANIM, ITEM, CAT_ITEMS, CAT_NPCS, Location, NpcIdentifiers, ObjectIdentifiers,
+    PAGE, FADE, SOUND, SEQ, SPOTANIM, ITEM, Location, NpcIdentifiers, ObjectIdentifiers,
     held, holdsAny, freeSlots, slotOf, replaceInSlot, take, play, playPage, chain, mesbox, itemBox, later, fade, flashbackOverlay,
     minimap, sfx, seq, sound, animate, hold, release, lock,
     catFollower, hasCat, pickUpCat, dropCat, loseCat, catItemSlot, wearingGhostspeak, hasSupplies,

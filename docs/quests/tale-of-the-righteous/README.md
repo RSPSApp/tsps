@@ -100,5 +100,5 @@ tiles to the tick after the last. It works both ways.
 | [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3101&to=3112#t3107) | north | t3105, 1172,9945 | t3107-3109, to 1172,9948 |
 | [2cb95ba6](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=2068&to=2079#t2074) | south | t2072, 1172,9948 | t2074-2076, to 1172,9945 |
 
-All six times the player had just walked up; one already standing there starts on the tick after the click (inferred). No recording clicks the
+All six times the player had just walked up; one already standing there starts on the tick after the click (inferred). No public recording clicks the
 gate while the lizardman lives: it stays shut without a message, as before. Covered by `server/tests/tale-of-the-righteous-gate.test.cjs`.

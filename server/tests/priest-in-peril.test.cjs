@@ -100,6 +100,8 @@ function makePlayer() {
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
+    getEquipment: () => ({ getAmount: () => 0 }),
+    getBanks: () => [],
     getSkillManager: () => ({ addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]), getCombatLevel: () => 40 }),
     getPacketSender: () => sender,
     getDialogueManager: () => ({ startDialogues: (chain) => statements.push(chain), isActive: () => false }),
@@ -805,7 +807,7 @@ test('post-quest Drezel returns a lost Wolfbane, and only a lost one', () => {
   player.getEquipment = () => ({ getAmount: (id) => (id === I.WOLFBANE ? 1 : 0) });
   assert.equal(h.condition(lost, N.DREZEL), false, 'worn');
   player.getEquipment = () => ({ getAmount: () => 0 });
-  player.getBanks = () => [{ contains: (id) => id === I.WOLFBANE_2 }];
+  player.getBanks = () => [{ getAmount: (id) => Number(id === I.WOLFBANE_2) }];
   assert.equal(h.condition(lost, N.DREZEL), false, 'banked');
   player.getBanks = () => [];
   assert.equal(h.condition(lost, N.DREZEL), true);

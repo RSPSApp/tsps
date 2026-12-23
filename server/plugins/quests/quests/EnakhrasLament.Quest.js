@@ -690,17 +690,13 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     return false;
   }
 
-  /** Banked is not lost: the transcript distinguishes "in the bank" from "lost". */
+  /** Banked is not lost: the transcript distinguishes "in the bank" from "lost". A placeholder (amount 0) is lost. */
   function bankHas(player, itemId) {
-    const banks = player.getBanks?.();
-    if (Array.isArray(banks)) return banks.some((bank) => bank?.contains?.(itemId) === true);
-    if (typeof player.getBank === "function") {
-      for (let tab = 0; tab < 10; tab++) {
-        if (player.getBank(tab)?.contains?.(itemId) === true) return true;
-      }
-    }
-    return false;
+    const { Bank } = api.core;
+    return (player.getBanks?.() ?? []).some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank?.getAmount?.(itemId) > 0);
   }
+
+  const carriesCamulet = (player) => has(player, CAMULET) || player.getEquipment().getAmount(CAMULET) > 0;
 
   function bankHasAny(player, itemIds) {
     for (const itemId of itemIds) if (bankHas(player, itemId)) return true;
@@ -1013,12 +1009,12 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       if (BRAZIER_CONDITION_IDS.has(stepId)) return brazierContext.get(player)?.conditionId === stepId;
       if (BRAZIER_INVESTIGATE_IDS.has(stepId)) return brazierContext.get(player)?.investigateId === stepId;
       // Post-quest camulet flows.
-      if (stepId === "Y-IaPG") return !has(player, CAMULET) && !bankHas(player, CAMULET);
+      if (stepId === "Y-IaPG") return !carriesCamulet(player) && !bankHas(player, CAMULET);
       if (stepId === "KtrrxI") return player.getInventory().getFreeSlots() <= 0;
       if (stepId === "aOgB3U") return player.getInventory().getFreeSlots() > 0;
       if (stepId === "X4KEXi") return attrNumber(player, ATTR_CAMULET_UNLIMITED) > 0;
-      if (stepId === "VvEJ5Q") return !has(player, CAMULET) && bankHas(player, CAMULET);
-      if (stepId === "DSFW44") return has(player, CAMULET);
+      if (stepId === "VvEJ5Q") return !carriesCamulet(player) && bankHas(player, CAMULET);
+      if (stepId === "DSFW44") return carriesCamulet(player);
       if (stepId === "YxdsZN") return !has(player, COINS, 1000000);
       if (value.startsWith("If the player has sandstone")) return hasAnySandstone(player);
       return null;
@@ -1441,7 +1437,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     }
     if (stepId === "BNC2HB") {
       // Message step: hand the Camulet back but let the words through.
-      if (!has(player, CAMULET) && player.getInventory().getFreeSlots() > 0) {
+      if (!api.core.Bank.owns(player, CAMULET) && player.getInventory().getFreeSlots() > 0) {
         player.getInventory().adds(CAMULET, 1);
       }
       return;

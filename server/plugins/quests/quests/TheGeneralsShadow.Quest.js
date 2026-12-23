@@ -98,8 +98,7 @@ module.exports = function registerTheGeneralsShadowQuest(api) {
   const wearsRobes = (player) => ROBES.every((id) => player.getEquipment().contains(id));
   const wearsGhostspeak = (player) => GHOSTSPEAK.has(worn(player, Equipment.AMULET_SLOT));
   const carries = (player, id) => player.getInventory().contains(id);
-  const owns = (player, id) => carries(player, id) || player.getEquipment().contains(id)
-    || player.getBanks?.().some((bank) => bank?.contains?.(id)) === true;
+  const owns = (player, id) => api.core.Bank.owns(player, id);
 
   function completed(player, key) {
     const request = { player, key, complete: false };

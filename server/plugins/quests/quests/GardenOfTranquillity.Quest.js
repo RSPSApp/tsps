@@ -532,8 +532,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     if (inventory && (held(player, RING_OF_CHAROS) || held(player, RING_OF_CHAROS_A))) return true;
     if (bank) {
       for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+        if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
         const container = player.getBank(tab);
-        if (container?.contains?.(RING_OF_CHAROS) || container?.contains?.(RING_OF_CHAROS_A)) return true;
+        if (container?.getAmount?.(RING_OF_CHAROS) > 0 || container?.getAmount?.(RING_OF_CHAROS_A) > 0) return true;
       }
     }
     return false;
@@ -573,13 +574,14 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     if (held(player, RING_OF_CHAROS_A)) return;
     for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
+      if (tab === Bank.BANK_SEARCH_TAB_INDEX) continue;
       const bank = player.getBank(tab);
-      if (bank?.contains?.(RING_OF_CHAROS)) {
+      if (bank?.getAmount?.(RING_OF_CHAROS) > 0) {
         bank.deleteNumber(RING_OF_CHAROS, 1);
         bank.adds(RING_OF_CHAROS_A, 1);
         return;
       }
-      if (bank?.contains?.(RING_OF_CHAROS_A)) return;
+      if (bank?.getAmount?.(RING_OF_CHAROS_A) > 0) return;
     }
     player.getInventory().forceAdd(player, new Item(RING_OF_CHAROS_A, 1));
   }

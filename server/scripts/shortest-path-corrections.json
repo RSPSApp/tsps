@@ -522,6 +522,20 @@
       "menu": "Climb Rocks",
       "id": 2257,
       "added": { "ticks": 8 }
+    },
+    {
+      "table": "transports",
+      "menu": "Chop-down Jungle Bush",
+      "rows": 61,
+      "expectedVarps": "139>49",
+      "varps": "139>0"
+    },
+    {
+      "table": "transports",
+      "menu": "Chop-down Jungle tree",
+      "rows": 31,
+      "expectedVarps": "139>49",
+      "varps": "139>0"
     }
   ]
 }

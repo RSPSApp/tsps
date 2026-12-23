@@ -257,6 +257,27 @@ function addedRow(transports, correction, seen, validTile, itemGroups) {
   return row;
 }
 
+/**
+ * One stage of a quest asked for on every row of a menu (the plants round the Kharazi Jungle): `rows` says how many the source has, so a
+ * source that adds, drops or corrects one shows up as a stale correction.
+ */
+function varpCorrection(transports, correction, seen) {
+  const { table, menu, rows, expectedVarps, varps } = correction;
+  if (!exactKeys(correction, ["table", "menu", "rows", "expectedVarps", "varps"])
+      || !FILES.includes(`${table}.tsv`) || typeof menu !== "string" || !menu.trim()
+      || !Number.isInteger(rows) || rows < 1
+      || ![expectedVarps, varps].every((need) => typeof need === "string" && VARBIT_NEEDS.test(need)) || varps === expectedVarps) {
+    throw new Error("Malformed transport correction");
+  }
+  const selection = JSON.stringify([table, menu]);
+  if (seen.has(selection)) throw new Error("Duplicate transport correction");
+  seen.add(selection);
+  const matches = (transports[table] || []).filter((row) => row[COLUMNS.indexOf("menu")] === menu);
+  if (matches.length !== rows) throw new Error(`Transport correction requires exactly ${rows} rows; found ${matches.length}`);
+  if (matches.some((row) => row[COLUMNS.indexOf("varps")] !== expectedVarps)) throw new Error("Stale transport correction: expected varps differs");
+  return matches.map((row) => [row, COLUMNS.indexOf("varps"), varps]);
+}
+
 // `itemGroups` (the source's item-variations, when given): an items correction may name only those groups, numeric item ids or
 // UNLOCK_ names, so a misspelt group cannot leave a row nobody can cross.
 function applyCorrections(transports, input, itemGroups = null) {
@@ -277,6 +298,10 @@ function applyCorrections(transports, input, itemGroups = null) {
     }
     if (Object.hasOwn(correction, "newFrom")) {
       updates.push(...moveCorrection(transports, correction, moved, targets, validTile));
+      continue;
+    }
+    if (Object.hasOwn(correction, "varps")) {
+      updates.push(...varpCorrection(transports, correction, seen));
       continue;
     }
     if (Object.hasOwn(correction, "added")) {

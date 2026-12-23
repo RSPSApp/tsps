@@ -431,3 +431,37 @@ test('the holy barrier under Paterdomus, the way into Morytania on foot, asks fo
   const barrier = transports.transports.filter((row) => row[3] === 3443);
   assert.deepEqual(barrier.map((row) => [row[0], row[1], row[6]]), [[[3440, 9887, 0], [3423, 3485, 0], 'Priest in Peril']]);
 });
+
+test("varp corrections: the plants round the Kharazi Jungle are hacked through from the start of Legends' Quest (varp 139)", () => {
+  // Jungle.LegendsQuest.js canNavigate: begun, with Radimus' notes; Wiki (Kharazi Jungle): "you only have to talk to Radimus Erkle and receive Radimus notes".
+  const varpInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varps' in c) };
+  const [bush, tree] = varpInput.corrections;
+  assert.deepEqual([bush.menu, tree.menu, bush.rows, tree.rows], ['Chop-down Jungle Bush', 'Chop-down Jungle tree', 61, 31]);
+  const plants = () => ({ transports: [
+    ...varpInput.corrections.flatMap((c) => Array.from({ length: c.rows }, (_, n) => [[n, 0, 0], [n, 2, 0], c.menu, 1, null, 'AXE=1&MACHETE=1', null, null, c.expectedVarps, 2])),
+    [[1, 1, 0], [2, 1, 0], 'Climb Vine', 26877, null, null, null, null, '139>49', 2],
+  ] });
+  const data = plants();
+  applyCorrections(data, varpInput);
+  assert.deepEqual(data.transports, plants().transports.map((row) => (row[2] === 'Climb Vine' ? row : row.with(8, '139>0'))));
+  for (const [change, error] of [
+    [(d) => d.transports.shift(), /found 60/],
+    [(d) => { d.transports[0][8] = '139>0'; }, /Stale/],
+  ]) {
+    const stale = plants();
+    change(stale);
+    const before = clone(stale);
+    assert.throws(() => applyCorrections(stale, varpInput), error);
+    assert.deepEqual(stale, before);
+  }
+  for (const change of [(c) => { c.varps = '139'; }, (c) => { c.rows = 0; }, (c) => { c.varps = c.expectedVarps; }, (c) => { c.from = [1, 1, 0]; }, (c) => { c.menu = ''; }]) {
+    const invalid = clone(varpInput);
+    change(invalid.corrections[0]);
+    assert.throws(() => applyCorrections(plants(), invalid), /Malformed/);
+  }
+  assert.throws(() => applyCorrections(plants(), { ...varpInput, corrections: [bush, bush] }), /Duplicate/);
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const generated = transports.transports.filter((row) => /^Chop-down Jungle (Bush|tree)$/.test(row[2]));
+  assert.equal(generated.length, 92);
+  assert.ok(generated.every((row) => row[8] === '139>0'));
+});

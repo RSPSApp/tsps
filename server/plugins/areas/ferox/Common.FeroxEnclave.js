@@ -71,7 +71,6 @@ function restore(player, { prayersOff }) {
   player.setVenomed(false);
   player.setRunEnergy(100);
   const sender = player.getPacketSender();
-  // Not chained: with the connection gone, sendRunEnergy returns nothing.
   sender.sendRunEnergy();
   sender.sendConfig(DISEASE_VARP, -1);
   // The Disease plugin keeps the varp's value and clock: cured, with the pool's one step of immunity.

@@ -415,6 +415,7 @@ function leaveHelmForOtherLoc(event) {
   if (name === "Helm" || name === "Sails") return;
   // The wind catcher is worked from the helm too (rsprox 907 11533).
   if (require("./WindCatcher.Helm").isCatcherLoc(event.objectId)) return;
+  if (require("./trawling/Fathom.Trawling").isQuickLocate(event)) return;
   leaveHelm(player, boat);
 }
 

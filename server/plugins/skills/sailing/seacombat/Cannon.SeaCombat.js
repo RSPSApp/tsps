@@ -27,7 +27,7 @@
 const common = require("./Common.SeaCombat");
 const cargo = require("../Cargo.Sailing");
 const facilities = require("../BoatFacilities.Sailing");
-const { animateDeckLoc, playSound } = require("../SailingContent.Sailing");
+const { animateDeckLoc, playSound, HANDS_TAKEN_EVENTS } = require("../SailingContent.Sailing");
 const { STAT } = require("../crew/Common.Crew");
 
 const ANIM = Object.freeze({ ENGAGE: 13325, ATTACK: 13326, IDLE: 13327 });
@@ -387,8 +387,8 @@ function man(player, boat, owned, loc, stats) {
   });
 }
 
-/** Leaves the cannon: everything manning set goes back (with the message when asked to). */
-function disengage(player, { message = false } = {}) {
+/** Leaves the cannon: everything manning set goes back (with the message when asked to, and without the reset for another sequence). */
+function disengage(player, { message = false, reset = true } = {}) {
   const key = manned.get(player.getIndex());
   manned.delete(player.getIndex());
   const gunner = key && gunners.get(key);
@@ -406,9 +406,15 @@ function disengage(player, { message = false } = {}) {
   sender.sendConfig(common.VARP.COM_MODE, gunner.previous.comMode);
   if (message) common.spam(player, DISENGAGE);
   if (player.isRegistered?.() !== false) {
-    player.performAnimation(common.core().Animation.DEFAULT_RESET_ANIMATION);
+    if (reset) player.performAnimation(common.core().Animation.DEFAULT_RESET_ANIMATION);
     if (common.core().Sailing.instanceAboard(player) === gunner.boat) animateCannon(gunner, LOC_ANIM.DISENGAGED);
   }
+}
+
+/** The gunner took something else in hand without a step, as a salvaging station across the deck. */
+function handsTaken({ player, by = player, hotspot }) {
+  const gunner = mannedBy(by);
+  if (gunner && gunner.hotspot !== hotspot) disengage(by, { reset: false });
 }
 
 /** A crewmate takes a cannon (crew/Cannon.Crew.js): they fire by the captain's orders. */
@@ -679,6 +685,7 @@ function attach(api) {
   api.onNpcAttackOption(attackOption);
   api.onCustomEvent("sailing:left", onLeft);
   api.onCustomEvent("sailing:cargo-changed", onCargoChanged);
+  for (const event of HANDS_TAKEN_EVENTS) api.onCustomEvent(event, handsTaken);
   api.onPlayerLogout(onLogout);
   startTicking(api);
 }

@@ -25,6 +25,7 @@ const { content, boatType, suppliedBoatAboard, dockAtGangplank, dockAtBuoy, fade
 const { sendBoatVarbits } = require("./BoatVarbits.Sailing");
 const { MODE, openBoatSelection } = require("./BoatSelection.Sailing");
 const holdWarning = require("./porttasks/HoldWarning.PortTasks");
+const { setLanding, warnLeaving } = require("./trawling/Storage.Trawling");
 
 const SOUND_BOARD_BOAT = 10754;
 const SOUND_DOCK = 1794;
@@ -242,8 +243,17 @@ function disembarkAsGuest(api, player, dock) {
     return;
   }
   if (!landingAllowed(api, player, dock)) return;
+  const leave = () => {
+    if (Sailing.guestBoat(player)) leaveAsGuest(player, dock);
+  };
+  if (!warnLeaving(player, leave)) leave();
+}
+
+function leaveAsGuest(player, dock) {
+  setLanding(player, Sailing.guestBoat(player));
   fade(player, true);
   later(player, 1, () => {
+    setLanding(player);
     if (Sailing.guestBoat(player)) {
       const refused = Sailing.disembarkGuest(player, dock.id);
       if (refused) {
@@ -322,7 +332,10 @@ function disembarkBoat({ player, location }) {
     else if (landingAllowed(this, player, dock)) leaveBoat(this, player, dock, docked);
   };
   if (!landingAllowed(this, player, dock)) return;
-  if (holdWarning.warn(player, Sailing.activeBoat(player), dock.id, leave)) return;
+  const leaveNets = () => {
+    if (!warnLeaving(player, leave)) leave();
+  };
+  if (holdWarning.warn(player, Sailing.activeBoat(player), dock.id, leaveNets) || warnLeaving(player, leave)) return;
   leaveBoat(this, player, dock, docked);
 }
 
@@ -353,6 +366,7 @@ const landing = new WeakSet();
 function stillLanding(player, boat, dock) {
   const aboard = player.getHitpoints() > 0 && !player.isDying && Sailing.instanceAboard(player) === boat;
   if (aboard && Sailing.boatNearDock(player, dock.id)) return true;
+  setLanding(player);
   fade(player, false);
   if (aboard) messageBox(player, TOO_FAR);
   return false;
@@ -360,8 +374,10 @@ function stillLanding(player, boat, dock) {
 
 function leaveBoat(api, player, dock, docked) {
   const boat = Sailing.instanceAboard(player);
+  setLanding(player, boat);
   fade(player, true);
   const ashore = () => {
+    setLanding(player);
     const refused = Sailing.disembark(player, dock.id);
     if (refused) {
       player.sendMessage(refused);

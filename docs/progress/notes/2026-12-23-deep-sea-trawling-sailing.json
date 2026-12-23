@@ -1,0 +1,11 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23, branch feat/deep-sea-trawling: deep sea trawling (docs/deep-sea-trawling.md; server/plugins/skills/sailing/Trawling.Sailing.js and trawling/). Sixteen shoals swim their routes by the server's tick count, stop, change depth and turn mixed. The four nets, the chum stations, fish crates, the fathom stone and pearl and rod fishing work for a captain, guests and crewmates, with the rare fish, Angler's paint, pets and clue bottles. The bank boat is at sea in the Barracuda Belt, where a boat's deck is near enough to bank. Unconfirmed: the exact range of a net, the fathom stone's range and menu and all of rod fishing but its refusal at a facility. Verified by server/tests/sailing-shoals, sailing-trawling, sailing-trawling-crew, sailing-chum, sailing-crates, sailing-fathom, sailing-rod-fishing, sailing-facility-switches and bank-boat (.test.cjs), not in game. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/Trawling.Sailing.js",
+    "server/plugins/skills/sailing/BankBoat.Sailing.js",
+    "docs/deep-sea-trawling.md",
+    "server/tests/sailing-trawling.test.cjs",
+    "server/tests/sailing-shoals.test.cjs"
+  ]
+}

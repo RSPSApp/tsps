@@ -235,6 +235,9 @@ module.exports = function registerQueenOfThievesQuest(api) {
   const SCROLL_ITEM_POSITION = [78, 128];
   const REWARD_TEXT = ["1 Quest Point", "2,000 Coins", "2,000 Thieving XP", "A Memoir Page"];
   const FAREWELL_LINE = "Why are you still here?";
+  // Her own page, for what follows that line.
+  const SHAUNA_PAGE = "Lady Shauna Piscarilius";
+  const SHAUNA_MENU_VARIANT = "standard-dialogue";
 
   // Variant keys on the "The Queen of Thieves" page.
   const TOMAS_START_VARIANT = "a-bit-of-tomas-and-lawry-talking-to-tomas";
@@ -457,6 +460,11 @@ module.exports = function registerQueenOfThievesQuest(api) {
       return;
     }
     if (!queen) return;
+    if (text === FAREWELL_LINE && event.playing?.page === PAGE) {
+      chain(event, "after", () => startTranscript(api, player, LADY_SHAUNA_NPC_ID, SHAUNA_PAGE, SHAUNA_MENU_VARIANT,
+        (steps) => steps.slice(steps.findIndex((step) => step.type === "choice"))));
+      return;
+    }
     if (/^Okay, you've got my attention\./.test(text)) {
       // Capture tick 4193: varbit 9 and piscquest_queen_vis 1 on the player's line; the next
       // line is Lady Shauna's.
@@ -512,7 +520,10 @@ module.exports = function registerQueenOfThievesQuest(api) {
     return at.getZ() === tile.z && Math.max(Math.abs(at.getX() - tile.x), Math.abs(at.getY() - tile.y)) <= distance;
   };
 
-  /** Closing the completion scroll beside Lady Shauna brings "Why are you still here?" (capture tick 4763). */
+  /**
+   * Closing the completion scroll beside Lady Shauna brings "Why are you still here?" (capture tick 4763). Continuing
+   * it opens her usual menu, without its "What do you want?" (rsprox.com 217b60fc tick 1306, d1745173 tick 1240).
+   */
   function closeCompletedScroll({ player }) {
     if (!awaitingFarewell.delete(player)) return;
     if (!near(player, QUEEN_TILE, QUEEN_EARSHOT_TILES)) return;

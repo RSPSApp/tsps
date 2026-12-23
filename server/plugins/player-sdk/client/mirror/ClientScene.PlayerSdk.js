@@ -176,4 +176,4 @@ function ownTile(observer) {
   return self ? { x: self.x, y: self.y, z: self.z } : null;
 }
 
-module.exports = { clientScene, healthRatio, ownTile, deckTileToWorld, boatAt, deckOf };
+module.exports = { PLAYER_INTERACTION_OFFSET, clientScene, healthRatio, ownTile, deckTileToWorld, boatAt, deckOf };

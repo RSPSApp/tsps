@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-23, branch fix/troll-arena-cave-ends: the cave between Dad's arena and Trollheim had its two ends swapped, so its near exit led back to the arena. The ends now follow Shortest Path's links and Quest Helper's steps; no recording crosses the cave. Verified by server/tests/troll-gates.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TrollStronghold.Quest.js",
+    "server/tests/troll-gates.test.cjs"
+  ]
+}

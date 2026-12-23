@@ -15,6 +15,8 @@ const { WeaponInterfaces } = require("../dist/game/content/combat/WeaponInterfac
 const { Equipment } = require("../dist/game/model/container/impl/Equipment");
 const { PacketSender } = require("../dist/net/packet/PacketSender");
 const { Location } = require("../dist/game/model/Location");
+const { Projectile } = require("../dist/game/model/Projectile");
+const { World } = require("../dist/game/World");
 const { ItemIdentifiers } = require("../dist/util/ItemIdentifiers");
 const { CombatPoisonData } = require("../dist/game/task/impl/CombatPoisonEffect");
 
@@ -130,6 +132,20 @@ test("a bogus end is never sent as a one-cycle flash", () => {
   const endCycleOffset = sent[0].subarray(sent[0].length - 29).readUInt16BE(21);
   assert.ok(endCycleOffset > 71, `got ${endCycleOffset}`);
   assert.equal(endCycleOffset, 70 + 5 + 9 * 5);
+});
+
+test("a shot at a tile inside an instance is sent (Zulrah's clouds, the Alchemical Hydra's lightning)", (t) => {
+  const area = {};
+  const calls = [];
+  const viewer = (privateArea) => ({
+    getPrivateArea: () => privateArea,
+    getLocation: () => new Location(3202, 3202, 0),
+    getNpcViewDistance: () => 15,
+    getPacketSender: () => ({ sendProjectile: (...args) => calls.push([privateArea, args[7]]) }),
+  });
+  t.mock.method(World, "forEachNetworkPlayer", (visit) => [viewer(area), viewer(null)].forEach(visit));
+  new Projectile(new Location(3200, 3200, 0), new Location(3205, 3200, 0), null, 1045, 40, 80, 43, 0, area).sendProjectile();
+  assert.deepEqual(calls, [[area, null]], "to the player in the instance only, with no target");
 });
 
 test("the ballista trajectory is the captured one and every shot gets a lifetime", () => {

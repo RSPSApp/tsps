@@ -366,8 +366,9 @@ Bounty tasks, Repair kits).
   graphic, an area sound (range 8) and a projectile per kind (pygmy 3516/10929/3513; spined and
   armoured 3517/10929/3514; vampyre 3518 at height 96/213/3515). It launches at cycle 41 and lands
   at 36 + 5 a tile, 60 at least; the hit comes `ceil((end - 6) / 30)` ticks after the attack (2 to 4),
-  as all 163 did. It is locked onto the boat's HP-bar NPC, so it follows a sailing boat. The
-  recordings are of a sloop; the raft and skiff use the same range. The veiled kraken attacks with
+  as all 163 did. It is locked onto the boat's HP-bar NPC, so it follows a sailing boat. Those are
+  shots at a sloop, but for one at a raft from 9 tiles; at a skiff they are the same, from 5 to 12
+  tiles (rsprox 935, 936 and 1030, 26 attacks). The veiled kraken attacks with
   Crush (Wiki) and is in no recording we found, so it keeps the plain attack and a reach of ours.
   Someone **ashore** a creature only fights back (Wiki, Bull shark: "they will not attack except in
   retaliation"), a kraken with its own projectile. For the aggressive kinds that is inferred: in rsprox

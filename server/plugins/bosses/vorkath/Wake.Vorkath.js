@@ -132,14 +132,14 @@ function denyWakeAttack(event) {
  * Her Slayer credit comes as her death animation starts (live, three kills on a Blue Dragons task: the task's count
  * and her Slayer XP on that tick, 6 ticks before her kill count line), not with her death event. The killer is
  * read on the killing tick, before the death task clears the damage record; "slayer:credit-kill" credits them
- * then and keeps the death event from crediting again.
+ * then and keeps the death event from crediting again. A Slayer key still comes with her loot (`lootLater`).
  */
 function vorkathFalling({ npc }) {
   if (!npc || !Shared.isAwakeNpc(npc)) return;
   const killer = npc.getCombat?.().getKiller?.(false) ?? null;
   if (!killer) return;
   later(1, () => {
-    const credit = () => api.emitCustomEvent("slayer:credit-kill", { player: killer, npc });
+    const credit = () => api.emitCustomEvent("slayer:credit-kill", { player: killer, npc, lootLater: true });
     const wait = core.NPCDeathTask.ticksUntilAnimation(npc);
     if (wait > 0) later(wait, credit);
     else credit();

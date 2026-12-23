@@ -54,7 +54,7 @@ A private room closes with whatever lies on its floor. A kill's own loot is kept
 - **Leaving the world** (a logout, a lost connection, a kick): loot that fell up to 5 ticks before they began to leave, or later, while a fight or the kill's rewards held them ([logout.md](logout.md)). It waits for their next login, in every room, and goes into the pack then, or at the player's feet when that is full. The same holds for a group's room that goes on without them, and for a player who is out of the room but still held in the world as it closes. `npc-drops:kept` { player, items } tells a quest that its own item is among it (the Temple key counts as picked up).
 - **Leaving the room** (a teleport, its way out): loot that fell in the 5 ticks before the room closes goes to its exit, where the loot answers one (the table above). Not after a death in it: [a death with the boss](#a-death-with-the-boss).
 
-- **Gone before the loot falls:** the kill still counts, but its room is closed by then. The loot of these bosses lies in the open world, where the room's way out leads, with its owner's usual time to take it; before, it lay on a tile of the closed room, which nobody can reach.
+- **Gone before the loot falls:** the kill still counts, but its room is closed by then. The loot of these bosses lies in the open world, where the room's way out leads, with its owner's usual time to take it; before, it lay on a tile of the closed room, which nobody can reach. A Slayer key of the kill lies with it.
 
 | Boss | Where |
 | --- | --- |

@@ -21,22 +21,31 @@ function countedKills(player) {
 }
 
 /**
+ * "npc-drops:location" (a Slayer key's too): for a player who has left alive the roof is gone as Dusk's loot falls, so
+ * it lies by the way up (ours).
+ */
+function lootOutside(where) {
+  if (where.npc?.__ggRoof?.area.isDestroyed() !== true) return;
+  where.location = Common.toLocation(Common.data.roof.outside);
+  where.area = null;
+}
+
+/**
  * Dusk's loot (Wiki, Drops): the table in data/grotesque-guardians.json through NpcDrops' roller,
  * so weights, quantities and the Noon tertiary stay data. The pet goes through Pets' award.
  * `contextual`: what NpcDrops' own death roll for her carried (an echo orb), placed and told to the
  * loot tracker with the table's loot as one kill, as gargboss_dusk_death (rsprox_transcripts/237/01144.txt).
- * For a player who has left alive the roof is gone as it falls: it lies by the way up (ours).
  */
 function rollDrops(player, npc, contextual = [], location = npc.getLocation()) {
-  const left = npc.__ggRoof?.area.isDestroyed() === true;
+  const where = { npc, location, area: undefined };
+  lootOutside(where);
   const drops = [];
   Common.api.emitCustomEvent("npc-drops:roll-table", { player, npc, table: Common.data.drops, drops });
   // NpcDrops' own death roll for Dusk (empty: she has no dumped table, but it carries the contextual drops) already
   // counts the kill in the collection log; this roll only logs the loot.
   Common.api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: npc.getId?.(), drops, countKill: false });
   Common.api.emitCustomEvent("npc-drops:place", {
-    player, npc, drops: [...contextual, ...drops], npcId: Common.ids.npcs.duskDeath,
-    location: left ? Common.toLocation(Common.data.roof.outside) : location, area: left ? null : undefined,
+    player, npc, drops: [...contextual, ...drops], npcId: Common.ids.npcs.duskDeath, location: where.location, area: where.area,
   });
 }
 
@@ -159,6 +168,7 @@ function attach(api) {
   api.onNpcBeforeDeath(echoBeforeDeath);
   api.onNpcBeforeDeath(duskBeforeDeath);
   api.onCustomEvent("npc-drops:generated", duskGenerated);
+  api.onCustomEvent("npc-drops:location", lootOutside);
   api.onCustomEvent("npc-drops:claim", claimEchoDrops);
   api.onCustomEvent("slayer:task-kill", slayerXp);
   api.onCustomEvent("slayer:target-eligible", dawnKillEligible);

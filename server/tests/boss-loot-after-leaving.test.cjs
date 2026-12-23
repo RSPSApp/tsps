@@ -9,7 +9,7 @@ const { before, beforeEach, test } = require("node:test");
 const { boot } = require("./helpers/scenario.cjs");
 const { bossVisit } = require("./helpers/boss-visit.cjs");
 
-const FALADOR = [2957, 3214], WHIP = 4151;
+const FALADOR = [2957, 3214], WHIP = 4151, BRIMSTONE_KEY = 23083;
 /** Longer than any of the deaths, and than a hit holds a player who logs out. */
 const SETTLED = 24;
 
@@ -44,7 +44,7 @@ const ROOMS = {
     v.player.moveTo(new v.core.Location(2272, 4054, 0));
     v.ticks(3);
     require("../plugins/bosses/vorkath/Wake.Vorkath").pokeVorkath({ player: v.player, npc: strongest(v) });
-    v.ticks(14);
+    v.ticks(10); // Awake, and before her first attack: her fireball kills now and then.
   } },
   Skotizo: { at: [1665, 10048], outside: [1662, 10049, 0], enter(v) {
     require("../plugins/bosses/skotizo/Lair.Skotizo").arrive(v.player);
@@ -174,3 +174,44 @@ test("the Phantom Muspah: a player who logs out in those ticks has the loot at t
     assert.equal(v.whips().length, 0, "none of it lies anywhere as well");
   }
 });
+
+/** Every kill counts for a Konar task and has her key, as Raging Echoes' Slayer Master relic lets it. */
+function everyKillHasAKey(t, v) {
+  const random = Math.random;
+  t.after(() => { Math.random = random; });
+  const api = v.PM.createApi(`LootAfterLeavingKey-${v.username}`);
+  const on = (name, run) => api.onCustomEvent(name, (event) => { if (event.player === v.player) run(event); });
+  on("slayer:always-on-task", (event) => { event.onTask = true; });
+  // The key's roll is taken between these two: it always comes up.
+  on("slayer:target-eligible", () => { if (v.boss.getHitpoints() <= 0) Math.random = () => 0; });
+  on("slayer:keys-anywhere", (event) => { Math.random = random; event.masters.push(8); });
+}
+const piles = (v, id) => [...v.core.World.getItems()].filter((item) => item.getItem().getId() === id
+  && item.getOwner() === v.player.getUsername() && !item.isPendingRemoval());
+const placeOf = (pile) => `${pile.getPrivateArea() === null ? "open world" : "a room"} ${pile.getPosition().toString()}`;
+
+// The Muspah is no Slayer monster.
+for (const [name, room] of Object.entries(ROOMS).filter(([boss]) => boss !== "the Phantom Muspah")) {
+  test(`${name}: a Slayer key lies with the kill's loot, for a player who stays, leaves or dies`, async (t) => {
+    for (const leaving of ["stays", 1, 2, "dies"]) {
+      const v = await visit(t, room);
+      everyKillHasAKey(t, v);
+      if (leaving === "dies") v.die();
+      v.killBoss();
+      if (Number.isInteger(leaving)) {
+        v.ticks(leaving);
+        teleport(v);
+      }
+      let keyFell = false;
+      for (let tick = 0; tick < SETTLED; tick++) {
+        v.tick();
+        keyFell ||= piles(v, BRIMSTONE_KEY).length > 0;
+        if (keyFell) assert.equal(v.rolls, 1, `${leaving}: no key before the loot`);
+      }
+      const keys = piles(v, BRIMSTONE_KEY).map(placeOf);
+      assert.deepEqual(keys, v.whips().map(placeOf), `${leaving}: where the loot is`);
+      assert.equal(keys.length, leaving === "dies" ? 0 : 1, `${leaving}`);
+      if (Number.isInteger(leaving)) assertOutside(v, room.outside, `${leaving} ticks after the last hit`);
+    }
+  });
+}

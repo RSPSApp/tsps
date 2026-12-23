@@ -84,10 +84,11 @@
  *    the player reaches Kruk through the cache's cavern entrance after traversing
  *    it. Dungeon.MonkeyMadnessII handles its obstacles, falls and shortcuts. The lab passage
  *    now leads to the stunted-gorilla interaction; its climb starts the encounter,
- *    and the holding-area Use action is required before the device can be reached.
+ *    and the holding-area Use action is required before the device can be reached. The
+ *    player fights there with their own levels, not the gorilla's (Wiki), which no source gives.
  *    Airship satchels are filled at the barrel and each ship target consumes a
- *    filled satchel, but the upper-floor/guard-catch stealth route remains outside
- *    this plugin. The Crash Site cave's own Enter teleport (LocTeleports) is left
+ *    filled satchel; Platform.MonkeyMadnessII handles its guards, vines and the ladder
+ *    to the boat. The Crash Site cave's own Enter teleport (LocTeleports) is left
  *    in place and a zone hook plays the arrival dialogue.
  *  - Instanced fights are owner-only spawns: Kruk (6805), Kob (7107), Keef (7105),
  *    the three lab gorillas (7095), four Stronghold gorillas (7097) and demonic
@@ -444,7 +445,17 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   // Ours: the free tile beside the rowboat's guard (2693,2784); no source shows where the boat puts the player down.
   const ROWBOAT_LANDING = new Location(2694, 2784, 0);
   const LAB_ENTRY = new Location(2207, 5447, 0);
+  // The free tile before the passage in Kruk's Dungeon (28813 at 2510,9213).
+  const LAB_PASSAGE_LANDING = new Location(2510, 9212, 1);
+  // Quest Helper: the stunted gorilla stands in the holding area on the ground floor (25369 at 2213,5464).
+  const LAB_STUNTED_GORILLA_TILE = new Location(2213, 5464, 0);
   const LAB_STUNTED_GORILLA_ID = NpcIdentifiers.STUNTED_DEMONIC_GORILLA; // 7098, Climb-on
+  // Quest Helper: the tortured gorillas roam the lower room (2207,5474,0), which the cache's map puts on the same plane
+  // as the rest. The stairs (12263, two by three tiles from 2207,5466) have the upper floor south of them, the room north.
+  const LAB_STAIRS_UPPER_Y = 5465;
+  const LAB_STAIRS_LOWER_Y = 5469;
+  // The upper floor's holding area, and the lower room's: Wiki, "go onto the nearby holding area to dismount".
+  const LAB_HOLDING_AREAS = new Set(["2213,5464,0", "2210,5480,0"]);
   const LAB_RIDE_ATTRIBUTE = "monkey-madness-ii:lab-gorilla-ride";
   const LAB_DEVICE_STAND = new Location(2209, 5488, 0);
   const LAB_GORILLA_TILES = [
@@ -497,7 +508,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     CRASH_TORTURED_ATTRIBUTE, CRASH_DEMONIC_ATTRIBUTE, LAB_RIDE_ATTRIBUTE,
   ];
 
-  const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef }
+  const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef, mount }
 
   let quest;
   let gloughEncounter;
@@ -553,7 +564,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function playerState(player) {
     let state = npcs.get(player);
     if (!state) {
-      state = { kruk: null, lab: [], stronghold: [], glough: null, awowogei: null, kob: null, keef: null };
+      state = { kruk: null, lab: [], stronghold: [], glough: null, awowogei: null, kob: null, keef: null, mount: null };
       npcs.set(player, state);
     }
     return state;
@@ -734,6 +745,34 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const state = playerState(player);
     if (alive(state.keef)) return;
     state.keef = spawnOwnerNpc(player, NpcIdentifiers.KEEF_2, KEEF_SPAWN);
+  }
+
+  /** The gorilla to climb on. npc-spawns.json has none in the quest's laboratory, only in the hunter area. */
+  function spawnStuntedGorilla(player) {
+    const state = playerState(player);
+    if (alive(state.mount)) return;
+    state.mount = spawnOwnerNpc(player, LAB_STUNTED_GORILLA_ID, LAB_STUNTED_GORILLA_TILE);
+  }
+
+  function removeStuntedGorilla(player) {
+    const state = playerState(player);
+    if (state.mount) api.removeNpc(state.mount);
+    state.mount = null;
+  }
+
+  function inLab(player) {
+    const at = player.getLocation();
+    return at.getX() >= 2196 && at.getX() <= 2223 && at.getY() >= 5441 && at.getY() <= 5495;
+  }
+
+  /** The laboratory's stairs, which join its two floors without a change of plane. */
+  function climbLabStairs(event) {
+    if (event.handled || event.objectId !== ObjectIdentifiers.STAIRS_53 || !inLab(event.player)) return;
+    const at = event.player.getLocation();
+    if (at.getZ() !== 0) return;
+    event.handled = true;
+    const y = at.getY() <= LAB_STAIRS_UPPER_Y ? LAB_STAIRS_LOWER_Y : LAB_STAIRS_UPPER_Y;
+    event.player.moveTo(new Location(at.getX(), y, 0));
   }
 
   function spawnLabGorillas(player) {
@@ -1114,6 +1153,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         return;
       }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, true);
+      removeStuntedGorilla(player);
       advance(player, STAGE_LAB_ARRIVED);
       play(player, GLOUGH_LAB_ID, "chapter-iii-at-glough-s-secret-lab-upon-arrival");
       spawnLabGorillas(player);
@@ -1483,8 +1523,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if ((location.y ?? 0) > 9000) {
         enterLab(player);
       } else {
-        player.moveTo(new Location(2910, 9096, 0));
-        player.sendMessage("You head back into the Ape Atoll dungeon.");
+        player.moveTo(LAB_PASSAGE_LANDING.clone());
       }
       return;
     }
@@ -1578,9 +1617,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (objectId === LAB_HOLDING_AREA_ID && option === "Use") {
-      const location = event.location;
       if (stageOf(player) < STAGE_LAB_GORILLAS || stageOf(player) >= STAGE_MUTAGEN_TAKEN
-        || location?.getX?.() !== 2213 || location?.getY?.() !== 5464 || location?.getZ?.() !== 0
+        || !LAB_HOLDING_AREAS.has(locationKey)
         || player.getAttribute(LAB_RIDE_ATTRIBUTE) !== true) return;
       event.handled = true;
       player.setAttribute(LAB_RIDE_ATTRIBUTE, false);
@@ -1621,17 +1659,15 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   function handleJungleGrass(player) {
     const stage = stageOf(player);
     const lostPaw = stage === STAGE_KRUK_KILLED && !ownsItem(player, KRUKS_PAW_ITEM);
-    if (stage === STAGE_ARCHER_ASKED || lostPaw || stage === STAGE_GARKOR_LAB) {
-      if (stage === STAGE_GARKOR_LAB && !equippedKrukGreegree(player)) {
-        player.sendMessage("You need to wear the Kruk monkey greegree to enter the dungeon.");
-        return;
-      }
+    // From Garkor's order on the way to the laboratory stays open until its work is done.
+    const toLab = stage >= STAGE_GARKOR_LAB && stage < STAGE_GARKOR_AFTER_LAB;
+    if (stage === STAGE_ARCHER_ASKED || lostPaw || toLab) {
       api.sendMultiChatboxPrompt(player, "Enter the hidden trapdoor?", "Yes.", () => {
         player.moveTo(DUNGEON_ENTRY);
         player.sendMessage("You enter the Ape Atoll dungeon.");
-        // Wiki (Monkey Madness II): entering Kruk's Dungeon to find Kruk, the greegree will "wrench itself from your
-        // hands", dropping to the ground with a full inventory. The later Kruk-greegree entry needs it worn.
-        if (stage === STAGE_ARCHER_ASKED) api.emitCustomEvent("greegree:wrench-off", { player });
+        // Wiki (Kruk's Dungeon): the greegree "will lose its effectiveness when you enter the cave and \"wrench itself
+        // from your hands\"", dropping to the ground with a full inventory. It works again at the monkeybars.
+        api.emitCustomEvent("greegree:wrench-off", { player });
       }, "No.", () => player.getPacketSender().sendInterfaceRemoval());
       return;
     }
@@ -1651,6 +1687,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const stage = stageOf(player);
     if (stage === STAGE_GARKOR_LAB) {
       player.moveTo(LAB_ENTRY);
+      spawnStuntedGorilla(player);
       player.sendMessage("You enter the laboratory. A stunted gorilla waits nearby.");
       return;
     }
@@ -2047,6 +2084,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     // The peaceful Kob or Keef stays hidden during his challenge, so the one who fights has to be there.
     if (stageOf(player) === STAGE_KOB_CHALLENGE) spawnKob(player);
     if (stageOf(player) === STAGE_KEEF_CHALLENGE) spawnKeef(player);
+    if (inLab(player)) {
+      if (stageOf(player) === STAGE_GARKOR_LAB) spawnStuntedGorilla(player);
+      if (stageOf(player) === STAGE_LAB_ARRIVED) spawnLabGorillas(player);
+    }
   }
 
   /** The player's own spawns leave with them; the next login has a new Player and spawns its own. */
@@ -2057,7 +2098,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const state = npcs.get(player);
     if (!state) return;
     npcs.delete(player);
-    for (const npc of [state.kruk, state.awowogei, state.kob, state.keef, ...state.lab, ...state.stronghold]) {
+    for (const npc of [state.kruk, state.awowogei, state.kob, state.keef, state.mount, ...state.lab, ...state.stronghold]) {
       if (npc) api.removeNpc(npc);
     }
   }
@@ -2429,6 +2470,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   dukeTraining = require("../monkeymadnessii/Training.MonkeyMadnessII")(api, {
     isComplete: player => quest.isComplete(player),
     experienceWithheld: player => quest.experienceWithheld(player),
+  });
+
+  api.onCustomEvent("ladders:climb", climbLabStairs);
+
+  // On the stunted gorilla the player fights the tortured ones while still in Kruk's form.
+  api.onCustomEvent("greegree:fights", (request) => {
+    if (request.player.getAttribute(LAB_RIDE_ATTRIBUTE) === true && inLab(request.player)) request.fights = true;
   });
 
   platform.attach(api, { onCaught: caughtOnPlatform, onLeave: leavePlatform });

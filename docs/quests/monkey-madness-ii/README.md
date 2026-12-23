@@ -17,6 +17,36 @@ Deferred on 2026-10-23 as long/complex; no native playthrough recorded.
 
 ## Findings
 
+### Kruk (Chapter II)
+
+Kruk follows the player anywhere in his arena. Wiki (Kruk): he can be fought by attacking and running,
+"similar to fighting Commander Zilyana", or lured into the north-west corner and flinched there. He has
+no ranged attack here; the Wiki gives him one (up to 37), but no recording shows it.
+
+### The Airship Platform (Chapter III)
+
+`server/plugins/quests/monkeymadnessii/Platform.MonkeyMadnessII.js`. No recording has the platform, so it
+follows the Wiki ([Airship Platform](https://oldschool.runescape.wiki/w/Airship_Platform) and the quest
+guide), its map of the platform, Quest Helper and the cache's collision map.
+
+- The boat lands at (2066, 5404, 1), beside the ladder: the map's starting point.
+- 22 Monkey Guards patrol the walkways and turn back at the ends. A player one sees is thrown into the
+  sea and is back at the start; filled satchels become empty, planted charges and empty satchels stay.
+- The vines on plane 2 (28654) cross the gap both ways, for 2 Agility experience.
+- The ladder (28620) leads to the boat at any time. The sabotage is done when the player leaves by it
+  with all six charges planted; after that the boat no longer goes there.
+
+Ours: each guard's stretch and the three ticks at its ends; the sight, which is the guard's own tile and
+the two ahead of him along the walkway (it covers every "semi-safespot" on the map and leaves its
+safespots, apart from the vine's two bank tiles on y 5409, free); and the landing beside the boat's guard.
+
+### Kruk's form and Glough's laboratory (Chapter III)
+
+The trapdoor takes any greegree off, and greegrees work again by the monkeybars ([docs](../../greegrees.md)).
+Only Kruk's form gets a grip on them (Transcript, Monkeybars). The laboratory's stunted gorilla is the
+player's own, at Quest Helper's tile. On it the player fights the tortured gorillas in the lower room, down the
+stairs (12263), and steps off on a holding area. The passage leads back to Kruk's Dungeon.
+
 ### Glough (Chapter V)
 
 Glough attacks every six ticks. Melee (4666) lands one tick after the swing, with a splash

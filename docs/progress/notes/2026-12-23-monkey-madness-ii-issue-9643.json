@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-23, branch fix/monkey-madness-2-issue-9643 (issue #9643): Kruk follows the player anywhere in his arena; the boat lands beside the Airship Platform's ladder; 22 guards patrol the walkways and send back whoever they see; the vines and the ladder to the boat work, and leaving by it with six charges planted ends the sabotage; greegrees work by the monkeybars in Kruk's Dungeon and in Glough's laboratory, and Kruk's form crosses the bars, rides the stunted gorilla and fights there (Wiki, Quest Helper, cache; no recording has these parts). Ours: the guards' stretches, waits and sight. Open: Kruk's ranged attack, and the gorilla's own combat levels. Verified by server/tests/mm2-platform-native.test.cjs, mm2-kruk-dungeon-native.test.cjs, greegrees.test.cjs and qh728-q076.test.cjs. Task statuses are unchanged."
+}

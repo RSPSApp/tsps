@@ -78,8 +78,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
-  ObstacleRunner.init(api);
 
   const PAGE = "Tale of the Righteous";
   const START_HOOK = "quest:tale-of-the-righteous:start";
@@ -183,10 +181,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const PHILEAS_TILE = { x: 1542, y: 3571, z: 0 };
   const CREVICE_SURFACE_TILE = { x: 1213, y: 3560, z: 0 };
   const CAVE_LANDING_TILE = { x: 1168, y: 9972, z: 0 };
-  /** The magic gate's two columns, and the tiles beside it to the north and the south. */
-  const GATE = { minX: 1171, maxX: 1172, north: 9948, south: 9945 };
-  const BUSY_VARBIT = 12393;
-  const WALK = 1;
+  const GATE_NORTH_TILE = { x: 1171, y: 9945, z: 0 };
   const LIZARD_TILE = { x: 1171, y: 9950, z: 0 };
   const PRISON_LANDING_TILE = { x: 1577, y: 10199, z: 0 };
   const ARCHIVE_LANDING_TILE = { x: 1552, y: 10221, z: 0 };
@@ -442,6 +437,16 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     caveBoulders.attach(player, lizard);
     caveEncounters.set(player, { lizard });
   }
+
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  ObstacleRunner.init(api);
+  /**
+   * The magic gate's two columns, and the tiles beside it to the north and the south. GATE_NORTH_TILE is on the altar's
+   * side, the south: the north end of the altar's room.
+   */
+  const GATE = { minX: GATE_NORTH_TILE.x, maxX: 1172, north: 9948, south: GATE_NORTH_TILE.y };
+  const BUSY_VARBIT = 12393;
+  const WALK = 1;
 
   /** The player is walked through the gate, either way, from the tick after the click on it. */
   function walkThroughGate(player) {

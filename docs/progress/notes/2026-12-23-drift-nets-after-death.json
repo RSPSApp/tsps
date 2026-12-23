@@ -1,7 +1,0 @@
-{
-  "item": "Skills/Hunter",
-  "note": "2026-12-23, branch fix/skilling-smoke-bugs: set drift nets keep catching after their owner dies, as they do after a teleport; a death had taken the player off the list the nets are worked from until the next login. Verified by server/tests/hunter-nets-after-death.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
-  "implementedIn": [
-    "server/tests/hunter-nets-after-death.test.cjs"
-  ]
-}

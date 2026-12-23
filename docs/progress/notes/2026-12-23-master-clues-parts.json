@@ -1,7 +1,0 @@
-{
-  "item": "Clues, achievements & collections/Master clues",
-  "note": "2026-12-22, branch fix/master-clues-parts-rsprox-parity: A torn clue part comes with the last line before its item box, not after it, and one continue then shows the box; Juna adds \"Your dedication to balance is astounding adventurer.\", Laidee Gnonock says \"Your gear is adequate. I'm impressed.\", and the recorded lines have their recorded chatheads (rsprox 3929 ticks 2069-2073 and 2182-2189, 3931 ticks 138-142, 206-208, 3088-3090 and 3174-3178). The same timing and chathead for the NPCs no public recording shows is an inference. Verified by server/tests/master-clue-parts.test.cjs. Statuses unchanged.",
-  "implementedIn": [
-    "server/tests/master-clue-parts.test.cjs"
-  ]
-}

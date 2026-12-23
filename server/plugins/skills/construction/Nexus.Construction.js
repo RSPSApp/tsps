@@ -13,7 +13,8 @@ const Scrying = require("./Scrying.Construction");
 //   673, alternate 679, e.g. Varrock -> Grand Exchange 151). A player's slots are varbits
 //   poh_nexus_tele_<n> and poh_nexus_left_click; interfaces work on their _temp copies, with
 //   poh_nexus_id the nexus tier (1 marble, 2 gilded, 3 crystalline).
-// - Teleport Menu opens telenexus_teleport (17); resume_pausebutton on rows1/key_listeners picks
+// - Teleport Menu opens telenexus_teleport (17) after toplevel_mainmodal_open (2524, -1, -1);
+//   resume_pausebutton on rows1/key_listeners picks
 //   slot sub (0-based), on rows2/extra_key_listeners the alternates Grand Exchange, Seers' Village
 //   and Yanille. The teleport is instant, landing where the spell would (its 5x5 square for the
 //   standard spellbook's; captured landings).
@@ -22,7 +23,7 @@ const Scrying = require("./Scrying.Construction");
 //   and the icon views the house's portal. Building mode refuses it ("You cannot use the scrying
 //   function while in building mode."); a Wilderness destination only says how many players are
 //   there (Wiki: Portal nexus).
-// - Configuration opens telenexus (19). Dragging a slotted row onto the portal (left_click_layer)
+// - Configuration opens telenexus (19) after the same 2524 (-1, -1). Dragging a slotted row onto the portal (left_click_layer)
 //   makes it the left-click destination and left_click_options 2/3 picks it or its alternate;
 //   left_text clears it ("Drag from the slotted list to the portal to set the left click
 //   destination."); Done saves the temp varbits, clears poh_nexus_id and closes (captured), or,
@@ -37,6 +38,9 @@ const Scrying = require("./Scrying.Construction");
 //   destination: You need ...", rsprox 238/04248) and changes no slot.
 //   Marble holds 4, gilded 8, crystalline 41 (Wiki).
 const MENU = Ids.iface("telenexus_teleport"), CONFIG = Ids.iface("telenexus");
+// toplevel_mainmodal_open (-1, -1), run before either nexus modal as live does (rsprox 2890, 2966,
+// 4248, 4260): a modal before it (the bank's -2) can leave the main modal stretched.
+const MAIN_MODAL_OPEN = 2524;
 const ROWS = 13, KEYS = 8, ALT_ROWS = 17, ALT_KEYS = 7, OPTIONS_LAYER = 10, NEXUS_MODEL = 3;
 // options_layer's two buttons: teleport (Ours: it turns Scry Mode off) and Scry Mode.
 const TELEPORT_MODE = 2, SCRY_MODE = 3;
@@ -208,6 +212,7 @@ function openMenu(player, found) {
   sender.sendVarbit(NEXUS_ID, found.tier.id);
   sendState(player, state.slots, state.left, TEMP_VARBITS, LEFT_TEMP);
   sender.sendVarbit(SCRY, scryMode(player) ? 1 : 0);
+  sender.sendInterfaceScript(MAIN_MODAL_OPEN, [-1, -1]);
   sender.sendInterface(MENU);
   for (const [child, end] of [[ROWS, 30], [KEYS, 30], [ALT_ROWS, 2], [ALT_KEYS, 2]]) sender.sendInterfaceFlagsRange((MENU << 16) | child, 0, end, PAUSEBUTTON);
   sender.sendInterfaceFlagsRange((MENU << 16) | OPTIONS_LAYER, 2, 3, PAUSEBUTTON);
@@ -226,6 +231,7 @@ function configuration(event) {
   const sender = player.getPacketSender();
   sender.sendVarbit(NEXUS_ID, found.tier.id);
   sendConfig(player, session);
+  sender.sendInterfaceScript(MAIN_MODAL_OPEN, [-1, -1]);
   sender.sendInterface(CONFIG);
   sender.sendInterfaceFlagsRange((CONFIG << 16) | SLOTTED, 1, 31, DEPTH5 | DRAG_TARGET);
   sender.sendInterfaceFlagsRange((CONFIG << 16) | NON_SLOTTED, 1, 31, DEPTH5);

@@ -117,8 +117,9 @@ and restores input itself.
 
 ### Teleports
 
-- **Jewellery boxes:** Teleport Menu opens interface 590 through its init script (1685: tier,
-  name, requirement bits); a pick is `resume_pausebutton` on 590:0 with the slot (captures). The
+- **Jewellery boxes:** Teleport Menu opens interface 590 after script 2524 (-1, -1), then its
+  init script (1685: tier, name, requirement bits); a pick is `resume_pausebutton` on 590:0 with
+  the slot (captures, 2966). The
   teleport lands on the third tick and sets varbit 2308 to slot + 1, which picks the box's
   multiloc and so names its quick-teleport op (last destination). Tiles are the jewellery's own
   (`plugins/items/Teleports.Jewellery.js`). Of the requirement bits (Tears of Guthix, Kourend,
@@ -159,7 +160,8 @@ give each destination's name, runes, Magic level and alternate). The player's sl
 - **Teleport** goes to the left-click destination (the menu when there is none): the player
   faces the portal and leaves two ticks after arriving, with `poh_nexus_id` set (captures,
   revisions 228-239).
-- **Teleport Menu** opens `telenexus_teleport` (17); a row teleports at once, and the second
+- **Teleport Menu** opens `telenexus_teleport` (17) after script 2524 (-1, -1) (rsprox 2890,
+  2966, 4248, 4260); a row teleports at once, and the second
   list gives the Grand Exchange, Seers' Village and Yanille. Landings are the spell's: a standard
   spellbook teleport lands anywhere in its 5x5 square (captures of Varrock, Lumbridge, Falador and
   the left-click Grand Exchange), as do the Grand Exchange and Seers' Village alternates; Yanille
@@ -177,7 +179,8 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   tiles, the line for one player reads "1 adventurer", and views other than Lumbridge, Falador,
   the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
   landing tile.
-- **Configuration** opens `telenexus` (19). Dragging a slot onto the portal makes it the
+- **Configuration** opens `telenexus` (19) after the same script 2524 (-1, -1) (2890, 4260).
+  Dragging a slot onto the portal makes it the
   left-click destination and its options pick it or its alternate; Done saves (captured). A
   destination dragged from the available list goes in the first free slot, dragging one slot onto
   another swaps them, and a slot dropped on the available list empties until Confirm closes the

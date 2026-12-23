@@ -14,6 +14,12 @@
   ],
   "wander": 3,
   "dog": { "symbol": "hw24_straydog", "x": 2953, "y": 3207 },
+  "examines": {
+    "npc": {
+      "hw26_trickortreater_child": "They're on the hunt for candy.",
+      "hw26_trickortreater_adult": "They're a bit old for all this, really."
+    }
+  },
   "costumeItems": 3,
   "sounds": { "smash": 4393, "sugar": 12845, "dip": 3299, "eat": 2393 },
   "riddleAnswer": 92,

@@ -21,6 +21,8 @@ const LAST_CHILD = OFF + "after-scaring-away-the-last-of-the-children", LAST_ADU
 const REWARD = DONE + "-talking-to-them-again";
 /** The step this module puts where the transcript has the player type the riddle's answer. */
 const ASK_RIDDLE = "riddle-answer";
+/** Two messages the Wiki shows as text boxes: no room for the rewards, and none for another onion. */
+const NO_ROOM = "7ATN3_", NO_ROOM_FOR_ONIONS = "uiueGj";
 // The client's own words for a number box: no source gives this one's.
 const NUMBER_PROMPT = "Enter amount:";
 const NPCS = Object.freeze({ hw18_boy: "Henja", hw18_girl: "Angel" });
@@ -140,17 +142,15 @@ function interact(api, event) {
 }
 function talkToChildren(api, player, npc, name) {
   const state = Progress.read(player);
-  // No line covers the late tradeables, so they are handed over with the ordinary one.
-  if (state.stage === STAGE.COMPLETE) {
-    if (Rewards.missingSlots(api, player) > 0) noRoom(player, Rewards.missingSlots(api, player));
-    else Rewards.claimTradeables(api, player);
-  }
-  return start(api, { player, npc, variant: childrenVariant(state), name });
+  // No line covers the late tradeables: they are handed over with the ordinary one, or the box for no room follows it.
+  const late = state.stage === STAGE.COMPLETE, room = !late || Rewards.missingSlots(api, player) === 0;
+  if (late && room) Rewards.claimTradeables(api, player);
+  return start(api, { player, npc, variant: childrenVariant(state), name, select: room ? undefined : steps => [...steps, stepIn(REWARD, NO_ROOM)] });
 }
-/** The transcript's message, whose colour tag was left as Wiki markup around "[x]". */
-function noRoom(player, missing) {
-  const text = stepIn(REWARD, "7ATN3_").text.replace(/\{\{colour\|#([0-9a-f]{6})\[x\]\}\}/, `<col=$1>${missing}</col>`);
-  player.sendMessage(missing === 1 ? text.replace("slots", "slot") : text);
+/** The transcript's box, whose colour tag was left as Wiki markup around "[x]". */
+function noRoom(missing) {
+  const text = stepIn(REWARD, NO_ROOM).text.replace(/\{\{colour\|#([0-9a-f]{6})\[x\]\}\}/, `<col=$1>${missing}</col>`);
+  return missing === 1 ? text.replace("slots", "slot") : text;
 }
 /** onItemOnNpc: a candy onion for an adult, or any onion for the dog. */
 function itemOnNpc(api, event) {
@@ -260,9 +260,12 @@ function action(api, event) {
         if (!played) clear({ player });
       };
       return;
-    case "7ATN3_":
-      event.handled = true;
-      noRoom(player, Rewards.missingSlots(api, player));
+    case NO_ROOM:
+      event.text = noRoom(Rewards.missingSlots(api, player));
+      event.box = { statement: true };
+      return;
+    case NO_ROOM_FOR_ONIONS:
+      event.box = { statement: true };
       return;
     default:
   }
@@ -293,9 +296,14 @@ const LATER_TICKS = 10;
 function afterChat(api, player, run) {
   later(api, player, () => Boolean(player.getDialogueManager().getCurrent()) || player.busy(), run);
 }
-/** A line that waited for a scene: not on top of a trade or a bank the player opened meanwhile. */
+/** Whether the player has a window, a conversation, a menu or an input box open. */
+function occupied(player) {
+  const sender = player.getPacketSender();
+  return player.busy() || sender.getChatboxGroupId() >= 0 || sender.hasInputPrompt();
+}
+/** A line that waited for a scene: not on top of anything the player opened meanwhile. */
 function whenFree(api, player, run) {
-  if (player.busy()) later(api, player, () => player.busy(), run);
+  if (occupied(player)) later(api, player, () => occupied(player), run);
   else run();
 }
 

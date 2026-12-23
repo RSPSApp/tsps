@@ -158,8 +158,8 @@ function combine(f, from, to) {
   PM.emitItemOnItem({ player: f.player, usedItem: inventory.get(a), usedItemId: id(from), usedItemSlot: a,
     usedWithItem: inventory.get(b), usedWithItemId: id(to), usedWithItemSlot: b, handled: false });
 }
-function melt(f, objectId, x, y) {
-  const object = core.MapObjects.get(objectId, new core.Location(x, y, 0), null), inventory = f.player.getInventory();
+function melt(f, symbol, x, y) {
+  const objectId = core.CacheDefinitions.getLocId(symbol), object = core.MapObjects.get(objectId, new core.Location(x, y, 0), null), inventory = f.player.getInventory();
   assert.ok(object, "the cooker is there");
   const slot = inventory.getSlotForItemId(id(Progress.SUGAR));
   PM.emitItemOnObject({ player: f.player, object, definition: object.getDefinition(), objectId, item: inventory.get(slot),
@@ -267,7 +267,7 @@ test("the whole event runs through its own dialogue, once per account", async t 
   await clickObject(f, "hw26_onion_crate");
   combine(f, Progress.SUGAR, Progress.OLD_ONION);
   assert.equal(holds(f, Progress.OLD_ONION), 1, "unmelted sugar does not stick");
-  melt(f, core.CacheDefinitions.getLocId("rimmington_poor_range"), 2970, 3209);
+  melt(f, "rimmington_poor_range", 2970, 3209);
   assert.equal(holds(f, Progress.SUGAR), 0);
   assert.equal(holds(f, Progress.MOLTEN_SUGAR), 1);
 
@@ -364,23 +364,29 @@ test("a restyled Halloween item is still part of a costume", async t => {
   assert.equal(state(f).spooked, 1 << 1);
 });
 
+const LAST_LINE = /can't see any more candy-hungry adults/;
+/** The fifth adult takes an onion; stops while they are being sick, before the line that follows. */
+async function feedLastAdult(t) {
+  const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31, sickened: 0b01111, sugared: true });
+  give(f, Progress.CANDY_ONION);
+  const npc = treater("adult", 4), slot = f.player.getInventory().getSlotForItemId(id(Progress.CANDY_ONION));
+  standBy(f, npc);
+  seeNearbyNpcs(f.player);
+  PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getCurrentDefinition(f.player), npcId: npc.getId(), targetIndex: npc.getIndex(),
+    item: f.player.getInventory().get(slot), itemId: id(Progress.CANDY_ONION), slot, interfaceId: 149, handled: false });
+  const sender = f.player.getPacketSender(), box = () => [231, 217, 193, 229, 11].find(value => sender.isChatboxInterface(value));
+  for (let step = 0; step < 20 && state(f).stage === STAGE.ONIONS; step++) {
+    if (box() !== undefined) await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (box() << 16) | 5, childIndex: -1 }]);
+    f.connection.processTurnPackets();
+    tick(1);
+  }
+  assert.equal(state(f).stage, STAGE.SICKENED);
+  return { f, box };
+}
+
 test("the last adult's line waits for a bank opened meanwhile, and is dropped if it stays open", async t => {
-  const LINE = /can't see any more candy-hungry adults/;
   for (const closes of [true, false]) {
-    const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31, sickened: 0b01111, sugared: true });
-    give(f, Progress.CANDY_ONION);
-    const npc = treater("adult", 4), slot = f.player.getInventory().getSlotForItemId(id(Progress.CANDY_ONION));
-    standBy(f, npc);
-    seeNearbyNpcs(f.player);
-    PM.emitItemOnNpc({ player: f.player, target: npc, definition: npc.getCurrentDefinition(f.player), npcId: npc.getId(), targetIndex: npc.getIndex(),
-      item: f.player.getInventory().get(slot), itemId: id(Progress.CANDY_ONION), slot, interfaceId: 149, handled: false });
-    const sender = f.player.getPacketSender(), box = () => [231, 217, 193, 229, 11].find(value => sender.isChatboxInterface(value));
-    for (let step = 0; step < 20 && state(f).stage === STAGE.ONIONS; step++) {
-      if (box() !== undefined) await f.connection.dispatch([{ type: "dialogue_continue", widgetId: (box() << 16) | 5, childIndex: -1 }]);
-      f.connection.processTurnPackets();
-      tick(1);
-    }
-    assert.equal(state(f).stage, STAGE.SICKENED);
+    const { f, box } = await feedLastAdult(t);
     f.player.getBank(0).open();
     const bank = f.player.getInterfaceId();
     tick(closes ? 14 : 40);
@@ -388,18 +394,60 @@ test("the last adult's line waits for a bank opened meanwhile, and is dropped if
     assert.equal(box(), undefined, "nothing is said over it");
     f.player.getPacketSender().sendInterfaceRemoval();
     tick(2);
-    if (closes) assert.match(boxText(f.player.getDialogueManager().getCurrent()), LINE);
+    if (closes) assert.match(boxText(f.player.getDialogueManager().getCurrent()), LAST_LINE);
     else assert.equal(box(), undefined);
   }
+});
+
+test("the last adult's line does not take over a menu or a number box", async t => {
+  const menu = (await feedLastAdult(t)).f;
+  await click(menu, npcNamed("chemist"));
+  const options = MultiChatboxPrompt.getPending(menu.player)?.options;
+  assert.ok(options?.length, "the Chemist asks what they want");
+  tick(14);
+  assert.deepEqual(MultiChatboxPrompt.getPending(menu.player)?.options, options);
+  assert.ok(menu.player.getPacketSender().getChatboxGroupId() >= 0, "still on screen");
+
+  const { f, box } = await feedLastAdult(t), sender = f.player.getPacketSender();
+  f.player.setEnteredAmountAction({ execute() {} });
+  sender.sendEnterAmountPrompt("Enter amount:");
+  tick(14);
+  assert.ok(f.player.getEnteredAmountAction(), "the number box stays");
+  assert.equal(box(), undefined);
+  f.player.setEnteredAmountAction(null);
+  tick(2);
+  assert.match(boxText(f.player.getDialogueManager().getCurrent()), LAST_LINE);
+});
+
+test("sugar also melts on a fire and on the Chemist's fireplace", t => {
+  for (const [symbol, x, y] of [["favour_campfire", 2929, 3220], ["farm_fireplace", 2931, 3207]]) {
+    const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31, sugared: true });
+    give(f, Progress.SUGAR);
+    melt(f, symbol, x, y);
+    assert.equal(holds(f, Progress.MOLTEN_SUGAR), 1, symbol);
+    assert.equal(holds(f, Progress.SUGAR), 0, symbol);
+  }
+});
+
+test("the event's trick-or-treaters have the Wiki's examine texts", t => {
+  const f = fixture(t, { stage: STAGE.SPOOKING });
+  const read = [];
+  t.mock.method(f.player.getPacketSender(), "sendTypedMessage", (type, text) => { read.push(text); return f.player.getPacketSender(); });
+  for (const role of ["child", "adult"]) {
+    const npc = treater(role, 0), event = { player: f.player, npc, npcId: npc.getCurrentDefinition(f.player).getId(), handled: false };
+    PM.emitCustomEvent("world:npc-examine", event);
+    assert.equal(event.handled, true, role);
+  }
+  assert.deepEqual(read, ["They're on the hunt for candy.", "They're a bit old for all this, really."]);
 });
 
 test("the crate refuses a full inventory and the dog refuses an onion", async t => {
   const f = fixture(t, { stage: STAGE.ONIONS, smashed: 255, spooked: 31, sugared: true });
   give(f, Progress.CANDY_ONION);
   fill(f, 0);
-  await clickObject(f, "hw26_onion_crate");
+  assert.deepEqual(await clickObject(f, "hw26_onion_crate"), ["Your inventory is too full to hold any more onions."], "in a text box");
   assert.equal(holds(f, Progress.OLD_ONION), 0);
-  assert.deepEqual(f.messages, ["Your inventory is too full to hold any more onions."]);
+  assert.deepEqual(f.messages, []);
   await feed(f, treater("dog"));
   assert.equal(holds(f, Progress.CANDY_ONION), 1);
 });
@@ -409,8 +457,9 @@ test("a full inventory keeps the rewards back, and an account under a day old ge
   t.after(() => { lifetime = DAY; });
   const f = fixture(t, { stage: STAGE.SAVED, smashed: 255, spooked: 31, sickened: 31, sugared: true });
   fill(f, 1);
-  await talk(f);
-  assert.deepEqual(f.messages, ["You need <col=ff0000>3</col> more free inventory slots to receive your Halloween event rewards."]);
+  const NO_ROOM = count => `You need <col=ff0000>${count}</col> more free inventory slots to receive your Halloween event rewards.`;
+  assert.equal((await talk(f)).at(-1), NO_ROOM(3), "in a text box");
+  assert.deepEqual(f.messages, []);
   assert.equal(state(f).stage, STAGE.SAVED);
   assert.equal(holds(f, data.rewards.items[0]), 0);
 
@@ -424,6 +473,10 @@ test("a full inventory keeps the rewards back, and an account under a day old ge
   assert.equal(holds(f, data.rewards.tradeables[0]), 0, "still too new");
 
   lifetime = DAY;
+  fill(f, 2);
+  assert.deepEqual(await talk(f), ["Thanks again for your help! You're such a nice stranger.", NO_ROOM(2)]);
+  assert.equal(holds(f, data.rewards.tradeables[0]), 0, "all of them or none");
+  f.player.getInventory().resetItems();
   await talk(f);
   await talk(f);
   for (const symbol of data.rewards.tradeables) assert.equal(holds(f, symbol), 2, symbol);
@@ -452,6 +505,25 @@ test("logging out of or dying in the window scene leaves the player where they s
     assert.ok(g.player.getLocation().equals(respawn), "still at the respawn");
     assert.equal(resumed, false);
     assert.equal(state(g).stage, STAGE.SICKENED);
+  }
+});
+
+test("the event foods go from a grave and Death's Office too", t => {
+  const Storage = require("../plugins/world/gravestones/Storage.Gravestones");
+  const f = fixture(t, { stage: STAGE.ONIONS, sugared: true }, new core.Location(3222, 3218, 0));
+  const onion = id(Progress.CANDY_ONION), logs = 1511;
+  t.mock.method(core.World, "getPlayers", () => [f.player]);
+  PM.emitPlayerDeathDrops({ player: f.player, killer: null, location: f.player.getLocation().clone(), items: [],
+    untradeables: [new core.Item(onion, 1), new core.Item(logs, 1)] });
+  Storage.setOffice(f.player, [{ id: onion, amount: 1 }, { id: logs, amount: 2 }]);
+  const held = records => records.filter(Boolean).map(entry => entry.id);
+  assert.deepEqual(held(Storage.grave(f.player).items).sort(), [onion, logs].sort());
+  setWindow(PM, "halloween-2026", false);
+  try {
+    assert.deepEqual(held(Storage.grave(f.player).items), [logs]);
+    assert.deepEqual(held(Storage.office(f.player)), [logs]);
+  } finally {
+    setWindow(PM, "halloween-2026", true);
   }
 });
 

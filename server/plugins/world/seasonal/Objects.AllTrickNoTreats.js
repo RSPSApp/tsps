@@ -9,7 +9,8 @@ const { sounds } = require("./data/halloween-2026-scene.json");
 const { bundle } = require("./data/halloween-2026-archive.json");
 const { STAGE, SUGAR, MOLTEN_SUGAR, OLD_ONION, CANDY_ONION } = Progress;
 const LANTERN = "hw26_jackolantern_", CRATE = "hw26_onion_crate";
-const ADULTS = "dealing-with-the-adults-", LAST_LANTERN = "starting-off-after-smashing-the-last-jack-o-lantern";
+const ADULTS = "dealing-with-the-adults-", FULL = ADULTS + "attempting-to-take-an-old-onion-with-a-full-inventory";
+const LAST_LANTERN = "starting-off-after-smashing-the-last-jack-o-lantern";
 // The event's foods, by the ids the cache leaves empty while its archive is not installed.
 const FOODS = new Set(bundle.definitions.filter(row => row.kind === "obj" && [SUGAR, MOLTEN_SUGAR, OLD_ONION, CANDY_ONION].includes(row.symbol)).map(row => row.id));
 let lanterns = null;
@@ -29,7 +30,7 @@ function interact(api, event) {
     if (free(player)) smash(api, player, index);
   } else if (objectId === api.core.CacheDefinitions.getLocId(CRATE)) {
     event.handled = true;
-    if (free(player) && !Progress.give(api, player, OLD_ONION)) Dialogue.say(player, ADULTS + "attempting-to-take-an-old-onion-with-a-full-inventory");
+    if (free(player) && !Progress.give(api, player, OLD_ONION)) Dialogue.start(api, { player, variant: FULL });
   }
 }
 function smash(api, player, index) {
@@ -63,7 +64,7 @@ function coat(api, event) {
   player.getPacketSender().sendSound(sounds.dip, 1, 0);
   Dialogue.say(player, ADULTS + "using-molten-sugar-on-an-old-onion");
 }
-/** Outside the event the foods are nameless "Null" items here, so any left over, carried or banked, are taken. */
+/** Outside the event the foods are nameless "Null" items here: any left over, carried, banked or in a grave, are taken. */
 function sweep(api, { player }) {
   if (Scene.active()) return;
   const { Bank } = api.core, tabs = player.getBanks().slice(0, Bank.BANK_SEARCH_TAB_INDEX);
@@ -71,6 +72,7 @@ function sweep(api, { player }) {
   const changed = tabs.filter(tab => tab && empty(tab));
   for (const tab of changed) tab.sortItems();
   if (changed.length && Bank.isOpen(player)) player.getBank(player.getCurrentBankTab()).refreshItems();
+  api.emitCustomEvent("gravestones:discard", { player, itemIds: [...FOODS] });
 }
 /** Clears each food, or its placeholder, from a container; whether there were any. */
 function empty(container) {

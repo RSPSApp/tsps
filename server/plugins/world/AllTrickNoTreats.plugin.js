@@ -10,6 +10,8 @@ const Objects = require("./seasonal/Objects.AllTrickNoTreats");
 const Cutscene = require("./seasonal/Cutscene.AllTrickNoTreats");
 const Rewards = require("./seasonal/Rewards.AllTrickNoTreats");
 const Sync = require("./seasonal/Sync.AllTrickNoTreats");
+const { registerArchiveExamines } = require("./seasonal/ArchiveExamines");
+const { examines } = require("./seasonal/data/halloween-2026-scene.json");
 
 function open(api) {
   const scene = Scene.open(api), result = scene.handled ? Actors.open(api) : scene;
@@ -43,6 +45,7 @@ module.exports = {
   register(api) {
     api.persistAttribute(Progress.PROGRESS_ATTRIBUTE, Progress.initial());
     Cutscene.init(api);
+    registerArchiveExamines(api, Progress.BUNDLE, examines);
     api.onCustomEvent("events:active", calendar.bind(null, api));
     api.onServerShutdown(close.bind(null, api));
     api.onPlayerLogin(Rewards.importClaim.bind(null, api));

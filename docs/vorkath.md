@@ -39,7 +39,7 @@ kill on this server. What they show, and what the code now does:
   and none of five spawn kills does. The count drops on her death-animation tick, her Slayer XP is
   her 750 hitpoints, and the kill count and "Fight duration" lines come with her removal 6 ticks
   later, before the drop lines. Her credit is sent as her death animation starts, through Slayer's
-  `slayer:credit-kill` (as TzTok-Jad's is).
+  `slayer:credit-kill` (as TzTok-Jad's is). A Slayer key waits for her loot and lies with it.
 - **Her first turn** is the tick after she turns awake. In all three kills the player attacked on
   that tick and she answered on it, and six standard attacks came before her first special. Left
   alone she lets the turn pass (as in the earlier captures): her first attack is six ticks after

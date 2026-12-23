@@ -175,7 +175,8 @@ export class PlayerSession {
   public queueNpcSpecificEffect(npc: NPC, packet: Buffer): void {
     if (this.player && this.isBinaryChannelOpen()) this.npcSpecificEffects.queue(npc, packet);
   }
-  private appearanceCache = new Map<number, { player: Player; payload: Buffer }>();
+  /** The appearance last sent for each player seen. Weak: a session must not keep players who have left the world. */
+  private appearanceCache = new WeakMap<Player, Buffer>();
   /** The music area the player was last in, as its track list; undefined before the first flush. */
   private lastMusicArea?: readonly number[];
   private lastMusicTrack = -1;
@@ -921,8 +922,7 @@ export class PlayerSession {
     const newlyVisible = !this.playerSyncState?.lastTiles.has(player.getIndex());
     // Equipment may have changed while this player was outside the observer's view.
     const dirty = forceAppearance || newlyVisible || player.getUpdateFlag().flagged(Flag.APPEARANCE);
-    const cached = this.appearanceCache.get(player.getIndex());
-    let payload = cached?.player === player && !dirty ? cached.payload : undefined;
+    let payload = dirty ? undefined : this.appearanceCache.get(player);
     if (!payload) {
       const look = player.getAppearanceLook();
       const equipment = player.getEquipment().getItems();
@@ -988,7 +988,7 @@ export class PlayerSession {
         appearanceSkillLevel(player),
         animations
       );
-      this.appearanceCache.set(player.getIndex(), { player, payload });
+      this.appearanceCache.set(player, payload);
     }
     const updates = this.createActorUpdates(
       player,

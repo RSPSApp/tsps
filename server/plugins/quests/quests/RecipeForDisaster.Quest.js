@@ -1425,8 +1425,8 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       if (value.includes("has none of the items")) return count === 0;
       if (value.includes("only has some of the items")) return count > 0 && count < ingredients.length;
       if (value.includes("has all the items")) return count === ingredients.length;
-      if (value.includes("doesn't have enough money")) return !has(player, ItemIdentifiers.COINS, 100);
-      if (value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 100);
+      if (ROHAK_IDS.has(npcId) && value.includes("doesn't have enough money")) return !has(player, ItemIdentifiers.COINS, 100);
+      if (ROHAK_IDS.has(npcId) && value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 100);
       // The barmaids' ale menu (3 coins a drink).
       if (value.includes("does not have 3 or more coins")) return !has(player, ItemIdentifiers.COINS, 3);
       if (value.includes("has 3 or more coins")) return has(player, ItemIdentifiers.COINS, 3);
@@ -1445,25 +1445,16 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       }
       if (value.includes("has a chocolate bar")) return has(player, ItemIdentifiers.CHOCOLATE_BAR);
       if (value.includes("has a plain pizza")) return has(player, ItemIdentifiers.PLAIN_PIZZA);
-      if (stepId === "Q7t6lW") return !has(player, ItemIdentifiers.COINS, 50);
-      if (stepId === "w7YUwx") return has(player, ItemIdentifiers.COINS, 50);
-      if (stepId === "1bnxLR") return !has(player, ItemIdentifiers.COINS, 100);
-      if (stepId === "tkGHyl") return has(player, ItemIdentifiers.COINS, 100);
-      if (stepId === "3_RhO9") return !has(player, ItemIdentifiers.COINS, 200);
-      if (stepId === "YI4hrK") {
-        return has(player, ItemIdentifiers.COINS, 200) && equipmentId(player, api.core.Equipment.RING_SLOT) !== ItemIdentifiers.RING_OF_CHAROS_A_;
-      }
-      if (stepId === "_2PKzo") {
-        return has(player, ItemIdentifiers.COINS, 150) && equipmentId(player, api.core.Equipment.RING_SLOT) === ItemIdentifiers.RING_OF_CHAROS_A_;
-      }
-      if (value.includes("does not have enough money")) return !has(player, ItemIdentifiers.COINS, 200);
-      if (value.includes("has enough money and does not have the ring of charos")) {
-        return has(player, ItemIdentifiers.COINS, 200) && equipmentId(player, api.core.Equipment.RING_SLOT) !== ItemIdentifiers.RING_OF_CHAROS_A_;
-      }
-      if (value.includes("has enough money and the ring of charos")) {
-        return has(player, ItemIdentifiers.COINS, 150) && equipmentId(player, api.core.Equipment.RING_SLOT) === ItemIdentifiers.RING_OF_CHAROS_A_;
-      }
-      if (value.includes("has enough money")) return has(player, ItemIdentifiers.COINS, 200);
+      if (stepId === "Oumq6n") return !has(player, ItemIdentifiers.COINS, 50);
+      if (stepId === "n-wCQS") return has(player, ItemIdentifiers.COINS, 50);
+      if (stepId === "CgPHnG") return !has(player, ItemIdentifiers.COINS, 100);
+      if (stepId === "cb-Mx3") return has(player, ItemIdentifiers.COINS, 100);
+      // The secret for coins alone: 200, or 150 with the Ring of Charos(a) on.
+      const charmed = equipmentId(player, api.core.Equipment.RING_SLOT) === ItemIdentifiers.RING_OF_CHAROS_A_;
+      if (stepId === "3_RhO9") return !has(player, ItemIdentifiers.COINS, charmed ? 150 : 200);
+      if (stepId === "YI4hrK") return !charmed && has(player, ItemIdentifiers.COINS, 200);
+      if (stepId === "_2PKzo") return charmed && has(player, ItemIdentifiers.COINS, 150);
+      if (stepId === "y_RHZl") return charmed; // "(Persuade)": recordings without the ring do not list it
     }
     return null;
   }
@@ -3132,11 +3123,11 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       return true;
     }
     switch (stepId) {
-      case "QrDkgJ": case "nEtD3S": case "9KHClW": case "VIoVIB": {
-        const cost = { "9KHClW": 50, VIoVIB: 100, QrDkgJ: 200, nEtD3S: 150 }[stepId];
+      case "QrDkgJ": case "nEtD3S": case CHOCOLATE_PAID: case PIZZA_PAID: {
+        const cost = { [CHOCOLATE_PAID]: 50, [PIZZA_PAID]: 100, QrDkgJ: 200, nEtD3S: 150 }[stepId];
         player.getInventory().deleteNumber(ItemIdentifiers.COINS, cost);
-        if (stepId === "9KHClW") player.getInventory().deleteNumber(ItemIdentifiers.CHOCOLATE_BAR, 1);
-        if (stepId === "VIoVIB") player.getInventory().deleteNumber(ItemIdentifiers.PLAIN_PIZZA, 1);
+        if (stepId === CHOCOLATE_PAID) player.getInventory().deleteNumber(ItemIdentifiers.CHOCOLATE_BAR, 1);
+        if (stepId === PIZZA_PAID) player.getInventory().deleteNumber(ItemIdentifiers.PLAIN_PIZZA, 1);
         // "You hand over 200 gold." is a coins box (tick 462).
         if (stepId === "QrDkgJ" || stepId === "nEtD3S") event.box = coinBox;
         return true;
@@ -3311,6 +3302,33 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     return true;
   }
 
+  /** Emily's messages as she is paid: "You hand over the chocolate and money.", "You hand over the pizza and money." */
+  const CHOCOLATE_PAID = "47j4vt", PIZZA_PAID = "jgX9Nd";
+  /**
+   * The pizza deal's two answers stop before Emily's last line (t5dgKt, n52Q8v): the Wiki leaves out the colon
+   * after her name there, so the data lacks it. It is the chocolate deal's: the secret once she is paid, "Your
+   * loss!" once she is refused.
+   */
+  function fillPizzaDeal(steps) {
+    const after = (list, last) => {
+      for (const step of list ?? []) {
+        const at = (step?.steps ?? []).findIndex(last);
+        const found = at >= 0 ? step.steps.slice(at + 1)
+          : after(step?.steps, last) ?? after((step?.options ?? []).filter((option) => option.text !== "Sorry, that pizza is mine."), last);
+        if (found) return found;
+      }
+      return null;
+    };
+    const ends = {
+      t5dgKt: after(steps, (step) => step?.id === CHOCOLATE_PAID),
+      n52Q8v: after(steps, (step) => step?.player === "Sorry, no deal."),
+    };
+    const fill = (list) => list.flatMap((step) => ends[step?.id] ?? [{ ...step,
+      ...(Array.isArray(step?.steps) ? { steps: fill(step.steps) } : {}),
+      ...(Array.isArray(step?.options) ? { options: step.options.map((option) => ({ ...option, steps: fill(option.steps ?? []) })) } : {}) }]);
+    return fill(steps);
+  }
+
   function fillDwarfBartenderJump(steps, npcId, variant, speaker) {
     const sourceVariant = variant.endsWith("-again")
       ? "the-golden-nectar-talking-to-emily-again" : "the-golden-nectar-talking-to-emily";
@@ -3318,6 +3336,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     const sourceOption = source?.find((step) => step.type === "choice")?.options
       ?.find((option) => option.text === "What can you tell me about dwarves and ale?");
     if (!sourceOption?.steps) return steps;
+    const secretTalk = fillPizzaDeal(sourceOption.steps);
     const replaceSpeaker = (value) => {
       if (Array.isArray(value)) return value.map(replaceSpeaker);
       if (!value || typeof value !== "object") return value;
@@ -3341,20 +3360,20 @@ module.exports = function registerRecipeForDisasterQuest(api) {
         const options = (step.options ?? []).map((option) =>
           option.text === "What can you tell me about dwarves and ale?"
             && (option.steps ?? []).some((entry) => entry?.type === "jump")
-            ? { ...option, steps: replaceSpeaker(sourceOption.steps) }
+            ? { ...option, steps: replaceSpeaker(secretTalk) }
             : option.text === "What ales are you serving?" && !(option.steps ?? []).length && alesOption?.steps
               ? { ...option, steps: fill(asSpeaker(alesOption.steps)) }
               : { ...option, steps: fill(option.steps) });
         // Live's ale menu ends with the dwarves question too (RFD-MountainDwarf tick 488); the Wiki's lists four.
         if (options.some((option) => option.text === "One Asgarnian Ale, please.")
           && !options.some((option) => option.text === "What can you tell me about dwarves and ale?")) {
-          options.push({ text: "What can you tell me about dwarves and ale?", steps: replaceSpeaker(sourceOption.steps) });
+          options.push({ text: "What can you tell me about dwarves and ale?", steps: replaceSpeaker(secretTalk) });
         }
         return { ...step, options };
       }
       return { ...step, ...(Array.isArray(step.steps) ? { steps: fill(step.steps) } : {}) };
     });
-    return fill(steps);
+    return fill(fillPizzaDeal(steps));
   }
 
   const DWARF_REMAKE_VARIANT = "getting-the-recipe-talking-to-rohak-after-he-has-made-the-rock-cake";

@@ -711,7 +711,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   Deeper Pockets doubles the loot through `thieving:loot`'s new `multiplier`, which Thieving's
   own handover multiplies with the rogue outfit's (a pouch's coins come directly; a clue never twice). Hot On The Trail gives
   the Wiki's tier of scroll box for the log lit (`firemaking:success`, and `league:log-burnt` for
-  Slash & Burn's logs) while the clue capacity allows another (`treasure-trails:can-receive`); logs
+  Slash & Burn's logs; Woodsman's and Infernal Gathering's burnt logs send it for the Burn tasks only) while the clue capacity allows another (`treasure-trails:can-receive`); logs
   the league predates give none (ours), and Wintertodt's bruma roots and kindling, fed to its
   brazier rather than lit, never do here. Golden Brick Road puts its coins beside a mark of grace
   (`agility:mark`). Grave Robber raises a coffin's hallowed marks, the Grand Hallowed Coffin's too
@@ -3494,7 +3494,21 @@ reported by the Colosseum and the Gauntlet.
 Some content makes an item without a skill's make-X loop and says so with `items:made` { player, itemId,
 amount }. It is not `skills:produced`, which production relics add to. Its makers: `SunfireWine.RalosRise.js`,
 `Saturate.ImbuedHeart.js`, `MagicFang.plugin.js`, `CelestialRing.ShootingStars.js` (the signet),
-`DragonShields.Smithing.js` and the divine rune pouch in `Items.TombsOfAmascut.js`.
+`DragonShields.Smithing.js`, the divine rune pouch in `Items.TombsOfAmascut.js`, Animal Wrangler's cooked catch
+(`AnimalWrangler.LeagueRelics.js`) and the bars and cooked fish of Infernal Gathering's pickaxe and harpoon
+(`InfernalGathering.LeagueRelics.js`, with Endless Harvest's extras). The tools' burnt logs are sent as
+`league:log-burnt` { player, itemId, amount, tasks: true }, as Woodsman's are, for the Burn tasks. The 5 November 2020
+update (Update:Revenant_Cave_Tweaks_and_Leagues_II_Fixes) made the cook, smelt and burn tasks track progress when the
+Trailblazer harpoon, axe or pickaxe effect triggers, and the 2020 relic page says the same; Reloaded carries it over (ours).
+The same update names "any of the standard Infernal tools", so the infernal axe, pickaxe and harpoon tell the tasks too, though
+they destroy what they process: the log burnt (`league:log-burnt`), the bar the ore would have made (`smithing:bar-for-ore`) and the
+cooked fish (`cooking:cooked`), each `items:made` of one. Raging Echoes' Lumberjack (burnt logs) and Power Miner (smelted bars)
+tell them as the Echo harpoon does (rsprox 227/910440 and 227/910486), and the Echo axe's burnt maple log moves the Burn task
+in rsprox 234/3275 (tick 5802); no recording shows the Echo pickaxe on a Smelt task (ours). The infernal axe's
+`league:log-burnt` carries `source: "infernal"`, which Hot On The Trail skips: the Wiki gives scroll boxes to logs burned when
+Firemaking and by Slash & Burn (ours for the axe). The only listener of `items:made` is the task counter, and the only other
+listener of `league:log-burnt` is that fragment. In Trailblazer
+(2020) tin ore becomes the bronze bar (the relic page), which no later league's page says (`tinBronzeLeagues`).
 
 - "Create 100 Jugs of Blessed Sunfire Wine" (leagues 5 and 6) counts each jug of sunfire wine as it is made, and
   not its blessing: the varbit `league_task_create_jugs_of_blessed_sunfire_wine` goes up on the tick of each jug

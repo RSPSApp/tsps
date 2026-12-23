@@ -157,12 +157,20 @@ class TightropeRoom extends Raid.Room {
     player.setPositionToFace(destination);
     Shared.later(player, CROSS.START, () => {
       player.__coxBalancing = false;
+      if (Raid.raidOf(player) !== this.raid) {
+        player.__coxCrossing = null;
+        return;
+      }
       Shared.repeat(player, 1, () => {
         if (!player.__coxBalancing) return false;
         player.getPacketSender().sendSound(CROSS.SOUND, 2, 0);
         return true;
       });
-      Shared.balanceWalk(player, destination, CROSS.WALK, () => {
+      Shared.balanceWalk(player, destination, CROSS.WALK, (crossed) => {
+        if (!crossed) {
+          player.__coxCrossing = null;
+          return;
+        }
         Shared.later(player, 1, () => {
           Shared.addXp(player, "AGILITY", this.requirement / 10);
           for (const land of player.__coxCrossing ?? []) land();

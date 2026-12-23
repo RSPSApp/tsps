@@ -62,7 +62,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **The party page (507):**
 - One script 1517 per member: name, combat, total, kill count (Challenge Mode's when it is on), then 23 skills in the script's order.
-- Then the header (script 1524): the title, your state (0 outsider, 1 member, 2 leader), advertised, and adverts left.
+- Then the header (script 1524): the title, your state (0 outsider, 1 member, 2 leader), advertised, and adverts left. The settings, the advert and Disband are the leader's; anyone else in the channel reads the page.
 - Varbits:
 
   | Varbit | What |
@@ -127,7 +127,8 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - The points overlay (513) is on the HUD: varbit 5431 the total and varp 4609 (`raids_playerscore`) your points.
 
 **Points:**
-- Damage dealt to the raid's NPCs gives 5 points per hitpoint, within a per-room cap of 5 x its NPCs' hitpoints + 5% (unverified).
+- Damage dealt to the raid's NPCs gives 5 points per hitpoint, within a per-room cap of 5 x its NPCs' hitpoints + 5% (unverified). The Vanguards' room counts the three's hitpoints.
+- The Guardians' knock-back gives 38 points from each, within a cap of its own (Wiki: it grows with the raiders, "but the exact formula is not currently known"). Ours: 760 points for each raider there at the start.
 - Only raiders there at the start earn points.
 - Personal points aren't capped during the raid (Wiki); the team total's varbit shows up to 131,071.
 
@@ -136,6 +137,8 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - Raid-only items drop where they fell, and they wake at the floor's respawn.
 - A death under way finishes as the raid's, whatever happens meanwhile: a raider who leaves while dying (the steps, an escape crystal, leaving the channel) goes once they are up at the respawn, and a raid ending (no one left to lead it) waits for its raiders' deaths. A Reload is refused until the death ends. A death that never ends holds them for 10 ticks at most, as a logout's wait does.
 - A raider let go by the raid is still the raid's until the fade moves them out: a death begun or under way in that tick is safe and gets up on Mount Quidamortem with everything, and a logout in it saves them there, not on the raid's map. A death that stops on an error before its death hooks ran is handled the same way; one that stops after them has had the raid's death already and is not counted again (`player:death-failed`).
+
+**Crossings** (the tightrope, tendrils, rubble, fires, the Olm's barrier): a crossing belongs to the raid's map. It ends where the raider is once they die or are out of the raid, without its experience.
 
 **Leaving:**
 - The first room's steps: "You will not be able to rejoin this raid again." (Leave the raid. / Stay.). Out is (1246, 3558) on the mountain.

@@ -1855,7 +1855,7 @@ test('the challenge’s damage counters count from its own start, beside the rai
   sent.length = 0;
   land(attack(56));
   land(attack(2));
-  hooks.hit({ target: player, attacker: npc, hit: { getTotalDamage: () => 7 } });
+  hooks['combat:damage-applied']({ target: player, hit: { getHealthLost: () => 7, getSource: () => npc } });
   const values = (id) => sent.filter(([key, varbit]) => key === 'sendVarbit' && varbit === id).map(([, , value]) => value);
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE), [871, 873], 'the raid’s total keeps counting');
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE_CURRENT), [56, 58], 'the challenge’s counter starts from 0, not from the total');
@@ -2567,7 +2567,7 @@ function creditFixture(t, { hitpoints = 500, points = 1 } = {}) {
   const { api } = handlerApi({
     core,
     onPlayerDealtDamage: (handler) => { hooks.dealt = handler; },
-    onCombatHitResolved: (handler) => { hooks.hit = handler; },
+    onCustomEvent: (name, handler) => { hooks[name] = handler; },
   });
   require('../plugins/minigames/toa/Raid.TombsOfAmascut')(api);
   const method = new (class extends core.CombatMethod { type() { return core.CombatType.MELEE; } })();
@@ -3181,7 +3181,7 @@ test('the Path of Apmeken end barrier leaves its three tiles walkable, not merel
     getObjects: () => [],
     add(entity) { entity.setArea(area); this.entities.push(entity); },
     detach(entity) { this.entities = this.entities.filter((entry) => entry !== entity); },
-    removeTemplateObject() {}, restoreTemplateObject() {},
+    removeTemplateObject() {}, restoreTemplateObject() {}, isDestroyed: () => false,
     hasClip: (location) => clips.has(`${location.getX()},${location.getY()},${location.getZ()}`),
     getClip: (location) => clips.get(`${location.getX()},${location.getY()},${location.getZ()}`) ?? 0,
     setClip: (location, mask) => clips.set(`${location.getX()},${location.getY()},${location.getZ()}`, mask | 0),

@@ -34,6 +34,7 @@
  * OSRS Wiki: Shilo Village cart system, Travel cart, Hajedy.
  */
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
+const { talkMaySetOff, placeOf, tileOf } = require("./LastClick");
 
 // NpcIdentifiers.HAJEDY (5356) and .VIGROY (5357).
 const DRIVERS = new Map([
@@ -69,7 +70,7 @@ const TIRED_LINE = "You feel tired from the journey, but at least you didn't hav
 
 let core;
 let api;
-/** Each conversation's quoted fare, so the line, the guards and the payment agree. */
+/** Each conversation's quoted fare, so the line, the guards and the payment agree, and the tile it began on (`from`): a cart's Board has no driver. */
 const fares = new WeakMap();
 /** Players off a talked ride with its last box still up: closing it ends the scene. */
 const arrivalBoxes = new WeakSet();
@@ -119,7 +120,7 @@ function selectVariant({ player, definition }) {
     return driver.before;
   }
   const amount = fareFor(player);
-  fares.set(player, { driver, amount });
+  fares.set(player, { driver, amount, from: tileOf(player) });
   return amount === 0 ? driver.elite : driver.normal;
 }
 
@@ -277,6 +278,7 @@ function dialogueAction(event) {
   const { player, definition, text } = event;
   const driver = driverOfNpc(definition);
   if (!driver || event.kind !== "message" || !text?.startsWith(HOP_LINE)) return;
+  if (!talkMaySetOff(event, event.npc ? placeOf(event) : { from: fares.get(player)?.from })) return;
   event.handled = true;
   if (!talkRide(player, driver, quotedFare(player, driver).amount)) event.end = true;
 }

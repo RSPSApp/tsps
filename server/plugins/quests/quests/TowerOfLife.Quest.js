@@ -155,7 +155,7 @@ module.exports = function registerTowerOfLifeQuest(api) {
   const MIND_BAR_OPEN_ACTION_ID = "uGmjY6";
   const MIND_FIXED_ACTION_ID = "yA27Qt";
   const COMPLETE_ACTION_ID = "mwkqoc";
-  const SKIPPED_ACTION_IDS = new Set(["iKytxw", "9fATGa", "cL-nGr"]);
+  const SKIPPED_ACTION_IDS = new Set(["iKytxw", "9fATGa"]);
 
   const MACHINES = ["pressure", "pipe", "cage"];
   const MACHINE_VARIANTS = {

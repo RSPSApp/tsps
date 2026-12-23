@@ -386,8 +386,8 @@ module.exports = function registerSeaSlugQuest(api) {
   }
 
   /** Hands a crossing to the Ferries plugin's rowing trip; without it, the plain move. */
-  function row(player, route, npc) {
-    const request = { player, route, npc, handled: undefined };
+  function row(player, route, npc, startedOn = null) {
+    const request = { player, route, npc, startedOn, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
     if (request.handled !== undefined) return;
     const fallback = ROUTE_FALLBACK[route];
@@ -429,7 +429,7 @@ module.exports = function registerSeaSlugQuest(api) {
     if (!route) return false;
     event.handled = true;
     event.end = true;
-    row(event.player, route, event.npc);
+    row(event.player, route, event.npc, event.startedOn);
     return true;
   }
 

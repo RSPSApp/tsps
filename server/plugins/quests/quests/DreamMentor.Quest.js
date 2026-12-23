@@ -41,7 +41,7 @@
  *  - Cyrisus keeps one cave model through the recovery; the cache's waking and
  *    sitting forms (3466/3467) are not swapped in.
  *  - Cyrisus's bank is not a real container: 'Bird's-Eye' Jack hands over the
- *    chest and the player stores the armour in it (item on item). The "Using
+ *    chest and the player shows each piece to it (item on item) and keeps the item. The "Using
  *    the bank" menu option does nothing.
  *  - The world's Jack at 2099,3921 stands on the unwalkable bank counter, so the
  *    quest spawns its own owner-only Jack on the bank floor at 2099,3919 while
@@ -1124,8 +1124,8 @@ module.exports = function registerDreamMentorQuest(api) {
     const stored = { ...chestItems(player) };
     stored[slot] = itemId;
     setChestItems(player, stored);
-    player.getInventory().deleteNumber(itemId, 1);
-    player.sendMessage(`You put the ${ItemDefinition.forId(itemId)?.getName?.() ?? "item"} in the chest.`);
+    // In OSRS Jack fills the chest from Cyrisus's own bank, so the player's gear is never used up.
+    player.sendMessage(`You note the ${ItemDefinition.forId(itemId)?.getName?.() ?? "item"} for Cyrisus's chest. You keep your own.`);
     return true;
   }
 

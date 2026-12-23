@@ -42,6 +42,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
     Skill,
   } = api.core;
   const { giveReward, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Another Slice of H.A.M.";
   const START_HOOK = "quest:another-slice-of-h-a-m:start";
@@ -708,6 +709,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
           event.end = true;
           return;
         }
+        if (!talkMaySetOff(event)) return;
         setStage(player, STAGE.VILLAGE);
         event.wait = (resume) => zanik.travel(player, event.npc, resume);
         return;
@@ -715,7 +717,7 @@ module.exports = function registerAnotherSliceOfHAMQuest(api) {
         if (OLDAK_NPC_IDS.has(npcId)) zanik.fall(player);
         return;
       case OLDAK_RETURN_ACTION_ID:
-        if (!OLDAK_NPC_IDS.has(npcId) || stageOf(player) !== STAGE.VILLAGE || !zanik.isFollowing(player)) return;
+        if (!OLDAK_NPC_IDS.has(npcId) || stageOf(player) !== STAGE.VILLAGE || !zanik.isFollowing(player) || !talkMaySetOff(event)) return;
         event.wait = (resume) => zanik.travel(player, event.npc, resume);
         return;
       case PAY_COINS_ACTION_ID:

@@ -178,25 +178,27 @@ class Roof {
   /**
    * The Echo encounter complete, 7 ticks after Dusk's death: EchoBosses' kill count, time and Echo
    * equipment, then, once it has accepted the completion, the Guardians' normal loot on his middle
-   * tile; the statues come back.
+   * tile; the statues come back. `leaving`: the player is on the way out and the roof about to close, so all of it goes
+   * to the way up, or waits for the next login of one who leaves the world (NpcDrops' `exit`; ours).
    */
-  completeEcho(fight) {
+  completeEcho(fight, leaving = false) {
     if (this.fight !== fight || !this.dusk) return;
     const token = this.echo?.token;
     const dusk = this.dusk;
     // His middle tile: half his size in from his south-west corner.
     const half = Math.floor(Math.max(1, dusk.getSize?.() ?? 1) / 2);
     const location = dusk.getLocation().transform(half, half);
+    const where = leaving ? { area: this.area, exit: Common.toLocation(Common.data.roof.outside) } : {};
     if (token) {
       // Timed to his death, as the fight's duration is.
-      const completion = { player: this.player, boss: ECHO_BOSS, token, npcs: this.guardians(), location, endedAt: fight.downCycle,
+      const completion = { player: this.player, boss: ECHO_BOSS, token, npcs: this.guardians(), location, ...where, endedAt: fight.downCycle,
         completed: false };
       Common.api.emitCustomEvent("echo-boss:completed", completion);
       // The Guardians' table only for a completion the Echo service accepted (not a player who
       // died, or whose encounter ended, in the ticks before it).
       if (completion.completed) {
         CombatAchievements.timed(this.player, fight.downCycle - this.startedAt);
-        require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], location);
+        require("./Kills.GrotesqueGuardians").rollDrops(this.player, dusk, [], { location, ...where });
       }
       // Done with: the orb's next Yes claims a new encounter.
       Common.api.emitCustomEvent("echo-boss:release", { player: this.player, token });
@@ -232,7 +234,7 @@ class Roof {
 
   destroy() {
     // Dusk (Echo) already down: leaving during his death still completes the encounter.
-    if (this.fight instanceof EchoFight && this.fight.over) this.completeEcho(this.fight);
+    if (this.fight instanceof EchoFight && this.fight.over) this.completeEcho(this.fight, true);
     this.fight?.stop();
     this.fight = null;
     if (this.bell) Common.core.ObjectManager.deregister(this.bell, true);

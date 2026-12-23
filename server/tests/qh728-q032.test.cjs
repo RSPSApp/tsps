@@ -41,6 +41,15 @@ const stubbedStartTranscript = (api, player, npcId, page, variant, select) => {
 };
 runtime.startTranscript = stubbedStartTranscript;
 
+// The scenes play on the real engine in enakhras-lament-world; here each is over at once.
+const DoorScenes = require('../plugins/quests/enakhraslament/DoorScenes.EnakhrasLament');
+const realCreateDoorScenes = DoorScenes.createDoorScenes;
+DoorScenes.createDoorScenes = (api) => ({
+  ...realCreateDoorScenes(api),
+  play: (player, side, finished) => { finished(); return true; },
+});
+const SCENE_STEPS = { 11066: 'N9JRk_', 11068: 'jo9EhW', 11064: 'f7ZwRX', 11070: '3ytddX' };
+
 // The real transcript runner asks core for the dialogue conditions, and core
 // only knows the plugins registered with it, so the harness answers for the
 // plugin it loaded.
@@ -348,6 +357,20 @@ function setup() {
     api.emitCustomEvent('door:toggle', event);
     return event;
   };
+  /** Fits a limb and sees the door's scene to its end. */
+  const fitLimb = (objectId) => {
+    const event = door(objectId);
+    fire('npc-dialogue:action', { stepId: SCENE_STEPS[objectId], handled: false });
+    return event;
+  };
+  /** Fits a sigil and continues its box. */
+  const fitSigil = (objectId) => {
+    const event = door(objectId);
+    const box = { player, stepId: 'EGt0Xb', kind: 'message', handled: false };
+    api.emitCustomEvent('npc-dialogue:action', box);
+    box.after();
+    return event;
+  };
   const namedObject = (name, option, event = {}) => {
     const handlers = hooks.namedObjects.get(name);
     assert.ok(handlers?.[option], `missing ${name}.${option}`);
@@ -382,7 +405,7 @@ function setup() {
   };
   return {
     player, quest, attrs, inventory, messages, xp, varbits, varbitWrites, hiddenMapCalls, spawned, removed, transcripts, hooks, startRequests,
-    fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door,
+    fire, variant, condition, choice, action, itemOnItem, itemOnObject, itemOnNpc, door, fitLimb, fitSigil,
     namedObject, namedNpc, spellOnObject, spellOnNpc, castSpell,
     api, menus, texts, dialogueErrors, animations, groundItems, synths, core: realCore, pendingTasks, accuracyResults, accuracyCalls, selectedSpellAtAccuracy, graphics, sounds, flushTasks, areaObjects,
     logout() {
@@ -579,7 +602,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   for (const [objectId, variantName, kind] of doors) {
     const before = limbCounts(h);
     const start = h.transcripts.length;
-    h.door(objectId);
+    h.fitLimb(objectId);
     const after = limbCounts(h);
     assert.equal(after[kind], before[kind] - 1, `${objectId} consumes a ${kind} limb`);
     assert.equal(after[kind === 'arms' ? 'legs' : 'arms'], before[kind === 'arms' ? 'legs' : 'arms']);
@@ -598,7 +621,7 @@ test('fresh stage 0 follows the full mandatory route to completion and rewards o
   assert.equal(h.inventory.get(I.K_SIGIL), 1);
 
   // Inner M door, then the pedestal mould and camel-cavity head.
-  h.door(O.DOOR_253);
+  h.fitSigil(O.DOOR_253);
   assert.equal(h.quest.getStage(h.player), 14);
   h.inventory.set(I.SOFT_CLAY, 1);
   h.itemOnObject(I.SOFT_CLAY, O.PEDESTAL);
@@ -836,10 +859,10 @@ test('each limb door consumes only the limb the cache names', () => {
   for (const id of [I.STONE_LEFT_ARM, I.STONE_RIGHT_ARM, I.STONE_LEFT_LEG, I.STONE_RIGHT_LEG]) {
     h.inventory.set(id, 1);
   }
-  h.door(O.DOOR_263); // right arm door
+  h.fitLimb(O.DOOR_263); // right arm door
   assert.equal(h.inventory.get(I.STONE_RIGHT_ARM) ?? 0, 0, 'right-arm door consumed the right arm');
   assert.equal(h.inventory.get(I.STONE_LEFT_ARM), 1, 'left arm is retained');
-  h.door(O.DOOR_265); // left leg door
+  h.fitLimb(O.DOOR_265); // left leg door
   assert.equal(h.inventory.get(I.STONE_LEFT_LEG) ?? 0, 0, 'left-leg door consumed the left leg');
   assert.equal(h.inventory.get(I.STONE_RIGHT_LEG), 1, 'right leg is retained');
 });
@@ -854,7 +877,7 @@ test('each inner sigil door requires and consumes its own sigil', () => {
   assert.equal(h.inventory.get(I.Z_SIGIL), 1, 'wrong sigil is not consumed');
   assert.equal(h.quest.getStage(h.player), 13, 'wrong sigil does not open the door');
   h.inventory.set(I.K_SIGIL, 1);
-  h.door(O.DOOR_259);
+  h.fitSigil(O.DOOR_259);
   assert.equal(h.inventory.get(I.K_SIGIL) ?? 0, 0, 'K door consumes the K sigil');
   assert.equal(h.inventory.get(I.Z_SIGIL), 1, 'the Z sigil is retained');
   assert.equal(h.quest.getStage(h.player), 14);
@@ -865,10 +888,12 @@ test('unlocking a limb door gives this player only an owner open leaf and hides 
   const I = h.core.ItemIdentifiers, O = h.core.ObjectIdentifiers;
   h.quest.setStage(h.player, 12);
   h.inventory.set(I.STONE_RIGHT_ARM, 1);
-  const opened = h.door(O.DOOR_263);
+  const opened = h.fitLimb(O.DOOR_263);
   assert.equal(opened.handled, true, 'the quest consumes the limb');
   assert.equal(h.inventory.get(I.STONE_RIGHT_ARM) ?? 0, 0, 'the limb is gone');
   assert.equal(h.varbits.get(1608), 1, 'the right-arm lock is set');
+  assert.equal(h.hiddenMapCalls.length, 0, 'the door stays shut until it is clicked again');
+  h.door(O.DOOR_263);
   assert.deepEqual(
     h.hiddenMapCalls.find(([kind]) => kind === 'hide'),
     ['hide', h.player, O.DOOR_263, '3100,9300,0'],
@@ -894,9 +919,11 @@ test('an unlocked inner sigil door opens the same player-local leaf', () => {
   const I = h.core.ItemIdentifiers, O = h.core.ObjectIdentifiers;
   h.quest.setStage(h.player, 13);
   h.inventory.set(I.K_SIGIL, 1);
-  const opened = h.door(O.DOOR_259);
+  const opened = h.fitSigil(O.DOOR_259);
   assert.equal(opened.handled, true, 'the quest consumes the sigil');
   assert.equal(h.inventory.get(I.K_SIGIL) ?? 0, 0, 'the sigil is gone');
+  assert.equal(h.hiddenMapCalls.length, 0, 'the door stays shut until it is clicked again');
+  h.door(O.DOOR_259);
   assert.deepEqual(
     h.hiddenMapCalls.find(([kind]) => kind === 'hide'),
     ['hide', h.player, O.DOOR_259, '3100,9300,0'],
@@ -907,103 +934,6 @@ test('an unlocked inner sigil door opens the same player-local leaf', () => {
   'the inner open leaf is owner-only');
   const again = h.door(O.DOOR_259);
   assert.equal(again.handled, true, 'the unlocked inner door stays interactable');
-});
-
-test('the north limb door cutscene stages Enakhra and cleans up on logout', () => {
-  const h = setup();
-  const N = h.core.NpcIdentifiers;
-  h.quest.setStage(h.player, 12);
-  h.setLocation(3126, 9336, 0);
-  h.setChatActive(true);
-  const before = h.spawned.length;
-  const event = h.action('N9JRk_', N.LAZIM);
-  assert.equal(event.handled, true, 'the cutscene action is handled');
-  const enakhra = h.spawned.slice(before).find((npc) => npc.id === N.ENAKHRA && npc.ownerOnly === true);
-  assert.ok(enakhra, 'Enakhra is spawned for the owner');
-  assert.equal(enakhra.owner, h.player);
-  assert.deepEqual(
-    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [3104, 9314, 0],
-    'the player is staged in the temple hall',
-  );
-  h.logout();
-  assert.ok(h.removed.includes(enakhra), 'logout removes the cutscene actor');
-  assert.deepEqual(
-    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [3126, 9336, 0],
-    'logout returns the player to the door tile',
-  );
-});
-
-test('a cutscene left through its area does not pull the player back to the door', () => {
-  const h = setup();
-  const N = h.core.NpcIdentifiers;
-  h.quest.setStage(h.player, 12);
-  h.setLocation(3126, 9336, 0);
-  h.setChatActive(true);
-  const before = h.spawned.length;
-  assert.equal(h.action('N9JRk_', N.LAZIM).handled, true);
-  const enakhra = h.spawned.slice(before).find((npc) => npc.id === N.ENAKHRA && npc.ownerOnly === true);
-  assert.ok(enakhra, 'the cutscene starts');
-  const area = h.player.getArea();
-  assert.ok(area, 'the player is in the private cutscene area');
-  area.leave(h.player, false);
-  assert.equal(h.player.getArea(), null, 'the area ended externally');
-  assert.ok(h.removed.includes(enakhra), 'its actors are removed');
-  assert.deepEqual(
-    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [3104, 9314, 0],
-    'an external exit (teleport/death) is not pulled back to the old door tile',
-  );
-  h.logout();
-  assert.deepEqual(
-    [h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()],
-    [3104, 9314, 0],
-    'the cleared cutscene state does not move the player on a later logout',
-  );
-});
-
-test('the north-west limb door cutscene kills three knights and keeps the last frozen', () => {
-  const h = setup();
-  const N = h.core.NpcIdentifiers;
-  h.quest.setStage(h.player, 12);
-  h.setChatActive(true);
-  const before = h.spawned.length;
-  assert.equal(h.action('jo9EhW', N.LAZIM).handled, true);
-  const knights = h.spawned.slice(before).filter((npc) => npc.id === N.KNIGHT && npc.ownerOnly === true);
-  assert.equal(knights.length, 4, 'four Knights of Avarrocka appear');
-  assert.equal(h.action('cJK5o4', N.LAZIM).handled, true);
-  assert.equal(knights.filter((knight) => h.removed.includes(knight)).length, 3, 'three knights fall');
-  assert.equal(knights.filter((knight) => !h.removed.includes(knight)).length, 1, 'the final knight remains');
-  assert.equal(h.action('oAfIIv', N.LAZIM).handled, true);
-  h.logout();
-  assert.ok(knights.every((knight) => h.removed.includes(knight)), 'the scene removes the final knight');
-});
-
-test('the south-west and south-east limb door cutscenes stage their actors and actions', () => {
-  const h = setup();
-  const N = h.core.NpcIdentifiers;
-  h.quest.setStage(h.player, 12);
-  h.setChatActive(true);
-  const before = h.spawned.length;
-  assert.equal(h.action('f7ZwRX', N.LAZIM).handled, true);
-  const akthanakos = h.spawned.slice(before).find((npc) => npc.id === N.AKTHANAKOS && npc.ownerOnly === true);
-  assert.ok(akthanakos, 'Akthanakos appears');
-  assert.equal(h.action('2oV4rp', N.LAZIM).handled, true, 'Akthanakos walking away is handled');
-  h.logout();
-  assert.ok(h.removed.includes(akthanakos), 'logout clears the south-west scene');
-
-  const other = setup();
-  other.quest.setStage(other.player, 12);
-  other.setChatActive(true);
-  const otherBefore = other.spawned.length;
-  assert.equal(other.action('3ytddX', N.LAZIM).handled, true);
-  assert.ok(other.spawned.slice(otherBefore).some((npc) => npc.id === N.ENAKHRA && npc.ownerOnly === true));
-  assert.equal(other.action('aK0oAQ', N.LAZIM).handled, true, 'the skeleton spell action is handled');
-  const skeleton = other.spawned.slice(otherBefore).find((npc) => npc.id === N.SKELETON_30 && npc.ownerOnly === true);
-  assert.ok(skeleton, 'the skeleton spawns');
-  other.logout();
-  assert.ok(other.removed.includes(skeleton), 'logout clears the south-east scene');
 });
 
 test('native auxiliary varbits mirror limbs, doors, rooms, braziers and wall for Quest Helper', () => {
@@ -1035,10 +965,7 @@ test('native auxiliary varbits mirror limbs, doors, rooms, braziers and wall for
 
   // Outer doors -> armlock/leglock varbits.
   h.quest.setStage(h.player, 13);
-  h.door(O.DOOR_263);
-  h.door(O.DOOR_265);
-  h.door(O.DOOR_261);
-  h.door(O.DOOR_267);
+  for (const id of [O.DOOR_263, O.DOOR_265, O.DOOR_261, O.DOOR_267]) h.fitLimb(id);
   assert.equal(h.varbits.get(1608), 1, 'right arm lock');
   assert.equal(h.varbits.get(1609), 1, 'left leg lock');
   assert.equal(h.varbits.get(1607), 1, 'left arm lock');
@@ -1046,10 +973,7 @@ test('native auxiliary varbits mirror limbs, doors, rooms, braziers and wall for
 
   // Inner sigil doors -> per-letter door varbits.
   for (const id of [I.Z_SIGIL, I.M_SIGIL, I.R_SIGIL, I.K_SIGIL]) h.inventory.set(id, 1);
-  h.door(O.DOOR_253);
-  h.door(O.DOOR_255);
-  h.door(O.DOOR_257);
-  h.door(O.DOOR_259);
+  for (const id of [O.DOOR_253, O.DOOR_255, O.DOOR_257, O.DOOR_259]) h.fitSigil(id);
   assert.equal(h.varbits.get(1611), 1, 'Z door');
   assert.equal(h.varbits.get(1612), 1, 'M door');
   assert.equal(h.varbits.get(1613), 1, 'R door');

@@ -25,30 +25,33 @@ before(async () => {
   core.RegionManager.init();
 });
 
+const withSideTabs = require('./side-tabs-stand-in.cjs');
+
 test('shared scene controls publish and clear the cinematic marker in step with 542', () => {
   const scenes = createQuestScenes({ core });
   const varbits = new Map();
   const hides = [];
-  const player = () => ({
+  const tabs = { closeSubInterface() { return this; }, sendTabInterface() { return this; }, sendGameframeTabSetup() { return this; }, sendString() { return this; } };
+  const player = () => withSideTabs({
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {} }),
     setUntargetable() {},
     getPacketSender: () => ({
-      sendVarbit(id, value) { varbits.set(id, value); return this; },
+      ...tabs, sendVarbit(id, value) { varbits.set(id, value); return this; },
       sendHideNpcOps(hidden) { hides.push(['npc', hidden]); return this; },
       sendHideObjOps(hidden) { hides.push(['obj', hidden]); return this; },
     }),
   });
   const other = new Map();
   const otherHides = [];
-  const otherPlayer = {
+  const otherPlayer = withSideTabs({
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() {} }),
     setUntargetable() {},
     getPacketSender: () => ({
-      sendVarbit(id, value) { other.set(id, value); return this; },
+      ...tabs, sendVarbit(id, value) { other.set(id, value); return this; },
       sendHideNpcOps(hidden) { otherHides.push(['npc', hidden]); return this; },
       sendHideObjOps(hidden) { otherHides.push(['obj', hidden]); return this; },
     }),
-  };
+  });
 
   const p = player();
   scenes.controls(p, true, true);
@@ -321,7 +324,7 @@ function player(overrides = {}) {
   p.attrs.set('land-of-the-goblins:migration', 3);
   p.attrs.set('the-path-of-glouphrie:migration', 2);
   p.manager = new DialogueManager(p);
-  return p;
+  return withSideTabs(p);
 }
 
 function object(h, p, id, x = 1647, y = 4841) {

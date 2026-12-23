@@ -3479,18 +3479,31 @@
     },
     {
       "name": "Rocks (Vampyrium)",
-      "object": [60924,60925],
-      "at": [[2574,7767,0],[2579,7767,0]],
-      "level": 61,
+      "object": 60924,
+      "at": [2574,7767,0],
+      "level": 78,
       "xp": 27.5,
-      "unverified": "the movement and both ends (no capture; ends from the map)",
-      "between": {
-        "ends": [[2573,7767,0],[2580,7767,0]],
-        "cross": [
-          {"move":"to","anim":"CLIMB_ROCKS","speed":[0,210],"ticks":7},
-          {"anim":-1}
-        ]
-      }
+      "route": [2573,7767,0],
+      "script": "vampyriumSlideXp",
+      "steps": [
+        {"move":[2580,7767],"anim":"CLIMB_ROCKS","speed":[0,210],"ticks":7},
+        {"anim":-1}
+      ],
+      "note": "down only; the level and the XP are the Wiki's (Rocks (Vampyrium)): 550 XP on the timer shared with the rockslide",
+      "unverified": "the movement and both ends (no capture; ends from the map)"
+    },
+    {
+      "name": "Rocks (Vampyrium)",
+      "object": 60925,
+      "at": [2579,7767,0],
+      "level": 61,
+      "route": [2580,7767,0],
+      "steps": [
+        {"move":[2573,7767],"anim":"CLIMB_ROCKS","speed":[0,210],"ticks":7},
+        {"anim":-1}
+      ],
+      "note": "up only; no XP (Wiki: Rocks (Vampyrium))",
+      "unverified": "the movement and both ends (no capture; ends from the map)"
     },
     {
       "name": "Stepping stone (Necropolis) (1)",

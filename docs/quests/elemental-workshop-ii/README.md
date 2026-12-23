@@ -62,15 +62,19 @@ the other `elemental_quest_2_*` varbits on varps 896/897, saved as they are. Sav
 | Primed bar on the gun 18725 | mind_jig 1, stage 9, objectbox "You place the primed bar under the device.", sound 3177 (1364) |
 | Extractor hat Operate | camera, then the slide onto the chair with seq 4884 and sound 3176, spotanim 807 and the hat gone, the gun's anim 4897 and sound 3173 (the hat's loc_del at 1372, the same hat put back with loc_add_change at 1378); four ticks later mind_jig 2, stage 10, Magic -20; the hat back, the slide off, "You feel magically weakened." and the camera reset (1370-1381) |
 | Gun Take-from | mind_jig 0, objectbox "You take the elemental mind bar." (1386) |
-| Workbench, mind bar + beaten book | the mind helmet four ticks on: completion, the note removed, Kandarin medium task, scroll "1 Quest Point", "7,500 Crafting XP", "7,500 Smithing XP", "Ability to make Mind", "Equipment", model 9733 (1450-1454) |
+| Workbench, mind bar + beaten book | the mind helmet four ticks on: completion, the note removed, Kandarin medium task, scroll "1 Quest Point", "7,500 Crafting XP", "7,500 Smithing XP", "Ability to make Mind", "Equipment", model 9733 (1450-1454), at zoom 400 and 78,128 on the helmet's tick (rsprox.com `a1475de85bcb4b23befb314fd5aed33f` t1401, `f0b763e5aca74c989d1341cc686670be` t1672) |
 | After the quest, mind bar + both books | skillmulti Mind shield / Mind helmet; "Following the instructions in the book, you make a mind shield.", +30 XP (1464-1471) |
 
-## Recorded differences (the Wiki is followed)
+## Recorded differences (the Wiki is followed unless noted)
 
 - The book's first line has a semicolon in the recording (tick 71).
-- The claw line: the recording has "...from the schematic, you make an elemental claw." (473); the Wiki has no comma.
-- The helmet line: the recording has "...you make a mind helmet." (1454); the Wiki has "...an elemental mind helm.".
-- The claw and the mind shield came three ticks after the choice (470-473, 1468-1471); the Wiki gives 4 ticks for the crane claw, the mind shield and the mind helmet.
+- The claw line: the recording has "...from the schematic, you make an elemental claw." (473; rsprox.com a1475de8 t727, f0b763e5 t908); the Wiki has no comma. The plugin has the recorded line.
+- The helmet line: the recording has "...you make a mind helmet." (1454; rsprox.com a1475de8 t1401, f0b763e5 t1672); the Wiki has "...an elemental mind helm.". The plugin has the recorded line.
+- The claw and the mind shield came three ticks after the choice (470-473, 1468-1471); the Wiki gives 4 ticks for the crane claw, the mind shield and the mind helmet. Here the plugin follows the recordings, with two public normal-world ones from rsprox.com (revision 243), `a1475de85bcb4b23befb314fd5aed33f` and `f0b763e5aca74c989d1341cc686670be`:
+  - **No menu:** the item comes four ticks after the click is acted on. A player already at the bench hammers at once (mind helmet, f0b763e5 t1668, t1672); one who has just walked up hammers a tick later, three ticks before the item (a1475de8 last step t1396, click t1397, hammering t1398, helmet t1401; the elemental shield in the four recordings of [Elemental Workshop I](../elemental-workshop-i/README.md)).
+  - **From the menu:** the first item comes three ticks after the choice (claw, a1475de8 t724, t727 and f0b763e5 t905, t908). Later items of a batch keep the Wiki's 4.
+  - **The menu** also waits a tick for a player who has just walked up (a1475de8 last step t715, menu t717). It opens when there is a choice or more than one bar: with two bars and only the claw to make it asks "How many would you like to smith?" (f0b763e5 t897; the two bars came at t636 and t839). All six public uses with one bar (the four shields and the two mind helmets) go without it. Inferred: the menu for two bars and only a shield, the mind shield or a helmet (after the quest, two mind bars with the slashed book and no beaten book can make only the mind shield), and no menu for one bar and only the claw or the mind shield; the mind shield made without the menu follows the mind helmet's four ticks.
+  - **Not modelled:** live has varbit busy (12393) on while the menu is open (a1475de8 t717-723, f0b763e5 t898-904) and while the scroll is (a1475de8 t1401-1403, f0b763e5 t1672-1673).
 - The bench's product goes to the first free slot (the helmet at 1454 into slot 8, freed at 1446, while the bar came from slot 9).
 
 ## Not modelled

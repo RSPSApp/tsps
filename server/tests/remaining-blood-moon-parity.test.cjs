@@ -122,7 +122,7 @@ function player(name = 'Parity') {
     setPositionToFace: noop, forceChat: noop, performAnimation: noop, setUntargetable: noop, getCombat: () => ({ reset: noop, getHitQueue: () => ({ addPendingDamage: noop }) }),
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return require('./side-tabs-stand-in.cjs')(p);
 }
 
 function continueUntil(p, predicate, limit = 200) {

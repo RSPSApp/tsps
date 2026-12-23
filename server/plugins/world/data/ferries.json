@@ -204,7 +204,9 @@
     ],
     "Squire": [
       { "from": "pest_squire_ship_island", "variant": "standard-dialogue-void-knight-outpost-dock" },
+      { "from": "pest_squire_1", "variant": "standard-dialogue-void-knight-outpost" },
       { "from": "pest_squire_2", "variant": "standard-dialogue-void-knight-outpost" },
+      { "from": "pest_squire_3", "variant": "standard-dialogue-void-knight-outpost" },
       { "from": "pest_squire_4", "variant": "standard-dialogue-void-knight-outpost" }
     ],
     "Antonia": [

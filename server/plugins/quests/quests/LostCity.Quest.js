@@ -93,6 +93,7 @@ module.exports = function registerLostCityQuest(api) {
 
   const SHAMUS_TILE = { x: 3139, y: 3211, z: 0 };
   const TREE_SPIRIT_TILE = { x: 2860, y: 9737, z: 0 };
+  const SPIRIT_FIRST_BLOW_TICKS = 3;
   const ZANARIS_TILE = { x: 2452, y: 4473, z: 0 };
   const SHED_ENTRY_TILE = new Location(3202, 3169, 0);
   const SHED_INNER_TILE = new Location(3203, 3169, 0);
@@ -392,6 +393,7 @@ module.exports = function registerLostCityQuest(api) {
     }
     if (stage === STAGE_SPOKEN_SHAMUS) {
       // RSProx 106212/106217: the spirit is added at 2860,9737 shouting this overhead; no game message.
+      const waiting = trackedNpc(player, "spirit");
       const spirit = spawnTrackedNpc(player, "spirit", {
         id: TREE_SPIRIT_NPC_ID,
         ...TREE_SPIRIT_TILE,
@@ -399,6 +401,14 @@ module.exports = function registerLostCityQuest(api) {
         ownerOnly: true,
       });
       spirit?.forceChat("You must defeat me before touching the tree!");
+      // It comes for the player the tick after it appears, from behind the tree too, where ordinary aggression has no
+      // line of sight, and strikes on the third tick at the soonest (rsprox.com 577cff7c3c554709a8a85bb1017992dc
+      // t2505-2508; 4f8a1d720ffe42c292355240a8c97880 t4083-4086 with the player beside it from the start). It takes the
+      // straight way: with the player south of the tree it stops behind it until they move out to the side
+      // (f4478f73c7bc4581a3e045833ec148e6 t817-820).
+      const combat = spirit?.getCombat?.();
+      if (combat && !waiting) combat.setAttackDelay(SPIRIT_FIRST_BLOW_TICKS);
+      if (combat && combat.getTarget() !== player) combat.attack(player);
       event.handled = true;
       return;
     }

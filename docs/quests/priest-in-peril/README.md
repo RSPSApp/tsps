@@ -61,16 +61,45 @@ Newest first.
     with the dagger lost, the Talk-to now plays his page. Its lost-dagger branch is answered
     from the inventory, equipment and banks (both Wolfbane ids), along with its inventory-full
     pair, and its "receive" step gives one dagger back.
-  - Still not matching live: "Drezel inspects the water..." and "Drezel blesses you..." show
-    as chat messages, where live shows them in a messagebox. That is how the dialogue runtime
-    plays every message step without a box. On a fresh account, the Prayer level-up box at
-    "Quest complete!" ends the conversation before the blessing, so the resume above is what
-    reaches varp 61 there.
+  - On a fresh account, the Prayer level-up box at "Quest complete!" ends the conversation before the blessing, so the
+    resume above is what reaches varp 61 there.
   Covered by `tests/priest-in-peril.test.cjs`; checked in game on a headless account, worktree
   slot 40. That covered the well, the unlock (key gone, varp 6), the water blessing, the coffin
   (both 272 graphics, varp 7), the hand-in (60, then 61 after talking again), a relog at 61,
   and getting a dropped Wolfbane back.
 
+- **fixed (live capture, 2026-12-23)** The quest's message lines were chat lines; live shows them in boxes, some with a
+  sound that was missing. rsprox.com recordings b63de824bdba4e69aa92d65753388aa8 (b63d), ff298b272aa3422bacb43862f3a02bec
+  (ff29), cd06b7e1b28f4a0b89f455018a1cbbd6 (cd06) and fe1eb0e6708f4afc83d109e92ec258de (fe1e), normal worlds:
+
+  | Line | Box | Sound | Where |
+  | --- | --- | --- | --- |
+  | "You knock at the door..." | plain | 1735 | b63d 473 and 591, ff29 17665, cd06 476, fe1e 470 |
+  | "You hear someone moving around..." | plain | | b63d 487, ff29 17678, cd06 495, fe1e 491 |
+  | "The gate is securely locked." | plain | 2402 | b63d 566 |
+  | The golden key on the cell gate | golden key | 2402 | b63d 1047 |
+  | "You use the key to unlock the cell gate." | iron key | 2419 | b63d 1265, ff29 18724, cd06 1211, fe1e 1241 |
+  | Looking down the well | plain | | b63d 1187 and 1190 |
+  | "You fill the bucket from the well." | murky water | 2615 | b63d 1188, ff29 18423, cd06 1117, fe1e 1144 |
+  | "Drezel inspects the water..." | blessed water | 166 | b63d 1278, ff29 18740, cd06 1230, fe1e 1262 |
+  | "You pour the blessed water over the coffin..." | blessed water | 1733 | b63d 1286, ff29 18759, cd06 1249, fe1e 1281 |
+  | "You give Drezel some essence." | pure essence | | b63d 1422, ff29 19546, cd06 1799, fe1e 1794 |
+  | "Drezel blesses you..." | plain | 166 | b63d 2019, ff29 22438, cd06 2261, fe1e 2205 |
+
+  The water is also poured two ticks after the last step to the coffin (b63d 1284 to 1286, ff29 18757 to 18759, cd06 1247
+  to 1249, fe1e 1279 to 1281) instead of one. Six varbits of the quest's own, all in varp 5662, are sent on the
+  ticks they move and again on login; no NPC or loc in the cache reads them. Three move with these boxes: 15616 is 1 from the golden key on the cell gate (b63d 1047), 15618 from
+  Drezel's prayer (b63d 1278, ff29 18740, cd06 1230, fe1e 1262), and 15614 is 1 from the King's warning, 2 from meeting
+  Drezel and 1 again from the cell unlocked (b63d 658, 977 and 1265, ff29 18037, 18601 and 18724, cd06 701, 984 and 1211,
+  fe1e 695, 1010 and 1241). Three move once each and stay: 15613 with "Okay... I guess I'd better go and let the King know."
+  to the voices after the dog (b63d 598, the only recording read with that talk), 16799 with the last essence (ff29 19989, cd06
+  2184, fe1e 2151, e68afb9808ff4aff87ca11799ccae242 1565, f1af1a4548214cc99975ccd2dddb7d5f 1855,
+  e17eda3ce5a24aaea111ee7aba5d8353 10304; b63d, older, does not have it) and 15617 with "For now though, please take this
+  dagger..." (ff29 20003, cd06 2199, fe1e 2168, e68a 1591, f1af 1876, e17e 10331; b63d 2002, on another line). A completed
+  save from before this has the last two at 1 and 15613 at 0 (ours). **Inferred:** 15614 is also 2 for a player who meets Drezel without a key; a player already standing there pours at once; the knock
+  before the quest and the one before the dog is dead look and sound as the recorded knocks; "Doesn't seem like anyone's
+  home." is a plain box; the cell gate says it is locked as the mausoleum's does; rune essence shows itself. Covered by
+  `tests/priest-in-peril-boxes.test.cjs`.
 - **fixed (live capture, issue 4130)** The temple's large doors and Drezel's cell gate teleported
   the player across. Live opens them like doors (rev 241 recording 2026-11-02 ticks 10840-10847 in
   and 10980-10982 out; for the cell, recording 2026-10-17 ticks 1311-1317 and rsprox.net #365):

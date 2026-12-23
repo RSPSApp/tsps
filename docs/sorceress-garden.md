@@ -30,6 +30,20 @@ recordings 1842, 1843 and 1863 (revision 227), which hold all 26 elementals.
 - Ours: the player is movement-locked from being seen to the teleport (recorded clicks in that
   window did not move them). The patrols go back to their spawns when a garden empties.
 
+## Being asked for juice
+
+The apprentice and the minigame teleport need the player to have asked Osman or, after Beneath Cursed
+Sands, Selim for something to do. Selim, from
+[RSProx recording 3170](https://rsprox.net/download/3170) (revision 232, normal world 367):
+
+- Before the ask his menu is "Is there anything I can help you with?", the Keris and "I'm good,
+  thanks." (t4457). The player says the first (t4459, head animation 588); with his answer varbit 3329
+  (`osman_want_pomes`) goes from 0 to 1 (t4461), and his sq'irk questions follow (t4462).
+- From then on "I'd like to talk about sq'irks." stands in that option's place (t4477).
+- Ours: his transcript's two branches for "I'd like to talk about sq'irks." are told apart by whether
+  the player carries juice, as they say; the recording never takes that option. The varbit is sent for
+  Osman's ask too, and at login.
+
 ## House shelves (beer glasses)
 
 `Shelves.SorceresssGarden.js`: the four shelves (loc 21794, "Shelves", Search) on each floor of

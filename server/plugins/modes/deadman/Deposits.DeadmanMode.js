@@ -17,15 +17,19 @@ const REFUSAL = "You can't deposit something that valuable so soon after combat.
 
 module.exports = function attach(api) {
   if (api.getPluginConfig(CONFIG, false) !== true) return;
+  const tooValuable = (item) => item?.getId?.() > 0
+    && (FACE_VALUE.get(item.getId()) ?? item.getDefinition().getHighAlchValue()) * item.getAmount() >= VALUE;
   // ponytail: a stack is judged whole, however much of it is being deposited.
   api.onCanBankItem((event) => {
     const { player, item } = event;
     if (player?.getProfile?.() !== PROFILE || Safezones.zoneAt(player.getLocation())) return;
     const combat = player.getCombat();
     if (Math.min(combat.ticksSinceAttacked(), combat.ticksSinceSwing()) >= BLOCK_TICKS) return;
-    const each = FACE_VALUE.get(item.getId()) ?? item.getDefinition().getHighAlchValue();
-    if (each * item.getAmount() < VALUE) return;
+    if (!tooValuable(item)) return;
     event.allow = false;
-    if (!event.quiet) player.sendMessage(REFUSAL);
+    if (event.quiet) return;
+    // One line per Deposit inventory: only its first refused slot speaks.
+    const earlier = event.bulk && Number.isInteger(event.slot) ? event.container?.getItems?.().slice(0, event.slot) : null;
+    if (!earlier?.some(tooValuable)) player.sendMessage(REFUSAL);
   });
 };

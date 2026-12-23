@@ -70,3 +70,25 @@ test("an ordinary character is not limited", (t) => {
   player.getCombat().ticksSinceAttacked = () => 0;
   assert.equal(deposits(player, RUNE_PLATEBODY), true);
 });
+
+test("Deposit inventory refuses with one line, and a looting bag or rune pouch is no way round", (t) => {
+  const player = character(t);
+  player.getCombat().ticksSinceAttacked = () => 0;
+  const said = [];
+  player.sendMessage = (line) => said.push(line);
+  const inventory = player.getInventory();
+  inventory.resetItems();
+  for (let i = 0; i < 3; i++) inventory.add(new core.Item(RUNE_PLATEBODY, 1), false);
+  for (let slot = 0; slot < 3; slot++) PM.emitCanBankItem(player, inventory.getItems()[slot], { container: inventory, slot, bulk: true });
+  assert.equal(said.length, 1);
+
+  const Pouch = require("../plugins/items/runepouch/Common.RunePouch");
+  const { bankAll } = require("../plugins/items/runepouch/Bank.RunePouch")._test;
+  const BLOOD_RUNE = 565;
+  t.mock.method(Pouch, "refreshBank", () => {});
+  inventory.resetItems();
+  Pouch.setSlots(player, [{ id: BLOOD_RUNE, amount: 16_000 }]);
+  const before = Pouch.bankAmount(player, BLOOD_RUNE);
+  bankAll(player);
+  assert.equal(Pouch.bankAmount(player, BLOOD_RUNE), before, "the pouch keeps its runes");
+});

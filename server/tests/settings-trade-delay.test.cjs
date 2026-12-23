@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/settings-trade-delay.test.cjs
-// All Settings "Accept trade delay" (205, varbit 13130, on by default): while on, Accept does nothing for six game ticks
-// after either player changes the offers, so a trade never completes inside that window, even when both accept at once.
+// All Settings "Accept trade delay" (205, varbit 13130 trade_delay_disabled, ticked while 0; live's new account has 1): while
+// ticked, Accept does nothing for six game ticks after either player changes the offers. And the marks of a reduced offer.
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
 
@@ -18,6 +18,9 @@ const LOBSTER = 379;
 const COINS = 995;
 const DELAY_VARBIT = 13130;
 const COUNTDOWN_VARBIT = 13141;
+/** trade_delay_disabled: 0 is the ticked row. */
+const DELAY_ON = 0, DELAY_OFF = 1;
+const OWN_REDUCED = 4374, OTHER_REDUCED = 4375, SLOT_CHANGED = 765;
 
 const DEFINITIONS = {
   [LOBSTER]: { name: "Lobster", stackable: false, value: 150 },
@@ -39,8 +42,8 @@ function createPlayer(name, index, delay, bot = false) {
   const sender = new Proxy({}, {
     get: (_target, key) => {
       if (key === "getVarbit") return (id) => varbits.get(id) ?? 0;
-      if (key === "sendVarbit") return (id, value) => { varbits.set(id, value); return sender; };
-      if (key === "sendInterfaceScript") return (script, args) => { player.scripts.set(script, args); return sender; };
+      if (key === "sendVarbit") return (id, value) => { varbits.set(id, value); player.sent.push([id, value]); return sender; };
+      if (key === "sendInterfaceScript") return (script, args) => { player.scripts.set(script, args); player.sent.push([script, args]); return sender; };
       if (key === "sendInterfaceRemoval") return () => { status = PlayerStatus.NONE; interfaceId = -1; return sender; };
       if (key === "sendTypedMessage") return (type, text) => { player.typed.push([type, text]); return sender; };
       return () => sender;
@@ -50,6 +53,7 @@ function createPlayer(name, index, delay, bot = false) {
     messages: [],
     typed: [],
     scripts: new Map(),
+    sent: [],
     getUsername: () => name, getDisplayName: () => name, getIndex: () => index,
     getSession: () => ({ sendClientPacket: () => true }),
     getPacketSender: () => sender,
@@ -81,7 +85,7 @@ function bothAccept(alice, bob) {
   }
 }
 
-function startTrade(t, aliceDelay = 1, bobDelay = 1) {
+function startTrade(t, aliceDelay = DELAY_ON, bobDelay = DELAY_ON) {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
   const alice = createPlayer("alice", 1, aliceDelay);
   const bob = createPlayer("bob", 2, bobDelay);
@@ -96,7 +100,7 @@ function startTrade(t, aliceDelay = 1, bobDelay = 1) {
 
 const state = (player) => player.getTrading().getState();
 
-test("the row is in settings.json on varbit 13130, on by default", () => {
+test("the row is in settings.json on varbit 13130, with live's 1 (unticked) for a new account", () => {
   assert.deepEqual(settingsJson[205], { name: "Accept trade delay", varbit: DELAY_VARBIT, default: 1 });
 });
 
@@ -153,7 +157,7 @@ function showCountdown(t, elapsed) {
 }
 
 test("the native Accept countdown tracks the server deadline and each player setting", (t) => {
-  const { alice, bob } = startTrade(t, 0, 1);
+  const { alice, bob } = startTrade(t, DELAY_OFF, DELAY_ON);
   const countdown = (player) => player.getPacketSender().getVarbit(COUNTDOWN_VARBIT);
   assert.equal(countdown(alice), 0);
   assert.equal(countdown(bob), 6);
@@ -184,22 +188,22 @@ test("declining during the countdown clears it for both sides without restarting
 });
 
 test("each player's own setting decides their delay", (t) => {
-  const { alice, bob } = startTrade(t, 0, 1);
+  const { alice, bob } = startTrade(t, DELAY_OFF, DELAY_ON);
   bothAccept(alice, bob);
   assert.equal(state(alice), TradeState.ACCEPTED_TRADE_SCREEN, "Alice has the delay off");
   assert.equal(state(bob), TradeState.TRADE_SCREEN, "Bob waits");
 });
 
 test("with the delay off for both, Accept works straight after a change", (t) => {
-  const { alice, bob } = startTrade(t, 0, 0);
+  const { alice, bob } = startTrade(t, DELAY_OFF, DELAY_OFF);
   bothAccept(alice, bob);
   assert.equal(state(alice), TradeState.CONFIRM_SCREEN);
 });
 
 test("a bot with the delay on waits as a player does: its own setting, no exception", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
-  const bot = createPlayer("bot", 1, 1, true);
-  const alice = createPlayer("alice", 2, 1);
+  const bot = createPlayer("bot", 1, DELAY_ON, true);
+  const alice = createPlayer("alice", 2, DELAY_ON);
   bot.getInventory().adds(LOBSTER, 1);
   bot.getTrading().requestTrade(alice);
   alice.getTrading().requestTrade(bot);
@@ -213,8 +217,8 @@ test("a bot with the delay on waits as a player does: its own setting, no except
 
 test("the request and the finished trade send live's trade-type lines (rsprox 227/00548.txt:3891, :4488)", (t) => {
   t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
-  const alice = createPlayer("alice", 1, 0);
-  const bob = createPlayer("bob", 2, 0);
+  const alice = createPlayer("alice", 1, DELAY_OFF);
+  const bob = createPlayer("bob", 2, DELAY_OFF);
   alice.getInventory().adds(LOBSTER, 1);
   alice.getTrading().requestTrade(bob);
   assert.deepEqual(alice.typed, [[102, "Sending trade offer..."]]);
@@ -231,4 +235,47 @@ test("the request and the finished trade send live's trade-type lines (rsprox 22
     assert.deepEqual(player.typed.at(-1), [102, "Accepted trade."], player.getUsername());
     assert.ok(!player.messages.includes("Trade accepted!"), player.getUsername());
   }
+});
+
+const reduced = (player) => [OWN_REDUCED, OTHER_REDUCED].map((id) => player.getPacketSender().getVarbit(id));
+const marks = (player) => player.sent.filter(([id]) => id === SLOT_CHANGED).map(([, args]) => args);
+
+test("taking an item out marks the offer and its slot for both, until the trade ends (rsprox 231/3055 t682-707)", (t) => {
+  const { alice, bob } = startTrade(t, DELAY_OFF, DELAY_OFF);
+  const trade = alice.getTrading();
+  assert.deepEqual([reduced(alice), reduced(bob)], [[0, 0], [0, 0]], "adding marks nothing");
+  alice.sent.length = bob.sent.length = 0;
+
+  trade.handleItem(LOBSTER, 1, 1, trade.getContainer(), alice.getInventory());
+  assert.deepEqual([reduced(alice), reduced(bob)], [[1, 0], [0, 1]]);
+  assert.deepEqual([marks(alice), marks(bob)], [[[0, 1]], [[1, 1]]]);
+  for (const player of [alice, bob]) {
+    const ids = player.sent.map(([id]) => id);
+    assert.ok(ids.findIndex((id) => id === OWN_REDUCED || id === OTHER_REDUCED) < ids.indexOf(SLOT_CHANGED), "the varbit comes first");
+  }
+
+  offer(alice, LOBSTER, 1);
+  assert.deepEqual([reduced(alice), reduced(bob)], [[1, 0], [0, 1]], "putting it back does not clear the mark");
+  assert.equal(marks(bob).length, 1);
+  bothAccept(alice, bob);
+  assert.equal(state(bob), TradeState.CONFIRM_SCREEN);
+  assert.deepEqual([reduced(alice), reduced(bob)], [[1, 0], [0, 1]], "the second screen reads it too");
+  bob.getTrading().closeTrade();
+  assert.deepEqual([reduced(alice), reduced(bob)], [[0, 0], [0, 0]]);
+});
+
+test("a lowered stack and every slot of a Remove-5 are marked, whoever offered them", (t) => {
+  const { alice, bob } = startTrade(t, DELAY_OFF, DELAY_OFF);
+  const coins = bob.getTrading();
+  coins.handleItem(COINS, 50, 0, coins.getContainer(), bob.getInventory());
+  assert.equal(coins.getContainer().getAmount(COINS), 150);
+  assert.deepEqual([reduced(alice), reduced(bob)], [[0, 1], [1, 0]]);
+  assert.deepEqual([marks(alice), marks(bob)], [[[1, 0]], [[0, 0]]]);
+  alice.sent.length = bob.sent.length = 0;
+  const lobsters = alice.getTrading();
+  lobsters.handleItem(LOBSTER, 5, 1, lobsters.getContainer(), alice.getInventory());
+  assert.deepEqual([reduced(alice), reduced(bob)], [[1, 1], [1, 1]]);
+  assert.deepEqual(marks(bob), [[1, 0], [1, 1], [1, 2]]);
+  assert.deepEqual(marks(alice), [[0, 0], [0, 1], [0, 2]]);
+  bob.getTrading().closeTrade();
 });

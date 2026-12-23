@@ -597,6 +597,15 @@ export class CombatFactory {
         return target.isNeedsPlacement() && !(target.isNpc() && target.getAsNpc().isTeleportingWithoutJump?.() === true);
     }
 
+    /**
+     * Whether a hit due now misses `target` because it was placed elsewhere this tick. One who only went through a door,
+     * over an obstacle or was pushed takes it: live, hits land on the tick of such a move (rsprox 227/910370
+     * t4197, 11 tiles over the God Wars Dungeon's river, hit for 6 and 8; 227/910406 t6254, 7 tiles through a web).
+     */
+    private static placedOutOfReach(target: Mobile): boolean {
+        return CombatFactory.beingPlaced(target) && !(target.isPlayer() && target.getAsPlayer().isCrossing?.() === true);
+    }
+
     static validTarget(attacker: Mobile, target: Mobile) {
         if (attacker == null || target == null || attacker === target) {
             return false;
@@ -1128,7 +1137,7 @@ export class CombatFactory {
             return;
         }
 
-        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
+        if (target.isUntargetable() || CombatFactory.placedOutOfReach(target)) {
             // If target is teleporting or needs placement, don't register the hit.
             return;
         }
@@ -1208,7 +1217,7 @@ export class CombatFactory {
         }
 
         // If target is teleporting or needs placement, don't continue to add the hit.
-        if (target.isUntargetable() || CombatFactory.beingPlaced(target)) {
+        if (target.isUntargetable() || CombatFactory.placedOutOfReach(target)) {
             return;
         }
 

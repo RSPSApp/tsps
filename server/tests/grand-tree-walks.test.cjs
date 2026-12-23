@@ -406,3 +406,44 @@ test("a teleport out of the cell before the King comes leaves his talk behind", 
   h.ticks(f, 15);
   assert.deepEqual([h.shown(f), stage(f)], [null, 70]);
 });
+
+/** Continues every line until the talk is over; returns what was said. */
+async function talkOut(f) {
+  const from = f.said.length;
+  for (let i = 0, quiet = 0; i < 120 && quiet < 10; i++) {
+    const line = h.shown(f);
+    assert.notEqual(line?.who, "menu", line?.text);
+    quiet = line ? 0 : quiet + 1;
+    if (line) await h.continueLine(f);
+    else h.tick(f);
+  }
+  return f.said.slice(from).map((line) => line.text);
+}
+const CHARLIE = 1428, CHARLIE_AT = [2464, 3495, 3], OUTSIDE = [2465, 3496, 3];
+
+test("a player back in the cell without the King is freed through Charlie, and the quest moves on", async (t) => {
+  const f = actor(t, CELL, 70); // logged in where they left, before the King spoke
+  await h.talk(f, h.spawn(f, CHARLIE, CHARLIE_AT));
+  await until(f, "Traveller please accept my apologies!");
+  assert.equal(stage(f), 70);
+  await until(f, "I'm afraid Glough has placed guards");
+  assert.deepEqual([at(f), stage(f)], [OUTSIDE, 80], "out, and the stage moves with the King's line, as in his own talk");
+  const said = await talkOut(f);
+  assert.ok(said.includes("I'm sorry again Traveller!"));
+  assert.deepEqual([stage(f), blocked(f), near(f, KING, 12).length], [80, false, 0], "the King leaves");
+});
+
+test("outside the cell Charlie's talk stops before the King, and another arrest still frees the player", async (t) => {
+  // Not arrested yet, or let out by Charlie's talk while it left the stage at 70.
+  const f = actor(t, OUTSIDE, 70);
+  await h.talk(f, h.spawn(f, CHARLIE, CHARLIE_AT));
+  await until(f, "It's Glough!");
+  const said = await talkOut(f);
+  assert.equal(said.at(-1), "Thanks Charlie!");
+  assert.deepEqual([stage(f), near(f, KING, 12).length], [70, 0]);
+  const again = await begin(t, "the escort");
+  await go(again);
+  ticksTo(again, again.tick, "Traveller please accept my apologies!");
+  await talkOut(again);
+  assert.deepEqual([at(again), stage(again), near(again, KING, 12).length], [OUTSIDE, 80, 0]);
+});

@@ -294,8 +294,20 @@ function endBurns(target) {
   for (const task of running) task.stop();
 }
 
+/**
+ * "league-pacts:burn" { target, allow }: whether this burn takes hold of the target. Answered by content that has a
+ * reason to refuse it (the Moons of Peril, Wiki: immune to strong burns); nothing else is refused, as no page or
+ * recording says the pact's burn stops at any other monster.
+ */
+function burnAllowed(target) {
+  const query = { target, allow: true };
+  Common.api.emitCustomEvent("league-pacts:burn", query);
+  return query.allow !== false;
+}
+
 /** One burn: 1 damage every 4 ticks, 10 in all; a target holds 5 at most. Its damage is the caster's, so a burn's kill is theirs. */
 function applyBurn(attacker, target) {
+  if (!burnAllowed(target)) return;
   let running = burns.get(target);
   if (!running) burns.set(target, (running = new Set()));
   if (running.size >= MAX_BURNS) return;

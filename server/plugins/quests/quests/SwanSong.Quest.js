@@ -60,6 +60,7 @@
  */
 module.exports = function registerSwanSongQuest(api) {
   const { giveReward } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const {
     Animation,
     GameObject,
@@ -863,7 +864,7 @@ module.exports = function registerSwanSongQuest(api) {
         return;
 
       case "wy4re3": // Teleported to the Fishing Colony.
-        if (npcId !== MALIGNIUS_NPC_ID) return;
+        if (npcId !== MALIGNIUS_NPC_ID || !talkMaySetOff(event)) return;
         event.handled = true;
         player.moveTo(
           new Location(COLONY_LANDING_TILE.x, COLONY_LANDING_TILE.y, COLONY_LANDING_TILE.z)

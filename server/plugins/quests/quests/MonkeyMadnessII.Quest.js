@@ -133,6 +133,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     TeleportType,
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const platform = require("../monkeymadnessii/Platform.MonkeyMadnessII");
   let ride;
 
@@ -1442,6 +1443,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     }
     if (npcId === BOAT_GUARD_ID && option === "Can I visit the platform?") {
       if (stageOf(player) >= STAGE_GARKOR_PLATFORM) {
+        if (!talkMaySetOff(event)) return;
         player.moveTo(PLATFORM_ENTRY);
         player.sendMessage("The monkey rows you out to the construction platform.");
         if (stageOf(player) < STAGE_PLATFORM) advance(player, STAGE_PLATFORM);
@@ -1452,7 +1454,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     }
     if ((npcId === GLOUGH_CAVERN_ID || ZOOKNOCK_IDS.has(npcId))
       && option === "Yes." && stageOf(player) >= STAGE_ZOOKNOCK_SAVED) {
-      player.moveTo(GRAND_TREE_KING);
+      if (talkMaySetOff(event)) player.moveTo(GRAND_TREE_KING);
       return;
     }
   }

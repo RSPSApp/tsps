@@ -505,6 +505,21 @@ test("a new click can't cancel a pending outcome or stun, and a lost stun never 
     assert.deepEqual(log, ["spam: You attempt to pick the man's pocket."]);
 });
 
+// rsprox.com 3bff7d1d321e45c3ad668aed1297a52e, ticks 2202-2272: a game message, once a click, and no attempt.
+test('in combat a pickpocket is refused with the recorded line and never starts', (t) => {
+    const who = player({ level: 99 });
+    const said = [];
+    who.sendMessage = (text) => said.push(text);
+    t.mock.method(combat, 'inCombat', (mobile) => mobile === who);
+    submitted.length = 0;
+    log.length = 0;
+    for (let click = 1; click <= 2; click++) {
+        Thieving._test.pickpocket({ player: who, npc: npc(), npcId: 0, definition: { getName: () => 'Man' } });
+        assert.deepEqual(said, Array(click).fill("You can't pickpocket during combat."));
+    }
+    assert.deepEqual([log, submitted], [[], []]);
+});
+
 test('a stun blocks pickpocketing for 8 of its 9 ticks', (t) => {
     const blocked = attempt(t, { who: player({ level: 1, stunLeft: 2 }) });
     assert.deepEqual([blocked.click, blocked.next], [[], []], 'two ticks of the stun left: no attempt');

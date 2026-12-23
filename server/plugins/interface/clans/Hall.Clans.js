@@ -47,11 +47,16 @@ let api = null;
 let core = null;
 const halls = new Map();
 const hallOfPlayer = new Map();
+/** Players whose coffers are being settled now. */
+const settling = new WeakSet();
 
 function init(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
   pluginApi.persistAttribute(COFFER_SEQUENCE_ATTRIBUTE, 0);
+  pluginApi.onCustomEvent("journals:settle", (request) => {
+    if (!recoverCoffer(request.player)) request.settled = false;
+  });
 }
 
 function hallFor(clan) {
@@ -229,9 +234,10 @@ function plainCoinSlot(inventory) {
   return inventory.getItems().findIndex(isPlainCoins);
 }
 
-/** The player's plain coins, as { container, slot, amount }: in the inventory, then the bank. */
+/** The player's plain coins, as { container, slot, amount }: in the inventory, then the bank (its search tab repeats the others). */
 function plainCoinsOf(player) {
-  return [player.getInventory(), ...player.getBanks()].filter(Boolean).flatMap((container) => container.getItems()
+  const tabs = player.getBanks().filter((_, tab) => tab !== core.Bank.BANK_SEARCH_TAB_INDEX);
+  return [player.getInventory(), ...tabs].filter(Boolean).flatMap((container) => container.getItems()
     .flatMap((item, slot) => (isPlainCoins(item) && item.getAmount() > 0 ? [{ container, slot, amount: item.getAmount() }] : [])));
 }
 
@@ -269,36 +275,58 @@ function forgetOnceDurable(player) {
     .catch((error) => console.error("[clans] Keeping coffer journal entries: the player save isn't durable yet", error));
 }
 
+/** Whether what else the player has in a journal is settled: it can give them what they owe here. */
+function settledElsewhere(player) {
+  const request = { player, settled: true };
+  api.emitCustomEvent("journals:settle", request);
+  return request.settled;
+}
+
 /**
  * At login, and before the coffer opens: undoes what the player's save doesn't hold, and lets the rest
  * go once it is stored. A deposit others have since spent is made up from the player's own coins, and
  * what the coffer has no room for goes to them; that part is an entry of its own until their save has
- * it. False when it couldn't be written: the coffers and the player then stay as they were.
+ * it. Their coffers are one sum: what one gives can make up for another. False when it couldn't be
+ * written: the coffers and the player then stay as they were.
  */
 function recoverCoffer(player) {
+  if (settling.has(player)) return true;
+  settling.add(player);
+  try {
+    return settleCoffers(player);
+  } finally {
+    settling.delete(player);
+  }
+}
+
+function settleCoffers(player) {
   const character = characterOf(player);
   const saved = sequenceOf(player);
   const isLost = (entry) => isCharacter(entry, character) && entry.sequence > saved;
-  const open = [...Store.all()].filter((clan) => clan.cofferJournal?.some(isLost));
-  let carried = open.length ? plainCoinsOf(player).reduce((sum, { amount }) => sum + amount, 0) : 0;
-  const owed = [];
-  const changes = open.map((clan) => {
+  // `left`: what the coffer is short of (above 0), or has no room for (below 0).
+  const parts = [...Store.all()].filter((clan) => clan.cofferJournal?.some(isLost)).map((clan) => {
     const undone = clan.cofferJournal.filter(isLost).reduce((sum, { delta }) => sum - delta, coins(clan));
     const coffer = Math.max(0, Math.min(MAX_COINS, undone));
-    const own = Math.min(coffer - undone, carried);
-    const cofferJournal = clan.cofferJournal.filter((entry) => !isLost(entry));
-    if (own !== 0) {
-      cofferJournal.push({ ...character, sequence: saved + 1, delta: own });
-      owed.push(own);
-      carried -= Math.max(0, own);
-    }
-    return { clan, coffer, cofferJournal };
+    return { clan, coffer, left: coffer - undone };
   });
-  if (open.length) {
+  if (parts.length) {
+    const held = () => plainCoinsOf(player).reduce((sum, { amount }) => sum + amount, 0);
+    const short = parts.reduce((sum, { left }) => sum + left, 0);
+    if (short > held() && !settledElsewhere(player)) return false;
+    let carried = parts.reduce((sum, { left }) => sum - Math.min(0, left), held());
+    let owed = 0;
+    const changes = parts.map(({ clan, coffer, left }) => {
+      const own = Math.min(left, carried);
+      const cofferJournal = clan.cofferJournal.filter((entry) => !isLost(entry));
+      if (own !== 0) cofferJournal.push({ ...character, sequence: saved + 1, delta: own });
+      carried -= Math.max(0, own);
+      owed += own;
+      return { clan, coffer, cofferJournal, own };
+    });
     if (!writeCoffers(changes)) return false;
-    if (owed.length) {
+    if (changes.some(({ own }) => own !== 0)) {
       player.setAttribute(COFFER_SEQUENCE_ATTRIBUTE, saved + 1);
-      for (const own of owed) settleCoins(player, own);
+      settleCoins(player, owed);
       api.emitCustomEvent("persistence:save", { player, reason: "clan-coffer" });
     }
     for (const { clan } of changes) sendCofferToAll(clan);

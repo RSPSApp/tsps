@@ -1,0 +1,232 @@
+// Escape, the run orb, a quest list row, a side tab, a walk, a world click and an emote during a quest scene's lines
+// (holdSceneClicks in plugins/quests/QuestScenes.js). Each scene goes on only from its line's continue, so a click that
+// closed one left the player held in the scene. Real players, packets, dialogue and maps.
+// From server/: node --test tests/quest-scene-clicks.test.cjs
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { STATE_ATTRIBUTE, STAGE: BCS } = require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands");
+const Hallowvale = require("../plugins/quests/hallowvale/State.DarknessOfHallowvale");
+const { AreaManager } = require("../dist/game/model/areas/AreaManager");
+
+const CUTSCENE = 542, RUN_VARP = 173, QUEST_LIST = 399, QUEST_ROW = 1, EMOTES = 216, COINS = 995;
+const ICTHLARIN_VARBITS = "icthlarins-little-helper:varbits";
+let api;
+
+before(async () => {
+  await h.setup([[2598, 3084], [3315, 2778], [2795, 3420], [3609, 3186], [3522, 3357], [3572, 3331], [3391, 3480], [3617, 3530],
+    [3378, 2792], [3340, 2725], [3412, 2848], [3437, 9245], [3400, 9248], [2809, 3354], [3158, 3430], [2333, 4646], [1465, 9632],
+    [1615, 4828], [2647, 3221], [3107, 9563], [3214, 3425], [3281, 2772], [3290, 2804], [3511, 2970], [3306, 9199], [3087, 9260]], { definitions: true });
+  api = h.PM.createApi("QuestSceneClicksTest");
+  // The world tick's part the harness leaves out: a scene's own NPCs near the player, and their walks.
+  const tick = h.tick;
+  h.tick = (f) => {
+    tick(f);
+    const own = [...h.core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player || f.npcs.includes(npc));
+    h.core.World.updateLocalNpcs(f.player, own);
+    for (const npc of own) {
+      npc.setNeedsPlacement(false);
+      npc.getMovementQueue().process();
+    }
+  };
+});
+after(() => h.teardown());
+
+const action = (npcId, stepId) => (f) => { api.emitCustomEvent("npc-dialogue:action", { player: f.player, npcId, stepId }); };
+const talk = (id, tile) => (f) => h.talk(f, h.spawn(f, id, tile));
+const start = (npc) => (f) => { api.emitCustomEvent("npc-dialogue:start", { player: f.player, npcId: h.core.NpcIdentifiers[npc] }); };
+const objectId = (id) => typeof id === "string" ? h.core.ObjectIdentifiers[id] : id;
+const click = (id, option, [x, y, z]) => (f) => {
+  const location = new h.core.Location(x, y, z);
+  assert.equal(h.PM.emitObjectInteraction({ player: f.player, object: new h.core.GameObject(objectId(id), location, 10, 0, null), objectId: objectId(id),
+    location, definition: h.core.ObjectDefinition.forId(objectId(id)), clickType: 1, option, handled: false }), true);
+};
+/** Charcoal on the papyrus in `slot`, with the sketches already made in their own. */
+const sketch = (slot, made) => (f) => {
+  const inventory = f.player.getInventory(), CHARCOAL = 973, PAPYRUS = 970;
+  inventory.set(14, new h.core.Item(CHARCOAL, 1));
+  for (const at of [15, 16, 17]) inventory.set(at, new h.core.Item(made[at] ?? PAPYRUS, 1));
+  h.PM.emitItemOnItem({ player: f.player, usedItem: inventory.getItems()[14], usedItemId: CHARCOAL, usedItemSlot: 14,
+    usedWithItem: inventory.getItems()[slot], usedWithItemId: PAPYRUS, usedWithItemSlot: slot, handled: false });
+};
+const hallowvale = (stage, varbits = {}) => ({ key: "darkness_of_hallowvale", stage, attributes: {
+  [Hallowvale.SAVE_VERSION_ATTRIBUTE]: 1, [Hallowvale.VARS_ATTRIBUTE]: { ...Hallowvale.impliedVarbits(stage), ...varbits } } });
+const { STAGE: DOH, VARBIT: DOH_VARBIT } = Hallowvale;
+
+/** A vyrewatch beside the player takes an interest in them. */
+function vyrewatch(f) {
+  h.spawn(f, 3717, [3609, 3187, 0]);
+  const random = Math.random;
+  Math.random = () => 0;
+  try { for (let i = 0; i < 2; i++) AreaManager.process(f.player); } finally { Math.random = random; }
+}
+
+/** Into Klenter's pyramid with the cat, then the eastern room's door. */
+async function ceremony(f) {
+  const { VARBIT } = require("../plugins/quests/icthlarin/State.IcthlarinsLittleHelper");
+  f.player.setAttribute(ICTHLARIN_VARBITS, { [VARBIT.JAR]: 2, [VARBIT.KLENTER]: 1, [VARBIT.PRIESTS]: 1 });
+  api.emitCustomEvent("pets:summon", { player: f.player, itemId: 1562, summoned: false, following: false });
+  await h.dispatch(f, { type: "object_option", id: 6614, x: 3294, y: 2778, clickType: 1 });
+  for (let i = 0; i < 60 && !f.player.getArea()?.sourceTile; i++) h.shown(f)?.text ? await h.continueLine(f) : h.tick(f);
+  h.ticks(f, 3);
+  const area = f.player.getArea();
+  f.player.moveTo(area.sourceTile(3306, 9200, 0));
+  h.tick(f);
+  const door = area.sourceTile(3306, 9199, 0);
+  await h.dispatch(f, { type: "object_option", id: 44060, x: door.getX(), y: door.getY(), clickType: 1 });
+}
+
+/** Into the tomb's copy and through its upper door. */
+async function championDoor(f) {
+  const { LOC } = require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands");
+  await h.clickObject(f, LOC.TOMB_ENTRANCE, [3408, 2847]);
+  for (let i = 0; i < 60 && (h.shown(f) || f.player.getLocation().getX() < 6400); i++) h.shown(f)?.text ? await h.continueLine(f) : h.tick(f);
+  h.ticks(f, 3);
+  const off = [f.player.getLocation().getX() - 3445, f.player.getLocation().getY() - 9248];
+  f.player.moveTo(new h.core.Location(3433 + off[0], 9248 + off[1], 2));
+  h.tick(f);
+  await h.clickObject(f, LOC.DOOR_UPPER_OUTER, [3432 + off[0], 9248 + off[1], 2]);
+}
+
+/** `held`: the lines the scene waits on; `done`: the stage it leaves the player at. */
+const SCENES = [
+  { name: "Animal Magnetism, the chicken chase", key: "animal_magnetism", at: [3618, 3530, 0], stage: 80, amulet: true, done: 100, held: 10,
+    quests: ["the_restless_ghost", "ernest_the_chicken", "priest_in_peril"], start: talk(4415, [3617, 3530, 0]) },
+  { name: "Beneath Cursed Sands, the necropolis", key: "beneath_cursed_sands", at: [3379, 2792, 0], stage: BCS.CAMP, done: BCS.NECROPOLIS, held: 7,
+    quests: ["contact"], start: (f) => talk(require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands").NPC.MAISA_CAMP, [3378, 2792, 0])(f), pick: "Let's go." },
+  { name: "Beneath Cursed Sands, the champion", key: "beneath_cursed_sands", at: [3412, 2848, 0], stage: BCS.UPPER_DOOR, done: BCS.CHAMPION, held: 6,
+    quests: ["contact"], attributes: { [STATE_ATTRIBUTE]: 0 }, start: championDoor },
+  { name: "Contact!, the bridge", key: "contact", at: [3281, 2772, 0], stage: 0, done: 20, held: 11, start: action(4206, "DFAYNr") },
+  { name: "Contact!, Osman and Jex", key: "contact", at: [3281, 2772, 0], stage: 70, done: 90, held: 2, start: action(4206, "CtRXdK") },
+  { name: "Darkness of Hallowvale, the werewolves", ...hallowvale(DOH.DREZEL_TALKED, { [DOH_VARBIT.BUSH]: 1 }), at: [3391, 3480, 0], done: DOH.WEREWOLVES_SEEN,
+    held: 5, start: click(17989, "Search", [3391, 3481, 0]) },
+  { name: "Darkness of Hallowvale, the western sketch", ...hallowvale(DOH.NORTH_SKETCHED, { [DOH_VARBIT.SAFALAAN_VISIBLE]: 2 }), at: [3522, 3357, 0],
+    done: DOH.WEST_SKETCHED, held: 10, start: sketch(15, { 17: 9646 }) },
+  { name: "Darkness of Hallowvale, the ambush and Sarius", ...hallowvale(DOH.WEST_SKETCHED, { [DOH_VARBIT.SAFALAAN_VISIBLE]: 2 }), at: [3572, 3331, 0],
+    done: DOH.SARIUS_TALKED, held: 3, start: sketch(16, { 15: 9647, 17: 9646 }) },
+  { name: "Defender of Varrock, the finale", key: "defender_of_varrock", at: [3214, 3425, 0], stage: 50, done: 56, held: 6,
+    start: action(5215, "eUroT0") },
+  { name: "Desert Treasure II, the vault", key: "desert_treasure_ii", at: [3511, 2971, 0], stage: 1, done: 1, held: 1,
+    attributes: { "desert-treasure-ii:vault-scene": true }, start: click("VAULT_DOOR_2", "Open", [3511, 2970, 0]) },
+  { name: "Desert Treasure II, the altar", key: "desert_treasure_ii", at: [3087, 9260, 0], stage: 7, done: 7, held: 12,
+    attributes: { "desert-treasure-ii:final-cell-active": true, "desert-treasure-ii:final-cell-chest": true }, start: click("ALTAR_91", "Inspect", [3086, 9259, 0]) },
+  { name: "Enlightened Journey, the first experiment", key: "enlightened_journey", at: [2809, 3355, 0], stage: 20, done: 40, held: 6, items: ["ORIGAMI_BALLOON"],
+    start: start("AUGUSTE") },
+  { name: "Enlightened Journey, the second experiment", key: "enlightened_journey", at: [2809, 3355, 0], stage: 40, done: 60, held: 1,
+    items: ["PAPYRUS", "PAPYRUS", "POTATOES_10_"], start: start("AUGUSTE"), pick: "Yes, I have them here." },
+  { name: "The Hand in the Sand, the sandpit", key: "hand_in_the_sand", at: [2598, 3084, 0], stage: 130, done: 140, held: 2, items: ["BUCKET_OF_SAND"],
+    start: async (f) => {
+      f.player.getInventory().adds(h.core.ItemIdentifiers.EARTH_RUNE, 5);
+      await h.clickObject(f, 6847, [2598, 3085]);
+    } },
+  { name: "Icthlarin's Little Helper, the ceremony", key: "ictlharins_little_helper", at: [3294, 2779, 0], stage: 19, done: 22, held: 14, quests: ["gertrudes_cat"],
+    items: ["HOLY_SYMBOL_3"], start: ceremony },
+  { name: "Misthalin Mystery, the first night", key: "misthalin_mystery", at: [1615, 4828, 0], stage: 15, done: 20, held: 21,
+    start: (f) => { h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false }); } },
+  { name: "Perilous Moons, the Eclipse Moon", key: "perilous_moons", at: [1465, 9632, 0], stage: 28, done: 29, held: 3, attributes: { "moons-of-peril:no-warning": true },
+    start: (f) => { require("../plugins/bosses/moonsofperil/Arena.MoonsOfPeril").enter(f.player, "eclipse"); } },
+  { name: "Romeo & Juliet, Juliet's room", key: "romeo_and_juliet", at: [3158, 3426, 1], stage: 50, done: 60, held: 15, items: ["CADAVA_POTION"], start: action(6268, "LEub3y") },
+  { name: "Romeo & Juliet, the crypt", key: "romeo_and_juliet", at: [3215, 3425, 0], stage: 60, done: 100, held: 12, start: action(5037, "UCaOJi") },
+  { name: "Temple of the Eye, the incantation", key: "temple_of_the_eye", at: [3104, 9570, 0], stage: 85, done: 100, held: 24, start: (f) => action(h.core.NpcIdentifiers.ARCHMAGE_SEDRIDOR, "DLPFdT")(f) },
+  { name: "Tower of Life, the creation", key: "tower_of_life", at: [2648, 3221, 2], stage: 10, done: 11, held: 42, start: click(17974, "Climb-up", [2647, 3221, 2]) },
+];
+
+const blocked = (f) => f.player.getMovementQueue().isMovementBlocked();
+const inScene = (f) => blocked(f) || f.player.getPacketSender().getVarbit(CUTSCENE) === 1;
+const waiting = (f) => !!h.shown(f)?.text && f.player.getDialogueManager().isActive();
+const widget = (group, child, op, extra = {}) => ({ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, buttonNum: op, opId: op, slot: 0, ...extra });
+const CLICKS = {
+  Escape: () => ({ type: "interface_close" }),
+  "the run orb": (f) => ({ type: "varp_transmit", varpId: RUN_VARP, value: f.player.isRunningReturn() ? 0 : 1 }),
+  "a quest list row": () => widget(QUEST_LIST, 7, 2, { slot: QUEST_ROW }),
+  "a side tab": () => widget(EMOTES, 2, 1),
+  "a walk": (f) => ({ type: "move", worldX: f.player.getLocation().getX() + 1, worldY: f.player.getLocation().getY(), modifierFlags: 0, run: false }),
+  "a world click": (f) => ({ type: "object_option", id: 1, x: f.player.getLocation().getX() + 1, y: f.player.getLocation().getY(), clickType: 1 }),
+  "an emote": () => ({ type: "emote", index: 0, loop: false }),
+};
+
+/** Sends the packet and runs the turn's queue, where a widget click is handled. */
+async function send(f, packet) {
+  await f.connection.dispatch([packet]);
+  f.connection.processTurnPackets();
+}
+async function begin(t, scene) {
+  h.key = scene.key;
+  const f = h.actor(t, { at: scene.at, stage: scene.stage, amulet: scene.amulet, done: scene.quests ?? [], attributes: scene.attributes,
+    items: [COINS, ...(scene.items ?? []).map((name) => h.core.ItemIdentifiers[name])] });
+  // The stage change can rewrite what a save would hold.
+  for (const [key, value] of Object.entries(scene.attributes ?? {})) f.player.setAttribute(key, value);
+  await scene.start(f);
+  return f;
+}
+async function step(f, scene) {
+  const line = h.shown(f);
+  if (line?.who === "menu") return h.choose(f, scene.pick ?? line.text.split("|")[0]);
+  return waiting(f) ? h.continueLine(f) : h.tick(f);
+}
+
+for (const scene of SCENES) {
+  test(`${scene.name}: no click closes a line the scene waits on`, async (t) => {
+    const f = await begin(t, scene);
+    const lines = new Set();
+    let clear = 0;
+    for (let i = 0; i < 400 && clear < 15; i++) {
+      if (inScene(f) && waiting(f) && h.shown(f).who !== "menu") {
+        const line = f.player.getDialogueManager().getCurrent(), { text } = h.shown(f);
+        if (!lines.has(text)) {
+          lines.add(text);
+          for (const [name, packet] of Object.entries(CLICKS)) {
+            await send(f, packet(f));
+            assert.ok(f.player.getDialogueManager().getCurrent() === line && f.player.getPacketSender().getChatboxGroupId() !== -1, `"${text}" after ${name}`);
+          }
+        }
+      }
+      await step(f, scene);
+      clear = inScene(f) || h.stage(f) !== scene.done ? 0 : clear + 1;
+    }
+    assert.equal(h.stage(f), scene.done);
+    assert.equal(inScene(f), false);
+    assert.equal(lines.size, scene.held);
+  });
+}
+
+const HELD_BOX = (f) => f.player.getDialogueManager().isActive() && blocked(f);
+for (const [name, scene] of [
+  ["the vyrewatch's words", { ...hallowvale(DOH.SENT_BACK), at: [3609, 3186, 0], start: vyrewatch, over: (f) => h.shown(f)?.who === "menu" }],
+  ["the searched bush", { ...hallowvale(DOH.DREZEL_TALKED, { [DOH_VARBIT.BUSH]: 1 }), at: [3391, 3480, 0], start: click(17989, "Search", [3391, 3481, 0]),
+    over: (f) => f.player.getPrivateArea() !== null }],
+]) {
+  test(`Darkness of Hallowvale, ${name}: no click closes the box that lets the player go on`, async (t) => {
+    const f = await begin(t, scene);
+    let boxes = 0;
+    for (let i = 0; i < 40 && !scene.over(f); i++) {
+      if (HELD_BOX(f)) {
+        boxes++;
+        for (const packet of Object.values(CLICKS)) await send(f, packet(f));
+        assert.ok(HELD_BOX(f));
+      }
+      h.tick(f);
+    }
+    assert.ok(boxes > 0);
+    assert.equal(scene.over(f), true);
+  });
+}
+
+test("the vyrewatch's menu can still be walked off", async (t) => {
+  const f = await begin(t, { ...hallowvale(DOH.SENT_BACK), at: [3609, 3186, 0], start: vyrewatch });
+  for (let i = 0; i < 40 && h.shown(f)?.who !== "menu"; i++) h.tick(f);
+  assert.equal(h.shown(f)?.who, "menu");
+  await send(f, CLICKS["a walk"](f));
+  h.tick(f);
+  assert.notEqual(h.shown(f)?.who, "menu");
+});
+
+test("outside a scene an emote closes the open line, however it is sent", async (t) => {
+  for (const name of ["a side tab", "an emote"]) {
+    const f = await begin(t, { key: "contact", at: [3222, 3218, 0], stage: 0, start: () => {} });
+    f.player.getDialogueManager().startDialogues(new h.core.DialogueChainBuilder().add(new h.core.StatementDialogue(0, "A line.")));
+    assert.equal(f.player.getDialogueManager().isActive(), true);
+    await send(f, CLICKS[name](f));
+    assert.equal(f.player.getDialogueManager().isActive(), false, name);
+  }
+});

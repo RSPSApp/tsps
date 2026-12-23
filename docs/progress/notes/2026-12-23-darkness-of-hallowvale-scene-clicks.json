@@ -1,0 +1,11 @@
+{
+  "item": "Quests/Darkness of Hallowvale",
+  "note": "2026-12-23, branch fix/scene-click-guards: Escape, a world click, the run orb, a side tab click or an emote no longer leaves the player held at the western sketch, the ambush, Sarius' scene, the werewolves' scene and its bush, or a vyrewatch's words. The vyrewatch's menu can still be walked off. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/hallowvale/Errands.DarknessOfHallowvale.js",
+    "server/plugins/quests/hallowvale/Hassle.DarknessOfHallowvale.js",
+    "server/plugins/quests/hallowvale/Sketches.DarknessOfHallowvale.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

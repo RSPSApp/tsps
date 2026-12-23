@@ -119,7 +119,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     TemplatedInstanceArea,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes, standsIn } = require("../QuestScenes");
+  const { createQuestScenes, standsIn, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, {});
   const CAPTURE_TEMPLATES = require("../data/temple-of-the-eye-templates.json").scenes;
   const ARRIVAL_VARIANT = "enter-the-gate-temple-of-the-eye-cutscene";
@@ -841,13 +841,10 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   }
 
   /**
-   * A cutscene ends from its own last lines: Escape or a world click that dropped the chat would
-   * leave the player in it, locked, tinted and with the side tabs closed.
+   * A cutscene ends from its own last lines: a click that dropped the chat would leave the player in it, locked,
+   * tinted and with the side tabs closed. Only while its chat is up: with none, there is nothing for a click to end.
    */
-  function protectScene(event) {
-    // Only while the scene's chat is up: with none, there is nothing for a close to end.
-    if (cinematicTabs.has(event.player) && event.player.getDialogueManager().isActive()) event.handled = true;
-  }
+  const inSceneTalk = (player) => cinematicTabs.has(player) && player.getDialogueManager().isActive();
 
   /** Live's cut: fade to black, the change two ticks later, then the fade back in. */
   function transition(player, change, then) {
@@ -4574,8 +4571,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:menu", titleStartMenu);
-  api.onCustomEvent("interface:close", protectScene);
-  api.onCustomEvent("player:world-input", protectScene);
+  holdSceneClicks(api, inSceneTalk);
   api.onCustomEvent("npc-dialogue:condition", handleCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);

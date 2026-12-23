@@ -20,7 +20,7 @@
  *   later the balloon stands on the platform (zep_multi_basket 2), seen from above in a cutscene on the real map; the
  *   camera climbs away, then the screen fades, and the cutscene ends three ticks later.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 const SCENE_EXIT_ATTRIBUTE = "quest.enlightened_journey.scene-exit";
 const RATE = (rate) => ({ rate, rate2: rate });
@@ -279,16 +279,8 @@ function createScenes(api, ctx) {
     };
   }
 
-  /**
-   * Escape, or a click on the world, while a scene plays keeps its conversation: the scene's way back hangs on its last
-   * line, so a dropped chat would leave the player held in the copy (Tower of Life's protectScene does the same). Ours:
-   * no recording presses Escape or clicks the world in these scenes.
-   */
-  function keepChat(event) {
-    if (playing.has(event.player)) event.handled = true;
-  }
-  api.onCustomEvent("interface:close", keepChat);
-  api.onCustomEvent("player:world-input", keepChat);
+  /** The scenes go on only from their lines' continues, so a dropped chat would leave the player held in the copy. */
+  holdSceneClicks(api, (player) => playing.has(player));
 
   /** A logout while the basket scene plays on the real map: its stage was already saved, the controls come back. */
   function logout(player) {

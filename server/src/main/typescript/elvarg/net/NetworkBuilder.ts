@@ -232,6 +232,11 @@ const EQUIPMENT_STATS_GROUP_ID = 84;
 const PRAYER_BOOK_GROUP_ID = 541;
 const EMOTES_GROUP_ID = 216;
 const EMOTE_CONTENTS_CHILD = 2;
+/** A play on the emote tab, for the "emote" message, which carries only the emote's slot. */
+const emoteTabClick = (slot: number) => ({
+  type: "widget_action" as const, widgetId: (EMOTES_GROUP_ID << 16) | EMOTE_CONTENTS_CHILD,
+  groupId: EMOTES_GROUP_ID, childId: EMOTE_CONTENTS_CHILD, buttonNum: 1, slot,
+});
 const COMBAT_AUTO_RETALIATE_CHILD = 32;
 /**
  * The combat tab's special attack bar. Rev 241 moved the visible bar to 57 (under 39); 41 is
@@ -1616,6 +1621,10 @@ export class ClientConnection {
           continue;
         case "emote":
           if (this.player) {
+            // The same click as the emote tab's own, so whatever holds that one (a quest scene) holds this.
+            const emote = { player: this.player, packet: emoteTabClick(packet.index), handled: false };
+            PluginManager.emitCustomEvent("player:widget-action", emote);
+            if (emote.handled) continue;
             this.player.getPacketSender().closeChatForPlayerAction();
             Emotes.doEmote(this.player, packet.index);
           }

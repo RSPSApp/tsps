@@ -107,7 +107,7 @@ module.exports = function registerPerilousMoonsQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   // A copy is left on logout, death or a server stop; this saves the cavern's real landing meanwhile.
   const SCENE_EXIT_ATTRIBUTE = "perilous-moons:scene-exit";
   const Scenes = createQuestScenes(api, { recoveryAttribute: SCENE_EXIT_ATTRIBUTE });
@@ -2485,12 +2485,10 @@ module.exports = function registerPerilousMoonsQuest(api) {
   }
 
   /**
-   * The meeting walks the player and only its last line ends it. A world click or a close (Esc) would
-   * drop the chat and leave the player in the copy, so neither is taken.
+   * The meeting walks the player and only its last line ends it. A click that dropped the chat would
+   * leave the player in the copy, so none is taken.
    */
-  function protectMeeting(event) {
-    if (eclipseMeetings.has(event.player)) event.handled = true;
-  }
+  const inMeeting = (player) => eclipseMeetings.has(player);
 
   /** Quest plugins hear this before FreeMovement (plugins/world): keys do not move the player either. */
   function holdMeetingKeyboard({ player, packet }) {
@@ -2898,9 +2896,8 @@ module.exports = function registerPerilousMoonsQuest(api) {
   api.onNpcInteraction("Builder", { "Talk-to": talkBuilder });
   api.onNpcInteraction("Zuma", { "Talk-to": talkZuma });
   api.onCustomEvent("moons-of-peril:before-enter", handleBeforeMoonEnter);
-  api.onCustomEvent("player:world-input", protectMeeting);
+  holdSceneClicks(api, inMeeting);
   api.onCustomEvent("player:movement-input", holdMeetingKeyboard);
-  api.onCustomEvent("interface:close", protectMeeting);
   api.onCustomEvent("moons-of-peril:can-enter", handleCanEnter);
   api.onCustomEvent("moons-of-peril:killed", handleMoonKilled);
   api.onCustomEvent("moons-of-peril:camps-open", handleCampsOpen);

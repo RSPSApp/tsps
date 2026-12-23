@@ -47,6 +47,13 @@ shorter. Every box with an
 inventory, worn or prayer click made that early closed within a tick of it (some recordings are in the index twice). Examples:
 the pigeon scene (243/1002824 tick 18820, 243/1002939 tick 674) and the Smokey Cave's entrance (237/01161 tick 7790).
 
+## Scenes that wait for a line
+
+Many quest scenes go on only from the continue of their own line, so a click that closed it would leave the player held.
+They register `holdSceneClicks(api, inScene)` (`plugins/quests/QuestScenes.js`): while `inScene(player)` is true, Escape,
+a world click, the run toggle and the clicks that close a chat above do nothing. Ours: no recording shows a player trying
+them there. Leave out the parts where the player is free, such as a fight or a menu that can be walked off.
+
 ## Quest list rows
 
 A row's journal or overview replaces whatever is open. In the recordings of revisions 239-243, all 112

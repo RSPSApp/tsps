@@ -1,5 +1,6 @@
 // Run after `yarn build`: node --test tests/pvp-world-trade-after-combat.test.cjs
-// No trading within 20 ticks of a fight between players on PvP worlds, multi-combat aside (update of 1 October 2025,\n// "Trading Restrictions in PvP"). Real logins, world ticks and trade clicks, every plugin loaded.
+// No trading within 20 ticks of a fight between players on PvP worlds, multi-combat aside (update of 1 October 2025,
+// "Trading Restrictions in PvP"). Real logins, world ticks and trade clicks, every plugin loaded.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
 require("./helpers/isolated-plugin-runtime.cjs")("pvp-world-trade-after-combat");

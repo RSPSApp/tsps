@@ -57,6 +57,9 @@ function relogin(t, f) {
 const PLACES = {
   "Phantom Muspah's lair"(t) {
     const [a, b] = [0, 1].map(() => actor(t, [2909, 10319, 0]));
+    // The first spikes can rise under the player, more than the starting 10 hitpoints take.
+    const skills = a.player.getSkillManager(), { HITPOINTS } = h.core.Skill;
+    skills.setMaxLevel(HITPOINTS, 99, false).setCurrentLevel(HITPOINTS, 99, false);
     require("../plugins/bosses/phantommuspah/Lair.PhantomMuspah").enter(a.player);
     h.ticks(a, 5);
     a.player.getPrivateArea().enter(b.player);

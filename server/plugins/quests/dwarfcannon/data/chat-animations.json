@@ -1,0 +1,99 @@
+{
+  "_source": "The chat animation live sent with each line (if_setanim on chat_left/chat_right), by the transcript variant the line is in (the same words differ between talks) and \"<speaker>|<text>\" (\"player|<text>\" for the player). From the talks in seven rsprox.com recordings, which agree on every line they share: eb578e8de56041d48c724740d2af2a04 t300-342, t529, t538-566, t608, t640-669, t795-811, t917-950, t980-1035, t1123-1150, t1246-1280; a1f3b1aef1b04ca39ea2dc302b13ceec t2323-2364, t2531, t2541-2564, t2597, t2638-2665, t2790-2805, t2923-2955, t2979-3028, t3118-3144, t3253-3283; 835c79e45b2b4b4780a9079678645039 t4693-4740, t5011, t5022-5054, t5093, t5130-5161, t5291-5307, t5436-5474, t5501-5562, t5645-5672, t5776-5800, t5880-5891; 59a6ff70e49b49f29d121f34b536292e t2272-2319, t2646, t2693-2725, t2779, t2826-2864, t2952-2968, t3072-3107, t3142-3216, t3283-3316, t3411-3454; 483e34495bdf4903bddcc1b51892195c t3043-3092, t3432; c35b54b017f44af5bd22eb63602ba855 t1882-1919, t2143, t2178-2205, t2251, t2298-2328, t2416-2429; f2d78b6760e1404bb83717557c94b738 t6778-6820, t6865-6929, t7051-7076, t7177-7212.",
+  "variants": {
+    "captain-lawgof": {
+      "player|Hello.": 588,
+      "Captain Lawgof|Guthix be praised, the cavalry has arrived! Hero, how would you like to be made an honorary member of the Black Guard?": 569,
+      "player|The Black Guard? What's that?": 554,
+      "Captain Lawgof|Hawhaw! 'What's that' [he/she] asks, what a sense of humour! The Black Guard is the finest regiment in the dwarven army. Only the best of the best are allowed to join it and then they receive months of rigorous training.": 599,
+      "Captain Lawgof|However, we are currently in need of a hero, so for a limited time only I'm offering you, a human, a chance to join this prestigious regiment. What do you say?": 598,
+      "player|Sure, I'd be honoured to join.": 567,
+      "Captain Lawgof|That's the spirit! Now trooper, we have no time to waste - the goblins are attacking from the forests to the South. There are so many of them, they are overwhelming my men and breaking through our": 570,
+      "Captain Lawgof|perimeter defences; could you please try to fix the stockade by replacing the broken rails with these new ones?": 569,
+      "player|Sure, sounds easy enough...": 588,
+      "Captain Lawgof|Report back to me once you've fixed the railings.": 588,
+      "player|Yes Sir, Captain!": 567
+    },
+    "fixing-the-railings-inspecting-a-fixed-railing-or-using-a-railing-on-a-fixed-railing": {
+      "player|I've fixed all these railings now.": 567
+    },
+    "fixing-the-railings-talking-to-captain-lawgof-after-fixing-the-railings": {
+      "Captain Lawgof|Well done, trooper! The goblins seems to have stopped getting in. I think you've done the job!": 568,
+      "player|Great, I'll be getting on then.": 567,
+      "Captain Lawgof|What? I'll have you jailed for desertion!": 614,
+      "Captain Lawgof|Besides, I have another commission for you. Just before the goblins over-ran us we lost contact with our watch tower to the South, that's why the goblins managed to catch us unawares. I'd like you to perform": 595,
+      "Captain Lawgof|a covert operation into enemy territory, to check up on the guards we have stationed there.": 593,
+      "Captain Lawgof|They should have reported in by now ...": 596,
+      "player|Okay, I'll see what I can find out.": 588,
+      "Captain Lawgof|Excellent! I have two men there, the dwarf-in-charge is called Gilob, find him and tell him that I'll send him a relief guard just as soon as we mop up these remaining goblins.": 570
+    },
+    "finding-the-remains-picking-up-the-remains": {
+      "player|I had better take these remains.": 588
+    },
+    "finding-the-remains-talking-to-captain-lawgof-after-getting-the-remains": {
+      "player|Hello.": 567,
+      "Captain Lawgof|Have you been to the watch tower yet?": 588,
+      "player|I have some terrible news for you Captain, the goblins over ran the tower, your guards fought well but were overwhelmed.": 612,
+      "Captain Lawgof|I can't believe it, Gilob was the finest lieutenant I had! We'll give him a fitting funeral, but what of his command? His son, Lollk, was with him. Did you find his body too?": 613,
+      "player|No, there was only one body there, I searched pretty well.": 576,
+      "Captain Lawgof|The goblins must have taken him. Please traveler, seek out the goblins' hideout and return the lad to us. They always attack from the South-east, so they must be based down there.": 617,
+      "player|Okay, I'll see if I can find their hideout.": 588
+    },
+    "the-dwarf-child-searching-the-crate-containing-lollk": {
+      "Lollk|Thank the heavens, you saved me! I thought I'd be goblin lunch for sure!": 568,
+      "player|Are you okay?": 588,
+      "Lollk|I think so, I'd better run off home.": 588,
+      "player|That's right, you get going, I'll catch up.": 567,
+      "Lollk|Thanks again, brave adventurer.": 567
+    },
+    "the-dwarf-child-talking-to-captain-lawgof-after-finding-lollk": {
+      "player|Hello, has Lollk returned yet?": 567,
+      "Captain Lawgof|He has, and I thank you from the bottom of my heart - without you he'd be a goblin barbecue!": 568,
+      "player|Always a pleasure to help.": 567,
+      "Captain Lawgof|In that case could I ask one more favour of you...": 588,
+      "Captain Lawgof|When the goblins attacked us some of them managed to slip past my guards and sabotage our cannon. I don't have anybody who understands how it works, could you have a look at it and see if you could get it working for": 591,
+      "Captain Lawgof|us, please?": 588,
+      "player|Okay, I'll see what I can do.": 567,
+      "Captain Lawgof|Thank you, take this toolkit, you'll need it...": 588,
+      "Captain Lawgof|Report back to me if you manage to fix it.": 567
+    },
+    "fixing-the-cannon-talking-to-captain-lawgof-after-fixing-the-cannon": {
+      "player|Hello again.": 567,
+      "Captain Lawgof|Hello there trooper, how's things?": 567,
+      "player|Well, I think I've done it, take a look...": 588,
+      "Captain Lawgof|That's fantastic, well done!": 567,
+      "Captain Lawgof|Well I don't believe it, it seems to be working perfectly! I seem to have underestimated you, trooper!": 568,
+      "player|Not bad for an adventurer eh?": 567,
+      "Captain Lawgof|Not bad at all, your effort is appreciated, my friend. Now, if I could figure what the thing uses as ammo...": 568,
+      "Captain Lawgof|The Black Guard forgot to send instructions. I know I said that was the last favour, but...": 589,
+      "player|What now?": 562,
+      "Captain Lawgof|I can't leave this post, could you go to the Black Guard base and find out what this thing actually shoots?": 589,
+      "player|Okay then, just for you!": 567,
+      "Captain Lawgof|That's great, we were lucky you came along when you did. The base is located just South of the Ice Mountain.": 568,
+      "Captain Lawgof|You'll need to speak to Nulodion, the Dwarf Cannon engineer. He's the Weapons Development Chief for the Black Guard, so if anyone knows how to fire this thing, it'll be him.": 591,
+      "player|Okay, I'll see what I can do.": 588
+    },
+    "fixing-the-cannon-talking-to-nulodion": {
+      "player|Hello there.": 567,
+      "Nulodion|Can I help you?": 588,
+      "player|Captain Lawgof sent me. He's having trouble with his cannon.": 589,
+      "Nulodion|Of course, we forgot to send the ammo mould!": 588,
+      "player|It fires mould?": 575,
+      "Nulodion|Don't be silly - the ammo's made by using a mould. Here, take these to him. The instructions explain everything.": 590,
+      "player|That's great, thanks.": 567,
+      "Nulodion|Thank you, adventurer. The Dwarf Black Guard will remember this.": 589
+    },
+    "talking-to-lawgof-after-getting-the-ammo-mould": {
+      "player|Hi.": 567,
+      "Captain Lawgof|Hello trooper, any word from the Cannon Engineer?": 567,
+      "player|Yes, I have spoken to him.": 567,
+      "player|He gave me an ammo mould and some notes to give to you...": 589,
+      "Captain Lawgof|Aah, of course, we make the ammo! This is great, now we will be able to defend ourselves. I don't know how to thank you...": 569,
+      "player|You could give me a cannon...": 567,
+      "Captain Lawgof|Hah! You'd be lucky, those things are worth a fortune.": 588,
+      "Captain Lawgof|I'll tell you what though, I'll write to the Cannon Engineer requesting him to sell you one. He controls production of the cannons.": 590,
+      "Captain Lawgof|He won't be able to give you one, but for the right price, I'm sure he'll sell one to you.": 589,
+      "player|Hmmm... sounds interesting, I might take you up on that.": 589
+    }
+  }
+}

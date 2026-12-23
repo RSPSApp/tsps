@@ -810,7 +810,7 @@ class Raid {
     member.deathTile = Shared.tileOf(player);
     // A room can take something off the dead before the jail: Verzik's Dawnbringer is dropped
     // for the rest of the party (Wiki: "drop instantly on death so other players can use it").
-    room.onMemberDied?.(player, member);
+    room.onMemberGone?.(player);
     this.loseRetrievals(player);
     this.tellDeath(player);
     Shared.fade(player, 255, "If your party survives the wave, you will respawn.");
@@ -938,6 +938,7 @@ class Raid {
       Shared.api().emitCustomEvent("tob:entry-wipe", { raid: this, player });
       player.sendMessage("You may retry this challenge. Entry Mode has unlimited attempts.");
     }
+    rebuilt.onRetry?.();
   }
 
   fail() {
@@ -1011,6 +1012,8 @@ class Raid {
   /** Takes a player out of the raid and their party. */
   remove(player) {
     const member = this.members.get(player);
+    // What the party still needs stays with it when a living member leaves the fight, by any way out.
+    if (!this.failed && this.isFighting(player)) this.room.onMemberGone?.(player);
     // Their own items must not fall in the instance they are leaving.
     Shared.removeDawnbringer(player, { overflowAt: this.isInside(player) ? Shared.loc(Shared.OUTSIDE) : undefined });
     Shared.removeBandages(player);
@@ -1055,7 +1058,7 @@ class Raid {
     if (fight) {
       member.deaths++;
       // As in any death here, what the party still needs stays with it: Verzik's Dawnbringer.
-      this.room.onMemberDied?.(player, member);
+      this.room.onMemberGone?.(player);
     }
     // Once the raid has failed, the dead have paid: their items are in the chest already.
     const died = !this.failed && (fight || member.jailed);

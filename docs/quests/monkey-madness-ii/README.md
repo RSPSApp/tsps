@@ -106,7 +106,7 @@ Garkor's breach to the end of the cave the player is in their own copy of the ca
 inside count; the cave's static gorillas stay for everyone else and after the quest. Ours: where each stands (the
 tiles of the static gorillas of the same cave), that what is left outside goes when both pairs are beaten, and that a
 player who leaves, logs out or dies is put in a fresh copy that holds only what is still to be beaten (the kills are
-saved). A logout is saved at the real cavern's landing and a death drops there (outside the copy), and a save made at the real cavern at this point of the quest is put into a copy at the next login.
+saved). A logout is saved at the real cavern's landing. A death puts the grave (and, for an Ultimate Ironman, the drops) outside the instance, on the tile at the cavern's entrance where the rope leads out (Wiki, Quick guide: the gravestone stands outside the instance next to Garkor; the exact tile is ours), where a player at this stage can walk to it. A Hardcore Ironman's death there is an ordinary one. A save made at the real cavern at this point of the quest is put into a copy at the next login.
 
 ### Glough (Chapter V)
 

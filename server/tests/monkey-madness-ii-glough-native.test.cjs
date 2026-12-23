@@ -1127,25 +1127,67 @@ test('the rope inside the copy takes the player out to the cavern entrance and c
   assert.equal(quest.getStage(f.p), 155, 'the quest stays at the cave; the next Enter makes a fresh copy');
 });
 
-test('dying inside the copy closes it, and the player is brought back to a fresh one with the kills kept', async t => {
+test('dying inside the copy puts the grave outside the instance by the cavern entrance, where it can be walked to and looted', async t => {
+  const Grave = require('../plugins/world/gravestones/Grave.Gravestones');
   const f = actor(t); const scene = await enterCave(f);
+  PM.emitCustomEvent('gravestones:met-death', { player: f.p }); // not the first death: Death's first visit is not this test's business
   const inside = [...scene.inside.keys()][0];
   PM.emitNpcDeath({ killer: f.p, npc: inside, npcId: inside.getId(), location: { x: 1, y: 1, z: 0 }, remains: null });
-  let diedAt = null;
-  PM.createApi('CaveDeath' + Date.now()).onPlayerDeathDrops(({ player, location }) => { if (player === f.p) diedAt = [location.getX(), location.getY()]; });
+  f.p.getInventory().resetItems(); f.p.getEquipment().resetItems();
+  const SCIMITAR = 1333, SHARK = 385;
+  f.p.getInventory().adds(SCIMITAR, 1); f.p.getInventory().adds(SHARK, 5);
+  f.p.setSkullTimer(100); // skulled: nothing is kept, so the grave holds all of it
   f.p.setHitpoints(0);
   for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
   tick(3);
-  assert.deepEqual(diedAt, [2130, 5645], 'the death, its drops and its grave are at the real cavern, not in a new copy');
   assert.equal(scene.closing, true, 'the copy is closed');
-  assert.equal(f.p.getPrivateArea(), null);
-  assert.equal(caveGorillas(f, [7150, 7151, 7144, 7145]).length, 0, 'none left behind');
+  assert.ok(f.p.getPrivateArea() === null, 'back in the open world at the respawn point');
   assert.equal(f.p.getAttribute('quest.monkey_madness_ii.crash-tortured'), 1, 'the kill is kept');
+  assert.equal(f.p.getInventory().getAmount(SCIMITAR), 0, 'what was carried is gone from the player');
+  const grave = Grave.npcOf(f.p);
+  assert.ok(grave, 'there is a grave');
+  assert.deepEqual([grave.getLocation().getX(), grave.getLocation().getY(), grave.getLocation().getZ()], [2026, 5611, 0], 'at the cavern entrance, outside the instance');
+  assert.ok(grave.getPrivateArea() == null, 'in the open world');
+  // The player comes back (at this stage the cavern is entered as a copy again, so the real cave could not be reached).
   f.p.setHitpoints(99);
+  core.RegionManager.loadMapFiles(2026, 5612, 0);
+  f.p.moveTo(new core.Location(2025, 5611, 0)); settle(f);
+  const op = grave.getCurrentDefinition(f.p)?.getActions?.()?.indexOf('Loot') + 1 || 3;
+  await input(f, { type: 'npc_option', index: grave.getIndex(), clickType: op });
+  core.TaskManager.processWalkTo(f.p.getIndex());
+  tick(4);
+  assert.equal(f.p.getInventory().getAmount(SCIMITAR), 1, 'the grave is looted by a real click');
+  assert.equal(f.p.getInventory().getAmount(SHARK), 5, 'with its supplies: a death in an instance puts everything in the grave');
   const again = await enterCave(f, 155);
-  assert.equal(again.inside.size, 1, 'one tortured gorilla left');
+  assert.equal(again.inside.size, 1, 'and the cave goes on with one tortured gorilla left');
 });
 
+test('an Ultimate Ironman dying in the copy has what drops on the floor at the cavern entrance, outside the instance', async t => {
+  const f = actor(t); await enterCave(f);
+  PM.emitCustomEvent('gravestones:met-death', { player: f.p });
+  PM.emitCustomEvent('ironman:set-mode', { player: f.p, mode: 'ultimate' });
+  f.p.getInventory().adds(1333, 1); f.p.setSkullTimer(100);
+  f.p.setHitpoints(0);
+  for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
+  tick(3);
+  const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+  core.RegionManager.loadMapFiles(2026, 5612, 0);
+  f.p.moveTo(new core.Location(2026, 5611, 0)); settle(f); f.p.setHitpoints(99);
+  assert.ok(ItemOnGroundManager.getOperableGroundItem(f.p, 1333, f.p.getLocation(), ItemOnGroundManager.takeOperation(1333)), 'the drop is on the floor at the entrance');
+});
+
+test('a Hardcore Ironman dying in the copy dies an ordinary death: the status is lost and the grave is outside', async t => {
+  const f = actor(t); await enterCave(f);
+  PM.emitCustomEvent('gravestones:met-death', { player: f.p });
+  PM.emitCustomEvent('ironman:set-mode', { player: f.p, mode: 'hardcore' });
+  const modeOf = () => { const q = { player: f.p, mode: null }; PM.emitCustomEvent('ironman:mode', q); return q.mode; };
+  assert.equal(modeOf(), 'hardcore');
+  f.p.getInventory().adds(385, 5); f.p.setSkullTimer(100);
+  f.p.setHitpoints(0);
+  for (let i = 0; i < 60 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
+  tick(3);
+  assert.equal(modeOf(), 'ironman', 'a dangerous death, as anywhere else');
+});
 test('logging out inside the copy closes it, and the next login is put in a fresh one with the kills kept', async t => {
   const f = actor(t); const scene = await enterCave(f);
   const inside = [...scene.inside.keys()][0];

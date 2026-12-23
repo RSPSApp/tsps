@@ -20,6 +20,7 @@ const OUTSIDE = [[7150, 2131, 5644], [7150, 2145, 5643], [7151, 2136, 5646], [71
 const INSIDE = [[7150, 2095, 5658], [7151, 2102, 5672]];
 const DEMONIC = [7144, 7145];
 const ATTRIBUTE = "monkey-madness-ii:cave";
+const OUTSIDE_TILE = [2026, 5611, 0]; // beside the cavern entrance, where the rope leads out
 
 function attach(api, { progress, active }) {
   const { Location, TemplatedInstanceArea, Task, TaskManager } = api.core;
@@ -82,7 +83,7 @@ function attach(api, { progress, active }) {
 
   /** The player's copy of the cave, with what is still to be beaten in it; null when there is no room for one. */
   function enter(player) {
-    // Not for a player who is dying: they die at the cavern and the grave is made there, not in a new copy.
+    // Not for a player who is dying: they are not put into a new copy; the grave is made by the entrance (see the grave-location answer below).
     if (player.getHitpoints() <= 0 || player.isDyingReturn?.()) return null;
     const open = scenes.get(player);
     if (open && !open.closing) return open;
@@ -135,13 +136,16 @@ function attach(api, { progress, active }) {
     if ((bound || (!player.getPrivateArea() && inRealCave(player.getLocation()))) && active(player)) enter(player); // rebuilt with what is still to be beaten
   }
 
-  /** A death in the copy drops at the real cavern, outside the instance. */
-  api.onPlayerBeforeDeath(({ player }) => {
-    const scene = scenes.get(player);
+  /**
+   * A death in the copy: the grave (and what a death without a grave drops) is outside the instance, next to Garkor at the
+   * cavern's entrance (Wiki, Monkey Madness II/Quick guide: the gravestone stands outside the instance next to Garkor). The tile
+   * is the one the rope leads out to and the one players enter from, so it can be walked to at this stage; the exact tile is ours.
+   * Not the real cavern: at this stage that is entered as a copy again, so a grave there could not be reached.
+   */
+  api.onCustomEvent("gravestones:grave-location", (request) => {
+    const scene = scenes.get(request.player);
     if (!scene || scene.closing) return;
-    if (player.getPrivateArea() === scene) scene.leave(player, false);
-    player.moveTo(new Location(...LANDING));
-    close(scene);
+    request.tile = { x: OUTSIDE_TILE[0], y: OUTSIDE_TILE[1], z: OUTSIDE_TILE[2] };
   });
 
   api.persistAttribute(ATTRIBUTE, false, { boundToPlace: true });

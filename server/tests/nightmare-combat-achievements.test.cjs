@@ -490,6 +490,7 @@ for (const [style, right] of [["magic", "PROTECT_FROM_MAGIC"], ["ranged", "PROTE
     if (style === "melee") standBeside(scene, client);
     attack(t, scene, style, client, 0);
     assert.equal(client.player.getHitpoints(), 99);
+    assert.deepEqual(failures(client, "Perfect Phosani's Nightmare"), [`${client.player.getDisplayName()} got hit by a ${style} attack off prayer.`]);
     kill(scene);
     assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
     again(scene);
@@ -580,7 +581,8 @@ const FORBIDDEN = {
         const [sx, sy] = player === victim.player ? [dx, dy] : quadrants[scene.fight.flowers.safe];
         player.moveTo(scene.dream.tile([cx + sx, cy + sy, Common.data.arena.plane]));
       }
-      scene.until(() => !scene.fight.flowers || failures(victim, "Perfect Nightmare").length > 0);
+      const lost = () => ["Perfect Nightmare", "Perfect Phosani's Nightmare"].some((task) => failures(victim, task).length > 0);
+      scene.until(() => !scene.fight.flowers || lost());
     },
   },
   "her surge": {
@@ -639,6 +641,40 @@ for (const [what, { reason, act }] of Object.entries(FORBIDDEN)) {
     for (const client of scene.clients) assert.equal(has(client, "Perfect Nightmare"), false);
   });
 }
+
+for (const [what, { reason, act }] of Object.entries(FORBIDDEN)) {
+  test(`Perfect Phosani's Nightmare: ${what} loses it, and she says so once (rsprox 553 tick 2672, 554 tick 16507)`, (t) => {
+    const scene = dreamOf(t, { phosani: true });
+    scene.wake();
+    const [client] = scene.clients;
+    act(t, scene, client);
+    t.mock.restoreAll();
+    const line = failures(client, "Perfect Phosani's Nightmare");
+    assert.deepEqual(line, [`${client.player.getDisplayName()} ${reason}`]);
+    assert.deepEqual(failures(client, "Perfect Nightmare"), [], "The Nightmare's own task is not hers to lose");
+    // Out of the flowers: a hit from among the wrong ones heals her.
+    scene.until(() => !scene.fight.flowers, () => heal(client));
+    heal(client);
+    for (const npc of [...scene.fight.minions]) strike(client, npc, 99);
+    kill(scene);
+    assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
+    assert.equal(failures(client, "Perfect Phosani's Nightmare").length, 1);
+  });
+}
+
+test("Perfect Phosani's Nightmare: her spores lose it as they infect, though the player attacks nothing until it wears off (rsprox 554 tick 16507)", (t) => {
+  const scene = dreamOf(t, { phosani: true });
+  scene.wake();
+  const [client] = scene.clients;
+  FORBIDDEN["her spores"].act(t, scene, client);
+  const [x, y, z] = Common.data.arena.arrival;
+  client.player.moveTo(scene.dream.tile([x + 3, y - 4, z]));
+  // Out of the way of the rifts she opens meanwhile.
+  scene.until(() => !scene.fight.drowsy.has(client.player), () => scene.fight.claws.forEach((run) => run.tiles.clear()));
+  assert.equal(client.player.getHitpoints(), 99, "nothing hurt them");
+  kill(scene);
+  assert.equal(has(client, "Perfect Phosani's Nightmare"), false);
+});
 
 test("Perfect Nightmare: a mistake by someone who then leaves still loses it", (t) => {
   const scene = dreamOf(t, { team: 2 });

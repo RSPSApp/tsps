@@ -10,8 +10,7 @@
  * - Perfect Nightmare, and Perfect Phosani's: her own attacks count off prayer, whatever they hit for
  *   (Attacks.judgePrayer). Husks' don't (553 ticks 1776-1778 and 2382: two husks hit a player who had one protection on,
  *   and the kill was perfect). Neither do a parasite's own shots in Perfect Nightmare, which no recording shows. Her
- *   spores fail it when they infect, not at the first slowed attack: live says so of the same words in Perfect Phosani's
- *   Nightmare (554 tick 16507).
+ *   spores fail both when they infect, not at the first slowed attack as the tasks word it (554 tick 16507).
  * - A Long Trip: from the tick she wakes, a point lost before that is free (553 ticks 81-85). A thrall's cost doesn't
  *   count (Wiki, A Long Trip).
  * - Terrible Parent: what the parasites put back on her shield, not what is thrown at a full one.
@@ -19,9 +18,9 @@
  *   (Wiki, Explosion!).
  * - Can't Wake Up: five kills in one dream; leaving it any way, death and logout among them, ends the dream.
  *
- * Both team tasks say who lost them ("You have failed <task>: <reason>", 552-555). No recording has the line for her
- * flowers, her surge or an uncured parasite, so those reasons are ours; "got infected." is Phosani's. None has a line
- * for the other tasks, so none is sent.
+ * Both team tasks and Perfect Phosani's Nightmare say who lost them, once a fight ("You have failed <task>: <reason>",
+ * 552-555 and 1156). No recording has the line for her flowers, her surge or an uncured parasite, so those reasons are
+ * ours, and "got infected." is only recorded for Phosani's. None has a line for the other tasks, so none is sent.
  */
 const Common = require("./Common.Nightmare");
 
@@ -37,6 +36,7 @@ const FIVE_SPEED = [["Nightmare (5-Scale) Speed-Trialist", 500], ["Nightmare (5-
 /** Phosani's: under 7:30 and 6:00. */
 const PHOSANI_SPEED = [["Phosani's Speedchaser", 750], ["Phosani's Speedrunner", 600]];
 const PERFECT = "Perfect Nightmare";
+const PERFECT_PHOSANI = "Perfect Phosani's Nightmare";
 const LONG_TRIP = "A Long Trip";
 const PARASITE_HEALING = 100;
 const DREAM_KILLS = 5;
@@ -75,18 +75,23 @@ function failTeam(fight, task, player, what, delay = 0) {
 }
 
 /**
- * Something Perfect Nightmare forbids happened to `player`: `what` follows their name in the failure line. A player who
+ * Something the perfect tasks forbid happened to `player`: `what` follows their name in the failure line. A player who
  * is dying lies in the dream until they wake by the Pool, and takes no more damage there.
  */
 function imperfect(fight, player, what) {
-  if (underway(fight) && player.getHitpoints() > 0) failTeam(fight, PERFECT, player, what);
+  if (!awake(fight) || player.getHitpoints() <= 0) return;
+  if (!fight.phosani) {
+    failTeam(fight, PERFECT, player, what);
+    return;
+  }
+  const state = stateOf(fight, player);
+  if (state.imperfect) return;
+  state.imperfect = true;
+  Common.api.emitCustomEvent("combat-achievements:failed", { player, task: PERFECT_PHOSANI, reason: `${player.getDisplayName()} ${what}` });
 }
 
-/** Her own attack went at a player whose prayer does not stop its style; no line is sent in Phosani's dream. */
-function hitOffPrayer(fight, player, style) {
-  if (!fight.phosani) imperfect(fight, player, `got hit by a ${style} attack off prayer.`);
-  else if (awake(fight)) stateOf(fight, player).forbiddenDamage = true;
-}
+/** Her own attack went at a player whose prayer does not stop its style. */
+const hitOffPrayer = (fight, player, style) => imperfect(fight, player, `got hit by a ${style} attack off prayer.`);
 
 /** Her spores infected a player. */
 const infected = (fight, player) => imperfect(fight, player, "got infected.");
@@ -137,7 +142,7 @@ function stateOf(fight, player) {
   }
   if (!states.has(player)) {
     states.set(player, { prayerDisabled: false, desperateWalkerReached: false, walkerReached: false, crushHourFailed: false,
-      forbiddenDamage: false, sporesSlowed: false });
+      forbiddenDamage: false, imperfect: false });
   }
   return states.get(player);
 }
@@ -166,10 +171,6 @@ function crushHourFailed(fight) {
   if (fight?.phosani) forPlayers(fight, (state) => { state.crushHourFailed = true; });
 }
 
-function sporesSlowed(fight, player) {
-  if (fight?.phosani) stateOf(fight, player).sporesSlowed = true;
-}
-
 /** Sleep Tight, which live hands out ahead of the kill count's own tasks (rsprox 1148 tick 4426, 1757 tick 4872). */
 function soloKill(fight, player) {
   if (!fight.phosani && fight.teamSize === 1) complete(player, "Sleep Tight");
@@ -195,7 +196,7 @@ function judge(fight, player, ticks) {
   if (!state.prayerDisabled) complete(player, "I Would Simply React");
   if (!state.desperateWalkerReached) complete(player, "Dreamland Express");
   if (!state.crushHourFailed) complete(player, "Crush Hour");
-  if (!state.forbiddenDamage && !state.walkerReached && !state.sporesSlowed) complete(player, "Perfect Phosani's Nightmare");
+  if (!state.forbiddenDamage && !state.walkerReached && !state.imperfect) complete(player, PERFECT_PHOSANI);
   timed(PHOSANI_SPEED);
   const kills = (dreamKills.get(fight) ?? 0) + 1;
   dreamKills.set(fight, kills);
@@ -232,6 +233,6 @@ function registerNightmareCombatAchievements(api) {
 
 module.exports = registerNightmareCombatAchievements;
 Object.assign(module.exports, {
-  damageTaken, prayerDisabled, sleepwalkerReached, crushHourFailed, sporesSlowed, imperfect, hitOffPrayer, infected, parasiteHealed,
+  damageTaken, prayerDisabled, sleepwalkerReached, crushHourFailed, imperfect, hitOffPrayer, infected, parasiteHealed,
   soloKill, judge, reset,
 });

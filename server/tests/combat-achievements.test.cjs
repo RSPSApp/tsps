@@ -670,7 +670,7 @@ test("Not So Great After All: the actual finishing hit, across cache greater-dem
       player.getEquipment = () => ({ getItems: () => [null, null, null, { getId: () => equipped }] });
       const npc = { ...fightNpc(fakeApi.core.NpcDefinition.forId(npcId).getName()), getId: () => npcId, getHitpoints: () => hp };
       const damage = new HitDamage(1, HitMask.RED);
-      Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getCombatType: () => fakeApi.core.CombatType.MELEE } });
+      Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getSpell: () => null, rewardsExperience: () => true } });
       assert.equal(Progress.isComplete(player, task.id), false, "queuing does not finish the task");
       equipped = ItemIdentifiers.BRONZE_SWORD;
       hp = 0;
@@ -694,7 +694,7 @@ test("Not So Great After All: nonlethal, wrong weapon/monster/killer, zero damag
     const npc = { ...fightNpc("Greater demon"), getId: () => scenario === "monster" ? 1 : 2025, getHitpoints: () => hp,
       getAttribute: (key) => key === "echo-boss:encounter" && scenario === "echo" };
     const damage = new HitDamage(10, HitMask.RED);
-    Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getCombatType: () => fakeApi.core.CombatType.MELEE } });
+    Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getSpell: () => null, rewardsExperience: () => true } });
     hp = scenario === "nonlethal" ? 1 : 0;
     damage.notifyApplied(scenario === "zero" ? 0 : 10);
     Greater.died({ npc, killer: scenario === "killer" ? fighter() : player, preventDeath: scenario === "cancelled" });
@@ -704,22 +704,23 @@ test("Not So Great After All: nonlethal, wrong weapon/monster/killer, zero damag
   }
 });
 
-test("Not So Great After All: genuine demonbane magic qualifies; a stale selected spell on a melee hit does not", () => {
+test("Not So Great After All: a demonbane spell's hit qualifies, whatever is in hand; a spell only selected does not", () => {
   const Greater = require("../plugins/achievements/combatachievements/tasks/GreaterDemons.CombatAchievements");
   const { HitDamage } = require("../dist/game/content/combat/hit/HitDamage");
   const { HitMask } = require("../dist/game/content/combat/hit/HitMask");
   const task = named("Not So Great After All");
-  for (const type of [fakeApi.core.CombatType.MAGIC, fakeApi.core.CombatType.MELEE]) {
+  for (const cast of [true, false]) {
     const player = fighter();
     let hp = 1, spell = { demonbane: true };
     player.getCombat = () => ({ getSelectedSpell: () => spell });
+    const hitSpell = cast ? spell : null;
     const npc = { ...fightNpc("Greater demon"), getId: () => 2025, getHitpoints: () => hp };
     const damage = new HitDamage(1, HitMask.RED);
-    Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getCombatType: () => type } });
+    Greater.dealt({ player, target: npc, hit: { getHits: () => [damage], getSpell: () => hitSpell, rewardsExperience: () => true } });
     spell = null;
     hp = 0;
     damage.notifyApplied(1);
     Greater.died({ npc, killer: player });
-    assert.equal(Progress.isComplete(player, task.id), type === fakeApi.core.CombatType.MAGIC);
+    assert.equal(Progress.isComplete(player, task.id), cast);
   }
 });

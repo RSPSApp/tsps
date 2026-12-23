@@ -10,7 +10,7 @@ const GORILLA = "Demonic gorilla";
 
 module.exports = function attachDemonicGorillaTasks(api, Fights) {
   const demonbaneKills = KillingHit.finishers(api, ({ player, target, hit }) =>
-    target.getCurrentDefinition().getName() === GORILLA && isDemonbaneHit(api.core, player, hit));
+    target.getCurrentDefinition().getName() === GORILLA && isDemonbaneHit(player, hit));
   Fights.onKill(GORILLA, {
     "Hitting Them Where It Hurts": (fight) => fight.killer && demonbaneKills.get(fight.npc) === fight.player,
   });

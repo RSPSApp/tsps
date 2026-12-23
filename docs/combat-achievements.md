@@ -33,7 +33,8 @@ Combat Achievements live in `server/plugins/achievements/combatachievements/`. T
 | King Black Dragon | Who Is the King Now? (kills in one rented lair) |
 | Corporeal Beast | Hot on Your Feet, Finding the Weak Spot |
 | Deranged archaeologist | I'd Rather Be Illiterate |
-| Demonic gorillas | Hitting Them Where It Hurts |
+| Greater demons | Not So Great After All: the killing hit is a demonbane weapon's (holy water and the purging staff included) or a demonbane spell's. Not another spell cast with such a weapon in hand, nor a cannonball or a dragonfire shield's fire |
+| Demonic gorillas | Hitting Them Where It Hurts, by the same rule |
 | Thermonuclear smoke devil | Hazard Prevention |
 | Lizardman shamans | Shayzien Protector (the Lizardman Temple's) |
 | Undead thralls | Sit Back and Relax (the total is saved with the player) |

@@ -1,7 +1,7 @@
 // Run after `yarn build`: node --test tests/kings-and-single-boss-combat-achievements.test.cjs
 // The Dagannoth Kings' fight tasks and the single tasks of the lizardman shamans, Bryophyta, Obor, the Deranged
-// archaeologist, the King Black Dragon, the Corporeal Beast, demonic gorillas, the Thermonuclear smoke devil and the
-// undead thralls, each earned and each missed. Real engine: every plugin loaded, real logins through ClientConnection,
+// archaeologist, the King Black Dragon, the Corporeal Beast, demonic gorillas, greater demons, the Thermonuclear smoke
+// devil and the undead thralls, each earned and each missed. Real engine: every plugin loaded, real logins through ClientConnection,
 // the bosses' own spawns and attacks, the players' real swings, throws and casts, and World.process for every tick, so
 // a hit, a freeze or a death reaches a task only as it does in the game. Only the socket is fake, and a boss's
 // hitpoints are lowered so that the next hit is the last.
@@ -824,10 +824,11 @@ test("Hot on Your Feet: not once the dark core has been killed, though it fed on
 const Gorillas = require("../plugins/npcs/demonicgorillas/State.DemonicGorillas");
 
 test("Hitting Them Where It Hurts: a gorilla finished off by a demonbane weapon or spell", (t) => {
-  for (const [name, finish, earned] of [
-    ["arclight", (player) => wield(player, Items.ARCLIGHT), true],
-    ["whip, after an arclight's hit", (player) => wield(player, Items.ABYSSAL_WHIP), false],
-    ["demonbane spell", null, true],
+  for (const [name, finish, spell, earned] of [
+    ["arclight", (player) => wield(player, Items.ARCLIGHT), null, true],
+    ["whip, after an arclight's hit", (player) => wield(player, Items.ABYSSAL_WHIP), null, false],
+    ["demonbane spell", null, "INFERIOR_DEMONBANE", true],
+    ["another spell, an arclight in hand", null, "FIRE_BLAST", false],
   ]) {
     const player = login(t, [2090, 5660, 0]);
     // Its prayer would stop the style it protects against.
@@ -846,11 +847,69 @@ test("Hitting Them Where It Hurts: a gorilla finished off by a demonbane weapon 
       }, "an arclight's hit", 80, player);
       player.getCombat().reset();
       finish(player);
-    }
-    kill(player, npc, finish ? {} : { attack: () => cast(player, npc, "INFERIOR_DEMONBANE") });
+    } else if (!earned) wield(player, Items.ARCLIGHT);
+    kill(player, npc, finish ? {} : { attack: () => cast(player, npc, spell) });
     assert.equal(done(player, "Hitting Them Where It Hurts"), earned, name);
     World.getPlayers().remove(player);
   }
+});
+
+// ------------------------------------------------------------------ Greater demons
+
+const Cannon = require("../plugins/items/dwarfcannon/Common.DwarfCannon");
+const Setup = require("../plugins/items/dwarfcannon/Setup.DwarfCannon");
+const Ammo = require("../plugins/items/dwarfcannon/Ammo.DwarfCannon");
+const Decay = require("../plugins/items/dwarfcannon/Decay.DwarfCannon");
+
+/** One of the greater demons of the Isle of Souls dungeon, kept from attacking, and a player beside it with an arclight. */
+function greaterDemon(t) {
+  const player = login(t, [2163, 9331, 0]);
+  const npc = [2025, 2026, 2027, 2028, 2029].map((id) => npcAt(id, 2163, 9331)).find(Boolean);
+  assert.equal(npc?.getCurrentDefinition().getName(), "Greater demon");
+  pause(npc);
+  stepBeside(player, npc);
+  wield(player, Items.ARCLIGHT);
+  return { player, npc };
+}
+
+test("Not So Great After All: the killing hit is the weapon's or a demonbane spell, not another spell cast with that weapon in hand", (t) => {
+  for (const [name, spell, earned] of [["a swing", null, true], ["a demonbane spell", "INFERIOR_DEMONBANE", true], ["another spell", "FIRE_BLAST", false]]) {
+    const { player, npc } = greaterDemon(t);
+    kill(player, npc, spell ? { attack: () => cast(player, npc, spell) } : {});
+    assert.equal(done(player, "Not So Great After All"), earned, name);
+    World.getPlayers().remove(player);
+  }
+});
+
+test("Not So Great After All: a cannonball's kill is not the kill of the weapon in hand", (t) => {
+  t.mock.method(core.AccuracyFormulasDpsCalc, "rollAccuracy", () => true);
+  const { player, npc } = greaterDemon(t);
+  carry(player, [Items.CANNON_BASE, 1], [Items.CANNON_STAND, 1], [Items.CANNON_BARRELS, 1], [Items.CANNON_FURNACE, 1], [Items.STEEL_CANNONBALL, 30]);
+  // The open floor of the cave, with room for the cannon on every side and for the demon four tiles east of it.
+  const { RegionManager, Location } = core;
+  const open = (x, y) => [...Array(8 * 5).keys()].every((i) => !RegionManager.blocked(new Location(x - 2 + (i % 8), y - 2 + Math.floor(i / 8), 0), null));
+  const spot = [...Array(31 * 31).keys()].map((i) => [2148 + (i % 31), 9316 + Math.floor(i / 31)]).find(([x, y]) => open(x, y));
+  assert.ok(spot, "open floor");
+  player.moveTo(new Location(...spot, 0));
+  tick(2, player);
+  let standing = false;
+  PM.createApi("kings-test").onCustomEvent("dwarf-cannon:set-up", (event) => { standing ||= event.player === player; });
+  Setup.setUp({ player, itemId: Items.CANNON_BASE });
+  until(() => standing, "the cannon", 20, player);
+  tick(2, player);
+  const cannon = Cannon.cannonOf(player);
+  Ammo.fire({ player, object: cannon.object });
+  // A cannon doesn't fire at what stands right against it.
+  npc.moveTo(new core.Location(cannon.centre.getX() + 4, cannon.centre.getY(), 0));
+  npc.getMovementQueue().setBlockMovement(true);
+  until(() => {
+    cannon.steel = 30;
+    if (npc.getHitpoints() > 1) npc.setHitpoints(1);
+    return npc.getHitpoints() <= 0;
+  }, "a cannonball's kill", 300, player);
+  gone(npc, player);
+  assert.equal(done(player, "Not So Great After All"), false);
+  Decay.lose(cannon);
 });
 
 // ------------------------------------------------------------------ The Thermonuclear smoke devil

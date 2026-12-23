@@ -9,9 +9,13 @@ let api;
 let greaterDemonTask;
 
 /** Read as the attack is made: before a projectile lands or a thrown weapon leaves its equipment slot. */
-function isDemonbaneHit(core, player, hit) {
-  const spell = hit.getCombatType() === core.CombatType.MAGIC ? player.getCombat().getSelectedSpell() : null;
-  return isDemonbaneAttack(player, spell) || DEMONBANE_WEAPONS_WITHOUT_DIRECT_BONUS.has(weaponName(player));
+function isDemonbaneHit(player, hit) {
+  // A cannonball, or a worn item's own damage (a dragonfire shield's), pays no ordinary XP: the weapon in hand didn't deal it.
+  if (!hit.rewardsExperience()) return false;
+  // Another spell cast with a demonbane weapon in hand is not that weapon's hit.
+  const spell = hit.getSpell();
+  if (spell) return spell.demonbane === true;
+  return isDemonbaneAttack(player, null) || DEMONBANE_WEAPONS_WITHOUT_DIRECT_BONUS.has(weaponName(player));
 }
 
 function dealt({ player, target, hit }) {
@@ -19,7 +23,7 @@ function dealt({ player, target, hit }) {
   greaterDemonTask ??= [...Slayer.get().taskById.values()].find((task) => task.name === "greater demons").id;
   const name = target.getCurrentDefinition().getName();
   if (!Slayer.npcCountsFor(greaterDemonTask, target.getId(), name)) return;
-  if (!isDemonbaneHit(api.core, player, hit)) return;
+  if (!isDemonbaneHit(player, hit)) return;
   for (const damage of hit.getHits()) damage.onApplied((taken) => {
     if (taken > 0 && target.getHitpoints() <= 0) finishers.set(target, player);
   });
@@ -40,4 +44,4 @@ module.exports = function attachGreaterDemonTasks(pluginApi) {
   api.onNpcDeath(died);
 };
 
-Object.assign(module.exports, { dealt, died, isDemonbaneHit, DEMONBANE_WEAPONS_WITHOUT_DIRECT_BONUS });
+Object.assign(module.exports, { dealt, died, isDemonbaneHit });

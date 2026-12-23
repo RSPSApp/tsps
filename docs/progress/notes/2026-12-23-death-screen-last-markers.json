@@ -1,0 +1,7 @@
+{
+  "item": "Combat, prayers & spellbooks/Death mechanics",
+  "note": "2026-12-23, branch fix/death-screen-last-markers: the Items Kept on Death screen marks items destroyed by a quest's or minigame's own rule (enchanted symbol, demon remains, Shadow sword, Anger weapons, jar generator, loot keys) as deleted, from the same rule as the death, and an Ultimate Ironman's bonecrusher and ash sanctifier fall with the rest. Verified by server/tests/wilderness-escape-death.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/interface/ItemsKeptOnDeath.plugin.js"
+  ]
+}

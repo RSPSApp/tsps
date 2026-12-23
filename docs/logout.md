@@ -30,6 +30,11 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   ([ironman.md](./ironman.md)). `Player.wasRemovedByServer` tells a session the server ended (a kick, an update, an
   error in the player's turn) from one the player ended, so that only the latter counts.
 
+## A lost connection
+
+- A client that pings (every 5 s) and then sends nothing for 30 s is dropped as `idle_timeout`. When the check itself comes
+  late, the server stood still and hasn't read what was sent meanwhile, so the 30 s start again.
+
 ## Dying
 
 - A death finishes before the player leaves the world. From the killing blow to the respawn (5 ticks),

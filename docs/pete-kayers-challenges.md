@@ -39,7 +39,8 @@ ivy, broken armour, blood and arrows of the Wiki's picture of the second challen
 `minigames/belongings/Stash.Belongings.js`, which Last Man Standing also uses. A pet waits outside. Hitpoints and the stats in the
 challenge's `pvp_tutorial` row replace theirs, and no experience is gained. Varp 5850
 (`pvptut_active_tutorial`) holds the row while the challenge runs and -1 otherwise; the client raises its
-prayer levels and shows the scoreboard (972) from it.
+prayer levels and shows the scoreboard (972) from it. The scoreboard is mounted in `overlay_hud`, like the other
+minigames' overlays: `pvp_icons` is as wide as the window, which puts it behind the minimap.
 
 Everything is given back on every way out: Pete's Quick-exit, anything else that moves the player off the
 copy, and logging out. Teleports are refused, as in Last Man Standing. An item that reaches the player in the

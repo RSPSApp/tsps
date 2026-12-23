@@ -15,6 +15,8 @@
  * Talk-to's "Okay, here's 25 ectotokens. Let's go." sails the same way.
  */
 
+const { onTheWay } = require("../../world/Landing");
+
 const FADE_UID = (161 << 16) | 1;
 const FADE_INTERFACE = 174;
 const FADE_CAPTION = (174 << 16) | 4;
@@ -76,6 +78,7 @@ function sail(player) {
   sailing.set(player, landing);
   const movement = player.getMovementQueue();
   movement.reset().setBlockMovement(true);
+  const aboard = onTheWay(player);
   fade(player, FADE_OUT, home ? RETURN : OUTBOUND);
   let ticks = 0;
   const task = new core.Task(1, player, false);
@@ -85,7 +88,7 @@ function sail(player) {
       task.stop();
       return;
     }
-    if (ticks === MOVE_TICKS) {
+    if (ticks === MOVE_TICKS && aboard()) {
       player.moveTo(new core.Location(...landing));
       if (!home) api.emitCustomEvent("diary:task", { player, diary: "morytania", task: "travel-to-dragontooth-isle" });
     }

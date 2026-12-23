@@ -204,6 +204,7 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     isPlayer: () => true,
     isPlayerBot: () => false,
   };
+  require('./free-to-act.cjs')(player);
 
   const objectEvent = (objectId, action, at) => {
     const tile = at ?? location;
@@ -233,7 +234,7 @@ function setup({ mockRescueStatus = true, registerRecipeForDisaster = false } = 
     return event;
   };
   const action = (stepId, npcId = core.NpcIdentifiers.BROTHER_TRANQUILITY) => {
-    const event = { player, npcId, stepId, handled: false };
+    const event = { player, startedOn: location, npcId, stepId, handled: false };
     for (const handler of custom.get('npc-dialogue:action') ?? []) handler(event);
     return event;
   };

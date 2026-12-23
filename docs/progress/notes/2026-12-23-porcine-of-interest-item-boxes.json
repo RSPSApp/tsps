@@ -1,0 +1,4 @@
+{
+  "item": "Quests/A Porcine of Interest",
+  "note": "2026-12-23, branch fix/porcine-of-interest-rsprox-parity: the notice, the goggles, the foot shown to Sarah and her coins are item boxes, and the goggles and their stage come with the box, as five rsprox.com recordings (revisions 241 to 243, normal worlds) have them. Verified by server/tests/porcine-of-interest-item-boxes.test.cjs and qh728-q088.test.cjs. Existing task statuses unchanged."
+}

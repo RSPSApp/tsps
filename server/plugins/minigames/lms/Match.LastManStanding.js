@@ -429,6 +429,8 @@ class Game {
     if (how !== "logout") {
       if (player.getArea() === this.area) this.area.leave(player, false);
       player.moveTo(lobby);
+      // The skull, safe and multi-combat icons are the Wilderness plugin's again; a login mounts them itself.
+      Common.api.emitCustomEvent("pvp-icons:remount", { player });
     }
     // Captured: a death plays its song and jingle, and the lobby's song follows a tick later.
     if (how === "dead") {

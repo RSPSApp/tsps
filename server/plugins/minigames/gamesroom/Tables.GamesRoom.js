@@ -32,14 +32,9 @@ function allocate(game, plane) {
   const hiddenId = cache.getLocId('boardgames_barstool_invis');
   if ([tableId, stoolId, playingId, hiddenId].some(id => id == null)) return null;
   core.RegionManager.loadMapFiles(REGION_X * 64, REGION_Y * 64, false);
-  const objects = [];
-  for (const entries of core.MapObjects.mapObjects.values()) {
-    for (const object of entries) {
-      const at = object.getLocation();
-      if ((at.getX() >> 6) === REGION_X && (at.getY() >> 6) === REGION_Y && at.getZ() === plane
-          && object.getPrivateArea() == null && object.getOwner() == null) objects.push(object);
-    }
-  }
+  const west = REGION_X * 64, south = REGION_Y * 64;
+  const objects = core.MapObjects.mapObjects.inArea(west, south, west + 63, south + 63, plane)
+    .filter(object => object.getPrivateArea() == null && object.getOwner() == null);
   const tables = objects.filter(object => object.getId() === tableId && !reserved.has(key(object)));
   tables.sort((a, b) => a.getLocation().getX() - b.getLocation().getX()
     || a.getLocation().getY() - b.getLocation().getY());

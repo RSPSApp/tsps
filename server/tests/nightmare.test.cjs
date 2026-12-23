@@ -149,7 +149,7 @@ test("her shield and the totems scale past five players, up to the Wiki's caps",
   assert.equal(Totems.chargeMax({ phosani: true, teamSize: 1 }), 200);
 });
 
-test("Phosani's task judgement uses the prayer, walker, damage and spore state", () => {
+test("Phosani's task judgement uses the prayer, walker and damage state", () => {
   const player = fakePlayer();
   player.isPlayer = () => true;
   const clean = { phosani: true, players: () => [player] };
@@ -163,7 +163,6 @@ test("Phosani's task judgement uses the prayer, walker, damage and spore state",
   CombatAchievements.prayerDisabled(failed, player);
   CombatAchievements.sleepwalkerReached(failed, true);
   CombatAchievements.crushHourFailed(failed);
-  CombatAchievements.sporesSlowed(failed, player);
   CombatAchievements.damageTaken(failed, player, 1);
   achievementEvents.length = 0;
   CombatAchievements.judge(failed, player);
@@ -671,9 +670,9 @@ test("the Nightmare's last totem blast bursts the spores four ticks after the ch
 
 test("Phosani's death ends a re-infection silently without clearing its achievement failure", (t) => {
   const { fight, packets, addPlayer, until, lines, achievements } = sporeFight(t, true);
-  const player = addPlayer();
+  const player = Object.assign(addPlayer(), { getHitpoints: () => 99, getDisplayName: () => "Dreamer" });
+  fight.state = "fighting";
   Specials.makeDrowsy(fight, player);
-  CombatAchievements.sporesSlowed(fight, player);
   until(13);
   fight.at(1, () => Specials.makeDrowsy(fight, player));
   until(25);

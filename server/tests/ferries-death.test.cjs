@@ -50,7 +50,7 @@ function passenger(t, route, from) {
   watch("sendSubInterface", (uid, id, _type, options) => f.mounted.set(uid, { id, args: options?.postScripts?.[0]?.args }));
   watch("closeSubInterface", (uid) => f.mounted.set(uid, null));
   watch("sendTabInterface", (tab, id) => f.mounted.set((161 << 16) | (tab < TABS.first ? tab + TABS.first : tab), { id }));
-  const request = { player: f.player, route, handled: false };
+  const request = { player: f.player, from: f.player.getLocation().clone(), route, handled: false };
   h.PM.emitCustomEvent("ferries:travel", request);
   assert.equal(request.handled, true, `${route} sets out`);
   return f;
@@ -108,7 +108,7 @@ test("after dying at sea the same boat can be taken again, and lands", (t) => {
   h.ticks(f, 6);
   f.player.setHitpoints(0);
   h.ticks(f, DEATH_TICKS + 1);
-  h.PM.emitCustomEvent("ferries:travel", { player: f.player, route: "larry-rellekka" });
+  h.PM.emitCustomEvent("ferries:travel", { player: f.player, from: f.player.getLocation().clone(), route: "larry-rellekka" });
   h.ticks(f, 12);
   assert.deepEqual(at(f), [2706, 3735, 0]);
   assert.match(h.shown(f).text, /You navigate Larry's boat back to Rellekka/);
@@ -118,7 +118,7 @@ test("nobody sets out between the killing blow and the respawn", (t) => {
   const f = passenger(t, "larry-weiss", [2707, 3735, 0]);
   h.ticks(f, 1);
   f.player.setHitpoints(0);
-  const request = { player: f.player, route: "larry-weiss", handled: false };
+  const request = { player: f.player, from: f.player.getLocation().clone(), route: "larry-weiss", handled: false };
   h.PM.emitCustomEvent("ferries:travel", request);
   assert.equal(request.handled, false);
   assert.equal(Common.travelling(f.player), false);

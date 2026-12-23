@@ -2064,9 +2064,6 @@
    }
   },
   "Garden of Tranquillity": {
-   "scene": {
-    "If the player has inventory space:": 1
-   },
    "quest": {
     "(If the player sided with Lucien:)": 1,
     "If the player has not yet seen the recording of the Draynor Bank Robbery:": 1,
@@ -3535,11 +3532,6 @@
     "After progressing far enough in Land of the Goblins:": 1
    }
   },
-  "Mourning's End Part II": {
-   "scene": {
-    "After the player has turned in all the items:": 1
-   }
-  },
   "Mr. Mordaut": {
    "quest": {
     "Question 1:": 1,
@@ -4143,11 +4135,6 @@
     "If the player sided with Lucien in Temple of Ikov:": 1,
     "If the player sided with the Guardians of Armadyl in Temple of Ikov:": 1,
     "If the player sided with the cultists in Hazeel Cult:": 2
-   }
-  },
-  "Recipe for Disaster/Freeing the Mountain Dwarf": {
-   "items": {
-    "With a Ring of Charos(a) equipped": 1
    }
   },
   "Recruitment Drive": {

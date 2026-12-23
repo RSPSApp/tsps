@@ -6,6 +6,8 @@
  * ancient lamps. The main quest file keeps the shared state and calls in through the returned
  * functions.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { setCutsceneInterface } = require("../QuestScenes");
@@ -54,11 +56,17 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     [48778, 3103, 9246, 10, 3], // the bed
   ];
   const FIGURE_DEATH_SOUNDS = [2663, 2663, 512];
+  // Six shouts in turn, each worded by her hitpoints as she says it: [above 120, 120 or fewer] (Wiki transcript, rev
+  // 15410007; t16891-17161: one to six, then one to three again, then "Yes! Show me what you've got!").
   const FIGURE_TAUNTS = [
-    "Come on! Show me a challenge!", "You can do better than that!", "Is that all you have to give?!",
-    "I don't know how you lasted this long!", "Some fighter you are!", "Really? Is that it?",
-    "Yes! Show me what you've got!", "Finally, a proper challenger!",
+    ["Come on! Show me a challenge!", "That's more like it!"],
+    ["You can do better than that!", "Now we're getting somewhere!"],
+    ["Is that all you have to give?!", "Better! Much better!"],
+    ["I don't know how you lasted this long!", "Yes! Show me what you've got!"],
+    ["Some fighter you are!", "Finally, a proper challenger!"],
+    ["Really? Is that it?", "Good! Now keep it up!"],
   ];
+  const TAUNT_LOW_HITPOINTS = 120;
   // The first taunt 22 ticks into the fight, then every 24-30 ticks (t16445-17161).
   const FIRST_TAUNT_TICKS = 22, TAUNT_TICKS = [24, 30];
   const PRAYER_HEAD_ICONS = 440; // headicons_prayer: 0 melee, 1 ranged, 2 magic
@@ -338,7 +346,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [2, () => {
         sender(p).sendObject?.(frame);
         sender(p).sendObject?.(leaf);
-        p.moveTo(tile(...(inside ? second : CELL_INSIDE_TILE)));
+        if (!died(p)) p.moveTo(tile(...(inside ? second : CELL_INSIDE_TILE)));
       }],
       [4, () => {
         sender(p).sendObjectRemoval?.(leaf);
@@ -493,7 +501,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [1, () => fade(p, FADE_OUT)],
       [3, () => {
         if (p.getAttribute(A.FINAL_FIGURE_STARTED)) placeFightLocs(p);
-        p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
+        if (!died(p)) p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
       }],
       [5, () => fade(p, FADE_IN)],
       [7, () => closeFade(p)],
@@ -560,7 +568,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
     let clock = figureClock.get(figure);
     if (!clock) figureClock.set(figure, clock = { ticks: 0, next: FIRST_TAUNT_TICKS, line: 0 });
     if (++clock.ticks < clock.next) return;
-    const line = FIGURE_TAUNTS[clock.line++ % FIGURE_TAUNTS.length];
+    const line = FIGURE_TAUNTS[clock.line++ % FIGURE_TAUNTS.length][figure.getHitpoints() > TAUNT_LOW_HITPOINTS ? 0 : 1];
     figure.forceChat?.(line);
     typed(player, "Mysterious Figure", line);
     clock.next = clock.ticks + TAUNT_TICKS[0] + Math.floor(Math.random() * (TAUNT_TICKS[1] - TAUNT_TICKS[0] + 1));

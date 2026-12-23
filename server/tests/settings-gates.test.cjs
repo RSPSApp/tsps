@@ -265,7 +265,7 @@ test('Show warning on taking a canoe to the Wilderness: off paddles straight the
     who.getLocation = () => new core.Location(edgeville.tree[0], edgeville.tree[1], 0);
     who.getIndex = () => 1;
     who.isRegistered = () => true;
-    who.setAttribute('canoes:menu', { group: 953, station: edgeville });
+    who.setAttribute('canoes:menu', { group: 953, station: edgeville, at: who.getLocation() });
     const travelled = [];
     who.moveTo = (to) => travelled.push(to);
     select({ player: who, buttonId: (953 << 16) | 28 });

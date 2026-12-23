@@ -4,7 +4,8 @@
  * and the poll booth.
  *
  * The tutorial's doors and gates never stay open, as captured: clicking one walks the player
- * through while its open leaves show for a moment, then it is closed again (data `passages`).
+ * through while its open leaves show for a moment, then it is closed again (data `passages`). An
+ * invisible wall keeps the doorway shut to everyone else meanwhile.
  */
 const T = require("./Common.TutorialIsland");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
@@ -56,14 +57,19 @@ function wall(leaf, type = 0) {
   return new core.GameObject(leaf.id, new core.Location(leaf.tile[0], leaf.tile[1], 0), type, leaf.rotation, null);
 }
 
-/** Shows a passage's open leaves for a moment, then closes it again. */
+/**
+ * Shows a passage's open leaves for a moment, then closes it again. The invisible wall takes the
+ * closed leaf's place meanwhile, as in OSRS: the player who clicked is walked through it, and nobody
+ * else gets past (a new player could leave the first house behind someone else, and was locked out).
+ */
 function swing(passage) {
   if (opening.has(passage)) return;
   opening.add(passage);
+  const doorway = passage.closed.map((leaf) => ({ ...leaf, id: T.data.passages.doorway }));
   for (const leaf of passage.closed) core.ObjectManager.deregister(wall(leaf), true);
-  for (const leaf of passage.open) core.ObjectManager.register(wall(leaf), true);
+  for (const leaf of [...doorway, ...passage.open]) core.ObjectManager.register(wall(leaf), true);
   T.later(T.data.passages.ticks, () => {
-    for (const leaf of passage.open) core.ObjectManager.deregister(wall(leaf), true);
+    for (const leaf of [...doorway, ...passage.open]) core.ObjectManager.deregister(wall(leaf), true);
     for (const leaf of passage.closed) core.ObjectManager.register(wall(leaf), true);
     opening.delete(passage);
   });

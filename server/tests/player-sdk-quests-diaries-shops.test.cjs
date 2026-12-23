@@ -68,6 +68,36 @@ test("openQuestJournal: a quest not started opens its overview, which is told ap
   assert.equal(result.again.reason, "not_started");
 });
 
+test("openQuestJournal: after Recipe for Disaster's list of parts, an overlay, the next quest's own words, without colour markers", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0], quests: { "Recipe for Disaster": 4, "Romeo & Juliet": 10 } });
+  const { result } = await bot.run(async (sdk) => {
+    const parts = await sdk.client.actions.openQuestJournal("Recipe for Disaster");
+    return { parts, next: await sdk.client.actions.openQuestJournal("Romeo & Juliet") };
+  }, { maxTicks: 30 });
+  assert.deepEqual(result.parts.lines, ["Recipe for Disaster"]);
+  assert.equal(result.next.success, true, JSON.stringify(result.next));
+  assert.equal(result.next.lines[0], "Romeo & Juliet");
+  assert.match(result.next.lines.join(" "), /Juliet\. I can find her/);
+  assert.ok(result.next.lines.every((line) => !/@|[<>]/.test(line)), JSON.stringify(result.next.lines));
+});
+
+test("openQuestJournal: a chat box a scene holds stays, though a journal is closed for the next", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0], quests: { "Cook's Assistant": 1, "Romeo & Juliet": 10 } });
+  const { result } = await bot.run(async (sdk) => {
+    await sdk.client.actions.openQuestJournal("Cook's Assistant");
+    const { StatementDialogue, DialogueChainBuilder } = bot.core;
+    bot.player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, "A scene speaks.")));
+    bot.player.getPacketSender().sendInterfaceFlagsRange(sdk.data.cache.component("messagebox:continue"), -1, -1, 0);
+    const held = bot.player.getPacketSender().isChatboxHeld() && sdk.client.read.isInterfaceOpen(sdk.data.cache.interface("questjournal"));
+    const next = await sdk.client.actions.openQuestJournal("Romeo & Juliet");
+    return { held, next, stillHeld: bot.player.getPacketSender().isChatboxHeld(), line: bot.player.getDialogueManager().getCurrent()?.getText?.() };
+  }, { maxTicks: 30 });
+  assert.equal(result.held, true, "both are open");
+  assert.equal(result.stillHeld, true);
+  assert.equal(result.next.reason, "timeout");
+  assert.equal(result.line, "A scene speaks.");
+});
+
 test("diaryStates: tier counts, complete and claimed from the diary varbits; the journal's task texts", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   bot.sdk.client.read.getPlayer();

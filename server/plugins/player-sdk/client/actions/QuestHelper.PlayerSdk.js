@@ -108,10 +108,14 @@ class ActionsActionsQuestHelper {
     const list = this.sdk.data.cache.component("questlist:list");
     const slot = require("../mirror/ClientQuests.PlayerSdk").questListSlot(this.core, name);
     if (slot === null || journal == null || overview == null || list == null) return fail("not_found", "No quest " + name + " in the quest list");
-    if (read.isInterfaceOpen(journal) || read.isInterfaceOpen(overview)) { write.closeModal(); await actions.waitForTicks(1); }
+    // By its own close button: Escape leaves a journal that opened as an overlay (Recipe for Disaster's list of parts), and closes a
+    // chat box a scene holds.
+    const openNow = ["questjournal", "questjournal_overview"].filter((name) => read.isInterfaceOpen(this.sdk.data.cache.interface(name)));
+    for (const name of openNow) write.clickComponent(this.sdk.data.cache.component(name + ":close"));
+    if (openNow.length) await actions.waitForTicks(1);
     write.clickComponentWithOption(list, READ_JOURNAL, slot);
     const words = () => Array.from({ length: JOURNAL_CHILDREN }, (_, child) => read.getWidgetText((journal << 16) | child))
-      .map((text) => String(text ?? "").replace(/<[^>]*>/g, "").trim()).filter(Boolean);
+      .map((text) => String(text ?? "").replace(/<[^>]*>|@qj_\w+?@/g, "").trim()).filter(Boolean);
     try {
       await actions.waitForCondition(() => read.isInterfaceOpen(overview) || (read.isInterfaceOpen(journal) && words().length > 0), timeoutTicks);
       if (read.isInterfaceOpen(overview)) return fail("not_started", name + " is not started: its overview opened, not a journal");

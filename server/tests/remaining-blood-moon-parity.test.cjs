@@ -1379,8 +1379,8 @@ test('Vanescula cracked wall 61611 burns once and opens the Venator/third-emblem
 
   RegionManager.init();
   RegionManager.loadMapFiles(2492, 7364, true);
-  assert.equal(RegionManager.getRegionid(RegionManager.regionIdForTile(2487, 7421))?.isLoaded(), true);
-  assert.equal(RegionManager.getClipping(2487, 7421, 0, null) & RegionManager.BLOCKED_TILE, 0,
+  assert.equal(RegionManager.getRegionid(RegionManager.regionIdForTile(2483, 7412))?.isLoaded(), true);
+  assert.equal(RegionManager.getClipping(2483, 7412, 0, null) & RegionManager.BLOCKED_TILE, 0,
     'the Venator-room landing is walkable');
   assert.ok(MapObjects.get(61637, new core.Location(2486, 7421, 0), null), 'third-emblem receptacle is in cache');
 
@@ -1429,7 +1429,7 @@ test('Vanescula cracked wall 61611 burns once and opens the Venator/third-emblem
   const enter = objectEvent('Enter', 61611, 61614);
   wallHandler(enter);
   assert.equal(enter.handled, true);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2487, 7421, 0]);
+  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY(), p.getLocation().getZ()], [2483, 7412, 0]);
   assert.equal(p.attrs.get(ROOM), 37);
   assert.equal(p.attrs.get(FLOOR), 2);
   const venator = h.npcs.find(npc => npc.id === 16213);

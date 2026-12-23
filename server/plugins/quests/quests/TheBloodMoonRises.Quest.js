@@ -241,317 +241,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // recorded is 18).
   const CASTLE_VENATOR_IDS = [16213, 16214, 16215, 16216, 16217];
   const CASTLE_VENATOR_COMBAT = Object.freeze({ maxHit: 21, attackSpeed: 5 });
-  const CASTLE_ROOM = Object.freeze({
-    LOBBY: 1, DINING: 2, THRONE: 3, SOUTH_OF_THRONE: 4, EAST_STAIR_GROUND: 5, STORAGE: 6,
-    STUDY: 7, WEST_DINING: 8, THRONE_STORAGE: 9, LARDER: 10, KITCHEN: 11, GALLERY_HALL: 12,
-    GALLERY: 13, CHAPEL_LIBRARY: 14, WEST_CHAPEL: 15, BOTTLE_ROOM: 16, NORTH_CHAPEL: 17,
-    UPPER_SOUTH_HALL: 18, ABOVE_STUDY: 19, BEDROOM: 20, ORNATE_KNIFE: 21,
-    EAST_STAIR_FIRST: 22, VANESCULA_STUDY: 23, VANESCULA_CHAMBER: 24, EMBLEM_ROOM: 25,
-    RANIS_PARLOUR: 26, CRESCENT_ROOM: 27, EXPLOSIVE_ROOM: 28, IVAN_ROOM: 29,
-    SERVANTS_QUARTERS: 30, EXPLOSIVE_HALL: 31, SECRET_ROOM: 32, SMALL_HALL: 33,
-    NORTH_LOBBY_HALL: 34, VANESCULA_HALL: 35, RANIS_HALL: 36, VENATOR_ROOM: 37,
-    DISPLAY_ROOM: 38, VENATOR_PUZZLE: 39, SOLID_KEY_ROOM: 40, SOLID_DOOR_STORAGE: 41,
-    LABORATORY: 42, STOCKPILE_STORAGE: 43, VENATOR_LIBRARY: 44, SOLID_DOOR_HALL: 45,
-    GUEST_STORAGE: 46, BASEMENT_HALL: 48, BASEMENT_VENATOR: 49, BASEMENT_STORAGE: 50,
-    BASEMENT_PRISON: 51,
-  });
-  // Cache gameval loc ids from client/runelite/api/gameval/ObjectID.ts.
-  const CASTLE_DOOR_IDS = Object.freeze({ DOOR: 61572, DOOR_M: 61573, DOOR_ALT: 61576, DOOR_ALT_M: 61577,
-    NEW: 61584, NEW_M: 61585, HALF: 61586, HALF_M: 61587, GIBBOUS: 61588, GIBBOUS_M: 61589,
-    FULL: 61590, FULL_M: 61591, CRESCENT: 61592, CRESCENT_M: 61593,
-    SOLID: 61574, SOLID_M: 61575, GILDED: 61626, GILDED_M: 61627,
-    STAIRS_UP: 61599, STAIRS_UP_NORUG: 61600, STAIRS_DOWN: 61606, STAIRS_DOWN_INVISIBLE: 61608,
-    DISPLAY_STAIRS_DOWN: 61609,
-    SPIRAL_UP: 61602, SPIRAL_DOWN: 61604, GUEST_PORTAL_IN: 61771,
-    CHAPEL_PORTAL_IN: 61773, CHAPEL_PORTAL_OUT: 61772, PUZZLE_LIBRARY: 61625, IVAN_PASSAGE: 61615 });
+  const { CASTLE_ROOM, CASTLE_DOOR_TRANSITIONS } = require("../bmr/CastleDoors.TheBloodMoonRises")(ItemIdentifiers);
+  // Where the prisoners' scene leaves the player, inside the cell room (rsprox 4288 ticks 6531-6580).
+  const CASTLE_PRISON_TILE = Object.freeze({ x: 2570, y: 7395, z: 0 });
   const CASTLE_EMBLEM_IDS = Object.freeze([ItemIdentifiers.DRAKAN_EMBLEM, ItemIdentifiers.DRAKAN_EMBLEM_2,
     ItemIdentifiers.DRAKAN_EMBLEM_3]);
-  // The Castle's Enter doors link distinct room endpoints. Quest Helper's
-  // CastleDrakanRoomNetwork records the paired cache locs; the arrival tiles
-  // below are adjacent, collision-clear tiles on the destination side.
-  // shortcut: exact OSRS arrival tiles are not published, so use the verified
-  // paired door endpoints and cache-walkable adjacent tiles until captured.
-  const CASTLE_DOOR_TRANSITIONS = Object.freeze([
-    { id: 61577, x: 2327, y: 7360, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING, landing: [2342, 7372] },
-    { id: 61576, x: 2328, y: 7360, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING, landing: [2342, 7372] },
-    { id: 61573, x: 2342, y: 7373, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY,
-      facing: 0, landing: [2328, 7361] },
-    { id: 61572, x: 2341, y: 7373, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY, landing: [2327, 7362] },
-    { id: 61572, x: 2358, y: 7366, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.THRONE, landing: [2305, 7391] },
-    { id: 61572, x: 2304, y: 7391, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING, landing: [2357, 7366] },
-    { id: 61573, x: 2304, y: 7392, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING,
-      facing: 6, landing: [2357, 7366] },
-    // The half-moon door pair joins the dining room and the western dining hall.
-    // shortcut: QH records the paired door tiles, not the OSRS teleport landing; these
-    // adjacent destinations are collision-checked and can be refined from a live capture.
-    { id: CASTLE_DOOR_IDS.HALF, x: 2336, y: 7370, z: 0, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.WEST_DINING,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey, keyName: "half moon key", landing: [2338, 7395] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2339, y: 7395, z: 0, from: CASTLE_ROOM.WEST_DINING, to: CASTLE_ROOM.DINING,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey, keyName: "half moon key", landing: [2337, 7370] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2323, y: 7395, z: 0, from: CASTLE_ROOM.WEST_DINING, to: CASTLE_ROOM.STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2347, 7383] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2348, y: 7383, z: 0, from: CASTLE_ROOM.STORAGE, to: CASTLE_ROOM.WEST_DINING,
-      fromFloor: 1, toFloor: 1, landing: [2324, 7395] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2339, y: 7383, z: 0, from: CASTLE_ROOM.STORAGE, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, action: "Climb-up", landing: [2437, 7386] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2435, y: 7386, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.STORAGE,
-      fromFloor: 1, toFloor: 1, action: "Climb-down", landing: [2341, 7384] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2439, y: 7384, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.EMBLEM_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2455, 7380] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2455, y: 7381, z: 0, from: CASTLE_ROOM.EMBLEM_ROOM, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2439, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2444, y: 7386, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2468, 7395] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2467, y: 7395, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2443, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2474, y: 7398, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 2, landing: [2314, 7361, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2315, y: 7360, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 2, toFloor: 1, landing: [2475, 7397] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2327, y: 7382, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2469, 7418, 0] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2457, y: 7417, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, landing: [2313, 7381, 1] },
-    // Cache placements pair the ground lobby stair at2315,7370 with its
-    // first-floor down variant at the same x/y on plane1.
-    { id: CASTLE_DOOR_IDS.STAIRS_UP, x: 2315, y: 7370, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", facing: 6, landing: [2314, 7371, 1] },
-    { id: CASTLE_DOOR_IDS.STAIRS_DOWN_INVISIBLE, x: 2315, y: 7370, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2314, 7369, 0] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2466, y: 7422, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2452, 7404] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2452, y: 7403, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2466, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2468, y: 7407, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.VANESCULA_STUDY,
-      fromFloor: 2, toFloor: 2, requiresStory: "vanesculaEmblemPlaced", landing: [2474, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2474, y: 7372, z: 0, from: CASTLE_ROOM.VANESCULA_STUDY, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2468, 7408] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2477, y: 7409, z: 0, from: CASTLE_ROOM.VANESCULA_HALL, to: CASTLE_ROOM.RANIS_HALL,
-      fromFloor: 2, toFloor: 2, requiresStory: "ranisHallwayEmblemPlaced", landing: [2482, 7403] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2481, y: 7403, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.VANESCULA_HALL,
-      fromFloor: 2, toFloor: 2, requiresStory: "ranisHallwayEmblemPlaced", landing: [2476, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2488, y: 7401, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.VENATOR_ROOM,
-      fromFloor: 2, toFloor: 2, facing: 4, requiresStory: "ranisParlourEmblemPlaced", landing: [2487, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2485, y: 7405, z: 0, from: CASTLE_ROOM.RANIS_HALL,
-      to: CASTLE_ROOM.RANIS_PARLOUR, fromFloor: 2, toFloor: 2,
-      requiresStory: "ranisParlourEmblemPlaced", landing: [2475, 7380] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2475, y: 7379, z: 0, from: CASTLE_ROOM.RANIS_PARLOUR,
-      to: CASTLE_ROOM.RANIS_HALL, fromFloor: 2, toFloor: 2, landing: [2485, 7404] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2483, y: 7368, z: 0, from: CASTLE_ROOM.VANESCULA_CHAMBER,
-      to: CASTLE_ROOM.VANESCULA_STUDY, fromFloor: 2, toFloor: 2, landing: [2476, 7366] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2477, y: 7366, z: 0, from: CASTLE_ROOM.VANESCULA_STUDY,
-      to: CASTLE_ROOM.VANESCULA_CHAMBER, fromFloor: 2, toFloor: 2,
-      requiresStory: "vanesculaStudyEmblemPlaced", landing: [2483, 7368] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2491, y: 7402, z: 0, from: CASTLE_ROOM.RANIS_HALL, to: CASTLE_ROOM.NORTH_CHAPEL,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2386, 7405] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2385, y: 7403, z: 0, from: CASTLE_ROOM.NORTH_CHAPEL, to: CASTLE_ROOM.RANIS_HALL,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", landing: [2490, 7401] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2372, y: 7409, z: 0, from: CASTLE_ROOM.NORTH_CHAPEL, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "northChapelHallwayEmblemPlaced", landing: [2371, 7395] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2371, y: 7396, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.NORTH_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "northChapelHallwayEmblemPlaced", landing: [2373, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2369, y: 7384, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.GALLERY,
-      fromFloor: 1, toFloor: 1, requiresStory: "galleryHallwayEmblemPlaced", landing: [2387, 7366] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2388, y: 7366, z: 0, from: CASTLE_ROOM.GALLERY, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, requiresStory: "galleryHallwayEmblemPlaced", landing: [2370, 7384] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2370, y: 7370, z: 0, from: CASTLE_ROOM.GALLERY, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2342, 7416] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2343, y: 7416, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.GALLERY,
-      fromFloor: 1, toFloor: 1, landing: [2371, 7370] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2325, y: 7403, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.KITCHEN,
-      fromFloor: 1, toFloor: 1, landing: [2314, 7420] },
-    // Captured full-quest route after the kitchen chest: this reverse door
-    // carries the player from the kitchen into the Gallery Hall beside Veliaf.
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2314, y: 7403, z: 0, from: CASTLE_ROOM.KITCHEN,
-      to: CASTLE_ROOM.GALLERY_HALL, fromFloor: 1, toFloor: 1, landing: [2325, 7397] },
-    // The half-moon door on the Gallery Hall's south side returns to the
-    // ground-floor lobby, where the captured route descends to the basement.
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2330, y: 7398, z: 0, from: CASTLE_ROOM.GALLERY_HALL,
-      to: CASTLE_ROOM.LOBBY, fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.halfMoonKey,
-      keyName: "half moon key", landing: [2314, 7361] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2314, y: 7421, z: 0, from: CASTLE_ROOM.KITCHEN, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2324, 7403] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2309, y: 7421, z: 0, from: CASTLE_ROOM.KITCHEN, to: CASTLE_ROOM.LARDER,
-      // The recorded quest route lands at [2361,7394], from where both the
-      // larder cabinet and the plugged sink are reachable through the cache.
-      fromFloor: 1, toFloor: 1, landing: [2361, 7394] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2361, y: 7393, z: 0, from: CASTLE_ROOM.LARDER, to: CASTLE_ROOM.KITCHEN,
-      fromFloor: 1, toFloor: 1, landing: [2309, 7420] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2330, y: 7407, z: 0, from: CASTLE_ROOM.GALLERY_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 1, landing: [2327, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2327, y: 7382, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.GALLERY_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2331, 7407] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2310, y: 7386, z: 0, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.SOUTH_OF_THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2327, 7390] },
-    { id: CASTLE_DOOR_IDS.HALF_M, x: 2327, y: 7391, z: 0, from: CASTLE_ROOM.SOUTH_OF_THRONE, to: CASTLE_ROOM.THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2310, 7388] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2309, y: 7397, z: 0, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.STUDY,
-      fromFloor: 1, toFloor: 1, landing: [2358, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2358, y: 7380, z: 0, from: CASTLE_ROOM.STUDY, to: CASTLE_ROOM.THRONE,
-      fromFloor: 1, toFloor: 1, facing: 4, landing: [2310, 7396] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2327, y: 7360, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DINING,
-      fromFloor: 2, toFloor: 2, landing: [2342, 7372, 1] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2342, y: 7373, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, landing: [2328, 7360, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2358, y: 7366, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2305, 7392, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2304, y: 7392, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.DINING,
-      fromFloor: 2, toFloor: 2, landing: [2357, 7366, 1] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2306, y: 7386, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2434, 7364] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2434, y: 7365, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2305, 7386, 1] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2436, y: 7361, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.BEDROOM,
-      fromFloor: 2, toFloor: 2, landing: [2452, 7364] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2452, y: 7365, z: 0, from: CASTLE_ROOM.BEDROOM, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2437, 7361] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2446, y: 7364, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.EAST_STAIR_FIRST,
-      fromFloor: 2, toFloor: 2, landing: [2458, 7362] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2457, y: 7362, z: 0, from: CASTLE_ROOM.EAST_STAIR_FIRST, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2445, 7364] },
-    // The current cache places the matching descent at 2459,7371; the QH
-    // endpoint at 2359,7371 is an obsolete/incorrectly transcribed location.
-    { id: CASTLE_DOOR_IDS.SPIRAL_DOWN, x: 2459, y: 7371, z: 0, from: CASTLE_ROOM.EAST_STAIR_FIRST, to: CASTLE_ROOM.EAST_STAIR_GROUND,
-      fromFloor: 2, toFloor: 1, action: "Climb-down", landing: [2363, 7368] },
-    { id: CASTLE_DOOR_IDS.SPIRAL_UP, x: 2363, y: 7369, z: 0, from: CASTLE_ROOM.EAST_STAIR_GROUND, to: CASTLE_ROOM.EAST_STAIR_FIRST,
-      fromFloor: 1, toFloor: 2, action: "Climb-up", landing: [2358, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2363, y: 7362, z: 0, from: CASTLE_ROOM.EAST_STAIR_GROUND, to: CASTLE_ROOM.THRONE_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2348, 7397] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2349, y: 7399, z: 0, from: CASTLE_ROOM.THRONE_STORAGE, to: CASTLE_ROOM.EAST_STAIR_GROUND,
-      fromFloor: 1, toFloor: 1, landing: [2364, 7362] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2344, y: 7395, z: 0, from: CASTLE_ROOM.THRONE_STORAGE, to: CASTLE_ROOM.SOUTH_OF_THRONE,
-      fromFloor: 1, toFloor: 1, landing: [2332, 7388] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2333, y: 7388, z: 0, from: CASTLE_ROOM.SOUTH_OF_THRONE, to: CASTLE_ROOM.THRONE_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2345, 7395] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2471, y: 7422, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.CRESCENT_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2491, 7377] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2492, y: 7377, z: 0, from: CASTLE_ROOM.CRESCENT_ROOM, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2471, 7421] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT, x: 2507, y: 7409, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.SOLID_DOOR_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2554, 7364] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2553, y: 7364, z: 0, from: CASTLE_ROOM.SOLID_DOOR_STORAGE, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2506, 7409] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2585, y: 7370, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_STORAGE,
-      fromFloor: 1, toFloor: 1, landing: [2588, 7381] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2588, y: 7380, z: 0, from: CASTLE_ROOM.BASEMENT_STORAGE, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2583, 7370] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2442, y: 7361, z: 0, from: CASTLE_ROOM.UPPER_SOUTH_HALL, to: CASTLE_ROOM.ORNATE_KNIFE,
-      fromFloor: 2, toFloor: 2, landing: [2451, 7371] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2452, y: 7373, z: 0, from: CASTLE_ROOM.ORNATE_KNIFE, to: CASTLE_ROOM.UPPER_SOUTH_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2441, 7361] },
-    { id: CASTLE_DOOR_IDS.GUEST_PORTAL_IN, x: 2450, y: 7372, z: 0, from: CASTLE_ROOM.ORNATE_KNIFE, to: CASTLE_ROOM.GUEST_STORAGE,
-      fromFloor: 2, toFloor: 2, action: "Enter", requiresStory: "gibbousGuestPortalOpened", landing: [2522, 7396] },
-    // The actual return is through the Gibbous door; the cache has no portal at 2515,7396.
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2522, y: 7397, z: 0, from: CASTLE_ROOM.GUEST_STORAGE, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2506, 7364] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2506, y: 7363, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.GUEST_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2520, 7396] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2336, y: 7370, z: 1, from: CASTLE_ROOM.DINING, to: CASTLE_ROOM.EXPLOSIVE_HALL,
-      fromFloor: 2, toFloor: 1, landing: [2482, 7395] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2483, y: 7395, z: 0, from: CASTLE_ROOM.EXPLOSIVE_HALL, to: CASTLE_ROOM.DINING,
-      fromFloor: 1, toFloor: 2, landing: [2337, 7370, 1] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS, x: 2510, y: 7370, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2516, 7368] },
-    { id: CASTLE_DOOR_IDS.GIBBOUS_M, x: 2515, y: 7367, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2509, 7370] },
-    { id: CASTLE_DOOR_IDS.PUZZLE_LIBRARY, x: 2519, y: 7363, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.VENATOR_LIBRARY,
-      fromFloor: 2, toFloor: 2, action: "Enter", requiresStory: "gibbousSpearDoorUnlocked", landing: [2551, 7386] },
-    { id: CASTLE_DOOR_IDS.DOOR_ALT_M, x: 2551, y: 7387, z: 0, from: CASTLE_ROOM.VENATOR_LIBRARY, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2519, 7364] },
-    { id: CASTLE_DOOR_IDS.DISPLAY_STAIRS_DOWN, x: 2503, y: 7369, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, action: "Climb-down", landing: [2309, 7369, 1] },
-    { id: CASTLE_DOOR_IDS.DISPLAY_STAIRS_DOWN, x: 2503, y: 7379, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 2, toFloor: 2, action: "Climb-down", landing: [2309, 7373, 1] },
-    { id: CASTLE_DOOR_IDS.STAIRS_UP, x: 2308, y: 7365, z: 1, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, action: "Climb-up", landing: [2502, 7368] },
-    { id: CASTLE_DOOR_IDS.GILDED_M, x: 2452, y: 7420, z: 0, from: CASTLE_ROOM.NORTH_LOBBY_HALL, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.GILDED_KEY, keyName: "gilded key", landing: [2444, 7418] },
-    { id: CASTLE_DOOR_IDS.GILDED, x: 2445, y: 7418, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.NORTH_LOBBY_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.GILDED_KEY, keyName: "gilded key", landing: [2453, 7420] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2441, y: 7413, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.SECRET_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2437, 7419] },
-    { id: CASTLE_DOOR_IDS.DOOR_M, x: 2441, y: 7417, z: 0, from: CASTLE_ROOM.SMALL_HALL, to: CASTLE_ROOM.IVAN_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2459, 7390] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2460, y: 7390, z: 0, from: CASTLE_ROOM.IVAN_ROOM, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2442, 7417] },
-    { id: CASTLE_DOOR_IDS.IVAN_PASSAGE, x: 2455, y: 7386, z: 0, from: CASTLE_ROOM.IVAN_ROOM, to: CASTLE_ROOM.SECRET_ROOM,
-      fromFloor: 2, toFloor: 2, action: "Enter", landing: [2437, 7419] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2438, y: 7419, z: 0, from: CASTLE_ROOM.SECRET_ROOM, to: CASTLE_ROOM.SMALL_HALL,
-      fromFloor: 2, toFloor: 2, key: ItemIdentifiers.FULL_MOON_KEY, keyName: "full moon key", landing: [2442, 7413] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2373, y: 7392, z: 0, from: CASTLE_ROOM.WEST_CHAPEL, to: CASTLE_ROOM.BOTTLE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2380, 7392] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2379, y: 7392, z: 0, from: CASTLE_ROOM.BOTTLE_ROOM, to: CASTLE_ROOM.WEST_CHAPEL,
-      fromFloor: 1, toFloor: 1, landing: [2372, 7392] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2388, y: 7383, z: 0, from: CASTLE_ROOM.BOTTLE_ROOM, to: CASTLE_ROOM.CHAPEL_LIBRARY,
-      fromFloor: 1, toFloor: 1, landing: [2393, 7363] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2392, y: 7363, z: 0, from: CASTLE_ROOM.CHAPEL_LIBRARY, to: CASTLE_ROOM.BOTTLE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2387, 7383] },
-    { id: CASTLE_DOOR_IDS.CHAPEL_PORTAL_IN, x: 2393, y: 7370, z: 0, from: CASTLE_ROOM.CHAPEL_LIBRARY, to: CASTLE_ROOM.SERVANTS_QUARTERS,
-      requiresStory: "chapelPortalOpened",
-      fromFloor: 1, toFloor: 1, action: "Enter", landing: [2441, 7400] },
-    { id: CASTLE_DOOR_IDS.CHAPEL_PORTAL_OUT, x: 2440, y: 7400, z: 0, from: CASTLE_ROOM.SERVANTS_QUARTERS, to: CASTLE_ROOM.CHAPEL_LIBRARY,
-      fromFloor: 1, toFloor: 1, action: "Enter", landing: [2394, 7370] },
-    { id: CASTLE_DOOR_IDS.NEW_M, x: 2438, y: 7394, z: 0, from: CASTLE_ROOM.SERVANTS_QUARTERS, to: CASTLE_ROOM.EXPLOSIVE_ROOM,
-      fromFloor: 1, toFloor: 1, landing: [2440, 7388] },
-    { id: CASTLE_DOOR_IDS.NEW, x: 2441, y: 7389, z: 0, from: CASTLE_ROOM.EXPLOSIVE_ROOM, to: CASTLE_ROOM.SERVANTS_QUARTERS,
-      fromFloor: 1, toFloor: 1, landing: [2439, 7394] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2306, y: 7397, z: 1, from: CASTLE_ROOM.THRONE, to: CASTLE_ROOM.ABOVE_STUDY,
-      fromFloor: 2, toFloor: 2, landing: [2439, 7377] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2434, y: 7372, z: 0, from: CASTLE_ROOM.ABOVE_STUDY, to: CASTLE_ROOM.THRONE,
-      fromFloor: 2, toFloor: 2, landing: [2306, 7396, 1] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2525, y: 7363, z: 0, from: CASTLE_ROOM.VENATOR_PUZZLE, to: CASTLE_ROOM.SOLID_KEY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2540, 7373] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2541, y: 7374, z: 0, from: CASTLE_ROOM.SOLID_KEY_ROOM, to: CASTLE_ROOM.VENATOR_PUZZLE,
-      fromFloor: 2, toFloor: 2, landing: [2526, 7363] },
-    { id: CASTLE_DOOR_IDS.FULL, x: 2510, y: 7379, z: 0, from: CASTLE_ROOM.DISPLAY_ROOM, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, landing: [2499, 7400] },
-    { id: CASTLE_DOOR_IDS.FULL_M, x: 2499, y: 7400, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.DISPLAY_ROOM,
-      fromFloor: 2, toFloor: 2, landing: [2509, 7379] },
-    { id: 61575, x: 2503, y: 7400, z: 0, from: CASTLE_ROOM.SOLID_DOOR_HALL, to: CASTLE_ROOM.LABORATORY,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.SOLID_KEY, consumesKey: true,
-      keyName: "solid key", landing: [2513, 7382] },
-    { id: 61574, x: 2512, y: 7382, z: 0, from: CASTLE_ROOM.LABORATORY, to: CASTLE_ROOM.SOLID_DOOR_HALL,
-      fromFloor: 2, toFloor: 2, action: "Enter", key: ItemIdentifiers.SOLID_KEY, keyName: "solid key", landing: [2502, 7400] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2523, y: 7389, z: 0, from: CASTLE_ROOM.LABORATORY, to: CASTLE_ROOM.STOCKPILE_STORAGE,
-      fromFloor: 2, toFloor: 2, landing: [2534, 7378] },
-    { id: CASTLE_DOOR_IDS.DOOR, x: 2535, y: 7377, z: 0, from: CASTLE_ROOM.STOCKPILE_STORAGE, to: CASTLE_ROOM.LABORATORY,
-      fromFloor: 2, toFloor: 2, landing: [2524, 7388] },
-    { id: 61606, x: 2311, y: 7366, z: 0, from: CASTLE_ROOM.LOBBY, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, action: "Climb-down", landing: [2563, 7369] },
-    { id: 61600, x: 2564, y: 7369, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.LOBBY,
-      fromFloor: 1, toFloor: 1, action: "Climb-up", landing: [2310, 7366] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2570, y: 7365, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_VENATOR,
-      fromFloor: 1, toFloor: 1, landing: [2566, 7386] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2579, y: 7365, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_VENATOR,
-      fromFloor: 1, toFloor: 1, key: CASTLE_BOOK_ITEMS.crescentMoonKey, keyName: "crescent moon key", landing: [2575, 7386] },
-    { id: CASTLE_DOOR_IDS.CRESCENT, x: 2566, y: 7387, z: 0, from: CASTLE_ROOM.BASEMENT_VENATOR, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2569, 7365] },
-    { id: CASTLE_DOOR_IDS.CRESCENT_M, x: 2575, y: 7387, z: 0, from: CASTLE_ROOM.BASEMENT_VENATOR, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2579, 7366] },
-    { id: CASTLE_DOOR_IDS.NEW, x: 2570, y: 7369, z: 0, from: CASTLE_ROOM.BASEMENT_HALL, to: CASTLE_ROOM.BASEMENT_PRISON,
-      fromFloor: 1, toFloor: 1, landing: [2565, 7394] },
-    { id: CASTLE_DOOR_IDS.NEW_M, x: 2566, y: 7394, z: 0, from: CASTLE_ROOM.BASEMENT_PRISON, to: CASTLE_ROOM.BASEMENT_HALL,
-      fromFloor: 1, toFloor: 1, landing: [2570, 7368] },
-  ]);
-  const CASTLE_DOOR_NAMES = Object.freeze(["Door", "Half moon door", "Crescent moon door",
-    "New moon door", "Gibbous moon door", "Full moon door", "Stairs", "Spiral staircase",
-    "Gilded door", "Solid door", "Teleporter"]);
-  const CASTLE_MOON_DOOR_KEYS = new Map([
-    [CASTLE_DOOR_IDS.NEW, [CASTLE_BOOK_ITEMS.newMoonKey, "new moon key"]],
-    [CASTLE_DOOR_IDS.NEW_M, [CASTLE_BOOK_ITEMS.newMoonKey, "new moon key"]],
-    [CASTLE_DOOR_IDS.HALF, [CASTLE_BOOK_ITEMS.halfMoonKey, "half moon key"]],
-    [CASTLE_DOOR_IDS.HALF_M, [CASTLE_BOOK_ITEMS.halfMoonKey, "half moon key"]],
-    [CASTLE_DOOR_IDS.GIBBOUS, [CASTLE_BOOK_ITEMS.gibbousMoonKey, "gibbous moon key"]],
-    [CASTLE_DOOR_IDS.GIBBOUS_M, [CASTLE_BOOK_ITEMS.gibbousMoonKey, "gibbous moon key"]],
-    [CASTLE_DOOR_IDS.FULL, [CASTLE_BOOK_ITEMS.fullMoonKey, "full moon key"]],
-    [CASTLE_DOOR_IDS.FULL_M, [CASTLE_BOOK_ITEMS.fullMoonKey, "full moon key"]],
-    [CASTLE_DOOR_IDS.CRESCENT, [CASTLE_BOOK_ITEMS.crescentMoonKey, "crescent moon key"]],
-    [CASTLE_DOOR_IDS.CRESCENT_M, [CASTLE_BOOK_ITEMS.crescentMoonKey, "crescent moon key"]],
-    [CASTLE_DOOR_IDS.GILDED, [ItemIdentifiers.GILDED_KEY, "gilded key"]],
-    [CASTLE_DOOR_IDS.GILDED_M, [ItemIdentifiers.GILDED_KEY, "gilded key"]],
-    [CASTLE_DOOR_IDS.SOLID, [ItemIdentifiers.SOLID_KEY, "solid key"]],
-    [CASTLE_DOOR_IDS.SOLID_M, [ItemIdentifiers.SOLID_KEY, "solid key"]],
-  ]);
   // Quest Helper locates the Castle Drakan shrine at (3168, 7707) and the
   // Vampyrium entry portal at (3161, 7710). The medallion lands beside the
   // clipped shrine object; the entry portal then moves the player beside the
@@ -572,7 +266,6 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // Where the portal leads once the quest is over (rsprox 239/4269, tick 125): outside the Vampyrium castle.
   const CASTLE_VAMPYRIUM_FINISHED_ARRIVAL = Object.freeze({ x: 2527, y: 7838, z: 0 });
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
-  const CASTLE_LEGACY_BLOCKED_ARRIVAL = Object.freeze({ x: 2310, y: 7404, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
   const SLEPE_PLINTH_VARBITS = [15496, 15492, 15491, 15493, 15495, 15494];
   const SLEPE_BOOKS = [
@@ -4165,14 +3858,13 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (stage(player) < STAGE.CASTLE || stage(player) > STAGE.ESCAPE) return false;
     const x = location?.getX?.(), y = location?.getY?.(), z = location?.getZ?.();
     const transition = CASTLE_DOOR_TRANSITIONS.find((entry) =>
-      entry.id === request.objectId && entry.x === x && entry.y === y && (entry.z ?? 0) === z &&
-      (entry.action === "Climb-up" || entry.action === "Climb-down"));
+      entry.id === request.objectId && entry.x === x && entry.y === y && entry.z === z && entry.action !== "Enter");
     if (!transition || Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) !== transition.from) return false;
     const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
     // A prior generic climb can leave a saved ground-lobby player marked as
     // floor 2. The exact ground stair plus room and physical plane identify
     // this recoverable mismatch; the normal paired climb restores floor 2.
-    const recoveredGroundFloor = transition.id === CASTLE_DOOR_IDS.STAIRS_UP && z === 0 &&
+    const recoveredGroundFloor = transition.from === CASTLE_ROOM.LOBBY && transition.toFloor === 2 && z === 0 &&
       player.getLocation?.()?.getZ?.() === 0 && currentFloor === 2;
     if (currentFloor !== transition.fromFloor && !recoveredGroundFloor) return false;
     request.handled = true;
@@ -4181,11 +3873,11 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       syncCastleRoom(player);
     }
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor ?? CASTLE_GROUND_FLOOR);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
     syncCastleRoom(player, transition.facing);
     api.emitCustomEvent(transition.action === "Climb-up" ? "ladders:climbUp" : "ladders:climbDown", {
       player,
-      destination: new Location(transition.landing[0], transition.landing[1], transition.landing[2] ?? 0),
+      destination: new Location(...transition.landing),
     });
     syncCastleActors(player);
     return true;
@@ -4291,7 +3983,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   function syncCastleRoomOnLogin({ player }) {
     if (!player || stage(player) !== STAGE.CASTLE) return;
-    repairLegacyCastleLanding(player);
+    repairCastleRoom(player);
     reconcileCastleLobbyFloor(player);
     syncCastleRoom(player);
     player.getPacketSender().sendVarbit(CASTLE_OUTER_LIBRARY_PORTAL_VARBIT,
@@ -4348,115 +4040,46 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) !== floor) syncCastleRoom(player);
   }
 
-  function repairLegacyCastleLanding(player) {
-    if (!player || stage(player) !== STAGE.CASTLE) return;
+  const CASTLE_DOOR_FRONTS = new Map(CASTLE_DOOR_TRANSITIONS.map((door) => [door.front.join(), door]));
+
+  /** The rooms a player can walk to a door of from where they stand, nearest first. */
+  function castleRoomsAround(location) {
+    const { RegionManager } = api.core;
+    const z = location.getZ(), tiles = [[location.getX(), location.getY()]], seen = new Set([tiles[0].join()]), rooms = [];
+    // No room of the castle has more tiles than this.
+    for (let next = 0; next < tiles.length && next < 1500; next++) {
+      const [x, y] = tiles[next];
+      // At login the map around the player may not be read yet, and an unread map lets nobody through.
+      RegionManager.loadMapFiles(x, y);
+      const door = CASTLE_DOOR_FRONTS.get(`${x},${y},${z}`);
+      if (door) rooms.push({ room: door.from, floor: door.fromFloor });
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const key = `${x + dx},${y + dy}`;
+        if (seen.has(key) || !RegionManager.canMove(x, y, x + dx, y + dy, z, 1, 1, null)) continue;
+        seen.add(key);
+        tiles.push([x + dx, y + dy]);
+      }
+    }
+    return rooms;
+  }
+
+  /**
+   * Older builds left players inside a wall, or in a room under another room's name, where no door answers. Someone who
+   * can walk to a door is in that door's room; anyone else is put in front of a door of the room they were in.
+   */
+  function repairCastleRoom(player) {
     const location = player.getLocation?.();
-    const prisonStory = castleStory(player);
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LABORATORY &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 && location?.getZ?.() === 0 &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location.getX() >= 2488 && location.getX() <= 2510 &&
-      location.getY() >= 7363 && location.getY() <= 7387) {
-      // The first Solid-key landing placed players west of an uncrossable cache wall.
-      player.moveTo(new Location(2514, 7382, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      location?.getX?.() >= 2565 && location.getX() <= 2575 &&
-      location.getY() >= 7395 && location.getY() <= 7398 && location.getZ() === 0) {
-      // The freeing cutscene leaves the player physically inside the cell map chunk.
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.BASEMENT_PRISON);
-      player.moveTo(new Location(2570, 7394, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.STOCKPILE_STORAGE &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 &&
-      location?.getX?.() === 2531 && location.getY() === 7385 && location.getZ() === 0) {
-      // Earlier builds left the stockpile click route in a disconnected corner of the room.
-      player.moveTo(new Location(2534, 7378, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.UPPER_SOUTH_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 78 &&
-      location?.getZ?.() === 0 && location.getX() >= 2434 && location.getX() <= 2443 &&
-      location.getY() >= 7372 && location.getY() <= 7382) {
-      // The captured Throne door arrives in Above Study (room 19), not Upper South Hall (room 18).
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.ABOVE_STUDY);
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VENATOR_PUZZLE &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 &&
-      location?.getX?.() === 2516 && [7363, 7367].includes(location.getY()) && location.getZ() === 0) {
-      // Earlier builds landed at the door or left saved players on the wrong clipped approach tile.
-      player.moveTo(new Location(2516, 7368, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      location?.getX?.() === 2567 && location.getY() === 7394 && location.getZ() === 0) {
-      // The old prison exit left saved players in the isolated cell map chunk.
-      player.moveTo(new Location(2570, 7368, 0));
-
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_PRISON &&
-      Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) >= 76 && prisonStory.prisonersFound &&
-      !prisonStory.gibbousKeyClaimed && !hasItem(player, CASTLE_BOOK_ITEMS.gibbousMoonKey) &&
-      location?.getZ?.() === 0 && location.getY() === 7394 && location.getX() >= 2565 && location.getX() <= 2575) {
-      // The freeing cutscene leaves the player north of the cell wall, beside the bench key.
-      player.moveTo(new Location(2570, 7394, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.RANIS_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() >= 2487 && location.getX() <= 2488 && location.getY() === 7405 && location.getZ() === 0) {
-      // The earlier hallway landing put saved players behind a clipped wall.
-      player.moveTo(new Location(2482, 7403, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.NORTH_CHAPEL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 1 &&
-      location?.getX?.() === 2384 && location.getY() === 7403 && location.getZ() === 0) {
-      // The earlier spiral-stair landing was outside the walkable route to the chapel doors.
-      player.moveTo(new Location(2386, 7405, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VANESCULA_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2451 && location.getY() === 7403 && location.getZ() === 0) {
-      // The captured upper-hall door lands on the east side of the room at2452,7404.
-      player.moveTo(new Location(2452, 7404, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.VANESCULA_STUDY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2471 && location.getY() === 7371 && location.getZ() === 0) {
-      // The recorded emblem passage arrives beside the study crate at2474,7371.
-      player.moveTo(new Location(2474, 7371, 0));
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 &&
-      location?.getX?.() === 2314 && location.getY() === 7359 && location.getZ() === 1) {
-      // The recording places the upper-lobby arrival two tiles farther north.
-      player.moveTo(new Location(2314, 7361, 1));
-
-      return;
-    }
-    if (Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.EXPLOSIVE_ROOM &&
-      location?.getX?.() === 2434 && location.getY() === 7386 && location.getZ() === 0) {
-      // RSProx's current OSRS recording shows the usable explosive-room arrival at 2437,7386.
-      player.moveTo(new Location(2437, 7386, 0));
-      return;
-    }
-    if (!location || location.getX() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.x ||
-      location.getY() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.y || location.getZ() !== CASTLE_LEGACY_BLOCKED_ARRIVAL.z) return;
-    // Older builds used a nearby NPC/cutscene marker as the player's arrival.
-    // Move only that exact stuck save to the actual Vampyrium lobby; quest flags
-    // and inventory are left untouched.
-    player.moveTo(new Location(CASTLE_VAMPYRIUM_ARRIVAL.x, CASTLE_VAMPYRIUM_ARRIVAL.y,
-      CASTLE_VAMPYRIUM_ARRIVAL.z));
-    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
+    if (!location || location.getX() < 2300 || location.getX() > 2600 || location.getY() < 7355 || location.getY() > 7430) return;
+    const room = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
+    const floor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
+    const around = castleRoomsAround(location);
+    if (around.some((found) => found.room === room && found.floor === floor)) return;
+    const door = around[0] ? null : CASTLE_DOOR_TRANSITIONS.find((entry) => entry.from === room && entry.fromFloor === floor) ??
+      CASTLE_DOOR_TRANSITIONS.find((entry) => entry.from === room);
+    if (door) player.moveTo(new Location(...door.front));
+    else if (!around[0]) return;
+    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, around[0]?.room ?? door.from);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, around[0]?.floor ?? door.fromFloor);
   }
 
   function castleStory(player) {
@@ -4552,7 +4175,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!story.prisonersFound || hasItem(player, CASTLE_BOOK_ITEMS.gibbousMoonKey)) return;
     const manager = api.getItemOnGroundManager?.();
     if (!manager?.registerLocation) return;
-    const tile = new Location(2573, 7394, 0);
+    const tile = new Location(2573, 7395, 0); // the bench (rsprox 4288 tick 6581)
     if (!manager.getGroundItem?.(player.getUsername?.(), CASTLE_BOOK_ITEMS.gibbousMoonKey, tile,
       player.getPrivateArea?.() ?? null)) {
       manager.registerLocation(player, new Item(CASTLE_BOOK_ITEMS.gibbousMoonKey, 1), tile);
@@ -5610,10 +5233,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       return;
     }
     event.handled = true;
-    player.moveTo(new Location(2487, 7421, 0));
+    player.moveTo(new Location(2483, 7412, 0)); // rsprox 4288 tick 4813
     player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.VENATOR_ROOM);
     player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, 2);
-    syncCastleRoom(player, 4);
+    syncCastleRoom(player, 2);
     syncCastleActors(player);
   }
 
@@ -5712,7 +5335,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       player.setAttribute(CASTLE_STORY_ATTRIBUTE, { ...story, prisonersFound: true });
       setCastleNativeStage(player, 76);
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.BASEMENT_PRISON);
-      player.moveTo(new Location(2570, 7394, 0));
+      player.moveTo(new Location(CASTLE_PRISON_TILE.x, CASTLE_PRISON_TILE.y, CASTLE_PRISON_TILE.z));
       syncCastleActors(player);
       syncCastleGibbousKey(player);
     }
@@ -7568,126 +7191,60 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     player.moveTo(new Location(...CASTLE_OUTER_LIBRARY_PORTAL.destination));
   }
 
+  /** The way through the castle that a clicked loc is, by its placed or its visible id. */
+  function castleDoorAt(ids, x, y, z, option) {
+    return CASTLE_DOOR_TRANSITIONS.find((door) => door.x === x && door.y === y && door.z === z && ids.includes(door.id) &&
+      door.action.toLowerCase() === String(option ?? "").toLowerCase());
+  }
+
   function handleCastleDoorEnter(event) {
     const player = event?.player;
     const { x, y, z } = event?.location ?? {};
     const currentStage = player && stage(player);
-    const name = event?.definition?.getName?.();
-    const visibleId = event?.definition?.id ?? event?.objectId;
-    const objectIds = [visibleId, event?.objectId];
-    const option = String(event?.option ?? "").toLowerCase();
-    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE ||
-      !["enter", "climb-up", "climb-down"].includes(option) ||
-      (!CASTLE_DOOR_NAMES.includes(name) && !CASTLE_DOOR_TRANSITIONS.some(door => objectIds.includes(door.id) &&
-        door.x === x && door.y === y && (door.z ?? 0) === z)) ||
-      x < 2300 || x > 2600 || y < 7300 || y > 7440) return false;
-    const transition = CASTLE_DOOR_TRANSITIONS.find(door => objectIds.includes(door.id) && door.x === x && door.y === y &&
-      (door.z ?? 0) === z && String(door.action ?? "Enter").toLowerCase() === option);
-    // The active transformed definition can reuse an unrelated canonical door
-    // ID. An exact placed-route match is more specific than that child ID.
-    const moonDoorKey = CASTLE_MOON_DOOR_KEYS.get(transition?.id) ??
-      (transition ? null : CASTLE_MOON_DOOR_KEYS.get(visibleId) ?? CASTLE_MOON_DOOR_KEYS.get(event?.objectId));
-    const passageKey = transition && `${transition.id}:${transition.x},${transition.y},${transition.z ?? 0}:${transition.from}->${transition.to}`;
-    const unlockedPassages = player.getAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE) ?? [];
-    const passageAlreadyUnlocked = passageKey && unlockedPassages.includes(passageKey);
-    if (moonDoorKey && !hasItem(player, moonDoorKey[0]) && !passageAlreadyUnlocked) {
-      event.handled = true;
-      player.sendMessage(`The door is locked. You need the ${moonDoorKey[1]}.`);
-      return;
-    }
-    if (transition) {
-      const currentRoom = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
-      const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
-      if (transition.key && !hasItem(player, transition.key) && !passageAlreadyUnlocked) {
-        event.handled = true;
-        player.sendMessage(`The door is locked. You need the ${transition.keyName}.`);
-        return;
-      }
-      if (transition.anyKey && !transition.anyKey.some(itemId => hasItem(player, itemId))) {
-        event.handled = true;
-        player.sendMessage(`The door is locked. You need ${transition.keyName}.`);
-        return;
-      }
-      if (transition.requiresStory && !castleStory(player)[transition.requiresStory]) {
-        event.handled = true;
-        if (transition.requiresStory === "gibbousSpearDoorUnlocked") {
-          const gibbous = castleStory(player).gibbous;
-          if (!gibbous.daggerRead || !gibbous.gridNoteRead) {
-            player.sendMessage("The lock needs a five-letter code. The dagger and grid note contain clues.");
-          } else {
-            chooseGibbousDoorLetter(player);
-          }
-        } else if (transition.requiresStory === "chapelPortalOpened") {
-          player.sendMessage("The chapel lever must be pulled before the portal appears.");
-        } else {
-          player.sendMessage("The nearby passage remains sealed until you place a Drakan emblem in its receptacle.");
-        }
-        return;
-      }
-      if (currentRoom !== transition.from || currentFloor !== (transition.fromFloor ?? CASTLE_GROUND_FLOOR)) {
-        player.sendMessage("That doorway does not lead onward from this part of the castle.");
-        event.handled = true;
-        return;
-      }
-      event.handled = true;
-      // Remember only this exact placed passage, after its normal key check and
-      // room-side validation. A solved puzzle or a key claimed long ago does
-      // not unlock every door that shares the same visible cache definition.
-      const keyId = moonDoorKey?.[0] ?? transition.key;
-      const hasUnlockItem = keyId && hasItem(player, keyId);
-      const unlockReturn = transition.consumesKey && transition.key && hasUnlockItem
-        ? CASTLE_DOOR_TRANSITIONS.find(door => door.from === transition.to && door.to === transition.from && door.key === transition.key)
-        : null;
-      const returnPassageKey = unlockReturn &&
-        `${unlockReturn.id}:${unlockReturn.x},${unlockReturn.y},${unlockReturn.z ?? 0}:${unlockReturn.from}->${unlockReturn.to}`;
-      const unlocked = new Set(unlockedPassages);
-      if (passageKey && (moonDoorKey || transition.key) && !passageAlreadyUnlocked && hasUnlockItem) {
-        unlocked.add(passageKey);
-      }
-      // The solid key breaks in this lock. Remember both sides of that one
-      // paired doorway so the consumed key does not strand the player inside.
-      if (transition.consumesKey && returnPassageKey && hasUnlockItem) {
-        player.getInventory().deleteNumber(transition.key, 1);
-        unlocked.add(passageKey);
-        unlocked.add(returnPassageKey);
-      }
-      if (unlocked.size !== unlockedPassages.length) {
-        player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE, [...unlocked]);
-      }
-      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
-      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor ?? CASTLE_GROUND_FLOOR);
-      syncCastleRoom(player, transition.facing);
-      player.moveTo(new Location(transition.landing[0], transition.landing[1], transition.landing[2] ?? 0));
-      syncCastleActors(player);
-      if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
-      return;
-    }
-    if (name !== "Door") return false;
-    const door = event.object;
-    const face = door?.getFace?.();
-    if (!Number.isInteger(face)) return false;
-    const axis = (face & 1) === 0 ? "x" : "y";
-    const source = event.sourceLocation ?? {
-      x: player.getLocation().getX(), y: player.getLocation().getY(), z: player.getLocation().getZ(),
-    };
-    const side = Math.sign(source[axis] - event.location[axis]) || (face === 0 || face === 3 ? 1 : -1);
-    const privateArea = player.getPrivateArea?.() ?? null;
-    let destination = null;
-    // Castle doors sit in thick walls; the first tile beyond the clickable loc
-    // can still be clipped by the wall. Walk the same line until clear floor.
-    for (let distance = 1; distance <= 8; distance++) {
-      const across = event.location[axis] - side * distance;
-      const candidate = axis === "x"
-        ? new Location(across, source.y, z)
-        : new Location(source.x, across, z);
-      if (!api.core.RegionManager.blocked(candidate, privateArea)) {
-        destination = candidate;
-        break;
-      }
-    }
-    if (!destination) return false;
+    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE) return false;
+    const transition = castleDoorAt([event.definition?.id, event.objectId], x, y, z, event.option);
+    if (!transition) return false;
     event.handled = true;
-    player.moveTo(destination);
+    // A door stays open from both sides and by both halves once its key has turned (rsprox 4288: ticks 3327-3502).
+    const unlockedPassages = player.getAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE) ?? [];
+    const unlocked = unlockedPassages.some((saved) => transition.passage.locs.includes(saved.slice(0, saved.lastIndexOf(":"))));
+    if (transition.key && !unlocked && !hasItem(player, transition.key)) {
+      player.sendMessage(`The door is locked. You need the ${transition.keyName}.`);
+      return;
+    }
+    if (transition.requiresStory && !castleStory(player)[transition.requiresStory]) {
+      if (transition.requiresStory === "gibbousSpearDoorUnlocked") {
+        const gibbous = castleStory(player).gibbous;
+        if (!gibbous.daggerRead || !gibbous.gridNoteRead) {
+          player.sendMessage("The lock needs a five-letter code. The dagger and grid note contain clues.");
+        } else {
+          chooseGibbousDoorLetter(player);
+        }
+      } else if (transition.requiresStory === "chapelPortalOpened") {
+        player.sendMessage("The chapel lever must be pulled before the portal appears.");
+      } else {
+        player.sendMessage("The nearby passage remains sealed until you place a Drakan emblem in its receptacle.");
+      }
+      return;
+    }
+    const currentRoom = Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) || CASTLE_ROOM.LOBBY;
+    const currentFloor = Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) || CASTLE_GROUND_FLOOR;
+    if (currentRoom !== transition.from || currentFloor !== transition.fromFloor) {
+      player.sendMessage("That doorway does not lead onward from this part of the castle.");
+      return;
+    }
+    // Remember only this one door: a solved puzzle or a key claimed long ago does not open every door with that moon.
+    if (transition.key && !unlocked) {
+      if (transition.consumesKey) player.getInventory().deleteNumber(transition.key, 1);
+      player.setAttribute(CASTLE_UNLOCKED_PASSAGES_ATTRIBUTE,
+        [...unlockedPassages, `${transition.id}:${x},${y},${z}:${transition.from}->${transition.to}`]);
+    }
+    player.setAttribute(CASTLE_ROOM_ATTRIBUTE, transition.to);
+    player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, transition.toFloor);
+    syncCastleRoom(player, transition.facing);
+    player.moveTo(new Location(...transition.landing));
+    syncCastleActors(player);
+    if (transition.to === CASTLE_ROOM.SECRET_ROOM) syncCastleBookKey(player);
   }
 
   function handleCastleBookObjects(event) {
@@ -7844,119 +7401,17 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     startCastleBookPuzzlePrompt(player);
   }
 
+  /** A castle door or stair is used from the tile in front of it, as live players do on every one of them. */
   function routeCastleDoorEnter(event) {
     const player = event?.player;
     const tile = event?.object?.getLocation?.();
     const currentStage = player && stage(player);
-    const name = event.definition?.getName?.();
-    const option = event.definition?.getInteractions?.()?.[event.clickType - 1];
-    const visibleId = event.definition?.id ?? event.objectId;
-    const objectIds = [visibleId, event.objectId];
-    if (!player || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE ||
-      (!CASTLE_DOOR_NAMES.includes(name) && !CASTLE_DOOR_TRANSITIONS.some(door => objectIds.includes(door.id) &&
-        door.x === tile?.getX?.() && door.y === tile?.getY?.() && (door.z ?? 0) === tile?.getZ?.())) ||
-      !["Enter", "Climb-up", "Climb-down"].includes(option) ||
-      !tile || tile.getX() < 2300 || tile.getX() > 2600 ||
-      tile.getY() < 7300 || tile.getY() > 7440) return;
-    const source = event.sourceLocation;
-    const sourceX = source?.x ?? source?.getX?.();
-    const sourceY = source?.y ?? source?.getY?.();
-    const sourceZ = source?.z ?? source?.getZ?.();
-    // The hidden passage is a scenery loc embedded in a blocked wall tile.
-    // Generic object pathing cannot execute its Enter action from the adjacent
-    // floor tile, so replay the click from that same reachable tile.
-    if (objectIds.includes(CASTLE_DOOR_IDS.IVAN_PASSAGE) && tile.getX() === 2455 &&
-      tile.getY() === 7386 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.IVAN_ROOM &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 && sourceZ === 0 &&
-      Math.max(Math.abs(sourceX - tile.getX()), Math.abs(sourceY - tile.getY())) <= 1) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // The ground-lobby staircase fills a 3x4 cache footprint against a wall.
-    // Its only reachable interaction edge is the west side, even though the
-    // cache rotation directs generic pathing toward the blocked south edge.
-    // Replaying the click from the player's current west-edge tile lets the
-    // normal interaction handler perform the paired climb transition.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_UP) && tile.getX() === 2315 &&
-      tile.getY() === 7370 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2314 && sourceY >= 7369 && sourceY <= 7374) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // The basement stair is also embedded in the lobby's clipped west wall.
-    // The cache footprint has a clear approach on its west edge; replaying
-    // from that edge lets the normal Climb-down action reach the paired hall.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_DOWN) && tile.getX() === 2311 &&
-      tile.getY() === 7366 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.LOBBY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2310 && sourceY >= 7366 && sourceY <= 7374) {
-      event.destination = { x: 2310, y: 7366, z: 0 };
-      return;
-    }
-    // The paired basement stair is clickable from the west, but its footprint
-    // never reaches the interaction threshold used by generic object pathing.
-    // Replay the valid climb from the same cache-clear hall-side tile.
-    if (objectIds.includes(CASTLE_DOOR_IDS.STAIRS_UP_NORUG) && tile.getX() === 2564 &&
-      tile.getY() === 7369 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX === 2563 && sourceY >= 7367 && sourceY <= 7372) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    // This basement crescent door faces a clipped row on its southern edge.
-    // Its hall-side approach is west; the normal face-based route picks the
-    // blocked south tile, so replay Enter from the cache-clear west approach.
-    if (objectIds.includes(CASTLE_DOOR_IDS.CRESCENT_M) && tile.getX() === 2570 &&
-      tile.getY() === 7365 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.BASEMENT_HALL &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === CASTLE_GROUND_FLOOR &&
-      sourceZ === 0 && sourceX >= 2563 && sourceX <= 2569 && sourceY >= 7365 && sourceY <= 7369) {
-      event.destination = { x: 2568, y: 7365, z: 0 };
-      return;
-    }
-    if (sourceZ === tile.getZ() &&
-      Math.max(Math.abs(sourceX - tile.getX()), Math.abs(sourceY - tile.getY())) <= 1) return;
-    // The north-lobby door is placed in a clipped wall segment disconnected
-    // from the player's landing room component. Route to the known connected
-    // room arrival point, then let the same Enter packet use the paired door.
-    if (objectIds.includes(61576) && tile.getX() === 2466 && tile.getY() === 7422 &&
-      tile.getZ() === 0 && Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.NORTH_LOBBY_HALL) {
-      event.destination = { x: 2456, y: 7417, z: 0 };
-      return;
-    }
-    // The shield crate sits in a clipped pocket on the far side of the return door.
-    // Replay Enter from a reachable tile in that pocket instead of pathing through
-    // the wall to the door footprint.
-    if (objectIds.includes(CASTLE_DOOR_IDS.FULL_M) && tile.getX() === 2434 &&
-      tile.getY() === 7372 && tile.getZ() === 0 &&
-      Number(player.getAttribute(CASTLE_ROOM_ATTRIBUTE)) === CASTLE_ROOM.ABOVE_STUDY &&
-      Number(player.getAttribute(CASTLE_FLOOR_ATTRIBUTE)) === 2 && sourceZ === 0 &&
-      [[2438, 7377], [2439, 7377], [2440, 7377], [2440, 7378]].some(([x, y]) => sourceX === x && sourceY === y)) {
-      event.destination = { x: sourceX, y: sourceY, z: sourceZ };
-      return;
-    }
-    const face = event.object.getFace();
-    const axis = (face & 1) === 0 ? "x" : "y";
-    const side = Math.sign(source?.[axis] - (axis === "x" ? tile.getX() : tile.getY())) ||
-      (face === 0 || face === 3 ? 1 : -1);
-    const privateArea = player.getPrivateArea?.() ?? null;
-    // Castle doors can sit in a multi-tile clipped wall. Route to the first
-    // clear tile on the player's current side instead of falling through to a
-    // clear tile on the far side, which leaves pathfinding trying to cross the
-    // wall without executing the Enter action.
-    for (let distance = 1; distance <= 8; distance++) {
-      const candidate = axis === "x"
-        ? new Location(tile.getX() + side * distance, tile.getY(), tile.getZ())
-        : new Location(tile.getX(), tile.getY() + side * distance, tile.getZ());
-      if (api.core.RegionManager.blocked(candidate, privateArea)) continue;
-      event.destination = { x: candidate.getX(), y: candidate.getY(), z: candidate.getZ() };
-      return;
-    }
+    if (!tile || quest.isComplete(player) || currentStage < STAGE.CASTLE || currentStage > STAGE.ESCAPE) return;
+    const door = castleDoorAt([event.definition?.id, event.objectId], tile.getX(), tile.getY(), tile.getZ(),
+      event.definition?.getInteractions?.()?.[event.clickType - 1]);
+    if (!door) return;
+    const [x, y, z] = door.front;
+    event.destination = { x, y, z };
   }
 
   function handleCastleThronePuzzle(event) {

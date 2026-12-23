@@ -130,6 +130,12 @@ module.exports = function registerHazeelCultQuest(api) {
   // The fake "reward" shown when the armour is handed in: same scroll, no point.
   const PARTIAL_SCROLL_MESSAGE_ID = "o-fWjz";
   const PARTIAL_SCROLL_REWARD = 5;
+  // Both scrolls, the same in every public recording that shows them: the model, its zoom and place, and each one's jingle.
+  const SCROLL_VALVE = 25127; // sewervalve_obj, which has no ItemIdentifiers name
+  const SCROLL_VALVE_ZOOM = 400;
+  const SCROLL_VALVE_POSITION = [78, 128];
+  const COMPLETION_JINGLE = 152;
+  const PARTIAL_SCROLL_JINGLE = 89;
   const COMPLETED_GROUP = 153;
   const COMPLETED_TITLE_CHILD = 3;
   const COMPLETED_NAME_CHILD = 4;
@@ -1246,11 +1252,14 @@ module.exports = function registerHazeelCultQuest(api) {
       packet.sendString(String(text ?? ""), uid);
     };
     packet.sendInterfaceRemoval();
+    packet.sendJingle(PARTIAL_SCROLL_JINGLE, 0);
     packet.sendInterface(COMPLETED_GROUP);
     packet.sendInterfaceFlagsRange((COMPLETED_GROUP << 16) | COMPLETED_CLOSE_CHILD, -1, -1, 1 << 1);
     setText((COMPLETED_GROUP << 16) | COMPLETED_TITLE_CHILD, "Congratulations!");
     setText((COMPLETED_GROUP << 16) | COMPLETED_NAME_CHILD, "You have... kind of... completed Hazeel Cult!");
-    packet.sendItemOnInterfaces((COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD, COINS, PARTIAL_SCROLL_REWARD);
+    const model = (COMPLETED_GROUP << 16) | COMPLETED_REWARD_ITEM_CHILD;
+    packet.sendItemOnInterfaces(model, SCROLL_VALVE, SCROLL_VALVE_ZOOM);
+    packet.sendInterfacePosition?.(model, ...SCROLL_VALVE_POSITION);
     const points = Number(player.getAttribute(QUEST_POINTS_ATTRIBUTE)) || 0;
     setText((COMPLETED_GROUP << 16) | COMPLETED_POINTS_CHILD, `Total Quest Points: ${points}`);
     const lines = ["You are awarded:", `${PARTIAL_SCROLL_REWARD} Coins`];
@@ -1294,9 +1303,11 @@ module.exports = function registerHazeelCultQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: 1500, label: "Thieving" }],
-    scrollItemId: COINS,
-    rewardItemLabel: "2,000 coins",
-    otherRewards: ["A permanent choice between the Carnillean family and the Cult of Hazeel"],
+    scrollItemId: SCROLL_VALVE,
+    scrollItemZoom: SCROLL_VALVE_ZOOM,
+    scrollItemPosition: SCROLL_VALVE_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
+    rewardItemLabel: "2,000 Coins",
     buildJournal,
     onReward: grantReward,
   });

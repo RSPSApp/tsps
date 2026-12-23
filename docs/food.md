@@ -187,9 +187,10 @@ leave their vessel. Checked 7 November 2026 against the Wiki pages
   bottle of wine's recorded "It makes you feel a bit dizzy." was at full Hitpoints too (recording
   20261111T225402-5ab63b4 tick 26). Ours: the bottle's line when it heals, and both of the half
   full jug's, follow the full jug's, as no recording has them.
-- Drinks don't raise the `tracking_food_eaten` varp; food does. In the recordings with a jug or
-  bottle of wine, tea, fruit blast or pineapple punch drunk, every bite of food raises it and none
-  of the drinks do (948, 1104, 4101, 1000155, 1000216, 1000359, 1001438, 1002587).
+- Drinks don't raise the `tracking_food_eaten` varp; food does. No jug or bottle of wine, tea, fruit
+  blast or pineapple punch drunk in these recordings raises it, and wherever they also have food
+  eaten, every bite does: 948, 4101 and 1002587 (normal worlds; the last two have no food eaten),
+  1104 (Leagues VI), 1001438 (Deadman), 1000155, 1000216 and 1000359 (Leagues V).
 - A standard cup of tea (the two ids with only Drink and Drop; the ones with an Empty option are
   other teas) heals 3, boosts Attack by 2 + 2% of the level and leaves an empty cup. Drinking it
   sends "You drink the tea." as a spam message and the player says "Aaah, nothing like a nice

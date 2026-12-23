@@ -130,10 +130,10 @@ Missing state produces `MISSING_STATE` with a structured request, and an unimple
 QUEST_HELPER_SOURCE=tools/quest-helper-bridge/quest-helper-upstream node tools/quest-helper-bridge/scripts/generate_catalog.cjs
 ```
 
-All 186 server quests map: 185 to Java routes, plus the native Tutorial Island route.
+Of the 204 server quests 200 map: 199 to Java routes, plus the native Tutorial Island route. The pinned upstream has no helper for the other four miniquests (The Frozen Door, Mudfoot's Big Adventure, The Birds and the Wasps, The Writings on the Wall); they get no row. `server/tests/quest-helper-catalog.test.cjs` fails when a quest is added without regenerating.
 
 ## Coverage
 
-The tests initialise and evaluate all 193 Java variants and exercise 3,334 declared quest stages and 108 custom step classes. They write `coverage-*.json`. This is source and fixture coverage, not a claim that every branch or puzzle has been played live.
+The tests initialise and evaluate all 209 Java variants and exercise 5,446 declared quest stages and 109 custom step classes. They write `coverage-*.json`. This is source and fixture coverage, not a claim that every branch or puzzle has been played live.
 
 The upstream licence is in `UPSTREAM-LICENSE`; the build packages each source file's notice.

@@ -1,5 +1,16 @@
 [
   {
+    "questKey": "alfred-grimhands-barcrawl",
+    "sourceKey": "AlfredGrimhandsBarcrawl",
+    "variants": [
+      {
+        "helperVariant": "ALFRED_GRIMHANDS_BARCRAWL",
+        "helperClass": "com.questhelper.helpers.miniquests.alfredgrimhandsbarcrawl.AlfredGrimhandsBarcrawl"
+      }
+    ],
+    "native": false
+  },
+  {
     "questKey": "recipe_for_disaster",
     "sourceKey": "RecipeForDisaster",
     "variants": [
@@ -366,6 +377,17 @@
     "native": false
   },
   {
+    "questKey": "curse_of_the_empty_lord",
+    "sourceKey": "CurseOfTheEmptyLord",
+    "variants": [
+      {
+        "helperVariant": "CURSE_OF_THE_EMPTY_LORD",
+        "helperClass": "com.questhelper.helpers.miniquests.curseoftheemptylord.CurseOfTheEmptyLord"
+      }
+    ],
+    "native": false
+  },
+  {
     "questKey": "daddys_home",
     "sourceKey": "DaddysHome",
     "variants": [
@@ -707,6 +729,17 @@
     "native": false
   },
   {
+    "questKey": "family_pest",
+    "sourceKey": "FamilyPest",
+    "variants": [
+      {
+        "helperVariant": "FAMILY_PEST",
+        "helperClass": "com.questhelper.helpers.miniquests.familypest.FamilyPest"
+      }
+    ],
+    "native": false
+  },
+  {
     "questKey": "family_crest",
     "sourceKey": "FamilyCrest",
     "variants": [
@@ -1015,6 +1048,17 @@
     "native": false
   },
   {
+    "questKey": "in_search_of_knowledge",
+    "sourceKey": "InSearchOfKnowledge",
+    "variants": [
+      {
+        "helperVariant": "IN_SEARCH_OF_KNOWLEDGE",
+        "helperClass": "com.questhelper.helpers.quests.insearchofknowledge.InSearchOfKnowledge"
+      }
+    ],
+    "native": false
+  },
+  {
     "questKey": "in_search_of_the_myreque",
     "sourceKey": "InSearchOfTheMyreque",
     "variants": [
@@ -1059,12 +1103,34 @@
     "native": false
   },
   {
+    "questKey": "lair_of_tarn_razorlor",
+    "sourceKey": "LairOfTarnRazorlor",
+    "variants": [
+      {
+        "helperVariant": "LAIR_OF_TARN_RAZORLOR",
+        "helperClass": "com.questhelper.helpers.miniquests.lairoftarnrazorlor.LairOfTarnRazorlor"
+      }
+    ],
+    "native": false
+  },
+  {
     "questKey": "land_of_the_goblins",
     "sourceKey": "LandOfTheGoblins",
     "variants": [
       {
         "helperVariant": "LAND_OF_THE_GOBLINS",
         "helperClass": "com.questhelper.helpers.quests.landofthegoblins.LandOfTheGoblins"
+      }
+    ],
+    "native": false
+  },
+  {
+    "questKey": "hopespears_will",
+    "sourceKey": "HopespearsWill",
+    "variants": [
+      {
+        "helperVariant": "HOPESPEARS_WILL",
+        "helperClass": "com.questhelper.helpers.miniquests.hopespearswill.HopespearsWill"
       }
     ],
     "native": false
@@ -1872,6 +1938,17 @@
     "native": false
   },
   {
+    "questKey": "the_generals_shadow",
+    "sourceKey": "TheGeneralsShadow",
+    "variants": [
+      {
+        "helperVariant": "THE_GENERALS_SHADOW",
+        "helperClass": "com.questhelper.helpers.miniquests.thegeneralsshadow.TheGeneralsShadow"
+      }
+    ],
+    "native": false
+  },
+  {
     "questKey": "the_golem",
     "sourceKey": "TheGolem",
     "variants": [
@@ -2004,6 +2081,17 @@
     "native": false
   },
   {
+    "questKey": "vale_totems",
+    "sourceKey": "ValeTotems",
+    "variants": [
+      {
+        "helperVariant": "VALE_TOTEMS",
+        "helperClass": "com.questhelper.helpers.miniquests.valetotems.ValeTotems"
+      }
+    ],
+    "native": false
+  },
+  {
     "questKey": "vampyre_slayer",
     "sourceKey": "VampyreSlayer",
     "variants": [
@@ -2098,6 +2186,50 @@
       {
         "helperVariant": "ZOGRE_FLESH_EATERS",
         "helperClass": "com.questhelper.helpers.quests.zogreflesheaters.ZogreFleshEaters"
+      }
+    ],
+    "native": false
+  },
+  {
+    "questKey": "enter_the_abyss",
+    "sourceKey": "EnterTheAbyss",
+    "variants": [
+      {
+        "helperVariant": "ENTER_THE_ABYSS",
+        "helperClass": "com.questhelper.helpers.quests.entertheabyss.EnterTheAbyss"
+      }
+    ],
+    "native": false
+  },
+  {
+    "questKey": "mage_arena_i",
+    "sourceKey": "MageArenaI",
+    "variants": [
+      {
+        "helperVariant": "THE_MAGE_ARENA",
+        "helperClass": "com.questhelper.helpers.miniquests.themagearenai.TheMageArenaI"
+      }
+    ],
+    "native": false
+  },
+  {
+    "questKey": "mage_arena_ii",
+    "sourceKey": "MageArenaII",
+    "variants": [
+      {
+        "helperVariant": "THE_MAGE_ARENA_II",
+        "helperClass": "com.questhelper.helpers.miniquests.themagearenaii.TheMageArenaII"
+      }
+    ],
+    "native": false
+  },
+  {
+    "questKey": "the_enchanted_key",
+    "sourceKey": "EnchantedKey",
+    "variants": [
+      {
+        "helperVariant": "ENCHANTED_KEY",
+        "helperClass": "com.questhelper.helpers.miniquests.enchantedkey.EnchantedKey"
       }
     ],
     "native": false

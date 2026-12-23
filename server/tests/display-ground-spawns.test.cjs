@@ -1,0 +1,93 @@
+// Ground spawns that only show an item: a Take gives something else, or nothing, and the pile stays for everyone.
+// Real plugins, cache, map and committed spawns; every click is a client message.
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const { ItemOnGroundManager } = require("../dist/game/entity/impl/grounditem/ItemOnGroundManager");
+const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
+
+h.key = "olafs_quest";
+before(async () => {
+  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953], [3616, 3197]], { definitions: true });
+  new GroundItemSpawnDefinitionLoader().load();
+});
+after(h.teardown);
+
+const pile = (id, [x, y, z]) => ItemOnGroundManager.getGroundItem(null, id, new h.core.Location(x, y, z), null);
+const has = (f, id) => f.player.getInventory().getAmount(id);
+const texts = (f) => f.messages.map((message) => message.text);
+
+async function run(f, message) {
+  await f.connection.dispatch([message]);
+  for (let i = 0; i < 6; i++) { h.tick(f); ItemOnGroundManager.process(); }
+}
+/** A player standing on the tile, past the login ticks and messages. */
+function visitor(t, at) {
+  const f = h.actor(t, { at });
+  h.ticks(f, 3);
+  f.messages.length = 0;
+  return f;
+}
+const take = (f, itemId, [x, y]) => run(f, { type: "ground_item_action", itemId, x, y, option: "Take" });
+async function grab(f, groundItemId, [x, y]) {
+  const { Skill, Item, ItemIdentifiers, CacheDefinitions } = h.core;
+  f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 99);
+  f.player.getSkillManager().setCurrentLevel(Skill.MAGIC, 99, false);
+  for (const rune of [ItemIdentifiers.LAW_RUNE, ItemIdentifiers.AIR_RUNE]) f.player.getInventory().add(new Item(rune, 5), false);
+  const spell = CacheDefinitions.getSpellByName("Telekinetic Grab");
+  await run(f, { type: "spell_on_ground", spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId, groundItemId, x, y });
+  assert.equal(has(f, ItemIdentifiers.LAW_RUNE), 5, "no runes used");
+}
+
+test("Brine Rat Cavern rope: each take gives ordinary rope, the pile stays and can't be grabbed by magic", async (t) => {
+  const PILE = 11046, ROPE = 954, at = [2703, 10155, 0];
+  assert.equal(pile(ROPE, at), null, "no ordinary rope under it");
+  const f = visitor(t, at);
+  for (let i = 1; i <= 2; i++) {
+    await take(f, PILE, at);
+    assert.deepEqual([has(f, ROPE), has(f, PILE)], [i, 0]);
+  }
+  assert.deepEqual(texts(f), ["You pick up some rope.", "You pick up some rope."]);
+  f.messages.length = 0;
+  await grab(f, PILE, at);
+  assert.deepEqual(texts(f), ["Oh dear, it looks like the salt air is interfering with the spell."]);
+  assert.deepEqual([has(f, ROPE), has(f, PILE)], [2, 0]);
+  assert.ok(pile(PILE, at), "still there");
+});
+
+test("Trouble Brewing's guides: a take gives the real guide, the display copy stays and can't be grabbed by magic", async (t) => {
+  const DISPLAY = 8990, GUIDE = 8989;
+  for (const at of [[3804, 3010, 0], [3811, 2953, 0]]) {
+    assert.equal(pile(GUIDE, at), null, "no real guide beside it");
+    const f = visitor(t, at);
+    f.animations.length = f.calls.length = 0;
+    await take(f, DISPLAY, at);
+    assert.deepEqual([has(f, GUIDE), has(f, DISPLAY)], [1, 0]);
+    assert.deepEqual(f.animations.map(({ id }) => id), [827]);
+    assert.deepEqual(f.calls.filter(({ name }) => name === "sendSoundEffect").map(({ args }) => [args[0], args[2]]), [[2582, 30]]);
+    await grab(f, DISPLAY, at);
+    assert.deepEqual([has(f, GUIDE), has(f, DISPLAY)], [1, 0]);
+    while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().add(new h.core.Item(385, 1), false);
+    f.messages.length = 0;
+    await take(f, DISPLAY, at);
+    assert.equal(has(f, GUIDE), 1, "no room for another");
+    assert.equal(f.messages.length, 1);
+    assert.ok(pile(DISPLAY, at), "still there");
+  }
+});
+
+test("Meiyerditch's buckets: neither a take nor Telekinetic Grab gets one", async (t) => {
+  for (const [id, ordinary, at] of [[9659, 1929, [3616, 3197, 0]], [9660, 1925, [3624, 3211, 0]]]) {
+    assert.equal(pile(ordinary, at), null, "no ordinary bucket there");
+    const f = visitor(t, at);
+    f.animations.length = 0;
+    await take(f, id, at);
+    assert.deepEqual(texts(f), ["You really do not want to go anywhere near that! It stinks!"]);
+    assert.deepEqual(f.animations, []);
+    f.messages.length = 0;
+    await grab(f, id, at);
+    assert.deepEqual(texts(f), ["I really don't want to waste runes grabbing this item"]);
+    assert.deepEqual([has(f, id), has(f, ordinary)], [0, 0]);
+    assert.ok(pile(id, at), "still there");
+  }
+});

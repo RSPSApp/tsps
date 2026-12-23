@@ -315,6 +315,17 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
     });
   }
 
+  /** The Wiki's "Rope (Olaf's Quest)" page has the line for the rope; the barrel saying it too is ours. */
+  const TELEGRAB_REFUSAL = "Oh dear, it looks like the salt air is interfering with the spell.";
+
+  /** A pile taken by Telekinetic Grab would be gone for everyone. */
+  function refuseWreckageTelegrab(request) {
+    const { player, groundItem } = request;
+    if (request.allow === false || !PICKUPS.has(groundItem?.getItem().getId()) || groundItem.isStaticSpawn?.() !== true) return;
+    request.allow = false;
+    player.sendMessage(TELEGRAB_REFUSAL);
+  }
+
   // ---------------------------------------------------------------------------------- rusty gate
 
   const GATE_ID = ObjectIdentifiers.GATE_163; // 23216
@@ -541,6 +552,7 @@ module.exports = function createCavern(api, { quest, scenes, bits, stages }) {
   api.onInterfaceActionButton(GATE_BUTTONS, gateButton);
   api.onPlayerLocationChange(stopRunning);
   api.onGroundItemPickup(takeWreckage);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseWreckageTelegrab);
   api.onNpcDeath(({ npc, npcId, killer }) => {
     if (npcId === ULFRIC_ID) ulfricDied(npc);
     // The nine Fremennik skeletons, 4491-4499.

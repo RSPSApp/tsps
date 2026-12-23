@@ -327,6 +327,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const stairsAction = new WeakMap();
   const lightingFuse = new WeakSet();
   const burningFuse = new WeakSet();
+  const respawning = new WeakSet();
   const lampPending = new WeakMap();
   const XP_REWARD_INTERFACE_ID = 240;
   const npcsByPlayer = new Map();
@@ -1305,12 +1306,16 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     return x >= 3771 && x <= 3840 && ((y >= 2813 && y <= 2881) || (y >= 9213 && y <= 9281));
   }
 
-  /** Wiki transcript, "Teleporting away": the gunpowder and the fuse stay on the island. */
+  /**
+   * Wiki transcript, "Teleporting away": the gunpowder and the fuse stay on the island. Ours: a death there takes both
+   * as well, without the line, as its respawn is no teleport.
+   */
   function leaveExplosives(player, target) {
     if (!player.isPlayer?.() || player.getHitpoints() <= 0 || !onHarmony(player.getLocation()) || onHarmony(target)) return;
     const keg = held(player, PACK_KEG_ITEM_ID);
     if (!keg && !held(player, FUSE_ITEM_ID)) return;
     removeExplosives(player);
+    if (respawning.has(player)) return;
     player.sendMessage(`For the sake of safety, you have to leave the ${keg ? "gunpowder" : "fuse"} behind when you teleport.`);
   }
 
@@ -1352,7 +1357,14 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== KEG_ITEM_ID) return;
-    if (quest.getStage(player) < STAGE_LIST || quest.isComplete(player)) return;
+    if (quest.getStage(player) < STAGE_LIST || quest.isComplete(player)) {
+      // Wiki, Keg (The Great Brain Robbery) and Keg (dummy item): the keg's own Take (the first) gets this line; the
+      // leftover Take every ground item has (the third option) takes the deck's keg itself.
+      if (event.operation === 3 || event.groundItem?.isStaticSpawn?.() !== true) return;
+      event.handled = true;
+      player.sendMessage("You do not need one of those at the moment.");
+      return;
+    }
     event.handled = true;
     if (heldKeg(player)) {
       player.sendMessage("You already have a barrel of gunpowder. You do not need another.");
@@ -2070,4 +2082,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   api.onPlayerDeath(stopDoorWalk);
   api.core.Mobile.onBeforeTeleport(interruptDoorWalk);
   api.core.Mobile.onBeforeTeleport(leaveExplosives);
+  // A death's respawn, on both its ways out, lies between these two.
+  api.onCustomEvent("player:death-announce", ({ player }) => respawning.add(player));
+  api.onCustomEvent("window-items:return", ({ player }) => respawning.delete(player));
 };

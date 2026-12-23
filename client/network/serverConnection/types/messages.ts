@@ -71,7 +71,7 @@ export type GroundItemActionPayload = {
     itemId: number;
     quantity?: number;
     option?: string;
-    /** The option's number (1-5) for an option other than Take, such as giant bones' Bury. */
+    /** The option's number (1-5): giant bones' Bury, or which Take of an item that has two. */
     opNum?: number;
 };
 

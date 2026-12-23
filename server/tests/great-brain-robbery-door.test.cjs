@@ -39,10 +39,10 @@ async function use(f, itemId, [id, x]) {
   await h.dispatch(f, { type: "inventory_use_on", slot, itemId, target: { kind: "loc", id, x, y: 2844 } });
   h.ticks(f, 4);
 }
-async function takeKeg(f) {
+async function takeKeg(f, optionIndex) {
   f.player.moveTo(new h.core.Location(...ON_DECK));
   f.player.setNeedsPlacement(false);
-  await h.dispatch(f, { type: "ground_item_action", itemId: DECK_KEG, x: ON_DECK[0], y: ON_DECK[1], option: "Take" });
+  await h.dispatch(f, { type: "ground_item_action", itemId: DECK_KEG, x: ON_DECK[0], y: ON_DECK[1], option: "Take", optionIndex });
   for (let i = 0; i < 4; i++) { h.tick(f); ItemOnGroundManager.process(); }
   await finishTalk(f);
 }
@@ -120,6 +120,50 @@ test("the gunpowder and the fuse stay behind on a teleport off the island, and b
   placed.player.moveTo(new h.core.Location(...port));
   placed.player.moveTo(new h.core.Location(...AT_DOOR));
   assert.deepEqual(shows(placed), [2, 0, 0], "a keg at the door stays there");
+});
+
+test("a teleport spell off the island leaves both behind, with the line", async (t) => {
+  const { CacheDefinitions, Skill, ItemIdentifiers: I } = h.core;
+  const f = visitor(t, { items: [KEG, FUSE, I.LAW_RUNE, I.FIRE_RUNE, I.AIR_RUNE, I.AIR_RUNE, I.AIR_RUNE] });
+  f.player.getSkillManager().setMaxLevels(Skill.MAGIC, 99, false).setCurrentLevel(Skill.MAGIC, 99, false);
+  const { widgetId } = CacheDefinitions.getSpellByName("Varrock Teleport");
+  await h.dispatch(f, { type: "widget_action", widgetId, groupId: widgetId >>> 16, childId: widgetId & 0xffff, slot: -1, buttonNum: 1 });
+  assert.deepEqual(has(f, KEG, FUSE), [1, 1], "still casting");
+  h.ticks(f, 8);
+  assert.ok(f.player.getLocation().getX() < 3300, "arrived");
+  assert.deepEqual(has(f, KEG, FUSE), [0, 0]);
+  assert.deepEqual(said(f).filter((text) => text.startsWith("For the sake")), [leaves("gunpowder")]);
+});
+
+test("a death on the island takes both without the teleport's line, which a later teleport still gets", async (t) => {
+  const f = visitor(t, { items: [KEG, FUSE] });
+  // Nothing is lost to the floor or a grave here, so the respawn is what finds them in the pack.
+  t.mock.method(h.PM, "emitShouldDropItemsOnDeath", () => false);
+  t.mock.method(h.core.GameConstants.PLAYER_PERSISTENCE, "requestSave", () => {});
+  f.player.setHitpoints(0);
+  h.ticks(f, 8);
+  assert.equal(said(f).filter((text) => text === "Oh dear, you are dead!").length, 1);
+  assert.ok(f.player.getHitpoints() > 0 && f.player.getLocation().getX() < 3771, "respawned");
+  assert.deepEqual(has(f, KEG, FUSE), [0, 0]);
+  assert.deepEqual(said(f).filter((text) => text.startsWith("For the sake")), []);
+  await takeKeg(f);
+  assert.deepEqual(has(f, KEG), [1]);
+  f.player.moveTo(new h.core.Location(3681, 2963, 0));
+  assert.deepEqual(said(f).filter((text) => text.startsWith("For the sake")), [leaves("gunpowder")]);
+});
+
+test("outside this step the keg's own Take is refused and the leftover one takes the deck's keg", async (t) => {
+  for (const stage of [LISTED - 1, 20]) {
+    const f = visitor(t, { stage });
+    for (const operation of [undefined, 1]) {
+      f.messages.length = 0;
+      await takeKeg(f, operation);
+      assert.deepEqual([said(f), has(f, KEG, DECK_KEG)], [["You do not need one of those at the moment."], [0, 0]]);
+    }
+    await takeKeg(f, 3);
+    assert.deepEqual(has(f, KEG, DECK_KEG), [0, 1]);
+    new GroundItemSpawnDefinitionLoader().load(); // the taken keg back at once, for the next
+  }
 });
 
 test("the fight with the Barrelchest takes the keg and the fuse", (t) => {

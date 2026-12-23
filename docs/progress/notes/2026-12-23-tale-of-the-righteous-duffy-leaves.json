@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Tale of the Righteous",
+  "note": "2026-12-23, branch fix/tale-of-the-righteous-duffy-leaves-rsprox-parity: Duffy, Gnosi and the historian leave the summit for the cave behind a black screen, two ticks after Duffy's last line is continued, where before they vanished while his talk was still on. Five public rsprox.com recordings, listed in docs/quests/tale-of-the-righteous/README.md. Verified by server/tests/tale-of-the-righteous-duffy-leaves.test.cjs. Task statuses are unchanged.",
+  "implementedIn": ["server/tests/tale-of-the-righteous-duffy-leaves.test.cjs"]
+}

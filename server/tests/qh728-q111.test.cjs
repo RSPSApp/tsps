@@ -75,6 +75,8 @@ before(() => {
   };
 });
 
+const movement = { reset: () => movement, setBlockMovement: () => movement, getBlockMovementGeneration: () => 0 };
+
 function makePlayer() {
   const attrs = new Map();
   const items = new Map();
@@ -151,6 +153,7 @@ function makePlayer() {
     getLocation: () => location,
     moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: noop,
+    getMovementQueue: () => movement,
     setRunEnergy: noop,
     sendMessage: (text) => messages.push(text),
     isRegistered: () => true,
@@ -224,6 +227,11 @@ function harness() {
     spawnNpc: spawn,
     removeNpc: (npc) => { if (npc) { npc.removed = true; removed.push(npc); } },
   }, { get: (target, key) => target[key] ?? noop });
+  // The delays themselves are played with real packets in tale-of-the-righteous-duffy-leaves.test.cjs.
+  Object.assign(api.core, {
+    CountdownTask: class { constructor(key, ticks, run) { this.run = run; } },
+    TaskManager: { submit: (task) => task.run(), cancelTasks: noop },
+  });
   harnesses += 1;
   require('../plugins/quests/quests/TaleOfTheRighteous.Quest')(api);
   const quest = runtime.getRegisteredQuests().at(-1);
@@ -247,7 +255,11 @@ function harness() {
       h.emit('npc-dialogue:action', event);
       return event;
     },
-    line(npcId, text) { h.emit('npc-dialogue:line', { player, npcId, text }); },
+    line(npcId, text) {
+      const event = { player, npcId, text };
+      h.emit('npc-dialogue:line', event);
+      event.after?.();
+    },
     hook(npcId, hook = START_HOOK) { h.emit('npc-dialogue:hook', { player, npcId, hook }); },
     choice(npcId, option) { h.emit('npc-dialogue:choice', { player, npcId, option }); },
     /** Answers the crevice's own menu: the last step of the player's open chat. */

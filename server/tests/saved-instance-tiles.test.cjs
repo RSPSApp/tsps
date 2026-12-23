@@ -1,8 +1,9 @@
 // Run after `npx tsc --build`: node --test tests/saved-instance-tiles.test.cjs
 //
 // A player saved on a tile of a copied map that is gone (the copy closed with the logout, or the server stopped) is on a tile with no
-// map. Login puts such a player at the home tile once every plugin's own login has had its say. A tile whose copy is
-// still held, the real map, a boat deck and the tiles around the copies' range are never touched. Real TemplatedInstanceArea.
+// map. Login puts such a player at the home tile once every plugin's own login has had its say. That goes for
+// a tile in somebody else's copy too. A player a plugin put into a copy, the real map, a boat deck and the tiles around the
+// copies' range are left alone. Real TemplatedInstanceArea.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const fs = require("node:fs");

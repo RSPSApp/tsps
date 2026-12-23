@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Giant Dwarf",
+  "note": "2026-12-23, branch fix/giant-dwarf-lost-items: a player who lost the fully restored axe got the restored axe straight back from Thurgo, with no sapphires needed. The OSRS Wiki's The Giant Dwarf page says he supplies another axe but \"it will require three sapphires to be added again\", so he now returns the sharpened axe and the three sapphires are set again. Santiri's lines for a lost axe were already as in the Wiki transcript and are unchanged. The journal follows the axe the player carries: a lost axe is back at finding it, and the sapphire and sharpening lines show only for an axe that has them. A second set of clothes or a second axe on the ground is not taken while one is carried: the transcript's two refusals play. The rusty axe is given again by Santiri as before; the boots and the book can be taken again as before. Verified by server/tests/giant-dwarf-lost-items.test.cjs with real packets. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/giant-dwarf-lost-items.test.cjs"
+  ]
+}

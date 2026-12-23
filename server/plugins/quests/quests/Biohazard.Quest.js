@@ -428,15 +428,13 @@ module.exports = function registerBiohazardQuest(api) {
     player.setAttribute(CHANCY_REFUND_ATTRIBUTE, [...refunds].join(","));
   }
 
+  /** Chancy's coins; "Drops to floor with full inventory" (the Wiki's transcript). */
   function giveCoins(player, amount) {
     const inventory = player.getInventory();
+    const coins = new api.core.Item(COINS_ITEM_ID, amount);
     // Every coin must fit: a stack near the cap, or one with other metadata and no free slot, kept part or none.
-    if (inventory.getAddableAmount(new api.core.Item(COINS_ITEM_ID, amount)) < amount) {
-      player.sendMessage("You need a free inventory space to take the coins.");
-      return false;
-    }
-    inventory.adds(COINS_ITEM_ID, amount);
-    return true;
+    if (inventory.getAddableAmount(coins) >= amount) inventory.adds(COINS_ITEM_ID, amount);
+    else dropFor(player, coins, player.getLocation());
   }
 
   function dropFor(player, item, at) {
@@ -1104,11 +1102,10 @@ module.exports = function registerBiohazardQuest(api) {
       const transaction = `${role}:${givenVials(player).get(role) ?? 0}`;
       const refunds = refundedTransactions(player);
       if (refunds.has(transaction)) return;
-      if (giveCoins(player, 10)) {
-        refunds.add(transaction);
-        saveRefundedTransactions(player, refunds);
-        player.sendMessage("You receive 10 coins.");
-      }
+      giveCoins(player, 10);
+      refunds.add(transaction);
+      saveRefundedTransactions(player, refunds);
+      player.sendMessage("You receive 10 coins.");
       return;
     }
     const rimmington = RIMMINGTON_COURIERS.get(npcId);
@@ -1606,8 +1603,7 @@ module.exports = function registerBiohazardQuest(api) {
     if (freeSlots(killer) > 0) {
       killer.getInventory().adds(MOURNER_KEY_ITEM_ID, 1);
     } else {
-      const at = npc?.getLocation?.() ?? killer.getLocation();
-      api.getItemOnGroundManager().registerLocation(killer, new api.core.Item(MOURNER_KEY_ITEM_ID, 1), at.clone(), killer.getPrivateArea?.() ?? null);
+      dropFor(killer, new api.core.Item(MOURNER_KEY_ITEM_ID, 1), npc?.getLocation?.() ?? killer.getLocation());
     }
     startTranscript(api, killer, SICKEST_MOURNER_NPC_ID, "Biohazard", "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs-when-the-sickest-mourner-dies");
   }

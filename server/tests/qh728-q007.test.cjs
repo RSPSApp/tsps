@@ -891,24 +891,21 @@ test('the wrong-vial refund is retryable per failed courier transaction', () => 
 
 // The refund pays only coins that fit (Biohazard giveCoins): a full bag with no coins, or a stack near the cap, is
 // refused with a message and stays owed, so it is paid once there is room.
-test('a wrong-vial refund that does not fit is refused and stays owed', () => {
-  for (const [name, prepare, makeRoom] of [
-    ['a full bag', (run) => run.setFreeSlots(0), (run) => run.setFreeSlots(1)],
-    ['a stack near the cap', (run) => run.items.set(COINS, MAX_STACK - 5), (run) => run.items.set(COINS, 0)],
+test('a wrong-vial refund that does not fit is dropped at the player\'s feet, once', () => {
+  for (const [name, prepare] of [
+    ['a full bag', (run) => run.setFreeSlots(0)],
+    ['a stack near the cap', (run) => run.items.set(COINS, MAX_STACK - 5)],
   ]) {
     const run = setup({ stage: 12, completed: ['plague_city'] });
-    run.items.set(I.PLAGUE_SAMPLE, 1);
+    const dropped = [];
+    run.api.getItemOnGroundManager = () => ({ registerLocation: (_, item) => dropped.push([item.getId(), item.getAmount()]) });
     run.items.set(I.ETHENEA, 1);
-    run.items.set(I.SULPHURIC_BROLINE, 1);
     run.invoke.action(N.CHANCY, 'WpMYWa', 'You give him the vial of ethenea.');
     prepare(run);
     const before = run.items.get(COINS) ?? 0;
-    run.invoke.action(N.CHANCY_2, 'dzf0rc', '10 coins', 'receive');
-    assert.equal(run.items.get(COINS) ?? 0, before, `${name}: nothing is paid`);
-    assert.equal(run.messages.at(-1), 'You need a free inventory space to take the coins.', name);
-    makeRoom(run);
-    run.invoke.action(N.CHANCY_2, 'dzf0rc', '10 coins', 'receive');
-    assert.equal(run.items.get(COINS), 10, `${name}: the refund is still owed and paid once there is room`);
+    for (let i = 0; i < 2; i++) run.invoke.action(N.CHANCY_2, 'dzf0rc', '10 coins', 'receive');
+    assert.equal(run.items.get(COINS) ?? 0, before, name);
+    assert.deepEqual(dropped, [[COINS, 10]], name);
   }
 });
 

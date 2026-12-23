@@ -115,3 +115,13 @@ test("the feed's own Throw works beside the watchtower, and is refused anywhere 
     assert.deepEqual([h.stage(f), carried(f, I.BIRD_FEED)], [stage, feed]);
   }
 });
+
+test("Chancy's cut lands at the player's feet when the backpack is full (Wiki)", async (t) => {
+  for (const full of [false, true]) {
+    const f = h.actor(t, { at: PLAYER_AT, stage: 12, done: ["plague_city"], items: full ? Array(28).fill(I.LOBSTER) : [], attributes: { "biohazard:given-vials": `chancy:${I.ETHENEA}` } });
+    const chancy = meet(f, N.CHANCY_2);
+    await h.converse(f, () => h.talk(f, chancy), ["You have no idea what you have just done!"]);
+    const ground = h.core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), I.COINS, new h.core.Location(...PLAYER_AT), null);
+    assert.deepEqual([carried(f, I.COINS), ground?.getItem().getAmount() ?? 0], full ? [0, 10] : [10, 0]);
+  }
+});

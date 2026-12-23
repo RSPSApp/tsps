@@ -20,6 +20,7 @@
 
 const Shared = require("./Shared.ChambersOfXeric");
 const Raid = require("./RaidState.ChambersOfXeric");
+const { died } = require("../../world/Landing");
 const { buffDamage } = require("../RaidDifficulty");
 
 const ANIM = { CLIMB_DOWN: 827, CLIMB_UP: 828 };
@@ -136,14 +137,14 @@ function enterPassage(event) {
 
 const PASSAGE_TICKS = 2;
 
-/** A raider who leaves the raid during the climb goes where leaving puts them, not to the raid's next floor. */
+/** A raider who leaves the raid or dies during the climb goes where that puts them, not to the raid's next floor. */
 function climb(player, animation, destination) {
   const raid = Raid.raidOf(player);
   if (!raid) return;
   const { Animation } = Shared.core();
   player.performAnimation(new Animation(animation));
   Shared.fadeMove(player, () => {
-    if (Raid.raidOf(player) === raid) player.moveTo(destination);
+    if (Raid.raidOf(player) === raid && !died(player)) player.moveTo(destination);
   });
 }
 

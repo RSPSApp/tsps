@@ -134,7 +134,7 @@ A death on the Slayer Tower roof stores every lost item in the Magical Chest by 
 - **A tick later:** "Some of your dropped items are being held in a gravestone, near where you died."
 - **Hint arrow:** within 20 tiles, every grave tick resets the arrow and points it at the grave again (`current_hint_arrow` 9 → 0 → 9).
 - **Contents:** stacked like a bank (two of an unstackable in one slot), at most 120 stacks. The server orders and retains them by the per-item fee value, sending the least valuable excess to the Office. This overflow priority is a server policy; live selection at capacity is unverified.
-- **Check** works from up to 7 tiles away. It sends, in order:
+- **Check** works from up to 7 tiles away, in sight: with a wall in between, the player walks towards the grave until they see it (ours; no recording shows a wall). It sends, in order:
   1. the fee thresholds;
   2. the grave's inventory (inv 525);
   3. `gravestone_generic` (672) as an overlay in the floater;

@@ -3,7 +3,6 @@ import { MapObjects } from "../../../game/entity/impl/object/MapObjects";
 import { World } from "../../../game/World";
 import { Location } from "../../../game/model/Location";
 import { PluginManager } from "../../../plugins/PluginManager";
-import type { PluginNpcRouteEvent } from "../../../plugins/PluginTypes";
 
 export class UseItemPacketListener {
   /** Plugins can veto any item-on-X use (e.g. members items on a free-to-play world). */
@@ -177,7 +176,7 @@ export class UseItemPacketListener {
     // handlers. Every such handler sees these (Death's desk, graves); like the NPC
     // options they already extend, item use is the same physical reach, so a handler
     // that extends range applies to both.
-    const routeEvent: PluginNpcRouteEvent = {
+    const routeEvent = {
       player,
       npc: target,
       definition,
@@ -215,7 +214,7 @@ export class UseItemPacketListener {
         slot,
         handled: false,
       });
-    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, true, routeEvent.routeRange ?? routeEvent.range);
+    }, routeEvent.range, routeEvent.ignoreProjectileClip === true, true);
   }
 
   public static spellOnObject(

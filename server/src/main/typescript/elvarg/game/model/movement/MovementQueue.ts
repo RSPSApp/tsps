@@ -1686,9 +1686,10 @@ export class MovementQueue {
         range = 1,
         ignoreProjectileClip = false,
         allowOverlappingTiles = false,
-        // How close the route aims. Defaults to the interaction range; an approach-distance op
-        // (a spell) routes toward the target itself and stops once `range` and sight allow it.
-        routeRange = range,
+        // How close the route aims. An approach-distance op (a spell, Check on a grave) routes toward
+        // the target itself and stops once `range` and sight allow it: the edge of `range` can lie
+        // behind a wall. Without a sight check any tile within `range` will do.
+        routeRange = ignoreProjectileClip ? range : 1,
         // A one-tile reach with the corners in it (PluginNpcRouteEvent.reachDiagonal). The route
         // still aims at a side tile; only what counts as arrived changes.
         reachDiagonal = false

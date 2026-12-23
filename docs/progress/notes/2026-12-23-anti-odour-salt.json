@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Herblore",
+  "note": "2026-12-23, branch feat/skilling-item-recipes: elkhorn coral and five crab paste with a pestle and mortar make 15 anti-odour salt at level 49 for 11 XP (Wiki: Anti-odour salt). Verified by server/tests/item-on-item-recipes.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/item-on-item-recipes.test.cjs"
+  ]
+}

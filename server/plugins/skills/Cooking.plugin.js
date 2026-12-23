@@ -12,7 +12,7 @@ module.exports = {
   config: {
     "Cooking:tickRateMultiplier": require("./SkillActions").tickRateConfig("cooking and repeated food preparation after the initial recipe wait"),
   },
-  description: "Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred eels, leaping fish, gnome cooking and dairy churns.",
+  description: "Cooking on fires, ranges and ovens, plus doughs, pies, pizzas, wine, nettle tea, sacred and infernal eels, leaping fish, fish offcuts, gnome cooking and dairy churns.",
   register(api) {
     require("./cooking/Cookers.Cooking")(api);
     require("./cooking/Recipes.Cooking")(api);
@@ -20,6 +20,8 @@ module.exports = {
     require("./cooking/NettleTea.Cooking")(api);
     require("./cooking/SacredEel.Cooking")(api);
     require("./cooking/LeapingFish.Cooking")(api);
+    require("./cooking/RawFish.Cooking")(api);
+    require("./cooking/InfernalEel.Cooking")(api);
     require("./cooking/Gnome.Cooking")(api);
     require("./cooking/Churn.Cooking")(api);
   },

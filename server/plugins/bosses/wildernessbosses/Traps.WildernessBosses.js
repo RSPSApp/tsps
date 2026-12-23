@@ -4,7 +4,7 @@
  * 12 from the bear's middle. Each shows fx_callisto_trap with sound 6908 and becomes the trap
  * loc (47146) a tick later; it lasts 30 ticks. A player who steps on one: "The bear trap
  * immobilizes you." (red), it springs (trap_bear01_activate, sound 6891), they are held for 3
- * ticks and take 10 to 15 the tick after, as the trap goes; half through Protect from Melee. One
+ * ticks and take 10 to 14 the tick after, as the trap goes; half through Protect from Melee. One
  * the bear's orb threw onto it takes that together with the orb's own damage. When the bear dies
  * every trap springs (sound 6920) and is gone a tick later.
  */
@@ -19,7 +19,7 @@ const WAVE_EVERY_TICKS = 6;
 const LIFETIME_TICKS = 30;
 const RADIUS = 12;
 const HOLD_TICKS = 3;
-const DAMAGE = Object.freeze({ min: 10, max: 15 });
+const DAMAGE = Object.freeze({ min: 10, max: 14 });
 const MESSAGE = "<col=ef1020>The bear trap immobilizes you.</col>";
 const SCENERY_SHAPE = 10;
 

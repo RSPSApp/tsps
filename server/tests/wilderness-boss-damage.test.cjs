@@ -138,12 +138,12 @@ function trapHits(t, { orb = false, prayer } = {}) {
   });
 }
 
-test("a bear trap hits 10-15 a tick after it springs, half through Protect from Melee only", (t) => {
-  assert.deepEqual(trapHits(t), [[[1, 10]], [[1, 15]]]);
+test("a bear trap hits 10-14 a tick after it springs, half through Protect from Melee only", (t) => {
+  assert.deepEqual(trapHits(t), [[[1, 10]], [[1, 14]]]);
   assert.deepEqual(trapHits(t, { prayer: "PROTECT_FROM_MELEE" }), [[[1, 5]], [[1, 7]]]);
-  assert.deepEqual(trapHits(t, { prayer: "PROTECT_FROM_MISSILES" }), [[[1, 10]], [[1, 15]]]);
+  assert.deepEqual(trapHits(t, { prayer: "PROTECT_FROM_MISSILES" }), [[[1, 10]], [[1, 14]]]);
 });
 
 test("a trap the orb throws a player onto hits together with the orb's 5", (t) => {
-  assert.deepEqual(trapHits(t, { orb: true }), [[[3, 5], [3, 10]], [[3, 5], [3, 15]]]);
+  assert.deepEqual(trapHits(t, { orb: true }), [[[3, 5], [3, 10]], [[3, 5], [3, 14]]]);
 });

@@ -566,6 +566,29 @@ test("only the player who clicked a door or gate passes it: the doorway stays bl
   }
 });
 
+test("every door and gate leaves the walls around it as they were, use after use", () => {
+  const { passages } = require("../plugins/areas/data/tutorial-island.json");
+  for (const passage of passages.doors) {
+    const [leaf] = passage.closed;
+    const [x, y] = leaf.tile;
+    core.RegionManager.loadMapFiles(x, y);
+    const clips = () => {
+      const tiles = {};
+      for (let dx = -4; dx <= 4; dx++) {
+        for (let dy = -4; dy <= 4; dy++) tiles[`${x + dx},${y + dy}`] = core.RegionManager.getClipping(x + dx, y + dy, 0, null);
+      }
+      return tiles;
+    };
+    const shut = clips();
+    for (let use = 0; use < 2; use++) {
+      const { player } = tutorialPlayer(680, x, y);
+      PluginManager.emitCustomEvent("door:toggle", { player, objectId: leaf.id, location: new core.Location(x, y, 0), handled: false });
+      ticks(6);
+      assert.deepEqual(clips(), shut, `${leaf.id} at ${leaf.tile}`);
+    }
+  }
+});
+
 test("the Wind Strike highlight is cleared once the spell is cast, as captured", () => {
   const { player, sent } = tutorialPlayer(640, 3141, 3088);
   const T = require("../plugins/areas/tutorialisland/Common.TutorialIsland");

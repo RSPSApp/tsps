@@ -156,6 +156,10 @@ not: in 6f2576e1 to 2477,3462 once the player is two tiles away at the ladder (t
 
 In 9fc75a7e the player stands west of the ladder, which is in their way: the guard comes up at 2475,3462 and neither moves.
 
+A player who logs out in the cell before the King speaks comes back to it without him: Charlie's talk brings him, and
+from there it is the King's own talk, stage 80 included. From outside the cell at that stage Charlie's talk ends before the
+King; Glough arrests the player (again). **Ours:** no recording shows either.
+
 **Femi's cart** (from the continue of "Jump in the back of the cart"): the player sets off for 2461,3379 on that tick, and
 after their wait turns to the cart, climbs in (seq 828) and is at 2459,3409, with Femi at 2458,3409, her cart (loc 308) at
 2458,3410 and her next line on that tick: from two tiles away at +6 (84756ca9 ticks 3826-3832), from three at +7 (3c2b27ed

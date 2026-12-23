@@ -416,7 +416,7 @@ test("Vengeance can't be cast in a player-owned house, and entering one ends it"
   const Instance = require("../plugins/skills/construction/Instance.Construction");
   const House = require("../plugins/skills/construction/House.Construction");
   const api = new Proxy({}, {
-    get: (_, name) => (name === "onSpellDisabled" ? (handler) => hooks.push(handler) : () => {}),
+    get: (_, name) => (name === "onSpellDisabled" ? (handler) => hooks.push(handler) : name === "core" ? core : () => {}),
   });
   House.attach(api);
   assert.equal(hooks.length, 1);

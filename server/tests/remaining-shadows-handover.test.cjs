@@ -11,6 +11,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { CacheDefinitions } = require('../dist/game/cache/CacheDefinitions');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 const runtime = require('../plugins/quests/QuestRuntime');
+const freeToAct = require('./free-to-act.cjs');
 const spawns = require('../data/definitions/npc-spawns.json');
 const core = PluginManager.getCoreApi();
 const I = core.ItemIdentifiers, N = core.NpcIdentifiers;
@@ -114,7 +115,7 @@ function player() {
     sendMessage: (text) => p.messages.push(text),
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return freeToAct(p);
 }
 
 test("the bartender's repeat offers the drink menu with its answer, or the pub's page on an older dump", () => {

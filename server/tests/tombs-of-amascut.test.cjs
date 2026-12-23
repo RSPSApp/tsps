@@ -1855,7 +1855,7 @@ test('the challenge’s damage counters count from its own start, beside the rai
   sent.length = 0;
   land(attack(56));
   land(attack(2));
-  hooks.hit({ target: player, attacker: npc, hit: { getTotalDamage: () => 7 } });
+  hooks['combat:damage-applied']({ target: player, hit: { getHealthLost: () => 7, getSource: () => npc } });
   const values = (id) => sent.filter(([key, varbit]) => key === 'sendVarbit' && varbit === id).map(([, , value]) => value);
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE), [871, 873], 'the raid’s total keeps counting');
   assert.deepEqual(values(Shared.VARBIT.DAMAGE_DONE_CURRENT), [56, 58], 'the challenge’s counter starts from 0, not from the total');
@@ -2567,7 +2567,7 @@ function creditFixture(t, { hitpoints = 500, points = 1 } = {}) {
   const { api } = handlerApi({
     core,
     onPlayerDealtDamage: (handler) => { hooks.dealt = handler; },
-    onCombatHitResolved: (handler) => { hooks.hit = handler; },
+    onCustomEvent: (name, handler) => { hooks[name] = handler; },
   });
   require('../plugins/minigames/toa/Raid.TombsOfAmascut')(api);
   const method = new (class extends core.CombatMethod { type() { return core.CombatType.MELEE; } })();

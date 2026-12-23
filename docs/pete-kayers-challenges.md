@@ -54,7 +54,9 @@ bank when the inventory has no room.
 
 What Pete and the opponents say is Transcript:Pete Kayer's Challenges, in the data file (`Talk.PeteKayer.js`). A
 challenge waits while something is being said in the chat box, until it is read or walked away from; a round of Combo
-Eating that has begun does not. A partner calls over a player who keeps away.
+Eating that has begun does not. The lines the page marks as overhead are marked so in the data too: one that opens a
+talk is said over the speaker's head as the chat box opens, one that ends it once the chat box is closed. A partner
+calls over a player who keeps away.
 
 ## Prayer Protection
 
@@ -144,6 +146,8 @@ at 1; Justine and the crate read the same varbit on the server.
   stand, the full hitpoints and kit and the short pause between stages, the extended challenge's hits, which tick each call falls on,
   and Pete's praise every 5 attacks survived.
 - How often Pete and the partners call out, and what Talk-to does in the middle of a stage.
+- That an overhead line after a talk's others waits until the chat box is closed, and the 5 ticks Power of Freezes'
+  last two partners stay to be heard.
 - Bowman67's place, and the ticks and hits he falls to.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That the supplies are noted, the line when there is no room for them, and no teleporting out.

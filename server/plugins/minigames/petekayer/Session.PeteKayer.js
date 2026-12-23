@@ -5,6 +5,7 @@
  * Wiki: "No external gear or supplies can be used in the challenges, and no experience can be gained in them."
  */
 const Common = require("./Common.PeteKayer");
+const Talk = require("./Talk.PeteKayer");
 const { createStash, closeWindows } = require("../belongings/Stash.Belongings");
 const { besideInventory, hold, takeOut } = require("../../interface/WindowItems");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
@@ -173,6 +174,7 @@ function every(session) {
         return;
       }
       session.tick++;
+      Talk.closing(session);
       session.process?.(session);
     }
   })());

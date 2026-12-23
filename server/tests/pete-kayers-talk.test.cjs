@@ -125,7 +125,8 @@ async function listen(f) {
 }
 
 const words = (steps) => steps.flatMap((step) => ["player", "npc"].filter((who) => typeof step[who] === "string").map((who) => [who, step[who]]));
-const fromPete = (lines) => lines.map(([, text]) => ["npc", text]);
+/** What of a talk goes in the chat box. The rest of it, marked in the data as on the Wiki's page, is said overhead. */
+const fromPete = (lines) => lines.filter(([, , where]) => where !== "overhead").map(([, text]) => ["npc", text]);
 /** The options on screen: outside they are a prompt of the conversation player's, in the arena a dialogue. */
 const options = (f) => MultiChatboxPrompt.getPending(f.p)?.options ?? f.p.getDialogueManager().getCurrent().getOptions();
 async function pick(f, text) {
@@ -505,10 +506,11 @@ function playRound(f, session, alive = true) {
 }
 
 const WALTER = "Walter: No more movement for you.";
+/** Of each stage, and what is said overhead as the next one's talk opens. */
 const CALLS = [
-  [WALTER, "Pete: Eat now!", "Pete: Shark-Karam, in that order, as soon as you get hit!"],
+  [WALTER, "Pete: Eat now!", "Pete: Shark-Karam, in that order, as soon as you get hit!", "Pete: Great job."],
   [WALTER, "Pete: Eat now!", "Pete: Shark-Brew-Karam, as soon as the first attack hurts you!"],
-  [WALTER, "Pete: Eat now!", "Pete: Shark-Brew-Karam, it's all about timing!"],
+  [WALTER, "Pete: Eat now!", "Pete: Shark-Brew-Karam, it's all about timing!", "Pete: You're doing well."],
   [WALTER, "O: Pineapple!", "0: Pineapple!", "Pete: Eat now and keep eating!", "O: Pineapple!", "0: Pineapple!", "Pete: Eat now!", "Pete: Shark-Brew-Karam, there's no time to waste!"],
 ];
 
@@ -530,6 +532,61 @@ test("Combo Eating: he explains each stage before it, and the calls in it are th
     assert.equal(session.round === null, true, "nothing more begins by itself");
   }
   assert.equal(session.stage, CALLS.length);
+});
+
+/** The fourth stage is just won, and Pete is saying so. */
+async function toWon(f) {
+  const session = start(f, Combo);
+  for (let i = 0; i < combo.stages.length; i++) {
+    await listen(f);
+    step(f, session);
+    playRound(f, session);
+  }
+  return session;
+}
+
+async function toExtended(f) {
+  const session = await toWon(f);
+  await listen(f);
+  return session;
+}
+
+test("Combo Eating: 'Come talk to me.' is said over his head, once, when the chat box is closed, however that happens", async (t) => {
+  for (const close of ["read", "walked away from", "asked something else"]) {
+    const f = actor(t);
+    const session = await toWon(f);
+    const said = overhead(session.pete);
+    tick(f, 3);
+    assert.deepEqual(said, [], "not while the rest is still being read");
+    if (close === "read") await listen(f);
+    else if (close === "walked away from") f.sender.sendInterfaceRemoval();
+    else {
+      await askInside(f, session);
+      assert.equal(box(f), OPTIONS);
+      f.sender.sendInterfaceRemoval();
+    }
+    tick(f, 10);
+    assert.deepEqual(said, close === "asked something else" ? [] : ["Come talk to me."], close);
+    Session.end(f.p);
+  }
+});
+
+test("Combo Eating: asked again in a stage that opened with praise, he explains it without the praise", async (t) => {
+  const f = actor(t);
+  const session = start(f, Combo);
+  for (const [index, wanted] of [[1, "This next stage will test your timing and speed!"], [2, "Let's make sure that wasn't a fluke..."],
+    [3, "Well done! Now make sure you keep eating after you survive the first attack!"]]) {
+    await listen(f);
+    step(f, session);
+    playRound(f, session);
+    await listen(f);
+    assert.equal(session.stage, index + 1);
+    const said = overhead(session.pete);
+    await askInside(f, session);
+    assert.deepEqual(await listen(f), [["npc", wanted]]);
+    assert.deepEqual(said, []);
+    delete session.pete.forceChat;
+  }
 });
 
 test("Combo Eating: a stage begun again has its own words, and a returning player a shorter welcome", async (t) => {
@@ -566,17 +623,6 @@ test("Combo Eating: Blink calls over a player who keeps away", async (t) => {
   tick(f, data.invite.everyTicks * 2);
   assert.deepEqual(said, [data.invite.text, data.invite.text]);
 });
-
-async function toExtended(f) {
-  const session = start(f, Combo);
-  for (let i = 0; i < combo.stages.length; i++) {
-    await listen(f);
-    step(f, session);
-    playRound(f, session);
-  }
-  await listen(f);
-  return session;
-}
 
 test("Combo Eating: the extended challenge begins when Pete is asked, and asked for once more after a fall", async (t) => {
   const f = actor(t);

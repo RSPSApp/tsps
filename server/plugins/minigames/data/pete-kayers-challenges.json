@@ -90,7 +90,7 @@
     ],
     "won": [
       ["pvptut_tutor_instance", "Well done, you've proven you're a master at eating. If you'd like an extended combo eating challenge, just ask!"],
-      ["pvptut_tutor_instance", "Come talk to me."]
+      ["pvptut_tutor_instance", "Come talk to me.", "overhead"]
     ],
     "ask": { "extended": "Let me try the extended challenge!", "leave": "Let me leave." },
     "cast": {
@@ -116,7 +116,7 @@
       ] },
       { "ends": 7,
         "talk": [
-          ["pvptut_tutor_instance", "Great job."],
+          ["pvptut_tutor_instance", "Great job.", "overhead"],
           ["pvptut_tutor_instance", "This next stage will test your timing and speed!"]
         ],
         "again": "It's tight timing, but you'll get it down!",
@@ -142,7 +142,7 @@
       ] },
       { "ends": 28, "survivedAt": [6, 17, 28],
         "talk": [
-          ["pvptut_tutor_instance", "You're doing well."],
+          ["pvptut_tutor_instance", "You're doing well.", "overhead"],
           ["pvptut_tutor_instance", "Well done! Now make sure you keep eating after you survive the first attack!"]
         ],
         "againMessage": "Opening the supply crate will give you more food in the same spots in your inventory!",
@@ -225,9 +225,10 @@
         "fallen": "Don't give up! Freeze your partners then run behind a tree!"
       }
     ],
+    "staysTicks": 5,
     "won": [
-      ["pvptut_freeze_npc", "No... You escaped us!"],
-      ["pvptut_freeze_npc", "We have failed."],
+      ["pvptut_freeze_npc", "No... You escaped us!", "overhead"],
+      ["pvptut_freeze_npc", "We have failed.", "overhead"],
       ["pvptut_tutor_instance", "Congratulations! You have completed the challenge!"],
       ["pvptut_tutor_instance", "Come and talk to me if you'd like to replay the final challenge or leave."]
     ],
@@ -261,6 +262,7 @@
     "a stage of combo ends with full hitpoints and a full kit, and the next waits at least combo.restTicks",
     "'eligible for rewards' in Transcript:Pete Kayer is read as the Wiki's total level of 750 and supplies not yet claimed",
     "which tick each of Pete's calls in combo.stages falls on, combo.extended.cheerEvery and staysTicks (how long the opponents stay once they have won), and invite.everyTicks",
+    "that a line marked overhead after a talk's others waits until the chat box is closed, and freeze.staysTicks: how long the last stage's partners stay to be heard, as long as a line shows",
     "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge"
   ]
 }

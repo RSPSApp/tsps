@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Elemental Workshop I",
+  "note": "2026-12-22, branch fix/elemental-workshop-i-shield-rsprox-parity: the shield: at the workbench the hammering, or the menu, waits out the arrive delay. An item made without the menu comes four ticks after the click is acted on, one chosen from the menu three ticks after the choice, the menu opens for a choice or for more than one bar, and the mind helmet's and the claw's lines are the recorded ones, as in four rsprox.com recordings of Elemental Workshop I and two of Elemental Workshop II (docs/quests/elemental-workshop-ii/README.md, with what is inferred). The completion scrolls of both quests send the shield's and the mind helmet's recorded zoom and place (docs/quests/elemental-workshop-i/README.md, docs/quests/elemental-workshop-ii/README.md). Verified by server/tests/elemental-workshop-i-shield.test.cjs. Statuses unchanged."
+}

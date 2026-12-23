@@ -32,6 +32,9 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const LEGACY_WORDS_ATTRIBUTE = "quest.the_garden_of_death.words";
   const FULLY_TRANSLATED_ATTRIBUTE = "garden-of-death:fully-translated";
   const READ_STAGES = [10, 28, 38, 48], FOUND_STAGES = [8, 26, 36, 46], ENTERED_STAGES = [6, 20, 34, 44], SOLVED_STAGES = [16, 30, 40, 50];
+  // How many of WORDS the page lists before the first tablet is read and after each: the words written on those tablets
+  // (rsprox.com 4dfe341f t1650, t1920, t2117 and t2390). A carving adds its own.
+  const LISTED_WORDS = [0, 14, 21, 25, 29];
   const TABLE_COORDS = [[1306, 9885], [1373, 10014], [1311, 10018], [1440, 9816]];
   const DUNGEONS = [
     { bounds: [1289, 1325, 9859, 9901, 0], hole: [1308, 3467], ids: [ObjectIdentifiers.HOLE_64], inside: [1309, 9869], outside: [1309, 3469], rope: ObjectIdentifiers.ROPE_46, required: 4 },
@@ -421,13 +424,20 @@ module.exports = function registerGardenOfDeathQuest(api) {
     return WORDS.filter((word, index) => index < [0, 14, 21, 29, 32][dungeon + 1] || seen.has(word[0]));
   }
 
+  /** The words on the page: the read tablets', a read carving's, and any the player has translated. */
+  function listedWords(player, known) {
+    const read = READ_STAGES.findLastIndex(stage => quest.getStage(player) >= stage) + 1;
+    const seen = new Set(String(player.getAttribute(SEEN_WORDS_ATTRIBUTE) || "").split("|"));
+    return WORDS.filter((word, index) => index < LISTED_WORDS[read] || seen.has(word[0]) || meaningFor(word, known).length > 0);
+  }
+
   function openTranslations(player) {
     if (!has(player, WORD_TRANSLATIONS)) {
       return;
     }
     advance(player, 14);
     opened.set(player, "translations");
-    const known = translations(player), text = visibleWords(player).map(word => `${word[0]} - ${meaningFor(word, known).join("/") || "???"}<br>`).join("");
+    const known = translations(player), text = listedWords(player, known).map(word => `${word[0]} - ${meaningFor(word, known).join("/") || "???"}<br>`).join("");
     player.getPacketSender().sendInterface(TRANSLATIONS_GROUP).sendClientScript(6945, text);
   }
 

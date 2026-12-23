@@ -9,7 +9,12 @@
  * A new account starts with spells it lacks the level for hidden ("The list is currently
  * filtered to only show the spells you have the Magic level for"), and leaving Tutorial
  * Island shows them again, as captured.
+ *
+ * "Disable/Enable prayer filtering" and "... spell filtering" on the tabs' stones flip the varbit that hides the
+ * filter button and shows everything, and show the tab (rsprox 241/911410, 911411; 911413 ticks 19 and 77).
  */
+
+const SideTabOptions = require("./SideTabOptions");
 
 /** prayerbook:filtermenu */
 const PRAYER_FILTER_MENU = (541 << 16) | 42;
@@ -43,6 +48,13 @@ const MENUS = new Map([
   [MAGIC_FILTER_MENU, { attribute: MAGIC_FILTERS_ATTRIBUTE, varbits: MAGIC_FILTER_VARBITS }],
 ]);
 
+/** By side tab: the varbit its stone's option flips, and where the choice is saved. */
+const FILTERING = new Map([
+  [5, { attribute: "tab-filters:prayer-off", varbit: 6579 }], // prayer_hidefilterbutton
+  [6, { attribute: "tab-filters:magic-off", varbit: 6718 }], // magic_spellbook_hidefilterbutton
+]);
+const FILTERING_OPTION = 2;
+
 const filters = (player, menu) => Number(player.getAttribute(menu.attribute)) | 0;
 
 function setRow(player, menu, row, on) {
@@ -59,7 +71,18 @@ function toggleFilter({ player, buttonId, slot }) {
   return true;
 }
 
+function toggleFiltering(player, tab) {
+  const { attribute, varbit } = FILTERING.get(tab);
+  const off = player.getAttribute(attribute) !== true;
+  player.setAttribute(attribute, off);
+  player.getPacketSender().sendVarbit(varbit, off ? 1 : 0);
+  SideTabOptions.bringForward(player, tab);
+}
+
 function restoreFilters({ player }) {
+  for (const { attribute, varbit } of FILTERING.values()) {
+    if (player.getAttribute(attribute) === true) player.getPacketSender().sendVarbit(varbit, 1);
+  }
   for (const menu of MENUS.values()) {
     const value = filters(player, menu);
     menu.varbits.forEach((varbit, row) => {
@@ -82,6 +105,14 @@ module.exports = {
   register(api) {
     api.persistAttribute(PRAYER_FILTERS_ATTRIBUTE, 0);
     api.persistAttribute(MAGIC_FILTERS_ATTRIBUTE, 0);
+    for (const [tab, { attribute }] of FILTERING) {
+      api.persistAttribute(attribute, false);
+      api.onInterfaceActionButton(SideTabOptions.stones(tab), ({ player, opId }) => {
+        if (opId !== FILTERING_OPTION) return false;
+        toggleFiltering(player, tab);
+        return true;
+      });
+    }
     api.onPlayerLogin(restoreFilters);
     api.onInterfaceActionButton([...MENUS.keys()], toggleFilter);
     api.onCustomEvent("tutorial:started", hideSpellsLackingLevel);

@@ -17,6 +17,7 @@ const {
 const { getWorldDefinition } = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const SettingVarpTransmit = require("./SettingVarpTransmit");
+const SideTabOptions = require("./SideTabOptions");
 
 const ROOT_INTERFACE = 161;
 const MAIN_MODAL_UID = (ROOT_INTERFACE << 16) | 16;
@@ -90,6 +91,10 @@ const XPDROPS_REFUSED_SOUND = 2277;
 // event (bit 23), as live does for these four on the settings tab (RSProx captures); without
 // it the sliders change the volume until relog. The browser forwards triggers regardless.
 const SETTINGS_SIDE_GROUP = 116;
+const SETTINGS_SIDE_TAB = 11;
+const SETTINGS_SIDE_PAGE_VARBIT = 9683; // settings_side_panel_tab: Controls, Audio, Display
+const SETTINGS_SIDE_PAGES = 3;
+const FIRST_PAGE_OPTION = 2;
 const SKULL_PREVENTION_SETTING = 206;
 const SKULL_PREVENTION_TOGGLE = (116 << 16) | 5; // settings_side:skull_prevention
 const TRANSMIT_TRIGGER = 1 << 23;
@@ -1060,6 +1065,15 @@ function enableVolumeSlidersLater({ player }) {
   return false;
 }
 
+/** The tab stone's Controls, Audio and Display: that page, with the tab shown (rsprox 241/911413 ticks 187, 191 and 194). */
+function settingsStoneOption({ player, opId }) {
+  const page = opId - FIRST_PAGE_OPTION;
+  if (!(page >= 0 && page < SETTINGS_SIDE_PAGES)) return false;
+  player.getPacketSender().sendVarbit(SETTINGS_SIDE_PAGE_VARBIT, page);
+  SideTabOptions.bringForward(player, SETTINGS_SIDE_TAB);
+  return true;
+}
+
 function enableVolumeSlidersOnTab({ player, group }) {
   if (group === SETTINGS_SIDE_GROUP) queueMicrotask(() => enableVolumeSliders(player));
 }
@@ -1605,6 +1619,8 @@ module.exports = {
       api.persistAttribute(keybindAttribute(tab.varbit), tab.defaultKey);
     }
     api.persistAttribute(keybindAttribute(ESC_CLOSES_VARBIT), 1);
+
+    api.onInterfaceActionButton(SideTabOptions.stones(SETTINGS_SIDE_TAB), settingsStoneOption);
 
     // "All Settings" button in the settings side panel, and its close button.
     api.onInterfaceActionButton(ALL_SETTINGS_SIDE_BUTTON, ({ player }) => openAllSettings(player));

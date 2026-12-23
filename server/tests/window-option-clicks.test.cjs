@@ -126,7 +126,7 @@ test("::teleports: right-click Teleport goes there, and Favourite keeps the plac
 });
 
 for (const [layout, stone] of [["Resizable - Classic", (161 << 16) | 61], ["Fixed", (548 << 16) | 66],
-  ["Resizable - Modern", (164 << 16) | 54], ["mobile", (601 << 16) | 118]]) {
+  ["Resizable - Modern", (164 << 16) | 54], ["mobile", (601 << 16) | 102]]) {
   test(`the Character Summary tab's right-click options open their page and bring the tab forward (${layout})`, async t => {
     const f = online(t), sender = f.player.getPacketSender(), scripts = [], sounds = [];
     t.mock.method(sender, "sendClientScript", (...args) => { scripts.push(args); return sender; });
@@ -143,6 +143,37 @@ for (const [layout, stone] of [["Resizable - Classic", (161 << 16) | 61], ["Fixe
     await click(f, stone, 1);
     assert.ok(!scripts.some(([id]) => id === 915), "the client switches by itself on the first option");
     assert.deepEqual(sounds, []);
+  });
+}
+
+for (const layout of ["toplevel_osrs_stretch", "toplevel", "toplevel_pre_eoc", "toplevel_osm"]) {
+  test(`the other side tabs' right-click options do what they say and bring the tab forward (${layout})`, async t => {
+    const f = online(t), sender = f.player.getPacketSender(), scripts = [], sounds = [], mounts = [];
+    t.mock.method(sender, "sendClientScript", (...args) => { scripts.push(args); return sender; });
+    t.mock.method(sender, "sendSound", (id) => { sounds.push(id); return sender; });
+    t.mock.method(sender, "sendSubInterface", (_uid, group) => { mounts.push(group); return sender; });
+    const varbit = name => sender.getVarbit(core.CacheDefinitions.getVarbitId(name));
+    // rsprox 241/911413 ticks 19 to 194 and 416 to 419: [stone, option, varbit, its value, the interface it opens].
+    for (const [tab, op, name, value, group] of [
+      [5, 2, "prayer_hidefilterbutton", 1], [5, 2, "prayer_hidefilterbutton", 0],
+      [6, 2, "magic_spellbook_hidefilterbutton", 1], [6, 2, "magic_spellbook_hidefilterbutton", 0],
+      [7, 4, "side_channels_tab_selected", 1, 701], [7, 5, "side_channels_tab_selected", 2, 702],
+      [7, 6, "side_channels_tab_selected", 3, 76], [7, 3, "side_channels_tab_selected", 0, 7],
+      [8, 3, "account_current_tab", 1], [8, 4, "account_current_tab", 2], [8, 2, "account_current_tab", 0],
+      [9, 2, "friends_panel", 1, 432], [9, 2, "friends_panel", 0, 429],
+      [11, 3, "settings_side_panel_tab", 1], [11, 4, "settings_side_panel_tab", 2], [11, 2, "settings_side_panel_tab", 0],
+    ]) {
+      scripts.length = sounds.length = mounts.length = 0;
+      await click(f, component(`${layout}:stone${tab}`), op);
+      assert.equal(varbit(name), value, `stone ${tab} option ${op}: ${name}`);
+      assert.deepEqual(scripts.filter(([id]) => id === 915), [[915, tab]], `stone ${tab} option ${op}`);
+      assert.deepEqual(sounds, [2266], `stone ${tab} option ${op}`);
+      assert.deepEqual(mounts, group ? [group] : [], `stone ${tab} option ${op}`);
+    }
+    scripts.length = sounds.length = mounts.length = 0;
+    for (const tab of [5, 6, 7, 8, 9, 11]) await click(f, component(`${layout}:stone${tab}`), 1);
+    await click(f, component(`${layout}:stone7`), 2); // "Ironman Group", without one
+    assert.deepEqual([scripts, sounds, mounts], [[], [], []], "the client answers the first option by itself");
   });
 }
 

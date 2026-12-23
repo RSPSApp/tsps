@@ -59,6 +59,12 @@ test("login sends the saved filters", () => {
   assert.deepEqual(player.log, ["varbit 6574=1", "varbit 6578=1", "varbit 6605=1", "varbit 6548=1"]);
 });
 
+test("login sends filtering that was turned off", () => {
+  const player = createPlayer({ "tab-filters:prayer-off": true, "tab-filters:magic-off": true });
+  restoreFilters({ player });
+  assert.deepEqual(player.log, ["varbit 6579=1", "varbit 6718=1"]);
+});
+
 test("as captured: Tutorial Island hides spells the player lacks the level for, and leaving shows them", () => {
   const player = createPlayer({ "tab-filters:magic": 0b1 });
   hideSpellsLackingLevel({ player });

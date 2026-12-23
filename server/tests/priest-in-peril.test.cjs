@@ -696,7 +696,8 @@ test('the temple monks punch, and now and then cast the spells the captures show
   const { ids, ctor } = h.combatProviders.at(-1);
   assert.deepEqual([...ids].sort((a, b) => a - b), [3484, 3485, 3486, 16271, 16272, 16273]);
   let accurate = true;
-  const run = (npcId, roll) => {
+  const run = (npcId, roll, pick = roll) => {
+    const rolls = [roll, pick];
     const method = new ctor();
     const log = [];
     let cast = null;
@@ -705,16 +706,16 @@ test('the temple monks punch, and now and then cast the spells the captures show
     method.magic.hits = () => [{ isAccurate: () => accurate, withoutHitsplat: () => log.push('no splat') }];
     const npc = { getId: () => npcId, getCombat: () => ({ setCastSpell: (s) => { cast = s; }, getSelectedSpell: () => cast }) };
     const original = Math.random;
-    Math.random = () => roll;
+    Math.random = () => rolls.shift();
     try { method.start(npc, {}); } finally { Math.random = original; }
     return { method, npc, log, cast: () => cast };
   };
   assert.deepEqual(run(3484, 0.9).log, ['melee'], 'most swings are punches');
-  assert.deepEqual(run(3484, 0.12).log, ['melee'], '3484 casts about 3 swings in 26');
-  assert.deepEqual(run(3485, 0.24).log, ['magic'], '3485 casts about 5 swings in 20');
+  assert.deepEqual(run(3484, 0.18).log, ['melee'], '3484 casts 13 swings in 76');
+  assert.deepEqual(run(3485, 0.17).log, ['magic'], '3485 casts 11 swings in 64');
   assert.equal(run(3484, 0.9).method.attackDistance(), 1);
 
-  // 3485 casts Weaken or Confuse; Weaken is the first entry.
+  // Weaken is the first entry.
   const weaken = run(3485, 0);
   assert.deepEqual(weaken.log, ['magic']);
   const lines = [];
@@ -741,7 +742,7 @@ test('the temple monks punch, and now and then cast the spells the captures show
   assert.equal(levels.get(core.Skill.STRENGTH), 26, 'strength 28 -> 26 as captured');
 
   // The hooded monk's spell is Fire Bolt, which still hits.
-  const bolt = run(3486, 0);
+  const bolt = run(3486, 0, 0.99);
   assert.deepEqual(bolt.log, ['magic']);
   assert.equal(bolt.cast().spellEffect === core.CombatSpells.FIRE_BOLT.spellEffect, true, 'Fire Bolt keeps its own effect');
   bolt.method.hits(bolt.npc, target);
@@ -759,9 +760,9 @@ test('the monks\' spells fly and land on the captured cycles and ticks', () => {
   // [npc, roll picking the spell, projectile, launch, end, cast gfx, impact gfx, hit delay]
   const cases = [
     [3485, 0, 106, 44, 60, 105, 107, 2],
-    [3485, 0.99, 103, 61, 90, 102, 104, 3],
+    [3485, 0.5, 103, 61, 90, 102, 104, 3],
     [3484, 0.99, 109, 51, 90, 108, 110, 3],
-    [3486, 0, 127, 51, 90, 126, 128, 3],
+    [3486, 0.99, 127, 51, 90, 126, 128, 3],
   ];
   for (const [npcId, pick, projectile, launch, end, castGfx, impactGfx, delay] of cases) {
     const method = new ctor();

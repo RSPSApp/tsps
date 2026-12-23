@@ -136,6 +136,12 @@ module.exports = function registerPriestInPerilQuest(api) {
   const BLESSINGS_ATTRIBUTE = "priest-in-peril:blessings";
   /** Bit per monument item (MONUMENTS) whose golden souvenir has been swapped out. */
   const SOUVENIRS_ATTRIBUTE = "priest-in-peril:souvenirs";
+  /**
+   * priestperilevilmonk_dead: hides the hooded monk (3486) from a player who has had his key. Set with the drop; the
+   * temple keeps only the lesser monks for them.
+   */
+  const VARBIT_LEADER_DEAD = 15615;
+  const LEADER_DEAD_ATTRIBUTE = "priest-in-peril:leader-dead";
   /** Transcript message shown only below the recommended combat level. */
   const COMBAT_WARNING_STEP_ID = "gtY6Dq";
   const RECOMMENDED_COMBAT_LEVEL = 15;
@@ -986,25 +992,55 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   /**
-   * The hooded monk drops the golden key from the King's warning until the coffin is
-   * sealed. The generated drop table lists it as a 1/1 tertiary without a quest
+   * The hooded monk drops the golden key from the King's warning until the player has it. The generated drop table lists it as a 1/1 tertiary without a quest
    * condition, which NpcDrops skips, so the quest drops it.
    */
   function handleHoodedMonkDeath({ killer, npcId, location }) {
     if (!killer || !HOODED_MONK_NPC_IDS.has(npcId) || !location) return;
     const stage = quest.getStage(killer);
     if (stage < STAGE_TOLD_KING_ROALD || stage >= STAGE_VAMPYRE_SEALED) return;
+    // One key each: ours for a player who got a key back from the ground or a grave, or hit him while he was hidden.
+    if (leaderGone(killer) || ownsTempleKey(killer)) {
+      settleLeader(killer);
+      return;
+    }
     api.getItemOnGroundManager().registerLocation(killer, new Item(GOLDEN_KEY_ITEM_ID, 1),
       new Location(location.x, location.y, location.z));
     // Live tells the killer about the untradeable drop (rev 241 capture, 2026-11-02).
     killer.sendMessage("<col=ef1020>Untradeable drop: Golden key</col>");
+    killer.setAttribute(LEADER_DEAD_ATTRIBUTE, true);
+    showLeader(killer);
+  }
+
+  /** The golden key or the iron key it is swapped for: carried or banked. */
+  function ownsTempleKey(player) {
+    return api.core.Bank.owns(player, [GOLDEN_KEY_ITEM_ID, IRON_KEY_ITEM_ID]);
+  }
+
+  /** Gone for a player who has had his key, and for good once the cell is unlocked. */
+  function leaderGone(player) {
+    return player.getAttribute(LEADER_DEAD_ATTRIBUTE) === true || quest.getStage(player) >= STAGE_CELL_UNLOCKED;
+  }
+
+  function showLeader(player) {
+    player.getPacketSender().sendVarbit(VARBIT_LEADER_DEAD, leaderGone(player) ? 1 : 0);
+  }
+
+  /**
+   * On logging in and at the temple door: a player who has a key has had his, also in a save from before he was hidden,
+   * and one who has lost both finds him again. The Wiki (Monk of Zamorak (Paterdomus)): "After killing the level 30
+   * hooded monk for the golden key, he will not respawn unless the player loses the key." Where and when he is back is
+   * ours; no public recording read shows it.
+   */
+  function settleLeader(player) {
+    if (quest.getStage(player) < STAGE_CELL_UNLOCKED) player.setAttribute(LEADER_DEAD_ATTRIBUTE, ownsTempleKey(player));
+    showLeader(player);
   }
 
   /**
    * The temple's Monks of Zamorak punch every 4 ticks and now and then cast a spell instead
-   * (rev 241 captures, 2026-10-17 and 2026-11-02). Casts seen per monk: 3484 Weaken and
-   * Curse, 3485 Weaken and Confuse, 3486 Fire Bolt; a small sample, so a spell they never
-   * cast in it is not ruled out. Cast animation, projectile, launch and end cycle, the cast
+   * (eight public recordings, 16 October to 6 December 2026). All three cast Weaken, Confuse and Curse; only the
+   * hooded one (3486) also casts Fire Bolt. Cast animation, projectile, launch and end cycle, the cast
    * (92) and impact (124) graphic heights and the landing tick are the captured ones: every
    * cast was from the next tile, Weaken ending at cycle 60 and landing 2 ticks after the cast,
    * Confuse, Curse and Fire Bolt ending at 90 and landing after 3. Their attack range is 1, so
@@ -1015,7 +1051,7 @@ module.exports = function registerPriestInPerilQuest(api) {
    * attack 27 -> 25, defence 1 -> 0 in the captures) and says "You feel weakened.". The
    * floor-plus-one split of that rule could not be told from a ceiling in the data.
    * Not from the captures: the cast share (the captured share of swings, a small sample),
-   * an even pick between a monk's two spells, and leaving an already lowered skill alone
+   * an even pick between a monk's spells, and leaving an already lowered skill alone
    * (every captured drain was from a full level; the standard curses' rule).
    */
   // Sequence, projectile and graphic ids as captured (the cache's names in the comments).
@@ -1049,16 +1085,17 @@ module.exports = function registerPriestInPerilQuest(api) {
   };
 
   /**
-   * Per monk (3484/3485/3486, and the 16271-16273 variants the world shows): spells and the
-   * share of swings that are casts, as counted in the captures (3 of 26, 5 of 20, 2 of 4).
+   * Per monk (3484/3485/3486, and the 16271-16273 variants the world shows): spells and the share of swings that are
+   * casts, as counted in the recordings (13 of 76, 11 of 64 and 7 of 11).
    */
+  const CURSES = ["weaken", "confuse", "curse"];
   const MONK_CASTERS = new Map([
-    [NpcIdentifiers.MONK_OF_ZAMORAK_4, { spells: ["weaken", "curse"], chance: 3 / 26 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_5, { spells: ["weaken", "confuse"], chance: 5 / 20 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_6, { spells: ["firebolt"], chance: 2 / 4 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_15, { spells: ["weaken", "curse"], chance: 3 / 26 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_16, { spells: ["weaken", "confuse"], chance: 5 / 20 }],
-    [NpcIdentifiers.MONK_OF_ZAMORAK_17, { spells: ["firebolt"], chance: 2 / 4 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_4, { spells: CURSES, chance: 13 / 76 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_5, { spells: CURSES, chance: 11 / 64 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_6, { spells: [...CURSES, "firebolt"], chance: 7 / 11 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_15, { spells: CURSES, chance: 13 / 76 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_16, { spells: CURSES, chance: 11 / 64 }],
+    [NpcIdentifiers.MONK_OF_ZAMORAK_17, { spells: [...CURSES, "firebolt"], chance: 7 / 11 }],
   ]);
   const monkSpellCache = new Map();
 
@@ -1172,6 +1209,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   function handleLargeDoor(request) {
     if (!LARGE_DOOR_IDS.has(request.objectId)) return;
     const { player } = request;
+    settleLeader(player);
     const stage = quest.getStage(player);
     if (stage >= STAGE_TOLD_KING_ROALD || inTemple(player)) return;
     if (stage < STAGE_STARTED) {
@@ -1283,6 +1321,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   function unlockCellGate(player) {
     player.getInventory().deleteNumber(IRON_KEY_ITEM_ID, 1);
     quest.setStage(player, STAGE_CELL_UNLOCKED);
+    showLeader(player);
     Sounds.sendSound(player, new Sound(CELL_UNLOCK_SOUND_ID, 1, 0, 0));
     playPage(player, UNLOCK_VARIANT);
   }
@@ -1553,6 +1592,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   function handleLogin({ player }) {
     refreshQuestList(player);
     sendQuestVarbits(player);
+    settleLeader(player);
   }
 
   quest = registerQuest(api, {
@@ -1585,6 +1625,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   api.persistAttribute(MAUSOLEUM_GATE_UNLOCKED_ATTRIBUTE, false);
   api.persistAttribute(AWAITING_BLESSING_ATTRIBUTE, false);
   api.persistAttribute(KING_WARNED_ATTRIBUTE, false);
+  api.persistAttribute(LEADER_DEAD_ATTRIBUTE, false);
 
   ignoreInputWhenDue(api);
   api.registerArea(new GuardianRoomArea([GUARDIAN_ROOM]));

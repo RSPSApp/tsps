@@ -156,6 +156,26 @@ Newest first.
   already lowered skill is left alone, as the standard curses do (every captured drain started
   from a full level). Only Weaken landing was seen in a headless run (on the first version of
   this change); the timing, splat and Fire Bolt changes are unit-tested only.
+- **fixed (live capture, 2026-12-23)** The temple's monks, against eight rsprox.com recordings on normal worlds
+  (b63de824bdba4e69aa92d65753388aa8, 3fcb0403010546d3b54fd899e04a13cc, ff298b272aa3422bacb43862f3a02bec,
+  fa1a85db5eac42f38cefcc2750ca4b91, 6128eda81d784b418a1c97bb20e92d65, e17eda3ce5a24aaea111ee7aba5d8353,
+  cd06b7e1b28f4a0b89f455018a1cbbd6, fe1eb0e6708f4afc83d109e92ec258de), which agree:
+  - The ground floor has two 3484, two 3485 and one hooded 3486, the first floor three 3484 and two 3485. Ours had three
+    hooded monks. The Wiki says all but one were removed on 30 June 2026.
+  - The hooded monk is gone for a player who has had his key: varbit 15615 is 1 on the tick of the drop (b63de824 919,
+    3fcb0403 10948, ff298b27 18275, fa1a85db 20572, 6128eda8 1181, e17eda3c 8358, cd06b7e1 862, fe1eb0e6 889), which hides
+    3486 in the cache, and none of the eight shows him again.
+  - All three monks cast Weaken, Confuse and Curse, and the hooded one also Fire Bolt: counted per id, 3484 cast 13 of 76
+    swings, 3485 11 of 64 and 3486 7 of 11. New since the entry above: 3484 Confuse (ff298b27 18224), 3485 Curse (e17eda3c
+    8306), 3486 Curse (ff298b27 18270), Weaken (cd06b7e1 856) and Confuse (6128eda8 1176).
+
+  The Wiki (Monk of Zamorak (Paterdomus)): "After killing the level 30 hooded monk for the golden key, he will not respawn
+  unless the player loses the key." So a save from before this that holds the golden or the iron key, carried or banked,
+  counts him as gone from its first login, and so does one with the cell already unlocked. **Ours:** which of the spawn
+  tiles has which monk follows the order of the recordings' NPC indexes; a player who has lost both keys finds him again on
+  logging in or at the temple door, as no public recording read shows where or when he is back; and he never drops a key for
+  a player who has one.
+  Covered by `tests/priest-in-peril-monks.test.cjs`.
 - **fixed (live capture)** The hooded monk's golden-key drop tells the killer
   "Untradeable drop: Golden key", as live does.
 - **checked, unchanged (live capture)** Varp 302 (1-8, 10, 11-60, 61), the knock, trapdoor,

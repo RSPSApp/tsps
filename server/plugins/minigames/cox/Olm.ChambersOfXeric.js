@@ -324,6 +324,7 @@ class OlmRoom extends Raid.Room {
       return;
     }
     const pass = () => {
+      if (Raid.raidOf(player) !== this.raid) return;
       if (!this.raid.completed) Shared.spam(player, "As you pass through the barrier, a sense of dread washes over you.");
       const { Location } = Shared.core();
       const at = player.getLocation();

@@ -162,9 +162,9 @@ export class Player extends Mobile {
     public forcedLogoutTimer = new SecondsTimer();
     /** Why the connection ended, for the disconnect hooks fired when the player leaves the world. */
     private disconnectSource: string | null = null;
-    /** Cycle a removal in combat started waiting, -1 when not waiting. */
     /** Whether the server took them out (`requestLogout`) before they left by themselves. */
     private removedByServer = false;
+    /** Cycle a removal in combat started waiting, -1 when not waiting. */
     private logoutHoldCycle = -1;
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
     private deathTask: PlayerDeathTask | null = null;

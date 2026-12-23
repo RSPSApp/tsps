@@ -26,7 +26,10 @@ const DEATH_OPTION_ATTRIBUTE = "hardcore-world:death-option";
 const LEAVING_ATTRIBUTE = "hardcore-world:leaving";
 const SKIP_PERSISTENCE_ATTRIBUTE = "bot-skip-persistence";
 
-/** The resets file: name key -> { resets }. Kept apart from the saves a Reset deletes. */
+/** The logout (its id) the pending choice is for, when it counted as a death. */
+const DIED_LOGOUT_ATTRIBUTE = "hardcore-world:died-logout";
+
+/** The resets file: name key -> { resets, settledLogout }. Kept apart from the saves a Reset deletes. */
 const STORE_ENV = "HARDCORE_WORLD_FILE";
 const DEFAULT_STORE = path.join("data", "saves", "hardcore-world.json");
 /** Days from 27 February 2002, live's date counter (as ironman_hardcore_downgradedate). */
@@ -142,6 +145,18 @@ function recordReset(name) {
   writeStore();
 }
 
+/** Whether the choice for this logout has been made: an older save of the character tells the same logout again. */
+function logoutSettled(name, id) {
+  return !!id && loadStore().get(nameKey(name))?.settledLogout === id;
+}
+
+function settleLogout(name, id) {
+  if (!id) return;
+  const key = nameKey(name);
+  loadStore().set(key, { ...loadStore().get(key), settledLogout: id });
+  writeStore();
+}
+
 /** For tests: forget the cached file. */
 function resetStoreCache() {
   store = null;
@@ -149,8 +164,8 @@ function resetStoreCache() {
 
 module.exports = {
   DATA, HARDCORE_PROFILE, ids,
-  ARRIVAL_ATTRIBUTE, DIED_DATE_ATTRIBUTE, CHOICE_PENDING_ATTRIBUTE, DEATH_OPTION_ATTRIBUTE,
+  ARRIVAL_ATTRIBUTE, DIED_DATE_ATTRIBUTE, CHOICE_PENDING_ATTRIBUTE, DEATH_OPTION_ATTRIBUTE, DIED_LOGOUT_ATTRIBUTE,
   LEAVING_ATTRIBUTE, SKIP_PERSISTENCE_ATTRIBUTE,
   init, isEnabled, core, api: pluginApi, isHardcore, setVarbit, format, today, later,
-  resetCount, recordReset, resetStoreCache,
+  resetCount, recordReset, logoutSettled, settleLogout, resetStoreCache,
 };

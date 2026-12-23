@@ -53,6 +53,7 @@ function death(event) {
   const { player, itemsLost, groupDangerous = itemsLost } = event;
   if (!Common.isHardcore(player) || groupDangerous === false) return;
   if (player.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE) === true) return;
+  if (Common.logoutSettled(player.getUsername(), event.id)) return;
   if (!event.away) {
     const hit = player.getCombat?.()?.getHitQueue?.()?.getLastAppliedHit?.() ?? null;
     broadcast(broadcastText(player, hit, player.getLocation()));
@@ -61,6 +62,7 @@ function death(event) {
   player.setAttribute(Common.DIED_DATE_ATTRIBUTE, today);
   player.setAttribute(Common.CHOICE_PENDING_ATTRIBUTE, true);
   player.setAttribute(Common.DEATH_OPTION_ATTRIBUTE, 0);
+  player.setAttribute(Common.DIED_LOGOUT_ATTRIBUTE, event.id ?? null);
   Common.setVarbit(player, "diedDate", today);
   Common.api().emitCustomEvent("persistence:save", { player, reason: "hardcore-death" });
   Choice.afterDeath(player);

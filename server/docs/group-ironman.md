@@ -12,7 +12,7 @@ Ironman's own rules. It sits on three other plugins and talks to them only throu
 Data: `plugins/modes/data/group-ironman.json` (variants, sizes, wealth caps, Hardcore unsafe areas,
 every message with its source) and `group-ironman-restricted.json` (prestige-bound items).
 Records: `data/saves/group-ironman.json` (`TSPS_GROUP_IRONMAN_FILE` overrides it), one per group
-id: `{ groupId, variant, formed, prestige, lives, originals, received }`, plus the leavers whose
+id: `{ groupId, variant, formed, prestige, lives, originals, received, settledLogouts }`, plus the leavers whose
 choice is still due. A rename never touches it: Grouping's group id is the key.
 
 ## Sources
@@ -52,7 +52,7 @@ Node's portal to the mainland, or picks Ranked after leaving a group.
 A formed Hardcore group has a life per member it was formed with. A member's dangerous death
 costs one (`groupDangerous` on `player:died`; [ironman.md](../../docs/ironman.md)); so does a death in an activity that is safe for others but not for Hardcore groups
 (`hardcoreUnsafeAreas`: matched by the plugin that owns the area died in, which `player:died` carries), and a member leaving or being
-removed. The members online are told. At none the group is a ranked Group Ironman group, its
+removed. A logout that counts as a death is paid for once (`settledLogouts` in the group's record). The members online are told. At none the group is a ranked Group Ironman group, its
 members Group Ironmen. Nightmare Zone counts, and so does the Camelot training room ([Knight Waves](../../docs/knight-waves.md)). The PvM
 Arena doesn't exist here; Lunar Diplomacy's Dream World, safe for a Hardcore Ironman, answers for itself that it
 costs a group a life (`player:death-dangerous`).

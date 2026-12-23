@@ -147,6 +147,8 @@ function loggedIn(event) {
   const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
   if (raid && !away && raid.rejoin(player)) return;
   raid?.forget(player.getUsername());
+  // Not back in the raid, so as for a wipe below.
+  if (away?.death && away.attempts) Raid.diedAway(player, away);
   if (noted) {
     player.setAttribute(Raid.ATTR_LOGOUT, null);
     Raid.removeRaidItems(player);
@@ -156,7 +158,7 @@ function loggedIn(event) {
     player.getPacketSender().sendVarbit(Shared.VARBIT.PARTY_STATUS, 0);
     player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
     // A wipe is a death; an eject (no death invocation, no encounter, an escape crystal) is safe.
-    if (noted.death && noted.attempts) Raid.diedAway(player);
+    if (noted.death && noted.attempts) Raid.diedAway(player, noted);
     return;
   }
   recoverMissingRaid(event);

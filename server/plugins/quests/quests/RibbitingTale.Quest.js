@@ -162,6 +162,9 @@ module.exports = function registerRibbitingTaleQuest(api) {
   // Live's two lines (recordings 1467 tick 31, 1509 ticks 52-56).
   const NO_AXE = "You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.";
   const CUTHBERT_MUSIC_TRACK = 29; // "Attack 6": unlocked and played when he appears.
+  const LOOT_TRACKER_NPC_SCRIPT = 7191; // loottracker_register_source_npc: npc, the kill's key, count, -1
+  /** From his end (stage 28) to his health bar's fade out. */
+  const CUTHBERT_BAR_TICKS = 4;
   const LOCUS_LOGS_TILE = { x: 1683, y: 2975, z: 0 };
 
   const PATCH_UNLOCKED_ATTRIBUTE = "ribbiting-tale:patch-unlocked";
@@ -392,6 +395,8 @@ module.exports = function registerRibbitingTaleQuest(api) {
 
   /** Cuthbert, Lord of Dread spawn per player (owner-only). */
   const cuthbertByPlayer = new Map();
+  /** Players his arrival started the battle music for: the area's song comes back at his end. */
+  const battleMusic = new WeakSet();
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
@@ -443,9 +448,54 @@ module.exports = function registerRibbitingTaleQuest(api) {
         sender.sendTypedMessage(ChatType.NPC_SAY, `${CUTHBERT_NAME}|${CUTHBERT_SHOUT}`);
         api.emitCustomEvent("music:unlock-track", { player, trackId: CUTHBERT_MUSIC_TRACK });
         sender.sendSong(CUTHBERT_MUSIC_TRACK);
+        battleMusic.add(player);
       }
+      watchCuthbert(player, npc, false);
       npc.getCombat().attack(player);
     }
+  }
+
+  /**
+   * His health bar, up from the tick he appears (rsprox.com 00f9e47a tick 1245, 5c233a3a 1187, ebad4536 5405,
+   * 1cd8a386 8535). Ours: it goes when the player leaves him out of sight and is back when they return.
+   *
+   * It also sees him gone from the world. `onNpcDeath` names a killer, and reflected or poison damage has none (a ring of
+   * recoil, Vengeance): killed that way the fight ends here, a tick later. Taken out alive, he comes back.
+   */
+  function watchCuthbert(player, npc, shown, arrived = false) {
+    if (cuthbertByPlayer.get(player) !== npc) return;
+    if (!npc.isRegistered()) {
+      if (npc.getHitpoints() <= 0) endFight(player);
+      else if (arrived) ensureCuthbert(player);
+      else later(player, 1, () => watchCuthbert(player, npc, shown)); // still waiting for a place in the world
+      return;
+    }
+    const near = npc.getLocation().isWithinDistance(player.getLocation(), player.getNpcViewDistance());
+    if (near && !shown) {
+      api.emitCustomEvent("boss-hud:show", { player, npcId: CUTHBERT_COMBAT_NPC_ID, current: npc.getHitpoints(), maximum: npc.getMaxHitpoints() });
+    } else if (!near && shown) hideBar(player);
+    later(player, 1, () => watchCuthbert(player, npc, near, true));
+  }
+
+  /** Its container is emptied as it clears (script 2249: rsprox.com 00f9e47a tick 1280, 5c233a3a 1203, ebad4536 5421, 1cd8a386 8555). */
+  function hideBar(player) {
+    api.emitCustomEvent("boss-hud:hide", { player, npcId: CUTHBERT_COMBAT_NPC_ID, clearContainer: true });
+  }
+
+  const isCuthbert = (mobile) => mobile?.isNpc?.() === true && mobile.getId() === CUTHBERT_COMBAT_NPC_ID;
+
+  function handleDamageApplied({ target }) {
+    if (!isCuthbert(target)) return;
+    const player = target.getOwner?.();
+    if (cuthbertByPlayer.get(player) !== target) return;
+    api.emitCustomEvent("boss-hud:update", { player, npcId: CUTHBERT_COMBAT_NPC_ID, current: target.getHitpoints() });
+  }
+
+  /** What played before the battle music: the area's song, or the player's own choice in the other music modes. */
+  function endBattleMusic(player) {
+    if (!battleMusic.delete(player)) return;
+    const track = player.getSession().getCurrentMusicTrack();
+    if (track >= 0) player.getPacketSender().sendSong(track);
   }
 
   /**
@@ -467,7 +517,9 @@ module.exports = function registerRibbitingTaleQuest(api) {
   function removeCuthbert(player) {
     const npc = cuthbertByPlayer.get(player);
     cuthbertByPlayer.delete(player);
+    battleMusic.delete(player);
     if (npc) {
+      hideBar(player);
       api.removeNpc(npc);
       player.getPacketSender().clearHintArrow?.();
     }
@@ -490,12 +542,24 @@ module.exports = function registerRibbitingTaleQuest(api) {
     const owner = killer?.isPlayer?.() && cuthbertByPlayer.get(killer) === npc
       ? killer
       : npc?.getOwner?.();
-    if (!owner || !owner.isPlayer?.()) return;
+    if (!owner || !owner.isPlayer?.() || cuthbertByPlayer.get(owner) !== npc) return;
+    endFight(owner);
+  }
+
+  /** His end, once per fight, whoever or whatever killed him. */
+  function endFight(owner) {
     cuthbertByPlayer.delete(owner);
     const stage = quest.getStage(owner);
     if (stage >= STAGE_PLANTED && stage < STAGE_CUTHBERT_DEAD) {
       quest.setStage(owner, STAGE_CUTHBERT_DEAD);
     }
+    // Live's loot tracker hears of him, who drops nothing, on this tick in all four (00f9e47a 1272, 5c233a3a 1195,
+    // ebad4536 5413, 1cd8a386 8547).
+    const kill = { player: owner, key: undefined };
+    api.emitCustomEvent("loot-tracker:next-key", kill);
+    if (Number.isInteger(kill.key)) owner.getPacketSender().sendClientScript(LOOT_TRACKER_NPC_SCRIPT, CUTHBERT_COMBAT_NPC_ID, kill.key, 1, -1);
+    endBattleMusic(owner);
+    later(owner, CUTHBERT_BAR_TICKS, () => hideBar(owner));
   }
 
   function resetRunState(player) {
@@ -1269,6 +1333,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onNpcClick([...MARCELLUS_NPC_IDS, CUTSCENE_MARCELLUS_NPC_ID], 1, handleMarcellusTalk);
   api.onNpcClick([NpcIdentifiers.FROG_12, NpcIdentifiers.FROG_16, 13402, 13404], 1, handleUnnamedFrog);
   api.onNpcDeath(handleNpcDeath);
+  api.onCustomEvent("combat:damage-applied", handleDamageApplied);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   holdSceneClicks(api, (player) => scenes.has(player) || checkingDung.has(player));

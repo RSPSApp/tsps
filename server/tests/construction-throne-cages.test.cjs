@@ -47,11 +47,15 @@ function player(t, name) {
   return { p, sent };
 }
 
-function throneHouse(t, floor, { oubliette = true, rotation = 0 } = {}) {
+function throneHouse(t, floor, { oubliette = true, rotation = 0, extraRooms = {} } = {}) {
   const owner = player(t, "cageowner");
   const save = Instance.createDefaultHouseSave();
   if (oubliette) save.rooms[0][4][6] = { roomKey: "OUBLIETTE", rotation: 0, furniture: {} };
   save.rooms[1][4][6] = { roomKey: "THRONE_ROOM", rotation, furniture: { LEVER: "OAK_LEVER", FLOOR_SPACE: floor } };
+  for (const [key, room] of Object.entries(extraRooms)) {
+    const [x, y] = key.split(",").map(Number);
+    save.rooms[1][x][y] = room;
+  }
   owner.p.setAttribute("construction:house", save);
   owner.p.moveTo(new core.Location(2954, 3224, 0));
   owner.p.setNeedsPlacement(false);
@@ -102,7 +106,7 @@ test("Pull with nobody on the greater magic cage still raises the circle and the
     assert.equal(circle[0].getLocation().getX(), floorSw(floor).getX());
     assert.equal(circle[0].getLocation().getY(), floorSw(floor).getY());
     assert.equal(extras(house, "poh_inviswall_active").length, 4);
-    assert.deepEqual(prompts.at(-1).pairs.filter((_, i) => i % 2 === 0), ["Release", "Drop into oubliette", "Expel from house"]);
+    assert.deepEqual(prompts.at(-1).pairs.filter((_, i) => i % 2 === 0), ["Release", "Drop into oubliette", "Expel from house", "Teleport to..."]);
   }
 });
 
@@ -153,4 +157,39 @@ test("Pull with nobody on the steel cage still raises the cage", (t) => {
   choose(prompts, "Cancel");
   assert.ok(owner.sent.some((entry) => entry.seq === C.getSeqId("human_pull_lever")), "cancel pulls the lever again");
   assert.equal(extras(house, "poh_cage_throneroom").length, 0);
+});
+
+test("Teleport to... lists portal destinations; Previous returns; a pick sends the guest", (t) => {
+  const Menu = require("../plugins/skills/construction/Menu.Construction");
+  const Portals = require("../plugins/skills/construction/Portals.Construction");
+  const { owner, house, lever, floor, prompts } = throneHouse(t, "GREATER_MAGIC_CAGE", {
+    extraRooms: { "3,6": { roomKey: "PORTAL_CHAMBER", rotation: 0, furniture: { PORTAL_1: "MARBLE_PORTAL_FRAME", PORTAL_2: "TEAK_PORTAL_FRAME", TELEPORT_FOCUS: "TELEPORT_FOCUS" } } },
+  });
+  const frames = house.furnitureEntries().filter((entry) => entry.furniture.buildableKey.endsWith("_PORTAL_FRAME"));
+  frames.find((entry) => entry.furniture.hotspotKey === "PORTAL_1").furniture.destinations = ["camelot teleport"];
+  frames.find((entry) => entry.furniture.hotspotKey === "PORTAL_2").furniture.destinations = ["varrock teleport"];
+  const menus = [];
+  t.mock.method(Menu, "openMenu", (who, title, labels, choose) => { menus.push({ title, labels, choose }); });
+  const guest = player(t, "cageguest");
+  house.enter(guest.p);
+  guest.p.moveTo(floor[0].location);
+  guest.p.setNeedsPlacement(false);
+  click(owner, lever);
+  owner.sent.length = 0;
+  choose(prompts, "Teleport to...");
+  assert.equal(owner.sent.some((entry) => entry.seq === C.getSeqId("human_pull_lever")), false, "opening the list does not pull");
+  assert.equal(menus.at(-1).title, "Teleport to...");
+  assert.deepEqual(menus.at(-1).labels, ["(Previous)", "Varrock", "Camelot"]);
+  menus.at(-1).choose(0);
+  assert.deepEqual(prompts.at(-1).pairs.filter((_, i) => i % 2 === 0), ["Release", "Drop into oubliette", "Expel from house", "Teleport to..."]);
+  choose(prompts, "Teleport to...");
+  owner.sent.length = 0;
+  menus.at(-1).choose(1);
+  assert.ok(owner.sent.some((entry) => entry.seq === C.getSeqId("human_pull_lever")), "a destination pulls the lever");
+  assert.ok(owner.sent.some((entry) => entry.sound === 984), "a destination plays the house portal sound");
+  assert.equal(extras(house, "poh_magic_cage_greater").length, 0, "the circle comes off");
+  assert.equal(guest.p.getPrivateArea() === house, false, "the guest leaves the house");
+  const varrock = Portals.houseDestinations().find((destination) => destination.name === "varrock teleport");
+  assert.ok(Math.abs(guest.p.getLocation().getX() - varrock.destination.getX()) <= 4);
+  assert.ok(Math.abs(guest.p.getLocation().getY() - varrock.destination.getY()) <= 4);
 });

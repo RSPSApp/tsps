@@ -545,9 +545,16 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
 - **Throne room:** thrones sit like chairs; the lever's Pull works the floor trap. With a
   trapdoor and an oubliette below, Pull says "The trapdoor opens!", swings the lever, and
   turns the 2x2 floor into `deserttreasure_pitfall` for 7 ticks even when nobody is standing
-  on it (rsprox.net 2858 ticks 1431-1439). A guest on the trap plays `desert_comedy_fall`
-  with `comedy_smoke_fall`, hangs for 6 ticks, drops onto the matching oubliette tile, and
-  lands with `human_fall_from_sky` (2858 ticks 2152-2161, 2873 ticks 1142-1151). Wiki:
+  on it (rsprox.net 2858 ticks 1431-1439). Live sends `human_pull_lever` and loc anim
+  `poh_lever_pull` on that same tick (2858 tick 1432; 2859 ticks 950 and 2019; 2873 tick
+  1139). The OSRS client starts the loc anim on the drawn lever at once, by wrapping it in
+  a `DynamicObject`. Ours sends both on that tick as well. The renderer starts a loc anim
+  by rebuilding loc geometry (`onLocAnim` in the WebGL and WebGPU clients), so the lever
+  can swing after the player pull. A cage or trapdoor loc change on the same tick can
+  restart that rebuild. The same delay is already noted for loc anims on a boat deck.
+  A guest on the trap plays `desert_comedy_fall` with `comedy_smoke_fall`, hangs for 6
+  ticks, drops onto the matching oubliette tile, and lands with `human_fall_from_sky`
+  (2858 ticks 2152-2161, 2873 ticks 1142-1151). Wiki:
   Trapdoor. Without an oubliette, Pull only says "You must build an oubliette below your
   throne room for the trapdoor to function." (2858 tick 1142). A steel cage or magic cage
   Pull raises the cage even when nobody is standing on the floor (2873 ticks 1247-1248).
@@ -558,8 +565,14 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   trapdoors. Live packets place that loc on the north-west tile (2873 tick 1139).
   Every cage-menu choice pulls the lever again (2873 ticks 1142 and 1209; 2859 ticks
   787, 2269 and 2320; 2857 tick 1899). Expel also plays the house portal sound 984
-  (2859 ticks 2320 and 3180). Cage traps still hold guests for the owner to release,
-  drop or expel (captured menus). Challenge-mode while both modes are off opens "Select an option" /
+  (2859 ticks 2320 and 3180). The greater cage also offers Teleport to..., which opens
+  menu 187 titled "Teleport to..." with "(Previous)" then the destinations; Previous
+  reopens the lever menu, and a pick pulls the lever, plays 984 and takes the circle
+  off (2859 ticks 2380, 2511 and 3045). That April 2025 recording listed Varrock and
+  Camelot, the house's two directed portal-chamber portals, while its nexus held 17
+  destinations. Wiki (Greater magic cage, 27 February 2026) says the list now includes
+  portal nexus destinations, minus Wilderness and boat. Cage traps still hold guests
+  for the owner to release, drop, expel or teleport (captured menus). Challenge-mode while both modes are off opens "Select an option" /
   "Challenge mode|PvP challenge mode" (rsprox.net 2877 ticks 183-186, 2860 ticks 128-131).
   Challenge mode says "Challenge mode is on." then "Treasure: Coins x N" when the chests hold
   coins (2904 tick 2306; rec 1001168 ticks 115, 209, 242, a guest's view). PvP challenge

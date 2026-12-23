@@ -1,10 +1,12 @@
 "use strict";
 
-const { api, Animation, CacheDefinitions, CountdownTask, GameObject, Graphic, Location, RegionManager, TaskManager } = require("./Core.Construction");
+const { api, Animation, CacheDefinitions, CountdownTask, GameObject, Graphic, Location, RegionManager, TaskManager, Wilderness } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const Estate = require("./Estate.Construction");
 const House = require("./House.Construction");
 const Dungeon = require("./Dungeon.Construction");
+const Portals = require("./Portals.Construction");
+const Menu = require("./Menu.Construction");
 
 // The throne room lever (rsprox captures): Pull plays human_pull_lever and works the room's
 // floor trap. A trapdoor opens the 2x2 floor into deserttreasure_pitfall even when nobody is
@@ -12,8 +14,10 @@ const Dungeon = require("./Dungeon.Construction");
 // into the oubliette. A cage (steel bars, or a magic circle with inviswalls) appears even when
 // the floor is empty, and holds anyone standing on it while the owner picks what to do
 // ("Release|Cancel" for the steel cage, "Release|Drop into oubliette|Expel from house" for the
-// magic cages). Release takes the cage off; Drop and Expel leave a magic circle up (rsprox.net
-// 2873 ticks 1139-1142, 1207-1209 and 1247-1254; 2859 ticks 2269 and 2320). The second op
+// magic cages; the greater cage also offers "Teleport to..."). Release takes the cage off; Drop
+// and Expel leave a magic circle up (rsprox.net 2873 ticks 1139-1142, 1207-1209 and 1247-1254;
+// 2859 ticks 2269 and 2320). Teleport to... opens menu 187 with (Previous) and the house's
+// portal destinations (2859 ticks 2380, 2511 and 3045). The second op
 // opens "Challenge mode|PvP challenge mode" while both are off, and ends the active mode on
 // the next click (rsprox.net 2877 ticks 183-186 and 470-471, 2860 ticks 128-143).
 const PULL_LEVER = Ids.seq("human_pull_lever");
@@ -37,7 +41,7 @@ const FLOOR_TRAPS = {
   TRAP_TRAPDOOR: { trapdoor: true },
   STEEL_CAGE_TRAP: { steel: true, cage: Ids.loc("poh_cage_throneroom"), sound: 945, options: ["Release", "Cancel"] },
   LESSER_MAGIC_CAGE: { cage: Ids.loc("poh_magic_cage_lesser"), sound: 972, persist: true, options: ["Release", "Drop into oubliette", "Expel from house"] },
-  GREATER_MAGIC_CAGE: { cage: Ids.loc("poh_magic_cage_greater"), sound: 934, persist: true, options: ["Release", "Drop into oubliette", "Expel from house"] },
+  GREATER_MAGIC_CAGE: { cage: Ids.loc("poh_magic_cage_greater"), sound: 934, persist: true, options: ["Release", "Drop into oubliette", "Expel from house", "Teleport to..."] },
 };
 const OUBLIETTE = "OUBLIETTE";
 // Captured world rotations on the 2x2 floor (rsprox.net 2873 tick 1139, 2857 tick 1659).
@@ -114,6 +118,8 @@ function ownerChoice(player, house, room, trap, held) {
     const leverAt = roomLever(house, room) ?? player.getLocation();
     // Every cage-menu choice pulls the lever again (rsprox.net 2873 ticks 1142 and 1209;
     // 2859 ticks 787, 2269 and 2320; 2857 tick 1899). Drop does that inside openTrapdoor.
+    // Teleport to... opens the destination list first; the pull is on the pick (2859 ticks 2380 and 3045).
+    if (option === "Teleport to...") return teleportMenu(player, house, room, trap, held);
     const dropping = option === "Drop into oubliette" && hasOubliette(house, room);
     if (!dropping) pullCageLever(house, player, leverAt);
     if (option === "Cancel" || option === "Release") return dismiss(house, held);
@@ -138,6 +144,59 @@ function ownerChoice(player, house, room, trap, held) {
       for (const prisoner of prisoners) house.exitHouse(prisoner, Estate.houseExit(house.save));
     }
   }]));
+}
+
+/**
+ * Greater magic cage "Teleport to..." (rsprox.net 2859 ticks 2380, 2511 and 3045): menu 187,
+ * "(Previous)" reopens the lever menu, a destination pulls the lever, plays 984, takes the
+ * circle off and sends anyone still held to that portal landing. Wiki (Greater magic cage):
+ * destinations are the owner's portal chamber and portal nexus, minus Wilderness and boat.
+ * Recording 2859 (April 2025) listed only the two directed portal-chamber portals.
+ */
+function teleportMenu(player, house, room, trap, held) {
+  const destinations = cageDestinations(house);
+  Menu.openMenu(player, "Teleport to...", ["(Previous)", ...destinations.map(destination => destinationTitle(destination.name))], index => {
+    if (caged.get(house) !== held) return;
+    if (index === 0) return ownerChoice(player, house, room, trap, held);
+    const destination = destinations[index - 1];
+    if (!destination) return;
+    const prisoners = held.prisoners.filter(prisoner => prisoner.getPrivateArea() === house);
+    const leverAt = roomLever(house, room) ?? player.getLocation();
+    pullCageLever(house, player, leverAt);
+    for (const occupant of house.getPlayers()) {
+      occupant.getPacketSender().sendAreaSound(EXPEL_SOUND, leverAt.getX(), leverAt.getY(), leverAt.getZ(), 1, 0, 5);
+    }
+    const tile = Portals.landingTile(destination.name, destination.destination);
+    dismiss(house, held);
+    for (const prisoner of prisoners) house.exitHouse(prisoner, tile.clone ? tile.clone() : tile);
+  });
+}
+
+function cageDestinations(house) {
+  const names = new Set();
+  for (const entry of house.furnitureEntries()) {
+    if (entry.furniture.buildableKey?.endsWith("_PORTAL_FRAME")) {
+      for (const name of entry.furniture.destinations ?? []) names.add(name);
+    }
+  }
+  const Nexus = require("./Nexus.Construction");
+  const nexus = house.furnitureEntries().find(entry => entry.furniture.hotspotKey === "PORTAL_NEXUS");
+  if (nexus) {
+    const state = house.owner.getAttribute(Nexus.STATE_ATTRIBUTE);
+    for (const id of state?.slots ?? []) {
+      const data = Nexus.destinations().get(id);
+      if (data?.spellName) names.add(data.spellName);
+    }
+    for (const name of nexus.furniture.destinations ?? []) names.add(name);
+  }
+  return Portals.houseDestinations().filter(destination => names.has(destination.name)
+    && destination.destination
+    && !Wilderness.isInLocation(destination.destination)
+    && !/\bboat\b/.test(destination.name));
+}
+
+function destinationTitle(name) {
+  return name.replace(/ teleport$/, "").replace(/(^| )([a-z])/g, (match, space, letter) => space + letter.toUpperCase());
 }
 
 function dismiss(house, held) {

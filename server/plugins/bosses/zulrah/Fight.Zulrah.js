@@ -512,7 +512,11 @@ class ZulrahFight {
     CombatFactory.stun(player, TAIL.stunSeconds, true);
     const roll = Shared.randomInt(this.random, ...TAIL.damage);
     const damage = Math.min(roll, player.getHitpoints());
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+    const hit = new HitDamage(damage, HitMask.RED);
+    const combat = player.getCombat();
+    // It skips the ordinary hit path, so it starts the logout timer itself.
+    hit.onApplied(() => combat.markHeldHit(this.zulrah));
+    combat.getHitQueue().addPendingDamage([hit]);
     // Not cut to the player's hitpoints (Wiki, Vengeance: changed on 19 September 2013).
     if (player.hasVengeanceReturn?.()) CombatFactory.handleVengeance(player, this.zulrah, roll);
     CombatAchievements.avoidableDamage(this, damage);

@@ -1740,14 +1740,24 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     wearSigil(player);
   }
 
-  /** The sigil stays in the pack and calls the squad (Wiki). */
+  /**
+   * The sigil stays in the pack and calls the squad (Wiki). It is a teleport the player chooses, so the teleport
+   * rules come first. Wiki (10th squad sigil): anywhere in the Wilderness it only answers with its own line.
+   */
   function wearSigil(player) {
     if (stageOf(player) < STAGE_CHAPTERS || !flag(player, SIGIL_GIVEN_ATTRIBUTE)) {
       player.sendMessage("You are not ready to use the sigil.");
       return;
     }
     if (scenes.isPlaying(player) || battle.isFighting(player) || jail.isCaught(player)) return;
-    startTranscript(api, player, GARKOR_CHATHEAD_ID, PAGE, "chapter-4-equipping-the-sigil");
+    if (api.core.Wilderness.isIn(player)) {
+      player.sendMessage("You cannot teleport out of the Wilderness using the sigil.");
+      return;
+    }
+    const { TeleportHandler } = api.core;
+    if (!TeleportHandler.checkReqs(player, battle.landing)) return;
+    TeleportHandler.confirm(player, battle.landing,
+      () => startTranscript(api, player, GARKOR_CHATHEAD_ID, PAGE, "chapter-4-equipping-the-sigil"));
   }
 
   // ==========================================================================

@@ -371,7 +371,7 @@ module.exports = function createBattle(api, common, { scenes, beaten, dead }) {
   }
   api.onPlayerLogout(({ player }) => clear(player, { logout: true }));
 
-  return { summon, unleash, resume, clear, isFighting: (player) => battles.has(player), inRoom };
+  return { landing: tileOf(PLAYER_TILE), summon, unleash, resume, clear, isFighting: (player) => battles.has(player), inRoom };
 };
 
 module.exports._test = { SQUAD, INTRO, PLAYER_TILE, DEMON_TILE, WAVES, DEMON };

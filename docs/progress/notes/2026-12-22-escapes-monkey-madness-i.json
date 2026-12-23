@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Monkey Madness I",
+  "note": "2026-12-22, branch fix/boss-logout-and-squad-sigil: in the Wilderness the 10th squad sigil answers \"You cannot teleport out of the Wilderness using the sigil.\" (Wiki, 10th squad sigil) and calls nobody; elsewhere it follows the rules of any other teleport the player chooses (TeleportHandler.checkReqs and confirm). Verified by server/tests/monkey-madness-i-capture.test.cjs and in game. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessi/Battle.MonkeyMadnessI.js",
+    "server/tests/monkey-madness-i-capture.test.cjs"
+  ]
+}

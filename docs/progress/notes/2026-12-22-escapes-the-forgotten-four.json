@@ -1,0 +1,4 @@
+{
+  "item": "Bosses/The Forgotten Four",
+  "note": "2026-12-22, branch fix/boss-logout-and-squad-sigil: the Leviathan's own attacks (volleys, falling rocks, lightning and smoke) count as combat for the logout button, as her bite did: no logging out until 16 ticks after the last one (docs/logout.md). A player who has not been hit, or whose last hit has worn off, logs out as before. Verified by server/tests/boss-scripted-hits-logout.test.cjs and in game. Task statuses unchanged."
+}

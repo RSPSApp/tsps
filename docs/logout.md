@@ -11,6 +11,8 @@ How the logout button and a lost connection end a session, and the live OSRS fac
   "You can't log out until 10 seconds after the end of combat." (an `engine` message). Nothing
   else is sent with a refusal. Only hits taken count: a player who hits an NPC can still log out
   before it hits back, as on live (checked in game).
+- An ordinary attack marks the hit by itself. Damage a fight's own script puts on the hit queue counts
+  once it calls `Combat.markHeldHit` as it lands (the Judge of Yama, the Leviathan, Zulrah's tail whip).
 - An accepted logout sends the logout response, closes the socket and leaves the world on the
   same tick.
 

@@ -421,6 +421,34 @@ test("a lost seal is handed out again without the King asking for help a second 
   assert.equal(h.stage(f), 1);
 });
 
+test("the sigil calls nobody from the Wilderness, and keeps the rules of any other teleport", async (t) => {
+  const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items: [ITEM.sigil],
+    attributes: { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true } });
+  const refused = async (at) => {
+    f.player.moveTo(new h.core.Location(...at));
+    h.ticks(f, 2);
+    f.messages.length = 0;
+    const lines = await play(f, () => wear(f, ITEM.sigil, "Wear"), ["Yes"]);
+    assert.deepEqual(lines, [], "no question");
+    assert.deepEqual(tile(f), at, "and nobody goes anywhere");
+    assert.equal(has(f, ITEM.sigil), 1);
+    return f.messages.map(({ text }) => text);
+  };
+  // Wiki (10th squad sigil): its line for trying it anywhere in the Wilderness.
+  for (const at of [[3120, 3530, 0], [3120, 3760, 0]]) {
+    assert.deepEqual(await refused(at), ["You cannot teleport out of the Wilderness using the sigil."], `at ${at}`);
+  }
+  // Somewhere teleports are refused, the sigil is too: content's own answer, asked about the battle's room.
+  const asked = [];
+  h.PM.createApi("sigil-test").onCanTeleport((event) => {
+    if (event.player !== f.player) return;
+    asked.push([event.destination.getX(), event.destination.getY(), event.destination.getZ()]);
+    event.allow = false;
+  });
+  await refused([2807, 2762, 0]);
+  assert.deepEqual(asked, [[2702, 9173, 1]]);
+});
+
 test("the Jungle Demon's kill counts when the player falls as it dies", async (t) => {
   const f = await onAtoll(t, [2807, 2762, 0], { stage: 8, items: [ITEM.sigil],
     attributes: { [ATTRIBUTE("sigil-given")]: true, [ATTRIBUTE("chapter4-seen")]: true, [ATTRIBUTE("garkor-asked")]: true } });

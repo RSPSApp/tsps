@@ -34,6 +34,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     DialogueChainBuilder, ItemStatementDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { journalLines } = require("../naturespirit/Journal.NatureSpirit");
 
   const DREZEL_NPC_ID = NpcIdentifiers.DREZEL; // 9636
   const FILLIMAN_NPC_ID = NpcIdentifiers.FILLIMAN_TARLOCK; // 943
@@ -713,7 +714,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     // Ours: no capture shows the foodless hit; the lunge without a shout.
     ghastLunge(player, ghast, null);
     player.getCombat().getHitQueue().addPendingDamage([
-      new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED),
+      new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED).markAttack(),
     ]);
   }
 
@@ -747,56 +748,12 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return ["<str>I helped Filliman become a Nature Spirit.</str>", "", "<col=ff0000>QUEST COMPLETE!</col>"];
-    }
-    if (stage >= STAGE_FILLED_POUCH) {
-      const killed = stage >= STAGE_KILLED_GHAST_3 ? 3 : stage >= STAGE_KILLED_GHAST_2 ? 2 : stage >= STAGE_KILLED_GHAST_1 ? 1 : 0;
-      return [
-        `I have released ${killed} of the 3 Ghasts.`,
-        killed === 3
-          ? "Return to the <col=800000>Nature Spirit</col>."
-          : "Defeat Ghasts with charges from my druid pouch.",
-      ];
-    }
-    if (stage >= STAGE_BLESSED_SICKLE) {
-      return [
-        "Use the blessed sickle to make swamp plants bloom,",
-        "then fill the <col=800000>druid pouch</col> with their produce.",
-      ];
-    }
-    if (stage >= STAGE_FULL_TRANSFORM) {
-      return ["Bring the Nature Spirit a <col=800000>silver sickle</col> to bless."];
-    }
-    if (stage >= STAGE_PERFORMED_RITUAL) {
-      return ["Enter the grotto and speak to Filliman to complete his transformation."];
-    }
-    if (stage >= STAGE_PICKED_FUNGI) {
-      return [
-        "Place the fungus on the nature stone and the used spell on",
-        "the spirit stone, then speak to Filliman on the faith stone.",
-      ];
-    }
-    if (stage >= STAGE_BLESSED) {
-      return ["Pick <col=800000>Mort myre fungus</col> grown by the Bloom spell."];
-    }
-    if (stage >= STAGE_RECEIVED_SPELL) {
-      return ["Ask <col=800000>Drezel</col> to bless me, then cast Filliman's spell in the swamp."];
-    }
-    if (stage >= STAGE_GIVEN_JOURNAL) {
-      return ["Ask Filliman how I can help him become a nature spirit."];
-    }
-    if (stage >= STAGE_SHOWN_MIRROR) {
-      return ["Find Filliman's <col=800000>journal</col> in the grotto tree and give it to him."];
-    }
-    if (stage >= STAGE_ENTERED_SWAMP) {
-      return ["Wear an amulet of ghostspeak, find a mirror, and convince Filliman he is dead."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return ["Enter Mort Myre swamp and find <col=800000>Filliman Tarlock</col>."];
-    }
-    return ["I can start this quest by talking to <col=800000>Drezel</col> in the basement of the <col=800000>Paterdomus Temple</col>."];
+    return journalLines({
+      stage: questHandle.getStage(player),
+      fungus: Boolean(player.getAttribute(FUNGUS_OFFERING_ATTRIBUTE)),
+      spell: Boolean(player.getAttribute(SPELL_OFFERING_ATTRIBUTE)),
+      sickle: held(player, SILVER_SICKLE_ITEM_ID),
+    });
   }
 
   /** Capture 1474: the grotto becomes the altar of nature on plane 1, and the player is moved up with it. */
@@ -1834,6 +1791,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       "Access to Mort Myre swamp produce",
     ],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

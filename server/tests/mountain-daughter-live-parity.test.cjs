@@ -8,6 +8,7 @@ const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const { Player } = require('../dist/game/entity/impl/player/Player');
 const { PlayerSession } = require('../dist/net/PlayerSession');
+const { ClientConnection } = require('../dist/net/NetworkBuilder');
 const { NpcDefinitionLoader } = require('../dist/game/definition/loader/impl/NpcDefinitionLoader');
 
 let core, quest, started = false, serial = 0;
@@ -193,6 +194,24 @@ test('a teleport during the rope tie is not undone by the drop', t => {
   assert.ok(!f.messages.includes('You pull on the rope and miraculously, it comes loose.'));
 });
 
+// The clump of rocks (2773,3688) stands in the lake, two tiles from the north end of the first island.
+for (const [name, packet] of [
+  ['Jump-across', () => ({ type: 'object_option', id: 5849, x: 2773, y: 3688, clickType: 1 })],
+  ['a pole used on them', (p, pole) => ({ type: 'item_on_object', itemId: pole, slot: p.getInventory().getSlotForItemId(pole), widgetId: 149 << 16, objectId: 5849, x: 2773, y: 3688 })],
+]) {
+  test(`the clump of rocks is crossed from the first island by ${name}`, async t => {
+    const f = actor(t, 2772, 3684), pole = core.ItemIdentifiers.POLE;
+    quest.setStage(f.p, 20);
+    f.p.getInventory().adds(pole, 1);
+    const connection = new ClientConnection({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+    connection.player = f.p;
+    await connection.dispatch([packet(f.p, pole)]);
+    for (let i = 0; i < 8; i++) { connection.processTurnPackets(); core.World.process(); }
+    assert.deepEqual(f.messages.filter(m => /can't reach/.test(m)), []);
+    assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2773, 3691]);
+  });
+}
+
 test('jumping the flat stone without a plank falls in and lands on the north shore', t => {
   const f = actor(t, 2777, 3691);
   quest.setStage(f.p, 30);
@@ -200,4 +219,55 @@ test('jumping the flat stone without a plank falls in and lands on the north sho
   for (let i = 0; i < 4; i++) core.World.process();
   assert.ok(f.messages.includes('You slip and fall into the water!'));
   assert.deepEqual([f.p.getLocation().getX(), f.p.getLocation().getY()], [2776, 3699]);
+});
+
+/** Clicks an object as a client does and lets the walk and the click happen. */
+async function click(f, id, x, y) {
+  const connection = new ClientConnection({ kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
+  connection.player = f.p;
+  await connection.dispatch([{ type: 'object_option', id, x, y, clickType: 1 }]);
+  for (let i = 0; i < 10; i++) { connection.processTurnPackets(); core.World.process(); }
+}
+
+// Wiki: Mountain Daughter, "take some mud from the roots along the edge of the bubbling mud pond".
+test('the roots along the mud pond give mud, as the pond itself does', async t => {
+  const f = actor(t, 2804, 3661), mud = core.ItemIdentifiers.MUD;
+  quest.setStage(f.p, 10);
+  await click(f, 5885, 2805, 3661);
+  assert.equal(f.p.getInventory().getAmount(mud), 1);
+});
+
+for (const [id, x] of [[5891, 2799], [5893, 2800]]) {
+  test(`the southern tent's flap ${id} lets a player in to the Ancient Rock and out again`, async t => {
+    const f = actor(t, x, 3667), at = () => [f.p.getLocation().getX(), f.p.getLocation().getY()];
+    await click(f, id, x, 3665);
+    assert.deepEqual(at(), [x, 3665]);
+    assert.ok(f.messages.includes('You go into the peculiar looking tent.'));
+    f.messages.length = 0;
+    await click(f, id, x, 3665);
+    assert.deepEqual(at(), [x, 3666]);
+    assert.deepEqual(f.messages, []);
+    assert.equal(f.p.hasFlag('movement:ignore-clipping'), false);
+  });
+}
+
+// rsprox.com 53fafec2fb674c3eb73e5a90199f92af t21643-t21645: both flaps are drawn open for two ticks.
+test("the southern tent's flaps open while a player walks through, and close behind them", async t => {
+  const f = actor(t, 2799, 3666), drawn = [], sender = f.p.getPacketSender(), send = sender.sendObject.bind(sender);
+  t.mock.method(sender, 'sendObject', object => { drawn.push(object.getId()); return send(object); });
+  await click(f, 5891, 2799, 3665);
+  assert.deepEqual(drawn.filter(id => id >= 5891 && id <= 5894), [5892, 5894, 5891, 5893]);
+});
+
+// rsprox.com a35486c48f65468fb04055209e28f1aa t1283-t1297.
+test("the guard asks about half a rock before letting its carrier out of the southern tent", async t => {
+  const f = actor(t, 2799, 3665), manager = f.p.getDialogueManager(), at = () => f.p.getLocation().getY();
+  f.p.getInventory().adds(core.ItemIdentifiers.HALF_A_ROCK, 1);
+  await click(f, 5891, 2799, 3665);
+  assert.equal(at(), 3665);
+  assert.equal(manager.isActive(), true);
+  for (let i = 0; i < 6 && manager.isActive(); i++) { manager.advance(); core.World.process(); }
+  for (let i = 0; i < 4; i++) core.World.process();
+  assert.equal(manager.isActive(), false);
+  assert.equal(at(), 3666);
 });

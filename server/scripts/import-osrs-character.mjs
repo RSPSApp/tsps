@@ -782,6 +782,7 @@ export async function run(argv, { log = console.log, now = new Date() } = {}) {
   };
 
   const database = new DatabaseSync(databasePath);
+  database.exec("PRAGMA busy_timeout = 5000");
   try {
     const player = readPlayer(database, args.rsn);
     const save = JSON.parse(player.json);

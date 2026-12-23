@@ -10,6 +10,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
   const CameraShake = require("../../interface/CameraShake.plugin");
   const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
+  const { besideInventory, setBesideInventory } = require("../../interface/WindowItems");
   const { registerQuest, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
@@ -571,7 +572,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
   function kasondePoolDamage(p, orange, direct) {
     const damage = orange ? 10 + Math.floor(Math.random() * 11) : direct ? 35 + Math.floor(Math.random() * 6) : 6;
-    p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
+    p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack()]);
     if (orange) {
       // rsprox 1703 [4002]/[4008]: prayers drop, then a filterable red message.
       const active = p.getPrayerActive?.();
@@ -619,7 +620,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (fight.explosion && tick >= fight.explosion) {
       const rangedLine = { type: () => api.core.CombatType.RANGED, attackDistance: () => 64 };
       if (p.getLocation().equals(boss.getLocation()) || api.core.CombatRange.canReach(boss, rangedLine, p)) {
-        p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(35 + Math.floor(Math.random() * 6), api.core.HitMask.RED)]);
+        p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(35 + Math.floor(Math.random() * 6), api.core.HitMask.RED).markAttack()]);
       }
       fight.explosion = null;
       boss.setScriptedMovement(false);
@@ -1379,7 +1380,7 @@ module.exports = function registerDesertTreasureII(api) {
           || (boss.__dt2LeviathanEnraged && !nearPathfinder)) {
           const damage = nearPathfinder ? 2 + Math.floor(Math.random() * 4) : 8 + Math.floor(Math.random() * 13);
           player.getCombat().getHitQueue().addPendingDamage([
-            new api.core.HitDamage(damage, api.core.HitMask.RED),
+            new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack(),
           ]);
         }
         boss.__dt2LeviathanPendingAttack = null;
@@ -1391,7 +1392,7 @@ module.exports = function registerDesertTreasureII(api) {
         if (special.type === "rocks" ? Math.max(Math.abs(dx), Math.abs(dy)) <= 1
           : (special.axis === "x" ? loc.getY() === special.y : loc.getX() === special.x)) {
           player.getCombat().getHitQueue().addPendingDamage([
-            new api.core.HitDamage(12 + Math.floor(Math.random() * 11), api.core.HitMask.RED),
+            new api.core.HitDamage(12 + Math.floor(Math.random() * 11), api.core.HitMask.RED).markAttack(),
           ]);
         }
         boss.__dt2LeviathanSpecial = null;
@@ -1871,7 +1872,7 @@ module.exports = function registerDesertTreasureII(api) {
     player.getPacketSender?.().sendGraphic?.(new api.core.Graphic(id), tile);
   }
   function finalWightDamage(player, amount, mask = api.core.HitMask.RED) {
-    player.getCombat?.().getHitQueue?.().addPendingDamage?.([new api.core.HitDamage(amount, mask)]);
+    player.getCombat?.().getHitQueue?.().addPendingDamage?.([new api.core.HitDamage(amount, mask).markAttack()]);
   }
   function removeFinalWightObject(object) {
     if (!object) return;
@@ -3744,7 +3745,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     if (!p.getPrayerActive?.()?.[api.core.PrayerHandler.PROTECT_FROM_MELEE]) {
       const damage = 2 + Math.floor(Math.random() * 5);
-      p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
+      p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack()]);
     }
     p.sendMessage("<col=e00a19>The leech nibbles on your fingers as you fail to steal it's lure."); // rsprox 1703, live spelling
     return true;
@@ -3936,6 +3937,11 @@ module.exports = function registerDesertTreasureII(api) {
       return;
     }
     p.setAttribute(VARDORVIS_PROGRESS, 18);
+  }
+  /** "npc-drops:kept": a Temple key that waits for its player's next login is theirs, as one picked up is. */
+  function handleKeptLoot({ player: p, items }) {
+    if (inChapter(p, "vardorvis") && Number(p.getAttribute(VARDORVIS_PROGRESS)) === 17
+      && items.some((item) => item.getId() === I.TEMPLE_KEY_3)) p.setAttribute(VARDORVIS_PROGRESS, 18);
   }
 
   function handleDialogueLine(event) {
@@ -7109,7 +7115,7 @@ module.exports = function registerDesertTreasureII(api) {
       // Direct queued damage intentionally bypasses protection prayers: the Wiki
       // describes this as typeless damage, avoidable by leaving the marked tile.
       player.getCombat()?.getHitQueue?.()?.addPendingDamage?.([
-        new api.core.HitDamage(damage, api.core.HitMask.RED),
+        new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack(),
       ]);
     }
     clearFinalFigureSpecial(player, npc);
@@ -7123,11 +7129,20 @@ module.exports = function registerDesertTreasureII(api) {
     if (attacker.__dt2FinalFigureAttacks >= FINAL_FIGURE_SPECIAL_ATTACKS) startFinalFigureSpecial(owner, attacker);
   }
   function storeFinalCellGear(p, attribute = FINAL_CELL_GEAR) {
-    // First of all: closing a window (Guide prices) puts the items it holds back in the inventory.
+    // First of all: what a window holds (Guide prices, a trade offer) goes back in the inventory. What a full one has no
+    // room for is kept in `beside`: not on the ground, not with the player (a login or a death would settle it), and not
+    // in `inventory`, which an ultimate ironman's chest gives back only when all of it fits.
+    api.emitCustomEvent("window-items:hold", { player: p });
     if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
     // Anything still kept from before stays on the list.
-    p.setAttribute(attribute, { inventory: [...save(p.getInventory()), ...storedRows(p.getAttribute(attribute))], equipment: save(p.getEquipment()) });
+    const before = p.getAttribute(attribute);
+    const beside = [...besideInventory(p).map((item) => [item.getId(), item.getAmount(), item.meta ?? null]), ...storedRows({ inventory: before?.beside })];
+    setBesideInventory(p, []);
+    p.setAttribute(attribute, {
+      inventory: [...save(p.getInventory()), ...storedRows({ ...before, beside: null })], equipment: save(p.getEquipment()),
+      ...(beside.length ? { beside } : {}),
+    });
     const clear = (container) => {
       container.setItems(container.getItems().map(() => new Item(-1, 0)));
       container.refreshItems();
@@ -7156,8 +7171,13 @@ module.exports = function registerDesertTreasureII(api) {
   }
   /** The [id, amount, meta] rows of the things a jailer keeps; empty slots and unreadable rows are left out. */
   function storedRows(gear) {
-    return [gear?.inventory, gear?.equipment].flatMap(rows => Array.isArray(rows) ? rows : [])
+    return [gear?.inventory, gear?.equipment, gear?.beside].flatMap(rows => Array.isArray(rows) ? rows : [])
       .filter(row => Array.isArray(row) && row[0] > 0 && row[1] > 0);
+  }
+  /** After the chest gave the rest back: what was kept beside it goes in the inventory, or where a full one's items go. */
+  function returnBeside(p, gear) {
+    p.keepForNextLogin(storedRows({ inventory: gear.beside }).map(([id, amount, meta]) => new Item(id, amount, meta)));
+    api.emitCustomEvent("window-items:return", { player: p });
   }
   /** Whether the prison's gear chest is still to be searched: it gives things back once, at progress 48. */
   function prisonChestAhead(p) {
@@ -7357,6 +7377,7 @@ module.exports = function registerDesertTreasureII(api) {
     const overflow = returnStoredGear(player, gear, prisonOnly);
     if (!overflow) return;
     player.setAttribute(SUCELLUS_PRISON_GEAR, null);
+    returnBeside(player, gear);
     request.restored = true;
     if (overflow.length) player.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
   }
@@ -7412,6 +7433,7 @@ module.exports = function registerDesertTreasureII(api) {
     const overflow = returnStoredGear(p, gear);
     if (!overflow) return false;
     p.setAttribute(attribute, null);
+    returnBeside(p, gear);
     if (overflow.length) p.sendMessage("Your belongings have been recovered. Supplies that would not fit were sent to your bank.");
     return true;
   }
@@ -7718,6 +7740,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDeathAnimation(handleSucellusDeathAnimation);
   api.onGroundItemPickup(handleSucellusGroundItemPickup);
   api.onGroundItemPickup(handleVardorvisGroundItemPickup);
+  api.onCustomEvent("npc-drops:kept", handleKeptLoot);
   api.onPlayerLogin(handleLogin);
   api.onPlayerDeath(handleLassarPlayerDeath);
   api.onPlayerLogout(removeWhispererRemains);

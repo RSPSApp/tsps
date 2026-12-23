@@ -10,6 +10,7 @@ import { SkullType } from "../../model/SkullType";
 import { PrayerData, PrayerHandler } from "../../content/PrayerHandler";
 import { Skill } from "../../model/Skill";
 import { Location } from "../../model/Location";
+import type { Area } from "../../model/areas/Area";
 import type { PrivateArea } from "../../model/areas/impl/PrivateArea";
 import { Animation } from "../../model/Animation";
 import { PluginManager } from "../../../plugins/PluginManager";
@@ -29,7 +30,14 @@ export class PlayerDeathTask extends Task {
     private killer: Player | undefined;
     /** Everyone whose damage counted when the player died. */
     private readonly damagers: Player[];
-    private loseItems = true;
+    /**
+     * A death is judged by where it began: the five ticks it takes may see an activity end and let the player go, or one
+     * begin and take them along. So the area, whether items are lost and whom it is dangerous to are settled here.
+     */
+    private readonly area: Area | null;
+    private readonly loseItems: boolean;
+    private readonly dangerous: boolean;
+    private readonly groupDangerous: boolean;
     private itemsToKeep: Item[] = [];
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
     private ticks = 4;
@@ -60,13 +68,30 @@ export class PlayerDeathTask extends Task {
         this.killer = player.getCombat().getKiller(true);
         if (this.killer?.hasLeftWorld?.()) PlayerDeathTask.absentKillers.set(player, this.killer);
         else PlayerDeathTask.absentKillers.delete(player);
+        this.area = player.getArea?.() ?? null;
         // `player:death-began` { player, killer }: the death exists as the killing blow lands, a tick or so before `player:dying`.
+        // Rules that decide what kind of death it is (a Wilderness escape) hear it before the questions below.
         PluginManager.emitCustomEvent("player:death-began", { player, killer: this.killer ?? null });
+        this.loseItems = PluginManager.emitShouldDropItemsOnDeath(player, this.killer ?? null) ?? true;
+        // `player:death-dangerous` { player, killer, itemsLost, dangerous, groupDangerous }: whether the death counts against a
+        // Hardcore Ironman, and against the Hardcore groups and Hardcore Worlds, which count some that are safe for him. As
+        // a rule those that lose items; content that says otherwise (a raid that takes the items itself) answers here.
+        const danger = { player, killer: this.killer ?? null, itemsLost: this.loseItems,
+            dangerous: this.loseItems, groupDangerous: this.loseItems };
+        PluginManager.emitCustomEvent("player:death-dangerous", danger);
+        this.dangerous = danger.dangerous;
+        this.groupDangerous = danger.dangerous || danger.groupDangerous;
     }
 
-    /** Whether a bot killed a bot: what it leaves never goes public. */
-    public static botKillsBot(player: Player, killer: Player | null | undefined): boolean {
-        return !!killer && killer !== player && killer.isPlayerBot?.() === true && player.isPlayerBot?.() === true;
+    /**
+     * Whether what `player` leaves stays its killer's alone: a bot killed a bot, and nothing says otherwise.
+     * `player-death:bot-loot` { player, killer, public }: the killer's plan lets it go public as a player's kill does (`publicBotLoot`).
+     */
+    private static staysWithBot(player: Player, killer: Player | null | undefined): boolean {
+        if (!killer || killer === player || killer.isPlayerBot?.() !== true || player.isPlayerBot?.() !== true) return false;
+        const loot = { player, killer, public: false };
+        PluginManager.emitCustomEvent("player-death:bot-loot", loot);
+        return !loot.public;
     }
 
     /** Who had already left the world when each player's death began. */
@@ -117,20 +142,8 @@ export class PlayerDeathTask extends Task {
                         this.player.getPacketSender().sendJingle(90);
                     }
 
-                    const pluginShouldDropItems =
-                        PluginManager.emitShouldDropItemsOnDeath(this.player, this.killer ?? null);
-                    this.loseItems = pluginShouldDropItems ?? true;
-                    // `player:death-dangerous` { player, killer, itemsLost, dangerous, groupDangerous }: whether the death
-                    // counts against a Hardcore Ironman, and against the Hardcore groups and Hardcore Worlds, which count
-                    // some that are safe for him. As a rule those that lose items; content that says otherwise (a raid
-                    // that takes the items itself) answers here, before a death hook moves the player.
-                    const danger = { player: this.player, killer: this.killer ?? null, itemsLost: this.loseItems,
-                        dangerous: this.loseItems, groupDangerous: this.loseItems };
-                    PluginManager.emitCustomEvent("player:death-dangerous", danger);
                     const deathPosition = this.player.getLocation();
                     // `player:death-bones` may move where the death's drops fall (`location`): a deck goes with its boat.
-                    // A death hook that takes the respawn also takes the player out of their area.
-                    const deathArea = this.player.getArea() ?? null;
                     const bones = { player: this.player, killer: this.killer ?? null, location: deathPosition, allow: true };
                     PluginManager.emitCustomEvent("player:death-bones", bones);
                     if (bones.allow) {
@@ -139,7 +152,7 @@ export class PlayerDeathTask extends Task {
                             new Item(ItemIdentifiers.BONES),
                             deathPosition,
                             PlayerDeathTask.dropArea({ player: this.player }),
-                            PlayerDeathTask.botKillsBot(this.player, this.killer) ? { goesGlobal: false } : {}
+                            PlayerDeathTask.staysWithBot(this.player, this.killer) ? { goesGlobal: false } : {}
                         );
                     }
                     // Moved drops lie in the open world, not in the area the player died in.
@@ -190,9 +203,9 @@ export class PlayerDeathTask extends Task {
                         player: this.player,
                         killer: this.killer ?? null,
                         itemsLost: this.loseItems,
-                        dangerous: danger.dangerous,
-                        groupDangerous: danger.dangerous || danger.groupDangerous,
-                        area: deathArea,
+                        dangerous: this.dangerous,
+                        groupDangerous: this.groupDangerous,
+                        area: this.area,
                     });
 
                     if (!handledDeath) {
@@ -370,7 +383,7 @@ export class PlayerDeathTask extends Task {
         // Asked after the item hooks: one can make an item tradeable (an emptied Webweaver bow, an unimbued ring), so it
         // reaches here past the hooks' own eligibility check.
         const owner = PlayerDeathTask.lootOwner(player, killer);
-        const botsOnly = PlayerDeathTask.botKillsBot(player, killer);
+        const botsOnly = PlayerDeathTask.staysWithBot(player, killer);
         const floor = droppedItems.length > 0 ? PlayerDeathTask.floorSpot(player, killer, position, dropArea) : null;
         for (const item of droppedItems) {
             // A mode may give its death drops a different lifetime (Ultimate Ironman's one-hour
@@ -379,7 +392,7 @@ export class PlayerDeathTask extends Task {
             PluginManager.emitCustomEvent("player-death:drop-options", { player, item, options });
             // In the area the player died in, not in an instance the killer has gone into since.
             const area = PlayerDeathTask.dropArea({ player, area: floor.area });
-            // What a bot's kill of a bot leaves stays the killer's alone: it never goes public.
+            // What a bot's kill of a bot leaves stays the killer's alone, unless its plan says otherwise.
             const groundItem = ItemOnGroundManager.registerLocation(owner, item, floor.position, area, {
                 despawnDelay: options.despawnDelay,
                 ...(botsOnly ? { goesGlobal: false } : {}),
@@ -468,8 +481,8 @@ export class PlayerDeathTask extends Task {
     public static dropLoot(death: { player: Player; killer?: Player | null; location?: Location; area?: PrivateArea | null },
         item: Item, options: { goesGlobal?: boolean } = {}): void {
         const at = death.location ?? death.player.getLocation();
-        // What a bot leaves after killing a bot stays the killer's alone, whichever plugin drops it, unless the caller says otherwise.
-        const settled = options.goesGlobal === undefined && PlayerDeathTask.botKillsBot(death.player, death.killer) ? { ...options, goesGlobal: false } : options;
+        // What a bot leaves after killing a bot stays the killer's alone, whichever plugin drops it, unless the caller or its plan says otherwise.
+        const settled = options.goesGlobal === undefined && PlayerDeathTask.staysWithBot(death.player, death.killer) ? { ...options, goesGlobal: false } : options;
         ItemOnGroundManager.cameFrom(death.player, ItemOnGroundManager.registerLocation(
             PlayerDeathTask.lootOwner(death.player, death.killer), item, at.clone?.() ?? at, PlayerDeathTask.dropArea(death), settled));
     }

@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Lost City",
+  "note": "2026-12-23, branch fix/lost-city-branch-rsprox-parity: Every click on the Dramen tree cuts a branch two ticks after the swing, with the busy varbit up on the tick between; no roll can miss, no bird nest takes its place, and the woodcutting timer no longer speeds up the next one (19 of 19 clicks in nine rsprox.com recordings, all with a bronze axe, among them 577cff7c3c554709a8a85bb1017992dc t2599-2613 and f4478f73c7bc4581a3e045833ec148e6 t930-932, normal worlds). A dragon felling axe with a Forester's ration no longer skips the branch while the quest moves on (inference; no public recording). Verified by server/tests/lost-city-branch.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/lost-city-branch.test.cjs"
+  ]
+}

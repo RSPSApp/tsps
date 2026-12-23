@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Olaf's Quest",
-  "note": "2026-12-23, branch fix/ground-spawn-variants: the three rope piles in the Brine Rat Cavern no longer have an ordinary rope on top of them, as all eleven recordings show, and Telekinetic Grab is refused on the piles and the barrels (Wiki). The spawns are written by server/scripts/import-osrs-ground-spawns.mjs. Verified by server/tests/import-ground-spawns.test.mjs and server/tests/display-ground-spawns.test.cjs. Task statuses are unchanged."
-}

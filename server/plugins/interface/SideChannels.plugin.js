@@ -15,7 +15,11 @@
  * tab's selected value is the player's `ironman` varbit (4, 5 or 6), as the cache's
  * side_channels_large_init and side_channels_optab set it. "side-channels:refresh" { player }
  * mounts the frame and tab again after a change.
+ *
+ * The tab stone's right-click options open a tab too, and show the social tab (rsprox 241/911413 ticks 168, 173, 177 and 181).
  */
+
+const SideTabOptions = require("./SideTabOptions");
 
 const GROUP = 707;
 const CONTENT_UID = (GROUP << 16) | 7;
@@ -34,6 +38,9 @@ const LARGE_GIM_BUTTON = 2;
 /** toplevel_osrs_stretch:side7, where the gameframe mounts the social tab (the client maps it per layout). */
 const SIDE_SLOT_UID = (161 << 16) | 83;
 const SOCIAL_SIDE_BUTTON = 7;
+/** The stone's option 2 is the Group Ironman tab, and 3 to 6 the four others in tab order. */
+const GIM_OPTION = 2;
+const FIRST_TAB_OPTION = 3;
 const CHAT_CHANNEL_GROUP = 7;
 /** Button component -> tab index and interface, by the rev 241 cache's 707:2-5. */
 const TABS = [
@@ -123,6 +130,15 @@ function selectTab(event) {
   event.handled = true;
 }
 
+function stoneOption({ player, opId }) {
+  const tab = opId === GIM_OPTION && gimTab(player) ? GIM_TAB : TABS[opId - FIRST_TAB_OPTION] ? opId - FIRST_TAB_OPTION : -1;
+  if (tab < 0) return false;
+  player.setAttribute(TAB_ATTRIBUTE, tab);
+  SideTabOptions.bringForward(player, SOCIAL_SIDE_BUTTON);
+  mountSelected(player);
+  return true;
+}
+
 /** The login and every later mount of 707 start on the chat-channel (a Group Ironman's frame is 727). */
 function restoreSelectedTab({ player }) {
   frames.set(player, GROUP);
@@ -198,6 +214,7 @@ module.exports = {
     api.persistAttribute(TAB_ATTRIBUTE, CHAT_CHANNEL_TAB);
     api.onPlayerLogin(sendOneWorld);
     api.onInterfaceActionClick(selectTab);
+    api.onInterfaceActionButton(SideTabOptions.stones(SOCIAL_SIDE_BUTTON), stoneOption);
     api.onCustomEvent("player:bootstrap-complete", restoreSelectedTab);
     api.onCustomEvent("gameframe:ready", restoreSelectedTab);
     api.onCustomEvent("gameframe:tab-mounted", restoreSelectedTabOnMount);

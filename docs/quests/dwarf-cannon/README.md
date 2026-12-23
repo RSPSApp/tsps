@@ -119,6 +119,26 @@ stays selected after it is used. The spring set without the safety plays `mcanno
 `mcannon_interface_gun_work_with_spring` (3205), and the interface closes 4 ticks after the gear. The recording
 did the spring first, then the safety, then the gear.
 
+**Lawgof looks at the cannon** (rsprox.com a1f3b1aef1b04ca39ea2dc302b13ceec t2986-2999,
+835c79e45b2b4b4780a9079678645039 t5506-5521, 59a6ff70e49b49f29d121f34b536292e t3150-3172). With "That's fantastic, well
+done!" he walks at the cannon (2563,3461), a tile a tick with the first on the line's own tick, and stops where it is in
+the way, at 2565,3461 (a1f3b1ae). The line's continue closes the chat, and "Well I don't believe it..." opens 3 ticks after
+the close, wherever he is by then; a player in his way keeps him where he is (835c79e4, 59a6ff70). His goal is inferred.
+An NPC talking to a player beside it stands still, so for this walk the quest lifts that hold and his wandering, and puts
+both back at the verdict or as soon as the player has left the talk.
+Ours: a player who leaves their tile during the look has left the talk, and starts it again from "Hello again."; he stops
+where he is. Another player's Talk-to stops him too, and he turns to them; while another player has him, he doesn't set off.
+
+**Still different on his walk.** Live won't let an NPC cut a corner past a tile a player stands on, so in
+eb578e8de56041d48c724740d2af2a04 (t990) and f2d78b6760e1404bb83717557c94b738 (t6877) he goes round the player, in the second
+to 2563,3460, below the cannon. `MovementQueue.canWalkTo` lets our NPCs cut it, so from the same tiles ours takes a shorter
+way and ends at 2565,3461. That is shared code and not changed here.
+
+**His wander range** is the default, 5 tiles. In seven recordings (3,376 ticks with him in view: 59a6ff70 743, 835c79e4 638,
+eb578e8d 499, a1f3b1ae 493, c35b54b017f44af5bd22eb63602ba855 381, 483e34495bdf4903bddcc1b51892195c 354, f2d78b67 268) he is
+never seen more than 2 tiles from his spawn (2567,3460) outside the walk to the cannon. That is a largest distance seen, not
+a known value, and short of the 5,000 idle ticks `docs/npc-spawn-captures.md` asks for, so it is left open.
+
 **Completion.** Lawgof takes the notes and the mould (the Wiki's "Ammo mould" agrees), and every quest varbit
 (2235-2246) goes back to 0, so the railings show broken again. The scroll shows the toolkit and four lines:
 "1 Quest Point", "750 Crafting XP", "Ability to use a", "Dwarf Multicannon".

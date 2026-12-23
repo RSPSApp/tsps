@@ -1,0 +1,7 @@
+{
+  "item": "Quests/A Tail of Two Cats",
+  "note": "2026-12-23, branch fix/sphinx-spare-catspeak-amulet: after Icthlarin's Little Helper the Sphinx talks to a player with any cat, wily and lazy cats and their hellcats included, at every stage of A Tail of Two Cats and after it; once the quest had started she only asked for the cat to be brought. A carried cat follows on \"Good day.\", as in a rsprox.com recording of revision 243. With a cat following and no catspeak amulet, plain or enchanted, carried, worn, banked, in a grave or kept by an item retrieval service, she offers the spare (Wiki: Transcript:Sphinx, Catspeak amulet), also behind \"Talk about something else.\" at stages 6 and 10; one on the ground does not count, and with one in the inventory a second is only picked up by Telekinetic Grab (Wiki: Catspeak amulet, Trivia; Drop trick). The refusal's words are ours. A player she gave the cats' speech in Dragon Slayer II gets her menu without a cat, as recorded in revision 230. Verified by server/tests/sphinx-spare-catspeak-amulet.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/sphinx-spare-catspeak-amulet.test.cjs"
+  ]
+}

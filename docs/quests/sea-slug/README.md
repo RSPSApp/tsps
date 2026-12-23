@@ -30,6 +30,11 @@ the kick and both cutscenes now play as the capture does
   for varp 159 0-2 and 7789 (Talk-to, Travel) from 3, and the capture uses it at stage 3 (tick 78).
   The island boat 5069 (220) and the platform Holgart (the world's 6241, which shows 5070 while
   `slug2_npc_track1` 2614 is 0; tick 420) travel too.
+- **Heads and chat animations** (rsprox.com, the quest's talks, such as Caroline's first,
+  82ae8a2e56814a0a9da1d437506f487b t258-297, in five recordings; all their ticks are in `seaslug/data/lines.json`): every NPC line carries the id of the NPC as spawned (Holgart 5071 at Witchaven,
+  6241 on the platform, 5069 at the island; Kennith 5065), and each recorded line its own chat animation. Three lines
+  ("I'm keeping away from there.", "Fair enough m'hearty.", "Oh my, I must get back to shore.") rest on the maintainers'
+  reading of a revision 242 recording that is not public.
 - **Every crossing** fades out on the click (or on the last line), two ticks later shows
   `seaslug_boat_travel` 461 over `toplevel_mainmodal_open` [3750175, 42] with song 147 and jingle 172
   and the route's layer (10 Witchaven -> platform, 11 platform -> Witchaven, 12 platform -> island,
@@ -76,8 +81,10 @@ the kick and both cutscenes now play as the capture does
   crane (seq 4795, loc anim 4796 on 18327, sound 3021) at +8; Kennith rides it as 5062 from 2770,3289
   (+13); seq 4797, the crane is 18326 and sound 3020 at +14; fade out at +21, the real platform at
   +24 and "Down below, you see Holgart collect the boy from the crane and lead him away to safety."
-- **The reward** (448-450): varp 159 12, 1 quest point, oyster pearls 413; jingle 154; the scroll
-  shows the sea slug 1466 with "1 Quest Point", "7,175 Fishing XP", "Fishing Platform Access" and
+- **The reward** (448-450): varp 159 12, 1 quest point, oyster pearls 413 and the Fishing XP as the player says
+  "Thanks!" (rsprox.com dc66ff420374457db30ec0894ac9cf87 t14370; six more recordings agree). Once Caroline's last line
+  is continued (t14375): the message, jingle 154 and the scroll, which
+  shows the sea slug 1466 (zoom 400, at 78,128) with "1 Quest Point", "7,175 Fishing XP", "Fishing Platform Access" and
   "Some Oyster Pearls".
 
 ## Findings
@@ -99,6 +106,9 @@ the kick and both cutscenes now play as the capture does
   now follow the transcript's sections by place: Witchaven "after fixing the boat", the platform
   "at the Fishing Platform" (stage 4 the island leg, 11 the trip home), the island "Where are we?"
   then the return ([#6879](https://github.com/RSPSApp/tsps/issues/6879)).
+- **open** Ours: a player who leaves between "Thanks!" and Caroline's last line, or teleports on the tick they continue
+  it, keeps the reward and gets the message, jingle and scroll once the talk, window or teleport in the way is over; the
+  Fishing level follows the scroll. A death or a logout first drops the three. No public recording shows any of it.
 - **open** Ours: Witchaven's Holgart at stages 4-11 and the platform Holgart at stage 5 (and his
   Travel there) have no transcript or capture line; they use the after-repair talk and the island
   leg.

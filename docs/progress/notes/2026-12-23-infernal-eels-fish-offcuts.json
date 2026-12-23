@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Cooking",
+  "note": "2026-12-23, branch feat/skilling-item-recipes: a hammer breaks infernal eels (rsprox 543 and 1437: 3 ticks an eel, the lines and the animation; Wiki: Infernal eel for the rewards), a knife cuts the Wiki's raw fish into fish offcuts and fine fish offcuts, with the haddock's, yellowfin's, marlin's and squids' extra items (rsprox 3944 for the animation and pace only), and spice or gnome spice makes a spicy tomato or spicy minced meat. Verified by server/tests/item-on-item-recipes.test.cjs and a server run over the agent MCP; no rendered client. Limits are in docs/cooking.md. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/cooking/InfernalEel.Cooking.js",
+    "server/plugins/skills/cooking/RawFish.Cooking.js",
+    "server/tests/item-on-item-recipes.test.cjs"
+  ]
+}

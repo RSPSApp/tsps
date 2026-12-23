@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Prince Ali Rescue",
+  "note": "2026-12-23, branch fix/journals-helper-lines-1: the whole quest journal, from live recordings where they open it, and it says when the key is made, so Quest Helper's guide moves on from Lady Keli to Leela. The pages no recording opens are ours (table in docs/quests/prince-ali-rescue/README.md). Verified by server/tests/prince-ali-rescue-journal.test.cjs and the real Quest Helper bridge before and after the key is made. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/princealirescue/Journal.PrinceAliRescue.js",
+    "server/tests/prince-ali-rescue-journal.test.cjs"
+  ]
+}

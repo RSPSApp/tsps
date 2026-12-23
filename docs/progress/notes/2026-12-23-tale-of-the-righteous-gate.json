@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Tale of the Righteous",
+  "note": "2026-12-23, branch fix/tale-of-the-righteous-gate-rsprox-parity: the lizardman temple's magic gate walks the player through, a tile a tick and in both directions, where before it moved them at once to 1171,9945 and a click from the altar's side did nothing. Nine passages in six public rsprox.com recordings, listed in docs/quests/tale-of-the-righteous/README.md. Verified by server/tests/tale-of-the-righteous-gate.test.cjs. Task statuses are unchanged.",
+  "implementedIn": ["server/tests/tale-of-the-righteous-gate.test.cjs"]
+}

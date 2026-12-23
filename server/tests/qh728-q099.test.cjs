@@ -123,7 +123,7 @@ function player(level = 15) {
     getBanks: () => [],
   };
   p.manager = new DialogueManager(p);
-  return p;
+  return require("./side-tabs-stand-in.cjs")(p);
 }
 
 function clean(_p) { transcripts.length = 0; }

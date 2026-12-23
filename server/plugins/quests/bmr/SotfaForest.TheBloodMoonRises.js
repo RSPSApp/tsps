@@ -614,7 +614,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const scene = open(player, [CAMP.x, CAMP.y, 0]);
     const manager = api.getItemOnGroundManager?.();
     if (manager?.registerLocation) {
-      manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0]));
+      Scenes.prop(manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0])));
     }
     return scene;
   }

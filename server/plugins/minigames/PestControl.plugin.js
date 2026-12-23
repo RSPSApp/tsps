@@ -17,6 +17,7 @@ const { HitMask } = require("../../src/main/typescript/elvarg/game/content/comba
 const { LocModelType } = require("../../src/main/typescript/elvarg/game/cache/codec/rs/config/loctype/LocModelType");
 const { PathFinder } = require("../../src/main/typescript/elvarg/game/model/movement/path/PathFinder");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
+const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const { NpcIdentifiers } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
@@ -497,6 +498,9 @@ function resetStructures(structures, replace) {
 const dyingInMatch = new WeakSet();
 
 class PestControlMatchArea extends PrivateArea {
+  /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+  pluginName = "PestControl";
+
   constructor(match) {
     super([GAME_BOUNDS]);
     this.match = match;
@@ -918,7 +922,7 @@ class PestControlMatch {
     for (const player of this.players.keys()) {
       if (player.getLocation().getDistance(npc.getLocation()) <= 1) {
         player.getCombat().getHitQueue().addPendingDamage([
-          new HitDamage(5 + Math.floor(Math.random() * 20), HitMask.RED),
+          new HitDamage(5 + Math.floor(Math.random() * 20), HitMask.RED).markAttack(),
         ]);
       }
     }
@@ -1052,14 +1056,17 @@ class PestControlMatch {
         pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key, knightLowest: this.knightLowest ?? Infinity });
         setPoints(player, getPoints(player) + commendations);
         totalPoints = getPoints(player);
-        const coins = player.getSkillManager().getCombatLevel() * 10;
-        player.getInventory().adds(ItemIdentifiers.COINS, coins);
       }
       restorePlayer(player);
       closeOverlay(player);
       player.setAttribute("pest-control:match", null);
       this.players.delete(player);
       releaseMatchPlayer(player, this.area, this.boat);
+      if (rewarded) {
+        // Given on the jetty: with a full pack they fall at the player's feet, which must not be in the closing match.
+        const coins = player.getSkillManager().getCombatLevel() * 10;
+        player.getInventory().forceAdd(player, new Item(ItemIdentifiers.COINS, coins));
+      }
       if (won) {
         player.getPacketSender().sendJingle(WIN_JINGLE);
         if (rewarded) {

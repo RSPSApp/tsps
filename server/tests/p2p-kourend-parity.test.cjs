@@ -90,7 +90,7 @@ function player() {
     getCombat: () => ({reset: noop, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}), getForceMovement: () => p.forceMovement ?? null,
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
-  }; p.manager = new DialogueManager(p); return p;
+  }; p.manager = new DialogueManager(p); return require("./side-tabs-stand-in.cjs")(p);
 }
 const continueToMenu = (h,p) => h.continueUntil(p, () => Boolean(p.prompt));
 
@@ -163,7 +163,7 @@ test('Garden vines squeeze one tile across the wall with the captured seq and so
   const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,24);
   p.moveTo(new core.Location(1375,10025,0));object(h,p,46437,1375,10024,'Squeeze-through');
   assert.ok(p.messages.includes('You squeeze through the vines.'));assert.equal(p.forceMovement.getAnimation(),1237);assert.equal(p.forceMovement.getEnd().getY(),-1);assert.equal(p.forceMovement.getStart().getY(),10025);
-  h.tick(1);assert.equal(p.getLocation().getY(),10024);
+  h.tick(1);assert.equal(p.getLocation().getY(),10024);h.tick(3);
   object(h,p,46437,1375,10024,'Squeeze-through');assert.equal(p.forceMovement.getEnd().getY(),1);h.tick(1);assert.equal(p.getLocation().getY(),10025);
 });
 test('Garden keeps full-inventory searches retryable and migrates old completed saves without another reward',()=>{
@@ -218,7 +218,7 @@ test('Getting Ahead defers all3000 coins with a full inventory and reclaims them
 
 test('Garden supports contextual synonyms and the optional full-translation flag without another quest reward',()=>{
   const h=harness('GardenOfDeath'),p=player();h.quest.setStage(p,56);p.items.set(I.WORD_TRANSLATIONS,1);
-  for(const word of ['little','time','soul','vessel','success','send','north','life','water','island','many','body','feed','knowledge','transfer','west','poison','land','arrive','death','create','deliver','south','east','failure','plant','dark','home','destroy','no']) { translate(h,p,word);p.manager.advance(); }
+  for(const word of ['little','time','soul','vessel','success','send','north','life','water','lake','island','many','body','feed','knowledge','transfer','west','poison','land','arrive','death','create','deliver','south','east','failure','plant','dark','home','destroy','no']) { translate(h,p,word);p.manager.advance(); }
   assert.equal(p.attrs.get('garden-of-death:fully-translated'),undefined);
   translate(h,p,'forest');p.manager.advance();assert.equal(p.attrs.get('garden-of-death:fully-translated'),1);assert.equal(p.varbits.get(14675),1);assert.equal(p.xp.length,0);assert.match(p.text,/fully understand/);
 });

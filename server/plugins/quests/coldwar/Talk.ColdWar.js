@@ -50,6 +50,18 @@ function from(steps, text) {
   return index < 0 ? steps : steps.slice(index);
 }
 
+/**
+ * After "That's crazy!" the player asks "What do you think we should do now?" and the Wiki's page stops there, with no end
+ * mark: Larry's answer stands only under the other option. Both options get it, or the first could never move the quest on.
+ */
+function bothHearThePlan(steps) {
+  return steps.map((step) => {
+    if (step?.type !== "choice") return step;
+    const plan = from(step.options.at(-1).steps, "We need to get closer to the penguins.");
+    return { ...step, options: step.options.map((option) => option.steps.includes(plan[0]) ? option : { ...option, steps: [...option.steps, ...plan] }) };
+  });
+}
+
 /** Deep map over steps (and option and condition bodies). */
 function mapSteps(steps, fn) {
   return (steps ?? []).flatMap((step) => {
@@ -287,7 +299,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
     }
     if (value === STAGE.OBSERVED) {
       // t485-508: the plan, and the stage on Larry's last line.
-      return play(event, "first-trip-to-the-iceberg-after-observing-the-penguins", (steps) => mapSteps(steps, (step) => {
+      return play(event, "first-trip-to-the-iceberg-after-observing-the-penguins", (steps) => mapSteps(bothHearThePlan(steps), (step) => {
         if (textOf(step).startsWith("We can't discuss it here")) return [step, run(() => state.advance(player, STAGE.OBSERVED, STAGE.PLAN))];
         return undefined;
       }));

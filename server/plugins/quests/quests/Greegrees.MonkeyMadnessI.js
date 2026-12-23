@@ -64,6 +64,14 @@ module.exports = function greegreeExchanges(api, { spell, stageOf, garkorAsked,
     }
     return null;
   }
+  /** What Zooknock holds towards the next greegree, for the journal: only read, so an old save is not moved over here. */
+  function given(player) {
+    const offer = player.getAttribute(STATE_ATTRIBUTE) || {};
+    return {
+      talisman: offer.talismanCredit === true || player.getAttribute(talismanGiven) === true,
+      remains: offer.remainsCredit === true || player.getAttribute(remainsGiven) === true,
+    };
+  }
   function save(player, value) { player.setAttribute(STATE_ATTRIBUTE, value || 0); }
   function ready(player, offer) {
     const inv = player.getInventory();
@@ -242,5 +250,5 @@ module.exports = function greegreeExchanges(api, { spell, stageOf, garkorAsked,
     }
     save(player, null);
   }
-  return { owns, talk, item, choice, line, action };
+  return { owns, talk, item, choice, line, action, given };
 };

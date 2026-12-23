@@ -30,16 +30,22 @@ public final class SnapshotClient {
   private int[] scriptStack = new int[1];
   private Tile[][][] tiles;
   private final Map<String, List<TileObject>> tileObjects = new HashMap<>();
+  /** The tile each object was sent on: its south-west one, which getWorldLocation is not for a large object. */
+  private Map<TileObject, WorldPoint> objectTiles = new IdentityHashMap<>();
+
   private Map<String, TileObject> stableObjects = new HashMap<>(),
       previousStableObjects = new HashMap<>();
   private final Map<String, List<TileItem>> groundItems = new HashMap<>();
   final List<Object> deltaEvents = new ArrayList<>();
+  // The NPCs the helper knows of: the actor at each index, and the id it had then.
+  private final Map<Integer, NPC> toldNpcs = new HashMap<>();
+  private final Map<Integer, Integer> toldNpcIds = new HashMap<>();
 
   private Map<String, TileObject> objectIdentities() {
     Map<String, TileObject> result = new LinkedHashMap<>();
     for (var objects : tileObjects.values())
       for (var o : objects) {
-        WorldPoint p = o.getWorldLocation();
+        WorldPoint p = objectTiles.get(o);
         result.put(
             o.getClass().getInterfaces()[0].getSimpleName()
                 + ":"
@@ -213,7 +219,7 @@ public final class SnapshotClient {
     var previousObjects = objectIdentities();
     Map<TileObject, Tile> previousTiles = new IdentityHashMap<>();
     for (var o : previousObjects.values()) {
-      WorldPoint p = o.getWorldLocation();
+      WorldPoint p = objectTiles.get(o);
       int x = p.getX() - number("baseX"), y = p.getY() - number("baseY");
       if (x >= 0 && y >= 0 && x < 104 && y < 104) previousTiles.put(o, tiles[p.getPlane()][x][y]);
     }
@@ -221,6 +227,7 @@ public final class SnapshotClient {
     tiles = new Tile[4][104][104];
     widgets.clear();
     tileObjects.clear();
+    objectTiles = new IdentityHashMap<>();
     previousStableObjects = stableObjects;
     stableObjects = new HashMap<>();
     groundItems.clear();
@@ -290,7 +297,7 @@ public final class SnapshotClient {
     for (var e : currentObjects.entrySet())
       if (!previousObjects.containsKey(e.getKey())
           || previousObjects.get(e.getKey()) != e.getValue()) {
-        var p = e.getValue().getWorldLocation();
+        var p = objectTiles.get(e.getValue());
         deltaEvents.add(
             objectEvent(
                 e.getValue(),
@@ -304,6 +311,32 @@ public final class SnapshotClient {
         deltaEvents.add(
             new net.runelite.api.events.InteractingChanged(player, interactionTarget(next)));
     }
+  }
+
+  /**
+   * The NPCs that came, went or changed since npcsTold, as a client posts them. Compared with what
+   * the helper was told, not with the last snapshot: an evaluation that failed told it nothing.
+   */
+  List<Object> npcEvents() {
+    List<Object> events = new ArrayList<>();
+    for (var told : toldNpcs.entrySet())
+      if (npcIdentities.get(told.getKey()) != told.getValue())
+        events.add(new net.runelite.api.events.NpcDespawned(told.getValue()));
+    for (var now : npcIdentities.entrySet()) {
+      NPC npc = now.getValue();
+      Integer id = toldNpcIds.get(now.getKey());
+      if (toldNpcs.get(now.getKey()) != npc)
+        events.add(new net.runelite.api.events.NpcSpawned(npc));
+      else if (id != npc.getId()) events.add(ClientEvents.npcChanged(npc, id));
+    }
+    return events;
+  }
+
+  void npcsTold() {
+    toldNpcs.clear();
+    toldNpcIds.clear();
+    toldNpcs.putAll(npcIdentities);
+    npcIdentities.forEach((index, npc) -> toldNpcIds.put(index, npc.getId()));
   }
 
   Object objectEvent(TileObject object, Tile tile, boolean spawn) {
@@ -992,6 +1025,19 @@ public final class SnapshotClient {
     return tiles[p][x][y];
   }
 
+  /**
+   * A game object's size in tiles, from its cache definition. Only shapes 10 and 11 span it, and
+   * rotations 1 and 3 swap it, as Snapshot.QuestHelper.js resolves targets.
+   */
+  private int objectSize(JsonObject d, boolean x) {
+    String type = d.has("type") ? d.get("type").getAsString() : "game";
+    if (!Set.of("game", "10", "11").contains(type)) return 1;
+    boolean turned = d.has("orientation") && (d.get("orientation").getAsInt() & 1) == 1;
+    var definition =
+        definition(ObjectComposition.class, "objectDefinitions", d.get("id").getAsInt());
+    return Math.max(1, x == turned ? definition.getSizeY() : definition.getSizeX());
+  }
+
   void addTileObject(JsonObject d) {
     tile(d);
     String type = d.has("type") ? d.get("type").getAsString() : "game";
@@ -1027,7 +1073,16 @@ public final class SnapshotClient {
               i ->
                   switch (i.getMethod().getName()) {
                     case "getId" -> d.get("id").getAsInt();
-                    case "getWorldLocation" -> wp(d);
+                    case "sizeX" -> objectSize(d, true);
+                    case "sizeY" -> objectSize(d, false);
+                    // The centre-most tile, rounded to the south-west (RuneLite's TileObject).
+                    case "getWorldLocation" ->
+                        cls == GameObject.class
+                            ? new WorldPoint(
+                                d.get("x").getAsInt() + (objectSize(d, true) - 1) / 2,
+                                d.get("y").getAsInt() + (objectSize(d, false) - 1) / 2,
+                                d.get("plane").getAsInt())
+                            : wp(d);
                     case "getLocalLocation" ->
                         new LocalPoint(
                             (d.get("x").getAsInt() - number("baseX")) * 128 + 64,
@@ -1035,10 +1090,14 @@ public final class SnapshotClient {
                             world);
                     case "getPlane" -> d.get("plane").getAsInt();
                     case "getWorldView" -> world;
-                    case "getSceneMinLocation", "getSceneMaxLocation" ->
+                    case "getSceneMinLocation" ->
                         new Point(
                             d.get("x").getAsInt() - number("baseX"),
                             d.get("y").getAsInt() - number("baseY"));
+                    case "getSceneMaxLocation" ->
+                        new Point(
+                            d.get("x").getAsInt() - number("baseX") + objectSize(d, true) - 1,
+                            d.get("y").getAsInt() - number("baseY") + objectSize(d, false) - 1);
                     case "getShape", "getOrientation" -> {
                       String k = i.getMethod().getName().substring(3).toLowerCase();
                       if (!d.has(k))
@@ -1048,6 +1107,7 @@ public final class SnapshotClient {
                     default -> fail(i);
                   });
     stableObjects.put(stableKey, o);
+    objectTiles.put(o, wp(d));
     tileObjects.computeIfAbsent(tileKey(d), k -> new ArrayList<>()).add(o);
   }
 }

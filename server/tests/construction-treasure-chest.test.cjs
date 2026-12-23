@@ -225,7 +225,13 @@ test("treasure the owner adds while the crate stands open comes out of a Search"
 
 test("the lever's challenge mode lines name the treasure", (t) => {
   const { owner, guest, lever } = treasureRoom(t, "WOODEN_CRATE", 5000);
+  const prompts = [];
+  t.mock.method(require("../plugins/skills/construction/Core.Construction").api, "sendMultiChatboxPrompt",
+    (player, title, ...pairs) => { prompts.push({ title, pairs }); });
   click(owner, lever, 2);
+  assert.equal(prompts[0].title, "Select an option");
+  assert.deepEqual(prompts[0].pairs.filter((_, i) => i % 2 === 0), ["Challenge mode", "PvP challenge mode"]);
+  prompts[0].pairs[1]();
   for (const who of [owner, guest]) assert.deepEqual(messages(who).slice(-2), ["Challenge mode is on.", "Treasure: Coins x 5,000"]);
   click(owner, lever, 2);
   for (const who of [owner, guest]) assert.deepEqual(messages(who).slice(-1), ["Challenge mode has ended."]);

@@ -739,27 +739,44 @@ module.exports = function registerQueenOfThievesQuest(api) {
   /** Down the manhole: live's 5 the first time it is climbed with Robert's directions (capture tick 3842). */
   function climbDownManhole(event) {
     const { player } = event;
-    spam(player, MANHOLE_DOWN_MESSAGE);
-    if (quest.getStage(player) === STAGE_STEW_GIVEN) raiseFlag(player, WARRENS_ENTERED_ATTRIBUTE);
     api.emitCustomEvent("ladders:climbDown", {
       player,
       object: event.object,
       location: event.location ?? event.object?.getLocation?.(),
       animate: true,
+      // Live climbs down the tick after the last step (427e2a86 ticks 4074-4075, and five more walks up to it).
+      arriveDelay: false,
+      onStart: () => {
+        spam(player, MANHOLE_DOWN_MESSAGE);
+        if (quest.getStage(player) === STAGE_STEW_GIVEN) raiseFlag(player, WARRENS_ENTERED_ATTRIBUTE);
+      },
       destination: new Location(WARRENS_LANDING.x, WARRENS_LANDING.y, WARRENS_LANDING.z),
     });
   }
 
-  /** Back up the Warrens ladder; the manhole above is left open. */
+  /**
+   * Back up the Warrens ladder; the manhole above is left open. It has the arrive delay the manhole lacks, and its
+   * message comes with the climb (427e2a86 ticks 3991-3993, and five more walks up to it). All six also have the busy
+   * varbit on with the climb and off as the player lands; a climb from beside the ladder has none (217b60fc tick 976).
+   */
   function climbUpLadder(event) {
     const { player } = event;
-    spam(player, LADDER_UP_MESSAGE);
-    const surfaceManhole = MapObjects.get(MANHOLE_CLOSED_OBJECT_ID, new Location(MANHOLE_TILE.x, MANHOLE_TILE.y, MANHOLE_TILE.z), null);
-    if (surfaceManhole) replaceObject(surfaceManhole, MANHOLE_OPEN_OBJECT_ID);
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
     api.emitCustomEvent("ladders:climbUp", {
       player,
       object: event.object,
       location: event.location ?? event.object?.getLocation?.(),
+      onStart: () => {
+        spam(player, LADDER_UP_MESSAGE);
+        if (walkedUp) {
+          player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+          // On the landing's tick, but not in onArrival: a player moved or killed first never arrives. Not keyed by the
+          // player either, as whatever cancels their tasks would leave it on.
+          TaskManager.submit(new CountdownTask(null, 1, () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0)));
+        }
+        const surfaceManhole = MapObjects.get(MANHOLE_CLOSED_OBJECT_ID, new Location(MANHOLE_TILE.x, MANHOLE_TILE.y, MANHOLE_TILE.z), null);
+        if (surfaceManhole) replaceObject(surfaceManhole, MANHOLE_OPEN_OBJECT_ID);
+      },
       destination: new Location(MANHOLE_SURFACE_LANDING.x, MANHOLE_SURFACE_LANDING.y, MANHOLE_SURFACE_LANDING.z),
     });
   }

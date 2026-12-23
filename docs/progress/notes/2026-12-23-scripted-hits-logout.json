@@ -1,0 +1,12 @@
+{
+  "item": "Core engine/Accounts & sessions",
+  "note": "2026-12-23, branch fix/scripted-hits-logout: a hit that a fight's script deals to a player counts for the logout timer as an ordinary attack does (docs/logout.md, with the places that have a rule of their own). Poison and other effects over time, a rebound, the player's own damage and traps with no monster don't count (rsprox 227/02121 ticks 43-61, a Leagues world, shows it for poison). A kill's loot in a private room stays its player's as they leave the world, waiting for their next login (docs/npc-drops.md, Leaving a private room; ours). Verified by server/tests/scripted-hits-logout.test.cjs, scripted-hits-logout-scenes.test.cjs, private-room-loot-logout.test.cjs and dt2-boss-kill-settled.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/combat/hit/HitQueue.ts",
+    "server/src/main/typescript/elvarg/game/content/combat/hit/HitDamage.ts",
+    "server/plugins/npcs/NpcDrops.plugin.js",
+    "server/tests/scripted-hits-logout.test.cjs",
+    "server/tests/private-room-loot-logout.test.cjs",
+    "server/tests/scripted-hits-logout-scenes.test.cjs"
+  ]
+}

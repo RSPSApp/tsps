@@ -1,4 +1,5 @@
 const { actionExperience } = require("./SkillActions");
+const { LAST_SLIDE_ATTRIBUTE } = require("./agility/Constants.Agility");
 const ObstacleRunner = require("./agility/ObstacleRunner.Agility");
 const { COURSES } = require("./agility/courses/Courses.Agility");
 const Pyramid = require("./agility/courses/AgilityPyramid.Agility");
@@ -1040,6 +1041,7 @@ module.exports = {
     api.persistAttribute(LAPS_ATTRIBUTE);
     api.persistAttribute(LAP_COUNTER_OFF_ATTRIBUTE);
     api.persistAttribute(MARK_COOLDOWN_ATTRIBUTE, 0);
+    api.persistAttribute(LAST_SLIDE_ATTRIBUTE, 0);
     api.persistAttribute(Pyramid.PYRAMID_TOP_ATTRIBUTE, false);
     api.onNpcInteraction("Grace", { "View Laps": viewLaps, "Toggle Counter": toggleLapCounter });
     api.onCustomEvent("npc-dialogue:action", openLapCounterFromDialogue);

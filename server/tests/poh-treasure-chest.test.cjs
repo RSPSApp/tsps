@@ -182,7 +182,7 @@ test("safe-house defeat does not downgrade Hardcore or notify ordinary death obs
 });
 
 test("a house death still reaches player:died as a safe death in the house, which a Hardcore group counts (Wiki: Ironman Mode)", (t) => {
-  const Hardcore = require("../plugins/modes/groupironman/Hardcore.GroupIronman");
+  const GroupDeaths = require("../plugins/modes/hardcore/GroupDeaths.Hardcore");
   const owner = guest(t), p = guest(t);
   const house = activeHouse(t, owner, p);
   p.setAttribute("ironman:mode", "hardcore");
@@ -201,7 +201,7 @@ test("a house death still reaches player:died as a safe death in the house, whic
   assert.equal(died[0].itemsLost, false, "items are kept");
   assert.equal(died[0].area, house);
   assert.equal(died[0].privateArea, house, "heard before the player is moved out");
-  assert.equal(Hardcore.unsafeArea(died[0].area), true, "Group Ironman's unsafe areas list Construction");
+  assert.equal(GroupDeaths.counts(died[0]), true, "a Hardcore group and a Hardcore World count it");
   assert.equal(p.getAttribute("ironman:mode"), "hardcore", "a solo Hardcore Ironman keeps the status");
   assert.equal(p.getInventory().getAmount(I.COINS), 55);
   assert.equal(p.getPrivateArea(), null);

@@ -1,4 +1,0 @@
-{
-  "item": "Minigames/Trouble Brewing",
-  "note": "2026-12-23, branch fix/ground-spawn-variants: the Brewin' guides lying about are the display copies the recordings show, two more of them in the arena. Taking one gives a real guide and the copy stays (rsprox recording 1849); Telekinetic Grab is refused (Wiki). Verified by server/tests/import-ground-spawns.test.mjs and server/tests/display-ground-spawns.test.cjs. Task statuses are unchanged."
-}

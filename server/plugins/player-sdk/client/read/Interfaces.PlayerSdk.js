@@ -74,9 +74,11 @@ class SdkReadInterfaces {
     return cacheDefinitions().getInterfaceName(groupId);
   }
 
-  /** The interface's static layout from the cache: every named component, `{ id, uid, name }`. */
+  /** The interface's static layout from the cache: every named component, `{ id, uid, name }`, with the `text` it is drawn with when it has its own. */
   interfaceComponents(groupId) {
-    return [...cacheDefinitions().getInterfaceComponents(groupId)].map(([id, name]) => ({ id, uid: (groupId << 16) | id, name }));
+    const definitions = cacheDefinitions();
+    const looks = definitions.getInterfaceLooks(groupId);
+    return [...definitions.getInterfaceComponents(groupId)].map(([id, name]) => ({ id, uid: (groupId << 16) | id, name, ...(looks.get(id)?.text && { text: looks.get(id).text }) }));
   }
 
   /** `interface:component` for a packed widget uid (`bank:items`), from the cache, or null. */

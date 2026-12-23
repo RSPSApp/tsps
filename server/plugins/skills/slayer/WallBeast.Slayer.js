@@ -244,7 +244,7 @@ function letGo(npc, player) {
   animate(npc, seq.end);
   const damage = grabDamage();
   player.getCombat().getHitQueue().addPendingDamage([
-    new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE),
+    new core.HitDamage(damage, damage > 0 ? core.HitMask.RED : core.HitMask.BLUE).markAttack(),
   ]);
   release(player);
   beasts.set(npc, { stage: "rest", player: null, ticks: GRAB_REST_TICKS, idle: 0 });

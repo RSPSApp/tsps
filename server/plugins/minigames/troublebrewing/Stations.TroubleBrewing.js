@@ -346,6 +346,9 @@ function exitPortal({ player, location }) {
 const GUIDE_PICKUP_ANIMATION = 827;
 const GUIDE_PICKUP_SOUND = 2582;
 const GUIDE_PICKUP_SOUND_DELAY = 30;
+/** The pickup animation takes this long, as the Brine Rat Cavern's rope does: a second Take inside it is not acted on. */
+const GUIDE_PICKUP_TICKS = 2;
+const takingGuide = new Set();
 
 function isDisplayGuide(groundItem) {
   return groundItem?.isStaticSpawn?.() === true && groundItem.getItem().getId() === Common.core.ItemIdentifiers.BREWIN_GUIDE_2;
@@ -355,6 +358,7 @@ function takeGuide(event) {
   const { player, groundItem } = event;
   if (event.handled || !isDisplayGuide(groundItem)) return;
   event.handled = true;
+  if (takingGuide.has(player)) return;
   const inventory = player.getInventory();
   if (inventory.getFreeSlots() <= 0) {
     inventory.full();
@@ -363,6 +367,8 @@ function takeGuide(event) {
   player.performAnimation(new Common.core.Animation(GUIDE_PICKUP_ANIMATION));
   inventory.addItem(new Common.core.Item(Common.core.ItemIdentifiers.BREWIN_GUIDE, 1));
   player.getPacketSender().sendSound(GUIDE_PICKUP_SOUND, 1, GUIDE_PICKUP_SOUND_DELAY);
+  takingGuide.add(player);
+  Common.later(GUIDE_PICKUP_TICKS, () => takingGuide.delete(player));
 }
 
 /** Telekinetic Grab would take the copy itself, which live stopped in 2022 (Wiki); no source has a line for it. */

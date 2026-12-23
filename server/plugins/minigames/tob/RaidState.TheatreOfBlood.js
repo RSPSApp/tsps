@@ -19,6 +19,7 @@
  * tiles and their stance.
  */
 
+const { randomUUID } = require("node:crypto");
 const Shared = require("./Shared.TheatreOfBlood");
 const Parties = require("./Parties.TheatreOfBlood");
 const { difficultyOf, buffDefence } = require("../RaidDifficulty");
@@ -95,11 +96,14 @@ function areaClass() {
     /**
      * The raid ticks once a turn, on its first mobile (an NPC, before players move). A player's own
      * call comes after their movement, while the step's direction is still set: rooms that need what a
-     * player stepped over read it then (`onPlayerMoved`).
+     * player stepped over read it then (`onPlayerMoved`). An NPC's own call comes after its combat
+     * this turn and after the raid's tick, whichever mobile ran that: rooms that time an NPC's attacks
+     * against the raid's clock do it then (`onNpcProcessed`).
      */
     process(mobile) {
       this.raid.processOnce();
       if (mobile.isPlayer?.()) this.raid.room?.onPlayerMoved?.(mobile.getAsPlayer());
+      else if (mobile.isNpc?.()) this.raid.room?.onNpcProcessed?.(mobile.getAsNpc?.() ?? mobile);
     }
 
     canTeleport(player) {
@@ -1022,7 +1026,10 @@ class Raid {
     // The member (deaths, damage, supply points) is kept for when they come back.
     this.away.set(player.getUsername(), { fight: died, member, player });
     // `dead` also once the raid has failed: an escape crystal works for a living member (returnAfterLogout).
-    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: member.jailed, mode: this.mode });
+    // `death`: this logout is itself a death, for Hardcore status. Only the player's own doing is, not a kick or an update.
+    const death = died && fight && player.wasRemovedByServer?.() !== true;
+    const crystal = player.getInventory().contains(Shared.ITEM.ESCAPE_CRYSTAL);
+    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: member.jailed, death, crystal, id: randomUUID(), mode: this.mode });
     this.players = this.players.filter((other) => other !== player);
     this.members.delete(player);
     player.setAttribute(ATTR_RAID, null);

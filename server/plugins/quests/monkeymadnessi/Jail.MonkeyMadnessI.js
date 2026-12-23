@@ -141,7 +141,7 @@ module.exports = function createJail(api, common, { scenes, woken }) {
   function strike(player, { damage = null, message = null } = {}) {
     if (caught.has(player)) return;
     if (damage !== null) {
-      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED).markAttack()]);
     }
     player.performAnimation(new Animation(FLYBACK.animation, FLYBACK.delay));
     common.sound(player, FLYBACK.sound, FLYBACK.delay);

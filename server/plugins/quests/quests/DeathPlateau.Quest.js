@@ -3,7 +3,7 @@
  *
  * The words come from the "Death Plateau" transcript page; this plugin supplies
  * the variant selector for Denulth, Eohric, Harold, Saba, Tenzing, Dunstan and
- * the castle archers (all indexed), the start hook, the prose-condition answers,
+ * the castle archers (all indexed), the start, the prose-condition answers,
  * the item hand-outs keyed off transcript message ids, and the final map +
  * combination hand-in that completes the quest.
  *
@@ -18,7 +18,8 @@
  */
 module.exports = function registerDeathPlateauQuest(api) {
   const { Skill, Item, Location, Boundary, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CacheDefinitions } = api.core;
-  const { registerQuest, refreshQuestList, getRegisteredQuests, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, getRegisteredQuests, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { journalLines } = require("../deathplateau/Journal.DeathPlateau");
 
   const DENULTH_NPC_IDS = new Set([NpcIdentifiers.DENULTH, NpcIdentifiers.DENULTH_2]);
   const EOHRIC_NPC_ID = NpcIdentifiers.EOHRIC;
@@ -104,15 +105,14 @@ module.exports = function registerDeathPlateauQuest(api) {
   const CLIMBING_BOOTS_PRICE = 12;
   const BUY_CLIMBING_BOOTS_IDS = new Set(["FgkYXO", "7mwtJo"]);
 
-  const START_HOOK = "quest:death-plateau:start";
-
   const COMPLETE_ACTION_IDS = new Set(["-0mf7N", "IRymYG"]);
 
   /** Transcript message ids that hand the player a key item (the dump repeats each line). */
   const GIVE_IOU_IDS = new Set(["4p9H2-", "MBm6Sz", "mhKulF", "wAz_jn", "23tpMt", "mUS50D"]);
   // Each hand-out acts on its item box (the first of a box/chat pair), so the item arrives with the box.
   const GIVE_MAP_IDS = new Set(["yDYvE0", "U16B4S", "MtULDz", "TgL2Wy"]);
-  const GIVE_CLIMBING_BOOTS_IDS = new Set(["aZ5-DY", "FG69_B", "gUxInm"]);
+  // A lost pair's replacement; the first pair comes with the player's own line (AGREE_TO_ERRANDS).
+  const GIVE_CLIMBING_BOOTS_IDS = new Set(["gUxInm"]);
   // From "You give Dunstan an iron bar and the climbing boots." on: live swaps them on that box's tick (rsprox local 1001800 tick 25101).
   const GIVE_SPIKED_BOOTS_IDS = new Set(["kH8gZk", "V1M373", "AuWfYt", "MKP0WU", "1TFYaK", "WryBLk"]);
   const GIVE_CERTIFICATE_IDS = new Set(["KZG0PG", "VuuQKK"]);
@@ -143,9 +143,11 @@ module.exports = function registerDeathPlateauQuest(api) {
   // Jingles: "Bad Roll" 93 (rsprox local 1001800 tick 24375); "Lucky Win" 94 (Wiki: Lucky Win (Death Plateau), cacheid).
   const LOSE_JINGLE = 93;
   const WIN_JINGLE = 94;
-  // Ours: "It's a draw!" (no capture or Wiki line for a tie).
-  const RESULT_TEXT = { win: "You win!", lose: "You lose!", draw: "It's a draw!" };
+  // A tie: rsprox.com 105a3ef2f012432689795ce221c7ac21 tick 10151, with no jingle.
+  const RESULT_TEXT = { win: "You win!", lose: "You lose!", draw: "No winner!" };
   const TENZING_SUPPLY_AMOUNT = 10;
+
+  const COMPLETION_JINGLE = 152;
 
   let quest;
 
@@ -269,7 +271,7 @@ module.exports = function registerDeathPlateauQuest(api) {
       gamble.phase = "player";
       const dice = [rollDie(), rollDie()];
       const total = dice[0] + dice[1], opponent = gamble.harold[0] + gamble.harold[1];
-      // shortcut: no OSRS tie capture is available; refund equal totals until verified.
+      // shortcut: the one recorded tie is a drunk Harold's, who pays anyway; refund a sober one until verified.
       gamble.draw = !gamble.drunk && total === opponent;
       gamble.won = gamble.drunk || total > opponent;
       gamble.outOfMoney = gamble.won && gamble.amount > gamble.bank && gamble.amount >= GAMBLE_IOU_MINIMUM;
@@ -312,60 +314,13 @@ module.exports = function registerDeathPlateauQuest(api) {
     (hasCombination(player) || player.getAttribute(COMBINATION_DELIVERED_ATTRIBUTE) === true);
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>I found a secret route to Death Plateau.</str>",
-        "<str>The Burthorpe Imperial Guard can use the route.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_SCOUTED) {
-      return [
-        "I checked the secret path. It is safe for the Imperial Guard.",
-        "I should report back to <col=800000>Denulth</col>.",
-      ];
-    }
-    if (mapReceived(player)) return ["I should follow the secret path north and east from Tenzing's hut before returning to Denulth."];
-    if (stage >= STAGE_BOOTS) return ["I should bring the spiked boots, ten bread and ten trout to Tenzing."];
-    if (stage >= STAGE_SABA) {
-      return [
-        "Tenzing showed me the secret route.",
-        "I need <col=800000>Dunstan</col> to add spikes to the climbing boots.",
-      ];
-    }
-    if (stage >= STAGE_ROOM) {
-      return [
-        "I unlocked the equipment room.",
-        "I should ask <col=800000>Saba</col> about another route.",
-      ];
-    }
-    if (stage >= STAGE_COMBINATION) return ["I should use the combination to arrange the stone balls in Burthorpe Castle."];
-    if (stage >= STAGE_IOU) return ["I should read Harold's IOU."];
-    if (stage >= STAGE_ALE) return ["I can gamble with Harold, or offer him a Blurberry special."];
-    if (stage >= STAGE_WEAKNESS) {
-      return ["I should buy <col=800000>Harold</col> an Asgarnian ale."];
-    }
-    if (stage >= STAGE_HAROLD) {
-      return ["Harold won't talk. I should ask <col=800000>Eohric</col> for help."];
-    }
-    if (stage >= STAGE_EOHRIC) {
-      return [
-        "Harold may know how the trolls reach the plateau.",
-        "He drinks in the <col=800000>Toad and Chicken</col> in Burthorpe.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<col=800000>Denulth</col> needs a secret route to Death Plateau.",
-        "I should speak to <col=800000>Eohric</col> in Burthorpe Castle.",
-      ];
-    }
-    return [
-      "I can start this quest by speaking to",
-      "<col=800000>Denulth</col> in the Burthorpe training camp.",
-    ];
+    return journalLines({
+      stage: questHandle.getStage(player),
+      haroldDrunk: player.getAttribute(DRUNK_ATTRIBUTE) === true,
+      certificate: hasCertificate(player),
+      certificateDelivered: player.getAttribute(CERTIFICATE_DELIVERED_ATTRIBUTE) === true,
+      mapReceived: mapReceived(player),
+    });
   }
 
   function grantReward(player) {
@@ -413,15 +368,11 @@ module.exports = function registerDeathPlateauQuest(api) {
       return "new-route-up-death-plateau-talking-to-denulth-after-opening-the-equipment-room";
     }
     if (npcId === EOHRIC_NPC_ID) {
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_EOHRIC);
       if (stage >= STAGE_ROOM) {
         return "finding-the-combination-talking-to-eohric-after-opening-the-equipment-room";
       }
       if (stage >= STAGE_WEAKNESS) return "finding-the-combination-talking-to-eohric-again-after-learning-harold-s-weakness";
-      if (stage >= STAGE_HAROLD) {
-        quest.setStage(player, STAGE_WEAKNESS);
-        return "finding-the-combination-talking-to-eohric-after-talking-to-harold";
-      }
+      if (stage >= STAGE_HAROLD) return "finding-the-combination-talking-to-eohric-after-talking-to-harold";
       if (stage >= STAGE_EOHRIC) return "finding-the-combination-talking-to-eohric-talking-to-eohric-again";
       return "finding-the-combination-talking-to-eohric";
     }
@@ -440,7 +391,6 @@ module.exports = function registerDeathPlateauQuest(api) {
       if (stage >= STAGE_ALE) return "finding-the-combination-talking-to-harold-after-giving-him-an-asgarnian-ale";
       if (stage >= STAGE_WEAKNESS) return "finding-the-combination-talking-to-harold-after-learning-his-weakness";
       if (stage >= STAGE_HAROLD) return "finding-the-combination-talking-to-harold-again";
-      if (stage >= STAGE_EOHRIC) quest.setStage(player, STAGE_HAROLD);
       return "finding-the-combination-talking-to-harold";
     }
     if (npcId === SABA_NPC_ID) {
@@ -539,9 +489,45 @@ module.exports = function registerDeathPlateauQuest(api) {
     return null;
   }
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (!DENULTH_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) quest.setStage(player, STAGE_STARTED);
+  /**
+   * The lines live moves varp 314 on, by speaker (five rsprox.com recordings, docs/quests/death-plateau/README.md;
+   * 617bcca175814499a883d0959ff2959c ticks 2233, 2291, 2380 and 2438). A talk that ends before its line changes nothing.
+   */
+  const STAGE_LINES = [
+    { npcIds: DENULTH_NPC_IDS, line: "Well citizen, the Prince is fond of puzzles.", from: 0, to: STAGE_STARTED },
+    { npcIds: new Set([EOHRIC_NPC_ID]), line: "Harold is staying at the Toad and Chicken.", from: STAGE_STARTED, to: STAGE_EOHRIC },
+    { npcIds: new Set([HAROLD_NPC_ID]), line: "I don't want to talk about it!", from: STAGE_EOHRIC, to: STAGE_HAROLD },
+    { npcIds: new Set([EOHRIC_NPC_ID]), line: "Hmm. Harold has got in trouble a few times", from: STAGE_HAROLD, to: STAGE_WEAKNESS },
+  ];
+  /** The player's line that brings Tenzing's boots; his box comes two lines later (617bcca1 ticks 2945-2952). */
+  const AGREE_TO_ERRANDS = "OK, I'll get those for you.";
+
+  /** The line event arrives as the conversation is built; `before` runs as the line comes up. */
+  function advanceOnLine(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { player, npcId } = request;
+    const text = String(request.text ?? "");
+    const stageLine = STAGE_LINES.find(({ npcIds, line }) => npcIds.has(npcId) && text.startsWith(line));
+    if (stageLine) {
+      request.before = () => {
+        if (quest.getStage(player) !== stageLine.from) return;
+        quest.setStage(player, stageLine.to);
+        if (stageLine.to === STAGE_STARTED) player.sendMessage(questStartMessage(player, PAGE));
+      };
+    } else if (npcId === TENZING_NPC_ID && request.step?.player === AGREE_TO_ERRANDS) {
+      request.before = () => {
+        if (quest.getStage(player) === STAGE_SABA) giveClimbingBoots(player);
+      };
+    }
+  }
+
+  /**
+   * With a full pack the boots go to the floor: OSRS Wiki, Transcript:Death Plateau, "Drops to floor with no inventory
+   * space." on Tenzing's replacement pair. No public recording has a full pack; the first pair does the same (inferred).
+   */
+  function giveClimbingBoots(player) {
+    if (!hasBoots(player)) player.getInventory().forceAdd(player, new Item(CLIMBING_BOOTS_ITEM_ID, 1));
+    if (quest.getStage(player) < STAGE_CLIMBING_BOOTS) quest.setStage(player, STAGE_CLIMBING_BOOTS);
   }
 
   /**
@@ -656,8 +642,9 @@ module.exports = function registerDeathPlateauQuest(api) {
     presentMessage(request);
   }
 
-  /** Lines: Tenzing letting the player in. */
+  /** Lines: the stage changes, and Tenzing letting the player in. */
   function handleLine(request) {
+    advanceOnLine(request);
     letInAtTenzingsDoor(request);
   }
 
@@ -736,8 +723,7 @@ module.exports = function registerDeathPlateauQuest(api) {
       return;
     }
     if (GIVE_CLIMBING_BOOTS_IDS.has(stepId)) {
-      if (!hasBoots(player)) player.getInventory().adds(CLIMBING_BOOTS_ITEM_ID, 1);
-      if (quest.getStage(player) < STAGE_CLIMBING_BOOTS) quest.setStage(player, STAGE_CLIMBING_BOOTS);
+      giveClimbingBoots(player);
       return;
     }
     if (npcId === TENZING_NPC_ID && GIVE_MAP_IDS.has(stepId)) {
@@ -884,10 +870,21 @@ module.exports = function registerDeathPlateauQuest(api) {
     startTranscript(api, player, TENZING_NPC_ID, "Death Plateau", "new-route-up-death-plateau-walking-far-enough-up-the-death-plateau-trail");
   }
 
+  /**
+   * Live tells the player on the tick after the step in, while they run on: five rsprox.com recordings, among them
+   * 617bcca175814499a883d0959ff2959c (in on tick 3521, told on 3522). The area sees them on the step's own tick first.
+   * A dying player is told nothing (ours; no public recording has a death there).
+   */
   function createScoutArea() {
+    const inside = new WeakSet();
     class ScoutArea extends api.core.Area {
-      postEnter(mobile) { if (mobile.isPlayer()) scoutPath(mobile.getAsPlayer()); }
-      process(mobile) { if (mobile.isPlayer()) scoutPath(mobile.getAsPlayer()); }
+      postLeave(mobile) { inside.delete(mobile); }
+      process(mobile) {
+        if (!mobile.isPlayer()) return;
+        const player = mobile.getAsPlayer();
+        if (!inside.has(mobile)) inside.add(mobile);
+        else if (!player.isDyingReturn?.()) scoutPath(player);
+      }
     }
     return new ScoutArea([SCOUT_BOUNDS]);
   }
@@ -898,6 +895,8 @@ module.exports = function registerDeathPlateauQuest(api) {
     return true;
   }
 
+  const CHATHEADS = require("../data/death-plateau-chatheads.json");
+  const HAROLD_COME_IN = "Come in!";
   const HAROLD_DOOR_TILE = { x: 2906, y: 3543, z: 1 };
   const KNOCK_SOUND = 1735; // knock_knock
   const TENZING_DOOR_ID = ObjectIdentifiers.DOOR_113; // death_sherpa_door
@@ -934,7 +933,7 @@ module.exports = function registerDeathPlateauQuest(api) {
     player.getPacketSender().sendSound(KNOCK_SOUND, 1, 0);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
       .add(new StatementDialogue(0, "You knock on the door."))
-      .add(new NpcDialogue(1, HAROLD_NPC_ID, "Come in!"))
+      .add(new NpcDialogue(1, HAROLD_NPC_ID, HAROLD_COME_IN, undefined, CHATHEADS.Harold[HAROLD_COME_IN]))
       .add(new ActionDialogue(2, { execute: () => api.emitCustomEvent("door:open", { player, object, handled: false }) })));
   }
 
@@ -981,6 +980,21 @@ module.exports = function registerDeathPlateauQuest(api) {
     });
   }
 
+  /**
+   * Live's chat animation for the line, by speaker and words: five rsprox.com recordings, which agree on every line
+   * they share, and two of rsprox.net's (docs/quests/death-plateau/README.md). A line repeated in a talk none of
+   * them shows gets the same one there (inferred). Only on this quest's page: Denulth, Tenzing and Dunstan speak on
+   * others too.
+   */
+  function setChatHead(event) {
+    const { playing, step, definition } = event;
+    if (playing?.page !== PAGE) return;
+    const head = typeof step.player === "string"
+      ? CHATHEADS.player[step.player]
+      : CHATHEADS[step.speaker ?? definition?.getName?.()]?.[step.npc ?? step.text];
+    if (head !== undefined) event.expression = head;
+  }
+
   function handleLogin({ player }) {
     refreshQuestList(player);
   }
@@ -995,9 +1009,14 @@ module.exports = function registerDeathPlateauQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.ATTACK.getIndex(), amount: 3000, label: "Attack" }],
     rewardItemId: ItemIdentifiers.STEEL_CLAWS,
-    rewardItemLabel: "Steel claws",
-    otherRewards: ["The ability to make climbing boots and steel claws"],
+    // The scroll's words, claws and jingle as five rsprox.com recordings send them (617bcca175814499a883d0959ff2959c tick 3592).
+    rewardItemLabel: "Some Steel Claws",
+    otherRewards: ["Ability to make Claws"],
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 
@@ -1020,7 +1039,6 @@ module.exports = function registerDeathPlateauQuest(api) {
   api.onNpcInteraction("Denulth", { "Talk-to": guardFinalReport });
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onInterfaceActionClick(gambleClick);
@@ -1028,6 +1046,7 @@ module.exports = function registerDeathPlateauQuest(api) {
   api.onCustomEvent("door:toggle", guardQuestDoors);
   api.onCustomEvent("ladders:climb", walkQuestStairs);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("npc-dialogue:line", setChatHead);
   api.onPlayerLogout(forgetGamble);
   api.onPlayerDisconnect(forgetGamble);
 };

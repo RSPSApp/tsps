@@ -82,6 +82,7 @@ module.exports = {
     api.onCanTrade(Wealth.canTrade);
     api.onTradeCompleted(Wealth.tradeCompleted);
     api.onCustomEvent("player:died", Hardcore.death);
+    api.onCustomEvent("player:died-away", Hardcore.death);
     api.onPlayerLogin(Events.login);
     api.onInterfaceActionClick(Leaving.click);
     api.onInterfaceActionClick(Tab.click);

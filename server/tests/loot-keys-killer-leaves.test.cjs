@@ -333,7 +333,9 @@ for (const [gone, eligible] of [[5, true], [30, true], [31, false], [100, false]
     for (const id of [WHIP, SCIMITAR, TWO_HANDED]) assert.equal(copies(id, f.killer, f.finisher, f.victim), 1, `one ${id}`);
   });
 
-  test(`the same with nobody else in the fight: ${eligible ? "they get the keys" : "the held key is lost, and the loot lies where the victim died"}`, (t) => {
+  // Over 30 seconds (50 ticks) after the last fight with a player it is a PvM death (docs/items-kept-on-death.md, Long after the last fight).
+  const pvm = gone > 50;
+  test(`the same ${gone} ticks with nobody else in the fight: ${eligible ? "they get the keys" : `the held key is lost, and the loot ${pvm ? "is in the victim's grave" : "lies where the victim died"}`}`, (t) => {
     const f = hunt(t);
     hit(f.killer, f.victim, 60);
     away(f.killer);
@@ -341,7 +343,9 @@ for (const [gone, eligible] of [[5, true], [30, true], [31, false], [100, false]
     f.victim.player.setHitpoints(0); // dies at once, not on the next tick
     ticks(9);
     assert.deepEqual(loot(f.killer), eligible ? BOTH : []);
-    assert.deepEqual(onFloor(f.killer), eligible ? [] : BOTH[0]);
+    assert.deepEqual(onFloor(f.killer), eligible || pvm ? [] : BOTH[0]);
+    const grave = (f.victim.player.getAttribute("gravestones:grave")?.items ?? []).map((item) => item.id).sort();
+    assert.deepEqual(grave, pvm ? BOTH[0] : []);
     assert.equal(copies(WHIP, f.killer, f.finisher, f.victim), eligible ? 1 : 0);
     assert.equal(keysOnFloor(f.killer.name).length, 0);
   });

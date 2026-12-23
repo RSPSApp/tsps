@@ -171,6 +171,7 @@ function setup({ boneVoyage = false, handInTheSand = false } = {}) {
     isPlayer: () => true,
     isPlayerBot: () => false,
   };
+  require("./side-tabs-stand-in.cjs")(player);
 
   const emit = (name, event = {}) => {
     if (name === 'quest:is-complete') event.complete = completed.has(event.key);

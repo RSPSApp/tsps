@@ -105,7 +105,7 @@ function ticks(count) {
 }
 
 /** Click a mode button, Proceed on its popup, and enter the new PIN twice through the keypad. */
-function chooseModeWithPin(player, child, pin = "1234") {
+function chooseModeWithPin(player, child, pin = "1357") {
   click(player, child);
   const popup = player.getEnteredAmountAction();
   assert.ok(popup, "the mode confirmation waits");
@@ -215,16 +215,16 @@ test("the Ironman tutor's setup sets the mode after the PIN; off the island Adam
   assert.notEqual(player.getAttribute("ironman:mode"), "hardcore", "Proceed waits for the new PIN");
   const first = player.getEnteredAmountAction();
   assert.ok(first, "the PIN keypad opens");
-  first.execute(1234);
+  first.execute(1357);
   ticks(1);
   const second = player.getEnteredAmountAction();
   assert.ok(second, "the keypad asks for the PIN again");
-  second.execute(1234);
+  second.execute(1357);
   assert.equal(player.getAttribute("ironman:mode"), "hardcore");
   assert.ok(String(player.getDialogueManager().getCurrent()?.getText?.()).includes("your new PIN is now in effect"));
   const pin = require("../plugins/interface/bankpin/Common.BankPin");
   assert.equal(pin.hasPin(player), true, "the new PIN is active at once");
-  assert.equal(pin.hash(player, "1234"), pin.get(player, "hash"));
+  assert.equal(pin.hash(player, "1357"), pin.get(player, "hash"));
   const query = { player, mode: "none" };
   PluginManager.emitCustomEvent("ironman:mode", query);
   assert.equal(query.label, "Hardcore Ironman");
@@ -412,6 +412,26 @@ test("with the chef's flour and water in hand, the step highlights them instead 
   const highlighted = sent.scripts.filter(([id]) => id === 8461).map(([, item]) => item);
   assert.ok(highlighted.includes(2516) && highlighted.includes(1929));
   assert.ok(sent.scripts.some(([id, text]) => id === 1974 && String(text).includes("click on the flour in your inventory")));
+});
+
+test("a player who lost the bread dough gets flour and water from the chef again, and can bake", () => {
+  const [FLOUR, WATER, DOUGH, BREAD] = [2516, 1929, 2307, 2309];
+  const { player } = tutorialPlayer(160, 3075, 3084); // the dough is made, and gone
+  talk(player, 3305);
+  assert.deepEqual([FLOUR, WATER].map((id) => amount(player, id)), [1, 1]);
+  assert.equal(progress(player), 160);
+  const [used, on] = [FLOUR, WATER].map((id) => new core.Item(id, 1));
+  PluginManager.emitItemOnItem({ player, usedItem: used, usedItemId: FLOUR, usedItemSlot: 0, usedWithItem: on, usedWithItemId: WATER, usedWithItemSlot: 1, handled: false });
+  assert.deepEqual([FLOUR, WATER, DOUGH].map((id) => amount(player, id)), [0, 0, 1]);
+  // With the dough in hand he recaps instead, and gives nothing.
+  assert.match(talk(player, 3305, 1)[0], /Do you need something\?/);
+  assert.deepEqual([FLOUR, WATER].map((id) => amount(player, id)), [0, 0]);
+  const at = new core.Location(3075, 3081, 0);
+  const range = new core.GameObject(core.ObjectIdentifiers.RANGE_5, at, 10, 0, null);
+  PluginManager.emitObjectInteraction({ player, object: range, objectId: range.getId(), clickType: 1, location: at, handled: false });
+  ticks(8);
+  assert.deepEqual([DOUGH, BREAD].map((id) => amount(player, id)), [0, 1]);
+  assert.equal(progress(player), 170);
 });
 
 test("the tutorial furnace smelts the bronze bar straight away, without the smelting menu", () => {
@@ -798,9 +818,9 @@ test("cancelling the keypad, a mismatched PIN or closing it leaves the setup cho
 
   click(player, IRONMAN_SETUP_HARDCORE);
   player.getEnteredAmountAction().execute(1);
-  player.getEnteredAmountAction().execute(1234);
+  player.getEnteredAmountAction().execute(1357);
   ticks(1);
-  player.getEnteredAmountAction().execute(5678);
+  player.getEnteredAmountAction().execute(2468);
   await flush();
   assert.equal(player.getAttribute("ironman:mode") ?? "none", "none");
   assert.equal(require("../plugins/interface/bankpin/Common.BankPin").hasPin(player), false);

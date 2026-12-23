@@ -26,7 +26,8 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
-  const Scenes = require("../QuestScenes").createQuestScenes(api);
+  const QuestScenes = require("../QuestScenes");
+  const Scenes = QuestScenes.createQuestScenes(api);
 
   const SARAH_NPC_ID = NpcIdentifiers.SARAH; // 501, South Falador Farm
   const SPRIA_NPC_IDS = new Set([
@@ -288,7 +289,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       if (mobile === this.owner) {
         caves.delete(mobile); notes.delete(mobile); TaskManager.cancelTasks(this);
         removeSourhog(mobile); corpseByPlayer.delete(mobile);
-        controls(mobile, false); Scenes.closeFade(mobile); mobile.getPacketSender().sendCameraReset();
+        controls(mobile, false); QuestScenes.reopenSideTabs(mobile); Scenes.closeFade(mobile); mobile.getPacketSender().sendCameraReset();
         if (this.previousRender !== undefined) {
           mobile.setRenderAnimations(this.previousRender);
           mobile.getUpdateFlag().flag(Flag.APPEARANCE);
@@ -338,6 +339,8 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   function noteClosed({ player, interfaceId }) {
     if (interfaceId !== NOTE_GROUP || !notes.has(player)) return;
     notes.delete(player); const cave = enterCave(player); cave.scene = true; controls(player, true);
+    // The skeleton's scene alone (rev 226 300-410, rev 241 810-918): the fight in the cave keeps its tabs.
+    QuestScenes.closeSideTabs(player);
     player.moveTo(new Location(3165, 9676, 0));
     camera(player, [3168, 9672, 500, 10, 10], [3165, 9676, 50, 232, 232]);
     later(cave, 1, () => continueSkeleton(player, "K_pMcL"));
@@ -1144,5 +1147,6 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
   api.onPlayerLogout(handlePlayerGone);
+  QuestScenes.holdSceneClicks(api, (player) => caves.get(player)?.scene === true);
   api.onPlayerDeath(handlePlayerGone);
 };

@@ -651,6 +651,16 @@ test("Veos's ship fades with the sea's song and says where it sails as the playe
   tick(3);
   assert.deepEqual(at(talker), [1504, 3395, 1]);
   assert.deepEqual(arrivals.map((event) => event.route), ["kourend-sarim", "kourend-landsend"]);
+  // Asked for beside him: from further away the line's trip doesn't go.
+  const veos = { getLocation: () => new Location(3054, 3246, 0), isRegistered: () => true, getSize: () => 1 };
+  const away = Object.assign(createPlayer({ at: new Location(3054, 3252, 0) }), { busy: () => false });
+  for (const handler of hooks.events.get("npc-dialogue:choice")) handler({ player: away, definition, option: "I'd like to travel to Land's End, please." });
+  const asked = { player: away, npc: veos, definition, text: line.text };
+  for (const handler of hooks.events.get("npc-dialogue:line")) handler(asked);
+  asked.after();
+  tick(3);
+  assert.deepEqual(at(away), [3054, 3252, 0]);
+  assert.deepEqual(away.sent.messages, ["I can't reach that!"]);
   const owned = { player: talker, definition, text: line.text, after: () => {} };
   const previous = owned.after;
   for (const handler of hooks.events.get("npc-dialogue:line")) handler(owned);
@@ -949,7 +959,8 @@ test('Veos native travel menus work without quests and throughout Client of Kour
     const p = new Player(new PlayerSession(channel), new Location(...tile));
     p.setIndex(index++); p.setRegistered(true); p.setUsername('veosnative' + index);
     const connection = new ClientConnection(channel); connection.player = p;
-    const npc = core.NPC.create(npcId, new Location(...tile));
+    const npc = core.NPC.create(npcId, new Location(tile[0], tile[1] + 1, tile[2]));
+    npc.setRegistered(true);
     t.after(() => { Voyages.landNow({ player: p }); p.closeInterruptibleInterfaces(); p.setRegistered(false); core.TaskManager.cancelTasks(p); });
     const send = async packet => { await connection.dispatch([packet]); connection.processTurnPackets(); };
     const next = () => send({ type: 'dialogue_continue', widgetId: (p.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 });
@@ -1267,3 +1278,21 @@ for (const beforeBoarding of [true, false]) {
     if (!beforeBoarding) assert.equal(player.sent.configs.get(CacheDefinitions.getVarpId("journey_number")), 0);
   });
 }
+
+test("every talk step in ferries.json is a step of the dialogue data, and leads to a known route", () => {
+  const { pages, ...rest } = require("../data/definitions/npc-dialogues.json");
+  const ids = new Set();
+  const collect = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (typeof node.id === "string") ids.add(node.id);
+    for (const child of Object.values(node)) collect(child);
+  };
+  collect(pages ?? rest);
+  const { steps, routes, talk } = Common.data;
+  assert.deepEqual(Object.keys(steps).filter((id) => !ids.has(id)), [], "steps a dialogue update renamed or dropped");
+  const named = Object.values(steps).flatMap((step) => (typeof step === "string" ? [step] : step.byNpc ? Object.values(step.byNpc) : [step.route]));
+  assert.deepEqual(named.filter((route) => !routes[route]), []);
+  // The variants chosen by dock, too.
+  const variants = new Set(Object.values(pages ?? rest).flatMap((page) => Object.keys(page?.variants ?? {})));
+  assert.deepEqual(Object.values(talk).flat().map((entry) => entry.variant).filter((variant) => !variants.has(variant)), []);
+});

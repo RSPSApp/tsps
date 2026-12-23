@@ -91,6 +91,9 @@ const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
 };
 const PACKED_AUDIO_VARPS = new Set([3109, 3797]);
 
+/** The switches a bot's plan sets on it (`Player.setBotRules`). */
+export interface BotRules { randomEvents?: boolean; fullSpeed?: boolean }
+
 export class Player extends Mobile {
     public static readonly INFINITE_HEALTH_ATTRIBUTE = "admin:infinite-health";
     public static readonly BANK_NOTE_WITHDRAWAL_ATTRIBUTE = "bank:note-withdrawal";
@@ -162,6 +165,8 @@ export class Player extends Mobile {
     public forcedLogoutTimer = new SecondsTimer();
     /** Why the connection ended, for the disconnect hooks fired when the player leaves the world. */
     private disconnectSource: string | null = null;
+    /** Whether the server took them out (`requestLogout`) before they left by themselves. */
+    private removedByServer = false;
     /** Cycle a removal in combat started waiting, -1 when not waiting. */
     private logoutHoldCycle = -1;
     /** The latest death's task: it takes this player's items, so the player waits for it before leaving (`heldByDeath`). */
@@ -201,6 +206,7 @@ export class Player extends Mobile {
     private multiIcon: number;
     private isRunning = true;
     private playerBot = false;
+    private botRules: BotRules = {};
     /**
      * Whether the player's tile blocks NPC movement. Live (LostCity's PLAYER_OCC): a player who
      * has not moved or teleported since logging in does not block NPCs yet - they walk through -
@@ -236,12 +242,11 @@ export class Player extends Mobile {
     private drainingPrayer = false;
     private prayerPointDrain = 0;
     /**
-     * True when a prayer was newly activated this tick. OSRS applies the
-     * prayer's effect immediately but skips that tick's drain, which is what
-     * makes 1-tick "flicking" free. Consumed (read + reset) by
-     * PrayerHandler.processDrain each tick.
+     * True when a prayer was switched on this tick with no other on. The prayers
+     * work at once but this tick's drain is skipped, which is what makes 1-tick
+     * "flicking" free. Consumed (read + reset) by PrayerHandler.processDrain each tick.
      */
-    private prayerActivatedThisTick = false;
+    private freePrayerTick = false;
     /** A Redemption heal took Prayer to 0: the other prayers stay on until the drain counter next fills. */
     private prayerRunOutDeferred = false;
     private spellbook: MagicSpellbook = MagicSpellbook.NORMAL;
@@ -662,6 +667,7 @@ export class Player extends Mobile {
         // Run immediately when moving/forced movement, otherwise downsample.
         const shouldProcessArea =
             !isBot ||
+            this.botRule("fullSpeed") ||
             this.getMovementQueue().isMovings() ||
             this.getForceMovement() != null ||
             ((this.botAreaProcessTick = (this.botAreaProcessTick + 1) % 3) === 0);
@@ -907,7 +913,7 @@ export class Player extends Mobile {
      * (`process` asks every tick while it runs), so a later kill starts it again.
      */
     heldByRewards(): boolean {
-        if (this.isPlayerBot() || !TaskManager.owesRewards(this)) {
+        if (!TaskManager.owesRewards(this)) {
             this.rewardHoldCycle = -1;
             return false;
         }
@@ -939,6 +945,11 @@ export class Player extends Mobile {
         return !this.heldByRewards();
     }
 
+    /** The cycle this leaving player's way out began: when a fight first held them, or now for one nothing holds. */
+    public leavingSince(): number {
+        return this.logoutHoldCycle >= 0 ? this.logoutHoldCycle : World.getProcessCycle();
+    }
+
     /**
      * Logs the player out from the server's side (content's "log out" buttons, a newer login of
      * the same account): queued for removal, and a connected client told as an accepted logout
@@ -948,12 +959,21 @@ export class Player extends Mobile {
      */
     requestLogout() {
         if (!World.getRemovePlayerQueue().includes(this)) {
+            this.removedByServer = true;
             World.getRemovePlayerQueue().push(this);
         }
         if (World.isPlayerSessionConnected(this)) {
             this.setDisconnectSource("logout");
             this.getSession().logout();
         }
+    }
+
+    /**
+     * Whether the server ended this session (a kick, an update, an error in their turn) rather than the player, whose logout
+     * button or lost connection does: content where leaving is a death counts it only for the latter.
+     */
+    public wasRemovedByServer(): boolean {
+        return this.removedByServer;
     }
 
     /** Whether onLogout is running (its hooks and task sweeps), so a stopped task can finish rather than abort. */
@@ -1125,8 +1145,9 @@ export class Player extends Mobile {
         }
         CombatPoisonEffect.resume(this);
         ArceuusSpells.syncDeathCharge(this);
-        // 3109 also holds All Settings row 316 (bit 31), which this copy may hold stale: the Settings
-        // plugin's login restore sends the row after this, so nothing may resend 3109 from here later.
+        // 3109 also holds All Settings row 316 (bit 31) and "Disable prayer filtering" (bit 30), which this
+        // copy may hold stale: the Settings and TabFilters plugins' login restores send them after this, so
+        // nothing may resend 3109 from here later.
         for (const [varpId, value] of Object.entries(this.audioSettings)) {
             const id = Number(varpId);
             // The music settings share varp 19 with bits the server owns.
@@ -1792,15 +1813,15 @@ export class Player extends Mobile {
         this.prayerPointDrain = prayerPointDrain;
     }
 
-    public markPrayerActivatedThisTick(): void {
-        this.prayerActivatedThisTick = true;
+    public markFreePrayerTick(): void {
+        this.freePrayerTick = true;
     }
 
     /** Reads and clears the flag in one step so it only ever applies to a single tick. */
-    public consumePrayerActivatedThisTick(): boolean {
-        const activated = this.prayerActivatedThisTick;
-        this.prayerActivatedThisTick = false;
-        return activated;
+    public consumeFreePrayerTick(): boolean {
+        const free = this.freePrayerTick;
+        this.freePrayerTick = false;
+        return free;
     }
 
     public isPrayerRunOutDeferred(): boolean {
@@ -2017,6 +2038,18 @@ export class Player extends Mobile {
 
     public setPlayerBot(playerBot: boolean): void {
         this.playerBot = playerBot;
+    }
+
+    /**
+     * What the plan a bot runs in sets for it (sdk.plan's `randomEvents` and `fullSpeed`); nothing set is the default for every bot.
+     * Meaningless for a real player: only code that already treats a bot apart asks.
+     */
+    public botRule(name: keyof BotRules): boolean {
+        return this.playerBot && this.botRules[name] === true;
+    }
+
+    public setBotRules(rules: BotRules): void {
+        this.botRules = rules;
     }
 
     public getSpecialAttackRestore(): SecondsTimer {

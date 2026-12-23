@@ -19,6 +19,7 @@ const EAST_CAVE = [21584, 2401, 3889];
 const OUTSIDE = [2401, 3888, 0], LANDING = [2394, 10300, 1], AFTER_CHARGE = [2393, 10295, 1];
 const BORK = 5827, SCENE_GUARDS = [2981, 2982], CAVE_GUARD = 1892, TROLLS = [5823, 5824, 5825, 5826];
 const KILLS = "quest.the_fremennik_isles.troll-kills";
+const FRIS_QUEST = 3311;
 const SEEN = "quest.the_fremennik_isles.cave-scene";
 const CHAMPION = 18, TEN_TROLLS = 19, COMPLETE = 340;
 const FADE = (161 << 16) | 1, MINIMAP = 6719, CUTSCENE_STATUS = 542, INVENTORY_TAB = (161 << 16) | 79, INVENTORY = 149;
@@ -80,6 +81,7 @@ function actor(t, { stage = CHAMPION, kills = 0, at = OUTSIDE, attributes = {} }
   });
   spy("sendTabInterface", (_slot, group) => { if (group === INVENTORY) f.mounted.add(INVENTORY_TAB); });
   spy("sendVarbit", (id, value) => {
+    if (id === FRIS_QUEST) f.wire = value;
     if (id === MINIMAP) note(value ? "minimap off" : "minimap on");
     if (id === CUTSCENE_STATUS) note(value ? "cutscene on" : "cutscene off");
   });
@@ -211,11 +213,13 @@ test("the scene plays on the recording's ticks, from the click to the real cave"
 
   const ready = f.end;
   assert.equal(heard(f)[0] - ready, 2, "Warriors, advance!");
+  assert.equal(f.wire, undefined, "no new value before the charge");
   read(f);
 
   const advance = f.end;
   until("the real cave", () => !f.inScene());
   assert.deepEqual(f.at(), AFTER_CHARGE);
+  assert.equal(f.wire, 310, "live's value for the fight");
   tick(6);
   assert.deepEqual(since(advance), [
     [0, "camera", 2394, 10292, 300, 4, 4], [2, "fade out"], [4, "minimap on"], [4, "cutscene off"], [4, "camera back"],

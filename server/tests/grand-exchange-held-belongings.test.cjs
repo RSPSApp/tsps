@@ -351,14 +351,140 @@ for (const delay of [1, 2]) {
   });
 }
 
-for (const delay of [2, 7]) {
-  test(`Desert Treasure II's last cell: items in Guide prices ${delay} ticks into the capture come back from its chest`, async (t) => {
-    const f = actor(t, [3510, 2970, 0]);
-    setStage(f, "desert_treasure_ii", 7);
-    f.player.setAttribute("desert-treasure-ii:medallions-placed", 0b1011);
-    f.player.setAttribute("desert-treasure-ii:medallions-found", 0b1111);
-    for (const id of [h.core.ItemIdentifiers.SUCELLUS_MEDALLION, SWORD]) f.player.getInventory().adds(id, 1);
-    await f.connection.dispatch([{ type: "object_option", id: 46743, x: 3511, y: 2970, clickType: 1 }]);
+const FILLER = [1265, 1267, 1269, 1271, 1273, 1275, 1205, 1277, 1279, 1281, 1283, 1285, 1287, 1289, 1291, 1293, 1295, 1297, 1299, 1301, 1303, 1305, 1307, 1309, 1311, 1313, 1315, 1317];
+/** Fills the pack behind the window, as things taken off do. */
+function fillPack(f) {
+  for (let i = 0; f.player.getInventory().getFreeSlots() > 0; i++) f.player.getInventory().adds(FILLER[i], 1);
+}
+const vaultDoor = { type: "object_option", id: 46743, x: 3511, y: 2970, clickType: 1 };
+/** With the last medallion a step from the vault's door, which the player walks to before the Figure strikes. */
+function atVaultDoor(t) {
+  const f = actor(t, [3510, 2970, 0]);
+  setStage(f, "desert_treasure_ii", 7);
+  f.player.setAttribute("desert-treasure-ii:medallions-placed", 0b1011);
+  f.player.setAttribute("desert-treasure-ii:medallions-found", 0b1111);
+  for (const id of [h.core.ItemIdentifiers.SUCELLUS_MEDALLION, SWORD]) f.player.getInventory().adds(id, 1);
+  return f;
+}
+const lastCell = (f) => Boolean(f.player.getAttribute("desert-treasure-ii:final-cell-active"));
+
+test("Desert Treasure II's last cell: Guide prices opened on the way to the door calls the click off, and the next one works", async (t) => {
+  const f = atVaultDoor(t);
+  await f.connection.dispatch([vaultDoor]);
+  h.tick(f);
+  await guidePrices(f);
+  h.ticks(f, 24);
+  assert.equal(lastCell(f), false);
+  swordBack(f);
+  f.player.needsPlacement = false;
+  await f.connection.dispatch([vaultDoor]);
+  h.ticks(f, 24);
+  assert.equal(lastCell(f), true);
+  swordHeld(f, "desert-treasure-ii:final-cell-gear");
+});
+
+/** The two cells: being taken there with a full pack behind Guide prices, and asking the chest. */
+const CELLS = {
+  "Ghorrock Prison": {
+    gear: "desert-treasure-ii:sucellus-prison-gear",
+    async taken(t) {
+      const f = actor(t, [2926, 10353, 0]);
+      f.player.getInventory().adds(SWORD, 1);
+      setStage(f, "desert_treasure_ii", 7);
+      f.player.setAttribute("desert-treasure-ii:sucellus-captain-accepted", true);
+      await f.connection.dispatch([{ type: "object_option", id: 49513, x: 2926, y: 10354, clickType: 1 }]);
+      h.ticks(f, 6);
+      f.player.needsPlacement = false;
+      f.player.moveTo(f.player.getPrivateArea().tile(40, 12, 2));
+      h.tick(f);
+      return f;
+    },
+    async chest(f) {
+      const request = { player: f.player, restored: false };
+      emit("dt2:sucellus-prison-return-stash", request);
+      assert.equal(request.restored, true);
+    },
+  },
+  "Desert Treasure II's last cell": {
+    gear: "desert-treasure-ii:final-cell-gear",
+    async taken(t) {
+      const f = atVaultDoor(t);
+      await f.connection.dispatch([vaultDoor]);
+      h.ticks(f, 4);
+      return f;
+    },
+    async chest(f) {
+      f.player.moveTo(new h.core.Location(3115, 9262, 0));
+      h.ticks(f, 2);
+      f.player.needsPlacement = false;
+      f.player.setAttribute("desert-treasure-ii:final-cell-gate-opened", true);
+      await f.connection.dispatch([{ type: "object_option", id: 48771, x: 3115, y: 9263, clickType: 1 }]);
+      h.ticks(f, 8);
+    },
+  },
+};
+const swordsLying = (f) => h.core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((g) => g.getItem().getId() === SWORD);
+
+for (const [cell, { gear, taken, chest }] of Object.entries(CELLS)) {
+  /** In the cell, with the sword that the full pack had no room for kept by the jailer. */
+  const lockedUp = async (t) => {
+    const f = await taken(t);
+    await guidePrices(f);
+    fillPack(f);
+    h.ticks(f, 24);
+    stillKept(f, "in the cell");
+    return f;
+  };
+  const stillKept = (f, when) => {
+    assert.deepEqual(f.player.getAttribute(gear)?.beside?.filter(([id]) => id === SWORD), [[SWORD, 1, null]], `kept ${when}`);
+    assert.equal(f.player.getInventory().getAmount(SWORD), 0, `not carried ${when}`);
+    assert.equal(swordsLying(f).length, 0, `not on the ground ${when}`);
+  };
+  /** The chest fills the pack again, so the sword lies beside the player, or in the prison's own copy waits for room. */
+  const chestGivesItBack = async (f) => {
+    await chest(f);
+    assert.equal(f.player.getAttribute(gear), null);
+    for (const id of FILLER.slice(0, 2)) f.player.getInventory().deleteNumber(id, 1);
+    h.ticks(f, 2);
+    const lying = swordsLying(f);
+    assert.equal(lying.length + f.player.getInventory().getAmount(SWORD), 1);
+    for (const g of lying) assert.ok(g.getPosition().getDistance(f.player.getLocation()) <= 1);
+  };
+
+  test(`${cell}: items in Guide prices that a full pack has no room for don't fall, and come back after the chest`, async (t) => {
+    await chestGivesItBack(await lockedUp(t));
+  });
+
+  test(`${cell}: what a full pack had no room for stays with the rest through a login, until the chest`, async (t) => {
+    const f = relog(t, await lockedUp(t));
+    h.ticks(f, 4);
+    stillKept(f, "after a login");
+    await chestGivesItBack(f);
+  });
+
+  test(`${cell}: what a full pack had no room for is not lost or left in a grave by a death there`, async (t) => {
+    const f = await lockedUp(t);
+    f.animations.length = 0; // the capture plays the fall too
+    f.player.setHitpoints(0);
+    h.ticks(f, 20);
+    assert.equal(f.animations.filter(({ id }) => id === 836).length, 1, "died");
+    f.player.needsPlacement = false;
+    stillKept(f, "after a death");
+    assert.ok(!f.player.getAttribute("gravestones:grave"), "no grave");
+    await chestGivesItBack(f);
+  });
+
+  test(`${cell}: an Ultimate Ironman's chest gives everything back too`, async (t) => {
+    const f = await lockedUp(t);
+    emit("ironman:set-mode", { player: f.player, mode: "ultimate" });
+    await chestGivesItBack(f);
+  });
+}
+
+for (const delay of [3, 7]) {
+  test(`Desert Treasure II's last cell: items in Guide prices ${delay} ticks after the click on the door come back from its chest`, async (t) => {
+    const f = atVaultDoor(t);
+    await f.connection.dispatch([vaultDoor]);
     h.ticks(f, delay);
     await guidePrices(f);
     h.ticks(f, 24);

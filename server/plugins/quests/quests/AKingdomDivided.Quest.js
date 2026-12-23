@@ -187,6 +187,25 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_ARREST = 146;
   const STAGE_CORONATION = 148;
   const STAGE_COMPLETE = 150;
+  /**
+   * Varbit 12296 only holds even values. These durable stages are sent as the value live has at that point (rsprox.com
+   * 832babad1e2b4c2d95c87d16d32050e7 for 2-18, 9405d6837b8244138374f753124a1f84 for 18-150). Every other stage is sent as it is.
+   */
+  const NATIVE_STAGES = new Map([
+    [STAGE_STARTED, 4], // talk to Commander Fullore
+    [STAGE_FULLORE_KINGSTOWN, 10], // on to the pub in Lovakengj; live has no such stage: 12, where Herbert replaces Veos, comes when Fuggy talks
+    [STAGE_FUGGY, 14], // talk to Cabin Boy Herbert
+    [STAGE_FULLORE_OUTSIDE, 26], // talk to Martin again
+    [STAGE_NOTE, 38], // read Rose's note
+    [STAGE_NOTE_READ, 40], // talk to Martin about it
+    [STAGE_SETTLEMENT, 54], // off to the Settlement Ruins; Martin is there from 52, and in Hosidius until 54
+    [STAGE_ASSASSIN, 56], // the assassin at the Settlement Ruins
+    [STAGE_SETTLEMENT_DONE, 66], // talk to Martin at the Settlement Ruins
+    [STAGE_FAUN, 68], // meet Martin at The Legless Faun
+    [STAGE_FAUN_TALK, 68],
+    [STAGE_BASEMENT, 80], // in the shack's basement; 82 comes when Rose has been found
+    [STAGE_LOOKOUT, 120], // talk to Commander Fullore at Xeric's Lookout
+  ]);
 
   const AGILITY_REQUIREMENT = 54;
   const THIEVING_REQUIREMENT = 52;
@@ -971,6 +990,9 @@ module.exports = function registerAKingdomDividedQuest(api) {
    * ordering. Asteros' respawn toggles are applied here as well.
    */
   const CONDITION_PREDICATES = new Map([
+    // Cabin Boy Herbert's "Can you take me somewhere?": "On non-members worlds:" and "On members worlds:".
+    ["8t_YGm", () => !api.core.WorldDefinition.isMembersWorld()],
+    ["umx2H4", () => api.core.WorldDefinition.isMembersWorld()],
     ["TSrl_5", (p) => !meetsRequirements(p)],
     ["XbjdFE", (p) => meetsRequirements(p)],
     ["_Vitw1", (p) => !held(p, ItemIdentifiers.A_DARK_DISPOSITION)],
@@ -1022,13 +1044,13 @@ module.exports = function registerAKingdomDividedQuest(api) {
     return out;
   }
 
-  /** `pick` keeps the part of the variant to play. */
-  function play(player, npcId, variant, page = PAGE, pick = (steps) => steps) {
+  /** `pick` keeps the part of the variant to play; `npc` is who it's with, where that matters (Herbert's trip). */
+  function play(player, npcId, variant, page = PAGE, pick = (steps) => steps, npc = null) {
     if (!variant) return false;
     const select = (steps) => inlineConditions(player, stripUnavailable(pick(steps)));
     const request = {
       player,
-      npc: null,
+      npc,
       npcId,
       page,
       variant,
@@ -1040,7 +1062,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     // Spawn ids the dialogue index does not know (and variants it cannot resolve)
     // still play: look the page up directly, as QuestRuntime.startTranscript does.
     try {
-      return startTranscript(api, player, npcId, page, variant, select);
+      return startTranscript(api, player, npcId, page, variant, select, npc);
     } catch {
       return false;
     }
@@ -1149,7 +1171,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     if (HERBERT_IDS.has(npcId)) {
       if (stage < STAGE_FUGGY || stage >= STAGE_JUDGE_DEAD) return false;
       event.handled = true;
-      play(player, 10934, "the-disgraced-councillor-s-escape-talking-to-cabin-boy-herbert");
+      play(player, 10934, "the-disgraced-councillor-s-escape-talking-to-cabin-boy-herbert", PAGE, undefined, event.npc);
       return true;
     }
 
@@ -2823,6 +2845,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     name: "A Kingdom Divided",
     varpId: VARP_AKD,
     varbitId: VARBIT_STAGE,
+    varbitValue: (stage) => NATIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,

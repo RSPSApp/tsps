@@ -14,21 +14,36 @@ test("each tab gets back the login's flags on its own components", () => {
   assert.equal(inventory.length, 1, "the inventory slots' flags");
   assert.ok(all.includes(inventory[0]));
   assert.equal(encodeGameframeTabSetup(387).length, 1, "the equipment quiver slot");
-  assert.equal(encodeGameframeTabSetup(116).length, 3, "the layout and the two attack options dropdowns");
-  assert.equal(encodeGameframeTabSetup(541).length, 1, "the prayer filter menu rows");
-  assert.equal(encodeGameframeTabSetup(218).length, 1, "the spellbook filter menu rows");
+  assert.equal(encodeGameframeTabSetup(116).length, 4, "the layout and the two attack options dropdowns, and the stone");
+  assert.equal(encodeGameframeTabSetup(541).length, 2, "the prayer filter menu rows and the stone");
+  assert.equal(encodeGameframeTabSetup(218).length, 2, "the spellbook filter menu rows and the stone");
   assert.deepEqual(encodeGameframeTabSetup(216), [], "emotes: none from the core (Emotes.plugin sends its own)");
 });
 
 test("the quest tab gets its journal back, with the character summary's flags", () => {
   const packets = encodeGameframeTabSetup(629);
-  // The journal's mount, then the four account summary rows' flags.
-  assert.equal(packets.length, 5);
+  // The journal's mount, then the four account summary rows' flags and the stone's.
+  assert.equal(packets.length, 6);
   const flags = encodeGameframeFlags(161).map((packet) => packet.toString("hex"));
   assert.ok(!flags.includes(packets[0].toString("hex")), "the first is the journal mount, not a flag");
   for (const packet of packets.slice(1)) assert.ok(flags.includes(packet.toString("hex")));
 });
 
+test("every layout enables the side tabs' right-click options on its own stones", async () => {
+  await require("../dist/game/cache/CachePipeline").CachePipeline.initialize(require("node:path").resolve(__dirname, ".."));
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { encodeWidgetSetFlags } = require("../dist/net/protocol/ClientProtocol");
+  for (const [root, name] of [[161, "toplevel_osrs_stretch"], [548, "toplevel"], [164, "toplevel_pre_eoc"], [601, "toplevel_osm"]]) {
+    const all = encodeGameframeFlags(root).map((packet) => packet.toString("hex"));
+    // The options live enables (rsprox 241/911413); of the journal stone's six only the first four have a name.
+    for (const [tab, options] of [[2, 4], [5, 2], [6, 2], [7, 6], [8, 4], [9, 2], [11, 4]]) {
+      let flags = 0;
+      for (let op = 1; op <= options; op++) flags |= 1 << op;
+      const stone = CacheDefinitions.getComponentId(`${name}:stone${tab}`);
+      assert.ok(all.includes(encodeWidgetSetFlags(stone, flags).toString("hex")), `${name}:stone${tab}`);
+    }
+  }
+});
 
 test("the optional summary is a discovered plugin with real world-switch semantics", t => {
   const path = require("node:path");

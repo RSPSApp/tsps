@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-23, branch fix/final-dawn-attala-keystone: once Lucius and Chimalli are dead the screen goes dark and Attala (14340) and three guards (14356, 14358, 14360) stand in the keystone chamber at stage 44, as recorded (rsprox 232/3128, 237/1162). A talk cut short starts again at her first line, and Servius is in Tal Teklan from stage 45 as the cache has it. Ours: where the chamber's two symbols lead at stage 44. Verified by server/tests/final-dawn-attala-keystone.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/TheFinalDawn.Quest.js"]
+}

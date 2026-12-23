@@ -64,6 +64,7 @@ const stumpIdByTreeId = new Map();
 const WOODCUTTING_ACTION_INTERVAL_TICKS = 4;
 const CHOP_ANIMATION_INTERVAL_TICKS = 4;
 const FIRST_ROLL_DELAY_TICKS = 2;
+const BUSY_VARBIT = 12393;
 const SWING_MESSAGE = "You swing your axe at the tree.";
 const NO_AXE_MESSAGE = "You need an axe to chop down this tree.<br>You do not have an axe which you have the woodcutting level to use.";
 /** The chop lines name the sulliuscep as such (rsprox recording 711); every other row is a "tree". */
@@ -463,6 +464,11 @@ const TREES = [
     logMessage: "You cut a branch from the Dramen tree.",
     // RSProx 105426/106212/106217: no swing line, the branch line is a game message (type 0)
     // and each click cuts one branch, then the player stops.
+    // rsprox.com: every one of 19 clicks (nine recordings) gives a branch two ticks after the swing, however soon after
+    // the last branch it comes (577cff7c3c554709a8a85bb1017992dc t2599-2613). The busy varbit is up on the tick between
+    // (f4478f73c7bc4581a3e045833ec148e6 t930-932).
+    surelyCuts: true,
+    birdNests: false,
     swingLine: false,
     logLineGame: true,
     singleYield: true,
@@ -1252,10 +1258,18 @@ function searchBirdNest(player, nestId) {
   return true;
 }
 
+/** The busy varbit while a sure cut is on its way (`surelyCuts`), sent only when it changes. */
+function sendBusy(player, state, busy) {
+  if ((state.busy ?? false) === busy) return;
+  state.busy = busy;
+  player.getPacketSender().sendVarbit(BUSY_VARBIT, busy ? 1 : 0);
+}
+
 function stopWoodcutting(activeSessions, player, resetAnimation = true) {
   if (!activeSessions.has(player)) {
     return;
   }
+  sendBusy(player, activeSessions.get(player), false);
   activeSessions.delete(player);
   if (resetAnimation) {
     player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
@@ -1422,6 +1436,11 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
     return false;
   }
 
+  // A second click while a sure cut is on its way doesn't start it over.
+  const current = tree.surelyCuts ? activeSessions.get(player) : null;
+  if (current?.objectId === treeObject.getId() && current.location.equals(location)
+    && current.privateArea === treeObject.getPrivateArea()) return true;
+
   player.getSkillManager()?.stopSkillable?.();
   stopWoodcutting(activeSessions, player, false);
   // reset() clears the face the object click set, so face the tree again - forced,
@@ -1460,7 +1479,7 @@ function startWoodcutting(player, treeObject, tree, activeSessions) {
  * felled tree leaves no timer (clearSkillingTimer): in 363 main-game captures the next tree rolled 2 after its swing.
  */
 function firstRollTick(player, tree) {
-  const ready = SkillingTimer.readyAt(player, woodcuttingTick);
+  const ready = tree.surelyCuts ? undefined : SkillingTimer.readyAt(player, woodcuttingTick);
   if (ready !== undefined && ready >= woodcuttingTick) return ready;
   return woodcuttingTick + scaledTicks(pluginApi, "Woodcutting", tree.firstRollTicks ?? FIRST_ROLL_DELAY_TICKS);
 }
@@ -1469,6 +1488,7 @@ function firstRollTick(player, tree) {
 function processWoodcuttingTick(activeSessions, currentTick, only = null) {
   for (const [player, state] of only ? [[only, activeSessions.get(only)]] : activeSessions) {
     if (!player || !player.isRegistered() || player.getHitpoints() <= 0) {
+      if (player?.isRegistered()) sendBusy(player, state, false);
       activeSessions.delete(player);
       continue;
     }
@@ -1559,13 +1579,14 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
     }
 
     if (currentTick < state.nextActionTick) {
+      if (state.tree.surelyCuts) sendBusy(player, state, true);
       continue;
     }
     // Content may chop faster ("skills:action-interval", a league relic's 2-tick pace).
     state.nextActionTick = currentTick + actionInterval(pluginApi, player, Skill.WOODCUTTING, "chop", state.tree.actionTicks ?? WOODCUTTING_ACTION_INTERVAL_TICKS);
     SkillingTimer.roll(player, state.nextActionTick, currentTick);
     // Content may turn a miss into a hit ("woodcutting:attempt", a league relic's second chance).
-    const attempt = { player, object: activeTree, logId: state.tree.logId, success: rollLog(player, state.tree, state.axe, state) };
+    const attempt = { player, object: activeTree, logId: state.tree.logId, success: state.tree.surelyCuts === true || rollLog(player, state.tree, state.axe, state) };
     pluginApi.emitCustomEvent("woodcutting:attempt", attempt);
     if (!attempt.success) {
       continue;
@@ -1576,7 +1597,9 @@ function processWoodcuttingTick(activeSessions, currentTick, only = null) {
     // tree's ent seed, which also takes the log's place (rsprox 1108 tick 12064).
     if (state.tree.logId >= 0 && !(state.tree.birdNests !== false && maybeDropBirdNest(player))
       && !EntSeeds.maybeGiveEntSeed(player, state.tree, state.location)) {
+      // A sure cut never skips its log, though a felling axe still uses its ration.
       const felling = fellingChop(player, state.axe);
+      if (state.tree.surelyCuts) felling.skipLog = false;
       rollForesterRationEnergy(player, state.axe, felling.bonus);
       const baseXp = treeBaseXp(player, state.tree, state.location) * lumberjackXpMultiplier(player);
       const xp = felling.bonus ? baseXp + baseXp / 10 : baseXp;

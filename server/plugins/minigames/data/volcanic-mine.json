@@ -160,6 +160,7 @@
     "retrieveTooPoor": "You need 150 x Numulite to retrieve your items.",
     "retrieveCharged": "Death charges you 150 x Numulite.",
 
+    "noSpace": "You don't have enough inventory space.",
     "_calibrated": "Not in any recording.",
     "mustPay": "You'll need to pay Pete before heading in.",
     "level": "You need a Mining level of 50 to enter the Volcanic Mine.",

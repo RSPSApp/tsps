@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Dragon Slayer I",
+  "note": "2026-12-23, branch fix/own-code-scene-tabs: the side tabs close in the voyage to Crandor and in Elvarg's first scene, and come back with the route map and with the end of the hold, as recorded. Escape, the run orb, the quest list and other clicks no longer close the line the voyage waits for, which held the player there until a relog (ours; no recording tries them). A death before the ship scene opens ends the voyage at the respawn. Verified by server/tests/own-scene-side-tabs.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/DragonSlayer.Quest.js",
+    "server/tests/own-scene-side-tabs.test.cjs"
+  ]
+}

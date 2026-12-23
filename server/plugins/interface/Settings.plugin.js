@@ -17,6 +17,7 @@ const {
 const { getWorldDefinition } = require("../../src/main/typescript/elvarg/game/definition/WorldDefinition");
 const { CacheDefinitions } = require("../../src/main/typescript/elvarg/game/cache/CacheDefinitions");
 const SettingVarpTransmit = require("./SettingVarpTransmit");
+const SideTabOptions = require("./SideTabOptions");
 
 const ROOT_INTERFACE = 161;
 const MAIN_MODAL_UID = (ROOT_INTERFACE << 16) | 16;
@@ -90,6 +91,10 @@ const XPDROPS_REFUSED_SOUND = 2277;
 // event (bit 23), as live does for these four on the settings tab (RSProx captures); without
 // it the sliders change the volume until relog. The browser forwards triggers regardless.
 const SETTINGS_SIDE_GROUP = 116;
+const SETTINGS_SIDE_TAB = 11;
+const SETTINGS_SIDE_PAGE_VARBIT = 9683; // settings_side_panel_tab: Controls, Audio, Display
+const SETTINGS_SIDE_PAGES = 3;
+const FIRST_PAGE_OPTION = 2;
 const SKULL_PREVENTION_SETTING = 206;
 const SKULL_PREVENTION_TOGGLE = (116 << 16) | 5; // settings_side:skull_prevention
 const TRANSMIT_TRIGGER = 1 << 23;
@@ -1060,6 +1065,15 @@ function enableVolumeSlidersLater({ player }) {
   return false;
 }
 
+/** The tab stone's Controls, Audio and Display: that page, with the tab shown (rsprox 241/911413 ticks 187, 191 and 194). */
+function settingsStoneOption({ player, opId }) {
+  const page = opId - FIRST_PAGE_OPTION;
+  if (!(page >= 0 && page < SETTINGS_SIDE_PAGES)) return false;
+  player.getPacketSender().sendVarbit(SETTINGS_SIDE_PAGE_VARBIT, page);
+  SideTabOptions.bringForward(player, SETTINGS_SIDE_TAB);
+  return true;
+}
+
 function enableVolumeSlidersOnTab({ player, group }) {
   if (group === SETTINGS_SIDE_GROUP) queueMicrotask(() => enableVolumeSliders(player));
 }
@@ -1072,20 +1086,13 @@ function releaseVolumeSlider({ player, buttonId, argsData, scriptTrigger }) {
   return true;
 }
 
-const settingRowMasks = new Map();
-
-/** The bits of a varp that settings.json rows keep as varbits. */
-function settingRowBits(varp) {
-  if (!settingRowMasks.has(varp)) {
-    let mask = 0;
-    for (const row of Object.values(SETTINGS)) {
-      if (row.varbit === undefined) continue;
-      const { baseVar, startBit, endBit } = CacheDefinitions.getVarbit(row.varbit);
-      if (baseVar === varp) mask |= (endBit - startBit >= 31 ? -1 : ((1 << (endBit - startBit + 1)) - 1)) << startBit;
-    }
-    settingRowMasks.set(varp, mask);
+/** The bits of a varp in which the mute buttons save their levels. */
+function savedLevelBits(varp) {
+  let mask = 0;
+  for (const { savedVarp, shift, bits } of VOLUME_MUTE_BUTTONS.values()) {
+    if (savedVarp === varp) mask |= ((1 << bits) - 1) << shift;
   }
-  return settingRowMasks.get(varp);
+  return mask;
 }
 
 function toggleMute({ player, buttonId }) {
@@ -1096,11 +1103,12 @@ function toggleMute({ player, buttonId }) {
   const packed = settings[mute.savedVarp] ?? 0;
   const volume = settings[mute.volumeVarp] ?? 0;
   if (volume > 0) {
-    // The varp also holds All Settings rows (3109 bit 31: "Make-X for darts and bolts"), which the
-    // server sets as varbits without touching the audio copy: their bits come from the varp as sent,
-    // the levels from the audio copy (only this button writes them; no client transmits 3109).
-    const rows = settingRowBits(mute.savedVarp);
-    const current = (packed & ~rows) | (player.getPacketSender().getVarp(mute.savedVarp) & rows);
+    // 3109 also holds an All Settings row (bit 31: "Make-X for darts and bolts") and "Disable prayer
+    // filtering" (bit 30, TabFilters), which the server sets as varbits without touching the audio copy:
+    // the levels come from the audio copy (only these buttons write them; no client transmits 3109),
+    // every other bit from the varp as sent.
+    const levels = savedLevelBits(mute.savedVarp);
+    const current = (packed & levels) | (player.getPacketSender().getVarp(mute.savedVarp) & ~levels);
     player.setAudioSetting(mute.savedVarp, (current & ~mask) | (volume << mute.shift));
     player.getPacketSender().sendConfig(mute.savedVarp, player.getAudioSettings()[mute.savedVarp]);
     player.applyAudioSettingFromClient(mute.volumeVarp, 0);
@@ -1605,6 +1613,8 @@ module.exports = {
       api.persistAttribute(keybindAttribute(tab.varbit), tab.defaultKey);
     }
     api.persistAttribute(keybindAttribute(ESC_CLOSES_VARBIT), 1);
+
+    api.onInterfaceActionButton(SideTabOptions.stones(SETTINGS_SIDE_TAB), settingsStoneOption);
 
     // "All Settings" button in the settings side panel, and its close button.
     api.onInterfaceActionButton(ALL_SETTINGS_SIDE_BUTTON, ({ player }) => openAllSettings(player));

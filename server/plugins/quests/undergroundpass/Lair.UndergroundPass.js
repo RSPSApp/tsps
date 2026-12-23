@@ -614,7 +614,7 @@ function register(api, common) {
       } else {
         common.message(player, "The soulless being bites into your arm.");
         player.forceChat("Aaarrgghh!");
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
+        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED).markAttack()]);
       }
       soulless?.forceChat("Kuluf Ali Monopiate!");
     });
@@ -751,8 +751,7 @@ function register(api, common) {
       execute: () => {
         new api.core.NpcDialogue(0, NPC.IBAN,
           "The doll? You mean to destroy Iban? No! I am the son of Zamorak! I can't die! And you... You are his slave now! Even if you kill me you will hear his calls forever! You have already fallen!",
-          "Iban", 617).send(player);
-        player.getPacketSender().sendString("", (231 << 16) | 5);
+          "Iban", 617).sendHeld(player);
       },
     }, true)));
     // No round until the speech's hold ends (t5733); its shout is then the recording's (t5735), and later
@@ -767,6 +766,17 @@ function register(api, common) {
   api.onObjectRoute((event) => {
     if (event.objectId !== LOC.ALTAR || event.itemId !== ITEM.DOLL) return;
     speaking.get(event.player)?.();
+  });
+  // Live holds the player from the tick the line opens (busy, t5709); here the step through the doors finishes first.
+  // A click on the world in between is dropped, so it can't close the line. The doll on the well still ends the speech
+  // once the player is inside the doors, and an inventory click still closes the line, as during the hold.
+  api.onCustomEvent("player:world-input", (event) => {
+    const { player, packet } = event;
+    if (!speaking.has(player) || held(player)) return;
+    if (packet.type === "inventory_action" || packet.type === "widget_target" || packet.target?.kind === "inventory") return;
+    const usedOn = packet.type === "item_on_object" ? packet.objectId : packet.target?.kind === "loc" ? packet.target.id : null;
+    if (packet.itemId === ITEM.DOLL && usedOn === LOC.ALTAR && player.getLocation().getX() < TEMPLE_ENTRY_X) return;
+    event.handled = true;
   });
 
   // ---- Iban's attack ----------------------------------------------------------------------------------
@@ -799,7 +809,7 @@ function register(api, common) {
   function boltHits(player, doorY) {
     common.gfx(player, SPOT.STUNNED, 124);
     common.anim(player, SEQ.STUNNED);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(5, 8), HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(5, 8), HitMask.RED).markAttack()]);
     common.sound(player, SOUND.human_hit_4, 20);
     common.sound(player, SOUND.firewave_hit);
     common.moveTo(player, [TEMPLE_ENTRY_X - 1, doorY ?? 4648, TEMPLE_Z]);
@@ -943,6 +953,10 @@ function register(api, common) {
 
   function itemAction(event) {
     const option = String(event.option ?? "").toLowerCase();
+    // Held in Iban's speech (or a fall), an item's option closes the box and does nothing else, as live
+    // (server/docs/dialogue-click-close.md, "Held boxes").
+    if ([ITEM.OLD_JOURNAL, ITEM.DOLL].includes(event.itemId) && ["read", "search"].includes(option)
+      && (held(event.player) || speaking.has(event.player))) { event.handled = true; return true; }
     if (event.itemId === ITEM.OLD_JOURNAL && option === "read") { event.handled = true; readJournal(event.player); return true; }
     if (event.itemId === ITEM.DOLL && option === "search") { event.handled = true; searchDoll(event.player); return true; }
     return undefined;

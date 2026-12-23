@@ -64,6 +64,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
   // Page, variants
@@ -117,6 +118,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   const LIGHT_AGAIN_VARIANT =
     "clothes-fit-for-a-king-attempting-to-light-the-spinning-machine-after-it-is-already-lit";
   const WEARING_CLOTHES_VARIANT = "clothes-fit-for-a-king-wearing-the-clothes";
+const CLOTHES_PICKUP_VARIANT = "clothes-fit-for-a-king-attempting-to-pick-up-exquisite-clothes-when-you-already-have-some";
+const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-trying-to-pick-up-the-axe-while-already-having-one";
   const SARO_FIRST_VARIANT = "boots-fit-for-a-king-talking-to-saro";
   const SARO_AGAIN_VARIANT = "boots-fit-for-a-king-talking-to-saro-again";
   const DROMUND_FIRST_VARIANT = "boots-fit-for-a-king-talking-to-dromund";
@@ -584,6 +587,11 @@ module.exports = function registerGiantDwarfQuest(api) {
     player.setAttribute(CLOTHES_ATTRIBUTE, value | 0);
   }
 
+  /** The clothes were made and are no longer carried, and Riki has not been given them. */
+  function lostClothes(player) {
+    return clothesState(player) >= CLOTHES_DONE && !hasItem(player, CLOTHES_ITEM) && !hasModelBit(player, MODEL_CLOTHES);
+  }
+
   function machineState(player) {
     return numberAttribute(player, MACHINE_ATTRIBUTE);
   }
@@ -822,7 +830,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (npcId === VERMUNDI_NPC_ID) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
       const clothes = clothesState(player);
-      if (clothes >= CLOTHES_DONE) return null;
+      // Lost clothes (dropped, destroyed, left behind): the OSRS Wiki says Vermundi makes them again for
+      // 200 coins. The machine stays lit, so her "started the engine" branch, the one with the payment, answers.
+      if (clothes >= CLOTHES_DONE) return lostClothes(player) ? VERMUNDI_BOOK_VARIANT : null;
       if (clothes >= CLOTHES_BOOK) return VERMUNDI_BOOK_VARIANT;
       if (clothes >= CLOTHES_TOLD) return VERMUNDI_RETURN_VARIANT;
       return VERMUNDI_FIRST_VARIANT;
@@ -950,13 +960,13 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "Cw1YG2":
         return lightingState.has(player) ? lightingState.get(player) === false : null;
       case "zBQbfw":
-        return machineState(player) < MACHINE_LOADED;
+        return machineState(player) < MACHINE_LOADED && clothesState(player) < CLOTHES_DONE;
       case "yrtfGJ":
         return hasItem(player, COAL_ITEM) && LOG_ITEMS.some((id) => hasItem(player, id));
       case "29VfFc":
-        return machineState(player) === MACHINE_LOADED;
+        return machineState(player) === MACHINE_LOADED && clothesState(player) < CLOTHES_DONE;
       case "C3OZ1G":
-        return machineState(player) >= MACHINE_LIT;
+        return machineState(player) >= MACHINE_LIT || clothesState(player) >= CLOTHES_DONE;
 
       // Boots fit for a king.
       case "oVsHBb":
@@ -1204,7 +1214,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) {
       if (lostRepairedAxe(player)) {
-        player.getInventory().adds(flag(player, FIXED_AXE_ATTRIBUTE) ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
+        // The OSRS Wiki's "The Giant Dwarf" page: Thurgo supplies another axe if lost, but the three sapphires
+        // have to be set again. Even after a full restoration it is the sharpened axe he gives back.
+        player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
       }
       return;
     }
@@ -2111,11 +2123,23 @@ module.exports = function registerGiantDwarfQuest(api) {
   }
 
   // ==========================================================================
-  // Ground items (the boots)
+  // Ground items (the boots, and a second set of clothes or a second axe)
   // ==========================================================================
 
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
+    // The OSRS Wiki's transcript of The Giant Dwarf has both refusals: the clothes (Exquisite clothes are not taken
+    // again while a set is carried) and the axe (any of the four, while one is carried).
+    if (groundItemId === CLOTHES_ITEM && hasItem(player, CLOTHES_ITEM)) {
+      event.handled = true;
+      startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, CLOTHES_PICKUP_VARIANT);
+      return;
+    }
+    if (AXE_ITEM_IDS.has(groundItemId) && [...AXE_ITEM_IDS].some((id) => hasItem(player, id))) {
+      event.handled = true;
+      startTranscript(api, player, SANTIRI_NPC_ID, PAGE, AXE_PICKUP_VARIANT);
+      return;
+    }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
     const at = event.location;
@@ -2212,60 +2236,57 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   function buildJournal(player, handle) {
     const stage = handle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>The boat I rode to Keldagrim crashed into the statue of King Alvis.</str>",
-        "<str>I helped Blasidar the sculptor rebuild it, gathering boots, clothes</str>",
-        "<str>and the king's axe, and joined a consortium company so its director</str>",
-        "<str>could sit atop the new statue.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_VELDABAN) {
-      return [
-        "<str>I promised the director of my company that I would speak for them</str>",
-        "<str>at the Consortium meeting.</str>",
-        "I should meet <col=800000>Commander Veldaban</col> west of the bank",
-        "and attend the meeting in the palace.",
-      ];
-    }
-    if (stage >= STAGE_CONSORTIUM) {
-      return [
-        "<str>Riki has the boots, clothes and axe, and Blasidar has built the</str>",
-        "<str>statue up to the neck.</str>",
-        "I need a company's <col=800000>director</col> to convince the Consortium",
-        "whose head the statue should receive.",
-      ];
-    }
+    if (stage >= STAGE_COMPLETE) return journal("complete");
+    if (stage >= STAGE_VELDABAN) return journal("veldaban");
+    if (stage >= STAGE_CONSORTIUM) return journal("consortium");
     if (stage >= STAGE_ITEMS) {
-      return [
-        "<str>Blasidar asked me to find a pair of boots, some clothes and a</str>",
-        "<str>battleaxe fit for King Alvis' statue.</str>",
-        "",
-        clothLine(player, "boots", hasItem(player, EXQUISITE_BOOTS_ITEM) || hasModelBit(player, MODEL_BOOTS)),
-        clothLine(player, "clothes", hasItem(player, CLOTHES_ITEM) || hasModelBit(player, MODEL_CLOTHES)),
-        clothLine(player, "battleaxe", hasItem(player, AXE_RESTORED_ITEM) || hasModelBit(player, MODEL_AXE)),
-      ];
+      return journal("items", { boots: bootsPart(player), clothes: clothesPart(player), axe: axePart(player) });
     }
-    if (stage >= STAGE_BLASIDAR) {
-      return ["I should speak to <col=800000>Blasidar the sculptor</col> in Keldagrim-East."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>The boat I rode to Keldagrim crashed into the statue of King Alvis.</str>",
-        "I should speak to <col=800000>Commander Veldaban</col> in the Black",
-        "Guard headquarters about helping to rebuild it.",
-      ];
-    }
+    if (stage >= STAGE_BLASIDAR) return journal("blasidar");
+    if (stage >= STAGE_STARTED) return journal("started");
     return [
       "I can start this quest by talking to the",
       "<col=800000>Dwarven Boatman</col> by the River Kelda, east of Rellekka.",
     ];
   }
 
-  function clothLine(player, label, done) {
-    return done ? `<str>I have the ${label} for the sculptor.</str>` : `I still need the <col=800000>${label}</col>.`;
+  function bootsPart(player) {
+    if (hasModelBit(player, MODEL_BOOTS)) return "given";
+    if (hasItem(player, EXQUISITE_BOOTS_ITEM)) return "pair";
+    if (hasItem(player, LEFT_BOOT_ITEM) || hasItem(player, RIGHT_BOOT_ITEM)) return "one";
+    if (bootsState(player) >= BOOTS_DROMUND) return "dromund";
+    return bootsState(player) >= BOOTS_SARO ? "saro" : "none";
+  }
+
+  function clothesPart(player) {
+    if (hasModelBit(player, MODEL_CLOTHES)) return "given";
+    const state = clothesState(player);
+    if (hasItem(player, CLOTHES_ITEM)) return "made";
+    // Lost clothes: Vermundi makes them again, so the journal is back at "ask Vermundi for the clothes".
+    if (state >= CLOTHES_DONE) return "lit";
+    if (state >= CLOTHES_BOOK) {
+      return machineState(player) >= MACHINE_LIT ? "lit" : machineState(player) >= MACHINE_LOADED ? "loaded" : "book-given";
+    }
+    if (hasItem(player, BOOK_ITEM)) return "book";
+    if (flag(player, LIBRARIAN_ATTRIBUTE)) return "librarian";
+    return state >= CLOTHES_TOLD ? "vermundi" : "none";
+  }
+
+  function axePart(player) {
+    // What the player carries decides the lines: a lost axe is back at "find King Alvis' axe" (Santiri, or
+    // Thurgo for one that was repaired, hands it back), and the sapphires and the sharpened blade show only on
+    // an axe that has them.
+    const carried = hasAnyAxe(player);
+    return {
+      state: hasModelBit(player, MODEL_AXE) ? "given"
+        : hasItem(player, AXE_RESTORED_ITEM) ? "restored" : carried ? "started" : "none",
+      sapphires: hasItem(player, AXE_SAPPHIRES_ITEM),
+      sharpened: hasItem(player, AXE_SHARPENED_ITEM),
+      librarian: flag(player, AXE_LIBRARIAN_ATTRIBUTE),
+      reldo: flag(player, AXE_RELDO_ATTRIBUTE),
+      thurgo: flag(player, PIE_ATTRIBUTE),
+      knightsSword: questComplete(player, KNIGHTS_SWORD),
+    };
   }
 
   const REWARD_XP = [

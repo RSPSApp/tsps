@@ -221,8 +221,12 @@ function firstClick(player, npcId) {
   PluginManager.emitNpcInteraction(event);
   return event;
 }
-function hook(player, npcId, name) {
-  PluginManager.emitCustomEvent('npc-dialogue:hook', { player, npcId, hook: name, handled: false });
+/** The guard's "Thanks a lot!", on which the quest starts (murder-mystery-start.test.cjs plays the whole talk). */
+function accepted(player, npcId) {
+  const event = { player, npcId, handled: false, step: { text: 'Thanks a lot!' },
+    playing: { page: 'Murder Mystery', variant: 'getting-started-talking-to-guard' } };
+  PluginManager.emitCustomEvent('npc-dialogue:line', event);
+  event.before?.();
 }
 const variant = (player, npcId) => PluginManager.emitNpcDialogueVariant({ player, npcId });
 
@@ -270,8 +274,8 @@ test('fresh stage 0: mansion ids play the quest page, guard starts, varps 192/19
       npcId: 6194, page: 'Murder Mystery', variant: 'getting-started-talking-to-guard',
     });
 
-    hook(player, 6194, 'quest:murder-mystery:start');
-    assert.equal(stage(quest, player), 1, 'start hook sets the durable stage');
+    accepted(player, 6194);
+    assert.equal(stage(quest, player), 1, 'the accepted line sets the durable stage');
     const murderer = player.attributes.get(MURDERER);
     assert.ok(murderer >= 1 && murderer <= 6);
     assert.equal(lastConfig(player, 192), 1, 'varp 192 carries the started stage');

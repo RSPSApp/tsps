@@ -5,7 +5,7 @@
 //   15373668, Tombs of Amascut 15439241, The Fractured Archive 15436280), as is all of The Blood Moon Rises (Wiki 15436903:
 //   Hardcore Ironmen lose their status "if they die at any point during the quest"), whose theatre rooms keep the items
 //   and whose forest, Wyrd and last Drakan fights call the death off;
-// - the Chambers of Xeric and the TzHaar Fight Pit are safe.
+// - the Chambers of Xeric, the TzHaar Fight Pit and the Knight Waves are safe (the last costs a Hardcore group a life).
 // Lunar Diplomacy's Dream World is in dream-world-restrictions.test.cjs.
 // Real engine: every plugin loaded, real logins, World ticks and deaths.
 process.env.DISABLE_PLAYER_BOTS = "1";
@@ -133,6 +133,7 @@ const DANGEROUS = {
   "The Blood Moon Rises' theatre rooms": { at: [3663, 3219, 0], enter: bloodMoon },
   "the Tombs of Amascut": { at: [3550, 5280, 0], enter: tombs },
   "the Fractured Archive": { at: [4128, 5559, 0], enter: archive },
+  "the Blood Moon Rises' Wyrd fight": { at: [3541, 3257, 0], enter: (_t, who) => bloodMoonFight(who, { stage: 90, step: "4G5OZg" }) },
 };
 
 async function gauntlet(player, corrupted) {
@@ -205,7 +206,6 @@ for (const [place, { at, enter }] of Object.entries(DANGEROUS)) {
  */
 const CALLED_OFF = {
   "the Sotfa Forest": { stage: 50, step: "OD8Uux", wakes: null },
-  "the Wyrd fight": { stage: 90, step: "4G5OZg", wakes: [3506, 9838, 0] },
   "the last fight with Lowerniel Drakan": { stage: 100, step: "t7FMNM", wakes: [2507, 7383, 0] },
 };
 
@@ -304,6 +304,22 @@ test("a death in the Chambers of Xeric leaves Hardcore status alone", (t) => {
   assert.equal(event.itemsLost, false);
   assert.equal(modeOf(player), "hardcore");
   assert.equal(has(player), LOAD.length);
+});
+
+test("a death in the Knight Waves leaves a Hardcore Ironman's status alone, and costs a Hardcore group a life", (t) => {
+  const Waves = require("../plugins/minigames/knightwaves/Common.KnightWaves");
+  t.mock.method(Waves, "kingsRansomComplete", () => true);
+  const inside = Waves.SPAWN;
+  const record = hardcoreGroup(t);
+  for (const [mode, lives] of [["hardcore", 2], ["group-hardcore", 1]]) {
+    const who = hardcore(t, [inside.x, inside.y, Waves.ROOM.z], mode);
+    assert.ok(Waves.inRoom(who.player), "in the room");
+    const event = die(who);
+    assert.equal(event.itemsLost, false);
+    assert.equal(modeOf(who.player), mode);
+    assert.equal(has(who.player), LOAD.length);
+    assert.equal(record.lives, lives);
+  }
 });
 
 test("a death in the TzHaar Fight Pit leaves Hardcore status alone", (t) => {

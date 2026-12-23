@@ -108,7 +108,9 @@ function captain({ sailing = 99, ranged = 99 } = {}) {
     sendMessage: (message) => sent.push(["sendMessage", message]),
     forceChat: (text) => { said.push(text); return player; },
     performAnimation: (anim) => anims.push(anim.getId()),
-    performGraphic() {},
+    graphics: [],
+    performGraphic(graphic) { this.graphics.push([0, graphic.getId()]); },
+    performGraphicInSlot(slot, graphic) { this.graphics.push([slot, graphic.getId()]); },
     setPositionToFace() { return player; },
     getLocation: () => location,
     setLocation: (next) => { location = next; return player; },
@@ -1060,6 +1062,7 @@ test("a netted corpse is pulled a tile a tick towards the player, then looted (r
     assert.ok(before > 1, "out where the net is thrown");
     Loot.harvest({ player, npc: osprey, clickType: 1, handled: false });
     assert.equal(player.anims.at(-1), 13273, "the net");
+    assert.deepEqual(player.graphics, [[1, 3519], [5, 3521]], "the throw and the impact both show");
     for (let i = 0; i < 3; i++) {
       tick();
       osprey.getMovementQueue().process();

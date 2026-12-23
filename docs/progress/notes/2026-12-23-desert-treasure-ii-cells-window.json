@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Desert Treasure II - The Fallen Empire",
+  "note": "2026-12-23, branch fix/desert-treasure-ii-last-cell: when the Ghorrock guard or the Mysterious Figure takes a player's things while Guide prices or a trade offer holds some of them, what a full inventory has no room for no longer falls where the player is taken from: it is kept with the rest, also through a login or a death there, and comes back after the cell's chest. A window opened on the way to the vault door calls the click off, as it does for any object, and the door works on the next click. Verified by server/tests/grand-exchange-held-belongings.test.cjs. Task statuses are unchanged."
+}

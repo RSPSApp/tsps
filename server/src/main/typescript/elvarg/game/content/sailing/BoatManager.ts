@@ -4,6 +4,7 @@ import { Location } from "../../model/Location";
 import type { PrivateArea } from "../../model/areas/impl/PrivateArea";
 import { Boat } from "./Boat";
 import { BoatDeckArea } from "./BoatDeckArea";
+import { hullCovers } from "./BoatCollision";
 import { tickBoat } from "./BoatMovement";
 import type { BoatDeckLoc, BoatPlacement, BoatSpec } from "./BoatSpec";
 import { packedHeadingToAngle } from "./HeadingUtils";
@@ -186,8 +187,9 @@ export class BoatManager {
 
     /**
      * Where on their deck an actor aboard should walk to come nearest a main-world actor: the
-     * walkable deck tile whose tile on the sea is closest to it. Undefined when not aboard, or
-     * when no deck tile is closer than where they stand (they're as near as the boat lets them).
+     * deck tile they can walk to (what's built on the boat can block one) whose tile on the
+     * sea is closest to it. Undefined when not aboard, or when no such tile is closer than where
+     * they stand (they're as near as the boat lets them).
      */
     public static deckTileToward(mobile: Mobile, target: Mobile): Location | undefined {
         const boat = BoatManager.getBoatAboard(mobile);
@@ -202,9 +204,10 @@ export class BoatManager {
             return Math.max(dx, dy);
         };
         const here = mobile.getLocation();
+        const reachable = BoatManager.reachableDeck(mobile, boat, spec);
         let best: Location | undefined;
         let bestDistance = distance(here.getX(), here.getY());
-        for (const tile of spec.walkableDeck) {
+        for (const tile of reachable) {
             const x = boat.deckBaseX + tile.x;
             const y = boat.deckBaseY + tile.y;
             const d = distance(x, y);
@@ -214,6 +217,29 @@ export class BoatManager {
             }
         }
         return best;
+    }
+
+    /** The deck tiles an actor aboard can walk to from where they stand, in the deck's own order. */
+    private static reachableDeck(mobile: Mobile, boat: Boat, spec: BoatSpec): Array<{ x: number; y: number }> {
+        const here = mobile.getLocation();
+        const area = mobile.getPrivateArea();
+        const key = (x: number, y: number) => `${x},${y}`;
+        const open = new Set(spec.walkableDeck
+            .filter(({ x, y }) => !RegionManager.blocked(new Location(boat.deckBaseX + x, boat.deckBaseY + y, here.getZ()), area))
+            .map(({ x, y }) => key(x, y)));
+        const found = new Set<string>();
+        const from = [{ x: here.getX() - boat.deckBaseX, y: here.getY() - boat.deckBaseY }];
+        // A diagonal step needs both tiles beside it clear, so straight steps find every tile.
+        for (let at = from.pop(); at; at = from.pop()) {
+            for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                const x = at.x + dx;
+                const y = at.y + dy;
+                if (!open.has(key(x, y)) || found.has(key(x, y))) continue;
+                found.add(key(x, y));
+                from.push({ x, y });
+            }
+        }
+        return spec.walkableDeck.filter(({ x, y }) => found.has(key(x, y)));
     }
 
     /**
@@ -287,6 +313,11 @@ export class BoatManager {
         if (level !== 0) return false;
         if (!RegionManager.isWater(new Location(x, y, 0))) return false;
         return (RegionManager.getClipping(x, y, 0, null) & (SOLID_OBJECT | RegionManager.BLOCKED_TILE)) === 0;
+    }
+
+    /** Whether the boat's hull, bow and all, covers a sea tile. */
+    public static isUnderHull(boat: Boat, x: number, y: number): boolean {
+        return hullCovers(boat, x, y);
     }
 
     /**

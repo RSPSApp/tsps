@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Sea Slug",
+  "note": "2026-12-23, branch fix/sea-slug-reward-rsprox-parity: Caroline's reward lands as the player says \"Thanks!\", and the message, jingle and scroll come once her last line is continued; the scroll shows the sea slug at live's zoom (400) and place (78,128), from seven rsprox.com recordings (revisions 241 to 243, normal worlds). Ours: a player who leaves the talk between the two gets the message, jingle and scroll once the talk, window or teleport in the way is over; a death or a logout drops them. Verified by server/tests/sea-slug-reward.test.cjs. Existing task statuses unchanged.",
+  "implementedIn": ["server/tests/sea-slug-reward.test.cjs"]
+}

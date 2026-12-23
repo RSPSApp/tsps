@@ -9,7 +9,8 @@
  * - The Collect option collects straight away.
  * - Before Royal Trouble, the transcript's "(Continues in / See After Royal Trouble section)"
  *   markers play that section's lines.
- * Resources go to the bank, as in OSRS; nothing is collected (and nothing lost) without room.
+ * Resources go to the bank, as in OSRS; nothing is collected (and nothing lost) without room. An Ultimate Ironman, who has
+ * no bank, collects none (Wiki, Ultimate Ironman Mode): Ghrim talks as with nothing gathered.
  *
  * Wiki: https://oldschool.runescape.wiki/w/Transcript:Advisor_Ghrim,
  * https://oldschool.runescape.wiki/w/Advisor_Ghrim
@@ -78,6 +79,15 @@ function spaceShort(player, collected) {
   return Math.max(0, needed - free, capped);
 }
 
+/** Whether content keeps them out of the bank (an Ultimate Ironman), which also tells them. */
+const bankRefused = (player) => Common.getApi().emitCanBank?.(player, "miscellania") === false;
+
+function isUltimate(player) {
+  const query = { player, mode: "none" };
+  Common.getApi().emitCustomEvent("ironman:mode", query);
+  return query.mode === "ultimate";
+}
+
 function hasNothing(player) {
   const kingdom = Common.catchUp(player);
   return !kingdom || kingdom.points <= 0;
@@ -135,9 +145,9 @@ function deliverClue(player) {
 function onDialogueCondition(event) {
   if (!isGhrim(event.definition) && event.npcId !== undefined && !isGhrimId(event.npcId)) return null;
   switch (event.stepId) {
-    case COND.nothingToCollect: return hasNothing(event.player);
-    case COND.bankFull: return shortFor(event.player) > 0;
-    case COND.bankHasRoom: return shortFor(event.player) === 0;
+    case COND.nothingToCollect: return isUltimate(event.player) || hasNothing(event.player);
+    case COND.bankFull: return !isUltimate(event.player) && shortFor(event.player) > 0;
+    case COND.bankHasRoom: return isUltimate(event.player) || shortFor(event.player) === 0;
     default: return null;
   }
 }
@@ -185,7 +195,7 @@ function onDialogueAction(request) {
     request.steps = DISTRIBUTING_EFFORT;
   } else if (request.stepId === ACTION.resourcesCollected) {
     request.handled = true;
-    collect(request.player);
+    if (!bankRefused(request.player)) collect(request.player);
   } else if (!request.handled && request.action === "open_interface" && request.target === MANAGE_TARGET) {
     request.handled = true;
     Interface.open(request.player);
@@ -224,6 +234,7 @@ function answerKingdomQuestion(player, npc, npcId, option) {
 /** Collect: straight to the bank, or Ghrim's line about the space. */
 function collectOption({ player }) {
   if (!Common.ruler(player)) return false;
+  if (bankRefused(player)) return true;
   if (hasNothing(player)) {
     player.sendMessage("Your subjects have not yet collected anything.");
     return true;

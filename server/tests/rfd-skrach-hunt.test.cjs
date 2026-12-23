@@ -236,7 +236,7 @@ test("the axe's box holds the player until it is gone, however it closes", (t) =
 test("the paid ogre boat: two chompies to Karamja, two herbs back, as ship journeys with the arrival message", (t) => {
   const I = core.ItemIdentifiers;
   const cond = (p, npcId, stepId, text) => PM.emitNpcDialogueCondition({ player: p, npcId, stepId, text, pages: ["Ogre boat"] });
-  const act = (p, npcId, stepId) => PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId, stepId, handled: false });
+  const act = (p, npcId, stepId, text) => PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId, stepId, text, handled: false });
 
   const p = player(t, 9380, 100);
   p.setLocation(new core.Location(2652, 2966, 0));
@@ -254,7 +254,9 @@ test("the paid ogre boat: two chompies to Karamja, two herbs back, as ship journ
   give(p, I.SNAKE_WEED, I.ROGUES_PURSE);
   assert.equal(cond(p, 6261, "jx9b44", "If the player does not have two snake weed or two Rogue's purse:"), false);
   assert.equal(cond(p, 6261, "SN91cd", "If the player has sufficient payment:"), true);
-  act(p, 6261, "Lt1Y5S");
+  const herbs = "You hand over two herbs and accept a ride from Fycie and Bugs on the makeshift boat.";
+  act(p, 6261, "w1q9SW", herbs);
+  assert.ok(messages.includes(herbs));
   assert.equal(p.getInventory().getAmount(I.SNAKE_WEED) + p.getInventory().getAmount(I.ROGUES_PURSE), 0);
   ticks(14);
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2652, 2966]);

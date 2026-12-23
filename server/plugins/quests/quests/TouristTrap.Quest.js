@@ -1,5 +1,6 @@
 const { createCamp } = require("../touristtrap/Camp.TouristTrap");
 const { createAna } = require("../touristtrap/Ana.TouristTrap");
+const { ownsAnywhere } = require("../OwnedItems.Quests");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 /**
  * The Tourist Trap (members).
@@ -1033,6 +1034,7 @@ module.exports = function registerTouristTrapQuest(api) {
       && Location.isSameTile(event.object?.getLocation?.(), CART_ANA_BARREL_LOCATION)
       && sentUpTrack(player)) {
       event.handled = true;
+      if (ana.tellsOnLift(player)) return;
       if (held(player, ANA_IN_A_BARREL_ITEM_ID) || player.getAttribute(CART_ANA_RETRIEVED_ATTRIBUTE)) {
         player.sendMessage("The barrel is empty.");
         return;
@@ -1048,7 +1050,7 @@ module.exports = function registerTouristTrapQuest(api) {
         player.sendMessage("This looks like an interesting mining barrel.");
         return;
       }
-      if (held(player, ANA_IN_A_BARREL_ITEM_ID) || ana.onLift(player)) {
+      if (ownsAnywhere(api, player, ANA_IN_A_BARREL_ITEM_ID) || ana.onLift(player)) {
         player.sendMessage("The barrel is empty.");
         return;
       }

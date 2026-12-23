@@ -20,11 +20,13 @@ No native playthrough recorded; natural completion pending.
 - **fixed, replayed through the agent MCP** Ana's way out of the mine (23 December 2026). Dropping the barrel with her
   in it, walking it out of the mine door or the camp gate, or losing it before this fix puts her back in the mine for
   the barrel to be used on her again; it used to leave the quest without her. Teleports, the cell window and the mine
-  carts refuse the player holding her. Both carts carry the player at any stage. The guard at the lift takes the barrel,
-  and only then does the winch raise it, once. The six bronze darts, the replacement pineapple, the slave's talk, the
-  cave guards, the unstarted player at the mine door and Irena's key with a full pack are fixed with it. Source: the imported transcript.
-  Covered by `server/tests/tourist-trap-escape.test.cjs`. The transcript lets a jump into the mine cart fail for a
-  little damage; no source gives the chance, so every jump lands.
+  carts refuse the player holding her, she can't be banked or alchemised, and away from the camp she won't be dropped.
+  Both carts carry the player at any stage. The guard at the lift takes the barrel, and only then does the winch raise
+  it, once. The six bronze darts, the replacement pineapple, the slave's talk, the cave guards, the unstarted player
+  at the mine door and Irena's key with a full pack are fixed with it. Source: the imported transcript and the Wiki's
+  "Ana in a barrel", which has a teleporting player drop her first where the transcript refuses the teleport; the
+  transcript is followed. No recording found. Covered by `server/tests/tourist-trap-escape.test.cjs`. The transcript
+  lets a jump into the mine cart fail for a little damage; no source gives the chance, so every jump lands.
 
 - **fixed, automated checks only** Follow-up player reports (10 December 2026): the male slave
   gives his introduction before the clothing offer, whose state is saved separately; the guard's

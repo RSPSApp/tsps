@@ -1,7 +1,8 @@
 "use strict";
 
 const { ownsAnywhere } = require("../OwnedItems.Quests");
-const { inMine, inCamp } = require("./Places.TouristTrap");
+const { inMine, inCamp, onGrounds } = require("./Places.TouristTrap");
+const { startDialogue } = require("../QuestRuntime");
 
 /**
  * Ana's way out of the mine in her barrel: the mine carts, the lift and its winch, and the guards who take her back.
@@ -36,10 +37,15 @@ const LIFT_AFTER_ANA = "the-deeper-mine-using-the-winch-after-using-ana-on-it";
 const WINCH_WITH_ANA = "returning-to-the-surface-operate-winch-with-ana-in-it";
 const WINCH_EMPTY = "returning-to-the-surface-operate-winch-after-retrieving-ana";
 
+/** Wiki, Ana in a barrel, Trivia: in the Kharidian Desert she won't be dropped, and she can't be alchemised. */
+const DESERT_LINE = "You can't drop me here! I'll die in the desert on my own. Take me to the Shantay pass near Al Kharid.";
+const ALCHEMY_LINE = "You can't do that to the poor girl!";
+const ANA_ON_LIFT_BARREL = "the-deeper-mine-searching-empty-barrel-by-the-mine-cart";
+
 /** The transcript's message boxes in those talks; its other messages are chat lines. */
 const BOXES = new Set([
   "fqWmQI", "nWfa_I", "VdbjA0", "etQ5Eh", "JFDeQF", "SahIvA", "yF-m8C", "nyJyPq", "OukbSI", "pc2kLU", "0j3nkW", "KzE1rz",
-  "WcYgpB", "ZbFD8D", "kqiJKI", "6_HqYX", "kWcncK", "9Cceh5", "0J6Db1", "Hg6ayn", "YTJEbE",
+  "WcYgpB", "ZbFD8D", "kqiJKI", "6_HqYX", "kWcncK", "9Cceh5", "0J6Db1", "Hg6ayn", "YTJEbE", "o1jTU6",
 ]);
 /** The failed jump, and how it ends: "bangs their head", "falls off". */
 const JUMP_FAILS = new Set(["FbX26s", "2hc9I9", "r5PAkW", "Sov0pp", "CCqjaW", "OvsTmK"]);
@@ -71,13 +77,20 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     applyVarbits(player);
   }
 
-  /** She gets out at once; the arrest is the talk's last step. Away from the guards only her own line fits. */
+  /**
+   * On the camp's grounds she gets out at once; the arrest is the talk's last step, and where no guard comes only her
+   * own line fits. Anywhere else she stays in the barrel until the quest is over.
+   */
   function drop(event) {
     const { player, itemId } = event;
-    if (itemId !== ANA_IN_A_BARREL || !smuggling(player)) return;
+    if (itemId !== ANA_IN_A_BARREL || stageOf(player) >= stages.COMPLETE) return;
     event.handled = true;
-    dragAway(player);
     const at = player.getLocation();
+    if (!smuggling(player) || !onGrounds(at)) {
+      startDialogue(api, player, { npcId: ANA_IN_BARREL_NPC }, [{ npc: [DESERT_LINE] }]);
+      return;
+    }
+    dragAway(player);
     read(player, DROPPED, ANA_IN_BARREL_NPC, inMine(at) || inCamp(at) ? undefined : (steps) => steps.slice(0, 1));
   }
 
@@ -86,6 +99,20 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     if (amount(player) < 1 || stageOf(player) >= stages.COMPLETE) return;
     event.allow = false;
     read(player, TELEPORT);
+  }
+
+  /** Wiki, Ana in a barrel, 13 June 2013: "Players can no longer bank Ana in a barrel." One banked before can be taken out. */
+  function refuseBanking(event) {
+    if (event.item?.getId?.() !== ANA_IN_A_BARREL) return;
+    event.allow = false;
+    // Ours: the server's usual refusal; the page gives no line.
+    if (!event.quiet) event.player.sendMessage("A magical force prevents you from banking this item!");
+  }
+
+  function refuseAlchemy(event) {
+    if (event.itemId !== ANA_IN_A_BARREL || !/alchemy/i.test(event.spellName ?? "")) return;
+    event.handled = true;
+    event.player.sendMessage(ALCHEMY_LINE);
   }
 
   /** A way out she can't be smuggled through: true, and its talk, for a player holding her. */
@@ -142,6 +169,9 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     return true;
   }
 
+  /** The barrel by the mine cart, while she waits on the lift. */
+  const tellsOnLift = (player) => onLift(player) && read(player, ANA_ON_LIFT_BARREL);
+
   function haulUp(player) {
     player.setAttribute(ON_LIFT_ATTRIBUTE, false);
     advance(player, stages.ANA_SURFACE);
@@ -196,6 +226,8 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
     api.persistAttribute(ON_LIFT_ATTRIBUTE, false);
     api.onItemDropPolicy(drop);
     api.onCanTeleport(refuseTeleport);
+    api.onCanBankItem(refuseBanking);
+    api.onSpellOnItem(refuseAlchemy);
     api.onObjectInteraction("Mine Cart", { Search: searchCart });
     api.onObjectInteraction("Winch bucket", { Use: useLift });
     api.onObjectInteraction("Winch", { Operate: operateWinch });
@@ -205,7 +237,7 @@ function createAna(api, { startTranscript, stages, stageOf, setStage, advance, a
   }
 
   return {
-    attach, settle, onLift,
+    attach, settle, onLift, tellsOnLift,
     stopsAtMineDoor: stopsAt(MINE_DOOR), stopsAtGate: stopsAt(CAMP_GATE), stopsAtWindow: stopsAt(CELL_WINDOW),
   };
 }

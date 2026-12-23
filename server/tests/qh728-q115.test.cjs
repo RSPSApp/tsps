@@ -1046,7 +1046,8 @@ test('the dart tip and the dart can fail, and the dart gives 10 Fletching XP', (
   assert.deepEqual(p.xp.filter(([skill]) => skill === core.Skill.FLETCHING), [[core.Skill.FLETCHING, 10]]);
 });
 
-test('the prototype dart hand-in keeps the technical plans the anvil needs', () => {
+test('the prototype dart hand-in keeps the technical plans the anvil needs', (t) => {
+  t.mock.method(Math, 'random', () => 0); // the forging roll succeeds
   const h = harness();
   const p = makePlayer();
   const K = core.ItemIdentifiers;

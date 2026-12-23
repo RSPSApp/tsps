@@ -103,6 +103,48 @@ test("a second click on Drop, and walking off from the talk, don't bring her bac
   anaIsBack(f);
 });
 
+test("away from the camp Ana won't be dropped, before the cart ride and after it, and she is an ordinary item once the quest is over", async (t) => {
+  for (const [at, stage] of [[[3270, 3060, 0], 24], [[3304, 3112, 0], 27]]) {
+    const f = actor(t, { at, stage, items: [I.ANA_IN_A_BARREL] });
+    const lines = await play(f, dropAna);
+    assert.ok(lines.some((line) => line.includes("You can't drop me here! I'll die in the desert on my own.")), JSON.stringify(lines));
+    assert.equal(has(f, I.ANA_IN_A_BARREL), 1);
+    assert.equal(onFloor(f, I.ANA_IN_A_BARREL), null);
+    assert.equal(h.stage(f), stage);
+  }
+  const done = actor(t, { at: [3304, 3112, 0], stage: 30, items: [I.ANA_IN_A_BARREL] });
+  await dropAna(done);
+  h.ticks(done, 2);
+  assert.equal(has(done, I.ANA_IN_A_BARREL), 0);
+});
+
+test("Ana can't be banked, one by one, by Deposit inventory or at a deposit box, nor alchemised", async (t) => {
+  const { Bank } = require("../dist/game/model/container/impl/Bank");
+  const banked = (f) => Bank.owns(f.player, I.ANA_IN_A_BARREL) && !has(f, I.ANA_IN_A_BARREL);
+  const f = actor(t, { at: [3304, 3112, 0], stage: 27, items: [I.ANA_IN_A_BARREL, I.BRONZE_DAGGER] });
+  f.player.getBank(f.player.getCurrentBankTab()).open();
+  const refused = () => chat(f).filter((line) => line === "A magical force prevents you from banking this item!").length;
+  Bank.deposit(f.player, I.ANA_IN_A_BARREL, slotOf(f, I.ANA_IN_A_BARREL), 1, false);
+  assert.equal(refused(), 1);
+  Bank.handleWidgetAction(f.player, { groupId: Bank.MAIN_INTERFACE_ID, childId: Bank.DEPOSIT_INVENTORY_CHILD, buttonNum: 1, slot: -1, itemId: -1 });
+  assert.equal(refused(), 2);
+  assert.equal(has(f, I.BRONZE_DAGGER), 0, "the rest is banked");
+  f.player.setInterfaceId(192);
+  h.PM.emitInterfaceActionClick({ player: f.player, buttonId: (192 << 16) | 31, groupId: 192, childId: 31, action: 1 });
+  assert.equal(refused(), 3);
+  assert.ok(!banked(f));
+  assert.equal(has(f, I.ANA_IN_A_BARREL), 1);
+
+  f.player.getPacketSender().sendInterfaceRemoval();
+const spell = h.core.CacheDefinitions.getSpellByName("High Level Alchemy");
+  h.ticks(f, 2);
+  await f.connection.dispatch([{ type: "widget_target", sourceWidgetId: spell.widgetId, sourceItemId: spell.itemId, sourceSlot: -1,
+    targetWidgetId: PACK, targetItemId: I.ANA_IN_A_BARREL, targetSlot: slotOf(f, I.ANA_IN_A_BARREL) }]);
+  h.ticks(f, 2);
+  assert.equal(chat(f).at(-1), "You can't do that to the poor girl!");
+  assert.equal(has(f, I.ANA_IN_A_BARREL), 1);
+});
+
 test("a save whose Ana was dropped is put right at login; one with her in the bank is left alone", (t) => {
   const login = (f) => h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
   const lost = actor(t, { at: [3302, 9465, 0], stage: 21 });
@@ -185,6 +227,10 @@ test("the lift: the guard helps with the barrel, and only then does the winch br
   assert.equal(h.stage(f), 23);
   const waiting = await bucket(f);
   assert.ok(waiting.some((line) => line.includes("operate that lift yourself")), JSON.stringify(waiting));
+  f.player.moveTo(new h.core.Location(3302, 9418, 0));
+  h.ticks(f, 2);
+  const beside = await play(f, object(2681, [3303, 9418], "Search"));
+  assert.ok(beside.some((line) => line.includes("Ana is in a barrel on the lift underground, she's not here!")), JSON.stringify(beside));
 
   up();
   assert.equal(varbit(f, 2808), 0, "no barrel beside the winch yet");

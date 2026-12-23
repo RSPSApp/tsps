@@ -136,3 +136,22 @@ test("leaving Brundt's talk before the market fight: it can be had again, with n
   await h.continueLine(f);
   assert.ok(h.quest().getStage(f.player) >= 77, "the fight starts");
 });
+
+// Brundt at the meeting place with the shield not yet handed over: the talk about a shield "left in the bank" is only for one that
+// is in a bank tab. A placeholder is not the shield, so with it carried he takes it (the pack check, not the bank's).
+const BRUNDT_SOUTH_EAST = 9266;
+for (const [where, keep, inTheBank] of [
+  ["only a bank placeholder, the shield carried", (player) => { carried(V_SHIELD)(player); banked(V_SHIELD, 0)(player); }, false],
+  ["carried", carried(V_SHIELD), false],
+  ["in the bank", banked(V_SHIELD), true],
+  ["only a bank placeholder and nothing carried", banked(V_SHIELD, 0), false],
+]) {
+  test(`Brundt at the meeting place with V's shield ${where}: ${inTheBank ? "asks for it from the bank" : "does not talk of the bank"}`, async (t) => {
+    const f = h.actor(t, { at: [2658, 3669, 0], stage: COMPONENTS, done: DONE });
+    keep(f.player);
+    const lines = [];
+    await h.talk(f, h.spawn(f, BRUNDT_SOUTH_EAST, [2658, 3670, 0]));
+    for (let i = 0; i < 40 && h.shown(f) && h.shown(f).who !== "menu"; i++) { lines.push(h.shown(f).text); await h.continueLine(f); }
+    assert.equal(lines.some((line) => /in the bank|left it in/i.test(line)), inTheBank, lines.join(" / "));
+  });
+}

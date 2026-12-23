@@ -536,18 +536,15 @@ for (const [beaten, what, box, moments] of [
   }
 }
 
-/** The seven recorded clicks between a form's death animation and its box: ticks since the rise, since the animation. */
+/** The recorded clicks between a form's death animation and its box that open the dolmen's box: ticks since the rise, since the animation. */
 const DOLMEN_CLICKS = [
-  ["be4024c7 t2254", 0, 119, 3, true],
-  ["be4024c7 t2257", 0, 122, 6, true],
-  ["be4024c7 t2319", 1, 54, 5, false],
-  ["be4024c7 t2410", 2, 84, 2, false],
-  ["961aabd8 t746", 0, 98, 3, false],
-  ["961aabd8 t814", 1, 58, 4, false],
-  ["961aabd8 t937", 2, 114, 3, true],
+  ["be4024c7 t2319", 1, 54, 5],
+  ["be4024c7 t2410", 2, 84, 2],
+  ["961aabd8 t746", 0, 98, 3],
+  ["961aabd8 t814", 1, 58, 4],
 ];
-for (const [tick, beaten, sinceRise, sinceFall, silent] of DOLMEN_CLICKS) {
-  test(`Nazastarool: the dolmen ${sinceFall} ticks after form ${beaten + 1} falls, ${sinceRise} after it rose, is ${silent ? "silent" : "its box"} (${tick})`, async (t) => {
+for (const [tick, beaten, sinceRise, sinceFall] of DOLMEN_CLICKS) {
+  test(`Nazastarool: the dolmen ${sinceFall} ticks after form ${beaten + 1} falls, ${sinceRise} after it rose, gives its box (${tick})`, async (t) => {
     const f = atDolmen(t, beaten);
     await touchDolmen(f);
     for (let i = 0; i < 10 && !form(f); i++) h.tick(f);
@@ -561,9 +558,8 @@ for (const [tick, beaten, sinceRise, sinceFall, silent] of DOLMEN_CLICKS) {
     h.ticks(f, sinceFall);
     await objectClick(f, DOLMEN, 1);
     assert.deepEqual([f.tick - rose, f.tick - fell], [sinceRise, sinceFall], "control: the recorded ticks");
-    assert.equal(lines(f).includes(SILENT), silent);
-    if (silent) assert.equal(h.shown(f), null);
-    else assert.match(h.shown(f)?.text ?? "", /^You touch the dolmen/);
+    assert.equal(lines(f).includes(SILENT), false);
+    assert.match(h.shown(f)?.text ?? "", /^You touch the dolmen/);
     // Its own box comes all the same, at its tick, and one next form after it.
     h.ticks(f, (beaten === 2 ? 4 : 7) - sinceFall);
     assert.match(h.shown(f)?.text ?? "", beaten === 2 ? /^You hear a disembodied voice/ : /^You defeat Nazastarool/);
@@ -571,9 +567,96 @@ for (const [tick, beaten, sinceRise, sinceFall, silent] of DOLMEN_CLICKS) {
     h.ticks(f, 3);
     assert.deepEqual(f.spawned.map((form) => form.getId()), [5353, 5354, 5355].slice(beaten, beaten + 2));
     h.ticks(f, 8);
-    if (!silent) assert.equal(f.cameraResetAt - rose - sinceRise, 11, "the shake ends 11 ticks after the box (be4024c7 t2330, t2421; 961aabd8 t757, t825)");
+    assert.equal(f.cameraResetAt - rose - sinceRise, 11, "the shake ends 11 ticks after the box (be4024c7 t2330, t2421; 961aabd8 t757, t825)");
   });
 }
+
+/** Opens the dolmen's box and returns its tick. */
+async function openDolmen(f) {
+  await objectClick(f, DOLMEN, 2);
+  assert.match(h.shown(f)?.text ?? "", /^You touch the dolmen/);
+  return f.tick;
+}
+// Ticks from the box to its continue. He rises six after it here, five to seven in the recordings.
+for (const [wait, tick] of [[2, "none"], [5, "961aabd8 t638-649"], [8, "be4024c7 t2120-2135, 59a6ff70 t5401-5415"], [9, "491323d8 t4542-4556"],
+  [11, "491323d8 t4710-4726"]]) {
+  test(`Nazastarool: the dolmen's box continued after ${wait} ticks: the shake ends as he rises, and not before eleven ticks (${tick})`, async (t) => {
+    const f = atDolmen(t);
+    const box = await openDolmen(f);
+    h.ticks(f, wait - 1);
+    await h.continueLine(f);
+    assert.equal(f.tick - box, wait, "control: the continue's tick");
+    let rose = null;
+    for (let i = 0; i < 16; i++) { h.tick(f); if (form(f)) rose ??= f.tick; }
+    assert.equal(rose - box, wait + 6, "control: he rose");
+    assert.deepEqual([f.cameraResets, f.cameraResetAt - box], [1, Math.max(11, wait + 6)]);
+  });
+}
+
+test("Nazastarool: the dolmen's box left open: the camera is still again by itself, and a later continue raises him without a shake", async (t) => {
+  const f = atDolmen(t);
+  const box = await openDolmen(f);
+  h.ticks(f, 14);
+  assert.deepEqual([f.cameraResets, f.cameraResetAt - box], [1, 12]);
+  await h.continueLine(f);
+  h.ticks(f, 12);
+  assert.equal(f.spawned.length, 1);
+  assert.equal(f.cameraResets, 1);
+});
+
+test("Nazastarool: a second dolmen box six ticks after the first shakes for its own eleven ticks", async (t) => {
+  const f = atDolmen(t);
+  await openDolmen(f);
+  h.ticks(f, 5);
+  const box = await openDolmen(f);
+  h.ticks(f, 3);
+  await h.continueLine(f);
+  h.ticks(f, 16);
+  assert.deepEqual([f.cameraResets, f.cameraResetAt - box], [1, 11]);
+});
+
+// The ghost is struck dead, falls a tick later, and the curse comes four ticks after that: on the fifth tick.
+for (const ticks of [1, 2, 3, 4, 5]) {
+  test(`Nazastarool: the dolmen clicked ${ticks} ticks after the ghost is struck dead ${ticks < 5 ? "gives its box" : "(the curse's tick) gives nothing more"}, and the remains are laid once`, async (t) => {
+    const f = atDolmen(t, 2);
+    await touchDolmen(f);
+    h.ticks(f, 8);
+    const { ItemOnGroundManager } = h.core;
+    const register = ItemOnGroundManager.registerLocation;
+    const laid = [];
+    t.mock.method(ItemOnGroundManager, "registerLocation", function (player, item, ...rest) {
+      if (item.getId() === CORPSE) laid.push(f.tick);
+      return register.call(this, player, item, ...rest);
+    });
+    strike(form(f), f.player);
+    const struck = f.tick;
+    h.ticks(f, ticks - 1);
+    if (ticks < 5) {
+      await openDolmen(f);
+      assert.equal(f.tick - struck, ticks, "control: the click's tick");
+      h.ticks(f, 5 - ticks);
+      assert.match(h.shown(f)?.text ?? "", /^You hear a disembodied voice/);
+    } else await objectClick(f, DOLMEN, 2);
+    h.ticks(f, 8);
+    assert.deepEqual(laid.map((tick) => tick - struck), [5]);
+    assert.equal(f.spawned.length, 1);
+  });
+}
+
+test("Nazastarool: the dolmen is silent while a form fights, and the fight goes on", async (t) => {
+  for (const beaten of [0, 1, 2]) {
+    const f = atDolmen(t, beaten);
+    await touchDolmen(f);
+    h.ticks(f, 8);
+    const npc = form(f);
+    await objectClick(f, DOLMEN, 2);
+    assert.equal(h.shown(f), null);
+    assert.ok(lines(f).includes(SILENT));
+    h.ticks(f, 8);
+    assert.equal(form(f), npc);
+    assert.equal(f.spawned.length, 1);
+  }
+});
 
 test("Nazastarool: a dead form lies there until its box (be4024c7 t2258, t2321, t2412)", async (t) => {
   for (const beaten of [0, 1, 2]) {

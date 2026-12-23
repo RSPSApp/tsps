@@ -113,12 +113,10 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5415, t5465, t5512,
   [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t648, t756, t823, all revision 243, and
   [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t4556, t4726, t4789, 242). Ours picks
-  one of the thirteen for every form. Between a form's fall and its box, a click on the dolmen gives either the
-  dolmen's box again or "The dolmen remains silent.". Of the seven such clicks recorded, only the ticks since the form
-  rose tell them apart: the box at 54 (be4024c7 t2319), 58 (961aabd8 t814), 84 (be4024c7 t2410) and 98 (961aabd8 t746),
-  silence at 114 (961aabd8 t937), 119 and 122 (be4024c7 t2254, t2257). Ours turns silent at 100, which is inferred. The
-  shake of such a box ends eleven ticks after it (be4024c7 t2330, t2421; 961aabd8 t757, t825). The dead form lies there
-  until its box (be4024c7 t2258). No form drops the remains: after the ghost, the chat lines, then the two boxes, and an
+  one of the thirteen for every form. Between a form's fall and its box, a click on the dolmen opens the
+  dolmen's box again; live does so on four of seven recorded clicks (see Not covered). The shake ends eleven ticks after
+  the dolmen's box (be4024c7 t2330, t2421; 961aabd8 t649, t757, t825), or as he rises if that is later (be4024c7 t2135,
+  59a6ff70 t5415, 491323d8 t4556, t4726). The dead form lies there until its box (be4024c7 t2258). No form drops the remains: after the ghost, the chat lines, then the two boxes, and an
   owned ground item 609 on 2893,9487 for 200 ticks (t4837-4842). Taking it sets 14 (t4850).
 - **The ending.** The remains on Bervirius' dolmen: the object box, the mist at 2767,9367, Rashiliyia (5352) for
   her two lines, then "Without warning the spirit of Rashiliyia disappears.", the mist again and the completion
@@ -161,6 +159,11 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 - Not captured: the smashed table and raft, the waterfall rocks, reading or dropping the stone-plaque, dropping the crystal, pommel or beads, the loose rocks' falling ceiling.
 - Yanni's fifth quote-menu option ("Is there anything else interesting to do around here?") lives on One Small
   Favour's page; the stage-9 Trufitus lines that differ from stage 8 are not split out.
+- The dolmen clicked between a form's death and its box: live opens the dolmen's box on four recorded clicks (54, 58, 84
+  and 98 ticks after the form rose: be4024c7 t2319, 961aabd8 t814, be4024c7 t2410, 961aabd8 t746) and says "The dolmen
+  remains silent." on three (114, 119 and 122: 961aabd8 t937, be4024c7 t2254, t2257). No recording shows why: the ticks
+  since the form rose, the ticks since the player's first cast at it and the number of casts each separate the two
+  groups. Ours always opens the box.
 - Ours, with no public recording: "The dolmen remains silent." while a form rises or fights, and a rise, a death box or
   the curse still to come being off once the player has left the tomb or died (the dolmen goes on from the forms beaten).
 

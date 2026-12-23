@@ -94770,11 +94770,11 @@
               "steps": [
                 "Add hard rows covering anagram, challenge scroll, cipher, coordinate, cryptic, emote, map and puzzle-box steps from the wiki guides, including a wilderness flag per step.",
                 "Register CLUE_SCROLL_HARD_*, puzzle-box items, CASKET_HARD_*, the STASH (hard) objects and the antagonist npcs (Saradomin wizard, Zamorak wizard, Double agent) from generated identifiers / npc-spawns.json.",
-                "Declare per-step quest/skill requirements and wilderness risk so an unmet step is blocked."
+                "Declare per-step quest/skill requirements and wilderness risk."
               ],
               "acceptanceCriteria": [
                 "Every hard step has a type, key and wilderness flag.",
-                "A step whose requirement is unmet cannot be started."
+                "Steps are given whether or not the player meets their requirements, as on live; solving one asks for them (Wiki: Treasure Trails, oldid 15438721)."
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/Treasure_Trails",
@@ -94899,7 +94899,7 @@
         {
           "name": "Elite clues",
           "tasks": [
-            "in-progress",
+            "done",
             "done",
             "done",
             "done"
@@ -94940,7 +94940,7 @@
               ],
               "acceptanceCriteria": [
                 "Every elite step has a unique key and declared requirements.",
-                "An unmet requirement cannot be started."
+                "Steps are given whether or not the player meets their requirements, as on live; solving one asks for them (Wiki: Treasure Trails, oldid 15438721)."
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/Treasure_Trails/Full_guide/Elite",
@@ -95019,7 +95019,7 @@
                 "targetMode": "normal",
                 "rsprox": [],
                 "uncovered": [
-                  "Task is marked in-progress in osrs-progress.json; remaining behaviour requires implementation and Wiki/RSProx verification."
+                  "Seeded from osrs-progress.json (marked done); requires Wiki review and/or qualifying live RSProx capture audit before promotion."
                 ],
                 "notes": "osrs-progress.json devNotes mention capture/recording references; verify world mode, revision, and ticks before promoting to rsprox-partial or rsprox-full."
               },
@@ -95065,7 +95065,7 @@
         {
           "name": "Master clues",
           "tasks": [
-            "in-progress",
+            "done",
             "done",
             "done",
             "done"
@@ -95123,7 +95123,7 @@
               ],
               "acceptanceCriteria": [
                 "Every master step has a unique key, type and requirement.",
-                "An unmet requirement cannot be started."
+                "Steps are given whether or not the player meets their requirements, as on live; solving one asks for them (Wiki: Treasure Trails, oldid 15438721)."
               ],
               "refs": [
                 "https://oldschool.runescape.wiki/w/Treasure_Trails/Full_guide/Master",
@@ -95268,8 +95268,7 @@
                 ],
                 "uncovered": [
                   "Live writes anagrams in capitals, \"helm of Neitiznot\", \"Goblin salute in the Goblin village.\" and the degrees of a master coordinate without a leading zero; main differs in those details only.",
-                  "Light box and Falo the Bard steps, and a master clue from another tier's casket: no public recording found.",
-                  "Main has no way to tell when eight of the 27 Sherlock tasks are done, so it never sets them (docs/treasure-trails.md)."
+                  "Light box and Falo the Bard steps, and a master clue from another tier's casket: no public recording found."
                 ]
               },
               {

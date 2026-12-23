@@ -36,9 +36,8 @@
  * - the six creatures follow docs/quests/eyes-of-glouphrie-creatures.md; the
  *   Brimstail-kills-his-creature case and the Wiki's last creature at the entrance are
  *   not simulated.
- * - cutscene stage directions (camera, maps, flashbacks) are chatbox text only, but for the
- *   sabotage and the machine's start (docs/quests/eyes-of-glouphrie-sabotage.md, -activation.md),
- *   Hazelmere's mind link (-mind-link.md) and the battle of Atarisundri (-battle.md).
+ * - the cutscenes follow docs/quests/eyes-of-glouphrie-mind-link.md, -battle.md, -banishment.md,
+ *   -sabotage.md and -activation.md.
  * - while this quest is in progress Hazelmere plays its variants; the shared Grand Tree
  *   dialogue resumes when it is not (Grand Tree registers after this quest).
  * - pre-sabotage machine clicks and the interface-less puzzle steps answer with short
@@ -60,6 +59,7 @@ const { createSabotage } = require("../eyesofglouphrie/Sabotage.EyesOfGlouphrie"
 const { createActivation } = require("../eyesofglouphrie/Activation.EyesOfGlouphrie");
 const { createMindLink } = require("../eyesofglouphrie/MindLink.EyesOfGlouphrie");
 const { createBattle } = require("../eyesofglouphrie/Battle.EyesOfGlouphrie");
+const { createBanishment } = require("../eyesofglouphrie/Banishment.EyesOfGlouphrie");
 const { createStory } = require("../eyesofglouphrie/Story.EyesOfGlouphrie");
 
 module.exports = function registerEyesOfGlouphrieQuest(api) {
@@ -235,7 +235,11 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const PROGRESS_STARTING = 35; // eyeglo_quest while the machine starts; it is 36 once the scene is over
   const MACHINE_STARTS = "The machine is now fully operational. Congratulations!";
 
-  const PROGRESS_BATTLE_TOLD = 10; // eyeglo_quest as Hazelmere begins his story
+  /** eyeglo_quest as Hazelmere begins his story, as he comes to Argento, and once Glouphrie is banished. */
+  const PROGRESS_BATTLE_TOLD = 10, PROGRESS_ARGENTO = 11, PROGRESS_BANISHED = 12;
+  /** The lines live counts them on. None is kept, so a login shows the stage's own value again. */
+  const COUNTED_LINES = [["Let us travel back in time", PROGRESS_BATTLE_TOLD], ["There was once a very special Spirit Tree", PROGRESS_ARGENTO],
+    ["So where's this Arposandra place", PROGRESS_BANISHED]];
 
   let quest;
   const repair = createRepair(api.core, { begins: REPAIR_BEGINS, fixed: REPAIR_FIXED, finish: finishRepair });
@@ -247,9 +251,12 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   const activation = createActivation(api, { reveals: showIzzie, finish: machineStarted, cut: machineStarted });
   const mindLink = createMindLink(api);
   const { battleMap, battle } = createBattle(api);
-  const battleStory = createStory({ page: PAGE, isNarrator: (npcId) => HAZELMERE_NPC_IDS.has(npcId), scenes: [
+  const { argento, council } = createBanishment(api);
+  const story = createStory({ page: PAGE, isNarrator: (npcId) => HAZELMERE_NPC_IDS.has(npcId), scenes: [
     { begin: "3TpRCR", play: battleMap }, // "A map appears showing armies..."
     { begin: "_3J5PV", end: "koSQGc", play: battle }, // "A flashback begins..." to its end
+    { begin: "4ZeKMa", end: "0UmpSQ", play: argento }, // "Another flashback about Argento..." to its end
+    { begin: "XoAOGC", end: "wVHN2j", play: council }, // "A final flashback..." to its end
   ] });
   // Cache 2757: the side layer is populated by interface_inv_init (149).
   const EXCHANGER_INTERFACE = 111, LOCK_INTERFACE = 145, MACHINE_INTERFACE = 189, DISC_SIDE_INTERFACE = 185;
@@ -827,13 +834,12 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     if (quest.getStage(request.player) === STAGE_MET_HAZELMERE) request.before = () => sabotage.play(request.player);
   }
 
-  /** Live counts the story's beginning; it is not kept, so a login shows the stage's own value again. */
+  /** Live counts how far Hazelmere's story has come. */
   function countStory(request) {
-    const { player } = request;
+    const { player, step } = request;
     if (!isHazelmere(request.npcId) || request.playing?.page !== PAGE || quest.getStage(player) !== STAGE_SENT_TO_HAZELMERE) return;
-    if (request.step.text?.startsWith("Let us travel back in time")) {
-      request.before = () => player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, PROGRESS_BATTLE_TOLD);
-    }
+    const counted = COUNTED_LINES.find(([words]) => (step.player ?? step.text)?.startsWith(words));
+    if (counted) request.before = () => player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, counted[1]);
   }
 
   /** Fill the wiki's "[player name]" blank in Brimstail's and Hazelmere's lines. */
@@ -1445,8 +1451,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleBrimstailPageLine);
   api.onCustomEvent("npc-dialogue:line", handleStoryLine);
   api.onCustomEvent("npc-dialogue:line", colourThought);
-  api.onCustomEvent("npc-dialogue:line", battleStory.line);
-  api.onCustomEvent("npc-dialogue:action", battleStory.action);
+  api.onCustomEvent("npc-dialogue:line", story.line);
+  api.onCustomEvent("npc-dialogue:action", story.action);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);

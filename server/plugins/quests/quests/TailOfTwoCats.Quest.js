@@ -429,10 +429,21 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     return amulet?.getId?.() === CATSPEAK_AMULET_ITEM_ID;
   }
 
-  /** The Sphinx's spare: for a player with a cat following (Wiki), and no amulet, enchanted or not, left anywhere. */
+  /**
+   * The Sphinx's spare: for a player with a cat following (Wiki), and no amulet, enchanted or not, left anywhere but on the
+   * ground, where more than one can lie (Wiki: Catspeak amulet, Trivia; Drop trick).
+   */
   function needsSpareAmulet(player) {
     return isQuestComplete(player, PREREQUISITE_KEY) && hasCatFollower(player)
-      && ![...CATSPEAK_AMULET_ITEM_IDS].some((itemId) => ownsAnywhere(api, player, itemId));
+      && ![...CATSPEAK_AMULET_ITEM_IDS].some((itemId) => ownsAnywhere(api, player, itemId, { ground: false }));
+  }
+
+  /** A second one can't be picked up by hand with one in the inventory; Telekinetic Grab takes it (Wiki, the same pages). The words are ours. */
+  function refuseSecondAmulet(event) {
+    if (event.source !== "pickup" || event.itemId !== CATSPEAK_AMULET_ITEM_ID || event.allow === false
+      || !held(event.player, CATSPEAK_AMULET_ITEM_ID)) return;
+    event.allow = false;
+    event.player.sendMessage("You already have a catspeak amulet.");
   }
 
   function hasHat(player) {
@@ -1417,6 +1428,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     buildJournal,
   });
 
+  api.onCustomEvent("ground-items:take", refuseSecondAmulet);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);

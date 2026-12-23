@@ -72,12 +72,11 @@ test("the spare at every stage of A Tail of Two Cats, once", async (t) => {
 });
 
 test("no spare while an amulet, plain or enchanted, is still the player's", async (t) => {
-  const { Equipment, Location } = core;
+  const { Equipment } = core;
   const places = {
     carried: (f, id) => f.player.getInventory().add(item(id), false),
     worn: (f, id) => f.player.getEquipment().setItem(Equipment.AMULET_SLOT, item(id)),
     banked: (f, id) => f.player.getBank(0).add(item(id), false),
-    "on the ground": (f, id) => core.ItemOnGroundManager.registerNonGlobal(f.player, item(id), new Location(...SOPHANEM)),
   };
   for (const [place, put] of Object.entries(places)) for (const id of [AMULET, ENCHANTED]) {
     await t.test(`${id === AMULET ? "plain" : "enchanted"}, ${place}`, async (s) => {
@@ -88,6 +87,33 @@ test("no spare while an amulet, plain or enchanted, is still the player's", asyn
       assert.equal(has(lines, "How very foolish."), place === "worn");
     });
   }
+});
+
+const drop = (f, id) => require("../dist/net/packet/impl/DropItemPacketListener").DropItemPacketListener
+  .drop(f.player, id, core.Inventory.INTERFACE_ID, f.player.getInventory().getItems().findIndex((entry) => entry?.getId() === id));
+const lying = (f) => core.ItemOnGroundManager.ownedBy(f.player.getUsername()).filter((ground) => ground.getItem().getId() === AMULET);
+
+test("a dropped amulet doesn't stop the spare; a second one comes up by Telekinetic Grab, not by hand", async (t) => {
+  const f = setUp(t, { stage: 3, prepare: (actor) => actor.player.getInventory().add(item(AMULET), false) });
+  drop(f, AMULET);
+  assert.deepEqual([amulets(f), lying(f).length], [0, 1]);
+  assert.ok(has(await f.ask([SPARE]), "The Sphinx hands you an amulet of catspeak."));
+  assert.equal(carried(f, AMULET), 1);
+
+  core.ItemOnGroundManager.pickup(f.player, lying(f)[0]);
+  assert.deepEqual([carried(f, AMULET), lying(f).length], [1, 1], "it stays on the ground");
+  assert.ok(f.messages.some((message) => message.text === "You already have a catspeak amulet."));
+
+  f.player.getInventory().adds(I.AIR_RUNE, 1).adds(I.LAW_RUNE, 1);
+  f.player.getSkillManager().setCurrentLevel(core.Skill.MAGIC, 99);
+  const { MagicOnItemPacketListener } = require("../dist/net/packet/impl/MagicOnItemPacketListener");
+  new MagicOnItemPacketListener().castGroundItem(f.player, AMULET, ...SOPHANEM.slice(0, 2), 1168);
+  h.ticks(f, 6);
+  assert.deepEqual([carried(f, AMULET), lying(f).length], [2, 0], JSON.stringify(f.messages.slice(-3)));
+
+  drop(f, AMULET); drop(f, AMULET);
+  core.ItemOnGroundManager.pickup(f.player, lying(f)[0]);
+  assert.deepEqual([carried(f, AMULET), lying(f).length], [1, 1], "the first by hand is fine");
 });
 
 test("a full inventory gets none, and asks again with a slot free", async (t) => {

@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Dwarf Cannon",
+  "note": "2026-12-22, branch fix/dwarf-cannon-chat-rsprox-parity: every recorded line of Captain Lawgof, Lollk, Nulodion and the player is sent with live's chat animation, by the talk it is in (server/plugins/quests/dwarfcannon/data/chat-animations.json, from seven rsprox.com recordings, among them eb578e8d t300-1280). Covered by server/tests/dwarf-cannon-chat.test.cjs. All tasks were already done; no status change."
+}

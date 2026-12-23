@@ -786,8 +786,10 @@ function canEquip(event) {
         || hasRule(event.player, DuelRule.NO_SHIELD) && event.item.getDefinition().isDoubleHanded())) event.allow = false;
 }
 function canUnequip(event) {
+  // One fun weapon may take another's place (canEquip has checked it); a shield or bare hands may not.
+  const funSwap = event.replacement?.getDefinition().getEquipmentType().getSlot() === Equipment.WEAPON_SLOT;
   if (event.player.getDueling().inDuel() && event.slot === Equipment.WEAPON_SLOT
-      && (hasRule(event.player, DuelRule.LOCK_WEAPON) || hasRule(event.player, DuelRule.FUN_WEAPONS))) event.allow = false;
+      && (hasRule(event.player, DuelRule.LOCK_WEAPON) || hasRule(event.player, DuelRule.FUN_WEAPONS) && !funSwap)) event.allow = false;
 }
 function shouldDrop(event) {
   if (event.player.getDueling().inDuel() || pendingSafeDeaths.has(event.player)) event.shouldDrop = false;

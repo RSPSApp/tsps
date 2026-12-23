@@ -92,7 +92,20 @@ const CAPTURE_CONFIRMED_REPLACEMENTS = new Map([
   ["1895:2691:3218:0", 1891],
   // Half a redberry pie, listed as the whole pie
   ["2333:3042:3952:0", 2325],
+  // Waxed sled, listed as the unwaxed one (CAPTURE_CONFIRMED_VERSIONS)
+  ["4084:2804:3785:0", 4083],
 ]);
+// Rows on a page with several versions of one item (one name, several ids), where the Wiki's spawn line does
+// not say which version lies there. The source leaves such a row without an id or a timer, so it stays held and
+// whatever the legacy data has on the tile is kept. A version named here is the one recordings show on that tile; the
+// row takes its id and its infobox timer. Keyed by page and tile, valued by the id.
+const CAPTURE_CONFIRMED_VERSIONS = new Map([
+  // Trollweiss Mountain's sled is the waxed one in all five recordings of it, never the unwaxed one
+  // (rsprox.com 6a2e12566b9e46298af1fce846130f3c, 8fa6a7185b82467daaa48024ce01b99b, 0fa27169aa2042b38b4e7adc9fb0ff7b,
+  // b42dff9d4d424090bf7645134461ba64, 78796958eaa94c7f876c99f2734fd7cf).
+  ["Sled:2804:3785:0", 4084],
+]);
+const VERSION_REASONS = new Set(["ambiguous-item-id", "missing-positive-infobox-respawn"]);
 // Wiki tiles that live recordings place one tile away (a normal-world recording beats the Wiki,
 // docs/quests/clock-tower/README.md): the white cog is added on 2577,9655 in rsprox 242/912009 (tick 10872, five
 // more adds and the pickup at 11471), 242/912116 and 242/912233, the Wiki lists it on 2578,9655.
@@ -257,11 +270,22 @@ export async function loadProjectedMapAreas() {
   }));
 }
 
+/** A row whose version recordings settle, with that version's id and timer; any other row, or one held for more, as it is. */
+function withConfirmedVersion(row) {
+  const id = CAPTURE_CONFIRMED_VERSIONS.get([row.page,row.x,row.y,row.plane].join(":"));
+  if (id === undefined || !row.unresolved_reasons.includes("ambiguous-item-id")) return row;
+  const version = row.item_versions?.find(candidate => candidate.id === id);
+  const respawn = Number(version?.respawn_raw);
+  if (!Number.isInteger(respawn) || respawn <= 0) return row;
+  return { ...row, id, infobox_respawn_ticks: respawn,
+    unresolved_reasons: row.unresolved_reasons.filter(reason => !VERSION_REASONS.has(reason)) };
+}
+
 export function importSpawns(source, existing) {
   if (source.schema !== 1 || !Array.isArray(source.rows) || !Array.isArray(existing)) {
     throw new Error("Expected source schema1 and an array of existing definitions");
   }
-  source = { ...source, rows: source.rows.map(row => {
+  source = { ...source, rows: source.rows.map(withConfirmedVersion).map(row => {
     const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
     const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
     const respawn = CAPTURE_CONFIRMED_RESPAWNS.get(rowKey(row));
@@ -405,7 +429,7 @@ export function importSpawns(source, existing) {
   const counts = {};
   for (const entry of report) counts[entry.status] = (counts[entry.status] ?? 0) + 1;
   return { definitions, report: { schema:1, sourceInputSha256:source.input_sha256,
-    policy:"Every source-clean ground row (not under a Scenery object spawns heading, no unresolved reason, no alias conflict, not owned by a quest or instance) with explicit infobox ticks and no tile override (capture-confirmed tiles with an untyped override take the infobox ticks); a different legacy item on a capture-confirmed tile is replaced; members rows carry the loader membership gate; rows with a same-item legacy spawn within two tiles are held for placement review; a single legacy entry on a row's exact tile takes the row's amount, timer and membership; legacy entries otherwise preserved except exact source-proven pickup reward projections and audited Temple of Ikov staff state reconciliation from pinned source (alias provenance retained).",
+    policy:"Every source-clean ground row (not under a Scenery object spawns heading, no unresolved reason, no alias conflict, not owned by a quest or instance) with explicit infobox ticks and no tile override (capture-confirmed tiles with an untyped override take the infobox ticks); a different legacy item on a capture-confirmed tile is replaced; a row the Wiki leaves open between versions of one item takes the version recordings show; members rows carry the loader membership gate; rows with a same-item legacy spawn within two tiles are held for placement review; a single legacy entry on a row's exact tile takes the row's amount, timer and membership; legacy entries otherwise preserved except exact source-proven pickup reward projections and audited Temple of Ikov staff state reconciliation from pinned source (alias provenance retained).",
     counts, rows:report } };
 }
 

@@ -2,7 +2,7 @@ import type { SampledAnimationDataset } from "../../common/gamemode/GamemodeCont
 import { SampledAnimationRegistry } from "../../custom/animations/SampledAnimationRegistry";
 import { CustomAnimationRegistry } from "../../custom/animations/CustomAnimationRegistry";
 import { getCustomDefinitions } from "../../custom/definitions/CustomDefinitionStore";
-import { ModuleThread, Pool, spawn } from "threads";
+import { ModuleThread, Pool } from "threads";
 import { QueuedTask } from "threads/dist/master/pool";
 import { WorkerDescriptor } from "threads/dist/master/pool-types";
 import { ObservablePromise } from "threads/dist/observable-promise";
@@ -20,17 +20,17 @@ import type { SdMapLoaderInput } from "../../render/loader/SdMapLoaderInput";
 import type { MinimapData } from "./MinimapData";
 import type { WorldMapTileInput, WorldMapTileReply } from "./WorldMapTileJob";
 import type { NpcPoseInput, NpcPoseResult } from "./NpcPoseJob";
+import { WorkerStarter } from "./WorkerStarter";
 
 type RenderDataWorkerThread = ModuleThread<RenderDataWorker>;
 type PoseReservation = { worker: WorkerDescriptor<RenderDataWorkerThread>; task: Promise<void>; finish: () => void };
 
-function spawnWorker(): Promise<RenderDataWorkerThread> {
+function createWorker(): Worker {
     // Keep this exact `new Worker(new URL(...))` shape so webpack emits a real
     // worker chunk. Do not wrap Safari in an importScripts/blob bootstrap:
     // production skips COEP on Safari, and blob workers break webpack's
     // relative importScripts for lazy chunks ("string did not match pattern").
-    const worker = new Worker(new URL("./RenderDataWorker.ts", import.meta.url));
-    return spawn<RenderDataWorker>(worker);
+    return new Worker(new URL("./RenderDataWorker.ts", import.meta.url));
 }
 
 export class RenderDataWorkerPool {
@@ -60,15 +60,17 @@ export class RenderDataWorkerPool {
     static create(size: number): RenderDataWorkerPool {
         // ponytail: serial map builds without sharing; shared buffers avoid ~200 MB per worker.
         size = canUseSharedArrayBuffer() ? size : 1;
-        const pool = Pool(() => spawnWorker(), size);
+        const starter = new WorkerStarter<RenderDataWorker>(createWorker);
+        const pool = Pool(() => starter.start(), size);
         const workers = pool["workers"] as WorkerDescriptor<RenderDataWorkerThread>[];
-        return new RenderDataWorkerPool(pool, workers, size);
+        return new RenderDataWorkerPool(pool, workers, size, starter);
     }
 
     constructor(
         readonly pool: Pool<RenderDataWorkerThread>,
         readonly workers: WorkerDescriptor<RenderDataWorkerThread>[],
         readonly size: number,
+        private readonly starter?: WorkerStarter<RenderDataWorker>,
     ) {}
 
     initCache(cache: LoadedCache, npcInstances: NpcInstance[]): void {
@@ -315,6 +317,9 @@ export class RenderDataWorkerPool {
         for (const cancel of this.npcPoseRequests) cancel();
         this.cancelWorldMapTiles(true);
         for (const reservation of this.npcPoseWorkers.values()) this.releasePoseWorker(reservation, false);
-        return this.pool.terminate();
+        if (!this.starter?.stop()) return this.pool.terminate();
+        // A worker that never ran leaves its promise pending: end the running ones, don't wait for it.
+        void this.pool.terminate(true);
+        return Promise.resolve();
     }
 }

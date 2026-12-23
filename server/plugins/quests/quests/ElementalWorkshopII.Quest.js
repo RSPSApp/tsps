@@ -223,6 +223,10 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     mindLevel: `You need a Smithing level of ${MIND_SMITHING_LEVEL} to work this metal.`, // Ours
     metalLevel: "You need a Smithing level of 20 to work this metal.", // Ours
     mindShieldMade: "Following the instructions in the book, you make a mind shield.", // capture tick 1471
+    // rsprox.com f0b763e5 t1672 and a1475de8 t1401, capture tick 1454; the Wiki has "an elemental mind helm".
+    mindHelmetMade: "Following the instructions in the book, you make a mind helmet.",
+    // rsprox.com f0b763e5 t908 and a1475de8 t727, capture tick 473; the Wiki has no comma.
+    clawMade: "Following the instructions from the schematic, you make an elemental claw.",
     shieldMade: "Following the instructions in the book, you make an elemental shield.", // Elemental Workshop I
     reach: "I can't reach that!",
   };
@@ -1297,7 +1301,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
    * Elemental Workshop I, the claw with the crane schematic while the crane still needs it, an
    * elemental helmet with the beaten book after this quest, and from a primed mind bar a mind
    * helmet (beaten book) or, after the quest or without the beaten book, a mind shield (slashed book).
-   * One choice is made at once; more open skillmulti ("What would you like to smith?").
+   * A choice, or bars for more than one, opens skillmulti (openWorkbench).
    */
   function recipes(player) {
     const list = [];
@@ -1340,16 +1344,19 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     });
   }
 
-  /** One recipe is made at once; more, or the claw even alone (f0b763e5 t897), are chosen from the menu. */
+  /**
+   * A single item is made at once: all six rsprox.com uses with one bar. With two bars the menu opens, even for one recipe
+   * (the claw, f0b763e5 t897; a1475de8 t717 has two recipes). Inferred: the shield and the helmets with two bars, the claw with one.
+   */
   function openWorkbench(player, preferredSlot, firstTicks) {
     const list = recipes(player);
     if (list.length === 0) return;
-    if (list.length === 1 && list[0].kind !== "claw") {
+    const most = Math.max(...list.map((recipe) => player.getInventory().getAmount(recipe.bar)));
+    if (list.length === 1 && most === 1) {
       startCrafting(player, list[0], 1, firstTicks, preferredSlot);
       return;
     }
     const byProduct = new Map(list.map((recipe) => [recipe.product, recipe]));
-    const most = Math.max(...list.map((recipe) => player.getInventory().getAmount(recipe.bar)));
     const at = player.getLocation().clone();
     const creation = new CreationMenu(list.length === 1 ? "How many would you like to smith?" : "What would you like to smith?", list.map((recipe) => recipe.product), {
       execute: (itemId, amount) => {
@@ -1413,11 +1420,11 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
       player.sendMessage(MESSAGE.shieldMade);
       api.emitCustomEvent("elemental-workshop-i:shield-made", { player });
     } else if (recipe.kind === "claw") {
-      player.sendMessage(line("into-the-workshop-making-an-elemental-claw"));
+      player.sendMessage(MESSAGE.clawMade);
     } else if (recipe.kind === "mindShield") {
       player.sendMessage(MESSAGE.mindShieldMade);
     } else if (recipe.kind === "mindHelmet") {
-      player.sendMessage(line("into-the-workshop-crafting-the-mind-helm-using-the-workbench-with-the-proper-items"));
+      player.sendMessage(MESSAGE.mindHelmetMade);
       api.emitCustomEvent("diary:task", { player, diary: "kandarin", task: "create-a-mind-helmet" });
       if (!quest.isComplete(player)) {
         // The note goes as the quest completes (tick 1454).

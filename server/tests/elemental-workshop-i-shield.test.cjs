@@ -22,6 +22,7 @@ const SCROLL_MODEL = (153 << 16) | 5;
 /** Elemental Workshop II: on the machine floor, and with the mind bar made. */
 const MACHINE_FLOOR = 6;
 const MIND_BAR_MADE = 10;
+const COMPLETE = 11;
 /** The menu's buttons (skillmulti 270:15 on). */
 const MENU_BUTTON = (270 << 16) | 15;
 let I;
@@ -29,7 +30,7 @@ let I;
 before(async () => { await h.start(); I = h.core.ItemIdentifiers; });
 after(h.stop);
 
-const smith = (t, at, bars = 1) => h.actor(t, at, { stage: READY, items: [[I.HAMMER], [I.SLASHED_BOOK], [I.ELEMENTAL_METAL, bars]] });
+const smith = (t, at) => h.actor(t, at, { stage: READY, items: [[I.HAMMER], [I.SLASHED_BOOK], [I.ELEMENTAL_METAL]] });
 const use = (f) => h.use(f, I.ELEMENTAL_METAL, ...BENCH);
 const on = (f, tick) => f.seen.filter(([at, line]) => at === tick && SHOWN.test(line)).map(([, line]) => line);
 
@@ -72,12 +73,25 @@ test("already at the bench the hammering starts at once and the shield comes fou
   assert.equal(h.count(f, I.ELEMENTAL_SHIELD), 1);
 });
 
-const HELMET = "chat Following the instructions in the book, you make an elemental mind helm."; // the Wiki's words
+// f0b763e5 t1672 and t908, a1475de8 t1401 and t727.
+const HELMET = "chat Following the instructions in the book, you make a mind helmet.";
+const CLAW = "chat Following the instructions from the schematic, you make an elemental claw.";
 /** A player with Elemental Workshop II at `stage`. */
 const smithTwo = (t, at, stage, items) => {
   const f = h.actor(t, at, { stage: READY, items: [[I.HAMMER], ...items] });
   QuestRuntime.getRegisteredQuests().findLast(({ key }) => key === "elemental_workshop_ii").setStage(f.p, stage);
   return f;
+};
+/** The [tick, packet text] of each menu the client is sent. */
+const watchMenus = (f) => {
+  const session = f.p.getSession();
+  const send = session.sendClientPacket.bind(session);
+  const menus = [];
+  session.sendClientPacket = (frame) => {
+    if (frame[0] === RUN_SCRIPT && frame.toString("latin1").includes("would you like to smith?")) menus.push([f.clock, frame.toString("latin1")]);
+    return send(frame);
+  };
+  return menus;
 };
 const lastStep = (f) => f.seen.findLast(([, line]) => line.startsWith("at "))[0];
 
@@ -99,20 +113,14 @@ for (const [name, from, ticks] of [["walked up", ABOVE, 3], ["already there", BE
 }
 
 // a1475de8 t715-727: walked up, the menu two ticks after the last step, the claw three after the choice.
-// f0b763e5 t895-908: standing, the menu on the click's tick though only the claw can be made, the claw three after the choice.
+// f0b763e5 t895-908: standing, two bars, the menu on the click's tick though only the claw can be made, the claw three after the choice.
 for (const [name, from, items, title, button] of [
   ["walked up", ABOVE, () => [[I.SLASHED_BOOK]], "What would you like to smith?|Elemental shield|Crane claw", 1],
   ["already there with the claw alone", BESIDE, () => [], "How many would you like to smith?|Crane claw", 0],
 ]) {
   test(`the menu, ${name}: the first claw comes three ticks after the choice, the next four ticks on`, async (t) => {
     const f = smithTwo(t, from, MACHINE_FLOOR, [[I.ELEMENTAL_METAL, 2], [I.CRANE_SCHEMATIC], ...items()]);
-    const session = f.p.getSession();
-    const send = session.sendClientPacket.bind(session);
-    const menus = [];
-    session.sendClientPacket = (frame) => {
-      if (frame[0] === RUN_SCRIPT && frame.toString("latin1").includes("would you like to smith?")) menus.push([f.clock, frame.toString("latin1")]);
-      return send(frame);
-    };
+    const menus = watchMenus(f);
     const clicked = f.clock;
     await use(f);
     h.tick(f, 6);
@@ -127,19 +135,59 @@ for (const [name, from, items, title, button] of [
     for (const [ticks, claws] of [[2, 0], [1, 1], [3, 1], [1, 2]]) {
       h.tick(f, ticks);
       assert.equal(h.count(f, I.CRANE_CLAW), claws);
+      if (ticks === 1) assert.equal(on(f, f.clock)[0], CLAW);
     }
   });
 }
 
-test("a claw chosen after being moved away from the bench is not made", async (t) => {
+// Inferred: every recorded use with one bar goes without the menu, but none is for the claw.
+test("one bar and the claw alone: no menu, the claw comes four ticks after the hammering starts", async (t) => {
   const f = smithTwo(t, BESIDE, MACHINE_FLOOR, [[I.ELEMENTAL_METAL], [I.CRANE_SCHEMATIC]]);
+  const menus = watchMenus(f);
+  await use(f);
+  h.tick(f);
+  assert.deepEqual(on(f, f.clock), ["anim 896", "sound 2721"]);
+  h.tick(f, 3);
+  assert.equal(h.count(f, I.CRANE_CLAW), 0);
+  h.tick(f);
+  assert.equal(h.count(f, I.CRANE_CLAW), 1);
+  assert.deepEqual(menus, []);
+});
+
+// Inferred from the claw with two bars (f0b763e5 t897): no public recording has two bars for these.
+for (const [name, stage, bar, book, product] of [
+  ["the elemental shield", MACHINE_FLOOR, "ELEMENTAL_METAL", "SLASHED_BOOK", "ELEMENTAL_SHIELD"],
+  ["the elemental helmet", COMPLETE, "ELEMENTAL_METAL", "BEATEN_BOOK", "ELEMENTAL_HELMET"],
+  ["the mind helmet", COMPLETE, "PRIMED_MIND_BAR", "BEATEN_BOOK", "MIND_HELMET"],
+]) {
+  test(`two bars and ${name} alone: the menu asks how many, and a click while hammering opens no other`, async (t) => {
+    const f = smithTwo(t, BESIDE, stage, [[I[bar], 2], [I[book]]]);
+    const menus = watchMenus(f);
+    await h.use(f, I[bar], ...BENCH);
+    h.tick(f, 6);
+    assert.equal(menus.length, 1);
+    assert.match(menus[0][1], /How many would you like to smith\?/);
+    assert.deepEqual(f.p.getCreationMenu().getItems(), [I[product]]);
+    assert.equal(h.count(f, I[product]), 0);
+    await f.connection.dispatch([{ type: "dialogue_continue", widgetId: MENU_BUTTON, childIndex: 1 }]);
+    h.tick(f);
+    await h.use(f, I[bar], ...BENCH);
+    h.tick(f, 2);
+    assert.equal(h.count(f, I[product]), 0);
+    h.tick(f, 7);
+    assert.deepEqual([h.count(f, I[product]), h.count(f, I[bar]), menus.length], [1, 1, 1]);
+  });
+}
+
+test("a claw chosen after being moved away from the bench is not made", async (t) => {
+  const f = smithTwo(t, BESIDE, MACHINE_FLOOR, [[I.ELEMENTAL_METAL, 2], [I.CRANE_SCHEMATIC]]);
   await use(f);
   h.tick(f);
   assert.ok(f.p.getCreationMenu());
   f.p.moveTo(new h.core.Location(3222, 3218, 0));
   await f.connection.dispatch([{ type: "dialogue_continue", widgetId: MENU_BUTTON, childIndex: 1 }]);
   h.tick(f, 5);
-  assert.deepEqual([h.count(f, I.CRANE_CLAW), h.count(f, I.ELEMENTAL_METAL)], [0, 1]);
+  assert.deepEqual([h.count(f, I.CRANE_CLAW), h.count(f, I.ELEMENTAL_METAL)], [0, 2]);
 });
 
 test("a cancelled task on any tick leaves the bar and the bench usable", async (t) => {
@@ -191,13 +239,14 @@ for (const [name, stop] of Object.entries(STOPS)) {
 }
 
 test("a second click while hammering makes one shield, and the bench works again afterwards", async (t) => {
-  const f = smith(t, BESIDE, 2);
+  const f = smith(t, BESIDE);
   await use(f);
   h.tick(f);
   await use(f);
   h.tick(f, 6);
   assert.equal(h.count(f, I.ELEMENTAL_SHIELD), 1);
   f.p.getPacketSender().sendInterfaceRemoval();
+  f.p.getInventory().adds(I.ELEMENTAL_METAL, 1);
   await use(f);
   h.tick(f, 5);
   assert.equal(h.count(f, I.ELEMENTAL_SHIELD), 2);

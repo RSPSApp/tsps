@@ -125,7 +125,7 @@ module.exports = function registerLostTribeQuest(api) {
   const BOOKMARK_ATTRIBUTE = "quest.the_lost_tribe.bookmark"; // the symbol book's spread, 0..5
   const BIT_RETURNED_BROOCH = 1 << 0;
   const BIT_GREETED = 1 << 1;
-  const BIT_BOOKMARK = 1 << 2; // the symbol book was given (its page is BOOKMARK_ATTRIBUTE)
+  // 1 << 2 is set in older saves: the symbol book was given.
   const BIT_HOLE2 = 1 << 3;
 
   const SIGMUND_ID = NpcIdentifiers.SIGMUND_13; // 5322, Lumbridge Castle
@@ -920,13 +920,12 @@ module.exports = function registerLostTribeQuest(api) {
       return;
     }
     if (stepId === TAKE_BOOK_ACTION_ID) {
-      if (!hasBit(player, BIT_BOOKMARK)) {
+      if (!hasSymbolBook(player)) {
         // A full inventory keeps the book on the shelf: no "You take the book" box.
         if (!giveItem(player, ItemIdentifiers.GOBLIN_SYMBOL_BOOK)) {
           event.end = true;
           return;
         }
-        setBit(player, BIT_BOOKMARK);
       }
       return;
     }
@@ -1206,15 +1205,21 @@ module.exports = function registerLostTribeQuest(api) {
     playVariant(player, SIGMUND_ID, "property-recovery-opening-sigmund-s-chest");
   }
 
+  /** In the inventory or bank; a lost one can be taken again. */
+  const hasSymbolBook = (player) => api.core.Bank.owns(player, ItemIdentifiers.GOBLIN_SYMBOL_BOOK);
+
   /**
    * The first search takes the book; the take box is where live ends it (ticks 363-369). Live
-   * searched it straight after the Duke, without asking Reldo first.
+   * searched it straight after the Duke, without asking Reldo first. A book lost before it was read
+   * can be taken again (ours). After the quest the shelf gives a missing one with the same line and box
+   * (232/03222, ticks 4628-4640; Wiki, Goblin symbol book, oldid=15319426).
    */
   function searchGoblinBookcase(event) {
     const { player } = event;
     const stage = quest.getStage(player);
     event.handled = true;
-    if ((stage !== STAGE_FIND_RELDO && stage !== STAGE_FIND_BOOK) || hasBit(player, BIT_BOOKMARK)) {
+    const onShelf = stage === STAGE_FIND_RELDO || stage === STAGE_FIND_BOOK || stage >= STAGE_COMPLETE;
+    if (!onShelf || hasSymbolBook(player)) {
       // rsprox 20261112T152024-5ab63b4, ticks 370-374: any other search, the book already taken.
       player.sendMessage("You search the bookcase...");
       later(player, BOOKCASE_EMPTY_TICKS, () => player.sendMessage("You find nothing of interest."));

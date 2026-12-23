@@ -109,9 +109,10 @@ export function parseOsrsMarkup(
                 continue;
             }
 
-            // <gt> and <lt> are the escapes for a literal > and < (a submenu's arrow is " <gt>")
-            if (tagContent === "gt" || tagContent === "lt") {
-                segments.push(makeSegment(tagContent === "gt" ? ">" : "<"));
+            // <gt>, <lt> and <at> are the escapes for a literal >, < and @ (a submenu's arrow is
+            // " <gt>"). Each is a segment of its own, so an @ never starts a macro when it is drawn.
+            if (tagContent === "gt" || tagContent === "lt" || tagContent === "at") {
+                segments.push(makeSegment(tagContent === "gt" ? ">" : tagContent === "lt" ? "<" : "@"));
                 i = tagEnd + 1;
                 continue;
             }

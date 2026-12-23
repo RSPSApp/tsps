@@ -57,3 +57,11 @@ test("a relog keeps the yell delay", (t) => {
   yell(again.p, "hello again");
   assert.ok(again.messages.some((message) => /^You must wait another \d+ seconds to do that\.$/.test(message)), "the delay survives the relog");
 });
+
+test("a yell is shown as typed", (t) => {
+  const { World } = require("../dist/game/World");
+  const { p, messages } = donator(t, "yeller2");
+  t.mock.method(World, "getPlayers", () => [p]);
+  yell(p, "Meet @red@ @ <u>GE");
+  assert.ok(messages.at(-1).endsWith(" yeller2: Meet <at>red<at> <at> <lt>u<gt>GE</col>"), messages.at(-1));
+});

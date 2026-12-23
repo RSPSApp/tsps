@@ -43,16 +43,17 @@ class TspsChatMessage(
     val modIcon: Int get() = Regex("""<img=(\d+)>""").find(from)?.groupValues?.get(1)?.toInt()?.plus(1) ?: 0
 
     /**
-     * The text with tsps's `<lt>` and `<gt>` turned back into the brackets typed. PLAYER_INFO chat
+     * The text with tsps's `<lt>`, `<gt>` and `<at>` turned back into what was typed. PLAYER_INFO chat
      * and the private, friends-chat and clan packets carry plain text, which the OSRS client
      * escapes itself as it decodes it.
      */
-    val plainText: String get() = ESCAPED_BRACKET.replace(text) { if (it.value == "<lt>") "<" else ">" }
+    val plainText: String get() = ESCAPE.replace(text) { ESCAPED.getValue(it.value) }
 
     companion object {
         private const val NO_PLAYER = 0xFFFF
 
-        private val ESCAPED_BRACKET = Regex("<lt>|<gt>")
+        private val ESCAPED = mapOf("<lt>" to "<", "<gt>" to ">", "<at>" to "@")
+        private val ESCAPE = Regex("<lt>|<gt>|<at>")
 
         /** tsps's NPC_SAY chat type (ClientProtocol.NPC_SAY = 116). */
         const val NPC_SAY = 116

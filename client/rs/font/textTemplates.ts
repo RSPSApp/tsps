@@ -23,7 +23,7 @@ const resolved = new Map<string, string>();
 /**
  * Text macros: a script names a piece of text once (`translations_set("or4", "<col=ff981f>")`)
  * and any text drawn or measured afterwards may place it as `@or4@`. A name no script has set
- * draws nothing. `<at>` is the escape for a literal @.
+ * draws nothing. `<at>` is the escape for a literal @, read with the tags as `<lt>` and `<gt>` are.
  */
 const macros = new Map<string, string>();
 const MACRO_NAME = /^[a-z0-9_]+$/i;
@@ -75,7 +75,8 @@ export function expandTextMacros(text: string): string {
 
 /**
  * Text as it is drawn and measured: macros placed, every `<strNAME=value>` definition removed,
- * every `<strNAME>` replaced, and `<at>` turned into @.
+ * and every `<strNAME>` replaced. `<at>` stays: text is resolved again as its parts are measured and
+ * drawn, and an @ put in here would be read as a macro's then.
  */
 export function resolveTextTemplates(text: string): string {
     return resolveText(text, false);
@@ -83,7 +84,7 @@ export function resolveTextTemplates(text: string): string {
 
 function resolveText(text: string, keepEscapes: boolean, placeMacros = true): string {
     if (!text) return text;
-    if (text.indexOf(DEFINITION_PREFIX) === -1 && text.indexOf("<int") === -1 && text.indexOf("<long") === -1 && text.indexOf("<bool") === -1 && text.indexOf("<cond,") === -1 && text.indexOf("@") === -1 && text.indexOf("<at>") === -1) return text;
+    if (text.indexOf(DEFINITION_PREFIX) === -1 && text.indexOf("<int") === -1 && text.indexOf("<long") === -1 && text.indexOf("<bool") === -1 && text.indexOf("<cond,") === -1 && text.indexOf("@") === -1) return text;
     const cached = keepEscapes ? undefined : resolved.get(text);
     if (cached !== undefined) return cached;
 
@@ -117,12 +118,11 @@ function resolveText(text: string, keepEscapes: boolean, placeMacros = true): st
         i = end + 1;
     }
     placed += place(pending + source.slice(i));
-    const out = keepEscapes ? placed : placed.replace(/<at>/g, "@");
     if (!keepEscapes) {
         if (resolved.size >= MAX_CACHED) resolved.delete(resolved.keys().next().value as string);
-        resolved.set(text, out);
+        resolved.set(text, placed);
     }
-    return out;
+    return placed;
 }
 
 /** Templates placed, with macros and `<at>` left as they are (for code that strips markup next). */

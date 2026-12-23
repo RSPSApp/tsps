@@ -31,6 +31,7 @@ class ChatTest {
         assertEquals("A <3 b>", TspsChatMessage("A <lt>3 b<gt>", 2, "Player", "", 1).plainText)
         // A typed "<lt>" arrives as "<lt>lt<gt>" and goes back to "<lt>", not "<".
         assertEquals("<lt>", TspsChatMessage("<lt>lt<gt>", 2, "Player", "", 1).plainText)
+        assertEquals("@red@ @ <at>", TspsChatMessage("<at>red<at> <at> <lt>at<gt>", 2, "Player", "", 1).plainText)
         assertEquals("No tags", TspsChatMessage("No tags", 2, "Player", "", 1).plainText)
     }
 

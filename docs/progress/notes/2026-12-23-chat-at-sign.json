@@ -1,0 +1,9 @@
+{
+  "item": "Client & interfaces/Chat interface & filters",
+  "note": "2026-12-23, branch fix/chat-text-macros: an @ typed in public, private, chat-channel, clan and Group Ironman chat, and in ::yell, shows as typed in the chatbox and overhead. ::yell shows < and > as typed too. The RuneLite gateway sends chat packets unescaped, as the official client escapes them itself. Verified by server/tests/chat-channel.test.cjs, clans.test.cjs, group-ironman.test.cjs, chat-autochat.test.cjs and yell-cooldown-relog.test.cjs, client/tests/text-macros.test.ts and overhead-text-escapes.test.ts, and the gateway's ChatTest and SocialTest. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/chat-channel.test.cjs",
+    "server/tests/chat-autochat.test.cjs",
+    "client/tests/text-macros.test.ts"
+  ]
+}

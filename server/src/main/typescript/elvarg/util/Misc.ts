@@ -136,7 +136,6 @@ export class Misc {
     ".net",
     ".org",
     "<img",
-    "@cr",
     "<img=",
     ":tradereq:",
     ":duelreq:",
@@ -316,12 +315,12 @@ export class Misc {
   }
 
   /**
-   * "<" and ">" as the fonts draw them literally. Chat goes out as tagged text, so a raw "<"
-   * would start a tag (`<img=1>` would draw a crown). Escape text a player typed once, last,
-   * after it is cut, filtered and sentence-cased.
+   * "<", ">" and "@" as the fonts draw them literally. Chat goes out as tagged text, so a raw "<"
+   * would start a tag (`<img=1>` would draw a crown) and a raw "@name@" is a text macro. Escape
+   * text a player typed once, last, after it is cut, filtered and sentence-cased.
    */
   public static escapeTags(text: string): string {
-    return text.replace(/[<>]/g, (bracket) => (bracket === "<" ? "<lt>" : "<gt>"));
+    return text.replace(/[<>@]/g, (char) => (char === "<" ? "<lt>" : char === ">" ? "<gt>" : "<at>"));
   }
 
   public static ucFirst(str: string): string {

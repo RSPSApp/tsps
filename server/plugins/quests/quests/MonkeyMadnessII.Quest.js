@@ -872,7 +872,8 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
           if (at.getZ() !== to.getZ()) continue; // another floor: they wait
           const near = at.getZ() === to.getZ() && Math.max(Math.abs(at.getX() - to.getX()), Math.abs(at.getY() - to.getY())) <= STRONGHOLD_ASSAULT_REACH;
           if (near) {
-            if (!engaged.has(gorilla)) {
+            // Once to begin with (calling it every tick stops the swings), and again when it has lost the player (a short teleport).
+            if (!engaged.has(gorilla) || gorilla.getCombat().getTarget?.() !== player) {
               engaged.add(gorilla);
               gorilla.setScriptedMovement(false);
               gorilla.setSpawnPosition(at); // the leash it would otherwise keep to where it came in

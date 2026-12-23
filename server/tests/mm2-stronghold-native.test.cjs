@@ -216,3 +216,16 @@ test('talking to her while she follows works from her own click', async t => {
   assert.ok(said.includes('chapter-iv-talking-to-nieve-talking-to-nieve-while-she-is-following-you'), 'her following lines play: ' + said);
   assert.equal(nieves(f).length, 1, 'still one follower');
 });
+
+test('a gorilla that lost the player after a short teleport walks up and fights again', async t => {
+  const f = actor(t); recruit(f);
+  const hits = [];
+  PM.createApi('StrongholdRefight' + (++serial)).onCustomEvent('combat:damage-applied', e => { if (e.target === f.p && gorillas(f).includes(e.hit.getSource?.())) hits.push(e.hit.getDamage()); });
+  safeTick(40, f);
+  assert.ok(hits.length > 0, 'they were fighting');
+  f.p.moveTo(new core.Location(2447, 3447, 0)); // a few tiles on: inside the six they keep to
+  hits.length = 0;
+  safeTick(40, f);
+  assert.ok(hits.length > 0, 'and they fight again');
+  assert.ok(gorillas(f).some(g => g.getCombat().getTarget() === f.p), 'one has the player as its target');
+});

@@ -12,7 +12,8 @@ const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
 const { data } = Common;
 const STASH_KEY = "pete-kayer:stash";
 const SCOREBOARD = "pvptut_scoreboard_ui";
-const SCOREBOARD_SLOT = "toplevel_osrs_stretch:pvp_icons";
+/** Ends short of the side panel and the minimap, which the scoreboard doesn't keep clear of by itself. */
+const SCOREBOARD_SLOT = "toplevel_osrs_stretch:overlay_hud";
 const NO_CHALLENGE = -1;
 const PETE_REACH = 5;
 /** The client's own maximum for the health orb in a challenge (orbs_update_health). */
@@ -296,7 +297,7 @@ function finish(player, left) {
   stash.restore(player);
   handBack(player, gained);
   sendActive(player, NO_CHALLENGE);
-  Common.api.emitCustomEvent("pvp-icons:remount", { player });
+  player.getPacketSender().closeSubInterface(Common.core.CacheDefinitions.getComponentId(SCOREBOARD_SLOT));
   session.area.destroy();
 }
 

@@ -222,7 +222,23 @@ test("poison, an unused Vengeance and a Tele Block wait outside, and nobody tele
   assert.equal(f.p.getPoisonDamage(), 6);
   assert.equal(f.p.hasVengeanceReturn(), true);
   assert.ok(f.p.getCombat().getTeleblockTimer().secondsRemaining() > 0);
-  assert.equal(f.sender.isSubInterfaceOpen(D().getInterfaceId("pvp_icons")), true, "the Wilderness block is back in its slot");
+});
+
+test("the scoreboard has the slot beside the minimap, leaves the Wilderness block alone, and goes with the challenge", async (t) => {
+  const f = actor(t);
+  const open = (name) => f.sender.isSubInterfaceOpen(D().getInterfaceId(name));
+  const slots = [];
+  const mount = f.sender.sendSubInterface;
+  f.sender.sendSubInterface = function (target, group, ...rest) {
+    if (group === D().getInterfaceId("pvptut_scoreboard_ui")) slots.push(target);
+    return mount.call(this, target, group, ...rest);
+  };
+  f.sender.sendSubInterface(D().getComponentId("toplevel_osrs_stretch:pvp_icons"), D().getInterfaceId("pvp_icons"), 1);
+  await startPrayer(t, f);
+  assert.deepEqual(slots, [D().getComponentId("toplevel_osrs_stretch:overlay_hud")]);
+  assert.deepEqual([open("pvptut_scoreboard_ui"), open("pvp_icons")], [true, true]);
+  Session.end(f.p);
+  assert.deepEqual([open("pvptut_scoreboard_ui"), open("pvp_icons")], [false, true]);
 });
 
 test("a fight stays locked until the basics are complete, whatever the client sends", async (t) => {

@@ -172,6 +172,7 @@ for (let index = 0; index < FLOORS.length; index++) {
 }
 
 test("as captured: walking up, a door opens two ticks after the last step, and moves the player a tick later (rsprox 339, ticks 1148-1151)", async (t) => {
+  t.mock.method(Math, "random", () => 0.5); // the door asks, as in the file's other cases
   doorsOf(2);
   const f = actor(t);
   place(f, 2135, 5263);
@@ -189,6 +190,7 @@ test("as captured: walking up, a door opens two ticks after the last step, and m
 });
 
 test("a second click while the door opens does not turn the player back", async (t) => {
+  t.mock.method(Math, "random", () => 0.5); // the door asks, as in the file's other cases
   doorsOf(2);
   const f = actor(t);
   place(f, 2132, 5256);
@@ -204,6 +206,7 @@ test("a second click while the door opens does not turn the player back", async 
 });
 
 test("a player moved elsewhere while the door opens stays there", async (t) => {
+  t.mock.method(Math, "random", () => 0.5); // the door asks, as in the file's other cases
   doorsOf(2);
   const f = actor(t);
   place(f, 2132, 5256);

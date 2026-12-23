@@ -1,6 +1,6 @@
 {
   "item": "Quests/Enakhra's Lament",
-  "note": "2026-12-23, branch fix/enakhra-limb-door-scenes: the four scenes the limb doors play are staged as recorded (rsprox 243/923317, ticks 1773-2021), in a private copy of the temple's top floor with the recorded cast, camera, spells, sounds and timed lines; before, all four played in the hall below with click-through lines. The door opens on the next click, as recorded. Verified by server/tests/enakhras-lament-world.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-23, branch fix/enakhra-limb-door-scenes: the four scenes the limb doors play are staged as recorded (rsprox 243/923317, ticks 1773-2021), in a private copy of the temple's top floor with the recorded cast, camera, spells, sounds and timed lines; before, all four played in the hall below with click-through lines. The limb is taken and the lock set as the scene ends, so a scene that is left early plays again. The limb and sigil doors open on the next click, with their recorded sounds. Verified by server/tests/enakhras-lament-world.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/plugins/quests/enakhraslament/DoorScenes.EnakhrasLament.js",
     "server/plugins/quests/quests/EnakhrasLament.Quest.js",

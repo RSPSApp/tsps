@@ -4,13 +4,14 @@
  * Continuing "Ow, my head..." fades the screen out with the scene's jingle. Three ticks later the player stands in a
  * copy of the temple's top floor (plane 3) near that door, the cast appears, and the screen fades in under the
  * "enakh_film" overlay. The lines carry no "Click here to continue": each comes at its own tick. At the last tick
- * the player is back on the tile they opened the door from, with the screen clear.
+ * the player is back on the tile they opened the door from, with the screen clear, and the door has taken its limb.
  *
  * Events are [ticks after that continue, kind, ...]; tiles are the temple's own. The recorded ticks start at 1773 (right
  * arm), 1833 (left leg), 1917 (left arm) and 1994 (right leg). The words are the transcript's; the heads' animations
  * are the recording's.
  *
- * Ours: hidelocops has no sender here, and a logout or a death in a scene doesn't play it again.
+ * Any other way out (a logout, a death, a move) leaves the limb with the player, and fitting it plays the scene again.
+ * Ours: hidelocops has no sender here.
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
@@ -29,6 +30,9 @@ const SILENCE = 147;
 const RUMBLE_SOUND = 1557; // enak_interference_loop
 const DEATH_ANIMATION = 836;
 const BLOOD_IMPACT = 377, ICE_IMPACT = 369;
+/** Each impact's area sound: blood_barrage_impact and ice_barrage_impact. */
+const IMPACT_SOUNDS = new Map([[BLOOD_IMPACT, 102], [ICE_IMPACT, 168]]);
+const IMPACT_SOUND_RANGE = 5;
 /** The spell Enakhra casts in the first and last scenes: client cycles, and heights as the packet has them. */
 const SPELL = { start: 51, end: 151, startHeight: 172, endHeight: 0, angle: 16, progress: 64 };
 const HIT = { damage: 50, splat: 17 };
@@ -211,7 +215,11 @@ function createDoorScenes(api) {
       case "face": return cast[args[0]] && Scenes.face(cast[args[0]], [args[1], args[2]]);
       case "walk": return cast[args[0]] && Scenes.walk(cast[args[0]], [args[1], args[2], 0]);
       case "anim": return cast[args[0]]?.performAnimation(new Animation(args[1], args[2] ?? 0));
-      case "gfx": return sender.sendGraphic(new Graphic(args[0]), tile([args[1], args[2]]));
+      case "gfx": {
+        const at = tile([args[1], args[2]]);
+        sender.sendGraphic(new Graphic(args[0]), at);
+        return sender.sendAreaSound(IMPACT_SOUNDS.get(args[0]), at.getX(), at.getY(), at.getZ(), 1, 0, IMPACT_SOUND_RANGE);
+      }
       case "hit":
         return cast[args[0]]?.showHitsplat(HIT.damage, { mine: HIT.splat, others: HIT.splat }, { current: 0, max: HIT.damage });
       case "bones":
@@ -223,7 +231,11 @@ function createDoorScenes(api) {
           target ? cast[target] : null, SPELL.start, SPELL.angle, SPELL.progress);
       }
       case "line": return line(player, state, args[0], args[1], args[2]);
-      case "end": return Scenes.end(player, false);
+      case "end":
+        // Moved out on this very tick: leaving the copy ends the scene, and they stay where they were put.
+        if (!scene.area?.contains(player.getLocation())) return;
+        state.finished?.();
+        return Scenes.end(player, false);
       default: throw new Error(`${PAGE}: unknown scene event ${kind}`);
     }
   }
@@ -266,12 +278,12 @@ function createDoorScenes(api) {
     if (!scene.leftArea) player.moveTo(new Location(...state.exit));
   }
 
-  /** Called on "A cutscene begins."; false when the player is in one already. */
-  function play(player, kind) {
+  /** Called on "A cutscene begins."; false when the player is in one already. `finished` runs only at the last tick. */
+  function play(player, kind, finished) {
     if (playing.has(player)) return false;
     const from = player.getLocation();
     const spec = SCENES[kind];
-    const state = { kind, spec, scene: null, cast: {}, lines: linesOf(spec.variant), exit: [from.getX(), from.getY(), from.getZ()] };
+    const state = { kind, spec, finished, scene: null, cast: {}, lines: linesOf(spec.variant), exit: [from.getX(), from.getY(), from.getZ()] };
     playing.set(player, state);
     closeChat(player);
     Scenes.controls(player, true, true);

@@ -39,16 +39,23 @@ const TILE = {
   north: [3127, 9337, 0], 'north-west': [3079, 9335, 0], 'south-west': [3081, 9287, 0], 'south-east': [3129, 9289, 0],
 };
 const DOORS = {
-  north: [11066, [3126, 9337], 'STONE_RIGHT_ARM'],
-  'north-west': [11068, [3079, 9334], 'STONE_LEFT_LEG'],
-  'south-west': [11064, [3082, 9287], 'STONE_LEFT_ARM'],
-  'south-east': [11070, [3129, 9290], 'STONE_RIGHT_LEG'],
+  north: [11066, [3126, 9337], 'STONE_RIGHT_ARM', 1 << 11, 86, 19],
+  'north-west': [11068, [3079, 9334], 'STONE_LEFT_LEG', 1 << 10, 1555, 41],
+  'south-west': [11064, [3082, 9287], 'STONE_LEFT_ARM', 1 << 9, 86, 38],
+  'south-east': [11070, [3129, 9290], 'STONE_RIGHT_LEG', 1 << 8, 1555, 27],
+};
+const BITS = 'quest.enakhras_lament.bits';
+const ALL_LOCKS = 0b1111 << 8;
+/** [limbs of a door carried, whether its lock is set] */
+const lockOf = (f, side) => {
+  const [, , limb, bit] = DOORS[side];
+  return [f.player.getInventory().getAmount(h.core.ItemIdentifiers[limb]), ((f.player.getAttribute(BITS) ?? 0) & bit) !== 0];
 };
 
 /** Fits the limb and continues "Ow, my head...": the scene's own clock starts on that tick. */
-async function startScene(t, side) {
-  const [door, tile, limb] = DOORS[side];
-  const f = h.actor(t, { stage: 12, items: [h.core.ItemIdentifiers[limb]], at: TILE[side] });
+async function startScene(t, side, { items = [DOORS[side][2]], attributes } = {}) {
+  const [door, tile] = DOORS[side];
+  const f = h.actor(t, { stage: 12, items: items.map((name) => h.core.ItemIdentifiers[name]), at: TILE[side], attributes });
   const lines = [];
   const chat = h.core.NpcDialogue.sendDialogueChatLine;
   h.core.NpcDialogue.sendDialogueChatLine = (player, speaker, text) => {
@@ -76,10 +83,8 @@ const cast = (f) => {
 };
 
 test('the north limb door plays its scene, then opens only for its player', async (t) => {
-  const { ItemIdentifiers: I } = h.core;
   const bystander = h.actor(t, { stage: 12, at: [DOOR_X + 1, DOOR_Y, 0] });
   const { f, lines, until } = await startScene(t, 'north');
-  assert.equal(f.player.getInventory().getAmount(I.STONE_RIGHT_ARM), 0, 'the limb was consumed');
   assert.deepEqual(where(f), TILE.north, 'the player is at the door while the screen goes dark');
   until(7);
   const area = f.player.getArea();
@@ -161,6 +166,70 @@ test('the south-east scene: the bones rise as a skeleton and fall apart again', 
   until(27);
   assert.deepEqual(where(f), TILE['south-east']);
   assert.deepEqual(lines.map(([tick]) => tick - start), [10, 21]);
+});
+
+for (const [side, [door, tile, limb, bit, sound, end]] of Object.entries(DOORS)) {
+  test(`the ${side} door takes its own limb as its scene ends, then opens with its sound`, async (t) => {
+    const limbs = Object.values(DOORS).map((entry) => entry[2]);
+    const { f, until } = await startScene(t, side, { items: limbs, attributes: { [BITS]: ALL_LOCKS & ~bit } });
+    until(end - 1);
+    assert.deepEqual([lockOf(f, side), h.stage(f)], [[1, false], 12], 'not before the last tick');
+    until(end);
+    assert.deepEqual([lockOf(f, side), h.stage(f)], [[0, true], 13], 'the fourth lock is the last');
+    for (const other of limbs.filter((name) => name !== limb)) {
+      assert.equal(f.player.getInventory().getAmount(h.core.ItemIdentifiers[other]), 1, `${other} is kept`);
+    }
+    f.calls.length = 0;
+    await h.clickObject(f, door, tile);
+    assert.deepEqual(soundsOf(f), [sound]);
+  });
+}
+
+test('the knights fall and freeze with the spells\' own sounds', async (t) => {
+  const { f, start, until } = await startScene(t, 'north-west');
+  const heard = [];
+  t.mock.method(f.player.getPacketSender(), 'sendAreaSound', (...args) => { heard.push([f.tick - start, args[0], args[6]]); });
+  until(41);
+  assert.deepEqual(heard, [[21, 102, 5], [22, 102, 5], [23, 102, 5], [34, 168, 5]]);
+});
+
+test('a scene that is not seen to its end leaves the limb and the lock as they were', async (t) => {
+  const ways = {
+    'a logout': (f) => f.player.onLogout(),
+    'a move': (f) => f.player.moveTo(new h.core.Location(3222, 3218, 0)),
+  };
+  for (const [name, leave] of Object.entries(ways)) {
+    for (const tick of [1, 4, 18]) {
+      const { f, until } = await startScene(t, 'north');
+      until(tick);
+      leave(f);
+      h.ticks(f, 25);
+      assert.deepEqual(lockOf(f, 'north'), [1, false], `${name} at tick ${tick}`);
+      assert.deepEqual(where(f), name === 'a move' ? [3222, 3218, 0] : TILE.north, `${name} at tick ${tick}`);
+    }
+  }
+  const lost = await startScene(t, 'north');
+  lost.until(10);
+  lost.f.player.getInventory().deleteNumber(h.core.ItemIdentifiers.STONE_RIGHT_ARM, 1);
+  lost.until(19);
+  assert.deepEqual(lockOf(lost.f, 'north'), [0, false], 'no limb, no lock');
+});
+
+test('walking off from the headache leaves the door locked, and fitting the limb again plays the scene', async (t) => {
+  const [door, tile] = DOORS.north;
+  const f = h.actor(t, { stage: 12, items: [h.core.ItemIdentifiers.STONE_RIGHT_ARM], at: TILE.north });
+  await h.clickObject(f, door, tile);
+  assert.equal(h.shown(f)?.text, 'Ow, my head...');
+  await h.dispatch(f, { type: 'move', worldX: TILE.north[0] + 1, worldY: TILE.north[1], modifierFlags: 0, run: false });
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual(lockOf(f, 'north'), [1, false]);
+  await h.clickObject(f, door, tile);
+  assert.equal(h.shown(f)?.text, 'Ow, my head...', 'the lock takes the limb again');
+  assert.equal(h.core.ObjectManager.ownedObjectsShownTo(f.player).length, 0, 'the door is shut');
+  await h.continueLine(f);
+  h.ticks(f, 20);
+  assert.deepEqual(lockOf(f, 'north'), [0, true]);
 });
 
 for (const [when, tick] of [['while the screen goes dark', 1], ['in the scene', 10]]) {
@@ -247,7 +316,6 @@ test('all four sand piles and recorded secret entrances land on their clear tile
   }
 });
 
-const BITS = 'quest.enakhras_lament.bits';
 const GLOBES = (1 << 13) | (1 << 14) | (1 << 15) | (1 << 16);
 const soundsOf = (f) => f.calls.filter((c) => c.name === 'sendSoundEffect').map((c) => c.args[0]);
 const animationsOf = (f) => f.animations.map((a) => a.id);
@@ -332,6 +400,12 @@ test('a limb lock sends its line with the headache, a sigil lock opens a message
   await h.clickObject(sigil, 11051, z);
   feedback(sigil, { box: 'You place the sigil in the lock. It fits exactly.', animations: [810], sounds: [1558] }, 'sigil lock');
   assert.equal(h.stage(sigil), 14, 'the sigil opened the way up');
+  assert.equal(h.core.ObjectManager.ownedObjectsShownTo(sigil.player).length, 0, 'the door is still shut');
+  await h.continueLine(sigil);
+  sigil.calls.length = 0;
+  await h.clickObject(sigil, 11051, z);
+  assert.deepEqual(soundsOf(sigil), [1555], 'it opens on the next click');
+  assert.equal(h.core.ObjectManager.ownedObjectsShownTo(sigil.player).length, 1);
 });
 
 test('the camel pedestal answers in message boxes', async (t) => {

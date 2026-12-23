@@ -315,6 +315,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   const STATUE_CHISEL_SOUND = 2586; // chisel
   const ATTACH_SOUND = 1550; // enak_attach
   const PLACE_SIGIL_SOUND = 1558; // enak_place_sigil
+  // The two arm doors sound as stone; the leg and sigil doors have their own (rsprox 243/923317, 1796, 1878, 1959, 2062).
+  const ARM_DOOR_SOUND = 86; // stone_door
+  const TEMPLE_DOOR_SOUND = 1555; // enak_door
   const PICK_SOUND = 2581; // pick
   const CHISEL_WALL_SOUND = 1549; // enak_chisel_wall
   const WIND_SOUND = 1560; // enak_wind
@@ -461,9 +464,9 @@ module.exports = function registerEnakhrasLamentQuest(api) {
   // 11066 right arm (north), 11068 left leg (north-west), 11064 left arm
   // (south-west), 11070 right leg (south-east).
   const LIMB_DOORS = new Map([
-    [ObjectIdentifiers.DOOR_263, { openId: ObjectIdentifiers.DOOR_264, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-north", item: RIGHT_ARM, bit: BIT_DOOR_RIGHT_ARM }], // 11066 -> 11067
+    [ObjectIdentifiers.DOOR_263, { openId: ObjectIdentifiers.DOOR_264, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-north", item: RIGHT_ARM, bit: BIT_DOOR_RIGHT_ARM, sound: ARM_DOOR_SOUND }], // 11066 -> 11067
     [ObjectIdentifiers.DOOR_265, { openId: ObjectIdentifiers.DOOR_266, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-north-west", item: LEFT_LEG, bit: BIT_DOOR_LEFT_LEG }], // 11068 -> 11069
-    [ObjectIdentifiers.DOOR_261, { openId: ObjectIdentifiers.DOOR_262, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-south-west", item: LEFT_ARM, bit: BIT_DOOR_LEFT_ARM }], // 11064 -> 11065
+    [ObjectIdentifiers.DOOR_261, { openId: ObjectIdentifiers.DOOR_262, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-south-west", item: LEFT_ARM, bit: BIT_DOOR_LEFT_ARM, sound: ARM_DOOR_SOUND }], // 11064 -> 11065
     [ObjectIdentifiers.DOOR_267, { openId: ObjectIdentifiers.DOOR_268, variant: "bottom-floor-of-enakhra-s-temple-open-door-to-the-south-east", item: RIGHT_LEG, bit: BIT_DOOR_RIGHT_LEG }], // 11070 -> 11071
   ]);
   // Cache names: 11051 Z, 11053 M, 11055 R, 11057 K. Each door consumes its
@@ -1435,7 +1438,10 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       event.handled = true;
       // The scene says the rest of the transcript's lines itself.
       event.end = true;
-      if (quest.getStage(player) >= STAGE_IN_TEMPLE) doorScenes.play(player, LIMB_DOOR_CUTSCENE_ACTIONS.get(stepId));
+      const side = LIMB_DOOR_CUTSCENE_ACTIONS.get(stepId);
+      const door = [...LIMB_DOORS.values()].find((entry) => entry.variant === doorScenes.SCENES[side].variant);
+      if (quest.getStage(player) < STAGE_IN_TEMPLE || !has(player, door.item)) return;
+      doorScenes.play(player, side, () => unlockLimbDoor(player, door));
       return;
     }
   }
@@ -1927,7 +1933,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
    * object (the same player-local layer RegionManager uses for collision).
    * Bystanders keep the shared closed door and its clipping.
    */
-  function openDoorForPlayer(player, object, closedId, openId) {
+  function openDoorForPlayer(player, object, closedId, { openId, sound = TEMPLE_DOOR_SOUND }) {
     if (!object) return;
     const baseLocation = object.getLocation().clone();
     let states = playerDoorStates.get(player);
@@ -1941,6 +1947,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     const pose = openLeafPose(object);
     const openObject = new GameObject(openId, pose.location, pose.type, pose.face, null).setOwner(player);
     ObjectManager.register(openObject, true);
+    player.getPacketSender().sendSound(sound, 1, 0);
     const state = { key, closedId, baseLocation, openObject };
     states.set(key, state);
     TaskManager.submit(new CountdownTask(state, QUEST_DOOR_AUTO_CLOSE_TICKS, () => {
@@ -1970,6 +1977,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     return [...steps.filter((step) => step.type === "message"), ...steps.filter((step) => step.type !== "message")];
   }
 
+  /** The end of a limb door's scene: the lock keeps the limb. */
+  function unlockLimbDoor(player, door) {
+    if (hasBit(player, door.bit) || !has(player, door.item)) return;
+    take(player, door.item, 1);
+    setBit(player, door.bit);
+    if ((bits(player) & BIT_LIMB_DOOR_BITS) === BIT_LIMB_DOOR_BITS) advanceTo(player, STAGE_DOORS_OPEN);
+  }
+
   function handleDoorToggle(request) {
     const { player, objectId, object } = request;
     if (!player || !object) return;
@@ -1978,16 +1993,14 @@ module.exports = function registerEnakhrasLamentQuest(api) {
       request.handled = true;
       if (quest.getStage(player) < STAGE_IN_TEMPLE) return;
       if (hasBit(player, limbDoor.bit)) {
-        openDoorForPlayer(player, object, objectId, limbDoor.openId);
+        openDoorForPlayer(player, object, objectId, limbDoor);
         return;
       }
       if (!has(player, limbDoor.item)) {
         player.sendMessage("The door has an odd-shaped lock. It looks like it needs a large stone limb.");
         return;
       }
-      take(player, limbDoor.item, 1);
-      setBit(player, limbDoor.bit);
-      if ((bits(player) & BIT_LIMB_DOOR_BITS) === BIT_LIMB_DOOR_BITS) advanceTo(player, STAGE_DOORS_OPEN);
+      // The limb is taken and the lock set as the scene ends (rsprox 243/923317, 1792, 1874, 1955 and 2021).
       // t4463: the lock's line and the headache come on the same tick.
       // The door stays shut: the player clicks it again after the scene (rsprox 243/923317, 1796, 1878 and 1959).
       startTranscript(api, player, LAZIM_NPC_ID, PAGE, limbDoor.variant, messageFirst);
@@ -1998,7 +2011,7 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     request.handled = true;
     if (quest.getStage(player) < STAGE_DOORS_OPEN) return;
     if (hasBit(player, innerDoor.bit)) {
-      openDoorForPlayer(player, object, objectId, innerDoor.openId);
+      openDoorForPlayer(player, object, objectId, innerDoor);
       return;
     }
     if (!has(player, innerDoor.sigil)) {
@@ -2008,8 +2021,8 @@ module.exports = function registerEnakhrasLamentQuest(api) {
     take(player, innerDoor.sigil, 1);
     setBit(player, innerDoor.bit);
     advanceTo(player, STAGE_INNER_OPEN);
+    // As with the limbs, the door stays shut until it is clicked again (rsprox 243/923317, 2062, 2106 and 2306).
     startTranscript(api, player, LAZIM_NPC_ID, PAGE, "bottom-floor-of-enakhra-s-temple-placing-sigil-in-the-door");
-    openDoorForPlayer(player, object, objectId, innerDoor.openId);
   }
 
   // ==========================================================================

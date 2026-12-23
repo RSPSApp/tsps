@@ -45,6 +45,35 @@ class SnapshotStateTest {
   }
 
   @Test
+  void objectsHaveTheSizeOfTheirDefinitionTurnedWithThem() {
+    var state = BridgeTest.snapshot();
+    state.add(
+        "objects",
+        JsonParser.parseString(
+            "[{\"id\":100,\"x\":3206,\"y\":3214,\"plane\":0,\"type\":10,\"orientation\":1},"
+                + "{\"id\":101,\"x\":3200,\"y\":3214,\"plane\":0,\"type\":10,\"orientation\":0}]"));
+    state.add(
+        "objectDefinitions",
+        JsonParser.parseString("{\"100\":{\"id\":100,\"sizeX\":2,\"sizeY\":5}}"));
+    var snapshot = new SnapshotClient(state);
+    var tiles = snapshot.client.getScene().getTiles()[0];
+    var turned = tiles[54][62].getGameObjects()[0];
+    assertEquals(5, turned.sizeX());
+    assertEquals(2, turned.sizeY());
+    // The centre-most tile, rounded to the south-west, as RuneLite's TileObject documents it.
+    assertEquals(new net.runelite.api.coords.WorldPoint(3208, 3214, 0), turned.getWorldLocation());
+    assertEquals(new Point(54, 62), turned.getSceneMinLocation());
+    assertEquals(new Point(58, 63), turned.getSceneMaxLocation());
+    // One whose definition was not sent is asked for, as any other definition.
+    var unknown = tiles[48][62].getGameObjects()[0];
+    assertEquals("MISSING_STATE", assertThrows(BridgeFailure.class, unknown::sizeX).code);
+    // The scene still knows it by the tile it was sent on.
+    snapshot.update(state.deepCopy());
+    assertSame(turned, snapshot.client.getScene().getTiles()[0][54][62].getGameObjects()[0]);
+    assertEquals(0, snapshot.deltaEvents.size());
+  }
+
+  @Test
   void projectionUsesExactBrowserMatrix() {
     var state = BridgeTest.snapshot();
     state.add(

@@ -326,7 +326,7 @@ test('registered mandatory handlers carry a fixture-started route to completion'
   const h = harness();
   const p = makePlayer();
   // Fixture prerequisites only: helper-required saw and a normal free inventory.
-  p.items.set(I.SAW, 1);
+  p.items.set(I.AMYS_SAW, 1);
 
   h.events['npc-dialogue:hook'].forEach(handler => handler({ player: p, npcId: STRANGER, hook: 'quest:a-night-at-the-theatre:start' }));
   assert.equal(h.quest.getStage(p), 10);
@@ -707,6 +707,22 @@ test('the captured hand-out and hand-over messages are item boxes', () => {
   const shown = { player: p, npcId: STRANGER, stepId: 'uDIzPe', kind: 'message' };
   h.fireAction(shown);
   assert.deepEqual(shown.box, { items: [25962] }, 'tobquest_eggs, as 1695 tick 9630 shows');
+});
+
+// RSProx 1695: the head's removal sets varbit 12276 to 14, which is what sends Quest Helper on from the coffin.
+test('taking the head off sends native 14, now and at the next login, while the durable stage waits for the hand-over', () => {
+  const h = harness(), p = makePlayer();
+  h.quest.setStage(p, 12);
+  p.items.set(I.AMYS_SAW, 1);
+  assert.equal(h.wire(p), 12);
+  h.fireObject(42532, 'Search', p);
+  h.runChains(p);
+  assert.equal(p.items.get(I.RANIS_HEAD), 1);
+  assert.equal(h.wire(p), 14);
+  assert.equal(h.quest.getStage(p), 12);
+  p.log.length = 0;
+  runtime.sendQuestVarps({ player: p });
+  assert.equal(h.wire(p), 14);
 });
 
 test('a repeat coffin Search during the head removal gives no second head', () => {

@@ -1,0 +1,16 @@
+{
+  "_description": "The warped terrorbirds and the crystal chime (WarpedCreatures.Slayer.js, docs/slayer.md \"Warped creatures\"). Read off rsprox 1694 (revision 226, a normal world, ticks 3918-4240) unless marked as ours.",
+  "terrorbirds": ["WARPED_TERRORBIRD", "WARPED_TERRORBIRD_2", "WARPED_TERRORBIRD_3", "WARPED_TERRORBIRD_4", "WARPED_TERRORBIRD_5", "WARPED_TERRORBIRD_6", "WARPED_TERRORBIRD_7", "WARPED_TERRORBIRD_8", "WARPED_TERRORBIRD_9", "WARPED_TERRORBIRD_10", "WARPED_TERRORBIRD_11", "MUTATED_TERRORBIRD"],
+  "melee": { "anim": 10453, "sounds": [3795] },
+  "ranged": { "anim": 10439, "sounds": [7526, 7510, 7508, 7521], "range": 8 },
+  "_projectile": "81 shots: launched at 31, landing at 46 + 10 a tile between the edges and never before 60; heights in quarter units.",
+  "projectile": { "id": 2561, "delay": 31, "landBase": 46, "landPerTile": 10, "landMin": 60, "startHeight": 24, "endHeight": 34, "angle": 8, "progress": 96 },
+  "_odds": "Ours, fitted to one recording: a bird in biting reach bit about 4 times in 5, and after a shot at an unprayed player about 1 in 3 walked in to bite.",
+  "biteChance": 0.8,
+  "walkInChance": 0.33,
+  "ears": ["Earmuffs", "Slayer helmet"],
+  "_ears": "Wiki, Warped Terrorbird: earmuffs or a Slayer helmet halve the ranged max hit (Mod Ash, 6 February 2024). Without them the shots hit through Protect from Missiles (Wiki, The Path of Glouphrie); how hard is not written anywhere, so the quarter let through is ours.",
+  "earsShare": 0.5,
+  "prayerShareWithoutEars": 0.25,
+  "chime": { "item": "Crystal chime", "anim": 10433, "sound": 7524 }
+}

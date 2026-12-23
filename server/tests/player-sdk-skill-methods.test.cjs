@@ -339,7 +339,7 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   const { NpcSpawnDefinition, NpcDefinition } = bot.core, spawnsOf = NpcSpawnDefinition.all;
   // The first attackable NPC of each name in the cache (the scenario world spawns none of them).
-  const wanted = ["Harpie Bug Swarm", "Banshee", "Kurask", "Gargoyle", "Rockslug", "Wall beast", "Zygomite", "Sourhog", "Cave horror", "Killerwatt", "Man"], found = new Map();
+  const wanted = ["Harpie Bug Swarm", "Banshee", "Kurask", "Gargoyle", "Rockslug", "Wall beast", "Zygomite", "Sourhog", "Cave horror", "Killerwatt", "Warped Tortoise", "Man"], found = new Map();
   for (let id = 0; id < 16000 && found.size < wanted.length; id++) {
     const d = NpcDefinition.forId(id), name = d?.getName?.();
     if (wanted.includes(name) && !found.has(name) && d.isAttackable?.() === true && (d.getCombatLevel?.() ?? 0) > 0) found.set(name, id);
@@ -352,10 +352,11 @@ test("skillMethods: a combat row says the Slayer gear its monster asks for, from
     const fights = sdk.data.server.skillMethods({ skill: "attack" });
     const of = (name) => fights.find((m) => m.name === name)?.needs ?? null;
     return { harpie: of("Harpie Bug Swarm"), banshee: of("Banshee"), kurask: of("Kurask"), gargoyle: of("Gargoyle"), rockslug: of("Rockslug"), wall: of("Wall beast"), man: of("Man"),
-      zygomite: of("Zygomite"), sourhog: of("Sourhog"), caveHorror: of("Cave horror"), killerwatt: of("Killerwatt"),
+      zygomite: of("Zygomite"), sourhog: of("Sourhog"), caveHorror: of("Cave horror"), killerwatt: of("Killerwatt"), warped: of("Warped Tortoise"),
       masters: sdk.data.server.skillMethods({ skill: "slayer" }).filter((m) => m.kind === "task").map((m) => [m.name, m.replacesTasks]) };
   }, { maxTicks: 10 });
   assert.deepEqual(result.harpie, { harmWorn: ["Lit bug lantern"] });
+  assert.deepEqual(result.warped, { harmCarried: ["Crystal chime"] });
   assert.deepEqual(result.banshee.protect, ["Earmuffs", "Slayer helmet"]);
   assert.deepEqual(result.kurask.harmWith, { weapons: ["Leaf-bladed"], ammo: ["broad"], spells: ["Magic Dart"] });
   assert.deepEqual([result.gargoyle.finish.threshold, result.gargoyle.finish.items.includes("Rock hammer")], [8, true]);

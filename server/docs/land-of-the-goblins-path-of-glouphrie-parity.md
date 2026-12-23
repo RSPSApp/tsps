@@ -110,8 +110,9 @@ migrations, including completed old saves.
   two-slot sum, reset/submit/insert handling and disc return. Chest discs are a fixed set
   and this server has no plugin hook for the client disc-picker, so discs are used on the
   machine instead; the exchanger still splits discs into equivalent pairs.
-- The Poison Waste sewer uses its real entrance and five ladders; warped terrorbirds require
-  the crystal chime in the inventory to be attacked (Wiki), and the final action arrives at
-  Hazelmere's house. Warped tortoises and the full multi-chamber population are not added.
+- The Poison Waste sewer uses its real entrance and five ladders; warped creatures take
+  no damage without the crystal chime in the inventory (Wiki), and the final action arrives at
+  Hazelmere's house. The creatures living in the sewer are ordinary spawns (docs/slayer.md,
+  "Warped creatures").
 - Recorded camera/fade/minimap tracks play for the captured cutscenes; walk-in follower
   movement and non-captured actor animations remain transcript/stage driven.

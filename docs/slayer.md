@@ -21,9 +21,10 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 | `PartnerStore.Slayer.js` | The partnerships, both sides in one file (`data/saves/slayer-partners.json`) |
 | `Helper.Slayer.js` | The Slayer helper overlay: opened by the gem's Check, an assignment or a task kill |
 | `Rewards.Slayer.js` | The Slayer Rewards interface |
-| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses |
+| `Equipment.Slayer.js` | Protective gear; kurask and turoth weaknesses; monsters only harmed with an item worn or carried |
 | `CaveHorror.Slayer.js` | Cave horrors' scream and magical melee |
 | `WallBeast.Slayer.js` | Wall beasts' grab, the helmet repelling it, and the beast going back into the wall |
+| `WarpedCreatures.Slayer.js` | Warped terrorbirds' shots and bites, and ringing the crystal chime |
 | `SlaughterBracelet.Slayer.js` | Bracelet of slaughter effects, shared charges, Check and Break |
 | `ExpeditiousBracelet.Slayer.js` | Expeditious bracelet: double kill credit, shared charges, Check and Break |
 | `Finishers.Slayer.js` | Rock hammer, bag of salt, ice cooler, fungicide spray |
@@ -310,6 +311,28 @@ captures show `spawnangle=south` at five of them), so the tile below each is its
   "killing one wall beast will respawn the others"; the 5-tick wait before the second grab in
   recording 1000134 (the player stood in front from tick 835, repelled at 840), which no source
   explains.
+
+### Warped creatures
+
+The Poison Waste Dungeon has 36 warped terrorbirds and 15 warped tortoises (`npc-spawns.json`). Their
+tiles are the Wiki's; rsprox 1694 (ticks 3918-4240, the only recording of the dungeon) shows ten of them
+standing exactly there and the others at most 5 tiles away, which gives each tile its terrorbird id (1510,
+4230 and 1516, 4233 could be the other way round). One tortoise the Wiki puts on the upper floor (1476,
+4237) is on the lower one in the recording. The Path of Glouphrie's fight has its
+own three birds (12499-12501), which are not spawned with the world.
+
+- **Crystal chime:** without one in the inventory they take no damage (Wiki). `slayer-gear.json`'s
+  `needsCarried`, applied where a hit is queued, so it pays no combat XP either. Ours: no message, since
+  no recording or page has one, and the same rule for the two superiors.
+- **Terrorbirds** (`warped-creatures.json`) shoot from up to 8 tiles and bite next to their target. An
+  attack stopped by the right protection prayer makes them change style; one that can't reach a player
+  after Protect from Missiles stops attacking (Wiki). They find players from 8 tiles and never become
+  tolerant (Wiki, Mod Ash).
+- **Ear protection:** earmuffs or a Slayer helmet halve the shots' max hit (Wiki, Mod Ash). Without them
+  the shots get through Protect from Missiles (Wiki, The Path of Glouphrie).
+- **Ours:** next to an unprayed player they bite 4 times in 5, and after a shot at one they walk in 1 time
+  in 3 (both fitted to that one recording); a quarter of a shot gets through the prayer without ear
+  protection; the tortoises' attack is silent, as no recording has one fighting back.
 
 ### Protective gear
 

@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23, branch feat/784-ocean-man (https://github.com/RSPSApp/tsps/issues/784): Ocean Man, an ocean encounter, is talked to from the deck, crawls to the boat and hands out one of seven cocktails, as in five rsprox recordings (e.g. 235/940 t9937-9990; docs/sailing.md). Verified by server/tests/sailing-ocean-man.test.cjs. Task statuses are unchanged. Ours: one player at a time, anyone aboard near him may talk to him, even odds between his last lines, and none in a Barracuda Trial. Remaining scope: the other ocean encounters (castaway, giant clam, lost casket). Not tried in a client.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/OceanMan.Sailing.js",
+    "server/plugins/skills/sailing/ClueTurtle.Sailing.js",
+    "server/tests/sailing-ocean-man.test.cjs"
+  ]
+}

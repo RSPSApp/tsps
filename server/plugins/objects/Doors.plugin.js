@@ -1532,7 +1532,10 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
     // Troll Stronghold prison door (capture 740 ticks 1470-1473): an "Unlock" loc the quest opens
     // through door:open. The leaf swings to the tile west and shuts two ticks later. Live puts inviswall
     // 38848 on the doorway for those ticks, so the opening stays shut to ordinary walking and following:
-    // the key-holding opener is carried over it (carry) and anyone else is stopped by the real clipping.
+    // the key-holding opener walks over it (walkOver) and anyone else is stopped by the real clipping. An
+    // ordinary step, not a forced one: rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t972, eccb0e8991794333b2b680e655c7bfc1
+    // t1077, 13e499ba511e42998cd4ae7c54da083c t8011, 6246aaf50a0b49e09046af97d38ae021 t22744.
+    // There the step comes on the tick the leaf opens; ours comes one tick later (the shared walkOver step).
     Object.freeze({
       closed: [[O.PRISON_DOOR_9, 2848, 10107, 1, 0]],
       opened: [
@@ -1540,7 +1543,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2848, 10107, 1, 0],
       ],
       crossX: 2848,
-      carry: true,
+      walkOver: true,
       closeTicks: 2,
       openSoundId: 62,
     }),

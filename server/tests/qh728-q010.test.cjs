@@ -174,6 +174,11 @@ function setup() {
     sendMessage: (message) => messages.push(message),
     isRegistered: () => true,
     performAnimation() {},
+    // Standing still, alive: the orb's scan starts at once.
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }),
+    isDyingReturn: () => false,
+    isTeleportingReturn: () => false,
+    getHitpoints: () => 10,
     performGraphic() {},
     forceChat() {},
   };

@@ -895,6 +895,8 @@ module.exports = function registerDeathPlateauQuest(api) {
     return true;
   }
 
+  const CHATHEADS = require("../data/death-plateau-chatheads.json");
+  const HAROLD_COME_IN = "Come in!";
   const HAROLD_DOOR_TILE = { x: 2906, y: 3543, z: 1 };
   const KNOCK_SOUND = 1735; // knock_knock
   const TENZING_DOOR_ID = ObjectIdentifiers.DOOR_113; // death_sherpa_door
@@ -931,7 +933,7 @@ module.exports = function registerDeathPlateauQuest(api) {
     player.getPacketSender().sendSound(KNOCK_SOUND, 1, 0);
     player.getDialogueManager().startDialogues(new DialogueChainBuilder()
       .add(new StatementDialogue(0, "You knock on the door."))
-      .add(new NpcDialogue(1, HAROLD_NPC_ID, "Come in!"))
+      .add(new NpcDialogue(1, HAROLD_NPC_ID, HAROLD_COME_IN, undefined, CHATHEADS.Harold[HAROLD_COME_IN]))
       .add(new ActionDialogue(2, { execute: () => api.emitCustomEvent("door:open", { player, object, handled: false }) })));
   }
 
@@ -976,6 +978,21 @@ module.exports = function registerDeathPlateauQuest(api) {
     api.emitCustomEvent(direction, {
       player: request.player, object: request.object, destination: new Location(...stairs.to), animate: false,
     });
+  }
+
+  /**
+   * Live's chat animation for the line, by speaker and words: five rsprox.com recordings, which agree on every line
+   * they share, and two of rsprox.net's (docs/quests/death-plateau/README.md). A line repeated in a talk none of
+   * them shows gets the same one there (inferred). Only on this quest's page: Denulth, Tenzing and Dunstan speak on
+   * others too.
+   */
+  function setChatHead(event) {
+    const { playing, step, definition } = event;
+    if (playing?.page !== PAGE) return;
+    const head = typeof step.player === "string"
+      ? CHATHEADS.player[step.player]
+      : CHATHEADS[step.speaker ?? definition?.getName?.()]?.[step.npc ?? step.text];
+    if (head !== undefined) event.expression = head;
   }
 
   function handleLogin({ player }) {
@@ -1029,6 +1046,7 @@ module.exports = function registerDeathPlateauQuest(api) {
   api.onCustomEvent("door:toggle", guardQuestDoors);
   api.onCustomEvent("ladders:climb", walkQuestStairs);
   api.onPlayerLogin(handleLogin);
+  api.onCustomEvent("npc-dialogue:line", setChatHead);
   api.onPlayerLogout(forgetGamble);
   api.onPlayerDisconnect(forgetGamble);
 };

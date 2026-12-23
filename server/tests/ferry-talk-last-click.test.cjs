@@ -26,6 +26,8 @@ const FERRYMEN = {
   "95ddFK": [7767, [3362, 3446, 0]], OgUvos: [7767, [3362, 3446, 0]], p7Gj6N: [7768, [3362, 3451, 1]],
   Fo5wBH: [7820, [3723, 3785, 1]], "2yUuLs": [7820, [3723, 3785, 1]],
   R43aKV: [7819, [3363, 3454, 1]], uKHOcG: [7819, [3363, 3454, 1]], "B-Y2iJ": [7819, [3723, 3784, 1]], vZONeo: [7819, [3723, 3784, 1]],
+  // The Aranei scouts, as spawned: multi-NPCs who show once the player has saved a scout (`traveller`).
+  NoSsq9: [15751, [2577, 7818, 0]], rU1Wmd: [15753, [2655, 7817, 0]], _SRIkO: [15753, [2655, 7817, 0]],
 };
 const steps = () => Object.keys(Common.data.steps);
 const found = new Map();
@@ -53,10 +55,17 @@ function routeOf(id, npc) {
   return typeof step === "string" ? step : step.route ?? step.byNpc[Common.npcGameval(npc)];
 }
 
+/** A player whom every one of them takes: the Fremennik quests done and an Aranei scout saved. */
+function traveller(t, at) {
+  const f = h.actor(t, { at, stage: 340, done: ["fremennik_trials", "the_fremennik_isles"], items: [] });
+  f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("vampyrium_traversal_aranei_saved"), 1);
+  return f;
+}
+
 /** Beside the ferryman, his talk open on the line before its travel step. */
 async function lastLine(t, id, { npc: talker = true } = {}) {
   const [npcId, [x, y, z]] = FERRYMEN[id];
-  const f = h.actor(t, { at: [x, y, z], stage: 340, done: ["fremennik_trials", "the_fremennik_isles"], items: [] });
+  const f = traveller(t, [x, y, z]);
   f.player.getInventory().adds(h.core.ItemIdentifiers.COINS, 5000);
   f.npc = h.spawn(f, npcId, [x, y, z]);
   f.npc.getMovementQueue().setBlockMovement(true);
@@ -103,7 +112,7 @@ test("a ferryman who has stepped aside is walked up to, wherever a click on him 
       f.npc.moveTo(tile);
       h.tick(f);
       assert.equal(h.core.PathFinder.reachedEntity(f.player, f.npc), false);
-      const clicker = h.actor(t, { at: f.start, stage: 340, done: ["fremennik_trials", "the_fremennik_isles"] });
+      const clicker = traveller(t, f.start);
       h.ticks(clicker, 3);
       let reached = false;
       clicker.player.getMovementQueue().walkToEntity(f.npc, () => { reached = true; });

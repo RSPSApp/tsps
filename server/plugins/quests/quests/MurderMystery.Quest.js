@@ -18,7 +18,7 @@
  */
 module.exports = function registerMurderMysteryQuest(api) {
   const { Skill, ItemIdentifiers: I, Bank } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, giveReward } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage, giveReward } = require("../QuestRuntime");
   const {
     STAGES, VARPS, PAGE, ATTRIBUTES, EVIDENCE, POISON, NPCS, SERVANTS, SUSPECTS, MESSAGE_STEPS, MESSAGE_VARIANT, STEPS,
   } = require("../murdermystery/State.MurderMystery");
@@ -30,6 +30,8 @@ module.exports = function registerMurderMysteryQuest(api) {
   /** The family and the inside guard spawn as cache ids 6194-6200 with empty names: no transcript reaches them by name. */
   const MANSION_MULTIS = [NPCS.HOUSE_GUARD, ...SUSPECTS.map((suspect) => suspect.npcs[1])];
   const SERVANTS_WITH_SNUB = new Set([NPCS.DONOVAN, NPCS.PIERRE, NPCS.HOBBES, NPCS.LOUISA, NPCS.STANFORD]);
+  const START_VARIANT = "getting-started-talking-to-guard";
+  const ACCEPTED_LINE = "Thanks a lot!";
   const PIERRE_AFTER = { page: "Pierre", variant: "standard-dialogue-after-murder-mystery" };
   /** quest_scroll's title and where its model goes (t2248: murderweapon, if_setposition 78, 128). */
   const SCROLL_TITLE = "You have solved the Murder Mystery!";
@@ -114,7 +116,7 @@ module.exports = function registerMurderMysteryQuest(api) {
         ? "post-quest-talking-to-the-guard-outside-the-mansion-after-the-quest"
         : "post-quest-talking-to-the-guard-after-the-quest";
     }
-    if (current < STAGES.STARTED) return "getting-started-talking-to-guard";
+    if (current < STAGES.STARTED) return START_VARIANT;
     if (conclusiveEvidence(player) && hasHandInEvidence(player)) return "presenting-the-evidence-talking-to-the-guard-with-all-evidence";
     // Proof, not just progress: banked or dropped evidence still has the guard hear what was found.
     if (anyEvidence(player)) return "presenting-the-evidence-talking-to-the-guard-with-some-but-not-all-evidence";
@@ -180,14 +182,28 @@ module.exports = function registerMurderMysteryQuest(api) {
   // ---- Start, boxes and the hand-in ----------------------------------------------------------
 
   /** The murderer is chosen at random when the quest starts (the Wiki; the captures' 6, 4, 4 and 3). */
-  function startQuest({ player, npcId, hook }) {
-    if (!GUARDS.has(npcId) || hook !== "quest:murder-mystery:start" || stage(player) !== STAGES.NOT_STARTED) return;
+  function startQuest(player) {
+    if (stage(player) !== STAGES.NOT_STARTED) return;
     setAttr(player, ATTRIBUTES.MURDERER, 1 + Math.floor(Math.random() * SUSPECTS.length));
     setAttr(player, ATTRIBUTES.POISON, POISON.NONE);
     setAttr(player, ATTRIBUTES.EVIDENCE, 0);
     setAttr(player, ATTRIBUTES.STORIES, 0);
     quest.setStage(player, STAGES.STARTED);
     sendMurdererVarp(player);
+    player.sendMessage(questStartMessage(player, PAGE));
+  }
+
+  /**
+   * Live starts the quest on the guard's "Thanks a lot!", once "Sure, I'll help!" is continued, not on "Yes."
+   * (rsprox.com e044cb3f3e144241b5dc8ff3fa9357ec ticks 126-129, and five more recordings).
+   */
+  function handleLine(event) {
+    if (variantOf(event) !== START_VARIANT || event.step?.text !== ACCEPTED_LINE) return;
+    const { before, player } = event;
+    event.before = () => {
+      before?.();
+      startQuest(player);
+    };
   }
 
   const proven = (player) => stage(player) === STAGES.STARTED && conclusiveEvidence(player) && hasHandInEvidence(player);
@@ -262,7 +278,7 @@ module.exports = function registerMurderMysteryQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onNpcFirstClick(MANSION_MULTIS, talkInMansion);
-  api.onCustomEvent("npc-dialogue:hook", startQuest);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", evidenceMenu);
   api.onPlayerLogin(handleLogin);

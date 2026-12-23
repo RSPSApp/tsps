@@ -2,8 +2,8 @@
  * Murder Mystery's stages, ids, saved attributes and suspects, shared by the quest and its units.
  *
  * The stage is varp 192 (murderquest) and the murderer varp 195 (murdersus), as four whole runs of
- * the quest send them (docs/quests/murder-mystery/README.md): 192 goes 0 -> 1 on "Yes." and 1 -> 2
- * at the hand-in, nothing in between; 195 is the murderer 1-6 (Anna to Frank) from the start and 0
+ * the quest send them (docs/quests/murder-mystery/README.md): 192 goes 0 -> 1 with "Thanks a lot!"
+ * and 1 -> 2 at the hand-in, nothing in between; 195 is the murderer 1-6 (Anna to Frank) from the start and 0
  * again at the hand-in. Everything else the quest tracks is server-side.
  */
 const STAGES = Object.freeze({ NOT_STARTED: 0, STARTED: 1, COMPLETE: 2 });

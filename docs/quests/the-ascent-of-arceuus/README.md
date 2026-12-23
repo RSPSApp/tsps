@@ -48,6 +48,22 @@ The first three are the captures the sections below name local 1002701, 1002734 
 - **PRs:** [#1093](https://github.com/RSPSApp/tsps/pull/1093).
 
 
+## The rocks and the device
+
+- **Which rock**: varbit 7865 says where the device is, set with stage 12. 1 is the rock at 1722,3881 (smashed there in
+  c8df92f4 tick 1782, ec0ac4a8 tick 4781, 58d96786 tick 2202, f9557f42 tick 16001 and 521d9861 tick 1725), 2 the one at 1713,3892 (3191da84
+  tick 6262). The first 66 recordings a search for the varbit lists, all of accounts past the quest, have 1 (24) or 2
+  (42), none 0 or 3; the rocks at 1706,3888 and 1713,3875 were empty each time. Ours: either is as likely.
+- **An empty rock**: the message box "You inspect the rocks but find nothing of interest." the tick after the last step
+  (c8df92f4 ticks 1760 and 1771, 521d9861 ticks 1701 and 1712, and eleven more).
+- **The device**: on that same tick varbit 7856 12 → 13, varbit 12147 (`trobin_arceuus_tower_vis`) 0 → 1, `glass_break`
+  (2127) and an item box with the Dark relic (21027) at zoom 400, "You inspect the rocks and find a strange device hidden
+  amongst them. You smash it."; then the player's line.
+- **Lord Trobin** awake is the map's second one (8625 at 1577,3820, shown as 8505 by varbit 12147; c8df92f4 tick 1856),
+  in place of the entranced one (8624).
+- `busy` goes on a tick after each box and off as it closes (c8df92f4 ticks 1761-1764), as around every conversation;
+  the server sends it for none.
+
 ## Tower of Magic stairs — issue #5158 item 4
 
 The four revision-242 `arcquest_stairs_lower/upper_right/left` objects have a single

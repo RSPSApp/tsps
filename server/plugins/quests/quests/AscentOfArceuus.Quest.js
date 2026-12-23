@@ -49,7 +49,8 @@
  *    is the hiding plant, which this does not enforce. The per-stop search
  *    messages are not in the transcript, so a short neutral line is sent.
  *  - the device rock is picked at random (varbit 7865); inspecting the other
- *    three rocks does nothing (no transcript text exists for a failed search).
+ *    three rocks finds nothing. Only two of the four ever have it, as in every
+ *    recording that shows the varbit; ours: either is as likely.
  *  - the Tower of Magic, as captured (rsprox local 1002701, 1002734, 1002943; docs/quests/the-ascent-of-arceuus):
  *    the Tower Mage at the door lets the player in at stage 3 (stage 4 as "You'd better go in." shows, and the
  *    talk ends there); the door then asks "Are you sure you want to enter the Tower of Magic?", and "Yes." builds
@@ -64,8 +65,8 @@
  *  - the world Mori (7208) resolves to her named variant 8501 only while the
  *    stage varbit is 0-5; the separate world spawn 7375 transforms to post-quest
  *    Mori 8502 at stage 14.
- *  - Lord Trobin is only owner-spawned at stage >= 13 (his talkable id 8505);
- *    the entranced id 8504 seen during the quest is the canonical world NPC.
+ *  - Lord Trobin is the map's: entranced (8624, shown as 8504) until stage 13,
+ *    and from then on awake (8625, shown as 8505 by varbit 12147).
  *    Andrews and Asteros use their canonical world transforms (11152/10889).
  *  - Mount Karuulm travel uses the shared 34359 elevator and 34514 cave-exit
  *    loc-teleport rows; the plugin itself does not move the player there.
@@ -97,6 +98,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const VARP_ARCEUUS_QUESTS = 2071;
   const VARBIT_STAGE = 7856; // "arcquest", bits 0-5
   const VARBIT_DEVICE_LOCATION = 7865; // "arcquest_device_location", bits 14-15
+  const VARBIT_TROBIN_AWAKE = 12147; // "trobin_arceuus_tower_vis", bit 16: shows the map's awake Lord Trobin (8625)
   const TRAIL_VARBITS = [7859, 7860, 7861, 7862, 7863, 7864]; // "arcquest_hunting_trail_1..6"
 
   const STAGE_STARTED = 1;
@@ -216,7 +218,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   ]);
 
   const TOWER_ZONE = { minX: 1568, maxX: 1600, minY: 3804, maxY: 3840, levels: [0, 1] };
-  const TROBIN_TILE = { x: 1577, y: 3821 };
   const TRAPPED_SOUL_TILE = { x: 1281, y: 3724 };
 
   // The Tower of Magic fight, as captured (rsprox local 1002943 ticks 1010-1155; 1002701, 1002734 the same).
@@ -261,13 +262,15 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     { id: NpcIdentifiers.TORMENTED_SOUL_2, at: [1576, 3825], mage: "mage-4", phase: 1 },
     { id: NpcIdentifiers.TORMENTED_SOUL, at: [1574, 3812], mage: "mage-1", phase: 2 },
   ];
-  // The four placed Dark Altar rocks; varbit 7865 picks which holds the device.
+  // The two rocks that can hold the device; varbit 7865 is one more than the place in this list: 1 in five of the six
+  // public rsprox.com recordings (c8df92f4 tick 1782), 2 in 3191da84 (tick 6262). The rocks at 1706,3888 and 1713,3875
+  // never have it.
   const DEVICE_ROCK_TILES = [
-    { x: 1706, y: 3888 }, // 34626
-    { x: 1713, y: 3892 }, // 34626
-    { x: 1713, y: 3875 }, // 34627
     { x: 1722, y: 3881 }, // 34627
+    { x: 1713, y: 3892 }, // 34626
   ];
+  const NO_DEVICE_MESSAGE = "You inspect the rocks but find nothing of interest.";
+  const DEVICE_SMASH_SOUND = 2127; // glass_break
 
   const TRAIL_ATTRIBUTE = "quest.the_ascent_of_arceuus.trail";
   const SOULS_ATTRIBUTE = "quest.the_ascent_of_arceuus.souls";
@@ -351,6 +354,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   }
 
   function deviceLocation(player) {
+    // A save from when any of four rocks could have it (0-3) keeps 1, the same rock then as now, and otherwise takes 0.
     const value = Number(player.getAttribute(DEVICE_ATTRIBUTE));
     return Number.isInteger(value) && value >= 0 && value < DEVICE_ROCK_TILES.length ? value : 0;
   }
@@ -371,11 +375,16 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   function syncVarbits(player) {
     setTrailVarbits(player, trailVarbitCount(player));
     if (quest.getStage(player) >= STAGE_DEVICE) {
-      player.getPacketSender().sendVarbit(VARBIT_DEVICE_LOCATION, deviceLocation(player));
+      player.getPacketSender().sendVarbit(VARBIT_DEVICE_LOCATION, deviceLocation(player) + 1);
     }
+    syncTrobin(player);
     if (Number(player.getAttribute(MEMOIR_PAGE_ATTRIBUTE)) === 1) {
       player.getPacketSender().sendVarbit(MEMOIR_ARC_TELEPORT_VARBIT, 1);
     }
+  }
+
+  function syncTrobin(player) {
+    player.getPacketSender().sendVarbit(VARBIT_TROBIN_AWAKE, quest.getStage(player) >= STAGE_DEVICE_DESTROYED ? 1 : 0);
   }
 
   // ==========================================================================
@@ -411,11 +420,6 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     if (!player) return;
     const stage = quest.getStage(player);
     // The placed 7375 parent becomes canonical post-quest Mori 8502 at stage 14.
-    if (stage >= STAGE_DEVICE_DESTROYED) {
-      ensureTracked(player, "trobin", { id: TROBIN_NPC_ID, ...TROBIN_TILE, z: 1, wanderRadius: 0 });
-    } else {
-      removeTracked(player, "trobin");
-    }
     if (stage === STAGE_SOUL_FOUND) {
       ensureTracked(player, "trapped", { id: TRAPPED_SOUL_NPC_ID, ...TRAPPED_SOUL_TILE, z: 0, wanderRadius: 0 });
     } else {
@@ -710,10 +714,12 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   function handleAction(event) {
     const { player, npcId, stepId } = event;
     if (stepId === DEVICE_SMASH_MESSAGE_ID && TASAKAAL_NPC_IDS.has(npcId)) {
-      // Leave the event unhandled so the wiki smash message plays.
+      // Live shows the smash in an item box, with the stage, Lord Trobin and the sound on its tick (c8df92f4 tick 1782).
+      event.box = { items: [ItemIdentifiers.DARK_RELIC] };
       if (quest.getStage(player) === STAGE_DEVICE) {
         quest.setStage(player, STAGE_DEVICE_DESTROYED);
-        syncNpcs(player);
+        syncVarbits(player);
+        player.getPacketSender().sendSound(DEVICE_SMASH_SOUND, 1, 0);
       }
       return;
     }
@@ -790,7 +796,8 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       startTranscript(api, player, KAAL_XIL_DAR_NPC_ID, PAGE, "the-tasakaal-smashing-the-device");
       return;
     }
-    player.sendMessage("You inspect the rocks but find nothing unusual.");
+    const { DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, NO_DEVICE_MESSAGE)));
   }
 
   /**
@@ -965,6 +972,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
 
   function handleZoneEnter({ player }) {
     syncNpcs(player);
+    syncTrobin(player); // a stage set elsewhere (a league, a command) sends no varbit but its own
   }
 
   function handleBootstrap({ player }) {

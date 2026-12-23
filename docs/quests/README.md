@@ -209,7 +209,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Waterfall Quest](waterfall-quest/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 4 |
 | [What Lies Below](what-lies-below/README.md) | 🔁 needs recheck | 2026-11-30 | agent | claude-sonnet-5-5 | 3 |
 | [While Guthix Sleeps](while-guthix-sleeps/README.md) | untested |  |  |  | 2 |
-| [Witch's House](witchs-house/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 4 |
+| [Witch's House](witchs-house/README.md) | 🔁 needs recheck | 2026-10-30 | agent | claude-haiku-5-5 | 3 |
 | [Witch's Potion](witchs-potion/README.md) | 🔁 needs recheck | 2026-11-29 | agent | claude-sonnet-5-5 |  |
 | [X Marks the Spot](x-marks-the-spot/README.md) | ✅ passed | 2026-11-29 | agent | claude-sonnet-5-5 | 1 |
 | [Zogre Flesh Eaters](zogre-flesh-eaters/README.md) | 🔄 in progress | 2026-11-18 | agent | claude-opus-5-5 |  |

@@ -18,6 +18,8 @@ const PRAYER_GROUP_ID = 541;
 const COMBAT_GROUP_ID = 593;
 // The autocast spell selector (Autocasting.AUTOCAST_INTERFACE) and its spell list.
 const AUTOCAST_GROUP_ID = 201;
+const EMOTE_GROUP_ID = 216;
+const EMOTE_CONTENTS_CHILD = 2;
 const AUTOCAST_CONTAINER_CHILD = 1;
 const COMBAT_STYLE_CHILDREN = [6, 10, 14, 18];
 const COMBAT_SPECIAL_ATTACK_CHILD = 57;
@@ -114,11 +116,18 @@ function inventoryItem(p, slot) {
   return item;
 }
 
-/** An inventory option by its label (Eat, Wield, Drop, Bury, ...). */
+/** An item's cache definition: its inventory options and their submenus. */
+const itemType = (core, itemId) => core.CacheDefinitions.getItem(itemId);
+
+/**
+ * An inventory option by its label (Eat, Wield, Drop, Bury, ...) or its 1-based number. A client sends the label it shows, and item
+ * handlers read it ("Read", "Dig"), so a number is sent with the item's own label; a number the item has no option at goes as it is.
+ */
 function inventoryOption(p, slot, option) {
   const item = inventoryItem(p, slot);
+  const label = typeof option === "number" ? itemType(require("../../core/Core.PlayerSdk").core(), item.getId())?.inventoryActions?.[option - 1] : option;
   return typeof option === "number"
-    ? { type: "inventory_action", slot, itemId: item.getId(), widgetId: INVENTORY_ACTION_WIDGET_ID, optionIndex: option }
+    ? { type: "inventory_action", slot, itemId: item.getId(), widgetId: INVENTORY_ACTION_WIDGET_ID, optionIndex: option, ...(label ? { option: label } : {}) }
     : { type: "inventory_action", slot, itemId: item.getId(), widgetId: INVENTORY_ACTION_WIDGET_ID, option };
 }
 
@@ -127,7 +136,7 @@ function inventoryOption(p, slot, option) {
  * option's inventory widget op and the entry's 1-based index, as ClientProtocol decodes it.
  */
 function inventorySubOption(core, itemId, slot, option, subOption) {
-  const definition = core.CacheDefinitions.getItem(itemId);
+  const definition = itemType(core, itemId);
   const index = definition?.inventoryActions?.findIndex((label) => lower(label) === lower(option)) ?? -1;
   const widgetOp = INVENTORY_WIDGET_OPS[index];
   if (widgetOp === undefined) throw new Error(`Item ${itemId} has no inventory option ${option}`);
@@ -406,8 +415,12 @@ function setHeading(heading) {
   return { type: "set_heading", heading: heading & 15 };
 }
 
-function emote(index, loop = false) {
-  return { type: "emote", index, loop };
+/**
+ * An emote, by its place in the emote tab: the click on its picture, "Perform" or "Loop". The two swap places for an emote whose
+ * first option is Loop (`loopFirst` in data.cache.emotes()).
+ */
+function emote(index, loop = false, loopFirst = false) {
+  return { type: "widget_action", ...widget(EMOTE_GROUP_ID, EMOTE_CONTENTS_CHILD), slot: index, buttonNum: Boolean(loop) === loopFirst ? 1 : 2 };
 }
 
 function movementInput(seq, dx, dy, rotation, duration, active, running) {

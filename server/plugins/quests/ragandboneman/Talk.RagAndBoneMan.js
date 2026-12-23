@@ -50,7 +50,9 @@ const fortunato = (text, expression, after) => ({ type: "line", speaker: "Fortun
 const me = (text, expression = 588) => ({ player: text, expression });
 const menu = (options, prompt = "Select an option") => ({ type: "choice", prompt, options });
 const option = (text, ...steps) => ({ text, steps });
-const run = (action) => ({ type: "action", text: "", run: action });
+/** Marks the steps this quest made: other quests put steps with a `run` of their own in the same dialogue events. */
+const OWN_STEP = "ragandboneman";
+const run = (action) => ({ type: "action", text: "", run: action, owner: OWN_STEP });
 const box = (text, ...items) => ({ type: "message", text, box: items.length ? { items } : { statement: true } });
 
 function createTalk(api, common) {
@@ -418,7 +420,7 @@ function createTalk(api, common) {
       openWineShop(player);
     } else if (event.kind === "message") {
       if (step?.box) event.box = step.box;
-    } else if (typeof step?.run === "function") {
+    } else if (step?.owner === OWN_STEP && typeof step.run === "function") {
       event.handled = true;
       const steps = step.run(player);
       if (Array.isArray(steps)) event.steps = steps;

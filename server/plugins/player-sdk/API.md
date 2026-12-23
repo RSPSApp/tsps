@@ -334,7 +334,7 @@ Raw writes: one message a client sends. The return value means sent, not done.
 | `sdk.client.write.setHeading(heading)` | script + draft + MCP | sends one `set_heading` client message | Steer a boat at the helm: one of the 16 compass headings (0-15). |
 | `sdk.client.write.face(target = {})` | script + draft + MCP | sends one `face` client message | Turn the character: to a camera rotation (0-2047) or towards a tile. |
 | `sdk.client.write.interactionStop()` | script + draft + MCP | sends one `interaction_stop` client message | Cancel what the player is doing: stop walking, following, fighting and facing (a click on its own tile). |
-| `sdk.client.write.emote(index, loop = false)` | script + draft + MCP | sends one `emote` client message | Perform an emote by its index in the emote tab. |
+| `sdk.client.write.emote(index, loop = false)` | script + draft + MCP | sends one `widget_action` client message: the emote's own button in the emote tab | Perform an emote by its index in the emote tab (data.cache.emotes() lists them by name and sprite). |
 
 ## sdk.client.actions.*: actions
 
@@ -498,6 +498,7 @@ Derived writes: writes and waits composed, using queries and reads. They return 
 | Signature | Who | Why here | Description |
 |---|---|---|---|
 | `sdk.data.cache.component(name)` | script + draft + plan + MCP | cache: the id of a component name, as the client's cache lists it (CacheDefinitions) | The cache's id for a component name, or null (Data.PlayerSdk.js). |
+| `sdk.data.cache.emotes()` | script + draft + plan + MCP | cache: the emote tab's places, names and sprites, from the enums the tab's own client scripts read; a player picks an emote by its name or picture | The emote tab in its order, `{ index, name, sprite, loopFirst }` each; `index` is what write.emote takes, `loopFirst` says its first option is Loop (Data.PlayerSdk.js). |
 | `sdk.data.cache.interface(name)` | script + draft + plan + MCP | cache: the id of a interface name, as the client's cache lists it (CacheDefinitions) | The cache's id for a interface name, or null (Data.PlayerSdk.js). |
 | `sdk.data.cache.inv(name)` | script + draft + plan + MCP | cache: the id of a inv name, as the client's cache lists it (CacheDefinitions) | The cache's id for a inv name, or null (Data.PlayerSdk.js). |
 | `sdk.data.cache.items` | script + draft + plan + MCP | cache: item ids by their identifier name, from the cache dump | The entry `sdk.data.items` (Data.PlayerSdk.js): also `sdk.data.cache.items`. |

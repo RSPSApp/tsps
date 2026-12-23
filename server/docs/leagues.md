@@ -1553,6 +1553,7 @@ Tier 1 counts once the character chose its first relic.
   `minigame:closed` { player, minigame, closed } (`leagues.json` `minigamesOff`). Each league's Guide/Magic page on the Wiki names the
   last two, and so does Raging Echoes League/Areas/Wilderness. For Bounty Hunter the Ferox Enclave portal, the arena
   gates and Teleport to Target refuse; the crater's exits still work.
+  Where the Nightmare Zone is shut, Dominic Onion sells its reward points at 1 coin each (`nightmare-zone:point-price`).
 - **Sailing quests** (every league, always): no league has Sailing, so `quest:closed` { player, key, closed } keeps Pandemonium,
   Prying Times, Current Affairs, Troubled Tortugans, The Red Reef, Crab Quest and Fallen From Grace from being started. The
   Wiki's quest pages say so for the first five in Demonic Pacts; the other two start across the sea. Will and Anne give their

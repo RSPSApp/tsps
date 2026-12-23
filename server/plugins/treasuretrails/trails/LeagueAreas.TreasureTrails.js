@@ -70,6 +70,16 @@ function stepOpen(player, step, unlocked = unlockedAreas(player)) {
   return open(player, step?.location, unlocked);
 }
 
+/** Whether the player's league never gives this kind of step (league-clue-areas.json `excludedKinds`). */
+function kindExcluded(player, step) {
+  const kinds = CLUE_AREAS.excludedKinds[leagueOf(player)]?.kinds;
+  if (!kinds) return false;
+  // Sherlock: his scroll, or master's skill challenge (the targetless one is the three-part step, not his).
+  return (kinds.includes("falo") && step?.falo === true)
+    || (kinds.includes("music") && step?.family === "music")
+    || (kinds.includes("sherlock") && (!!step?.skill || (step?.family === "skillchallenge" && step?.target !== "none")));
+}
+
 /**
  * A step's own league rule (league-clue-areas.json `steps`), on top of where it is: live gates some steps by
  * the areas their items or route need, step by step ("Equip Iban's Staff will now only appear if you have
@@ -77,6 +87,7 @@ function stepOpen(player, step, unlocked = unlockedAreas(player)) {
  * of them. The same whatever relics the player chose.
  */
 function stepRuleMet(player, step) {
+  if (player && api?.emitCustomEvent && kindExcluded(player, step)) return false;
   const rule = STEP_RULES[step?.key];
   if (!rule || !player || !api?.emitCustomEvent) return true;
   const league = leagueOf(player);

@@ -115,7 +115,7 @@ Morytania diary ([ectofuntus.md](ectofuntus.md)). In the inventory, with charges
 crushes the bones a kill drops on `npc-drops:generated`, one charge each, for half their burying
 experience. With the elite Morytania diary it gives all of it.
 
-From rsprox captures (recordings 703, 1857; Leagues V, rev 227-229, the only ones with the item):
+From rsprox captures (recording 1857, Leagues V, rev 227):
 
 | Action | Captured |
 | --- | --- |
@@ -133,6 +133,26 @@ Not captured, so ours:
 
 Charges are saved in `bonecrusher:charges`, up to 2,147,483,647 (the cache's
 `charges_bonecrusher_quantity` holds 31 bits). Deactivating is saved in `bonecrusher:inactive`.
+
+### Bonecrusher necklace
+
+It shares the bonecrusher's charges and its off switch, and names itself in the lines. From rsprox
+captures (normal worlds unless noted):
+
+| Action | Captured |
+| --- | --- |
+| Check/Uncharge, inventory | "The bonecrusher necklace has 373 charges. It is active and ready to crush bones." as a game message and as a message box, a line per sentence. Continue asks "Would you like to uncharge it?" Yes / No (703 ticks 121-123; 1002448, an LMS world, ticks 4616-4626) |
+| Yes | one ectotoken per 25 charges, synth 1413 and a box with the necklace and an ectotoken: "The bonecrusher necklace has 23 charges left." (703 tick 125) |
+| Check/Uncharge with no charges | only the game message "The bonecrusher necklace has no charges. It can be charged with ectotokens." (1000480 tick 3730, Leagues V) |
+| Check, worn | only the game message (1002616 tick 83) |
+| Ecto-token on it | Check's line with synth 1413 (703 tick 128) |
+| Activity | "The bonecrusher necklace has been deactivated, and will not crush bones now." with synth 974 (1000480 tick 3740, Leagues V) |
+| A kill | every hundredth charge keeps the bonecrusher's name: "Your bonecrusher has 6,200 charges left." (1002616 tick 1111) |
+
+Not captured, so ours: No on the question just closes it; the line when it is switched back on (the bonecrusher's, with the
+necklace's name); no uncharge question under 25 charges, which the Wiki says stay on it; "You don't
+have enough inventory space." when the tokens don't fit; and the worn Uncharge option, which gives
+the tokens straight away with the same box.
 
 ## Ectoplasmator
 
@@ -154,7 +174,7 @@ in use; the rsprox.net index only lists it in a bank):
 
 ## Not built
 
-- The bonecrusher necklace (bonecrusher + dragonbone necklace + hydra tail).
+- Configure-Charges on a banked bonecrusher necklace (the bonecrusher has it).
 - Bones placed in the inventory by Hunter creatures (the Wiki says the bonecrusher takes them).
 - The Zealot's robes' chance to save bones and bonemeal (only the Chaos Temple altar has it;
   docs/bone-altars.md).

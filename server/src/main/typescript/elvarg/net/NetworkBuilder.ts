@@ -11,6 +11,7 @@ import { DisplayNames } from "../game/entity/impl/player/DisplayNames";
 import { Appearance } from "../game/model/Appearance";
 import { Flag } from "../game/model/Flag";
 import { Location } from "../game/model/Location";
+import { isStrandedInstanceTile } from "../game/model/areas/impl/TemplatedInstanceArea";
 import { PlayerStatus } from "../game/model/PlayerStatus";
 import { PlayerRights } from "../game/model/rights/PlayerRights";
 import { isMembersWorld } from "../game/definition/WorldDefinition";
@@ -2086,6 +2087,9 @@ export class ClientConnection {
       profile: pending.profile,
       reconnect: pending.reconnect === true,
     });
+    // Saved in a copied map that is gone, and no plugin's own login put them back: they start at the home tile, not in the void.
+    const savedAt = player.getLocation();
+    if (isStrandedInstanceTile(savedAt.getX(), savedAt.getY())) player.moveTo(GameConstants.DEFAULT_LOCATION.clone());
     this.sendPlayerBootstrap();
   }
 

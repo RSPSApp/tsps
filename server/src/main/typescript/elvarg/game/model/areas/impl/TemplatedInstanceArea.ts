@@ -29,6 +29,16 @@ const SLOT_COLUMNS = 6;
 const SLOT_ROWS = 70;
 const usedSlots = new Array<boolean>(SLOT_COLUMNS * SLOT_ROWS).fill(false);
 
+/**
+ * A tile in the range instances are copied to that no instance holds now: the copy it was saved in is gone (a logout
+ * closed it, or the server stopped), and no map is there to stand on.
+ */
+export function isStrandedInstanceTile(x: number, y: number): boolean {
+    const column = Math.floor(((x >> 3) - FIRST_SLOT_CHUNK_X) / SLOT_STRIDE);
+    const row = Math.floor(((y >> 3) - FIRST_SLOT_CHUNK_Y) / SLOT_STRIDE);
+    if (column < 0 || column >= SLOT_COLUMNS || row < 0 || row >= SLOT_ROWS) return false;
+    return !usedSlots[column + row * SLOT_COLUMNS];
+}
 /** Settings bits (cache terrain) and the collision flags they set. */
 const SETTING_BLOCKED = 1;
 const SETTING_BRIDGE = 2;

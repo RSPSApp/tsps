@@ -14,7 +14,8 @@ From easy upwards, every step is its own "Clue scroll (<tier>)" item, and item p
 that step's clue-helper row. `Catalogue.TreasureTrails.js` joins the two, so the item in the
 player's hand *is* the step. For each step it resolves:
 - the target: an NPC (with its live morphs), a loc, a tile, or a keyed loc with the NPCs that drop
-  its key;
+  its key. An NPC who stands in several places has a target row for each, and any of them counts:
+  Eluned and Jardric are another NPC in their second place;
 - the outfit: one requirement per worn slot. It is either "any of these items", "any item of this
   clue item group" (item param 258: ring of dueling is 18, amulet of glory 6), or "nothing worn
   here". The cache writes the last as its `blankobject` item: "Have nothing equipped at all",
@@ -166,6 +167,8 @@ assumption.
 - **Map:** Read opens the step's map interface; the dig is as above.
 - **Emote:**
   - The player performs the step's emote within 3 tiles of its target while wearing the full outfit.
+    Two master rows list several outfits, and any one will do: a full set of any Barrows brother
+    (2186), or Menaphite robes of either colour (2198). Pieces of two sets don't count.
   - That spawns that tier's Uri for the player only; a successful talk advances the inventory on
     his first phrase, even if the player closes the conversation before "What?".
   - Medium steps need a second emote after Uri appears and before he is spoken to.
@@ -197,6 +200,9 @@ assumption.
     - The client predicts each slide and plays the sounds.
     - The server owns the board: it accepts only a piece next to the blank and always resends the
       board, so a refused move snaps back.
+    - Monkey Madness I's reinitialisation panel is the same interface, and its plugin listens to the same
+      pieces. Each puzzle's click handler answers false unless its own puzzle is the open one, so that the
+      plugin manager passes the click on to the other.
   - **Scramble:** a box starts 101 random slides from solved (Wiki), which keeps every board
     solvable. The board lasts the session, so a relog gives a new puzzle, as the Wiki says. Each new puzzle step gets a fresh board even within the same trail.
   - **Solving and words:**
@@ -280,11 +286,15 @@ assumption.
   - **Light box** (`light_puzzle_box`, Wiki "Light box"): interface `light_puzzle` draws 25 lights
     from varp `trail_lights`, a set bit unlit (cs2 1339), so 0 is solved. Switches A-H are buttons
     1-8.
-    - Neither the cache nor the Wiki gives which lights a switch toggles. Live captures do: nine
-      boxes in three rsprox.net recordings (rev 227) each had their own masks, a switch averaging
-      8.7 of the 25 lights. So each box gets 8 random masks (35% of the lights each) and starts a
-      few presses from solved, which keeps it solvable.
-    - The box keeps its masks and lights; all lit marks it solved. Its NPC then gives the next clue,
+    - Neither the cache nor the Wiki gives which lights a switch toggles. Live captures do: 16
+      boxes in six rsprox.net recordings (rev 227) each had their own masks, a switch averaging
+      8.2 of the 25 lights. So each box gets 8 random masks (33% of the lights each).
+    - Its first opening starts all lit and presses 100 random switches, as all 16 did
+      (`227/00091` tick 23398), so it always takes an even number of presses (2 to 8 in the
+      recordings). Live sends the lights after each press, all before the interface opens; ours
+      sends the last ones. Ours: a deal that ends all lit is pressed 100 times more.
+    - The box keeps its masks and lights, also when it is closed and opened again (`227/910573`
+      tick 2140); all lit marks it solved. Its NPC then gives the next clue,
       as for a solved puzzle box.
 - **Box messages** (live captures, rsprox.net):
   - **Master hand-over:** "Wingstone hands you a light puzzle box." or "Immenizz hands you a
@@ -335,7 +345,8 @@ assumption.
   - **Conditions** (`data/master-parts.json`):
     - Robin wants 180 ranged attack and no toxic blowpipe; his "not the sort I'd recommend" line
       when not.
-    - Ghommal wants 100 melee strength, and Wizard Cromperty 100 magic attack.
+    - Ghommal wants 100 melee strength, and Wizard Cromperty 100 magic attack. Laidee Gnonock takes
+      his place after While Guthix Sleeps (Wiki "Laidee Gnonock").
     - Abbot Langley wants a negative prayer bonus.
     - The Monk of Entrana wants a weapon or armour worn as one talks or tries to take the boat.
     - The Mage of Zamorak and Juna want three items from their cache outfit lists, and Sir Vyvin
@@ -353,10 +364,19 @@ assumption.
     clue." / "Cancel.". He takes it ("You hand over the clue scroll to Watson.") and remembers the
     tier (attribute `treasure-trails:watson-<tier>`, varbits `trail_watson_*`). A repeat says "You
     have already given Watson a clue scroll of that tier.".
+    - His Talk-to menu shows "I have something for you." while a clue scroll is carried: the tiers he
+      hasn't had, one by one or "Hand over all." (rsprox 3931).
   - **Check:** says which tiers he still needs ("I still need a medium clue from you before I give
-    you a master clue scroll.").
+    you a master clue scroll."). The option comes with the first talk, which answers "Who are you?"
+    and sets `trail_watson_spoken` (attribute `treasure-trails:watson-spoken`); a player who has
+    already handed him a clue has it too. Astral Contact gives the same answer (rsprox 4045 tick 716).
   - **All four in:** "Nice work …, I've had one of each lower tier clue scroll from you." and a
-    master clue, a box after X Marks the Spot, when clue capacity allows.
+    master clue, a box after X Marks the Spot.
+    - He keeps the four while the player can't be given another master clue (Wiki "Watson") and says
+      so. The next Talk-to or Check with room for one hands it over.
+    - Ours: a full inventory waits the same way, with "You don't have enough space for it.".
+    - Not done: his answers about the noticeboard are missing from the dialogue data, so his menu
+      leaves that question out.
   - **A master clue used on him:** "Sorry [player name]. That scroll is for you, not me." (or his
     Sherlock joke).
 - **Master Sherlock:**
@@ -467,9 +487,9 @@ page has the rules:
   - master: Construction 88, 2 mahogany planks and a gold leaf, for 1,500 XP.
 
   Building sets the unit's varbit.
-- **Search a built unit:** it stores the step's complete outfit, or returns it if the inventory has
-  room for all of it. Item-group slots take any item of the group; "nothing worn" slots store
-  nothing.
+- **Search a built unit:** it stores the step's complete outfit (any one, where the step lists
+  several), or returns it if the inventory has room for all of it. Item-group slots take any item of
+  the group; "nothing worn" slots store nothing.
 - **Saved state:** built units and their contents are saved per player
   (`treasure-trails:stash-built`, `treasure-trails:stash-stored`), and the varbits are re-sent at
   login.
@@ -674,9 +694,19 @@ PR #890 review verification independently decoded RSProx recordings
 - An unarmed walker was killed by a wizard once. The clue survived, and the next dig summoned a fresh
   wizard, as the Wiki describes.
 
+- `tests/treasure-trails-puzzle-box-native.test.cjs` loads every plugin and drives the 13 cryptic boxes by native
+  packets: the hand-over's words, a box opened and solved by clicks on its pieces, and Monkey Madness I's panel and a
+  box each moving only their own pieces.
 - `tests/treasure-trails-hand-overs-native.test.cjs` drives what an NPC asks for first by native Talk-to, Read
   and amount packets: Charlie's 0, the Zoo keeper's two answers, the Old crone's scroll (right, wrong, read again,
   no room, clue or scroll gone, an earlier step's scroll), a clue that needs nothing, and each hard box's picture.
+  It also clicks the real King Awowogei and spirit tree through their questions, and talks to Eluned, Jardric and
+  Laidee Gnonock where they stand after their quests.
+- `tests/treasure-trails-watson-native.test.cjs` drives Watson by native packets with every plugin loaded: the first
+  talk, no room for a master clue and then room, a save that already gave him all four, a full inventory, the
+  hand-over menu and Astral Contact.
+- `tests/treasure-trails-outfits-native.test.cjs` performs the two emotes that accept several outfits in each of them,
+  and in a mix, and stores each in its STASH unit.
 - `tests/treasure-trails-elite.test.cjs` covers all 124 elite steps. It checks:
   - the skipped rows (three kill steps, four Sherlock tasks);
   - all 12 anagram challenges on the shared scroll;
@@ -700,7 +730,8 @@ PR #890 review verification independently decoded RSProx recordings
 - `tests/treasure-trails-master.test.cjs` covers every master row. It checks:
   - the one-item meta trail (6-8 steps) and exactly the rows not rolled yet;
   - both box kinds, each master image's 24 pieces and its own box;
-  - light boxes over 200 seeded boards: always solvable, presses toggling their masks, varp
+  - light boxes over 200 seeded boards: dealt by 100 presses, always solvable by an even number,
+    never dealt solved, a saved box kept as it is, presses toggling their masks, varp
     `trail_lights` sent, refused unsolved, the next clue once lit;
   - the three wizards (no dig until all are dead) and the Brassican Mage;
   - the double agent then Uri on every emote;

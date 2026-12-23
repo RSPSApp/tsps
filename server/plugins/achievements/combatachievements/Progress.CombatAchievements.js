@@ -5,10 +5,12 @@
  *
  * As captured finishing a task, all on the tick: its ca_task_completed varp, its tier's count,
  * ca_points, its boss's count, the tier's status when that crosses the threshold, the message
- * (CA_ID-prefixed from rev 234: the chat script makes it a "View" link), the unlock message, then
- * the "Combat Task Completed!" popup with jingle 76. Popups queue (Notifications.plugin.js).
+ * (CA_ID-prefixed from rev 234: the chat script makes it a "View" link), then the "Combat Task
+ * Completed!" popup with jingle 76; the unlock message a tick later. Popups queue
+ * (Notifications.plugin.js).
  */
 const Data = require("./Data.CombatAchievements");
+const Lines = require("./Lines.CombatAchievements");
 
 const COMPLETED_ATTRIBUTE = "combat-achievements:completed";
 const CLAIMED_ATTRIBUTE = "combat-achievements:claimed";
@@ -173,8 +175,9 @@ function announceUnlock(player, tier) {
 const pendingUnlocks = new Map();
 
 /**
- * Announces tiers one tick on: live sends a task's tier line the tick after the unlock message an area hands its tasks
- * with (237/01107: the tasks and the area line on tick 4958, the tier line on 4959). Tiers asked for in the same tick
+ * Announces tiers one tick on. Live never sends the tier line on the task's own tick: all 16 recorded with a task line
+ * come one or two ticks later (227/910264: Vorkath's task on tick 5210, the tier on 5211), and so does the one an area's
+ * tasks reach (237/01107: the tasks and the area line on tick 4958, the tier line on 4959). Tiers asked for in the same tick
  * go out together, in order, once. A player who logs out first gets nothing: the tier's status varbit is already set
  * and is sent again at login, so the line is not owed and is never repeated.
  */
@@ -228,6 +231,10 @@ function popup(player, task) {
   });
 }
 
+function tellCompleted(player, task, silent) {
+  pluginApi?.emitCustomEvent("combat-achievements:completed", { player, silent, task: { id: task.id, name: task.name, tier: task.tier } });
+}
+
 /**
  * Finishes a task, by id, cache name or task. True when it was not done before. `silent` skips the
  * messages and popup (retroactive completions at login).
@@ -254,15 +261,21 @@ function complete(player, taskRef, { silent = false, unlockMessages = false } = 
   });
   for (const each of unlocked) sender.sendVarbit(Data.TIER_VARBITS.STATUS[each.index], 1);
   if (!silent) {
-    announce(player, task);
-    for (const each of unlocked) announceUnlock(player, each);
-    popup(player, task);
-  } else if (unlockMessages) {
+    // After the kill's own lines, when an NPC's death finished it (Lines.CombatAchievements.js).
+    Lines.say(player, () => {
+      announce(player, task);
+      popup(player, task);
+      announceLater(player, unlocked);
+      tellCompleted(player, task, silent);
+    });
+    return true;
+  }
+  if (unlockMessages) {
     // A task handed out with an area (Demonic Pacts): no task line or popup, but a tier it reaches is still announced,
     // a tick after the area's own message.
     announceLater(player, unlocked);
   }
-  pluginApi?.emitCustomEvent("combat-achievements:completed", { player, silent, task: { id: task.id, name: task.name, tier: task.tier } });
+  tellCompleted(player, task, silent);
   return true;
 }
 

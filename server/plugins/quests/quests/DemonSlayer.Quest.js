@@ -1,6 +1,6 @@
 /** Demon Slayer. Capture evidence and remaining presentation gaps: docs/demon-slayer.md. */
 const CameraShake = require("../../interface/CameraShake.plugin");
-const { hideSideTabs, restoreSideTabs } = require("../QuestScenes");
+const { hideSideTabs, restoreSideTabs, standsIn } = require("../QuestScenes");
 
 module.exports = function registerDemonSlayerQuest(api) {
   const { Location, World, Area, PrivateArea, Boundary, Animation, Graphic, NpcDialogue, PlayerDialogue, DialogueChainBuilder, ActionDialogue, ForceMovement, ForceMovementTask, Task, TaskManager, StatementDialogue, ItemStatementDialogue, GameObject, ObjectManager, Music, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
@@ -307,8 +307,10 @@ module.exports = function registerDemonSlayerQuest(api) {
     showTabs(player, scene);
     player.getPacketSender().sendCameraReset();
     if (!scene.keepFade) player.getPacketSender().closeSubInterface(FADE_UID);
+    const inside = standsIn(scene, player);
     if (player.getArea() === scene) scene.leave(player, false);
-    player.moveTo(scene.returnTile);
+    // A death's respawn has already put them somewhere else, which stays.
+    if (inside) player.moveTo(scene.returnTile);
     scene.destroy();
   }
 

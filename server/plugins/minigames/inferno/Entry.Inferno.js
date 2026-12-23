@@ -115,7 +115,7 @@ const FALL = {
   fadeOutTicks: 6,
   landTicks: 16,
   fadeInTicks: 17,
-  // The capture never shows the overlay closed; as TzHaar-Ket-Rak's challenges, 2 ticks on.
+  // The capture never shows the overlay closed: calibrated, 2 ticks on.
   fadeCloseTicks: 19,
   releaseTicks: 26,
 };

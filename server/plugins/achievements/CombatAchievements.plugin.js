@@ -28,21 +28,33 @@
  *   api.emitCustomEvent("combat-achievements:failed", { player, task: "Perfect Zebak", reason })
  *                                       "You have failed <task>: <reason>", as the player's
  *                                       failure settings allow
+ *   api.emitCustomEvent("combat-achievements:tell", { player })
+ *                                       tells the tasks an NPC's death has finished so far. Only for a boss
+ *                                       with lines after them (Phantom Muspah, Royal Titans): otherwise they follow the
+ *                                       boss's lines and precede its loot (Lines.CombatAchievements.js)
+ *   api.emitCustomEvent("combat-achievements:hold", {}) ... api.emitCustomEvent("combat-achievements:release", {})
+ *                                       holds what is finished in between, past a loot roll too, and tells it at the
+ *                                       release: a boss with lines about its loot before its tasks (Nex, the Hueycoatl).
+ *                                       Both in one call, the release in a finally
  * and it emits "combat-achievements:completed" { player, silent, task: { id, name, tier } }.
  *
  *   ::ca complete <task name|id>   finish a task through the real path
  *   ::ca kc <monster> <n>           set a monster's kill count
  *   ::ca reset                      clear every task, claim and kill count, and the task units'
- *                                   saved progress (Praying to the Gods kills, Giants' Den kills)
+ *                                   saved progress (Praying to the Gods kills, Giants' Den kills, thrall damage)
  */
 const Data = require("./combatachievements/Data.CombatAchievements");
 const Progress = require("./combatachievements/Progress.CombatAchievements");
 const Kills = require("./combatachievements/Kills.CombatAchievements");
+const Lines = require("./combatachievements/Lines.CombatAchievements");
 const Interface = require("./combatachievements/Interface.CombatAchievements");
 const Rewards = require("./combatachievements/Rewards.CombatAchievements");
 const Fights = require("./combatachievements/Fights.CombatAchievements");
+const KillingHit = require("./combatachievements/KillingHit.CombatAchievements");
+const Spoiled = require("./combatachievements/Spoiled.CombatAchievements");
 const ChaosFanaticTasks = require("./combatachievements/tasks/ChaosFanatic.CombatAchievements");
 const GiantsTasks = require("./combatachievements/tasks/Giants.CombatAchievements");
+const ThrallTasks = require("./combatachievements/tasks/Thralls.CombatAchievements");
 
 const USAGE = "Usage: ::ca complete <task name|id> | ::ca kc <monster> <n> | ::ca reset";
 
@@ -134,6 +146,7 @@ function caCommand({ player, parts }) {
       Progress.reset(player);
       player.setAttribute(ChaosFanaticTasks.PRAYING_KILLS_ATTRIBUTE, 0);
       player.setAttribute(GiantsTasks.KILLED_ATTRIBUTE, []);
+      player.setAttribute(ThrallTasks.THRALL_DAMAGE_ATTRIBUTE, 0);
       player.sendMessage("Your Combat Achievements have been cleared.");
       return true;
     default:
@@ -148,8 +161,11 @@ module.exports = {
   register(api) {
     Data(api);
     Progress(api);
+    Lines(api);
     Kills(api);
     Fights(api);
+    KillingHit(api);
+    Spoiled(api);
     Interface(api);
     Rewards(api);
     // One file per content's tasks (<Unit>.CombatAchievements.js).
@@ -170,6 +186,12 @@ module.exports = {
     require("./combatachievements/tasks/ChaosFanatic.CombatAchievements")(api, Fights);
     require("./combatachievements/tasks/GreaterDemons.CombatAchievements")(api);
     require("./combatachievements/tasks/Giants.CombatAchievements")(api);
+    require("./combatachievements/tasks/DerangedArchaeologist.CombatAchievements")(api, Fights);
+    require("./combatachievements/tasks/CorporealBeast.CombatAchievements")(api, Fights);
+    require("./combatachievements/tasks/DemonicGorillas.CombatAchievements")(api, Fights);
+    require("./combatachievements/tasks/ThermonuclearSmokeDevil.CombatAchievements")(api, Fights);
+    require("./combatachievements/tasks/LizardmanShamans.CombatAchievements")(api, Fights);
+    ThrallTasks(api);
     api.onPlayerLogin(restore);
     api.onCustomEvent("combat-achievements:complete", onComplete);
     // `combat-achievements:complete-all` { player }: every task done, without a message or popup each.

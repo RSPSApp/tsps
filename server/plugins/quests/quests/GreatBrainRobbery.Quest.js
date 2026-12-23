@@ -503,17 +503,6 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (object) ObjectManager.deregister(object, true);
   }
 
-  function swapObjectInstance(event, newId) {
-    const object = event.object;
-    if (!object) return;
-    ObjectManager.deregister(object, true);
-    ObjectManager.register(
-      new GameObject(newId, cloneLocation(object.getLocation()), object.getType?.() ?? 10, object.getFace?.() ?? 0, null)
-        .setOwner(object.getOwner?.() ?? event.player),
-      true
-    );
-  }
-
   function catCount(player) {
     return Number(player.getAttribute(CATS_ATTRIBUTE)) || 0;
   }
@@ -1057,16 +1046,10 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     return true;
   }
 
-  function openLocker(event) {
-    event.handled = true;
-    swapObjectInstance(event, LOCKER_SEARCHED_OBJECT_ID);
-  }
-
-  function closeLocker(event) {
-    event.handled = true;
-    swapObjectInstance(event, LOCKER_OBJECT_ID);
-  }
-
+  /**
+   * The ship's locker is one object for every player: Open and Close are loc-swaps.json rows (rsprox
+   * 3032 ticks 6082-6386), so it shuts by itself for the next player. Only its Search is the quest's.
+   */
   function searchLocker(event) {
     event.handled = true;
     const player = event.player;
@@ -1169,14 +1152,8 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       handleBrokenStairs(event, objectAction(event));
       return;
     }
-    if (objectId === LOCKER_OBJECT_ID) {
-      if (objectAction(event) === "Open") openLocker(event);
-      return;
-    }
     if (objectId === LOCKER_SEARCHED_OBJECT_ID) {
-      const action = objectAction(event);
-      if (action === "Search") searchLocker(event);
-      else if (action === "Close") closeLocker(event);
+      if (objectAction(event) === "Search") searchLocker(event);
       return;
     }
     if (objectId === EDGEVILLE_BOOKCASE_OBJECT_ID) {

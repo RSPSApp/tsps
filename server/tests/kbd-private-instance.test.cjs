@@ -1050,6 +1050,27 @@ test("resetAttributes + real PlayerDeathTask inside private lair cleans up insta
   }
 });
 
+test("a save made during the pull has the fee owed until the lair opens", (t) => {
+  const COINS = core.ItemIdentifiers.COINS;
+  const { player } = makeActor(t, ENTRANCE_TILE);
+  player.getInventory().adds(COINS, 20000);
+  player.getBank(0).add(new core.Item(COINS, 40000));
+  clickLever(player, ENTRANCE_LEVER_ID, ENTRANCE_TILE, 5);
+  assert.equal(chooseOption(player, 1), true);
+  tick(1);
+  const owed = (save) => save.attributes[Instance.PRIVATE_FEE_OWED_ATTRIBUTE] ?? 0;
+  const save = PlayerSave.fromPlayer(player);
+  assert.equal(owed(save), 50000);
+  const { player: again } = makeActor(t, ENTRANCE_TILE);
+  save.applyToPlayer(again);
+  Instance._test.onPlayerLogin({ player: again });
+  assert.equal(again.getInventory().getAmount(COINS) + again.getBank(0).getAmount(COINS), 60000);
+  assert.equal(owed(PlayerSave.fromPlayer(again)), 0);
+  tick(6);
+  assert.equal(player.getPrivateArea()?.isKbdInstance, true);
+  assert.equal(owed(PlayerSave.fromPlayer(player)), 0);
+});
+
 test("fee coins a logout or shutdown cannot return are saved and paid once at the next login", (t) => {
   const COINS = core.ItemIdentifiers.COINS;
   const LOGS = core.ItemIdentifiers.LOGS;

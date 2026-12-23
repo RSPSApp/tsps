@@ -1115,6 +1115,10 @@ module.exports = function registerFishingContestQuest(api) {
     event.handled = true;
     const stage = quest.getStage(player);
     if (stage >= STAGE_WON) {
+      // "fishing-contest:bait-after-win" { player, handled }: Land of the Goblins' whitefish bites here.
+      const bait = { player, handled: false };
+      api.emitCustomEvent("fishing-contest:bait-after-win", bait);
+      if (bait.handled) return;
       player.sendMessage("You have already won the fishing competition! You don't need to catch any more fish here.");
       return;
     }

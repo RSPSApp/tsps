@@ -255,7 +255,7 @@ function returnItems({ player, interfaceId }) {
   // inventory (as a save with the window open keeps it) and comes back at that login, wherever it puts the player.
   const inventory = player.getInventory();
   // A dying player's waits for the death to count it.
-  const keep = player.keepsOverflow?.() && (player.isFinishingDeath?.() || !!player.getPrivateArea?.() || sailing(player));
+  const keep = player.keepsOverflow?.() && (player.isRemovingNow?.() || player.isFinishingDeath?.() || !!player.getPrivateArea?.() || sailing(player));
   const waiting = [];
   let dropped = false;
   for (const item of priceChecker.getValidItems()) {

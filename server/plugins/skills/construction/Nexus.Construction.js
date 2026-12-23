@@ -15,7 +15,9 @@ const Scrying = require("./Scrying.Construction");
 //   poh_nexus_tele_<n> and poh_nexus_left_click; interfaces work on their _temp copies, with
 //   poh_nexus_id the nexus tier (1 marble, 2 gilded, 3 crystalline). Guests use the house owner's
 //   slots and left-click (Wiki: Player-owned house, Guest access); diary alternates still check
-//   the guest's own rewards.
+//   the guest's own rewards. Live does not send a guest poh_nexus_tele_<n> or poh_nexus_left_click
+//   on enter or leave (rsprox 229/02529, 229/02530, 236/03951): the loc op name and, with the
+//   Teleport Menu, the _temp copies carry the owner's destinations.
 // - Teleport Menu opens telenexus_teleport (17) after toplevel_mainmodal_open (2524, -1, -1);
 //   resume_pausebutton on rows1/key_listeners picks
 //   slot sub (0-based), on rows2/extra_key_listeners the alternates Grand Exchange, Seers' Village
@@ -209,7 +211,16 @@ function scryTo(player, house, id) {
   Scrying.look(player, house, name, Scrying.viewTile(name, destination.tile));
 }
 
+/** A destination the owner has removed since the menu opened is no longer usable. */
+function stillConfigured(player, session, id) {
+  const slots = stateOf(player, session.furniture).slots;
+  if (slots.includes(id)) return true;
+  const base = [...destinations().values()].find(data => data.alternate === id);
+  return Boolean(base && slots.includes(base.id));
+}
+
 function pick(player, session, id) {
+  if (!stillConfigured(player, session, id)) return;
   if (!available(player, id, stateOf(player, session.furniture).slots)) return;
   if (scryMode(player)) scryTo(player, session.house, id);
   else teleportTo(player, session.house, id);
@@ -226,7 +237,9 @@ function teleport(event) {
   const player = event.player;
   const state = stateOf(player, found.furniture);
   if (!state.left) return openMenu(player, found), true;
-  if (!available(player, state.left, state.slots)) return true;
+  // Ours: no recording of a guest whose diary cannot use the owner's left-click alternate.
+  // Open the Teleport Menu, as for a nexus with no left-click, rather than doing nothing.
+  if (!available(player, state.left, state.slots)) return openMenu(player, found), true;
   player.setPositionToFace(new Location(event.location.x, event.location.y, event.location.z));
   TaskManager.submit(new CountdownTask(player.getIndex(), LEFT_CLICK_DELAY_TICKS, () => {
     if (died(player) || House.houseFor(player) !== found.house) return;
@@ -256,14 +269,20 @@ function openMenu(player, found) {
   for (const [child, end] of [[ROWS, MENU_ROWS], [KEYS, MENU_ROWS], [ALT_ROWS, 2], [ALT_KEYS, 2]]) sender.sendInterfaceFlagsRange((MENU << 16) | child, 0, end, PAUSEBUTTON);
   sender.sendInterfaceFlagsRange((MENU << 16) | OPTIONS_LAYER, 2, 3, PAUSEBUTTON);
   if (scryMode(player)) sender.sendInterfaceFlagsRange((MENU << 16) | NEXUS_MODEL, -1, -1, PAUSEBUTTON);
-  open.set(player, { ...found, mode: "menu" });
+  // The open menu keeps the slots it was filled with; a later owner save must not retarget a row.
+  open.set(player, { ...found, mode: "menu", slots: [...state.slots], left: state.left });
 }
 
 function configuration(event) {
   const found = nexusAt(event);
   if (!found) return false;
   const player = event.player;
-  if (found.house.owner !== player) return player.sendMessage("Only the owner can configure the nexus."), true;
+  if (found.house.owner !== player) {
+    // Guest Configuration: poh_nexus_id is the nexus tier and "This is not your portal to
+    // configure." (the same line as the guest exit-portal refusal).
+    player.getPacketSender().sendVarbit(NEXUS_ID, found.tier.id);
+    return player.sendMessage("This is not your portal to configure."), true;
+  }
   const state = stateOf(player, found.furniture);
   const session = { ...found, mode: "config", slots: [...state.slots], left: state.left };
   open.set(player, session);
@@ -319,12 +338,12 @@ function menuClick(event, session) {
   const player = event.player;
   const sub = event.action;
   if (event.childId === ROWS || event.childId === KEYS) {
-    const id = stateOf(player, session.furniture).slots[sub];
+    const id = session.slots[sub];
     if (id) pick(player, session, id);
   } else if (event.childId === ALT_ROWS || event.childId === ALT_KEYS) {
     // Client script 2674 allocates alternate rows in configured slot order, retaining
     // hidden placeholders for locked choices (rather than compacting eligible rows).
-    const alternates = stateOf(player, session.furniture).slots
+    const alternates = session.slots
       .map(id => destinations().get(id)?.alternate).filter(id => id != null);
     const alternate = alternates[sub];
     if (alternate) pick(player, session, alternate);
@@ -511,8 +530,6 @@ function applyLeftClickOp(player) {
   const house = House.houseFor(player);
   if (!house?.furnitureObjects) return;
   const state = houseNexusState(house);
-  // Visitors keep their own saved slots for their house; while they are here they see the owner's.
-  if (house.owner !== player) sendState(player, state.slots ?? [], state.left ?? 0, SLOT_VARBITS, LEFT);
   const left = state.left ?? 0;
   const name = left ? destinations().get(left)?.name : null;
   for (const object of house.furnitureObjects) {
@@ -530,12 +547,6 @@ function syncHouseNexus(house, except) {
   for (const occupant of house.getPlayers()) {
     if (occupant !== except) applyLeftClickOp(occupant);
   }
-}
-
-/** House.leftHouse: the visitor's own nexus slots come back once they leave the host's house. */
-function leftHouse(player) {
-  const state = player.getAttribute(STATE_ATTRIBUTE);
-  sendState(player, state?.slots ?? [], state?.left ?? 0, SLOT_VARBITS, LEFT);
 }
 
 /** The Teleport Menu stops chat input (its key listeners); the configuration doesn't (rsprox captures). */
@@ -591,4 +602,4 @@ function nexusOption(event, action) {
   return false;
 }
 
-Object.assign(module.exports, { attachNexus, nexusOption, applyLeftClickOp, leftHouse, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });
+Object.assign(module.exports, { attachNexus, nexusOption, applyLeftClickOp, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });

@@ -435,14 +435,18 @@ test('nexus guest sees the host destinations and left-click option', t => {
   const { p } = connect(t, `pohscryguest${++actorIndex}`);
   const lumbridge = idOf('lumbridge teleport');
   p.setAttribute('construction:nexus', { slots: [lumbridge], left: lumbridge });
+  const slot1 = core.CacheDefinitions.getVarbitId('poh_nexus_tele_1');
+  const leftClick = core.CacheDefinitions.getVarbitId('poh_nexus_left_click');
+  p.getPacketSender().sendVarbit(slot1, lumbridge);
+  p.getPacketSender().sendVarbit(leftClick, lumbridge);
   const sent = [];
   const sender = p.getPacketSender(), sendObject = sender.sendObject.bind(sender);
   t.mock.method(sender, 'sendObject', (object, ops, opFlags) => { sent.push({ id: object.getId(), ops, opFlags }); return sendObject(object, ops, opFlags); });
   p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
   House.visitHouse(p, host.p.getUsername(), 6);
   assert.equal(House.houseFor(p), host.house);
-  assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1')), varrock);
-  assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_left_click')), varrock);
+  assert.equal(p.getPacketSender().getVarbit(slot1), lumbridge);
+  assert.equal(p.getPacketSender().getVarbit(leftClick), lumbridge);
   assert.ok(sent.some(entry => entry.id === host.object.getId() && entry.ops?.[0] === 'Varrock'), JSON.stringify(sent));
   assert.deepEqual(p.getAttribute('construction:nexus'), { slots: [lumbridge], left: lumbridge });
 });
@@ -467,15 +471,95 @@ test('nexus guest left-click uses the host destination', t => {
   const lumbridge = idOf('lumbridge teleport');
   host.p.setAttribute('construction:nexus', { slots: [lumbridge], left: lumbridge });
   const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
-  p.setAttribute('construction:nexus', { slots: [], left: 0 });
+  const varrock = idOf('varrock teleport');
+  p.setAttribute('construction:nexus', { slots: [varrock], left: varrock });
+  const slot1 = core.CacheDefinitions.getVarbitId('poh_nexus_tele_1');
+  const leftClick = core.CacheDefinitions.getVarbitId('poh_nexus_left_click');
+  p.getPacketSender().sendVarbit(slot1, varrock);
+  p.getPacketSender().sendVarbit(leftClick, varrock);
   p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
   House.visitHouse(p, host.p.getUsername(), 6);
   const guest = { ...host, p, conn };
   objectAction(guest, 'teleport');
   for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
   assert.equal(House.houseFor(p), null);
-  assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_tele_1')), 0);
-  assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_left_click')), 0);
+  assert.equal(p.getPacketSender().getVarbit(slot1), varrock);
+  assert.equal(p.getPacketSender().getVarbit(leftClick), varrock);
+});
+
+test('nexus guest menu pick uses the slots the menu opened with', async t => {
+  const host = actor(t, { slots: ['varrock teleport', 'falador teleport'] });
+  const varrock = idOf('varrock teleport'), falador = idOf('falador teleport');
+  host.p.setAttribute('construction:nexus', { slots: [varrock, falador], left: 0 });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport menu');
+  host.p.setAttribute('construction:nexus', { slots: [falador, varrock], left: 0 });
+  await pause(guest, 'rows1', 0);
+  assert.equal(House.houseFor(p), null);
+  const landing = Nexus.destinations().get(varrock).tile;
+  assert.ok(within(at(guest), [landing.getX(), landing.getY(), landing.getZ()], 3));
+});
+
+test('nexus guest menu pick does not use a destination the owner has removed', async t => {
+  const host = actor(t, { slots: ['varrock teleport'] });
+  const varrock = idOf('varrock teleport');
+  host.p.setAttribute('construction:nexus', { slots: [varrock], left: 0 });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport menu');
+  host.p.setAttribute('construction:nexus', { slots: [], left: 0 });
+  await pause(guest, 'rows1', 0);
+  assert.equal(House.houseFor(p), host.house);
+});
+
+test('nexus guest alternate pick uses the slots the menu opened with', async t => {
+  const host = actor(t, { slots: ['varrock teleport', 'camelot teleport'] });
+  const varrock = idOf('varrock teleport'), camelot = idOf('camelot teleport');
+  host.p.setAttribute('construction:nexus', { slots: [varrock, camelot], left: 0 });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.setAttribute('achievement-diaries:rewards', { varrock: ['medium'] });
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport menu');
+  host.p.setAttribute('construction:nexus', { slots: [camelot, varrock], left: 0 });
+  await pause(guest, 'rows2', 0);
+  assert.equal(House.houseFor(p), null);
+  assert.ok(within(at(guest), [3163, 3478, 0], 2));
+});
+
+test('nexus guest Configuration is refused with the portal line and the nexus tier', t => {
+  const host = actor(t, { slots: ['varrock teleport'] });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  const messages = [];
+  const send = p.sendMessage.bind(p);
+  p.sendMessage = (message, ...rest) => { messages.push(message); return send(message, ...rest); };
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'configuration');
+  assert.deepEqual(messages, ['This is not your portal to configure.']);
+  assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('poh_nexus_id')), 1);
+  assert.notEqual(p.getInterfaceId(), core.CacheDefinitions.getInterfaceId('telenexus'));
+  assert.equal(House.houseFor(p), host.house);
+});
+
+test('nexus guest left-click of a diary alternate they lack opens the Teleport Menu', t => {
+  const host = actor(t, { slots: ['varrock teleport'] });
+  host.p.setAttribute('construction:nexus', { slots: [idOf('varrock teleport')], left: 151 });
+  const { p, conn } = connect(t, `pohscryguest${++actorIndex}`);
+  p.moveTo(new core.Location(2542, 3096, 0)); p.setNeedsPlacement(false);
+  House.visitHouse(p, host.p.getUsername(), 6);
+  const guest = { ...host, p, conn };
+  objectAction(guest, 'teleport');
+  for (let tick = 0; tick < 3; tick++) core.TaskManager.process();
+  assert.equal(House.houseFor(p), host.house);
+  assert.equal(p.getInterfaceId(), core.CacheDefinitions.getInterfaceId('telenexus_teleport'));
 });
 async function configAction(f, name, slot = -1) {
   const widgetId = core.CacheDefinitions.getComponentId(`telenexus:${name}`);

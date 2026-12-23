@@ -1082,3 +1082,13 @@ test("choosing a class completes the Leagues Tutorial task", () => {
   const player = settled("tutored");
   assert.equal(emit("league:complete-task", { player, id: "complete-the-leagues-tutorial" }).completed, false, "paid by the class choice");
 });
+
+test("a character with a class already chosen gets the tutorial task at login", () => {
+  const player = settled("older");
+  const sent = [];
+  const api = require("../plugins/modes/league/Common.LeagueMode").api;
+  const real = api.emitCustomEvent.bind(api);
+  api.emitCustomEvent = (name, payload) => { sent.push([name, payload.id]); return real(name, payload); };
+  try { emit("league:login", { player }); } finally { api.emitCustomEvent = real; }
+  assert.ok(sent.some(([name, id]) => name === "league:complete-task" && id === "complete-the-leagues-tutorial"));
+});

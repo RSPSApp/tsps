@@ -250,6 +250,8 @@ function acceptClass({ player }) {
 function login({ player }) {
   if (!isShattered(player)) return;
   sendRenown(player);
+  // A class chosen before the task was tied to the choice; a completed task isn't paid again.
+  if (chosen(player)) Common.api.emitCustomEvent("league:complete-task", { player, id: "complete-the-leagues-tutorial" });
   // Every login until a class is chosen, after the welcome screen and the other units' packets.
   awaitChoice(player, data.classChoice.openDelayTicks);
 }

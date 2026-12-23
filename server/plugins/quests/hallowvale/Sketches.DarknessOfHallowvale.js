@@ -28,6 +28,7 @@
  */
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { giveReward, loadTranscripts } = require("../QuestRuntime");
+const { talkMaySetOff } = require("../../world/LastClick");
 const ROUTE = require("../quests/data/darkness-of-hallowvale-route.json");
 
 module.exports = function attachSketches(context) {
@@ -434,7 +435,7 @@ module.exports = function attachSketches(context) {
   /** "Vertida leads you through the ghetto.": fade, held box, the landing upstairs (t6005-6017). */
   function leadMessage(event) {
     const { player } = event;
-    if (!within(player, STAGE.SENT_BACK, STAGE.SKETCHING - 1)) return;
+    if (!within(player, STAGE.SENT_BACK, STAGE.SKETCHING - 1) || !talkMaySetOff(event)) return;
     event.handled = true;
     event.box = { statement: true, holdTicks: LEAD_TICKS.HOLD };
     Scenes.fade(player, true);

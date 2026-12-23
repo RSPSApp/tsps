@@ -29,6 +29,7 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
   const { Skill, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { maySetOff, tileOf } = require("../../world/LastClick");
 
   const VARP_IN_SEARCH_OF_THE_MYREQUE = 387;
 
@@ -1114,6 +1115,7 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
       return;
     }
     const { DialogueChainBuilder, NpcDialogue, OptionDialogue, PlayerDialogue, ActionDialogue } = api.core;
+    const from = tileOf(player);
     const chain = new DialogueChainBuilder();
     chain.add(new NpcDialogue(0, CYREG_NPC_ID, "I'll have to charge you ten gold to cover the loan of the boat. Is that okay?"));
     // The menu's options are numbered from 1.
@@ -1126,7 +1128,7 @@ module.exports = function registerInSearchOfTheMyrequeQuest(api) {
         .add(new PlayerDialogue(0, "Yes, I'll pay the ten gold."))
         .add(new ActionDialogue(1, { execute: () => {
           player.getPacketSender().sendInterfaceRemoval();
-          if (payFare(player)) rideToHollows(player);
+          if (maySetOff(player, { from }) && payFare(player)) rideToHollows(player);
         } })));
     } }, "Yes, I'll pay the ten gold.", "No, I won't use the boat."));
     player.getDialogueManager().startDialogues(chain);

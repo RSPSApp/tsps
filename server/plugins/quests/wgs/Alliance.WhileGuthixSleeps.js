@@ -1,5 +1,6 @@
 /** Surok's capture, the one-use exchange teleport, and Lucien's ambush. */
 const {closeSideTabs,reopenSideTabs,holdSceneClicks}=require('../QuestScenes');
+const {talkMaySetOff}=require('../../world/LastClick');
 module.exports=function registerAlliance({api,quest,stage,advance,held,give,play}){
  const {Area,PrivateArea,Boundary,Location,Item,Spell,MagicSpellbook,Bank}=api.core;
  const GROUP=[13540,13543,13511],SILIF=13519,SUROK=13548,STRANGE_ORB=29535,ROBES=[29566,29568,29570];
@@ -36,7 +37,7 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
  }
  function swap(p){if(stage(p)!==620)return;if(!dressed(p)){p.sendMessage('Put on the Dark Squall robes before exchanging places with Surok.');return;}advance(p,630);p.getCombat().reset();p.moveTo(new Location(4136,4849,2));p.sendMessage('Akrisae swaps your location with Surok’s.');}
  function cell({player:p,objectId,definition}){if((definition?.id??objectId)!==CELL||stage(p)!==620)return false;play(p,13543,'the-dark-squall-talking-to-akrisae-again');return true;}
- function action({player:p,stepId,npcId}){if(stepId==='h_h2X8'&&npcId===SILIF&&stage(p)>=900&&atCastle(p))reclaimRobes(p);if(stepId==='Wfq-j9')swap(p);if(stepId==='MvBtiO'&&scenes.has(p)){const f=scenes.get(p);for(const n of f.cast)if([13618,13622,13559,13613,13616,13564].includes(n.getId()))api.removeNpc(n);}
+ function action(event){const {player:p,stepId,npcId}=event;if(stepId==='h_h2X8'&&npcId===SILIF&&stage(p)>=900&&atCastle(p))reclaimRobes(p);if(stepId==='Wfq-j9'&&talkMaySetOff(event))swap(p);if(stepId==='MvBtiO'&&scenes.has(p)){const f=scenes.get(p);for(const n of f.cast)if([13618,13622,13559,13613,13616,13564].includes(n.getId()))api.removeNpc(n);}
   if(stepId==='MWB2tX'&&scenes.has(p)){advance(p,650);scenes.get(p).leave(p,false);p.moveTo(new Location(...ROOF));}}
  function ladder({player:p,objectId,definition}){const n=definition?.id??objectId;if(stage(p)<630||stage(p)>=700||![LADDER,LADDER_TOP].includes(n))return false;p.moveTo(new Location(4142,4854,n===LADDER?2:1));return true;}
  class TeleorbRunes extends Spell{

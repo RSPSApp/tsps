@@ -22,6 +22,7 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
   const { Animation, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Shadows of Custodia";
   const START_HOOK = "quest:shadows-of-custodia:start";
@@ -597,10 +598,12 @@ module.exports = function registerShadowsOfCustodiaQuest(api) {
         Scenes.later(player, 1, () => confirmDestroy(player));
         return;
       case "I09FpK": // "You take the two boys back to Auburnvale."
+        if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
         carryHome(player, BOYS_LANDING, STAGE.BOYS_RETURNED);
         return;
       case "d0esGd": // "You take Antos back to Auburnvale."
+        if (!talkMaySetOff(event)) return;
         event.box = { statement: true, holdTicks: RETURN_BOX_TICKS };
         carryHome(player, ARIADNA_LANDING, STAGE.ANTOS_RETURNED);
         return;

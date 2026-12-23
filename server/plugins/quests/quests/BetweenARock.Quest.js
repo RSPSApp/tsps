@@ -75,6 +75,7 @@ module.exports = function registerBetweenARockQuest(api) {
   const Scenes = require("../betweenarock/Scenes.BetweenARock");
   const Schematics = require("../betweenarock/Schematics.BetweenARock");
   const Mine = require("../betweenarock/Mine.BetweenARock");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "Between a Rock...";
   const START_HOOK = "quest:between-a-rock:start";
@@ -755,7 +756,7 @@ module.exports = function registerBetweenARockQuest(api) {
         return;
       // Post-quest: the cannon fires the player straight back in.
       case "BETNCt":
-        if (!quest.isComplete(player) || !wearingHelmet(player)) return;
+        if (!quest.isComplete(player) || !wearingHelmet(player) || !talkMaySetOff(event)) return;
         event.handled = true;
         event.end = true;
         Scenes.launch(player, null);

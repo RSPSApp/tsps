@@ -16,6 +16,7 @@
  */
 const { STAGE, ATTRIBUTE, RATS_TO_CATCH } = require("./State.Ratcatchers");
 const { PAGE } = require("./Script.Ratcatchers");
+const { talkMaySetOff } = require("../../world/LastClick");
 
 const EMPTY_POLE = 6773, FULL_POLE = 6779;
 const MANUAL = 6767;
@@ -388,7 +389,7 @@ module.exports = function attachDialogue(api, { state, talk, cats, mansion, ware
     }
     if (stepId === "3XEhOl") {
       event.handled = event.end = true;
-      return mansion.arrive(player);
+      return talkMaySetOff(event) && mansion.arrive(player);
     }
     if (stepId === "WT1aT-") {
       const id = beer(player);

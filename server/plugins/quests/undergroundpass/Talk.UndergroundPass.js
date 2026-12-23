@@ -39,6 +39,7 @@
  */
 const LINES = require("./data/lines.json").lines;
 const DIARY = require("../quests/data/underground-pass-diary");
+const { talkMaySetOff } = require("../../world/LastClick");
 
 const P = "the-underground-pass-";
 const V = Object.freeze({
@@ -566,7 +567,7 @@ function register(api, common) {
     const id = event.stepId;
     if (event.kind === "message") {
       const box = BOXES.get(id);
-      if (!box) return;
+      if (!box || (id === STEP.KOFTIK_LEADS && !talkMaySetOff(event))) return;
       box.run?.(player, event);
       event.box = box.items ? { items: box.items } : { statement: true };
       if (box.holdTicks) event.box.holdTicks = box.holdTicks;

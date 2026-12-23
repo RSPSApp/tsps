@@ -182,6 +182,20 @@ test("the prisoners' scene leaves the player where the gibbous key can be picked
   assert.ok(doors.some((door) => door.from === rooms.BASEMENT_PRISON && cells.has(door.front.join())), "and there is a way out");
 });
 
+test("either cell door finds the prisoners", async (t) => {
+  // rsprox 4288 used the west one (tick 6511).
+  for (const x of [2570, 2579]) {
+    const f = inCastle(t, { room: rooms.BASEMENT_HALL, tile: [x, 7368, 0], items: [h.core.ItemIdentifiers.NEW_MOON_KEY],
+      attributes: { [`${Q}castle-native-stage`]: 74 } });
+    const said = await h.converse(f, () => click(f, doorAt(x, 7369)));
+    assert.ok(said.some((line) => /^(Vanescula|Safalaan)/.test(line)), `${x}: ${said[0] ?? at(f)}`);
+    h.PM.emitPlayerProcess({ player: f.player }); // the next tick of the server
+    assert.equal(f.player.getAttribute(STORY).prisonersFound, true, String(x));
+    assert.equal(f.player.getAttribute(`${Q}castle-native-stage`), 76);
+    assert.equal(f.player.getAttribute(ROOM), rooms.BASEMENT_PRISON);
+  }
+});
+
 test("a player saved inside a castle wall by an older build is back in the room at login", (t) => {
   // The tiles older builds used as landings, with the room they were saved under.
   const stuck = [["LOBBY", 1, 2314, 7369], ["VANESCULA_CHAMBER", 2, 2483, 7368], ["CRESCENT_ROOM", 2, 2491, 7377],

@@ -434,6 +434,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   // come along, at 150-156 (the cache's own transforms on varbit 15464). Their tiles are the ones of their earlier
   // meeting there.
   const GATHERING_PARTY = Object.freeze([[15850, 3492, 9626, 0], [15873, 3493, 9628, 0], [15955, 3494, 9627, 0]]);
+  // From 158 to 162 Veliaf waits on there for a player who left the castle. That is ours: 15873 shows nobody by then, so
+  // this is the Veliaf it showed until 156.
+  const GATHERING_VELIAF = Object.freeze([[NpcIdentifiers.VELIAF_HURTZ_17, 3493, 9628, 0]]);
+  // Our own wording: no source has a line for this.
   const GATHERING_WAKE = "Veliaf can take you back to the castle when you're ready.";
   const BLOOD_MOON_SCENE_ATTRIBUTE = "the-blood-moon-rises:gathering-scene-started";
   const BLOOD_MOON_DRAKAN_MAX_HP = 3000;
@@ -1886,19 +1890,21 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   /**
    * The cellar's talks before the gathering, and the way back to it: "if you die during this fight, you will respawn by
    * Veliaf. Players who die or teleport out can return to the fight by talking to him" (Wiki, The Blood Moon Rises
-   * 15436903). No recording or transcript has Veliaf's words for that, so the question is ours.
+   * 15436903). "I'll go now." is the answer Quest Helper marks for him at 154 and 156; no recording or transcript has
+   * the rest, so the question and the refusal are ours. So is his offer from 158 on, to a player who left the castle
+   * before Ivan and Sugadinti were done: nothing else leads back to them.
    */
   function talkGatheringParty(event, npcName) {
     const { player } = event;
     const native = gatheringNativeStage(player);
     // Others of the same names stand elsewhere in Morytania.
-    if (native >= 158 || !theatreActors.get(player)?.includes(event.npc)) return false;
+    if (!theatreActors.get(player)?.includes(event.npc)) return false;
     const variant = "fighting-wyrds-inspecting-the-broken-fence";
     if (native >= 154) {
       if (npcName !== "veliaf hurtz") return false;
       api.sendMultiChatboxPrompt(player, "Return to Castle Drakan?",
-        "Yes.", () => returnToGathering(player),
-        "No.", () => {});
+        "I'll go now.", () => returnToGathering(player),
+        "I need more time to prepare.", () => {});
       return true;
     }
     if (npcName === "sugadinti vitur") {
@@ -1914,8 +1920,12 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   function returnToGathering(player) {
     if (!player || stage(player) !== STAGE.FENCE_FOUND) return false;
     const native = gatheringNativeStage(player);
-    if (native !== 154 && native !== 156) return false;
+    if (native < 154) return false;
     cleanupGatheringDrakan(player);
+    if (native >= 158) {
+      enterGatheringCastle(player);
+      return true;
+    }
     player.moveTo(new Location(BLOOD_MOON_SCENE.x, BLOOD_MOON_SCENE.y, BLOOD_MOON_SCENE.z));
     return native === 156 ? playGatheringEnd(player) : startGatheringDrakanFight(player);
   }
@@ -2141,6 +2151,10 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     resetBloodMoonScene(player);
     player.setAttribute(BLOOD_MOON_SCENE_ATTRIBUTE, null);
     setFinalNativeStage(player, 158);
+    enterGatheringCastle(player);
+  }
+
+  function enterGatheringCastle(player) {
     player.moveTo(new Location(GATHERING_CASTLE_LANDING.x, GATHERING_CASTLE_LANDING.y,
       GATHERING_CASTLE_LANDING.z));
     syncGatheringCastleActors(player);
@@ -3073,7 +3087,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     if (!player) return;
     // Ivan keeps watch outside the old lab while the Wyrd fight is on (rsprox 239/4288, tick 28016).
     const watching = stage(player) === STAGE.WYRDS;
-    const gathering = stage(player) === STAGE.FENCE_FOUND && gatheringNativeStage(player) < 158;
+    const gathering = stage(player) === STAGE.FENCE_FOUND;
     if (stage(player) !== STAGE.THEATRE && !watching && !gathering) {
       cleanupTheatreActors(player);
       return;
@@ -3090,7 +3104,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
       native = 132;
     }
     const actors = theatreActors.get(player) ?? [];
-    const desired = gathering ? GATHERING_PARTY : watching ? [[15851, 3541, 3260, 0]] : native < 128
+    const party = gatheringNativeStage(player) < 158 ? GATHERING_PARTY : GATHERING_VELIAF;
+    const desired = gathering ? party : watching ? [[15851, 3541, 3260, 0]] : native < 128
       ? [[NpcIdentifiers.IVAN_STROM_13, 3606, 3416, 0]]
       : native < 132
         ? [[15855, 3492, 9626, 0], [15872, 3493, 9628, 0], [15955, 3494, 9627, 0]]
@@ -5428,7 +5443,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const id = event?.definition?.id ?? event?.objectId;
     if (!player || quest.isComplete(player) || stage(player) !== STAGE.CASTLE ||
       Number(player.getAttribute(CASTLE_NATIVE_STAGE_ATTRIBUTE)) !== 74 ||
-      ![61584, 61585].includes(id) || x !== 2570 || y !== 7369 || z !== 0 ||
+      ![61584, 61585].includes(id) || ![2570, 2579].includes(x) || y !== 7369 || z !== 0 ||
       String(event?.option ?? "").toLowerCase() !== "enter") return;
     event.handled = true;
     if (!hasItem(player, CASTLE_BOOK_ITEMS.newMoonKey)) {

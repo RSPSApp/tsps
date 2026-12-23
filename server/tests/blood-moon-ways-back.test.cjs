@@ -10,6 +10,8 @@ const Q = "quest.the_blood_moon_rises.";
 const FIGHT = "the-blood-moon-rises:gathering-fight";
 const CELLAR = [3490, 9631, 0], GRAVEYARD = [3731, 3220, 0];
 const IVAN = 15850, VELIAF = 15873, SUGADINTI = 15955;
+/** The Veliaf who waits on in the cellar once the others are in the castle, and those two there. */
+const VELIAF_LATER = 15880, CASTLE_IVAN = 15852, CASTLE_SUGADINTI = 15957;
 const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()].join(); };
 const varbit = (f) => f.calls.filter((c) => c.name === "sendVarbit" && c.args[0] === 15464).at(-1)?.args[1];
 const own = (f, id) => { let found = null; for (const n of h.core.World.getNpcs()) if (n?.getId?.() === id && n.getOwner?.() === f.player && n.isRegistered()) found = n; return found; };
@@ -78,7 +80,7 @@ async function fighting(t) {
   const f = gathering(t, 154);
   await h.talk(f, own(f, VELIAF));
   assert.equal(h.shown(f)?.title, "Return to Castle Drakan?");
-  await h.choose(f, "Yes.");
+  await h.choose(f, "I'll go now.");
   assert.equal(at(f), "3570,3351,0");
   assert.ok(boss(f)?.isRegistered(), "a new fight");
   return f;
@@ -112,7 +114,7 @@ test("a death, a logout or a teleport out of the gathering fight leads back thro
     assert.equal(first.isRegistered(), false, `${name}: the old Lowerniel is gone`);
     assert.deepEqual([IVAN, VELIAF, SUGADINTI].map((id) => seen(f, id)), [null, "Veliaf Hurtz", null], `${name}: only Veliaf stayed`);
     await h.talk(f, own(f, VELIAF));
-    await h.choose(f, "Yes.");
+    await h.choose(f, "I'll go now.");
     assert.ok(boss(f)?.isRegistered(), `${name}: and the fight is on again`);
   }
 });
@@ -137,7 +139,7 @@ test("the talk after the gathering fight can be taken up again, there and throug
   assert.equal(at(f), CELLAR.join());
   assert.equal(varbit(f), 156);
   await h.talk(f, own(f, VELIAF));
-  await h.choose(f, "Yes.");
+  await h.choose(f, "I'll go now.");
   assert.match(h.shown(f)?.text ?? "", /What are you doing\?/);
   await h.continueLine(f);
   f.player.getPacketSender().sendInterfaceRemoval(); // what a walk click does; nobody stands here to ask
@@ -148,7 +150,41 @@ test("the talk after the gathering fight can be taken up again, there and throug
   for (let i = 0; i < 80 && varbit(f) !== 158; i++) h.shown(f) ? await h.continueLine(f) : h.tick(f);
   assert.equal(varbit(f), 158, "the talk ends in the castle");
   assert.equal(at(f), "2846,7391,0");
-  assert.equal(own(f, VELIAF), null, "nobody is left in the cellar");
+  assert.deepEqual([IVAN, VELIAF, SUGADINTI].map((id) => seen(f, id)), [null, null, null]);
+  assert.equal(seen(f, VELIAF_LATER), "Veliaf Hurtz", "only Veliaf is left in the cellar");
+});
+
+test("a player who leaves the castle after the gathering is taken back by Veliaf, at each step", async (t) => {
+  for (const native of [158, 160, 162]) {
+    const f = gathering(t, native, [2846, 7391, 0]);
+    f.player.moveTo(new h.core.Location(3222, 3218, 0));
+    h.PM.emitCustomEvent("teleport:landed", { player: f.player });
+    h.ticks(f, 1);
+    for (const when of ["after the teleport", "after a login"]) {
+      if (when === "after a login") login(f);
+      assert.equal(varbit(f), native, when);
+      assert.equal(seen(f, VELIAF_LATER), "Veliaf Hurtz", `${native}: he is there ${when}`);
+    }
+    assert.equal(at(f), "3222,3218,0", "the login moves nobody");
+    f.player.moveTo(new h.core.Location(...CELLAR));
+    h.ticks(f, 1);
+    await h.talk(f, own(f, VELIAF_LATER));
+    assert.equal(h.shown(f)?.title, "Return to Castle Drakan?");
+    const beside = at(f);
+    await h.choose(f, "I need more time to prepare.");
+    assert.equal(at(f), beside, "a refusal moves nobody");
+    await h.talk(f, own(f, VELIAF_LATER));
+    await h.choose(f, "I'll go now.");
+    assert.equal(at(f), "2846,7391,0", String(native));
+    assert.equal(varbit(f), native);
+    assert.equal(boss(f), null, "and there is no second fight");
+    const [id, name] = native === 158 ? [CASTLE_IVAN, "Ivan Strom"] : [CASTLE_SUGADINTI, "Sugadinti Vitur"];
+    assert.equal(seen(f, id), name, String(native));
+    await h.converse(f, () => h.talk(f, own(f, id)));
+    assert.equal(h.stage(f), 100, `${native}: the quest goes on`);
+    assert.equal(at(f), "3700,3185,0");
+    assert.equal(own(f, VELIAF_LATER), null, "and nobody is left in the cellar");
+  }
 });
 
 test("a logout during the talk after Lowerniel's death ends the quest all the same", async (t) => {

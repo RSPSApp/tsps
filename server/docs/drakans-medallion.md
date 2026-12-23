@@ -15,7 +15,7 @@ The Blood Moon Rises adds Castle Drakan through the `drakan-medallion:destinatio
   4269, ticks 52-55: the click is submenu entry 3, counted from 0, the fourth destination). Each is a
   standard teleport: `teleport_casting` and `human_castteleport` on the click, the move on tick 3 with
   busy varbit 12393 set until it. Slepe is not in any recording: 3808,9700 is the Wiki's map pin for it,
-  the entrance of the Sisterhood Sanctuary.
+  the entrance of the Sisterhood Sanctuary. The pin names no plane; the Sanctuary's rooms and people are on plane 1.
 - **Access.** Ver Sinhaza has no unlock, so A Taste of Hope's reward works at once. Darkmeyer
   needs Sins of the Father. Slepe is unlocked by using a Slepey tablet on the medallion, which uses
   the tablet up (https://oldschool.runescape.wiki/w/Slepey_tablet). Castle Drakan needs the

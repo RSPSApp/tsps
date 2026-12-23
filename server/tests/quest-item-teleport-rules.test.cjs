@@ -121,13 +121,13 @@ test("a Slepey tablet used on the medallion is used up and unlocks Slepe", async
   assert.deepEqual(prompt(f), ["Ver Sinhaza", "Slepe"]);
   await choose(f, /^Slepe/);
   settle();
-  assert.deepEqual(xy(f), [3808, 9700]);
+  assert.deepEqual([...xy(f), f.p.getLocation().getZ()], [3808, 9700, 1], "the Sanctuary is on plane 1");
 });
 
 test("every medallion landing is a walkable tile", () => {
-  for (const [x, y] of [[3649, 3230], [3592, 3337], [3808, 9700]]) {
+  for (const [x, y, z] of [[3649, 3230, 0], [3592, 3337, 0], [3808, 9700, 1]]) {
     core.RegionManager.loadMapFiles(x, y);
-    assert.equal(core.RegionManager.blocked(new core.Location(x, y, 0), null), false, `${x},${y}`);
+    assert.equal(core.RegionManager.blocked(new core.Location(x, y, z), null), false, `${x},${y},${z}`);
   }
 });
 

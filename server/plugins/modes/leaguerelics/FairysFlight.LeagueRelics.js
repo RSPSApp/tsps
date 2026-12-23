@@ -78,11 +78,15 @@ function trees(player) {
   });
 }
 
+/** The code of the fairy ring in the player's own house: its last destination is the house's portal, then on inside. */
+const HOUSE_CODE = "DIQ";
+const intoHouse = (player) => () => Common.api.emitCustomEvent("construction:fairy-ring-travel", { player });
+
 /** Last-destination; a spirit tree is remembered by its name, a fairy ring by its code. */
 function last(player) {
   const label = player.getAttribute(Teleports.lastAttribute(KEY))?.label;
   const tree = Teleports.ask("spirit-trees:destinations", { player }).some(({ name }) => name === label);
-  Teleports.goLast(player, KEY, { cast: mushroomCast(), onArrival: tree ? arrivedAt(player, label) : null });
+  Teleports.goLast(player, KEY, { cast: mushroomCast(), onArrival: tree ? arrivedAt(player, label) : label === HOUSE_CODE ? intoHouse(player) : null });
 }
 
 /** The tool leprechauns, each named after the nearest fairy ring (ours: they have no names of their own). */

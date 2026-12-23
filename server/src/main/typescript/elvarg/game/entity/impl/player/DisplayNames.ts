@@ -153,7 +153,7 @@ export class DisplayNames {
     }
 
     /**
-     * Whether any account logs in with this name: saved on either profile, online, logging in now,
+     * Whether any account logs in with this name: saved on either profile or in a recovery file, online, logging in now,
      * an account's character, or a deleted character's (reserved, see Accounts). A name deleted by
      * `exceptDeletedBy` (an account key) doesn't count: that account may create it again.
      */
@@ -167,7 +167,7 @@ export class DisplayNames {
             (Accounts.isDeleted(key) && !(exceptDeletedBy !== undefined && Accounts.deletedBy(key, exceptDeletedBy))) ||
             !!World.getPlayerByName(key) ||
             ClientConnection.isLoginPending(key) ||
-            PLAYER_PROFILES.some((profile) => persistence.exists(key, profile));
+            PLAYER_PROFILES.some((profile) => persistence.exists(key, profile) || persistence.heldFromLogin?.(key, profile) === true);
     }
 
     /**

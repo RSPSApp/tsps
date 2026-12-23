@@ -15,6 +15,7 @@
 const Access = require("./groupstorage/Access.GroupStorage");
 const Buttons = require("./groupstorage/Buttons.GroupStorage");
 const Items = require("./groupstorage/Items.GroupStorage");
+const Journal = require("./groupstorage/Journal.GroupStorage");
 const Session = require("./groupstorage/Session.GroupStorage");
 const Store = require("./groupstorage/Store.GroupStorage");
 const View = require("./groupstorage/View.GroupStorage");
@@ -26,6 +27,7 @@ module.exports = {
     Access.init(api);
     Buttons.init(api);
     Items.init(api);
+    Journal.init(api);
     Session.init(api);
     View.init(api);
     api.onCustomEvent("grouping:storage", Access.open);
@@ -36,7 +38,8 @@ module.exports = {
     api.onCustomEvent("interface:closed", Access.interfaceClosed);
     api.onCustomEvent("player:widget-action", Buttons.drag);
     api.onInterfaceActionClick(Buttons.click);
+    api.onCustomEvent("player:bootstrap-complete", Access.login);
     api.onPlayerLogout(Access.logout);
   },
-  _test: { Access, Buttons, Items, Session, Store, View },
+  _test: { Access, Buttons, Items, Journal, Session, Store, View },
 };

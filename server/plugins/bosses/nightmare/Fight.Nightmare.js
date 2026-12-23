@@ -137,7 +137,7 @@ class Fight {
     const { awaken, countdown } = Common.data;
     this.state = "fighting";
     if (reawaken) this.boss.moveTo(this.dream.tile(Common.data.arena.centre));
-    this.teamSize = Math.max(1, this.players().length);
+    this.teamSize = Math.max(1, this.dream.team().length);
     this.phase = 0;
     this.hitpoints = this.maxHitpoints();
     if (this.phosani) this.sets = Specials.phosaniSets();
@@ -353,11 +353,13 @@ class Fight {
     return { current: this.hitpoints, max, bar: Common.data.hud.healthBar };
   }
 
-  /** Healing (flowers on the wrong side, parasites): her shield, or a totem's charge back. */
+  /** Healing (flowers on the wrong side, parasites): her shield, up to its full. Returns what it restored. */
   healShield(amount) {
-    if (this.stage !== "shield" || amount <= 0) return;
+    if (this.stage !== "shield" || amount <= 0) return 0;
+    const before = this.shield;
     this.shield = Math.min(this.shieldMax, this.shield + amount);
     this.updateHud();
+    return this.shield - before;
   }
 
   // ------------------------------------------------------------------ the HUD
@@ -459,8 +461,6 @@ class Fight {
     const inDream = (player) => this.dream.present().includes(player);
     this.boss.setNpcTransformationId(this.phosani ? npcs.phosani.dead : npcs.dead);
     this.placeBarriers(Common.data.awaken.barriers.open);
-    Loot.reward(this, players, (player) => Common.lootSpot(player, this.dream.area,
-      { inside: inDream(player), here: player.getLocation().clone(), logoutTile: this.dream.exitTile() }));
     Scoreboard.won(this.phosani, ticks, players.length);
     for (const { key, player } of paid) {
       this.hideHud(key, false);
@@ -471,6 +471,9 @@ class Fight {
       this.count(player, ticks, players.length);
       if (inDream(player)) player.getPacketSender().sendVarbit(varbits.present, 1);
     }
+    // After the count, the duration and the tasks (rsprox 227/910643 tick 838, 910632 tick 9940).
+    Loot.reward(this, players, (player) => Common.lootSpot(player, this.dream.area,
+      { inside: inDream(player), here: player.getLocation().clone(), logoutTile: this.dream.exitTile() }));
     this.state = "slain";
   }
 
@@ -511,8 +514,9 @@ class Fight {
     const monster = this.phosani ? "Phosani's Nightmare" : "The Nightmare";
     // A league's timed kill ("in 3:00 or less with 5 players or less"): the duration in ticks and the team size.
     Common.api.emitCustomEvent("nightmare:killed", { player, phosani: this.phosani === true, ticks, team });
+    CombatAchievements.soloKill(this, player);
     Common.api.emitCustomEvent("combat-achievements:kill", { player, monster, count: kills });
-    CombatAchievements.judge(this, player);
+    CombatAchievements.judge(this, player, ticks);
     Common.api.emitCustomEvent("collection-log:count", { player, category: "The Nightmare" });
   }
 

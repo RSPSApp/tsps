@@ -165,6 +165,11 @@ function relog(f) {
     username: f.p.getUsername()
   });
   core.World.getPlayers().remove(f.p);
+  // A login builds a new Player, and the world no longer runs one that has left it (hasLeftWorld); the test keeps this
+  // one, so it is made a player of the world again.
+  f.p.leftWorld = false;
+  f.p.loggingOut = false;
+  f.p.getCombat().leftWorld = false;
   core.World.getPlayers().add(f.p);
   f.p.setRegistered(true);
   f.p.setNeedsPlacement(false);

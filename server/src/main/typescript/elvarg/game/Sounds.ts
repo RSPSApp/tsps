@@ -113,6 +113,15 @@ export class Sounds {
         Sounds.sendSound(attacker, sound);
     }
 
+    /**
+     * A special attack's private sound: the attacker hears it and so does a player it strikes, but nobody
+     * watching. For the specials recorded from the struck player's side (rsprox 241/900122 ticks 492 and 1853).
+     */
+    public static sendSoundToFighters(attacker: Mobile, target: Mobile, sound: Sound): void {
+        Sounds.sendSound(attacker, sound);
+        if (target !== attacker && attacker.isPlayer() && target?.isPlayer?.()) Sounds.sendSound(target, sound);
+    }
+
     public static playAreaSound(options: {
         soundId: number;
         x: number;

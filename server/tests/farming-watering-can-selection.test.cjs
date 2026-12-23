@@ -74,8 +74,10 @@ test('Tithe plot item use spends the selected can', t => {
         const plot = Data.CACHE.scenery.find(p => p.id === core.ObjectIdentifiers.TITHE_PATCH && p.y >= 3485);
         const location = { x: plot.x, y: plot.y, z: plot.z };
         Tithe.titheItem({ player: f.player, itemId: seed, itemSlot: 2, location });
+        Patches.tick();
         assert.equal(f.inventory.getAmount(seed), 0);
         Tithe.titheItem({ player: f.player, itemId: f.id, itemSlot: 1, location });
+        Patches.tick();
         assert.equal(f.first.getId(), f.id);
         assert.equal(f.selected.getId(), Data.itemId('Watering can(7)'));
     } finally { Tithe.titheLogout({ player: f.player }); }

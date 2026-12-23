@@ -127,8 +127,16 @@ function openModal(player, name) {
   sender.sendInterface(interfaceId(name));
 }
 
+/** "minigame:closed" { player, minigame, closed }: content may shut the PvP Arena to the player (a league). */
+function arenaClosed(player) {
+  const request = { player, minigame: "pvp-arena", closed: false };
+  api.emitCustomEvent("minigame:closed", request);
+  return request.closed;
+}
+
 module.exports = {
   attachCommon,
+  arenaClosed,
   get api() {
     return api;
   },

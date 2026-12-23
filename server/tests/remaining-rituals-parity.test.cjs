@@ -183,6 +183,7 @@ function setup(pluginPath) {
     }),
     getLocation: () => location,
     moveTo(value) { location = new core.Location(value.getX(), value.getY(), value.getZ()); },
+    setLocation(value) { this.moveTo(value); },
     getForceMovement: () => forceMovement,
     setForceMovement(value) { forceMovement = value; return player; },
     getPrivateArea: () => area,
@@ -238,7 +239,9 @@ function setup(pluginPath) {
   const login = () => {
     for (const fn of hooks.login) fn({ player });
   };
+  // As Player.onLogout does: the player leaves their area, then the logout hooks run.
   const logout = () => {
+    player.getArea()?.leave(player, true);
     for (const fn of hooks.logout) fn({ player });
   };
   return {
@@ -485,7 +488,7 @@ test("Shades of Mort'ton repairs to native 100/20, sanctifies serum and complete
   // The funeral pyres are the minigame's (ShadesOfMortton.plugin.js): it tells the quest.
   h.emit('shades-of-mortton:pyre-logs');
   assert.equal(h.quest.getStage(h.player), 75);
-  h.emit('shades-of-mortton:cremated');
+  h.emit('shades-of-mortton:burning');
   assert.equal(h.quest.getStage(h.player), 80);
 
   h.action(N.ULSQUIRE_SHAUNCY, 'LyXCwi');

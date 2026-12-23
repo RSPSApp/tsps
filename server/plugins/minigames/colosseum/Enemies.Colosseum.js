@@ -713,9 +713,10 @@ function weakness(event) {
   event.forceMaxHit = true;
 }
 
-/** Mod Arcane: a Minotaur heals eligible enemies below 75%, using centre-to-centre sight. */
+/** Mod Arcane: a Minotaur heals eligible enemies below 75%, using centre-to-centre sight. Returns how many. */
 function tendMinotaurs(run, ticks) {
-  if (ticks % MINOTAUR_HEAL.every !== 0) return;
+  let heals = 0;
+  if (ticks % MINOTAUR_HEAL.every !== 0) return heals;
   const { Animation, CombatRange, Graphic, Projectile, RegionManager } = Shared.core();
   for (const minotaur of run.npcs) {
     if (kindOf(minotaur.getId()) !== "minotaur" || minotaur.getHitpoints() <= 0) continue;
@@ -733,6 +734,7 @@ function tendMinotaurs(run, ticks) {
       minotaur.performAnimation(new Animation(MINOTAUR_HEAL.anim));
       const healed = max - other.getHitpoints();
       other.setHitpoints(max);
+      heals++;
       other.showHitsplat?.(healed, { mine: Shared.HEAL_SPLAT, others: Shared.HEAL_SPLAT });
       // Capture: the heal graphic floats at 128 on a size-3 colossus and at 64 on a size-1 enemy
       // (R1: the javelin colossus's 128, the standard mager's 64).
@@ -742,6 +744,7 @@ function tendMinotaurs(run, ticks) {
       }));
     }
   }
+  return heals;
 }
 
 /** Gives the NPCs with these ids the combat method of one enemy kind. */

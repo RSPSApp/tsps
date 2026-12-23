@@ -36,7 +36,10 @@ function login({ player, league }) {
   }
   // Every unlocked area's content once: the defaults' on a new character, and any a character made
   // before it existed (or saved before an unlock's fourteen ticks ran) has not had yet.
-  for (const area of Common.unlocked(player)) completeAreaContent(player, league, area);
+  for (const area of Common.unlocked(player)) {
+    completeAreaContent(player, league, area);
+    completeAreaTasks(player, league, area);
+  }
   if (!Regions.isOpenAt(league, player, player.getLocation())) {
     player.moveTo(require("./Enforcement.LeagueAreaUnlocks").home(league, player));
   }
@@ -47,8 +50,6 @@ function login({ player, league }) {
 /** The areas whose quests, diary tasks and Combat Achievements were completed (area ids). */
 const CONTENT_ATTRIBUTE = "league:area-content";
 
-/** The areas whose diary tasks were completed: its own marker, so a character whose area content predates the diary tasks still gets them. */
-const DIARIES_ATTRIBUTE = "league:area-diaries";
 
 function listOf(player, key) {
   const value = player.getAttribute(key);
@@ -57,16 +58,22 @@ function listOf(player, key) {
 const contentGiven = (player) => listOf(player, CONTENT_ATTRIBUTE);
 
 /**
+ * The league tasks an area gives outright, even one filed under another area (The Garden of Death: Kourend's task,
+ * given with the Desert). Completing one twice does nothing, so login catches up a character who had the area.
+ */
+function completeAreaTasks(player, type, areaId) {
+  for (const id of Common.league(type)?.tasks?.[areaId] ?? []) Common.api.emitCustomEvent("league:complete-task", { player, id, gift: true });
+}
+
+/**
  * What a league completes with an area (Demonic Pacts): its diary tasks (`diary:task`), its Combat
  * Achievements (`combat-achievements:complete`) and its quests (LeagueMode's `league:complete-quests`).
  */
 function completeAreaContent(player, type, areaId) {
   const rules = Common.league(type);
   if (!rules?.quests && !rules?.diaryTasks && !rules?.combatAchievements) return;
-  const diaries = listOf(player, DIARIES_ATTRIBUTE);
-  if (rules?.diaryTasks?.[areaId] && !diaries.includes(areaId)) {
-    player.setAttribute(DIARIES_ATTRIBUTE, [...diaries, areaId]);
-    // Only tasks not already done: a character whose diary tasks were given under `league:area-content` (Demonic Pacts)
+  if (rules?.diaryTasks?.[areaId]) {
+    // Every time, so a row added later still reaches a character who had the area. Only tasks not already done: a character whose diary tasks were given under `league:area-content` (Demonic Pacts)
     // must not re-fire `diary:task`, which resets other diaries' multi-step progress (the Fremennik kings and tiara).
     for (const [diary, , task] of rules.diaryTasks[areaId]) {
       const query = { player, diary, task, done: false };
@@ -144,12 +151,14 @@ function present(player, type, area) {
 }
 
 /** The captured unlock, fourteen ticks on: the slot's varbit, the chat message, the interface again, the popup. */
-function complete(player, type, area, slot) {
+function complete(player, type, area, slot, lines) {
   const { varbits, notifications } = Common.data;
   const sender = player.getPacketSender();
   sender.sendVarbit(varbits.selection[slot], area.id);
   completeAreaContent(player, type, area.id);
+  for (const line of lines) player.sendMessage(line); // what the area handed over, before its own line (rsprox 227/01710 t8167)
   player.sendMessage(Common.message("unlocked", { colour: Common.colourHex(type), area: area.name }));
+  completeAreaTasks(player, type, area.id); // after the area's line (rsprox 227/910484)
   require("./Interface.LeagueAreaUnlocks").open({ player });
   const popup = notifications.areaUnlocked;
   Common.api.emitCustomEvent("notification:show", {
@@ -178,7 +187,8 @@ function unlock(player, areaId) {
   const list = [...Common.unlocked(player), area.id];
   const slot = list.length - 1;
   player.setAttribute(Common.AREAS_ATTRIBUTE, list);
-  Common.api.emitCustomEvent("league:area-unlocked", { player, league: type, area: area.id, slot });
+  const lines = []; // a listener's chat lines for the second half
+  Common.api.emitCustomEvent("league:area-unlocked", { player, league: type, area: area.id, slot, lines });
   present(player, type, area);
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
@@ -188,7 +198,7 @@ function unlock(player, areaId) {
 
     execute() {
       this.stop();
-      complete(player, type, area, slot);
+      complete(player, type, area, slot, lines);
     }
   })());
   return true;
@@ -209,6 +219,7 @@ function unlockAll(player) {
     player.setAttribute(Common.AREAS_ATTRIBUTE, [...list]);
     Common.api.emitCustomEvent("league:area-unlocked", { player, league: type, area: id, slot: list.length - 1 });
     completeAreaContent(player, type, id);
+    completeAreaTasks(player, type, id);
   }
   sendState(player, type);
   return added.map((id) => Common.area(id).name);
@@ -271,7 +282,6 @@ function answerAreaAt(query) {
 module.exports = function attach(api) {
   api.persistAttribute(Common.AREAS_ATTRIBUTE, []);
   api.persistAttribute(CONTENT_ATTRIBUTE, []);
-  api.persistAttribute(DIARIES_ATTRIBUTE, []);
   api.onCustomEvent("league:login", login);
   api.onCustomEvent("league:content-rows", contribute);
   api.onCustomEvent("league:area-unlocked", resendContent);

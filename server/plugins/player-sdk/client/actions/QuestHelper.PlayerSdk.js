@@ -1,7 +1,7 @@
 "use strict";
 
 // The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
-// Topic: Quest Helper, and the quest journal it reads some steps from
+// Topic: Quest Helper and quest journals
 
 const { fail, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
@@ -99,20 +99,22 @@ function learnRequests(requests, qh, cache) {
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsQuestHelper {
   /**
-   * Open a quest's journal from the quest list (Read journal) by the quest's name, as a player does. `lines` are its words. Quest
-   * Helper works out some quests' progress from the open journal ("open the quest journal to re-sync").
+   * Open a quest's journal from the quest list (Read journal) by the quest's name, as a player does. `lines` are its words. Fails
+   * with `not_started` when the click opens the quest's overview instead, as it does for most quests not yet started.
    */
   async openQuestJournal(name, { timeoutTicks = 5 } = {}) {
     const { read, write, actions } = this.sdk.client;
-    const journal = this.sdk.data.cache.interface("questjournal"), list = this.sdk.data.cache.component("questlist:list");
+    const journal = this.sdk.data.cache.interface("questjournal"), overview = this.sdk.data.cache.interface("questjournal_overview");
+    const list = this.sdk.data.cache.component("questlist:list");
     const slot = require("../mirror/ClientQuests.PlayerSdk").questListSlot(this.core, name);
-    if (slot === null || journal == null || list == null) return fail("not_found", "No quest " + name + " in the quest list");
-    if (read.isInterfaceOpen(journal)) { write.closeModal(); await actions.waitForTicks(1); }
+    if (slot === null || journal == null || overview == null || list == null) return fail("not_found", "No quest " + name + " in the quest list");
+    if (read.isInterfaceOpen(journal) || read.isInterfaceOpen(overview)) { write.closeModal(); await actions.waitForTicks(1); }
     write.clickComponentWithOption(list, READ_JOURNAL, slot);
     const words = () => Array.from({ length: JOURNAL_CHILDREN }, (_, child) => read.getWidgetText((journal << 16) | child))
       .map((text) => String(text ?? "").replace(/<[^>]*>/g, "").trim()).filter(Boolean);
     try {
-      await actions.waitForCondition(() => read.isInterfaceOpen(journal) && words().length > 0, timeoutTicks);
+      await actions.waitForCondition(() => read.isInterfaceOpen(overview) || (read.isInterfaceOpen(journal) && words().length > 0), timeoutTicks);
+      if (read.isInterfaceOpen(overview)) return fail("not_started", name + " is not started: its overview opened, not a journal");
       return ok("Opened the journal of " + name, { lines: words() });
     } catch {
       return fail("timeout", "The journal of " + name + " did not open");

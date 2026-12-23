@@ -46,6 +46,28 @@ test("openQuestJournal: the quest list's Read journal, by the quest's name, unti
   assert.equal(result.unknown.reason, "not_found");
 });
 
+test("openQuestJournal: a quest not started opens its overview, which is told apart and out of the way of the next", async (t) => {
+  const bot = await scenario(t, { at: [3222, 3218, 0], quests: { "Cook's Assistant": 1 } });
+  const { result } = await bot.run(async (sdk) => {
+    const { read, actions } = sdk.client;
+    const overview = sdk.data.cache.interface("questjournal_overview");
+    const from = read.tick();
+    const first = await actions.openQuestJournal("Romeo & Juliet");
+    const took = read.tick() - from, shown = read.isInterfaceOpen(overview);
+    const started = await actions.openQuestJournal("Cook's Assistant");
+    const after = read.isInterfaceOpen(overview);
+    const again = await actions.openQuestJournal("Romeo & Juliet");
+    return { first, took, shown, started, after, again };
+  }, { maxTicks: 30 });
+  assert.equal(result.first.reason, "not_started", JSON.stringify(result.first));
+  assert.ok(result.took <= 2, `${result.took} ticks`);
+  assert.equal(result.shown, true);
+  assert.equal(result.started.success, true, JSON.stringify(result.started));
+  assert.ok(result.started.lines.some((line) => /flour|milk|egg/i.test(line)), JSON.stringify(result.started.lines));
+  assert.equal(result.after, false);
+  assert.equal(result.again.reason, "not_started");
+});
+
 test("diaryStates: tier counts, complete and claimed from the diary varbits; the journal's task texts", async (t) => {
   const bot = await scenario(t, { at: [3222, 3218, 0] });
   bot.sdk.client.read.getPlayer();

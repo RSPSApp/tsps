@@ -68,7 +68,7 @@ function appliesTo(raid, task) {
 
 /** Combat Achievements sends it to each, as their failure settings allow. */
 function announceFailure(raid, task, reason) {
-  for (const player of raid.players) Shared.api().emitCustomEvent("combat-achievements:failed", { player, task, reason });
+  for (const player of raid.raiders()) Shared.api().emitCustomEvent("combat-achievements:failed", { player, task, reason });
 }
 
 function failed({ raid, task, reason }) {
@@ -91,7 +91,7 @@ function playerDied({ raid, player }) {
 /** Every tick: the weapon restrictions, as the raid runs (captured the tick they're equipped). */
 function checkGear({ raid }) {
   const { Equipment, ItemDefinition } = Shared.core();
-  for (const player of raid.players) {
+  for (const player of raid.raiders()) {
     const id = player.getEquipment().getItems()[Equipment.WEAPON_SLOT]?.getId() ?? -1;
     if (id <= 0) continue;
     const name = ItemDefinition.forId(id)?.getName?.() ?? "";

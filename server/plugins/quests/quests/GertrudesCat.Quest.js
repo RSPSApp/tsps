@@ -15,6 +15,7 @@ module.exports = function registerGertrudesCatQuest(api) {
     Skill, ItemIdentifiers, NpcIdentifiers, Task, TaskManager, Area, Boundary, Sounds, Misc, Animation, Location,
     CacheDefinitions, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue, RegionManager, World,
   } = api.core;
+  const { settleAtShutdown } = require("../QuestShutdown");
   const { registerQuest, startTranscript, loadTranscripts, giveReward, questStartMessage } = require("../QuestRuntime");
 
   const HEADS = require("../data/chathead-animations.json");
@@ -962,13 +963,17 @@ module.exports = function registerGertrudesCatQuest(api) {
     player.sendMessage("Nothing interesting happens.");
   }
 
-  function handleLogout({ player }) {
-    removeKittenActor(player);
-    pendingPayments.delete(player);
-    // A hand-over cut by the logout still lands, so the save never holds the item gone and the stage not moved.
+  /** A hand-over cut by a logout or a server stop still lands, so the save never holds the item gone and the stage not moved. */
+  function finishHandOver(player) {
     const finish = handing.get(player);
     handing.delete(player);
     finish?.();
+  }
+
+  function handleLogout({ player }) {
+    removeKittenActor(player);
+    pendingPayments.delete(player);
+    finishHandOver(player);
     const token = holds.get(player);
     if (token) release(player, token);
     // The food the reward still owed comes with the save, and is handed over at the next login.
@@ -1013,6 +1018,7 @@ module.exports = function registerGertrudesCatQuest(api) {
   api.onCustomEvent("npc-dialogue:line", bindFluffsLine);
   api.onCustomEvent("npc-dialogue:line", setBoysHead);
   api.onPlayerLogout(handleLogout);
+  settleAtShutdown(api, finishHandOver);
   api.onPlayerLogin(handleLogin);
   api.onNpcInteraction(handleFluffsInteraction);
   api.onItemOnNpc(handleItemOnCat);

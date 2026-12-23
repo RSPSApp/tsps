@@ -170,6 +170,11 @@ function onDeathItemDrop(event) {
   event.dropEligible = event.item.isPlayerTradeable();
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: its tear falls. */
+function answerLostToPvpKiller(query) {
+  if (isBlessedSword(query.item)) query.lost = true;
+}
+
 function attach(pluginApi) {
   api = pluginApi;
   core = pluginApi.core;
@@ -192,6 +197,7 @@ module.exports = {
     api.onCustomEvent("combat:attack-started", onAttackStarted);
     api.onCustomEvent("combat:attack-finished", onAttackFinished);
     api.onPlayerDeathItemDrop(onDeathItemDrop);
+    api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
   },
   _test: { attach, combine, check, revert, onAttackStarted, onAttackFinished, onDeathItemDrop, charges, MAX_CHARGES },
 };

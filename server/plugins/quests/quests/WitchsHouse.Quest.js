@@ -57,6 +57,7 @@ module.exports = function registerWitchsHouseQuest(api) {
     ObjectIdentifiers,
     World,
   } = api.core;
+  const { settleAtShutdown } = require("../QuestShutdown");
   const { registerQuest, startTranscript, refreshQuestList, openBook } = require("../QuestRuntime");
   const { refuseTelegrab } = require("../../items/NoTelegrab");
 
@@ -986,15 +987,19 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
   }
 
+  /**
+   * A logout or a server stop mid-catch still ends the catch before the save: the ball and the shed key are taken and
+   * the player is saved next to the Boy, as the teleport would have left them.
+   */
+  function endCatch(player) {
+    if (!caughtPlayers.delete(player)) return;
+    player.getMovementQueue().setBlockMovement(false);
+    finishCatch(player);
+  }
+
   function handleLogout({ player }) {
     if (!player) return;
-    // Logging out mid-catch still ends the catch before the logout save: the ball and the shed key are taken and
-    // the player is saved next to the Boy, as the teleport would have left them.
-    if (caughtPlayers.has(player)) {
-      caughtPlayers.delete(player);
-      player.getMovementQueue().setBlockMovement(false);
-      finishCatch(player);
-    }
+    endCatch(player);
     const experiment = experimentByPlayer.get(player);
     if (experiment) api.removeNpc(experiment);
     const mouse = mouseByPlayer.get(player);
@@ -1041,5 +1046,6 @@ module.exports = function registerWitchsHouseQuest(api) {
     return groundItem.getItem().getId() === BALL_ITEM_ID && inShed({ x: at.getX(), y: at.getY(), z: at.getZ() });
   }, "I can't reach that!");
   api.onPlayerLogout(handleLogout);
+  settleAtShutdown(api, endCatch);
   api.onPlayerLogin(handleLogin);
 };

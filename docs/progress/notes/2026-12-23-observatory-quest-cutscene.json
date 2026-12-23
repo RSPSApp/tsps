@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Observatory Quest",
+  "note": "2026-12-23, branch fix/observatory-quest-rsprox-parity: The side tabs, the menus and the minimap come back on the tick the cutscene ends, not three ticks later; the light comes four ticks after it opens and two after it ends, the fewest of the six recordings (live waits for the client's map; the revision 242 capture had three and one); and Escape on one of its lines no longer leaves the player in it (six rsprox.com recordings, revisions 242-243, normal worlds). Verified by server/tests/observatory-quest-cutscene.test.cjs and docs/quests/observatory-quest/README.md. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/observatory-quest-cutscene.test.cjs"
+  ]
+}

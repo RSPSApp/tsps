@@ -726,6 +726,23 @@ test('Recruit needs a rank, a place, and a target accepting aid, then adds them 
   assert.equal(recruit.messages.at(-1), 'You are not a high enough rank to recruit.');
 });
 
+test('a bot is not asked to join or to found a clan: nothing opens on it', () => {
+  const owner = player('Owner');
+  const bot = player('Roamer');
+  bot.isPlayerBot = () => true;
+  login(owner);
+  createClan(owner);
+  owner.equipment = [25721];
+  hooks.playerOption({ player: owner, target: bot, option: 5 });
+  assert.equal(owner.messages.at(-1), 'Roamer is not accepting aid.');
+  assert.equal(bot.dialogue, undefined);
+  const [founder] = founders(1);
+  startForming(founder);
+  hooks.playerOption({ player: founder, target: bot, option: 5 });
+  assert.equal(founder.messages.at(-1), 'Roamer is busy at the moment.');
+  assert.equal(bot.dialogue, undefined);
+});
+
 test('Recruit leaves the duel\'s Forfeit alone: slot 6 is neither taken nor written', () => {
   const owner = player('Owner');
   const rival = player('Rival');

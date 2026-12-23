@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Observatory Quest",
+  "note": "2026-12-23, branch fix/observatory-quest-rsprox-parity: The quest starts (stage, sign, key chest, message) with \"Okay, I'll be right back.\", not on \"Yes.\"; at each hand-in the player and the professor hold out a hand as the chat closes and the item, stage and next line come a tick later; the lens goes after a two-tick fade (six rsprox.com recordings, revisions 241-243, normal worlds). Verified by server/tests/observatory-quest-hand-ins.test.cjs and docs/quests/observatory-quest/README.md. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/observatory-quest-hand-ins.test.cjs"
+  ]
+}

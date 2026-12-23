@@ -257,3 +257,132 @@ test("a logout outside a fight keeps the staff with its holder", async (t) => {
   await logout(holder);
   assert.equal(staffs(comeBack(holder)), 1);
 });
+
+/** Everyone in Verzik's room, her shield up, the staff with the first of them. */
+async function holding(t, size, mode) {
+  const { raid, party } = await startRaid(t, size, "XARPUS", { mode });
+  raid.room.complete();
+  await search(party[0]);
+  raid.advance(party[0].player);
+  ticks(3);
+  for (const { player } of party.slice(1)) raid.follow(player);
+  ticks(3);
+  for (const client of party) place(client, { x: 3168, y: 4306 });
+  shielded(raid);
+  assert.deepEqual(party.map(staffs), party.map((_, index) => (index === 0 ? 1 : 0)));
+  return { raid, party };
+}
+
+/** Every Dawnbringer on a floor, anywhere. */
+const onFloor = () => World.getItems().filter((ground) => !ground.isPendingRemoval() && ground.getItem().getId() === DAWNBRINGER);
+
+/** Takes the one on the floor, as a click would. */
+async function take(client) {
+  const [ground] = onFloor();
+  const at = ground.getPosition();
+  for (let i = 0; i < 10 && staffs(client) === 0; i++) {
+    client.player.setHitpoints(99);
+    await client.connection.dispatch([{ type: "ground_item_action", itemId: DAWNBRINGER, x: at.getX(), y: at.getY(), option: "Take" }]);
+    ticks(2);
+  }
+}
+
+async function guidePrices(client) {
+  const click = (uid, extra) => client.connection.dispatch([{ type: "widget_action", widgetId: uid, groupId: uid >>> 16, childId: uid & 65535, slot: -1, buttonNum: 1, ...extra }]);
+  await click((387 << 16) | 3);
+  ticks(2);
+  await click(238 << 16, { slot: client.player.getInventory().getItems().findIndex((item) => item.getId() === DAWNBRINGER), itemId: DAWNBRINGER });
+  ticks(1);
+  assert.deepEqual([staffs(client), Shared.holdsDawnbringer(client.player)], [0, true], "in the window");
+}
+
+const EscapeCrystal = require("../plugins/minigames/tob/EscapeCrystal.TheatreOfBlood");
+const WAYS_OUT = {
+  "by escape crystal": ({ player }) => { player.getInventory().adds(Shared.ITEM.ESCAPE_CRYSTAL, 1); EscapeCrystal.teleport({ player }); },
+  "by resigning": ({ player }, raid) => raid.leave(player, "Nice try."),
+};
+for (const [way, leave] of Object.entries(WAYS_OUT)) {
+  for (const where of ["carried", "wielded", "in Guide prices"]) {
+    test(`the holder leaves her first phase alive ${way}, the staff ${where}: it lies there for the others`, async (t) => {
+      const { raid, party: [holder, mate] } = await holding(t, 2);
+      if (where === "wielded") {
+        holder.player.getInventory().delete(DAWNBRINGER, 1);
+        holder.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(DAWNBRINGER, 1));
+      }
+      if (where === "in Guide prices") await guidePrices(holder);
+      leave(holder, raid);
+      ticks(4);
+      assert.deepEqual([raid.players.includes(holder.player), Shared.holdsDawnbringer(holder.player), onFloor().length], [false, false, 1]);
+      await take(mate);
+      assert.deepEqual([staffs(mate), onFloor().length], [1, 0]);
+    });
+  }
+}
+
+test("the last member to leave takes the raid with them, and no staff is left", async (t) => {
+  const { raid, party: [holder] } = await holding(t, 1);
+  WAYS_OUT["by escape crystal"](holder);
+  ticks(4);
+  assert.deepEqual([raid.over, Shared.holdsDawnbringer(holder.player), onFloor().length], [true, false, 0]);
+});
+
+test("a holder who leaves after her shield has fallen leaves none behind", async (t) => {
+  const { raid, party: [holder] } = await holding(t, 2);
+  raid.room.toPhase2();
+  ticks(1);
+  WAYS_OUT["by resigning"](holder, raid);
+  ticks(4);
+  assert.deepEqual([Shared.holdsDawnbringer(holder.player), onFloor().length], [false, 0]);
+});
+
+/** Everyone in the fight dies, and the room starts again. */
+function wipe(raid) {
+  const { room } = raid;
+  for (const player of raid.players) if (raid.member(player).inFight) player.setHitpoints(0);
+  for (let i = 0; i < 40 && raid.room === room; i++) ticks(1);
+  assert.equal(raid.room !== room && raid.room.key === "VERZIK", true, "her room starts again");
+  ticks(2);
+}
+
+for (const phase of [1, 2]) {
+  test(`Entry Mode: after a wipe in phase ${phase} the party's one staff lies where they arrive`, async (t) => {
+    const { raid, party } = await holding(t, 2, "entry");
+    if (phase === 2) { raid.room.toPhase2(); ticks(1); }
+    for (let i = 0; i < 2; i++) {
+      wipe(raid);
+      assert.deepEqual([party.map(staffs), onFloor().length], [[0, 0], 1]);
+      await take(party[1]);
+      assert.deepEqual([party.map(staffs), onFloor().length], [[0, 1], 0], "taken before the fight");
+      for (const client of party) place(client, { x: 3168, y: 4306 });
+      shielded(raid);
+    }
+  });
+}
+
+test("Entry Mode: no second staff while a member who logged out before the fight has it", async (t) => {
+  const { raid, party } = await startRaid(t, 2, "VERZIK", { mode: "entry" });
+  raid.dawnbringerFound = true;
+  party[0].player.getInventory().adds(DAWNBRINGER, 1);
+  await logout(party[0]);
+  place(party[1], { x: 3168, y: 4306 });
+  shielded(raid);
+  wipe(raid);
+  assert.equal(onFloor().length, 0);
+  assert.equal(staffs(comeBack(party[0])), 1);
+});
+
+test("Entry Mode: a wipe lays none for a party that left it in the skeleton", async (t) => {
+  const { raid, party } = await startRaid(t, 2, "VERZIK", { mode: "entry" });
+  for (const client of party) place(client, { x: 3168, y: 4306 });
+  shielded(raid);
+  wipe(raid);
+  assert.equal(onFloor().length, 0);
+});
+
+test("a holder who dies with the staff in Guide prices leaves it for the others", async (t) => {
+  const { raid, party: [holder] } = await holding(t, 2);
+  await guidePrices(holder);
+  holder.player.setHitpoints(0);
+  for (let i = 0; i < 12 && !raid.member(holder.player).jailed; i++) ticks(1);
+  assert.deepEqual([Shared.holdsDawnbringer(holder.player), onFloor().length], [false, 1]);
+});

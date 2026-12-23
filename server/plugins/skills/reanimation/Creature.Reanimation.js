@@ -38,7 +38,7 @@ function hasOne(player) {
   return creature === RISING || (creature != null && creature.isRegistered() && !creature.isDyingFunction());
 }
 
-/** "reanimation:may-cast" { player, npcId, refused }: asked before the head and runes are spent. */
+/** "reanimation:may-cast" { player, npcId, item, refused }: asked before the head and runes are spent. */
 function mayCast(request) {
   if (request.refused) return;
   const refusal = hasOne(request.player) ? REFUSAL : risingPlace(request.player, request.npcId) ? null : NO_ROOM;

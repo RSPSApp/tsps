@@ -438,6 +438,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     ObjectIdentifiers.GAS_CYLINDER, // 28625
     ObjectIdentifiers.GAS_CYLINDER_2, // 28626
   ];
+  // mm2_platform_target_1..6 (5041-5046), one bit each in the order above; mm2_platform_targets, 63 when all are set.
+  const VARBIT_PLATFORM_TARGETS = 5047;
   const SABOTAGE_TARGET_INDEX = new Map(SABOTAGE_TARGET_IDS.map((id, index) => [id, index]));
   const CRASH_CAVERN_ID = ObjectIdentifiers.CAVERN_ENTRANCE_2; // 28686
   const KRUK_REMAINS_ID = 28675; // "Kruk", Take-remains
@@ -665,6 +667,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     sender.sendVarbit(VARBIT_ANTIAS_CLUE, stage >= STAGE_ANITA ? 1 : 0);
     sender.sendVarbit(VARBIT_TRACKING_KRUK, stage >= STAGE_ARCHER_ASKED ? 1 : 0);
     sender.sendVarbit(VARBIT_READ_NOTE, stage >= STAGE_DECRYPTED ? 1 : 0);
+    sender.sendVarbit(VARBIT_PLATFORM_TARGETS, stage >= STAGE_SHIPS_SABOTAGED ? 63 : attribute(player, PLANTED_MASK_ATTRIBUTE));
   }
 
   function play(player, npcId, variant, select) {
@@ -1932,6 +1935,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
       return;
     }
     player.setAttribute(PLANTED_MASK_ATTRIBUTE, mask | bit);
+    syncSideVarps(player);
     player.getInventory().deleteNumber(FILLED_SATCHEL_ITEM, 1);
     player.sendMessage("You carefully strap down the satchel of explosives.");
     if (platformRigged(player)) play(player, NpcIdentifiers.MONKEY_GUARD_4, "chapter-iii-after-planting-the-last-explosive");

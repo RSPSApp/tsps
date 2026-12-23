@@ -690,6 +690,10 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     object(harness, p, O.BARREL_136, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 0);
     assert.equal(p.items.get(I.SATCHEL_2) ?? 0, 6, 'the barrel converts the six satchels to explosive-filled satchels');
+    let platformTargets;
+    const sender = p.getPacketSender(), sendVarbit = sender.sendVarbit;
+    p.getPacketSender = () => new Proxy(sender, { get: (target, key) => key !== 'sendVarbit' ? target[key]
+      : (id, value) => { if (id === 5047) platformTargets = value; return sendVarbit(id, value); } });
     for (const id of [
       O.COMPROMISED_SUPPORT, O.COMPROMISED_SUPPORT_2,
       O.COMPROMISED_FLOORBOARDS, O.COMPROMISED_FLOORBOARDS_2,
@@ -704,6 +708,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
     });
     drive(p);
     assert.deepEqual(p.moves.at(-1), [2694, 2784, 0], 'the ladder leads to the boat');
+    assert.equal(platformTargets, 63, 'mm2_platform_targets: every charge is down');
     expected(82);
 
     talk(harness, p, N.GARKOR_3);

@@ -44,7 +44,7 @@
  *   hitsplats deal twice the burn more.
  * - talent_water_spell_bouce_heal (onCombatHitResolved): a landed water spell heals 60% of its damage.
  * - talent_fire_spell_burn_bounce (onCombatHitResolved): a landed fire spell gives its target a burn
- *   (Burning claws' burn: 1 damage every 4 ticks, 10 in all, 5 at most at once; not on what is immune to it), and the spell
+ *   (Burning claws' burn: 1 damage every 4 ticks, 10 in all, 5 at most at once), and the spell
  *   bounces to up to 2 other attackable targets within 3 tiles of it (the recorded targets stood 2-3 away): its own projectile from the
  *   target to each, landing 2 ticks later (rsprox 4086 t4164-4167). A bounce is a hit of that spell
  *   that burns and does not bounce again; its own accuracy and damage rolls are ours (no recording
@@ -294,16 +294,20 @@ function endBurns(target) {
   for (const task of running) task.stop();
 }
 
-/** Whether Burning claws' burn, which this one is, takes no hold of the target (Burns.plugin). */
-function burnImmune(target) {
-  const query = { target, severity: "normal", immune: false };
-  Common.api.emitCustomEvent("combat:burn-immune", query);
-  return query.immune === true;
+/**
+ * "league-pacts:burn" { target, allow }: whether this burn takes hold of the target. Answered by content that has a
+ * reason to refuse it (the Moons of Peril, Wiki: immune to strong burns); nothing else is refused, as no page or
+ * recording says the pact's burn stops at any other monster.
+ */
+function burnAllowed(target) {
+  const query = { target, allow: true };
+  Common.api.emitCustomEvent("league-pacts:burn", query);
+  return query.allow !== false;
 }
 
 /** One burn: 1 damage every 4 ticks, 10 in all; a target holds 5 at most. Its damage is the caster's, so a burn's kill is theirs. */
 function applyBurn(attacker, target) {
-  if (burnImmune(target)) return;
+  if (!burnAllowed(target)) return;
   let running = burns.get(target);
   if (!running) burns.set(target, (running = new Set()));
   if (running.size >= MAX_BURNS) return;

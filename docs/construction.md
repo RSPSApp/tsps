@@ -318,13 +318,22 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   Books whose Wiki page gives a condition become recoverable only once it is met (table below; all
   161 pages read on 2026-12-23). Both the displayed found state and Take enforce these
   requirements, including for older premature saved flags;
-  acquisition history itself is retained. Two books need no acquisition: the
+  acquisition history itself is retained. Three books need no acquisition: the
   [Construction guide](https://oldschool.runescape.wiki/w/Construction_guide?oldid=15282398) is in
   every house's bookcase, and the
   [Embalming manual](https://oldschool.runescape.wiki/w/Embalming_manual?oldid=15282364) is there
-  once Icthlarin's Little Helper is complete. Original recovery sources remain separate, including
-  the Exam Centre. A book lost while its quest still needs it comes from the quest: the library
-  shelf (The Lost Tribe) and Rolad (Between a Rock...) replace one lost before it was read (ours).
+  once Icthlarin's Little Helper is complete, and
+  [Dwarven lore](https://oldschool.runescape.wiki/w/Dwarven_lore?oldid=15282362) once Between a
+  Rock... is. Original recovery sources remain separate, including the Exam Centre. A book lost
+  while its quest still needs it comes from the quest:
+  - The Lost Tribe: the palace library shelf, before the book was read (ours) and again after the
+    quest ([recording 3222](https://rsprox.net/download/3222),
+    [Wiki](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426)).
+  - Between a Rock...: Rolad, before the book was read and while the schematics are being looked for
+    (the Dwarven lore page).
+  - Shadow of the Storm: the kiln, then Matthew from the book being shown to him until the summoning
+    (ours).
+
   Grand Exchange collection uses its committed receipt event, since it stages items on a copy
   before replacing the inventory or bank contents. A failed collection discovers nothing.
   `tests/poh-bookcase-discovery.test.cjs` exercises real shop purchase, native Drop/Take, the

@@ -96,7 +96,7 @@ test('the goblin symbol book opens its own interface, turns through six spreads 
   sender.sendInterfaceRemoval();
 });
 
-test('the library shelf gives a lost symbol book again until it has been read, and not a second copy', (t) => {
+test('the library shelf gives a lost symbol book again until it has been read and after the quest, and not a second copy', (t) => {
   const BOOK_ID = core.ItemIdentifiers.GOBLIN_SYMBOL_BOOK;
   const channel = { kind: 'test', remoteAddress: '127.0.0.1', isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const p = new Player(new PlayerSession(channel)); p.setIndex(2744); p.setUsername('losttribelost');
@@ -124,4 +124,21 @@ test('the library shelf gives a lost symbol book again until it has been read, a
   search(); assert.equal(amount(), 1, 'a lost book is given again');
   p.getInventory().deleteNumber(BOOK_ID, 1); quest.setStage(p, 8);
   search(); assert.equal(amount(), 0, 'nothing once the symbols have been read');
+
+  // 232/03222, ticks 4628-4640, with the quest complete: the same line and box, then "nothing of interest".
+  // Wiki, Goblin symbol book: "After completing the quest, it is re-obtainable from the palace library".
+  // The stage alone: no other state of the earlier searches is needed, as for older saves.
+  p.setAttribute('quest.the_lost_tribe.bits', 0); quest.setStage(p, 12);
+  while (p.getInventory().getFreeSlots()) p.getInventory().add(new core.Item(954, 1), false);
+  search(); assert.equal(amount(), 0, 'no room: the book stays on the shelf');
+  p.getInventory().deleteNumber(954, 1);
+  const boxes = [];
+  t.mock.method(p.getPacketSender(), 'sendString', (text) => { boxes.push(text); return p.getPacketSender(); });
+  search(); assert.equal(amount(), 1, 'after the quest a missing book is given again');
+  assert.ok(boxes.includes("'A History of the Goblin Race'. This must be it."), boxes.join('|'));
+  assert.ok(boxes.includes('You take the book from the bookcase.'), boxes.join('|'));
+  search(); assert.equal(amount(), 1, 'the book is still held');
+  p.getInventory().deleteNumber(BOOK_ID, 1);
+  p.getBank(0).add(new core.Item(BOOK_ID, 1), false);
+  search(); assert.equal(amount(), 0, 'the book is in the bank');
 });

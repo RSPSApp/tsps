@@ -198,7 +198,7 @@ for (const [slot, itemId, key] of QUEST_BOOKS) {
   });
 }
 
-test('the Construction guide and, after its quest, the Embalming manual need no earlier copy', async t => {
+test('the Construction guide and, after their quests, the Embalming manual and Dwarven lore need no earlier copy', async t => {
   const f = actor(t), object = ownHouse(f), q = quest('ictlharins_little_helper'); search(f, object);
   assert.equal(shown(f, 0), true, 'the Construction guide is in every house');
   await take(f, 0, 8463); assert.equal(held(f, 8463), 1);
@@ -207,6 +207,11 @@ test('the Construction guide and, after its quest, the Embalming manual need no 
   q.setStage(f.p, q.completionValue); search(f, object);
   assert.equal(shown(f, 28), true);
   await take(f, 28, 4686); assert.equal(held(f, 4686), 1);
+  assert.equal(shown(f, 27), false);
+  await take(f, 27, 4568); assert.equal(held(f, 4568), 0, 'no Dwarven lore before the quest is complete');
+  const rock = quest('between_a_rock'); rock.setStage(f.p, rock.completionValue); search(f, object);
+  assert.equal(shown(f, 27), true, 'also for a save that never recorded it');
+  await take(f, 27, 4568); assert.equal(held(f, 4568), 1);
   assert.equal(shown(f, 46), false, "a Brewin' guide never held is still not found");
 });
 

@@ -1981,6 +1981,10 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       event.box = { statement: true };
       return;
     }
+    if (stepId === LOST_TOME_STEP.id) {
+      giveLostTome(event);
+      return;
+    }
     // Ours t1613: Matthew's read, in an object box with the book.
     if (stepId === MSG_MATTHEW_READS) {
       event.box = { items: [DEMONIC_TOME_ITEM_ID] };
@@ -2827,6 +2831,29 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       new api.core.ItemStatementDialogue(0, itemId, text)));
   }
 
+  /**
+   * Ours: Matthew hands over another tome before his talk when the player owns none, from the book being
+   * shown to him until the summoning. The second ritual needs its word order, and the kilns are shut by
+   * then. No Wiki page or recording shows a lost tome, so the words are plain messages, not speech.
+   */
+  const LOST_TOME_STEP = { type: "message", id: "shadow-lost-tome", text: "Matthew hands you another copy of the Demonic tome." };
+  function lostTome(player) {
+    const stage = quest.getStage(player);
+    return stage >= STAGE_BOOK_SHOWN && stage < STAGE_SUMMONED && !api.core.Bank.owns(player, DEMONIC_TOME_ITEM_ID);
+  }
+
+  /** The box of LOST_TOME_STEP; with a full inventory he keeps the tome and his talk goes on. */
+  function giveLostTome(event) {
+    const { player } = event;
+    if (player.getInventory().isFull()) {
+      event.text = "Matthew has another copy of the Demonic tome for you, but you don't have enough inventory space.";
+      event.box = { statement: true };
+      return;
+    }
+    if (lostTome(player)) player.getInventory().adds(DEMONIC_TOME_ITEM_ID, 1);
+    event.box = { items: [DEMONIC_TOME_ITEM_ID] };
+  }
+
   function handleNpcInteraction(event) {
     const { player } = event;
     if (!player) return;
@@ -2852,6 +2879,14 @@ module.exports = function registerShadowOfTheStormQuest(api) {
       const variant = typeof selected === "string" ? selected : selected.variant;
       event.handled = true;
       startTranscript(api, player, event.npcId, page, variant, undefined, event.npc);
+      return;
+    }
+
+    if (MATTHEW_NPC_IDS.has(event.npcId) && lostTome(player)) {
+      const variant = selectVariant({ npcId: event.npcId, player });
+      if (!variant) return;
+      event.handled = true;
+      startTranscript(api, player, event.npcId, PAGE, variant, (steps) => [LOST_TOME_STEP, ...steps], event.npc);
       return;
     }
 

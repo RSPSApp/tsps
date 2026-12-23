@@ -181,16 +181,69 @@ test("the Dwarven lore book: Read opens its three spreads; at stage 40 opening r
   assert.equal(H.shown(f)?.text, "That certainly was an interesting read! You now have enough info for Dondakan. You should go back to him.");
 });
 
+const LOST = "Say, you wouldn't happen to have another copy of that book, would you?";
+
 test("Rolad replaces a Dwarven lore book lost before it was read, and only a lost one", async (t) => {
   const f = H.actor(t, { stage: 40, at: [2863, 9876, 0] });
   const npc = H.spawn(f, 4894, [2862, 9876, 0]);
   await H.talk(f, npc);
-  assert.equal(H.shown(f)?.text, "Say, you wouldn't happen to have another copy of that book, would you?");
+  assert.equal(H.shown(f)?.text, LOST);
   assert.equal(amount(f, ITEMS.book), 1);
   await H.finishChat(f);
   await H.talk(f, npc);
   assert.equal(H.shown(f)?.text, "Thanks again for that book, I really appreciate it.");
   assert.equal(amount(f, ITEMS.book), 1);
+});
+
+for (const [stage, held] of [
+  [40, "Thanks again for that book, I really appreciate it."],
+  [80, "You've been so helpful with that book, I was wondering, can you help me with something else as well?"],
+  [90, "You've been so helpful with that book, I was wondering, can you help me with something else as well?"],
+]) {
+  test(`stage ${stage}: Rolad gives no second book while one is banked or there is no room, and one once it is lost`, async (t) => {
+    const f = H.actor(t, { stage, at: [2863, 9876, 0] });
+    const npc = H.spawn(f, 4894, [2862, 9876, 0]);
+    const finish = async () => {
+      await H.finishChat(f);
+      if (H.shown(f)?.who !== "menu") return;
+      await H.choose(f, "You are rather a forgetful person, aren't you?");
+      await H.finishChat(f);
+    };
+    const inventory = f.player.getInventory(), bank = f.player.getBank(0);
+    bank.add(new H.core.Item(ITEMS.book, 1), false);
+    await H.talk(f, npc);
+    assert.equal(H.shown(f)?.text, held, "the book is in the bank");
+    assert.equal(amount(f, ITEMS.book), 0);
+    await finish();
+    bank.deleteNumber(ITEMS.book, 1);
+    while (inventory.getFreeSlots()) inventory.add(new H.core.Item(954, 1), false);
+    await H.talk(f, npc);
+    assert.equal(H.shown(f)?.text, held, "he does not say he gave a book that did not fit");
+    assert.equal(amount(f, ITEMS.book), 0);
+    await finish();
+    inventory.deleteNumber(954, 1);
+    await H.talk(f, npc);
+    assert.equal(H.shown(f)?.text, LOST);
+    assert.equal(amount(f, ITEMS.book), 1);
+  });
+}
+
+test("Rolad gives no second book while the base schematic torn from it is banked", async (t) => {
+  const f = H.actor(t, { stage: 80, at: [2863, 9876, 0] });
+  const npc = H.spawn(f, 4894, [2862, 9876, 0]);
+  f.player.getBank(0).add(new H.core.Item(ITEMS.base, 1), false);
+  await H.talk(f, npc);
+  assert.equal(H.shown(f)?.text, "I found your schematics! You wrote them down on one of the pages of that book you gave me!");
+  assert.equal(amount(f, ITEMS.book), 0);
+});
+
+test("the book Rolad puts in the pages' slot counts as found for the house bookcase", async (t) => {
+  const f = H.actor(t, { stage: 30, items: [4573], at: [2863, 9876, 0] });
+  const npc = H.spawn(f, 4894, [2862, 9876, 0]);
+  await H.talk(f, npc);
+  for (let i = 0; i < 12 && amount(f, ITEMS.book) === 0; i++) await H.continueLine(f);
+  assert.equal(amount(f, ITEMS.book), 1);
+  assert.deepEqual(f.player.getAttribute("construction:books-found"), [27], "enum 5210 slot 27");
 });
 
 test("tearing out the schematic: from stage 80 closing the book shows the picture, asks, and the base schematic takes the book's slot (ticks 2151-2170)", async (t) => {

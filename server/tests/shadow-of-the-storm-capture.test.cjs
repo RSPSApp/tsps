@@ -517,6 +517,58 @@ test("t1607-1636: the book: Matthew's object box, stage 70 with 'Don't worry'; h
   assert.ok(f.messages.some((m) => /unlocked a new music track: .*Incantation/.test(m.text)), "the Incantation track");
 });
 
+// Ours: no recording or Wiki page shows a lost tome.
+for (const [value, line, next] of [
+  [S.BOOK, "Matthew: Are you prepared for the ritual? You must be ready to slay Agrith-Naar when he appears.", S.BOOK],
+  [S.RITUAL, "Matthew: This is it! Get to your place in the circle and say the words!", S.RITUAL],
+  [S.RITUAL_DONE, "Matthew: We need to get everyone back in here! We need four more people to perform the ritual!", S.RITUAL_DONE],
+  [S.PREPARE, "Matthew: *gulp* Okay, here we go...", S.READY],
+  [S.READY, "Matthew: What are we waiting for? You must lead the ritual and kill Agrith-Naar! We're all counting on you!", S.READY],
+]) {
+  test(`stage ${value}: Matthew replaces a lost Demonic tome, once, and his talk goes on`, async (t) => {
+    const setup = () => {
+      const f = actor(t, { tile: IN_ROOM, stage: value, items: [[I.DEMONIC_SIGIL, 1], [I.SILVERLIGHT_2, 1]],
+        attributes: { [A.WORDS]: PACKED, [A.HELPERS]: value >= S.PREPARE ? ALL_ARRIVED : 0 } });
+      h.ticks(f, 2);
+      return f;
+    };
+    const talk = (f) => play(f, () => h.talk(f, cast(f, N.MATTHEW)), [value === S.PREPARE ? "Yes." : "Okay."], { idleTicks: 3 });
+    const given = (said) => said.filter((entry) => entry.includes("copy of the Demonic tome"));
+
+    const f = setup();
+    const said = await talk(f);
+    assert.match(said[0], /Matthew hands you another copy of the Demonic tome\.$/, said.join("\n"));
+    assert.ok(boxItems(f).includes(I.DEMONIC_TOME), "an item box with the tome");
+    assert.ok(said.includes(line), said.join("\n"));
+    assert.equal(count(f, I.DEMONIC_TOME), 1);
+    assert.equal(stage(f), next, "his talk does what it always does");
+    if (value === S.BOOK) {
+      h.ticks(f, 10);
+      assert.equal(stage(f), S.RITUAL, "Denath still calls the ritual after it");
+    }
+
+    const banked = setup();
+    banked.player.getBank(0).add(new h.core.Item(I.DEMONIC_TOME, 1), false);
+    assert.deepEqual(given(await talk(banked)), [], "one in the bank is not lost");
+    assert.equal(count(banked, I.DEMONIC_TOME), 0);
+
+    const full = setup();
+    const inventory = full.player.getInventory();
+    while (inventory.getFreeSlots()) inventory.add(new h.core.Item(954, 1), false);
+    const refused = await talk(full);
+    assert.match(refused[0], /you don't have enough inventory space\.$/, refused.join("\n"));
+    assert.ok(refused.includes(line), refused.join("\n"));
+    assert.equal(count(full, I.DEMONIC_TOME), 0);
+  });
+}
+
+test("before the book is shown Matthew has no copy: the kiln still gives it", async (t) => {
+  const f = actor(t, { tile: IN_ROOM, stage: S.GOLEM, attributes: { [A.WORDS]: PACKED } });
+  const said = await play(f, () => h.talk(f, cast(f, N.MATTHEW)), ["Not yet."]);
+  assert.ok(said.includes("Matthew: Did you find that book?"), said.join("\n"));
+  assert.equal(count(f, I.DEMONIC_TOME), 0);
+});
+
 async function firstChant(f, words) {
   return play(f, () => itemOption(f, I.DEMONIC_SIGIL, "Chant"), words, { idleTicks: 10 });
 }

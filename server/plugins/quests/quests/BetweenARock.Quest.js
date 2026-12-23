@@ -432,10 +432,20 @@ module.exports = function registerBetweenARockQuest(api) {
     return "an-unbreakable-rock-or-stone-engineer-i-need-your-attention";
   }
 
-  function giveLostBook(player) {
+  /** Inventory or bank. */
+  const owns = (player, itemId) => api.core.Bank.owns(player, itemId);
+
+  /** Wiki, Dwarven lore (oldid=15282362): dropped during the quest, it can be had again from Rolad. */
+  function replaceLostBook(player) {
+    if (owns(player, DWARVEN_LORE_ITEM)) return false;
+    if (!hasSpace(player)) {
+      player.getInventory().full();
+      return false;
+    }
     addItem(player, DWARVEN_LORE_ITEM);
-    return "finding-the-schematics-talking-to-rolad-while-having-lost-the-dwarven-lore-book";
+    return true;
   }
+  const LOST_BOOK_VARIANT = "finding-the-schematics-talking-to-rolad-while-having-lost-the-dwarven-lore-book";
 
   function selectRoladVariant(player) {
     // After the quest they say their own things (the Dwarven Engineer, tick 6113).
@@ -445,19 +455,18 @@ module.exports = function registerBetweenARockQuest(api) {
     if (stage === STAGE_PAGES) return "an-unbreakable-rock-or-stone-talking-to-rolad-again";
     if (stage >= STAGE_ASSEMBLE) {
       if (
-        hasItem(player, BASE_SCHEMATICS_ITEM) ||
-        hasItem(player, SCHEMATIC_ASSEMBLED_ITEM) ||
+        owns(player, [BASE_SCHEMATICS_ITEM, SCHEMATIC_ASSEMBLED_ITEM]) ||
         player.getAttribute(SOLVED_ATTRIBUTE) === true
       ) {
         return "finding-the-schematics-talking-to-rolad-after-finding-the-schematic";
       }
-      if (!hasItem(player, DWARVEN_LORE_ITEM)) return giveLostBook(player);
+      if (replaceLostBook(player)) return LOST_BOOK_VARIANT;
       return "finding-the-schematics-back-to-rolad";
     }
     if (stage >= STAGE_DONDAKAN_BOOK) return "an-unbreakable-rock-or-stone-talking-to-rolad-after-reading-the-book";
     if (stage >= STAGE_BOOK) {
       // Ours: his later lost-book talk, as the quest waits here until the book is read.
-      if (!hasItem(player, DWARVEN_LORE_ITEM) && hasSpace(player)) return giveLostBook(player);
+      if (replaceLostBook(player)) return LOST_BOOK_VARIANT;
       return "an-unbreakable-rock-or-stone-talking-to-rolad-before-reading-the-book";
     }
     return null;
@@ -673,7 +682,9 @@ module.exports = function registerBetweenARockQuest(api) {
           const slot = player.getInventory().getSlotForItemId(PAGES_ITEM);
           player.getInventory().deleteNumber(PAGES_ITEM, 1);
           for (const itemId of PAGE_ITEM_IDS) player.getInventory().deleteNumber(itemId, 1);
-          if (!hasItem(player, DWARVEN_LORE_ITEM)) putInSlot(player, slot, DWARVEN_LORE_ITEM);
+          if (!owns(player, DWARVEN_LORE_ITEM)) putInSlot(player, slot, DWARVEN_LORE_ITEM);
+          // A direct slot write is not announced as acquired, so tell the house bookcase.
+          api.emitCustomEvent("bookcase:book-found", { player, itemId: DWARVEN_LORE_ITEM, amount: 1 });
           if (stageOf(player) === STAGE_PAGES) quest.setStage(player, STAGE_BOOK);
         }
         return;

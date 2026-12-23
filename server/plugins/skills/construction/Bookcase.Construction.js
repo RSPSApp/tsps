@@ -69,9 +69,12 @@ const STAGE_BOOKS = new Map([
 // Books the case has whether or not the player ever got one (their Wiki pages): the Construction guide
 // in any house (null), the Embalming manual once Icthlarin's Little Helper is complete. Both are found
 // in recordings 230/02922, 230/911208, 231/911268, 231/911269 and 239/04282, all with that quest done.
+// Dwarven lore "is stored in the bookcase" after Between a Rock... (oldid=15282362), which hands every
+// player the book; saves from before Rolad's hand-over was announced have no record of it.
 const GIVEN_BOOKS = new Map([
   [Ids.obj("poh_guide_book"), null],
   [Ids.obj("ics_little_bookofembalming"), "ictlharins_little_helper"],
+  [Ids.obj("dwarf_rock_book"), "between_a_rock"],
 ]);
 
 let books = null;

@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23, branch fix/sea-kraken-attacks: pygmy, spined, armoured and vampyre krakens fire their magic at a boat as recorded (rsprox 948 and 944 at a sloop, 935, 936 and 1030 at a skiff): the cast animation and graphic, area sound and projectile of each kind, from up to 13 tiles, and the hit 2 to 4 ticks later as the projectile lands. Before, they swung their melee animation from 6 tiles and hit a tick later, with no projectile or sound. A sea creature attacks a player ashore only in retaliation (Wiki: Bull shark), a kraken with its own projectile; before, krakens attacked anyone near the shore with Air Strike. Verified by server/tests/sea-combat.test.cjs. Remaining: bull sharks following a player along the shore (Wiki); whether an aggressive creature attacks unprovoked nearer than 12 tiles is not recorded; no recording we found shows a veiled kraken attacking. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/seacombat/Creatures.SeaCombat.js",
+    "server/plugins/skills/sailing/data/sea-combat.json",
+    "server/tests/sea-combat.test.cjs"
+  ]
+}

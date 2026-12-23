@@ -3,7 +3,8 @@
 // world, only for what neither of those has: the phosphate button's full line, the rare button, and what
 // happens to a fossil that is up when the minerals run low).
 // - Hopper > Use opens the contents (interface 613) and the progress overlay (606). Each button adds one
-//   item; an item used on the hopper goes in too (Wiki). A plant fossil just dissolves.
+//   item; an item used on the hopper goes in too (Wiki). A plant fossil just dissolves. A size's button takes
+//   that size identified or not (711 tick 11819; clientscript 2013 lights it for either).
 // - With a fossil and 3 of each mineral the pool bubbles. 10 steps follow, each of which may use one of
 //   both minerals and may bring a fossil to the surface. One not poked back by the next step may dissolve.
 //   Below 3 of either mineral the process waits, and a fossil that is up then sinks unharmed (1862 tick 9052).
@@ -17,9 +18,9 @@
 //
 // Ours, measured over the 47 steps of both recordings, as nothing gives the rates: a step every 10-13
 // ticks (each equally likely), a bobbing fossil on 3 steps in 4, and 1 in 4 of those not poked dissolving
-// (36 bobs; 3 of 14 dissolved). Also ours: which fossil dissolves is random; Unidentified takes the first
-// carried; an item used on the hopper adds one; a fossil past the 28th is refused without a line; and the
-// overlay comes back with the next Use after leaving or logging in.
+// (36 bobs; 3 of 14 dissolved). Also ours: which fossil dissolves is random; a button takes the first
+// match carried; an item used on the hopper adds one; a fossil past the 28th is refused without a line; and
+// the overlay comes back with the next Use after leaving or logging in.
 const DATA = require("./data/mycelium-pool.json");
 
 const STATE_ATTRIBUTE = "mycelium-pool:state";
@@ -179,8 +180,12 @@ function add(player, itemId) {
 
 const usingHopper = (player) => player.getPacketSender().isSubInterfaceOpen(interfaceId()) && !poolOf(player).finished;
 
-function carried(player, kind) {
-  return player.getInventory().getItems().find((item) => item && kindOf(item.getId())?.kind === kind);
+/** The first carried item a button takes: "small" is any small fossil, "unidentified" only those not yet identified. */
+function carried(player, button) {
+  return player.getInventory().getItems().find((item) => {
+    const found = item && kindOf(item.getId());
+    return found && (found.kind === button || found.size === button);
+  });
 }
 
 function addFrom(player, kind, noneKey) {

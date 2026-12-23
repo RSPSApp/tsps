@@ -728,6 +728,8 @@ test("a world running Shattered Relics spawns the Sage at Catherby", () => {
   spawned.length = 0;
   hooks.onServerStartup({});
   assert.deepEqual(spawned.filter((definition) => definition.id === 11232), [{ id: 11232, x: 2774, y: 3433, z: 0, wanderRadius: 0 }]);
+  assert.ok(spawned.some((definition) => definition.id === 11233 && definition.x === 2801 && definition.y === 3444), "the League Tutor north of the candle shop");
+  assert.deepEqual(Object.keys(hooks["npc:League Tutor"]).sort(), ["Claim-trophies", "Rewards", "Trade"]);
   spawned.length = 0;
   worldLeague = 5;
   try {
@@ -1090,4 +1092,11 @@ test("Camelot II and Troll III ask for what they give beyond quests (Wiki /Unloc
     click(player, UNLOCKS, 47);
   }
   assert.deepEqual(heard, ["knight-waves:auto-complete", "fire-pits:light-all"]);
+});
+
+test("the League Tutor's Claim-trophies answers on a league world", () => {
+  require("../plugins/modes/league/Records.LeagueMode");
+  const player = settled("claimer");
+  assert.equal(hooks["npc:League Tutor"]["Claim-trophies"]({ player, npcId: 11233 }), true);
+  assert.equal(player.getDialogueManager().getCurrent().getText(), "League trophies are claimed in the main game.");
 });

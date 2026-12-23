@@ -6561,6 +6561,23 @@ test("Trailblazer League (2020): Daeyalt shards, 60 clean agility tickets and th
   assert.equal(done(f, "equip-a-prince-awowogei-monkey-back"), true);
 });
 
+test("Shattered Relics: the Kourend III pack completes the favour and Architectural Alliance tasks", (t) => {
+  const Unlocks = require("../plugins/modes/league/Unlocks.LeagueMode");
+  const all = (f) => done(f, "friend-of-house-arceuus") && done(f, "friend-of-house-shayzien") && done(f, "architectural-alliance");
+  const f = pactsCharacter(t);
+  f.player.setAttribute("league:type", 3);
+  Unlocks._test.unlock(f.player, 2, { name: "Kourend II" });
+  assert.ok(!done(f, "friend-of-house-arceuus"));
+  Unlocks._test.unlock(f.player, 2, { name: "Kourend III" });
+  assert.ok(all(f), "bought");
+
+  const held = pactsCharacter(t);
+  held.player.setAttribute("league:type", 3);
+  held.player.setAttribute(Unlocks._test.UNLOCKS_ATTRIBUTE, { skills: [], bosses: [], quests: ["Kourend III"] });
+  PM.emitCustomEvent("league:login", { player: held.player });
+  assert.ok(all(held), "already held");
+});
+
 test("Shattered Relics: a fragment's cooked fish count for the Cooking tasks (league:food-cooked)", (t) => {
   const f = pactsCharacter(t);
   f.player.setAttribute("league:type", 3);

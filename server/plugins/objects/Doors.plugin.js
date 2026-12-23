@@ -1824,6 +1824,27 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 62,
     }),
+    // The Varrock Museum's south doors into the cleaning area (north-edge walls at 3265,3441 and
+    // 3264,3441). rsprox local 1003041 ticks 670-672, 1003208 2777-2779, 1002900 18708-18713 and
+    // 18731-18733: only the clicked leaf opens. Its doorway gets inviswall and the tile north the
+    // other leaf's open loc, with door_open (62); shut two ticks later.
+    // MuseumEntrance.plugin.js decides who may enter (door:toggle).
+    Object.freeze({
+      closed: [[O.DOOR_494, 3265, 3441, 0, 1]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3265, 3441, 0, 1], [O.DOOR_497, 3265, 3442, 0, 2]],
+      crossY: 3442,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
+    Object.freeze({
+      closed: [[O.DOOR_496, 3264, 3441, 0, 1]],
+      opened: [[NAMELESS_DOOR_LEAF_IDS.INVISWALL, 3264, 3441, 0, 1], [O.DOOR_495, 3264, 3442, 0, 0]],
+      crossY: 3442,
+      walkOver: true,
+      closeTicks: 2,
+      openSoundId: 62,
+    }),
     // The Forsaken Tower's entrance (33491 lovaquest_tower_entry_door, a south-edge wall, face 3, at
     // 1382,3817; the tower is north). rsprox local 1002193 (oploc1 at tick 759, ticks 763-765) and
     // 1002135 (ticks 27386-27388): inviswall on the doorway, the actionless same-model 33492 (face 0)

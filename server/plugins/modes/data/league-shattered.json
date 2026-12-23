@@ -76,6 +76,8 @@
   "_home": "Wiki Shattered Relics League: players begin on the outskirts of Catherby, by The Sage, and the home teleport of every spellbook is redirected to Catherby. The tile beside the Sage is this server's.",
   "home": [2772, 3433, 0],
 
+  "_tutor": "The League Tutor (11233, Talk-to/Trade/Claim-trophies) of a Shattered Relics world, just north of Catherby's candle shop (Wiki: League Tutor, map 2801,3444). No source gives its Talk-to lines under this name.",
+  "tutor": { "npc": 11233, "spawn": [2801, 3444, 0] },
   "sage": {
     "npc": 11232,
     "spawn": [2774, 3433, 0],

@@ -209,6 +209,8 @@ function completeQuests(player, name) {
   } finally {
     completing.delete(player);
   }
+  // Kourend III's favour and miniquest tasks: the server has neither to complete (Wiki /Unlocks).
+  Common.api.emitCustomEvent("league:pack-completed", { player, pack: name });
 }
 
 /**
@@ -528,6 +530,8 @@ function login({ player }) {
   for (const name of unlocked(player).quests) {
     if (pack(name)?.event) Common.api.emitCustomEvent(pack(name).event, { player });
   }
+  // A Kourend III bought before the pack's tasks were credited; each deed awards once.
+  if (unlocked(player).quests.includes("Kourend III")) Common.api.emitCustomEvent("league:pack-completed", { player, pack: "Kourend III" });
 }
 
 function buttons() {

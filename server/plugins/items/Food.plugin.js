@@ -28,7 +28,7 @@ const COMBO_ATTACK_DELAY = 2;
 const EAT_DELAY = 3;
 const COMBO_DELAY = 3;
 const HEAL_MESSAGE = "It heals some health.";
-/** tracking_food_eaten: every bite counts (rsprox recordings). */
+/** tracking_food_eaten: every bite of food counts, drinks do not (rsprox recordings). */
 const VARP_FOOD_EATEN = 4518;
 const FOOD_EATEN_ATTRIBUTE = "food:eaten";
 
@@ -483,9 +483,11 @@ function eat(event) {
   const healedHitpoints = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS) > hitpointsBefore;
   if (food.say && (!food.sayWhenHealed || healedHitpoints)) player.forceChat(food.say);
   for (const line of after) send(line);
-  // The Halloween 2020 candies leave tracking_food_eaten alone (rsprox 229/00245: three eats, ticks 510,
-  // 603 and 607, with no varp change).
-  if (food.countsEaten !== false) countBite(player);
+  // Drinks leave tracking_food_eaten alone, where every bite of food in the same recordings raises it: jug of
+  // wine (recs 1000216 ticks 2020-2032, 1000155 tick 3678, 1000359 tick 692), bottle of wine and fruit blast
+  // (rec 1002587 ticks 26 and 37), cup of tea (recs 1104 tick 1286, 1001438, 4101), pineapple punch (rec 948
+  // tick 18256). So do the Halloween 2020 candies (rsprox 229/00245: three eats, ticks 510, 603 and 607).
+  if (food.option !== "Drink" && food.countsEaten !== false) countBite(player);
   const heal = player.getSkillManager().getCurrentLevel(core.Skill.HITPOINTS) - hitpointsBefore;
   // `heal` is what it healed (nothing at full health); `restores` what the food restores.
   const maxHp = player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS);

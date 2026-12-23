@@ -442,15 +442,17 @@ function bankFor(player, id) {
 function take(player, entry, destination) {
   // Also protect a saved pet reached through a transfer click without reopening the UI.
   if (entry.id === Shared.core().ItemIdentifiers.LIL_ZIK && claimPetLoot(player).has(entry)) return entry.amount;
-  const { Item } = Shared.core();
+  const { Item, ItemDefinition } = Shared.core();
   if (destination === "bank") {
-    const bank = bankFor(player, entry.id);
-    const banked = bank ? bank.getAddableAmount(new Item(entry.id, entry.amount)) : 0;
+    // A bank holds the item itself, never its note, as an ordinary deposit does it.
+    const id = ItemDefinition.forId(entry.id).unNote();
+    const bank = bankFor(player, id);
+    const banked = bank ? bank.getAddableAmount(new Item(id, entry.amount)) : 0;
     if (banked <= 0) {
       player.sendMessage("You need more space in your bank.");
       return 0;
     }
-    bank.add(new Item(entry.id, banked), false);
+    bank.add(new Item(id, banked), false);
     return banked;
   }
   const inventory = player.getInventory();

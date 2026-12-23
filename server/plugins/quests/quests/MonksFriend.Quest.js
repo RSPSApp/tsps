@@ -544,8 +544,11 @@ module.exports = function registerMonksFriendQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.WOODCUTTING.getIndex(), amount: 2000, label: "Woodcutting" }],
-    scrollItemId: LAW_RUNE_ITEM_ID,
-    rewardItemLabel: "8 Law runes",
+    // Six public rsprox.com recordings, e.g. 29dea3267cbf4eecba1aada91edf2acd tick 1020: the blanket, and these lines.
+    scrollItemId: CHILDS_BLANKET_ITEM_ID,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    rewardItemLabel: "8 Law Runes",
     buildJournal,
     onReward: grantReward,
   });

@@ -133,19 +133,56 @@ test('Halgrive: declining either way leaves the quest unstarted', async (t) => {
   assert.equal(count(f, FEED), 0);
 });
 
-test('Halgrive: the quest starts with the feed line, and the feed comes in an item box (t199)', async (t) => {
+test('Halgrive: the quest starts with the feed, on the continue of the line that offers it', async (t) => {
   const f = actor(t, bare);
   let startedOn = null;
   const set = h.quest().setStage;
   t.mock.method(h.quest(), 'setStage', (player, value) => { startedOn ??= f.said.at(-1)?.text; return set(player, value); });
   const said = await talkTo(f, HALGRIVE, ["What's wrong?", 'Yes.']);
-  assert.equal(startedOn, 'Doctor Orbon should have something suitable. You should be able to find him in the chapel just north of here.');
+  assert.equal(startedOn, 'Please also take this poisoned sheep feed; we believe poisoning the sheep will minimise the risk of airborne contamination, and is of course also more humane to the sheep.');
   assert.equal(h.stage(f), 1);
   assert.equal(count(f, FEED), 1);
   assert.ok(texts(f).some((m) => /^You've started a new quest: .*Sheep Herder/.test(m)));
   assert.ok(said.some((s) => s === 'ItemStatementDialogue: The councillor gives you some poisoned sheep feed.'), said.join('\n'));
   assert.ok(said.at(-1).includes('There should be four in total.'));
   assert.ok(!said.some((s) => s.includes("Are you sure it's the plague?")), 'not asked before Biohazard (1003243, 1001677)');
+});
+
+/** Halgrive's start up to the line that offers the feed. */
+async function talkToFeedLine(f) {
+  const halgrive = h.spawn(f, HALGRIVE, [2616, 3297, 0]);
+  stand(f, 2615, 3297);
+  await h.talk(f, halgrive);
+  const picks = ["What's wrong?", 'Yes.'];
+  for (let i = 0; i < 40 && !h.shown(f)?.text.startsWith('Please also take this'); i++) {
+    if (h.shown(f)?.who === 'menu') await h.choose(f, picks.shift());
+    else await h.continueLine(f);
+  }
+  assert.ok(h.shown(f).text.startsWith('Please also take this'));
+}
+
+test('Halgrive: leaving at the feed line starts nothing, and the start can be taken again', async (t) => {
+  const f = actor(t, bare);
+  await talkToFeedLine(f);
+  turn(f, 5);
+  assert.deepEqual([h.stage(f), count(f, FEED)], [0, 0], 'the line is still open');
+  await f.connection.dispatch([{ type: 'move', worldX: 2613, worldY: 3297, modifierFlags: 0, run: false }]);
+  turn(f, 6);
+  assert.deepEqual([h.shown(f), h.stage(f), count(f, FEED)], [null, 0, 0]);
+  await talkToFeedLine(f);
+  await h.continueLine(f);
+  assert.deepEqual([h.stage(f), count(f, FEED), h.shown(f).text], [1, 1, 'The councillor gives you some poisoned sheep feed.']);
+  assert.deepEqual(f.messages.filter((m) => /started a new quest|gives you some poisoned/.test(m.text)).map((m) => m.tick), [f.tick, f.tick]);
+});
+
+test('Halgrive: starting with a full pack leaves one feed on the floor', async (t) => {
+  const f = actor(t, bare);
+  inventory(f).adds(1925, 28);
+  await talkToFeedLine(f);
+  await h.continueLine(f);
+  const floor = ground(f, FEED);
+  t.after(() => floor.forEach((item) => core.ItemOnGroundManager.deregister(item)));
+  assert.deepEqual([h.stage(f), floor.length, count(f, FEED)], [1, 1, 0]);
 });
 
 test('Halgrive: only a player who has finished Biohazard doubts the plague (1002073, 1003173)', async (t) => {
@@ -607,7 +644,66 @@ test('The journal as recorded at each stage (t210, t253, t260, t1124, t1227)', a
     'I managed to herd all of the Diseased Sheep into a pen. I then safely disposed of them. I should return to Councillor Halgrive and let him know.');
 });
 
-test('Completion: everything lands on continuing the 100 coins line, once (t1301)', async (t) => {
+/** Halgrive's last two lines, as six rsprox.com recordings show them (157fad2b7c7049c39bd04be6af5c4207 t287 to t297). */
+const REIMBURSE = 'reimburse you the 100 gold', FURTHER = 'please accept this further 3000 coins as a reward.';
+async function talkToLastLine(f) {
+  const halgrive = h.spawn(f, HALGRIVE, [2616, 3297, 0]);
+  stand(f, 2615, 3297);
+  await h.talk(f, halgrive);
+  for (let i = 0; i < 4 && !h.shown(f)?.text.includes(REIMBURSE); i++) await h.continueLine(f);
+  assert.ok(h.shown(f).text.includes(REIMBURSE), h.shown(f).text);
+  await h.continueLine(f);
+  return halgrive;
+}
+const paid = (f) => [h.stage(f), count(f, COINS), f.player.getAttribute('quest.points') ?? 0, f.player.getInterfaceId() === 153];
+
+test('Completion: his 3,000 coins line waits to be read, and its continue pays', async (t) => {
+  const f = actor(t, { sheep: [BURNT, BURNT, BURNT, BURNT], items: [FEED], prod: false });
+  await talkToLastLine(f);
+  assert.ok(h.shown(f).text.includes(FURTHER), h.shown(f)?.text);
+  turn(f, 10);
+  assert.ok(h.shown(f).text.includes(FURTHER), 'still there ten ticks on');
+  assert.deepEqual([...paid(f), count(f, FEED)], [2, 0, 0, false, 1], 'nothing yet');
+  assert.equal(texts(f).filter((m) => m.includes(FURTHER)).length, 1);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  assert.deepEqual([...paid(f), count(f, FEED)], [3, 3100, 4, true, 0]);
+});
+
+test('Completion: leaving at the 3,000 coins line pays nothing, and he can be asked again', async (t) => {
+  const leave = {
+    'walking off': (f) => f.connection.dispatch([{ type: 'move', worldX: 2613, worldY: 3297, modifierFlags: 0, run: false }]),
+    'a teleport': (f) => core.TeleportHandler.teleport(f.player, loc(3222, 3218), core.TeleportType.NORMAL, false),
+    'being moved': (f) => f.player.moveTo(loc(3222, 3218)),
+    death: (f) => f.player.appendDeath(),
+    'a logout': (f) => h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() }),
+  };
+  for (const [how, act] of Object.entries(leave)) {
+    const f = actor(t, { sheep: [BURNT, BURNT, BURNT, BURNT], prod: false });
+    await talkToLastLine(f);
+    await act(f);
+    turn(f, 8);
+    assert.deepEqual(paid(f).slice(0, 3), [2, 0, 0], how);
+  }
+  const f = actor(t, { sheep: [BURNT, BURNT, BURNT, BURNT], prod: false });
+  await talkToLastLine(f);
+  await leave['walking off'](f);
+  turn(f, 6);
+  await talkToLastLine(f);
+  await h.continueLine(f);
+  assert.deepEqual(paid(f), [3, 3100, 4, true]);
+});
+
+test('Completion: two continues in one tick on the last line pay once', async (t) => {
+  const f = actor(t, { sheep: [BURNT, BURNT, BURNT, BURNT], prod: false });
+  await talkToLastLine(f);
+  const press = { type: 'dialogue_continue', widgetId: 231 << 16, childIndex: -1 };
+  await f.connection.dispatch([press, press]);
+  turn(f, 3);
+  assert.deepEqual(paid(f), [3, 3100, 4, true]);
+});
+
+test('Completion: everything lands on the last continue, once', async (t) => {
   const f = actor(t, { sheep: [BURNT, BURNT, BURNT, DEAD], items: [FEED], prod: false, spot: [2615, 3297] });
   assert.ok((await talkTo(f, HALGRIVE)).at(-1).includes("Okay, I'll get to it."), 'not with one still to burn');
   f.player.setAttribute(DISPOSAL, disposal(BURNT, BURNT, BURNT, BURNT));
@@ -616,8 +712,7 @@ test('Completion: everything lands on continuing the 100 coins line, once (t1301
   t.mock.method(sender, 'sendJingle', (id) => { jingles.push(id); return sender; });
   const experience = f.player.getSkillManager().getExperience(core.Skill.HUNTER);
   const said = await talkTo(f, HALGRIVE);
-  assert.ok(said.at(-1).includes('reimburse you the 100 gold'), said.join('\n'));
-  assert.ok(texts(f).some((m) => m.includes('please accept this further 3000 coins as a reward.')), 'kept in the chat history');
+  assert.ok(said.at(-2).includes(REIMBURSE) && said.at(-1).includes(FURTHER), said.join('\n'));
   assert.deepEqual([h.stage(f), count(f, COINS), count(f, FEED), f.player.getAttribute('quest.points')], [3, 3100, 0, 4]);
   assert.equal(f.player.getSkillManager().getExperience(core.Skill.HUNTER) - experience, 1000);
   assert.deepEqual(jingles, [154]);

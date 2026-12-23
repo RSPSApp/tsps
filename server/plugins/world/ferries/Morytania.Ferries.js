@@ -70,6 +70,7 @@ function sail(player, dock, from) {
   jump(player, boat, SOUTH, departure);
   Common.later(player, depart, () => {
     boarding.delete(player);
+    if (Common.dying(player)) return; // the respawn lets them move again
     movement.setBlockMovement(false);
     Voyages.travel(player, dock.route);
   });

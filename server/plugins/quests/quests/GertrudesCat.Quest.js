@@ -915,6 +915,10 @@ module.exports = function registerGertrudesCatQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.COOKING.getIndex(), amount: 1525, label: "Cooking" }],
     scrollItemId: scrollKitten,
+    // rsprox.com f580d17cd2a646819c3e4574a06fbf7f tick 3356 and five more (docs/quests/gertrudes-cat).
+    scrollItemZoom: 400,
+    scrollItemPosition: [79, 126],
+    completionJingleId: 152, // quest_complete_1
     rewardItemLabel: "A Kitten",
     otherRewards: ["A Chocolate Cake", "Some Stew"],
     buildJournal,

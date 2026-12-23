@@ -65,7 +65,17 @@ wording the Wiki leaves out.
   following the player with "Miaow!" and then "Meeooow!" a tick later. Five ticks on, "... and some
   food!" with the chocolate cake and stew; four ticks after that the quest points, the completion
   message, jingle and scroll (model `kittenobject_dummy`; "1 Quest Point", "1,525 Cooking XP",
-  "A Kitten", "A Chocolate Cake", "Some Stew").
+  "A Kitten", "A Chocolate Cake", "Some Stew"). The model has zoom 400 and is placed at 79,126, and the
+  jingle is 152, in six rsprox.com recordings (normal worlds, revisions 242 and 243):
+  `4dfe341f46a8418e9538f71cb8ec6564` tick 9460, `f580d17cd2a646819c3e4574a06fbf7f` tick 3356,
+  `d1e95306cf6a48ca9716ec84bde90087` tick 788, `b3ad9e0e3b004712aa75126a9c0300e8` tick 1694,
+  `734ba552922f49e581c0b293a7f2b3f1` tick 1014 and `7f956b11db934176b73f133eb84d4960` tick 9553.
+  Still different from those six: live raises the quest points (varp 101) with the scroll, ours 9 ticks
+  earlier with the kitten; and live also silences the music (song 147) with the jingle, has the `busy`
+  varbit (12393) on from Gertrude's talk until the scroll or the rating prompt closes, fills the run
+  energy (not seen in `734ba552`), runs script 5931 with struct 4499, pulses varp 456, moves the
+  recent-quests varps (6230 on) with the kitten and the recently completed ones (6237 and 6238) with the
+  scroll, and opens the rating prompt (interface 983) with varp 6239 set to 60.
 - **After the quest (ticks 878-893):** asking Gertrude for another kitten while the first is
   following gets "Aren't you still raising that other kitten?...".
 - **The kitten's Interact menu (ticks 918-964, rsprox.net 3219 and 3216):** see

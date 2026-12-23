@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Temple of the Eye",
+  "note": "2026-12-23, branch fix/scene-click-guards: The run orb, a quest list row, a side tab click or an emote during a cutscene no longer closes the line it waits for, which left the player held in it. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. A death or a move out during the incantation, or a move out of the arrival after it, ends it, and a death in another of the quest's cutscenes gives the controls back (ours). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/TempleOfTheEye.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

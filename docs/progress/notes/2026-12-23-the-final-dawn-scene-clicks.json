@@ -1,0 +1,8 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-23, branch fix/scene-click-guards: Escape, the run orb, a spell, a quest list row, a side tab click, a world click or an emote while the trap for Janus plays in the safe house no longer closes the line it waits for, which left the player held in it. Nor do they close a line of Janus' interrogation, which left the camera fixed on the room. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TheFinalDawn.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

@@ -43,7 +43,7 @@ module.exports = function attachHassle(context) {
   const { Location, Boundary, Animation, Graphic, Projectile, HitDamage, HitMask, NpcDialogue, PlayerDialogue, ActionDialogue,
     DialogueChainBuilder, StatementDialogue, World, Sounds, CacheDefinitions, Skill, RegionManager, ItemIdentifiers } = core;
   const { loadTranscripts, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
 
   // ---------------------------------------------------------------------------
@@ -951,6 +951,8 @@ module.exports = function attachHassle(context) {
   api.registerArea(meiyerditch);
   api.registerArea(mine);
   api.onBeforeNpcInteraction(talkVyrewatch);
+  // The vyre's timed lines are what lets the player go again. The menu, where they are free, can still be walked off.
+  holdSceneClicks(api, (player) => encounters.has(player) && player.getMovementQueue().isMovementBlocked());
   api.onNpcInteraction("Vampyre Juvinate", { "Talk-to": talkGuard });
   api.onItemOnObject("Daeyalt ore", "Mine cart", useCart);
   api.onObjectInteraction("Mine cart", { Inspect: useCart });

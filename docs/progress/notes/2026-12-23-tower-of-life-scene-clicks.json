@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Tower of Life",
+  "note": "2026-12-23, branch fix/scene-click-guards: The run orb, a quest list row, a side tab click or an emote during a scene no longer closes the line it waits for, which left the player held in it. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. A move out of the creation ends it as a death does (ours). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/TowerOfLife.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs",
+    "server/plugins/quests/toweroflife/Scenes.TowerOfLife.js"
+  ]
+}

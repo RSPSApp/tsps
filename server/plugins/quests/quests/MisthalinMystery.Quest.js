@@ -6,7 +6,7 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   const { registerQuest, startTranscript, refreshQuestList, loadTranscripts, questStartMessage } = require("../QuestRuntime");
   const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
   const { crossingFor } = require("../../objects/WallDoor.Doors");
-  const { setCutsceneInterface } = require("../QuestScenes");
+  const { setCutsceneInterface, holdSceneClicks } = require("../QuestScenes");
 
   ObstacleRunner.init(api);
 
@@ -276,9 +276,8 @@ module.exports = function registerMisthalinMysteryQuest(api) {
     freezeScene(player);event.handled=true;
     later(area.cameraKey,ticks,()=>{if(area.scene===name)playScene(player,area,anchor);});
   }
-  function protectScene(event) {
-    // World input otherwise clears the dialogue before blocked movement rejects it.
-    const area=island(event.player);if(area?.scene||area?.leaving||rowingPlayers.has(event.player))event.handled=true;
+  function inScene(player) {
+    const area=island(player);return !!(area?.scene||area?.leaving||rowingPlayers.has(player));
   }
   class Manor extends PrivateArea {
     constructor(player){super([new Boundary(1600,1663,4792,4863,0)]);this.owner=player;this.actors=new Map();this.scene=null;this.fighting=false;this.reflections=0;this.pushing=false;}
@@ -1972,8 +1971,8 @@ module.exports = function registerMisthalinMysteryQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", sceneLine);
-  api.onCustomEvent("player:world-input", protectScene);
-  api.onCustomEvent("interface:close", protectScene);
+  // A click otherwise clears the dialogue the scene goes on from.
+  holdSceneClicks(api, inScene);
   api.onNpcInteraction("<col=00ffff>Mirror</col>",{Push:pushMirror});
   api.onGroundItemPickup(protectGodswordProp);
   api.onCustomEvent("ground-items:take", protectGodswordProp);

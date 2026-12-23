@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Beneath Cursed Sands",
+  "note": "2026-12-23, branch fix/scene-click-guards: The run orb, a quest list row, a side tab click or an emote during a scene, the champion's in the tomb included, no longer closes the line it waits for, which left the player held in it. The fights are left as they were. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/beneathcursedsands/Scenes.BeneathCursedSands.js",
+    "server/plugins/quests/beneathcursedsands/Tomb.BeneathCursedSands.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

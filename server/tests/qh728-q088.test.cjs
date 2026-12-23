@@ -442,9 +442,11 @@ test('fresh stage 0 reaches completion through the registered mandatory handlers
   assert.equal(h.items.get(I.REINFORCED_GOGGLES), 1);
 
   h.equip(HEAD, I.REINFORCED_GOGGLES);
-  h.objectInteract(STRANGE_HOLE_PARENT);
+  // The climb itself: tests/porcine-of-interest-climb-down.test.cjs.
+  h.setLocation(3158, 9713, 0);
+  h.login();
   const boss = h.spawned.find((npc) => npc.getId() === SOURHOG_QUEST);
-  assert.ok(boss, 'entering the cave at the kill stage spawns quest Sourhog 10436');
+  assert.ok(boss, 'being in the cave at the kill stage spawns quest Sourhog 10436');
   assert.deepEqual([h.player.getLocation().getX(), h.player.getLocation().getY(), h.player.getLocation().getZ()], [3158, 9713, 0]);
 
   h.death(SOURHOG_QUEST, boss);

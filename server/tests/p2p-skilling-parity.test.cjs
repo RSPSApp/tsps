@@ -235,7 +235,7 @@ test('Porcine preserves the recorded eye-protection warning and checks goggles a
   q.quest.setStage(p, 6); unequip.allow = null; q.call('onCanUnequip', unequip); assert.equal(unequip.allow, null);
 });
 
-test('Porcine cave rope is left to loc-teleports except while the foot is uncut, and climbing down is a spam line', () => {
+test('Porcine cave rope is left to loc-teleports except while the foot is uncut', () => {
   const q = register('PorcineOfInterest', 'a_porcine_of_interest'), p = player(); q.quest.setStage(p, 5);
   const rope = { player: p, objectId: 40330, clickType: 1, handled: false };
   q.call('onBeforeObjectInteraction', rope);
@@ -243,10 +243,6 @@ test('Porcine cave rope is left to loc-teleports except while the foot is uncut,
   const other = { player: p, objectId: 40331, clickType: 1, handled: false };
   q.call('onBeforeObjectInteraction', other);
   assert.equal(other.handled, false, 'only the cave rope is looked at');
-  p.equipment.set(core.Equipment.HEAD_SLOT, 24942);
-  q.call('onObjectInteraction', { player: p, objectId: 40341, clickType: 1, handled: false });
-  assert.deepEqual(p.packets.findLast(([m]) => m === 'sendTypedMessage'), ['sendTypedMessage', core.ChatType.SPAM, 'You climb down the rope.']);
-  assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [3158, 9713]);
   const entry = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../plugins/world/data/loc-teleports.json'), 'utf8')).locs.find(loc => loc.id === 40330);
   assert.equal(entry.message, 'You climb up the rope.'); assert.equal(entry.messageType, 'spam');
   assert.equal(entry.anim, 828); assert.equal(entry.fade, true);

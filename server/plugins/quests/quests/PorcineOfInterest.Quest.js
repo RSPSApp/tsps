@@ -29,6 +29,9 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   const QuestScenes = require("../QuestScenes");
   const Scenes = QuestScenes.createQuestScenes(api);
 
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility"); // both climbs: the hole and the blockage
+  ObstacleRunner.init(api);
+
   const SARAH_NPC_ID = NpcIdentifiers.SARAH; // 501, South Falador Farm
   const SPRIA_NPC_IDS = new Set([
     NpcIdentifiers.SPRIA, // 10432
@@ -87,6 +90,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   /** Wiki exclusions: these look like slash weapons but do not cut the foot. */
   const EXCLUDED_SLASH_NAMES = ["abyssal whip", "abyssal tentacle", "noxious halberd", "dragon claws"];
 
+  const VARBIT_BUSY = 12393;
   const VARP_PORCINE = 2748;
   const VARBIT_PORCINE_STAGE = 10582;
   const VARBIT_FOOTCUT = 10583;
@@ -133,6 +137,12 @@ module.exports = function registerPorcineOfInterestQuest(api) {
 
   const SLAYER_POINTS_REWARD = 30;
   const SLAYER_XP_REWARD = 1000;
+
+  /**
+   * The climb down, on the ticks of f63dde9689ae49f994b8686b3d13c38a t6823-6828 and four more public recordings:
+   * a slide onto the hole as the screen fades, the cave three ticks later. BUSY is on from the tick after the start.
+   */
+  const CLIMB_DOWN = Object.freeze({ tile: [3151, 3348], cycles: [0, 60], sequence: 844, sequenceDelay: 15, ticks: 3 });
 
   const SCIMITAR_TILE = { x: 3163, y: 9675 };
   const CAVE_LANDING_TILE = { x: 3158, y: 9713 };
@@ -291,7 +301,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   function controls(player, active) {
     player.getMovementQueue().setBlockMovement(active);
     player.setUntargetable(active);
-    player.getPacketSender().sendVarbit(6719, active ? 2 : 0).sendVarbit(12393, active ? 1 : 0);
+    player.getPacketSender().sendVarbit(6719, active ? 2 : 0).sendVarbit(VARBIT_BUSY, active ? 1 : 0);
   }
 
   const fade = Scenes.fade;
@@ -906,11 +916,42 @@ module.exports = function registerPorcineOfInterestQuest(api) {
       startTranscript(api, player, SPRIA_DIALOGUE_NPC_ID, PAGE, "the-sourhog-attempting-to-re-enter-the-sourhog-cave-with-a-sourhog-foot-in-the-player-s-inventory");
       return;
     }
-    if (stage < STAGE_COMPLETE) enterCave(player);
+    if (ObstacleRunner.isBusy(player)) return;
+    const from = player.getLocation().clone();
+    const { tile, cycles, sequence, sequenceDelay, ticks } = CLIMB_DOWN;
+    let landed = false;
+    ObstacleRunner.run({ player }, [
+      { move: tile, dir: "south", speed: cycles, ticks: 0, anim: sequence, delay: sequenceDelay },
+      { tele: tile, preserveForceMovement: true },
+      { run: () => fade(player, true) },
+      ...holdBusy(ticks),
+      { run: () => { landed = true; landInCave(player); } },
+    ], { onFinish: () => { clearBusy(player); if (!landed) climbCut(player, from); } });
+  }
+
+  /** The runner's wait for a climb: live turns BUSY on a tick into it (t6824) and off as it ends (t6826). */
+  function holdBusy(ticks) {
+    return [{ wait: 1 }, { varbit: [VARBIT_BUSY, 1] }, { wait: ticks - 1 }];
+  }
+
+  function clearBusy(player) {
+    player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
+  }
+
+  function landInCave(player) {
+    if (quest.getStage(player) < STAGE_COMPLETE) enterCave(player);
     player.getPacketSender().sendTypedMessage(ChatType.SPAM, "You climb down the rope.");
     player.moveTo(new Location(CAVE_LANDING_TILE.x, CAVE_LANDING_TILE.y, 0));
+    fade(player, false);
     ensureScimitar(player); ensureSourhog(player);
     restoreCorpse(player);
+  }
+
+  /** A climb cut short (a logout, a death, a teleport): the screen comes back, and nobody is left on the hole. */
+  function climbCut(player, from) {
+    Scenes.closeFade(player);
+    const at = player.getLocation();
+    if (at.getX() === CLIMB_DOWN.tile[0] && at.getY() === CLIMB_DOWN.tile[1]) player.moveTo(from);
   }
 
   function climbOut(player) {

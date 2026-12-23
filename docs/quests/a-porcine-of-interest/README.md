@@ -27,6 +27,14 @@ Five public rsprox.com recordings on normal worlds play the quest from the notic
 - **fixed** The cave rope (loc 40330) climb is played by `LocTeleports` (animation, fade, move), which answers before the quest, so Spria's warning for the Sourhog dead and foot uncut never ran and the player could climb out. The quest now claims the rope only in that state. An earlier version of this fix bypassed the captured animation and fade; review caught it.
 - **fixed** The completion scroll showed coins and "5,000 Coins", and waited until Spria's task offer was over. Live opens it as her last line is continued, with the foot (24944, zoom 400, at 78,128), "1 Quest Point", "1,000 Slayer XP", "30 Slayer Reward Points", "Some Reinforced Goggles" and jingle 152, and refills the run energy ([f63dde96, tick 7423](https://rsprox.com/recordings/f63dde9689ae49f994b8686b3d13c38a/?from=7395&to=7430#t7423)); the offer opens as the scroll closes ([554f05c8, ticks 1414-1427](https://rsprox.com/recordings/554f05c8cb2a47e583ba6ae4fca47675/?from=1405&to=1430#t1427)). Around that tick live also pauses the music (song 147), pulses varp 456 to -50 and back, runs script 5931 with struct 4499 (not in 554f05c8), moves the recent-quests varps, keeps `busy` (12393) on, and opens the rating prompt (interface 983, varp 6239): no quest here sends those with its scroll. In 554f05c8 and 657b8621 the scroll follows four lines about Slayer reward points that the page lacks.
 - **fixed** Climbing the rope sent no chat line. Capture 1693 has "You climb down the rope." and "You climb up the rope." as spam lines (type 105); the up message is now on the rope's `loc-teleports.json` entry and the down message is sent by the quest.
+- **fixed** Climbing down the hole moved the player at once. It is a slide (exact move, cycles 0 to 60, facing south) from the player's tile
+  onto (3151,3348) with sequence 844 delayed 15 cycles and a fade to black, all on one tick; three ticks
+  later the spam line "You climb down the rope.", the move to (3158,9713) and the fade back
+  (f63dde9689ae49f994b8686b3d13c38a t6823-6826, 554f05c8cb2a47e583ba6ae4fca47675 t764-767,
+  c5626bac1a624b5ba2c357712bce254c t5665-5668, 1c2f1fe142bd49ffa18ac4313701507b t5182-5185,
+  657b862185944d3ca694360fa98f96e1 t903-906). The `busy` varbit (12393) goes on a tick after the start and off with the landing
+  (f63dde96 t6824 and t6826; in 657b8621 it goes on with the start). A second click during it does nothing (554f05c8 t766).
+  No public recording climbs down after the quest: the same climb is inferred.
 - **fixed** Saying Yes to the blockage warning put the wiki stage direction "The player climbs over the blockage." in the chat box. The capture sends nothing.
 - **open** The optional Ned-shop rope path failed, so rope was supplied as a declared item.
 - **fixed** Foot and Sarah wire values were corrected to match source.

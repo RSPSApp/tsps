@@ -878,7 +878,12 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     }
     // Brundt fights beside the player from the prison entry until the talk after the Jormungand (stage 115).
     if (stage < STAGE_PRISON || stage > STAGE_JORMUNGAND_DEAD) syncTracked(player, "brundt", null);
-    else if (stage === STAGE_JORMUNGAND_DEAD) ensurePrisonBrundt(player, PRISON_BRUNDT_JORMUNGAND);
+    else if (stage === STAGE_JORMUNGAND_DEAD) {
+      // Only an old save (migrateStage) is left here: his talk's last line is handled as the talk opens, so in play the
+      // quest is at STAGE_CELEBRATION before the first line shows. The recording's 9279 has no options, so that player
+      // could never go on: the Brundt with Talk-to stands on the same tile (ours).
+      syncTracked(player, "brundt", { id: BRUNDT_ISLAND_PRISON, ...PRISON_BRUNDT_JORMUNGAND, z: 0, wanderRadius: 0 });
+    }
   }
 
   /** The prison Brundt; one already standing keeps his tile (he walks between the phases). */
@@ -1281,7 +1286,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       return "island-of-stone-brundt-again-after-unlocking-the-door";
     }
     if (npcId === BRUNDT_ISLAND_PRISON) {
-      if (stage < STAGE_PRISON || stage >= STAGE_JORMUNGAND_DEAD) return null;
+      if (stage === STAGE_JORMUNGAND_DEAD) return "island-of-stone-after-killing-the-jormungand";
+      if (stage < STAGE_PRISON || stage > STAGE_JORMUNGAND_DEAD) return null;
       return "island-of-stone-brundt-again-after-unlocking-the-door-going-into-jormungand-s-prison";
     }
     // The longhall Brundt.
@@ -2002,8 +2008,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       return;
     }
     if (CAVE_IDS.has(objectId) || rawId === CAVE_PARENT) {
-      event.handled = true;
-      enterIslandCave(player);
+      if (enterIslandCave(player)) event.handled = true;
       return;
     }
     // The Waterbirth cave entrances (8929/8930) deliberately fall through to
@@ -2167,15 +2172,21 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       && at.getX() >> 6 === PRISON_LANDING.getX() >> 6 && at.getY() >> 6 === PRISON_LANDING.getY() >> 6;
   }
 
+  /**
+   * The cave on the Island of Stone, during the quest. Once the Jormungand is dead the click is LocTeleports': the
+   * prison stays open (Wiki, Jormungand's Prison), and at STAGE_JORMUNGAND_DEAD Brundt waits inside to be talked to.
+   */
   function enterIslandCave(player) {
-    if (retrieval.warn(player)) return;
+    if (retrieval.warn(player)) return true;
     const stage = stageOf(player);
-    if (stage < STAGE_ISLAND || stage >= STAGE_JORMUNGAND_DEAD) return;
+    if (stage >= STAGE_JORMUNGAND_DEAD) return false;
+    if (stage < STAGE_ISLAND) return true;
     if (!puzzleOpen(player) && stage < STAGE_DOOR_OPEN) {
       startDoorPuzzle(player);
-      return;
+      return true;
     }
     enterPrison(player);
+    return true;
   }
 
   function enterPrison(player) {

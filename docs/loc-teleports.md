@@ -526,6 +526,17 @@ lair"; every capture of screen 574 follows this entrance, and none follows the K
 (`dagannoth_ladder_base_ext2`), so the recordings decide where it shows. All the captures are from
 Leagues V worlds.
 
+## Jormungand's Prison
+
+The Fremennik Exiles answered every click on the Island of Stone's cave (37433) and did nothing from the Jormungand's
+death on, though the prison stays open ([Wiki](https://oldschool.runescape.wiki/w/Jormungand%27s_Prison?oldid=15271568)).
+The quest now takes the click only until then. The cave, the exit steps (37411) and the inner steps (37417) have rows
+added by hand, with a `source` on each. The way in is recording 1862's (revision 227, a Leagues world), of a player who
+has finished the quest: the fade out two ticks after arriving, the landing on the fourth and the fade back in on the
+fifth. No recording clicks either pair of steps, so their landings are the agent `transports.json`'s and their timing is
+ours: one tick for the exit, and two for the inner steps, as nearly every two-way row takes (in one, a double click can
+lead straight back). An old save left at Brundt's talk finds him inside.
+
 ## Araxxor's web tunnels
 
 The tunnel into Araxxor's lair (54161) and the one out (54274) are loc teleports, not crawls:

@@ -34379,14 +34379,18 @@
           "implementedIn": [
             "server/plugins/quests/QuestRuntime.js",
             "server/plugins/quests/quests/CurseOfArrav.Quest.js",
-            "server/plugins/quests/Quests.plugin.js"
+            "server/plugins/quests/quests/DefenderOfVarrock.Quest.js",
+            "server/plugins/objects/Doors.plugin.js",
+            "server/plugins/quests/Quests.plugin.js",
+            "server/tests/curse-of-arrav-base-native.test.cjs"
           ],
           "devNotes": [
             "Synced with tsps main e811aff0c (15 October 2026): Registered quest stages, transcript dialogue handlers, world objectives, journal and once-only completion rewards are implemented in the current quest module.",
             "The implemented objective chain and completion/reward flow are reconciled with the current quest module.",
             "Main 3b61a15a8 (6 November 2026): #2296 fix: stop accepted dialogue after rejected quest starts; #2399 Use the native OSRS quest list and repair quest state publication; #2611 Stop quests dead-ending on a full inventory or a lost item. Existing completion credit and documented limitations are retained unless explicitly updated below.",
             "2026-11-24, main 74609edfe: The Uzer Mastaba spear traps (Odd markings) are implemented (https://github.com/RSPSApp/tsps/pull/5500). Verified by server/tests/curse-of-arrav-spear-traps.test.cjs, docs/curse-of-arrav-spear-traps.md. Existing task statuses are unchanged.",
-            "2026-12-22: The floor grid's lever (map multiloc 55784, refs #8318) now answers Pull: it sets varbit 11483 (shows the pulled lever), plays the Wiki transcript line and is kept across logins. The tile puzzle itself is still not simulated. Verified by server/tests/curse-of-arrav-floor-lever.test.cjs. Existing task statuses are unchanged."
+            "2026-12-22: The floor grid's lever (map multiloc 55784, refs #8318) now answers Pull: it sets varbit 11483 (shows the pulled lever), plays the Wiki transcript line and is kept across logins. The tile puzzle itself is still not simulated. Verified by server/tests/curse-of-arrav-floor-lever.test.cjs. Existing task statuses are unchanged.",
+            "2026-12-22, PR https://github.com/RSPSApp/tsps/pull/9472: the quest can be finished on foot and keeps its reward. In Zemouregal's Base the Base key opens the inner door (50152) and is used up, stage 44 to 46, and the door stays open to the player afterwards; the inner gates (50537) open both ways and need no key; the corridor's pipe leads back to the kitchen; a lost Base key is found behind the fort's tapestry again, with the base plans; Elias's rescue takes the player to the Uzer Oasis instead of leaving them in the vault, and whoever leaves before the end of the conversation finishes the quest by talking to him there (stage 56, shown to the client as 58). A finished save still in the vault can walk out. After the quest Zemouregal's Fort, the mastaba's imposing doors and its skeletons still answer, and Elias has left (varbit 9658: 5 oasis, 6 heist, 5 again after the rescue, 7 gone). Sources: Wiki The Curse of Arrav rev 15429622, Base key rev 15192844, Base plans rev 14798557, Uzer Mastaba rev 15356216; Quest Helper TheCurseOfArrav.java; RSProx 3227 (rev 232) for the door and the kitchen gate. Verified by server/tests/curse-of-arrav-base-native.test.cjs and played through live from the fort's tapestry to the end. Remaining: the sewer maze, the fight with Arrav, the vault's code window and the floor puzzle are still not simulated. Existing task statuses are unchanged."
           ],
           "taskDetails": [
             {

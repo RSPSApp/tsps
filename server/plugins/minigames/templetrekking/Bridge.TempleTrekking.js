@@ -174,8 +174,7 @@ function cross(event) {
 }
 
 function ownsItem(player, id) {
-  return player.getInventory().contains(id) || player.getEquipment().contains(id)
-    || (player.getBanks?.() ?? []).some((bank) => bank?.contains?.(id));
+  return Common.core.Bank.owns(player, id);
 }
 
 /**

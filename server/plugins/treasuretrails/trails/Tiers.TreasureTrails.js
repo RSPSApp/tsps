@@ -4,6 +4,9 @@
 // costs from the Wiki "STASH" page; the difficulty is the cache clue-helper `difficulty` column.
 // `digClueMessage`: digging up an easy or hard clue's next step says "another clue"; the other
 // tiers keep "You've found a new clue!".
+// `agentOnFirstStep`: a master trail's first step already sends its double agent (rsprox 1034 ticks 188-193,
+// "0 steps", and 3929 ticks 261-456, a clue just out of its box); the Wiki ("Double agent") says a first step has none,
+// which the other tiers keep.
 const META_PREFIX = "treasure-trails:";
 const completedAttribute = tier => `${META_PREFIX}${tier.name}-completed`;
 
@@ -33,6 +36,7 @@ const TIERS = [
   // Master's puzzle images are enum 1864's Zulrah, Cerberus, gnome child and Theatre of Blood, each
   // with its own box item. Its STASH units also take a gold leaf.
   { name: "master", label: "Master", difficulty: 5, length: [6, 8], stash: { level: 88, xp: 1500, plank: "MAHOGANY_PLANK", extra: [["GOLD_LEAF", 1]] },
+    agentOnFirstStep: true,
     puzzleImages: [4, 5, 6, 9], puzzleBoxes: { 4: "trail_master_zulrah_puzzlebox", 5: "trail_master_cerberus_puzzlebox",
       6: "trail_master_gnomechild_puzzlebox", 9: "trail_master_tob_puzzlebox" } },
 ];

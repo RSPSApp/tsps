@@ -1241,6 +1241,27 @@ test('Lumbridge Guide progress follows Aris, Traiborn, the enchantments, the cak
   }
 });
 
+test('a knife on bread is left to the steak sandwich menu for someone who knows it (rsprox 1636)', () => {
+  const h = harness();
+  const p = makePlayer();
+  const { BREAD, KNIFE, BREADCRUMBS } = core.ItemIdentifiers;
+  try {
+    const slice = h.itemOnItem.find(handler => handler.name === 'handlePirateFoodItems');
+    const use = () => {
+      p.items.set(BREAD, 1);
+      p.items.set(BREADCRUMBS, 0);
+      const event = { player: p, usedItemId: KNIFE, usedWithItemId: BREAD, handled: false };
+      slice(event);
+      return [event.handled, p.items.get(BREADCRUMBS)];
+    };
+    h.quest.setStage(p, 4);
+    assert.deepEqual(use(), [true, 1], 'freeing Pirate Pete, the sandwich unknown');
+    h.api.onCustomEvent('below-ice-mountain:knows-sandwich', request => { request.known = true; });
+    assert.deepEqual(use(), [false, 0], 'Below Ice Mountain asks which to make');
+  } finally {
+    h.restoreTranscripts();
+  }
+});
 test('Pirate Pete QH stages and verified underwater varbits follow the rescue route', () => {
   const h = harness();
   const p = makePlayer();

@@ -2235,6 +2235,7 @@ module.exports = function registerBelowIceMountainQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction(handleObjectInteraction);
   api.onObjectInteraction("Willow's bag", { Investigate: handleWillowsBag });
+  api.onCustomEvent("below-ice-mountain:knows-sandwich", (request) => { if (knowsSandwich(request.player)) request.known = true; });
   api.onItemOnItem("Knife", "Bread", handleKnifeSandwich);
   api.onItemOnItem("Knife", "Cooked meat", handleKnifeSandwich);
   api.onItemOnNpc(handleItemOnCrew);

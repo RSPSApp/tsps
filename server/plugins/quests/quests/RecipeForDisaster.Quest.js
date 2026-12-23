@@ -1939,12 +1939,19 @@ module.exports = function registerRecipeForDisasterQuest(api) {
    * through Pirate Pete, gets the make menu; local 1001343, with no Recipe for Disaster, doesn't).
    */
   function handleBreadcrumbsQuery(request) {
-    if (stage(request.player) >= STAGE_OPENING_COMPLETE && !hasFlag(request.player, 4)) request.available = true;
+    const now = stage(request.player);
+    if (now >= STAGE_OPENING_COMPLETE && now < STAGE_COMPLETE && !hasFlag(request.player, 4)) request.available = true;
   }
 
   function handlePirateFoodItems(event) {
     const { player } = event;
-    if (stage(player) < STAGE_OPENING_COMPLETE || hasFlag(player, 4)) return;
+    if (stage(player) < STAGE_OPENING_COMPLETE || stage(player) >= STAGE_COMPLETE || hasFlag(player, 4)) return;
+    // Someone who knows the steak sandwich is asked which to make, by Below Ice Mountain (rsprox 1636).
+    if (isItemPair(event, ItemIdentifiers.BREAD, ItemIdentifiers.KNIFE)) {
+      const sandwich = { player, known: false };
+      api.emitCustomEvent("below-ice-mountain:knows-sandwich", sandwich);
+      if (sandwich.known) return;
+    }
     const recipes = [
       [ItemIdentifiers.RAW_COD, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_COD, "finishing-up-using-raw-cod-on-a-pestle-and-mortar"],
       [ItemIdentifiers.GIANT_CRAB_MEAT, ItemIdentifiers.PESTLE_AND_MORTAR, ItemIdentifiers.GROUND_GIANT_CRAB_MEAT, "finishing-up-using-crab-meat-on-a-pestle-and-mortar"],

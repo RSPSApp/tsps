@@ -155,6 +155,8 @@ function loggedIn(event) {
     player.getPacketSender().closeSubInterface(Shared.OVERLAY_ATMOSPHERE_UID);
     player.getPacketSender().sendVarbit(Shared.VARBIT.PARTY_STATUS, 0);
     player.moveTo(Shared.loc(Shared.LOBBY_RETURN));
+    // A wipe is a death; an eject (no death invocation, no encounter, an escape crystal) is safe.
+    if (noted.death && noted.attempts) Raid.diedAway(player);
     return;
   }
   recoverMissingRaid(event);

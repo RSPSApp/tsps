@@ -349,6 +349,14 @@ test('a death that counts is told to everyone, each in their chatbox\'s colours'
   assert.equal(said('persistence:save').at(-1).reason, 'hardcore-death');
 });
 
+test('a logout that counts as a death is chosen over at the next login, with no broadcast: no blow ended it', () => {
+  const p = player();
+  for (const handler of handlers['player:died-away']) handler({ player: p, dangerous: true, groupDangerous: true });
+  assert.deepEqual(p.messages, []);
+  assert.equal(p.getAttribute(Common.CHOICE_PENDING_ATTRIBUTE), true);
+  assert.equal(said('persistence:save').at(-1).reason, 'hardcore-death');
+});
+
 test('a safe death (a minigame) is neither told nor chosen over', () => {
   const p = player();
   for (const handler of handlers['player:died']) handler({ player: p, killer: null, itemsLost: false });

@@ -24,6 +24,12 @@ How the logout button and a lost connection end a session, and the live OSRS fac
 - `forcedLogoutTimer.start(0)` still removes a player at once (bots, Castle Wars, Pest Control),
   unless they are dying or a kill's rewards are due to them.
 
+## Leaving as a death
+
+- The Theatre of Blood and the Tombs of Amascut count leaving a fight as a death for Hardcore players too
+  ([ironman.md](./ironman.md)). `Player.wasRemovedByServer` tells a session the server ended (a kick, an update, an
+  error in the player's turn) from one the player ended, so that only the latter counts.
+
 ## Dying
 
 - A death finishes before the player leaves the world. From the killing blow to the respawn (5 ticks),

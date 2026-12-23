@@ -1179,7 +1179,10 @@ class Raid {
     const encounter = !!room?.isStarted() && (member.ghost || room.inChallenge(player));
     const crystal = !member.ghost && player.getInventory().contains(Shared.escapeCrystalId());
     if (crystal) player.getInventory().delete(Shared.escapeCrystalId(), 1);
-    player.setAttribute(ATTR_LOGOUT, { encounter: encounter && !crystal, attempts: this.permittedTeamDeaths !== -1, crystal });
+    // `death`: this logout is itself a death, if it turns out to be no eject. A ghost's isn't, nor is a kick or an update (`removed`).
+    const removed = player.wasRemovedByServer?.() === true;
+    const death = encounter && !crystal && !member.ghost && !removed;
+    player.setAttribute(ATTR_LOGOUT, { encounter: encounter && !crystal, attempts: this.permittedTeamDeaths !== -1, crystal, death, removed });
     const username = player.getUsername();
     if (encounter && !crystal && !member.ghost) this.countDeath(player, member, room);
     if (crystal) room?.onPlayerLeave(player);
@@ -1213,6 +1216,8 @@ class Raid {
     if (!entry || this.players.length === 0) return false;
     this.absent.delete(username);
     absentees.delete(username);
+    const noted = player.getAttribute(ATTR_LOGOUT);
+    let died = noted?.death === true;
     player.setAttribute(ATTR_LOGOUT, null);
     const { member } = entry;
     this.members.delete(entry.player);
@@ -1230,7 +1235,10 @@ class Raid {
     if (room) {
       const fighting = room.isStarted();
       // Wiki: "log back in during a new one" counts as well.
-      if (fighting && entry.room !== room.key) this.countDeath(player, member, room);
+      if (fighting && entry.room !== room.key) {
+        this.countDeath(player, member, room);
+        died ||= noted?.removed !== true;
+      }
       if (player.getArea?.() !== this.area) this.area.enter(player);
       player.moveTo(room.def.spawn && !room.isCompleted() ? Shared.spread(room.def.spawn, room.def.spread) : Shared.loc(room.def.challenge ?? room.def.spawn));
       if (fighting) this.makeGhost(player);
@@ -1242,6 +1250,7 @@ class Raid {
     this.refreshHudNames();
     this.refreshHudStates();
     player.sendMessage("You rejoin your party in the Tombs of Amascut.");
+    if (died) diedAway(player);
     return true;
   }
 
@@ -1888,6 +1897,14 @@ function takeBack(player) {
   }
 }
 
+/**
+ * A logout that turned out to be a death (Wiki, Death mechanics: on a rejoin "counted as a death", or a wipe): one in the
+ * tombs is always dangerous for Hardcore players. An eject is a safe death and says nothing here.
+ */
+function diedAway(player) {
+  Shared.api().emitCustomEvent("player:died-away", { player, dangerous: true, groupDangerous: true });
+}
+
 /** Starts a raid for the leader's lobby party and puts them in the Nexus. */
 function begin(leader) {
   const lobby = Parties.currentParty(leader);
@@ -1930,6 +1947,7 @@ module.exports = {
   absentees,
   ATTR_LOGOUT,
   tombsDeaths,
+  diedAway,
   killCounts,
   statsOf,
   ATTR_STATS,

@@ -1,0 +1,4 @@
+{
+  "item": "Account types & game modes/Ironman",
+  "note": "2026-12-23, branch fix/hardcore-raid-disconnect: a logout or lost connection in a fight of the Theatre of Blood (Entry Mode too), and one in an encounter of the Tombs of Amascut that ends in a rejoin or a wipe, now counts as the death the Wiki says it is for a Hardcore Ironman, a Hardcore group (one life) and a Hardcore World, once, at the next login. A logout outside a fight, an eject from the Tombs, an escape crystal, a kick, a server update and a server stop leave the status alone, as does any logout in the Fractured Archive, the Gauntlet and the Chambers of Xeric, whose pages have no such rule. Sources: Wiki Theatre of Blood (revision 15432778), Tombs of Amascut (15439241), Escape crystal, Hardcore Worlds. Verified by server/tests/hardcore-raid-logouts.test.cjs and server/tests/hardcore-world.test.cjs. Existing task statuses unchanged."
+}

@@ -205,6 +205,12 @@ function returnAfterLogout({ player }) {
       player.moveTo(Shared.loc(Shared.OUTSIDE));
       return;
     }
+    // Wiki (Theatre of Blood, Death mechanics): a disconnection or logout during a fight "will likewise result in Hardcore
+    // Ironman players losing their Hardcore status", back with the party or not.
+    if (left.death) {
+      player.setAttribute(Raid.ATTR_LOGOUT, { ...left, death: false });
+      Shared.api().emitCustomEvent("player:died-away", { player, dangerous: true, groupDangerous: true });
+    }
     if (raid?.rejoin(player)) return;
     player.setAttribute(Raid.ATTR_LOGOUT, null);
     // Not back in the raid, so its items stay behind (before anything is stored for retrieval).

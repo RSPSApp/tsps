@@ -41,7 +41,8 @@ function hardcoreRecord(group) {
 /**
  * "player:died" { player, itemsLost, groupDangerous, area }: a member's dangerous or Hardcore-unsafe
  * death. Every death reaches it (`onPlayerDeath` stops at the first handler that takes the respawn, as most of the unsafe
- * areas do), with the area died in: by now the player may have been moved out of it.
+ * areas do), with the area died in: by now the player may have been moved out of it. A logout that counts as a death is
+ * told at the next login, as "player:died-away" { player, dangerous, groupDangerous }.
  */
 function death(event) {
   const { player, itemsLost, groupDangerous = itemsLost, area } = event;

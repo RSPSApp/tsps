@@ -1022,7 +1022,9 @@ class Raid {
     // The member (deaths, damage, supply points) is kept for when they come back.
     this.away.set(player.getUsername(), { fight: died, member, player });
     // `dead` also once the raid has failed: an escape crystal works for a living member (returnAfterLogout).
-    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: member.jailed, mode: this.mode });
+    // `death`: this logout is itself a death, for Hardcore status. Only the player's own doing is, not a kick or an update.
+    const death = died && fight && player.wasRemovedByServer?.() !== true;
+    player.setAttribute(ATTR_LOGOUT, { raid: this.id, fight: died, dead: member.jailed, death, mode: this.mode });
     this.players = this.players.filter((other) => other !== player);
     this.members.delete(player);
     player.setAttribute(ATTR_RAID, null);

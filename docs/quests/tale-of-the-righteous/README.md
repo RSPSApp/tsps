@@ -84,3 +84,20 @@ ticks with `rumbling` (1678, range 6) at x+1 of the tile it leaves, and 2 ticks 
 the last step it is replaced by loc 32505 at (1200, 9953). Both actions face (x+1, y+1)
 of the boulder's origin.
 This is not a new full-quest playthrough or a claim of retail instance parity.
+
+## Public recordings: the temple's magic gate
+
+Two recordings (normal worlds, revision 243) go through the gate (32507) five times, and agree. The player walks up to it, stands for one
+tick, and is then walked three tiles through it, a tile a tick, in the column they stood in; `busy` (12393) is on from the first of those
+tiles to the tick after the last. It works both ways.
+
+| | way | at the gate | through it |
+| --- | --- | --- | --- |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1408&to=1420#t1414) | south | t1412, 1172,9948 | t1414-1416, to 1172,9945 |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1460&to=1471#t1465) | north | t1463, 1171,9945 | t1465-1467, to 1171,9948 |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1669&to=1680#t1674) | south | t1672, 1172,9948 | t1674-1676, to 1172,9945 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3052&to=3064#t3058) | south | t3056, 1172,9948 | t3058-3060, to 1172,9945 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3101&to=3112#t3107) | north | t3105, 1172,9945 | t3107-3109, to 1172,9948 |
+
+All five players had just walked up; one already standing there starts on the tick after the click (inferred). No recording clicks the
+gate while the lizardman lives: it stays shut without a message, as before. Covered by `server/tests/tale-of-the-righteous-gate.test.cjs`.

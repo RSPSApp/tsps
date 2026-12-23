@@ -78,6 +78,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     Skill,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+  ObstacleRunner.init(api);
 
   const PAGE = "Tale of the Righteous";
   const START_HOOK = "quest:tale-of-the-righteous:start";
@@ -181,7 +183,10 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const PHILEAS_TILE = { x: 1542, y: 3571, z: 0 };
   const CREVICE_SURFACE_TILE = { x: 1213, y: 3560, z: 0 };
   const CAVE_LANDING_TILE = { x: 1168, y: 9972, z: 0 };
-  const GATE_NORTH_TILE = { x: 1171, y: 9945, z: 0 };
+  /** The magic gate's two columns, and the tiles beside it to the north and the south. */
+  const GATE = { minX: 1171, maxX: 1172, north: 9948, south: 9945 };
+  const BUSY_VARBIT = 12393;
+  const WALK = 1;
   const LIZARD_TILE = { x: 1171, y: 9950, z: 0 };
   const PRISON_LANDING_TILE = { x: 1577, y: 10199, z: 0 };
   const ARCHIVE_LANDING_TILE = { x: 1552, y: 10221, z: 0 };
@@ -438,6 +443,19 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     caveEncounters.set(player, { lizard });
   }
 
+  /** The player is walked through the gate, either way, from the tick after the click on it. */
+  function walkThroughGate(player) {
+    if (ObstacleRunner.isBusy(player)) return;
+    const at = player.getLocation();
+    const x = Math.min(Math.max(at.getX(), GATE.minX), GATE.maxX);
+    const y = at.getY() >= GATE.north ? GATE.south : GATE.north;
+    ObstacleRunner.run({ player }, [
+      { wait: 1 },
+      { varbit: [BUSY_VARBIT, 1] },
+      { walk: [[x, y]], traversalType: WALK },
+    ], { onFinish: () => player.getPacketSender().sendVarbit(BUSY_VARBIT, 0) });
+  }
+
   function clearCaveNpcs(player) {
     const tracked = caveEncounters.get(player);
     if (!tracked) return;
@@ -558,7 +576,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
         return;
       case MAGIC_GATE_OBJECT_ID:
         event.handled = true;
-        if (quest.getStage(player) >= STAGE_LIZARD_KILLED) moveTo(player, GATE_NORTH_TILE);
+        if (quest.getStage(player) >= STAGE_LIZARD_KILLED) walkThroughGate(player);
         else ensureCaveNpcs(player);
         return;
       case CAVE_ROPE_OBJECT_ID:

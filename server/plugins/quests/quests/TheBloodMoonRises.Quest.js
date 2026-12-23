@@ -1890,7 +1890,8 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   function talkGatheringParty(event, npcName) {
     const { player } = event;
     const native = gatheringNativeStage(player);
-    if (native >= 158) return false;
+    // Others of the same names stand elsewhere in Morytania.
+    if (native >= 158 || !theatreActors.get(player)?.includes(event.npc)) return false;
     const variant = "fighting-wyrds-inspecting-the-broken-fence";
     if (native >= 154) {
       if (npcName !== "veliaf hurtz") return false;

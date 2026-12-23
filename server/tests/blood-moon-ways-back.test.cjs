@@ -117,6 +117,17 @@ test("a death, a logout or a teleport out of the gathering fight leads back thro
   }
 });
 
+test("only the party in the cellar has these talks, not another Ivan or Veliaf", async (t) => {
+  for (const [native, id, name] of [[150, 9630, "Ivan Strom"], [154, 9620, "Veliaf Hurtz"]]) {
+    const f = gathering(t, native, [3222, 3218, 0]);
+    const other = h.spawn(f, id, [3222, 3219, 0]);
+    assert.equal(other.getCurrentDefinition(f.player)?.getName?.(), name);
+    await h.talk(f, other);
+    const said = JSON.stringify(h.shown(f) ?? "");
+    assert.doesNotMatch(said, /Let's finish this|Return to Castle Drakan/, `${name} at ${native}`);
+  }
+});
+
 test("the talk after the gathering fight can be taken up again, there and through Veliaf", async (t) => {
   const f = await fighting(t);
   h.PM.emitNpcBeforeDeath({ npc: boss(f), killer: f.player });

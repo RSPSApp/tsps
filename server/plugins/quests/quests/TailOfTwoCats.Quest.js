@@ -760,6 +760,13 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
     if (quest.getStage(player) === 0) quest.setStage(player, STAGE_STARTED);
   }
 
+  /** The player's own cat, of any kind, has its chore talk first (the Pets plugin asks, with catspeak worn). */
+  function answerCatTalk(request) {
+    const stage = quest.getStage(request.player);
+    if (stage === STAGE_CHORES) request.variant = { page: PAGE, variant: "unferth-s-chores-talking-to-your-cat-about-chores" };
+    if (stage === STAGE_CHORES_DONE) request.variant = { page: PAGE, variant: "unferth-s-chores-talking-to-your-cat-after-finishing-the-chores" };
+  }
+
   function handleChoice({ player, npcId, option }) {
     const stage = quest.getStage(player);
     const text = String(option ?? "");
@@ -1423,6 +1430,7 @@ module.exports = function registerTailOfTwoCatsQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleReclaimLine);
   api.onCustomEvent("agent:advance-time", handleAdvanceTime);
+  api.onCustomEvent("pets:cat-talk", answerCatTalk);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onPlayerLogin(handleLogin);
   api.onNpcInteraction("Gertrude", { "Talk-to": talkToGertrude });

@@ -30,6 +30,7 @@ const Rocky = require("./pets/Rocky.Pets");
 const RockGolem = require("./pets/RockGolem.Pets");
 const Phoenix = require("./pets/Phoenix.Pets");
 const CatInteract = require("./pets/CatInteract.Pets");
+const CatTalk = require("./pets/CatTalk.Pets");
 const Chase = require("./pets/Chase.Pets");
 const { chaseVermin } = Chase;
 
@@ -1735,11 +1736,41 @@ function strokeCat(player, npc) {
   return true;
 }
 
+/**
+ * A wily or lazy cat's hidden mood (Wiki: it falls when the cat gets no attention for long, as a kitten's does, and
+ * stroking or rat catching mends it). Ours: the kitten's clocks, 25 minutes to miss it and 7 more to mind.
+ */
+function catMood(player) {
+  const state = getCatState(player);
+  const neglected = state?.attentionAt
+    ? Date.now() - state.attentionAt
+    : (Number(state?.growth) || 0) * CAT_GROWTH_TICK * 600 - CAT_ATTENTION_MS;
+  if (neglected < 0) return "happy";
+  return neglected < CAT_ATTENTION_WARN_MS ? "content" : "unhappy";
+}
+
+/** What a cat's talk turns on: a kitten's second warnings, and a grown cat's last half hour before it is overgrown (ours). */
+function catNeeds(player) {
+  const state = getCatState(player);
+  const kitten = state?.stage === "kitten" || state?.stage === "hellkitten";
+  return {
+    hungry: kitten && state.hungerStage >= 2,
+    lonely: kitten && state.attentionStage >= 2,
+    growingFat: Boolean(state) && !kitten && Boolean(CAT_NEXT_STAGE[state.stage]) && state.growth >= CAT_ADULT_GROWTH - 20,
+  };
+}
+
+const ownsTrainingMedal = (player) => [ItemIdentifiers.CAT_TRAINING_MEDAL, ItemIdentifiers.CAT_TRAINING_MEDAL_2]
+  .some((itemId) => holdsPetItemOutsideHouse(player, itemId));
+
 /** A catch counts on the cat's own record; the total, for the player's praise at 10, 50 and 100 (Chase.Pets). */
 function countCatch(player, info) {
   const state = getCatState(player);
   if (!state || state.stage !== info.stage) return 0;
   state.ratsCaught = (Number(state.ratsCaught) || 0) + 1;
+  if (CAT_WILY_STAGES.has(info.stage) || CAT_LAZY_STAGES.has(info.stage)) {
+    state.attentionAt = Math.max(Number(state.attentionAt) || 0, Date.now() + CAT_STROKE_MS);
+  }
   setCatState(player, state);
   return state.ratsCaught;
 }
@@ -2187,8 +2218,12 @@ function interact(player, npc, action = "Interact") {
   pluginApi?.emitCustomEvent?.("pets:interact", request);
   if (request.handled) return true;
 
-  // Cats get the OSRS Interact menu (Stroke / Chase Vermin / Guess age / Shoo away).
+  // Cats talk on Talk-to, and get the OSRS Interact menu (Stroke / Chase Vermin / Guess age / Shoo away) on Interact.
   if (catInfoOf(pet)) {
+    if (String(action).toLowerCase() === "talk-to") {
+      CatTalk.talk(player, npc);
+      return true;
+    }
     return CatInteract.open(player, npc, pet);
   }
 
@@ -2503,6 +2538,8 @@ module.exports = {
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
     CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});
+    CatTalk.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, catMood, catNeeds, ownsMedal: ownsTrainingMedal,
+      kittenAge: (player) => CatInteract.kittenAge(getCatState(player)), duration: CatInteract.duration});
     Chase.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, removing: isBeingRemoved, removeVermin, countCatch, afterCatch,
       catchChance: (stage) => CAT_RAT_CHANCE[stage] ?? 0.1, nameOf: (npc) => npc.getDefinition?.()?.getName?.() ?? ""});
     TaskClass = api.core?.Task ?? null;

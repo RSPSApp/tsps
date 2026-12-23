@@ -11,6 +11,12 @@ module.exports = function loadPluginsWithoutTutorialIsland() {
   const read = WorldDefinition.readWorldConfig;
   WorldDefinition.readWorldConfig = (...args) => {
     const world = read(...args) ?? {};
+    // The older disabledPlugins list wins over `plugins`, so a world that has one gets the island there.
+    if (world.disabledPlugins !== undefined) {
+      const disabled = Array.isArray(world.disabledPlugins) ? world.disabledPlugins : [];
+      if (disabled.some((name) => String(name).toLowerCase() === "tutorialisland")) return world;
+      return { ...world, disabledPlugins: [...disabled, "TutorialIsland"] };
+    }
     return { ...world, plugins: { ...(world.plugins ?? {}), TutorialIsland: false } };
   };
   try {

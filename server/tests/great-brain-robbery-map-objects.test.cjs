@@ -172,3 +172,46 @@ test('two players each take a fuse from the ship\'s locker, whoever opened it', 
   assert.deepEqual([first.sees(), second.sees()], [[LOCKER_OPEN], [LOCKER_OPEN]]);
   ticks(300);
 });
+
+for (const [name, carried] of [['the keg taken from the deck', null], ['a deck keg already in the pack', 'KEG']]) {
+  test(`${name} blows the monastery door open`, t => {
+    const { ItemOnGroundManager } = require('../dist/game/entity/impl/grounditem/ItemOnGroundManager');
+    const { ItemOnGround, State } = require('../dist/game/entity/impl/grounditem/ItemOnGround');
+    const { UseItemPacketListener } = require('../dist/net/packet/impl/UseItemPacketListener');
+    const { KEG, KEG_2, FUSE_2, TINDERBOX } = core.ItemIdentifiers;
+    const { p } = actor(t, { stage: SURGERY_LIST });
+    const bag = p.getInventory(), said = [], sender = p.getPacketSender(), send = sender.sendMessage.bind(sender);
+    sender.sendMessage = (text, ...rest) => { said.push(text); return send(text, ...rest); };
+    const finishTalk = () => {
+      for (let i = 0; i < 20; i++) {
+        if (p.getDialogueManager().isActive()) p.getDialogueManager().advance();
+        for (let j = 0; j < 3; j++) core.TaskManager.process();
+      }
+    };
+    const kegs = () => [bag.getAmount(KEG_2), bag.getAmount(KEG)];
+    const tile = new core.Location(3801, 2870, 1);
+    const deckKeg = new ItemOnGround(State.SEEN_BY_EVERYONE, undefined, tile, new core.Item(KEG, 1), false, -1, null);
+    core.World.getItems().push(deckKeg);
+    t.after(() => { const items = core.World.getItems(), at = items.indexOf(deckKeg); if (at >= 0) items.splice(at, 1); });
+    const take = () => {
+      p.moveTo(tile); p.setNeedsPlacement(false);
+      ItemOnGroundManager.pickup(p, deckKeg);
+      finishTalk();
+    };
+
+    if (carried) bag.adds(core.ItemIdentifiers[carried], 1);
+    else take();
+    const one = carried ? [0, 1] : [1, 0];
+    assert.deepEqual(kegs(), one);
+    take();
+    assert.deepEqual(kegs(), one, 'no second keg');
+    assert.equal(said.at(-1), 'You already have a barrel of gunpowder. You do not need another.');
+
+    bag.adds(FUSE_2, 1); bag.adds(TINDERBOX, 1);
+    p.moveTo(new core.Location(3805, 2844, 0)); p.setNeedsPlacement(false);
+    UseItemPacketListener.itemOnItem(p, bag.getSlotForItemId(FUSE_2), bag.getSlotForItemId(carried ? KEG : KEG_2));
+    finishTalk();
+    assert.equal(quest.getStage(p), 16, 'the door is blown open');
+    assert.deepEqual([...kegs(), bag.getAmount(FUSE_2)], [0, 0, 0]);
+  });
+}

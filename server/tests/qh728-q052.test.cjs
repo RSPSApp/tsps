@@ -438,11 +438,11 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.ground(I.KEG);
   h.condition('NlnahY');
   h.action('I3miMQ');
-  assert.equal(h.inventory.getAmount(I.KEG), 1);
+  assert.deepEqual([h.inventory.getAmount(I.KEG_2), h.inventory.getAmount(I.KEG)], [1, 0], 'the deck keg gives the one to carry');
   h.put(I.TINDERBOX, 1);
   h.setLocation(3805, 2844, 0);
   assert.equal(h.doorToggle(22119).handled, true, 'the monastery entrance stays shut before the blast');
-  h.itemOnItem(I.FUSE_2, I.KEG);
+  h.itemOnItem(I.FUSE_2, I.KEG_2);
   assert.equal(h.transcripts.at(-1).variant, 'retrieving-the-items-for-dr-fenkenstrain-lighting-the-fuse');
   assert.equal(h.answer('tX9fK6'), false);
   assert.equal(h.answer('CnQmqi'), false);
@@ -457,7 +457,7 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.playerLogin();
   assert.equal(h.varbits.get(3393), 5, 'login restores the blasted entrance transform');
   assert.equal(h.inventory.getAmount(I.FUSE_2), 0);
-  assert.equal(h.inventory.getAmount(I.KEG), 0);
+  assert.equal(h.inventory.getAmount(I.KEG_2), 0);
 
   h.setLocation(3815, 2843, 0);
   for (let i = 0; i < 4; i++) {

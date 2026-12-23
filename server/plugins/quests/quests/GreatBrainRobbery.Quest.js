@@ -167,7 +167,11 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const STAGE_COMPLETE = 20;
 
   const FUSE_ITEM_ID = ItemIdentifiers.FUSE_2; // 10884
+  // The ship's deck shows one keg (brain_deck_gun_powder_barrel); taking it gives another (brain_inv_gun_powder_barrel).
   const KEG_ITEM_ID = ItemIdentifiers.KEG; // 10885
+  const PACK_KEG_ITEM_ID = ItemIdentifiers.KEG_2; // 10898
+  /** A deck keg in the pack works as well: the quest gave that one before, and it can be taken outside the quest. */
+  const KEG_ITEM_IDS = [PACK_KEG_ITEM_ID, KEG_ITEM_ID];
   const PRAYER_BOOK_ITEM_ID = ItemIdentifiers.PRAYER_BOOK_2; // 10890 (Read/Recite-prayer)
   const WOODEN_CAT_ITEM_ID = ItemIdentifiers.WOODEN_CAT; // 10891
   const WOODEN_CAT_NOTED_ITEM_ID = ItemIdentifiers.WOODEN_CAT_2; // 10892
@@ -328,6 +332,10 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   function held(player, itemId, amount = 1) {
     return player.getInventory().getAmount(itemId) >= amount;
+  }
+
+  function heldKeg(player) {
+    return KEG_ITEM_IDS.find((itemId) => held(player, itemId));
   }
 
   function equipped(player, slot, itemId) {
@@ -1212,7 +1220,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
 
   function handleItemOnItem(event) {
     const ids = [event.usedItemId, event.usedWithItemId];
-    if (!ids.includes(FUSE_ITEM_ID) || !ids.includes(KEG_ITEM_ID)) return;
+    if (!ids.includes(FUSE_ITEM_ID) || !KEG_ITEM_IDS.some((itemId) => ids.includes(itemId))) return;
     event.handled = true;
     const player = event.player;
     if (quest.getStage(player) < STAGE_LIST || quest.getStage(player) > STAGE_DOOR_BLOWN) return;
@@ -1231,7 +1239,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     if (groundItemId !== KEG_ITEM_ID) return;
     if (quest.getStage(player) < STAGE_LIST || quest.isComplete(player)) return;
     event.handled = true;
-    if (held(player, KEG_ITEM_ID)) {
+    if (heldKeg(player)) {
       player.sendMessage("You already have a barrel of gunpowder. You do not need another.");
       return;
     }
@@ -1469,7 +1477,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     ["oqr6vd", (player) => player.getInventory().getFreeSlots() < 1],
     ["zfNp3_", (player) => player.getInventory().getFreeSlots() >= 1],
     ["7Ork37", () => true],
-    ["jaDawz", (player) => held(player, KEG_ITEM_ID)],
+    ["jaDawz", (player) => heldKeg(player) !== undefined],
     ["Ic7we3", (player) => player.getInventory().getFreeSlots() < 1],
     ["NlnahY", (player) => player.getInventory().getFreeSlots() >= 1],
     ["-sgLFX", () => false],
@@ -1545,7 +1553,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
       "QgHr_7",
       (player) => {
         player.getInventory().deleteNumber(FUSE_ITEM_ID, 1);
-        player.getInventory().deleteNumber(KEG_ITEM_ID, 1);
+        player.getInventory().deleteNumber(heldKeg(player) ?? PACK_KEG_ITEM_ID, 1);
         player.getPacketSender().sendVarbit(VARBIT_MONASTERY_ENTRANCE, 5);
         if (quest.getStage(player) < STAGE_DOOR_BLOWN) quest.setStage(player, STAGE_DOOR_BLOWN);
       },
@@ -1634,7 +1642,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
         return;
       case "I3miMQ":
         event.handled = true;
-        giveItem(player, KEG_ITEM_ID, 1);
+        giveItem(player, PACK_KEG_ITEM_ID, 1);
         return;
       case "7ypfDH":
         event.handled = true;

@@ -614,7 +614,7 @@ function register(api, common) {
       } else {
         common.message(player, "The soulless being bites into your arm.");
         player.forceChat("Aaarrgghh!");
-        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED)]);
+        player.getCombat().getHitQueue().addPendingDamage([new HitDamage(10, HitMask.RED).markAttack()]);
       }
       soulless?.forceChat("Kuluf Ali Monopiate!");
     });
@@ -799,7 +799,7 @@ function register(api, common) {
   function boltHits(player, doorY) {
     common.gfx(player, SPOT.STUNNED, 124);
     common.anim(player, SEQ.STUNNED);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(5, 8), HitMask.RED)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(randomInt(5, 8), HitMask.RED).markAttack()]);
     common.sound(player, SOUND.human_hit_4, 20);
     common.sound(player, SOUND.firewave_hit);
     common.moveTo(player, [TEMPLE_ENTRY_X - 1, doorY ?? 4648, TEMPLE_Z]);

@@ -42,7 +42,7 @@ const PROTECTION = () => ({
 });
 
 function hit(player, damage) {
-  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED)]);
+  player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(damage, core.HitMask.RED).markAttack()]);
 }
 
 let FeatherMethod = null;

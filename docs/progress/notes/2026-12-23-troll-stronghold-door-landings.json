@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-23, branch fix/troll-stronghold-door-landings: the stronghold's door led one tile too far each way. It now leads in to 2837,10090 (21 recorded entries, e.g. rsprox 233/739 t2051) and out to 2840,3690 (15 recorded exits, e.g. 241/911661 t3950 and t6023). The cave between Dad's arena and Trollheim is unchanged, but recordings do cross it: 16 times in nine recordings (e.g. 243/920759 t7544-7568), all from the arena, with the ends as they are now. Verified by server/tests/troll-gates.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TrollStronghold.Quest.js",
+    "server/tests/troll-gates.test.cjs"
+  ]
+}

@@ -212,7 +212,7 @@ function createTreusEncounter(api, { onRetire = () => {} } = {}) {
     if (!active(state)) return;
     if (kind === 'crane' || kind === 'cart') {
       const damage = randomDamage(max);
-      state.player.getCombat().getHitQueue().addPendingDamage([new c.HitDamage(damage, damage ? c.HitMask.RED : c.HitMask.BLUE)]);
+      state.player.getCombat().getHitQueue().addPendingDamage([new c.HitDamage(damage, damage ? c.HitMask.RED : c.HitMask.BLUE).markAttack()]);
       return;
     }
     const method = kind === 'pickaxe' ? ranged : melee;

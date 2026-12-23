@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Fremennik Isles",
+  "note": "2026-12-23, branch fix/fremennik-isles-stage-values: the client is sent live's fris_quest values and the trolls left (fris_task) in place of the plugin's own stage numbers. Existing task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/fremennik-isles-stage-values.test.cjs"
+  ]
+}

@@ -38,6 +38,11 @@ export class ItemOnGround {
     agingPaused: boolean = false;
     /** The players something in this stack came from who aren't stored since (SaveLinks); null for a spawn. */
     givers: UnsavedState[] | null = null;
+    /**
+     * Set on a kill's loot (`loot` in ItemOnGroundManager.registerLocation): the cycle it fell, or last grew, and where it
+     * goes when its instance closes, if the room has such a place (NpcDrops).
+     */
+    loot: { cycle: number; exit: Location | null } | null = null;
 
     constructor(state: State, owner: string | undefined, position: Location, item: Item, goesGlobal: boolean, respawnTimer: number, privateArea: PrivateArea, staticSpawn: boolean = false,
         public readonly pickupReplacement?: GroundPickupReplacement) {

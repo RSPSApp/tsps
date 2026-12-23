@@ -124,6 +124,7 @@ function damage(player, amount, { soaked = false, splat = null, source } = {}) {
   const value = Math.max(0, Math.floor(amount));
   felt(player, value, source);
   const part = new HitDamage(value, value > 0 ? HitMask.RED : HitMask.BLUE);
+  if (!splat) part.markAttack(); // the burn is no attack
   if (soaked) glyphSplat(part);
   else if (splat && value > 0) part.setSplatTypes?.(splat.mine, splat.others);
   player.getCombat().getHitQueue().addPendingDamage([part]);

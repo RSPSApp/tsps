@@ -103,7 +103,7 @@ function elysianCut(player, damage) {
 function hurtPlayer(player, amount) {
   const { HitDamage, HitMask } = core;
   const damage = Math.max(0, Math.floor(amount));
-  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+  player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
   return damage;
 }
 

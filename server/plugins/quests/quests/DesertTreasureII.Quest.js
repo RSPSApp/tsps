@@ -572,7 +572,7 @@ module.exports = function registerDesertTreasureII(api) {
   }
   function kasondePoolDamage(p, orange, direct) {
     const damage = orange ? 10 + Math.floor(Math.random() * 11) : direct ? 35 + Math.floor(Math.random() * 6) : 6;
-    p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
+    p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack()]);
     if (orange) {
       // rsprox 1703 [4002]/[4008]: prayers drop, then a filterable red message.
       const active = p.getPrayerActive?.();
@@ -620,7 +620,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (fight.explosion && tick >= fight.explosion) {
       const rangedLine = { type: () => api.core.CombatType.RANGED, attackDistance: () => 64 };
       if (p.getLocation().equals(boss.getLocation()) || api.core.CombatRange.canReach(boss, rangedLine, p)) {
-        p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(35 + Math.floor(Math.random() * 6), api.core.HitMask.RED)]);
+        p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(35 + Math.floor(Math.random() * 6), api.core.HitMask.RED).markAttack()]);
       }
       fight.explosion = null;
       boss.setScriptedMovement(false);
@@ -1380,7 +1380,7 @@ module.exports = function registerDesertTreasureII(api) {
           || (boss.__dt2LeviathanEnraged && !nearPathfinder)) {
           const damage = nearPathfinder ? 2 + Math.floor(Math.random() * 4) : 8 + Math.floor(Math.random() * 13);
           player.getCombat().getHitQueue().addPendingDamage([
-            new api.core.HitDamage(damage, api.core.HitMask.RED),
+            new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack(),
           ]);
         }
         boss.__dt2LeviathanPendingAttack = null;
@@ -1392,7 +1392,7 @@ module.exports = function registerDesertTreasureII(api) {
         if (special.type === "rocks" ? Math.max(Math.abs(dx), Math.abs(dy)) <= 1
           : (special.axis === "x" ? loc.getY() === special.y : loc.getX() === special.x)) {
           player.getCombat().getHitQueue().addPendingDamage([
-            new api.core.HitDamage(12 + Math.floor(Math.random() * 11), api.core.HitMask.RED),
+            new api.core.HitDamage(12 + Math.floor(Math.random() * 11), api.core.HitMask.RED).markAttack(),
           ]);
         }
         boss.__dt2LeviathanSpecial = null;
@@ -1872,7 +1872,7 @@ module.exports = function registerDesertTreasureII(api) {
     player.getPacketSender?.().sendGraphic?.(new api.core.Graphic(id), tile);
   }
   function finalWightDamage(player, amount, mask = api.core.HitMask.RED) {
-    player.getCombat?.().getHitQueue?.().addPendingDamage?.([new api.core.HitDamage(amount, mask)]);
+    player.getCombat?.().getHitQueue?.().addPendingDamage?.([new api.core.HitDamage(amount, mask).markAttack()]);
   }
   function removeFinalWightObject(object) {
     if (!object) return;
@@ -3745,7 +3745,7 @@ module.exports = function registerDesertTreasureII(api) {
     }
     if (!p.getPrayerActive?.()?.[api.core.PrayerHandler.PROTECT_FROM_MELEE]) {
       const damage = 2 + Math.floor(Math.random() * 5);
-      p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED)]);
+      p.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack()]);
     }
     p.sendMessage("<col=e00a19>The leech nibbles on your fingers as you fail to steal it's lure."); // rsprox 1703, live spelling
     return true;
@@ -3937,6 +3937,11 @@ module.exports = function registerDesertTreasureII(api) {
       return;
     }
     p.setAttribute(VARDORVIS_PROGRESS, 18);
+  }
+  /** "npc-drops:kept": a Temple key that waits for its player's next login is theirs, as one picked up is. */
+  function handleKeptLoot({ player: p, items }) {
+    if (inChapter(p, "vardorvis") && Number(p.getAttribute(VARDORVIS_PROGRESS)) === 17
+      && items.some((item) => item.getId() === I.TEMPLE_KEY_3)) p.setAttribute(VARDORVIS_PROGRESS, 18);
   }
 
   function handleDialogueLine(event) {
@@ -7110,7 +7115,7 @@ module.exports = function registerDesertTreasureII(api) {
       // Direct queued damage intentionally bypasses protection prayers: the Wiki
       // describes this as typeless damage, avoidable by leaving the marked tile.
       player.getCombat()?.getHitQueue?.()?.addPendingDamage?.([
-        new api.core.HitDamage(damage, api.core.HitMask.RED),
+        new api.core.HitDamage(damage, api.core.HitMask.RED).markAttack(),
       ]);
     }
     clearFinalFigureSpecial(player, npc);
@@ -7735,6 +7740,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDeathAnimation(handleSucellusDeathAnimation);
   api.onGroundItemPickup(handleSucellusGroundItemPickup);
   api.onGroundItemPickup(handleVardorvisGroundItemPickup);
+  api.onCustomEvent("npc-drops:kept", handleKeptLoot);
   api.onPlayerLogin(handleLogin);
   api.onPlayerDeath(handleLassarPlayerDeath);
   api.onPlayerLogout(removeWhispererRemains);

@@ -135,6 +135,19 @@ edge of its tile; the hut is west of it. Once the quest is complete, Open walks 
   reset, a dying player gets nothing and the altar events go out (the Desert and Falador diaries and the Lumbridge
   diary only credit their own altars by place; Leagues' prayer-restore counts it).
 
+## Journal
+
+`server/plugins/quests/taibwowannaitrio/Journal.TaiBwoWannaiTrio.js` marks the source of each line.
+
+- **Recorded:** the started page (rev 227) and the page once Tiadeche has asked for Tinsay's instructions, with all of Lubufu's
+  section (rev 243). Tiadeche's name is struck out there already.
+- **Quest Helper's own texts** (TaiBwoWannaiTrio.java), letter for letter, "I have give him" included: Tiadeche before his catch and
+  after Tinsay's instructions, Tamayu's hunt, potion, spear and win, and Tinsay's rum, sandwich and bones.
+- **The RuneScape Wiki's** "Transcript:Tai Bwo Wannai Trio/Journal": the finished page. That is RuneScape 3's journal, so OSRS may
+  word it differently: it counts as ours until a recording shows it.
+- **Ours:** what is still to do for each son between those lines, the order of the sons' sections, and that the finished page names
+  a son's gift only once he has given it.
+
 ## Recorded differences (Wiki values kept)
 
 - Live words three lines differently from the Wiki transcript, whose wording is kept: Timfraku's "Adventurer,

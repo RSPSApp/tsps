@@ -107,6 +107,9 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   const STAGE_COMPLETE = 9;
 
   const PAGE = "A Porcine of Interest";
+  // The chat animation live sends with each line, by speaker and words: five public rsprox.com recordings, which agree
+  // on every line they show, and rsprox.net 465 for one (docs/quests/a-porcine-of-interest/README.md, "Chat heads").
+  const CHATHEADS = require("../data/a-porcine-of-interest-chatheads.json");
   const START_HOOK = "quest:a-porcine-of-interest:start";
 
   const CORPSE_ATTRIBUTE = "a-porcine-of-interest:corpse";
@@ -673,6 +676,14 @@ module.exports = function registerPorcineOfInterestQuest(api) {
     if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_TALKED_SARAH);
   }
 
+  /** Only on this quest's page: Sarah and Spria also greet the player on their own pages. */
+  function setRecordedHead(event) {
+    const { playing, step } = event;
+    if (playing?.page !== PAGE) return;
+    const lines = typeof step.player === "string" ? CHATHEADS.player : CHATHEADS[step.speaker];
+    event.expression = lines?.[step.player ?? step.text] ?? event.expression;
+  }
+
   /** Spria's "still hunting" line carries wiki [task monster]/[amount] blanks. */
   function handleDialogueLine(event) {
     if (!SPRIA_NPC_IDS.has(event.npcId) && event.npcId !== PIG_THING_NPC_ID) return;
@@ -1130,6 +1141,7 @@ module.exports = function registerPorcineOfInterestQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("gravestones:grave-location", graveByHole);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

@@ -15,6 +15,10 @@ travel: travel_to (walks skipped)
 
 Played start to finish against rsprox capture 1693: every stage value, dialogue line and prompt matched. The audit found and fixed the cave rope and two message differences. The first-time kill needed a raised Hitpoints level (the Sourhog kills a level-10 account), so the fight itself was not played at a natural level.
 
+## Chat heads
+
+Five public rsprox.com recordings on normal worlds play the quest from the notice board to the scroll, and they agree on the chat animation of every line they show: [554f05c8](https://rsprox.com/recordings/554f05c8cb2a47e583ba6ae4fca47675/?from=570&to=1430#t570) and [657b8621](https://rsprox.com/recordings/657b862185944d3ca694360fa98f96e1/?from=300&to=1175#t300) (revision 241), [1c2f1fe1](https://rsprox.com/recordings/1c2f1fe142bd49ffa18ac4313701507b/?from=4910&to=5905#t4910) and [f63dde96](https://rsprox.com/recordings/f63dde9689ae49f994b8686b3d13c38a/?from=6600&to=7430#t6600) (242), [c5626bac](https://rsprox.com/recordings/c5626bac1a624b5ba2c357712bce254c/?from=5420&to=6410#t5420) (243). `plugins/quests/data/a-porcine-of-interest-chatheads.json` has the recorded lines. One more is from rsprox.net 465 (revision 233, normal world) tick 10439, where Sarah says "You can pet her if you like. She's very friendly." in her ordinary talk about the dog. The other 65 spoken lines of the page are in no public recording and keep the default head: each was searched for on rsprox.net by its exact text, and every rsprox.com result with Sarah or Spria as speaker was read. Live also holds the `busy` varbit (12393) through every talk and item box; that is shared by all talks and not sent here.
+
 ## Findings
 
 - **fixed** The trail objects (hole 40341, cart 40346, cabbages, potatoes, carrots, dead trees) and the Sourhog cave entrance did not draw in the browser client, so the quest could not be progressed: multilocs failed to decode since cache 242. Fixed by [#4007](https://github.com/RSPSApp/tsps/pull/4007); verified here on a branch that includes it. [#4011](https://github.com/RSPSApp/tsps/issues/4011), [#4009](https://github.com/RSPSApp/tsps/issues/4009).

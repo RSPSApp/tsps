@@ -54,3 +54,24 @@ Tick T is the gryphon's attack.
 - After a throw live's gryphon waits a tick or two before it follows; ours follows at once. Its next
   attack is on the recorded tick either way.
 - A spell cast by hand on the stunned gryphon isn't a counter; clicking Attack (autocast too) is.
+
+## The caves
+
+The Great Conch has two caves of ordinary gryphons, either side of the Shellbane gryphon's lair
+(Wiki: [Gryphon Caves](https://oldschool.runescape.wiki/w/Gryphon_Caves)). Their entrances and exits
+did nothing; they are now rows of `server/plugins/world/data/loc-teleports.json`
+([loc-teleports.md](loc-teleports.md)):
+
+| Cave | Entrance | Lands on | Exit | Lands on |
+| --- | --- | --- | --- | --- |
+| North-western (`conch_gryphon_lair_*`) | 57908 at 3120,2489 | 3125,8880 | 57909 at 3126,8879 | 3122,2490 |
+| South-eastern (`conch_gryphon_task_lair_*`) | 57915 at 3235,2417 | 3237,8882 | 57916 at 3236,8881 | 3234,2418 |
+
+- **Recorded:** only the north-western cave's landing, where the recording starts. No recording shows
+  either cave entered or left: the other landings are the walkable tiles beside the locs, and the
+  crawl, sound, fade and ticks are the ones recorded at the Shellbane gryphon's lair.
+- **Quest:** both are shut until Troubled Tortugans is done (Wiki: gryphons need the quest). The refusal
+  line is the north-western cave's; no source has the south-eastern one's, so it uses the same.
+- **Slayer task:** `server/plugins/areas/GryphonCaves.plugin.js` has Elder Kelmo stop anyone without a
+  gryphon task from attacking in the south-eastern cave (Wiki, with his lines from his transcript).
+  The refusal isn't recorded. The north-western cave has no guard.

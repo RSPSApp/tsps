@@ -1,0 +1,11 @@
+{
+  "item": "Bosses/Shellbane gryphon",
+  "note": "2026-12-23, branch fix/gryphon-knockback: the entrances and exits of the two ordinary Gryphon Caves (57908, 57909, 57915, 57916) did nothing, so ordinary gryphons could not be reached. They now lead in and out, both are shut until Troubled Tortugans is done, and Elder Kelmo stops anyone without a gryphon Slayer task from attacking in the south-eastern cave. Verified by server/tests/loc-teleports.test.cjs, server/tests/gryphon-caves.test.cjs and server/tests/remaining-sailing-errands-parity.test.cjs, and through all four locs in game. No recording shows these caves entered: the crawl and timing are the recorded ones of the Shellbane gryphon's lair, and Kelmo's refusal is the Wiki's; docs/gryphons.md. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/plugins/world/data/loc-teleports.json",
+    "server/plugins/areas/GryphonCaves.plugin.js",
+    "server/plugins/quests/quests/TroubledTortugans.Quest.js",
+    "server/tests/gryphon-caves.test.cjs",
+    "docs/gryphons.md"
+  ]
+}

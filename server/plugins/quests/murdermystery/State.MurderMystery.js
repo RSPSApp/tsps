@@ -26,7 +26,8 @@ const ATTRIBUTES = Object.freeze({
   STORIES: "murder-mystery:poison-stories", // bit per suspect id: told why they bought the poison
 });
 
-const EVIDENCE = Object.freeze({ THREAD: 1 << 1, FINGERPRINTS: 1 << 2 });
+/** What the player has proved, and that the guard has already taken the items. */
+const EVIDENCE = Object.freeze({ THREAD: 1 << 1, FINGERPRINTS: 1 << 2, HANDED_OVER: 1 << 3 });
 
 /** 2 was "the murderer told their story" before STORIES; read as that bit for old saves. */
 const POISON = Object.freeze({ NONE: 0, SALESMAN: 1, OLD_STORY: 2, PROOF: 3 });

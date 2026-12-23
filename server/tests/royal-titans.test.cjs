@@ -787,7 +787,7 @@ test("One by one: attacking the other titan while the first still fights fails i
 
 test("Let them fight: walls and blasts destroy elementals of the other element outright, each counted once", () => {
   completed.length = 0;
-  const HitDamage = class { constructor(damage) { this.damage = damage; } };
+  const HitDamage = class { constructor(damage) { this.damage = damage; } markAttack() { return this; } };
   Specials.attach({ core: Object.assign({}, fakeApi.core, { HitDamage, HitMask: { RED: 0 }, Task: class {}, TaskManager: { submit() {} } }),
     onNpcInteraction() {}, registerNpcCombatOption() {}, onCustomEvent() {} });
   const { player, session, finish } = titanFight();
@@ -844,7 +844,7 @@ test("Titan Killer: a join restarts the streak, a death or a partner leaving fai
 
 test("a player on a titan's landing grid is knocked to the arena centre for 15-30 damage, counted against Perfect", () => {
   completed.length = 0;
-  const HitDamage = class { constructor(damage) { this.damage = damage; } };
+  const HitDamage = class { constructor(damage) { this.damage = damage; } markAttack() { return this; } };
   const Location = class { constructor(x, y, z) { Object.assign(this, { x, y, z }); } };
   let roll = 0;
   const landingApi = { core: Object.assign({}, fakeApi.core, { HitDamage, HitMask: { RED: 0 }, Location, Misc: { getRandom: (max) => Math.min(max, roll) },
@@ -907,7 +907,7 @@ test("both titans dying stops an Elemental Blast in progress: no pulse lands aft
     World: { getProcessCycle: () => now, getRemoveNPCQueue: () => ({ push: (npc) => removed.push(npc) }) },
     Sounds: { playAreaSound() {} },
     GameObject: class {}, Location: class {}, Graphic: class {},
-    HitDamage: class { constructor(damage) { this.damage = damage; } }, HitMask: { RED: 0 },
+    HitDamage: class { constructor(damage) { this.damage = damage; } markAttack() { return this; } }, HitMask: { RED: 0 },
     Misc: { getRandom: () => 20 },
     Task: class {}, TaskManager: { submit() {} },
   });

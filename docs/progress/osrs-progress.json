@@ -19582,10 +19582,8 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the tablets open on the cache's stone instead of model 46830.",
                   "The tablets' line breaks are recorded for some sets of known words only; for others main wraps at 75 characters.",
                   "The vines without secateurs, a full inventory and the holes before they are needed: no public recording found.",
-                  "On main the first tablet takes \"water\" as a right word; the Wiki's transcript has \"lake\" there.",
                   "Live sets the busy varbit for the tablet box, the tent's menu and the translations page; main does not."
                 ],
                 "notes": "The wait at the tent, holes, ropes and tablet tables after a walk now matches, and the translations page lists each tablet's own words, those the player has come across."

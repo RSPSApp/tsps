@@ -17,7 +17,7 @@ const fakeApi = {
       isActivated: (player, prayer) => activePrayers.has(prayer),
       deactivatePrayer: (player, prayer) => activePrayers.delete(prayer),
     },
-    HitDamage: class { constructor(damage) { this.damage = damage; } },
+    HitDamage: class { constructor(damage) { this.damage = damage; } markAttack() { return this; } },
     Animation: class { constructor(id) { this.id = id; } },
     Graphic: class { constructor(id) { this.id = id; } },
     DialogueChainBuilder: class { add(...entries) { this.entries = entries; return this; } },

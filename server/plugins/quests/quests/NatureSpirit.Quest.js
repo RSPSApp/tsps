@@ -714,7 +714,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     // Ours: no capture shows the foodless hit; the lunge without a shout.
     ghastLunge(player, ghast, null);
     player.getCombat().getHitQueue().addPendingDamage([
-      new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED),
+      new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED).markAttack(),
     ]);
   }
 

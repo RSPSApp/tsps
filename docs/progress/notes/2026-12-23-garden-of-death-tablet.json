@@ -1,0 +1,7 @@
+{
+  "item": "Quests/The Garden of Death",
+  "note": "2026-12-23, branch fix/garden-of-death-tablet-rsprox-parity: the stone tablets open on live's stone (model 46830), and five more recorded sets of known words lay out the last tablet's lines as live does (rsprox.com cb452112 t2704, 4dfe341f t2479, 25ba13c3 t4531, e17a0b04 t5034, 615b1743 t13313). On the first tablet the right word for Ates is lake, not water, which is still accepted but shown in blue; fully translating the tablets now takes lake too (rsprox.net 1692 t802 for water in blue; lake is the Wiki's, with no public recording). Verified by server/tests/garden-of-death-tablet.test.cjs. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/garden-of-death-tablet.test.cjs"
+  ]
+}

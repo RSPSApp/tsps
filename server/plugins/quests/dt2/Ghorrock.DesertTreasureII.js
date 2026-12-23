@@ -466,7 +466,7 @@ module.exports = function createGhorrock(api) {
         later(player, 1, () => {
           player.getTimers().registers(core().TimerKey.FREEZE, timing.gazeFreeze);
           player.sendMessage(messages.gazeFrozen);
-          const hit = new (core().HitDamage)(Common.random(prep.stats.gaze), core().HitMask.RED);
+          const hit = new (core().HitDamage)(Common.random(prep.stats.gaze), core().HitMask.RED).markAttack();
           player.getCombat().getHitQueue().addPendingDamage([hit]);
         });
       }

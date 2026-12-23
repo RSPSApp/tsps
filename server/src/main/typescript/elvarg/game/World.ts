@@ -1330,6 +1330,8 @@ export class World {
     private static deregister(player: Player): void {
         // A socket closing after its player already left queues them again.
         if (player.isPlayerBot?.() !== true && player.isRegistered()) {
+            // "player:leaving-world" { player }: first of all, while the instance they leave, if any, still stands.
+            PluginManager.emitCustomEvent("player:leaving-world", { player });
             player.leaveAreaBehind?.();
             PluginManager.emitPlayerDisconnect({
                 player,

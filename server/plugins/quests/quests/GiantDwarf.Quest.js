@@ -64,6 +64,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
   // Page, variants
@@ -2212,60 +2213,51 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   function buildJournal(player, handle) {
     const stage = handle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>The boat I rode to Keldagrim crashed into the statue of King Alvis.</str>",
-        "<str>I helped Blasidar the sculptor rebuild it, gathering boots, clothes</str>",
-        "<str>and the king's axe, and joined a consortium company so its director</str>",
-        "<str>could sit atop the new statue.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_VELDABAN) {
-      return [
-        "<str>I promised the director of my company that I would speak for them</str>",
-        "<str>at the Consortium meeting.</str>",
-        "I should meet <col=800000>Commander Veldaban</col> west of the bank",
-        "and attend the meeting in the palace.",
-      ];
-    }
-    if (stage >= STAGE_CONSORTIUM) {
-      return [
-        "<str>Riki has the boots, clothes and axe, and Blasidar has built the</str>",
-        "<str>statue up to the neck.</str>",
-        "I need a company's <col=800000>director</col> to convince the Consortium",
-        "whose head the statue should receive.",
-      ];
-    }
+    if (stage >= STAGE_COMPLETE) return journal("complete");
+    if (stage >= STAGE_VELDABAN) return journal("veldaban");
+    if (stage >= STAGE_CONSORTIUM) return journal("consortium");
     if (stage >= STAGE_ITEMS) {
-      return [
-        "<str>Blasidar asked me to find a pair of boots, some clothes and a</str>",
-        "<str>battleaxe fit for King Alvis' statue.</str>",
-        "",
-        clothLine(player, "boots", hasItem(player, EXQUISITE_BOOTS_ITEM) || hasModelBit(player, MODEL_BOOTS)),
-        clothLine(player, "clothes", hasItem(player, CLOTHES_ITEM) || hasModelBit(player, MODEL_CLOTHES)),
-        clothLine(player, "battleaxe", hasItem(player, AXE_RESTORED_ITEM) || hasModelBit(player, MODEL_AXE)),
-      ];
+      return journal("items", { boots: bootsPart(player), clothes: clothesPart(player), axe: axePart(player) });
     }
-    if (stage >= STAGE_BLASIDAR) {
-      return ["I should speak to <col=800000>Blasidar the sculptor</col> in Keldagrim-East."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>The boat I rode to Keldagrim crashed into the statue of King Alvis.</str>",
-        "I should speak to <col=800000>Commander Veldaban</col> in the Black",
-        "Guard headquarters about helping to rebuild it.",
-      ];
-    }
+    if (stage >= STAGE_BLASIDAR) return journal("blasidar");
+    if (stage >= STAGE_STARTED) return journal("started");
     return [
       "I can start this quest by talking to the",
       "<col=800000>Dwarven Boatman</col> by the River Kelda, east of Rellekka.",
     ];
   }
 
-  function clothLine(player, label, done) {
-    return done ? `<str>I have the ${label} for the sculptor.</str>` : `I still need the <col=800000>${label}</col>.`;
+  function bootsPart(player) {
+    if (hasModelBit(player, MODEL_BOOTS)) return "given";
+    if (hasItem(player, EXQUISITE_BOOTS_ITEM)) return "pair";
+    if (hasItem(player, LEFT_BOOT_ITEM) || hasItem(player, RIGHT_BOOT_ITEM)) return "one";
+    if (bootsState(player) >= BOOTS_DROMUND) return "dromund";
+    return bootsState(player) >= BOOTS_SARO ? "saro" : "none";
+  }
+
+  function clothesPart(player) {
+    if (hasModelBit(player, MODEL_CLOTHES)) return "given";
+    const state = clothesState(player);
+    if (state >= CLOTHES_DONE || hasItem(player, CLOTHES_ITEM)) return "made";
+    if (state >= CLOTHES_BOOK) {
+      return machineState(player) >= MACHINE_LIT ? "lit" : machineState(player) >= MACHINE_LOADED ? "loaded" : "book-given";
+    }
+    if (hasItem(player, BOOK_ITEM)) return "book";
+    if (flag(player, LIBRARIAN_ATTRIBUTE)) return "librarian";
+    return state >= CLOTHES_TOLD ? "vermundi" : "none";
+  }
+
+  function axePart(player) {
+    const restored = hasItem(player, AXE_RESTORED_ITEM) || flag(player, FIXED_AXE_ATTRIBUTE);
+    return {
+      state: hasModelBit(player, MODEL_AXE) ? "given" : restored ? "restored" : axeStarted(player) ? "started" : "none",
+      sapphires: hasItem(player, AXE_SAPPHIRES_ITEM),
+      sharpened: axeRepaired(player),
+      librarian: flag(player, AXE_LIBRARIAN_ATTRIBUTE),
+      reldo: flag(player, AXE_RELDO_ATTRIBUTE),
+      thurgo: flag(player, PIE_ATTRIBUTE),
+      knightsSword: questComplete(player, KNIGHTS_SWORD),
+    };
   }
 
   const REWARD_XP = [

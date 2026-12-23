@@ -76,7 +76,7 @@ const LEAVING = { map: 2, shortcut: 3 };
 
 const KING_SLAIN_ATTRIBUTE = "quest.the_fremennik_isles.king-slain";
 
-module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTakenHead, ownsHead, onHeadTaken, headId }) {
+module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTakenHead, ownsHead, onSlain, onHeadTaken, headId }) {
   const { Animation, Location, MapObjects, NpcIdentifiers, RegionManager } = api.core;
   const scenes = createQuestScenes(api, { onEnd, recoveryAttribute: "fremennik-isles:lair-exit" });
   /** Players between the real bridge and the copy, either way. */
@@ -86,6 +86,10 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
 
   // The stage alone tells it for a player who was given the head before there was a corpse.
   const slain = (player) => Number(player.getAttribute(KING_SLAIN_ATTRIBUTE)) === 1 || hasTakenHead(player);
+  function markSlain(player) {
+    player.setAttribute(KING_SLAIN_ATTRIBUTE, 1);
+    onSlain(player);
+  }
   const held = (player, on) => player.getMovementQueue().reset().setBlockMovement(on);
   const inTransit = (scene) => scene.phase === "crossing" || scene.outward === true;
   const scripted = (scene) => inTransit(scene) || scene.phase === "beheading";
@@ -112,7 +116,7 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
   function noteDeath(player, scene) {
     if (scene?.phase !== "fight" || !scene.king?.isDyingFunction?.()) return;
     scene.phase = "slain";
-    player.setAttribute(KING_SLAIN_ATTRIBUTE, 1);
+    markSlain(player);
   }
 
   function rules(player) {
@@ -312,7 +316,7 @@ module.exports = function createKingEncounter(api, { killsLeft, isOver, hasTaken
     scene.actors.splice(scene.actors.indexOf(npc), 1);
     scene.king = null;
     scene.phase = "slain";
-    player.setAttribute(KING_SLAIN_ATTRIBUTE, 1);
+    markSlain(player);
     const at = scenes.toSource(player, npc.getLocation());
     const [x, y] = [at.getX(), at.getY()];
     layCorpse(scene, standable(scene, x, y - 1) || standable(scene, x + 1, y - 1) ? [x, y] : CORPSE_TILE);

@@ -319,7 +319,7 @@ function attack() {
   state.crab.performAnimation(new Animation(ANIM.attack));
   for (const player of attackable().filter((player) => onSameSide(player, target))) {
     const damage = random(0, MAX_HIT);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
   }
 }
 

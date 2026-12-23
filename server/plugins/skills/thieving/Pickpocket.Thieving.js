@@ -296,7 +296,11 @@ function storedGems(player, id, amount) {
  */
 function giveLoot(player, target, loot, random = Math.random, multiplier = 1, extraPouchCoins = false) {
   // `single` loot is never doubled.
-  const times = target.single ? 1 : (random() < rogueDoubleChance(player) ? 2 : 1) * Math.max(1, multiplier | 0);
+  const rogueDoubled = !target.single && random() < rogueDoubleChance(player);
+  const times = target.single ? 1 : (rogueDoubled ? 2 : 1) * Math.max(1, multiplier | 0);
+  // After the success line, before the loot (https://rsprox.com/recordings/669231df71e54e08b040dac9666a414d/?from=7030&to=7032#t7031).
+  // Ours: nothing is said when there is only a clue, which is never doubled.
+  if (rogueDoubled && loot.some(({ clue }) => !clue)) say(player, target, "Your rogue clothing allows you to steal twice as much loot!");
   const inventory = player.getInventory();
   const given = [];
   for (const item of loot) {
@@ -456,6 +460,11 @@ function succeed(player, npc, target, name, npcId) {
   for (const item of given) {
     const line = lootLine(target, item);
     if (line) say(player, target, line, item.channel ?? target.channel);
+  }
+  // The blood shard and the enhanced crystal teleport seed fill their collection log slots on the loot's tick (recordings
+  // 234/3273 ticks 9939 and 10510, 237/1140 tick 28246, 237/1104 tick 13369). A relic may have noted the loot.
+  for (const { id, amount } of given) {
+    pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: core.ItemDefinition.forId(id)?.unNote?.() ?? id, amount });
   }
   core.Sounds.sendSound(player, core.Sound.THIEVING_PICKPOCKET);
   // The client's loot tracker gets the loot as it landed, one entry per success.

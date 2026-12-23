@@ -44,7 +44,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
     Skill,
     StatementDialogue,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, startTranscript, questStartMessage, openLongScroll } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
   const createTortugansLair = require("../troubledtortugans/Cave.TroubledTortugans");
   const createTortugansPearl = require("../troubledtortugans/Pearl.TroubledTortugans");
@@ -342,7 +342,7 @@ module.exports = function registerTroubledTortugansQuest(api) {
 
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
-    return REQUIREMENTS.every(([skill, level, boostable]) =>
+    return !questClosed(api, player, "troubled_tortugans") && REQUIREMENTS.every(([skill, level, boostable]) =>
       (boostable ? skills.getCurrentLevel(skill) : skills.getMaxLevel(skill)) >= level)
       && hasQuestCompleted(player, "pandemonium");
   }

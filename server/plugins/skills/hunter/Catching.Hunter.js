@@ -617,7 +617,11 @@ function rewards(player, def) {
 
 /** Receipt events follow the successful exchange, including unjarred catches. */
 function receivedRewards(player, def, result) {
-  for (const [itemId] of result) H.api.emitCustomEvent("hunter:impling-reward", { player, impling: def.key, itemId });
+  for (const [itemId, amount] of result) {
+    H.api.emitCustomEvent("hunter:impling-reward", { player, impling: def.key, itemId });
+    // The crystal impling's elven signet, and a lucky impling's clue items (Wiki: they fill their slots).
+    H.api.emitCustomEvent("collection-log:obtain", { player, itemId: H.core.ItemDefinition.forId(itemId)?.unNote?.() ?? itemId, amount });
+  }
 }
 
 function loot(event) {

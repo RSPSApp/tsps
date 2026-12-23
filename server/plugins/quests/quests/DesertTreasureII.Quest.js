@@ -15,6 +15,7 @@ module.exports = function registerDesertTreasureII(api) {
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
   const { createJournal } = require("../dt2/Journal.DesertTreasureII");
   const { setCutsceneInterface } = require("../QuestScenes");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
   const WAR_ROOM_GOLEM_LOC = 49511; // Cache multiloc bases are the actual map objects.
   const WAR_ROOM_ALTAR_LOC = 49512;
   const DIGSITE_CREVICE_LOC = 49510; // Cache dt2_digsite_crevice multiloc has no generated constant.
@@ -369,6 +370,7 @@ module.exports = function registerDesertTreasureII(api) {
   const SUCELLUS_WEST_ASSASSIN_TALKED = "desert-treasure-ii:sucellus-west-assassin-talked";
   const SUCELLUS_CAPTAIN_ACCEPTED = "desert-treasure-ii:sucellus-captain-accepted";
   const SUCELLUS_PRISON_GEAR = "desert-treasure-ii:sucellus-prison-gear";
+  const SUCELLUS_GEAR_RETURNED = "desert-treasure-ii:sucellus-prison-gear-returned"; // Prison.DesertTreasureII.js GEAR_RETURNED
   const SUCELLUS_PRISON_PROGRESS = "desert-treasure-ii:sucellus-prison-progress";
   const SUCELLUS_PRISON_CHECKPOINT = "desert-treasure-ii:sucellus-prison-checkpoint";
   // rsprox 1703 (174400-174591): out of the cell east of its door at 2921,6375, then the walk west.
@@ -1459,7 +1461,8 @@ module.exports = function registerDesertTreasureII(api) {
       this.lastProcessCycle = cycle;
       const player = this.questPlayer;
       saveSucellusPrisonCheckpoint(player, this);
-      if (player.getAttribute(SUCELLUS_PRISON_ENTERED) && !player.getAttribute(SUCELLUS_CELL_ENTERED) && !this.knockout) {
+      if (player.getAttribute(SUCELLUS_PRISON_ENTERED) && !player.getAttribute(SUCELLUS_CELL_ENTERED)
+        && !player.getAttribute(SUCELLUS_CELL_ESCAPED) && !player.getAttribute(SUCELLUS_DEFEATED) && !this.knockout) {
         const loc = player.getLocation();
         const x = loc.getX() - this.getBaseX() + 2872;
         const y = loc.getY() - this.getBaseY() + 6336;
@@ -2730,13 +2733,14 @@ module.exports = function registerDesertTreasureII(api) {
   function startSucellusArena(p, area) {
     if (!area.arena || area.arena.ended) area.arena = ghorrock.startArena(p, area);
     const arena = area.arena;
+    arena.widenView();
     const boss = spawnBoss(p, "sucellus");
     if (!boss) return arena;
     arena.boss = boss;
     arena.onWake = () => wakeSucellus(p, boss);
     if (p.getAttribute(SUCELLUS_ENCOUNTER_STARTED)) {
       arena.meter = DUKE.normal.meter;
-      if (!arena.fight.active) ghorrock.wakeArena(arena);
+      if (!arena.fight.active) ghorrock.wakeArena(arena, false);
       wakeSucellus(p, boss, false);
     } else {
       // The sleeping Duke's poison bar (varp 1683 = 12194, 200 wide; 1703, 209073).
@@ -2768,6 +2772,15 @@ module.exports = function registerDesertTreasureII(api) {
     ghorrock.fadeOut(p, 0, 50, GHORROCK_FADE_OPACITY);
     nextTicks(p, 3, () => {
       p.setAttribute(SUCELLUS_PRISON_ENTERED, true);
+      // Out of the cell already: back to where the player got to, as a login at the door goes. The guard and the
+      // cell are behind them, and the cell's own way out no longer answers.
+      if (p.getAttribute(SUCELLUS_CELL_ESCAPED) || p.getAttribute(SUCELLUS_DEFEATED)) {
+        returnStrandedGear(p);
+        resumeSucellusPrison(p);
+        showChapterTitle(p, "Ghorrock Prison");
+        syncNativeProgress(p);
+        return;
+      }
       p.setAttribute(SUCELLUS_CELL_ENTERED, false);
       p.setAttribute(SUCELLUS_CELL_PROGRESS, 0);
       setPursuerChecker(p, 3);
@@ -2775,6 +2788,20 @@ module.exports = function registerDesertTreasureII(api) {
       showChapterTitle(p, "Ghorrock Prison");
       syncNativeProgress(p);
     });
+  }
+
+  /** The prison again for a player out of the cell: their last place in it, or the asylum's gate once the Duke is dead. */
+  function resumeSucellusPrison(p) {
+    const area = enterSucellusArea(p, false);
+    if (!p.getAttribute(SUCELLUS_DEFEATED)) {
+      p.moveTo(restoredSucellusPrisonTile(p, area) ?? area.tile(...SUCELLUS_ESCAPE_TILE));
+      api.emitCustomEvent("dt2:sucellus-prison-resume", { player: p, area });
+      return;
+    }
+    p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
+    if (p.getAttribute(SUCELLUS_WEST_ROOM) && !p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED)) {
+      spawnSucellusWestAssassin(p, area);
+    }
   }
 
   /**
@@ -3864,6 +3891,21 @@ module.exports = function registerDesertTreasureII(api) {
     return true;
   }
 
+  /** The quest player's hits on the awake Duke play his hit sound, through the boss plugin's (Ghorrock module). */
+  function handleSucellusHitResolved({ attacker, target, hit }) {
+    if (!target?.__dt2Sucellus || !target.__dt2SucellusAwake || !attacker?.isPlayer?.() || target.getOwner?.() !== attacker) return;
+    ghorrock.arenaHit(attacker.getAttribute(SUCELLUS_AREA)?.arena, hit);
+  }
+  /**
+   * His death animation: he turns into his dead form (12196) on its tick (1703 tick 11231) and the asylum's extremities
+   * close, through the boss plugin's (Ghorrock module).
+   */
+  function handleSucellusDeathAnimation({ npc }) {
+    if (!npc?.__dt2Sucellus) return;
+    npc.setNpcTransformationId?.(N.DUKE_SUCELLUS_8);
+    ghorrock.arenaDeathAnimation(npc.getOwner?.()?.getAttribute?.(SUCELLUS_AREA)?.arena);
+  }
+
   function handleSucellusGroundItemPickup(event) {
     const { player: p, groundItemId } = event ?? {};
     if (groundItemId !== I.ODD_KEY || !inChapter(p, "sucellus")) return;
@@ -4137,6 +4179,7 @@ module.exports = function registerDesertTreasureII(api) {
   function handleLogin({ player: p }) {
     migrateChapterStage(p);
     recoverFromLostInstance(p);
+    returnStrandedGear(p);
     finale.handleLogin(p);
     if (stage(p) === S.FINALE && p.getAttribute(FINAL_WIGHTS_STARTED) === true
       && !p.getAttribute(FINAL_WIGHTS_COMPLETE)) {
@@ -4177,17 +4220,8 @@ module.exports = function registerDesertTreasureII(api) {
       const defeated = p.getAttribute(SUCELLUS_DEFEATED) === true;
       if (p.getAttribute(SUCELLUS_CELL_ENTERED) || escaped || defeated) {
         if (!escaped && !defeated && !p.getAttribute(SUCELLUS_PRISON_GEAR)) storeSucellusPrisonGear(p);
-        const area = enterSucellusArea(p, false);
-        if (!escaped && !defeated) p.moveTo(area.tile(...SUCELLUS_CELL_LANDING));
-        else if (!defeated) {
-          p.moveTo(restoredSucellusPrisonTile(p, area) ?? area.tile(...SUCELLUS_ESCAPE_TILE));
-          api.emitCustomEvent("dt2:sucellus-prison-resume", { player: p, area });
-        } else {
-          p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
-          if (p.getAttribute(SUCELLUS_WEST_ROOM) && !p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED)) {
-            spawnSucellusWestAssassin(p, area);
-          }
-        }
+        if (escaped || defeated) resumeSucellusPrison(p);
+        else p.moveTo(enterSucellusArea(p, false).tile(...SUCELLUS_CELL_LANDING));
       }
     }
     if (!inChapter(p, "leviathan")) return;
@@ -4468,17 +4502,26 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   /**
-   * The Wiki has a lost medallion recovered from the remains. Not during the last chapter's trial, where
-   * rsprox 1703 t16397 has it missing as the story and it comes back by its own drop.
+   * The Figure has taken the last medallion (rsprox 1703 t16397): it is missing as the story and comes back by her
+   * own drop, so nothing else may give it. Found but not yet taken, it can be lost like the others.
    */
+  function lastMedallionTaken(p) {
+    return inLastMedallionTrial(p) && [FINAL_CELL_ACTIVE, FINAL_FIGURE_STARTED, FINAL_FIGURE_DEFEATED].some((key) => p.getAttribute(key));
+  }
+  /**
+   * Whether the chapter's chest, debris or remains hold its medallion: until it is on its statue the Wiki has a lost
+   * one had again from where it was found, but only when the player has none anywhere.
+   */
+  function medallionClaimable(p, key) {
+    return inChapter(p, key) && !lastMedallionTaken(p) && !ownsAnywhere(api, p, chapterMedallion(key));
+  }
   function whispererMedallionOpen(p) {
-    return inChapter(p, "whisperer") && !inLastMedallionTrial(p);
+    return inChapter(p, "whisperer") && !lastMedallionTaken(p);
   }
 
   function syncWhispererRemains(p, state = p?.getAttribute?.(LASSAR) ?? {}) {
     const existing = whispererRemains.get(p);
-    const shouldExist = state.whispererDefeated === true && whispererMedallionOpen(p)
-      && !has(p, I.WHISPERERS_MEDALLION);
+    const shouldExist = state.whispererDefeated === true && medallionClaimable(p, "whisperer");
     if (shouldExist && !existing) {
       // The boss's death tile, sent by the Whisperer plugin (rsprox 1703, 309713). The cache
       // loc has no map placement; register it only for the player who earned the kill.
@@ -4650,6 +4693,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (owned?.prescott) api.removeNpc(owned.prescott);
     if (owned?.lassarKetla) api.removeNpc(owned.lassarKetla);
     if (owned?.lassarOddFigure) api.removeNpc(owned.lassarOddFigure);
+    if (owned?.meetingFigure) api.removeNpc(owned.meetingFigure);
     for (const key of [ATTR_VAULT_AREA, FINAL_ROOM, ATTR_WAR_ROOM, ATTR_STRANGLEWOOD_HIDEOUT, ATTR_STRANGLEWOOD_TEMPLE, ATTR_VARDORVIS_AREA, ATTR_SCAR_AREA, ATTR_SCAR_MAZE_ONE, ATTR_SCAR_MAZE_TWO, ATTR_SCAR_MAZE_THREE, ATTR_LEVIATHAN_AREA, SUCELLUS_AREA, WHISPERER_AREA]) {
       const area = p.getAttribute(key);
       if (area && !area.isDestroyed?.()) {
@@ -5420,7 +5464,7 @@ module.exports = function registerDesertTreasureII(api) {
       && p.getAttribute(LASSAR)?.whispererDefeated
       && (option === "search" || option === "take" || option === "inspect")) {
       const state = p.getAttribute(LASSAR) ?? {};
-      if (has(p, I.WHISPERERS_MEDALLION) || !whispererMedallionOpen(p)) return true;
+      if (!medallionClaimable(p, "whisperer")) return true;
       if (p.getInventory().getFreeSlots() < 1) {
         // Not recorded; the chapter's own full-inventory box (rsprox 1703, recall).
         statement(p, "You don't have enough inventory space to do that.");
@@ -5496,7 +5540,10 @@ module.exports = function registerDesertTreasureII(api) {
         if (sucellusTile.x === 3039 && sucellusTile.y === 6433 && visibleId === SUCELLUS_LEAVE_GATE) {
           const area = p.getAttribute(SUCELLUS_AREA);
           if (area instanceof SucellusArea && !area.isDestroyed()) {
-            ghorrock.fadeMove(p, 2, () => p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
+            ghorrock.fadeMove(p, 2, () => {
+              p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0));
+              area.arena?.restoreView();
+            });
           }
           return true;
         }
@@ -5527,8 +5574,13 @@ module.exports = function registerDesertTreasureII(api) {
         }
         // 1703 (230159-230207): sounds 52 and 51, the medallion's objectbox, 68 (dt2 +2) and 15161 back to 0.
         if (visibleId === SUCELLUS_MEDALLION_CHEST && sucellusTile.x === 3021 && sucellusTile.y === 6420) {
-          if (!p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED) || has(p, I.SUCELLUS_MEDALLION) || chapterFound(p, "sucellus")) return false;
+          if (!p.getAttribute(SUCELLUS_WEST_ASSASSIN_TALKED) || !medallionClaimable(p, "sucellus")) return false;
           event.handled = true;
+          if (p.getInventory().getFreeSlots() < 1) {
+            // Not recorded at this chest; the quest's own full-inventory box (rsprox 1703, recall).
+            statement(p, "You don't have enough inventory space to do that.");
+            return true;
+          }
           ghorrock.sound(p, 52, 10);
           p.getInventory().adds(I.SUCELLUS_MEDALLION, 1);
           markMedallionFound(p, "sucellus");
@@ -5585,8 +5637,8 @@ module.exports = function registerDesertTreasureII(api) {
       }
       if ([49218, 49219].includes(visibleId) && leviathanTile.x === 2099 && leviathanTile.y === 6374) {
         if (!p.getAttribute(SCAR_PERSTEN_LEFT_SHIP)) return true;
-        if (!p.getAttribute(SCAR_LEVIATHAN_DEBRIS_SEARCHED)) {
-          if (p.getInventory().getFreeSlots() < 1 && !has(p, I.PERSERIYAS_MEDALLION)) {
+        if (medallionClaimable(p, "leviathan")) {
+          if (p.getInventory().getFreeSlots() < 1) {
             p.sendMessage("You need an empty inventory slot to take the medallion.");
             return true;
           }
@@ -6163,6 +6215,7 @@ module.exports = function registerDesertTreasureII(api) {
       && Math.abs(location.x - 1196) <= 2 && Math.abs(location.y - 3411) <= 2
       && (Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) >= 21) {
       if (!has(p, I.VARDORVIS_MEDALLION)) {
+        if (!medallionClaimable(p, "vardorvis")) return false;
         if (p.getInventory().getFreeSlots() < 1) return p.sendMessage("You don't have enough inventory space.");
         p.getInventory().adds(I.VARDORVIS_MEDALLION, 1);
       }
@@ -6709,30 +6762,28 @@ module.exports = function registerDesertTreasureII(api) {
       const area = killer.getAttribute(SUCELLUS_AREA);
       if (area?.arena?.fight) { area.arena.fight.over = true; area.arena.gaze = null; }
       openSucellusLeaveGate(area);
-      // 1703 (219579-228560): the Duke collapses (12196), then the kill count and the odd key.
-      npc.setNpcTransformationId?.(N.DUKE_SUCELLUS_8);
+      // 1703 (11231-11235): the kill count and the odd key four ticks after his death animation, which is when this
+      // hook runs (deathTicks 4 for his dead form 12196 in npc-combat-defs.json; he took it with the animation).
       const deathTile = npc.getLocation?.()?.clone?.() ?? npc.getLocation?.();
-      nextTicks(killer, 4, () => {
-        const own = (Number(killer.getAttribute("duke-sucellus:kills")) || 0) + 1;
-        let announced = false;
-        const announce = kills => {
-          announced = true;
-          sendBossKillCount(killer, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`);
-        };
-        const request = { player: killer, monster: "Duke Sucellus", count: own, announce };
-        api.emitCustomEvent("combat-achievements:kill", request);
-        const count = Number.isInteger(request.total) ? request.total : own;
-        if (!announced) announce(count);
-        killer.setAttribute("duke-sucellus:kills", count);
-        killer.getPacketSender().sendConfig?.(DUKE.killCountVarp, count);
-        if (has(killer, I.ODD_KEY)) return;
-        const location = area instanceof SucellusArea && !area.isDestroyed()
-          ? area.tile(3039 - 2872, 6451 - 6336, 0) : deathTile;
-        const groundItems = api.getItemOnGroundManager?.();
-        if (location && groundItems?.registerLocation) groundItems.registerLocation(killer, new Item(I.ODD_KEY, 1), location);
-        else killer.getInventory().adds(I.ODD_KEY, 1);
-        killer.sendMessage("<col=ef1020>Untradeable drop: Odd key</col>");
-      });
+      const own = (Number(killer.getAttribute("duke-sucellus:kills")) || 0) + 1;
+      let announced = false;
+      const announce = kills => {
+        announced = true;
+        sendBossKillCount(killer, `Your Duke Sucellus kill count is: <col=ff0000>${kills}</col>.`);
+      };
+      const request = { player: killer, monster: "Duke Sucellus", count: own, announce };
+      api.emitCustomEvent("combat-achievements:kill", request);
+      const count = Number.isInteger(request.total) ? request.total : own;
+      if (!announced) announce(count);
+      killer.setAttribute("duke-sucellus:kills", count);
+      killer.getPacketSender().sendConfig?.(DUKE.killCountVarp, count);
+      if (has(killer, I.ODD_KEY)) return;
+      const location = area instanceof SucellusArea && !area.isDestroyed()
+        ? area.tile(3039 - 2872, 6451 - 6336, 0) : deathTile;
+      const groundItems = api.getItemOnGroundManager?.();
+      if (location && groundItems?.registerLocation) groundItems.registerLocation(killer, new Item(I.ODD_KEY, 1), location);
+      else killer.getInventory().adds(I.ODD_KEY, 1);
+      killer.sendMessage("<col=ef1020>Untradeable drop: Odd key</col>");
       return;
     }
     if (Array.isArray(owned.scarTreeEnemies) && owned.scarTreeEnemies.includes(npc)) {
@@ -7025,7 +7076,8 @@ module.exports = function registerDesertTreasureII(api) {
     // First of all: closing a window (Guide prices) puts the items it holds back in the inventory.
     if (p.getInterfaceId?.() > 0) p.getPacketSender().sendInterfaceRemoval();
     const save = (container) => container.getItems().map((item) => [item.getId(), item.getAmount(), item.meta ?? null]);
-    p.setAttribute(attribute, { inventory: save(p.getInventory()), equipment: save(p.getEquipment()) });
+    // Anything still kept from before stays on the list.
+    p.setAttribute(attribute, { inventory: [...save(p.getInventory()), ...storedRows(p.getAttribute(attribute))], equipment: save(p.getEquipment()) });
     const clear = (container) => {
       container.setItems(container.getItems().map(() => new Item(-1, 0)));
       container.refreshItems();
@@ -7044,12 +7096,67 @@ module.exports = function registerDesertTreasureII(api) {
     for (const item of kept) p.getInventory().adds(item.getId(), item.getAmount());
   }
   /**
+   * "item-retrieval:items" { player, items }: the things the Ghorrock guard or the Figure took are still the player's,
+   * and the chest there gives them back, so nothing that replaces a lost item gives another meanwhile.
+   */
+  function takenGear({ player, items }) {
+    for (const attribute of [SUCELLUS_PRISON_GEAR, FINAL_CELL_GEAR]) {
+      for (const [itemId, amount] of storedRows(player.getAttribute(attribute))) items.push({ itemId, amount });
+    }
+  }
+  /** The [id, amount, meta] rows of the things a jailer keeps; empty slots and unreadable rows are left out. */
+  function storedRows(gear) {
+    return [gear?.inventory, gear?.equipment].flatMap(rows => Array.isArray(rows) ? rows : [])
+      .filter(row => Array.isArray(row) && row[0] > 0 && row[1] > 0);
+  }
+  /** Whether the prison's gear chest is still to be searched: it gives things back once, at progress 48. */
+  function prisonChestAhead(p) {
+    return inChapter(p, "sucellus") && !chapterFound(p, "sucellus") && !p.getAttribute(SUCELLUS_GEAR_RETURNED)
+      && !p.getAttribute(SUCELLUS_PRISON_COMPLETE) && !p.getAttribute(SUCELLUS_DEFEATED)
+      && !(Number(p.getAttribute(SUCELLUS_PRISON_PROGRESS)) >= 50);
+  }
+  /** Whether the chest outside the last cell is still to be searched. */
+  function finalCellChestAhead(p) {
+    return inLastMedallionTrial(p) && !!p.getAttribute(FINAL_CELL_ACTIVE) && !p.getAttribute(FINAL_CELL_CHEST)
+      && !p.getAttribute(FINAL_FIGURE_STARTED) && !p.getAttribute(FINAL_FIGURE_DEFEATED);
+  }
+  /**
+   * Things a jailer still keeps when no chest will give them back any more go to the bag, then the bank; worn
+   * gear is left as it is. What fits neither stays kept and counted, for the next login or prison visit. Waits
+   * while the player is somewhere that lends them things or lets none in (its answer to "grand-exchange:can-open").
+   */
+  function returnStrandedGear(p) {
+    for (const [attribute, chestAhead] of [[SUCELLUS_PRISON_GEAR, prisonChestAhead], [FINAL_CELL_GEAR, finalCellChestAhead]]) {
+      const rows = storedRows(p.getAttribute(attribute));
+      if (!rows.length || chestAhead(p)) continue;
+      const place = { player: p, allow: true };
+      api.emitCustomEvent("grand-exchange:can-open", place);
+      if (!place.allow) return;
+      const giveBack = inventory => returnStoredGear(p, { inventory, equipment: [] }, new Set(), () => {});
+      let kept = [], banked = giveBack(rows);
+      if (!banked) {
+        // Not all of it fits: as much as does.
+        banked = [];
+        kept = rows.filter(row => {
+          const overflow = giveBack([row]);
+          banked.push(...overflow ?? []);
+          return !overflow;
+        });
+      }
+      p.setAttribute(attribute, kept.length ? { inventory: kept, equipment: [] } : null);
+      if (kept.length < rows.length) {
+        p.sendMessage(`Your belongings have been recovered.${banked.length ? " Supplies that would not fit were sent to your bank." : ""}`);
+      }
+      if (kept.length) p.sendMessage("Some of your belongings are still being kept for you. Make room for them and log in again.");
+    }
+  }
+  /**
    * In Ghorrock Prison or the last cell until the chest there gives the player's things back: the Grand
    * Exchange and the like stay shut. Outside (a death, a teleport) they open as anywhere else.
    */
   function heldInCells(player) {
-    if (player.getAttribute(SUCELLUS_PRISON_GEAR) && player.getPrivateArea() instanceof SucellusArea) return true;
-    return Boolean(player.getAttribute(FINAL_CELL_GEAR)) && inFinalCell(player.getLocation());
+    if (player.getAttribute(SUCELLUS_PRISON_GEAR) && prisonChestAhead(player) && player.getPrivateArea() instanceof SucellusArea) return true;
+    return Boolean(player.getAttribute(FINAL_CELL_GEAR)) && finalCellChestAhead(player) && inFinalCell(player.getLocation());
   }
   function allowScarFood(request) {
     if (request?.area !== "the-scar" || !request.player) return;
@@ -7066,9 +7173,10 @@ module.exports = function registerDesertTreasureII(api) {
    * Gives confiscated gear back around what the player now holds: saved items return to their old
    * slots where free, worn items swap back with the displaced ones going to the bag, and anything
    * that will not fit goes to the bank. Items in `takenBack` leave the bag. Moves nothing and
-   * returns null if the overflow cannot be banked; otherwise returns the banked overflow.
+   * returns null, after telling the player with `refuse`, if the overflow cannot be banked; otherwise returns the
+   * banked overflow.
    */
-  function returnStoredGear(player, gear, takenBack = new Set()) {
+  function returnStoredGear(player, gear, takenBack = new Set(), refuse = message => player.sendMessage(message)) {
     if (!Array.isArray(gear?.inventory) || !Array.isArray(gear?.equipment)) return null;
     const inventory = player.getInventory(), equipment = player.getEquipment();
     const bag = inventory.getItems().map(item => takenBack.has(item.getId()) ? new Item(-1, 0) : item.clone());
@@ -7107,7 +7215,8 @@ module.exports = function registerDesertTreasureII(api) {
       if (item.getId() <= 0 || item.getAmount() <= 0) return;
       if (!place(bag, item, item.getDefinition().isStackable())) overflow.push(item);
     };
-    gear.inventory.forEach(([id, amount, meta], slot) => {
+    gear.inventory.forEach((row, slot) => {
+      const [id, amount, meta] = row ?? [];
       if (!(id > 0 && amount > 0)) return;
       const item = new Item(id, amount, meta);
       // A stack the player already holds takes the stored one, rather than a second stack.
@@ -7116,8 +7225,8 @@ module.exports = function registerDesertTreasureII(api) {
       else recover(item);
     });
     for (let slot = 0; slot < gear.equipment.length; slot++) {
-      const [id, amount, meta] = gear.equipment[slot];
-      if (id <= 0 || amount <= 0) continue;
+      const [id, amount, meta] = gear.equipment[slot] ?? [];
+      if (!(id > 0 && amount > 0)) continue;
       if (slot >= worn.length) return null;
       recover(worn[slot]);
       worn[slot] = new Item(id, amount, meta);
@@ -7133,11 +7242,11 @@ module.exports = function registerDesertTreasureII(api) {
     }
     // Keep what the player carries; send what will not fit to the bank.
     if (overflow.length && isUltimateIronman(player)) {
-      player.sendMessage("Make room in your inventory before recovering your belongings. Nothing has been moved.");
+      refuse("Make room in your inventory before recovering your belongings. Nothing has been moved.");
       return null;
     }
     if (overflow.some(item => item.getMetaValue(Item.UNBANKABLE_META) === true)) {
-      player.sendMessage("Make room in your inventory for belongings that cannot be banked. Nothing has been moved.");
+      refuse("Make room in your inventory for belongings that cannot be banked. Nothing has been moved.");
       return null;
     }
     const bank = overflow.length ? player.getBank(0) : null;
@@ -7166,7 +7275,7 @@ module.exports = function registerDesertTreasureII(api) {
       const unnoted = item.getDefinition().unNote();
       const banked = unnoted === item.getId() ? item : new Item(unnoted, item.getAmount(), item.getMeta?.() ?? null);
       if (!place(tabItems(tabFor(banked.getId())), banked, true, room)) {
-        player.sendMessage("Make room in your bank before recovering your belongings. Nothing has been moved.");
+        refuse("Make room in your bank before recovering your belongings. Nothing has been moved.");
         return null;
       }
     }
@@ -7493,6 +7602,7 @@ module.exports = function registerDesertTreasureII(api) {
   api.onNpcDialogueCondition(resolveOtherQuestCondition);
   api.onCustomEvent("food:area", allowScarFood);
   shutRemoteSupplies(api, heldInCells);
+  api.onCustomEvent("item-retrieval:items", takenGear);
   api.onCustomEvent("dt2:sucellus-prison-return-stash", returnSucellusPrisonStash);
   api.onCustomEvent("dt2:sucellus-prison-complete", completeSucellusPrison);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
@@ -7553,6 +7663,8 @@ module.exports = function registerDesertTreasureII(api) {
   api.onCombatHitResolved(trackFinalFigureAttack);
   api.onItemOnNpc(handleNerveOnCatalyst);
   api.onItemOnNpc(handleSucellusItemOnNpc);
+  api.onCombatHitResolved(handleSucellusHitResolved);
+  api.onNpcDeathAnimation(handleSucellusDeathAnimation);
   api.onGroundItemPickup(handleSucellusGroundItemPickup);
   api.onGroundItemPickup(handleVardorvisGroundItemPickup);
   api.onPlayerLogin(handleLogin);

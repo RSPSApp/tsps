@@ -120,6 +120,7 @@ function playerFixture(options = {}) {
     getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, isMovementBlocked: () => false }),
     setForceMovement(move) { this.forceMovement = move; },
     setPositionToFace() {},
+    busy: () => false,
     getForceMovement() { return this.forceMovement ?? null; },
     performAnimation(animation) { calls.push(['animation', animation?.getId?.()]); },
     sendMessage(text) { messages.push(text); },
@@ -805,6 +806,10 @@ test('Juna\'s first meeting, the story box and the start camera follow the recor
   const box = { player, npcId: JUNA, stepId: 'zK1Z1j', kind: 'message', handled: false };
   h.emit('npc-dialogue:action', box);
   assert.deepEqual(box.box, { statement: true }, 'the story line is a statement box, not a chat message');
+  // Her page after the quest lost the same box (133b499a t25, 303ae327 t28, 8d970671 t26: messagebox 229).
+  const lost = { player, npcId: JUNA, stepId: '0upJBS', handled: false };
+  h.emit('npc-dialogue:action', lost);
+  assert.deepEqual(lost.steps, [{ type: 'message', id: 'zK1Z1j', text: 'You tell Juna some stories of your adventures.' }]);
 
   h.start(player);
   assert.deepEqual(player.calls.find((call) => call[0] === 'camera-move'),

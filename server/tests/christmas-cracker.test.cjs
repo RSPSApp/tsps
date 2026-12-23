@@ -29,7 +29,7 @@ const api = {
       payload.same = group != null && group === groups.get(payload.other);
       payload.ironman = payload.same;
     }
-    if (name === "persistence:save") saves.push(payload.player);
+    if (name === "persistence:save") saves.push(payload.players);
   },
 };
 
@@ -172,7 +172,7 @@ test("as captured (tick 134): green partyhat and a law rune - the cracker's slot
   assert.deepEqual(busy(player), [1, 0, 1, 0]);
   assert.equal(player.menu(), null);
   assert.ok(player.refreshes > 0 && target.refreshes > 0);
-  assert.deepEqual(saves, [player, target]);
+  assert.deepEqual(saves, [[player, target]]);
   assert.deepEqual(drops, []);
 });
 

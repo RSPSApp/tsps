@@ -337,6 +337,28 @@ test('item corrections: every desert-bound Shantay pass gate takes the pass or t
   }
 });
 
+test("varbit corrections: Edgeville Monastery's ladders up are only for members of the order (varbit 4907)", () => {
+  const { indexTransports, unmetRequirements, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
+  const varbitInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'varbits' in c) };
+  const ladders = () => ({ transports: varbitInput.corrections.map((c) => [c.from, c.to, c.menu, c.id, '31 Prayer', null, null, null, null, 2]) });
+  assert.equal(varbitInput.corrections.length, 8, 'both ladders, from their four sides');
+  const data = ladders();
+  applyCorrections(data, varbitInput);
+  assert.deepEqual(data.transports, ladders().transports.map((row) => row.with(7, '4907=1')));
+  for (const varbits of ['', '4907', 'monastery_enter=1', '4907=1;']) {
+    const invalid = clone(varbitInput);
+    invalid.corrections[0].varbits = varbits;
+    assert.throws(() => applyCorrections(ladders(), invalid), /Malformed/);
+  }
+  const byOrigin = indexTransports(require('../plugins/agent/data/transports.json'));
+  const player = (joined) => ({ level: () => 31, count: () => 0, unlocked: () => false, questComplete: () => true, varbit: (id) => (id === 4907 ? joined : 0), varp: () => 0 });
+  for (const c of varbitInput.corrections) {
+    const ladder = byOrigin.get(key(...c.from)).find((t) => t.id === c.id);
+    assert.deepEqual(unmetRequirements(ladder, {}, player(0)), ['varbit 4907=1 (is 0)']);
+    assert.deepEqual(unmetRequirements(ladder, {}, player(1)), []);
+  }
+});
+
 test('the generated gates refuse a player with 5 coins and no pass, pass one with a pass or the elite Desert Diary, and are free coming back', () => {
   const { indexTransports, unmetRequirements, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
   const generated = require('../plugins/agent/data/transports.json');

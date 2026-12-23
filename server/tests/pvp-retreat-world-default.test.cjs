@@ -35,10 +35,10 @@ function fakeBot(username) {
 
 /** A pvp_fighter bot on the host, with the world's setting at `worldChance` (undefined: not set); `entry.world.chance` changes it. */
 function botOnHost(t, worldChance) {
-  const saved = { api: Host.host.api, scripts: Host.host.scripts, worldRetreatChance: Host.host.worldRetreatChance };
+  const saved = { api: Host.host.api, scripts: Host.host.scripts, worldDefaults: Host.host.worldDefaults };
   const world = { chance: worldChance };
-  Host.host.worldRetreatChance = undefined;
-  Host.host.api = { getPluginConfig: (key, fallback) => (key === "Bots:retreatTeleportChance" && world.chance !== undefined ? world.chance : fallback), emitCustomEvent() {} };
+  Host.host.worldDefaults = undefined;
+  Host.host.api = { getPluginConfig: (key, fallback) => (key === "Bots:smarterPrayer" ? world.smarter ?? fallback : key === "Bots:retreatTeleportChance" && world.chance !== undefined ? world.chance : fallback), emitCustomEvent() {} };
   Scripts.resetScripts([pvpFighter]);
   Host.host.scripts = new Map([[pvpFighter.id, pvpFighter]]);
   Host.host.entries.clear();
@@ -176,4 +176,22 @@ test("describe and setParams don't freeze the world's value into the bot's param
   assert.equal(params(entry).retreatChance, undefined, "a merge keeps it empty");
   entry.world.chance = 10;
   assert.equal(handed(entry).retreatChance, 10, "so the world's new value is what the script gets");
+});
+
+test("smarter prayer: off unless the world turns it on, live, and a bot's own on or off wins", (t) => {
+  assert.deepEqual([BotsPlugin.config["Bots:smarterPrayer"].type, BotsPlugin.config["Bots:smarterPrayer"].default], ["boolean", false]);
+  const entry = botOnHost(t, 25);
+  Host.assign("retreater", "pvp_fighter", {});
+  const ctx = running(t, entry);
+  Host.refreshWorldDefaults([entry]);
+  assert.equal(handed(entry).smarterPrayer, "off");
+  entry.world.smarter = true;
+  Host.refreshWorldDefaults([entry]);
+  assert.equal(ctx.params.smarterPrayer, "on", "the running script takes the changed setting");
+  assert.equal(params(entry).smarterPrayer, "default", "not stored as its own");
+  Host.assign("retreater", "pvp_fighter", { smarterPrayer: "off" });
+  assert.equal(handed(entry).smarterPrayer, "off", "its own off over the world's on");
+  entry.world.smarter = false;
+  Host.assign("retreater", "pvp_fighter", { smarterPrayer: "on" });
+  assert.equal(handed(entry).smarterPrayer, "on", "its own on over the world's off");
 });

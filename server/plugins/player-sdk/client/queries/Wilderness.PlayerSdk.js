@@ -7,15 +7,15 @@ const { locationOf, players } = require("../../runtime/Queries.PlayerSdk").share
 
 // Installed on ClientQueries by Queries.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class QueriesQueriesWilderness {
-  /** Whether the player is in the Wilderness. */
+  /** Whether the player is on Wilderness ground, where players can be attacked: not in the Ferox Enclave or another safe spot. */
   inWilderness(handle) {
     const tile = this.location(handle);
     return !!tile && this.wildernessTile(tile);
   }
 
-  /** Whether a tile is in the Wilderness. */
+  /** Whether a tile is Wilderness ground, where players can be attacked: not the Ferox Enclave or another safe spot. */
   wildernessTile(tile) {
-    return this.core.Wilderness.isInLocation(locationOf(this.core, tile)) === true;
+    return require("../../../areas/Wilderness.plugin").isWildernessTile(locationOf(this.core, tile)) === true;
   }
 
   /** The Wilderness level the player stands in (0 outside it). */

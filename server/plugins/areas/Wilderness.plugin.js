@@ -58,6 +58,11 @@ function factsOfTile(tile) {
   return facts;
 }
 
+/** Whether a tile is Wilderness ground as the attack rule counts it: PvP ground off the safe zones, the safe buildings and the Ferox Enclave. */
+function isWildernessTile(location) {
+  return Wilderness.isInLocation(location) && !isFeroxSafeLocation(location);
+}
+
 /** The Wilderness level at a tile as the attack rule counts it: 0 on safe ground and outside the Wilderness. */
 function wildernessLevelOfTile(location) {
   const facts = factsOfTile(Location.readTile(location));
@@ -805,6 +810,7 @@ module.exports = {
   // Shared with bot target selection so the rule has one home.
   canAttackByWildernessLevel,
   levelRangeAllows,
+  isWildernessTile,
   wildernessLevelOfTile,
   wildernessAttackRange,
 };

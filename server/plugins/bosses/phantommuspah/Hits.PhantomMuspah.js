@@ -34,7 +34,7 @@ function prayerOn(player, name) {
 }
 
 function protectedFrom(player, style) {
-  return Boolean(PRAYER_FOR[style]) && prayerOn(player, PRAYER_FOR[style]);
+  return Boolean(PRAYER_FOR[style] && prayerOn(player, PRAYER_FOR[style]));
 }
 
 /**

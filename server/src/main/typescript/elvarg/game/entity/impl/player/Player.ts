@@ -35,6 +35,8 @@ import { PlayerStatus } from "../../../model/PlayerStatus";
 import { SecondsTimer } from "../../../model/SecondsTimer";
 import { Skill } from "../../../model/Skill";
 import { AreaManager } from "../../../model/areas/AreaManager";
+import { CacheMaps } from "../../../cache/CacheMaps";
+import { RegionManager } from "../../../collision/RegionManager";
 import { Bank } from "../../../model/container/impl/Bank";
 import { Equipment } from "../../../model/container/impl/Equipment";
 import { Inventory } from "../../../model/container/impl/Inventory";
@@ -72,6 +74,8 @@ import { type LocMergeBounds, validateLocMerge } from "../../../../net/protocol/
 import { Music } from "../../../Music";
 
 const ATTR_SKIP_PERSISTENCE = "bot-skip-persistence";
+/** All Settings: this server's main interface, but an overlay on live (IF_OPENSUB type 1), so play goes on behind it. */
+const ALL_SETTINGS_INTERFACE_ID = 134;
 const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
     18: 0,
     // The music settings the client sets: only their bits of varp 19 (Music.SETTINGS_MASK).
@@ -168,6 +172,8 @@ export class Player extends Mobile {
     private loggingOut = false;
     /** Out of the world, with the last save made (`saveLast`). */
     private leftWorld = false;
+    /** World.removeNow is taking them out of the world. */
+    private removingNow = false;
     // Trading
     private trading = new Trading(this);
     // Owned boats and where they are
@@ -598,6 +604,7 @@ export class Player extends Mobile {
         if (this.rewardHoldCycle >= 0) this.heldByRewards();
         // Client input first: packets received since the last turn act now, on the tick.
         timed("client_input", () => this.getSession()?.processPackets());
+        if (this.leftWorld) return;
         // The tick count, every tick, as live sends it (varp map_clock): the client's timers
         // (buff bar cooldowns, script4678 and script5940) count against it.
         // Client-only packets: a bot an administrator drives has their client, so it gets them as a player does.
@@ -960,7 +967,16 @@ export class Player extends Mobile {
      * a kill's rewards still hold in the world is not leaving yet.
      */
     public isLeavingWorld(): boolean {
-        return this.loggingOut || (World.getRemovePlayerQueue().includes(this) && World.canRemoveNow(this));
+        return this.loggingOut || this.removingNow || (World.getRemovePlayerQueue().includes(this) && World.canRemoveNow(this));
+    }
+
+    public setRemovingNow(): void {
+        this.removingNow = true;
+    }
+
+    /** Whether World.removeNow is taking them out: what a window has no room for is always kept, never put on the floor. */
+    public isRemovingNow(): boolean {
+        return this.removingNow;
     }
 
     /** Whether this player's connection is gone, or they asked to leave: they are out of the world now or once nothing holds them. */
@@ -1008,6 +1024,20 @@ export class Player extends Mobile {
         } finally {
             this.leftWorld = true;
         }
+    }
+
+    /**
+     * A death or a teleport that ended on the tick they leave the world has moved the player out of the area they are
+     * still recorded in. They leave it here as their own turn would have done, so its logout spot is not used for them;
+     * an area they now stand in has its say at the logout. A tile off the world map that no area holds can't be saved:
+     * the old area's logout spot stands.
+     */
+    public leaveAreaBehind(): void {
+        const area = this.getArea();
+        if (area == null) return;
+        const at = this.getLocation();
+        if (AreaManager.inside(at, area)) return;
+        if (CacheMaps.getArchiveIds(RegionManager.regionIdForTile(at.getX(), at.getY())) || AreaManager.get(at) != null) AreaManager.process(this);
     }
 
     onLogout() {
@@ -1132,6 +1162,7 @@ export class Player extends Mobile {
     }
 
     private mainInterfaceAllowsGameplay(groupId: number): boolean {
+        if (groupId === ALL_SETTINGS_INTERFACE_ID) return true;
         const { CustomInterfaceRegistry } = require("../../../interfaces/CustomInterfaceRegistry") as typeof import("../../../interfaces/CustomInterfaceRegistry");
         return CustomInterfaceRegistry.get(groupId)?.lifecycle?.blocksGameplay === false;
     }

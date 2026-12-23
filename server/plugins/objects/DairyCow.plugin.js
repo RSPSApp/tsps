@@ -1,9 +1,9 @@
 /**
  * Dairy cow (a scenery loc, not a killable NPC), as per OSRS:
  *
- *   Dairy cow > Milk            empty bucket -> bucket of milk (milking animation); with no
- *                               empty bucket, a bottomless milk bucket fills a use every 7 ticks
- *                               (6 with the cowbell amulet); an empty bucket takes 2
+ *   Dairy cow > Milk            empty bucket -> bucket of milk (milking animation), then the next
+ *                               one until they run out; with no empty bucket, a bottomless milk
+ *                               bucket fills a use every 7 ticks (6 with the cowbell amulet)
  *   Dairy cow > Steal-cowbell   15 Thieving, 16 XP; success 50%@1 -> 78%@99,
  *                               stuns you on failure
  *
@@ -24,10 +24,17 @@ const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemI
 const MILKING_ANIMATION = new Animation(2305);
 const THIEVING_ANIMATION = new Animation(881);
 
-// rsprox 3179 (world 367, rev 232) t11864-11866 and t11870-11872: an empty bucket fills 2 ticks
-// after the click, with sound 372. No recording shows the cowbell amulet, so it doesn't change this.
-const MILK_TICKS = 2;
 const MILK_SOUND = 372;
+/**
+ * The first bucket comes two ticks after the Milk op (rsprox 3179 ticks 11864-11866 and 11870-11872;
+ * 1718, Leagues V, ticks 2209-2211) and each one after it eight ticks later without a click (3179
+ * ticks 11611 and 11619; 90, Leagues V, ticks 8593 and 8601). No recording shows a bucket used on
+ * the cow, so it shares these. Wiki (Bucket of milk), on both: "Auto-milking [...] is 8 ticks."
+ * No recording shows the cowbell amulet with empty buckets, so it changes none of these; its 6
+ * ticks instead of 7 are the bottomless bucket's.
+ */
+const FIRST_MILK_TICKS = 2;
+const NEXT_MILK_TICKS = 8;
 
 const STEAL_LEVEL = 15;
 const STEAL_XP = 16;
@@ -53,30 +60,62 @@ function wearsCowbell(player) {
   return amulet === ItemIdentifiers.COWBELL_AMULET || amulet === ItemIdentifiers.COWBELL_AMULET_2;
 }
 
-function milkCow(event) {
-  const { player } = event;
-  if (!player.getInventory().containsNumber(ItemIdentifiers.BUCKET)) {
+const hasBucket = (player) => player.getInventory().containsNumber(ItemIdentifiers.BUCKET);
+
+function milkCow({ player }) {
+  if (!hasBucket(player)) {
     milkIntoBottomless(player);
     return;
   }
+  milkBuckets(player);
+}
+
+/** Teleporting, dying, moved off the tile, or with a dialogue or another blocking interface open. */
+const interrupted = (player, from) => !player.isRegistered() || player.busy() || player.hasBlockingInterface() ||
+  !player.getLocation().equals(from);
+
+/** Fills one empty bucket after another until none is left or the player does something else. */
+function milkBuckets(player) {
   const from = player.getLocation().clone();
   const token = {};
   milking.set(player, token);
-  TaskManager.submit(new pluginApi.core.CountdownTask(player, MILK_TICKS, () => {
-    if (milking.get(player) !== token) return;
-    milking.delete(player);
-    if (!player.isRegistered() || !player.getLocation().equals(from) ||
-        !player.getInventory().containsNumber(ItemIdentifiers.BUCKET)) return;
-    player.getInventory().deleteNumber(ItemIdentifiers.BUCKET, 1);
-    player.getInventory().adds(ItemIdentifiers.BUCKET_OF_MILK, 1);
-    // Live animates on the fill tick, not on the click (rsprox 3179 t11866, 1718 t2211).
-    player.performAnimation(MILKING_ANIMATION);
-    Sounds.sendSoundEffect(player, MILK_SOUND, 1, 0, 0);
-    // rsprox: a spam line (10 recordings).
-    player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You milk the cow.");
-    // `dairy-cow:milked` { player }: a bucket filled (a league's "Milk a Cow").
-    pluginApi.emitCustomEvent("dairy-cow:milked", { player });
-  }));
+  const fillAfter = (ticks) => {
+    // Keyed on the index, so a walk click or another interaction ends it.
+    token.task = new pluginApi.core.CountdownTask(player.getIndex(), ticks, () => {
+      if (milking.get(player) !== token) return;
+      if (interrupted(player, from) || !hasBucket(player)) {
+        milking.delete(player);
+        return;
+      }
+      fillBucket(player);
+      if (milking.get(player) !== token) return;
+      if (hasBucket(player)) {
+        fillAfter(NEXT_MILK_TICKS);
+        return;
+      }
+      milking.delete(player);
+    });
+    // Every tick, so a dialogue closed again before the next bucket still ends it.
+    token.task.onTick = () => {
+      if (milking.get(player) !== token || !interrupted(player, from)) return;
+      milking.delete(player);
+      token.task.stop();
+    };
+    TaskManager.submit(token.task);
+  };
+  fillAfter(FIRST_MILK_TICKS);
+}
+
+function fillBucket(player) {
+  player.getInventory().deleteNumber(ItemIdentifiers.BUCKET, 1);
+  player.getInventory().adds(ItemIdentifiers.BUCKET_OF_MILK, 1);
+  // Live animates on the fill tick, not on the click (rsprox 3179 t11866, 1718 t2211).
+  player.performAnimation(MILKING_ANIMATION);
+  Sounds.sendSoundEffect(player, MILK_SOUND, 1, 0, 0);
+  // rsprox: a spam line (10 recordings).
+  player.getPacketSender().sendTypedMessage(pluginApi.core.ChatType.SPAM, "You milk the cow.");
+  // `dairy-cow:milked` { player }: a bucket filled (a league's "Milk a Cow").
+  pluginApi.emitCustomEvent("dairy-cow:milked", { player });
 }
 
 /**
@@ -120,8 +159,11 @@ function milkIntoBottomless(player) {
  * ends a milking under way, as it ends a chop or a mining action (Woodcutting, Mining).
  */
 function stopMilking({ player }) {
-  if (!milking.has(player)) return;
+  const token = milking.get(player);
+  if (!token) return;
   milking.delete(player);
+  if (token.task?.isStopped()) return; // another click ended it already
+  token.task?.stop();
   player.performAnimation(Animation.DEFAULT_RESET_ANIMATION);
 }
 
@@ -163,7 +205,9 @@ function stealCowbell(event) {
     constructor() { super(2, player); }
     execute() {
       if (player.isRegistered()) {
-        if (Math.random() < stealChance(level)) {
+        const rolled = { player, success: Math.random() < stealChance(level) };
+        pluginApi.emitCustomEvent("thieving:roll", rolled);
+        if (rolled.success) {
           player.getInventory().adds(ItemIdentifiers.COWBELLS, 1);
           player.getSkillManager().addExperiences(Skill.THIEVING, STEAL_XP);
           player.sendMessage("You steal a cowbell.");

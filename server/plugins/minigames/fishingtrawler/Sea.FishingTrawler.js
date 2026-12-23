@@ -16,6 +16,7 @@
 const Shared = require("./Shared.FishingTrawler");
 const Rewards = require("./Rewards.FishingTrawler");
 const { Voyage, clearHud } = require("./Voyage.FishingTrawler");
+const { refuseHandDrops } = require("../../items/HandDrops");
 
 /**
  * toplevel_mainmodal_open (rev241 capture): ship_journey opens on its own brown (0x2a1e06) filling the
@@ -211,6 +212,19 @@ function recoverOnLogin({ player }) {
   }
 }
 
+/**
+ * Nothing can be dropped while swimming in the wreck (Wiki: Ava's device). No capture shows it: the line is the one the
+ * live game gives in other places that refuse a drop (Warrior.FremennikTrials.js).
+ */
+function dropRefusal(player) {
+  return Shared.inBounds(Shared.DATA.wreck.bounds, player.getLocation()) ? "You cannot drop items in this area." : null;
+}
+
+/** "avas-device:drop": nor can an Ava's device leave its find there. */
+function refuseDeviceDrop(request) {
+  if (dropRefusal(request.player)) request.refused = true;
+}
+
 function attachSea(api) {
   Shared.bind(api);
   sea.boatArea = createBoatArea();
@@ -219,6 +233,8 @@ function attachSea(api) {
   api.registerArea(sea.wreckArea);
   api.persistAttribute(Shared.AT_SEA_ATTRIBUTE, false);
   api.onObjectInteraction("Barrel", { "Climb-on": climbBarrel });
+  api.onCustomEvent("avas-device:drop", refuseDeviceDrop);
+  refuseHandDrops(api, dropRefusal);
   api.onPlayerLogin(recoverOnLogin);
 }
 

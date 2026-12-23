@@ -1,0 +1,151 @@
+// Run after `yarn build`: node --test tests/land-of-the-goblins-recorded-lines.test.cjs
+// Land of the Goblins' recorded chat lines and boxes, from rsprox 1694 (the whole quest) and 1702 (the potion after it),
+// both revision 226. Every plugin is loaded, on the real cache and map, and each click is the client's own packet.
+const assert = require("node:assert/strict");
+const { test, before, after } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+
+const POTION_STAGE = 16, TEMPLE_STAGE = 22, KEYS_STAGE = 34;
+const SELECTION = 739, CONFIRM = 30, INVENTORY = 3214;
+const AUTO_SMASH_SETTING = 380, AUTO_SMASH_VARBIT = 5668;
+const BIGHEAD = 11267, AGGIE_OUTSIDE = 4284;
+const CRATE = 43085, CRATE_ANIMATION = 9293, CRATE_SOUND = 2581;
+const GOBLIN_FORM_BIT = 1 << 6;
+let core, I;
+
+before(async () => {
+  h.key = "land_of_the_goblins";
+  await h.setup([[3744, 4320], [2582, 9850], [3084, 3260]]);
+  core = h.core;
+  I = core.ItemIdentifiers;
+});
+after(() => h.teardown());
+
+/** `mail`: the player is a goblin wearing it, as an enclave of the temple requires. */
+function actor(t, { mail, ...options }) {
+  const f = h.actor(t, { done: [], ...options, attributes: {
+    "land-of-the-goblins:migration": 3, ...(mail && { "quest.land_of_the_goblins.bits": GOBLIN_FORM_BIT }),
+  } });
+  if (mail) f.player.getEquipment().setItem(core.Equipment.BODY_SLOT, new core.Item(mail, 1));
+  h.tick(f);
+  return f;
+}
+const count = (f, id) => f.player.getInventory().getAmount(id);
+const slotOf = (f, id) => f.player.getInventory().getItems().findIndex((item) => item?.getId() === id);
+async function drink(f, id) {
+  await f.connection.dispatch([{ type: "inventory_action", slot: slotOf(f, id), itemId: id, widgetId: INVENTORY, option: "Drink" }]);
+  h.tick(f);
+}
+async function confirm(f) {
+  await f.connection.dispatch([{ type: "widget_action", widgetId: (SELECTION << 16) | CONFIRM, groupId: SELECTION, childId: CONFIRM, buttonNum: 1 }]);
+  h.tick(f);
+}
+
+test("each drink of the goblin potion sends its two lines as spam", async (t) => {
+  const f = actor(t, { stage: POTION_STAGE, at: [2582, 9849, 0], items: [I.GOBLIN_POTION_4_] });
+  for (const [dose, next, line] of [
+    [I.GOBLIN_POTION_4_, I.GOBLIN_POTION_3_, "You have 3 doses of potion left."],
+    [I.GOBLIN_POTION_3_, I.GOBLIN_POTION_2_, "You have 2 doses of potion left."], // 1694 tick 951, 1702 tick 4726
+    [I.GOBLIN_POTION_2_, I.GOBLIN_POTION_1_, "You have 1 dose of potion left."], // 1694 tick 1661
+    [I.GOBLIN_POTION_1_, I.VIAL, "You have finished your potion."], // 1702 tick 4529
+  ]) {
+    f.messages.length = 0;
+    await drink(f, dose);
+    await confirm(f);
+    assert.deepEqual(f.messages.map(({ type, text }) => [type, text]), [
+      [core.ChatType.SPAM, "You drink some of your goblin transmogrification potion."], [core.ChatType.SPAM, line],
+    ]);
+    assert.deepEqual([count(f, dose), count(f, next)], [0, 1]);
+  }
+});
+
+/** A player past the Barcrawl who clicks the "Automatically smash empty vials" setting `clicks` times. */
+function smasher(t, items, clicks) {
+  const f = actor(t, { stage: POTION_STAGE, at: [2582, 9849, 0], items, done: ["alfred-grimhands-barcrawl"] });
+  for (let i = 0; i < clicks; i++) h.PM.emitCustomEvent("settings:setting-clicked", { player: f.player, settingId: AUTO_SMASH_SETTING });
+  assert.equal(f.player.getPacketSender().getVarbit(AUTO_SMASH_VARBIT), clicks % 2);
+  f.messages.length = 0;
+  return f;
+}
+const spamLines = (...lines) => lines.map((line) => [core.ChatType.SPAM, line]);
+const DRINK_LINE = "You drink some of your goblin transmogrification potion.";
+
+test("with automatic vial smashing on, the last dose leaves no vial and says so", async (t) => {
+  const f = smasher(t, [I.GOBLIN_POTION_1_], 1);
+  await drink(f, I.GOBLIN_POTION_1_);
+  await confirm(f);
+  // 1702 tick 4529: the three lines in this order, and the potion's slot is empty.
+  assert.deepEqual(f.messages.map(({ type, text }) => [type, text]), spamLines(DRINK_LINE, "You have finished your potion.",
+    "You quickly smash the empty vial using the trick a Barbarian taught you."));
+  assert.deepEqual([count(f, I.GOBLIN_POTION_1_), count(f, I.VIAL), f.player.getInventory().getFreeSlots()], [0, 0, 28]);
+});
+
+test("with automatic vial smashing turned off again, the last dose leaves its vial", async (t) => {
+  const f = smasher(t, [I.GOBLIN_POTION_1_], 2);
+  await drink(f, I.GOBLIN_POTION_1_);
+  await confirm(f);
+  assert.deepEqual(f.messages.map(({ type, text }) => [type, text]), spamLines(DRINK_LINE, "You have finished your potion."));
+  assert.deepEqual([count(f, I.GOBLIN_POTION_1_), count(f, I.VIAL)], [0, 1]);
+});
+
+test("with automatic vial smashing on, an earlier dose smashes nothing", async (t) => {
+  const f = smasher(t, [I.GOBLIN_POTION_2_], 1);
+  await drink(f, I.GOBLIN_POTION_2_);
+  await confirm(f);
+  assert.deepEqual(f.messages.map(({ type, text }) => [type, text]), spamLines(DRINK_LINE, "You have 1 dose of potion left."));
+  assert.deepEqual([count(f, I.GOBLIN_POTION_2_), count(f, I.GOBLIN_POTION_1_), count(f, I.VIAL)], [0, 1, 0]);
+});
+
+test("the potion with something worn answers with a box", async (t) => {
+  const f = actor(t, { stage: POTION_STAGE, at: [2582, 9849, 0], items: [I.GOBLIN_POTION_3_] });
+  f.player.getEquipment().setItem(core.Equipment.WEAPON_SLOT, new core.Item(I.BRONZE_DAGGER, 1));
+  await drink(f, I.GOBLIN_POTION_3_);
+  const box = h.shown(f);
+  assert.equal(box.who, "StatementDialogue");
+  assert.equal(box.text, "You must unequip all of your items before transforming into a goblin so that they don't get damaged.");
+  assert.notEqual(f.player.getInterfaceId(), SELECTION);
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+});
+
+test("the sphere crate plays its search and shows the sphere, once", async (t) => {
+  const f = actor(t, { stage: TEMPLE_STAGE, at: [3757, 4340, 0], mail: I.BLACK_GOBLIN_MAIL });
+  await h.clickObject(f, CRATE, [3757, 4342]);
+  const { who, text } = h.shown(f);
+  assert.deepEqual([who, text], ["ItemStatementDialogue", "You find one of Oldak's moving-over-distance spheres in the crate."]);
+  assert.equal(f.player.getDialogueManager().getCurrent().itemId, I.DORGESH_KAAN_SPHERE);
+  assert.deepEqual(f.animations.at(-1), { tick: f.tick, id: CRATE_ANIMATION });
+  assert.ok(f.calls.some((call) => call.name === "sendSoundEffect" && call.args[0] === CRATE_SOUND && call.tick === f.tick));
+  await h.continueLine(f);
+  assert.equal(h.shown(f), null);
+  await h.clickObject(f, CRATE, [3757, 4342]);
+  assert.equal(h.shown(f), null);
+  assert.equal(count(f, I.DORGESH_KAAN_SPHERE), 1);
+});
+
+test("Aggie bleaches the mail and the box shows it white", async (t) => {
+  const f = actor(t, { stage: KEYS_STAGE, at: [3084, 3260, 0], items: [I.BLACK_GOBLIN_MAIL, I.WHITEFISH] });
+  f.player.getInventory().add(new core.Item(I.COINS, 6), false);
+  const aggie = h.spawn(f, AGGIE_OUTSIDE, [3084, 3261, 0]);
+  await f.connection.dispatch([{
+    type: "inventory_use_on", slot: slotOf(f, I.BLACK_GOBLIN_MAIL), itemId: I.BLACK_GOBLIN_MAIL, target: { kind: "npc", id: aggie.getIndex() },
+  }]);
+  for (let i = 0; i < 20 && h.shown(f)?.who !== "ItemStatementDialogue"; i++) {
+    if (h.shown(f)) await h.continueLine(f);
+    else h.tick(f);
+  }
+  const { who, text } = h.shown(f);
+  assert.deepEqual([who, text], ["ItemStatementDialogue", "You hand the goblin mail, whitefish, and payment to Aggie. " +
+    "She uses the whitefish to remove the dye from the goblin mail and then hands it back to you."]);
+  assert.equal(f.player.getDialogueManager().getCurrent().itemId, I.WHITE_GOBLIN_MAIL);
+  assert.deepEqual([I.WHITE_GOBLIN_MAIL, I.BLACK_GOBLIN_MAIL, I.WHITEFISH, I.COINS].map((id) => count(f, id)), [1, 0, 0, 1]);
+  await h.continueLine(f);
+  h.ticks(f, 2);
+  assert.equal(h.shown(f), null, "the talk is over");
+});
+
+test("High Priest Bighead stands at 3744,4328", async (t) => {
+  const f = actor(t, { stage: TEMPLE_STAGE, at: [3744, 4310, 0] });
+  const [bighead] = [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && npc.getId() === BIGHEAD);
+  assert.deepEqual([bighead.getLocation().getX(), bighead.getLocation().getY()], [3744, 4328]);
+});

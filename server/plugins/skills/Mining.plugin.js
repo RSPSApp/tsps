@@ -22,7 +22,7 @@ const DaeyaltEssence = require("./mining/DaeyaltEssence.Mining");
 const DenseRunestone = require("./mining/DenseRunestone.Mining");
 const InfernalShaleDeposit = require("./mining/InfernalShaleDeposit.Mining");
 const RubiumDeposit = require("./mining/RubiumDeposit.Mining");
-const { pauseForLevelUp, modalPause, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
+const { pauseForLevelUp, modalPause, scaledTicks, actionInterval, actionExperience, giveBonusItem } = require("./SkillActions");
 const SkillingTimer = require("./SkillingTimer");
 
 // rsprox recordings: a mined-out rock becomes "rocks1"/"rocks2" (the digit of the rock's own gameval,
@@ -924,8 +924,8 @@ function firstRollTick(player, pickaxe, rock) {
   const ready = SkillingTimer.readyAt(player, miningTick) ?? 0;
   // Weiss salt (rsprox recording 1634): with the timer clear the first roll is a full `rollTicks` after arrival
   // (3 after the swing); a running timer is waited out as elsewhere (a roll 2 ticks after the next click).
-  if (rock.rollTicks && ready <= miningTick) return miningTick + rock.rollTicks;
-  return Math.max(miningTick + FIRST_ROLL_DELAY_TICKS, ready);
+  if (rock.rollTicks && ready <= miningTick) return miningTick + scaledTicks(pluginApi, "Mining", rock.rollTicks);
+  return Math.max(miningTick + scaledTicks(pluginApi, "Mining", FIRST_ROLL_DELAY_TICKS), ready);
 }
 
 /** Mining's chat lines are spam (rsprox captures), except where a rock was recorded otherwise. */
@@ -1482,6 +1482,9 @@ function pauseMining(event) {
 
 module.exports = {
   name: "Mining",
+  config: {
+    "Mining:tickRateMultiplier": require("./SkillActions").tickRateConfig("mining attempts, including shooting stars, except dense runestone and saltpetre"),
+  },
   description: "Mining: rocks and ores with pickaxes, respawn timers and depleted rocks, plus events other content uses for pickaxe and ore checks.",
   PICKAXES,
   PICKAXES_DESC,

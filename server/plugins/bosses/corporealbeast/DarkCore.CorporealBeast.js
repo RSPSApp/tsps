@@ -88,8 +88,14 @@ function jump(state, player) {
   }
 }
 
+/** "corporeal-beast:core-fed-or-killed" { npc }: this Beast's core leeched from someone, or was killed. */
+function announceFedOrKilled(corp) {
+  Shared.api().emitCustomEvent("corporeal-beast:core-fed-or-killed", { npc: corp });
+}
+
 function leech(state, players) {
   const { HitDamage, HitMask } = Shared.core();
+  announceFedOrKilled(state.corp);
   for (const player of players) {
     const amount = Math.min(player.getHitpoints(), Shared.randomInclusive(LEECH.min, LEECH.max));
     player.getCombat().getHitQueue().addPendingDamage([new HitDamage(amount, HitMask.RED)]);
@@ -105,6 +111,7 @@ function remove(state) {
 
 function tickCore(state) {
   const { npc, corp } = state;
+  if (npc.getHitpoints() <= 0) announceFedOrKilled(corp);
   if (corp.getHitpoints() <= 0 || !corp.isRegistered() || npc.getHitpoints() <= 0 || !npc.isRegistered()) {
     remove(state);
     return;

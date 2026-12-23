@@ -37,6 +37,7 @@ Public recordings, all normal worlds, each playing the quest from start to end. 
 - **fixed** Workbench, shelves and stuck-pickaxe hand-outs were chat lines; the captures show item boxes.
 - **fixed** "It really doesn't, but you let Gordon continue." was skipped (the transcript marks it an action); the captures show it as a fur head item box.
 - **fixed** Red and yellow dye ground spawns on the shelves' tile (1240,3688) do not exist in any capture; removed.
+- **fixed** Taking the stuck pickaxe plays its sound (2733) and leaves bare rocks (40366) for 49 ticks (1692 t1156-1205), and only a player who owns no bronze pickaxe gets one (Wiki), as often as they lose it. Open: no public recording shows what a player who owns one is told; "You already have a pickaxe." is ours.
 - **fixed** Workbench 40364 "You can't reach that!": the shed door was shut. With door 1561 (1246,3697) open, as in capture 1692, the search works.
 - **fixed** Varbit 694 now reads 1 after relog (varp 2851 = 1634, capture 1692's final value).
 - **fixed** Farmhouse door 24369 did not open until the generic reverse-ID door catalog fix.

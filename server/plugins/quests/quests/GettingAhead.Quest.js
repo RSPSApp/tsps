@@ -145,10 +145,14 @@ module.exports = function registerGettingAheadQuest(api) {
   const MET_GORDON_LINE = "When we heard, we decided to come up here and start up our own farm.";
   const COINS_PENDING_ATTRIBUTE = "quest.getting_ahead.coins-pending";
   const COINS_CLAIMED_ATTRIBUTE = "getting-ahead:coins-claimed";
-  const PICKAXE_TAKEN_ATTRIBUTE = "quest.getting_ahead.pickaxe-taken";
   const NAILS_TAKEN_ATTRIBUTE = "getting-ahead:nails-taken";
   const FINISH_PENDING_ATTRIBUTE = "getting-ahead:inspection-pending";
   const TANNING_UNLOCKED_ATTRIBUTE = "getting-ahead:tanning-unlocked";
+  const { Bank, TimedObjectReplacementTask } = api.core;
+  const TAKE_PICKAXE_SOUND = 2733; // the sound of the Rimmington spade as well (SceneryTake.plugin.js)
+  /** The two takes on record: these rocks (rsprox.net 1692 t1156-1205) and their twin near Sophanem (331 t17155-17204). */
+  const PICKAXE_RETURNS_TICKS = 49;
+  let bareRocks = false;
   const BEASTS = new WeakMap(), lairs = new WeakMap(), actions = new WeakMap(), scenes = new WeakMap();
   const FLOATER_UID = (161 << 16) | 1;
   const STAGE_BY_LINE = new Map([
@@ -896,20 +900,33 @@ module.exports = function registerGettingAheadQuest(api) {
     player.getPacketSender().sendVarbit(9684, 1);
     itemBox(player, ItemIdentifiers.IRON_NAILS, "You take some iron nails from the workbench.");
   }
-  /** ga_rocks_pickaxe at the Kebos mine: the stuck pickaxe, one per player. */
-
+  /**
+   * ga_rocks_pickaxe at the Kebos mine: the stuck pickaxe, and the bare rocks in its place for a while
+   * (docs/quests/getting-ahead/README.md). The Wiki gives it only to a player who owns none; no recording shows what one
+   * who does is told, so the line is ours.
+   */
   function takePickaxe(event) {
-    const { player } = event;
+    const { player, object } = event;
     event.handled = true;
-    if (Number(player.getAttribute(PICKAXE_TAKEN_ATTRIBUTE)) === 1) {
-      return;
-    }
+    if (!object || bareRocks) return;
     if (player.getInventory().getFreeSlots() < 1) {
       player.sendMessage("You don't have enough inventory space.");
       return;
     }
-    player.setAttribute(PICKAXE_TAKEN_ATTRIBUTE, 1);
+    if (Bank.owns(player, ItemIdentifiers.BRONZE_PICKAXE)) {
+      player.sendMessage("You already have a pickaxe.");
+      return;
+    }
+    bareRocks = true;
     player.getInventory().adds(ItemIdentifiers.BRONZE_PICKAXE, 1);
+    player.getPacketSender().sendSoundEffect(TAKE_PICKAXE_SOUND, 1, 0);
+    const bare = new GameObject(ObjectIdentifiers.ROCKS_97, object.getLocation().clone(), object.getType(), object.getFace(), null);
+    TaskManager.submit(new (class extends TimedObjectReplacementTask {
+      stop() {
+        super.stop();
+        bareRocks = false;
+      }
+    })(object, bare, PICKAXE_RETURNS_TICKS, true));
     itemBox(player, ItemIdentifiers.BRONZE_PICKAXE, "You take a bronze pickaxe from the rocks.");
   }
 
@@ -1149,7 +1166,6 @@ module.exports = function registerGettingAheadQuest(api) {
   api.persistAttribute(MET_GORDON_ATTRIBUTE);
   api.persistAttribute(COINS_PENDING_ATTRIBUTE);
   api.persistAttribute(COINS_CLAIMED_ATTRIBUTE, 0);
-  api.persistAttribute(PICKAXE_TAKEN_ATTRIBUTE);
   api.persistAttribute(NAILS_TAKEN_ATTRIBUTE, 0);
   api.persistAttribute(FINISH_PENDING_ATTRIBUTE, 0);
   api.persistAttribute(TANNING_UNLOCKED_ATTRIBUTE, 0);

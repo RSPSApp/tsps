@@ -487,22 +487,27 @@ module.exports = function registerMonksFriendQuest(api) {
       && location?.z === HIDDEN_LADDER_LOCATION.getZ();
   }
 
-  /** The ladders into and out of the thieves' cave. */
-  function handleLadderInteraction(event) {
+  /**
+   * The ladders into and out of the thieves' cave, claimed from Ladders, which climbs them. Both ways play its
+   * climb-up animation (828): rsprox.com 29dea3267cbf4eecba1aada91edf2acd ticks 579-582 down, 618-621 up.
+   */
+  function claimLadder(request) {
+    const { player, object, objectId } = request;
+    const location = object?.getLocation?.();
+    if (request.handled || !location) return;
+    // 16680 is a common dungeon-entrance ladder; only our spawned circle one counts.
+    const destination = objectId === HIDDEN_LADDER_LOC_ID && isHiddenLadder(location) ? CAVE_LADDER_DESTINATION
+      : objectId === CAVE_LADDER_LOC_ID && isCaveLadder(location) ? CAVE_LADDER_RETURN
+        : null;
+    if (!destination) return;
+    api.emitCustomEvent("ladders:climbUp", { player, destination });
+    request.handled = true;
+  }
+
+  function handleBalloonInteraction(event) {
     const { objectId, player } = event;
     if (objectId >= FIRST_BALLOON && objectId < FIRST_BALLOON + BALLOON_COLOURS && event.clickType === 1
-      && burstBalloon(player, event.location)) {
-      event.handled = true;
-      return;
-    }
-    // 16680 is a common dungeon-entrance ladder; only our spawned circle one counts.
-    if (objectId === HIDDEN_LADDER_LOC_ID && isHiddenLadder(event.location)) {
-      player.moveTo(CAVE_LADDER_DESTINATION.clone());
-      event.handled = true;
-    } else if (objectId === CAVE_LADDER_LOC_ID && isCaveLadder(event.location)) {
-      player.moveTo(CAVE_LADDER_RETURN.clone());
-      event.handled = true;
-    }
+      && burstBalloon(player, event.location)) event.handled = true;
   }
 
   // No fixed starting value (a wall-clock deadline), but it must survive relog.
@@ -527,6 +532,7 @@ module.exports = function registerMonksFriendQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
-  api.onObjectInteraction(handleLadderInteraction);
+  api.onObjectInteraction(handleBalloonInteraction);
+  api.onCustomEvent("ladders:climb", claimLadder);
   api.registerArea(createStoneCircleArea());
 };

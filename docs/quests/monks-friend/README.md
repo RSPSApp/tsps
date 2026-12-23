@@ -25,6 +25,22 @@ Fresh natural route to the party and completion with exact rewards once. A later
 
 - **fixed** Normal-rune payment came too late (after the party).
 - **fixed** Named Monk dialogue variants were unreachable.
+- **fixed** (2026-12-22) The cave's ladder moved the player at once with no animation, and the circle's ladder played 827. Live plays 828 for both and moves the player a tick later.
+
+## Ladder timing
+
+Ticks from the player's last step (or, standing beside it, from the click) in public rsprox.com recordings on normal worlds. Down lands on 2561,9621 and up on 2561,3221.
+
+| Recording | Down (16680): animation, move | Up (17385): animation, move |
+|---|---|---|
+| [29dea326](https://rsprox.com/recordings/29dea3267cbf4eecba1aada91edf2acd/?from=575&to=625#t579) (rev 241) | t579: +2, +3 | t618: +2, +3 |
+| [0dba39ab](https://rsprox.com/recordings/0dba39ab814c4739a04638b69b08c918/?from=3280&to=3345#t3289) (rev 241) | t3289: +2, +3 | t3337: +2, +3 |
+| [2eb3dce4](https://rsprox.com/recordings/2eb3dce4281d41f5bdb5b7a54ad9d273/?from=1840&to=1900#t1849) (rev 241) | standing, t1849: +1, +2 | t1895: +2, +3 |
+| [2ffabf3c](https://rsprox.com/recordings/2ffabf3c62dd482587cd002761c781e9/?from=27630&to=27690#t27637) (rev 242) | standing, t27637: 0, +1 | t27685: +2, +3 |
+| [35a6a565](https://rsprox.com/recordings/35a6a5651a824063a17fb1a434cc158e/?from=525&to=580#t531) (rev 243) | standing, t531: +1, +2 | t572: +2, +3 |
+| [64d3e30e](https://rsprox.com/recordings/64d3e30e43ad471484756cf1939fcdfe/?from=360&to=415#t367) (rev 243) | standing, t367: +1, +2 | t411: +2, +3 |
+
+A click is logged when the client sends it, so a standing climb starts on the first tick that reads it.
 
 ## When the stage changes
 

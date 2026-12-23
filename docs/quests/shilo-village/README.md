@@ -105,10 +105,20 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
   t4086-4093, up t4891-4897). Each bone is sequence 832 with an object box and a per-player door leaf (2248-2250);
   after the third the doors open by themselves (2251/2252, sound 46) and walk the player in (t4591-4599). The
   tomb exit's Open is always locked; the bone key lets the player out (t4902-4911).
-- **Nazastarool.** The dolmen's box with a camera shake and sound 1678; the zombie at 2890,9486 six ticks after
-  its continue, "Who dares disturb Rashiliyia's rest?" then "I am Nazastarool! Prepare to die!" (t4605-4616). Each
-  death box comes seven ticks after the death animation, and the next form a tick after its continue (skeleton
-  2895,9485, ghost 2893,9484). No form drops the remains: after the ghost, the chat lines, then the two boxes,
+- **Nazastarool.** The dolmen's box with a camera shake and sound 1678; the zombie six ticks after its continue, "Who
+  dares disturb Rashiliyia's rest?" then "I am Nazastarool! Prepare to die!" (t4605-4616). Each death box comes seven
+  ticks after the death animation, and the next form rises on the tick that box closes (be4024c7 t2265, t2326; 59a6ff70
+  t5465, t5512; 961aabd8 t756, t823; 491323d8 t4789). They rise on varying tiles round the dolmen: thirteen different
+  tiles in this capture's three rises and twelve on rsprox.com, normal worlds
+  ([be4024c7](https://rsprox.com/recordings/be4024c7792b44e69dfc38272648832b/) t2135, t2265, t2326,
+  [59a6ff70](https://rsprox.com/recordings/59a6ff70e49b49f29d121f34b536292e/) t5415, t5465, t5512,
+  [961aabd8](https://rsprox.com/recordings/961aabd82f464a089db149b78f3ab163/) t648, t756, t823, all revision 243, and
+  [491323d8](https://rsprox.com/recordings/491323d8b48845ae80855a6025cdb6b3/) t4556, t4726, t4789, 242). Ours picks one
+  of the thirteen for every form. The six ticks after the dolmen's own box differ from the recordings: see Not covered.
+  Between a form's fall and its box, a click on the dolmen opens the dolmen's box again; live does so on four of seven
+  recorded clicks (see Not covered). The shake ends eleven ticks after the dolmen's box (be4024c7 t2330, t2421; 961aabd8
+  t649, t757, t825), or as he rises if that is later (four of the five rises under Not covered). The dead form lies
+  there until its box (be4024c7 t2258). No form drops the remains: after the ghost, the chat lines, then the two boxes,
   and an owned ground item 609 on 2893,9487 for 200 ticks (t4837-4842). Taking it sets 14 (t4850).
 - **The ending.** The remains on Bervirius' dolmen: the object box, the mist at 2767,9367, Rashiliyia (5352) for
   her two lines, then "Without warning the spirit of Rashiliyia disappears.", the mist again and the completion
@@ -155,7 +165,18 @@ palm trees' Search, t3972), 2 hillside entrance. The palm trees themselves stay,
 - Not captured: the smashed table and raft, the waterfall rocks, reading or dropping the stone-plaque, dropping the crystal, pommel or beads, the loose rocks' falling ceiling.
 - Yanni's fifth quote-menu option ("Is there anything else interesting to do around here?") lives on One Small
   Favour's page; the stage-9 Trufitus lines that differ from stage 8 are not split out.
-- Live keeps a dead Nazastarool form standing until its box; ours removes it at the death.
+- When a form rises after the dolmen's own box: ours takes six ticks from the tick the box closes, and none of the five
+  rises on rsprox.com does. Four take five (59a6ff70 t5410 to t5415, 961aabd8 t643 to t648, 491323d8 t4551 to t4556 and
+  t4721 to t4726) and one takes seven (be4024c7 t2128 to t2135). No recording shows why they differ. This capture has six
+  from the continue (t4606 to t4612). In 59a6ff70, 491323d8 (both) and be4024c7 the shake ends on that rise, so ours ends
+  it a tick off as well.
+- The dolmen clicked between a form's death and its box: live opens the dolmen's box on four recorded clicks (54, 58, 84
+  and 98 ticks after the form rose: be4024c7 t2319, 961aabd8 t814, be4024c7 t2410, 961aabd8 t746) and says "The dolmen
+  remains silent." on three (114, 119 and 122: 961aabd8 t937, be4024c7 t2254, t2257). No recording shows why: the ticks
+  since the form rose, the ticks since the player's first cast at it and the number of casts each separate the two
+  groups. Ours always opens the box.
+- Ours, with no public recording: "The dolmen remains silent." while a form rises or fights, and a rise, a death box or
+  the curse still to come being off once the player has left the tomb or died (the dolmen goes on from the forms beaten).
 
 ## Runs
 

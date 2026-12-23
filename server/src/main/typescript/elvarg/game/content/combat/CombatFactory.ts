@@ -612,7 +612,10 @@ export class CombatFactory {
             }
         } else if (attacker.isPlayer() && target.isNpc()) {
             if (target.getAsNpc().getOwner() != null && target.getAsNpc().getOwner() != attacker.getAsPlayer()) {
-                attacker.getAsPlayer().sendMessage("This npc was not spawned for you.");
+                // `combat:not-owner` { player, npc, message }: content with its own line for it sets `message`.
+                const refusal = { player: attacker.getAsPlayer(), npc: target.getAsNpc(), message: "This npc was not spawned for you." };
+                PluginManager.emitCustomEvent("combat:not-owner", refusal);
+                attacker.getAsPlayer().sendMessage(refusal.message);
                 return false;
             }
         }

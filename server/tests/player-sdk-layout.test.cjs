@@ -12,8 +12,7 @@
 //   2. a method has one home (installing a second one of the same name throws);
 //   3. requires point one way: read <- queries <- actions, write <- actions; no client file requires admin/, plan/ or llm/, and the one
 //      door from the client folders to the game's core is core/Core.PlayerSdk;
-//   4. nothing but the plugin file, the generated reference and Sdk.PlayerSdk.js (the path the browser host's build checks) sits beside
-//      the folders.
+//   4. nothing but the plugin file and the generated reference sits beside the folders.
 
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -88,10 +87,9 @@ test("one topic per file: a folder's files have distinct topics, and a method is
   assert.equal(new Set(titles).size, titles.length, "two files of one folder share a topic");
 });
 
-test("every top-level file is the plugin, a generated reference or the browser host's path: the rest sits in a folder", () => {
+test("every top-level file is the plugin or a generated reference: the rest sits in a folder", () => {
   const top = fs.readdirSync(SDK, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name).sort();
-  assert.deepEqual(top, ["API.md", "PlayerSdk.plugin.js", "Sdk.PlayerSdk.js", "llm-tools.json"]);
-  assert.equal(require("../plugins/player-sdk/Sdk.PlayerSdk").PlayerSDK === require("../plugins/player-sdk/runtime/Sdk.PlayerSdk").PlayerSDK, true);
+  assert.deepEqual(top, ["API.md", "PlayerSdk.plugin.js", "llm-tools.json"]);
   const folders = fs.readdirSync(SDK, { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   assert.deepEqual(folders, ["admin", "client", "core", "data", "llm", "plan", "runtime"]);
   const client = fs.readdirSync(path.join(SDK, "client"), { withFileTypes: true }).map((entry) => entry.name).sort();

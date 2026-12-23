@@ -13,6 +13,7 @@ const Common = require("./Common.ShellbaneGryphon");
 const { Fight } = require("./Fight.ShellbaneGryphon");
 const Nama = require("./Nama.ShellbaneGryphon");
 const Scoreboard = require("./Scoreboard.ShellbaneGryphon");
+const Achievements = require("./CombatAchievements.ShellbaneGryphon");
 
 const CAVE_ATTRIBUTE = "shellbane-gryphon:cave";
 
@@ -24,6 +25,8 @@ class Cave {
     this.area = new CaveArea(this);
     this.boss = null;
     this.fight = null;
+    /** This visit's kills, for the Combat Achievements. */
+    this.visit = null;
     this.respawning = false;
     const area = this.area;
     /** The whirlwinds: objects in this copy only. */
@@ -156,6 +159,7 @@ function goIn(player) {
   const current = player.getArea?.();
   if (current && current !== cave.area) current.leave(player, false);
   cave.area.enter(player);
+  Achievements.entered(cave);
   cave.spawnBoss();
   return cave;
 }

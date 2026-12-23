@@ -15,7 +15,7 @@ module.exports = function registerDragonDaggerSpecialAttack(api) {
       CombatSpecial.drain(character, DRAIN);
       character.performAnimation(ANIMATION);
       character.performGraphic(GRAPHIC);
-      Sounds.sendSound(character, Sound.DRAGON_DAGGER_SPECIAL);
+      Sounds.sendSoundToFighters(character, target, Sound.DRAGON_DAGGER_SPECIAL); // rsprox 241/900122 tick 492
     }
   }
 

@@ -1169,6 +1169,7 @@ test('Tourist Trap registered before Tribal Totem releases the real mansion ches
     const tribal = runtime.getRegisteredQuests().findLast(entry => entry.key === 'tribal_totem');
     const player = makePlayer('shared-chest-owner');
     player.setLocation(2639, 3324, 1);
+    player.getMovementQueue = () => ({ didMovePreviousCycle: () => false }); // already beside the chest
     tribal.setStage(player, 4);
     const dispatch = (object, option) => {
       const definition = object.getDefinition();

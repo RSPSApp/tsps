@@ -58,7 +58,7 @@ module.exports = function registerPryingTimesQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, questClosed, refreshQuestList, loadTranscripts, startTranscript } = require("../QuestRuntime");
   const portTasks = require("../../skills/sailing/porttasks/Common.PortTasks");
   portTasks.init(api);
 
@@ -252,6 +252,7 @@ module.exports = function registerPryingTimesQuest(api) {
     const pandemonium = { player, key: "pandemonium", complete: false };
     api.emitCustomEvent("quest:is-complete", pandemonium);
     return (
+      !questClosed(api, player, "prying_times") &&
       skills.getMaxLevel(Skill.SMITHING) >= START_LEVEL_SMITHING &&
       skills.getMaxLevel(Skill.SAILING) >= START_LEVEL_SAILING &&
       knightsSwordComplete(player) &&

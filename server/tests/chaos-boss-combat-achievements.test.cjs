@@ -213,10 +213,12 @@ test('Hoarder and The Flincher: a passer-by it disarmed or hit, not in the kill,
 test('Hoarder: Madness that takes nothing (a full inventory, or nothing worn) still completes it', () => {
   const full = createPlayer({ worn: { 3: 861 }, freeSlots: 0 });
   const bare = createPlayer();
-  const npc = elemental([full, bare]);
-  madness(npc, full);
-  madness(npc, bare);
-  kill(npc, full, [full, bare]);
+  for (const killer of [full, bare]) {
+    const npc = elemental([full, bare]);
+    madness(npc, full);
+    madness(npc, bare);
+    kill(npc, killer, [full, bare]);
+  }
   assert.deepEqual([done(full, 'Hoarder'), done(bare, 'Hoarder')], [true, true]);
 });
 

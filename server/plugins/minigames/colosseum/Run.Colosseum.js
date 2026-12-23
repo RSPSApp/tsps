@@ -609,6 +609,7 @@ class ColosseumRun {
         if (!npc.__colosseumDied) {
           npc.__colosseumDied = true;
           Hazards.enemyDied(this, npc, kind);
+          CombatAchievements.enemyDied(this, npc);
         }
         if (!npc.isRegistered()) {
           this.npcs.delete(npc);
@@ -624,7 +625,7 @@ class ColosseumRun {
     }
     Enemies.tendWarband(this);
     Enemies.tendManticores(this);
-    Enemies.tendMinotaurs(this, this.waveTicks);
+    if (Enemies.tendMinotaurs(this, this.waveTicks) > 0) CombatAchievements.minotaurHealed(this);
     Effects.tick(this);
     Hazards.tick(this);
     Sol.tick(this);

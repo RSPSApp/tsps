@@ -119,7 +119,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     TemplatedInstanceArea,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, standsIn } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, {});
   const CAPTURE_TEMPLATES = require("../data/temple-of-the-eye-templates.json").scenes;
   const ARRIVAL_VARIANT = "enter-the-gate-temple-of-the-eye-cutscene";
@@ -4346,7 +4346,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     cinematicTabs.delete(player);
     incantationPlaying.delete(player);
     // The incantation's copy has a real tile to come back to.
-    if (currentSceneKind(player) === "incantation") leaveIncantation(player);
+    if (currentSceneKind(player) === "incantation" && standsIn(sceneAreasFor(player).incantation, player)) leaveIncantation(player);
     Scenes.cancel(player);
     assemblingGuardian.delete(player);
     stopTutorialAction(player);

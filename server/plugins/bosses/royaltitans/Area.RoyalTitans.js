@@ -235,7 +235,8 @@ function leave(player, area, logout) {
   CombatAchievements.left(player, session);
   Hud.dropFor(player);
   player.getCombat().getHitQueue().clear();
-  if (!logout) {
+  // A death that ended as they left has already brought them out: they are saved at the respawn, not in the fight.
+  if (!logout || !core.AreaManager.inside(player.getLocation(), area)) {
     session.players = session.players.filter((member) => member !== player);
     player.setAttribute(INSIDE_ATTRIBUTE, false);
   }

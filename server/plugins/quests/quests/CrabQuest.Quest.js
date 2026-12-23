@@ -36,7 +36,7 @@ module.exports = function registerCrabQuestQuest(api) {
     NpcIdentifiers,
     Skill,
   } = api.core;
-  const { completionScrollKey, loadTranscripts, registerQuest, refreshQuestList, startTranscript } =
+  const { questClosed, completionScrollKey, loadTranscripts, registerQuest, refreshQuestList, startTranscript } =
     require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
   const { createQuestScenes } = require("../QuestScenes");
@@ -760,6 +760,7 @@ module.exports = function registerCrabQuestQuest(api) {
   function meetsRequirements(player) {
     const skills = player.getSkillManager();
     return (
+      !questClosed(api, player, "crab_quest") &&
       skills.getMaxLevel(Skill.SAILING) >= SAILING_REQUIREMENT &&
       skills.getMaxLevel(Skill.FISHING) >= FISHING_REQUIREMENT &&
       pandemoniumComplete(player)

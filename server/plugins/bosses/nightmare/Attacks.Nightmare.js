@@ -38,13 +38,28 @@ function inMeleeReach(npc, target, location) {
   return (tx !== 0 && sx === tx) || (ty !== 0 && sy === ty);
 }
 
+/** Whether the player's protection prayer, shuffled by her curse, is the one for `style`. */
+function stops(fight, player, style, prayer) {
+  return Boolean(prayer) && require("./Specials.Nightmare").blockedBy(fight, player, prayer) === style;
+}
+
 /** The damage multiplier for a style against the player's prayer (and her curse). */
 function prayerFactor(fight, player, style, prayer) {
-  const blocked = prayer ? require("./Specials.Nightmare").blockedBy(fight, player, prayer) : null;
+  const stopped = stops(fight, player, style, prayer);
   const { attacks } = Common.data;
-  if (fight.phosani) return blocked === style ? 0 : 1;
+  if (fight.phosani) return stopped ? 0 : 1;
   if (!prayer) return 1;
-  return blocked === style ? attacks.rightPrayer : attacks.wrongPrayer;
+  return stopped ? attacks.rightPrayer : attacks.wrongPrayer;
+}
+
+/**
+ * The perfection tasks go by the prayer, not the damage: a shot is judged as it leaves her, after the player's clicks of
+ * that tick (rsprox 552 tick 20640, Magic switched for Melee as her magic went out; 555 tick 417, a shot that then hit
+ * for nothing; Phosani's 554 tick 15721), her claws as they land (Phosani's 1156 tick 28767).
+ */
+function judgePrayer(fight, player, style) {
+  if (stops(fight, player, style, Common.protectedStyle(player))) return;
+  require("./CombatAchievements.Nightmare").hitOffPrayer(fight, player, style);
 }
 
 const PROTECTIONS = { magic: "PROTECT_FROM_MAGIC", ranged: "PROTECT_FROM_MISSILES", melee: "PROTECT_FROM_MELEE" };
@@ -92,7 +107,8 @@ function processPlayer(fight, player) {
   if (!shot || fight.tick !== shot.at || fight.stopped || !fight.boss.isRegistered()) return;
   if (shot.sent.has(player)) return;
   shot.sent.add(player);
-  const { spec } = shot;
+  const { spec, style } = shot;
+  judgePrayer(fight, player, style);
   const at = flight(fight.boss, player, spec);
   Common.projectile(fight.dream.area, Common.core.Projectile.centreOf(fight.boss), player.getLocation(), at);
   if (spec.impact) player.performGraphic(Common.graphic(spec.impact.id, { delay: at.end, height: spec.impact.height }));
@@ -117,6 +133,7 @@ function attack(fight, target) {
       if (fight.stopped || !boss.isRegistered()) return;
       for (const player of fight.players()) {
         if (!inMeleeReach(boss, target, player.getLocation())) continue;
+        judgePrayer(fight, player, "melee");
         Common.strike(boss, player, "melee", maxHit(fight, "melee"), 0, {
           accurate: true,
           prayed: (s, prayer) => prayerFactor(fight, player, s, prayer),
@@ -131,7 +148,7 @@ function attack(fight, target) {
   // player ends that tick on (1,306 of 1,479 captured shots where they had not moved, 173 where
   // they had and the target is the new tile). The boss's turn comes before the players' and would
   // aim at the tile before the step.
-  fight.shot = { at: fight.tick + spec.projectileTicks, spec, sent: new Set() };
+  fight.shot = { at: fight.tick + spec.projectileTicks, style, spec, sent: new Set() };
   // Her protection is read on the tick the shot appears, not on the landing: with the right
   // prayer on by then her hit is a zero (79-86% of 834/819 hits, none for more than 10), a
   // prayer switched on with the landing is worth nothing (26 of 49 magic and 22 of 49 ranged
@@ -143,6 +160,8 @@ function attack(fight, target) {
   fight.at(spec.hitTicks, () => {
     if (fight.stopped || !boss.isRegistered()) return;
     for (const player of fight.players()) {
+      // Prayers that ran out on the shot's tick went off after it was judged, and don't stop the hit either.
+      judgePrayer(fight, player, style);
       Common.strike(boss, player, style, maxHit(fight, style), 0, {
         prayed: (s, prayer) => prayerFactor(fight, player, s, prayer),
       });

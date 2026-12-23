@@ -31,12 +31,7 @@ module.exports = function registerGoblinDiplomacyQuest(api) {
   const ORANGE_GOBLIN_MAIL_ITEM_ID = ItemIdentifiers.ORANGE_GOBLIN_MAIL;
   const BLUE_GOBLIN_MAIL_ITEM_ID = ItemIdentifiers.BLUE_GOBLIN_MAIL;
   const GOBLIN_MAIL_ITEM_ID = ItemIdentifiers.GOBLIN_MAIL;
-  const BLUE_DYE_ITEM_ID = ItemIdentifiers.BLUE_DYE;
-  const ORANGE_DYE_ITEM_ID = ItemIdentifiers.ORANGE_DYE;
   const GOLD_BAR_ITEM_ID = ItemIdentifiers.GOLD_BAR;
-  const MAIL_ITEM_IDS = new Set([GOBLIN_MAIL_ITEM_ID, ORANGE_GOBLIN_MAIL_ITEM_ID, BLUE_GOBLIN_MAIL_ITEM_ID,
-    ItemIdentifiers.RED_GOBLIN_MAIL, ItemIdentifiers.GREEN_GOBLIN_MAIL, ItemIdentifiers.YELLOW_GOBLIN_MAIL,
-    ItemIdentifiers.PURPLE_GOBLIN_MAIL, ItemIdentifiers.BLACK_GOBLIN_MAIL, ItemIdentifiers.WHITE_GOBLIN_MAIL]);
 
   const GOBLIN_MAIL_CRATE_LOC_IDS = new Set([
     ObjectIdentifiers.CRATE_139,
@@ -566,33 +561,6 @@ module.exports = function registerGoblinDiplomacyQuest(api) {
   function handleBootstrap({ player }) { sync(player); }
   function handleStageChanged({ player, key }) { if (key === "goblin_diplomacy") sync(player); }
 
-  // Dye an ordinary goblin mail orange or blue. Mixing the orange dye is items/DyeMixing.plugin.js.
-  function handleItemOnItem(event) {
-    const used = event.usedItemId;
-    const with_ = event.usedWithItemId;
-    const mail = MAIL_ITEM_IDS.has(used) ? used : MAIL_ITEM_IDS.has(with_) ? with_ : null;
-    const pairsWith = dyeId => mail !== null && (used === dyeId || with_ === dyeId);
-    let dyeId;
-    let result;
-    if (pairsWith(ORANGE_DYE_ITEM_ID)) {
-      dyeId = ORANGE_DYE_ITEM_ID;
-      result = ORANGE_GOBLIN_MAIL_ITEM_ID;
-    } else if (pairsWith(BLUE_DYE_ITEM_ID)) {
-      dyeId = BLUE_DYE_ITEM_ID;
-      result = BLUE_GOBLIN_MAIL_ITEM_ID;
-    } else {
-      return;
-    }
-    const inventory = event.player.getInventory();
-    event.handled = true;
-    if (!has(event.player, dyeId) || !has(event.player, mail)) return;
-    inventory.deleteNumber(dyeId, 1);
-    inventory.deleteNumber(mail, 1);
-    inventory.adds(result, 1);
-    event.player.sendMessage(result === ORANGE_GOBLIN_MAIL_ITEM_ID ? "You dye the goblin mail orange." : "You dye the goblin mail blue.");
-    event.handled = true;
-  }
-
   // Search the village crates for spare goblin mail.
   function handleObjectInteraction(event) {
     if (!GOBLIN_MAIL_CRATE_LOC_IDS.has(event.objectId)) return;
@@ -653,7 +621,6 @@ module.exports = function registerGoblinDiplomacyQuest(api) {
   api.onCustomEvent("player:bootstrap-complete", handleBootstrap);
   api.onCustomEvent("npc-dialogue:action", handleDialogueAction);
   api.onItemOnNpc(handleItemOnNpc);
-  api.onItemOnItem(handleItemOnItem);
   api.onObjectInteraction(handleObjectInteraction);
   api.onPlayerLogin(refreshQuestsOnLogin);
   api.onPlayerLogout(handleLogout);

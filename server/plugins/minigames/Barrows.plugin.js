@@ -973,6 +973,7 @@ function searchChest(player, clickType) {
   run.looted = true;
   // One more than the interval: this same tick's processPlayer call counts the first tick down (617bcca1 t1357 -> t1407).
   state.collapseTicks = COLLAPSE_TICKS + 1;
+  runTasksAtChest(player, run);
   for (const item of rewards) {
     player.getInventory().forceAdd(player, item);
     pluginApi.emitCustomEvent("collection-log:obtain", { player, itemId: item.getId(), amount: item.getAmount() });
@@ -988,7 +989,7 @@ function searchChest(player, clickType) {
   // rsprox_transcripts/226/01694.txt:170767-170768: the diary's rune line (spam), then the count.
   if (diary.complete === true) spam(player, "You receive more runes for completing the hard tier of the Morytania achievement diary.");
   sender.sendMessage(`Your Barrows chest count is: <col=ff0000>${run.chests}</col>.`);
-  combatAchievementsAtChest(player, run);
+  pluginApi.emitCustomEvent("combat-achievements:kill", { player, monster: "Barrows", count: run.chests });
   // Then the jingle (after the area's track), the reward window, the shaking, and the overlay closes.
   sender.sendJingle(LOOT_JINGLE);
   showRewards(player, rewards);
@@ -1008,14 +1009,18 @@ function syncLootedShake(player, from, to) {
 const MELEE_BROTHERS = new Set([1, 2, 4, 5]); // Dharok, Guthan, Torag and Verac
 const ALL_BROTHERS = BROTHERS.length;
 
-/** The chest looted: its count, and the run's tasks (plugins/achievements/combatachievements/). */
-function combatAchievementsAtChest(player, run) {
+/**
+ * The looted run's own tasks (plugins/achievements/combatachievements/), told before the chest's other lines in all 7
+ * recorded chests that finished one: the collection log (227/01754 tick 10470), the diary's runes and the count
+ * (227/910663 tick 1945). "Can't Touch Me" is the first (227/910466 tick 16687); Faithless Crypt Run's place is ours.
+ * The tasks for the count itself come after it (227/910477 tick 30085).
+ */
+function runTasksAtChest(player, run) {
   const complete = (task) => pluginApi.emitCustomEvent("combat-achievements:complete", { player, task });
-  pluginApi.emitCustomEvent("combat-achievements:kill", { player, monster: "Barrows", count: run.chests });
   const killedAll = run.killed.length === ALL_BROTHERS;
+  if ([...MELEE_BROTHERS].every((index) => run.killed.includes(index)) && !run.meleeBrotherAttacked) complete("Can't Touch Me");
   if (killedAll && !run.brotherDamage) complete("Pray for Success");
   if (killedAll && !run.hadPrayer) complete("Faithless Crypt Run");
-  if ([...MELEE_BROTHERS].every((index) => run.killed.includes(index)) && !run.meleeBrotherAttacked) complete("Can't Touch Me");
 }
 
 /** "You have failed <task>: <reason>" (227/00550 ticks 28886, 29246, 28263), as the player's settings allow. */

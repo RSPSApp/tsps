@@ -430,7 +430,6 @@ test('fresh stage 0 reaches the Barrelchest hand-in through the registered handl
   h.npc(N.DR_FENKENSTRAIN, 'Talk-to');
   assert.equal(h.transcripts.at(-1).variant, 'talking-to-dr-fenkenstrain-at-harmony-island');
   h.setLocation(3791, 2873, 0);
-  h.dispatchObject(O.LOCKER_5, 'Open', new core.Location(3791, 2873, 0));
   h.dispatchObject(O.LOCKER_6, 'Search', new core.Location(3791, 2873, 0));
   h.condition('zfNp3_');
   h.action('5iPKK_');

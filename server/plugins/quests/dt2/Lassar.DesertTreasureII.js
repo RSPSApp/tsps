@@ -4,7 +4,7 @@
  * hands this module its Lassar objects, items, doors, dialogue steps and ticks. The fight itself is
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
-const { died, aboard } = require("../../world/Landing");
+const { died, aboard, onTheWay } = require("../../world/Landing");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 module.exports = function registerLassar(api, ctx) {
@@ -37,6 +37,8 @@ module.exports = function registerLassar(api, ctx) {
 
   const fade = (p, out) => sender(p).sendSubInterface?.(OVERLAY, FADE, 1,
     { postScripts: [{ scriptId: FADE_SCRIPT, args: out ? [0, 255, 0, 0, 50] : [0, 0, 0, 255, 50] }] });
+  /** The fade is still up on the overlay (and nothing else has taken it). */
+  const fadeUp = (p) => sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId === FADE;
   const minimap = (p, hidden) => sender(p).sendVarbit?.(MINIMAP_VARBIT, hidden ? 2 : 0);
   function freeze(p, frozen) {
     const movement = p.getMovementQueue?.();
@@ -166,7 +168,7 @@ module.exports = function registerLassar(api, ctx) {
   function switchRealm(p, toShadow, destination, patch = {}) {
     if (switching.has(p)) return;
     switching.add(p);
-    postKillHud.delete(p); // the transition takes the overlay
+    questHud.delete(p); // the transition takes the overlay
     const s = sender(p);
     s.sendSubInterface?.(OVERLAY, TRANSITION, 1);
     s.sendClientScript?.(2893, (TRANSITION << 16) | 1, (TRANSITION << 16) | 2, 38743, 0, -1, -1);
@@ -188,7 +190,7 @@ module.exports = function registerLassar(api, ctx) {
     });
     nextTicks(p, 4, () => {
       switching.delete(p);
-      if (toShadow) sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
+      if (toShadow) showQuestHud(p);
       else sender(p).closeSubInterface?.(OVERLAY);
     });
   }
@@ -886,7 +888,16 @@ module.exports = function registerLassar(api, ctx) {
     sound(p, 4311);
     fade(p, true);
     minimap(p, true);
+    const stillComing = onTheWay(p);
+    let left = false;
     nextTicks(p, 7, () => {
+      // Teleported out or dead meanwhile: they do not wake beside Ketla, and the scene is not told again.
+      if (!stillComing()) {
+        left = true;
+        if (fadeUp(p)) fade(p, false);
+        minimap(p, false);
+        return;
+      }
       p.moveTo(new core.Location(KETLA_TILE[0], KETLA_TILE[1], 0));
       update(p, { cameTo: true });
       ctx.ensureKetla?.(p);
@@ -897,7 +908,7 @@ module.exports = function registerLassar(api, ctx) {
       scenes.delete(p);
       freeze(p, false);
       sender(p).closeSubInterface?.(OVERLAY);
-      talk(p, N.KETLA, "the-whisperer-talking-to-ketla-after-coming-to");
+      if (!left) talk(p, N.KETLA, "the-whisperer-talking-to-ketla-after-coming-to");
     });
   }
   // rsprox 1703, 293586-294175 (ticks 15802-15829), counted from the fade: the cutscene starts at +2,
@@ -918,12 +929,27 @@ module.exports = function registerLassar(api, ctx) {
     scenes.add(p);
     freeze(p, true);
     fade(p, true);
+    // Teleported out or dead meanwhile, the scene ends for them: nothing more moves or tells them, and their last steps
+    // (the fade, the freeze) are still lifted. Their own moves below are taken into account.
+    let here = onTheWay(p);
+    let left = false;
+    const present = () => {
+      if (left || !here()) {
+        left = true;
+        clearCutscene(p);
+        return false;
+      }
+      return true;
+    };
     nextTicks(p, 2, () => {
+      if (!present()) return;
       minimap(p, true);
       p.moveTo(new core.Location(CUTSCENE_PLAYER[0], CUTSCENE_PLAYER[1], 0));
+      here = onTheWay(p);
     });
     nextTicks(p, 4, () => fade(p, false));
     nextTicks(p, 9, () => {
+      if (!present()) return;
       clearCutscene(p);
       const npc = api.spawnNpc?.({ id: CUTSCENE_NPC, x: CUTSCENE_TILE[0], y: CUTSCENE_TILE[1], z: 0, owner: p, ownerOnly: true, wanderRadius: 0 });
       if (!npc) return;
@@ -931,16 +957,19 @@ module.exports = function registerLassar(api, ctx) {
       npc.setPositionToFace?.(new core.Location(CUTSCENE_TILE[0] + 1, CUTSCENE_TILE[1] + 20, 0));
       if (core.Animation) npc.performAnimation?.(new core.Animation(CUTSCENE_SEQ));
     });
-    nextTicks(p, 10, () => showChapterTitle(p, "The Whisperer"));
+    nextTicks(p, 10, () => present() && showChapterTitle(p, "The Whisperer"));
     // 15827 (+25): dt2_lassar 42 with the fade out.
     nextTicks(p, 25, () => {
+      if (!present()) return;
       update(p, { cathedralEntered: true });
       fade(p, true);
     });
     nextTicks(p, 27, () => {
+      if (!present()) return;
       clearCutscene(p);
       ctx.markBossStarted(p);
       p.moveTo(new core.Location(FIGHT_LANDING[0], FIGHT_LANDING[1], 0));
+      here = onTheWay(p);
     });
     // 15830-15833: the fade in and the minimap at +28, the overlay closed at +30 and the sanity HUD
     // (834) opened in its place at +31, before the Odd Figure is disturbed.
@@ -954,7 +983,7 @@ module.exports = function registerLassar(api, ctx) {
     const fadeShown = () => [undefined, FADE].includes(sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId);
     nextTicks(p, 30, () => { if (fadeShown()) sender(p).closeSubInterface?.(OVERLAY); });
     nextTicks(p, 31, () => {
-      if (!stateOf(p).whispererDefeated && fadeShown()) sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
+      if (present() && !stateOf(p).whispererDefeated && fadeShown()) showQuestHud(p);
     });
   }
   function processCathedral(p, state, position) {
@@ -987,14 +1016,18 @@ module.exports = function registerLassar(api, ctx) {
     // back on the overlay until the player leaves Lassar.
     nextTicks(p, POST_KILL_HUD_DELAY, () => {
       if (!inLassar(here(p)) || inside(p) || switching.has(p)) return;
-      sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
-      postKillHud.add(p);
+      showQuestHud(p);
     });
   }
   const POST_KILL_HUD_DELAY = 6;
-  const postKillHud = new WeakSet();
-  function closePostKillHud(p) {
-    if (!postKillHud.delete(p)) return;
+  /** Players whose sanity HUD the chapter opened. It goes as they leave Lassar; in the fight the HUD is the boss plugin's. */
+  const questHud = new WeakSet();
+  function showQuestHud(p) {
+    sender(p).sendSubInterface?.(OVERLAY, SANITY_HUD, 1);
+    questHud.add(p);
+  }
+  function closeQuestHud(p) {
+    if (!questHud.delete(p) || inside(p)) return;
     if ((sender(p).getSubInterfaceAt?.(OVERLAY)?.groupId ?? SANITY_HUD) === SANITY_HUD) sender(p).closeSubInterface?.(OVERLAY);
   }
 
@@ -1024,7 +1057,7 @@ module.exports = function registerLassar(api, ctx) {
 
   function process({ player: p }) {
     if (!p) return;
-    if (postKillHud.has(p) && !inLassar(here(p))) closePostKillHud(p);
+    if (questHud.has(p) && (inside(p) || !inLassar(here(p)))) closeQuestHud(p);
     if (!inChapter(p)) return;
     const state = stateOf(p);
     if (!state.entered) return;
@@ -1264,7 +1297,7 @@ module.exports = function registerLassar(api, ctx) {
     clearCutscene(p);
     whispers.delete(p);
     picking.delete(p);
-    postKillHud.delete(p);
+    questHud.delete(p);
   }
 
   [I.SHADOW_BLOCKER, I.REVITALISING_IDOL, I.ANIMA_PORTAL, I.BASIC_SHADOW_TORCH, I.SUPERIOR_SHADOW_TORCH, I.PERFECTED_SHADOW_TORCH]

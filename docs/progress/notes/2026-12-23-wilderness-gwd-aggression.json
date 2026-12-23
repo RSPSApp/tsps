@@ -1,0 +1,9 @@
+{
+  "item": "Combat, prayers & spellbooks/Wilderness rules",
+  "note": "2026-12-23, branch fix/wilderness-gwd-aggression: the monsters of the Wilderness God Wars Dungeon attack on sight, as the main dungeon's do, unless the player wears something of their god. The cavern stays Wilderness (player fights, level range, teleport limit) and gives no main-dungeon essence. Source: the Wiki's Wilderness God Wars Dungeon page. Not done: the Wiki calls the cavern multi-way combat and the server has it single-way. Verified by server/tests/wilderness-gwd-aggression.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/bosses/godwars/Common.GodWars.js",
+    "server/plugins/bosses/godwars/Wilderness.GodWars.js",
+    "server/tests/wilderness-gwd-aggression.test.cjs"
+  ]
+}

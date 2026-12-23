@@ -9,6 +9,7 @@ The God Wars Dungeon and its four generals (General Graardor, Kree'arra, Command
 | `Common.GodWars.js` | The data, the factions, essence, the generals' kill counts, small helpers. |
 | `Rules.GodWars.js` | The pure access rules (boulder, entrance rope, boss doors). |
 | `Dungeon.GodWars.js` | The dungeon as one multi-combat Area: the overlay, the way in and out, essence, aggression, resetting empty chambers. |
+| `Wilderness.GodWars.js` | The Wilderness God Wars Dungeon's cavern as an Area of its own: the followers' aggression on top of the Wilderness's rules. |
 | `Chambers.GodWars.js` | The boss doors, the private chambers and the altars. |
 | `Crossings.GodWars.js` | The way into each stronghold. |
 | `Combat.GodWars.js` | Attacks built from captured specs, the chamber's "attack on sight", Armadyl's melee rule. |
@@ -33,6 +34,10 @@ OSRS calls the kill count "Essence" in the dungeon, and so does tsps.
 Every monster in the dungeon attacks on sight, whatever the player's combat level, unless the player wears something of its god; one item per god is enough (Wiki). The generals and bodyguards ignore god items and attack anyone who comes into their chamber.
 
 A chamber is a scripted public arena, so `Combat.engage` gives its general and bodyguards the existing `combat:no-retreat` flag when the area claims them: a player crossing the room cannot outrun the ordinary aggression leash and leave the boss walking home. Followers are not flagged - they still attack on sight through `npcAggression`, but keep the normal leash. The chamber's own reset when it empties (`Dungeon.resetChamber`) and the private instance's arena rules are unchanged.
+
+### The Wilderness dungeon
+
+The followers of the Wilderness God Wars Dungeon attack by the same rule (`Common.followerAggression`): "Like the main God Wars Dungeon, all monsters in the dungeon are aggressive to any player unless they have equipped at least one item that is devoted to their god. The entire area counts as the Wilderness." ([Wiki](https://oldschool.runescape.wiki/w/Wilderness_God_Wars_Dungeon)). Its large cavern (3008-3071, 10112-10175, plane 0) is an area of its own that runs the Wilderness plugin's rules (`wilderness:rules`) for everything else. It isn't part of the main dungeon: no essence, overlay or `godwars:kill`.
 
 ### God items
 

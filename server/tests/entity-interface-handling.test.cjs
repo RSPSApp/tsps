@@ -85,7 +85,8 @@ test("a trade opened while walking to Death's Domain cancels the queued portal i
 
   // Bob accepts while Alice walks; the trade screen opens and makes Alice busy.
   send(bob, { type: "player_option", index: alice.player.getIndex(), option: 2 });
-  ticks(1);
+  // Player order is shuffled, so Alice may process before Bob and open the screen a tick later.
+  for (let i = 0; i < 4 && alice.player.getTrading().getState() !== 2; i++) ticks(1);
   assert.equal(alice.player.getTrading().getState(), 2, "the trade screen opened on Alice");
   assert.equal(bob.player.getTrading().getState(), 2, "the trade screen opened on Bob");
 

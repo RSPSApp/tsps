@@ -4402,7 +4402,7 @@ const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
     const positions = [...state.positions];
     [positions[from], positions[to]] = [positions[to], positions[from]];
     const solved = positions.every((value, index) => value === index + 1);
-    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { open: !solved, positions, solved });
+    player.setAttribute(CASTLE_BOOK_PUZZLE_ATTRIBUTE, { ...state, open: !solved, positions, solved });
     writeBookPuzzlePositions(player, positions);
     if (solved) {
       const story = castleStory(player);

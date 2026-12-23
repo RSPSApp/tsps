@@ -598,14 +598,41 @@ test("a PvP world's ground keeps its own rule, and its safe ground follows the W
   }
 });
 
+test("a bonecrusher and an ash sanctifier, always kept on a PvM death, stay with the player", async (t) => {
+  const always = [I.BONECRUSHER, I.ASH_SANCTIFIER];
+  const death = async ({ after, out = false, type = 0 }) => {
+    const f = await fight(t);
+    if (type) league(f, type);
+    for (const id of always) f.victim.player.getInventory().addItem(new core.Item(id, 1));
+    hit(f.killer, f.victim, 40);
+    if (out) leave(f); else part(f);
+    ticks(after);
+    const { held, grave, killer } = die(f);
+    return { held, grave, killer };
+  };
+  const names = always.map(nameOf);
+  const { held, grave, killer } = PVM;
+  const kept = { held: [...held, ...names].sort(), grave, killer };
+  assert.deepEqual(await death({ after: WINDOW + 1 }), kept, "in the Wilderness");
+  assert.deepEqual(await death({ after: WINDOW + 1, out: true }), kept, "after leaving it");
+  assert.deepEqual(await death({ after: 0, type: 2 }), kept, "a league whose PvP deaths there are PvM ones");
+  // A PvP death goes by their other rules, as before: untradeable, with nothing to break.
+  assert.deepEqual(await death({ after: WINDOW }), { held: [...PVP.held, ...names].sort(), grave: [], killer: PVP.killer }, "a PvP death");
+});
+
+/** Puts both in a league of `type`, with the areas they fight and die in unlocked. */
+function league(f, type) {
+  for (const { player } of [f.killer, f.victim]) {
+    player.setProfile("league");
+    player.setAttribute("league:type", type);
+    player.setAttribute("league:areas", [21, 2, 11]);
+  }
+}
+
 test("a league whose Wilderness kills cost no items has none here either", async (t) => {
   const death = async (type, after = null) => {
     const f = await fight(t);
-    for (const { player } of [f.killer, f.victim]) {
-      player.setProfile("league");
-      player.setAttribute("league:type", type);
-      player.setAttribute("league:areas", [21, 2, 11]);
-    }
+    league(f, type);
     hit(f.killer, f.victim, 40);
     if (after == null) leave(f, KARAMJA); // one of their unlocked areas
     else part(f);

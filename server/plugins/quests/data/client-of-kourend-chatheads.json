@@ -1,5 +1,7 @@
 {
   "player": {
+    "Can you take me somewhere?": 554,
+    "Goodbye.": 588,
     "Have you got any quests for me?": 554,
     "Sounds interesting! How can I help?": 554,
     "Wait, wait! I'm not spying for somebody am I?": 554,
@@ -49,6 +51,8 @@
   },
   "Veos": {
     "Hello again, [player name]! What can I do for you?": 554,
+    "Where would you like to go?": 554,
+    "As you wish.": 567,
     "As a matter of fact, [player name], I do...": 592,
     "I have a client from the mainland who's interested in learning a bit more about Kourend. They've asked me to gather some information on the five cities for them.": 594,
     "I was just going to do it myself, but as you're quite new around here, this might be a good opportunity for you to get to know the kingdom a bit better.": 594,

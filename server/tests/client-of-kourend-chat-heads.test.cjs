@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/client-of-kourend-chat-heads.test.cjs
 //
-// The chat heads of Client of Kourend, as six public rsprox.com recordings on normal worlds show them
+// The chat heads of Client of Kourend, as seven public rsprox.com recordings on normal worlds show them
 // (docs/quests/client-of-kourend/README.md). Real packets, every plugin, the real transcripts.
 const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
@@ -9,6 +9,8 @@ const h = require("./quest-capture-harness.cjs");
 const NPC_HEAD = (231 << 16) | 2;
 const PLAYER_HEAD = (217 << 16) | 2;
 const DEFAULT_HEAD = 589;
+/** WIDGET_SET_ANIMATION (ServerPackets.ts): the component, then the animation. */
+const SET_ANIMATION = 114;
 const VEOS = [1825, 3691, 0];
 const ALTAR = [1712, 3884, 0];
 // The saved cities asked about: all but Arceuus (1 << 1).
@@ -56,10 +58,13 @@ after(h.teardown);
 
 function actor(t, { at, stage, items = [], done = ["x_marks_the_spot"], attributes = {} }) {
   const f = h.actor(t, { stage, items: items.map((name) => h.core.ItemIdentifiers[name]), at, done, attributes });
-  const sender = f.player.getPacketSender();
-  const animate = sender.sendInterfaceAnimation.bind(sender);
+  const session = f.player.getSession();
+  const send = session.sendClientPacket.bind(session);
   f.heads = {};
-  sender.sendInterfaceAnimation = (uid, animation) => { f.heads[uid] = animation; return animate(uid, animation); };
+  session.sendClientPacket = (frame) => {
+    if (frame[0] === SET_ANIMATION) f.heads[frame.readInt32BE(1)] = frame.readUInt16BE(5);
+    return send(frame);
+  };
   return f;
 }
 
@@ -93,6 +98,31 @@ for (const [name, npcName, at, stage, items, attributes, picks, expected] of TAL
     const { f, npc } = meet(t, npcName, at, { stage, items, attributes });
     const seen = await heads(f, () => h.talk(f, npc), picks);
     assert.deepEqual(seen.map(([head]) => head), expected, JSON.stringify(seen));
+  });
+}
+
+// The heads of 362027ef58c84ec5be3910eb33fc1a60 ticks 696 to 704, on the line that keeps the player there too: live's player sails to
+// Port Piscarilius from Port Sarim, ours is in Port Piscarilius already.
+for (const [stage, items] of [[0, []], [1, ["ENCHANTED_SCROLL"]], [2, []], [3, ["MYSTERIOUS_ORB"]], [4, []]]) {
+  test(`Veos's offer of a trip at stage ${stage}: the question, his answer and "As you wish." have their recorded heads`, async (t) => {
+    const { f, npc } = meet(t, "VEOS_7", VEOS, { stage, items });
+    const seen = await heads(f, () => h.talk(f, npc), ["Can you take me somewhere?", "Stay where you are."]);
+    assert.deepEqual(seen.slice(1), [
+      [554, "Can you take me somewhere?"], [554, "Where would you like to go?"],
+      [DEFAULT_HEAD, "Actually I'd like to stay here."], [567, "As you wish."],
+    ]);
+  });
+}
+
+// a6d139491b9347aba9bc1bfa4d65f92c tick 375, after the arrival talk
+for (const [name, stage, picks] of [
+  ["after the talk about Kourend", 1, ["Could you tell me more about Kourend?", "Goodbye."]],
+  ["from the first menu", 3, ["More...", "Goodbye."]],
+]) {
+  test(`the player's "Goodbye." ${name} has its recorded head`, async (t) => {
+    const { f, npc } = meet(t, "VEOS_7", VEOS, { stage, items: stage === 3 ? ["MYSTERIOUS_ORB"] : ["ENCHANTED_SCROLL"] });
+    const seen = await heads(f, () => h.talk(f, npc), picks);
+    assert.deepEqual(seen.at(-1), [588, "Goodbye."], JSON.stringify(seen));
   });
 }
 

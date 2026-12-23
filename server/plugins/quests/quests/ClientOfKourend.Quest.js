@@ -66,7 +66,7 @@ module.exports = function registerClientOfKourendQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "Client of Kourend";
-  /** Speaker and words to chat-head animation, from six public recordings (docs/quests/client-of-kourend/README.md). */
+  /** Speaker and words to chat-head animation, from seven public recordings (docs/quests/client-of-kourend/README.md). */
   const CHATHEADS = require("../data/client-of-kourend-chatheads.json");
   const START_HOOK = "quest:client-of-kourend:start";
   const X_MARKS_KEY = "x_marks_the_spot";

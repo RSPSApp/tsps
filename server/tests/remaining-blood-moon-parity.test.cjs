@@ -345,8 +345,8 @@ test('post-quest Castle Drakan medallion destination is unlocked and reaches Efa
   const destinations = [];
   h.emit('drakan-medallion:destinations', { player: p, destinations });
   const castle = destinations.find(entry => entry.label === 'Castle Drakan.');
-  assert.deepEqual(castle?.tile, { x: 3167, y: 7707, z: 0 },
-    'the completed quest keeps the canonical medallion destination');
+  assert.deepEqual(castle?.tile, { x: 3166, y: 7711, z: 0 },
+    'the completed quest keeps the recorded medallion landing (rsprox 4288)');
 });
 
 test('earned 158/160 castle handoffs survive logout/login without moving or regressing native', () => {
@@ -1877,7 +1877,7 @@ test('hall crates take one item, refuse duplicates, and only report success when
   assert.equal(p.getInventory().getAmount(I.HAMMER), 1, 'a second crate gives no duplicate hammer');
   assert.ok(p.messages.some(line => line.includes('already have a hammer')));
   take(at(3174, 7848));
-  assert.equal(p.getInventory().getAmount(I.HEALING_POTION), 1, 'the captured potion crate gives one potion');
+  assert.equal(p.getInventory().getAmount(I.HEALING_POTION), 40, 'the potion crate refills the forty the defence starts with');
 
   p.getInventory().deleteNumber(I.HAMMER, 1);
   const inv = p.getInventory();

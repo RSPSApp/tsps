@@ -34,7 +34,7 @@ still asks where.
   and (1257, 3564), Lookout (1582, 3530)); the plugin lands on one tile each.
 - A locked Xeric's Honour entry, or a memoirs page not yet added, does nothing here, as the worn
   option does; no capture shows live's reply.
-- Drakan's medallion's Slepe tile (3166, 7711) is the captured Castle Drakan landing; no capture
-  shows a Slepe teleport.
+- No capture shows Drakan's medallion going to Slepe; its tile (3808, 9700) is the Wiki's map pin
+  ([drakans-medallion.md](../server/docs/drakans-medallion.md)).
 - The Giantsoul amulet (Rub > lair) has the same kind of submenu and still opens its menu from an
   entry.

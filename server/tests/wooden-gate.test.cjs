@@ -558,8 +558,9 @@ test('a door open across a region boundary is re-applied once as either region l
   const h = buildHarness({ cacheObjects: definitions, objectManager: ObjectManager, realMapObjects: true });
   // No cache door swings across a region edge, so place one on the last column of a region
   // whose eastern neighbour is not loaded yet.
-  // The Ardougne end-clipping test also loads the next eastern region; use its next boundary.
-  const [x, y] = [2687, 3300];
+  // The Ardougne end-clipping test also loads the next eastern region; use its next boundary, where
+  // neither side has scenery of its own (a real fence there would keep its clipping across a reload).
+  const [x, y] = [2687, 3294];
   const west = regionOf(x, y);
   const east = regionOf(x + 1, y);
   try {

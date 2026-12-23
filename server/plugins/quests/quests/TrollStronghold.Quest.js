@@ -388,9 +388,20 @@ module.exports = function registerTrollStrongholdQuest(api) {
     return true;
   }
 
+  const STRONGHOLD_ENTERED_ATTRIBUTE = "troll-stronghold:entered";
+  const VARBIT_STRONGHOLD_ENTERED = 2;
+
+  /** The prison key comes from inside, so a save older than the attribute that is past it has been in. */
+  function syncStrongholdEntered(player) {
+    const entered = player.getAttribute(STRONGHOLD_ENTERED_ATTRIBUTE) === true || quest.getStage(player) >= STAGE_HAS_PRISON_KEY;
+    player.getPacketSender().sendVarbit(VARBIT_STRONGHOLD_ENTERED, entered ? 1 : 0);
+  }
+
   function enterStronghold(event) {
     const { player, objectId } = event;
     if (objectId !== STRONGHOLD_ENTRANCE_ID) return false;
+    player.setAttribute(STRONGHOLD_ENTERED_ATTRIBUTE, true);
+    syncStrongholdEntered(player);
     player.moveTo(new Location(STRONGHOLD_INTERIOR.getX(), STRONGHOLD_INTERIOR.getY(), STRONGHOLD_INTERIOR.getZ()));
     event.handled = true;
     return true;
@@ -893,6 +904,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   function handleLogin({ player }) {
     refreshQuestList(player);
+    syncStrongholdEntered(player);
     syncFreedHelperState(player);
   }
 
@@ -928,6 +940,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   api.persistAttribute(GODRIC_FREED_ATTRIBUTE);
   api.persistAttribute(EADGAR_FREED_ATTRIBUTE);
   api.persistAttribute(PRISON_DOOR_ATTRIBUTE, false);
+  api.persistAttribute(STRONGHOLD_ENTERED_ATTRIBUTE, false);
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

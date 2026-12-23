@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Dwarf Cannon",
+  "note": "2026-12-22, branch fix/dwarf-cannon-fixed-railing-rsprox-parity: inspecting a railing already fixed says \"I think I've already fixed this one.\", as in rsprox.com recordings c35b54b0 (t1999, t2041), 59a6ff70 (t2647) and 483e3449 (t3433). Covered by server/tests/dwarf-cannon-capture.test.cjs and server/tests/qh728-q027.test.cjs. All tasks were already done; no status change."
+}

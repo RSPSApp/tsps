@@ -280,7 +280,10 @@ function koschei(t) {
 
 test("Koschei's first three forms: a death counts as in those places", (t) => {
   const player = koschei(t);
+  const healths = [];
+  PM.createApi("KoscheiDeathTest").onCustomEvent("player:died", (event) => { if (event.player === player) healths.push(player.getHitpoints()); });
   assert.deepEqual(die(t, player).judged, COUNTS_FOR_GROUPS);
+  assert.deepEqual(healths, [player.getSkillManager().getMaxLevel(core.Skill.HITPOINTS)], "healed by then: the character may be saved with it");
   assert.equal((player.getAttribute(TRIALS) >>> (WARRIOR * 3)) & 7, 1, "the trial stays started");
 });
 

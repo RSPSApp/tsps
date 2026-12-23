@@ -566,10 +566,12 @@ module.exports = function attachFremennikTrialsWarrior(api, ctx) {
     }
     // Wiki: a safe death in forms 1-3, respawning outside the room. Ours: no items lost, HP and
     // prayer back, below the balcony; the trial stays started. "Unsafe" for Hardcore groups and on
-    // Hardcore Worlds (Wiki, The Fremennik Trials), so the death is told all the same.
-    api.emitCustomEvent("player:died", { player, killer: null, itemsLost: false, groupDangerous: true, area: player.getArea() });
-    endFight(player);
+    // Hardcore Worlds (Wiki, The Fremennik Trials), so the death is told all the same, with the
+    // player healed (they may be saved with it) and still where they died.
+    const killer = player.getCombat().getKiller?.(true) ?? null;
     restore(player);
+    api.emitCustomEvent("player:died", { player, killer, itemsLost: false, groupDangerous: true, area: player.getArea() });
+    endFight(player);
     player.sendMessage(MSG_SAFE_DEATH);
     player.moveTo(at(HUT));
   }

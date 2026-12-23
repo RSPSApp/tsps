@@ -2,7 +2,11 @@
 // A player whom another player hit in the Wilderness, and who then left it. Wiki, Items Kept on Death (revision
 // 15433911), "Player versus Player death outside the Wilderness": dying "within 30 seconds after without banking,
 // healing, or logging out either to a monster or poison" is "a PvP death under 20 Wilderness"; after "more than 30
-// seconds" it is "a normal PvM death". Real logins, world ticks, hits, steps, teleports, food, banks and deaths.
+// seconds" it is "a normal PvM death".
+// And one who stayed in it. Official post, Changes to Sailing & LMS Rewards Eligibility (27 May 2026): "if a player dies
+// without having been in combat with another player within the last 30 seconds, their death will now be treated as a PvM
+// death instead of a PvP death - even if they were attacked by another player earlier".
+// Real logins, world ticks, hits, steps, teleports, food, banks and deaths.
 process.env.DISABLE_PLAYER_BOTS = "1";
 process.env.NODE_ENV = "test";
 require("./helpers/isolated-plugin-runtime.cjs")("wilderness-escape-death");
@@ -24,8 +28,11 @@ const { PendingHit } = require("../dist/game/content/combat/hit/PendingHit");
 const { WORLD_ZONE_BOUNDARIES } = require("../dist/game/definition/WorldDefinition");
 const Pool = require("../plugins/areas/ferox/Pool.FeroxEnclave");
 const Keys = require("../plugins/items/LootKeys.plugin");
+const Revenants = require("../plugins/areas/RevenantCaves.plugin")._test;
+const Lairs = require("../plugins/bosses/wildernessbosses/Common.WildernessBosses");
 
 const LUMBRIDGE = [3222, 3218, 0], EDGEVILLE = [3100, 3500, 0], KARAMJA = [2850, 2980, 0], DEEP = [3100, 3750, 0], FEROX = [3137, 3627, 0], ARENA = [3446, 4005, 0];
+const LOW = [3100, 3560, 0], REVENANTS = [3240, 10170, 0]; // levels 6 and 32
 const WINDOW = 50; // 30 seconds
 /** Just inside the Wilderness, with the first safe tile south of it one step away; found from the map. */
 let edge, outside;
@@ -39,7 +46,7 @@ before(async () => {
   I = core.ItemIdentifiers;
   core.RegionManager.init();
   PM.emitServerStartup({});
-  for (const [x, y] of [[3100, 3520], EDGEVILLE, LUMBRIDGE, DEEP, FEROX, ARENA]) core.RegionManager.loadMapFiles(x, y, true);
+  for (const [x, y] of [[3100, 3520], EDGEVILLE, LUMBRIDGE, DEEP, FEROX, ARENA, LOW, REVENANTS]) core.RegionManager.loadMapFiles(x, y, true);
   const wild = (x, y) => core.Wilderness.isInLocation(new core.Location(x, y, 0));
   for (let x = 3060; x < 3130 && !edge; x++) for (let y = 3518; y < 3530 && !edge; y++) {
     if (wild(x, y) && !wild(x, y - 1) && core.RegionManager.canMove(x, y, x, y - 1, 0, 1, 1, null)) {
@@ -398,14 +405,168 @@ test("deaths the rule says nothing about are as before", async (t) => {
       `hit in the Wilderness first: ${first}`);
   }
 
-  // In the Wilderness and in Bounty Hunter's arena the ground decides, also after 30 seconds.
-  for (const to of [edge, ARENA]) {
-    const stayed = await fight(t);
-    hit(stayed.killer, stayed.victim, 40);
-    stayed.victim.player.moveTo(new core.Location(...to));
-    ticks(WINDOW + 10);
-    assert.deepEqual(die(stayed), PVP);
+  // In Bounty Hunter's arena the ground decides, also after 30 seconds.
+  const stayed = await fight(t);
+  hit(stayed.killer, stayed.victim, 40);
+  stayed.victim.player.moveTo(new core.Location(...ARENA));
+  ticks(WINDOW + 10);
+  assert.deepEqual(die(stayed), PVP);
+});
+
+// ---------------------------------------------------------------- a death in the Wilderness itself
+
+/** Ends the fight there: the victim goes elsewhere in the Wilderness, and neither hits back. */
+function part(f, to = LOW) {
+  for (const { player } of [f.killer, f.victim]) {
+    player.setAutoRetaliate(false);
+    player.getCombat().reset();
   }
+  f.victim.player.moveTo(new core.Location(...to));
+  assert.equal(core.Wilderness.isGeographicPvp(f.victim.player.getLocation()), true, "still in the Wilderness");
+}
+
+test("in the Wilderness a death is a PvM one once 30 seconds have gone by since the last hit from a player", async (t) => {
+  for (const [after, expected] of [[0, PVP], [WINDOW, PVP], [WINDOW + 1, PVM], [95, PVM]]) {
+    const f = await fight(t);
+    hit(f.killer, f.victim, 40);
+    part(f);
+    ticks(after);
+    assert.deepEqual(die(f), expected, `${after} ticks after the hit`);
+  }
+  // A second hit starts them again, one for no damage as well.
+  for (const damage of [10, 0]) {
+    const f = await fight(t);
+    hit(f.killer, f.victim, 40);
+    part(f);
+    ticks(30);
+    hit(f.killer, f.victim, damage);
+    ticks(30);
+    assert.deepEqual(die(f), PVP, `61 ticks after the first hit and 30 after one for ${damage}`);
+  }
+});
+
+test("a monster's kill there after 30 seconds is a PvM death, and another hit from a player makes it a PvP one", async (t) => {
+  const monster = await fight(t);
+  hit(monster.killer, monster.victim, 40);
+  part(monster);
+  ticks(WINDOW + 5);
+  hit(goblin(LOW), monster.victim, 99);
+  assert.deepEqual(settle(monster), PVM);
+
+  const player = await fight(t);
+  hit(player.killer, player.victim, 40);
+  part(player);
+  ticks(WINDOW + 5);
+  hit(player.killer, player.victim, 99);
+  assert.deepEqual(settle(player), PVP);
+});
+
+test("a player who attacks another is in combat too, whoever hit them and however long ago", async (t) => {
+  for (const [since, expected] of [[WINDOW - 5, PVP], [WINDOW + 5, PVM]]) {
+    const f = await fight(t);
+    const other = await enter(t, LOW);
+    other.player.setAutoRetaliate(false);
+    hit(f.killer, f.victim, 40);
+    part(f);
+    ticks(30);
+    const { player } = f.victim;
+    player.getCombat().attack(other.player);
+    for (let i = 0; i < 10 && player.getCombat().ticksSinceSwingAtPlayer() > 1; i++) ticks(1);
+    player.getCombat().reset();
+    ticks(since - player.getCombat().ticksSinceSwingAtPlayer());
+    assert.ok(player.getCombat().ticksSinceAttackedByPlayer() > WINDOW, "hit long ago");
+    assert.deepEqual(die(f), expected, `${since} ticks after their own attack`);
+  }
+});
+
+test("a player's damage counts without an attack, and a kill by it is a PvP one", async (t) => {
+  for (const [after, expected] of [[0, PVP], [WINDOW, PVP], [WINDOW + 1, PVM]]) {
+    const f = await fight(t);
+    hit(f.killer, f.victim, 40);
+    part(f);
+    ticks(WINDOW + 5);
+    const { player } = f.victim;
+    const kills = after === 0;
+    // Reflected damage, as Vengeance and a ring of recoil deal it.
+    player.getCombat().getHitQueue().addPendingDamage([new core.HitDamage(kills ? 99 : 10, core.HitMask.RED).markReflected().setSource(f.killer.player)]);
+    for (let i = 0; i < 5 && player.getCombat().ticksSinceHurtByPlayer() > WINDOW; i++) ticks(1);
+    assert.ok(player.getCombat().ticksSinceHurtByPlayer() <= 1 && player.getCombat().ticksSinceAttackedByPlayer() > WINDOW);
+    if (kills) assert.equal(player.isDyingReturn(), true, "killed by it");
+    ticks(after - player.getCombat().ticksSinceHurtByPlayer());
+    assert.deepEqual(kills ? settle(f) : die(f), expected, `${after} ticks after it`);
+  }
+});
+
+test("poison that runs on is no combat: dying to it after 30 seconds is a PvM death", async (t) => {
+  const f = await fight(t);
+  hit(f.killer, f.victim, 40);
+  part(f);
+  ticks(WINDOW - 20);
+  const { player } = f.victim;
+  player.setHitpoints(1);
+  assert.equal(CombatFactory.poisonEntity(player, 30), true);
+  for (let i = 0; i < 60 && player.getHitpoints() > 0; i++) ticks(1);
+  assert.equal(player.isDyingReturn(), true, "dying");
+  assert.ok(player.getCombat().ticksSinceAttackedByPlayer() > WINDOW, "after the 30 seconds");
+  assert.deepEqual(settle(f), PVM);
+});
+
+test("in the Wilderness only the time counts: healing and banking on the way change nothing", async (t) => {
+  for (const act of [ENDS["opens a bank"], eat]) for (const [after, expected] of [[WINDOW - 5, PVP], [WINDOW + 1, PVM]]) {
+    const f = await fight(t);
+    hit(f.killer, f.victim, 40);
+    part(f, FEROX);
+    await act(f);
+    f.victim.player.getPacketSender().sendInterfaceRemoval();
+    f.victim.player.moveTo(new core.Location(...LOW));
+    ticks(after - f.victim.player.getCombat().ticksSinceAttackedByPlayer());
+    assert.deepEqual(die(f), expected, `${after} ticks after the hit`);
+  }
+});
+
+test("above level 20 a PvM death destroys nothing", async (t) => {
+  const death = async (after) => {
+    const f = await fight(t, { at: DEEP });
+    hit(f.killer, f.victim, 40);
+    part(f, DEEP);
+    ticks(after);
+    return die(f);
+  };
+  assert.deepEqual((await death(WINDOW)).held, ["Fire cape (broken)", "Infernal cape (l) (mangled)"], "the unlocked infernal cape is lost");
+  assert.deepEqual(await death(WINDOW + 1), PVM);
+});
+
+test("the player who hit them long before gets no loot key, and theirs are gone", async (t) => {
+  const f = await fight(t);
+  Keys.setLootKeysEnabled(f.killer.player, true);
+  f.victim.player.getInventory().addItem(Keys.createKey([new core.Item(I.DRAGON_SCIMITAR, 1)], 0));
+  hit(f.killer, f.victim, 40);
+  part(f);
+  ticks(WINDOW + 1);
+  assert.deepEqual(die(f), PVM);
+  assert.equal(f.killer.player.getInventory().getValidItems().filter(Keys.isLootKey).length, 0);
+});
+
+test("nor do they get the entry fee of the Revenant Caves or of a Wilderness boss's lair", async (t) => {
+  const FEE = 100_000, LAIR_FEE = 50_000;
+  const death = async (at, after) => {
+    const f = await fight(t);
+    const { player } = f.victim;
+    hit(f.killer, f.victim, 40);
+    part(f, at);
+    for (const [key, value] of [[Revenants.FEE_PAID_ATTRIBUTE, true], [Lairs.FEE_PAID_ATTRIBUTE, true], [Lairs.FEE_AMOUNT_ATTRIBUTE, LAIR_FEE],
+      [Lairs.VISITED_ATTRIBUTE, true]]) player.setAttribute(key, value);
+    ticks(after);
+    const { killer, grave } = die(f);
+    assert.deepEqual(grave, after > WINDOW ? PVM.grave : []);
+    return { coins: killer.filter(([name]) => name === "Coins").reduce((sum, [, amount]) => sum + amount, 0),
+      paid: [Revenants, Lairs].map((plugin) => player.getAttribute(plugin.FEE_PAID_ATTRIBUTE)) };
+  };
+  const repairs = PVP.killer.find(([name]) => name === "Coins")[1];
+  assert.deepEqual(await death(LOW, WINDOW), { coins: repairs + FEE + LAIR_FEE, paid: [false, false] });
+  assert.deepEqual(await death(LOW, WINDOW + 1), { coins: 0, paid: [true, true] }, "as a monster's kill: both stay paid");
+  // "Upon dying to anything inside the caves (including monsters) ... the fee will be lost" (Wiki, Revenant Caves).
+  assert.deepEqual(await death(REVENANTS, WINDOW + 1), { coins: 0, paid: [false, true] });
 });
 
 test("a PvP world's ground keeps its own rule, and its safe ground follows the Wilderness's", async (t) => {
@@ -418,6 +579,12 @@ test("a PvP world's ground keeps its own rule, and its safe ground follows the W
   assert.equal(core.Wilderness.isIn(f.victim.player), true, "a PvP world's ground");
   ticks(WINDOW + 10);
   assert.deepEqual(die(f), PVP, "still a PvP death after 30 seconds");
+
+  const inside = await fight(t);
+  hit(inside.killer, inside.victim, 40);
+  part(inside);
+  ticks(WINDOW + 1);
+  assert.deepEqual(die(inside), PVM, "its Wilderness has the Wilderness's rule");
 
   const safe = new core.Boundary(EDGEVILLE[0] - 1, EDGEVILLE[0] + 1, EDGEVILLE[1] - 1, EDGEVILLE[1] + 1, 0);
   WORLD_ZONE_BOUNDARIES.safe.push(safe);
@@ -432,7 +599,7 @@ test("a PvP world's ground keeps its own rule, and its safe ground follows the W
 });
 
 test("a league whose Wilderness kills cost no items has none here either", async (t) => {
-  const death = async (type) => {
+  const death = async (type, after = null) => {
     const f = await fight(t);
     for (const { player } of [f.killer, f.victim]) {
       player.setProfile("league");
@@ -440,11 +607,16 @@ test("a league whose Wilderness kills cost no items has none here either", async
       player.setAttribute("league:areas", [21, 2, 11]);
     }
     hit(f.killer, f.victim, 40);
-    leave(f, KARAMJA); // one of their unlocked areas
+    if (after == null) leave(f, KARAMJA); // one of their unlocked areas
+    else part(f);
+    ticks(after ?? 0);
     return die(f);
   };
   // Trailblazer Reloaded: "You shouldn't lose any items on PvP death" (Wiki, Leagues IV FAQs).
   assert.deepEqual((await death(4)).held, ["Abyssal whip", "Dharok's helm", "Fire cape", "Infernal cape", "Infernal cape (l)"]);
   // Trailblazer League (2020): "PvP deaths are treated as PvM deaths" (Wiki, Areas/Wilderness).
   assert.deepEqual((await death(2)).grave, PVM.grave);
+  // In the Wilderness the first loses its items to a grave once the death is a PvM one; the second had a grave already.
+  assert.deepEqual((await death(4, WINDOW)).grave, []);
+  for (const type of [4, 2]) assert.deepEqual((await death(type, WINDOW + 1)).grave, PVM.grave, `league ${type}`);
 });

@@ -19,6 +19,7 @@ import { World } from "../../World";
 import { Wilderness } from "../wilderness/Wilderness";
 import { hasGlobalWorldTag } from "../../definition/WorldDefinition";
 import { CombatConstants } from "./CombatConstants";
+import { GameConstants } from "../../GameConstants";
 import { CombatFactory, CanAttackResponse } from "./CombatFactory";
 import { CombatRange } from "./CombatRange";
 import { CrossFloor } from "../../CrossFloor";
@@ -1051,6 +1052,10 @@ export class Combat {
     /** Ticks since a player last hit this character, or Infinity when none has. */
     public ticksSinceAttackedByPlayer(): number {
         return this.lastAttackedByPlayerCycle < 0 ? Infinity : World.getProcessCycle() - this.lastAttackedByPlayerCycle;
+    }
+    /** Ticks since a player's damage last hurt this character, an attack's or not (a recoil's), or Infinity when none has. */
+    public ticksSinceHurtByPlayer(): number {
+        return this.lastRecorded.elapsed() / GameConstants.GAME_ENGINE_PROCESSING_CYCLE_RATE;
     }
     /** Ticks since an attacker last hit this character, or Infinity when it was never hit or combat was cleared. */
     public ticksSinceAttacked(): number {

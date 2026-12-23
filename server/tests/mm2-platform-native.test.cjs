@@ -328,3 +328,11 @@ test("a weak point says what it is, takes a satchel used on it, and no second on
   await investigate();
   assert.equal(h.shown(f)?.text, "You have strapped explosives onto the gas cylinder.");
 });
+
+test("a support without a satchel gives the player's hint", async (t) => {
+  for (const [id, x, y, from] of [[28621, 2075, 5396, [2078, 5397, 1]], [28622, 2090, 5418, [2088, 5419, 1]]]) {
+    const f = actor(t, from);
+    await click(f, id, x, y, "Investigate", 6);
+    assert.match(h.shown(f)?.text ?? "", /^There must be some kind of explosive somewhere on this platform/);
+  }
+});

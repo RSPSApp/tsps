@@ -1818,7 +1818,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (!carrying) {
-      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId));
+      // The supports' section starts with a step the transcript marks as missing.
+      play(player, NpcIdentifiers.MONKEY_GUARD_4, investigateVariant(objectId),
+        (steps) => steps.filter((step) => step.type !== "missing"));
       return;
     }
     player.setAttribute(PLANTED_MASK_ATTRIBUTE, mask | bit);

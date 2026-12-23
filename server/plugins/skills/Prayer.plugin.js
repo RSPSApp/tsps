@@ -19,7 +19,7 @@
  */
 const DATA = require("./data/bones.json");
 const ASHES = require("./data/ashes.json");
-const { pauseForLevelUp, actionExperience } = require("./SkillActions");
+const { pauseForLevelUp, actionExperience, scaledTicks } = require("./SkillActions");
 const BURY_WITHOUT_ASKING_ATTRIBUTE = "giant-lairs:bury-without-asking";
 
 const BURY_DELAY_MS = 1200; // Two OSRS game ticks.
@@ -295,7 +295,7 @@ function burySequence(player, itemId, slot, bone) {
   // Consume and award XP together on the resolving tick. An interrupted burial
   // keeps its bone, including on logout before the account is saved.
   const task = new (class extends core.Task {
-    constructor() { super(2, player, false); }
+    constructor() { super(scaledTicks(api, "Prayer", 2), player, false); }
     execute() {
       if (this.levelUpPaused) return;
       if (!canComplete() || !resolveBurial(player, itemId, slot, bone)) return this.stop();
@@ -377,6 +377,7 @@ module.exports = {
   name: "Prayer",
   description: "Burying bones and scattering demonic ashes for Prayer XP, with events other plugins use to bury, offer or restore prayer.",
   config: {
+    "Prayer:tickRateMultiplier": require("./SkillActions").tickRateConfig("altar offerings and sequential burials"),
     "Prayer:sequentialBurying": {
       type: "boolean", label: "Bury all bones with one click", default: false,
       help: "By default Bury buries one bone per click, as in OSRS. On, one click continues through the eligible unnoted bones in the inventory.",

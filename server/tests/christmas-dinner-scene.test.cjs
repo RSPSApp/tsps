@@ -101,7 +101,7 @@ test('private dinner scenery copies and destroys through real object owners with
     assert.deepEqual(clipping(),flags,'private footprints cannot change public clipping');
     assert.deepEqual(clipping(area),flags,'private actor pathing retains the same scene collision');
     area.destroy();
-    assert.deepEqual(c.World.getObjects(),publicObjects);assert.deepEqual(c.World.getRemovedObjects(),publicRemoved);
+    assert.deepEqual(c.World.getObjects(),publicObjects);assert.deepEqual([...c.World.getRemovedObjects()],publicRemoved);
     assert.equal(Scene.active(),true);
   }finally{area.destroy();assert.equal(Scene.close(api).handled,true);}
 });
@@ -499,7 +499,7 @@ test('original surface/cellar objects and real collision restore after two nativ
     assert.equal(Scene.close(api).handled,true);assert.equal(Scene.objects().length,0);
     for(const entry of before)for(const object of entry.objects)assert.equal(c.MapObjects.get(object.getId(),object.getLocation(),null),object);
     assert.deepEqual(clipping(),flags,'no invisible clipping remains around either original scene');
-    assert.deepEqual(c.World.getRemovedObjects(),removed,'no archived/map-removal tombstones leak');
+    assert.deepEqual([...c.World.getRemovedObjects()],removed,'no archived/map-removal tombstones leak');
     assert.deepEqual(c.CacheDefinitions.getDefinitionArchiveBundles(),[]);
   }
 });

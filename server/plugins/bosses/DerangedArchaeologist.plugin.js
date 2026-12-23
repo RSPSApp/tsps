@@ -108,8 +108,10 @@ function explosionDamage(explosion, playerTile, rollMax) {
 }
 
 let core;
+let pluginApi;
 
 function attachCombat(api) {
+  pluginApi = api;
   core = api.core;
   api.registerNpcCombatMethodProvider(
     [core.NpcIdentifiers.DERANGED_ARCHAEOLOGIST],
@@ -173,6 +175,8 @@ function combatClass(apiCore) {
           (max) => Misc.getRandom(max));
         if (damage > 0) {
           viewer.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, HitMask.RED)]);
+          // "deranged-archaeologist:book-hit" { npc, player }: a "Learn to Read!" book hurt someone.
+          pluginApi.emitCustomEvent("deranged-archaeologist:book-hit", { npc, player: viewer });
         }
       }
     }

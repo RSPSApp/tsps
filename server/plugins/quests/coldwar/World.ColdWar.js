@@ -371,5 +371,12 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     player.sendMessage("The door is locked."); // ours: the capture only opened it in the suit
   }
 
+  // Another quest's click on the boat at Weiss (Making Friends with My Arm) takes the same ride as Cold War's boats: `{ player, toIceberg, after }`.
+  api.onCustomEvent("cold-war:sail", (event) => {
+    if (!event?.player) return;
+    scenes.sail(event.player, event.toIceberg === true, event.after);
+    event.handled = true;
+  });
+
   return { objectClick, handleObject, enclosureDoor, handleItemOnObject, handleItemOnItem, handleItemAction, detransformed, moved, icelordDied };
 };

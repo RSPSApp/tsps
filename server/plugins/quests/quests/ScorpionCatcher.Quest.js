@@ -11,15 +11,24 @@
  * and Peksa's quest variant is replayed because the index gives him a separate
  * standard page with no variant selector.
  *
- * Stages: 0 unstarted, 1 cage received, 2 first hint known, 3 optional second
+ * Two live playthroughs agree on what follows (rsprox recordings 3f36c1561aa94790844c8031213e9995, "A", and
+ * 5fbe0e5802594c26bc370ccee2875537, "B"; rev 243, ticks below are A's / B's):
+ * - Thormac hands the cage over with his line about the village of Seers, before he asks the start question (t744 / t263).
+ * - The Seer's mirror scene plays with the chatbox closed, a message every 4 ticks (t880-892 / t345-357), and varp 76
+ *   goes to 2 as he names the crack in the wall (t897 / t361).
+ * - Old wall 2117 is walked through: an invisible wall stands in for it and leaf 1631 beside it for two ticks, with
+ *   sound 62 (t1129-1131 / t832-834).
+ * - A caught scorpion leaves the world on the tick of the message (t954, t1135, t1236 / t844, t984, t1164). How long it
+ *   stays away was not recorded; the NPC definition's respawn time is used.
+ *
+ * Stages: 0 unstarted, 1 started, 2 first hint known, 3 optional second
  * Seer detail, 4 complete. After the first hint the three scorpions may be
  * caught in any order. Durable completion stage 4 is sent as varp 76 value 6:
  * cache quest DB row 126 requires >= 6 for completion.
  *
  * Requirements: the OSRS Wiki marks Alfred Grimhand's Barcrawl as the only
  * "[required to start]" requirement and 31 Prayer as "[not required to start]"
- * (it is needed to enter the Monastery 1st floor, shared Doors/Ladders content
- * this plugin does not own). The Barcrawl is answered through the quest runtime by
+ * (it is needed to join the order at the Monastery, plugins/areas/EdgevilleMonastery.plugin.js). The Barcrawl is answered through the quest runtime by
  * name, so the start gate is enforced here; Prayer is still not treated as a
  * substitute for it.
  *
@@ -29,8 +38,10 @@
  * "Enchant" button per elemental battlestaff.
  */
 module.exports = function registerScorpionCatcherQuest(api) {
-  const { Skill, Location, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
+  const { Skill, Item, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers } = api.core;
   const { registerQuest, startTranscript, refreshQuestList } = require("../QuestRuntime");
+  const { ownsAnywhere } = require("../OwnedItems.Quests");
+  const PassThroughLoc = require("../../objects/PassThroughLoc");
 
   const PAGE = "Scorpion Catcher";
 
@@ -38,6 +49,10 @@ module.exports = function registerScorpionCatcherQuest(api) {
   const SEER_NPC_ID = NpcIdentifiers.SEER;
   const PEKSA_NPC_ID = NpcIdentifiers.PEKSA;
   const SECRET_WALL_ID = ObjectIdentifiers.OLD_WALL;
+  /** The leaf that stands past the Old wall while it is open. */
+  const SECRET_WALL_OPEN_ID = 1631;
+  const SECRET_WALL_SOUND = 62;
+  const SECRET_WALL_OPEN_TICKS = 2;
 
   const FIRST_SCORPION_NPC_ID = NpcIdentifiers.KHARID_SCORPION;
   const SECOND_SCORPION_NPC_ID = NpcIdentifiers.KHARID_SCORPION_2;
@@ -129,7 +144,20 @@ module.exports = function registerScorpionCatcherQuest(api) {
   const COMPLETE_ACTION_ID = "QeBozC";
   /** OSRS Wiki: picking a scorpion up stings for 3 hitpoints. */
   const STING_DAMAGE = 3;
-  const SEER_FIRST_OPTION = "I need to locate some scorpions.";
+  /** Thormac hands the cage over as he says this. */
+  const CAGE_LINE = "If you go up to the village of Seers, to the North of here, one of them will be able to tell you where the scorpions are now.";
+  /** The Seer looks into his mirror once this is continued. */
+  const MIRROR_LINE = "Let me look into my looking glass.";
+  /** varp 76 goes to 2 as this shows. */
+  const FIRST_HINT_LINE = "The scorpion seems to be going through some crack in the wall. It's gone into some sort of secret room.";
+  /** The mirror scene as live words it; the transcript's three steps drop "his" from the last. */
+  const MIRROR_MESSAGES = [
+    "The seer produces a small mirror",
+    "The seer gazes into the mirror",
+    "The seer smoothes his hair with his hand",
+  ];
+  const MIRROR_STEP_IDS = new Set(["6gXj06", "Nzys5a", "RffiPC"]);
+  const MIRROR_MESSAGE_TICKS = 4;
   const SEER_RETRIEVED_OPTION = "I've retrieved the scorpion from near the spiders.";
 
   let quest;
@@ -249,16 +277,59 @@ module.exports = function registerScorpionCatcherQuest(api) {
     return null;
   }
 
+  /** The empty cage, unless the player still has one somewhere; with no room for it, it lands at the player's feet. */
+  function giveCage(player) {
+    if (CAGE_ITEM_IDS.some((itemId) => ownsAnywhere(api, player, itemId))) return false;
+    player.getInventory().forceAdd(player, new Item(EMPTY_CAGE, 1));
+    return true;
+  }
+
   function handleStartHook({ player, npcId, hook }) {
     if (npcId !== THORMAC_NPC_ID || hook !== START_HOOK) return;
     if (quest.getStage(player) < STAGE_STARTED) {
-      if (!ownsAnyCage(player)) player.getInventory().adds(EMPTY_CAGE, 1);
+      giveCage(player);
       quest.setStage(player, STAGE_STARTED);
     }
   }
 
+  /** The lines a live effect lands on (see the header's ticks). */
+  function handleLine(event) {
+    const { player, npcId, text } = event;
+    if (event.playing?.page !== PAGE) return;
+    if (npcId === THORMAC_NPC_ID && text === CAGE_LINE) {
+      event.before = () => {
+        if (giveCage(player)) player.sendMessage("Thormac gives you a cage.");
+      };
+    } else if (npcId === SEER_NPC_ID && text === MIRROR_LINE) {
+      event.after = () => lookIntoMirror(player);
+      event.pauseTicks = MIRROR_MESSAGES.length * MIRROR_MESSAGE_TICKS;
+    } else if (npcId === SEER_NPC_ID && text === FIRST_HINT_LINE) {
+      event.before = () => {
+        if (quest.getStage(player) === STAGE_STARTED) quest.setStage(player, STAGE_FIRST_HINT);
+      };
+    }
+  }
+
+  /** The Seer's mirror: a message as the chatbox closes and one every 4 ticks, until the player leaves the conversation. */
+  function lookIntoMirror(player) {
+    const [first, ...rest] = MIRROR_MESSAGES;
+    player.sendMessage(first);
+    const current = () => player.getDialogueManager().getCurrent();
+    // The conversation's own pause is in place once this tick is over.
+    later(player, 1, () => {
+      const pause = current();
+      rest.forEach((message, index) => later(player, (index + 1) * MIRROR_MESSAGE_TICKS - 1, () => {
+        if (pause && current() === pause) player.sendMessage(message);
+      }));
+    });
+  }
+
   function handleAction(event) {
     const { player, npcId, stepId, action, target } = event;
+    if (npcId === SEER_NPC_ID && MIRROR_STEP_IDS.has(stepId)) {
+      event.handled = true; // lookIntoMirror sent it
+      return;
+    }
     if (npcId === THORMAC_NPC_ID && action === "open_interface" && target === ENCHANT_TARGET) {
       openEnchantInterface(event);
       return;
@@ -341,13 +412,11 @@ module.exports = function registerScorpionCatcherQuest(api) {
     player.sendMessage("Thormac enchants your battlestaff into a mystic staff.");
   }
 
-  /** The Seer's first and second conversations publish the hints the catches key on. */
+  /** The Seer's optional second conversation: where the other two scorpions are. */
   function handleChoice({ player, npcId, option }) {
     if (npcId !== SEER_NPC_ID) return;
     const stage = quest.getStage(player);
-    if (option === SEER_FIRST_OPTION && stage === STAGE_STARTED) {
-      quest.setStage(player, STAGE_FIRST_HINT);
-    } else if (option === SEER_RETRIEVED_OPTION && stage === STAGE_FIRST_HINT) {
+    if (option === SEER_RETRIEVED_OPTION && stage === STAGE_FIRST_HINT) {
       quest.setStage(player, STAGE_SECOND_HINT);
     }
   }
@@ -360,8 +429,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
     if (action && action !== "Talk-to") return;
     const stage = quest.getStage(player);
     if (stage < STAGE_STARTED || stage >= STAGE_COMPLETE) return;
-    if (ownsAnyCage(player)) return;
-    player.getInventory().adds(EMPTY_CAGE, 1);
+    giveCage(player);
   }
 
   /** Peksa's quest variant has the scorpion information; the index only defaults to his shop page. */
@@ -412,6 +480,15 @@ module.exports = function registerScorpionCatcherQuest(api) {
     player.getInventory().deleteNumber(event.itemId, 1);
     player.getInventory().adds(nextItemId, 1);
     player.sendMessage("You catch a scorpion!");
+    takeScorpion(event.target);
+  }
+
+  /** The caught scorpion leaves the world, for everyone, and comes back after its definition's respawn time. */
+  function takeScorpion(npc) {
+    if (!npc) return;
+    const { NPCRespawnTask, TaskManager } = api.core;
+    api.removeNpc(npc);
+    TaskManager.submit(new NPCRespawnTask(npc, npc.getDefinition().getRespawn()));
   }
 
   /** The secret room wall by the spiders opens once the first hint is known. */
@@ -423,18 +500,31 @@ module.exports = function registerScorpionCatcherQuest(api) {
       event.handled = true;
       return;
     }
-    const here = player.getLocation();
-    const wall = event.location;
-    const x = here.getX();
-    const y = here.getY();
-    // The wall is the south edge of the secret room; cross the side the player
-    // is standing on, moving in Y for the usual approach, X when alongside it.
-    const useY = Math.abs(y - wall.y) >= Math.abs(x - wall.x);
-    const targetX = useY ? wall.x : x < wall.x ? wall.x + 1 : wall.x - 1;
-    const targetY = useY ? (y < wall.y ? wall.y + 1 : wall.y - 1) : wall.y;
-    player.moveTo(new Location(targetX, targetY, wall.z ?? here.getZ()));
-    player.sendMessage("You've found a secret door.");
     event.handled = true;
+    walkThroughSecretWall(player, event.object);
+  }
+
+  /** Opens the wall for two ticks and walks the player through it, in or out (the header's captured sequence). */
+  function walkThroughSecretWall(player, wall) {
+    const { CacheDefinitions, CountdownTask, TaskManager } = api.core;
+    const at = wall.getLocation();
+    const here = player.getLocation();
+    const face = wall.getFace() & 3;
+    const [dx, dy] = PassThroughLoc.PAST_EDGE[face];
+    const destination = PassThroughLoc.wallDoorDestination(wall, here);
+    player.sendMessage("You've found a secret door!");
+    const restore = PassThroughLoc.swapLocs(api.core,
+      [[SECRET_WALL_ID, at.getX(), at.getY(), at.getZ()]],
+      [
+        [CacheDefinitions.getLocId("inviswall"), at.getX(), at.getY(), at.getZ(), 0, face],
+        [SECRET_WALL_OPEN_ID, at.getX() + dx, at.getY() + dy, at.getZ(), 0, (face + 1) & 3],
+      ]);
+    player.getPacketSender().sendSound(SECRET_WALL_SOUND, 1, 0);
+    // Searched from beside the wall, the player steps in front of it first.
+    const inFront = (here.getX() - at.getX()) * dy === 0 && (here.getY() - at.getY()) * dx === 0;
+    PassThroughLoc.walk(api, player, inFront ? [destination] : [[at.getX(), at.getY()], destination]);
+    // Not tied to the player: the wall shuts even if they log out.
+    TaskManager.submit(new CountdownTask(null, SECRET_WALL_OPEN_TICKS, restore));
   }
 
   function handleLogin({ player }) {
@@ -464,7 +554,9 @@ module.exports = function registerScorpionCatcherQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.STRENGTH.getIndex(), amount: 6625, label: "Strength" }],
-    otherRewards: ["Thormac can enchant elemental battlestaves into mystic staves for 40,000 coins"],
+    scrollItemId: ItemIdentifiers.SCORPION_CAGE_2,
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     buildJournal,
     onReward: grantReward,
   });
@@ -472,6 +564,7 @@ module.exports = function registerScorpionCatcherQuest(api) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onNpcInteraction(handleThormacRecovery);

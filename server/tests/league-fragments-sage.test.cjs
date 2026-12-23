@@ -108,6 +108,7 @@ function character(name, { profile = "league" } = {}) {
   player.getPacketSender = () => sender;
   player.sendMessage = (text) => messages.push(text);
   hooks.onPlayerLogin({ player, username: name, isNewAccount: true, profile });
+  player.getInventory().resetItems(); // these cases start with an empty pack, not the starter kit
   return Object.assign(player, { messages });
 }
 

@@ -5,10 +5,15 @@
  * Dramen staff and the crystal of memories: the data's `items`). A world running either spawns it; the cache's NPC (14144) has only
  * Talk-to (the Sage was removed in January 2025), so Collect-items is the first choice of Talk-to here,
  * the other being the Sage's own transcript. What is owed is Collect's `owed`: each item the character's
- * relics hand out that it owns none of, carried, worn or banked, as many as the inventory takes.
+ * relics hand out that it owns none of, carried, worn or banked, and Raging Echoes' Dramen staff every time, as many as the inventory takes.
+ * The transcript's own openings (League Info, Tasks, Areas and Relics interfaces), its collect box and Reloaded's
+ * "Can you help me smash vials?" (Wiki "Transcript:The Sage (Trailblazer Reloaded League)") work too.
  */
 const Common = require("./Common.LeagueRelics");
 const Collect = require("./Collect.LeagueRelics");
+const Areas = require("../leagueareas/Interface.LeagueAreaUnlocks");
+const Panels = require("../league/Panels.LeagueMode");
+const RelicsInterface = require("./Interface.LeagueRelics");
 
 const LEAGUE_TYPE_CONFIG = "league:type";
 
@@ -50,7 +55,7 @@ function say(player, text) {
 
 /** Hands over what is owed and fits, once each (a second ask finds the items owned). */
 function handOver(player) {
-  const { DialogueChainBuilder, StatementDialogue, ItemStatementDialogue } = Common.core;
+  const { DialogueChainBuilder, StatementDialogue } = Common.core;
   const type = Common.leagueOf(player);
   const messages = config(type).messages;
   const items = Collect.owed(player, type);
@@ -67,8 +72,102 @@ function handOver(player) {
     manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, messages.full)));
     return;
   }
-  manager.startDialogues(new DialogueChainBuilder().add(new ItemStatementDialogue(0, given[0], given.length === 1 ? (messages.receivedOne ?? messages.received) : messages.received)));
+  manager.startDialogues(new DialogueChainBuilder().add(Collect.receivedBox(given, given.length === 1 ? (messages.receivedOne ?? messages.received) : messages.received)));
   if (given.length < items.length) player.sendMessage(messages.full);
+}
+
+/** The interfaces a tutor's transcript opens, by the words of its direction. */
+const OPENS = [
+  [/task/i, (player) => Common.api.emitCustomEvent("league:open-tasks", { player })],
+  [/area/i, (player) => Areas.open({ player })],
+  [/relic/i, (player) => RelicsInterface.open({ player })],
+  [/info/i, (player) => Panels.openInfo({ player })],
+];
+
+/** "You receive some items from the Sage." and "(League Tasks interface opens.)". */
+function dialogueAction(event) {
+  if (!isSage(event.npcId) || Common.leagueOf(event.player) === null) return;
+  if (event.kind === "message" && event.text === "You receive some items from the Sage.") {
+    event.handled = true;
+    event.end = true;
+    handOver(event.player);
+    return;
+  }
+  // The coins leave with the hand-over below, so the line before it does nothing on its own.
+  if (event.text === "(Player loses 2,277,000 coins.)") {
+    event.handled = true;
+    return;
+  }
+  if (event.text === "a max cape and max hood") {
+    event.handled = true;
+    if (!sellMaxCape(event.player)) event.end = true;
+    return;
+  }
+  if (event.action !== "open_interface") return;
+  const open = OPENS.find(([words]) => words.test(event.target))?.[1];
+  if (!open) return;
+  event.handled = true;
+  // The conversation closes first: opened next tick.
+  const { player } = event;
+  Common.core.TaskManager.submit(new (class extends Common.core.Task {
+    execute() {
+      this.stop();
+      if (player.isRegistered()) open(player);
+    }
+  })(1));
+}
+
+/** Wiki (Transcript:The Sage): at a total level of 2,277 (every skill but Sailing, which leagues disable) she sells a max cape. */
+const MAX_TOTAL = 2277;
+const MAX_PRICE = 2277000;
+
+function leagueTotal(player) {
+  const { Skill } = Common.core;
+  const skills = player.getSkillManager();
+  return skills.getTotalLevel() - skills.getMaxLevel(Skill.SAILING);
+}
+
+/** The transcript's "(Player loses 2,277,000 coins.)" then "receives a max cape and max hood": one exchange. */
+function sellMaxCape(player) {
+  const { ItemIdentifiers } = Common.core;
+  const inventory = player.getInventory();
+  if (leagueTotal(player) < MAX_TOTAL || inventory.getFreeSlots() < 2 || inventory.getAmount(ItemIdentifiers.COINS) < MAX_PRICE) return false;
+  inventory.delete(ItemIdentifiers.COINS, MAX_PRICE);
+  inventory.adds(ItemIdentifiers.MAX_CAPE, 1);
+  inventory.adds(ItemIdentifiers.MAX_HOOD, 1);
+  return true;
+}
+
+function maxCapeCondition(player, text) {
+  const coins = () => player.getInventory().getAmount(Common.core.ItemIdentifiers.COINS) >= MAX_PRICE;
+  const room = () => player.getInventory().getFreeSlots() >= 2;
+  if (text === "If the player has a total level of 2,277:") return leagueTotal(player) >= MAX_TOTAL;
+  if (text === "If the player does not have at least two free inventory spaces:") return !room();
+  if (text === "If the player doesn't have at least 2,277,000 coins in their inventory:") return !coins();
+  if (text === "If the player has at least 2,277,000 coins in their inventory and at least two free inventory spaces:") return coins() && room();
+  return null;
+}
+
+function smashing(player, on) {
+  const request = { player, on, enabled: false };
+  Common.api.emitCustomEvent("vials:auto-smash", request);
+  return request.enabled;
+}
+
+function condition({ player, npcId, text }) {
+  if (!isSage(npcId) || Common.leagueOf(player) === null) return null;
+  if (text === "If the player does not have smashing vials enabled:") return !smashing(player);
+  if (text === "If the player does have smashing vials enabled:") return smashing(player);
+  // The box itself says when nothing fits.
+  if (text === "If the player has insufficient inventory space:") return false;
+  return maxCapeCondition(player, text);
+}
+
+/** The Sage's "You will now / no longer smash vials" line is what turns it on or off. */
+function dialogueLine({ player, npcId, text }) {
+  if (!isSage(npcId) || Common.leagueOf(player) === null) return;
+  if (/You will now automatically smash vials/.test(text)) smashing(player, true);
+  else if (/You will no longer smash vials automatically/.test(text)) smashing(player, false);
 }
 
 /** Talk-to: the collect question, or the Sage's own transcript. */
@@ -82,7 +181,9 @@ function talk({ player, npc, npcId }) {
     chosen = true;
     if (option === 1) return handOver(player);
     player.getPacketSender().sendInterfaceRemoval();
-    Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: "standard-dialogue", handled: false });
+    const { page } = config(Common.leagueOf(player));
+    const variant = page ? { page, variant: "standard-dialogue" } : "standard-dialogue";
+    Common.api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant, handled: false });
   } }, config(Common.leagueOf(player)).messages.ask, "Talk.");
   manager.startDialogues(new DialogueChainBuilder().add(menu));
   return true;
@@ -90,6 +191,9 @@ function talk({ player, npc, npcId }) {
 
 module.exports = function attach(api) {
   api.onServerStartup(spawn);
+  api.onNpcDialogueCondition(condition);
+  api.onCustomEvent("npc-dialogue:action", dialogueAction);
+  api.onCustomEvent("npc-dialogue:line", dialogueLine);
   api.onNpcInteraction("The Sage", { "Talk-to": talk });
   api.onNpcInteraction("Leagues Tutor", { "Talk-to": talk });
 };

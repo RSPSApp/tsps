@@ -589,6 +589,8 @@ module.exports = function registerTribalTotemQuest(api) {
     rewardItemId: SWORDFISH_ITEM_ID,
     rewardItemLabel: "5 Swordfish",
     scrollItemId: TRIBAL_TOTEM_ITEM_ID,
+    // rsprox.com 2276f7ac90cb4a36a739db56c2701ce4 tick 795: the totem at zoom 400.
+    scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
     buildJournal,

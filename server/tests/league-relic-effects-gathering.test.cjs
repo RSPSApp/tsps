@@ -225,6 +225,8 @@ test("Trickster: sure thieving, agility, hunter and firemaking, tripled pouches,
   ], "doubled and noted; coins a second pouch; a clue and an unnotable item once");
   assert.equal(emit("thieving:done", { player: who.relic, kind: "pickpocket", npc: null, succeeded: true, again: false }).again, true);
   assert.equal(emit("thieving:done", { player: who.relic, kind: "stall", object: null, succeeded: true, again: false }).again, false, "stalls are not repeated");
+  assert.equal(emit("thieving:roll", { player: who.relic, success: false }).success, true);
+  for (const player of others(who)) assert.equal(emit("thieving:roll", { player, success: false }).success, false);
   assert.equal(emit("agility:roll", { player: who.relic, objectId: 1, success: false }).success, true);
   assert.equal(emit("hunter:catch-chance", { player: who.relic, npcId: 1, chance: 0.3 }).chance, 1);
   const box = emit("hunter:rewards", { player: who.relic, kind: "box", npcId: 1, rewards: [[I.CHINCHOMPA, 1]], xp: 198.5 });

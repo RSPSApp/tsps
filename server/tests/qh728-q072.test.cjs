@@ -53,6 +53,7 @@ function makePlayer() {
 
   const usedSlots = () => [...items.values()].filter((amount) => amount > 0).length;
   const inventory = {
+    refreshItems: noop,
     getAmount: (id) => items.get(id) ?? 0,
     contains: (id) => inventory.getAmount(id) > 0,
     adds(id, amount = 1) {
@@ -84,14 +85,14 @@ function makePlayer() {
   });
 
   const dialogue = { isActive: () => false, startDialogues: noop, handleResume: noop, reset: noop };
-  const movement = { reset() { return movement; }, setBlockMovement: noop, addSteps: noop };
+  const movement = { reset() { return movement; }, setBlockMovement: noop, addSteps: noop, stepWhileHeld: () => true };
 
   const player = {
     attrs, items, messages, moves, xp, jingles, varbits, configs, inventory, area,
     getAttribute: (key) => attrs.get(key),
     setAttribute: (key, value) => attrs.set(key, value),
     getInventory: () => inventory,
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, refreshItems: noop }),
     getSkillManager: () => ({
       getMaxLevel: () => 99,
       addExperiences: (skill, amount) => xp.push([skill.getIndex(), amount]),
@@ -105,6 +106,9 @@ function makePlayer() {
     performAnimation: noop,
     performGraphic: noop,
     getMovementQueue: () => movement,
+    // The fake task runs a callback at once, so the advert watch (which re-arms every tick while the quest is at the advert) would never end: it ends when the player has no hitpoints.
+    getHitpoints: () => 0,
+    getSpellbook: () => ({ getInterfaceId: () => 218 }),
     setUntargetable: noop,
     getArea: () => area,
     setArea: (next) => { area = next; },

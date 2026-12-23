@@ -408,11 +408,17 @@ test("A logout inside the birds scene saves the player at the farm with the stag
   assert.equal(h.stage(f), 30, "the stage before the scene");
   const left = core.World.getNpcs().toArray?.().filter((npc) => npc && npc.isRegistered?.() !== false && [3221, 3222, 3224].includes(npc.getId())).length ?? 0;
   assert.ok(left < actors || actors === 0, `the scene's actors are gone (${actors} -> ${left})`);
-  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
-  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "movement is not left blocked");
-  await h.talk(f, f.npc);
-  await play(f);
-  assert.equal(h.stage(f), 35, "the scene plays again from the hand-in talk");
+  // The player who left is out of the world and answers nothing more: the next login is a new player given the save.
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const back = actor(t, "bea", 0);
+  PlayerSave.fromPlayer(f.player).applyToPlayer(back.player);
+  h.PM.emitPlayerLogin({ player: back.player, username: back.player.getUsername(), isNewAccount: false });
+  assert.equal(back.player.getMovementQueue().isMovementBlocked(), false, "movement is not left blocked");
+  assert.equal(h.stage(back), 30, "the saved stage");
+  assert.equal(count(back, ITEM.STING), 50, "the stings are kept");
+  await h.talk(back, back.npc);
+  await play(back);
+  assert.equal(h.stage(back), 35, "the scene plays again from the hand-in talk");
 });
 
 test("Examine: the dealer's line live sent (261), and the Wiki's for Bea, the swarms and the buzzards", (t) => {

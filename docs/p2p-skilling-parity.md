@@ -32,6 +32,8 @@ Recording 96 contains the complete quest at ticks 10034–10856, followed by ord
 
 Five later main-game captures (revisions 241-242) correct and extend it: 105403 holds the whole quest, 105410 it from the repairs on, and 105407, 106220 and 106222 the start and repairs. 105405 and 105406 add foundry use outside the quest. They are local recordings; RSProx has no public link for them.
 
+Public rsprox.com recordings on normal worlds show the same quest: [abe1d53a](https://rsprox.com/recordings/abe1d53a86db4e51a35670b2036b509b/) (revision 241), [5fbe0e58](https://rsprox.com/recordings/5fbe0e5802594c26bc370ccee2875537/) and [e2b1ce33](https://rsprox.com/recordings/e2b1ce33d10a46608d2da41bf4d7620c/) (revision 243) hold it whole; [a8ee79f5](https://rsprox.com/recordings/a8ee79f581054a2ea9b9326e10e70dcf/) (revision 241) has Kovac's talks after it, with his Hand-in and Commission options; [dae86150](https://rsprox.com/recordings/dae8615054c64a9598c9a2cf6f075aa2/) (revision 241) has Commission alone. Every chatbox and chat head in `server/tests/fixtures/sleeping-giants-recorded-talks.json` is from them.
+
 What they settle:
 
 - **Start:** below 15 Smithing, two message boxes ("The giant doesn't take any interest in you.", then the requirements line). The giant is the cache multi 11494, walking a small patch (x 3360-3366, y 3146-3148); once the player agrees it reads "Kovac" with Talk-to, and it waits until they follow him in.
@@ -42,6 +44,7 @@ What they settle:
 - **Talks resumed mid-way:** "Okay little one... ready to make sword now?", "What was I suppose to be doing again?", "What do I need to do again?", and the sword hand-in resumes after the sword has been passed over.
 - **Preform:** Kovac's talk shows each tool's icon box; the preform uses stance sequences 7518/7520/7519.
 - **Cave and exit:** with the last step on tick S, the fade out is on S+2, the move on S+4 and the fade back in on S+5 (105403 and 105406); leaving lands at (3361, 3148).
+- **Chatboxes and heads:** Kovac's bits of speech build up in one chatbox over blank rows, as do the message boxes that end in "..."; each line has its recorded head.
 - **Journal and scroll:** the journal text, the preform model, the two reward lines and jingle 154.
 
 The lines the Wiki transcript lacks come from the dumper's reviewed correction for "Sleeping Giants". Until its export is imported into `npc-dialogues.json`, those talks fall back to the fuller transcript variants.
@@ -58,6 +61,6 @@ Native repair morphs 44773–44775 show broken tools privately. Repair varbits 1
 
 `server/tests/p2p-skilling-parity.test.cjs` exercises native stage values, note text, camera rates, timed actors/attack/rescue, private corpse recovery, one-time bounty exchange, workshop isolation, chisel retention, repair timing, and cancellation. It passes with the existing quest plugin, quest dialogue, and Giants' Foundry tests (590 total at the final pair integration check).
 
-The integrated native client opened Porcine's native222 note and verified its close starts the skeleton camera with the player and skeleton correctly framed. It also entered the private foundry through the real Hill Giant start action and played its opening camera sequence and Kovac briefing. Complete native playthroughs and a side-by-side OSRS comparison of both quests remain outstanding. The recording does not establish every alternate dialogue, failed interaction, random combat choice, or interruption path. The existing dialogue renderer still presents some Wiki transcript lines separately where OSRS progressively appends them to one chatbox. The private areas reuse the source coordinates instead of allocating OSRS's dynamic instance coordinates; private actors and objects are isolated, and the camera uses the recorded source-coordinate view.
+The integrated native client opened Porcine's native222 note and verified its close starts the skeleton camera with the player and skeleton correctly framed. It also entered the private foundry through the real Hill Giant start action and played its opening camera sequence and Kovac briefing. Complete native playthroughs and a side-by-side OSRS comparison of both quests remain outstanding. The recording does not establish every alternate dialogue, failed interaction, random combat choice, or interruption path. The private areas reuse the source coordinates instead of allocating OSRS's dynamic instance coordinates; private actors and objects are isolated, and the camera uses the recorded source-coordinate view.
 
 The four captured combat attacks do not prove the sourhog's random style weights; the provider currently chooses equally at melee range and uses ranged when farther away. Intermediate projectile distances interpolate the observed near/four-tile flights. These unrecorded distributions need additional evidence before being described as exact.

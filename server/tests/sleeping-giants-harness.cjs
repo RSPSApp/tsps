@@ -52,7 +52,7 @@ const own = (f, ids) => [...core.World.getNpcs().stream()].find((npc) => npc && 
 
 /** Continues the open conversation, answering menus with `picks`, until `stop(line)` or it is over; the lines with their heads. */
 async function play(f, picks = [], stop = () => false) {
-  const queue = [...picks], lines = [];
+  const queue = [...picks], lines = Object.assign([], { name: f.player.getDisplayName() });
   for (let i = 0, idle = 0; i < MAX_LINES && idle < MAX_IDLE;) {
     const line = h.shown(f);
     if (!line || (line.who !== "menu" && !line.text)) { idle++; h.tick(f); continue; }

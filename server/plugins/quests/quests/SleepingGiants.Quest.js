@@ -32,6 +32,8 @@ module.exports = function registerSleepingGiantsQuest(api) {
   } = api.core;
   const { questStartMessage, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { holdSceneClicks, setCutsceneInterface, standsIn } = require("../QuestScenes");
+  /** Speech and message boxes as public rsprox.com recordings show them (docs/p2p-skilling-parity.md). */
+  const chats = require("../RecordedChats")(require("../data/sleeping-giants-chats.json"), api.core.ChatTextLayout);
 
   const PAGE = "Sleeping Giants";
   const START_HOOK = "quest:sleeping-giants:start";
@@ -547,6 +549,11 @@ module.exports = function registerSleepingGiantsQuest(api) {
     if (dark.has(player)) fade(player, false);
   }
 
+  /** Plays one of the quest page's talks, its lines boxed as recorded; `select` narrows it to the steps that apply. */
+  function converse(player, npcId, variant, select = (steps) => steps) {
+    return startTranscript(api, player, npcId, PAGE, variant, (steps) => chats.boxed(select(steps)));
+  }
+
   function say(player, ...dialogues) {
     const chain = new DialogueChainBuilder();
     chain.add(...dialogues.map((dialogue, index) => dialogue(index)), new EndDialogue(dialogues.length));
@@ -733,7 +740,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     workshopStep(workshop, 7, () => camera(player, [3369, 11477, 700, 4, 4], [3364, 11493, 300, 4, 4]));
     workshopStep(workshop, 15, () => { camera(player, [3384, 11490, 700, 4, 4], [3364, 11491, 400, 4, 4]); player.performAnimation(new Animation(857)); });
     workshopStep(workshop, 23, () => { camera(player, [3380, 11504, 900, 4, 4], [3366, 11489, 400, 2, 2]); player.performAnimation(new Animation(857)); });
-    workshopStep(workshop, 31, () => startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, "starting-out-talking-to-kovac", steps => {
+    workshopStep(workshop, 31, () => converse(player, DIALOGUE_NPC_ID, "starting-out-talking-to-kovac", steps => {
       const yes = acceptedSteps(steps);
       return yes.slice(yes.findIndex(step => step.id === "Y4oYGg") + 1);
     }));
@@ -810,6 +817,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
   function handleDialogueLine(event) {
     if (!KOVAC_NPC_IDS.has(event.npcId) && event.npcId !== HILL_GIANT_NPC_ID) return;
     const { player, text } = event;
+    chats.speak(event);
     if (text === "Kovac agree. Ready to make sword?") event.before = () => { setBit(player, BIT_BRIEFED); quest.setStage(player, STAGE_TOOLS_REPAIRED); };
     if (text === "then we can start.") event.before = () => leaveForCommission(player);
     if (text === "Kovac need a Flat Broad sword.") event.before = () => startTutorialSword(player);
@@ -825,7 +833,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
       const workshop = workshops.get(player); player.getDialogueManager().reset();
       camera(player, [3371, 11493, 700, 232, 232], [3368, 11486, 400, 232, 232]);
       sceneWalk(player, 3367, 11485);
-      workshopStep(workshop, 2, () => startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, "starting-out-talking-to-kovac", steps => {
+      workshopStep(workshop, 2, () => converse(player, DIALOGUE_NPC_ID, "starting-out-talking-to-kovac", steps => {
         const yes = acceptedSteps(steps);
         return yes.slice(yes.findIndex(step => step.player === "Did you build this?"));
       }));
@@ -867,7 +875,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
       if (!hasRepairMaterials(player, toolId)) { controls(player, false); return; }
       consumeRepairMaterials(player, toolId); markRepaired(player, toolId);
       controls(player, false); player.performAnimation(new Animation(-1));
-      const finish = () => startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, REPAIR_VARIANT_BY_TOOL.get(toolId), steps => acceptedSteps(steps).slice(1));
+      const finish = () => converse(player, DIALOGUE_NPC_ID, REPAIR_VARIANT_BY_TOOL.get(toolId), steps => acceptedSteps(steps).slice(1));
       if (work.lineDelay) workshopStep(workshop, work.lineDelay, finish);
       else finish();
     });
@@ -932,6 +940,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     if (action === "empty") request.refusal = MESSAGE.KEEP_METAL;
     else if (tutorial(player) < TUTORIAL.CRATE_LOOTED) request.refusal = MESSAGE.TALK_FIRST;
     else if (tutorial(player) >= TUTORIAL.POURED) request.refusal = MESSAGE.FINISH_FIRST;
+    request.expression = chats.playerHead(request.refusal);
   }
 
   /** The foundry's steps move the quest along. */
@@ -1093,22 +1102,22 @@ module.exports = function registerSleepingGiantsQuest(api) {
       return;
     }
     if (!KOVAC_NPC_IDS.has(npcId)) return;
-    const talk = resumedTalk(player);
-    if (!talk) return;
-    if (startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, talk.variant, talk.select)) event.handled = true;
+    const talk = resumedTalk(player) ?? { variant: selectVariant({ npcId, player }) };
+    if (!talk.variant) return;
+    if (converse(player, DIALOGUE_NPC_ID, talk.variant, talk.select)) event.handled = true;
   }
 
   function strikeSurfaceKovac(player) {
     const stage = quest.getStage(player);
     if (stage !== 0) {
-      if (stage === STAGE_STARTED) startTranscript(api, player, HILL_GIANT_NPC_ID, PAGE, "starting-out-talking-to-kovac", acceptedSteps);
+      if (stage === STAGE_STARTED) converse(player, HILL_GIANT_NPC_ID, "starting-out-talking-to-kovac", acceptedSteps);
       return;
     }
     if (player.getSkillManager().getMaxLevel(Skill.SMITHING) < 15) {
       say(player, statement(MESSAGE.NOT_INTERESTED), statement(MESSAGE.REQUIREMENTS));
       return;
     }
-    startTranscript(api, player, HILL_GIANT_NPC_ID, PAGE, "starting-out-talking-to-kovac");
+    converse(player, HILL_GIANT_NPC_ID, "starting-out-talking-to-kovac");
   }
 
   // ==========================================================================
@@ -1147,7 +1156,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     }
     repairTool.set(player, toolId);
     if (!inspected) {
-      startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, REPAIR_VARIANT_BY_TOOL.get(toolId));
+      converse(player, DIALOGUE_NPC_ID, REPAIR_VARIANT_BY_TOOL.get(toolId));
       return;
     }
     // Talked through once: straight to the offer (the grindstone's chisel is asked for first).
@@ -1155,21 +1164,21 @@ module.exports = function registerSleepingGiantsQuest(api) {
       needChisel(player);
       return;
     }
-    startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, REPAIR_VARIANT_BY_TOOL.get(toolId), steps => steps.slice(steps.findIndex(step => step.type === "choice")));
+    converse(player, DIALOGUE_NPC_ID, REPAIR_VARIANT_BY_TOOL.get(toolId), steps => steps.slice(steps.findIndex(step => step.type === "choice")));
   }
 
   /** A repaired tool's "Inspect": "What did this thing do again?" and Kovac's account of it again. */
   function reinspect(player, toolId) {
     const { variant, from } = REINSPECT_BY_TOOL.get(toolId);
-    if (startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, variant)) return;
-    startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, REPAIR_VARIANT_BY_TOOL.get(toolId), steps => {
+    if (converse(player, DIALOGUE_NPC_ID, variant)) return;
+    converse(player, DIALOGUE_NPC_ID, REPAIR_VARIANT_BY_TOOL.get(toolId), steps => {
       const flat = steps.concat(acceptedSteps(steps));
       return flat.slice(flat.findIndex(from));
     });
   }
 
   function startKovacVariant(player, variant) {
-    startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, variant);
+    converse(player, DIALOGUE_NPC_ID, variant);
   }
 
   /** The message, then each tool's icon box, then the rest of Kovac's preform talk. */
@@ -1180,7 +1189,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
       ...boxes.map(([graphic, text], index) => new GraphicStatementDialogue(index + 1, graphic, text, 64, 64)),
       new ActionDialogue(boxes.length + 1, { execute: () => {
         player.getDialogueManager().reset();
-        startTranscript(api, player, DIALOGUE_NPC_ID, PAGE, PREFORM_VARIANT,
+        converse(player, DIALOGUE_NPC_ID, PREFORM_VARIANT,
           steps => steps.slice(steps.findIndex(step => step.id === event.stepId) + 1));
       } }));
     event.handled = true;
@@ -1196,6 +1205,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
         return;
       }
       event.box = { statement: true };
+      chats.show(event);
       if (stepId === "RydkiD") {
         player.performAnimation?.(new Animation(832));
         api.emitCustomEvent("giants-foundry:discard-preform", { player, preserveQuality: true });
@@ -1239,7 +1249,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
   function enterCave(player) {
     const stage = quest.getStage(player);
     if (stage === 0) {
-      startTranscript(api, player, HILL_GIANT_NPC_ID, PAGE, "starting-out-entering-the-cave-before-starting-the-quest");
+      converse(player, HILL_GIANT_NPC_ID, "starting-out-entering-the-cave-before-starting-the-quest");
       return;
     }
     // Agreed to help but not yet inside, or taken out of the introduction: following Kovac in is the introduction.

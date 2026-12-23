@@ -30,7 +30,7 @@ The original failure and the ordinary successful route were checked through actu
 - **fixed** (2026-11-30) Sword: resumed talks, preform icon boxes, crucible check/refusal lines, bucket fill and throw, preform stance, no-preform and finished-sword lines, hand-in resume, journal, completion scroll and jingle.
 - **open** The talks live plays that the Wiki transcript lacks need the dumper's "Sleeping Giants" correction imported into `npc-dialogues.json`; until then the fuller variants play.
 - **open** Live Kovac sometimes walks after the player in the workshop; only the scripted walk to the trip hammer is played.
-- **open** Transcript lines OSRS appends to one chatbox ("Wait... / Do not attack!") show as separate pages (dialogue renderer).
+- **fixed** (2026-12-23) Lines OSRS appends to one chatbox ("Wait... / Do not attack!") build up in one, with their recorded chat heads.
 - **fixed** (2026-12-23) A teleport or death during a fade, the cutscene or a repair pulled the player back, repaired the tool anyway or left the screen black; cancelled tasks left it black too, and Escape in the introduction's talk held the player there.
 
 - **fixed** The cutscene slid the player (force movement) instead of walking; recording 96 shows one walking step per tick. Reported in [#3674](https://github.com/RSPSApp/tsps/issues/3674).

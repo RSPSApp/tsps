@@ -44,7 +44,7 @@ export class PlayerDeathTask extends Task {
      * rsprox: 181 of 183 deaths on ordinary worlds, and every Deadman, Last Man Standing, PvP world
      * and revision 237-238 Leagues death, play 836 three ticks after 0 hitpoints shows and respawn seven after it.
      * A death a plugin settles as quick (onPlayerBeforeDeath `delay: 0`) skips them: the Wintertodt's cold overcoming a
-     * player does it in 1 and 5 (rec 732 and 900044, the only two).
+     * player does it in 1 and 5 (rsprox 732 and one more, the only two).
      */
     public static readonly DEATH_DELAY_TICKS = 2;
     // rsprox 426, 1084, 1085 and 2508: respawn four ticks after animation 836 starts.
@@ -133,12 +133,48 @@ export class PlayerDeathTask extends Task {
         return this.killer != null && (this.killer === player || this.damagers.includes(player));
     }
 
+    private lockedDown = false;
+
+    /**
+     * What the death takes from the player at once, the tick after the blow, though the animation may come later: no
+     * fight, no walking, nothing open or on offer, so the ticks before it give them nothing.
+     */
+    private lockDown(): void {
+        // Reset combat..
+        this.player.getCombat().reset();
+        this.player.getCombat().setUnderAttack(null);
+        this.player.setFollowing(null);
+        this.player.setMobileInteraction(null);
+        this.player.setPositionToFace(null);
+        this.player.setForceMovement(null);
+
+        // Reset movement queue and disable it..
+        this.player.getMovementQueue().setBlockMovement(true).reset();
+
+        // Mark us as untargetable..
+        this.player.setUntargetable(true);
+
+        // What is in an open window or on offer in a trade is the player's as the rest is.
+        PluginManager.emitCustomEvent("window-items:hold", { player: this.player });
+
+        // Close all open interfaces..
+        this.player.getPacketSender().sendInterfaceRemoval();
+
+        // `player:death-held` { player, killer }: the death has the player, the tick after the blow, whatever the delay before
+        // its animation. Content that ends with the death (a scene, a drink, a cart run) lets go of the player here.
+        PluginManager.emitCustomEvent("player:death-held", { player: this.player, killer: this.killer ?? null });
+    }
+
     public execute() {
         if (!this.player) {
             this.stop();
             return;
         }
         try {
+            if (!this.lockedDown) {
+                this.lockedDown = true;
+                this.lockDown();
+            }
             switch (this.ticks) {
                 case 0: {
                     // Send death message with jingle 90 on the respawn tick, four ticks after animation 836
@@ -237,26 +273,6 @@ export class PlayerDeathTask extends Task {
                 }
 
                 case 4: {
-                    // Reset combat..
-                    this.player.getCombat().reset();
-                    this.player.getCombat().setUnderAttack(null);
-                    this.player.setFollowing(null);
-                    this.player.setMobileInteraction(null);
-                    this.player.setPositionToFace(null);
-                    this.player.setForceMovement(null);
-
-                    // Reset movement queue and disable it..
-                    this.player.getMovementQueue().setBlockMovement(true).reset();
-
-                    // Mark us as untargetable..
-                    this.player.setUntargetable(true);
-
-                    // What is in an open window or on offer in a trade is the player's as the rest is.
-                    PluginManager.emitCustomEvent("window-items:hold", { player: this.player });
-
-                    // Close all open interfaces..
-                    this.player.getPacketSender().sendInterfaceRemoval();
-
                     // Perform death animation..
                     this.player.performAnimation(new Animation(836));
                     PluginManager.emitCustomEvent("player:dying", { player: this.player, killer: this.killer ?? null });

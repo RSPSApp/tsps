@@ -1749,5 +1749,5 @@ module.exports = function registerHauntedMineQuest(api) {
   api.onCanTeleport(crumbleOnTeleport);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
-  api.onCustomEvent("player:dying", handleDying);
+  api.onCustomEvent("player:death-held", handleDying);
 };

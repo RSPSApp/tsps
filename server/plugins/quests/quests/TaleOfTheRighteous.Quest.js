@@ -827,7 +827,7 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   api.onZoneEnter(CAVE_ZONE, handleCaveZoneEnter);
   api.onZoneExit(CAVE_ZONE, handleCaveZoneExit);
   api.onCustomEvent("player:bootstrap-complete", handleBootstrapComplete);
-  api.onCustomEvent("player:dying", caveBoulders.playerDying);
+  api.onCustomEvent("player:death-held", caveBoulders.playerDying);
   api.onCustomEvent("gravestones:grave-location", caveBoulders.graveLocation);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

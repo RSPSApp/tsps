@@ -19,7 +19,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 
 const WHIP = 4151, SHIELD = 1187, COINS = 995;
 const LOAD = { [SHIELD]: 1, [COINS]: 5000, [WHIP]: 1 };
-const DEATH_TICKS = 5;
+const DEATH_TICKS = 7;
 const UPDATING = 14;
 let core, engine, exit, writeAll;
 let next = 0;

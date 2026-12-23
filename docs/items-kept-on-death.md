@@ -144,3 +144,7 @@ There are no captures of either staff, so these come from the cache's names:
 
 - **Stacks:** neither the Wiki page nor the captures show whether a stack of a valuable item fills one kept slot or is counted item by item, so a stack is still kept or lost whole.
 - **Dismantle and attaching orbs** (the Wiki's "reverted to its tradeable components at any time").
+
+## How long a death takes
+
+The task starts the tick after the killing blow. On every tick from there it closes what is open and blocks walking and fighting; `player:death-held` { player, killer } fires on that first tick for content that ends with the death (a scene, a drink, a cart run); animation 836 and `player:dying` come on the third tick after the blow, the respawn (the line, the map rebuild, the items) on the seventh. Recordings of ordinary worlds, Deadman, Last Man Standing, PvP worlds and the 2026 Leagues revisions all show it (revision 227 Leagues shows an eighth tick; not modelled). A plugin that settles a death as quicker sets `delay = 0` on its `onPlayerBeforeDeath` event: the Wintertodt's cold overcoming a player does it in one and five, as its two recordings show. A task built by hand (`new PlayerDeathTask(player)`) has no delay.

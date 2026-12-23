@@ -1424,16 +1424,15 @@ function diedWithRequest(query) {
 }
 
 /**
- * Loot of an NPC the player died with, whose instance is gone: it is lost with it, as what already lay in it is
- * ({@link instanceClosing}). A listener answers the open world as its `area` then, or `lostWithDeath` at any time.
+ * Loot of an NPC the player died with is lost with it: when its instance is gone (a listener answers the open world as
+ * its `area`), and at the Desert Treasure II bosses (an `exit`), Zulrah and the Phantom Muspah (`lostWithDeath`) whenever
+ * it falls once the player's last hitpoint is gone, the room still open or not: the respawn is some ticks after, so it
+ * would otherwise go into a dead player's pack and from there into their grave.
  */
-function lostInDeath({ player, npc, area, lostWithDeath }) {
+function lostInDeath({ player, npc, area, exit, lostWithDeath }) {
   const room = diedWith.get(player);
   if (!npc || !room?.has(npc)) return false;
-  if (area === null) return true;
-  // The room can close on the respawn tick a moment before its player is moved out of it.
-  const current = player.getPrivateArea?.();
-  return lostWithDeath === true && (!room.has(current) || current.isDestroyed());
+  return area === null || lostWithDeath === true || exit != null;
 }
 
 /** The kills' loot lying in `area` that fell in the EXIT_TICKS before `cycle`, or later. */
@@ -1513,7 +1512,7 @@ function groundOptions(event) {
  */
 function placeRolled({ player, drops, location, area, exit, lostWithDeath, npc, npcId }) {
   const landed = [];
-  if (!lostInDeath({ player, npc, area, lostWithDeath })) placeDrops(player, drops, location, {}, area, landed);
+  if (!lostInDeath({ player, npc, area, exit, lostWithDeath })) placeDrops(player, drops, location, {}, area, landed);
   markLanded(landed, { exit, lostWithDeath });
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);
 }

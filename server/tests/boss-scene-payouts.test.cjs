@@ -534,7 +534,11 @@ test("Nex: a player who dies during her death scene is still paid", (t) => {
   assert.equal(watched.of(clients[1].name).length, 1, "their roll");
   assert.equal(nexKills(dead), 1, "their kill is counted");
   tick(8);
-  assertAllPickedUp(watched, dead, clients[1].name, "after the death");
+  // A death takes seven ticks and her scene seven: one that began in it is still lying in the chamber as the loot
+  // lands, and the loot lies under her there (Loot.Nex's reward(), "one lying dead there included").
+  const mine = watched.ground.filter((drop) => drop.name === clients[1].name);
+  assert.ok(mine.length > 0, "their loot lies under her");
+  assert.ok(mine.every((drop) => World.getItems().includes(drop.item)), "and stays there");
 });
 
 test("Nex: someone who comes in after she died is not paid for her", (t) => {

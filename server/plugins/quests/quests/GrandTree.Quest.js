@@ -1166,6 +1166,9 @@ module.exports = function registerGrandTreeQuest(api) {
       { skillId: Skill.MAGIC.getIndex(), amount: 2150, label: "Magic" },
     ],
     scrollItemId: DACONIA_ROCK_ITEM_ID,
+    // As the public rsprox.com recordings place the rock on the scroll (docs/quests/grand-tree/README.md).
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     // The scroll's lines as live writes them (capture local 1002189 t12894): no mine or spirit tree line.
     otherRewards: ["Gnome Glider Access"],
     buildJournal,

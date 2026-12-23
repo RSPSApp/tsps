@@ -556,3 +556,19 @@ test("the end: the rock's box, completion on the last line and the scroll's capt
   }
   assert.ok(!strings.includes("Access to the Grand Tree mine"));
 });
+
+// rsprox.com 84756ca9 tick 4938, 6f2576e1 12894, 9fc75a7e 4936, 3c2b27ed 8218, e8be9229 3554 (docs/quests/grand-tree/README.md, "The scroll").
+test("the scroll shows the Daconia rock at live's zoom and position", async (t) => {
+  const f = actor(t, { stage: 150, items: [[I.DACONIA_ROCK, 1]], tile: [2465, 9898, 0] });
+  const sender = f.player.getPacketSender();
+  const place = sender.sendInterfacePosition.bind(sender);
+  const placed = [];
+  sender.sendInterfacePosition = (...args) => { placed.push(args); return place(...args); };
+  await talk(f, N.KING_NARNODE_SHAREEN, [2464, 9898, 0]);
+  await until(f, "You too, your highness!");
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  const MODEL = (153 << 16) | 5;
+  assert.deepEqual(f.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === MODEL).map((c) => c.args), [[MODEL, I.DACONIA_ROCK, 400]]);
+  assert.deepEqual(placed.filter(([uid]) => uid === MODEL), [[MODEL, 78, 128]]);
+});

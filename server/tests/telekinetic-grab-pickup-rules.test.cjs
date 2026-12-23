@@ -11,7 +11,7 @@ const HERE = [3220, 3430, 0], THERE = [3223, 3430];
 let core, I, questNamed, spell;
 
 before(async () => {
-  ({ core } = await Boss.start([HERE, [2935, 3460], [2895, 3563]]));
+  ({ core } = await Boss.start([HERE, [2935, 3460], [2895, 3563], [2650, 3218], [3184, 3726]]));
   I = core.ItemIdentifiers;
   spell = core.CacheDefinitions.getSpellByName("Telekinetic Grab");
   ({ questNamed } = require("../plugins/quests/QuestRuntime"));
@@ -199,4 +199,35 @@ test("the spell says it is the spell, and only handlers that ask for it hear of 
     ["at the cast too", "telegrab", true], ["pickup", "telegrab", false], ["at the cast too", "telegrab", false],
   ]);
   id = -1;
+});
+
+test("the spell doesn't work close to the Tower of Life", async (t) => {
+  for (const [from, at, close] of [
+    [[2649, 3211, 0], [2649, 3208], true], [[2649, 3207, 0], [2649, 3205], true], [[2649, 3206, 0], [2649, 3208], false],
+  ]) {
+    const it = caster(t, I.LOGS, at, from);
+    assert.deepEqual(await cast(it), close ? { runes: 0, xp: false } : { runes: 1, xp: true }, `from ${from}`);
+    assert.deepEqual(it.p.messages.filter((line) => /tower/.test(line)),
+      close ? ["That nearby tower seems to be interfering with the spell."] : [], `from ${from}`);
+    assert.equal(held(it), close ? 0 : 1);
+  }
+});
+
+test("the bones in the pen at the eastern Ruins can't be taken by the spell; bones dropped there can", async (t) => {
+  const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loader/impl/GroundItemSpawnDefinitionLoader");
+  new GroundItemSpawnDefinitionLoader().load();
+  for (const at of [[3182, 3722], [3184, 3728]]) {
+    const spawn = core.World.getItems().find((item) => item.isStaticSpawn() && item.getItem().getId() === I.BONES
+      && item.getPosition().getX() === at[0] && item.getPosition().getY() === at[1]);
+    assert.ok(spawn, `${at}`);
+    const p = Boss.player(t, [3183, 3725, 0]);
+    p.getInventory().adds(I.LAW_RUNE, 10);
+    p.getInventory().adds(I.AIR_RUNE, 10);
+    const it = { p, ground: spawn, id: I.BONES, at };
+    assert.deepEqual(await cast(it), { runes: 0, xp: false });
+    assert.deepEqual([held(it), lies(it), p.messages], [0, true, [REFUSED]]);
+  }
+  const it = caster(t, I.BONES, [3182, 3725], [3183, 3726, 0]);
+  assert.deepEqual(await cast(it), { runes: 1, xp: true });
+  assert.equal(held(it), 1);
 });

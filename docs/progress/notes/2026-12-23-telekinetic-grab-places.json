@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Magic",
+  "note": "2026-12-23, branch fix/telegrab-places: Telekinetic Grab does not work close to the Tower of Life or on the bones in the closed pen at the eastern Ruins, each stated by the Wiki. The four keepsakes in the Summer Shore's houses lie there and can't be taken by hand or by the spell, with the Wiki's lines. Verified by server/tests/telekinetic-grab-pickup-rules.test.cjs, display-ground-spawns.test.cjs and import-ground-spawns.test.mjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/telekinetic-grab-pickup-rules.test.cjs"
+  ]
+}

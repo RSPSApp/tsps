@@ -80,6 +80,7 @@ class Session {
     this.escape = null;
     /** Muspahs killed in this stay (Essence Farmer). */
     this.kills = 0;
+    this.floorAtDeath = null;
   }
 
   /** Every chunk of the lair's map square, planes 0 and 1, unturned (as captured). */
@@ -260,10 +261,19 @@ function onLogin({ player }) {
   player.moveTo(exitLocation());
 }
 
+/** "player:death-began", the player's last hitpoint: what lies on the lair's floor by then, and how much of it. */
+function floorAtDeath({ player }) {
+  const session = sessionOf(player);
+  if (!session) return;
+  session.floorAtDeath = new Map([...Common.core.World.getItems()]
+    .filter((ground) => ground.getPrivateArea() === session.area)
+    .map((ground) => [ground, ground.getItem().getAmount()]));
+}
+
 /**
  * A death ends the lair; the usual respawn takes the player out (and nothing can pull them back).
- * What fell on its floor (the supply pile, unclaimed loot) is carried out by the crevice first, as
- * the grave is, or it would go with the instance.
+ * What lay on its floor at the player's last hitpoint is carried out by the crevice first, as the grave is, or it
+ * would go with the instance. Loot that fell after it does go with it (docs/npc-drops.md, "A death with the boss").
  */
 function endOnDeath({ player }) {
   const session = sessionOf(player);
@@ -274,6 +284,12 @@ function endOnDeath({ player }) {
     // A stack picked up this tick is only marked pending until the next ground-item pass: it is in the inventory
     // already, and moving it to the exit as well gave it twice (Gallery.ChampionsChallenge skips these too).
     if (ground.isPendingRemoval?.() || ground.getPrivateArea() !== session.area) continue;
+    if (ground.loot && session.floorAtDeath) {
+      const amount = session.floorAtDeath.get(ground);
+      if (!amount) continue;
+      // The lost kill's loot may have joined a stack that lay there: an earlier kill's, or the player's own.
+      ground.getItem().setAmount(Math.min(amount, ground.getItem().getAmount()));
+    }
     // The same stack, moved: it keeps the time it has lain there and its 200- or 300-tick life (Wiki: Drops).
     manager.relocate(ground, exitLocation(), null);
   }
@@ -308,6 +324,7 @@ function attachLair(api) {
   api.onNpcInteraction(RAYMOND, { "Talk-to": talkToRaymond });
   api.onCustomEvent("npc-dialogue:line", onRaymondLine);
   api.onCustomEvent("gravestones:grave-location", graveOutside);
+  api.onCustomEvent("player:death-began", floorAtDeath);
   api.onPlayerDefeated(diedInLair);
   api.onPlayerDeath(endOnDeath);
 }

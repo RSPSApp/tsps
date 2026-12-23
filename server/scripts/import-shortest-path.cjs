@@ -217,11 +217,21 @@ function moveCorrection(transports, correction, seen, targets, validTile) {
   return [[matches[0], COLUMNS.indexOf("from"), [...correction.newFrom]], [matches[0], COLUMNS.indexOf("to"), [...correction.newTo]]];
 }
 
+/** An items need names only the source's item groups, numeric item ids or UNLOCK_ names. */
+function checkItems(needs, itemGroups) {
+  for (const option of needs.replace(/\s+/g, "").split(/[&|]/).filter(Boolean)) {
+    const [name, quantity] = option.split("=");
+    if (!/^\d+$/.test(quantity ?? "") || !(name.startsWith("UNLOCK_") || /^\d+$/.test(name) || Object.hasOwn(itemGroups, name))) {
+      throw new Error(`Malformed transport correction: unknown item requirement ${option}`);
+    }
+  }
+}
+
 /**
- * A row the source leaves out: a trip that is asked for in a talk rather than by a travel option ("Talk-to Veos", before he has any).
- * `added` names its columns. The source must not have the row, so one that catches up shows up as a stale correction.
+ * A row the source leaves out: a trip that is asked for in a talk rather than by a travel option ("Talk-to Veos", before he has any),
+ * or a door whose option its name hides. `added` names its columns. The source must not have the row, so one that catches up shows up as a stale correction.
  */
-function addedRow(transports, correction, seen, validTile) {
+function addedRow(transports, correction, seen, validTile, itemGroups) {
   const { added } = correction;
   const names = added !== null && typeof added === "object" && !Array.isArray(added) ? Object.keys(added) : [];
   if (!exactKeys(correction, ["table", "from", "to", "menu", "id", "added"])
@@ -230,10 +240,11 @@ function addedRow(transports, correction, seen, validTile) {
       || typeof correction.menu !== "string" || !correction.menu.trim()
       || !Number.isInteger(correction.id)
       || !Number.isInteger(added?.ticks) || added.ticks < 1
-      || !names.every((name) => name === "ticks" || (["quests", "varbits", "info"].includes(name) && typeof added[name] === "string" && added[name].trim()))
+      || !names.every((name) => name === "ticks" || (["items", "quests", "varbits", "info"].includes(name) && typeof added[name] === "string" && added[name].trim()))
       || (added.varbits !== undefined && !VARBIT_NEEDS.test(added.varbits))) {
     throw new Error("Malformed transport correction");
   }
+  if (added.items && itemGroups) checkItems(added.items, itemGroups);
   const key = JSON.stringify([correction.from, correction.to, correction.menu, correction.id]);
   if (seen.has(`${correction.table}:${key}`)) throw new Error("Duplicate transport correction");
   seen.add(`${correction.table}:${key}`);
@@ -242,6 +253,7 @@ function addedRow(transports, correction, seen, validTile) {
   }
   const row = COLUMNS.map((name) => added[name] ?? null);
   row.splice(0, 4, [...correction.from], [...correction.to], correction.menu, correction.id);
+  while (row[row.length - 1] === null) row.pop();
   return row;
 }
 
@@ -268,7 +280,7 @@ function applyCorrections(transports, input, itemGroups = null) {
       continue;
     }
     if (Object.hasOwn(correction, "added")) {
-      added.push([correction.table, addedRow(transports, correction, seen, validTile)]);
+      added.push([correction.table, addedRow(transports, correction, seen, validTile, itemGroups)]);
       continue;
     }
     // A duration (ticks), a quest, or the items a crossing takes: Shortest Path's "SHANTAY_PASS=1|COINS=5" lets 5 coins stand
@@ -294,14 +306,7 @@ function applyCorrections(transports, input, itemGroups = null) {
         || replacement === expected) {
       throw new Error("Malformed transport correction");
     }
-    if (items && itemGroups) {
-      for (const option of replacement.replace(/\s+/g, "").split(/[&|]/).filter(Boolean)) {
-        const [name, quantity] = option.split("=");
-        if (!/^\d+$/.test(quantity ?? "") || !(name.startsWith("UNLOCK_") || /^\d+$/.test(name) || Object.hasOwn(itemGroups, name))) {
-          throw new Error(`Malformed transport correction: unknown item requirement ${option}`);
-        }
-      }
-    }
+    if (items && itemGroups) checkItems(replacement, itemGroups);
     const selection = JSON.stringify([correction.table, correction.from, correction.to, correction.menu, correction.id]);
     if (seen.has(selection)) throw new Error("Duplicate transport correction");
     seen.add(selection);

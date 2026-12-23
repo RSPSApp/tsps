@@ -360,7 +360,7 @@ test("varbit corrections: Edgeville Monastery's ladders up are only for members 
 });
 
 test('an added row goes in once with its needs; one the source has by now, a repeat or a malformed one changes nothing', () => {
-  const addInput = { ...allInput, corrections: allInput.corrections.filter((c) => 'added' in c) };
+  const addInput = { ...allInput, corrections: allInput.corrections.filter((c) => c.added?.info) };
   const [veos, regulus] = addInput.corrections;
   const data = { ships: [] };
   applyCorrections(data, addInput);
@@ -374,7 +374,7 @@ test('an added row goes in once with its needs; one the source has by now, a rep
   assert.throws(() => applyCorrections({}, { ...addInput, corrections: [veos, clone(veos)] }), /Duplicate/);
   for (const mutate of [
     (c) => { c.added.varbits = '4897'; },
-    (c) => { c.added.items = 'COINS=5'; },
+    (c) => { c.added.skills = '50 Magic'; },
     (c) => { delete c.added.ticks; },
     (c) => { c.added = null; },
     (c) => { c.quest = 'A quest'; },
@@ -386,6 +386,8 @@ test('an added row goes in once with its needs; one the source has by now, a rep
     assert.throws(() => applyCorrections(rows, invalid), /Malformed/);
     assert.deepEqual(rows, {});
   }
+  const needsGroup = { ...addInput, corrections: [{ ...clone(veos), added: { items: 'NO_SUCH_GROUP=1', ticks: 1 } }] };
+  assert.throws(() => applyCorrections({}, needsGroup, { COINS: [995] }), /unknown item requirement/);
 });
 
 test('the generated gates refuse a player with 5 coins and no pass, pass one with a pass or the elite Desert Diary, and are free coming back', () => {

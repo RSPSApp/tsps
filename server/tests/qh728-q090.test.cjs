@@ -85,7 +85,7 @@ function makePlayer(options = {}) {
   };
   const animations = [], sounds = [];
   const movement = {
-    reset: () => movement, setBlockMovement: () => movement,
+    reset: () => movement, setBlockMovement: () => movement, getBlockMovementGeneration: () => 0, didMovePreviousCycle: () => false,
     walkStep: (dx, dy) => { location = new core.Location(location.getX() + dx, location.getY() + dy, location.getZ()); moves.push([location.getX(), location.getY(), location.getZ()]); },
   };
   const sender = new Proxy({getVarp:id=>varps.get(id)??0,getVarbit:id=>varbits.get(id)??0,
@@ -291,7 +291,7 @@ test('fresh stage 0 follows every mandatory helper leg and completes on wire 13'
 
   const manhole = new core.GameObject(core.ObjectIdentifiers.MANHOLE_8, new core.Location(1813, 3745, 0), 10, 0, null);
   let descent = null;
-  h.events['ladders:climbDown'] = [event => { descent = event; }];
+  h.events['ladders:climbDown'] = [event => { descent = event; event.onStart(); }];
   h.objectAction({ player: p, objectId: core.ObjectIdentifiers.MANHOLE_8, object: manhole, clickType: 1, definition: { getInteractions: () => ['Climb-down', 'Close'] }, location: { x: 1813, y: 3745, z: 0 }, handled: false });
   assert.deepEqual([descent.destination.getX(), descent.destination.getY()], [1813, 10145], 'the manhole lands on the ladder tile');
   assert.ok(p.messages.includes('You climb down through the manhole.'));
@@ -579,7 +579,7 @@ test('the manhole opens and the ladder returns to the surface landing', () => {
 
   const open = registeredChest(core.ObjectIdentifiers.MANHOLE_8);
   let descent = null;
-  h.events['ladders:climbDown'] = [event => { descent = event; }];
+  h.events['ladders:climbDown'] = [event => { descent = event; event.onStart(); }];
   h.objectAction({ player: p, objectId: core.ObjectIdentifiers.MANHOLE_8, object: open, clickType: 1, definition: { getInteractions: () => ['Climb-down', 'Close'] }, location: { x: 1813, y: 3745, z: 0 }, handled: false });
   assert.ok(descent, 'climbing down hands off to the ladders climb-down event');
   assert.equal(wireValue(p), null, 'without Robert\'s directions the climb sends no stage');
@@ -587,7 +587,7 @@ test('the manhole opens and the ladder returns to the surface landing', () => {
   const ladder = new core.GameObject(core.ObjectIdentifiers.LADDER_367, new core.Location(1813, 10145, 0), 10, 0, null);
   const up = { player: p, objectId: core.ObjectIdentifiers.LADDER_367, object: ladder, location: { x: 1813, y: 10145, z: 0 }, handled: false };
   let climbed = null;
-  h.events['ladders:climbUp'] = [event => { climbed = event; }];
+  h.events['ladders:climbUp'] = [event => { climbed = event; event.onStart(); }];
   h.objectAction(up);
   assert.equal(up.handled, true);
   assert.ok(climbed, 'the ladder hands off to the ladders climb-up event');

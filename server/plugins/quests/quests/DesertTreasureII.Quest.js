@@ -6014,12 +6014,11 @@ module.exports = function registerDesertTreasureII(api) {
       api.sendMultiChatboxPrompt(p, `Start the ${PAGE} quest?`, "Yes.", () => startAtVaultDoor(p), "No.", () => {});
       return true;
     }
-    // After the quest the vault stays open, its statues holding the medallions (rsprox 1827, 3168);
-    // Smith is gone with the last one.
+    // After the quest the door leads to the opened vault, its statues holding the medallions and its
+    // steps down to the Mysterious Bandit (rsprox 1827, 3168).
     if (s >= S.COMPLETE && [O.VAULT_DOOR_2, O.VAULT_DOOR_3].includes(objectId)
       && !vaultTile && Math.abs(location.x - 3511) <= 4 && Math.abs(location.y - 2970) <= 4) {
-      enterVault(p, { scene: true });
-      return true;
+      return finale.enterOpenedVault(p, event);
     }
     if (s >= S.STARTED && s < S.COMPLETE && [O.VAULT_DOOR_2, O.VAULT_DOOR_3].includes(objectId)
       && !vaultTile && Math.abs(location.x - 3511) <= 4 && Math.abs(location.y - 2970) <= 4) {

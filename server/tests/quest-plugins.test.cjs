@@ -8515,13 +8515,14 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(varbits.get(14862), 54);
   assert.equal(varbits.get(15132), 1);
   assert.equal(boxes.length, 1, 'the medallion shows in an objectbox');
-  // After the quest the vault still opens (rsprox 1827, 3168), with Smith gone.
+  // After the quest the door leads to the opened vault, not to the player's own copy (rsprox 1827, 3168).
   attrs.set('desert-treasure-ii:ancient-vault', null);
   quest.setStage(p, 12);
+  const travels = [];
+  base.onCustomEvent('loc-teleports:travel', (event) => travels.push(event));
   assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
-  const after = attrs.get('desert-treasure-ii:ancient-vault');
-  assert.ok(after, 'the completed quest enters the vault');
-  assert.equal(after.entities.some((npc) => npc.id === 12291 || npc.id === 12292), false, 'no Smith after his betrayal');
+  assert.equal(attrs.get('desert-treasure-ii:ancient-vault'), null);
+  assert.deepEqual(travels.map(({ player, entry }) => [player === p, entry.id, entry.to]), [[true, O.VAULT_DOOR_2, [3161, 6431, 1]]]);
 });
 
 /** The finale's scenes run on the shared TaskManager: drop tasks other tests left behind, so one that throws cannot stall them. */
@@ -18207,8 +18208,8 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   const farewell = line('Azzanadra', 'And on that note, I must leave you. Farewell.');
   farewell.after();
   assert.equal(spawned[1].graphic, 2390, 'Azzanadra leaves with spotanim 2390 before the scroll');
-  // Live leaves the sealed static rooms by teleport (rsprox 1703 t18138-18142); a logout there
-  // comes back at the vault entrance, at any finale step and after completion.
+  // Until the quest is done the static rooms have no way out on foot: a logout there comes back at
+  // the vault entrance, at any finale step.
   const location = (x, y, z) => new api.core.Location(x, y, z);
   const where = () => [player.location.getX(), player.location.getY(), player.location.getZ()];
   player.getLocation = () => player.location;
@@ -18225,8 +18226,7 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   quest.setStage(player, 12);
   player.location = location(3296, 6442, 0);
   handlers.playerLogin.forEach(hook => hook({ player }));
-  assert.deepEqual(where(), [3510, 2971, 0], 'after completion too');
-  assert.equal(varbits.get(15158), 0, 'dt2_hornroom is clear outside the chamber');
+  assert.deepEqual(where(), [3296, 6442, 0], 'a finished player walks out by its door, so the login leaves them there');
   assert.equal(varbits.get(15175), 1);
   player.location = location(3200, 3200, 0);
   handlers.playerLogin.forEach(hook => hook({ player }));

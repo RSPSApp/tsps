@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Client of Kourend",
+  "note": "2026-12-22, branch fix/client-of-kourend-orb-arrival-rsprox-parity: the mysterious orb works seven tiles from the Dark Altar's tile, where a public recording uses it and ours refused, and a player who stepped the tick before the click holds it up a tick later. From rsprox.com 68af9cfd89fc42c7ba5ec91a8eedd215 (revision 241, normal world), ticks 5263-5267; five others stood still and hold it up at once. Seven tiles is the furthest use recorded, not live's limit. A second click before the shatter does nothing (ours). Verified by server/tests/client-of-kourend-orb-arrival.test.cjs. Existing task statuses unchanged."
+}

@@ -36,10 +36,13 @@ async function visit(t, { at, quest = false, progress = {}, ...setup }) {
   for (const [key, value] of Object.entries(progress)) v.player.setAttribute(PREFIX + key, value);
   v.core.World.refreshActiveRegions();
   v.loot = [];
+  v.rolled = [];
   v.lootEvents = 0;
   v.PM.createApi(`Dt2BossKill-${v.username}`).onCustomEvent("npc-drops:placed", (event) => {
     if (event.player !== v.player) return;
     v.lootEvents++;
+    // A noted drop lies as its note.
+    for (const { itemId } of event.drops) v.rolled.push(itemId, v.core.ItemDefinition.forId(itemId).getNoteId());
     v.loot.push(...event.items.map((pile) => [pile.getItem().getId(), pile.getItem().getAmount()]));
   });
   const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
@@ -152,12 +155,19 @@ const FIGHTS = {
 };
 
 /** Her last stand, in the Shadow Realm. */
-async function whisperer(t, quest) {
+async function whisperer(t, quest, awakened = false) {
   const { npcs, items } = WhispererCommon.data;
-  const v = await visit(t, { at: [2655, 6372], quest, inventory: [{ item: items.fragment, amount: 1 }],
+  const v = await visit(t, { at: [2655, 6372], quest, inventory: [{ item: items.fragment, amount: 1 }, ...(awakened ? [{ item: items.awakenerOrb, amount: 1 }] : [])],
     progress: quest ? { lassar: { entered: true, cameTo: true, cathedralTentacles: true, cathedralEntered: true, sanity: 100 } } : {} });
   const figure = [...v.core.World.getNpcs()].find((npc) => npc?.getId() === npcs.figure && !npc.getPrivateArea());
   v.input(() => v.clickNpc(figure, "Disturb"));
+  if (awakened) {
+    const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+    v.until(() => MultiChatboxPrompt.getPending(v.player), 10, "the orb's question");
+    v.input(() => MultiChatboxPrompt.handleInterfaceActionClick({
+      player: v.player, buttonId: MultiChatboxPrompt.OPTIONS_WIDGET_ID, groupId: 219, slot: 1, action: 1,
+    }));
+  }
   v.until(() => WhispererCommon.sessionOf(v.player)?.fight && !WhispererCommon.sessionOf(v.player).fight.waking, 30, "she wakes");
   const { fight } = WhispererCommon.sessionOf(v.player);
   v.until(() => !fight.boss.isNeedsPlacement(), 10, "she is in place");
@@ -176,8 +186,9 @@ function teleport(v, [x, y] = LUMBRIDGE) {
   TeleportHandler.teleport(v.player, new v.core.Location(x, y, 0), TeleportType.NORMAL, false);
 }
 /** The ways out every fight has; null is its own. */
-const WAYS = { "a teleport": (v) => teleport(v), "logging out": (v) => v.player.requestLogout(),
-  "dying": (v) => v.player.setHitpoints(0), "its own way out": null };
+const WAYS = { "a teleport": (v) => teleport(v), "logging out": (v) => v.player.requestLogout(), "its own way out": null };
+/** The hit that kills the player, through their own hit queue. */
+const die = (v) => v.player.getCombat().getHitQueue().addPendingDamage([new v.core.HitDamage(99, v.core.HitMask.RED)]);
 const counted = (v) => v.messages.some((text) => /kill count is/.test(text));
 const at = (v) => [v.player.getLocation().getX(), v.player.getLocation().getY()];
 
@@ -260,6 +271,241 @@ for (const [name, fight] of Object.entries(FIGHTS)) {
   });
 }
 
+/** The same fights with an Awakener's orb used: their own kill counts. */
+async function awakened(name, t) {
+  const prepare = {
+    async Vardorvis() {
+      const v = await visit(t, { at: [1117, 3428] });
+      Vardorvis.enter(v.player, true);
+      v.until(() => Vardorvis.sessionOf(v.player)?.fight, 12, "the fight");
+      return [v, Vardorvis.sessionOf(v.player).fight];
+    },
+    async "the Leviathan"() {
+      const v = await visit(t, { at: [2063, 6435] });
+      Leviathan.travel({ player: v.player, objectId: 49212 });
+      v.ticks(8);
+      const session = Leviathan.sessionOf(v.player);
+      session.awakened = true;
+      session.start();
+      v.ticks(3);
+      return [v, session.fight];
+    },
+    async "Duke Sucellus"() {
+      const v = await visit(t, { at: [3039, 6432] });
+      Duke.enter(v.player, true);
+      v.ticks(3);
+      const { fight } = DukeCommon.sessionOf(v.player);
+      fight.wake();
+      return [v, fight];
+    },
+    "the Whisperer": async () => {
+      const v = await whisperer(t, false, true);
+      return [v, WhispererCommon.sessionOf(v.player).fight];
+    },
+  };
+  const [v, fight] = await prepare[name]();
+  v.ticks(3);
+  assert.ok(fight.awakened ?? fight.session.awakened);
+  return Object.assign(v, { boss: fight.boss });
+}
+
+/**
+ * The kill counts, once, with the quest's step; its loot is nowhere: not outside, not on any floor of the player's, not
+ * in their pack and not waiting for them, and nobody else can see it.
+ */
+function assertLost(v, { kills, key, step }, from, before, what, count = 1) {
+  assert.ok(from.isDestroyed(), `${what}: the room is gone`);
+  assert.equal(v.lootEvents, 1, `${what}: one roll of the loot`);
+  assert.equal(v.messages.filter((text) => /kill count is/.test(text)).length, count, `${what}: the kill count is told once`);
+  if (kills) assert.equal(v.player.getAttribute(kills) ?? 0, count, `${what}: the kill count`);
+  const lying = [...v.core.World.getItems()].filter((item) => !before.has(item) && !item.isPendingRemoval());
+  const rolled = new Set([...v.rolled, key]);
+  assert.deepEqual(lying.filter((item) => rolled.has(item.getItem().getId())).map((item) => item.getItem().getId()), [], `${what}: none of it lies anywhere`);
+  assert.deepEqual(v.player.getAttribute("inventory:window-items") ?? [], [], `${what}: nothing waits`);
+  if (key) assert.equal(v.player.getInventory().contains(key), false, `${what}: no key yet`);
+  if (step) {
+    const [name, expected, read = (value) => value] = step;
+    assert.equal(read(v.progress(name)), expected, `${what}: the quest's step`);
+  }
+}
+
+/** A hit of the player's that leaves the boss alive. */
+function wound(v) {
+  v.core.CombatFactory.addPendingHit(new v.core.PendingHit(v.player, v.boss, v.core.CombatFactory.RANGED_COMBAT,
+    { damage: 1, delay: 0, rollAccuracy: false, experience: false }));
+  v.ticks(2);
+}
+/**
+ * A kill and the player's own death `ticks` after it, both by a real hit. Negative: before it. A dead player's hits no
+ * longer land (HitQueue.dropHitsFrom), so what ends the boss then is damage of its own (as poison's) after a hit of theirs.
+ */
+function killAndDie(v, ticks) {
+  if (ticks < 0) {
+    wound(v);
+    die(v);
+    v.until(() => v.player.isDyingReturn(), 3, "the player dies");
+    v.ticks(-ticks - 1);
+    v.boss.getCombat().getHitQueue().addPendingDamage([new v.core.HitDamage(v.boss.getHitpoints(), v.core.HitMask.GREEN)]);
+    v.until(() => v.boss.getHitpoints() <= 0, 5, "the boss falls");
+    return;
+  }
+  v.lethalHit(v.boss);
+  if (ticks === 0) die(v);
+  v.until(() => v.boss.getHitpoints() <= 0, 5, "the killing hit");
+  if (ticks > 0) {
+    v.ticks(ticks - 1);
+    die(v);
+  }
+  v.until(() => v.player.isDyingReturn(), 3, "the player dies");
+}
+
+test("a dead player's own hits kill no boss: no kill, no loot", async (t) => {
+  for (const name of ["Vardorvis", "the Leviathan", "Duke Sucellus", "the Whisperer"]) {
+    const v = await FIGHTS[name].enter(t);
+    die(v);
+    v.until(() => v.player.isDyingReturn(), 3, "the player dies");
+    v.lethalHit(v.boss);
+    v.ticks(16);
+    assert.deepEqual([v.lootEvents, counted(v)], [0, false], name);
+  }
+});
+
+/** Duke's own fight, not the quest's, ends as its player dies: he may still fall, with a roll of his loot, but it counts for nobody. */
+const countsFor = (name, ticks) => (ticks < 0 && /^Duke Sucellus(, awakened)?$/.test(name) ? 0 : 1);
+
+const DEATHS = [
+  ...Object.entries(FIGHTS).map(([name, fight]) => [name, fight, (t) => fight.enter(t)]),
+  ...["Vardorvis", "the Leviathan", "Duke Sucellus", "the Whisperer"].map((name) => [`${name}, awakened`, {}, (t) => awakened(name, t)]),
+];
+for (const [name, fight, enter] of DEATHS) {
+  test(`${name}: a player who dies with the boss has the kill, and its loot is lost with the room`, async (t) => {
+    // One tick before the killing hit, with it, and on every tick after it until the loot has fallen.
+    let deaths = 0;
+    for (let ticks = -1; ticks <= 12; ticks++) {
+      const v = await enter(t);
+      const from = v.boss.getPrivateArea(), before = new Set(v.core.World.getItems());
+      killAndDie(v, ticks);
+      if (ticks > 1 && counted(v)) break;
+      deaths++;
+      v.ticks(16);
+      assertLost(v, fight, from, before, `dying ${ticks} ticks after the killing hit`, countsFor(name, ticks));
+      assert.ok(v.player.isRegistered() && v.player.getHitpoints() > 0, "back at the respawn");
+    }
+    assert.ok(deaths >= 3);
+  });
+}
+
+test("a player who dies with the boss and loses the connection finds nothing at the next login either", async (t) => {
+  for (const name of ["Vardorvis", "the Leviathan", "Duke Sucellus", "the Whisperer"]) for (const ticks of [-1, 0, 2, 4]) {
+    const v = await FIGHTS[name].enter(t);
+    const from = v.boss.getPrivateArea(), before = new Set(v.core.World.getItems());
+    killAndDie(v, ticks);
+    v.player.requestLogout();
+    v.ticks(24);
+    assert.equal(v.player.isRegistered(), false);
+    assertLost(v, FIGHTS[name], from, before, `${name}, dying ${ticks} ticks after the killing hit`, countsFor(name, ticks));
+  }
+});
+
+test("loot that goes straight into the pack is lost as well once its player has died", async (t) => {
+  const v = await FIGHTS.Vardorvis.enter(t);
+  const from = v.boss.getPrivateArea(), FEATHER = 314;
+  v.PM.createApi(`Dt2BossPack-${v.username}`).onCustomEvent("npc-drops:roll", (event) => {
+    if (event.player === v.player) event.drops.push({ itemId: FEATHER, amount: 5, autoCollect: true });
+  });
+  killAndDie(v, -1);
+  v.until(() => v.lootEvents === 1, 16, "the kill");
+  assert.ok(from.isDestroyed(), "the room closed before the loot");
+  assert.equal(v.player.getInventory().contains(FEATHER), false);
+});
+
+test("a death in an earlier fight costs no later loot: a player who then leaves alive has it outside", async (t) => {
+  const v = await FIGHTS.Vardorvis.enter(t);
+  killAndDie(v, 0);
+  v.ticks(16);
+  v.loot = []; v.rolled = []; v.lootEvents = 0; v.messages.length = 0;
+  v.player.moveTo(new v.core.Location(1117, 3428, 0));
+  v.ticks(1);
+  Vardorvis.enter(v.player, false);
+  v.until(() => Vardorvis.sessionOf(v.player)?.fight, 12, "a new fight");
+  v.ticks(3);
+  v.boss = Vardorvis.sessionOf(v.player).fight.boss;
+  kill(v);
+  teleport(v);
+  v.ticks(16);
+  const loot = [...v.core.World.getItems()].filter((item) => item.getOwner() === v.player.getUsername() && v.rolled.includes(item.getItem().getId()));
+  assert.ok(loot.length > 0);
+  for (const item of loot) assert.deepEqual([item.getPosition().getX(), item.getPosition().getY(), item.getPrivateArea() === null], [1117, 3428, true]);
+});
+
+test("a Temple key lost with the player's death is found again by searching the rocks", async (t) => {
+  for (const ticks of [-1, 0, 1]) {
+    const v = await FIGHTS["Vardorvis in the quest"].enter(t);
+    killAndDie(v, ticks);
+    v.ticks(16);
+    assert.equal(v.player.getInventory().contains(TEMPLE_KEY), false);
+    assert.equal(v.progress("vardorvis-progress"), 17);
+    v.player.moveTo(new v.core.Location(1117, 3428, 0));
+    v.ticks(1);
+    v.operate(49495, new v.core.Location(1118, 3428, 0), "Climb-over");
+    v.ticks(4);
+    assert.equal(v.player.getInventory().getAmount(TEMPLE_KEY), 1);
+    assert.equal(v.progress("vardorvis-progress"), 18, "Kasonde is next");
+  }
+});
+
+test("an odd key lost with the player's death is found again at the asylum's gate", async (t) => {
+  for (const ticks of [-1, 0, 1]) {
+    const v = await FIGHTS["Duke Sucellus in the quest"].enter(t);
+    v.player.setAttribute(`${PREFIX}sucellus-captain-accepted`, true);
+    killAndDie(v, ticks);
+    v.ticks(16);
+    assert.equal(v.player.getInventory().contains(ODD_KEY), false);
+    v.player.moveTo(new v.core.Location(2927, 10353, 0));
+    v.ticks(1);
+    v.operate(49513, new v.core.Location(2926, 10354, 0), "Enter");
+    v.ticks(8);
+    const area = v.progress("sucellus-area");
+    assert.ok(area && !area.isDestroyed() && v.player.getPrivateArea() === area, "back in the prison");
+    v.operate(49138, area.tile(167, 97, 0), "Open");
+    v.ticks(4);
+    assert.equal(v.player.getInventory().getAmount(ODD_KEY), 1);
+  }
+});
+
+// These two medallions are not loot: the Whisperer's lies in the entrails, the Leviathan's in the debris by the ship.
+test("the Whisperer's and the Leviathan's medallions are still there after a death with them", async (t) => {
+  for (const ticks of [-1, 0, 1]) {
+    const v = await FIGHTS["the Whisperer in the quest"].enter(t);
+    killAndDie(v, ticks);
+    v.ticks(16);
+    const [x, y] = v.progress("lassar").remains;
+    v.player.moveTo(new v.core.Location(x - 1, y, 0));
+    v.ticks(1);
+    v.operate(47578, new v.core.Location(x, y, 0), "Search");
+    v.ticks(2);
+    assert.equal(v.player.getInventory().getAmount(v.core.ItemIdentifiers.WHISPERERS_MEDALLION), 1);
+
+    const w = await FIGHTS["the Leviathan in the quest"].enter(t);
+    killAndDie(w, ticks);
+    w.ticks(16);
+    w.PM.emitCustomEvent("desert-treasure-ii:enter-scar-camp", { player: w.player, tile: [2064, 6435] });
+    w.ticks(2);
+    const camp = w.progress("scar-area");
+    w.operate(49212, camp.tile(65, 35, 0), "Travel");
+    w.ticks(8);
+    const lair = w.progress("leviathan-area");
+    const tile = w.player.getLocation();
+    assert.deepEqual([tile.getX() - lair.getBaseX(), tile.getY() - lair.getBaseY()], [36, 44], "past the ledge");
+    w.player.setAttribute(`${PREFIX}persten-left-ship`, true); // Persten's talk there, not played
+    w.player.moveTo(lair.tile(42, 38, 0));
+    w.ticks(1);
+    w.operate(49218, lair.tile(43, 38, 0), "Search");
+    w.ticks(2);
+    assert.equal(w.player.getInventory().getAmount(w.core.ItemIdentifiers.PERSERIYAS_MEDALLION), 1);
+  }
+});
+
 test("a player who leaves the world after the room itself: the loot waits for them", async (t) => {
   for (const ticks of [0, 1, 2]) {
     const v = await FIGHTS["Vardorvis"].enter(t);
@@ -335,6 +581,19 @@ for (const [name, tile] of [["Vardorvis", [1117, 3428]], ["the Leviathan", [2063
     assert.deepEqual(at(v), tile.slice(0, 2));
   });
 }
+
+test("a Slayer key is lost with the loot of a player who died with the boss", async (t) => {
+  const Keys = require("../plugins/skills/slayer/Keys.Slayer");
+  const v = await FIGHTS.Vardorvis.enter(t);
+  v.PM.createApi(`Dt2BossKey-${v.username}`).onCustomEvent("slayer:keys-anywhere", (query) => {
+    if (query.player === v.player) query.masters.push(8);
+  });
+  const from = v.boss.getPrivateArea();
+  killAndDie(v, -1);
+  v.until(() => from.isDestroyed(), 10, "the respawn");
+  Keys.taskKill({ player: v.player, npc: v.boss, npcId: v.boss.getId() }, () => 0);
+  assert.deepEqual([...v.core.World.getItems()].filter((item) => item.getOwner() === v.player.getUsername() && /key/i.test(item.getItem().getDefinition().getName())).map((item) => item.getItem().getId()), []);
+});
 
 test("a Slayer key lies with the loot, also for a player in another instance by then", async (t) => {
   const Keys = require("../plugins/skills/slayer/Keys.Slayer");

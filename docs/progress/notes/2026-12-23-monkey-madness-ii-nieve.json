@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Monkey Madness II",
+  "note": "2026-12-23, branch fix/monkey-madness-ii-cave (refs #9754): in Chapter IV Nieve follows the player as their own follower (7109) from the recruiting until the four Stronghold gorillas are beaten, and helps against the last gorilla the player fought once it has fought the player a few ticks (Wiki: attacks only the last monster you fought). Her blows leave the gorilla one hit point, so the kill, credit and loot stay the player's; she is gone with a death, a teleport out of the Stronghold, a logout and the stage's end, one per player, never against other players' gorillas. No recording shows her in the quest, so the timing and damage are ours; she swings the spear stab (1711) when she hits, ours (no recording or cache entry shows her swing). Task statuses are unchanged. Verified by server/tests/mm2-stronghold-native.test.cjs.",
+  "implementedIn": [
+    "server/plugins/quests/monkeymadnessii/Nieve.MonkeyMadnessII.js",
+    "server/plugins/quests/quests/MonkeyMadnessII.Quest.js"
+  ]
+}

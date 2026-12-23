@@ -48,6 +48,8 @@ osrsreboxed-db#192 and #194.
   the Ranged chart (low 120, high 300; Wiki: Guide rope), and crystal and Craw's bows refused (Wiki:
   Underground Pass, Underground Pass (dungeon)). The refusals the Wiki transcript marks `{{tbox}}` (the
   guide rope's, the abandoned equipment's, the blocked well's two, the pipe's grill) are message boxes.
+  The plank on a flat rock (3231, shape 22) lies along the corridor whichever way it is crossed: rotation 0 on (2416,9689),
+  (2418,9681) and (2418,9685), 1 on the other seven (t1902-3737 and seven more rev 243 recordings, 87 crossings; #8322).
   Fire arrows (Wiki: Fire arrows): every metal to dragon and amethyst (broad arrows can't be used); lit on the tinderbox or any
   fire, in the pass or out of it. Busy (varbit 12393) stays up while the wrap or light menu is open and clears
   as it is answered, closed
@@ -80,6 +82,9 @@ osrsreboxed-db#192 and #194.
   t5733-5743, ends with the throw), the speech ending as the doll's walk starts (the recording never uses
   the doll during it), a refused demon attack having no line, and the post-quest entry's two
   lines.
+  Iban's line is held (no continue) for its 24 ticks, the same in three recordings (this one, 1003118 t3616-3640,
+  2004193 t5623-5647). Clicks on the world leave it up, from the tick it opens; an inventory option closes it and does nothing more, and the hold
+  runs on (server/docs/dialogue-click-close.md, "Held boxes"; #8322).
 - **Dialogue:** every captured line keeps its chathead animation (`undergroundpass/data/lines.json`).
   Ours: the Mysterious Voice's cadence (1 in 100 per tick, fitted to the capture's mean gap of ~104
   ticks) and area (the pass's own boxes, clear of the Stronghold Slayer Cave), the start requirement
@@ -87,8 +92,10 @@ osrsreboxed-db#192 and #194.
 
 ## Not covered
 
-- The quest journal's in-progress lines (no capture or Wiki text), and the overview's start line
-  (no Wiki journal transcript).
+- The quest journal's in-progress lines (no capture or Wiki text; looked again on 2026-12-23 for #8322). To record: Read
+  journal on an account that has finished the quest shows every step struck through; one part-way shows the current step.
+- The brew refused before the history of Iban is opened is the Wiki's ("You have no reason to do that."); opening it
+  is enough, no page has to be turned (t4459).
 - The quest rating interface after the completion scroll (not implemented server-wide).
 - Kamen's overhead "Hic!" cadence (t5176, no trigger source).
 - The quest-tracking varps (last started/completed quest ids) are not sent by the quest runtime for any quest.

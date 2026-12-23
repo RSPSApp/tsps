@@ -13,6 +13,7 @@ module.exports = function registerErnestTheChickenQuest(api) {
     Animation, Graphic, GraphicHeight, PrivateArea, Boundary, CountdownTask, TaskManager,
     DialogueChainBuilder, PlayerDialogue, ActionDialogue,
   } = api.core;
+  const { holdSceneClicks } = require("../QuestScenes");
   const { registerQuest, startTranscript, questStartMessage } = require("../QuestRuntime");
   // The manor's haunted doors, bookcases, panelled doors and the secret-room lever, as the live
   // capture captures/draynor_manor.bin (rev 243.1) shows them: see objects/PassThroughLoc.js.
@@ -1011,6 +1012,8 @@ module.exports = function registerErnestTheChickenQuest(api) {
   api.onObjectRoute(routeManorDoor);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  // Live keeps the side tabs open here. What is dropped while the machine holds the player would go with the scene.
+  holdSceneClicks(api, (player) => scenes.has(player) && player.getMovementQueue().isMovementBlocked());
   api.onPlayerDisconnect(handleLogout);
   api.onItemOnItem(handleItemOnItem);
   api.onItemOnObject(handleItemOnObject);

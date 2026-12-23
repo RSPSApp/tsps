@@ -205,25 +205,26 @@ test('fresh stage 0 start and the complete synthetic stage graph to the canonica
 
   assert.equal(generalDropsKey(h, p), true, 'the general drops the prison key');
   kill(h, p, K.TROLL_GENERAL);
-  assert.equal(h.quest.getStage(p), 30, 'Troll General kill');
+  assert.equal(h.quest.getStage(p), 20, 'the Troll General kill alone moves nothing on');
   assert.equal(p.items.get(I.PRISON_KEY) ?? 0, 0, 'the key is on the floor, not handed over');
   p.items.set(I.PRISON_KEY, 1);
+  useObject(h, p, 'Prison Door', 'Unlock', O.PRISON_DOOR_9, 2848, 10107, 1);
+  assert.equal(h.quest.getStage(p), 30, 'the prison door is unlocked');
+  assert.equal(p.items.get(I.PRISON_KEY) ?? 0, 0, 'its key is used up');
 
-  // The pickpocket message now belongs to a real pending attempt; the native
-  // entrypoint test covers that route. This synthetic graph uses the kill route.
+  // A killed guard's key is taken off the floor (troll-stronghold-guard-keys.test.cjs), which moves no stage.
   kill(h, p, K.TWIG_2);
-  assert.equal(p.items.get(I.CELL_KEY_1), 1, 'Twig kill-route key');
-  assert.equal(h.quest.getStage(p), 30);
-
   kill(h, p, K.BERRY);
-  assert.equal(p.items.get(I.CELL_KEY_2), 1, 'Berry kill-route key');
-  assert.equal(h.quest.getStage(p), 40, 'both cell keys');
+  assert.equal(p.items.get(I.CELL_KEY_1) ?? 0, 0, 'no key handed over');
+  p.items.set(I.CELL_KEY_1, 1);
+  p.items.set(I.CELL_KEY_2, 1);
+  assert.equal(h.quest.getStage(p), 30);
 
   const godricDoor = useObject(h, p, 'Cell Door', 'Unlock', O.CELL_DOOR_5, 2832, 10078);
   assert.equal(godricDoor.handled, true);
   assert.equal(p.attrs.get('troll-stronghold:godric-freed'), true);
   assert.equal(p.items.get(I.CELL_KEY_1) ?? 0, 0, 'Godric cell key consumed');
-  assert.equal(h.quest.getStage(p), 40, 'one prisoner still held');
+  assert.equal(h.quest.getStage(p), 30, 'one prisoner still held');
 
   const eadgarDoor = useObject(h, p, 'Cell Door', 'Unlock', O.CELL_DOOR_4, 2832, 10082);
   assert.equal(eadgarDoor.handled, true);
@@ -478,16 +479,12 @@ test('early Twig/Berry kills and pickpockets do not leak cell keys', () => {
   const actions = h.npcActions.get('Twig');
   actions.Pickpocket({ player: p, npcId: K.TWIG_2 });
   assert.equal(p.items.get(I.CELL_KEY_1) ?? 0, 0);
-
-  h.quest.setStage(p, 30);
-  kill(h, p, K.TWIG_3);
-  assert.equal(p.items.get(I.CELL_KEY_1), 1);
 });
 
 // Wiki (Twig, Berry): the cell key comes from pickpocketing "Only during Troll Stronghold"; the note is on the Pickpocketing
 // rows only, and the kill drop is a plain 100% cell key. rsprox 233/00740.txt:14465-14472, after the quest: "You attempt to
 // pick the guard's pocket.", then human_pickpocket and "...but find nothing." a tick later.
-test('after the quest a pickpocket finds nothing, but a kill still drops the cell key', () => {
+test('after the quest a pickpocket finds nothing', () => {
   const h = harness();
   const p = makePlayer();
   const animations = [];
@@ -499,10 +496,6 @@ test('after the quest a pickpocket finds nothing, but a kill still drops the cel
   assert.deepEqual(p.messages, ["You attempt to pick the guard's pocket.", "You pick the guard's pocket but find nothing."]);
   assert.deepEqual(animations, [core.CacheDefinitions.getSeqId('human_pickpocket')]);
   assert.equal(p.items.get(I.CELL_KEY_1) ?? 0, 0, 'no key from the pocket');
-  kill(h, p, K.TWIG_3);
-  kill(h, p, K.BERRY_2); // the quest's Berry ids are BERRY and BERRY_2; BERRY_3 is not one of them
-  assert.equal(p.items.get(I.CELL_KEY_1), 1, "Twig's kill drop");
-  assert.equal(p.items.get(I.CELL_KEY_2), 1, "Berry's kill drop");
   assert.equal(h.quest.getStage(p), 50, 'the finished quest stays finished');
 });
 
@@ -519,7 +512,8 @@ test('cell doors free each player\'s own prisoners and lock again', () => {
 
   useObject(h, first, 'Cell Door', 'Unlock', O.CELL_DOOR_5, 2832, 10078);
   assert.equal(first.attrs.get('troll-stronghold:godric-freed'), true);
-  assert.deepEqual(h.objectManager.registered.at(-1), { id: 3768, x: 2831, y: 10078, z: 0 }, 'the door swings into the cell');
+  // The door opens for the prisoner when he reaches it (troll-stronghold-cells.test.cjs), not at the unlock.
+  assert.deepEqual(h.objectManager.registered, []);
 
   const again = useObject(h, second, 'Cell Door', 'Unlock', O.CELL_DOOR_5, 2832, 10078);
   assert.equal(again.handled, true);

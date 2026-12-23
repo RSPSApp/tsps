@@ -95,8 +95,8 @@
  *    Glough (7101). The Crash Site gorillas (7150/7151, 7144-7149) already exist
  *    as static spawns and are counted instead. Glough's owned encounter supplies
  *    its copied cave, room retreats and attempt/final-credit lifecycle.
- *  - Nieve does not follow: being "recruited" is the stage, and the fight credit
- *    is counted on the player's own kills.
+ *  - Nieve follows as 7109 (Nieve.MonkeyMadnessII): from the recruiting to the end of that stage, the player's own.
+ *    Her blows leave a gorilla one hit point, so the fight credit is counted on the player's own kills.
  *  - Zooknock's Kruk-greegree conversation has no MM2 transcript anywhere in the
  *    npc-dialogues dump (his page only has the post-quest variant), so it is a
  *    functional message.
@@ -472,13 +472,17 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     new Location(2207, 5474, 0),
     new Location(2209, 5474, 0),
   ];
+  // Recorded (rsprox.com 920747, revision 243): a Stronghold gorilla (7097) appears at (2438, 3455) and walks to the
+  // player, one tile a tick. The other three stand beside it (ours: that recording shows one).
   const STRONGHOLD_GORILLA_TILES = [
-    new Location(2436, 3518, 0),
-    new Location(2439, 3516, 0),
-    new Location(2437, 3512, 0),
-    new Location(2432, 3510, 0),
+    new Location(2438, 3455, 0),
+    new Location(2440, 3455, 0),
+    new Location(2440, 3457, 0),
+    new Location(2438, 3457, 0),
   ];
   const CRASH_LANDING = new Location(2130, 5645, 0);
+const CRASH_ROPE_ID = 28687; // the cavern's exit rope
+const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entrance is entered from
   const CRASH_ZONE = { minX: 2050, maxX: 2167, minY: 5640, maxY: 5695, levels: [0] };
   const GRAND_TREE_KING = new Location(2465, 3496, 0);
   const AWOWOGEI_SPAWN = new Location(2803, 2764, 0);
@@ -519,7 +523,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef, mount }
 
   let quest;
-  let gloughEncounter;
+  let gloughEncounter, cave, nieve;
   let dukeTraining;
 
   // ==========================================================================
@@ -822,18 +826,70 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   }
 
   function spawnStrongholdGorillas(player) {
+    nieve.summon(player); // she follows from the moment she is recruited, and again when asked after a death
     const state = playerState(player);
     const kills = attribute(player, STRONGHOLD_KILLS_ATTRIBUTE);
     const needed = STRONGHOLD_GORILLA_TILES.length - kills;
-    if (needed <= 0 || state.stronghold.filter(alive).length >= needed) return;
-    state.stronghold = STRONGHOLD_GORILLA_TILES.map((tile, index) => {
-      const existing = state.stronghold[index];
-      if (alive(existing)) return existing;
-      return spawnOwnerNpc(player, STRONGHOLD_GORILLA_ID, tile);
-    }).filter(Boolean);
+    const living = state.stronghold.filter(alive);
+    if (needed <= 0 || living.length >= needed) return;
+    // Only the ones still to be beaten: a player half way through is not given the beaten ones again.
+    state.stronghold = [...living, ...STRONGHOLD_GORILLA_TILES.slice(living.length, needed)
+      .map(tile => spawnOwnerNpc(player, STRONGHOLD_GORILLA_ID, tile))].filter(Boolean);
+    assaultStronghold(player);
+  }
+
+  /** Recording 920747: the gorilla walks to the player a tile a tick, then fights; it does not wait where it came in. */
+  const STRONGHOLD_ASSAULT_REACH = 6;
+  // Ours: the Stronghold and its grounds; a player who leaves them (a teleport, a death) is no longer in the assault.
+  const inStronghold = (at) => at.getX() >= 2370 && at.getX() <= 2520 && at.getY() >= 3330 && at.getY() <= 3540;
+  function clearStronghold(player) {
+    nieve.dismiss(player);
+    const state = npcs.get(player);
+    if (!state) return;
+    for (const gorilla of state.stronghold) if (gorilla) api.removeNpc(gorilla);
+    state.stronghold = [];
+  }
+  const assaulting = new WeakSet(), engaged = new WeakSet();
+  function assaultStronghold(player) {
+    if (assaulting.has(player)) return;
+    assaulting.add(player);
+    const { Task, TaskManager, PathFinder } = api.core;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        const gorillas = npcs.get(player)?.stronghold.filter(alive) ?? [];
+        const gone = !player.isRegistered() || player.getHitpoints() <= 0 || player.isDyingReturn?.()
+          || !inStronghold(player.getLocation());
+        if (gone || !gorillas.length || stageOf(player) !== STAGE_NIEVE_RECRUITED) {
+          assaulting.delete(player);
+          // A death, a teleport away or the stage moving on takes them with it; Nieve brings them again.
+          if (gone) clearStronghold(player);
+          else for (const gorilla of gorillas) gorilla.setScriptedMovement(false);
+          this.stop();
+          return;
+        }
+        for (const gorilla of gorillas) {
+          const at = gorilla.getLocation(), to = player.getLocation();
+          if (at.getZ() !== to.getZ()) continue; // another floor: they wait
+          const near = at.getZ() === to.getZ() && Math.max(Math.abs(at.getX() - to.getX()), Math.abs(at.getY() - to.getY())) <= STRONGHOLD_ASSAULT_REACH;
+          if (near) {
+            // Once to begin with (calling it every tick stops the swings), and again when it has lost the player (a short teleport).
+            if (!engaged.has(gorilla) || gorilla.getCombat().getTarget?.() !== player) {
+              engaged.add(gorilla);
+              gorilla.setScriptedMovement(false);
+              gorilla.setSpawnPosition(at); // the leash it would otherwise keep to where it came in
+              gorilla.getCombat().attack(player);
+            }
+          } else if (gorilla.getMovementQueue().size() === 0) {
+            gorilla.setScriptedMovement(true);
+            PathFinder.calculateWalkRoute(gorilla, to.getX(), to.getY());
+          }
+        }
+      }
+    })(1, false));
   }
 
   function spawnDemonicGlough(player) {
+    cave.leave(player); // the cave's copy ends where Glough's own begins
     return gloughEncounter.start(player);
   }
 
@@ -1475,6 +1531,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const { player } = event;
     const objectId = event.objectId;
     const option = optionOf(event);
+    if (objectId === CRASH_ROPE_ID && cave.sceneFor(player)) {
+      // The rope of the player's own copy: the world's rope table knows only the real cave's tiles.
+      event.handled = true;
+      player.moveTo(CRASH_OUTSIDE);
+      return;
+    }
 
     if ((objectId === TREE_INVESTIGATE_ID || objectId === BRANCH_TREE_MULTI_ID) && option === "Investigate") {
       event.handled = true;
@@ -1857,18 +1919,24 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (stage >= STAGE_CRASH_ENTERED) {
       player.moveTo(CRASH_LANDING);
+      cave.enter(player);
       return;
     }
     player.moveTo(CRASH_LANDING);
     play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
     advance(player, STAGE_CRASH_ENTERED);
+    cave.enter(player);
   }
 
   /** The crash-site cave Enter is captured by LocTeleports; the zone catches arrival. */
   function handleCrashZone({ player }) {
-    if (stageOf(player) !== STAGE_GARKOR_BREACH) return;
-    play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
-    advance(player, STAGE_CRASH_ENTERED);
+    if (player.getPrivateArea() != null) return;
+    if (stageOf(player) === STAGE_GARKOR_BREACH) {
+      play(player, GLOUGH_CAVERN_ID, "chapter-v-confronting-glough");
+      advance(player, STAGE_CRASH_ENTERED);
+    }
+    // The Wiki has the cave an instance: the player meets it in their own copy, with the two tortured gorillas.
+    if (stageOf(player) === STAGE_CRASH_ENTERED) cave.enter(player);
   }
 
   // LocTeleports can own the cache cavern's Enter before this quest's generic
@@ -2138,13 +2206,12 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       if (kills >= STRONGHOLD_GORILLA_TILES.length) advance(player, STAGE_STRONGHOLD_GORILLAS);
       return;
     }
-    if (CRASH_TORTURED_IDS.has(npcId) && stageOf(player) === STAGE_CRASH_ENTERED && inCrashSite(player)) {
-      player.setAttribute(CRASH_TORTURED_ATTRIBUTE, attribute(player, CRASH_TORTURED_ATTRIBUTE) + 1);
-      checkCrashSite(player);
-      return;
-    }
-    if (CRASH_DEMONIC_IDS.has(npcId) && stageOf(player) === STAGE_CRASH_ENTERED && inCrashSite(player)) {
-      player.setAttribute(CRASH_DEMONIC_ATTRIBUTE, attribute(player, CRASH_DEMONIC_ATTRIBUTE) + 1);
+    if ((CRASH_TORTURED_IDS.has(npcId) || CRASH_DEMONIC_IDS.has(npcId)) && stageOf(player) === STAGE_CRASH_ENTERED) {
+      // Only the two tortured gorillas of the player's own cave count, and the demonic ones that drop in after them.
+      const kind = cave.death(npc, player);
+      if (kind === "tortured") player.setAttribute(CRASH_TORTURED_ATTRIBUTE, attribute(player, CRASH_TORTURED_ATTRIBUTE) + 1);
+      else if (kind === "demonic") player.setAttribute(CRASH_DEMONIC_ATTRIBUTE, attribute(player, CRASH_DEMONIC_ATTRIBUTE) + 1);
+      else return;
       checkCrashSite(player);
       return;
     }
@@ -2165,6 +2232,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     if (attribute(player, CRASH_TORTURED_ATTRIBUTE) < 2) return;
     if (attribute(player, CRASH_DEMONIC_ATTRIBUTE) < 2) return;
     advance(player, STAGE_CRASH_GORILLAS);
+    cave.clear(player);
     play(player, GLOUGH_CAVERN_ID, "chapter-v-after-defeating-all-the-gorillas");
   }
 
@@ -2187,6 +2255,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
 
   /** The player's own spawns leave with them; the next login has a new Player and spawns its own. */
   function handleLogout({ player }) {
+    nieve.dismiss(player);
     const remains = krukRemains.get(player);
     if (remains) ObjectManager.deregister(remains, true);
     krukRemains.delete(player);
@@ -2567,6 +2636,14 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     onReward: grantReward,
   });
 
+    nieve = require("../monkeymadnessii/Nieve.MonkeyMadnessII").attach(api, {
+      active: player => stageOf(player) === STAGE_NIEVE_RECRUITED,
+      inside: inStronghold,
+    });
+  cave = require("../monkeymadnessii/Cave.MonkeyMadnessII").attach(api, {
+    active: player => stageOf(player) === STAGE_CRASH_ENTERED,
+    progress: player => ({ tortured: attribute(player, CRASH_TORTURED_ATTRIBUTE), demonic: attribute(player, CRASH_DEMONIC_ATTRIBUTE) }),
+  });
   gloughEncounter = require("../monkeymadnessii/Scene.MonkeyMadnessII").attach(api, { stageOf });
 
   dukeTraining = require("../monkeymadnessii/Training.MonkeyMadnessII")(api, {

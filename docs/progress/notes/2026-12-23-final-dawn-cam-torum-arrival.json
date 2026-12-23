@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-23, branch fix/final-dawn-cam-torum-arrival: the arrival in Cam Torum and the meeting with Highlord Katlo play as the recorded cutscene, in a private copy of the city: cast, walks, two camera views, fades, minimap, music and the way out at stage 28. A closed chat, a logout or a death ends it cleanly and the group waits at the gate to start it again. Verified by server/tests/final-dawn-cam-torum-arrival.test.cjs. Also, from branch fix/final-dawn-waiting-talks: the safe house's trapdoor (56512) and the basement staircase (56511) work while the player waits. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/TheFinalDawn.Quest.js", "server/plugins/quests/finaldawn/CamTorumArrival.TheFinalDawn.js"]
+}

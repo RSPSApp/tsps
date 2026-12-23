@@ -210,7 +210,7 @@ death animation 10260:
 | +7 | | the player is in the cathedral as it fades in, and the loot is there |
 
 - Loot goes to the same tile of the cathedral (`npc-drops:location`), whichever realm she dies in. For a player who has
-  left by the kill count: [npc-drops.md](npc-drops.md), "Desert Treasure II's bosses".
+  left by the kill count, or died with her: [npc-drops.md](npc-drops.md), "Desert Treasure II's bosses".
 - The change of realm only moves a player who is in her arena. One who has teleported stays where the teleport went.
 - 12204's `deathTicks` is hand-set to 6. The captured 5 (`npc-captured-death-ticks.json`) is the tick the player changes
   realm and loses sight of her, not her removal.

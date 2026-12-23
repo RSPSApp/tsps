@@ -7,9 +7,9 @@
  * restarts on a spawn, gets 20 ticks back (up to its full length) each time the player
  * disembarks, and starts over on login. The encounter is one of the Wiki's list by its share;
  * strong winds (StrongWinds.Sailing) are about 60% of them, the mysterious glow (MysteriousGlow.Sailing)
- * 12%, lost crates (LostCrate.Sailing) 12% and the clue turtle 2.5%. An encounter appears ahead of
- * the bow and is gone after a minute. Ours: the others don't exist yet, so their share spawns
- * nothing, and strong winds, glows and crates stay out of a Barracuda Trial.
+ * 12%, lost crates (LostCrate.Sailing) 12%, castaways (Castaway.Sailing) and the giant clam (GiantClam.Sailing) 6% each, the clue turtle
+ * 2.5% and Ocean Man (OceanMan.Sailing) 1.2%. An encounter appears ahead of the bow and is gone after a minute. Ours: the lost casket doesn't exist yet,
+ * so its share spawns nothing, and only the turtle comes in a Barracuda Trial.
  *
  * Retrieve: from the boat's deck, within reach of it (EncounterReach.Sailing), facing it.
  * Then the turtle swims three tiles towards them; on its last stroke the player plays
@@ -25,9 +25,12 @@
 const { hasKeg } = require("./Kegs.Sailing");
 const seaCommon = require("./seacombat/Common.SeaCombat");
 const Creatures = require("./seacombat/Creatures.SeaCombat");
+const Castaway = require("./Castaway.Sailing");
 const EncounterReach = require("./EncounterReach.Sailing");
+const GiantClam = require("./GiantClam.Sailing");
 const LostCrate = require("./LostCrate.Sailing");
 const MysteriousGlow = require("./MysteriousGlow.Sailing");
+const OceanMan = require("./OceanMan.Sailing");
 const StrongWinds = require("./StrongWinds.Sailing");
 const { runs: trialRuns } = require("./barracudatrials/Common.BarracudaTrials");
 
@@ -38,7 +41,7 @@ const ENCOUNTER_TICKS = 120;
 const STOUT_ENCOUNTER_TICKS = 115;
 const DISEMBARK_TICKS = 20;
 const ROLL_SIDES = 6;
-/** Ocean encounters by their share of spawns (Wiki: Ocean encounters). Only the winds, the glow, crates and the turtle exist. */
+/** Ocean encounters by their share of spawns (Wiki: Ocean encounters). The lost casket doesn't exist yet. */
 const ENCOUNTERS = Object.freeze([
   { key: "strong_winds", share: 60 },
   { key: "mysterious_glow", share: 12 },
@@ -164,6 +167,21 @@ function spawnCrate(player, boat, random = Math.random, tier = undefined) {
   return tile && LostCrate.spawn(player, tile, random, tier);
 }
 
+function spawnMan(player, boat, random = Math.random) {
+  const tile = spawnTile(boat, random);
+  return tile && OceanMan.spawn(player, tile);
+}
+
+function spawnCastaway(player, boat, random = Math.random) {
+  const tile = spawnTile(boat, random);
+  return tile && Castaway.spawn(player, tile, random);
+}
+
+function spawnClam(player, boat, random = Math.random) {
+  const tile = spawnTile(boat, random);
+  return tile && GiantClam.spawn(player, tile);
+}
+
 function remove(npc) {
   turtles.delete(npc);
   npc.setScriptedMovement?.(false);
@@ -177,6 +195,9 @@ function onTick(random = Math.random) {
   StrongWinds.onTick(random);
   MysteriousGlow.onTick(random);
   LostCrate.onTick();
+  OceanMan.onTick();
+  GiantClam.onTick();
+  Castaway.onTick(random);
   for (const [npc, turtle] of turtles) {
     if (!npc.isRegistered?.()) turtles.delete(npc);
     else if (!turtle.retrieving && tick >= turtle.expiresAt) remove(npc);
@@ -191,6 +212,9 @@ function onTick(random = Math.random) {
     if (encounter === "strong_winds" && !trialRuns.has(player)) spawnWinds(player, boat, random);
     if (encounter === "mysterious_glow" && !trialRuns.has(player)) spawnGlow(player, boat, random);
     if (encounter === "lost_crate" && !trialRuns.has(player) && LostCrate.canMeet(player)) spawnCrate(player, boat, random);
+    if (encounter === "ocean_man" && !trialRuns.has(player)) spawnMan(player, boat, random);
+    if (encounter === "castaway" && !trialRuns.has(player) && !Castaway.passengers.has(boat)) spawnCastaway(player, boat, random);
+    if (encounter === "giant_clam" && !trialRuns.has(player) && GiantClam.canMeet(player)) spawnClam(player, boat, random);
     if (encounter !== "clue_turtle") continue;
     if (player.getSkillManager().getCurrentLevel(core.Skill.SAILING) < MIN_LEVEL) continue;
     spawnTurtle(player, boat, random);
@@ -290,6 +314,27 @@ function crateCommand({ player, parts }) {
   if (!spawnCrate(player, boat, Math.random, tier)) player.sendMessage("No open water ahead, or no crate for your level.");
 }
 
+/** ::oceanman - Ocean Man ahead of the boat you're aboard. */
+function manCommand({ player }) {
+  const boat = core.Sailing.instanceAboard(player);
+  if (!boat) return void player.sendMessage("Board your own boat first.");
+  if (!spawnMan(player, boat)) player.sendMessage("No open water ahead.");
+}
+
+/** ::castaway - a castaway ahead of the boat you're aboard. */
+function castawayCommand({ player }) {
+  const boat = core.Sailing.instanceAboard(player);
+  if (!boat) return void player.sendMessage("Board your own boat first.");
+  if (!spawnCastaway(player, boat)) player.sendMessage("No open water ahead.");
+}
+
+/** ::giantclam - a giant clam ahead of the boat you're aboard. */
+function clamCommand({ player }) {
+  const boat = core.Sailing.instanceAboard(player);
+  if (!boat) return void player.sendMessage("Board your own boat first.");
+  if (!spawnClam(player, boat)) player.sendMessage("No open water ahead.");
+}
+
 function onLogout({ player }) {
   timers.delete(player);
 }
@@ -311,6 +356,9 @@ function attach(pluginApi) {
   MysteriousGlow.attach(api);
   EncounterReach.attach(api);
   LostCrate.attach(api);
+  OceanMan.attach(api);
+  GiantClam.attach(api);
+  Castaway.attach(api);
 }
 
 module.exports = {
@@ -330,13 +378,30 @@ module.exports = {
     api.onNpcRoute((event) => {
       route(event);
       LostCrate.route(event);
+      OceanMan.route(event);
+      GiantClam.route(event);
+      Castaway.route(event);
     });
-    api.onAnyNpcInteraction({ Retrieve: (event) => retrieve(event) || LostCrate.retrieve(event) });
+    api.onNpcInteraction(OceanMan.NAME, { "Talk-to": OceanMan.talk });
+    api.onNpcInteraction(Castaway.NAME, { Rescue: Castaway.rescue, "Talk-to": Castaway.talk });
+    api.onCustomEvent("sailing:left", Castaway.onLeft);
+    api.onCustomEvent("sailing:coming-ashore", Castaway.onComingAshore);
+    api.onAnyNpcInteraction({
+      Retrieve: (event) => retrieve(event) || LostCrate.retrieve(event),
+      Inspect: GiantClam.inspect,
+      "Take-from": GiantClam.take,
+    });
+    api.onItemOnNpc(GiantClam.useItem);
+    api.persistAttribute(GiantClam.ATTRIBUTE, null);
+    api.onPlayerLogin(GiantClam.onLogin);
     api.onCustomEvent("sailing:left", onLeft);
     api.onPlayerLogout(onLogout);
     api.registerCommand("clueturtle", command, core.PlayerRights.DEVELOPER, "Spawn a clue turtle ahead of your boat");
     api.registerCommand("strongwinds", windsCommand, core.PlayerRights.DEVELOPER, "Spawn strong winds ahead of your boat");
     api.registerCommand("mysteriousglow", glowCommand, core.PlayerRights.DEVELOPER, "Spawn a mysterious glow ahead of your boat");
     api.registerCommand("lostcrate", crateCommand, core.PlayerRights.DEVELOPER, "Spawn a lost crate ahead of your boat: [tier]");
+    api.registerCommand("oceanman", manCommand, core.PlayerRights.DEVELOPER, "Spawn Ocean Man ahead of your boat");
+    api.registerCommand("castaway", castawayCommand, core.PlayerRights.DEVELOPER, "Spawn a castaway ahead of your boat");
+    api.registerCommand("giantclam", clamCommand, core.PlayerRights.DEVELOPER, "Spawn a giant clam ahead of your boat");
   },
 };

@@ -6,6 +6,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { GameConstants } = require("../dist/game/GameConstants");
 
 before(() => {
   // A checkout's world.local.json may switch plugins off; every default-on plugin is needed here.
@@ -116,7 +117,9 @@ test("a player who only took some steps on the other world is still moved out", 
   const save = savedInside(t, key, true, COPY);
   const nearby = elsewhere(t, save, key, [COPY[0] + 5, COPY[1] - 9, 0]);
   assert.deepEqual(at(login(t, nearby)), [2280, 10016, 0]);
-  assert.deepEqual(at(login(t, elsewhere(t, save, key, [COPY[0], COPY[1], 1]))), [COPY[0], COPY[1], 1], "another plane is another place");
+  // Another plane is another place, so not the Kraken's exit; no copy is there, so home.
+  const home = GameConstants.DEFAULT_LOCATION;
+  assert.deepEqual(at(login(t, elsewhere(t, save, key, [COPY[0], COPY[1], 1]))), [home.getX(), home.getY(), home.getZ()]);
 });
 
 test("several worlds without it in a row keep the place the mark was saved at", (t) => {

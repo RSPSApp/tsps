@@ -1,0 +1,12 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-23, branch fix/blood-moon-respawns: a death to the Wyrd is an ordinary one that keeps every item and wakes the player outside the old lab, where the entrance leads straight back into the fight and Ivan keeps watch (rsprox 239/4288, ticks 28012-28016, 28608-28614 and 28895); after the quest a death in Vampyrium leaves its grave there and wakes the player beside the portal (Wiki: Vampyrium; a recording of revision 243), except where Death's Office, a game mode or the Maggot King's lair takes the respawn; the old cog stays behind on a teleport out before the drawbridge is repaired and lies in the smithy again (Wiki: The Blood Moon Rises); the rockslide down from Castle Drakan can be used at 78 Agility. A death in the courtyard fight is unchanged: no recording has one. Verified by server/tests/vampyrium-quest-deaths.test.cjs, blood-moon-old-cog.test.cjs and vampyrium-rockslide.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/bmr/VampyriumDeaths.TheBloodMoonRises.js",
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/plugins/skills/agility/shortcuts/Vampyrium.Agility.js",
+    "server/tests/blood-moon-old-cog.test.cjs",
+    "server/tests/vampyrium-quest-deaths.test.cjs",
+    "server/tests/vampyrium-rockslide.test.cjs"
+  ]
+}

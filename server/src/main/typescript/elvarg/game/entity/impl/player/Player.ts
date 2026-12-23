@@ -91,6 +91,9 @@ const DEFAULT_AUDIO_SETTINGS: Readonly<Record<number, number>> = {
 };
 const PACKED_AUDIO_VARPS = new Set([3109, 3797]);
 
+/** The switches a bot's plan sets on it (`Player.setBotRules`). */
+export interface BotRules { randomEvents?: boolean; fullSpeed?: boolean }
+
 export class Player extends Mobile {
     public static readonly INFINITE_HEALTH_ATTRIBUTE = "admin:infinite-health";
     public static readonly BANK_NOTE_WITHDRAWAL_ATTRIBUTE = "bank:note-withdrawal";
@@ -203,6 +206,7 @@ export class Player extends Mobile {
     private multiIcon: number;
     private isRunning = true;
     private playerBot = false;
+    private botRules: BotRules = {};
     /**
      * Whether the player's tile blocks NPC movement. Live (LostCity's PLAYER_OCC): a player who
      * has not moved or teleported since logging in does not block NPCs yet - they walk through -
@@ -663,6 +667,7 @@ export class Player extends Mobile {
         // Run immediately when moving/forced movement, otherwise downsample.
         const shouldProcessArea =
             !isBot ||
+            this.botRule("fullSpeed") ||
             this.getMovementQueue().isMovings() ||
             this.getForceMovement() != null ||
             ((this.botAreaProcessTick = (this.botAreaProcessTick + 1) % 3) === 0);
@@ -908,7 +913,7 @@ export class Player extends Mobile {
      * (`process` asks every tick while it runs), so a later kill starts it again.
      */
     heldByRewards(): boolean {
-        if (this.isPlayerBot() || !TaskManager.owesRewards(this)) {
+        if (!TaskManager.owesRewards(this)) {
             this.rewardHoldCycle = -1;
             return false;
         }
@@ -2033,6 +2038,18 @@ export class Player extends Mobile {
 
     public setPlayerBot(playerBot: boolean): void {
         this.playerBot = playerBot;
+    }
+
+    /**
+     * What the plan a bot runs in sets for it (sdk.plan's `randomEvents` and `fullSpeed`); nothing set is the default for every bot.
+     * Meaningless for a real player: only code that already treats a bot apart asks.
+     */
+    public botRule(name: keyof BotRules): boolean {
+        return this.playerBot && this.botRules[name] === true;
+    }
+
+    public setBotRules(rules: BotRules): void {
+        this.botRules = rules;
     }
 
     public getSpecialAttackRestore(): SecondsTimer {

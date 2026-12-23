@@ -203,6 +203,7 @@ function setup(pluginPath) {
     isRegistered: () => true,
     performAnimation() {},
   };
+  require('./side-tabs-stand-in.cjs')(player);
   const emit = (name, event = {}) => {
     const payload = { player, pages: quest.key === "tai_bwo_wannai_trio" ? [{ page: quest.name }] : [], ...event };
     api.emitCustomEvent(name, payload);
@@ -296,8 +297,10 @@ test('Spirits of the Elid follows native varbit stages, spawns/telegrabs its key
   h.equipment.leg = I.ROBE_OF_ELIDINIS_2;
   h.give(I.ANCESTRAL_KEY, 1);
   h.give(I.BALLAD, 1);
+  h.setLocation(3353, 9543); // the room before the doors: from anywhere else they lead back to the entrance
   h.emit('door:toggle', { objectId: O.DOOR_250 });
   assert.equal(h.quest.getStage(h.player), 27);
+  assert.equal(h.player.getLocation().getX(), 3365, 'through to the golem corridor');
 
   for (const golem of [N.WHITE_GOLEM, N.GREY_GOLEM, N.BLACK_GOLEM]) {
     for (const fn of h.hooks.npcDeaths) fn({ killer: h.player, npcId: golem });
@@ -574,31 +577,33 @@ test('Tai Bwo Wannai Trio migrates old completion without replaying the reward',
 test('Tai Bwo Wannai Trio journal reflects captured native progress without advancing it', () => {
   const h=setup('../plugins/quests/quests/TaiBwoWannaiTrio.Quest'), A=h.attrs;
   h.quest.setStage(h.player,3);
-  const journal=()=>h.quest.buildJournal(h.player,h.quest).join('\n');
+  const journal=()=>h.quest.buildJournal(h.player,h.quest).join('\n').replace(/<col=\w+>/g,'');
   assert.match(journal(),/I need to find the three sons/);
   assert.doesNotMatch(journal(),/I must take a/);
   A.set('quest.tai_bwo_wannai_trio.tiadeche',2);
-  assert.match(journal(),/only return once he has caught a Karambwan/);
+  assert.match(journal(),/^He will only return to the village once he has caught a\nKarambwan\./m);
   A.set('quest.tai_bwo_wannai_trio.tiadeche',3);
-  assert.doesNotMatch(journal(),/only return once he has caught/);
+  assert.doesNotMatch(journal(),/He will only return/);
+  assert.match(journal(),/<str>He has successfully caught a Karambwan\./);
   A.set('quest.tai_bwo_wannai_trio.tiadeche',4);
-  assert.match(journal(),/I must take a Karambwan vessel to Tinsay/);
+  assert.match(journal(),/^I must take a Karambwan vessel to Tinsay and retrieve\ncrafting instructions for Tiadeche\./m);
   A.set('quest.tai_bwo_wannai_trio.tiadeche',5);
-  assert.match(journal(),/I must take Tinsay's crafting manual to Tiadeche/);
+  assert.match(journal(),/^I must take the crafting instructions to Tiadeche\./m);
   A.set('quest.tai_bwo_wannai_trio.tiadeche',6);
-  assert.match(journal(),/<str>Tiadeche<\/str>/);
-  for(const [value,text] of [[2,'banana in Karamjan rum'],[4,'seaweed in monkey skin sandwich'],[6,'burnt Jogre bones marinated in Karambwanji']]){
+  assert.match(journal(),/<str>Tiadeche:/);
+  for(const [value,text] of [[2,'He requires banana in Karamja rum'],[4,'He requires a seaweed in monkey skin sandwich'],[6,'He requires burnt Jogre bones marinated in Karambwanji']]){
     A.set('quest.tai_bwo_wannai_trio.tinsay',value);assert.ok(journal().includes(text));
   }
   A.set('quest.tai_bwo_wannai_trio.tamayu',3);
-  assert.match(journal(),/difficulty in his hunt/);
+  assert.match(journal(),/^He appears to be having difficulty in the hunt\./m);
   A.set('quest.tai_bwo_wannai_trio.tamayu',4);
-  assert.doesNotMatch(journal(),/difficulty in his hunt/);
-  assert.match(journal(),/<str>Tamayu<\/str>/);
+  assert.doesNotMatch(journal(),/^He appears to be having difficulty in the hunt\./m);
+  assert.match(journal(),/<str>Tamayu has slain the Shaikahan!/);
   A.set('quest.tai_bwo_wannai_trio.lubufu',5);
-  assert.match(journal(),/Lubufu wants 20 raw Karambwanji/);
+  assert.match(journal(),/^I must give Lubufu 20 raw Karambwanji\./m);
   A.set('quest.tai_bwo_wannai_trio.lubufu',25);
-  assert.doesNotMatch(journal(),/Lubufu wants 20 raw Karambwanji/);
+  assert.doesNotMatch(journal(),/I must give Lubufu/);
+  assert.match(journal(),/<str>I have given Lubufu 20 Karambwanji\./);
   assert.equal(h.quest.getStage(h.player),3,'reading never advances the quest');
   runtime.openJournal(h.player,h.quest);
   assert.match(h.strings.get((119<<16)|5),/Tai Bwo Wannai Trio/);

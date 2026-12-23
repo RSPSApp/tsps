@@ -1185,6 +1185,7 @@ module.exports = {
     pluginApi.onPlayerLogin(handleLogin);
     pluginApi.onCustomEvent("player:bootstrap-complete", handleBootstrap);
     require("./museum/NaturalHistoryQuiz.Museum")(pluginApi);
+    require("./museum/NaturalHistorians.Museum")(pluginApi);
     require("./museum/SalvagingRelics.Museum")(pluginApi);
     require("./museum/StorageCrate.Museum")(pluginApi);
     require("./museum/Medallion.Museum")(pluginApi, pendantDiscovered);

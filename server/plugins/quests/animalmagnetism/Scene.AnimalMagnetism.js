@@ -17,7 +17,7 @@
  * answer to that was not recorded. hidelocops has no sender here.
  */
 const DATA = require("./data/scene.json");
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 
 const VARIANT = "the-alive-undead-chickens-returning-to-alice-catching-the-chicken";
 const SCENE = "animal-magnetism-chicken-chase";
@@ -205,14 +205,12 @@ function createScene(api, common) {
   }
 
   /**
-   * The chase moves on from the continue of its own lines: Escape or a click on the world that dropped the chat
-   * would leave the player in the copy with movement locked. Both are kept while a line is up.
+   * The chase moves on from the continue of its own lines: a click that dropped the chat would leave the player in
+   * the copy with movement locked.
    */
-  function protect(event) {
-    if (playing.has(event.player) && event.player.getDialogueManager().isActive()) event.handled = true;
-  }
+  holdSceneClicks(api, (player) => playing.has(player));
 
-  return { play, loggedOut, protect, isPlaying: (player) => playing.has(player), DATA, VARIANT, STAGE_AFTER: STAGE.CHICKENS };
+  return { play, loggedOut, isPlaying: (player) => playing.has(player), DATA, VARIANT, STAGE_AFTER: STAGE.CHICKENS };
 }
 
 module.exports = { createScene };

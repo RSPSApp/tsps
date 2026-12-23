@@ -22,6 +22,10 @@
  *   the fade in and the minimap back (t5835-5842, again t6992-6999).
  * - 2580 went 2 -> 1 at t7497, about 500 ticks after the second mine exit, and to 0 at logout.
  *
+ * - The vyrewatch at Ver Sinhaza's bank (8251), asked for the mines: clicked lines, then the noticed
+ *   form's spell and the mine 5 ticks on, with no 2580 (rsprox 231/00409 t1683-1693; in vyre noble
+ *   clothing or after The Blood Moon Rises 241/900105 t3924-3931, t14341-14348 and 241/900149 t660-667).
+ *
  * Words: the post-Vertida encounter and Talk-to are on the "Vyrewatch" page (the quest page's own
  * variants 0lYCTf / 6sUdhp are "unavailable"); the pre-hideout encounter, the "click away" lines
  * and the messages are on the quest page; the guard is "Vampyre Juvinate (Meiyerditch mine)", the
@@ -39,7 +43,7 @@ module.exports = function attachHassle(context) {
   const { Location, Boundary, Animation, Graphic, Projectile, HitDamage, HitMask, NpcDialogue, PlayerDialogue, ActionDialogue,
     DialogueChainBuilder, StatementDialogue, World, Sounds, CacheDefinitions, Skill, RegionManager, ItemIdentifiers } = core;
   const { loadTranscripts, startTranscript } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api);
 
   // ---------------------------------------------------------------------------
@@ -68,6 +72,7 @@ module.exports = function attachHassle(context) {
     }
   }
   const MINE_GUARDS = new Set([core.NpcIdentifiers.VAMPYRE_JUVINATE_8, core.NpcIdentifiers.VAMPYRE_JUVINATE_17]); // 3690, 3691
+  const BANK_GUARD = 8251; // myq4_bank_guard
   const MINERS = new Set([3819, 3820, 3821, 3822, 3823, 3824]); // myreque_pt3_miner1-6
   const MINE_CART = 18119; // area_sanguine_minecart_multiloc (2588: 17966 empty, 17967-17969 loading)
   const MINE_CART_FORMS = new Set([MINE_CART, 17966, 17967, 17968, 17969]);
@@ -146,6 +151,7 @@ module.exports = function attachHassle(context) {
     guardAfterBloodMoon: "after-the-blood-moon-rises",
     cart: "sanguinesti-diplomacy-being-sent-to-the-mines-inspecting-the-mine-cart",
     minerOverheads: "overhead-dialogue",
+    bankTolerated: "standard-dialogue-when-wearing-vyre-noble-clothing-or-if-the-blood-moon-rises-has-been-completed",
   });
   /** The quest page's and the Vyrewatch page's step ids this unit answers. */
   const STEP = Object.freeze({
@@ -157,6 +163,7 @@ module.exports = function attachHassle(context) {
     TITHE_AFTER: "3Cyzux", MINES_AFTER: "Ya3STt", BITTEN_AFTER: "PYNX6n", DODGED_AFTER: "ZOanjT", DODGE_FAILED_AFTER: "s60GrN",
     RUNS_AFTER: "Mi3xNv", OPTION_TITHE: "alkZUD", OPTION_MINES: "Dr5U5z", OPTION_DISTRACT: "sUgQwM",
     MINES_TALK: "QOGfxG",
+    BANK_MINES: "hwpur6", BANK_MINES_TOLERATED: "HojRNI",
     BUSY: "dfepMT", FIGHTING: "P9wefO",
     // the guard
     GUARD_PLAIN: "bYyur2", GUARD_DISGUISE: "qo5y3t", CART_SHORT: "uwT4k-", CART_FULL: "epWpcK", RELEASED: "J8VNXc", LED_OUT: "ellX6c",
@@ -584,27 +591,62 @@ module.exports = function attachHassle(context) {
   // The teleport into the mine
   // ---------------------------------------------------------------------------
 
+  /** Ours: as far as a vyre can have moved off while its last lines are up. */
+  const SPELL_RANGE = 3;
+  const dying = (player) => player.isDyingReturn?.() === true || player.getHitpoints() <= 0;
+
+  /**
+   * The bank's vyrewatch: the last click is one on it, as its other options are. The player walks up to it if it has
+   * stepped aside. Ours: one who has been moved further away isn't walked back.
+   */
+  function askBankGuard(player, npc) {
+    if (!npc || player.busy()) return;
+    if (!player.getLocation().isWithinDistance(npc.getLocation(), SPELL_RANGE)) {
+      common.message(player, "I can't reach that!");
+      return;
+    }
+    player.getMovementQueue().walkToEntity(npc, () => {
+      if (!player.busy()) castToMines(player, npc, { bankGuard: true });
+    });
+  }
+
   /**
    * The vyre's spell. Noticed (t5671): 4731 and 342 at delay 70, the vyre's 4729, projectile 787 and
    * sound 201 (delay 70), then 2580 = 2 and the mine 5 ticks on. Talk-to (t6843): 4731, 342 and 201
-   * at once, the mine 3 ticks on.
+   * at once, the mine 3 ticks on. The bank's vyrewatch casts the noticed form and leaves 2580 alone.
+   * Ours: the spell needs the player alive and near the vyre, and the mine follows only for a player who is alive and
+   * still on the tile it was cast on.
    */
-  function castToMines(player, npc, { encounter = null } = {}) {
-    const delay = encounter ? 70 : 0;
+  function castToMines(player, npc, { encounter = null, bankGuard = false } = {}) {
+    if (dying(player) || (npc && gap(npc, player) > SPELL_RANGE)) {
+      closeChat(player);
+      if (encounter) release(player, encounter, true);
+      return;
+    }
+    const castOn = player.getLocation().clone();
+    const casts = !!npc && (!!encounter || bankGuard);
+    const delay = casts ? 70 : 0;
     player.getMovementQueue().reset().setBlockMovement(true);
     player.performAnimation(new Animation(SEQ.PLAYER_TELEPORTED, delay));
     player.performGraphic(new Graphic(TELEPORT_IMPACT, delay, 92));
     common.sound(player, SOUND.TELEPORT, delay);
-    if (encounter) {
-      encounter.phase = "teleport";
+    if (encounter) encounter.phase = "teleport";
+    if (casts) {
       common.anim(npc, SEQ.CASTING);
       // map_projanim_v2 heights are four times the packet's: 32 -> 64 is 8 -> 16.
       new Projectile(npc.getLocation().clone(), player.getLocation().clone(), player, TELEPORT_PROJECTILE, 10, 60, 8, 16, null)
         .withAngle(15).withProgress(64).withSource(npc).sendProjectile();
     }
-    common.later(player, encounter ? T.HASSLE_TELEPORT : T.TALK_TELEPORT, (p) => {
-      state.set(p, VARBIT.VAMP_HASSLE, 2);
-      releases.delete(p);
+    common.later(player, casts ? T.HASSLE_TELEPORT : T.TALK_TELEPORT, (p) => {
+      if (dying(p) || !p.getLocation().equals(castOn)) {
+        if (encounter && encounters.get(p) === encounter) release(p, encounter, true);
+        else if (!dying(p)) p.getMovementQueue().setBlockMovement(false);
+        return;
+      }
+      if (!bankGuard) {
+        state.set(p, VARBIT.VAMP_HASSLE, 2);
+        releases.delete(p);
+      }
       p.getMovementQueue().setBlockMovement(false);
       p.moveTo(new Location(...MINE_ARRIVAL));
       common.anim(p, -1);
@@ -761,6 +803,13 @@ module.exports = function attachHassle(context) {
       leaveMine(player);
       return;
     }
+    if (stepId === STEP.BANK_MINES || stepId === STEP.BANK_MINES_TOLERATED) {
+      event.handled = true;
+      event.end = true;
+      closeChat(player);
+      askBankGuard(player, event.npc);
+      return;
+    }
     if (stepId === STEP.GIVE_PICKAXE) {
       event.handled = true;
       player.getInventory().add(new core.Item(ItemIdentifiers.BRONZE_PICKAXE, 1));
@@ -902,9 +951,12 @@ module.exports = function attachHassle(context) {
   api.registerArea(meiyerditch);
   api.registerArea(mine);
   api.onBeforeNpcInteraction(talkVyrewatch);
+  // The vyre's timed lines are what lets the player go again. The menu, where they are free, can still be walked off.
+  holdSceneClicks(api, (player) => encounters.has(player) && player.getMovementQueue().isMovementBlocked());
   api.onNpcInteraction("Vampyre Juvinate", { "Talk-to": talkGuard });
   api.onItemOnObject("Daeyalt ore", "Mine cart", useCart);
   api.onObjectInteraction("Mine cart", { Inspect: useCart });
+  api.onNpcDialogueVariant(({ player, npcId }) => (npcId === BANK_GUARD && tolerated(player) ? VARIANT.bankTolerated : null));
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", dialogueAction);
   api.onCustomEvent("interface:closed", menuClosed);

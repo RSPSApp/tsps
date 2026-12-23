@@ -34,15 +34,16 @@
  */
 module.exports = function registerRibbitingTaleQuest(api) {
   const {
-    Animation, Boundary, CountdownTask, DialogueChainBuilder, ActionDialogue,
+    Animation, Boundary, ChatTextLayout, CountdownTask, DialogueChainBuilder, ActionDialogue,
     ChatType, GameObject, Graphic, Location, ObjectManager, PrivateArea,
-    StatementDialogue, TaskManager,
+    StatementDialogue, Task, TaskManager,
     Equipment,
     ItemIdentifiers,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
   } = api.core;
+  const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "The Ribbiting Tale of a Lily Pad Labour Dispute";
@@ -69,7 +70,19 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const STAGE_ACCEPTED = 30;
   const STAGE_COMPLETE = 32;
 
+  // Every line's chat head in the four public recordings (docs/quests/the-ribbiting-tale-of-a-lily-pad-labour-dispute),
+  // which agree. A line repeated in a talk none of them shows gets the same head there (inferred).
+  const CHATHEADS = require("../data/ribbiting-tale-chatheads.json");
+  const NAME_PLACEHOLDER = "[player name]";
+  const CHATHEAD_NAME = "a"; // the heads of lines with a name are kept for a name that adds no row
+
   const WOODCUTTING_REQUIREMENT = 15;
+  // The completion scroll, the same in all four public recordings (rsprox.com 00f9e47a tick 1368, 5c233a3a tick 1306,
+  // ebad4536 tick 5516, 1cd8a386 tick 8705).
+  const COMPLETION_JINGLE = 154;
+  const SCROLL_ITEM_ZOOM = 400;
+  const SCROLL_ITEM_POSITION = [78, 128];
+  const REWARD_TEXT = ["1 Quest Point", "Access to a new Hardwood", "Farming Patch", "2,000 Woodcutting XP"];
   const CHILDREN_OF_THE_SUN_KEY = "children_of_the_sun";
 
   const MARCELLUS_NPC_IDS = new Set([NpcIdentifiers.MARCELLUS, NpcIdentifiers.MARCELLUS_2]);
@@ -169,12 +182,16 @@ module.exports = function registerRibbitingTaleQuest(api) {
   const CHEST_CODE_ROW = 3511;
   const NALIA_CODE = 334490; // Captured resume_p_countdialog value for the NALIA combination.
   const FADE_UID = (161 << 16) | 1;
+  const MINIMAP_STATE_VARBIT = 6719; // minimap_state
+  const MINIMAP_OFF = 2;
+  const DUNG_CHECK_TICKS = 4;
   const HOP_VARIANT = "democracy-at-work-watching-the-frog-hop-off";
   const TERMS_VARIANT = "peace-talks-talking-to-gary-or-sue";
   const scenes = new WeakMap();
   const pendingChests = new WeakMap();
   const playerTasks = new WeakMap();
   const actions = new WeakSet();
+  const checkingDung = new WeakSet();
   const acceptedStarts = new WeakSet();
   const HEADS = { Marcellus: 13401, Gary: 13402, Dave: 13403, Sue: 13404, Jane: 13405, Cuthbert: 13406 };
   const HOP_ACTORS = [
@@ -229,6 +246,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     TaskManager.cancelTasks(scene);
     for (const actor of scene.actors.values()) api.removeNpc(actor);
     controls(player, false);
+    reopenSideTabs(player);
     player.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(FADE_UID);
     if (scene.area && player.getArea() === scene.area && returnPlayer) {
       scene.area.leave(player, false);
@@ -245,7 +263,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     if (scenes.has(player)) return;
     const scene = { returnTo: player.getLocation().clone(), actors: new Map(), area: null };
     scenes.set(player, scene);
-    controls(player, true); freeze(player); fade(player, true);
+    controls(player, true); closeSideTabs(player); freeze(player); fade(player, true);
     later(scene, 2, () => {
       scene.area = new HopOff(player); scene.area.enter(player);
       player.moveTo(new Location(1696, 2983, 0));
@@ -293,6 +311,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     later(scene, 2, () => {
       const area = scene.area; scene.area = null;
       if (area) { area.leave(player, false); player.moveTo(scene.returnTo); }
+      reopenSideTabs(player); // rev 237 5890: back on the real map, before the controls
       player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
     });
     later(scene, 4, () => fade(player, false));
@@ -552,6 +571,9 @@ module.exports = function registerRibbitingTaleQuest(api) {
         }
         event.box = { items: [PLUSHY_ITEM_ID] }; // captures 1695, 105696, 106075: a plushy item box
         return;
+      case "1Fi7pF": // Marcellus goes to check on the dung
+        checkDung(player, event);
+        return;
       case "dYtaJi": // sabotaged the lily pad
         return;
       case "6_EtxY": // placed the plushy in the dung
@@ -568,6 +590,56 @@ module.exports = function registerRibbitingTaleQuest(api) {
       default:
         return;
     }
+  }
+
+  /**
+   * Marcellus goes to look, in all four public recordings (rsprox.com 00f9e47a ticks 1294-1307, 5c233a3a 1215-1231,
+   * ebad4536 5430-5445, 1cd8a386 from 8573): the box and the fade out come on one tick, the minimap goes off the next,
+   * and on the fourth the screen and the minimap come back and the box gets its continue. Until then the player is held:
+   * ebad4536 and 5c233a3a click Marcellus twice for nothing.
+   */
+  function checkDung(player, event) {
+    event.box = { statement: true, holdTicks: DUNG_CHECK_TICKS };
+    const sender = player.getPacketSender();
+    const movement = player.getMovementQueue().reset().setBlockMovement(true);
+    const generation = movement.getBlockMovementGeneration();
+    const start = player.getLocation().clone();
+    checkingDung.add(player);
+    fade(player, true);
+    // Not keyed by the player: whatever cancels a player's tasks would leave them held in the dark.
+    let ticks = 0;
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (!player.isRegistered()) {
+          checkingDung.delete(player);
+          return void this.stop();
+        }
+        ticks++;
+        const here = !player.isDyingReturn() && player.getHitpoints() > 0 && player.getLocation().equals(start);
+        if (here && ticks < DUNG_CHECK_TICKS) {
+          if (ticks === 1) sender.sendVarbit(MINIMAP_STATE_VARBIT, MINIMAP_OFF);
+          return;
+        }
+        this.stop();
+        checkingDung.delete(player);
+        if (movement.getBlockMovementGeneration() === generation) movement.setBlockMovement(false);
+        sender.sendVarbit(MINIMAP_STATE_VARBIT, 0);
+        fade(player, false);
+        if (!here) sender.sendInterfaceRemoval(); // moved or killed: the talk is over
+        closeFadeAfterTalk(player);
+      }
+    })(1));
+  }
+
+  /** The clear overlay stays up for the talk, as live's does; one that breaks off closes it the next tick. */
+  function closeFadeAfterTalk(player) {
+    TaskManager.submit(new (class extends Task {
+      execute() {
+        if (player.isRegistered() && player.getDialogueManager().getCurrent()) return;
+        this.stop();
+        if (player.isRegistered() && !scenes.has(player)) player.getPacketSender().closeSubInterface(FADE_UID);
+      }
+    })(1));
   }
 
   function handleAction(event) {
@@ -597,23 +669,32 @@ module.exports = function registerRibbitingTaleQuest(api) {
         event.handled = true;
         finishHop(player);
         return;
-      case "vUhq-Q": // Marcellus checks the dung behind the recorded fade.
+      case "vUhq-Q": // the fade comes with the box that follows it (checkDung)
         event.handled = true;
-        freeze(player); fade(player, true);
-        later(player, 4, () => fade(player, false));
-        later(player, 6, () => startTranscript(api, player, MARCELLUS_NPC_ID, PAGE,
-          "peace-talks-telling-marcellus-of-the-evidence", steps => steps.slice(steps.findIndex(step => step.id === stepId) + 1)));
-        later(player, 8, () => player.getPacketSender().closeSubInterface(FADE_UID));
         return;
       default:
         return;
     }
   }
 
+  /**
+   * The animation live gives a line's chat head. A talk head's last digit is the number of rows the words take (567 to
+   * 570 for one to four), as on every recorded line, so a line that names the player goes by the rows their name makes.
+   */
+  function recordedHead({ player, playing, step }) {
+    if (playing?.page !== PAGE) return undefined;
+    const words = step?.player ?? step?.text;
+    const head = CHATHEADS[step?.player === undefined ? step?.speaker : "player"]?.[words];
+    if (head === undefined || !words.includes(NAME_PLACEHOLDER)) return head;
+    const rows = (name) => ChatTextLayout.wrap(words.replaceAll(NAME_PLACEHOLDER, name)).length;
+    return head + rows(player.getDisplayName?.() ?? CHATHEAD_NAME) - rows(CHATHEAD_NAME);
+  }
+
   /** Stage changes carried by the final line of the wiki conversations. */
   function handleDialogueLine(event) {
     const { player, npcId } = event;
     if (!player || !OWNED_NPC_IDS.has(npcId)) return;
+    event.expression = recordedHead(event) ?? event.expression;
     const text = String(event.text ?? "");
     const scene = scenes.get(player);
     const speaker = scene?.actors.get(String(event.step?.speaker ?? "").toLowerCase());
@@ -662,6 +743,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
         event.before = () => advance(player, STAGE_BLAME);
       } else if (stage === STAGE_CUTHBERT_DEAD && text.includes("Tell them we have a deal")) {
         event.before = () => advance(player, STAGE_ACCEPTED);
+        event.after = () => player.getPacketSender().closeSubInterface(FADE_UID);
       }
       return;
     }
@@ -1047,7 +1129,11 @@ module.exports = function registerRibbitingTaleQuest(api) {
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
     xpRewards: [{ skillId: Skill.WOODCUTTING.getIndex(), amount: 2000, label: "Woodcutting" }],
-    otherRewards: ["Access to a new Hardwood Farming patch"],
+    rewardText: REWARD_TEXT,
+    scrollItemId: ItemIdentifiers.ORANGE,
+    scrollItemZoom: SCROLL_ITEM_ZOOM,
+    scrollItemPosition: SCROLL_ITEM_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -1072,4 +1158,5 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  holdSceneClicks(api, (player) => scenes.has(player) || checkingDung.has(player));
 };

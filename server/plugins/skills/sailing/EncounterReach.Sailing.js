@@ -4,9 +4,13 @@
  * leaving the helm does) and walks to the deck tile nearest the encounter.
  */
 const seaCommon = require("./seacombat/Common.SeaCombat");
+const Creatures = require("./seacombat/Creatures.SeaCombat");
 
 /** Ours: how far off the boat an encounter can be reached (live took one 8 tiles off, refused at 10). */
 const REACH = 8;
+/** One coming over is beside the player this near. */
+const BESIDE = 1;
+const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
 const UNDER_THE_BOAT = "You can't interact with something under the boat!";
 
 let api;
@@ -28,6 +32,11 @@ function underTheBoat(player, npc) {
   const boat = core.BoatManager.getBoatAboard(player);
   const at = npc.getLocation();
   return !!boat && core.BoatManager.isUnderHull(boat, at.getX(), at.getY()) && seaCommon.distanceToBoat(npc, boat) > 0;
+}
+
+/** Whether an encounter can go on with a player: alive and still aboard. */
+function onDeck(player) {
+  return player.isRegistered() && player.getHitpoints() > 0 && !player.isDying && !!core.BoatManager.getBoatAboard(player);
 }
 
 function later(entity, ticks, action) {
@@ -78,7 +87,43 @@ function approach(player, npc, state, here, arrive) {
   })());
 }
 
+function distance(player, npc) {
+  const at = npc.getLocation();
+  const from = core.BoatManager.rootLocation(player);
+  return Math.max(Math.abs(at.getX() - from.getX()), Math.abs(at.getY() - from.getY()));
+}
+
+/**
+ * Brings an encounter over to the player, a tile every `every` ticks and at most `tiles`, then calls `beside` the tick after
+ * the last (at once if it needn't move, or with `singleAtOnce` has a single tile to come). `lost` is called instead if the player is gone from the deck or still too far off.
+ */
+function comeOver(player, npc, { every, tiles, here, beside, lost, singleAtOnce = false }) {
+  npc.setScriptedMovement?.(true);
+  npc.setFlag?.(IGNORE_CLIPPING_FLAG, true);
+  const arrive = () => (onDeck(player) ? beside() : lost());
+  const step = (left) => {
+    if (!here()) return;
+    if (!onDeck(player) || left <= 0) return void lost();
+    const off = distance(player, npc);
+    const towards = core.BoatManager.rootLocation(player);
+    if (off <= BESIDE || !Creatures.step(npc, towards.getX(), towards.getY())) return void arrive();
+    const there = off - 1 <= BESIDE;
+    if (there && singleAtOnce && left === tiles) return void arrive();
+    later(npc, there ? 1 : every, () => (there ? here() && arrive() : step(left - 1)));
+  };
+  step(tiles);
+}
+
+/** An encounter that is taken away no longer moves as comeOver had it. */
+function stopComing(npc) {
+  npc.setScriptedMovement?.(false);
+  npc.setFlag?.(IGNORE_CLIPPING_FLAG, false);
+}
+
 module.exports = {
+  onDeck,
+  comeOver,
+  stopComing,
   fromDeck,
   underTheBoat,
   later,

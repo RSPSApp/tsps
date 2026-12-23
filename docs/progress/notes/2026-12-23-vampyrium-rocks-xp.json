@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-23, branch fix/vampyrium-rocks-xp: the rocks between the letvek hill and the venators below pay as the Wiki has them (Rocks (Vampyrium)): the way down takes 78 Agility and gives 27.5 XP, or 550 once 7.5 minutes have passed since the last slide down them or the rockslide outside Castle Drakan; the way up takes 61 and gives none. The movement on the rocks is still ours: no recording has them. Verified by server/tests/vampyrium-rockslide.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/skills/agility/shortcuts/Vampyrium.Agility.js",
+    "server/plugins/skills/data/agility-shortcuts.json",
+    "server/tests/vampyrium-rockslide.test.cjs"
+  ]
+}

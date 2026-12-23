@@ -51,6 +51,7 @@ function setup() {
     getMovementQueue: () => ({ reset() { return this; }, setBlockMovement() { return this; } }),
     setUntargetable: () => {},
   };
+  require("./side-tabs-stand-in.cjs")(player);
   const tick = () => {
     for (const task of tasks.splice(0)) {
       if (--task.ticks <= 0) task.run(); else tasks.push(task);

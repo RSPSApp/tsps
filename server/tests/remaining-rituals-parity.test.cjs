@@ -588,7 +588,7 @@ test('Tai Bwo Wannai Trio journal reflects captured native progress without adva
   assert.match(journal(),/^I must take the crafting instructions to Tiadeche\./m);
   A.set('quest.tai_bwo_wannai_trio.tiadeche',6);
   assert.match(journal(),/<str>Tiadeche:/);
-  for(const [value,text] of [[2,'banana in Karamja rum'],[4,'seaweed in monkey skin sandwich'],[6,'burnt Jogre bones marinated in Karambwanji']]){
+  for(const [value,text] of [[2,'He requires banana in Karamja rum'],[4,'He requires a seaweed in monkey skin sandwich'],[6,'He requires burnt Jogre bones marinated in Karambwanji']]){
     A.set('quest.tai_bwo_wannai_trio.tinsay',value);assert.ok(journal().includes(text));
   }
   A.set('quest.tai_bwo_wannai_trio.tamayu',3);

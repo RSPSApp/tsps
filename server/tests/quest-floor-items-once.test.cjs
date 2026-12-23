@@ -205,3 +205,28 @@ test("Scrambled!: a login after the ending lays no second set of Alan's bones", 
   assert.equal(scrambled.isComplete(again.player), true);
   assert.equal(lying(I.ALANS_BONES).length, 1);
 });
+
+/** Another player's lies there long enough for everyone's list of the floor to have it. */
+const REVEALED = 150;
+
+test("The Lost Tribe: another player's brooch in the tunnel doesn't stand in for the player's own", async () => {
+  const [first, second] = [`brooch${next++}`, `brooch${next++}`];
+  for (const name of [first, second]) questNamed("The Lost Tribe").setStage((await enter(name)).player, 4);
+  await leave();
+  await enter(first);
+  ticks(REVEALED);
+  const { player } = await enter(second);
+  const own = lying(I.BROOCH).filter((ground) => core.ItemOnGroundManager.ownedBy(player.getUsername()).includes(ground));
+  assert.equal(own.length, 1);
+});
+
+test("Scrambled!: another player's bones don't stand in for the player's own", async () => {
+  const [first, second] = [`bones${next++}`, `bones${next++}`];
+  for (const name of [first, second]) questNamed("Scrambled!").setStage((await enter(name)).player, 28);
+  await leave();
+  await enter(first);
+  ticks(REVEALED);
+  const { player } = await enter(second);
+  const own = lying(I.ALANS_BONES).filter((ground) => core.ItemOnGroundManager.ownedBy(player.getUsername()).includes(ground));
+  assert.equal(own.length, 1);
+});

@@ -33,7 +33,6 @@ const HANDED_BACK = ["You give the falcon and glove back to Matthias.", "You giv
 const MATTHIAS_VARIANTS = {
   glove: "if-the-falconer-s-glove-is-equipped",
   lost: "if-the-player-lost-the-falcon",
-  prey: "if-the-falcon-is-holding-a-kebbit",
 };
 const LOST_PREY_MESSAGE = "Your falcon has left its prey. You see it heading back toward the falconer.";
 // The yellow arrow over the falcon with its catch (Wiki, Falconry; rsprox rev 242 ee08cc19 t17495,
@@ -153,20 +152,26 @@ function dialogueLend(event) {
   event.end = true;
 }
 
-/** The glove is on, but its falcon left a catch nobody retrieved: it is back with Matthias. */
+/**
+ * The glove is on without its falcon: it left its catch, or still sits on one. Live offers to fetch a bird in
+ * both (rsprox 1003091 t7883, 1003097 t12685: catches 43 and 18 ticks old); the Wiki's "holding a kebbit"
+ * transcript is in no recording.
+ */
 function lostFalcon(player) {
   return player.getEquipment().get(H.core.Equipment.WEAPON_SLOT).getId() === H.core.ItemIdentifiers.FALCONERS_GLOVE
-    && !falcons.has(player) && !flights.has(player) && !returning.has(player);
+    && !flights.has(player) && !returning.has(player);
 }
 
 /** Which of Matthias's transcripts a Talk-to plays. Ours: a falcon still in the air counts as one on the glove. */
 function matthiasVariant({ player, definition }) {
   if (definition?.getName?.() !== "Matthias" || !hasFalcon(player)) return null;
-  if (falcons.has(player)) return MATTHIAS_VARIANTS.prey;
   return lostFalcon(player) ? MATTHIAS_VARIANTS.lost : MATTHIAS_VARIANTS.glove;
 }
 
-/** Matthias's message boxes that fetch the lost falcon (free) or take the glove back. */
+/**
+ * Matthias's message boxes that fetch a falcon (free) or take the glove back. A falcon still on its catch stays
+ * there after the fetch and leaves on its own timer (rsprox 1003091: caught t7840, fetched t7912, gone t7941).
+ */
 function dialogueReturn(event) {
   if (event.kind !== "message" || event.definition?.getName?.() !== "Matthias") return;
   const { player } = event, text = String(event.text ?? "");
@@ -174,7 +179,7 @@ function dialogueReturn(event) {
   if (!fetched && !HANDED_BACK.includes(text)) return;
   if (fetched ? !lostFalcon(player) : !hasFalcon(player)) { event.handled = true; event.end = true; return; }
   event.box = { statement: true };
-  if (fetched) gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  if (fetched) { falcons.delete(player); gloves(player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2); }
   else cleanup({ player });
 }
 
@@ -290,6 +295,12 @@ function retrieve({ player, npc }) {
 function pointAtFalcon(state) {
   const sender = state.player.getPacketSender();
   const varbit = H.core.CacheDefinitions.getVarbitId(HINT_ARROW_VARBIT);
+  // A new catch takes the arrow from an abandoned one: 5 -> 0 -> 5 (rsprox 1003097 t12731).
+  for (const other of caught.values()) {
+    if (other === state || other.player !== state.player || !other.hinted) continue;
+    other.hinted = false;
+    if (varbit != null) sender.sendVarbit(varbit, 0);
+  }
   if (varbit != null) sender.sendVarbit(varbit, HINT_ARROW_NPC);
   sender.clearHintArrow();
   sender.sendEntityHint(state.falcon);
@@ -305,13 +316,18 @@ function clearFalconHint(state) {
   sender.clearHintArrow();
 }
 
-/** Takes the falcon off its catch, back to the glove unless it flew off to Matthias (`lost`). */
+/**
+ * Takes the falcon off its catch, back to the glove unless it flew off to Matthias (`lost`) or he already fetched
+ * another. Ours: retrieving an abandoned falcon still gives its catch, but no second bird.
+ */
 function removeFalcon(state, lost = false) {
-  caught.delete(state.falcon); falcons.delete(state.player);
+  const current = falcons.get(state.player) === state;
+  caught.delete(state.falcon);
+  if (current) falcons.delete(state.player);
   clearFalconHint(state);
   H.api.removeNpc(state.falcon);
   state.falcon.getPrivateArea()?.detach(state.falcon);
-  if (!lost && hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  if (current && !lost && hasFalcon(state.player)) gloves(state.player, H.core.ItemIdentifiers.FALCONERS_GLOVE_2);
 }
 
 function catchNpc({ player, npc, npcId }) {
@@ -744,8 +760,7 @@ function process() {
 function cleanup({ player }) {
   cancelFlight(player);
   returning.delete(player);
-  const state = falcons.get(player);
-  if (state) removeFalcon(state);
+  for (const state of [...caught.values()]) if (state.player === player) removeFalcon(state);
   if (hasFalcon(player)) gloves(player, -1);
 }
 

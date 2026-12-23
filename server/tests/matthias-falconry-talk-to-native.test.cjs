@@ -141,7 +141,7 @@ test('"Could I have a go with your bird?" says the line once and carries on inst
   assert.ok(options?.includes(GO), JSON.stringify(options));
 });
 
-// Live (rsprox 1003091 t7941-t8006, 1002796, 1002985, 1003097): a falcon that leaves an unretrieved catch goes back to
+// Live (rsprox 1002796 t12527-t12680, 1002985 t3679-t3747): a falcon that leaves an unretrieved catch goes back to
 // Matthias, the glove stays empty, and a Talk-to offers to fetch it, free.
 const FETCHED = 'The falconer brings a bird over to land on your glove.';
 const RAN_AWAY = 'Hi, er, your falcon ran away.';
@@ -208,15 +208,74 @@ test('with the bird on the glove he asks how it goes, and takes both back', asyn
   assert.equal(weapon(f.player), -1);
 });
 
-test('while the falcon holds a kebbit he only warns, and the catch stays', async (t) => {
+/** The player's falcons sitting on a catch. */
+const falconsOut = (player) => [...core.World.getNpcs()].filter((npc) => npc && [1342, 1343, 1344].includes(npc.getId()) && npc.getOwner?.() === player);
+const LEFT = 'Your falcon has left its prey. You see it heading back toward the falconer.';
+
+async function fetchFalcon(f) {
+  await f.talk(f.op('Talk-to'));
+  assert.equal(f.text(), RAN_AWAY);
+  await f.choose('Yes, please.');
+  await f.menu();
+}
+
+// Live (rsprox 1003091 t7840-t8031, 1003097 t12667-t12731): the same conversation while the falcon still sits on its
+// catch. That falcon stays out and leaves 101 ticks after its catch, whatever the fetched one is doing.
+test('with the falcon still on its kebbit he fetches another, and the old one leaves on its own timer', async (t) => {
+  const f = harness(t, 1000);
+  const varbits = [];
+  const sender = f.player.getPacketSender(), sendVarbit = sender.sendVarbit.bind(sender);
+  sender.sendVarbit = (id, value) => { if (id === 14192) varbits.push(value); return sendVarbit(id, value); };
+  wear(f, core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  catchKebbit(f);
+  const [old] = falconsOut(f.player);
+  assert.ok(old, 'the first falcon is on its catch');
+  await fetchFalcon(f);
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE_2);
+  assert.equal(f.player.getInventory().getAmount(core.ItemIdentifiers.COINS), 1000, 'no fee');
+  assert.deepEqual(falconsOut(f.player), [old], 'the old falcon stays on its catch');
+  assert.deepEqual(varbits, [5], 'the arrow stays on it');
+
+  for (let i = 0; i < 60; i++) f.tick();
+  catchKebbit(f);
+  assert.deepEqual(varbits, [5, 0, 5], 'the new catch takes the arrow over');
+  const newer = falconsOut(f.player).find((npc) => npc !== old);
+  assert.ok(newer && old.isRegistered(), 'both are out');
+  for (let i = 0; i < 101 && old.isRegistered(); i++) f.tick();
+  assert.equal(f.chat.filter((line) => line === LEFT).length, 1);
+  assert.deepEqual(falconsOut(f.player), [newer], 'the newer catch is untouched');
+  assert.deepEqual(varbits, [5, 0, 5], 'and keeps its arrow');
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE);
+
+  Catching.retrieve({ player: f.player, npc: newer });
+  for (let i = 0; i < 3; i++) f.tick();
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE_2, 'the newer one is retrieved as usual');
+  assert.deepEqual(varbits, [5, 0, 5, 0]);
+});
+
+test('retrieving an abandoned falcon gives no second bird, and leaving clears every falcon', async (t) => {
   const f = harness(t, 1000);
   wear(f, core.ItemIdentifiers.FALCONERS_GLOVE_2);
   catchKebbit(f);
-  await f.talk(f.op('Talk-to'));
-  assert.equal(await f.menu(), null);
-  assert.ok(f.said.some((line) => line.startsWith("Hmm, well it looks like you've got the hang")), JSON.stringify(f.said));
-  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE);
-  assert.ok([...core.World.getNpcs()].some((npc) => npc?.getOwner?.() === f.player), 'the falcon still holds the catch');
+  const [old] = falconsOut(f.player);
+  await fetchFalcon(f);
+  catchKebbit(f);
+  assert.equal(falconsOut(f.player).length, 2);
+  const home = f.player.getLocation().clone();
+  f.player.setLocation(old.getLocation().clone().transform(1, 0));
+  Catching.retrieve({ player: f.player, npc: old });
+  for (let i = 0; i < 3; i++) f.tick();
+  assert.equal(old.isRegistered(), false);
+  assert.equal(weapon(f.player), core.ItemIdentifiers.FALCONERS_GLOVE, 'the fetched one is still on its catch');
+  assert.equal(falconsOut(f.player).length, 1);
+
+  f.player.setLocation(home);
+  await fetchFalcon(f);
+  catchKebbit(f);
+  assert.equal(falconsOut(f.player).length, 2);
+  PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  assert.equal(falconsOut(f.player).length, 0);
+  assert.equal(weapon(f.player), -1);
 });
 
 test('a glove lost while his answer is open is not given a bird', async (t) => {

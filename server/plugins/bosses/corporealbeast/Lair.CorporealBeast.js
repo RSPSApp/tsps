@@ -70,7 +70,10 @@ function goThrough({ player, objectId, object }) {
   }
   const here = player.getLocation();
   const x = here.getX() < passageX ? passageX + PASSAGE_WIDTH : passageX - 1;
-  Shared.later(player, 1, () => player.moveTo(Shared.loc({ x, y: here.getY(), z: here.getZ() })));
+  Shared.later(player, 1, () => {
+    // A player who has died stays where they fell.
+    if (player.isDyingReturn?.() !== true) player.moveTo(Shared.loc({ x, y: here.getY(), z: here.getZ() }));
+  });
   return true;
 }
 

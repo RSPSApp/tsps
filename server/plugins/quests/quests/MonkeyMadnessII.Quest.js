@@ -2035,10 +2035,8 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     }
     if (pair.has(TRANSLATION_BOOK_ITEM) && pair.has(SCRAWLED_NOTE_ITEM)) {
       event.handled = true;
-      if (stageOf(player) < STAGE_BOOK_SHOWN) {
-        player.sendMessage("You should show the note to King Narnode first.");
-        return;
-      }
+      // Wiki (Monkey Madness II): "Use the book on the note before speaking to the king again" for a player who has it.
+      if (stageOf(player) < STAGE_DECRYPTED) return;
       play(player, NpcIdentifiers.KING_NARNODE_SHAREEN, "chapter-i-translating-the-note");
       return;
     }

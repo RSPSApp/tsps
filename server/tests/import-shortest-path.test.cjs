@@ -8,10 +8,10 @@ function rows() {
   return { transports: input.corrections.map((c) => [c.from, c.to, c.menu, c.id, null, null, null, null, null, 1]) };
 }
 
-test('tracked city corrections preserve every field except the two quest requirements', () => {
+test('tracked city corrections preserve every field except the quest requirement', () => {
   const data = rows();
   const expected = clone(data);
-  for (const row of expected.transports) row[6] = 'Death to the Dorgeshuun';
+  expected.transports.forEach((row, index) => { row[6] = input.corrections[index].quest; });
   applyCorrections(data, input);
   assert.deepEqual(data, expected);
 });
@@ -423,4 +423,11 @@ test('sdk planTravel through Shantay Pass: refused with 5 coins, planned with a 
   assert.ok(coins.needs.some((n) => n.unmet.includes('items SHANTAY_PASS=1|UNLOCK_DESERT_ELITE=1')), JSON.stringify(coins.needs));
   assert.equal((await plan({ inventory: ['Shantay pass'] })).result, 'planned');
   assert.equal((await plan({ varbits: { 4486: 1 } })).result, 'planned', 'the elite Desert Diary lets a player through');
+});
+
+test('the holy barrier under Paterdomus, the way into Morytania on foot, asks for Priest in Peril', () => {
+  // PriestInPeril.Quest.js handleHolyBarrier turns everyone else back.
+  const { transports } = require('../plugins/agent/data/transports.json');
+  const barrier = transports.transports.filter((row) => row[3] === 3443);
+  assert.deepEqual(barrier.map((row) => [row[0], row[1], row[6]]), [[[3440, 9887, 0], [3423, 3485, 0], 'Priest in Peril']]);
 });

@@ -5,7 +5,7 @@
     "commit": "65314c02128302402c15c730328030a78ae28f44",
     "corrections": {
       "file": "scripts/shortest-path-corrections.json",
-      "sha256": "5ed55d4031c3a3b8e29ecf2c2181e554c97008a99fbfa853a94b413b67cc2d6d"
+      "sha256": "4ff2949318d835592376464ca09b106b0572498bb50b14eb4412864652de244d"
     }
   },
   "license": "BSD 2-Clause License\n\nCopyright (c) <YEAR>, <COPYRIGHT HOLDER>\nAll rights reserved.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n1. Redistributions of source code must retain the above copyright notice, this\n   list of conditions and the following disclaimer.\n\n2. Redistributions in binary form must reproduce the above copyright notice,\n   this list of conditions and the following disclaimer in the documentation\n   and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\nAND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\nIMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\nDISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE\nFOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL\nDAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\nSERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER\nCAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,\nOR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\nOF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.",
@@ -4828,7 +4828,7 @@
       [[3432,9897,0],[3431,9897,0],"Open Gate",3445],
       [[3360,9904,0],[3440,9899,0],"Climb-up Ladder",12764,null,null,null,null,null,2],
       [[3440,9899,0],[3360,9904,0],"Climb-down Trapdoor",12762,null,null,null,null,null,1],
-      [[3440,9887,0],[3423,3485,0],"Pass-through Holy barrier",3443],
+      [[3440,9887,0],[3423,3485,0],"Pass-through Holy barrier",3443,null,null,"Priest in Peril"],
       [[3423,3485,0],[3440,9887,0],"Climb-down Trapdoor",3433,null,null,null,null,null,1],
       [[3422,3484,0],[3440,9887,0],"Climb-down Trapdoor",3433,null,null,null,null,null,1],
       [[3408,3489,0],[3409,3489,0],"Open Large door",3489,null,null,null,null,null,1],

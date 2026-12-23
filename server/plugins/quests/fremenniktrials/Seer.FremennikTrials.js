@@ -303,7 +303,8 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
   function bankSpell(event) {
     if (!isPeer(event.npcId)) return;
     const { player } = event;
-    if (api.emitCanBank(player, "peer-the-seer") === false) return;
+    // It only puts things in, as a deposit box does: no Bank PIN is asked.
+    if (api.emitCanBank(player, "deposit-box") === false) return;
     Bank.depositItems(player, player.getInventory(), true, undefined, { emptyAll: true });
     Bank.depositItems(player, player.getEquipment(), true, undefined, { emptyAll: true });
   }

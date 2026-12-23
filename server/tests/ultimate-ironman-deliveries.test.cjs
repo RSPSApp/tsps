@@ -2,7 +2,7 @@
 //
 // What content sends to a player's bank stays with an Ultimate Ironman, who has none: Peer the Seer's bank spell leaves
 // them their items, the Fishing Trawler's net gives them what they can carry, and Advisor Ghrim has nothing for them.
-// Every other player's still goes to the bank. The real plugins and cache, with real Players.
+// Every other player's still goes to the bank, a Bank PIN not yet entered or not. The real plugins and cache, with real Players.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, test } = require("node:test");
@@ -45,12 +45,19 @@ function actor(t, mode) {
 }
 
 const banked = (player, id) => player.getBanks().reduce((sum, bank) => sum + (bank?.getAmount(id) ?? 0), 0);
+/** Has a Bank PIN that hasn't been entered since login. */
+function lockPin(player) {
+  player.setAttribute("bank-pin:hash", "set");
+  assert.equal(PM.emitCanBank(player), false, "the PIN is asked for");
+  player.messages.length = 0;
+}
 const MODES = ["none", "ironman", "hardcore", "ultimate"];
 
 for (const mode of MODES) {
   const ultimate = mode === "ultimate";
   test(`Peer the Seer's bank spell, game mode ${mode}`, (t) => {
     const player = actor(t, mode);
+    lockPin(player);
     player.getInventory().add(new core.Item(I.LOBSTER, 1), false);
     player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(I.BRONZE_FULL_HELM, 1));
     PM.emitCustomEvent("npc-dialogue:action", { player, npcId: PEER, stepId: "-sJh9n", handled: false });
@@ -86,6 +93,7 @@ for (const mode of MODES) {
 
   test(`Advisor Ghrim's collection, game mode ${mode}`, (t) => {
     const player = actor(t, mode);
+    lockPin(player);
     const today = Kingdom.today();
     const kingdom = { ...Kingdom.kingdomOf(player), points: 762, lastDay: today, lastVisitDay: today };
     player.setAttribute(Kingdom.KINGDOM_ATTRIBUTE, kingdom);

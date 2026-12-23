@@ -79,8 +79,11 @@ function spaceShort(player, collected) {
   return Math.max(0, needed - free, capped);
 }
 
-/** Whether content keeps them out of the bank (an Ultimate Ironman), which also tells them. */
-const bankRefused = (player) => Common.getApi().emitCanBank?.(player, "miscellania") === false;
+/**
+ * Whether content keeps them out of the bank (an Ultimate Ironman), which also tells them. The delivery only puts
+ * things in, as a deposit box does: no Bank PIN is asked.
+ */
+const bankRefused = (player) => Common.getApi().emitCanBank?.(player, "deposit-box") === false;
 
 function isUltimate(player) {
   const query = { player, mode: "none" };

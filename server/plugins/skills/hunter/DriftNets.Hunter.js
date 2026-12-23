@@ -280,7 +280,7 @@ function finish(player, id, net, mode) {
     net.rewards = remaining;
     if (remaining.length) { player.getInventory().full(); return; }
   } else if (mode === "bank") {
-    if (!bank(player, net.rewards)) return;
+    if (!H.core.Bank.takesDeliveries(player) || !bank(player, net.rewards)) return;
     for (const [itemId, amount] of net.rewards) H.api.emitCustomEvent("drift-net:caught", { player, itemId, amount });
   }
   delete state(player).nets[id];

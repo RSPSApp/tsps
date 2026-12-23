@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Hazeel Cult",
+  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: Clivet's poison and amulet and the pour into the soup are item boxes, the pour with its stage and two sounds on one tick, as rsprox.com d4cf049a51874054b417a1a712bddfcc (revision 243, a normal world) has them at ticks 1701, 1780 and 2076; Scruffy stands by the mansion until the poisoning and has his grave from Alomone's orders on (carnillean_dog_vis). Verified by server/tests/hazeel-cult-poison.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/hazeel-cult-poison.test.cjs"
+  ]
+}

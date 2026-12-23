@@ -110,7 +110,8 @@ function counted({ raid, player, mode, count }) {
   Shared.api().emitCustomEvent("combat-achievements:kill", { player, monster: MONSTER[mode], count });
   const complete = (task) => completed({ raid, task, players: [player] });
   if (mode === "entry") complete("Theatre of Blood: SM Adept");
-  const anyDeaths = [...raid.members.values()].some((member) => member.deaths > 0);
+  // The raid's own record: a member who died and is logged out at the end is in no list of members.
+  const anyDeaths = raid.hadDeath || [...raid.members.values()].some((member) => member.deaths > 0);
   // Speed: the challenge time for Entry and Normal, the overall time for Hard (Wiki's wording).
   const time = mode === "hard" ? raid.overallTicks : raid.totalTicks;
   for (const [task, limit] of SPEED[mode]?.[raid.size] ?? []) if (time < limit) complete(task);

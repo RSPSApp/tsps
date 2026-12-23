@@ -12,11 +12,12 @@ const { PluginManager } = require('../dist/plugins/PluginManager');
 const { CachePipeline } = require('../dist/game/cache/CachePipeline');
 const core = PluginManager.getCoreApi();
 
-let Common, Fight, Cave, Kills, Combat, tasks, events, questDone, onTask;
+let Common, Knockback, Fight, Cave, Kills, Combat, tasks, events, questDone, onTask, clock = 0;
 
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, '..'));
   Common = require('../plugins/bosses/shellbane/Common.ShellbaneGryphon');
+  Knockback = require('../plugins/npcs/gryphons/Knockback.Gryphons');
   ({ Fight } = require('../plugins/bosses/shellbane/Fight.ShellbaneGryphon'));
   Cave = require('../plugins/bosses/shellbane/Cave.ShellbaneGryphon');
   Kills = require('../plugins/bosses/shellbane/Kills.ShellbaneGryphon');
@@ -26,7 +27,10 @@ before(async () => {
   questDone = true;
   onTask = true;
   const api = new Proxy({
-    core: { ...core, TaskManager: { submit: (task) => tasks.push(task) } },
+    core: {
+      ...core, TaskManager: { submit: (task) => tasks.push(task) },
+      World: Object.assign(Object.create(core.World), { getProcessCycle: () => clock }),
+    },
     persistAttribute: () => {},
     emitCustomEvent(name, event) {
       events.push([name, event]);
@@ -53,21 +57,27 @@ function fakePlayer(x = 3174, y = 8873, worn = {}) {
   let tile = loc(x, y);
   const items = Array.from({ length: 14 }, (_, slot) => (worn[slot] !== undefined ? new core.Item(worn[slot], 1) : new core.Item(-1)));
   const player = {
-    damage: [], messages: [], attributes: {}, varps: {}, slayer: 99, rangedDefence: 0,
+    damage: [], messages: [], anims: [], attributes: {}, varps: {}, slayer: 99, rangedDefence: 0,
     getLocation: () => tile,
     moveTo: (to) => { tile = to; },
     isRegistered: () => true,
+    getHitpoints: () => 99,
+    setForceMovement: (move) => { player.slide = move; },
+    getForceMovement: () => player.slide ?? null,
+    performAnimation: (a) => player.anims.push(a.getId()),
+    performGraphic() {},
+    getBlockAnim: () => 424,
     isPlayer: () => true,
     getAsPlayer: () => player,
     sendMessage: (m) => player.messages.push(m),
     getAttribute: (k) => player.attributes[k],
     setAttribute: (k, v) => { player.attributes[k] = v; },
     getSkillManager: () => ({ getCurrentLevel: () => player.slayer }),
-    getPacketSender: () => ({ sendGraphic() {}, sendConfig: (id, v) => { player.varps[id] = v; },
+    getPacketSender: () => ({ sendGraphic() {}, sendVarbit() {}, sendSoundEffect() {}, sendConfig: (id, v) => { player.varps[id] = v; },
       sendTypedMessage: (type, text) => player.messages.push(type === core.ChatType.SPAM ? `spam:${text}` : text) }),
     getEquipment: () => ({ getItems: () => items, get: (slot) => items[slot] }),
     getBonusManager: () => ({ getDefenceBonus: () => [0, 0, 0, 0, player.rangedDefence] }),
-    getCombat: () => ({ getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }) }),
+    getCombat: () => ({ reset() {}, getHitQueue: () => ({ addPendingDamage: (hits) => player.damage.push(...hits.map((h) => h.getDamage())) }) }),
     items,
   };
   return player;
@@ -76,11 +86,12 @@ function fakePlayer(x = 3174, y = 8873, worn = {}) {
 function fakeBoss(x = 3176, y = 8873) {
   let tile = loc(x, y);
   const boss = {
-    anims: [], attackDelay: 0,
+    anims: [], graphics: [], attackDelay: 0,
     getId: () => Common.ids.npcs.boss,
     getLocation: () => tile,
-    moveTo: (to) => { tile = to; },
+    teleportInView: (to) => { tile = to; },
     getSize: () => 4,
+    performGraphic: (g) => boss.graphics.push(g.getId()),
     getHitpoints: () => 400,
     performAnimation: (a) => boss.anims.push(a.getId?.() ?? a),
     getCombat: () => ({ setAttackDelay: (t) => { boss.attackDelay = t; }, extendAttackDelay: (t) => { boss.attackDelay += t; } }),
@@ -114,7 +125,8 @@ function newFight(player, random = () => 0) {
 /** Rune full helm, platebody, kiteshield, granite legs and the tortugan shield: about 44 kg. */
 const HEAVY = { 0: 1163, 1: 31398, 4: 1127, 5: 1201, 7: 6809 };
 
-const ticks = (fight, n) => { for (let i = 0; i < n; i++) fight.tick(); };
+/** `n` game ticks: the tasks due, then the fight. */
+const ticks = (fight, n) => { for (let i = 0; i < n; i++) { clock += 1; flush(); fight.tick(); } };
 
 test('every id resolves from the cache', () => {
   const { npcs, locs, items, varps } = Common.ids;
@@ -155,48 +167,57 @@ test('weight worn counts in kilograms, from equipped items only', () => {
   assert.equal(Common.wearingShield(bare), false);
 });
 
-test('knockback: a light player is thrown back for up to 30; 40 kg worn stops it and stuns the gryphon', () => {
+test('knockback: a light player is thrown at once and hurt on the next tick (recorded)', () => {
   const light = fakePlayer(3175, 8873);
   const { fight } = newFight(light);
   fight.special(light, 'knockback');
-  ticks(fight, Common.data.knockback.warnTicks);
-  assert.equal(light.damage.length, 1);
-  assert.ok(light.damage[0] <= 30);
+  assert.equal(light.messages.at(-1), Knockback.DATA.throw.message);
   assert.ok(light.getLocation().getX() < 3175, 'pushed away from the gryphon');
+  assert.deepEqual(light.damage, []);
+  ticks(fight, 1);
+  assert.equal(light.damage.length, 1);
+  const [min, max] = Common.data.knockback.damage;
+  assert.ok(light.damage[0] >= min && light.damage[0] <= max);
+  assert.equal(max, 30, 'up to 30 (Wiki)');
+});
 
+test('40 kg worn stops the knockback and stuns the gryphon', () => {
   const heavy = fakePlayer(3175, 8873, HEAVY);
   assert.ok(Common.wornWeight(heavy) >= 40);
-  const { fight: second } = newFight(heavy);
-  second.boss.attackDelay = 3;
-  second.special(heavy, 'knockback');
-  ticks(second, Common.data.knockback.warnTicks);
-  assert.deepEqual(heavy.damage, []);
-  assert.equal(heavy.messages.at(-1), Common.message('heavyEquipment'));
-  assert.equal(second.boss.attackDelay, 3 + Common.data.knockback.stunTicks, 'the stun adds to its wait');
-});
-
-test('a heavy player who does not hit the stunned gryphon is knocked back anyway (Wiki)', () => {
-  const heavy = fakePlayer(3175, 8873, HEAVY);
-  const { fight } = newFight(heavy);
+  const { fight, boss } = newFight(heavy);
   fight.special(heavy, 'knockback');
-  ticks(fight, Common.data.knockback.warnTicks);
-  assert.equal(fight.stun.countered, false);
-  ticks(fight, Common.data.knockback.stunTicks + 1);
-  assert.equal(heavy.messages.at(-1), Common.message('regains'));
-  assert.equal(heavy.damage.length, 1);
-  assert.ok(heavy.getLocation().getX() < 3175, 'thrown back regardless of weight');
-  assert.equal(fight.stun, null);
+  assert.equal(heavy.messages.at(-1), `spam:${Knockback.DATA.stun.message}`, 'spam, as recorded');
+  assert.deepEqual(boss.graphics, [80]);
+  ticks(fight, Common.data.knockback.stunTicks);
+  assert.deepEqual(heavy.damage, []);
+  assert.equal(heavy.getLocation().getX(), 3175);
 });
 
-test('hitting the gryphon during its stun counters the knockback: no throw, no damage', () => {
+test('a heavy player who does not click the stunned gryphon is thrown 3 ticks later (Wiki, recorded)', () => {
   const heavy = fakePlayer(3175, 8873, HEAVY);
   const { fight, boss } = newFight(heavy);
   fight.special(heavy, 'knockback');
-  ticks(fight, Common.data.knockback.warnTicks);
-  // combat:attack-started, as the engine emits it for the player's own swing.
+  // A swing already under way doesn't count (recorded: one 2 ticks into the stun, thrown all the same).
+  ticks(fight, 1);
   Cave.onAttackStarted({ attacker: heavy, target: { isNpc: () => true, getAsNpc: () => boss } });
+  assert.equal(fight.stun.countered, false);
+  ticks(fight, Common.data.knockback.stunTicks);
+  assert.equal(heavy.messages.at(-1), Common.message('regains'));
+  assert.ok(heavy.getLocation().getX() < 3175, 'thrown back regardless of weight');
+  assert.deepEqual(heavy.damage, []);
+  assert.equal(fight.stun, null);
+  ticks(fight, 1);
+  assert.equal(heavy.damage.length, 1);
+});
+
+test('clicking the gryphon during its stun counters the knockback: no throw, no damage', () => {
+  const heavy = fakePlayer(3175, 8873, HEAVY);
+  const { fight, boss } = newFight(heavy);
+  fight.special(heavy, 'knockback');
+  ticks(fight, Common.data.knockback.stunTicks);
+  Cave.onAttackClick({ player: heavy, npc: boss });
   assert.equal(fight.stun.countered, true);
-  ticks(fight, Common.data.knockback.stunTicks + 1);
+  ticks(fight, 3);
   assert.deepEqual(heavy.damage, []);
   assert.ok(!heavy.messages.includes(Common.message('regains')));
   assert.equal(fight.stun, null);
@@ -209,15 +230,15 @@ test('the counter knocks the gryphon back a tile and makes the next attack free 
   const timing = () => { const event = { attacker: heavy, target, ignoreDelay: false }; Cave.attackTiming(event); return event.ignoreDelay; };
   assert.equal(timing(), false, 'no counter, no free attack');
   fight.special(heavy, 'knockback');
-  ticks(fight, Common.data.knockback.warnTicks);
   assert.equal(timing(), false, 'the stun alone gives nothing');
-  Cave.onAttackStarted({ attacker: heavy, target });
+  Cave.onAttackClick({ player: heavy, npc: boss });
   assert.deepEqual([boss.getLocation().getX(), boss.getLocation().getY()], [3177, 8873], 'straight away from the west side');
   assert.equal(timing(), true, 'the next attack ignores the delay');
   assert.equal(timing(), true, 'asking again does not spend it');
   Cave.onAttackStarted({ attacker: heavy, target });
   assert.equal(timing(), false, 'one extra attack only');
-  assert.deepEqual([boss.getLocation().getX(), boss.getLocation().getY()], [3177, 8873], 'that attack is no second counter');
+  Cave.onAttackClick({ player: heavy, npc: boss });
+  assert.deepEqual([boss.getLocation().getX(), boss.getLocation().getY()], [3177, 8873], 'another click is no second counter');
   const other = fakePlayer(3175, 8874, HEAVY);
   const event = { attacker: other, target, ignoreDelay: false };
   Cave.attackTiming(event);
@@ -232,7 +253,6 @@ test("the counter's shove stops at the cave's edge, and a stopped fight keeps no
   const fight = new Fight(cave, boss, () => 0);
   boss.__sgCave = cave; cave.fight = fight;
   fight.special(heavy, 'knockback');
-  ticks(fight, Common.data.knockback.warnTicks);
   assert.equal(fight.counterKnockback(heavy), true);
   assert.equal(boss.getLocation().getX(), maxX - 3, 'no room past the east wall');
   assert.equal(fight.hasFreeAttack(heavy), true);

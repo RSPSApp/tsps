@@ -261,10 +261,11 @@ function onTheGround(player, area) {
  * What came into the emptied inventory from outside is the player's own, so it leaves with them, also from the arena's
  * ground (`left`). What the challenge itself hands out (`session.handsOut`, item ids) does not.
  */
-function gainedItems(player, handsOut, left) {
+function gainedItems(player, handsOut, left, saving = false) {
   // Guide prices takes items out of the inventory while it is open; a logout keeps what no longer fits beside it.
+  // Only a save asks what else holds the player's items: finish has closed the windows, and a quest keeps what it holds.
   const inWindows = [];
-  Common.api.emitCustomEvent("persistence:window-items", { player, items: inWindows });
+  if (saving) Common.api.emitCustomEvent("persistence:window-items", { player, items: inWindows });
   return [...player.getInventory().getItems(), ...player.getEquipment().getItems(), ...inWindows, ...besideInventory(player), ...left]
     .filter((item) => item?.getId() > 0 && item.getAmount() > 0 && !handsOut?.has(item.getId()))
     .map((item) => item.clone());
@@ -358,7 +359,7 @@ function noAlchemy(policy) {
 /** STASH_KEY itself is never saved: the save has nothing that only this plugin could give back. */
 function snapshot({ player, save }) {
   const session = sessionOf(player);
-  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, onTheGround(player, session.area)) });
+  if (session) stash.snapshot(player, save, { exit: data.exit, gained: gainedItems(player, session.handsOut, onTheGround(player, session.area), true) });
 }
 
 function attachSession(api) {

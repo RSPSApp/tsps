@@ -360,9 +360,10 @@ function abandonUnentered(session) {
   if (session.members.size === 0 && !session.area.isDestroyed()) session.area.destroy();
 }
 
-function intoPrivate(player, session) {
+/** `mayEnter` is asked again as they arrive: a friend's fight may have filled up on the way. */
+function intoPrivate(player, session, mayEnter = () => true) {
   travel(player, () => {
-    if (session.area.isDestroyed()) return;
+    if (!mayEnter() || session.area.isDestroyed()) return;
     session.area.enter(player);
     session.members.add(player);
     player.moveTo(session.tile(Shared.PRIVATE_LANDING));
@@ -405,22 +406,29 @@ function createPrivate(player, kind) {
   Shared.later(TRAVEL.moveTicks + 1, () => abandonUnentered(session));
 }
 
-function joinFriend(player, name) {
-  const owner = core.World.getPlayerByName(String(name).trim());
-  const session = owner ? Shared.sessionOfPlayer(owner) : null;
-  if (!session || !session.isPrivate() || session.owner !== owner || session.kind !== "friends") {
+/** Whether a player may join the owner's fight now; they are told why if not. */
+function mayJoin(player, owner, session) {
+  if (!session || !session.isPrivate() || session.owner !== owner || session.kind !== "friends"
+    || Shared.sessionOfPlayer(owner) !== session) {
     player.sendMessage(NO_FIGHT_MESSAGE);
-    return;
+    return false;
   }
   if (!owner.getRelations().isFriendWith(player.getUsername())) {
     player.sendMessage(NOT_FRIENDS_MESSAGE);
-    return;
+    return false;
   }
   if (session.members.size >= TEAM_LIMIT) {
     player.sendMessage(FULL_MESSAGE);
-    return;
+    return false;
   }
-  intoPrivate(player, session);
+  return true;
+}
+
+function joinFriend(player, name) {
+  const owner = core.World.getPlayerByName(String(name).trim());
+  const session = owner ? Shared.sessionOfPlayer(owner) : null;
+  const mayEnter = () => mayJoin(player, owner, session);
+  if (mayEnter()) intoPrivate(player, session, mayEnter);
 }
 
 function askWhoseFight(player) {

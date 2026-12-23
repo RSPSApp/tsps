@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-cells-rsprox-parity: the cell doors' line and sound, the player turning to the prisoner, varp 317 = 40 with Godric's door instead of with the two keys, and each freed prisoner walking out through his own door and coming back later (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t1090, t1191; eccb0e8991794333b2b680e655c7bfc1 t1196, t1301; 13e499ba511e42998cd4ae7c54da083c t8196, t8203; 6246aaf50a0b49e09046af97d38ae021 t22878, t22885). Still different at those ticks: the thanks' chat head plays animation 589, live's is 567. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-cells.test.cjs"]
+}

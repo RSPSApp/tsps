@@ -91,3 +91,16 @@ test("Meiyerditch's buckets: neither a take nor Telekinetic Grab gets one", asyn
     assert.ok(pile(id, at), "still there");
   }
 });
+
+test("Trouble Brewing's guides: two takes in one tick give one guide, and the next take after the pickup animation gives another", async (t) => {
+  const DISPLAY = 8990, GUIDE = 8989, at = [3804, 3010, 0];
+  const f = visitor(t, at);
+  const message = { type: "ground_item_action", itemId: DISPLAY, x: at[0], y: at[1], option: "Take" };
+  f.animations.length = 0;
+  await f.connection.dispatch([message, message]);
+  for (let i = 0; i < 6; i++) { h.tick(f); ItemOnGroundManager.process(); }
+  assert.equal(has(f, GUIDE), 1);
+  await take(f, DISPLAY, at);
+  assert.equal(has(f, GUIDE), 2, "free to take again once it has finished");
+  assert.deepEqual(f.animations.map(({ id }) => id), [827, 827]);
+});

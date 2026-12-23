@@ -83,6 +83,8 @@ module.exports = function registerDwarfCannonQuest(api) {
   const START_LINE = /^That's the spirit!/;
   const REPORT_LINE = /^Excellent! I have two men there/;
   const NULODION_ACCEPTED_LINE = "Okay, I'll see what I can do.";
+  const CANNON_PRAISE_LINE = "That's fantastic, well done!";
+  const CANNON_VERDICT_LINE = /^Well I don't believe it/;
   const TAKE_REMAINS_LINE = "I had better take these remains.";
 
   // Locs (cache osrs-242).
@@ -115,6 +117,11 @@ module.exports = function registerDwarfCannonQuest(api) {
   const LOLLK_GONE_TICKS = 4;
   /** Ours: Lollk leaves anyway if the talk is abandoned before "runs off". */
   const LOLLK_TIMEOUT_TICKS = 100;
+
+  // Lawgof's look at the repaired cannon (rsprox.com a1f3b1ae ticks 2989-2995, 835c79e4 5510-5516, 59a6ff70 3153-3159).
+  // He walks at the cannon (2562-2564, 3461-3463) and stops where it, or a player, is in the way.
+  const CANNON_FRONT_TILE = [2563, 3461, 0];
+  const CANNON_LOOK_TICKS = 3;
 
   // The repair puzzle: cache IF1 group 409. Tools 1-3, safety/spring/gear 7-9, the mechanism 5.
   const CANNON_INTERFACE_GROUP = 409;
@@ -180,6 +187,10 @@ module.exports = function registerDwarfCannonQuest(api) {
   const stage = (player) => quest.getStage(player);
   /** Lollk, untied, per rescuer. */
   const rescuedLollk = new Map();
+  /** The tile a player stood on as Lawgof went to look at the cannon. */
+  const lookFrom = new WeakMap();
+  /** Lawgof's walk to the cannon, by NPC: the player he shows it to, their tile, and the ticks left once the chat has closed. */
+  const looks = new Map();
   /** Players part-way through the crate's search: the tile they search from and the movement hold it took (live is busy for it). */
   const searching = new WeakMap();
 
@@ -296,6 +307,24 @@ module.exports = function registerDwarfCannonQuest(api) {
     } else if (npcId === LAWGOF && stage(player) === STAGE_FIX_RAILINGS && allRailingsFixed(player) && REPORT_LINE.test(line)) {
       event.before = () => {
         if (stage(player) === STAGE_FIX_RAILINGS) quest.setStage(player, STAGE_CHECK_WATCHTOWER);
+      };
+    } else if (npcId === LAWGOF && stage(player) === STAGE_CANNON_REPAIRED && line === CANNON_PRAISE_LINE) {
+      // Captured: he sets off for the cannon with the line; the chat closes on its continue and his
+      // verdict opens 3 ticks later, wherever he is by then.
+      event.before = () => startLook(player, event.npc);
+      event.after = () => {
+        lookFrom.set(player, player.getLocation().clone());
+        const look = looks.get(event.npc);
+        if (look?.player === player) look.ticksLeft = CANNON_LOOK_TICKS;
+      };
+      event.pauseTicks = CANNON_LOOK_TICKS;
+    } else if (npcId === LAWGOF && stage(player) === STAGE_CANNON_REPAIRED && CANNON_VERDICT_LINE.test(line)) {
+      // Ours: a player who left during the look has left the talk.
+      event.before = () => {
+        if (looks.get(event.npc)?.player === player) endLook(event.npc);
+        const from = lookFrom.get(player);
+        lookFrom.delete(player);
+        if (from && !player.getLocation().equals(from)) player.getDialogueManager().reset();
       };
     } else if (npcId === LAWGOF && stage(player) === STAGE_CANNON_REPAIRED && line === NULODION_ACCEPTED_LINE && event.step?.player) {
       // Captured on the conversation's close, after the player's line.
@@ -687,6 +716,51 @@ module.exports = function registerDwarfCannonQuest(api) {
     }
   }
 
+  /**
+   * Sends Lawgof to the cannon mid-talk. An NPC talking to a player beside it stands still, so for the walk he is let
+   * off that hold and off his wandering, as Fishing Contest does for its Stranger; endLook puts both back.
+   */
+  function startLook(player, npc) {
+    if (!npc?.isRegistered()) return;
+    // He is everyone's: a player who has spoken to him since keeps him.
+    const facing = npc.getInteractingMobile();
+    if (facing && facing !== player && facing.isPlayer() && facing.getDialogueManager().isActive()) return;
+    const look = { player, from: player.getLocation().clone(), ticksLeft: Infinity };
+    looks.set(npc, look);
+    npc.setScriptedMovement(true);
+    npc.setFlag(NPC.IGNORES_CONVERSATION_FLAG);
+    const queue = npc.getMovementQueue().reset();
+    queue.addCheckpoint(new Location(...CANNON_FRONT_TILE));
+    // The continue is handled after the NPCs' turn; his first step comes on the line's own tick.
+    if (!queue.steppedThisWorldCycle()) queue.process();
+    watchLook(npc, look);
+  }
+
+  /** Each tick, before he steps: he stops where he is once the player has left the talk. Keyed to the look, so nothing that cancels the player's tasks strands him. */
+  function watchLook(npc, look) {
+    TaskManager.submit(new CountdownTask(look, 1, () => {
+      if (looks.get(npc) !== look) return;
+      const { player, from } = look;
+      const watched = npc.isRegistered() && player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn()
+        && player.getDialogueManager().isActive() && player.getLocation().equals(from) && look.ticksLeft-- > 0;
+      if (watched) watchLook(npc, look);
+      else endLook(npc);
+    }));
+  }
+
+  function endLook(npc) {
+    if (!looks.delete(npc)) return;
+    npc.getMovementQueue().reset();
+    npc.setScriptedMovement(false);
+    npc.removeFlag(NPC.IGNORES_CONVERSATION_FLAG);
+  }
+
+  /** A new talk with Lawgof stops him for the player who opened it. */
+  function talkToLawgof(event) {
+    endLook(event.npc);
+    return remindAboutLollk(event);
+  }
+
   function useToolkitOnCannon(event) {
     const { player, objectId, itemId } = event;
     if (objectId !== CANNON_OBJECT_ID || itemId !== I.TOOLKIT) return;
@@ -847,7 +921,7 @@ module.exports = function registerDwarfCannonQuest(api) {
   api.persistAttribute(RAILS_MASK_ATTRIBUTE, 0);
   api.persistAttribute(STAGE_SCHEMA_ATTRIBUTE, 0);
   api.onNpcDialogueVariant(selectVariant);
-  api.onNpcInteraction("Captain Lawgof", { "Talk-to": remindAboutLollk });
+  api.onNpcInteraction("Captain Lawgof", { "Talk-to": talkToLawgof });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:line", setChatAnimation);

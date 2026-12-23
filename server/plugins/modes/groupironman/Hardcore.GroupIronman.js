@@ -41,15 +41,24 @@ function hardcoreRecord(group) {
 /**
  * "player:died" { player, itemsLost, groupDangerous, area }: a member's dangerous or Hardcore-unsafe
  * death. Every death reaches it (`onPlayerDeath` stops at the first handler that takes the respawn, as most of the unsafe
- * areas do), with the area died in: by now the player may have been moved out of it.
+ * areas do), with the area died in: by now the player may have been moved out of it. A logout that counts as a death is
+ * told at the next login, as "player:died-away" { player, dangerous, groupDangerous, id }. The record keeps the `id` with
+ * the life, as an older save of the character (a crash, a restored one) tells the same logout again.
  */
 function death(event) {
-  const { player, itemsLost, groupDangerous = itemsLost, area } = event;
+  const { player, itemsLost, groupDangerous = itemsLost, area, id } = event;
   if (Common.modeOf(player) !== Common.modeOfVariant("hardcore")) return;
   if (groupDangerous !== true && !unsafeArea(area)) return;
-  const { group } = Common.groupOf(player);
+  const { group, account } = Common.groupOf(player);
   const record = hardcoreRecord(group);
-  if (record) loseLife(record, group, player.getDisplayName?.() ?? player.getUsername(), "lifeLost");
+  if (!record) return;
+  if (id) {
+    const settled = record.settledLogouts?.[account] ?? [];
+    if (settled.includes(id)) return;
+    record.settledLogouts = { ...record.settledLogouts, [account]: [...settled, id] };
+  }
+  loseLife(record, group, player.getDisplayName?.() ?? player.getUsername(), "lifeLost");
+  Common.api.emitCustomEvent("persistence:save", { player, reason: "hardcore-death" });
 }
 
 /** "grouping:changed" "left" / "kicked": a member gone costs the group a life. */
@@ -63,7 +72,7 @@ function departed(event) {
 /**
  * "ring-of-life:can-escape" { player, allowed }: the Ring of Life's effect (and the Defence and max
  * capes') works for a Hardcore Group Ironman in these minigames, where a death costs a life
- * (Update:Group Ironman Improvements, 2 March 2022). Its Knight Waves and quest replays don't exist here.
+ * (Update:Group Ironman Improvements, 2 March 2022). Its quest replays don't exist here.
  */
 function ringOfLifeEscape(request) {
   if (Common.modeOf(request.player) !== Common.modeOfVariant("hardcore")) return;

@@ -198,7 +198,8 @@ and the pinned rev 243 cache:
     followed by a message box (`229`):
     `"<col=000080>You now have <col=800000><total><col=000080> Void Knight Commendation points! You can speak to a Void Knight to exchange your points for rewards."`
     (reading the post-clamp total capped at 4,000). Ours: 20-minute survival wins were not
-    captured and reuse this reward dialogue.
+    captured and reuse this reward dialogue. Ours too: coins the inventory has no room for fall
+    at the player's feet on the jetty (every recorded win had room).
   - **Inactivity win** ([`4f31d74a` t711–712](https://rsprox.com/recordings/4f31d74ab669468ca4f8c49ec938373b/?from=710&to=714#t711)):
     plays jingle `145` and opens a message box (`229`):
     `"The knights noticed your lack of zeal in that battle and have not presented you with any points."`.

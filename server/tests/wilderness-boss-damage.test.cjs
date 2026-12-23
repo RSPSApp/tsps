@@ -2,6 +2,7 @@
 // Vet'ion's and Calvar'ion's recorded hits (docs/wilderness-bosses.md): the bash has a minimum in each form,
 // Calvar'ion's lightning depends on the swing, each bolt over a player hits on its own, and Protect from Melee
 // halves only the melee swing's lightning. Artio's blow through that prayer is a third, Callisto's a half.
+// A bear trap has a minimum too, and that prayer halves it.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
 const path = require("node:path");
@@ -16,14 +17,16 @@ const { PrayerHandler } = require("../dist/game/content/PrayerHandler");
 const Common = require("../plugins/bosses/wildernessbosses/Common.WildernessBosses");
 const Caves = require("../plugins/bosses/wildernessbosses/Caves.WildernessBosses");
 const Bears = require("../plugins/bosses/wildernessbosses/Bears.WildernessBosses");
+const Traps = require("../plugins/bosses/wildernessbosses/Traps.WildernessBosses");
 const Vetion = require("../plugins/bosses/wildernessbosses/Vetion.WildernessBosses");
 
 const core = PluginManager.getCoreApi();
-const api = new Proxy({ core, getPrayerHandler: () => PrayerHandler, emitCustomEvent: () => {}, getPluginConfig: (key, fallback) => fallback }, {
+const api = new Proxy({ core, getObjectManager: () => ({ deregister() {} }), getPrayerHandler: () => PrayerHandler, emitCustomEvent: () => {}, getPluginConfig: (key, fallback) => fallback }, {
   get: (target, name) => (name in target ? target[name] : () => {}),
 });
 Common.attach(api);
 Bears.attach(api);
+Traps.attach(api, { playersIn: () => [] });
 Vetion.attach(api);
 
 before(async () => {
@@ -31,9 +34,10 @@ before(async () => {
 });
 
 const at = (x, y) => new core.Location(x, y, 1);
+const { later } = Common;
 
 /** A real boss and player side by side, with the damage of every blow collected as [lowest, highest]. */
-function fight(t, id, form = 1) {
+function fight(t, id, form = 1, later = (ticks, run) => run()) {
   const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
   const player = new Player(new PlayerSession(channel));
   player.setIndex(9742);
@@ -50,7 +54,7 @@ function fight(t, id, form = 1) {
   const state = { form, hounds: [] };
   Vetion._test.fights.set(npc, state);
   t.mock.method(Caves, "playersIn", () => [player]);
-  t.mock.method(Common, "later", (ticks, run) => run());
+  t.mock.method(Common, "later", later);
   let pick = "low";
   t.mock.method(Common, "randomBetween", (min, max) => (pick === "low" ? min : max));
   let blows = [];
@@ -113,3 +117,33 @@ for (const [name, id, range] of [["Callisto", 6609, [17, 27]], ["Artio", 11992, 
     assert.deepEqual(f.ends(() => Bears._test.melee(f.npc, Bears._test.BEARS[id], null, f.player)), range);
   });
 }
+
+/** The hits on a player on a trap of Artio's, by tick, as [lowest, highest] of the trap's roll; `orb` throws them onto it. */
+function trapHits(t, { orb = false, prayer } = {}) {
+  return ["low", "high"].map((end) => {
+    const f = fight(t, 11992, 1, later);
+    if (prayer) f.pray(prayer);
+    t.mock.method(Common, "randomBetween", (min, max) => (end === "low" ? min : max));
+    t.mock.method(core.RegionManager, "canMove", () => true);
+    const [tick, hits] = [{ now: 0 }, []];
+    t.mock.method(f.player.getCombat().getHitQueue(), "addPendingDamage", ([hit]) => hits.push([tick.now, hit.getDamage()]));
+    const start = f.player.getLocation();
+    const onto = orb ? start.transform(-1, -1) : start;
+    Traps._test.lairs.set("artio", { npc: f.npc, active: false, traps: new Map([[`${onto.getX()},${onto.getY()}`, { location: onto, object: { performAnimation() {} } }]]) });
+    if (orb) Bears._test.knockBack(f.npc, Bears._test.BEARS[11992], f.player);
+    Traps.playerTick(f.player, { key: "artio" });
+    for (tick.now = 1; tick.now <= 5; tick.now++) core.TaskManager.process();
+    assert.equal(Traps.at("artio", onto.getX(), onto.getY()), null, "the trap is gone");
+    return hits;
+  });
+}
+
+test("a bear trap hits 10-14 a tick after it springs, half through Protect from Melee only", (t) => {
+  assert.deepEqual(trapHits(t), [[[1, 10]], [[1, 14]]]);
+  assert.deepEqual(trapHits(t, { prayer: "PROTECT_FROM_MELEE" }), [[[1, 5]], [[1, 7]]]);
+  assert.deepEqual(trapHits(t, { prayer: "PROTECT_FROM_MISSILES" }), [[[1, 10]], [[1, 14]]]);
+});
+
+test("a trap the orb throws a player onto hits together with the orb's 5", (t) => {
+  assert.deepEqual(trapHits(t, { orb: true }), [[[3, 5], [3, 10]], [[3, 5], [3, 14]]]);
+});

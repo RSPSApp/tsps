@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Contact!",
+  "note": "2026-12-23, branch fix/scene-click-guards: The run orb, a quest list row, a side tab click or an emote during the scenes at the bridge and with Osman and Jex no longer closes the line they wait for, which left the player held in them. The fight is left as it was. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/contact/Scenes.Contact.js",
+    "server/plugins/quests/quests/Contact.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

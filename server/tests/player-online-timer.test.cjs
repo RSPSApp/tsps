@@ -8,6 +8,7 @@ const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/Play
 const { TaskManager } = require("../dist/game/task/TaskManager");
 const { World } = require("../dist/game/World");
 const { GameConstants } = require("../dist/game/GameConstants");
+const { Location } = require("../dist/game/model/Location");
 const PlayerOnlineTimer = require("../plugins/world/PlayerOnlineTimer.plugin");
 
 const { LIFETIME_SECONDS_ATTRIBUTE, ONLINE_SECONDS_EVENT, LIFETIME_SECONDS_EVENT } =
@@ -22,6 +23,7 @@ function player(name) {
   const attributes = new Map();
   return {
     getUsername: () => name,
+    getLocation: () => new Location(3222, 3218, 0),
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
   };

@@ -15,7 +15,7 @@ module.exports = function registerDesertTreasureII(api) {
   const PAGE = "Desert Treasure II - The Fallen Empire";
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
   const { createJournal } = require("../dt2/Journal.DesertTreasureII");
-  const { setCutsceneInterface } = require("../QuestScenes");
+  const { setCutsceneInterface, holdSceneClicks } = require("../QuestScenes");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const WAR_ROOM_GOLEM_LOC = 49511; // Cache multiloc bases are the actual map objects.
   const WAR_ROOM_ALTAR_LOC = 49512;
@@ -7776,9 +7776,8 @@ module.exports = function registerDesertTreasureII(api) {
   api.registerArea(infection.createArea());
   api.onCombatHitResolved(infection.hitResolved);
   /**
-   * DT2's scenes end from their own last lines: Escape (interface:close) or a world click that
-   * dropped the chat would leave the player in the scene, its camera, hidden minimap and tabs.
-   * As Temple of the Eye's protectScene: while a scene's chat is up, nothing closes it.
+   * DT2's scenes end from their own last lines: a click that dropped the chat would leave the
+   * player in the scene, its camera, hidden minimap and tabs. While a scene's chat is up, nothing closes it.
    */
   function inDt2Scene(p) {
     // The flag is set at the door's box, before the scene: guard only inside the vault's copy, or a
@@ -7792,12 +7791,7 @@ module.exports = function registerDesertTreasureII(api) {
     const vault = p.getAttribute(ATTR_VAULT_AREA);
     return vault instanceof AncientVaultArea && !vault.isDestroyed() && p.getPrivateArea?.() === vault;
   }
-  function protectDt2Scene(event) {
-    const p = event?.player;
-    if (p && inDt2Scene(p) && p.getDialogueManager?.().isActive?.()) event.handled = true;
-  }
-  api.onCustomEvent("interface:close", protectDt2Scene);
-  api.onCustomEvent("player:world-input", protectDt2Scene);
+  holdSceneClicks(api, (p) => inDt2Scene(p) && p.getDialogueManager?.().isActive?.() === true);
 
   stranglewood = require("../dt2/Stranglewood.DesertTreasureII")(api, {
     I, N, inChapter, has, syncNativeProgress, markBossStarted, showChapterTitle, ghorrock, nextTicks, infection,

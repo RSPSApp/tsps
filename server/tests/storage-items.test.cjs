@@ -8,6 +8,7 @@ const { Server } = require("../dist/Server");
 Server.installProductionPathResolver();
 
 const { Item } = require("../dist/game/model/Item");
+const { Location } = require("../dist/game/model/Location");
 const { ItemIdentifiers: Items } = require("../dist/util/ItemIdentifiers");
 const { PluginManager } = require("../dist/plugins/PluginManager");
 const { PlayerStatus } = require("../dist/game/model/PlayerStatus");
@@ -158,6 +159,7 @@ function createPlayer(inventoryItems = []) {
     log,
     interfaceId: -1,
     status: PlayerStatus.NONE,
+    getLocation: () => new Location(3222, 3218, 0),
     sendMessage: (message) => player.messages.push(message),
     getInventory: () => inventory,
     getBank: (tab) => banks[tab],

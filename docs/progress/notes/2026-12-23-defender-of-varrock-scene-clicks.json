@@ -1,0 +1,9 @@
+{
+  "item": "Quests/Defender of Varrock",
+  "note": "2026-12-23, branch fix/scene-click-guards: The run orb, a quest list row, a side tab click or an emote during the dream and the finale no longer closes the line they wait for, which left the player held in them. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/quests/Scenes.DefenderOfVarrock.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

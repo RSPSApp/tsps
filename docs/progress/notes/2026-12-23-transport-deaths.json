@@ -1,0 +1,8 @@
+{
+  "item": "World, NPCs & transport/Canoes",
+  "note": "2026-12-23, branch fix/transport-deaths: a player who dies while rowing dies on the dock the trip left from (ours). Verified by server/tests/transport-deaths.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/world/canoes/Network.Canoes.js",
+    "server/tests/transport-deaths.test.cjs"
+  ]
+}

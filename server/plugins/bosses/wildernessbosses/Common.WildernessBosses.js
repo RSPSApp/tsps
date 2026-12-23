@@ -78,6 +78,11 @@ function boundary(box, plane) {
   return new core.Boundary(box[0], box[2], box[1], box[3], plane);
 }
 
+/** Whether a way in or out may still take `player`: one who has died stays where they fell. */
+function canTravel(player) {
+  return player.isRegistered() && player.isDyingReturn?.() !== true;
+}
+
 function later(ticks, action, owner = null) {
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -207,6 +212,7 @@ module.exports = {
   inEscapeCaves,
   randomTile,
   boundary,
+  canTravel,
   later,
   rules,
   randomBetween,

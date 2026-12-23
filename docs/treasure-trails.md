@@ -197,6 +197,9 @@ assumption.
     - The client predicts each slide and plays the sounds.
     - The server owns the board: it accepts only a piece next to the blank and always resends the
       board, so a refused move snaps back.
+    - Monkey Madness I's reinitialisation panel is the same interface, and its plugin listens to the same
+      pieces. Each puzzle's click handler answers false unless its own puzzle is the open one, so that the
+      plugin manager passes the click on to the other.
   - **Scramble:** a box starts 101 random slides from solved (Wiki), which keeps every board
     solvable. The board lasts the session, so a relog gives a new puzzle, as the Wiki says. Each new puzzle step gets a fresh board even within the same trail.
   - **Solving and words:**
@@ -678,6 +681,9 @@ PR #890 review verification independently decoded RSProx recordings
 - An unarmed walker was killed by a wizard once. The clue survived, and the next dig summoned a fresh
   wizard, as the Wiki describes.
 
+- `tests/treasure-trails-puzzle-box-native.test.cjs` loads every plugin and drives the 13 cryptic boxes by native
+  packets: the hand-over's words, a box opened and solved by clicks on its pieces, and Monkey Madness I's panel and a
+  box each moving only their own pieces.
 - `tests/treasure-trails-hand-overs-native.test.cjs` drives what an NPC asks for first by native Talk-to, Read
   and amount packets: Charlie's 0, the Zoo keeper's two answers, the Old crone's scroll (right, wrong, read again,
   no room, clue or scroll gone, an earlier step's scroll), a clue that needs nothing, and each hard box's picture.

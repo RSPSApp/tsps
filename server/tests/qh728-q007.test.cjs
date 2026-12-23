@@ -114,8 +114,9 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
     performAnimation: () => {},
     setPositionToFace: () => {},
     getPrivateArea: () => null,
-    getMovementQueue: () => ({ reset() {}, setBlockMovement() {} }),
+    getMovementQueue: () => ({ reset() {}, setBlockMovement() {}, didMovePreviousCycle: () => false }),
     getUsername: () => 'Q007', getDisplayName: () => 'Q007',
+    isRegistered: () => true, getHitpoints: () => 10, isTeleportingReturn: () => false,
   };
   freeToAct(player);
 
@@ -196,6 +197,9 @@ function setup({ stage = 0, completed = [], freeSlots = 28 } = {}) {
       handlers.login.push(handler);
     },
     onPlayerLogout() {},
+    onNpcInteraction() {},
+    onNpcBeforeDeath() {},
+    onNpcDeathAnimation() {},
     onNpcDeath(handler) {
       handlers.npcDeath = handler;
     },

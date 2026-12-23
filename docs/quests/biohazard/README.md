@@ -53,6 +53,9 @@ below are that recording's. `Biohazard.Quest.js` follows it:
 - **HQ front door** (2036 at 2551,3320) is the mourner behind it: after the stew "Back away
   citizen. Several mourners are ill..." (468); in the medical gown "A doctor?..." and the door
   opens after "Head on in" (480-483); later, in the gown, it just opens (593).
+- **Sickest mourner, his talk.** Attacking him needs no talk (a8eb6d76 t941, 3dbbd0ed t771). Talked to, he asks for a
+  doctor and attacks on each answer (the Wiki; no public recording talks to him). The dialogue index has no entry for
+  9008, so the quest starts his talk itself.
 - **Sickest mourner** (9008): the key goes straight into the backpack with its item box (543).
   The upstairs gate with the key: "You use the key to open the gate." as it opens going in (557),
   nothing coming out (580); without it "The gate is locked. You need a key." (552).

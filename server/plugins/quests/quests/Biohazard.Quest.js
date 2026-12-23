@@ -717,6 +717,19 @@ module.exports = function registerBiohazardQuest(api) {
       : `${base}-after-giving-him-the-wrong-vial`;
   }
 
+  function sickestMournerVariant(player, stage) {
+    if (stage < STAGE_POISONED_STEW) return null;
+    return held(player, MOURNER_KEY_ITEM_ID) || stage >= STAGE_FOUND_DISTILLATOR
+      ? "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs-talking-to-sickest-mourner-again-while-holding-the-key"
+      : "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs";
+  }
+
+  /** The dialogue index has no entry for him (9008), so his talk is started here rather than chosen from his pages. */
+  function talkToSickestMourner({ player, npc, npcId }) {
+    const variant = npcId === SICKEST_MOURNER_NPC_ID ? sickestMournerVariant(player, quest.getStage(player)) : null;
+    return variant !== null && startTranscript(api, player, npcId, PAGE, variant, undefined, npc);
+  }
+
   function selectVariant({ npcId, player }) {
     // Talking to someone is a new conversation: a door click walked away from stays shut.
     pendingDoors.delete(player);
@@ -787,12 +800,7 @@ module.exports = function registerBiohazardQuest(api) {
     if (VARROCK_COURIERS.has(npcId)) {
       return varrockCourierVariant(stage, player, VARROCK_COURIERS.get(npcId));
     }
-    if (npcId === SICKEST_MOURNER_NPC_ID) {
-      if (stage < STAGE_POISONED_STEW) return null;
-      return held(player, MOURNER_KEY_ITEM_ID) || stage >= STAGE_FOUND_DISTILLATOR
-        ? "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs-talking-to-sickest-mourner-again-while-holding-the-key"
-        : "infiltrating-the-mourner-hq-talking-to-sickest-mourner-upstairs";
-    }
+    if (npcId === SICKEST_MOURNER_NPC_ID) return sickestMournerVariant(player, stage);
     if (MOURNER_NPC_IDS.has(npcId)) {
       if (stage < STAGE_CLIMBED_LADDER) return null;
       const at = player.getLocation();
@@ -1569,6 +1577,7 @@ module.exports = function registerBiohazardQuest(api) {
   api.onCustomEvent("interface:closed", askLastWords);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleBiohazardDoorToggle);
+  api.onNpcInteraction("Mourner", { "Talk-to": talkToSickestMourner });
   api.onNpcDeath(handleNpcDeath);
   api.onObjectInteraction("Cupboard", { Open: openCupboard, Search: searchCupboard, Close: shutCupboard });
   api.onObjectInteraction("Watchtower", { Investigate: investigateWatchtower });

@@ -15,6 +15,8 @@
  *
  * docs/quests/sheep-herder/README.md lists the evidence and what is still unrecorded.
  */
+const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
+
 module.exports = function registerSheepHerderQuest(api) {
   const {
     ActionDialogue,
@@ -49,6 +51,7 @@ module.exports = function registerSheepHerderQuest(api) {
 
   const VARP_SHEEP_HERDER = 60;
   const BUSY_VARBIT = 12393;
+  const MESSAGE_BOX_GROUP = 229; // messagebox
   const STAGE_STARTED = 1;
   const STAGE_DISPOSING = 2;
   const STAGE_COMPLETE = 3;
@@ -166,6 +169,8 @@ module.exports = function registerSheepHerderQuest(api) {
   const jumping = new Set();
   /** Players held by a jump, a feeding or the incinerator: player -> { settle }. */
   const busy = new Map();
+  /** Players with a scene's last box open: they can move, but busy stays on. */
+  const reading = new WeakSet();
 
   // ==========================================================================
   // State
@@ -271,10 +276,6 @@ module.exports = function registerSheepHerderQuest(api) {
 
   /** Plays one short transcript variant of the quest page: the player's own lines, or none. */
   const speak = (player, variant) => startTranscript(api, player, BRUMTY_NPC_ID, PAGE, variant);
-
-  function messageBox(player, text) {
-    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
-  }
 
   function halgriveVariant(player, stage) {
     if (stage >= STAGE_COMPLETE) {
@@ -404,22 +405,44 @@ module.exports = function registerSheepHerderQuest(api) {
   // Holding the player
   // ==========================================================================
 
-  /** Holds the player still. `settle` finishes what a logout would otherwise cut short. */
-  function hold(player, settle) {
+  const sendBusy = (player, value) => player.getPacketSender().sendVarbit(BUSY_VARBIT, value);
+
+  /**
+   * Holds the player still. `settle` finishes what a logout would otherwise cut short. The client is told
+   * a tick later, or at once when an arrive delay already held them (`delayed`): 157fad2b7c7049c39bd04be6af5c4207
+   * t81 and t82, t103 and t104, t215 and t216, against t207.
+   */
+  function hold(player, settle, delayed = false) {
     const state = { settle };
     busy.set(player, state);
     player.getMovementQueue().reset().setBlockMovement(true);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
+    if (delayed) sendBusy(player, 1);
+    else TaskManager.submit(new CountdownTask(player, 1, () => {
+      if (busy.get(player) === state) sendBusy(player, 1);
+    }));
     return state;
   }
 
-  /** Whether `state` still held the player; they are free again either way. */
-  function release(player, state) {
+  /** Whether `state` still held the player; they can move again either way. `boxNext`: busyUntilRead turns busy off. */
+  function release(player, state, boxNext = false) {
     if (busy.get(player) !== state) return false;
     busy.delete(player);
     player.getMovementQueue().setBlockMovement(false);
-    player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+    if (!boxNext) sendBusy(player, 0);
     return true;
+  }
+
+  /** Opens the box that ends a scene. Busy goes off as it closes (157fad2b7c7049c39bd04be6af5c4207 t85 to t89). */
+  function busyUntilRead(player, text) {
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, text)));
+    reading.add(player);
+  }
+
+  /** Its continue closes it, and so does any other click (31ae2e183e8f41c5b7bbb6367b949c67 t1455, the gate). */
+  function handleInterfaceClosed({ player }) {
+    if (!reading.has(player) || player.getPacketSender().getChatboxGroupId() === MESSAGE_BOX_GROUP) return;
+    reading.delete(player);
+    if (!busy.has(player)) sendBusy(player, 0);
   }
 
   // ==========================================================================
@@ -524,9 +547,9 @@ module.exports = function registerSheepHerderQuest(api) {
         npc.setScriptedMovement(scripted);
         npc.setVisible(true);
       }));
-      if (!release(player, state)) return;
+      if (!release(player, state, true)) return;
       setProgress(player, index, PENNED);
-      messageBox(player, "The sheep obligingly jumps over the gate and into the enclosure!");
+      busyUntilRead(player, "The sheep obligingly jumps over the gate and into the enclosure!");
     }));
   }
 
@@ -598,7 +621,7 @@ module.exports = function registerSheepHerderQuest(api) {
       player.getPacketSender().sendInterfaceRemoval();
       npc.performAnimation(new Animation(SHEEP_DEATH_ANIM));
       TaskManager.submit(new CountdownTask(player, COLLAPSE_TICKS, () => {
-        if (release(player, state)) dropBones(player, npc, index);
+        if (release(player, state, true)) dropBones(player, npc, index);
       }));
     };
     player.getDialogueManager().startDialogues(
@@ -622,7 +645,7 @@ module.exports = function registerSheepHerderQuest(api) {
       goesGlobal: false,
       despawnDelay: BONES_DESPAWN_TICKS,
     });
-    messageBox(player, "You watch as the sheep collapses dead onto the floor.");
+    busyUntilRead(player, "You watch as the sheep collapses dead onto the floor.");
     api.emitCustomEvent("drops:received", { player, drops: [{ itemId: bones, amount: 1 }] });
     api.emitCustomEvent("loot-tracker:add-npc", { player, npcId: penned, items: [[bones, 1]] });
   }
@@ -666,15 +689,26 @@ module.exports = function registerSheepHerderQuest(api) {
       speak(player, "herding-the-sheep-using-sheep-bones-on-the-incinerator-while-that-sheep-is-in-the-pen");
       return;
     }
-    player.getInventory().deleteNumber(event.itemId, 1);
-    removeBankedBones(player, event.itemId);
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    afterArrival(api.core, player, () => burnBones(player, index, walkedUp));
+  }
+
+  /**
+   * Bones burn on the tick after the player reaches the incinerator plus live's arrive delay, or at once for a
+   * player already there (157fad2b7c7049c39bd04be6af5c4207: last step t205, bones in t207; clicked again there, t215).
+   */
+  function burnBones(player, index, walkedUp) {
+    const { bones } = SHEEP[index];
+    if (busy.has(player) || !held(player, bones) || player.isTeleportingReturn()) return;
+    player.getInventory().deleteNumber(bones, 1);
+    removeBankedBones(player, bones);
     player.sendMessage("You put the remains into the furnace.");
     player.performAnimation(new Animation(FURNACE_ANIM));
     player.getPacketSender().sendSound(FURNACE_SOUND, 1, 0);
     const burnt = () => {
       if (isDisposing(player)) setProgress(player, index, INCINERATED);
     };
-    const state = hold(player, burnt);
+    const state = hold(player, burnt, walkedUp);
     TaskManager.submit(new CountdownTask(player, BURN_TICKS, () => {
       if (!release(player, state)) return;
       burnt();
@@ -788,10 +822,12 @@ module.exports = function registerSheepHerderQuest(api) {
   api.onNpcInteraction(handleNpcInteraction);
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  ignoreInputWhenDue(api);
   api.onCustomEvent("door:toggle", guardPenGate);
   api.onCanEquip(canEquipSuit);
   api.onCustomEvent("equipment:changed", takeGlovesOff);
   api.onCustomEvent("quest:stage-changed", stageChanged);
+  api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
   api.onServerShutdown(handleShutdown);

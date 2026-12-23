@@ -102,7 +102,8 @@ function onLoot(event) {
       // Loot's popup comes a tick after its line unless the roll or the drop opts out with
       // `popupLater: false` (champion scrolls; docs/collection-log.md).
       const popupLater = drop?.popupLater ?? event.popupLater ?? true;
-      if (Number.isInteger(itemId)) Progress.obtain(player, itemId, amount, { popupLater: popupLater !== false });
+      // A drop with `logAnnounceAfter` is logged now but told that many ticks later (Nex's uniques, after their notification).
+      if (Number.isInteger(itemId)) Progress.obtain(player, itemId, amount, { popupLater: popupLater !== false, announceAfter: Number(drop?.logAnnounceAfter) || 0 });
     }
   });
 }

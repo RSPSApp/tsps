@@ -33,6 +33,8 @@ Every save records why it happened (`PlayerPersistence.save(player, reason)`):
 | `bond-redemption`, `bond-conversion`, `bond-transfer` | Bond redemption/conversion, and both accounts of a donation in one write |
 | `construction`, `wilderness-entry` | Changes to house rooms/furniture (coins a visitor puts in the tip jar or takes from a prize or treasure chest: the owner and the visitor in one write), and entering the Wilderness |
 | `valuable-item-discard`, `rare-drop` | A stack worth at least 10m coins or a collection-log item; discarded untradeable/restricted items always qualify |
+| `valuable-item-pickup` | A stack taken off the floor, by the same 10m or collection-log rule, with the players it came from |
+| `linked`, `linked-players` | Stored along with a [linked](#players-linked-by-an-item) player's save; a group past the limit |
 | `collection-log-unlock`, `mystery-box` | A new collection-log item and opening a mystery box |
 | `grave-storage`, `death-retrieval`, `death-coffer`, `pet-insurance`, `pet-retrieval` | Death storage, retrieval fees and pet ownership/reclaim |
 | `password-change`, `clan-roster`, `staff-punishment` | Password changes, social roster/permissions and account punishment changes |
@@ -49,11 +51,37 @@ changes. The snapshot is captured on the game thread; disk writes remain asynchr
 drains pending requests and waits for player and punishment writes. A failed disk write
 cancels shutdown and logs an error; the operator must fix the failure and retry. A character whose own
 save is refused doesn't: see [recovery files](#recovery-files). Save reasons are combined when
-several events share a snapshot. An ordinary coin purchase or cheap tradeable discard adds no write.
+several events share a snapshot. An ordinary coin purchase or cheap tradeable discard adds no write, nor does
+taking a cheap stack: its players are [linked](#players-linked-by-an-item) and stored together with their next save.
 
 A player who has left the world is not saved again: the `logout` save, made even if a logout step fails, is their last
 (`Player.hasLeftWorld`). A later save of them is logged and not written, so content must settle by the logout
 hook, or use `updateOffline` afterwards. Grand Exchange offers stay in the save and complete at the next login.
+
+### Players linked by an item
+
+An item that goes through the floor or a shop's stock is stored together for the players it passed between, without a
+write of its own (`SaveLinks`):
+
+- **The giver is noted** on the stack or on the shop's stock of the item. Every stack `ItemOnGroundManager` registers for a
+  player notes them: a drop, an item put on a table, what a full inventory gives back, fired ammunition, a trap. Death loot
+  notes the one who died too. The note lasts until a save of the giver is stored. Splitting, merging or moving a stack keeps
+  it. A spawn notes nobody.
+- **Whoever takes or buys it is linked** with the givers who aren't stored since. The next save of any of them (autosave,
+  logout, trade) stores all of them together, and the link is gone. Someone linked to two others joins them into one group.
+- **The limit is 16 players** (`SaveLinks.LIMIT`). A group that grows past it is saved at once, in one write (of more
+  than 16 when two groups join). A stack or stock
+  with more than 16 givers has the first of them saved, and keeps the newest 16.
+- **A linked player's own save error** is handled as for any other save. A trade is stored on both sides or neither.
+- **A player who logs in again** before their last save is stored is stored once, in their present state.
+- **Bots that are never saved** pass a link on: an item from a player, through a bot, to another player links the two players.
+- **While a shutdown holds saves,** links are kept, so a shutdown that is called off stores those players together.
+
+New content registers a floor stack for the player it came from. Where it is registered for somebody else, or with
+`ItemOnGroundManager.register`, it calls `ItemOnGroundManager.cameFrom(player, stack)` as well. Content that takes a stack without
+`transferToInventory` emits `ground-items:taken`.
+
+### Items in an open window
 
 Items in an open window are saved with the player: a trade offer, the price checker's items, a running Legacy Duel's
 stake and a Rat Pits bet. The snapshot has them back in the inventory with their metadata, as closing the window
@@ -64,6 +92,14 @@ up behind the price checker) are saved beside it in the `inventory:window-items`
 An activity whose login clean-up takes its own items back emits `price-checker:remove-temporary-items`
 `{ player, discard(id, item) }`, which removes them there and from the price checker.
 A logout closes the windows before saving, and completed trades clear their offers first, so no item is counted twice.
+
+What a player gets back another way when they leave is saved that way, on `persistence:snapshot`: armour on a Warriors'
+Guild animator is with Shanomi, and the private King Black Dragon lair's fee is owed until the lair opens.
+
+`persistence:can-save` `{ players, allowed: true }` turns `allowed` false when one of the players can't be saved as they are.
+Content asks it before something changes hands, as a trade does: a Legacy Duel's stakes and a Rat Pits match's bets then go
+back to their owners, and Group Storage moves nothing. Nor does giving a bond, pulling a Christmas cracker, or a guest's tip
+or chest coins in a player-owned house.
 
 A raid that fails for good takes what is in an open window with the rest of the player's items. `window-items:hold`
 `{ player }` moves the price checker's items and the player's own trade offer into the inventory, and what doesn't fit
@@ -299,6 +335,8 @@ yarn saves:rollback --before ... --player "Some name"        # one player
 ## Testing
 
 `tests/player-saves.test.cjs`: copies and their reasons, identical saves and bots, retention, restores, the commands, the autosave's interval, staggering and budget, the script (dry run, refusal under a running server, `--apply`), and the writer thread (a re-login before a write lands, a refused save, a writer that dies).
+
+`tests/joint-saves-floor.test.cjs`: players linked by a drop, a shop's stock or a chain of them: who is stored with whom, the limits, a new login, a shutdown that is called off.
 
 `tests/save-rollback.test.cjs`: `::rollback` of players who are online, in a trade, a fight, a death, a staked duel or a rat pit match, through real connections.
 

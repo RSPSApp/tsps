@@ -279,3 +279,26 @@ test("an Agility XP order reports the tickets it traded at once", async (t) => {
   await f.buy(ENTRY.XP, 4);
   assert.deepEqual(orders, [[Store.STOCK.XP, 3]]);
 });
+
+test("Trailblazer Reloaded's ticket trade task counts the tickets traded while the store stays open", async (t) => {
+  const awarded = [];
+  const emit = PluginManager.emitCustomEvent.bind(PluginManager);
+  t.mock.method(PluginManager, "emitCustomEvent", (name, event) => {
+    if (name === "league:award-task") awarded.push(event.id);
+    return emit(name, event);
+  });
+  const f = shopper(t, [[Items.AGILITY_ARENA_TICKET_3, 200]]);
+  f.p.setAttribute("bot-skip-persistence", true);
+  f.p.setProfile("league");
+  f.p.setAttribute("league:type", 4);
+  f.p.setAttribute("league:areas", [1, 2]); // Misthalin and Karamja
+  const done = () => awarded.includes("trade-100-agility-arena-tickets-for-xp");
+  const option = 5; // the Buy 50 button
+  f.trade();
+  await f.buy(ENTRY.XP, option);
+  f.trade();
+  await f.buy(ENTRY.XP, option);
+  assert.equal(done(), false, "50 and, after reopening, 50");
+  await f.buy(ENTRY.XP, option);
+  assert.equal(done(), true, "100 in one visit");
+});

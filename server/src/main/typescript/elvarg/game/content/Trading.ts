@@ -532,6 +532,10 @@ export class Trading {
         const persistence = GameConstants.PLAYER_PERSISTENCE;
         const players = traders.filter((player) => player.getAttribute?.(ATTR_SKIP_PERSISTENCE) !== true);
         try {
+            // A bot isn't saved, but what it hands on may have come from a player (SaveLinks).
+            for (const bot of traders.filter((trader) => !players.includes(trader))) {
+                for (const player of players) persistence.received?.(player, persistence.withGiver?.(null, bot));
+            }
             if (typeof persistence.saveTogether === "function") persistence.saveTogether(players, "trade");
             else for (const player of players) (persistence as PlayerPersistence).save(player, "trade");
         } catch (err) {

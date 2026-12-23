@@ -22,7 +22,8 @@
  * - "omnishop:bought" { player, shop, itemId, amount }: after a unit is paid for and given.
  * - "omnishop:purchase" { player, shop, stock, itemId, handled }: once a unit is paid for;
  *   `handled` means the owner gave something else (an unlock), so no item is handed over.
- * - "omnishop:ordered" { player, shop, stock, units }: after one click's order, with how many went through.
+ * - "omnishop:ordered" { player, shop, stock, units, total }: after one click's order, with how many
+ *   went through, and how many of that stock have since the shop was opened.
  * - "omnishop:units" { player, shop, stock, single }: a transaction-multiplier-0 row buys one
  *   unit an order; its owner sets `single` false where live buys the clicked amount (the
  *   Agility Arena Store's Agility XP, rsprox 75, 1863, 4308).
@@ -239,12 +240,16 @@ function component(name) {
   return cache().getComponentId(name);
 }
 
+/** Per player: units bought of each stock since the shop was last opened. */
+const visits = new WeakMap();
+
 function openShop(player, name) {
   const rowId = typeof name === "number" ? name : cache().getDbRowId(name);
   const shop = rowId === null ? null : shopOf(rowId);
   if (!shop) return false;
   const sender = player.getPacketSender();
   player.setAttribute(SHOP_ATTRIBUTE, shop.row);
+  visits.delete(player);
   sender.sendConfig(varp(VARP.LAST_SHOP), shop.row);
   sender.sendConfig(varp(VARP.SELECTED), -1);
   sender.sendConfig(varp(VARP.SIDE_SELECTED), -1);
@@ -349,9 +354,16 @@ function buy(player, shop, entry, quantity) {
     : entry.maxPurchase > 0 ? Math.min(quantity, entry.maxPurchase) : quantity;
   let bought = 0;
   while (bought < units && buyOne(player, shop, entry)) bought++;
-  // "omnishop:ordered" { player, shop, stock, units }: one click's whole order, once it is through.
-  if (bought) pluginApi.emitCustomEvent("omnishop:ordered", { player, shop: shop.name, stock: cache().getDbRowName(entry.row), units: bought });
+  if (bought) ordered(player, shop, cache().getDbRowName(entry.row), bought);
   pluginApi.emitCustomEvent("persistence:save", { player, reason: "omnishop" });
+}
+
+/** "omnishop:ordered": one click's whole order, once it is through (the largest button is 50). */
+function ordered(player, shop, stock, units) {
+  const visit = visits.get(player) ?? {};
+  visit[stock] = (visit[stock] ?? 0) + units;
+  visits.set(player, visit);
+  pluginApi.emitCustomEvent("omnishop:ordered", { player, shop: shop.name, stock, units, total: visit[stock] });
 }
 
 function select(player, entry) {

@@ -510,7 +510,11 @@ test("an official client is sent the objects of the squares it can't load, and h
   t.mock.method(other.player.getPacketSender(), "sendObject", object => { sent.push(object); return other.player.getPacketSender(); });
   f.player.setAttribute(NATIVE_CLIENT_ATTRIBUTE, true);
   Object.assign(f.player.getSession(), { hasReplayedScene: true, replayedSceneBaseX: base.x, replayedSceneBaseY: base.y });
-  t.mock.method(core.World, "getPlayers", () => [f.player, other.player]);
+  // One whose connection is gone is asked first: it stops nobody else's change.
+  const gone = fixture(t);
+  gone.player.setAttribute(NATIVE_CLIENT_ATTRIBUTE, true);
+  t.mock.method(gone.player.getSession(), "getReplayedSceneBase", () => { throw new Error("socket gone"); });
+  t.mock.method(core.World, "getPlayers", () => [gone.player, f.player, other.player]);
   t.mock.method(core.World, "forEachNetworkPlayer", visit => [f.player, other.player].forEach(visit));
 
   const at = (x, y) => new core.Location(x, y, 0), OAK = [3223, 3434], shownAt = ([x, y]) => client.get([x, y, 0, 2].join());

@@ -41,11 +41,17 @@ export class NativeClientMap {
     const before = NativeClientMap.squares.get(regionId)?.changes ?? [];
     NativeClientMap.squares.delete(regionId);
     for (const player of World.getPlayers()) {
-      if (!player || player.getAttribute(NATIVE_CLIENT_ATTRIBUTE) !== true || !World.isPlayerSessionConnected(player)) continue;
-      const base = player.getSession().getReplayedSceneBase();
-      if (!base || ObjectManager.viewedArea(player) || !NativeClientMap.touches(regionId, base.x, base.y)) continue;
-      for (const { native, replaced } of before) NativeClientMap.send(player, native, replaced, base.x, base.y);
-      ObjectManager.onRegionChange(player, base.x, base.y);
+      if (!player || !World.isPlayerSessionConnected(player)) continue;
+      try {
+        if (player.getAttribute(NATIVE_CLIENT_ATTRIBUTE) !== true) continue;
+        const base = player.getSession().getReplayedSceneBase();
+        if (!base || ObjectManager.viewedArea(player) || !NativeClientMap.touches(regionId, base.x, base.y)) continue;
+        for (const { native, replaced } of before) NativeClientMap.send(player, native, replaced, base.x, base.y);
+        ObjectManager.onRegionChange(player, base.x, base.y);
+      } catch (error) {
+        // One client that can't be reached stops neither the others nor the square's reload.
+        console.error(`[collision] could not send region ${regionId}'s objects to a player`, error);
+      }
     }
   }
 

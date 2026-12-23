@@ -33,8 +33,8 @@ function pointPrice(player) {
 }
 
 /**
- * The sale's words as recorded on a League world (rsprox 1150; Leagues VI, none exists of Trailblazer): the refund
- * warning, the amount, the "Convert" question and the handover line.
+ * The sale as recorded on a League world (rsprox 1150; Leagues VI, none exists of Trailblazer): Talk-to goes straight
+ * to the opening line, the refund warning, the amount, the "Convert" question and the handover.
  */
 function buyPoints(player, coins) {
   const { commas } = Common;
@@ -44,7 +44,7 @@ function buyPoints(player, coins) {
     if (amount > most()) return;
     inventory.delete(COINS, amount * coins);
     Common.addPoints(player, amount);
-    Common.talk(player, [["box", `You hand over ${commas(amount * coins)} coins and you now have ${commas(Common.points(player))} Nightmare Zone Points.`]]);
+    Common.talk(player, [["item", `You hand over ${commas(amount * coins)} coins and you now have ${commas(Common.points(player))} Nightmare Zone Points.`, COINS]]);
   };
   const ask = () => {
     player.setEnteredAmountAction?.({ execute: (asked) => {
@@ -57,13 +57,14 @@ function buyPoints(player, coins) {
     } });
     player.getPacketSender().sendEnterAmountPrompt(`How many Nightmare Zone Points would you like? (0 - ${commas(most())})`);
   };
-  Common.talk(player, [["npc", "Just so you know, once I've converted your coins into Nightmare Zone points, I will not be offering any refunds.", 613]], { done: ask });
+  Common.talk(player, [
+    ["npc", "I'm afraid the Nightmare Zone is unavailable on a League world. However, if you give me some Coins I can give you an equivalent amount of Nightmare Zone Points to spend in the shop.", 613],
+    ["npc", "Just so you know, once I've converted your coins into Nightmare Zone points, I will not be offering any refunds.", 590],
+  ], { done: ask });
 }
 
 function mainMenu(player) {
-  const coins = pointPrice(player);
   return ["Select an option", [
-    ...(coins ? [["Can I buy reward points?", () => buyPoints(player, coins)]] : []),
     ["Who are you?", () => Common.talk(player, lines("whoAreYou"), { menu: mainMenu(player) })],
     ["What is this place?", () => Common.talk(player, lines("whatIsThisPlace"), { menu: mainMenu(player) })],
     ["Can you tell me about the dreams?", () => Common.talk(player, lines("aboutDreams"), { menu: mainMenu(player) })],
@@ -73,6 +74,11 @@ function mainMenu(player) {
 }
 
 function talkTo({ player }) {
+  const coins = pointPrice(player);
+  if (coins) {
+    buyPoints(player, coins);
+    return true;
+  }
   if (Common.preparedDream(player)) {
     Common.talk(player, lines("notStarted"), {
       menu: ["Select an option", [

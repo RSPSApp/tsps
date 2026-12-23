@@ -22002,7 +22002,7 @@
               "npc:1163",
               "npc:1164"
             ],
-            "verifiedCommit": "7c4b78af186b27b11d5c13a63af67e8aac707041",
+            "verifiedCommit": "42389ad99dbe28dcd87df65067692daff5078fdf",
             "verifiedCacheTarget": "osrs-243_2026-12-09",
             "wikiConflicts": [],
             "captureRequest": {
@@ -22203,10 +22203,11 @@
                   }
                 ],
                 "uncovered": [
-                  "On main the journal's text is our own at every stage; the scroll lists the XP first, adds two lines live does not have and leaves the model's zoom and place out; the jingle is 238; and the quest completes on the landing. Live completes it once the client has loaded, one to three ticks later.",
+                  "On main the journal's text is our own at every stage. Live completes the quest once the client has loaded, one to three ticks after the landing; on main it is always one tick.",
                   "Live opens the quest rating prompt (interface 983) with the completion scroll; this quest does not send it on main.",
                   "The journal before the start: no public recording found."
-                ]
+                ],
+                "notes": "Now as recorded: the scroll's rows, jingle 153 and the staff at zoom 400 and 78,128 (577cff7c t2688)."
               }
             ]
           }

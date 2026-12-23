@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-23, branch fix/skilling-smoke-bugs: a house servant who still holds goods hands them over (or puts them in the bank, if they were for it) before taking a new order; it had taken the order and stood there. A use of an item on the servant does the same, which is ours. Verified by server/tests/poh-servants-dialogue.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/poh-servants-dialogue.test.cjs"
+  ]
+}

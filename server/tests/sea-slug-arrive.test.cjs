@@ -94,8 +94,38 @@ test("walking up to the loose panel, the kick comes two ticks after the last ste
   }
 });
 
-// 82ae8a2e56814a0a9da1d437506f487b t763-764, 961aabd82f464a089db149b78f3ab163 t2186-2187.
-test("already standing at the panel, the kick comes with the click's own turn, and a second click does nothing", async (t) => {
+/** Walks onto `tile` beside the panel, stands there `still` ticks, then clicks it. */
+async function clickAfterStep(t, from, tile, still) {
+  const f = actor(t, 8, from);
+  f.faced = [];
+  const face = f.player.setPositionToFace.bind(f.player);
+  f.player.setPositionToFace = (position, ...rest) => {
+    if (position?.getX() === PANEL[1] && position.getY() === PANEL[2]) f.faced.push(f.tick);
+    return face(position, ...rest);
+  };
+  await move(f, tile);
+  for (let i = 0; i < 5 && !arrived(f, tile); i++) tick(f);
+  const step = arrived(f, tile);
+  assert.equal(step, f.tick, "just stepped there");
+  tick(f, still);
+  await click(f, PANEL);
+  tick(f, 10);
+  assert.equal(kickLines(f), 3);
+  assert.equal(h.stage(f), 9);
+  return { faced: f.faced[0] - step, kicked: kicks(f).map((at) => at - step) };
+}
+
+// 82ae8a2e56814a0a9da1d437506f487b: last step t762, click and facing t763, kick t764.
+test("clicked the tick after the last step, the player faces the panel at once and kicks a tick later", async (t) => {
+  assert.deepEqual(await clickAfterStep(t, [2769, 3288, 1], [2769, 3289, 1], 0), { faced: 1, kicked: [2] });
+});
+
+// 961aabd82f464a089db149b78f3ab163: last step t2185, still at t2186, facing and kick t2187.
+test("clicked after a tick of standing still, the facing and the kick share a tick", async (t) => {
+  assert.deepEqual(await clickAfterStep(t, [2769, 3288, 1], [2769, 3289, 1], 1), { faced: 2, kicked: [2] });
+});
+
+test("standing at the panel for longer, the kick comes with the click's own turn, and a second click does nothing", async (t) => {
   const f = actor(t, 8, PANEL_TILE);
   await click(f, PANEL);
   tick(f);

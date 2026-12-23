@@ -1,0 +1,7 @@
+{
+  "item": "Bosses/Vorkath",
+  "note": "2026-12-23, branch fix/muspah-loot-after-leaving: a player who leaves alive before the loot of the kill falls finds it outside the rocks; before, it lay on a tile of the closed room, which nobody can reach. A Slayer key lies with the loot, for a player who stays too. No recording shows it: ours (docs/npc-drops.md, 'Leaving a private room'). Verified by server/tests/boss-loot-after-leaving.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/boss-loot-after-leaving.test.cjs"
+  ]
+}

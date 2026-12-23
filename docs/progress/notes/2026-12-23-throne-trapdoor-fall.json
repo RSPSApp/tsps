@@ -1,5 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-23, working tree: the throne-room trapdoor opens on Pull even with nobody on it, and a guest on the trap hangs in desert_comedy_fall before dropping into the oubliette. rsprox.net 2858 ticks 1431-1439 and 2152-2161, 2873 ticks 1142-1151; Wiki Trapdoor. Verified by server/tests/construction-throne-trapdoor.test.cjs and docs/construction.md. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/skills/construction/ThroneRoom.Construction.js", "server/tests/construction-throne-trapdoor.test.cjs"]
-}

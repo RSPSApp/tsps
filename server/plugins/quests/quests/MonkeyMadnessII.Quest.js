@@ -134,6 +134,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript } = require("../QuestRuntime");
   const platform = require("../monkeymadnessii/Platform.MonkeyMadnessII");
+  let ride;
 
   // ==========================================================================
   // Ids and constants
@@ -1179,6 +1180,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     const { npcId } = event;
     if (npcId === LAB_STUNTED_GORILLA_ID && optionOf(event) === "Climb-on") {
       const player = event.player;
+      if (ride.handleNpc(event)) {
+        event.handled = true;
+        return;
+      }
       if (stageOf(player) !== STAGE_GARKOR_LAB) return;
       event.handled = true;
       if (!equippedKrukGreegree(player)) {
@@ -1186,6 +1191,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         return;
       }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, true);
+      ride.refresh(player);
       player.sendMessage("You utilise your agile abilities and mount the gorilla.");
       removeStuntedGorilla(player);
       advance(player, STAGE_LAB_ARRIVED);
@@ -1562,7 +1568,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       const location = event.location ?? {};
       if ((location.y ?? 0) > 9000 && (location.x ?? 0) < HUNTER_AREA_MIN_X) {
         enterLab(player);
-      } else if (ridesInLab(player)) {
+      } else if (ridesInLab(player) || ride.ridingInHunterArea(player)) {
         // Wiki (Stunted demonic gorilla): to leave by the passage "the player must first disembark the gorilla in a
         // holding area", while teleporting works. The words are ours.
         player.sendMessage("You need to dismount the gorilla in a holding area first.");
@@ -1665,6 +1671,10 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
       return;
     }
     if (objectId === LAB_HOLDING_AREA_ID && option === "Use") {
+      if (ride.handleObject(event)) {
+        event.handled = true;
+        return;
+      }
       if (!LAB_HOLDING_AREAS.has(locationKey) || stageOf(player) < STAGE_LAB_ARRIVED) return;
       event.handled = true;
       if (player.getAttribute(LAB_RIDE_ATTRIBUTE) !== true) {
@@ -1676,6 +1686,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         return;
       }
       player.setAttribute(LAB_RIDE_ATTRIBUTE, false);
+      ride.refresh(player);
       player.sendMessage("You dismount the stunted gorilla.");
       return;
     }
@@ -1748,6 +1759,7 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (stage >= STAGE_LAB_ARRIVED && stage < STAGE_GARKOR_AFTER_LAB) {
       player.moveTo(LAB_ENTRY);
+      ride.refresh(player);
       if (stage === STAGE_LAB_ARRIVED) spawnLabGorillas(player);
       return;
     }
@@ -2552,6 +2564,11 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   });
 
   api.onCustomEvent("ladders:climb", climbLabStairs);
+
+  ride = require("../monkeymadnessii/Ride.MonkeyMadnessII").attach(api, {
+    ridesInLab,
+    finished: (player) => stageOf(player) >= STAGE_COMPLETE,
+  });
 
   // On the stunted gorilla the player fights the tortured ones while still in Kruk's form.
   api.onCustomEvent("greegree:fights", (request) => {

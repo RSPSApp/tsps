@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Fletching",
+  "note": "2026-12-23, branch feat/skilling-item-recipes: a chisel on a broken antler makes 100 atlatl dart tips at level 74 for 10 XP, 4 ticks each (Wiki: Atlatl dart tips; no recording cuts one). Verified by server/tests/item-on-item-recipes.test.cjs and a server run over the agent MCP. Task statuses unchanged.",
+  "implementedIn": [
+    "server/tests/item-on-item-recipes.test.cjs"
+  ]
+}

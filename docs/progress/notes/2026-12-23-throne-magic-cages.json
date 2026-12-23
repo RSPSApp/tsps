@@ -1,5 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-23, working tree: throne-room Pull raises a steel cage or magic circle even when nobody is standing on the floor; Drop into oubliette or Expel from house leaves a magic circle up until Release; the 2x2 circle is drawn from the floor's south-west tile so it sits on the trapdoors; every cage-menu choice pulls the lever again, and Expel also plays house portal sound 984. rsprox.net 2873 ticks 1139-1142, 1207-1209 and 1247-1254; 2859 ticks 787, 2269, 2320 and 3180; 2857 ticks 1659 and 1899; Wiki Greater magic cage. Verified by server/tests/construction-throne-cages.test.cjs and docs/construction.md. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/skills/construction/ThroneRoom.Construction.js", "server/tests/construction-throne-cages.test.cjs"]
-}

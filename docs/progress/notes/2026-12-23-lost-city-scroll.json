@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Lost City",
-  "note": "2026-12-23, branch fix/lost-city-scroll-rsprox-parity: The quest completes one tick after the landing in Zanaris instead of on it, with live's jingle (153) and scroll: the Dramen staff at its zoom and place, and only \"Access to Zanaris\" and the two XP rewards under the quest points (rsprox.com 577cff7c3c554709a8a85bb1017992dc t2688, normal worlds). Live completes it once the client reports its map loaded, on that tick or the next. The nine recorded waits from landing to completion are 1, 1, 2, 2, 2, 2, 2, 2 and 3 ticks; the two of one tick are f4478f73c7bc4581a3e045833ec148e6 t1340-1341 and dfada83c21a54d1d860128f41d0471ce t16274-16275. Our client sends no such report, so ours always waits the shortest, one tick. Verified by server/tests/lost-city-scroll.test.cjs. All task statuses remain done.",
-  "implementedIn": [
-    "server/tests/lost-city-scroll.test.cjs"
-  ]
-}

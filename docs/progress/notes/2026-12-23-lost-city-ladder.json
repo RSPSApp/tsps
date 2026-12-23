@@ -1,7 +1,0 @@
-{
-  "item": "Quests/Lost City",
-  "note": "2026-12-23, branch fix/lost-city-ladder-rsprox-parity: Going down to the Entrana Dungeon says \"You climb down the ladder.\" and leaves 5% of the prayer points, rounded up, as nine rsprox.com recordings show (577cff7c3c554709a8a85bb1017992dc t2278, 64 points to 4; f4478f73c7bc4581a3e045833ec148e6 t642, 47 to 3; normal worlds). The share is worked out from those nine; the Wiki gives no rule. Verified by server/tests/lost-city-ladder.test.cjs. All task statuses remain done.",
-  "implementedIn": [
-    "server/tests/lost-city-ladder.test.cjs"
-  ]
-}

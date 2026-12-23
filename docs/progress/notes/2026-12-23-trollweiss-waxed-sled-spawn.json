@@ -1,4 +1,0 @@
-{
-  "item": "Quests/Troll Romance",
-  "note": "2026-12-23, branch fix/trollweiss-waxed-sled-spawn: the spare sled on Trollweiss Mountain (2804,3785) is the waxed one, as five rsprox.com recordings and the Wiki's Sled page have it; it was the unwaxed one, which can't be ridden. Written by server/scripts/import-osrs-ground-spawns.mjs, which now settles a Wiki row that names an item with several versions from the version recordings show. Verified by server/tests/import-ground-spawns.test.mjs. Task statuses are unchanged."
-}

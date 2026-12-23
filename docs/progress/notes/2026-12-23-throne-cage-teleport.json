@@ -1,5 +1,0 @@
-{
-  "item": "Skills/Construction",
-  "note": "2026-12-23, branch feat/poh-throne-challenge-cages: the greater magic cage lever menu offers Teleport to..., which opens the scroll menu with (Previous) and the house portal destinations; Previous reopens the lever menu, and a pick pulls the lever, plays sound 984, takes the circle off and sends anyone held to that landing. rsprox.net 2859 ticks 2380, 2511 and 3045; Wiki Greater magic cage. That April 2025 recording listed only the two portal-chamber portals. Live also sends human_pull_lever and poh_lever_pull on the same tick as Pull; ours sends both then too, and the renderer starts the lever swing after a loc geometry rebuild, so the lever can lag the player animation (docs/construction.md). Verified by server/tests/construction-throne-cages.test.cjs and docs/construction.md. Task statuses unchanged.",
-  "implementedIn": ["server/plugins/skills/construction/ThroneRoom.Construction.js", "server/tests/construction-throne-cages.test.cjs"]
-}

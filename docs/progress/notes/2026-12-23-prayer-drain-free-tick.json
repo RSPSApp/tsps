@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Prayer",
+  "note": "2026-12-22, branch fix/prayer-drain-free-tick: the tick a prayer is switched on is free only when no prayer was on before it. A prayer added to others, swapped for another, flicked beside others, or brought in by the quick-prayer orb over other prayers is charged on that tick, with all the prayers on. Any switch-on had made the tick free for every prayer, so clicking a cheap one each tick stopped the drain. 1-tick flicking of the whole set stays free. Sources: the drain counter rebuilt from the recordings (table in docs/prayer-drain.md) and the Wiki's Prayer page (revision 15436298). Not settled: whether the counter is kept while no prayer is on; the server clears it. Tests: server/tests/prayer-drain-first-tick.test.cjs.",
+  "implementedIn": [
+    "server/src/main/typescript/elvarg/game/content/QuickPrayers.ts",
+    "docs/prayer-drain.md",
+    "server/tests/prayer-drain-first-tick.test.cjs"
+  ]
+}

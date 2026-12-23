@@ -314,7 +314,7 @@ class FriendsChatManager {
     }
     /**
      * A click on the Game tab's Filter (op 2: flips game_filter on the same tick, 0 -> 1 -> 0, as captured in
-     * rsprox.net 237/04060 ticks 1212 and 11764, 237/01104) or on a Channel or Clan button's On, Friends or Off
+     * rsprox.net 237/04060 tick 1212 and 237/01104 tick 11764) or on a Channel or Clan button's On, Friends or Off
      * (ops 3 to 5). The client sets the varbit itself too; this is what saves it. False for any other op.
      */
     static handleChatFilterClick(player, buttonId, opId) {

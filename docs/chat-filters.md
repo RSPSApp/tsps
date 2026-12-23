@@ -21,7 +21,7 @@ A save with fewer entries (the first three, or four) loads the rest as On.
 - **Game, Channel and Clan** are set in the client by the chatbox's cache scripts (175 and 184), so the server only learns
   of a change from the click: `chatbox:chat_game` op 2, and ops 3 to 5 of `chatbox:chat_friendschat` and
   `chatbox:chat_clan`. The server saves the value and sends the varbit back (a Game click is answered with
-  `game_filter` on the same tick in rsprox.net 237/04060 ticks 1212 and 11764). Op 1 only switches tab.
+  `game_filter` on the same tick in rsprox.net 237/04060 tick 1212 and 237/01104 tick 11764). Op 1 only switches tab.
 - **After the game frame is up** (`player:bootstrap-complete`) the server sends the private mode and the varbits
   again. Live sends the private mode after the frame's `IF_OPENTOP` and before `FRIENDLIST_LOADED` (rsprox.net
   237/04029 tick 2, 237/01104 tick 6). The official client drops a private mode that arrives earlier, then reports

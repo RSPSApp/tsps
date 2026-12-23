@@ -733,7 +733,7 @@ test('an offline owner channel is read from the character this world logs in (th
 });
 
 // The chatbox's client-owned filters: the Game tab's Filter (chatbox:chat_game op 2) flips varbit 26 game_filter, as
-// captured (rsprox.net 237/04060 ticks 1212 and 11764); the Channel and Clan buttons' ops 3-5 set varbits 928 and
+// captured (rsprox.net 237/04060 tick 1212 and 237/01104 tick 11764); the Channel and Clan buttons' ops 3-5 set varbits 928 and
 // 929 to 0 On, 1 Friends, 2 Off in the client's script 184. All are saved with the three chat modes in chat.filters,
 // and sent again once the game frame is up.
 const CHAT_GAME = (162 << 16) | 7;

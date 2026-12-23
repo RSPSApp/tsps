@@ -21,11 +21,52 @@ const FriendsChatRank = {
 const MAX_CHANNEL_MEMBERS = 500;
 const KICK_BAN_MS = 60 * 60 * 1000;
 const FRIENDS_CHAT_MESSAGE_TYPE = 9;
-/** [public, private, trade] chat filter modes, saved so they survive a relog. */
+/**
+ * [public, private, trade, game, channel, clan] chat filters, saved so they survive a relog. The first
+ * three are the modes the client sends in its chat_filter packet. The others are varbits the chatbox's
+ * scripts set in the client (cache scripts 175 and 184), so the server only learns of a change from the
+ * click: game is the Game tab's Filter (varbit game_filter), 1 for Filtered; channel (varbit 928) and clan
+ * (varbit 929) are 0 On, 1 Friends, 2 Off. A save missing an entry has it On.
+ */
 const CHAT_FILTERS_ATTRIBUTE = "chat.filters";
+/** chatbox:chat_game; its op 2 is Filter, op 1 only switches to the tab. */
+const CHAT_GAME_BUTTON = (162 << 16) | 7;
+/** chatbox:chat_friendschat (the Channel button) and chatbox:chat_clan: ops 3, 4 and 5 are On, Friends and Off. */
+const CHAT_CHANNEL_BUTTON = (162 << 16) | 19;
+const CHAT_CLAN_BUTTON = (162 << 16) | 23;
+const CHAT_BUTTONS = [CHAT_GAME_BUTTON, CHAT_CHANNEL_BUTTON, CHAT_CLAN_BUTTON];
+const CHAT_GAME_FILTER_OP = 2;
+const CHAT_FIRST_MODE_OP = 3;
+const CHAT_LAST_MODE_OP = 5;
+/**
+ * Varbit chat_filter_private (bits 13-15 of varp 1054, with the channel and clan filters): the private mode, 0 On,
+ * 1 Friends, 2 Off. The client's SET_CHATFILTERSETTINGS changes it in the client, and the server answers with it
+ * on the same tick (rsprox.net 233/00755 tick 199, 237/04029 tick 49). The server sends varp 1054 whole when it
+ * sets the channel or clan varbit, so it must keep these bits too: with them 0 the write turned the client's
+ * private mode back to On.
+ */
+const PRIVATE_FILTER_VARBIT = 13674;
+/** game_filter (varp 1055 bit 6). */
+const GAME_FILTER_VARBIT = 26;
+/** chat_filter_friendschat (varp 1054 bits 0-2). */
+const CHANNEL_FILTER_VARBIT = 928;
+/** chat_filter_clanchat (varp 1054 bits 3-5). */
+const CLAN_FILTER_VARBIT = 929;
+/** Positions in chat.filters. */
+const GAME_FILTER_INDEX = 3;
+const CHANNEL_FILTER_INDEX = 4;
+const CLAN_FILTER_INDEX = 5;
+/** Position in chat.filters and varbit of each client-owned filter. */
+const CLIENT_FILTERS = new Map([
+    [CHAT_GAME_BUTTON, { index: GAME_FILTER_INDEX, varbit: GAME_FILTER_VARBIT }],
+    [CHAT_CHANNEL_BUTTON, { index: CHANNEL_FILTER_INDEX, varbit: CHANNEL_FILTER_VARBIT }],
+    [CHAT_CLAN_BUTTON, { index: CLAN_FILTER_INDEX, varbit: CLAN_FILTER_VARBIT }],
+]);
+const CLIENT_FILTER_INDEXES = [...CLIENT_FILTERS.values()].map(({ index }) => index);
 const CLAN_CHAT_ATTRIBUTE = "clan-chat:channel";
 const FRIENDS_CHAT_NOTIFICATION_TYPE = 11;
 const SETUP_NOTICE_MESSAGE_TYPE = 30;
+const CHANNEL_CHANGE_NOTICE = "Changes will take effect on your friends channel in the next 60 seconds.";
 /** rsprox 754 and 753: setup changes reach the channel 100 ticks after the first one. */
 const SETUP_CHANGE_TICKS = 100;
 /** rsprox 763: a join is answered on the next tick. */
@@ -179,8 +220,9 @@ class FriendsChatManager {
         player.getPacketSender().sendVarbit(FRIENDS_PANEL_VARBIT, 0);
         this.offlinePlayerIds.delete(player.getIndex());
         const filters = player.getAttribute(CHAT_FILTERS_ATTRIBUTE);
-        if (Array.isArray(filters) && filters.length === 3)
+        if (Array.isArray(filters) && filters.length >= 3)
             player.getRelations().setChatModes(filters[0], filters[1], filters[2]);
+
         player.getRelations().onLogin(player);
         this.refreshOwnedChannel(player);
         this.sendSnapshot(player);
@@ -259,10 +301,70 @@ class FriendsChatManager {
         sender.getSession().sendClientPacket(encodeChatMessage("private_out", text, recipient.getDisplayName(), "", recipient.getIndex(), 6));
         return true;
     }
-    static setChatFilters(player, publicMode, privateMode, tradeMode) {
-        player.getRelations().setChatModes(publicMode, privateMode, tradeMode);
+    /** A client-owned filter's saved value (0 when none is saved). */
+    static clientFilter(player, index) {
+        const filters = player.getAttribute(CHAT_FILTERS_ATTRIBUTE);
+        const value = Array.isArray(filters) ? filters[index] : 0;
+        return Number.isInteger(value) && value > 0 ? value : 0;
+    }
+    static saveChatFilters(player, overrides = {}) {
         const relations = player.getRelations();
-        player.setAttribute(CHAT_FILTERS_ATTRIBUTE, [relations.getPublicChatMode(), relations.getStatus(), relations.getTradeChatMode()]);
+        const saved = CLIENT_FILTER_INDEXES.map((index) => overrides[index] ?? this.clientFilter(player, index));
+        player.setAttribute(CHAT_FILTERS_ATTRIBUTE, [relations.getPublicChatMode(), relations.getStatus(), relations.getTradeChatMode(), ...saved]);
+    }
+    /**
+     * A click on the Game tab's Filter (op 2: flips game_filter on the same tick, 0 -> 1 -> 0, as captured in
+     * rsprox.net 237/04060 ticks 1212 and 11764, 237/01104) or on a Channel or Clan button's On, Friends or Off
+     * (ops 3 to 5). The client sets the varbit itself too; this is what saves it. False for any other op.
+     */
+    static handleChatFilterClick(player, buttonId, opId) {
+        const filter = CLIENT_FILTERS.get(buttonId);
+        if (!filter)
+            return false;
+        let value;
+        if (buttonId === CHAT_GAME_BUTTON) {
+            if (opId !== CHAT_GAME_FILTER_OP)
+                return false;
+            value = this.clientFilter(player, filter.index) ? 0 : 1;
+        }
+        else {
+            if (!Number.isInteger(opId) || opId < CHAT_FIRST_MODE_OP || opId > CHAT_LAST_MODE_OP)
+                return false;
+            value = opId - CHAT_FIRST_MODE_OP;
+        }
+        this.saveChatFilters(player, { [filter.index]: value });
+        player.getPacketSender().sendVarbit(filter.varbit, value);
+        return true;
+    }
+    /**
+     * Sends the saved filters once the game frame is up. Live sends the private chat mode here, after
+     * the frame's IF_OPENTOP and before FRIENDLIST_LOADED (rsprox.net 237/04029 tick 2, 237/01104 tick 6),
+     * and the official client forgets a private mode that arrived before it, then reports "On" and saves it
+     * over the choice. The varbits wait for the frame too. PlayerRelations.onLogin still sends the modes once
+     * before the frame as well; the client ignores that one.
+     */
+    static restoreChatFilters(player) {
+        player.getRelations().sendPrivateStatus();
+        if (player.getRelations().getStatus())
+            player.getPacketSender().sendVarbit(PRIVATE_FILTER_VARBIT, player.getRelations().getStatus());
+        for (const { index, varbit } of CLIENT_FILTERS.values()) {
+            const value = this.clientFilter(player, index);
+            if (value)
+                player.getPacketSender().sendVarbit(varbit, value);
+        }
+    }
+    static setChatFilters(player, publicMode, privateMode, tradeMode) {
+        const relations = player.getRelations();
+        const previousStatus = relations.getStatus();
+        relations.setChatModes(publicMode, privateMode, tradeMode);
+        this.saveChatFilters(player);
+        // A private mode change is answered with the friendnotification line, then the varbit, on the same tick as
+        // the click (rsprox.net 233/00755 tick 199, 229/02567 tick 531, 237/04029 tick 49, 227/01757 tick 5378);
+        // the client sending the mode it already has, as it does at login, or changing only Public or Trade, gets neither.
+        if (relations.getStatus() !== previousStatus) {
+            player.getSession().sendClientPacket(encodeChatMessage("game", CHANNEL_CHANGE_NOTICE, "", "", -1, SETUP_NOTICE_MESSAGE_TYPE));
+            player.getPacketSender().sendVarbit(PRIVATE_FILTER_VARBIT, relations.getStatus());
+        }
         this.sendSnapshot(player);
         this.refreshFriendWatchers(player.getLongUsername(), player);
     }
@@ -685,7 +787,7 @@ class FriendsChatManager {
             return;
         if (!this.channels.has(owner.key))
             this.channels.set(owner.key, { ownerKey: owner.key, profile: before, members: new Map() });
-        player.getSession().sendClientPacket(encodeChatMessage("game", "Changes will take effect on your friends channel in the next 60 seconds.", "", "", -1, SETUP_NOTICE_MESSAGE_TYPE));
+        player.getSession().sendClientPacket(encodeChatMessage("game", CHANNEL_CHANGE_NOTICE, "", "", -1, SETUP_NOTICE_MESSAGE_TYPE));
         afterTicks(SETUP_CHANGE_TICKS, () => this.applySetup(owner));
     }
     static applySetup(owner) {
@@ -899,4 +1001,4 @@ class FriendsChatManager {
     }
 }
 
-module.exports = { FriendsChatManager, FriendsChatRank, CHAT_FILTERS_ATTRIBUTE, CLAN_CHAT_ATTRIBUTE, accountName, typedAccount, FRIENDS_PANEL_ATTRIBUTE };
+module.exports = { FriendsChatManager, FriendsChatRank, CHAT_FILTERS_ATTRIBUTE, CHAT_BUTTONS, CLAN_CHAT_ATTRIBUTE, accountName, typedAccount, FRIENDS_PANEL_ATTRIBUTE };

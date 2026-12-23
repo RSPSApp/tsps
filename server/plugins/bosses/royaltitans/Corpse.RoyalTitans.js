@@ -305,7 +305,11 @@ function spawnDrops(player, session, corpse, drops) {
       inventory.adds(itemId, drop.amount);
       continue;
     }
-    if (stackable) {
+    // Leaving the world, or held in the arena as it closes: what doesn't fit waits for the next login, not on a floor that goes.
+    if (player.keepsOverflow?.()) {
+      player.keepForNextLogin([new Item(itemId, stackable ? drop.amount : 1)]);
+      if (!stackable) for (let index = 1; index < drop.amount; index++) player.keepForNextLogin([new Item(itemId, 1)]);
+    } else if (stackable) {
       manager.registerLocation(player, new Item(itemId, drop.amount), where, area, lootOptions(player, itemId, area));
     } else {
       for (let index = 0; index < drop.amount; index++) {
@@ -360,7 +364,7 @@ function loot(player, session, npc, share) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 /** Sacrifice: forfeit drops (clues kept), Bran at 1/1500. */
@@ -376,7 +380,7 @@ function sacrifice(player, session, npc) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 /** Take pages: 10-19 desiccated pages (estimated scaling) plus tertiary as rolled. */
@@ -399,7 +403,7 @@ function pages(player, session, npc, share) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 function combinedDamage(session, player) {

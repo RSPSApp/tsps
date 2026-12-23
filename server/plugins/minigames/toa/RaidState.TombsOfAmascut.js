@@ -670,6 +670,7 @@ class Room {
       return;
     }
     const enter = () => {
+      if (!this.raid.stillIn(player, this)) return;
       if (this.stage === STAGE.IDLE) {
         this.start();
         for (const member of this.raid.players) member.sendMessage(`Challenge started: ${this.challengeName()}.`);
@@ -694,6 +695,7 @@ class Room {
       return;
     }
     const enter = () => {
+      if (!this.raid.stillIn(player, this)) return;
       if (!this.def.wardens && this.stage === STAGE.IDLE) {
         this.start();
         for (const member of this.raid.players) member.sendMessage(`Challenge started: ${this.challengeName()}.`);
@@ -789,6 +791,13 @@ class Raid {
     this.original = new Set(this.players.map((player) => player.getUsername()));
     for (const player of this.players) recordStat(player, "attempts", this.settings.mode);
     raids.add(this);
+  }
+
+  /** Everyone still in the raid, in the party's order at the start; those logged out for now as the Player they left as, whose member is kept. */
+  roll() {
+    const order = [...this.original];
+    const place = (player) => order.indexOf(player.getUsername());
+    return [...this.players, ...[...this.absent.values()].map(({ player }) => player)].sort((a, b) => place(a) - place(b));
   }
 
   get raidLevel() {
@@ -889,6 +898,7 @@ class Raid {
    * decides where the party goes; others may only follow (NR TOAManager.enter).
    */
   enterRoom(player, key, { leaderOnly = true, destination = null } = {}) {
+    if (this.over || !this.players.includes(player)) return false;
     const def = ROOMS[key];
     const current = this.rooms.get(key);
     if (this.roomKey !== key || !current || current.destroyed) {
@@ -940,6 +950,11 @@ class Raid {
     const room = this.roomFor(player);
     if (!room?.def.next) return;
     const proceed = () => {
+      // Answered late: the party may have gone on without waiting for it, or let the player go.
+      if (!this.stillIn(player, room)) {
+        if (this.wentIn(player) && !this.roomFor(player)) this.enterRoom(player, this.roomKey, { leaderOnly: false });
+        return;
+      }
       const before = this.roomKey;
       if (!this.enterRoom(player, room.def.next, { leaderOnly: false })) return;
       if (this.roomKey !== before) {
@@ -993,6 +1008,11 @@ class Raid {
     this.sendPathLevels();
   }
 
+  /** Whether a question put to a member in `room` can still be acted on: they and the party are both there yet. */
+  stillIn(player, room) {
+    return !this.over && this.room === room && !room.destroyed && this.members.get(player)?.roomKey === room.key;
+  }
+
   /** Whether a member has gone in, or is in the fade on the way. One who hasn't is on the raid's list, but may be anywhere. */
   wentIn(player) {
     return (this.members.get(player)?.roomKey ?? null) !== null;
@@ -1005,10 +1025,12 @@ class Raid {
 
   /** "Some of your party don't seem to have arrived yet." */
   abandonPrompt(player, action, proceed) {
+    const room = this.room;
     player.sendMessage("Some of your party don't seem to have arrived yet. If you proceed, they will be abandoned.");
     Shared.options(player, `${action}?`,
       "No, wait for any stragglers.", () => {},
       "Yes, abandon any stragglers.", () => {
+        if (!this.stillIn(player, room)) return;
         for (const straggler of [...this.players]) {
           if (this.member(straggler).roomKey === this.roomKey) continue;
           straggler.sendMessage("Your party moved on without you.");
@@ -1201,6 +1223,7 @@ class Raid {
     Parties.rejoinParty(this.lobby, player, entry.player);
     this.chestSlots?.has(entry.player) && this.chestSlots.set(player, this.chestSlots.get(entry.player));
     if (this.sarcophagusOwner === entry.player) this.sarcophagusOwner = player;
+    Shared.api().emitCustomEvent("toa:rejoined", { raid: this, player, previous: entry.player });
     if (this.lootRecipients?.has(username)) player.getPacketSender().sendVarbit(VARBIT.SHOULD_HAVE_LOOT, 1);
     const room = this.room;
     member.roomKey = this.roomKey;
@@ -1221,6 +1244,19 @@ class Raid {
     this.refreshHudStates();
     player.sendMessage("You rejoin your party in the Tombs of Amascut.");
     return true;
+  }
+
+  /** A member who logged out won't come back: like anyone who left, they have no loot, but their points count. */
+  forget(username) {
+    absentees.delete(username);
+    const entry = this.absent.get(username);
+    if (!entry) return;
+    this.absent.delete(username);
+    this.departedPoints += this.lootPoints(entry.player);
+    this.departed.push({ name: Shared.displayName(entry.player), member: entry.member });
+    this.original.delete(username);
+    this.members.delete(entry.player);
+    this.lobby.leave(entry.player, false);
   }
 
   /** A logout's death: counted and paid for like any other, with no body to move. */
@@ -1380,7 +1416,7 @@ class Raid {
     }
     this.broadcast(`<col=ff0000>${Shared.displayName(player)}</col> has died. Total deaths: <col=ff0000>${this.totalDeaths}</col>.`, player);
     if (!room) {
-      player.moveTo(Shared.loc(ROOMS.MAIN_HALL.spawn));
+      this.wakeWithParty(player);
       return;
     }
     if (room.key === "MAIN_HALL" || room.stage !== STAGE.COMPLETED) {
@@ -1390,6 +1426,19 @@ class Raid {
       player.moveTo(Shared.loc(room.def.challenge));
     }
     Shared.later(player, WIPE_CHECK_TICKS, () => room.isStarted() && this.checkTeamWipe(room));
+  }
+
+  /** Died in a room the party has left: up again at the start of the one it has reached, and in it from then on. */
+  wakeWithParty(player) {
+    const { room } = this;
+    const { spawn, spread } = room?.def ?? ROOMS.MAIN_HALL;
+    player.moveTo(Shared.spread(spawn, spread));
+    if (!room) return;
+    const member = this.member(player);
+    member.roomKey = room.key;
+    member.lastTile = null;
+    room.onPlayerArrive?.(player);
+    this.sendHud(player);
   }
 
   makeGhost(player) {
@@ -1526,23 +1575,25 @@ class Raid {
    * Wiki: room points go to every player's total when the room is completed (capped at 64,000),
    * and whoever scored the most in a puzzle or boss room gets an MVP bonus of 300 x team size.
    * The puzzles' completion points come from another server only: neither the Wiki nor a capture
-   * gives them (docs/tombs-of-amascut.md).
+   * gives them (docs/tombs-of-amascut.md). The last room's go to members logged out for now as well: their loot is
+   * rolled with everyone's.
    */
   completeRoomPoints(room) {
     const def = room.def;
+    const team = this.finished() ? this.roll() : this.players;
     const completion = def.puzzle ? (PUZZLE_POINTS[def.path] ?? 0) : 0;
     let mvp = null;
     if (def.puzzle || def.boss) {
-      for (const player of this.players) {
+      for (const player of team) {
         if (this.member(player).roomPoints > (mvp ? this.member(mvp).roomPoints : 0)) mvp = player;
       }
     }
-    for (const player of this.players) {
+    for (const player of team) {
       const member = this.member(player);
       if (def.puzzle || def.boss) member.roomScores.push(member.roomPoints);
       if (player === mvp) this.tally(player, "mvpRooms");
       let earned = member.roomPoints + completion;
-      if (player === mvp) earned += MVP_POINTS_PER_PLAYER * this.players.length;
+      if (player === mvp) earned += MVP_POINTS_PER_PLAYER * team.length;
       member.points = Math.min(TOTAL_POINTS_CAP, member.points + earned);
       member.roomPoints = 0;
     }

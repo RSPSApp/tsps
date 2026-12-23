@@ -36,6 +36,13 @@ What live does, and where it comes from:
   place 2 ticks on, varbit and message box 4 ticks on, the player held meanwhile (t768 to t772).
 - **Feeding and burning.** The feed is kept. The sheep falls when the first box is continued and is dead
   3 ticks on; its bones are the player's alone. Bones burn in 3 ticks (t1128 to t1134, t1203 to t1206).
+  A player who walked up to the incinerator puts them in 2 ticks after the last step, one already there on the
+  click's tick (six rsprox.com recordings, e.g.
+  [157fad2b](https://rsprox.com/recordings/157fad2b7c7049c39bd04be6af5c4207/?from=203&to=234) t205 to t207, t215).
+- **Busy** (varbit 12393). On a tick after the prod that makes a sheep jump, the feed's box and the bones going in, or
+  with the bones after a walk; off with the dust, or as the box that ends the jump or the feeding closes, by its
+  continue or by another click (157fad2b t81 to t89, t103 to t116, t207 to t218;
+  [31ae2e18](https://rsprox.com/recordings/31ae2e183e8f41c5b7bbb6367b949c67/?from=1441&to=1457) t1455).
 - **Lost bones.** The journal goes back to "I must find the first sheep" while the bones are not carried
   (t1158), and the Wiki refuses another sheep of a colour only "while carrying that sheep's bones".
 - **Plague doubt.** "Are you sure it's the plague?" is said by the two accounts with Plague City and

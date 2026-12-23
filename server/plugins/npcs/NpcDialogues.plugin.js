@@ -835,7 +835,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
     const current = context.currentMenu;
     const history = context.menuHistory;
     if (/^same$/i.test(reference)) return current ? { menu: current, via: "same" } : "end";
-    if (/^without$/i.test(reference)) return current ? replyGoesUp(current) ?? otherOptionsOf(current) : "end";
+    if (/^without$/i.test(reference)) return current ? otherOptionsOf(current) : "end";
     if (/^other/i.test(reference)) return current ? replyGoesUp(current) ?? { menu: current, via: "other" } : "end";
     if (/^initial/i.test(reference)) return history[0] || context.pageInitialMenu
       ? { menu: history[0] ?? context.pageInitialMenu } : "end";
@@ -901,6 +901,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
   // (Charles's how-much menu after the buy-it-now Yes/No goes back to the drinks list); with nothing left above
   // (Cyreg Paddlehorn's "Okay, thanks." under Cyreg's first menu, In Search of the Myreque) the reply's own menu comes
   // back whole. An option that is no reply comes back as its jump says ("other" whole, "without" otherOptionsOf's).
+  // A "without" jump never goes up, whatever the option's words: "Yes, it wasn't so easy getting in here." is a topic of
+  // the spirits of the Elid's list.
   // `chosen` is the option that led down, as an "other options" notice has it.
   const replyGoesUp = (menu) => {
     const picked = context.branch?.menu === menu ? context.branch.option : undefined;

@@ -151,11 +151,8 @@ const has = (key) => (player) => player.getInventory().contains(ids()[key]);
 const coinsAtLeast = (n) => (player) => coins(player) >= n;
 const coinsBelow = (n) => (player) => coins(player) < n;
 const hasQuest = (player, name) => questNamed(name)?.isComplete(player) === true;
-/** Carried, worn or banked. */
-function owns(player, ...keys) {
-  const held = (container) => keys.some((key) => container?.contains?.(ids()[key]));
-  return held(player.getInventory()) || held(player.getEquipment()) || player.getBanks().some(held);
-}
+/** Carried, worn or banked; a bank placeholder is not the item. */
+const owns = (player, ...keys) => core().Bank.owns(player, keys.map((key) => ids()[key]));
 const spikeAndCoins = (key, price) => (player) => has(key)(player) && coins(player) >= price;
 const hunterKitTaken = (player) => player.getAttribute(HUNTER_KIT_ATTRIBUTE) === true;
 

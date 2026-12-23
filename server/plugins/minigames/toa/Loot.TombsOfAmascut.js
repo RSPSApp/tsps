@@ -218,8 +218,33 @@ function uniqueBoost(player, I) {
   return rules.reduce((value, rule) => (names.some((name) => rule.pattern.test(name)) ? value * rule.multiplier : value), 1);
 }
 
+/** Loot rolled for a member who was logged out, by the Player they left as. */
+const heldLoot = new WeakSet();
+
+/** Moves the loot rolled while a member was logged out to the Player they came back as. */
+function takeHeldLoot(player, previous) {
+  if (!heldLoot.delete(previous)) return;
+  for (const attribute of [ATTR_LOOT, ATTR_SARCOPHAGUS, ATTR_THREAD]) player.setAttribute(attribute, previous.getAttribute(attribute));
+  if (lootOf(player).some((entry) => entry.id === Shared.core().ItemIdentifiers.TUMEKENS_GUARDIAN)) {
+    // Once they are standing with their party again.
+    Shared.later(player, 1, () => deliverPet(player));
+  }
+}
+
 /**
- * Rolls every player's chest for a finished raid. Returns { uniqueWinner, uniqueId, petWinner }.
+ * The pet appears at raid completion rather than waiting in the chest; Pets owns the duplicate policy and the follower
+ * spawn. Only the pet is rolled here: the rest of the loot reaches the collection log when it is claimed (logClaimed).
+ */
+function deliverPet(player) {
+  const { TUMEKENS_GUARDIAN } = Shared.core().ItemIdentifiers;
+  const pet = [{ id: TUMEKENS_GUARDIAN, amount: 1 }];
+  Shared.api().emitCustomEvent("npc-drops:roll", { player, drops: pet });
+  if (pet.length === 0) setLoot(player, lootOf(player).filter((entry) => entry.id !== TUMEKENS_GUARDIAN));
+}
+
+/**
+ * Rolls every player's chest for a finished raid, a member logged out for now included: theirs waits for their return
+ * (takeHeldLoot). Returns { uniqueWinner, uniqueId, petWinner }.
  * `raid.forcedLoot` ({ player, unique, pet }, set by ::toaskiptoreward) guarantees that player a
  * unique (`unique`: an item id, or true for one picked by the usual weights) and/or the pet.
  * Boosted (uniqueBoost), a raider's points count that many times towards the unique: the chance
@@ -228,7 +253,7 @@ function uniqueBoost(player, I) {
  */
 function rollRaidLoot(raid) {
   const I = Shared.core().ItemIdentifiers;
-  const players = raid.players.slice();
+  const players = raid.roll?.() ?? raid.players.slice();
   const pointsOf = (player) => raid.lootPoints(player);
   const raidLevel = raid.raidLevel;
   // Wiki (Mod Ash): the points of those who left still count towards the unique; if it's theirs,
@@ -283,14 +308,8 @@ function rollRaidLoot(raid) {
     const capped = loot.slice(0, player === petWinner ? LOOT_SLOTS - 1 : LOOT_SLOTS);
     if (player === petWinner) capped.push({ id: I.TUMEKENS_GUARDIAN, amount: 1 });
     setLoot(player, capped);
-    if (player === petWinner) {
-      // The pet appears at raid completion rather than waiting in the chest; Pets owns
-      // the duplicate policy and the follower spawn. Only the pet is rolled here: the rest of
-      // the loot reaches the collection log when it is claimed (logClaimed).
-      const pet = [{ id: I.TUMEKENS_GUARDIAN, amount: 1 }];
-      Shared.api().emitCustomEvent("npc-drops:roll", { player, drops: pet });
-      if (pet.length === 0) setLoot(player, lootOf(player).filter((entry) => entry.id !== I.TUMEKENS_GUARDIAN));
-    }
+    if (!raid.players.includes(player)) heldLoot.add(player);
+    else if (player === petWinner) deliverPet(player);
   }
   return { uniqueWinner, uniqueId, petWinner };
 }
@@ -373,6 +392,7 @@ module.exports = {
   logClaimed,
   hasRewards,
   destroyRewards,
+  takeHeldLoot,
   commonTable,
   uniqueTable,
   uniqueChancePercent,

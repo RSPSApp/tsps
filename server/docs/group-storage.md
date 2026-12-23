@@ -81,9 +81,12 @@ opens, an entry the player's save doesn't hold is undone: "Your last group stora
 saved, so they were undone." *(ours)*
 
 - What was withdrawn goes back into the storage, and what was deposited leaves it.
-- What another member has since taken comes out of the player's own inventory, bank or worn items.
+- What another member has since taken is owed by the player, out of their own inventory, bank or worn items, never
+  out of what others put in since. *(ours)* What they can't cover stays owed, and is taken at a later login or when
+  they next open a storage (`plugins/persistence/SettleJournal.js`, shared with a clan's coffer).
 - What the storage has no place for, as it is full or its group has ended, goes to the player.
 - The last two are kept as an entry in turn, until the player's save has them.
+- Several storages are one sum: what one gives the player can make up for another, and so can a clan's coffer.
 - Entries belong to the storage, so a player who has left the group is settled in the same way.
 
 ## The interface
@@ -127,5 +130,6 @@ arrive as the group ends.
 | `grouping:changed` | listened | re-checks an open session, and ends a disbanded group's storage |
 | `interface:closed`, logout | listened | end the session without saving |
 | `player:bootstrap-complete` | listened | settles the player's journal entries |
+| `journals:settle` `{ player, settled }` | both | a storage or a clan's coffer asks the other to settle first, when the player hasn't enough to make up for theirs; `settled` false: it couldn't |
 
 Tests: `server/tests/group-storage.test.cjs` and `server/tests/group-storage-recovery.test.cjs`.

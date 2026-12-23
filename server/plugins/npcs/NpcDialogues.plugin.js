@@ -23,8 +23,8 @@
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
  * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
- * before the next step. Line, choice, action and hook events carry `startedOn`, the tile the
- * player stood on as the talk began (world/LastClick.js). "npc-dialogue:start" plays a named variant on demand
+ * before the next step. Line, choice, action and hook events carry `startedOn`, the tile the player stood on as the talk
+ * began (world/LastClick.js). "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
  * with versions emits "npc-dialogue:shop" ({ player, npcId, target, shops, shop }) to pick one.

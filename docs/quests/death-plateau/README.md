@@ -18,6 +18,20 @@ Harold's IOU, stone balls, Saba's cave, Tenzing/Dunstan chain and the secret tra
 ## Findings
 
 - **fixed** Shared dialogue runner now continues explicitly true linear sibling conditions.
+- **fixed** The quest starts, and moves on at Eohric and Harold, with the line live moves it on; leaving the talk before that line, or giving another answer, changes nothing. Tenzing's boots come with "OK, I'll get those for you."
+
+## Public recordings
+
+All on rsprox.com, normal worlds, each playing the whole quest. The first two have the ticks the section below
+gives for local 1001683 and local 1001800, so they are the same recordings.
+
+| Recording | Date | Revision | World | Ticks |
+| --- | --- | --- | --- | --- |
+| [3fcb0403](https://rsprox.com/recordings/3fcb0403010546d3b54fd899e04a13cc/?from=2230&to=2267#t2267) | 2026-11-02 | 241 | 406 | 2230-3867 |
+| [8fd9be94](https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=23900&to=23925#t23925) | 2026-11-05 | 242 | 306 | 23900-25431 |
+| [105a3ef2](https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=9680&to=9713#t9713) | 2026-11-17 | 242 | 358 | 9680-11425 |
+| [dd560675](https://rsprox.com/recordings/dd5606754e6e443e95fc6a6ff5bd0e10/?from=4860&to=4886#t4886) | 2026-12-11 | 243 | 516 | 4860-6414 |
+| [617bcca1](https://rsprox.com/recordings/617bcca175814499a883d0959ff2959c/?from=2200&to=2233#t2233) | 2026-12-14 | 243 | 622 | 2200-3595 |
 
 ## Runs
 
@@ -48,6 +62,13 @@ ticks below are 1001800's. Where these differ from the Wiki transcript, the Wiki
 - **Varp 314** only ever takes 0, 10, 20, 30, 40, 50, 55, 60, 70 and 80. The balls placed set 70 (tick 24537), and
   Saba, Tenzing, Dunstan, the map and the scouting change nothing until 80. The plugin keeps its finer saved
   stages (65-78) and sends all of them as 70 (`varpValue`). Quest Helper keys its last section on 70.
+- **Stage lines** (all five public recordings agree; ticks of 617bcca1): 10 with Denulth's "Well citizen, the
+  Prince is fond of puzzles..." and the "You've started a new quest" message (2233), 20 with Eohric's "Harold is
+  staying at the Toad and Chicken." (2291), 30 with Harold's "I don't want to talk about it!" (2380), 40 with
+  Eohric's "Hmm. Harold has got in trouble..." (2438). The climbing boots are in the pack with the player's "OK, I'll
+  get those for you." (2945); Tenzing's box about them comes two lines later (2952).
+  With a full pack they drop to the floor: the Wiki's transcript says of the replacement pair "Drops to floor with no
+  inventory space."; the first pair does the same here (inferred). No public recording shows a full pack.
 - **Hand-over boxes.** Each hand-over is an item box: objectbox 193 with the item, or objectbox_double 11 for the iron
   bar with the climbing boots and for the trout with the bread. The knocks and "Harold is so drunk..." use
   messagebox 229. Live sends the line to chat together with the box (gamemessage plus mesbox). "Harold has given

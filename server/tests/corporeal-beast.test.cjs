@@ -300,15 +300,15 @@ test('melee and ranged deal half unless a Corpbane weapon stabs; magic is full',
 });
 
 test('a blow on it is halved and counted on the overlay', () => {
-  const { CombatType } = PluginManager.getCoreApi();
+  const { CombatType, HitDamage, HitMask } = PluginManager.getCoreApi();
   const corp = fakeNpc(319, 2994, 4253);
   const player = fakePlayer({ x: 2990, y: 4255 });
   player.getEquipment = () => ({ getItems: () => [] });
   player.getFightType = () => ({ getBonusType: () => 1 });
-  const parts = [{ value: 30, getDamage() { return this.value; }, setDamage(v) { this.value = v; } }];
-  const hit = { getAttacker: () => player, getCombatType: () => CombatType.MELEE, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].value };
+  const parts = [new HitDamage(30, HitMask.RED)];
+  const hit = { getAttacker: () => player, getCombatType: () => CombatType.MELEE, getHits: () => parts, updateTotalDamage() {}, getTotalDamage: () => parts[0].getDamage() };
   hooks.hitModify.forEach((handler) => handler({ npc: corp, hit }));
-  assert.equal(parts[0].value, 15);
+  assert.equal(parts[0].getDamage(), 15);
   assert.equal(player.varbits.get(999), 15);
   hooks.hitModify.forEach((handler) => handler({ npc: corp, hit }));
   assert.equal(player.varbits.get(999), 22, 'it adds up');

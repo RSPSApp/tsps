@@ -123,7 +123,14 @@ function onHit({ npc, hit }) {
   const attacker = hit.getAttacker?.();
   if (!attacker?.isPlayer?.()) return;
   if (halved(attacker, hit.getCombatType())) {
-    for (const part of hit.getHits()) part.setDamage(Math.floor(part.getDamage() / 2));
+    // The hits arrive cut to its hitpoints: half of that cut could never take the last one. So the roll is halved
+    // (multiplyDamage), and the parts share what the full hit would have dealt, as protection prayers do in core.
+    const parts = hit.getHits();
+    let left = parts.reduce((sum, part) => sum + part.getDamage(), 0);
+    for (const part of parts) {
+      part.multiplyDamage(0.5, left);
+      left -= part.getDamage();
+    }
     hit.updateTotalDamage();
   }
   const damage = Math.min(hit.getTotalDamage(), npc.getHitpoints());

@@ -1,6 +1,6 @@
 // Run after `yarn build`: node --test tests/hardcore-ironman-death.test.cjs
 // A Hardcore's death counts whichever plugin takes the respawn (#7828): every plugin loaded, a real
-// Player, and the real PlayerDeathTask.
+// Player, and a death as the game starts it.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -12,7 +12,6 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
-const { PlayerDeathTask } = require("../dist/game/task/impl/PlayerDeath");
 
 const Groups = require("../plugins/interface/Grouping.plugin")._test.Store;
 const GroupIronman = require("../plugins/modes/GroupIronman.plugin")._test;
@@ -68,11 +67,12 @@ function hardcore(t, mode = "hardcore") {
   return player;
 }
 
+/** The whole death: Death's Office only takes a grave whose owner is dying, which a bare PlayerDeathTask never says. */
 function die(player) {
-  const task = new PlayerDeathTask(player);
-  task.setRunning(true);
-  for (let tick = 0; tick < 5; tick++) task.execute();
-  assert.equal(task.isStopped(), true);
+  player.appendDeath();
+  assert.equal(player.isDyingReturn(), true);
+  for (let tick = 0; tick < 6; tick++) core.TaskManager.process();
+  assert.equal(player.isDyingReturn(), false);
 }
 
 function modeOf(player) {

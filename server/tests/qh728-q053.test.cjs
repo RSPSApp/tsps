@@ -57,7 +57,6 @@ function setup() {
   const variants = [];
   const conditions = [];
   const objectHandlers = [];
-  const npcDeathHandlers = [];
   const loginHandlers = [];
   const logoutHandlers = [];
   const itemOnItem = [];
@@ -92,7 +91,7 @@ function setup() {
     onItemOnObject(handler) { itemOnObject.push(handler); },
     onItemAction(name, actions) { itemActions.set(name, actions); },
     onObjectInteraction(handler) { objectHandlers.push(handler); },
-    onNpcDeath(handler) { npcDeathHandlers.push(handler); },
+    onNpcDeath() {},
     onNpcInteraction(name, actions) { npcInteractions.set(name, actions); },
     onPlayerLogin(handler) { loginHandlers.push(handler); },
     onPlayerLogout(handler) { logoutHandlers.push(handler); },
@@ -286,12 +285,6 @@ function setup() {
     completeQuest(key) { completedQuests.add(key); },
     login(targetPlayer = player) { for (const handler of loginHandlers) handler({ player: targetPlayer }); },
     logout() { for (const handler of logoutHandlers) handler({ player }); },
-    killGlod() {
-      const npc = spawned.find((entry) => entry.id === core.NpcIdentifiers.GLOD);
-      assert.ok(npc, 'Glod was not spawned at the grown beanstalk');
-      for (const handler of npcDeathHandlers) handler({ killer: player, npc, npcId: npc.id });
-      return npc;
-    },
   };
 }
 
@@ -434,12 +427,10 @@ function routeToCompletion(h) {
   assert.equal(stage(), 8);
   h.onObject(I.WATERING_CAN_8_, O.BEAN_MOUND);
   assert.equal(stage(), 9);
-  assert.ok(h.spawned.some((npc) => npc.id === N.GLOD), 'watering spawns the owned Glod');
+  assert.ok(!h.spawned.some((npc) => npc.id === N.GLOD), 'Glod waits until the player climbs to him');
 
-  // Glod's drop table drops the golden goblin, not this plugin; the fixture picks it up.
-  h.killGlod();
-  assert.equal(stage(), 10);
-  assert.deepEqual(h.groundItems, []);
+  // The climb, his fight, his drop and the stage it sets are grim-tales-glod.test.cjs; the fixture wins it.
+  h.quest.setStage(h.player, 10);
   h.give(I.GOLDEN_GOBLIN, 1);
 
   // Golden goblin hand-in.

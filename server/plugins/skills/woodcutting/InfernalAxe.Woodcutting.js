@@ -74,7 +74,8 @@ function tryBurnLog(player, axeId, logId) {
   player.getPacketSender().sendSoundEffect(core.Sound.FIRE_SUCCESSFUL.getId(), 1, 0, 1);
   useCharge(player, item);
   // A league's Burn tasks hear it, though no log is made (the 5 November 2020 update: "any of the standard Infernal tools").
-  api.emitCustomEvent("league:log-burnt", { player, itemId: logId, amount: 1, tasks: true });
+  // `source`: not burnt by hand, so Shattered Relics' Hot On The Trail (the Wiki: logs burned when Firemaking, and Slash & Burn's) skips it.
+  api.emitCustomEvent("league:log-burnt", { player, itemId: logId, amount: 1, tasks: true, source: "infernal" });
   return true;
 }
 

@@ -21,7 +21,7 @@ before(async () => {
   PM.loadFromDirectory(path.resolve(__dirname, '../plugins'));
   core = PM.getCoreApi();
   const observer = PM.createApi('InfernalToolsMadeObserver');
-  observer.onCustomEvent('league:log-burnt', (e) => heard.push(['burnt', e.itemId, e.amount, e.tasks]));
+  observer.onCustomEvent('league:log-burnt', (e) => heard.push(['burnt', e.itemId, e.amount, e.tasks, e.source]));
   observer.onCustomEvent('items:made', (e) => heard.push(['made', e.itemId, e.amount]));
   PM.emitServerStartup({});
 });
@@ -44,7 +44,7 @@ test('a log the infernal axe burns is a lit log for the Burn tasks; one that is 
   const I = core.ItemIdentifiers;
   const p = holder(t, I.INFERNAL_AXE);
   assert.equal(InfernalAxe.tryBurnLog(p, I.INFERNAL_AXE, I.YEW_LOGS), true);
-  assert.deepEqual(heard, [['burnt', I.YEW_LOGS, 1, true]]);
+  assert.deepEqual(heard, [['burnt', I.YEW_LOGS, 1, true, 'infernal']], 'marked as not burnt by hand');
   heard.length = 0;
   t.mock.method(Math, 'random', () => 0.5);
   assert.equal(InfernalAxe.tryBurnLog(p, I.INFERNAL_AXE, I.YEW_LOGS), false);

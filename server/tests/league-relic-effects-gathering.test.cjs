@@ -434,7 +434,7 @@ test("Lumberjack: with the axe, a second chance, logs burnt, fletched or banked 
   assert.equal(gather(who.relic, I.LOGS, 1, Skill.WOODCUTTING, 25).stored, 1, "burnt: no log anywhere");
   assert.equal(banked(who.relic, I.LOGS), 0);
   assert.ok(xp(who.relic, Skill.FIREMAKING) > firemaking, "the Firemaking XP");
-  assert.deepEqual(lit.splice(0), [[who.relic, I.LOGS, 1, true]], "a lit log for the Burn tasks (ours: no recording of the axe)");
+  assert.deepEqual(lit.splice(0), [[who.relic, I.LOGS, 1, true]], "a lit log for the Burn tasks (rsprox 234/3275 tick 5802)");
   const toggle = itemActions.get("Echo axe").Toggle;
   toggle({ player: who.relic });
   assert.equal(who.relic.messages.at(-1), "Your Echo axe will now fletch logs into arrowshafts when woodcutting.", "Wiki Transcript:Echo axe");

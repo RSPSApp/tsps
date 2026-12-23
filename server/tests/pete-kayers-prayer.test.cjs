@@ -335,7 +335,18 @@ function plain(p) {
   return save;
 }
 
+/** Holds the clock still: the antifire and Vengeance timers run on real seconds, and a busy machine takes some. */
+function holdClock(t) {
+  for (const clock of [performance, Date]) {
+    const at = clock.now();
+    const own = Object.getOwnPropertyDescriptor(clock, "now");
+    clock.now = () => at;
+    t.after(() => (own ? Object.defineProperty(clock, "now", own) : delete clock.now));
+  }
+}
+
 test("a save made in a challenge is the one made just before it, but for the tile", async (t) => {
+  holdClock(t);
   const f = actor(t);
   const { Item, ItemIdentifiers: Ids, Skill, WeaponInterfaceManager } = core;
   const skills = f.p.getSkillManager();

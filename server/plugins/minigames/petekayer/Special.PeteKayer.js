@@ -3,8 +3,8 @@
  * tell it. Stage 1: Blink falls to a godsword special with a granite maul special straight after it. Stage 2: five
  * opponents pray against the weapon they see, so each has to be switched to and struck with in one go. Stage 3: Kevin
  * sees it a tick sooner, and has to be caught out five times. After that he can be practised on for as long as the
- * player likes, with or without his prayers and his moving about. The words and numbers are in
- * data/pete-kayers-challenges.json.
+ * player likes, with or without his prayers and his moving about; a player who has done it all before can ask Pete for
+ * that straight away. The words and numbers are in data/pete-kayers-challenges.json.
  */
 const Common = require("./Common.PeteKayer");
 const Session = require("./Session.PeteKayer");
@@ -64,7 +64,7 @@ function kitOf({ row, stage }) {
 
 function begin(session) {
   const given = [...session.row.items, ...armoury()].map(([, , id]) => id);
-  Object.assign(session, { handsOut: withDoses(Common.core, given), foes: [], process, talkTo: explainAgain, practising: false, prays: true, roams: true });
+  Object.assign(session, { handsOut: withDoses(Common.core, given), foes: [], process, practising: false, prays: true, roams: true });
   session.pete = Session.spawn(session, npcId(data.arenaPete), data.arena.pete, SOUTH);
   startStage(session, COMBO);
 }
@@ -82,13 +82,14 @@ function startStage(session, stage) {
   Session.refill(player);
   handKit(session);
   session.prayed = threat(player);
+  session.talkTo = stage === PRACTICE ? offerLeave : askPete;
   session.foes = stageOf(session).foes.map(([name, tile]) => {
     const npc = Session.spawn(session, npcId(name), tile, SOUTH);
     npc.setFlag("combat:no-retaliate", true);
     standing.add(npc);
     return { npc, prayer: null, falls: null, down: 0 };
   });
-  Talk.converse(session, stageOf(session).talk);
+  Talk.converse(session, stage === PRACTICE ? practice.opening : stageOf(session).talk);
 }
 
 function setStage(session, stage) {
@@ -107,7 +108,24 @@ function explainAgain(session) {
   Talk.repeat(session, stageOf(session).talk);
 }
 
+/** Wiki (25 November 2026): to the extended training "straight away, provided you've completed it". */
+function askPete(session) {
+  if (!Common.saved(session.player, data.challenges[NAME].complete)) return explainAgain(session);
+  const { explain, training, leave } = practice.ask;
+  Talk.converse(session, [], { options: [
+    [explain, () => explainAgain(session)],
+    [training, () => train(session)],
+    [leave, () => Session.end(session.player)],
+  ] });
+}
+
+function train(session) {
+  for (const { npc } of session.foes) Session.despawn(session, npc);
+  startStage(session, PRACTICE);
+}
+
 function process(session) {
+  if (session.fallen) recover(session);
   fillEnergy(session.player);
   watch(session);
   if (!Talk.listening(session) && !session.briefed) {
@@ -116,6 +134,12 @@ function process(session) {
   }
   for (const foe of [...session.foes]) live(session, foe);
   if (session.foes.length === 0) startStage(session, session.stage + 1);
+}
+
+/** Nobody here strikes the player, but nobody is to be stuck at 0 hitpoints either, where the server takes no clicks. */
+function recover(session) {
+  session.fallen = false;
+  Session.refill(session.player);
 }
 
 function fillEnergy(player) {

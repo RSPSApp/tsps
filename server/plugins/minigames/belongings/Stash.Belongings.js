@@ -72,9 +72,16 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
       player.setVenomed(false);
     }
     clear(player);
+    turnOffSpecial(player);
     stopTimers(player);
     player.setHasVengeance(false);
     onHeld(player);
+  }
+
+  /** A special lit for the weapon in hand goes out with that weapon, as it does when a player changes weapon. */
+  function turnOffSpecial(player) {
+    player.setSpecialActivated(false);
+    player.getPacketSender().sendSpecialAttackState(false);
   }
 
   /**
@@ -253,6 +260,7 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     const book = MagicSpellbook[stash.spellbook] ?? MagicSpellbook.NORMAL;
     player.setSpellbook(book);
     player.getPacketSender().sendTabInterface(6, book.getInterfaceId());
+    turnOffSpecial(player);
     player.setSpecialPercentage(stash.special ?? 100);
     CombatSpecial.updateBar(player);
     CombatSpecial.ensureRestoreTask(player); // Theirs stopped when the game filled it.

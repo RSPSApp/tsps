@@ -246,7 +246,7 @@
       "unfrozen": "I'm unfrozen!",
       "tooFar": "Moving too far away will remove my freeze!"
     },
-    "tooFarMessage": "Moving further than ten tiles away from your opponent will remove their freeze."
+    "tooFarMessage": "<col=ef1020>Moving further than ten tiles away from your opponent will remove their freeze.</col>"
   },
   "special": {
     "kitEnum": 6015,
@@ -299,12 +299,18 @@
     "won": [
       ["pvptut_tutor_instance", "Amazing! Your opponent couldn't see the weapon until it was too late."],
       ["pvptut_tutor_instance", "Feel free to practice with various weapons or try to mimic what you can see around you!"],
-      [null, "You've completed the Special Attack challenge! You can continue to practice against your sparring partner, with or without movement and prayers, if you wish."]
+      [null, "<col=ef1020>You've completed the Special Attack challenge! You can continue to practice against your sparring partner, with or without movement and prayers, if you wish.</col>", "message"]
     ],
     "practice": {
       "partner": "Kevin",
       "roam": { "everyTicks": 4, "tiles": 3 },
-      "ask": { "stay": "I'd like to keep practising.", "leave": "Let me leave." },
+      "ask": {
+        "explain": "Can you explain the scenario?",
+        "training": "Can I start the extended training?",
+        "stay": "I'd like to keep practising.",
+        "leave": "Let me leave."
+      },
+      "opening": [["pvptut_tutor_instance", "Good luck...", "overhead"]],
       "notYet": "Finish Pete's challenge first.",
       "starts": "Your sparring partner starts to defend himself.",
       "stops": "Your sparring partner stops defending himself.",
@@ -347,8 +353,9 @@
     "Talk-to on Pete inside: in a stage he repeats what it asks for, in Prayer Protection he lets the player out once the seven are done, and in Combo Eating he can also be asked in the middle of the extended challenge",
     "special.stages reaction: the ticks an opponent needs to pray against a weapon he sees. The Wiki only says that in stage 2 the weapon and the special have to come almost together, and in stage 3 together",
     "special.comboTicks (how long the granite maul may follow the godsword), boastEvery, downTicks (how long a beaten opponent lies there) and where the opponents stand",
-    "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch; special.stack is how many of each arrow, knife and thrownaxe",
+    "special: from stage 2 the player carries the client's own list (enum 6015) with nothing wielded, less its rune pouch, which only Vengeance would need; special.stack is how many of each arrow, knife and thrownaxe",
     "special: a blow a stage asks for always hits, and in stages 1 and 2 beats the opponent whatever it hits; energy costs nothing; Talk-to on Pete hands the stage's kit again; missing in stage 3 doesn't set the count back",
+    "special.practice.ask: the Wiki says that a player who has completed the challenge can go straight to the extended training, not how; Pete is asked, in the words of Taste Vengeance's transcript",
     "special.practice: the client has the options and the score, but no source gives the lines, how he moves, or what counts (specials in a row that got past the prayer he had up; one made while he has none up counts for nothing, and two in one tick count once)"
   ]
 }

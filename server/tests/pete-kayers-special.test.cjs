@@ -11,6 +11,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ClientConnection } = require("../dist/net/NetworkBuilder");
+const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 const { AccuracyFormulasDpsCalc } = require("../dist/game/content/combat/formula/AccuracyFormulasDpsCalc");
 
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
@@ -25,7 +26,7 @@ const BESIDE_PETE = [3139, 3631];
 const INVENTORY = 149;
 const WEAPON = 3;
 const OPTIONS = 219;
-const [TALK_TO, ATTACK] = [1, 2];
+const [TALK_TO, ATTACK, QUICK_EXIT] = [1, 2, 3];
 const [START, , PRAYERS, MOVEMENT, STOP] = [1, 2, 3, 4, 5];
 
 let core;
@@ -141,19 +142,31 @@ function landing(npc) {
   return landed;
 }
 
-const NOBODY = "nobody";
 /** Clicks through what is being said, up to a choice. */
 async function listen(f) {
   const heard = [];
   for (let i = 0; i < 12 && box(f) >= 0 && box(f) !== OPTIONS; i++) {
     const line = f.p.getDialogueManager().getCurrent();
-    heard.push([line instanceof core.StatementDialogue ? NOBODY : line.getNpcId(), line.getText()]);
+    heard.push([line.getNpcId?.() ?? line.constructor.name, line.getText()]);
     await f.c.dispatch([{ type: "dialogue_continue", widgetId: (box(f) << 16) | (box(f) === 229 ? 4 : 5), childIndex: -1 }]);
     f.c.processTurnPackets();
   }
   return heard;
 }
-const lines = (talk) => talk.filter(([, , where]) => where !== "overhead").map(([who, text]) => [who === null ? NOBODY : D().getNpcId(who), text]);
+const lines = (talk) => talk.filter(([, , where]) => where === undefined).map(([who, text]) => [D().getNpcId(who), text]);
+
+async function askPete(f, session) {
+  f.p.setLocation(session.pete.getLocation().transform(1, 0));
+  await tick(f, session, npcOption(session.pete, TALK_TO));
+  for (let i = 0; i < 6 && box(f) < 0; i++) await tick(f, session);
+}
+
+const optionsOf = (f) => f.p.getDialogueManager().getCurrent().getOptions();
+/** Counted from 1, as the client does. */
+async function choose(f, option) {
+  await f.c.dispatch([{ type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: option }]);
+  f.c.processTurnPackets();
+}
 
 const beside = (f, npc) => f.p.setLocation(npc.getLocation().transform(0, -1));
 
@@ -475,7 +488,11 @@ test("caught out five times, not in a row, completes it, and Pete says so", asyn
   assert.equal(session.stage, PRACTICE);
   assert.equal(varbit(f, "pvptut_special_attack_complete"), 1);
   assert.deepEqual([stage(f), score(f)], [4, 0]);
-  assert.deepEqual(await listen(f), lines(special.won), "the last line is nobody's");
+  const [, , [, message]] = special.won;
+  assert.equal(f.messages.includes(message), false, "Pete is heard out first");
+  assert.deepEqual(await listen(f), lines(special.won));
+  await tick(f, session);
+  assert.deepEqual(f.messages.filter((text) => text === message), [message], "the last line is a message in the chat");
 });
 
 test("Kevin practises only once it is done, and does what his options say", async (t) => {
@@ -664,9 +681,7 @@ test("asked again in a stage, Pete repeats what it wants and hands its kit again
   const session = begin(f);
   await listen(f);
   const askAgain = async () => {
-    f.p.setLocation(session.pete.getLocation().transform(1, 0));
-    await tick(f, session, npcOption(session.pete, TALK_TO));
-    for (let i = 0; i < 6 && box(f) < 0; i++) await tick(f, session);
+    await askPete(f, session);
     return listen(f);
   };
   f.inv.setItem(0, new core.Item(-1, 0));
@@ -680,6 +695,257 @@ test("asked again in a stage, Pete repeats what it wants and hands its kit again
   assert.deepEqual(await askAgain(), lines(special.stages[1].talk.slice(1)));
   const count = (name) => [...f.inv.getItems(), ...f.p.getEquipment().getItems()].filter((item) => item?.getId() === id(name)).length;
   assert.deepEqual([count("br_voidwaker"), count("br_dragon_claws")], [1, 1], "and nothing twice");
+  await beatFive(f, session);
+  await listen(f);
+  assert.deepEqual(await askAgain(), [[D().getNpcId(data.arenaPete), "Do what you just did, but faster. I've brought in a more speedy foe."]], "without his praise");
+});
+
+test("a player who has completed it can go to Kevin's practice straight away, and no other", async (t) => {
+  const f = actor(t);
+  Common.saveVarbit(f.p, data.challenges[Special.NAME].complete, 1);
+  const session = begin(f);
+  await listen(f);
+  assert.equal(session.stage, 1, "it begins as it always does");
+  await askPete(f, session);
+  assert.deepEqual(optionsOf(f), [practice.ask.explain, practice.ask.training, practice.ask.leave]);
+  await choose(f, 1);
+  assert.deepEqual(await listen(f), lines(special.stages[0].talk.slice(1)));
+  await askPete(f, session);
+  const [blink] = npcs(session);
+  await choose(f, 2);
+  assert.deepEqual([stage(f), score(f)], [PRACTICE, 0]);
+  assert.deepEqual(npcs(session).map((npc) => npc.getDefinition().getName()), ["Kevin"]);
+  assert.equal(session.npcs.has(blink), false, "Blink is gone");
+  assert.equal(f.inv.getItems().some((item) => item?.getId() === id("br_voidwaker")), true, "with the whole list of weapons");
+  const [kevin] = npcs(session);
+  beside(f, kevin);
+  await tick(f, session, npcOption(kevin, START));
+  session.roams = false;
+  await catchKevin(f, session);
+  assert.equal(score(f), 1);
+  await askPete(f, session);
+  assert.deepEqual(optionsOf(f), [practice.ask.stay, practice.ask.leave]);
+
+  const g = actor(t);
+  const other = begin(g);
+  await listen(g);
+  await askPete(g, other);
+  assert.deepEqual(await listen(g), lines(special.stages[0].talk.slice(1)), "Pete only explains to one who hasn't");
+});
+
+test("a special lit before the challenge or in it is out when the weapons change hands", async (t) => {
+  const { DRAGON_DAGGER } = core.ItemIdentifiers;
+  const { emitCustomEvent } = PM;
+  // The obsidian armour's effect assigns the weapon again whenever the equipment changes, which with empty hands puts a
+  // special out. A world can be without that plugin, so the second round is.
+  for (const heard of [true, false]) {
+    const f = actor(t);
+    f.p.getEquipment().setItem(WEAPON, new core.Item(DRAGON_DAGGER, 1));
+    core.WeaponInterfaceManager.assign(f.p);
+    const light = async () => {
+      await f.c.dispatch([specialOrb()]);
+      f.c.processTurnPackets();
+      assert.equal(f.p.isSpecialActivated(), true);
+    };
+    const changeHands = (change) => {
+      const event = t.mock.method(PM, "emitCustomEvent", function (name, ...rest) {
+        return !heard && name === "equipment:changed" ? undefined : emitCustomEvent.call(this, name, ...rest);
+      });
+      const result = change();
+      event.mock.restore();
+      return result;
+    };
+    await light();
+    const session = changeHands(() => begin(f));
+    assert.equal(f.p.isSpecialActivated(), false, `coming in, ${heard}`);
+    await listen(f);
+    if (wielded(f) !== id("br_ags")) await tick(f, session, wield("br_ags"));
+    await light();
+    const sent = [];
+    const { sendSpecialAttackState } = f.sender;
+    f.sender.sendSpecialAttackState = function (on) {
+      sent.push(on);
+      return sendSpecialAttackState.call(this, on);
+    };
+    changeHands(() => Session.end(f.p));
+    assert.deepEqual([wielded(f), f.p.isSpecialActivated(), sent.at(-1)], [DRAGON_DAGGER, false, false], `going out, ${heard}`);
+  }
+});
+
+test("a logout in the middle of a stage takes the player's own things along, and none of the kit", async (t) => {
+  for (const wanted of [2, 3]) {
+    const f = actor(t);
+    f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
+    f.p.getEquipment().setItem(WEAPON, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));
+    const session = await reach(f, wanted);
+    await listen(f);
+    await tick(f, session, ...strike("br_voidwaker", npcs(session)[0]));
+    const own = [[[core.ItemIdentifiers.COAL, 3]], [[core.ItemIdentifiers.DRAGON_DAGGER, 1]]];
+    const things = (...containers) => containers.map((items) => items.filter((item) => item?.getId() > 0).map((item) => [item.getId(), item.getAmount()]));
+    const save = PlayerSave.fromPlayer(f.p);
+    assert.deepEqual(things(save.getInventory(), save.getEquipment()), own, "a save made there");
+    f.p.onLogout();
+    assert.equal(session.over, true);
+    assert.deepEqual(things(f.inv.getItems(), f.p.getEquipment().getItems()), own);
+  }
+});
+
+/** Everything of the player's own that a challenge holds for them, as they left it: 3 coal, a dragon dagger, 40% special energy. */
+const OWN_ENERGY = 40;
+function outsider(t) {
+  const f = actor(t);
+  f.inv.setItem(0, new core.Item(core.ItemIdentifiers.COAL, 3));
+  f.p.getEquipment().setItem(WEAPON, new core.Item(core.ItemIdentifiers.DRAGON_DAGGER, 1));
+  f.p.setSpecialPercentage(OWN_ENERGY);
+  return f;
+}
+const things = (...containers) => containers.map((items) => items.filter((item) => item?.getId() > 0).map((item) => [item.getId(), item.getAmount()]));
+function ownAgain(f, what) {
+  const own = [[[core.ItemIdentifiers.COAL, 3]], [[core.ItemIdentifiers.DRAGON_DAGGER, 1]]];
+  assert.deepEqual(things(f.inv.getItems(), f.p.getEquipment().getItems()), own, what);
+  assert.equal(f.p.getSpecialPercentage(), OWN_ENERGY, what);
+  assert.equal(f.p.isSpecialActivated(), false, what);
+  assert.equal(f.p.getCombat().getTarget() === null, true, what);
+}
+
+/** The player who logs in after a logout is a new one, read from the save. */
+function loggedInAgain(t, f) {
+  const g = actor(t);
+  PlayerSave.fromPlayer(f.p).applyToPlayer(g.p);
+  return g;
+}
+
+/** Up to five steps back in a straight line, so an arrow is in the air for a while. */
+function awayFrom(session, npc) {
+  let at = npc.getLocation().clone();
+  for (let steps = 0; steps < 5 && Session.free(session, at, 0, -1); steps++) at = at.transform(0, -1);
+  assert.equal(at.getDistance(npc.getLocation()) >= 2, true);
+  return at;
+}
+
+/** Stages left in the middle of something, each up to the click that starts it. */
+const HALF_WAY = {
+  "between the godsword and the maul": async (f) => {
+    const session = await reach(f, 1);
+    const [blink] = npcs(session);
+    beside(f, blink);
+    for (let i = 0; i < 12 && session.opened === null; i++) await tick(f, session, ...(f.p.isSpecialActivated() ? [] : [specialOrb]), attack(blink));
+    assert.notEqual(session.opened, null);
+    return session;
+  },
+  "with the bow's arrows in the air": async (f) => {
+    const session = await reach(f, 2);
+    await listen(f);
+    await tick(f, session, wield("fake_dragon_arrow"));
+    await lull(f, session);
+    const [foe] = session.foes;
+    f.p.setLocation(awayFrom(session, foe.npc));
+    await tick(f, session, ...strike("br_darkbow", foe.npc));
+    assert.notEqual(foe.falls, null, "the blow that beats him is on its way");
+    assert.equal(foe.npc.getHitpoints() > 0, true);
+    return session;
+  },
+  "with the claws' second pair to come": async (f) => {
+    const session = await reach(f, 2);
+    await listen(f);
+    await lull(f, session, "br_magic_bow");
+    const [foe] = session.foes;
+    beside(f, foe.npc);
+    await tick(f, session, ...strike("br_dragon_claws", foe.npc));
+    assert.notEqual(foe.falls, null);
+    return session;
+  },
+  "with a special lit and four of five done": async (f) => {
+    const session = await reach(f, 3);
+    await listen(f);
+    for (let i = 0; i < 4; i++) await catchKevin(f, session);
+    await tick(f, session, wield("br_abyssal_whip"), specialOrb);
+    assert.deepEqual([score(f), f.p.isSpecialActivated()], [4, true]);
+    return session;
+  },
+  "as the last one is caught": async (f) => {
+    const session = await reach(f, 3);
+    await listen(f);
+    for (let i = 0; i < 5; i++) await catchKevin(f, session);
+    assert.equal(session.stage, PRACTICE);
+    return session;
+  },
+};
+const WAYS_OUT = {
+  "Quick-exit": (f, session) => tick(f, session, npcOption(session.pete, QUICK_EXIT)),
+  "a logout": (f) => f.p.onLogout(),
+  "being moved elsewhere": (f) => { f.p.moveTo(new core.Location(3222, 3218, 0)); core.AreaManager.process(f.p); },
+};
+
+for (const [moment, get] of Object.entries(HALF_WAY)) {
+  test(`left ${moment}, the challenge ends there, and starts from the beginning the next time`, async (t) => {
+    for (const [way, leave] of Object.entries(WAYS_OUT)) {
+      const what = `${moment}, by ${way}`;
+      const f = outsider(t);
+      const session = await get(f);
+      const done = Common.saved(f.p, data.challenges[Special.NAME].complete);
+      assert.equal(done, session.stage === PRACTICE ? 1 : 0, what);
+      const left = npcs(session);
+      if (way === "Quick-exit") beside(f, session.pete);
+      await leave(f, session);
+      assert.equal(session.over, true, what);
+      ownAgain(f, what);
+      // What was still on its way lands on nobody.
+      const experience = core.Skill.values().map((skill) => f.p.getSkillManager().getExperience(skill));
+      for (let i = 0; i < 6; i++) {
+        core.TaskManager.process();
+        f.p.setNeedsPlacement(false);
+        cycle++;
+        for (const npc of left) npc.process();
+        if (way !== "a logout") f.p.process();
+      }
+      ownAgain(f, `${what}, a while later`);
+      assert.deepEqual(core.Skill.values().map((skill) => f.p.getSkillManager().getExperience(skill)), experience, what);
+      assert.equal(Common.saved(f.p, data.challenges[Special.NAME].complete), done, what);
+
+      const g = way === "a logout" ? loggedInAgain(t, f) : f;
+      ownAgain(g, `${what}, back again`);
+      assert.equal(Common.saved(g.p, data.challenges[Special.NAME].complete), done, what);
+      g.p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
+      const again = begin(g);
+      assert.equal(again === session, false);
+      await listen(g);
+      assert.deepEqual([stage(g), score(g), again.opened, again.foes.length, g.p.getSpecialPercentage()], [1, 0, null, 1, 100], what);
+      assert.equal(npcs(again)[0].getHitpoints(), npcs(again)[0].getDefinition().getHitpoints(), what);
+      await beatBlink(g, again);
+      assert.equal(again.stage, 2, `${what}: it can be played again`);
+      Session.end(g.p);
+      ownAgain(g, `${what}, the second time`);
+    }
+  });
+}
+
+test("a teleport in the middle of a special goes nowhere, and the special counts", async (t) => {
+  const f = outsider(t);
+  const session = await HALF_WAY["with the bow's arrows in the air"](f);
+  const at = f.p.getLocation().clone();
+  const spell = D().getComponentId("magic_spellbook:teleport_home_standard");
+  assert.ok(spell > 0);
+  await tick(f, session, () => ({ type: "widget_action", widgetId: spell, groupId: spell >>> 16, childId: spell & 0xffff, buttonNum: 1, slot: -1, itemId: -1 }));
+  assert.equal(f.p.isTeleportingReturn(), false);
+  await wait(f, session, 8);
+  assert.equal(f.p.getLocation().equals(at), true);
+  assert.equal(session.over, false);
+  assert.equal(session.foes.length, 4);
+});
+
+test("at no hitpoints in the middle of a special, nobody dies: the player is back to full and goes on", async (t) => {
+  const f = outsider(t);
+  const session = await HALF_WAY["with the bow's arrows in the air"](f);
+  f.p.setAttribute("dev:mortal", true);
+  f.p.decrementHealth(new core.HitDamage(200, core.HitMask.RED));
+  assert.equal(f.p.getHitpoints(), 0);
+  await wait(f, session, 8);
+  assert.equal(f.p.getHitpoints(), 99);
+  assert.equal(session.over, false);
+  assert.equal(session.foes.length, 4, "the blow already struck counts");
+  await beatFive(f, session);
+  assert.equal(session.stage, 3);
 });
 
 test("once it is done Pete offers more practice or the way out", async (t) => {
@@ -687,12 +953,9 @@ test("once it is done Pete offers more practice or the way out", async (t) => {
   const session = await reach(f, PRACTICE);
   await listen(f);
   const ask = async (option) => {
-    f.p.setLocation(session.pete.getLocation().transform(1, 0));
-    await tick(f, session, npcOption(session.pete, TALK_TO));
-    for (let i = 0; i < 6 && box(f) < 0; i++) await tick(f, session);
-    assert.deepEqual(f.p.getDialogueManager().getCurrent().getOptions(), [practice.ask.stay, practice.ask.leave]);
-    await f.c.dispatch([{ type: "dialogue_continue", widgetId: (OPTIONS << 16) | 1, childIndex: option }]);
-    f.c.processTurnPackets();
+    await askPete(f, session);
+    assert.deepEqual(optionsOf(f), [practice.ask.stay, practice.ask.leave]);
+    await choose(f, option);
   };
   await ask(1);
   assert.equal(session.over, false);

@@ -116,8 +116,8 @@ do the fuller brews its doses pour into.
 ## Special Attacks
 
 `Special.PeteKayer.js`. Stage 1 has the row's own kit, an Armadyl godsword and a granite maul. After it the player
-carries the client's list for this challenge (enum 6015) with nothing wielded, less its rune pouch. Special energy
-costs nothing here.
+carries the client's list for this challenge (enum 6015) with nothing wielded, less its rune pouch (see Not done).
+Special energy costs nothing here.
 
 | Stage | Opponents | Ends with |
 | --- | --- | --- |
@@ -129,12 +129,14 @@ From stage 2 an opponent prays against the weapon the player holds, by what its 
 magic for the Voidwaker. He needs a moment to see it. The five fall to a weapon drawn in the special's own tick or
 the one before; Kevin only to one drawn in the same tick. Their prayers take 40% off, as a player's would, where a
 monster's would block the hit. In stages 1 and 2 a special that does what is asked always beats its opponent, and
-nothing else does. Talking to Pete repeats what the stage asks for and hands its kit again, for a player who has
+nothing else does. Nobody here strikes the player, but one who does reach 0 hitpoints is filled up and goes on,
+since the server takes no clicks from a player at 0. Talking to Pete repeats what the stage asks for and hands its kit again, for a player who has
 dropped or used up some of it.
 
 Then Kevin can be practised on. Start-practice and Stop-practice turn his defence on and off; Toggle prayers and
 Toggle movement choose what it is made of. The scoreboard counts the specials in a row that got past a prayer he had
-up, and keeps the best. Talking to Pete offers more of it or the way out. The first completion gives 20 blighted super
+up, and keeps the best. Talking to Pete offers more of it or the way out. A player who has completed the challenge can
+ask him in any stage to start this extended training straight away. The first completion gives 20 blighted super
 restores.
 
 ## The kits
@@ -184,7 +186,8 @@ at 1; Justine and the crate read the same varbit on the server.
 - Special Attacks' ticks (how long the maul may follow the godsword, how soon a weapon is seen), where the opponents
   stand, how many arrows, knives and thrownaxes there are, that energy costs nothing, and that stage 1's kit gives
   way to the list in stage 2.
-- Kevin's practice: his answers to the four options, how he moves, and what scores.
+- Kevin's practice: his answers to the four options, how he moves, and what scores. That Pete is the one to ask for it
+  straight away, and the words: the Wiki only says it can be done, and these are Taste Vengeance's.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That the supplies are noted, the line when there is no room for them, and no teleporting out.
 - "You apply the ancient fabric." and the crate's four lines.
@@ -198,7 +201,12 @@ at 1; Justine and the crate read the same varbit on the server.
 - The locked imbued god capes, "(l)", don't take the fabric: the Wiki names only the unlocked ones. The
   cache has a locked imbued ancient cape (34637) but no locked max cape.
 - Pete's shorter conversation that opens with "Can I practice fighting please?": the Wiki doesn't know when he uses it.
-- The players practising around the arena in Special Attacks (16619-16624, 16986 and 16987), whom Pete says to
-  mimic: no source says what they do.
+- The players practising around the arena in Special Attacks, whom Pete says to mimic. The Wiki has a page for each, and
+  all six have the option Hide: Daniel (16619) and Rowenna (16620) fight each other with an Armadyl godsword and two
+  granite maul specials, Adam (16621) uses a dragon claws special into a granite maul special on Kimmie (16622), she a
+  dark bow special into a dragon thrownaxe special on him, and Jack (16623) and Kate (16624) an abyssal whip into a
+  dragon dagger special on each other.
+- Vengeance in Special Attacks' extended training, against Larry (16986) and Joe (16987): the update of 25 November 2026
+  added both. The rune pouch in the client's list of weapons waits for it, as nothing else there takes runes.
 - Kinetic Katara's Stop option in the extended challenge: no source says what it does.
 - The crate's Load-outs option and Pete's "Can I customise my load-outs?", which belong to the load-out menu.

@@ -230,7 +230,7 @@ test("with the sixth charge planted the ladder ends the sabotage, and the boat t
   ticks(2);
   await click(f, 28620, 2065, 5404, "Climb-down");
   assert.deepEqual(position(f), [2694, 2784, 0]);
-  assert.ok(said(f, "You narrowly escape the explosions as you row away from the platform."));
+  assert.deepEqual(h.shown(f)?.text, "You narrowly escape the explosions as you row away from the platform.");
   assert.equal(h.stage(f), 82);
 
   const { f: again, guard } = await askGuard(t, 82, { [PLANTED]: 0b111111 });
@@ -244,4 +244,53 @@ test("a player with all charges planted who left another way can take the boat b
   await h.converse(f, () => h.talk(f, guard), ["What's going on here?", "Construction platform?", "Can I visit the platform?"]);
   ticks(1);
   assert.deepEqual(position(f), START);
+});
+
+const inspect = (f, id) => f.connection.dispatch([{ type: "widget_action", widgetId: 149 << 16, groupId: 149, childId: 0,
+  slot: f.player.getInventory().getSlotForItemId(id), itemId: id,
+  buttonNum: [2, 3, 4, 6, 7][h.core.CacheDefinitions.getItem(id).inventoryActions.indexOf("Inspect")] }]).then(() => ticks(1));
+
+test("the crate gives a satchel a search and the barrel fills every empty one", async (t) => {
+  const { SATCHEL: EMPTY, SATCHEL_2: FILLED } = h.core.ItemIdentifiers;
+  const f = actor(t, [2097, 5404, 1]);
+  for (let i = 0; i < 2; i++) await click(f, 28652, 2097, 5405, "Search", 3);
+  assert.equal(amount(f, EMPTY), 2);
+  assert.equal(f.messages.filter((message) => message.text === "You find a satchel in the crates.").length, 2);
+  await inspect(f, EMPTY);
+  assert.equal(h.shown(f)?.text, "The satchel is empty.");
+
+  f.player.moveTo(new h.core.Location(2090, 5430, 1));
+  ticks(2);
+  await click(f, 28653, 2089, 5431, "Search", 3);
+  assert.deepEqual([amount(f, EMPTY), amount(f, FILLED)], [0, 2]);
+  assert.ok(said(f, "You pack some explosives into the satchel."));
+  await click(f, 28653, 2089, 5431, "Search", 3);
+  assert.ok(said(f, "You need something to pack the explosives into."));
+  await inspect(f, FILLED);
+  assert.equal(h.shown(f)?.text, "The satchel is primed with explosives.");
+
+  const full = actor(t, [2097, 5404, 1], Array(28).fill(EMPTY));
+  await click(full, 28652, 2097, 5405, "Search", 3);
+  assert.equal(amount(full, EMPTY), 28);
+  assert.ok(said(full, "You don't have enough inventory space."));
+});
+
+test("a weak point says what it is, takes a satchel used on it, and no second one", async (t) => {
+  const { SATCHEL_2: FILLED } = h.core.ItemIdentifiers;
+  const f = actor(t, [2097, 5394, 3]);
+  const investigate = () => click(f, 28626, 2096, 5393, "Investigate", 3);
+  await investigate();
+  assert.equal(h.shown(f)?.text, "The cylinder is full of explosive gas, a small explosion could ignite it.");
+  f.player.getInventory().adds(FILLED, 2);
+  const use = () => f.connection.dispatch([{ type: "item_on_object", widgetId: 149 << 16, objectId: 28626, x: 2096, y: 5393,
+    itemId: FILLED, slot: f.player.getInventory().getSlotForItemId(FILLED) }]).then(() => ticks(3));
+  await use();
+  assert.ok(said(f, "You carefully strap down the satchel of explosives."));
+  assert.equal(amount(f, FILLED), 1);
+  await use();
+  assert.ok(said(f, "You have already strapped a satchel here."));
+  assert.equal(amount(f, FILLED), 1);
+  f.player.getInventory().deleteNumber(FILLED, 1);
+  await investigate();
+  assert.equal(h.shown(f)?.text, "You have strapped explosives onto the gas cylinder.");
 });

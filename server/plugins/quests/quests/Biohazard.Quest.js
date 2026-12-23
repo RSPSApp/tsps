@@ -217,6 +217,11 @@ module.exports = function registerBiohazardQuest(api) {
   const START_VARIANT = "getting-started-talking-to-elena";
   const START_LINE = "My father's friend Jerico is in communication with West Ardougne.";
   const COMPLETE_ACTION_ID = "vxKtyO";
+  const KING_VARIANT = "return-to-ardougne-talking-to-king-lathas-after-talking-to-elena-about-the-plague";
+  /** The completion scroll (six public recordings, a8eb6d76 t2035): the distillator's zoom and place, and the jingle. */
+  const SCROLL_DISTILLATOR_ZOOM = 400, SCROLL_DISTILLATOR_POSITION = [71, 128], COMPLETION_JINGLE = 152;
+  /** Ours: how far the player may be from King Lathas and still be asked his last question. */
+  const LAST_WORDS_DISTANCE = 15;
 
   const ASYFF_NPC_ID = NpcIdentifiers.ASYFF; // 2887
   const ASYFF_GOWN_OPTION = "txU5uf"; // on his own page: "Do you have a spare Priest Gown?", "During Biohazard:"
@@ -254,6 +259,9 @@ module.exports = function registerBiohazardQuest(api) {
   let quest;
   /** Doors the quest opens once a conversation ends ("door:open" through Doors.plugin). */
   const pendingDoors = new WeakMap();
+  /** Players King Lathas has a question for once their screen is clear, and the king they spoke to. */
+  const lastWords = new WeakMap();
+  const chatOpen = (player) => player.getDialogueManager().isActive() || !!api.core.MultiChatboxPrompt.getPending(player);
   /** A door opened for the quest, so its own door:toggle passes it to Doors. */
   const passingDoors = new WeakSet();
 
@@ -686,7 +694,7 @@ module.exports = function registerBiohazardQuest(api) {
     // once Biohazard is finished, defer so their selectors can answer.
     if (stage >= STAGE_COMPLETE) return null;
     if (stage >= STAGE_REPORTED_TO_ELENA) {
-      return "return-to-ardougne-talking-to-king-lathas-after-talking-to-elena-about-the-plague";
+      return KING_VARIANT;
     }
     return null;
   }
@@ -949,6 +957,10 @@ module.exports = function registerBiohazardQuest(api) {
     if (stepId === COMPLETE_ACTION_ID && KING_LATHAS_NPC_IDS.has(npcId)) {
       if (quest.getStage(player) >= STAGE_REPORTED_TO_ELENA && !quest.isComplete(player)) {
         quest.complete(player);
+        // The quest scroll comes first, and his question as it is closed (askLastWords).
+        lastWords.set(player, { npc: event.npc, npcId });
+        event.handled = true;
+        event.end = true;
       }
       return;
     }
@@ -1025,6 +1037,32 @@ module.exports = function registerBiohazardQuest(api) {
         saveGivenVials(player, given);
       }
     }
+  }
+
+  /**
+   * Whether the quest may still act for the player: not dead, and not on their way out by a spell or a tablet, which
+   * leaves them standing where they were for a few ticks.
+   */
+  const present = (player) => player.isRegistered() && player.getHitpoints() > 0 && !died(player) && !player.isTeleportingReturn();
+
+  function withKing(player, king) {
+    const here = player.getLocation(), there = king?.getLocation();
+    return king?.isRegistered() === true && there.getZ() === here.getZ() && here.getDistance(there) <= LAST_WORDS_DISTANCE;
+  }
+
+  /** "Do you need anything else adventurer?" opens as the quest scroll is closed (a8eb6d76 t2035-2037, 3dbbd0ed t1955-1957). */
+  function askLastWords({ player }) {
+    if (!lastWords.has(player)) return;
+    player.getPacketSender().afterInterfaceRemoval(() => {
+      if (!lastWords.has(player)) return;
+      const { npc, npcId } = lastWords.get(player);
+      const lost = !present(player) || !withKing(player, npc);
+      if (!lost && (player.getInterfaceId() > 0 || chatOpen(player))) return;
+      lastWords.delete(player);
+      if (lost) return;
+      startTranscript(api, player, npcId, PAGE, KING_VARIANT,
+        (steps) => steps.slice(steps.findIndex((step) => step.id === COMPLETE_ACTION_ID) + 1), npc);
+    });
   }
 
   /**
@@ -1506,9 +1544,13 @@ module.exports = function registerBiohazardQuest(api) {
     questPoints: 3,
     xpRewards: [{ skillId: Skill.THIEVING.getIndex(), amount: 1250, label: "Thieving" }],
     otherRewards: [
-      "Access to the Combat Training Camp",
-      "Free passage through West Ardougne's gate",
+      "Full West Ardougne Access",
+      "Combat Training Camp Access",
     ],
+    scrollItemId: DISTILLATOR_ITEM_ID,
+    scrollItemZoom: SCROLL_DISTILLATOR_ZOOM,
+    scrollItemPosition: SCROLL_DISTILLATOR_POSITION,
+    completionJingleId: COMPLETION_JINGLE,
     buildJournal,
     onReward: grantReward,
   });
@@ -1524,6 +1566,7 @@ module.exports = function registerBiohazardQuest(api) {
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-drops:roll", keepKeyForQuest);
+  api.onCustomEvent("interface:closed", askLastWords);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("door:toggle", handleBiohazardDoorToggle);
   api.onNpcDeath(handleNpcDeath);

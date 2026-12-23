@@ -63,7 +63,10 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   opens after "You may now pass." (944-959).
 - **Guidor's door** (2032): without the priest gown Julie asks for a priest and
   biohazard_met_julie (9105) is set (1064-1071); in the gown it opens without a word (1077).
-- **Completion** (1241): the cage key leaves the backpack.
+- **Completion** (1241): the cage key leaves the backpack. The scroll shows the distillator (zoom 400, at 71,128) with
+  jingle 152 and "3 Quest Points", "1,250 Thieving XP", "Full West Ardougne Access", "Combat Training Camp Access"
+  (public recording a8eb6d76 t2035); "Do you need anything else adventurer?" opens as it is closed (t2037, and 3dbbd0ed
+  t1955-1957). Ours: a player who left, died or began a teleport first is not asked.
 
 Not captured, kept as the plugin's own ("Ours" in the source): Investigate without feed, the
 squeeze before the crossing, the way out of south-east Varrock with a vial, Elena at stages 2-4,

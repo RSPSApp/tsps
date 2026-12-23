@@ -574,6 +574,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `FossilStorage` | FossilStorage | areas | yes | Fossil Island Museum Camp's fossil storage crates and the cleaning bench that cleans unidentified fossils. (members only) |
 | `GrandTree` | GrandTree | areas | yes | Opens and shuts the Grand Tree's front doors and the stronghold's main gate and walks the player through, as captured. (members only) |
 | `GrimstoneDungeon` | GrimstoneDungeon | areas | yes | Travel between Grimstone and its dungeon. (members only) |
+| `GryphonCaves` | GryphonCaves | areas | yes | Stops anyone without a gryphon Slayer task from attacking the gryphons in the south-eastern Gryphon Cave, with Elder Kelmo warning them off. (members only) |
 | `HouseOnTheHillChest` | HouseOnTheHillChest | areas | yes | Fossil Island's House on the Hill stone chest: numulites for the ten Fossil Island Notes, or a clunk or a spike. (members only) |
 | `KalphiteCave` | KalphiteCave | areas | yes | Makes the Kalphite Cave multi-combat and lets only players on a kalphite Slayer task attack its kalphites, with Buggie warning the rest off. (members only) |
 | `Karamja` | Karamja | areas | yes | Karamja volcano access: the rocks, cave entrance and climbing rope between the surface and the TzHaar city. |
@@ -607,6 +608,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `SlayerTower` | SlayerTower | areas | yes | Slayer Tower's double-door entrance with its gargoyle statues, and the basement ladder with its dark overlay (lifted by a light source). (members only) |
 | `SophanemBankLadder` | SophanemBankLadder | areas | yes | The Sophanem bank basement's ladder down to the Sophanem Dungeon: the Contact Dungeon Ladder warning screen (its light source and tinderbox questions), the Bank Guard's line, then the climb. (members only) |
 | `StrongholdOfSecurity` | StrongholdOfSecurity | areas | yes | Stronghold of Security: its doors and security questions, ladders, ropes, portals, reward rooms, the dead explorer, the Stronghold notes and the skull sceptre. |
+| `StrongholdSlayerCave` | StrongholdSlayerCave | areas | yes | Stops anyone without a Slayer task for them from attacking the Stronghold Slayer Cave's monsters, with Nieve (or Steve after Monkey Madness II) warning them off. (members only) |
 | `SulphurMine` | SulphurMine | areas | yes | Lovakengj sulphur mine's poison gas clouds, which hurt nearby players, less so with a breathing filter. (members only) |
 | `SwampDecay` | SwampDecay | areas | yes | Mort Myre's swamp decay: every two minutes in the swamp, 1-3 damage unless a blessed sickle or the Rod of Ivandis wards it off. (members only) |
 | `TaverleyDungeon` | TaverleyDungeon | areas | yes | Taverley Dungeon's key doors, dusty key, animated suits of armour and Slieve's task-only black-dragon lair. (members only) |
@@ -707,7 +709,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `StandardBindings` | Standard Bindings | combat | yes | Standard-spellbook Bind, Snare and Entangle rules, including Swampbark armour. |
 | `StandardCurses` | Standard Curses | combat | yes | Standard-spellbook Confuse, Weaken and Curse, Vulnerability, Enfeeble and Stun stat drains. |
 | `TeleBlock` | TeleBlock | combat | yes | Tele Block follow-up: warns 30 seconds before it expires and keeps it on in the Ferox Enclave. |
-| `Teleother` | Teleother | combat | yes | The standard-spellbook Teleother Lumbridge, Falador and Camelot spells. (members only) |
+| `Teleother` | Teleother | combat | yes | The standard-spellbook Teleother Lumbridge, Falador and Camelot spells, and the window Tele Group spells ask with. (members only) |
 | `ThrallPlaces` | ThrallPlaces | combat | yes | The places where thralls can't be resurrected. (members only) |
 | `AdminCommands` | AdminCommands | commands | yes | Staff commands: teleporting, items and spawns, levels, kicks, mutes and bans, reloading data, and logging and debug tools. |
 | `ClickTeleport` | ClickTeleport | commands | yes | Lets staff teleport to a clicked tile with Ctrl+Shift click; for everyone else the click is a plain Ctrl-click walk. |
@@ -854,7 +856,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `ElementalTomes` | Elemental Tomes | items | yes | Tomes of fire and water: charged with burnt or soaked pages, boosting spell damage and saving runes, with page-storing and bank options, and the plinths that reinvigorate desiccated pages into tome pages. (members only) |
 | `ElementalStaves` | ElementalStaves | items | yes | Elemental staves, battlestaves, the Kodai wand, the twinflame staff, the Shadowflame quadrant and the Devil's element supply their element's runes to spells automatically. |
 | `Emblems` | Emblems | items | yes | Mysterious emblems: they downgrade a tier when you die to a player and are dropped on the ground instead of kept. |
-| `EmptyContainers` | EmptyContainers | items | yes | Empty option on filled buckets, pots, jugs, bowls and plant cure: leaves the empty container and sends the captured message and sound. |
+| `EmptyContainers` | EmptyContainers | items | yes | Empty option on filled buckets, pots, jugs, bowls and plant cure, and Empty Dish on a burnt pie: leaves the empty container and sends the captured message and sound. |
 | `EquipmentRepair` | EquipmentRepair | items | yes | Repairs damaged Barrows and Moon equipment at Bob, Aneirin, Dunstan, Tindel Marchant, the Void Knights' smith squire and the house armour repair stand, on one menu, with Smithing experience at the stand. |
 | `EscapeCrystal` | EscapeCrystal | items | yes | The escape crystal outside the Theatre of Blood and Tombs of Amascut: teleport, firing on a hit and where it works. |
 | `EtchedFangs` | EtchedFangs | items | yes | Etches the Elder venator and Araxyte fangs with a chisel, and crafts the etched fangs into the Necklace of rupture (with a Necklace of anguish, near a bank, 84 Crafting) and the Amulet of rancour (with an Amulet of torture, 86 Crafting), 500 XP each. (members only) |
@@ -961,8 +963,11 @@ This table lists bundled plugins that have a description. The world config page 
 | `SteelKeyRing` | SteelKeyRing | items | yes | Stores reusable keys and opens the native Check-keys interface. |
 | `StorageItems` | StorageItems | items | yes | Adds the Forestry kit and what every storage item shares. |
 | `StorageItemsMembers` | StorageItems (members) | items | yes | Adds the coal bag, gem bag, gem pouch, fish barrel, log basket, plank sack, tackle box, meat and fur pouches and reagent pouch, filled by gathering skills. (members only) |
+| `SummerShoreKeepsakes` | SummerShoreKeepsakes | items | yes | The keepsakes in the houses of the Summer Shore can't be taken by hand or with Telekinetic Grab. (members only) |
 | `SurgePotion` | SurgePotion | items | yes | Surge potions restore 25% special attack energy a dose, with a five-minute wait between doses that a house pool, the free-for-all portal or a death ends. (members only) |
 | `TarnishedItems` | TarnishedItems | items | yes | Lets players polish the tarnished weapons and jewellery from Vampyrium (64 Crafting) into a random item from the Wiki's table, for 200-250 Crafting XP. |
+| `TelegrabPlaces` | TelegrabPlaces | items | yes | Telekinetic Grab doesn't work close to the Tower of Life. |
+| `TelegrabRefusals` | TelegrabRefusals | items | yes | Quest items, Karamjan rum and achievement diary rewards can't be taken with Telekinetic Grab. |
 | `TeleportAnchoringScroll` | TeleportAnchoringScroll | items | yes | Read the teleport anchoring scroll to unlock protection from Abyssal demon and Elder Chaos druid player teleports. (members only) |
 | `TeleportSpheres` | TeleportSpheres | items | yes | Breaking a Dorgesh-kaan, Goblin village or Plain of Mud sphere teleports to a random spot in its area. (members only) |
 | `TonalzticsOfRalos` | TonalzticsOfRalos | items | yes | Adds Tonalztics of Ralos, a thrown weapon charged with Sunfire splinters, one charge per throw, with Check, Charge and Uncharge. (members only) |
@@ -1085,7 +1090,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `DemonicGorillas` | DemonicGorillas | npcs | yes | Adds the Crash Site Cavern's demonic and tortured gorillas: style changes after misses, protection prayers, boulders and anti-safespot rules. (members only) |
 | `DialogueHandouts` | DialogueHandouts | npcs | yes | NPCs whose dialogue says they sell, give, take or heal (pubs, monks, traders, guides) actually do it. |
 | `DorgeshKaanMarket` | DorgeshKaanMarket | npcs | yes | Dorgesh-Kaan market trading: councillor permission, Lurgon's price estimates, and the gourmets buying surface food. (members only) |
-| `DormantNpcs` | DormantNpcs | npcs | yes | Makes disguised crabs, wyrms and Zanaris' zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them. (members only) |
+| `DormantNpcs` | DormantNpcs | npcs | yes | Makes disguised crabs, wyrms and zygomites lie dormant as scenery, rising and sinking when a player steps near, attacks or picks them. (members only) |
 | `DrJekyll` | DrJekyll | npcs | yes | Adds Dr Jekyll, the random-event NPC, with Talk-to and Dismiss options. (members only) |
 | `Dragons` | Dragons | npcs | yes | Gives standard, brutal and metallic dragons their melee and dragonfire attacks, with long range for brutal and metallic ones, and adamant and rune dragons their ranged, magic and special attacks (poison bolts, sparks, Blood Forfeit, Life Leech). |
 | `Drakes` | Drakes | npcs | yes | Drake combat: a ranged shot from range, a ranged shot or a 'ranged melee' swing beside the player (diagonals too), the shot blocked by Protect from Missiles and the swing by Protect from Melee, with the captured animations, projectile and sounds. (members only) |
@@ -1101,6 +1106,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Gertrude` | Gertrude | npcs | yes | Lets players buy another kitten from Gertrude after her quest for 100 coins, of a random colour, or of their choice while wearing an activated Ring of Charos. (members only) |
 | `Goraks` | Goraks | npcs | yes | Gorak drops from the player's saved Gorak Plane kill and action hold; their melee ignores protection prayers and drains a random stat. (members only) |
 | `GracesGracefulClothing` | GracesGracefulClothing | npcs | yes | Grace's Graceful Clothing on the cache's shop interface: graceful for marks of grace, and for coins once the whole outfit is in the collection log. (members only) |
+| `Gryphons` | Gryphons | npcs | yes | Ordinary gryphons' knockback: every few attacks a player under 30 kg equipped is thrown up to 3 tiles and hurt; a heavier one leaves the gryphon stunned, and clicking it then shoves it back for an attack free of attack delay. (members only) |
 | `Hans` | Hans | npcs | yes | Lets Hans in Lumbridge tell players how long they have played, completing the Lumbridge diary task for it. |
 | `HoopSnake` | HoopSnake | npcs | yes | Fossil Island's Hoop Snakes: stun one with a blunt attack, pick it up, then roll or release it. (members only) |
 | `Hydras` | Hydras | npcs | yes | Karuulm Slayer Dungeon hydras: magic and ranged attacks that switch style every three attacks, and a poison spit every twelfth that leaves pools on three tiles, with the captured animations, projectiles and sounds. (members only) |
@@ -1240,7 +1246,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Prayer` | Prayer | skills | yes | Burying bones and scattering demonic ashes for Prayer XP, with events other plugins use to bury, offer or restore prayer. |
 | `PrayerUnlocks` | PrayerUnlocks | skills | yes | Gates prayers that need more than a level: Chivalry and Piety via King's Ransom, and Rigour, Augury and Preserve via scrolls; Deadeye and Mystic Vigour scrolls upgrade Eagle Eye and Mystic Might. (members only) |
 | `RalosRise` | RalosRise | skills | yes | Prayer training at Ralos' Rise: blessing bones and wine at the altar, breaking blessed bones into shards, the libation bowl and making sunfire wine. (members only) |
-| `Reanimation` | Reanimation | skills | yes | Gives Prayer XP to the caster who kills a creature reanimated by an Arceuus ensouled-head spell. (members only) |
+| `Reanimation` | Reanimation | skills | yes | Raises the creature of an Arceuus ensouled-head spell, and gives its caster Prayer XP for killing it. (members only) |
 | `Runecrafting` | Runecrafting | skills | yes | Runecrafting: entering altars with talismans or tiaras, crafting runes, binding tiaras, the Blood, Soul and Dark Altars, dark essence fragments, swampbark and bloodbark infusion, and exit portals. |
 | `Sailing` | Sailing | skills | yes | Sailing boats, travel, shipyards, crews, port tasks, sea charting, deep sea trawling and combat. (members only) |
 | `ShootingStars` | ShootingStars | skills | yes | Crashed stars land around the world on a timer; players mine them layer by layer for stardust and trade it with Dusuri, with an optional landing announcement. |

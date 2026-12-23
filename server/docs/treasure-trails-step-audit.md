@@ -10,6 +10,8 @@ Audit date: 2026-11-04. The catalogue below covers 908 cluehelper rows from the 
 | Elite | 124 / 124 |
 | Master | 97 / 265 |
 
+On 23 December 2026, with the rev 243 cache, easy is 165 / 165 (its catalogue lost a row in rev 242) and master is 98 / 265: every anagram, coordinate, emote and Sherlock task, plus Falo the Bard, Jorral's hot/cold cryptic and the three-part step. The other rows are unchanged.
+
 Easy, medium, and hard have no cache rows suppressed by the current runtime checks. Elite is now complete after adding the content-backed kills described below. Master three-part cryptic trails have all 30 part candidates in the pool. Viggora's is drawn only for a player who has reached him in Curse of the Empty Lord (see below). Watson's row stays out, and that is a correct exclusion (see "Correct exclusions" below).
 
 Elite Sherlock has all 25 task rows wired.

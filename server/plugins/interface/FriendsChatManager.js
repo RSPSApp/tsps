@@ -294,7 +294,7 @@ class FriendsChatManager {
     static deliverPrivateMessage(sender, recipient, rawText) {
         // The OSRS client sentence-cases private and friends chat messages as it decodes them
         // (clan and group messages are shown as typed).
-        const text = Misc.sentenceCase(this.cleanMessage(rawText, 160));
+        const text = Misc.escapeTags(Misc.sentenceCase(this.cleanMessage(rawText, 160)));
         if (!text || !recipient?.getRelations?.().canReceivePrivateMessageFrom(sender))
             return false;
         recipient.getSession().sendClientPacket(encodeChatMessage("private_in", text, sender.getDisplayName(), "", sender.getIndex(), 3));
@@ -378,7 +378,7 @@ class FriendsChatManager {
         const typed = this.cleanMessage(rawText, 160);
         if (!typed || !this.allowChat(player, typed))
             return;
-        const text = Misc.sentenceCase(typed);
+        const text = Misc.escapeTags(Misc.sentenceCase(typed));
         const rank = this.memberRank(channel.profile, player);
         if (rank !== FriendsChatRank.JagexModerator && rank < channel.profile.talkRank) {
             this.notification(player, "You are not a high enough rank to talk in this chat-channel.");
@@ -972,15 +972,21 @@ class FriendsChatManager {
         for (const member of channel.members.values())
             this.sendSnapshot(member);
     }
+    /**
+     * What a player typed, trimmed and cut. "<" and ">" stay as typed (a message can pass here twice),
+     * so whatever sends the text escapes them last, with Misc.escapeTags.
+     */
     static cleanMessage(value, maxLength) {
-        return String(value ?? "").replace(/[<>]/g, "").trim().slice(0, maxLength);
+        return String(value ?? "").trim().slice(0, maxLength);
     }
     static allowChat(player, text) {
         if (PlayerPunishment.muted(player.getUsername()) || PlayerPunishment.IPMuted(player.getHostAddress())) {
             this.gameMessage(player, "You are muted and cannot chat.");
             return false;
         }
-        if (Misc.blockedWord(text)) {
+        // The filter reads the text without its brackets, as public chat's does, so a bracket can't
+        // split a blocked word.
+        if (Misc.blockedWord(text.replace(/[<>]/g, ""))) {
             this.gameMessage(player, "Your message did not make it past the filter.");
             return false;
         }

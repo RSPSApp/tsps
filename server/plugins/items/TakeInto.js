@@ -4,7 +4,8 @@
  * Taking a whole ground stack straight into something other than the inventory (a rune pouch,
  * the worn ammo slot, Dizana's quiver), with the same checks as an ordinary pickup: the
  * Ironman guard, the take policies (`ground-items:take`) and the `ground-items:taken` report.
- * All or nothing: when `room` is short of the stack, the pickup stays an ordinary one.
+ * All or nothing: when `room` is short of the stack, the pickup stays an ordinary one. By hand only:
+ * what Telekinetic Grab brings goes to the inventory.
  */
 const busyItems = new WeakSet();
 const busyPlayers = new WeakSet();
@@ -17,6 +18,7 @@ const busyPlayers = new WeakSet();
  * whose meta equals `meta` (none by default) goes in, so a target never mixes item states.
  */
 function takeInto(api, event, { room, store, meta = null }) {
+  if (event.source === "telegrab") return false;
   const { player, groundItem } = event;
   const item = groundItem?.getItem?.();
   const metaKey = JSON.stringify(meta ?? null);

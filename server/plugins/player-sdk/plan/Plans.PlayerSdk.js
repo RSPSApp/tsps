@@ -1171,7 +1171,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
   return done;
 }
 
-/** How long a death settled at its start still withholds: the death task lasts five ticks. */
+/** How long a death settled at its start still withholds: the death task lasts seven ticks. */
 const WITHHELD_TICKS = 20;
 const keeper = { died: new Set(), dead: new Map(), kills: new Map(), withheld: new WeakMap(), publicLoot: new WeakMap(), ruled: new Map() };
 

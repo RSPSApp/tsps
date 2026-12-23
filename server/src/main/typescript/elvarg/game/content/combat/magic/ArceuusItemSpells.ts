@@ -59,8 +59,8 @@ export class ArceuusItemSpells {
         }
         const item = player.getInventory().getItems()[slot];
         if (!item || item.getId() !== itemId) return true;
-        const name = item.getDefinition().getName().toLowerCase();
-        const match = /^ensouled (.+) head$/.exec(name);
+        const definition = item.getDefinition();
+        const match = definition.isNoted() ? null : /^ensouled (.+) head$/.exec(definition.getName().toLowerCase());
         const npcId = match ? this.NPC_BY_HEAD.get(match[1]) : undefined;
         const spell = npcId ? this.reanimation(spellId, npcId) : null;
         if (!spell) {
@@ -68,15 +68,16 @@ export class ArceuusItemSpells {
             return true;
         }
         if (!spell.canCast(player, false)) return true;
-        // "reanimation:may-cast" { player, npcId, refused }: one creature at a time, and room for it (skills/reanimation).
-        const request = { player, npcId, refused: false };
+        // "reanimation:may-cast" { player, npcId, item, refused }: near enough to where the head dropped or the Dark
+        // Altar, one creature at a time, and room for it (skills/reanimation).
+        const request = { player, npcId, item, refused: false };
         PluginManager.emitCustomEvent("reanimation:may-cast", request);
         if (request.refused || !spell.canCast(player, true)) return true;
 
         // Zealot's robes may save the head (Wiki: Ensouled head); the cast still happens and still pays.
         const consumed = { player, saved: false };
         PluginManager.emitCustomEvent("reanimation:head-consumed", consumed);
-        if (!consumed.saved) player.getInventory().deleteNumber(itemId, 1);
+        if (!consumed.saved) player.getInventory().deleteAtSlot(slot, 1);
         // rsprox captures: arceuus_necromancy_playeranim with arceuus_necromancy_playerspot, not Wind
         // Strike's animation and the Underground Pass claw.
         player.performAnimation(new Animation(7198));

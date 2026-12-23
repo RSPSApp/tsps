@@ -32,8 +32,11 @@ const skilled = (f) => [h.core.Skill.CRAFTING, h.core.Skill.CONSTRUCTION, h.core
 const wear = (f, slot, id) => f.player.getEquipment().setItem(h.core.Equipment[slot], new h.core.Item(id, 1));
 const robed = (f) => ROBES.forEach((id, i) => f.player.getEquipment().setItem(i, new h.core.Item(id, 1)));
 const able = (f) => [h.core.Skill.COOKING, h.core.Skill.FARMING, h.core.Skill.CRAFTING, h.core.Skill.THIEVING, h.core.Skill.MAGIC, h.core.Skill.FIREMAKING].forEach((skill) => f.player.getSkillManager().setMaxLevel(skill, 60));
-/** Every roll the same, where the talk or the landing is rolled for. */
-const evenly = (f) => f.t.mock.method(Math, "random", () => 0);
+/**
+ * Every roll the same, where the talk or the landing is rolled for. Once a test, however many travellers it has: of two mocks
+ * the runner puts the first one back at the end, which would fix the rolls of every later test and keep each call.
+ */
+const evenly = (f) => Math.random.mock ?? f.t.mock.method(Math, "random", () => 0);
 const canoe = (f) => varbit(f, "canoestation_state_lumbridge", 14);
 const balloons = (f) => {
   for (const station of Balloons.data.stations) Balloons.openRoute(f.player, station);

@@ -19,7 +19,7 @@ const { Player } = require("../dist/game/entity/impl/player/Player");
 
 const WHIP = 4151, SHARK = 385, SHIELD = 1187, COINS = 995;
 const LOAD = { [SHARK]: 5, [COINS]: 5000, [SHIELD]: 1, [WHIP]: 1 };
-const DEATH_TICKS = 5;
+const DEATH_TICKS = 7;
 const REFUSAL = "You need to wait a few moments before you can log out.";
 const COMBAT_REFUSAL = "You can't log out until 10 seconds after the end of combat.";
 let core;

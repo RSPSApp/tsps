@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Observatory Quest",
+  "note": "2026-12-23, branch fix/observatory-quest-rsprox-parity: The rewards come with \"By Saradomin's earlobes!\" and the message, jingle 152 and scroll after the professor's last line; the scroll shows live's telescope, size, place and reward lines (six rsprox.com recordings, revisions 242-243, normal worlds). Verified by server/tests/observatory-quest-completion.test.cjs and docs/quests/observatory-quest/README.md. All task statuses remain done.",
+  "implementedIn": [
+    "server/tests/observatory-quest-completion.test.cjs"
+  ]
+}

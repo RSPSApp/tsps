@@ -5,6 +5,7 @@
  * is the caster's own, so only its owner is rewarded (inferred).
  */
 const Creature = require("./reanimation/Creature.Reanimation");
+const Heads = require("./reanimation/Heads.Reanimation");
 
 /** Reanimated creature -> Prayer experience (Wiki: Ensouled heads table), by its NpcIdentifiers name. */
 const PRAYER_XP_BY_NAME = [
@@ -57,6 +58,7 @@ module.exports = {
   members: true,
   register(api) {
     core = api.core;
+    Heads.attach(api);
     Creature.attach(api);
     api.onNpcDeath(rewardReanimationKill);
     api.onCustomEvent("reanimation:head-consumed", maybeSaveHead);

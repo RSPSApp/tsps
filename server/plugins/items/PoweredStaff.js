@@ -303,6 +303,13 @@ function hitDelayFor(core, target, ticks) {
   return Math.max(0, ticks - core.CombatFactory.hitProcessingDelay({ getTarget: () => target }));
 }
 
+/** For a staff that can't be used on players: refuses one, saying so. `staff` is its name mid-sentence. */
+function refusesPlayer(player, target, staff) {
+  if (!target?.isPlayer?.()) return false;
+  player.sendMessage(`You can't use ${staff} against other players.`);
+  return true;
+}
+
 /** True for a built-in powered staff spell (from this helper). */
 function isPoweredStaffSpell(spell) {
   return spell?.[POWERED_STAFF_SPELL] === true;
@@ -381,4 +388,4 @@ function dismantleForEther(api, player, item, text, confirm) {
   player.getDialogueManager().startDialogues(chain);
 }
 
-module.exports = { ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, isPoweredStaffSpell, isPoweredStaffItem, LONGRANGE_EXTRA, IMPACT_SOUND_RANGE };
+module.exports = { ETHER_PROMPT, UNCHARGE_SOUND, askFirst, dismantleForEther, definePoweredStaff, refundsFit, restricted, plainAmount, takePlain, PRESET_TEXT, distance, ticksFor, hitDelayFor, refusesPlayer, isPoweredStaffSpell, isPoweredStaffItem, LONGRANGE_EXTRA, IMPACT_SOUND_RANGE };

@@ -317,7 +317,7 @@ export abstract class ItemContainer {
       (this instanceof Inventory || this instanceof Equipment) &&
       to instanceof Bank
     ) {
-      const bankItem = item.clone().setId(getItemDefinition().forId(item.getId()).unNote());
+      const bankItem = item.clone().setId(getItemDefinition().forId(item.getId()).unNote()).toPlainForm();
       item.setAmount(to.getAddableAmount(bankItem));
       if (item.getAmount() <= 0) {
         this.getPlayer().sendMessage(
@@ -332,7 +332,7 @@ export abstract class ItemContainer {
     // Noted items should not be in bank. Un-note if it's noted. The unnoted
     // id comes from the cache: it is not always the noted id minus one.
     if (to instanceof Bank) {
-      item.setId(getItemDefinition().forId(item.getId()).unNote());
+      item.setId(getItemDefinition().forId(item.getId()).unNote()).toPlainForm();
     }
 
     to.add(item, refresh);
@@ -378,7 +378,7 @@ export abstract class ItemContainer {
     }
 
     if (to instanceof Bank) {
-      const bankItem = item.clone().setId(getItemDefinition().forId(item.getId()).unNote());
+      const bankItem = item.clone().setId(getItemDefinition().forId(item.getId()).unNote()).toPlainForm();
       item.setAmount(to.getAddableAmount(bankItem));
       if (item.getAmount() <= 0) {
         this.getPlayer().sendMessage(
@@ -392,7 +392,7 @@ export abstract class ItemContainer {
 
     // Noted items should not be in bank.
     if (to instanceof Bank) {
-      item.setId(getItemDefinition().forId(item.getId()).unNote());
+      item.setId(getItemDefinition().forId(item.getId()).unNote()).toPlainForm();
     }
 
     to.add(item, refresh);

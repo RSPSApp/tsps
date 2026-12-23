@@ -203,6 +203,7 @@ function startBanking(player, npc, crew, { checked = false } = {}) {
     const empty = linesUnder(portSteps(player, crew), /cargo hold is already empty/i)[0];
     return empty ? say(player, npcId, crew, empty) : undefined;
   }
+  if (!cache().Bank.takesDeliveries(player)) return undefined;
   if (boats.length === 1) return confirm(player, npcId, crew, boats[0]);
   return openBoatSelection(player, MODE.BANK_CARGO, dock, (slot) => {
     const boat = boats.find((candidate) => candidate.slot === slot);

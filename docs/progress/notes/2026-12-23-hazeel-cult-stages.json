@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Hazeel Cult",
+  "note": "2026-12-23, branch fix/hazeel-cult-rsprox-parity: stages 2, 3, 4 (Hazeel's side) and 6 (Hazeel's side) come with their own line, as public rsprox.com recordings on normal worlds show them (27244c3571ca431f87a34e7dd54baf61 ticks 5572 and 5735, d4cf049a51874054b417a1a712bddfcc ticks 1697 and 2151); they came as the talk began or an option was picked. Asking Clivet for time after agreeing no longer chooses a side. Verified by server/tests/hazeel-cult-stages.test.cjs. Task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/hazeel-cult-stages.test.cjs"
+  ]
+}

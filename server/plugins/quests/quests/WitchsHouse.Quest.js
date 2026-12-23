@@ -57,7 +57,9 @@ module.exports = function registerWitchsHouseQuest(api) {
     ObjectIdentifiers,
     World,
   } = api.core;
+  const { settleAtShutdown } = require("../QuestShutdown");
   const { registerQuest, startTranscript, refreshQuestList, openBook } = require("../QuestRuntime");
+  const { refuseTelegrab } = require("../../items/NoTelegrab");
 
   const PAGE = "Witch's House";
   const BOY_NPC_ID = NpcIdentifiers.BOY; // 3994
@@ -578,10 +580,11 @@ module.exports = function registerWitchsHouseQuest(api) {
    * where it is. Quest Helper's grabBall step also uses the attempt to bring out an experiment that
    * is missing (for example after a relog inside the shed), so spawn one if none is tracked.
    */
+  const inShed = ({ x, y, z }) =>
+    Math.abs(x - BALL_SPAWN_TILE.x) <= 2 && Math.abs(y - BALL_SPAWN_TILE.y) <= 2 && z === BALL_SPAWN_TILE.z;
+
   function handleBallPickup(event) {
-    if (event.groundItemId !== BALL_ITEM_ID) return;
-    const { x, y, z } = event.location ?? {};
-    if (Math.abs(x - BALL_SPAWN_TILE.x) > 2 || Math.abs(y - BALL_SPAWN_TILE.y) > 2 || z !== BALL_SPAWN_TILE.z) return;
+    if (event.groundItemId !== BALL_ITEM_ID || !inShed(event.location ?? {})) return;
     if (quest.getStage(event.player) >= STAGE_DEFEATED_EXPERIMENT) return;
     event.handled = true;
     ensureExperiment(event.player);
@@ -984,15 +987,19 @@ module.exports = function registerWitchsHouseQuest(api) {
     }
   }
 
+  /**
+   * A logout or a server stop mid-catch still ends the catch before the save: the ball and the shed key are taken and
+   * the player is saved next to the Boy, as the teleport would have left them.
+   */
+  function endCatch(player) {
+    if (!caughtPlayers.delete(player)) return;
+    player.getMovementQueue().setBlockMovement(false);
+    finishCatch(player);
+  }
+
   function handleLogout({ player }) {
     if (!player) return;
-    // Logging out mid-catch still ends the catch before the logout save: the ball and the shed key are taken and
-    // the player is saved next to the Boy, as the teleport would have left them.
-    if (caughtPlayers.has(player)) {
-      caughtPlayers.delete(player);
-      player.getMovementQueue().setBlockMovement(false);
-      finishCatch(player);
-    }
+    endCatch(player);
     const experiment = experimentByPlayer.get(player);
     if (experiment) api.removeNpc(experiment);
     const mouse = mouseByPlayer.get(player);
@@ -1033,6 +1040,12 @@ module.exports = function registerWitchsHouseQuest(api) {
   api.onItemOnNpc(handleItemOnNpc);
   api.onItemAction(handleItemAction);
   api.onGroundItemPickup(handleBallPickup);
+  // Wiki (Ball): the spell never reaches the one in the shed.
+  refuseTelegrab(api, (_player, groundItem) => {
+    const at = groundItem.getPosition();
+    return groundItem.getItem().getId() === BALL_ITEM_ID && inShed({ x: at.getX(), y: at.getY(), z: at.getZ() });
+  }, "I can't reach that!");
   api.onPlayerLogout(handleLogout);
+  settleAtShutdown(api, endCatch);
   api.onPlayerLogin(handleLogin);
 };

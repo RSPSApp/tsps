@@ -10,6 +10,7 @@
 //   783, 907 ticks 2774 and 2776).
 const common = require("./Common.Trawling");
 const routes = require("./Routes.Trawling");
+const { playSoundAtSea } = require("../SailingContent.Sailing");
 
 const { DEPTH, species, mixed } = common;
 
@@ -43,8 +44,6 @@ const SOUND_DEPTH = 2163;
 const SOUND_RANGE = 10;
 /** Within this many tiles it is at full volume. */
 const SOUND_SIZE = 10;
-/** How far from the tile an area sound is sent, as Sounds.playAreaSound does. */
-const SOUND_HEARD = 15;
 /** OSRS Wiki, Deep sea trawling (15435465): one departure in ten, for two stops. */
 const MIXED_CHANCE = 0.1;
 const MIXED_STOPS = 2;
@@ -144,14 +143,7 @@ function setDepth(shoal, depth, seen) {
   if (!seen) return;
   showDepth(shoal);
   const { tileX: x, tileY: y } = shoal.boat;
-  const { BoatManager, World } = common.core();
-  for (const player of World.getPlayers()) {
-    if (!player) continue;
-    // Heard at sea: from the tile under a player on a deck.
-    const from = BoatManager.rootLocation(player);
-    if (from.getZ() !== 0 || Math.max(Math.abs(from.getX() - x), Math.abs(from.getY() - y)) > SOUND_HEARD) continue;
-    player.getPacketSender().sendAreaSound(SOUND_DEPTH, x, y, 0, 1, 0, SOUND_RANGE, SOUND_SIZE);
-  }
+  playSoundAtSea(SOUND_DEPTH, x, y, SOUND_RANGE, SOUND_SIZE);
 }
 
 /**

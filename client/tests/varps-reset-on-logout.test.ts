@@ -37,4 +37,13 @@ vars.setVarp(3078, 29_000_020);
 assert.deepEqual(changes, [3078]);
 assert.equal(vars.getVarp(892), 0, "account B shows no cooldown");
 
+// A reconnect clears the varps only: the client's own varcs carry over.
+vars.setVarcInt(2, 9);
+vars.setServerVarp(83, 16384);
+changes.length = 0;
+vars.resetVarps();
+assert.deepEqual([vars.getVarp(83), vars.serverValues[83], vars.getVarp(3078)], [0, 0, 0]);
+assert.deepEqual([vars.getVarcInt(1), vars.getVarcInt(2)], [5, 9]);
+assert.deepEqual(changes, []);
+
 console.log("varps-reset-on-logout: ok");

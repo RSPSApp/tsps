@@ -187,6 +187,24 @@ module.exports = function registerAKingdomDividedQuest(api) {
   const STAGE_ARREST = 146;
   const STAGE_CORONATION = 148;
   const STAGE_COMPLETE = 150;
+  /**
+   * Varbit 12296 only holds even values in Quest Helper's stage map, so these durable stages are sent as the value it has for what
+   * the player does next, which is also where the cache shows the people met there (Fullore outside the castle from 26, Martin at
+   * The Legless Faun from 66). Every other stage is sent as it is.
+   */
+  const NATIVE_STAGES = new Map([
+    [STAGE_STARTED, 4], // talk to Commander Fullore
+    [STAGE_FULLORE_KINGSTOWN, 12], // on to the pub in Lovakengj
+    [STAGE_FUGGY, 14], // talk to Cabin Boy Herbert
+    [STAGE_FULLORE_OUTSIDE, 26], // talk to Martin again
+    [STAGE_NOTE, 38], // read Rose's note
+    [STAGE_NOTE_READ, 40], // talk to Martin about it
+    [STAGE_ASSASSIN, 56], // the assassin at the Settlement Ruins
+    [STAGE_SETTLEMENT_DONE, 66], // talk to Martin at the Settlement Ruins
+    [STAGE_FAUN, 68], // meet Martin at The Legless Faun
+    [STAGE_FAUN_TALK, 68],
+    [STAGE_LOOKOUT, 120], // talk to Commander Fullore at Xeric's Lookout
+  ]);
 
   const AGILITY_REQUIREMENT = 54;
   const THIEVING_REQUIREMENT = 52;
@@ -2823,6 +2841,7 @@ module.exports = function registerAKingdomDividedQuest(api) {
     name: "A Kingdom Divided",
     varpId: VARP_AKD,
     varbitId: VARBIT_STAGE,
+    varbitValue: (stage) => NATIVE_STAGES.get(stage) ?? stage,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 2,

@@ -12,6 +12,7 @@ const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
 const { ObjectDefinition } = require("../dist/game/definition/ObjectDefinition");
+const { ObjectActionPacketListener } = require("../dist/net/packet/impl/ObjectActionPacketListener");
 
 let core, House, Instance, C;
 before(async () => {
@@ -94,6 +95,22 @@ function settle(who) {
   const mock = who.cycleMock ?? (who.cycleMock = core.World.getProcessCycle.bind(core.World));
   core.World.getProcessCycle = () => who.cycle;
   House.processOccupant(who.p, who.house);
+}
+
+function tick(who) {
+  settle(who);
+  who.p.setNeedsPlacement(false);
+  who.p.getMovementQueue().process();
+  core.TaskManager.processWalkTo(who.p.getIndex());
+  core.TaskManager.process();
+}
+
+function clickLoc(who, object, optionName) {
+  const at = object.getLocation();
+  const definition = ObjectDefinition.forPlayer(object.getId(), who.p) ?? ObjectDefinition.forId(object.getId());
+  const option = definition.getInteractions().findIndex(o => o?.toLowerCase() === optionName);
+  assert.ok(option >= 0, `${optionName} on ${object.getId()}`);
+  new ObjectActionPacketListener().executeAction(who.p, object.getId(), at.getX(), at.getY(), option + 1);
 }
 
 test("a rocking chair sits from its front, then swaps to the invisible chair", (t) => {
@@ -209,4 +226,38 @@ test("Sit-on while seated on that chair gets the player up and leaves them stand
   const getUp = chair.getType() === 11 ? at.transform(corner[0], corner[1]) : frontOf(chair, "parlour");
   assert.ok(who.p.getLocation().equals(getUp), "stood up off the chair");
   assert.equal(who.p.getAnimation()?.getId(), C.getSeqId(chair.getType() === 11 ? "chair_get_up_diagonal_right" : "chair_get_up"));
+});
+
+test("a later exactmove drops an ordinary loc click; the click that stood the player up still walks", (t) => {
+  const ordinary = actor(t, { dining: { DINING_TABLE: "WOOD_DINING_TABLE" } });
+  const table = seatOf(ordinary.house, "WOOD_DINING_TABLE");
+  const tableAt = table.getLocation();
+  const tableOption = (ObjectDefinition.forPlayer(table.getId(), ordinary.p) ?? ObjectDefinition.forId(table.getId()))
+    .getInteractions().find(o => o).toLowerCase();
+  ordinary.p.moveTo(tableAt.transform(0, -4)); ordinary.p.setNeedsPlacement(false);
+  clickLoc(ordinary, table, tableOption);
+  tick(ordinary);
+  const drag = new core.ForceMovement(ordinary.p.getLocation().clone(), new core.Location(1, 0, 0), 0, 30, 2, -1);
+  const dragTask = new core.ForceMovementTask(ordinary.p, 4, drag);
+  core.TaskManager.submit(dragTask);
+  t.after(() => dragTask.stop());
+  for (let i = 0; i < 6; i++) tick(ordinary);
+  assert.equal(dragTask.isRunning(), false, "the drag finished");
+  const afterDrag = ordinary.p.getLocation().clone();
+  for (let i = 0; i < 12; i++) tick(ordinary);
+  assert.ok(ordinary.p.getLocation().equals(afterDrag), "the later exactmove dropped the table click");
+
+  const seated = actor(t, { dining: { SEATING_SPACE_1: "WOODEN_BENCH", DINING_TABLE: "WOOD_DINING_TABLE" } });
+  const bench = seatOf(seated.house, "WOODEN_BENCH");
+  const seatedTable = seatOf(seated.house, "WOOD_DINING_TABLE");
+  seated.p.moveTo(frontOf(bench, "dining")); seated.p.setNeedsPlacement(false);
+  sit(seated, bench);
+  settle(seated);
+  seated.p.setNeedsPlacement(false);
+  const seatedOption = (ObjectDefinition.forPlayer(seatedTable.getId(), seated.p) ?? ObjectDefinition.forId(seatedTable.getId()))
+    .getInteractions().find(o => o);
+  clickLoc(seated, seatedTable, seatedOption.toLowerCase());
+  for (let i = 0; i < 10; i++) tick(seated);
+  assert.ok(!seated.p.getLocation().equals(bench.getLocation()), "the seated click stood the player up");
+  assert.ok(seated.p.getLocation().getDistance(seatedTable.getLocation()) <= 1, "and walked to the table");
 });

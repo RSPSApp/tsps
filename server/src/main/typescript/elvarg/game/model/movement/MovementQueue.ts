@@ -1343,9 +1343,17 @@ export class MovementQueue {
         return this.character.isNeedsPlacement?.() === true || this.player?.getForceMovement?.() != null;
     }
 
-    /** True while a placement or exactmove still holds this click's walk or operation. */
-    private playerWaitingOnForcedMove(): boolean {
-        return this.player?.getForceMovement?.() != null || this.player?.isNeedsPlacement?.() === true;
+    /** The placement or exactmove this click's own route hook started, or null when it started none. */
+    private ownForcedMove(): { force: unknown; cycle: number } | null {
+        if (!this.waitingOnForcedMove()) return null;
+        return { force: this.player?.getForceMovement?.() ?? null, cycle: World.getProcessCycle() };
+    }
+
+    /** True while that placement or exactmove (and no later one) still holds this click's walk or operation. */
+    private ownForcedMoveHolds(own: { force: unknown; cycle: number } | null | undefined): boolean {
+        if (!own) return false;
+        if (own.force != null && this.player?.getForceMovement?.() === own.force) return true;
+        return this.player?.isNeedsPlacement?.() === true && World.getProcessCycle() === own.cycle;
     }
 
     public lastDestX: number;
@@ -1451,7 +1459,7 @@ export class MovementQueue {
         pos: Location,
         action: () => void,
         reached: (entity: Mobile, destination: Location) => boolean = PathFinder.reachedTile,
-        options: { failWhenUnreachable?: boolean; approach?: () => boolean; queueDuringForcedMove?: boolean } = {}
+        options: { failWhenUnreachable?: boolean; approach?: () => boolean; ownForcedMove?: { force: unknown; cycle: number } | null } = {}
     ) {
         // Call time, not tick time: only an exact tile match may skip the walk.
         // Anything looser would let an adjacent click resolve without stepping.
@@ -1464,7 +1472,7 @@ export class MovementQueue {
         if (!mobility.canMove()) {
             // A route hook may have just stood the player up with a placement and exactmove.
             // Queue the walk; process() waits until that forced move finishes.
-            if (!(options.queueDuringForcedMove && this.waitingOnForcedMove())) {
+            if (!(options.ownForcedMove && this.waitingOnForcedMove())) {
                 mobility.sendMessage(this.player);
                 this.reset();
                 return;
@@ -1490,7 +1498,7 @@ export class MovementQueue {
             if (reachedDestination) {
                 // Stop first, then act, as walkToObject does: an action that moves the player on
                 // (a Barrows door's walk through its doorway) keeps its step.
-                if (this.playerWaitingOnForcedMove()) return;
+                if (this.ownForcedMoveHolds(options.ownForcedMove)) return;
                 task.stop();
                 this.player.getMovementQueue().reset();
                 action?.();
@@ -1993,6 +2001,8 @@ export class MovementQueue {
             ? this.getMobilityIgnoringFreeze() : mobilityBeforeRoute).canMove();
         // All object users share route overrides and reach restrictions, including items and bots.
         PluginManager.emitObjectRoute(routeEvent);
+        // Only a move this click's own hook started holds it; a later one cancels it as any other input.
+        const standUp = couldMoveBeforeRoute ? this.ownForcedMove() : null;
         const approachRange = Math.max(0, routeEvent.approachRange ?? 0);
         if (routeEvent.destination) {
             const { x, y, z } = routeEvent.destination;
@@ -2002,7 +2012,7 @@ export class MovementQueue {
             const spec = approachRange > 0 ? this.buildObjectRouteSpec(object, routeEvent.blockAccessFlags) : null;
             const approach = spec ? () => this.withinApproachRange(spec, approachRange) : undefined;
             this.walkToTile(new Location(x, y, z), () => action.execute(), PathFinder.reachedTile, {
-                approach, queueDuringForcedMove: couldMoveBeforeRoute,
+                approach, ownForcedMove: standUp,
             });
             return;
         }
@@ -2026,7 +2036,7 @@ export class MovementQueue {
         if (!blocking.canMove() || (frozen && !this.reachesObject(object, routeSpec))) {
             // A seated click stands the player up in the route hook, which places them and
             // starts the get-up exactmove. Keep this click; the walk starts once that ends.
-            const queuedAfterStandUp = couldMoveBeforeRoute && this.waitingOnForcedMove()
+            const queuedAfterStandUp = standUp !== null
                 && !(frozen && !this.reachesObject(object, routeSpec));
             if (!queuedAfterStandUp) {
                 if (blocking.canMove()) {
@@ -2123,7 +2133,7 @@ export class MovementQueue {
                 return;
             }
             // Get-up placement and exactmove finish on the next tick; operate after that.
-            if (this.playerWaitingOnForcedMove()) return;
+            if (this.ownForcedMoveHolds(standUp)) return;
             // An approach op runs on the step that brings the player within range (rsprox
             // 223/01318: a signpost read opens on the walk's tick at five tiles, and they stop).
             if (approachRange > 0 && this.withinApproachRange(routeSpec, approachRange)) {
@@ -2211,7 +2221,7 @@ export class MovementQueue {
             }
             if (operateBeforeMovement && this.player.busy()) {
                 // The click that stood the player up is still this interaction; wait out the exactmove.
-                if (this.playerWaitingOnForcedMove()) return;
+                if (this.ownForcedMoveHolds(standUp)) return;
                 this.entityPursuit = null;
                 task.stop();
                 this.reset();

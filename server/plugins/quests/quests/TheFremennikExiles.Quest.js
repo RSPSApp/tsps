@@ -566,9 +566,10 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     return false;
   }
 
+  /** In a bank tab. A placeholder (the id at amount 0) is not the item: live's is an object of its own (placeholder_v_shield 24267). */
   function inBank(player, itemId) {
     for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-      if (player.getBank(tab)?.contains?.(itemId)) return true;
+      if (tab !== Bank.BANK_SEARCH_TAB_INDEX && player.getBank(tab)?.getAmount?.(itemId) > 0) return true;
     }
     return false;
   }
@@ -651,6 +652,14 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
   function hasFremennikShield(player) {
     return hasAnyItem(player, FREMENNIK_SHIELD_ITEMS);
+  }
+
+  /** Bardur's question later: "in their inventory, bank, or any item retrieval service" (Transcript:The Fremennik Exiles). */
+  function fremennikShieldKept(player) {
+    if (hasAnyItemAnywhere(player, FREMENNIK_SHIELD_ITEMS)) return true;
+    const kept = { player, items: [] };
+    api.emitCustomEvent("item-retrieval:items", kept);
+    return kept.items.some((item) => FREMENNIK_SHIELD_ITEMS.has(item?.itemId) && item.amount > 0);
   }
 
   function hasGlovesEquipped(player) {
@@ -1274,7 +1283,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       // Let Lunar Diplomacy reclaim a lost Seal of Passage before offering this quest.
       if (npcId === BRUNDT_LONGHALL &&
           hasQuestCompleted(player, QUEST_KEYS.lunar_diplomacy) &&
-          !hasItemAnywhere(player, ItemIdentifiers.SEAL_OF_PASSAGE)) return null;
+          sealLost(player)) return null;
       if (!meetsRequirements(player)) return null;
       return "starting-out-brundt-the-chieftain";
     }
@@ -1303,7 +1312,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       // Yield only when Lunar needs to replace a lost Seal; otherwise keep the
       // Exiles postquest page on Brundt.
       if (hasQuestCompleted(player, QUEST_KEYS.lunar_diplomacy) &&
-          !hasItemAnywhere(player, ItemIdentifiers.SEAL_OF_PASSAGE)) return null;
+          sealLost(player)) return null;
       return "standard-dialogue-after-the-fremennik-exiles";
     }
     return null;
@@ -1344,9 +1353,9 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       case "rNkcIz":
         return !hasFremennikShield(player);
       case "0Ac_mq":
-        return hasAnyItemAnywhere(player, FREMENNIK_SHIELD_ITEMS);
+        return fremennikShieldKept(player);
       case "3ppJYa":
-        return !hasAnyItemAnywhere(player, FREMENNIK_SHIELD_ITEMS);
+        return !fremennikShieldKept(player);
       // Molten glass and molten glass (i).
       case "hia57h":
       case "L9f-vG":
@@ -2749,7 +2758,8 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     skills.addExperiences(Skill.SLAYER, 50000);
     skills.addExperiences(Skill.CRAFTING, 50000);
     skills.addExperiences(Skill.RUNECRAFTING, 30000);
-    if (!hasAnyItemAnywhere(player, VS_SHIELD_ITEMS)) {
+    // One worn is still the player's: live gives a wearer no second (227/01768 t4431-4478).
+    if (!Bank.owns(player, [...VS_SHIELD_ITEMS])) {
       player.getInventory().forceAdd(player, new Item(VS_SHIELD_ITEM, 1));
     }
     player.getPacketSender().sendVarbit(VARBIT_BALLAD, 1);

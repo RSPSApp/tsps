@@ -177,6 +177,7 @@ public final class BridgeEngine implements AutoCloseable {
         if (!s.started) {
           s.snapshot.deltaEvents.clear();
           s.start();
+          s.snapshot.npcsTold(); // it read the scene as it started
           s.started = true;
         }
         boolean changed = s.updateQuest();
@@ -197,6 +198,8 @@ public final class BridgeEngine implements AutoCloseable {
         if (req.has("lockSection") && req.get("lockSection").isJsonObject()) s.lock(req.getAsJsonObject("lockSection"));
         for (Object event : s.snapshot.deltaEvents) s.services.bus.post(event);
         s.snapshot.deltaEvents.clear();
+        for (Object event : s.snapshot.npcEvents()) s.services.bus.post(event);
+        s.snapshot.npcsTold();
         s.services.flush();
         s.replayHistory();
         boolean actualTick = false;

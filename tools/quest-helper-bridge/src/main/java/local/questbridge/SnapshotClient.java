@@ -34,6 +34,9 @@ public final class SnapshotClient {
       previousStableObjects = new HashMap<>();
   private final Map<String, List<TileItem>> groundItems = new HashMap<>();
   final List<Object> deltaEvents = new ArrayList<>();
+  // The NPCs the helper knows of: the actor at each index, and the id it had then.
+  private final Map<Integer, NPC> toldNpcs = new HashMap<>();
+  private final Map<Integer, Integer> toldNpcIds = new HashMap<>();
 
   private Map<String, TileObject> objectIdentities() {
     Map<String, TileObject> result = new LinkedHashMap<>();
@@ -304,6 +307,32 @@ public final class SnapshotClient {
         deltaEvents.add(
             new net.runelite.api.events.InteractingChanged(player, interactionTarget(next)));
     }
+  }
+
+  /**
+   * The NPCs that came, went or changed since npcsTold, as a client posts them. Compared with what
+   * the helper was told, not with the last snapshot: an evaluation that failed told it nothing.
+   */
+  List<Object> npcEvents() {
+    List<Object> events = new ArrayList<>();
+    for (var told : toldNpcs.entrySet())
+      if (npcIdentities.get(told.getKey()) != told.getValue())
+        events.add(new net.runelite.api.events.NpcDespawned(told.getValue()));
+    for (var now : npcIdentities.entrySet()) {
+      NPC npc = now.getValue();
+      Integer id = toldNpcIds.get(now.getKey());
+      if (toldNpcs.get(now.getKey()) != npc)
+        events.add(new net.runelite.api.events.NpcSpawned(npc));
+      else if (id != npc.getId()) events.add(ClientEvents.npcChanged(npc, id));
+    }
+    return events;
+  }
+
+  void npcsTold() {
+    toldNpcs.clear();
+    toldNpcIds.clear();
+    toldNpcs.putAll(npcIdentities);
+    npcIdentities.forEach((index, npc) -> toldNpcIds.put(index, npc.getId()));
   }
 
   Object objectEvent(TileObject object, Tile tile, boolean spawn) {

@@ -49,16 +49,7 @@ final class ClientEvents {
         if (!e.has("oldId"))
           throw new BridgeFailure(
               "MISSING_STATE", "npcChanged.oldId", "NPC composition event requires oldId");
-        int id = e.get("oldId").getAsInt();
-        NPCComposition old =
-            SnapshotClient.strict(
-                NPCComposition.class,
-                i ->
-                    switch (i.getMethod().getName()) {
-                      case "getId" -> id;
-                      default -> SnapshotClient.fail(i);
-                    });
-        yield new NpcChanged(npc, old);
+        yield npcChanged(npc, e.get("oldId").getAsInt());
       }
       case "animationChanged" -> {
         AnimationChanged a = new AnimationChanged();
@@ -108,5 +99,17 @@ final class ClientEvents {
 
   static String string(JsonObject e, String key) {
     return e.has(key) && !e.get(key).isJsonNull() ? e.get(key).getAsString() : "";
+  }
+
+  static NpcChanged npcChanged(NPC npc, int oldId) {
+    NPCComposition old =
+        SnapshotClient.strict(
+            NPCComposition.class,
+            i ->
+                switch (i.getMethod().getName()) {
+                  case "getId" -> oldId;
+                  default -> SnapshotClient.fail(i);
+                });
+    return new NpcChanged(npc, old);
   }
 }

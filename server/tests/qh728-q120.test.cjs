@@ -197,7 +197,12 @@ test('fresh stage 0 start and the complete synthetic stage graph to the canonica
 
   h.events['npc-dialogue:hook'].forEach(handler =>
     handler({ player: p, npcId: K.DENULTH, hook: 'quest:troll-stronghold:start' }));
-  assert.equal(h.quest.getStage(p), 10, 'Denulth start hook');
+  assert.equal(h.quest.getStage(p), 0, 'Yes alone does not start it');
+  const promise = { player: p, npcId: K.DENULTH, step: { player: "I'll get Godric back!" } };
+  h.events['npc-dialogue:line'].forEach(handler => handler(promise));
+  assert.equal(h.quest.getStage(p), 0, 'nor does the line before it is shown');
+  promise.before();
+  assert.equal(h.quest.getStage(p), 10, 'Denulth start line');
   assert.ok(p.configs.some(([id, value]) => id === 317 && value === 10), 'start transmitted on varp 317');
 
   kill(h, p, K.DAD);

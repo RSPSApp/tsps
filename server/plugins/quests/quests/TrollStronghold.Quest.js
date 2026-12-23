@@ -102,7 +102,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
     Skill, Location, GameObject, ObjectManager, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers,
     World, TaskManager, CountdownTask, Sound, Sounds, Area, Boundary, Animation, CacheDefinitions,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { startDialogue } = require("../../npcs/NpcDialogues.plugin.js");
 
   const DENULTH_NPC_IDS = new Set([NpcIdentifiers.DENULTH, NpcIdentifiers.DENULTH_2]);
@@ -221,6 +221,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   ]);
 
   const START_HOOK = "quest:troll-stronghold:start";
+  const START_LINE = "I'll get Godric back!";
   /** Dunstan's family heirloom ("a Law talisman") ends the quest. */
   const COMPLETE_ACTION_ID = "GT_EpY";
 
@@ -865,8 +866,9 @@ module.exports = function registerTrollStrongholdQuest(api) {
   function answerCondition({ player, npc, npcId, text }) {
     const value = String(text).toLowerCase();
     const has = (itemId, amount = 1) => held(player, itemId, amount);
+    // Fight Arena and Fairytale I ask this too, about the combat level alone; Denulth's also asks about the skills.
     if (value.includes("combat level is lower than 50")) {
-      return player.getSkillManager().getCombatLevel() < 50;
+      return lacksCombat(player) || (DENULTH_NPC_IDS.has(npcId) && lacksAgility(player));
     }
     // Post-quest Dunstan's own page: the 1,000-coin Law talisman reclaim.
     if (value.includes("less than five law talismans")) {
@@ -927,19 +929,19 @@ module.exports = function registerTrollStrongholdQuest(api) {
     return null;
   }
 
-  /** Wiki: 15 Agility and Death Plateau. */
-  const START_AGILITY_REQUIREMENT = 15;
+  /** Wiki: 15 Agility for the climb, "not required to start"; the transcript warns below it and below combat level 50. */
+  const CLIMB_AGILITY_LEVEL = 15;
+  const RECOMMENDED_COMBAT_LEVEL = 50;
+  const START_WARNING_MESSAGE_ID = "usObIw";
+  const lacksAgility = (player) => player.getSkillManager().getMaxLevel(Skill.AGILITY) < CLIMB_AGILITY_LEVEL;
+  const lacksCombat = (player) => player.getSkillManager().getCombatLevel() < RECOMMENDED_COMBAT_LEVEL;
 
-  function meetsStartSkillRequirements(player) {
-    return player.getSkillManager().getMaxLevel(Skill.AGILITY) >= START_AGILITY_REQUIREMENT;
-  }
-
-  function notifyStartSkillRequirements(player) {
-    if (!meetsStartSkillRequirements(player)) {
-      player.sendMessage(
-        `You need an Agility level of at least ${START_AGILITY_REQUIREMENT} to start this quest.`
-      );
-    }
+  /** The transcript has only the text for lacking both. The one for the skills, and the box, are Rag and Bone Man II's (docs/quests/troll-stronghold). */
+  function startWarning(player) {
+    const level = `lower than the recommended level of ${RECOMMENDED_COMBAT_LEVEL}.`;
+    if (!lacksAgility(player)) return `Before starting this quest, be aware that your combat level is ${level}`;
+    return "Before starting this quest, be aware that one or more of your skill levels are lower than what is required to fully complete it."
+      + (lacksCombat(player) ? ` Your combat level is also ${level}` : "");
   }
 
   function deathPlateauComplete(player) {
@@ -948,19 +950,22 @@ module.exports = function registerTrollStrongholdQuest(api) {
     return request.complete === true;
   }
 
+  /** "Yes." says what is missing; the quest itself starts two lines on (startOnPromise). */
   function handleStartHook({ player, npcId, hook }) {
     if (!DENULTH_NPC_IDS.has(npcId) || hook !== START_HOOK) return;
-    if (quest.getStage(player) < STAGE_STARTED) {
-      if (!meetsStartSkillRequirements(player)) {
-        notifyStartSkillRequirements(player);
-        return;
-      }
-      if (!deathPlateauComplete(player)) {
-        player.sendMessage("You must complete Death Plateau to start this quest.");
-        return;
-      }
+    if (quest.getStage(player) >= STAGE_STARTED) return;
+    if (!deathPlateauComplete(player)) player.sendMessage("You must complete Death Plateau to start this quest.");
+  }
+
+  /** The quest starts as the player says "I'll get Godric back!" (all four recordings, docs/quests/troll-stronghold). */
+  function startOnPromise(request) {
+    const { player, npcId, step } = request;
+    if (!DENULTH_NPC_IDS.has(npcId) || step?.player !== START_LINE) return;
+    request.before = () => {
+      if (quest.getStage(player) >= STAGE_STARTED || !deathPlateauComplete(player)) return;
       quest.setStage(player, STAGE_STARTED);
-    }
+      player.sendMessage(questStartMessage(player, quest.name));
+    };
   }
 
   /**
@@ -1006,6 +1011,11 @@ module.exports = function registerTrollStrongholdQuest(api) {
 
   function handleAction(event) {
     const { player, npcId, stepId } = event;
+    if (stepId === START_WARNING_MESSAGE_ID) {
+      event.text = startWarning(player);
+      event.box = { statement: true };
+      return;
+    }
     if (npcId === DUNSTAN_NPC_ID && stepId === BUY_LAW_TALISMAN_ACTION_ID) {
       if (quest.getStage(player) < STAGE_COMPLETE) return;
       if (!held(player, COINS_ITEM_ID, LAW_TALISMAN_PRICE)) return;
@@ -1107,6 +1117,7 @@ module.exports = function registerTrollStrongholdQuest(api) {
   api.onCustomEvent("door:toggle", guardArenaGate);
   api.onCustomEvent("npc-drops:context", withholdPrisonKey);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
+  api.onCustomEvent("npc-dialogue:line", startOnPromise);
   api.onCustomEvent("npc-dialogue:line", wakePickpocketGuard);
   api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onCustomEvent("npc-dialogue:action", handleAction);

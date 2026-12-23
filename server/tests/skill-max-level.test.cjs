@@ -466,7 +466,7 @@ test("Hunter cache data, trap ownership, transactions, cancellation and persiste
     const slow=hunter();send(slow);advance(101);
     assert.equal(slow.messages.at(-1),"Your falcon has left its prey. You see it heading back toward the falconer.");
     assert.equal(slow.experience.has(Skill.HUNTER),false,"lost prey gives no XP");
-    assert.equal(slow.equipment.get(core.Equipment.WEAPON_SLOT),I.FALCONERS_GLOVE_2);
+    assert.equal(slow.equipment.get(core.Equipment.WEAPON_SLOT),I.FALCONERS_GLOVE,"the glove is empty until Matthias fetches the falcon");
     api.emitCustomEvent=baseEmit;core.Projectile.prototype.sendProjectile=baseFlight;
 
     const crabId=[...Crabs.bases].find(([id])=>Crabs.species(new core.GameObject(id,q.getLocation(),10,0,null)).level===21)[0];

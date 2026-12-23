@@ -29,9 +29,9 @@ function lineAfter(request, send) {
 function sendAfter(list) {
   for (const send of list?.splice(0) ?? []) send();
 }
-/** `storage:amount` `{ player, itemId, amount }`: adds what a carried container lets the player use. */
+/** `storage:amount` `{ player, itemId, amount, use? }`: adds what a carried container lets the player use. */
 const AMOUNT_EVENT = "storage:amount";
-/** `storage:take` `{ player, itemId, amount, taken }`: takes up to `amount` from carried containers. */
+/** `storage:take` `{ player, itemId, amount, taken, use? }`: takes up to `amount` from carried containers. */
 const TAKE_EVENT = "storage:take";
 /** `storage:empty-to-bank` `{ player, key, moved, left }`: a carried or worn container of family `key` empties into the bank. */
 const BANK_EMPTY_EVENT = "storage:empty-to-bank";
@@ -96,8 +96,8 @@ function isNoted(id) {
  * store, open variants included), `openNames` (the variants that fill themselves), `pairs`
  * (closed/open gamevals), `accepts(id)`,
  * `room(player, id, contents)` (how many more of `id` fit), `announced(player, id)` (its line for a
- * gather that asks with `announce`, room or not), `usable(id)` (whether consumers may
- * take `id` from it while it is carried), `followsOnDeath` (contents go where the item goes on death),
+ * gather that asks with `announce`, room or not), `usable(id, request)` (whether consumers may
+ * take `id` from it while it is carried; `request.use` names what for, when the consumer says), `followsOnDeath` (contents go where the item goes on death),
  * `keepsContentsWhenDropped` (with `followsOnDeath`: the contents stay in its storage when it drops, rather than
  * dropping beside it), `emptiedOnPvpDeath` (a PvP death empties it even when it is kept) and `emptyOnDeathVarbit` (its
  * "Always empty ... on death" setting). `bankBulk` opts a family into the bank's Empty containers
@@ -386,18 +386,19 @@ function answerGather(event) {
   }
 }
 
-function usableFamilies(player, id) {
-  return [...FAMILIES.values()].filter((family) => family.usable(id) && family.accepts(id) && carried(player, family).length);
+function usableFamilies(request) {
+  const { player, itemId: id } = request;
+  return [...FAMILIES.values()].filter((family) => family.usable(id, request) && family.accepts(id) && carried(player, family).length);
 }
 
 /** `storage:amount`: what carried containers add to the inventory's count. */
 function answerAmount(event) {
-  for (const family of usableFamilies(event.player, event.itemId)) event.amount += amountOf(event.player, family, event.itemId);
+  for (const family of usableFamilies(event)) event.amount += amountOf(event.player, family, event.itemId);
 }
 
 /** `storage:take`: carried containers give up what the inventory was short of. */
 function answerTake(event) {
-  for (const family of usableFamilies(event.player, event.itemId)) {
+  for (const family of usableFamilies(event)) {
     const left = event.amount - event.taken;
     if (left <= 0) return;
     event.taken += take(event.player, family, event.itemId, left);

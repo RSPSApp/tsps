@@ -85,6 +85,22 @@ test('deadfalls still lure pyre foxes in Avium Savannah and kebbits in Piscatori
   assert.equal(lures(t, 2306, 3541, core.NpcIdentifiers.WILD_KEBBIT), 'luring');
 });
 
+// rsprox 242/900298: stands on tick 61, the fox beside it turns to it on 74, and it closes on 75.
+test('a deadfall first looks for prey 13 ticks after it stands, then at the shared pace', t => {
+  t.mock.method(core.PathFinder, 'calculateWalkRoute', () => {});
+  const p = actor(t), at = new core.Location(1613, 3002, 0);
+  const base = new core.GameObject(core.CacheDefinitions.getLocId('hunting_deadfall_boulder'), at, 10, 1, p.getPrivateArea());
+  p.setLocation(new core.Location(1613, 3001, 0));
+  Traps.lay(p, 'deadfall', at, base);
+  while (!H.traps.size) tick();
+  const [trap] = H.traps, stood = H.tick;
+  nearbyNpcs = [prey(core.NpcIdentifiers.PYRE_FOX, at.clone().add(1, 0))];
+  while (trap.state === 'idle') { tick(); Traps.process(); }
+  assert.equal(H.tick - stood, 13);
+  assert.equal(trap.next - H.tick, 5);
+  assert.deepEqual(Object.keys(H.data.traps).filter(kind => H.data.traps[kind].firstLureTicks), ['deadfall']);
+});
+
 test('a missed deadfall shows the failing boulder for 3 ticks, then can be set again at once', t => {
   // At the level each needs: a higher one can stop missing altogether.
   for (const [x, y, npcId, level] of [[1613, 3002, core.NpcIdentifiers.PYRE_FOX, 57], [2306, 3541, core.NpcIdentifiers.WILD_KEBBIT, 23]]) {

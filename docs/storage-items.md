@@ -40,7 +40,7 @@ Log basket, Tackle box). The open and closed variants are the same container (`C
 | Gem pouch, gem satchel, gem tote | 5, 10 and 20 of each uncut opal, jade and red topaz | open: mined gems only | - |
 | Gem sack | 60 of each of the eight uncut gems held by the bag and tote | open: precious gems from the gem bag's sources; semi-precious gems from mining | - |
 | Fish barrel, fish sack barrel | 28 raw fish (no stackable fish) | open: caught fish | - |
-| Log basket, forestry basket | 28 logs or bark, carried or worn | open: chopped logs | - |
+| Log basket, forestry basket | 28 logs or bark, carried or worn | open: chopped logs | deadfall traps only, after the inventory's logs |
 | Forestry kit (and the kit in a forestry basket) | enum 817: bark, nature offerings, rations, secateurs attachment, leaves; with the clothes/cape pouch the Lumberjack and Forestry outfits and the Woodcutting cape | carried or worn: Forestry bark and leaves | the Forestry Shop's bark |
 | Plank sack | 28 planks | always: sawmill planks | Construction, after the inventory's planks |
 | Tackle box | 35 kinds of tackle (`data/storage-items.json`) | - | fishing bait only; gear has to come out first |
@@ -112,8 +112,8 @@ Other plugins reach the containers only through custom events (owned by `Common.
 | --- | --- | --- |
 | `storage:room` | `{ player, itemId, room }` | Mining, Fishing, Woodcutting: a full inventory doesn't stop them while an open container has room |
 | `storage:gather` | `{ player, itemId, amount, stored, announce? }` | Mining, Fishing, Woodcutting, the sawmill, stall thieving, pickpocketed gems, Shooting Stars: open containers take what fits, the rest goes to the inventory |
-| `storage:amount` | `{ player, itemId, amount }` | Smithing (smelting), Construction, Fishing (bait) |
-| `storage:take` | `{ player, itemId, amount, taken }` | the same, after the inventory's own items |
+| `storage:amount` | `{ player, itemId, amount, use? }` | Smithing (smelting), Construction, Fishing (bait), Hunter (`use: "deadfall"`, the only use the log basket answers) |
+| `storage:take` | `{ player, itemId, amount, taken, use? }` | the same, after the inventory's own items |
 | `storage:empty-to-bank` | `{ player, key, moved, left }` | Forestry's Woodcutting Leprechaun ("Yes, bank it all"): a carried or worn container of family `key` (the log basket) empties into the bank |
 
 `DestroyItem` emits `destroy-item:destroyed` `{ player, itemId, amount }` after a confirmed

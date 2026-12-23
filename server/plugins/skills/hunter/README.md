@@ -145,6 +145,11 @@ butterflies and moths 95, 1634, 3279, 4051; herbiboar 127, 552, 554, 1858; bird 
   trap.` (the user's rev 242 recording 20261112T001359 tick 36; 1108 ticks 17710, 18947).
 - A deadfall keeps its log 3 times in 4 (Wiki, 19 August 2026 update), decided as it stands and with no message
   (kept 22 of 30 times in rsprox 242/900294, 900297 and 900298). Pitfalls always use theirs.
+- A deadfall's log can come from a carried or worn log basket (or forestry basket), open or closed, when the inventory
+  has none (Wiki, 23 September 2026 update). A kept log stays where it was. No other trap uses the basket.
+- A deadfall first looks for prey 13 ticks after it stands (`firstLureTicks`). In recordings after the 19 August 2026
+  update prey first heads for it then and it closes from tick 14; before it, from ticks 20 and 21. The Wiki gives the
+  same 7 ticks off, as 15 to 8. Later looks keep the shared pace.
 - A third deadfall says `You can only have two deadfall traps set up at a time.` (rsprox 242/900298 tick 32; the limit
   is two at every level, one before the 19 August 2026 update). Snares, box traps and net traps share `You may set up
   only <n> traps at a time at your Hunter level.` (242/920233 tick 3046, 237/1108 tick 22055, 227/910445 tick 1697).

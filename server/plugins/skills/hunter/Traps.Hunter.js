@@ -31,8 +31,10 @@ const TRAP_LIFETIME_TICKS = 100;
 // rev 230-243: 496 catches, 408 misses). It is seen on the snare the tick after it steps there, so both count one less.
 const LANDING_ANIMATION_TICKS = 2;
 const LANDED_TICKS = 3;
-// Ticks between an idle trap's looks for prey, unless its trap data sets lureTicks.
+// Ticks between an idle trap's looks for prey, unless its trap data sets lureTicks (firstLureTicks: from standing to the first look).
 const LURE_TICKS = 5;
+// What a deadfall asks the log basket's logs for (LogBasket.StorageItems lets nothing else take them).
+const BASKET_USE = "deadfall";
 // Pitfalls are the map's 2x2 multiloc, driven by its own varbit (hunt_pitfall_state<n>): 0 Pit, 1 Spiked pit,
 // 2 collapsing, 3 and 4 the full pit for either jump direction. Each state change clears the coord timer
 // (script 6678) and a set or full pit draws add_overlaytimer_coord (5478): coord, timer id, ticks, colour, 1.
@@ -66,13 +68,34 @@ function limit(player, kind) {
     + (player.getWildernessLevel() > 0 ? 1 : 0);
 }
 
+const LOG_KINDS = ["LOGS", "OAK_LOGS", "WILLOW_LOGS", "TEAK_LOGS", "MAPLE_LOGS", "MAHOGANY_LOGS", "YEW_LOGS", "MAGIC_LOGS"];
+
 function materials(def, player) {
   const I = H.core.ItemIdentifiers;
   if (def.inputs) return def.inputs;
   if (def.tree) return [[I.NET_TRAP, 1]];
-  if (def.logs) return [[player ? [I.LOGS, I.OAK_LOGS, I.WILLOW_LOGS, I.TEAK_LOGS, I.MAPLE_LOGS, I.MAHOGANY_LOGS, I.YEW_LOGS, I.MAGIC_LOGS]
-    .find(id => player.getInventory().contains(id)) ?? I.LOGS : I.LOGS, 1]];
+  if (def.logs) return [[player ? LOG_KINDS.map(key => I[key]).find(id => player.getInventory().contains(id)) ?? I.LOGS : I.LOGS, 1]];
   return [[def.item, 1]];
+}
+
+/** The log a trap with `basketLogs` finds in a carried or worn log basket, or null ("storage:amount"). */
+function basketLog(def, player) {
+  if (!def.basketLogs) return null;
+  return LOG_KINDS.map(key => H.core.ItemIdentifiers[key]).find(itemId => {
+    const request = { player, itemId, amount: 0, use: BASKET_USE };
+    H.api.emitCustomEvent("storage:amount", request);
+    return request.amount > 0;
+  }) ?? null;
+}
+
+/** Whether the player has the trap's materials; with `commit` they are used, the inventory's before the log basket's. */
+function useMaterials(def, player, commit) {
+  if (exchange(player, materials(def, player), [], commit)) return true;
+  const itemId = basketLog(def, player);
+  if (itemId === null || !commit) return itemId !== null;
+  const request = { player, itemId, amount: 1, taken: 0, use: BASKET_USE };
+  H.api.emitCustomEvent("storage:take", request);
+  return request.taken === 1;
 }
 
 // The Wiki asks for partial completion of Eagles' Peak: Nickolaus teaches box traps at the camp. The quest
@@ -126,7 +149,7 @@ function canLay(player, kind, location, base, ground) {
   }
   // The trap the player laid (or clicked) must still be on the floor; another one on the same tile doesn't count.
   if (ground) return !ground.isPendingRemoval?.();
-  if (!exchange(player, materials(def, player), [], false)) { player.sendMessage(def.refusal ?? "You don't have the materials to set this trap."); return false; }
+  if (!useMaterials(def, player, false)) { player.sendMessage(def.refusal ?? "You don't have the materials to set this trap."); return false; }
   return true;
 }
 
@@ -270,9 +293,9 @@ function lay(player, kind, location, base = null, ground = null, layTicks = null
     if (placed) {
       H.core.ItemOnGroundManager.deregister(placed);
       if (placed.getItem().getAmount() > 1) drop(player, [[placed.getItem().getId(), placed.getItem().getAmount() - 1]], location);
-    } else if (!(def.keepLogChance && Math.random() < def.keepLogChance) && !exchange(player, materials(def, player), [])) return;
+    } else if (!(def.keepLogChance && Math.random() < def.keepLogChance) && !useMaterials(def, player, true)) return;
     const trap = { player, kind, location: location.clone(), area: player.getPrivateArea(), base, objects: [],
-      state: "idle", expires: H.tick + TRAP_LIFETIME_TICKS, next: H.tick + scaledTicks(H.api, "Hunter", def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
+      state: "idle", expires: H.tick + TRAP_LIFETIME_TICKS, next: H.tick + scaledTicks(H.api, "Hunter", def.firstLureTicks ?? def.lureTicks ?? LURE_TICKS), npc: null, bait: null, smoked: false, rewards: null };
     if (!["rabbit","pit"].includes(kind) && !def.noSmoke && player.getInventory().contains(H.core.ItemIdentifiers.ANTI_ODOUR_SALT)
       && exchange(player, [[H.core.ItemIdentifiers.ANTI_ODOUR_SALT, 1]], [])) trap.smoked = true;
     H.traps.add(trap);

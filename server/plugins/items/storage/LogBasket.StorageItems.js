@@ -55,6 +55,8 @@ const family = {
   openNames: [BASKET[1], FORESTRY[1]],
   worn: true,
   accepts: (id) => logIds().has(id),
+  // Only a deadfall takes logs straight from the basket (Wiki, Log basket and Deadfall: 23 September 2026 update).
+  usable: (_id, request) => request?.use === "deadfall",
   room: (_player, _id, held) => CAPACITY - held.reduce((sum, entry) => sum + entry.amount, 0),
   gathers: (player) => Storage.hasOpen(player, family),
   gathered: (player) => {

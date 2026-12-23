@@ -46,6 +46,12 @@ function build(core) {
       // Wiki (Deadfall): "a 75% chance to preserve the log". Recorded 22 of 30 times, as the trap stands and with no
       // message (rsprox 242/900294, 900297, 900298).
       keepLogChance: 0.75,
+      // Wiki (Deadfall, 23 September 2026): it uses logs in the log basket, the inventory's first.
+      basketLogs: true,
+      // Prey first heads for it 13 ticks after it stands (rsprox 242/900298 ticks 61 to 74, 242/900294 317 to 330, 242/911691
+      // 8669 to 8682); none of 60 seen being set closed before tick 14. It was 20 before the 19 August 2026 update, which the
+      // Wiki gives as 15 ticks cut to 8.
+      firstLureTicks: 13,
       collapse: ["The deadfall trap that you constructed has collapsed.", core.ChatType.GAME] },
     pit: { level: 31, idle: O.SPIKED_PIT, fail: O.COLLAPSED_TRAP, animation: 5212, knife: true, logs: true, layTicks: 1, laySound: 2639,
       dismantle: 5212, dismantleTicks: 1, dismantleSound: 2649, caughtSuffix: "!", refusal: "You need some logs and a knife to set a pitfall trap.",

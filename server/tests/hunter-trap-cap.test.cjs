@@ -188,6 +188,39 @@ test('a deadfall, and no other trap, keeps its log 3 times in 4, and a third dea
   for (const kind of Object.keys(H.data.traps)) assert.equal(!!H.data.traps[kind].keepLogChance, kind === 'deadfall', kind);
 });
 
+test('a deadfall takes its log from the log basket when the inventory has none, and a pitfall does not', t => {
+  const I = core.ItemIdentifiers;
+  let roll = 0.75;
+  t.mock.method(Math, 'random', () => roll);
+  const { p, messages } = actor(t, 99);
+  const basket = new Map([[I.OAK_LOGS, 2]]);
+  const api = H.api;
+  t.after(() => { H.api = api; });
+  H.api = { emitCustomEvent(name, request) {
+    if (request.use !== 'deadfall') return;
+    const held = basket.get(request.itemId) ?? 0;
+    if (name === 'storage:amount') request.amount += held;
+    if (name === 'storage:take' && held > 0) { basket.set(request.itemId, held - 1); request.taken = 1; }
+  } };
+  p.getInventory().adds(I.KNIFE, 1); p.getInventory().adds(I.LOGS, 1);
+  const base = deadfallBase(t, p);
+  const set = kind => {
+    H.traps.clear();
+    Traps.lay(p, kind, base.getLocation(), base);
+    for (let i = 0; i < 3; i++) { H.tick++; SkillingTimer.step('hunter'); C.processActions(); }
+    return [H.traps.size, p.getInventory().getAmount(I.LOGS), basket.get(I.OAK_LOGS)];
+  };
+  assert.deepEqual(set('deadfall'), [1, 0, 2], 'the inventory log goes first');
+  assert.deepEqual(set('deadfall'), [1, 0, 1]);
+  roll = 0.74;
+  assert.deepEqual(set('deadfall'), [1, 0, 1], 'a kept log stays in the basket');
+  assert.deepEqual(set('pit'), [0, 0, 1]);
+  roll = 0.75;
+  assert.deepEqual(set('deadfall'), [1, 0, 0]);
+  assert.deepEqual(set('deadfall'), [0, 0, 0]);
+  assert.equal(messages.at(-1), 'You need some logs and a knife to set a deadfall trap.');
+});
+
 test('an untouched deadfall collapses with the captured game message', t => {
   const { p } = actor(t, 99);
   const I = core.ItemIdentifiers;

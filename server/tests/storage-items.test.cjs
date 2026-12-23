@@ -360,6 +360,27 @@ test("the log basket takes logs while open, worn or carried, and empties with it
   assert.equal(gather(worn, Items.MAGIC_LOGS), 1);
 });
 
+test("only a deadfall counts and takes logs from a log basket, carried or worn", () => {
+  const api = PluginManager.createApi("LogBasketUseTest");
+  const ask = (player, use) => {
+    const amount = { player, itemId: Items.LOGS, amount: 0, use }, take = { player, itemId: Items.LOGS, amount: 1, taken: 0, use };
+    api.emitCustomEvent("storage:amount", amount);
+    api.emitCustomEvent("storage:take", take);
+    return [amount.amount, take.taken];
+  };
+  const carried = createPlayer([new Item(Items.LOG_BASKET, 1)]);
+  const worn = createPlayer();
+  worn.getEquipment().getItems()[Equipment.CAPE_SLOT] = new Item(Items.FORESTRY_BASKET, 1);
+  for (const player of [carried, worn]) player.setAttribute("storage-items:log-basket", [[Items.LOGS, 2]]);
+  assert.deepEqual(ask(carried), [0, 0]);
+  assert.deepEqual(ask(carried, "deadfall"), [2, 1]);
+  assert.deepEqual(ask(carried, "deadfall"), [1, 1]);
+  assert.deepEqual(ask(worn, "deadfall"), [2, 1]);
+  const without = createPlayer();
+  without.setAttribute("storage-items:log-basket", [[Items.LOGS, 2]]);
+  assert.deepEqual(ask(without, "deadfall"), [0, 0], "the basket has to be with the player");
+});
+
 test("storage:empty-to-bank empties a carried or worn log basket into the bank, as far as the bank's stack allows", () => {
   const empty = (player) => {
     const request = { player, key: "log-basket", moved: 0, left: 0 };

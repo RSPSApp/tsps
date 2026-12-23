@@ -11,6 +11,7 @@ const GATE_QUEEN = 14261, GATE_SERVIUS = 14262, BASEMENT_QUEEN = 14251, CUTSCENE
 const GROUP = [14257, 14258, 14259, 14260, GATE_QUEEN, GATE_SERVIUS];
 const KATLO_FIRST = /^Zyanyi Arkan\. What an unexpected surprise\./;
 const BASEMENT = [1650, 9493, 0];
+const TRAPDOOR = 56512, STAIRS = 56511;
 
 before(async () => {
   h.key = "the_final_dawn";
@@ -111,4 +112,83 @@ test("an older save at 25 outside the basement finds the group at the gate", (t)
   login(f);
   assert.equal(h.stage(f), 26);
   assert.ok(own(f, GATE_QUEEN));
+});
+
+/** Closes the chat as a walk click does; the controls come back. */
+function walkOff(f) {
+  f.player.getDialogueManager().reset();
+  f.player.getPacketSender().sendInterfaceRemoval();
+  h.ticks(f, 3);
+  assert.equal(h.shown(f), null);
+  assert.equal(f.player.getMovementQueue().isMovementBlocked(), false);
+}
+async function climbOut(f) {
+  move(f, 1644, 9493, 0);
+  await h.clickObject(f, STAIRS, [1641, 9492]);
+  h.ticks(f, 4);
+  assert.deepEqual(at(f), [1644, 3092, 0]);
+}
+function die(f) {
+  f.player.setHitpoints(0);
+  f.player.appendDeath();
+  h.ticks(f, 14);
+  assert.ok(f.player.getHitpoints() > 0);
+}
+function relog(f) {
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  login(f);
+}
+const WAYS_OUT = [
+  ["on foot", climbOut],
+  ["by teleport", (f) => move(f, 1440, 9548, 1)],
+  ["by death", die],
+];
+
+for (const [name, leave] of [...WAYS_OUT, ["by logout", relog],
+  ["by teleport and a logout at once", (f) => { f.player.moveTo(new h.core.Location(1440, 9548, 1)); relog(f); }]]) {
+  test(`a player who walks off before the offer and leaves ${name} finds the group at the gate`, async (t) => {
+    const f = actor(t, 25);
+    login(f);
+    await read(f, () => own(f, BASEMENT_QUEEN) && h.shown(f));
+    walkOff(f);
+    assert.equal(h.stage(f), 25);
+    assert.ok(!own(f, GATE_QUEEN));
+    await leave(f);
+    assert.equal(h.stage(f), 26);
+    for (const member of GROUP) assert.ok(own(f, member), `${member} waits at the gate`);
+    move(f, 1440, 9515, 1);
+    await h.talk(f, own(f, GATE_QUEEN));
+    for (let i = 0; i < 20 && !h.shown(f); i++) h.tick(f);
+    assert.match(h.shown(f).text, KATLO_FIRST);
+  });
+}
+
+for (const [name, leave] of WAYS_OUT) {
+  test(`a player who leaves ${name} during the interrogation has it before them still, also after a login`, async (t) => {
+    const f = actor(t, 25);
+    login(f);
+    const first = h.shown(f).text;
+    walkOff(f);
+    assert.ok(own(f, CUTSCENE_QUEEN));
+    await leave(f);
+    relog(f);
+    assert.ok(!own(f, GATE_QUEEN), "nobody waits at the gate yet");
+    move(f, 1644, 3092, 0);
+    await h.clickObject(f, TRAPDOOR, [1643, 3092]);
+    h.ticks(f, 4);
+    assert.deepEqual(at(f), BASEMENT);
+    assert.equal(h.shown(f).text, first);
+    await read(f);
+    assert.equal(h.stage(f), 26);
+  });
+}
+
+test("a logout during the interrogation plays it again", (t) => {
+  const f = actor(t, 25);
+  login(f);
+  const first = h.shown(f).text;
+  relog(f);
+  assert.equal(h.stage(f), 25);
+  assert.equal(h.shown(f).text, first);
+  assert.ok(!own(f, GATE_QUEEN));
 });

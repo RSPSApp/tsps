@@ -1601,11 +1601,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
     return scene;
   }
 
+  /** Players whose cutscene has made way for the waiting people. */
+  const heardInterrogation = new WeakSet();
+
   /** The cutscene's copies make way for the people who wait with the player, who may now leave as from any place. */
   function placeWaitingCast(scene) {
     for (const npc of [...scene.actors]) Scenes.removeActor(scene, npc);
     for (const [id, x, y, faceX, faceY] of INTERROGATION_WAITING_CAST) Scenes.actor(scene, id, [x, y, 0], [faceX, faceY]);
     scene.rules = { canTeleport: () => null };
+    heardInterrogation.add(scene.owner);
   }
 
   /** The cutscene ends (3128 ticks 1196-1202): out, the waiting cast the camera and the controls back two ticks later, in, the talk goes on. */
@@ -1625,6 +1629,15 @@ module.exports = function registerTheFinalDawnQuest(api) {
   function handleInterrogationZoneEnter({ player }) {
     if (![STAGE_QUEEN_CAM, STAGE_TRAVEL].includes(quest.getStage(player)) || Scenes.get(player)) return;
     placeWaitingCast(Scenes.open(player, "janus-interrogation", INTERROGATION_BOUNDS));
+  }
+
+  /**
+   * Out of the basement before the offer's menu: who heard the interrogation finds the group at Cam Torum's gate, and
+   * for anyone else the trapdoor leads to it again.
+   */
+  function leaveInterrogation(player) {
+    const heard = heardInterrogation.delete(player);
+    if (quest.getStage(player) === STAGE_QUEEN_CAM) setStage(player, heard ? STAGE_TRAVEL : STAGE_BASEMENT_KEY);
   }
 
   /** The part of the captured transcript after ZWqy3O, so login resumes at the Queen scene. */
@@ -3399,6 +3412,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
   function handleLogout({ player }) {
     if (!player) return;
     cancelMoonKindlingPrompt(player);
+    // A logout in the middle of the interrogation stays in the basement, where the login plays it again.
+    if (heardInterrogation.has(player) || !inInterrogationZone(player)) leaveInterrogation(player);
     Scenes.end(player, true);
     stopTemplePatrol(player);
     clearSafehouseTopObjects(player);
@@ -3573,6 +3588,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   api.onZoneEnter(SERMON_ZONE, handleSermonZoneEnter);
   api.onZoneEnter(SAFEHOUSE_ZONE, handleSafehouseZoneEnter);
   api.onZoneEnter(INTERROGATION_ZONE, handleInterrogationZoneEnter);
+  api.onZoneExit(INTERROGATION_ZONE, ({ player }) => leaveInterrogation(player));
   api.onZoneExit(SAFEHOUSE_ZONE, ({ player }) => clearSafehouseLoot(player));
   api.onZoneEnter(TEUMO_BASEMENT_ZONE, handleTeumoBasementEnter);
   api.onZoneExit(TEUMO_BASEMENT_ZONE, handleTeumoBasementExit);

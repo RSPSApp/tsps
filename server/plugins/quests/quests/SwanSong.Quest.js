@@ -849,6 +849,7 @@ module.exports = function registerSwanSongQuest(api) {
           if (taken > 0) {
             player.getInventory().deleteNumber(BONES_ITEM_ID, taken);
             setFlag(player, BONES_GIVEN_ATTRIBUTE, flag(player, BONES_GIVEN_ATTRIBUTE) + taken);
+            player.getPacketSender().sendVarbit(VARBIT_SWAN_SONG, nativeStage(quest.getStage(player), player));
           }
         }
         return;
@@ -1138,6 +1139,25 @@ module.exports = function registerSwanSongQuest(api) {
   // ==========================================================================
   // Battles
   // ==========================================================================
+
+  /**
+   * What the client is sent for a saved stage: what the player does next, as Quest Helper's steps have it (SwanSong.java).
+   * The cache agrees where it can: the colony's Wise Old Man (3365) is there at 65-150 and 180 and gone at 160-170, for the
+   * queen. The recordings hold only the value sent at login, so none shows the quest being played.
+   */
+  function nativeStage(stage, player) {
+    if (stage >= STAGE_COMPLETE) return 200;
+    switch (stage) {
+      case STAGE_BATTLE: return 50; // beat the trolls
+      case STAGE_JOBS: return 70; // Franklin's and Arnold's jobs
+      case STAGE_MALIGNIUS: return flag(player, BONES_GIVEN_ATTRIBUTE) >= 7 ? 120 : 110; // the crafter once he has his bones
+      case STAGE_CRAFTER: return 130; // bring the airtight pot
+      case STAGE_SEEDS: return 140; // back to Herman
+      case STAGE_QUEEN: return 170; // kill the queen
+      case STAGE_QUEEN_DEAD: return 180; // Herman, to finish
+      default: return stage;
+    }
+  }
 
   function startColonyBattle(player) {
     if (quest.getStage(player) !== STAGE_COLONY) return;
@@ -1435,8 +1455,7 @@ module.exports = function registerSwanSongQuest(api) {
     varbitId: VARBIT_SWAN_SONG,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
-    // Keep persisted gameplay stages; publish the cache quest state, including its final reward phase.
-    varpValue: stage => stage >= STAGE_COMPLETE ? 200 : stage,
+    varpValue: nativeStage,
     questPoints: 2,
     xpRewards: [
       { skillId: Skill.MAGIC.getIndex(), amount: 15000, label: "Magic" },

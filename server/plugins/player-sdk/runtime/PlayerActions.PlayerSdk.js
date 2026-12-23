@@ -100,6 +100,9 @@ async function runPlanning(sdk, search, state = planning, { msPerTick = PLAN_MS_
 }
 const BANK_NOTE_VARBIT = 3958;
 const DOOR_RETRIES = 3;
+// A lock is picked by chance, a try every few ticks from one click; a low level can need many.
+const PICK_LOCK = /^pick[- ]?lock$/i;
+const PICK_LOCK_TICKS = 150;
 // A transport lands within this of where the route says (boats and stairs place loosely).
 const TRANSPORT_ARRIVE_REACH = 2;
 const TRANSPORT_WAIT_TICKS = 30;
@@ -746,9 +749,24 @@ class PlayerActions {
         await this.sdk.client.actions.waitForSettle(5, arrive);
         if (landed()) return ok(`${clicked.option} ${clicked.name}`, { clicked });
       }
+      if (clicked.opensFirst && await this._pickLock(clicked, deadline) === false) return fail("blocked", `Could not pick the lock of ${clicked.name}`, { clicked });
       if (!clicked.opensFirst) return fail("blocked", `Nothing happened after ${clicked.option} on ${clicked.name}`, { clicked });
     }
     return fail("blocked", `${transport.menu} did not open`);
+  }
+
+  /**
+   * The loc its Open found locked (the H.A.M. trapdoor), when it offers Pick-lock: picked until it no longer does. True once it is
+   * unlocked, false when the lock held, null when there is no lock to pick.
+   */
+  async _pickLock({ id, x, y }, deadline) {
+    const { read } = this.sdk.client;
+    const locked = () => read.getNearbyLocs({ radius: 4 }).find((loc) => loc.id === id && loc.x === x && loc.y === y
+      && (loc.options ?? []).some((option) => PICK_LOCK.test(option ?? "")));
+    const loc = locked();
+    if (!loc) return null;
+    await this.interactLoc(loc, loc.options.find((option) => PICK_LOCK.test(option ?? "")), { timeoutTicks: 5 });
+    return !!await this._waitUntil(() => !locked(), Math.min(PICK_LOCK_TICKS, Math.max(1, deadline - read.tick())));
   }
   // ---------------------------------------------------------------------------------------
   // Clicking things

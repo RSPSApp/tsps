@@ -1,30 +1,33 @@
 /**
  * The Fremennik Isles: the jester's performances for Mawnis Burowgar, with the "Jester Controls" panel (interface 506).
  *
- * The words are the Wiki's transcript ("Performing for the Burgher", "Performing for the Burgher (again)"). No public
- * recording has a performance, so how it works, its timing, camera and tiles follow videos of live OSRS measured frame by frame:
- * https://www.youtube.com/watch?v=cssyv-1asao (16:11-17:48, 18:00-19:13, 41:01-42:20), https://www.youtube.com/watch?v=lN7lmxbMYfQ
- * (5:41-6:52, 17:29-18:43), https://www.youtube.com/watch?v=a3Z-8aZK5Mc (10:47) and https://www.youtube.com/watch?v=EVId5M29w84.
- * In ticks:
+ * The words are the Wiki's transcript ("Performing for the Burgher", "Performing for the Burgher (again)"). The ticks, tiles,
+ * cast, animations, sounds and music are rsprox capture 243/970784's (not public), ticks 3319-3466 and 5759-5897, as decoded in
+ * the review of PR 9562: both missions' shows, both a success. A wrong or missing answer, a repeat, the guards' two extra lines
+ * and the edges of the copy follow live footage, measured frame by frame: https://www.youtube.com/watch?v=cssyv-1asao
+ * (16:11-17:48, 18:00-19:13, 41:01-42:20), https://www.youtube.com/watch?v=lN7lmxbMYfQ (5:41-6:52, 17:29-18:43),
+ * https://www.youtube.com/watch?v=a3Z-8aZK5Mc (10:47) and https://www.youtube.com/watch?v=EVId5M29w84. In ticks:
  *
- * - From the last line in the hall: +0 the screen fades out; +4 the minimap and side tabs go; +5 it fades in; +8 Mawnis speaks.
+ * - From the last line in the hall: +0 the screen fades out; +4 the minimap and side tabs go; +6 it fades in; +9 Mawnis speaks.
  * - From the end of his talk: +0 the panel opens; +2 "Let me entertain you!" and his first order, over their heads.
- * - Seven orders, 16 ticks apart, drawn from six tricks with repeats. Fridleif and Thakkrad's ten lines start 5 ticks after the
+ * - Seven orders, 16 ticks apart, drawn from six tricks with repeats. Fridleif and Thakkrad's lines start 5 ticks after the
  *   first order, 9 ticks apart. None of the 58 orders in the videos is a bow, though the panel has the button.
- * - The trick he asked for: the player performs it, and he claps 5 ticks later.
+ * - The trick he asked for: the player performs it, and he claps 4 ticks later.
  * - Another trick, or none for 10 ticks: "Useless fool!..." and the panel closes; +2 the trick stops and the screen fades out;
  *   +6 the player is back in the hall, minimap and tabs with them. No more is said, and it all starts over from the first talk.
- * - The seventh right answer: the panel closes and the screen fades out at once; +5 back in the hall, minimap and tabs too;
- *   +8 it fades in and Mawnis thanks them.
+ * - The seventh right answer: the trick is only heard, the panel closes and the screen fades out at once; +5 back in the hall,
+ *   minimap and tabs too; +8 it fades in and Mawnis thanks them. Jester Minute plays until his thanks close.
  *
- * Every way out seen leaves the player on the same tile, wherever they had talked to him. The camera was solved from the hall's
- * walls (whole tiles, 3 px off at 1080p), and the copy's west, south and north edges from where the video shows sky. The guards'
- * chatter is random: 22 lines in 686 guard-ticks, on even ticks.
+ * Every way out seen leaves the player on the same tile, wherever they had talked to him. The guards' chatter is random: 22
+ * lines in 686 guard-ticks, on even ticks.
  *
- * Ours, for want of a source: a trick asked for before the next order is ignored; "Bow" counts as a wrong trick, with no
- * animation; Escape and clicks on the hall leave the panel up; the second mission asks for empty hands in the first one's
- * words; a pet waits outside (live asks to put it away first, in words no source has). The tricks' sounds are not played: the
- * cache has them, but nothing says which goes when.
+ * Known differences from the recording: live opens the panel as a modal, here it is an overlay, so that a stray click on the hall
+ * doesn't close it; live moves the quest on as the player is put back in the hall, here the seventh answer does, so that a
+ * logout in the dark doesn't lose the show.
+ *
+ * Ours, for want of a source: a trick asked for before the next order is ignored; a wrong trick is heard as well as seen; "Bow"
+ * counts as a wrong trick, with no animation; Escape and clicks on the hall leave the panel up; the second mission asks for
+ * empty hands in the first one's words; a pet waits outside (live asks to put it away first, in words no source has).
  */
 const { createQuestScenes } = require("../QuestScenes");
 const { loadTranscripts, startTranscript } = require("../QuestRuntime");
@@ -35,7 +38,8 @@ const AGAIN = "jestering-again-performing-for-the-burgher-again";
 /** `fades`: the steps "The screen fades to black...", which the scene takes over from. */
 const MISSIONS = {
   first: { talk: `${FIRST}-talking-to-mawnis`, plans: `${FIRST}-friedleif-and-thakkrad-s-plans`, fades: ["5MkuyC"] },
-  again: { talk: `${AGAIN}-talking-to-mawnis-burowgar`, plans: `${AGAIN}-friedleif-and-thakkrad-s-plans`, fades: ["P35akf", "cqRPT4"] },
+  again: { talk: `${AGAIN}-talking-to-mawnis-burowgar`, plans: `${AGAIN}-friedleif-and-thakkrad-s-plans`, fades: ["P35akf", "cqRPT4"],
+    more: [{ speaker: "Fridleif Shieldson", text: "And may the Troll King be short-lived!" }] }, // in the recording, not on the Wiki
 };
 const ORDERS = `${FIRST}-mawnis-instructions`;
 const CHATTER = `${FIRST}-honour-guard-overhead-during-the-performance`;
@@ -48,15 +52,18 @@ const OPENING_CRY = "Let me entertain you!";
 
 const PANEL = 506;
 const SIDE_MODAL = (161 << 16) | 74;
-const CLAP = 865;
-/** In the order of the transcript's orders. The jester's stick and the pie are the animations' own; `graphic` is what flies. */
+const CLAP = { animation: 865, sounds: [[3387, 1, 10]] }; // fi_clap
+/**
+ * In the order of the transcript's orders. The jester's stick and the pie are the animations' own; `graphic` is what flies.
+ * `sounds`: [id, loops, delay], for the player alone.
+ */
 const TRICKS = [
-  { button: 5, animation: 5762 }, // Talk to puppet
-  { button: 9, animation: 866 }, // Dance
-  { button: 12, animation: 5759, graphic: 1020 }, // Juggle
-  { button: 15, animation: 5761 }, // Skip
-  { button: 18, animation: 5763, graphic: 1021 }, // Pie
-  { button: 21, animation: 5760 }, // Jig
+  { button: 5, animation: 5762, sounds: [[3400, 1, 0]] }, // Talk to puppet: fi_jester_talk_stick
+  { button: 9, animation: 866, sounds: [[3390, 1, 20], [3390, 1, 100]] }, // Dance: fi_jester_dance_5
+  { button: 12, animation: 5759, graphic: 1020, sounds: [[3394, 15, 0]] }, // Juggle: fi_jester_juggle_loop
+  { button: 15, animation: 5761, sounds: [[3399, 4, 0]] }, // Skip: fi_jester_skip_loop
+  { button: 18, animation: 5763, graphic: 1021, sounds: [[3401, 1, 1]] }, // Pie: fi_jester_throwpie
+  { button: 21, animation: 5760, sounds: [[3396, 1, 10], [3396, 1, 550]] }, // Jig: fi_jester_jig
 ];
 const BOW = 24;
 
@@ -65,23 +72,24 @@ const INSTANCE = { sourceChunk: [291, 474], size: 2 };
 const BOUNDS = [[2328, 2343, 3792, 3807, 0]];
 const EXIT = [2338, 3799, 0];
 const JESTER = [2335, 3799, 0];
+/** All five watch the jester. */
 const CAST = {
-  mawnis: { id: 2980, at: [2337, 3799], faces: [2336, 3799] },
-  thakkrad: { id: 2984, at: [2334, 3798], faces: [2335, 3798] },
-  fridleif: { id: 2983, at: [2334, 3800], faces: [2335, 3800] },
-  guardSouth: { id: 2981, at: [2338, 3798], faces: [2337, 3798] },
-  guardNorth: { id: 2982, at: [2338, 3800], faces: [2337, 3800] },
+  mawnis: { id: 2980, at: [2337, 3799] },
+  thakkrad: { id: 2984, at: [2334, 3798] },
+  fridleif: { id: 2983, at: [2334, 3800] },
+  guardSouth: { id: 2982, at: [2338, 3798] },
+  guardNorth: { id: 2981, at: [2338, 3800] },
 };
 /** The heads in the scene's chatbox: Mawnis's with the winged helmet (the cast's has a plain one), Neitiznot's "Guard" with the fair beard. */
 const HEADS = { mawnis: 1878, guard: 1948 };
 /** Heights are over the tile's ground. */
-const CAMERA = { at: [2341, 3799, 650], look: [2337, 3799, 250] };
+const CAMERA = { at: [2341, 3799, 650], look: [2335, 3799, 50] };
 const JESTER_MINUTE = 221;
 
 const ORDER_COUNT = 7;
 const TICKS = {
-  copy: 4, fadeIn: 5, talk: 8,
-  firstOrder: 2, betweenOrders: 16, answer: 10, clap: 5,
+  copy: 4, fadeIn: 6, talk: 9,
+  firstOrder: 2, betweenOrders: 16, answer: 10, clap: 4,
   firstPlan: 5, betweenPlans: 9,
   chatter: 2,
   failed: { fadeOut: 2, back: 6 },
@@ -91,10 +99,12 @@ const TICKS = {
 const CHATTER_ODDS = 16;
 
 module.exports = function createPerformance(api, { onSuccess }) {
-  const { Animation, Graphic, Location } = api.core;
+  const { Animation, Graphic, Location, PlayerSession } = api.core;
   const scenes = createQuestScenes(api, { onEnd, recoveryAttribute: "fremennik-isles:hall" });
   /** Players between the talk in the hall and the copy. */
   const entering = new WeakSet();
+  /** Players hearing his thanks -> the owner of that chat. The show's music plays on until it closes. */
+  const thanked = new WeakMap();
   const uid = (child) => (PANEL << 16) | child;
   api.onCustomEvent("npc-dialogue:action", onAction);
   api.onCustomEvent("npc-dialogue:line", (event) => {
@@ -102,11 +112,13 @@ module.exports = function createPerformance(api, { onSuccess }) {
   });
   // The inventory stays open for the first ticks of the fade: nothing is picked up or put on after Mawnis has looked.
   api.onCustomEvent("player:world-input", (event) => { if (entering.has(event.player)) event.handled = true; });
+  api.onCustomEvent("interface:closed", ({ player }) => musicGoesOn(player));
   api.onInterfaceActionButton([...TRICKS.map(({ button }) => button), BOW].map(uid), press);
 
   const steps = (variant) => loadTranscripts(api)[PAGE].variants[variant];
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
   const held = (player, on) => player.getMovementQueue().reset().setBlockMovement(on);
+  const holdMusic = (player, on) => player.setAttribute(PlayerSession.MUSIC_HOLD_ATTRIBUTE, on);
 
   /** Mawnis, talked to by a jester with a mission: his talk in the hall, which leads to the performance unless their hands are full. */
   function talk(player, mission, npcId, npc, handsFree) {
@@ -115,8 +127,8 @@ module.exports = function createPerformance(api, { onSuccess }) {
     return play(player, npcId, MISSIONS.first.talk, (all) => all.filter(({ id }) => id === HANDS_FULL), npc);
   }
 
-  function play(player, npcId, variant, select, npc) {
-    startTranscript(api, player, npcId, PAGE, variant, select, npc);
+  function play(player, npcId, variant, select, npc, options) {
+    startTranscript(api, player, npcId, PAGE, variant, select, npc, options);
     return variant;
   }
 
@@ -155,7 +167,7 @@ module.exports = function createPerformance(api, { onSuccess }) {
     // (cssyv-1asao, 17:02).
     scenes.controls(player, true);
     scenes.hideTabs(player);
-    for (const [name, { id, at, faces }] of Object.entries(CAST)) scene[name] = scenes.actor(scene, id, [...at, 0], faces);
+    for (const [name, { id, at }] of Object.entries(CAST)) scene[name] = scenes.actor(scene, id, [...at, 0], JESTER);
     scenes.face(player, CAST.mawnis.at);
     scenes.camera(player, CAMERA.at, CAMERA.look);
     scenes.later(scene, TICKS.fadeIn - TICKS.copy, () => scenes.fade(player, false));
@@ -195,7 +207,8 @@ module.exports = function createPerformance(api, { onSuccess }) {
     during(scene, TICKS.firstOrder, () => {
       player.forceChat(OPENING_CRY);
       order(scene, 1);
-      steps(MISSIONS[scene.mission].plans).forEach((step, index) => during(scene, TICKS.firstPlan + index * TICKS.betweenPlans, () => {
+      const { plans, more = [] } = MISSIONS[scene.mission];
+      [...steps(plans), ...more].forEach((step, index) => during(scene, TICKS.firstPlan + index * TICKS.betweenPlans, () => {
         shout(scene, step.speaker.startsWith("Fridleif") ? scene.fridleif : scene.thakkrad, step.text);
       }));
       chatter(scene);
@@ -225,13 +238,24 @@ module.exports = function createPerformance(api, { onSuccess }) {
     const { trick: wanted, last } = scene.asked;
     const trick = TRICKS.find(({ button }) => uid(button) === buttonId);
     scene.asked = null;
-    if (trick === wanted && last) return succeed(scene);
-    if (trick) {
-      player.performAnimation(new Animation(trick.animation));
-      if (trick.graphic) player.performGraphic(new Graphic(trick.graphic));
-    }
+    if (trick) performTrick(player, trick, trick !== wanted || !last);
     if (trick !== wanted) return fail(scene);
-    during(scene, TICKS.clap, () => scene.mawnis?.performAnimation(new Animation(CLAP)));
+    if (last) return succeed(scene);
+    during(scene, TICKS.clap, () => {
+      scene.mawnis?.performAnimation(new Animation(CLAP.animation));
+      sounds(player, CLAP);
+    });
+  }
+
+  /** The seventh is heard but not `seen`: the player stands still as the screen goes dark. */
+  function performTrick(player, trick, seen) {
+    player.performAnimation(seen ? new Animation(trick.animation) : Animation.DEFAULT_RESET_ANIMATION);
+    if (trick.graphic || !seen) player.performGraphic(new Graphic(seen ? trick.graphic : -1));
+    sounds(player, trick);
+  }
+
+  function sounds(player, { sounds: list }) {
+    for (const [id, loops, delay] of list) player.getPacketSender().sendSoundEffect(id, loops, delay);
   }
 
   function fail(scene) {
@@ -253,12 +277,31 @@ module.exports = function createPerformance(api, { onSuccess }) {
     scenes.later(scene, TICKS.thanked.back, () => {
       if (!leave(scene)) return;
       held(player, true); // Until they can see again.
+      holdMusic(player, true);
       scenes.later(player, TICKS.thanked.fadeIn - TICKS.thanked.back, () => {
         held(player, false);
         scenes.fade(player, false);
-        if (player.getHitpoints() > 0 && player.getLocation().equals(new Location(...EXIT))) play(player, scene.npcId, THANKS);
+        if (player.getHitpoints() > 0 && atExit(player)) play(player, scene.npcId, THANKS, undefined, undefined, { scoped: true });
+        thanked.set(player, player.getDialogueManager().getOwner());
+        watch(player);
       });
     });
+  }
+
+  const atExit = (player) => player.getLocation().equals(new Location(...EXIT));
+
+  /** The area's own music once his thanks are over: on the tick the chatbox closes, or the next if they were cut short. */
+  function musicGoesOn(player) {
+    if (!thanked.has(player)) return;
+    const owner = player.getDialogueManager().getOwner();
+    if (owner && owner === thanked.get(player) && atExit(player)) return;
+    thanked.delete(player);
+    holdMusic(player, false);
+  }
+
+  function watch(player) {
+    musicGoesOn(player);
+    if (thanked.has(player)) scenes.later(player, 1, () => watch(player));
   }
 
   /** No more orders, lines or answers. */

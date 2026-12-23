@@ -18,29 +18,36 @@ const { NPCOptionPacketListener } = require("../dist/net/packet/impl/NPCOptionPa
 const QuestRuntime = require("../plugins/quests/QuestRuntime");
 
 const HALL = [2336, 3799, 0], THRONE = [2335, 3799, 0], EXIT = [2338, 3799, 0], ELSEWHERE = [2320, 3810, 0];
-const HALL_MAWNIS = 2979, MAWNIS = 2980, THAKKRAD = 2984, FRIDLEIF = 2983, GUARDS = [2981, 2982];
-/** The chatbox heads the videos show: Mawnis's winged helmet, and a guard of Neitiznot with a fair beard. */
+const HALL_MAWNIS = 2979, MAWNIS = 2980, THAKKRAD = 2984, FRIDLEIF = 2983, GUARDS = [2982, 2981];
+/** The chatbox heads, in the videos and in the recording: Mawnis's winged helmet, and a guard of Neitiznot with a fair beard. */
 const WINGED = 1878, FAIR = 1948;
 const COSTUME = [10836, 10837, 10838, 10839];
 const PERFORMANCES = "quest.the_fremennik_isles.performances";
 const MISSION2 = "quest.the_fremennik_isles.mission2";
 const JESTER = 5, PERFORMED = 6, BEARD_PAID = 13;
 const PANEL = 506, SIDE_MODAL = (161 << 16) | 74, FADE = (161 << 16) | 1, MINIMAP = 6719, CUTSCENE_STATUS = 542, INVENTORY_TAB = (161 << 16) | 79, INVENTORY = 149;
-const CLAP = 865;
-/** What he shouts for each button, and what the player then does: [button, animation, graphic]. */
+const MUSIC_HOLD = "music:hold", JESTER_MINUTE = 221;
+const CLAP = 865, CLAP_SOUND = [3387, 1, 10];
+/** What he shouts for each button, what the player then does, and what they hear: [button, animation, graphic, [sound, loops, delay]...]. */
 const TRICKS = {
-  "Talk, fool": [5, 5762],
-  "Dance, fool": [9, 866],
-  "Juggle, fool": [12, 5759, 1020],
-  "Skip, fool": [15, 5761],
-  "Pie in your face": [18, 5763, 1021],
-  "Jig, you fool": [21, 5760],
+  "Talk, fool": [5, 5762, null, [3400, 1, 0]],
+  "Dance, fool": [9, 866, null, [3390, 1, 20], [3390, 1, 100]],
+  "Juggle, fool": [12, 5759, 1020, [3394, 15, 0]],
+  "Skip, fool": [15, 5761, null, [3399, 4, 0]],
+  "Pie in your face": [18, 5763, 1021, [3401, 1, 1]],
+  "Jig, you fool": [21, 5760, null, [3396, 1, 10], [3396, 1, 550]],
 };
 const BOW = 24;
 const PLANS = [
   "When do we assault the caves?", "I can be ready in two days.", "Good, my recruits are nearly ready", "How many militia have you trained?",
   "Seventeen, so far", "More shields will be completed by noon.", "And the armour?", "I will finish their armour tomorrow",
   "And the two bridges we need repaired?", "I will fix them as soon as I can.",
+];
+const PLANS_AGAIN = [
+  "So what do you think of the Burgher's Champion?", "He seems honourable and courageous to me.", "What about their collaboration with King Sorvott?",
+  "Well I trust Mord Gunnars, and he works for the King.", "And the Champion did help repair your bridges.", "Yes, well. So are your militia ready?",
+  "I have them anchored near Etceteria.", "Then I shall sail the potions to them tonight.", "Then we are ready to launch our raid at dawn?",
+  "Absolutely. Long live Burgher Burowgar", "And may the Troll King be short-lived!",
 ];
 const USELESS = "Useless fool! Return when you routine is more polished!";
 let core, quest;
@@ -88,8 +95,10 @@ function actor(t, { stage = JESTER, at = HALL, costume = COSTUME, weapon = false
 
   const connection = new ClientConnection(channel);
   connection.player = player;
-  // `log`: what the client is told, as [tick since the last mark, what, ...]. `said` and `did`: the scene's shouts and moves.
-  const f = { player, connection, log: [], said: [], did: [], messages: [], start: 0, mounted: new Set([INVENTORY_TAB]) };
+  session.setTurnPacketProcessor(() => connection.processTurnPackets(), () => connection.hasTurnInput(), () => connection.lastQueuedWorldClick());
+  // `log`: what the client is told, as [tick since the last mark, what, ...]. `said`, `did` and `heard`: the scene's shouts, moves
+  // and sounds. `songs`: the area songs started.
+  const f = { player, connection, log: [], said: [], did: [], heard: [], songs: [], messages: [], start: 0, mounted: new Set([INVENTORY_TAB]) };
   const note = (...entry) => f.log.push([f.now(), ...entry]);
   const sender = player.getPacketSender();
   const spy = (name, record) => {
@@ -116,8 +125,12 @@ function actor(t, { stage = JESTER, at = HALL, costume = COSTUME, weapon = false
   spy("sendCameraMoveTo", (x, y, height) => note("camera", ...f.source(x, y), height));
   spy("sendCameraReset", () => note("camera back"));
   spy("sendMessage", (text) => f.messages.push(text));
+  spy("sendSoundEffect", (id, loops, delay) => f.heard.push([f.now(), id, loops, delay]));
+  // What the session starts for the area the player is in, once nothing holds it back.
+  const startTrack = session.startAreaTrack.bind(session);
+  t.mock.method(session, "startAreaTrack", (...args) => { f.songs.push([f.now(), args[1]]); return startTrack(...args); });
   f.now = () => core.World.getProcessCycle() - f.start;
-  f.mark = () => { f.start = core.World.getProcessCycle(); f.log.length = f.said.length = f.did.length = 0; };
+  f.mark = () => { f.start = core.World.getProcessCycle(); f.log.length = f.said.length = f.did.length = f.heard.length = f.songs.length = 0; };
   f.source = (x, y) => {
     const area = player.getPrivateArea();
     if (!area?.toSource) return [x, y];
@@ -189,6 +202,13 @@ function read(f) {
   f.end = f.now() + 1; // the packet is read, and the scene goes on, on the tick after this one
   return said;
 }
+/** The client's own "Click here to continue", read in the player's turn of the next tick. */
+function proceed(f) {
+  heard(f);
+  f.connection.dispatch([{ type: "dialogue_continue", widgetId: (f.player.getPacketSender().getChatboxGroupId() << 16) | 5, childIndex: -1 }]);
+  f.end = f.now() + 1;
+  tick();
+}
 const readAll = (f, count) => Array.from({ length: count }, () => read(f));
 /** Reads on until the talk in the hall fades to black. That tick is the mark. */
 function enter(t, options) {
@@ -219,13 +239,14 @@ function begin(t, f) {
     if (line(f)) f.player.getDialogueManager().advance();
     return f.mounted.has(SIDE_MODAL);
   });
-  f.said.length = f.did.length = 0;
+  f.said.length = f.did.length = f.heard.length = 0;
   until("the first order", () => orders(f).length > 0);
   const [[first]] = orders(f);
   f.start += first;
   for (const list of [f.said, f.did]) for (const entry of list) entry[0] -= first;
 }
-const actors = (f) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player);
+/** The show's own: a login gives the player other quests' NPCs too. */
+const actors = (f) => [...core.World.getNpcs()].filter((npc) => npc?.getOwner?.() === f.player && [MAWNIS, THAKKRAD, FRIDLEIF, ...GUARDS].includes(npc.getId()));
 const where = (f, npc) => f.source(npc.getLocation().getX(), npc.getLocation().getY());
 const by = (f, name) => f.said.filter(([, who]) => who === name).map(([at, , text]) => [at, text]);
 const orders = (f) => by(f, MAWNIS).filter(([, text]) => text in TRICKS);
@@ -261,14 +282,15 @@ function assertFree(f, message) {
   assert.equal(f.mounted.has(INVENTORY_TAB), true, `${message}: the side tabs are back`);
   assert.equal(f.log.filter((entry) => /minimap/.test(entry[1])).at(-1)?.[1] ?? "minimap on", "minimap on", message);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, `${message}: free to walk`);
+  assert.notEqual(f.player.getAttribute(MUSIC_HOLD), true, `${message}: the music follows them again`);
   assert.deepEqual(actors(f).map((npc) => npc.getId()), [], message);
 }
 
-test("from the talk in the hall to the panel, on the videos' ticks", (t) => {
+test("from the talk in the hall to the panel, on the recording's ticks", (t) => {
   const f = enter(t);
   assert.equal(f.player.getMovementQueue().isMovementBlocked(), true, "held while it fades");
-  assert.equal(heard(f)[0], 8, "Mawnis speaks");
-  assert.deepEqual(f.log.splice(0), [[0, "fade out"], [4, "minimap off"], [4, "camera", 2341, 3799, 650], [5, "fade in"]]);
+  assert.equal(heard(f)[0], 9, "Mawnis speaks");
+  assert.deepEqual(f.log.splice(0), [[0, "fade out"], [4, "minimap off"], [4, "camera", 2341, 3799, 650], [6, "fade in"]]);
   assert.equal(f.mounted.has(INVENTORY_TAB), false, "no side tabs");
   assert.ok(f.messages.some((text) => /Jester Minute/.test(text)), "the show's own music");
   for (const npc of actors(f)) listen(t, f, npc, npc.getId());
@@ -297,8 +319,12 @@ test("the hall's copy: the jester before the throne, his audience round him, all
   heard(f);
   assert.deepEqual(f.at(), THRONE);
   assert.deepEqual(actors(f).map((npc) => [npc.getId(), ...where(f, npc)]).sort(), [
-    [2980, 2337, 3799], [2981, 2338, 3798], [2982, 2338, 3800], [2983, 2334, 3800], [2984, 2334, 3798],
+    [2980, 2337, 3799], [2981, 2338, 3800], [2982, 2338, 3798], [2983, 2334, 3800], [2984, 2334, 3798],
   ]);
+  for (const npc of actors(f)) {
+    const at = npc.getPositionToFace();
+    assert.deepEqual(at && f.source(at.getX(), at.getY()), THRONE.slice(0, 2), `${npc.getId()} watches the jester`);
+  }
   const area = f.player.getPrivateArea();
   assert.deepEqual([area.getChunk(0, 0, 0), area.getChunk(0, 1, 1)].map(({ sourceChunkX, sourceChunkY }) => [sourceChunkX, sourceChunkY]), [[291, 474], [292, 475]]);
   assert.equal(area.getChunk(0, 2, 0) ?? null, null, "and no more of the island");
@@ -317,13 +343,16 @@ test("seven right answers: an order every 16 ticks, each trick played and clappe
   assert.deepEqual(asked.map(([at]) => at), [0, 16, 32, 48, 64, 80, 96]);
   assert.equal(quest.getStage(f.player), PERFORMED, "with the seventh");
   assert.equal(count(f), 1);
-  // The seventh trick itself is not played: the screen is already going dark.
-  assert.deepEqual(f.did.filter(([, who]) => who === "player"), asked.slice(0, 6).flatMap(([at, text]) => {
-    const [, animation, graphic] = TRICKS[text];
+  // The seventh trick is only heard: the player stands still as the screen goes dark.
+  const RESET = core.Animation.DEFAULT_RESET_ANIMATION.getId();
+  assert.deepEqual(f.did.filter(([, who]) => who === "player"), asked.flatMap(([at, text], index) => {
+    const [, animation, graphic] = index < 6 ? TRICKS[text] : [null, RESET, -1];
     return [[at + 2, "player", animation], ...(graphic ? [[at + 2, "player", "graphic", graphic]] : [])];
   }));
-  assert.deepEqual(f.did.filter(([, who]) => who === MAWNIS), asked.slice(0, 6).map(([at]) => [at + 7, MAWNIS, CLAP]));
-
+  assert.deepEqual(f.did.filter(([, who]) => who === MAWNIS), asked.slice(0, 6).map(([at]) => [at + 6, MAWNIS, CLAP]));
+  assert.deepEqual(f.heard, asked.flatMap(([at, text], index) => [
+    ...TRICKS[text].slice(3).map((sound) => [at + 2, ...sound]), ...(index < 6 ? [[at + 6, ...CLAP_SOUND]] : []),
+  ]));
   const last = f.now();
   const since = () => f.log.splice(0).filter(([at]) => at >= last).map(([at, ...what]) => [at - last, ...what]);
   until("the hall", () => !f.inScene());
@@ -333,18 +362,75 @@ test("seven right answers: an order every 16 ticks, each trick played and clappe
   assert.deepEqual(heard(f), [last + 8, "Mawnis Burowgar", "Well, thank you, that was much better than the last jester.", WINGED]);
   assert.deepEqual(since(), [[8, "fade in"]]);
   read(f);
-  assert.deepEqual(read(f).slice(1, 3), ["player", "Thanks."]);
+  assert.deepEqual(heard(f).slice(1, 3), ["player", "Thanks."]);
+  tick(5);
+  assert.deepEqual(f.songs.filter(([at]) => at >= last), [], "Jester Minute plays through his thanks");
+  proceed(f);
+  assert.equal(line(f), null);
+  const [[at, song], ...more] = f.songs.filter(([when]) => when >= last);
+  assert.deepEqual([at, more], [f.end, []], "the hall's own song on the tick they are over");
+  assert.ok(song !== JESTER_MINUTE && core.Music.tracksAt(...EXIT).includes(song), String(song));
   tick(4);
   assertFree(f, "afterwards");
   assert.deepEqual(f.at(), EXIT);
 });
 
-test("Fridleif and Thakkrad's plans, over their heads through the show", (t) => {
-  const f = perform(t);
-  for (let number = 1; number <= 6; number++) answer(f, number);
-  until("the last of them", () => f.now() >= 90);
-  const heardPlans = f.said.filter(([, who]) => who === FRIDLEIF || who === THAKKRAD);
-  assert.deepEqual(heardPlans, PLANS.map((text, index) => [5 + 9 * index, index % 2 ? THAKKRAD : FRIDLEIF, text]));
+test("Fridleif and Thakkrad's plans, over their heads through the show: ten lines, eleven the second time", (t) => {
+  for (const [plans, options] of [[PLANS, {}], [PLANS_AGAIN, { stage: BEARD_PAID, attributes: { [PERFORMANCES]: 1, [MISSION2]: 1 } }]]) {
+    const f = perform(t, options);
+    for (let number = 1; number <= 6; number++) answer(f, number);
+    until("past the last of them", () => f.now() >= 97);
+    const heardPlans = f.said.filter(([, who]) => who === FRIDLEIF || who === THAKKRAD);
+    assert.deepEqual(heardPlans, plans.map((text, index) => [5 + 9 * index, index % 2 ? THAKKRAD : FRIDLEIF, text]));
+    leave(f);
+  }
+});
+
+test("each trick is seen and heard, and so is his clap", (t) => {
+  const seen = new Set();
+  for (let show = 0; show < 12 && seen.size < 6; show++) {
+    const f = perform(t);
+    for (let number = 1; number <= 6; number++) {
+      const [at, text] = answer(f, number);
+      const [, animation, graphic, ...sounds] = TRICKS[text];
+      seen.add(text);
+      tick(4);
+      const from = ([when]) => when >= at;
+      assert.deepEqual(f.did.filter(from), [[at + 2, "player", animation], ...(graphic ? [[at + 2, "player", "graphic", graphic]] : []), [at + 6, MAWNIS, CLAP]], text);
+      assert.deepEqual(f.heard.filter(from), [...sounds.map((sound) => [at + 2, ...sound]), [at + 6, ...CLAP_SOUND]], text);
+    }
+    leave(f);
+  }
+  assert.equal(seen.size, 6);
+});
+
+test("the show's music ends with his thanks, whatever ends them", (t) => {
+  const thanks = () => {
+    const f = perform(t);
+    for (let number = 1; number <= 7; number++) answer(f, number);
+    until("the hall", () => !f.inScene());
+    heard(f);
+    assert.equal(f.player.getAttribute(MUSIC_HOLD), true);
+    f.mark();
+    return f;
+  };
+  for (const [name, end] of [
+    ["walking away", (f) => { send(f, { type: "move", x: EXIT[0] + 1, y: EXIT[1] }); }],
+    ["a teleport", (f) => { f.player.moveTo(new core.Location(...ELSEWHERE)); f.player.getPacketSender().sendInterfaceRemoval(); }],
+    ["the chat forgotten without a word", (f) => { f.player.getDialogueManager().reset(); }],
+    ["another chat in its place", (f) => {
+      f.player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(new core.StatementDialogue(0, "Something else.")));
+      assert.ok(line(f));
+    }],
+    ["moved with the chat still up", (f) => { f.player.moveTo(new core.Location(...ELSEWHERE)); assert.ok(line(f)); }],
+  ]) {
+    const f = thanks();
+    end(f);
+    tick(2);
+    assert.notEqual(f.player.getAttribute(MUSIC_HOLD), true, name);
+    assert.equal(f.songs.length, 1, name);
+    leave(f);
+  }
 });
 
 test("the guards' chatter: one in sixteen for each of them, every other tick, any of twelve lines", (t) => {
@@ -543,6 +629,7 @@ const STRETCHES = [
   ["during the show", (t) => { const f = perform(t); answer(f, 1); tick(3); return f; }],
   ["after a wrong answer", (t) => { const f = perform(t); tick(2); press(f, BOW); tick(3); assert.equal(f.inScene(), true); return f; }],
   ["after the seventh right one", (t) => { const f = perform(t); for (let n = 1; n <= 7; n++) answer(f, n); tick(3); assert.equal(f.inScene(), true); return f; }, EXIT, PERFORMED],
+  ["over his thanks", (t) => { const f = perform(t); for (let n = 1; n <= 7; n++) answer(f, n); until("the hall", () => !f.inScene()); heard(f); return f; }, EXIT, PERFORMED],
   ["in the dark hall after it", (t) => { const f = perform(t); for (let n = 1; n <= 7; n++) answer(f, n); tick(6); assert.equal(f.inScene(), false); return f; }, EXIT, PERFORMED],
 ];
 
@@ -595,6 +682,7 @@ test("a server stopped during the show brings the player back to the hall", (t) 
   tick(2);
   assert.deepEqual(back.at(), EXIT);
   assert.deepEqual([quest.getStage(back.player), count(back)], [JESTER, 0]);
+  assertFree(back, "signed in again");
 });
 
 test("a chatbox closed by something else doesn't strand the talk", (t) => {

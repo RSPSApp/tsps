@@ -5,6 +5,7 @@
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
+const { maySetOff, tileOf } = require("../plugins/world/LastClick");
 const Balloons = require("../plugins/world/balloontransport/Common.BalloonTransport");
 const Quetzals = require("../plugins/world/quetzals/Common.Quetzals");
 const Charters = require("../plugins/world/CharterShips.plugin")._test;
@@ -287,3 +288,69 @@ for (const [name, trip] of Object.entries({ ...TRIPS, ...ONE_CLICK })) {
     assert.deepEqual(failed, []);
   });
 }
+
+/** The NPC walks, a tile a tick, to the nearest tile `apart` from the player. */
+function walkOff(f, apart = 6) {
+  const { Location, RegionManager } = h.core;
+  const at = f.player.getLocation(), start = f.npc.getLocation().clone();
+  const paths = [[start]], seen = new Set([`${start.getX()},${start.getY()}`]);
+  let path = null;
+  while (!path && paths.length) {
+    const next = paths.shift(), last = next.at(-1);
+    if (Math.max(Math.abs(last.getX() - at.getX()), Math.abs(last.getY() - at.getY())) >= apart) { path = next; break; }
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      const tile = new Location(last.getX() + dx, last.getY() + dy, last.getZ()), key = `${tile.getX()},${tile.getY()}`;
+      if (seen.has(key) || !RegionManager.canMovestart(last, tile, 1, 1, null)) continue;
+      seen.add(key);
+      paths.push([...next, tile]);
+    }
+  }
+  assert.ok(path, "somewhere to walk to");
+  const queue = f.npc.getMovementQueue().setBlockMovement(false);
+  for (const tile of path.slice(1)) {
+    queue.walkStep(tile.getX() - f.npc.getLocation().getX(), tile.getY() - f.npc.getLocation().getY());
+    h.tick(f);
+    queue.process();
+  }
+  assert.ok(f.npc.getLocation().equals(path.at(-1)), "he has walked off");
+  queue.setBlockMovement(true);
+}
+
+/** How far the player is from where the talk began, and whether the trip still goes. */
+const AWAY = [["stays put", [0, 0, 0], true], ["is a tile further", [1, 0, 0], true], ["is somewhere else", [20, 0, 0], false], ["is a floor up", [0, 0, 1], false]];
+for (const name of ["Mosol Rei", "Abyss, Mage of Zamorak", "Dwarven Ferryman", "Mountain Guide", "Elkoy"]) {
+  for (const [where, [dx, dy, dz], goes] of AWAY) {
+    // Mosol Rei's menu closes by itself when the player is moved.
+    if (name === "Mosol Rei" && (dx || dz)) continue;
+    test(`${name} walks off while his menu is up, the player ${where}`, async (t) => {
+      const trip = TRIPS[name], f = traveller(t, trip), picks = [...trip.picks];
+      await open(f, trip);
+      while (h.shown(f).who !== "menu") await h.continueLine(f);
+      walkOff(f);
+      const [x, y, z] = place(f), stood = [x + dx, y + dy, z + dz];
+      if (dx || dy || dz) f.player.moveTo(new h.core.Location(...stood));
+      for (let line = h.shown(f); line && place(f).join() === stood.join(); line = h.shown(f)) {
+        if (line.who !== "menu") { await h.continueLine(f); continue; }
+        const wanted = picks.shift();
+        await h.choose(f, line.text.split("|").find((text) => typeof wanted === "string" ? text === wanted : wanted.test(text)));
+      }
+      h.ticks(f, trip.ticks ?? 30);
+      assert.deepEqual(spent(f, trip), [goes ? trip.cost ?? 0 : 0]);
+      if (!goes) assert.deepEqual([place(f), f.messages.some(({ text }) => text === "I can't reach that!")], [stood, true]);
+      else if (trip.to) assert.deepEqual(landing(f, trip), trip.to);
+      else assert.notDeepEqual(place(f), stood);
+    });
+  }
+}
+
+test("the same tile in another copy of the map is another place", (t) => {
+  const { PrivateArea } = require("../dist/game/model/areas/impl/PrivateArea");
+  const f = traveller(t, TRIPS["Mosol Rei"]);
+  const from = tileOf(f.player), here = f.player.getArea(), copy = new (class extends PrivateArea {})([]);
+  const beside = { npc: f.npc, from }, menu = { from };
+  assert.deepEqual([maySetOff(f.player, beside), maySetOff(f.player, menu)], [true, true]);
+  f.player.setArea(copy);
+  assert.deepEqual([maySetOff(f.player, beside), maySetOff(f.player, menu)], [false, false]);
+  f.player.setArea(here);
+  assert.deepEqual([maySetOff(f.player, beside), maySetOff(f.player, menu)], [true, true]);
+});

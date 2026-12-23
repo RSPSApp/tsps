@@ -233,7 +233,8 @@ test("a trip says whether it left one grown tree for another (Leagues: between t
   houseTreeBuilt = true;
   travelled.length = 0;
   const home = traveller([1900, 5700, 0]);
-  home.player.getPrivateArea = () => ({ owner: home.player });
+  const house = { owner: home.player };
+  home.player.getPrivateArea = () => house;
   SpiritTrees._test.travelOption({ player: home.player, object: tree(1900, 5701) });
   choose(home, 187, 3, 9);
   runTicks(home, 4);

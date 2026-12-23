@@ -1,0 +1,10 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23, branch feat/784-castaway (https://github.com/RSPSApp/tsps/issues/784): castaways, an ocean encounter, are rescued from the deck, sail along and are dropped off at a gangplank or mooring point, as in rsprox recording 235/948 (docs/sailing.md). Verified by server/tests/sailing-castaway.test.cjs. Task statuses are unchanged. Ours: even odds between the seven, one aboard at a time, anyone on the deck may rescue them, and none in a Barracuda Trial. Remaining scope: the lost casket, which no recording shows. Not tried in a client.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/Castaway.Sailing.js",
+    "server/plugins/skills/sailing/ClueTurtle.Sailing.js",
+    "server/plugins/skills/sailing/Gangplank.Sailing.js",
+    "server/tests/sailing-castaway.test.cjs"
+  ]
+}

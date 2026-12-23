@@ -72,7 +72,7 @@ module.exports = function registerCabinFeverQuest(api) {
   const { openBook, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const BOOK = require("../data/cabin-fever-book");
   const Scenes = require("../QuestScenes").createQuestScenes(api);
-  const { maySetOff, talkMaySetOff } = require("../../world/LastClick");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { aboard, died } = require("../../world/Landing");
   // The end cutscene in The Other Inn (cabinfever/Scenes.CabinFever.js).
   const EndScene = require("../cabinfever/Scenes.CabinFever")(api, { onBook: handOverBook, onFinished: finishQuest });
@@ -1031,7 +1031,7 @@ module.exports = function registerCabinFeverQuest(api) {
       const stage = quest.getStage(player);
       if (stage === STAGE_STARTED || stage === STAGE_SAILING) sail(player);
       else whenIdle(player, () => {
-        if (maySetOff(player, { npc: event.npc })) sailBack(player);
+        if (maySetOff(player, placeOf(event))) sailBack(player);
       });
     }
   }

@@ -532,3 +532,48 @@ test("the player says the garlic is in the pipe already, and a second clove is k
     assert.equal(held(f, I.GARLIC), 1);
   }
 });
+
+// Wiki, Transcript:Fishing Contest, "Using the gate mid-competition". Not in any public recording that could be read.
+const LEAVE = "Yes I'll compete again another day.", STAY = "Actually I'll go back and catch some more.";
+test("Bonzo asks a competitor at the gate whether they are leaving, and only Yes opens it", async (t) => {
+  for (const leaf of LEAVES) for (const stage of [2, 3]) for (const [pick, reply, x] of [
+    [LEAVE, "Ok, I'll see you again.", 2643], [STAY, "Good luck!", 2642],
+  ]) {
+    const f = actor(t, { stage, at: [2641, leaf[1], 0] });
+    const said = await h.converse(f, () => clickGate(f, leaf), [pick]);
+    assert.deepEqual(said, ["Bonzo: So you're calling it quits here for now?", `MENU[Select an option]: ${LEAVE}|${STAY}`,
+      `PLAYER: ${pick}`, `Bonzo: ${reply}`]);
+    h.ticks(f, 3);
+    assert.deepEqual([tile(f), h.stage(f)], [[x, leaf[1]], stage]);
+  }
+});
+
+test("before paying and after the win the way out asks nothing", async (t) => {
+  for (const stage of [1, 4, 5]) {
+    const f = actor(t, { stage, at: [2642, 3441, 0] });
+    await h.dispatch(f, { type: "object_option", id: 48, x: 2642, y: 3441, clickType: 1 });
+    h.ticks(f, 3);
+    assert.deepEqual([tile(f), h.shown(f)], [[2643, 3441], null], `stage ${stage}`);
+  }
+});
+
+test("walking off, teleporting or being moved while Bonzo asks leaves the gate shut", async (t) => {
+  const { TeleportHandler, TeleportType, Location } = h.core;
+  for (const [way, leave] of Object.entries({
+    walk: (f) => f.connection.dispatch([{ type: "move", worldX: 2640, worldY: 3441, modifierFlags: 0 }]),
+    teleport: (f) => TeleportHandler.teleport(f.player, new Location(3222, 3218, 0), TeleportType.NORMAL, false),
+    moved: (f) => f.player.moveTo(new Location(3222, 3218, 0)),
+  })) {
+    const f = actor(t, { stage: 3, at: [2642, 3441, 0] });
+    await clickGate(f, LEAVES[0]);
+    await h.continueLine(f);
+    await h.choose(f, LEAVE);
+    await h.continueLine(f);
+    assert.equal(h.shown(f).text, "Ok, I'll see you again.");
+    await leave(f);
+    if (h.shown(f)) await h.continueLine(f);
+    h.ticks(f, 8);
+    assert.notDeepEqual(tile(f), [2643, 3441], way);
+    assert.equal(h.shown(f), null, way);
+  }
+});

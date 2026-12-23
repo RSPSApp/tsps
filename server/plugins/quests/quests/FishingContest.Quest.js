@@ -97,6 +97,8 @@ module.exports = function registerFishingContestQuest(api) {
   const MORRIS_TILE = new Location(2643, 3440, 0);
   const LET_IN = "fishing-contest:let-in";
   const ENTER_GATE = "fishing-contest:enter-gate";
+  const LEAVE_GATE = "fishing-contest:leave-gate";
+  const LEAVING_VARIANT = "the-contest-using-the-gate-mid-competition";
   const MORRIS_NPC_ID = NpcIdentifiers.MORRIS;
 
   const FISHING_PASS_ITEM_ID = ItemIdentifiers.FISHING_PASS;
@@ -751,6 +753,16 @@ module.exports = function registerFishingContestQuest(api) {
       else event.end = true;
       return;
     }
+    if (npcId === BONZO_NPC_ID && stepId === LEAVE_GATE) {
+      event.handled = true;
+      const object = event.step.gate;
+      const at = object.getLocation();
+      const here = player.getLocation();
+      if (!player.isRegistered() || player.getHitpoints() <= 0 || here.getX() > at.getX() || !here.isWithinDistance(at, 1) ||
+          player.getPrivateArea() !== object.getPrivateArea()) return;
+      api.emitCustomEvent("door:open", { player, object, handled: false });
+      return;
+    }
     if (npcId === MORRIS_NPC_ID && stepId === LET_IN) {
       event.handled = true;
       player.getPacketSender().sendVarbit(VARBIT_PASSED, 1);
@@ -1242,7 +1254,18 @@ module.exports = function registerFishingContestQuest(api) {
     const { player, objectId, object } = request;
     if (!object || !HEMENSTER_GATE_TILES.has(objectId)) return;
     const location = object.getLocation();
-    if (!isHemensterGate(objectId, location) || player.getLocation().getX() <= location.getX()) return;
+    if (!isHemensterGate(objectId, location)) return;
+    if (player.getLocation().getX() <= location.getX()) {
+      const stage = quest.getStage(player);
+      if (stage < STAGE_COMPETING || stage >= STAGE_WON) return;
+      // Wiki, Transcript:Fishing Contest, "Using the gate mid-competition". The fee and the round stay as they are (ours).
+      request.handled = true;
+      startTranscript(api, player, BONZO_NPC_ID, PAGE, LEAVING_VARIANT,
+        steps => steps.map(step => step.type !== "choice" ? step : { ...step, options: step.options.map(option =>
+          !option.text.startsWith("Yes") ? option :
+            { ...option, steps: [...option.steps, { type: "action", id: LEAVE_GATE, gate: object }] }) }));
+      return;
+    }
     if (player.getAttribute(GATE_ATTRIBUTE)) return;
     request.handled = true;
     if (quest.getStage(player) < STAGE_STARTED || !has(player, FISHING_PASS_ITEM_ID)) {

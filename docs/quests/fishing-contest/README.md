@@ -55,6 +55,8 @@ Vestri: `4562c610668e49d4937365bd039b972d` (t460-1020), `3c2b27edff574d7d80fbd9f
 - Bonzo's Pay after the win gives the Wiki's chat line (Transcript:Bonzo). The Wiki has it under "After Fishing Contest"; using it
   from the trophy on is ours.
 - "I shoved some garlic up here." is the player speaking (OSRS Wiki, Transcript:Fishing Contest), not a chat line. Not recorded.
+- Leaving by the gate after paying, before the win: Bonzo asks "So you're calling it quits here for now?" and Yes opens it (OSRS
+  Wiki, Transcript:Fishing Contest; not recorded). What live does with the fee and the fish is unknown; ours keeps both.
 
 ## Runs
 

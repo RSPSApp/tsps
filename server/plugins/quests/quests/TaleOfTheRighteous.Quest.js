@@ -55,11 +55,10 @@
  * - The crevice/rope state is Jagex's own cave-mouth multi-loc 32502 driven by
  *   varbit 6358, so no object is registered; the rope is consumed when the
  *   attach message plays and the loc turns roped because the stage reaches 9.
- * - Phileas Rimor is not in npc-spawns.json, so he is a per-player owner-only
- *   spawn at his house that is removed once the house is trashed; the summit
- *   expedition NPCs and Lord Shiro are static spawns resolved through their
- *   cache transform parents (8191->8163, 8190->8023, 11148->11038,
- *   11151->11112), which is why the selectors key on the resolved ids.
+ * - Phileas, the summit expedition NPCs and Lord Shiro are static spawns resolved
+ *   through their cache transform parents (7596->7999 until varbit 6358 is 15,
+ *   8191->8163, 8190->8023, 11148->11038, 11151->11112), which is why the
+ *   selectors key on the resolved ids.
  * - Searching the south-west skeleton gives the dusty note silently: the wiki
  *   has no search message and the note's transcript is not in npc-dialogues.
  * - The dump has no post-quest Phileas variant (he goes missing), so a
@@ -184,7 +183,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const COMPLETE_ACTION_ID = "Iz9UXn";
   const ARCHEIO_TELEPORT_ACTION_ID = "CggcE8"; // "Transcript:Archeio" standard dialogue
 
-  const PHILEAS_TILE = { x: 1542, y: 3571, z: 0 };
   const CREVICE_SURFACE_TILE = { x: 1214, y: 3557, z: 0 };
   // Where live lands, in and out (docs/quests/tale-of-the-righteous/README.md).
   const CAVE_LANDING_TILE = { x: 1169, y: 9973, z: 0 };
@@ -199,7 +197,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const CAVE_ZONE = { minX: 1158, maxX: 1210, minY: 9920, maxY: 9985, levels: [0] };
 
   let quest;
-  const phileasSpawns = new Map();
   const caveEncounters = new Map();
   const caveBoulders = require("./Quidamortem.TaleOfTheRighteous").createCaveBoulders(api, {
     zone: CAVE_ZONE,
@@ -572,35 +569,8 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // Phileas and his house
   // ==========================================================================
 
-  function ensurePhileas(player) {
-    if (!player) return;
-    if (quest.getStage(player) >= STAGE_LORD_TOLD) {
-      removePhileas(player);
-      return;
-    }
-    if (phileasSpawns.has(player)) return;
-    const npc = api.spawnNpc({
-      id: NpcIdentifiers.PHILEAS_RIMOR,
-      x: PHILEAS_TILE.x,
-      y: PHILEAS_TILE.y,
-      z: PHILEAS_TILE.z,
-      wanderRadius: 0,
-      owner: player,
-      ownerOnly: true,
-    });
-    if (npc) phileasSpawns.set(player, npc);
-  }
-
-  function removePhileas(player) {
-    const npc = phileasSpawns.get(player);
-    if (!npc) return;
-    api.removeNpc(npc);
-    phileasSpawns.delete(player);
-  }
-
   function handleHouseZoneEnter({ player }) {
     if (quest.getStage(player) !== STAGE_LORD_TOLD) return;
-    removePhileas(player);
     quest.setStage(player, STAGE_HOME_TRASHED);
     startTranscript(api, player, MYSTERIOUS_VOICE_NPC_ID, PAGE, "finishing-up-entering-phileas-home");
   }
@@ -767,7 +737,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleLogin({ player }) {
-    ensurePhileas(player);
     caveBoulders.login(player);
     if (inZone(CAVE_ZONE, player.getLocation())) ensureCaveNpcs(player);
     sendRewardVarbit(player);
@@ -779,7 +748,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   }
 
   function handleLogout({ player }) {
-    removePhileas(player);
     clearCaveNpcs(player);
     caveBoulders.leave(player);
     talkAfterScroll.delete(player);

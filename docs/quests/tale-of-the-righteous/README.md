@@ -38,7 +38,11 @@ Covered by `server/tests/tale-of-the-righteous-scroll.test.cjs`.
 
 ## Findings
 
-None recorded.
+- **fixed** Two Phileas Rimors stood in his house: the static spawn, and a private copy the quest added beside it. Public recordings on
+  normal worlds show one, NPC 7596: [44d8e050 t879](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=870&to=985#t879)
+  and [4489e72b t2288](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2285&to=2405#t2288). The quest's varbit (6358)
+  turns that spawn into Phileas until he has gone missing (15). He walks about the room, as in the recordings: his spawn entry names no
+  radius, so it gets the loader's default of 5. Covered by `server/tests/tale-of-the-righteous-one-phileas.test.cjs`.
 
 ## Public recordings: the temple's magic gate
 

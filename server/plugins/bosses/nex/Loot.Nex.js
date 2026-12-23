@@ -12,10 +12,21 @@
  * - Uniques: "1/43 ... divided by contribution", so every player rolls the unique entries with their
  *   chance scaled by their share; tertiaries likewise.
  * - The MVP (most damage) gets +10% quantities, +10% unique chance (alone too: 1.1/43) and the big bones (her table's
- *   always-drop), and is told "You were the MVP for this fight!" (captured).
+ *   always-drop).
+ *
+ * The lines, the same in every recorded kill (rsprox 227/910540, 910541, 910554, 234/00806 to 00808):
+ * - Each player: "Nex dropped: <the two common drops, what everyone rewarded received of them together>", then "You were the MVP for this fight!" or
+ *   "The MVP for this fight was: <name>.".
+ * - After the kill's tasks, to the player alone: "<name> received a drop: Big bones", then one line for each other
+ *   drop: its "Valuable drop"/"Untradeable drop" notification, or else "<name> received a drop: <drop> (Nex)".
+ * - A tick later, a unique: "<name> received a drop: <unique> (Nex)" to everyone rewarded; its owner reads the
+ *   notification instead when there is one. Its collection log line follows
+ *   it, and a clue's notification (to its owner alone) comes then too (234/00806 t1922, 234/00808 t413).
  */
 const Common = require("./Common.Nex");
 const { inRagingEchoes } = require("../../items/EchoItems");
+
+const BIG_BONES = 532;
 
 const isUnique = (entry) => entry.section === "Uniques";
 const isTertiary = (entry) => entry.section === "Tertiary";
@@ -62,8 +73,10 @@ function partOf({ entry, amount: rolled }, share, bonus, echoes) {
 }
 
 /**
- * Everything one kill gives, per player: [{ player, share, mvp, drops }]. `random` decides each
- * share-scaled entry (an entry kept with chance `scale` is then rolled at its own rarity).
+ * Everything one kill gives, per player: [{ player, share, mvp, drops, parts, uniques, tertiary }], the last two
+ * holding the same objects as `drops`: "npc-drops:roll" edits a drop in place (a clue becomes a scroll box), so its
+ * item id is no way to know it afterwards. `random` decides each share-scaled entry (an entry kept with chance
+ * `scale` is then rolled at its own rarity).
  */
 function rollLoot(contribution, present, random = Math.random) {
   const { owed, mvp } = shares(contribution, present);
@@ -75,17 +88,22 @@ function rollLoot(contribution, present, random = Math.random) {
     const drops = [];
     if (player === mvp) drops.push(...roll(player, (entry) => entry.always === true));
     const echoes = inRagingEchoes(Common.api, player);
-    for (const common of commons) drops.push(...partOf(common, share, bonus, echoes));
-    drops.push(...roll(player, (entry) => {
-      if (!isUnique(entry) && !isTertiary(entry)) return false;
-      const scale = isUnique(entry) ? share * bonus : share;
-      return random() < scale;
-    }));
+    const parts = commons.map((common) => partOf(common, share, bonus, echoes));
+    drops.push(...parts.flat());
+    const uniques = roll(player, (entry) => isUnique(entry) && random() < share * bonus);
     // Over 91% of the damage, the MVP's 10% takes the chance past the table's own: the rest is a second roll.
     const over = share * bonus - 1;
-    if (over > 0) drops.push(...roll(player, (entry) => isUnique(entry) && random() < over));
-    return { player, share, mvp: player === mvp, drops };
+    if (over > 0) uniques.push(...roll(player, (entry) => isUnique(entry) && random() < over));
+    const tertiary = roll(player, (entry) => isTertiary(entry) && random() < share);
+    drops.push(...uniques, ...tertiary);
+    return { player, share, mvp: player === mvp, drops, parts, uniques, tertiary };
   });
+}
+
+/** The kill's common drops, each the sum of every rewarded player's part, for "Nex dropped". */
+function droppedOf(loot) {
+  return loot[0].parts.flatMap((parts, i) => parts.map(({ itemId }, j) =>
+    ({ itemId, amount: loot.reduce((sum, { parts: own }) => sum + own[i][j].amount, 0) })));
 }
 
 /** The ground options NpcDrops gives a kill's loot ("npc-drops:ground-options": the Wiki's 200-tick tradeable lifetime). */
@@ -95,20 +113,76 @@ function lootOptions(player, itemId, area) {
   return request.options;
 }
 
+function describe({ itemId, amount }) {
+  const name = Common.core.ItemDefinition.forId(itemId)?.getName?.();
+  return amount > 1 ? `${amount.toLocaleString("en-US")} x ${name}` : name;
+}
+
+function receivedLine(player, drop, from = Common.data.kill.receivedFrom) {
+  return Common.data.kill.received.replace("[name]", () => player.getDisplayName()).replace("[drop]", () => describe(drop)) + from;
+}
+
+/** A drop's own line to its owner: the loot notification, or that they received it (a tertiary: only the notification). */
+function tellOwner(player, drops, tertiary = []) {
+  Common.api.emitCustomEvent("drops:notices", {
+    player, drops,
+    unnoticed: (drop) => tertiary.includes(drop) || player.sendMessage(receivedLine(player, drop)),
+  });
+}
+
+/**
+ * The received lines of a paid kill: [{ player, drops, uniques, tertiary }] as reward() returned them. A unique, and a
+ * clue's notification (234/00808 t413: "Untradeable drop: Scroll box (elite)", the box on the floor at t412), come a tick
+ * after the rest.
+ */
+function announce(paid = []) {
+  const here = (player) => !Common.away(player);
+  const later = ({ drops, uniques, tertiary }) => drops.filter((drop) => uniques.includes(drop) || tertiary.includes(drop));
+  for (const entry of paid) {
+    const { player, drops } = entry;
+    if (!here(player)) continue;
+    const bones = drops.filter((drop) => drop.itemId === BIG_BONES);
+    for (const drop of bones) player.sendMessage(receivedLine(player, drop, ""));
+    const held = later(entry);
+    tellOwner(player, drops.filter((drop) => !bones.includes(drop) && !held.includes(drop)), entry.tertiary);
+  }
+  const rare = paid.filter((entry) => later(entry).length > 0);
+  if (rare.length === 0) return;
+  Common.later(Common.data.kill.uniqueDelay, () => {
+    for (const entry of rare) {
+      const { player, uniques, tertiary } = entry;
+      const held = later(entry);
+      const won = held.filter((drop) => uniques.includes(drop));
+      if (here(player)) tellOwner(player, held, tertiary);
+      for (const { player: other } of paid) {
+        if (other !== player && here(other)) for (const drop of won) other.sendMessage(receivedLine(player, drop));
+      }
+    }
+  });
+}
+
 /**
  * The kill's loot, for each player who is owed some: under her by default; `placeOf(player)` gives { where, area }
- * otherwise.
+ * otherwise. Returns what each got, for announce().
  */
 function reward(fight, players, where, placeOf = () => ({ where, area: fight.arena.area })) {
   const { Item, ItemDefinition } = Common.core;
   const manager = Common.api.getItemOnGroundManager();
   const damagers = players.filter((player) => (fight.contribution.get(player) ?? 0) > 0);
-  for (const entry of rollLoot(fight.contribution, players)) {
+  const { kill } = Common.data;
+  const loot = rollLoot(fight.contribution, players);
+  if (loot.length === 0) return [];
+  const mvp = loot.find((entry) => entry.mvp).player;
+  const dropped = kill.dropped.replace("[drops]", () => droppedOf(loot).map(describe).join(", "));
+  return loot.map((entry) => {
     const { player } = entry;
     const { where: spot, area } = placeOf(player);
     // The kill is counted by the fight's own count(); this roll only logs the loot.
-    const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false };
+    // A unique's collection log line comes with its notification, a tick after the kill (234/00806 t1922).
+    for (const drop of entry.uniques) drop.logAnnounceAfter = kill.uniqueDelay;
+    const request = { player, npc: fight.boss, npcId: Common.data.npcs.nex, drops: entry.drops, damagers, countKill: false, ownNotices: true };
     Common.api.emitCustomEvent("npc-drops:roll", request);
+    player.sendMessage(dropped);
     for (const drop of request.drops) {
       if (!Number.isInteger(drop.itemId) || drop.amount <= 0) continue;
       const noteId = ItemDefinition.forId(drop.itemId).getNoteId();
@@ -119,8 +193,9 @@ function reward(fight, players, where, placeOf = () => ({ where, area: fight.are
         for (let i = 0; i < drop.amount; i++) manager.registerLocation(player, new Item(itemId, 1), spot, area, lootOptions(player, itemId, area));
       }
     }
-    if (entry.mvp) player.sendMessage(Common.data.kill.mvp);
-  }
+    player.sendMessage(entry.mvp ? kill.mvp : kill.otherMvp.replace("[name]", () => mvp.getDisplayName()));
+    return { player, drops: request.drops, uniques: entry.uniques, tertiary: entry.tertiary };
+  });
 }
 
 /** Nex already selects the eligible recipient (present as she died) before sending their personal roll. */
@@ -136,4 +211,4 @@ function attach(api) {
   api.onCustomEvent("ironman:shared-kill-keeps", ironmanKeeps);
 }
 
-module.exports = { attach, reward, rollLoot, shares };
+module.exports = { attach, reward, announce, rollLoot, shares };

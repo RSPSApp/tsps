@@ -287,7 +287,7 @@ class Fight {
     if (this.quest) {
       // rsprox 1703 [3759]: the quest kill counts, with no fight duration; the quest takes it from here.
       const own = Common.count(player, Common.KILLS_ATTRIBUTE) + 1;
-      const total = CombatAchievements.killed(player, own, (kills) => sendBossKillCount(player, kill.message.replace("%d", kills)));
+      const total = CombatAchievements.killed(player, own, (kills) => sendBossKillCount(player, kill.message.replace("%d", kills)), true);
       player.setAttribute(Common.KILLS_ATTRIBUTE, Math.max(own, total ?? 0));
       if (total == null) player.getPacketSender().sendConfig(kill.killCountVarp, own);
       session.setExit(false);

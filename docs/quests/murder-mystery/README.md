@@ -73,7 +73,7 @@ paper in the sack." and the print matches (`State.MESSAGE_STEPS`, `MESSAGE_VARIA
 
 | What | Live (tick) |
 | --- | --- |
-| Window, Investigate | the box, then on its continue "You take the thread." and the thread (928-929); again: the box and "You have already taken the thread." (Wiki); lost: "Lucky for you..." and the thread |
+| Window, Investigate | the box, two ticks after the last step, or on the click's tick for a player already there (rsprox.com [e044cb3f t147-149](https://rsprox.com/recordings/e044cb3f3e144241b5dc8ff3fa9357ec/?from=143&to=153#t149), [428dcf6b t10201-10202](https://rsprox.com/recordings/428dcf6b287543c3b26398200d78ac47/?from=10195&to=10206#t10202)), then on its continue "You take the thread." and the thread (928-929); again: the box and "You have already taken the thread." (Wiki); lost: "Lucky for you..." and the thread |
 | Window, Break | "You don't want to damage evidence!" (951) |
 | Pungent pot, dagger (Take, the study's fixed spawns) | the box and the item the same tick, no reach, no sound, the player facing the item; the ground item stays (1048, 1050: no `obj_del`); again "I already have the murder weapon." (1053) |
 | A suspect's barrel | the box, the silver belonging on its continue (1468-1469); again "I already have ..." |

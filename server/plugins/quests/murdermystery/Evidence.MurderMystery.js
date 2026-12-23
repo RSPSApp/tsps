@@ -26,6 +26,7 @@
  */
 module.exports = function attachMurderMysteryEvidence(api, ctx) {
   const { Item, ItemIdentifiers: I, Location } = api.core;
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
   const { STAGES, ATTRIBUTES, EVIDENCE, SUSPECTS, LOCS, STEPS } = require("./State.MurderMystery");
 
   const THREADS = new Set([I.CRIMINALS_THREAD, I.CRIMINALS_THREAD_2, I.CRIMINALS_THREAD_3]);
@@ -73,9 +74,18 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
     const breaking = option === "break" || (!option && event.clickType === 3);
     if (stage < STAGES.STARTED) ctx.play(player, "before-starting-investigating-the-smashed-window");
     else if (breaking) ctx.play(player, "getting-started-breaking-the-smashed-window");
-    else if ((ctx.attr(player, ATTRIBUTES.EVIDENCE) & EVIDENCE.THREAD) === 0) ctx.play(player, "getting-started-investigating-the-smashed-window");
-    else ctx.play(player, "getting-started-investigating-the-smashed-window-again");
+    else afterArrival(api.core, player, () => investigateWindow(player));
     event.handled = true;
+  }
+
+  /**
+   * Live's arrive delay holds the box a tick for a player who has just walked up (rsprox.com
+   * e044cb3f3e144241b5dc8ff3fa9357ec t147-149 and five more), and not for one already there
+   * (428dcf6b287543c3b26398200d78ac47 t10201-10202).
+   */
+  function investigateWindow(player) {
+    const taken = (ctx.attr(player, ATTRIBUTES.EVIDENCE) & EVIDENCE.THREAD) !== 0;
+    ctx.play(player, `getting-started-investigating-the-smashed-window${taken ? "-again" : ""}`);
   }
 
   /** "You take the thread." and "Lucky for you there's some thread left.": the thread, dropped when the bag is full. */
@@ -296,6 +306,7 @@ module.exports = function attachMurderMysteryEvidence(api, ctx) {
   }
 
   api.onObjectInteraction(handleWindow);
+  ignoreInputWhenDue(api);
   api.onGroundItemPickup(handlePickup);
   api.onObjectInteraction("Anna's barrel", { Search: searchBarrel });
   api.onObjectInteraction("Bob's barrel", { Search: searchBarrel });

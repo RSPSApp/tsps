@@ -410,6 +410,10 @@ test("Nulodion's notes and mould come in a two-item box with varp 0 at 10; Lawgo
 
   const g = actor(t, { stage: 10, items: [[I.NULODIONS_NOTES, 1], [I.AMMO_MOULD, 1]], mask: 0b111111 });
   for (const id of [2235, 2238, 2239, ...RAILING_VARBITS, TAKEN_CORPSE]) g.player.getPacketSender().sendVarbit(id, 1);
+  const placed = [];
+  const sender = g.player.getPacketSender();
+  const place = sender.sendInterfacePosition.bind(sender);
+  sender.sendInterfacePosition = (...args) => { placed.push(args); return place(...args); };
   await talkToLawgof(g);
   await until(g, "Hmmm... sounds interesting, I might take you up on that.");
   await finish(g);
@@ -420,8 +424,10 @@ test("Nulodion's notes and mould come in a two-item box with varp 0 at 10; Lawgo
   for (const id of [2235, 2238, 2239, ...RAILING_VARBITS, TAKEN_CORPSE]) assert.equal(varbit(g, id), 0, `varbit ${id} cleared`);
   const strings = g.calls.filter((c) => c.name === "sendString").map((c) => c.args[0]);
   for (const line of ["1 Quest Point", "750 Crafting XP", "Ability to use a", "Dwarf Multicannon"]) assert.ok(strings.includes(line), line);
-  const model = g.calls.find((c) => (c.name === "sendItemOnInterfaces" || c.name === "sendItemOnInterface") && c.args[1] === I.TOOLKIT);
-  assert.ok(model, "the scroll shows the toolkit");
+  const scrollModel = (153 << 16) | 5;
+  const models = g.calls.filter((c) => c.name === "sendItemOnInterfaces" && c.args[0] === scrollModel).map((c) => c.args);
+  assert.deepEqual(models, [[scrollModel, I.TOOLKIT, 400]], "the toolkit, at live's zoom (rsprox.com eb578e8d t1284)");
+  assert.deepEqual(placed.filter(([uid]) => uid === scrollModel), [[scrollModel, 78, 128]], "and where live puts it");
 });
 
 test("old saves move onto varp 0's values once", (t) => {

@@ -1450,7 +1450,8 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
           } }));
         }
         const animation = request.expression ?? step.expression;
-        const expression = Number.isInteger(animation) && animation >= 0 ? animation : undefined;
+        // -1 is live's still head (a line in brackets, only thought), not the default expression.
+        const expression = Number.isInteger(animation) && animation >= -1 ? animation : undefined;
         const speakerName = request.speakerName ?? (typedLine ? step.speaker : undefined);
         // `holdTicks` (set by a line handler): the line shows first without "Click here to
         // continue", which comes that many ticks later (a cutscene's camera moving, as live).

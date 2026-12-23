@@ -85,7 +85,7 @@ function makePlayer(options = {}) {
   };
   const animations = [], sounds = [];
   const movement = {
-    reset: () => movement, setBlockMovement: () => movement,
+    reset: () => movement, setBlockMovement: () => movement, getBlockMovementGeneration: () => 0, didMovePreviousCycle: () => false,
     walkStep: (dx, dy) => { location = new core.Location(location.getX() + dx, location.getY() + dy, location.getZ()); moves.push([location.getX(), location.getY(), location.getZ()]); },
   };
   const sender = new Proxy({getVarp:id=>varps.get(id)??0,getVarbit:id=>varbits.get(id)??0,
@@ -120,6 +120,7 @@ function makePlayer(options = {}) {
     }),
     getUsername: () => 'queen-test', getDisplayName: () => 'queen-test',
     getRights: () => 0,
+    getHitpoints: () => 10, isDyingReturn: () => false,
     getPrivateArea: () => null,
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),

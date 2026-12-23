@@ -195,6 +195,9 @@ function assertSettled(v, { kills, outside, key, step }, what, left = true) {
     assert.deepEqual([tile.getX(), tile.getY(), item.getPrivateArea() === null], [outside[0], outside[1], true], `${what}: where ${item.getItem().getId()} lies`);
   }
   if (key) assert.equal(loot.filter((item) => item.getItem().getId() === key).length, 1, `${what}: the quest's key`);
+  // The quest's own kill counts for no Combat Achievement, wherever its player is by then.
+  const quests = Object.values(v.player.getAttribute("combat-achievements:quest-kills") ?? {});
+  assert.deepEqual(quests, step ? [1] : [], `${what}: the quest's kills`);
   if (step) {
     const [name, expected, read = (value) => value] = step;
     assert.equal(read(v.progress(name)), expected, `${what}: the quest's step`);

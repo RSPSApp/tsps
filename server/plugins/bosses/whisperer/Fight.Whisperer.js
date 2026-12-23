@@ -609,7 +609,7 @@ function onDeath({ npc }) {
   const own = Math.max(Number(player.getAttribute(Common.KILLS_ATTRIBUTE)) || 0, Number(known.total) || 0) + 1;
   let announced = false;
   const announce = kills => { announced = true; sendBossKillCount(player, `Your Whisperer kill count is: <col=ff0000>${kills}</col>.`); };
-  const request = { player, monster: Common.MONSTER, count: own, announce };
+  const request = { player, monster: Common.MONSTER, count: own, announce, quest: fight.session.quest === true };
   Common.api.emitCustomEvent('combat-achievements:kill', request);
   const count = Number.isInteger(request.total) ? request.total : own;
   if (!announced) announce(count);

@@ -278,6 +278,23 @@ function varpCorrection(transports, correction, seen) {
   return matches.map((row) => [row, COLUMNS.indexOf("varps"), varps]);
 }
 
+/** A row that is no way to travel (being arrested by Shantay, which ends in a locked cell): `removed` says why. */
+function removedRow(transports, correction, seen, validTile) {
+  const { table, from, to, menu, id, removed } = correction;
+  if (!exactKeys(correction, ["table", "from", "to", "menu", "id", "removed"])
+      || !FILES.includes(`${table}.tsv`) || !validTile(from) || !validTile(to)
+      || typeof menu !== "string" || !menu.trim() || !Number.isInteger(id)
+      || typeof removed !== "string" || !removed.trim()) {
+    throw new Error("Malformed transport correction");
+  }
+  const selection = JSON.stringify([table, from, to, menu, id]);
+  if (seen.has(selection)) throw new Error("Duplicate transport correction");
+  seen.add(selection);
+  const matches = (transports[table] || []).filter((row) => JSON.stringify(row.slice(0, 4)) === JSON.stringify([from, to, menu, id]));
+  if (matches.length !== 1) throw new Error(`Transport correction requires exactly one match; found ${matches.length}`);
+  return matches[0];
+}
+
 // `itemGroups` (the source's item-variations, when given): an items correction may name only those groups, numeric item ids or
 // UNLOCK_ names, so a misspelt group cannot leave a row nobody can cross.
 function applyCorrections(transports, input, itemGroups = null) {
@@ -291,6 +308,7 @@ function applyCorrections(transports, input, itemGroups = null) {
   const targets = new Set();
   const updates = [];
   const added = [];
+  const removed = [];
   const validTile = (value) => Array.isArray(value) && value.length === 3 && value.every(Number.isInteger);
   for (const correction of input.corrections) {
     if (correction === null || typeof correction !== "object" || Array.isArray(correction)) {
@@ -302,6 +320,10 @@ function applyCorrections(transports, input, itemGroups = null) {
     }
     if (Object.hasOwn(correction, "varps")) {
       updates.push(...varpCorrection(transports, correction, seen));
+      continue;
+    }
+    if (Object.hasOwn(correction, "removed")) {
+      removed.push([correction.table, removedRow(transports, correction, seen, validTile)]);
       continue;
     }
     if (Object.hasOwn(correction, "added")) {
@@ -347,6 +369,7 @@ function applyCorrections(transports, input, itemGroups = null) {
     while (row.length <= column) row.push(null);
     row[column] = value;
   }
+  for (const [table, row] of removed) transports[table].splice(transports[table].indexOf(row), 1);
   for (const [table, row] of added) (transports[table] ??= []).push(row);
 }
 

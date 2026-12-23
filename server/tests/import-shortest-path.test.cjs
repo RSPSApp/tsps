@@ -390,6 +390,33 @@ test('an added row goes in once with its needs; one the source has by now, a rep
   assert.throws(() => applyCorrections({}, needsGroup, { COINS: [995] }), /unknown item requirement/);
 });
 
+const removeInput = { version: 1, corrections: [{ table: 'transports', from: [1, 1, 0], to: [2, 2, 0], menu: 'Talk-to Shantay', id: 4642, removed: 'an arrest' }] };
+const removeRows = () => ({ transports: [[[1, 1, 0], [2, 2, 0], 'Talk-to Shantay', 4642, null, null, null, null, 4], [[1, 1, 0], [3, 3, 0], 'Open Door', 9]] });
+
+test('a removed row goes, and only it; one the source has dropped, a repeat or one without a reason changes nothing', () => {
+  const data = removeRows();
+  applyCorrections(data, removeInput);
+  assert.deepEqual(data, { transports: [removeRows().transports[1]] });
+  assert.throws(() => applyCorrections(data, removeInput), /exactly one match/);
+  const [row] = removeInput.corrections;
+  for (const [input, error] of [
+    [{ ...removeInput, corrections: [row, row] }, /Duplicate/],
+    [{ ...removeInput, corrections: [{ ...row, removed: ' ' }] }, /Malformed/],
+    [{ ...removeInput, corrections: [{ ...row, removed: true }] }, /Malformed/],
+    [{ ...removeInput, corrections: [{ ...row, ticks: 3 }] }, /Malformed/],
+    [{ ...removeInput, corrections: [{ ...row, table: 'nope' }] }, /Malformed/],
+  ]) {
+    const rows = removeRows();
+    assert.throws(() => applyCorrections(rows, input), error);
+    assert.deepEqual(rows, removeRows());
+  }
+});
+
+test("no trip is planned through Shantay's arrest, which ends in a locked cell in Port Sarim", () => {
+  const { transports } = require('../plugins/agent/data/transports.json');
+  assert.deepEqual(Object.values(transports).flat().filter((row) => row[2] === 'Talk-to Shantay'), []);
+});
+
 test('the generated gates refuse a player with 5 coins and no pass, pass one with a pass or the elite Desert Diary, and are free coming back', () => {
   const { indexTransports, unmetRequirements, key } = require('../plugins/agent/mcp/TravelRoutes.AgentMcp');
   const generated = require('../plugins/agent/data/transports.json');

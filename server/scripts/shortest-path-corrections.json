@@ -552,6 +552,14 @@
       "menu": "Climb-up Stairs",
       "id": 6842,
       "added": { "ticks": 7 }
+    },
+    {
+      "table": "transports",
+      "from": [3304, 3124, 0],
+      "to": [3013, 3180, 0],
+      "menu": "Talk-to Shantay",
+      "id": 4642,
+      "removed": "an arrest that ends in a locked cell in Port Sarim is no way to travel"
     }
   ]
 }

@@ -190,7 +190,8 @@ Wiki's:
   Entries the save covers stay until `flush()` says that save has been committed, asked at the next login or when the
   coffer is opened. The coffer opens once the player's
   entries are settled, and a player who can't be saved moves nothing (**ours:** "The coffer can't be used right now.
-  Please try again.").
+  Please try again."). As the server starts, every coffer is first settled with the stored saves, as Group Storage is
+  (`docs/group-storage.md`).
 - Piano: 698 and script 4321. Entertain sends each clicked note, from enum 3799, to the hall; Play-quietly
   doesn't; Background-music unlocks Rhapsody. **Keyboard keys play only for the player**: they stay in the
   client's script and send nothing.

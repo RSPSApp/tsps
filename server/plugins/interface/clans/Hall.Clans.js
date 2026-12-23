@@ -4,6 +4,7 @@
  * and their ops are the cache's and the rules the Wiki's (docs/clans.md).
  */
 
+const { settleAtStart } = require("../../persistence/SettleAtStart");
 const { settlement } = require("../../persistence/SettleJournal");
 const Contents = require("./Contents.Clans");
 const Core = require("./Core.Clans");
@@ -335,6 +336,20 @@ function settleCoffers(player) {
   return true;
 }
 
+/** As the server starts: what the stored saves don't hold is undone before anyone logs in (SettleAtStart). */
+function settleStoredCoffers() {
+  settleAtStart(core.GameConstants.PLAYER_PERSISTENCE, {
+    name: "clans",
+    attribute: COFFER_SEQUENCE_ATTRIBUTE,
+    nameOf: (account) => account,
+    stores: () => [...Store.all()].map((clan) => ({ key: clan.key, journal: clan.cofferJournal ?? [] })),
+    itemsOf,
+    entryOf,
+    without: (key, net) => cofferWithout(Store.byKey(key), net),
+    write: (changes) => writeCoffers(changes.map(({ key, state, journal }) => ({ clan: Store.byKey(key), coffer: state, cofferJournal: journal }))),
+  });
+}
+
 function deposit(player, clan, amount) {
   if (!canUse(player, clan, COFFER_DEPOSIT_SETTING)) {
     player.sendMessage("You are not a high enough rank to deposit into the coffer.");
@@ -436,4 +451,4 @@ function reset() {
   hallOfPlayer.clear();
 }
 
-module.exports = { clickCoffer, enterGuest, enterOwn, hallOf, init, leave, recoverCoffer, reset, sendOut, useCoffer };
+module.exports = { clickCoffer, enterGuest, enterOwn, hallOf, init, leave, recoverCoffer, reset, sendOut, settleStoredCoffers, useCoffer };

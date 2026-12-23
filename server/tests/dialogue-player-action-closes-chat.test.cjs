@@ -164,13 +164,14 @@ test("a spell cast closes it; a click that casts nothing leaves it", async (t) =
 test("a scene's held box stays through clicks on the world and closes on an inventory option", async (t) => {
   const { p, c } = actor(t);
   const box = () => p.getPacketSender().getChatboxGroupId();
-  const object = { type: "object_option", objectId: 1, x: HOME[0] + 1, y: HOME[1], optionIndex: 1, option: "Search" };
-  const npc = { type: "npc_option", index: 1, optionIndex: 1, option: "Talk-to" };
+  const object = { type: "object_option", id: 1, x: HOME[0] + 1, y: HOME[1], clickType: 1 };
+  const npc = { type: "npc_option", index: 1, clickType: 1 };
   p.getMovementQueue().setBlockMovement(true);
   core.StatementDialogue.send(p, "Held.", false);
-  const spell = { type: "spell_on_npc", targetIndex: 1, spellId: 1 };
-  const ground = { type: "ground_item_action", itemId: 1, x: HOME[0], y: HOME[1], optionIndex: 3, option: "Take" };
-  for (const packet of [object, npc, spell, ground]) {
+  const spell = { type: "spell_on_npc", targetIndex: 1, spellWidget: 218, spellChild: 9, spellItemId: -1 };
+  const ground = { type: "ground_item_action", itemId: 1, x: HOME[0], y: HOME[1], optionIndex: 3 };
+  const use = { type: "inventory_use_on", slot: 0, itemId: 1, target: { kind: "loc", id: 1, x: HOME[0] + 1, y: HOME[1] } };
+  for (const packet of [object, npc, spell, ground, use]) {
     await c.dispatch([packet]);
     c.processTurnPackets();
     assert.equal(box(), 229, packet.type);

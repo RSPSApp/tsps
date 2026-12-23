@@ -768,12 +768,14 @@ function register(api, common) {
     speaking.get(event.player)?.();
   });
   // Live holds the player from the tick the line opens (busy, t5709); here the step through the doors finishes first.
-  // A click on the world in between is dropped, so it can't close the line. The doll on the well still ends the speech,
-  // and an inventory option still closes the line, as during the hold.
+  // A click on the world in between is dropped, so it can't close the line. The doll on the well still ends the speech
+  // once the player is inside the doors, and an inventory click still closes the line, as during the hold.
   api.onCustomEvent("player:world-input", (event) => {
     const { player, packet } = event;
     if (!speaking.has(player) || held(player)) return;
-    if (packet.itemId === ITEM.DOLL || packet.type === "inventory_action" || packet.type === "widget_target") return;
+    if (packet.type === "inventory_action" || packet.type === "widget_target" || packet.target?.kind === "inventory") return;
+    const usedOn = packet.type === "item_on_object" ? packet.objectId : packet.target?.kind === "loc" ? packet.target.id : null;
+    if (packet.itemId === ITEM.DOLL && usedOn === LOC.ALTAR && player.getLocation().getX() < TEMPLE_ENTRY_X) return;
     event.handled = true;
   });
 

@@ -756,8 +756,8 @@ test("opening the history of Iban is enough for the brew: no page has to be turn
 
 test("a click on the tick Iban's line opens, before the hold, leaves it up; the doll on the well still ends it (#8322)", async (t) => {
   const line = (f) => f.player.getPacketSender().getChatboxGroupId();
-  const opening = async () => {
-    const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+  const opening = async (x = 2144) => {
+    const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [x, 4648, 1], items: [ITEM.DOLL],
       worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
     await H.objectOption(f, 3333, [2143, 4648]);
     for (let i = 0; i < 5 && line(f) !== 231; i++) H.ticks(f, 1);
@@ -768,6 +768,9 @@ test("a click on the tick Iban's line opens, before the hold, leaves it up; the 
   for (const click of [
     (f) => H.objectOption(f, LOC.ALTAR, [2136, 4647]),
     (f) => f.connection.dispatch([{ type: "move", worldX: 2138, worldY: 4647, modifierFlags: 0, run: false }]),
+    // The doll on anything but the well.
+    (f) => f.connection.dispatch([{ type: "inventory_use_on", slot: 0, itemId: ITEM.DOLL, target: { kind: "npc", id: 1 } }]),
+    (f) => H.useOnObject(f, ITEM.DOLL, 3333, [2143, 4648]),
   ]) {
     const f = await opening();
     await click(f);
@@ -775,8 +778,18 @@ test("a click on the tick Iban's line opens, before the hold, leaves it up; the 
     assert.equal(line(f), 231);
     assert.equal(f.player.getLocation().getX(), 2142, "held inside the doors");
   }
-  const doll = await opening();
-  await H.useOnObject(doll, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
-  H.ticks(doll, 25);
-  assert.equal(stage(doll), STAGE.DOLL);
+  // Still on the doors' outer side the doll can't reach the well: the click is dropped and the speech goes on.
+  const early = await opening();
+  early.player.setLocation(new core.Location(2144, 4648, 1));
+  await H.useOnObject(early, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
+  H.ticks(early, 5);
+  assert.equal(line(early), 231);
+  assert.equal(stage(early), STAGE.CHEST + 1);
+  // Inside, it ends the speech.
+  for (const x of [2144, 2145]) {
+    const doll = await opening(x);
+    await H.useOnObject(doll, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
+    H.ticks(doll, 25);
+    assert.equal(stage(doll), STAGE.DOLL);
+  }
 });

@@ -43,6 +43,7 @@ const ShortcutAnim = Object.freeze({
   SWIM_SHIPWALL: 7704, // human_swim_shipwall
   SWIM_HOLE_ENTER: 7705, // human_swim_hole_enter
   SWIM_HOLE_LEAVE: 7706, // human_swim_hole_leave
+  HILL_SLIDE: 14240, // human_myq6_agility_hillslide_f
 });
 
 const PIPE_SOUND = 2489;

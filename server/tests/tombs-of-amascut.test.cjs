@@ -87,10 +87,10 @@ test('::toaskiptoreward can force a unique and the pet to one player', () => {
   Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
   const playerStub = () => {
     const attributes = new Map();
-    const empty = { contains: () => false };
+    const empty = { contains: () => false, getAmount: () => 0 };
     return {
       getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     };
   };
   const a = playerStub();
@@ -142,10 +142,10 @@ test('the collection log gets the loot when it is claimed (as in OSRS), once; th
   Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: (name, event) => events.push({ name, ...event, drops: event.drops && [...event.drops] }) });
   const playerStub = () => {
     const attributes = new Map();
-    const empty = { contains: () => false };
+    const empty = { contains: () => false, getAmount: () => 0 };
     return {
       getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     };
   };
   const a = playerStub();
@@ -208,12 +208,12 @@ test("boss drops (Wiki): the capture book for those without it, the trophy for t
     emitCustomEvent: (name, event) => events.push({ name, ...event }),
   });
   const player = (name, { varbit = 0, banked = false } = {}) => {
-    const none = { contains: () => false };
+    const none = { contains: () => false, getAmount: () => 0 };
     return {
       name,
       getPacketSender: () => ({ getVarbit: () => varbit }),
-      getInventory: () => none,
-      getBank: () => ({ contains: () => banked }),
+      getInventory: () => none, getEquipment: () => none,
+      getBanks: () => [{ getAmount: () => (banked ? 1 : 0) }],
     };
   };
   const a = player('a');
@@ -1109,14 +1109,14 @@ function toaApi(events = []) {
 
 function playerStub(name = 'a') {
   const attributes = new Map();
-  const empty = { contains: () => false, getValidItems: () => [] };
+  const empty = { contains: () => false, getAmount: () => 0, getValidItems: () => [] };
   const messages = [];
   const varbits = new Map();
   return {
     name, messages, varbits,
     getUsername: () => name,
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+    getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     sendMessage: (message) => messages.push(message),
     getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value) }),
   };
@@ -7814,10 +7814,10 @@ test('a league unique at raid level 500+ gives every raider one of their own', (
   const sealed = (type, raidLevel) => {
     const players = [0, 1, 2].map(() => {
       const attributes = new Map([['league:type', type]]);
-      const empty = { contains: () => false };
+      const empty = { contains: () => false, getAmount: () => 0 };
       return {
         getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-        getProfile: () => 'league', getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+        getProfile: () => 'league', getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
       };
     });
     Rewards.rollRaidLoot({

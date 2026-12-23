@@ -31,7 +31,7 @@ before(async () => {
   events = [];
   const api = new Proxy({
     // Message boxes are recorded as their text (StatementDialogue itself is the engine's, checked live).
-    core: { ...core, TaskManager: { submit() {} }, Bank: { ...core.Bank, getTabForItem: () => 0 },
+    core: { ...core, TaskManager: { submit() {} }, Bank: Object.assign(Object.create(core.Bank), { getTabForItem: () => 0 }),
       StatementDialogue: { send: (player, text) => (player.boxes ??= []).push(text) } },
     persistAttribute: () => {},
     emitCustomEvent(name, event) {
@@ -110,7 +110,7 @@ function fakePlayer(x = 3363, y = 9644, z = 0) {
       },
       getItems: () => player.slots ?? [],
     }),
-    getEquipment: () => ({ get: () => null }),
+    getEquipment: () => ({ get: () => null, getAmount: () => 0 }),
     getBanks: () => [],
     getCurrentBankTab: () => 0,
     performAnimation: () => { player.anims += 1; },
@@ -1489,7 +1489,7 @@ test('teleports out of the four rooms are refused (Wiki)', () => {
 
 function shopPlayer() {
   const player = fakePlayer(3362, 3318, 1);
-  player.getEquipment = () => ({ get: () => null, set() {}, refreshItems() {} });
+  player.getEquipment = () => ({ get: () => null, getAmount: () => 0, set() {}, refreshItems() {} });
   player.varbitsSent = [];
   player.getPacketSender = () => ({ sendConfig() {}, sendSubInterface() {}, sendInterfaceFlagsRange() {}, sendString() {}, sendInterfaceDisplayState() {},
     sendVarbit: (id, value) => player.varbitsSent.push([id, value]), isSubInterfaceOpen: () => player.shopOpen !== false });

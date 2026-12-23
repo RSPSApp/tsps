@@ -129,6 +129,15 @@ function edgeDistance(npc, x, y) {
 }
 
 /**
+ * Whether a scripted blow of `style` (a CombatType) lands: the server's own NPC accuracy roll, the boss's levels and
+ * attack bonus (the cache dump, which carries the Wiki's) against the player's levels and gear, as an ordinary NPC
+ * attack is rolled. A blow that misses is a 0 (a blocked splat) and takes no further roll with it.
+ */
+function lands(npc, player, style) {
+  return core.AccuracyFormulasDpsCalc.rollAccuracy(npc, player, style) === true;
+}
+
+/**
  * A boss's scripted blow: `damage` exactly (prayer already weighed by the caller), landing as its
  * own hit so the target retaliates and the damage counts.
  */
@@ -204,6 +213,7 @@ module.exports = {
   alive,
   open,
   edgeDistance,
+  lands,
   bossHit,
   engage,
   isDiaryComplete,

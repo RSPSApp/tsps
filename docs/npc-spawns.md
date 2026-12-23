@@ -528,6 +528,14 @@ The *Jury* (`kr_jury_dummy`, 4334) at 1815,4272 has `wanderRadius` 0. It is the 
 [this playthrough](https://youtu.be/CjuSY543Scc?t=304). With the default radius it walked the courtroom and took the remark with it.
 No recording of the trial was found (rsprox.net, 2026-12-21), so that it stands still is read from that video and from where it is placed.
 
+## The monks of Paterdomus
+
+Three *Monk of Zamorak* rows have their id set by hand; tiles are unchanged: 3410,3484 is 3485 (was 3484), 3415,3485 is 3484 and
+3416,3491,1 is 3484 (both were 3486, the hooded monk). Eight rsprox.com recordings show two 3484, two 3485 and one 3486 on the ground
+floor, and nine show three 3484 and two 3485 on the floor above, for example
+[cd06b7e1](https://rsprox.com/recordings/cd06b7e1b28f4a0b89f455018a1cbbd6/) (ticks 850-889 below, 889-901 above). Which tile has which
+monk is read from the order of their NPC indexes. See [Priest in Peril](quests/priest-in-peril/README.md).
+
 ## Limbo
 
 Junior Jim, the duck and three crabs. The recordings are rsprox 229/00699 (the Sailing alpha, ticks 0-294, the only one of a player on the

@@ -112,6 +112,23 @@ const CAPTURE_CONFIRMED_DISPLAYS = new Map([
   ["Brewin' guide (unobtainable item):3811:2953:0", { id:8990, respawn:100 }],
   ["Brewin' guide (unobtainable item):3817:2953:0", { id:8990, respawn:100 }],
 ]);
+// Rows the Wiki lists on an item's ordinary page where recordings show a look-alike of it with its own id, on every one of
+// these tiles and never the ordinary item. The row and the legacy definition both take the recorded id.
+// Meiyerditch's buckets, which can't be taken (MeiyerditchBuckets.plugin.js): 4 to 75 recordings a tile, rsprox 243/923787 has all.
+const CAPTURE_CONFIRMED_IDS = new Map([
+  // Bucket
+  ...[
+    [3593,3219,0],[3597,3190,0],[3597,3301,0],[3604,3219,0],[3605,3251,1],[3606,3267,0],[3611,3246,1],
+    [3621,3282,0],[3622,3243,1],[3624,3211,0],[3624,3236,1],[3626,3254,0],[3626,3259,0],[3627,3291,0],
+    [3628,3275,0],[3629,3198,0],[3635,3276,0],[3638,3243,0],
+  ].map(([x,y,z]) => ["1925:"+x+":"+y+":"+z, 9660]),
+  // Bucket of water
+  ...[
+    [3596,3210,0],[3598,3190,0],[3601,3303,0],[3604,3252,1],[3604,3300,0],[3612,3214,0],[3612,3224,0],
+    [3615,3230,0],[3616,3197,0],[3620,3282,0],[3622,3223,0],[3627,3273,0],[3627,3316,0],[3627,3323,0],
+    [3628,3260,0],[3633,3264,0],[3633,3322,0],[3634,3282,0],[3636,3315,0],[3639,3258,1],
+  ].map(([x,y,z]) => ["1929:"+x+":"+y+":"+z, 9659]),
+]);
 const VERSION_REASONS = new Set(["ambiguous-item-id", "missing-positive-infobox-respawn"]);
 // Wiki tiles that live recordings place one tile away (a normal-world recording beats the Wiki,
 // docs/quests/clock-tower/README.md): the white cog is added on 2577,9655 in rsprox 242/912009 (tick 10872, five
@@ -301,12 +318,18 @@ export function importSpawns(source, existing) {
     throw new Error("Expected source schema1 and an array of existing definitions");
   }
   source = { ...source, rows: source.rows.map(withConfirmedVersion).map(row => {
+    const id = CAPTURE_CONFIRMED_IDS.get(rowKey(row));
+    return id === undefined ? row : { ...row, id, wikiId: row.id };
+  }).map(row => {
     const tile = CAPTURE_CONFIRMED_TILES.get(rowKey(row));
     const moved = tile ? { ...row, ...tile, wikiTile:{ x:row.x, y:row.y } } : row;
     const respawn = CAPTURE_CONFIRMED_RESPAWNS.get(rowKey(row));
     return respawn ? { ...moved, infobox_respawn_ticks: respawn, wikiRespawnTicks: row.infobox_respawn_ticks } : moved;
   }) };
   existing = existing.filter(d => !CAPTURE_REFUTED.has(definitionKey(d))).map(d => {
+    const id = CAPTURE_CONFIRMED_IDS.get(definitionKey(d));
+    return id === undefined ? d : { ...d, id };
+  }).map(d => {
     const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));
     return tile ? { ...d, location:{ ...d.location, ...tile } } : d;
   });
@@ -444,7 +467,7 @@ export function importSpawns(source, existing) {
   const counts = {};
   for (const entry of report) counts[entry.status] = (counts[entry.status] ?? 0) + 1;
   return { definitions, report: { schema:1, sourceInputSha256:source.input_sha256,
-    policy:"Every source-clean ground row (not under a Scenery object spawns heading, no unresolved reason, no alias conflict, not owned by a quest or instance) with explicit infobox ticks and no tile override (capture-confirmed tiles with an untyped override take the infobox ticks); a different legacy item on a capture-confirmed tile is replaced; a row the Wiki leaves open between versions of one item takes the version recordings show; a recorded display item the source gives no id takes the recorded one; members rows carry the loader membership gate; rows with a same-item legacy spawn within two tiles are held for placement review; a single legacy entry on a row's exact tile takes the row's amount, timer and membership; legacy entries otherwise preserved except exact source-proven pickup reward projections and audited Temple of Ikov staff state reconciliation from pinned source (alias provenance retained).",
+    policy:"Every source-clean ground row (not under a Scenery object spawns heading, no unresolved reason, no alias conflict, not owned by a quest or instance) with explicit infobox ticks and no tile override (capture-confirmed tiles with an untyped override take the infobox ticks); a different legacy item on a capture-confirmed tile is replaced; a row the Wiki leaves open between versions of one item takes the version recordings show; a recorded display item the source gives no id takes the recorded one; a row listed as the ordinary item where recordings show its look-alike takes the look-alike's id; members rows carry the loader membership gate; rows with a same-item legacy spawn within two tiles are held for placement review; a single legacy entry on a row's exact tile takes the row's amount, timer and membership; legacy entries otherwise preserved except exact source-proven pickup reward projections and audited Temple of Ikov staff state reconciliation from pinned source (alias provenance retained).",
     counts, rows:report } };
 }
 

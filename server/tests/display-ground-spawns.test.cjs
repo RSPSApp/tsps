@@ -8,7 +8,7 @@ const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loa
 
 h.key = "olafs_quest";
 before(async () => {
-  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953]], { definitions: true });
+  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953], [3616, 3197]], { definitions: true });
   new GroundItemSpawnDefinitionLoader().load();
 });
 after(h.teardown);
@@ -73,5 +73,21 @@ test("Trouble Brewing's guides: a take gives the real guide, the display copy st
     assert.equal(has(f, GUIDE), 1, "no room for another");
     assert.equal(f.messages.length, 1);
     assert.ok(pile(DISPLAY, at), "still there");
+  }
+});
+
+test("Meiyerditch's buckets: neither a take nor Telekinetic Grab gets one", async (t) => {
+  for (const [id, ordinary, at] of [[9659, 1929, [3616, 3197, 0]], [9660, 1925, [3624, 3211, 0]]]) {
+    assert.equal(pile(ordinary, at), null, "no ordinary bucket there");
+    const f = visitor(t, at);
+    f.animations.length = 0;
+    await take(f, id, at);
+    assert.deepEqual(texts(f), ["You really do not want to go anywhere near that! It stinks!"]);
+    assert.deepEqual(f.animations, []);
+    f.messages.length = 0;
+    await grab(f, id, at);
+    assert.deepEqual(texts(f), ["I really don't want to waste runes grabbing this item"]);
+    assert.deepEqual([has(f, id), has(f, ordinary)], [0, 0]);
+    assert.ok(pile(id, at), "still there");
   }
 });

@@ -483,3 +483,14 @@ test("Trouble Brewing's guides are the display copies, the two in its arena incl
  assert.deepEqual(committed().filter(d=>d.id===8990).map(d=>[d.location.x,d.location.y]),
   [[3804,3010],[3812,3017],[3818,3010],[3813,3014],[3823,3001],[3818,2998],[3817,2953],[3811,2953]]);
 });
+test("Meiyerditch's buckets take the ids recordings show, in place and once; other buckets keep theirs",()=>{
+ const bucket=(extra={})=>row({page:"Bucket",id:1925,x:3624,y:3211,quantity:1,members:true,location:"[[Meiyerditch]] - all around the city",...extra});
+ const legacy=(id,x)=>({id,location:{x,y:3211,z:0},amt:1,respawn:100,members:true,description:"Meiyerditch"});
+ const result=importSpawns(source([bucket(),bucket({x:3700})]),[legacy(1925,3624),legacy(1925,3700)]);
+ assert.deepEqual(result.definitions,[legacy(9660,3624),legacy(1925,3700)]);
+ assert.equal(result.report.counts["existing-exact"],2);
+ assert.deepEqual(importSpawns(source([bucket(),bucket({x:3700})]),result.definitions).definitions,result.definitions);
+ const inCity=(id)=>committed().filter(d=>d.id===id&&d.location.x>=3590&&d.location.x<3640&&d.location.y>=3190&&d.location.y<3324).length;
+ // The one ordinary bucket left, 3604,3320, has no recording and no Wiki row.
+ assert.deepEqual([9660,9659,1925,1929].map(inCity),[18,20,1,0]);
+});

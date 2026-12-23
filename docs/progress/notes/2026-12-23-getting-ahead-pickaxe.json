@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: the stuck pickaxe has live's sound, leaves bare rocks for 49 ticks (rsprox.net 1692 t1156-1205) and goes to a player who owns no bronze pickaxe, as the Wiki says. The refusal line for one who does is ours. Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/getting-ahead-pickaxe.test.cjs"
+  ]
+}

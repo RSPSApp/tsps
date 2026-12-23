@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Getting Ahead",
+  "note": "2026-12-23, branch fix/getting-ahead-rsprox-parity: Gordon's inspection hides the minimap and the menus of NPCs and ground items, beside the side tabs main already closes, and lays an empty message box over the chat, on the ticks the public recordings listed in docs/quests/getting-ahead/README.md show (for example rsprox.com f51d39121ba64b6f90fee04a06afa522 t1346-1370). Existing task statuses are unchanged.",
+  "implementedIn": [
+    "server/tests/getting-ahead-inspection.test.cjs"
+  ]
+}

@@ -190,9 +190,10 @@ export function processWidgetClickInput(
                 // the container whose op is Apply Changes) runs its onClick and lets the click
                 // reach the widget beneath that offers the op. "No op" is no op offered in the
                 // menu (no op text): the face also carries an onOp script, 9126, for ops it has none of.
-                // The same pass-through reaches a draggable row under a press-only layer. Portal
-                // nexus configuration keeps telenexus:cost_bounds (19:30, onClick 2657) visible
-                // over the slotted list; live still drags those rows (rsprox 238/04248).
+                // OSRS Client.clickedWidget is only a drag source: clickWidget keeps a widget
+                // only when it has a drag parent (flag depth or cc_setdraggable). A press-only
+                // layer with noClickThrough unset therefore cannot take the drag from a
+                // draggable row underneath, even though that layer is the top hit.
                 const clickOnly =
                     hasHandlers &&
                     !!(w.eventHandlers?.onClick || w.onClick) &&

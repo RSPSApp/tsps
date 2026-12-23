@@ -7,6 +7,7 @@
 // - Wiki, Frenzied ice troll male, female, runt and grunt: a Trolls task.
 // - Wiki, Slayer task/Hellhounds: the skeleton hellhounds of In Search of the Myreque, Vet'ion and Calvar'ion count;
 //   the Nightmare Zone's, which has the same name, and revenant hellhounds don't.
+// - Wiki, Revenants: the Wilderness weapons' task rate "is not applied if the player is assigned ghosts".
 // - Wiki, Slayer task/Araxytes: the Dreadborn Araxyte counts. A superior gives ten times its hitpoints.
 process.env.DISABLE_PLAYER_BOTS = "1";
 const assert = require("node:assert/strict");
@@ -36,7 +37,7 @@ const COUNTED = {
 const DREADBORN_ARAXYTE = 13680;
 
 let core, api;
-const deaths = [];
+const deaths = [], placed = [];
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   new NpcDefinitionLoader().load();
@@ -46,6 +47,7 @@ before(async () => {
   PM.emitServerStartup({});
   api = PM.createApi("TaskVariantsTest");
   api.onNpcDeath((event) => deaths.push(event));
+  api.onCustomEvent("npc-drops:place", (event) => placed.push(event));
   core.RegionManager.loadMapFiles(AT[0], AT[1], true);
 });
 after(() => PM.emitServerShutdown({}));
@@ -130,6 +132,21 @@ test("the variants still count for the task their param names", (t) => {
   for (const [task, id] of [["Zombies", 866], ["Skeletons", 872], ["Skeletons", 6613], ["Mogres", 2592], ["Revenants", 7931], ["Bats", 509]]) {
     assert.equal(kill(player, task, id).kills, 1, `${id} for ${task}`);
   }
+});
+
+test("a Ghosts task doesn't give a revenant the Wilderness weapons' task rate; a Revenants task does", (t) => {
+  const REVENANT_DRAGON = 7940;
+  const UNIQUES = [22557, 22547, 22552, 22542];
+  // Every roll: under the unique table's chance on task (1 in 1,067), over its chance off task (1 in 5,333).
+  t.mock.method(Math, "random", () => 0.0005);
+  const uniqueOn = (task) => {
+    placed.length = 0;
+    assert.equal(kill(fighter(t), task, REVENANT_DRAGON).kills, task === "Bats" ? 0 : 1, task);
+    const drops = placed.filter((event) => event.npcId === REVENANT_DRAGON).flatMap((event) => event.drops);
+    assert.ok(drops.length > 0, `${task}: the revenant's loot`);
+    return drops.some((drop) => UNIQUES.includes(drop.itemId));
+  };
+  assert.deepEqual(["Revenants", "Ghosts", "Bats"].map(uniqueOn), [true, false, false]);
 });
 
 test("the tasks keep the Slayer level they need", () => {

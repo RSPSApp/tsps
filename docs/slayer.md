@@ -58,7 +58,7 @@ The plugin is `server/plugins/skills/Slayer.plugin.js`; its units are in
 - **`slayer-masters.json`:** each master's names, requirements and points per task (Wiki, Slayer
   Master), the streak multipliers, the NPCs of the Boss task's bosses, and the sub-tasks whose
   monsters carry their parent's task id (fever spiders, metal dragons, araxytes), the monsters the
-  Wiki lists for a task but the cache gives no task (the revenants and the death wing for Ghosts,
+  Wiki lists for a task but the cache gives another one, or none (the revenants and the death wing for Ghosts,
   zogres, skogres and mogres for Ogres, frenzied ice trolls for Trolls, and the skeleton hellhounds
   of In Search of the Myreque, Vet'ion and Calvar'ion for Hellhounds), and the quests each task
   needs (Wiki, Slayer task). An entry is a name, or an NPC id where a monster that doesn't count

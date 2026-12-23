@@ -11,6 +11,8 @@ const Maledictus = require("./Maledictus.Revenants");
 const Revenants = require("./Common.Revenants");
 
 const AMULET_SLOT = 2;
+/** The Ghosts task's id in the cache's slayer_task table. */
+const GHOSTS_TASK = 12;
 
 function isRevenant(npcId) {
   return REVENANT_IDS.includes(npcId);
@@ -21,10 +23,17 @@ function claimLoot(event) {
   if (isRevenant(event.npcId) || event.npcId === MALEDICTUS_ID) event.handled = true;
 }
 
-function onTask(player, npc) {
+/**
+ * Whether the unique table gets its Slayer task rate. Revenants also count for a Ghosts task, but "this boosted rate
+ * is not applied if the player is assigned ghosts" (Wiki, Revenants).
+ */
+function boostedByTask(player, npc) {
   const request = { player, npc, onTask: false };
   Revenants.api.emitCustomEvent("slayer:on-task", request);
-  return request.onTask === true;
+  if (request.onTask !== true) return false;
+  const assigned = { player, task: null };
+  Revenants.api.emitCustomEvent("slayer:current-task", assigned);
+  return assigned.task?.taskId !== GHOSTS_TASK;
 }
 
 function ownsLootingBag(player) {
@@ -49,7 +58,7 @@ function dropLoot({ killer, npc, npcId }) {
     npcId,
     combat: npc.getDefinition().getCombatLevel(),
     skulled: player.isSkulled(),
-    onTask: onTask(player, npc),
+    onTask: boostedByTask(player, npc),
     ownsLootingBag: ownsLootingBag(player),
     boost: Revenants.dropBoost(player, npc.getDefinition().getName?.() ?? "Revenant"),
   });

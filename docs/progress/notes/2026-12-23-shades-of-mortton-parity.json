@@ -1,0 +1,12 @@
+{
+  "item": "Quests/Shades of Mort'ton",
+  "note": "2026-12-23, branch feat/quest-shades-of-mortton: the conversations, menus, cures, journal, Diary and ending follow a recording of the whole quest (local 1003264, rev 243) and nine others. New: serum 207 and 208 used on Razmire or Ulsquire start the talk, a cure ends after 201 ticks and at logout, each of the two pays for serum 208, all 13 spreads of the Diary, the villagers' Wiki reward tables, the Apothecary's Herblore training for the Diary, Razmire's Trade options before his stores open. The temple's repair is left to #9688. Verified by server/tests/shades-of-mortton-capture.test.cjs (docs/quests/shades-of-mortton/README.md). Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/ShadesOfMortton.Quest.js",
+    "server/plugins/quests/shadesofmortton/Talk.ShadesOfMortton.js",
+    "server/plugins/quests/shadesofmortton/Cure.ShadesOfMortton.js",
+    "server/plugins/quests/shadesofmortton/Journal.ShadesOfMortton.js",
+    "server/plugins/quests/shadesofmortton/Diary.ShadesOfMortton.js",
+    "server/tests/shades-of-mortton-capture.test.cjs"
+  ]
+}

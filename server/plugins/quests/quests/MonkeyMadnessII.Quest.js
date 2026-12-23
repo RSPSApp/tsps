@@ -439,7 +439,8 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
   const KRUK_SPAWN = new Location(2535, 9213, 1);
   const KOB_SPAWN = new Location(2831, 10061, 2);
   const KEEF_SPAWN = new Location(2543, 3031, 0);
-  const PLATFORM_ENTRY = new Location(2078, 5397, 1);
+  // Beside the ladder to the boat (Wiki, airship platform map: "Starting Point"; Quest Helper's path starts here).
+  const PLATFORM_ENTRY = new Location(2066, 5404, 1);
   const LAB_ENTRY = new Location(2207, 5447, 0);
   const LAB_STUNTED_GORILLA_ID = NpcIdentifiers.STUNTED_DEMONIC_GORILLA; // 7098, Climb-on
   const LAB_RIDE_ATTRIBUTE = "monkey-madness-ii:lab-gorilla-ride";

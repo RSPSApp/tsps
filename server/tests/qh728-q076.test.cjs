@@ -674,7 +674,7 @@ test('stage 0 to completion through the registered handlers and transcripts', ()
 
     talk(harness, p, N.MONKEY_GUARD_4);
     drive(p, ["What's going on here?", 'Construction platform?', 'Can I visit the platform?']);
-    assert.deepEqual(p.moves.at(-1), [2078, 5397, 1]);
+    assert.deepEqual(p.moves.at(-1), [2066, 5404, 1]);
 
     object(harness, p, O.CRATE_237, 'Search');
     assert.equal(p.items.get(I.SATCHEL) ?? 0, 6);

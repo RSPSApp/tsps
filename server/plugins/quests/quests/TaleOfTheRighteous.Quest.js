@@ -5,7 +5,7 @@
  * "Archeio" page for his standard archive teleport, and the "Historian Duffy"
  * and "Gnosi" pages for the post-quest variants). This plugin supplies the
  * per-stage variant selectors for Phileas, Pagida, Istoria, Duffy, Gnosi and
- * Lord Shiro Shayzien, the start hook, the four prose-condition answers, the
+ * Lord Shiro Shayzien, the start, the four prose-condition answers, the
  * crevice rope/entry, the Corrupt Lizardman fight, the unstable altar, the
  * trashed house and the completion reward.
  *
@@ -14,7 +14,7 @@
  * page is 143 ("quest_taleoftherighteous"), and `yarn dump:cs2 4024` maps that
  * row to varbit 6358. The stub's 7901 was a placeholder.
  *   1  started (agreed to help Phileas)
- *   2  Pagida teleported me into the Tower of Magic prison
+ *   2  Pagida offered to show me the Tower of Magic prison
  *   3  read the writing beside the skeleton
  *   4  reported to Phileas (he sends me to Lord Shayzien)
  *   5  Lord Shayzien approved the research
@@ -80,12 +80,11 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
   const { talkMaySetOff } = require("../../world/LastClick");
   const scenes = require("../QuestScenes").createQuestScenes(api);
 
   const PAGE = "Tale of the Righteous";
-  const START_HOOK = "quest:tale-of-the-righteous:start";
 
   const VARP_SHAYZIEN_QUEST = 1729; // "shayzienquest_main"
   const VARBIT_SHAYZIEN_QUEST = 6358; // "shayzienquest" bits 0-5
@@ -109,10 +108,11 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const STAGE_COMPLETE = 17;
 
   // Durable stages 3-7 are internal labels, not the Quest Helper loadSteps keys.
-  // Canonical varbit 6358 uses skeleton found=5, reported=6, permission=7,
+  // Canonical varbit 6358 uses prison offered=3 (never 2), skeleton found=5, reported=6, permission=7,
   // Duffy told=8 and crevice found=8. Stage 9+ already matches the cache's
   // multi-loc transform indices (rope 9, summit hidden 12, furniture 15).
   const VARBIT_VALUE_BY_STAGE = new Map([
+    [STAGE_PRISON, 3],
     [STAGE_SKELETON_FOUND, 5],
     [STAGE_PHILEAS_REPORTED, 6],
     [STAGE_PERMISSION, 7],
@@ -181,7 +181,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   const ALTAR_CONDITION_ID = "RnxTcK";
   // Message/action step ids.
   const SKELETON_WRITING_MESSAGE_ID = "oYSkWr";
-  const ALTAR_VOICE_MESSAGE_ID = "7bxu8Q";
   const COMPLETE_ACTION_ID = "Iz9UXn";
   const ARCHEIO_TELEPORT_ACTION_ID = "CggcE8"; // "Transcript:Archeio" standard dialogue
 
@@ -328,44 +327,46 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
   // Dialogue side effects
   // ==========================================================================
 
-  function handleStartHook({ player, npcId, hook }) {
-    if (hook !== START_HOOK || !PHILEAS_NPC_IDS.has(npcId)) return;
-    if (quest.getStage(player) !== 0 || !meetsRequirements(player)) return;
-    quest.setStage(player, STAGE_STARTED);
+  /**
+   * The line each stage comes with on live, by who the talk is with (public rsprox.com recordings
+   * 44d8e050b28d435994838b4c3f8d6dbf and 4489e72b748545f59b1bfe4957adf49f; ticks in the quest's README).
+   */
+  const STAGE_LINES = [
+    { npcs: PHILEAS_NPC_IDS, from: 0, to: STAGE_STARTED, text: /^We need to find out more about that expedition\./ },
+    { npcs: new Set([PAGIDA_NPC_ID]), from: STAGE_STARTED, to: STAGE_PRISON, text: /^Well the prison is abandoned/ },
+    { npcs: PHILEAS_NPC_IDS, from: STAGE_SKELETON_FOUND, to: STAGE_PHILEAS_REPORTED, text: /^First things first, you'll need to talk to Lord Shayzien\./ },
+    { npcs: LORD_SHIRO_NPC_IDS, from: STAGE_PHILEAS_REPORTED, to: STAGE_PERMISSION, text: /^Excellent\. Consider your research approved\./ },
+    { npcs: DUFFY_NPC_IDS, from: STAGE_PERMISSION, to: STAGE_DUFFY_TOLD, text: /^We recently found a small crevice/ },
+    { npcs: new Set([MYSTERIOUS_VOICE_NPC_ID]), from: STAGE_LIZARD_KILLED, to: STAGE_ALTAR_INSPECTED, text: /^Oh well, I may as well go and tell Historian Duffy/ },
+    { npcs: DUFFY_NPC_IDS, from: STAGE_DUFFY_RETURNED, to: STAGE_DUFFY_CAVE, text: /^Anyway, I'm going to carry on with my research\./ },
+    { npcs: GNOSI_NPC_IDS, from: STAGE_DUFFY_CAVE, to: STAGE_GNOSI_TOLD, text: /^Hmm, I can see why he would take an interest\./ },
+    { npcs: LORD_SHIRO_NPC_IDS, from: STAGE_GNOSI_TOLD, to: STAGE_LORD_TOLD, text: /^Well you need to find out\. Go to Phileas Rimor/ },
+  ];
+
+  function reachStage(player, { from, to }) {
+    if (caveBoulders.retrievalOnly(player) || quest.getStage(player) !== from) return;
+    if (to === STAGE_STARTED && !meetsRequirements(player)) return;
+    quest.setStage(player, to);
+    if (to === STAGE_STARTED) player.sendMessage(questStartMessage(player, PAGE));
   }
 
+  /** The event arrives as the talk is built, so each change waits in the line's `before`, which runs as the line comes up. */
   function handleDialogueLine(event) {
-    if (caveBoulders.retrievalOnly(event.player)) return;
-    const { player, npcId, text } = event;
-    const stage = quest.getStage(player);
-    if (PHILEAS_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_SKELETON_FOUND && text === "I guess I'll be on my way then.") {
-        quest.setStage(player, STAGE_PHILEAS_REPORTED);
-      }
+    const { player, npcId } = event;
+    if (caveBoulders.retrievalOnly(player)) return;
+    const text = String(event.text ?? "");
+    const change = STAGE_LINES.find((entry) => entry.npcs.has(npcId) && entry.text.test(text));
+    if (change) {
+      const previous = event.before;
+      event.before = () => {
+        previous?.();
+        reachStage(player, change);
+      };
       return;
     }
-    if (LORD_SHIRO_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_PHILEAS_REPORTED && text === "Good luck citizen.") {
-        quest.setStage(player, STAGE_PERMISSION);
-      } else if (stage === STAGE_GNOSI_TOLD && text === "Eugh, so much walking. Fine, I'll go see Phileas.") {
-        quest.setStage(player, STAGE_LORD_TOLD);
-      }
-      return;
-    }
-    if (DUFFY_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_PERMISSION && text === "Alright, I'll start there.") {
-        quest.setStage(player, STAGE_DUFFY_TOLD);
-      } else if (stage === STAGE_ALTAR_INSPECTED && text === "Well in that case, we'll go take a look.") {
-        event.after = () => sendTeamToCave(player);
-      } else if (stage === STAGE_DUFFY_RETURNED && String(text).includes("I'd recommend you talk to Gnosi")) {
-        quest.setStage(player, STAGE_DUFFY_CAVE);
-      }
-      return;
-    }
-    if (GNOSI_NPC_IDS.has(npcId)) {
-      if (stage === STAGE_DUFFY_CAVE && text === "Will do, see you later.") {
-        quest.setStage(player, STAGE_GNOSI_TOLD);
-      }
+    if (DUFFY_NPC_IDS.has(npcId) && quest.getStage(player) === STAGE_ALTAR_INSPECTED
+      && text === "Well in that case, we'll go take a look.") {
+      event.after = () => sendTeamToCave(player);
     }
   }
 
@@ -376,11 +377,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
       case SKELETON_WRITING_MESSAGE_ID: // message: the writing beside the skeleton
         if (quest.getStage(player) >= STAGE_STARTED && quest.getStage(player) < STAGE_SKELETON_FOUND) {
           quest.setStage(player, STAGE_SKELETON_FOUND);
-        }
-        return;
-      case ALTAR_VOICE_MESSAGE_ID: // message: a strange voice
-        if (quest.getStage(player) >= STAGE_LIZARD_KILLED && quest.getStage(player) < STAGE_ALTAR_INSPECTED) {
-          quest.setStage(player, STAGE_ALTAR_INSPECTED);
         }
         return;
       case COMPLETE_ACTION_ID:
@@ -815,7 +811,6 @@ module.exports = function registerTaleOfTheRighteousQuest(api) {
 
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
-  api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);

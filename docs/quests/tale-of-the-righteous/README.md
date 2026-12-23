@@ -155,6 +155,32 @@ exit outside the crevice, as the Wiki specifies. Older shared in-cave graves
 remain retrievable where they already exist; that compatibility case does not
 endorse their placement for new battle deaths.
 
+**Public recordings: where each stage comes.** Two recordings on normal worlds play the quest from start to end (revision 243) and agree on every row: varbit 6358 changes on the tick
+these lines come up.
+
+| Line | Varbit | Our stage | 44d8e050 | 4489e72b |
+| --- | --- | --- | --- | --- |
+| Phileas: "We need to find out more about that expedition...", with the "You've started a new quest" message | 0 → 1 | 1 | [t486](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=481&to=496#t486) | [t1898](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=1893&to=1908#t1898) |
+| Pagida: "Well the prison is abandoned..." | 1 → 3 | 2 | [t651](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=646&to=661#t651) | [t2063](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2058&to=2073#t2063) |
+| Phileas: "First things first, you'll need to talk to Lord Shayzien..." | 5 → 6 | 4 | [t978](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=973&to=988#t978) | [t2384](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2379&to=2394#t2384) |
+| Lord Shiro Shayzien: "Excellent. Consider your research approved..." | 6 → 7 | 5 | [t1112](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1107&to=1122#t1112) | [t2506](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2501&to=2516#t2506) |
+| Historian Duffy: "We recently found a small crevice..." | 7 → 8 | 6 | [t1244](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1239&to=1254#t1244) | [t2836](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2831&to=2846#t2836) |
+| Player, at the altar: "Oh well, I may as well go and tell Historian Duffy..." | 10 → 11 | 11 | [t1446](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1441&to=1456#t1446) | [t3088](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3083&to=3098#t3088) |
+| Historian Duffy, in the cave: "Anyway, I'm going to carry on with my research..." | 12 → 13 | 13 | [t1731](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1726&to=1741#t1731) | [t3362](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3357&to=3372#t3362) |
+| Gnosi: "Hmm, I can see why he would take an interest..." | 13 → 14 | 14 | [t1807](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1802&to=1817#t1807) | [t3429](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3424&to=3439#t3429) |
+| Lord Shiro Shayzien: "Well you need to find out. Go to Phileas Rimor..." | 14 → 15 | 15 | [t2010](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=2005&to=2020#t2010) | [t3609](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3604&to=3619#t3609) |
+
+Two more recordings (normal worlds, revision 243) have some of them on the same lines. 2cb95ba6 has four: 6 at [t1393](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1388&to=1403#t1393), 7 at [t1617](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1612&to=1627#t1617),
+8 at [t1860](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1855&to=1870#t1860) and 11 at [t2118](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=2113&to=2128#t2118). 6a25e3c8 has
+six: 1 at [t12806](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=12801&to=12816#t12806), 3 at [t13126](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=13121&to=13136#t13126), 6 at [t13543](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=13538&to=13553#t13543),
+7 at [t13702](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=13697&to=13712#t13702), 8 at [t14114](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=14109&to=14124#t14114) and 11 at [t14348](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=14343&to=14358#t14348).
+
+Leaving a talk before one of these lines changes nothing. The step to 12 is not in the table: it comes after a line, behind a fade
+("Duffy's team leaves for the cave", above). Covered by `server/tests/tale-of-the-righteous-stages.test.cjs`.
+
+Not sent here: varbit 4, which live sends as the prison's crystals are all clean, and the recent-quests varps (6230 to 6236), which live changes on
+these ticks.
+
 `server/tests/tale-of-the-righteous-mining-xp.test.cjs` covers actual
 ClientConnection/World entry and Mine/Push, base-level and pickaxe refusals,
 independent visits, landing and interior login, retrieval-only access, ordinary

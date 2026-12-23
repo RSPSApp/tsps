@@ -202,6 +202,8 @@ module.exports = function registerGrimTalesQuest(api) {
   const PENDANT_TILE = { x: 2279, y: 5555, z: 3 }; // cache multiloc 24886 (varbit 3721)
   /** In front of the mouse hole (24799 at 2275,5528); the tiles beside the hole are solid. No recording shows live's tile. */
   const MOUSE_HOLE_ENTRY_TILE = { x: 2276, y: 5528, z: 0 };
+  /** Where the potion used to put the player, inside the wall: someone who logged out there is still on it. */
+  const OLD_MOUSE_HOLE_ENTRY_TILE = { x: 2275, y: 5530, z: 0 };
   const CELLAR_TILE = { x: 2907, y: 9876, z: 0 };
   const GLOD_TILE = { x: 2148, y: 5528, z: 3 };
 
@@ -823,7 +825,7 @@ module.exports = function registerGrimTalesQuest(api) {
         if (quest.getStage(player) === STAGE_PENDANT_FOUND) quest.setStage(player, STAGE_RUPERT_FREED);
         break;
       case "i7lDh5": // The player shrinks and enters the mouse hole.
-        player.moveTo(new Location(MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z));
+        enterMouseHole(player);
         break;
       case "kDhVWf": // Congratulations! Quest complete!
         if (quest.getStage(player) === STAGE_STALK_CUT) quest.complete(player);
@@ -1405,8 +1407,14 @@ module.exports = function registerGrimTalesQuest(api) {
     skills.addExperiences(Skill.HITPOINTS, 5000);
   }
 
+  function enterMouseHole(player) {
+    player.moveTo(new Location(MOUSE_HOLE_ENTRY_TILE.x, MOUSE_HOLE_ENTRY_TILE.y, MOUSE_HOLE_ENTRY_TILE.z));
+  }
+
   function handleLogin({ player }) {
     installWorld();
+    const { x, y, z } = OLD_MOUSE_HOLE_ENTRY_TILE;
+    if (player.getLocation().equals(new Location(x, y, z))) enterMouseHole(player);
     syncNpcs(player);
     syncQuestHelperState(player);
     refreshQuestList(player);

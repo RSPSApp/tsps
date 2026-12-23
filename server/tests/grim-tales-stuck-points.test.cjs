@@ -94,6 +94,18 @@ test("the shrinking potion leaves the player where they can walk to the nails", 
   assert.deepEqual(where(f), [2282, 5543, 1], "walked north to the first nails and climbed them");
 });
 
+test("a player who logged out inside the mouse hole's wall is out of it at login", async (t) => {
+  const f = actor(t, STAGE.PENDANT_ASKED, [2275, 5530, 0]);
+  assert.equal(h.core.RegionManager.blocked(new h.core.Location(2275, 5530, 0), null), true, "the old landing tile is solid");
+  assert.deepEqual(where(f), [2276, 5528, 0]);
+  await h.dispatch(f, { type: "object_option", id: 24795, x: 2282, y: 5543, clickType: 1 });
+  h.ticks(f, 40);
+  assert.deepEqual(where(f), [2282, 5543, 1], "and can walk to the nails");
+
+  const elsewhere = actor(t, STAGE.PENDANT_ASKED, [2276, 5530, 0]);
+  assert.deepEqual(where(elsewhere), [2276, 5530, 0], "nobody else in the hole is moved");
+});
+
 const STORY = ["I heard you were a great and mighty Griffin!", "There once was a graveyard filled with undead.",
   "There lived a skeleton named Skullrot.", "Skullrot was insane!", "Skullrot hungrily grabbed the gnome's hair.",
   "Started to strangle the poor gnome.", "He saw a hole he could just fit through."];

@@ -110,9 +110,10 @@ test("a trip that doesn't go takes nothing and leaves the player where they are"
 
 test("walked up to, he takes the fare as he sails, and only if it is still carried", async (t) => {
   const talk = TALKS["Barnaby, Rimmington to Ardougne"];
-  for (const dropped of [false, true]) {
+  // The second time he has gone further than a talk reaches, and the player hasn't moved.
+  for (const [dropped, x] of [[false, 2915], [false, 2912], [true, 2915]]) {
     const f = await lastLine(t, talk);
-    f.npc.moveTo(new h.core.Location(2915, 3225, 0));
+    f.npc.moveTo(new h.core.Location(x, 3225, 0));
     h.tick(f);
     assert.equal(h.core.PathFinder.reachedEntity(f.player, f.npc), false);
     // The menu's pick is a line of the player's own; its continue is the last click.
@@ -120,7 +121,7 @@ test("walked up to, he takes the fare as he sails, and only if it is still carri
     assert.equal(amount(f, COINS), 100, "nothing is taken on the way");
     if (dropped) f.player.getInventory().deleteNumber(COINS, 80);
     await finish(f);
-    assert.deepEqual(place(f), dropped ? [2916, 3225, 0] : talk.to);
+    assert.deepEqual(place(f), dropped ? [2916, 3225, 0] : talk.to, String(x));
     assert.equal(amount(f, COINS), dropped ? 20 : 70);
   }
 });
@@ -144,13 +145,15 @@ test("Larry's boat to the iceberg leaves from where his line began", async (t) =
 
 test("Auguste's first flight takes off from beside him, and keeps the logs otherwise", async (t) => {
   const talk = { key: FLIGHT, stage: 90, npc: [4715, 2808, 3355, 0], at: [2808, 3354, 0], items: [TINDERBOX, ...Array(10).fill(LOGS)], picks: ["Okay."] };
-  for (const state of [null, "not beside", "busy", "refused"]) {
+  for (const state of [null, "he walked off", "not beside", "busy", "refused"]) {
     const f = await lastLine(t, talk);
     for (let i = 0; i < 12 && h.shown(f)?.who !== "menu"; i++) await h.continueLine(f);
-    if (state) STATES[state](f);
+    const flies = state === null || state === "he walked off";
+    if (state === "he walked off") f.npc.moveTo(new h.core.Location(2808, 3362, 0));
+    else if (state) STATES[state](f);
     if (h.shown(f)) await h.choose(f, "Take logs from my inventory first.");
     h.ticks(f, 3);
-    assert.equal(Controls.inFlight(f.player), state === null, state ?? "beside him");
-    assert.equal(amount(f, LOGS), state === null ? 0 : 10, state ?? "beside him");
+    assert.equal(Controls.inFlight(f.player), flies, state ?? "beside him");
+    assert.equal(amount(f, LOGS), flies ? 0 : 10, state ?? "beside him");
   }
 });

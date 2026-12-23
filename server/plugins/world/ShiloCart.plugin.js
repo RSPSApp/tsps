@@ -34,7 +34,7 @@
  * OSRS Wiki: Shilo Village cart system, Travel cart, Hajedy.
  */
 const ObstacleRunner = require("../skills/agility/ObstacleRunner.Agility");
-const { talkMaySetOff, tileOf } = require("./LastClick");
+const { talkMaySetOff, placeOf, tileOf } = require("./LastClick");
 
 // NpcIdentifiers.HAJEDY (5356) and .VIGROY (5357).
 const DRIVERS = new Map([
@@ -278,7 +278,7 @@ function dialogueAction(event) {
   const { player, definition, text } = event;
   const driver = driverOfNpc(definition);
   if (!driver || event.kind !== "message" || !text?.startsWith(HOP_LINE)) return;
-  if (!talkMaySetOff(event, event.npc ? { npc: event.npc } : { from: fares.get(player)?.from })) return;
+  if (!talkMaySetOff(event, event.npc ? placeOf(event) : { from: fares.get(player)?.from })) return;
   event.handled = true;
   if (!talkRide(player, driver, quotedFare(player, driver).amount)) event.end = true;
 }

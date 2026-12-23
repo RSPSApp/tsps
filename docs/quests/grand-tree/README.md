@@ -92,7 +92,11 @@ transcript's "If the player chose the previous options incorrectly:" options (`Q
   (2491,9864), at +6 Glough (2487,9858) and the demon (2478,9866) facing south and the fade in; the demon fights.
   A tick after its death Glough cries "Mummy!" over his head and is gone 4 ticks later.
 - *The King's guard:* the chat closes 1 tick after "Never! Not Glough!...", 9 after "Guard!" and 5 after "Go and
-  check out that passage!".
+  check out that passage!". The screen goes dark as that last line closes and lightens 4 ticks later, a tick before the
+  guard's report: so in five public rsprox.com recordings on normal worlds (6f2576e1aa094a54a3d02ad6234cccfc ticks
+  12517-12522, 9fc75a7e293e46fba628daa8d19911e8 4655-4660, 3c2b27edff574d7d80fbd9f9d85d1f32 7973-7978,
+  84756ca9ddc540208c9cf60b7f5ebcb2 4806-4811, e8be92291af84c4582362643002b3f38 3342-3347). "Sire!" comes 7 to 9 ticks
+  after "Guard!" in them, from whichever of the cave's guards comes; ours stays at 9.
 - *The roots:* the reach (seq 827), the answer a tick later; the rock's object box first, the rock itself once it
   is continued.
 - *The scroll:* "5 Quest Points", "18,400 Attack XP", "7,900 Agility XP", "2,150 Magic XP", "Gnome Glider
@@ -180,6 +184,7 @@ eight recordings of it (e8be9229 ticks 919-946, 84756ca9 2450-2476, `728aadba6aa
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** The screen stayed lit while the King's guard checked the passage.
 - **fixed** Glough's cupboard, chest and trapdoor and the roots answered a tick early for a player who walked up to them.
 - **fixed** Most of the quest's lines had the default chat animation.
 - **fixed** ([#6544](https://github.com/RSPSApp/tsps/issues/6544)) A click on Glough while his guard climbed up

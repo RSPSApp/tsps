@@ -522,7 +522,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
   // chamber's middle and the Enforcer three tiles west of them.
   const TEMPLE_ENFORCER_TILE = { x: 1712, y: 9706, z: 0 };
   const TEMPLE_FIGHT_TILE = { x: 1715, y: 9706, z: 0 };
-  const PALACE_TILE = { x: 1680, y: 3176, z: 0 };
+  const PALACE_TILE = { x: 1673, y: 3158, z: 2 }; // beside the Queen on the top floor, as the meeting ends (3128, 1162)
   const TEUMO_HOUSE_TILE = { x: 1466, y: 9571, z: 1 };
   const TEUMO_BASEMENT_TILE = { x: 1468, y: 9572, z: 0 };
   const NEYPOTZLI_TILE = { x: 1439, y: 9600, z: 1 };
@@ -3437,12 +3437,16 @@ module.exports = function registerTheFinalDawnQuest(api) {
       if (stage >= STAGE_BACKROOM) lines.push("I found a canvas piece in the drawers.");
       if (stage >= STAGE_SCROLL) lines.push("I opened the hidden chest behind the painting.");
       if (stage >= STAGE_ENFORCER) lines.push("I defeated the Emissary Enforcer and have the scroll to report.");
+    } else if (stage === STAGE_REPORTED) {
+      lines.push("I have read the Emissary scroll. I should tell <col=800000>Queen Zyanyi</col>");
+      lines.push("what it says, on the top floor of the <col=800000>Sunrise Palace</col>.");
     } else if (stage < STAGE_CAM_TORUM) {
       lines.push("The scroll reveals the cult is using a safe house by the western bank.");
       lines.push("Captain Vibia is waiting there to help me capture Forebearer Janus.");
       if (stage >= STAGE_HOUSE_OPEN) lines.push("The house is secured and Vibia is inside.");
       if (stage >= STAGE_TRAP) lines.push("The trap is ready, we are waiting for Janus to return.");
       if (stage >= STAGE_JANUS) lines.push("Janus is captured. Next stop: Cam Torum.");
+      if (stage === STAGE_QUEEN_CAM) lines.push("<col=800000>Queen Zyanyi</col> is in the basement of the safe house.");
       if (stage >= STAGE_TRAVEL) lines.push("<col=800000>Queen Zyanyi</col> and her guard are at the gate of Cam Torum.");
     } else if (stage < STAGE_NEYPOTZLI) {
       lines.push("I am in <col=800000>Cam Torum</col> hunting the cult's dwarven contact.");

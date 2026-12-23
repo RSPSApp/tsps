@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Final Dawn",
+  "note": "2026-12-23, branch fix/final-dawn-queen-place: Queen Zyanyi stands on the Sunrise Palace's top floor at stages 3-24 (14293) and sits on her throne only once the quest is complete (14295), by the cache's varbit. The meeting with her ends beside her upstairs, as recorded, and the journal names where she is at stages 10 and 25. Not done: Servius still stands downstairs at stages 3-24, where live shows him upstairs beside her (14376), and her guard there is missing. Verified by server/tests/final-dawn-queen-place.test.cjs. Task statuses unchanged.",
+  "implementedIn": ["server/plugins/quests/quests/TheFinalDawn.Quest.js", "server/data/definitions/npc-spawns.json"]
+}

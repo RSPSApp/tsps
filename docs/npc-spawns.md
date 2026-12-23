@@ -472,6 +472,15 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
   Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
 
+## Queen Zyanyi in the Sunrise Palace
+
+Two rows hold the multinpc parents of *The Final Dawn* (varbit 16663), so each player sees her where their quest has her:
+
+- `vmq4_queen_palace` (14293) at 1673,3156,2, facing north and standing still, as rsprox 232/3128 and 237/1162 add her. She
+  shows (14294) at stages 3-24.
+- `vmq4_queen_palace_throne` (14295) on the throne at 1680,3174,0, the Wiki's tile. She shows (14296) at stage 68, the quest
+  complete. The bare 14296 stood there before and showed to everyone at every stage; it is skipped in `npc-spawn-sync.json`.
+
 ## Ice Path trolls (#8561)
 
 Three hand-set rows from the user's Desert Treasure I recording (243/930043): the Troll child (1968) at

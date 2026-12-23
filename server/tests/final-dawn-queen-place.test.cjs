@@ -1,0 +1,167 @@
+// The Final Dawn: where Queen Zyanyi is at every stage. The world holds the cache's two varbit forms of her in the Sunrise
+// Palace: 14293 on the top floor (stages 3-24, rsprox 232/3128 and 237/1162) and 14295 on the throne (68). In between she is
+// in the safe house's basement or at Cam Torum's gate, and nobody needs her in the palace.
+// From server/: node --test tests/final-dawn-queen-place.test.cjs
+const assert = require("node:assert/strict");
+const { after, before, test } = require("node:test");
+const h = require("./quest-capture-harness.cjs");
+const SPAWNS = require("../data/definitions/npc-spawns.json");
+
+const UPSTAIRS = 14293, UPSTAIRS_FORM = 14294, THRONE = 14295, THRONE_FORM = 14296, SERVIUS = 14054;
+const BASEMENT_QUEEN = 14251, GATE_QUEEN = 14261;
+const STAIRS_UP = 52626, STAIRS_DOWN = 52627, TRAPDOOR = 56512, WINDOW = 56498;
+const DONE = ["the_heart_of_darkness", "perilous_moons"];
+const STAGES = [0, 1, ...Array.from({ length: 53 }, (_, i) => i + 3), ...Array.from({ length: 9 }, (_, i) => i + 60)];
+
+before(async () => {
+  h.key = "the_final_dawn";
+  await h.setup([[1680, 3169], [1650, 3093], [1650, 9493], [1436, 3129], [1440, 9525], [1440, 9480], [1400, 9525]], { definitions: true });
+});
+after(() => h.teardown());
+
+const rows = (id) => SPAWNS.filter((row) => row.id === id);
+const at = (f) => { const l = f.player.getLocation(); return [l.getX(), l.getY(), l.getZ()]; };
+const actor = (t, stage, tile) => h.actor(t, { stage, at: tile, done: DONE });
+/** The world's own spawn of an NPC, from its row. */
+function stand(f, id) {
+  const [row] = rows(id);
+  assert.ok(row, `${id} has a spawn`);
+  return h.spawn(f, id, [row.x, row.y, row.level]);
+}
+const own = (f, id) => [...h.core.World.getNpcs()].find((npc) => npc?.getId?.() === id
+  && (npc.__questSceneOwner === f.player || npc.getOwner?.() === f.player));
+
+/** The player's save, read back from its file format by a new login. */
+function relogin(t, f) {
+  const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
+  const { JsonPlayerPersistence } = require("../plugins/persistence/JsonPlayerPersistence.plugin");
+  const codec = new JsonPlayerPersistence();
+  const text = JSON.stringify(PlayerSave.fromPlayer(f.player), codec.replacer.bind(codec));
+  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  const next = h.actor(t, { at: [3222, 3218, 0], done: [] });
+  codec.hydratePlayerSave(JSON.parse(text, codec.reviver.bind(codec))).applyToPlayer(next.player);
+  h.PM.emitPlayerLogin({ player: next.player, username: next.player.getUsername() });
+  h.ticks(next, 3);
+  return next;
+}
+async function talkTo(f, npc) {
+  await f.connection.dispatch([{ type: "npc_option", index: npc.getIndex(), clickType: 1 }]);
+  for (let i = 0; i < 12 && !h.shown(f); i++) h.tick(f);
+  return h.shown(f);
+}
+async function climb(f, id, tile, to) {
+  await f.connection.dispatch([{ type: "object_option", id, x: tile[0], y: tile[1], clickType: 1 }]);
+  for (let i = 0; i < 20 && at(f)[2] !== to; i++) h.tick(f);
+  h.ticks(f, 2);
+  assert.equal(at(f)[2], to, `floor ${to}`);
+}
+/** Clicks on, taking the Queen's trip, until the meeting with Katlo is over. */
+async function travel(f) {
+  for (let i = 0; i < 600 && h.stage(f) !== 28; i++) {
+    const line = h.shown(f);
+    if (line?.who === "menu") await h.choose(f, "Yes, let's go.");
+    else if (line) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.equal(h.stage(f), 28);
+}
+
+test("the palace holds the two varbit forms, and no Queen that shows to everyone", () => {
+  assert.deepEqual(rows(UPSTAIRS).map((row) => [row.x, row.y, row.level]), [[1673, 3156, 2]]);
+  assert.deepEqual(rows(THRONE).map((row) => [row.x, row.y, row.level]), [[1680, 3174, 0]]);
+  assert.equal(rows(THRONE_FORM).length + rows(UPSTAIRS_FORM).length, 0);
+});
+
+test("a save at every stage: she is upstairs at 3-24 and on the throne at 68, and only then answers", async (t) => {
+  for (const stage of STAGES) {
+    const f = relogin(t, actor(t, stage, [1673, 3158, 2]));
+    assert.equal(h.stage(f), stage === 25 ? 26 : stage, `the save's stage ${stage}`);
+    const upstairs = stand(f, UPSTAIRS), throne = stand(f, THRONE);
+    const isUp = stage >= 3 && stage <= 24, sits = stage === 68;
+    assert.equal(upstairs.getContentId(f.player) === UPSTAIRS_FORM, isUp, `upstairs at ${stage}`);
+    assert.equal(throne.getContentId(f.player) === THRONE_FORM, sits, `throne at ${stage}`);
+    f.player.moveTo(new h.core.Location(1673, 3158, 2));
+    h.ticks(f, 2);
+    assert.equal((await talkTo(f, upstairs))?.who === "Queen Zyanyi Arkan", isUp, `talks upstairs at ${stage}`);
+    f.player.getPacketSender().sendInterfaceRemoval();
+    f.player.moveTo(new h.core.Location(1680, 3172, 0));
+    h.ticks(f, 2);
+    assert.equal((await talkTo(f, throne))?.who === "Queen Zyanyi Arkan", sits, `talks on the throne at ${stage}`);
+    for (const npc of f.npcs.splice(0)) h.core.World.getNpcs().remove(npc);
+    h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  }
+});
+
+test("the meeting with Servius ends beside her upstairs, and the stairs lead out", async (t) => {
+  const f = h.actor(t, { stage: 0, at: [1680, 3167, 0], done: [...DONE, "children_of_the_sun", "twilights_promise"] });
+  for (const skill of ["THIEVING", "RUNECRAFTING", "FLETCHING"]) f.player.getSkillManager().setMaxLevels(h.core.Skill[skill], 66);
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername() });
+  const servius = stand(f, SERVIUS), queen = stand(f, UPSTAIRS);
+  h.ticks(f, 3);
+  await talkTo(f, servius);
+  for (let i = 0; i < 400 && h.stage(f) !== 3; i++) {
+    const line = h.shown(f);
+    if (line?.who === "menu") await h.choose(f, line.text.split("|").find((option) => /^Yes|help|ready/i.test(option)) ?? line.text.split("|")[0]);
+    else if (line) await h.continueLine(f);
+    else h.tick(f);
+  }
+  assert.equal(h.stage(f), 3);
+  h.ticks(f, 3);
+  assert.deepEqual(at(f), [1673, 3158, 2]);
+  assert.match((await talkTo(f, queen)).text, /^You have a job to do\./);
+  await h.converse(f, async () => {});
+  await climb(f, STAIRS_DOWN, [1671, 3168], 1);
+  await climb(f, STAIRS_DOWN, [1671, 3164], 0);
+});
+
+test("the report: up both stairs from the ground floor, to the Queen, and down again", async (t) => {
+  const f = actor(t, 10, [1675, 3166, 0]);
+  const queen = stand(f, UPSTAIRS);
+  h.ticks(f, 3);
+  await climb(f, STAIRS_UP, [1671, 3164], 1);
+  await climb(f, STAIRS_UP, [1671, 3168], 2);
+  assert.match((await talkTo(f, queen)).text, /^You've returned\./);
+  await h.converse(f, async () => {});
+  assert.equal(h.stage(f), 11);
+  assert.match((await talkTo(f, queen)).text, /^Adventurer, you should head to this cultist property/);
+  await h.converse(f, async () => {});
+  await climb(f, STAIRS_DOWN, [1671, 3168], 1);
+  await climb(f, STAIRS_DOWN, [1671, 3164], 0);
+});
+
+test("stages 25 and 26 from the street: the Queen in the basement takes them on", async (t) => {
+  for (const stage of [25, 26]) {
+    const f = actor(t, stage, [1653, 3088, 0]);
+    h.ticks(f, 3);
+    await h.clickObject(f, WINDOW, [1652, 3093]);
+    h.ticks(f, 6);
+    await h.clickObject(f, TRAPDOOR, [1643, 3092]);
+    h.ticks(f, 16);
+    assert.ok(own(f, BASEMENT_QUEEN), `she waits at ${stage}`);
+    await talkTo(f, own(f, BASEMENT_QUEEN));
+    await travel(f);
+  }
+});
+
+test("a save at 25, 26 or 27 in the palace: the Queen at Cam Torum's gate takes them on", async (t) => {
+  for (const stage of [25, 26, 27]) {
+    const f = relogin(t, actor(t, stage, [1680, 3172, 0]));
+    f.player.moveTo(new h.core.Location(1435, 3126, 0));
+    h.ticks(f, 3);
+    await h.clickObject(f, 51375, [1435, 3129]);
+    h.ticks(f, 12);
+    await talkTo(f, own(f, GATE_QUEEN));
+    await travel(f);
+  }
+});
+
+test("the journal names the place where she is", (t) => {
+  const journal = (stage) => {
+    const f = actor(t, stage, [1680, 3172, 0]);
+    return h.quest().buildJournal(f.player, h.quest()).join(" ").replace(/<[^>]+>/g, "");
+  };
+  assert.match(journal(10), /Queen Zyanyi.*top floor of the Sunrise Palace/);
+  assert.match(journal(25), /Queen Zyanyi is in the basement of the safe house/);
+  assert.match(journal(26), /Queen Zyanyi.*gate of Cam Torum/);
+  assert.match(journal(27), /Queen Zyanyi.*gate of Cam Torum/);
+});

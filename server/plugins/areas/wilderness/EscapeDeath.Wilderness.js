@@ -7,7 +7,7 @@
  *   death under 20 Wilderness";
  * - after "more than 30 seconds" it is "a normal PvM death".
  * Ours, where the Wiki doesn't say: a splash or a 0 counts as a hit, healing counts once the player has left the
- * Wilderness or stands in Ferox Enclave, and hitpoints that regenerate by themselves are no healing.
+ * Wilderness or stands in Ferox Enclave, and hitpoints that regenerate or come with a level gained are no healing.
  */
 const { isInsideEnclave } = require("../ferox/Bounds.FeroxEnclave");
 
@@ -34,14 +34,10 @@ function endWindow({ player }) {
   if (hit) hit.over = true;
 }
 
-/** `stats:heal` { player }: a heal of any size through `setHitpoints`, which natural regeneration doesn't use. */
-function healed({ player }) {
-  if (hits.has(player) && (!onWildernessMap(player) || isInsideEnclave(player.getLocation()))) endWindow({ player });
-}
-
-/** `skills:current-level-changed`: the heals that set the level themselves (a monk's, Redemption's, a pool's). Regeneration gives one hitpoint. */
-function hitpointsRose({ player, skill, previous, current }) {
-  if (skill === core.Skill.HITPOINTS && current - previous > 1) healed({ player });
+/** `skills:current-level-changed`: every heal, whatever gives it. A rise with a `cause` is regeneration (a regen bracelet's too) or a level gained. */
+function hitpointsChanged({ player, skill, previous, current, cause }) {
+  if (skill !== core.Skill.HITPOINTS || current <= previous || cause || !hits.has(player)) return;
+  if (!onWildernessMap(player) || isInsideEnclave(player.getLocation())) endWindow({ player });
 }
 
 /**
@@ -86,8 +82,7 @@ module.exports = function attachEscapeDeath(api) {
   api.onCombatHitResolved(hitLanded);
   api.onCustomEvent(core.Bank.OPENED_EVENT, endWindow);
   api.onCustomEvent("bank:deposit-box-deposited", endWindow);
-  api.onCustomEvent("stats:heal", healed);
-  api.onCustomEvent("skills:current-level-changed", hitpointsRose);
+  api.onCustomEvent("skills:current-level-changed", hitpointsChanged);
   api.onCustomEvent("player:death-began", deathBegan);
   api.onCustomEvent("player-death:pvp-ground", claimPvpGround);
   api.onCustomEvent("player-death:treat-as-pvm", treatAsPvm);

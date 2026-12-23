@@ -751,7 +751,7 @@ export class Player extends Mobile {
                     if (skill === Skill.HITPOINTS || skill === Skill.PRAYER) continue;
                     // Up to the resting level: the base, or above it with a permanent boost.
                     const max = skills.getRestingLevel(skill);
-                    if (skills.getCurrentLevel(skill) < max) skills.increaseCurrentLevel(skill, points, max);
+                    if (skills.getCurrentLevel(skill) < max) skills.increaseCurrentLevel(skill, points, max, "regeneration");
                 }
             }
         }
@@ -773,7 +773,7 @@ export class Player extends Mobile {
         if (!regen) return;
         if (current < max) {
             if (!regen.fast && elapsed < Player.STAT_RESTORE_TICKS) return;
-            skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max);
+            skills.increaseCurrentLevel(Skill.HITPOINTS, regen.amount, max, "regeneration");
         } else if (elapsed < Player.STAT_RESTORE_TICKS) {
             return;
         } else if (current > max) {

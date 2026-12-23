@@ -266,7 +266,7 @@ const ENDS = {
     assert.equal(player.getInventory().getAmount(I.COINS), 0, "deposited");
   },
 };
-/** Asks an Edgeville Monastery monk for healing. They set the hitpoints themselves, which raises no `stats:heal`. */
+/** Asks an Edgeville Monastery monk for healing. They set the hitpoints themselves, as no food does. */
 ENDS["is healed by a monk"] = async ({ victim }) => {
   const { player, connection } = victim;
   const hitpoints = player.getHitpoints();
@@ -322,24 +322,45 @@ test("loot keys work as after a Wilderness kill", async (t) => {
   assert.deepEqual(await keyed(WINDOW + 1), { floor: [["Bones", 1]], keys: [] });
 });
 
-test("eating before leaving the Wilderness, or regenerating a hitpoint after it, changes nothing", async (t) => {
+test("eating before leaving the Wilderness changes nothing", async (t) => {
   const f = await fight(t);
   hit(f.killer, f.victim, 40);
   await eat(f);
   leave(f);
-  assert.deepEqual(die(f), PVP, "eaten in the Wilderness");
+  assert.deepEqual(die(f), PVP);
+});
 
-  const g = await fight(t);
-  const { player } = g.victim;
-  player.setHitpoints(50);
-  for (let i = 0; i <= 100 && player.getHitpoints() === 50; i++) ticks(1);
-  assert.equal(player.getHitpoints(), 51, "one regenerated: the next comes in 100 ticks");
-  ticks(60);
-  hit(g.killer, g.victim, 20);
-  leave(g);
-  ticks(WINDOW - 5);
-  assert.equal(player.getHitpoints(), 32, "one regenerated outside");
-  assert.deepEqual(die(g), PVP);
+for (const [what, amount, bracelet] of [["a hitpoint", 1], ["two hitpoints with a regen bracelet", 2, true]]) {
+  test(`regenerating ${what} after leaving is no healing`, async (t) => {
+    const f = await fight(t);
+    const { player } = f.victim;
+    if (bracelet) player.getEquipment().setItem(core.Equipment.HANDS_SLOT, new core.Item(I.REGEN_BRACELET, 1)).refreshItems();
+    player.setHitpoints(50);
+    for (let i = 0; i <= 200 && player.getHitpoints() < 50 + amount; i++) ticks(1);
+    assert.equal(player.getHitpoints(), 50 + amount, "regenerated: the next comes in 100 ticks");
+    ticks(60);
+    hit(f.killer, f.victim, 20);
+    leave(f);
+    ticks(WINDOW - 5);
+    assert.equal(player.getHitpoints(), 30 + 2 * amount, "regenerated outside");
+    player.getEquipment().resetItems(); // the same losses for both
+    assert.deepEqual(die(f), PVP);
+  });
+}
+
+test("gaining Hitpoints levels after leaving is no healing", async (t) => {
+  const { SkillManager } = require("../dist/game/content/skill/SkillManager");
+  for (const levels of [1, 2]) {
+    const f = await fight(t);
+    const skills = f.victim.player.getSkillManager(), { HITPOINTS } = core.Skill;
+    const experience = (level) => SkillManager.getExperienceForLevel(level);
+    skills.setMaxLevel(HITPOINTS, 50).setExperience(HITPOINTS, experience(50)).setCurrentLevel(HITPOINTS, 50, true);
+    hit(f.killer, f.victim, 20);
+    leave(f);
+    skills.addExperience(HITPOINTS, experience(50 + levels) - experience(50), false);
+    assert.equal(f.victim.player.getHitpoints(), 30 + levels, "the levels gained, and no more");
+    assert.deepEqual(die(f), PVP, `${levels} gained`);
+  }
 });
 
 test("a player who left, logged out and came back has a PvM death", async (t) => {

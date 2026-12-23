@@ -745,6 +745,7 @@ function sailor(sailing = emptySailingState()) {
   let location = new Location(3069, 2987, 0);
   Object.assign(player, {
     messages,
+    getHitpoints: () => 10,
     getIndex: () => index,
     isPlayer: () => true,
     isNpc: () => false,

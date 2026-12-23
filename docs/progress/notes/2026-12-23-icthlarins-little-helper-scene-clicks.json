@@ -1,0 +1,10 @@
+{
+  "item": "Quests/Icthlarin's Little Helper",
+  "note": "2026-12-23, branch fix/scene-click-guards: A world click, the run orb, a quest list row, a side tab click or an emote during the ceremony and the last flashback no longer closes the line they wait for, which left the player held in them. Ours: no recording shows a player trying it. Verified by server/tests/quest-scene-clicks.test.cjs. The last flashback's last line is held too. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/QuestScenes.js",
+    "server/plugins/quests/icthlarin/Ceremony.IcthlarinsLittleHelper.js",
+    "server/plugins/quests/quests/IcthlarinsLittleHelper.Quest.js",
+    "server/tests/quest-scene-clicks.test.cjs"
+  ]
+}

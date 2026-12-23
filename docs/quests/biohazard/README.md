@@ -57,7 +57,9 @@ below are that recording's. `Biohazard.Quest.js` follows it:
   doctor and attacks on each answer (the Wiki; no public recording talks to him). The dialogue index has no entry for
   9008, so the quest starts his talk itself.
 - **Sickest mourner** (9008): the key goes straight into the backpack with its item box (543).
-  The upstairs gate with the key: "You use the key to open the gate." as it opens going in (557),
+  The upstairs gate with the key: "You use the key to open the gate." as it opens going in (557), and
+  "The gate is locked. You need a key." in the chat as that box is continued (public recordings 3dbbd0ed t822-825,
+  a8eb6d76 t972-976);
   nothing coming out (580); without it "The gate is locked. You need a key." (552).
 - **Distillator crate** (2064): item box, stage 6 → 7 (574).
 - **Elena**: before the crossing "Hello friend. Any luck finding my distillator?" (29); with the

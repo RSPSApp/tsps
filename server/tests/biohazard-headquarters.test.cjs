@@ -6,7 +6,8 @@ const assert = require("node:assert/strict");
 const { before, after, test } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
 
-const POISONED = 6, MOURNER = 9230;
+const POISONED = 6, GATE = 2058, GATE_AT = [2551, 3326], MOURNER = 9230;
+const BOX = "You use the key to open the gate.", LOCKED = "The gate is locked. You need a key.";
 let I;
 
 before(async () => {
@@ -21,6 +22,7 @@ before(async () => {
 });
 after(h.teardown);
 
+const locked = (f) => f.messages.filter(({ text }) => text === LOCKED).length;
 function actor(t, at, items = [], stage = POISONED) {
   const f = h.actor(t, { stage, at, items, done: ["plague_city"] });
   f.player.getSession().setTurnPacketProcessor(() => f.connection.processTurnPackets());
@@ -69,4 +71,15 @@ test("with the key he only wants to be left alone, and before the stew he turns 
     await h.continueLine(f);
     assert.equal(npc.getCombat().getTarget(), null);
   }
+});
+
+// 3dbbd0ed20244e8bbb768da411822849 t822-825, a8eb6d7663f545469af0d2609e8a32c1 t972-976.
+test("the cage gate opens with its box, and says it is locked as the box is continued", async (t) => {
+  const f = actor(t, [2550, 3326, 1], [I.KEY_2]);
+  await h.clickObject(f, GATE, GATE_AT);
+  assert.equal(h.shown(f)?.text, BOX);
+  h.ticks(f, 3);
+  assert.deepEqual([f.player.getLocation().getX(), locked(f)], [2552, 0]);
+  await h.continueLine(f);
+  assert.deepEqual([h.shown(f), locked(f)], [null, 1]);
 });

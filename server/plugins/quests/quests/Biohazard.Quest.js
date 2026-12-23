@@ -117,6 +117,7 @@ module.exports = function registerBiohazardQuest(api) {
   const SICKEST_MOURNER_ATTACK_IDS = new Set(["DQWtoR", "MoUbVk", "PmbGHX"]);
 
   const MOURNER_CAGE_GATE_IDS = new Set([2058, 2060]);
+  const GATE_LOCKED_MESSAGE = "The gate is locked. You need a key.";
   const MOURNER_CRATE_ID = 2064;
   const BEDROOM_DOOR_CLOSED_ID = 2032;
   const BEDROOM_DOOR_OPEN_ID = 2033;
@@ -1115,6 +1116,9 @@ module.exports = function registerBiohazardQuest(api) {
         player.getInventory().deleteNumber(ROTTEN_APPLE_ITEM_ID, 1);
         quest.setStage(player, STAGE_POISONED_STEW);
         return true;
+      case "KKqqBk": // the cage gate opens: live says this too, as the box is continued (3dbbd0ed t825, a8eb6d76 t976)
+        event.after = () => player.sendMessage(GATE_LOCKED_MESSAGE);
+        return true;
       case "sjfA7d": // Nurse Sarah's cupboard
         if (freeSlots(player) < 1) return stop();
         player.getInventory().adds(MEDICAL_GOWN_ITEM_ID, 1);
@@ -1346,7 +1350,7 @@ module.exports = function registerBiohazardQuest(api) {
     }
     if (!held(player, MOURNER_KEY_ITEM_ID)) {
       event.handled = true;
-      player.sendMessage("The gate is locked. You need a key.");
+      player.sendMessage(GATE_LOCKED_MESSAGE);
       return true;
     }
     // The cage is east of the gate line (x 2551); leaving it opens silently (tick 580).

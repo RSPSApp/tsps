@@ -90,7 +90,7 @@ function player() {
     getCombat: () => ({reset: noop, getHitQueue:()=>({addPendingDamage: damage=>{p.damage=damage;}})}), getForceMovement: () => p.forceMovement ?? null,
     getUsername: () => 'Parity', getDisplayName: () => 'Parity', getAppearance: () => ({ isMale: () => true }), setPositionToFace: noop, forceChat: noop,
     performAnimation: a => p.animations.push(a.getId()), sendMessage: text => p.messages.push(text),
-  }; p.manager = new DialogueManager(p); return p;
+  }; p.manager = new DialogueManager(p); return require("./side-tabs-stand-in.cjs")(p);
 }
 const continueToMenu = (h,p) => h.continueUntil(p, () => Boolean(p.prompt));
 

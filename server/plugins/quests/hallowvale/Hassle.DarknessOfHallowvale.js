@@ -619,6 +619,7 @@ module.exports = function attachHassle(context) {
    */
   function castToMines(player, npc, { encounter = null, bankGuard = false } = {}) {
     if (dying(player) || (npc && gap(npc, player) > SPELL_RANGE)) {
+      closeChat(player);
       if (encounter) release(player, encounter, true);
       return;
     }

@@ -1,0 +1,9 @@
+{
+  "item": "Skills/Sailing",
+  "note": "2026-12-23, branch feat/784-giant-clam (https://github.com/RSPSApp/tsps/issues/784): the giant clam, an ocean encounter, takes an item from the deck and an hour later holds one of eleven pearls, as in six rsprox recordings (e.g. 235/944 t1029-1067; docs/sailing.md). Verified by server/tests/sailing-giant-clam.test.cjs. Task statuses are unchanged. Ours: the refusal line for items it won't take, a full inventory leaves the pearl, and none in a Barracuda Trial. Remaining scope: live's warning for a valuable item (not recorded), and the other ocean encounters (castaway, lost casket). Not tried in a client.",
+  "implementedIn": [
+    "server/plugins/skills/sailing/GiantClam.Sailing.js",
+    "server/plugins/skills/sailing/ClueTurtle.Sailing.js",
+    "server/tests/sailing-giant-clam.test.cjs"
+  ]
+}

@@ -182,6 +182,7 @@ function harness() {
         const to = FERRY_ROUTES[event.route]?.to;
         if (to) event.player.moveTo(new core.Location(...to));
         event.handled = true;
+        (events['ferries:departed'] ??= []).forEach(handler => handler({ player: event.player, route: event.route }));
       }
       (events[key] ??= []).forEach(handler => handler(event));
     },

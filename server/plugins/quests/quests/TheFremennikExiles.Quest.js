@@ -157,12 +157,16 @@ module.exports = function registerTheFremennikExilesQuest(api) {
   const SAILOR_2 = NpcIdentifiers.SAILOR_2; // 3936, the Rellekka dock
   const SAILOR_NPC_IDS = new Set([SAILOR, SAILOR_2]);
 
-  /** Hands an ordinary crossing to the Ferries plugin's captured trip; without it, the plain move. */
-  function ferry(player, route, fallback) {
+  /**
+   * Hands an ordinary crossing, chosen in a talk, to the Ferries plugin's captured trip; without it, the plain move.
+   * The talk ends unless the player is under way.
+   */
+  function ferry(choice, route, fallback) {
     // Ferries answers for every route it has; the plain move is for a server without it.
-    const request = { player, route, handled: undefined };
+    const request = { player: choice.player, npc: choice.npc, route, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    if (request.handled === undefined) player.moveTo(fallback);
+    if (request.handled === undefined) choice.player.moveTo(fallback);
+    if (request.handled === false || request.walking) choice.end = true;
   }
   const HASKELL_NPC_IDS = new Set([
     NpcIdentifiers.HASKELL, // 9270
@@ -1796,32 +1800,32 @@ module.exports = function registerTheFremennikExilesQuest(api) {
 
     if ((npcId === JARVALD || npcId === JARVALD_2 || npcId === JARVALD_3)) {
       if (npcId === JARVALD && option === "Please Jarvald, it's really important!") {
-        ferry(player, "waterbirth", WATERBIRTH_LANDING);
+        ferry(event, "waterbirth", WATERBIRTH_LANDING);
         return;
       }
       if (npcId !== JARVALD && option === "Yes please.") {
-        ferry(player, "waterbirth-back", RELLEKKA_JARVALD_PIER);
+        ferry(event, "waterbirth-back", RELLEKKA_JARVALD_PIER);
         return;
       }
     }
 
     if (SAILOR_NPC_IDS.has(npcId)) {
       if (npcId === SAILOR_2 && option === "Please, I must get to Miscellania.") {
-        ferry(player, "miscellania", new Location(2581, 3847, 0));
+        ferry(event, "miscellania", new Location(2581, 3847, 0));
         return;
       }
       if (npcId === SAILOR && option === "Let's go!") {
-        ferry(player, "miscellania-back", RELLEKKA_JARVALD_PIER);
+        ferry(event, "miscellania-back", RELLEKKA_JARVALD_PIER);
         return;
       }
     }
 
     if (HASKELL_NPC_IDS.has(npcId) && option === "Yes please.") {
-      if (npcId === NpcIdentifiers.HASKELL_3) {
-        player.moveTo(RELLEKKA_PORT);
-      } else {
-        sailToIsland(player);
-      }
+      event.end = true;
+      const action = () => (npcId === NpcIdentifiers.HASKELL_3 ? player.moveTo(RELLEKKA_PORT) : sailToIsland(player));
+      const request = { player, npc: event.npc, action, handled: undefined };
+      api.emitCustomEvent("ferries:beside", request);
+      if (request.handled === undefined) action();
       return;
     }
   }

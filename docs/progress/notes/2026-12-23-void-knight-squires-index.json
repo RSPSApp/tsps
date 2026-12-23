@@ -1,0 +1,10 @@
+{
+  "item": "Minigames/Pest Control",
+  "note": "2026-12-23, branch fix/void-knight-squires-index: the Void Knight squires 1759 and 1761 on the outpost play the outpost talk of the Squire transcript, as a recording of revision 237 (ticks 32 and 326) shows, instead of The Knight's Sword squire's lines; the id index comes from osrsreboxed-db (runtime-bindings.json). The outpost menu has the Commendation question as the third of four options, as the recording sends it (osrsreboxed-db capture-sources.json). Verified by server/tests/void-knight-squires-index.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/data/definitions/npc-dialogue-index.json",
+    "server/data/definitions/npc-dialogues.json",
+    "server/plugins/world/data/ferries.json",
+    "server/tests/void-knight-squires-index.test.cjs"
+  ]
+}

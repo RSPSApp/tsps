@@ -1,0 +1,8 @@
+{
+  "item": "Quests/Recipe for Disaster",
+  "note": "2026-12-23, branch fix/quest-crossings: the ogre boat takes its chompies or herbs, and says so, as it leaves. Verified by server/tests/quest-crossings.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/Skrach.RecipeForDisaster.js",
+    "server/tests/quest-crossings.test.cjs"
+  ]
+}

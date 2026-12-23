@@ -266,7 +266,7 @@ function player() {
   Object.defineProperty(p, 'text', { get: () => text, set: value => { text = value; } });
   Object.defineProperty(p, 'prompt', { get: () => prompt, set: value => { prompt = value; } });
   Object.defineProperty(p, 'manager', { get: () => manager });
-  return p;
+  return require("./side-tabs-stand-in.cjs")(p);
 }
 
 test('Getting Ahead wire contract and fresh stage 0 -> Mary', () => {

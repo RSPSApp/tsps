@@ -116,6 +116,9 @@ test('native final Table Serve enforces source capacity and calendar closure can
   const player=new Player(new PlayerSession(channel)),connection=new ClientConnection(channel);connection.player=player;
   assert.equal(c.World.getPlayers().add(player),true);
   player.getPacketSender().sendVarbit(c.CacheDefinitions.getVarbitId('fov_clamp'),3);
+  const tabs={closed:0,back:0},tabSender=player.getPacketSender(),closeSub=tabSender.closeSubInterface.bind(tabSender),sendTab=tabSender.sendTabInterface.bind(tabSender);
+  tabSender.closeSubInterface=(id,...rest)=>{if(id===((161<<16)|79))tabs.closed++;return closeSub(id,...rest);};
+  tabSender.sendTabInterface=(slot,id,...rest)=>{if(id===149)tabs.back++;return sendTab(slot,id,...rest);};
   t.after(()=>{PM.emitCustomEvent('events:active',{key:'christmas-2025',active:false});player.closeInterruptibleInterfaces();c.TaskManager.cancelTasks(player.getIndex());c.World.getPlayers().remove(player);});
   PM.emitCustomEvent('events:active',{key:'christmas-2025',active:true});
   const puffinId=c.CacheDefinitions.getArchivedId('christmas-2025','npc','xmas25_puffin');
@@ -157,6 +160,7 @@ test('native final Table Serve enforces source capacity and calendar closure can
   assert.equal(player.getMovementQueue().isMovementBlocked(),true);assert.equal(player.isUntargetable(),true);
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('cutscene_status')),1,'native layout enters cutscene mode');
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('fov_clamp')),1,'native camera uses the fixed cutscene field of view');
+  assert.deepEqual(tabs,{closed:1,back:0},'the side tabs close with the cutscene');
   assert.equal(Progress.read(player).phase,'ready');
   PM.emitCustomEvent('events:active',{key:'christmas-2025',active:false});
   assert.equal(player.getPrivateArea(),null);assert.equal(area.isDestroyed(),true);
@@ -164,6 +168,7 @@ test('native final Table Serve enforces source capacity and calendar closure can
   assert.equal(publicPuffin.isRegistered(),false);
   assert.equal(player.getMovementQueue().isMovementBlocked(),false);assert.equal(player.isUntargetable(),false);
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('cutscene_status')),0,'calendar cancellation restores native gameframe mode');
+  assert.deepEqual(tabs,{closed:1,back:1},'calendar cancellation gives them back');
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('fov_clamp')),3,'calendar cancellation restores the previous viewport policy');
   assert.equal(Progress.read(player).phase,'ready');assert.equal(player.getAttribute('holiday-rewards:unlocked'),undefined);
   assert.equal(player.getInventory().getAmount(32928),0);
@@ -230,6 +235,7 @@ test('native final Table Serve enforces source capacity and calendar closure can
   assert.equal(cook.getId(),c.CacheDefinitions.getArchivedId('christmas-2025','npc','xmas25_cutscene_chef_no_plate'));
   assert.equal(player.getInterfaceId(),c.CacheDefinitions.getInterfaceId('eventscroll'));
   assert.equal(player.getPacketSender().getVarbit(c.CacheDefinitions.getVarbitId('fov_clamp')),3,'normal completion also restores the previous viewport policy');
+  assert.deepEqual(tabs,{closed:tabs.back,back:tabs.back},'so does normal completion');
   player.getSession().flushPackets();
   const jingle=require('../dist/net/protocol/ClientProtocol').encodePlayJingle(297,0);
   assert.ok(packets.some(packet=>Buffer.from(packet).includes(jingle)),'the real completion path sends the sourced Christmas jingle');

@@ -885,6 +885,9 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     ],
     // The shield is the one just made; the scroll only shows it (tick 518).
     scrollItemId: I.ELEMENTAL_SHIELD,
+    // rsprox.com, all four recordings (docs/quests/elemental-workshop-i/README.md).
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     otherRewards: ["Ability to make Elemental", "Shields"],
     buildJournal,
     onReward: grantReward,

@@ -30,6 +30,8 @@ module.exports = function registerGardenOfDeathQuest(api) {
   const VINES = new Set([VINES_TRANSFORM, ObjectIdentifiers.VINES_23, ObjectIdentifiers.VINES_24, ObjectIdentifiers.VINES_25]); // cache tgod_vines multi-loc
   const BUSY_VARBIT = 12393; // busy
   const TRANSLATIONS_GROUP = 804, TABLET_GROUP = 748, NOTE_GROUP = 625;
+  // Live sets the stone behind the text at every read (rsprox.com 4dfe341f t1627); the cache's default is another model.
+  const TABLET_BACKGROUND_CHILD = 1, TABLET_BACKGROUND_MODEL = 46830;
   const WORDS_ATTRIBUTE = "garden-of-death:translations", SEEN_WORDS_ATTRIBUTE = "garden-of-death:seen-words";
   const VERSION_ATTRIBUTE = "garden-of-death:stage-version";
   const LEGACY_WORDS_ATTRIBUTE = "quest.the_garden_of_death.words";
@@ -62,8 +64,10 @@ module.exports = function registerGardenOfDeathQuest(api) {
   // Five full runs (1692, 101563, 105417, 105966, 106172) solve tablet 3 without Xita and tablet 4 without Ralo/Ehke;
   // 922418 (rev 243) solves tablet 4 without Siua or Yoka and 922698 without Yoka.
   const REQUIRED = [["Ikam", "Ates", "Miki", "Toka", "Makt"], ["Silam", "Achi", "Olkat", "Kualt", "Xali"], ["Chua", "Kemo", "Ami", "Lini", "Takam", "Uitt"], ["Amok", "Rani", "Tal", "Miki", "Antil", "Tepat"]];
+  // The word that is right in context at each place, shown in green; any other meaning is accepted too but shown in blue.
+  // "Ates" is lake on the first tablet (1692 t802 has "water" in blue) and water on the second (t372 has it in green).
   const CONTEXT_WORDS = [
-    ["Little", "time", "Soul", "vessel", "success", "Send", "vessel", "north", "Life", "garden", "below", "water", "island"],
+    ["Little", "time", "Soul", "vessel", "success", "Send", "vessel", "north", "Life", "garden", "below", "lake", "island"],
     ["Many", "body", "needed", "Body", "need", "life", "Feed", "body", "soul", "vessel", "Need", "knowledge", "garden", "transfer", "method", "West", "below", "poison", "water", "land"],
     ["Transfer", "method", "success", "Body", "success", "Soul", "vessel", "success", "Time", "arrived", "Death", "poison", "needed", "Death", "create", "life", "Death", "garden", "deliver", "South", "east", "below", "forest", "building"],
     ["Death", "poison", "fail", "Plant", "create", "dark", "death", "Send", "home", "Home", "destroyed", "No", "life", "Soul", "vessel", "fail", "Zema-Tal", "destroyed"],
@@ -565,6 +569,7 @@ module.exports = function registerGardenOfDeathQuest(api) {
     opened.set(player, index === 0 && !has(player, WORD_TRANSLATIONS) ? "first-tablet"
       : index === 3 && quest.getStage(player) >= 52 && !has(player, WARNING_NOTE) ? "last-tablet" : "tablet");
     const packet = player.getPacketSender(), known = translations(player);
+    packet.sendInterfaceRawModel((TABLET_GROUP << 16) | TABLET_BACKGROUND_CHILD, TABLET_BACKGROUND_MODEL);
     packet.sendInterface(TABLET_GROUP);
     const learned = [...known].filter(word => !INITIAL_WORDS.includes(word));
     const captured = reading.tabletLayouts.find(layout => layout.tablet === index && learned.length === layout.answers.length && layout.answers.every(answer => known.has(answer)));

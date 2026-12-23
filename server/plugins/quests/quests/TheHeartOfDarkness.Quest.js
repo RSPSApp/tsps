@@ -241,15 +241,22 @@ module.exports = function registerTheHeartOfDarknessQuest(api) {
     return 0;
   }
 
+  /** The Final Dawn has taken Servius upstairs, or on from there: its stage 3 on, where live clears the varbit. */
+  function serviusLeftThroneRoom(player) {
+    const request = { player, key: "the_final_dawn", stage: null };
+    api.emitCustomEvent("quest:get-stage", request);
+    return request.stage >= 3;
+  }
+
   function syncSideVarbits(player, override = null) {
     const sender = player.getPacketSender();
     if (stage(player) > 0 || isQuestComplete(player, TWILIGHTS_PROMISE_KEY)) sender.sendVarbit(ITZLA_VIS_VARBIT, override ?? itzlaVis(player));
     const bits = recruitBits(player);
     RECRUIT_VARBITS.forEach((varbit, index) => sender.sendVarbit(varbit, (bits >> index) & 1));
     // Servius stays visible at the palace after this quest so The Final Dawn can
-    // offer its start from the cache-transformed 13694/14377 npc. The old
+    // offer its start from the cache-transformed 13694 npc. The old
     // completion value 0 hid the only Talk-to variant (start-probe-4).
-    if (stage(player) >= S.BANISHED) sender.sendVarbit(SERVIUS_PALACE_VARBIT, 1);
+    if (stage(player) >= S.BANISHED) sender.sendVarbit(SERVIUS_PALACE_VARBIT, serviusLeftThroneRoom(player) ? 0 : 1);
     units.tower?.syncVarbits(player);
     units.ruins?.syncVarbits(player);
   }

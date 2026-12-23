@@ -2600,10 +2600,13 @@ function struckSiphon(event) {
   Shared.skipAttackDelay(player, target);
 }
 
-/** Walk to the edge of the floor nearest the crystal rather than to its unreachable tile. */
+/**
+ * Walk to the edge of the floor nearest the crystal rather than to its unreachable tile. Any raider who sees it
+ * may: the first of the party to use it ends the room, and the rest still need it to follow.
+ */
 function routeToCrystal(event) {
   if (event.objectId !== Shared.core().ObjectIdentifiers.TELEPORT_CRYSTAL_3) return;
-  if (!(roomOfPlayer(event.player) instanceof WardensFinalRoom)) return;
+  if (!Raid.raidOf(event.player)) return;
   const x = Math.min(CRYSTAL_EDGE.maxX, Math.max(CRYSTAL_EDGE.minX, event.player.getLocation().getX()));
   event.destination = { x, y: CRYSTAL_EDGE.y, z: Z };
 }

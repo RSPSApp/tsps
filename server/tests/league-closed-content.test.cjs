@@ -18,9 +18,9 @@ before(async () => {
 });
 after(() => PM.emitServerShutdown({}));
 
+const channel = () => ({ kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} });
 function character(t, type) {
-  const channel = { kind: "test", remoteAddress: "127.0.0.1", isOpen: () => true, send: () => true, close() {}, onData() {}, onError() {}, onClose() {} };
-  const p = new Player(new PlayerSession(channel));
+  const p = new Player(new PlayerSession(channel()));
   p.setIndex(next++); p.setUsername("rules" + p.getIndex()); p.setRegistered(true);
   p.setAttribute("bot-skip-persistence", true);
   if (type) { p.setProfile("league"); p.setAttribute("league:type", type); }
@@ -46,5 +46,40 @@ test("Trailblazer Reloaded's Emir's Arena offers no Challenge or Load-outs", (t)
     t.mock.method(p.getPacketSender(), "sendPlayerOption", function (slot, text) { if (text) options.push(text); return this; });
     require("../plugins/minigames/DuelArena.plugin")._test.updateMenu({ player: p });
     assert.equal(options.includes("Challenge"), offered, `league ${type}: ${options}`);
+  }
+});
+
+test("Trailblazer Reloaded's Emir's Arena takes no sign-up from its side panel's buttons", async (t) => {
+  const { WORLD_ZONE_BOUNDARIES } = require("../dist/game/definition/WorldDefinition");
+  const { ClientConnection } = require("../dist/net/NetworkBuilder");
+  const { MultiChatboxPrompt } = require("../dist/game/model/menu/MultiChatboxPrompt");
+  const Matchmaking = require("../plugins/minigames/duelarena/Matchmaking.DuelArena");
+  const Group = require("../plugins/minigames/duelarena/Group.DuelArena");
+  WORLD_ZONE_BOUNDARIES.duel.push({ inside: () => true });
+  t.after(() => { WORLD_ZONE_BOUNDARIES.duel.pop(); Matchmaking.signedUp.clear(); });
+  t.mock.method(core.WorldDefinition, "isMembersWorld", () => true);
+  const refusal = "The PvP Arena is not available on a League world.";
+  const ticks = (count) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
+  for (const [type, open] of [[4, false], [2, true]]) {
+    const p = character(t, type);
+    p.setLocation(new core.Location(3367, 3265, 0));
+    const messages = [];
+    t.mock.method(p, "sendMessage", (text) => { messages.push(text); return p; });
+    const connection = new ClientConnection(channel());
+    connection.player = p;
+    const send = async (packet) => { await connection.dispatch([packet]); connection.processTurnPackets(); ticks(3); };
+    const press = (button) => {
+      const id = core.CacheDefinitions.getComponentId(`pvp_arena_sidepanel:${button}`);
+      return send({ type: "widget_action", widgetId: id, groupId: id >>> 16, childId: id & 65535, slot: -1, buttonNum: 1 });
+    };
+    await press("right"); // Find
+    assert.equal(MultiChatboxPrompt.getPending(p) != null, open, `league ${type}: Find's groups`);
+    assert.equal(messages.includes(refusal), !open);
+    if (open) await send({ type: "dialogue_continue", widgetId: core.OptionDialogue.OPTIONS_WIDGET_ID, childIndex: 2 });
+    else Group._test.viewers.add(p); // even with the group already up
+    messages.length = 0;
+    await press("left"); // Sign up
+    assert.equal(Matchmaking.signedUp.has(p), open, `league ${type}: signed up`);
+    assert.equal(messages.includes(refusal), !open);
   }
 });

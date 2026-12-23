@@ -295,16 +295,21 @@ function logLoot(player) {
 class RewardsRoom extends Raid.Room {
   onBuild() {
     const raid = this.raid;
-    this.slots = new Map(raid.players.map((player, slot) => [player, slot]));
+    // By name: a player who logs out and back in is a new Player, and the chest is still theirs.
+    this.slots = new Map(raid.players.map((player, slot) => [player.getUsername(), slot]));
     this.opened = new Set();
     this.chests = [];
     const { loot, uniques } = rollRaid(raid);
     for (const [player, items] of loot) setLoot(player, items);
-    this.uniqueSlots = new Set([...uniques.keys()].map((player) => this.slots.get(player)));
+    this.uniqueSlots = new Set([...uniques.keys()].map((player) => this.slotOf(player)));
     raid.players.forEach((player, slot) => {
       const chest = CHESTS[slot];
       if (chest) this.chests[slot] = this.placeObject(chest.id, chest, 10, chest.face);
     });
+  }
+
+  slotOf(player) {
+    return this.slots.get(player.getUsername());
   }
 
   onArrive(player) {
@@ -313,7 +318,7 @@ class RewardsRoom extends Raid.Room {
   }
 
   sendChests(player) {
-    const mine = this.slots.get(player);
+    const mine = this.slotOf(player);
     const sender = player.getPacketSender();
     CHESTS.forEach((chest, slot) => {
       const unique = this.uniqueSlots.has(slot);
@@ -324,7 +329,7 @@ class RewardsRoom extends Raid.Room {
 
   /** Open: the player's own chest swings open; Search on an opened one shows the loot. */
   openChest(player, location) {
-    const slot = this.slots.get(player);
+    const slot = this.slotOf(player);
     const index = CHESTS.findIndex((chest) => chest.x === location.x && chest.y === location.y);
     if (index === -1 || !this.chests[index]) return false;
     if (index !== slot) {

@@ -609,10 +609,24 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   const CROP_TASKS = [
-    { key: "elstan", crop: "MARIGOLD", area: ELSTAN_PATCH_AREA, varbit: VARBIT_ELSTAN },
-    { key: "lyra", crop: "ONION", area: LYRA_PATCH_AREA, varbit: VARBIT_LYRA },
-    { key: "kragen", crop: "CABBAGE", area: KRAGEN_PATCH_AREA, varbit: VARBIT_KRAGEN },
+    { key: "elstan", crop: "MARIGOLD", area: ELSTAN_PATCH_AREA, varbit: VARBIT_ELSTAN, planted: [] },
+    { key: "lyra", crop: "ONION", area: LYRA_PATCH_AREA, varbit: VARBIT_LYRA, planted: [VARBIT_LYRA_PATCH_WEST, VARBIT_LYRA_PATCH_EAST] },
+    { key: "kragen", crop: "CABBAGE", area: KRAGEN_PATCH_AREA, varbit: VARBIT_KRAGEN,
+      planted: [VARBIT_KRAGEN_PATCH_NORTH, VARBIT_KRAGEN_PATCH_SOUTH, VARBIT_CABBAGE_PATCH_NORTH, VARBIT_CABBAGE_PATCH_SOUTH] },
   ];
+  // Varbit 967 once Elstan has asked (1): the marigold in the ground, then picked (Quest Helper: plantedMarigold, harvestedMarigold).
+  const ELSTAN_PLANTED = 2;
+  const ELSTAN_HARVESTED = 3;
+
+  const cropTaskAt = (crop, patch) => CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+
+  /** A crop task's seed has taken root ("farming:planted"): not the click, which the weeds or a missing dibber may refuse. */
+  function plantedQuestCrop({ player, crop, patch }) {
+    const task = cropTaskAt(crop, patch);
+    if (!task || stage(player) < STAGE_BUILDING) return;
+    for (const varbit of task.planted) vset(player, varbit, 1);
+    if (task.key === "elstan" && vget(player, VARBIT_ELSTAN) === 1) vset(player, VARBIT_ELSTAN, ELSTAN_PLANTED);
+  }
 
   function cropTaskReady(player, task) {
     if (stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return false;
@@ -640,16 +654,17 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   }
 
   function rememberGrownQuestCrop({ player, crop, patch, plantedAt }) {
-    const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+    const task = cropTaskAt(crop, patch);
     if (!task || stage(player) < STAGE_BUILDING || vget(player, task.varbit) < 1) return;
     const since = timerOf(player, `${task.key}-accepted`) || timerOf(player, task.key);
     if (since > 0 && plantedAt >= since) setFlag(player, `${task.key}-grown`, true);
   }
 
   function harvestedQuestCrop({ player, crop, patch }) {
-    const task = CROP_TASKS.find(task => task.crop === crop && patch?.z === 0 && inArea(patch, task.area));
+    const task = cropTaskAt(crop, patch);
     // Farming emits this after a successful pick, before clearing the final crop life.
-    if (task) cropTaskReady(player, task);
+    if (!task || !cropTaskReady(player, task)) return;
+    if (task.key === "elstan" && vget(player, VARBIT_ELSTAN) < ELSTAN_HARVESTED) vset(player, VARBIT_ELSTAN, ELSTAN_HARVESTED);
   }
 
   function marigoldReady(player) {
@@ -1696,22 +1711,12 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         setTimer(player, "lyra", Date.now());
         scheduleCropNotice(player);
       }
-      if (stage(player) >= STAGE_BUILDING) {
-        vset(player, VARBIT_LYRA_PATCH_WEST, 1);
-        vset(player, VARBIT_LYRA_PATCH_EAST, 1);
-      }
       return;
     }
     if (itemId === CABBAGE_SEED && inArea(location, KRAGEN_PATCH_AREA)) {
       if (stage(player) >= STAGE_BUILDING && timerOf(player, "kragen") === 0) {
         setTimer(player, "kragen", Date.now());
         scheduleCropNotice(player);
-      }
-      if (stage(player) >= STAGE_BUILDING) {
-        vset(player, VARBIT_KRAGEN_PATCH_NORTH, 1);
-        vset(player, VARBIT_KRAGEN_PATCH_SOUTH, 1);
-        vset(player, VARBIT_CABBAGE_PATCH_NORTH, 1);
-        vset(player, VARBIT_CABBAGE_PATCH_SOUTH, 1);
       }
       return;
     }
@@ -2232,6 +2237,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   api.onCustomEvent("npc-dialogue:menu", dantaeraMenu);
   api.onCustomEvent("npc-dialogue:choice", handleDialogueChoice);
   api.onItemOnObject(handleItemOnObject, { noted: false });
+  api.onCustomEvent("farming:planted", plantedQuestCrop);
   api.onCustomEvent("farming:harvested", harvestedQuestCrop);
   api.onCustomEvent("farming:crop-grown", rememberGrownQuestCrop);
   api.onItemOnItem(handleItemOnItem);

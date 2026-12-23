@@ -285,12 +285,12 @@ export class CombatFactory {
     }
 
     /** Reacts once to the selected damage roll, before any per-hit multiplier and HP cap. */
-    public static applyIncomingHitDamage(entity: Mobile, victim: Mobile, type: CombatType, hitDamage: HitDamage, protectionType?: CombatType, hitpointsLeft?: number): HitDamage {
+    public static applyIncomingHitDamage(entity: Mobile, victim: Mobile, type: CombatType, hitDamage: HitDamage, protectionType?: CombatType, hitpointsLeft?: number, landsAsNothing = false): HitDamage {
         // The Elysian spirit shield cuts damage by 25% 70% of the time (Wiki).
         if (victim.isPlayer() && Math.random() < CombatConstants.ELYSIAN_ACTIVATION_CHANCE) {
             if (victim.getAsPlayer().getEquipment().getItems()[Equipment.SHIELD_SLOT].getId() == ItemIdentifiers.ELYSIAN_SPIRIT_SHIELD) {
                 hitDamage.multiplyDamage(CombatConstants.ELYSIAN_DAMAGE_REDUCTION);
-                victim.performGraphic(new Graphic(321, 40)); // Elysian spirit shield effect gfx
+                if (!landsAsNothing) victim.performGraphic(new Graphic(321, 40)); // Elysian spirit shield effect gfx
             }
         }
 
@@ -299,10 +299,10 @@ export class CombatFactory {
             const meleeAttackBonusIndex = type == CombatType.MELEE && entity.isPlayer()
                 ? entity.getAsPlayer().getFightType().getBonusType()
                 : undefined;
-            applyIncomingDamageModifiers(victim, hitDamage, { type, attacker: entity, meleeAttackBonusIndex, protectionType: protectionType ?? type, hitpointsLeft });
+            applyIncomingDamageModifiers(victim, hitDamage, { type, attacker: entity, meleeAttackBonusIndex, protectionType: protectionType ?? type, hitpointsLeft, landsAsNothing });
         }
 
-        if (type == CombatType.MELEE && isDeveloperQueuedAttackSpec(entity)) {
+        if (!landsAsNothing && type == CombatType.MELEE && isDeveloperQueuedAttackSpec(entity)) {
             hitDamage = new HitDamage(50, HitMask.RED);
         }
 
@@ -434,6 +434,8 @@ export class CombatFactory {
      * Elysian first, then plugin-owned additive/flat equipment reductions. A miss reacts to nothing.
      * The splats share the health the hit was cut to: what one of them, reduced here, leaves of it goes to
      * the next one that was cut, as with a protection prayer. A splat that was not cut only takes the reduction.
+     * One they leave nothing for still lands as 0, with its reductions taken off what it rolled: Vengeance returns a
+     * share of the whole hit.
      */
     private static applyImpactIncomingDamage(hit: PendingHit, hits: HitDamage[], attacker: Mobile, victim: Mobile): void {
         let spare = 0;
@@ -443,6 +445,10 @@ export class CombatFactory {
             if (spare > 0 && hits[i].isCapped?.()) hits[i].changeRoll((rolled) => rolled, before + spare);
             if (hits[i].getDamage() > 0) {
                 hits[i] = CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), hits[i], hit.getProtectionType?.(), left);
+            } else if (hits[i].isCapped?.()) {
+                const rolled = new HitDamage(hits[i].getUncappedDamage(), HitMask.RED);
+                CombatFactory.applyIncomingHitDamage(attacker, victim, hit.getCombatType(), rolled, hit.getProtectionType?.(), left, true);
+                hits[i].changeRoll(() => rolled.getDamage());
             }
             spare += before - hits[i].getDamage();
             left -= hits[i].getDamage();

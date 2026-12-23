@@ -109,6 +109,60 @@ test("a hit the target has the hitpoints for is only reduced, and nothing change
   assert.deepEqual(lands(bare.rival, bare.player, 10, 0, 20, 5), [0, 10, 0]);
 });
 
+/** What a hit counts for before it is cut to `hitpoints`, its reductions taken off (Vengeance returns a share of it). */
+function counted(attacker, target, hitpoints, ...rolls) {
+  target.setHitpoints(hitpoints);
+  const hit = rolledHit(attacker, target, ...rolls);
+  core.CombatFactory.applyHitTimeDefences(hit);
+  return { landed: hit.getHits().map((part) => part.getDamage()), whole: hit.getUncappedDamage() };
+}
+
+const league = (type, attributes) => (player) => {
+  player.setProfile("league");
+  player.setAttribute("league:type", type);
+  for (const [key, value] of Object.entries(attributes)) player.setAttribute(key, value);
+};
+for (const [name, equipment, prepare = () => {}] of [
+  ["the Elysian", ELYSIAN], ["Justiciar armour", JUSTICIAR], ["the rondache", ["Rondache"]],
+  ["the combat masteries", [], league(5, { "league:masteries": { melee: 4, ranged: 0, magic: 0 } })],
+]) {
+  test(`${name}: a splat the hitpoints leave nothing for lands as 0, and counts with its reduction`, async (t) => {
+    const { player, monster } = await struck(t, equipment);
+    prepare(player);
+    const { landed: reduced, whole } = counted(monster, player, 99, 45, 41);
+    assert.ok(whole < 86 && whole === reduced[0] + reduced[1], "both are reduced at full health");
+    assert.deepEqual(counted(monster, player, 5, 45, 41), { landed: [5, 0], whole });
+    assert.deepEqual(counted(monster, player, 5, 45, 0), { landed: [5, 0], whole: reduced[0] }, "a miss adds nothing");
+  });
+}
+
+test("a splat that lands as 0 shows and spends nothing", async (t) => {
+  const { player, monster } = await struck(t, ELYSIAN);
+  const graphics = t.mock.method(player, "performGraphic");
+  counted(monster, player, 5, 45, 41);
+  assert.equal(graphics.mock.callCount(), 1, "the Elysian's graphic, for the splat that hurt");
+  const bearer = await struck(t, ["Rondache"]);
+  counted(bearer.monster, bearer.player, 5, 45, 41);
+  assert.equal(bearer.player.getAttribute("rondache:charges"), 2, "the 2 taken off the splat that hurt");
+  const asked = [];
+  core.PluginManager.createApi("LandsAsNothingTest").registerIncomingDamageModifier((entity, damage) => { if (entity === player) asked.push(damage.getDamage()); });
+  counted(monster, player, 5, 45, 41);
+  assert.deepEqual(asked, [5], "what reacts to a hit is not told of the other");
+});
+
+test("Vengeance returns 75% of the reduced hit, a splat that lands as 0 included", async (t) => {
+  for (const hitpoints of [99, 5]) {
+    const { player, monster, ticks } = await struck(t, ["Rondache"]);
+    const returned = [];
+    t.mock.method(monster.getCombat().getHitQueue(), "addPendingDamage", (splats) => returned.push(...splats.map((splat) => splat.getDamage())));
+    player.setHitpoints(hitpoints);
+    player.setHasVengeance(true);
+    core.CombatFactory.executeHit(rolledHit(monster, player, 45, 41));
+    await ticks(2);
+    assert.deepEqual(returned, [61], `${hitpoints} hitpoints: 43 and 39 of the 45 and 41`);
+  }
+});
+
 test("a hit of two splats lands with both amounts in the world", async (t) => {
   const { player, rival, ticks } = await struck(t, ELYSIAN);
   player.setHitpoints(10);

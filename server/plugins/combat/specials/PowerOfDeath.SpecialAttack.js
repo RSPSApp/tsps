@@ -51,7 +51,7 @@ module.exports = function registerPowerOfDeath(api, { id, itemId, animation, gra
   if (!hookedApis.has(api)) {
     hookedApis.add(api);
     core = api.core;
-    api.registerIncomingDamageModifier(halveMeleeDamage);
+    api.registerIncomingDamageModifier(halveMeleeDamage, { reducesRoll: true });
     api.onCustomEvent("rejuvenation-pool:restored", clearOnRejuvenation);
   }
   staffIds.add(itemId);

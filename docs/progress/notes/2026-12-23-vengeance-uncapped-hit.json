@@ -1,0 +1,4 @@
+{
+  "item": "Combat, prayers & spellbooks/Lunar spellbook",
+  "note": "2026-12-23, branch fix/vengeance-uncapped-hit: Vengeance and Vengeance Other return 75% of the whole hit, reductions taken off, also when it is more than the hitpoints left (Wiki: update of 19 September 2013). A hitsplat that lands as 0 because the ones before it took the last hitpoints is reduced too (CombatFactory.applyImpactIncomingDamage). Verified by server/tests/vengeance.test.cjs and server/tests/reduced-splats-share-the-hit.test.cjs. Task statuses are unchanged."
+}

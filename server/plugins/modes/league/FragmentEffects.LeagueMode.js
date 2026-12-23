@@ -385,7 +385,7 @@ module.exports = function attach(api) {
   api.registerSpecialEnergyRestoreModifier(specialRestore);
   api.onCustomEvent("league:login", startTicking);
   api.onCombatHitResolved(hitResolved);
-  api.registerIncomingDamageModifier(incomingDamage);
+  api.registerIncomingDamageModifier(incomingDamage, { reducesRoll: true });
   api.onCustomEvent("slayer:task-kill", slayerKill);
   api.onCustomEvent("slayer:task-reward", slayerPoints);
   api.onCustomEvent("slayer:superior-spawn", superiorChance);

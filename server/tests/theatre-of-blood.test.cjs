@@ -2340,3 +2340,214 @@ test('a league Hard Mode unique gives every raider one of their own', (t) => {
   assert.equal(roll(4, 'hard'), 1);
   assert.equal(roll(null, 'hard'), 1);
 });
+
+// Captured (rsprox.net, 384 form changes followed by an attack): Vasilias attacks every 4 ticks within a form, also the tick before a change,
+// never on the change's tick, and its new form first attacks 2 ticks after the change, or 3 when the change drops its
+// target (picked again the next tick). The raid ticks on the first mobile in its area, so the room may tick before or
+// after the boss's own combat: both orders give the same attacks.
+test('a Vasilias form change drops the old attack timer, whichever mobile ticks the raid', t => {
+  const { World } = require('../dist/game/World');
+  const startCycle = World.getProcessCycle();
+  t.after(() => { World.processCycle = startCycle; });
+  const { NylocasRoom } = require('../plugins/minigames/tob/Nylocas.TheatreOfBlood');
+  const { raid } = startRaid(['Nylo1']);
+  const room = new NylocasRoom(raid, { key: 'NYLOCAS' });
+  raid.room.destroy();
+  raid.room = room;
+  const fighter = { getCombat: () => ({ getTarget: () => null }), getHitpoints: () => 99 };
+  t.mock.method(room, 'fighters', () => [fighter]);
+  t.mock.method(room, 'changeForm', (npc, style) => { npc.__boss.form = style; });
+  const support = { isPlayer: () => false, isNpc: () => true };
+  // The change is at 104: the form clock reaches its length there.
+  const CHANGE = 104;
+  const run = ({ roll, due, ableFrom = 0, roomFirst }) => {
+    // Combat's timer rules (Combat.setAttackDelay, extendAttackDelay, executeAttack): an attack when the cycle reaches it.
+    const combat = {
+      next: due, target: fighter, attacks: [],
+      setAttackDelay(ticks) { this.next = World.getProcessCycle() + ticks; },
+      extendAttackDelay(ticks) { this.next = Math.max(this.next, World.getProcessCycle() + ticks); },
+      reset() { this.target = null; },
+      getTarget() { return this.target; },
+      attack(player) { this.target = player; },
+      process() {
+        const cycle = World.getProcessCycle();
+        if (!this.target || cycle < ableFrom || cycle < this.next) return;
+        this.attacks.push(cycle);
+        this.next = cycle + 4;
+      },
+    };
+    const npc = {
+      isPlayer: () => false, isNpc: () => true, getHitpoints: () => 100, getCombat: () => combat,
+      __boss: { forms: {}, form: 'melee', arriving: 0, formTicks: 5, formLength: 10, prinkipas: false },
+    };
+    t.mock.method(room, 'tick', () => room.tickBoss(npc));
+    const random = t.mock.method(Math, 'random', () => roll);
+    raid.lastCycle = -1;
+    for (let cycle = 100; cycle <= 108; cycle++) {
+      World.processCycle = cycle;
+      // As NPC.process does: the NPC's combat, then its area's process.
+      if (roomFirst) raid.area.process(support);
+      combat.process();
+      raid.area.process(npc);
+      if (!roomFirst) raid.area.process(support);
+    }
+    random.mock.restore();
+    room.tick.mock.restore();
+    return combat.attacks;
+  };
+  for (const roomFirst of [true, false]) {
+    const order = roomFirst ? 'room first' : 'boss first';
+    assert.deepEqual(run({ roll: 0.9, due: CHANGE - 1, roomFirst }), [CHANGE - 1, CHANGE + 2], `${order}: the tick before the change, then +2`);
+    assert.deepEqual(run({ roll: 0.9, due: CHANGE - 3, roomFirst }), [CHANGE - 3, CHANGE + 2], `${order}: 3 ticks before, then +2`);
+    assert.deepEqual(run({ roll: 0.9, due: CHANGE, roomFirst }), [CHANGE + 2], `${order}: none on the change's tick`);
+    assert.deepEqual(run({ roll: 0.9, due: CHANGE - 2, ableFrom: CHANGE, roomFirst }), [CHANGE + 2],
+      `${order}: an attack due before but not made is not made on the change's tick`);
+    assert.deepEqual(run({ roll: 0.1, due: CHANGE - 1, roomFirst }), [CHANGE - 1, CHANGE + 3], `${order}: a dropped target, +3`);
+    assert.deepEqual(run({ roll: 0.1, due: CHANGE, roomFirst }), [CHANGE + 3], `${order}: a dropped target, none on the change's tick`);
+  }
+  raid.dispose();
+});
+
+// Captured (rsprox.net, about 880 casts): the Dawnbringer's own spell never splashed on Verzik's first phase.
+test('the Dawnbringer\'s own spell always hits Verzik in her first phase, and only there', () => {
+  const Verzik = require('../plugins/minigames/tob/Verzik.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const { raid, players: [ann] } = startRaid(['Dawn3']);
+  const room = raid.buildRoom('VERZIK');
+  room.verzik = fakeVerzik();
+  room.phase = 1;
+  room.stage = 'started';
+  Object.assign(raid.member(ann), { roomKey: 'VERZIK', inFight: true });
+  const id = Shared.ITEM.DAWNBRINGER;
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(ann);
+  let cast = staffSpell;
+  ann.getCombat = () => ({ reset() {}, getCastSpell: () => cast });
+  const roll = (target = room.verzik) => {
+    const event = { attacker: ann, target, forceAccurate: false };
+    Verzik.dawnbringerNeverSplashes(event);
+    return event.forceAccurate;
+  };
+  assert.equal(roll(), false, 'without the Dawnbringer, the normal roll');
+  ann.equipment.setItem(core.Equipment.WEAPON_SLOT, new Item(id, 1));
+  assert.equal(roll(), true, 'its own spell, on Verzik in phase 1');
+  cast = { spellId: () => 1 };
+  assert.equal(roll(), false, 'a spellbook spell cast while it is wielded rolls as usual');
+  cast = staffSpell;
+  assert.equal(roll(fakeVerzik()), false, 'not on anything else');
+  room.phase = 2;
+  assert.equal(roll(), false, 'not after phase 1');
+  raid.dispose();
+});
+
+// Captured (rsprox.net, 163 specials): Pulsate's line comes on the tick its energy is spent, not when the hit lands.
+test('Pulsate\'s line is sent with the special, in phase 1 only', () => {
+  const Verzik = require('../plugins/minigames/tob/Verzik.TheatreOfBlood');
+  const { raid, players: [ann] } = startRaid(['Dawn4']);
+  const room = raid.buildRoom('VERZIK');
+  room.verzik = fakeVerzik();
+  room.phase = 1;
+  room.stage = 'started';
+  Object.assign(raid.member(ann), { roomKey: 'VERZIK', inFight: true });
+  const said = [];
+  ann.sendMessage = (text) => said.push(text);
+  Verzik.announcePulsate({ player: ann, itemId: Shared.ITEM.DAWNBRINGER });
+  assert.deepEqual(said, ["The spell strikes to the heart of Verzik Vitur's shield!"]);
+  Verzik.announcePulsate({ player: ann, itemId: PluginManager.getCoreApi().ItemIdentifiers.ABYSSAL_WHIP });
+  room.phase = 2;
+  Verzik.announcePulsate({ player: ann, itemId: Shared.ITEM.DAWNBRINGER });
+  assert.equal(said.length, 1, 'not for another item\'s special, nor after phase 1');
+  raid.dispose();
+});
+
+// The legacy solo raid's Verzik (Entry.TheatreOfBlood.js) takes the Dawnbringer's own spell the same way.
+test('the solo raid\'s Verzik: the Dawnbringer\'s own spell always hits her first phase', () => {
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const id = Shared.ITEM.DAWNBRINGER;
+  let weapon = id;
+  const player = { getEquipment: () => ({ get: () => ({ getId: () => weapon }) }) };
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(player);
+  let cast = staffSpell;
+  player.getCombat = () => ({ getCastSpell: () => cast });
+  const boss = {};
+  const raid = { room: 5, phase: 0, boss };
+  Entry._test.RAIDS.set(player, raid);
+  const roll = (target = boss) => {
+    const event = { attacker: player, target, forceAccurate: false };
+    Entry._test.dawnbringerNeverSplashes(event);
+    return event.forceAccurate;
+  };
+  assert.equal(roll(), true, 'its own spell, on Verzik in phase 1');
+  cast = { spellId: () => 1 };
+  assert.equal(roll(), false, 'a spellbook spell rolls as usual');
+  cast = staffSpell;
+  weapon = core.ItemIdentifiers.ABYSSAL_WHIP;
+  assert.equal(roll(), false, 'without the Dawnbringer');
+  weapon = id;
+  assert.equal(roll({}), false, 'not on anything else');
+  raid.phase = 1;
+  assert.equal(roll(), false, 'not after phase 1');
+  Entry._test.RAIDS.delete(player);
+});
+
+// Captured (rsprox.net 553 tick 18570: cast, a bow worn at 18572, 11 at 18574; 554 tick 1408): the Dawnbringer's own
+// spell goes past Verzik's phase 1 cap by the hit, even when another weapon is worn by the time it lands.
+test('Verzik\'s phase 1 cap: the Dawnbringer\'s own spell passes it by the hit, not the weapon worn when it lands', () => {
+  const Verzik = require('../plugins/minigames/tob/Verzik.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const { raid, players: [ann] } = startRaid(['Dawn5']);
+  const room = raid.buildRoom('VERZIK');
+  room.verzik = fakeVerzik();
+  room.phase = 1;
+  const id = Shared.ITEM.DAWNBRINGER;
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(ann);
+  const landed = ({ spell = null, type = core.CombatType.MAGIC, weapon }) => {
+    ann.equipment.setItem(core.Equipment.WEAPON_SLOT, new Item(weapon, 1));
+    const part = { damage: 15, getDamage() { return this.damage; }, setDamage(value) { this.damage = value; } };
+    room.modifyVerzikHit({
+      getHits: () => [part], getAttacker: () => ann, getCombatMethod: () => ({}), getSpell: () => spell, getCombatType: () => type,
+    });
+    return part.damage;
+  };
+  const bow = core.ItemIdentifiers.TWISTED_BOW;
+  assert.equal(landed({ spell: staffSpell, weapon: bow }), 15, 'its own spell, a bow worn by the time it lands');
+  assert.equal(landed({ spell: staffSpell, weapon: id }), 15, 'its own spell, still wielded');
+  assert.equal(landed({ spell: { spellId: () => 1 }, weapon: id }), 3, 'a spellbook spell cast with it is capped');
+  assert.equal(landed({ type: core.CombatType.RANGED, weapon: bow }), 3, 'the bow is capped');
+  raid.dispose();
+});
+
+test('the solo raid\'s Verzik: Pulsate and the staff\'s own spell pass her cap by the hit, not the weapon worn', () => {
+  const Entry = require('../plugins/minigames/tob/Entry.TheatreOfBlood');
+  const { definePoweredStaff } = require('../plugins/items/PoweredStaff');
+  const core = PluginManager.getCoreApi();
+  const id = Shared.ITEM.DAWNBRINGER;
+  const player = { getEquipment: () => ({ get: () => ({ getId: () => core.ItemIdentifiers.TWISTED_BOW }) }) };
+  const staffSpell = definePoweredStaff({ core }, {
+    chargeless: true, pairs: [[id, id]], maxHit: () => 2, spell: () => ({ castAnimation: () => null }),
+  }).spellFor(player);
+  const boss = { getHitpoints: () => 300, getCombat: () => ({ getHitQueue: () => ({ getQueuedDamage: () => 0 }) }) };
+  const raid = { room: 5, phase: 0, boss, player };
+  Entry._test.NPC_RAIDS.set(boss, { raid });
+  class DawnbringerCombatMethod {}
+  const landed = ({ spell = null, method = {} }) => {
+    let total = 40;
+    Entry._test.modifyVerzikHit({ npc: boss, hit: {
+      getSpell: () => spell, getCombatMethod: () => method, getTotalDamage: () => total, setTotalDamage: (value) => { total = value; },
+    } });
+    return total;
+  };
+  assert.equal(landed({ spell: staffSpell }), 40, 'its own spell, a bow worn by the time it lands');
+  assert.equal(landed({ method: new DawnbringerCombatMethod() }), 40, 'Pulsate, a bow worn by the time it lands');
+  assert.equal(landed({ spell: { spellId: () => 1 } }), 10, 'any other hit is capped');
+  Entry._test.NPC_RAIDS.delete(boss);
+});

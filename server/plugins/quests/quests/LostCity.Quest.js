@@ -108,6 +108,11 @@ module.exports = function registerLostCityQuest(api) {
   const ENTRANA_DUNGEON_LANDING = { x: 2822, y: 9774, z: 0 };
 
   const CAVE_DESCENT_ACTION_ID = "u31XRz";
+  /**
+   * The descent leaves 5% of the prayer points, rounded up. The share is worked out from nine rsprox.com recordings, points
+   * before and after: 64 to 4, 60 to 3, 50 to 3, 47 to 3, 44 to 3, 37 to 2, 30 to 2, 28 to 2, 17 to 1.
+   */
+  const DESCENT_PRAYER_PERCENT = 5;
   const ENTRANA_LADDER_OBJECT_ID = 2408;
   const ENTRANA_LADDER_TILE = { x: 2820, y: 3374, z: 0 };
 
@@ -336,7 +341,7 @@ module.exports = function registerLostCityQuest(api) {
    * no game message, Shamus 1162 added at 3139,3211). He comes out at every stage: before the start
    * (Wiki transcript "Talking to Shamus before starting the quest") and after completion (RSProx 3175).
    * Chopping while he is out gets his "me house" line; he leaves 100 ticks after he appears (RSProx 3175:
-   * added t195/t399, removed t295/t499, talked to or not) or when his dialogue ends.
+   * added t195/t399, removed t295/t499, talked to or not) or when his dialogue's last box is continued.
    */
   function handleTreeChop(event) {
     if (event.objectId !== LEPRECHAUN_TREE_LOC_ID) return;
@@ -611,12 +616,19 @@ module.exports = function registerLostCityQuest(api) {
       if ((stepId === "qdoJ9W" || stepId === "OyPO7t") && quest.getStage(player) === STAGE_STARTED) {
         quest.setStage(player, STAGE_SPOKEN_SHAMUS);
       }
-      clearTrackedNpc(player, "shamus");
+      // A mesbox (interface 229) that comes with the stage; continuing it takes Shamus away (rsprox.com
+      // 577cff7c3c554709a8a85bb1017992dc: box t2085, continued and gone t2088). Closed any other way it leaves him for
+      // the rest of his 100 ticks, to be talked to again (f4478f73c7bc4581a3e045833ec148e6: box t175, talk t182).
+      event.box = { statement: true };
+      event.after = () => clearTrackedNpc(player, "shamus");
       event.handled = true;
       return;
     }
     if (stepId === CAVE_DESCENT_ACTION_ID) {
       if (event.npcId !== CAVE_MONK_NPC_ID) return;
+      player.sendMessage("You climb down the ladder.");
+      const skills = player.getSkillManager();
+      skills.setCurrentLevel(Skill.PRAYER, Math.ceil(skills.getCurrentLevel(Skill.PRAYER) * DESCENT_PRAYER_PERCENT / 100), true);
       player.moveTo(new Location(ENTRANA_DUNGEON_LANDING.x, ENTRANA_DUNGEON_LANDING.y, ENTRANA_DUNGEON_LANDING.z));
       event.handled = true;
     }

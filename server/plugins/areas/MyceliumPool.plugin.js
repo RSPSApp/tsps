@@ -1,10 +1,11 @@
 // Fossil Island's mycelium pool: fossils, calcite and pyrophosphite become enriched bones
 // (rsprox 231/00711, a normal world; Wiki: Mycelium pool, rev 15167894; rsprox 227/01862, a Leagues
-// world, only for what neither of those has: the phosphate button's full line, the rare button, and what
-// happens to a fossil that is up when the minerals run low).
+// world, only for what neither of those has: the phosphate button's full line, the rare button, which of
+// several fossils a button takes, and what happens to one that is up when the minerals run low).
 // - Hopper > Use opens the contents (interface 613) and the progress overlay (606). Each button adds one
 //   item; an item used on the hopper goes in too (Wiki). A plant fossil just dissolves. A size's button takes
-//   that size identified or not (711 tick 11819; clientscript 2013 lights it for either).
+//   that size identified or not (711 tick 11819; clientscript 2013 lights it for either), the lowest numbered
+//   first whatever its slot (1862 ticks 9021-9054).
 // - With a fossil and 3 of each mineral the pool bubbles. 10 steps follow, each of which may use one of
 //   both minerals and may bring a fossil to the surface. One not poked back by the next step may dissolve.
 //   Below 3 of either mineral the process waits, and a fossil that is up then sinks unharmed (1862 tick 9052).
@@ -18,9 +19,10 @@
 //
 // Ours, measured over the 47 steps of both recordings, as nothing gives the rates: a step every 10-13
 // ticks (each equally likely), a bobbing fossil on 3 steps in 4, and 1 in 4 of those not poked dissolving
-// (36 bobs; 3 of 14 dissolved). Also ours: which fossil dissolves is random; a button takes the first
-// match carried; an item used on the hopper adds one; a fossil past the 28th is refused without a line; and
-// the overlay comes back with the next Use after leaving or logging in.
+// (36 bobs; 3 of 14 dissolved). Also ours: which fossil dissolves is random; a button takes
+// identified fossils before unidentified ones, and Unidentified takes the smallest size first; an item used
+// on the hopper adds one; a fossil past the 28th is refused without a line; and the overlay comes back with
+// the next Use after leaving or logging in.
 const DATA = require("./data/mycelium-pool.json");
 
 const STATE_ATTRIBUTE = "mycelium-pool:state";
@@ -130,17 +132,18 @@ function openHopper(event) {
   return true;
 }
 
-/** item id -> { kind, size?, mineral? } for everything the hopper takes. */
+/** item id -> { kind, size?, mineral? } for everything the hopper takes, in the order the buttons take them. */
 let hopperItems;
-function kindOf(itemId) {
+function hopperKinds() {
   if (!hopperItems) {
     hopperItems = new Map();
     for (const [size, names] of Object.entries(DATA.fossils)) for (const name of names) hopperItems.set(objId(name), { kind: size, size });
     for (const [size, name] of Object.entries(DATA.unidentified)) hopperItems.set(objId(name), { kind: UNIDENTIFIED, size });
     for (const [mineral, { item }] of Object.entries(DATA.minerals)) hopperItems.set(objId(item), { kind: mineral, mineral });
   }
-  return hopperItems.get(itemId);
+  return hopperItems;
 }
+const kindOf = (itemId) => hopperKinds().get(itemId);
 
 const takeOne = (player, itemId) => {
   player.getInventory().deleteNumber(itemId, 1);
@@ -180,18 +183,17 @@ function add(player, itemId) {
 
 const usingHopper = (player) => player.getPacketSender().isSubInterfaceOpen(interfaceId()) && !poolOf(player).finished;
 
-/** The first carried item a button takes: "small" is any small fossil, "unidentified" only those not yet identified. */
-function carried(player, button) {
-  return player.getInventory().getItems().find((item) => {
-    const found = item && kindOf(item.getId());
-    return found && (found.kind === button || found.size === button);
-  });
+/** The item id a button takes next: "small" is any small fossil, "unidentified" only those not yet identified. */
+function nextFor(player, button) {
+  const fits = [...hopperKinds()].find(([itemId, { kind, size }]) =>
+    (kind === button || size === button) && player.getInventory().containsNumber(itemId));
+  return fits?.[0];
 }
 
 function addFrom(player, kind, noneKey) {
   if (!usingHopper(player)) return;
-  const item = carried(player, kind);
-  if (item) add(player, item.getId());
+  const itemId = nextFor(player, kind);
+  if (itemId !== undefined) add(player, itemId);
   else say(player, noneKey);
 }
 

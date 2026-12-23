@@ -216,6 +216,19 @@ test("a size's button takes an unidentified fossil of that size too (rsprox 711 
   assert.equal(f.has("fossil_medium_unid"), 1, "another size stays carried");
 });
 
+test("a button takes the lowest numbered fossil first, whatever its slot (rsprox 1862 ticks 9021-9054)", async (t) => {
+  const f = visit(t, { items: items(["fossil_rare_unid"], ["fossil_rare_5"], ["fossil_medium_unid"], ["fossil_rare_6"], ["fossil_rare_2"], ["fossil_small_unid"], ["fossil_rare_1"]) });
+  await f.loc(HOPPER, 1, 3);
+  for (const name of ["fossil_rare_1", "fossil_rare_2", "fossil_rare_5", "fossil_rare_6", "fossil_rare_unid"]) {
+    assert.equal(f.has(name), 1, name);
+    await f.press("rare");
+    assert.equal(f.has(name), 0, name);
+  }
+  assert.deepEqual(f.scripts.at(-2), [CONTENTS, 0, 0, 0, 5, 0, 0]);
+  await f.press("unidentified");
+  assert.deepEqual([f.has("fossil_small_unid"), f.has("fossil_medium_unid")], [0, 1], "ours: the smallest size first");
+});
+
 test("the pool takes 10 of each mineral and 28 fossils, and leaves the rest carried", async (t) => {
   const f = visit(t, { items: items(["fossil_calcite", 12], ["fossil_pyrophosphite", 12], ["fossil_small_1", 26]) });
   await f.fill({ calcite: 11, pyrophosphite: 11 });

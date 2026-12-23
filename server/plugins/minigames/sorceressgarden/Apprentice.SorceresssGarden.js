@@ -7,6 +7,8 @@
  * central garden after Prince Ali Rescue is complete and the player has asked Osman for
  * help; otherwise she refuses with the Wiki's line. The ask is persisted by this plugin,
  * while PrinceAliRescue supplies the captured help option after Osman's post-quest line.
+ * After Beneath Cursed Sands Selim stands in for him: rsprox.net recording 3170 (revision 232, a normal
+ * world) has his menu before the ask (tick 4457), the ask (4459-4461) and his menu after it (4477).
  *
  * Talk-to plays her Wiki transcript (npc-dialogues.json): this unit picks the variant by
  * whether she has teleported the player before, answers its Osman and follower conditions
@@ -30,6 +32,7 @@
 
 const Gardens = require("./Gardens.SorceresssGarden");
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
+const { loadTranscripts } = require("../../quests/QuestRuntime");
 
 const {
   APPRENTICE_TILE,
@@ -48,6 +51,15 @@ const TELEPORTED_ATTRIBUTE = "sorceress-s-garden:teleported";
 /** Persisted flag: the player asked Osman for something to do after Prince Ali Rescue. */
 const OSMAN_HELPED_ATTRIBUTE = "sorceress-s-garden:osman-help-asked";
 const PAR_QUEST_KEY = "prince_ali_rescue";
+/** osman_want_pomes: the spymaster (Osman or Selim) has asked for sq'irk juice. */
+const JUICE_WANTED_VARBIT = 3329;
+const SELIM = "Selim";
+/** Selim's menu has the first until the player has asked him, the second from then on. */
+const SELIM_HELP_OPTION = "Is there anything I can help you with?";
+const SELIM_SQIRK_OPTION = "I'd like to talk about sq'irks.";
+const SELIM_ASKS_LINE = "Like my master, I am partial to juice";
+/** chatneu1, the player's head as they offer Selim help (tick 4459). */
+const SELIM_HELP_CHAT_ANIMATION = 588;
 
 const REFUSAL_LINE = "I can't do that now, I'm far too busy sweeping.";
 const PET_LINE =
@@ -92,8 +104,41 @@ function osmanHelpStatus(request) {
   request.unlocked = isUnlocked(request.player);
 }
 
+const hasAsked = (player) => player.getAttribute(OSMAN_HELPED_ATTRIBUTE) === true;
+
 function recordOsmanHelp({ player } = {}) {
-  if (player) player.setAttribute(OSMAN_HELPED_ATTRIBUTE, true);
+  if (!player || hasAsked(player)) return;
+  player.setAttribute(OSMAN_HELPED_ATTRIBUTE, true);
+  player.getPacketSender().sendVarbit(JUICE_WANTED_VARBIT, 1);
+}
+
+function sendJuiceWanted({ player }) {
+  if (hasAsked(player)) player.getPacketSender().sendVarbit(JUICE_WANTED_VARBIT, 1);
+}
+
+function selimMenu(notice) {
+  const { player, definition, options } = notice;
+  if (!player || definition?.getName?.() !== SELIM || !Array.isArray(options)) return;
+  const hidden = hasAsked(player) ? SELIM_HELP_OPTION : SELIM_SQIRK_OPTION;
+  notice.options = options.filter(({ text }) => text !== hidden);
+}
+
+/** The player says the option, which the transcript leaves out. */
+function selimChoice(choice) {
+  if (choice.playing?.page !== SELIM || choice.option !== SELIM_HELP_OPTION) return;
+  const menu = loadTranscripts(api)?.[SELIM]?.variants?.["subsequent-dialogue"]?.find((step) => step.type === "choice");
+  const steps = menu?.options?.find(({ text }) => text === SELIM_HELP_OPTION)?.steps;
+  if (steps) choice.steps = [{ player: SELIM_HELP_OPTION, expression: SELIM_HELP_CHAT_ANIMATION }, ...steps];
+}
+
+/** The ask counts, and the varbit goes out, as Selim's line shows. */
+function selimLine(event) {
+  if (event.playing?.page !== SELIM || !String(event.text ?? "").startsWith(SELIM_ASKS_LINE)) return;
+  const earlier = event.before;
+  event.before = () => {
+    earlier?.();
+    recordOsmanHelp(event);
+  };
 }
 
 /** Only the Pets plugin's following pet is visible from here; other followers are not. */
@@ -245,6 +290,10 @@ module.exports = function registerApprentice(pluginApi) {
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", selimLine);
+  api.onCustomEvent("npc-dialogue:menu", selimMenu);
+  api.onCustomEvent("npc-dialogue:choice", selimChoice);
+  api.onPlayerLogin(sendJuiceWanted);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onObjectClick(GATE_IDS, 1, openGate);
   api.onObjectInteraction("Fountain", { "Drink-from": drinkFromFountain });

@@ -907,7 +907,7 @@ test("Watson takes one clue of each lower tier, says which he still needs, then 
   f.api.sendMultiChatboxPrompt = (player, title, ...pairs) => prompts.push({ title, pairs });
   const watsonId = 7304;
   const watson = { getLocation: () => new core.Location(1645, 3572, 0), getCurrentDefinition: () => C.getNpc(watsonId), getDefinition: () => C.getNpc(watsonId) };
-  const check = () => { played.length = 0; Watson.check({ player: f.player, npcId: watsonId, npc: watson, clickType: 3, handled: false, definition: { getActions: () => C.getNpc(watsonId).actions } }); f.finish(); return played.map(line => line.npc); };
+  const check = () => { played.length = 0; Watson.interact({ player: f.player, npcId: watsonId, npc: watson, clickType: 3, handled: false, definition: { getActions: () => C.getNpc(watsonId).actions } }); f.finish(); return played.map(line => line.npc); };
   assert.deepEqual(check(), ["I still need an easy clue, a medium clue, a hard clue and an elite clue from you before I give you a master clue scroll."]);
   const use = tier => {
     f.items[5] = new core.Item(I[`CLUE_SCROLL_${tier.toUpperCase()}_`], 1);
@@ -940,7 +940,7 @@ test("Watson takes one clue of each lower tier, says which he still needs, then 
   use("hard").pairs[1]();
   f.finish();
   const elite = use("elite");
-  const shown = shownDuring(f, () => { elite.pairs[1](); f.finish(); });
+  const shown = shownDuring(f, () => { elite.pairs[1](); f.finish(); f.finish(); }); // the hand-over's box, then his speech
   assert.ok(shown.includes("Nice work Tester, I've had one of each lower tier clue scroll from you."));
   assert.ok(shown.includes("Watson hands you a master clue scroll."));
   assert.ok(f.items.some(item => item?.getId() === I.CLUE_SCROLL_MASTER_));

@@ -33,6 +33,7 @@ module.exports = function registerObservatoryQuest(api) {
   const Cutscene = require("../observatory/Cutscene.ObservatoryQuest")(api, { onSeen: cutsceneSeen });
   const searchChest = require("../observatory/Search.ObservatoryQuest");
   require("../observatory/Scorpius.ObservatoryQuest")(api, { isComplete: (player) => quest.isComplete(player) });
+  require("../observatory/Chests.ObservatoryQuest")(api);
 
   const LocRevert = require("../../objects/LocRevert");
 

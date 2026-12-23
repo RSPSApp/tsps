@@ -241,6 +241,38 @@ sends all four as messages.
   `chatneu` or `chathap` 1-4 by the number of chatbox lines.
 - The grave's inscription: "Here lies Scorpius: Only those who have seen beyond the stars may seek his counsel."
 
+## The other chests
+
+Chests.ObservatoryQuest.js (`server/plugins/quests/observatory/`), opened and shut by `Chests.plugin.js`. No public
+recording opens one.
+
+- **No spider stands about.** Eleven level 64 poison spiders (3023) were placed in the dungeon from the Wiki's count
+  of eleven. Ten of those places come within eight tiles of the player in at least six of seven rsprox.com recordings
+  (revisions 241-243, normal worlds), and no poison spider of any kind is there, nor when a key chest is opened:
+  [a9b64555 t4871](https://rsprox.com/recordings/a9b6455537984b13a826b1e85179f995/?from=4863&to=4883#t4871), [76224f49
+  t12678](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=12670&to=12690#t12678), [3feb9315
+  t17970](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=17962&to=17982#t17970), [36c98a27
+  t9220](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9212&to=9232#t9220), [077a870d
+  t9549](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=9541&to=9561#t9549), [6fda120d
+  t687](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=679&to=699#t687), [2a59f747
+  t768](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=760&to=780#t768) on.
+- **Seven chests with a spider** (25391/25392 at 2335,9374, 2326,9360, 2312,9400, 2310,9374, 2348,9383, 2333,9405 and
+  2356,9380): Search says "This chest contains a poisonous spider." and a level 31 poison spider (5373) comes out,
+  attacks and poisons at once, starting at 3. The Wiki: the quest's transcript, [Poison spider (revision
+  15199591)](https://oldschool.runescape.wiki/w/Poison_spider?oldid=15199591) and the Observatory Dungeon page
+  ("Spawns when opening chests"). [The chest's own page (revision
+  14376384)](https://oldschool.runescape.wiki/w/Chest_(Observatory_Dungeon,_spider)?oldid=14376384) has other words,
+  "Nothing in that chest except spiders!"; the transcript's are used.
+- **One with antipoison** (2191/2194 at 2359,9376): Search says "This chest contains some antipoison." and gives an
+  antipoison(1), every time ([revision
+  14770666](https://oldschool.runescape.wiki/w/Chest_(Observatory_Dungeon,_antipoison)?oldid=14770666)).
+- **Inferred:** the opening and the search (the arrive delay, the look, `busy`, one result two ticks later and none for a
+  click while it runs) are the key chests', which have the same models. What the chests hold is the Wiki's.
+- **Not from OSRS** (Lost City's 2004 script, [quest_itgronigen at
+  65b754f](https://github.com/LostCityRS/Content/tree/65b754f768b79b941b21b2a1eb3b0d1ecae3cdfe/scripts/quests/quest_itgronigen/scripts)):
+  the spider appears beside the player and is gone after 500 ticks; the words for a full inventory. **Ours:** one
+  spider at a time for each chest.
+
 ## Runs
 
 ### 2026-11-10 · agent · claude-opus-5-5

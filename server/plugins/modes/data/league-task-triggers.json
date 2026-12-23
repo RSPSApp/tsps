@@ -300,6 +300,12 @@
     "trade-1-000-agility-arena-tickets-for-xp": {"kind": "deed", "event": "omnishop:ordered", "where": {"stock": "agility_arena_shop_stock_1"}, "atLeast": {"total": 1000}, "count": 1}
   },
   "3": {
+    "friend-of-house-hosidius": {"kind": "deed", "event": "league:pack-completed", "where": {"pack": "Kourend III"}, "count": 1},
+    "friend-of-house-shayzien": {"kind": "deed", "event": "league:pack-completed", "where": {"pack": "Kourend III"}, "count": 1},
+    "friend-of-house-arceuus": {"kind": "deed", "event": "league:pack-completed", "where": {"pack": "Kourend III"}, "count": 1},
+    "friend-of-house-lovakengj": {"kind": "deed", "event": "league:pack-completed", "where": {"pack": "Kourend III"}, "count": 1},
+    "friend-of-house-piscarilius": {"kind": "deed", "event": "league:pack-completed", "where": {"pack": "Kourend III"}, "count": 1},
+    "architectural-alliance": {"kind": "deed", "event": "league:pack-completed", "where": {"pack": "Kourend III"}, "count": 1},
     "steal-from-the-varrock-tea-stall": {"kind":"steal","stalls":["Tea stall"],"area":1,"count":1},
     "pet-a-stray-dog-in-varrock": {"kind":"deed","event":"stray-dogs:petted","area":1,"count":1},
     "catch-a-karambwanji": {"kind":"produce","items":["Raw karambwanji"],"count":1,"area":2},

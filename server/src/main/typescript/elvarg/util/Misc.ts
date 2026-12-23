@@ -315,6 +315,15 @@ export class Misc {
     return out;
   }
 
+  /**
+   * "<" and ">" as the fonts draw them literally. Chat goes out as tagged text, so a raw "<"
+   * would start a tag (`<img=1>` would draw a crown). Escape text a player typed once, last,
+   * after it is cut, filtered and sentence-cased.
+   */
+  public static escapeTags(text: string): string {
+    return text.replace(/[<>]/g, (bracket) => (bracket === "<" ? "<lt>" : "<gt>"));
+  }
+
   public static ucFirst(str: string): string {
     str = str.toLowerCase();
     if (str.length > 1) {

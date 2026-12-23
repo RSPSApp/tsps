@@ -555,23 +555,33 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   A guest on the trap plays `desert_comedy_fall` with `comedy_smoke_fall`, hangs for 6
   ticks, drops onto the matching oubliette tile, and lands with `human_fall_from_sky`
   (2858 ticks 2152-2161, 2873 ticks 1142-1151). Wiki:
-  Trapdoor. Without an oubliette, Pull only says "You must build an oubliette below your
-  throne room for the trapdoor to function." (2858 tick 1142). A steel cage or magic cage
+  Trapdoor. The open pit is this visit's look: it is not written into the house save, and
+  leaving or re-entering while it is open draws the floor shut. Without an oubliette, Pull
+  only says "You must build an oubliette below your throne room for the trapdoor to
+  function." (2858 tick 1142). A steel cage or magic cage
   Pull raises the cage even when nobody is standing on the floor (2873 ticks 1247-1248).
   Magic cages add `poh_magic_cage_lesser` or `poh_magic_cage_greater` and four
   `poh_inviswall_active` walls; Release takes them off, while Drop into oubliette and
   Expel from house leave the circle up (2873 ticks 1139-1142 and 1209; 2859 ticks 2269
   and 2320). The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
   trapdoors. Live packets place that loc on the north-west tile (2873 tick 1139).
-  Every cage-menu choice pulls the lever again (2873 ticks 1142 and 1209; 2859 ticks
-  787, 2269 and 2320; 2857 tick 1899). Expel also plays the house portal sound 984
+  Release, Drop, Expel and a Teleport pick pull the lever again (2873 ticks 1142 and 1209;
+  2859 ticks 787, 2269 and 2320; 2857 tick 1899). Cancel on the steel cage closes the menu
+  and leaves the cage and anyone held as they were; no recording picks Cancel. A guest
+  held by a cage or the trapdoor is freed if they or the owner leave the house. Expel also
+  plays the house portal sound 984
   (2859 ticks 2320 and 3180). The greater cage also offers Teleport to..., which opens
   menu 187 titled "Teleport to..." with "(Previous)" then the destinations; Previous
   reopens the lever menu, and a pick pulls the lever, plays 984 and takes the circle
   off (2859 ticks 2380, 2511 and 3045). That April 2025 recording listed Varrock and
   Camelot, the house's two directed portal-chamber portals, while its nexus held 17
   destinations. Wiki (Greater magic cage, 27 February 2026) says the list now includes
-  portal nexus destinations, minus Wilderness and boat. Cage traps still hold guests
+  portal nexus destinations. Ours lists those nexus landings too, including Troll
+  Stronghold, Weiss, and a diary alternate when the owner has claimed it. Wilderness
+  destinations stay on the list struck through; a pick says "You can't teleport people
+  to the Wilderness." and "It's not polite." on the next line, leaves the cage up, and
+  opens the list again. Boat destinations are left off. The rsprox.net archive has no
+  capture of that refusal or of a struck-through cage destination. Cage traps still hold guests
   for the owner to release, drop, expel or teleport (captured menus). Challenge-mode while both modes are off opens "Select an option" /
   "Challenge mode|PvP challenge mode" (rsprox.net 2877 ticks 183-186, 2860 ticks 128-131).
   Challenge mode says "Challenge mode is on." then "Treasure: Coins x N" when the chests hold

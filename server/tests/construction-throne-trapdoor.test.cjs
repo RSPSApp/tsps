@@ -94,6 +94,34 @@ test("Pull with no oubliette refuses and leaves the floor shut", (t) => {
   assert.equal(seqs(owner).includes(C.getSeqId("human_pull_lever")), false);
 });
 
+test("leaving while the pit is open does not save it, and re-entry draws the floor shut", (t) => {
+  const owner = player(t, "trapowner");
+  const save = Instance.createDefaultHouseSave();
+  save.rooms[0][4][6] = { roomKey: "OUBLIETTE", rotation: 0, furniture: {} };
+  save.rooms[1][4][6] = { roomKey: "THRONE_ROOM", rotation: 0, furniture: { LEVER: "OAK_LEVER", FLOOR_SPACE: "TRAP_TRAPDOOR" } };
+  owner.p.setAttribute("construction:house", save);
+  owner.p.moveTo(new core.Location(2954, 3224, 0));
+  owner.p.setNeedsPlacement(false);
+  t.after(() => House.releaseHouse(owner.p, true));
+  assert.equal(House.enterHouse(owner.p, false), true);
+  let house = House.houseFor(owner.p);
+  t.after(() => core.TaskManager.cancelTasks(house));
+  const lever = house.furnitureObjects.find((object) => Data.BUILDABLE_BY_KEY.get("OAK_LEVER").objectIds.includes(object.getId()));
+  click(owner, lever);
+  assert.ok(house.furnitureObjects.some((object) => object.getId() === pitfall()), "the floor becomes the pit");
+  House.releaseHouse(owner.p, true);
+  const stored = owner.p.getAttribute("construction:house");
+  const pitIds = stored.rooms.flat(2).flatMap((room) => Object.values(room?.furnitureByLocation ?? {})).map((furniture) => furniture.displayObjectId);
+  assert.equal(pitIds.includes(pitfall()), false, "the save does not keep the open pit");
+  assert.equal(JSON.stringify(stored).includes(`"displayObjectId":${pitfall()}`), false, "a JSON save skips the open pit");
+  owner.p.moveTo(new core.Location(2954, 3224, 0));
+  owner.p.setNeedsPlacement(false);
+  assert.equal(House.enterHouse(owner.p, false), true);
+  house = House.houseFor(owner.p);
+  t.after(() => core.TaskManager.cancelTasks(house));
+  assert.equal(house.furnitureObjects.some((object) => object.getId() === pitfall()), false, "re-entry draws the floor shut");
+});
+
 test("a guest on the trapdoor hangs, then falls into the oubliette", (t) => {
   const { owner, house, lever, floor } = throneHouse(t);
   const guest = player(t, "trapguest");

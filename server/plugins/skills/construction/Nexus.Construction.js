@@ -64,6 +64,14 @@ const TIERS = { MARBLE_PORTAL_NEXUS: { id: 1, slots: 4 }, GILDED_PORTAL_NEXUS: {
 // rows2: the alternates. The Grand Exchange and Seers' Village land in the squares of their spells'
 // alternate options (SpellTeleports); Yanille on its captured tile.
 const ALTERNATES = [[151, [3163, 3478, 0], "varrock teleport"], [154, [2726, 3484, 0], "camelot teleport"], [156, [2583, 3095, 0]]];
+// Troll Stronghold and Weiss are not spellbook teleports, so houseDestinations has no landing.
+// Wiki (Portal chamber): Troll Stronghold lands outside the cave entrance; Weiss uses the icy
+// basalt landing (BasaltTeleports, captured). Roof landings for 73 Agility and the hard Fremennik
+// Diary are not applied here.
+const HOUSE_LANDINGS = {
+  "troll stronghold teleport": [2845, 3694, 0],
+  "weiss teleport": [2846, 3940, 0],
+};
 // Struct names that differ from the spells' destination names.
 const SPELL_NAMES = {
   "marim": "ape atoll", "lunar isle": "moonclan", "waterbirth island": "waterbirth", "fenken' castle": "fenkenstrain's castle",
@@ -112,7 +120,8 @@ function destinations() {
     destinationsById.set(id, {
       id, name, spellName, runes, level: Number(params.get(673) ?? 1), alternateOf: alternate?.[2],
       alternate: params.get(679) != null ? [...CacheDefinitions.getEnumValues(1377)].find(([, s]) => s === params.get(679))?.[0] : undefined,
-      tile: alternate ? new Location(...alternate[1]) : spell?.destination ?? null,
+      tile: alternate ? new Location(...alternate[1])
+        : spell?.destination ?? (HOUSE_LANDINGS[spellName] ? new Location(...HOUSE_LANDINGS[spellName]) : null),
     });
   }
   return destinationsById;
@@ -461,4 +470,4 @@ function nexusOption(event, action) {
   return false;
 }
 
-Object.assign(module.exports, { attachNexus, nexusOption, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations });
+Object.assign(module.exports, { attachNexus, nexusOption, STATE_ATTRIBUTE, REMOVAL_WARNING, ROOM_REMOVAL_WARNING, destinations, available });

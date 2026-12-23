@@ -17,7 +17,7 @@ const Menu = require("./Menu.Construction");
 // magic cages; the greater cage also offers "Teleport to..."). Release takes the cage off; Drop
 // and Expel leave a magic circle up (rsprox.net 2873 ticks 1139-1142, 1207-1209 and 1247-1254;
 // 2859 ticks 2269 and 2320). Teleport to... opens menu 187 with (Previous) and the house's
-// portal destinations (2859 ticks 2380, 2511 and 3045). The second op
+// portal chamber and portal nexus destinations (2859 ticks 2380, 2511 and 3045). The second op
 // opens "Challenge mode|PvP challenge mode" while both are off, and ends the active mode on
 // the next click (rsprox.net 2877 ticks 183-186 and 470-471, 2860 ticks 128-143).
 const PULL_LEVER = Ids.seq("human_pull_lever");
@@ -116,13 +116,15 @@ function ownerChoice(player, house, room, trap, held) {
   api.sendMultiChatboxPrompt(player, "Select an option", ...trap.options.flatMap(option => [option, () => {
     const prisoners = held.prisoners.filter(prisoner => prisoner.getPrivateArea() === house);
     const leverAt = roomLever(house, room) ?? player.getLocation();
-    // Every cage-menu choice pulls the lever again (rsprox.net 2873 ticks 1142 and 1209;
-    // 2859 ticks 787, 2269 and 2320; 2857 tick 1899). Drop does that inside openTrapdoor.
-    // Teleport to... opens the destination list first; the pull is on the pick (2859 ticks 2380 and 3045).
+    // Release, Drop, Expel and a Teleport pick pull the lever again (rsprox.net 2873 ticks
+    // 1142 and 1209; 2859 ticks 787, 2269 and 2320; 2857 tick 1899). Drop does that inside
+    // openTrapdoor. Teleport to... opens the destination list first; the pull is on the pick
+    // (2859 ticks 2380 and 3045). No recording picks Cancel; it only closes the menu.
+    if (option === "Cancel") return;
     if (option === "Teleport to...") return teleportMenu(player, house, room, trap, held);
     const dropping = option === "Drop into oubliette" && hasOubliette(house, room);
     if (!dropping) pullCageLever(house, player, leverAt);
-    if (option === "Cancel" || option === "Release") return dismiss(house, held);
+    if (option === "Release") return dismiss(house, held);
     if (option === "Drop into oubliette") {
       if (!hasOubliette(house, room)) {
         player.sendMessage("You must build an oubliette below your throne room for the trapdoor to function.");
@@ -149,50 +151,91 @@ function ownerChoice(player, house, room, trap, held) {
 /**
  * Greater magic cage "Teleport to..." (rsprox.net 2859 ticks 2380, 2511 and 3045): menu 187,
  * "(Previous)" reopens the lever menu, a destination pulls the lever, plays 984, takes the
- * circle off and sends anyone still held to that portal landing. Wiki (Greater magic cage):
- * destinations are the owner's portal chamber and portal nexus, minus Wilderness and boat.
- * Recording 2859 (April 2025) listed only the two directed portal-chamber portals.
+ * circle off and sends anyone still held to that portal landing. Wiki (Greater magic cage,
+ * 27 February 2026): destinations are the owner's portal chamber and portal nexus. Wilderness
+ * destinations stay on the list, struck through, and a pick says "You can't teleport people to
+ * the Wilderness." then "It's not polite." Boat destinations are left off. Recording 2859
+ * (April 2025) listed only the two directed portal-chamber portals. The rsprox.net archive has
+ * no capture of the Wilderness refusal or of a struck-through cage destination.
  */
 function teleportMenu(player, house, room, trap, held) {
   const destinations = cageDestinations(house);
-  Menu.openMenu(player, "Teleport to...", ["(Previous)", ...destinations.map(destination => destinationTitle(destination.name))], index => {
+  Menu.openMenu(player, "Teleport to...", ["(Previous)", ...destinations.map(destination => destination.wilderness ? `<str>${destination.title}</str>` : destination.title)], index => {
     if (caged.get(house) !== held) return;
     if (index === 0) return ownerChoice(player, house, room, trap, held);
     const destination = destinations[index - 1];
     if (!destination) return;
+    if (destination.wilderness) {
+      player.sendMessage("You can't teleport people to the Wilderness.");
+      player.sendMessage("It's not polite.");
+      return teleportMenu(player, house, room, trap, held);
+    }
     const prisoners = held.prisoners.filter(prisoner => prisoner.getPrivateArea() === house);
     const leverAt = roomLever(house, room) ?? player.getLocation();
     pullCageLever(house, player, leverAt);
     for (const occupant of house.getPlayers()) {
       occupant.getPacketSender().sendAreaSound(EXPEL_SOUND, leverAt.getX(), leverAt.getY(), leverAt.getZ(), 1, 0, 5);
     }
-    const tile = Portals.landingTile(destination.name, destination.destination);
+    const tile = destination.alternateOf
+      ? Portals.landingTile(destination.alternateOf, destination.destination, true)
+      : Portals.landingTile(destination.name, destination.destination);
     dismiss(house, held);
     for (const prisoner of prisoners) house.exitHouse(prisoner, tile.clone ? tile.clone() : tile);
   });
 }
 
 function cageDestinations(house) {
-  const names = new Set();
+  const collected = new Map();
+  const add = entry => {
+    if (!entry?.destination || collected.has(entry.name) || /\bboat\b/.test(entry.name)) return;
+    collected.set(entry.name, entry);
+  };
   for (const entry of house.furnitureEntries()) {
-    if (entry.furniture.buildableKey?.endsWith("_PORTAL_FRAME")) {
-      for (const name of entry.furniture.destinations ?? []) names.add(name);
+    if (!entry.furniture.buildableKey?.endsWith("_PORTAL_FRAME")) continue;
+    for (const name of entry.furniture.destinations ?? []) {
+      const destination = Portals.houseDestinations().find(data => data.name === name);
+      if (destination?.destination) add(cageEntry(destination.name, destination.destination));
     }
   }
   const Nexus = require("./Nexus.Construction");
   const nexus = house.furnitureEntries().find(entry => entry.furniture.hotspotKey === "PORTAL_NEXUS");
   if (nexus) {
-    const state = house.owner.getAttribute(Nexus.STATE_ATTRIBUTE);
-    for (const id of state?.slots ?? []) {
-      const data = Nexus.destinations().get(id);
-      if (data?.spellName) names.add(data.spellName);
+    const slots = house.owner.getAttribute(Nexus.STATE_ATTRIBUTE)?.slots
+      ?? (nexus.furniture.destinations ?? []).map(name => [...Nexus.destinations().values()].find(data => data.spellName === name)?.id).filter(Boolean);
+    for (const id of slots) addNexusDestination(add, Nexus, house.owner, id, slots);
+    for (const name of nexus.furniture.destinations ?? []) {
+      const data = [...Nexus.destinations().values()].find(destination => destination.spellName === name);
+      if (data) addNexusDestination(add, Nexus, house.owner, data.id, slots);
     }
-    for (const name of nexus.furniture.destinations ?? []) names.add(name);
   }
-  return Portals.houseDestinations().filter(destination => names.has(destination.name)
-    && destination.destination
-    && !Wilderness.isInLocation(destination.destination)
-    && !/\bboat\b/.test(destination.name));
+  const ordered = [];
+  for (const destination of Portals.houseDestinations()) {
+    if (collected.has(destination.name)) ordered.push(collected.get(destination.name));
+  }
+  for (const entry of collected.values()) {
+    if (!ordered.includes(entry)) ordered.push(entry);
+  }
+  return ordered;
+}
+
+function addNexusDestination(add, Nexus, owner, id, slots) {
+  const data = Nexus.destinations().get(id);
+  if (!data?.tile) return;
+  add(cageEntry(data.spellName, data.tile, data.name, data.alternateOf));
+  if (data.alternate && Nexus.available(owner, data.alternate, slots)) {
+    const alternate = Nexus.destinations().get(data.alternate);
+    if (alternate?.tile) add(cageEntry(alternate.spellName, alternate.tile, alternate.name, alternate.alternateOf ?? data.spellName));
+  }
+}
+
+function cageEntry(name, destination, title, alternateOf) {
+  return {
+    name,
+    destination,
+    title: title ?? destinationTitle(name),
+    alternateOf,
+    wilderness: Wilderness.isInLocation(destination),
+  };
 }
 
 function destinationTitle(name) {
@@ -299,14 +342,62 @@ function pullLever(house, leverAt) {
 function showPit(house, floor) {
   const token = {};
   pits.set(house, token);
-  for (const entry of floor) entry.furniture.displayObjectId = PITFALL;
+  // The open pit is this visit's look, like costume-room furniture: JSON saves skip a
+  // non-enumerable displayObjectId, so a logout or autosave in the 7 ticks cannot keep it.
+  for (const entry of floor) {
+    Object.defineProperty(entry.furniture, "displayObjectId", { value: PITFALL, writable: true, configurable: true, enumerable: false });
+  }
   house.redrawFurniture();
   TaskManager.submit(new CountdownTask(house, PIT_TICKS, () => {
-    if (pits.get(house) !== token || house.isDestroyed()) return;
-    pits.delete(house);
-    for (const entry of floor) delete entry.furniture.displayObjectId;
-    if (!house.isDestroyed()) house.redrawFurniture();
+    if (pits.get(house) !== token) return;
+    closePit(house, floor);
   }));
+}
+
+function closePit(house, floor) {
+  pits.delete(house);
+  const pieces = floor ?? house.furnitureEntries?.().filter(entry => entry.furniture.hotspotKey === "FLOOR_SPACE") ?? [];
+  for (const entry of pieces) {
+    if (entry.furniture.displayObjectId === PITFALL) delete entry.furniture.displayObjectId;
+  }
+  stripSavedPits(house.save);
+  if (!house.isDestroyed?.()) house.redrawFurniture();
+}
+
+/** Drops a leftover pit loc from a save written before the pit was kept off the furniture. */
+function stripSavedPits(save) {
+  if (!save?.rooms) return;
+  for (const room of save.rooms.flat(2)) {
+    if (!room) continue;
+    for (const furniture of Object.values(room.furnitureByLocation ?? {})) {
+      const shown = Object.getOwnPropertyDescriptor(furniture, "displayObjectId");
+      if (shown?.enumerable && furniture.displayObjectId === PITFALL) delete furniture.displayObjectId;
+    }
+  }
+}
+
+/**
+ * A player leaving the house is freed if a cage or the trapdoor still holds them. The owner
+ * leaving also takes any raised cage off and shuts the pit, so a guest moved out with the
+ * house is not left unable to walk, and the next visit draws the floor shut.
+ */
+function leftHouse(player, house) {
+  if (falling.has(player)) finishFall(player);
+  const held = caged.get(house);
+  if (held?.prisoners.includes(player)) {
+    player.getMovementQueue().setBlockMovement(false);
+    held.prisoners = held.prisoners.filter(prisoner => prisoner !== player);
+  }
+  if (house.owner === player) released(house);
+}
+
+function released(house) {
+  const held = caged.get(house);
+  if (held) dismiss(house, held);
+  for (const occupant of house.getPlayers?.() ?? []) {
+    if (falling.has(occupant)) finishFall(occupant);
+  }
+  closePit(house);
 }
 
 function startFall(house, room, victim) {
@@ -403,4 +494,4 @@ function attachThroneRoom(api) {
   api.onObjectInteraction("Lever", { Pull: pull, "Challenge-mode": challengeMode });
 }
 
-Object.assign(module.exports, { attachThroneRoom });
+Object.assign(module.exports, { attachThroneRoom, leftHouse, released, stripSavedPits });

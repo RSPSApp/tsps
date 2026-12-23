@@ -155,8 +155,48 @@ test("Pull with nobody on the steel cage still raises the cage", (t) => {
   assert.deepEqual(prompts.at(-1).pairs.filter((_, i) => i % 2 === 0), ["Release", "Cancel"]);
   owner.sent.length = 0;
   choose(prompts, "Cancel");
-  assert.ok(owner.sent.some((entry) => entry.seq === C.getSeqId("human_pull_lever")), "cancel pulls the lever again");
-  assert.equal(extras(house, "poh_cage_throneroom").length, 0);
+  assert.equal(owner.sent.some((entry) => entry.seq === C.getSeqId("human_pull_lever")), false, "cancel does not pull the lever");
+  assert.equal(extras(house, "poh_cage_throneroom").length, 4, "the cage stays after Cancel");
+  assert.equal(extras(house, "poh_inviswall_active").length, 4);
+});
+
+test("Cancel leaves a held guest in the steel cage", (t) => {
+  const { owner, house, lever, floor, prompts } = throneHouse(t, "STEEL_CAGE_TRAP");
+  const guest = player(t, "cageguest");
+  house.enter(guest.p);
+  guest.p.moveTo(floor[0].location);
+  guest.p.setNeedsPlacement(false);
+  click(owner, lever);
+  assert.equal(guest.p.getMovementQueue().isMovementBlocked(), true);
+  choose(prompts, "Cancel");
+  assert.equal(extras(house, "poh_cage_throneroom").length, 4);
+  assert.equal(guest.p.getMovementQueue().isMovementBlocked(), true, "Cancel keeps the hold");
+  assert.equal(guest.p.getPrivateArea() === house, true);
+});
+
+test("the owner leaving frees a caged guest", (t) => {
+  const { owner, house, lever, floor } = throneHouse(t, "STEEL_CAGE_TRAP");
+  const guest = player(t, "cageguest");
+  house.enter(guest.p);
+  guest.p.moveTo(floor[0].location);
+  guest.p.setNeedsPlacement(false);
+  click(owner, lever);
+  assert.equal(guest.p.getMovementQueue().isMovementBlocked(), true);
+  House.releaseHouse(owner.p, true);
+  assert.equal(guest.p.getPrivateArea() === house, false, "the guest is moved out");
+  assert.equal(guest.p.getMovementQueue().isMovementBlocked(), false, "the guest can walk again");
+});
+
+test("a caged guest who leaves the house can walk again", (t) => {
+  const { owner, house, lever, floor } = throneHouse(t, "STEEL_CAGE_TRAP");
+  const guest = player(t, "cageguest");
+  house.enter(guest.p);
+  guest.p.moveTo(floor[0].location);
+  guest.p.setNeedsPlacement(false);
+  click(owner, lever);
+  assert.equal(guest.p.getMovementQueue().isMovementBlocked(), true);
+  house.exitHouse(guest.p, new core.Location(2954, 3224, 0));
+  assert.equal(guest.p.getMovementQueue().isMovementBlocked(), false, "leaving frees the guest");
 });
 
 test("Teleport to... lists portal destinations; Previous returns; a pick sends the guest", (t) => {
@@ -192,4 +232,55 @@ test("Teleport to... lists portal destinations; Previous returns; a pick sends t
   const varrock = Portals.houseDestinations().find((destination) => destination.name === "varrock teleport");
   assert.ok(Math.abs(guest.p.getLocation().getX() - varrock.destination.getX()) <= 4);
   assert.ok(Math.abs(guest.p.getLocation().getY() - varrock.destination.getY()) <= 4);
+});
+
+test("Teleport to... lists a nexus destination that is not a house portal spell", (t) => {
+  const Menu = require("../plugins/skills/construction/Menu.Construction");
+  const Nexus = require("../plugins/skills/construction/Nexus.Construction");
+  const { owner, house, lever, floor, prompts } = throneHouse(t, "GREATER_MAGIC_CAGE", {
+    extraRooms: { "3,6": { roomKey: "PORTAL_NEXUS", rotation: 0, furniture: { PORTAL_NEXUS: "MARBLE_PORTAL_NEXUS" } } },
+  });
+  owner.p.setAttribute(Nexus.STATE_ATTRIBUTE, { slots: [15], left: 0 });
+  const menus = [];
+  t.mock.method(Menu, "openMenu", (who, title, labels, choose) => { menus.push({ title, labels, choose }); });
+  const guest = player(t, "cageguest");
+  house.enter(guest.p);
+  guest.p.moveTo(floor[0].location);
+  guest.p.setNeedsPlacement(false);
+  click(owner, lever);
+  choose(prompts, "Teleport to...");
+  assert.deepEqual(menus.at(-1).labels, ["(Previous)", "Troll Stronghold"]);
+  menus.at(-1).choose(1);
+  assert.equal(guest.p.getPrivateArea() === house, false, "the guest leaves the house");
+  const tile = Nexus.destinations().get(15).tile;
+  assert.ok(tile, "Troll Stronghold has a nexus landing");
+  assert.ok(Math.abs(guest.p.getLocation().getX() - tile.getX()) <= 4);
+  assert.ok(Math.abs(guest.p.getLocation().getY() - tile.getY()) <= 4);
+});
+
+test("Teleport to... lists Wilderness destinations struck through and refuses the pick", (t) => {
+  const Menu = require("../plugins/skills/construction/Menu.Construction");
+  const Nexus = require("../plugins/skills/construction/Nexus.Construction");
+  const { owner, house, lever, floor, prompts } = throneHouse(t, "GREATER_MAGIC_CAGE", {
+    extraRooms: { "3,6": { roomKey: "PORTAL_NEXUS", rotation: 0, furniture: { PORTAL_NEXUS: "MARBLE_PORTAL_NEXUS" } } },
+  });
+  owner.p.setAttribute(Nexus.STATE_ATTRIBUTE, { slots: [1, 28], left: 0 });
+  const menus = [];
+  t.mock.method(Menu, "openMenu", (who, title, labels, choose) => { menus.push({ title, labels, choose }); });
+  const messages = [];
+  t.mock.method(owner.p, "sendMessage", (text) => { messages.push(text); });
+  const guest = player(t, "cageguest");
+  house.enter(guest.p);
+  guest.p.moveTo(floor[0].location);
+  guest.p.setNeedsPlacement(false);
+  click(owner, lever);
+  choose(prompts, "Teleport to...");
+  assert.deepEqual(menus.at(-1).labels, ["(Previous)", "Varrock", "<str>Cemetery</str>"]);
+  owner.sent.length = 0;
+  menus.at(-1).choose(2);
+  assert.deepEqual(messages, ["You can't teleport people to the Wilderness.", "It's not polite."]);
+  assert.equal(owner.sent.some((entry) => entry.seq === C.getSeqId("human_pull_lever")), false, "the refusal does not pull");
+  assert.equal(extras(house, "poh_magic_cage_greater").length, 1, "the circle stays");
+  assert.equal(guest.p.getPrivateArea() === house, true, "the guest stays held");
+  assert.deepEqual(menus.at(-1).labels, ["(Previous)", "Varrock", "<str>Cemetery</str>"]);
 });

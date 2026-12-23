@@ -198,6 +198,7 @@ function houseStateFor(player) {
     const movedStarter = moveLegacyStarterHouse(house);
     const addedBuildingMode = typeof house.defaultBuildingMode !== "boolean";
     if (addedBuildingMode) house.defaultBuildingMode = false;
+    ThroneRoom.stripSavedPits(house);
     if (addedBuildingMode || movedStarter) player.setAttribute(HOUSE_ATTRIBUTE, house);
     return house;
   }
@@ -234,6 +235,7 @@ function releaseHouse(player, restoreLocation) {
   const owned = activeHouses.get(player);
   if (houseFor(player)) exitHouse(player);
   if (owned) {
+    ThroneRoom.released(owned);
     for (const guest of owned.getPlayers().slice()) exitHouse(guest);
     owned.destroy();
     activeHouses.delete(player);
@@ -2217,6 +2219,7 @@ function leftHouse(player, house) {
   GamesRoom.leftGamesRoom(player, house);
   CombatRings.leftCombatRoom(player);
   Dungeon.leftHouse(player);
+  ThroneRoom.leftHouse(player, house);
   Tea.leftWithTea(player);
 }
 

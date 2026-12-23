@@ -49,7 +49,7 @@ neither in these recordings nor in the Wiki it is marked **estimate**.
 | Crevice `ghorrock_dungeon_cave_entry` (46597, Enter) at (2908, 10316) | Needs Secrets of the North complete (before that, the quest's own crevice handling runs). Face west; "You enter the icy cavern." in a box with `fade_overlay` [0, 200, 0, 0, 50]; minimap off a tick later; two ticks in, the move into a copy of the lair at (2859, 4259) facing west, the area's music, then the fade back in ([0, 0, 0, 255, 50]) with the box again. | Leagues V/Grid Master capture (174 attempts) |
 | The instance | All 8x8 chunks of the lair's map square (2816-2879, 4224-4287), planes 0 and 1, unturned. | Leagues V/Grid Master capture (`build_area`) |
 | Escape crevice `sotn_muspah_escape` (46599) | Placed at (2860, 4258), shape 10, rotation 0, when the boss spawns. Escape takes the player back to (2909, 10317) behind the same fade ("You leave the icy cavern."); Quick-escape at once. | Leagues V/Grid Master capture (the loc); ours (the trip out and its message: one Leagues V/Grid Master capture, no response recorded) |
-| Logging out, teleporting, dying | Ends the instance. A player saved inside logs back in by the crevice. A death is a normal death; the grave appears outside the lair (Wiki), and what fell on the lair's floor (the supply pile) is carried out to the crevice with it. | Wiki (the grave); ours (the floor) |
+| Logging out, teleporting, dying | Ends the instance. A player saved inside logs back in by the crevice. A death is a normal death; the grave appears outside the lair (Wiki), and what the player had dropped on the lair's floor is carried out to the crevice with it. The loot of a kill is lost with the lair: [a death with the boss](npc-drops.md#a-death-with-the-boss). | Wiki (the grave); ours (the floor and the loot) |
 
 Sergeant Raymond stands at (2910, 10315, 0) facing north. The cache spawns his base form
 (11970) and shows Sergeant Raymond (12071) at Secrets of the North stage 90. The first
@@ -260,8 +260,8 @@ With the agent MCP (`::muspah`, `::muspahhp`, `::muspahshield`, `::muspahkill`):
 - The shockwave at 126 (hit and corrupted with base 4), the shield on the HUD (75, npc 12079),
   2 drained per attack, Smite breaking it, the post-shield form with its HUD and a spike wave.
 - The kill: kill count, fight duration, Charged ice with its message, loot on its centre tile,
-  the next Muspah 30 seconds later; the escape crevice; a death ending the lair, with the supply
-  pile carried out to the crevice.
+  the next Muspah 30 seconds later; the escape crevice; a death ending the lair (its loot was
+  still carried out to the crevice then).
 - After Secrets of the North, the crevice played all eleven warning lines outside the lair.
   Closing the warning early left its flag unset. The flag appeared with the last line
   and survived a relog. Each confirmation choice was checked. Opting out persisted

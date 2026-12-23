@@ -205,11 +205,15 @@ function onZulrahDeath({ npc }) {
   if (!settled) placeTeleport(fight);
 }
 
-/** Zulrah's loot lands under the player, not in the swamp. */
+/**
+ * Zulrah's loot lands under the player, not in the swamp. A player who dies with it loses the loot with the shrine
+ * (docs/npc-drops.md, "A death with the boss"): rsprox 227/910306, loot on t29803 and the respawn on t29805.
+ */
 function lootUnderPlayer(event) {
   const fight = event.npc?.__zulrahFight;
   if (!fight || !Shared.isZulrah(event.npc)) return;
   event.location = fight.player.getLocation().clone();
+  event.lostWithDeath = true;
 }
 
 function capDamage({ npc, hit }) {

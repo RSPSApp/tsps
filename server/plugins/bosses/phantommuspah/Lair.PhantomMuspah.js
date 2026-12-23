@@ -262,8 +262,8 @@ function onLogin({ player }) {
 
 /**
  * A death ends the lair; the usual respawn takes the player out (and nothing can pull them back).
- * What fell on its floor (the supply pile, unclaimed loot) is carried out by the crevice first, as
- * the grave is, or it would go with the instance.
+ * What the player dropped on its floor is carried out by the crevice first, as the grave is, or it would
+ * go with the instance. A kill's loot does go with it (docs/npc-drops.md, "A death with the boss").
  */
 function endOnDeath({ player }) {
   const session = sessionOf(player);
@@ -273,7 +273,7 @@ function endOnDeath({ player }) {
   for (const ground of [...World.getItems()]) {
     // A stack picked up this tick is only marked pending until the next ground-item pass: it is in the inventory
     // already, and moving it to the exit as well gave it twice (Gallery.ChampionsChallenge skips these too).
-    if (ground.isPendingRemoval?.() || ground.getPrivateArea() !== session.area) continue;
+    if (ground.isPendingRemoval?.() || ground.getPrivateArea() !== session.area || ground.loot) continue;
     // The same stack, moved: it keeps the time it has lain there and its 200- or 300-tick life (Wiki: Drops).
     manager.relocate(ground, exitLocation(), null);
   }

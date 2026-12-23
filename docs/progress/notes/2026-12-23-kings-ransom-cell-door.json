@@ -1,0 +1,4 @@
+{
+  "item": "Quests/King's Ransom",
+  "note": "2026-12-23, branch fix/kings-ransom-cell-door: picking the lock of the Keep Le Faye cell takes the player through the door, not one tile along inside the cell. The keep's ladder (25662) answers \"Why would you want to go back to jail?\" (Wiki transcript) and no longer leads down, which corrects #9601. Verified by server/tests/kings-ransom-cell-door.test.cjs; no recording shows the door or the ladder. Existing task statuses unchanged."
+}

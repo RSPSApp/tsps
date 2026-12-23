@@ -109,8 +109,12 @@ function banked(bank, item) {
 
 function holds(player, item) {
   const { Bank } = Common.core;
-  return player.getInventory().contains(item) || player.getEquipment().contains(item) ||
-    player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && banked(bank, item));
+  if (player.getInventory().contains(item) || player.getEquipment().contains(item) ||
+    player.getBanks().some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && banked(bank, item))) return true;
+  // A trophy on a League hall pedestal still counts as held, so Take cannot duplicate it.
+  const query = { player, item, held: false };
+  Common.api.emitCustomEvent("league:trophy-held", query);
+  return query.held === true;
 }
 
 function earned(player, trophy) {
@@ -312,6 +316,7 @@ module.exports = function attach(api) {
   api.onObjectInteraction("Info Board", { Read: readBoard });
   api.onObjectInteraction("League Firsts Board", { Read: readBoard });
   api.onInterfaceActionButton(trophyItems, clickTrophy);
+  api.onCustomEvent("league:open-trophies", ({ player }) => openTrophies(player));
   api.onInterfaceActionButton(firstsDropdown, pickFirsts);
   api.registerCommand("leaguerecords", recordsCommand, api.core.PlayerRights.DEVELOPER,
     "Open a league record screen: ::leaguerecords <trophies|statistics|rankings|firsts>");

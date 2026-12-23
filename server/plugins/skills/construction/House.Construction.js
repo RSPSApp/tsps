@@ -47,6 +47,7 @@ const TipJar = require("./TipJar.Construction");
 const Bookcase = require("./Bookcase.Construction");
 const Scrying = require("./Scrying.Construction");
 const CapeHanger = require("./CapeHanger.Construction");
+const LeagueHall = require("./LeagueHall.Construction");
 const Trophies = require("./Trophies.Construction");
 const MahoganyHomes = require("./MahoganyHomes.Construction");
 const CarpenterOutfit = require("./CarpenterOutfit.Construction");
@@ -324,6 +325,7 @@ function enterHouse(player, buildingMode, diaryEntryContext = null, via = "telep
   syncKickOption(player);
   GoblinDecorations.onHouseEnter(player, house);
   if (house?.owner === player) Ornaments.syncVarbits(house);
+  LeagueHall.onHouseEnter(player, house);
   SuperiorGarden.onHouseEnter(player, house);
   if (via === "options") player.sendMessage(buildingMode ? "Building mode is now on." : "Building mode is now off.");
   if (canCreditDiaryTask && house.owner === player && houseFor(player) === house) {
@@ -511,6 +513,7 @@ function arriveAsGuest(player, owner, house) {
   api.emitCustomEvent("combat:clear-burn", { target: player });
   lastVisited.set(player, owner.getUsername());
   player.getPacketSender().sendVarbit(HOUSE_LOCKED_VARBIT, house.save.locked ? 1 : 0);
+  LeagueHall.onHouseEnter(player, house);
 }
 
 /** Friend's house: Ironmen are refused at once (a Group Ironman may still name a group member); anyone else names the host. */
@@ -1841,6 +1844,9 @@ function removeFurniturePrompt(player, house, location, objectId, type) {
     if (houseFor(player) !== house || !isBuildingMode(player)) return;
     const currentProblem = house.canRemoveFurniture(location, objectId, type);
     if (currentProblem) return Menu.refuse(player, currentProblem);
+    // rsprox.net 254 (rev 229): a tip jar with money in it refuses after the Yes, not before the question.
+    const tips = house.tipJarProblem(house.getFurnitureAt(location, objectId, type));
+    if (tips) return Menu.refuse(player, tips);
     const returned = returnedMaterials(house.getFurnitureAt(location, objectId, type));
     const amount = returned.reduce((total, material) => total + material.amount, 0);
     // Ours: no recording or Wiki line for removing one with a full inventory.
@@ -1867,7 +1873,7 @@ function onObject(event) {
 }
 
 function onItemOnObject(event) {
-  if (Ornaments.useScroll(event) || Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event)) return true;
+  if (Ornaments.useScroll(event) || Altars.offerHouseBones(event) || Storage.storeItemOnFurniture(event) || LeagueHall.useItem(event)) return true;
   if ((event.itemId === TINDERBOX_ID || event.itemId === ItemIdentifiers.MARRENTILL) && Altars.lightHouseBurner(event)) return true;
   if (!HAMMERS.includes(event.itemId) && event.itemId !== SAW_ID) return false;
   return openBuildMenu(event);
@@ -1894,7 +1900,8 @@ function handleFurnitureAction(event) {
     || (action === "play" && Altars.playHouseInstrument(event))
     || (action === "open" && Storage.openHouseFurniture(event))
     || (action === "close" && Storage.closeHouseFurniture(event))
-    || (["search", "view", "jars"].includes(action ?? "") && Storage.openHouseStorage(event))) event.handled = true;
+    || (["search", "view", "jars"].includes(action ?? "") && Storage.openHouseStorage(event))
+    || LeagueHall.useFurniture(event)) event.handled = true;
 }
 
 // Cache-native ready poses for the seven parlour chairs, in furniture-menu order.
@@ -2260,6 +2267,7 @@ function attach(api) {
     ...Data.CONSTRUCTION_BUILDABLES.flatMap(buildable => buildable.objectIds.filter(id => id >= 0)),
     ...Object.values(Instance.CURTAIN_WALL_DECO),
     ...Heraldry.locIds(),
+    ...LeagueHall.locIds(),
   ])];
   EstateAgent.attachEstateAgents(api);
   Servants.attachServants(api);
@@ -2292,6 +2300,7 @@ function attach(api) {
   BossLair.attachBossLair(api);
   Scrying.attachScrying(api);
   CapeHanger.attachCapeHanger(api);
+  LeagueHall.attachLeagueHall(api);
   Trophies.attachTrophies(api);
   MahoganyHomes.attachMahoganyHomes(api);
   CarpenterOutfit.attachCarpenterOutfit(api);

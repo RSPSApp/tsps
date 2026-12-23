@@ -25,6 +25,13 @@ const QUEST_BOOKS = new Map([
   [Ids.obj("grandtree_translationbook"), "grand_tree"],
   [Ids.obj("elemental_workshop_helm_book"), "elemental_workshop_ii"],
 ]);
+// Books the case has whether or not the player ever got one (their Wiki pages): the Construction guide
+// in any house (null), the Embalming manual once Icthlarin's Little Helper is complete. Both are found
+// in recordings 230/02922, 230/911208, 231/911268, 231/911269 and 239/04282, all with that quest done.
+const GIVEN_BOOKS = new Map([
+  [Ids.obj("poh_guide_book"), null],
+  [Ids.obj("ics_little_bookofembalming"), "ictlharins_little_helper"],
+]);
 
 let books = null;
 let bookSlots = null;
@@ -64,12 +71,21 @@ function recordCollected({ player, itemId, amount, destination, container }) {
   recordAcquired({ player, itemId, amount });
 }
 
-function canRecover(player, itemId) {
-  const key = QUEST_BOOKS.get(itemId);
-  if (!key) return true;
+function questComplete(player, key) {
   const query = { player, key, complete: false };
   api.emitCustomEvent("quest:is-complete", query);
   return query.complete === true;
+}
+
+/** Whether the case offers this book: got before (`found`) or given to everyone, and its quest done. */
+function isAvailable(player, slot, itemId, found) {
+  if (GIVEN_BOOKS.has(itemId)) {
+    const key = GIVEN_BOOKS.get(itemId);
+    if (!key || questComplete(player, key)) return true;
+  }
+  if (!found.has(slot)) return false;
+  const key = QUEST_BOOKS.get(itemId);
+  return !key || questComplete(player, key);
 }
 
 /** Books on the player or in their bank count as found from now on. */
@@ -97,8 +113,8 @@ function search(event) {
   const furniture = house?.getFurnitureAt(event.location, event.objectId, event.object?.getType() ?? 10);
   if (!furniture?.buildableKey.endsWith("_BOOKCASE")) return false;
   const found = recordFound(event.player);
-  sendFound(event.player, new Set(bookList().filter(([slot, itemId]) => found.has(slot)
-    && canRecover(event.player, itemId)).map(([slot]) => slot)));
+  sendFound(event.player, new Set(bookList()
+    .filter(([slot, itemId]) => isAvailable(event.player, slot, itemId, found)).map(([slot]) => slot)));
   event.player.getPacketSender().sendInterface(INTERFACE);
   const lastSlot = bookList().at(-1)?.[0];
   if (lastSlot != null) event.player.getPacketSender().sendInterfaceFlagsRange(
@@ -115,7 +131,7 @@ function interfaceClick(event) {
   if (!book) return;
   const [slot, itemId] = book;
   if ((event.opId ?? event.action ?? 1) > 1) return player.sendMessage(ItemDefinition.forId(itemId)?.getExamine?.() ?? "It's a book.");
-  if (!foundBooks(player).has(slot) || !canRecover(player, itemId)) return player.sendMessage("You have not found that book yet.");
+  if (!isAvailable(player, slot, itemId, foundBooks(player))) return player.sendMessage("You have not found that book yet.");
   if (player.getInventory().contains(itemId)) return player.sendMessage("You're already carrying a copy of that book.");
   if (player.getInventory().getFreeSlots() === 0) return player.sendMessage("You don't have enough inventory space to do that.");
   player.getInventory().adds(itemId, 1);

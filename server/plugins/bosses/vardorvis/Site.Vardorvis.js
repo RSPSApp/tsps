@@ -213,6 +213,7 @@ function leave(player) {
   player.getMovementQueue().reset();
   Common.api.emitCustomEvent("boss-hud:hide", { player, fade: false, afterTicks: 0 });
   travel(player, null, () => {
+    if (session.ended || !session.area.contains(player.getLocation())) return; // gone another way already
     player.moveTo(Common.toWorld(Common.data.site.outside));
     session.end();
   });

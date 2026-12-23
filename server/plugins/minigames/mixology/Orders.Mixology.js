@@ -25,10 +25,15 @@
  *   "You deposit some <col=6800bf>Alco-augmentator</col> and fulfil an order." (or ", but fail
  *   to fulfil an order.") per potion, the resin varps, "You are rewarded <col=0000b2>336</col>/
  *   <col=06600c>448</col>/<col=e00a19>0</col>. You now have ...", every order cleared and
- *   re-drawn on the same tick, varbit 11334 (orders since the last digweed) up by one, a
- *   mm_conveor_travel_<potion> projectile per potion along the belt, and an invisible NPC
+ *   re-drawn on the same tick, varbit 11334 (orders since the last digweed) up by one, one
+ *   mm_conveor_travel_<potion> projectile along the belt however many potions go in, for the
+ *   potion the first "You deposit some" names (two or three at once, Leagues worlds only, read
+ *   by the maintainers: 1107, tick 8859; 4202, tick 126; 4209, tick 78), and an invisible NPC
  *   (13919) on the belt that says "<col=389cff>+336 Mox</col>   <col=11ff00>+448 Aga</col>"
- *   for ten ticks. total_mixology_orders (varp 4480) counts hand-ins that filled an order.
+ *   for ten ticks. Everyone up to three map zones from the belt, so also in the lobby, is
+ *   sent the projectile (another player's hand-in: 4186, ticks 112 and 176; 4187, ticks 38, 42
+ *   and 123; 4184, ticks 158, 211 and 216), but not the text. total_mixology_orders (varp 4480)
+ *   counts hand-ins that filled an order.
  */
 
 const Shared = require("./Shared.Mixology");
@@ -155,23 +160,42 @@ function rewardMessage(player, gained) {
   return `You are rewarded ${part(gained)}. You now have ${part(now)}.`;
 }
 
-/** The "+N Mox" text over the belt, carried by an invisible NPC for ten ticks. */
+/** The "+N Mox" text over the belt, carried for ten ticks by an invisible NPC only this player has. */
 function showChatter(player, resin) {
-  const npc = Shared.api().spawnNpc({ id: Shared.NPC.CONVEYOR_CHATTER, x: Shared.LOC.CONVEYOR.x, y: Shared.LOC.CONVEYOR.y, z: Shared.LAB.z, wanderRadius: 0, owner: player });
+  const npc = Shared.api().spawnNpc({ id: Shared.NPC.CONVEYOR_CHATTER, x: Shared.LOC.CONVEYOR.x, y: Shared.LOC.CONVEYOR.y, z: Shared.LAB.z, wanderRadius: 0, owner: player, ownerOnly: true });
   if (!npc) return;
   const text = chatterText(resin);
   Shared.later(1, () => npc.forceChat(text));
   Shared.later(CHATTER_TICKS, () => Shared.api().removeNpc(npc));
 }
 
+/**
+ * Live sends what happens on a tile to each player whose map zone (8 by 8 tiles) is at most three from that tile's:
+ * in ten normal-world recordings none of the 7,448 projectiles, tile graphics, area sounds and ground items sent by
+ * zone, to everyone nearby, came from further, and 1,247 came from exactly three (a projectile 30 tiles away in 1694,
+ * tick 6642). Packets sent to one player only (map_anim_specific, obj_add_specific) are not counted and can come from
+ * further (4186, ticks 64-76: 13 tile graphics, four zones). The belt's potion is a map_projanim, sent by zone.
+ */
+const ZONE_BITS = 3;
+const ZONES_SEEN = 3;
+function inZoneRange(viewer, tile) {
+  const zones = (a, b) => Math.abs((a >> ZONE_BITS) - (b >> ZONE_BITS));
+  return viewer.getZ() === tile.getZ()
+    && Math.max(zones(viewer.getX(), tile.getX()), zones(viewer.getY(), tile.getY())) <= ZONES_SEEN;
+}
+
+/** The potion travelling along the belt, for everyone in zone range of it. */
 function sendAlongBelt(player, entry) {
-  const { Location, CacheDefinitions } = Shared.core();
+  const { Location, CacheDefinitions, World } = Shared.core();
   const graphic = CacheDefinitions.getSpotanimId(`mm_conveor_travel_${entry.code.toLowerCase()}`);
   if (graphic === null) return;
   const start = new Location(Shared.LOC.CONVEYOR.x, Shared.LOC.CONVEYOR.y, Shared.LAB.z);
   const end = new Location(Shared.LOC.CONVEYOR_END.x, Shared.LOC.CONVEYOR_END.y, Shared.LAB.z);
-  player.getPacketSender().sendProjectile(start, end, 0, PROJECTILE.speed, graphic,
-    PROJECTILE.height, PROJECTILE.height, null, PROJECTILE.delay, PROJECTILE.angle, PROJECTILE.offset);
+  World.forEachNetworkPlayer((viewer) => {
+    if (viewer.getPrivateArea() !== player.getPrivateArea() || !inZoneRange(viewer.getLocation(), start)) return;
+    viewer.getPacketSender().sendProjectile(start, end, 0, PROJECTILE.speed, graphic,
+      PROJECTILE.height, PROJECTILE.height, null, PROJECTILE.delay, PROJECTILE.angle, PROJECTILE.offset);
+  });
 }
 
 function fulfil({ player }) {
@@ -211,7 +235,7 @@ function fulfil({ player }) {
   Shared.animate(player, "human_pickuptable_walkmerge");
   Shared.sound(player, SOUND_DEPOSIT, SOUND_DEPOSIT_DELAY);
   if (filled > 0) Shared.sound(player, SOUND_ORDER_FILLED, SOUND_ORDER_FILLED_DELAY);
-  for (const deposit of deposits) sendAlongBelt(player, deposit.entry);
+  sendAlongBelt(player, deposits[0].entry);
   showChatter(player, gained);
   Digweed.afterHandIn(player);
 }

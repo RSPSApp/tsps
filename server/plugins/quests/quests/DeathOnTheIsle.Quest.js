@@ -975,6 +975,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function talkAdala(event) {
     const { player, npcId } = event;
+    if (stageOf(player) < STAGE_STARTED) {
+      return startTranscript(api, player, npcId, "Adala", "standard-dialogue-before-starting-death-on-the-isle");
+    }
     const variant = selectAdalaVariant(player);
     if (!variant) return false;
     if (variant === "the-investigation-talking-to-adala-or-patzi") setFlag(player, "investigated.patzi");

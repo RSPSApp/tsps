@@ -1803,8 +1803,8 @@ export class PluginManager {
       : null;
   }
 
-  public static emitCanUnequip(player: any, slot: number, item: any): boolean | null {
-    const event: PluginCanUnequipEvent = { player, slot, item, allow: null };
+  public static emitCanUnequip(player: any, slot: number, item: any, replacement: any = null): boolean | null {
+    const event: PluginCanUnequipEvent = { player, slot, item, allow: null, replacement };
     for (const hook of PluginManager.canUnequipHooks) {
       PluginManager.executeHook(hook, event, "can_unequip", "can_unequip");
       if (event.allow !== null) {
@@ -4988,9 +4988,10 @@ export class PluginManager {
         require("../game/content/combat/EquipmentEffects").registerSpecialEnergyCostModifier(
           modifier
         ),
-      registerIncomingDamageModifier: (modifier) =>
+      registerIncomingDamageModifier: (modifier, options) =>
         require("../game/content/combat/EquipmentEffects").registerIncomingDamageModifier(
-          modifier
+          modifier,
+          options
         ),
       registerPrayerDrainModifier: (modifier) =>
         require("../game/content/combat/EquipmentEffects").registerPrayerDrainModifier(

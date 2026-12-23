@@ -770,7 +770,8 @@ export class PlayerSave {
         player.getCombat().setCastSpell(null);
         player.setAutoRetaliate(this.autoRetaliate);
         player.setAudioSettings(this.audioSettings);
-        player.setHasVengeance(this.hasVengeance);
+        // Vengeance is not restored: it ends on logging out (Wiki, Vengeance: "the effect will wear off upon logout").
+        // Older saves, made as the server stopped, may still hold it.
         player.getVengeanceTimer().start(this.lastVengeanceTimer);
         player.setRunning(this.running);
         player.setRunEnergy(this.runEnergy);
@@ -895,7 +896,7 @@ export class PlayerSave {
         playerSave.autocastDefensive = swapping ? false : player.getCombat().isAutocastDefensive();
         playerSave.autoRetaliate = player.autoRetaliateReturn();
         playerSave.audioSettings = { ...player.getAudioSettings() };
-        playerSave.hasVengeance = player.hasVengeanceReturn();
+        playerSave.hasVengeance = false; // Ends on logging out (see applyToPlayer).
         playerSave.lastVengeanceTimer = player.getVengeanceTimer().secondsRemaining();
         playerSave.running = player.isRunningReturn();
         playerSave.runEnergy = player.getRunEnergy();

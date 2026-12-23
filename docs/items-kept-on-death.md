@@ -88,11 +88,33 @@ The bonecrusher necklace is untradeable. When an unkept one is lost on a PvP dea
 
 ## Cleaning-cloth weapon recolours (Wiki and cache)
 
-An unprotected volcanic/frozen abyssal whip or painted dark bow lost to another player drops its base weapon and destroys the mix/paint. This follows [Items Kept on Death, revision 15403330](https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15403330), under tradeable recolours. The existing death ranking, skull/Protect Item, safe-death and preset-item policies still decide whether a copy is lost; this does not change other ornament kits or Vesta's equipment.
+An unprotected volcanic/frozen abyssal whip or painted dark bow lost to another player drops its base weapon and destroys the mix/paint. This follows [Items Kept on Death, revision 15403330](https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15403330), under tradeable recolours. The existing death ranking, skull/Protect Item, safe-death and preset-item policies still decide whether a copy is lost; other ornament kits come back ([below](#ornamented-items)).
 
 The TSPS-owned ornament table maps blue/green/yellow/white paint to current-cache dark bows 12766/12765/12767/12768. The former yellow/white results 15072/15074 are cache placeholders, not equipped bows. The same item changes to its base, preserving quantity and metadata; ordinary death routing decides the floor/key owner. Loot Keys collects after item conversions/destruction so its supply/value filter sees the final base. A captured killer leaving the area during the death animation does not undo the loss. The PvP preview marks these unprotected copies as lost even at Wilderness level zero.
 
 Refs #6002 partially: the six cleaning-cloth recolours and their paint inputs only. Other reported equipment families and the whole Bounty Hunter/PvP report remain open. Focused checks cover actual fatal-hit/World death routing, protection, PvM, global PvP and the real Bounty Hunter arena-pair contract; these are not a whole-mode gameplay audit.
+
+## Ornamented items
+
+An unprotected ornamented item lost on a [PvP death](#which-deaths-are-pvp-deaths) comes apart as its Dismantle option would have it, into the plain item and the kit. Each is then lost by its own rule ([Items Kept on Death, revision 15433911](https://oldschool.runescape.wiki/w/Items_Kept_on_Death?oldid=15433911), Mechanics table; [Elder chaos robes ornament kit, revision 15333757](https://oldschool.runescape.wiki/w/Elder_chaos_robes_ornament_kit?oldid=15333757): "the item will be lost to the killer but the kit will be sent to the gravestone").
+
+- **The kit** goes to the killer when it is tradeable (an Armadyl godsword ornament kit). The victim keeps an untradeable one (elder chaos robes, heavy ballista, elder maul and the Bounty Hunter ornament kit). On live it goes to a gravestone; a PvP death here has none, so it stays in the inventory as other untradeable items do.
+- **The plain item** goes to the killer when it is tradeable. An untradeable one follows its own rule: a Fighter torso (or) or a Void piece (or) leaves the victim the broken plain item and the killer its repair cost ([broken items](broken-items.md)). Charges and other metadata stay on the plain item, and an ornamented Barrows piece breaks as a plain one does.
+- **How:** `OrnamentKits.plugin.js` answers `player-death:components` { player, killer, item, components }, which the death asks for each unkept item. Other content can answer it too; `deathComponents` in `item-gameplay.json` is its first answer.
+- **The preview** of a PvP death shows an ornamented item as it shows the plain one.
+- Before, every ornamented item with an untradeable form stayed whole with the victim, and the killer got nothing for it.
+- **Not covered:** items whose kit, dye or paint is not given back when they are dismantled here (`refund` in `ornament-kits.json`): the dark graceful dye, recoloured graceful, Osmumten's fang (or), Elidinis' ward (or), the Masori assembler, imbued god capes with ancient fabric, Sanguine torva, the upgraded dragon pickaxe, the steam and lava staffs, the ward upgrades, the granite clamp, the abyssal dyes and the purifying sigils. They stay as they were.
+
+## Bounty Hunter equipment
+
+`BountyHunterDeath.plugin.js`, prices and pairs in `plugins/items/data/bounty-hunter-death.json`, for an unprotected item on a [PvP death](#which-deaths-are-pvp-deaths) ([Bounty Hunter, revision 15436975](https://oldschool.runescape.wiki/w/Bounty_Hunter?oldid=15436975)):
+
+- **Activated Ancient Warriors' equipment (bh):** "the coins used to activate the item are given to the killer, and players are left with the inactive item". Vesta's longsword is 50,000,000 coins, Statius's warhammer and Morrigan's javelin 10,000,000, every other piece 5,000,000 and every corrupted piece 1,500,000 (each item's own Wiki page). The Wiki marks the 50,000,000 as needing a citation; no other figure is given.
+- **Imbued weapons (bh):** the dark bow, barrelchest anchor, dragon mace, dragon longsword and abyssal dagger: "the imbue scroll is kept, but the weapon is lost". The killer gets the plain weapon, and the victim keeps the scroll. A plain barrelchest anchor is a [quest reward](#quest-rewards-that-become-coins-wiki-items-kept-on-death-barrows-gloves-barrelchest-anchor), so it becomes 230,000 coins.
+- **A loot key** holds the coins and the weapon. **Preset copies** leave nothing. **A bot** follows the same rules as a player, and its kill of another bot pays no coins where its plan withholds currency (`noBotDrops`).
+- **The preview** of a PvP death marks an imbued weapon lost and counts an activated item at its activation coins.
+- Before, all of it stayed whole with the victim, and the killer got nothing for it.
+- **Not covered:** the item options themselves. Activate, Uncharge, Dismantle and using a scroll on a weapon do nothing yet, so only presets, bots and owners have this equipment.
 
 ## Special attack graphics (cache)
 

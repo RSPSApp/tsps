@@ -1414,7 +1414,9 @@ that live reads the completion rather than the cape is inferred, as both changed
   on live (human_fairy_vanish, fairy_flower_ring, synth 1098, the move 3 ticks later; level 20
   Wilderness, Wiki). Tool Leprechauns lists them in interface 187's menu (no recording: ours, as the
   trees'), each named after its nearest fairy ring (ours). Last-destination repeats the last with
-  the same cast. Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
+  the same cast; after a ring it lands on the ring's centre, as the ring did, though that tile is
+  solid to the movement queue (the relics' teleports otherwise land on the nearest open tile).
+  Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
 - **Globetrotter** (Trailblazer Reloaded tier 2): the pendant's Nexus goes to the spellbooks'
   teleports (standard, ancient, lunar, Arceuus, and the house when the character owns one: not
   a Last-destination, which could not enter it), its
@@ -3353,9 +3355,9 @@ passives left out above (clue-step progress), the boosted sources their own plug
 about, and Shattered Relics' rules (see its section). Each is its own item on the progress tracker.
 Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).
 
-The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
-house's league hall, which this server doesn't build yet, so the scroll's options answer only where
-the loc exists.
+The POH League hall's trophy case opens the same trophies screen as the Leagues Tutor
+(`league_trophies` 447). Pedestals hold a displayed trophy, which still counts as held so Take
+cannot duplicate it. The accomplishment scroll's options answer in that room.
 
 The cache's "League Skill Cape Shop" (652) is not a shop: its only script (3201) creates 22 tiny
 cape items and prints "Loading: <cape>" for each, a model preloader. Nothing sells through it, and

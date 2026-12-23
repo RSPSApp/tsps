@@ -153,6 +153,6 @@
   {"key":"LEAGUE_BANNER_STAND","objectIds":[41028],"buildables":["BANNER_STAND","ORNATE_BANNER_STAND"]},
   {"key":"LEAGUE_OUTFIT_STAND","objectIds":[41029],"buildables":["OAK_OUTFIT_STAND","MAHOGANY_OUTFIT_STAND"]},
   {"key":"LEAGUE_STATUE","objectIds":[41030],"buildables":["LEAGUE_STATUE","ORNATE_LEAGUE_STATUE","TRAILBLAZER_GLOBE"]},
-  {"key":"LEAGUE_RUG","objectIds":[41031,41032,41033],"buildables":["LEAGUE_HALL_RUG","LEAGUE_OPULENT_RUG"]},
+  {"key":"LEAGUE_RUG","objectIds":[41031,41032,41033],"buildables":["LEAGUE_HALL_RUG","TRAILBLAZER_RUG","LEAGUE_OPULENT_RUG","LEAGUE_RUG"]},
   {"key":"LEAGUE_SCROLL","objectIds":[41034],"buildables":["LEAGUE_ACCOMPLISHMENT_SCROLL"]}
 ]

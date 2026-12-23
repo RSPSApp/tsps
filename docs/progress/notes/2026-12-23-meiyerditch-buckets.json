@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Darkness of Hallowvale",
+  "note": "2026-12-23, branch fix/ground-spawn-variants: the 38 buckets around Meiyerditch are the ones that can't be taken (items 9660 and 9659), as the recordings show; they were ordinary buckets. Take gives the recorded refusal (rsprox.net 395) and Telekinetic Grab the Wiki's. No step of the quest uses a bucket. Verified by server/tests/import-ground-spawns.test.mjs and server/tests/display-ground-spawns.test.cjs. Task statuses are unchanged."
+}

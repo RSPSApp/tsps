@@ -1293,10 +1293,14 @@ function dropFor(player, npc, npcId, location, damagers = []) {
   pluginApi.emitCustomEvent("npc-drops:generated", event);
   if (event.handled) return drops.length;
   // Where the loot lands; a boss whose body is out of reach (Zulrah) moves it under the killer,
-  // and `public` gives it to everyone at once (the Chambers of Xeric).
-  const where = { player, npc, npcId, location, public: false };
+  // and `public` gives it to everyone at once (the Chambers of Xeric). `area` is the instance it lies in, the
+  // killer's own unless answered; null is the open world (a kill that finishes after its player has left). `exit` is
+  // where loot in an instance goes if that instance closes within EXIT_TICKS.
+  const where = { player, npc, npcId, location, public: false, area: undefined, exit: undefined };
   pluginApi.emitCustomEvent("npc-drops:location", where);
-  const items = placeDrops(player, drops, where.location, where.public === true ? { public: true } : {});
+  const landed = [];
+  const items = placeDrops(player, drops, where.location, where.public === true ? { public: true } : {}, where.area, landed);
+  keepForExit(player, landed, where);
   reportLoot(player, npcId, drops);
   // After every `npc-drops:generated` listener ran and the loot lies on the ground: `items` are the placed piles,
   // for a plugin that takes them through the ground pickup path (the League minion's auto-loot).
@@ -1342,9 +1346,10 @@ function droppedItemId(drop) {
  * Puts rolled drops on the ground for `player` (noted where the table says), or auto-collected items in the
  * pack (including currency when a worn ring of wealth has Coin collection on). A drop may carry its own `ground`
  * ({ goesGlobal, despawnDelay }, as ItemOnGroundManager.registerLocation takes them) for a stack
- * that lies longer or stays the killer's; every other drop keeps the placement's options. Returns the placed piles.
+ * that lies longer or stays the killer's; every other drop keeps the placement's options. Returns the placed piles;
+ * `landed` gets every pile a drop ended up in, those already there included.
  */
-function placeDrops(player, drops, location, placement = {}) {
+function placeDrops(player, drops, location, placement = {}, area = undefined, landed = []) {
   const placed = [];
   for (const drop of drops) {
     if (!validDrop(drop)) {
@@ -1361,22 +1366,53 @@ function placeDrops(player, drops, location, placement = {}) {
       if (amount <= 0) continue;
     }
     const itemId = droppedItemId(drop);
-    const lifetime = dropLifetime(player, itemId, options);
+    const lifetime = dropLifetime(player, itemId, options, area);
     const item = new Item(itemId, amount);
     const stackable = item.getDefinition && item.getDefinition()
       ? item.getDefinition().isStackable()
       : false;
     if (stackable) {
       // A stackable drop merges into the player's own stack on that tile: only a pile the kill made is reported.
-      const pile = itemOnGroundManager.registerLocation(player, item, location, undefined, lifetime);
+      const pile = itemOnGroundManager.registerLocation(player, item, location, area, lifetime);
       if (pile?.getItem?.() === item) placed.push(pile);
+      if (pile) landed.push(pile);
     } else {
       for (let i = 0; i < amount; i++) {
-        placed.push(itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, undefined, lifetime));
+        const pile = itemOnGroundManager.registerLocation(player, new Item(itemId, 1), location, area, lifetime);
+        placed.push(pile);
+        if (pile) landed.push(pile);
       }
     }
   }
   return placed;
+}
+
+/** A player already on the way out as the loot falls (a teleport under way, a logout) is gone within these ticks. */
+const EXIT_TICKS = 5;
+/** Each instance's fresh loot: [{ piles, exit, cycle }]. */
+const leavable = new WeakMap();
+
+/** Remembers loot that fell in an instance with an `exit`: see {@link instanceClosing}. */
+function keepForExit(player, piles, { area = player.getPrivateArea?.(), exit }) {
+  if (!area || !exit || !piles.length) return;
+  const cycle = pluginApi.core.World.getProcessCycle();
+  const fresh = (leavable.get(area) ?? []).filter((loot) => cycle - loot.cycle <= EXIT_TICKS);
+  leavable.set(area, [...fresh, { piles, exit, cycle }]);
+}
+
+/** "private-area:closing": loot that has only just fallen goes to its exit, in the open world; older loot goes with the instance. */
+function instanceClosing({ area }) {
+  const loot = leavable.get(area);
+  if (!loot) return;
+  leavable.delete(area);
+  const cycle = pluginApi.core.World.getProcessCycle();
+  const lying = new Set(pluginApi.core.World.getItems());
+  for (const { piles, exit, cycle: fell } of loot) {
+    if (cycle - fell > EXIT_TICKS) continue;
+    for (const pile of new Set(piles)) {
+      if (lying.delete(pile) && !pile.isPendingRemoval() && pile.getPrivateArea() === area) itemOnGroundManager.relocate(pile, exit.clone(), null);
+    }
+  }
 }
 
 /**
@@ -1404,12 +1440,14 @@ function groundOptions(event) {
 }
 
 /**
- * "npc-drops:place" { player, drops, location, npcId? }: drops rolled elsewhere, put down as a kill's. With `npcId`
- * (the kill a share or a separate roll belongs to: a Wilderness boss's share, Dusk, Zalcano) the loot tracker hears
+ * "npc-drops:place" { player, drops, location, area?, exit?, npcId? }: drops rolled elsewhere, put down as a
+ * kill's (`area` and `exit` as on "npc-drops:location"). With `npcId` (the kill a share or a separate roll belongs to: a Wilderness boss's share, Dusk, Zalcano) the loot tracker hears
  * it as that kill's, as it does every NPC kill's.
  */
-function placeRolled({ player, drops, location, npcId }) {
-  placeDrops(player, drops, location);
+function placeRolled({ player, drops, location, area, exit, npcId }) {
+  const landed = [];
+  placeDrops(player, drops, location, {}, area, landed);
+  keepForExit(player, landed, { area, exit });
   if (Number.isInteger(npcId)) reportLoot(player, npcId, drops);
 }
 
@@ -1474,6 +1512,7 @@ module.exports = {
       request.drops.push(...rollTable(table, request.player, npc, killContext(request.player, npc), source));
     });
     api.onCustomEvent("npc-drops:place", placeRolled);
+    api.onCustomEvent("private-area:closing", instanceClosing);
     api.onCustomEvent("npc-drops:ground-options", groundOptions);
     api.onCustomEvent("npc-drops:report", reportRolled);
 

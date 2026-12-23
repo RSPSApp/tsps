@@ -46,7 +46,7 @@ The plugin lives under `areas/` so that its door and ladder handlers run before 
   - Basement cyclopes drop the dragon defender at 1/100.
   - `NpcDrops` emits `npc-drops:roll`, and the plugin removes the dump's flat defender entries and adds the right one.
   - Ranged and magic do no damage to the guild's cyclopes or animated armour.
-- **Skillcapes:** Ajjat (Attack) and Sloane (Strength) sell their cape and hood for 99,000 coins at 99, through the Skillcapes plugin (docs/skillcapes.md). Kamfreena lets an Attack or max cape in without tokens.
+- **Skillcapes:** Ajjat (Attack) and Sloane (Strength) sell their cape and hood for 99,000 coins at 99, through the Skillcapes plugin (docs/skillcapes.md). Kamfreena lets an Attack or max cape in without tokens. Remove is refused inside; whoever changes it there for a cape that isn't free is shown out once out of combat (Wiki, Attack cape).
 - **Overheads:** Shanomi speaks in order every 15 ticks, Kamfreena at random every 50, and Jimmy while kegs are balanced.
 
 ## Data fixes

@@ -3,6 +3,7 @@
 const { api, Animation, CacheDefinitions, ChatType, CountdownTask, HitDamage, HitMask, PluginManager, MapObjects, Item, PlayerStatus, TaskManager, World } = require("./Core.Construction");
 const Ids = require("./Ids.Construction");
 const House = require("./House.Construction");
+const Menu = require("./Menu.Construction");
 const PetForms = require("./PetForms.Construction");
 const { examineItem } = require("../../../src/main/typescript/elvarg/game/content/ExaminePrice");
 
@@ -114,6 +115,21 @@ function extrasCount(player) {
 function held(player) {
   const base = extrasBase();
   return new Set([...stored(player), ...extras(player).flatMap((id, slot) => (id === null ? [] : [base + slot]))]);
+}
+
+/**
+ * Why a pet house can't be removed while pets are stored, or null (rsprox.net 2779 tick 1122, 2793 tick 94; rev 229).
+ * As for the room, a message box before any question.
+ */
+function furnitureRemovalProblem(player, furniture) {
+  if (!player || !(furniture.buildableKey in EXTRAS.houseLimits) || held(player).size === 0) return null;
+  return Menu.messageBox("You can't remove the pet house while there are pets in it.");
+}
+
+/** Why a menagerie can't be removed while pets are stored, or null (rsprox.net 2793 tick 62). */
+function roomRemovalProblem(player, room) {
+  if (!player || !MENAGERIE_ROOMS.has(room.roomKey) || held(player).size === 0) return null;
+  return Menu.messageBox("You must remove all pets from the room before removing the room itself.");
 }
 
 function storedPet(player, slot) {
@@ -501,4 +517,4 @@ function attachMenagerie(api) {
   api.onPlayerDisconnect(clearPending);
 }
 
-Object.assign(module.exports, { attachMenagerie, refreshPets });
+Object.assign(module.exports, { attachMenagerie, refreshPets, furnitureRemovalProblem, roomRemovalProblem });

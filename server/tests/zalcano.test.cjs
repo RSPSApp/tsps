@@ -982,3 +982,24 @@ test('a league boost raises the shard and seed chances on Zalcano\'s own rolls; 
   assert.deepEqual(drops(boost(name(items.toolSeed), 5), () => 0.0049).filter((id) => id === items.uncutOnyx || id === items.toolSeed), [items.toolSeed], 'a 5x league boost rolls the seed');
   assert.deepEqual(drops(boost(name(items.toolSeed), 1), () => 0.0049).filter((id) => id === items.uncutOnyx || id === items.toolSeed), [items.uncutOnyx], 'a multiplier of 1 changes nothing');
 });
+
+test("a league that locks Zalcano refuses the way in, never the way out", () => {
+  const api = Common.api;
+  const asked = [];
+  Common.init({ ...api, core: Common.core, emitCustomEvent: (name, query) => {
+    if (name === 'league:boss-locked') { asked.push(query.name); query.locked = true; }
+  } });
+  try {
+    const player = fakePlayer();
+    player.moveTo(Common.toLocation(Common.data.prison.barrierNorth));
+    player.setAttribute?.('zalcano:skip-warning', true);
+    Prison.pass({ player, objectId: Common.ids.locs.barrier });
+    assert.deepEqual(at(player), Common.data.prison.barrierNorth);
+    assert.deepEqual(asked, ['Zalcano']);
+    player.moveTo(Common.toLocation(Common.data.prison.barrierSouth));
+    Prison.pass({ player, objectId: Common.ids.locs.barrier });
+    assert.deepEqual(at(player), Common.data.prison.barrierNorth, 'out');
+  } finally {
+    Common.init(api);
+  }
+});

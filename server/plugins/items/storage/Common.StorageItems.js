@@ -272,7 +272,7 @@ function emptyToBank(player, family, { filter, bulk = false } = {}) {
     if (filter && !filter(entry.id)) continue;
     if (bulk && entry.id >= core.CacheDefinitions.getCounts().items) continue;
     const item = new core.Item(entry.id, entry.amount);
-    if (bulk && api.emitCanBankItem(player, item, { quiet: true }) === false) continue;
+    if (api.emitCanBankItem(player, item, { quiet: bulk }) === false) continue;
     const tab = player.getBank(Bank.getTabForItem(player, entry.id));
     const accepted = tab.getAddableAmount(item);
     if (accepted <= 0) continue;

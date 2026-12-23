@@ -308,6 +308,8 @@ class VerzikRoom extends Raid.Room {
 
   destroy() {
     this.clearLooseDawnbringers();
+    // The first through her door ends the room, and those still in the arena need it to follow. It goes with the raid's area.
+    this.objects = this.objects.filter((object) => object !== this.treasureDoor);
     super.destroy();
   }
 
@@ -403,7 +405,7 @@ class VerzikRoom extends Raid.Room {
       this.later(5, () => {
         Shared.core().ObjectManager.deregister(throne, true);
         this.objects = this.objects.filter((object) => object !== throne);
-        this.placeObject(exit.id, exit, exit.type, exit.face);
+        this.treasureDoor = this.placeObject(exit.id, exit, exit.type, exit.face);
       });
     }
     for (const task of ["Perfect Verzik", "Pop It", "Nylo Sniper", "Harder Mode III"]) {

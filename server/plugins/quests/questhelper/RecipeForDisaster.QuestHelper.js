@@ -196,7 +196,7 @@ function createRfdRenderer({core, getQuests}) {
           case 64:
             points(107);
             ['family_crest', 'heroes_quest', 'lost_city', 'merlins_crystal', 'shield_of_arrav', 'dragon_slayer_i', 'shilo_village', 'jungle_potion', 'druidic_ritual', 'underground_pass', 'biohazard', 'plague_city', 'waterfall_quest'].forEach(needsQuest);
-            need("Legends' Quest: Kharazi access (stage 5)", (quests.find(q => q.key === 'legends_quest')?.getStage(player) ?? 0) >= 5); break;
+            need("Legends' Quest: started (Kharazi access)", quests.find(q => q.key === 'legends_quest')?.isStarted(player) === true); break;
           case 128: skill('Cooking', 70); skill('Agility', 48); needsQuest('monkey_madness_i'); break;
         }
         if (failedRequirements()) return step('rescue-requirements', `Meet the listed requirements before asking Aris about freeing ${rescue[2]}.`, [aris()]);

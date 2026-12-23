@@ -437,9 +437,16 @@ function rankedWorld() {
   return Common.core.WorldDefinition.isMembersWorld();
 }
 
+/** Says so and returns true where the arena is shut to the player (a league). */
+function refusedClosed(player) {
+  if (!Common.arenaClosed(player)) return false;
+  player.sendMessage("The PvP Arena is not available on a League world.");
+  return true;
+}
+
 /** Sign up: the group answers a tick later ("Requesting..."), and pairing goes on. */
 function signUp(player) {
-  if (!rankedWorld() || signedUp.has(player) || matchOf.has(player)) return;
+  if (!rankedWorld() || signedUp.has(player) || matchOf.has(player) || refusedClosed(player)) return;
   Group.join(player, () => {
     signedUp.set(player, Common.core.World.getProcessCycle());
     Common.varbit(player, "pvpa_affinitystatus", SIGNED_UP);
@@ -503,6 +510,7 @@ function openPvpArena(event) {
   // Ranked play is members-only; a free world has no ranked panel (what live shows there isn't recorded).
   if (!rankedWorld()) return;
   event.handled = true;
+  if (refusedClosed(event.player)) return;
   pluginApi.emitCustomEvent("side-channels:replace-grouping", {
     player: event.player, group: Common.interfaceId(SIDEPANEL), onMount: () => mountPanel(event.player),
   });
@@ -514,6 +522,7 @@ function upstairs(player) {
 
 /** Find: the groups (only the Duels group plays here). */
 function find(player) {
+  if (refusedClosed(player)) return;
   pluginApi.sendMultiChatboxPrompt(player, Common.message("findTitle"),
     Common.message("groupTournaments"), () => player.sendMessage(Common.message("noTournaments")),
     Common.message("groupDuels"), () => Group.view(player),

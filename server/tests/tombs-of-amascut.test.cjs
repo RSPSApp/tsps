@@ -51,7 +51,7 @@ test('reward points: a 5,000 start, room points capped and added on completion, 
   const room = { def: { key: 'CRONDIS_PUZZLE', puzzle: true, path: 'CRONDIS' } };
   const members = new Map([[a, { points: 5000, roomPoints: 0, roomScores: [], tallies: {} }], [b, { points: 5000, roomPoints: 0, roomScores: [], tallies: {} }]]);
   const raid = Object.assign(Object.create(Raid.prototype), {
-    players: [a, b], members, member: (player) => members.get(player), roomFor: () => room,
+    players: [a, b], members, totalTicks: -1, member: (player) => members.get(player), roomFor: () => room,
   });
   raid.addPoints(a, 25000);
   raid.addPoints(b, 1000);
@@ -87,10 +87,10 @@ test('::toaskiptoreward can force a unique and the pet to one player', () => {
   Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: () => {} });
   const playerStub = () => {
     const attributes = new Map();
-    const empty = { contains: () => false };
+    const empty = { contains: () => false, getAmount: () => 0 };
     return {
       getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     };
   };
   const a = playerStub();
@@ -142,10 +142,10 @@ test('the collection log gets the loot when it is claimed (as in OSRS), once; th
   Shared.bind({ core: PluginManager.getCoreApi(), emitCustomEvent: (name, event) => events.push({ name, ...event, drops: event.drops && [...event.drops] }) });
   const playerStub = () => {
     const attributes = new Map();
-    const empty = { contains: () => false };
+    const empty = { contains: () => false, getAmount: () => 0 };
     return {
       getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+      getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     };
   };
   const a = playerStub();
@@ -208,12 +208,12 @@ test("boss drops (Wiki): the capture book for those without it, the trophy for t
     emitCustomEvent: (name, event) => events.push({ name, ...event }),
   });
   const player = (name, { varbit = 0, banked = false } = {}) => {
-    const none = { contains: () => false };
+    const none = { contains: () => false, getAmount: () => 0 };
     return {
       name,
       getPacketSender: () => ({ getVarbit: () => varbit }),
-      getInventory: () => none,
-      getBank: () => ({ contains: () => banked }),
+      getInventory: () => none, getEquipment: () => none,
+      getBanks: () => [{ getAmount: () => (banked ? 1 : 0) }],
     };
   };
   const a = player('a');
@@ -1109,14 +1109,14 @@ function toaApi(events = []) {
 
 function playerStub(name = 'a') {
   const attributes = new Map();
-  const empty = { contains: () => false, getValidItems: () => [] };
+  const empty = { contains: () => false, getAmount: () => 0, getValidItems: () => [] };
   const messages = [];
   const varbits = new Map();
   return {
     name, messages, varbits,
     getUsername: () => name,
     getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-    getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+    getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
     sendMessage: (message) => messages.push(message),
     getPacketSender: () => ({ sendVarbit: (id, value) => varbits.set(id, value) }),
   };
@@ -7716,6 +7716,7 @@ test('a shield form’s HUD is drawn blue and carries the shield already gone', 
   require('../plugins/interface/BossHud.plugin').register({
     core: require('../dist/plugins/PluginManager').PluginManager.getCoreApi(),
     onCustomEvent: (name, handler) => handlers.set(name, handler),
+    onPlayerLogout() {},
   });
   hud = (name, event) => handlers.get(name)?.(event);
 
@@ -7813,10 +7814,10 @@ test('a league unique at raid level 500+ gives every raider one of their own', (
   const sealed = (type, raidLevel) => {
     const players = [0, 1, 2].map(() => {
       const attributes = new Map([['league:type', type]]);
-      const empty = { contains: () => false };
+      const empty = { contains: () => false, getAmount: () => 0 };
       return {
         getAttribute: (key) => attributes.get(key), setAttribute: (key, value) => attributes.set(key, value),
-        getProfile: () => 'league', getInventory: () => empty, getEquipment: () => empty, getBank: () => empty,
+        getProfile: () => 'league', getInventory: () => empty, getEquipment: () => empty, getBank: () => empty, getBanks: () => [],
       };
     });
     Rewards.rollRaidLoot({

@@ -140,7 +140,7 @@ how to record the result is in [_template/README.md](_template/README.md).
 | [Scrambled!](scrambled/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 3 |
 | [Sea Slug](sea-slug/README.md) | ✅ passed | 2026-11-10 | agent | claude-opus-5-5 | 3 |
 | [Secrets of the North](secrets-of-the-north/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 |  |
-| Shades of Mort'ton | untested |  |  |  |  |
+| [Shades of Mort'ton](shades-of-mortton/README.md) | untested |  |  |  | 1 |
 | [Shadow of the Storm](shadow-of-the-storm/README.md) | 🔄 in progress | 2026-11-24 | agent | claude-opus-5-5 |  |
 | [Shadows of Custodia](shadows-of-custodia/README.md) | 🔁 needs recheck | 2026-12-01 | agent | claude-sonnet-5-5 | 2 |
 | [Sheep Herder](sheep-herder/README.md) | ✅ passed | 2026-12-22 | agent | claude-opus-5-6 | 3 |

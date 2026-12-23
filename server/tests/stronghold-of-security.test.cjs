@@ -121,7 +121,11 @@ function createPlayer({ x = 2040, y = 5244, combat = 3, free = 28 } = {}) {
 
 const runTicks = (n = 1) => { for (let i = 0; i < n; i++) for (const task of tasks.filter((t) => t.isRunning())) task.tick(); };
 const door = (x, y) => (MapObjects.mapObjects.get(MapObjects.getHash(x, y, 0)) ?? []).find((o) => o.getType() === 0);
-const openDoor = (player, object) => Doors.open({ player, object, definition: { getName: () => CacheDefinitions.getObject(object.getId()).name } });
+/** Opens a door as a player already standing at it (no arrive delay). */
+const openDoor = (player, object) => {
+  player.getMovementQueue().didMovePreviousCycle = () => false;
+  return Doors.open({ player, object, definition: { getName: () => CacheDefinitions.getObject(object.getId()).name } });
+};
 
 test("the data: every object and boot item as the cache names it, 33 questions with responses", () => {
   const name = (id) => CacheDefinitions.getObject(id).name;
@@ -193,7 +197,10 @@ test("as captured: leaving the gap asks; any answer gives its response and opens
   assert.match(player.log.at(-1), /^say Rickety Door\|/);
   player.log.length = 0;
   player.next();
-  assert.deepEqual(player.log, ["close", "varbit 12393=1", "anim 4282", "move 2040,5244,0"], "even a wrong answer passes");
+  assert.deepEqual(player.log, ["close", "varbit 12393=1", "anim 4282"], "even a wrong answer passes");
+  player.log.length = 0;
+  runTicks();
+  assert.deepEqual(player.log, ["move 2040,5244,0"], "a tick later (rsprox 911377, ticks 2730-2731)");
   player.log.length = 0;
   runTicks();
   assert.deepEqual(player.log, ["varbit 12393=0", "anim 4283"]);

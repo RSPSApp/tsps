@@ -3,7 +3,7 @@
 // The `actions` group. One class per core it is installed on (Install.PlayerSdk.js joins them).
 // Topic: Banks and shops
 
-const { BANK_NOTE_VARBIT, CANT_REACH, Messages, fail, isRegExp, ok, pickByName } = require("../../runtime/PlayerActions.PlayerSdk").shared;
+const { BANK_NOTE_VARBIT, CANT_REACH, fail, isRegExp, ok } = require("../../runtime/PlayerActions.PlayerSdk").shared;
 
 // Installed on PlayerActions by PlayerActions.PlayerSdk.js, which holds the class, its state and its shared helpers.
 class ActionsActionsBanksShops {
@@ -107,60 +107,67 @@ class ActionsActionsBanksShops {
     return this.closeInterface();
   }
 
-  /** Deposit matching items; amount -1 (or "all") deposits every one. */
+  /** Deposit an item (a string is its whole name, a RegExp as written); amount -1 (or "all") deposits every one. Success is items seen leaving the inventory: `deposited` says how many. */
   async depositItem(target, amount = -1) {
     const box = !this.sdk.client.read.isBankOpen() && this._depositBoxOpen();
     if (!this.sdk.client.read.isBankOpen() && !box) return fail("bank_closed", "Neither the bank nor a deposit box is open");
-    const item = this._inv(target);
-    if (!item) return fail("no_item", `No ${target} in the inventory`);
+    const [item] = this._held(target);
+    if (!item) return fail("no_item", `No ${target?.name ?? target} in the inventory`);
     const deposit = amount === -1 ? "all" : amount;
+    const before = this._countIds(item.id);
     if (box) {
       // The deposit box's items (bank_depositbox:inventory): op2-6 are Deposit-1, 5, 10, X and All (cache script bank_depositbox_drawslot).
       const op = { 1: 2, 5: 3, 10: 4, all: 6 }[deposit] ?? 5;
       this.sdk.client.write.clickComponentWithOption(this.sdk.data.cache.component("bank_depositbox:inventory"), op, item.slot, item.id);
       if (op === 5) this.sdk.client.write.countDialog(deposit); // Deposit-X: type the amount the prompt asks for
-      await this.sdk.client.actions.waitForTicks(1);
-      return ok(`Deposited ${item.name}`, { item });
+    } else {
+      this.sdk.client.write.bankDeposit(item.slot, deposit);
+      if (![1, 5, 10, "all"].includes(deposit)) this.sdk.client.write.countDialog(deposit); // Deposit-X: type the amount the prompt asks for
     }
-    this.sdk.client.write.bankDeposit(item.slot, deposit);
-    if (![1, 5, 10, "all"].includes(deposit)) this.sdk.client.write.countDialog(deposit); // Deposit-X: type the amount the prompt asks for
     await this.sdk.client.actions.waitForTicks(1);
-    return ok(`Deposited ${item.name}`, { item });
+    const deposited = await this._within(3, () => before - this._countIds(item.id));
+    if (!(deposited > 0)) return fail("not_deposited", `Could not deposit ${item.name} (bank full, or the slot is locked?)`, { item });
+    return ok(`Deposited ${deposited} ${item.name}`, { item, deposited });
   }
 
-  /** Deposit the whole inventory into the open bank. */
+  /** Deposit the whole inventory into the open bank (locked slots stay). Success is items seen leaving it, or nothing to deposit. */
   async depositAll() {
-    if (!this.sdk.client.read.isBankOpen() && this._depositBoxOpen()) {
-      this.sdk.client.write.clickComponent(this.sdk.data.cache.component("bank_depositbox:deposit_inv"), 1);
-      await this.sdk.client.actions.waitForTicks(1);
-      return ok("Deposited the inventory");
-    }
-    if (!this.sdk.client.read.isBankOpen()) return fail("bank_closed", "Neither the bank nor a deposit box is open");
-    this.sdk.client.write.bankDepositInventory();
+    const bank = this.sdk.client.read.isBankOpen();
+    if (!bank && !this._depositBoxOpen()) return fail("bank_closed", "Neither the bank nor a deposit box is open");
+    const held = () => this.sdk.client.read.getInventory().reduce((sum, item) => sum + item.count, 0);
+    const before = held();
+    if (before === 0) return ok("The inventory is empty");
+    if (bank) this.sdk.client.write.bankDepositInventory();
+    else this.sdk.client.write.clickComponent(this.sdk.data.cache.component("bank_depositbox:deposit_inv"), 1);
     await this.sdk.client.actions.waitForTicks(1);
+    if (!(await this._within(3, () => held() < before))) return fail("not_deposited", "Nothing was deposited (bank full, or every slot is locked?)");
     return ok("Deposited the inventory");
   }
 
-  /** Withdraw an item from the open bank: an amount, or as notes. */
+  /**
+   * Withdraw an item (a string is its whole name, a RegExp as written) from the open bank: an amount, or as notes. Success is that item seen arriving: `withdrawn` of `requested`
+   * (less when the inventory filled up).
+   */
   async withdrawItem(target, amount = 1, { asNote = false } = {}) {
     if (!this.sdk.client.read.isBankOpen()) return fail("bank_closed", "The bank is not open");
     const item = typeof target === "number" ? this.sdk.client.read.getBankItems().find((entry) => entry.id === target)
-      : typeof target === "object" && !isRegExp(target) ? target : this.sdk.client.read.findBankItem(target);
+      : typeof target === "object" && !isRegExp(target) ? target : this._named(this.sdk.client.read.getBankItems(), target)[0];
     if (!item) return fail("not_in_bank", `No ${target} in the bank`);
     // bankmain:note toggles item/note withdrawal; varbit 3958 is 1 while notes are on.
     if (asNote !== (this.sdk.client.read.getVarbit(BANK_NOTE_VARBIT) === 1)) {
       this.sdk.client.write.clickComponent((this.core.Bank.MAIN_INTERFACE_ID << 16) | this.core.Bank.NOTE_CHILD, 1);
       await this.sdk.client.actions.waitForTicks(1);
     }
-    const before = this.sdk.client.read.getInventory().length;
+    const base = this._unnoted(item.id);
+    const note = this.core.ItemDefinition.forId(base)?.getNoteId?.() ?? -1;
+    const ids = note > 0 ? [base, note] : [base]; // what arrives is the item, or its note while notes are on
+    const before = this._countIds(...ids);
+    const requested = amount === "all" || amount === -1 ? item.count : Math.min(amount, item.count);
     this.sdk.client.write.bankWithdraw(item.slot, amount);
     if (![1, 5, 10, "all", -1].includes(amount)) this.sdk.client.write.countDialog(amount); // Withdraw-X: type the amount the prompt asks for
-    try {
-      await this.sdk.client.actions.waitForCondition((sdk) => sdk.client.read.getInventory().length !== before || sdk.client.read.countInventoryItems(item.name) > 0, 3);
-      return ok(`Withdrew ${item.name}`, { item });
-    } catch {
-      return fail("not_withdrawn", `Could not withdraw ${item.name} (inventory full?)`, { item });
-    }
+    const withdrawn = await this._within(3, () => Math.max(0, this._countIds(...ids) - before));
+    if (!withdrawn) return fail("not_withdrawn", `Could not withdraw ${item.name} (inventory full?)`, { item, requested });
+    return ok(`Withdrew ${withdrawn} ${item.name}`, { item, withdrawn, requested });
   }
 
   /** Open a shop by its keeper (name or pattern), walking to them. */
@@ -185,35 +192,42 @@ class ActionsActionsBanksShops {
     return this.closeInterface();
   }
 
-  /** Buy `amount` of a stock item in 50/10/5/1 clicks. */
+  /** Buy `amount` of a stock item (a string is its whole name, a RegExp as written) in 50/10/5/1 clicks (at most 50 clicks; more is refused before the first). */
   async buyFromShop(target, amount = 1) {
     const shop = this.sdk.client.read.getShop();
     if (!shop) return fail("shop_closed", "No shop is open");
-    const stock = typeof target === "object" && !isRegExp(target) ? target : pickByName(shop.items, target);
+    const stock = typeof target === "object" && !isRegExp(target) ? target : this._named(shop.items, target)[0];
     if (!stock) return fail("not_stocked", `The shop has no ${target}`);
-    const before = this.sdk.client.read.countInventoryItems(stock.name);
-    for (const clicks of Messages.splitClicks(amount)) {
+    const clickSizes = this._shopClicks(amount);
+    if (!Array.isArray(clickSizes)) return clickSizes;
+    const before = this._countIds(stock.id);
+    for (const clicks of clickSizes) {
       this.sdk.client.write.shopBuy(stock.slot, clicks);
       await this.sdk.client.actions.waitForTicks(1);
     }
-    const bought = this.sdk.client.read.countInventoryItems(stock.name) - before;
+    const bought = this._countIds(stock.id) - before;
     return bought > 0 ? ok(`Bought ${bought} ${stock.name}`, { bought }) : fail("not_bought", `Could not buy ${stock.name} (coins or space?)`);
   }
 
-  /** Sell an amount of an inventory item to the open shop. */
+  /**
+   * Sell an amount of one inventory item to the open shop (at most 50 clicks; more is refused before the first). A string is the
+   * item's whole name, so "Logs" never sells Oak logs; a RegExp, an id or an inventory entry pick as written. The item picked first is
+   * the only one sold and counted, wherever its stack moves.
+   */
   async sellToShop(target, amount = 1) {
     if (!this.sdk.client.read.getShop()) return fail("shop_closed", "No shop is open");
-    const item = this._inv(typeof target === "object" && !isRegExp(target) ? target.name : target);
-    if (!item) return fail("no_item", `No ${target} to sell`);
-    const total = amount === "all" ? this.sdk.client.read.countInventoryItems(item.name) : amount;
-    const before = this.sdk.client.read.countInventoryItems(item.name);
-    for (const clicks of Messages.splitClicks(total)) {
-      const held = this._inv(item.name);
+    const [item] = this._held(target);
+    if (!item) return fail("no_item", `No ${target?.name ?? target} to sell`);
+    const before = this._countIds(item.id);
+    const clickSizes = this._shopClicks(amount === "all" ? before : amount);
+    if (!Array.isArray(clickSizes)) return clickSizes;
+    for (const clicks of clickSizes) {
+      const held = this._held(item).find((entry) => entry.id === item.id);
       if (!held) break;
       this.sdk.client.write.shopSell(held.slot, clicks);
       await this.sdk.client.actions.waitForTicks(1);
     }
-    const sold = before - this.sdk.client.read.countInventoryItems(item.name);
+    const sold = before - this._countIds(item.id);
     return sold > 0 ? ok(`Sold ${sold} ${item.name}`, { sold }) : fail("not_sold", `The shop would not buy ${item.name}`);
   }
 

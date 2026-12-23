@@ -36,7 +36,7 @@ The world-configuration reference is generated from the plugin declarations. On 
 
 ## Perks (`deadman/Perks.DeadmanMode.js`)
 
-Iteration: permanent Deadman (world 345) only. A Deadman character uses Chivalry, Rigour and Augury without their Defence level, keeps God Wars kill count on leaving, earns four times the Pest Control points and is paid 30,000 coins a pyramid top (Wiki: Deadman Mode#Changes, 12 and 26 March 2025, 21 January 2026). Not verified: whether the client's prayer book still greys these prayers out.
+Iteration: permanent Deadman (world 345) only. A Deadman character uses Chivalry, Rigour and Augury without their Defence level, keeps God Wars kill count on leaving, earns four times the Pest Control points and is paid 30,000 coins a pyramid top (Wiki: Deadman Mode#Changes, 12 and 26 March 2025, 21 January 2026). Not verified: whether the client's prayer book still greys these prayers out. A Nightmare staff needs no Hitpoints level (5 August 2026). The Elite Void Knight upgrades without the Hard Western Provinces diary (26 March 2025).
 
 ## Closed minigames (`deadman/Closed.DeadmanMode.js`)
 
@@ -178,6 +178,10 @@ Iteration: permanent Deadman (world 345). The bolt pouch is disabled for a Deadm
 ## Healing and trade (`deadman/Rules.DeadmanMode.js`)
 
 Iteration: permanent Deadman (world 345). Monks and the Emir's Arena nurses don't heal a Deadman character, in their transcripts' Deadman words (`npc-healing:allowed`), and the Elidinis statuette gives no Hitpoints boost (Abbot Langley still heals). A trade is refused within 20 ticks of either side hitting or being hit, except in multi-combat (Wiki: Deadman Mode#Other disabled content and restrictions).
+
+## Deposits after combat (`deadman/Deposits.DeadmanMode.js`)
+
+Iteration: permanent Deadman (world 345). For 24 seconds (40 ticks) after hitting or being hit, a Deadman character can't deposit an item stack worth 20,000 or more in high alchemy value, unless standing in a safe zone (Wiki: Deadman Mode#Changes, 2 September 2026). The refusal line is ours.
 
 ## Closed features (`deadman/Features.DeadmanMode.js`)
 

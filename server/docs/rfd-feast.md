@@ -53,7 +53,7 @@ by capture tick:
 Only the lines live writes to the chat history (11 of them) are logged. The player's
 scripted walks go in the captured straight lines and pass the shut kitchen door, as live
 opens and closes it for the player. The regression in
-`npc-dialogue-event-entrypoints.test.cjs` checks every camera move, chat box, history
+`npc-dialogue-event-entrypoints-feast-pandemonium.test.cjs` checks every camera move, chat box, history
 line, overhead and player tile against the fixture, tick for tick.
 
 `recipe-for-disaster:feast-pending` is set when a new ingredient handover succeeds.

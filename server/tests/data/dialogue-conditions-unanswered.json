@@ -3907,12 +3907,6 @@
     "If the player has a Mint cake": 1
    }
   },
-  "Perdu": {
-   "items": {
-    "If the player does have a parchment in their inventory:": 1,
-    "If the player does not have a parchment in their inventory:": 1
-   }
-  },
   "Perilous Moons": {
    "refused": {
     "If the player is not wearing a ring of Charos(a):": 1,
@@ -4468,12 +4462,6 @@
     "If the player inputs more than 1:": 1
    }
   },
-  "Selim": {
-   "items": {
-    "If the player has no sq'irkjuice in their inventory": 1,
-    "If the player has sq'irkjuice in their inventory": 1
-   }
-  },
   "Seravel": {
    "items": {
     "If the player has at least 25gp:": 2,
@@ -4567,11 +4555,6 @@
    "scene": {
     "If the player is in the Black Arm Gang:": 1,
     "If the player is in the Phoenix Gang:": 1
-   }
-  },
-  "Shilo Village": {
-   "scene": {
-    "Unknown condition:": 1
    }
   },
   "Shipwright Sally": {

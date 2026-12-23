@@ -88,9 +88,13 @@ all of them (`server/plugins/items/skillcapes/MetalAttraction.SkillCapes.js`); i
   the max cape's in recording 3139, ticks 9845-9848 (start) and 10078-10081 (stop); a worn
   accumulator has the same two boxes, and the same first line after each answer (241/911521 t5839,
   t5844 and t18135, 241/911558 t1611-1626).
-- **Interference.** A device finds nothing while a torso from the table above is worn. Each device's
-  page says the device doesn't work with one; the Ava's device page names only the ammunition. The
-  Ranging and max capes still gather in one, though the Ranging cape's page says it is affected too.
+- **Interference.** A device, a Ranging cape or a max cape finds nothing while a torso from the table
+  above is worn: the turn passes. Each device's page says the device doesn't work with one, and both
+  capes' pages say they are affected "like Ava's devices"; the Ava's device page itself names only the
+  ammunition. No recording confirms it. 24 of them, on Leagues V and Grid Master worlds, show a device
+  worn with such a torso for about 273,000 ticks in all and no find, but they have none without the
+  torso either. None shows a cape's turn in one. The max cape's finds in recording 3329 came with a
+  Virtus robe top (t1853) and a Sanguine Torva platebody (t2209) on, both "Compatible" there.
 - Tests: `server/tests/avas-devices-gathering.test.cjs`.
 
 Not confirmed by a recording:

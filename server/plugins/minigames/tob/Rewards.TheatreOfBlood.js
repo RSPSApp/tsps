@@ -157,8 +157,9 @@ function uniqueBoost(player, I) {
  */
 function rollRaid(raid, random = Math.random) {
   const I = Shared.core().ItemIdentifiers;
-  const players = [...raid.players];
-  const members = players.map((player) => raid.member(player));
+  const memberOf = new Map(raid.roll?.() ?? raid.players.map((player) => [player, raid.member(player)]));
+  const players = [...memberOf.keys()];
+  const members = [...memberOf.values()];
   const teamStanding = members.reduce((sum, member) => sum + standing(member), 0) / Math.max(1, members.length);
   const result = new Map();
   let uniqueWinner = null;
@@ -169,7 +170,7 @@ function rollRaid(raid, random = Math.random) {
   const commonScale = (inTarget ? table.targetCommon : table.common) * teamStanding;
   const boosts = new Map(players.map((player) => [player, uniqueBoost(player, I)]));
   const shareOf = (player) => {
-    const member = raid.member(player);
+    const member = memberOf.get(player);
     return standing(member) * Math.max(1, damageDealt(member));
   };
   const shares = players.reduce((sum, player) => sum + shareOf(player), 0);
@@ -197,7 +198,7 @@ function rollRaid(raid, random = Math.random) {
   }
   const commons = commonTable(I);
   for (const player of players) {
-    const member = raid.member(player);
+    const member = memberOf.get(player);
     const loot = [];
     if (uniques.has(player)) {
       // Marked so the party hears of it when its finder first opens the loot (announceUnique).
@@ -292,28 +293,54 @@ function logLoot(player) {
 
 // ------------------------------------------------------------------ the vault
 
+/**
+ * The raid's loot and whose chest is whose, settled once as the party first reaches the vault. By name: a player
+ * who logs out and back in is a new Player, and the chest is still theirs. A member who is logged out at the time has
+ * a place and a roll like everyone else's, `waiting` for their return.
+ */
+function fillVault(raid) {
+  const { loot, uniques } = rollRaid(raid);
+  const slots = new Map([...loot.keys()].map((player, slot) => [player.getUsername(), slot]));
+  const waiting = new Map();
+  for (const [player, items] of loot) {
+    if (raid.players.includes(player)) setLoot(player, items);
+    else waiting.set(player.getUsername(), items);
+  }
+  return { slots, waiting, opened: new Set(), uniqueSlots: new Set([...uniques.keys()].map((player) => slots.get(player.getUsername()))) };
+}
+
+/** Nothing is fought here, so the room never starts. */
 class RewardsRoom extends Raid.Room {
   onBuild() {
-    const raid = this.raid;
-    this.slots = new Map(raid.players.map((player, slot) => [player, slot]));
-    this.opened = new Set();
-    this.chests = [];
-    const { loot, uniques } = rollRaid(raid);
-    for (const [player, items] of loot) setLoot(player, items);
-    this.uniqueSlots = new Set([...uniques.keys()].map((player) => this.slots.get(player)));
-    raid.players.forEach((player, slot) => {
+    this.raid.vault ??= fillVault(this.raid);
+    const { slots, opened, uniqueSlots } = this.raid.vault;
+    Object.assign(this, { slots, opened, uniqueSlots, chests: [] });
+    for (const slot of slots.values()) {
       const chest = CHESTS[slot];
-      if (chest) this.chests[slot] = this.placeObject(chest.id, chest, 10, chest.face);
-    });
+      if (chest) this.chests[slot] = this.placeObject(opened.has(slot) ? this.openedId(slot) : chest.id, chest, 10, chest.face);
+    }
+  }
+
+  openedId(slot) {
+    return this.uniqueSlots.has(slot) ? OPENED.UNIQUE : OPENED.REGULAR;
+  }
+
+  slotOf(player) {
+    return this.slots.get(player.getUsername());
   }
 
   onArrive(player) {
-    this.start();
+    const { waiting } = this.raid.vault;
+    const items = waiting.get(player.getUsername());
+    if (items) {
+      waiting.delete(player.getUsername());
+      setLoot(player, items);
+    }
     this.sendChests(player);
   }
 
   sendChests(player) {
-    const mine = this.slots.get(player);
+    const mine = this.slotOf(player);
     const sender = player.getPacketSender();
     CHESTS.forEach((chest, slot) => {
       const unique = this.uniqueSlots.has(slot);
@@ -324,7 +351,7 @@ class RewardsRoom extends Raid.Room {
 
   /** Open: the player's own chest swings open; Search on an opened one shows the loot. */
   openChest(player, location) {
-    const slot = this.slots.get(player);
+    const slot = this.slotOf(player);
     const index = CHESTS.findIndex((chest) => chest.x === location.x && chest.y === location.y);
     if (index === -1 || !this.chests[index]) return false;
     if (index !== slot) {
@@ -344,7 +371,7 @@ class RewardsRoom extends Raid.Room {
     // unique's line, the collection log's chat line and the loot interface a tick later.
     this.later(1, () => {
       ObjectManager.deregister(this.chests[slot], true);
-      this.chests[slot] = this.placeObject(this.uniqueSlots.has(slot) ? OPENED.UNIQUE : OPENED.REGULAR, chest, 10, chest.face);
+      this.chests[slot] = this.placeObject(this.openedId(slot), chest, 10, chest.face);
     });
     this.later(2, () => openLoot(player));
     return true;
@@ -437,15 +464,17 @@ function bankFor(player, id) {
 function take(player, entry, destination) {
   // Also protect a saved pet reached through a transfer click without reopening the UI.
   if (entry.id === Shared.core().ItemIdentifiers.LIL_ZIK && claimPetLoot(player).has(entry)) return entry.amount;
-  const { Item } = Shared.core();
+  const { Item, ItemDefinition } = Shared.core();
   if (destination === "bank") {
-    const bank = bankFor(player, entry.id);
-    const banked = bank ? bank.getAddableAmount(new Item(entry.id, entry.amount)) : 0;
+    // A bank holds the item itself, never its note, as an ordinary deposit does it.
+    const id = ItemDefinition.forId(entry.id).unNote();
+    const bank = bankFor(player, id);
+    const banked = bank ? bank.getAddableAmount(new Item(id, entry.amount)) : 0;
     if (banked <= 0) {
       player.sendMessage("You need more space in your bank.");
       return 0;
     }
-    bank.add(new Item(entry.id, banked), false);
+    bank.add(new Item(id, banked), false);
     return banked;
   }
   const inventory = player.getInventory();

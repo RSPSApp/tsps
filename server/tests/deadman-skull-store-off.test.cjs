@@ -63,5 +63,6 @@ test("on an ordinary world levelling, caskets, diary tasks and log slots earn no
   PluginManager.emitPlayerLevelUp({ player, skill: core.Skill.MINING, oldLevel: 98, newLevel: 99 });
   PluginManager.emitCustomEvent("treasure-trails:casket-opened", { player, tier: "master" });
   PluginManager.emitCustomEvent("diary:task", { player, diary: "varrock", task: "steal-from-the-tea-stall-in-varrock" });
-  for (const key of ["deadman:skull-points-earned", "deadman:skull-levels", "deadman:skull-clue-tiers"]) assert.equal(player.getAttribute(key), undefined, key);
+  PluginManager.emitNpcDeath({ npc: { getCurrentDefinition: () => ({ getName: () => "Zulrah" }) }, killer: player });
+  for (const key of ["deadman:skull-bosses", "deadman:skull-points-earned", "deadman:skull-levels", "deadman:skull-clue-tiers"]) assert.equal(player.getAttribute(key), undefined, key);
 });

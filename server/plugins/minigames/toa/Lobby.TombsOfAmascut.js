@@ -58,6 +58,7 @@ const NECROPOLIS_ENTRANCE_RADIUS = 8;
 const ATTR_WARNED = "toa:entry-warned";
 const ENTRY_WARNING = "You are about to enter the Tombs of Amascut which is not a safe area. In addition, be aware that the raid uses various flashing effects that may cause discomfort to some users. Are you sure you wish to enter?";
 const REWARDS_WARNING = "A nearby chest contains some uncollected rewards. You should retrieve them before re-entering the Tombs of Amascut. If you enter without retrieving them, they will be destroyed.";
+const LEFT_LOBBY = "You have left the lobby, so you have been removed from your party.";
 // Interface 775: data_a_p/c_p/d_p (each followed by its world column), then per team size
 // data_<n>_p_o, _p_r, _g_o, _g_r from 53; the tabs story (Entry), normal and hard (Expert).
 const SCOREBOARD = {
@@ -125,12 +126,7 @@ function enterTombs({ player }) {
       "Cancel.", () => {});
     return true;
   }
-  if (lobby.raid?.finished() && !lobby.raid.players.includes(player)) {
-    // The party is kept after a completion, but the finished raid is not one to walk back into:
-    // a new run waits until the last raider has left the vault. tsps wording; no capture shows it.
-    Shared.statement(player, "Your party is still in the tombs. Wait for them to leave before entering again.");
-    return true;
-  }
+  if (partyIsAhead(player, lobby)) return true;
   if (Rewards.hasRewards(player) && !player.__toaWarnedOfRewards) {
     // 227/01852 tick 15775: the warning, once; going in after it destroys them (Wiki).
     player.__toaWarnedOfRewards = true;
@@ -151,6 +147,17 @@ function enterTombs({ player }) {
   return true;
 }
 
+/**
+ * The party's raid is on without the player, who isn't one of its raiders (any more). The party is kept
+ * after a completion, but the finished raid is not one to walk back into: a new run waits until the
+ * last raider has left the vault. tsps wording; no capture shows it.
+ */
+function partyIsAhead(player, lobby) {
+  if (!lobby.raid || lobby.raid.players.includes(player)) return false;
+  Shared.statement(player, "Your party is still in the tombs. Wait for them to leave before entering again.");
+  return true;
+}
+
 function warnThenEnter(player, lobby) {
   const { DialogueChainBuilder, StatementDialogue, ActionDialogue } = Shared.core();
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(
@@ -168,15 +175,17 @@ function warnThenEnter(player, lobby) {
 }
 
 function goInside(player, lobby) {
-  if (Rewards.hasRewards(player)) Rewards.destroyRewards(player);
-  player.__toaWarnedOfRewards = false;
+  // The entrance's warning can be answered late: only from the lobby, by someone still in that party and its raid.
+  if (!Shared.inLobby(player.getLocation()) || Parties.currentParty(player) !== lobby) return;
+  if (partyIsAhead(player, lobby)) return;
   const raid = lobby.raid ?? Raid.begin(player);
   if (!raid) return;
+  if (Rewards.hasRewards(player)) Rewards.destroyRewards(player);
+  player.__toaWarnedOfRewards = false;
   // The party overlay (773) is the lobby's HUD: live closes it on the entry tick (rev 243 captures,
   // t=64 and t=115) and reopens it on the way back (enterLobby). A refused start keeps it.
   player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
-  raid.add(player);
-  raid.enterRoom(player, "MAIN_HALL", { leaderOnly: !raid.room });
+  raid.enterRoom(player, raid.roomKey ?? "MAIN_HALL", { leaderOnly: !raid.room });
   Parties.stateOf(player).current = lobby;
 }
 
@@ -367,21 +376,33 @@ function enterLobby({ player }) {
 /**
  * Leaving the lobby's rectangle: the overlay (773) closes and the player drops their party. A raider
  * already in the tombs keeps both - the overlay is the lobby's HUD and `goInside` closes it on the
- * way in, while the party stays theirs until the run ends.
+ * way in, while the party stays theirs until the run ends. A member who hasn't followed the party in
+ * by then is out of its raid as well, as in the Theatre of Blood.
  */
 function leaveLobby({ player }) {
-  if (Raid.raidOf(player) && Shared.inTombs(player.getLocation())) return;
+  const raid = Raid.raidOf(player);
+  if (raid && Shared.inTombs(player.getLocation())) return;
   player.getPacketSender().closeSubInterface(Shared.OVERLAY_HUD_UID);
+  if (raid && !raid.wentIn(player)) {
+    raid.letGo(player);
+    player.sendMessage(LEFT_LOBBY);
+    return;
+  }
   const { applied, current } = Parties.forget(player);
   if (applied?.leader) refreshIfViewing(applied.leader);
   if (current && !current.insideRaid()) {
-    player.sendMessage("You have left the lobby, so you have been removed from your party.");
+    player.sendMessage(LEFT_LOBBY);
     if (current.leader) refreshIfViewing(current.leader);
   }
 }
 
+/** A logout inside the tombs keeps its place in the raid, which sees it itself; a member who never went in has none to keep. */
 function forgetOnLogout({ player }) {
-  if (Raid.raidOf(player)) return;
+  const raid = Raid.raidOf(player);
+  if (raid) {
+    if (player.getArea?.() !== raid.area) raid.letGo(player);
+    return;
+  }
   const { applied, current } = Parties.forget(player);
   if (applied?.leader) refreshIfViewing(applied.leader);
   if (current?.leader) refreshIfViewing(current.leader);
@@ -810,8 +831,15 @@ function applyToParty(player, party) {
       "Stay in my existing party.", () => refreshManagement(player),
       "Quit that one and apply to this one.", () => {
         const old = state.current;
-        old.leave(player, true);
-        refreshPartyViewers(old);
+        // Their party went in while the question was up: they are its raider now.
+        if (old?.insideRaid()) {
+          Shared.statement(player, "You should join your party in the tombs.");
+          return;
+        }
+        if (old) {
+          old.leave(player, true);
+          refreshPartyViewers(old);
+        }
         apply();
       });
   } else {

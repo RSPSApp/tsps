@@ -104,7 +104,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 
 **Scale** (820: a party scaled to 50 reports "24+ players"): the raid scales to the higher of its raiders and the party's scale. Monsters, the Olm's phases, caps, varbit 9540, and the team size in messages and personal bests use it. Team-size Combat Achievements (Solo, Trio, 5-Scale) count the raiders who started it: no source says a scaled raid counts as its scale.
 
-**Reload** (the first room's steps, 2528): before the raid begins, the leader can generate a new layout ("Reload the raid to generate a new layout?"). Anyone else inside is put out (Wiki).
+**Reload** (the first room's steps, 2528): before the raid begins, the leader can generate a new layout ("Reload the raid to generate a new layout?"). Anyone else inside is put out (Wiki). The answer to this question, and to the party tab's "Begin the raid.", counts only from whoever leads the party at that moment, still in that raid.
 
 **The instance** (`CoxMap`):
 - Rooms are 4x4 chunks of the cache's raid map: chunk x 408, 412 or 416 for the path turning west, going straight or turning east; chunk y and plane per room.
@@ -220,7 +220,7 @@ The rooms' set-up is covered by `server/tests/chambers-of-xeric.test.cjs`. A who
 - The chest's light (5456): 2 for a unique's finder, 1 for common loot (the CM runs).
 - Challenge Mode within the Wiki's target time: +5,000 points each, the kit (1/75) and dust (1/400) rolls.
 - Uniques by the Wiki: 1% per 8,676 points, 570,000 a roll, the 2026 weights, the receiver by personal points (left raiders' uniques discarded), olmlet 1/53. Otherwise two different commons scaled by points (a third of herbs as seeds), the ancient tablet, elite clue 1/12; the dark journal if not banked.
-- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot is placed on the ground on leaving. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
+- The ancient chest opens interface 539 (Take, Take-all, Bank-all, Discard-all); unclaimed loot is placed on the ground on leaving. Bank-all puts noted loot in the bank as the item itself, as an ordinary deposit does. `raids_client_needsrewardbook` (varbit 5457) is set as the chest opens and cleared as the rewards close, not when the loot is claimed (rsprox 3389: it stays set after a claim).
 - Opening the chest logs its loot once (`loggedAmount`; the Olmlet is left to the pet path). The collection log's one Chambers of Xeric category (struct 507) shows Normal and Challenge Mode completions separately (cache script 2735: varps 2941 and 2048).
 - Captain Rimor's Claim-cape gives the cape for the Challenge Mode count.
 

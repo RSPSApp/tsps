@@ -165,7 +165,7 @@ function lootSpin(unique) {
 function rollLoot(raid) {
   if (raid.lootRolled) return;
   raid.lootRolled = true;
-  raid.chestSlots = new Map(raid.players.map((player, slot) => [player, slot]));
+  raid.chestSlots = new Map(raid.roll().map((player, slot) => [player, slot]));
   const { uniqueWinner, petWinner } = Rewards.rollRaidLoot(raid);
   // The party hears of the unique when its finder claims it (announceUnique).
   if (uniqueWinner) raid.sarcophagusOwner = uniqueWinner;
@@ -175,6 +175,11 @@ function rollLoot(raid) {
 
 function raidWon({ raid }) {
   rollLoot(raid);
+}
+
+/** Back in the raid: what was rolled while they were logged out is theirs now. */
+function rejoined({ player, previous }) {
+  Rewards.takeHeldLoot(player, previous);
 }
 
 /** As in OSRS, the party hears of a unique once its finder claims it. */
@@ -262,21 +267,23 @@ function bankFor(player, id) {
 
 /** Moves up to `amount` of one loot slot into the inventory or bank; returns how many moved. */
 function take(player, entry, amount, destination) {
-  const { Item } = Shared.core();
+  const { Item, ItemDefinition } = Shared.core();
   const wanted = Math.max(0, Math.min(entry.amount, amount));
   if (wanted === 0) return 0;
   if (destination === "bank") {
-    const bank = bankFor(player, entry.id);
+    // A bank holds the item itself, never its note, as an ordinary deposit does it.
+    const id = ItemDefinition.forId(entry.id).unNote();
+    const bank = bankFor(player, id);
     if (!bank) {
       player.sendMessage("You need more space in your bank.");
       return 0;
     }
-    const banked = bank.getAddableAmount(new Item(entry.id, wanted));
+    const banked = bank.getAddableAmount(new Item(id, wanted));
     if (banked <= 0) {
       player.sendMessage("You need more space in your bank.");
       return 0;
     }
-    bank.add(new Item(entry.id, banked), false);
+    bank.add(new Item(id, banked), false);
     return banked;
   }
   const inventory = player.getInventory();
@@ -500,6 +507,7 @@ module.exports = function registerTombsRewards(api) {
   Raid.registerRoom("REWARD", RewardRoom);
   api.onObjectInteraction(openChest);
   api.onCustomEvent("toa:raid-won", raidWon);
+  api.onCustomEvent("toa:rejoined", rejoined);
   api.onNpcInteraction(talkToSpirit);
   api.onInterfaceActionButton((Shared.INTERFACE.LOOT << 16) | LOOT_COMPONENT.BANK_ALL, clickBankAll);
   api.onInterfaceActionButton((Shared.INTERFACE.LOOT << 16) | LOOT_COMPONENT.INVENTORY_ALL, clickInventoryAll);

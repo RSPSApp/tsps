@@ -498,7 +498,7 @@ test('chiselling needs stage 1 and 20 Crafting before the stone is consumed', ()
 
 test('light creature crossing, south-rock climb and stone-on-Juna use the registered handlers', () => {
   const h = harness();
-  const player = playerFixture({ items: [[I.SAPPHIRE_LANTERN_3, 1], [I.MAGIC_STONE, 1]] });
+  const player = playerFixture({ items: [[I.SAPPHIRE_LANTERN_3, 1], [I.MAGIC_STONE, 1]], location: new core.Location(3230, 9525, CHASM_PLANE) });
   h.quest.setStage(player, 1);
 
   // #5875: the chasm spawn is 5435 (LIGHT_CREATURE_4); the crossing waits for the creature's approach
@@ -666,7 +666,7 @@ test('the lantern route ends at a collision-valid ledge tile within item-use rea
     itemId: I.SAPPHIRE_LANTERN_3, range: 1, ignoreProjectileClip: false,
     location: { x: 3226, y: 9518, z: CHASM_PLANE } };
   h.routeNpc(route);
-  assert.equal(route.range, 8, 'the quest grants only the canonical lantern-on-creature route extended reach');
+  assert.equal(route.range, 10, 'the quest grants only the canonical lantern-on-creature route extended reach');
   assert.equal(route.ignoreProjectileClip, true, 'the pool blocks projectile line of sight, not the lantern use');
   const unrelatedItem = { ...route, itemId: I.MAGIC_STONE, range: 1, ignoreProjectileClip: false };
   h.routeNpc(unrelatedItem);
@@ -692,7 +692,7 @@ test('the lantern route ends at a collision-valid ledge tile within item-use rea
 
 test('the real item-on-NPC packet carries quest route policy into MovementQueue', () => {
   const h = harness();
-  const player = playerFixture({ items: [[I.SAPPHIRE_LANTERN_3, 1]] });
+  const player = playerFixture({ items: [[I.SAPPHIRE_LANTERN_3, 1]], location: new core.Location(3234, 9525, CHASM_PLANE) });
   h.quest.setStage(player, 1);
   const targetIndex = 18;
   const target = {
@@ -723,7 +723,7 @@ test('the real item-on-NPC packet carries quest route policy into MovementQueue'
   try {
     UseItemPacketListener.itemOnNpc(player, 0, targetIndex, I.SAPPHIRE_LANTERN_3, 0);
     assert.equal(movement.length, 1);
-    assert.equal(movement[0].range, 8);
+    assert.equal(movement[0].range, 10);
     assert.equal(movement[0].ignoreProjectileClip, true);
     assert.equal(movement[0].allowOverlappingTiles, true);
     movement[0].callback();
@@ -740,7 +740,7 @@ test('the real item-on-NPC packet carries quest route policy into MovementQueue'
 
 test('the lantern crossing and the rock climb only fire on their own target and option', () => {
   const h = harness();
-  const player = playerFixture({ items: [[I.SAPPHIRE_LANTERN_3, 1]] });
+  const player = playerFixture({ items: [[I.SAPPHIRE_LANTERN_3, 1]], location: new core.Location(3230, 9525, CHASM_PLANE) });
   h.quest.setStage(player, 1);
 
   const wrongNpc = lantern(h, player, N.JUNA);

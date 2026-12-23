@@ -145,16 +145,10 @@ function restricted(item) {
 /** All Settings "STASH units take equipped items" (451). */
 const TAKE_EQUIPPED_VARBIT = 17938;
 
-/**
- * Each outfit item comes from the inventory first, then, with "STASH units take equipped items"
- * on, from what the player wears.
- */
-function deposit(player, unit) {
-  const inventory = player.getInventory();
-  const equipment = player.getEquipment();
-  const sources = player.getPacketSender().getVarbit?.(TAKE_EQUIPPED_VARBIT) === 1 ? [inventory, equipment] : [inventory];
+/** The items of one outfit in `sources`, earlier ones first; `taken` is null when one is missing. */
+function findOutfit(outfit, sources) {
   const taken = [];
-  for (const requirement of unit.step.equipment) {
+  for (const requirement of outfit) {
     if (requirement.emptySlot != null) continue;
     const fits = id => requirement.anyOf ? requirement.anyOf.includes(id) :
       core.CacheDefinitions.getItem(id)?.params?.get?.(Catalogue.TRAIL_ITEM_GROUP_PARAM) === requirement.group;
@@ -166,11 +160,25 @@ function deposit(player, unit) {
       if (slot >= 0) { found = { container, slot, id: container.getItems()[slot].getId() }; break; }
       if (container.getItems().some(free)) restrictedOnly = true;
     }
-    if (!found) {
-      player.sendMessage(restrictedOnly ? PRESET_TEXT : "You need all the items for this STASH unit's emote clue to store them.");
-      return;
-    }
+    if (!found) return { taken: null, restrictedOnly };
     taken.push(found);
+  }
+  return { taken, restrictedOnly: false };
+}
+
+/**
+ * Each outfit item comes from the inventory first, then, with "STASH units take equipped items"
+ * on, from what the player wears. Where the clue accepts several outfits, any whole one is stored.
+ */
+function deposit(player, unit) {
+  const inventory = player.getInventory();
+  const equipment = player.getEquipment();
+  const sources = player.getPacketSender().getVarbit?.(TAKE_EQUIPPED_VARBIT) === 1 ? [inventory, equipment] : [inventory];
+  const tried = Catalogue.outfitsOf(unit.step).map(outfit => findOutfit(outfit, sources));
+  const taken = tried.find(entry => entry.taken)?.taken;
+  if (!taken) {
+    player.sendMessage(tried.some(entry => entry.restrictedOnly) ? PRESET_TEXT : "You need all the items for this STASH unit's emote clue to store them.");
+    return;
   }
   for (const { container, slot } of taken) container.deleteAtSlot(slot, 1);
   inventory.refreshItems();

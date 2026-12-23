@@ -538,11 +538,15 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const holdsFrame = (player) => [...LANTERN_IDS].some((itemId) => held(player, itemId));
   const holdsEmeraldLantern = (player) => EMERALD_LANTERNS.some((itemId) => held(player, itemId));
 
-  /** Carried, worn or banked: a piece still owned anywhere is not lost, so it is not replaced. */
+  /** Carried, worn or banked: a piece still owned anywhere is not lost, so it is not replaced. A placeholder is not the piece. */
   function owned(player, itemId) {
-    const searchTab = api.core.Bank?.BANK_SEARCH_TAB_INDEX;
-    return held(player, itemId) || (player.getEquipment?.()?.contains?.(itemId) ?? false)
-      || (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(itemId));
+    return api.core.Bank.owns(player, itemId);
+  }
+
+  /** The seal, or its placeholder, in a bank tab. */
+  function sealBanked(player) {
+    const searchTab = api.core.Bank.BANK_SEARCH_TAB_INDEX;
+    return (player.getBanks?.() ?? []).some((bank, tab) => tab !== searchTab && bank?.contains?.(SEAL_OF_PASSAGE));
   }
 
   /**
@@ -553,7 +557,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    * Fremennik Exiles' woods ask the same question ("seal-of-passage:owned").
    */
   function sealOwned(player) {
-    if (hasSeal(player) || owned(player, SEAL_OF_PASSAGE)) return true;
+    if (hasSeal(player) || sealBanked(player)) return true;
     const stored = { player, grave: null, office: [] };
     api.emitCustomEvent("gravestones:state", stored);
     if ([...(stored.grave?.items ?? []), ...(stored.office ?? [])].some((item) => item?.id === SEAL_OF_PASSAGE && item.amount > 0)) return true;

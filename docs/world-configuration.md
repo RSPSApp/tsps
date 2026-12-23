@@ -1063,6 +1063,7 @@ This table lists bundled plugins that have a description. The world config page 
 | `Alpaca` | Alpaca | npcs | yes | Lets players shear Varlamore's alpacas for wool with shears, as captured: the sheared alpaca grows its wool back 50 ticks later. (members only) |
 | `Amrod` | Amrod | npcs | yes | Amrod exchanges unnoted crystal seeds for crystal shards in Prifddinas. (members only) |
 | `Apothecary` | Apothecary | npcs | yes | Gives the Varrock Apothecary's Potions interface: strength, energy and antipoison potions made from the player's own ingredients, feeding the Varrock diary. Half the time he gives a free potion to a player who asks. |
+| `AraneiRescue` | AraneiRescue | npcs | yes | The Aranei scout attacked by three Sanguidae in Sotfa Forest; saving him unlocks the scouts' trips across Vampyrium. (members only) |
 | `Asyff` | Asyff | npcs | yes | Adds Asyff and Pellem's Custom Fur Clothing: the Wiki's kebbit, camo, Larupia, Graahk and Kyatt sets, gloves and capes for their fur and coin fees. (members only) |
 | `BanditInsults` | BanditInsults | npcs | yes | Desert bandits attack and shout at players wearing Saradomin or Zamorak items. (members only) |
 | `Baraek` | Baraek | npcs | yes | Makes Baraek in Varrock sell fur for 20 coins, or 18 as the fallback, taking the coins and giving the fur from his dialogue. |

@@ -4,7 +4,7 @@
 // stopped together. A plan is
 //
 //   { id, name, description?, variables?, trigger?, auto?, onDeath?, onKill?,
-//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent?, brain?, onDeath?, onKill? }
+//     rows: [{ script, count, params?, location?, setup?, prefix?, keep?, near?, persistent?, brain?, onDeath?, onKill?, <BOT_FLAGS>? }
 //          | { script, players: [names], params?, minutes? }] }
 //
 // A row with `players` runs the script on players already online (real ones too); a row with
@@ -50,6 +50,8 @@ const CATEGORIES = Object.freeze(["skilling", "combat", "quests", "minigames", "
 const NEAR_WILDERNESS_PLAYERS = "wilderness-players";
 const MAX_NEAR_COUNT = 1000;
 const KEEP_EVERY_TICKS = 8;
+/** How often a run's `randomEvents` and `fullSpeed` are put on its bots: a new bot or a live edit has them within this many ticks. */
+const BOT_RULES_EVERY_TICKS = 5;
 const EMPTY_REGION_MS = 60_000;
 const maxCount = (row) => (row.near ? MAX_NEAR_COUNT : MAX_COUNT);
 
@@ -518,12 +520,26 @@ function normalizeRetry(given, where) {
   return Object.keys(out).length ? out : undefined;
 }
 
-/** `noBotDrops` checked: true or false (or nothing: undefined, the option is not set at that level). */
-function normalizeNoBotDrops(given, where) {
-  if (given === undefined || given === null) return undefined;
-  if (typeof given !== "boolean") fail(`${where}: noBotDrops is true or false`);
-  return given;
+/**
+ * The on/off options for a run's bots, each on a row, the plan or a script's default plan and off unless one of them says true:
+ * `noBotDrops` (a bot's kill of a bot pays no currency), `publicBotLoot` (what such a kill leaves goes public, as a player's does),
+ * `randomEvents` (they get random events) and `fullSpeed` (they get every game turn, idle with nobody near too).
+ */
+const BOT_FLAGS = ["noBotDrops", "publicBotLoot", "randomEvents", "fullSpeed"];
+
+/** The on/off options `given` sets, checked: only those that are there (one that is not set is left to the next level). */
+function normalizeBotFlags(given, where) {
+  const out = {};
+  for (const flag of BOT_FLAGS) {
+    if (given[flag] === undefined || given[flag] === null) continue;
+    if (typeof given[flag] !== "boolean") fail(`${where}: ${flag} is true or false`);
+    out[flag] = given[flag];
+  }
+  return out;
 }
+
+/** A run's own copy of its plan's on/off options (null: not set). */
+const runFlags = (plan) => Object.fromEntries(BOT_FLAGS.map((flag) => [flag, plan[flag] ?? null]));
 
 /**
  * `onKill` checked: what the plan does for a bot that has killed a player, once it has been out of combat for a while: "restore" (the
@@ -564,7 +580,7 @@ function normalizeLeaf(row, where, known, declared) {
     }
     const onDeath = normalizeOnDeath(row.onDeath, where);
     const onKill = normalizeOnKill(row.onKill, where);
-    const noBotDrops = normalizeNoBotDrops(row.noBotDrops, where);
+    const flags = normalizeBotFlags(row, where);
     const retry = normalizeRetry(row.retry, where);
     // How long the run on each player lasts (a player run otherwise stops after the runner's default, 10 minutes).
     let minutes;
@@ -572,7 +588,7 @@ function normalizeLeaf(row, where, known, declared) {
       minutes = Number(row.minutes);
       if (!Number.isFinite(minutes) || minutes <= 0 || minutes > MAX_MINUTES) fail(`${where}: minutes must be more than 0 and at most ${MAX_MINUTES}`);
     }
-    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes ? { minutes } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...(noBotDrops !== undefined ? { noBotDrops } : {}), ...(retry ? { retry } : {}) };
+    return { script, count: players.length, params: { ...params }, players: [...new Set(players)], ...(row.setup ? { setup: row.setup } : {}), ...(brain ? { brain } : {}), ...(minutes ? { minutes } : {}), ...(onDeath ? { onDeath } : {}), ...(onKill ? { onKill } : {}), ...flags, ...(retry ? { retry } : {}) };
   }
   // `minutes` is a player row's: new bots stay for the plan's run, so a bot row that names one is refused, not silently ignored.
   if (row.minutes != null) fail(`${where}: minutes is for a row of players (players: [names]); bots stay for the run`);
@@ -595,8 +611,7 @@ function normalizeLeaf(row, where, known, declared) {
   if (onDeath) out.onDeath = onDeath;
   const onKill = normalizeOnKill(row.onKill, where);
   if (onKill) out.onKill = onKill;
-  const noBotDrops = normalizeNoBotDrops(row.noBotDrops, where);
-  if (noBotDrops !== undefined) out.noBotDrops = noBotDrops;
+  Object.assign(out, normalizeBotFlags(row, where));
   const retry = normalizeRetry(row.retry, where);
   if (retry) out.retry = retry;
   if (row.prefix) out.prefix = String(row.prefix).slice(0, 8);
@@ -622,7 +637,7 @@ function normalize(given, known = {}) {
   const trigger = normalizeTrigger(given.trigger, id, known, variables);
   const onDeath = normalizeOnDeath(given.onDeath, `Plan ${id}`);
   const onKill = normalizeOnKill(given.onKill, `Plan ${id}`);
-  const noBotDrops = normalizeNoBotDrops(given.noBotDrops, `Plan ${id}`);
+  const flags = normalizeBotFlags(given, `Plan ${id}`);
   const retry = normalizeRetry(given.retry, `Plan ${id}`);
   if (given.category !== undefined && given.category !== null && !CATEGORIES.includes(given.category)) fail(`Plan ${id}: category must be one of ${CATEGORIES.join(", ")}`);
   const scopes = new Set();
@@ -663,7 +678,7 @@ function normalize(given, known = {}) {
     ...(trigger ? { trigger } : {}),
     ...(onDeath ? { onDeath } : {}),
     ...(onKill ? { onKill } : {}),
-    ...(noBotDrops !== undefined ? { noBotDrops } : {}),
+    ...flags,
     ...(retry ? { retry } : {}),
     rows: tidied,
   };
@@ -841,7 +856,7 @@ function deploy(id, { location, deploy: deployBots, play, setup: setUp = null, s
   const name = nextInstanceName(plan);
   if (state.deployed.has(name)) fail(`Plan ${plan.name} is already deployed; stop it first`);
   // rows, rowOf (bot -> row index), nearAt (bot -> when a player was last near it) and source are the keeper's.
-  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null, onKill: plan.onKill ?? null, noBotDrops: plan.noBotDrops ?? null, retry: plan.retry ?? null };
+  const record = { template: plan.id, bots: [], players: [], setUp: [], at: location ?? null, values, rows: plan.rows, rowOf: new Map(), nearAt: new Map(), source: `${source}:${name}`, trigger: trigger ? { ...trigger } : null, onDeath: plan.onDeath ?? null, onKill: plan.onKill ?? null, ...runFlags(plan), retry: plan.retry ?? null };
   const problems = [];
   // A run with a trigger waits: nothing logs in until the trigger sees what it waits for.
   if (trigger) {
@@ -1158,7 +1173,7 @@ function applyRowsTo(record, name, newRows, deps, { trigger } = {}) {
 
 /** How long a death settled at its start still withholds: the death task lasts five ticks. */
 const WITHHELD_TICKS = 20;
-const keeper = { died: new Set(), dead: new Map(), kills: new Map(), withheld: new WeakMap() };
+const keeper = { died: new Set(), dead: new Map(), kills: new Map(), withheld: new WeakMap(), publicLoot: new WeakMap(), ruled: new Map() };
 
 /** The shipped or saved plan that sets a script up by default (`default-<script>`): it may carry `onDeath` and `onKill` for every run of that script. */
 const scriptDefault = (script) => (script ? list().find((plan) => plan.id === `default-${String(script).toLowerCase().replace(/[^a-z0-9_-]+/g, "-").slice(0, 32)}`.slice(0, 48)) ?? null : null);
@@ -1289,6 +1304,13 @@ function startKeeper(S, deps) {
     if (killer && player && killer !== player && S.isBot(killer) && S.isBot(player) && noBotDrops(S.name(killer))) {
       keeper.withheld.set(player, { killer, until: S.worldCycle() + WITHHELD_TICKS });
     }
+    // publicBotLoot is settled there too, either way: one death's drops are all public or all the killer's.
+    if (killer && player && killer !== player && S.isBot(killer) && S.isBot(player)) {
+      keeper.publicLoot.set(player, { killer, until: S.worldCycle() + WITHHELD_TICKS, allowed: botFlag(S.name(killer), "publicBotLoot") });
+    }
+  }, { live: true });
+  S.on("player-death:bot-loot", (event) => {
+    if (lootGoesPublic(S, event.killer, event.player)) event.public = true;
   }, { live: true });
   S.on("player-death:allow-loot", (event) => {
     if (withholdsCurrency(S, event.killer, event.player, event.itemId)) event.allow = false;
@@ -1302,6 +1324,7 @@ function startKeeper(S, deps) {
     if (pending) pending.at = S.worldCycle() + KILL_QUIET_TICKS;
   });
   const stopKills = S.every(1, () => runKills(S, deps));
+  const stopRules = S.every(BOT_RULES_EVERY_TICKS, () => syncBotRules(S));
   const stopKeeping = S.every(KEEP_EVERY_TICKS, () => keepPlans(S, deps));
   // onDeath: once the player is back up (respawned, not dying), the plan's actions run, as a trigger's would.
   const stopDeaths = S.every(2, () => {
@@ -1317,7 +1340,7 @@ function startKeeper(S, deps) {
       }
     }
   });
-  return () => { stopKeeping?.(); stopDeaths?.(); stopKills?.(); };
+  return () => { stopKeeping?.(); stopDeaths?.(); stopKills?.(); stopRules?.(); };
 }
 
 /**
@@ -1410,20 +1433,61 @@ function retryOf(username) {
   return { ...DEFAULT_RETRY };
 }
 
-/**
- * `noBotDrops`: whether the run the bot `username` plays in withholds currency (coins, blood money) from bot-versus-bot kills: its row,
- * else its plan, else the script's default plan. Off (false) when nothing says so.
- */
-function noBotDrops(username) {
+/** The value a run gives an on/off option (`BOT_FLAGS`) for its bots on `row`: the row's, else the plan's, else the script's default plan's; off when nothing says so. */
+const rowFlag = (record, row, flag) => (row?.[flag] ?? record[flag] ?? scriptDefault(row?.script)?.[flag]) === true;
+
+/** The row a run's bot plays on. */
+function rowOfBot(record, bot) {
+  const row = record.rowOf.get(bot);
+  return typeof row === "number" ? record.rows[row] : row;
+}
+
+/** Whether the run the bot `username` plays in sets the on/off option `flag` for it. */
+function botFlag(username, flag) {
   const key = String(username ?? "").toLowerCase();
   for (const [, record] of state.deployed) {
     const bot = [...(record.bots ?? [])].find((name) => name.toLowerCase() === key);
-    if (!bot) continue;
-    let row = record.rowOf.get(bot);
-    if (typeof row === "number") row = record.rows[row];
-    return (row?.noBotDrops ?? record.noBotDrops ?? scriptDefault(row?.script)?.noBotDrops) === true;
+    if (bot) return rowFlag(record, rowOfBot(record, bot), flag);
   }
   return false;
+}
+
+/** `noBotDrops`: whether the run the bot `username` plays in withholds currency (coins, blood money) from bot-versus-bot kills. */
+const noBotDrops = (username) => botFlag(username, "noBotDrops");
+
+/** Whether what a bot's kill of a bot leaves goes public (`publicBotLoot`): as settled on the killing blow, else as the killer's run says now. */
+function lootGoesPublic(S, killer, victim) {
+  const settled = victim ? keeper.publicLoot.get(victim) : null;
+  if (settled && settled.killer === killer && S.worldCycle() <= settled.until) return settled.allowed;
+  return botFlag(S.name(killer), "publicBotLoot");
+}
+
+/**
+ * Puts `randomEvents` and `fullSpeed` on the runs' bots (`Player.setBotRules`), and takes them off a bot whose run ended or no longer
+ * asks: the game reads them every tick, so it doesn't look through the plans. Only bots, never a player a row names.
+ */
+function syncBotRules(S) {
+  const wanted = new Map();
+  for (const [, record] of state.deployed) {
+    const rules = new Map();
+    for (const bot of record.bots ?? []) {
+      const row = rowOfBot(record, bot);
+      if (!rules.has(row)) rules.set(row, { randomEvents: rowFlag(record, row, "randomEvents"), fullSpeed: rowFlag(record, row, "fullSpeed") });
+      const rule = rules.get(row);
+      if (rule.randomEvents || rule.fullSpeed) wanted.set(bot, rule);
+    }
+  }
+  for (const [bot, player] of keeper.ruled) {
+    if (wanted.has(bot)) continue;
+    player.setBotRules({});
+    keeper.ruled.delete(bot);
+  }
+  for (const [bot, rule] of wanted) {
+    const player = S.resolve(S.playerNamed(bot));
+    if (!player || !S.isBot(player)) continue;
+    player.setBotRules(rule);
+    keeper.ruled.set(bot, player);
+  }
 }
 
 /**
@@ -1464,6 +1528,6 @@ function reset() {
 module.exports = {
   useShipped, readShipped, replaceShipped, useSolo, isSolo, CATEGORIES, instancesOf, defaults, get DEFAULTS() { return defaults(); }, addAuto, dropAuto, pruneAutoPlayers,
   coerceVariables, resolveVariables, substitute, refOf, pathValue, pathSpec, expand, expandRows, triggerOf, chosen, leaves, isGroup, scopedVariables, allSpecs, triggerWith, MAX_ROWS, list, get, save, remove, deploy, onPlayers, preview, stop, forget,
-  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, normalizeNoBotDrops, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
+  triggered, applyRows, deathActions, runDeath, normalizeOnDeath, ON_DEATH, killActions, runKill, runKills, normalizeOnKill, BOT_FLAGS, runFlags, botFlag, noBotDrops, normalizeRetry, retryOf, DEFAULT_RETRY, withholdsCurrency, ON_KILL, KILL_QUIET_TICKS,
   normalize, reset, startKeeper, keepPlans, _state: state, _keeper: keeper,
 };

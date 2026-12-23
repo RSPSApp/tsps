@@ -1421093,19 +1421093,19 @@
                           ]
                         }
                       ]
-                    },
-                    {
-                      "text": "Can you exchange my Commendation points for training?",
-                      "steps": [
-                        {
-                          "npc": "Sorry, you'll need to speak to one of the Knights about that. I'm just a humble squire with years of training still to undergo!"
-                        },
-                        {
-                          "player": "Alright, good luck with that."
-                        }
-                      ]
                     }
                   ]
+                }
+              ]
+            },
+            {
+              "text": "Can you exchange my Commendation points for training?",
+              "steps": [
+                {
+                  "npc": "Sorry, you'll need to speak to one of the Knights about that. I'm just a humble squire with years of training still to undergo!"
+                },
+                {
+                  "player": "Alright, good luck with that."
                 }
               ]
             },

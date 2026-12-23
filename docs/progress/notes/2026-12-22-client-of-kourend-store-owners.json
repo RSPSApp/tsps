@@ -1,0 +1,4 @@
+{
+  "item": "Quests/Client of Kourend",
+  "note": "2026-12-22, branch fix/client-of-kourend-store-owners-rsprox-parity: once all five general store owners have been asked about their cities they give their ordinary talk again, so the city question is gone. From rsprox.com 68af9cfd89fc42c7ba5ec91a8eedd215 (revision 241, normal world), ticks 4870-4871, Horace; the other four are inferred. Horace greets with live's chat head 555 (tick 4870) and the others keep the head of their greeting in the quest's talk (inferred for the ordinary one). Verified by server/tests/client-of-kourend-store-owners.test.cjs. Existing task statuses unchanged."
+}

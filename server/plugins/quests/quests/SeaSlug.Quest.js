@@ -28,6 +28,8 @@
  * - Caroline's reward (stage 12, the quest point, the pearls and the Fishing XP) lands as the player says "Thanks!";
  *   the message, the jingle and the scroll come once her last line is continued.
  * - The platform Holgart is the world's 6241, which shows 5070 while slug2_npc_track1 is 0.
+ * - Each recorded line carries the chat animation live sent with it (seaslug/data/lines.json) and each NPC line the
+ *   head of the NPC as spawned (Holgart 5071, 6241 on the platform; Kennith 5065), not of the form it currently shows.
  *
  * Gaps: the swamp-paste mixing recipe (flour + swamp tar on a fire) is not wired here.
  */
@@ -130,6 +132,7 @@ module.exports = function registerSeaSlugQuest(api) {
   const KENT_ACTION_ID = "EkOxin";
   const KENT_FIRST_VARIANT = "at-the-shipwreck-island-talking-to-kent";
   const PAGE = "Sea Slug";
+  const LINES = require("../seaslug/data/lines.json").lines;
   // Capture tick 450: the completion scroll's model and lines, and jingle 154.
   const SCROLL_ITEM_ID = ItemIdentifiers.SEA_SLUG; // seasluginv
   const SCROLL_ITEM_ZOOM = 400;
@@ -383,11 +386,18 @@ module.exports = function registerSeaSlugQuest(api) {
   }
 
   /** Hands a crossing to the Ferries plugin's rowing trip; without it, the plain move. */
-  function row(player, route, fallback) {
-    const request = { player, route, handled: false };
+  function row(player, route, npc) {
+    const request = { player, route, npc, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled && fallback) player.moveTo(new api.core.Location(fallback.x, fallback.y, fallback.z));
-    return request.handled;
+    if (request.handled !== undefined) return;
+    const fallback = ROUTE_FALLBACK[route];
+    player.moveTo(new api.core.Location(fallback.x, fallback.y, fallback.z));
+    rowedOut({ player, route });
+  }
+
+  /** The first crossing to the island is the quest's next stage, from the moment Holgart rows out. */
+  function rowedOut({ player, route }) {
+    if (route === ROUTE_ISLAND) advance(player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
   }
 
   const ROUTE_FALLBACK = {
@@ -397,14 +407,29 @@ module.exports = function registerSeaSlugQuest(api) {
     [ROUTE_WITCHAVEN]: SHORE_TILE,
   };
 
+  /** Live's chat animation for the line, and the spawned NPC's head. */
+  function handleLine(request) {
+    if (request.playing?.page !== PAGE) return;
+    const { step } = request;
+    const own = typeof step.player === "string";
+    const name = request.definition?.getName?.();
+    const speaker = own ? "player" : step.speaker ?? name;
+    // The dump's own words: request.text may have the player's name filled in already.
+    const animation = LINES[`${speaker}|${step.player ?? step.npc ?? step.text}`];
+    if (Number.isInteger(animation)) request.expression = animation;
+    const spawnId = request.npc?.getId?.();
+    if (own || speaker !== name || !Number.isInteger(spawnId)) return;
+    request.speakerId = spawnId;
+    request.speakerName ??= name; // a multi-form spawn's own name is "null"
+  }
+
   /** A transcript travel step: the trip replaces the step's own message, which is the box it lands with. */
   function travelStep(event) {
     const route = TRAVEL_STEPS[event.stepId];
     if (!route) return false;
     event.handled = true;
     event.end = true;
-    if (route === ROUTE_ISLAND) advance(event.player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
-    row(event.player, route, ROUTE_FALLBACK[route]);
+    row(event.player, route, event.npc);
     return true;
   }
 
@@ -595,7 +620,7 @@ module.exports = function registerSeaSlugQuest(api) {
     Math.max(Math.abs(position.getX() - tile.x), Math.abs(position.getY() - tile.y)) <= radius;
 
   /** Holgart's Travel option: the crossing the current stage's Talk-to offers, without words. */
-  function handleHolgartTravel({ player }) {
+  function handleHolgartTravel({ player, npc }) {
     const stage = quest.getStage(player);
     if (stage < STAGE_BOAT_REPAIRED) return false;
     // The Slug Menace takes his boat once he has told the player about it (its capture, ticks 1441
@@ -604,18 +629,14 @@ module.exports = function registerSeaSlugQuest(api) {
     api.emitCustomEvent("sea-slug:holgart-boat", boat);
     if (boat.lost) return false;
     const place = holgartPlace(player);
-    if (place === "island") return row(player, ROUTE_ISLAND_RETURN, PLATFORM_TILE);
-    if (place === "platform") {
+    if (place === "island") row(player, ROUTE_ISLAND_RETURN, npc);
+    else if (place === "platform") {
       // Ours: the stage 4 Talk-to is the only captured way to the island; Travel follows it
       // (and stage 5, as Talk-to does).
-      if (stage === STAGE_SPOKEN_TO_KENNITH || stage === STAGE_SAILED_TO_KENT) {
-        advance(player, STAGE_SPOKEN_TO_KENNITH, STAGE_SAILED_TO_KENT);
-        return row(player, ROUTE_ISLAND, ISLAND_TILE);
-      }
-      return row(player, ROUTE_WITCHAVEN, SHORE_TILE);
-    }
-    if (within(player.getLocation(), SHORE_TILE, 16)) return row(player, ROUTE_PLATFORM, PLATFORM_TILE);
-    return false;
+      row(player, stage === STAGE_SPOKEN_TO_KENNITH || stage === STAGE_SAILED_TO_KENT ? ROUTE_ISLAND : ROUTE_WITCHAVEN, npc);
+    } else if (within(player.getLocation(), SHORE_TILE, 16)) row(player, ROUTE_PLATFORM, npc);
+    else return false;
+    return true;
   }
 
   /** Use Broken glass on Damp sticks: the sticks dry (the glass is kept, capture tick 276). */
@@ -775,10 +796,12 @@ module.exports = function registerSeaSlugQuest(api) {
   api.onCustomEvent("npc-dialogue:line", rewardAfterLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("ladders:climb", climbPlatformLadder);
+  api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnItem(BROKEN_GLASS_ITEM_NAME, DAMP_STICKS_ITEM_NAME, handleGlassOnSticks, { noted: false });
   api.onItemAction(DRY_STICKS_ITEM_NAME, { [RUB_TOGETHER_OPTION]: handleRubSticks });
   api.onNpcInteraction("Holgart", { Travel: handleHolgartTravel });
+  api.onCustomEvent("ferries:departed", rowedOut);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("interface:closed", handleInterfaceClosed);
   api.onCustomEvent("teleport:landed", handleTeleportLanded);

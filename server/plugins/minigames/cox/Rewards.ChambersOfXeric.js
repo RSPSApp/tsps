@@ -488,7 +488,7 @@ function takeAll({ player }) {
 
 function bankAll({ player }) {
   const raid = Raid.raidOf(player);
-  if (!raid) return true;
+  if (!raid || !Shared.core().Bank.takesDeliveries(player)) return true;
   claimPetLoot(player, raid);
   const { Item, Bank, ItemDefinition } = Shared.core();
   const items = rewardsOf(raid).get(player.getUsername()) ?? [];

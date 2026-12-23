@@ -5526,6 +5526,27 @@ test('the Water option on the palm resolves a tick later than using the containe
   }
 });
 
+test('a container is taken with the reach for it by hand, and without it by Telekinetic Grab', () => {
+  const Raid = require('../plugins/minigames/toa/RaidState.TombsOfAmascut');
+  const { hooks, Room } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
+  const original = Raid.roomOf;
+  Raid.roomOf = () => Object.assign(Object.create(Room.prototype), { destroyed: false, isCompleted: () => false });
+  try {
+    const animations = (source) => {
+      const player = roomPlayerSeen('c', 3940, 5300);
+      const taken = [], played = [];
+      player.getInventory = () => ({ contains: () => false, getFreeSlots: () => 28, adds: (id) => taken.push(id) });
+      player.performAnimation = () => played.push('reach');
+      hooks.onGroundItemPickup[0]({ player, source, groundItem: { getItem: () => ({ getId: () => 27295 }) }, handled: false });
+      assert.deepEqual(taken, [27295], source);
+      return played;
+    };
+    assert.deepEqual([animations('pickup'), animations('telegrab')], [['reach'], []]);
+  } finally {
+    Raid.roomOf = original;
+  }
+});
+
 test('a spill is a filtered spam line, as live sends it in ten of ten captures', () => {
   const { Room, core } = roomUnit('../plugins/minigames/toa/Crondis.TombsOfAmascut', 'CRONDIS_PUZZLE');
   const player = roomPlayerSeen('c', 3940, 5300);

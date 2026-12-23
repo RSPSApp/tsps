@@ -150,6 +150,13 @@ and restores input itself.
   10600; confirm makes one tablet every 4 ticks (`poh_create_magic_tablet`, synth 228), each
   taking soft clay and runes (staves and the rune pouch count). Levels, runes and experience per
   tablet are the Wiki's (Magic tablet).
+  The three lecterns out in the world use the same menu, each on its own spellbook: Arceuus
+  (28802, enum 2628, dark essence blocks), Lunar Isle (40358, enum 3253) and the Ancient Pyramid
+  (40357, enum 3256). Varbit 10599 picks the menu's title and border (cs2 3584 and 3588): 0 house,
+  1 Ancient, 2 Lunar, 3 Arceuus. Each kind keeps its own last tablet and amount for Create-last.
+  The refusals are recorded on normal worlds, rev 231: the Lunar ones in rsprox.net
+  [3027](https://rsprox.net/download/3027), the Ancient ones in
+  [3017](https://rsprox.net/download/3017).
 
 ### Portal nexus
 

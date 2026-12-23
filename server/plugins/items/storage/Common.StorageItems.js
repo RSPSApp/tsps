@@ -316,7 +316,7 @@ const pickupPlayers = new WeakSet();
  * Only single, plain items go in; metadata and stacks keep the ordinary path, which preserves them.
  */
 function pickupInto(event, choose) {
-  if (event.handled) return;
+  if (event.handled || event.source === "telegrab") return;
   const { player, groundItem } = event;
   const item = groundItem.getItem();
   if (pickupItems.has(groundItem) || pickupPlayers.has(player)) { event.handled = true; return; }

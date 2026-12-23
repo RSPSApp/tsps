@@ -228,6 +228,9 @@ export class Projectile {
         let skippedArea = 0;
         let skippedView = 0;
         let skippedTargetView = 0;
+        // A shot at sea at someone aboard is seen by the sea tile under them, also from the shore.
+        const across = (this.lockon?.getPrivateArea?.() ?? null) !== (this.privateArea ?? null);
+        const target = this.lockon && across ? BoatManager.rootLocation(this.lockon) : this.lockon?.getLocation?.();
         World.forEachNetworkPlayer((player) => {
             scannedNetworkPlayers++;
             // A deck counts as the main world: people aboard see the shots around them at sea,
@@ -245,9 +248,8 @@ export class Projectile {
                 return;
             }
             if (
-                this.lockon &&
-                typeof this.lockon.getLocation === "function" &&
-                !CrossFloor.projectileVisible(viewer, sameArea ? this.lockon.getLocation() : BoatManager.rootLocation(this.lockon), range)
+                target &&
+                !CrossFloor.projectileVisible(viewer, target, range)
             ) {
                 skippedTargetView++;
                 return;

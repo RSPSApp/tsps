@@ -3,8 +3,10 @@ package gateway.down
 import gateway.tsps.TspsPacket
 import gateway.tsps.TspsServerPacket
 import gateway.tsps.TspsWriter
+import net.rsprot.protocol.game.outgoing.clan.MessageClanChannel
 import net.rsprot.protocol.game.outgoing.friendchat.MessageFriendChannel
 import net.rsprot.protocol.game.outgoing.social.MessagePrivate
+import net.rsprot.protocol.game.outgoing.social.MessagePrivateEcho
 import net.rsprot.protocol.game.outgoing.social.UpdateFriendList
 import net.rsprot.protocol.game.outgoing.social.UpdateIgnoreList
 import net.rsprot.protocol.message.OutgoingGameMessage
@@ -30,6 +32,26 @@ class SocialTest {
         assertEquals(first.worldId, second.worldId)
         assertEquals((first.worldMessageCounter + 1) and 0xFFFFFF, second.worldMessageCounter)
         assertEquals((second.worldMessageCounter + 1) and 0xFFFFFF, third.worldMessageCounter)
+    }
+
+    @Test
+    fun `private, friends-chat and clan lines carry the brackets typed`() {
+        // tsps escapes them for its own client; the OSRS client escapes these packets' text itself.
+        for ((type, text) in listOf(3 to "", 6 to "", 9 to "", 41 to "", 41 to "|", 44 to "")) {
+            social.chat(TspsChatMessage("${text}A <lt>3 b<gt>", type, "Tester", "Channel", 1))
+        }
+        val messages =
+            sent.map {
+                when (it) {
+                    is MessagePrivate -> it.message
+                    is MessagePrivateEcho -> it.message
+                    is MessageFriendChannel -> it.message
+                    is MessageClanChannel -> it.message
+                    else -> error("unexpected $it")
+                }
+            }
+        assertEquals(listOf("A <3 b>", "A <3 b>", "A <3 b>", "A <3 b>", "|A <3 b>", "A <3 b>"), messages)
+        assertEquals(listOf(0, 1, -1), sent.filterIsInstance<MessageClanChannel>().map { it.clanType })
     }
 
     /** A snapshot with no chat-channel; each entry is (name, previous name, online). */

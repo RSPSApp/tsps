@@ -330,7 +330,10 @@ export class ObjectManager {
             if (!removed.getPrivateArea() && !ObjectManager.sameObjectIdentity(removed, object)) {
                 continue;
             }
-            World.getRemovedObjects().splice(index, 1);
+            // The map's own wall stays gone from an instance that puts another in its place (a gate, then a damaged one).
+            const anotherWall = removed.getType() <= 3 && !ObjectManager.sameObjectIdentity(removed, object)
+                && ObjectManager.matchesBaseMapObject(removed);
+            if (!anotherWall) World.getRemovedObjects().splice(index, 1);
             // It takes a removed map object's place (a door closed again): removing it later must
             // hide that spot on scene reloads, as for the original.
             object.markBaseMap();

@@ -56,10 +56,10 @@ A click is logged when the client sends it, so a standing climb starts on the fi
 - How far the area reaches west is not recorded: that it is even on all sides is inferred.
 - It appears even if the player has run out again by then (9d2729d2 t1835-1836).
 - It stays after the player has gone. All six quest runs come back up to it 42 to 55 ticks after it appeared; it is sent again with the scene, with no second line. Three land on tick 55 exactly: [0dba39ab](https://rsprox.com/recordings/0dba39ab814c4739a04638b69b08c918/?from=3338&to=3346#t3340) t3340, [2eb3dce4](https://rsprox.com/recordings/2eb3dce4281d41f5bdb5b7a54ad9d273/?from=1896&to=1904#t1898) t1898 and [2ffabf3c](https://rsprox.com/recordings/2ffabf3c62dd482587cd002761c781e9/?from=27686&to=27694#t27688) t27688.
-- How long it stands: in rsprox.net 1694 it appears at t6210. The player comes back within sight of it at t6353 (+143), is sent it again without a line, and gets no removal before leaving at t6380 (+170). At t6558 (+348) they are within sight of its tile again and are not sent it. No recording shows the removal itself.
-- **Ours:** it goes 200 ticks after it appeared, or when the last player leaves the circle if that is later. The number lies between those two. That the ladder at +143 is still the first one, not one another player brought up, is inferred.
+- How long it stands: in rsprox.net 1694 it appears at t6210. The player comes back within sight of it at t6353 (+143), is sent it again without a line, and gets no removal before leaving at t6380 (+170). At t6558 (+348) they are within sight of its tile again and are not sent it. No public recording we found shows the removal itself.
+- **Ours:** it goes 200 ticks after it appeared, or when the last player leaves the circle if that is later. 200 is our choice and not live's number; 1694 only places the removal after 169 ticks and by 348. That the ladder at +143 is still the first one, not one another player brought up, is inferred.
 - **Inferred:** a player who walks in while it stands gets no line.
-- **Ours:** when two players step in on the same tick, the first gets the line; if they are gone a tick later, the other does. None of these recordings shows two at once.
+- **Ours:** when two players step in on the same tick, the first gets the line; if they have logged out a tick later, the other does. None of these recordings shows two at once.
 
 ## When the stage changes
 

@@ -56,7 +56,10 @@ module.exports = function registerMonksFriendQuest(api) {
   // Two tiles around the ladder. In 27 crossings (25 public recordings) it comes up from 2563,3222, 2563,3220 and
   // 2560,3224, and not from 2564,3222, 2563,3219 or 2559,3225 (docs/quests/monks-friend/README.md).
   const STONE_CIRCLE_BOUNDS = new Boundary(2559, 2563, 3220, 3224, 0);
-  /** Ours: live's own number is not recorded. rsprox.net 1694 still shows it 169 ticks after it appeared, and not after 348. */
+  /**
+   * Ours, not live's number: no public recording we found shows the removal. rsprox.net 1694 only places it after
+   * 169 ticks and by 348.
+   */
   const HIDDEN_LADDER_TICKS = 200;
   // rsprox 226/01694.txt:118600: ladder_outside_to_underground (16680) added at (2561, 3222, 0), shape 10, rotation 1.
   const HIDDEN_LADDER_LOCATION = new Location(2561, 3222, 0);

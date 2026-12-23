@@ -12,7 +12,7 @@ const LADDER = 16680;
 const LADDER_TILE = [2561, 3222, 0];
 const CAVE_LADDER = 17385;
 const LINE = "A ladder mysteriously appears.";
-/** Ours, between what rsprox.net 1694 shows: standing 169 ticks after it appeared, gone after 348. */
+/** Ours: no public recording we found shows the removal; rsprox.net 1694 only places it after 169 ticks and by 348. */
 const STANDS = 200;
 const RECORDED_STANDING = 169;
 const RECORDED_GONE = 348;

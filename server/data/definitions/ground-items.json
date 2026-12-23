@@ -513,12 +513,6 @@
   {"id":2309,"location":{"x":2033,"y":8978,"z":0},"amt":1,"respawn":200,"description":"UNDIFINED"},
   {"id":2309,"location":{"x":2564,"y":9670,"z":0},"amt":1,"respawn":200,"members":true,"description":"East Ardougne"},
   {"id":2309,"location":{"x":2209,"y":3414,"z":0},"amt":1,"respawn":200,"members":true,"description":"Gwenith"},
-  {"id":8989,"location":{"x":3804,"y":3010,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
-  {"id":8989,"location":{"x":3812,"y":3017,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
-  {"id":8989,"location":{"x":3818,"y":3010,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
-  {"id":8989,"location":{"x":3813,"y":3014,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
-  {"id":8989,"location":{"x":3823,"y":3001,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
-  {"id":8989,"location":{"x":3818,"y":2998,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
   {"id":8990,"location":{"x":3804,"y":3010,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
   {"id":8990,"location":{"x":3812,"y":3017,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
   {"id":8990,"location":{"x":3818,"y":3010,"z":0},"amt":1,"respawn":0,"description":"UNDIFINED"},
@@ -2704,5 +2698,7 @@
   {"id":1944,"location":{"x":1740,"y":3051,"z":0},"amt":1,"respawn":25,"members":true,"description":"Outer Fortis chicken pen"},
   {"id":2347,"location":{"x":1207,"y":3108,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Hammer — [[Tal Teklan]]"},
   {"id":960,"location":{"x":1238,"y":3076,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Plank — [[Tlati Rainforest]]"},
-  {"id":8794,"location":{"x":1212,"y":3093,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Saw — [[Tal Teklan]]"}
+  {"id":8794,"location":{"x":1212,"y":3093,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Saw — [[Tal Teklan]]"},
+  {"id":8990,"location":{"x":3817,"y":2953,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Brewin' guide (unobtainable item) — [[Trouble Brewing]]"},
+  {"id":8990,"location":{"x":3811,"y":2953,"z":0},"amt":1,"respawn":100,"members":true,"description":"OSRS Wiki: Brewin' guide (unobtainable item) — [[Trouble Brewing]]"}
 ]

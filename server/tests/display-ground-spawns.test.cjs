@@ -8,7 +8,7 @@ const { GroundItemSpawnDefinitionLoader } = require("../dist/game/definition/loa
 
 h.key = "olafs_quest";
 before(async () => {
-  await h.setup([[2703, 10155]], { definitions: true });
+  await h.setup([[2703, 10155], [3804, 3010], [3811, 2953]], { definitions: true });
   new GroundItemSpawnDefinitionLoader().load();
 });
 after(h.teardown);
@@ -53,4 +53,25 @@ test("Brine Rat Cavern rope: each take gives ordinary rope, the pile stays and c
   assert.deepEqual(texts(f), ["Oh dear, it looks like the salt air is interfering with the spell."]);
   assert.deepEqual([has(f, ROPE), has(f, PILE)], [2, 0]);
   assert.ok(pile(PILE, at), "still there");
+});
+
+test("Trouble Brewing's guides: a take gives the real guide, the display copy stays and can't be grabbed by magic", async (t) => {
+  const DISPLAY = 8990, GUIDE = 8989;
+  for (const at of [[3804, 3010, 0], [3811, 2953, 0]]) {
+    assert.equal(pile(GUIDE, at), null, "no real guide beside it");
+    const f = visitor(t, at);
+    f.animations.length = f.calls.length = 0;
+    await take(f, DISPLAY, at);
+    assert.deepEqual([has(f, GUIDE), has(f, DISPLAY)], [1, 0]);
+    assert.deepEqual(f.animations.map(({ id }) => id), [827]);
+    assert.deepEqual(f.calls.filter(({ name }) => name === "sendSoundEffect").map(({ args }) => [args[0], args[2]]), [[2582, 30]]);
+    await grab(f, DISPLAY, at);
+    assert.deepEqual([has(f, GUIDE), has(f, DISPLAY)], [1, 0]);
+    while (f.player.getInventory().getFreeSlots() > 0) f.player.getInventory().add(new h.core.Item(385, 1), false);
+    f.messages.length = 0;
+    await take(f, DISPLAY, at);
+    assert.equal(has(f, GUIDE), 1, "no room for another");
+    assert.equal(f.messages.length, 1);
+    assert.ok(pile(DISPLAY, at), "still there");
+  }
 });

@@ -473,3 +473,13 @@ test("the Brine Rat Cavern rope piles hold only the ground form, though the Wiki
  assert.deepEqual(at(954),[[2728,10220],[2731,10202]],"the polar eagle lair keeps its ordinary ropes");
  assert.deepEqual(at(11046),[[2700,10163],[2703,10155],[2718,10163]]);
 });
+test("Trouble Brewing's guides are the display copies, the two in its arena included",()=>{
+ const guide=(extra={})=>row({page:"Brewin' guide (unobtainable item)",id:null,x:3811,y:2953,quantity:1,members:true,infobox_respawn_ticks:null,
+  location:"[[Trouble Brewing]]",candidate_ids:[],item_versions:[],unresolved_reasons:["ambiguous-item-id","missing-positive-infobox-respawn"],...extra});
+ const result=importSpawns(source([guide(),guide({x:3812})]),[]);
+ assert.deepEqual(result.definitions.map(d=>[d.id,d.location.x,d.members]),[[8990,3811,true]],"a tile no recording shows stays held");
+ assert.deepEqual(importSpawns(source([guide()]),result.definitions).definitions,result.definitions);
+ assert.deepEqual(committed().filter(d=>d.id===8989),[]);
+ assert.deepEqual(committed().filter(d=>d.id===8990).map(d=>[d.location.x,d.location.y]),
+  [[3804,3010],[3812,3017],[3818,3010],[3813,3014],[3823,3001],[3818,2998],[3817,2953],[3811,2953]]);
+});

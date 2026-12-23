@@ -95,6 +95,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { tileOf } = require("../../world/LastClick");
   const { createLunarDream } = require("../lunardiplomacy/Dream.LunarDiplomacy");
   const { findBestPickaxe } = require("../../skills/Mining.plugin");
 
@@ -211,11 +212,11 @@ module.exports = function registerLunarDiplomacyQuest(api) {
   const OLD_STAGE_MAP = new Map([[130, 135], [140, 145], [150, 155], [155, 160], [160, 165], [165, 175], [170, 180], [175, 180]]);
 
   /**
-   * Hands an ordinary crossing, asked for in a talk with `npc`, to the Ferries plugin's captured trip; without it, the
-   * plain move. False when the player isn't under way: they stay, or still walk up to `npc`.
+   * Hands an ordinary crossing, asked for in a talk with `npc` (or on the tile `from`), to the Ferries plugin's captured
+   * trip; without that plugin, the plain move. False when the player isn't under way: they stay, or still walk up to `npc`.
    */
-  function ferry(player, route, fallback, npc) {
-    const request = { player, route, npc, handled: undefined };
+  function ferry(player, route, fallback, npc, from) {
+    const request = { player, route, npc, from, handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
     if (request.handled === undefined) player.moveTo(fallback);
     return request.handled !== false && request.walking !== true;
@@ -2328,7 +2329,7 @@ module.exports = function registerLunarDiplomacyQuest(api) {
    */
   function sailToPiratesCove(player) {
     if (stageOf(player) !== STAGE_SEAL || !hasSeal(player)) return;
-    if (!ferry(player, "pirates-cove", PIRATES_COVE_DOCKS)) {
+    if (!ferry(player, "pirates-cove", PIRATES_COVE_DOCKS, null, tileOf(player))) {
       endTalk(player);
       return;
     }

@@ -23,7 +23,7 @@
  * box is continued and waits that many ticks before carrying on. A line's `pauseTicks`
  * closes the chatbox after it and waits that many ticks before the conversation carries on (a
  * scene between two lines); an overhead line's `overheadTicks` replaces the generic 2-tick wait
- * before the next step. Line, choice and action events carry `startedOn`, the tile the player stood on as the talk
+ * before the next step. Line, choice, action and hook events carry `startedOn`, the tile the player stood on as the talk
  * began (world/LastClick.js). "npc-dialogue:start" plays a named variant on demand
  * and returns an optional request.cancel handle scoped to that playback's chain/chatbox.
  * Speech, choices, random alternatives and named shops run through existing systems; a shop
@@ -1181,7 +1181,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
         // Quest-gated choices carry a slug like "quest:cook-s-assistant:start";
         // let the owning quest run its action, then play the branch.
         if (option.hook) {
-          const hook = { player, npc: event.npc, npcId, definition, hook: option.hook, quest: option.quest, option: option.text };
+          const hook = { player, npc: event.npc, startedOn, npcId, definition, hook: option.hook, quest: option.quest, option: option.text };
           api.emitCustomEvent("npc-dialogue:hook", hook);
           // The native option prompt is already closed; preserve any replacement UI.
           if (hook.end) return;
@@ -1522,7 +1522,7 @@ function startDialogue(api, event, steps, branches = {}, context = {}) {
       chain.add(new ActionDialogue(index++, { execute: () => {
         // Action steps can carry a quest slug; emit it, then continue the branch.
         if (step.hook) {
-          const hook = { player, npc: event.npc, npcId, definition, hook: step.hook, quest: step.quest, action: step.action };
+          const hook = { player, npc: event.npc, startedOn, npcId, definition, hook: step.hook, quest: step.quest, action: step.action };
           const current = manager.getCurrent?.();
           api.emitCustomEvent("npc-dialogue:hook", hook);
           if (current && manager.getCurrent() !== current) return;

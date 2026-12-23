@@ -14,7 +14,7 @@ const COINS = 995, SHIP_TICKET = 621, LOGS = 1511, CARRIED = 5000;
 const LEVER_WARNING = 219;
 /** fever_gold: Bill Teach has paid up after Cabin Fever. */
 const BILLS_GOLD = 1765;
-const ECTO_TOKEN = 4278, GHOSTSPEAK = 552, LAW_RUNE = 563, MOLTEN_GLASS = 1775, VIAL = 229, MAGICAL_ORB = 6950, OAK_PLANK = 8778, STEEL_NAILS = 1539, HAMMER = 2347, EYE_AMULET = 26903, INCANTATION = 26905, WATER = 1929;
+const ECTO_TOKEN = 4278, GHOSTSPEAK = 552, LAW_RUNE = 563, MOLTEN_GLASS = 1775, VIAL = 229, MAGICAL_ORB = 6950, OAK_PLANK = 8778, STEEL_NAILS = 1539, HAMMER = 2347, EYE_AMULET = 26903, INCANTATION = 26905, WATER = 1929, PRAYER_BOOK = 10890, HOLY_SYMBOL = 1718, LIMPWURT_ROOT = 225;
 const SPIRIT_TREES = 187, MINECARTS = 187, MUSHTREES = 608, CANOE_MAP = 953;
 
 const button = (group, child, slot = -1) => ({ type: "widget_action", widgetId: (group << 16) | child, groupId: group, childId: child, slot, buttonNum: 1, opId: 1 });
@@ -22,6 +22,8 @@ const onComponent = (id, slot = -1) => button(id >>> 16, id & 0xffff, slot);
 const pause = (group, child, slot) => ({ type: "dialogue_continue", widgetId: (group << 16) | child, childIndex: slot });
 const varbit = (f, name, value) => f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId(name), value);
 const zanik = (f) => h.PM.emitCustomEvent("npc-dialogue:action", { player: f.player, pages: [{ page: "Another Slice of H.A.M." }], text: "Zanik starts following the player." });
+/** The levels a quest asks for at its start. */
+const skilled = (f) => [h.core.Skill.CRAFTING, h.core.Skill.CONSTRUCTION, h.core.Skill.PRAYER, h.core.Skill.RANGED, h.core.Skill.THIEVING].forEach((skill) => f.player.getSkillManager().setMaxLevel(skill, 60));
 const canoe = (f) => varbit(f, "canoestation_state_lumbridge", 14);
 const balloons = (f) => {
   for (const station of Balloons.data.stations) Balloons.openRoute(f.player, station);
@@ -95,6 +97,22 @@ const TRIPS = {
   "Killerwatt plane": { obj: ["draynor_killerwatt_portal_hidden", 3110, 3362], at: [3110, 3363, 2], picks: [/not scared/], to: [2677, 5214, 2] },
   "essence mine, Sedridor during Temple of the Eye": { npc: [11432, 3104, 9571, 0], at: [3104, 9570, 0], op: "Talk-to", stages: { temple_of_the_eye: 65 }, picks: [/teleport me/] },
   "Brimstail, during The Eyes of Glouphrie": { npc: [4913, 2409, 9817, 0], at: [2409, 9816, 0], op: "Talk-to", stages: { the_eyes_of_glouphrie: 5 }, picks: [/teleport/i] },
+  "Harmony Island": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 0 }, with: skilled, picks: ["Yes."], to: [3788, 2830, 0] },
+  "port from Harmony Island": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 1 }, picks: [/back to port/], to: [3681, 2963, 0] },
+  "port, for the book": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 2 }, picks: [], to: [3681, 2963, 0] },
+  "Harmony Island with the book": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 4 }, items: [PRAYER_BOOK], worn: [HOLY_SYMBOL],
+    attributes: { "quest.great_brain_robbery.book-read": true }, picks: [], to: [3788, 2830, 0] },
+  "port, for the doctor": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", stages: { great_brain_robbery: 6 }, picks: ["Yes, please."], to: [3681, 2963, 0] },
+  "Harmony Island, to the doctor": { npc: [1953, 3681, 2963, 0], at: [3681, 2962, 0], op: "Talk-to", stages: { great_brain_robbery: 14 }, picks: ["Yes, please."], to: [3788, 2830, 0] },
+  "port, after The Great Brain Robbery": { npc: [1954, 3787, 2824, 0], at: [3787, 2823, 0], op: "Talk-to", picks: ["Yes, please."], to: [3678, 2963, 0] },
+  "Winelda": { npc: [3447, 2656, 9875, 0], at: [2656, 9874, 0], op: "Talk-to", stages: { temple_of_ikov: 50 }, items: Array(20).fill(LIMPWURT_ROOT), picks: [], item: [LIMPWURT_ROOT, 20], to: [2664, 9876, 0] },
+  "Winelda again": { npc: [3447, 2656, 9875, 0], at: [2656, 9874, 0], op: "Talk-to", stages: { temple_of_ikov: 60 }, picks: [], to: [2664, 9876, 0] },
+  "Cromperty's block": { npc: [5314, 2683, 3326, 0], at: [2683, 3325, 0], op: "Talk-to", stages: { tribal_totem: 1 }, picks: [/^So what/, /^Can I be teleported/, /^Yes/], to: [2649, 3271, 0] },
+  "Aeonisig": { npc: [3774, 3224, 3473, 0], at: [3224, 3472, 0], op: "Talk-to", stages: { darkness_of_hallowvale: 160 }, picks: [/Morytania/, /teleport/, /^Yes/], to: [3421, 9888, 0] },
+  "Gujuo": { npc: [3956, 2862, 2927, 0], at: [2862, 2926, 0], op: "Talk-to", stages: { legends_quest: 4 }, picks: [/attract/, /lost/, /^Yes/], to: [2865, 2941, 0] },
+  "Eluned": { npc: [7780, 2289, 3146, 0], at: [2289, 3147, 0], op: "Talk-to", stages: { mournings_end_part_i: 0 }, with: skilled, picks: ["I'm ready.", "Yes."], to: [2352, 3170, 0] },
+  "zoo from the farm": { npc: [1980, 3212, 3263, 0], at: [3212, 3262, 0], op: "Talk-to", stages: { cold_war: 50 }, picks: ["Yes"], to: [2595, 3266, 0] },
+  "iceberg, the hide unfinished": { npc: [828, 2707, 3734, 0], at: [2707, 3733, 0], op: "Talk-to", stages: { cold_war: 5 }, attributes: { "cold-war:hide": 1 }, picks: ["Yes"] },
 };
 
 before(() => h.setup(Object.values(TRIPS).map(({ at }) => at.slice(0, 2)), { definitions: true }));

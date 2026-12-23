@@ -313,13 +313,18 @@ function placeInArena(session, player) {
   Hud.showFor(player, session);
 }
 
-/** The crawl through the tunnel into a fight (a fresh one, or the friend's). */
-function crawlInto(session, player) {
+/**
+ * The crawl through the tunnel into a fight (a fresh one, or the friend's). `mayEnter` is asked again as they come
+ * through: a friend's fight may have filled up or gone on during the crawl.
+ */
+function crawlInto(session, player, mayEnter = () => true) {
+  let entered = false;
   player.getPacketSender().sendInterfaceRemoval();
   player.performAnimation(new core.Animation(CRAWL_ANIMATION));
   player.getPacketSender().sendSoundEffect(CRAWL_SOUND, CRAWL_SOUND_LOOPS, CRAWL_SOUND_DELAY);
   travel(player, ENTRY_TIMING, () => {
-    if (session.area.isDestroyed()) return;
+    if (session.area.isDestroyed() || !mayEnter()) return;
+    entered = true;
     if (!session.players.includes(player)) {
       session.players.push(player);
       // A new instance, or a join, restarts the Titan Killer streak (Wiki).
@@ -328,6 +333,7 @@ function crawlInto(session, player) {
     placeInArena(session, player);
     ensureEncounter(session);
   }, () => {
+    if (!entered) return;
     api.emitCustomEvent("music:unlock-track", { player, trackId: MUSIC_IN_THE_PITS });
     player.getPacketSender().sendSong(MUSIC_IN_THE_PITS);
   });
@@ -365,35 +371,46 @@ function joinable(session) {
     && npc.getHitpoints() >= Shared.JOIN_MIN_HITPOINTS);
 }
 
-function joinFriend(player, name) {
-  const owner = core.World.getPlayerByName(name.trim());
-  const session = owner ? sessionOfPlayer(owner) : null;
-  if (!session || session.owner !== owner) {
+/** Whether a player may join the owner's fight now; they are told why if not. */
+function mayJoin(player, owner, session) {
+  if (!session || session.owner !== owner || sessionOfPlayer(owner) !== session) {
     player.sendMessage(NO_FIGHT_MESSAGE);
-    return;
+    return false;
   }
   if (!owner.getRelations().isFriendWith(player.getUsername())) {
     player.sendMessage(NOT_FRIENDS_MESSAGE);
-    return;
+    return false;
   }
   if (session.players.length >= 2) {
     player.sendMessage(FULL_MESSAGE);
-    return;
+    return false;
   }
   // "group-pvm:can-start": content may refuse (a Hardcore Group Ironman with an outsider).
   const check = { players: [player, ...session.players], entrant: player, activity: "the Royal Titans", allowed: true, reason: null };
   api.emitCustomEvent("group-pvm:can-start", check);
   if (check.allowed === false) {
     if (check.reason) player.sendMessage(check.reason);
-    return;
+    return false;
   }
   if (!joinable(session)) {
     player.getDialogueManager().startDialogues(new core.DialogueChainBuilder().add(
       new core.StatementDialogue(0, Shared.CRITICAL_MESSAGE),
     ));
-    return;
+    return false;
   }
-  confirmEntry(player, () => crawlInto(session, player));
+  return true;
+}
+
+/** Asked as the name is given, at the warning's answer and on coming through: others may join or the fight go on meanwhile. */
+function joinFriend(player, name) {
+  const owner = core.World.getPlayerByName(name.trim());
+  const session = owner ? sessionOfPlayer(owner) : null;
+  const mayEnter = () => mayJoin(player, owner, session);
+  if (!mayEnter()) return;
+  confirmEntry(player, () => {
+    player.getPacketSender().sendInterfaceRemoval();
+    if (mayEnter()) crawlInto(session, player, mayEnter);
+  });
 }
 
 function askWhoseFight(player) {

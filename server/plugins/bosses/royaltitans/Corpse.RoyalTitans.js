@@ -360,7 +360,7 @@ function loot(player, session, npc, share) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 /** Sacrifice: forfeit drops (clues kept), Bran at 1/1500. */
@@ -376,7 +376,7 @@ function sacrifice(player, session, npc) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 /** Take pages: 10-19 desiccated pages (estimated scaling) plus tertiary as rolled. */
@@ -399,7 +399,7 @@ function pages(player, session, npc, share) {
     api.emitCustomEvent("npc-drops:roll", { player, npc, npcId: id, drops, claim: true });
     spawnDrops(player, session, npc, drops);
     player.getPacketSender().sendSoundEffect(Shared.CLAIM_SOUND[id], 1, 0);
-  });
+  }, player);
 }
 
 function combinedDamage(session, player) {

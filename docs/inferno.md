@@ -227,6 +227,9 @@ You may now log out.", and the run is saved at the wave it would have played nex
 damage, so the next login resumes there. A logout forced with a wave under way repeats that wave. A
 logout never pays TokKul.
 
+Once TzKal-Zuk is down the run is won, from the tick his killing hit lands: a connection lost then is the win, as a
+death on that tick is.
+
 The resumed run leaves the player on the tile they logged out on, as live's did (out and back in on
 the same tile north of a support, not the arena's middle). Live's resumed run sent the Inferno track on
 the login's 4th recorded tick and "Wave: 66" on its 15th; ours now does the same (one sample).

@@ -1026,3 +1026,39 @@ test('AFTER-only qualification: a live second-to-first-room lure permits a real 
     } finally { f.phaseOneProbe = null; f.phaseOneProbeState = null; }
   }
 });
+
+test('Glough poison, recoil, Vengeance and a thrall each do nothing to him between rooms, and he is attackable on arrival', async t => {
+  const f = actor(t); await beginFight(f);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() <= 425 && f.boss.isScriptedMovement(), 200, 'first threshold, he starts to move');
+  f.p.getCombat().reset();
+  const hp = f.boss.getHitpoints();
+  const thrall = PM.spawnNpc({ id: 41, x: f.p.getLocation().getX(), y: f.p.getLocation().getY(), z: 0, owner: f.p, ownerOnly: true, wanderRadius: 0 });
+  const hits = [
+    new core.HitDamage(6, core.HitMask.GREEN),                                  // poison: no source
+    new core.HitDamage(9, core.HitMask.GREEN).setSource(f.p),                   // recoil or Vengeance, from the owner
+    new core.HitDamage(12, core.HitMask.GREEN).setSource(thrall),               // a thrall's hit
+  ];
+  for (const hit of hits) f.boss.getCombat().getHitQueue().addPendingDamage([hit]);
+  tick();
+  for (const hit of hits) assert.equal(hit.getDamage(), 0);
+  assert.equal(f.boss.getHitpoints(), hp);
+  PM.removeNpc(thrall);
+  until(() => !f.boss.isScriptedMovement() && f.boss.getMovementQueue().size() === 0, 140, 'he arrives');
+  assert.equal(f.boss.getHitpoints(), hp);
+  assert.equal(f.scene.canAttack(f.p, f.boss), true, 'attackable in the next room');
+});
+
+test('Glough the owner dying or logging out during his walk ends the attempt cleanly and a fresh one starts at full health', async t => {
+  const f = actor(t); await beginFight(f);
+  adjacent(f); await attack(f);
+  until(() => f.boss.getHitpoints() <= 425 && f.boss.isScriptedMovement(), 200, 'first threshold, he starts to move');
+  PM.emitPlayerLogout({ player: f.p, username: f.p.getUsername() });
+  tick(3);
+  assert.equal(f.boss.isRegistered(), false, 'his attempt is gone');
+  assert.equal(f.p.getPrivateArea(), null);
+  assert.equal(quest.getStage(f.p), STAGE);
+  await cavernRetry(f);
+  assert.equal(f.boss.getHitpoints(), 575);
+  assert.equal(f.scene.canAttack(f.p, f.boss), true);
+});

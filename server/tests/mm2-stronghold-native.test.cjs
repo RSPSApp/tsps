@@ -86,3 +86,50 @@ test('a gorilla beaten in the Stronghold still counts, and the assault ends with
   tick(3);
   assert.equal(gorillas(f).length, 0);
 });
+
+test('two players side by side each have their own four, and the other\'s are not theirs to fight', async t => {
+  const a = actor(t), b = actor(t, STAGE_KING_TOLD, [2446, 3443, 0]);
+  recruit(a); recruit(b);
+  assert.equal(gorillas(a).length, 4); assert.equal(gorillas(b).length, 4);
+  for (let i = 0; i < 40; i++) tick();
+  for (const g of gorillas(a)) assert.equal(g.getOwner(), a.p);
+  const close = (g, p) => Math.max(Math.abs(g.getLocation().getX() - p.getLocation().getX()), Math.abs(g.getLocation().getY() - p.getLocation().getY())) <= 4;
+  assert.ok(gorillas(a).every(g => close(g, a.p)) && gorillas(b).every(g => close(g, b.p)), 'each walks to its own player');
+});
+
+test('a half-way player is only given the gorillas still to be beaten', async t => {
+  const f = actor(t, STAGE_KING_TOLD); f.p.setAttribute('quest.monkey_madness_ii.stronghold-kills', 3);
+  recruit(f);
+  assert.equal(gorillas(f).length, 1);
+});
+
+test('a death takes the gorillas away and Nieve brings them again', async t => {
+  const f = actor(t); recruit(f);
+  tick(5);
+  f.p.setHitpoints(0);
+  tick(4);
+  assert.equal(gorillas(f).length, 0, 'none left behind');
+  for (let i = 0; i < 40 && (f.p.getHitpoints() <= 0 || f.p.isDyingReturn()); i++) tick();
+  f.p.setHitpoints(99); f.p.moveTo(new core.Location(2447, 3443, 0)); tick(3);
+  const nieve = core.NPC.create(NIEVE, new core.Location(2447, 3441, 0)); core.World.getNpcs().add(nieve);
+  await f.c.dispatch([{ type: 'npc_option', index: nieve.getIndex(), clickType: 1 }]); tick(6);   assert.equal(gorillas(f).length, 4, 'the fight can be started again');
+});
+
+test('a teleport away and a logout leave none behind', async t => {
+  const f = actor(t); recruit(f); tick(5);
+  f.p.moveTo(new core.Location(3222, 3218, 0)); tick(4);
+  assert.equal(gorillas(f).length, 0);
+  const g = actor(t); recruit(g); tick(3);
+  PM.emitPlayerLogout({ player: g.p, username: g.p.getUsername() });
+  tick(2);
+  assert.equal(gorillas(g).length, 0);
+});
+
+test('a player on another floor is not walked at, and the gorillas wait', async t => {
+  const f = actor(t); recruit(f); tick(3);
+  f.p.moveTo(new core.Location(2447, 3443, 1)); tick(25); // the walks already begun end
+  const before = gorillas(f).map(g => g.getLocation().getX() + ',' + g.getLocation().getY()).join(' ');
+  tick(10);
+  assert.equal(gorillas(f).length, 4);
+  assert.equal(gorillas(f).map(g => g.getLocation().getX() + ',' + g.getLocation().getY()).join(' '), before);
+});

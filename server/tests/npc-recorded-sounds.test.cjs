@@ -89,6 +89,12 @@ test('ice spiders, hobgoblins, crocodiles, jellies and cows are no longer silent
   assert.deepEqual(fight(2790).attack, [[369, 0]], 'cow');
 });
 
+test('every seagull that fights is heard hitting, being hit and dying (#4745)', () => {
+  for (const id of [1338, 1339, 14938]) {
+    assert.deepEqual(fight(id), { hit: [[311, 0]], attack: [[309, 0]], death: [[310, 0]] }, `seagull ${id}`);
+  }
+});
+
 test('every recorded row plays once on its own event with all plugins loaded (#4745)', () => {
   const heard = new Map();
   for (const { npc, name, kind, sound, delay } of rows) {

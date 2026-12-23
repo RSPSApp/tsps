@@ -491,7 +491,7 @@ test('rows read off single recordings are in the committed table, and fill only 
     assert.deepEqual(run.npcs[npc][kind], npcs[npc][kind], `${name} survives a run whose captures lack the monster`);
     const [heard, seen] = ticks.split('/').map(Number);
     assert.ok(heard >= 2 && heard <= seen && heard / seen >= 0.6, `${name} ${ticks}`);
-    assert.ok(at.length > 0 && at.every((where) => /^[0-9a-f]{32}@\d+$/.test(where)), `${name} names its recording`);
+    assert.ok(at.length > 0 && at.every((where) => /^(?:[0-9a-f]{32}|rsprox\.net:\d+|local:\d+)@\d+$/.test(where)), `${name} names its recording`);
   }
   assert.deepEqual(run.npcs[4005], { hit: [[391, 0]], attack: [[389, 0]], death: [[390, 0]] }, 'a mined monster keeps its own');
 });

@@ -1,5 +1,5 @@
 {
- "$comment": "NPC combat sounds read off normal-world rsprox.com recordings; scripts/mine-npc-combat-sounds.mjs --apply-recorded writes them into npc-combat-sounds.json. ticks: how many of the recorded player's ticks with that event on that NPC, and on no other, carried the sound. at: <recording>@<tick>, the first one or two of them (rsprox.com/recordings/<recording>/).",
+ "$comment": "NPC combat sounds read off recordings of live OSRS; scripts/mine-npc-combat-sounds.mjs --apply-recorded writes them into npc-combat-sounds.json. ticks: how many of the recorded player's ticks with that event on that NPC, and on no other, carried the sound. at: <recording>@<tick>, the first one or two of them (a 32-digit id is rsprox.com/recordings/<recording>/, rsprox.net:<n> a public rsprox.net recording, local:<n> a local import of the osrs-captures index).",
  "rows": [
   {"npc": 85, "name": "ghost", "kind": "hit", "sound": 439, "soundName": "ghost_hit", "delay": 0, "ticks": "4/4", "recordings": 1, "at": ["384d7b5f79bf4a2491a90f3af86b002e@3710", "384d7b5f79bf4a2491a90f3af86b002e@3714"]},
   {"npc": 109, "name": "wolfpack_leader_whiter", "kind": "death", "sound": 911, "soundName": "wolf_death", "delay": 0, "ticks": "28/28", "recordings": 5, "at": ["d9df16f7d71044b6a4d992d129cd5c59@7000", "d9df16f7d71044b6a4d992d129cd5c59@7190"]},
@@ -26,6 +26,11 @@
   {"npc": 1024, "name": "slayer_mutated_zygomite_adult", "kind": "hit", "sound": 1970, "soundName": "zygomite_hit", "delay": 0, "ticks": "298/302", "recordings": 2, "at": ["e03768d8c98049e08c10b6a57633a017@5948", "e03768d8c98049e08c10b6a57633a017@5952"]},
   {"npc": 1024, "name": "slayer_mutated_zygomite_adult", "kind": "death", "sound": 1969, "soundName": "zygomite_death", "delay": 0, "ticks": "53/53", "recordings": 2, "at": ["e03768d8c98049e08c10b6a57633a017@5983", "e03768d8c98049e08c10b6a57633a017@6050"]},
   {"npc": 1234, "name": "dwarf_rock_avatar_mage_green", "kind": "hit", "sound": 31, "soundName": "stone_armour1", "delay": 0, "ticks": "10/10", "recordings": 1, "at": ["0aa6caa37b274465b89edc1f63b2a2e1@4021", "0aa6caa37b274465b89edc1f63b2a2e1@4036"]},
+  {"npc": 1338, "name": "sarim_seagull_pier", "kind": "hit", "sound": 311, "delay": 0, "ticks": "12/12", "recordings": 4, "at": ["rsprox.net:3455@1520", "rsprox.net:1003@59"]},
+  {"npc": 1338, "name": "sarim_seagull_pier", "kind": "attack", "sound": 309, "delay": 0, "ticks": "4/4", "recordings": 2, "at": ["rsprox.net:3455@1522", "local:1002482@3081"]},
+  {"npc": 1338, "name": "sarim_seagull_pier", "kind": "death", "sound": 310, "delay": 0, "ticks": "5/5", "recordings": 4, "at": ["rsprox.net:3455@1527", "rsprox.net:1003@60"]},
+  {"npc": 1339, "name": "sarim_seagull_pier_big", "kind": "attack", "sound": 309, "delay": 0, "ticks": "31/31", "recordings": 3, "at": ["rsprox.net:1003@65", "local:1002343@1100"]},
+  {"npc": 1339, "name": "sarim_seagull_pier_big", "kind": "death", "sound": 310, "delay": 0, "ticks": "8/8", "recordings": 4, "at": ["rsprox.net:1003@152", "local:1002343@1114"]},
   {"npc": 1354, "name": "favour_gangster_dwarf", "kind": "hit", "sound": 419, "soundName": "dwarf_hit", "delay": 0, "ticks": "14/14", "recordings": 2, "at": ["7f3bb30ef5774ffe830869429df59511@4971", "7f3bb30ef5774ffe830869429df59511@4976"]},
   {"npc": 1354, "name": "favour_gangster_dwarf", "kind": "death", "sound": 418, "soundName": "dwarf_death", "delay": 0, "ticks": "3/3", "recordings": 2, "at": ["7f3bb30ef5774ffe830869429df59511@4987", "c5626bac1a624b5ba2c357712bce254c@1390"]},
   {"npc": 1355, "name": "favour_gangster_dwarf_2", "kind": "hit", "sound": 419, "soundName": "dwarf_hit", "delay": 0, "ticks": "4/4", "recordings": 2, "at": ["7f3bb30ef5774ffe830869429df59511@4992", "7f3bb30ef5774ffe830869429df59511@4997"]},
@@ -154,6 +159,9 @@
   {"npc": 11999, "name": "wbr_poisonspider", "kind": "attack", "sound": 537, "soundName": "insect_attack", "delay": 0, "ticks": "4/4", "recordings": 1, "at": ["4e067f435fb347878b852d8f71da2924@944", "4e067f435fb347878b852d8f71da2924@952"]},
   {"npc": 12499, "name": "pog_mutated_terrorbird_boss_1", "kind": "hit", "sound": 3797, "soundName": "pog_mutated_terror_bird_hit", "delay": 0, "ticks": "9/10", "recordings": 1, "at": ["2325d95e5ef64b31aebeca3c6ba4ca78@6114", "2325d95e5ef64b31aebeca3c6ba4ca78@6118"]},
   {"npc": 12500, "name": "pog_mutated_terrorbird_boss_2", "kind": "hit", "sound": 3797, "soundName": "pog_mutated_terror_bird_hit", "delay": 0, "ticks": "13/14", "recordings": 1, "at": ["2325d95e5ef64b31aebeca3c6ba4ca78@6074", "2325d95e5ef64b31aebeca3c6ba4ca78@6081"]},
-  {"npc": 12501, "name": "pog_mutated_terrorbird_boss_3", "kind": "hit", "sound": 3797, "soundName": "pog_mutated_terror_bird_hit", "delay": 0, "ticks": "11/11", "recordings": 1, "at": ["2325d95e5ef64b31aebeca3c6ba4ca78@6012", "2325d95e5ef64b31aebeca3c6ba4ca78@6016"]}
+  {"npc": 12501, "name": "pog_mutated_terrorbird_boss_3", "kind": "hit", "sound": 3797, "soundName": "pog_mutated_terror_bird_hit", "delay": 0, "ticks": "11/11", "recordings": 1, "at": ["2325d95e5ef64b31aebeca3c6ba4ca78@6012", "2325d95e5ef64b31aebeca3c6ba4ca78@6016"]},
+  {"npc": 14938, "name": "sarim_seagull_pier_big_outdoors", "kind": "hit", "sound": 311, "delay": 0, "ticks": "13/13", "recordings": 2, "at": ["local:1002457@932", "local:1002490@1221"]},
+  {"npc": 14938, "name": "sarim_seagull_pier_big_outdoors", "kind": "attack", "sound": 309, "delay": 0, "ticks": "10/10", "recordings": 1, "at": ["local:1002490@1225", "local:1002490@1229"]},
+  {"npc": 14938, "name": "sarim_seagull_pier_big_outdoors", "kind": "death", "sound": 310, "delay": 0, "ticks": "2/2", "recordings": 2, "at": ["local:1002457@935", "local:1002490@1270"]}
  ]
 }

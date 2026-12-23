@@ -159,6 +159,10 @@ const ANSWERS = [
   { name: "the fruit blast without its fruit", items: [["COCKTAIL_SHAKER", 1], ["PINEAPPLE_CHUNKS", 1]],
     ready: (player) => quest("recipe_for_disaster").setStage(player, 1),
     line: "You need a cocktail shaker, pineapple, lemon and orange slices to make a fruit blast." },
+  { name: "a ring of wealth scroll without the 50,000 coins", items: [["RING_OF_WEALTH_SCROLL", 1], ["RING_OF_WEALTH", 1]],
+    line: "You need 50,000 coins to imbue this ring." },
+  { name: "a ring of wealth scroll without the 50,000 coins, on a charged ring", items: [["RING_OF_WEALTH_SCROLL", 1], ["RING_OF_WEALTH_5_", 1]],
+    line: "You need 50,000 coins to imbue this ring." },
 ];
 for (const { name, items, level, ready, line } of ANSWERS) {
   test(`only the content's own answer: ${name}`, async (t) => {

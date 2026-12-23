@@ -314,7 +314,9 @@ Ticks from the rift opening:
   is also sent the moment the altars change, not on its next two-tick update.
 - **Toggle-talisman:** flips `gotr_talisman_toggle_<rune>`. The chat line ("You will no longer
   find portal talismans at the Air Altar.") is ours.
-- Lantern bonus runes ("Your lantern gets you a bonus rune.") come with the rewards phase.
+- **Abyssal lantern bonus runes:** a guardian essence craft asks Runecrafting for them
+  (`runecrafting:lantern-bonus`); "Your lantern gets you a bonus rune." comes before the cell's line
+  (rsprox local 1002458 tick 561). The numbers are in [runecrafting.md](runecrafting.md#abyssal-lantern).
 - **Power-up on the Great Guardian (rev 241):**
   - Two ticks after the click: anim `human_runecraft_walkmerge`, spotanim `runecrafting` (height 92),
     sound 5369 and a `pyramid_waterstrike_travel` projectile to the Guardian (start 25, end 60,
@@ -575,7 +577,7 @@ recording (the first menu there was closed by opening the bank); the Wiki ends t
     the inventory: a refused purchase leaves them untouched.
   - The Repair option's chat lines are ours.
 - **Chatter:** Tamara and Cordelia say the captured lines during a game, every 25-50 ticks (ours).
-- **Not built:** the abyssal lantern's effects ("Your lantern gets you a bonus rune."),
+- **Not built:** the abyssal lantern's talisman chance and energy (points) effects,
   combination runes and polyelemental stones, and Tamara's barrier lock (themed worlds only).
 
 ## Existing code it touches

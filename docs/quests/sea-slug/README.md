@@ -45,7 +45,9 @@ the kick and both cutscenes now play as the capture does
   `slug2_village_poordoor` 18168 goes and `fai_barbarian_poordooropen` 11617 stands one tile west,
   rotation 1, with sound 62 (ticks 122, 240). Kennith is talked to from 2765,3286 inside; from
   outside the cabin it is "I can't reach that!" (131). Kennith never moves off 2766,3288.
-- **Kent** (ticks 190-210, the player held all through): the talk closes on "Please go back and get
+- **Kent** (ticks 190-210; the player is held but for the "wait!" line: walking off while it is up closes it and the
+  grab never plays, rsprox.com 82ae8a2e56814a0a9da1d437506f487b t596-602 and 961aabd82f464a089db149b78f3ab163
+  t2004-2010): the talk closes on "Please go back and get
   my boy..."; three ticks later "[player] wait!"; the tick after its continue Kent plays spotanim 790
   and seq 4807 with sound 3025 (delay 10); "\*slooop\*" two ticks later, "He pulls a sea slug from
   under your top." two after that, then the sea slug 1466 on the player's tile (theirs only) and

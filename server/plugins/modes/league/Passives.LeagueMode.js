@@ -91,7 +91,7 @@ function chompyKills(request) {
   if (multiplier) request.kills = Math.max(request.kills, multiplier);
 }
 
-/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter). */
+/** `minigame:closed` { player, minigame, closed }: the minigames the league shuts (Nightmare Zone, Last Man Standing, Bounty Hunter; Mahogany Homes in II, the PvP Arena in IV). */
 function minigameClosed(request) {
   const type = request?.player ? Common.leagueOf(request.player) : null;
   if (type !== null && Common.passives(type).minigamesOff?.minigames?.includes(request.minigame)) request.closed = true;
@@ -224,6 +224,12 @@ function refundBiggerAndBadderLater({ player }) {
 /** `loot-keys:disabled` { player, disabled }: loot keys are off on Raging Echoes and Demonic Pacts worlds. */
 function lootKeysOff(request) {
   if (passive(request.player, "lootKeysOff")) request.disabled = true;
+}
+
+/** `soul-wars:spend-cap`: Trailblazer Reloaded spends at most 1,000 Zeal Tokens at once. */
+function soulWarsSpend(request) {
+  const cap = passive(request.player, "soulWarsSpendCap");
+  if (cap) request.max = Math.min(request.max, cap.max);
 }
 
 /** `revenant-caves:fee`: waived in the Wilderness of Trailblazer Reloaded, Raging Echoes and Demonic Pacts. */
@@ -411,6 +417,7 @@ module.exports = function attach(api) {
   api.onCustomEvent("dizanas-quiver:ava-recovery", quiverAmmoSaving);
   api.onShouldDropItemsOnDeath(pvpKeepsItems);
   api.onCustomEvent("loot-keys:disabled", lootKeysOff);
+  api.onCustomEvent("soul-wars:spend-cap", soulWarsSpend);
   api.onCustomEvent("slayer:base-points", slayerBasePoints);
   api.onCustomEvent("slayer:task-weights", slayerTaskWeights);
   api.onCustomEvent("slayer:keys-anywhere", wildernessTaskKeys);

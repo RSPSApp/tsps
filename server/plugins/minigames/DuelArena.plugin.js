@@ -285,7 +285,7 @@ function updateMenu({ player }) {
   // An unranked fight's arena sets its own options (Battle.DuelArena.js).
   if (UnrankedDuel.inFight(player)) return;
   const active = player.getDueling().inDuel();
-  const mode = active ? "fight" : inZone(player) ? "offer" : "none";
+  const mode = active ? "fight" : inZone(player) && !Common.arenaClosed(player) ? "offer" : "none";
   if (menuState.get(player) === mode) return;
   menuState.set(player, mode);
   player.getPacketSender().sendPlayerOption(DUEL_OPTION, active ? "Attack" : mode === "offer" ? "Challenge" : "", active)
@@ -873,5 +873,5 @@ module.exports = {
     api.onCustomEvent("player:option-route", routeChallenge);
   },
   /** For server/tests/pvp-arena-scoreboard.test.cjs and server/tests/ironman.test.cjs. */
-  _test: { accept, end, sessions, snapshot, legacyChallenge, routeChallenge },
+  _test: { accept, end, sessions, snapshot, legacyChallenge, routeChallenge, updateMenu },
 };

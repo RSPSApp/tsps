@@ -167,6 +167,9 @@ const canBuy = (key, price) => (p) => coins(p) >= price && hasRoom(p, ids()[key]
 
 const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
 
+/** Chathead animations: chatquiz1, chatcon1, chatneu1, chatshifty1 and chatsad1. */
+const CHAT_HEAD = Object.freeze({ QUIZ_1: 554, CONFUSED_1: 575, NEUTRAL_1: 588, SHIFTY_1: 592, SAD_1: 610 });
+
 /**
  * Single-NPC hand-outs: page -> { conditions: step id -> answer(player), steps: step id -> what it does }.
  * A step `take`s and `give`s [ItemIdentifiers key, amount] pairs; `pay` is the coins it costs (nothing
@@ -174,6 +177,7 @@ const GUNNHILD_POOR = "Oh, I'm sorry, I don't have enough money.";
  * conversation, so its thanks never play; `continueIfRefused` keeps a tail that is not about the item.
  * `box` draws a message step as an item box with these items ([one] or [left, right]). `offer` is the page's own
  * gate on a menu entry the dump lists without a condition: its text -> whether this player gets it.
+ * `chat` is each line's recorded chathead animation.
  * `poor` is the player's own line when they can't `pay`, and `says` the box an action step shows (with `box`).
  */
 const SCRIPTED = new Map([
@@ -229,6 +233,22 @@ const SCRIPTED = new Map([
     steps: {
       "-nvHfO": { pay: 20000, give: [["KERIS", 1]], box: ["KERIS"] },
       DIC4H2: { pay: 60000, give: [["KERIS_PARTISAN", 1]], box: ["KERIS_PARTISAN"] },
+    },
+    // rsprox.net recording 3170 (revision 232, a normal world), ticks 4465-5279: the same at every visit.
+    chat: {
+      "Do you need something?": CHAT_HEAD.QUIZ_1,
+      "I'm good, thanks.": CHAT_HEAD.NEUTRAL_1,
+      "Could you sell me another Keris?": CHAT_HEAD.QUIZ_1,
+      "Would you like a dagger or a partisan?": CHAT_HEAD.QUIZ_1,
+      "Actually, I'm good.": CHAT_HEAD.NEUTRAL_1,
+      "A dagger.": CHAT_HEAD.QUIZ_1,
+      "A partisan.": CHAT_HEAD.QUIZ_1,
+      "That will be 20,000 coins.": CHAT_HEAD.SHIFTY_1,
+      "That will be 60,000 coins.": CHAT_HEAD.SHIFTY_1,
+      "That's too much.": CHAT_HEAD.SAD_1,
+      "Well you know where I am if you reconsider.": CHAT_HEAD.SHIFTY_1,
+      "I'll take one.": CHAT_HEAD.NEUTRAL_1,
+      "Actually, I don't seem to have enough money on me.": CHAT_HEAD.CONFUSED_1,
     },
   }],
   // Yanille: 12 bolts for a spike and a fee (Wiki: Leon, Kebbit bolts).
@@ -549,6 +569,11 @@ function onMenu(notice) {
   notice.options = notice.options.filter(({ text }) => !Object.hasOwn(offer, text) || offer[text](player));
 }
 
+function onLine(event) {
+  const chat = SCRIPTED.get(pageOf(event))?.chat, text = String(event.text ?? "");
+  if (chat && Object.hasOwn(chat, text)) event.expression = chat[text];
+}
+
 function onAction(event) {
   const { player, step } = event;
   const page = pageOf(event);
@@ -605,6 +630,7 @@ module.exports = {
     api.onNpcDialogueVariant((event) => (event.npcId === SIR_GERRY_NPC && event.player?.getAttribute(KNIGHT_NOTES_ATTRIBUTE) === true ? SIR_GERRY_AFTER : null));
     api.onNpcDialogueCondition(answerCondition);
     api.onCustomEvent("npc-dialogue:action", onAction);
+    api.onCustomEvent("npc-dialogue:line", onLine);
     api.onCustomEvent("npc-dialogue:menu", onMenu);
   },
 };

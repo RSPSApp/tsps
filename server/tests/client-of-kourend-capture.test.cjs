@@ -201,7 +201,7 @@ test("an agreed task with no orb yet stays 3 across a relog and Veos hands the o
   assert.equal(journal.at(-1), "<col=000080>had another task for me. I should ask him what it is.");
   const veos = h.spawn(f, N.VEOS_7, VEOS);
   h.ticks(f, 2);
-  await talk(f, () => h.talk(f, veos), ["Let's talk about your client...", "So what exactly is it your client now wants me to do?"]);
+  await talk(f, () => h.talk(f, veos), ["Let's talk about your client..."]);
   assert.equal(f.player.getInventory().getAmount(I.MYSTERIOUS_ORB), 1);
   assert.equal(quest().getStage(f.player), 3);
   assert.equal(f.player.getPacketSender().getVarbit(VEOS_PROGRESS), 4);

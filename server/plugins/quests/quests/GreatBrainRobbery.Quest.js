@@ -229,6 +229,7 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
   const LIBRARY_LADDER_OBJECT_ID = 22164; // 3819,2843, Climb-down
   const LOCKER_OBJECT_ID = ObjectIdentifiers.LOCKER_5; // 22298, Open
   const LOCKER_SEARCHED_OBJECT_ID = ObjectIdentifiers.LOCKER_6; // 22299, Search
+  const WEST_STAIRS_OBJECT_ID = 22367; // 3785,9254,1, Climb
   const BROKEN_STAIRS_OBJECT_ID = ObjectIdentifiers.STAIRS_101; // 22368, Repair/Climb
   const CRATE_HOTSPOT_OBJECT_ID = ObjectIdentifiers.CRATE_202; // 22457, Build
   const CRATE_BOTTOMLESS_OBJECT_ID = ObjectIdentifiers.CRATE_198; // 22453, Add-bottom
@@ -1050,6 +1051,13 @@ module.exports = function registerGreatBrainRobberyQuest(api) {
     const { object, player } = request;
     if (climbLibraryLadder(request)) return;
     const definition = object && ObjectDefinition.forPlayer(object.getId(), player);
+    // The water is the plane above the dry tunnel, so "up" from it is plane 0, on the same tile. The east stairs
+    // do that in rsprox 3032 (tick 7152); these, the west ones, have no recording.
+    if (definition?.id === WEST_STAIRS_OBJECT_ID && player.getLocation().getZ() === 1) {
+      request.handled = true;
+      api.emitCustomEvent("ladders:climbUp", { player, object, destination: cloneLocation(TUNNEL_TILE) });
+      return;
+    }
     if (definition?.id !== BROKEN_STAIRS_OBJECT_ID) return;
     handleBrokenStairs(request, objectAction({ definition, clickType: request.clickType }));
   }

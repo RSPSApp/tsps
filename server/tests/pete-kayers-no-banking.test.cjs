@@ -1,7 +1,6 @@
-// Run after `yarn build`: node --test tests/pete-kayers-freeze.test.cjs
+// Run after `yarn build`: node --test tests/pete-kayers-no-banking.test.cjs
 //
-// Power of Freezes: every plugin loaded, and each tick in the server's own order: the challenge's task, then for the
-// player and the partners the hits that land, the step taken and the timers.
+// Pete Kayer's challenges, every plugin loaded: no bank, deposit or trade inside one, and all of them again outside.
 const assert = require("node:assert/strict");
 const path = require("node:path");
 const { before, after, test } = require("node:test");
@@ -10,35 +9,19 @@ const { CachePipeline } = require("../dist/game/cache/CachePipeline");
 const { PluginManager: PM } = require("../dist/plugins/PluginManager");
 const { Player } = require("../dist/game/entity/impl/player/Player");
 const { PlayerSession } = require("../dist/net/PlayerSession");
-const { ClientConnection } = require("../dist/net/NetworkBuilder");
-const { PlayerSave } = require("../dist/game/entity/impl/player/persistence/PlayerSave");
 
 const Common = require("../plugins/minigames/petekayer/Common.PeteKayer");
 const Session = require("../plugins/minigames/petekayer/Session.PeteKayer");
 const Freeze = require("../plugins/minigames/petekayer/Freeze.PeteKayer");
 const Prayer = require("../plugins/minigames/petekayer/Prayer.PeteKayer");
 const Combo = require("../plugins/minigames/petekayer/Combo.PeteKayer");
-const Talk = require("../plugins/minigames/petekayer/Talk.PeteKayer");
 
-const { data } = Common;
-const { freeze } = data;
-const { overhead } = freeze;
 const BESIDE_PETE = [3139, 3631];
-const OPEN_SIDE = [2656, 5928];
-/** The yard's own tree, and the tile the partners can't see from in front of it. */
-const TREE = [2654, 5930];
-const BEHIND_TREE = [2653, 5930];
-const BARRAGE_TICKS = 32;
-const HIDE = freeze.hideTicks + 1;
-const OPTIONS = 219;
-const TALK_TO = 1;
 
 let core;
-let cycle = 1000;
 let next = 6100;
 const D = () => core.CacheDefinitions;
 
-let realProcessCycle;
 before(async () => {
   await CachePipeline.initialize(path.resolve(__dirname, ".."));
   PM.loadFromDirectory(path.resolve(__dirname, "../plugins"));
@@ -46,14 +29,8 @@ before(async () => {
   core.RegionManager.init();
   core.RegionManager.loadMapFiles(...BESIDE_PETE);
   PM.emitServerStartup({});
-  // An attack's cooldown is counted on the world's own cycle, which `tick` moves on.
-  realProcessCycle = core.World.getProcessCycle;
-  core.World.getProcessCycle = () => cycle;
 });
-after(() => {
-  if (realProcessCycle) core.World.getProcessCycle = realProcessCycle;
-  PM.emitServerShutdown({});
-});
+after(() => PM.emitServerShutdown({}));
 
 function actor(t) {
   const channel = {
@@ -62,89 +39,23 @@ function actor(t) {
   };
   const p = new Player(new PlayerSession(channel));
   p.setIndex(next++);
-  p.setUsername("freezeqa" + p.getIndex());
+  p.setUsername("nobankqa" + p.getIndex());
   p.setRegistered(true);
   p.setLocation(new core.Location(BESIDE_PETE[0], BESIDE_PETE[1], 0));
   p.setNeedsPlacement(false);
-  const c = new ClientConnection(channel);
-  c.player = p;
   t.after(() => {
     Session.end(p);
     PM.emitPlayerLogout({ player: p, username: p.getUsername() });
     p.setRegistered(false);
     core.TaskManager.cancelTasks(p.getIndex());
   });
-  return { p, c, inv: p.getInventory(), sender: p.getPacketSender(), row: 0 };
-}
-
-const stage = (f) => f.sender.getVarbit(D().getVarbitId("pvptut_score_freeze_stage"));
-const npcs = (session) => session.partners.map(({ npc }) => npc);
-const freezeAll = (f, session, ticks = BARRAGE_TICKS) => npcs(session).forEach((npc) => core.CombatFactory.freezeTicks(npc, ticks, null, f.p, "ice"));
-const stand = (f, tile) => f.p.setLocation(tile.clone ? tile.clone() : tile);
-const under = (f, session) => stand(f, npcs(session)[0].getLocation());
-/** The partners' arrows would otherwise end a long test early. */
-function healthy(f) {
-  f.p.getCombat().getHitQueue().clear();
-  f.p.getSkillManager().setCurrentLevel(core.Skill.HITPOINTS, 99, true);
-}
-const isFrozen = (npc) => npc.getTimers().has(core.TimerKey.FREEZE);
-const box = (f) => f.sender.getChatboxGroupId();
-/** A line of the data file as `listen` hears it. */
-const lines = (talk) => talk.map(([who, text]) => [D().getNpcId(who), text]);
-
-async function send(f, packet) {
-  await f.c.dispatch([packet]);
-  f.c.processTurnPackets();
-}
-
-const barrage = () => D().getSpellByName("Ice Barrage");
-
-async function castAt(f, npc) {
-  const spell = barrage();
-  await send(f, { type: "spell_on_npc", targetIndex: npc.getIndex(), spellWidget: spell.widgetId, spellChild: -1, spellItemId: spell.itemId });
-}
-
-/** The size of every hit sent at the player from here on, before it lands. */
-function hitsOn(f) {
-  const sizes = [];
-  const queue = f.p.getCombat().getHitQueue();
-  queue.addPendingDamage = (hits) => sizes.push(...hits.map((hit) => hit.getDamage()));
-  return sizes;
-}
-
-/** Clicks through what is being said, up to a choice. */
-async function listen(f) {
-  const heard = [];
-  for (let i = 0; i < 12 && box(f) >= 0 && box(f) !== OPTIONS; i++) {
-    const line = f.p.getDialogueManager().getCurrent();
-    heard.push([line.getNpcId(), line.getText()]);
-    await send(f, { type: "dialogue_continue", widgetId: (box(f) << 16) | 5, childIndex: -1 });
-  }
-  return heard;
-}
-
-async function talkToPete(f, session) {
-  stand(f, session.pete.getLocation().transform(1, 0));
-  await send(f, { type: "npc_option", index: session.pete.getIndex(), clickType: TALK_TO });
-  for (let i = 0; i < 6 && box(f) < 0; i++) {
-    core.TaskManager.processWalkTo(f.p.getIndex());
-    tick(f, session);
-  }
-}
-
-/** What is said over the heads of Pete and this stage's partners from here on. */
-function overheads(session) {
-  const said = [];
-  for (const npc of [session.pete, ...npcs(session)]) npc.forceChat = (text) => said.push(text);
-  return said;
+  return { p, inv: p.getInventory() };
 }
 
 function start(f) {
-  const session = Session.start(f.p, Common.row(Freeze.NAME), Freeze.begin);
+  Session.start(f.p, Common.row(Freeze.NAME), Freeze.begin);
   f.p.setNeedsPlacement(false);
-  return session;
 }
-
 
 /** What the player has and the bank holds, by item. */
 const bankHas = (f, id) => { let n = 0; for (let tab = 0; tab <= 9; tab++) n += f.p.getBank(tab).getAmount(id); return n; };
@@ -156,7 +67,7 @@ test("no bank opens in a challenge, and a deposit through another way in is refu
   f.p.getBank(0).open();
   assert.equal(core.Bank.isOpen(f.p), true, "control: a bank opens outside");
   f.p.getPacketSender().sendInterfaceRemoval();
-  const session = start(f);
+  start(f);
   const shark = D().getObjId("br_shark");
   assert.equal(f.inv.getAmount(shark) > 0, true);
   f.p.getBank(0).open();

@@ -145,7 +145,8 @@ The crystal itself is the EscapeCrystal plugin's (`server/plugins/items/EscapeCr
   (`resolveChatHighlights`). Orange is the classic `ff9040`, UNVERIFIED.
 - **After the death:**
   - `hc_died_date` is set to the day, counted from 27 February 2002, and the save is written.
-  - The player respawns in Death's Office, where Death says nothing while the choice waits.
+  - The player respawns in Death's Office. On a first death Death gives his usual introduction there,
+    with the choice open; on later ones he says nothing while the choice waits.
   - *ours:* the tick after the respawn, `hc_death_choice` (982) opens. Until the player has
     chosen:
     - it opens again whenever it's closed, and at every login;

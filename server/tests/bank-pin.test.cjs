@@ -93,6 +93,7 @@ const shown = (player, uid) => player.hidden[uid] === false;
 /** A player with an active PIN. */
 function withPin(pin = '1234') {
   const player = fakePlayer();
+  Common.set(player, 'settings', 1); // as any login leaves it
   Common.set(player, 'hash', Common.hash(player, pin));
   return player;
 }
@@ -112,7 +113,7 @@ test('the Banker\'s "check my PIN settings": no PIN shows Set a PIN and the dela
   assert.equal(player.interface, 14);
   assert.equal(player.strings[u().settings.status], 'No PIN set');
   assert.equal(player.strings[u().settings.delay], '3 days');
-  assert.equal(player.strings[u().settings.logout], 'Always lock');
+  assert.equal(player.strings[u().settings.logout], 'Lock after 5 minutes offline');
   assert.equal(player.strings[u().settings.message], Common.data.texts.message);
   assert.equal(shown(player, u().settings.noPin), true);
   assert.equal(shown(player, u().settings.hasPin), false);
@@ -123,6 +124,9 @@ test('setting a PIN: entered twice, pending for 7 days, then active; a mismatch 
   const player = fakePlayer();
   Settings.show(player);
   click(player, u().settings.setPin);
+  assert.equal(player.strings[u().settings.question], 'Do you really wish to set a PIN on your bank account?');
+  assert.deepEqual([shown(player, u().settings.root), shown(player, u().settings.warning)], [false, true]);
+  click(player, u().settings.yes);
   assert.equal(player.interface, 213);
   assert.equal(player.strings[u().keypad.title], 'Set new PIN');
   assert.equal(player.strings[u().keypad.instruction], 'Please choose a new FOUR DIGIT PIN using the buttons below.');
@@ -149,6 +153,7 @@ test('setting a PIN: entered twice, pending for 7 days, then active; a mismatch 
   const other = fakePlayer();
   Settings.show(other);
   click(other, u().settings.setPin);
+  click(other, u().settings.yes);
   enter(other, '1112');
   tick();
   enter(other, '2221');
@@ -201,6 +206,7 @@ test('a new PIN is not four of the same digit or four in sequence; a PIN set bef
     const player = fakePlayer();
     Settings.show(player);
     click(player, u().settings.setPin);
+    click(player, u().settings.yes);
     enter(player, pin);
     tick();
     assert.equal(player.amount, null, 'not asked for again');
@@ -374,10 +380,7 @@ test('the recovery delay and the logout behaviour toggle; stay unlocked within 5
   enter(player, '1234');
   tick();
   assert.equal(player.strings[u().settings.delay], '7 days');
-  click(player, u().settings.logoutToggle);
-  enter(player, '1234');
-  tick();
-  assert.equal(player.strings[u().settings.logout], 'Lock after 5 minutes offline');
+  assert.equal(player.strings[u().settings.logout], 'Lock after 5 minutes offline', 'the default');
   Common.unlock(player);
   Settings.logout({ player });
   time += 4 * 60 * 1000;
@@ -391,6 +394,11 @@ test('the recovery delay and the logout behaviour toggle; stay unlocked within 5
   enter(player, '1234');
   tick();
   assert.equal(player.strings[u().settings.message], 'On login, your PIN will always be locked.', 'as recorded');
+  assert.equal(player.strings[u().settings.logout], 'Always lock');
+  click(player, u().settings.logoutToggle);
+  enter(player, '1234');
+  tick();
+  assert.equal(player.strings[u().settings.logout], 'Lock after 5 minutes offline');
 });
 
 test("agent:advance-time brings a pending PIN forward (for testing)", () => {

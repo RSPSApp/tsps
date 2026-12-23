@@ -32,6 +32,12 @@
   "delays": [3, 7],
   "_defaultDelay": "Recorded: 3 days on accounts that have no PIN yet (rsprox 240/911359, 241/900121).",
   "defaultDelay": 3,
+  "_defaultStayUnlocked": "Recorded: \"Lock after 5 minutes offline\" on the same accounts; the Wiki has it as a new player's default.",
+  "defaultStayUnlocked": true,
+  "_oldDefaults": "What players with a PIN had before those two; a save without `bank-pin:settings` keeps them (Common.settleOldSave).",
+  "oldDefaults": { "delay": 7, "stayUnlocked": false },
+  "_pendingFeatures": "The guarded features recorded asking about a coming first PIN, as the bank does (rsprox 240/911362 t957, 240/911365 t12).",
+  "pendingFeatures": ["grand-exchange"],
   "_setDays": "A first PIN waits 7 days whatever the recovery delay (Wiki; recorded with the delay at 3 days, rsprox 240/911359 t34).",
   "setDays": 7,
   "_lockout": "Wiki: after two failed attempts a 10-second lockout, after another 15 seconds, after four 10 minutes; logging out doesn't reset the count. Seconds.",
@@ -51,12 +57,18 @@
     "lockAfterMessage": "If you log back in within 5 minutes, your PIN will stay unlocked.",
     "pendingMessage": "You have requested that a PIN be set on your bank account. This will take effect in [time].<br><br>If you wish to cancel this PIN, please use the button on the left.",
     "pendingChangeMessage": "You have requested that your PIN be changed. This will take effect in [time]. Until then your bank keeps your current PIN.<br><br>If you wish to cancel this, please use the button on the left.",
-    "pendingDeleteMessage": "Your PIN will be deleted in [time]. You can cancel this here if you remember it.",
-    "deleteQuestion": "Do you really wish to delete your PIN?"
+    "pendingDeleteMessage": "Your PIN will be deleted in [time]. You can cancel this here if you remember it."
+  },
+  "questions": {
+    "_recorded": "set (rsprox 240/911359 t23, 241/900121 t2595) and pending (240/911360 t31) are recorded; delete's question is calibrated and keeps the interface's own answers.",
+    "set": { "question": "Do you really wish to set a PIN on your bank account?", "yes": "Yes, I really want a Bank PIN. I will never forget it!", "no": "No, I might forget it!" },
+    "pending": { "question": "A PIN will be set in [time].", "yes": "Yes, I asked for this. I want this PIN.", "no": "No, I didn't ask for this. Cancel it." },
+    "delete": { "question": "Do you really wish to delete your PIN?" }
   },
   "messages": {
-    "_recorded": "correct is recorded; the rest are calibrated (the Wiki paraphrases the lockout's advice).",
+    "_recorded": "correct and stillPending are recorded; the rest are calibrated (the Wiki paraphrases the lockout's advice).",
     "correct": "You have correctly entered your PIN.",
+    "stillPending": "Your PIN is still pending.",
     "enterFirst": "You need to enter your Bank PIN at a bank first.",
     "wrong": "That number is incorrect.",
     "lockedOut": "You have entered your PIN incorrectly too many times. If you made a mistake, use the 'cancel' option. Please wait [seconds] seconds before trying again.",

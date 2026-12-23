@@ -69,6 +69,9 @@ captures 3, 738-742 and 1633 (none of those shows Dad's arena).
 - Open: the thanks' chat head plays animation 589; at those eight ticks live plays 567.
 - Fixed: the prison's Exit and the Secret Door work; the Trollheim advanced rocks (loc 16523)
   follow capture 3 and no longer strand players on the ledge.
+- Fixed: the reward has live's jingle (152), talisman model and three lines (ddea51bf t1282, eccb0e89
+  t1504, 13e499ba t8286, 6246aaf5 t22975). Open: on that tick live also silences the area's music (song
+  147), refills run energy and opens the rating prompt (983; three ticks later in 6246aaf5).
 - Open: Berry (sleeping) is aggressive from the generated monster data (the Wiki infobox also
   says so, though its text says he only wakes on a failed pickpocket).
 - Open: Dad's knock-back swing, the 16523 climbing animation and the Secret Door's refusal

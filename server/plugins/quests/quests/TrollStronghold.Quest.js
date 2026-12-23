@@ -1020,8 +1020,12 @@ module.exports = function registerTrollStrongholdQuest(api) {
     questPoints: 1,
     xpRewards: COMPLETION_XP.map(([skill, amount, label]) => ({ skillId: skill.getIndex(), amount, label })),
     rewardItemId: ItemIdentifiers.LAW_TALISMAN,
-    rewardItemLabel: "Law talisman",
-    otherRewards: ["Access to the Troll Stronghold"],
+    // The jingle, model and lines of the four public recordings (docs/quests/troll-stronghold/README.md).
+    // Open: on that tick live also silences the area's music (song 147); the shared jingle code sends the area's track again.
+    rewardItemLabel: "A Law Talisman",
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
+    completionJingleId: 152,
     buildJournal,
     onReward: rewardOnCompletion,
   });

@@ -20,8 +20,9 @@ capture (#4118). Unchecked: the full-inventory reward branch, the assistant's wi
 ## Findings
 
 - **open** The star charts' Look-at and the Orrery's View do nothing; no capture or Wiki source shows them.
-- **open** The cutscene leaves the side tabs open; live closes them (combat, stats, quests, inventory, worn, prayer,
-  magic, settings, emotes) and reopens them at the end.
+- **open** The cutscene leaves the XP counter (122) up; live closes it with the side tabs and brings it back with them.
+- **fixed** The side tabs, the menus and the minimap came back three ticks after the cutscene, not as it ends; Escape on
+  one of its lines left the player in it for good.
 - **fixed** The sleeping guard wandered; a second, attackable goblin guard stood on his tile. #4118
 - **fixed** The kitchen gate vanished when opened instead of opening and shutting behind the player. #4118
 - **fixed** No closing cutscene; no telescope view (only a chat line naming the constellation). #4118
@@ -124,6 +125,28 @@ From the user's capture 20261110T110141-5ab63b4 (revision 242, start to finish).
   the fade a tick after reaching the south dungeon stairs, the copy of x 2432-2463, y 3136-3183 three ticks later,
   track 368, the camera tour, the professor's animations (6844, 6847, 6848, 6845, 862) and overheads, the trip
   upstairs, observatory_cutscene_seen (3838) on the last fade, and the real map at 2438,3163.
+  The nine side tabs close on the tick the copy opens; on the tick it ends they are back, with the menus, the minimap
+  and the camera, while the screen is still dark. Six rsprox.com recordings agree: [6fda120d
+  t1551](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1543&to=1563#t1551), [6fda120d
+  t1711](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1703&to=1723#t1711), [76224f49
+  t13214](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=13206&to=13226#t13214), [76224f49
+  t13382](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=13374&to=13394#t13382), [3feb9315
+  t18723](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=18715&to=18735#t18723), [3feb9315
+  t18877](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=18869&to=18889#t18877), [36c98a27
+  t9308](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9300&to=9320#t9308), [36c98a27
+  t9471](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9463&to=9483#t9471), [077a870d
+  t10147](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=10139&to=10159#t10147), [077a870d
+  t10319](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=10311&to=10331#t10319), [2a59f747
+  t1699](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1691&to=1711#t1699), [2a59f747
+  t1857](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1849&to=1869#t1857). **Ours:** Escape and
+  other clicks do not close its lines (`holdSceneClicks`).
+  The light comes back once the client has built its map (`map_build_complete`), and the release is three ticks after that
+  in all six. From the return: 6fda120d three ticks (t1711, t1714), 2a59f747 five (t1857, t1862), 077a870d three (t10319,
+  t10322), 36c98a27 two (t9471, t9473), 76224f49 two (t13382, t13384), 3feb9315 two (t18877, t18879). From the copy's
+  opening to its box: five (t1551, t1556), six (t1699, t1705), five (t10147, t10152), five (t9308, t9313), four (t13214,
+  t13218) and four (t18723, t18727), with the camera a tick before. This server is not told when the map is built, so ours
+  is always the fewest of these six, two and four; a slower client sees the light early. The revision 242 capture was
+  quicker, one and three (1584-1585, 1418-1421).
 - **Telescope (1604-1618):** "You look through the telescope." and 6849; two ticks later observatory_scopelooked
   (3836) and interface 552 with the sign's model on 552:7 (27059 for Taurus). The other signs' models were matched
   to the Wiki's star chart images: Aquarius 27064, Capricorn 27061, Sagittarius 27056, Scorpio 27055, Libra 27057,

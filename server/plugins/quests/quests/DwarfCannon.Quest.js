@@ -140,6 +140,7 @@ module.exports = function registerDwarfCannonQuest(api) {
   const TAKEN_CORPSE_VARBIT = 2246; // set with railing 6 in all three captures
   const RAILS_REQUIRED = RAILING_FIXED_VARBITS.length;
   const RAILING_REPAIR_ANIMATION = 4190; // mcannon_hammer_anim
+  const CHATHAP1 = 567; // the player's head on inspecting a fixed one
   const RAILING_REPAIR_SOUND = 2721; // anvil_4
   // From "You attempt to replace": the hammering 2 ticks on, the outcome 2 after it; a stat
   // drain swings again 4 ticks after its outcome, a hit ends the attempt (all three captures).
@@ -401,7 +402,12 @@ module.exports = function registerDwarfCannonQuest(api) {
 
   function inspectRailing(player, railingIndex) {
     const current = stage(player);
-    if (current >= STAGE_CHECK_WATCHTOWER || (current === STAGE_FIX_RAILINGS && railingFixed(player, railingIndex))) {
+    if (current === STAGE_FIX_RAILINGS && railingFixed(player, railingIndex)) {
+      sayAboutRailing(player, "I think I've already fixed this one.", CHATHAP1);
+      return;
+    }
+    // Once reported there is no public recording: the Wiki's line.
+    if (current >= STAGE_CHECK_WATCHTOWER) {
       sayFixedAll(player);
       return;
     }
@@ -414,9 +420,14 @@ module.exports = function registerDwarfCannonQuest(api) {
    * still broken): the player's line, chatneu1, with no stage condition in the capture.
    */
   function inspectIntactRailing(player) {
+    sayAboutRailing(player, "This part of the railing seems fine.", CHATNEU1);
+  }
+
+  /** One line of the player's that the transcript doesn't have. */
+  function sayAboutRailing(player, text, animation) {
     const { DialogueChainBuilder, PlayerDialogue, EndDialogue } = api.core;
     const chain = new DialogueChainBuilder()
-      .add(new PlayerDialogue(0, "This part of the railing seems fine.", CHATNEU1))
+      .add(new PlayerDialogue(0, text, animation))
       .add(new EndDialogue(1));
     player.getDialogueManager().startDialogues(chain);
   }
@@ -748,6 +759,8 @@ module.exports = function registerDwarfCannonQuest(api) {
     event.handled = true;
     if (itemId !== I.RAILING) {
       startTranscript(api, player, LAWGOF, PAGE, "fixing-the-railings-using-other-items-on-fixed-railing");
+    } else if (railingFixed(player, railingIndex)) {
+      sayFixedAll(player);
     } else {
       inspectRailing(player, railingIndex);
     }

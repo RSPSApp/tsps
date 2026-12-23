@@ -1,7 +1,8 @@
 // Run after `yarn build`: node --test tests/lost-city-chat.test.cjs
 // Lost City: the chat animation sent with each line, against nine rsprox.com recordings (normal worlds) that agree on
-// every line. The 36 lines below are written out from them, not read from the plugin's data. Real packets, real plugins,
-// cache and map.
+// every line, a tenth that has the Monk's talk, and seven lines from the maintainers' reading of a revision 242 recording
+// that is not public. The 44 lines below are written out from them, not read from the plugin's data. Real packets, real
+// plugins, cache and map.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -122,11 +123,28 @@ test("the Cave monk, at the ladder (72bd2739 t959-986), and talked to (inference
   assert.deepEqual(f.heads, CAVE_MONK_LINES.map(([animation]) => animation));
 });
 
-test("the player's question to the Wizard (f4478f73 t92); the same words to the Monk have no recording", async (t) => {
-  const question = "Why are all of you standing around here?";
-  const wizard = await play(actor(t, 0, 1160), []);
-  assert.deepEqual(wizard[0], [554, question]);
-  const monk = await play(actor(t, 0, 1159), []);
-  assert.equal(monk[0][1], question);
-  assert.equal(monk[0][0], 589, "the default");
+const QUESTION = [554, "Why are all of you standing around here?"];
+
+test("the question to the Wizard (f4478f73 t92) and to the Monk, with the Monk's answer (2accb152 t34612-34652)", async (t) => {
+  assert.deepEqual((await play(actor(t, 0, 1160), []))[0], QUESTION);
+  assert.deepEqual(await play(actor(t, 0, 1159), []), [QUESTION, [614, "None of your business. Get lost."]]);
+});
+
+test("the Archer and the Monk once Shamus has been found, and the player's \"...right.\" (the maintainers' reading, revision 242, not public)", async (t) => {
+  for (const stage of [2, 6]) {
+    assert.deepEqual(await play(actor(t, stage, 1157), []), [
+      [554, "So you didn't find the entrance to Zanaris yet, huh?"],
+      [614, "Don't tell me a novice like YOU has found it!"],
+      [588, "Yep. Found it REALLY easily too."],
+      [577, "...I cannot believe that someone like YOU could find the portal where experienced adventurers such as ourselves could not."],
+      [567, "Believe what you want. Enjoy your little camp fire."],
+    ], `stage ${stage}`);
+    assert.deepEqual(await play(actor(t, stage, 1159), []), [[588, "I already told you. I'm not talking to you anymore."]], `stage ${stage}`);
+  }
+  // In our dialogue the player says this to the Wizard, before Shamus and after; his own lines are in no recording read.
+  for (const stage of [1, 2]) assert.deepEqual((await play(actor(t, stage, 1160), [])).at(-1), [588, "...right."], `stage ${stage}`);
+});
+
+test("a line no recording read has keeps the default", async (t) => {
+  assert.deepEqual((await play(actor(t, 2, 1160), []))[0], [589, "Hahaha you're such an amateur! Go away and play with some cabbage amateur!"]);
 });

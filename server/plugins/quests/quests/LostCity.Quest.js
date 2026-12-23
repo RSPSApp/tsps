@@ -329,11 +329,8 @@ module.exports = function registerLostCityQuest(api) {
   function animateLine(request) {
     if (!TALK_PAGES.has(request.playing?.page)) return;
     const { step } = request;
-    const name = request.definition?.getName?.();
-    const words = String(step.player ?? step.npc ?? step.text).replace(/\s+/g, " ");
-    const animation = typeof step.player === "string"
-      ? LINES[`player to ${name}|${words}`] ?? LINES[`player|${words}`]
-      : LINES[`${step.speaker ?? name}|${words}`];
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? request.definition?.getName?.();
+    const animation = LINES[`${speaker}|${String(step.player ?? step.npc ?? step.text).replace(/\s+/g, " ")}`];
     if (Number.isInteger(animation)) request.expression = animation;
   }
 

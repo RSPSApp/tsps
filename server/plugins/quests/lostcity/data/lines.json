@@ -1,9 +1,13 @@
 {
-  "_source": "The chat animation live sent with each line (if_setanim on chat_left/chat_right), keyed by \"<speaker>|<text>\" (\"player|<text>\" for the player, \"player to <NPC>|<text>\" for words also said to an NPC no recording has), from nine rsprox.com recordings of the whole quest (revisions 241 to 243, normal worlds), which agree on every line: f4478f73c7bc4581a3e045833ec148e6, f5656a49c93243aba1c8e26152dd664a, 577cff7c3c554709a8a85bb1017992dc, 4f8a1d720ffe42c292355240a8c97880, f6804888ba4c4ab2afcfeffeb2555a3c, dfada83c21a54d1d860128f41d0471ce, 72bd27397a844301a03ff4a85cb02e84, 3feb9315596347b8b5c75fbf3080178d, 1ff3ec63ba1f4aa7a6a8859cf4a87695. A line not here has no public recording.",
+  "_source": "The chat animation live sent with each line (if_setanim on chat_left/chat_right), keyed by \"<speaker>|<text>\" (\"player|<text>\" for the player), from nine rsprox.com recordings of the whole quest (revisions 241 to 243, normal worlds), which agree on every line: f4478f73c7bc4581a3e045833ec148e6, f5656a49c93243aba1c8e26152dd664a, 577cff7c3c554709a8a85bb1017992dc, 4f8a1d720ffe42c292355240a8c97880, f6804888ba4c4ab2afcfeffeb2555a3c, dfada83c21a54d1d860128f41d0471ce, 72bd27397a844301a03ff4a85cb02e84, 3feb9315596347b8b5c75fbf3080178d, 1ff3ec63ba1f4aa7a6a8859cf4a87695. The Monk's line, and the question he answers, are from 2accb152c3ca4aa790b0de6fe549beb4 t34612-34652 (revision 241, normal world), which does not play the quest. Seven lines rest on the maintainers' reading of a revision 242 recording that is not public: the Archer's two (\"Don't tell me a novice\", \"...I cannot believe\") and the player's three to him, the Monk's \"I already told you.\" and the player's \"...right.\". A line not here is in no recording read.",
   "lines": {
+    "Archer|...I cannot believe that someone like YOU could find the portal where experienced adventurers such as ourselves could not.": 577,
+    "Archer|Don't tell me a novice like YOU has found it!": 614,
     "Cave monk|Be careful going in there! You are unarmed, and there is much evilness lurking down there! The evilness seems to block off our contact with our gods,": 577,
     "Cave monk|The only exit from the caves below is a portal which leads only to the deepest wilderness!": 576,
     "Cave monk|so our prayers seem to have less effect down there. Oh, also, you won't be able to come back this way - This ladder only goes one way!": 577,
+    "Monk|I already told you. I'm not talking to you anymore.": 588,
+    "Monk|None of your business. Get lost.": 614,
     "Shamus|Ah yer stupid elephant! The city isn't IN the shed! The doorway to the shed is being a portal to Zanaris, so it is.": 616,
     "Shamus|Ay yer big elephant! Yer've caught me, to be sure! What would an elephant like yer be wanting wid ol' Shamus then?": 616,
     "Shamus|Aye that it is!": 588,
@@ -21,9 +25,10 @@
     "Warrior|We're looking for Zanaris...GAH! I mean we're not here for any particular reason at all.": 589,
     "Warrior|Well, we don't want to tell anyone else about that, because we don't want anyone else sharing in all that glory and treasure.": 590,
     "Warrior|Ye.. uh, no. No, not at all. And even if he did - which he doesn't - he DEFINITELY ISN'T hiding in some tree around here. Nope, definitely not. Honestly.": 577,
-    "player to Wizard|Why are all of you standing around here?": 554,
     "player|...How does it fit in a shed then?": 575,
     "player|...but... I thought... Zanaris was a city...?": 575,
+    "player|...right.": 588,
+    "player|Believe what you want. Enjoy your little camp fire.": 567,
     "player|I want to find Zanaris.": 588,
     "player|I've been in that shed. I didn't see a city.": 614,
     "player|If it's hidden how are you planning to find it?": 554,
@@ -31,11 +36,14 @@
     "player|So I just walk into the shed and end up in Zanaris then?": 576,
     "player|So a leprechaun knows where Zanaris is eh?": 554,
     "player|So where would I get a staff?": 554,
+    "player|So you didn't find the entrance to Zanaris yet, huh?": 554,
     "player|Thanks for the help!": 567,
     "player|Well that is a risk I will have to take.": 588,
     "player|Well, it looks to me like YOU don't know EITHER seeing as you're all just sat around here.": 576,
     "player|What are you camped here for?": 554,
     "player|What makes you think it's out here?": 554,
-    "player|Who's Zanaris?": 554
+    "player|Who's Zanaris?": 554,
+    "player|Why are all of you standing around here?": 554,
+    "player|Yep. Found it REALLY easily too.": 588
   }
 }

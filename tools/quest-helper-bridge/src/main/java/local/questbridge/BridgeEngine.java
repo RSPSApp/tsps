@@ -222,7 +222,7 @@ public final class BridgeEngine implements AutoCloseable {
         s.services.flush();
         QuestStep step = s.helper.getCurrentStep();
         if (step != null) {
-          step = step.getActiveStep();
+          step = PresentationExport.activeStep(step);
           if (step instanceof ConditionalStep && !(Boolean) field(step, "started"))
             throw new BridgeFailure(
                 "INCOMPLETE_LIFECYCLE",
@@ -419,7 +419,7 @@ public final class BridgeEngine implements AutoCloseable {
       shortestPath = use;
       QuestStep step = helper.getCurrentStep();
       if (step == null) return;
-      step = step.getActiveStep();
+      step = PresentationExport.activeStep(step);
       if (use) step.setShortestPath();
       // DetailedQuestStep.disableShortestPath reads definedPoint without a null check.
       else if (!(step instanceof DetailedQuestStep d) || d.getDefinedPoint() != null)

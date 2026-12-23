@@ -147,7 +147,10 @@ module.exports = function registerShadesOfMorttonQuest(api) {
   const RESOURCE_UNITS_PER_SET = 800;
   const RESOURCE_UNITS_FULL = 100 * RESOURCE_UNITS_PER_PERCENT;
   const RESOURCE_UNITS_SHIFT = 14;
-  // Open difference: the 68 recorded builds spend 7 to 56 units. What decides the amount is not known, so it stays 1%.
+  // Open difference: it stays 1%, where the 68 builds of the two recordings spend 7 to 56 units. The maintainers' reading,
+  // from rsprox 1846 (a Leagues world, up to 62 units at Crafting 84) and those two (up to 56 at 72, 50 at 61): an even
+  // roll from 0 to half of the Crafting level plus the Flamtaer hammer's 40, raised to at least 7. Half the units are the
+  // Crafting experience, and 28 units give 1% sanctity. A plain hammer is not recorded clearly.
   const BUILD_UNITS = RESOURCE_UNITS_PER_PERCENT;
   const REPAIR_IDLE_DECAY_TICKS = 100; // -1% a minute once nobody has built for a minute
   const SANCTITY_DECAY_TICKS = 100; // Wiki: -1% per minute
@@ -512,6 +515,12 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
   }
 
+  /**
+   * A repair's first tick (rsprox.com ea2716803db74e4eaff10031ee015b01 t20, 5da7a0577277491b8173df00b3aa4767 t26) or a
+   * shade's remains dropping opens it, from stage 50 on; walking in does not. After a first repair that is the maintainers'
+   * reading of rsprox 1846, a Leagues world: repairs at 7869, 9152, 9664 and 10081, kills at 7631 and 9070, and a visit
+   * at 9984 that only used the altar and had none.
+   */
   function showHud(player) {
     if (hudShown.has(player)) return;
     hudShown.set(player, templeTicks + 1);
@@ -623,7 +632,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (hudShown.has(player)) refreshStatus(player);
   }
 
-  /** Once a tick: HUD in the temple area, idle repair decay and sanctity decay. */
+  /** Once a tick: the HUD of those who left closes, idle repair decay and sanctity decay. */
   function templeTick() {
     templeTicks++;
     for (const player of [...hudShown.keys()]) {
@@ -631,9 +640,6 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     }
     for (const player of world.getPlayers()) {
       if (!player) continue;
-      // Walking in before a first repair shows none; the repair opens it (rsprox.com ea2716803db74e4eaff10031ee015b01
-      // t20, 5da7a0577277491b8173df00b3aa4767 t26).
-      if (inTempleArea(player) && quest.getStage(player) >= STAGE_REBUILD_TEMPLE) showHud(player);
       if (templeTicks % SANCTITY_DECAY_TICKS === 0 && sanctityOf(player) > 0) {
         setSanctity(player, sanctityOf(player) - 10);
       }
@@ -1043,6 +1049,7 @@ module.exports = function registerShadesOfMorttonQuest(api) {
     if (!killer || !SHADE_NPC_IDS.has(npcId)) return;
     // Wiki: killing the shades around the temple gives 2% sanctity.
     if (inTempleArea(killer) && quest.getStage(killer) >= STAGE_ULSQUIRE_TEMPLE) {
+      showHud(killer);
       setSanctity(killer, sanctityOf(killer) + SHADE_KILL_SANCTITY_TENTHS);
       if (sanctityOf(killer) >= KILL_MIN_SANCTITY_TENTHS) checkAltarUnlock(killer);
     }

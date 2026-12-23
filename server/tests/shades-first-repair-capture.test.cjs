@@ -2,6 +2,7 @@
 // A player's first repair at Mort'ton's temple against rsprox.com ea2716803db74e4eaff10031ee015b01 (t0-t23) and
 // 5da7a0577277491b8173df00b3aa4767 (t18-t29), rev 243, normal worlds. Real packets, real plugins, cache and map; the
 // status's numbers are decoded from the frames sent. Their 4-tick refresh is tested in shades-flame-capture.test.cjs.
+// After a first repair, and for a kill, what opens the status is the maintainers' reading of rsprox 1846, a Leagues world.
 const assert = require("node:assert/strict");
 const { test, before, after } = require("node:test");
 const h = require("./quest-capture-harness.cjs");
@@ -86,9 +87,68 @@ test("walking in at stage 50 shows no temple status; the repair does (t20, t26)"
   assert.equal(huds(f), 1);
   h.ticks(f, 8);
   assert.equal(huds(f), 1, "once");
-  const later = actor(t, 60, [3506, 3308]);
-  h.ticks(later, 2);
-  assert.equal(huds(later), 1, "after a first repair walking in shows it, as before");
+});
+
+/** Walks in from outside the temple by a real click. */
+async function walkIn(f) {
+  f.player.setLocation(new core.Location(3506, 3304, 0));
+  h.ticks(f, 2);
+  await f.connection.dispatch([{ type: "move", worldX: 3506, worldY: 3308, modifierFlags: 0, run: false }]);
+  h.ticks(f, 8);
+  assert.equal(f.player.getLocation().getY(), 3308);
+}
+
+test("after a first repair walking in shows none either; each visit's repair opens it on its first tick (1846 t7857-t7869, t9147-t9152)", async (t) => {
+  t.mock.method(Math, "random", () => 0.99);
+  for (const stage of [55, 60, 85]) {
+    const f = actor(t, stage, [3506, 3304]);
+    for (const visit of [1, 2]) {
+      await walkIn(f);
+      assert.equal(huds(f), visit - 1, `stage ${stage}, visit ${visit}: walked in`);
+      f.player.setLocation(new core.Location(...INSIDE, 0));
+      const at = f.tick + 1;
+      await repair(f);
+      assert.deepEqual(f.calls.filter((c) => c.name === "sendSubInterface" && c.args[1] === HUD).map((c) => c.tick).slice(visit - 1), [at], `stage ${stage}, visit ${visit}`);
+    }
+  }
+});
+
+/** The player's last hit kills a Loar shade at `tile`; the tick its remains drop on. */
+function kill(f, tile) {
+  const shade = h.spawn(f, core.NpcIdentifiers.LOAR_SHADE, [...tile, 0]);
+  shade.getCombat().addDamage(f.player, shade.getHitpoints());
+  shade.setHitpoints(0);
+  const remains = () => core.ItemOnGroundManager.getGroundItem(f.player.getUsername(), I.LOAR_REMAINS, new core.Location(...tile, 0), null);
+  const before = huds(f);
+  for (let i = 0; i < 20 && !remains(); i++) {
+    assert.equal(huds(f), before, "not before its remains drop");
+    h.tick(f);
+  }
+  assert.ok(remains(), "it drops its remains");
+  core.ItemOnGroundManager.deregister(remains());
+  return f.tick;
+}
+
+test("a shade's death at the temple opens it on the tick its remains drop, before any repair (1846 t7631, t9070)", async (t) => {
+  for (const stage of [50, 55, 85]) {
+    const f = actor(t, stage, [3506, 3304]);
+    await walkIn(f);
+    assert.equal(huds(f), 0);
+    f.status.length = 0;
+    const at = kill(f, [3506, 3310]);
+    assert.deepEqual([huds(f), opened(f)], [1, at], `stage ${stage}`);
+    assert.deepEqual(f.status, [], "its numbers wait, as after a repair");
+    h.tick(f);
+    assert.deepEqual(f.status.filter(([, varp]) => varp === SHOWN_SANCTITY), [[at + 1, SHOWN_SANCTITY, 2]], `stage ${stage}`);
+    kill(f, [3507, 3310]);
+    assert.equal(huds(f), 1, "once a visit");
+  }
+  for (const [name, stage, from, tile] of [["away from the temple", 85, [3490, 3300], [3491, 3300]], ["before the temple is talked about", 47, [3506, 3308], [3506, 3310]]]) {
+    const f = actor(t, stage, from);
+    kill(f, tile);
+    h.ticks(f, 3);
+    assert.equal(huds(f), 0, name);
+  }
 });
 
 test("the status the repair opens gets no number on that tick, and its first ones a tick later (t20-t21, t26-t27)", async (t) => {

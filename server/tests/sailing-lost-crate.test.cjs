@@ -135,6 +135,7 @@ beforeEach(() => {
         rootLocation: (who) => BoatManager.rootLocation(who),
         deckTileToward: (who, npc) => BoatManager.deckTileToward(who, npc),
         isSailable: () => true,
+        isUnderHull: (of, x, y) => BoatManager.isUnderHull(of, x, y),
       },
       World: { getPlayers: () => World.getPlayers(), getRemoveNPCQueue: () => ({ push: (npc) => { npc.gone = now; } }) },
     },
@@ -203,7 +204,7 @@ const click = (npc, who = player) => handlers.retrieve({ player: who, npc, handl
 const at = (what) => log.filter(([, kind]) => kind === what).map(([tick, , value]) => [tick, value]);
 
 test("a netted crate, as recorded (rsprox 235/907 t5207): thrown on arrival, dragged in 4 tiles, picked up, looted", () => {
-  const npc = crateAhead(5);
+  const npc = crateAhead(4);
   play(12, { 0: () => assert.equal(click(npc), true) });
   assert.deepEqual(at("leaves the helm"), [[0, 0]]);
   assert.deepEqual(at("player"), [[3, NET], [10, PICK_UP]]);
@@ -221,23 +222,56 @@ test("a netted crate, as recorded (rsprox 235/907 t5207): thrown on arrival, dra
   assert.deepEqual(player.messages, []);
 });
 
-test("a crate two tiles nearer is dragged two tiles less (944 t2047: 2 steps)", () => {
-  const npc = crateAhead(3);
+test("a crate two tiles off is dragged two (944 t2047)", () => {
+  const npc = crateAhead(2);
   play(12, { 0: () => click(npc) });
   assert.deepEqual(npc.steps, [7, 8]);
   assert.deepEqual(at("player"), [[3, NET], [8, PICK_UP]]);
   assert.deepEqual(at("item").map(([tick]) => tick), [9]);
 });
 
-test("a crate beside the player is picked up without the net (940 t423-428)", () => {
-  const npc = crateAhead(1, "wooden");
+/** Puts the player on a deck tile of a sloop lying as recorded. */
+function aboardSloop([x, y, angle], deckX, deckY) {
+  BoatManager.dispose(boat);
+  boat = BoatManager.spawn(INDEX, { ...boatType("sloop"), stats: { baseSpeed: 320, speedCap: 384, speedBoostDuration: 30 } },
+    { fineX: x * 128, fineY: y * 128, level: 0, angle });
+  player = sailor("owner", deckX, deckY);
+}
+const crateAt = (x, y) => {
+  const npc = crate.spawn(player, { x, y, z: 0 }, seeded(), tier("wooden"));
+  crate.crates.get(npc).kind = "runes";
+  log.length = 0;
+  return npc;
+};
+
+test("a crate under the deck's edge is picked up without the net (940 t423-428)", () => {
+  aboardSloop([2856, 2267.75, 512], 3, 9);
+  const npc = crateAt(2857, 2266);
   play(12, { 0: () => click(npc) });
-  assert.deepEqual(at("player"), [[3, PICK_UP]]);
+  assert.deepEqual(player.messages, []);
+  const [[picked]] = at("player");
+  assert.deepEqual(at("player"), [[picked, PICK_UP]]);
   assert.deepEqual(projectiles, []);
   assert.deepEqual(npc.steps, []);
   assert.deepEqual(player.items, [[558, 80]]);
-  assert.deepEqual(at("experience"), [[4, 25]]);
-  assert.equal(npc.gone, 4);
+  assert.deepEqual(at("experience"), [[picked + 1, 25]]);
+  assert.equal(npc.gone, picked + 1);
+});
+
+test("what live calls under the boat, and what it doesn't, by the boat's recorded position", () => {
+  const cases = [
+    ["940 t2649, off the bow", [2675.25, 3191.25, 768], 2672, 3195, true],
+    ["940 t5380, at the side", [2708.25, 2630.75, 1536], 2707, 2632, true],
+    ["940 t9958, off the bow", [2329.5, 2176.75, 384], 2325, 2173, true],
+    ["940 t428, the deck's outer row", [2856, 2267.75, 512], 2857, 2266, false],
+    ["940 t5390, past the stern", [2711.25, 2630.75, 1536], 2707, 2632, false],
+    ["944 t1029, beside", [1778.5, 2695.25, 1024], 1780, 2696, false],
+    ["944 t2047, beside", [2294.5, 2759.75, 1536], 2292, 2756, false],
+  ];
+  for (const [name, position, x, y, under] of cases) {
+    aboardSloop(position, 3, 9);
+    assert.equal(encounters.underTheBoat(player, crateAt(x, y)), under, name);
+  }
 });
 
 test("each tier's crate, level, experience and loot are the Wiki's, and exist in the cache", () => {
@@ -287,7 +321,7 @@ test("a crate floats for 100 ticks, longer only while it's being retrieved", () 
   assert.equal(left.gone, undefined);
   crate.onTick();
   assert.notEqual(left.gone, undefined);
-  const taken = crateAhead(5);
+  const taken = crateAhead(4);
   play(4, { 0: () => click(taken) });
   for (let i = 0; i < 200; i++) crate.onTick();
   assert.equal(taken.gone, undefined);
@@ -300,7 +334,7 @@ test("Retrieve reaches 8 tiles from the deck, not a crate under the boat", () =>
   const route = { npc, range: 1 };
   handlers.route(route);
   assert.deepEqual([route.range, route.ignoreProjectileClip], [8, true]);
-  const under = crateAhead(0);
+  const under = crateAhead(1);
   play(12, { 0: () => click(under) });
   assert.deepEqual(player.messages, ["You can't interact with something under the boat!"]);
   assert.deepEqual(player.items, []);
@@ -308,7 +342,7 @@ test("Retrieve reaches 8 tiles from the deck, not a crate under the boat", () =>
 });
 
 test("a full inventory or another player leaves the crate be; it can be tried again", () => {
-  const npc = crateAhead(5);
+  const npc = crateAhead(4);
   room = false;
   play(5, { 0: () => click(npc) });
   assert.deepEqual(player.messages, ["You don't have enough inventory space."]);
@@ -326,7 +360,7 @@ test("a full inventory or another player leaves the crate be; it can be tried ag
 });
 
 test("a player who is gone before the crate is in gets nothing, and the crate goes", () => {
-  const npc = crateAhead(5);
+  const npc = crateAhead(4);
   play(12, { 0: () => click(npc), 10: () => { player.aboard = false; } });
   assert.deepEqual(player.items, []);
   assert.deepEqual(at("experience"), []);

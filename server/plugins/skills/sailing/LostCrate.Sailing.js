@@ -6,7 +6,7 @@
  *   complete.
  * - Retrieve, from the deck: EncounterReach.Sailing has the way there. A crate right beside the player is
  *   picked up. For one further off they throw a net; it lands 3 ticks later, and from the next tick drags the crate a
- *   tile a tick, until it is beside them. As it gets there they pick it up; the tick after, the loot is in the
+ *   tile a tick, onto their own tile. As it gets there they pick it up; the tick after, the loot is in the
  *   inventory with the box saying what the crate held, the tier's experience, and the crate gone.
  * - The loot is one of eight kinds, 1/8 each.
  * Ours: the tiers' odds (even, of those the level allows), that only the player it came for may take it and the line
@@ -144,10 +144,10 @@ function arrive(player, npc, crate) {
   });
 }
 
-/** One tick of the net's pull; the last, which brings the crate beside the player, has the net gone. */
+/** One tick of the net's pull; the last, which brings the crate onto the player's own tile, has the net gone. */
 function drag(player, npc, crate, ticksLeft) {
   const towards = core.BoatManager.rootLocation(player);
-  const last = distance(player, npc) - 1 <= BESIDE || ticksLeft <= 1;
+  const last = distance(player, npc) <= BESIDE || ticksLeft <= 1;
   const moved = Creatures.step(npc, towards.getX(), towards.getY());
   npc.performGraphicInSlot(SLOT.CATCH, new core.Graphic(last || !moved ? GRAPHIC.NET_DESPAWN : GRAPHIC.NET_DRAG));
   if (last || !moved) pickUp(player, npc, crate);

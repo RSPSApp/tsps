@@ -19,12 +19,15 @@ function fromDeck(event) {
 }
 
 /**
- * Whether an NPC lies under the hull of the boat the player is aboard (any sea NPC can: its
- * options then answer "You can't interact with something under the boat!").
+ * Whether an NPC lies under the hull of the boat the player is aboard (any sea NPC can: its options then answer "You can't
+ * interact with something under the boat!"), but not under the deck they walk on: from there live takes it. That is the one
+ * rule we found for all of rsprox 235/940: refused off a sloop's bow (t2649, t9958) and at its side (t5380), taken under the
+ * deck's outer row (t428).
  */
 function underTheBoat(player, npc) {
   const boat = core.BoatManager.getBoatAboard(player);
-  return !!boat && seaCommon.distanceToBoat(npc, boat) === 0;
+  const at = npc.getLocation();
+  return !!boat && core.BoatManager.isUnderHull(boat, at.getX(), at.getY()) && seaCommon.distanceToBoat(npc, boat) > 0;
 }
 
 function later(entity, ticks, action) {

@@ -4,13 +4,14 @@
  * The creature an Arceuus reanimation spell raises (docs/arceuus-reanimation.md). ArceuusItemSpells asks whether the
  * cast may go ahead, then hands the raising over.
  *
- * rsprox 1672 (27 casts at the Dark Altar): the spell's projectile flies to the tile east of the caster, or west
- * while another creature lies over the east one. The raising graphic plays there 3 ticks after the cast, and 9 ticks
- * after the cast the creature is there and attacks its caster on the same tick.
- * Wiki: with one still alive the spell is refused (Reanimation spells); "the monster will attack after the animation
- * completes, and they will override Single-way combat rules" (Ensouled head).
+ * rsprox 1672 (27 casts at the Dark Altar): the spell's projectile flies to the tile east of the caster (23 casts) or
+ * west (4). The raising graphic plays there 3 ticks after the cast, and 9 ticks after the cast the creature is there
+ * and attacks its caster on the same tick.
+ * Wiki: with one still alive, or without room for the creature, the spell is refused (Reanimation spells); "the monster
+ * will attack after the animation completes, and they will override Single-way combat rules" (Ensouled head).
  */
 const REFUSAL = "You should finish off your last one first.";
+const NO_ROOM = "The creature wouldn't have room to re-animate there.";
 const RAISING_TICKS = 3;
 const APPEARS_TICKS = 9;
 const FLIGHT = { name: "arceuus_necromancy_projanim", start: 30, end: 90, startHeight: 23, endHeight: 5, angle: 5, progress: 48 };
@@ -18,7 +19,7 @@ const RAISING_GRAPHIC = "arceuus_necromancy_spawning";
 /** watchtower_spell_cast at the caster; watchtower_spell_hit and golem_teleport where the creature rises. */
 const CAST_SOUND = { soundId: 3270, radius: 4 };
 const RAISING_SOUNDS = [{ soundId: 3271, radius: 6 }, { soundId: 1851, radius: 6, delay: 15 }];
-/** The tiles tried in turn. Recorded: east, then west. The other two are ours, for a caster shut in on both sides. */
+/** The tiles tried in turn. Recorded: east and west, but not what decides between them; the order is ours, and so are the other two. */
 const SIDES = [[1, 0, "blockedEast"], [-1, 0, "blockedWest"], [0, 1, "blockedNorth"], [0, -1, "blockedSouth"]];
 /** The biggest creature's south-west tile can be this far from a tile it covers (the dragon is 5 by 5). */
 const FOOTPRINT_SCAN = 6;
@@ -37,11 +38,13 @@ function hasOne(player) {
   return creature === RISING || (creature != null && creature.isRegistered() && !creature.isDyingFunction());
 }
 
-/** "reanimation:may-cast" { player, refused }: asked before the head and runes are spent. */
+/** "reanimation:may-cast" { player, npcId, refused }: asked before the head and runes are spent. */
 function mayCast(request) {
-  if (request.refused || !hasOne(request.player)) return;
+  if (request.refused) return;
+  const refusal = hasOne(request.player) ? REFUSAL : risingPlace(request.player, request.npcId) ? null : NO_ROOM;
+  if (!refusal) return;
   request.refused = true;
-  request.player.sendMessage(REFUSAL);
+  request.player.sendMessage(refusal);
 }
 
 /** Whether a monster lies over `tile`. */
@@ -53,33 +56,53 @@ function covered(tile, area) {
   });
 }
 
-/** The tile beside the caster where the creature will rise. */
-function risingTile(player) {
-  const at = player.getLocation();
+/**
+ * Where a creature raised now would stand: `tile` beside the caster and `at`, its south-west tile. Null without room on
+ * any side. A side under another monster comes last: a dying creature can lie over it, but it is no wall.
+ */
+function risingPlace(player, npcId) {
+  const from = player.getLocation();
   const area = player.getPrivateArea();
+  const size = Math.max(1, core.CacheDefinitions.getNpc(npcId)?.size ?? 1);
+  let taken = null;
   for (const [dx, dy, wall] of SIDES) {
-    const tile = at.transform(dx, dy);
-    if (!core.RegionManager[wall](at, area) && !covered(tile, area)) return tile;
+    if (core.RegionManager[wall](from, area)) continue;
+    const tile = from.transform(dx, dy);
+    const at = footprint(tile, size, area);
+    if (!at) continue;
+    if (!covered(tile, area)) return { tile, at };
+    taken ??= { tile, at };
   }
-  return at.clone();
+  return taken;
 }
 
-/** The south-west tile of a creature of `size` over `tile`: `tile` itself, or as little further south or west as the scenery asks (rsprox 1672: the dragon against the altar's north wall). */
-function footprint(tile, size, area) {
-  const clear = (x, y) => {
-    for (let dx = 0; dx < size; dx++) {
-      for (let dy = 0; dy < size; dy++) {
-        if (core.RegionManager.blocked(new core.Location(x + dx, y + dy, tile.getZ()), area)) return false;
-      }
-    }
-    return true;
-  };
-  for (let west = 0; west < size; west++) {
-    for (let south = 0; south < size; south++) {
-      if (clear(tile.getX() - west, tile.getY() - south)) return tile.transform(-west, -south);
+/** Whether a creature of `size` fits with its south-west tile here: no scenery on its tiles and no wall between them. */
+function fits(corner, size, area) {
+  const map = core.RegionManager;
+  for (let dx = 0; dx < size; dx++) {
+    for (let dy = 0; dy < size; dy++) {
+      const tile = corner.transform(dx, dy);
+      if (map.blocked(tile, area)) return false;
+      if (dx + 1 < size && map.blockedEast(tile, area)) return false;
+      if (dy + 1 < size && map.blockedNorth(tile, area)) return false;
     }
   }
-  return tile;
+  return true;
+}
+
+/**
+ * The south-west tile of a creature of `size` over `tile`, or null without room. As recorded, that is `tile` itself, or
+ * `tile` is the creature's far corner (rsprox 1672: a dragon by the altar's north wall). In between is ours.
+ */
+function footprint(tile, size, area) {
+  const shifts = [...new Set([0, size - 1, ...Array(size).keys()])];
+  for (const west of shifts) {
+    for (const south of shifts) {
+      const corner = tile.transform(-west, -south);
+      if (fits(corner, size, area)) return corner;
+    }
+  }
+  return null;
 }
 
 function sound(source, tile, played) {
@@ -90,7 +113,9 @@ function sound(source, tile, played) {
 function raise({ player, npcId }) {
   const from = player.getLocation().clone();
   const area = player.getPrivateArea();
-  const tile = risingTile(player);
+  const place = risingPlace(player, npcId);
+  if (!place) return; // may-cast has already refused this one
+  const { tile, at } = place;
   raised.set(player, RISING);
   sound(player, from, CAST_SOUND);
   new core.Projectile(from, tile, null, core.CacheDefinitions.getSpotanimId(FLIGHT.name), FLIGHT.start, FLIGHT.end,
@@ -112,14 +137,13 @@ function raise({ player, npcId }) {
       }
       if (ticks < APPEARS_TICKS) return;
       this.stop();
-      appear(player, npcId, tile, area);
+      appear(player, npcId, at, area);
     }
   })());
 }
 
-function appear(player, npcId, tile, area) {
+function appear(player, npcId, at, area) {
   raised.delete(player);
-  const at = footprint(tile, Math.max(1, core.CacheDefinitions.getNpc(npcId)?.size ?? 1), area);
   const creature = api.spawnNpc({ id: npcId, x: at.getX(), y: at.getY(), z: at.getZ(), owner: player });
   if (!creature) return;
   if (area) area.add(creature);

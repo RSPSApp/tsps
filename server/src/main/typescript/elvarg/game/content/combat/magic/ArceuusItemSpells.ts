@@ -68,8 +68,8 @@ export class ArceuusItemSpells {
             return true;
         }
         if (!spell.canCast(player, false)) return true;
-        // "reanimation:may-cast" { player, refused }: a caster raises one creature at a time (skills/reanimation).
-        const request = { player, refused: false };
+        // "reanimation:may-cast" { player, npcId, refused }: one creature at a time, and room for it (skills/reanimation).
+        const request = { player, npcId, refused: false };
         PluginManager.emitCustomEvent("reanimation:may-cast", request);
         if (request.refused || !spell.canCast(player, true)) return true;
 

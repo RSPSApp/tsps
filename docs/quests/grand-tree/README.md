@@ -126,10 +126,26 @@ reset by 1,168 in 105728). "Sorry, I'm a bit busy." and Talk-to afterwards ("The
 follow the Wiki; no capture shows either. The player's line after the choice stays the transcript's "OK then." (live:
 "Okay then.").
 
+## Chat heads (five public rsprox.com recordings)
+
+Live sends a chat animation with every spoken line. `server/plugins/quests/data/grand-tree-chatheads.json` holds it for the
+202 of the quest's lines that the recordings show, by speaker and words; they agree on every line that more than one of
+them shows: `6f2576e1aa094a54a3d02ad6234cccfc` (ticks 10190-12894), `9fc75a7e293e46fba628daa8d19911e8` (2360-4936),
+`3c2b27edff574d7d80fbd9f9d85d1f32` (5740-8218), `e8be92291af84c4582362643002b3f38` (1035-3554) and
+`84756ca9ddc540208c9cf60b7f5ebcb2` (2566-4938), all on normal worlds, revisions 242 and 243. Without it most lines had the default, 589.
+
+- **Inferred:** a recorded line repeated in a talk none of them shows has the same head there.
+- Four lines are worded a little differently live (a comma, a capital, an exclamation mark, "Do this carefully!") and take
+  the recorded line's head. "Right answer. I have to watch for imposters. What's Glough's favourite
+  dish?" is two pages live (567, then 588) and one of ours: it has the first page's.
+- Lines no public recording shows keep 589: wrong answers, most talks again, the King and Charlie's talks off the shortest
+  route, and "You have no idea!" after a wrong shipyard password.
+
 ## Findings
 
 Newest first. One line each, linked to its issue or PR when there is one.
 
+- **fixed** Most of the quest's lines had the default chat animation.
 - **fixed** ([#6544](https://github.com/RSPSApp/tsps/issues/6544)) A click on Glough while his guard climbed up
   restarted his talk and spawned a second guard; the shipyard gate's open leaves stood east of it, split apart.
 - **fixed** The whole quest follows rsprox capture local 1002189 (above): stage timing, kept items, boxes, the

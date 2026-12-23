@@ -19,6 +19,11 @@
 const ObstacleRunner = require("../../skills/agility/ObstacleRunner.Agility");
 const { boxFor, showBox } = require("../grandtree/Boxes.GrandTree");
 const createQuiz = require("../grandtree/Quiz.GrandTree");
+/**
+ * The chat animation live sends with each line, by speaker and words: five public rsprox.com recordings
+ * (docs/quests/grand-tree/README.md, "Chat heads"), which agree on every line they share.
+ */
+const CHATHEADS = require("../data/grand-tree-chatheads.json");
 
 module.exports = function registerGrandTreeQuest(api) {
   const {
@@ -539,6 +544,13 @@ module.exports = function registerGrandTreeQuest(api) {
     if (quest.getStage(player) < stage) quest.setStage(player, stage);
   }
 
+  /** The recorded head of a line on this quest's page only: the same words have other heads elsewhere. */
+  function recordedHead({ playing, step, definition }) {
+    if (playing?.page !== PAGE) return undefined;
+    if (typeof step?.player === "string") return CHATHEADS.player[step.player];
+    return CHATHEADS[step?.speaker ?? definition?.getName?.()]?.[step?.npc ?? step?.text];
+  }
+
   /** Lines and choices that move the stage on, keyed by page text. */
   function handleLine(event) {
     const { player, npcId, text } = event;
@@ -548,9 +560,12 @@ module.exports = function registerGrandTreeQuest(api) {
     if (npcId === SHIPYARD_WORKER_ID && text.startsWith("Sorry to have kept you.")) {
       if (String(player.getAttribute(PASSWORD_ATTRIBUTE) ?? "") !== CORRECT_PASSWORD) {
         event.text = "You have no idea!";
+        return;
       }
+      event.expression = recordedHead(event) ?? event.expression;
       return;
     }
+    event.expression = recordedHead(event) ?? event.expression;
     const stage = quest.getStage(player);
     if (event.npc && event.npc === scenes.prisonKing(player) && text === "I'm sorry again Traveller!") {
       event.after = () => scenes.removePrisonKing(player);

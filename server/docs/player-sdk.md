@@ -644,8 +644,8 @@ cache answers any read. How that is built:
   `isWidgetHidden`, `getWidgetScripts`, `getVarp`, `getVarbit`. Varps and varbits are kept for good in `widgets.vars`; the agent MCP's per-call log
   (`client`) is emptied on each call and is not a source.
 - **Static layout (`static`, from the cache's gamevals):** `interfaceName(group)`, `interfaceComponents(group)`, `componentName(uid)`,
-  `componentId("bank:items")`. The cache holds names, not widget geometry or default text; the client draws geometry from its own cache, which a script
-  does not need.
+  `componentId("bank:items")`. `interfaceComponents` gives a component's own `text` too (a button's label the server never sends). Widget geometry is
+  not there: only `getQuestHelperSnapshot` carries an open interface's places, models, hidden flags and window title, because Quest Helper solves puzzles from them.
 - **Clicks on any widget:** `sendClickComponent`, `sendClickComponentWithOption`, `sendClickInterfaceOption`, `sendWidgetDrag`, `sendLocalTrigger` and
   the other click builders; `sdk.client.write.send(message)` is the generic fallback.
 
@@ -772,7 +772,7 @@ model tool names stay `<group>_<method>` with the group one of `read`, `queries`
 | Layer | Does | Never | Guard |
 |---|---|---|---|
 | **Script** (`plugins/bots/bot-scripts`) | Client actions only: reads, queries, clicks and waits on `sdk.client`, static facts from `sdk.data` | Touch a server or core module, give itself items, set itself up, call `sdk.plan` or `sdk.admin` | `bot-scripts-sdk-only`, `bot-scripts-no-server-hacks`, `bot-scripts-no-admin`, `bot-host-allowlist` (no server or core require) |
-| **Plan** (`sdk.plan`, `plans/*.json`) | Decides when anything happens: rows, `setup`, triggers, `onDeath`, `onKill`, `noBotDrops` (no currency from a bot-vs-bot kill), `retry` (what a failing script does next), parameters, briefings | Act as a bot, run inside a script | `plan-on-death`, `plan-on-kill`, `plan-no-bot-drops`, the plan tests |
+| **Plan** (`sdk.plan`, `plans/*.json`) | Decides when anything happens: rows, `setup`, triggers, `onDeath`, `onKill`, `noBotDrops` (no currency from a bot-vs-bot kill), `publicBotLoot`, `randomEvents`, `fullSpeed` (where the server treats bots apart), `retry` (what a failing script does next), parameters, briefings | Act as a bot, run inside a script | `plan-on-death`, `plan-on-kill`, `plan-no-bot-drops`, the plan tests |
 | **Host** (`Host.Bots.js`, `Bots.plugin.js`, `Control.Bots.js`) | Carries out what the plan asks through the allowlisted primitives: log in, log out, apply a setup, restore a loadout | Listen to game events of its own, refill or restock, decide when, write to a player's state beyond its ceiling | `bot-host-allowlist` |
 
 Guard tests for this split: `tests/bot-host-allowlist.test.cjs` (the host's events and primitives, the mutation ceiling that only goes down, no kill refill in the host, no server or core module in a script), `tests/plan-on-kill.test.cjs` and `tests/plan-on-death.test.cjs` (the plan runs it), `tests/player-sdk-client-purity.test.cjs` (`sdk.client` stays client-based). The tests make drift visible and make the plan the cheapest route; they cannot see logic put where they do not look. Details: [bot-deployment.md, "The host allowlist"](agents/bot-deployment.md#the-host-allowlist-what-the-bots-host-may-do).

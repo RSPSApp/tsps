@@ -18,6 +18,32 @@ Harold's IOU, stone balls, Saba's cave, Tenzing/Dunstan chain and the secret tra
 ## Findings
 
 - **fixed** Shared dialogue runner now continues explicitly true linear sibling conditions.
+- **fixed** The quest starts, and moves on at Eohric and Harold, with the line live moves it on; leaving the talk before that line, or giving another answer, changes nothing. Tenzing's boots come with "OK, I'll get those for you."
+
+## Public recordings
+
+All on rsprox.com, normal worlds, each playing the whole quest. The first two have the ticks the section below
+gives for local 1001683 and local 1001800, so they are the same recordings.
+
+| Recording | Date | Revision | World | Ticks |
+| --- | --- | --- | --- | --- |
+| [3fcb0403](https://rsprox.com/recordings/3fcb0403010546d3b54fd899e04a13cc/?from=2230&to=2267#t2267) | 2026-11-02 | 241 | 406 | 2230-3867 |
+| [8fd9be94](https://rsprox.com/recordings/8fd9be94da2142159ab9018bb7c331c7/?from=23900&to=23925#t23925) | 2026-11-05 | 242 | 306 | 23900-25431 |
+| [105a3ef2](https://rsprox.com/recordings/105a3ef2f012432689795ce221c7ac21/?from=9680&to=9713#t9713) | 2026-11-17 | 242 | 358 | 9680-11425 |
+| [dd560675](https://rsprox.com/recordings/dd5606754e6e443e95fc6a6ff5bd0e10/?from=4860&to=4886#t4886) | 2026-12-11 | 243 | 516 | 4860-6414 |
+| [617bcca1](https://rsprox.com/recordings/617bcca175814499a883d0959ff2959c/?from=2200&to=2233#t2233) | 2026-12-14 | 243 | 622 | 2200-3595 |
+
+## Journal
+
+`server/plugins/quests/deathplateau/Journal.DeathPlateau.js` has a page for every part-step.
+
+- No recording we have opens this journal and the OSRS Wiki has no transcript of it. RuneScape 3's quest was rewritten, so its
+  journal tells another story and is not used.
+- **Quest Helper's texts** (DeathPlateau.java), letter for letter, as it compares them with the live journal: "Saba says that there is
+  a sherpa living", "I found the sherpa's house", "Dunstan will help me if I get his son signed up for the Imperial", "I have given
+  Dunstan the certificate to prove that his son has" and "I should go and tell Denulth I've completed my mission.".
+- **Ours:** all the other words, after what the quest's own dialogue says, and which lines are struck out. OSRS may word them
+  differently until a recording shows them.
 
 ## Runs
 
@@ -48,6 +74,13 @@ ticks below are 1001800's. Where these differ from the Wiki transcript, the Wiki
 - **Varp 314** only ever takes 0, 10, 20, 30, 40, 50, 55, 60, 70 and 80. The balls placed set 70 (tick 24537), and
   Saba, Tenzing, Dunstan, the map and the scouting change nothing until 80. The plugin keeps its finer saved
   stages (65-78) and sends all of them as 70 (`varpValue`). Quest Helper keys its last section on 70.
+- **Stage lines** (all five public recordings agree; ticks of 617bcca1): 10 with Denulth's "Well citizen, the
+  Prince is fond of puzzles..." and the "You've started a new quest" message (2233), 20 with Eohric's "Harold is
+  staying at the Toad and Chicken." (2291), 30 with Harold's "I don't want to talk about it!" (2380), 40 with
+  Eohric's "Hmm. Harold has got in trouble..." (2438). The climbing boots are in the pack with the player's "OK, I'll
+  get those for you." (2945); Tenzing's box about them comes two lines later (2952).
+  With a full pack they drop to the floor: the Wiki's transcript says of the replacement pair "Drops to floor with no
+  inventory space."; the first pair does the same here (inferred). No public recording shows a full pack.
 - **Hand-over boxes.** Each hand-over is an item box: objectbox 193 with the item, or objectbox_double 11 for the iron
   bar with the climbing boots and for the trout with the bread. The knocks and "Harold is so drunk..." use
   messagebox 229. Live sends the line to chat together with the box (gamemessage plus mesbox). "Harold has given
@@ -76,9 +109,22 @@ ticks below are 1001800's. Where these differ from the Wiki transcript, the Wiki
   the fifth ball's tick.
 - **Scouting** (tick 25337): "You can see that there are no trolls on the secret path." and "You should go and speak to
   Denulth." go to chat together with the player's own line. It triggers at 2864,3609 (2865 in 1001683).
+- **Completion scroll:** "1 Quest Point", "3,000 Attack XP", "Some Steel Claws" and "Ability to make Claws", with the
+  steel claws at zoom 400 placed at 78,128, and jingle 152. The same in five rsprox.com recordings:
+  3fcb0403010546d3b54fd899e04a13cc tick 3867, 8fd9be94da2142159ab9018bb7c331c7 tick 25427,
+  105a3ef2f012432689795ce221c7ac21 tick 11406, dd5606754e6e443e95fc6a6ff5bd0e10 tick 6412 and
+  617bcca175814499a883d0959ff2959c tick 3592.
+  Open differences on those ticks: live also fills the run energy (3487 to 10000 in the last one), runs script 5931
+  (buff_bar_start) with struct 4499 and, in the two revision 243 recordings, sets varp 6239 to 23. None of these is
+  sent; they belong with the shared completion code.
 - **Death Plateau notice** (warning 24, cws_warning_24 581, varbit 3872): it opens on the first step into the
   zone 2832-2839 x 3592-3599. It is captured from the west at tick 25305, from the south in local 1001997, and
   on later visits in local 1001676.
+- **Scouting's tick:** the messages and the player's line come on the tick after the step to x 2864 or 2865, and the
+  player runs on under the line: rsprox.com 3fcb0403010546d3b54fd899e04a13cc ticks 3740 and 3741,
+  8fd9be94da2142159ab9018bb7c331c7 25336 and 25337, 105a3ef2f012432689795ce221c7ac21 11250 and 11251,
+  dd5606754e6e443e95fc6a6ff5bd0e10 6339 and 6340, 617bcca175814499a883d0959ff2959c 3521 and 3522. A player who dies
+  before that tick is told nothing; that is ours, no public recording shows it.
 - **Stile** (3730): it crosses from 2817,3562 to 2817,3563 with human_walk_style (839) and exact_move at cycles
   30-94, with no message (5 crossings in 1001676, 1001683 and 1001800).
 - **Stone balls:** they lie as live has them (x 2893: red 3565, blue 3564, purple 3563, green 3562, yellow 3561).

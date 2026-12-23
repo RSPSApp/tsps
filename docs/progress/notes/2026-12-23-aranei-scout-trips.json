@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-23, branch fix/aranei-scout-rescue: after the quest, a scout (15755) is attacked by three Sanguidae (15756) on the path between the Apsul Hunting Ground and the Ruined Village. Killing all three sets varbit 15446, which shows the Aranei scouts by Sangvesti (15752) and in Sotfa Forest (15754); they take the player to each other and to Castle Drakan, by talk and by Follow, Sangvesti and Morytania. The rescue's place, foes and words are the Wiki's; that it is each player's own fight, its resets and when the varbits are set are ours. Follow's landing and timing are from a recording of revision 243; the ways back are the Wiki's, with our landings. Verified by server/tests/aranei-scout-rescue.test.cjs and server/tests/aranei-scout-trips.test.cjs; documented in docs/aranei-scouts.md. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/npcs/AraneiRescue.plugin.js",
+    "server/plugins/world/data/ferries.json",
+    "server/plugins/world/ferries/Voyages.Ferries.js"
+  ]
+}

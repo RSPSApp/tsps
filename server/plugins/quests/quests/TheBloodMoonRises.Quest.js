@@ -21,6 +21,7 @@ module.exports = function registerTheBloodMoonRises(api) {
   const PAGE = "The Blood Moon Rises";
   // The courtyard trip is the quest's instance scene: a save while it plays (a server stop) comes back to the hideout.
   const Scenes = createQuestScenes(api, { recoveryAttribute: "quest.the_blood_moon_rises.scene-exit" });
+  const enterPortal = require("../bmr/Portal.TheBloodMoonRises")({ api, Scenes });
   const START_HOOK = "quest:the-blood-moon-rises:start";
   const START_DIALOGUE_COMPLETE = "the-blood-moon-rises:start-dialogue-complete";
   const HIDEOUT_CUTSCENE_STARTED = "the-blood-moon-rises:hideout-cutscene-started";
@@ -559,9 +560,12 @@ module.exports = function registerTheBloodMoonRises(api) {
   // the siege hall has been earned. This is an explicit portal transition;
   // login/death recovery never moves a player here automatically.
   const CASTLE_SIEGE_HALL_ARRIVAL = Object.freeze({ x: 3168, y: 7857, z: 1 });
+  const SIEGE_HALL_CHECKPOINT = Object.freeze({ x: 3168, y: 7837, z: 1 });
   // Bridge's captured 62144 entrance landing; used as the safe current-chapter
   // return when a prepared player uses the Castle Drakan lobby portal again.
   const CASTLE_PALACE_ENTRANCE_ARRIVAL = Object.freeze({ x: 3168, y: 7859, z: 1 });
+  // Where the portal leads once the quest is over (rsprox 239/4269, tick 125): outside the Vampyrium castle.
+  const CASTLE_VAMPYRIUM_FINISHED_ARRIVAL = Object.freeze({ x: 2527, y: 7838, z: 0 });
   const CASTLE_VAMPYRIUM_RETURN = Object.freeze({ id: 61221, x: 2323, y: 7370, z: 0 });
   const CASTLE_LEGACY_BLOCKED_ARRIVAL = Object.freeze({ x: 2310, y: 7404, z: 0 });
   const REFINERY_COMPLETED_EVENT = "bmr:refinery-completed";
@@ -1950,9 +1954,9 @@ module.exports = function registerTheBloodMoonRises(api) {
           PAGE, "blood-hunt-after-dealing-enough-damage-to-lowerniel");
       } else if (sotfaForest.resume(player)) {
         return;
-      } else if (!hunt.firstBloodFleeDialogueComplete && Number(hunt.nativeStage) < 98) {
+      } else if (!hunt.firstBloodFleeDialogueComplete) {
         // The threshold transcript ends in a second, separately-started scene.
-        // Resume it if logout happened after cleanup but before the scene opened.
+        // Resume it if a logout or a death came after cleanup, up to its last line (native 98).
         startTranscript(api, player, NpcIdentifiers.LOWERNIEL_DRAKAN_2,
           PAGE, "blood-hunt-fleeing-through-the-woods");
       }
@@ -2737,6 +2741,55 @@ module.exports = function registerTheBloodMoonRises(api) {
       publishHallIntegrity(player, state);
     }
     spawnSiegeAranei(player);
+  }
+
+  /**
+   * Where a death in Vampyrium wakes the player (rsprox 239/4288): within two tiles of the group in the hunt (ticks 18247
+   * and 18354) and of 3168,7837 in the hall once Lowerniel has broken in (24576, 24986, 25447), beside the palace's
+   * supplies. No recording has the others: the castle's lobby and the palace doors, where the portal leads at those
+   * stages. The first fight's own checkpoint, the camp by the forest (18930), has no way back to the fight here.
+   * A talk the death closed starts again, as at a login, and a scene that opened while they were dying opens anew.
+   */
+  function wakeInVampyrium(player) {
+    const move = ({ x, y, z }) => player.moveTo(new Location(x, y, z));
+    const current = stage(player);
+    if (current === STAGE.CASTLE) {
+      move(CASTLE_VAMPYRIUM_ARRIVAL);
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
+      player.setAttribute(CASTLE_FLOOR_ATTRIBUTE, CASTLE_GROUND_FLOOR);
+      syncCastleRoom(player);
+    } else if (current === STAGE.ESCAPE || current === STAGE.BLOOD_HUNT) {
+      cleanupFirstBloodEncounter({ player });
+      if (sotfaForest.sceneOf(player)) Scenes.end(player, false);
+      move(BLOOD_HUNT_PARTY_ARRIVAL);
+      player.setAttribute(CASTLE_ROOM_ATTRIBUTE, null);
+      syncBloodHuntActors(player);
+      recoverFirstBloodEncounter({ player });
+    } else if (current === STAGE.SIEGE) {
+      endSiegeDrakanBattle(player);
+      bridge.sessions.get(player)?.leave(player, false);
+      move(["hall", "breach"].includes(hallDefenceState(player).phase) ? SIEGE_HALL_CHECKPOINT : CASTLE_PALACE_ENTRANCE_ARRIVAL);
+      handleSiegeLogin({ player });
+    } else if (current === STAGE.PREPARATIONS) {
+      move(CASTLE_PALACE_ENTRANCE_ARRIVAL);
+      palace.sync(player);
+      resumePreparationIntro({ player });
+    } else {
+      move(FINAL_CASTLE_ARRIVAL);
+    }
+    publishHelperVarbits(player);
+  }
+
+  function endSiegeDrakanBattle(player) {
+    const area = player.getAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE);
+    const fight = area && siegeDrakanEncounters.get(area);
+    if (fight) {
+      fight.finished = true;
+      api.removeNpc(fight.boss);
+      area.leave(player, false);
+      siegeDrakanEncounters.delete(area);
+    }
+    player.setAttribute(SIEGE_DRAKAN_AREA_ATTRIBUTE, null);
   }
 
   function handleSiegeLogout({ player }) {
@@ -5812,13 +5865,16 @@ module.exports = function registerTheBloodMoonRises(api) {
     const y = tile?.y ?? tile?.getY?.();
     const z = tile?.z ?? tile?.getZ?.();
     const currentStage = player && stage(player);
-    if (!player || quest.isComplete(player) || currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
-      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE) ||
-      !idMatches || x !== CASTLE_VAMPYRIUM_ENTRY.x ||
+    if (!player || !idMatches || x !== CASTLE_VAMPYRIUM_ENTRY.x ||
       y !== CASTLE_VAMPYRIUM_ENTRY.y || z !== CASTLE_VAMPYRIUM_ENTRY.z ||
       String(event.option ?? "").toLowerCase() !== "enter") return false;
-    const siegeDefence = currentStage === STAGE.SIEGE ? hallDefenceState(player) : null;
-    if (siegeDefence && !["hall", "breach"].includes(siegeDefence.phase)) return false;
+    if (quest.isComplete(player)) {
+      event.handled = true;
+      enterPortal(player, CASTLE_VAMPYRIUM_FINISHED_ARRIVAL);
+      return true;
+    }
+    if (currentStage < STAGE.SLEPE || currentStage > STAGE.SIEGE ||
+      !slepeStory(player).refineryComplete || !player.getAttribute(CASTLE_SHRINE_ATTRIBUTE)) return false;
     event.handled = true;
     if (currentStage === STAGE.SLEPE) {
       advance(player, STAGE.CASTLE);
@@ -5836,6 +5892,20 @@ module.exports = function registerTheBloodMoonRises(api) {
         CASTLE_VAMPYRIUM_ARRIVAL.z));
       player.setAttribute(CASTLE_ROOM_ATTRIBUTE, CASTLE_ROOM.LOBBY);
       syncCastleRoom(player);
+    } else if (currentStage === STAGE.ESCAPE || currentStage === STAGE.BLOOD_HUNT) {
+      // The Wiki lets a player teleport out of the hunt and come back, not where they land: this is the group's own
+      // tile, out of Lowerniel's reach. From the first fight on, the story goes on as it does after a logout.
+      enterPortal(player, BLOOD_HUNT_PARTY_ARRIVAL, () => {
+        player.setAttribute(CASTLE_ROOM_ATTRIBUTE, null);
+        syncBloodHuntActors(player);
+        recoverFirstBloodEncounter({ player });
+        publishHelperVarbits(player);
+      });
+    } else if (currentStage === STAGE.SIEGE && !["hall", "breach"].includes(hallDefenceState(player).phase)) {
+      // The bridge is not held yet: back inside its doors, where a logout from the bridge leads too.
+      player.moveTo(new Location(CASTLE_PALACE_ENTRANCE_ARRIVAL.x,
+        CASTLE_PALACE_ENTRANCE_ARRIVAL.y, CASTLE_PALACE_ENTRANCE_ARRIVAL.z));
+      handleSiegeLogin({ player });
     } else if (currentStage === STAGE.PREPARATIONS) {
       // QH returnToVampyrium* proves the lobby portal is the bank/resupply
       // return. The exact resume tile is uncaptured; reuse the recorded normal
@@ -9067,6 +9137,8 @@ module.exports = function registerTheBloodMoonRises(api) {
   api.onNpcDeath(handleCastleNpcDeath);
   api.onNpcDeath(handleBloodHuntPursuerDeath);
   api.onPlayerBeforeDeath(handleFinalDrakanBeforeDeath);
+  require("../bmr/VampyriumDeaths.TheBloodMoonRises")({ api, wake: wakeInVampyrium,
+    inVampyrium: (player) => !quest.isComplete(player) && stage(player) >= STAGE.CASTLE && isInVampyriumRealm(player) });
   api.persistAttribute(HIDEOUT_DEFENSE_COMPLETE);
   api.onNpcHitModify(handleSiegeDrakanHit);
   api.onNpcHitModify(handleGatheringDrakanHit);

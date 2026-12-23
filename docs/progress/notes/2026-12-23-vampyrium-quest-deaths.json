@@ -1,0 +1,9 @@
+{
+  "item": "Quests/The Blood Moon Rises",
+  "note": "2026-12-23, branch fix/vampyrium-quest-deaths: a death in Vampyrium during the quest keeps every item and wakes the player at a checkpoint, and still costs a Hardcore Ironman the status (Wiki: The Blood Moon Rises). The timing, the death line and the checkpoints beside the group and in the palace hall follow rsprox 239/4288 (ticks 18243-18247, 18926-18930, 24572-24576); the castle's and the bridge's are ours, and so is waking with the group after the first fight, where live has a camp. Verified by server/tests/vampyrium-quest-deaths.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/bmr/VampyriumDeaths.TheBloodMoonRises.js",
+    "server/plugins/quests/quests/TheBloodMoonRises.Quest.js",
+    "server/tests/vampyrium-quest-deaths.test.cjs"
+  ]
+}

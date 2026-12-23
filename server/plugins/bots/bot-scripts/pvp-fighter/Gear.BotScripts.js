@@ -136,10 +136,13 @@ function specWeaponCarried(sdk, combat) {
   return { weaponId: id, slot, special: sdk.data.server.special(id) };
 }
 
-/** The main weapon it fights with: the first weapon it wore, remembered. */
+/**
+ * The main weapon it fights with: the first weapon it wore, remembered. A kit may fight with a weapon that also has a special
+ * (a magic shortbow, a dark bow); one that is not a spec weapon takes its place when worn.
+ */
 function rememberMainWeapon(sdk, state, combat) {
   const weapon = weaponId(sdk);
-  if (state.mainWeapon == null && weapon > 0 && !combat.specWeapons.has(weapon)) {
+  if (weapon > 0 && (state.mainWeapon == null || (combat.specWeapons.has(state.mainWeapon) && !combat.specWeapons.has(weapon)))) {
     state.mainWeapon = weapon;
     state.mainAmmo = ammoId(sdk) > 0 ? ammoId(sdk) : null;
   }

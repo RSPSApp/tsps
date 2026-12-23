@@ -9,6 +9,11 @@
     "description": "Switch a prayer on (by name or id), if the player can use it.",
     "section": "Combat and prayer"
   },
+  "actions_answerWarning": {
+    "signature": "sdk.client.actions.answerWarning(proceed = true)",
+    "description": "Answer the open warning screen (queries.getWarning): `proceed` clicks its Yes, false its No. Succeeds once the screen is gone; `not_open` when none asks. What the Yes lets happen (a gate walked through, a ladder climbed) follows: wait for it.",
+    "section": "Clicking things"
+  },
   "actions_attack": {
     "signature": "sdk.client.actions.attack(target, { timeoutTicks = 10 } = {})",
     "description": "Attack an NPC (an sdk entry, a name or a pattern); succeeds once the player is fighting it.",
@@ -574,6 +579,11 @@
     "description": "The Group Ironman group storage while it is open (interface shared_bank): its items as the client draws them, from inventory inv_group_temp, `[{ slot, id, name, count }]`; null when it is not open.",
     "section": "queries"
   },
+  "queries_getWarning": {
+    "signature": "sdk.client.queries.getWarning()",
+    "description": "The open warning screen (the cache's cws_warning_<n>: Shantay Pass's desert, a dark cellar, a boss's ladder), or null: `{ warning, interfaceId, question, yes, no }`. `question`: it holds the click until it is answered (actions.answerWarning), with the widget uids of its two answers; a notice (Death Plateau) only informs. The Wilderness's own screen is not one of these.",
+    "section": "queries"
+  },
   "queries_getWorldEntities": {
     "signature": "sdk.client.queries.getWorldEntities()",
     "description": "Boats and other world entities the client draws.",
@@ -591,7 +601,7 @@
   },
   "queries_inWilderness": {
     "signature": "sdk.client.queries.inWilderness(handle)",
-    "description": "Whether the player is in the Wilderness.",
+    "description": "Whether the player is on Wilderness ground, where players can be attacked: not in the Ferox Enclave or another safe spot.",
     "section": "queries"
   },
   "queries_isDoorTemporarilyBlocked": {
@@ -716,7 +726,7 @@
   },
   "queries_wildernessTile": {
     "signature": "sdk.client.queries.wildernessTile(tile)",
-    "description": "Whether a tile is in the Wilderness.",
+    "description": "Whether a tile is Wilderness ground, where players can be attacked: not the Ferox Enclave or another safe spot.",
     "section": "queries"
   },
   "queries_worldCycle": {
@@ -1511,7 +1521,7 @@
   },
   "write_emote": {
     "signature": "sdk.client.write.emote(index, loop = false)",
-    "description": "Perform an emote by its index in the emote tab.",
+    "description": "Perform an emote by its index in the emote tab (data.cache.emotes() lists them by name and sprite).",
     "section": "write"
   },
   "write_examineNpc": {

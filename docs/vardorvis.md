@@ -179,6 +179,11 @@ Vardorvis is counted by event (`data/monsters.json` countedByEvent), so the kill
   - "You have failed Perfect Vardorvis: You took damage from Vardorvis." at the first damage that spoils the kill (awakened too).
   - "You have failed Axe Enthusiast: You left the inner 25 tiles." the first time the player leaves the middle 5x5, at any point of the fight, awakened too (1156 fails it at about 44% of his hitpoints, before the enrage, and again in its awakened kill).
 - Adept and Master finish from the count.
+- **Budget Cutter** (`Budget.Vardorvis.js`): what the player wears and carries as he falls is worth
+  2,000,000 or less, on a normal kill, on a slayer task or off. Food and potions count and a rune pouch's
+  runes don't. Tradeable items count at their guide price, untradeable ones at their own value, and a Slayer helmet
+  or an imbued item at what its parts are worth. Live says nothing when it's missed. All of that is the
+  Wiki's (Budget Cutter, revision 15375744); no recording shows the task. Judging it as he falls is ours.
 - "Kill Awakened Vardorvis." no longer reads as a plain kill-count task: "awakened" is now a condition word in `Data.CombatAchievements.js`, which also keeps the other DT2 bosses' Sleeper tasks from completing on a normal kill.
 
 ## Data fixes
@@ -201,7 +206,6 @@ The Ancient blood ornament kit is still not in yet: the Wiki drops it only when 
 ## Not in yet
 
 - **Loot quantities:** the Wiki writes Vardorvis' standard drops as `quantity=130,195`, the normal amount and the perfect kill's. osrsreboxed-db's drop dumper drops the comma, so `npc-drops.json` holds 130195 coal. The same happens for the other three DT2 bosses. It needs fixing in the dumper (`_parse_quantity`), then a fresh dump.
-- **Budget Cutter.** No capture shows it.
 - **Quick-escape:** has no capture. It takes the same way out as Leave.
 - **The quest's fight** (`DesertTreasureII.Quest.js`) is still its own placeholder and doesn't follow this model; 1703 has the live fight to match it to.
 

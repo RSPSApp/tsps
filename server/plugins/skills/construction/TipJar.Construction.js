@@ -98,10 +98,11 @@ function tip(player, house, itemId, noun, amount) {
   if (House.houseFor(player) !== house || house.isDestroyed()) return;
   const given = Math.min(Math.floor(amount), player.getInventory().getAmount(itemId));
   if (given <= 0) return;
+  if (!House.canSaveBoth(house, player)) return player.sendMessage(`The tip could not be given. You keep your ${noun}.`); // Ours
   player.getInventory().delete(itemId, given);
   const jar = jarOf(house);
   jar[itemId === COINS ? "coins" : "platinum"] += given;
-  House.saveHouse(house);
+  House.saveHouse(house, player);
   player.sendMessage(`You tip ${given.toLocaleString("en-US")} ${noun}.`);
   if (!jar.muted) house.owner.sendMessage(`${player.getDisplayName()} has tipped you ${given.toLocaleString("en-US")} ${noun}.`);
 }

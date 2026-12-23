@@ -7,6 +7,8 @@
  *   const { sendBossKillCount } = require("<path>/interface/BossKillCount.plugin");
  *   sendBossKillCount(player, `Your Zulrah kill count is: <col=ff0000>${kills}</col>.`);
  */
+const Lines = require("../achievements/combatachievements/Lines.CombatAchievements");
+
 const FILTERED_VARBIT = 4930;
 
 let spamChatType = null;
@@ -15,6 +17,7 @@ function sendBossKillCount(player, message) {
   const sender = player.getPacketSender?.();
   if (spamChatType !== null && sender?.getVarbit?.(FILTERED_VARBIT) === 1) sender.sendTypedMessage(spamChatType, message);
   else player.sendMessage(message);
+  Lines.counted(player);
 }
 
 function initialize(core) {

@@ -392,6 +392,7 @@ module.exports = function registerDragonSlayerII(api) {
             player.setAttribute(ATTR_AREA, null);
             player.setAttribute(ATTR_REMATCH, false); // left the deck by any way: the rematch is over
           }
+          if (!logout) player.setAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, false);
           player.setAttribute(ATTR_BOSS, null);
         }
         super.postLeave(mobile, logout);
@@ -448,6 +449,7 @@ module.exports = function registerDragonSlayerII(api) {
         if (mobile?.isPlayer?.() && mobile.getAsPlayer().getAttribute(ATTR_AREA) === this) {
           mobile.getAsPlayer().setAttribute(ATTR_AREA, null);
           mobile.getAsPlayer().setAttribute(ATTR_BOSS, null);
+          if (!logout) mobile.getAsPlayer().setAttribute(ATTR_KARAMJA_INSTANCE_ACTIVE, false); // the login's mark is for a save in here
         }
         super.postLeave(mobile, logout);
       }
@@ -485,6 +487,7 @@ module.exports = function registerDragonSlayerII(api) {
         if (mobile?.isPlayer?.() && mobile.getAsPlayer().getAttribute(ATTR_AREA) === this) {
           mobile.getAsPlayer().setAttribute(ATTR_AREA, null);
           mobile.getAsPlayer().setAttribute(ATTR_BOSS, null);
+          if (!logout) mobile.getAsPlayer().setAttribute(ATTR_UNGAEL_LAB_ACTIVE, false); // the login's mark is for a save in here
         }
         super.postLeave(mobile, logout);
       }
@@ -527,6 +530,7 @@ module.exports = function registerDragonSlayerII(api) {
         if (mobile?.isPlayer?.() && mobile.getAsPlayer().getAttribute(ATTR_AREA) === this) {
           mobile.getAsPlayer().setAttribute(ATTR_AREA, null);
           mobile.getAsPlayer().setAttribute(ATTR_BOSS, null);
+          if (!logout) mobile.getAsPlayer().setAttribute(ATTR_CRYPT_ACTIVE, false); // the login's mark is for a save in here
         }
         super.postLeave(mobile, logout);
       }
@@ -2708,12 +2712,10 @@ module.exports = function registerDragonSlayerII(api) {
       p.setAttribute(ATTR_ASSAULT_DEFENSE_ACTIVE, false);
       p.moveTo(TORFINN_FLEET);
     }
-    if (stage(p) === S.FLEET || stage(p) === S.GALVEK) {
-      const savedLocation = p.getLocation();
-      if (!(p.getAttribute(ATTR_AREA) instanceof QuestArea)
-        || !FLEET_BOUNDARIES.some((boundary) => boundary.inside(savedLocation))) {
-        p.moveTo(TORFINN_FLEET);
-      }
+    // Saved aboard the fleet: back to Torfinn, who takes them out again. Anywhere else they stay where they are.
+    if ((stage(p) === S.FLEET || stage(p) === S.GALVEK)
+      && FLEET_BOUNDARIES.some((boundary) => boundary.inside(p.getLocation()))) {
+      p.moveTo(TORFINN_FLEET);
     }
     // Saved mid-rematch (the logout hook never ran): back to the pool.
     if (stage(p) >= S.COMPLETE && !(p.getAttribute(ATTR_AREA) instanceof QuestArea)

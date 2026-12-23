@@ -228,6 +228,19 @@ test("Fairy's Flight (both leagues): live's chat, then the real fairy ring dials
     assert.match(who.relic.messages.at(-1), /haven't unlocked/);
     custom["league:area-at"] = custom["league:area-at"].filter((handler) => handler !== area);
     custom["league:areas"] = custom["league:areas"].filter((handler) => handler !== unlocked);
+
+    // DIQ, the ring in the player's own house: from the house's portal on inside, as a house teleport.
+    undo.push(spy("construction:fairy-ring-travel"));
+    asked.length = 0;
+    for (const [label, house] of [["AJR", false], ["DIQ", true]]) {
+      who.relic.setAttribute("league:last-destination:fairy-mushroom", { label, x: 2544, y: 3096, z: 0 });
+      click("Fairy mushroom", "Last-destination", who.relic);
+      for (let i = 0; i < 10; i++) core.TaskManager.process();
+      assert.deepEqual(at({ location: who.relic.getLocation() }), [2544, 3096, 0]);
+      assert.equal(asked.some(([name]) => name === "construction:fairy-ring-travel"), house, label);
+      who.relic.setLocation(new Location(3222, 3218, 0));
+      who.relic.setNeedsPlacement(false);
+    }
   } finally {
     for (const restore of undo) restore();
   }

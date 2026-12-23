@@ -247,10 +247,14 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
 
   function boat(event, objectId) {
     const { player } = event;
+    const location = event.location;
+    if (objectId === LOC.COAST_BOAT && location?.x === WEISS_BOAT[0] && location?.y === WEISS_BOAT[1]) {
+      const voyage = { player, route: "larry-rellekka", handled: false };
+      api.emitCustomEvent("ferries:travel", voyage);
+      return voyage.handled === true;
+    }
     if (stage(player) < STAGE.STARTED) return false;
     if (objectId === LOC.ICEBERG_BOAT) return scenes.sail(player, false), true;
-    const location = event.location;
-    if (location?.x === WEISS_BOAT[0] && location?.y === WEISS_BOAT[1]) return false;
     scenes.sail(player, true);
     return true;
   }

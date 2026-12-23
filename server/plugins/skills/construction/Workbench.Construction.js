@@ -84,11 +84,12 @@ function makeFlatpack(player, bench, buildable) {
   // Seated at the bench, the nails go in with the hammer's sound only.
   const animation = seats.has(player) ? -1 : BUILD_ANIMATION;
   House.hammer(player, animation);
-  House.hammerNails(player, { ...buildable, buildAnimationId: animation }, {
+  House.hammerNails(player, buildable, {
     building: () => House.houseFor(player) === bench.house,
     rest: (withoutNails) => House.getBuildMaterials(player, bench.house, null, withoutNails),
     complete: (rest) => finishFlatpack(player, bench, buildable, rest, Math.max(FLATPACK_TICKS - nails, FLATPACK_AFTER_LAST_NAIL)),
     lastNail: false,
+    nailAnimation: animation,
   });
 }
 
@@ -169,6 +170,11 @@ function processSeat(player, house) {
   if (!seat) return;
   if (house !== seat.house || !drawnStool(seat) || !player.getLocation().equals(seat.stool.getLocation())
     || player.getMovementQueue().hasPendingWork() || !isSeatedPose(seat, player.getAnimation()?.getId())) standUp(player);
+}
+
+function isSeated(player) {
+  const seat = seats.get(player);
+  return !!seat && player.getPrivateArea() === seat.house && player.getLocation().equals(seat.stool.getLocation());
 }
 
 function standUp(player) {
@@ -253,4 +259,4 @@ function attachWorkbench(api) {
   api.onPlayerLogout(deliverOnLogout);
 }
 
-Object.assign(module.exports, { attachWorkbench, processSeat, standUp, _test: { makeFlatpack, processSeat, standUp, FLATPACK_OF, FLATPACK_TICKS } });
+Object.assign(module.exports, { attachWorkbench, processSeat, standUp, isSeated, _test: { makeFlatpack, processSeat, standUp, FLATPACK_OF, FLATPACK_TICKS } });

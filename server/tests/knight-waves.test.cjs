@@ -373,3 +373,12 @@ test("logging out removes the knight but keeps progress", () => {
   assert.ok(removed.includes(npc));
   assert.equal(p.attrs.get("knight-waves:wave"), 5);
 });
+
+test("knight-waves:auto-complete counts all eight, unlocks the respawn and prayers, and gives no XP", () => {
+  const p = player();
+  customHandlers.get("knight-waves:auto-complete")[0]({ player: p });
+  assert.equal(Common.completed(p), 8);
+  assert.equal(respawnGrants.at(-1).key, "camelot");
+  assert.equal(prayerSyncs.length, 1);
+  assert.equal(p.getAttribute(Common.REWARD_ATTRIBUTE), true);
+});

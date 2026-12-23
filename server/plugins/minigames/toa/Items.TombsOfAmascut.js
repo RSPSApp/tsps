@@ -196,6 +196,7 @@ function threadRunePouch({ player }) {
       // A pouch's runes are kept on the player (RunePouch), so the upgraded pouch has them too.
       inventory.addItem(new Item(I.DIVINE_RUNE_POUCH, 1));
       player.sendMessage("You skillfully weave the Thread of Elidinis into the rune pouch and watch as it transforms into something more.");
+      Shared.api().emitCustomEvent("items:made", { player, itemId: I.DIVINE_RUNE_POUCH, amount: 1 });
     });
   });
   return true;

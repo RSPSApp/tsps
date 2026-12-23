@@ -108,6 +108,9 @@ const CAPTURE_CONFIRMED_RESPAWNS = new Map([
   ["22:2574:9633:0", 91],
   ["24:2564:9662:0", 91],
 ]);
+// Legacy definitions a live recording shows are not there: the wreckage in the Brine Rat Cavern holds only the
+// barrel's ground form 11044, not the inventory form 11045 as well (rsprox 262fc23ac5d74db8bb3016c683aefb16, tick 11329).
+const CAPTURE_REFUTED = new Set(["11045:2710:10157:0", "11045:2711:10157:0"]);
 // Rows inside instanced areas whose plugins build the floor per player or party.
 const OWNED_LOCATIONS = [
   ["[[Hallowed Sepulchre]]", "HallowedSepulchre per-player floor template integration required"],
@@ -264,7 +267,7 @@ export function importSpawns(source, existing) {
     const respawn = CAPTURE_CONFIRMED_RESPAWNS.get(rowKey(row));
     return respawn ? { ...moved, infobox_respawn_ticks: respawn, wikiRespawnTicks: row.infobox_respawn_ticks } : moved;
   }) };
-  existing = existing.map(d => {
+  existing = existing.filter(d => !CAPTURE_REFUTED.has(definitionKey(d))).map(d => {
     const tile = CAPTURE_CONFIRMED_TILES.get(definitionKey(d));
     return tile ? { ...d, location:{ ...d.location, ...tile } } : d;
   });

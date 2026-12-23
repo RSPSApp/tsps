@@ -13,6 +13,9 @@ function stopCraftingOnInteractionCleared({ player }) {
 
 module.exports = {
   name: "Crafting",
+  config: {
+    "Crafting:tickRateMultiplier": require("./SkillActions").tickRateConfig("making items and pottery"),
+  },
   description: "Crafting: leather, the pheasant costume, gems, jewellery, glassblowing, pottery, spinning, weaving, battlestaves, snelms, crab armour and other assembled items, limestone bricks and light orbs.",
   register(api) {
     Shared.attach(api);

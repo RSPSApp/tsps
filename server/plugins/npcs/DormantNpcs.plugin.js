@@ -165,11 +165,6 @@ function liesUntilAttacked(npc) {
   return !awake.has(npc) && dormantIds.get(npc.getId())?.family.trigger === "attacked";
 }
 
-/** A superior Shadow Wyrm lies burrowed where it spawned until its player attacks it. */
-function superiorEngages(event) {
-  if (liesUntilAttacked(event.superior)) event.attacks = false;
-}
-
 /**
  * An "attacked" NPC never attacks in its dormant form (hit wakes it); nothing that is still
  * rising attacks back; and a picked one can't be attacked until it has risen (live disables its options).
@@ -342,7 +337,6 @@ module.exports = {
     pluginApi.onPlayerDisconnect(forget);
     pluginApi.onNpcDeath(killed);
     pluginApi.onCustomEvent("bestiary:encounters", describeEncounters);
-    pluginApi.onCustomEvent("slayer:superior-engages", superiorEngages);
     pluginApi.onCustomEvent("combat:hit-queued", hit);
     pluginApi.onCanAttack(onAttack);
     pluginApi.onNpcInteraction("Fungi", { Pick: pick });

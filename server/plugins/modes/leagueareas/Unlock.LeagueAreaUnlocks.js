@@ -151,11 +151,12 @@ function present(player, type, area) {
 }
 
 /** The captured unlock, fourteen ticks on: the slot's varbit, the chat message, the interface again, the popup. */
-function complete(player, type, area, slot) {
+function complete(player, type, area, slot, lines) {
   const { varbits, notifications } = Common.data;
   const sender = player.getPacketSender();
   sender.sendVarbit(varbits.selection[slot], area.id);
   completeAreaContent(player, type, area.id);
+  for (const line of lines) player.sendMessage(line); // what the area handed over, before its own line (rsprox 227/01710 t8167)
   player.sendMessage(Common.message("unlocked", { colour: Common.colourHex(type), area: area.name }));
   completeAreaTasks(player, type, area.id); // after the area's line (rsprox 227/910484)
   require("./Interface.LeagueAreaUnlocks").open({ player });
@@ -186,7 +187,8 @@ function unlock(player, areaId) {
   const list = [...Common.unlocked(player), area.id];
   const slot = list.length - 1;
   player.setAttribute(Common.AREAS_ATTRIBUTE, list);
-  Common.api.emitCustomEvent("league:area-unlocked", { player, league: type, area: area.id, slot });
+  const lines = []; // a listener's chat lines for the second half
+  Common.api.emitCustomEvent("league:area-unlocked", { player, league: type, area: area.id, slot, lines });
   present(player, type, area);
   const { Task, TaskManager } = Common.core;
   TaskManager.submit(new (class extends Task {
@@ -196,7 +198,7 @@ function unlock(player, areaId) {
 
     execute() {
       this.stop();
-      complete(player, type, area, slot);
+      complete(player, type, area, slot, lines);
     }
   })());
   return true;

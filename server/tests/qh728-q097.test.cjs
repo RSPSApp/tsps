@@ -161,7 +161,7 @@ function makePlayer({ stage = 0, items = [], woodcutting = 15, cotSun = true, ve
   const sender = new Proxy({}, {
     get: (_target, key) => (...args) => { sent.push([String(key), ...args]); return sender; },
   });
-  return p;
+  return require("./side-tabs-stand-in.cjs")(p);
 }
 
 function fire(h, name, event) {

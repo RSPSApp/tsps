@@ -43,6 +43,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     ObjectIdentifiers,
     Skill,
   } = api.core;
+  const { closeSideTabs, reopenSideTabs, holdSceneClicks } = require("../QuestScenes");
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
 
   const PAGE = "The Ribbiting Tale of a Lily Pad Labour Dispute";
@@ -229,6 +230,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     TaskManager.cancelTasks(scene);
     for (const actor of scene.actors.values()) api.removeNpc(actor);
     controls(player, false);
+    reopenSideTabs(player);
     player.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(FADE_UID);
     if (scene.area && player.getArea() === scene.area && returnPlayer) {
       scene.area.leave(player, false);
@@ -245,7 +247,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     if (scenes.has(player)) return;
     const scene = { returnTo: player.getLocation().clone(), actors: new Map(), area: null };
     scenes.set(player, scene);
-    controls(player, true); freeze(player); fade(player, true);
+    controls(player, true); closeSideTabs(player); freeze(player); fade(player, true);
     later(scene, 2, () => {
       scene.area = new HopOff(player); scene.area.enter(player);
       player.moveTo(new Location(1696, 2983, 0));
@@ -293,6 +295,7 @@ module.exports = function registerRibbitingTaleQuest(api) {
     later(scene, 2, () => {
       const area = scene.area; scene.area = null;
       if (area) { area.leave(player, false); player.moveTo(scene.returnTo); }
+      reopenSideTabs(player); // rev 237 5890: back on the real map, before the controls
       player.getPacketSender().sendCameraUnlock(false).sendCameraReset();
     });
     later(scene, 4, () => fade(player, false));
@@ -1072,4 +1075,5 @@ module.exports = function registerRibbitingTaleQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);
+  holdSceneClicks(api, (player) => scenes.has(player));
 };

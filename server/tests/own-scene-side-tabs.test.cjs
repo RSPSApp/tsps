@@ -34,6 +34,17 @@ const SCENES = [
   { name: "Black Knights' Fortress", key: "black_knights_fortress", at: [3031, 3506, 1], stage: 2, items: ["CABBAGE"], start: action("WITCH_5", "lUsX9u"), done: 3 },
   { name: "the voyage to Crandor", key: "dragon_slayer_i", at: [3047, 3204, 0], stage: 8, start: action("NED", "1nn6tK"), done: 9, closed: 0, back: 14 },
   { name: "Elvarg's first sight", key: "dragon_slayer_i", at: [2834, 3258, 0], stage: 9, start: click(25154, "Enter", [2833, 3256, 0]), done: 9, closed: 0, back: 20 },
+  { name: "Getting Ahead", key: "getting_ahead", at: [1249, 3684, 0], stage: 32, closed: 2, back: 19, done: 34,
+    start: line("GORDON_2", "Getting Ahead", "That's great! I'd say it's about time for your reward. But first, let's have a look at this head...") },
+  { name: "The Ribbiting Tale", key: "the_ribbiting_tale_of_a_lily_pad_labour_dispute", at: [1692, 2980, 0], stage: 14, done: 16,
+    start: line("SUE", "The Ribbiting Tale of a Lily Pad Labour Dispute", "Let's!") },
+  { name: "A Ruff Situation", key: "a_ruff_situation", at: [3136, 3475, 0], stage: 105, items: ["STRAY_PUPPY", "STRAY_PUPPY_2", "STRAY_PUPPY_3"], done: 120,
+    start: line(16530, "A Ruff Situation", "You seem enthusiastic enough. Let's head out.") },
+  { name: "A Porcine of Interest", key: "a_porcine_of_interest", at: [3165, 9676, 0], stage: 3, done: 4,
+    start: async (f) => { action("PIG_THING", "K_pMcL")(f); await f.connection.dispatch([{ type: "interface_close" }]); } },
+  { name: "While Guthix Sleeps", key: "while_guthix_sleeps", at: [2942, 3822, 1], stage: 640, start: click(53288, "Jump", [2944, 3822, 1]), done: 650 },
+  { name: "Ethically Acquired Antiquities", key: "ethically_acquired_antiquities", at: [3257, 3449, 0], stage: 28,
+    start: line("CURATOR_HAIG_HALEN", "Ethically Acquired Antiquities", "Ah...") },
 ];
 
 async function begin(t, scene) {

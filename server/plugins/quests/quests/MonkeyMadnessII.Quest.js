@@ -1082,7 +1082,9 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
     }
     if (stage < STAGE_GARKOR_BRIEFED) return false;
     event.handled = true;
-    if (stage >= STAGE_GARKOR_AFTER_LAB) {
+    // Kruk brings the bad news and is stripped of his rank for it (Wiki, Transcript:Monkey Madness II). Ours: to
+    // any other monkey the king still says what he did in chapter II.
+    if (stage >= STAGE_AWOWOGEI_TOLD || (stage >= STAGE_GARKOR_AFTER_LAB && equippedKrukGreegree(player))) {
       play(player, npcId, "chapter-iii-talking-to-awowogei");
       if (stage < STAGE_AWOWOGEI_TOLD) advance(player, STAGE_AWOWOGEI_TOLD);
       return true;
@@ -2291,6 +2293,13 @@ module.exports = function registerMonkeyMadnessIIQuest(api) {
         "<str>I destroyed the airships and corrupted Glough's mutagen.</str>",
         "",
         "I should tell <col=800000>Garkor</col> the attack is called off... as Kruk.",
+      ];
+    }
+    if (stage >= STAGE_GARKOR_AFTER_LAB) {
+      return [
+        "<str>I corrupted the mutagen in Glough's laboratory.</str>",
+        "",
+        "Disguised as <col=800000>Kruk</col>, I should tell <col=800000>Awowogei</col> that his plans have failed.",
       ];
     }
     if (stage >= STAGE_MUTAGEN_CORRUPTED) {

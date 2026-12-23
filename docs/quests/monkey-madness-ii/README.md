@@ -23,11 +23,14 @@ Kruk follows the player anywhere in his arena. Wiki (Kruk): he can be fought by 
 "similar to fighting Commander Zilyana", or lured into the north-west corner and flinched there. He has
 no ranged attack here; the Wiki gives him one (up to 37), but no recording shows it.
 
-### Reporting to Garkor (end of Chapter II)
+### Reporting to Garkor and Awowogei (Chapters II and III)
 
 Garkor's next order, the trolls and ogres, comes after Awowogei has told Kruk his plans: the player wears Kruk's
 greegree and talks to the king first (Wiki quest guide and transcript). Until then Garkor asks whether there is
 news from Awowogei, with the line he had before (ours; no recording has this step).
+
+At the end of chapter III it is Kruk who tells Awowogei that his plans have failed (Wiki guide and transcript: the
+king strips him of his rank). To a player in another monkey's form he says what he did in chapter II (ours).
 
 ### The Airship Platform (Chapter III)
 

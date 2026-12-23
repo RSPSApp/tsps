@@ -347,7 +347,7 @@ for (const [mode, task] of [["normal", "Perfect Theatre"], ["hard", "Pack Like a
 }
 // Sotetseg's own tasks: the jail's places are no count of the dead when a member who died or logged out in the fight is away.
 for (const [mode, task] of [["normal", "A Timely Snack"], ["hard", "Harder Mode I"]]) {
-  for (const [what, died] of [["nobody has died", null], ["a member logged out in the fight, and is not back", "logout"], ["a member died, then logged out", "dead"]]) {
+  for (const [what, died, sameTick] of [["nobody has died", null, false], ["a member logged out in the fight, and is not back", "logout", false], ["a member logged out on the tick Sotetseg dies", "logout", true], ["a member died, then logged out", "dead", false]]) {
     test(`${mode}: ${task} when ${what}`, async (t) => {
       const got = tasksHeard();
       const { raid, party } = await startRaid(t, 2, "SOTETSEG", { mode });
@@ -361,8 +361,10 @@ for (const [mode, task] of [["normal", "A Timely Snack"], ["hard", "Harder Mode 
         other.player.setHitpoints(0);
         for (let i = 0; i < 12 && !raid.members.get(other.player)?.jailed; i++) ticks(1);
       }
-      if (died) await logout(other);
-      ticks(2);
+      // The raid hears the logout and the room completes in the same tick: no room tick in between to note it.
+      if (sameTick) raid.onLogout(other.player);
+      else if (died) await logout(other);
+      if (!sameTick) ticks(2);
       raid.room.complete();
       ticks(4);
       assert.equal(got.includes(`${alive.player.getUsername()}:${task}`), died === null, `${task} for the one who stayed`);

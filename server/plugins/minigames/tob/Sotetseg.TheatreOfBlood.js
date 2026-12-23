@@ -162,7 +162,7 @@ class SotetsegRoom extends Raid.Room {
     if (this.maze) this.endMaze();
     if (!this.anyDeath && this.snacks >= SNACKS_NEEDED && this.raid.taskLive("A Timely Snack")) this.raid.completeTask("A Timely Snack");
     if (this.raid.taskLive("Perfect Sotetseg")) this.raid.completeTask("Perfect Sotetseg");
-    if (this.raid.taskLive("Harder Mode I")) this.raid.completeTask("Harder Mode I");
+    if (!this.anyDeath && this.raid.taskLive("Harder Mode I")) this.raid.completeTask("Harder Mode I");
     if (this.sharedWithAll) this.raid.completeTask("Just To Be Safe");
   }
 

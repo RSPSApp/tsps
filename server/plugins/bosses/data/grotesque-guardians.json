@@ -33,13 +33,11 @@
     "seqs": {
       "bell": "gg_bell_swinging",
       "ringBell": "human_sword_slash",
-      "dawnSpawn": "gg_dawn_spawn",
       "dawnSlash": "gg_dawn_attack_slash",
       "dawnRanged": "gg_dawn_attack_ranged",
       "dawnStun": "gg_dawn_attack_stun",
       "dawnFlyUp": "gg_dawn_fly_up",
       "dawnFlyDown": "gg_dawn_fly_down",
-      "duskSpawn": "gg_dusk_spawn",
       "duskSlash": "gg_dusk_attack_slash",
       "duskSlashDefensive": "gg_dusk_attack_slash_defensive",
       "duskSpecial": "gg_dusk_attack_special",
@@ -88,11 +86,32 @@
     "upTicks": 5,
     "downTicks": 3
   },
-  "_bell": "rsprox: the player slashes the bell, the bell loc swings with synth sound 3879 (delay 20), and the statues come down about 4 ticks later.",
+  "_bell": "rsprox.net: the player slashes the bell and the bell loc swings with synth sound 3879 (delay 20). Quick-start (22 bells in 2189, 2194, 2201, 2205, 2214, 2216, 2219 and 2224) and Ring (12 bells in 100, 1143, 1144, 1754 and 1863) each ran the same to the tick every time. Ticks are from the bell; dawnAttackTicks and duskWalkTicks from the fight's start, which is standTicks and freeTicks, where the kill's time starts too. The gargoyles' tiles and angles beyond their plinths are echo.arena's. turnTicks is when they turn to the player (from the fight's start for Quick-start).",
   "bell": {
     "sound": 3879,
     "soundDelay": 20,
-    "wakeTicks": 4
+    "quick": {
+      "standTicks": 2,
+      "duskFace": "NORTH_EAST",
+      "dawnFace": "NORTH_WEST",
+      "turnTicks": 1,
+      "dawnAttackTicks": 3,
+      "duskWalkTicks": 4
+    },
+    "ring": {
+      "cameraTicks": 2,
+      "camera": {
+        "move": { "tile": [1711, 4571], "height": 700, "rate": 3, "rate2": 10 },
+        "look": { "tile": [1686, 4579], "height": 300, "rate": 2, "rate2": 10 }
+      },
+      "appearTicks": 5,
+      "landTicks": 14,
+      "formTicks": 18,
+      "turnTicks": 19,
+      "freeTicks": 22,
+      "dawnAttackTicks": 1,
+      "duskWalkTicks": 2
+    }
   },
   "_inactivity": "Wiki: players are kicked out of their instance after five minutes of inactivity, warned with one minute and thirty seconds left; ringing the bell resets it. rsprox_transcripts/227/910264.txt and 910266.txt: 400 and 450 ticks after the last kill the two warnings, and at 501 the mesbox and the move to the tower's top floor. Timed here from the statues going back, 2 ticks after the kill (402, 452 and 502 after it).",
   "inactivity": {

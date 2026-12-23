@@ -1,0 +1,8 @@
+{
+  "item": "Bosses/Grotesque Guardians",
+  "note": "2026-12-23, branch fix/grotesque-guardians-bell: the Cloister Bell's two options wake the Guardians as recorded. Quick-start: 2 ticks after the bell both stand in their statues' place and turn to the player, Dawn attacks at 5 and Dusk walks at 6. Ring plays the entrance: the player is held with the message up, the camera moves, the gargoyles appear beyond their plinths, land on them, and the fight and its time start at 22; a prayer clicked meanwhile is switched as it ends (rsprox 227/01754, 227/01863, 237/01143, 237/01144, 228/02205, 228/02219). The recordings are Leagues worlds'.",
+  "implementedIn": [
+    "server/plugins/bosses/grotesqueguardians/Bell.GrotesqueGuardians.js",
+    "server/plugins/bosses/grotesqueguardians/Roof.GrotesqueGuardians.js"
+  ]
+}

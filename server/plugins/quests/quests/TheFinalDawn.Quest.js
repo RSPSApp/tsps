@@ -98,7 +98,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     TaskManager,
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, refreshQuestList } = require("../QuestRuntime");
-  const { createQuestScenes } = require("../QuestScenes");
+  const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
   const { ownsAnywhere } = require("../OwnedItems.Quests");
   const { createQuestLockpicking } = require("../QuestLockpicking");
 
@@ -716,6 +716,8 @@ module.exports = function registerTheFinalDawnQuest(api) {
     recoveryAttribute: SERMON_EXIT_ATTRIBUTE,
     onEnd: (player, scene, logout) => scene.rules.afterEnd?.(logout),
   });
+  // Only the trap's own lines lead to its end, which lets the player go: no other click may close one.
+  holdSceneClicks(api, (player) => Scenes.get(player)?.name === "safehouse-trap");
   let quest;
 
   // ==========================================================================

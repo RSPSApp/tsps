@@ -16,7 +16,8 @@ let api;
 before(async () => {
   await h.setup([[2598, 3084], [3315, 2778], [2795, 3420], [3609, 3186], [3522, 3357], [3572, 3331], [3391, 3480], [3617, 3530],
     [3378, 2792], [3340, 2725], [3412, 2848], [3437, 9245], [3400, 9248], [2809, 3354], [3158, 3430], [2333, 4646], [1465, 9632],
-    [1615, 4828], [2647, 3221], [3107, 9563], [3214, 3425], [3281, 2772], [3290, 2804], [3511, 2970], [3306, 9199], [3087, 9260]], { definitions: true });
+    [1615, 4828], [2647, 3221], [3107, 9563], [3214, 3425], [3281, 2772], [3290, 2804], [3511, 2970], [3306, 9199], [3087, 9260], [2958, 5809], [2081, 5344],
+    [3277, 9171], [1650, 3093]], { definitions: true });
   api = h.PM.createApi("QuestSceneClicksTest");
   // The world tick's part the harness leaves out: a scene's own NPCs near the player, and their walks.
   const tick = h.tick;
@@ -76,6 +77,21 @@ async function ceremony(f) {
   await h.dispatch(f, { type: "object_option", id: 44060, x: door.getX(), y: door.getY(), clickType: 1 });
 }
 
+/** Imbued barronite on the sacred forge. */
+function forge(f) {
+  const FORGE = 41411, location = new h.core.Location(2959, 5809, 0);
+  h.PM.emitItemOnObject({ player: f.player, itemId: h.core.ItemIdentifiers.IMBUED_BARRONITE, objectId: FORGE, location,
+    object: new h.core.GameObject(FORGE, location, 10, 0, null), definition: h.core.ObjectDefinition.forId(FORGE), handled: false });
+}
+
+/** A login in the safe house, then Vibia there. */
+async function safehouse(f) {
+  const VIBIA_INSIDE = 14303;
+  h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false });
+  h.ticks(f, 3);
+  await h.talk(f, [...h.core.World.getNpcs()].find((npc) => npc?.getId() === VIBIA_INSIDE && npc.getOwner?.() === f.player));
+}
+
 /** Into the tomb's copy and through its upper door. */
 async function championDoor(f) {
   const { LOC } = require("../plugins/quests/beneathcursedsands/Common.BeneathCursedSands");
@@ -104,6 +120,7 @@ const SCENES = [
     done: DOH.WEST_SKETCHED, held: 10, start: sketch(15, { 17: 9646 }) },
   { name: "Darkness of Hallowvale, the ambush and Sarius", ...hallowvale(DOH.WEST_SKETCHED, { [DOH_VARBIT.SAFALAAN_VISIBLE]: 2 }), at: [3572, 3331, 0],
     done: DOH.SARIUS_TALKED, held: 3, start: sketch(16, { 15: 9647, 17: 9646 }) },
+  { name: "Defender of Varrock, the dream", key: "defender_of_varrock", at: [2958, 5809, 0], stage: 34, done: 36, held: 0, items: ["IMBUED_BARRONITE"], start: forge },
   { name: "Defender of Varrock, the finale", key: "defender_of_varrock", at: [3214, 3425, 0], stage: 50, done: 56, held: 6,
     start: action(5215, "eUroT0") },
   { name: "Desert Treasure II, the vault", key: "desert_treasure_ii", at: [3511, 2971, 0], stage: 1, done: 1, held: 1,
@@ -121,6 +138,10 @@ const SCENES = [
     } },
   { name: "Icthlarin's Little Helper, the ceremony", key: "ictlharins_little_helper", at: [3294, 2779, 0], stage: 19, done: 22, held: 14, quests: ["gertrudes_cat"],
     items: ["HOLY_SYMBOL_3"], start: ceremony },
+  { name: "Icthlarin's Little Helper, the last flashback", key: "ictlharins_little_helper", at: [3294, 2779, 0], stage: 24, done: 25, held: 0, quests: ["gertrudes_cat"],
+    items: ["HOLY_SYMBOL_3"], start: ceremony },
+  { name: "The Final Dawn, the safe house trap", key: "the_final_dawn", at: [1651, 3094, 0], stage: 22, done: 23, held: 0, quests: ["the_heart_of_darkness"],
+    items: ["EMPTY_SACK", "MAKESHIFT_BLACKJACK"], start: safehouse },
   { name: "Misthalin Mystery, the first night", key: "misthalin_mystery", at: [1615, 4828, 0], stage: 15, done: 20, held: 21,
     start: (f) => { h.PM.emitPlayerLogin({ player: f.player, username: f.player.getUsername(), isNewAccount: false }); } },
   { name: "Perilous Moons, the Eclipse Moon", key: "perilous_moons", at: [1465, 9632, 0], stage: 28, done: 29, held: 3, attributes: { "moons-of-peril:no-warning": true },

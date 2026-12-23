@@ -6,9 +6,9 @@
  *   allotments' own clock and speed), so 99 ticks, logged in or not.
  * - The furnaces are multilocs on farming_transmit_a and _b, which farming patches use too: Patches.Farming shows the
  *   nearest user of each. 0 is the empty furnace, 1 the filled one, 2-101 the burning one and 102-127 the finished one,
- *   so a burn's value is its percentage plus 2.
+ *   so a burn's value is taken to be its percentage plus 2.
  *
- * No recording shows a furnace. Its lines are the cache's examines of each state; Smoggy's are his transcript's and
+ * No recording shows a furnace. Its lines are the Wiki's examines of each state; Smoggy's are his transcript's and
  * recording 1698's. Ours: the counts and percentages after them, a use putting in every log that fits, the fee taken
  * when the furnace is lit, and no animation, sound or XP.
  */
@@ -71,7 +71,7 @@ function growthClock(player, at) {
     return request;
 }
 
-/** Brings both furnaces up to `now`. A burn lit at another growth speed finishes its current tick at this one, as crops do. */
+/** Brings both furnaces up to `now`. A burn lit at another growth speed takes this one, overdue time included, as brews do. */
 function settle(player, now = Date.now()) {
     let next = Infinity;
     for (const furnace of FURNACES) {
@@ -79,7 +79,7 @@ function settle(player, now = Date.now()) {
         if (!isBurning(entry)) continue;
         const { period } = growthClock(player, now);
         let { nextAt, percent } = entry;
-        if (entry.period !== period) nextAt = now + Math.max(0, nextAt - now) * period / entry.period;
+        if (entry.period !== period) nextAt = now + (nextAt - now) * period / entry.period;
         const ticks = nextAt <= now ? Math.min(DONE_PERCENT - percent, Math.floor((now - nextAt) / period) + 1) : 0;
         percent += ticks;
         nextAt += ticks * period;
@@ -179,7 +179,10 @@ function itemOnObject(event) {
     use(event, { [JUNIPER_LOGS]: addLogs, [TINDERBOX]: light }[event.itemId]);
 }
 
-/** Astral Contact: "to see the percentage of progress" (Wiki, Smoggy). Only his line for idle burners is recorded. */
+/**
+ * Astral Contact: "to see the percentage of progress" (Wiki, Smoggy). Only his line for nothing in the burners is recorded.
+ * Ours: he says it of logs nobody has lit too, and shows the Check text of what burns or is done.
+ */
 function contacted(event) {
     if (event.contactId !== SMOGGY_CONTACT || event.handled) return;
     event.handled = true;
@@ -220,7 +223,7 @@ function advanceTime(player, ms) {
     settle(player);
 }
 
-/** Attached before Patches.Farming's login, which draws what is near. */
+/** Goes before Patches.Farming's, whose login draws what is near. */
 function attach(api) {
     api.persistAttribute(STATE_ATTRIBUTE, null);
     api.onPlayerLogin(login);

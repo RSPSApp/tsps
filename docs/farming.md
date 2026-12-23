@@ -102,12 +102,15 @@ the allotments' clock and speed, so 99 ticks, online or not. A world or league t
 - **State:** the persisted attribute `charcoal-furnaces` holds `{ logs }` a filled furnace, plus `percent`, `nextAt` and `period` while it
   burns, plus `percent` 100 when it is done.
 - **Varbits:** the furnaces draw on 4771 and 4772 (`farming_transmit_a`, `_b`), as many patches do. 0 is empty, 1 filled, 2 to 101 burning
-  and 102 to 127 done (cache multiloc table), so a burn's value is its percentage plus 2. The Hosidius allotments are within 64 tiles, so
+  and 102 to 127 done (cache multiloc table), so a burn's value is taken to be its percentage plus 2, and 2
+  itself (0%) is never shown. The Hosidius allotments are within 64 tiles, so
   `syncNearby` looks the furnaces up with the patches and shows the nearest user of each varbit.
-- **Words:** no recording shows a furnace. Check, and a use that cannot work, show the cache's examine of the state; Smoggy's fee line is
+- **Words:** no recording shows a furnace. Check, and a use that cannot work, show the Wiki's examine of the state; Smoggy's fee line is
   his transcript's; his Astral Contact answer with nothing in the burners is recording 1698's.
+- **Start:** the Wiki page says a burn starts at 1%; a player on its talk page read 0% right after lighting one. This follows the page.
 - **Ours:** the log count or percentage after the examine, one use putting in every log that fits, the fee taken when the furnace is lit
-  and without asking, no animation, sound or XP, and the Check text as Smoggy's answer to an Astral Contact while something is in them.
+  and without asking, no animation, sound or XP, and Smoggy's answers to an Astral Contact while
+  something burns or is done (the Check text) or lies unlit (his recorded line).
 
 `node --test tests/charcoal-dynamite.test.cjs`.
 

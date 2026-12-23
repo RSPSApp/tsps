@@ -112,9 +112,10 @@ test("60 logs in two trips, 600 coins and a tinderbox burn for 99 farming ticks 
   assert.equal(f.messages.length, 1);
   f.player.getInventory().deleteNumber(I.BUCKET, 1);
   const made = [];
+  const emit = h.PM.emitCustomEvent;
   t.mock.method(h.PM, "emitCustomEvent", function (name, event) {
     if (name === "items:made") made.push([event.itemId, event.amount]);
-    return h.PM.emitCustomEvent.mock.original.call(this, name, event);
+    return emit.call(this, name, event);
   });
   await click(f, WEST, EMPTY);
   assert.deepEqual([varbit(f, WEST), count(f, "JUNIPER_CHARCOAL")], [0, 3000]);
@@ -172,13 +173,28 @@ test("the furnaces and the Hosidius allotments share two varbits: the nearest on
 test("Smoggy answers an Astral Contact with how far the burners are", async (t) => {
   const contact = async (attributes) => {
     const f = player(t, {}, { attributes });
-    const event = { player: f.player, name: "Smoggy", contactId: 14, handled: false };
-    h.PM.emitCustomEvent("magic:npc-contact-selected", event);
-    assert.equal(event.handled, true);
+    f.player.getPacketSender().sendVarbit(h.core.CacheDefinitions.getVarbitId("zeah_playerhasvisited"), 1);
+    f.player.getPacketSender().sendInterface(75); // the spell's contact list
+    // The Contact op's script trigger: his contact id (14) and "no alternate", as zigzag varints.
+    await h.dispatch(f, { type: "local_trigger", widgetId: (75 << 16) | 4, childIndex: -1, itemId: -1,
+      argsData: Buffer.from([28, 0]), opcodeParam: 0 });
     return close(f);
   };
   assert.equal(await contact({}), "Smoggy: No, I've got nothing for you in either of my burners.");
   assert.equal(await contact({ [STATE]: { west: { logs: 5, percent: 100 }, east: { logs: 5 } } }), box("Your juniper charcoal is ready."));
+});
+
+test("a burn keeps the time it is owed when the growth speed changes", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  const burn = (nextAt, period) => ({ [STATE]: { west: { logs: 1, percent: 1, nextAt: Date.now() + nextAt, period } } });
+  // Lit on a world five times as fast: three of its ticks overdue are three here, and the one after is half done.
+  const f = player(t, {}, { attributes: burn(-2.5 * CYCLE / 5, CYCLE / 5) });
+  assert.equal(varbit(f, WEST), 6);
+  assert.equal(f.player.getAttribute(STATE).west.nextAt - Date.now(), CYCLE / 2);
+  // Not yet due: half a tick to go stays half a tick.
+  const g = player(t, {}, { attributes: burn(CYCLE / 10, CYCLE / 5) });
+  assert.equal(varbit(g, WEST), 3);
+  assert.equal(g.player.getAttribute(STATE).west.nextAt - Date.now(), CYCLE / 2);
 });
 
 /** Uses one item on another; answers the menu with `amount` and waits `ticks`. */

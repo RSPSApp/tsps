@@ -1690,7 +1690,6 @@ function attach(api) {
     api.onServerStartup(readGrowthMultiplier);
     api.onServerStartup(Data.initializeFarmingData);
     api.onServerStartup(startTicking);
-    Charcoal.attach(api);
     api.onPlayerLogin(login);
     api.onPlayerLogin(Tithe.titheLogin);
     api.onCustomEvent("gravestones:grave-location", Tithe.graveOutside);

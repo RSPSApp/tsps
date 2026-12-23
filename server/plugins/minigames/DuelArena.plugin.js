@@ -285,7 +285,7 @@ function updateMenu({ player }) {
   // An unranked fight's arena sets its own options (Battle.DuelArena.js).
   if (UnrankedDuel.inFight(player)) return;
   const active = player.getDueling().inDuel();
-  const mode = active ? "fight" : inZone(player) && !arenaClosed(player) ? "offer" : "none";
+  const mode = active ? "fight" : inZone(player) && !Common.arenaClosed(player) ? "offer" : "none";
   if (menuState.get(player) === mode) return;
   menuState.set(player, mode);
   player.getPacketSender().sendPlayerOption(DUEL_OPTION, active ? "Attack" : mode === "offer" ? "Challenge" : "", active)
@@ -300,12 +300,6 @@ function refreshMenu(player) {
 /** Whether option 1 reads Challenge (and 4 Load-outs) for this player now; in an arena it's Fight. */
 function offersChallenge(player) {
   return menuState.get(player) === "offer" && !UnrankedDuel.inFight(player) && inZone(player);
-}
-/** "minigame:closed" { player, minigame, closed }: content may shut the PvP Arena to the player (a league). */
-function arenaClosed(player) {
-  const request = { player, minigame: "pvp-arena", closed: false };
-  pluginApi.emitCustomEvent("minigame:closed", request);
-  return request.closed;
 }
 /** Challenge (option 1 while the menu offers it): walk up, then UnrankedDuel asks which duel. */
 function routeChallenge(route) {

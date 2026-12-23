@@ -3,6 +3,7 @@
  * Zoo turns the player into the monkey whose bones went into it. While transformed the island's
  * monsters leave the player alone, the player can't attack, the spellbook tab is closed and the
  * zombie forms can only walk.
+ * They also work in parts of Kruk's Dungeon (Monkey Madness II) and in Glough's laboratory.
  * Leaving the island (walking, a boat, a teleport) wrenches the greegree off: into the inventory,
  * or onto the ground when it is full (Wiki, Ninja monkey greegree (small)).
  *
@@ -85,6 +86,17 @@ const APE_ATOLL_DUNGEONS = { minX: 2688, maxX: 2815, minY: 9088, maxY: 9215 };
 const TCHIKI_NUT_CAVE = { minX: 3018, maxX: 3027, minY: 5454, maxY: 5460, planes: [0] };
 // Cache rev242: the RFD hot-rock room's floor and its coal corridor to exit 16100.
 const HOT_COAL_ROOM = { minX: 3054, maxX: 3069, minY: 5478, maxY: 5491, planes: [0] };
+/**
+ * Kruk's Dungeon (Monkey Madness II). Wiki (Kruk's Dungeon): greegrees "can be used only around the monkeybars, around
+ * the exit rope, a part of the room where you fight Kruk, and in Glough's laboratory/hunter training area". This is one
+ * block with both ends of the monkeybars (28724, 28727), the rope (28775) and the passage to the laboratory (28813).
+ * Ours: its south edge, five tiles from the bars. The part of Kruk's room is not here, as no source shows which it is.
+ */
+const KRUKS_DUNGEON_BARS = { minX: 2500, maxX: 2515, minY: 9185, maxY: 9214, planes: [1] };
+/** Glough's laboratory during the quest and the hunter area it becomes: every open tile on the cache's map. */
+const GLOUGHS_LABORATORY = { minX: 2196, maxX: 2223, minY: 5441, maxY: 5495, planes: [0, 1] };
+const HUNTER_AREA = { minX: 2880, maxX: 2943, minY: 9088, maxY: 9151, planes: [0] };
+const MONKEY_MADNESS_II_PLACES = [KRUKS_DUNGEON_BARS, GLOUGHS_LABORATORY, HUNTER_AREA];
 const ARDOUGNE_ZOO = { minX: 2594, maxX: 2612, minY: 3272, maxY: 3286, planes: [0] };
 const PLANES = [0, 1, 2, 3];
 
@@ -150,7 +162,8 @@ function onApeAtoll(location) {
 /** Where Zooknock's magic reaches. */
 function canTransformAt(location) {
   return within(location, APE_ATOLL) || within(location, APE_ATOLL_DUNGEONS)
-    || within(location, TCHIKI_NUT_CAVE) || within(location, HOT_COAL_ROOM) || within(location, ARDOUGNE_ZOO);
+    || within(location, TCHIKI_NUT_CAVE) || within(location, HOT_COAL_ROOM) || within(location, ARDOUGNE_ZOO)
+    || MONKEY_MADNESS_II_PLACES.some((place) => within(location, place));
 }
 
 function boundaries() {
@@ -162,6 +175,7 @@ function boundaries() {
     ...TCHIKI_NUT_CAVE.planes.map((z) => zone(TCHIKI_NUT_CAVE, z)),
     ...HOT_COAL_ROOM.planes.map((z) => zone(HOT_COAL_ROOM, z)),
     ...ARDOUGNE_ZOO.planes.map((z) => zone(ARDOUGNE_ZOO, z)),
+    ...MONKEY_MADNESS_II_PLACES.flatMap((place) => place.planes.map((z) => zone(place, z))),
   ];
 }
 
@@ -258,6 +272,13 @@ function answerForm(request) {
   if (request?.player) request.form = request.player.getAttribute(FORM_ATTRIBUTE) ?? null;
 }
 
+/** "greegree:fights" { player, fights: false }: content where a transformed player fights (on the laboratory's gorilla). */
+function fightsAsMonkey(player) {
+  const request = { player, fights: false };
+  pluginApi.emitCustomEvent("greegree:fights", request);
+  return request.fights === true;
+}
+
 /** Whether the player has completed a quest (the same event the diary plugins use). */
 function questComplete(player, key) {
   const request = { player, key, complete: null };
@@ -282,7 +303,7 @@ function createGreegreeArea() {
 
     /** A monkey doesn't fight. */
     canAttack(attacker) {
-      if (!attacker.isPlayer() || !attacker.getAttribute(FORM_ATTRIBUTE)) return null;
+      if (!attacker.isPlayer() || !attacker.getAttribute(FORM_ATTRIBUTE) || fightsAsMonkey(attacker)) return null;
       attacker.sendMessage(MONKEY_ATTACK_MESSAGE);
       return false;
     }
@@ -292,7 +313,7 @@ function createGreegreeArea() {
      * leave a human alone too, including those the data marks aggressive (the Monkey Archers).
      */
     npcAggression(player, npc) {
-      if (player.getAttribute(FORM_ATTRIBUTE)) return false;
+      if (player.getAttribute(FORM_ATTRIBUTE)) return fightsAsMonkey(player) ? null : false;
       if (npc && CALM_AFTER_MM2_NATIVES.has(npc.getId()) && onApeAtoll(npc.getLocation())
         && questComplete(player, "monkey_madness_ii")) return false;
       return null;

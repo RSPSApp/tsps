@@ -19407,9 +19407,10 @@ test('Blood Moon ToB entry waits at the Nylocas barrier and exposes four quest e
 
   entry._test.startRoom(raid);
   assert.equal(raid.started, true);
-  assert.equal(spawned.length, 16, 'the first encounter spawns fifteen mixed-style nylocas');
-  const nylo = spawned.slice(1).map(({ npc }) => entry._test.NPC_RAIDS.get(npc));
-  assert.equal(nylo.filter(({ big }) => big).length, 7);
+  assert.equal(spawned.length, 1, 'the nylocas come in over time, none at the moment the room opens');
+  const nylo = raid.arrivals;
+  assert.equal(nylo.length, 13, 'the first encounter sends the thirteen recorded nylocas');
+  assert.equal(nylo.filter(({ big }) => big).length, 4);
   assert.deepEqual(new Set(nylo.map(({ style }) => style)), new Set([0,1,2]));
   assert.deepEqual(entry._test.BMR_ENCOUNTERS.map(({ type }) => type), ['wave','maiden','wave','vasilias']);
 
@@ -19500,7 +19501,7 @@ test('Theatre area processes a Blood Moon spider with no pillar collection', () 
   const area = entry._test.createArea();
   const raid = {
     player, area, started: true, dead: false, room: 2, mode: 'bmr', bmrEncounter: 'wave',
-    tick: 0, npcs: new Set([npc]), effects: [], pools: [], objects: new Set(),
+    tick: 0, npcs: new Set([npc]), effects: [], pools: [], objects: new Set(), arrivals: [],
   };
   entry._test.NPC_RAIDS.set(npc, { raid, nylo: true, aggressive: false, style: 0, expires: 100 });
   entry._test.RAIDS.set(player, raid);

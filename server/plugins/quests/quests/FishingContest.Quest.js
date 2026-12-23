@@ -91,6 +91,7 @@ module.exports = function registerFishingContestQuest(api) {
   const BONZO_NPC_ID = NpcIdentifiers.BONZO;
   const GATE_VARIANT = "entering-the-competition-clicking-on-the-gate";
   const MORRIS_PAGE = "Morris";
+  const BONZO_PAGE = "Bonzo";
   const GATE_WITHOUT_PASS_VARIANT = "standard-dialogue-entering-the-gate";
   const MORRIS_TILE = new Location(2643, 3440, 0);
   const LET_IN = "fishing-contest:let-in";
@@ -529,9 +530,13 @@ module.exports = function registerFishingContestQuest(api) {
       startTranscript(api, player, BONZO_NPC_ID, PAGE, "the-contest-fishing-before-entering-the-competition");
       return;
     }
+    if (stage >= STAGE_WON) {
+      startTranscript(api, player, BONZO_NPC_ID, BONZO_PAGE, "after-fishing-contest-pay-option");
+      return;
+    }
     if (stage >= STAGE_COMPETING) {
       const previous = round(player);
-      if (stage < STAGE_WON && previous.closed) {
+      if (previous.closed) {
         // Existing Pay already treats a competitor as paid. Reopening here is
         // a recovery policy; the retail retry interaction is not established.
         restartRound(player);

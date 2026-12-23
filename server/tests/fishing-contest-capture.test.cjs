@@ -510,3 +510,14 @@ test("with the pass the gate still asks, sees it and lets the player through", a
   h.ticks(f, 3);
   assert.deepEqual(tile(f), [2642, 3441]);
 });
+
+// Wiki, Transcript:Bonzo, "Pay option". No public recording that could be read shows it.
+test("Bonzo's Pay after the win says so in the chat and takes nothing", async (t) => {
+  for (const [stage, line] of [[4, "You've already won the Fishing Competition and don't need to enter again."],
+    [5, "You've already won the Fishing Competition and don't need to enter again."], [2, "You've already paid, you don't need to pay me again!"]]) {
+    const f = actor(t, { stage, coins: 10 });
+    await h.converse(f, () => h.talk(f, bonzo(f), 3));
+    assert.ok(sent(f, "chat").some((text) => text.includes(line)), `stage ${stage}`);
+    assert.deepEqual([held(f, h.core.ItemIdentifiers.COINS), h.stage(f)], [10, stage]);
+  }
+});

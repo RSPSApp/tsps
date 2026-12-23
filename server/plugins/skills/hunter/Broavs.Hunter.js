@@ -9,6 +9,8 @@ const SET_SOUND = 2639;
 const BAIT_SOUND = 2739;
 const BAIT_SOUND_DELAY = 20;
 const DISMANTLE_SOUND = 2649;
+// wgs_pit_trap_broav: 1 set, 2 baited, 4 caught, 0 gone (1698).
+const PIT_VARBIT = 10929;
 const REFUSAL = "You need some logs and a knife to set a pitfall trap.";
 
 function owns(player) {
@@ -51,6 +53,8 @@ function transform(trap, id) {
   if (trap.object) C.removeObject(trap.object);
   trap.object = new H.core.GameObject(id, trap.base.getLocation().clone(), trap.base.getType(), trap.base.getFace(), trap.base.getPrivateArea());
   H.core.ObjectManager.register(trap.object, true);
+  const O = H.core.ObjectIdentifiers;
+  trap.player.getPacketSender().sendVarbit(PIT_VARBIT, id === O.COLLAPSED_TRAP_10 ? 4 : id === O.BAITED_PIT_TRAP ? 2 : 1);
 }
 
 function bait({ player, object }) {
@@ -99,8 +103,10 @@ function use(event) {
 function train(event) {
   if (event.itemId !== H.core.ItemIdentifiers.UNCONSCIOUS_BROAV || (event.definition ?? event.target.getDefinition()).getName() !== "Hunting expert") return;
   event.handled = true;
-  if (C.nearby(event.player, event.target) && C.exchange(event.player, [[event.itemId, 1]], [[H.core.ItemIdentifiers.BROAV, 1]]))
+  if (C.nearby(event.player, event.target) && C.exchange(event.player, [[event.itemId, 1]], [[H.core.ItemIdentifiers.BROAV, 1]])) {
     event.player.sendMessage("The hunting expert trains your broav to track scents.");
+    H.api.emitCustomEvent?.("hunter:broav-trained", { player: event.player });
+  }
 }
 
 function release({ player, itemId }) {
@@ -128,6 +134,7 @@ function cleanup({ player }) {
   const trap = traps.get(player);
   if (trap) {
     traps.delete(player); C.removeObject(trap.object); H.core.ObjectManager.register(trap.base, true);
+    player.getPacketSender().sendVarbit(PIT_VARBIT, 0);
     if (trap.npc) { H.api.removeNpc(trap.npc); trap.npc.getPrivateArea()?.detach(trap.npc); }
   }
   for (const [npc, owner] of released) if (owner === player) {

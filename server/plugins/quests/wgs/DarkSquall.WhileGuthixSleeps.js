@@ -1,6 +1,6 @@
 /** Black Knight Catacombs: Wiki route, cache scenery, Silif's rescue and escort. */
 const {talkMaySetOff}=require('../../world/LastClick');
-module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play,ATTRIBUTES}){
+module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play,ATTRIBUTES,mark=(p,k,v)=>p.setAttribute(k,v)}){
  const {Area,Boundary,Location,Item,ItemOnGroundManager,Skill,MagicSpellbook,CombatType}=api.core;
  const TILE=53349,TRAPDOOR=53350,TILE_PARENT=54076;
  const BRIDGE_NORTH=53511,BRIDGE_SOUTH=53512,WALL_BOTTOM=53513,WALL_TOP=53514;
@@ -12,6 +12,9 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
  const DISGUISE_HELM=1139,DISGUISE_BODY=1101,UNPOWERED_ORB=567,COSMIC=564;
  const ICE_TELEPORT_ATTRIBUTE='while-guthix-sleeps:ice-mountain-teleport';
  const ORB_ATTRIBUTE='while-guthix-sleeps:catacomb-open',ARMOUR_ATTRIBUTE='while-guthix-sleeps:elite-armour-drops';
+ const TILE_ATTRIBUTE='while-guthix-sleeps:tile-inspected',TABLES_ATTRIBUTE='while-guthix-sleeps:tables-searched';
+ // The searched forms (53360, 53364, 53368, 53504, wardrobe 53373) each follow a flag; searching one still gives what is missing.
+ const EMPTY_DESK=53360,EMPTY_KEY_RACK=53364,EMPTY_SUPPLY_TABLE=53368,EMPTY_RUNE_TABLE=53504,EMPTY_SQUALL_WARDROBE=53373;
  const FOOD_ATTRIBUTE='while-guthix-sleeps:silif-fed',POTION_ATTRIBUTE='while-guthix-sleeps:silif-restored';
  const ARMOUR_GIVEN_ATTRIBUTE='while-guthix-sleeps:silif-armour',SHORTCUT_ATTRIBUTE='while-guthix-sleeps:catacomb-shortcut';
  ATTRIBUTES.push(ICE_TELEPORT_ATTRIBUTE,ORB_ATTRIBUTE,ARMOUR_ATTRIBUTE,FOOD_ATTRIBUTE,POTION_ATTRIBUTE,ARMOUR_GIVEN_ATTRIBUTE,SHORTCUT_ATTRIBUTE);
@@ -71,7 +74,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(!disguise(player)&&!dressed(player,[DISGUISE_HELM,DISGUISE_BODY])){player.sendMessage('You need a guard disguise to enter the fortress.');return true;}
   const l=object.getLocation();player.moveTo(new Location(l.getX(),player.getLocation().getY()<=l.getY()?l.getY()+1:l.getY()-1,l.getZ()));return true;
  }
- function inspect(e){if(!active(e.player)||id(e)!==TILE)return false;e.player.sendMessage('The green carved tile bears the symbol of an orb.');return true;}
+ function inspect(e){if(!active(e.player)||id(e)!==TILE)return false;mark(e.player,TILE_ATTRIBUTE,1);e.player.sendMessage('The green carved tile bears the symbol of an orb.');return true;}
  function charge(e){
   if(!active(e.player)||e.objectId!==TILE_PARENT)return;
   const p=e.player,name=api.core.CacheDefinitions.getSpellName(e.spellWidget,e.spellItemId),match=/^charge (water|earth|fire|air) orb$/i.exec(name||'');
@@ -82,7 +85,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   const cost=[[UNPOWERED_ORB,1],[COSMIC,3],[rune,30]];
   if(cost.some(([item,n])=>p.getInventory().getAmount(item)<n)){p.sendMessage('You need an unpowered orb, three cosmic runes and thirty elemental runes.');return;}
   for(const[item,n]of cost)p.getInventory().deleteNumber(item,n);
-  p.getSkillManager().addExperience(Skill.MAGIC,[66,70,73,76][index]);p.setAttribute(ORB_ATTRIBUTE,1);sync(p);
+  p.getSkillManager().addExperience(Skill.MAGIC,[66,70,73,76][index]);mark(p,ORB_ATTRIBUTE,1);sync(p);
   play(p,AKRISAE,'the-dark-squall-opening-the-trapdoor-to-the-black-knight-catacombs');
  }
  function enter(e){if(!active(e.player)||id(e)!==TRAPDOOR||!val(e.player,ORB_ATTRIBUTE))return false;advance(e.player,490);e.player.moveTo(new Location(4105,4675,1));return true;}
@@ -92,20 +95,22 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   const n=id(e),p=e.player;if(!active(p)||![BASE_DOOR,BASE_EXIT,SHORTCUT_INNER,SHORTCUT_OUTER].includes(n))return false;
   if(n===BASE_DOOR&&!disguise(p)){p.sendMessage('You need elite black armour or Dark Squall robes to enter the inner base.');return true;}
   if(n===SHORTCUT_OUTER&&!val(p,SHORTCUT_ATTRIBUTE)){p.sendMessage('The solid door is locked from the other side.');return true;}
-  if(n===SHORTCUT_INNER)p.setAttribute(SHORTCUT_ATTRIBUTE,1);
+  if(n===SHORTCUT_INNER)mark(p,SHORTCUT_ATTRIBUTE,1);
   const destination=n===BASE_DOOR?[4113,4842,1]:n===BASE_EXIT?[4104,4798,2]:n===SHORTCUT_INNER?[4117,4690,1]:[4097,4791,2];
   p.moveTo(new Location(...destination));return true;
  }
  function search(e){
   const n=id(e),p=e.player;if(!active(p)||stage(p)<490)return false;
-  const items=n===ELITE_WARDROBE_OPEN?ELITE:n===SQUALL_WARDROBE_OPEN?SQUALL:n===DESK?[STRANGE_ORB]:n===KEY_RACK?[CELL_KEY]:n===SUPPLY_TABLE?[FOOD,RESTORE]:n===RUNE_TABLE?[563,560]:null;
+  const items=n===ELITE_WARDROBE_OPEN?ELITE:[SQUALL_WARDROBE_OPEN,EMPTY_SQUALL_WARDROBE].includes(n)?SQUALL:[DESK,EMPTY_DESK].includes(n)?[STRANGE_ORB]:[KEY_RACK,EMPTY_KEY_RACK].includes(n)?[CELL_KEY]:[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE].includes(n)?[FOOD,RESTORE]:[RUNE_TABLE,EMPTY_RUNE_TABLE].includes(n)?[563,560]:null;
   if(!items)return false;
   if(!disguise(p)){p.sendMessage('You need a disguise before searching the Dark Squall’s supplies.');return true;}
   const missing=items.filter(item=>!held(p,item));if(p.getInventory().getFreeSlots()<missing.length){p.sendMessage(`You need ${missing.length} free inventory spaces.`);return true;}
-  for(const item of missing)give(p,item);return true;
+  for(const item of missing)give(p,item);
+  const table=[SUPPLY_TABLE,EMPTY_SUPPLY_TABLE].includes(n)?1:[RUNE_TABLE,EMPTY_RUNE_TABLE].includes(n)?(stage(p)>=630?4:2):0;
+  mark(p,TABLES_ATTRIBUTE,val(p,TABLES_ATTRIBUTE)|table);return true;
  }
  function wardrobe(e){
-  const n=id(e),p=e.player;if(!active(p)||stage(p)<490||![ELITE_WARDROBE,ELITE_WARDROBE_OPEN,SQUALL_WARDROBE,SQUALL_WARDROBE_OPEN].includes(n))return false;
+  const n=id(e),p=e.player;if(!active(p)||stage(p)<490||![ELITE_WARDROBE,ELITE_WARDROBE_OPEN,SQUALL_WARDROBE,SQUALL_WARDROBE_OPEN,EMPTY_SQUALL_WARDROBE].includes(n))return false;
   const next=n===ELITE_WARDROBE?ELITE_WARDROBE_OPEN:n===SQUALL_WARDROBE?SQUALL_WARDROBE_OPEN:n===ELITE_WARDROBE_OPEN?ELITE_WARDROBE:SQUALL_WARDROBE;
   api.core.ObjectManager.deregister(e.object,true);
   api.core.ObjectManager.register(new api.core.GameObject(next,e.object.getLocation().clone(),e.object.getType(),e.object.getFace(),null),true);
@@ -129,12 +134,12 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(!potion&&!food)return false;
   const attribute=potion?POTION_ATTRIBUTE:FOOD_ATTRIBUTE;
   if(val(p,attribute)){p.sendMessage(`Silif has already ${potion?'had the restore potion':'eaten'}.`);return true;}
-  p.getInventory().deleteNumber(itemId,1);p.setAttribute(attribute,1);advance(p,ready(p)?540:530);
+  p.getInventory().deleteNumber(itemId,1);mark(p,attribute,1);advance(p,ready(p)?540:530);
   p.sendMessage(`You carefully ${potion?'administer the restoration potion':'feed the food'} to Silif.`);return true;
  }
  function use(e){
   const {player:p,target:npc,itemId}=e;if(!active(p)||npc.getId()!==JAIL_SILIF||stage(p)<520)return;
-  if(ELITE.includes(itemId)&&ready(p)&&hasArmour(p)){e.handled=true;for(const item of ELITE)p.getInventory().deleteNumber(item,1);p.setAttribute(ARMOUR_GIVEN_ATTRIBUTE,1);advance(p,550);sync(p);mapChange({player:p});play(p,JAIL_SILIF,'the-dark-squall-talking-to-silif-after-he-returns-to-his-cell');return;}
+  if(ELITE.includes(itemId)&&ready(p)&&hasArmour(p)){e.handled=true;for(const item of ELITE)p.getInventory().deleteNumber(item,1);mark(p,ARMOUR_GIVEN_ATTRIBUTE,1);advance(p,550);sync(p);mapChange({player:p});play(p,JAIL_SILIF,'the-dark-squall-talking-to-silif-after-he-returns-to-his-cell');return;}
   e.handled=feed(p,itemId);
  }
  function line(e){if(active(e.player)&&e.text==='Very well. I\'m right behind you.'&&[JAIL_SILIF,ARMOURED_SILIF].includes(e.npcId))e.after=()=>follow(e.player);}
@@ -142,7 +147,7 @@ module.exports=function registerDarkSquall({api,stage,advance,held,give,val,play
   if(!active(p))return;
   if(stepId==='V0u4qK'&&!val(p,FOOD_ATTRIBUTE)){const item=p.getInventory().getItems().find(i=>i?.getId()>=0&&api.core.CacheDefinitions.getItem(i.getId())?.inventoryActions?.includes('Eat'));if(item)feed(p,item.getId());}
   if(stepId==='Fe1qbj'&&!val(p,POTION_ATTRIBUTE)){const item=p.getInventory().getItems().find(i=>/^Restore potion\([1-4]\)$/.test(i?.getDefinition().getName()||''));if(item)feed(p,item.getId());}
-  if(stepId==='HNclnD'&&hasArmour(p)){for(const item of ELITE)p.getInventory().deleteNumber(item,1);p.setAttribute(ARMOUR_GIVEN_ATTRIBUTE,1);advance(p,550);sync(p);mapChange({player:p});}
+  if(stepId==='HNclnD'&&hasArmour(p)){for(const item of ELITE)p.getInventory().deleteNumber(item,1);mark(p,ARMOUR_GIVEN_ATTRIBUTE,1);advance(p,550);sync(p);mapChange({player:p});}
   if(stepId==='IjPhKv')give(p,TELEORB);
  }
  function condition({player:p,stepId,pages}){

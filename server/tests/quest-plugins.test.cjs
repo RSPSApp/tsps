@@ -837,6 +837,11 @@ test('Movario rune door checks the symbol and real carried weight before consumi
   handlers.items.find(h => h.name === 'Air rune').handler({ player, itemId: 556, objectId: 53901 });
   assert.deepEqual(removed, [[556, 1]]);
   assert.deepEqual(player.position, [4181, 4964, 0]);
+  // Its rune stays in, so the door opens to a click from then on.
+  player.position = null;
+  assert.equal(handlers.objects.find(h => h.name === 'Old battered door').options.Inspect({ player, objectId: 53901 }), true);
+  assert.deepEqual(player.position, [4181, 4964, 0]);
+  assert.equal(removed.length, 1);
 });
 
 test('Movario reads a transformed door through ObjectDefinition.id', () => {
@@ -844,8 +849,11 @@ test('Movario reads a transformed door through ObjectDefinition.id', () => {
   require('../plugins/quests/wgs/Movario.WhileGuthixSleeps')(api.context);
   handlers.custom.get('wgs:enter-movario')({ player });
   const inspect = handlers.objects.find(h => h.name === 'Old battered door').options.Inspect;
+  attributes.set('while-guthix-sleeps:door-rune', 5);
   assert.equal(inspect({ player, objectId:54089, definition:{ id:53901 } }),true);
-  assert.ok(attributes.get('while-guthix-sleeps:door-rune')>0);
+  // rsprox 226/01698: wgs_rune_door (877), the same text on layers 6-10; 4 asks for a mind rune.
+  assert.equal(player.opened, 877);
+  assert.deepEqual([6, 7, 8, 9, 10].map(line => player.strings.get((877 << 16) | line)), Array(5).fill('FURTHER ACCESS PR4HIBITED'));
 });
 
 test('Movario keeps teleport locked after a wrong pressure attempt and has a mapped return door', () => {
@@ -921,7 +929,6 @@ test('Movario bookcases only deactivate the gate after following the wires', () 
   assert.equal(attributes.get('while-guthix-sleeps:wires'), undefined);
   for (let objectId = 53914; objectId <= 53920; objectId++) search({ player, objectId });
   assert.equal(attributes.get('while-guthix-sleeps:wires'), 7);
-  assert.equal(player.varbits.get(10797), 1);
   search({ player, objectId: 53920 });
   assert.equal(attributes.get('while-guthix-sleeps:wires'), 7);
 });
@@ -954,7 +961,9 @@ function movarioFixture() {
     getEquipment: () => ({ getItems: () => [] }),
     moveTo(location) { this.position = [location.getX(), location.getY(), location.getZ()]; },
     getCarriedWeightGrams: require('../dist/game/entity/impl/player/Player').Player.prototype.getCarriedWeightGrams,
-    getPacketSender() { return { sendVarbit: (id, value) => this.varbits.set(id, value) }; },
+    opened: null, strings: new Map(),
+    getPacketSender() { return { sendVarbit: (id, value) => this.varbits.set(id, value),
+      sendInterface: id => { this.opened = id; }, sendString: (text, id) => this.strings.set(id, text) }; },
   };
   api.context = { api, quest: {}, stage: () => 100, advance() {}, held: () => true,
     give() {}, play() {}, val: (p, key) => Number(p.getAttribute(key)) || 0, replace() {},

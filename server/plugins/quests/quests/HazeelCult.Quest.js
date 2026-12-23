@@ -17,6 +17,7 @@
 module.exports = function registerHazeelCultQuest(api) {
   const { Item, Skill, Location, Animation, ItemIdentifiers, NpcIdentifiers, ObjectIdentifiers, CountdownTask, TaskManager } = api.core;
   const { registerQuest, refreshQuestList, QUEST_POINTS_ATTRIBUTE } = require("../QuestRuntime");
+  const { onTheWay } = require("../../world/Landing");
 
   const CERIL_IDS = new Set([NpcIdentifiers.CERIL_CARNILLEAN]);
   const CLIVET_IDS = new Set([NpcIdentifiers.CLIVET, NpcIdentifiers.CLIVET_2]);
@@ -995,17 +996,23 @@ module.exports = function registerHazeelCultQuest(api) {
     player.getPacketSender().sendSound(RAFT_SOUND, 1, 30);
     const movement = player.getMovementQueue();
     movement.setBlockMovement(true).reset();
+    const aboard = onTheWay(player);
     let ticks = 0;
+    let landed = false;
     TaskManager.submit(new (class extends api.core.Task {
       constructor() { super(1, player, false); }
       execute() {
         ticks++;
         if (!player.isRegistered()) return void this.stop();
-        if (ticks === RAFT_MOVE_TICKS) player.moveTo(new Location(tile.x, tile.y, tile.z));
+        if (ticks === RAFT_MOVE_TICKS && aboard()) {
+          player.moveTo(new Location(tile.x, tile.y, tile.z));
+          landed = true;
+        }
         if (ticks === RAFT_FADE_IN_TICKS) {
           movement.setBlockMovement(false);
           raftFade(player, false);
-          raftBox(player, text);
+          if (landed) raftBox(player, text);
+          else player.getPacketSender().sendInterfaceRemoval();
         }
         if (ticks >= RAFT_CLOSE_OVERLAY_TICKS) {
           player.getPacketSender().closeSubInterface(OVERLAY_ATMOSPHERE_UID);

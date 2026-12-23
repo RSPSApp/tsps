@@ -14,6 +14,7 @@
 // scenario plays the same way. `seed` fixes Math.random for the run.
 const path = require("node:path");
 
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require("./isolated-plugin-runtime.cjs")("scenario");
 process.env.DISABLE_PLAYER_BOTS ??= "1";
 const ROOT = path.resolve(__dirname, "../..");
 require(path.join(ROOT, "dist/Server")).Server.installProductionPathResolver();

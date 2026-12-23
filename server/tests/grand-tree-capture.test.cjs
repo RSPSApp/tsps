@@ -556,3 +556,25 @@ test("the end: the rock's box, completion on the last line and the scroll's capt
   }
   assert.ok(!strings.includes("Access to the Grand Tree mine"));
 });
+
+// rsprox.com 84756ca9 tick 4938, 6f2576e1 12894, 9fc75a7e 4936, 3c2b27ed 8218, e8be9229 3554 (docs/quests/grand-tree/README.md, "The scroll").
+test("the scroll shows the Daconia rock at live's zoom and position, and plays live's jingle", async (t) => {
+  const { encodePlayJingle, encodeWidgetSetItem, encodeWidgetSetPosition } = require("../dist/net/protocol/ClientProtocol");
+  const f = actor(t, { stage: 150, items: [[I.DACONIA_ROCK, 1]], tile: [2465, 9898, 0] });
+  const session = f.player.getSession();
+  const packets = [];
+  const send = session.sendClientPacket.bind(session);
+  session.sendClientPacket = (packet) => { packets.push(Buffer.from(packet)); return send(packet); };
+  await talk(f, N.KING_NARNODE_SHAREEN, [2464, 9898, 0]);
+  await until(f, "You too, your highness!");
+  await h.continueLine(f);
+  h.ticks(f, 3);
+  const MODEL = (153 << 16) | 5;
+  const sent = (packet) => packets.filter((p) => p.equals(Buffer.from(packet))).length;
+  // Any jingle: the same packet but for its two id bytes.
+  const [jingle, other] = [encodePlayJingle(153, 0), encodePlayJingle(0xff00, 0)].map((p) => Buffer.from(p));
+  const jingles = packets.filter((p) => p.length === jingle.length && p.every((byte, i) => byte === jingle[i] || jingle[i] !== other[i]));
+  assert.deepEqual([sent(jingle), jingles.length], [1, 1], "jingle 153 and no other");
+  assert.equal(sent(encodeWidgetSetItem(MODEL, I.DACONIA_ROCK, 400)), 1, "the rock at zoom 400");
+  assert.equal(sent(encodeWidgetSetPosition(MODEL, 78, 128)), 1, "placed at 78,128");
+});

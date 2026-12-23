@@ -122,10 +122,19 @@ The crystal itself is the EscapeCrystal plugin's (`server/plugins/items/EscapeCr
 
 ## Death
 
-- **Which deaths count:** a death that loses items. Every safe minigame keeps them, as for
-  Hardcore Ironmen (`onShouldDropItemsOnDeath`).
+- **Which deaths count:** a death that loses items, or that its content says is dangerous to a Hardcore
+  group (`groupDangerous`, [ironman.md](ironman.md)), and one in an activity that is safe for others but
+  not for a Hardcore group. The Wiki gives these worlds the Hardcore groups' rules (Hardcore Worlds, revision
+  15437759), so both ask the same list, `server/plugins/modes/hardcore/GroupDeaths.Hardcore.js`
+  (`server/docs/group-ironman.md`).
+- **Which don't:** the safe places the Wiki names: Castle Wars, Clan Wars, the Emir's Arena, Soul Wars, the Fight Pit,
+  Pete Kayer's Challenges, the quest replays, Koschei's fourth form, a capsized boat, and the elite diaries'
+  resurrections in the Fight Cave and at Zulrah, which stop the death itself.
 - **How it's heard:** on `player:died`, which every death reaches whichever plugin takes the
   respawn.
+  A logout in a fight that the Theatre of Blood or the Tombs of Amascut counts as a death
+  ([ironman.md](ironman.md)) is heard on `player:died-away` at the next login, and opens the choice without a
+  broadcast (ours: no blow ended it, and no recording has one).
 - **The broadcast (captured):** sent to every player as a game message.
   - With an NPC killer: `@mes_hl_ora@TzHaar-Ket killed Died Quick(33) with a 10 damage hit in Karamja.</col>`
   - Without one: `@mes_hl_ora@Fast Plank(33) was killed by a 1 damage hit in Misthalin.</col>`

@@ -5,22 +5,21 @@
  * supplies the variant selector for the indexed quest NPCs, the Talk-to
  * interception for the scenes whose variants are not indexed to their speaker
  * (King Gjuki Sorvott IV, Mawnis Burowgar's spawn, Kjedelig/Trogen), the prose
- * condition answers (item/outfit/inventory checks and the tax quiz), the
- * ferry/teleport actions, the jester chest, the tax collection rounds, the
+ * condition answers (item/outfit/inventory checks and the tax quiz), the jester chest, the tax collection rounds, the
  * yakhide/shield crafting, the troll cave and Troll King fight, and the
- * completion reward. The bridge repairs are in
- * fremennikisles/Bridges.FremennikIsles.js.
+ * completion reward. The scenes and the bridge repairs are in fremennikisles/:
+ * Performance (the jester), Bridges, CaveEntry (the militia) and King.
  *
  * Stage varbit: 3311 "fris_quest" (varp 970, bits 0-9). Evidence: cache
  * gameval dump ("3311 fris_quest varp=970 bits=0-9"); cache dbTable 0 row 56
  * ("Fremennik Isles, The") column 19 stores the completion value 340, and cs2
  * script 4024 (the quest list's quest-id -> progress map) case 56 reads varbit
- * 3311. Sibling bits of varp 970 (3312 fris_task, 3313-3317 fris_m_b3..b5/king/
- * missiontype, 3319 fris_jatiszo_mine_visited, 3320-3326 tax bits) are left
- * alone, but for the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js);
+ * 3311. Of its siblings in varp 970 this plugin sends 3312 fris_task (ice trolls
+ * still to kill) and the two bridges' 3313 and 3314 (Bridges.FremennikIsles.js);
+ * 3315-3317, 3319 and the tax bits 3320-3326 are left alone;
  * stage writes use sendVarbit so they survive.
  *
- * Stages (values 1..20, complete 340):
+ * Stages as saved (1..20, complete 340); stageWire() turns them into the values live sends:
  *   1  started (Mord accepted)
  *   2  tuna task (first talk with King Sorvott)
  *   3  ore task (Hrafn fed)
@@ -51,11 +50,8 @@
  * page; the cache for every id, varbit and placement.
  *
  * Gaps / approximations:
- *  - The jester control-panel interface does not exist here, so the two
- *    performances play the wiki's instruction/overheard-plans/success lines as
- *    chained cutscenes (mawnis-instructions + honour-guard + friedleif plans +
- *    after-a-successful-performance) and always succeed; the -again variants
- *    that only "jump above" reuse the first performance's lines.
+ *  - The two performances and their control panel are fremennikisles/
+ *    Performance.FremennikIsles.js, which lists what is ours there.
  *  - King Sorvott, Mawnis, Kjedelig and Trogen are played through this plugin's
  *    own Talk-to interception because their quest variants are not indexed to
  *    their NPC ids; their post-quest own-page dialogues still play when this
@@ -76,8 +72,8 @@
  *  - The weapon/shield "hands free" check follows Cold War: WEAPON_SLOT and
  *    SHIELD_SLOT empty.
  *
- * ponytail: the tax input step and the jester interface are approximated as
- * above; upgrade paths are the real interfaces if those are ever added.
+ * ponytail: the tax input step is approximated as above; the upgrade path is
+ * the real interface if that is ever added.
  */
 const createKingEncounter = require("../fremennikisles/King.FremennikIsles");
 
@@ -87,12 +83,12 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     Inventory,
     Item,
     ItemIdentifiers,
-    Location,
     NpcIdentifiers,
     ObjectIdentifiers,
     Skill,
   } = api.core;
-  const { registerQuest, startTranscript } = require("../QuestRuntime");
+  const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
+  const createPerformance = require("../fremennikisles/Performance.FremennikIsles");
   const createCaveEntry = require("../fremennikisles/CaveEntry.FremennikIsles");
   const { WEST: BRIDGE_WEST, MIDDLE: BRIDGE_MIDDLE, createBridges } = require("../fremennikisles/Bridges.FremennikIsles");
 
@@ -127,12 +123,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const MORD_JATIZSO = NpcIdentifiers.MORD_GUNNARS_2; // 1940
   const MORD_IDS = new Set([MORD_RELLEKKA, MORD_JATIZSO]);
 
-  /** Hands an ordinary crossing to the Ferries plugin's captured trip; without it, the plain move. */
-  function ferry(player, route, fallback) {
-    const request = { player, route, handled: false };
-    api.emitCustomEvent("ferries:travel", request);
-    if (!request.handled) player.moveTo(fallback);
-  }
   const SLUG_HEMLIGSSEN = NpcIdentifiers.SLUG_HEMLIGSSEN; // 1895
   const KING_GJUKI_SORVOTT_IV = NpcIdentifiers.KING_GJUKI_SORVOTT_IV; // 1897
   const HRH_HRAFN = NpcIdentifiers.HRH_HRAFN; // 1898
@@ -235,6 +225,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   const VARP_FREMENNIK_ISLES = 970; // "fris_quest" parent; bits 0-9 carry the stage
   const VARBIT_STAGE = 3311; // fris_quest
+  const VARBIT_TROLLS_LEFT = 3312; // fris_task
 
   const STAGE_STARTED = 1;
   const STAGE_TUNA_TASK = 2;
@@ -257,6 +248,34 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const STAGE_TEN_TROLLS = 19;
   const STAGE_HEAD_TAKEN = 20;
   const STAGE_COMPLETE = 340; // dbTable 0 row 56 column 19
+
+  /**
+   * Live's fris_quest value for each saved stage, and in `stageWire` for the steps inside one: rsprox 243/970784 (not public),
+   * which has the whole quest. Only 100, the ropes asked for, is Quest Helper's alone: that player already had them, and went
+   * from 90 to 110. Saved stages keep their own numbers, so saves need no change.
+   */
+  const STAGE_WIRE = Object.freeze({
+    [STAGE_STARTED]: 5,
+    [STAGE_TUNA_TASK]: 10,
+    [STAGE_ORE_TASK]: 30,
+    [STAGE_ORES_DELIVERED]: 50,
+    [STAGE_JESTER_MISSION]: 55,
+    [STAGE_PERFORMED]: 60,
+    [STAGE_SPY_REPORTED]: 90,
+    [STAGE_ROPES_DELIVERED]: 110,
+    [STAGE_LOGS_DELIVERED]: 140,
+    [STAGE_BRIDGES_REPAIRED]: 160,
+    [STAGE_WINDOW_TAX]: 200,
+    [STAGE_WINDOW_PAID]: 210,
+    [STAGE_BEARD_PAID]: 230,
+    [STAGE_JESTER_AGAIN]: 260,
+    [STAGE_DECREE]: 270,
+    [STAGE_DECREE_DELIVERED]: 280,
+    [STAGE_ARMOUR_DONE]: 290,
+    [STAGE_CHAMPION]: 300,
+    [STAGE_TEN_TROLLS]: 310,
+    [STAGE_HEAD_TAKEN]: 325,
+  });
 
   const CHEST_ATTRIBUTE = "quest.the_fremennik_isles.chest";
   const PERFORMANCES_ATTRIBUTE = "quest.the_fremennik_isles.performances";
@@ -300,11 +319,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   const borkRoll = ({ min, max }) => min + Math.floor(Math.random() * (max - min + 1));
 
   const START_HOOK = "quest:the-fremennik-isles:start";
-
-  // Ferry / teleport tiles (the spawn tiles of each ferryman's dock).
-  const JATIZSO_LANDING = new Location(2419, 3785, 0);
-  const RELLEKKA_LANDING = new Location(2646, 3712, 0);
-  const NEITIZNOT_LANDING = new Location(2314, 3784, 0);
 
   const WRONG_QUIZ1 = new Set([
     "They are ready now.",
@@ -353,12 +367,14 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     isOver: (player) => quest.isComplete(player),
     killsLeft: (player) => (stageOf(player) >= STAGE_TEN_TROLLS ? 0 : Math.max(1, 10 - trollKills(player))),
     hasTakenHead: (player) => stageOf(player) >= STAGE_HEAD_TAKEN,
+    onSlain: publishStage,
     ownsHead: (player) => hasItem(player, TROLL_HEAD)
       || (stageOf(player) >= STAGE_HEAD_TAKEN && headGiven(player))
       || player.getBanks().some((bank) => (bank?.getAmount(TROLL_HEAD) ?? 0) > 0),
     onHeadTaken: (player) => {
       player.setAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
       if (stageOf(player) < STAGE_HEAD_TAKEN) setStage(player, STAGE_HEAD_TAKEN);
+      else publishStage(player);
     },
   });
 
@@ -381,6 +397,27 @@ module.exports = function registerTheFremennikIslesQuest(api) {
 
   function setStage(player, value) {
     if (quest.getStage(player) !== value) quest.setStage(player, value);
+  }
+
+  /** Live's value for where the player is. Six steps that live counts are attributes here, inside one saved stage. */
+  function stageWire(stage, player) {
+    if (stage === STAGE_SPY_REPORTED && hasFlag(player, ROPE_REQUESTED_ATTRIBUTE, 1)) return 100;
+    if (stage === STAGE_BEARD_PAID && hasFlag(player, MISSION2_ATTRIBUTE, 2)) return 240;
+    if (stage === STAGE_BEARD_PAID && hasFlag(player, MISSION2_ATTRIBUTE, 1)) return 235;
+    if (stage === STAGE_CHAMPION && (hasFlag(player, createCaveEntry.SEEN_ATTRIBUTE, 1) || trollKills(player) > 0)) return 310;
+    if (stage === STAGE_TEN_TROLLS && hasFlag(player, createKingEncounter.KING_SLAIN_ATTRIBUTE, 1)) return 320;
+    if (stage === STAGE_HEAD_TAKEN && headGiven(player)) return 330;
+    return STAGE_WIRE[stage] ?? stage;
+  }
+
+  /** Sends the stage again after a step kept in an attribute. */
+  function publishStage(player) {
+    player.getPacketSender().sendVarbit(VARBIT_STAGE, stageWire(stageOf(player), player));
+  }
+
+  function publishTrollsLeft(player) {
+    const left = stageOf(player) === STAGE_CHAMPION ? Math.max(0, 10 - trollKills(player)) : 0;
+    player.getPacketSender().sendVarbit(VARBIT_TROLLS_LEFT, left);
   }
 
   function hasItem(player, itemId, amount = 1) {
@@ -558,7 +595,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   }
 
   // ==========================================================================
-  // Transcript helpers and cutscenes
+  // Transcript helpers
   // ==========================================================================
 
   function play(player, npcId, variant, npc = null) {
@@ -566,85 +603,26 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return variant;
   }
 
-  /**
-   * Plays transcript variants back to back, waiting for each chatbox to close
-   * before starting the next (the jester performance has no interface here).
-   */
-  function playChain(player, npcId, variants, onDone) {
-    const queue = [...variants];
-    const next = () => {
-      if (player.isRegistered?.() === false) return;
-      const variant = queue.shift();
-      if (variant === undefined) {
-        onDone?.();
-        return;
-      }
-      play(player, npcId, variant);
-      waitForChatboxClose(player, next);
-    };
-    next();
-  }
-
-  function waitForChatboxClose(player, run) {
-    const { CountdownTask, TaskManager } = api.core;
-    if (!CountdownTask || !TaskManager) return;
-    const step = () => {
-      if (player.isRegistered?.() === false) return;
-      if (player.getDialogueManager?.()?.isActive?.() === true) {
-        TaskManager.submit(new CountdownTask(player, 1, step));
-        return;
-      }
-      run();
-    };
-    TaskManager.submit(new CountdownTask(player, 1, step));
-  }
-
-  function performFirst(player, npcId) {
-    playChain(
-      player,
-      npcId,
-      [
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-talking-to-mawnis",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-mawnis-instructions",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-honour-guard-overhead-during-the-performance",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-friedleif-and-thakkrad-s-plans",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-after-a-successful-performance",
-      ],
-      () => {
-        if (stageOf(player) === STAGE_JESTER_MISSION) {
-          addPerformance(player);
-          setStage(player, STAGE_PERFORMED);
-        }
-      }
-    );
-  }
-
-  function performAgain(player, npcId) {
-    playChain(
-      player,
-      npcId,
-      [
-        "jestering-again-performing-for-the-burgher-again-talking-to-mawnis-burowgar",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-mawnis-instructions",
-        "jestering-again-performing-for-the-burgher-again-friedleif-and-thakkrad-s-plans",
-        "your-mission-should-you-choose-to-accept-it-performing-for-the-burgher-after-a-successful-performance",
-      ],
-      () => {
-        if (stageOf(player) === STAGE_BEARD_PAID) {
-          addPerformance(player);
-          setFlag(player, MISSION2_ATTRIBUTE, 2); // performed
-          player.sendMessage("You finish entertaining the Burgher and overhear the plans.");
-        }
-      }
-    );
+  /** A performance's seventh right answer. Another one before reporting to Slug changes nothing. */
+  function performed(player, mission) {
+    addPerformance(player);
+    if (mission === "again") {
+      setFlag(player, MISSION2_ATTRIBUTE, 2);
+      publishStage(player);
+    } else if (stageOf(player) === STAGE_JESTER_MISSION) setStage(player, STAGE_PERFORMED);
   }
 
   // ==========================================================================
   // Variant selection (indexed NPCs)
   // ==========================================================================
 
+  /** After the quest he has a talk of his own at each dock (Wiki Transcript:Mord Gunnars). */
   function mordVariant(player, npcId) {
     const stage = stageOf(player);
+    if (quest.isComplete(player)) {
+      return { page: "Mord Gunnars",
+        variant: npcId === MORD_RELLEKKA ? "after-the-fremennik-isles-at-rellekka" : "after-the-fremennik-isles-on-jatizso" };
+    }
     if (npcId === MORD_RELLEKKA) {
       if (stage >= STAGE_HEAD_TAKEN) return "returning-victorious-talking-to-mord-gunnars";
       return "starting-off-learning-about-jatizso-talking-to-mord-gunnars-in-rellekka";
@@ -657,9 +635,17 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return "starting-off-learning-about-jatizso-talking-to-mord-gunnars-in-jatizso";
   }
 
+  /** After the quest she has a talk of her own at each dock (Wiki Transcript:Maria Gunnars). */
   function mariaVariant(player, npcId) {
     const stage = stageOf(player);
+    if (quest.isComplete(player)) {
+      return { page: "Maria Gunnars",
+        variant: npcId === MARIA_RELLEKKA ? "after-the-fremennik-isles" : "talking-to-maria-gunnars-on-neitiznot" };
+    }
     if (npcId === MARIA_RELLEKKA) {
+      if (stage === STAGE_BRIDGES_REPAIRED) {
+        return "bridge-building-after-learning-about-mawnis-plans-talking-to-maria-gunnars-in-relleka";
+      }
       if (stage >= STAGE_SPY_REPORTED) {
         return "burgher-buddy-after-relaying-the-information-talking-to-maria-gunnars-in-relleka";
       }
@@ -667,6 +653,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         return "jestering-around-learning-about-neitiznot-talking-to-maria-gunnars-at-relleka";
       }
       return "starting-off-learning-about-jatizso-talking-to-maria-gunnars";
+    }
+    // Ours: the last talk the Wiki gives her here stays until the quest is done.
+    if (stage >= STAGE_BRIDGES_REPAIRED) {
+      return "bridge-building-after-learning-about-mawnis-plans-talking-to-maria-gunnars-in-neitiznot";
     }
     if (stage >= STAGE_SPY_REPORTED) {
       return "burgher-buddy-after-relaying-the-information-talking-to-maria-gunnars-in-neitiznot";
@@ -712,6 +702,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (stage === STAGE_BEARD_PAID) {
       if (!hasFlag(player, MISSION2_ATTRIBUTE, 1)) {
         setFlag(player, MISSION2_ATTRIBUTE, 1);
+        publishStage(player);
         return "jestering-again-meeting-with-slug-again";
       }
       return hasFlag(player, MISSION2_ATTRIBUTE, 2)
@@ -936,15 +927,8 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     }
     if (stage === STAGE_DECREE) return play(player, npcId, "gear-of-a-champion-learning-about-the-gear-talking-to-mawnis-burowgar");
     if (stage >= STAGE_BEARD_PAID) {
-      if (
-        jesterWorn(player) &&
-        handsFree(player) &&
-        stage === STAGE_BEARD_PAID &&
-        hasFlag(player, MISSION2_ATTRIBUTE, 1) &&
-        !hasFlag(player, MISSION2_ATTRIBUTE, 2)
-      ) {
-        performAgain(player, npcId);
-        return;
+      if (jesterWorn(player) && stage === STAGE_BEARD_PAID && hasFlag(player, MISSION2_ATTRIBUTE, 1)) {
+        return jesterShow.talk(player, "again", npcId, event.npc, handsFree(player));
       }
       return play(player, npcId, "return-to-jatizso-after-becoming-a-tax-collector-talking-to-mawnis-burowgar");
     }
@@ -967,13 +951,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     }
     if (stage >= STAGE_SPY_REPORTED) return play(player, npcId, "burgher-buddy-talking-to-mawnis-burowgar", event.npc);
     if (stage >= STAGE_JESTER_MISSION) {
-      if (jesterWorn(player) && handsFree(player) && performanceCount(player) === 0) {
-        performFirst(player, npcId);
-        return;
-      }
-      if (jesterWorn(player) && handsFree(player)) {
-        return play(player, npcId, "burgher-buddy-talking-to-mawnis-burowgar");
-      }
+      if (jesterWorn(player)) return jesterShow.talk(player, "first", npcId, event.npc, handsFree(player));
       return play(player, npcId, "jestering-around-first-meetings-in-neitiznot-talking-to-mawnis");
     }
     if (stage >= STAGE_ORES_DELIVERED) {
@@ -998,8 +976,27 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     return false;
   }
 
+  /** The talk whose menu is each dock's own questions and trip. */
+  const DOCK_MENUS = new Map([
+    [MARIA_NEITIZNOT, "jestering-around-learning-about-neitiznot-talking-to-maria-gunnars-on-neitiznot"],
+    [MORD_RELLEKKA, "starting-off-learning-about-jatizso-talking-to-mord-gunnars-in-rellekka"],
+    [MORD_JATIZSO, "starting-off-learning-about-jatizso-talking-to-mord-gunnars-in-jatizso"],
+  ]);
+
   /**
-   * Tax merchants and post-quest Maria: NpcDialogues' default for an indexed NPC
+   * A later talk that ends "(same as above)" goes on to the questions of the dock it is held at: the page has the
+   * other dock's menu, or another townsman's, nearest above it.
+   */
+  function talkWithDockMenu(player, npc, npcId, variant) {
+    const variants = loadTranscripts(api)?.[PAGE]?.variants;
+    const last = variants?.[variant]?.at(-1);
+    if (last?.type !== "jump" || last.reference !== "above") return false;
+    const menu = variants[DOCK_MENUS.get(npcId)]?.findLast((step) => step.type === "choice");
+    return menu !== undefined && startTranscript(api, player, npcId, PAGE, variant, (steps) => [...steps.slice(0, -1), menu], npc);
+  }
+
+  /**
+   * Tax merchants: NpcDialogues' default for an indexed NPC
    * is the first variant on "The Fremennik Isles" page, so this Talk-to hook
    * plays their own-page dialogue instead when the round selector has no quest
    * variant to offer.
@@ -1008,10 +1005,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     const { player, npcId } = event;
     const option = event.definition?.getActions?.()[event.clickType - 1];
     if (option !== "Talk-to") return;
-    if (npcId === MARIA_RELLEKKA || npcId === MARIA_NEITIZNOT) {
-      if (!quest.isComplete(player)) return;
-      event.handled = true;
-      startTranscript(api, player, npcId, "Maria Gunnars", "after-the-fremennik-isles");
+    if (DOCK_MENUS.has(npcId)) {
+      const variant = MORD_IDS.has(npcId) ? mordVariant(player, npcId) : mariaVariant(player, npcId);
+      if (talkWithDockMenu(player, event.npc, npcId, variant)) event.handled = true;
       return;
     }
     if (!TAX_NPC_IDS.has(npcId) || npcId === ERIC) return;
@@ -1096,13 +1092,15 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         return !handsFree(player);
       case "PPEKkE":
         return handsFree(player);
-      // Performances.
+      // Performances: "first" until one of that mission's has gone well.
       case "MAaagt":
-      case "vbhvWF":
         return performanceCount(player) === 0;
       case "XA0BKe":
-      case "oaDAxB":
         return performanceCount(player) >= 1;
+      case "vbhvWF":
+        return !hasFlag(player, MISSION2_ATTRIBUTE, 2);
+      case "oaDAxB":
+        return hasFlag(player, MISSION2_ATTRIBUTE, 2) !== 0;
       // Slug's quizzes.
       case "NBJO9v":
         return hasFlag(player, QUIZ1_ATTRIBUTE, 1) !== 0;
@@ -1387,17 +1385,6 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   function handleAction(event) {
     const { player, stepId } = event;
     switch (stepId) {
-      // Ferries.
-      case "itvaHf":
-        ferry(player, "jatizso", JATIZSO_LANDING);
-        return;
-      case "ynQW7s":
-      case "BDz1Ek":
-        ferry(player, event.npcId === MARIA_NEITIZNOT ? "neitiznot-back" : "jatizso-back", RELLEKKA_LANDING);
-        return;
-      case "y8Zfde":
-        ferry(player, "neitiznot", NEITIZNOT_LANDING);
-        return;
       // Tuna.
       case "Py3jqy":
         if (hasItem(player, RAW_TUNA)) player.getInventory().deleteNumber(RAW_TUNA, 1);
@@ -1541,6 +1528,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       case "xq4Jp-":
         if (hasItem(player, TROLL_HEAD)) player.getInventory().deleteNumber(TROLL_HEAD, 1);
         player.setAttribute(HEAD_GIVEN_ATTRIBUTE, 1);
+        publishStage(player);
         return;
       case "fWsiWT":
         event.handled = true;
@@ -1584,7 +1572,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
         && event.step?.speaker === "Thakkrad Sigmundson"
         && event.step.text === "The bridges to the troll islands need repairing if we are to send a party over. First of all, we will need eight lengths of rope; maybe [Fremennik name] could assist me with this.") {
       event.after = () => {
-        if (ropeAudienceCurrent(event)) event.player.setAttribute(ROPE_REQUESTED_ATTRIBUTE, 1);
+        if (!ropeAudienceCurrent(event)) return;
+        event.player.setAttribute(ROPE_REQUESTED_ATTRIBUTE, 1);
+        publishStage(event.player);
       };
     }
     if (event.step?.speaker_ids?.includes(NpcIdentifiers.HRH_HRAFN)) {
@@ -1700,6 +1690,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     if (key !== quest?.key) return;
     if (stage < STAGE_STARTED) player.setAttribute(BRIDGES_ATTRIBUTE, 0);
     bridges.sync(player);
+    publishTrollsLeft(player);
   }
 
   /** Once the quest is done the bridge is crossed as its Agility shortcut. */
@@ -1869,6 +1860,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
       const kills = trollKills(killer);
       if (kills >= 10) return;
       killer.setAttribute(TROLL_KILLS_ATTRIBUTE, kills + 1);
+      publishTrollsLeft(killer);
       if (kills + 1 >= 10) {
         setStage(killer, STAGE_TEN_TROLLS);
         killer.sendMessage("You have defeated enough trolls to attack the King.");
@@ -2026,7 +2018,9 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   api.persistAttribute(TROLL_KILLS_ATTRIBUTE);
   api.persistAttribute(HEAD_GIVEN_ATTRIBUTE, 0);
   api.persistAttribute(COMBAT_XP_ATTRIBUTE, 0);
-  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION });
+  const caveEntry = createCaveEntry(api, { trollKills, isOver: (player) => stageOf(player) > STAGE_CHAMPION, onSeen: publishStage });
+
+  const jesterShow = createPerformance(api, { onSuccess: performed });
 
   quest = registerQuest(api, {
     combatNpcIds: () => [ICE_TROLL_KING],
@@ -2034,6 +2028,7 @@ module.exports = function registerTheFremennikIslesQuest(api) {
     name: "The Fremennik Isles",
     varpId: VARP_FREMENNIK_ISLES,
     varbitId: VARBIT_STAGE,
+    varbitValue: stageWire,
     startedValue: STAGE_STARTED,
     completionValue: STAGE_COMPLETE,
     questPoints: 1,
@@ -2050,7 +2045,10 @@ module.exports = function registerTheFremennikIslesQuest(api) {
   });
 
   bridges.register();
-  api.onPlayerLogin(({ player }) => bridges.sync(player));
+  api.onPlayerLogin(({ player }) => {
+    bridges.sync(player);
+    publishTrollsLeft(player);
+  });
   api.onCustomEvent("quest:stage-changed", handleStageChanged);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

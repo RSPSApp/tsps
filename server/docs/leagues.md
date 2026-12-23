@@ -119,7 +119,7 @@ An account can own several characters ([character slots](../../docs/character-sl
 | `league:areas` | `{ player } -> { league, areas: [the league's area ids], unlocked: [area ids], next: { slot, tasks } \| null, available }` | Area unlocks |
 | `league:area-at` | `{ x, y, player \| league, orBase? } -> { area: id \| null, name }` (`orBase`: the cache's areas for a league without its own) | Area unlocks |
 | `construction:starter-house` | `{ player, location } -> { location }` (the town's name a bought starter house is in: the league data's `house`, Brimhaven for Raging Echoes and Aldarin for Demonic Pacts) | Construction asks; Area unlocks answers |
-| `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given) | LeagueMode (NearBank) |
+| `league:near-bank` | `{ player, distance? } -> { near }` (a bank loc or banker within `distance`, Shattered Relics' `bank.distance` unless given; a player or a banker on a boat's deck is where the boat is) | LeagueMode (NearBank) |
 | `league:teleport-cast` | `{ player } -> { cast: { steps, lockTick, landTick } \| null }` (the league's area-teleport cast, `teleportCast`) | Area unlocks |
 | `league:relic-triggered` | `{ player, relic }` when a once-in-a-while relic fires (Undying Retribution, Last Stand) | Relics emits |
 | `player:death-announce` | `{ player }` on a death's respawn tick, just before "Oh dear, you are dead!" (also when a plugin says its own line) (core, PlayerDeathTask) | Last Stand listens |
@@ -712,7 +712,7 @@ rule from the Wiki's Shattered Relics pages. They draw only for league type 3 (v
   Deeper Pockets doubles the loot through `thieving:loot`'s new `multiplier`, which Thieving's
   own handover multiplies with the rogue outfit's (a pouch's coins come directly; a clue never twice). Hot On The Trail gives
   the Wiki's tier of scroll box for the log lit (`firemaking:success`, and `league:log-burnt` for
-  Slash & Burn's logs) while the clue capacity allows another (`treasure-trails:can-receive`); logs
+  Slash & Burn's logs; Woodsman's and Infernal Gathering's burnt logs send it for the Burn tasks only) while the clue capacity allows another (`treasure-trails:can-receive`); logs
   the league predates give none (ours), and Wintertodt's bruma roots and kindling, fed to its
   brazier rather than lit, never do here. Golden Brick Road puts its coins beside a mark of grace
   (`agility:mark`). Grave Robber raises a coffin's hallowed marks, the Grand Hallowed Coffin's too
@@ -1415,7 +1415,9 @@ that live reads the completion rather than the cape is inferred, as both changed
   on live (human_fairy_vanish, fairy_flower_ring, synth 1098, the move 3 ticks later; level 20
   Wilderness, Wiki). Tool Leprechauns lists them in interface 187's menu (no recording: ours, as the
   trees'), each named after its nearest fairy ring (ours). Last-destination repeats the last with
-  the same cast. Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
+  the same cast; after a ring it lands on the ring's centre, as the ring did, though that tile is
+  solid to the movement queue (the relics' teleports otherwise land on the nearest open tile).
+  Unlocking it completes Tree Gnome Village (Wiki), as a league pack does.
 - **Globetrotter** (Trailblazer Reloaded tier 2): the pendant's Nexus goes to the spellbooks'
   teleports (standard, ancient, lunar, Arceuus, and the house when the character owns one: not
   a Last-destination, which could not enter it), its
@@ -3356,9 +3358,9 @@ passives left out above (clue-step progress), the boosted sources their own plug
 about, and Shattered Relics' rules (see its section). Each is its own item on the progress tracker.
 Of the relics, the ones this cache cannot carry are their own item (Not in this cache, above).
 
-The records have no POH league hall to stand in: its trophy case, pedestals and scroll need the
-house's league hall, which this server doesn't build yet, so the scroll's options answer only where
-the loc exists.
+The POH League hall's trophy case opens the same trophies screen as the Leagues Tutor
+(`league_trophies` 447). Pedestals hold a displayed trophy, which still counts as held so Take
+cannot duplicate it. The accomplishment scroll's options answer in that room.
 
 The cache's "League Skill Cape Shop" (652) is not a shop: its only script (3201) creates 22 tiny
 cape items and prints "Loading: <cape>" for each, a model preloader. Nothing sells through it, and
@@ -3493,7 +3495,21 @@ reported by the Colosseum and the Gauntlet.
 Some content makes an item without a skill's make-X loop and says so with `items:made` { player, itemId,
 amount }. It is not `skills:produced`, which production relics add to. Its makers: `SunfireWine.RalosRise.js`,
 `Saturate.ImbuedHeart.js`, `MagicFang.plugin.js`, `CelestialRing.ShootingStars.js` (the signet),
-`DragonShields.Smithing.js` and the divine rune pouch in `Items.TombsOfAmascut.js`.
+`DragonShields.Smithing.js`, the divine rune pouch in `Items.TombsOfAmascut.js`, Animal Wrangler's cooked catch
+(`AnimalWrangler.LeagueRelics.js`) and the bars and cooked fish of Infernal Gathering's pickaxe and harpoon
+(`InfernalGathering.LeagueRelics.js`, with Endless Harvest's extras). The tools' burnt logs are sent as
+`league:log-burnt` { player, itemId, amount, tasks: true }, as Woodsman's are, for the Burn tasks. The 5 November 2020
+update (Update:Revenant_Cave_Tweaks_and_Leagues_II_Fixes) made the cook, smelt and burn tasks track progress when the
+Trailblazer harpoon, axe or pickaxe effect triggers, and the 2020 relic page says the same; Reloaded carries it over (ours).
+The same update names "any of the standard Infernal tools", so the infernal axe, pickaxe and harpoon tell the tasks too, though
+they destroy what they process: the log burnt (`league:log-burnt`), the bar the ore would have made (`smithing:bar-for-ore`) and the
+cooked fish (`cooking:cooked`), each `items:made` of one. Raging Echoes' Lumberjack (burnt logs) and Power Miner (smelted bars)
+tell them as the Echo harpoon does (rsprox 227/910440 and 227/910486), and the Echo axe's burnt maple log moves the Burn task
+in rsprox 234/3275 (tick 5802); no recording shows the Echo pickaxe on a Smelt task (ours). The infernal axe's
+`league:log-burnt` carries `source: "infernal"`, which Hot On The Trail skips: the Wiki gives scroll boxes to logs burned when
+Firemaking and by Slash & Burn (ours for the axe). The only listener of `items:made` is the task counter, and the only other
+listener of `league:log-burnt` is that fragment. In Trailblazer
+(2020) tin ore becomes the bronze bar (the relic page), which no later league's page says (`tinBronzeLeagues`).
 
 - "Create 100 Jugs of Blessed Sunfire Wine" (leagues 5 and 6) counts each jug of sunfire wine as it is made, and
   not its blessing: the varbit `league_task_create_jugs_of_blessed_sunfire_wine` goes up on the tick of each jug

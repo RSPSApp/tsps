@@ -176,7 +176,7 @@ Near-Reality's tables were checked against the Wiki and corrected:
 - The kill is the player's however long ago they last attacked: only they can hurt Zulrah here. Elsewhere, damage counts towards a kill for 100 ticks, which would cost the kill to someone who stops attacking and waits for the tail to set off Vengeance.
 
 **Loot:**
-- The loot lands under the player (Wiki), through the drop plugin's new `npc-drops:location` event.
+- The loot lands under the player (Wiki), through the drop plugin's new `npc-drops:location` event. A player who dies with Zulrah loses it with the shrine: [a death with the boss](npc-drops.md#a-death-with-the-boss).
 - Zulrah rolls its table twice a kill, tertiary drops excluded (Wiki). The drop plugin now takes a table-level `rolls`, set for Zulrah in its Wiki corrections.
 
 **After the kill:**
@@ -186,6 +186,7 @@ Near-Reality's tables were checked against the Wiki and corrected:
 **Messages:**
 - "Your Zulrah kill count is: N." and "Fight duration: m:ss.xx", 6 ticks after the death animation starts (its death ticks). The duration reads 3 ticks less than Zulrah's rise to its death animation (rsprox, 24 kills).
 - The kill count and personal best are saved.
+- A player who dies with Zulrah has the kill too ([npc-drops.md](npc-drops.md#a-kill-as-its-player-dies)).
 
 ## Dying
 

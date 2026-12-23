@@ -36,6 +36,9 @@
  *   inventory (365 t15187-15189) or with an empty chest at 3 (3056 t2964-2967).
  *   Ours: before the quest is complete it says that too, as it is the only recorded line for no garlic.
  */
+
+const { died, landing } = require("../../world/Landing");
+
 module.exports = function attachBurgh(context) {
   const { api, state, common, STAGE, VARBIT, PAGE } = context;
   const core = api.core;
@@ -627,8 +630,8 @@ module.exports = function attachBurgh(context) {
     const from = new Location(wall.x, north ? wall.y : wall.y + 1, wall.z);
     if (Math.abs(here.getX() - from.getX()) > 1 || Math.abs(here.getY() - from.getY()) > 1) return true;
     if (!here.equals(from)) player.moveTo(from.clone());
-    core.TaskManager.submit(new core.ForceMovementTask(player, CLIMB_TICKS,
-      new core.ForceMovement(from.clone(), new Location(0, north ? 1 : -1, 0), 0, 30 * CLIMB_TICKS, north ? 0 : 2, CRUMBLED_WALL_WALK)));
+    core.TaskManager.submit(landing(new core.ForceMovementTask(player, CLIMB_TICKS,
+      new core.ForceMovement(from.clone(), new Location(0, north ? 1 : -1, 0), 0, 30 * CLIMB_TICKS, north ? 0 : 2, CRUMBLED_WALL_WALK)), player));
     common.sound(player, CLIMB_WALL);
     if (stage(player) === STAGE.TOLD_INN) state.advance(player, STAGE.WALL_CLIMBED);
     return true;
@@ -702,7 +705,7 @@ module.exports = function attachBurgh(context) {
     common.anim(player, PICKUP_FLOOR);
     if (stage(player) >= STAGE.CELLAR_CLEARED) {
       const cellar = bloodMoonRisesComplete(player) ? BREWERY_CELLAR : CLEARED_CELLAR;
-      common.later(player, 1, (p) => p.moveTo(new Location(cellar.x, cellar.y, cellar.z)));
+      common.later(player, 1, (p) => !died(p) && p.moveTo(new Location(cellar.x, cellar.y, cellar.z)));
       return;
     }
     state.advance(player, STAGE.CELLAR_ENTERED);
@@ -915,6 +918,7 @@ module.exports = function attachBurgh(context) {
   function climbCellarLadder(player) {
     common.anim(player, REACH_FOR_LADDER);
     common.later(player, 1, (p) => {
+      if (died(p)) return;
       if (Scenes.get(p)) Scenes.end(p, false);
       p.moveTo(new Location(CELLAR.exit[0], CELLAR.exit[1], CELLAR.exit[2]));
     });

@@ -21,6 +21,8 @@ const { GameConstants } = require("../../src/main/typescript/elvarg/game/GameCon
 const { Location } = require("../../src/main/typescript/elvarg/game/model/Location");
 const { Task } = require("../../src/main/typescript/elvarg/game/task/Task");
 const QuestRuntime = require("../quests/QuestRuntime");
+const { maySetOff, tileOf } = require("./LastClick");
+const { aboard } = require("./Landing");
 
 const GLIDER_MAP = 138;
 const PILOT_JOURNEY_VARP = 153;
@@ -53,6 +55,9 @@ const DESTINATIONS = DATA.destinations.map((entry) => ({
 const BY_BUTTON = new Map(DESTINATIONS.map((destination) => [destination.button, destination]));
 const BY_OPTION = new Map(DESTINATIONS.map((destination) => [`Glider-to ${destination.name}`, destination]));
 const PILOT_NAMES = [...new Set(DESTINATIONS.flatMap((destination) => destination.pilots))];
+
+/** The tile each player opened the map on. */
+const openedOn = new WeakMap();
 
 let TaskManager;
 let api;
@@ -119,6 +124,7 @@ class FlightTask extends Task {
     this.from = from;
     this.to = to;
     this.quick = quick;
+    this.aboard = aboard(player);
     this.elapsed = 0;
   }
 
@@ -127,6 +133,7 @@ class FlightTask extends Task {
     const sender = player.getPacketSender();
     this.elapsed++;
     if (this.elapsed === 1) {
+      if (!this.aboard()) return void this.close(false);
       if (this.quick) sender.sendVarbit(BUSY_VARBIT, 1);
       player.moveTo(to.location.clone());
       api.emitCustomEvent("gnome-gliders:arrived", { player, destination: to });
@@ -135,19 +142,25 @@ class FlightTask extends Task {
       player.setAttribute(PREVIOUS_ATTRIBUTE, to.index);
       fade(player, false);
     } else if (this.elapsed === 4) {
-      this.stop();
-      sender.sendConfig(PILOT_JOURNEY_VARP, -1);
-      sender.sendVarbit(BUSY_VARBIT, 0);
-      if (to.multinpcVar) {
-        sender.sendVarbit(MULTINPC_VISIBLE_VARBIT, 1);
-        sender.sendVarbit(MULTINPC_DEST_VARBIT, to.index);
-        player.setAttribute(MULTINPC_ATTRIBUTE, to.index);
-      }
-      sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
-      sender.sendInterfaceRemoval();
-      player.getMovementQueue().setBlockMovement(false);
-      player.setAttribute(FLYING_ATTRIBUTE, null);
+      this.close(true);
     }
+  }
+
+  close(landed) {
+    const { player, to } = this;
+    const sender = player.getPacketSender();
+    this.stop();
+    sender.sendConfig(PILOT_JOURNEY_VARP, -1);
+    sender.sendVarbit(BUSY_VARBIT, 0);
+    if (landed && to.multinpcVar) {
+      sender.sendVarbit(MULTINPC_VISIBLE_VARBIT, 1);
+      sender.sendVarbit(MULTINPC_DEST_VARBIT, to.index);
+      player.setAttribute(MULTINPC_ATTRIBUTE, to.index);
+    }
+    sender.closeSubInterface(OVERLAY_ATMOSPHERE_UID);
+    sender.sendInterfaceRemoval();
+    player.getMovementQueue().setBlockMovement(false);
+    player.setAttribute(FLYING_ATTRIBUTE, null);
   }
 }
 
@@ -181,6 +194,7 @@ function openMap(event) {
   if (claimedByContent(player, npc)) return true;
   if (!mayFly(player) || player.getAttribute(FLYING_ATTRIBUTE)) return true;
   player.setAttribute(ORIGIN_ATTRIBUTE, origin.index);
+  openedOn.set(player, tileOf(player));
   player.getPacketSender().sendInterface(GLIDER_MAP);
   TaskManager.submit(new SetBusyTask(player));
   return true;
@@ -205,6 +219,10 @@ function chooseDestination(event) {
   const to = BY_BUTTON.get(childId);
   const origin = DESTINATIONS.find((destination) => destination.index === player.getAttribute(ORIGIN_ATTRIBUTE));
   if (!to || !origin || to.index === origin.index || !questComplete(player, to.requires)) return;
+  if (!maySetOff(player, { from: openedOn.get(player), menu: GLIDER_MAP })) {
+    player.getPacketSender().sendInterfaceRemoval();
+    return;
+  }
   fly(player, origin, to, false);
 }
 

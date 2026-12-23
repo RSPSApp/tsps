@@ -26,6 +26,9 @@
  * attacker instead, so its food stays fresh; using a filled pouch on one reveals
  * it too.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerNatureSpiritQuest(api) {
   const {
     Animation, Skill, Equipment, Location, Item, ItemOnGroundManager, Boundary, Area, GameObject,
@@ -34,6 +37,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     DialogueChainBuilder, ItemStatementDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { journalLines } = require("../naturespirit/Journal.NatureSpirit");
 
   const DREZEL_NPC_ID = NpcIdentifiers.DREZEL; // 9636
   const FILLIMAN_NPC_ID = NpcIdentifiers.FILLIMAN_TARLOCK; // 943
@@ -296,9 +300,10 @@ module.exports = function registerNatureSpiritQuest(api) {
   /**
    * Mort Myre swamp: the ghasts the pouch can reveal all live inside. Its north edge is the Gate's
    * fence (the gate leaves are on y 3458, SWAMP_GATE_PASSAGE): y 3480 took in Canifis's south half,
-   * its bank included (booths at 3513, 3478-3483).
+   * its bank included (booths at 3513, 3478-3483). Its west edge is the River Salve's east bank, as the Morytania
+   * Diary's border bands have it (MorytaniaActivities.AchievementDiaries.js): x 3380 took in the Digsite's east end.
    */
-  const SWAMP_BOUNDS = new Boundary(3380, 3590, 3310, 3457, 0);
+  const SWAMP_BOUNDS = [new Boundary(3401, 3590, 3310, 3455, 0), new Boundary(3415, 3590, 3456, 3457, 0)];
   /** North of the fence: the gate leaves' row and the two rows a walk or run through them starts from. */
   const SWAMP_GATE_APPROACH_BOUNDS = new Boundary(SWAMP_GATE_PASSAGE.minX - 2, SWAMP_GATE_PASSAGE.maxX + 2,
     SWAMP_GATE_PASSAGE.y, SWAMP_GATE_PASSAGE.y + 2, 0);
@@ -713,7 +718,7 @@ module.exports = function registerNatureSpiritQuest(api) {
     // Ours: no capture shows the foodless hit; the lunge without a shout.
     ghastLunge(player, ghast, null);
     player.getCombat().getHitQueue().addPendingDamage([
-      new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED),
+      new HitDamage(1 + Math.floor(Math.random() * 3), HitMask.RED).markAttack(),
     ]);
   }
 
@@ -747,56 +752,12 @@ module.exports = function registerNatureSpiritQuest(api) {
   }
 
   function buildJournal(player, questHandle) {
-    const stage = questHandle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return ["<str>I helped Filliman become a Nature Spirit.</str>", "", "<col=ff0000>QUEST COMPLETE!</col>"];
-    }
-    if (stage >= STAGE_FILLED_POUCH) {
-      const killed = stage >= STAGE_KILLED_GHAST_3 ? 3 : stage >= STAGE_KILLED_GHAST_2 ? 2 : stage >= STAGE_KILLED_GHAST_1 ? 1 : 0;
-      return [
-        `I have released ${killed} of the 3 Ghasts.`,
-        killed === 3
-          ? "Return to the <col=800000>Nature Spirit</col>."
-          : "Defeat Ghasts with charges from my druid pouch.",
-      ];
-    }
-    if (stage >= STAGE_BLESSED_SICKLE) {
-      return [
-        "Use the blessed sickle to make swamp plants bloom,",
-        "then fill the <col=800000>druid pouch</col> with their produce.",
-      ];
-    }
-    if (stage >= STAGE_FULL_TRANSFORM) {
-      return ["Bring the Nature Spirit a <col=800000>silver sickle</col> to bless."];
-    }
-    if (stage >= STAGE_PERFORMED_RITUAL) {
-      return ["Enter the grotto and speak to Filliman to complete his transformation."];
-    }
-    if (stage >= STAGE_PICKED_FUNGI) {
-      return [
-        "Place the fungus on the nature stone and the used spell on",
-        "the spirit stone, then speak to Filliman on the faith stone.",
-      ];
-    }
-    if (stage >= STAGE_BLESSED) {
-      return ["Pick <col=800000>Mort myre fungus</col> grown by the Bloom spell."];
-    }
-    if (stage >= STAGE_RECEIVED_SPELL) {
-      return ["Ask <col=800000>Drezel</col> to bless me, then cast Filliman's spell in the swamp."];
-    }
-    if (stage >= STAGE_GIVEN_JOURNAL) {
-      return ["Ask Filliman how I can help him become a nature spirit."];
-    }
-    if (stage >= STAGE_SHOWN_MIRROR) {
-      return ["Find Filliman's <col=800000>journal</col> in the grotto tree and give it to him."];
-    }
-    if (stage >= STAGE_ENTERED_SWAMP) {
-      return ["Wear an amulet of ghostspeak, find a mirror, and convince Filliman he is dead."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return ["Enter Mort Myre swamp and find <col=800000>Filliman Tarlock</col>."];
-    }
-    return ["I can start this quest by talking to <col=800000>Drezel</col> in the basement of the <col=800000>Paterdomus Temple</col>."];
+    return journalLines({
+      stage: questHandle.getStage(player),
+      fungus: Boolean(player.getAttribute(FUNGUS_OFFERING_ATTRIBUTE)),
+      spell: Boolean(player.getAttribute(SPELL_OFFERING_ATTRIBUTE)),
+      sickle: held(player, SILVER_SICKLE_ITEM_ID),
+    });
   }
 
   /** Capture 1474: the grotto becomes the altar of nature on plane 1, and the player is moved up with it. */
@@ -1555,7 +1516,7 @@ module.exports = function registerNatureSpiritQuest(api) {
         ghastAttack(player, ghast);
       }
     }
-    return new MortMyreSwampArea([SWAMP_BOUNDS]);
+    return new MortMyreSwampArea(SWAMP_BOUNDS);
   }
 
   /** Capture 618-639: Filliman goes once his owner crosses back off the island. */
@@ -1736,6 +1697,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       // rsprox 227/01846.txt ticks 4477-4478: the prepare line, then a tick later the crawl line and the move.
       player.sendMessage("You prepare to exit the Druid's grotto.");
       TaskManager.submit(new CountdownTask(player, 1, () => {
+        if (died(player)) return;
         const spirit = spiritOf(player);
         if (spirit) removeSpawn(player, spirit);
         player.sendMessage("You crawl back out of the grotto.");
@@ -1834,6 +1796,7 @@ module.exports = function registerNatureSpiritQuest(api) {
       "Access to Mort Myre swamp produce",
     ],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

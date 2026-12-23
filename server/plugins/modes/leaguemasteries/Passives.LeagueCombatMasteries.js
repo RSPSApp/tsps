@@ -134,7 +134,7 @@ module.exports = function attach(api) {
   api.registerMeleeAttackAccuracyModifier(accuracy);
   api.registerRangedAttackAccuracyModifier(accuracy);
   api.registerMagicAttackAccuracyModifier(accuracy);
-  api.registerIncomingDamageModifier(incomingDamage);
+  api.registerIncomingDamageModifier(incomingDamage, { reducesRoll: true });
   api.onCustomEvent("skills:restore", restore);
   api.onCombatHitRoll(penetrateRoll);
   api.onCombatHitDamage(penetrateDamage);

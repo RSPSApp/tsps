@@ -108,6 +108,14 @@ function keepItemsOnDeath(event) {
   if (raidIn(event.player)) event.shouldDrop = false;
 }
 
+/**
+ * Wiki (Theatre of Blood, Death mechanics): a dangerous death for Hardcore Ironmen "regardless of whether the team
+ * successfully completes the challenges or not"; its Entry Mode page has them lose their status there too.
+ */
+function dangerousInTheatre(death) {
+  if (raidIn(death.player)) death.dangerous = true;
+}
+
 function dieInTheatre(event) {
   const raid = raidIn(event.player);
   if (!raid) return;
@@ -173,6 +181,15 @@ function leaveTheatreItems(player) {
 }
 
 /**
+ * Wiki (Theatre of Blood, Death mechanics): a disconnection or logout during a fight "will likewise result in Hardcore
+ * Ironman players losing their Hardcore status", back with the party or not. `left`: its ATTR_LOGOUT, whose `id`
+ * settles it once.
+ */
+function diedAway(player, left) {
+  Shared.api().emitCustomEvent("player:died-away", { player, dangerous: true, groupDangerous: true, id: left.id });
+}
+
+/**
  * Back after a logout: into the party's room if the raid is still on. If it isn't, a logout
  * mid-fight was a death, and the items go to the retrieval chest; anyone still standing in
  * the theatre (a save made mid-raid, a Blood Moon Rises encounter) is put outside. Whoever
@@ -183,6 +200,7 @@ function returnAfterLogout({ player }) {
   const away = Shared.api().displacedAttribute(player, Raid.ATTR_LOGOUT);
   if (away) {
     Raid.byId(away.raid)?.forget(player);
+    if (away.death && !away.crystal) diedAway(player, away);
     leaveTheatreItems(player);
   }
   const left = player.getAttribute(Raid.ATTR_LOGOUT);
@@ -196,6 +214,10 @@ function returnAfterLogout({ player }) {
       player.setAttribute(Raid.ATTR_LOGOUT, null);
       player.moveTo(Shared.loc(Shared.OUTSIDE));
       return;
+    }
+    if (left.death) {
+      player.setAttribute(Raid.ATTR_LOGOUT, { ...left, death: false });
+      diedAway(player, left);
     }
     if (raid?.rejoin(player)) return;
     player.setAttribute(Raid.ATTR_LOGOUT, null);
@@ -232,6 +254,7 @@ module.exports = function registerTheatreRaid(api) {
   api.onObjectRoute(routeToTreasureRoom);
   Shared.onObject(api, [OBJECT.ORATOR, OBJECT.ORATOR_SEATED], talkToOrator);
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousInTheatre);
   api.onPlayerDeath(dieInTheatre);
   api.onPlayerLogin(returnAfterLogout);
   api.onPlayerDealtDamage(trackDamage);

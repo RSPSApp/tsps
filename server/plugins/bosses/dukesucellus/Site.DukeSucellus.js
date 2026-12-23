@@ -342,9 +342,6 @@ function beforePlayerDeath({ player }) {
     Records.died(player);
   }
 }
-function disconnect({ player }) {
-  Common.sessionOf(player)?.end();
-}
 function login({ player }) {
   player.getPacketSender().sendConfig(Common.data.awakenedKillCountVarp, Common.count(player, Common.AWAKENED_KILLS));
   if (Common.api.displacedAttribute(player, Common.INSIDE)) Common.clearSupplies(player);
@@ -388,7 +385,6 @@ function attach(api) {
   api.onObjectInteraction("Pestle and mortar", { Take: preparationObject });
   api.onObjectInteraction("Pickaxe", { Take: preparationObject });
   api.onPlayerBeforeDeath(beforePlayerDeath);
-  api.onPlayerDisconnect(disconnect);
   api.onPlayerLogin(login);
   api.onCustomEvent("gravestones:grave-location", grave);
   api.onCustomEvent("combat-achievements:kill-count", counts);

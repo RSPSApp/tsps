@@ -585,6 +585,30 @@ test("a viewer is sent a boat in range, its moves, and its removal once out of r
   }
 });
 
+test("a late viewer of a fixed ship is sent its changed locs, each as it is now", () => {
+  const loc = (id, x, y = 4) => ({ id, x, y, level: 1, shape: 10, rotation: 0 });
+  // The template draws 100 and 101; 200 is the ship's own addition, sent to every viewer.
+  const ship = { ...RAFT, locs: [loc(100, 1), loc(101, 2), loc(200, 3)], syncLocs: [loc(200, 3)] };
+  const boat = BoatManager.spawnStatic(-1, ship, AT_SEA);
+  const sentTo = (watcher) => WorldEntitySync.flush(watcher).slice(2)
+    .map((packet) => (packet[0] === 134 ? packet.readUInt16BE(2) : `removed ${packet.readUInt16BE(2) - boat.deckBaseX}`));
+  try {
+    const early = viewer(boat.tileX + 10, boat.tileY);
+    assert.deepEqual(sentTo(early), [200], "the template's own locs are not sent");
+    BoatManager.setDeckLoc(boat, loc(110, 1));
+    BoatManager.setDeckLoc(boat, loc(111, 1));
+    // A floor decoration beside it on the tile.
+    BoatManager.setDeckLoc(boat, { ...loc(112, 1), shape: 22 });
+    BoatManager.removeDeckLoc(boat, loc(101, 2));
+    BoatManager.setDeckLoc(boat, loc(201, 3));
+    // Swapped without being queued for those who see the ship, as a sail cloth's options are.
+    BoatManager.updateDeckLoc(boat, loc(202, 3));
+    assert.deepEqual(sentTo(viewer(boat.tileX + 10, boat.tileY)), [202, 111, 112, "removed 2"]);
+  } finally {
+    BoatManager.dispose(boat);
+  }
+});
+
 test("an owner-only boat, and anyone aboard it, is shown only to its owner", () => {
   const boat = BoatManager.spawn(1, RAFT, AT_SEA);
   try {
@@ -745,6 +769,7 @@ function sailor(sailing = emptySailingState()) {
   let location = new Location(3069, 2987, 0);
   Object.assign(player, {
     messages,
+    getHitpoints: () => 10,
     getIndex: () => index,
     isPlayer: () => true,
     isNpc: () => false,
@@ -2603,7 +2628,7 @@ test("a stack takes one slot, and a full hold says so", () => {
     h.click(944, 1, 1, h.slotOf(31964), 31964);
     assert.equal(cargo.countIn(h.boat(), 31964), 19, "the raft's 20 slots, one used by the cannonballs");
     assert.equal(h.player.getInventory().getAmount(31964), 7);
-    assert.deepEqual(h.player.messages.slice(-1), ["Your cargo hold is full."]);
+    assert.deepEqual(h.player.messages.slice(-1), ["The cargo hold is full. It has a max capacity of 20."]);
   } finally {
     h.done();
   }
@@ -3726,6 +3751,28 @@ test("a boat's facility hotspots, what they allow and their deck locs come from 
   assert.equal(facing("skiff", 2, 8507), 3);
   assert.equal(facing("skiff", 3, 8506), 1);
   assert.equal(facing("skiff", 3, 8498), 1, "a chum station");
+  // Fathom stones and pearls face out although they work on the deck (rsprox: every placement, 34 on
+  // sloops, at the side's own rotation). They can only be used from the side that is then the deck's.
+  const { CacheDefinitions } = require("../dist/game/cache/CacheDefinitions");
+  const { PathFinder } = require("../dist/game/model/movement/path/PathFinder");
+  const REACHED_FROM_INBOARD = { 1: 1, 3: -1 };
+  for (const name of ["Fathom stone", "Fathom pearl"]) {
+    for (const type of ["skiff", "sloop"]) {
+      const taking = facilities.hotspotsOf(type).filter(({ allowed }) => allowed.includes(facilities.facilityNamed(name)));
+      assert.ok(taking.length > 0);
+      for (const { id, side } of taking) {
+        const boat = { type, facilities: [] };
+        facilities.setFacility(boat, id, facilities.facilityNamed(name));
+        const loc = facilities.hotspotLocs(boat).find(({ hotspot }) => hotspot === id);
+        assert.equal(loc.rotation, side, `${name} on ${type} hotspot ${id}`);
+        const { clipMask } = CacheDefinitions.getObject(loc.id);
+        const reached = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([dx, dy]) => PathFinder.reachedObject(
+          { getLocation: () => new Location(3222 + dx, 3218 + dy, 0), getSize: () => 1, getPrivateArea: () => null },
+          3222, 3218, 1, 1, loc.rotation, 10, clipMask));
+        assert.deepEqual(reached, [[REACHED_FROM_INBOARD[side], 0]], `${name} on ${type} hotspot ${id}`);
+      }
+    }
+  }
 
   assert.equal(facilities.facilityNamed("Mithril salvaging hook"), 8437);
   assert.deepEqual(facilities.facilityRequirements(8512), {
@@ -4101,14 +4148,13 @@ test("salvaging stops the tick after the inventory fills, and the hook winds in 
     tick();
     assert.equal(h.locAnims.at(-1), 13575, "the hook winds in 2 ticks later");
 
-    // Walking away: the hook winds in 2 ticks later too.
+    // Walking away: 2 ticks after the step, which the salvage sees on the next.
     h.player.getInventory().delete(32847, 1);
     deploy();
     tick(2);
     h.steps.pending = 1;
     tick();
     assert.equal(h.animation(), 65535);
-    tick();
     assert.equal(h.locAnims.at(-1), 13573, "not yet");
     tick();
     assert.equal(h.locAnims.at(-1), 13575);

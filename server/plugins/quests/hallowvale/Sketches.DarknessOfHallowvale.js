@@ -26,9 +26,10 @@
  *
  * Words are the "Darkness of Hallowvale" transcript page's; Safalaan's hand-in (2575) is the Lab unit's.
  */
-const { createQuestScenes } = require("../QuestScenes");
+const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { giveReward, loadTranscripts } = require("../QuestRuntime");
 const ROUTE = require("../quests/data/darkness-of-hallowvale-route.json");
+const { died } = require("../../world/Landing");
 
 module.exports = function attachSketches(context) {
   const { api, state, common, requirements, STAGE, VARBIT, PAGE } = context;
@@ -439,7 +440,7 @@ module.exports = function attachSketches(context) {
     event.box = { statement: true, holdTicks: LEAD_TICKS.HOLD };
     Scenes.fade(player, true);
     common.later(player, LEAD_TICKS.MINIMAP, (p) => Scenes.controls(p, true));
-    common.later(player, LEAD_TICKS.LAND, (p) => p.moveTo(tile(LEAD_LANDING)));
+    common.later(player, LEAD_TICKS.LAND, (p) => { if (!died(p)) p.moveTo(tile(LEAD_LANDING)); });
     common.later(player, LEAD_TICKS.HOLD, (p) => {
       Scenes.fade(p, false);
       Scenes.controls(p, false);
@@ -557,7 +558,7 @@ module.exports = function attachSketches(context) {
     common.anim(player, animation);
     common.later(player, LADDER_TICKS, (p) => {
       climbing.delete(p);
-      p.moveTo(tile(destination));
+      if (!died(p)) p.moveTo(tile(destination));
     });
     return true;
   }
@@ -1000,7 +1001,7 @@ module.exports = function attachSketches(context) {
     const prayed = PrayerHandler.isActivated(player, PrayerHandler.PROTECT_FROM_MELEE);
     const accurate = !prayed && AccuracyFormulasDpsCalc.rollAccuracy(vanstrom, player, CombatType.MELEE);
     const damage = accurate ? Math.floor(Math.random() * (VANSTROM_MAX_HIT + 1)) : 0;
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE)]);
+    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(damage, damage > 0 ? HitMask.RED : HitMask.BLUE).markAttack()]);
     if (attack.knockout) {
       animate(player, ANIM.KNOCKED_OUT, 40);
       common.sound(player, SOUND.STUNNED, 40);
@@ -1280,6 +1281,8 @@ module.exports = function attachSketches(context) {
   api.onCustomEvent("ladders:climb", climbWallLadder);
   api.onObjectInteraction("Wall", { "Climb-up": climbWall, "Climb-down": climbWall });
   api.onNpcHitModify(vanstromHit);
+  // The scenes go on only from their lines' continues. Vanstrom's fight, where the player is free, is left alone.
+  holdSceneClicks(api, (player) => !!Scenes.get(player) && player.getMovementQueue().isMovementBlocked());
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-dialogue:action", handleAction);

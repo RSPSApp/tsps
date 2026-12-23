@@ -248,6 +248,7 @@ module.exports = function registerKingsRansomQuest(api) {
     ObjectIdentifiers.STURDY_WOODEN_GATE,
     ObjectIdentifiers.STURDY_WOODEN_GATE_2,
   ]);
+  const KEEP_LADDER_DOWN_ID = ObjectIdentifiers.LADDER_328; // 25662, 1696,4262
   const BKF_BASEMENT_LADDER_DOWN_ID = ObjectIdentifiers.LADDER_332; // 25843, 3016,3519
   const BKF_BASEMENT_LADDER_UP_ID = ObjectIdentifiers.LADDER_333; // 25844, 1867,4244
 
@@ -408,19 +409,14 @@ module.exports = function registerKingsRansomQuest(api) {
     clearCourt(player, logout);
   }
 
-  /** Moves the player to the other side of a blocking wall loc, as BKF's doors do. */
-  function crossObject(player, location) {
-    const position = player.getLocation();
-    const dx = position.getX() - location.x;
-    const dy = position.getY() - location.y;
-    const z = location.z ?? position.getZ();
-    if (dx === 0 && dy === 0) {
-      player.moveTo(new Location(location.x - 1, location.y, z));
-    } else if (Math.abs(dx) > Math.abs(dy)) {
-      player.moveTo(new Location(location.x - Math.sign(dx), position.getY(), z));
-    } else {
-      player.moveTo(new Location(position.getX(), location.y - Math.sign(dy), z));
-    }
+  /**
+   * Through the cell door: it closes the south edge of its own tile, which is inside the cell, so a
+   * click from inside brings the player onto the door's tile.
+   */
+  function crossCellDoor(player) {
+    const { x, y } = CELL_DOOR_TILE;
+    const inside = player.getLocation().getY() >= y;
+    player.moveTo(new Location(x, inside ? y - 1 : y, 0));
   }
 
   function wearingBlackArmour(player) {
@@ -593,6 +589,30 @@ module.exports = function registerKingsRansomQuest(api) {
     notifyQuestRequirements(player);
     if (REQUIRED_QUESTS.some((requirement) => !isQuestComplete(player, requirement.key))) return;
     quest.setStage(player, STAGE_STARTED);
+  }
+
+  // The form on the library shelf (Wiki: it can't be telegrabbed). A Take gives it while the Sinclairs' guard asks for
+  // evidence and the player has neither shown nor carries it; otherwise the text on it shows and it stays (rsprox 930079 tick 1378).
+  const FORM_TILE = { x: 2739, y: 3581, z: 1 };
+  const FORM_TEXT = "The form says: Apply now for great savings! Don't let this great deal pass you by...";
+  const isShelfForm = (groundItem) => {
+    const at = groundItem?.getPosition?.();
+    return groundItem?.isStaticSpawn?.() === true && groundItem.getItem().getId() === ADDRESS_FORM_ITEM && Boolean(at)
+      && at.getX() === FORM_TILE.x && at.getY() === FORM_TILE.y && at.getZ() === FORM_TILE.z;
+  };
+  function takeForm(event) {
+    const { player, groundItem } = event;
+    if (event.handled || !isShelfForm(groundItem)) return;
+    const stage = stageOf(player);
+    if (stage >= STAGE_INVESTIGATE && stage < STAGE_EVIDENCE_SHOWN && !(evidence(player) & EVIDENCE_FORM) && !hasItem(player, ADDRESS_FORM_ITEM)) return;
+    event.handled = true;
+    const chain = new api.core.DialogueChainBuilder();
+    chain.add(new api.core.StatementDialogue(0, FORM_TEXT));
+    chain.add(new api.core.EndDialogue(1));
+    player.getDialogueManager().startDialogues(chain);
+  }
+  function refuseFormTelegrab(request) {
+    if (isShelfForm(request.groundItem)) request.allow = false;
   }
 
   function handleChoice(event) {
@@ -1277,7 +1297,7 @@ module.exports = function registerKingsRansomQuest(api) {
     if (stage < STAGE_JAIL || stage >= STAGE_CELL_OPEN) return;
     if (hasItem(player, HAIR_CLIP_ITEM) || hasLockpick(player)) {
       play(player, NpcIdentifiers.SIR_KAY_3, "the-round-tables-have-turned-successfully-picking-the-lock");
-      crossObject(player, CELL_DOOR_TILE);
+      crossCellDoor(player);
       quest.setStage(player, STAGE_CELL_OPEN);
       return true;
     }
@@ -1446,6 +1466,16 @@ module.exports = function registerKingsRansomQuest(api) {
     ]);
     quest.setStage(player, STAGE_FREED_ARTHUR);
     return true;
+  }
+
+  /**
+   * The keep's ladder never leads back to the jail (Wiki transcript, "Attempting to go down the ladder").
+   * Who has to go back does so by the Camelot gates (needsGateJailRecovery).
+   */
+  function handleKeepLadderClaim(request) {
+    if (!request.player || request.handled || request.objectId !== KEEP_LADDER_DOWN_ID) return;
+    request.handled = true;
+    play(request.player, NpcIdentifiers.MERLIN, "prison-break-attempting-to-go-down-the-ladder");
   }
 
   function handleLadderClaim(request) {
@@ -1801,7 +1831,10 @@ module.exports = function registerKingsRansomQuest(api) {
   api.onItemOnObject(handleItemOnObject);
   api.onItemAction(handleItemAction);
   api.onCustomEvent("ladders:climb", handleStairsClaim);
+  api.onGroundItemPickup(takeForm);
+  api.onCustomEvent("magic:can-telekinetic-grab", refuseFormTelegrab);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
+  api.onCustomEvent("ladders:climb", handleKeepLadderClaim);
   api.onCustomEvent("door:toggle", handleGateToggleClaim);
   api.onCustomEvent("door:toggle", handleCellDoorToggle);
   api.onCustomEvent("quest:stage-changed", handleStageChange);

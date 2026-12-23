@@ -4,6 +4,7 @@
  * exit, and the way back out. After the quest the same entrance is the Shellbane gryphon's
  * (bosses/ShellbaneGryphon.plugin.js).
  */
+const { died } = require("../../world/Landing");
 const woodcutting = require("../../skills/Woodcutting.plugin.js");
 
 const ENTRANCE_ID = 58439; // tt_lair_entrance, multiloc on the quest stage
@@ -66,7 +67,7 @@ module.exports = function createTortugansLair({ api, Scenes, getQuest, trailComp
     player.getPacketSender().sendSoundEffect(CRAWL_SOUND, 3, 4, 0);
     Scenes.fade(player, true);
     Scenes.later(player, TRAVEL_TICKS, () => {
-      arrive();
+      if (!died(player)) arrive();
       Scenes.later(player, TRAVEL_TICKS, () => {
         busy.delete(player);
         Scenes.fade(player, false);

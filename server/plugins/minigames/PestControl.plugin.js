@@ -17,6 +17,7 @@ const { HitMask } = require("../../src/main/typescript/elvarg/game/content/comba
 const { LocModelType } = require("../../src/main/typescript/elvarg/game/cache/codec/rs/config/loctype/LocModelType");
 const { PathFinder } = require("../../src/main/typescript/elvarg/game/model/movement/path/PathFinder");
 const { Skill } = require("../../src/main/typescript/elvarg/game/model/Skill");
+const { Item } = require("../../src/main/typescript/elvarg/game/model/Item");
 const { ItemIdentifiers } = require("../../src/main/typescript/elvarg/util/ItemIdentifiers");
 const { NpcIdentifiers } = require("../../src/main/typescript/elvarg/util/NpcIdentifiers");
 const { ObjectIdentifiers } = require("../../src/main/typescript/elvarg/util/ObjectIdentifiers");
@@ -497,6 +498,9 @@ function resetStructures(structures, replace) {
 const dyingInMatch = new WeakSet();
 
 class PestControlMatchArea extends PrivateArea {
+  /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+  pluginName = "PestControl";
+
   constructor(match) {
     super([GAME_BOUNDS]);
     this.match = match;
@@ -600,18 +604,18 @@ class PestControlMatch {
 
   initializeStructures() {
     RegionManager.loadMapFiles(2656, 2592);
-    for (const list of MapObjects.mapObjects.values()) {
-      for (const base of list) {
-        const id = base.getId();
-        const location = base.getLocation();
-        if (!GAME_BOUNDS.inside(location) || id < STRUCTURE_MIN_ID || id > STRUCTURE_MAX_ID) continue;
-        if (id >= ObjectIdentifiers.BARRICADE_6 && id <= ObjectIdentifiers.BARRICADE_14) {
-          const shape = (id - ObjectIdentifiers.BARRICADE_6) % 3;
-          this.addStructure("barricade", ObjectIdentifiers.BARRICADE_6 + shape, base);
-        } else if (id >= ObjectIdentifiers.GATE_120 && id <= ObjectIdentifiers.GATE_123) {
-          const closedId = id % 2 === 0 ? id - 1 : id;
-          this.addStructure("gate", closedId, base, gateGroupKey(location));
-        }
+    // By id, the order the map lists them in: closestStandingStructure takes the first of two that are equally near.
+    const bases = MapObjects.mapObjects.inArea(GAME_BOUNDS.getX(), GAME_BOUNDS.getY(), GAME_BOUNDS.getX2(), GAME_BOUNDS.getY2(),
+      GAME_BOUNDS.height).sort((a, b) => a.getId() - b.getId());
+    for (const base of bases) {
+      const id = base.getId();
+      if (id < STRUCTURE_MIN_ID || id > STRUCTURE_MAX_ID) continue;
+      if (id >= ObjectIdentifiers.BARRICADE_6 && id <= ObjectIdentifiers.BARRICADE_14) {
+        const shape = (id - ObjectIdentifiers.BARRICADE_6) % 3;
+        this.addStructure("barricade", ObjectIdentifiers.BARRICADE_6 + shape, base);
+      } else if (id >= ObjectIdentifiers.GATE_120 && id <= ObjectIdentifiers.GATE_123) {
+        const closedId = id % 2 === 0 ? id - 1 : id;
+        this.addStructure("gate", closedId, base, gateGroupKey(base.getLocation()));
       }
     }
   }
@@ -918,7 +922,7 @@ class PestControlMatch {
     for (const player of this.players.keys()) {
       if (player.getLocation().getDistance(npc.getLocation()) <= 1) {
         player.getCombat().getHitQueue().addPendingDamage([
-          new HitDamage(5 + Math.floor(Math.random() * 20), HitMask.RED),
+          new HitDamage(5 + Math.floor(Math.random() * 20), HitMask.RED).markAttack(),
         ]);
       }
     }
@@ -1052,14 +1056,17 @@ class PestControlMatch {
         pluginApi.emitCustomEvent("pest-control:won", { player, boat: this.boat.key, knightLowest: this.knightLowest ?? Infinity });
         setPoints(player, getPoints(player) + commendations);
         totalPoints = getPoints(player);
-        const coins = player.getSkillManager().getCombatLevel() * 10;
-        player.getInventory().adds(ItemIdentifiers.COINS, coins);
       }
       restorePlayer(player);
       closeOverlay(player);
       player.setAttribute("pest-control:match", null);
       this.players.delete(player);
       releaseMatchPlayer(player, this.area, this.boat);
+      if (rewarded) {
+        // Given on the jetty: with a full pack they fall at the player's feet, which must not be in the closing match.
+        const coins = player.getSkillManager().getCombatLevel() * 10;
+        player.getInventory().forceAdd(player, new Item(ItemIdentifiers.COINS, coins));
+      }
       if (won) {
         player.getPacketSender().sendJingle(WIN_JINGLE);
         if (rewarded) {
@@ -1180,6 +1187,12 @@ function createPestControl(api) {
     const combatLevel = player.getSkillManager().getCombatLevel();
     if (combatLevel < boat.level) {
       startStatementDialogue(player, `You need a combat level of ${boat.level} to use this lander.`);
+      return;
+    }
+    // Wiki (Pest Control): "the squire will not let you board a boat while in possession of 4,000 points". Points won
+    // past that would be lost. The words are ours; no transcript or recording has his.
+    if (getPoints(player) >= Rewards.MAX_COMMENDATIONS) {
+      startStatementDialogue(player, "You can't board the lander while you have 4,000 commendation points.");
       return;
     }
     if (player.getAttribute?.(CURRENT_PET_ATTRIBUTE)) {

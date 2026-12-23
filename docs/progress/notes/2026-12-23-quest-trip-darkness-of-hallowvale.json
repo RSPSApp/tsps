@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Darkness of Hallowvale",
+  "note": "2026-12-23, branch fix/quest-trip-talks: Aeonisig Raispher's teleport to Paterdomus follows the rules of the click that opened the talk; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/hallowvale/Errands.DarknessOfHallowvale.js"
+  ]
+}

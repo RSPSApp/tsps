@@ -141,14 +141,14 @@ test('actual lethal transition freezes perfect loot context and death awards onc
   assert.deepEqual(h.session.sourceTile(where.location), [2076, 6378, 0]);
 });
 
-test('foreign killers and stale sessions never receive encounter context or counts', t => {
+test('foreign killers and replaced fights never receive encounter context or counts', t => {
   const h = H.harness(t);
   require('../plugins/bosses/leviathan/Rewards.Leviathan').attach(h.api);
   h.kill();
   const context = {};
   h.api.emitCustomEvent('npc-drops:context', { player: {}, npc: h.fight.boss, context });
   assert.deepEqual(context, {});
-  h.session.ended = true;
+  h.session.fight = {};
   h.dispatch('onNpcDeath', { npc: h.fight.boss, killer: h.p });
   assert.equal(h.p.getAttribute(h.Common.KILLS_ATTRIBUTE), undefined);
 });

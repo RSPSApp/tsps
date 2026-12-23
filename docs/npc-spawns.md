@@ -201,8 +201,9 @@ The fix to the version pairing above, on the 60 spawns it affected (32 Wiki page
 - **Blackjack seller (Pollnivneach):** `wanderRadius` 1. Four recordings have him at his stall (3351,2971), once stepping to (3352,2972) (rsprox 3170).
 - **Boulders (Viyeldi caves, Legends' Quest):** the three *Boulder* (3967) rows have `wanderRadius` 0. In the user's rev 243 recording they stay at (2373,4692), (2386,4689) and (2392,4678) and never walk.
 - **Elemental rocks (Elemental Workshop):** the 47 *Elemental rock* (1368) rows have `wanderRadius` 0. A mined one becomes the earth elemental in place (ElementalWorkshopI.Quest.js), and in the user's rev 242 Elemental Workshop I recording the rocks are added 75 times and never walk.
-- **Quest stages removed:** Attala and the builder at the Ralos' Rise camp (in Cam Torum after *Perilous Moons*, where they already are); Antos, Shas and Etz injured; Forebearer Janus as a cultist, captured and bound; Furia Tullus as a cultist; Junior Jim's "limbo".
+- **Quest stages removed:** Attala and the builder at the Ralos' Rise camp (in Cam Torum after *Perilous Moons*, where they already are); Antos, Shas and Etz injured; Forebearer Janus as a cultist, captured and bound; Furia Tullus as a cultist.
 - **The injured Guild Hunter Fox** in the Avium Savannah is spawned as live does, as the multinpc `afl_hunter_fox_multi` (13400) at (1623, 2982), facing south and standing still; clients show him (12932) at *At First Light* stages 4-10 only (rev 243 capture ticks 542-1120). A spawn of 12932 itself would show him to everyone at any stage.
+- **The two Aranei scouts who guide players** on Vampyrium are spawned as live does, as the multinpcs 15751 (2577,7818) and 15753 (2655,7817), facing west (a recording of revision 243). Varbit 15446 shows them as 15752 and 15754 once the player has saved a scout; both are skipped in `npc-spawn-sync.json`. See [aranei-scouts.md](aranei-scouts.md).
 - **Achilka:** one per boat stop, each with that stop's id (14727 Kastori, 14728 Tal Teklan, 14729 the Gloomthorn Trail); there had been two or three per stop with the wrong ids.
 - **Added:** Primio's Varrock end (12888), lost when the Civitas one took its id.
 - **Auburnvale's Renu:** normal-game RSProx recording 3127 (revision 232, 13 August 2025) adds parent 14690 twice at 1410,3362,0. Cache 241 transforms her on `quetzal_auburnvalley` (17756): 0 hides her, 1–5 show Renu's colours. The transport table's player landing at 1411,3361 and the Wiki map marker are not NPC spawn coordinates. The stationary row uses the cache's default south facing, matching the capture; login restores missing automatic-site visibility for existing Renu owners without changing their colour, built sites or Fortis feeding state.
@@ -391,7 +392,7 @@ unchanged. The focused real-loader/map regression is in `server/tests/npc-spawn-
 
 ## Ikniu (#7457, item 1)
 
-Ikniu (14380) keeps his existing Wiki tile at1675,3175,0 with an explicit wander radius of0.
+Ikniu (now 14379, the varbit form of 14380) keeps his tile at 1675,3175,0 with an explicit wander radius of 0.
 The current revision242 cache uses `vmq4_ikniu_idle` (12304) for both idle and walking, with no
 separate back/left/right/run/crawl sequence. Allowing the loader's default radius5 therefore
 moves him while playing his idle pose, matching the reported sliding. This is a specific
@@ -472,6 +473,21 @@ tick of its first `add` there. Recordings are normal worlds unless marked.
   matches a Wiki pin or the default. The bare visible dogs (the even ids) must not be added: they can't hide once rescued.
   Tiles, ranges and recordings: [wandering-dogs.md](wandering-dogs.md).
 
+## Queen Zyanyi and Servius in the Sunrise Palace
+
+The rows hold the multinpc parents of *The Final Dawn* (varbit 16663), so each player sees them where their quest has them.
+Tiles and directions are the recordings' and nobody walks.
+
+| Where | Stages | Rows | From |
+|---|---|---|---|
+| The top floor | 3-24 | Queen (14293) 1673,3156 north; Servius (14376) 1671,3157 east; Ikniu (14378) 1671,3156 north-east; Kualti 14381 at 1675,3160 west, 14382 at 1672,3155 north, 14383 at 1674,3155 north, 14384 at 1671,3160 east | rsprox 232/3128, 237/1162 |
+| The throne | 68, the quest complete | Queen (14295) 1680,3174 south; Ikniu (14379) 1675,3175 south-east; Kualti 14385 at 1683,3169 west, 14386 at 1683,3174 south, 14387 at 1678,3169 east, 14388 at 1678,3174 south | rsprox 237/4101 |
+| The Teomat | 68 | Servius (14312) 1451,3172 | the Wiki's tile; not recorded |
+
+- Servius on the ground floor (14054) has his own varbit (16668): 1 from the end of *The Heart of Darkness* until stage 3, then 0 for good.
+- The bare 14296, 14380 and 12652 stood on the throne, beside it and in the Teomat, and showed to everyone at every stage.
+  They are skipped in `npc-spawn-sync.json`.
+
 ## Ice Path trolls (#8561)
 
 Three hand-set rows from the user's Desert Treasure I recording (243/930043): the Troll child (1968) at
@@ -511,3 +527,29 @@ The *Jury* (`kr_jury_dummy`, 4334) at 1815,4272 has `wanderRadius` 0. It is the 
 (locs 25944-25947 around it): "Why, that's a very good argument." appears over the jury box in the trial of
 [this playthrough](https://youtu.be/CjuSY543Scc?t=304). With the default radius it walked the courtroom and took the remark with it.
 No recording of the trial was found (rsprox.net, 2026-12-21), so that it stands still is read from that video and from where it is placed.
+
+## The monks of Paterdomus
+
+Three *Monk of Zamorak* rows have their id set by hand; tiles are unchanged: 3410,3484 is 3485 (was 3484), 3415,3485 is 3484 and
+3416,3491,1 is 3484 (both were 3486, the hooded monk). Eight rsprox.com recordings show two 3484, two 3485 and one 3486 on the ground
+floor, and nine show three 3484 and two 3485 on the floor above, for example
+[cd06b7e1](https://rsprox.com/recordings/cd06b7e1b28f4a0b89f455018a1cbbd6/) (ticks 850-889 below, 889-901 above). Which tile has which
+monk is read from the order of their NPC indexes. See [Priest in Peril](quests/priest-in-peril/README.md).
+
+## Limbo
+
+Junior Jim, the duck and three crabs. The recordings are rsprox 229/00699 (the Sailing alpha, ticks 0-294, the only one of a player on the
+island), 231/911270 (the beta, ticks 5388-5410), 235/00944 (live, ticks 1889-1890) and 235/03863 (live, ticks 177-181), the last three from
+boats sailing by. No recording shows a spawn tile or a radius as such: each row is the smallest box that covers where the NPC was seen.
+
+| NPC | Row | Recorded | Ours |
+| --- | --- | --- | --- |
+| Junior Jim, `sailing_assistant_limbo` (15238) | 2018,2667, `wanderRadius` 3 | live at 2015,2666; beta at 2018-2019,2668 (id 14442 there); alpha 2017-2019,2666-2668 over 44 steps (id 14240 there) | tile and radius |
+| Duck, `kw_duck_guy` (7473) | 2023,2667 facing south, `wanderRadius` 0 | there, facing south, in the alpha and the beta, without a step | nothing |
+| Crab, `crab_1` (1553) | 2017,2666, `wanderRadius` 5 | alpha and beta 2015-2020,2662-2671; live at 2015,2667-2668 | tile and radius |
+| Crab, `crab_1` (1553) | 2026,2669, `wanderRadius` 5 | alpha and beta 2021-2031,2664-2673; live at 2026,2670 | tile and radius |
+| Crab, `crab_1` (1553) | 2029,2666, `wanderRadius` 5 | alpha and beta 2024-2033,2662-2670 | tile and radius |
+
+The two live recordings each show one crab, for a tick or a few, so which of the three it was is read from its tile. The Wiki pins Jim's
+Limbo version at 2018,2665, inside his box. The sync had skipped him as a quest stage, which he isn't: he is there for everyone. The duck
+was the common one (1839), placed from the Wiki.

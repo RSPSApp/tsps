@@ -16,6 +16,7 @@
 
 const Shared = require("./Shared.Colosseum");
 const Run = require("./Run.Colosseum");
+const { died } = require("../../world/Landing");
 
 const LOBBY_STAIRS_ID = 50750;
 const TUNNEL_ID = 50751;
@@ -40,13 +41,13 @@ function syncGloryOnLogin({ player }) {
 }
 
 function goDown({ player }) {
-  Shared.fadeMove(player, () => player.moveTo(Shared.loc(Shared.LOBBY)));
+  Shared.fadeMove(player, () => died(player) || player.moveTo(Shared.loc(Shared.LOBBY)));
   return true;
 }
 
 function goUp(event) {
   if (event.objectId !== LOBBY_STAIRS_ID) return false;
-  Shared.fadeMove(event.player, () => event.player.moveTo(Shared.loc(Shared.CITY)));
+  Shared.fadeMove(event.player, () => died(event.player) || event.player.moveTo(Shared.loc(Shared.CITY)));
   return true;
 }
 
@@ -75,6 +76,7 @@ function enterArena(player, { echoToken = null, asked = false } = {}) {
   player.setAttribute(Shared.ATTR.ENTERING, true);
   Shared.fadeMove(player, () => {
     player.setAttribute(Shared.ATTR.ENTERING, false);
+    if (died(player)) return player.getPacketSender().setBusyModal(false);
     Run.start(player, { echoToken });
   });
 }

@@ -5,6 +5,7 @@
 // over a master clue (a scroll box after X Marks the Spot). "Check" says which tiers he still needs.
 // He keeps all four while the player can't be given another master clue (Wiki), and hands it over at
 // the next Talk-to or Check with room for it.
+// He also sells the S.T.A.S.H blueprint, at the end of his answers about the noticeboard.
 const Runtime = require("./Runtime.TreasureTrails");
 const Dialogue = require("./Dialogue.TreasureTrails");
 const LOWER_TIERS = ["easy", "medium", "hard", "elite"];
@@ -17,13 +18,36 @@ const HANDED_ALL = "You hand over the clue scrolls to Watson.";
 const ALREADY = "You have already given Watson a clue scroll of that tier.";
 const NICE_WORK = "Nice work [player name], I've had one of each lower tier clue scroll from you.";
 const TOO_MANY = "I have a master scroll box for you, but you already have too many of them! Finish them or discard them, I don't care which.";
-// Ours: his transcript has this line for a blueprint and a full inventory, and none for the master clue.
+const THANKS = "Thank you very much.";
+// For a blueprint and a full inventory (Transcript:Watson). Ours: also for the master clue, which has no such line.
 const NO_SPACE = "You don't have enough space for it.";
 const NOTHING_NEW = "You need to bring me clue scroll you haven't already given me [player name].";
 const STANDARD = "standard-dialogue-subsequent-conversations";
 const WHO = "Who are you?";
 const SOMETHING = "I have something for you.";
 const NOTICEBOARD = "What is that noticeboard for?";
+// With a clue carried his six options come three to a page (rsprox 3931 ticks 2914 and 2921).
+const PAGE_SIZE = 3;
+const MORE = "More options...";
+const PREVIOUS = "Previous options...";
+// Chathead sequences, by their cache names.
+const CHATQUIZ1 = 554, CHATBORED3 = 564, CHATHAP2 = 568, CHATSHOCK2 = 572, CHATCON2 = 576, CHATNEU1 = 588, CHATNEU2 = 589, CHATNEU3 = 590, CHATLAUGH2 = 606;
+const BLUEPRINT_PRICE = 500;
+const PAY = "Pay Watson 500 coins for a S.T.A.S.H blueprint?";
+// rsprox 2804 ticks 5081-5098; npc-dialogues.json lacks his half. "No" is Transcript:Watson's.
+const NOTICEBOARD_STEPS = [
+  { player: NOTICEBOARD, expression: CHATQUIZ1 },
+  { npc: "It lets you view any of your S.T.A.S.H units that you have built around Gielinor.", expression: CHATNEU2 },
+  { player: "Oh that seems really useful! It's a bit of a shame I need to come here everytime to check though.", expression: CHATSHOCK2 },
+  { npc: "Well it's just a board with some notes on it. I'm sure you could figure something out.", expression: CHATCON2 },
+  { player: "I suppose you're right, I don't suppose you have a spare one I could buy off you to save me the hassle?", expression: CHATLAUGH2 },
+  { npc: "No, but I could write down the instructions to make one. Then all you'd need is a house with a study to build it in, and a bolt of cloth.", expression: CHATBORED3 },
+  { type: "choice", prompt: PAY, options: [
+    { text: "Yes", steps: [] },
+    { text: "No", steps: [{ npc: "Alright, feel free to carry on using mine." }, { type: "end" }] },
+  ] },
+];
+const NOT_FREE = "I'm not giving it away for free, 500 coins is just covering my expenses!";
 // NPC Contact's list (cache table npc_contact).
 const CONTACT_ID = 16;
 const MASTER_SHERLOCK = "using-a-clue-scroll-on-watson-master-clue-with-an-active-sherlock-step";
@@ -75,15 +99,21 @@ function heldBack(player) {
   return player.getInventory().getFreeSlots() < 1 ? NO_SPACE : null;
 }
 
+/** His thanks for the four, with the recorded chathead (rsprox 3929 tick 155, 3931 tick 2932). */
+const niceWork = () => ({ npc: NICE_WORK, animation: CHATHAP2 });
+
 /** How the exchange stands: Check's line, and Astral Contact's. */
 function progress(player) {
-  return complete(player) ? heldBack(player) ?? NICE_WORK : stillNeeded(player);
+  if (complete(player)) { const refusal = heldBack(player); return refusal ? { npc: refusal } : niceWork(); }
+  const npc = stillNeeded(player);
+  // chatneu2 on two lines of text, chatneu3 on three (rsprox 3929 ticks 70 and 235, 4045 tick 716).
+  return { npc, animation: core.ChatTextLayout.wrap(npc).length > 2 ? CHATNEU3 : CHATNEU2 };
 }
 
-/** With all four in and room for it, hands over the master clue (or its box). */
-function settle(player, npcId) {
+/** With all four in and room for it, hands over the master clue (or its box); his options follow (rsprox 3931 tick 2934). */
+function settle(player, npc, npcId) {
   if (!complete(player) || heldBack(player)) return false;
-  Dialogue.play(player, npcId, [{ npc: NICE_WORK }], () => {
+  Dialogue.play(player, npcId, [niceWork()], () => {
     if (!complete(player)) return;
     // The room can go while he speaks.
     const refusal = heldBack(player);
@@ -95,7 +125,8 @@ function settle(player, npcId) {
     sync(player);
     player.getInventory().forceAdd(player, new core.Item(clue.itemId, 1));
     player.getInventory().refreshItems();
-    Dialogue.itemBox(player, clue.itemId, `Watson hands you a ${clue.itemId === core.ItemIdentifiers.CLUE_SCROLL_MASTER_ ? "master clue scroll" : "master scroll box"}.`);
+    Dialogue.itemBox(player, clue.itemId, `Watson hands you a ${clue.itemId === core.ItemIdentifiers.CLUE_SCROLL_MASTER_ ? "master clue scroll" : "master scroll box"}.`,
+      () => converse(player, npc, npcId, { greeting: false }));
   });
   return true;
 }
@@ -104,16 +135,16 @@ function holdsClue(player) {
   return player.getInventory().getItems().some(item => item && ["beginner", ...LOWER_TIERS].includes(clueTier(item.getId())));
 }
 
-/** His menu, after "Hello there …", after `opening`, or, the first time, after his answer to "Who are you?" (Transcript:Watson). */
-function converse(player, npc, npcId, { opening = null, first = false } = {}) {
+/** His menu, after "Hello there …" (or, with `greeting` false, at once), after `opening`, or, the first time, after his answer to "Who are you?" (Transcript:Watson). */
+function converse(player, npc, npcId, { opening = null, first = false, greeting = true } = {}) {
   api.emitCustomEvent("npc-dialogue:start", { player, npc, npcId, variant: STANDARD, exact: true, handled: false, select: steps => {
     const at = steps.findIndex(step => step.type === "choice");
     if (at < 0) return steps;
-    // npc-dialogues.json has no words for his answers about the noticeboard, so that question is left out.
-    const menu = { ...steps[at], options: steps[at].options.filter(option =>
-      option.text !== NOTICEBOARD && (option.text !== SOMETHING || holdsClue(player))) };
+    const menu = { ...steps[at], options: steps[at].options.filter(option => option.text !== SOMETHING || holdsClue(player)) };
     const who = first ? menu.options.find(option => option.text === WHO)?.steps?.filter(step => step.type !== "jump") : null;
-    return [...(opening ? [{ npc: opening }] : who ?? steps.slice(0, at)), menu, ...steps.slice(at + 1)];
+    // His greeting's recorded chathead (rsprox 3931 tick 2912).
+    const hello = greeting ? steps.slice(0, at).map(step => ({ ...step, expression: CHATNEU1 })) : [];
+    return [...(opening ? [{ npc: opening }] : who ?? hello), menu, ...steps.slice(at + 1)];
   } });
 }
 
@@ -123,7 +154,7 @@ function talk(player, npc, npcId) {
     player.setAttribute(SPOKEN_ATTRIBUTE, true);
     sync(player);
   }
-  if (!settle(player, npcId)) converse(player, npc, npcId, { first, opening: complete(player) ? heldBack(player) : null });
+  if (!settle(player, npc, npcId)) converse(player, npc, npcId, { first, opening: complete(player) ? heldBack(player) : null });
 }
 
 function interact(event) {
@@ -133,7 +164,7 @@ function interact(event) {
   const option = definition?.getActions?.()[event.clickType - 1];
   if (option === "Talk-to") talk(player, npc, npcId);
   else if (option !== "Check") return;
-  else if (!settle(player, npcId)) Dialogue.play(player, npcId, [{ npc: progress(player) }]);
+  else if (!settle(player, npc, npcId)) Dialogue.play(player, npcId, [progress(player)]);
   event.handled = true;
 }
 
@@ -141,7 +172,7 @@ function interact(event) {
 function contact(event) {
   if (event.handled || event.contactId !== CONTACT_ID) return;
   event.handled = true;
-  Dialogue.play(event.player, core.CacheDefinitions.getNpcId("trail_watson_post_talk"), [{ npc: progress(event.player) }]);
+  Dialogue.play(event.player, core.CacheDefinitions.getNpcId("trail_watson_post_talk"), [progress(event.player)]);
 }
 
 /** The lower tier of a clue scroll (not a challenge scroll or box), or "master". */
@@ -196,17 +227,46 @@ function handOver(player, npc, npcId, clues) {
     player.setAttribute(GIVEN_ATTRIBUTE(tier), true);
   }
   sync(player);
+  // Live shows a master clue in the box whatever was given, and two for several (rsprox 3929 tick 123, 3931 tick 2930).
+  const master = core.ItemIdentifiers.CLUE_SCROLL_MASTER_, all = taken.length > 1;
+  let then = null;
   // The last clue's box comes before "Nice work ..." (rsprox 3929 ticks 123-160; 3931, all at once).
-  Dialogue.mesbox(player, taken.length > 1 ? HANDED_ALL : HANDED, complete(player) ? () => {
-    if (!settle(player, npcId)) converse(player, npc, npcId, { opening: heldBack(player) });
-  } : null);
+  if (complete(player)) then = () => { if (!settle(player, npc, npcId)) converse(player, npc, npcId, { opening: heldBack(player) }); };
+  // Transcript:Watson has his thanks for a single clue, and nothing for several that leave him short of four.
+  else if (!all) then = () => Dialogue.play(player, npcId, [{ npc: THANKS }]);
+  Dialogue.itemBox(player, all ? [master, master] : master, all ? HANDED_ALL : HANDED, then);
+}
+
+/** "Yes" to the blueprint (rsprox 2804 tick 5100); the refusals are Transcript:Watson's. */
+function sellBlueprint(player, npcId) {
+  const I = core.ItemIdentifiers, inventory = player.getInventory();
+  const say = (npc, animation) => Dialogue.play(player, npcId, [{ npc, animation }]);
+  if (inventory.getAmount(I.COINS) < BLUEPRINT_PRICE) { say(NOT_FREE); return; }
+  if (inventory.getFreeSlots() < 1) { say(NO_SPACE); return; }
+  inventory.delete(I.COINS, BLUEPRINT_PRICE);
+  inventory.add(new core.Item(I.S_T_A_S_H_BLUEPRINT, 1), true);
+  say("Here you go.", CHATNEU1);
+}
+
+/** More options than one page holds: three, "More options...", then the rest and "Previous options...". */
+function page(notice) {
+  if (!isWatson(notice.npcId) || !notice.options.some(option => option.text === SOMETHING)) return;
+  if (notice.options.filter(option => option.text !== notice.leaveOut).length <= 5) return;
+  notice.options = [...notice.options, { text: PREVIOUS, steps: [] }];
+  notice.pageSize = PAGE_SIZE;
+  notice.moreLabel = MORE;
 }
 
 /** His menu's hand-over option opens the menu above rather than the transcript's, which takes nothing. */
 function choose(event) {
-  if (event.option !== SOMETHING || !isWatson(event.npcId)) return;
+  if (!isWatson(event.npcId)) return;
+  const { player, npc, npcId, option } = event;
+  if (option === NOTICEBOARD) { event.steps = NOTICEBOARD_STEPS; return; }
+  if (option === SOMETHING) offer(player, npc, npcId);
+  else if (option === PREVIOUS) converse(player, npc, npcId, { greeting: false });
+  else if (option === "Yes" && event.prompt === PAY) sellBlueprint(player, npcId);
+  else return;
   event.end = true;
-  offer(event.player, event.npc, event.npcId);
 }
 
 function login({ player }) {
@@ -220,6 +280,7 @@ module.exports = function attachWatson(pluginApi) {
   api.persistAttribute(SPOKEN_ATTRIBUTE, false);
   api.onBeforeNpcInteraction(interact);
   api.onItemOnNpc(useClue);
+  api.onCustomEvent("npc-dialogue:menu", page);
   api.onCustomEvent("npc-dialogue:choice", choose);
   api.onCustomEvent("magic:npc-contact-selected", contact);
   api.onPlayerLogin(login);

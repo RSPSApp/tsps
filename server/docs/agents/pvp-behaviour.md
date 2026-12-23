@@ -46,3 +46,11 @@ Who logs in, where (the hotspot), with which kit and profile, how many, and when
 re-gearing and restocking after a death or a kill; which players are its fellow bots (handed in as
 the briefing's `bots`), and which fights between bots happen at all. See
 [bot-deployment.md](bot-deployment.md).
+
+**Bounty Hunter equipment.** For the crater the plan swaps parts of a drawn kit for Bounty Hunter versions, from
+`plugins/player-sdk/plan/pvp/data/bounty-hunter-gear.json`. `always` lists what a kit's item becomes when the bot has
+the levels for it; `sometimes` lists what one kit in four gets otherwise (the corrupted sets from 20 Defence, the
+ornamented items, Morrigan's thrown weapons). The table covers all (bh) weapons and armour. It leaves out the elder
+maul (or) (no kit has an elder maul), the ornamented dragon crossbow, scimitar and mace (no special attack here) and
+the bounty hunter hats. A weapon there with a special attack is also in the script's `specWeapons`
+(`pvp-fighter/data/combat.json`), or the bot would never draw it. Tests: `tests/bounty-hunter-bot-gear.test.cjs`.

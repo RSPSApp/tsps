@@ -217,6 +217,10 @@
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["cooked_ugthanki_meat","bowl_oniontomato"],"tools":["knife"]},
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["tomato","bowl_ugthankionion"],"tools":["knife"]},
     {"product":"bowl_oniontomugthanki","level":1,"ingredients":["onion","bowl_ugthankitomato"],"tools":["knife"]},
+    {"product":"bowl_spicytomato","level":1,"ingredients":["bowl_tomato",["spicespot",0]],"productSlot":"bowl_tomato","instant":true},
+    {"product":"bowl_spicytomato","level":1,"ingredients":["bowl_tomato",["gnome_spice",0]],"productSlot":"bowl_tomato","instant":true},
+    {"product":"bowl_spicymeat","level":1,"ingredients":["bowl_carne",["spicespot",0]],"productSlot":"bowl_carne","instant":true},
+    {"product":"bowl_spicymeat","level":1,"ingredients":["bowl_carne",["gnome_spice",0]],"productSlot":"bowl_carne","instant":true},
     {"product":"bowl_chilli","level":9,"xp":25,"ingredients":["bowl_garlic","gnome_spice"]},
     {"product":"bowl_chilli+carne","level":11,"ingredients":["cooked_meat","bowl_chilli"],"tools":["knife"],"timing":[1,1]},
     {"product":"bowl_chilli+carne","level":11,"ingredients":["bowl_carne","bowl_chilli"],"returns":["bowl_empty"],"timing":[1,1]},
@@ -273,5 +277,21 @@
     "burnt": "burnt_meat",
     "burnMessage": "You accidentally burn the meat.",
     "message": "You dry a piece of meat and extract the sinew."
+  },
+  "fishOffcuts": {
+    "$comment": "A knife on raw fish (Wiki: Fish offcuts, Fine fish offcuts, Haddock eye, Yellow fin, Marlin scales, Squid beak). An extra has a success chart (level 1 and level 99 values out of 256) or a flat chance in `oneIn`.",
+    "xp": 2,
+    "ticks": 3,
+    "kinds": [
+      {"offcuts": "brut_fish_cuts", "fish": ["raw_shrimp", "raw_anchovies", "raw_sardine", "raw_herring", "raw_mackerel", "raw_trout", "raw_cod", "raw_pike", "raw_salmon", "raw_tuna", "raw_lobster", "raw_bass", "raw_swordfish", "raw_monkfish", "raw_giant_krill", "raw_haddock", "raw_swordtip_squid"]},
+      {"offcuts": "sailing_fine_fish_offcuts", "fish": ["raw_shark", "raw_seaturtle", "raw_mantaray", "raw_anglerfish", "raw_dark_crab", "raw_jumbo_squid", "raw_yellowfin", "raw_halibut", "raw_bluefin", "raw_marlin"]}
+    ],
+    "extras": {
+      "raw_haddock": {"item": "haddock_eye", "amount": 1, "chart": [50, 255]},
+      "raw_yellowfin": {"item": "yellow_fin", "amount": 3, "chart": [50, 255]},
+      "raw_marlin": {"item": "marlin_scales", "amount": 3, "chart": [50, 255]},
+      "raw_swordtip_squid": {"item": "squid_beak", "amount": 1, "oneIn": 1024},
+      "raw_jumbo_squid": {"item": "squid_beak", "amount": 1, "oneIn": 512}
+    }
   }
 }

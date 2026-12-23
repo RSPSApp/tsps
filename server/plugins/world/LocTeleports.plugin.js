@@ -757,6 +757,16 @@ function routeToLoc(event) {
   if (!event.destination && approach) event.destination = { x: approach[0], y: approach[1], z: approach[2] };
 }
 
+/**
+ * "loc-teleports:travel" { player, entry, handled }: plays a crossing another plugin decides (a quest's own way
+ * through a loc others use), with `entry` written as a row of loc-teleports.json.
+ */
+function travelFor(request) {
+  if (request.handled || !request.entry?.to) return;
+  request.handled = true;
+  travel(request.player, request.entry, request.entry.to);
+}
+
 /** Let a captured portal keep its transition semantics instead of swinging it as a local door. */
 function claimDoorToggle(request) {
   if (request.handled) return;
@@ -786,6 +796,7 @@ module.exports = {
     api.onCustomEvent("object:menu-options", resolveWarpMenuActions);
     api.onCustomEvent("ladders:climb", claimLadder);
     api.onCustomEvent("loc-teleports:captured", answerCaptured);
+    api.onCustomEvent("loc-teleports:travel", travelFor);
     api.onCustomEvent("door:toggle", claimDoorToggle);
     api.onCustomEvent("loc-swaps:states", answerStates);
   },

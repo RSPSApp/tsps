@@ -256,7 +256,7 @@ test('fresh stage 0 runs every mandatory Dwarf Cannon leg to the canonical varp 
         assert.equal(player.configs.get(2240), 1, 'the cache-backed fixed railing varbit changes');
         const shown = player.dialogueText.length;
         assert.equal(object(player, objectId, 'Inspect', { x: 0, y: 0, z: 0 }), true);
-        assert.ok(player.dialogueText.slice(shown).some((text) => String(text).includes("I've fixed all these railings now.")));
+        assert.ok(player.dialogueText.slice(shown).some((text) => String(text).includes("I think I've already fixed this one.")));
         advanceAll();
         assert.equal(inventory.getAmount(I.RAILING), 5, 're-inspecting one fixed railing does not consume a second spare');
       }

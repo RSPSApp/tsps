@@ -1,0 +1,87 @@
+// Run from server/: node --test tests/player-sdk-first-trips.test.cjs
+//
+// The first trip to a new land is asked for in a talk. Veos at Port Sarim has only Talk-to until the player has been to Great Kourend
+// (varbit 4897), and Primio at Varrock no option until Regulus Cento has flown them once (varbit 9652). The route table had only the
+// shuttles that come after, so a bot was sent to one, found no option, was sent to the other, and walked between them.
+"use strict";
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { scenario } = require("./helpers/scenario.cjs");
+const { PluginManager } = require("../dist/plugins/PluginManager");
+
+const KOUREND = { name: "zeah_playerhasvisited", dock: [3055, 3245, 0], npc: [1063, 3054, 3245], landing: { x: 1824, y: 3691 } };
+const VARLAMORE = { name: "vmq2_first_travel", dock: [3280, 3412, 0], landing: { x: 1700, y: 3141 } };
+const LANDS_END = { x: 1504, y: 3399 };
+const VEOS_IN_KOUREND = 2147;
+const REGULUS_SPAWN = 13370, PRIMIO_SPAWN = 13371;
+
+function place(bot, t, id, x, y) {
+  const { NPC, Location, World } = bot.core;
+  const npc = NPC.create(id, new Location(x, y, 0));
+  World.getNpcs().add(npc);
+  t.after(() => World.getNpcs().remove(npc));
+}
+const varbit = (bot, name) => bot.core.CacheDefinitions.getVarbitId(name);
+const menus = (plan) => (plan.legs ?? []).filter((leg) => leg.kind === "transport").map((leg) => leg.transport.menu);
+
+test("a newcomer to Great Kourend is planned to talk to Veos; one who has been there sails by his options", async (t) => {
+  const plans = async (visited) => {
+    const bot = await scenario(t, { at: KOUREND.dock, varbits: { [varbit(await scenario(t, { at: KOUREND.dock }), KOUREND.name)]: visited } });
+    return [KOUREND.landing, LANDS_END].map(({ x, y }) => menus(bot.sdk.client.queries.planTravel(x, y, 0)));
+  };
+  // Land's End is sailed to from Port Piscarilius: there he has the option as soon as he has brought the player.
+  assert.deepEqual(await plans(0), [["Talk-to Veos"], ["Talk-to Veos", "Land's End Veos"]]);
+  assert.deepEqual(await plans(1), [["Port Piscarilius Veos"], ["Land's End Veos"]]);
+});
+
+for (const [where, goal] of [["Port Piscarilius", KOUREND.landing], ["Land's End", LANDS_END]]) {
+  test(`walkTo to ${where} after X Marks the Spot, before the first trip: Veos' other talk, over the ship's gangplank`, async (t) => {
+    const bot = await scenario(t, { at: KOUREND.dock, quests: { "X Marks the Spot": "complete" } });
+    place(bot, t, ...KOUREND.npc);
+    place(bot, t, VEOS_IN_KOUREND, 1825, 3691);
+    PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() });
+    const { result, why } = await bot.run(async (sdk) => {
+      const before = sdk.client.read.getVarbit(varbit(bot, KOUREND.name)), from = sdk.client.read.tick();
+      const walked = await sdk.client.actions.walkTo(goal.x, goal.y, 3, { timeoutTicks: 300 });
+      return { before, walked, ticks: sdk.client.read.tick() - from, visited: sdk.client.read.getVarbit(varbit(bot, KOUREND.name)) };
+    }, { maxTicks: 400 });
+    assert.ok(result, why);
+    assert.equal(result.before, 0);
+    assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 900));
+    assert.equal(result.visited, 1);
+    const [talk, plank] = result.walked.legs.filter((leg) => leg.transport);
+    assert.deepEqual([talk, plank], [{ transport: "Talk-to Veos" }, { transport: "Cross Gangplank" }], JSON.stringify([result.ticks, result.walked.legs]));
+  });
+}
+
+test("walkTo makes the first trip to Great Kourend: it talks to Veos and asks to be taken there", async (t) => {
+  const bot = await scenario(t, { at: KOUREND.dock });
+  place(bot, t, ...KOUREND.npc);
+  PluginManager.emitPlayerLogin({ player: bot.player, username: bot.player.getUsername() }); // what shows him to this player
+  const { result, why } = await bot.run(async (sdk) => {
+    const walked = await sdk.client.actions.walkTo(KOUREND.landing.x, KOUREND.landing.y, 3, { timeoutTicks: 200 });
+    return { walked, visited: sdk.client.read.getVarbit(varbit(bot, KOUREND.name)), dialog: sdk.client.read.getDialog() };
+  }, { maxTicks: 400 });
+  assert.ok(result, why);
+  assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 600));
+  assert.equal(result.visited, 1);
+  assert.equal(result.dialog, null);
+});
+
+for (const state of [1, 2]) {
+  test(`walkTo makes the first trip to Varlamore: Regulus ${state === 1 ? "is met" : "was met before, the trip agreed but not made"}`, async (t) => {
+    const id = varbit(await scenario(t, { at: VARLAMORE.dock }), VARLAMORE.name);
+    const bot = await scenario(t, { at: VARLAMORE.dock, quests: { children_of_the_sun: "complete" }, varbits: { [id]: state } });
+    place(bot, t, REGULUS_SPAWN, 3281, 3413);
+    place(bot, t, PRIMIO_SPAWN, 3277, 3411);
+    const { result, why } = await bot.run(async (sdk) => {
+      const planned = sdk.client.queries.planTravel(VARLAMORE.landing.x, VARLAMORE.landing.y, 0);
+      const walked = await sdk.client.actions.walkTo(VARLAMORE.landing.x, VARLAMORE.landing.y, 3, { timeoutTicks: 300 });
+      return { planned, walked, state: sdk.client.read.getVarbit(id) };
+    }, { maxTicks: 500 });
+    assert.ok(result, why);
+    assert.deepEqual(menus(result.planned), ["Talk-to Regulus Cento"]);
+    assert.equal(result.walked.success, true, JSON.stringify(result.walked).slice(0, 600));
+    assert.ok(result.state >= 3, "the first flight is made: " + result.state);
+  });
+}

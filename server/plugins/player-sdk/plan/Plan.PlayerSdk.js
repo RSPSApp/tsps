@@ -128,9 +128,10 @@ function updatedPlan(current, changes = {}) {
     if (changes.onKill === null) delete plan.onKill;
     else plan.onKill = changes.onKill;
   }
-  if (changes.noBotDrops !== undefined) {
-    if (changes.noBotDrops === null) delete plan.noBotDrops;
-    else plan.noBotDrops = changes.noBotDrops;
+  for (const flag of Plans.BOT_FLAGS) {
+    if (changes[flag] === undefined) continue;
+    if (changes[flag] === null) delete plan[flag];
+    else plan[flag] = changes[flag];
   }
   if (changes.retry !== undefined) {
     if (changes.retry === null) delete plan.retry;
@@ -171,7 +172,7 @@ function update(id, changes, { applyToRuns = false } = {}) {
     const spec = record.trigger && saved.trigger ? triggerSpec(saved, undefined, undefined, values) : null;
     record.onDeath = saved.onDeath ?? null;
     record.onKill = saved.onKill ?? null;
-    record.noBotDrops = saved.noBotDrops ?? null;
+    Object.assign(record, Plans.runFlags(saved));
     record.retry = saved.retry ?? null;
     runs.push(Plans.applyRows(name, rows, {
       deployBots, removeBot: (bot) => need().removeBot(bot), setParams: (bot, params, replace) => need().setParams(bot, params, replace),
@@ -277,7 +278,7 @@ function saveRun(run, { id, name, description, category } = {}) {
   const plan = {
     id, name: name ?? id, description: description ?? (base.auto ? "" : base.description ?? ""),
     ...((category ?? base.category) ? { category: category ?? base.category } : {}),
-    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...(record.noBotDrops !== null && record.noBotDrops !== undefined ? { noBotDrops: record.noBotDrops } : {}), ...(record.retry ? { retry: record.retry } : {}), rows: record.rows.map(rowOf),
+    ...(base.trigger ? { trigger: base.trigger } : {}), ...(record.onDeath ? { onDeath: record.onDeath } : {}), ...(record.onKill ? { onKill: record.onKill } : {}), ...Object.fromEntries(Plans.BOT_FLAGS.filter((flag) => typeof record[flag] === "boolean").map((flag) => [flag, record[flag]])), ...(record.retry ? { retry: record.retry } : {}), rows: record.rows.map(rowOf),
   };
   return save(plan);
 }

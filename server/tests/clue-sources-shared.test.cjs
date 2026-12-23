@@ -236,11 +236,14 @@ test("mining and fishing name a boxed clue in a spam line", (t) => {
   const mine = (p) => require("../plugins/skills/mining/ClueGeodes.Mining").rollClueGeodes({ player: p, skill: core.Skill.MINING, petBase: 741600 }, () => 0);
   const fish = (p) => require("../plugins/skills/fishing/ClueBottles.Fishing").rollClueBottles(p, 741600, () => 0);
   const { SPAM } = core.ChatType;
+  // A trawled or rod-fished catch, through the event the shoals' plugin sends.
+  const trawl = (p) => drawing(() => PM.emitCustomEvent("fishing:clue-bottles", { player: p, base: 741600 }));
   // One line for each of the five tiers rolled.
   assert.deepEqual(linesOf(null, mine), Array(5).fill([SPAM, "You find a clue geode!"]));
   assert.deepEqual(linesOf("quest", mine), Array(5).fill([SPAM, "You find a scroll box!"]));
   assert.deepEqual(linesOf(null, fish), Array(5).fill([SPAM, "You catch a clue bottle!"]));
   assert.deepEqual(linesOf("quest", fish), Array(5).fill([SPAM, "You catch a scroll box!"]));
+  assert.deepEqual(linesOf(null, trawl), Array(5).fill([SPAM, "You catch a clue bottle!"]));
 });
 
 test("a stack of scroll boxes needs a free slot to open one", (t) => {

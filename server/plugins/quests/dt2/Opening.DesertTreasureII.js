@@ -20,6 +20,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { setCutsceneInterface } = require("../QuestScenes");
+const { died } = require("../../world/Landing");
 
 const OPENING_STEP = "desert-treasure-ii:opening-step";
 const VAULT_SCENE = "desert-treasure-ii:vault-scene";
@@ -192,7 +193,7 @@ module.exports = function createOpening(api, ctx) {
     p.getMovementQueue?.().reset?.();
     p.performAnimation(new api.core.Animation(WINCH_ANIM));
     if (stage(p) === S.DIG) setStep(p, 14);
-    later(p, 1, () => p.moveTo(new api.core.Location(...WINCH_LANDING)));
+    later(p, 1, () => died(p) || p.moveTo(new api.core.Location(...WINCH_LANDING)));
   }
 
   /**
@@ -335,7 +336,7 @@ module.exports = function createOpening(api, ctx) {
     const here = player.getLocation();
     for (const rock of state.rocks.filter(rock => rock.due <= cycle)) {
       if (here.getX() === rock.x && here.getY() === rock.y) {
-        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(15 + Math.floor(Math.random() * 11), api.core.HitMask.RED)]);
+        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(15 + Math.floor(Math.random() * 11), api.core.HitMask.RED).markAttack()]);
       }
     }
     state.rocks = state.rocks.filter(rock => rock.due > cycle);
@@ -386,7 +387,7 @@ module.exports = function createOpening(api, ctx) {
     } else {
       boss.performAnimation(new api.core.Animation(GUARDIAN.meleeAnim));
       if (!protectedFromMelee(player)) {
-        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(Math.floor(Math.random() * 13), api.core.HitMask.RED)]);
+        player.getCombat().getHitQueue().addPendingDamage([new api.core.HitDamage(Math.floor(Math.random() * 13), api.core.HitMask.RED).markAttack()]);
       }
     }
   }

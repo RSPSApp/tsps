@@ -76,7 +76,9 @@ function createArea() {
     }
 
     postEnter(mobile) {
-      if (mobile.isPlayer()) Preform.noticeStoredPreform(mobile.getAsPlayer());
+      if (!mobile.isPlayer()) return;
+      Preform.recoverPreform(mobile.getAsPlayer());
+      Preform.noticeStoredPreform(mobile.getAsPlayer());
     }
 
     postLeave(mobile) {

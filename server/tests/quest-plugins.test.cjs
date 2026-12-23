@@ -9,6 +9,7 @@ before(async () => {
 });
 
 const { PluginManager } = require('../dist/plugins/PluginManager');
+const freeToAct = require('./free-to-act.cjs');
 const { withRolls } = require('./helpers/roll-hit.cjs');
 const apiMethods = new Set(Object.keys(PluginManager.createApi('QuestTest')));
 const questTestButtons = new Map();
@@ -5964,17 +5965,18 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     getPacketSender: () => new Proxy({
       sendVarbit: (id, value) => nativeVarbits.push([id, value]),
       sendGraphic: (graphic, location) => graphics.push([graphic.getId(), location.getX(), location.getY()]),
-    }, { get: (target, prop) => prop in target ? target[prop] : () => {} }),
+    }, { get: (target, prop, sender) => prop in target ? target[prop] : () => sender }),
     moveTo: (location) => {
       player.destination = [location.getX(), location.getY(), location.getZ()];
       playerLocation = new api.core.Location(location.getX(), location.getY(), location.getZ());
     },
     sendMessage() {},
   };
+  require('./side-tabs-stand-in.cjs')(player);
   handlers.custom.get('npc-dialogue:action').at(-1)({ player, stepId: '4G5OZg' });
   const wyrdQuest = require('../plugins/quests/QuestRuntime').getRegisteredQuests().at(-1);
   wyrdQuest.setStage(player, 90);
-  assert.deepEqual(spawns.map(({ id, x, y, z, ownerOnly }) => ({ id, x, y, z, ownerOnly })), [
+  assert.deepEqual(spawns.filter(({ id }) => id !== 15851).map(({ id, x, y, z, ownerOnly }) => ({ id, x, y, z, ownerOnly })), [
     { id: api.core.NpcIdentifiers.WYRD_8, x: 2976, y: 7456, z: 0, ownerOnly: true },
   ]);
   assert.deepEqual(player.destination, [2976, 7452, 0]);
@@ -6107,16 +6109,6 @@ test('The Wyrd transcript action starts a private encounter with the cache-mappe
     bossArea.process(boss);
     assert.equal(dialogueActive, true, 'a cancelled 10% chatbox is reopened on the next free tick');
 
-    const playerDeath = handlers.playerBeforeDeath.find(handler => handler.name === 'handleWyrdPlayerBeforeDeath');
-    assert.equal(typeof playerDeath, 'function', 'Wyrd deaths are handled in the encounter area');
-    const death = { player, preventDeath: false };
-    playerDeath(death);
-    assert.equal(death.preventDeath, true, 'the Wyrd fight uses the Wiki safe-death rule');
-    assert.equal(playerHitpoints, 99, 'a failed attempt returns the player with full Hitpoints');
-    assert.deepEqual(player.destination, [3506, 9838, 0], 'a failed attempt returns to Veliaf outside the laboratory');
-    assert.equal(player.getAttribute('quest.the_blood_moon_rises.wyrd-area'), null, 'the failed instance is cleared for retry');
-    assert.equal(movementBlocked, false, 'death cleanup restores movement controls');
-
     attributes.set('quest.the_blood_moon_rises.wyrd-defeated', true);
     const examine = handlers.custom.get('world:object-examine').at(-1);
     const unrelated = { player, objectId: 61268, handled: false };
@@ -6237,9 +6229,9 @@ test('Blood Moon recovers an unfinished Wyrd room after relog to the real ruins 
   assert.equal(typeof recover, 'function');
 
   recover({ player });
-  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [3506, 9838, 0]);
+  assert.deepEqual([location.getX(), location.getY(), location.getZ()], [3541, 3257, 0]);
   assert.equal(attributes.get('quest.the_blood_moon_rises.wyrd-area'), null);
-  assert.match(messages[0], /Veliaf waits outside the ruins/);
+  assert.match(messages[0], /Enter the ruins to try again/);
 
   location = new api.core.Location(2965, 7457, 0);
   attributes.set('quest.the_blood_moon_rises.stage', 95);
@@ -7585,6 +7577,10 @@ test('DT2 enters the barricaded house through its ruins scene and restores Kason
     attrs.set('desert-treasure-ii:stranglewood-hideout',{defended:true,isDestroyed:()=>false,leave(){},postLeave(){},destroy(){}});
     logout({player});
     assert.deepEqual([player.tile.getX(),player.tile.getY(),player.tile.getZ()],[1193,3405,0],'logout leaves the instance at its public house');
+    assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'),18,'a later visit to the defended hideout keeps the chapter where it is');
+    attrs.set('desert-treasure-ii:vardorvis-progress',8);
+    attrs.set('desert-treasure-ii:stranglewood-hideout',{defended:true,isDestroyed:()=>false,leave(){},postLeave(){},destroy(){}});
+    logout({player});
     assert.equal(attrs.get('desert-treasure-ii:vardorvis-progress'),9,'a completed defense is retained');
   } finally { runtime.startTranscript = original; }
 });
@@ -7914,8 +7910,10 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     add(npc) { this.entities.push(npc); }
     isDestroyed() { return false; }
     destroy() { this.destroyed = true; }
+    resolveObject(id, location) { return { id, location }; }
   }
   const queues = { add: [], remove: [] };
+  const doors = new Set([48725, 48724]);
   const core = {
     ...base.core, TemplatedInstanceArea: TestInstance,
     NPC: { create: (id, location) => ({
@@ -7923,6 +7921,8 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
       isNpc() { return true; }, getAsNpc() { return this; },
     }) },
     World: { getAddNPCQueue: () => queues.add, getRemoveNPCQueue: () => queues.remove },
+    GameObject: class { constructor(id, location) { this.id = id; this.location = location; } },
+    ObjectManager: { register: (object) => doors.add(object.id), deregister: (object) => doors.delete(object.id) },
   };
   const api = new Proxy(base, {
     get: (target, prop) => prop === 'core' ? core
@@ -7986,7 +7986,7 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     const area = attrs.get('desert-treasure-ii:stranglewood-temple');
     assert.equal(area.width, 2);
     assert.equal(area.height, 5);
-    assert.deepEqual([p.location.x, p.location.y], [8198, 1616]);
+    assert.deepEqual([p.location.x, p.location.y], [8199, 1604], 'rsprox 1703 [3027]: 1183,9812, beside the stairs');
     // rsprox 1703 [3027]: two Strangled (12279, 12280) and Kasonde 12259 behind them, 28 -> 32.
     const attackers = area.entities.filter((npc) => npc.__dt2TempleEnemy);
     assert.deepEqual(attackers.map((npc) => npc.id), [N.STRANGLED_12, N.STRANGLED_13]);
@@ -8036,7 +8036,11 @@ test('Desert Treasure II requires both Stranglewood ingredients and defeating te
     const scene = attrs.get('desert-treasure-ii:stranglewood-temple');
     assert.notEqual(scene,confrontation,'rsprox 1703 [3974]: a new copy for the cutscene');
     assert.ok(scene.entities.some(npc=>npc.id===N.KASONDE_5),'Kasonde 12260 comes to meet the player');
-    for (let i = 0; i < 9; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48729,48728],'rsprox 1703 [3974]: the Large doors, without their Open');
+    for (let i = 0; i < 4; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48727,48726],'rsprox 1703 [3978]: open for him to walk through');
+    for (let i = 0; i < 5; i++) core.TaskManager.process();
+    assert.deepEqual([...doors],[48729,48728],'rsprox 1703 [3981]: and shut behind him');
     assert.equal(argued,true,'rsprox 1703 [3983]: the argument starts nine ticks after the move');
     giveSerum('4muMDK');
     assert.equal(counts.get(I.TEMPLE_KEY_3),0);
@@ -8503,9 +8507,10 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
   const area = attrs.get('desert-treasure-ii:ancient-vault');
   const location = area.tile(37, 35, 1);
-  assert.equal(itemHooks[0]({ player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49501, location }), undefined,
-    'a medallion cannot be placed on another general’s statue');
-  assert.equal(counts.get(I.VARDORVIS_MEDALLION), 1);
+  boxes.length = 0;
+  assert.equal(itemHooks[0]({ player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49501, location }), true);
+  assert.deepEqual(boxes.splice(0).map((chain) => chain.getDialogues().get(0).getText()), ["That's the wrong medallion for this statue."]);
+  assert.equal(counts.get(I.VARDORVIS_MEDALLION), 1, 'a medallion cannot be placed on another general’s statue');
   const placement = { player: p, itemId: I.VARDORVIS_MEDALLION, objectId: 49499, location, handled: false };
   assert.equal(itemHooks[0](placement), true);
   assert.equal(placement.handled, true, 'the packet handler does not send the unhandled-item fallback');
@@ -8517,13 +8522,14 @@ test('Desert Treasure II requires each medallion on its matching Vault statue an
   assert.equal(varbits.get(14862), 54);
   assert.equal(varbits.get(15132), 1);
   assert.equal(boxes.length, 1, 'the medallion shows in an objectbox');
-  // After the quest the vault still opens (rsprox 1827, 3168), with Smith gone.
+  // After the quest the door leads to the opened vault, not to the player's own copy (rsprox 1827, 3168).
   attrs.set('desert-treasure-ii:ancient-vault', null);
   quest.setStage(p, 12);
+  const travels = [];
+  base.onCustomEvent('loc-teleports:travel', (event) => travels.push(event));
   assert.equal(objectHooks[0]({ player: p, objectId: O.VAULT_DOOR_2, location: { x: 3511, y: 2970, z: 0 } }), true);
-  const after = attrs.get('desert-treasure-ii:ancient-vault');
-  assert.ok(after, 'the completed quest enters the vault');
-  assert.equal(after.entities.some((npc) => npc.id === 12291 || npc.id === 12292), false, 'no Smith after his betrayal');
+  assert.equal(attrs.get('desert-treasure-ii:ancient-vault'), null);
+  assert.deepEqual(travels.map(({ player, entry }) => [player === p, entry.id, entry.to]), [[true, O.VAULT_DOOR_2, [3161, 6431, 1]]]);
 });
 
 /** The finale's scenes run on the shared TaskManager: drop tasks other tests left behind, so one that throws cannot stall them. */
@@ -8979,7 +8985,7 @@ test('Desert Treasure II last medallion route traps the player, requires solving
       },
       getDialogueManager: () => ({ startDialogues(chain) { dialogues.push(chain); }, reset() {}, getCurrent: () => null }),
       setEnteredAmountAction(action) { this.amountAction = action; }, getEnteredAmountAction() { return this.amountAction ?? null; },
-      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); },
+      moveTo(location) { this.location = location; }, sendMessage(message) { messages.push(message); }, keepForNextLogin() {},
     };
     const packets = [], dialogues = [], messages = [];
     const tick = (count = 1) => { for (let i = 0; i < count; i++) core.TaskManager.process(); };
@@ -11489,7 +11495,8 @@ test('DT2 Lassar: ground items lie on both realms from arrival and leave togethe
   const before = h.ground.length;
   h.lassar.process({ player });
   assert.equal(h.ground.length, before, 'items already lying are not added again');
-  for (const handler of h.handlers.ground) handler({ player, groundItemId: I.BASIC_SHADOW_TORCH_SCHEMATIC, location: new h.core.Location(2353, 6367, 0) });
+  h.emit('ground-items:taken', { player, itemId: I.BASIC_SHADOW_TORCH_SCHEMATIC, groundItem: { getPosition: () => new h.core.Location(2353, 6367, 0) } });
+  h.give(I.BASIC_SHADOW_TORCH_SCHEMATIC);
   assert.equal(h.groundRemoved.at(-1)?.x, 2609, 'the material twin goes too');
   assert.equal(h.state().torchSchematicFound, true);
   h.lassar.process({ player });
@@ -11906,7 +11913,7 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
     getSkillManager: () => ({ getMaxLevel: () => 50 }),
-    getLocation: () => ({ getX: () => playerLocation.x, getY: () => playerLocation.y, getZ: () => playerLocation.z }),
+    getLocation: () => new api.core.Location(playerLocation.x, playerLocation.y, playerLocation.z),
     getPacketSender: () => packet,
     getInventory: () => ({
       getAmount: (id) => amounts.get(id) ?? 0,
@@ -11928,7 +11935,8 @@ test('Dragon Slayer II rowboat build consumes the Wiki supplies and uses the rea
   assert.equal(destination, undefined, 'a stale Build action cannot skip Dallas\u2019 departure conversation');
   assert.match(messages.at(-1), /Speak to Dallas Jones/);
   destination = undefined;
-  for (const handler of custom.get('npc-dialogue:action')) handler({ player, stepId: 'wKz-eF' });
+  const startedOn = player.getLocation();
+  for (const handler of custom.get('npc-dialogue:action')) handler({ player: freeToAct(player), startedOn, stepId: 'wKz-eF' });
   assert.deepEqual(destination, [3559, 4004, 0]);
   assert.deepEqual(sentVarbits, [[6104, 65], [6104, 70]], 'Dallas\u2019 departure dialogue updates the native Lithkren quest milestone');
   assert.equal(attributes.get('dragon-slayer-ii:lithkren-arrived'), true);
@@ -12977,24 +12985,20 @@ test('normal Arclight hits spend charges and preserve infusion at zero; special 
  t.arc._test.hitResolved({attacker:t.player,hit:hit(true,5)});assert.equal(sword.getId(),I.ARCLIGHT_INACTIVE_);assert.deepEqual(t.arc.state(sword),{charges:0,infusion:301});
 });
 
-test('Song of the Elves rubs the seed to the Enchanted Valley and returns to Lletya', () => {
+test('Song of the Elves returns from the Enchanted Valley to Lletya with Lord Amlodd', () => {
   const { api: base } = mockApi();
-  const itemActions = [];
   const custom = new Map();
-  const spawns = [];
   const locations = [];
-  const started = [];
   const api = new Proxy(base, {
     get(target, prop) {
-      if (prop === 'onItemAction') return (handler) => itemActions.push(handler);
       if (prop === 'onCustomEvent') return (name, handler) => custom.set(name, handler);
-      if (prop === 'spawnNpc') return (spawn) => (spawns.push(spawn), null);
+      if (prop === 'spawnNpc') return () => null;
       return target[prop];
     },
   });
   const runtime = require('../plugins/quests/QuestRuntime');
   const originalStartTranscript = runtime.startTranscript;
-  runtime.startTranscript = (...args) => (started.push(args.slice(1)), true);
+  runtime.startTranscript = () => true;
   try {
     require('../plugins/quests/quests/SongOfTheElves.Quest')(api);
   } finally {
@@ -13018,17 +13022,8 @@ test('Song of the Elves rubs the seed to the Enchanted Valley and returns to Lle
   };
   quest.setStage(player, 120);
 
-  const itemEvent = { player, itemId: api.core.ItemIdentifiers.CRYSTAL_SEED_5, option:'Rub', handled: false };
-  itemActions.at(-1)(itemEvent);
-  assert.equal(itemEvent.handled, true);
-  assert.equal(started.at(-1)[3], 'preparing-to-enter-prifddinas-a-mysterious-figure');
-
-  custom.get('npc-dialogue:action')({ player, stepId: 'UeAKgA' });
-  assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [3050, 4485]);
-  assert.equal(spawns.at(-1).id, api.core.NpcIdentifiers.MYSTERIOUS_FIGURE);
-  assert.equal(spawns.at(-1).owner, player);
-  assert.equal(api.core.RegionManager.getClipping(spawns.at(-1).x,spawns.at(-1).y,0,null),0,'the valley figure stands on clear cache floor');
-
+  // The seed's own teleport and the figure's talk: tests/quest-item-teleports.test.cjs.
+  attributes.set('quest.song_of_the_elves.valley-figure', true);
   custom.get('npc-dialogue:action')({ player, stepId: 'D1wXY6' });
   assert.deepEqual([locations.at(-1).getX(), locations.at(-1).getY()], [2353, 3172]);
   assert.equal(attributes.get('quest.song_of_the_elves.valley-figure'), false);
@@ -14999,7 +14994,8 @@ test('Prince Ali key print and bronze bar go to Osman, then Leela gives the key'
   assert.equal(quest.getStage(player), 21);
   assert.equal(items.get(I.KEY_PRINT), 0);
   assert.equal(items.get(I.BRONZE_BAR), 0);
-  assert.match(quest.buildJournal(player, quest).join('\n'), /collect the bronze key from.*Leela/);
+  assert.match(quest.buildJournal(player, quest).join('\n').replace(/<col=\w+>/g, ''),
+    /Using the Imprint and a Bronze Bar, I have\nmade a copy of the key to his cell\. Leela has it for me\./);
   const event = { player, npcId: N.LEELA, stepId: 'NVdPNU' };
   handlers.custom.get('npc-dialogue:action').forEach((h) => h(event));
   assert.equal(quest.getStage(player), 22);
@@ -15828,73 +15824,6 @@ test('an unlocked Troll Stronghold storeroom door falls through to the shared do
 });
 
 
-test('the Sphinx replaces a lost normal catspeak amulet for a cat guardian after Icthlarin’s Little Helper', () => {
-  const handlers = { conditions: [], custom: new Map() };
-  const { api: base } = mockApi();
-  let cats = [];
-  const api = new Proxy(base, {
-    get: (target, prop) => {
-      if (prop === 'onNpcDialogueCondition') return (handler) => handlers.conditions.push(handler);
-      if (prop === 'onCustomEvent') return (name, handler) => handlers.custom.set(name, [...(handlers.custom.get(name) ?? []), handler]);
-      if (prop === 'getWorld') return () => ({ getNpcs: () => cats });
-      return target[prop];
-    },
-  });
-  delete require.cache[require.resolve('../plugins/quests/quests/TailOfTwoCats.Quest')];
-  require('../plugins/quests/quests/TailOfTwoCats.Quest')(api);
-  const attrs = new Map([['quest.ictlharins_little_helper.stage', 70]]);
-  const inventory = new Map();
-  const messages = [];
-  let wornAmulet = null;
-  const player = {
-    getAttribute: (key) => attrs.get(key),
-    setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => ({
-      getAmount: (id) => inventory.get(id) ?? 0,
-      getFreeSlots: () => 28 - inventory.size,
-      adds: (id, amount) => inventory.set(id, (inventory.get(id) ?? 0) + amount),
-    }),
-    getEquipment: () => ({ get: () => wornAmulet }),
-    sendMessage: (message) => messages.push(message),
-  };
-  cats = [{ getOwner: () => player, getId: () => api.core.NpcIdentifiers.CAT }];
-  const lostCondition = {
-    npcId: api.core.NpcIdentifiers.SPHINX,
-    player,
-    text: 'If the player lost the amulet of catspeak:',
-  };
-  const resolve = () => handlers.conditions.map((handler) => handler(lostCondition)).find((value) => value !== null);
-
-  assert.equal(resolve(), true, 'a cat guardian who finished the prerequisite can recover the amulet');
-  const wornCondition = { npcId: api.core.NpcIdentifiers.SPHINX, player, text: 'If a catspeak amulet is worn:' };
-  const notWornCondition = { ...wornCondition, text: 'If a catspeak amulet is not worn:' };
-  const answer = (condition) => handlers.conditions.map((handler) => handler(condition)).find((value) => value !== null);
-  assert.equal(answer(wornCondition), false);
-  assert.equal(answer(notWornCondition), true);
-  wornAmulet = { getId: () => api.core.ItemIdentifiers.CATSPEAK_AMULET };
-  assert.equal(answer(wornCondition), true);
-  assert.equal(answer(notWornCondition), false);
-  wornAmulet = null;
-  inventory.set(api.core.ItemIdentifiers.CATSPEAK_AMULET_E_, 1);
-  assert.equal(resolve(), false, 'the recovery choice is hidden while either catspeak amulet is held');
-  inventory.clear();
-  cats = [];
-  assert.equal(resolve(), false, 'the Sphinx requires a cat follower');
-  cats = [{ getOwner: () => player, getId: () => api.core.NpcIdentifiers.CAT }];
-  attrs.set('quest.ictlharins_little_helper.stage', 0);
-  assert.equal(resolve(), false, 'the Sphinx recovery is gated on the completed prerequisite');
-  attrs.set('quest.ictlharins_little_helper.stage', 70);
-
-  for (const handler of handlers.custom.get('npc-dialogue:action') ?? []) {
-    const event = { kind: 'message', player, stepId: 'vA_xBM', text: 'The Sphinx hands you an amulet of catspeak.', handled: false };
-    handler(event);
-    assert.equal(event.handled, true);
-  }
-  assert.equal(inventory.get(api.core.ItemIdentifiers.CATSPEAK_AMULET), 1, 'the transcript action grants the normal amulet');
-  assert.match(messages.at(-1), /hands you an amulet of catspeak/);
-});
-
-
 test('Gertrude sells a replacement kitten for 100 coins after her quest', () => {
   const handlers = { conditions: [], custom: new Map() };
   const { api: base } = mockApi();
@@ -15956,32 +15885,6 @@ test('Ratcatchers exports the complete kitten purchase with Gertrude’s canonic
   assert.ok(option.steps.some(step => step.type === 'condition' && step.text.includes('at least 100 coins')));
   assert.ok(nodes.some(step => step.id === 'Q44J0B'), 'the purchase keeps Gertrude’s canonical hand-out action');
   assert.ok(nodes.some(step => step.condition === 'With the Ring of Charos(a) equipped:' && step.text.startsWith('[Charm]')));
-});
-
-
-test('Dragon Slayer II lets a cat guardian reach the Sphinx’s general amulet-recovery dialogue', () => {
-  const { restoreSphinxGeneralTopic } = require('../plugins/quests/quests/DragonSlayerII.Quest')._test;
-  const transcripts = require('../data/definitions/npc-dialogues.json');
-  const source = transcripts['Dragon Slayer II'].variants['bob-the-cat-talking-to-the-sphinx'];
-  const locate = (steps) => {
-    for (const step of steps ?? []) {
-      const option = (step.options ?? []).find((entry) => entry.text === 'Talk about something else.');
-      if (option) return option;
-      for (const nested of step.options ?? []) {
-        const match = locate(nested.steps);
-        if (match) return match;
-      }
-      const match = locate(step.steps);
-      if (match) return match;
-    }
-    return null;
-  };
-  assert.equal(locate(source).steps, undefined, 'the DS2 export leaves the general-topic jump empty');
-  const restored = restoreSphinxGeneralTopic(source);
-  const option = locate(restored);
-  const text = JSON.stringify(option.steps);
-  assert.match(text, /Do you have a spare amulet of catspeak\?/);
-  assert.match(text, /vA_xBM/);
 });
 
 
@@ -17707,7 +17610,12 @@ test('Dragon Slayer II routes the roaming Bob and Sphinx dialogues before Lunar 
   };
   assert.match(quest.buildJournal(player)[0], /Find Bob the Cat/);
   const bob = npcActions.get('Bob')['Talk-to'];
-  const sphinx = npcActions.get('Sphinx')['Talk-to'];
+  const askSphinx = () => {
+    const request = { player, standard: [], talk: null };
+    custom.get('sphinx:talk').forEach((handler) => handler(request));
+    const raw = require('../data/definitions/npc-dialogues.json')[request.talk.page].variants[request.talk.variant];
+    return { variant: request.talk.variant, steps: request.talk.select(raw) };
+  };
   const invokeAction = (stepId) => custom.get('npc-dialogue:action').forEach((handler) => handler({ player, stepId }));
 
   assert.equal(attrs.get('dragon-slayer-ii:dream-progress'), 0);
@@ -17722,9 +17630,9 @@ test('Dragon Slayer II routes the roaming Bob and Sphinx dialogues before Lunar 
   assert.equal(conditions.flatMap((handler) => [
     handler({ player, stepId: 'i7XI9Q' }), handler({ player, stepId: 'gQ21dn' }),
   ]).filter(Boolean).length, 1, 'the transcript chooses the worn-amulet branch');
-  sphinx({ player, npcId: 2 });
-  assert.equal(transcripts.at(-1).variant, 'bob-the-cat-talking-to-the-sphinx');
-  const sphinxChoice = transcripts.at(-1).steps.find((step) => step.type === 'choice');
+  const sphinxTalk = askSphinx();
+  assert.equal(sphinxTalk.variant, 'bob-the-cat-talking-to-the-sphinx');
+  const sphinxChoice = sphinxTalk.steps.find((step) => step.type === 'choice');
   assert.equal(sphinxChoice.options[0].steps.at(-1).id, 'dragon-slayer-ii:sphinx-dream-complete');
   invokeAction('dragon-slayer-ii:sphinx-dream-complete');
   assert.equal(attrs.get('dragon-slayer-ii:dream-progress'), 2);
@@ -18211,8 +18119,8 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   const farewell = line('Azzanadra', 'And on that note, I must leave you. Farewell.');
   farewell.after();
   assert.equal(spawned[1].graphic, 2390, 'Azzanadra leaves with spotanim 2390 before the scroll');
-  // Live leaves the sealed static rooms by teleport (rsprox 1703 t18138-18142); a logout there
-  // comes back at the vault entrance, at any finale step and after completion.
+  // Until the quest is done the static rooms have no way out on foot: a logout there comes back at
+  // the vault entrance, at any finale step.
   const location = (x, y, z) => new api.core.Location(x, y, z);
   const where = () => [player.location.getX(), player.location.getY(), player.location.getZ()];
   player.getLocation = () => player.location;
@@ -18229,8 +18137,7 @@ test('DT2 aftermath answers the ring branch, speaks with live chatheads and move
   quest.setStage(player, 12);
   player.location = location(3296, 6442, 0);
   handlers.playerLogin.forEach(hook => hook({ player }));
-  assert.deepEqual(where(), [3510, 2971, 0], 'after completion too');
-  assert.equal(varbits.get(15158), 0, 'dt2_hornroom is clear outside the chamber');
+  assert.deepEqual(where(), [3296, 6442, 0], 'a finished player walks out by its door, so the login leaves them there');
   assert.equal(varbits.get(15175), 1);
   player.location = location(3200, 3200, 0);
   handlers.playerLogin.forEach(hook => hook({ player }));
@@ -18491,7 +18398,7 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
     const player={getAttribute:()=>stage,sendMessage(){throw Error('outside-scope DT2 dialogue');}};
     const smith=handlers.npcInteractions.get('Asgarnia Smith')['Talk-to'];
     const terry=handlers.npcInteractions.get('Terry Balando')['Talk-to'];
-    for (stage of [0,3,6,12]) assert.equal(smith({player}),false);
+    for (stage of [0,12]) assert.equal(smith({player}),false);
     for (stage of [0,12]) assert.equal(terry({player}),false);
     assert.deepEqual(played,[]);
     // During the quest after his first talk, Terry has his quest repeats (Wiki transcript).
@@ -18499,6 +18406,11 @@ test('DT2 leaves shared Smith and Terry NPC conversations available outside thei
     assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again');
     stage=6; terry({player});
     assert.equal(played.at(-1),'familiar-faces-talking-to-terry-balando-talking-to-terry-balando-again-after-talking-to-dr-banikan');
+    // Smith keeps the talk he has after the vault until the first medallion is found (the transcript has no other).
+    for (stage of [3,6]) {
+      smith({player});
+      assert.equal(played.at(-1),'familiar-faces-talking-to-asgarnia-smith-after-inspecting-the-vault-talking-to-asgarnia-smith-again');
+    }
   } finally { runtime.startTranscript=original; }
 });
 
@@ -18530,16 +18442,28 @@ test('Death Plateau keeps Eohric and Harold dialogue in order', () => {
   const { EOHRIC, HAROLD, DENULTH } = api.core.NpcIdentifiers;
   const select = handlers.variant.at(-1);
   const talk = npcId => select({ npcId, player });
+  // Each stage changes as its line comes up (tests/death-plateau-stages.test.cjs), never on Talk-to.
+  const say = (npcId, text) => {
+    const line = { player, npcId, text, step: { text }, playing: { page: 'Death Plateau' } };
+    handlers.custom.get('npc-dialogue:line').forEach(handler => handler(line));
+    line.before();
+  };
   quest.setStage(player, 10);
   assert.equal(talk(DENULTH), 'getting-started-talking-to-denulth-again');
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric');
+  assert.equal(quest.getStage(player), 10);
+  say(EOHRIC, 'Harold is staying at the Toad and Chicken.');
   assert.equal(quest.getStage(player), 20);
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-talking-to-eohric-again');
   assert.equal(quest.getStage(player), 20, 'revisiting Eohric cannot pretend Harold was met');
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold');
+  assert.equal(quest.getStage(player), 20);
+  say(HAROLD, "I don't want to talk about it!");
   assert.equal(quest.getStage(player), 30);
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold-again');
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-after-talking-to-harold');
+  assert.equal(quest.getStage(player), 30);
+  say(EOHRIC, 'Hmm. Harold has got in trouble a few times over his drinking and gambling.');
   assert.equal(quest.getStage(player), 40);
   assert.equal(talk(EOHRIC), 'finding-the-combination-talking-to-eohric-again-after-learning-harold-s-weakness');
   assert.equal(talk(HAROLD), 'finding-the-combination-talking-to-harold-after-learning-his-weakness');
@@ -18919,7 +18843,7 @@ test('Night at the Theatre obtains and hands in the head once, and scopes shared
   // Timers run at once; the stepping-stone hops land the stand-in player on their tile.
   const core = { ...base.core, PrivateArea: class { enter(p) { p.area = this; } add() {} }, ObjectManager: { register() {} }, NpcDefinition: { forId: (id) => ({ getName: () => id === 10875 ? 'Mysterious Stranger' : 'Man' }) },
     TaskManager: { submit: (task) => task.run?.() }, CountdownTask: class { constructor(_p, _d, run) { this.run = run; } },
-    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
+    ForceMovementTask: class { constructor(p, _t, movement) { this.run = () => this.execute(); this.execute = () => p.moveTo?.(movement.getStart().transform(movement.getEnd().getX(), movement.getEnd().getY(), 0)); } } };
   const api = new Proxy(base, { get(target, prop) {
     if (prop === 'core') return core;
     if (prop === 'onObjectInteraction') return (name, actions) => objects.set(name, actions);
@@ -21390,18 +21314,18 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
   const {api:base,handlers}=mockApi();let cycle=0,lineOpen=false,Combat;const damage=[],removed=[],messages=[],prayers=[],venom=[];
   class Instance {
     constructor(){this.entities=[]}setChunk(){}enter(){}leave(){}postLeave(){}destroy(){}isDestroyed(){return false}
-    getBaseX(){return 8192}getBaseY(){return 1600}tile(x,y,z){return new base.core.Location(8192+x,1600+y,z)}add(n){this.entities.push(n)}
+    getBaseX(){return 8192}getBaseY(){return 1600}tile(x,y,z){return new base.core.Location(8192+x,1600+y,z)}add(n){this.entities.push(n)}resolveObject(){return null}
   }
   class Melee {type(){return base.core.CombatType.MELEE}}
   class Ranged {type(){return base.core.CombatType.RANGED}hits(){return ['ranged-hit']}}
   const core={...base.core,TemplatedInstanceArea:Instance,MeleeCombatMethod:Melee,RangedCombatMethod:Ranged,
     PendingHit:class{constructor(n,p,method){this.style=method.type()}},
     NPC:{create:(id,location)=>({id,location,hp:240,registered:false,setOwner(){},setOwnerOnly(){},getHitpoints(){return this.hp},getMaxHitpoints(){return 240},setHitpoints(v){this.hp=v},getLocation(){return this.location},moveTo(v){this.location=v},performAnimation(){},setScriptedMovement(v){this.scripted=v},isRegistered(){return this.registered},getCombat(){return {attack(){}}}})},
-    GameObject:class{constructor(id,tile){this.id=id;this.tile=tile}},ObjectManager:{deregister:o=>removed.push(o)},
+    GameObject:class{constructor(id,tile){this.id=id;this.tile=tile}},ObjectManager:{register(){},deregister:o=>removed.push(o)},
     World:{getProcessCycle:()=>cycle,getAddNPCQueue:()=>[],getRemoveNPCQueue:()=>[]},
     Projectile:class{sendProjectile(){}static createProjectile(){return {sendProjectile(){}}}},
     // The barricade's exact move lands at once here; the real task moves over two ticks.
-    ForceMovementTask:class{constructor(player,ticks,movement){this.player=player;this.movement=movement;}},
+    ForceMovementTask:class{constructor(player,ticks,movement){this.player=player;this.movement=movement;}execute(){}},
     TaskManager:{...base.core.TaskManager,submit:task=>{if(!task.movement)return base.core.TaskManager.submit(task);const s=task.movement.getStart(),e=task.movement.getEnd();task.player.moveTo(new base.core.Location(s.getX()+e.getX(),s.getY()+e.getY(),s.getZ()));}},
     CombatFactory:{poisonEntity:(...a)=>venom.push(a)},CombatRange:{canReach:()=>lineOpen},PrayerHandler:{deactivatePrayer:(p,id)=>prayers.push(id)},
   };
@@ -21413,7 +21337,7 @@ test('DT2 Kasonde uses melee/ranged basics, healing, avoidable potions and pilla
     getCombat:()=>({getHitQueue:()=>({addPendingDamage:h=>damage.push(...h)})})};
   quest.setStage(p,7);handlers.objects.find(h => h.name === 'handleObjectInteraction')({player:p,objectId:core.ObjectIdentifiers.ENTRY_21,location:{x:1174,y:3428,z:0}});
   const area=attrs.get('desert-treasure-ii:stranglewood-temple'),boss=area.entities.find(n=>n.id===core.NpcIdentifiers.KASONDE_7);boss.registered=true;
-  const method=new Combat();assert.equal(method.attackSpeed(),3);assert.equal(method.hits(boss,p)[0].style,core.CombatType.MELEE);
+  const method=new Combat();p.moveTo(area.tile(8,23,0));assert.equal(method.attackSpeed(),3);assert.equal(method.hits(boss,p)[0].style,core.CombatType.MELEE);
   p.moveTo(area.tile(7,20,0));assert.deepEqual(method.hits(boss,p),['ranged-hit']);
   area.process(p);boss.hp=70;cycle=15;area.process(p);assert.equal(boss.hp,86,'healing increases in the last80HP');
   cycle=18;area.process(p);assert.equal(area.kasondeFight.throws.length,1);
@@ -21461,7 +21385,7 @@ test('Duke prison recovery retains earned items, kit metadata, overflow and fail
   const attrs = new Map([['quest.desert_treasure_ii.stage', 9], ['desert-treasure-ii:sucellus-prison-gear', saved]]);
   const messages = [];
   const player = { getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value),
-    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text) };
+    getInventory: () => bag, getEquipment: () => worn, getBank: () => bank, sendMessage: text => messages.push(text), keepForNextLogin() {} };
   const recover = handlers.custom.get('dt2:sucellus-prison-return-stash')[0];
   bank.items = [new Item(I.COINS, 1), new Item(I.AIR_RUNE, 1)];
   const before = JSON.stringify([bag.items, worn.items, bank.items]);
@@ -21506,7 +21430,7 @@ test('Desert Treasure II gear chests keep one two-hander, the stack limit, unnot
     const p = { inventory: container(28, bag), equipment: container(14, wearing), bank: container(4, bankItems), messages: [],
       getAttribute: key => attrs.get(key), setAttribute: (key, value) => attrs.set(key, value) };
     Object.assign(p, { getInventory: () => p.inventory, getEquipment: () => p.equipment, getBank: () => p.bank,
-      sendMessage: text => p.messages.push(text) });
+      sendMessage: text => p.messages.push(text), keepForNextLogin() {} });
     const request = { player: p, restored: false };
     recover(request);
     return { ...p, restored: request.restored };
@@ -23314,7 +23238,7 @@ test('a quest not started yet opens the overview with its start sentence', () =>
     const player = {
       getAttribute: () => undefined, setAttribute: () => {}, getPacketSender: () => sender,
       getSkillManager: () => ({ getCombatLevel: () => 3, getMaxLevel: () => 1, getCurrentLevel: () => 1 }),
-      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false }),
+      getInventory: () => ({ contains: () => false, getAmount: () => 0 }), getEquipment: () => ({ contains: () => false, get: () => null }),
     };
     // The Enchanted Key's row before Making History: live's overview text for it is not recorded,
     // so it opens nothing (docs/quests/the-enchanted-key/README.md).

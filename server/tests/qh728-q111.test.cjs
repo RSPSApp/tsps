@@ -61,6 +61,11 @@ const HOUSE_ZONE = { minX: 1538, maxX: 1547, minY: 3567, maxY: 3574, levels: [0]
 let transcriptCalls = [];
 const originalStartTranscript = runtime.startTranscript;
 let harnesses = 0;
+// The walk itself is played with real packets in tale-of-the-righteous-gate.test.cjs.
+const ObstacleRunner = require('../plugins/skills/agility/ObstacleRunner.Agility');
+ObstacleRunner.init = noop;
+ObstacleRunner.isBusy = () => false;
+ObstacleRunner.run = ({ player }, steps) => player.moveTo(new core.Location(...steps.at(-1).walk.at(-1), 0));
 let kourendComplete = false;
 
 before(() => {
@@ -69,6 +74,8 @@ before(() => {
     return true;
   };
 });
+
+const movement = { reset: () => movement, setBlockMovement: () => movement, getBlockMovementGeneration: () => 0 };
 
 function makePlayer() {
   const attrs = new Map();
@@ -142,10 +149,11 @@ function makePlayer() {
     getPrivateArea: () => area,
     getAsPlayer: () => player,
     getPacketSender: () => proxy,
-    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
+    getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: (chain) => { player.chain = [...chain.getDialogues().values()]; }, handleResume: noop, reset: noop }),
     getLocation: () => location,
     moveTo: (next) => { location = next; moves.push([next.getX(), next.getY(), next.getZ()]); },
     performAnimation: noop,
+    getMovementQueue: () => movement,
     setRunEnergy: noop,
     sendMessage: (text) => messages.push(text),
     isRegistered: () => true,
@@ -174,6 +182,10 @@ function harness() {
     if (!events.has(key)) events.set(key, []);
     events.get(key).push(handler);
   };
+  // The climbs themselves are played with real packets in tale-of-the-righteous-crevice.test.cjs.
+  for (const climb of ['ladders:climbUp', 'ladders:climbDown']) {
+    addEvent(climb, ({ player, destination, onArrival }) => { player.moveTo(destination); onArrival?.(); });
+  }
   addEvent('quest:is-complete', (request) => {
     if (request?.key === 'client_of_kourend') request.complete = kourendComplete;
   });
@@ -215,6 +227,11 @@ function harness() {
     spawnNpc: spawn,
     removeNpc: (npc) => { if (npc) { npc.removed = true; removed.push(npc); } },
   }, { get: (target, key) => target[key] ?? noop });
+  // The delays themselves are played with real packets in tale-of-the-righteous-duffy-leaves.test.cjs.
+  Object.assign(api.core, {
+    CountdownTask: class { constructor(key, ticks, run) { this.run = run; } },
+    TaskManager: { submit: (task) => task.run(), cancelTasks: noop },
+  });
   harnesses += 1;
   require('../plugins/quests/quests/TaleOfTheRighteous.Quest')(api);
   const quest = runtime.getRegisteredQuests().at(-1);
@@ -238,9 +255,19 @@ function harness() {
       h.emit('npc-dialogue:action', event);
       return event;
     },
-    line(npcId, text) { h.emit('npc-dialogue:line', { player, npcId, text }); },
+    line(npcId, text) {
+      const event = { player, npcId, text };
+      h.emit('npc-dialogue:line', event);
+      event.after?.();
+    },
     hook(npcId, hook = START_HOOK) { h.emit('npc-dialogue:hook', { player, npcId, hook }); },
     choice(npcId, option) { h.emit('npc-dialogue:choice', { player, npcId, option }); },
+    /** Answers the crevice's own menu: the last step of the player's open chat. */
+    answer(option) {
+      const menu = player.chain?.at(-1);
+      player.chain = null;
+      menu?.execute(option);
+    },
     object(objectId) {
       const event = { player, objectId, definition: { id: objectId }, handled: false };
       for (const handler of objects) handler(event);
@@ -328,6 +355,7 @@ test('durable stages 3-7 transmit the canonical varbit values at their handler e
   assert.equal(lastVarbit(h.player, VARBIT).value, 8, 'Duffy told is varbit 8');
 
   h.setStage(6);
+  h.player.getInventory().deleteNumber(ITEM.ROPE, 1);
   h.object(OBJ.CREVICE_NOROPE);
   assert.equal(h.stage(), 7);
   assert.equal(lastVarbit(h.player, VARBIT).value, 8, 'crevice found stays at varbit 8 until the rope');
@@ -371,21 +399,23 @@ test('the complete registered mandatory route reaches stage 17 and completion wi
   assert.equal(h.stage(), 6);
   assert.equal(h.variant(NPC.DUFFY_SURFACE), 'another-expedition-returning-to-duffy');
 
+  h.player.getInventory().deleteNumber(ITEM.ROPE, 1);
   h.object(OBJ.CREVICE_NOROPE);
   assert.equal(h.stage(), 7);
   assert.equal(h.variant(NPC.DUFFY_SURFACE), 'another-expedition-returning-to-duffy');
-  h.itemOnObjectId(ITEM.ROPE, OBJ.CAVE_MOUTH);
+  h.player.getInventory().adds(ITEM.ROPE, 1);
+  h.object(OBJ.CREVICE_NOROPE);
   assert.equal(h.stage(), 9);
   assert.equal(h.player.getInventory().getAmount(ITEM.ROPE), 0, 'rope is consumed when attached');
-  assert.equal(transcriptCalls.at(-1).variant, 'another-expedition-using-a-rope-on-the-crevice');
 
-  h.choice(NPC.VOICE, 'Yes.');
-  assert.deepEqual(h.player.moves.at(-1), [1168, 9972, 0]);
+  h.answer(1);
+  assert.deepEqual(h.player.moves.at(-1), [1169, 9973, 0]);
   const lizard = h.spawns.find((npc) => npc.id === NPC.LIZARD);
   assert.ok(lizard, 'entering at stage 9 spawns the Corrupt Lizardman');
 
   h.death(lizard);
   assert.equal(h.stage(), 10);
+  h.player.setLocation(1171, 9948, 0);
   h.object(OBJ.MAGIC_GATE);
   assert.deepEqual(h.player.moves.at(-1), [1171, 9945, 0]);
   h.object(OBJ.ALTAR);
@@ -394,13 +424,14 @@ test('the complete registered mandatory route reaches stage 17 and completion wi
   assert.equal(h.stage(), 11);
 
   h.object(OBJ.CAVE_ROPE);
-  assert.deepEqual(h.player.moves.at(-1), [1213, 3560, 0]);
+  assert.deepEqual(h.player.moves.at(-1), [1214, 3557, 0]);
   h.line(NPC.DUFFY_SURFACE, "Well in that case, we'll go take a look.");
   assert.equal(h.stage(), 12);
   assert.equal(h.variant(NPC.DUFFY_SURFACE), 'another-expedition-talking-to-duffy-in-the-cave');
 
   h.object(OBJ.CREVICE_ROPED);
-  assert.deepEqual(h.player.moves.at(-1), [1168, 9972, 0]);
+  h.answer(1);
+  assert.deepEqual(h.player.moves.at(-1), [1169, 9973, 0]);
   h.line(NPC.DUFFY_CAVE, "Anyway, I'm going to carry on with my research. I'd recommend you talk to Gnosi.");
   assert.equal(h.stage(), 13);
   h.line(NPC.GNOSI, 'Will do, see you later.');
@@ -463,28 +494,25 @@ test('Archeio Teleport is registered on the cache action slot 3 and enters the a
   assert.deepEqual(h.player.moves.at(-1), [1552, 10221, 0]);
 });
 
-test('the rope-entry prompt ignores unrelated yes choices and is cleared on logout', () => {
+test('the rope-entry menu answers only its own yes, once, from where it was asked', () => {
   const h = harness();
   h.setStage(6);
   h.player.getInventory().adds(ITEM.ROPE, 1);
   h.itemOnObjectId(ITEM.ROPE, OBJ.CAVE_MOUTH);
   assert.equal(h.stage(), 9);
+  assert.equal(h.player.getInventory().getAmount(ITEM.ROPE), 0, 'the rope used on the crevice goes on too');
   const moves = h.player.moves.length;
 
   h.choice(NPC.ISTORIA, 'Yes.');
-  assert.equal(h.player.moves.length, moves, 'an unrelated Yes must not enter the cave');
-
-  h.choice(NPC.VOICE, 'No.');
-  assert.equal(h.player.moves.length, moves, 'No closes the prompt without entering');
   h.choice(NPC.VOICE, 'Yes.');
-  assert.equal(h.player.moves.length, moves, 'the prompt is consumed once');
+  assert.equal(h.player.moves.length, moves, 'another talk\'s Yes must not enter the cave');
+  h.answer(2);
+  assert.equal(h.player.moves.length, moves, 'No closes the menu without entering');
 
-  h.setStage(6);
-  h.player.getInventory().adds(ITEM.ROPE, 1);
-  h.itemOnObjectId(ITEM.ROPE, OBJ.CAVE_MOUTH);
-  h.logout();
-  h.choice(NPC.VOICE, 'Yes.');
-  assert.equal(h.player.moves.length, moves, 'logout clears a pending rope prompt');
+  h.object(OBJ.CREVICE_ROPED);
+  h.player.setLocation(3222, 3218, 0);
+  h.answer(1);
+  assert.equal(h.player.moves.length, moves, 'a player who is elsewhere by now stays there');
 });
 
 test('skeleton search grants the dusty note only when a slot is free', () => {

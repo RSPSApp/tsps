@@ -24,7 +24,7 @@ const READING_SCROLLS = Object.entries(scrolls)
   .filter(([name]) => !name.startsWith("_"))
   .map(([name, entry]) => ({ name, ...entry }));
 
-/** The indexed books (680), with a contents page: the Cocktail guide (rsprox recording, every page turned). */
+/** The indexed books (680), with a contents page: the Cocktail guide (rsprox recording, every page turned), the Brewin' guide (docs/reading-books.md). */
 const INDEXED_BOOKS = Object.entries(indexedBooks)
   .filter(([name]) => !name.startsWith("_"))
   .map(([name, { title, spreads, index }]) => ({ name, title, spreads, spreadOf: (entry) => index[entry] }));

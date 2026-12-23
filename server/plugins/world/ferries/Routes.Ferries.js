@@ -2,7 +2,7 @@
  * What starts a ferry (plugins/world/data/ferries.json): a ferryman's right-click option, a loc's
  * option (the Fremennik boat to Ungael, rsprox 229/2334, once Dragon Slayer II shows its Travel), a
  * transcript's travel step (or its boarding message, for Jardric's rowboat), a line a ferryman ends on (Veos's and Captain Bentley's talk has no
- * travel step), and `ferries:travel` { player, route } from quest plugins that own a crossing.
+ * travel step), and `ferries:travel` { player, route, npc | from } from quest plugins that own a crossing.
  *
  * The Monks of Entrana search the player first. Live (rsprox 224/1441, 230/312): Take-boat with a
  * forbidden item plays the transcript's "NO WEAPONS OR ARMOUR are permitted on holy Entrana..."
@@ -10,6 +10,7 @@
  * The transcript's conditions are answered the same way, plus its impling jar and supply crate.
  */
 const Common = require("./Common.Ferries");
+const { maySetOff, stillThere } = require("../LastClick");
 const Voyages = require("./Voyages.Ferries");
 
 const ENTRANA_ROUTE = "entrana";
@@ -187,6 +188,31 @@ function stepRoute(step, event) {
   return step;
 }
 
+/**
+ * The last click of a ferryman's talk is one on his travel option: it walks up to him if he has stepped aside, and what
+ * stops the option stops it, also if he has wandered further off while the player stayed where the talk began
+ * (`startedOn`, as on a dialogue event). Ours: a player further away than that isn't walked back, as the option would do.
+ * `stay`: a scene timed from that click starts where the player stands, without the walk. `from`: the tile the player
+ * has to be on, where nobody stands by: a boat, or a talk a quest starts itself (its `startedOn` does then too). False
+ * when nothing comes of it, as without an NPC or a tile.
+ */
+function besideFerryman({ player, npc = null, from = null, startedOn = null, stay = !!from || !npc }, action) {
+  const place = { npc, from: from ?? startedOn };
+  if (stay) {
+    if (!maySetOff(player, place)) return false;
+    action();
+    return true;
+  }
+  if (player.busy() || !stillThere(player, place)) return false;
+  const queue = player.getMovementQueue();
+  let there = false;
+  queue.walkToEntity(npc, () => {
+    there = true;
+    if (!player.busy()) action();
+  });
+  return there || queue.getMobility().canMove();
+}
+
 /** A transcript's travel step (or the message that starts the Sailor's and the Gunnars' trips). */
 function transcriptStep(event) {
   if (event.handled || !Object.hasOwn(Common.data.steps, event.stepId ?? "")) return;
@@ -195,8 +221,23 @@ function transcriptStep(event) {
   const { player } = event;
   event.handled = true;
   event.end = true;
+  besideFerryman(event, () => sailAsAsked(event, route, fare));
+}
+
+function sailAsAsked(event, route, fare) {
+  const { player } = event;
   if (Common.travelling(player)) return;
+  // A ferryman who doesn't take them yet says so in the option's words.
+  const option = Common.data.ops.find((entry) => entry.route === route && entry.npc === definitionName(event));
+  if (Common.data.gates[option?.gate]?.refusal && !Common.passes(player, option.gate)) {
+    Common.playTranscript(player, Common.speaker(event), { variant: Common.refusal(player, option.gate, option.npc), exact: true });
+    return;
+  }
   if (fare ? !payFare(player, route, fare) : !Voyages.canGo(player, route)) return;
+  if (option?.check === "entrana") {
+    takeEntranaBoat(player, event);
+    return;
+  }
   sail(player, route);
 }
 
@@ -260,7 +301,7 @@ function sailAfterLine(event) {
     const previous = event.after;
     event.after = () => {
       previous?.();
-      sail(event.player, route);
+      besideFerryman(event, () => sail(event.player, route));
     };
   }
 }
@@ -274,15 +315,38 @@ function talkVariant(event) {
   const entries = Common.data.talk?.[definitionName(event)];
   if (!entries) return undefined;
   const gameval = Common.npcGameval(event.npc, event.npcId);
-  const entry = entries.find((candidate) => candidate.from === gameval);
-  if (!entry || !Common.passes(event.player, entry.gate)) return undefined;
-  return entry.variant;
+  // A dock may have several, the first whose gate is open (the Sangvesti scout's first and later talks).
+  return entries.find((candidate) => candidate.from === gameval && Common.passes(event.player, candidate.gate))?.variant;
 }
 
-/** `ferries:travel` { player, route }: a quest plugin hands its crossing over. */
+/**
+ * `ferries:beside` { player, npc | from, startedOn?, stay?, action }: a quest's own trip, asked for with the last click of
+ * `npc`'s talk, under the rules of a ferryman's ({@link besideFerryman}). `handled`: false when it doesn't go; `walking`: true while the
+ * player is still on the way to the NPC.
+ */
+function besideEvent(request) {
+  if (!request?.player) return;
+  let started = false;
+  request.handled = besideFerryman(request, () => {
+    started = true;
+    request.action();
+  });
+  request.walking = request.handled && !started;
+}
+
+/**
+ * `ferries:travel` { player, route, npc | from, startedOn? }: a quest plugin hands its crossing over. `handled`: true when it goes, false
+ * when it doesn't. The crossing is the last click of a talk, as `ferries:beside`; a boat clicked directly or a quest's scene
+ * gives the player's own tile as `from` (tileOf in LastClick.js). Without either it doesn't go.
+ */
 function travelEvent(request) {
   if (!request?.player) return;
-  request.handled = sail(request.player, request.route);
+  const { player, npc, from, startedOn, route } = request;
+  let sailed = null;
+  const trip = { player, npc, from, startedOn, action: () => { sailed = sail(player, route); } };
+  besideEvent(trip);
+  request.handled = sailed ?? trip.handled;
+  request.walking = trip.walking;
 }
 
 function attach(api) {
@@ -297,6 +361,7 @@ function attach(api) {
   api.onCustomEvent("npc-dialogue:choice", rememberChoice);
   api.onCustomEvent("npc-dialogue:line", sailAfterLine);
   api.onCustomEvent("ferries:travel", travelEvent);
+  api.onCustomEvent("ferries:beside", besideEvent);
 }
 
-module.exports = { attach, npcOption, talkVariant, locOption, transcriptStep, answerEntrana, answerHere, answerCondition, contraband, sailAfterLine, rememberChoice, travelEvent };
+module.exports = { attach, besideFerryman, npcOption, talkVariant, locOption, transcriptStep, answerEntrana, answerHere, answerCondition, contraband, sailAfterLine, rememberChoice, travelEvent };

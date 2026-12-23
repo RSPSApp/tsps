@@ -90,6 +90,8 @@ module.exports = function registerMorrigansJavelinSpecialAttack(api) {
 
     static decrementThrownWeapon(player, amount) {
       const item = player.getEquipment().get(Equipment.WEAPON_SLOT);
+      // Wiki: the Bounty Hunter one has unlimited throws (BountyHunterWeapons.plugin.js keeps it on an ordinary throw).
+      if (item.getId() === ItemIdentifiers.MORRIGANS_JAVELIN_BH_) return;
       item.decrementAmountBy(amount);
 
       if (item.getAmount() <= 0) {

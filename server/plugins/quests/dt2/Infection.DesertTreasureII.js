@@ -294,6 +294,7 @@ module.exports = function createInfection(api, ctx) {
         process(p);
         if (inChapter(p, "vardorvis")) disturb(p);
       }
+      canAttack(attacker, target) { return ctx.canAttack?.(attacker, target); }
     }
     return new StranglewoodInfectionArea([new api.core.Boundary(BOUNDS[0], BOUNDS[1], BOUNDS[2], BOUNDS[3], 0)]);
   }

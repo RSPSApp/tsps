@@ -146,6 +146,7 @@ function ensureSleeper(area) {
   // The crater brings her back (here, as soon as she is gone, as captured); her own respawn
   // timer would add a second one.
   sleeper.__skipDefaultRespawn = true;
+  sleeper.__vorkathCrater = area;
   area.add(sleeper);
 }
 
@@ -212,6 +213,7 @@ function attach(pluginApi) {
 
 module.exports = {
   attach,
+  OUTSIDE_TILE,
   insideCrater,
   refuseGuardian,
   canEnter,

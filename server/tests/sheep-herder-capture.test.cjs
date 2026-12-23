@@ -380,6 +380,76 @@ test('Left alone the sheep stands a while, then walks home by itself', async (t)
   assert.deepEqual(at(npc), OPEN_GRASS);
 });
 
+test('A nudged sheep waits for the first open side, though another is free (2ffabf3c62dd482587cd002761c781e9 t28652 to t28655)', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const open = (tile, step) => core.RegionManager.canMovestart(loc(...tile), loc(tile[0] + step[0], tile[1] + step[1]), 1, 1, null);
+  const tile = [2609, 3342];
+  assert.deepEqual([[0, -1], [1, 0], [-1, 0]].map((step) => open(tile, step)), [false, true, true], 'control: blocked south, open east and west');
+  const f = actor(t);
+  const npc = sheepAt(f, 6179, tile), other = sheepAt(f, 6179, [2610, 3342]);
+  stand(f, 2609, 3343);
+  await prod(f, npc);
+  turn(f, 4);
+  assert.deepEqual(at(npc), tile, 'it waits for the sheep to its east');
+  other.setLocation(loc(2611, 3343));
+  turn(f);
+  assert.deepEqual(at(npc), [2610, 3342], 'and steps there once that one has left');
+  turn(f, 4);
+  assert.deepEqual(at(npc), [2610, 3342], 'one tile');
+});
+
+test('A sheep waits for whoever stands in its way, and finishes its four tiles once they have left (93ca230a5cb74b7a9a70a1184af3e23b t455 to t461)', async (t) => {
+  t.mock.method(Math, 'random', () => 0.99);
+  const [x, y] = OPEN_GRASS;
+  for (const tile of [1, 2, 4]) {
+    const f = actor(t), other = actor(t, { spot: [x + tile, y] });
+    const npc = sheepAt(f, 6179, OPEN_GRASS);
+    stand(f, x - 1, y);
+    await prod(f, npc);
+    const path = [];
+    for (let i = 0; i < 8; i++) {
+      turn(f);
+      path.push(at(npc)[0] - x);
+    }
+    assert.deepEqual([...new Set(path)].at(-1), tile - 1, `stops before the player: ${path}`);
+    assert.equal(at(npc)[1], y, 'and is not nudged aside');
+    stand(other, x, y - 4);
+    for (let i = tile; i <= 4; i++) { turn(f); assert.deepEqual(at(npc), [x + i, y]); }
+    turn(f, 3);
+    assert.deepEqual(at(npc), [x + 4, y], 'four tiles in all');
+    for (const sheep of f.sheep) core.World.getNpcs().remove(sheep);
+  }
+});
+
+test('A sheep held up by another player can be prodded another way, and still turns for home', async (t) => {
+  let roll = 0.99;
+  t.mock.method(Math, 'random', () => roll);
+  const [x, y] = OPEN_GRASS;
+  const f = actor(t);
+  actor(t, { spot: [x + 2, y] });
+  const npc = sheepAt(f, 6179, OPEN_GRASS, [x - 6, y]);
+  npc.getMovementCoordinator().setRadius(3);
+  stand(f, x - 1, y);
+  await prod(f, npc);
+  turn(f, 4);
+  assert.deepEqual(at(npc), [x + 1, y]);
+  stand(f, x + 1, y - 1);
+  await prod(f, npc);
+  turn(f, 6);
+  assert.deepEqual(at(npc), [x + 1, y + 4]);
+  stand(f, x, y + 4);
+  actor(t, { spot: [x + 2, y + 4] });
+  await prod(f, npc);
+  turn(f, 3);
+  assert.deepEqual(at(npc), [x + 1, y + 4]);
+  stand(f, x - 4, y - 4);
+  roll = 0.03;
+  turn(f);
+  roll = 0.99;
+  turn(f, 2);
+  assert.ok(at(npc)[0] < x + 1, `on its way home, at ${at(npc)}`);
+});
+
 /** A loose sheep prodded once where it stands, then let go: `ticks` of its own walk. */
 async function letGo(t, f, npc) {
   let roll = 0.99;

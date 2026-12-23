@@ -136,7 +136,7 @@ test('reapplying resets to the new value; death cures it; an inoculation bracele
   ticks(31);
   assert.equal(drained(f.player), before, 'the bracelet stops the drain');
   assert.equal(f.splats.at(-1)[0], 0);
-  PM.emitPlayerDeath({ player: f.player, killer: null, handled: false });
+  emit('player:died', { player: f.player, killer: null, itemsLost: true, area: null });
   assert.equal(f.value(), 0, 'death cures it');
   // A saved 30 comes back on login and keeps stepping.
   const again = setup('diseasemisc2');

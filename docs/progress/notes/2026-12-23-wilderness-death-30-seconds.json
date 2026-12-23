@@ -1,8 +1,0 @@
-{
-  "item": "Combat, prayers & spellbooks/Death mechanics",
-  "note": "2026-12-23, branch fix/wilderness-death-30-seconds (refs https://github.com/RSPSApp/tsps/issues/6002): a player who dies in the Wilderness more than 30 seconds after their last fight with another player (hit or hurt by one, or attacking one) has a PvM death: nothing breaks, the items go to the grave and none to the player still credited with the kill, whose loot keys and the entry fees of the Revenant Caves and the Wilderness boss lairs follow. Before, it was a PvP death for the whole 60 seconds of kill credit. Source: the official post of 27 May 2026 (Changes to Sailing & LMS Rewards Eligibility). Verified by server/tests/wilderness-escape-death.test.cjs (real logins, hits, attacks and deaths; docs/items-kept-on-death.md, Long after the last fight). Not covered: a PvP world's ground outside the Wilderness and Bounty Hunter's arena keep their own rule, the Items Kept on Death screen goes by its own toggles, and a death in the Revenant Caves without any player damage, a PvP death by the Wiki, stays a PvM one. Task statuses unchanged.",
-  "implementedIn": [
-    "server/plugins/areas/RevenantCaves.plugin.js",
-    "server/plugins/bosses/wildernessbosses/Caves.WildernessBosses.js"
-  ]
-}

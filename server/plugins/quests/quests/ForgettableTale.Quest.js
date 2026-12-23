@@ -890,7 +890,8 @@ module.exports = function registerForgettableTaleQuest(api) {
       // Mid-sentence, as the transcript writes it ("Get me... [item]."). The line comes once per talk and before his
       // question for the item, so the request only changes here.
       event.text = raw.replace(/\[item\]/g, itemName(renewRequestedItem(player)).toLowerCase());
-    } else if (raw.includes("[company name]")) {
+    } else if (raw.includes("[company name]") && event.playing?.page === PAGE) {
+      // The Giant Dwarf's directors say these words too and fill in their own company.
       event.text = raw.replace(/\[company name\]/g, companyName(player));
     }
 

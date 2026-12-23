@@ -61,6 +61,7 @@ The NPC flag is one bit a tile, not a count of who stands there.
 | Animated armours | not recorded |
 | The Mimic | not recorded |
 | Callisto, Venenatis, Vet'ion, Chaos Elemental, Chaos Fanatic, Crazy archaeologist, Scorpia | Venenatis over a standing player (3377 tick 920) |
+| Maniacal monkey, the Hunter creature (7212) | not recorded |
 
 None of them steps onto its own target: a chase ends beside it.
 
@@ -173,7 +174,7 @@ ticks 627 and 1146). The Wiki does not say which monsters it stops, so the recor
 - Full flag for the bearded monkey guards and the Elder Guard on Ape Atoll, the Stranger and
   Vanstrom Klause in Canifis and the sitting desert bandits (osrs-docs): which spawns they are
   is not settled.
-- Chambers of Xeric NPCs and Hunter creatures as excluded NPCs (osrs-docs). Chinchompas were
+- Chambers of Xeric NPCs and the other Hunter creatures as excluded NPCs (osrs-docs). Chinchompas were
   recorded walking onto a standing player (323 of 636).
 - The Sulphur Mine's clouds, which players do not stop but NPCs do: not spawned, so there is no
   opt-out for players alone.

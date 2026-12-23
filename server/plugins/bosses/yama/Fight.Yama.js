@@ -74,6 +74,8 @@ class Fight {
     this.hudShown = false;
     this.over = false;
     this.stopped = false;
+    /** Counts the kill, from Yama's fall until it is counted. */
+    this.countKill = null;
   }
 
   /** Runs `action` `ticks` ticks into the fight. */
@@ -313,11 +315,15 @@ class Fight {
     Hits.holdRun(this.player, false, Common.data.specials.meteor.noRun.varp);
     this.placeFlames(Common.data.fight.flames.open);
     const ticks = Common.core.World.getProcessCycle() - this.startTick;
-    this.at(kill.throneTicks, () => {
-      sender.sendVarbit(varbits.throneState, 0);
+    this.countKill = () => {
+      this.countKill = null;
       Contracts.fulfil(this);
       this.count(ticks);
       CombatAchievements.award(this, ticks);
+    };
+    this.at(kill.throneTicks, () => {
+      sender.sendVarbit(varbits.throneState, 0);
+      this.countKill?.();
       const throne = this.session.throne;
       throne?.performAnimation(new Common.core.Animation(kill.throneAnim));
       throne?.performGraphic(Hits.graphic(kill.throneSpot));
@@ -394,9 +400,13 @@ class Fight {
     this.session.fight = null;
   }
 
-  /** The fight ends without a kill (death, escape, the domain closing). */
+  /**
+   * The fight ends (death, escape, the domain closing). A Yama who has already fallen is a kill, also for a player who
+   * dies with him: it counts here if it has not yet (docs/npc-drops.md, "A kill as its player dies").
+   */
   stop() {
     if (this.stopped) return;
+    if (this.player.isRegistered?.()) this.countKill?.();
     this.stopped = true;
     this.events = [];
     // The hold of a landing or a fall goes with the events that would lift it.

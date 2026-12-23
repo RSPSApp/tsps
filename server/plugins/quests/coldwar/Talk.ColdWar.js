@@ -9,6 +9,7 @@
  */
 const { startTranscript, questStartMessage } = require("../QuestRuntime");
 const { STAGE, ATTRIBUTE } = require("./State.ColdWar");
+const { talkMaySetOff } = require("../../world/LastClick");
 
 const PAGE = "Cold War";
 const LARRY_PAGE = "Larry";
@@ -20,6 +21,8 @@ const playerSays = (text) => ({ player: text });
 const menu = (prompt, options) => ({ type: "choice", ...(prompt ? { prompt } : {}), options });
 const END = { type: "end" };
 const run = (fn) => ({ type: "action", id: RUN_ID, text: "", run: fn });
+/** Larry's boat or teleport, on the last click of his talk (LastClick.js). */
+const trip = (fn) => ({ type: "action", id: RUN_ID, text: "", trip: fn });
 const wait = (fn) => ({ type: "action", id: RUN_ID, text: "", wait: fn });
 
 /** The steps up to (and with) the top-level step `id`. */
@@ -48,6 +51,18 @@ function branch(steps, id) {
 function from(steps, text) {
   const index = steps.findIndex((step) => String(step?.text ?? step?.player ?? step?.npc ?? "").startsWith(text));
   return index < 0 ? steps : steps.slice(index);
+}
+
+/**
+ * After "That's crazy!" the player asks "What do you think we should do now?" and the Wiki's page stops there, with no end
+ * mark: Larry's answer stands only under the other option. Both options get it, or the first could never move the quest on.
+ */
+function bothHearThePlan(steps) {
+  return steps.map((step) => {
+    if (step?.type !== "choice") return step;
+    const plan = from(step.options.at(-1).steps, "We need to get closer to the penguins.");
+    return { ...step, options: step.options.map((option) => option.steps.includes(plan[0]) ? option : { ...option, steps: [...option.steps, ...plan] }) };
+  });
 }
 
 /** Deep map over steps (and option and condition bodies). */
@@ -113,7 +128,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
   }
 
   const icebergPrompt = (event, prompt, onYes) => menu(prompt, [
-    { text: "Yes", steps: [run((player) => { onYes?.(player); toIceberg(event); })] },
+    { text: "Yes", steps: [trip((player) => { onYes?.(player); toIceberg(event); })] },
     { text: "No", steps: [playerSays("No.")] },
   ]);
 
@@ -239,11 +254,11 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
     if (place === "rellekka") {
       options.push({ text: "I'd like to travel to the iceberg.", steps: [
         npcSays("On the way I'll tell you how I learned to teleport. Well, this one time I got stuck in a wall..."),
-        run(() => scenes.sail(player, true)),
+        trip(() => scenes.sail(player, true)),
       ] });
     } else {
       options.push(penguins);
-      if (place === "iceberg") options.push({ text: "I'd like to travel to Rellekka.", steps: [run(() => scenes.sail(player, false))] });
+      if (place === "iceberg") options.push({ text: "I'd like to travel to Rellekka.", steps: [trip(() => scenes.sail(player, false))] });
     }
     if (place !== "iceberg" && !owns(player, ITEM.BOOK)) options.push(book);
     script(event, [menu(null, options)]);
@@ -287,7 +302,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
     }
     if (value === STAGE.OBSERVED) {
       // t485-508: the plan, and the stage on Larry's last line.
-      return play(event, "first-trip-to-the-iceberg-after-observing-the-penguins", (steps) => mapSteps(steps, (step) => {
+      return play(event, "first-trip-to-the-iceberg-after-observing-the-penguins", (steps) => mapSteps(bothHearThePlan(steps), (step) => {
         if (textOf(step).startsWith("We can't discuss it here")) return [step, run(() => state.advance(player, STAGE.OBSERVED, STAGE.PLAN))];
         return undefined;
       }));
@@ -361,7 +376,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
         return script(event, [
           npcSays("What did you do, lose your spade? You need to finish the bird hide. Use the boat to get back to the iceberg, post haste!"),
           menu("Do you want to use the boat?", [
-            { text: "Yes", steps: [npcSays("On the way I'll tell you the 42 ways penguins can torture you using a feather... "), run(() => scenes.sail(player, true))] },
+            { text: "Yes", steps: [npcSays("On the way I'll tell you the 42 ways penguins can torture you using a feather... "), trip(() => scenes.sail(player, true))] },
             { text: "No", steps: [playerSays("No.")] },
           ]),
         ]);
@@ -405,7 +420,7 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
           ? playerSays("The Lumbridge penguins won't talk to me without some stupid secret phrase. These penguins are crazy!") : step));
         if (atZoo) return lead;
         return [...lead, ...steps.slice(3), menu("Are you ready to go to the Zoo?", [
-          { text: "Yes", steps: [run(() => scenes.teleport(player, scenes.ZOO))] },
+          { text: "Yes", steps: [trip(() => scenes.teleport(player, scenes.ZOO))] },
           { text: "No", steps: [playerSays("No.")] },
         ])];
       });
@@ -880,6 +895,9 @@ module.exports = function createTalk(api, ids, state, suit, scenes, quest) {
     if (event.step?.id !== RUN_ID) return;
     event.handled = true;
     if (typeof event.step.run === "function") event.step.run(event.player);
+    else if (typeof event.step.trip === "function") {
+      if (talkMaySetOff(event)) event.step.trip(event.player);
+    }
     else if (typeof event.step.wait === "function") event.wait = event.step.wait;
   }
 

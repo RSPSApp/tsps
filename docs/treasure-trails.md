@@ -306,6 +306,30 @@ assumption.
 - **Three Ancient Wizards** (master digs, Wiki "Ancient Wizard": "a three-on-one fight"): the fight
   code summons every NPC the cache's encounter lists. The dig gives the clue only once all of them
   are dead, and leaving dismisses all three.
+- **The Brassican Mage** (master digs, `Mage.TreasureTrails.js`; rsprox 1034 ticks 3662-3744 and
+  3764-3816, 3929 ticks 1111-1142 and 1153-1182, 3931): it calls out "Vegetate!", "Grow up or leave.",
+  "Rest in cabbage!" or "Die deliciously!" as it appears, with no smoke puff and no hint arrow. The last
+  line is in the Wiki's transcript and in rsprox 1768 (a Leagues world; ticks 4545, 11532, 12879 and 13056, as
+  the maintainers read them), the others are in the normal-world recordings. It throws a cabbage every
+  3 ticks from up to 10 tiles; the hitsplat shows 1 to 3 ticks later, with the cabbage's landing.
+  - **Where:** a random free tile up to 5 away in the player's sight (recorded: 5, 5, 2, 1, 2, 1 and 3
+    tiles) that the player can walk to. That each tile is as likely, and the walking, is ours: without it 22 of
+    the 58 free tiles in sight at the strange device's spot 3769, 3383 have no way there.
+  - **First throw:** the tick after it appears (1034 tick 3765, 3929 tick 1154). In the five other recorded
+    summons live throws on the tick it appears; no rule for that is known, so ours does not.
+  - **Protection prayers** do not work on it (rests on Wiki "Brassican Mage": "They attack with Typeless
+    Magic and as such it cannot be nullified by protection prayers.", and `monsters-complete.json`; no
+    public recording shows one used).
+  - **Leaving:** it goes the tick after the player is 15 tiles from where they dug, or on another floor.
+    Recorded: still there at 14 (1034 tick 3742, 3929 tick 1140), gone after 16 (1034 tick 3744, 3929
+    tick 1142). The exact live rule is unknown (no public recording shows distance 15 from the dug tile,
+    dug tile vs clue target, or a floor change); 15 tiles from the dug tile and leaving on another floor
+    are our choices. In 1768 (Leagues, the maintainers' reading) it is gone when a teleport cast at tick 11531
+    has taken the player away, at 11534. It still makes a throw due on that tick (1034 tick 3744). A cabbage in the air still
+    lands on a player who walked off, not on one who teleported (that part is ours).
+  - **Digging again** summons another once it has left (1034 tick 3764, 3929 tick 1153), or once a living
+    mage has lost its target (ours). While a dug-up guardian or a double agent dies, a dig or the emote brings
+    no second one, so the kill counts once its death ends (ours).
 - **Falo the Bard** (master, `Falo.TreasureTrails.js`, Wiki and Transcript:Falo the Bard):
   - **The song:** "Falo the bard wants to see you." sends the player to him. He sings one of his
     songs (`cluehelper_clue_falobard`), kept with the clue, so he sings the same one until it is
@@ -319,15 +343,21 @@ assumption.
 - **Hot/cold** (`HotCold.TreasureTrails.js`; Wiki "Strange device", Transcript:Jorral; messages
   from live captures, rsprox.net):
   - **Jorral:** without Making History he refuses ("Stop! I can't help you unless you help me out
-    first."). Without a device he hands one over ("Jorral hands you the strange device.", or "You
-    should make some room for it before I can give you it."). Either way the clue then holds a
-    random master hot/cold target.
+    first."). Without a device he is shown the clue, asks about the enchanted key ("Yes, I do." /
+    "No, I don't.") and hands one over ("Jorral hands you the strange device."), or ends with "You
+    should make some room for it before I can give you it." (rsprox 1034 ticks 2338-2655). The clue
+    gets a random master hot/cold target when he hands the device over, not after that refusal. A
+    player who already has the device gets the target from the first Feel or from his advice (rsprox
+    1034 ticks 2770-2772), and need not go back to him for a new clue (rsprox 3929 tick 783, 3931
+    ticks 3736 and 3958). Feel does not check Making History; that is an inference, as the device
+    normally comes from him after it.
   - **Feel:** "The device is warm." the first time, then "…, and warmer than last time.", "…, but
     colder than last time." or "…, and the same temperature as last time.". Beginner's bands are the
     Wiki's master table. Each feel deals 3-8 damage (Wiki) with "The power of the strange device
     hurts you in the process.".
-  - **Without a target:** with no master clue, "This device won't function yet."; with one that has
-    no target, "The strange device is inactive.".
+  - **Without a hot/cold clue:** "The strange device is inactive." with no master clue (rsprox
+    1042 ticks 31 and 131), and also with a master clue on another kind of step (inference; no public
+    recording shows that case).
   - **The dig:** inside the target's 9x9 square, the dig first summons its fight (a Brassican Mage
     or three Ancient Wizards); once they're beaten, digging again says "The strange device cools as
     you find your treasure." and gives the next clue. The device is kept (Wiki).
@@ -337,8 +367,10 @@ assumption.
   - **Torn parts:** each part gives its own torn part (1, 2 or 3, by its place on the clue). Dig
     parts say "You find a torn part of a clue scroll."; NPCs speak their transcript ("Here you
     go."), hand it over with "You are handed a torn part of a clue scroll.", then their
-    compliment. With no space they say "Hey, I have something for you but you don't have any space
-    for it!".
+    compliment (Juna's too, rsprox 3929 tick 2187). The part comes with the last line before that
+    box (inferred for the NPCs no public recording shows), and the recorded lines have their recorded
+    chatheads (`RECORDED` in `Parts.TreasureTrails.js`). With no space they say "Hey, I have
+    something for you but you don't have any space for it!".
   - **A lost part:** a destroyed or lost part is given again by solving its part again (Wiki: "You'll
     have to solve another clue to re-obtain it"). While it is still carried or banked, its NPC talks
     as normal, and its dig says "You distinctly remember already finding a torn clue scroll part
@@ -362,27 +394,35 @@ assumption.
     - Inspect: "There must be more parts to this. If I can combine them together...".
 - **Watson** (`Watson.TreasureTrails.js`; Wiki "Watson"; the exchange from live captures):
   - **Handing over:** using an easy, medium, hard or elite clue on him asks "Hand over <tier>
-    clue." / "Cancel.". He takes it ("You hand over the clue scroll to Watson.") and remembers the
+    clue." / "Cancel.". He takes it (a box with a master clue, "You hand over the clue scroll to
+    Watson."; two of them for several clues, rsprox 3929 tick 123, 3931 tick 2930) and remembers the
     tier (attribute `treasure-trails:watson-<tier>`, varbits `trail_watson_*`). A repeat says "You
     have already given Watson a clue scroll of that tier.".
     - His Talk-to menu shows "I have something for you." while a clue scroll is carried: the tiers he
-      hasn't had, one by one or "Hand over all." (rsprox 3931).
+      hasn't had, one by one or "Hand over all." (rsprox 3931). With that option his menu has two pages,
+      three to a page, with "More options..." and "Previous options..." (ticks 2914 and 2921).
+    - A single clue that leaves him short of four gets "Thank you very much." (Transcript:Watson).
   - **Check:** says which tiers he still needs ("I still need a medium clue from you before I give
     you a master clue scroll."). The option comes with the first talk, which answers "Who are you?"
     and sets `trail_watson_spoken` (attribute `treasure-trails:watson-spoken`); a player who has
     already handed him a clue has it too. Astral Contact gives the same answer (rsprox 4045 tick 716).
   - **All four in:** "Nice work …, I've had one of each lower tier clue scroll from you." and a
-    master clue, a box after X Marks the Spot.
+    master clue, a box after X Marks the Spot. His options follow (rsprox 3931 tick 2934).
     - He keeps the four while the player can't be given another master clue (Wiki "Watson") and says
       so. The next Talk-to or Check with room for one hands it over.
     - Ours: a full inventory waits the same way, with "You don't have enough space for it.".
-    - Not done: his answers about the noticeboard are missing from the dialogue data, so his menu
-      leaves that question out.
+  - **The noticeboard:** his answers are missing from the dialogue data, so they are in
+    `Watson.TreasureTrails.js` (rsprox 2804 ticks 5081-5098). They end with the S.T.A.S.H blueprint for 500
+    coins (tick 5100). His refusals and his answer to "No" are Transcript:Watson's.
   - **A master clue used on him:** "Sorry [player name]. That scroll is for you, not me." (or his
     Sherlock joke).
 - **Master Sherlock:**
-  - **The task:** the master clue reads the task. It counts when done with the clue held, and
-    Sherlock then gives the next clue.
+  - **The task:** the master clue reads "Show this to Sherlock." until he has been spoken to, then
+    the task, struck through once done. It counts only after he has set it, when done with the clue
+    held, and he then gives the next clue ("You've been given a new clue!") or the casket. Before it
+    is done he says "Come back to me when you've completed your challenge." (rsprox 1034 ticks
+    1404-1901, 1035 ticks 363-381 and 486-554). Ours: a talk before continuing past his first line
+    repeats that line (no public recording shows this).
   - **Supported tasks:** 19 of the 27 are detected by the same JSON. The data gains several worn
     slots (prospector, angler, lumberjack, graceful by name for its recolours) and areas (the Slayer
     Tower demons, the Ardougne market).
@@ -705,7 +745,8 @@ PR #890 review verification independently decoded RSProx recordings
   Laidee Gnonock where they stand after their quests.
 - `tests/treasure-trails-watson-native.test.cjs` drives Watson by native packets with every plugin loaded: the first
   talk, no room for a master clue and then room, a save that already gave him all four, a full inventory, the
-  hand-over menu and Astral Contact.
+  hand-over menu and Astral Contact. It tries every mix of tiers given and carried, with and without room, checks
+  the boxes and chatheads the client is sent, and buys the S.T.A.S.H blueprint.
 - `tests/treasure-trails-outfits-native.test.cjs` performs the two emotes that accept several outfits in each of them,
   and in a mix, and stores each in its STASH unit.
 - `tests/treasure-trails-elite.test.cjs` covers all 124 elite steps. It checks:
@@ -743,7 +784,7 @@ PR #890 review verification independently decoded RSProx recordings
 
 - The master test also covers PR B:
   - Jorral's three cases and the device given once;
-  - every feel message, the damage and both inactive messages;
+  - every feel message, the damage and the inactive message (with no master clue or another step);
   - the hot/cold dig's fight, the cooling line and the next clue;
   - three-part reading and striking;
   - each part kind's torn part and NPC words;

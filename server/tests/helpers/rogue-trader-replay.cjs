@@ -6,6 +6,7 @@
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const fs = require('node:fs');
+if (!process.env.PLAYER_SAVE_DATABASE_PATH) require('./isolated-plugin-runtime.cjs')('rogue-trader');
 const { Server } = require('../../dist/Server');
 const { CachePipeline } = require('../../dist/game/cache/CachePipeline');
 const { PluginManager: PM } = require('../../dist/plugins/PluginManager');

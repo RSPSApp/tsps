@@ -1,9 +1,12 @@
 /** Getting Ahead: recorded dialogue boundaries, crafting, encounter and final inspection.
 * RSProx1692 (rev226); current-cache ids. See docs/p2p-kourend-parity.md.
 */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerGettingAheadQuest(api) {
   const { Animation, Boundary, ChatType, ItemStatementDialogue, CountdownTask, TaskManager, TemplatedInstanceArea, StatementDialogue, DialogueChainBuilder, ActionDialogue, GameObject, ObjectManager, ItemIdentifiers, Location, NpcIdentifiers, ObjectIdentifiers, Skill, MeleeCombatMethod, Graphic, HitDamage, HitMask, PrivateArea, Equipment } = api.core;
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { closeSideTabs, reopenSideTabs } = require("../QuestScenes");
   const PAGE = "Getting Ahead";
   const GORDON_PAGE = "Gordon";
   const MARY_PAGE = "Mary (Kebos Lowlands)";
@@ -786,6 +789,9 @@ module.exports = function registerGettingAheadQuest(api) {
           if (actions.get(player) !== token) {
             return;
           }
+          if (died(player)) {
+            return;
+          }
           player.moveTo(new Location(CAVE_INSIDE_TILE.x, CAVE_INSIDE_TILE.y, 0));
           advanceTo(player, STAGE_LAIR_ENTERED);
           ensureHeadlessBeast(player);
@@ -1058,6 +1064,7 @@ module.exports = function registerGettingAheadQuest(api) {
         actor.getMovementQueue().setBlockMovement(false);
         actor.setUntargetable(false);
         actor.getPacketSender().sendCameraUnlock(false).sendCameraReset().closeSubInterface(FLOATER_UID);
+        reopenSideTabs(actor);
       }
       super.postLeave(actor, logout);
     }
@@ -1074,6 +1081,7 @@ module.exports = function registerGettingAheadQuest(api) {
     player.getMovementQueue().reset().setBlockMovement(true);
     player.setUntargetable(true);
     fade(player, true);
+    later(scene, 2, () => closeSideTabs(player)); // rev 226 1642-1659, rev 242 27713-27730: 17 ticks, two after the fade
     later(scene, 3, () => {
       player.moveTo(scene.sourceTile(1239, 3681));
       scene.enter(player);

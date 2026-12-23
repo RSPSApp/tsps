@@ -1,0 +1,4 @@
+{
+  "item": "Clues, achievements & collections/Combat achievements",
+  "note": "2026-12-23, branch fix/combat-achievement-rules: Not So Great After All and Hitting Them Where It Hurts go by what dealt the killing hit, so another spell cast with a demonbane weapon in hand or a cannonball no longer counts. Perfect Phosani's Nightmare is lost as her spores infect the player, not at the first slowed attack, and says why once a fight (rsprox 553, 554 and 1156). Verified by server/tests/kings-and-single-boss-combat-achievements.test.cjs, server/tests/nightmare-combat-achievements.test.cjs (real fights) and docs/combat-achievements.md. Existing task statuses are unchanged."
+}

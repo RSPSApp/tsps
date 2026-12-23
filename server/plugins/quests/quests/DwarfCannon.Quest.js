@@ -5,7 +5,8 @@
  * indexed); this plugin supplies the by-stage variant selector, the prose-condition answers, the
  * item hand-outs and the object legs. What live sends and when is from rsprox captures: local
  * 1001565 (rev 241, start to finish), 1001618 (rev 241) and 1002239 (rev 242, start to Lollk);
- * docs/quests/dwarf-cannon/README.md has the facts.
+ * docs/quests/dwarf-cannon/README.md has the facts. The lines' chat animations are data
+ * (dwarfcannon/data/chat-animations.json, from rsprox.com recordings).
  *
  * The saved stage is varp 0 (`mcannon`) as live sets it:
  *   1 started (Lawgof's "That's the spirit!"), 2 railings reported ("Excellent! I have two men
@@ -30,6 +31,7 @@ module.exports = function registerDwarfCannonQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
 
   const PAGE = "Dwarf Cannon";
+  const CHAT_ANIMATIONS = require("../dwarfcannon/data/chat-animations.json").variants;
   const LAWGOF_PAGE = "Captain Lawgof";
   const LAWGOF = NpcIdentifiers.CAPTAIN_LAWGOF;
   const LOLLK = NpcIdentifiers.LOLLK;
@@ -81,6 +83,8 @@ module.exports = function registerDwarfCannonQuest(api) {
   const START_LINE = /^That's the spirit!/;
   const REPORT_LINE = /^Excellent! I have two men there/;
   const NULODION_ACCEPTED_LINE = "Okay, I'll see what I can do.";
+  const CANNON_PRAISE_LINE = "That's fantastic, well done!";
+  const CANNON_VERDICT_LINE = /^Well I don't believe it/;
   const TAKE_REMAINS_LINE = "I had better take these remains.";
 
   // Locs (cache osrs-242).
@@ -100,8 +104,9 @@ module.exports = function registerDwarfCannonQuest(api) {
   // Captured timings and ids.
   const LADDER_ANIMATION = 828; // human_reachforladder
   const CHATNEU1 = 588; // the intact railing's player head
-  const MUDPILE_ANIMATION_TICKS = 2; // from arrival
-  const MUDPILE_MOVE_TICKS = 3;
+  // From the click's own tick, which comes a tick after the last step: 2 and 3 from arrival, as captured.
+  const MUDPILE_ANIMATION_TICKS = 1;
+  const MUDPILE_MOVE_TICKS = 2;
   const SEARCH_ANIMATION = 827; // human_pickupfloor
   const UNTIE_ANIMATION = 832; // human_pickuptable, client delay 30
   const UNTIE_ANIMATION_DELAY = 30;
@@ -112,6 +117,11 @@ module.exports = function registerDwarfCannonQuest(api) {
   const LOLLK_GONE_TICKS = 4;
   /** Ours: Lollk leaves anyway if the talk is abandoned before "runs off". */
   const LOLLK_TIMEOUT_TICKS = 100;
+
+  // Lawgof's look at the repaired cannon (rsprox.com a1f3b1ae ticks 2989-2995, 835c79e4 5510-5516, 59a6ff70 3153-3159).
+  // He walks at the cannon (2562-2564, 3461-3463) and stops where it, or a player, is in the way.
+  const CANNON_FRONT_TILE = [2563, 3461, 0];
+  const CANNON_LOOK_TICKS = 3;
 
   // The repair puzzle: cache IF1 group 409. Tools 1-3, safety/spring/gear 7-9, the mechanism 5.
   const CANNON_INTERFACE_GROUP = 409;
@@ -140,6 +150,7 @@ module.exports = function registerDwarfCannonQuest(api) {
   const TAKEN_CORPSE_VARBIT = 2246; // set with railing 6 in all three captures
   const RAILS_REQUIRED = RAILING_FIXED_VARBITS.length;
   const RAILING_REPAIR_ANIMATION = 4190; // mcannon_hammer_anim
+  const CHATHAP1 = 567; // the player's head on inspecting a fixed one
   const RAILING_REPAIR_SOUND = 2721; // anvil_4
   // From "You attempt to replace": the hammering 2 ticks on, the outcome 2 after it; a stat
   // drain swings again 4 ticks after its outcome, a hit ends the attempt (all three captures).
@@ -176,6 +187,10 @@ module.exports = function registerDwarfCannonQuest(api) {
   const stage = (player) => quest.getStage(player);
   /** Lollk, untied, per rescuer. */
   const rescuedLollk = new Map();
+  /** The tile a player stood on as Lawgof went to look at the cannon. */
+  const lookFrom = new WeakMap();
+  /** Lawgof's walk to the cannon, by NPC: the player he shows it to, their tile, and the ticks left once the chat has closed. */
+  const looks = new Map();
   /** Players part-way through the crate's search: the tile they search from and the movement hold it took (live is busy for it). */
   const searching = new WeakMap();
 
@@ -293,6 +308,24 @@ module.exports = function registerDwarfCannonQuest(api) {
       event.before = () => {
         if (stage(player) === STAGE_FIX_RAILINGS) quest.setStage(player, STAGE_CHECK_WATCHTOWER);
       };
+    } else if (npcId === LAWGOF && stage(player) === STAGE_CANNON_REPAIRED && line === CANNON_PRAISE_LINE) {
+      // Captured: he sets off for the cannon with the line; the chat closes on its continue and his
+      // verdict opens 3 ticks later, wherever he is by then.
+      event.before = () => startLook(player, event.npc);
+      event.after = () => {
+        lookFrom.set(player, player.getLocation().clone());
+        const look = looks.get(event.npc);
+        if (look?.player === player) look.ticksLeft = CANNON_LOOK_TICKS;
+      };
+      event.pauseTicks = CANNON_LOOK_TICKS;
+    } else if (npcId === LAWGOF && stage(player) === STAGE_CANNON_REPAIRED && CANNON_VERDICT_LINE.test(line)) {
+      // Ours: a player who left during the look has left the talk.
+      event.before = () => {
+        if (looks.get(event.npc)?.player === player) endLook(event.npc);
+        const from = lookFrom.get(player);
+        lookFrom.delete(player);
+        if (from && !player.getLocation().equals(from)) player.getDialogueManager().reset();
+      };
     } else if (npcId === LAWGOF && stage(player) === STAGE_CANNON_REPAIRED && line === NULODION_ACCEPTED_LINE && event.step?.player) {
       // Captured on the conversation's close, after the player's line.
       event.after = () => {
@@ -302,6 +335,15 @@ module.exports = function registerDwarfCannonQuest(api) {
       // The remains go into the pack (and off the floor) as the line closes.
       event.after = () => takeRemains(player);
     }
+  }
+
+  /** The chat animation live sent with the line, by the talk it is in: "Hello." and others differ between talks. */
+  function setChatAnimation(event) {
+    const { playing, step } = event;
+    if (playing?.page !== PAGE) return;
+    const own = typeof step.player === "string";
+    const animation = CHAT_ANIMATIONS[playing.variant]?.[`${own ? "player" : step.speaker}|${own ? step.player : step.text}`];
+    if (animation !== undefined) event.expression = animation;
   }
 
   function handleAction(event) {
@@ -401,7 +443,12 @@ module.exports = function registerDwarfCannonQuest(api) {
 
   function inspectRailing(player, railingIndex) {
     const current = stage(player);
-    if (current >= STAGE_CHECK_WATCHTOWER || (current === STAGE_FIX_RAILINGS && railingFixed(player, railingIndex))) {
+    if (current === STAGE_FIX_RAILINGS && railingFixed(player, railingIndex)) {
+      sayAboutRailing(player, "I think I've already fixed this one.", CHATHAP1);
+      return;
+    }
+    // Once reported there is no public recording: the Wiki's line.
+    if (current >= STAGE_CHECK_WATCHTOWER) {
       sayFixedAll(player);
       return;
     }
@@ -414,9 +461,14 @@ module.exports = function registerDwarfCannonQuest(api) {
    * still broken): the player's line, chatneu1, with no stage condition in the capture.
    */
   function inspectIntactRailing(player) {
+    sayAboutRailing(player, "This part of the railing seems fine.", CHATNEU1);
+  }
+
+  /** One line of the player's that the transcript doesn't have. */
+  function sayAboutRailing(player, text, animation) {
     const { DialogueChainBuilder, PlayerDialogue, EndDialogue } = api.core;
     const chain = new DialogueChainBuilder()
-      .add(new PlayerDialogue(0, "This part of the railing seems fine.", CHATNEU1))
+      .add(new PlayerDialogue(0, text, animation))
       .add(new EndDialogue(1));
     player.getDialogueManager().startDialogues(chain);
   }
@@ -622,13 +674,33 @@ module.exports = function registerDwarfCannonQuest(api) {
     World.getNpcs().remove(which);
   }
 
-  /** Captured: the reach-for-ladder animation 2 ticks after arrival, outside a tick later. */
+  /** Players climbing the mud pile. */
+  const climbing = new WeakSet();
+
+  /**
+   * Captured (rsprox.com 835c79e4 ticks 5358-5362, a1f3b1ae 2856-2860): the reach-for-ladder animation 2 ticks
+   * after the last step, outside a tick later. The tasks have a key of their own, so nothing that cancels the
+   * player's tasks leaves the movement hold behind; a player who died, left or was moved stays where they are.
+   */
   function climbMudPile(player) {
-    player.getMovementQueue().reset().setBlockMovement(true);
-    TaskManager.submit(new CountdownTask(player, MUDPILE_ANIMATION_TICKS, () => player.performAnimation(new Animation(LADDER_ANIMATION))));
-    TaskManager.submit(new CountdownTask(player, MUDPILE_MOVE_TICKS, () => {
-      player.getMovementQueue().setBlockMovement(false);
-      player.moveTo(new Location(OUTSIDE_CAVE_TILE.x, OUTSIDE_CAVE_TILE.y, OUTSIDE_CAVE_TILE.z));
+    if (climbing.has(player)) return;
+    const queue = player.getMovementQueue().reset().setBlockMovement(true);
+    const from = player.getLocation().clone();
+    const hold = queue.getBlockMovementGeneration();
+    const key = {};
+    climbing.add(player);
+    const stillClimbing = () => player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn()
+      && player.getLocation().equals(from) && queue.getBlockMovementGeneration() === hold;
+    TaskManager.submit(new CountdownTask(key, MUDPILE_ANIMATION_TICKS, () => {
+      if (stillClimbing()) player.performAnimation(new Animation(LADDER_ANIMATION));
+    }));
+    TaskManager.submit(new CountdownTask(key, MUDPILE_MOVE_TICKS, () => {
+      climbing.delete(player);
+      const outside = stillClimbing();
+      // A dying player's hold is the death's own to give back.
+      const dying = player.getHitpoints() <= 0 || player.isDyingReturn();
+      if (!dying && queue.getBlockMovementGeneration() === hold) queue.setBlockMovement(false);
+      if (outside) player.moveTo(new Location(OUTSIDE_CAVE_TILE.x, OUTSIDE_CAVE_TILE.y, OUTSIDE_CAVE_TILE.z));
     }));
   }
 
@@ -642,6 +714,51 @@ module.exports = function registerDwarfCannonQuest(api) {
     } else {
       startTranscript(api, player, LAWGOF, PAGE, "captain-lawgof-inspecting-the-broken-multicannon");
     }
+  }
+
+  /**
+   * Sends Lawgof to the cannon mid-talk. An NPC talking to a player beside it stands still, so for the walk he is let
+   * off that hold and off his wandering, as Fishing Contest does for its Stranger; endLook puts both back.
+   */
+  function startLook(player, npc) {
+    if (!npc?.isRegistered()) return;
+    // He is everyone's: a player who has spoken to him since keeps him.
+    const facing = npc.getInteractingMobile();
+    if (facing && facing !== player && facing.isPlayer() && facing.getDialogueManager().isActive()) return;
+    const look = { player, from: player.getLocation().clone(), ticksLeft: Infinity };
+    looks.set(npc, look);
+    npc.setScriptedMovement(true);
+    npc.setFlag(NPC.IGNORES_CONVERSATION_FLAG);
+    const queue = npc.getMovementQueue().reset();
+    queue.addCheckpoint(new Location(...CANNON_FRONT_TILE));
+    // The continue is handled after the NPCs' turn; his first step comes on the line's own tick.
+    if (!queue.steppedThisWorldCycle()) queue.process();
+    watchLook(npc, look);
+  }
+
+  /** Each tick, before he steps: he stops where he is once the player has left the talk. Keyed to the look, so nothing that cancels the player's tasks strands him. */
+  function watchLook(npc, look) {
+    TaskManager.submit(new CountdownTask(look, 1, () => {
+      if (looks.get(npc) !== look) return;
+      const { player, from } = look;
+      const watched = npc.isRegistered() && player.isRegistered() && player.getHitpoints() > 0 && !player.isDyingReturn()
+        && player.getDialogueManager().isActive() && player.getLocation().equals(from) && look.ticksLeft-- > 0;
+      if (watched) watchLook(npc, look);
+      else endLook(npc);
+    }));
+  }
+
+  function endLook(npc) {
+    if (!looks.delete(npc)) return;
+    npc.getMovementQueue().reset();
+    npc.setScriptedMovement(false);
+    npc.removeFlag(NPC.IGNORES_CONVERSATION_FLAG);
+  }
+
+  /** A new talk with Lawgof stops him for the player who opened it. */
+  function talkToLawgof(event) {
+    endLook(event.npc);
+    return remindAboutLollk(event);
   }
 
   function useToolkitOnCannon(event) {
@@ -748,6 +865,8 @@ module.exports = function registerDwarfCannonQuest(api) {
     event.handled = true;
     if (itemId !== I.RAILING) {
       startTranscript(api, player, LAWGOF, PAGE, "fixing-the-railings-using-other-items-on-fixed-railing");
+    } else if (railingFixed(player, railingIndex)) {
+      sayFixedAll(player);
     } else {
       inspectRailing(player, railingIndex);
     }
@@ -791,6 +910,9 @@ module.exports = function registerDwarfCannonQuest(api) {
     xpRewards: [{ skillId: Skill.CRAFTING.getIndex(), amount: 750, label: "Crafting" }],
     // Captured scroll (1001565 tick 5895): the toolkit, and these four lines.
     scrollItemId: I.TOOLKIT,
+    // rsprox.com eb578e8d tick 1284, and four more.
+    scrollItemZoom: 400,
+    scrollItemPosition: [78, 128],
     rewardText: ["1 Quest Point", "750 Crafting XP", "Ability to use a", "Dwarf Multicannon"],
     buildJournal,
     onReward: grantReward,
@@ -799,9 +921,10 @@ module.exports = function registerDwarfCannonQuest(api) {
   api.persistAttribute(RAILS_MASK_ATTRIBUTE, 0);
   api.persistAttribute(STAGE_SCHEMA_ATTRIBUTE, 0);
   api.onNpcDialogueVariant(selectVariant);
-  api.onNpcInteraction("Captain Lawgof", { "Talk-to": remindAboutLollk });
+  api.onNpcInteraction("Captain Lawgof", { "Talk-to": talkToLawgof });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setChatAnimation);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("loc-teleports:arrived", arrivedByLoc);
   api.onObjectInteraction(handleObjectInteraction);

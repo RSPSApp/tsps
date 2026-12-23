@@ -23,7 +23,7 @@ module.exports = {
   register(api) {
     api.onCustomEvent("bestiary:encounters", describeEncounters);
     Common.init(api);
-    Dialogue.attach(api, { start: Challenge.start });
+    Dialogue.attach(api, { start: Challenge.start, refusal: Challenge.refusal });
     Challenge.attach(api, { lastJadDown: Rewards.lastJadDown, completed: Rewards.completed, failed: Rewards.failed, refused: Rewards.refused });
     Rewards.attach(api);
     Scoreboard.attach(api);

@@ -100,7 +100,6 @@ module.exports = function registerPandemoniumQuest(api) {
   const JIM_NPC_IDS = new Set([
     NpcIdentifiers.JUNIOR_JIM, // 14974
     JIM_NPC_ID,
-    NpcIdentifiers.JUNIOR_JIM_3, // 15238
   ]);
 
   // Items (cache ids; ItemIdentifiers comments).

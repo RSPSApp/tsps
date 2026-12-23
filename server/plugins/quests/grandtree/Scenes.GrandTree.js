@@ -8,6 +8,7 @@
  */
 const { createQuestScenes } = require("../QuestScenes");
 const { startTranscript } = require("../QuestRuntime");
+const { died } = require("../../world/Landing");
 
 const PAGE = "The Grand Tree";
 
@@ -78,6 +79,8 @@ const BOXES = {
   ticks: 100,
 };
 const BOXES_WALK = "grand-tree:femi-boxes";
+/** The screen lightens this long after the King's guard is sent off (rsprox.com 6f2576e1 ticks 12517-12521). */
+const GUARD_SEARCH_TICKS = 4;
 
 const GLIDER_MAP = 138;
 const PILOT_JOURNEY_VARP = 153;
@@ -301,15 +304,25 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
     sender.sendConfig(PILOT_JOURNEY_VARP, ESCAPE.journey);
     sender.sendInterface(GLIDER_MAP);
     gliderFade(player, true);
-    later(player, 1, () => player.moveTo(loc(ESCAPE.landing)));
+    let landed = false;
+    later(player, 1, () => {
+      landed = !died(player);
+      if (landed) player.moveTo(loc(ESCAPE.landing));
+    });
     later(player, 3, () => gliderFade(player, false));
     later(player, 4, () => {
       sender.sendConfig(PILOT_JOURNEY_VARP, -1);
       sender.closeSubInterface(FADE_UID);
       sender.sendInterfaceRemoval();
       player.getMovementQueue().setBlockMovement(false);
-      onLanded?.(player, nearby(player, ESCAPE.pilot));
+      if (landed) onLanded?.(player, nearby(player, ESCAPE.pilot));
     });
+  }
+
+  /** The King's guard is away checking the passage: the screen goes dark, and comes back before he reports. */
+  function guardSearches(player) {
+    scenes.fade(player, true);
+    later(player, GUARD_SEARCH_TICKS, () => scenes.fade(player, false));
   }
 
   /** "You follow the Foreman to his office": a walk, the fade, the office, and his questions. */
@@ -444,6 +457,6 @@ module.exports = function createGrandTreeScenes(api, { onPrisonKing, onReleased,
   return {
     ARREST, BOXES, CART, ESCAPE, FOUNDATIONS, OFFICE,
     foundationsDown, foundationsUp, guardAppears, escort, arresting, kingAppears, kingComes, release, prisonKing, removePrisonKing,
-    flyToKaramja, followForeman, femiBoxes, holdBoxes, femiCart, isCartFemi, logout,
+    flyToKaramja, guardSearches, followForeman, femiBoxes, holdBoxes, femiCart, isCartFemi, logout,
   };
 };

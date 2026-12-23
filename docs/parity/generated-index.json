@@ -762,7 +762,7 @@
       }
     },
     "Quests/Dwarf Cannon": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Dwarf_Cannon",
         "revid": 15421952,
@@ -770,7 +770,25 @@
         "latestChangeDate": "2006-06-13"
       },
       "publicArchive": {
-        "query": "text:Dwarf Cannon",
+        "query": "varp:0 OR npc:5191 OR npc:5190 OR interface:409 OR loc:15590",
+        "totalHits": 3,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3894",
+        "newestQualifyingDate": "2026-01-07",
+        "newestQualifyingRevision": 235,
+        "newestQualifyingWorldActivity": "2200 skill total"
+      }
+    },
+    "Quests/Eagles' Peak": {
+      "checkedDate": "2026-12-23",
+      "wiki": {
+        "url": "https://oldschool.runescape.wiki/w/Eagles%27_Peak",
+        "revid": 15389796,
+        "pageTimestamp": "2026-11-02T12:44:22Z",
+        "latestChangeDate": "2018-06-28"
+      },
+      "publicArchive": {
+        "query": "varbit:2780 OR varbit:3089 OR varbit:3099 OR varbit:3100 OR npc:1494 OR loc:19980 OR loc:19456",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -779,26 +797,8 @@
         "newestQualifyingWorldActivity": null
       }
     },
-    "Quests/Eagles' Peak": {
-      "checkedDate": "2026-12-20",
-      "wiki": {
-        "url": "https://oldschool.runescape.wiki/w/Eagles%27_Peak",
-        "revid": 15389796,
-        "pageTimestamp": "2026-11-02T12:44:22Z",
-        "latestChangeDate": "2018-06-28"
-      },
-      "publicArchive": {
-        "query": "text:Eagles' Peak",
-        "totalHits": 4,
-        "qualifyingHits": 2,
-        "newestQualifyingId": "948",
-        "newestQualifyingDate": "2025-12-01",
-        "newestQualifyingRevision": 235,
-        "newestQualifyingWorldActivity": "-"
-      }
-    },
     "Quests/Elemental Workshop I": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Elemental_Workshop_I",
         "revid": 15432274,
@@ -806,8 +806,8 @@
         "latestChangeDate": "2016-06-23"
       },
       "publicArchive": {
-        "query": "text:Elemental Workshop I",
-        "totalHits": 1,
+        "query": "varp:299 OR varbit:13718 OR npc:1367 OR npc:1368",
+        "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -960,7 +960,7 @@
       }
     },
     "Quests/Jungle Potion": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Jungle_Potion",
         "revid": 15390159,
@@ -968,13 +968,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Jungle Potion",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:175 OR npc:4625 OR loc:2575 OR loc:2577 OR loc:2579 OR loc:2581 OR loc:2583 OR loc:2584 OR loc:2585",
+        "totalHits": 23,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "3030",
+        "newestQualifyingDate": "2025-06-20",
+        "newestQualifyingRevision": 231,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Learning the Ropes": {
@@ -1014,7 +1014,7 @@
       }
     },
     "Quests/Monk's Friend": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Monk%27s_Friend",
         "revid": 15240952,
@@ -1022,17 +1022,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Monk's Friend",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:30 OR npc:4244 OR npc:4245 OR loc:16680 OR obj:90",
+        "totalHits": 13,
+        "qualifyingHits": 9,
+        "newestQualifyingId": "3250",
+        "newestQualifyingDate": "2025-09-15",
+        "newestQualifyingRevision": 233,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Murder Mystery": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Murder_Mystery",
         "revid": 15430322,
@@ -1040,13 +1040,13 @@
         "latestChangeDate": "2018-08-02"
       },
       "publicArchive": {
-        "query": "text:Murder Mystery",
-        "totalHits": 2,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "1695",
-        "newestQualifyingDate": "2024-10-30",
-        "newestQualifyingRevision": 226,
-        "newestQualifyingWorldActivity": "-"
+        "query": "varp:192 OR varp:195",
+        "totalHits": 1,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Quests/Pandemonium": {
@@ -1266,7 +1266,7 @@
       }
     },
     "Quests/Sheep Herder": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Sheep_Herder",
         "revid": 15422087,
@@ -1274,13 +1274,13 @@
         "latestChangeDate": "2026-11-03"
       },
       "publicArchive": {
-        "query": "text:Sheep Herder",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:60 OR varp:61 OR npc:3984 OR npc:3990 OR npc:3991 OR npc:3992 OR npc:3993 OR npc:6179 OR npc:6180 OR npc:6181 OR npc:6182",
+        "totalHits": 25,
+        "qualifyingHits": 19,
+        "newestQualifyingId": "4005",
+        "newestQualifyingDate": "2026-04-03",
+        "newestQualifyingRevision": 237,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Sheep Shearer": {
@@ -1374,7 +1374,7 @@
       }
     },
     "Quests/Animal Magnetism": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Animal_Magnetism",
         "revid": 15395095,
@@ -1382,13 +1382,13 @@
         "latestChangeDate": "2018-11-08"
       },
       "publicArchive": {
-        "query": "text:Animal Magnetism",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:939 OR varbit:3185 OR npc:4408 OR npc:4410 OR npc:4414 OR npc:4415 OR npc:4418 OR npc:4420 OR interface:480",
+        "totalHits": 34,
+        "qualifyingHits": 13,
+        "newestQualifyingId": "4001",
+        "newestQualifyingDate": "2026-04-02",
+        "newestQualifyingRevision": 237,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Another Slice of H.A.M.": {
@@ -1806,7 +1806,7 @@
       }
     },
     "Quests/The Garden of Death": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Garden_of_Death",
         "revid": 15413397,
@@ -1814,8 +1814,8 @@
         "latestChangeDate": "2022-12-07"
       },
       "publicArchive": {
-        "query": "text:The Garden of Death",
-        "totalHits": 2,
+        "query": "varbit:14609 OR varp:3713 OR interface:804 OR text:You've discovered a new translation OR text:You've already discovered this translation",
+        "totalHits": 3,
         "qualifyingHits": 1,
         "newestQualifyingId": "1692",
         "newestQualifyingDate": "2024-10-31",
@@ -2058,7 +2058,7 @@
       }
     },
     "Quests/Lost City": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Lost_City",
         "revid": 15398217,
@@ -2066,17 +2066,17 @@
         "latestChangeDate": "2026-11-03"
       },
       "publicArchive": {
-        "query": "text:Lost City",
-        "totalHits": 5,
+        "query": "varp:147 OR npc:1162 OR npc:1163 OR npc:1164",
+        "totalHits": 2,
         "qualifyingHits": 2,
-        "newestQualifyingId": "3174",
-        "newestQualifyingDate": "2025-08-22",
-        "newestQualifyingRevision": 232,
+        "newestQualifyingId": "4283",
+        "newestQualifyingDate": "2026-07-12",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/The Lost Tribe": {
-      "checkedDate": "2026-12-22",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Lost_Tribe",
         "revid": 15409910,
@@ -2220,7 +2220,7 @@
       }
     },
     "Quests/The Queen of Thieves": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/The_Queen_of_Thieves",
         "revid": 15380705,
@@ -2228,13 +2228,13 @@
         "latestChangeDate": "2024-01-10"
       },
       "publicArchive": {
-        "query": "text:The Queen of Thieves",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:1672 OR varbit:6037 OR npc:7926 OR npc:7928 OR npc:7929 OR npc:7905 OR npc:7906 OR obj:21774",
+        "totalHits": 8,
+        "qualifyingHits": 6,
+        "newestQualifyingId": "907",
+        "newestQualifyingDate": "2025-11-27",
+        "newestQualifyingRevision": 235,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Ratcatchers": {
@@ -2292,7 +2292,7 @@
       }
     },
     "Quests/Sea Slug": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Sea_Slug",
         "revid": 15421953,
@@ -2300,13 +2300,13 @@
         "latestChangeDate": "2017-08-03"
       },
       "publicArchive": {
-        "query": "text:Sea Slug",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:159 OR npc:5065 OR npc:5067 OR npc:5069 OR npc:5071 OR npc:5074 OR npc:6241 OR interface:461",
+        "totalHits": 7,
+        "qualifyingHits": 6,
+        "newestQualifyingId": "940",
+        "newestQualifyingDate": "2025-11-30",
+        "newestQualifyingRevision": 235,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Shades of Mort'ton": {
@@ -2490,7 +2490,7 @@
       }
     },
     "Quests/Tears of Guthix": {
-      "checkedDate": "2026-12-22",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tears_of_Guthix",
         "revid": 15292296,
@@ -2580,7 +2580,7 @@
       }
     },
     "Quests/Tribal Totem": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tribal_Totem",
         "revid": 15240951,
@@ -2588,31 +2588,31 @@
         "latestChangeDate": "2025-06-11"
       },
       "publicArchive": {
-        "query": "text:Tribal Totem",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "varp:200 OR varbit:14807 OR npc:5313 OR npc:5316 OR loc:2705 OR loc:2706 OR loc:2709 OR interface:369",
+        "totalHits": 58,
+        "qualifyingHits": 14,
+        "newestQualifyingId": "4287",
+        "newestQualifyingDate": "2026-07-12",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Troll Romance": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Troll_Romance",
-        "revid": 15433956,
-        "pageTimestamp": "2026-12-14T19:27:06Z",
+        "revid": 15439810,
+        "pageTimestamp": "2026-12-23T05:18:06Z",
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Troll Romance",
+        "query": "varp:385 OR npc:641 OR npc:642 OR npc:643 OR loc:5015 OR loc:5006 OR message:You wax the sled. You're now ready to go.",
         "totalHits": 1,
         "qualifyingHits": 1,
-        "newestQualifyingId": "1512",
-        "newestQualifyingDate": "2024-09-02",
-        "newestQualifyingRevision": 224,
-        "newestQualifyingWorldActivity": "1500 skill total"
+        "newestQualifyingId": "740",
+        "newestQualifyingDate": "2025-09-20",
+        "newestQualifyingRevision": 233,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Quests/Troll Stronghold": {
@@ -3084,25 +3084,25 @@
       }
     },
     "Quests/A Kingdom Divided": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/A_Kingdom_Divided",
-        "revid": 15380978,
-        "pageTimestamp": "2026-10-24T07:05:06Z",
+        "revid": 15439116,
+        "pageTimestamp": "2026-12-22T05:24:42Z",
         "latestChangeDate": "2021-06-23"
       },
       "publicArchive": {
-        "query": "text:A Kingdom Divided",
-        "totalHits": 34,
-        "qualifyingHits": 34,
-        "newestQualifyingId": "2954",
-        "newestQualifyingDate": "2025-05-25",
-        "newestQualifyingRevision": 230,
-        "newestQualifyingWorldActivity": "-"
+        "query": "varp:3063 OR varbit:12296 OR npc:10938 OR npc:10939 OR npc:10940 OR npc:10955 OR npc:11149 OR npc:11151",
+        "totalHits": 0,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Quests/Land of the Goblins": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Land_of_the_Goblins",
         "revid": 15397552,
@@ -3110,11 +3110,11 @@
         "latestChangeDate": "2022-02-16"
       },
       "publicArchive": {
-        "query": "text:Land of the Goblins",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "1694",
-        "newestQualifyingDate": "2024-10-31",
+        "query": "varbit:13599 OR varbit:13608 OR varbit:13612 OR npc:11267 OR npc:11269 OR interface:738 OR interface:739 OR loc:43088",
+        "totalHits": 2,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "1702",
+        "newestQualifyingDate": "2024-11-01",
         "newestQualifyingRevision": 226,
         "newestQualifyingWorldActivity": "-"
       }
@@ -3750,7 +3750,7 @@
       }
     },
     "Quests/Monkey Madness II": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Monkey_Madness_II",
         "revid": 15430632,
@@ -3758,8 +3758,8 @@
         "latestChangeDate": "2025-04-16"
       },
       "publicArchive": {
-        "query": "text:Monkey Madness II",
-        "totalHits": 1,
+        "query": "varbit:5027 OR npc:7101 OR npc:6805 OR obj:19525",
+        "totalHits": 3,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
         "newestQualifyingDate": null,
@@ -4182,7 +4182,7 @@
       }
     },
     "Minigames/TzHaar-Ket-Rak's Challenges": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/TzHaar-Ket-Rak%27s_Challenges",
         "revid": 15300386,
@@ -4190,13 +4190,13 @@
         "latestChangeDate": "2022-02-09"
       },
       "publicArchive": {
-        "query": "text:TzHaar-Ket-Rak's Challenges",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "npc:10623 OR npc:10624 OR interface:35",
+        "totalHits": 30,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "3891",
+        "newestQualifyingDate": "2026-01-07",
+        "newestQualifyingRevision": 235,
+        "newestQualifyingWorldActivity": "2200 skill total"
       }
     },
     "Minigames/Archery Competition": {
@@ -4416,7 +4416,7 @@
       }
     },
     "Minigames/Mastering Mixology": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mastering_Mixology",
         "revid": 15422498,
@@ -4424,13 +4424,13 @@
         "latestChangeDate": "2026-03-11"
       },
       "publicArchive": {
-        "query": "text:Mastering Mixology",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "npc:13919 OR npc:13918 OR loc:54917 OR loc:54868 OR loc:55395 OR loc:55390 OR loc:55391 OR varbit:11329 OR varbit:11328",
+        "totalHits": 23,
+        "qualifyingHits": 5,
+        "newestQualifyingId": "4197",
+        "newestQualifyingDate": "2026-05-28",
+        "newestQualifyingRevision": 238,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Minigames/Motherlode Mine": {
@@ -4488,7 +4488,7 @@
       }
     },
     "Minigames/Sorceress's Garden": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Sorceress%27s_Garden",
         "revid": 15397456,
@@ -4496,13 +4496,13 @@
         "latestChangeDate": "2026-03-11"
       },
       "publicArchive": {
-        "query": "text:Sorceress's Garden",
-        "totalHits": 3,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "npc:1808 OR npc:1801 OR npc:5796 OR npc:2956 OR npc:5802 OR loc:21794 OR varbit:3329 OR mapsquare:11605",
+        "totalHits": 16,
+        "qualifyingHits": 6,
+        "newestQualifyingId": "3170",
+        "newestQualifyingDate": "2025-08-22",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Minigames/Stealing artefacts": {
@@ -4560,7 +4560,7 @@
       }
     },
     "Minigames/Tithe Farm": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tithe_Farm",
         "revid": 15370294,
@@ -4568,12 +4568,12 @@
         "latestChangeDate": "2025-10-01"
       },
       "publicArchive": {
-        "query": "text:Tithe Farm",
-        "totalHits": 4,
-        "qualifyingHits": 3,
-        "newestQualifyingId": "948",
-        "newestQualifyingDate": "2025-12-01",
-        "newestQualifyingRevision": 235,
+        "query": "npc:6920 OR loc:27383 OR loc:27430 OR loc:27431 OR loc:27445 OR varbit:4900 OR varbit:4893 OR interface:241",
+        "totalHits": 2,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "3028",
+        "newestQualifyingDate": "2025-06-20",
+        "newestQualifyingRevision": 231,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -4740,7 +4740,7 @@
       }
     },
     "Minigames/Shades of Mort'ton": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Shades_of_Mort%27ton_(minigame)",
         "revid": 15413761,
@@ -4748,13 +4748,13 @@
         "latestChangeDate": "2025-03-26"
       },
       "publicArchive": {
-        "query": "text:Shades of Mort'ton",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "npc:1276 OR npc:1277 OR npc:1278 OR loc:4078 OR loc:4090 OR loc:4093 OR loc:4132 OR varp:343 OR varp:345 OR varbit:11 OR interface:171",
+        "totalHits": 47,
+        "qualifyingHits": 29,
+        "newestQualifyingId": "4288",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Minigames/Tai Bwo Wannai Cleanup": {
@@ -4776,7 +4776,7 @@
       }
     },
     "Minigames/Tears of Guthix": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Tears_of_Guthix_(minigame)",
         "revid": 15403498,
@@ -4830,7 +4830,7 @@
       }
     },
     "Distractions & diversions/Evil Trees": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Evil_Trees",
         "revid": null,
@@ -4848,7 +4848,7 @@
       }
     },
     "Distractions & diversions/Managing Miscellania": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Managing_Miscellania",
         "revid": 15399550,
@@ -4856,17 +4856,17 @@
         "latestChangeDate": "2026-11-11"
       },
       "publicArchive": {
-        "query": "text:Managing Miscellania",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "interface:391 OR npc:3670 OR varbit:72 OR text:Advisor Ghrim",
+        "totalHits": 8,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "948",
+        "newestQualifyingDate": "2025-12-01",
+        "newestQualifyingRevision": 235,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Distractions & diversions/Random events": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Random_events",
         "revid": 15407277,
@@ -4874,17 +4874,17 @@
         "latestChangeDate": "2024-07-31"
       },
       "publicArchive": {
-        "query": "text:Random events",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "npc:5426 OR npc:380 OR npc:6738 OR npc:6752 OR npc:307",
+        "totalHits": 259,
+        "qualifyingHits": 139,
+        "newestQualifyingId": "4283",
+        "newestQualifyingDate": "2026-07-12",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Distractions & diversions/Champion's Challenge": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Champions%27_Challenge",
         "revid": 15421148,
@@ -4892,17 +4892,17 @@
         "latestChangeDate": "2021-12-16"
       },
       "publicArchive": {
-        "query": "text:Champion's Challenge",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "npc:3321 OR loc:10553 OR loc:10554 OR varp:617",
+        "totalHits": 2,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "3219",
+        "newestQualifyingDate": "2025-08-31",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Distractions & diversions/Creature Creation": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Creature_Creation",
         "revid": 15385895,
@@ -4910,7 +4910,7 @@
         "latestChangeDate": "2022-10-11"
       },
       "publicArchive": {
-        "query": "text:Creature Creation",
+        "query": "loc:21893 OR npc:3600 OR npc:3605 OR text:The two materials",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -6324,7 +6324,7 @@
       }
     },
     "Weapons & equipment/Pickaxes": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Pickaxe",
         "revid": 15358358,
@@ -6332,12 +6332,12 @@
         "latestChangeDate": "2022-05-04"
       },
       "publicArchive": {
-        "query": "text:Pickaxes",
-        "totalHits": 4,
-        "qualifyingHits": 2,
-        "newestQualifyingId": "3239",
-        "newestQualifyingDate": "2025-09-14",
-        "newestQualifyingRevision": 233,
+        "query": "obj:1265 OR obj:11920 OR obj:13243 OR obj:20014 OR obj:23680",
+        "totalHits": 306,
+        "qualifyingHits": 183,
+        "newestQualifyingId": "4288",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -6360,7 +6360,7 @@
       }
     },
     "Weapons & equipment/Daggers": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Dagger",
         "revid": 15264706,
@@ -6368,17 +6368,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Daggers",
-        "totalHits": 5,
-        "qualifyingHits": 3,
-        "newestQualifyingId": "1671",
-        "newestQualifyingDate": "2024-10-23",
-        "newestQualifyingRevision": 226,
+        "query": "obj:1215 OR obj:13265 OR obj:8872 OR obj:28019 OR obj:27861",
+        "totalHits": 52,
+        "qualifyingHits": 12,
+        "newestQualifyingId": "780",
+        "newestQualifyingDate": "2025-10-09",
+        "newestQualifyingRevision": 234,
         "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Swords": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Sword",
         "revid": 15398070,
@@ -6386,17 +6386,17 @@
         "latestChangeDate": "2026-11-03"
       },
       "publicArchive": {
-        "query": "text:Swords",
-        "totalHits": 17,
-        "qualifyingHits": 7,
-        "newestQualifyingId": "3455",
-        "newestQualifyingDate": "2025-11-19",
+        "query": "obj:1277 OR obj:1289 OR obj:21009 OR obj:22324",
+        "totalHits": 42,
+        "qualifyingHits": 9,
+        "newestQualifyingId": "944",
+        "newestQualifyingDate": "2025-11-30",
         "newestQualifyingRevision": 235,
         "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Hastas": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Hasta",
         "revid": 15366328,
@@ -6404,13 +6404,13 @@
         "latestChangeDate": "2021-04-21"
       },
       "publicArchive": {
-        "query": "text:Hastas",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:11377 OR obj:11889 OR obj:22731",
+        "totalHits": 3,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "1532",
+        "newestQualifyingDate": "2024-09-03",
+        "newestQualifyingRevision": 224,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Spears": {
@@ -6486,7 +6486,7 @@
       }
     },
     "Weapons & equipment/Axes": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Axe",
         "revid": 15358360,
@@ -6494,17 +6494,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Axes",
-        "totalHits": 129,
-        "qualifyingHits": 7,
-        "newestQualifyingId": "4153",
-        "newestQualifyingDate": "2026-05-21",
-        "newestQualifyingRevision": 238,
+        "query": "obj:1359 OR obj:6739 OR obj:28205 OR obj:28214 OR obj:28220 OR obj:13241",
+        "totalHits": 61,
+        "qualifyingHits": 19,
+        "newestQualifyingId": "780",
+        "newestQualifyingDate": "2025-10-09",
+        "newestQualifyingRevision": 234,
         "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Claws": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Claws",
         "revid": 15248984,
@@ -6512,17 +6512,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Claws",
-        "totalHits": 41,
-        "qualifyingHits": 15,
-        "newestQualifyingId": "4136",
-        "newestQualifyingDate": "2026-05-16",
-        "newestQualifyingRevision": 238,
+        "query": "obj:3101 OR obj:13652 OR obj:29577",
+        "totalHits": 3,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "3236",
+        "newestQualifyingDate": "2025-09-06",
+        "newestQualifyingRevision": 232,
         "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Cutlasses": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Cutlass",
         "revid": 15087732,
@@ -6530,7 +6530,7 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Cutlasses",
+        "query": "obj:7141 OR obj:7140",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -6558,7 +6558,7 @@
       }
     },
     "Weapons & equipment/Scythes": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Scythe",
         "revid": 15398553,
@@ -6566,17 +6566,17 @@
         "latestChangeDate": "2026-08-19"
       },
       "publicArchive": {
-        "query": "text:Scythes",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:1419 OR obj:22325 OR obj:25736 OR obj:25739 OR obj:28543",
+        "totalHits": 17,
+        "qualifyingHits": 14,
+        "newestQualifyingId": "4266",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Longswords": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Longsword",
         "revid": 15316789,
@@ -6584,17 +6584,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Longswords",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:1305 OR obj:27859 OR obj:27904 OR obj:24617 OR obj:12426",
+        "totalHits": 26,
+        "qualifyingHits": 4,
+        "newestQualifyingId": "4167",
+        "newestQualifyingDate": "2026-05-24",
+        "newestQualifyingRevision": 238,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Battleaxes": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Battleaxe",
         "revid": 15264750,
@@ -6602,12 +6602,12 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Battleaxes",
-        "totalHits": 4,
-        "qualifyingHits": 3,
-        "newestQualifyingId": "3455",
-        "newestQualifyingDate": "2025-11-19",
-        "newestQualifyingRevision": 235,
+        "query": "obj:1377 OR obj:20727",
+        "totalHits": 14,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "4167",
+        "newestQualifyingDate": "2026-05-24",
+        "newestQualifyingRevision": 238,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -6630,7 +6630,7 @@
       }
     },
     "Weapons & equipment/Two-handed swords": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Two-handed_sword",
         "revid": 15360630,
@@ -6638,13 +6638,13 @@
         "latestChangeDate": "2016-05-12"
       },
       "publicArchive": {
-        "query": "text:Two-handed swords",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:1319 OR obj:7158 OR obj:11802 OR obj:11838 OR obj:34027",
+        "totalHits": 57,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3932",
+        "newestQualifyingDate": "2026-02-13",
+        "newestQualifyingRevision": 236,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Halberds": {
@@ -6666,7 +6666,7 @@
       }
     },
     "Weapons & equipment/Banners": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Banner",
         "revid": 15381874,
@@ -6674,12 +6674,12 @@
         "latestChangeDate": "2018-09-20"
       },
       "publicArchive": {
-        "query": "text:Banners",
-        "totalHits": 2,
+        "query": "obj:4037 OR obj:4039 OR obj:8650 OR obj:13328",
+        "totalHits": 3,
         "qualifyingHits": 2,
-        "newestQualifyingId": "3250",
-        "newestQualifyingDate": "2025-09-15",
-        "newestQualifyingRevision": 233,
+        "newestQualifyingId": "3203",
+        "newestQualifyingDate": "2025-08-29",
+        "newestQualifyingRevision": 232,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -6702,7 +6702,7 @@
       }
     },
     "Weapons & equipment/Canes": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Cane",
         "revid": 14859604,
@@ -6710,17 +6710,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Canes",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:12373 OR obj:12375 OR obj:12377 OR obj:12379",
+        "totalHits": 19,
+        "qualifyingHits": 5,
+        "newestQualifyingId": "340",
+        "newestQualifyingDate": "2025-05-15",
+        "newestQualifyingRevision": 230,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Polestaves": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Polestaff",
         "revid": 15265268,
@@ -6728,17 +6728,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Polestaves",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:12373 OR obj:6760 OR obj:13142 OR obj:12439 OR obj:772 OR obj:9084",
+        "totalHits": 18,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "2250",
+        "newestQualifyingDate": "2025-01-24",
+        "newestQualifyingRevision": 228,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Maces": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Mace",
         "revid": 15264725,
@@ -6746,17 +6746,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Maces",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:1434 OR obj:11061 OR obj:27660 OR obj:22545 OR obj:10887",
+        "totalHits": 21,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "3219",
+        "newestQualifyingDate": "2025-08-31",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Mauls": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Maul",
         "revid": 15234897,
@@ -6764,13 +6764,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Mauls",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:4153 OR obj:21003 OR obj:6528",
+        "totalHits": 24,
+        "qualifyingHits": 9,
+        "newestQualifyingId": "3236",
+        "newestQualifyingDate": "2025-09-06",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Warhammers": {
@@ -6846,7 +6846,7 @@
       }
     },
     "Weapons & equipment/Croziers": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Crozier",
         "revid": 15323324,
@@ -6854,13 +6854,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Croziers",
-        "totalHits": 1,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:10440 OR obj:10442 OR obj:10444 OR obj:12263 OR obj:12275 OR obj:12199",
+        "totalHits": 23,
+        "qualifyingHits": 6,
+        "newestQualifyingId": "340",
+        "newestQualifyingDate": "2025-05-15",
+        "newestQualifyingRevision": 230,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Mystic staves": {
@@ -6882,7 +6882,7 @@
       }
     },
     "Weapons & equipment/Powered staves": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Powered_staff",
         "revid": 15414781,
@@ -6890,17 +6890,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Powered staves",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:11907 OR obj:12899 OR obj:22323 OR obj:25731 OR obj:31113 OR obj:22516 OR obj:34725",
+        "totalHits": 21,
+        "qualifyingHits": 1,
+        "newestQualifyingId": "1695",
+        "newestQualifyingDate": "2024-10-30",
+        "newestQualifyingRevision": 226,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Bladed staves": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Bladed_staff",
         "revid": 15355048,
@@ -6908,17 +6908,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Bladed staves",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:11791 OR obj:12904 OR obj:22296 OR obj:28988",
+        "totalHits": 3,
+        "qualifyingHits": 2,
+        "newestQualifyingId": "3236",
+        "newestQualifyingDate": "2025-09-06",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Wands": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Wand",
         "revid": 15309645,
@@ -6926,11 +6926,11 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Wands",
-        "totalHits": 1,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "3202",
-        "newestQualifyingDate": "2025-08-28",
+        "query": "obj:6912 OR obj:21006 OR obj:30070",
+        "totalHits": 4,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3236",
+        "newestQualifyingDate": "2025-09-06",
         "newestQualifyingRevision": 232,
         "newestQualifyingWorldActivity": "-"
       }
@@ -6972,7 +6972,7 @@
       }
     },
     "Weapons & equipment/Composite bows": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Composite_bow",
         "revid": 15414753,
@@ -6980,17 +6980,17 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Composite bows",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:4827 OR obj:10280 OR obj:10282 OR obj:10284 OR obj:12424",
+        "totalHits": 15,
+        "qualifyingHits": 8,
+        "newestQualifyingId": "3238",
+        "newestQualifyingDate": "2025-09-06",
+        "newestQualifyingRevision": 232,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Crossbows": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Crossbow",
         "revid": 15429337,
@@ -6998,17 +6998,17 @@
         "latestChangeDate": "2021-07-07"
       },
       "publicArchive": {
-        "query": "text:Crossbows",
-        "totalHits": 4,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "3250",
-        "newestQualifyingDate": "2025-09-15",
-        "newestQualifyingRevision": 233,
+        "query": "obj:9185 OR obj:11785 OR obj:26374 OR obj:28869 OR obj:21902",
+        "totalHits": 11,
+        "qualifyingHits": 4,
+        "newestQualifyingId": "3236",
+        "newestQualifyingDate": "2025-09-06",
+        "newestQualifyingRevision": 232,
         "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Ballistas": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Ballista",
         "revid": 15364730,
@@ -7016,13 +7016,13 @@
         "latestChangeDate": "2018-01-11"
       },
       "publicArchive": {
-        "query": "text:Ballistas",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:19478 OR obj:19481 OR obj:26712 OR obj:33800 OR obj:19484",
+        "totalHits": 8,
+        "qualifyingHits": 7,
+        "newestQualifyingId": "4288",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Darts": {
@@ -7080,7 +7080,7 @@
       }
     },
     "Weapons & equipment/Chinchompas": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Chinchompa",
         "revid": 15375978,
@@ -7088,13 +7088,13 @@
         "latestChangeDate": "2025-04-30"
       },
       "publicArchive": {
-        "query": "text:Chinchompas",
-        "totalHits": 15,
-        "qualifyingHits": 9,
-        "newestQualifyingId": "4103",
-        "newestQualifyingDate": "2026-05-01",
-        "newestQualifyingRevision": 237,
-        "newestQualifyingWorldActivity": "-"
+        "query": "obj:10033 OR obj:10034 OR obj:11959",
+        "totalHits": 1,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Weapons & equipment/Blowpipes": {
@@ -7116,7 +7116,7 @@
       }
     },
     "Weapons & equipment/Salamanders": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Salamander",
         "revid": 15368233,
@@ -7124,13 +7124,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Salamanders",
-        "totalHits": 2,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "3467",
-        "newestQualifyingDate": "2025-11-19",
-        "newestQualifyingRevision": 235,
-        "newestQualifyingWorldActivity": "-"
+        "query": "obj:10149 OR obj:10146 OR obj:10147 OR obj:10148 OR obj:28834",
+        "totalHits": 1,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Weapons & equipment/Shields & defenders": {
@@ -7152,7 +7152,7 @@
       }
     },
     "Weapons & equipment/Special attacks": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Special_attacks",
         "revid": 15421099,
@@ -7160,13 +7160,13 @@
         "latestChangeDate": "2023-03-09"
       },
       "publicArchive": {
-        "query": "text:Special attacks",
-        "totalHits": 3,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:11802 OR obj:4151 OR obj:27660",
+        "totalHits": 35,
+        "qualifyingHits": 5,
+        "newestQualifyingId": "3420",
+        "newestQualifyingDate": "2025-11-06",
+        "newestQualifyingRevision": 235,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Weapons & equipment/Dwarf multicannon": {
@@ -7278,7 +7278,7 @@
       }
     },
     "Armour & jewellery/Crystal armour": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Crystal_armour",
         "revid": 15355197,
@@ -7286,13 +7286,13 @@
         "latestChangeDate": "2014-03-13"
       },
       "publicArchive": {
-        "query": "text:Crystal armour",
-        "totalHits": 6,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "312",
-        "newestQualifyingDate": "2025-05-10",
-        "newestQualifyingRevision": 230,
-        "newestQualifyingWorldActivity": "-"
+        "query": "obj:23971 OR obj:23975 OR obj:23979",
+        "totalHits": 1,
+        "qualifyingHits": 0,
+        "newestQualifyingId": null,
+        "newestQualifyingDate": null,
+        "newestQualifyingRevision": null,
+        "newestQualifyingWorldActivity": null
       }
     },
     "Armour & jewellery/Graceful outfit": {
@@ -7314,7 +7314,7 @@
       }
     },
     "Armour & jewellery/Prayer armour": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Prayer_armour",
         "revid": 15333548,
@@ -7322,13 +7322,13 @@
         "latestChangeDate": null
       },
       "publicArchive": {
-        "query": "text:Prayer armour",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:5576 OR obj:9674 OR obj:544",
+        "totalHits": 5,
+        "qualifyingHits": 4,
+        "newestQualifyingId": "469",
+        "newestQualifyingDate": "2025-09-12",
+        "newestQualifyingRevision": 233,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Armour & jewellery/Slayer helmet & black mask": {
@@ -7368,7 +7368,7 @@
       }
     },
     "Armour & jewellery/Spirit shields": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Spirit_shield",
         "revid": 15360466,
@@ -7376,12 +7376,12 @@
         "latestChangeDate": "2018-06-14"
       },
       "publicArchive": {
-        "query": "text:Spirit shields",
-        "totalHits": 2,
-        "qualifyingHits": 1,
-        "newestQualifyingId": "1517",
-        "newestQualifyingDate": "2024-09-02",
-        "newestQualifyingRevision": 224,
+        "query": "obj:12817 OR obj:12821 OR obj:12825 OR obj:12829 OR obj:12831",
+        "totalHits": 7,
+        "qualifyingHits": 3,
+        "newestQualifyingId": "3236",
+        "newestQualifyingDate": "2025-09-06",
+        "newestQualifyingRevision": 232,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -7458,7 +7458,7 @@
       }
     },
     "Armour & jewellery/Capes & skillcapes": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Cape_of_Accomplishment",
         "revid": 15429705,
@@ -7466,13 +7466,13 @@
         "latestChangeDate": "2016-09-08"
       },
       "publicArchive": {
-        "query": "text:Capes & skillcapes",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:9747 OR obj:13280 OR obj:31288",
+        "totalHits": 23,
+        "qualifyingHits": 15,
+        "newestQualifyingId": "4266",
+        "newestQualifyingDate": "2026-06-30",
+        "newestQualifyingRevision": 239,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Armour & jewellery/Dizana's quiver": {
@@ -8394,7 +8394,7 @@
       }
     },
     "Economy, trading & banking/Player trading": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Trade",
         "revid": 15122657,
@@ -8402,13 +8402,13 @@
         "latestChangeDate": "2023-03-15"
       },
       "publicArchive": {
-        "query": "text:Player trading",
-        "totalHits": 0,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "message:Sending trade offer... OR message:Accepted trade. OR interface:335",
+        "totalHits": 20,
+        "qualifyingHits": 14,
+        "newestQualifyingId": "4039",
+        "newestQualifyingDate": "2026-04-08",
+        "newestQualifyingRevision": 237,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Economy, trading & banking/Shops": {
@@ -8538,7 +8538,7 @@
       }
     },
     "Economy, trading & banking/Bank PIN": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Bank_PIN",
         "revid": 15375341,
@@ -8546,12 +8546,12 @@
         "latestChangeDate": "2018-09-20"
       },
       "publicArchive": {
-        "query": "text:Bank PIN",
-        "totalHits": 10,
-        "qualifyingHits": 4,
-        "newestQualifyingId": "4043",
-        "newestQualifyingDate": "2026-04-09",
-        "newestQualifyingRevision": 237,
+        "query": "message:You have correctly entered your PIN.",
+        "totalHits": 723,
+        "qualifyingHits": 688,
+        "newestQualifyingId": "4287",
+        "newestQualifyingDate": "2026-07-12",
+        "newestQualifyingRevision": 239,
         "newestQualifyingWorldActivity": "-"
       }
     },
@@ -8646,21 +8646,21 @@
       }
     },
     "Clues, achievements & collections/Master clues": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Clue_scroll_(master)",
-        "revid": 15411036,
-        "pageTimestamp": "2026-11-21T17:17:10Z",
+        "revid": 15438717,
+        "pageTimestamp": "2026-12-21T02:50:30Z",
         "latestChangeDate": "2025-01-08"
       },
       "publicArchive": {
-        "query": "text:Master clues",
-        "totalHits": 2,
-        "qualifyingHits": 0,
-        "newestQualifyingId": null,
-        "newestQualifyingDate": null,
-        "newestQualifyingRevision": null,
-        "newestQualifyingWorldActivity": null
+        "query": "obj:19835 OR obj:19836 OR obj:19939 OR npc:7310 OR npc:7312 OR npc:7304 OR varbit:5195",
+        "totalHits": 22,
+        "qualifyingHits": 11,
+        "newestQualifyingId": "4045",
+        "newestQualifyingDate": "2026-04-09",
+        "newestQualifyingRevision": 237,
+        "newestQualifyingWorldActivity": "-"
       }
     },
     "Clues, achievements & collections/Combat achievements": {
@@ -8718,7 +8718,7 @@
       }
     },
     "Clues, achievements & collections/Music cape tracking": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Music_cape",
         "revid": 15378811,
@@ -8726,7 +8726,7 @@
         "latestChangeDate": "2018-10-11"
       },
       "publicArchive": {
-        "query": "text:Music cape tracking",
+        "query": "obj:13221 OR obj:13222 OR text:music cape",
         "totalHits": 0,
         "qualifyingHits": 0,
         "newestQualifyingId": null,
@@ -8880,7 +8880,7 @@
       }
     },
     "Pets/Metamorphosis": {
-      "checkedDate": "2026-12-20",
+      "checkedDate": "2026-12-23",
       "wiki": {
         "url": "https://oldschool.runescape.wiki/w/Metamorphosis",
         "revid": 15386362,

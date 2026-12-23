@@ -15,13 +15,75 @@ travel:
 
 No native playthrough recorded; natural completion pending.
 
+## Public recordings: the completion scroll
+
+Five recordings (normal worlds, revision 243) complete the quest and agree:
+[44d8e050 t2198-2203](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=2194&to=2206#t2198),
+[4489e72b t3796-3801](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3792&to=3804#t3796),
+[fbaa54ea t450-480](https://rsprox.com/recordings/fbaa54ea908c4aa683981e972b6369d3/?from=446&to=484#t450),
+[be1e80f4 t640-646](https://rsprox.com/recordings/be1e80f43c344a03bb0a57572c8a9f60/?from=636&to=650#t640) and
+[47cb7ca3 t592](https://rsprox.com/recordings/47cb7ca3962f4eb3be3ced2916a2cf40/?from=588&to=600#t592).
+
+As Lord Shayzien's last line is continued, stage 17, the rewards and the scroll come on one tick. The scroll shows item 22366
+(`shayzienquest_crystal_dummy`) at zoom 400, placed at 78,128, and four lines: "1 Quest Point", "1,500 Mining XP", "8,000 Coins",
+"A Memoir Page". Jingle 154 (quest complete 3) plays with it. When it is closed he says "Need anything else citizen?" on that tick,
+and then asks his four ordinary questions (the menu is seen in 44d8e050 and 4489e72b; 47cb7ca3 ends with the scroll open).
+
+Live opens its quest rating prompt (983) in the chatbox beside the scroll; ours has none. All five also refill the player's run energy to
+100% on that tick, and send song 147 (silence, no fades) just before the jingle; ours leaves the energy as it is and sends the area's own
+track there. `busy` (12393) stays on from the talk through the scroll to the questions (read in 44d8e050 and 4489e72b); ours sends none.
+These are left to the code every quest shares. Two players closed the scroll with its own button and two with
+the rating prompt's; no public recording walks away from it, and ours then says nothing. The line's head is 554 on live and his usual one here.
+Covered by `server/tests/tale-of-the-righteous-scroll.test.cjs`.
+
 ## Findings
 
 None recorded.
 
+## Public recordings: the temple's magic gate
+
+Six recordings (normal worlds, revision 243) go through the gate (32507) nine times, and agree. The player walks up to it, stands for one
+tick, and is then walked three tiles through it, a tile a tick, in the column they stood in; `busy` (12393) is on from the first of those
+tiles to the tick after the last. It works both ways.
+
+| | way | at the gate | through it |
+| --- | --- | --- | --- |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1408&to=1420#t1414) | south | t1412, 1172,9948 | t1414-1416, to 1172,9945 |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1460&to=1471#t1465) | north | t1463, 1171,9945 | t1465-1467, to 1171,9948 |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1669&to=1680#t1674) | south | t1672, 1172,9948 | t1674-1676, to 1172,9945 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3052&to=3064#t3058) | south | t3056, 1172,9948 | t3058-3060, to 1172,9945 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3101&to=3112#t3107) | north | t3105, 1172,9945 | t3107-3109, to 1172,9948 |
+| [2cb95ba6](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=2068&to=2079#t2074) | south | t2072, 1172,9948 | t2074-2076, to 1172,9945 |
+| [d5c9e001](https://rsprox.com/recordings/d5c9e001d17c4dc9b85964168fe95575/?from=179&to=190#t185) | south | t183, 1171,9948 | t185-187, to 1171,9945 |
+| [a03a176f](https://rsprox.com/recordings/a03a176f822a44968f20fea5886ba882/?from=189&to=200#t195) | south | t193, 1172,9948 | t195-197, to 1172,9945 |
+| [a4194b0c](https://rsprox.com/recordings/a4194b0ce5594b41a2879c8973cdca86/?from=197&to=208#t203) | south | t201, 1172,9948 | t203-205, to 1172,9945 |
+
+All nine times the player had just walked up; one already standing there starts on the tick after the click (inferred). No public recording clicks the
+gate while the lizardman lives: it stays shut without a message, as before. Covered by `server/tests/tale-of-the-righteous-gate.test.cjs`.
+
 ## Runs
 
 No run yet. Tracked in issue [#728](https://github.com/RSPSApp/tsps/issues/728) active (q111); PRs: [#1172](https://github.com/RSPSApp/tsps/pull/1172).
+
+## Public recordings: Duffy's team leaves for the cave
+
+Five recordings (normal worlds, revision 243) agree. "Well in that case, we'll go take a look." is continued, the chat closes and the screen
+fades to black; two ticks later varbit 6358 is 12 and Duffy, Gnosi and the historian are gone; one tick after that the screen fades back in
+and `busy` (12393) ends.
+
+| | black | team gone | back |
+| --- | --- | --- | --- |
+| [44d8e050](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1573&to=1584#t1577) | t1577 | t1579 | t1580 |
+| [4489e72b](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3213&to=3224#t3217) | t3217 | t3219 | t3220 |
+| [d5c9e001](https://rsprox.com/recordings/d5c9e001d17c4dc9b85964168fe95575/?from=70&to=81#t74) | t74 | t76 | t77 |
+| [a03a176f](https://rsprox.com/recordings/a03a176f822a44968f20fea5886ba882/?from=85&to=96#t89) | t89 | t91 | t92 |
+| [a4194b0c](https://rsprox.com/recordings/a4194b0ce5594b41a2879c8973cdca86/?from=97&to=108#t101) | t101 | t103 | t104 |
+
+One difference stays: live takes the fade's overlay (174) away two ticks after the fade back in (44d8e050 t1582), ours three. That is
+`QuestScenes.fade`, shared by every quest with a fade, and is not changed here. The overlay is clear by then.
+
+`busy` is on during the whole talk on live; ours sends none, but holds the player from the fade out to the fade in. A player who leaves
+before that line is continued hears it again (inferred). Covered by `server/tests/tale-of-the-righteous-duffy-leaves.test.cjs`.
 
 ## Quidamortem boulders · issue 7707
 
@@ -48,6 +110,35 @@ exit. An ordinary crevice entry then starts a fresh visit with both gates. This
 follows the project's existing instance-login convention; it is a safety choice,
 not a claim about retail relog behaviour. No permanent gate-clearance flag is
 saved.
+
+**Public recordings: the crevice and its rope.** Normal worlds, revision 243.
+
+- **Attaching.** A plain click on the crevice (32502) with a rope in the bag attaches it: varbit 6358 = 9, the rope gone and the item box
+  "You attach a rope to the crevice." on one tick, then the menu "Do you want to enter the crevice?" "Yes." "No."
+  ([44d8e050 t1299-1304](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1296&to=1310#t1299),
+  [4489e72b t2936-2941](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=2933&to=2945#t2936),
+  [6a25e3c8 t14176-14180](https://rsprox.com/recordings/6a25e3c85741436da4ddc61d997041b8/?from=14172&to=14184#t14176), walked up to,
+  [2cb95ba6 t1930-1937](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1926&to=1943#t1930), walked up to).
+- **With the rope on**, a click opens the same menu at once
+  ([4489e72b t3258](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3255&to=3266#t3258),
+  [d5c9e001 t129](https://rsprox.com/recordings/d5c9e001d17c4dc9b85964168fe95575/?from=124&to=140#t129),
+  [a03a176f t138](https://rsprox.com/recordings/a03a176f822a44968f20fea5886ba882/?from=133&to=143#t138) and
+  [a4194b0c t151](https://rsprox.com/recordings/a4194b0ce5594b41a2879c8973cdca86/?from=147&to=157#t151), the last three walked up to).
+- **"Yes."** plays 827 as the menu closes, and the player is at 1169,9973 on the next tick
+  ([44d8e050 t1308](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1303&to=1312#t1308),
+  [a03a176f t141-142](https://rsprox.com/recordings/a03a176f822a44968f20fea5886ba882/?from=136&to=146#t141),
+  [a4194b0c t154-155](https://rsprox.com/recordings/a4194b0ce5594b41a2879c8973cdca86/?from=149&to=159#t154),
+  [4489e72b t3263-3264](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3258&to=3267#t3263),
+  [2cb95ba6 t1940-1941](https://rsprox.com/recordings/2cb95ba6b64e4410b2a93b7bb350556b/?from=1926&to=1943#t1940), which also unlocks the cave's music track there).
+- **Out**, the rope (31967) plays 828 and the player is at 1214,3557 on the next tick
+  ([44d8e050 t1511-1512](https://rsprox.com/recordings/44d8e050b28d435994838b4c3f8d6dbf/?from=1507&to=1515#t1511),
+  [4489e72b t3150-3151](https://rsprox.com/recordings/4489e72b748545f59b1bfe4957adf49f/?from=3146&to=3154#t3150)). Both had stepped the tick
+  before the click, and the climb waited one tick; without a step it starts on the click (inferred from the shared climb).
+
+Live also sets `busy` (12393) while the box and the menu are up, and builds an instance; ours sends no `busy` and keeps its private area.
+The Wiki transcript's second message ("Any items left in there, including upon death, will be lost.") is in none of the recordings, so it
+is not shown. No public recording uses the rope on the crevice: ours does the same as the click (inferred). An answer given from another
+tile than the question was asked on does nothing (ours). Covered by `server/tests/tale-of-the-righteous-crevice.test.cjs`.
 
 Floor items are preserved at the same world coordinates, with their owner and
 remaining lifetime, before a visit closes. A player returning for shared loose

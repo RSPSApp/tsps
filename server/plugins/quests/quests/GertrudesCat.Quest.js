@@ -3,7 +3,7 @@
  *
  * Gertrude (7284/7723) and the boys Shilop (3501) / Wilough (3503) talk from the "Gertrude's Cat"
  * transcript page, picked here by stage and by which boy was clicked (live words the talk from the
- * clicked boy's side). Fluffs (3497) is indexed only for her post-quest catspeak pages, so her quest
+ * clicked boy's side, and lets his brother chip in while they see each other). Fluffs (3497) is indexed only for her post-quest catspeak pages, so her quest
  * clicks, hand-overs and the return scene are played here, on the recorded ticks, with their words
  * read from the same page. The crates in the lumber yard are "Crate" NPCs (kittens_mew 3499).
  *
@@ -13,9 +13,11 @@
 module.exports = function registerGertrudesCatQuest(api) {
   const {
     Skill, ItemIdentifiers, NpcIdentifiers, Task, TaskManager, Area, Boundary, Sounds, Misc, Animation, Location,
-    CacheDefinitions, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue,
+    CacheDefinitions, CountdownTask, DialogueChainBuilder, StatementDialogue, ActionDialogue, RegionManager, World,
   } = api.core;
   const { registerQuest, startTranscript, loadTranscripts, giveReward, questStartMessage } = require("../QuestRuntime");
+
+  const HEADS = require("../data/chathead-animations.json");
 
   const PAGE = "Gertrude's Cat";
 
@@ -71,16 +73,45 @@ module.exports = function registerGertrudesCatQuest(api) {
   /** The boys' talk is worded from the clicked boy's side (capture ticks 148-290, 765-782). */
   const BOY_VARIANTS = {
     [SHILOP_NPC_ID]: {
-      first: "talking-to-shilop-and-wilough",
       paid: "talking-to-shilop-and-wilough-talking-to-them-again",
       found: "finding-fluffs-talking-to-shilop-and-wilough-again",
     },
     [WILOUGH_NPC_ID]: {
-      first: "talking-to-shilop-and-wilough-talking-to-wilough",
       paid: "talking-to-shilop-and-wilough-talking-to-wilough-again",
       found: "finding-fluffs-talking-to-wilough-again",
     },
   };
+  /**
+   * The first talk, by whether the clicked boy sees his brother as it opens. Alone he says every line and takes the
+   * coins with the box; together his brother chips in and the coins go with the last line. The page words the one for
+   * Shilop and the other for Wilough, and each is played for the other boy with the two swapped. rsprox.com, normal
+   * worlds: Shilop alone bc9ac9144ffa421585e144ea3511429f tick 944, 4dfe341f46a8418e9538f71cb8ec6564 tick 9089,
+   * d1e95306cf6a48ca9716ec84bde90087 tick 408; Shilop with Wilough f580d17cd2a646819c3e4574a06fbf7f tick 2958,
+   * b3ad9e0e3b004712aa75126a9c0300e8 tick 1336; Wilough with Shilop 734ba552922f49e581c0b293a7f2b3f1 tick 481,
+   * 7f956b11db934176b73f133eb84d4960 tick 9129. That it goes by sight is inferred from where the boys stood in those
+   * seven; Wilough alone is inferred from Shilop alone.
+   */
+  const FIRST_TALK_ALONE = "talking-to-shilop-and-wilough";
+  const FIRST_TALK_TOGETHER = "talking-to-shilop-and-wilough-talking-to-wilough";
+  const BROTHER = { [SHILOP_NPC_ID]: WILOUGH_NPC_ID, [WILOUGH_NPC_ID]: SHILOP_NPC_ID };
+  const BROTHER_NAME = { Shilop: "Wilough", Wilough: "Shilop" };
+  /** The head the player's own cat speaks with, by player: the follower's or the carried cat's NPC. */
+  const ownCatHeads = new WeakMap();
+  const CATSPEAK_CAT_FOLLOWS_ID = "IgSdRS";
+  const CATSPEAK_PAGE = "Gertrude's cat (NPC)";
+  const CATSPEAK_WITH_CAT_VARIANT =
+    "standard-dialogue-in-the-lumberyard-after-gertrude-s-cat-with-a-catspeak-amulet-with-a-kitten-or-cat-in-your-inventory-or-following-you";
+  const CATSPEAK_WITHOUT_CAT_VARIANT =
+    "standard-dialogue-in-the-lumberyard-after-gertrude-s-cat-with-a-catspeak-amulet-without-a-kitten-or-cat";
+  const CATSPEAK_BANKED_CAT_STEPS = [
+    { player: "They're cute little creatures, aren't they? I've got one in my bank." },
+    { npc: "You've put one of my children in your bank?" },
+    { player: "Oops, did I say 'in my bank'? I meant..." },
+    { npc: "Mmm?" },
+    { player: "... um ..." },
+    { player: "I meant to say: 'They're cute little creatures, aren't they? I've got one, gott sei danke!'" },
+    { npc: "Nice try. That didn't even rhyme." },
+  ];
   const FLUFFS_TALK_VARIANT = "finding-fluffs-talk-to-fluffs";
   const FLUFFS_STROKE_VARIANT = "finding-fluffs-stroke-fluffs";
   const FLUFFS_PICKUP_VARIANTS = {
@@ -91,7 +122,8 @@ module.exports = function registerGertrudesCatQuest(api) {
   const FLUFFS_AFTER_PICKUP_VARIANT = "after-the-quest-pick-up-fluffs";
   const MILK_VARIANT = "finding-fluffs-giving-fluffs-milk";
   const SARDINE_VARIANT = "making-seasoned-sardines-giving-the-seasoned-sardines-to-fluffs";
-  const SEASONING_VARIANT = "making-seasoned-sardines";
+  /** rsprox.com d1e95306cf6a48ca9716ec84bde90087 tick 379, b3ad9e0e3b004712aa75126a9c0300e8 tick 1311; the page words it otherwise. */
+  const SEASONING_TEXT = "You rub the doogle leaves over the sardine.";
   const CRATES_VARIANT = "spooky-crates-in-the-lumberyard";
   const CRATE_FIND_VARIANT = "making-seasoned-sardines-searching-crates";
   const RETURN_VARIANT = "making-seasoned-sardines-returning-the-kitten-to-fluffs";
@@ -99,7 +131,7 @@ module.exports = function registerGertrudesCatQuest(api) {
   const START_HOOK = "quest:gertrude-s-cat:start";
   const COINS_TEXT = "You give the lad 100 coins.";
   const COINS_BOX_ID = "gertrudes-cat:coins-box";
-  /** The pay branch's last line; paying Wilough, the coins go and the stage moves once it is continued (tick 274). */
+  /** The pay branch's last line; with both boys in the talk, the coins go and the stage moves once it is continued (tick 274). */
   const PAID_LAST_LINE = "Well, you'll have to find the broken fence to get in. I'm sure you can manage that.";
   const RECEIVE_KITTEN_ACTION_ID = "hXsla7";
   const FOOD_ACTION_ID = "LPHGJg";
@@ -124,10 +156,13 @@ module.exports = function registerGertrudesCatQuest(api) {
   const RETURN_WALK_TICKS = 6;
   const RETURN_BOX_TICKS = 11;
   const RETURN_WALK_STEPS = 5;
-  /** Where the kitten was last seen, by the loft's ladder (tick 675). */
-  const RETURN_KITTEN_GOAL = [3311, 3510];
-  /** Ours: no capture shows when Fluffs is back on her spot for everyone else. */
-  const FLUFFS_HOME_TICKS = 25;
+  /**
+   * The tile by the loft's ladder both walk for: rsprox.com 4dfe341f46a8418e9538f71cb8ec6564 ticks 9356-9361, where
+   * Fluffs reaches it and stands there, and 7f956b11db934176b73f133eb84d4960 tick 9418, where the kitten does.
+   */
+  const RETURN_GOAL = [3311, 3509];
+  /** Fluffs is back on her spawn tile 10 ticks after she goes (4dfe341f ticks 9361-9371, f580d17c 3259-3269, 734ba552 869-879). */
+  const FLUFFS_HOME_TICKS = 10;
   /** The reward: the kitten on continue (862), "... and some food!" 5 ticks later, the scroll 4 after (868, 872). */
   const FOOD_TICKS = 5;
   const SCROLL_TICKS = 9;
@@ -162,8 +197,8 @@ module.exports = function registerGertrudesCatQuest(api) {
   const initialMenus = new WeakMap();
   /** player -> the rest of the milk or sardine hand-over (the stage moves a tick later); a logout runs it at once. */
   const handing = new WeakMap();
-  /** Fluffs NPCs on their way home, and where to put them back. */
-  const homeward = new WeakMap();
+  /** Fluffs NPCs in a return scene, until they are back on their spot. */
+  const homeward = new WeakSet();
 
   const hasItem = (player, itemId) => player.getInventory().getAmount(itemId) > 0;
   /** Fluffs' kitten anywhere the player keeps it: the backpack or a bank tab. */
@@ -178,8 +213,12 @@ module.exports = function registerGertrudesCatQuest(api) {
       kitten: steps.filter((step) => step.type === "line")[1]?.text,
       player: steps.find((step) => typeof step.player === "string")?.player,
       message: steps.find((step) => step.type === "message")?.text,
-      action: steps.find((step) => step.type === "action")?.text,
     };
+  }
+
+  /** As `later`, for what an NPC does whether or not the player stays. */
+  function laterFor(npc, ticks, fn) {
+    TaskManager.submit(new CountdownTask(npc, ticks, () => { if (npc.isRegistered?.()) fn(); }));
   }
 
   function later(player, ticks, fn) {
@@ -294,14 +333,45 @@ module.exports = function registerGertrudesCatQuest(api) {
   }
 
   /**
-   * Before paying: the first talk; after paying: where Fluffs is (tick 281-290); once Fluffs is found
+   * Before paying: talkToBoy plays the first talk; after paying: where Fluffs is (tick 281-290); once Fluffs is found
    * (recorded at stage 5, tick 765; the Wiki puts it after the milk): the boy's boasting, after the quest too.
    */
   function boyVariant(npcId, stage) {
     const variants = BOY_VARIANTS[npcId];
-    if (!variants || stage < STAGE_STARTED) return null;
-    const variant = stage >= STAGE_GAVE_MILK ? variants.found : stage >= STAGE_PAID_BOY ? variants.paid : variants.first;
-    return { page: PAGE, variant };
+    if (!variants || stage < STAGE_PAID_BOY) return null;
+    return { page: PAGE, variant: stage >= STAGE_GAVE_MILK ? variants.found : variants.paid };
+  }
+
+  function seesBrother(boy) {
+    const at = boy.getLocation();
+    return World.getNpcs().search((npc) => npc?.getId() === BROTHER[boy.getId()] && npc.isVisible()
+      && npc.getLocation().getZ() === at.getZ()
+      && RegionManager.canProjectileAttackReturn(at, npc.getLocation(), 1, null)) !== null;
+  }
+
+  /** The same talk with the two boys' lines swapped. */
+  const swapBoys = (steps) => JSON.parse(JSON.stringify(steps), (key, value) => {
+    if (key === "speaker") return BROTHER_NAME[value] ?? value;
+    if (key === "speaker_ids") return value.map((id) => BROTHER[id] ?? id);
+    return value;
+  });
+
+  function talkToBoy(event) {
+    const { player, npc, npcId } = event;
+    if (!BROTHER[npcId] || !npc || quest.getStage(player) !== STAGE_STARTED) return false;
+    event.handled = true;
+    const together = seesBrother(npc);
+    const writtenFor = together ? WILOUGH_NPC_ID : SHILOP_NPC_ID;
+    startTranscript(api, player, npcId, PAGE, together ? FIRST_TALK_TOGETHER : FIRST_TALK_ALONE,
+      npcId === writtenFor ? null : swapBoys, npc);
+    return true;
+  }
+
+  /** The boys' heads are the same whichever of them says a line, so a line only his brother is recorded with has the same head. */
+  function setBoysHead(request) {
+    const { step } = request;
+    if (request.playing?.page !== PAGE || !BROTHER_NAME[step?.speaker] || request.expression !== undefined) return;
+    request.expression = HEADS[step.speaker]?.[step.text] ?? HEADS[BROTHER_NAME[step.speaker]]?.[step.text];
   }
 
   function selectVariant({ npcId, player }) {
@@ -347,6 +417,11 @@ module.exports = function registerGertrudesCatQuest(api) {
 
   function handleAction(event) {
     const { player, stepId } = event;
+    if (stepId === CATSPEAK_CAT_FOLLOWS_ID && event.npcId === FLUFFS_NPC_ID) {
+      event.handled = true;
+      letOwnCatFollow(player);
+      return;
+    }
     if (!onPage(event) || !QUEST_NPC_IDS.has(event.npcId)) return;
     const stage = quest.getStage(player);
     // The dump wraps wiki conditionals as `unavailable` steps mid-branch (Gertrude's mDyVfF before
@@ -372,9 +447,9 @@ module.exports = function registerGertrudesCatQuest(api) {
   }
 
   /**
-   * The coins box (an objectbox with the coins). Paying Shilop, the coins go and the stage moves as the
-   * box shows (local recording 1001963 tick 9154); paying Wilough, once the branch's last line is
-   * continued (the whole-quest capture, ticks 267-274).
+   * The coins box (an objectbox with the coins). Paying a boy alone, the coins go and the stage moves as the
+   * box shows (rsprox.com 4dfe341f46a8418e9538f71cb8ec6564 tick 9154); with his brother in the talk, once the
+   * branch's last line is continued (f580d17cd2a646819c3e4574a06fbf7f ticks 3008-3023).
    */
   function payTheBoys(event, stage) {
     const { player } = event;
@@ -385,7 +460,7 @@ module.exports = function registerGertrudesCatQuest(api) {
       event.end = true;
       return;
     }
-    if (event.npcId === SHILOP_NPC_ID) pay(player);
+    if (event.playing?.variant === FIRST_TALK_ALONE) pay(player);
     else pendingPayments.set(player, true);
     event.steps = [{ type: "message", id: COINS_BOX_ID, text: COINS_TEXT }];
   }
@@ -408,6 +483,10 @@ module.exports = function registerGertrudesCatQuest(api) {
 
   /** The page names her "Fluffs", the cache "Gertrude's cat": her overhead lines go over the Fluffs clicked. */
   function bindFluffsLine(request) {
+    if (request.npcId === FLUFFS_NPC_ID && request.step?.speaker === "Cat" && ownCatHeads.has(request.player)) {
+      request.speakerId = ownCatHeads.get(request.player);
+      return;
+    }
     if (request.step?.presentation !== "overhead" || request.step?.speaker !== "Fluffs") return;
     if (request.npc?.getId?.() === FLUFFS_NPC_ID) request.actors = [request.npc];
   }
@@ -528,6 +607,38 @@ module.exports = function registerGertrudesCatQuest(api) {
     });
   }
 
+  /**
+   * The catspeak talk by where the player's own cat is: with them, or not (Transcript:Gertrude's cat (NPC)), or in
+   * the bank, where it parts from "not" at the fifth line (3222 ticks 12488-12498; the transcript page lacks it).
+   */
+  function talkWithFluffs(player, npc) {
+    const request = { player, cats: [], banked: false };
+    api.emitCustomEvent("pets:cats", request);
+    const [cat] = request.cats;
+    if (cat) ownCatHeads.set(player, cat.npc?.getId?.() ?? cat.npcId);
+    const variant = cat ? CATSPEAK_WITH_CAT_VARIANT : CATSPEAK_WITHOUT_CAT_VARIANT;
+    const banked = !cat && request.banked;
+    startTranscript(api, player, FLUFFS_NPC_ID, CATSPEAK_PAGE, variant,
+      (steps) => banked ? [...steps.slice(0, 4), ...CATSPEAK_BANKED_CAT_STEPS] : steps, npc);
+  }
+
+  /** Transcript: "The player's cat is removed from the inventory and begins to follow the player". */
+  function letOwnCatFollow(player) {
+    const request = { player, cats: [] }, current = { player, pet: null };
+    api.emitCustomEvent("pets:cats", request);
+    api.emitCustomEvent("pets:current", current);
+    const itemId = request.cats[0]?.itemId;
+    // Ours: with another pet or a quest's companion (Zanik) already following, the cat stays where it is.
+    if (!itemId || current.pet || player.getInventory().getAmount(itemId) < 1) return;
+    const place = { player, itemId, reward: false, message: null };
+    api.emitCustomEvent("pets:can-drop", place);
+    if (place.message) return;
+    player.getInventory().deleteNumber(itemId, 1);
+    const summon = { player, itemId, following: false, pet: null, summoned: false };
+    api.emitCustomEvent("pets:summon", summon);
+    if (!summon.summoned) giveReward(player, itemId, 1);
+  }
+
   function handleFluffsInteraction(event) {
     if (event.npcId !== FLUFFS_NPC_ID) return;
     const { player } = event;
@@ -555,11 +666,14 @@ module.exports = function registerGertrudesCatQuest(api) {
       return;
     }
     if (action === "talk-to") {
-      // With a catspeak amulet worn after the hand-in, her catspeak pages answer (Pets / NpcDialogues,
-      // rsprox.net 3222 tick 12487). Otherwise only "Miaoww" over her head, no chatbox (tick 442).
+      // With a catspeak amulet worn after the hand-in she talks (rsprox.net 3222 tick 12487). Otherwise only
+      // "Miaoww" over her head, no chatbox (tick 442).
       const amulet = player.getEquipment?.().get(api.core.Equipment.AMULET_SLOT)?.getId?.();
-      if (stage >= STAGE_RESCUED && CATSPEAK_AMULETS.has(amulet)) return;
       event.handled = true;
+      if (stage >= STAGE_RESCUED && CATSPEAK_AMULETS.has(amulet)) {
+        talkWithFluffs(player, event.npc);
+        return;
+      }
       const words = variantWords(FLUFFS_TALK_VARIANT);
       if (words.cat && event.npc?.forceChat) event.npc.forceChat(words.cat);
     }
@@ -634,58 +748,64 @@ module.exports = function registerGertrudesCatQuest(api) {
     const at = player.getLocation();
     const kitten = api.spawnNpc({ id: LOST_KITTEN_NPC_ID, x: at.getX(), y: at.getY(), z: at.getZ(), owner: player, ownerOnly: true, wanderRadius: 0 });
     if (kitten) kittenActors.set(player, kitten);
-    const fluffsHome = fluffs?.getLocation?.()?.clone?.();
-    if (fluffs && fluffsHome && !homeward.has(fluffs)) homeward.set(fluffs, fluffsHome);
     later(player, RETURN_PURR_TICKS[0], () => fluffs?.isRegistered?.() && words.cat && fluffs.forceChat(words.cat));
     later(player, RETURN_PURR_TICKS[1], () => kitten?.isRegistered?.() && words.kitten && kitten.forceChat(words.kitten));
-    // The kitten leads off towards the ladder and Fluffs follows its trail (ticks 671-675).
-    let trail = at.clone();
-    for (let step = 0; step < RETURN_WALK_STEPS; step++) {
-      later(player, RETURN_WALK_TICKS + step, () => {
-        const left = kitten?.isRegistered?.() ? kitten.getLocation().clone() : trail;
-        if (kitten?.isRegistered?.()) stepToward(kitten, RETURN_KITTEN_GOAL[0], RETURN_KITTEN_GOAL[1]);
-        if (fluffs?.isRegistered?.() && homeward.has(fluffs)) stepToward(fluffs, trail.getX(), trail.getY());
-        trail = left;
-      });
-    }
+    // A second player's kitten, handed back while she is already on her way, walks off by itself.
+    if (fluffs && !homeward.has(fluffs)) leadHome(fluffs, kitten);
+    else if (kitten) walkOff(kitten);
     later(player, RETURN_BOX_TICKS, () => {
       removeKittenActor(player);
-      if (fluffs) sendFluffsHome(fluffs);
       if (holds.get(player) !== token) return;
       if (!words.message) return release(player, token);
       boxThen(player, words.message, () => release(player, token));
     });
   }
 
-  /** One walkable step towards a tile: straight at it, else along one axis. */
-  function stepToward(npc, x, y) {
-    const queue = npc.getMovementQueue();
-    const at = npc.getLocation();
-    const dx = Math.sign(x - at.getX());
-    const dy = Math.sign(y - at.getY());
-    for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
-      if ((sx !== 0 || sy !== 0) && queue.canWalk(sx, sy)) {
-        queue.walkStep(sx, sy);
-        return;
-      }
+  /** Both make for the ladder, each around the other; the first moves first, so the second goes by where it has gone. */
+  function walkOff(first, second) {
+    for (let step = 0; step < RETURN_WALK_STEPS; step++) {
+      laterFor(first, RETURN_WALK_TICKS + step, () => {
+        const other = second?.isRegistered?.() ? second : null;
+        const gone = stepAround(first, other?.getLocation());
+        if (other) stepAround(other, gone);
+      });
     }
   }
 
-  /** Fluffs leaves the loft and is back on her spot a little later (Ours: the delay). */
-  function sendFluffsHome(fluffs) {
-    const home = homeward.get(fluffs);
-    if (!home || !fluffs.isVisible?.()) return;
-    fluffs.setVisible(false);
-    fluffs.getMovementQueue().reset();
-    TaskManager.submit(new CountdownTask(fluffs, FLUFFS_HOME_TICKS, () => restoreFluffs(fluffs)));
+  /** Fluffs walks off with the kitten and is gone, whether or not the player stays; and is back on her spot later. */
+  function leadHome(fluffs, kitten) {
+    homeward.add(fluffs);
+    fluffs.setScriptedMovement(true);
+    walkOff(fluffs, kitten);
+    laterFor(fluffs, RETURN_BOX_TICKS, () => {
+      fluffs.setVisible(false);
+      fluffs.getMovementQueue().reset();
+      laterFor(fluffs, FLUFFS_HOME_TICKS, () => {
+        homeward.delete(fluffs);
+        fluffs.moveTo(fluffs.getSpawnPosition().clone());
+        fluffs.setScriptedMovement(false);
+        fluffs.setVisible(true);
+      });
+    });
   }
 
-  function restoreFluffs(fluffs) {
-    const home = homeward.get(fluffs);
-    homeward.delete(fluffs);
-    if (!home || !fluffs.isRegistered?.()) return;
-    fluffs.moveTo(home);
-    fluffs.setVisible(true);
+  /**
+   * One step towards the ladder, as an NPC walks: diagonally, else east or west, else north or south, and never onto or
+   * past the corner of the tile the other cat is on (734ba552922f49e581c0b293a7f2b3f1 ticks 864-868,
+   * d1e95306cf6a48ca9716ec84bde90087 ticks 681-685). Returns where it leads.
+   */
+  function stepAround(npc, other) {
+    const queue = npc.getMovementQueue();
+    const at = npc.getLocation();
+    const dx = Math.sign(RETURN_GOAL[0] - at.getX());
+    const dy = Math.sign(RETURN_GOAL[1] - at.getY());
+    const taken = (sx, sy) => (sx !== 0 || sy !== 0) && !!other && other.getX() === at.getX() + sx && other.getY() === at.getY() + sy;
+    for (const [sx, sy] of [[dx, dy], [dx, 0], [0, dy]]) {
+      if ((sx === 0 && sy === 0) || taken(sx, sy) || taken(sx, 0) || taken(0, sy) || !queue.canWalk(sx, sy)) continue;
+      queue.walkStep(sx, sy);
+      return at.clone().add(sx, sy);
+    }
+    return at.clone();
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -816,16 +936,30 @@ module.exports = function registerGertrudesCatQuest(api) {
     api.removeNpc(kitten);
   }
 
-  /** Seasoning a raw sardine with doogle leaves (either order); the Wiki's words. */
+  /** Seasoning a raw sardine with doogle leaves (either order): a message box, and nothing changes until it is continued. */
   function handleItemOnItem(event) {
     const ids = [event.usedItemId, event.usedWithItemId];
     if (!ids.includes(DOOGLE_LEAVES_ITEM_ID) || !ids.includes(RAW_SARDINE_ITEM_ID)) return;
     const { player } = event;
-    player.getInventory().deleteNumber(DOOGLE_LEAVES_ITEM_ID, 1);
-    player.getInventory().deleteNumber(RAW_SARDINE_ITEM_ID, 1);
-    player.getInventory().adds(SEASONED_SARDINE_ITEM_ID, 1);
-    player.sendMessage(variantWords(SEASONING_VARIANT).action ?? "");
     event.handled = true;
+    const slot = event.usedItemId === RAW_SARDINE_ITEM_ID ? event.usedItemSlot : event.usedWithItemSlot;
+    const manager = player.getDialogueManager();
+    manager.startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, SEASONING_TEXT)).add(new ActionDialogue(1, { execute: () => {
+      manager.reset();
+      player.getPacketSender().sendInterfaceRemoval();
+      season(player, slot);
+    } })));
+  }
+
+  /** As the box is continued the seasoned sardine takes the raw one's slot, with live's odd last word (d1e95306 tick 386, b3ad9e0e tick 1317). */
+  function season(player, slot) {
+    const inventory = player.getInventory();
+    if (!hasItem(player, DOOGLE_LEAVES_ITEM_ID) || !hasItem(player, RAW_SARDINE_ITEM_ID)) return;
+    const at = inventory.getItems()[slot]?.getId() === RAW_SARDINE_ITEM_ID ? slot : inventory.getSlotForItemId(RAW_SARDINE_ITEM_ID);
+    inventory.deleteNumber(DOOGLE_LEAVES_ITEM_ID, 1);
+    inventory.setItem(at, new api.core.Item(SEASONED_SARDINE_ITEM_ID, 1));
+    inventory.refreshItems();
+    player.sendMessage("Nothing interesting happens.");
   }
 
   function handleLogout({ player }) {
@@ -854,6 +988,10 @@ module.exports = function registerGertrudesCatQuest(api) {
     questPoints: 1,
     xpRewards: [{ skillId: Skill.COOKING.getIndex(), amount: 1525, label: "Cooking" }],
     scrollItemId: scrollKitten,
+    // rsprox.com f580d17cd2a646819c3e4574a06fbf7f tick 3356 and five more (docs/quests/gertrudes-cat).
+    scrollItemZoom: 400,
+    scrollItemPosition: [79, 126],
+    completionJingleId: 152, // quest_complete_1
     rewardItemLabel: "A Kitten",
     otherRewards: ["A Chocolate Cake", "Some Stew"],
     buildJournal,
@@ -866,11 +1004,14 @@ module.exports = function registerGertrudesCatQuest(api) {
   api.onCustomEvent("quest:stage-changed", resetKittenCrate);
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcInteraction("Gertrude", { "Talk-to": handleGertrudeInteraction });
+  api.onNpcInteraction("Shilop", { "Talk-to": talkToBoy });
+  api.onNpcInteraction("Wilough", { "Talk-to": talkToBoy });
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", commitPaymentAfterLastLine);
   api.onCustomEvent("npc-dialogue:line", bindFluffsLine);
+  api.onCustomEvent("npc-dialogue:line", setBoysHead);
   api.onPlayerLogout(handleLogout);
   api.onPlayerLogin(handleLogin);
   api.onNpcInteraction(handleFluffsInteraction);

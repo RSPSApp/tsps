@@ -61,6 +61,19 @@ test("Zuriel's staff (bh) is restricted like the other imbued weapons; the ordin
   assert.equal(canAttack(attacker, target), null, "the Fight Pit, one of the Wiki's listed areas, allows it");
 });
 
+test("Morrigan's javelin and throwing axe (bh) are restricted like the others; the ordinary ones are not", () => {
+  const I = core.ItemIdentifiers;
+  for (const id of [I.MORRIGANS_JAVELIN_BH_, I.MORRIGANS_THROWING_AXE_BH_]) {
+    assert.equal(canAttack(player(id)), false, `${id} outside the permitted areas`);
+    const attacker = player(id), target = player();
+    attacker.getLocation = () => new core.Location(2399, 5160, 0);
+    target.getLocation = () => new core.Location(2398, 5160, 0);
+    require("../plugins/minigames/TzhaarFightPits.plugin").register(api);
+    assert.equal(canAttack(attacker, target), null, `${id} in the Fight Pit, one of the Wiki's listed areas`);
+  }
+  for (const id of [I.MORRIGANS_JAVELIN, I.MORRIGANS_THROWING_AXE]) assert.equal(canAttack(player(id)), null, `ordinary ${id}`);
+});
+
 test("an area's PvP permission cannot bypass the equipped weapon's restriction", (t) => {
   const area = {};
   const attacker = player(), target = player();

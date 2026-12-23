@@ -64,6 +64,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     NpcIdentifiers, ObjectIdentifiers, Skill, StatementDialogue } = api.core;
   const { registerQuest, startTranscript, loadTranscripts } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
+  const { maySetOff, placeOf } = require("../../world/LastClick");
+  const { aboard } = require("../../world/Landing");
+  const { journal } = require("../giantdwarf/Journal.GiantDwarf");
 
   // ==========================================================================
   // Page, variants
@@ -117,6 +120,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   const LIGHT_AGAIN_VARIANT =
     "clothes-fit-for-a-king-attempting-to-light-the-spinning-machine-after-it-is-already-lit";
   const WEARING_CLOTHES_VARIANT = "clothes-fit-for-a-king-wearing-the-clothes";
+const CLOTHES_PICKUP_VARIANT = "clothes-fit-for-a-king-attempting-to-pick-up-exquisite-clothes-when-you-already-have-some";
+const AXE_PICKUP_VARIANT = "an-axe-fit-for-a-king-talking-to-santiri-again-trying-to-pick-up-the-axe-while-already-having-one";
   const SARO_FIRST_VARIANT = "boots-fit-for-a-king-talking-to-saro";
   const SARO_AGAIN_VARIANT = "boots-fit-for-a-king-talking-to-saro-again";
   const DROMUND_FIRST_VARIANT = "boots-fit-for-a-king-talking-to-dromund";
@@ -142,6 +147,8 @@ module.exports = function registerGiantDwarfQuest(api) {
   const THURGO_REPAIRED_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-he-has-repaired-the-axe";
   const THURGO_AXE_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
+  const SECRETARY_OWN_OPTIONS = new Set(["Who are you?", "Where am I?", "I have to go!"]);
+  const SECRETARY_WORK_OPTION = "Is there anything I can help you with?";
   const SECRETARY_TURN_IN_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-turning-in-items";
   const RED_AXE_SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-talking-to-the-red-axe-secretary";
   const DIRECTOR_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-director";
@@ -582,6 +589,11 @@ module.exports = function registerGiantDwarfQuest(api) {
     player.setAttribute(CLOTHES_ATTRIBUTE, value | 0);
   }
 
+  /** The clothes were made and are no longer carried, and Riki has not been given them. */
+  function lostClothes(player) {
+    return clothesState(player) >= CLOTHES_DONE && !hasItem(player, CLOTHES_ITEM) && !hasModelBit(player, MODEL_CLOTHES);
+  }
+
   function machineState(player) {
     return numberAttribute(player, MACHINE_ATTRIBUTE);
   }
@@ -820,7 +832,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (npcId === VERMUNDI_NPC_ID) {
       if (stage < STAGE_ITEMS || stage >= STAGE_COMPLETE) return null;
       const clothes = clothesState(player);
-      if (clothes >= CLOTHES_DONE) return null;
+      // Lost clothes (dropped, destroyed, left behind): the OSRS Wiki says Vermundi makes them again for
+      // 200 coins. The machine stays lit, so her "started the engine" branch, the one with the payment, answers.
+      if (clothes >= CLOTHES_DONE) return lostClothes(player) ? VERMUNDI_BOOK_VARIANT : null;
       if (clothes >= CLOTHES_BOOK) return VERMUNDI_BOOK_VARIANT;
       if (clothes >= CLOTHES_TOLD) return VERMUNDI_RETURN_VARIANT;
       return VERMUNDI_FIRST_VARIANT;
@@ -948,13 +962,13 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "Cw1YG2":
         return lightingState.has(player) ? lightingState.get(player) === false : null;
       case "zBQbfw":
-        return machineState(player) < MACHINE_LOADED;
+        return machineState(player) < MACHINE_LOADED && clothesState(player) < CLOTHES_DONE;
       case "yrtfGJ":
         return hasItem(player, COAL_ITEM) && LOG_ITEMS.some((id) => hasItem(player, id));
       case "29VfFc":
-        return machineState(player) === MACHINE_LOADED;
+        return machineState(player) === MACHINE_LOADED && clothesState(player) < CLOTHES_DONE;
       case "C3OZ1G":
-        return machineState(player) >= MACHINE_LIT;
+        return machineState(player) >= MACHINE_LIT || clothesState(player) >= CLOTHES_DONE;
 
       // Boots fit for a king.
       case "oVsHBb":
@@ -1107,6 +1121,8 @@ module.exports = function registerGiantDwarfQuest(api) {
         return !joined(player);
       case "98Qh1k":
         return joined(player);
+      case "cLQHFI": // the same remark on the Purple Pewter Secretary's own page
+        return wearingHamRobes(player);
       case "eQt6ua": {
         const wearing = event.npcId === NpcIdentifiers.PURPLE_PEWTER_SECRETARY && wearingHamRobes(player);
         if (wearing && !flag(player, HAM_BONUS_ATTRIBUTE)) {
@@ -1166,7 +1182,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       const after = event.after;
       event.after = () => {
         after?.();
-        boatmanJourney(player, npcId);
+        if (maySetOff(player, placeOf(event))) boatmanJourney(player, npcId);
       };
       return;
     }
@@ -1200,7 +1216,9 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (npcId === THURGO_NPC_ID && text.startsWith("I did find something washed up on the beach.")) {
       if (lostRepairedAxe(player)) {
-        player.getInventory().adds(flag(player, FIXED_AXE_ATTRIBUTE) ? AXE_RESTORED_ITEM : AXE_SHARPENED_ITEM, 1);
+        // The OSRS Wiki's "The Giant Dwarf" page: Thurgo supplies another axe if lost, but the three sapphires
+        // have to be set again. Even after a full restoration it is the sharpened axe he gives back.
+        player.getInventory().adds(AXE_SHARPENED_ITEM, 1);
       }
       return;
     }
@@ -1773,6 +1791,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (anotherTaskOffer(event)) return;
+    if (SECRETARY_NPC_IDS.has(npcId) && SECRETARY_OWN_OPTIONS.has(option)) {
+      event.steps = secretaryAnswer(npcId, option);
+      return;
+    }
     if ((VELDABAN_NPC_IDS.has(npcId) || BOATMAN_NPC_IDS.has(npcId)) && option === "No, I can't be bothered.") {
       player.setAttribute(VELDABAN_INTRODUCED_ATTRIBUTE, true);
       syncVarbits(player);
@@ -1882,11 +1904,12 @@ module.exports = function registerGiantDwarfQuest(api) {
     mq.setBlockMovement(true).reset();
     const hold = mq.getBlockMovementGeneration();
     const here = () => player.isRegistered?.() !== false;
+    const stillAboard = aboard(player);
     fade(player, true);
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_BUSY_TICKS, () => here() && sender.sendVarbit(BUSY_VARBIT, 1)));
     TaskManager.submit(new CountdownTask(key, BOAT_RIDE_MOVE_TICKS, () => {
       // A death or teleport that took its own hold ends the ride where the player is.
-      if (!here() || mq.getBlockMovementGeneration() !== hold) return;
+      if (!here() || mq.getBlockMovementGeneration() !== hold || !stillAboard()) return;
       player.sendMessage(message);
       player.moveTo(destination.clone());
     }));
@@ -1916,11 +1939,54 @@ module.exports = function registerGiantDwarfQuest(api) {
     return true;
   }
 
-  /** Named Talk-to handler for every company secretary and director. */
+  /** The steps of one condition of the director's quest talk (transcript, "Talking to a company director"). */
+  function directorSteps(conditionId) {
+    return (steps) => steps.find((step) => step.id === conditionId)?.steps;
+  }
+
+  /** The company part of the quest is on, and this is a company the player may still work for. */
+  function companyWorkOpen(player, npcId) {
+    const stage = stageOf(player);
+    if (stage < STAGE_CONSORTIUM || stage >= STAGE_VELDABAN) return false;
+    return !joined(player) || companyForNpc(npcId)?.id === companyId(player);
+  }
+
+  /**
+   * A company director with no company business for the player. Transcript, "Talking to a company director": one of
+   * four greetings for a member, one of seven for a supporter who has done the tasks and promised to speak up without
+   * joining, one of ten brush-offs before enough tasks are done. After the quest a director the player is no member
+   * of has a longer talk on their own page (return false).
+   */
+  function directorAside(player, npcId) {
+    const own = companyForNpc(npcId)?.id === companyId(player);
+    const member = own && joined(player);
+    if (!member && quest.isComplete(player)) return false;
+    const supporter = own && stageOf(player) >= STAGE_VELDABAN;
+    startTranscript(api, player, npcId, PAGE, DIRECTOR_VARIANT, directorSteps(member ? "ry23iY" : supporter ? "pMsir8" : "nhMUz4"));
+    return true;
+  }
+
+  /** What a secretary answers to an option of their own page, which the quest page's menus leave without lines. */
+  function secretaryAnswer(npcId, option) {
+    return findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
+  }
+
+  /**
+   * "npc-dialogue:menu": the secretaries' own pages lead "Is there anything I can help you with?" into the quest's
+   * task offer, so the question is there only while the company has quest work.
+   */
+  function hideCompanyWork(notice) {
+    if (!SECRETARY_NPC_IDS.has(notice.npcId) || companyWorkOpen(notice.player, notice.npcId)) return;
+    notice.options = (notice.options ?? []).filter((option) => option.text !== SECRETARY_WORK_OPTION);
+  }
+
+  /**
+   * Named Talk-to handler for every company secretary and director. Named hooks count as handled unless they return
+   * false, which here means the NPC's own page.
+   */
   function handleConsortiumNpc(event) {
     const { player, npcId } = event;
-    const stage = stageOf(player);
-    if (stage < STAGE_CONSORTIUM || stage >= STAGE_VELDABAN) return;
+    if (!companyWorkOpen(player, npcId)) return DIRECTOR_NPC_IDS.has(npcId) ? directorAside(player, npcId) : false;
     expireTask(player);
     if (npcId === RED_AXE_SECRETARY_NPC_ID) {
       event.handled = true;
@@ -1934,7 +2000,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (SECRETARY_NPC_IDS.has(npcId)) {
       const company = companyForNpc(npcId);
-      if (!switchCompany(player, company)) return;
+      if (!switchCompany(player, company)) return false;
       event.handled = true;
       const variant =
         taskActive(player) && taskKind(player) === "ore" && hasTaskItems(player)
@@ -1945,7 +2011,7 @@ module.exports = function registerGiantDwarfQuest(api) {
     }
     if (DIRECTOR_NPC_IDS.has(npcId)) {
       const company = companyForNpc(npcId);
-      if (companyId(player) !== company.id) return;
+      if (companyId(player) !== company.id) return directorAside(player, npcId);
       event.handled = true;
       const variant =
         taskActive(player) && taskKind(player) === "bar" && hasTaskItems(player)
@@ -2060,11 +2126,23 @@ module.exports = function registerGiantDwarfQuest(api) {
   }
 
   // ==========================================================================
-  // Ground items (the boots)
+  // Ground items (the boots, and a second set of clothes or a second axe)
   // ==========================================================================
 
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
+    // The OSRS Wiki's transcript of The Giant Dwarf has both refusals: the clothes (Exquisite clothes are not taken
+    // again while a set is carried) and the axe (any of the four, while one is carried).
+    if (groundItemId === CLOTHES_ITEM && hasItem(player, CLOTHES_ITEM)) {
+      event.handled = true;
+      startTranscript(api, player, VERMUNDI_NPC_ID, PAGE, CLOTHES_PICKUP_VARIANT);
+      return;
+    }
+    if (AXE_ITEM_IDS.has(groundItemId) && [...AXE_ITEM_IDS].some((id) => hasItem(player, id))) {
+      event.handled = true;
+      startTranscript(api, player, SANTIRI_NPC_ID, PAGE, AXE_PICKUP_VARIANT);
+      return;
+    }
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
     // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
     const at = event.location;
@@ -2161,60 +2239,57 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   function buildJournal(player, handle) {
     const stage = handle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      return [
-        "<str>The boat I rode to Keldagrim crashed into the statue of King Alvis.</str>",
-        "<str>I helped Blasidar the sculptor rebuild it, gathering boots, clothes</str>",
-        "<str>and the king's axe, and joined a consortium company so its director</str>",
-        "<str>could sit atop the new statue.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-    }
-    if (stage >= STAGE_VELDABAN) {
-      return [
-        "<str>I promised the director of my company that I would speak for them</str>",
-        "<str>at the Consortium meeting.</str>",
-        "I should meet <col=800000>Commander Veldaban</col> west of the bank",
-        "and attend the meeting in the palace.",
-      ];
-    }
-    if (stage >= STAGE_CONSORTIUM) {
-      return [
-        "<str>Riki has the boots, clothes and axe, and Blasidar has built the</str>",
-        "<str>statue up to the neck.</str>",
-        "I need a company's <col=800000>director</col> to convince the Consortium",
-        "whose head the statue should receive.",
-      ];
-    }
+    if (stage >= STAGE_COMPLETE) return journal("complete");
+    if (stage >= STAGE_VELDABAN) return journal("veldaban");
+    if (stage >= STAGE_CONSORTIUM) return journal("consortium");
     if (stage >= STAGE_ITEMS) {
-      return [
-        "<str>Blasidar asked me to find a pair of boots, some clothes and a</str>",
-        "<str>battleaxe fit for King Alvis' statue.</str>",
-        "",
-        clothLine(player, "boots", hasItem(player, EXQUISITE_BOOTS_ITEM) || hasModelBit(player, MODEL_BOOTS)),
-        clothLine(player, "clothes", hasItem(player, CLOTHES_ITEM) || hasModelBit(player, MODEL_CLOTHES)),
-        clothLine(player, "battleaxe", hasItem(player, AXE_RESTORED_ITEM) || hasModelBit(player, MODEL_AXE)),
-      ];
+      return journal("items", { boots: bootsPart(player), clothes: clothesPart(player), axe: axePart(player) });
     }
-    if (stage >= STAGE_BLASIDAR) {
-      return ["I should speak to <col=800000>Blasidar the sculptor</col> in Keldagrim-East."];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>The boat I rode to Keldagrim crashed into the statue of King Alvis.</str>",
-        "I should speak to <col=800000>Commander Veldaban</col> in the Black",
-        "Guard headquarters about helping to rebuild it.",
-      ];
-    }
+    if (stage >= STAGE_BLASIDAR) return journal("blasidar");
+    if (stage >= STAGE_STARTED) return journal("started");
     return [
       "I can start this quest by talking to the",
       "<col=800000>Dwarven Boatman</col> by the River Kelda, east of Rellekka.",
     ];
   }
 
-  function clothLine(player, label, done) {
-    return done ? `<str>I have the ${label} for the sculptor.</str>` : `I still need the <col=800000>${label}</col>.`;
+  function bootsPart(player) {
+    if (hasModelBit(player, MODEL_BOOTS)) return "given";
+    if (hasItem(player, EXQUISITE_BOOTS_ITEM)) return "pair";
+    if (hasItem(player, LEFT_BOOT_ITEM) || hasItem(player, RIGHT_BOOT_ITEM)) return "one";
+    if (bootsState(player) >= BOOTS_DROMUND) return "dromund";
+    return bootsState(player) >= BOOTS_SARO ? "saro" : "none";
+  }
+
+  function clothesPart(player) {
+    if (hasModelBit(player, MODEL_CLOTHES)) return "given";
+    const state = clothesState(player);
+    if (hasItem(player, CLOTHES_ITEM)) return "made";
+    // Lost clothes: Vermundi makes them again, so the journal is back at "ask Vermundi for the clothes".
+    if (state >= CLOTHES_DONE) return "lit";
+    if (state >= CLOTHES_BOOK) {
+      return machineState(player) >= MACHINE_LIT ? "lit" : machineState(player) >= MACHINE_LOADED ? "loaded" : "book-given";
+    }
+    if (hasItem(player, BOOK_ITEM)) return "book";
+    if (flag(player, LIBRARIAN_ATTRIBUTE)) return "librarian";
+    return state >= CLOTHES_TOLD ? "vermundi" : "none";
+  }
+
+  function axePart(player) {
+    // What the player carries decides the lines: a lost axe is back at "find King Alvis' axe" (Santiri, or
+    // Thurgo for one that was repaired, hands it back), and the sapphires and the sharpened blade show only on
+    // an axe that has them.
+    const carried = hasAnyAxe(player);
+    return {
+      state: hasModelBit(player, MODEL_AXE) ? "given"
+        : hasItem(player, AXE_RESTORED_ITEM) ? "restored" : carried ? "started" : "none",
+      sapphires: hasItem(player, AXE_SAPPHIRES_ITEM),
+      sharpened: hasItem(player, AXE_SHARPENED_ITEM),
+      librarian: flag(player, AXE_LIBRARIAN_ATTRIBUTE),
+      reldo: flag(player, AXE_RELDO_ATTRIBUTE),
+      thurgo: flag(player, PIE_ATTRIBUTE),
+      knightsSword: questComplete(player, KNIGHTS_SWORD),
+    };
   }
 
   const REWARD_XP = [
@@ -2289,6 +2364,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
   api.onCustomEvent("npc-dialogue:menu", fillCompanyOptions);
+  api.onCustomEvent("npc-dialogue:menu", hideCompanyWork);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);

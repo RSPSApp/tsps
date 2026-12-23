@@ -310,6 +310,7 @@ function panel({ members = true, emitCustomEvent } = {}) {
     persistAttribute() {},
     onPlayerLogin: (hook) => { hooks.login = hook; },
     onInterfaceActionClick: (hook) => { hooks.click = hook; },
+    onInterfaceActionButton: (_stones, hook) => { hooks.stone = hook; },
     onCustomEvent: (name, hook) => hooks.custom.set(name, hook),
     emitCustomEvent,
   });
@@ -324,6 +325,8 @@ function panel({ members = true, emitCustomEvent } = {}) {
       sendInterfaceFlagsRange: (uid, from, to, flags) => sent.push(['flags', uid >>> 16, uid & 0xffff, from, to, flags]),
       sendContentData(source, datasets) { sent.push(['content', source, datasets]); return this; },
       sendClientScript(id, ...args) { sent.push(['script', id, ...args]); return this; },
+      sendTab(tab) { sent.push(['tab', tab]); return this; },
+      sendSound(id) { sent.push(['sound', id]); return this; },
     }),
   };
   return { hooks, sent, someone };
@@ -399,6 +402,10 @@ test('a Group Ironman gets side_channels_large, its tab_gim showing what the Gro
   assert.equal(gim.handled, true);
   assert.deepEqual(sent, [['varbit', 13071, 4], ['mount', 727, 8, 726]], 'tab_gim: the ironman varbit value, the named panel');
   assert.equal(mounted, 1);
+  hooks.click({ player: someone, groupId: 727, childId: 4 });
+  sent.length = 0;
+  assert.equal(hooks.stone({ player: someone, opId: 2 }), true);
+  assert.deepEqual(sent, [['tab', 7], ['sound', 2266], ['varbit', 13071, 4], ['mount', 727, 8, 726]], 'the tab stone\'s "Ironman Group"');
   hooks.click({ player: someone, groupId: 727, childId: 4 });
   assert.deepEqual(sent.slice(-2), [['varbit', 13071, 1], ['mount', 727, 8, 701]], 'tab_1 is Your Clan');
   hooks.click(gim);

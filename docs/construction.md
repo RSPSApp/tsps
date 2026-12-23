@@ -20,7 +20,7 @@ covers something, this page says so.
 | `JewelleryBox`, `Mounted`, `SuperiorGarden`, `Lectern` | Teleport furniture, the spirit tree's spade rotation, and teleport tablets |
 | `Workshop`, `Workbench`, `Kitchen`, `Tea`, `Study`, `CombatRoom` | Tool stores, clockmaker's bench, repair stand, flatpacks, larders, shelves, barrels, kettles and tea, telescope, crystal ball, clock, adventure log, combat dummies |
 | `Heraldry` | Family-crest looks on oak/teak/gilded wall decorations and the round, square and kite shields |
-| `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays |
+| `Bookcase`, `TipJar`, `Scrying`, `CapeHanger`, `Trophies`, `LeagueHall` | Bookcases, tip jars, the scrying pool, the cape hanger, skill hall trophy displays, League hall displays |
 | `DropWarning` | The question a guest gets before dropping an item |
 | `CombatRings` | Boxing, fencing and combat rings, ranging pedestals, racks, the balance beam |
 | `GamesRoom` with `Prizes`, `RangingGames`, `Hangman`, `ElementalBalance`, `AttackStone`, `Jester`, `TreasureHunt` | The games room |
@@ -117,8 +117,9 @@ and restores input itself.
 
 ### Teleports
 
-- **Jewellery boxes:** Teleport Menu opens interface 590 through its init script (1685: tier,
-  name, requirement bits); a pick is `resume_pausebutton` on 590:0 with the slot (captures). The
+- **Jewellery boxes:** Teleport Menu opens interface 590 after script 2524 (-1, -1), then its
+  init script (1685: tier, name, requirement bits); a pick is `resume_pausebutton` on 590:0 with
+  the slot (captures, 2966). The
   teleport lands on the third tick and sets varbit 2308 to slot + 1, which picks the box's
   multiloc and so names its quick-teleport op (last destination). Tiles are the jewellery's own
   (`plugins/items/Teleports.Jewellery.js`). Of the requirement bits (Tears of Guthix, Kourend,
@@ -158,8 +159,14 @@ give each destination's name, runes, Magic level and alternate). The player's sl
 
 - **Teleport** goes to the left-click destination (the menu when there is none): the player
   faces the portal and leaves two ticks after arriving, with `poh_nexus_id` set (captures,
-  revisions 228-239).
-- **Teleport Menu** opens `telenexus_teleport` (17); a row teleports at once, and the second
+  revisions 228-239). The saved choice is varbit `poh_nexus_left_click` (6653). The world
+  option text is a loc op override, not a cache rewrite: live house loads send the nexus
+  loc with `ops={0=Grand Exchange}` (rsprox 238/04248). Other ops keep their cache names, so
+  Configuration still works. With no left-click destination live hides the first option
+  (`opflags=0b11110`, no name: rsprox 230/02894 tick 3830, 02895 ticks 27 and 2386). After
+  Save & Close live resends the nexus with the new name (230/02894 ticks 927 and 1484).
+- **Teleport Menu** opens `telenexus_teleport` (17) after script 2524 (-1, -1) (rsprox 2890,
+  2966, 4248, 4260); a row teleports at once, and the second
   list gives the Grand Exchange, Seers' Village and Yanille. Landings are the spell's: a standard
   spellbook teleport lands anywhere in its 5x5 square (captures of Varrock, Lumbridge, Falador and
   the left-click Grand Exchange), as do the Grand Exchange and Seers' Village alternates; Yanille
@@ -173,19 +180,35 @@ give each destination's name, runes, Magic level and alternate). The player's sl
   adventurers in the area.") and returns the player to the house. In building mode a pick is
   refused with "You cannot use the scrying function while in building mode." A Wilderness
   destination (Ghorrock, captured) gives only the adventurers line and no view (Wiki: Portal
-  nexus). Ours: sub 2 turns the mode off, the mode is kept across logins, "in the area" is 15
-  tiles, the line for one player reads "1 adventurer", and views other than Lumbridge, Falador,
-  the Grand Exchange, Seers' Village and Arceuus Library (captured view tiles) look from the
-  landing tile.
-- **Configuration** opens `telenexus` (19). Dragging a slot onto the portal makes it the
-  left-click destination and its options pick it or its alternate; Done saves (captured). A
-  destination dragged from the available list goes in the first free slot, dragging one slot onto
-  another swaps them, and a slot dropped on the available list empties until Confirm closes the
-  slots up (recording 230/02894). Dropping a destination without its runes in the inventory prints
+  nexus). The scrying player is hidden as the pool's view is, the side tabs close for the view
+  (2901 tick 552), and a death ends the view. Ours: sub 2 turns the mode off, the
+  mode is kept across logins, "in the area" is 15 tiles, the line for one player reads "1
+  adventurer", and views other than Lumbridge, Falador, the Grand Exchange, Seers' Village and
+  Arceuus Library (captured view tiles) look from the landing tile.
+- **Configuration** opens `telenexus` (19) after the same script 2524 (-1, -1) (2890, 4260).
+  Live then runs script 149 on `confirm_details` with inventory 619 so the cost panel can
+  draw the runes (4248 tick 27, 4260 tick 39).
+  Rev 238+ enables slotted and available rows 1-41 and the Teleport Menu rows 0-40 (4248, 4260);
+  rev 230 used 1-31 and 0-30. `cost_bounds` stays visible over the slotted list with only
+  its press script (2269 sets onClick 2657; live sends no IfSetHide for interface 19). A
+  press there still reaches the slotted row, so the row can be dragged (4248). Dragging a slot onto the portal makes it the
+  left-click destination and its options pick it or its alternate (4248 ticks 260-261).
+  Save & Close runs cache script 2659: if the slot sums match, the client closes and sends
+  the Done button in the same tick (230/02894 tick 3829, 02895 ticks 2371 and 2385). That
+  Done saves a reorder or left-click. A plain close discards (230/02894 ticks 777-779 and
+  4160-4162; 238/04248 ticks 396-399 is a close after the slots changed). Saving resends
+  the nexus loc with op1 set to that destination's name so the world option updates. If the
+  slots changed, the cost panel opens and Confirm saves. A destination dragged from the available list goes in the first free slot,
+  dragging one slot onto another swaps them (2890 ticks 137 and 143), and a slot dropped on the
+  available list empties until Confirm closes the slots up (recording 230/02894). Dropping a
+  destination without its runes in the inventory prints
   "To use X as a destination:" with a "You need 1000 x law runes." line per rune and changes no
-  slot (recording 238/04248; ours: only the runes short are listed). New destinations cost 1,000x
+  slot (recording 238/04248; ours: only the runes short are listed). Boat is available-list row
+  41; dropping it without runes prints the captured 2000 law, earth and water refusal (4260 tick
+  45). Adding Boat needs Pandemonium and Magic 67 (Wiki). New destinations cost 1,000x
   the spell's runes from the inventory on Done and need its Magic level, removing refunds
-  nothing, and a nexus holds 4, 8 or 41 (Wiki).
+  nothing, and a nexus holds 4, 8 or 41 (Wiki). Using Teleport to Boat or Last Boat from the
+  nexus is not in any local or public recording, so a pick still has no landing.
 - Older saves' destination lists on the nexus become the player's slots.
 - **Remove** (building mode) first opens a message box, "Warning: If you remove this nexus you
   will have to pay for your upgrades and teleports to be used again." (rsprox recording 2904 on
@@ -302,8 +325,8 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   `poh_wallchart_4`): Construction 40, a bolt of cloth and a S.T.A.S.H blueprint, 16 experience,
   `human_poh_build_wall` and synth 938 (rsprox.net rec 2804, rev 229, ticks 4949 and 5330). View
   opens the same STASH units chart as Watson's noticeboard (ticks 5337-5338; see
-  [treasure-trails.md](treasure-trails.md)). The blueprint is Watson's (500 coins, rec 2804
-  tick 5098); his sale is not wired yet.
+  [treasure-trails.md](treasure-trails.md)). Watson sells the blueprint (500 coins, rec 2804
+  ticks 5098-5100).
 - **Build menu names:** the furniture row's name, sentence-cased ("Spice Rack" is sent as
   "Spice rack", "Oak Telescope" as "Oak telescope"; recs 271 and 2804).
 - **Crystal ball, elemental sphere, crystal of power:** change an elemental staff's element;
@@ -315,31 +338,89 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   save snapshots, failed additions and bank placeholders do not discover books. Login/Search
   also remember positive quantities already carried or banked by older saves; previously lost,
   unrecorded history cannot be reconstructed.
-  [Book on chemicals](https://oldschool.runescape.wiki/w/Book_on_chemicals?oldid=15282307),
-  [Translation book](https://oldschool.runescape.wiki/w/Translation_book?oldid=15282283) and
-  [Beaten book](https://oldschool.runescape.wiki/w/Beaten_book) become recoverable only after
-  The Dig Site, The Grand Tree and Elemental Workshop II respectively. Both the displayed
-  found state and Take enforce these requirements, including for older premature saved flags;
-  acquisition history itself is retained. Original recovery sources remain separate, including
-  the Exam Centre. These three requirements do not constitute an audit of every catalog entry.
+  Books whose Wiki page gives a condition become recoverable only once it is met (table below; all
+  161 pages read on 2026-12-23). Both the displayed found state and Take enforce these
+  requirements, including for older premature saved flags;
+  acquisition history itself is retained. Three books need no acquisition: the
+  [Construction guide](https://oldschool.runescape.wiki/w/Construction_guide?oldid=15282398) is in
+  every house's bookcase, and the
+  [Embalming manual](https://oldschool.runescape.wiki/w/Embalming_manual?oldid=15282364) is there
+  once Icthlarin's Little Helper is complete, and
+  [Dwarven lore](https://oldschool.runescape.wiki/w/Dwarven_lore?oldid=15282362) once Between a
+  Rock... is. Original recovery sources remain separate, including the Exam Centre. A book lost
+  while its quest still needs it comes from the quest:
+  - The Lost Tribe: the palace library shelf, before the book was read (ours) and again after the
+    quest ([recording 3222](https://rsprox.net/download/3222),
+    [Wiki](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426)).
+  - Between a Rock...: Rolad, from his handing it over until the schematic in it is found (the
+    Dwarven lore page).
+  - Shadow of the Storm: the kiln, then Matthew from the book being shown to him until the summoning
+    (ours).
+
   Grand Exchange collection uses its committed receipt event, since it stages items on a copy
   before replacing the inventory or bank contents. A failed collection discovers nothing.
   `tests/poh-bookcase-discovery.test.cjs` exercises real shop purchase, native Drop/Take, the
-  existing Exam Centre quest source, all three registered quest gates, GE/Bank/pickup/trade
+  existing Exam Centre quest source, every quest, tutorial and tome gate, GE/Bank/pickup/trade
   transfers, item identity/metadata, partial/clamped additions, capacity and a save round trip.
   Capture 230/02922 also supplies Take's spam channel and sound 2582 with delay 5, and the
   full-inventory refusal; duplicate and capacity refusals do not play the Take sound.
   Search enables the captured Take/Check and Examine actions on every interactive catalog row;
   the range follows the cache enum so the actual client can transmit these clicks.
+
+  | Held back until | Books |
+  |---|---|
+  | Dwarf Cannon | [Instruction manual](https://oldschool.runescape.wiki/w/Instruction_manual?oldid=15282352) |
+  | The Dig Site | [Book on chemicals](https://oldschool.runescape.wiki/w/Book_on_chemicals?oldid=15282307) |
+  | The Golem | [Varmen's notes](https://oldschool.runescape.wiki/w/Varmen%27s_notes?oldid=15282345) |
+  | The Lost Tribe | [Goblin symbol book](https://oldschool.runescape.wiki/w/Goblin_symbol_book?oldid=15319426) |
+  | Desert Treasure I | [Translation](https://oldschool.runescape.wiki/w/Translation?oldid=15282330) |
+  | The Grand Tree | [Translation book](https://oldschool.runescape.wiki/w/Translation_book?oldid=15282283), [Glough's journal](https://oldschool.runescape.wiki/w/Glough%27s_journal?oldid=15368920) |
+  | Horror from the Deep | [Journal (Horror from the Deep)](https://oldschool.runescape.wiki/w/Journal_%28Horror_from_the_Deep%29?oldid=15282333), [Manual](https://oldschool.runescape.wiki/w/Manual?oldid=15282347) |
+  | Legends' Quest | [Binding book](https://oldschool.runescape.wiki/w/Binding_book?oldid=15355780) |
+  | Throne of Miscellania | [Ghrim's book](https://oldschool.runescape.wiki/w/Ghrim%27s_book?oldid=15297802) |
+  | Underground Pass | [History of Iban](https://oldschool.runescape.wiki/w/History_of_Iban?oldid=15313998) |
+  | Tribal Totem | [Guide book](https://oldschool.runescape.wiki/w/Guide_book?oldid=15301962) |
+  | Between a Rock... | [Dwarven lore](https://oldschool.runescape.wiki/w/Dwarven_lore?oldid=15282362) |
+  | Shadow of the Storm | [Demonic tome](https://oldschool.runescape.wiki/w/Demonic_tome?oldid=15282350) |
+  | Ratcatchers | [Book (Ratpits)](https://oldschool.runescape.wiki/w/Book_%28Ratpits%29?oldid=15282323) |
+  | Mourning's End Part II | [Edern's journal](https://oldschool.runescape.wiki/w/Edern%27s_journal?oldid=15282298) |
+  | Making History | [Journal (Making History)](https://oldschool.runescape.wiki/w/Journal_%28Making_History%29?oldid=15342881) |
+  | Swan Song | [Herman's book](https://oldschool.runescape.wiki/w/Herman%27s_book?oldid=15282371) |
+  | Cabin Fever | [Book o' Piracy](https://oldschool.runescape.wiki/w/Book_o%27_Piracy?oldid=15365438) |
+  | What Lies Below | [Dagon'hai history](https://oldschool.runescape.wiki/w/Dagon%27hai_history?oldid=15282325) |
+  | Lair of Tarn Razorlor | [Tarn's diary](https://oldschool.runescape.wiki/w/Tarn%27s_diary?oldid=15282360) |
+  | Eagles' Peak | [Bird book](https://oldschool.runescape.wiki/w/Bird_book?oldid=15314505), [Feathered journal](https://oldschool.runescape.wiki/w/Feathered_journal?oldid=15282353) |
+  | The Great Brain Robbery | [Prayer book](https://oldschool.runescape.wiki/w/Prayer_book?oldid=15383933) |
+  | In Aid of the Myreque | [Histories of the Hallowland](https://oldschool.runescape.wiki/w/Histories_of_the_Hallowland?oldid=15314006), [Modern day morytania](https://oldschool.runescape.wiki/w/Modern_day_morytania?oldid=15282313), [The sleeping seven](https://oldschool.runescape.wiki/w/The_sleeping_seven?oldid=15367227) |
+  | Elemental Workshop II | [Beaten book](https://oldschool.runescape.wiki/w/Beaten_book?oldid=15331583) |
+  | Another Slice of H.A.M. | [Goblin book](https://oldschool.runescape.wiki/w/Goblin_book?oldid=15282285) |
+  | Monkey Madness II | [Book of Spyology](https://oldschool.runescape.wiki/w/Book_of_Spyology?oldid=15370449) |
+  | Song of the Elves | [Ode to eternity](https://oldschool.runescape.wiki/w/Ode_to_eternity?oldid=15282278) |
+  | Aluft Gianne's cooking tutorial | [Gianne's cook book](https://oldschool.runescape.wiki/w/Gianne%27s_cook_book?oldid=15322048) |
+  | Blurberry's mixing tutorial | [Cocktail guide](https://oldschool.runescape.wiki/w/Cocktail_guide?oldid=15282259) |
+  | The tome has all four pages | [Tome of the Sun](https://oldschool.runescape.wiki/w/Tome_of_the_Sun?oldid=15378394), [Tome of the Moon](https://oldschool.runescape.wiki/w/Tome_of_the_Moon?oldid=15378396), [Tome of the Temple](https://oldschool.runescape.wiki/w/Tome_of_the_Temple?oldid=15378395) |
+
 - **Tip jars:** guests tip coins or platinum tokens (amount prompt ours); the owner sees the
   captured contents box and takes them to the inventory or bank; Setup shows and switches
   notifications and banking on logout. One balance per house; Ironmen can't tip (Wiki).
+  With money in it, no jar can be removed: "You can't remove the tip jar while there's money in it."
+  is a message box after Yes to "Really remove it?" (rsprox.net 254, rev 229) and at once for its
+  room in the house viewer (254, 2803), unless another room has a jar too (Wiki).
+- **During a scrying view** (pool or nexus) the side tabs are closed, as live closes them (rsprox 230/02901
+  tick 552), and the server takes nothing but Continue, talking, the lists that stay open and logging out;
+  nobody can target the player. A pool aimed at the Wilderness only counts the players there (Wiki:
+  Scrying pool). A logout, a lost connection or a server stop puts the player at the house's portal, and a
+  death is the house's.
 - **Scrying pool:** Scry offers the room's directed portals and the entrance, places the player
   at the destination with the captured overlay and "You view ..." ("You view the Yanille
   portal..." for the entrance), and when they continue says how many players are there ("You see
   no adventurers in the area.", "You see 2 adventurers in the area.") and brings them back to the
   pool (capture 2854). A Raging Echoes scrying pool returns them to the house entrance portal
-  instead (Wiki: Scrying pool). The live game hides the scrying player; tsps has no hidden players.
+  instead (Wiki: Scrying pool). The view tick hides the player and transforms them into NPC 716;
+  the next ticks stay hidden with the transform cleared, and returning unhides them (rsprox 2901
+  ticks 552, 555 and 557; 2899 ticks 1036 and 1056). The view tick also closes the side tabs
+  (2901 tick 552). Returning restores the hide and transform the player had before the view;
+  a death shows them.
 - **Garden plants:** furniture planted from a bagged plant (the `poh_sapling_*` objs: trees,
   plants, flowers and hedges) waters in, as rsprox captures show (rev 230-234, recordings 2856,
   3267, 3275). The pick plays `farming_watering` with
@@ -391,9 +472,22 @@ the generic Ladders plugin's `ladders:climb`, which otherwise claims every Climb
   needs a recorded death of npc `vorkath` (`construction:topiary-vorkath-killed`); a kill count
   alone can't tell them apart. Ours: the refusal "You need to have killed <boss> to clip that shape.",
   owner-only reshaping, and None giving the plain bush back.
-- **Cape hanger:** cape and hood mount as their `poh_mounted_*` loc; Take, Admire and, for the
+- **Cape hanger:** while a cape hangs there, neither the gallery nor its room can be removed, as with
+  any furniture that holds items (Wiki: Costume room); the line is the other storage's, not captured.
+  Cape and hood mount as their `poh_mounted_*` loc; Take, Admire and, for the
   owner, the cape's options through `skillcape:operate` in the SkillCapes plugin. Untrimmed
   skillcapes show trimmed once the owner has two 99s (Wiki).
+- **League hall:** using a League trophy, banner or Relic Hunter set on the matching piece
+  stores it on the furniture and draws that item's `poh_leaguehall_*` loc (rsprox.net 687-691,
+  2632, 2635, rev 229). Inspect plays `vm_display_case_ponder`; Remove-trophy / Remove-banner /
+  Remove-outfit gives the item back. A filled piece asks to swap. The oak and mahogany trophy
+  cases Open to `*_open` and open `league_trophies` (447); View-trophies does the same, Close
+  shuts them (701, 702). The hall rug space also takes the Trailblazer rug (locs 41131-41154,
+  every tile at the room's rotation, rsprox 2635) and the Raging Echoes rug. A stored tier 3
+  outfit sets varbit 11757 so Relic unlock works, including on login. Removing the hall while
+  the Trailblazer rug is built is refused
+  (688 tick 3093). A filled pedestal, banner stand or outfit stand must be emptied before
+  the piece or the room can be removed. Spin-globe and statue Inspect are still unbuilt.
 - **Trophies:** the head and fishing spaces take teak/mahogany/gilded and oak/teak/mahogany
   displays (upgrades keep the trophy). Trophies opens `poh_trophy_menu` (912) and
   `poh_trophy_side` (911) with varps 261 (wood), 262 (shown), 263 (2 heads, 4 fish) and 264
@@ -471,6 +565,11 @@ rock emits `construction:menagerie-pet-picked-up`, which completes the Fremennik
 your Pet Rock from your POH Menagerie" (Wiki: "use your pet rock on a pet house, then retrieve it
 off the ground").
 
+While any pet is stored, neither menagerie room can be removed (a doorway, the house viewer or
+stairs): "You must remove all pets from the room before removing the room itself." (2793, rev 229,
+tick 62). Nor can the pet house: "You can't remove the pet house while there are pets in it." (2779
+tick 1122, 2793 tick 94). Both are message boxes before any question.
+
 With no pet house built, a pet used on other menagerie furniture gets "There does not appear to
 be a pet house to store pets in this house." (2777 ticks 3172-3173). Ours: "Your menagerie can't
 hold more than 12 of those pets." for a 13th extra in a nature house; no recording or Wiki line
@@ -500,8 +599,12 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
 
 ### Dungeon and throne room
 
-- **Guards and guardians** stand in for their furniture as NPCs outside building mode and come
-  back when the house next loads; in challenge mode they attack guests nearby.
+- **Guards and guardians** stay as their furniture locs until challenge or PvP challenge mode
+  is on, then the loc goes and the NPC stands in (rsprox.net 2877 ticks 59 and 186, 2904 tick
+  2306). Ending the mode puts the loc back (2877 tick 471). In either mode they attack nearby
+  players, including the owner (Wiki: Dungeon; 2877 ticks 197-198, a combat-126 owner).
+  Each statue makes one monster, on its own tile: one Rocnar in an oubliette (rsprox.net 2874
+  ticks 1336-1347, rev 230).
 - **Doors and cages** open and close; in challenge mode they are locked to guests, who pick or
   force them at the Wiki's odds.
 - **Oubliette cage Build-in:** the floor sits inside the cage, so the cage's Build-in (op4) opens
@@ -526,11 +629,82 @@ a blue 0. Ours: at 2 hitpoints it takes 1, as no recording touches at 2.
   mode it refuses with no loc change (rsprox.net recs 2902 tick 937, 2904 ticks 60 and 2315).
   The owner's Search on an open chest says the amount (ours: not recorded). The open loc keeps
   the chest's collision.
+- **Sitting:** Sit-on walks the player to the seat's front tile, then teleports them onto it
+  with `chair_sit` (delay 17) and an exactmove. The next tick plays the ready pose and swaps
+  the seat to its invisible loc. A walk click, or Sit-on on the seat already sat on, gets the
+  player up: teleport back, `chair_get_up`, exactmove, appearance, and the seat loc restored
+  (rsprox.net 257 ticks 464, 584 and 3394; 2860 tick 3727). The sit exactmove always glides from
+  the front onto the seat, and the get-up one from the seat back to the get-up tile. RSProx prints
+  POH tiles in template space but applies the world-space exactmove deltas to them, so in a rotated
+  room its `to1`/`to2` look off the seat; read the deltas instead (`T(old) - to2` is the start,
+  `T(old) - to1` the end, both from the new tile). Every seat is sat on from the tile south of it
+  at loc rotation 0, turning clockwise with the rotation, except dining benches (below): parlour
+  chairs (257 ticks 114, 526 and 701), thrones (2860 tick 6304), throne-room benches (2860 ticks
+  4132, 5130 and 5229) and garden benches (4276 tick 200; 2884 tick 15069). A corner chair (shape
+  11) uses `chair_sit_diagonal_right` / `chair_ready_diagonal_*` / `chair_get_up_diagonal_right`
+  and stands up onto the tile beside its front, north-east at rotation 2 and north-west at
+  rotation 1 (257 ticks 464 and 3560). Dining benches sit from the north-east diagonal at
+  rotation 0, draw `poh_diningchairs_*_inactive` on the tile north of the seat for one tick, then
+  delete it (275 ticks 7086-7087, 7168-7169, 8141-8146 and 11470-11476). Teak and gnome garden
+  benches sit on the clicked half (4276 ticks 183-190; 2884 ticks 15066-15094). An occupied seat says "Someone is already
+  sitting there!" (257 tick 5674). A refused building-mode toggle gets the player up in the
+  same tick (275 tick 11475). Wiki: seating space, chair space, throne space. Garden bench
+  faces 1 and 2, and dining faces other than 0, follow the recorded rotations. Marble and
+  obsidian garden benches keep Sit-on in the cache, so they sit the same way; the Wiki still
+  calls them decorative.
 - **Throne room:** thrones sit like chairs; the lever's Pull drops guests on a trapdoor floor
   into the oubliette ("The trapdoor opens!") or cages them for the owner to release, drop or
   expel (captured menus); its second op turns challenge mode on and off: "Challenge mode is
   on." then "Treasure: Coins x N", and "Challenge mode has ended." (rec 1001168 ticks 115, 209,
   242, a guest's view; ours: every occupant reads them, and no "Treasure:" line when empty).
+- **Throne room:** thrones sit like chairs; the lever's Pull works the floor trap. With a
+  trapdoor and an oubliette below, Pull says "The trapdoor opens!", swings the lever, and
+  turns the 2x2 floor into `deserttreasure_pitfall` for 7 ticks even when nobody is standing
+  on it (rsprox.net 2858 ticks 1431-1439). Live sends `human_pull_lever` and loc anim
+  `poh_lever_pull` on that same tick (2858 tick 1432; 2859 ticks 950 and 2019; 2873 tick
+  1139). The OSRS client starts the loc anim on the drawn lever at once, by wrapping it in
+  a `DynamicObject`. Ours sends both on that tick as well. The renderer starts a loc anim
+  by rebuilding loc geometry (`onLocAnim` in the WebGL and WebGPU clients), so the lever
+  can swing after the player pull. A cage or trapdoor loc change on the same tick can
+  restart that rebuild. The same delay is already noted for loc anims on a boat deck.
+  A guest on the trap plays `desert_comedy_fall` with `comedy_smoke_fall`, hangs for 6
+  ticks, drops onto the matching oubliette tile, and lands with `human_fall_from_sky`
+  (2858 ticks 2152-2161, 2873 ticks 1142-1151). Wiki:
+  Trapdoor. The open pit is this visit's look: it is not written into the house save, and
+  leaving or re-entering while it is open draws the floor shut. Without an oubliette, Pull
+  only says "You must build an oubliette below your throne room for the trapdoor to
+  function." (2858 tick 1142). A steel cage or magic cage
+  Pull raises the cage even when nobody is standing on the floor (2873 ticks 1247-1248).
+  Magic cages add `poh_magic_cage_lesser` or `poh_magic_cage_greater` and four
+  `poh_inviswall_active` walls; Release takes them off, while Drop into oubliette and
+  Expel from house leave the circle up (2873 ticks 1139-1142 and 1209; 2859 ticks 2269
+  and 2320). The circle is a 2x2 loc, drawn from its south-west tile so it sits on the
+  trapdoors. Live packets place that loc on the north-west tile (2873 tick 1139).
+  Release, Drop, Expel and a Teleport pick pull the lever again (2873 ticks 1142 and 1209;
+  2859 ticks 787, 2269 and 2320; 2857 tick 1899). Cancel on the steel cage closes the menu
+  and leaves the cage and anyone held as they were; no recording picks Cancel. A guest
+  held by a cage or the trapdoor is freed if they or the owner leave the house. Expel also
+  plays the house portal sound 984
+  (2859 ticks 2320 and 3180). The greater cage also offers Teleport to..., which opens
+  menu 187 titled "Teleport to..." with "(Previous)" then the destinations; Previous
+  reopens the lever menu, and a pick pulls the lever, plays 984 and takes the circle
+  off (2859 ticks 2380, 2511 and 3045). That April 2025 recording listed Varrock and
+  Camelot, the house's two directed portal-chamber portals, while its nexus held 17
+  destinations. Wiki (Greater magic cage, 27 February 2026) says the list now includes
+  portal nexus destinations. Ours lists those nexus landings too, including Troll
+  Stronghold, Weiss, and a diary alternate when the owner has claimed it. Wilderness
+  destinations stay on the list struck through; a pick says "You can't teleport people
+  to the Wilderness." and "It's not polite." on the next line, leaves the cage up, and
+  opens the list again. Boat destinations are left off. The rsprox.net archive has no
+  capture of that refusal or of a struck-through cage destination. Cage traps still hold guests
+  for the owner to release, drop, expel or teleport (captured menus). Challenge-mode while both modes are off opens "Select an option" /
+  "Challenge mode|PvP challenge mode" (rsprox.net 2877 ticks 183-186, 2860 ticks 128-131).
+  Challenge mode says "Challenge mode is on." then "Treasure: Coins x N" when the chests hold
+  coins (2904 tick 2306; rec 1001168 ticks 115, 209, 242, a guest's view). PvP challenge
+  mode says "PvP Challenge mode is on." (2860 tick 143) and, underground, sets Attack on other
+  players (2860 tick 208). Either mode ends on the next Challenge-mode click: "Challenge mode
+  has ended." (2877 tick 471, 2860 tick 138). Ours: every occupant reads the lines, and no
+  "Treasure:" line when empty.
 
 ### Mahogany Homes
 
@@ -1014,7 +1188,7 @@ rev 230; 3897, rev 235; local 1001171, a guest):
 
 ## Not done yet
 
-- The League hall (a Leagues-only room; the cache has its rows, `rooms.json` leaves it out).
+- League hall Spin-globe and statue Inspect.
 - The spice rack's build menu text: live shows "Spice rack|Teak plank: 3<br>Soft clay: 6<br>4 dose
   spice shaker<br>of each colour" (captures). Ours lists the cache name and its first four materials.
 - Fish trophy experience the Wiki doesn't list (haddock and orangefin on teak use the

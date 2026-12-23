@@ -348,7 +348,7 @@ test("core: an npc whose death handler leaves remains stays, then goes and respa
   const npc = {
     isRegistered: () => true,
     getMovementQueue: () => ({ setBlockMovement() { return { reset() {} }; }, getLastMoveCycle: () => -1 }),
-    getCombat: () => ({ getKiller: () => killer, getLastDamager: () => null, getRecentDamagers: () => [killer], reset() {}, setUnderAttack() {} }),
+    getCombat: () => ({ getKiller: () => killer, getLastDamager: () => null, getRecentDamagers: () => [killer], getLastToAttack: () => null, reset() {}, setUnderAttack() {} }),
     performAnimation() {},
     getCurrentDefinition: () => ({ getId: () => 7234, getDeathAnim: () => 12508, getDeathSound: () => 0, getDeathTicks: () => 2 }),
     getDefinition: () => ({ getRespawn: () => 25 }),

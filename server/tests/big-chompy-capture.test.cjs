@@ -492,7 +492,7 @@ test("a logout mid-inflate leaves the toad free for the next player (review)", a
   const toad = h.spawn(f, N.SWAMP_TOAD, TOAD_AT);
   await h.dispatch(f, { type: "npc_option", index: toad.getIndex(), clickType: 1 });
   h.ticks(f, 1);
-  h.PM.emitPlayerLogout({ player: f.player, username: f.player.getUsername() });
+  f.player.onLogout();
   const g = actor(t, { stage: 45, items: [[I.OGRE_BELLOWS_3_, 1]], tile: BY_TOAD });
   await h.dispatch(g, { type: "npc_option", index: toad.getIndex(), clickType: 1 });
   h.ticks(g, 6);

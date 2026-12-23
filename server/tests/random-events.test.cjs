@@ -179,7 +179,7 @@ function harness(t, members = true) {
     const p = { slots, rewards, rewardItems, messages, xp, levels, free: 28, online: true, hp: 10,
       location: new Location(3222, 3222, 0), interfaceId: -1, chatboxGroupId: -1,
       attributes: new Map(),
-      isRegistered: () => p.online, isPlayerBot: () => !!p.bot, getHitpoints: () => p.hp,
+      isRegistered: () => p.online, isPlayerBot: () => !!p.bot, botRule: (name) => p.rules?.[name] === true, getHitpoints: () => p.hp,
       getAttribute: key => p.attributes.get(key), setAttribute(key, value) {
         if (value == null) p.attributes.delete(key); else p.attributes.set(key, value);
       }, getNpcTransformationId: () => p.transformation ?? -1,
@@ -324,6 +324,11 @@ test('a corrupt far-future timestamp is replaced with a bounded cooldown', t => 
   h.emit('PlayerLogin', { player: p });
   const dueAt = p.getAttribute('random-events:next-at');
   assert.ok(dueAt > Date.now() && dueAt <= Date.now() + 120 * 60_000);
+});
+
+test("a bot whose plan sets randomEvents gets events as a player does", t => {
+  const h = harness(t), p = h.player(); p.bot = true; p.rules = { fullSpeed: true }; h.spawn(p); assert.equal(h.npcs.length, 0);
+  p.rules = { randomEvents: true }; h.spawn(p); assert.equal(h.npcs.length, 1);
 });
 
 test('bots and inaccessible squares cannot produce event NPCs', t => {

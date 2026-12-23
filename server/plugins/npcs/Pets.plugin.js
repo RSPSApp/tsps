@@ -30,6 +30,7 @@ const Rocky = require("./pets/Rocky.Pets");
 const RockGolem = require("./pets/RockGolem.Pets");
 const Phoenix = require("./pets/Phoenix.Pets");
 const CatInteract = require("./pets/CatInteract.Pets");
+const CatTalk = require("./pets/CatTalk.Pets");
 const Chase = require("./pets/Chase.Pets");
 const { chaseVermin } = Chase;
 
@@ -1166,6 +1167,9 @@ function catInfoOf(pet) {
   return CAT_BY_ITEM.get(pet.itemId) ?? CAT_BY_NPC.get(pet.petId) ?? null;
 }
 
+/** A wily or lazy cat, whose talk turns on its mood (catMood). */
+const hasMood = (stage) => CAT_WILY_STAGES.has(stage) || CAT_LAZY_STAGES.has(stage);
+
 function getCatState(player) {
   const state = player.getAttribute?.(CAT_ATTRIBUTE);
   return state && typeof state === "object" && !Array.isArray(state) ? state : null;
@@ -1235,6 +1239,8 @@ function trackCatFollower(player, npc, pet) {
       state.attentionAt = now + CAT_ATTENTION_MS;
       state.attentionStage = 0;
     }
+  } else if (hasMood(state.stage) && !(state.attentionAt > Date.now())) {
+    state.attentionAt = Date.now() + CAT_ATTENTION_MS;
   }
   setCatState(player, state);
   scheduleCatTask(player);
@@ -1343,6 +1349,7 @@ function changeCatStage(player, npc, state, stage) {
   state.lazyRats = 0;
   state.lazyIn = 0;
   state.wilyIn = 0;
+  if (!(state.attentionAt > Date.now())) state.attentionAt = Date.now() + CAT_ATTENTION_MS;
   setCatState(player, state);
   replaceFollowerNpc(player, npc, npcId, itemId);
 }
@@ -1501,7 +1508,7 @@ function forgetCat({ player, itemId }) {
   stopCatTask(player);
 }
 
-/** "pets:cats" { player, cats }: every cat with the player, the follower ({ stage, npc }) before the carried ones ({ stage, itemId, npcId }). */
+/** "pets:cats" { player, cats }: every cat with the player, the follower ({ stage, npc }) before the carried ones ({ stage, itemId, npcId }). `banked` says if a bank tab holds one. */
 function answerCats(request) {
   const player = request?.player;
   if (!player) return;
@@ -1512,6 +1519,8 @@ function answerCats(request) {
     const info = item ? CAT_BY_ITEM.get(item.getId()) : null;
     if (info) request.cats.push({ stage: info.stage, itemId: item.getId(), npcId: getPetForItemId(item.getId())?.petId });
   }
+  request.banked = (player.getBanks?.() ?? []).some((bank, tab) => tab !== Bank.BANK_SEARCH_TAB_INDEX && bank
+    && [...CAT_BY_ITEM.keys()].some((id) => bank.getAmount(id) > 0));
 }
 
 /** "pets:is-cat-food" { itemId, food }: whether a cat eats this fish. */
@@ -1733,11 +1742,40 @@ function strokeCat(player, npc) {
   return true;
 }
 
+/**
+ * A wily or lazy cat's hidden mood (Wiki: it falls when the cat gets no attention for long, as a kitten's does, and
+ * stroking or rat catching mends it). Ours: the kitten's clocks. It misses attention 18 minutes after a stroke or a
+ * catch (25 after a second stroke within a minute, or after it is called out with its clock run out) and minds 7 later.
+ */
+function catMood(player) {
+  const missedAt = Number(getCatState(player)?.attentionAt) || 0;
+  const neglected = Date.now() - missedAt;
+  if (!missedAt || neglected < 0) return "happy";
+  return neglected < CAT_ATTENTION_WARN_MS ? "content" : "unhappy";
+}
+
+/** What a cat's talk turns on: a kitten's second warnings, and a grown cat's last half hour before it is overgrown (ours). */
+function catNeeds(player) {
+  const state = getCatState(player);
+  const kitten = state?.stage === "kitten" || state?.stage === "hellkitten";
+  return {
+    hungry: kitten && state.hungerStage >= 2,
+    lonely: kitten && state.attentionStage >= 2,
+    growingFat: Boolean(state) && !kitten && Boolean(CAT_NEXT_STAGE[state.stage]) && state.growth >= CAT_ADULT_GROWTH - 20,
+  };
+}
+
+const ownsTrainingMedal = (player) => [ItemIdentifiers.CAT_TRAINING_MEDAL, ItemIdentifiers.CAT_TRAINING_MEDAL_2]
+  .some((itemId) => holdsPetItemOutsideHouse(player, itemId));
+
 /** A catch counts on the cat's own record; the total, for the player's praise at 10, 50 and 100 (Chase.Pets). */
 function countCatch(player, info) {
   const state = getCatState(player);
   if (!state || state.stage !== info.stage) return 0;
   state.ratsCaught = (Number(state.ratsCaught) || 0) + 1;
+  if (hasMood(info.stage)) {
+    state.attentionAt = Math.max(Number(state.attentionAt) || 0, Date.now() + CAT_STROKE_MS);
+  }
   setCatState(player, state);
   return state.ratsCaught;
 }
@@ -1892,6 +1930,7 @@ function despawnPetNpc(npc) {
       registered: false,
     };
   }
+  CatTalk.stop(npc);
 
   const addQueue = World.getAddNPCQueue();
   let removedFromAddQueue = false;
@@ -2185,8 +2224,12 @@ function interact(player, npc, action = "Interact") {
   pluginApi?.emitCustomEvent?.("pets:interact", request);
   if (request.handled) return true;
 
-  // Cats get the OSRS Interact menu (Stroke / Chase Vermin / Guess age / Shoo away).
+  // Cats talk on Talk-to, and get the OSRS Interact menu (Stroke / Chase Vermin / Guess age / Shoo away) on Interact.
   if (catInfoOf(pet)) {
+    if (String(action).toLowerCase() === "talk-to") {
+      CatTalk.talk(player, npc);
+      return true;
+    }
     return CatInteract.open(player, npc, pet);
   }
 
@@ -2501,6 +2544,8 @@ module.exports = {
     CatchUp.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, getPetByNpcId, canSummonPetHere});
     Dialogue.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId});
     CatInteract.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, getCatState, strokeCat, chaseVermin, shooCat, removing: isBeingRemoved, kittenGrowth: CAT_KITTEN_GROWTH});
+    CatTalk.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, catMood, catNeeds, ownsMedal: ownsTrainingMedal,
+      kittenAge: (player) => CatInteract.kittenAge(getCatState(player)), duration: CatInteract.duration});
     Chase.attach(api, {currentAttribute: CURRENT_PET_ATTRIBUTE, catInfoOf, getPetByNpcId, removing: isBeingRemoved, removeVermin, countCatch, afterCatch,
       catchChance: (stage) => CAT_RAT_CHANCE[stage] ?? 0.1, nameOf: (npc) => npc.getDefinition?.()?.getName?.() ?? ""});
     TaskClass = api.core?.Task ?? null;

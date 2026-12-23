@@ -353,6 +353,178 @@ test("stage 250 Talk-to: Hello?, an insult, Send me to the mines.|Sorry., and th
   assert.equal(varbit(p, VARBIT.VAMP_HASSLE), 2);
 });
 
+for (const [name, worn, opener, ask, answer] of [
+  ["", [], "Clear off food sack.", "Could you send me to the mines?", "You want to go to the mines? Well that's a new one. You asked for it though..."],
+  [" in vyre noble clothing", ["VYRE_NOBLE_TOP", "VYRE_NOBLE_LEGS", "VYRE_NOBLE_SHOES"], "Need something?", "Could you escort me to the mines?", "Yes. I can provide you with a teleport there."],
+]) {
+  test(`the vyrewatch at the bank sends the player to the mine when asked${name} (rsprox 231/00409 t1683-1693, 241/900105 t3924-3931)`, (t) => {
+    const { p, seen } = player(t, `hasslebank${worn.length}`, 0, [3647, 3209, 0]);
+    worn.forEach((id, i) => p.getEquipment().setItem([4, 7, 10][i], new core.Item(core.ItemIdentifiers[id], 1)));
+    const { npc, anims } = vyrewatch(t, 8251, [3647, 3208, 0]);
+    assert.equal(talk(p, npc), true);
+    assert.equal(lastText(seen, CHAT_LEFT_TEXT), opener);
+    proceed(p);
+    choose(p, ask);
+    assert.equal(lastText(seen, CHAT_RIGHT_TEXT), ask);
+    p.getDialogueManager().advance();
+    assert.equal(lastText(seen, CHAT_LEFT_TEXT), answer);
+    assert.equal(anims.includes(4729), false, "the spell waits for the continue");
+    p.getDialogueManager().advance();
+    assert.ok(anims.includes(4729), "the vyrewatch casts");
+    assert.ok(seen.anims.includes(4731) && seen.gfx.includes(342) && seen.sounds.some(([id, delay]) => id === 201 && delay === 70));
+    assert.equal(p.getMovementQueue().isMovementBlocked(), true);
+    tick(4);
+    assert.deepEqual(at(p), [3647, 3209, 0]);
+    tick(1);
+    assert.deepEqual(at(p), MINE);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    assert.equal(varbit(p, VARBIT.VAMP_HASSLE), 0, "live leaves 2580 alone");
+    // The guard lets out a player who never started the quest: with the cart full, or at once in the clothing.
+    if (!worn.length) { ores(p, 15); cart(p); p.getDialogueManager().reset(); }
+    talk(p, core.NPC.create(3690, new core.Location(2391, 4618, 2)));
+    proceed(p);
+    tick(5);
+    assert.deepEqual(at(p), [3621, 3322, 0]);
+  });
+}
+
+/** A tick with the player's own walking in it. */
+function step(p, n = 1) {
+  for (let i = 0; i < n; i++) {
+    tick(1);
+    core.TaskManager.processWalkTo(p.getIndex());
+    p.getMovementQueue().process();
+  }
+}
+
+/** At the bank, on the vyrewatch's last line before its spell. */
+function askedAtBank(t, name) {
+  const { p, seen } = player(t, name, 0, BANK_TILE);
+  const { npc, anims } = vyrewatch(t, 8251, [3647, 3208, 0]);
+  talk(p, npc);
+  proceed(p);
+  choose(p, "Could you send me to the mines?");
+  p.getDialogueManager().advance();
+  assert.match(lastText(seen, CHAT_LEFT_TEXT), /^You want to go to the mines\?/);
+  return { p, seen, npc, anims, last: () => p.getDialogueManager().advance() };
+}
+const BANK_TILE = [3647, 3209, 0], RESPAWN = [3222, 3218, 0];
+
+test("the last click at the bank walks up to a vyrewatch that has stepped aside", (t) => {
+  const { p, npc, anims, last } = askedAtBank(t, "bankaside");
+  npc.moveTo(new core.Location(3649, 3209, 0));
+  step(p);
+  last();
+  assert.equal(anims.includes(4729), false, "not from two tiles away");
+  step(p, 4);
+  assert.ok(anims.includes(4729), "beside it");
+  step(p, 5);
+  assert.deepEqual(at(p), MINE);
+});
+
+test("at the bank's last click a stunned, held, moved or dying player, or a vyrewatch that has gone, means no spell", (t) => {
+  const cases = {
+    stunned: ({ p }) => p.getTimers().registers(core.TimerKey.STUN, 50),
+    held: ({ p }) => p.getMovementQueue().setBlockMovement(true),
+    moved: ({ p }) => { p.moveTo(new core.Location(3655, 3209, 0)); p.setTeleporting?.(false); p.needsPlacement = false; },
+    dying: ({ p }) => p.setHitpoints(0),
+    gone: ({ npc }) => { core.World.getNpcs().remove(npc); npc.setRegistered(false); },
+  };
+  for (const [name, change] of Object.entries(cases)) {
+    const f = askedAtBank(t, `bank${name}`);
+    change(f);
+    const from = at(f.p);
+    f.last();
+    step(f.p, 8);
+    assert.equal(f.anims.includes(4729), false, name);
+    assert.deepEqual(at(f.p), name === "dying" ? RESPAWN : from, name);
+    assert.equal(menu(f.p) ?? f.p.getDialogueManager().getCurrent() ?? null, null, `${name}: the talk is over`);
+  }
+});
+
+/** The three ways a vyre casts the spell, each up to the cast. */
+const SPELLS = {
+  "the bank's": (t) => {
+    const f = askedAtBank(t, "spellbank");
+    f.last();
+    return f;
+  },
+  "the street's, asked": (t) => {
+    const { p, seen } = player(t, "spelltalk", STAGE.SARIUS_TALKED, [3594, 3300, 1]);
+    const { npc } = vyrewatch(t, 3750, [3593, 3297, 1]);
+    talk(p, npc);
+    proceed(p);
+    choose(p, "Send me to the mines.");
+    tick(6);
+    return { p, seen, npc };
+  },
+  "the street's, that stopped the player": (t) => {
+    const { p, seen } = player(t, "spellnotice", STAGE.SENT_BACK);
+    const { npc } = vyrewatch(t, 3717, [3609, 3187, 0]);
+    notice(p, 2);
+    tick(14);
+    choose(p, "Send me to the mines! (Do a bit of menial work)");
+    for (let i = 0; i < 12 && !seen.anims.includes(4731); i++) tick(1);
+    return { p, seen, npc };
+  },
+};
+
+for (const [name, cast] of Object.entries(SPELLS)) {
+  test(`${name} spell lands a player who is alive and still on its tile`, (t) => {
+    const stays = cast(t);
+    assert.ok(stays.seen.anims.includes(4731), "the spell is cast");
+    assert.notDeepEqual(at(stays.p), MINE);
+    tick(5);
+    assert.deepEqual(at(stays.p), MINE);
+
+    const moved = cast(t);
+    const hassle = varbit(moved.p, VARBIT.VAMP_HASSLE);
+    moved.p.moveTo(new core.Location(...RESPAWN));
+    tick(20);
+    assert.deepEqual(at(moved.p), RESPAWN, "moved away in the meantime");
+    assert.equal(moved.p.getMovementQueue().isMovementBlocked(), false, "and free to walk");
+    assert.equal(varbit(moved.p, VARBIT.VAMP_HASSLE), hassle, "2580 is a mine trip's");
+    assert.equal(moved.npc.getNpcTransformationId(), -1, "the vyre is its own form again");
+
+    const dying = cast(t);
+    dying.p.setHitpoints(0);
+    for (let i = 0; i < 20; i++) { tick(1); assert.notDeepEqual(at(dying.p), MINE, "dying"); }
+    assert.deepEqual(at(dying.p), RESPAWN);
+    assert.equal(dying.p.getMovementQueue().isMovementBlocked(), false, "free to walk after the respawn");
+  });
+}
+
+test("a player moved off during a street vyre's last timed line gets no spell, and no line stays on screen", (t) => {
+  const asked = () => {
+    const f = player(t, "movedasked", STAGE.SARIUS_TALKED, [3594, 3300, 1]);
+    const { npc } = vyrewatch(t, 3750, [3593, 3297, 1]);
+    talk(f.p, npc);
+    proceed(f.p);
+    choose(f.p, "Send me to the mines.");
+    tick(1);
+    return f;
+  };
+  const stopped = () => {
+    const f = player(t, "movedstopped", STAGE.SENT_BACK);
+    vyrewatch(t, 3717, [3609, 3187, 0]);
+    notice(f.p, 2);
+    tick(14);
+    choose(f.p, "Send me to the mines! (Do a bit of menial work)");
+    tick(4);
+    return f;
+  };
+  for (const meet of [asked, stopped]) {
+    const { p, seen } = meet();
+    assert.ok(p.getDialogueManager().getCurrent(), "on a timed line");
+    p.moveTo(new core.Location(...RESPAWN));
+    tick(12);
+    assert.equal(seen.anims.includes(4731), false);
+    assert.equal(p.getDialogueManager().getCurrent() ?? null, null);
+    assert.equal(p.getMovementQueue().isMovementBlocked(), false);
+    assert.deepEqual(at(p), RESPAWN);
+  }
+});
+
 test("before the hideout, Talk-to is not this unit's", (t) => {
   const { p } = player(t, "hassletalkearly", STAGE.RAL_INTRODUCED, [3594, 3300, 1]);
   const { npc } = vyrewatch(t, 3750, [3593, 3297, 1]);

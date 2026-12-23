@@ -85,7 +85,7 @@ function makePlayer(options = {}) {
   };
   const animations = [], sounds = [];
   const movement = {
-    reset: () => movement, setBlockMovement: () => movement,
+    reset: () => movement, setBlockMovement: () => movement, getBlockMovementGeneration: () => 0, didMovePreviousCycle: () => false,
     walkStep: (dx, dy) => { location = new core.Location(location.getX() + dx, location.getY() + dy, location.getZ()); moves.push([location.getX(), location.getY(), location.getZ()]); },
   };
   const sender = new Proxy({getVarp:id=>varps.get(id)??0,getVarbit:id=>varbits.get(id)??0,
@@ -120,6 +120,7 @@ function makePlayer(options = {}) {
     }),
     getUsername: () => 'queen-test', getDisplayName: () => 'queen-test',
     getRights: () => 0,
+    getHitpoints: () => 10, isDyingReturn: () => false,
     getPrivateArea: () => null,
     getPacketSender: () => sender,
     getDialogueManager: () => ({ isActive: () => false, getCurrent: () => null, startDialogues: noop, handleResume: noop, reset: noop }),
@@ -219,6 +220,7 @@ function harness({ realObjects = false } = {}) {
 }
 
 const h = harness();
+const EXCELLENT = 'Excellent. The Saviours of Kourend must have their headquarters somewhere nearby. You should ask around town and see if anyone knows where they are. Good luck.';
 
 function completeClientOfKourend(p) {
   p.attrs.set('quest.client_of_kourend.stage', 5);
@@ -254,21 +256,23 @@ test('fresh stage 0 follows every mandatory helper leg and completes on wire 13'
   p.setThieving(19);
   assert.equal(h.conditions[0]({ player: p, stepId: 'vvd2A9' }), true, 'below 20 Thieving takes the refusal branch');
   assert.equal(h.conditions[0]({ player: p, stepId: 'uYbU9d' }), false);
-  const refused = { player: p, npcId: core.NpcIdentifiers.TOMAS_LAWRY, hook: 'quest:the-queen-of-thieves:start', handled: false };
-  h.events['npc-dialogue:hook'].forEach(handler => handler(refused));
-  assert.equal(h.quest.getStage(p), 0, 'the start hook refuses below 20 Thieving');
+  line(p, core.NpcIdentifiers.TOMAS_LAWRY, EXCELLENT).before();
+  assert.equal(h.quest.getStage(p), 0, 'the start is refused below 20 Thieving');
   p.setThieving(20);
   assert.equal(h.conditions[0]({ player: p, stepId: 'vvd2A9' }), false);
   assert.equal(h.conditions[0]({ player: p, stepId: 'uYbU9d' }), true);
 
-  const start = { player: p, npcId: core.NpcIdentifiers.TOMAS_LAWRY, hook: 'quest:the-queen-of-thieves:start', handled: false };
-  h.events['npc-dialogue:hook'].forEach(handler => handler(start));
-  assert.equal(h.quest.getStage(p), 1, 'Tomas start hook');
+  const start = line(p, core.NpcIdentifiers.TOMAS_LAWRY, EXCELLENT);
+  assert.equal(h.quest.getStage(p), 0, 'building the conversation starts nothing');
+  start.before();
+  assert.equal(h.quest.getStage(p), 1, "the quest starts on Tomas's last line");
   assert.equal(wireValue(p), 1);
 
   const poor = { player: p, npcId: core.NpcIdentifiers.POOR_LOOKING_MAN, handled: false };
   h.npcOption('Poor looking man', 'Talk-to', poor);
   assert.equal(poor.handled, true, 'the quest owns the Poor looking man Talk-to');
+  assert.equal(h.quest.getStage(p), 1, 'the talk itself moves nothing');
+  line(p, core.NpcIdentifiers.POOR_LOOKING_MAN, "However, word on the streets is that Robert O'Reilly has been working with them. Perhaps he could help you. He lives in the middle of town.").before();
   assert.equal(h.quest.getStage(p), 2, 'locals name Robert');
   assert.equal(wireValue(p), 2);
 
@@ -288,7 +292,7 @@ test('fresh stage 0 follows every mandatory helper leg and completes on wire 13'
 
   const manhole = new core.GameObject(core.ObjectIdentifiers.MANHOLE_8, new core.Location(1813, 3745, 0), 10, 0, null);
   let descent = null;
-  h.events['ladders:climbDown'] = [event => { descent = event; }];
+  h.events['ladders:climbDown'] = [event => { descent = event; event.onStart(); }];
   h.objectAction({ player: p, objectId: core.ObjectIdentifiers.MANHOLE_8, object: manhole, clickType: 1, definition: { getInteractions: () => ['Climb-down', 'Close'] }, location: { x: 1813, y: 3745, z: 0 }, handled: false });
   assert.deepEqual([descent.destination.getX(), descent.destination.getY()], [1813, 10145], 'the manhole lands on the ladder tile');
   assert.ok(p.messages.includes('You climb down through the manhole.'));
@@ -302,7 +306,7 @@ test('fresh stage 0 follows every mandatory helper leg and completes on wire 13'
   assert.equal(wireValue(p), 6, 'Conrad only shows at 6');
 
   const conrad = { animations: [], said: [], performAnimation: animation => conrad.animations.push(animation.getId()), forceChat: text => conrad.said.push(text) };
-  const kill = { player: p, npc: conrad, npcId: core.NpcIdentifiers.CONRAD_KING, stepId: '29NrrK', handled: false };
+  const kill = { player: p, npc: conrad, npcId: core.NpcIdentifiers.CONRAD_KING, stepId: 'We79QI', handled: false };
   h.events['npc-dialogue:action'].forEach(handler => handler(kill));
   assert.deepEqual(kill.box, { statement: true, holdTicks: 5 }, 'the box holds its continue for five ticks');
   assert.equal(h.quest.getStage(p), 5, 'Conrad is not dead as the box opens');
@@ -576,7 +580,7 @@ test('the manhole opens and the ladder returns to the surface landing', () => {
 
   const open = registeredChest(core.ObjectIdentifiers.MANHOLE_8);
   let descent = null;
-  h.events['ladders:climbDown'] = [event => { descent = event; }];
+  h.events['ladders:climbDown'] = [event => { descent = event; event.onStart(); }];
   h.objectAction({ player: p, objectId: core.ObjectIdentifiers.MANHOLE_8, object: open, clickType: 1, definition: { getInteractions: () => ['Climb-down', 'Close'] }, location: { x: 1813, y: 3745, z: 0 }, handled: false });
   assert.ok(descent, 'climbing down hands off to the ladders climb-down event');
   assert.equal(wireValue(p), null, 'without Robert\'s directions the climb sends no stage');
@@ -584,7 +588,7 @@ test('the manhole opens and the ladder returns to the surface landing', () => {
   const ladder = new core.GameObject(core.ObjectIdentifiers.LADDER_367, new core.Location(1813, 10145, 0), 10, 0, null);
   const up = { player: p, objectId: core.ObjectIdentifiers.LADDER_367, object: ladder, location: { x: 1813, y: 10145, z: 0 }, handled: false };
   let climbed = null;
-  h.events['ladders:climbUp'] = [event => { climbed = event; }];
+  h.events['ladders:climbUp'] = [event => { climbed = event; event.onStart(); }];
   h.objectAction(up);
   assert.equal(up.handled, true);
   assert.ok(climbed, 'the ladder hands off to the ladders climb-up event');

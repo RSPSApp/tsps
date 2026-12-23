@@ -1447,6 +1447,9 @@ class BarbarianAssaultMatch {
 }
 
 class MatchArea extends (require("../../../src/main/typescript/elvarg/game/model/areas/impl/PrivateArea").PrivateArea) {
+  /** Whatever opened it (a chat option runs as no plugin): the Hardcore and Ring of Life lists match it. */
+  pluginName = "BarbarianAssault";
+
   constructor(match) {
     super([boundary(data.ARENA.normal.bounds), boundary(data.ARENA.queen.bounds)]);
     this.match = match;

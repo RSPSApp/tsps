@@ -14,6 +14,7 @@
  * Rewards (the capture's scroll, tick 6062; the Wiki): 4 Quest points, 15,250 Magic XP, 5,000 coins
  * and the Watchtower Teleport spell scroll.
  */
+const { died } = require("../../world/Landing");
 const agilityWaived = require("../../skills/AgilityWaiver");
 
 module.exports = function registerWatchtowerQuest(api) {
@@ -173,10 +174,11 @@ module.exports = function registerWatchtowerQuest(api) {
   function buildJournal(player) {
     return journal(stage(player), {
       fingernails: held(player, ITEMS.FINGERNAILS), gold: held(player, ITEMS.GOLD), tooth: held(player, ITEMS.TOOTH),
-      map: held(player, ITEMS.MAP),
+      bones: held(player, ITEMS.DRAGON_BONES), map: held(player, ITEMS.MAP),
       spokenOg: state.hasBit(player, BITS.SPOKEN_OG), helpedOg: state.hasBit(player, BITS.HELPED_OG),
       spokenGrew: state.hasBit(player, BITS.SPOKEN_GREW), helpedGrew: state.hasBit(player, BITS.HELPED_GREW),
-      helpedToban: state.hasBit(player, BITS.HELPED_TOBAN), eastGatePaid: state.hasBit(player, BITS.EAST_GATE_PAID),
+      spokenToban: state.hasBit(player, BITS.SPOKEN_TOBAN), helpedToban: state.hasBit(player, BITS.HELPED_TOBAN),
+      rockCakeGiven: state.hasBit(player, BITS.MARKET_GIVEN), eastGatePaid: state.hasBit(player, BITS.EAST_GATE_PAID),
       learning: state.hasBit(player, BITS.LEARNING_SKAVID),
       learnedIg: state.hasBit(player, BITS.LEARNED_IG), learnedAr: state.hasBit(player, BITS.LEARNED_AR),
       learnedCur: state.hasBit(player, BITS.LEARNED_CUR), learnedNod: state.hasBit(player, BITS.LEARNED_NOD),
@@ -1429,7 +1431,7 @@ module.exports = function registerWatchtowerQuest(api) {
         scenes.playEnclaveScene(player, () => near(player, ENCLAVE_DOOR, 6));
         return;
       }
-      later(player, 3, () => { if (near(player, ENCLAVE_DOOR, 6)) player.moveTo(new Location(...TILES.ENCLAVE_INSIDE)); });
+      later(player, 3, () => { if (!died(player) && near(player, ENCLAVE_DOOR, 6)) player.moveTo(new Location(...TILES.ENCLAVE_INSIDE)); });
     };
     const warning = { player, warning: 12, proceed };
     api.emitCustomEvent("warning-screen:show", warning);

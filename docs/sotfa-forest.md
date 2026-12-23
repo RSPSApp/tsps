@@ -54,7 +54,7 @@ unlocks.
 - **Maxilla beasts**: patrols as recorded; the player was never caught, so no knock-down evidence.
 
 - **Boxes**: "You don't have enough room for the axe." is a messagebox (19723); the take-axe line (axe 1351, 19729), the diary (33795, text broken after "within the", 19982) and the rope (33792, 21111) are objectboxes with their item.
-- **Death** is not in the recording; the Wiki's Vampyrium rule (back at a checkpoint, items kept) is used: the section starts again.
+- **Death** is not in the recording; the Wiki's Vampyrium rule (back at a checkpoint, items kept) is used: the section starts again. It still ends Hardcore status (Wiki, The Blood Moon Rises: "if they die at any point during the quest").
 
 ## Tree locs
 

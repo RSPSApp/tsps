@@ -60,6 +60,9 @@
  * Source: https://oldschool.runescape.wiki/w/Contact! and
  * https://oldschool.runescape.wiki/w/Transcript:Contact!
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerContactQuest(api) {
   const {
     Animation,
@@ -348,7 +351,7 @@ module.exports = function registerContactQuest(api) {
   function climb(player, then) {
     player.getMovementQueue().reset();
     player.performAnimation(new Animation(CLIMB_ANIM));
-    later(player, 1, then);
+    later(player, 1, () => died(player) || then());
   }
 
   // ==========================================================================
@@ -1327,8 +1330,6 @@ module.exports = function registerContactQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("npc-drops:location", placeKeris);
-  api.onCustomEvent("interface:close", scenes.protect);
-  api.onCustomEvent("player:world-input", scenes.protect);
   api.onCustomEvent("ladders:climb", handleLadderClaim);
   api.onCustomEvent("player:bootstrap-complete", syncContactVarps);
   api.onObjectInteraction(handleObjectInteraction);

@@ -182,6 +182,7 @@ function harness() {
         const to = FERRY_ROUTES[event.route]?.to;
         if (to) event.player.moveTo(new core.Location(...to));
         event.handled = true;
+        (events['ferries:departed'] ??= []).forEach(handler => handler({ player: event.player, route: event.route }));
       }
       (events[key] ??= []).forEach(handler => handler(event));
     },
@@ -226,6 +227,8 @@ const VAR_SEA_SLUG = 159;
 // the mainland Holgart is the spawn parent 5071, which the server resolves per player to 7324 or 7789.
 const PLATFORM_HOLGART = core.NpcIdentifiers.HOLGART_3;
 const MAINLAND_HOLGART = core.NpcIdentifiers.HOLGART_7;
+
+const REWARD_LINE = "Here, take these Oyster pearls as a reward. They're worth quite a bit and can be used to make lethal crossbow bolts.";
 
 function variant(h, player, npcId) {
   return h.variants.at(-1)({ player, npcId });
@@ -491,7 +494,10 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.equal(h.trips.at(-1), 'sea-slug-witchaven', 'return to Witchaven');
 
   assert.equal(variant(h, p, N.CAROLINE), 'freeing-kennith-talking-to-caroline');
-  action(h, p, N.CAROLINE, 'U0muMo');
+  const pearls = { player: p, npcId: N.CAROLINE, step: { type: 'line', speaker: 'Caroline', text: REWARD_LINE }, text: REWARD_LINE, playing: { page: 'Sea Slug' } };
+  h.events['npc-dialogue:line'].forEach(handler => handler(pearls));
+  assert.equal(h.quest.getStage(p), 11, 'not while the line is up');
+  pearls.after();
   assert.equal(h.quest.getStage(p), 12, 'quest complete');
   assert.equal(h.quest.isComplete(p), true);
   assert.equal(wireValue(p), 12, 'completion is sent on varp 159 at the cache threshold');
@@ -499,6 +505,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.deepEqual(p.xp, [[core.Skill.FISHING, 7175]], '7175 Fishing XP');
 
   action(h, p, N.CAROLINE, 'U0muMo');
+  pearls.after();
   assert.equal(p.items.get(I.OYSTER_PEARLS), 1, 'the reward is granted once');
   assert.equal(p.xp.length, 1, 'the XP reward is granted once');
 });

@@ -680,7 +680,7 @@ const baseArea = p => (p.getArea()?.getName?.() === DOV_BASE_AREA ? p.getArea() 
 /** The quest's own "is a cutscene playing" answer: its world-input guard refuses clicks exactly while one is. */
 function inScene(h, p) {
   const event = { player: p, packet: { type: 'object_option' }, handled: false };
-  hookNamed(h.events['player:world-input'], 'protect')(event);
+  hookNamed(h.events['player:world-input'], 'hold')(event);
   return event.handled;
 }
 /** Continue as the client's click does (DialogueManager.handleResume): a held line cannot be continued. */

@@ -44,6 +44,7 @@
 
 const Shared = require("./Shared.TheatreOfBlood");
 const Raid = require("./RaidState.TheatreOfBlood");
+const { isPoweredStaffSpell } = require("../../items/PoweredStaff");
 
 /** Her forms and minions by mode. Captured: all three modes share the pillars' 8377-8379. */
 const NPC_BY_MODE = {
@@ -605,9 +606,10 @@ class VerzikRoom extends Raid.Room {
     const attacker = hit.getAttacker?.();
     if (this.phase === 1) {
       const special = hit.getCombatMethod?.()?.constructor?.name === "DawnbringerCombatMethod";
-      if (special) attacker?.sendMessage?.("The spell strikes to the heart of Verzik Vitur's shield!");
-      // Captured (101 tick 27065): the Dawnbringer's plain spell goes past the cap too.
-      if (!special && !wielding(attacker, DAWNBRINGER)) {
+      // Captured (101 tick 27065): the Dawnbringer's plain spell goes past the cap too, by the hit's own spell, so
+      // also when another weapon is worn by the time it lands (553 tick 18570, a bow on at 18572, 11 at 18574; 554
+      // tick 1408, a bow on at 1409, 10 at 1412).
+      if (!special && !dawnbringerSpell(hit)) {
         const cap = styleOf(hit) === "melee" ? P1.capMelee : P1.capOther;
         for (const part of parts) part.setDamage(Math.min(cap, part.getDamage()));
       }
@@ -1547,6 +1549,12 @@ class VerzikRoom extends Raid.Room {
 }
 
 /** Who's wielding, for the Dawnbringer's plain spell. */
+/** The hit is the Dawnbringer's own spell, whatever is worn when it lands. */
+function dawnbringerSpell(hit) {
+  const spell = hit.getSpell?.();
+  return isPoweredStaffSpell(spell) && spell.spellId() === DAWNBRINGER;
+}
+
 function wielding(player, id) {
   if (!player?.isPlayer?.()) return false;
   const { Equipment } = Shared.core();
@@ -1603,6 +1611,29 @@ function allowDawnbringer(event) {
   if (event.specialId !== "dawnbringer") return;
   const room = roomOf(event.attacker);
   if (room && room.phase === 1 && event.target === room.verzik) event.allow = true;
+}
+
+/**
+ * Captured (rsprox.net 553, 554, 1764, 1779, 1833, 1837 and four more; 3285, 3299, 788; 1162, 1163): the Dawnbringer's
+ * own spell never splashed on Verzik's first phase in about 880 casts, where other players' tridents splashed up to 19
+ * times in about 416. Its casts on her always hit; Pulsate does already (guaranteedHit). Only the staff's own spell: a
+ * spellbook spell cast while it is wielded rolls as usual.
+ */
+function dawnbringerNeverSplashes(event) {
+  if (!wielding(event.attacker, DAWNBRINGER)) return;
+  if (!isPoweredStaffSpell(event.attacker.getCombat?.()?.getCastSpell?.())) return;
+  const room = roomOf(event.attacker);
+  if (room && room.phase === 1 && event.target === room.verzik) event.forceAccurate = true;
+}
+
+/**
+ * Captured (rsprox.net 553, 1833 and 3299, 163 specials): Pulsate's line comes with the cast, on the tick its energy
+ * is spent, not when the hit lands.
+ */
+function announcePulsate(event) {
+  if (event.itemId !== DAWNBRINGER) return;
+  const room = roomOf(event.player);
+  if (room && room.phase === 1) event.player.sendMessage("The spell strikes to the heart of Verzik Vitur's shield!");
 }
 
 /**
@@ -1669,9 +1700,11 @@ module.exports = function registerVerzik(api) {
   Raid.registerRoom("VERZIK", VerzikRoom);
   api.onBeforeNpcInteraction(talkToVerzik);
   api.onCustomEvent("combat-special:can-use", allowDawnbringer);
+  api.onCustomEvent("combat-special:performed", announcePulsate);
+  api.onCombatHitRoll(dawnbringerNeverSplashes);
   api.onItemDropPolicy(dropDawnbringerItem);
   api.onGroundItemPickup(pickupDawnbringer);
   Shared.onObject(api, OBJECT.SKELETON, searchSkeleton);
 };
 
-Object.assign(module.exports, { VerzikRoom, PILLARS, NPC_BY_MODE, DAWNBRINGER, poisonedWeapon, dropDawnbringerItem, pickupDawnbringer });
+Object.assign(module.exports, { VerzikRoom, PILLARS, NPC_BY_MODE, DAWNBRINGER, poisonedWeapon, dropDawnbringerItem, pickupDawnbringer, announcePulsate, dawnbringerNeverSplashes });

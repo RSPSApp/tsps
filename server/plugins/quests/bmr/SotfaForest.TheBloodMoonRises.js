@@ -6,6 +6,8 @@
  * Sections are data in SECTIONS: where the player arrives and what spawns, so a later section
  * adds an entry and its own handlers, not a new flow.
  */
+const calledOffDeath = require("./Death.TheBloodMoonRises");
+
 const STATE_ATTRIBUTE = "quest.the_blood_moon_rises.sotfa-forest";
 const IN_FOREST_VARBIT = 15604;
 const SECTION_VARBIT = 15605;
@@ -612,7 +614,7 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
     const scene = open(player, [CAMP.x, CAMP.y, 0]);
     const manager = api.getItemOnGroundManager?.();
     if (manager?.registerLocation) {
-      manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0]));
+      Scenes.prop(manager.registerLocation(player, new Item(JOURNAL_ITEM, 1), Scenes.tileFor(player, [JOURNAL_TILE.x, JOURNAL_TILE.y, 0])));
     }
     return scene;
   }
@@ -644,17 +646,18 @@ module.exports = function registerSotfaForest({ api, stage, STAGE, nativeStage, 
   /**
    * A death in the forest is not one: the player wakes at the start of the section they were in, in a fresh copy,
    * with everything they carried (the Wiki, Vampyrium: "respawn at predetermined checkpoints with all your items
-   * kept"). No recording shows a death here, so there is no message.
+   * kept"). It counts against a Hardcore all the same. No recording shows a death here, so there is no message.
    */
   function playerDied(event) {
     const player = event?.player;
     const scene = player && sceneOf(player);
     if (!scene || !state(player)?.started) return;
     event.preventDeath = true;
+    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
+    calledOffDeath(api, player);
     player.getCombat()?.getHitQueue?.()?.clear?.();
     player.getCombat()?.reset?.();
     Scenes.end(player, false);
-    player.setHitpoints(player.getSkillManager().getMaxLevel(api.core.Skill.HITPOINTS));
     resume(player);
   }
 

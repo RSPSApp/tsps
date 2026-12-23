@@ -104,6 +104,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     TaskManager,
   } = api.core;
   const { loadTranscripts, registerQuest, questStartMessage, startTranscript } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
 
   // ==========================================================================
   // Ids and constants
@@ -514,6 +515,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
 
   let quest;
   const DIRECTORY = "../monkeymadnessi";
+  const { journalLines } = require(`${DIRECTORY}/Journal.MonkeyMadnessI`);
   const progress = require(`${DIRECTORY}/Progress.MonkeyMadnessI`)(api, gnomeOf);
   const scenes = require(`${DIRECTORY}/Scenes.MonkeyMadnessI`)(api, { hangar: PUZZLE_LANDING });
   const common = require(`${DIRECTORY}/Common.MonkeyMadnessI`)(api, { stageOf, atollStage: STAGE_ATOLL, questComplete });
@@ -1195,11 +1197,12 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
         }, () => progress.raise(player, "garkor", 5));
         return;
       case "aogNZK": // Waydar flies the player back to the stronghold
+        if (!talkMaySetOff(event)) return;
         event.handled = true;
         trip(event, STRONGHOLD_LANDING);
         return;
       case "MOs3FO": // after the quest, Waydar on Crash Island drops the player off near the Gnomeball pitch
-        if (onCrashIsland(player)) scenes.travel(player, STRONGHOLD_LANDING);
+        if (onCrashIsland(player) && talkMaySetOff(event)) scenes.travel(player, STRONGHOLD_LANDING);
         return;
       case "aWGUt5": // the archers' arrows
         event.box = { items: [ARROW_ITEM] };
@@ -1542,7 +1545,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     { npcs: WAYDAR_IDS, start: "I am not sure. We appear to have landed", run: (player) => {
       player.setAttribute(WAYDAR_CRASH_TALK_ATTRIBUTE, true);
     } },
-    { npcs: WAYDAR_IDS, start: "As you wish.", run: (player) => {
+    { npcs: WAYDAR_IDS, start: "As you wish.", run: (player, event) => {
+      if (!maySetOff(player, placeOf(event))) return;
       if (onCrashIsland(player)) {
         if (stageOf(player) >= STAGE_ATOLL) scenes.travel(player, STRONGHOLD_LANDING);
         return;
@@ -1553,7 +1557,8 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
       } });
     } },
     // Lumdo rows to whichever island the player is not on.
-    { npcs: LUMDO_IDS, start: "As you wish.", run: (player) => {
+    { npcs: LUMDO_IDS, start: "As you wish.", run: (player, event) => {
+      if (!maySetOff(player, placeOf(event))) return;
       scenes.travel(player, onCrashIsland(player) ? ATOLL_LANDING : CRASH_ISLAND_LANDING);
     } },
     { npcs: GARKOR_IDS, start: "Just go and find my squad mage, human.", run: (player) => {
@@ -1592,7 +1597,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     const { player, npcId, text } = event;
     if (!DIALOGUE_NPC_IDS.has(npcId) && npcId !== AWOWOGEI_CHATHEAD_ID && !SHIPYARD_WORKER_IDS.has(npcId)) return;
     const effect = LINE_EFFECTS.find(({ npcs, start }) => npcs.has(npcId) && text.startsWith(start));
-    if (effect) progress.afterLine(event, () => effect.run(player));
+    if (effect) progress.afterLine(event, () => effect.run(player, event));
     progress.line(event);
     if (MONKEY_MINDER_IDS.has(npcId)) handleMinderLine(event);
     if (ZOOKNOCK_IDS.has(npcId) && text.endsWith(AMULET_SPELL_LINE_END)) {
@@ -2242,117 +2247,28 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
   }
 
   function buildJournal(player, handle) {
-    const stage = handle.getStage(player);
-    if (stage >= STAGE_COMPLETE) {
-      const lines = [
-        "<str>King Narnode Shareen sent me to find the missing 10th squad of the Royal Guard.</str>",
-        "<str>I tracked them to Ape Atoll, where Zooknock's magic let me pass as a Karamjan monkey.</str>",
-        "<str>I won King Awowogei's trust and joined the 10th squad to defeat the Jungle Demon.</str>",
-        "",
-        "<col=ff0000>QUEST COMPLETE!</col>",
-      ];
-      if (stage >= STAGE_TRAINING) {
-        lines.push("", "<str>I completed the Royal Guard training programme with Daero.</str>");
-      } else {
-        lines.push("", "I can train with <col=800000>Daero</col> in the Grand Tree as a member of the 10th squad.");
-      }
-      return lines;
-    }
-    if (stage >= STAGE_CHAPTERS) {
-      const lines = [
-        "<str>I was disguised as a monkey and met the 10th squad on Ape Atoll.</str>",
-      ];
-      if (flag(player, MONKEY_DELIVERED_ATTRIBUTE)) {
-        lines.push("<str>I rescued a monkey from Ardougne Zoo and won Awowogei's trust.</str>");
-      } else {
-        lines.push("I must win <col=800000>King Awowogei's</col> trust by bringing him a monkey from Ardougne Zoo.");
-      }
-      if (flag(player, DEMON_KILLED_ATTRIBUTE)) {
-        lines.push("<str>We defeated the Jungle Demon in the underground banana plantation.</str>", "");
-        lines.push("I should report back to <col=800000>King Narnode</col> in the Grand Tree.");
-      } else if (flag(player, SIGIL_GIVEN_ATTRIBUTE)) {
-        lines.push("I have the 10th squad sigil: wearing it will summon me to the final battle.");
-      } else {
-        lines.push("I should speak to <col=800000>Sergeant Garkor</col> outside the Marim temple.");
-      }
-      return lines;
-    }
-    if (stage >= STAGE_ATOLL) {
-      const lines = [
-        "<str>I landed on Ape Atoll and was thrown into the monkeys' jail.</str>",
-      ];
-      if (hasItem(player, KARAMJAN_GREEGREE_ITEM)) {
-        lines.push("<str>Zooknock turned my monkey talisman into a greegree.</str>");
-      } else if (hasItem(player, MONKEY_TALISMAN_ITEM)) {
-        lines.push("I have the monkey talisman; <col=800000>Zooknock</col> can make it into a greegree.");
-      } else if (hasItem(player, MSPEAK_AMULET_UNSTRUNG_ITEM) || hasItem(player, ENCHANTED_BAR_ITEM)) {
-        lines.push("I should take the enchanted bar to the <col=800000>wall of flame</col> in the temple dungeon.");
-      } else if ((wearingSpeakAmulet(player) || hasItem(player, MSPEAK_AMULET_ITEM))) {
-        lines.push("I can now understand the monkeys. I need a monkey talisman from the monkey child.");
-      } else {
-        lines.push("I must gather a gold bar, monkey dentures and an m'amulet mould for <col=800000>Zooknock</col>.");
-      }
-      if (attribute(player, JAIL_STATE_ATTRIBUTE) === 1) {
-        lines.push("", "I am locked in a cell; the door lock can be picked.");
-      }
-      return lines;
-    }
-    if (stage >= STAGE_CRASH_ISLAND) {
-      return [
-        "<str>Daero sent me to the underground military glider hangar.</str>",
-        "<str>I broke Glough's reinitialisation code and flew south with Waydar.</str>",
-        "",
-        "We crashed-landed on <col=800000>Crash Island</col>. I must reach the island to the west.",
-      ];
-    }
-    if (stage >= STAGE_REINITIALISED) {
-      return [
-        "<str>Daero sent me to the underground military glider hangar.</str>",
-        "<str>Glough's reinitialisation code has been entered.</str>",
-        "",
-        "I should speak to <col=800000>Waydar</col> to fly south.",
-      ];
-    }
-    if (stage >= STAGE_DAERO) {
-      return [
-        "<str>I investigated the shipyard and reported back to King Narnode.</str>",
-        "<str>I delivered the King's orders to Daero at the Grand Tree.</str>",
-        "",
-        "In the <col=800000>underground hangar</col> I must help complete the",
-        "<col=800000>reinitialisation</col> (the control panel, or Glough for 200,000 coins).",
-      ];
-    }
-    if (stage >= STAGE_ORDERS) {
-      return [
-        "<str>I investigated Glough's old shipyard for the 10th squad.</str>",
-        "",
-        "King Narnode gave me <col=800000>his orders</col> to deliver to",
-        "<col=800000>Daero</col>, the new Head Tree Guardian on the Grand Tree.",
-      ];
-    }
-    if (stage >= STAGE_SHIPYARD) {
-      return [
-        "<str>King Narnode asked me to find the missing 10th squad.</str>",
-        "<str>I questioned G.L.O. Caranock at the Karamja shipyard.</str>",
-        "",
-        "I should report back to <col=800000>King Narnode</col> in the Grand Tree.",
-      ];
-    }
-    if (stage >= STAGE_STARTED) {
-      return [
-        "<str>King Narnode asked me to find the missing 10th squad of the Royal Guard.</str>",
-        "",
-        "I should take the <col=800000>Gnome royal seal</col> to Glough's old",
-        "shipyard on the eastern coast of <col=800000>Karamja</col>.",
-      ];
-    }
-    return [
-      "I can start this quest by talking to <col=800000>King Narnode Shareen</col>",
-      "in the <col=800000>Grand Tree</col>.",
-      "",
-      "I need to have completed <col=800000>The Grand Tree</col> and",
-      "<col=800000>Tree Gnome Village</col>.",
-    ];
+    const given = exchanges.given(player);
+    return journalLines({
+      stage: handle.getStage(player),
+      garkorMet: flag(player, GARKOR_MET_ATTRIBUTE),
+      zooknockMet: flag(player, ZOOKNOCK_MET_ATTRIBUTE),
+      barGiven: flag(player, BAR_GIVEN_ATTRIBUTE),
+      mouldGiven: flag(player, MOULD_GIVEN_ATTRIBUTE),
+      denturesGiven: flag(player, DENTURES_GIVEN_ATTRIBUTE),
+      enchantedBar: hasItem(player, ENCHANTED_BAR_ITEM),
+      unstrungAmulet: hasItem(player, MSPEAK_AMULET_UNSTRUNG_ITEM),
+      amulet: wearingSpeakAmulet(player) || hasItem(player, MSPEAK_AMULET_ITEM),
+      talisman: hasItem(player, MONKEY_TALISMAN_ITEM),
+      talismanGiven: given.talisman,
+      remainsGiven: given.remains,
+      jailed: attribute(player, JAIL_STATE_ATTRIBUTE) === 1,
+      garkorDisguised: flag(player, GARKOR_DISGUISED_ATTRIBUTE),
+      awowogeiMet: flag(player, AWOWOGEI_MET_ATTRIBUTE),
+      monkeyCarried: hasItem(player, MONKEY_ITEM),
+      monkeyDelivered: flag(player, MONKEY_DELIVERED_ATTRIBUTE),
+      sigilGiven: flag(player, SIGIL_GIVEN_ATTRIBUTE),
+      demonSlain: flag(player, DEMON_KILLED_ATTRIBUTE),
+    });
   }
 
   // ==========================================================================
@@ -2380,6 +2296,7 @@ module.exports = function registerMonkeyMadnessIQuest(api) {
     scrollItemPosition: [78, 128],
     rewardText: ["3 Quest Points", "Access to Ape Atoll", "10,000 Coins", "3 Diamonds", "Access to Daero's Training"],
     buildJournal,
+    journalAsSent: true,
     onReward: grantReward,
   });
 

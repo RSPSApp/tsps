@@ -1,5 +1,7 @@
 "use strict";
 
+const { landing } = require("../world/Landing");
+
 let api;
 let core;
 
@@ -1502,37 +1504,32 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
       closeTicks: 2,
       openSoundId: 71,
     }),
-    // Troll arena entrance, west wall (Troll Stronghold). No capture: both leaves take the
-    // cache's one inactive leaf and swing out to the tile west, laid out like Mort Myre's.
-    Object.freeze({
-      closed: [[O.ARENA_ENTRANCE, 2897, 3618, 0, 0], [O.ARENA_ENTRANCE_2, 2897, 3619, 0, 0]],
-      opened: [
-        [NAMELESS_DOOR_LEAF_IDS.ARENA_ENTRANCE_OPEN, 2896, 3618, 0, 3],
-        [NAMELESS_DOOR_LEAF_IDS.ARENA_ENTRANCE_OPEN, 2896, 3619, 0, 1],
-      ],
-      crossX: 2897,
+    // Troll arena (Troll Stronghold), the entrance in the west wall and the exit in the north wall: only the
+    // clicked leaf opens, inviswall 38848 keeps its doorway shut to everyone else and the opener walks over it.
+    // rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t506, t647, eccb0e8991794333b2b680e655c7bfc1 t467, t640,
+    // 13e499ba511e42998cd4ae7c54da083c t7426, t7519, 6246aaf50a0b49e09046af97d38ae021 t22021, t22185.
+    // Differs still, at all eight: live's opener steps on the tick the leaf opens, ours a tick later (the gates' shared order).
+    // Inferred: the exit's east leaf (2917), which nobody uses there, mirrors its west one as the entrance's leaves do.
+    ...[
+      [O.ARENA_ENTRANCE, 2897, 3618, 0, NAMELESS_DOOR_LEAF_IDS.ARENA_ENTRANCE_OPEN, 2896, 3618, 3, { crossX: 2897 }],
+      [O.ARENA_ENTRANCE_2, 2897, 3619, 0, NAMELESS_DOOR_LEAF_IDS.ARENA_ENTRANCE_OPEN, 2896, 3619, 1, { crossX: 2897 }],
+      [O.ARENA_EXIT, 2916, 3629, 3, NAMELESS_DOOR_LEAF_IDS.ARENA_EXIT_OPEN, 2916, 3628, 0, { crossY: 3629 }],
+      [O.ARENA_EXIT_2, 2917, 3629, 3, NAMELESS_DOOR_LEAF_IDS.ARENA_EXIT_OPEN, 2917, 3628, 2, { crossY: 3629 }],
+    ].map(([closed, x, y, face, leaf, leafX, leafY, leafFace, cross]) => Object.freeze({
+      closed: [[closed, x, y, 0, face]],
+      opened: [[leaf, leafX, leafY, 0, leafFace], [NAMELESS_DOOR_LEAF_IDS.INVISWALL, x, y, 0, face]],
+      ...cross,
+      walkOver: true,
       closeTicks: 2,
-    }),
-    // Troll arena exit, north wall. No capture; Mort Myre's layout, as above. Dad's check guards the
-    // click, so blockers keep the opening shut to ordinary walking and the opener is carried (carry).
-    // The blockers are inferred: the prison door's capture shows one on its doorway, and nothing shows
-    // this gate, so one on each leaf's own edge is our reading.
-    Object.freeze({
-      closed: [[O.ARENA_EXIT, 2916, 3629, 0, 3], [O.ARENA_EXIT_2, 2917, 3629, 0, 3]],
-      opened: [
-        [NAMELESS_DOOR_LEAF_IDS.ARENA_EXIT_OPEN, 2916, 3628, 0, 0],
-        [NAMELESS_DOOR_LEAF_IDS.ARENA_EXIT_OPEN, 2917, 3628, 0, 2],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2916, 3629, 0, 3],
-        [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2917, 3629, 0, 3],
-      ],
-      crossY: 3629,
-      carry: true,
-      closeTicks: 2,
-    }),
+      openSoundId: 71,
+    })),
     // Troll Stronghold prison door (capture 740 ticks 1470-1473): an "Unlock" loc the quest opens
     // through door:open. The leaf swings to the tile west and shuts two ticks later. Live puts inviswall
     // 38848 on the doorway for those ticks, so the opening stays shut to ordinary walking and following:
-    // the key-holding opener is carried over it (carry) and anyone else is stopped by the real clipping.
+    // the key-holding opener walks over it (walkOver) and anyone else is stopped by the real clipping. An
+    // ordinary step, not a forced one: rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t972, eccb0e8991794333b2b680e655c7bfc1
+    // t1077, 13e499ba511e42998cd4ae7c54da083c t8011, 6246aaf50a0b49e09046af97d38ae021 t22744.
+    // There the step comes on the tick the leaf opens; ours comes one tick later (the shared walkOver step).
     Object.freeze({
       closed: [[O.PRISON_DOOR_9, 2848, 10107, 1, 0]],
       opened: [
@@ -1540,7 +1537,7 @@ function defineDoorData({ ObjectIdentifiers: O, Sound }) {
         [NAMELESS_DOOR_LEAF_IDS.INVISWALL, 2848, 10107, 1, 0],
       ],
       crossX: 2848,
-      carry: true,
+      walkOver: true,
       closeTicks: 2,
       openSoundId: 62,
     }),
@@ -3246,9 +3243,9 @@ function carryAcrossGate(player, gate, y, z) {
   if (Math.abs(here.getX() - from.getX()) > 1 || Math.abs(here.getY() - from.getY()) > 1) return;
   if (!here.equals(from)) player.moveTo(from.clone());
   const span = high - low;
-  core.TaskManager.submit(new core.ForceMovementTask(player, span,
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, span,
     new core.ForceMovement(from.clone(), new core.Location(eastward ? span : -span, 0, 0), 0, 30 * span,
-      eastward ? 1 : 3, GATE_WALK_ANIMATION)));
+      eastward ? 1 : 3, GATE_WALK_ANIMATION)), player));
 }
 
 /**
@@ -3264,9 +3261,9 @@ function carryOneTile(player, gate, x, y, z) {
   const delta = (position < cross ? cross : cross - 1) - position;
   if (Math.abs(delta) !== 1) return;
   const direction = acrossX ? (delta > 0 ? 1 : 3) : (delta > 0 ? 0 : 2);
-  const task = new core.ForceMovementTask(player, 1,
+  const task = landing(new core.ForceMovementTask(player, 1,
     new core.ForceMovement(cloneLocation(here.getX(), here.getY(), z),
-      new core.Location(acrossX ? delta : 0, acrossX ? 0 : delta, 0), 0, 30, direction, GATE_WALK_ANIMATION));
+      new core.Location(acrossX ? delta : 0, acrossX ? 0 : delta, 0), 0, 30, direction, GATE_WALK_ANIMATION)), player);
   if (gate.guardCarry) {
     const start = here.clone(), area = player.getArea(), privateArea = player.getPrivateArea();
     const teleportSerial = player.getTeleportSerial();

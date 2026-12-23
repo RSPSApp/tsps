@@ -705,6 +705,24 @@ test("the DS2 cache lift boards the upper deck beside Galvek", () => {
   assert.deepEqual([visit.player.getLocation().getX(), visit.player.getLocation().getY(), visit.player.getLocation().getZ()], entry.to);
 });
 
+test("the Keep Le Faye jail ladder climbs to the keep's ground floor", () => {
+  // The jail's ladder is also placed on plane 1 over the same tile, where there is no floor to leave
+  // by: Ladders took that for the other end and stranded the player there.
+  assert.ok(locAt(25663, 1887, 4269, 1), "the plane 1 copy that misled Ladders");
+  const KEEP_LADDER = [1696, 4262], landing = [1695, 4262, 0];
+  const object = locAt(25663, 1887, 4269, 0);
+  const visit = explorer([1887, 4268, 0]);
+  const request = { player: visit.player, object, objectId: object.getId(), clickType: 1, handled: false };
+  hooks["ladders:climb"](request);
+  assert.equal(request.handled, true, "claimed before Ladders guesses");
+  runTicks(visit, 3);
+  const at = visit.player.getLocation();
+  assert.deepEqual([at.getX(), at.getY(), at.getZ()], landing);
+  core.RegionManager.loadMapFiles(landing[0], landing[1]);
+  assert.equal(core.RegionManager.getClipping(...landing, null), 0, "a clear tile");
+  assert.equal(Math.abs(landing[0] - KEEP_LADDER[0]) + Math.abs(landing[1] - KEEP_LADDER[1]), 1, "beside the keep's ladder");
+});
+
 test("the DS2 main-ship ladder reaches the cache-backed upper deck", () => {
   const entry = data.locs.find((loc) => loc.name === "ds2_fleet_main_ship_ladder");
   assert.deepEqual([entry.id, entry.x, entry.y, entry.z, entry.option, entry.to],

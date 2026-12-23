@@ -96,6 +96,7 @@ before(async () => {
   require('../plugins/items/Food.plugin').register(PM.createApi('ClanWarsFoodTest'));
   require('../plugins/items/Potions.plugin').register(PM.createApi('ClanWarsPotionsTest'));
   require('../plugins/items/PhoenixNecklace.plugin').register(PM.createApi('ClanWarsPhoenixTest'));
+  require('../plugins/items/BountyHunterWeapons.plugin').register(PM.createApi('ClanWarsBountyHunterWeaponsTest'));
   for (const name of ['DragonDagger','DragonBattleaxe']) {
     require(`../plugins/combat/specials/${name}.SpecialAttack`)(PM.createApi('ClanWarsSpecialTest'));
   }
@@ -1093,6 +1094,26 @@ test('native jail orb opens five actual views, emits camera targets and restores
   assert.deepEqual(position(viewer), at, 'stale view input after Close cannot move the player');
 });
 
+test('a view through the orb takes only its own controls', async () => {
+  const { viewer, b, game } = await viewerGame(); const origin = await openView(viewer, game);
+  const reached = [], emit = PM.emitCustomEvent;
+  PM.emitCustomEvent = function (name, payload) {
+    if (['player:world-input','player:widget-action'].includes(name)) reached.push(payload.packet.type);
+    return emit.call(this, name, payload);
+  };
+  try {
+    const connection = viewer.connection;
+    for (const packet of [
+      { type:'spell_on_player', targetIndex:b.getIndex(), spellWidget:(218<<16)|10, spellChild:-1, spellItemId:-1 },
+      { type:'widget_action', widgetId:(541<<16)|9, groupId:541, childId:9, buttonNum:1 },
+      { type:'object_option', id:1, x:1, y:1, clickType:1 },
+    ]) { await connection.dispatch([packet]); connection.processTurnPackets(); }
+  } finally { PM.emitCustomEvent = emit; }
+  assert.deepEqual(reached, []);
+  assert.equal(viewingUnit().active.has(viewer), true, 'the view goes on');
+  await wire(viewer, Buffer.from([VIEW_CLOSE_PACKET]));
+  restoredViewer(viewer, game, origin);
+});
 test('native viewing sends hidden appearance to two observers and visibility changes invalidate cached payloads', async () => {
   const { a, viewer, b, game } = await viewerGame();
   const origin = await openView(viewer, game);
@@ -1377,6 +1398,22 @@ async function wield(player,itemId,tag) {
   assert.equal(player.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(),itemId);
   assert.ok(player.getCombatSpecial(),'ordinary equip bound the registered weapon special');
 }
+
+// Wiki, each weapon's page: "it can only be used within Daimon's Crater, Castle Wars, Clan Wars, Soul Wars, ...".
+test('the Bounty Hunter weapons limited to some places work between two opponents in a battle, and only there',async()=>{
+  const I=core.ItemIdentifiers,policy=(p,q)=>CombatFactory.canAttackByPolicy(p,q,CombatFactory.MELEE_COMBAT);
+  const {a,b,game}=await ruleGame({}),outsider=actor(true);
+  for (const id of [I.DRAGON_LONGSWORD_BH_,I.DRAGON_MACE_BH_,I.BARRELCHEST_ANCHOR_BH_,I.ABYSSAL_DAGGER_BH_,I.DRAGON_LONGSWORD]) {
+    const name=core.CacheDefinitions.getItem(id).name;
+    a.getEquipment().set(core.Equipment.WEAPON_SLOT,new core.Item(id));
+    assert.equal(policy(a,b),CanAttackResponse.CAN_ATTACK,name);
+    assert.equal(PM.emitCanAttack(a,b),null,`${name} in the battle`);
+    assert.equal(PM.emitCanAttack(a,outsider),id===I.DRAGON_LONGSWORD?null:false,`${name}, target outside the battle`);
+  }
+  a.getEquipment().set(core.Equipment.WEAPON_SLOT,new core.Item(I.DRAGON_LONGSWORD_BH_));
+  await endRuleGame(game,a,b);
+  assert.equal(PM.emitCanAttack(a,b),false,'back in the lobby');
+});
 
 for (const [key,values] of Object.entries(NEGOTIATED_RULE_CHOICES)) {
   test(`native ${key} negotiation preserves every other term and revalidates both confirmations`,async()=>{

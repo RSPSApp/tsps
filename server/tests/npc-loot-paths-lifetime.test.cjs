@@ -44,6 +44,7 @@ const FILLER = 1511; // logs, to fill a pack
 let core;
 let groundOptions;
 let placeRolled;
+let tableSection = "Main"; // where the stubbed table keeps the three items
 const listeners = new Map();
 const hooks = new Map();
 const tasks = [];
@@ -60,8 +61,7 @@ const api = new Proxy({
     if (name === "npc-drops:ground-options") return groundOptions(payload);
     if (name === "npc-drops:place") return placeRolled(payload);
     if (name === "npc-drops:roll-table") {
-      const main = { section: "Main" };
-      if (!payload.entryFilter || payload.entryFilter(main)) payload.drops.push(...LOOT());
+      if (!payload.entryFilter || payload.entryFilter({ section: tableSection })) payload.drops.push(...LOOT());
       return undefined;
     }
     for (const handler of listeners.get(name) ?? []) handler(payload);
@@ -103,6 +103,7 @@ afterEach(() => {
   for (const item of [...World.getItems()]) ItemOnGroundManager.deregister(item);
   tasks.length = 0;
   revenantRoll = null;
+  tableSection = "Main";
 });
 
 /** Runs the tasks the code under test submitted, and the ones they submit, as their ticks come. */
@@ -167,6 +168,7 @@ const paths = [
       const Common = require("../plugins/bosses/nex/Common.Nex");
       const Loot = require("../plugins/bosses/nex/Loot.Nex");
       Common.init(api);
+      tableSection = "Uniques"; // her common drops are her own data, not the table's
       t.mock.method(Math, "random", () => 0.99);
       const p = player("nex-loot");
       const fight = { arena: { area: null }, contribution: new Map([[p, 1000]]), boss: {} };

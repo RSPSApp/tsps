@@ -345,9 +345,12 @@ function judge(npc, byPlayer, list, event, loweredBy) {
   }
 }
 
+/** An Echo boss's fight, or a quest's own (Kills.CombatAchievements.js), finishes no task here. */
+const uncounted = (npc) => !!npc?.getAttribute?.("echo-boss:encounter") || npc?.getAttribute?.("combat-achievements:quest-kill") === true;
+
 /** "combat-achievements:felled" { npc }: it has had its killing hit, and its death is still to come (onNpcDeath). */
 function felledNpc({ npc } = {}) {
-  if (!npc || npc.getAttribute?.("echo-boss:encounter")) return;
+  if (!npc || uncounted(npc)) return;
   ensureRules();
   judge(npc, fights.get(npc), felledRules.get(npcName(npc).toLowerCase()), { npc }, defence.get(npc)?.by ?? null);
 }
@@ -358,7 +361,7 @@ function felledNpc({ npc } = {}) {
  */
 function onNpcDeath(event) {
   const { npc } = event ?? {};
-  if (npc?.getAttribute?.("echo-boss:encounter")) { fights.delete(npc); defence.delete(npc); return; }
+  if (uncounted(npc)) { fights.delete(npc); defence.delete(npc); return; }
   ensureRules();
   const byPlayer = npc ? fights.get(npc) : null;
   fights.delete(npc);

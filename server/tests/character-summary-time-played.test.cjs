@@ -1,6 +1,7 @@
 // Run after `yarn build`: node --test tests/character-summary-time-played.test.cjs
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
+require("../dist/Server").Server.installProductionPathResolver();
 
 const hooks = {};
 const handlers = [];

@@ -53,7 +53,9 @@ Melee Disabled prevents new player melee attacks, including damaging melee speci
 attacks on owned Ghasts; permitted bows and elemental spells remain independent. Attacks
 already underway may still land. Ghasts retain their own attacks and food-spoiling behavior.
 Prayers, food, drinks and independently permitted utility specials use their existing systems;
-powered staves and Vesta's blighted longsword are not enabled by these terms.
+powered staves and Vesta's blighted longsword are not enabled by these terms. The Bounty Hunter
+weapons that only work in some places work in a battle (Wiki, each weapon's page), under its
+Ranging, Magic and special-attack terms like any other weapon.
 
 Death keeps the real inventory and equipment, including metadata. No kit or item
 snapshot is reconstructed. Food, drink and weapon charges are consumed normally.

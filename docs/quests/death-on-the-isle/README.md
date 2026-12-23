@@ -21,6 +21,8 @@ instance; here the same world tiles are used.
 
 ## Findings
 
+- **fixed** Before the quest Adala points the player at Patzi, as [her page](https://oldschool.runescape.wiki/w/Transcript:Adala)
+  has it. Constantinius, Cozyac, Xocotla and Pavo have no line there in the Wiki or the recordings and stay silent.
 - **open** Pickpocketing never fails. The Wiki has the failure lines, but neither recording fails, so
   there is no rate to copy.
 - **open** The window squeeze gives no Agility XP. The recording shows a small amount on each squeeze,

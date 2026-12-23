@@ -86,6 +86,11 @@ function keepItemsOnDeath(event) {
   else warnOutside(event.player, "items");
 }
 
+/** Wiki (The Fractured Archive, Death mechanics): "always a dangerous death" for Hardcore Ironmen. */
+function dangerousInArchive(death) {
+  if (raidIn(death.player)) death.dangerous = true;
+}
+
 /** A raid member dying where the raid doesn't think they are: worth a line in the log. */
 function warnOutside(player, what) {
   const raid = Raid.raidOf(player);
@@ -228,6 +233,7 @@ module.exports = function registerRaid(api) {
   api.onObjectInteraction("Passageway", { Exit: exitArchive });
   api.onObjectInteraction("Archive transporter", { Use: useTransporter, "Quick-use": useTransporter });
   api.onShouldDropItemsOnDeath(keepItemsOnDeath);
+  api.onCustomEvent("player:death-dangerous", dangerousInArchive);
   api.onPlayerDeath(dieInArchive);
   api.onInterfaceActionClick(spectateClick);
   api.onPlayerLogin(returnAfterLogout);

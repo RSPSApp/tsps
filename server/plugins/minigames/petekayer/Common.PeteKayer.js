@@ -38,12 +38,15 @@ function row(name) {
   const table = cache().getDbTableId(data.table);
   const column = (title) => found.column(cache().getDbColumn(table, title)) ?? [];
   const stats = column("modified_stats");
+  const items = column("modified_items");
   return {
     id,
     name,
     type: column("type")[0],
     title: column("title")[0],
     stats: Array.from({ length: stats.length / 3 }, (_, i) => stats.slice(i * 3, i * 3 + 3)),
+    // What the challenge hands out: [inventory id, slot, item id, amount].
+    items: Array.from({ length: items.length / 4 }, (_, i) => items.slice(i * 4, i * 4 + 4)),
   };
 }
 

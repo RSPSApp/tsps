@@ -4,6 +4,9 @@
  * The butler holds both containers with their slots/metadata; private accusation/stage actors
  * and the nonlethal fight recover their earned checkpoints on login.
  */
+
+const { died } = require("../../world/Landing");
+
 module.exports = function registerDeathOnTheIsleQuest(api) {
   const {
     Equipment,
@@ -975,6 +978,9 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
 
   function talkAdala(event) {
     const { player, npcId } = event;
+    if (stageOf(player) < STAGE_STARTED) {
+      return startTranscript(api, player, npcId, "Adala", "standard-dialogue-before-starting-death-on-the-isle");
+    }
     const variant = selectAdalaVariant(player);
     if (!variant) return false;
     if (variant === "the-investigation-talking-to-adala-or-patzi") setFlag(player, "investigated.patzi");
@@ -1445,7 +1451,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       equipment[Equipment.WEAPON_SLOT] = [VILLA_TRAY, 1, null];
       swapGear(player, GEAR_ATTRIBUTE, VILLA_GEAR_ATTRIBUTE, { inventory: blank(player.getInventory()), equipment });
     }
-    fadeMove(player, () => { if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
+    fadeMove(player, () => { if (died(player)) return; if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
   }
 
   /** The villa and its theatre, and the cellars below both. */
@@ -1500,6 +1506,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function leaveVilla(player) {
     if (!ownGear(player)) return;
     fadeMove(player, () => {
+      if (died(player)) return;
       Scenes.end(player, false);
       swapGear(player, VILLA_GEAR_ATTRIBUTE, GEAR_ATTRIBUTE);
       player.moveTo(HEAD_BUTLER_TILE);
@@ -1923,7 +1930,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.getMovementQueue().reset();
     player.performAnimation(new Animation(WINDOW_SEQ));
     player.getPacketSender().sendSound(WINDOW_SOUND, 1, 0);
-    Scenes.later(player, 1, () => { player.moveTo(destination); then(); });
+    Scenes.later(player, 1, () => { if (died(player)) return; player.moveTo(destination); then(); });
   }
 
   function handleWardrobe(event) {
@@ -1953,7 +1960,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     // (55379's transform table), so entering the cellar is the "in the cellar"
     // checkpoint (Quest Helper's getWineStep sits on 18 too).
     if (stage < STAGE_WINE_INVESTIGATED) quest.setStage(player, STAGE_WINE_INVESTIGATED);
-    fadeMove(player, () => player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => died(player) || player.moveTo(CELLAR_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The cellar stairs keep the player below until the wine and the crash are dealt with (Wiki transcript). */
@@ -1969,7 +1976,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       playVariant(player, STRADIUS, "inside-villa-lucens-attempting-to-climb-the-stairs-after-investigating-the-wine");
       return;
     }
-    fadeMove(player, () => player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => died(player) || player.moveTo(CELLAR_STAIR_OUT), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The villa's upper floors are off limits until the guards take everyone up (Wiki transcript). */
@@ -2058,7 +2065,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       );
       return;
     }
-    fadeMove(player, () => player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => !died(player) && player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The clicked loc's tile: event.location for real clicks, the object's location in tests. */
@@ -2184,7 +2191,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
         return handleCellarStairs(event);
       case CELLAR_STAIR_EXIT_BACKSTAGE:
         event.handled = true;
-        fadeMove(player, () => player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
+        fadeMove(player, () => died(player) || player.moveTo(THEATRE_OUTSIDE), null, { changeTick: LOC_FADE_TICKS });
         return;
       case VILLA_STAIRCASE_UP:
         return handleVillaStaircase(event);

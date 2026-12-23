@@ -24,6 +24,7 @@ module.exports = {
     api.onPlayerLogout(Events.logoutCleanup);
     api.onPlayerDisconnect(Events.logoutCleanup);
     api.onPlayerDeath(Events.cleanup);
+    api.onCustomEvent("player:death-dangerous", Events.safeForHardcore);
     api.onPlayerLogout(Lamp.cleanup);
     api.onPlayerDisconnect(Lamp.cleanup);
     api.onPlayerDeath(Lamp.cleanup);

@@ -41,7 +41,7 @@ The rocks at 1118,3428 are loc 49495, a multiloc on varbit 15125 `dt2_stranglewo
   - +6: the fade overlay closes.
 - The instance copies 5x5 chunks from chunk 139,425 (the same area the quest uses).
 
-The way out (Leave on the rocks, or a Tendril's Quick-escape while the rocks are sealed: Wiki) clears the boss HUD at once and runs the same fade without a message, back to 1117,3428. A teleport, a death or a logout ends the instance. A player saved inside logs in outside the rocks, and a death's grave goes there too.
+The way out (Leave on the rocks, or a Tendril's Quick-escape while the rocks are sealed: Wiki) clears the boss HUD at once and runs the same fade without a message, back to 1117,3428, unless the player has left another way before it. A teleport, a death or a logout ends the instance. A player saved inside logs in outside the rocks, and a death's grave goes there too.
 
 ## The fight
 

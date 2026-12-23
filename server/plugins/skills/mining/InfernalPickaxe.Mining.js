@@ -72,6 +72,10 @@ function tryCombustOre(player, pickaxeId, oreId) {
   }
   player.getSkillManager().addExperiences(core.Skill.SMITHING, xp);
   useCharge(player, item);
+  // A league's Smelt tasks hear the bar the ore would have made, though none is given (the 5 November 2020 update: "any of the standard Infernal tools").
+  const bar = { oreId, outputId: null, barId: null, xp: null };
+  api.emitCustomEvent("smithing:bar-for-ore", bar);
+  if (bar.barId) api.emitCustomEvent("items:made", { player, itemId: bar.barId, amount: 1 });
   return true;
 }
 

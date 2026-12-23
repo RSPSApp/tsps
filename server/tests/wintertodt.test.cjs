@@ -120,6 +120,8 @@ function fakePlayer(name = 'Tester', { firemaking = 99, level = 99, x = 1631, y 
     equipment: container(14),
     getUsername: () => name,
     getLocation: () => p.location,
+    justArrived: false,
+    getMovementQueue: () => ({ didMovePreviousCycle: () => p.justArrived }),
     moveTo(location) { p.location = location; },
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
@@ -584,10 +586,9 @@ test('a large attack breaks the brazier and its shrapnel hits players beside it;
   assert.equal(near.messages.at(-1), 'You need a hammer to fix this brazier.');
   near.inventory.adds(Shared.ITEM.HAMMER);
   hooks.objects.Brazier.Fix({ player: near, object: swBrazier });
-  ticks(1);
-  assert.equal(near.animations.at(-1), Shared.ANIM.FIX, 'capture: the hammer a tick after the click');
+  assert.equal(near.animations.at(-1), Shared.ANIM.FIX, 'capture: the hammer on the click (rsprox.com e6ecb2e2@5041)');
   assert.deepEqual(near.sounds, [Shared.SOUND.FIX]);
-  ticks(1);
+  ticks(2);
   assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.BROKEN);
   ticks(1);
   assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.UNLIT);
@@ -1376,4 +1377,71 @@ test('large brazier shatter hits the pyromancer at +1 tick; fall staggers +1/+3,
       Attacks.useRandom(Math.random);
     }
   });
+});
+
+test('Light clicked again while lighting only says so, and the first click still lights it on time', () => {
+  // rsprox.com, rev 243, f74b0af3e9ff4407b88770173f076858@876-880: clicks on ticks 876 and 878, lit on 880.
+  startRound();
+  const player = fighter('Twice');
+  player.inventory.adds(Shared.ITEM.TINDERBOX);
+  const click = () => hooks.objects.Brazier.Light({ player, object: swBrazier });
+  click();
+  const animations = player.animations.length;
+  ticks(1);
+  click();
+  assert.deepEqual(player.messages, ["You're already lighting the brazier."]);
+  ticks(1);
+  click();
+  assert.equal(player.animations.length, animations, 'the lighting motion does not start over');
+  assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.UNLIT);
+  ticks(1);
+  assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.LIT, '3 ticks after the first click');
+  assert.equal(player.messages.at(-1), 'You light the brazier.');
+  assert.equal(Round.pointsOf(player), 25, 'one reward');
+  assert.equal(player.xp, 6 * 99);
+  // Once it is done, a brazier that has gone out can be lit again.
+  Corners.setBrazier(SW, Shared.BRAZIER.UNLIT);
+  click();
+  ticks(3);
+  assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.LIT);
+  assert.equal(Round.pointsOf(player), 50);
+});
+
+test('a player who just walked up lights, fixes and feeds 3 ticks after the last step', () => {
+  // rsprox.com, rev 243: f74b0af3@2384-2387 (light), e6ecb2e2@4777-4780 (fix), f74b0af3@200-203 (feed).
+  // The core runs the click the tick after the last step, so 2 ticks are left.
+  startRound();
+  const player = fighter('Walker');
+  player.inventory.adds(Shared.ITEM.TINDERBOX).adds(Shared.ITEM.HAMMER).adds(Shared.ITEM.BRUMA_ROOT).adds(Shared.ITEM.BRUMA_ROOT);
+  const arrive = (action, object) => {
+    player.justArrived = true;
+    action({ player, object });
+    player.justArrived = false;
+  };
+  Corners.setBrazier(SW, Shared.BRAZIER.BROKEN);
+  arrive(hooks.objects.Brazier.Fix, swBrazier);
+  assert.equal(player.animations.at(-1), Shared.ANIM.FIX, 'the motion starts at once');
+  ticks(1);
+  assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.BROKEN);
+  ticks(1);
+  assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.UNLIT);
+
+  arrive(hooks.objects.Brazier.Light, swBrazier);
+  assert.equal(player.animations.at(-1), Shared.ANIM.LIGHT_TINDERBOX);
+  ticks(1);
+  assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.UNLIT);
+  ticks(1);
+  assert.equal(Corners.corner(SW).brazier, Shared.BRAZIER.LIT);
+
+  const roots = () => player.inventory.getAmount(Shared.ITEM.BRUMA_ROOT);
+  arrive(hooks.objects['Burning brazier'].Feed, swBrazier);
+  assert.equal(player.animations.at(-1), Shared.ANIM.FEED);
+  ticks(1);
+  assert.equal(roots(), 2);
+  ticks(1);
+  assert.equal(roots(), 1, 'the first root 3 ticks after the last step');
+  ticks(2);
+  assert.equal(roots(), 1);
+  ticks(1);
+  assert.equal(roots(), 0, 'and every 3 ticks from there');
 });

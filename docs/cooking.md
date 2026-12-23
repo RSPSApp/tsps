@@ -342,6 +342,10 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
     also takes a worn Fletching knife (a row's `wornTools`; the Wiki page names it only there);
   - with a knife, onion, tomato and ugthanki meat combine two at a time into onion & tomato,
     ugthanki & onion and ugthanki & tomato, and the third makes kebab mix (all level 1, no XP);
+  - spice or gnome spice on a chopped tomato or minced meat makes the spicy one that baits chinchompa
+    traps: level 1, no XP, at once, and the spice is kept ([Spicy
+    tomato](https://oldschool.runescape.wiki/w/Spicy_tomato), [Spicy minced
+    meat](https://oldschool.runescape.wiki/w/Spicy_minced_meat)). The first bowl carried is seasoned;
   - spicy sauce: chopped garlic and gnome spice, 9 (25 XP). Chilli con carne at 11: spicy sauce
     and cooked meat with a knife, or spicy sauce and minced meat (one bowl back), 1 tick each.
     Egg and tomato at 23: scrambled egg and a tomato, no knife. Mushroom & onion at 57: fried
@@ -361,6 +365,31 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
   - the knife use cuts at once and the same kind of fish is then cut every 3 ticks until none are
     left (changelog 16 November 2022). Using the knife again cuts at once, one fish a tick at most,
     which is why manual cutting is faster.
+- Raw fish (`server/plugins/skills/cooking/RawFish.Cooking.js`), cut with a knife or a fletching knife
+  ([Fish offcuts](https://oldschool.runescape.wiki/w/Fish_offcuts), [Fine fish
+  offcuts](https://oldschool.runescape.wiki/w/Fine_fish_offcuts)). The fish and the rates are in
+  `cooking.json` ("fishOffcuts"):
+  - each fish gives one plain or fine offcut and 2 Cooking XP, at any level. Members only;
+  - one fish every 3 ticks, going on with the same kind. Using the knife again does not cut faster;
+  - a haddock, yellowfin or marlin can also give a haddock eye, 3 yellow fin or 3 marlin scales, from
+    51/256 at level 1 to every time at 99; a swordtip squid a beak 1 time in 1,024, a jumbo squid 1 in 512.
+    With a full inventory that item takes the fish's place and the offcuts fall to the floor;
+  - a boat's chum station cuts the same fish faster ([deep-sea-trawling.md](deep-sea-trawling.md)).
+
+### Infernal eels
+
+`server/plugins/skills/cooking/InfernalEel.Cooking.js`, from rsprox.net recording 543 (rev 227, ticks 1032 to
+1149, 113 eels broken by the recording player) and the Wiki's [Infernal
+eel](https://oldschool.runescape.wiki/w/Infernal_eel):
+
+- a hammer or Imcando hammer on an eel breaks the first eel carried, on the same tick, whichever eel was
+  clicked. Each use breaks one. Left alone, the rest follow every 3 ticks (another player in recording 1437,
+  ticks 3889 to 3949);
+- out of 35 eels, 29 give 14 to 20 TokKul, 4 give 1 to 5 lava scale shards and 2 an onyx bolt tip. The
+  recording's 96, 11 and 6 fit that. The loot takes the eel's slot;
+- the spam lines "You break open the infernal eel and extract some TokKul." / "some Lava scale shards." /
+  "an Onyx bolt tip.", animation 7553 (8969 with an Imcando hammer), no sound, XP or level;
+- Eat says it is too hard to eat (Wiki).
 
 - The churn's other rows ([Dairy churn](https://oldschool.runescape.wiki/w/Dairy_churn),
   [Pot of cream](https://oldschool.runescape.wiki/w/Pot_of_cream),
@@ -397,6 +426,11 @@ Wiki pages: [Iron spit](https://oldschool.runescape.wiki/w/Iron_spit),
 - Cutting leaping fish: the recordings show leaping fish caught and dropped, never cut, and the
   Wiki gives no message, animation or sound, so a cut sends and plays none. With a full inventory
   and no offcuts stack, the offcuts fall to the floor (unconfirmed).
+- Cutting raw fish: the Wiki gives no message or sound, so none is sent. The animation, `human_cut_food`, is
+  inferred: in two videos where the raw fish being cut can be seen (`QWWRnVCkE3Q`, 22 May 2026, 1072 s, and
+  `_sWbT4kc-DU`, 12 May 2026, 223 s) the player makes two strokes in 1.8 seconds, which are its 91 client cycles.
+  The barbarian fish cut, `brut_human_knifeuse`, has three. A player in recording 3944 (ticks 125 to 170) plays
+  that one every 3 ticks, but what they cut cannot be seen.
 
 - Churns other than milk to butter: the 10- and 26-tick rows play `player_churns_milk_short` and
   `_long` (the medium one fits the 19-tick rows), the first item a tick short of the cycle like

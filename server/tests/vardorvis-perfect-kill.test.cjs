@@ -174,6 +174,8 @@ test('a flawless kill supplies perfect context to canonical loot, only after dea
     assert.deepEqual(f.context({ context: { perfectKill: false, bountyTask: 'unchanged' } }),
         { perfectKill: true, bountyTask: 'unchanged' });
     f.session.ended = true;
+    assert.equal(f.context().perfectKill, true, 'the grade stands for a player who has left since');
+    f.session.fight = {};
     assert.equal(f.context().perfectKill, false);
 });
 

@@ -30,6 +30,7 @@ module.exports = function registerSheepHerderQuest(api) {
     Location,
     NpcIdentifiers,
     ObjectIdentifiers,
+    RegionManager,
     Skill,
     Sounds,
     StatementDialogue,
@@ -477,8 +478,13 @@ module.exports = function registerSheepHerderQuest(api) {
 
   const canStep = (npc, at, [dx, dy]) => npc.getMovementQueue().canWalkTo(at.transform(dx, dy), at);
 
+  /** Whether the map lets it step there. Somebody standing in the way only makes it wait (driveSheep). */
+  const isOpen = (npc, at, [dx, dy]) =>
+    RegionManager.canMovestart(at, at.transform(dx, dy), npc.getSize(), npc.getSize(), npc.getWalkClipArea());
+
+  /** An open side with somebody on it still counts: the sheep waits for it (2ffabf3c62dd482587cd002761c781e9 t28652 to t28655). */
   function nudgeDirection(player, npc, at) {
-    return NUDGE_ORDER.find((step) => !at.transform(...step).equals(player.getLocation()) && canStep(npc, at, step));
+    return NUDGE_ORDER.find((step) => !at.transform(...step).equals(player.getLocation()) && isOpen(npc, at, step));
   }
 
   /** Gives the sheep back to its own wandering, which walks it home when it is far from it. */
@@ -490,15 +496,18 @@ module.exports = function registerSheepHerderQuest(api) {
     const state = prodded.get(npc);
     if (!npc.isRegistered()) return releaseSheep(npc);
     // The first step is the tick after the prod.
-    if (World.getProcessCycle() === state.cycle) return;
+    const sinceProd = World.getProcessCycle() - state.cycle;
+    if (sinceProd === 0) return;
     if (state.left > 0 && canStep(npc, npc.getLocation(), state.step)) {
       state.left--;
       npc.getMovementQueue().reset();
       npc.getMovementQueue().walkStep(...state.step);
       return;
     }
-    state.left = 0;
-    if (Math.random() < RETURN_CHANCE) releaseSheep(npc);
+    // Somebody standing in its way only makes it wait: it goes on once they have left (93ca230a5cb74b7a9a70a1184af3e23b
+    // t458 to t461, with the player on its fourth tile, and nine more runs).
+    if (!isOpen(npc, npc.getLocation(), state.step)) state.left = 0;
+    if (sinceProd > 1 && Math.random() < RETURN_CHANCE) releaseSheep(npc);
   }
 
   /** `pending` is the step it was already taking this tick: it still takes that one, then turns. */
@@ -591,7 +600,7 @@ module.exports = function registerSheepHerderQuest(api) {
       soundId: PROD_SOUND, source: npc, x: at.getX(), y: at.getY(), level: at.getZ(), loops: 1, radius: PROD_SOUND_RADIUS,
     });
     const ahead = pushDirection(player, at);
-    if (canStep(npc, at, ahead)) runSheep(npc, pending, ahead, PROD_TILES);
+    if (isOpen(npc, at, ahead)) runSheep(npc, pending, ahead, PROD_TILES);
     else runSheep(npc, pending, nudgeDirection(player, npc, at) ?? ahead, 1);
   }
 

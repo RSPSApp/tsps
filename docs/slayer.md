@@ -219,6 +219,19 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
 - **Counting:** a kill counts when the monster counts for the task. Konar's kills must be in her
   area, and Krystilia's in the Wilderness.
 - **XP:** a monster's hitpoints in Slayer XP.
+- **Shared by two players** (Wiki, Slayer/Experience table): half the XP goes to the player who dealt the most
+  damage and half to the one who attacked last, each rounded down to one decimal; one who did both gets it all.
+  Recordings agree: half the XP and one kill off the task for the last hit without the loot (rsprox 922948 tick 7867)
+  and for a player who got the loot (900105 tick 18241).
+  - **Attacked last** is the last attack made, not the last to land: a 0 counts, also while another player's arrow is
+    still in the air. Burns, poison, recoil and thralls are no attack. `Combat.getLastToAttack`, sent with the death
+    event as `lastToAttack`. Like damage, an attack counts for 60 seconds, and until its player leaves the world (ours).
+  - **Each player's own task:** the kill takes one off each task it counts for, with that player's bracelet, unlocks
+    and roll for a superior (Wiki, Superior slayer monster: any player with partial credit). A half whose player has no
+    task for the monster goes to nobody.
+  - **The loot** is still the most damage's alone, and so is the roll for a brimstone or Larran's key (ours).
+  - **Ironmen** another player helped get half at most, even with the most damage and the last attack: `docs/ironman.md`.
+    Content can lower a player's share the same way, on `slayer:kill-share` `{ player, damagers, share }`.
 - **Counted as the task's by an encounter** (`slayer:on-task-match`: the Fight Caves' monsters on a
   TzTok-Jad task, the Inferno's on a TzKal-Zuk one): the monster's hitpoints in Slayer XP, added to
   the task's XP for its completion line, and no kill taken off the task (Wiki, Slayer task/TzHaar:
@@ -231,7 +244,7 @@ bit and 1 in 200, which a listener may unlock or shorten; the toggle-off always 
   inside the Wilderness Slayer Cave. A superior on such a task always drops its key. The keys are
   on no monster's drop table: `NpcDrops` strips the Wiki's "Konar task bonus" rows, which dropped
   a brimstone key from every superior kill, on task or not. A key lies where the kill's loot does
-  (`npc-drops:location`), and with it: the Alchemical Hydra's comes 10 ticks after the Slayer credit.
+  (`npc-drops:location`), and with it: the Alchemical Hydra's comes 10 ticks after the Slayer credit, Vorkath's 6.
 - **Duly Noted (Wiki, Slayer Rewards and Mithril dragon):** with the unlock, mithril dragons drop their
   mithril bars noted while they count for the assignment, whether it is mithril dragons or metal
   dragons. A bonus that only counts them as on task does not note the bars.
@@ -507,6 +520,7 @@ screenshots; Wiki [Slayer § Slayer Partners](https://oldschool.runescape.wiki/w
     distances), and in the same private instance or both outside one;
   - the partner's task isn't done, and the monster counts for it (Konar's area, Krystilia's
     Wilderness included).
+  Partners who split the kill's XP (§ Kills) have each had it counted already, so neither is credited again.
   The partner's credit is one kill: none of the killer's unlocks or bracelets, and no XP — Slayer XP
   stays the killer's (Wiki). A slaughter bracelet that keeps its wearer's count still lets the kill
   count for the partner. A partner who has finished cannot contribute to the other's task (Wiki).

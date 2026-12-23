@@ -913,6 +913,13 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
     api.emitCustomEvent("balloon-transport:set-preference", { player, preference });
   }
 
+  /** The last click of Auguste's talk: a flight from beside him, by the ferries' rules for a talk's trip. */
+  function flyBeside({ player, npc, startedOn }, source) {
+    const request = { player, npc, startedOn, stay: true, action: () => startFlight(player, source), handled: undefined };
+    api.emitCustomEvent("ferries:beside", request);
+    if (request.handled === undefined) request.action();
+  }
+
   /** The ten logs onto Auguste's fire, from `source`: the balloon controls fly to Taverley. */
   function startFlight(player, source) {
     if (!canStartFlight(player)) return;
@@ -975,7 +982,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
 
   /** Stage directions and messages on the Enlightened Journey and Auguste pages. */
   function handleAction(event) {
-    const { player, npcId, stepId } = event;
+    const { player, npc, npcId, stepId } = event;
     if (!AUGUSTE_NPC_IDS.has(npcId)) return;
     switch (stepId) {
       case "0rJowj": // open the balloon construction diagram
@@ -993,7 +1000,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
         TaskManager.submit(new CountdownTask(player, 1, () => {
           if (player.isRegistered?.() === false) return;
           api.emitCustomEvent("balloon-transport:choose-source", {
-            player, station: FLIGHT_STATION, logs: FLIGHT_LOGS, go: (source) => startFlight(player, source),
+            player, station: FLIGHT_STATION, logs: FLIGHT_LOGS, go: (source) => flyBeside(event, source),
           });
         }));
         return;
@@ -1011,14 +1018,14 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
         event.handled = true;
         event.end = true;
         setLogPreference(player, stepId === "_G1qps" ? "inventory" : "ask");
-        startFlight(player, "inventory");
+        flyBeside(event, "inventory");
         return;
       case "UrzuZs": // "Take logs from storage first."
       case "RS5ufp": // "Ask me..." then "Use logs from storage"
         event.handled = true;
         event.end = true;
         setLogPreference(player, stepId === "UrzuZs" ? "storage" : "ask");
-        startFlight(player, "storage");
+        flyBeside(event, "storage");
         return;
       case "vxF1CK":
       case "hBVZFm": // "The balloon crashes." - the controls already said it
@@ -1496,6 +1503,7 @@ module.exports = function registerEnlightenedJourneyQuest(api) {
       setStage(player, STAGE.SECOND_EXPERIMENT);
     },
     onBasketBuilt: buildBasket,
+    sync: (player) => sendWorldVarbits({ player }),
   });
 
   quest = registerQuest(api, {

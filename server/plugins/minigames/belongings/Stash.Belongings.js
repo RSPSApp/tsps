@@ -206,9 +206,8 @@ function createStash({ source, attribute, keepEffects = false, onHeld = () => {}
     gained.forEach((item) => pack(save, item));
   }
 
-  /** The player's own timers and effects, not the game's. A save never carries a Tele Block (PlayerSave). */
+  /** The player's own timers and effects, not the game's. A save never carries a Tele Block or Vengeance (PlayerSave). */
   function snapshotEffects(save, { timers, effects }) {
-    save.setHasVengeance(effects?.vengeance === true);
     save.setLastVengeanceTimer(timers?.vengeance ?? 0);
     save.fireImmunityTimer = timers?.fire ?? 0;
     save.poisonClock = timers?.poison ?? undefined;

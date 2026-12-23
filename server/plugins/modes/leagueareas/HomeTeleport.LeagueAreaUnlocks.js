@@ -5,6 +5,7 @@
  * that it falls through, landing four ticks later. The usual teleport rules apply (combat, the
  * Wilderness). No cooldown, as recorded.
  */
+const { onTheWay } = require("../../world/Landing");
 const Common = require("./Common.LeagueAreaUnlocks");
 const { startHomeTeleport, castOf, BUSY_VARBIT } = require("../../combat/HomeTeleportSequence");
 
@@ -55,6 +56,7 @@ function throughPortal(player, home, target) {
   player.getPacketSender().sendVarbit(BUSY_VARBIT, 1);
   core.World.sendLocalGraphics(portal, start);
   player.getMovementQueue().setBlockMovement(true).reset();
+  const onWay = onTheWay(player);
   let tick = 0;
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -72,6 +74,7 @@ function throughPortal(player, home, target) {
       this.stop();
       player.getMovementQueue().setBlockMovement(false).reset();
       player.getPacketSender().sendVarbit(BUSY_VARBIT, 0);
+      if (!onWay()) return;
       player.moveTo(target);
       core.PluginManager?.emitCustomEvent?.("teleport:landed", { player, from: start, fromInstance: false, to: target });
       landed(player, target);

@@ -187,13 +187,15 @@ test("the waxed sled is ridden two-handed, slides the captured route for 25 XP a
   assert.equal(PluginManager.emitObjectInteraction({
     player, object, objectId: 5015, clickType: 1, location: { x: 2772, y: 3835, z: 0 }, handled: false,
   }), true);
-  const seen = [];
+  const tile = () => `${player.getLocation().getX()},${player.getLocation().getY()}`;
+  // The click's own tick is the ride's first.
+  const seen = [tile()];
   for (let tick = 0; tick < 22; tick++) {
     TaskManager.process();
-    const at = player.getLocation();
-    seen.push(`${at.getX()},${at.getY()}`);
+    seen.push(tile());
   }
-  for (const tile of ["2772,3834", "2769,3818", "2779,3808", "2786,3800"]) assert.ok(seen.includes(tile), tile);
+  assert.equal(seen[0], "2772,3834");
+  for (const passed of ["2769,3818", "2779,3808", "2786,3800"]) assert.ok(seen.includes(passed), passed);
   assert.equal(seen.at(-1), "2790,3794");
   assert.equal(player.getSkillManager().getExperience(core.Skill.AGILITY) - before, 25);
   assert.equal(player.getMovementQueue().isMovementBlocked(), false);

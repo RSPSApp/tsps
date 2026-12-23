@@ -54,7 +54,7 @@ module.exports = function attach(api) {
   api.registerMeleeAttackAccuracyModifier(accuracy);
   api.registerRangedAttackAccuracyModifier(accuracy);
   api.registerMagicAttackAccuracyModifier(accuracy);
-  api.registerIncomingDamageModifier(incomingDamage);
+  api.registerIncomingDamageModifier(incomingDamage, { reducesRoll: true });
   api.onCustomEvent("magic:thrall-max-hit", thrallMaxHit);
   api.onCombatHitResolved(hitResolved);
   api.registerRunEnergyDrainModifier(runDrain);

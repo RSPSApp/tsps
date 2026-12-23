@@ -84,6 +84,7 @@ function inCaves(location) {
   return !!location && CAVES.inside(location);
 }
 
+/** Not for a player who dies first: they stay where they fell. */
 function later(player, ticks, action) {
   core.TaskManager.submit(new (class extends core.Task {
     constructor() {
@@ -92,7 +93,7 @@ function later(player, ticks, action) {
 
     execute() {
       this.stop();
-      if (player.isRegistered?.() !== false) action();
+      if (player.isRegistered?.() !== false && player.isDyingReturn?.() !== true) action();
     }
   })());
 }

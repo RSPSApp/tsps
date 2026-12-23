@@ -205,6 +205,11 @@ test('registered Mountain Daughter start after actual rope entry', async t => {
     choose(f,'Why is everyone so hostile?');choose(f,'So what are you doing up here?');choose(f,'I will search for her!');
     assert.ok(stageEvents.get(f.p).includes(10));assert.equal(quest.getStage(f.p),10);
   });
+  await t.test('after Asleif asks for help Hamal explains the quarrel with Rellekka', child => {
+    const f=actor(child,20);useRope(f);quest.setStage(f.p,20);talk(f);
+    choose(f,'About the people of Rellekka...');choose(f,'Why do you hate them so much?');
+    assert.equal(f.p.getAttribute('mountain-daughter:relations'),10);
+  });
   await t.test('declining the request does not start the quest', child => {
     const f=actor(child,19);useRope(f);talk(f);
     choose(f,'Why is everyone so hostile?');choose(f,'So what are you doing up here?');choose(f,"I'm sorry to hear that.");

@@ -53,6 +53,22 @@ ticks below are 1001800's. Where these differ from the Wiki transcript, the Wiki
   messagebox 229. Live sends the line to chat together with the box (gamemessage plus mesbox). "Harold has given
   you some of your winnings!" is the box alone (tick 24394). The Wiki's {{mes}} twin after each {{tbox}} is
   therefore not sent a second time.
+- **Chat heads.** 135 lines carry the animation live sends with them (`plugins/quests/data/death-plateau-chatheads.json`).
+  Five rsprox.com recordings, revisions 241 to 243, agree on every one. A recorded line repeated in a talk none of
+  them shows has its recorded head there too (inferred); other lines keep the default. Live also holds varbit `busy`
+  (12393) during these talks, which is not sent. The talks' ticks:
+  - 3fcb0403010546d3b54fd899e04a13cc: 2175-2270, 2309-2336, 2387-2414, 2477-2498, 2549-2617, 2645-2687, 2709-2752,
+    2931-2999, 3070-3171, 3244-3305, 3345-3412, 3465-3504, 3591-3594, 3617-3655, 3741, 3788-3860.
+  - 8fd9be94da2142159ab9018bb7c331c7: 23765-23778, 23831, 23861-23931, 23993-24021, 24072-24101, 24160-24180,
+    24239-24300, 24321-24354, 24377-24418, 24588-24656, 24725-24806, 24873-24931, 24981-25032, 25082-25111,
+    25199-25249, 25337, 25372-25423.
+  - 105a3ef2f012432689795ce221c7ac21: 9616-9717, 9765-9791, 9853-9886, 9949-9964, 10021-10128, 10153-10192,
+    10478-10494, 10519-10557, 10621-10705, 10777-10815, 10838-10842, 10879-10942, 10989-11022, 11116-11165, 11251,
+    11294-11301, 11362-11401.
+  - dd5606754e6e443e95fc6a6ff5bd0e10: 4808-4890, 4931-4955, 5010-5038, 5075-5088, 5136-5236, 5262-5294, 5421-5475,
+    5534-5606, 5694-5737, 5774-5817, 5876-5903, 6248-6280, 6340, 6370-6408.
+  - 617bcca175814499a883d0959ff2959c: 2165-2236, 2273-2295, 2354-2380, 2430-2441, 2496-2596, 2622-2650, 2776-2824,
+    2882-2949, 3013-3048, 3086-3123, 3180-3202, 3434-3463, 3522, 3553-3589.
 - **Ale** (ticks 24262-24271): after the box's continue, Harold plays human_eat (829) at +2 and says "Arrh. That
   hit the spot!" at +5.
 - **Blurberry special** (ticks 24311-24321): human_eat at +1, an overhead "Wow!" at +4, the stunned spotanim (80)

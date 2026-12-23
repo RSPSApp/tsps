@@ -753,3 +753,30 @@ test("opening the history of Iban is enough for the brew: no page has to be turn
   H.ticks(f, 3);
   assert.ok(texts(f).includes("You pour the brew over the tomb."));
 });
+
+test("a click on the tick Iban's line opens, before the hold, leaves it up; the doll on the well still ends it (#8322)", async (t) => {
+  const line = (f) => f.player.getPacketSender().getChatboxGroupId();
+  const opening = async () => {
+    const f = player(t, { stage: STAGE.CHEST, bits: (1 << BIT.READ_IBAN_BOOK) | ALL_ELEMENTS, at: [2144, 4648, 1], items: [ITEM.DOLL],
+      worn: [ITEM.ZAMORAK_TOP, ITEM.ZAMORAK_BOTTOM] });
+    await H.objectOption(f, 3333, [2143, 4648]);
+    for (let i = 0; i < 5 && line(f) !== 231; i++) H.ticks(f, 1);
+    assert.equal(line(f), 231);
+    assert.equal(f.player.getMovementQueue().isMovementBlocked(), false, "the hold has not begun");
+    return f;
+  };
+  for (const click of [
+    (f) => H.objectOption(f, LOC.ALTAR, [2136, 4647]),
+    (f) => f.connection.dispatch([{ type: "move", worldX: 2138, worldY: 4647, modifierFlags: 0, run: false }]),
+  ]) {
+    const f = await opening();
+    await click(f);
+    H.ticks(f, 10);
+    assert.equal(line(f), 231);
+    assert.equal(f.player.getLocation().getX(), 2142, "held inside the doors");
+  }
+  const doll = await opening();
+  await H.useOnObject(doll, ITEM.DOLL, LOC.ALTAR, [2136, 4647]);
+  H.ticks(doll, 25);
+  assert.equal(stage(doll), STAGE.DOLL);
+});

@@ -33,15 +33,17 @@ move. `PacketSender.isChatboxHeld` knows such a box; send one with `StatementDia
 
 | Click during it | Live | Code |
 |---|---|---|
-| Walk, object, NPC | the box stays its usual length | `isSceneHeldClick` in `NetworkBuilder.ts`; a walk click never closes while the player can't move |
+| Walk, object, NPC (Ours: also spells on a target, players and ground items, which no recording has) | the box stays its usual length | `isSceneHeldClick` in `NetworkBuilder.ts`; a walk click never closes while the player can't move |
 | Inventory option other than Examine, worn option, prayer | closes the box; the scene keeps its own timing | `closesChatBeforeAction` |
 
 The scene is never cut short: the player stays held, with the chat gone, until it ends. The clicked inventory option itself
 does nothing on live (a gas mask clicked in Biohazard's pigeon scene isn't put on, 243/1002939 tick 674; clicked again
 as the scene ends, it is, tick 676-677). Ours still runs it, except where a scene refuses its own items (Iban's speech).
 
-Measured over every transcript, comparing a clicked box with unclicked ones showing the same text. Of the walk, object
-and NPC clicks made early enough to tell, 69 of 74 boxes lasted their usual length, 3 longer and 2 shorter. Every box with an
+Measured over every transcript, comparing a clicked box with unclicked ones showing the same text. Counted: boxes with at
+least three unclicked samples of one steady length, first clicked two or more ticks before that length was up; usual
+means within a tick of it. Of those with a walk, object or NPC click, 69 of 74 lasted their usual length, 3 longer and 2
+shorter. Every box with an
 inventory, worn or prayer click made that early closed within a tick of it (some recordings are in the index twice). Examples:
 the pigeon scene (243/1002824 tick 18820, 243/1002939 tick 674) and the Smokey Cave's entrance (237/01161 tick 7790).
 

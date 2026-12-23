@@ -83,7 +83,7 @@ osrsreboxed-db#192 and #194.
   the doll during it), a refused demon attack having no line, and the post-quest entry's two
   lines.
   Iban's line is held (no continue) for its 24 ticks, the same in three recordings (this one, 1003118 t3616-3640,
-  2004193 t5623-5647). Clicks on the temple leave it up; an inventory option closes it and does nothing more, and the hold
+  2004193 t5623-5647). Clicks on the world leave it up, from the tick it opens; an inventory option closes it and does nothing more, and the hold
   runs on (server/docs/dialogue-click-close.md, "Held boxes"; #8322).
 - **Dialogue:** every captured line keeps its chathead animation (`undergroundpass/data/lines.json`).
   Ours: the Mysterious Voice's cadence (1 in 100 per tick, fitted to the capture's mean gap of ~104
@@ -94,7 +94,6 @@ osrsreboxed-db#192 and #194.
 
 - The quest journal's in-progress lines (no capture or Wiki text; looked again on 2026-12-23 for #8322). To record: Read
   journal on an account that has finished the quest shows every step struck through; one part-way shows the current step.
-- The overview's start line (no Wiki journal transcript).
 - The brew refused before the history of Iban is opened is the Wiki's ("You have no reason to do that."); opening it
   is enough, no page has to be turned (t4459).
 - The quest rating interface after the completion scroll (not implemented server-wide).

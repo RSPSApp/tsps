@@ -767,6 +767,15 @@ function register(api, common) {
     if (event.objectId !== LOC.ALTAR || event.itemId !== ITEM.DOLL) return;
     speaking.get(event.player)?.();
   });
+  // Live holds the player from the tick the line opens (busy, t5709); here the step through the doors finishes first.
+  // A click on the world in between is dropped, so it can't close the line. The doll on the well still ends the speech,
+  // and an inventory option still closes the line, as during the hold.
+  api.onCustomEvent("player:world-input", (event) => {
+    const { player, packet } = event;
+    if (!speaking.has(player) || held(player)) return;
+    if (packet.itemId === ITEM.DOLL || packet.type === "inventory_action" || packet.type === "widget_target") return;
+    event.handled = true;
+  });
 
   // ---- Iban's attack ----------------------------------------------------------------------------------
   /**

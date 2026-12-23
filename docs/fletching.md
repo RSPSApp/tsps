@@ -100,10 +100,10 @@ No recording shows any of this. Sources: the Wiki's pages for the [sap](https://
 | Use | Makes |
 | --- | --- |
 | Sap on logs (normal to redwood, no level) | One sap-treated log a bucket, one a tick. |
-| Knife on sap-treated logs | 15 to 105 seeking arrow shafts, at the levels, XP and pace of ordinary shafts. |
+| Knife on sap-treated logs | 15 to 105 seeking arrow shafts, at the levels and XP of ordinary shafts. The pace is theirs too, except that a fletching knife saves its tick from the first log on: the Wiki's one-log delay is for arrow shafts only. |
 | Any feather on seeking arrow shafts | 15 seeking headless arrows, 15 XP. |
 | Arrowtips on seeking headless arrows | 15 seeking arrows, at the ordinary arrow's level and XP. |
-| Seeking headless arrows on made arrows | 150 seeking arrows a set, up to 28 sets, no level and no XP. |
+| Seeking headless arrows on made arrows | 150 seeking arrows a set, up to 28 sets, no level and no XP. Fewer than 150 convert as one smaller set. |
 | Sap on arrows, headless arrows or arrow shafts | 15 a bucket, one bucket a tick, no level and no XP. |
 | A lit fire arrow with sap | "The sap begins to violently shrivel from the fire. You cannot apply it to this arrow." |
 
@@ -111,7 +111,8 @@ Ours:
 - no message on any of them, the ordinary steps' animations and sounds, none for the sap and the 150 sets;
 - the Make-X menus and their titles, and a first bucket one tick after the click;
 - the bucket goes with the sap: the Wiki's recipes list no empty bucket among what they make;
-- seeking steel arrows need 30 and give 75 XP, as steel arrows do. The Wiki's page has iron's 15 and 37.5, and every other metal matches its ordinary arrow.
+- fewer than 150 made arrows convert too, as a smaller last set does in the game's other one-for-one arrow steps. The Wiki only says "sets of 150";
+- seeking steel arrows give 75 XP, as steel arrows do. The Wiki's page says level 30 and 70 XP in its text and iron's 15 and 37.5 in its recipe; every other metal matches its ordinary arrow.
 
 Brown and black feathers now work wherever another coloured feather does (Wiki, [Black feather](https://oldschool.runescape.wiki/w/Black_feather)).
 

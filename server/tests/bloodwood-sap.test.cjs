@@ -81,6 +81,11 @@ test("feathers and arrowtips finish seeking arrows; seeking headless arrows upgr
   await use(low, "SEEKING_HEADLESS_ARROW", "DRAGON_ARROW", 1);
   assert.deepEqual([count(low, "SEEKING_DRAGON_ARROW"), count(low, "DRAGON_ARROW"), count(low, "SEEKING_HEADLESS_ARROW")], [150, 150, 150]);
   assert.equal(xp(low), start);
+
+  // Fewer than 150: one smaller set, nothing lost.
+  const few = player(t, { level: 1, items: { SEEKING_HEADLESS_ARROW: 40, RUNE_ARROW: 60 } });
+  await use(few, "SEEKING_HEADLESS_ARROW", "RUNE_ARROW");
+  assert.deepEqual([count(few, "SEEKING_RUNE_ARROW"), count(few, "RUNE_ARROW"), count(few, "SEEKING_HEADLESS_ARROW")], [40, 20, 0]);
 });
 
 test("a bucket of sap coats 15 arrows, headless arrows or shafts; never poisoned or burning ones", async (t) => {

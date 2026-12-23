@@ -177,6 +177,10 @@
     "vZONeo": "fossil-barge-digsite"
   },
   "talk": {
+    "Squire": [
+      { "from": "pest_squire_1", "variant": "standard-dialogue-void-knight-outpost" },
+      { "from": "pest_squire_3", "variant": "standard-dialogue-void-knight-outpost" }
+    ],
     "Antonia": [
       { "from": "sunset_coast_to_aldarin_sailor", "variant": "standard-dialogue-sunset-coast" },
       { "from": "aldarin_to_sunset_coast_sailor", "variant": "standard-dialogue-aldarin" }

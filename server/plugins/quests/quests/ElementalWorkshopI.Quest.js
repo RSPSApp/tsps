@@ -20,7 +20,8 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     OptionDialogue, StatementDialogue, ItemStatementDialogue, PlayerDialogue, Bank,
   } = api.core;
   const { registerQuest, refreshQuestList, openBook, bookPagesFromSpreads, questStartMessage, loadTranscripts, giveReward } = require("../QuestRuntime");
-  const { hold } = require("../elementalworkshopi/Hold.ElementalWorkshopI")(api);
+  const { afterArrival, ignoreInputWhenDue, isDelayed } = require("../../objects/ArriveDelay");
+  const { hold, isHeld } = require("../elementalworkshopi/Hold.ElementalWorkshopI")(api);
 
   const VARP_MACHINE_BITS = 299;
   const VARBIT_QUEST_STATUS = 13718;
@@ -178,13 +179,17 @@ module.exports = function registerElementalWorkshopIQuest(api) {
 
   /** Valve turned: the gate's colour changes three ticks after the handle (ticks 272 -> 275, 293 -> 296). */
   const VALVE_TICKS = 3;
+  /** The tile in front of the furnace, from which it is used (rsprox.com, docs/quests/elemental-workshop-i/README.md). */
+  const FURNACE_FRONT = [2724, 9875];
+  /** MovementQueue: steps go straight on, whatever the map blocks. */
+  const IGNORE_CLIPPING_FLAG = "movement:ignore-clipping";
   /** Lava poured: the furnace lights four ticks later (411 -> 415). */
   const FURNACE_LIGHT_TICKS = 4;
   /**
-   * Ore in: the bar comes out six ticks later (Wiki, Elemental metal: 6 ticks). Recorded
-   * difference: the capture has it four ticks later (500 -> 504).
+   * Ore in: the bar comes out four ticks later, in the capture (500 -> 504) and in all eight smelts on rsprox.com
+   * (docs/quests/elemental-workshop-i/README.md). The Wiki's recipe says 6 ticks.
    */
-  const SMELT_TICKS = 6;
+  const SMELT_TICKS = 4;
   /** Trough: the bowl fills two ticks after the scoop (397 -> 399). */
   const FILL_TICKS = 2;
   /** Mined rock: it rises with the emerge animation and becomes the elemental two ticks later (436 -> 438). */
@@ -197,8 +202,6 @@ module.exports = function registerElementalWorkshopIQuest(api) {
   const SMELT_XP = 8; // Wiki (Elemental metal) and capture tick 504
 
   let quest;
-  /** Busy players (a turn, a pour, a smelt, a hammering in progress): one at a time. */
-  const working = new WeakSet();
   /** Rocks the miner woke: npc -> { target, rising, idle }. */
   const awakeRocks = new Map();
 
@@ -207,32 +210,6 @@ module.exports = function registerElementalWorkshopIQuest(api) {
   const has = (player, itemId, quantity = 1) => player.getInventory().getAmount(itemId) >= quantity;
   const sound = (player, id) => player.getPacketSender().sendSound(id, 1, 0);
   const animate = (mob, id) => mob.performAnimation(new Animation(id));
-
-  function later(player, ticks, action) {
-    TaskManager.submit(new CountdownTask(player, ticks, () => {
-      if (player.isRegistered?.() === false) return;
-      action();
-    }));
-  }
-
-  /** Steps that took their inputs on the click (the pour, the smelt): finished on logout, not lost. */
-  const pendingFinish = new WeakMap();
-
-  function finishLater(player, ticks, finish) {
-    pendingFinish.set(player, finish);
-    later(player, ticks, () => {
-      if (pendingFinish.get(player) !== finish) return;
-      pendingFinish.delete(player);
-      finish();
-    });
-  }
-
-  function finishOnLogout({ player }) {
-    const finish = pendingFinish.get(player);
-    if (!finish) return;
-    pendingFinish.delete(player);
-    finish();
-  }
 
   function write(player, value) {
     quest.setStage(player, value | 0);
@@ -472,23 +449,18 @@ module.exports = function registerElementalWorkshopIQuest(api) {
   // ==========================================================================
 
   /**
-   * The handle turns on arrival and its gate changes colour three ticks later. Wiki: the east
+   * The handle turns after the arrive delay and its gate changes colour three ticks later. Wiki: the east
    * (right, gate2) control can't be turned while the west (left, gate1) one is green, so the
    * order is east then west; either turns back. Ours: what a blocked east turn shows.
    */
   function turnValve(player, objectId, location) {
-    if (working.has(player)) return;
     const east = objectId === WATER_CONTROL_EAST || (objectId !== WATER_CONTROL_WEST && (location?.x ?? 0) > WATER_WHEEL_X);
     const bit = east ? BIT.gate2 : BIT.gate1;
     player.sendMessage(MSG.turnHandle);
     animate(player, ANIM.turnValve);
     sound(player, SOUND.valve);
     if (east && hasBit(player, BIT.gate1)) return;
-    working.add(player);
-    later(player, VALVE_TICKS, () => {
-      working.delete(player);
-      setBit(player, bit, !hasBit(player, bit));
-    });
+    hold(player, VALVE_TICKS, () => setBit(player, bit, !hasBit(player, bit)));
   }
 
   function pullWaterLever(player, object) {
@@ -550,11 +522,9 @@ module.exports = function registerElementalWorkshopIQuest(api) {
   }
 
   function fillBowl(player) {
-    if (working.has(player) || !has(player, I.A_STONE_BOWL)) return;
-    working.add(player);
+    if (!has(player, I.A_STONE_BOWL)) return;
     animate(player, ANIM.fillBowl);
-    later(player, FILL_TICKS, () => {
-      working.delete(player);
+    hold(player, FILL_TICKS, () => {
       const slot = player.getInventory().getSlotForItemId(I.A_STONE_BOWL);
       if (slot < 0) return;
       player.getInventory().setItem(slot, new (api.core.Item)(I.A_STONE_BOWL_2, 1));
@@ -564,70 +534,77 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     });
   }
 
-  function pourLava(player) {
-    if (working.has(player)) return;
-    if (hasBit(player, BIT.fire)) {
-      player.sendMessage(MSG.furnaceAlreadyLit);
-      return;
+  /**
+   * Live walks a player who uses the lava or the ore to the tile in front of the furnace on that tick, and puts it in on the
+   * next, for one already standing there too (all 12 recorded uses, docs/quests/elemental-workshop-i/README.md). The map walls
+   * that tile off from the two beside it, which the recorded step ignores.
+   */
+  function inFrontOfFurnace(player, action) {
+    const at = player.getLocation();
+    const queue = player.getMovementQueue().reset();
+    if (queue.stepWhileHeld(FURNACE_FRONT[0] - at.getX(), FURNACE_FRONT[1] - at.getY())) {
+      player.setFlag(IGNORE_CLIPPING_FLAG);
+      queue.process();
+      player.removeFlag(IGNORE_CLIPPING_FLAG);
     }
+    if (!player.getLocation().equals(new Location(...FURNACE_FRONT, 0))) return;
+    hold(player, 1, action, { unseen: true });
+  }
+
+  function pourLava(player) {
+    if (hasBit(player, BIT.fire)) return;
     const slot = player.getInventory().getSlotForItemId(I.A_STONE_BOWL_2);
     if (slot < 0) return;
     player.getInventory().setItem(slot, new (api.core.Item)(I.A_STONE_BOWL, 1));
     player.getInventory().refreshItems();
     player.sendMessage(MSG.lavaPoured);
     sound(player, SOUND.lavaPour);
-    working.add(player);
-    finishLater(player, FURNACE_LIGHT_TICKS, () => {
-      working.delete(player);
+    hold(player, FURNACE_LIGHT_TICKS, () => {
       if (hasBit(player, BIT.fire)) return;
       setBit(player, BIT.fire);
       player.sendMessage(MSG.furnaceLit);
-    });
+    }, { paid: true });
+  }
+
+  /** Why the furnace does not take the ore, or null. */
+  function smeltRefusal(player) {
+    if (!hasBit(player, BIT.waterSwitch) || !hasBit(player, BIT.bellowsSwitch)) return MSG.furnaceUnpowered;
+    if (!has(player, I.COAL, 4)) return MSG.needCoal;
+    return player.getSkillManager().getCurrentLevel(Skill.SMITHING) < 20 ? MSG.smeltLevel : null;
   }
 
   function smeltOre(player) {
-    if (working.has(player)) return;
-    if (!hasBit(player, BIT.waterSwitch) || !hasBit(player, BIT.bellowsSwitch)) {
-      player.sendMessage(MSG.furnaceUnpowered);
-      return;
-    }
-    if (!has(player, I.COAL, 4)) {
-      player.sendMessage(MSG.needCoal);
-      return;
-    }
-    if (player.getSkillManager().getCurrentLevel(Skill.SMITHING) < 20) {
-      player.sendMessage(MSG.smeltLevel);
-      return;
-    }
+    if (!has(player, I.ELEMENTAL_ORE) || smeltRefusal(player)) return;
     player.getInventory().deleteNumber(I.ELEMENTAL_ORE, 1);
     player.getInventory().deleteNumber(I.COAL, 4);
     animate(player, ANIM.furnace);
     player.sendMessage(MSG.oreIn);
-    working.add(player);
-    finishLater(player, SMELT_TICKS, () => {
-      working.delete(player);
+    hold(player, SMELT_TICKS, () => {
       animate(player, ANIM.furnace);
-      // The ore and coal went in six ticks ago: a bag filled meanwhile gets the bar on the floor
+      // The ore and coal went in four ticks ago: a bag filled meanwhile gets the bar on the floor
       // (Ours: no source shows a full bag here), never loses it.
       giveReward(player, I.ELEMENTAL_METAL, 1);
       player.getSkillManager().addExperiences(Skill.SMITHING, SMELT_XP);
       player.sendMessage(MSG.barOut);
-    });
+    }, { paid: true });
   }
 
   function useOnFurnace(player, itemId) {
+    if (isHeld(player)) return true;
     if (!hasBit(player, BIT.fire)) {
-      if (itemId === I.A_STONE_BOWL_2) pourLava(player);
+      if (itemId === I.A_STONE_BOWL_2) inFrontOfFurnace(player, () => pourLava(player));
       else if (itemId === I.TINDERBOX) player.sendMessage(MSG.tinderbox);
       else player.sendMessage(MSG.furnaceCold);
       return true;
     }
     if (itemId === I.A_STONE_BOWL_2) {
-      pourLava(player);
+      player.sendMessage(MSG.furnaceAlreadyLit);
       return true;
     }
     if (itemId === I.ELEMENTAL_ORE) {
-      smeltOre(player);
+      const refusal = smeltRefusal(player);
+      if (refusal) player.sendMessage(refusal);
+      else inFrontOfFurnace(player, () => smeltOre(player));
       return true;
     }
     return false;
@@ -802,6 +779,11 @@ module.exports = function registerElementalWorkshopIQuest(api) {
   // Event routing
   // ==========================================================================
 
+  /** The water controls and the lava trough act a tick later for a player who has just walked up (arrive delay). */
+  function onceArrived(player, action) {
+    if (!isHeld(player) && !isDelayed(api.core, player)) afterArrival(api.core, player, action);
+  }
+
   function objectOption(event) {
     return String(event.definition?.getInteractions?.()?.[event.clickType - 1] ?? "").toLowerCase();
   }
@@ -822,7 +804,7 @@ module.exports = function registerElementalWorkshopIQuest(api) {
       return;
     }
     if ((objectId === WATER_CONTROL_EAST || objectId === WATER_CONTROL_WEST || WATER_CONTROL_CHILDREN.includes(objectId))
-      && option === "turn") return handled(), turnValve(player, objectId, location);
+      && option === "turn") return handled(), onceArrived(player, () => turnValve(player, objectId, location));
     if (objectId === WATER_LEVER && option === "pull") return handled(), pullWaterLever(player, object);
     if (BELLOWS.includes(objectId) && option === "fix") return handled(), fixBellows(player);
     if (objectId === AIR_LEVER && option === "pull") return handled(), pullAirLever(player, object);
@@ -838,7 +820,7 @@ module.exports = function registerElementalWorkshopIQuest(api) {
     }
     if (LAVA_TROUGHS.includes(objectId) && itemId === I.A_STONE_BOWL) {
       event.handled = true;
-      fillBowl(player);
+      onceArrived(player, () => fillBowl(player));
       return;
     }
     if (FURNACES.includes(objectId)) {
@@ -917,7 +899,7 @@ module.exports = function registerElementalWorkshopIQuest(api) {
   api.onNpcDeath(handleNpcDeath);
   api.onPlayerLogin(handleLogin);
   api.onCustomEvent("elemental-workshop-i:shield-made", shieldMade);
-  api.onPlayerLogout(finishOnLogout);
+  ignoreInputWhenDue(api);
 
   return { _test: { BIT, MSG, awakeRocks, rockTick, BOOK_PAGES } };
 };

@@ -179,7 +179,7 @@ test("a monkey can't attack", () => {
   assert.equal(area.canAttack(player, {}), null);
   wield(player, SMALL_NINJA);
   assert.equal(area.canAttack(player, {}), false);
-  assert.deepEqual(player.state.messages, ["You can't attack while you're a monkey."]);
+  assert.deepEqual(player.state.messages, []); // the box: greegree-attack-native.test.cjs
   // On the gorilla in Glough's laboratory it can, and is fought there.
   hooks.fights = true;
   assert.equal(area.canAttack(player, {}), null);

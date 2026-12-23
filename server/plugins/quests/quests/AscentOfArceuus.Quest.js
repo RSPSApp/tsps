@@ -52,8 +52,9 @@
  *    three rocks finds nothing. Only two of the four ever have it, as in every
  *    recording that shows the varbit; ours: either is as likely.
  *  - the Tower of Magic, as captured (rsprox local 1002701, 1002734, 1002943; docs/quests/the-ascent-of-arceuus):
- *    the Tower Mage at the door lets the player in at stage 3 (stage 4 as "You'd better go in." shows, and the
- *    talk ends there); the door then asks "Are you sure you want to enter the Tower of Magic?", and "Yes." builds
+ *    the Tower Mage at the door lets the player in at stage 3 (stage 4 as "You'd better go in." shows). Talked to,
+ *    the mage ends there; a click on the door starts the same talk and goes on to the door's question. The door asks
+ *    "Are you sure you want to enter the Tower of Magic?", and "Yes." builds
  *    an instanced copy of the tower (9 x 9 chunks from chunk 193,473) with five Tormented Souls fighting the
  *    Tower Mages: each soul strikes its mage every 4 ticks (seq 5532, area sound 436) for a blocked 0 while the
  *    mage shouts, one soul comes for the player, and a soul the player attacks fights back. The upstairs stairs
@@ -244,6 +245,14 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   const TOWER_DOOR_ROWS = [3819, 3820];
   const ENTER_TOWER_PROMPT = "Are you sure you want to enter the Tower of Magic?";
   const GO_IN_LINE = "A death? This isn't good. The death you speak of may be connected to the issue we are currently facing. You'd better go in.";
+  // Lord Trobin in his trance, clicked at stage 5 (rsprox.com c8df92f4cf4b4463ae64a527ce666da5 ticks 865-873 and
+  // 521d9861c8cf4d6b88f819b244ae9ee6 ticks 809-817): the player's line with chatquiz1, Asteros' answer with chatneu2, a
+  // step to Asteros, and then his own talk.
+  const TRANCE_LINE = { text: "Lord Arceuus?", head: 554 };
+  const TRANCE_ANSWER = { text: "I'm afraid my father is deep in concentration and is unable to talk.", head: 589 };
+  const ASTEROS_SEARCH_TILES = 15; // the view; he walks about the room
+  /** Players whose talk with the Tower Mage came from a click on the door: it goes on to the door's question. */
+  const askedAtDoor = new WeakSet();
   const GHOST_BUSTING_LINE = "Somebody deal with these souls!";
   const SOULS_FIRST_MESSAGE = "You should deal with the tormented souls before going upstairs.";
   const SOULS_FIRST_LINE = "I should probably deal with these souls first.";
@@ -463,7 +472,9 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     return "a-death-returning-to-mori-talking-to-mori-again";
   }
 
-  function selectTowerMageVariant(stage) {
+  /** Asked for on Talk-to only, not for the talk a door click starts. */
+  function selectTowerMageVariant(stage, player) {
+    askedAtDoor.delete(player);
     if (stage === STAGE_MORI_RETURNED) return ENTER_TOWER_VARIANT;
     if (stage === STAGE_TOWER) return "a-death-entering-the-tower-of-magic-ghost-busting";
     if (stage === STAGE_SOULS_CLEARED) return "a-death-entering-the-tower-of-magic-post-ghost-bust";
@@ -479,7 +490,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       if (stage === STAGE_ANDREWS) return "a-death-talking-to-councillor-andrews-talking-to-councillor-andrews-again";
       return null;
     }
-    if (TOWER_MAGE_NPC_IDS.has(npcId)) return selectTowerMageVariant(stage);
+    if (TOWER_MAGE_NPC_IDS.has(npcId)) return selectTowerMageVariant(stage, player);
     if (ASTEROS_NPC_IDS.has(npcId)) {
       // Ours at 6 (no public recording leaves this talk half-way): from the top, as he has not named the Tasakaal yet.
       if (stage === STAGE_SOULS_CLEARED || stage === STAGE_ASTEROS) return "a-death-talking-to-asteros-arceuus";
@@ -530,10 +541,18 @@ module.exports = function registerAscentOfArceuusQuest(api) {
     return step.type === "line" && step.speaker === "Lord Trobin Arceuus";
   }
 
-  /** Live's talk ends after "You'd better go in."; the door asks the question (local 1002701, 1002734, 1002943). */
+  /**
+   * The mage's own talk ends after "You'd better go in." (rsprox.com 58d96786c5ea4535bc5b0f6f51a45e55 tick 1006 and
+   * three more); one that a click on the door started goes on to the question (c8df92f4cf4b4463ae64a527ce666da5 tick 735 and
+   * 521d9861c8cf4d6b88f819b244ae9ee6 tick 675).
+   */
   function handleDialogueMenu(notice) {
     if (!TOWER_MAGE_NPC_IDS.has(notice.npcId) || notice.prompt !== ENTER_TOWER_PROMPT) return;
     notice.handled = true;
+    if (askedAtDoor.delete(notice.player) && quest.getStage(notice.player) === STAGE_TOWER && atTowerDoor(notice.player)) {
+      promptTowerEntry(notice.player);
+      return;
+    }
     notice.player.getDialogueManager().reset?.();
     notice.player.getPacketSender().sendInterfaceRemoval?.();
   }
@@ -619,6 +638,39 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   // ==========================================================================
   // Quest actions
   // ==========================================================================
+
+  /** The player goes up to Asteros and his talk starts as they get there, the two facing each other (c8df92f4 tick 873, 521d9861 tick 817). */
+  function goToAsteros(player) {
+    const talk = (asteros) => {
+      if (player.busy()) return;
+      api.emitCustomEvent("npc-dialogue:start", {
+        player, npc: asteros, npcId: NpcIdentifiers.ASTEROS_ARCEUUS,
+        variant: selectVariant({ npcId: NpcIdentifiers.ASTEROS_ARCEUUS, player }),
+      });
+      if (!asteros) return;
+      player.setPositionToFace(asteros.getLocation());
+      asteros.setMobileInteraction(player);
+    };
+    const asteros = api.core.World.getNpcsNear(player.getLocation(), ASTEROS_SEARCH_TILES, player.getPrivateArea())
+      .find((npc) => ASTEROS_NPC_IDS.has(npc.getContentId(player)));
+    if (asteros) player.getMovementQueue().walkToEntity(asteros, () => talk(asteros));
+    else talk();
+  }
+
+  /** Talk-to on Lord Trobin in his trance: Asteros answers for him, then has his own talk (TRANCE_LINE). */
+  function talkToEntrancedTrobin(event) {
+    const { player } = event;
+    const stage = quest.getStage(player);
+    if (event.npcId !== ENTRANCED_TROBIN_NPC_ID || stage < STAGE_SOULS_CLEARED || stage > STAGE_DEVICE) return false;
+    event.handled = true;
+    const { ActionDialogue, DialogueChainBuilder, NpcDialogue, PlayerDialogue } = api.core;
+    const asterosTalks = new ActionDialogue(2, { execute: () => goToAsteros(player) });
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new PlayerDialogue(0, TRANCE_LINE.text, TRANCE_LINE.head))
+      .add(new NpcDialogue(1, NpcIdentifiers.ASTEROS_ARCEUUS, TRANCE_ANSWER.text, undefined, TRANCE_ANSWER.head))
+      .add(asterosTalks));
+    return true;
+  }
 
   // ==========================================================================
   // The Tower of Magic: the instanced soul fight
@@ -857,10 +909,11 @@ module.exports = function registerAscentOfArceuusQuest(api) {
       return;
     }
     if (stage === STAGE_MORI_RETURNED) {
-      // Ours: the Tower Mage beside the door answers a door click as if talked to.
+      // The Tower Mage beside the door answers (c8df92f4 ticks 717-731, 521d9861 ticks 656-671).
       api.emitCustomEvent("npc-dialogue:start", {
         player, npcId: TOWER_MAGE_NPC_ID, variant: ENTER_TOWER_VARIANT,
       });
+      askedAtDoor.add(player);
       return;
     }
     player.sendMessage("The Tower of Magic is off limits.");
@@ -1057,6 +1110,7 @@ module.exports = function registerAscentOfArceuusQuest(api) {
   api.onObjectInteraction(handleObjectInteraction);
   api.onItemOnItem(usePageOnMemoirs);
   api.onNpcDeath(handleNpcDeath);
+  api.onNpcInteraction("Lord Trobin Arceuus", { "Talk-to": talkToEntrancedTrobin });
   api.onZoneEnter(TOWER_ZONE, handleZoneEnter);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

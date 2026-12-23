@@ -109,8 +109,10 @@ full runs of the tower, and the rsprox.net index for Mount Karuulm (`mount_karuu
 **Tower Mage (7052) at stage 3.** The talk is the player's "I need to speak to Lord Arceuus.",
 the mage's "We're currently facing an issue…", the player's "But it's important…" and the mage's
 "A death? … You'd better go in." The quest varbit `arcquest` (7856) goes 3 → 4 as that last line
-shows, and its continue closes the chatbox: the talk has no question. (The transcript's "Are you sure
-you want to enter the Tower of Magic?" menu belongs to the door; the plugin drops it from the talk.)
+shows, and its continue closes the chatbox: the talk has no question (58d96786 tick 1006, ec0ac4a8 tick 3542,
+f9557f42 tick 14783 and 3191da84 tick 4493). A click on the door at stage 3 starts the same talk, and there its
+continue brings the door's "Are you sure you want to enter the Tower of Magic?", whose "Yes." goes in (c8df92f4 ticks
+717-740, 521d9861 ticks 656-679). With stage 4 live also re-sends its recent-quests varp 6230, which the server does not.
 
 **The door at stage 4 (from outside).** The player walks onto the doorway tile (1596,3819 or
 1596,3820) and a chatmenu opens a tick later: "Are you sure you want to enter the Tower of Magic?"
@@ -159,7 +161,11 @@ any tile, every recording lands on 1580,3820,1 facing west (1579,3820) on the re
 **Lord Trobin.** The cache gives the entranced Lord Trobin (8504, reached through multinpc 8624) no
 chathead models; his other forms 8505, 10961 and 10962 share model 36355. The only captured Trobin
 talk is on multinpc 8625 → 8505, with `if_setnpchead 8625`. Ours: the entranced Trobin's lines use
-8505's head; nobody recorded talking to him entranced.
+8505's head. Clicked at stage 5, he says nothing: the player's "Lord Arceuus?" (chatquiz1) is answered by Asteros, "I'm
+afraid my father is deep in concentration and is unable to talk." (chatneu2), whose own talk follows. The
+player goes up to him as it starts and the two face each other: from 1579,3820 to 1580,3820 (c8df92f4 ticks 865-874) or
+1580,3819 (521d9861 ticks 809-818). `busy`, on during these talks, is not sent. Ours: the same at stages 6 to 12, and
+before stage 5 he keeps his usual page.
 
 **The end.** On the tick Lord Trobin's "For now though…" is continued, in all six recordings (c8df92f4 tick 1925,
 521d9861 tick 1875):

@@ -606,7 +606,7 @@ test('Ascent of Arceuus: the cache Mori transforms own pre- and post-quest dialo
   assert.equal(h.ascentVariant({ npcId: postQuest.id, player: h.player }), 'standard-dialogue-after-a-kingdom-divided');
 });
 
-test('Ascent of Arceuus: the tower door is guarded by stage, and the Tower Mage\'s talk ends without a question', t => {
+test('Ascent of Arceuus: the tower door is guarded by stage, and the talk its click starts at stage 3 goes on to its question', t => {
   const h = setup({ realOwners: true });
   t.after(() => { h.player.closeInterruptibleInterfaces(); h.player.setRegistered(false); });
   const door = (x = 1596, y = 3820) => {
@@ -626,7 +626,7 @@ test('Ascent of Arceuus: the tower door is guarded by stage, and the Tower Mage\
   assert.equal(door().handled, true);
   assert.equal(h.text(), 'I need to speak to Lord Arceuus.', 'the door opens the Tower Mage talk');
   for (let step = 0; step < 8 && h.text() != null; step++) h.advance();
-  assert.equal(h.prompts.length, 0, 'the talk asks nothing (rsprox local 1002701, 1002734, 1002943)');
+  assert.deepEqual(h.prompts.map(({ title }) => title), ['Are you sure you want to enter the Tower of Magic?'], 'asked once, after the talk (rsprox.com c8df92f4 tick 735)');
   assert.equal(h.quest.getStage(h.player), 4, '"You\'d better go in." lets the player in');
 
   h.resetDialogue();

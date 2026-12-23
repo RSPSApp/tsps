@@ -26,7 +26,7 @@
  * "Infiltration"). The route stops an unauthorised click on the outside approach tile, so the real door walk cannot
  * carry the player through the doorway before Garv speaks. Grip is the head guard the Phoenix route kills; the Wiki's
  * "When trying to attack Grip" refuses everyone else. The sole exception is the documented solo-route deviation: the
- * Black Arm player kills Grip for the keyring at stage 11, because this server does not require a second player
+ * Black Arm player kills Grip for the keyring at stages 11 and 12, because this server does not require a second player
  * (docs/quests/heroes-quest/README.md).
  *
  * Deviation (decision approved 2026-11-15, docs/quests/heroes-quest/README.md): live needs a second player from the
@@ -47,7 +47,7 @@
  *   I killed Grip"), so the killer who owns no candlestick is handed one there. The keyring still drops, for a Black
  *   Arm player who is there. The side door, locked in live without the misc. key, opens for a Phoenix member at
  *   stage 4 or 5, who has no Black Arm partner to get the key from.
- * - Black Arm: the player kills Grip (stage 11) and picks up his keyring from the floor.
+ * - Black Arm: the player kills Grip (stage 11, or 12 to replace a lost keyring) and picks up his keyring from the floor.
  */
 module.exports = function registerHeroesQuest(api) {
   const { Area, Boundary, Equipment, HitDamage, HitMask, Skill, Item, ItemIdentifiers, NpcIdentifiers, Location, GameObject, ForceMovement, ForceMovementTask, CacheDefinitions, Task, TaskManager, ItemStatementDialogue } = api.core;
@@ -378,6 +378,7 @@ module.exports = function registerHeroesQuest(api) {
   /**
    * Katrine (Black Arm Gang), the Wiki's walkthrough: her request until Grubor's password, the candlestick hand-in at
    * stage 12 (the armband box writes stage 13, handleBoxes), the "too early" lines for a candlestick before then.
+   * A lost armband is replaced before she speaks (replaceArmband).
    */
   function katrineVariant(player) {
     const stage = quest.getStage(player);
@@ -390,6 +391,22 @@ module.exports = function registerHeroesQuest(api) {
         : "master-thieves-armband-black-arm-gang-attempting-to-hand-in-pete-s-candlestick-if-you-ve-obtained-it-too-early";
     }
     return "master-thieves-armband-black-arm-gang-katrine-s-request";
+  }
+
+  /**
+   * A Black Arm member without the armband Katrine gave them (Wiki, Thieves' armband: "If you speak to your gang
+   * leader after the quest, they'll provide you with another armband"). Neither the Wiki's transcripts nor a recording
+   * has her words for it, so she hands it over in the quest's own box and says nothing.
+   */
+  function replaceArmband(event) {
+    const { player, npcId } = event;
+    if (npcId !== KATRINE_NPC_ID || !isBlackArm(player) || quest.getStage(player) < STAGE_BLACK_ARMBAND) return false;
+    if (api.core.Bank.owns(player, ARMBAND)) return false;
+    event.handled = true;
+    player.getInventory().forceAdd(player, new Item(ARMBAND, 1));
+    player.getDialogueManager().startDialogues(new api.core.DialogueChainBuilder()
+      .add(new ItemStatementDialogue(0, ARMBAND, "Katrine gives you a master thief armband.")));
+    return true;
   }
 
   function selectVariant({ npcId, player }) {
@@ -636,9 +653,16 @@ module.exports = function registerHeroesQuest(api) {
   }
 
   /**
+   * The Black Arm member's own kill, for the keyring (the solo deviation): from his job at the mansion until Katrine
+   * has the candlestick, so one who loses both the keyring and the candlesticks can fetch them again.
+   */
+  const mayKillGrip = (player) => isBlackArm(player)
+    && (quest.getStage(player) === STAGE_BLACK_GRIP || quest.getStage(player) === STAGE_BLACK_CANDLESTICK);
+
+  /**
    * Grip's death. Pt2 tick 189: the Phoenix member's kill (stage 4, through the side room's arrowslit) writes stage 5
    * and Grip's keyring falls on his tile for the killer, where live's Black Arm partner picks it up. The Black Arm
-   * member's own kill (stage 11, the solo deviation) drops it the same way, in reach. The Phoenix member who owns no
+   * member's own kill (stages 11 and 12, the solo deviation) drops it the same way, in reach. The Phoenix member who owns no
    * candlestick is handed one (the solo stand-in for the partner's candlestick, see the header).
    */
   function handleNpcDeath(event) {
@@ -647,7 +671,7 @@ module.exports = function registerHeroesQuest(api) {
     if (!player || npcId !== GRIP_NPC_ID) return;
     const stage = quest.getStage(player);
     const phoenix = isPhoenix(player) && (stage === STAGE_PHOENIX_CHARLIE || stage === STAGE_PHOENIX_GRIP);
-    const blackArm = isBlackArm(player) && stage === STAGE_BLACK_GRIP;
+    const blackArm = mayKillGrip(player);
     if (!phoenix && !blackArm) return;
     const at = event.location
       ? new Location(event.location.x, event.location.y, event.location.z)
@@ -1064,7 +1088,7 @@ module.exports = function registerHeroesQuest(api) {
   /**
    * Grip is the Phoenix Gang's quest kill: the Wiki's Grip transcript ("When trying to attack Grip") has the player
    * refuse because of the witnesses. That recorded refusal is used for every attacker who may not fight him.
-   * The documented solo-route deviation keeps the Black Arm player's own kill for the keyring at stage 11.
+   * The documented solo-route deviation keeps the Black Arm player's own kill for the keyring (mayKillGrip).
    */
   function refuseGripAttack(player, grip) {
     if (!startTranscript(api, player, GRIP_NPC_ID, PAGE, GRIP_ATTACK_REFUSAL_VARIANT, null, grip)) {
@@ -1078,7 +1102,7 @@ module.exports = function registerHeroesQuest(api) {
       if (!attacker?.isPlayer?.() || target?.getId?.() !== GRIP_NPC_ID) return null;
       // Phoenix members fight him on their route (from Charlie's side entrance) and when helping after the quest.
       if (isPhoenix(attacker) && quest.getStage(attacker) >= STAGE_PHOENIX_CHARLIE) return null;
-      if (isBlackArm(attacker) && quest.getStage(attacker) === STAGE_BLACK_GRIP) return null;
+      if (mayKillGrip(attacker)) return null;
       // canAttack is also a permission probe (target scans, the dwarf cannon, the agent MCP): speak only
       // for an attack the player chose, not one the engine is considering for them.
       const combat = attacker.getCombat?.();
@@ -1128,6 +1152,7 @@ module.exports = function registerHeroesQuest(api) {
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onNpcInteraction("Gerrant", { "Talk-to": handleGerrant });
+  api.onNpcInteraction("Katrine", { "Talk-to": replaceArmband });
   api.onItemOnItem(handleSlimeOnPotion);
   api.onItemOnItem(handleOilOnRod);
   api.onNpcDeath(handleNpcDeath);

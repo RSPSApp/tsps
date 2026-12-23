@@ -1,0 +1,7 @@
+{
+  "item": "Consumables/Potions",
+  "note": "2026-12-22, branch fix/combat-smoke-bugs: the Menaphite remedy restores Attack, Strength, Defence, Ranged and Magic, not Hitpoints. It had healed 6 + 16% of Hitpoints (21 at level 99) on the drink and again every 15 seconds for five minutes. Sources: Menaphite remedy (revision 15344098), \"6 + 16% of the player's combat stats (excluding prayer)\"; the Hitpoints page's list of healing (15432787), which leaves the remedy out; RuneLite's ItemStatChanges, which lists the five skills. No recording has a dose at low Hitpoints. Tests: server/tests/recovery-rules.test.cjs.",
+  "implementedIn": [
+    "server/tests/recovery-rules.test.cjs"
+  ]
+}

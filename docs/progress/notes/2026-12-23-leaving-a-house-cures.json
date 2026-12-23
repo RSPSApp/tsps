@@ -1,0 +1,7 @@
+{
+  "item": "Skills/Construction",
+  "note": "2026-12-22, branch fix/combat-smoke-bugs: leaving a player-owned house cures poison and venom, by the exit portal, a teleport or a logout inside, for the owner and for guests. Sources: Venom (revision 15403615), \"Leaving a Player-owned house also cures venom.\"; Poison (15431095), \"can simply exit a player-owned house\". The cure on a logout follows from the logout leaving the house; neither page names it. Tests: server/tests/recovery-rules.test.cjs.",
+  "implementedIn": [
+    "server/tests/recovery-rules.test.cjs"
+  ]
+}

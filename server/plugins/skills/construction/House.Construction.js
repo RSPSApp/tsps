@@ -2205,8 +2205,14 @@ function processOccupant(player, house) {
   Dungeon.processOccupant(player, house);
 }
 
-/** PlayerHouseInstance.postLeave, after the player is out of the house. */
+/**
+ * PlayerHouseInstance.postLeave, after the player is out of the house, by any way. Leaving cures poison and venom
+ * (Wiki, Poison: those without a cure "can simply exit a player-owned house"; Venom: "Leaving a Player-owned house
+ * also cures venom").
+ */
 function leftHouse(player, house) {
+  player.setPoisonDamage(0);
+  player.setVenomed(false);
   standFromChair(player);
   Workbench.standUp(player);
   syncKickOption(player);

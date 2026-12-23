@@ -1816,30 +1816,31 @@ test('Eyes machine map locs keep their stage transform and login varbit in step'
   assert.equal(ObjectDefinition.forPlayer(machine.getId(), p).id, 17246, 'sabotage changes the map machine to Repair');
   assert.equal(ObjectDefinition.forPlayer(exchanger.getId(), p).id, 17249, 'the exchanger follows the broken state');
   h.quest.setStage(p, 7);
+  assert.equal(p.varbits.get(2502), 0);
+  assert.equal(ObjectDefinition.forPlayer(machine.getId(), p).id, 17247, 'repair takes the map machine back to Unlock');
+  h.quest.setStage(p, 9);
   assert.equal(p.varbits.get(2502), 2);
-  assert.equal(ObjectDefinition.forPlayer(machine.getId(), p).id, 17245, 'repair changes the map machine to Operate');
+  assert.equal(ObjectDefinition.forPlayer(machine.getId(), p).id, 17245, 'unlocking the panel changes the map machine to Operate');
   assert.equal(ObjectDefinition.forPlayer(exchanger.getId(), p).id, 17248, 'repair restores the exchanger');
 
   p.varbits.delete(2502);
   h.login(p);
   assert.equal(p.varbits.get(2502), 2, 'login restores the state from saved quest progress');
   h.quest.setStage(p, 12);
-  assert.equal(p.varbits.get(2502), 0, 'completed-login recordings omit 2502; completion zero is the documented interim inference');
+  assert.equal(p.varbits.get(2502), 0, 'completion clears it');
   assert.equal(ObjectDefinition.forPlayer(machine.getId(), p).id, 17247);
 });
 
-test('Eyes Machine panel Inspect still records the cave inspection', () => {
+test('Eyes Machine panel Inspect is the wall diagram, not the look at the machine', () => {
   const h = harness('EyesOfGlouphrie');
   const p = player();
   const inspect = h.objectOption(p, core.ObjectIdentifiers.MACHINE_PANEL, 'Inspect', { x: 2391, y: 9826, z: 0 });
   assert.equal(inspect.handled, true);
-  assert.equal(p.varbits.get(2516), 1);
-  assert.equal((p.attrs.get('quest.the_eyes_of_glouphrie.bits') & (1 << 1)) !== 0, true);
+  assert.equal(p.varbits.get(2516) ?? 0, 0);
+  assert.equal(p.attrs.get('quest.the_eyes_of_glouphrie.bits') ?? 0, 0);
 
   const outside = h.objectOption(p, core.ObjectIdentifiers.MACHINE_PANEL, 'Inspect', { x: 2450, y: 9870, z: 0 });
   assert.equal(outside.handled, false, 'outside the cave the registered Inspect action declines the click');
-  assert.equal(p.varbits.get(2516), 1, 'outside inspection leaves the cache varbit unchanged');
-  assert.equal((p.attrs.get('quest.the_eyes_of_glouphrie.bits') & (1 << 1)) !== 0, true);
 });
 
 test('Eyes item-on-map dispatch follows each real machine transform and exchanger stage', () => {
@@ -1883,13 +1884,13 @@ test('Eyes stage-6 Repair option routes from the broken map machine and consumes
   const repair = h.objectOption(p, 17282, broken.getInteractions()[0]);
   assert.equal(repair.handled, true, 'cache action resolves through object name and Repair option');
   assert.equal(h.quest.getStage(p), 7);
-  assert.equal(p.varbits.get(2502), 2);
+  assert.equal(p.varbits.get(2502), 0);
   for (const id of [oak, maple, glue]) assert.equal(p.items.get(id), 0, `ingredient ${id} is consumed once`);
   assert.equal(p.items.get(saw), 1, 'saw is a requirement, not an ingredient');
   assert.equal(p.items.get(hammer), 1, 'hammer is a requirement, not an ingredient');
 
   const repaired = ObjectDefinition.forPlayer(17282, p);
-  assert.deepEqual(repaired.getInteractions().filter(Boolean), ['Operate']);
+  assert.deepEqual(repaired.getInteractions().filter(Boolean), ['Unlock']);
   const secondRepair = h.objectOption(p, 17282, 'Repair');
   assert.equal(secondRepair.handled, false, 'the repaired cache object no longer routes Repair');
   h.objectActions.get("Oaknock's Machine").Repair({ player: p, objectId: 17282 });

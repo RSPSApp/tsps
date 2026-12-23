@@ -29,6 +29,8 @@
  *   48 with three) rather than randomised. The panel previews inventory slots and
  *   consumes the six discs on activation; the unlocking disc remains in inventory.
  *   Retail unlocking-disc disposition and relog behaviour are not established.
+ * - the first look at the machine, the varbit values and the machine's three forms follow
+ *   docs/quests/eyes-of-glouphrie-stages.md.
  * - all four activation controls validate the complete six-disc puzzle; retail
  *   per-row button behaviour is not established.
  * - Exchanger offers follow the recorded draw (exchangeOffer); the exact retail script is
@@ -111,7 +113,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   const MACHINE_MAP_OBJECT_ID = 17282; // Transforms to the locked/broken/fixed machine by varbit 2502.
   const EXCHANGER_MAP_OBJECT_ID = 17283; // Transforms by varbit 2502 alongside the machine.
-  const VARBIT_MACHINE_STATE = 2502; // eyeglo_machine_broken: 0 locked, 1 broken, 2 repaired.
+  const VARBIT_MACHINE_STATE = 2502; // eyeglo_machine_broken: 0 locked (Unlock), 1 broken (Repair), 2 unlocked (Operate).
   const MACHINE_PANEL_OBJECT_ID = ObjectIdentifiers.MACHINE_PANEL; // 17272, Inspect
   const SINGING_BOWL_OBJECT_ID = ObjectIdentifiers.SINGING_BOWL; // 17239, Inspect / Sing-crystal
   const SINGING_BOWL_INSPECT_RANGE = 3;
@@ -167,7 +169,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   const BITS_ATTRIBUTE = "quest.the_eyes_of_glouphrie.bits";
   const BIT_BOWL_SEEN = 1 << 0;
-  const BIT_PANEL_SEEN = 1 << 1;
+  const BIT_MACHINE_SEEN = 1 << 1;
   const BIT_FIXED_DISCS = 1 << 2;
   const BIT_EXTRA_DISCS = 1 << 3;
   const BIT_SPOKE_NARNODE = 1 << 4;
@@ -239,6 +241,20 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
 
   function setBit(player, bit) {
     player.setAttribute(BITS_ATTRIBUTE, bits(player) | bit);
+  }
+
+  /** The bowl and the machine: what Brimstail asks the player to look at. */
+  function lookedAround(player) {
+    return hasBit(player, BIT_BOWL_SEEN) && hasBit(player, BIT_MACHINE_SEEN);
+  }
+
+  /** Marks one of the two as seen; the second one also moves eyeglo_quest from 1 to 2. */
+  function look(player, bit, varbit) {
+    setBit(player, bit);
+    player.getPacketSender().sendVarbit(varbit, 1);
+    if (quest.getStage(player) === STAGE_STARTED) {
+      player.getPacketSender().sendVarbit(VARBIT_EYEGLO_QUEST, nativeProgress(STAGE_STARTED, player));
+    }
   }
 
   function killCount(player) {
@@ -467,7 +483,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
       return "investigating-the-next-room-talking-to-brimstail-again-before-going-to-hazelmere";
     }
     if (stage >= STAGE_STARTED) {
-      return hasBit(player, BIT_BOWL_SEEN) && hasBit(player, BIT_PANEL_SEEN)
+      return lookedAround(player)
         ? "investigating-the-next-room-after-looking-at-the-room"
         : "investigating-the-next-room-talking-to-brimstail-again-before-looking-at-the-room";
     }
@@ -571,8 +587,8 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     if (!isBrimstail(npcId)) return;
     const choice = normalise(option);
     const stage = quest.getStage(player);
-    if (choice === "ive had a look in the other room now") {
-      if (stage === STAGE_STARTED) quest.setStage(player, STAGE_SENT_TO_HAZELMERE);
+    if (choice === "of course id love to") {
+      if (stage === STAGE_STARTED && lookedAround(player)) quest.setStage(player, STAGE_SENT_TO_HAZELMERE);
       return;
     }
     if (choice === "ive visited hazelmere he told me all sorts of interesting things") {
@@ -581,13 +597,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     }
     if (choice === "the machine is broken i suspect sabotage") {
       if (stage === STAGE_SABOTAGED) quest.setStage(player, STAGE_TOLD_TO_INSPECT);
-      return;
-    }
-    if (choice === "i think ive fixed the machine now") {
-      if (stage === STAGE_REPAIRED) {
-        quest.setStage(player, STAGE_REPAIR_REPORTED);
-        ensureFixedDiscs(player);
-      }
       return;
     }
     if (choice === "phew ive got that machine working now what do i need to do now") {
@@ -602,9 +611,22 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     if (quest.getStage(player) !== STAGE_NOT_STARTED) return;
     if (!meetsStartRequirements(player)) {
       notifyStartRequirements(player);
-      return;
     }
-    quest.setStage(player, STAGE_STARTED);
+  }
+
+  /** The two changes live makes between lines rather than on an answer: the start, and the discs talk's end. */
+  function handleStageLine(request) {
+    const { player } = request;
+    if (!isBrimstail(request.npcId) || request.playing?.page !== PAGE) return;
+    if (request.text.startsWith("Well, have a careful look around at everything")) {
+      request.before = () => {
+        if (quest.getStage(player) === STAGE_NOT_STARTED && meetsStartRequirements(player)) quest.setStage(player, STAGE_STARTED);
+      };
+    } else if (request.text.startsWith("That's the spirit! This is all good training")) {
+      request.after = () => {
+        if (quest.getStage(player) === STAGE_REPAIRED && hasBit(player, BIT_FIXED_DISCS)) quest.setStage(player, STAGE_REPAIR_REPORTED);
+      };
+    }
   }
 
   function handleAction(event) {
@@ -657,11 +679,10 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   // ==========================================================================
 
   function machineStateForStage(stage) {
-    // Completed-login recordings include the quest varbits but omit 2502. Treat its
-    // completed value as the zero/default state until a capture shows a transition;
-    // this is an inference from the login snapshot, not a recorded completion action.
+    // Repairing it takes it back to its locked form; unlocking the panel shows Operate, and completion clears it.
     if (stage >= STAGE_COMPLETE) return 0;
-    if (stage >= STAGE_REPAIRED) return 2;
+    if (stage >= STAGE_PANEL_UNLOCKED) return 2;
+    if (stage >= STAGE_REPAIRED) return 0;
     if (stage >= STAGE_SABOTAGED) return 1;
     return 0;
   }
@@ -716,9 +737,30 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_REPAIRING);
   }
 
+  const MACHINE_LOOK_TEXT = "You look at the machine. It's an impressive piece of work, though it<br>"
+    + "looks like it was made using a strange combination of materials.<br>"
+    + "There seem to be two parts with apparently differing functions. It is<br>"
+    + "made from maple and oak wood with crystal all stuck together with a<br>"
+    + "strange glue. You have no idea how it works or what it does.";
+
+  /** The machine before it is broken: a look, which counts once its box is continued. */
+  function lookAtMachine(player) {
+    const { ActionDialogue, DialogueChainBuilder, StatementDialogue } = api.core;
+    player.getDialogueManager().startDialogues(new DialogueChainBuilder()
+      .add(new StatementDialogue(0, MACHINE_LOOK_TEXT))
+      .add(new ActionDialogue(1, { execute: () => {
+        player.getPacketSender().sendInterfaceRemoval();
+        if (quest.getStage(player) >= STAGE_STARTED) look(player, BIT_MACHINE_SEEN, VARBIT_MACHINE_SEEN);
+      } })));
+  }
+
   function unlockMachine(event) {
     const { player } = event;
     const stage = quest.getStage(player);
+    if (stage < STAGE_SABOTAGED) {
+      lookAtMachine(player);
+      return;
+    }
     if (stage < STAGE_REPAIRED) {
       playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_NOT_OPERATIONAL);
       return;
@@ -762,8 +804,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function inspectBowl(event) {
     const { player, objectId } = event;
     if (objectId !== SINGING_BOWL_OBJECT_ID) return false;
-    setBit(player, BIT_BOWL_SEEN);
-    player.getPacketSender().sendVarbit(VARBIT_BOWL_SEEN, 1);
+    look(player, BIT_BOWL_SEEN, VARBIT_BOWL_SEEN);
     // RSProx rev 230 recording 310 t1460 and t1765: a mesbox, with live's line breaks.
     const { DialogueChainBuilder, StatementDialogue } = api.core;
     player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new StatementDialogue(0, SINGING_BOWL_INSPECT_TEXT)));
@@ -800,8 +841,6 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   function inspectPanel(event) {
     const { player, objectId, location } = event;
     if (objectId !== MACHINE_PANEL_OBJECT_ID || !inCave(location)) return false;
-    setBit(player, BIT_PANEL_SEEN);
-    player.getPacketSender().sendVarbit(VARBIT_MACHINE_SEEN, 1);
     playVariant(player, BRIMSTAIL_SPAWN_NPC_ID, TRANSCRIPT_PANEL);
   }
 
@@ -1155,7 +1194,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     refreshQuestList(player);
     syncMachineState(player);
     player.getPacketSender().sendVarbit(VARBIT_BOWL_SEEN, hasBit(player, BIT_BOWL_SEEN) ? 1 : 0);
-    player.getPacketSender().sendVarbit(VARBIT_MACHINE_SEEN, hasBit(player, BIT_PANEL_SEEN) ? 1 : 0);
+    player.getPacketSender().sendVarbit(VARBIT_MACHINE_SEEN, hasBit(player, BIT_MACHINE_SEEN) ? 1 : 0);
     if (quest.getStage(player) >= STAGE_OPERATIONAL && !quest.isComplete(player)) {
       ensureSpies(player);
     }
@@ -1166,12 +1205,13 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
     despawnSpies(player);
   }
 
-  // QH 06da90's eyeglo_quest phases; cache DB completes at 60.
-  // Activation (36) and Brimstail's follow-up (40) share one durable stage plus its saved flag.
+  // eyeglo_quest as the recordings step it (docs/quests/eyes-of-glouphrie-stages.md); cache DB completes at 60.
+  // The look around (2), and activation (36) and Brimstail's follow-up (40), share a durable stage plus saved flags.
   function nativeProgress(stage, player) {
     stage |= 0;
+    if (stage === STAGE_STARTED && lookedAround(player)) return 2;
     if (stage === STAGE_OPERATIONAL && hasBit(player, BIT_SPOKE_AFTER_ACTIVATION)) return 40;
-    const phases = [0, 1, 5, 15, 20, 20, 20, 25, 27, 35, 36, 50, 60];
+    const phases = [0, 1, 5, 15, 20, 20, 23, 25, 27, 30, 36, 50, 60];
     return phases[Math.max(0, Math.min(stage, STAGE_COMPLETE))];
   }
 
@@ -1203,6 +1243,7 @@ module.exports = function registerEyesOfGlouphrieQuest(api) {
   api.onNpcDialogueVariant(selectHazelmereVariant);
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:line", handleDialogueLine);
+  api.onCustomEvent("npc-dialogue:line", handleStageLine);
   api.onCustomEvent("npc-dialogue:hook", handleHook);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:action", handleAction);

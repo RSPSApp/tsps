@@ -1,11 +1,34 @@
-/** Cache242 templates. Landing/jail tiles and preparation rows are TSPS choices,
- * not recorded retail spawns. Sylvan copies both raw planes for bridge placement. */
+/**
+ * The arenas, by enum_929 value. Each is copied from its cache map, which holds the scenery, the portals, the orbs
+ * and the five places the orbs look from (`views`, clanwars_viewing_*, in interface 93's button order). Where fighters
+ * land and are held, the preparation wall and `middle` are TSPS choices (docs/clan-wars.md). `middle`, where the
+ * Oddskull rises and the hill lies, is the reachable tile nearest the centre of the playing ground that is as far
+ * from one landing as the other (within three steps), with at least 20 open tiles in the 7x7 round it.
+ */
 const C = require("./Common.ClanWars");
-const tile = (x, y) => Object.freeze([x, y, 0]);
+const tile = (x, y, level = 0) => Object.freeze([x, y, level]);
+const E = 3; // Ethereal's floating islands are on the top plane.
+/** Ethereal's facing symbols: a symbol, the tile it is left on and its sprite's, then the same for the one it faces. */
+const SYMBOL_PAIRS = [
+  [[3333, 5025], [3332, 5025], [3331, 5026], [3337, 5021], [3338, 5021], [3337, 5020]],
+  [[3333, 5038], [3332, 5038], [3332, 5039], [3339, 5039], [3340, 5039], [3339, 5038]],
+  [[3345, 5027], [3345, 5028], [3344, 5028], [3348, 5025], [3348, 5024], [3349, 5024]],
+  [[3352, 5004], [3352, 5003], [3353, 5003], [3352, 5009], [3352, 5010], [3353, 5009]],
+  [[3352, 5011], [3352, 5010], [3351, 5011], [3352, 5015], [3352, 5016], [3353, 5016]],
+  [[3364, 5037], [3364, 5036], [3365, 5036], [3364, 5041], [3364, 5042], [3365, 5041]],
+  [[3364, 5043], [3364, 5042], [3363, 5043], [3364, 5048], [3364, 5049], [3365, 5049]],
+  [[3368, 5027], [3368, 5028], [3367, 5028], [3371, 5025], [3371, 5024], [3372, 5024]],
+];
+const symbols = Object.freeze(SYMBOL_PAIRS.flatMap((pair, index) => [0, 3].map((half) => {
+  const [at, landing, sprite] = pair.slice(half, half + 3).map(([x, y]) => tile(x, y, E));
+  return Object.freeze({ at, landing, sprite, to: index * 2 + (half ? 0 : 1) });
+})));
 const layouts = Object.freeze({
   0: Object.freeze({ name: "Wasteland", origin: Object.freeze([3264, 4992]), width: 8, height: 16,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3296, 5010), tile(3296, 5100)]),
     jails: Object.freeze([tile(3317, 5053), tile(3317, 5058)]),
+    middle: tile(3296, 5055),
+    views: Object.freeze([tile(3298, 5057), tile(3282, 5033), tile(3309, 5028), tile(3282, 5093), tile(3311, 5086)]),
     barrier: "clanwars_barrier_darkrock", barrierY: 5055, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3268, 3315])]),
     orb: "clanwars_viewing_start_darkrock", orbModel: 9752,
@@ -14,6 +37,8 @@ const layouts = Object.freeze({
   1: Object.freeze({ name: "Plateau", origin: Object.freeze([3264, 4928]), size: 8,
     planes: Object.freeze([0]), landings: Object.freeze([tile(3293, 4933), tile(3293, 4986)]),
     jails: Object.freeze([tile(3323, 4943), tile(3323, 4976)]),
+    middle: tile(3293, 4959),
+    views: Object.freeze([tile(3286, 4958), tile(3281, 4943), tile(3306, 4951), tile(3279, 4976), tile(3306, 4976)]),
     barrier: "clanwars_barrier_darkrock", barrierY: 4959, barrierSkipBlocked: false,
     barrierRanges: Object.freeze([Object.freeze([3268, 3319])]),
     orb: "clanwars_viewing_start_darkrock", orbModel: 9752,
@@ -22,6 +47,8 @@ const layouts = Object.freeze({
   2: Object.freeze({ name: "Sylvan Glade", origin: Object.freeze([3392, 4992]), size: 8,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3424, 5000), tile(3424, 5048)]),
     jails: Object.freeze([tile(3423, 5020), tile(3424, 5027)]),
+    middle: tile(3419, 5023),
+    views: Object.freeze([tile(3414, 5022), tile(3410, 5009), tile(3440, 5013), tile(3407, 5039), tile(3438, 5040)]),
     barrier: "clanwars_barrier_elfwood", barrierY: 5023, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3396, 3419]), Object.freeze([3428, 3451])]),
     orb: "clanwars_viewing_start_elfwood", orbModel: 9754,
@@ -30,6 +57,8 @@ const layouts = Object.freeze({
   3: Object.freeze({ name: "Forsaken Quarry", origin: Object.freeze([3392, 5056]), size: 8,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3424, 5066), tile(3424, 5109)]),
     jails: Object.freeze([tile(3428, 5085), tile(3419, 5090)]),
+    middle: tile(3432, 5087),
+    views: Object.freeze([tile(3434, 5090), tile(3410, 5074), tile(3438, 5073), tile(3404, 5101), tile(3441, 5103)]),
     barrier: "clanwars_barrier_greyrock", barrierY: 5087, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3396, 3415]), Object.freeze([3432, 3451])]),
     orb: "clanwars_viewing_start_greyrock", orbModel: 9755,
@@ -38,6 +67,8 @@ const layouts = Object.freeze({
   4: Object.freeze({ name: "Turrets", origin: Object.freeze([3136, 4992]), width: 8, height: 16,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3160, 5010), tile(3160, 5100)]),
     jails: Object.freeze([tile(3167, 5004), tile(3168, 5105)]),
+    middle: tile(3167, 5055),
+    views: Object.freeze([tile(3167, 5056), tile(3159, 5019), tile(3176, 5021), tile(3157, 5090), tile(3178, 5089)]),
     barrier: "clanwars_barrier_brownstone", barrierY: 5055, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3144, 3191])]),
     orb: "clanwars_viewing_start_brownstone", orbModel: 9751,
@@ -46,6 +77,8 @@ const layouts = Object.freeze({
   5: Object.freeze({ name: "Clan Cup Arena", origin: Object.freeze([3136, 4928]), size: 8,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3150, 4960), tile(3185, 4960)]),
     jails: Object.freeze([tile(3141, 4957), tile(3194, 4957)]),
+    middle: tile(3167, 4960),
+    views: Object.freeze([tile(3168, 4961), tile(3155, 4945), tile(3180, 4945), tile(3153, 4974), tile(3178, 4976)]),
     barrier: "clanwars_barrier_greyrock", barrierAxis: "x", barrierX: 3167,
     barrierFace: 1, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([4936, 4983])]),
@@ -55,6 +88,8 @@ const layouts = Object.freeze({
   6: Object.freeze({ name: "Soggy Swamp", origin: Object.freeze([3392, 4928]), size: 8,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3409, 4934), tile(3439, 4985)]),
     jails: Object.freeze([tile(3396, 4932), tile(3451, 4987)]),
+    middle: tile(3423, 4959),
+    views: Object.freeze([tile(3423, 4963), tile(3406, 4950), tile(3436, 4945), tile(3407, 4980), tile(3436, 4975)]),
     barrier: "clanwars_barrier_swamp", barrierY: 4959, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3395, 3452])]),
     orb: "clanwars_viewing_start_swamp", orbModel: 9753,
@@ -63,6 +98,8 @@ const layouts = Object.freeze({
   7: Object.freeze({ name: "Ghastly Swamp", origin: Object.freeze([3392, 4928]), size: 8,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3409, 4934), tile(3439, 4985)]),
     jails: Object.freeze([tile(3396, 4932), tile(3451, 4987)]),
+    middle: tile(3423, 4959),
+    views: Object.freeze([tile(3423, 4963), tile(3406, 4950), tile(3436, 4945), tile(3407, 4980), tile(3436, 4975)]),
     barrier: "clanwars_barrier_swamp", barrierY: 4959, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3395, 3452])]),
     orb: "clanwars_viewing_start_swamp", orbModel: 9753,
@@ -71,6 +108,8 @@ const layouts = Object.freeze({
   8: Object.freeze({ name: "Northleach Quell", origin: Object.freeze([3392, 4864]), size: 8,
     planes: Object.freeze([0]), landings: Object.freeze([tile(3406, 4880), tile(3445, 4915)]),
     jails: Object.freeze([tile(3420, 4899), tile(3427, 4899)]),
+    middle: tile(3432, 4888),
+    views: Object.freeze([tile(3424, 4910), tile(3404, 4882), tile(3445, 4878), tile(3403, 4919), tile(3439, 4918)]),
     barrier: "clanwars_barrier_greyrock", barrierY: 4895, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3392, 3455])]),
     orb: "clanwars_viewing_start_greyrock", orbModel: 9755,
@@ -79,15 +118,29 @@ const layouts = Object.freeze({
   9: Object.freeze({ name: "Gridlock", origin: Object.freeze([3456, 4800]), size: 16,
     planes: Object.freeze([0]), landings: Object.freeze([tile(3465, 4829), tile(3575, 4899)]),
     jails: Object.freeze([tile(3519, 4861), tile(3519, 4865)]),
+    middle: tile(3518, 4868),
+    views: Object.freeze([tile(3560, 4819), tile(3514, 4805), tile(3577, 4858), tile(3461, 4867), tile(3515, 4921)]),
     barrier: "clanwars_barrier_darkrock", barrierAxis: "x", barrierX: 3519,
     barrierFace: 1, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([4802, 4858]), Object.freeze([4868, 4925])]),
     orb: "clanwars_viewing_start_darkrock", orbModel: 9752,
     jailPortal: "clanwars_prisonportal_darkrock",
     exits: Object.freeze(["clanwars_exitportal_greyrock_n", "clanwars_exitportal_greyrock_s"]) }),
+  // No wall: nothing leads off an island until the mystic symbols wake (Symbols.ClanWars.js). The two large islands
+  // are the teams'; the narrow western one, a symbol away from both, is the middle.
+  10: Object.freeze({ name: "Ethereal", origin: Object.freeze([3328, 4992]), size: 8,
+    planes: Object.freeze([0, 1, 2, 3]), landings: Object.freeze([tile(3346, 5001, E), tile(3370, 5051, E)]),
+    jails: Object.freeze([tile(3387, 5022, E), tile(3388, 5030, E)]),
+    middle: tile(3330, 5032, E), symbols,
+    views: Object.freeze([tile(3358, 5026, E), tile(3337, 5012, E), tile(3364, 5005, E), tile(3333, 5041, E), tile(3376, 5040, E)]),
+    orb: "clanwars_viewing_start_greyrock", orbModel: 9755,
+    jailPortal: "clanwars_prisonportal_darkrock",
+    exits: Object.freeze(["clanwars_exitportal_small_purple"]) }),
   11: Object.freeze({ name: "Classic", origin: Object.freeze([3392, 4672]), width: 8, height: 16,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3423, 4690), tile(3423, 4787)]),
     jails: Object.freeze([tile(3448, 4727), tile(3448, 4744)]),
+    middle: tile(3423, 4737),
+    views: Object.freeze([tile(3423, 4747), tile(3400, 4704), tile(3439, 4700), tile(3407, 4771), tile(3444, 4780)]),
     barrier: "clanwars_barrier_darkrock", barrierY: 4735, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3393, 3445])]),
     orb: "clanwars_viewing_start_darkrock", orbModel: 9752,
@@ -96,6 +149,8 @@ const layouts = Object.freeze({
   12: Object.freeze({ name: "Lumbridge Castle", origin: Object.freeze([3392, 4800]), size: 8,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3417, 4810), tile(3417, 4843)]),
     jails: Object.freeze([tile(3436, 4822), tile(3436, 4831)]),
+    middle: tile(3422, 4826),
+    views: Object.freeze([tile(3420, 4826), tile(3413, 4816), tile(3425, 4814), tile(3413, 4837), tile(3430, 4839)]),
     barrier: "clanwars_barrier_greyrock", barrierY: 4826, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([3407, 3437])]),
     orb: "clanwars_viewing_start_greyrock", orbModel: 9755,
@@ -104,6 +159,8 @@ const layouts = Object.freeze({
   13: Object.freeze({ name: "Falador Park", origin: Object.freeze([3456, 4736]), width: 16, height: 8,
     planes: Object.freeze([0, 1]), landings: Object.freeze([tile(3472, 4759), tile(3512, 4759)]),
     jails: Object.freeze([tile(3461, 4760), tile(3469, 4745)]),
+    middle: tile(3493, 4755),
+    views: Object.freeze([tile(3492, 4759), tile(3477, 4753), tile(3506, 4749), tile(3476, 4766), tile(3514, 4752)]),
     barrier: "clanwars_barrier_elfwood", barrierAxis: "x", barrierX: 3496,
     barrierFace: 1, barrierSkipBlocked: true,
     barrierRanges: Object.freeze([Object.freeze([4743, 4767])]),
@@ -111,6 +168,8 @@ const layouts = Object.freeze({
     jailPortal: "clanwars_prisonportal_elfwood",
     exits: Object.freeze(["clanwars_exitportal_smallwood_s"]) }),
 });
+/** Tiles of the 7x7 round the middle: King of the Hill's square. */
+const HILL_RADIUS = 3;
 function get(id) { return Object.prototype.hasOwnProperty.call(layouts, id) ? layouts[id] : null; }
 function owns(game, object, gamevals) {
   if (!object || object.getPrivateArea() !== game.area
@@ -123,4 +182,4 @@ function owns(game, object, gamevals) {
   }
   return false;
 }
-module.exports = { get, owns };
+module.exports = { get, owns, HILL_RADIUS };

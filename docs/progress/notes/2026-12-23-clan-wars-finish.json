@@ -1,0 +1,15 @@
+{
+  "item": "Minigames/Clan Wars",
+  "note": "2026-12-23, branch feat/clan-wars-finish: every arena, mode and combat term on the setup screen can now be chosen. New: the Ethereal arena with its mystic symbols and energy sprites; King of the Hill; Oddskull on every arena; combat terms that go by kind of combat instead of lists of weapons and spells, with Single Spells, Powered Staves and Blighted VLS; clans beside chat-channels; watching a battle through the Challenge portal. docs/clan-wars.md compares live with TSPS and lists what no source settles. Verified by server/tests/clan-wars-game.test.cjs and server/tests/clan-wars-rules.test.cjs, and played with several accounts over the agent MCP. The four tasks are marked done because their stated acceptance is met. A recording of a team battle is still needed for the exact messages, landing tiles, the hill's place and rate, and what is restored.",
+  "implementedIn": [
+    "server/plugins/minigames/clanwars/Common.ClanWars.js",
+    "server/plugins/minigames/clanwars/Hill.ClanWars.js",
+    "server/plugins/minigames/clanwars/Layout.ClanWars.js",
+    "server/plugins/minigames/clanwars/Oddskull.ClanWars.js",
+    "server/plugins/minigames/clanwars/Restrictions.ClanWars.js",
+    "server/plugins/minigames/clanwars/Rules.ClanWars.js",
+    "server/plugins/minigames/clanwars/Symbols.ClanWars.js",
+    "server/tests/clan-wars-game.test.cjs",
+    "server/tests/clan-wars-rules.test.cjs"
+  ]
+}

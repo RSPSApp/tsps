@@ -232,6 +232,12 @@ function channel(owner, members = []) {
   for (const member of members) assert.equal(FC.join(member, owner.getUsername(), false), true);
   assert.equal(C.captain(owner).rankOf(owner), 7);
 }
+const TOGGLE_ROWS = ['freezing', 'pjtimer', 'singlespells', 'tots', 'vls'];
+/** The setup control and slot that set a term, as the native lists and dropdowns number them. */
+function setupRow(key, value) {
+  if (TOGGLE_ROWS.includes(key)) return ['clanwars_setup:other', TOGGLE_ROWS.indexOf(key) * 3];
+  return ['arena', 'wincondition', 'stragglers'].includes(key) ? [`clanwars_setup:${key}`, value * 3] : [`clanwars_setup:dropdown_${key}`, value + 1];
+}
 async function negotiate(a, b, cap = null, mode = 0, restrictions = null, arena = 1) {
   await challenge(a, b); await challenge(b, a);
   assert.equal(a.getInterfaceId(), C.group('clanwars_setup'));
@@ -246,11 +252,10 @@ async function negotiate(a, b, cap = null, mode = 0, restrictions = null, arena 
     assert.equal(C.negotiations.get(a).rules.wincondition, mode, 'native mode selection must reach the server offer');
     tick(9);
   }
-  for (const [key,value] of Object.entries(restrictions ?? {})) {
-    if(key==='freezing') {
-      if(C.negotiations.get(a).rules.freezing!==value)await click(a,'clanwars_setup:other',0);
-    } else await click(a, key==='stragglers'?'clanwars_setup:stragglers':`clanwars_setup:dropdown_${key}`,
-      key==='stragglers'?value*3:value+1);
+  // A melee battle unless the test asks otherwise: a new challenge allows everything.
+  for (const [key,value] of Object.entries({ ranged: 1, magic: 4, ...restrictions })) {
+    if (C.negotiations.get(a).rules[key] === value) continue;
+    await click(a, ...setupRow(key, value));
     assert.equal(C.negotiations.get(a).rules[key],value,'native restriction selection must reach the server offer');
     tick(9);
   }
@@ -258,7 +263,7 @@ async function negotiate(a, b, cap = null, mode = 0, restrictions = null, arena 
   assert.equal(a.getInterfaceId(), C.group('clanwars_confirm'));
   tick(5);
   await click(a, 'clanwars_confirm:button'); await click(b, 'clanwars_confirm:button');
-  const game = C.channelGames.get(C.channel(a).key);
+  const game = C.channelGames.get(C.captain(a, b).key);
   assert.ok(game, 'native reciprocal challenge and confirmations create the match');
   return game;
 }
@@ -273,11 +278,14 @@ function challengePortal() {
   assert.ok(portal, `actual challenge portal exists (gameval lookup ${id})`);
   return portal;
 }
-async function join(p, confirm = true) {
+function usePortal(p) {
   const portal=challengePortal();
   const { ObjectActionPacketListener } = require('../dist/net/packet/impl/ObjectActionPacketListener');
   new ObjectActionPacketListener().executeAction(p, portal.getId(), portal.getLocation().getX(), portal.getLocation().getY(), 1);
   tick(15);
+}
+async function join(p, confirm = true) {
+  usePortal(p);
   assert.equal(p.getInterfaceId(), C.group('clanwars_confirm'));
   if (confirm) await click(p, 'clanwars_confirm:button');
 }
@@ -316,7 +324,9 @@ test('native reciprocal Challenge opens setup when both captains occupy the same
 test('native cap choice limits real channel members, closes late entry and enforces enemy melee only', async () => {
   const a = actor(), extra = actor(), b = actor(); channel(a, [extra]); channel(b);
   const game = await negotiate(a, b, 1);
-  await join(a); await join(b); await join(extra);
+  await join(a); await join(b);
+  const lines = messagesOf(extra); usePortal(extra);
+  assert.equal(lines.at(-1), 'Your team has reached the agreed fighter cap.');
   for (const p of [a, b]) {
     const mount = p.getPacketSender().subInterfaceTargets.get(C.group('clanwars_hud'));
     assert.equal(mount?.targetUid, C.uid('toplevel_osrs_stretch:overlay_hud'),
@@ -333,7 +343,8 @@ test('native cap choice limits real channel members, closes late entry and enfor
   assert.equal(game.area.canAttack(a, b, { type: () => core.CombatType.MAGIC }), false);
   assert.equal(game.area.canAttack(a, extra, { type: () => core.CombatType.MELEE }), false);
   await join(extra);
-  assert.equal(C.matches.has(extra), false, 'LTS entry is closed after preparation');
+  assert.equal(game.fighters.has(extra), false, 'LTS entry is closed after preparation');
+  assert.equal(game.observers.has(extra), true, 'the portal still lets a team member in to watch');
   const preset = { player: a, allow: true }; PM.emitCustomEvent('presets:can-use', preset);
   assert.equal(preset.allow, false);
 });
@@ -357,7 +368,7 @@ test('match tick resends only the HUD varbits whose values changed', async () =>
   assert.equal(a.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_kills_1')), 1);
 });
 
-test('native opponent cap revision invalidates prior acceptance and unsupported controls cannot change fixed terms', async () => {
+test('native opponent cap revision invalidates prior acceptance and other components cannot change the terms', async () => {
   const a = actor(), b = actor(); channel(a); channel(b);
   await challenge(a, b); await challenge(b, a);
   await click(a, 'clanwars_setup:accept');
@@ -368,8 +379,8 @@ test('native opponent cap revision invalidates prior acceptance and unsupported 
   await click(a, 'clanwars_setup:accept');
   assert.equal(session.accepted.has(a), false, 'opponent must wait through change notice');
   tick(9);
-  await click(a, 'clanwars_setup:magic', 0);
-  assert.equal(session.rules.magic, 4, 'forged hidden magic selection cannot enable spells');
+  await click(a, 'clanwars_setup:magic', 3);
+  assert.equal(session.rules.magic, 0, 'only the dropdown\'s own options set a term');
   await click(a, 'clanwars_setup:accept'); await click(b, 'clanwars_setup:accept');
   assert.equal(session.stage, 'confirm');
   // The client already changed to the confirmation; an old setup click cannot mutate it.
@@ -576,6 +587,19 @@ async function lethalMelee(killer, victim, game, runDeathTick = true, combatTile
   assert.equal(victim.getHitpoints(), 0, 'real incoming melee hit starts the production death task');
   if (runDeathTick) tick();
 }
+/** The jail's portal leads to the lobby; a fighter comes back as they first came, once any agreed wait is over. */
+async function comeBack(player, game, readyAt = null) {
+  lobby(player);
+  assert.equal(game.phase, 'combat', 'a side whose fighter is on the way back has not left');
+  if (readyAt != null) {
+    assert.ok(readyAt > C.now(), 'the portal is tried before the wait is over');
+    await join(player);
+    assert.equal(game.fighters.has(player), false, 'the lobby cannot bypass the agreed wait');
+    assert.equal(game.returnAt.get(player.getLongUsername()), readyAt, 'trying early neither shortens nor restarts it');
+    tick(Math.max(0, readyAt - C.now()));
+  }
+  await join(player);
+}
 async function jailExit(player, game, waitTicks = 15) {
   // The death task moves after this fixture's player updates; complete that
   // ordinary placement update before sending the next object's input.
@@ -604,8 +628,13 @@ async function jailExit(player, game, waitTicks = 15) {
   tick(waitTicks);
   return {portal,op};
 }
+/** Out of the jail and into the fight again. */
+async function jailReturn(player, game, waitTicks) {
+  await jailExit(player, game, waitTicks);
+  await comeBack(player, game);
+}
 
-test('native kill-target negotiation preserves cap, invalidates acceptance and rejects unsupported mode rows', async () => {
+test('native kill-target negotiation preserves cap, invalidates acceptance and rejects slots between the mode rows', async () => {
   const a = actor(), b = actor(); channel(a); channel(b);
   await challenge(a,b); await challenge(b,a);
   await click(a, 'clanwars_setup:dropdown_playercap', 3); tick(9);
@@ -618,9 +647,9 @@ test('native kill-target negotiation preserves cap, invalidates acceptance and r
   assert.equal(session.accepted.size, 0);
   await click(a, 'clanwars_setup:accept'); assert.equal(session.accepted.has(a), false);
   tick(9);
-  for (const forged of [1, 2, 27, 45, 42, 72, 65535]) {
+  for (const forged of [1, 2, 28, 47, 72, 65535]) {
     await click(a, 'clanwars_setup:wincondition', forged);
-    assert.equal(session.rules.wincondition, 1, 'non-row and deferred mode selections cannot alter the offer');
+    assert.equal(session.rules.wincondition, 1, 'a slot that is no mode row cannot alter the offer');
   }
   await click(a, 'clanwars_setup:accept'); await click(b, 'clanwars_setup:accept');
   assert.equal(session.stage, 'confirm');
@@ -651,8 +680,8 @@ test('first-to-25 plays through real melee deaths, jail portals, exact target an
       assert.equal(game.area.canAttack(a,b,CombatFactory.MELEE_COMBAT), false, 'jail is outside combat');
       assert.equal(b.getInventory().getAmount(995), 37);
       assert.deepEqual(b.getInventory().getValidItems().find(i => i.getId() === 995).getMeta(), meta);
-      await jailExit(b,game);
-      assert.equal(game.fighters.has(b), true, 'native jail Exit returns the defeated fighter to combat');
+      await jailReturn(b,game);
+      assert.equal(game.fighters.has(b), true, 'the jail portal and the Challenge portal return the defeated fighter to combat');
       assert.equal(game.jailed.has(b), false);
     }
   }
@@ -682,8 +711,8 @@ test('kill-target late entry and reserved jail roster obey the native team cap',
   await lethalMelee(b,a,game); tick(4);
   assert.equal(game.jailed.has(a),true);
   await join(extra);
-  assert.equal(C.matches.has(extra),false,'a jailed fighter retains their reserved 1v1 slot');
-  await jailExit(a,game); assert.equal(game.fighters.has(a),true);
+  assert.equal(game.fighters.has(extra),false,'a jailed fighter retains their reserved 1v1 slot');
+  await jailReturn(a,game); assert.equal(game.fighters.has(a),true);
 });
 
 test('kill-target late join and channel-leave death credit use real channel events once', async () => {
@@ -843,7 +872,7 @@ for (const [mode, duration] of [[16,500], [17,1000], [18,2000], [19,6000], [20,1
     assert.equal(game.rules.wincondition, mode);
     assert.equal(game.rules.playercap, 1, 'mode selection preserves the negotiated 1v1 cap');
     assert.ok(scripts.some(([id, stage, text]) => id === 554 && stage === 0
-      && text.includes(`Most kills in ${duration / 100} minutes on Plateau`)),
+      && text.includes(`The team with the most kills after ${duration / 100} minutes will win.`) && text.includes('Plateau')),
       'native captain confirmation receives the chosen time limit');
     await join(a); await join(b);
     assert.equal(timer(a), duration); assert.equal(timer(b), duration);
@@ -871,9 +900,9 @@ test('five-minute Most kills plays real respawns through the deadline, late entr
   assert.equal(game.phase, 'combat'); assert.equal(game.jailed.has(b), true);
   assert.equal(b.getInventory().getAmount(995), 37);
   assert.deepEqual(b.getInventory().getValidItems().find(item => item.getId() === 995).getMeta(), { qa: 'timed-retain' });
-  await jailExit(b, game);
-  await lethalMelee(b, a, game); tick(4); await jailExit(a, game);
-  await lethalMelee(a, b, game); tick(4); await jailExit(b, game);
+  await jailReturn(b, game);
+  await lethalMelee(b, a, game); tick(4); await jailReturn(a, game);
+  await lethalMelee(a, b, game); tick(4); await jailReturn(b, game);
   const expected = [0, 0]; expected[side] = 2; expected[1 - side] = 1;
   assert.deepEqual(game.kills, expected);
   await join(extra);
@@ -907,8 +936,8 @@ test('timed equal-score battle ends without a winner on the native result interf
   const aScripts = scriptCalls(a), bScripts = scriptCalls(b);
   const game = await negotiate(a, b, 1, 16); await join(a); await join(b);
   core.World.processCycle = game.starts - 1; tick();
-  await lethalMelee(a, b, game); tick(4); await jailExit(b, game);
-  await lethalMelee(b, a, game); tick(4); await jailExit(a, game);
+  await lethalMelee(a, b, game); tick(4); await jailReturn(b, game);
+  await lethalMelee(b, a, game); tick(4); await jailReturn(a, game);
   assert.deepEqual(game.kills, [1, 1]);
   await join(late, false);
   assert.equal(late.getInterfaceId(), C.group('clanwars_confirm'));
@@ -973,7 +1002,7 @@ test('timed deadline refuses combat, jail return and an already-open native join
   const scores = game.kills.slice();
   core.World.processCycle = game.ends;
   assert.equal(game.canJoin(), false);
-  assert.equal(game.rejoin(b), false, 'jail return is closed at the same deadline');
+  assert.equal(game.canFight(b), false, 'coming back is closed at the same deadline');
   assert.equal(game.jailed.has(b), true);
   assert.equal(game.area.canAttack(a, teammate, CombatFactory.MELEE_COMBAT), false);
   await click(late, 'clanwars_confirm:button');
@@ -1076,8 +1105,7 @@ test('native jail orb opens five actual views, emits camera targets and restores
   const { encodeCameraTarget, encodeCameraReset } = require('../dist/net/protocol/ClientProtocol');
   for (const [index, name] of ['central','sw','se','nw','ne'].entries()) {
     await click(viewer, `clanwars_view:${name}`, index % 2);
-    const fraction = [[.5,.5],[.25,.25],[.75,.25],[.25,.75],[.75,.75]][index];
-    const at = game.area.tile(game.area.widthChunks * 8 * fraction[0], game.area.heightChunks * 8 * fraction[1], 0);
+    const at = game.area.at(game.layout.views[index]);
     assert.deepEqual(position(viewer), [at.getX(),at.getY(),at.getZ()]);
     assert.deepEqual(calls.filter(([id]) => id === 562).at(-1), [562,index,9752], 'native selection/model matches the pinned orb contract');
     const expected = encodeCameraTarget({ x:at.getX(), y:at.getY(), level:at.getZ() });
@@ -1149,7 +1177,7 @@ test('viewer restores nondefault prior target, fixed radius, hidden and untarget
   assert.deepEqual(position(viewer),[origin.getX(),origin.getY(),origin.getZ()]);
 });
 
-for (const departure of ['replacement','rejoin','channel leave','disconnect','finish']) {
+for (const departure of ['replacement','jail portal','channel leave','disconnect','finish']) {
   test(`viewing cleanup restores state before ${departure}`, async () => {
     const { viewer,game } = await viewerGame(); const origin = await openView(viewer,game);
     const coins = new core.Item(995,77,{qa:'viewer-preserve'}); viewer.getInventory().add(coins,false);
@@ -1157,12 +1185,9 @@ for (const departure of ['replacement','rejoin','channel leave','disconnect','fi
       viewer.getPacketSender().sendInterface(C.group('clanwars_setup')); tick(3);
       restoredViewer(viewer,game,origin);
       assert.equal(viewer.getInterfaceId(),C.group('clanwars_setup'),'view cleanup cannot close a replacement owner');
-    } else if (departure === 'rejoin') {
-      // The production jail return consumer must also safely handle forced entry while viewing.
-      assert.equal(game.rejoin(viewer),false,'LTS still refuses a jail return'); tick(2);
-      restoredViewer(viewer,game,origin);
     } else {
       if (departure === 'channel leave') FC.leave(viewer,false);
+      else if (departure === 'jail portal') game.leaveJail(viewer);
       else if (departure === 'disconnect') PM.emitPlayerDisconnect({player:viewer,username:viewer.getUsername(),source:'viewer-test'});
       else game.finish(null);
       tick(2); lobby(viewer);
@@ -1179,7 +1204,7 @@ for (const departure of ['replacement','rejoin','channel leave','disconnect','fi
 test('respawning viewer can close and use the actual jail Portal Exit to fight again', async () => {
   const { a,viewer,b,game } = await viewerGame(1); const scores = game.kills.slice();
   await openView(viewer,game); await wire(viewer,Buffer.from([VIEW_CLOSE_PACKET]));
-  await jailExit(viewer,game,40);
+  await jailReturn(viewer,game,40);
   assert.equal(game.fighters.has(viewer),true); assert.equal(game.jailed.has(viewer),false);
   assert.equal(viewer.isAppearanceHidden(),false); assert.equal(viewer.isUntargetable(),false);
   assert.equal(viewer.getMovementQueue().isMovementBlocked(),false);
@@ -1457,11 +1482,12 @@ for (const [key,values] of Object.entries(NEGOTIATED_RULE_CHOICES)) {
     assert.equal(Object.isFrozen(game.rules),true);
     await join(a); await join(b);
     const summary=calls.filter(([id])=>id===554).at(-1)[2];
-    assert.match(summary,key==='prayer'? /Prayers .*disabled/ : key==='specialattacks'? /Melee special attacks: disabled/
-      : key==='leavingcc'? /Leaving the chat-channel incurs no death penalty/
-        : key==='rejoiningdelay'? /60-second wait/ : new RegExp(`${key==='food'?'Food':'Drinks'}: disabled`));
-    assert.match(summary,/Most kills in 5 minutes/); assert.match(summary,/10 v 10/);
-    if (membership) assert.doesNotMatch(summary,/rejoining is unrestricted/,'delayed confirmation cannot promise an unrestricted return');
+    assert.ok(summary.includes({ prayer: 'No prayers are allowed.', specialattacks: 'Special attacks are forbidden.',
+      leavingcc: 'Players may leave the chat-channel during the fight without a penalty.',
+      rejoiningdelay: 'Players must wait 60 seconds before returning to a fight.',
+      food: 'No food may be eaten during the battle.', drinks: 'No drinks may be consumed during the battle.' }[key]), summary);
+    assert.ok(summary.includes('The team with the most kills after 5 minutes will win.')); assert.ok(summary.includes('Max team size: 10 v 10'));
+    if (membership) assert.ok(!summary.includes('rejoin the fight without a delay'),'delayed confirmation cannot promise an unrestricted return');
   });
 }
 
@@ -1536,7 +1562,7 @@ test('No Overheads clears pre-active icons and refuses native normal and quick p
   const lines=messagesOf(a); await nativeButton(a,prayerWidget(P.PROTECT_FROM_MELEE));
   await nativeButton(a,'orbs:prayerbutton');
   assert.equal(a.getPrayerActive()[P.PROTECT_FROM_MELEE],false); assert.equal(a.getPrayerActive()[P.THICK_SKIN],true);
-  assert.ok(lines.some(line=>line.includes('Overhead prayers are disabled')));
+  assert.ok(lines.some(line=>line.includes('Prayers that use an overhead icon are forbidden.')));
   await nativeButton(a,prayerWidget(P.THICK_SKIN)); assert.equal(a.getPrayerActive()[P.THICK_SKIN],false);
   await nativeButton(a,prayerWidget(P.THICK_SKIN)); assert.equal(a.getPrayerActive()[P.THICK_SKIN],true);
   await endRuleGame(game,a,b); await nativeButton(a,prayerWidget(P.PROTECT_FROM_MELEE));
@@ -1555,7 +1581,7 @@ test('No Prayer clears all pre-active prayers and refuses native activation and 
   await nativeButton(a,prayerWidget(P.THICK_SKIN)); await nativeButton(a,prayerWidget(P.PROTECT_FROM_MELEE));
   await nativeButton(a,'orbs:prayerbutton');
   assert.equal(a.getPrayerActive().some(Boolean),false); assert.deepEqual(resources(a),before);
-  assert.ok(lines.some(line=>line.includes('Prayers are disabled')));
+  assert.ok(lines.some(line=>line.includes('No prayers are allowed.')));
 });
 
 test('No Specials clears a pre-armed weapon and refuses native queued and utility specials without spending resources',async()=>{
@@ -1573,7 +1599,7 @@ test('No Specials clears a pre-armed weapon and refuses native queued and utilit
   a.setSpecialActivated(false); assert.equal(game.area.canAttack(a,b,CombatFactory.MELEE_COMBAT),true,'ordinary melee remains allowed');
   await wield(a,I.DRAGON_BATTLEAXE,'utility-special'); assert.equal(a.getCombatSpecial().getId(),'dragon_battleaxe'); before=resources(a);
   await nativeButton(a,'orbs:specbutton'); assert.deepEqual(resources(a),before,'instant utility special cannot drain or boost through the rule');
-  assert.ok(lines.some(line=>line.includes('Special attacks are disabled')));
+  assert.ok(lines.some(line=>line.includes('Special attacks are forbidden.')));
   await endRuleGame(game,a,b); await nativeButton(a,'orbs:specbutton');
   assert.equal(a.getSpecialPercentage(),0); assert.ok(a.getSkillManager().getCurrentLevel(core.Skill.STRENGTH)>99);
   assert.ok(a.getSkillManager().getCurrentLevel(core.Skill.ATTACK)<99);
@@ -1726,7 +1752,7 @@ test('No penalty still removes the final channel member and completes empty-rost
 });
 
 for (const mode of [1,16]) {
-  test(`native jail Exit checks the real 99/100 tick boundary and ended callbacks cannot leak into a second match in mode ${mode}`,async()=>{
+  test(`coming back from the jail checks the real 99/100 tick boundary and ended callbacks cannot leak into a second match in mode ${mode}`,async()=>{
     const {a,extra,b,game}=await membershipGame(mode,{rejoiningdelay:1});
     const key=extra.getLongUsername(); give(extra,core.ItemIdentifiers.SHARK,'return-boundary');
     const before=carriedItems(extra);
@@ -1734,16 +1760,19 @@ for (const mode of [1,16]) {
     const completed=C.now(); assert.equal(game.returnAt.get(key),completed+100);
     assert.equal(game.jailed.has(extra),true); assert.equal(game.fighters.has(extra),false);
     const checks=observeReturnChecks(game,extra);
-    const {portal,op}=await jailExit(extra,game);
-    assert.ok(checks.some(check=>!check.result));
-    assert.equal(game.jailed.has(extra),true); assert.equal(game.members.size,3,'jailed participant retains a cap slot');
-    const frame=firstObjectFrame(portal,op),remaining=completed+98-C.now();
-    assert.ok(remaining>0); tick(remaining);
-    await dispatchFrameNow(extra,frame); tick();
-    assert.deepEqual(checks.at(-1),{now:completed+99,result:false},'native object callback sees the real refusal tick');
+    await jailExit(extra,game); lobby(extra);
+    assert.equal(game.seats(1-game.members.get(b)),2,'a fighter on the way back keeps a cap slot');
+    // The portal's own confirmation, clicked on an exact tick.
+    const comeIn=async()=>{
+      Match.enter({player:extra}); assert.equal(extra.getInterfaceId(),C.group('clanwars_confirm'));
+      await dispatchFrameNow(extra,clickFrame('clanwars_confirm:button'));
+    };
+    const remaining=completed+99-C.now(); assert.ok(remaining>0); tick(remaining);
+    await comeIn();
+    assert.deepEqual(checks.at(-1),{now:completed+99,result:false},'the last tick of the minute still refuses');
     assert.equal(game.fighters.has(extra),false); assert.equal(game.returnAt.get(key),completed+100);
-    await dispatchFrameNow(extra,frame); tick();
-    assert.deepEqual(checks.at(-1),{now:completed+100,result:true},'native object callback admits exactly at expiry');
+    tick(); await comeIn();
+    assert.deepEqual(checks.at(-1),{now:completed+100,result:true},'the portal admits exactly at expiry');
     assert.equal(game.fighters.has(extra),true); assert.equal(game.jailed.has(extra),false);
     assert.deepEqual(carriedItems(extra),before); assert.equal(game.returnAt.has(key),false);
     // Queue another genuine death, then end the match before its first callback.
@@ -1853,8 +1882,8 @@ test('native stragglers rows preserve terms, refuse incompatible modes in both d
   assert.equal(session.stage,'confirm');const agreed={...session.rules};
   await click(a,'clanwars_setup:stragglers',0);assert.deepEqual(session.rules,agreed,'stale setup input cannot rewrite confirmation');
   const summary=scripts.filter(([id])=>id===554).at(-1)[2];
-  assert.match(summary,/Ignore 5.*five or fewer/);assert.match(summary,/60-second rejoining delay cannot reopen entry/);
-  assert.doesNotMatch(summary,/returning to this battle requires a 60-second wait/);
+  assert.ok(summary.includes('A team will lose the battle if it has 5 fighters or fewer in the arena.'));
+  assert.ok(!summary.includes('60 seconds'),'nobody comes back to Last Team Standing, so its delay is not promised');
   tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');
   const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.deepEqual(game.rules,agreed);
   await join(member,false);
@@ -2102,7 +2131,7 @@ for(const victimIndex of [0,1]) test(`native Sylvan side ${victimIndex} safe def
   await wire(victim,Buffer.from([VIEW_CLOSE_PACKET]));assert.equal(viewingUnit().active.has(victim),false);
   const portalXY=side===0?[3424,5017]:[3423,5029];
   // Continue from restored orb approach position; no adjacency seed hides portal routing.
-  await layoutObjectInput(victim,game,'clanwars_prisonportal_elfwood',portalXY,'Exit');
+  await layoutObjectInput(victim,game,'clanwars_prisonportal_elfwood',portalXY,'Exit');await comeBack(victim,game);
   assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);
   assert.deepEqual(position(victim),positionAt(game,SYLVAN_LANDINGS[side]));
 });
@@ -2251,12 +2280,7 @@ for(const victimIndex of [0,1]) test(`native Quarry side ${victimIndex} death me
   const accountKey=victim.getLongUsername(),deadline=game.returnAt.get(accountKey);
   if(delay) {assert.ok(Number.isInteger(deadline),'canonical account deadline exists');assert.ok(deadline>C.now(),'early Exit precondition is before the real deadline');}
   await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3424,5087]:[3423,5088],'Exit');
-  if(delay) {
-    assert.equal(game.jailed.has(victim),true,'early ordinary Exit cannot bypass the negotiated delay');
-    assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(accountKey),deadline);assert.ok(deadline>C.now());
-    tick(deadline-C.now());
-    await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3424,5087]:[3423,5088],'Exit');
-  }
+  await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,QUARRY_LANDINGS[side]));
 });
 
@@ -2410,12 +2434,7 @@ for(const victimIndex of [0,1]) test(`native Soggy Swamp side ${victimIndex} dea
   const accountKey=victim.getLongUsername(),deadline=game.returnAt.get(accountKey);
   if(delay) {assert.ok(Number.isInteger(deadline),'canonical account deadline exists');assert.ok(deadline>C.now(),'early Exit precondition is before the real deadline');}
   await layoutObjectInput(victim,game,'clanwars_prisonportal_swamp',side===0?[3393,4933]:[3454,4986],'Exit');
-  if(delay) {
-    assert.equal(game.jailed.has(victim),true,'early ordinary Exit cannot bypass the negotiated delay');
-    assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(accountKey),deadline);assert.ok(deadline>C.now());
-    tick(deadline-C.now());
-    await layoutObjectInput(victim,game,'clanwars_prisonportal_swamp',side===0?[3393,4933]:[3454,4986],'Exit');
-  }
+  await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,SWAMP_LANDINGS[side]));
 });
 
@@ -2588,12 +2607,7 @@ for(const victimIndex of [0,1]) test(`native Clan Cup side ${victimIndex} death 
   const accountKey=victim.getLongUsername(),deadline=game.returnAt.get(accountKey);
   if(delay) {assert.ok(Number.isInteger(deadline),'canonical account deadline exists');assert.ok(deadline>C.now(),'early Exit precondition is before the real deadline');}
   await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3140,4952]:[3195,4952],'Exit');
-  if(delay) {
-    assert.equal(game.jailed.has(victim),true,'early ordinary Exit cannot bypass the negotiated delay');
-    assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(accountKey),deadline);assert.ok(deadline>C.now());
-    tick(deadline-C.now());
-    await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3140,4952]:[3195,4952],'Exit');
-  }
+  await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,CUP_LANDINGS[side]));
 });
 
@@ -2653,6 +2667,7 @@ for(const victimIndex of [0,1]) test(`native Clan Cup jail ${victimIndex} approa
   }
   await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3140,4952]:[3195,4952],'Exit');
   for(let cycle=0;cycle<160&&game.jailed.has(victim);cycle++) tick();
+  await comeBack(victim,game);
   assert.equal(game.jailed.has(victim),false);assert.equal(game.fighters.has(victim),true);assert.deepEqual(position(victim),positionAt(game,CUP_LANDINGS[side]));
 });
 
@@ -2671,7 +2686,7 @@ test('native Classic selection resets agreement across all six arenas and reject
     tick(9);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);
     await click(b,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,arena);assert.equal(session.accepted.size,0);
   }
-  for(const slot of [45,1,2,48,22,30,42,65535]) {
+  for(const slot of [45,1,2,48,22,42,65535]) {
     await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,11);
     assert.equal(a.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_arena')),11);
   }
@@ -2809,12 +2824,7 @@ for(const victimIndex of [0,1]) test(`native Classic side ${victimIndex} death m
   const accountKey=victim.getLongUsername(),deadline=game.returnAt.get(accountKey);
   if(delay) {assert.ok(Number.isInteger(deadline),'canonical account deadline exists');assert.ok(deadline>C.now(),'early Exit precondition is before the real deadline');}
   await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3450,4734]:[3450,4737],'Exit');
-  if(delay) {
-    assert.equal(game.jailed.has(victim),true,'early ordinary Exit cannot bypass the negotiated delay');
-    assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(accountKey),deadline);assert.ok(deadline>C.now());
-    tick(deadline-C.now());
-    await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3450,4734]:[3450,4737],'Exit');
-  }
+  await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,CLASSIC_LANDINGS[side]));
 });
 
@@ -2943,7 +2953,7 @@ test('native Lumbridge Castle selection resets agreement across all seven arenas
     tick(9);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);
     await click(b,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,arena);assert.equal(session.accepted.size,0);
   }
-  for(const slot of [45,1,2,48,22,30,42,65535]) {
+  for(const slot of [45,1,2,48,22,42,65535]) {
     await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,12);
     assert.equal(a.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_arena')),12);
   }
@@ -2994,12 +3004,7 @@ for(const victimIndex of [0,1]) test(`native Lumbridge Castle side ${victimIndex
   const accountKey=victim.getLongUsername(),deadline=game.returnAt.get(accountKey);
   if(delay) {assert.ok(Number.isInteger(deadline),'canonical account deadline exists');assert.ok(deadline>C.now(),'early Exit precondition is before the real deadline');}
   await layoutObjectInput(victim,game,'clanwars_prisonportal_swamp',side===0?[3437,4820]:[3437,4833],'Exit');
-  if(delay) {
-    assert.equal(game.jailed.has(victim),true,'early ordinary Exit cannot bypass the negotiated delay');
-    assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(accountKey),deadline);assert.ok(deadline>C.now());
-    tick(deadline-C.now());
-    await layoutObjectInput(victim,game,'clanwars_prisonportal_swamp',side===0?[3437,4820]:[3437,4833],'Exit');
-  }
+  await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,LUMBRIDGE_LANDINGS[side]));
 });
 
@@ -3261,7 +3266,7 @@ test('native Falador Park selection resets agreement across all eight arenas and
     tick(9);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);
     await click(b,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,arena);assert.equal(session.accepted.size,0);
   }
-  for(const slot of [45,1,2,48,22,30,42,65535]) {
+  for(const slot of [45,1,2,48,22,42,65535]) {
     await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,13);
     assert.equal(a.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_arena')),13);
   }
@@ -3312,12 +3317,7 @@ for(const victimIndex of [0,1]) test(`native Falador Park side ${victimIndex} de
   const accountKey=victim.getLongUsername(),deadline=game.returnAt.get(accountKey);
   if(delay) {assert.ok(Number.isInteger(deadline),'canonical account deadline exists');assert.ok(deadline>C.now(),'early Exit precondition is before the real deadline');}
   await layoutObjectInput(victim,game,'clanwars_prisonportal_elfwood',side===0?[3462,4758]:[3472,4744],'Exit');
-  if(delay) {
-    assert.equal(game.jailed.has(victim),true,'early ordinary Exit cannot bypass the negotiated delay');
-    assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(accountKey),deadline);assert.ok(deadline>C.now());
-    tick(deadline-C.now());
-    await layoutObjectInput(victim,game,'clanwars_prisonportal_elfwood',side===0?[3462,4758]:[3472,4744],'Exit');
-  }
+  await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,FALADOR_LANDINGS[side]));
 });
 
@@ -3502,7 +3502,7 @@ test('Magic Disabled refuses Lunar spells on oneself and teammates in staging an
   assert.equal(EffectSpells.handleSpell(a, EffectSpells.VENGEANCE.spellId()), true);
   assert.equal(a.hasVengeanceReturn(), false, 'no Vengeance cast in staging');
   assert.equal(astral(), 100, 'no runes paid');
-  assert.equal(lines.at(-1), 'Magic is disabled in this Clan Wars battle.');
+  assert.equal(lines.at(-1), 'No magical combat is allowed.');
   core.World.processCycle = game.starts; game.tick();
   assert.equal(game.phase, 'combat');
   teammate.setHitpoints(40);
@@ -3540,7 +3540,7 @@ test('native Wasteland zero is deliberate while fresh negotiations keep Plateau 
   for(const [slot,arena]of [[3,1],[6,2],[9,3],[15,5],[18,6],[33,11],[36,12],[39,13],[0,0]]){
     tick(9);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,arena);assert.equal(session.accepted.size,0);for(const p of [a,b])assert.equal(p.getPacketSender().getVarbit(bit),arena);
   }
-  for(const slot of [1,2,48,22,30,45,42,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,0);for(const p of [a,b])assert.equal(p.getPacketSender().getVarbit(bit),0);}
+  for(const slot of [1,2,48,22,45,42,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,0);for(const p of [a,b])assert.equal(p.getPacketSender().getVarbit(bit),0);}
   tick(9);await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');assert.equal(session.rules.arena,0);tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.arena,0);assert.equal(game.layout.name,'Wasteland');
 });
 for(const mode of [0,1,16]) test(`native Wasteland mode ${mode} retains restrictions and lifetime`,async()=>{
@@ -3588,12 +3588,7 @@ for(const victimIndex of [0,1]) test(`native Wasteland side ${victimIndex} death
   const accountKey=victim.getLongUsername(),deadline=game.returnAt.get(accountKey);
   if(delay) {assert.ok(Number.isInteger(deadline),'canonical account deadline exists');assert.ok(deadline>C.now(),'early Exit precondition is before the real deadline');}
   await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3322,5051]:[3322,5060],'Exit');
-  if(delay) {
-    assert.equal(game.jailed.has(victim),true,'early ordinary Exit cannot bypass the negotiated delay');
-    assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(accountKey),deadline);assert.ok(deadline>C.now());
-    tick(deadline-C.now());
-    await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',side===0?[3322,5051]:[3322,5060],'Exit');
-  }
+  await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,WASTELAND_LANDINGS[side]));
 });
 
@@ -3736,7 +3731,7 @@ test('native Turrets slot12 is deliberate and all ten offers retain numeric0 and
   await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',12);assert.equal(session.rules.arena,4,'ordinary native12 reaches authoritative Turrets offer');assert.equal(session.accepted.size,0);
   for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),4);assert.match(require('../plugins/minigames/clanwars/Rules.ClanWars').summary(session.rules),/Turrets/);
   for(const[slot,arena]of[[0,0],[3,1],[6,2],[9,3],[15,5],[18,6],[33,11],[36,12],[39,13],[12,4]]){tick(9);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,arena);assert.equal(session.accepted.size,0);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),arena);}
-  for(const slot of[1,2,22,28,30,42,45,48,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,4);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),4);}
+  for(const slot of[1,2,22,28,42,45,48,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,4);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),4);}
   tick(9);await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.arena,4);assert.equal(game.layout.name,'Turrets');
 });
 for(const mode of [0,1,16]) test(`native Turrets mode ${mode} retains restrictions and lifetime`,async()=>{
@@ -3768,7 +3763,7 @@ for(const victimIndex of[0,1])test(`native Turrets side ${victimIndex} real deat
   await wire(victim,Buffer.from([VIEW_CLOSE_PACKET]));assert.equal(viewingUnit().active.has(victim),false);assert.deepEqual(position(victim),[state.location.getX(),state.location.getY(),0]);assert.equal(victim.isAppearanceHidden(),false);assert.equal(victim.isUntargetable(),false);assert.equal(victim.getMovementQueue().isMovementBlocked(),false);assert.deepEqual(victim.getPacketSender().getCameraState(),{mode:'follow'});
   const exitXY=side?[3168,5106]:[3167,5005],owned=lumbridgeObject(game,'clanwars_prisonportal_darkrock',exitXY),fake=new core.GameObject(owned.getId(),owned.getLocation().clone(),owned.getType(),owned.getFace(),game.area);try{assert.equal(Match.exit({player:victim,object:fake}),false);}finally{game.area.detach(fake);}
   const deadline=game.returnAt.get(victim.getLongUsername());if(delay){assert.ok(Number.isInteger(deadline));assert.ok(deadline>C.now());}
-  await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',exitXY,'Exit');if(delay){assert.equal(game.jailed.has(victim),true);assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(victim.getLongUsername()),deadline);assert.ok(deadline>C.now());tick(deadline-C.now());await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',exitXY,'Exit');}
+  await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',exitXY,'Exit');await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.jailed.has(victim),false);assert.equal(game.fighters.has(victim),true);assert.deepEqual(position(victim),positionAt(game,TURRETS_LANDINGS[side]));
 });
 
@@ -3896,7 +3891,7 @@ test('native Northleach slot24 resets acceptance and all eleven offers retain ex
   await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',24);assert.equal(session.rules.arena,8,'ordinary native24 reaches authoritative Northleach offer');assert.equal(session.accepted.size,0);
   assert.match(require('../plugins/minigames/clanwars/Rules.ClanWars').summary(session.rules),/Northleach Quell/);
   for(const[slot,arena]of[[0,0],[3,1],[6,2],[9,3],[12,4],[15,5],[18,6],[33,11],[36,12],[39,13],[24,8]]){tick(9);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,arena);assert.equal(session.accepted.size,0);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),arena);}
-  for(const slot of[1,2,22,28,30,42,45,48,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,8);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),8);}
+  for(const slot of[1,2,22,28,42,45,48,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,8);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),8);}
   tick(9);await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.arena,8);assert.equal(game.layout.name,'Northleach Quell');
 });
 
@@ -3923,7 +3918,7 @@ for(const victimIndex of[0,1])test(`native Northleach side ${victimIndex} real d
   await wire(victim,Buffer.from([VIEW_CLOSE_PACKET]));assert.equal(viewingUnit().active.has(victim),false);assert.deepEqual(position(victim),[state.location.getX(),state.location.getY(),0]);assert.equal(victim.isAppearanceHidden(),false);assert.equal(victim.isUntargetable(),false);assert.equal(victim.getMovementQueue().isMovementBlocked(),false);assert.deepEqual(victim.getPacketSender().getCameraState(),{mode:'follow'});
   const xy=side?[3427,4897]:[3420,4897],owned=northleachObject(game,'clanwars_prisonportal_elfwood',xy),fake=new core.GameObject(owned.getId(),owned.getLocation().clone(),10,0,game.area);try{assert.equal(Match.exit({player:victim,object:fake}),false);}finally{game.area.detach(fake);}
   const deadline=game.returnAt.get(victim.getLongUsername());if(delay){assert.ok(Number.isInteger(deadline));assert.ok(deadline>C.now());}
-  await northleachWalk(victim,game,side?[3427,4898]:[3420,4898]);await layoutObjectInput(victim,game,'clanwars_prisonportal_elfwood',xy,'Exit');if(delay){assert.equal(game.jailed.has(victim),true);assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(victim.getLongUsername()),deadline);assert.ok(deadline>C.now());tick(deadline-C.now());await layoutObjectInput(victim,game,'clanwars_prisonportal_elfwood',xy,'Exit');}
+  await northleachWalk(victim,game,side?[3427,4898]:[3420,4898]);await layoutObjectInput(victim,game,'clanwars_prisonportal_elfwood',xy,'Exit');await comeBack(victim,game,delay?deadline:null);
   assert.equal(game.jailed.has(victim),false);assert.equal(game.fighters.has(victim),true);assert.deepEqual(position(victim),positionAt(game,NORTHLEACH_LANDINGS[side]));console.log('NORTHLEACH_HOLDING '+JSON.stringify({side,orb:orbXY,model:9755,exit:xy,ordinary:true}));
 });
 
@@ -4097,7 +4092,7 @@ test('native Ghastly slot21 resets acceptance and all twelve offers retain expli
   await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',21);assert.equal(session.rules.arena,7,'ordinary native21 reaches authoritative Ghastly offer');assert.equal(session.accepted.size,0);
   assert.match(require('../plugins/minigames/clanwars/Rules.ClanWars').summary(session.rules),/Ghastly Swamp/);
   for(const[slot,arena]of[[0,0],[3,1],[6,2],[9,3],[12,4],[15,5],[18,6],[33,11],[36,12],[39,13],[24,8],[21,7]]){tick(9);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,arena);assert.equal(session.accepted.size,0);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),arena);}
-  for(const slot of[1,2,22,28,30,42,45,48,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,7);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),7);}
+  for(const slot of[1,2,22,28,42,45,48,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,7);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),7);}
   tick(9);await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.arena,7);assert.equal(game.layout.name,'Ghastly Swamp');
 });
 
@@ -4239,7 +4234,7 @@ for(const side of[0,1])test(`native Ghastly side${side} real ghast kill owns saf
   const orbXY=side?[3450,4990]:[3397,4929],scripts=scriptCalls(victim);await layoutObjectInput(victim,game,'clanwars_viewing_start_swamp',orbXY,'Use');const view=viewingUnit().active.get(victim);assert.ok(view);assert.ok(scripts.some(([id,...args])=>id===562&&args[1]===9753));assert.equal(game.area.canAttack(npc,victim,CombatFactory.MELEE_COMBAT),false);const before=contents(victim.getInventory()),hp=victim.getHitpoints();ghastDirect(npc,victim);assert.equal(victim.getHitpoints(),hp);assert.deepEqual(contents(victim.getInventory()),before);
   await wire(victim,Buffer.from([VIEW_CLOSE_PACKET]));assert.equal(viewingUnit().active.has(victim),false);assert.equal(victim.isAppearanceHidden(),false);assert.equal(victim.isUntargetable(),false);assert.equal(victim.getMovementQueue().isMovementBlocked(),false);assert.deepEqual(victim.getPacketSender().getCameraState(),{mode:'follow'});
   const xy=side?[3454,4986]:[3393,4933],owned=lumbridgeObject(game,'clanwars_prisonportal_swamp',xy),fake=new core.GameObject(owned.getId(),owned.getLocation().clone(),owned.getType(),owned.getFace(),game.area);assert.equal(owned.getId(),26740);assert.equal(owned.getFace(),side?2:0);try{assert.equal(Match.exit({player:victim,object:fake}),false);}finally{game.area.detach(fake);}
-  const deadline=game.returnAt.get(victim.getLongUsername());if(side){assert.ok(deadline>C.now());await layoutObjectInput(victim,game,'clanwars_prisonportal_swamp',xy,'Exit');assert.equal(game.jailed.has(victim),true);assert.equal(game.returnAt.get(victim.getLongUsername()),deadline);assert.ok(deadline>C.now());tick(deadline-C.now());}await layoutObjectInput(victim,game,'clanwars_prisonportal_swamp',xy,'Exit');assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,SWAMP_LANDINGS[side]));assert.deepEqual(contents(victim.getInventory()),inventory);
+  const deadline=game.returnAt.get(victim.getLongUsername());await layoutObjectInput(victim,game,'clanwars_prisonportal_swamp',xy,'Exit');await comeBack(victim,game,side?deadline:null);assert.equal(game.fighters.has(victim),true);assert.equal(game.jailed.has(victim),false);assert.deepEqual(position(victim),positionAt(game,SWAMP_LANDINGS[side]));assert.deepEqual(contents(victim.getInventory()),inventory);
   console.log('GHASTLY_HOLDING '+JSON.stringify({side,killer:npc.getId(),cells:holding.size,orb:orbXY,model:9753,exit:xy,opponentKills:game.kills}));
 });
 
@@ -4382,7 +4377,7 @@ test('native Gridlock slot27 invalidates agreement and all thirteen offers prese
   await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',27);assert.equal(session.rules.arena,9,'ordinary native27 offers Gridlock');assert.equal(session.accepted.size,0);
   assert.match(require('../plugins/minigames/clanwars/Rules.ClanWars').summary(session.rules),/Gridlock/);
   for(const arena of[0,1,2,3,4,5,6,7,8,11,12,13,9]){tick(9);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);await click(b,'clanwars_setup:arena',arena*3);assert.equal(session.rules.arena,arena);assert.equal(session.accepted.size,0);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),arena);}
-  for(const slot of[1,2,22,28,30,42,45,48,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,9);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),9);}
+  for(const slot of[1,2,22,28,42,45,48,65535]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,9);for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(bit),9);}
   tick(9);await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.arena,9);assert.equal(game.layout.name,'Gridlock');
 });
 
@@ -4435,10 +4430,10 @@ for(const side of[0,1])test(`native Gridlock side${side} real safe death owns ${
   for(const target of[GRIDLOCK_LANDINGS[side],GRIDLOCK_JAILS[1-side]]){await wire(victim,walkClickFrame(game.area.at(target)));tick(6);assert.equal(holding.has(gridSource(victim,game).slice(0,2).join(',')),true);}
   const orbXY=[3519,side?4867:4859],orb=gridObject(game,'clanwars_viewing_start_darkrock',orbXY),inactive=mappedLayoutObjects(game,'clanwars_viewing_darkrock')[0],fakeOrb=new core.GameObject(orb.getId(),orb.getLocation().clone(),orb.getType(),orb.getFace(),game.area);assert.equal(orb.getId(),26741);assert.ok(inactive);assert.equal(viewingUnit().use({player:victim,object:inactive}),false);try{assert.equal(viewingUnit().use({player:victim,object:fakeOrb}),false);}finally{game.area.detach(fakeOrb);}
   await gridWalk(victim,game,[3519,side?4866:4860]);const calls=scriptCalls(victim);await layoutObjectInput(victim,game,'clanwars_viewing_start_darkrock',orbXY,'Use');const view=viewingUnit().active.get(victim);assert.ok(view);assert.equal(victim.getInterfaceId(),C.group('clanwars_view'));assert.equal(victim.isAppearanceHidden(),true);assert.equal(victim.isUntargetable(),true);assert.equal(victim.getMovementQueue().isMovementBlocked(),true);
-  const{encodeCameraTarget}=require('../dist/net/protocol/ClientProtocol');for(const[index,name]of['central','sw','se','nw','ne'].entries()){await click(victim,`clanwars_view:${name}`,index%2);const fx=[.5,.25,.75,.25,.75][index],fy=[.5,.25,.25,.75,.75][index],at=game.area.tile(128*fx,128*fy,0);assert.deepEqual(position(victim),[at.getX(),at.getY(),0]);assert.deepEqual(calls.filter(([id])=>id===562).at(-1),[562,index,9752]);assert.ok(victim.nativePackets.some(frame=>frame.equals(encodeCameraTarget({x:at.getX(),y:at.getY(),level:0}))));assert.equal(victim.getSession().isTileInScene(at.getX(),at.getY(),0),true);}
+  const{encodeCameraTarget}=require('../dist/net/protocol/ClientProtocol');for(const[index,name]of['central','sw','se','nw','ne'].entries()){await click(victim,`clanwars_view:${name}`,index%2);const at=game.area.at(game.layout.views[index]);assert.deepEqual(position(victim),[at.getX(),at.getY(),0]);assert.deepEqual(calls.filter(([id])=>id===562).at(-1),[562,index,9752]);assert.ok(victim.nativePackets.some(frame=>frame.equals(encodeCameraTarget({x:at.getX(),y:at.getY(),level:0}))));assert.equal(victim.getSession().isTileInScene(at.getX(),at.getY(),0),true);}
   assert.equal(game.area.canAttack(killer,victim,CombatFactory.MELEE_COMBAT),false);await wire(victim,Buffer.from([VIEW_CLOSE_PACKET]));restoredViewer(victim,game,view.location);
   const exitXY=[3519,side?4864:4863],owned=gridObject(game,'clanwars_prisonportal_darkrock',exitXY),otherExit=gridObject(game,'clanwars_prisonportal_darkrock',[3519,side?4863:4864]),fake=new core.GameObject(owned.getId(),owned.getLocation().clone(),owned.getType(),owned.getFace(),game.area);assert.equal(owned.getId(),26738);assert.equal(otherExit.getId(),26738);assert.equal(owned===otherExit,false);assert.equal(gridReachable(game,GRIDLOCK_JAILS[side],[3519,side?4862:4865,0]),false,'other same-gameval Exit remains in the other holding');try{assert.equal(Match.exit({player:victim,object:fake}),false);}finally{game.area.detach(fake);}
-  const deadline=game.returnAt.get(victim.getLongUsername());await gridWalk(victim,game,[3519,side?4865:4862]);if(side)assert.ok(deadline-C.now()>22,'real refused Exit is exercised before deadline');await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',exitXY,'Exit');if(side){assert.equal(game.jailed.has(victim),true);assert.equal(game.fighters.has(victim),false);assert.equal(game.returnAt.get(victim.getLongUsername()),deadline);assert.ok(deadline>C.now());tick(deadline-C.now());await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',exitXY,'Exit');}
+  const deadline=game.returnAt.get(victim.getLongUsername());await gridWalk(victim,game,[3519,side?4865:4862]);if(side)assert.ok(deadline-C.now()>22,'real refused Exit is exercised before deadline');await layoutObjectInput(victim,game,'clanwars_prisonportal_darkrock',exitXY,'Exit');await comeBack(victim,game,side?deadline:null);
   assert.equal(game.jailed.has(victim),false);assert.equal(game.fighters.has(victim),true);assert.deepEqual(position(victim),positionAt(game,GRIDLOCK_LANDINGS[side]));assert.deepEqual(carriedItems(victim),inventory);console.log('GRIDLOCK_HOLDING '+JSON.stringify({side,cells:holding.size,boundary,orb:orbXY,model:9752,exit:exitXY,delay:side,allFiveViews:true}));
 });
 
@@ -4521,6 +4516,8 @@ function tInstall(){
   require('../plugins/minigames/championschallenge/Rules.ChampionsChallenge').attachRules(api);
   tInstalled=true;
 }
+/** Power of Death where Magic is off, by the special attacks term: the setup screen's own words. */
+const T_REFUSALS=[/No magical combat is allowed/,/The Staff of the Dead cannot use its special attack/,/Special attacks are forbidden/];
 async function tEquip(player,itemId,slot=core.Equipment.WEAPON_SLOT){
   give(player,itemId,`T-${itemId}`);
   const actions=core.CacheDefinitions.getItem(itemId).inventoryActions;
@@ -4586,20 +4583,17 @@ for(const mode of[0,1,16])test(`native T option1 offer invalidation resync confi
     await click(a,'clanwars_setup:dropdown_specialattacks',slot);
     assert.equal(session.revision,revision);assert.equal(session.rules.specialattacks,1);
   }
-  // 0xffff is the native no-slot sentinel, not an unsupported dropdown row.
-  // The preserved legacy event.action=op1 fallback selects Allowed (slot1).
+  // 0xffff is the native no-slot sentinel, not a dropdown row: it chooses nothing.
   const sentinel=clickFrame('clanwars_setup:dropdown_specialattacks',65535),decoded=decodeClientPackets(sentinel);
   assert.equal(decoded.length,1);assert.equal(decoded[0].slot,undefined);assert.equal(decoded[0].buttonNum,1);
-  await wire(a,sentinel);assert.equal(session.rules.specialattacks,0);assert.equal(session.revision,revision+1);
-  await click(a,'clanwars_setup:dropdown_specialattacks',2);assert.equal(session.rules.specialattacks,1);tick(9);
+  await wire(a,sentinel);assert.equal(session.rules.specialattacks,1);assert.equal(session.revision,revision);
   await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');
   assert.equal(session.stage,'confirm');tick(5);
   await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');
-  const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.specialattacks,1);assert.equal(game.rules.magic,4);
+  const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.specialattacks,1);
   await join(a);await join(b);
   const text=calls.filter(([id])=>id===554).at(-1)[2];
-  assert.match(text,/No Staff of the Dead; other permitted specials are allowed/);
-  assert.match(text,/Power of Death is already unavailable while Magic is disabled/);
+  assert.match(text,/The Staff of the Dead cannot use its special attack, but all other special attacks are allowed\./);
 });
 
 for(const staff of T_STAVES)for(const term of[0,1,2])test(`native T ${staff[0]} MagicDisabled veto special${term} all weapon inputs`,async t=>{
@@ -4614,7 +4608,7 @@ for(const staff of T_STAVES)for(const term of[0,1,2])test(`native T ${staff[0]} 
     assert.deepEqual(resources(a),before);assert.equal(a.getCombat().getTarget(),target);
     assert.equal(trace.animations.length,an);assert.equal(trace.graphics.length,gfx);assert.equal(a.isSpecialActivated(),false);
     assert.equal(trace.events.at(-1).player,a);assert.equal(trace.events.at(-1).id,staff[2],'canonical native selection carried through generic event');
-    assert.match(messages.at(-1),term===2?/Special attacks are disabled/:/Power of Death is unavailable while Magic is disabled/);
+    assert.match(messages.at(-1),T_REFUSALS[term]);
   }
   assert.equal(messages.some(s=>s.includes('Spirits of deceased')),false);
   tCheckpoint(game,a,b);assert.equal(CombatFactory.canAttackByPolicy(a,b,CombatFactory.MELEE_COMBAT),CanAttackResponse.CAN_ATTACK,'ordinary staff melee remains legal');
@@ -4686,7 +4680,7 @@ test('native T legacy optional context default messages first answer Champions a
   tInstall();const{a,b,game}=await ruleGame({specialattacks:0});await tEquip(a,11791);
   assert.equal(PM.emitSpecialAttackDisabled(a),null,'contextless legacy query invents no selected identity');
   const other=await ruleGame({specialattacks:2});
-  assert.match(PM.emitSpecialAttackDisabled(other.a),/Special attacks are disabled/,'legacy all-special veto still answers');
+  assert.match(PM.emitSpecialAttackDisabled(other.a),/Special attacks are forbidden/,'legacy all-special veto still answers');
   const p=actor(true),Gallery=require('../plugins/minigames/championschallenge/Gallery.ChampionsChallenge');
   ruleStats(p);await tEquip(p,11791);
   const sessionOf=Gallery.sessionOf.bind(Gallery),session={challenge:{rule:{special:true}},inArena:()=>true};
@@ -4723,7 +4717,7 @@ for(const term of[0,1,2])test(`native T first entry 200tick preparation expires 
   // Earn before negotiation, then preserve exactly that timestamp through entry.
   const until=await tWorldPower(a),game=await negotiate(a,b,2,1,{specialattacks:term});await join(a);await join(b);
   assert.equal(a.getAttribute(T_POWER_ATTRIBUTE),until);assert.equal(game.phase,'staging');
-  const lines=messagesOf(a);await nativeButton(a,'orbs:specbutton');assert.equal(a.getSpecialPercentage(),tExpectedEnergy(a),'staging veto allows only actual natural regeneration');assert.match(lines.at(-1),term===2?/Special attacks are disabled/:/Power of Death is unavailable/);assert.equal(a.getAttribute(T_POWER_ATTRIBUTE),until);
+  const lines=messagesOf(a);await nativeButton(a,'orbs:specbutton');assert.equal(a.getSpecialPercentage(),tExpectedEnergy(a),'staging veto allows only actual natural regeneration');assert.match(lines.at(-1),T_REFUSALS[term]);assert.equal(a.getAttribute(T_POWER_ATTRIBUTE),until);
   completePreparation(game);assert.ok(C.now()>=until);assert.equal(tIncoming(b,a,20),20,'normal preparation outlasts world buff');
   assert.equal(a.getAttribute(T_POWER_ATTRIBUTE),until);assert.equal(a.getSpecialPercentage(),tExpectedEnergy(a),'preparation allows only canonical regeneration');game.finish(null);tick(2);assert.equal(a.getAttribute(T_POWER_ATTRIBUTE),until);assert.equal(a.getSpecialPercentage(),tExpectedEnergy(a),'finish did not reset energy');
 });
@@ -4740,10 +4734,10 @@ for(const term of[0,1,2])test(`native T positive late carry safe death jail view
   tick(8);assert.equal(game.jailed.has(late),true);assert.equal(late.isSpecialActivated(),false);
   assert.equal(late.getAttribute(T_POWER_ATTRIBUTE),until);assert.deepEqual(contents(late.getInventory()),originalInventory);assert.deepEqual(contents(late.getEquipment()),originalEquipment);
   assert.equal(late.getSpecialPercentage(),tExpectedEnergy(late),'safe death changed no energy beyond actual regeneration');
-  const lines=messagesOf(late);await nativeButton(late,'orbs:specbutton');assert.equal(late.getSpecialPercentage(),tExpectedEnergy(late));assert.match(lines.at(-1),term===2?/Special attacks are disabled/:/Power of Death is unavailable/);assert.equal(late.getAttribute(T_POWER_ATTRIBUTE),until);
+  const lines=messagesOf(late);await nativeButton(late,'orbs:specbutton');assert.equal(late.getSpecialPercentage(),tExpectedEnergy(late));assert.match(lines.at(-1),T_REFUSALS[term]);assert.equal(late.getAttribute(T_POWER_ATTRIBUTE),until);
   await openView(late,game);assert.equal(viewingUnit().active.has(late),true);assert.equal(late.getAttribute(T_POWER_ATTRIBUTE),until);
   await click(late,'clanwars_view:ne');await wire(late,Buffer.from([VIEW_CLOSE_PACKET]));assert.equal(viewingUnit().active.has(late),false);
-  await jailExit(late,game);assert.equal(game.fighters.has(late),true);assert.equal(late.getAttribute(T_POWER_ATTRIBUTE),until);assert.equal(late.getSpecialPercentage(),tExpectedEnergy(late));
+  await jailReturn(late,game);assert.equal(game.fighters.has(late),true);assert.equal(late.getAttribute(T_POWER_ATTRIBUTE),until);assert.equal(late.getSpecialPercentage(),tExpectedEnergy(late));
   game.finish(null);tick(2);for(const p of[a,b,late])lobby(p);
   assert.equal(late.getAttribute(T_POWER_ATTRIBUTE),until);assert.equal(late.getSpecialPercentage(),tExpectedEnergy(late),'finish/exit allows only actual natural regeneration, no refund/restore');
   console.log('T_CARRY '+JSON.stringify({term,deadline:until,after:C.now(),remaining:until-C.now(),safeDeath:true,originalEquipment:true}));
@@ -4758,7 +4752,7 @@ for(const term of[0,1,2])test(`native T real DDS prearm entry late entry swap an
   await tEquip(late,11791);assert.equal(late.isSpecialActivated(),false,'native weapon swap clears real prearm');
   await tEquip(late,core.ItemIdentifiers.DRAGON_DAGGER);await nativeButton(late,'orbs:specbutton');assert.equal(late.isSpecialActivated(),term!==2);
   await lethalMelee(b,late,game);tick(8);assert.equal(game.jailed.has(late),true);assert.equal(late.isSpecialActivated(),false);
-  await jailExit(late,game);assert.equal(game.fighters.has(late),true);assert.equal(late.isSpecialActivated(),false);
+  await jailReturn(late,game);assert.equal(game.fighters.has(late),true);assert.equal(late.isSpecialActivated(),false);
 });
 
 test('native T carried deadline follows actual variant swaps zero damage no staff hit and native pool',async()=>{
@@ -4876,16 +4870,16 @@ for(const mode of[21,22,23])test(`native U mode${mode} offer resync crossproduct
   const session=C.negotiations.get(a);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);
   await click(b,'clanwars_setup:wincondition',mode*3);assert.equal(session.rules.wincondition,mode,'native Oddskull selection reaches authoritative offer');
   assert.equal(session.accepted.size,0);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),false);tick(9);
-  const rev=session.revision;for(const slot of[0,6,9,12,15,18,21,24,27,33,36,39]){await click(a,'clanwars_setup:arena',slot);assert.equal(session.rules.arena,1);assert.equal(session.revision,rev);}
-  for(const slot of[1,2,27,42,45,72,65534]){await click(a,'clanwars_setup:wincondition',slot);assert.equal(session.rules.wincondition,mode);assert.equal(session.revision,rev);}
+  for(let arena=0;arena<14;arena++){await click(a,'clanwars_setup:arena',arena*3);assert.equal(session.rules.arena,arena,'Oddskull is offered on every arena');assert.equal(session.rules.wincondition,mode);}
+  await click(a,'clanwars_setup:arena',3);
+  const rev=session.revision;
+  for(const slot of[1,2,28,47,72,65534]){await click(a,'clanwars_setup:wincondition',slot);assert.equal(session.rules.wincondition,mode);assert.equal(session.revision,rev);}
   await click(a,'clanwars_setup:stragglers',3);assert.equal(session.rules.stragglers,0);assert.equal(session.revision,rev);
   for(const m of[0,4]){await click(a,'clanwars_setup:wincondition',m*3);assert.equal(session.rules.wincondition,m,'existing mode is not an invalid special-choice slot');}
-  await click(a,'clanwars_setup:arena',6);assert.equal(session.rules.arena,2);const r=session.revision;
-  await click(a,'clanwars_setup:wincondition',mode*3);assert.equal(session.rules.wincondition,4);assert.equal(session.revision,r);
-  await click(a,'clanwars_setup:arena',3);await click(a,'clanwars_setup:wincondition',mode*3);tick(9);
+  await click(a,'clanwars_setup:wincondition',mode*3);tick(9);
   for(const p of[a,b]){assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_wincondition')),mode);assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_arena')),1);}
   await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');
-  assert.ok(calls.some(([id,...args])=>id===554&&args.some(v=>typeof v==='string'&&v.includes('Skull points')&&v.includes('60 seconds'))));
+  assert.ok(calls.some(([id,...args])=>id===554&&args.some(v=>typeof v==='string'&&v.includes('Oddskull: The first team to hold the skull for '))));
   tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);await join(a);await join(b);assert.equal(game.rules.wincondition,mode);
 });
 for(const [mode,target]of[[21,100],[22,300],[23,500]])test(`native U mode${mode} exact firstaward cadence independent kills and complete target${target}`,async()=>{
@@ -4971,8 +4965,8 @@ for(const term of[0,1,2])test(`native U safe death jail delayed return late join
   give(a,core.ItemIdentifiers.COINS,'U-user-property');const inventory=contents(a.getInventory()),eq=contents(a.getEquipment()).map((i,n)=>n===core.Equipment.WEAPON_SLOT?{id:-1,n:0,meta:null}:i);
   await lethalMelee(b,a,game,false,[[3294,4958,0],[3293,4958,0]],null,true);const before=game.points.slice();game.tick();assert.deepEqual(game.points,before,'pre-dying zero HP invalidates scoring');uNpc(game);tick(6);
   assert.equal(game.jailed.has(a),true);assert.equal(uIssued(a).length,0);assert.deepEqual(contents(a.getInventory()),inventory);assert.deepEqual(contents(a.getEquipment()),eq);assert.equal(game.kills[game.members.get(b)],1);
-  const until=game.returnAt.get(a.getLongUsername());assert.equal(until>C.now(),true);assert.equal(game.rejoin(a),false);await join(ally);assert.equal(game.fighters.has(ally),true,'normal late admission shares existing roster');
-  while(C.now()<until)tick();await jailExit(a,game);assert.equal(game.fighters.has(a),true);assert.equal(game.jailed.has(a),false);assert.equal(uIssued(a).length,0);
+  const until=game.returnAt.get(a.getLongUsername());assert.equal(until>C.now(),true);await join(ally);assert.equal(game.fighters.has(ally),true,'normal late admission shares existing roster');
+  await jailExit(a,game);await comeBack(a,game,until);assert.equal(game.fighters.has(a),true);assert.equal(game.jailed.has(a),false);assert.equal(uIssued(a).length,0);
   game.finish(null);uNoExport(game,[a,b,ally]);assert.deepEqual(contents(a.getInventory()),inventory);
 });
 
@@ -5085,7 +5079,8 @@ function nmPlace(game,a,b){
 }
 async function nmGame(melee=0,{mode=1,terms={},arena=1,prepare=true}={}){
   const a=actor(true),b=actor(true);for(const p of[a,b]){ruleStats(p,99);p.setAutoRetaliate(false);}channel(a);channel(b);
-  const game=await negotiate(a,b,2,mode,{...terms,melee},arena);await join(a);await join(b);
+  // A battle needs one style: without melee, Ranging is what is left.
+  const game=await negotiate(a,b,2,mode,{ranged:melee?0:1,...terms,melee},arena);await join(a);await join(b);
   if(prepare)completePreparation(game);assert.equal(game.phase,prepare?'combat':'staging');assert.equal(game.rules.melee,melee);
   if(arena===1)nmPlace(game,a,b);return{a,b,game};
 }
@@ -5121,12 +5116,11 @@ function nmSender(t,p){
   }return calls;
 }
 
-nmTest('both offers, setup warning, confirmations and joined frozen rules retain the actual decoded choice',async t=>{
+nmTest('both offers, setup title, confirmations and joined frozen rules retain the actual decoded choice',async t=>{
   const a=actor(true),b=actor(true);channel(a);channel(b);const sent=[nmSender(t,a),nmSender(t,b)],scripts=[scriptCalls(a),scriptCalls(b)];
   const events=[],emit=PM.emitInterfaceActionClick.bind(PM);
   t.mock.method(PM,'emitInterfaceActionClick',event=>{events.push({...event});return emit(event);});
   await challenge(a,b);await challenge(b,a);const session=C.negotiations.get(a),original={...session.rules};
-  assert.ok(sent.every(x=>x.display.some(([uid,hidden])=>uid===C.uid('clanwars_setup:melee')&&hidden===false)));
   assert.ok(sent.every(x=>x.flags.some(([uid,first,last,flags])=>uid===C.uid('clanwars_setup:dropdown_melee')&&first===1&&last===2&&flags===2)));
   await click(b,'clanwars_setup:accept');assert.equal(session.accepted.has(b),true);
   const frame=clickFrame('clanwars_setup:dropdown_melee',2),[decoded]=decodeClientPackets(frame);
@@ -5135,13 +5129,13 @@ nmTest('both offers, setup warning, confirmations and joined frozen rules retain
   assert.ok(events.some(e=>e.player===a&&e.buttonId===C.uid('clanwars_setup:dropdown_melee')&&e.slot===2&&(e.opId??e.action)===1),'actual native caller supplied the operation and choice separately');
   for(const[key,value]of Object.entries(original))if(key!=='melee')assert.equal(session.rules[key],value,key);
   for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_melee')),1);
-  assert.ok(sent.every(x=>x.strings.some(([text,uid])=>uid===C.uid('clanwars_setup:title')&&/attacks underway may still land/.test(text))));
+  assert.ok(sent.every((x,i)=>x.strings.some(([text,uid])=>uid===C.uid('clanwars_setup:title')&&text===`Clan Wars Setup: Challenging ${[b,a][i].getDisplayName()}`)));
   await click(b,'clanwars_setup:accept');assert.equal(session.accepted.has(b),false);tick(9);
   await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');
-  for(const list of scripts)assert.ok(list.some(([id,...args])=>id===554&&args.some(x=>typeof x==='string'&&/No new player combat/.test(x)&&/Attacks already underway may still land/.test(x))));
+  for(const list of scripts)assert.ok(list.some(([id,...args])=>id===554&&args.some(x=>typeof x==='string'&&/Melee combat is disabled\./.test(x)&&/Ranging is allowed/.test(x))));
   tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');
   const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(Object.isFrozen(game.rules),true);assert.equal(game.rules.melee,1);
-  await join(a,false);assert.ok(scripts[0].some(([id,...args])=>id===554&&args[0]===1&&args.some(x=>typeof x==='string'&&/Attacks already underway may still land/.test(x))));
+  await join(a,false);assert.ok(scripts[0].some(([id,...args])=>id===554&&args[0]===1&&args.some(x=>typeof x==='string'&&/Melee combat is disabled\./.test(x))));
   await click(a,'clanwars_confirm:button');assert.equal(C.matches.get(a),game);
 });
 
@@ -5211,8 +5205,8 @@ for(const melee of[0,1])nmTest(`owned Ghast player direction rule${melee} retain
   assert.equal(f.game.area.npcAggression(f.a,npc),true);assert.equal(npc.isRegistered(),true);
 });
 
-nmTest('allstylesoff timed battle retains existing clock and ordinary tie outcome',async()=>{
-  const f=await nmGame(1,{mode:16});assert.equal(f.game.rules.ranged,1);assert.equal(f.game.rules.magic,4);
+nmTest('melee-free timed battle keeps its clock and ordinary tie outcome',async()=>{
+  const f=await nmGame(1,{mode:16});
   const calls=scriptCalls(f.a);core.World.processCycle=f.game.ends-1;tick();
   assert.equal(f.game.phase,'over');assert.equal(C.matches.has(f.a),false);assert.equal(C.matches.has(f.b),false);
   assert.ok(calls.some(([id,...args])=>args.some(x=>typeof x==='string'&&/without a winner/.test(x))),'actual gameover script reports tie after supplied final clock checkpoint');
@@ -5239,7 +5233,7 @@ async function nmForfeit(p,game){
   tick(20);assert.equal(C.matches.has(p),false,'actual mapped object dispatcher owns Forfeit; not wire traversal');
 }
 
-nmTest('allstylesoff Last Team Standing retains actual mapped Forfeit and existing winner',async()=>{
+nmTest('melee-free Last Team Standing retains actual mapped Forfeit and existing winner',async()=>{
   const f=await nmGame(1,{mode:0}),calls=scriptCalls(f.a);
   await nmForfeit(f.b,f.game);assert.equal(f.game.phase,'over');
   assert.ok(calls.some(([id,...args])=>id===592&&args.some(x=>typeof x==='string'&&/Your team won/.test(x))));
@@ -5262,12 +5256,12 @@ for(const transition of['eliminate','rejoin','departure','finish','fresh-entry']
     // Supplied post-elimination jail checkpoint, not a naturally completed death.
     f.game.eliminate(f.b);f.game.jailed.add(f.b);const side=f.game.members.get(f.b);f.b.moveTo(f.game.area.at(f.game.layout.jails[side]));f.b.setNeedsPlacement(false);
     assert.equal(f.game.fighters.has(f.b),false);
-    if(transition==='rejoin'){await jailExit(f.b,f.game);assert.equal(f.game.jailed.has(f.b),false);assert.equal(f.game.fighters.has(f.b),true);}
+    if(transition==='rejoin'){await jailReturn(f.b,f.game);assert.equal(f.game.jailed.has(f.b),false);assert.equal(f.game.fighters.has(f.b),true);}
   }else if(transition==='departure')await nmForfeit(f.b,f.game);
   else f.game.finish(null);
   if(transition==='fresh-entry'){
     for(const p of[f.a,f.b]){lobby(p);await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));}
-    const next=await negotiate(f.a,f.b,2,1,{melee:1});await join(f.a);await join(f.b);completePreparation(next);
+    const next=await negotiate(f.a,f.b,2,1,{melee:1,ranged:0});await join(f.a);await join(f.b);completePreparation(next);
     assert.equal(next.rules.melee,1);assert.notEqual(next,f.game);assert.equal(next.area.canAttack(f.a,f.b,CombatFactory.MELEE_COMBAT),false);
   }
   assert.equal(f.queue.hasPendingHit(hit),true,'transition itself did not cancel already-produced hit');f.b.setNeedsPlacement(false);f.release();
@@ -5286,7 +5280,7 @@ for(const transition of['departure','finish'])nmTest(`already-split canonical cl
   console.log('MELEE_SPLIT_LIMIT '+JSON.stringify({transition,suppliedImpactProcessingHold:true,hitDelays:hit.getHitDelays(),splats:f.trace.applied,paid:50}));
 });
 
-nmTest('Oddskull remains playable with all new player combat disabled while an opposing native melee start refuses',async t=>{
+nmTest('Oddskull remains playable with melee disabled while an opposing native melee start refuses',async t=>{
   const f=await nmGame(1,{mode:21});uCheckpoint(f.a,f.game,[3293,4958,0]);await uTake(f.a,uNpc(f.game));uHeld(f.a,f.game);
   const side=f.game.members.get(f.a);assert.deepEqual(f.game.points,[0,0]);tick(4);assert.equal(f.game.points[side],3);
   nmPlace(f.game,f.a,f.b);const trace=nmTrace(t,f.b,f.a),hp=f.a.getHitpoints();
@@ -5364,27 +5358,25 @@ async function bowTake(p,item){
 }
 
 test('standard-bow native Allowed change invalidates accepts and binds resynced confirmation and join warnings',async t=>{
-  const a=actor(true),b=actor(true);channel(a);channel(b);const messages=[messagesOf(a),messagesOf(b)],calls=[scriptCalls(a),scriptCalls(b)];
-  const display=[],flags=[];const sender=a.getPacketSender(),show=sender.sendInterfaceDisplayState.bind(sender),events=sender.sendInterfaceFlagsRange.bind(sender);
-  t.mock.method(sender,'sendInterfaceDisplayState',function(...args){display.push(args);return show(...args);});
+  const a=actor(true),b=actor(true);channel(a);channel(b);const calls=[scriptCalls(a),scriptCalls(b)];
+  const flags=[];const sender=a.getPacketSender(),events=sender.sendInterfaceFlagsRange.bind(sender);
   t.mock.method(sender,'sendInterfaceFlagsRange',function(...args){flags.push(args);return events(...args);});
   await challenge(a,b);await challenge(b,a);const session=C.negotiations.get(a);
-  assert.ok(display.some(([id,hidden])=>id===C.uid('clanwars_setup:ranged')&&hidden===false),'actual native ranged row is exposed');
   assert.ok(flags.some(([id,first,last,bits])=>id===C.uid('clanwars_setup:dropdown_ranged')&&first===1&&last===2&&bits===2),'both native selectable children receive op1');
-  assert.equal(session.rules.ranged,1);await click(b,'clanwars_setup:accept');assert.equal(session.accepted.has(b),true);
+  assert.equal(session.rules.ranged,0);await click(a,'clanwars_setup:dropdown_ranged',2);assert.equal(session.rules.ranged,1);tick(9);
+  await click(b,'clanwars_setup:accept');assert.equal(session.accepted.has(b),true);
   await click(a,'clanwars_setup:dropdown_ranged',1);assert.equal(session.rules.ranged,0,'real native Allowed reaches authoritative offer');
-  assert.equal(session.accepted.size,0);assert.equal(session.revision,1);
+  assert.equal(session.accepted.size,0);assert.equal(session.revision,2);
   for(const p of[a,b])assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_ranged')),0);
   await click(b,'clanwars_setup:accept');assert.equal(session.accepted.has(b),false);tick(9);
   const revision=session.revision;
   for(const slot of[0,3,65535]){await click(a,'clanwars_setup:dropdown_ranged',slot);assert.equal(session.rules.ranged,0);assert.equal(session.revision,revision);}
   await nativeButton(a,'clanwars_setup:dropdown_ranged',2,2);assert.equal(session.rules.ranged,0);assert.equal(session.revision,revision,'wrong widget operation cannot change offer');
   await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');
-  for(const list of calls){const summary=list.filter(row=>row[0]===554).at(-1).at(-1);assert.match(summary,/equipped arrows/);assert.match(summary,/floor arrows disappear/);}
+  for(const list of calls)assert.match(list.filter(row=>row[0]===554).at(-1).at(-1),/Ranging is allowed/);
   tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');
   const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.ranged,0);
-  await join(a);assert.match(calls[0].filter(row=>row[0]===554).at(-1).at(-1),/Safe death does not restore spent arrows/);
-  for(const list of messages){assert.ok(list.some(m=>m.includes('normal, oak, willow, maple, yew and magic')));assert.ok(list.some(m=>m.includes('floor arrows disappear')));}
+  await join(a);assert.match(calls[0].filter(row=>row[0]===554).at(-1).at(-1),/ammunition, runes and charges you use are not given back/);
 });
 
 for(const[profile,weapon]of BOW_PROFILES)test(`standard-bow native ordinary shot uses canonical ${profile} profile`,async t=>{
@@ -5436,32 +5428,22 @@ test('standard-bow registry aliases retain ordinary support through actual nativ
   const shot=await bowFire(t,a,b);assert.equal(shot.after,3);bowImpacts(shot.delay+1);assert.equal(bowFloor(game,bowItem('IRON_ARROW')).length,1);
 });
 
-for(const[weapon,ammo]of[['CRYSTAL_BOW_FULL',null],['BRONZE_KNIFE',null],['DARK_BOW','IRON_ARROW'],['RUNE_CROSSBOW','BRONZE_BOLTS'],['TOXIC_BLOWPIPE',null],['CRAWS_BOW',null]])test(`standard-bow unsupported ${weapon} native Attack refuses before spending`,async()=>{
+for(const[weapon,ammo]of[['BRONZE_KNIFE',null],['DARK_BOW','IRON_ARROW'],['RUNE_CROSSBOW','BRONZE_BOLTS'],['BRONZE_CROSSBOW','BRONZE_BOLTS']])test(`Ranging allowed takes any Ranged weapon: ${weapon}`,async()=>{
   const{a,b,game}=await bowGame();
-  if(weapon==='CRYSTAL_BOW_FULL'){
-    // Supplied eligibility checkpoint, not forced equipment: the shared canonical
-    // loader also installs this historical bow's noncombat Agility requirement.
-    const {EquipmentRequirements}=require('../dist/game/model/equipment/EquipmentRequirements');
-    const definition=core.ItemDefinition.forId(bowItem(weapon)),skills=a.getSkillManager();
-    const unmet=EquipmentRequirements.getUnmet(a,definition);
-    assert.deepEqual(unmet,{label:'Agility',level:50},'real equip prerequisite before the native Wield request');
-    assert.equal(definition.getRequirements()[core.Skill.AGILITY.getIndex()],50);
-    assert.equal(skills.getMaxLevel(core.Skill.AGILITY),1);
-    skills.setMaxLevels(core.Skill.AGILITY,50,false);skills.setCurrentLevel(core.Skill.AGILITY,50,false);
-    assert.equal(EquipmentRequirements.getUnmet(a,definition),null,'eligible supplied actor still uses native equip');
-    console.log('STANDARD_BOW_EQUIP_PREREQUISITE '+JSON.stringify({weapon,unmet,baseAgility:skills.getMaxLevel(core.Skill.AGILITY)}));
-  }
-  await bowEquip(a,weapon,ammo);bowPlace(a,b,game);const messages=messagesOf(a);
-  await bowRefused(a,b);assert.equal(bowFloor(game,bowItem('IRON_ARROW')).length,0);
-  assert.ok(messages.some(m=>m.includes('TSPS Ranging supports')),'actionable supported-family refusal');
+  await bowEquip(a,weapon,ammo);bowPlace(a,b,game);
+  const method=CombatFactory.getMethod(a);assert.equal(method.type(),core.CombatType.RANGED);
+  assert.equal(game.area.canAttack(a,b,method),true);
+  const hits=[],add=CombatFactory.addPendingHit;
+  replaceFixtureMethod(CombatFactory,'addPendingHit',hit=>{if(hit.getAttacker()===a&&hit.getTarget()===b)hits.push(hit);return add.call(CombatFactory,hit);});
+  bowTurns=true;try{await bowAttackInput(a,b);for(let n=0;n<24&&!hits.length;n++)tick();}finally{bowTurns=false;a.getCombat().reset();}
+  assert.ok(hits.length>0,'the real attack is launched');
 });
 
-test('standard-bow loaded quiver resolver cannot bypass actual equipped-ammunition boundary',async()=>{
+test('Ranging allowed fires a loaded quiver',async t=>{
   const{a,b,game}=await bowGame();await bowEquip(a,'SHORTBOW',null);await tEquip(a,bowItem('DIZANAS_QUIVER'),core.Equipment.CAPE_SLOT);
-  // Supplied player-owned loaded state, resolved and spent only by the real quiver plugin.
   a.setAttribute('dizanas-quiver',{id:bowItem('IRON_ARROW'),amount:7});bowPlace(a,b,game);
-  assert.equal(core.Ammunition.firesFromAmmoSlot(a),false);const before=structuredClone(a.getAttribute('dizanas-quiver'));
-  await bowRefused(a,b);assert.deepEqual(a.getAttribute('dizanas-quiver'),before);assert.equal(bowFloor(game,bowItem('IRON_ARROW')).length,0);
+  assert.equal(core.Ammunition.firesFromAmmoSlot(a),false);
+  assert.equal(CombatFactory.canAttackByPolicy(a,b,CombatFactory.RANGED_COMBAT),CanAttackResponse.CAN_ATTACK);
 });
 
 for(const ammo of[null,'RUNE_ARROW'])test(`standard-bow missing or incompatible ${ammo} ammunition refuses without expenditure`,async()=>{
@@ -5470,13 +5452,15 @@ for(const ammo of[null,'RUNE_ARROW'])test(`standard-bow missing or incompatible 
   assert.ok(messages.some(m=>/suitable arrows|no ammo|can't use that ammo/i.test(m)),'canonical quiver compatibility refusal');
 });
 
-test('standard-bow ranged special button and injected prearmed swing both refuse without energy or arrows',async()=>{
+test('a Ranged special follows the special attacks and Ranging terms',async()=>{
   const{a,b,game}=await bowGame({specialattacks:0});await bowEquip(a,'MAGIC_SHORTBOW');bowPlace(a,b,game);
-  const messages=messagesOf(a),before=resources(a);await nativeButton(a,'orbs:specbutton');
-  assert.equal(a.isSpecialActivated(),false);assert.equal(a.getSpecialPercentage(),100);assert.deepEqual(contents(a.getEquipment()),before.equipment);
-  assert.ok(messages.some(m=>m.includes('Ranged special attacks are unavailable')));
-  a.setSpecialActivated(true);await bowRefused(a,b);assert.equal(a.getSpecialPercentage(),100);assert.equal(bowAmount(a),4);
-  a.setSpecialActivated(false);assert.equal(CombatFactory.canAttackByPolicy(a,b,CombatFactory.RANGED_COMBAT),CanAttackResponse.CAN_ATTACK);
+  await nativeButton(a,'orbs:specbutton');assert.equal(a.isSpecialActivated(),true,'allowed with Ranging and specials allowed');
+  assert.equal(CombatFactory.canAttackByPolicy(a,b,CombatFactory.getMethod(a)),CanAttackResponse.CAN_ATTACK);
+  game.finish(null);for(const p of[a,b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));a.setSpecialActivated(true);
+  const barred=await negotiate(a,b);await join(a);await join(b);completePreparation(barred);
+  assert.equal(barred.rules.ranged,1);assert.equal(a.isSpecialActivated(),false,'an armed special the terms forbid is disarmed at the portal');
+  const lines=messagesOf(a);await nativeButton(a,'orbs:specbutton');assert.equal(a.isSpecialActivated(),false);assert.equal(a.getSpecialPercentage(),100);
+  assert.ok(lines.includes('Ranging is disabled'));
 });
 
 test('standard-bow inherited Disabled option melee and magic controls retain negotiated policy',async()=>{
@@ -5558,7 +5542,7 @@ test('standard-bow actual lethal ranged impact preserves victim supplies through
   assert.deepEqual(carriedItems(b),kept);assert.equal(bowAmount(a),3);assert.equal(bowAmount(b),5);
   assert.equal(bowFloor(game,bowItem('IRON_ARROW')).length,1);
   await bowRefused(a,b);assert.equal(bowAmount(a),3,'jailed opponent cannot be shot again');
-  await jailExit(b,game);assert.equal(game.fighters.has(b),true);assert.equal(game.jailed.has(b),false);assert.deepEqual(carriedItems(b),kept);
+  await jailReturn(b,game);assert.equal(game.fighters.has(b),true);assert.equal(game.jailed.has(b),false);assert.deepEqual(carriedItems(b),kept);
   game.finish(null);tick(3);assert.deepEqual(carriedItems(b),kept);assert.equal(bowAmount(a),3);assert.equal(bowFloor(game,bowItem('IRON_ARROW')).length,0);
 });
 
@@ -5588,7 +5572,7 @@ test('standard-bow owner death during flight retains paid stack and suppresses r
   const hit=new core.PendingHit(b,a,CombatFactory.RANGED_COMBAT,{damage:a.getHitpoints(),rollAccuracy:false,handleAfterHitEffects:false,experience:false,delay:0});
   CombatFactory.addPendingHit(hit);core.World.processCycle++;require('../dist/game/content/combat/hit/HitQueue').HitQueue.processAll(C.now());
   assert.equal(a.getHitpoints(),0);bowImpacts(shot.delay+10);assert.equal(game.jailed.has(a),true);assert.deepEqual(carriedItems(a),remaining);
-  assert.equal(bowAmount(a),3);assert.equal(bowFloor(game,id).length,1);await jailExit(a,game);assert.equal(game.fighters.has(a),true);
+  assert.equal(bowAmount(a),3);assert.equal(bowFloor(game,id).length,1);await jailReturn(a,game);assert.equal(game.fighters.has(a),true);
   assert.deepEqual(carriedItems(a),remaining);assert.equal(bowAmount(a),3);
 });
 
@@ -5766,32 +5750,27 @@ function mTome(p,element,charges=2,special=false){
   return{item,definition,Common};
 }
 
-mTest('five-choice native writer, Standard/Disabled reader, operation, offer revision and confirmation terms',async t=>{
-  mInstall();const a=actor(true),b=actor(true);channel(a);channel(b);const lines=messagesOf(a),scripts=scriptCalls(a),sender=a.getPacketSender();
-  const display=[],flags=[],sendDisplay=sender.sendInterfaceDisplayState.bind(sender),sendFlags=sender.sendInterfaceFlagsRange.bind(sender);
-  t.mock.method(sender,'sendInterfaceDisplayState',(uid,hide)=>{display.push([uid,hide]);return sendDisplay(uid,hide);});
+mTest('five Magic choices: native writer, operation, offer revision and confirmation terms',async t=>{
+  mInstall();const a=actor(true),b=actor(true);channel(a);channel(b);const scripts=scriptCalls(a),sender=a.getPacketSender();
+  const flags=[],sendFlags=sender.sendInterfaceFlagsRange.bind(sender);
   t.mock.method(sender,'sendInterfaceFlagsRange',(uid,first,last,mask)=>{flags.push([uid,first,last,mask]);return sendFlags(uid,first,last,mask);});
-  await challenge(a,b);await challenge(b,a);const session=C.negotiations.get(a);
-  assert.ok(display.some(x=>x[0]===C.uid('clanwars_setup:magic')&&x[1]===false),'actual native Magic row is visible before selecting');
+  await challenge(a,b);await challenge(b,a);const session=C.negotiations.get(a),bit=()=>sender.getVarbit(core.CacheDefinitions.getVarbitId('clanwars_magic'));
   assert.ok(flags.some(x=>x[0]===C.uid('clanwars_setup:dropdown_magic')&&x[1]===1&&x[2]===5&&x[3]===2));
-  assert.equal(session.rules.magic,4);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);
-  const revision=session.revision;await nativeButton(a,'clanwars_setup:dropdown_magic',1,2);
-  assert.equal(session.rules.magic,1);assert.equal(session.revision,revision+1);assert.equal(session.accepted.size,0);
-  assert.equal(sender.getVarbit(core.CacheDefinitions.getVarbitId('clanwars_magic')),1);
-  for(const slot of[1,0,6,65535]){
-    await nativeButton(a,'clanwars_setup:dropdown_magic',1,slot);assert.equal(session.rules.magic,1);assert.equal(session.revision,revision+1);
-    assert.equal(sender.getVarbit(core.CacheDefinitions.getVarbitId('clanwars_magic')),1);
+  assert.equal(session.rules.magic,0);await click(a,'clanwars_setup:accept');assert.equal(session.accepted.has(a),true);
+  let revision=session.revision;
+  for(const choice of[1,2,3,4,0]){
+    await nativeButton(a,'clanwars_setup:dropdown_magic',1,choice+1);
+    assert.equal(session.rules.magic,choice);assert.equal(session.revision,++revision);assert.equal(session.accepted.size,0);assert.equal(bit(),choice);
   }
-  await nativeButton(a,'clanwars_setup:dropdown_magic',2,5);assert.equal(session.rules.magic,1,'native OP2 cannot change Standard to Disabled');
-  assert.equal(PM.emitInterfaceActionClick({player:a,buttonId:C.uid('clanwars_setup:dropdown_magic'),groupId:C.group('clanwars_setup'),childId:C.uid('clanwars_setup:dropdown_magic')&65535,slot:5,handled:false}),false,'actual dispatcher refuses a missing action before the feature reader');
-  assert.equal(session.rules.magic,1,'missing actual operation is failclosed');
-  await nativeButton(a,'clanwars_setup:dropdown_magic',1,5);assert.equal(session.rules.magic,4);
-  await nativeButton(a,'clanwars_setup:dropdown_magic',1,2);assert.equal(session.rules.magic,1);tick(9);
+  await nativeButton(a,'clanwars_setup:dropdown_magic',1,2);revision++;
+  for(const[op,slot]of[[1,2],[1,0],[1,6],[1,65535],[2,5]]){
+    await nativeButton(a,'clanwars_setup:dropdown_magic',op,slot);assert.equal(session.rules.magic,1);assert.equal(session.revision,revision);assert.equal(bit(),1);
+  }
+  tick(9);
   await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');assert.equal(session.confirmRevision,session.revision);
-  const terms=scripts.findLast(row=>row[0]===554)?.[2];assert.match(terms,/20 strike/);assert.match(terms,/empty offhand or an elemental tome/);assert.match(terms,/not restored/);assert.match(terms,/queued battle hits without refund/);
+  const terms=scripts.findLast(row=>row[0]===554)?.[2];assert.ok(terms.includes('Only the standard spellbook is allowed.'));
   tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);await join(a);await join(b);
-  assert.ok(scripts.some(row=>row[0]===554&&row[1]===1&&/20 strike/.test(row[2])),'actual native joining repeats the same bounded terms');
-  assert.ok(lines.some(s=>s.includes('Other combat spells')));assert.ok(lines.some(s=>s.includes('not restored')));
+  assert.ok(scripts.some(row=>row[0]===554&&row[1]===1&&row[2]===terms),'the portal asks with the same terms');
 });
 
 for(const element of M_ELEMENTS)for(const family of M_FAMILIES)mTest('ordinary '+element+' '+family+' native cast pays once, queues canonical context and lands',async t=>{
@@ -5805,41 +5784,6 @@ for(const name of mStaffNames())mTest('basic/elemental staff family '+name+' equ
   const air=f.a.getInventory().getAmount(I.AIR_RUNE),mind=f.a.getInventory().getAmount(I.MIND_RUNE);
   const hit=await mFire(f);const suppliesAir=name==='STAFF_OF_AIR'||name==='AIR_BATTLESTAFF'||name==='MYSTIC_AIR_STAFF'||/^(MYSTIC_)?(SMOKE|MIST|DUST)_/.test(name);
   assert.equal(f.a.getInventory().getAmount(I.AIR_RUNE),air-(suppliesAir?0:1));assert.equal(f.a.getInventory().getAmount(I.MIND_RUNE),mind-1);mLand(f,hit);
-});
-
-mTest('actual registered staff aliases retain their unsupported canonical-family refusal',async t=>{
-  const f=await mGame(t),bases=new Set(mStaffNames().map(n=>core.ItemIdentifiers[n]));
-  // Read the already-registered canonical LMS mapping. Do not register a supplied alias.
-  const canonicalRow=id=>{
-    const type=core.CacheDefinitions.getItem(id);
-    return{id,name:type?.name,model:type?.model,wearPos:type?.wearPos,category:type?.category,inventoryActions:type?.inventoryActions};
-  };
-  const registered=[...core.CacheDefinitions.getObjNames()].map(([id,gameval])=>({id,gameval,base:core.ItemAliases.baseOf(id)})).filter(row=>row.base!=null);
-  const candidates=registered.filter(row=>bases.has(row.base));
-  const staffLike=registered.filter(row=>/staff|wand/i.test(core.CacheDefinitions.getItem(row.base)?.name??''));
-  console.log('MAGIC_ALIAS_DISCOVERY '+JSON.stringify({registeredCount:registered.length,
-    supportedCanonicalStaves:[...bases].map(canonicalRow),
-    supportedBaseCandidates:candidates.map(row=>({...row,item:canonicalRow(row.id),canonicalBase:canonicalRow(row.base)})),
-    registeredStaffLike:staffLike.map(row=>({...row,item:canonicalRow(row.id),canonicalBase:canonicalRow(row.base)}))}));
-  // Diagnostic job6af830ec returned no supported-base alias before action
-  // filtering. The real ten staff/wand copies have no admitted generic base. The
-  // Standard exact-id additions do not admit their LMS aliases. Test those real
-  // native refusals; never manufacture a supported alias witness.
-  assert.equal(candidates.length,0,'this active cache has no registered alias of the admitted staff family');
-  const expected=[['br_ancient_staff','ANCIENT_STAFF'],['br_beginner_wand','BEGINNER_WAND'],
-    ['br_apprentice_wand','APPRENTICE_WAND'],['br_master_wand','MASTER_WAND'],['br_sotd','STAFF_OF_THE_DEAD'],
-    ['br_zuriels_staff','ZURIELS_STAFF'],['br_kodai_wand','KODAI_WAND'],['br_barrows_ahrim_weapon','AHRIMS_STAFF'],
-    ['br_nightmare_staff_volatile','VOLATILE_NIGHTMARE_STAFF'],['br_purging_staff','PURGING_STAFF']];
-  assert.deepEqual(staffLike.map(row=>[row.gameval,row.base]),expected.map(([name,base])=>[name,core.ItemIdentifiers[base]]),
-    'actual canonical registration matches the observed current-cache unsupported staff copies');
-  for(const row of staffLike){
-    assert.equal(row.id,core.CacheDefinitions.getObjId(row.gameval));assert.equal(bases.has(row.base),false);
-    assert.ok(core.CacheDefinitions.getItem(row.id).inventoryActions.includes('Wield'));
-    await mEquip(f.a,row.id);const before=resources(f.a),hp=f.b.getHitpoints();
-    await mSpell(f.a,f.b,'WIND_STRIKE');tick(10);
-    assert.deepEqual(resources(f.a),before,'unsupported alias cannot spend runes, charges or equipment');
-    assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
-  }
 });
 
 mTest('native autocast selector and Attack genuinely repeat ordinary paid spells without direct canCast',async t=>{
@@ -5933,22 +5877,21 @@ for(const refusal of['missing-runes','pouch-shortfall','low-level','wrong-book',
   assert.deepEqual(mInventory(f.a),before);assert.equal(book.Common.read(book.item).charges,charges);assert.deepEqual(Pouch.slots(f.a),pouch);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);
 });
 
-for(const name of['BIND','SNARE','ENTANGLE','CONFUSE','IBAN_BLAST','MAGIC_DART','TELE_BLOCK','ICE_BARRAGE','UNDEAD_GRASP'])mTest('canonical combat spell '+name+' preserves its current Standard support boundary',async t=>{
+for(const name of['BIND','SNARE','ENTANGLE','CONFUSE','IBAN_BLAST','MAGIC_DART','TELE_BLOCK','ICE_BARRAGE','UNDEAD_GRASP'])mTest('canonical combat spell '+name+' needs its own staff, runes or book under Standard',async t=>{
   const added=['BIND','SNARE','ENTANGLE','CONFUSE'].includes(name);if(added)cInstall();const f=await mGame(t),before=resources(f.a);
   if(!added){await mSpell(f.a,f.b,name);tick(10);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);return;}
   const stats=cStats(f.b),trace=fTrace(t,f.b),cost=mCost(f.a,core.CombatSpells[name]),amounts=mAmounts(f.a,cost),hit=await mFire(f,name);bStop(f);mPaid(f.a,cost,amounts);mLand(f,hit);
   cAssertStats(f.b,stats,C_CURSES[name],5);if(name==='CONFUSE')fNoNewEffects(trace);else bTimerOracle(trace,B_ROWS.find(row=>row[0]===name)[6]);
 });
 
-for(const name of['DRAGON_DAGGER','ANCIENT_STAFF','SLAYERS_STAFF_E_','STAFF_OF_THE_DEAD','TOXIC_STAFF_OF_THE_DEAD','KODAI_WAND','TWINFLAME_STAFF'])mTest('unsupported casting weapon '+name+' cannot pay an ordinary spell',async t=>{
-  const f=await mGame(t);if(name==='SLAYERS_STAFF_E_')sLevels(f.a);await mEquip(f.a,core.ItemIdentifiers[name]);const before=resources(f.a);
-  await mSpell(f.a,f.b,'WIND_STRIKE');tick(10);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);
+for(const name of['DRAGON_DAGGER','ANCIENT_STAFF','SLAYERS_STAFF_E_','STAFF_OF_THE_DEAD','TOXIC_STAFF_OF_THE_DEAD','KODAI_WAND','TWINFLAME_STAFF'])mTest('any weapon may cast: '+name,async t=>{
+  const f=await mGame(t);if(name==='SLAYERS_STAFF_E_')sLevels(f.a);await mEquip(f.a,core.ItemIdentifiers[name]);
+  const hit=await mFire(f);assert.equal(hit.getSpell(),core.CombatSpells.WIND_STRIKE);
 });
 
-mTest('ordinary unsupported shield refuses casting but its melee equipment remains intact',async t=>{
-  const f=await mGame(t);await mEquip(f.a,core.ItemIdentifiers.BRONZE_KITESHIELD,core.Equipment.SHIELD_SLOT);const before=resources(f.a);
-  await mSpell(f.a,f.b,'WIND_STRIKE');tick(10);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);
-  assert.equal(f.game.area.canAttack(f.a,f.b,CombatFactory.MELEE_COMBAT),true);
+mTest('any shield may be worn to cast',async t=>{
+  const f=await mGame(t);await mEquip(f.a,core.ItemIdentifiers.BRONZE_KITESHIELD,core.Equipment.SHIELD_SLOT);const cost=mCost(f.a,core.CombatSpells.WIND_STRIKE),before=mAmounts(f.a,cost);
+  const hit=await mFire(f);mPaid(f.a,cost,before);mLand(f,hit);
 });
 
 mTest('powered trident native Attack refuses the actual resolver before spending a charge',async t=>{
@@ -5959,21 +5902,24 @@ mTest('powered trident native Attack refuses the actual resolver before spending
   await wire(f.a,frame);tick(10);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);
 });
 
-for(const term of[0,1,2])mTest('actual four Power of Death activation producers remain deferred at special term '+term,async t=>{
-  const f=await mGame(t,{rules:{specialattacks:term}}),power='power-of-death:until';
+for(const term of[0,1,2])mTest('Power of Death on its four staves follows special attacks term '+term,async t=>{
+  const f=await mGame(t,{rules:{specialattacks:term}}),power='power-of-death:until',lines=messagesOf(f.a);
   for(const name of['STAFF_OF_THE_DEAD','TOXIC_STAFF_OF_THE_DEAD','STAFF_OF_LIGHT','STAFF_OF_BALANCE']){
-    await mEquip(f.a,core.ItemIdentifiers[name]);const before=resources(f.a);await nativeButton(f.a,'orbs:specbutton');
-    assert.deepEqual(resources(f.a),before);assert.equal(f.a.isSpecialActivated(),false);assert.equal(f.a.getAttribute(power)==null,true);assert.equal(f.trace.commits.length,0);
+    await mEquip(f.a,core.ItemIdentifiers[name]);f.a.setSpecialPercentage(100);f.a.setAttribute(power,null);tick(3);
+    const before=resources(f.a);await nativeButton(f.a,'orbs:specbutton');
+    if(term===0){assert.equal(f.a.getSpecialPercentage(),0,name);assert.ok(f.a.getAttribute(power)>0);}
+    else{assert.deepEqual(resources(f.a),before);assert.equal(f.a.getAttribute(power)==null,true);assert.match(lines.at(-1),T_REFUSALS[term]);}
+    assert.equal(f.a.isSpecialActivated(),false);assert.equal(f.trace.commits.length,0);
   }
 });
 
-mTest('magical damaging-special activation and prearmed entry refuse without consuming energy',async t=>{
-  const api=PM.createApi('ClanWarsMMagicalSpecialProducer');require('../plugins/combat/specials/VolatileNightmareStaff.SpecialAttack')(api);
-  const f=await mGame(t,{beforeEntry:async a=>{await mEquip(a,core.ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF);a.setSpecialActivated(true);}});
-  assert.equal(f.a.isSpecialActivated(),false,'actual entry disarms the supplied prearmed magical toggle');
-  const before=resources(f.a),events=tEffectTrace(t,f.a);await nativeButton(f.a,'orbs:specbutton');
-  assert.deepEqual(resources(f.a),before);assert.equal(f.a.isSpecialActivated(),false);assert.ok(events.events.some(e=>e.result&&/magical specials/i.test(e.result)));
-  assert.equal(events.animations.length,0);assert.equal(events.graphics.length,0);
+for(const magic of[1,3])mTest('a weapon\'s magical special with Magic '+magic,async t=>{
+  const api=PM.createApi('ClanWarsMMagicalSpecialProducer'+magic);require('../plugins/combat/specials/VolatileNightmareStaff.SpecialAttack')(api);
+  const f=await mGame(t,{rules:{magic},beforeEntry:async a=>{await mEquip(a,core.ItemIdentifiers.VOLATILE_NIGHTMARE_STAFF);a.setSpecialActivated(true);}}),lines=messagesOf(f.a);
+  assert.equal(f.a.isSpecialActivated(),magic===1,'the portal disarms it only where the terms leave no magical combat for it');
+  if(magic===1)return;
+  const before=resources(f.a);await nativeButton(f.a,'orbs:specbutton');
+  assert.deepEqual(resources(f.a),before);assert.equal(f.a.isSpecialActivated(),false);assert.equal(lines.at(-1),'Only the Bind, Snare and Entangle spells are allowed.');
 });
 
 mTest('Standard preserves the actual native melee special path',async t=>{
@@ -6035,7 +5981,7 @@ mTest('actual fired lethal spell protects remaining carried items and returns th
   const inventory=mInventory(f.b);f.b.setHitpoints(1);const hit=await mFire(f);mLand(f,hit);
   for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true,'real cast and death task reach jail');
   assert.deepEqual(mInventory(f.b),inventory);assert.equal(Pouch.amountOf(f.b,I.MIND_RUNE),12);assert.equal(f.game.fighters.has(f.b),false);const score=[0,0];score[f.game.members.get(f.a)]=1;assert.deepEqual(f.game.kills,score);
-  await jailExit(f.b,f.game);
+  await jailReturn(f.b,f.game);
   assert.equal(f.game.fighters.has(f.b),true);assert.deepEqual(mInventory(f.b),inventory);assert.equal(Pouch.amountOf(f.b,I.MIND_RUNE),12);assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(hit),false);
 });
 
@@ -6045,9 +5991,9 @@ mTest('entry and rejoin clear foreign incoming generation while preserving owner
   const foreign=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:3,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(foreign);
   queue.addPendingDamage([new core.HitDamage(1,core.HitMask.RED).setSource(a)]);await join(a);await join(b);
   assert.ok(queue.getIncomingGeneration()>generation);assert.equal(queue.hasPendingHit(foreign),false);assert.equal(queue.getQueuedDamage(),1,'owner self pending damage survives the entry cancellation');magicTurns=true;tick();assert.equal(a.getHitpoints(),98,'the retained self damage is then processed rather than refunded');
-  completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);const before=queue.getIncomingGeneration();
+  completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);a.moveTo(game.area.at(game.layout.jails[game.members.get(a)]));a.setNeedsPlacement(false);const before=queue.getIncomingGeneration();
   const next=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:3,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(next);
-  assert.equal(game.rejoin(a),true,'explicit existing jail-state setup exercises the actual rejoin owner');assert.ok(queue.getIncomingGeneration()>before);assert.equal(queue.hasPendingHit(next),false);
+  await jailReturn(a,game);assert.equal(game.fighters.has(a),true);assert.ok(queue.getIncomingGeneration()>before);assert.equal(queue.hasPendingHit(next),false);
 });
 
 mTest('native MagicDisabled control refuses ordinary casts and preserves default entry queue behavior',async t=>{
@@ -6089,12 +6035,9 @@ mTest('explicit supplied ray obstruction prevents payment and restoring the real
   ray.mock.restore();mPosition(f.game,f.a,f.b);const hit=await mFire(f);mLand(f,hit);
 });
 
-mTest('current supplied gear and later native selection are rechecked before a queued cast pays',async t=>{
-  const f=await mGame(t);f.a.getCombat().setAttackDelay(8);await mSpell(f.a,f.b,'WIND_STRIKE');tick();assert.equal(f.trace.commits.length,0);
-  const before=mInventory(f.a);f.a.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]=new core.Item(core.ItemIdentifiers.ANCIENT_STAFF);
-  tick(12);assert.deepEqual(mInventory(f.a),before);assert.equal(f.trace.commits.length,0);
-  f.a.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]=new core.Item(-1);f.a.getCombat().setAttackDelay(8);
-  await mSpell(f.a,f.b,'WIND_STRIKE');await mSpell(f.a,f.b,'TELEBLOCK','Tele Block');tick(12);assert.deepEqual(mInventory(f.a),before);assert.equal(f.trace.commits.length,0);
+mTest('a later native selection replaces the queued cast and is checked on its own',async t=>{
+  const f=await mGame(t);const before=mInventory(f.a);f.a.getCombat().setAttackDelay(8);
+  await mSpell(f.a,f.b,'WIND_STRIKE');await mSpell(f.a,f.b,'TELEBLOCK','Tele Block');tick(12);assert.deepEqual(mInventory(f.a),before,'no law runes for Tele Block');assert.equal(f.trace.commits.length,0);
   const hit=await mFire(f);mLand(f,hit);
 });
 
@@ -6283,7 +6226,7 @@ for(const offerer of[0,1])test(`native F checkbox captain${offerer} decoded bit1
   await click(other,'clanwars_setup:accept');assert.equal(session.accepted.has(other),false,'nine-tick opponent delay remains');
   tick(9);await click(other,'clanwars_setup:accept');assert.equal(session.accepted.has(other),true);
   const revision=session.revision;
-  for(const[op,slot]of [[2,0],[1,65535],[1,1],[1,2],[1,3],[1,6],[1,9],[1,12],[1,14]]){
+  for(const[op,slot]of [[2,0],[1,65535],[1,1],[1,2],[1,14],[1,15]]){
     // Model the client optimistic packed-bit change; authoritative resend must undo it.
     C.bit(chosen,'clanwars_freezing',0);
     await nativeButton(chosen,'clanwars_setup:other',op,slot);
@@ -6295,11 +6238,11 @@ for(const offerer of[0,1])test(`native F checkbox captain${offerer} decoded bit1
   await click(chosen,'clanwars_setup:other',0);assert.equal(session.rules.freezing,0);
   await click(chosen,'clanwars_setup:other',0);assert.equal(session.rules.freezing,1);
   tick(9);await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');
-  for(const calls of scripts)assert.match(calls.filter(([id])=>id===554).at(-1)[2],/TSPS policy.*active fighters ignore new freezes/);
+  for(const calls of scripts)assert.match(calls.filter(([id])=>id===554).at(-1)[2],/Ignore freezing/);
   tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');
   const game=C.channelGames.get(C.channel(a).key);assert.equal(game.rules.freezing,1);assert.equal(Object.isFrozen(game.rules),true);
   for(const p of players)await join(p);
-  for(const calls of scripts)assert.match(calls.filter(([id])=>id===554).at(-1)[2],/Existing freezes.*not removed.*Damage, poison and special-attack costs still apply/);
+  for(const calls of scripts)assert.match(calls.filter(([id])=>id===554).at(-1)[2],/Ignore freezing/);
   assert.equal(game.rules.freezing,1);
 });
 
@@ -6424,7 +6367,6 @@ mTest('Ignore freezing retains finite Standard payment and vetoes a newly permit
   assert.equal(b.getHitpoints(),hp);assert.equal(trace.attempts.length,1);fNoNewEffects(trace);tick(10);
   const elemental=mCost(a,core.CombatSpells.WIND_STRIKE),amounts=mAmounts(a,elemental),hit=await mFire(f);bStop(f);mPaid(a,elemental,amounts);mLand(f,hit);
   assert.ok(b.getHitpoints()<hp);assert.equal(f.trace.commits.length,2);assert.equal(trace.attempts.length,1);fNoNewEffects(trace);assert.equal(game.area.canFreeze(b),false);
-  assert.match(require('../plugins/minigames/clanwars/Rules.ClanWars').summary(game.rules),/discard queued battle hits without refund/);
 });
 
 // B: finite Binding-only native casts. Cache declarations come from immutable
@@ -6455,7 +6397,7 @@ function bMetadata(row){
 }
 // These declarations share group218; their canonical spellbook is checked at the actual hook, not inferred from the group.
 const B_UTILITY={
-  'Bones to Bananas':[3280,20,15], 'High Level Alchemy':[3303,47,55],
+  'Bones to Bananas':[3280,20,15], 'Bones to Peaches':[6884,53,60], 'High Level Alchemy':[3303,47,55],
   'Cure Other':[9110,114,68], 'Cure Me':[9113,118,71], 'Varrock Teleport':[3286,26,25],
 };
 function bUtilityMetadata(name){
@@ -6478,31 +6420,33 @@ function bTimerOracle(trace,ticks){
 }
 for(const offerer of[0,1])mTest('B native3 captain'+offerer+' full offer acceptance confirmation and join',async t=>{
   bInstall();const a=actor(true),b=actor(true);channel(a);channel(b);await challenge(a,b);await challenge(b,a);
-  const session=C.negotiations.get(a),players=[a,b],p=players[offerer],scripts=scriptCalls(p),lines=messagesOf(p);
+  const session=C.negotiations.get(a),players=[a,b],p=players[offerer],scripts=scriptCalls(p);
   await click(a,'clanwars_setup:accept');const revision=session.revision;
   await nativeButton(p,'clanwars_setup:dropdown_magic',1,4);
   assert.equal(session.rules.magic,3);assert.equal(session.revision,revision+1);assert.equal(session.accepted.size,0);
   assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_magic')),3);
-  for(const slot of[1,0,6,65535]){await nativeButton(p,'clanwars_setup:dropdown_magic',1,slot);assert.equal(session.rules.magic,3);assert.equal(session.revision,revision+1);}
+  for(const slot of[0,6,65535]){await nativeButton(p,'clanwars_setup:dropdown_magic',1,slot);assert.equal(session.rules.magic,3);assert.equal(session.revision,revision+1);}
   await nativeButton(p,'clanwars_setup:dropdown_magic',2,5);assert.equal(session.rules.magic,3);
   tick(9);await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');
   assert.equal(session.confirmRevision,session.revision);const terms=scripts.findLast(x=>x[0]===554)[2];
-  assert.match(terms,/Bind, Snare and Entangle/);assert.match(terms,/utility spells/);assert.match(terms,/queued incoming and still-queued outgoing/);assert.match(terms,/pre-entry hits/);
+  assert.ok(terms.includes('Only the Bind, Snare and Entangle spells are allowed.'));
   tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.magic,3);
-  await join(a);await join(b);assert.ok(scripts.some(x=>x[0]===554&&x[1]===1&&x[2]===terms));assert.ok(lines.some(x=>/including utility spells/.test(x)));
+  await join(a);await join(b);assert.ok(scripts.some(x=>x[0]===554&&x[1]===1&&x[2]===terms));
 });
-for(const melee of[0,1])for(const ranged of[0,1])for(const magic of[1,3,4])mTest(`B native style copy ${melee}/${ranged}/${magic}`,async t=>{
-  bInstall();const a=actor(true),b=actor(true);channel(a);channel(b);const scripts=scriptCalls(a),lines=messagesOf(a),titles=[];
-  const sender=a.getPacketSender(),real=sender.sendString.bind(sender);t.mock.method(sender,'sendString',(text,uid)=>{if(uid===C.uid('clanwars_setup:title'))titles.push(text);return real(text,uid);});
-  const game=await negotiate(a,b,2,1,{magic,melee,ranged});await join(a);await join(b);
-  const terms=scripts.filter(x=>x[0]===554).map(x=>x[2]);assert.ok(terms.length>=2);for(const text of terms){
-    if(melee===1&&ranged===1&&magic===4)assert.match(text,/No new player combat/);else assert.doesNotMatch(text,/No new player combat/);
-    if(magic===3){assert.match(text,/Binding.only/);assert.match(text,/utility spells/);assert.match(text,/still-queued outgoing/);}
-  }
-  if(melee===1&&magic===3){assert.ok(titles.some(x=>/binding spells/.test(x)));assert.equal(lines.some(x=>/No new player combat is enabled/.test(x)),false);}
-  assert.equal(game.rules.magic,magic);
-});
-for(const row of B_ROWS)for(const accurate of[true,false])for(const freezing of[0,1])mTest(`B ${row[0]} native accurate${accurate} Ignore${freezing}`,async t=>{
+// Enums 914, 916 and 918, as the confirm screen prints them.
+const STYLE_TEXT={melee:['Melee combat is allowed.','Melee combat is disabled.'],ranged:['Ranging is allowed','Ranging is disabled'],
+  magic:['All spellbooks are allowed.','Only the standard spellbook is allowed.','Only the classic standard F2P spells are allowed. (This excludes Snare)','Only the Bind, Snare and Entangle spells are allowed.','No magical combat is allowed.']};
+for(const melee of[0,1])for(const ranged of[0,1])for(const magic of[0,1,2,3,4]){
+  if(melee===1&&ranged===1&&magic>=3)continue; // no battle left: see the refused combinations
+  mTest(`B native style copy ${melee}/${ranged}/${magic}`,async()=>{
+    bInstall();const a=actor(true),b=actor(true);channel(a);channel(b);const scripts=scriptCalls(a);
+    const game=await negotiate(a,b,2,1,{magic,melee,ranged});await join(a);await join(b);
+    const terms=scripts.filter(x=>x[0]===554).map(x=>x[2]);assert.ok(terms.length>=2);
+    for(const text of terms)for(const[key,value]of Object.entries({melee,ranged,magic}))assert.ok(text.includes(STYLE_TEXT[key][value]),key);
+    assert.deepEqual([game.rules.melee,game.rules.ranged,game.rules.magic],[melee,ranged,magic]);
+  });
+}
+for(const row of B_ROWS)for(const accurate of[true,false])for(const freezing of[0])mTest(`B ${row[0]} native accurate${accurate} Ignore${freezing}`,async t=>{
   const f=await bGame(t,{rules:{freezing}});bMetadata(row);magicRollControl=e=>{if(e.attacker===f.a&&e.target===f.b){e.forceAccurate=accurate;e.forceMaxHit=true;}};
   // Supplied hit-damage branch, not a measurement of natural splash probability.
   const controlledSplashes=[];
@@ -6551,16 +6495,15 @@ for(const row of B_ROWS)mTest(`B ${row[0]} inventory pouch and staff canonical p
   const hit=await mFire(f,row[0]);bStop(f);assert.equal(Pouch.amountOf(f.a,I.NATURE_RUNE),10-natureCost);assert.equal(f.a.getInventory().getAmount(I.WATER_RUNE),water);assert.equal(f.a.getInventory().getAmount(I.EARTH_RUNE),earth-earthCost);mLand(f,hit);
 });
 for(const row of B_ROWS)for(const key of[core.TimerKey.FREEZE,core.TimerKey.FREEZE_IMMUNITY])mTest(`B ${row[0]} preexisting ${key} refuses sacks and Water tome before spend`,async t=>{
-  const f=await bGame(t,{rules:{freezing:1}}),I=core.ItemIdentifiers;bMetadata(row);await mEquip(f.a,I.TOME_OF_WATER_EMPTY_,core.Equipment.SHIELD_SLOT);const book=mTome(f.a,'water',2);
+  const f=await bGame(t),I=core.ItemIdentifiers;bMetadata(row);await mEquip(f.a,I.TOME_OF_WATER_EMPTY_,core.Equipment.SHIELD_SLOT);const book=mTome(f.a,'water',2);
   f.a.getInventory().resetItems();f.a.getInventory().add(new core.Item(I.BLIGHTED_ENTANGLE_SACK,2));f.b.getTimers().registers(key,40);
   const before=mInventory(f.a);await mSpell(f.a,f.b,row[0]);tick(8);assert.deepEqual(mInventory(f.a),before);assert.equal(book.Common.read(book.item).charges,2);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);
 });
-for(const refusal of['low-level','wrong-book','missing-resources','unsupported-spell','unsupported-loadout','staging','same-team'])mTest('B actual '+refusal+' refuses before payment',async t=>{
+for(const refusal of['low-level','wrong-book','missing-resources','unsupported-spell','staging','same-team'])mTest('B actual '+refusal+' refuses before payment',async t=>{
   const f=await bGame(t,{prepare:refusal!=='staging'}),I=core.ItemIdentifiers;
   if(refusal==='low-level')f.a.getSkillManager().setCurrentLevel(core.Skill.MAGIC,19,false);
   if(refusal==='wrong-book')f.a.setSpellbook(core.MagicSpellbook.ANCIENT);
   if(refusal==='missing-resources')f.a.getInventory().resetItems();
-  if(refusal==='unsupported-loadout')await mEquip(f.a,I.IBANS_STAFF);
   if(refusal==='same-team')f.game.fighters.set(f.b,f.game.fighters.get(f.a));
   const before=mInventory(f.a),hp=f.b.getHitpoints();await mSpell(f.a,f.b,refusal==='unsupported-spell'?'WIND_STRIKE':'BIND');tick(8);
   assert.deepEqual(mInventory(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);assert.equal(f.b.getTimers().has(core.TimerKey.FREEZE),false);
@@ -6582,7 +6525,7 @@ mTest('B actual paid mapped Forfeit cancels the exact native pending hit',async 
 });
 mTest('B actual lethal paid Snare reaches safe jail rejoin and a fresh valid cast',async t=>{
   const f=await bGame(t);f.b.setHitpoints(1);const hit=await mFire(f,'SNARE');bStop(f);mLand(f,hit);
-  for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);
+  for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);
   tick(40);mPosition(f.game,f.a,f.b);const trace=fTrace(t,f.b),fresh=await mFire(f,'BIND');bStop(f);assert.notEqual(fresh,hit);mLand(f,fresh);bTimerOracle(trace,8);
 });
 mTest('B NORMAL utility refuses real bones and alchemy dispatch while Default/Standard controls remain separate',async t=>{
@@ -6591,11 +6534,11 @@ mTest('B NORMAL utility refuses real bones and alchemy dispatch while Default/St
   const calls=[],messages=messagesOf(f.a),disable=PM.emitSpellDisabled.bind(PM);let phase='bones';
   // Observe and forward the actual canonical permission call; neither dispatch nor refusal is substituted.
   t.mock.method(PM,'emitSpellDisabled',(...args)=>{const result=disable(...args);calls.push({phase,args,result});return result;});
-  const refused='Binding only supports Bind, Snare and Entangle; other casts, including utility spells, are unavailable in this battle.';
+  const refused=STYLE_TEXT.magic[3];
   function assertRefusal(which,spell,messageStart){
     const reached=calls.filter(call=>call.phase===which);assert.ok(reached.length>0,which+' dispatch reaches canonical permission before payment');
     for(const call of reached){assert.equal(call.args[0],f.a);assert.equal(call.args[1],core.MagicSpellbook.NORMAL);assert.equal(call.args[2],spell.spellId());assert.equal(call.args[3],spell);assert.equal(call.result,true,which+' real permission refuses this exact cast');}
-    assert.ok(messages.slice(messageStart).includes(refused),which+' reports the specific Binding-only refusal');
+    assert.ok(messages.slice(messageStart).includes(refused),which+' is refused in the words of the term');
   }
   const bonesMessageStart=messages.length;await nativeButton(f.a,bones.widgetId,1,65535,bones.itemId);
   assertRefusal('bones',core.EffectSpells.BONES_TO_BANANAS,bonesMessageStart);assert.deepEqual(mInventory(f.a),before);
@@ -6612,6 +6555,7 @@ for(const name of['Cure Me','Cure Other'])mTest('B actual Lunar '+name+' dispatc
 });
 
 for(const style of['bow','melee'])for(const direction of['incoming','outgoing'])mTest(`B ${style} ${direction} native queued hit is disposed at mapped Forfeit`,async t=>{
+  if(style==='melee')nmInstall();
   let ally;const f=await bGame(t,{rules:{ranged:0},beforeEntry:async(a,b)=>{
     ally=actor(true);ruleStats(ally,99);assert.equal(FC.join(ally,(direction==='incoming'?b:a).getUsername(),false),true);await join(ally);
   }}),{a,b,game}=f,queue=b.getCombat().getHitQueue();
@@ -6640,7 +6584,7 @@ mTest('B native entry and supplied rejoin preserve self and null-source damage w
   magicTurns=true;tick();assert.equal(a.getHitpoints(),96);completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);
   const next=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(next);
   const at=game.area.at(game.layout.jails[game.members.get(a)]);a.moveTo(at);a.setNeedsPlacement(false);const again=queue.getIncomingGeneration();
-  assert.equal(game.rejoin(a),true,'explicit jail checkpoint exercises existing real rejoin owner, not natural death');assert.equal(queue.hasPendingHit(next),false);assert.ok(queue.getIncomingGeneration()>again);
+  await jailReturn(a,game);assert.equal(game.fighters.has(a),true);assert.equal(queue.hasPendingHit(next),false);assert.ok(queue.getIncomingGeneration()>again);
 });
 mTest('B read-only preview and shared cooldown keep real binding payment single',async t=>{
   const f=await bGame(t),spell=core.CombatSpells.BIND,before=mInventory(f.a);await mSpell(f.a,f.b,'BIND');
@@ -6698,28 +6642,18 @@ async function cAutocast(a){
   await nativeButton(a,(593<<16)|23);await nativeButton(a,(201<<16)|1,1,1);
   assert.equal(a.getCombat().getAutocastSpell(),core.CombatSpells.WIND_STRIKE);assert.equal(core.Autocasting.isActive(a),true);
 }
-mTest('C initial reciprocal challenge discloses Classic support and accounting before any selection',async t=>{
-  cInstall();const a=actor(true),b=actor(true);channel(a);channel(b);
-  const lines=[messagesOf(a),messagesOf(b)],Magic=require('../plugins/minigames/clanwars/Magic.ClanWars');
-  await challenge(a,b);await challenge(b,a);
-  const session=C.negotiations.get(a);assert.equal(session,C.negotiations.get(b));assert.equal(session.stage,'setup');assert.equal(session.rules.magic,4);assert.equal(session.revision,0);assert.equal(session.accepted.size,0);
-  for(const messages of lines){
-    assert.ok(messages.some(line=>line.includes('Standard combat spells, manual Classic F2P combat and Binding-only casts remain independent of the melee choice.')),'initial supported-choice introduction includes manual Classic');
-    for(const disclosure of[Magic.SUPPORT,Magic.ACCOUNTING,Magic.CLASSIC_SUPPORT,Magic.CLASSIC_ACCOUNTING,Magic.BINDING_SUPPORT,Magic.BINDING_ACCOUNTING])assert.ok(messages.includes(disclosure),'initial mode support/accounting is sent before any selection');
-  }
-});
 for(const offerer of[0,1])mTest('C native2 captain'+offerer+' full offer acceptance confirmation and join',async t=>{
   cInstall();const a=actor(true),b=actor(true);channel(a);channel(b);await challenge(a,b);await challenge(b,a);
-  const session=C.negotiations.get(a),p=[a,b][offerer],scripts=scriptCalls(p),lines=messagesOf(p);await click(a,'clanwars_setup:accept');const revision=session.revision;
+  const session=C.negotiations.get(a),p=[a,b][offerer],scripts=scriptCalls(p);await click(a,'clanwars_setup:accept');const revision=session.revision;
   await nativeButton(p,'clanwars_setup:dropdown_magic',1,3);
   assert.equal(session.rules.magic,2);assert.equal(session.revision,revision+1);assert.equal(session.accepted.size,0);
   assert.equal(p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId('clanwars_magic')),2);
-  for(const slot of[1,0,6,65535]){await nativeButton(p,'clanwars_setup:dropdown_magic',1,slot);assert.equal(session.rules.magic,2);assert.equal(session.revision,revision+1);}
+  for(const slot of[0,6,65535]){await nativeButton(p,'clanwars_setup:dropdown_magic',1,slot);assert.equal(session.rules.magic,2);assert.equal(session.revision,revision+1);}
   await nativeButton(p,'clanwars_setup:dropdown_magic',2,5);assert.equal(session.rules.magic,2);
   tick(9);await click(a,'clanwars_setup:accept');await click(b,'clanwars_setup:accept');assert.equal(session.stage,'confirm');assert.equal(session.confirmRevision,session.revision);
-  const terms=scripts.findLast(x=>x[0]===554)[2];assert.match(terms,/Classic F2P/);assert.match(terms,/12 elemental strike, bolt and blast/);assert.match(terms,/Confuse, Weaken, Curse and Bind/);assert.match(terms,/partial support/);assert.match(terms,/utilities, autocasts/);assert.match(terms,/queued incoming and still-queued outgoing/);
+  const terms=scripts.findLast(x=>x[0]===554)[2];assert.ok(terms.includes(STYLE_TEXT.magic[2]));
   tick(5);await click(a,'clanwars_confirm:button');await click(b,'clanwars_confirm:button');const game=C.channelGames.get(C.channel(a).key);assert.ok(game);assert.equal(game.rules.magic,2);await join(a);await join(b);
-  assert.ok(scripts.some(x=>x[0]===554&&x[1]===1&&x[2]===terms));assert.ok(lines.some(x=>/cast manually/.test(x)));
+  assert.ok(scripts.some(x=>x[0]===554&&x[1]===1&&x[2]===terms));
 });
 for(const row of C_CLASSIC_ROWS)for(const accurate of[true,false])for(const freezing of[0,1])mTest(`C ${row.key} native accurate${accurate} Ignore${freezing}`,async t=>{
   const f=await cGame(t,{rules:{freezing}});cMetadata(row);const stats=cStats(f.b),hp=f.b.getHitpoints(),calls=[],splashes=[];
@@ -6736,19 +6670,15 @@ for(const row of C_CLASSIC_ROWS)for(const accurate of[true,false])for(const free
   if(row.key==='BIND'&&accurate&&!freezing)bTimerOracle(trace,8);else fNoNewEffects(trace);
   assert.equal(trace.attempts.length,row.key==='BIND'&&accurate?1:0);
 });
-mTest('C valid native autocast selector plus Attack refuses before promotion payment or PendingHit',async t=>{
-  const f=await cGame(t),combat=f.a.getCombat(),lines=messagesOf(f.a),observed=[],permission=f.game.area.canAttack.bind(f.game.area);await cAutocast(f.a);
-  const row=C_CLASSIC_ROWS.find(x=>x.key==='WIND_STRIKE');cMetadata(row);assert.equal(combat.getCastSpell(),null);assert.ok(mCost(f.a,core.CombatSpells.WIND_STRIKE).every(([id,amount])=>f.a.getInventory().getAmount(id)>=amount));
-  t.mock.method(f.game.area,'canAttack',(...args)=>{const before=combat.getCastSpell(),result=permission(...args);if(args[0]===f.a)observed.push({before,method:args[2],result,target:args[1]});return result;});
-  const inventory=mInventory(f.a),hp=f.b.getHitpoints();await cNativeAttack(f.a,f.b);tick(25);combat.reset();
-  assert.ok(observed.some(x=>x.method===CombatFactory.MAGIC_COMBAT&&x.target===f.b&&x.before==null&&x.result===false),'actual area refusal precedes canonical autocast promotion');
-  assert.ok(lines.includes('Classic F2P combat supports manual casts only; select a spell and cast it at an opposing fighter.'));
-  assert.deepEqual(mInventory(f.a),inventory);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
+mTest('C a classic spell may be autocast',async t=>{
+  const f=await cGame(t);await cAutocast(f.a);const mind=f.a.getInventory().getAmount(core.ItemIdentifiers.MIND_RUNE);
+  await cNativeAttack(f.a,f.b);for(let n=0;n<30&&f.trace.commits.length<2;n++)tick();bStop(f);
+  assert.ok(f.trace.commits.length>=2);assert.ok(f.trace.commits.every(x=>x.spell===core.CombatSpells.WIND_STRIKE));
+  assert.equal(f.a.getInventory().getAmount(core.ItemIdentifiers.MIND_RUNE),mind-f.trace.commits.length);
 });
-mTest('C real manual OPPLAYER_T overrides configured autocast once and prevents automatic paid repeats',async t=>{
-  const f=await cGame(t);await cAutocast(f.a);const spell=core.CombatSpells.WIND_STRIKE,cost=mCost(f.a,spell),before=mAmounts(f.a,cost),hit=await mFire(f,'WIND_STRIKE');
-  assert.equal(core.Autocasting.isActive(f.a),true);mPaid(f.a,cost,before);mLand(f,hit);tick(25);f.a.getCombat().reset();
-  assert.equal(f.trace.commits.length,1);assert.equal(f.trace.hits.length,1);mPaid(f.a,cost,before);assert.equal(f.trace.resolved.includes(hit),true);
+for(const[name,label]of[['SNARE','Snare'],['ENTANGLE','Entangle'],['WIND_WAVE','Wind Wave'],['VULNERABILITY','Vulnerability'],['TELEBLOCK','Tele Block']])mTest('C '+name+' is no classic F2P spell',async t=>{
+  const f=await cGame(t),I=core.ItemIdentifiers,lines=messagesOf(f.a);f.a.getInventory().add(new core.Item(I.LAW_RUNE,20),false);const before=mInventory(f.a);
+  await mSpell(f.a,f.b,name,label);tick(8);bStop(f);assert.deepEqual(mInventory(f.a),before);assert.equal(f.trace.commits.length,0);assert.ok(lines.includes(STYLE_TEXT.magic[2]));
 });
 mTest('C inactive remembered autocast with a native dagger Attack remains melee',async t=>{
   const f=await cGame(t);await cAutocast(f.a);await tEquip(f.a,core.ItemIdentifiers.DRAGON_DAGGER);assert.equal(f.a.getCombat().getAutocastSpell(),core.CombatSpells.WIND_STRIKE);assert.equal(core.Autocasting.isActive(f.a),false);
@@ -6802,24 +6732,13 @@ mTest('C actual paid mapped Forfeit cancels the exact native pending hit',async 
   magicTurns=false;await nmForfeit(f.a,f.game);magicTurns=true;for(const p of[f.a,f.b])p.setNeedsPlacement(false);tick(12);
   assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(hit),false);assert.equal(f.trace.resolved.includes(hit),false);assert.deepEqual(cStats(f.b),stats);assert.equal(f.b.getHitpoints(),hp);assert.equal(f.b.getTimers().has(core.TimerKey.FREEZE),false);assert.deepEqual(mInventory(f.a),paid);
 });
-mTest('C NORMAL utility refuses real bones and alchemy dispatch while Default/Standard controls remain separate',async t=>{
-  const f=await cGame(t),I=core.ItemIdentifiers;give(f.a,I.BONES,'B-bones');give(f.a,I.BRONZE_DAGGER,'B-alch');
-  const before=mInventory(f.a),xp=f.a.getSkillManager().getExperience(core.Skill.MAGIC),bones=bUtilityMetadata('Bones to Bananas');assert.equal(core.EffectSpells.BONES_TO_BANANAS.getSpellbook(),core.MagicSpellbook.NORMAL);
-  const calls=[],messages=messagesOf(f.a),disable=PM.emitSpellDisabled.bind(PM),allResources=resources(f.a),targetState=resources(f.b),timerWrites=cObserveTimerWrites(t,f.a);let phase='bones';
-  // Observe and forward the actual canonical permission call; neither dispatch nor refusal is substituted.
-  t.mock.method(PM,'emitSpellDisabled',(...args)=>{const result=disable(...args);calls.push({phase,args,result});return result;});
-  const refused='Classic F2P combat supports the 12 elemental strike, bolt and blast spells, Confuse, Weaken, Curse and Bind; other casts, including utilities, are unavailable in this battle.';
-  function assertRefusal(which,spell,messageStart){
-    const reached=calls.filter(call=>call.phase===which);assert.ok(reached.length>0,which+' dispatch reaches canonical permission before payment');
-    for(const call of reached){assert.equal(call.args[0],f.a);assert.equal(call.args[1],core.MagicSpellbook.NORMAL);assert.equal(call.args[2],spell.spellId());assert.equal(call.args[3],spell);assert.equal(call.result,true,which+' real permission refuses this exact cast');}
-    assert.ok(messages.slice(messageStart).includes(refused),which+' reports the specific Classic F2P refusal');
-  }
-  const bonesMessageStart=messages.length;await nativeButton(f.a,bones.widgetId,1,65535,bones.itemId);
-  assertRefusal('bones',core.EffectSpells.BONES_TO_BANANAS,bonesMessageStart);assert.deepEqual(mInventory(f.a),before);
-  const alch=bUtilityMetadata('High Level Alchemy');const slot=f.a.getInventory().getSlotForItemId(I.BRONZE_DAGGER);phase='alchemy';const alchemyMessageStart=messages.length;
-  await f.a.connection.dispatch([{type:'widget_target',sourceWidgetId:alch.widgetId,sourceItemId:alch.itemId,sourceSlot:-1,targetWidgetId:core.CacheDefinitions.getComponentId('inventory:items'),targetSlot:slot,targetItemId:I.BRONZE_DAGGER}]);f.a.connection.processTurnPackets();tick(8);
-  assertRefusal('alchemy',core.EffectSpells.HIGH_ALCHEMY,alchemyMessageStart);assert.deepEqual(resources(f.a),allResources);assert.deepEqual(resources(f.b),targetState);assert.equal(timerWrites.length,0);
-  assert.deepEqual(mInventory(f.a),before);assert.equal(f.a.getSkillManager().getExperience(core.Skill.MAGIC),xp);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);
+mTest('C free-to-play utility works and a members utility is refused',async t=>{
+  const f=await cGame(t),I=core.ItemIdentifiers;give(f.a,I.BONES,'C-bones');
+  assert.equal(core.EffectSpells.BONES_TO_BANANAS.isMembers(),false);assert.equal(core.EffectSpells.BONES_TO_PEACHES.isMembers(),true);
+  const lines=messagesOf(f.a),before=mInventory(f.a),peaches=bUtilityMetadata('Bones to Peaches');await nativeButton(f.a,peaches.widgetId,1,65535,peaches.itemId);
+  assert.deepEqual(mInventory(f.a),before);assert.equal(lines.at(-1),STYLE_TEXT.magic[2]);
+  const bananas=bUtilityMetadata('Bones to Bananas');await nativeButton(f.a,bananas.widgetId,1,65535,bananas.itemId);
+  assert.ok(f.a.getInventory().getAmount(I.BANANA)>0);assert.equal(f.trace.hits.length,0);
 });
 for(const name of['Cure Me','Cure Other'])mTest('C actual Lunar '+name+' dispatch refuses before cure or payment',async t=>{
   const f=await cGame(t),I=core.ItemIdentifiers;f.a.setSpellbook(core.MagicSpellbook.LUNAR);f.a.getInventory().add(new core.Item(I.ASTRAL_RUNE,20));f.a.getInventory().add(new core.Item(I.COSMIC_RUNE,20));f.a.getInventory().add(new core.Item(I.LAW_RUNE,20));f.a.setPoisonDamage(8);f.b.setPoisonDamage(8);f.b.setAttribute('accept-aid',true);
@@ -6829,6 +6748,7 @@ for(const name of['Cure Me','Cure Other'])mTest('C actual Lunar '+name+' dispatc
 });
 
 for(const style of['bow','melee'])for(const direction of['incoming','outgoing'])mTest(`C ${style} ${direction} native queued hit is disposed at mapped Forfeit`,async t=>{
+  if(style==='melee')nmInstall();
   let ally;const f=await cGame(t,{rules:{ranged:0},beforeEntry:async(a,b)=>{
     ally=actor(true);ruleStats(ally,99);assert.equal(FC.join(ally,(direction==='incoming'?b:a).getUsername(),false),true);await join(ally);
   }}),{a,b,game}=f,queue=b.getCombat().getHitQueue();
@@ -6857,13 +6777,7 @@ mTest('C native entry and supplied rejoin preserve self and null-source damage w
   magicTurns=true;tick();assert.equal(a.getHitpoints(),96);completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);
   const next=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(next);
   const at=game.area.at(game.layout.jails[game.members.get(a)]);a.moveTo(at);a.setNeedsPlacement(false);const again=queue.getIncomingGeneration();
-  assert.equal(game.rejoin(a),true,'explicit jail checkpoint exercises existing real rejoin owner, not natural death');assert.equal(queue.hasPendingHit(next),false);assert.ok(queue.getIncomingGeneration()>again);
-});
-mTest('C joined staging utility is refused and actual departure restores ordinary NORMAL utility scope',async t=>{
-  const f=await cGame(t,{prepare:false}),I=core.ItemIdentifiers;give(f.a,I.BONES,'B-staging-bones');const meta=core.CacheDefinitions.getSpellByName('Bones to Bananas');assert.ok(meta);
-  const before=mInventory(f.a),bananas=f.a.getInventory().getAmount(I.BANANA);await nativeButton(f.a,meta.widgetId,1,65535,meta.itemId);assert.deepEqual(mInventory(f.a),before);
-  f.game.area.leave(f.a,false);assert.equal(C.matches.has(f.a),false);await nativeButton(f.a,meta.widgetId,1,65535,meta.itemId);
-  assert.ok(f.a.getInventory().getAmount(I.BANANA)>bananas);assert.equal(f.trace.commits.length,1,'ordinary utility outside the restriction owner remains a real paid cast');
+  await jailReturn(a,game);assert.equal(game.fighters.has(a),true);assert.equal(queue.hasPendingHit(next),false);assert.ok(queue.getIncomingGeneration()>again);
 });
 mTest('C canonical non-cast Configure is not classified as a spell by the mode2 refusal',async t=>{
   const f=await cGame(t),meta=bUtilityMetadata('Varrock Teleport');
@@ -6874,22 +6788,7 @@ mTest('C canonical non-cast Configure is not classified as a spell by the mode2 
   assert.ok(messages.some(m=>/diary/i.test(m)),'canonical diary prerequisite retains its own refusal rather than a mode2 cast refusal');
   assert.deepEqual(mInventory(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);
 });
-for(const melee of[0,1])for(const ranged of[0,1])for(const magic of[1,2,3,4])mTest(`C native style copy ${melee}/${ranged}/${magic}`,async t=>{
-  cInstall();const a=actor(true),b=actor(true);channel(a);channel(b);const scripts=scriptCalls(a),lines=messagesOf(a),titles=[];
-  const sender=a.getPacketSender(),real=sender.sendString.bind(sender);t.mock.method(sender,'sendString',(text,uid)=>{if(uid===C.uid('clanwars_setup:title'))titles.push(text);return real(text,uid);});
-  const game=await negotiate(a,b,2,1,{magic,melee,ranged});await join(a);await join(b);
-  const terms=scripts.filter(x=>x[0]===554).map(x=>x[2]);assert.ok(terms.length>=2);for(const text of terms){
-    if(melee===1&&ranged===1&&magic===4)assert.match(text,/No new player combat/);else assert.doesNotMatch(text,/No new player combat/);
-    if(magic===1){assert.match(text,/34 finite combat spells/);assert.match(text,/manual Confuse, Weaken, Curse, Bind, Snare, Entangle, Vulnerability, Enfeeble and Stun/);}
-    if(magic===2){assert.match(text,/Classic F2P/);assert.match(text,/cast manually/);assert.match(text,/utilities, autocasts/);assert.match(text,/still-queued outgoing/);}
-    if(magic===3){assert.match(text,/Binding.only/);assert.match(text,/utility spells/);assert.match(text,/still-queued outgoing/);}
-  }
-  if(melee===1&&magic===2){assert.ok(titles.some(x=>/manual Classic F2P/.test(x)));assert.equal(lines.some(x=>/No new player combat is enabled/.test(x)),false);}
-  if(melee===1&&magic===3){assert.ok(titles.some(x=>/binding spells/.test(x)));assert.equal(lines.some(x=>/No new player combat is enabled/.test(x)),false);}
-  assert.equal(game.rules.magic,magic);
-});
-
-const C_CLASSIC_UTILITY_REFUSAL='Classic F2P combat supports the 12 elemental strike, bolt and blast spells, Confuse, Weaken, Curse and Bind; other casts, including utilities, are unavailable in this battle.';
+const C_CLASSIC_UTILITY_REFUSAL=STYLE_TEXT.magic[2];
 function cObserveTimerWrites(t,p){
   const calls=[],timers=p.getTimers();
   for(const method of['register','registerTimerKey','registers','extendOrRegister','addOrSet','cancel']){
@@ -6912,18 +6811,17 @@ for(const key of[core.TimerKey.FREEZE,core.TimerKey.FREEZE_IMMUNITY])mTest('C Bi
   f.a.getInventory().resetItems();f.a.getInventory().add(new core.Item(I.BLIGHTED_ENTANGLE_SACK,2));f.b.getTimers().registers(key,40);
   const before=mInventory(f.a);await mSpell(f.a,f.b,'BIND');tick(8);assert.deepEqual(mInventory(f.a),before);assert.equal(book.Common.read(book.item).charges,2);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);
 });
-for(const refusal of['low-level','wrong-book','missing-resources','unsupported-loadout','staging','same-team'])mTest('C actual '+refusal+' refuses canonical curse before spend',async t=>{
+for(const refusal of['low-level','wrong-book','missing-resources','staging','same-team'])mTest('C actual '+refusal+' refuses canonical curse before spend',async t=>{
   const f=await cGame(t,{prepare:refusal!=='staging'}),I=core.ItemIdentifiers;
   if(refusal==='low-level')f.a.getSkillManager().setCurrentLevel(core.Skill.MAGIC,2,false);
   if(refusal==='wrong-book')f.a.setSpellbook(core.MagicSpellbook.ANCIENT);
   if(refusal==='missing-resources')f.a.getInventory().resetItems();
-  if(refusal==='unsupported-loadout')await mEquip(f.a,I.IBANS_STAFF);
   if(refusal==='same-team')f.game.fighters.set(f.b,f.game.fighters.get(f.a));
   const before=resources(f.a),stats=cStats(f.b),hp=f.b.getHitpoints();await mSpell(f.a,f.b,'CONFUSE');tick(8);assert.deepEqual(resources(f.a),before);assert.deepEqual(cStats(f.b),stats);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
 });
 mTest('C real lethal paid Fire Blast reaches canonical safe jail rejoin and a fresh Bind',async t=>{
   const f=await cGame(t);f.b.setHitpoints(1);const hit=await mFire(f,'FIRE_BLAST');bStop(f);mLand(f,hit);
-  for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);
+  for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);
   tick(40);mPosition(f.game,f.a,f.b);const trace=fTrace(t,f.b),fresh=await mFire(f,'BIND');bStop(f);assert.notEqual(fresh,hit);mLand(f,fresh);bTimerOracle(trace,8);
 });
 
@@ -7067,6 +6965,7 @@ mTest('E actual paid mapped Forfeit cancels the exact native pending hit',async 
   assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(hit),false);assert.equal(f.trace.resolved.includes(hit),false);assert.deepEqual(cStats(f.b),stats);assert.equal(f.b.getHitpoints(),hp);assert.equal(f.b.getTimers().has(core.TimerKey.FREEZE),false);assert.deepEqual(mInventory(f.a),paid);
 });
 for(const style of['bow','melee'])for(const direction of['incoming','outgoing'])mTest(`E ${style} ${direction} native queued hit is disposed at mapped Forfeit`,async t=>{
+  if(style==='melee')nmInstall();
   let ally;const f=await eGame(t,{rules:{ranged:0},beforeEntry:async(a,b)=>{
     ally=actor(true);ruleStats(ally,99);assert.equal(FC.join(ally,(direction==='incoming'?b:a).getUsername(),false),true);await join(ally);
   }}),{a,b,game}=f,queue=b.getCombat().getHitQueue();
@@ -7095,7 +6994,7 @@ mTest('E native entry and supplied rejoin preserve self and null-source damage w
   magicTurns=true;tick();assert.equal(a.getHitpoints(),96);completePreparation(game);mPosition(game,a,b);game.eliminate(a);game.jailed.add(a);
   const next=new core.PendingHit(b,a,CombatFactory.MELEE_COMBAT,{damage:7,rollAccuracy:false,experience:false,delay:500});CombatFactory.addPendingHit(next);
   const at=game.area.at(game.layout.jails[game.members.get(a)]);a.moveTo(at);a.setNeedsPlacement(false);const again=queue.getIncomingGeneration();
-  assert.equal(game.rejoin(a),true,'explicit jail checkpoint exercises existing real rejoin owner, not natural death');assert.equal(queue.hasPendingHit(next),false);assert.ok(queue.getIncomingGeneration()>again);
+  await jailReturn(a,game);assert.equal(game.fighters.has(a),true);assert.equal(queue.hasPendingHit(next),false);assert.ok(queue.getIncomingGeneration()>again);
 });
 for(const key of Object.keys(C_CURSES))mTest('E '+key+' new healthy opposing target is independent of a drained first target',async t=>{
   let other;const f=await eGame(t,{beforeEntry:async(a,b)=>{other=actor(true);ruleStats(other,99);assert.equal(FC.join(other,b.getUsername(),false),true);await join(other);}});
@@ -7107,18 +7006,17 @@ for(const key of Object.keys(C_CURSES))mTest('E '+key+' applied stat drain is no
   const f=await eGame(t),hit=await mFire(f,key);bStop(f);mLand(f,hit);const stats=cStats(f.b);assert.equal(stats[C_CURSES[key]],95);
   f.game.area.leave(f.a,false);assert.deepEqual(cStats(f.b),stats,'queue helper does not roll back an already-applied stat effect');
 });
-for(const refusal of['low-level','wrong-book','missing-resources','unsupported-loadout','staging','same-team'])mTest('E actual '+refusal+' refuses canonical curse before spend',async t=>{
+for(const refusal of['low-level','wrong-book','missing-resources','staging','same-team'])mTest('E actual '+refusal+' refuses canonical curse before spend',async t=>{
   const f=await eGame(t,{prepare:refusal!=='staging'}),I=core.ItemIdentifiers;
   if(refusal==='low-level')f.a.getSkillManager().setCurrentLevel(core.Skill.MAGIC,2,false);
   if(refusal==='wrong-book')f.a.setSpellbook(core.MagicSpellbook.ANCIENT);
   if(refusal==='missing-resources')f.a.getInventory().resetItems();
-  if(refusal==='unsupported-loadout')await mEquip(f.a,I.ANCIENT_STAFF);
   if(refusal==='same-team')f.game.fighters.set(f.b,f.game.fighters.get(f.a));
   const before=resources(f.a),stats=cStats(f.b),hp=f.b.getHitpoints();await mSpell(f.a,f.b,'CONFUSE');tick(8);assert.deepEqual(resources(f.a),before);assert.deepEqual(cStats(f.b),stats);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
 });
 mTest('E real lethal paid Fire Blast reaches canonical safe jail rejoin and a fresh Bind',async t=>{
   const f=await eGame(t);f.b.setHitpoints(1);const hit=await mFire(f,'FIRE_BLAST');bStop(f);mLand(f,hit);
-  for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);
+  for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);
   tick(40);mPosition(f.game,f.a,f.b);const trace=fTrace(t,f.b),fresh=await mFire(f,'BIND');bStop(f);assert.notEqual(fresh,hit);mLand(f,fresh);bTimerOracle(trace,8);
 });
 
@@ -7142,11 +7040,6 @@ for(const row of E_ROWS)mTest('E '+row.key+' native hand effect overrides elemen
 });
 for(const key of['TELEBLOCK','CRUMBLE_UNDEAD'])mTest('E omitted '+key+' stays deferred before payment',async t=>{
   const f=await eGame(t),before=resources(f.a),stats=cStats(f.b);await mSpell(f.a,f.b,key,key==='TELEBLOCK'?'Tele Block':null);tick(10);bStop(f);assert.deepEqual(resources(f.a),before);assert.deepEqual(cStats(f.b),stats);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);
-});
-mTest('E initial Standard disclosures reach both captains before selection',async t=>{
-  cInstall();const a=actor(true),b=actor(true);channel(a);channel(b);const lines=[messagesOf(a),messagesOf(b)],Magic=require('../plugins/minigames/clanwars/Magic.ClanWars');await challenge(a,b);await challenge(b,a);
-  const session=C.negotiations.get(a);assert.equal(session.rules.magic,4);assert.equal(session.revision,0);assert.equal(session.accepted.size,0);
-  for(const messages of lines){assert.ok(messages.some(x=>/Standard combat spells, manual Classic F2P/.test(x)));assert.ok(messages.includes(Magic.SUPPORT));assert.ok(messages.includes(Magic.ACCOUNTING));assert.match(Magic.SUPPORT,/34 finite combat spells/);for(const x of[Magic.CLASSIC_SUPPORT,Magic.CLASSIC_ACCOUNTING,Magic.BINDING_SUPPORT,Magic.BINDING_ACCOUNTING])assert.ok(messages.includes(x));}
 });
 for(const staging of[false,true])mTest('E Standard NORMAL native utility remains paid with six effects enabled staging'+staging,async t=>{
   const f=await eGame(t,{prepare:!staging}),I=core.ItemIdentifiers;give(f.a,I.BONES,'E-bones');const meta=bUtilityMetadata('Bones to Bananas'),spell=core.EffectSpells.BONES_TO_BANANAS,seen=[],real=PM.emitSpellDisabled.bind(PM),cost=mCost(f.a,spell),before=mAmounts(f.a,cost),bananas=f.a.getInventory().getAmount(I.BANANA);
@@ -7266,13 +7159,12 @@ mTest('H actual paid mapped Forfeit cancels the exact native pending hit',async 
   magicTurns=false;await nmForfeit(f.a,f.game);magicTurns=true;for(const p of[f.a,f.b])p.setNeedsPlacement(false);tick(12);
   assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(hit),false);assert.equal(f.trace.resolved.includes(hit),false);assert.deepEqual(cStats(f.b),stats);assert.equal(f.b.getHitpoints(),hp);assert.equal(f.b.getTimers().has(core.TimerKey.FREEZE),false);assert.deepEqual(mInventory(f.a),paid);
 });
-for(const row of H_ROWS)for(const refusal of['low-level','wrong-book','no-soul','sack-only','unsupported-loadout','staging','same-team','outsider','classic','binding','disabled'])mTest(`H ${row.key} ${refusal} refuses before payment`,async t=>{
+for(const row of H_ROWS)for(const refusal of['low-level','wrong-book','no-soul','sack-only','staging','same-team','outsider','classic','binding','disabled'])mTest(`H ${row.key} ${refusal} refuses before payment`,async t=>{
   const magic={classic:2,binding:3,disabled:4}[refusal]??1,f=await eGame(t,{rules:{magic},prepare:refusal!=='staging'}),I=core.ItemIdentifiers;cMetadata(row);
   if(refusal==='low-level')f.a.getSkillManager().setCurrentLevel(core.Skill.MAGIC,row.level-1,false);
   if(refusal==='wrong-book')f.a.setSpellbook(core.MagicSpellbook.ANCIENT);
   if(refusal==='no-soul')f.a.getInventory().deleteNumber(I.SOUL_RUNE,f.a.getInventory().getAmount(I.SOUL_RUNE));
   if(refusal==='sack-only'){f.a.getInventory().resetItems();f.a.getInventory().add(new core.Item(I.BLIGHTED_ENTANGLE_SACK,2));}
-  if(refusal==='unsupported-loadout')await mEquip(f.a,I.ANCIENT_STAFF);
   if(refusal==='same-team')f.game.fighters.set(f.b,f.game.fighters.get(f.a));
   if(refusal==='outsider'){f.game.area.leave(f.b,false);assert.equal(f.game.phase,'combat');assert.equal(C.matches.get(f.a),f.game);assert.equal(f.game.fighters.has(f.a),true);assert.equal(f.a.getArea(),f.game.area);assert.equal(C.matches.has(f.b),false);assert.equal(f.game.fighters.has(f.b),false);assert.notEqual(f.b.getArea(),f.game.area);assert.equal(f.game.area.canAttack(f.a,f.b,CombatFactory.MAGIC_COMBAT),false,'the actual battle area refuses the departed outsider');}
   const before=resources(f.a),stats=cStats(f.b),hp=f.b.getHitpoints();await mSpell(f.a,f.b,row.key);tick(8);bStop(f);assert.deepEqual(resources(f.a),before);assert.deepEqual(cStats(f.b),stats);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
@@ -7291,7 +7183,7 @@ mTest('H preview shared cooldown and full paid native preservation',async t=>{
   const hit=await mFire(f,'VULNERABILITY');bStop(f);const paid=mInventory(f.a);await mSpell(f.a,f.b,'ENFEEBLE');assert.equal(f.a.getCombat().getCastSpell(),core.CombatSpells.ENFEEBLE);assert.equal(core.CombatSpells.ENFEEBLE.canCast(f.a,true),false);assert.deepEqual(mInventory(f.a),paid);assert.equal(f.trace.commits.length,1);bStop(f);mLand(f,hit);
 });
 mTest('H safe jail rejoin restores canonical stats before a fresh higher curse',async t=>{
-  const f=await eGame(t);f.b.setHitpoints(1);const hit=await mFire(f,'FIRE_BLAST');bStop(f);mLand(f,hit);for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const stats=cStats(f.b),fresh=await mFire(f,'ENFEEBLE');bStop(f);mLand(f,fresh);cAssertStats(f.b,stats,'STRENGTH',10);
+  const f=await eGame(t);f.b.setHitpoints(1);const hit=await mFire(f,'FIRE_BLAST');bStop(f);mLand(f,hit);for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const stats=cStats(f.b),fresh=await mFire(f,'ENFEEBLE');bStop(f);mLand(f,fresh);cAssertStats(f.b,stats,'STRENGTH',10);
 });
 // Capture only the actual F2P spell gate; other F2P world hooks are not installed in this members fixture.
 for(const row of H_ROWS)mTest('H '+row.key+' canonical captured F2P member gate refuses native payment',async t=>{
@@ -7489,7 +7381,7 @@ for(const row of G_ROWS)mTest('G '+row.key+' actual pouch Blood and entangle sac
   Pouch.setSlots(f.a,[{id:I.BLOOD_RUNE,amount:10},null,null,null]);f.a.getInventory().deleteNumber(I.BLOOD_RUNE,f.a.getInventory().getAmount(I.BLOOD_RUNE));f.a.getInventory().add(new core.Item(I.BLIGHTED_ENTANGLE_SACK,2));
   const air=f.a.getInventory().getAmount(I.AIR_RUNE),fire=f.a.getInventory().getAmount(I.FIRE_RUNE),hit=await gFire(f,row,false);assert.equal(Pouch.amountOf(f.a,I.BLOOD_RUNE),8);assert.equal(f.a.getInventory().getAmount(I.BLOOD_RUNE),0);assert.equal(f.a.getInventory().getAmount(I.AIR_RUNE),air-row.runes.find(x=>x[0]===556)[1]);assert.equal(f.a.getInventory().getAmount(I.FIRE_RUNE),fire-row.runes.find(x=>x[0]===554)[1]);assert.equal(f.a.getInventory().getAmount(I.BLIGHTED_ENTANGLE_SACK),2);mLand(f,hit);
 });
-for(const row of G_ROWS)for(const refusal of ['locked','low-level','wrong-book','no-blood','sack-only','wrong-god-staff','unarmed','upgraded-staff','shield','staging','same-team','outsider','classic','binding','disabled'])mTest('G '+row.key+' '+refusal+' refuses before native payment',async t=>{
+for(const row of G_ROWS)for(const refusal of ['locked','low-level','wrong-book','no-blood','sack-only','wrong-god-staff','unarmed','staging','same-team','outsider','classic','binding','disabled'])mTest('G '+row.key+' '+refusal+' refuses before native payment',async t=>{
   const magic={classic:2,binding:3,disabled:4}[refusal]??1,f=await gGame(t,row,{rules:{magic},prepare:refusal!=='staging'}),I=core.ItemIdentifiers;
   if(refusal==='locked')f.a.setAttribute(row.counter,99);
   if(refusal==='low-level')f.a.getSkillManager().setCurrentLevel(core.Skill.MAGIC,59,false);
@@ -7498,8 +7390,6 @@ for(const row of G_ROWS)for(const refusal of ['locked','low-level','wrong-book',
   if(refusal==='sack-only'){f.a.getInventory().resetItems();f.a.getInventory().add(new core.Item(I.BLIGHTED_ENTANGLE_SACK,2));}
   if(refusal==='wrong-god-staff')await mEquip(f.a,G_ROWS.find(x=>x.staff!==row.staff).staff);
   if(refusal==='unarmed')f.a.getEquipment().getItems()[core.Equipment.WEAPON_SLOT]=new core.Item(-1);
-  if(refusal==='upgraded-staff')await mEquip(f.a,I.STAFF_OF_THE_DEAD);
-  if(refusal==='shield')await mEquip(f.a,I.BRONZE_KITESHIELD,core.Equipment.SHIELD_SLOT);
   if(refusal==='same-team')f.game.fighters.set(f.b,f.game.fighters.get(f.a));
   if(refusal==='outsider'){f.game.area.leave(f.b,false);assert.equal(C.matches.has(f.b),false);assert.equal(f.game.fighters.has(f.a),true);assert.equal(f.a.getArea(),f.game.area);assert.notEqual(f.b.getArea(),f.game.area);assert.equal(f.game.area.canAttack(f.a,f.b,CombatFactory.MAGIC_COMBAT),false);}
   const before=resources(f.a),stats=gStats(f.b),hp=f.b.getHitpoints(),lines=messagesOf(f.a);await mSpell(f.a,f.b,row.key);tick(10);bStop(f);
@@ -7508,25 +7398,7 @@ for(const row of G_ROWS)for(const refusal of ['locked','low-level','wrong-book',
 });
 for(const row of G_ROWS)for(const magic of [1,2,3])mTest('G basic staff '+row.staff+' mode'+magic+' ordinary spell policy stays independent',async t=>{
   const f=await gGame(t,row,{rules:{magic}}),key=magic===3?'BIND':'WIND_STRIKE',before=mInventory(f.a);
-  if(magic===1){const hit=await mFire(f,key);bStop(f);assert.notDeepEqual(mInventory(f.a),before);mLand(f,hit);}
-  else{await mSpell(f.a,f.b,key);tick(10);assert.deepEqual(mInventory(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);}
-});
-for(const row of G_ROWS)mTest('G '+row.key+' native remembered upgraded god autocast cannot pay or repeat',async t=>{
-  const f=await gGame(t,row),I=core.ItemIdentifiers,staff={SARADOMIN_STRIKE:I.STAFF_OF_LIGHT,CLAWS_OF_GUTHIX:I.STAFF_OF_BALANCE,FLAMES_OF_ZAMORAK:I.STAFF_OF_THE_DEAD}[row.key],slot={SARADOMIN_STRIKE:52,CLAWS_OF_GUTHIX:19,FLAMES_OF_ZAMORAK:20}[row.key];
-  await mEquip(f.a,staff);await nativeButton(f.a,(593<<16)|23);await nativeButton(f.a,(201<<16)|1,1,slot);
-  assert.equal(f.a.getCombat().getAutocastSpell(),core.CombatSpells[row.key],'ordinary native upgraded selector produced the remembered god spell');
-  await mEquip(f.a,row.staff);assert.equal(f.a.getEquipment().get(core.Equipment.WEAPON_SLOT).getId(),row.staff);
-  assert.equal(f.a.getCombat().getAutocastSpell(),core.CombatSpells[row.key],'ordinary basic-staff swap retains the exact selected god');
-  assert.equal(core.Autocasting.isActive(f.a),true,'retained god autocast is active with the actual basic staff');
-  assert.equal(f.a.getCombat().getCastSpell(),null,'ordinary Attack has no explicit manual cast to bypass the prepromotion guard');
-  const before=mInventory(f.a),hp=f.b.getHitpoints();await cNativeAttack(f.a,f.b);tick(30);bStop(f);
-  assert.deepEqual(mInventory(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
-  const cost=mCost(f.a,core.CombatSpells[row.key]),amounts=mAmounts(f.a,cost),manual=await mFire(f,row.key);mPaid(f.a,cost,amounts);const paid=mInventory(f.a),n=f.trace.commits.length;mLand(f,manual);tick(30);
-  assert.deepEqual(mInventory(f.a),paid);assert.equal(f.trace.commits.length,n,'the completed manual cast does not turn remembered state into automatic payments');bStop(f);
-  await cAutocast(f.a);const mind=f.a.getInventory().getAmount(I.MIND_RUNE),old=f.trace.commits.length;await cNativeAttack(f.a,f.b);
-  for(let k=0;k<25&&f.trace.commits.length<old+2;k++)tick();bStop(f);
-  assert.ok(f.trace.commits.length>=old+2,'eligible elemental staff still supports actual paid autocast');
-  assert.ok(f.a.getInventory().getAmount(I.MIND_RUNE)<mind);
+  const hit=await mFire(f,key);bStop(f);assert.notDeepEqual(mInventory(f.a),before);mLand(f,hit);
 });
 for(const row of G_ROWS)for(const specialattacks of [1,2])mTest('G '+row.key+' NoStaff or NoSpecial'+specialattacks+' does not ban ordinary god casts',async t=>{
   const f=await gGame(t,row,{rules:{specialattacks,melee:1,ranged:1}}),hit=await gFire(f,row);mLand(f,hit);assert.equal(hit.getTotalDamage(),20);assert.equal(f.trace.commits.length,1);
@@ -7603,7 +7475,7 @@ mTest('G real lethal paid Saradomin reaches safe jail rejoin and a fresh god cas
   assert.equal(f.game.jailed.has(f.b),true);assert.equal(f.game.fighters.has(f.b),false);
   assert.deepEqual(carriedItems(f.b),kept);assert.deepEqual(mInventory(f.a),paid);
   assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(lethal),false);
-  await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);
+  await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);
   assert.deepEqual(carriedItems(f.b),kept);tick(40);mPosition(f.game,f.a,f.b);
   const stats=gStats(f.b),hp=f.b.getHitpoints(),fresh=await gFire(f,row);mLand(f,fresh);
   assert.ok(fresh.getTotalDamage()>0);assert.equal(f.b.getHitpoints(),hp-fresh.getTotalDamage());
@@ -7705,14 +7577,13 @@ for(const [staff,capacity]of S_IBAN_STAVES)for(const left of [2,1,0])mTest('S Ib
 for(const [level,max]of [[50,15],[59,15],[60,16],[99,19],[109,20]])mTest('S Magic Dart current Magic'+level+' actual maximum'+max,async t=>{
   const row=S_ROWS[1],f=await sGame(t,row);f.a.getSkillManager().setCurrentLevel(core.Skill.MAGIC,level,false);const hp=f.b.getHitpoints(),hit=await sFire(f,row);assert.equal(hit.getTotalDamage(),max);mLand(f,hit);assert.equal(f.b.getHitpoints(),hp-max);
 });
-for(const row of S_ROWS)for(const refusal of ['low-magic','wrong-book','no-death','no-other-rune','wrong-staff','shield','staging','same-team','outsider','classic','binding','disabled'])mTest('S '+row.key+' '+refusal+' refuses before native payment',async t=>{
+for(const row of S_ROWS)for(const refusal of ['low-magic','wrong-book','no-death','no-other-rune','wrong-staff','staging','same-team','outsider','classic','binding','disabled'])mTest('S '+row.key+' '+refusal+' refuses before native payment',async t=>{
   const magic={classic:2,binding:3,disabled:4}[refusal]??1,f=await sGame(t,row,{rules:{magic},prepare:refusal!=='staging'}),I=core.ItemIdentifiers;
   if(refusal==='low-magic')f.a.getSkillManager().setCurrentLevel(core.Skill.MAGIC,49,false);
   if(refusal==='wrong-book')f.a.setSpellbook(core.MagicSpellbook.ANCIENT);
   if(refusal==='no-death')f.a.getInventory().deleteNumber(560,f.a.getInventory().getAmount(560));
   if(refusal==='no-other-rune'){const id=row.key==='IBAN_BLAST'?554:558;f.a.getInventory().deleteNumber(id,f.a.getInventory().getAmount(id));}
   if(refusal==='wrong-staff')await mEquip(f.a,row.key==='IBAN_BLAST'?4170:1409);
-  if(refusal==='shield')await mEquip(f.a,I.BRONZE_KITESHIELD,core.Equipment.SHIELD_SLOT);
   if(refusal==='same-team')f.game.fighters.set(f.b,f.game.fighters.get(f.a));
   if(refusal==='outsider'){f.game.area.leave(f.b,false);assert.equal(f.game.phase,'combat');assert.equal(C.matches.get(f.a),f.game);assert.equal(f.game.fighters.has(f.a),true);assert.equal(C.matches.has(f.b),false);assert.equal(f.game.fighters.has(f.b),false);assert.notEqual(f.b.getArea(),f.game.area);assert.equal(f.game.area.canAttack(f.a,f.b,CombatFactory.MAGIC_COMBAT),false);}
   const before=resources(f.a),hp=f.b.getHitpoints();await mSpell(f.a,f.b,row.key);tick(12);bStop(f);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
@@ -7728,9 +7599,8 @@ for(const [staff]of [...S_IBAN_STAVES,[4170,0]])for(const gate of (staff===4170?
   sm.setMaxLevel(skill,need);await nativeItem(f.a,staff,'Wield');assert.equal(sItem(f.a).getId(),staff,'actual gate admits exact base requirement');
 });
 for(const [staff]of [...S_IBAN_STAVES,[4170,0]])for(const magic of [1,2,3])mTest('S staff'+staff+' mode'+magic+' ordinary spell and charge policy',async t=>{
-  const row={...S_ROWS[staff===4170?1:0],staff},f=await sGame(t,row,{rules:{magic}}),key=magic===3?'BIND':'WIND_STRIKE',charges=staff===4170?null:sCharges(f.a),before=resources(f.a);
-  if(magic===1){const hit=await mFire(f,key);bStop(f);mLand(f,hit);assert.ok(hit.getTotalDamage()>0);if(charges!=null)assert.equal(sCharges(f.a),charges,'ordinary spell does not spend Iban charges');}
-  else{await mSpell(f.a,f.b,key);tick(12);bStop(f);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);}
+  const row={...S_ROWS[staff===4170?1:0],staff},f=await sGame(t,row,{rules:{magic}}),key=magic===3?'BIND':'WIND_STRIKE',charges=staff===4170?null:sCharges(f.a);
+  const hit=await mFire(f,key);bStop(f);mLand(f,hit);assert.equal(hit.getTotalDamage()>0,magic!==3);if(charges!=null)assert.equal(sCharges(f.a),charges,'ordinary spell does not spend Iban charges');
 });
 for(const row of S_ROWS)for(const element of ['fire','water','earth'])mTest('S '+row.key+' '+element+' tome supplies without damage boost or charge',async t=>{
   const f=await sGame(t,row),I=core.ItemIdentifiers;await mEquip(f.a,I['TOME_OF_'+element.toUpperCase()+'_EMPTY_'],core.Equipment.SHIELD_SLOT);const book=mTome(f.a,element,1),rune=I[element.toUpperCase()+'_RUNE'];
@@ -7757,7 +7627,7 @@ for(const row of S_ROWS)for(const boundary of ['victim-leave','caster-leave','fi
 for(const row of S_ROWS)mTest('S '+row.key+' real lethal cast safe jail rejoin and fresh paid native cast',async t=>{
   const f=await sGame(t,row),kept=carriedItems(f.b);f.b.setHitpoints(1);const hit=await sFire(f,row),paid=resources(f.a);mLand(f,hit);
   for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);assert.equal(f.game.fighters.has(f.b),false);assert.deepEqual(carriedItems(f.b),kept);assert.deepEqual(mInventory(f.a),paid.inventory);assert.deepEqual(contents(f.a.getEquipment()),paid.equipment);
-  await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const hp=f.b.getHitpoints(),fresh=await sFire(f,row);mLand(f,fresh);assert.equal(f.b.getHitpoints(),hp-fresh.getTotalDamage());
+  await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const hp=f.b.getHitpoints(),fresh=await sFire(f,row);mLand(f,fresh);assert.equal(f.b.getHitpoints(),hp-fresh.getTotalDamage());
 });
 for(const row of S_ROWS)mTest('S '+row.key+' manual override and actual compatible elemental autocast resume',async t=>{
   const f=await sGame(t,row),slot=row.key==='IBAN_BLAST'?1:13,key=row.key==='IBAN_BLAST'?'WIND_STRIKE':'WIND_WAVE';
@@ -7891,14 +7761,11 @@ mTest('W native equipment maxMagic59 refuses current99 then admits actual max60'
 mTest('W equipped max99 currentMagic74 refuses Fire Wave then current75 recovers',async t=>{
   const f=await wGame(t),sm=f.a.getSkillManager();sm.setCurrentLevel(core.Skill.MAGIC,74,false);await wNoPaid(f);sm.setCurrentLevel(core.Skill.MAGIC,75,false);const hit=await wFire(f);assert.equal(hit.getTotalDamage(),22);mLand(f,hit);
 });
-for(const mode of [2,3,4])mTest('W exact6914 mode'+mode+' retains unsupported casting without payment',async t=>{
-  const f=await wGame(t,{rules:{magic:mode}});await wNoPaid(f,mode===3?'BIND':'WIND_STRIKE');
+mTest('W Magic disabled refuses the wand before payment',async t=>{
+  const f=await wGame(t,{rules:{magic:4}});await wNoPaid(f,'WIND_STRIKE');
 });
 for(const book of ['ANCIENT','ARCEUUS'])mTest('W other spellbook '+book+' does not admit a Normal hand cast',async t=>{
   const f=await wGame(t);f.a.setSpellbook(core.MagicSpellbook[book]);await wNoPaid(f);
-});
-mTest('W real LMS20560 remains excluded despite actual master-wand alias and native eligibility',async t=>{
-  const f=await wGame(t);assert.equal(core.CacheDefinitions.getObjId('br_master_wand'),20560);assert.equal(core.ItemAliases.baseOf(20560),W_MASTER);await mEquip(f.a,20560);assert.equal(f.a.getEquipment().hasStaffEquipped(),true);await wNoPaid(f,'WIND_STRIKE');
 });
 for(const id of [6915,18598])mTest('W unwearable note or placeholder '+id+' rejects native wield-slot input',async t=>{
   const f=await wGame(t);give(f.a,id,'W-unwearable');const before=resources(f.a),slot=f.a.getInventory().getItems().findIndex(item=>item?.getId()===id);
@@ -7925,12 +7792,6 @@ mTest('W native gear switch removes and restores actual ten-percent bonus with p
   await mEquip(f.a,core.ItemIdentifiers.STAFF);assert.equal(f.a.getBonusManager().getOtherBonus()[core.BonusManager.MAGIC_STRENGTH],0);const cost=mCost(f.a,core.CombatSpells.FIRE_WAVE),amounts=mAmounts(f.a,cost),plain=await mFire(f,'FIRE_WAVE');bStop(f);mPaid(f.a,cost,amounts);assert.equal(plain.getTotalDamage(),20);mLand(f,plain);tick(10);
   await mEquip(f.a,W_MASTER);wMetadata(f.a);const fresh=await wFire(f);assert.equal(fresh.getTotalDamage(),22);mLand(f,fresh);
 });
-mTest('W remembered elemental autocast refuses excluded LMS then real master selection resumes paid repeats',async t=>{
-  const f=await wGame(t);await wSelect(f,'FIRE_WAVE');await mEquip(f.a,20560);assert.equal(core.Autocasting.isActive(f.a),true);assert.equal(f.a.getCombat().getAutocastSpell(),core.CombatSpells.FIRE_WAVE);
-  const before=resources(f.a),hp=f.b.getHitpoints();await cNativeAttack(f.a,f.b);tick(25);bStop(f);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
-  await mEquip(f.a,W_MASTER);await wSelect(f,'FIRE_WAVE');const cost=mCost(f.a,core.CombatSpells.FIRE_WAVE),amounts=mAmounts(f.a,cost);await cNativeAttack(f.a,f.b);for(let n=0;n<30&&f.trace.commits.length<2;n++)tick();bStop(f);const paid=f.trace.commits.length;assert.ok(paid>=2);
-  for(let i=0;i<cost.length;i++)assert.equal(f.a.getInventory().getAmount(cost[i][0]),amounts[i]-paid*cost[i][1]);for(const hit of f.trace.hits){assert.equal(hit.getTotalDamage(),22);mLand(f,hit);}assert.equal(f.b.getHitpoints(),hp-22*paid);
-});
 for(const boundary of ['victim-leave','caster-leave','finish','Forfeit'])mTest('W paid player queue '+boundary+' is discarded without resolution or refund',async t=>{
   const f=await wGame(t),hit=await wFire(f),paid=resources(f.a),hp=f.b.getHitpoints();assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(hit),true);
   if(boundary==='Forfeit'){
@@ -7946,7 +7807,7 @@ for(const boundary of ['victim-leave','caster-leave','finish','Forfeit'])mTest('
 mTest('W lethal native cast retains safe inventory and rejoin permits fresh paid cast',async t=>{
   const f=await wGame(t),kept=carriedItems(f.b);f.b.setHitpoints(1);const hit=await wFire(f),paid=resources(f.a);mLand(f,hit);
   for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);assert.deepEqual(carriedItems(f.b),kept);assert.deepEqual(mInventory(f.a),paid.inventory);assert.deepEqual(contents(f.a.getEquipment()),paid.equipment);
-  await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const fresh=await wFire(f);assert.equal(fresh.getTotalDamage(),22);mLand(f,fresh);
+  await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const fresh=await wFire(f);assert.equal(fresh.getTotalDamage(),22);mLand(f,fresh);
 });
 mTest('W captured actual F2P equip gate refuses member wand and preserves basic-staff paid control',async t=>{
   const f=await eGame(t),gates=[],names=['onCanUseItem','onCanGainExperience','onCanSpawnNpc','onCanStockItem','onCustomEvent','onSpellDisabled','onPrayerDisabled','onCanTeleport','onObjectInteraction','onPlayerProcess'];
@@ -7963,9 +7824,6 @@ mTest('W staging refusal precedes ordinary paid recovery in actual combat phase'
 });
 mTest('W departed outsider refusal has no new payment or impact',async t=>{
   const f=await wGame(t);f.game.area.leave(f.b,false);assert.equal(C.matches.has(f.b),false);await wNoPaid(f);
-});
-mTest('W unsupported real shield refuses while the explicit tome boundary stays separate',async t=>{
-  const f=await wGame(t);await mEquip(f.a,core.ItemIdentifiers.RUNE_KITESHIELD,core.Equipment.SHIELD_SLOT);await wNoPaid(f);
 });
 for(const specialattacks of [1,2])mTest('W NoStaff or NoSpecial'+specialattacks+' retains ordinary native spell',async t=>{
   const f=await wGame(t,{rules:{specialattacks,melee:1,ranged:1}}),hit=await wFire(f);assert.equal(hit.getTotalDamage(),22);mLand(f,hit);
@@ -8057,14 +7915,11 @@ mTest('A native equipment maxMagic49 refuses current99 then admits actual max50'
 mTest('A equipped max99 currentMagic74 refuses Fire Wave then current75 recovers',async t=>{
   const f=await aGame(t),sm=f.a.getSkillManager();sm.setCurrentLevel(core.Skill.MAGIC,74,false);await aNoPaid(f);sm.setCurrentLevel(core.Skill.MAGIC,75,false);const hit=await aFire(f);assert.equal(hit.getTotalDamage(),20);mLand(f,hit);
 });
-for(const mode of [2,3,4])mTest('A exact6910 mode'+mode+' retains unsupported casting without payment',async t=>{
-  const f=await aGame(t,{rules:{magic:mode}});await aNoPaid(f,mode===3?'BIND':'WIND_STRIKE');
+mTest('A Magic disabled refuses the wand before payment',async t=>{
+  const f=await aGame(t,{rules:{magic:4}});await aNoPaid(f,'WIND_STRIKE');
 });
 for(const book of ['ANCIENT','ARCEUUS'])mTest('A other spellbook '+book+' does not admit a Normal hand cast',async t=>{
   const f=await aGame(t);f.a.setSpellbook(core.MagicSpellbook[book]);await aNoPaid(f);
-});
-mTest('A real LMS20556 remains excluded despite actual apprentice-wand alias and native eligibility',async t=>{
-  const f=await aGame(t);assert.equal(core.CacheDefinitions.getObjId('br_apprentice_wand'),20556);assert.equal(core.ItemAliases.baseOf(20556),A_APPRENTICE);await mEquip(f.a,20556);assert.equal(f.a.getEquipment().hasStaffEquipped(),true);await aNoPaid(f,'WIND_STRIKE');
 });
 for(const id of [6911,18596])mTest('A unwearable note or placeholder '+id+' rejects native wield-slot input',async t=>{
   const f=await aGame(t);give(f.a,id,'A-unwearable');const before=resources(f.a),slot=f.a.getInventory().getItems().findIndex(item=>item?.getId()===id);
@@ -8091,12 +7946,6 @@ mTest('A native gear switch observes actual attack-defence bonuses and zero dama
   await mEquip(f.a,core.ItemIdentifiers.STAFF);const staff=core.ItemDefinition.forId(core.ItemIdentifiers.STAFF).getBonuses();assert.equal(f.a.getBonusManager().getAttackBonus()[3],staff[3]);assert.equal(f.a.getBonusManager().getDefenceBonus()[3],staff[8]);assert.notDeepEqual([staff[3],staff[8]],[10,10]);assert.equal(f.a.getBonusManager().getOtherBonus()[core.BonusManager.MAGIC_STRENGTH],0);const cost=mCost(f.a,core.CombatSpells.FIRE_WAVE),amounts=mAmounts(f.a,cost),plain=await mFire(f,'FIRE_WAVE');bStop(f);mPaid(f.a,cost,amounts);assert.equal(plain.getTotalDamage(),20);mLand(f,plain);tick(10);
   await mEquip(f.a,A_APPRENTICE);aMetadata(f.a);const fresh=await aFire(f);assert.equal(fresh.getTotalDamage(),20);mLand(f,fresh);
 });
-mTest('A remembered elemental autocast refuses excluded LMS then real apprentice selection resumes paid repeats',async t=>{
-  const f=await aGame(t);await aSelect(f,'FIRE_WAVE');await mEquip(f.a,20556);assert.equal(core.Autocasting.isActive(f.a),true);assert.equal(f.a.getCombat().getAutocastSpell(),core.CombatSpells.FIRE_WAVE);
-  const before=resources(f.a),hp=f.b.getHitpoints();await cNativeAttack(f.a,f.b);tick(25);bStop(f);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
-  await mEquip(f.a,A_APPRENTICE);await aSelect(f,'FIRE_WAVE');const cost=mCost(f.a,core.CombatSpells.FIRE_WAVE),amounts=mAmounts(f.a,cost);await cNativeAttack(f.a,f.b);for(let n=0;n<30&&f.trace.commits.length<2;n++)tick();bStop(f);const paid=f.trace.commits.length;assert.ok(paid>=2);
-  for(let i=0;i<cost.length;i++)assert.equal(f.a.getInventory().getAmount(cost[i][0]),amounts[i]-paid*cost[i][1]);for(const hit of f.trace.hits){assert.equal(hit.getTotalDamage(),20);mLand(f,hit);}assert.equal(f.b.getHitpoints(),hp-20*paid);
-});
 for(const boundary of ['victim-leave','caster-leave','finish','Forfeit'])mTest('A paid player queue '+boundary+' is discarded without resolution or refund',async t=>{
   const f=await aGame(t),hit=await aFire(f),paid=resources(f.a),hp=f.b.getHitpoints();assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(hit),true);
   if(boundary==='Forfeit'){
@@ -8112,7 +7961,7 @@ for(const boundary of ['victim-leave','caster-leave','finish','Forfeit'])mTest('
 mTest('A lethal native cast retains safe inventory and rejoin permits fresh paid cast',async t=>{
   const f=await aGame(t),kept=carriedItems(f.b);f.b.setHitpoints(1);const hit=await aFire(f),paid=resources(f.a);mLand(f,hit);
   for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);assert.deepEqual(carriedItems(f.b),kept);assert.deepEqual(mInventory(f.a),paid.inventory);assert.deepEqual(contents(f.a.getEquipment()),paid.equipment);
-  await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const fresh=await aFire(f);assert.equal(fresh.getTotalDamage(),20);mLand(f,fresh);
+  await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const fresh=await aFire(f);assert.equal(fresh.getTotalDamage(),20);mLand(f,fresh);
 });
 mTest('A captured actual F2P equip gate refuses member wand and preserves basic-staff paid control',async t=>{
   const f=await eGame(t),gates=[],names=['onCanUseItem','onCanGainExperience','onCanSpawnNpc','onCanStockItem','onCustomEvent','onSpellDisabled','onPrayerDisabled','onCanTeleport','onObjectInteraction','onPlayerProcess'];
@@ -8129,9 +7978,6 @@ mTest('A staging refusal precedes ordinary paid recovery in actual combat phase'
 });
 mTest('A departed outsider refusal has no new payment or impact',async t=>{
   const f=await aGame(t);f.game.area.leave(f.b,false);assert.equal(C.matches.has(f.b),false);await aNoPaid(f);
-});
-mTest('A unsupported real shield refuses while the explicit tome boundary stays separate',async t=>{
-  const f=await aGame(t);await mEquip(f.a,core.ItemIdentifiers.RUNE_KITESHIELD,core.Equipment.SHIELD_SLOT);await aNoPaid(f);
 });
 for(const specialattacks of [1,2])mTest('A NoStaff or NoSpecial'+specialattacks+' retains ordinary native spell',async t=>{
   const f=await aGame(t,{rules:{specialattacks,melee:1,ranged:1}}),hit=await aFire(f);assert.equal(hit.getTotalDamage(),20);mLand(f,hit);
@@ -8223,14 +8069,11 @@ mTest('BW native equipment maxMagic44 refuses current99 then admits actual max45
 mTest('BW equipped max99 currentMagic74 refuses Fire Wave then current75 recovers',async t=>{
   const f=await bwGame(t),sm=f.a.getSkillManager();sm.setCurrentLevel(core.Skill.MAGIC,74,false);await bwNoPaid(f);sm.setCurrentLevel(core.Skill.MAGIC,75,false);const hit=await bwFire(f);assert.equal(hit.getTotalDamage(),20);mLand(f,hit);
 });
-for(const mode of [2,3,4])mTest('BW exact6908 mode'+mode+' retains unsupported casting without payment',async t=>{
-  const f=await bwGame(t,{rules:{magic:mode}});await bwNoPaid(f,mode===3?'BIND':'WIND_STRIKE');
+mTest('BW Magic disabled refuses the wand before payment',async t=>{
+  const f=await bwGame(t,{rules:{magic:4}});await bwNoPaid(f,'WIND_STRIKE');
 });
 for(const book of ['ANCIENT','ARCEUUS'])mTest('BW other spellbook '+book+' does not admit a Normal hand cast',async t=>{
   const f=await bwGame(t);f.a.setSpellbook(core.MagicSpellbook[book]);await bwNoPaid(f);
-});
-mTest('BW real LMS20553 remains excluded despite actual beginner-wand alias and native eligibility',async t=>{
-  const f=await bwGame(t);assert.equal(core.CacheDefinitions.getObjId('br_beginner_wand'),20553);assert.equal(core.ItemAliases.baseOf(20553),BW_BEGINNER);await mEquip(f.a,20553);assert.equal(f.a.getEquipment().hasStaffEquipped(),true);await bwNoPaid(f,'WIND_STRIKE');
 });
 for(const id of [6909,18595])mTest('BW unwearable note or placeholder '+id+' rejects native wield-slot input',async t=>{
   const f=await bwGame(t);give(f.a,id,'BW-unwearable');const before=resources(f.a),slot=f.a.getInventory().getItems().findIndex(item=>item?.getId()===id);
@@ -8257,12 +8100,6 @@ mTest('BW native gear switch observes actual attack-defence bonuses and zero dam
   await mEquip(f.a,core.ItemIdentifiers.STAFF);const staff=core.ItemDefinition.forId(core.ItemIdentifiers.STAFF).getBonuses();assert.equal(f.a.getBonusManager().getAttackBonus()[3],staff[3]);assert.equal(f.a.getBonusManager().getDefenceBonus()[3],staff[8]);assert.notDeepEqual([staff[3],staff[8]],[5,5]);assert.equal(f.a.getBonusManager().getOtherBonus()[core.BonusManager.MAGIC_STRENGTH],0);const cost=mCost(f.a,core.CombatSpells.FIRE_WAVE),amounts=mAmounts(f.a,cost),plain=await mFire(f,'FIRE_WAVE');bStop(f);mPaid(f.a,cost,amounts);assert.equal(plain.getTotalDamage(),20);mLand(f,plain);tick(10);
   await mEquip(f.a,BW_BEGINNER);bwMetadata(f.a);const fresh=await bwFire(f);assert.equal(fresh.getTotalDamage(),20);mLand(f,fresh);
 });
-mTest('BW remembered elemental autocast refuses excluded LMS then real beginner selection resumes paid repeats',async t=>{
-  const f=await bwGame(t);await bwSelect(f,'FIRE_WAVE');await mEquip(f.a,20553);assert.equal(core.Autocasting.isActive(f.a),true);assert.equal(f.a.getCombat().getAutocastSpell(),core.CombatSpells.FIRE_WAVE);
-  const before=resources(f.a),hp=f.b.getHitpoints();await cNativeAttack(f.a,f.b);tick(25);bStop(f);assert.deepEqual(resources(f.a),before);assert.equal(f.trace.commits.length,0);assert.equal(f.trace.hits.length,0);assert.equal(f.b.getHitpoints(),hp);
-  await mEquip(f.a,BW_BEGINNER);await bwSelect(f,'FIRE_WAVE');const cost=mCost(f.a,core.CombatSpells.FIRE_WAVE),amounts=mAmounts(f.a,cost);await cNativeAttack(f.a,f.b);for(let n=0;n<30&&f.trace.commits.length<2;n++)tick();bStop(f);const paid=f.trace.commits.length;assert.ok(paid>=2);
-  for(let i=0;i<cost.length;i++)assert.equal(f.a.getInventory().getAmount(cost[i][0]),amounts[i]-paid*cost[i][1]);for(const hit of f.trace.hits){assert.equal(hit.getTotalDamage(),20);mLand(f,hit);}assert.equal(f.b.getHitpoints(),hp-20*paid);
-});
 for(const boundary of ['victim-leave','caster-leave','finish','Forfeit'])mTest('BW paid player queue '+boundary+' is discarded without resolution or refund',async t=>{
   const f=await bwGame(t),hit=await bwFire(f),paid=resources(f.a),hp=f.b.getHitpoints();assert.equal(f.b.getCombat().getHitQueue().hasPendingHit(hit),true);
   if(boundary==='Forfeit'){
@@ -8278,7 +8115,7 @@ for(const boundary of ['victim-leave','caster-leave','finish','Forfeit'])mTest('
 mTest('BW lethal native cast retains safe inventory and rejoin permits fresh paid cast',async t=>{
   const f=await bwGame(t),kept=carriedItems(f.b);f.b.setHitpoints(1);const hit=await bwFire(f),paid=resources(f.a);mLand(f,hit);
   for(let n=0;n<60&&!f.game.jailed.has(f.b);n++)tick();assert.equal(f.game.jailed.has(f.b),true);assert.deepEqual(carriedItems(f.b),kept);assert.deepEqual(mInventory(f.a),paid.inventory);assert.deepEqual(contents(f.a.getEquipment()),paid.equipment);
-  await jailExit(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const fresh=await bwFire(f);assert.equal(fresh.getTotalDamage(),20);mLand(f,fresh);
+  await jailReturn(f.b,f.game);assert.equal(f.game.fighters.has(f.b),true);tick(40);mPosition(f.game,f.a,f.b);const fresh=await bwFire(f);assert.equal(fresh.getTotalDamage(),20);mLand(f,fresh);
 });
 mTest('BW captured actual F2P equip gate refuses member wand and preserves basic-staff paid control',async t=>{
   const f=await eGame(t),gates=[],names=['onCanUseItem','onCanGainExperience','onCanSpawnNpc','onCanStockItem','onCustomEvent','onSpellDisabled','onPrayerDisabled','onCanTeleport','onObjectInteraction','onPlayerProcess'];
@@ -8296,9 +8133,350 @@ mTest('BW staging refusal precedes ordinary paid recovery in actual combat phase
 mTest('BW departed outsider refusal has no new payment or impact',async t=>{
   const f=await bwGame(t);f.game.area.leave(f.b,false);assert.equal(C.matches.has(f.b),false);await bwNoPaid(f);
 });
-mTest('BW unsupported real shield refuses while the explicit tome boundary stays separate',async t=>{
-  const f=await bwGame(t);await mEquip(f.a,core.ItemIdentifiers.RUNE_KITESHIELD,core.Equipment.SHIELD_SLOT);await bwNoPaid(f);
-});
 for(const specialattacks of [1,2])mTest('BW NoStaff or NoSpecial'+specialattacks+' retains ordinary native spell',async t=>{
   const f=await bwGame(t,{rules:{specialattacks,melee:1,ranged:1}}),hit=await bwFire(f);assert.equal(hit.getTotalDamage(),20);mLand(f,hit);
+});
+
+// The arenas, King of the Hill, spectating, clans and the general combat restrictions (docs/clan-wars.md).
+const Rules=require('../plugins/minigames/clanwars/Rules.ClanWars');
+const Layout=require('../plugins/minigames/clanwars/Layout.ClanWars');
+const locId=name=>core.CacheDefinitions.getLocId(name);
+const varbitOf=(p,name)=>p.getPacketSender().getVarbit(core.CacheDefinitions.getVarbitId(name));
+/** A battle nobody has entered: enough to look at an arena's own copy of its map. */
+function emptyArena(arena){
+  const game=Match.start({rules:{...Rules.create(),arena},channelKeys:['nobody','no one']});assert.ok(game);return game;
+}
+function mapObjects(game,name){
+  const id=locId(name),found=[];assert.ok(Number.isInteger(id),name);
+  for(const plane of game.layout.planes)for(let x=0;x<game.area.widthChunks;x++)for(let y=0;y<game.area.heightChunks;y++)
+    found.push(...game.area.getChunkObjects(plane,x,y).filter(object=>object.getId()===id));
+  return found;
+}
+const tileOf=at=>[at.getX(),at.getY(),at.getZ()].join();
+/** Every tile a player can walk to from a tile of the arena. */
+function walkable(game,from){
+  const start=game.area.at(from),seen=new Map([[tileOf(start),start]]),queue=[start];
+  for(const at of queue)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+    const next=new core.Location(at.getX()+dx,at.getY()+dy,at.getZ());
+    if(seen.has(tileOf(next))||!game.area.contains(next)||!core.RegionManager.canMovestart(at,next,1,1,game.area))continue;
+    seen.set(tileOf(next),next);queue.push(next);
+  }
+  return seen;
+}
+function put(p,game,tile){p.moveTo(game.area.at(tile));p.setNeedsPlacement(false);p.resetUpdating();AreaManager.process(p);}
+function begin(game){tick(game.starts-C.now());assert.equal(game.phase,'combat');}
+/** Two captains, each with the allies asked for, in a battle that has begun. */
+async function battle(terms={},{arena=1,mode=1,cap=null,allies=[0,0],start=true}={}){
+  const teams=allies.map(count=>[actor(true),...Array.from({length:count},()=>actor(true))]);
+  for(const[owner,...rest]of teams){channel(owner,rest);for(const p of[owner,...rest])ruleStats(p,99);}
+  const game=await negotiate(teams[0][0],teams[1][0],cap,mode,terms,arena);
+  for(const p of teams.flat())await join(p);
+  assert.equal(game.fighters.size,teams.flat().length);
+  if(start)begin(game);
+  return{teams,a:teams[0][0],b:teams[1][0],game};
+}
+
+for(let arena=0;arena<14;arena++)test(`arena ${arena}: the orbs' views are the map's own, and both teams can reach the middle`,()=>{
+  const game=emptyArena(arena),{layout}=game;
+  const markers=['darkrock','greyrock','elfwood','brownstone','swamp'].flatMap(style=>mapObjects(game,`clanwars_viewing_${style}`));
+  assert.deepEqual(layout.views.map(view=>tileOf(game.area.at(view))).sort(),markers.map(object=>tileOf(object.getLocation())).sort());
+  assert.ok(mapObjects(game,layout.orb).length>0);assert.ok(mapObjects(game,layout.jailPortal).length>0);
+  for(const exit of layout.exits)assert.ok(mapObjects(game,exit).length>0);
+  for(const wall of game.walls)core.ObjectManager.deregister(wall,true);
+  for(const tile of[...layout.landings,...layout.jails,layout.middle])assert.equal(core.RegionManager.blocked(game.area.at(tile),game.area),false,String(tile));
+  game.walls=[];
+  for(const landing of layout.landings){
+    const islands=[walkable(game,landing)],reached=tile=>islands.some(set=>set.has(tileOf(game.area.at(tile))));
+    // On Ethereal the way is by the mystic symbols.
+    for(let i=0;i<islands.length;i++)for(const symbol of layout.symbols??[]){
+      const{landing:across}=layout.symbols[symbol.to];if(reached(symbol.landing)&&!reached(across))islands.push(walkable(game,across));
+    }
+    assert.ok(reached(layout.middle),`from ${landing}`);
+  }
+});
+
+test('Ethereal: its sixteen mystic symbols are the map\'s, in facing pairs that lead to each other',()=>{
+  const game=emptyArena(10),{symbols}=game.layout;
+  assert.deepEqual(symbols.map(symbol=>tileOf(game.area.at(symbol.at))).sort(),mapObjects(game,'clanwars_teleporter_broken').map(object=>tileOf(object.getLocation())).sort());
+  symbols.forEach((symbol,index)=>{
+    assert.equal(symbols[symbol.to].to,index);
+    const distance=(p,q)=>Math.max(Math.abs(p[0]-q[0]),Math.abs(p[1]-q[1]));
+    assert.equal(distance(symbol.at,symbol.landing),1);assert.ok(distance(symbol.at,symbols[symbol.to].at)<=8,'they face each other across one gap');
+    for(const tile of[symbol.landing,symbol.sprite])assert.equal(core.RegionManager.blocked(game.area.at(tile),game.area),false);
+  });
+});
+
+async function useSymbol(p,game,index){
+  const symbol=game.layout.symbols[index],at=game.area.at(symbol.at);put(p,game,symbol.landing);
+  const id=(game.symbols?game.symbols[index].object:mapObjects(game,'clanwars_teleporter_broken').find(object=>tileOf(object.getLocation())===tileOf(at))).getId();
+  new(require('../dist/net/packet/impl/ObjectActionPacketListener').ObjectActionPacketListener)().executeAction(p,id,at.getX(),at.getY(),1);tick(3);
+}
+test('Ethereal: symbols wake as the battle begins, lead across and are cut off for a minute by killing their sprite',async()=>{
+  const{a,b,game}=await battle({},{arena:10,start:false}),lines=messagesOf(a),{symbols}=game.layout;
+  assert.deepEqual(position(a),positionAt(game,game.layout.landings[game.members.get(a)]));
+  assert.deepEqual(position(b),positionAt(game,game.layout.landings[game.members.get(b)]));
+  await useSymbol(a,game,0);assert.equal(lines.at(-1),'The symbol is inert.');assert.deepEqual(position(a),positionAt(game,symbols[0].landing));
+  begin(game);tick(2);
+  assert.equal(game.symbols.length,16);
+  for(const symbol of game.symbols){assert.equal(symbol.object.getId(),locId('clanwars_teleporter_active'));assert.equal(symbol.npc.isRegistered(),true);assert.equal(symbol.npc.getArea()===game.area,true);}
+  await useSymbol(a,game,0);assert.deepEqual(position(a),positionAt(game,symbols[symbols[0].to].landing));
+  const symbol=game.symbols[0],sprite=symbol.npc;put(a,game,symbols[0].landing);
+  assert.equal(sprite.getCurrentDefinition().getHitpoints(),60);
+  assert.equal(CombatFactory.canAttackByPolicy(a,sprite,CombatFactory.MELEE_COMBAT),CanAttackResponse.CAN_ATTACK);
+  assert.equal(CombatFactory.canAttackByPolicy(a,sprite,CombatFactory.RANGED_COMBAT),CanAttackResponse.CANT_ATTACK_IN_AREA,'the terms bind attacks on sprites too');
+  const hp=a.getHitpoints();ghastTurns=true;
+  const hit=damage=>CombatFactory.addPendingHit(new core.PendingHit(a,sprite,CombatFactory.MELEE_COMBAT,{damage,rollAccuracy:false,experience:false,handleAfterHitEffects:false}));
+  hit(10);tick(12);assert.equal(sprite.getHitpoints(),50);assert.equal(a.getHitpoints(),hp,'a sprite does not fight back');
+  hit(50);for(let n=0;n<20&&symbol.npc===sprite;n++)tick();ghastTurns=false;
+  assert.equal(symbol.npc===null,true);assert.equal(symbol.object.getId(),locId('clanwars_teleporter_broken'));assert.equal(game.symbols[1].object.getId(),locId('clanwars_teleporter_active'),'only its own symbol');
+  const back=symbol.returnsAt;assert.equal(back-C.now()<=100&&back-C.now()>90,true);
+  await useSymbol(a,game,0);assert.equal(lines.at(-1),'The symbol is inert.');assert.deepEqual(position(a),positionAt(game,symbols[0].landing));
+  tick(back-C.now()-1);assert.equal(symbol.npc===null,true);
+  tick(2);assert.equal(symbol.npc.isRegistered(),true);assert.equal(symbol.npc!==sprite,true);assert.equal(symbol.object.getId(),locId('clanwars_teleporter_active'));
+  const left=game.symbols.map(entry=>entry.npc);game.finish(null);npcQueues();
+  for(const npc of left)assert.equal(npc.isRegistered(),false,'no sprite outlives its battle');
+});
+
+for(const arena of[1,4,10])test(`King of the Hill on arena ${arena}: the side with more fighters in the square earns a point a tick, in its colour`,async()=>{
+  const{teams:[[a,ally],[b]],game}=await battle({},{arena,mode:9,allies:[1,0]}),{middle,landings}=game.layout,side=game.members.get(a);
+  const names=['firstteam','secondteam'],shown=()=>new Set(game.hill.markers.map(marker=>marker.getId()));
+  const seen=()=>{for(const marker of game.hill.markers)assert.equal(require('../dist/game/entity/impl/object/MapObjects').MapObjects.getPrivateArea(a,marker.getId(),marker.getLocation())===marker,true);return shown();};
+  assert.ok(game.hill.markers.length>=7);assert.deepEqual(seen(),new Set([locId('clanwars_hill_neutral')]));tick();assert.deepEqual(game.points,[0,0]);
+  const home=p=>put(p,game,landings[game.members.get(p)]);
+  put(a,game,middle);tick();assert.equal(game.points[side],1);assert.equal(game.points[1-side],0);
+  assert.deepEqual(seen(),new Set([locId(`clanwars_hill_${names[side]}_domination`)]));assert.equal(varbitOf(b,`clanwars_points_${side+1}`),1);
+  put(b,game,middle);tick();assert.equal(game.points[side],1,'nobody earns while the square is shared evenly');assert.deepEqual(seen(),new Set([locId('clanwars_hill_neutral')]));
+  put(ally,game,middle);tick();assert.equal(game.points[side],2);assert.deepEqual(seen(),new Set([locId(`clanwars_hill_${names[side]}_majority`)]));
+  for(const p of[a,ally])home(p);tick();assert.equal(game.points[1-side],1);assert.deepEqual(seen(),new Set([locId(`clanwars_hill_${names[1-side]}_domination`)]));
+  const edge=[middle[0]+4,middle[1],middle[2]];put(b,game,edge);tick();assert.equal(game.points[1-side],1,'a step outside the 7x7 earns nothing');
+});
+test('King of the Hill: kills are no points, and the target ends the battle for its holders',async()=>{
+  const{a,b,game}=await battle({},{mode:9}),side=game.members.get(a),target=Rules.hillTarget(game.rules),calls=[scriptCalls(a),scriptCalls(b)];
+  assert.ok(target>0);game.score(side);assert.equal(game.kills[side],1);assert.deepEqual(game.points,[0,0]);
+  game.points[side]=target-2;put(a,game,game.layout.middle);tick();assert.equal(game.phase,'combat');tick();assert.equal(game.phase,'over');
+  const result=list=>list.filter(row=>row[0]===592).at(-1).slice(1);
+  assert.deepEqual(result(calls[0]),[1,'Your team won the battle.']);assert.deepEqual(result(calls[1]),[0,'Your team lost the battle.']);
+});
+test('King of the Hill: the fallen do not hold the hill, even where they lie',async()=>{
+  const{a,game}=await battle({},{mode:9});put(a,game,game.layout.middle);tick();const side=game.members.get(a),points=game.points[side];assert.equal(points,1);
+  a.setHitpoints(0);assert.equal(tileOf(a.getLocation()),tileOf(game.area.at(game.layout.middle)));tick();assert.equal(game.points[side],points);
+});
+
+for(const arena of[7,9,10,11])test(`Oddskull on arena ${arena}: the skull rises on the middle, is carried and pays`,async()=>{
+  const{a,b,game}=await battle({},{arena,mode:21}),npc=game.oddskull.npc;
+  assert.equal(npc.isRegistered(),true);assert.deepEqual(position(npc),positionAt(game,game.layout.middle));
+  const[x,y,z]=game.layout.middle,beside=[[x+1,y,z],[x-1,y,z],[x,y+1,z],[x,y-1,z]].find(tile=>core.RegionManager.canMovestart(game.area.at(tile),npc.getLocation(),1,1,game.area));
+  put(a,game,beside);await uTake(a,npc);assert.equal(game.oddskull.holder===a,true);assert.equal(npc.isRegistered(),false);
+  tick(4);const side=game.members.get(a);assert.equal(game.points[side],3);
+  game.finish(null);for(const p of[a,b])assert.equal(uIssued(p).length,0);
+});
+/** Takes the skull from beside the arena's middle, where it rises. */
+async function takeSkull(p,game){
+  const npc=game.oddskull.npc,[x,y,z]=game.layout.middle;tick(3);
+  put(p,game,[[x+1,y,z],[x-1,y,z],[x,y+1,z],[x,y-1,z]].find(tile=>core.RegionManager.canMovestart(game.area.at(tile),npc.getLocation(),1,1,game.area)));
+  await uTake(p,npc);assert.equal(game.oddskull.holder===p,true);
+}
+test('Oddskull: through a door the skull stays in hand and pays, and falls where its holder does',async()=>{
+  const{a,b,game}=await battle({},{arena:12,mode:23});await takeSkull(a,game);const side=game.members.get(a);
+  await lumbridgeWalk(a,game,[3415,4824]);const before=game.points[side];
+  lumbridgeObjectClick(a,lumbridgeObject(game,'elfdoor',[3415,4825]),'Open');tick(3);await lumbridgeWalk(a,game,[3414,4826]);
+  assert.equal(game.phase,'combat');assert.equal(game.oddskull.holder===a,true);assert.ok(game.points[side]>before);
+  game.eliminate(a);assert.deepEqual(position(game.oddskull.npc),positionAt(game,[3414,4826,0]));
+});
+test('Oddskull: hands full of skull can\'t attack a player, a ghast or a sprite',async()=>{
+  for(const arena of[7,10]){
+    const{a,b,game}=await battle({},{arena,mode:21}),npc=arena===7?game.ghasts.npcs[0]:game.symbols[0].npc,lines=messagesOf(a);
+    tick(3);assert.equal(game.area.canAttack(a,npc,CombatFactory.MELEE_COMBAT),true);
+    await takeSkull(a,game);
+    for(const target of[b,npc]){
+      lines.length=0;assert.equal(CombatFactory.canAttackByPolicy(a,target,CombatFactory.MELEE_COMBAT),CanAttackResponse.CANT_ATTACK_IN_AREA);
+      assert.equal(lines.at(-1),"You can't fight with your hands full of skull.");
+    }
+    game.finish(null);for(const p of[a,b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+  }
+});
+
+test('the setup screen refuses the terms script 590 calls no battle, in its own words',async()=>{
+  const a=actor(true),b=actor(true);channel(a);channel(b);await challenge(a,b);await challenge(b,a);
+  const session=C.negotiations.get(a),lines=messagesOf(a);
+  const refused=async(terms,line)=>{
+    for(const[key,value]of Object.entries({...Rules.create(),...terms}))if(session.rules[key]!==value)await click(a,...setupRow(key,value));
+    assert.deepEqual({...session.rules},{...Rules.create(),...terms});tick(9);await click(a,'clanwars_setup:accept');
+    if(line){assert.equal(lines.at(-1),line);assert.equal(session.accepted.has(a),false);assert.equal(varbitOf(a,'clanwars_accept'),0);}
+    else assert.equal(session.accepted.has(a),true);
+  };
+  await refused({melee:1,ranged:1,magic:4},'If you turn off all forms of combat, your battle will be mighty peculiar.');
+  await refused({melee:1,ranged:1,magic:3},"You can't have a proper battle with only the Bind, Snare and Entangle spells.");
+  await refused({magic:4,tots:1},'Powered Staves are enabled against players, yet their spells are forbidden by the Magic restrictions.');
+  await refused({magic:3,freezing:1},"It seems odd to restrict Magic to just the binding spells when you've disabled their binding effects.");
+  await refused({melee:1,vls:1},"Vesta's Blighted Longsword is enabled, yet Melee is restricted.");
+  await refused({melee:1,ranged:1,magic:1},null);
+});
+
+// Magic, by its five terms: [spell, the terms that allow it].
+const SPELL_TERMS=[['ICE_BARRAGE',[0]],['GHOSTLY_GRASP',[0]],['FIRE_SURGE',[0,1]],['TELEBLOCK',[0,1]],['SARADOMIN_STRIKE',[0,1]],['CRUMBLE_UNDEAD',[0,1,2]],
+  ['WIND_STRIKE',[0,1,2]],['CURSE',[0,1,2]],['BIND',[0,1,2,3]],['SNARE',[0,1,3]],['ENTANGLE',[0,1,3]]];
+for(const magic of[0,1,2,3,4])test(`Magic term ${magic} asks a spell's book and kind, not a list of staves`,async()=>{
+  const{a,b,game}=await battle({magic}),lines=messagesOf(a);nmPlace(game,a,b);
+  for(const[name,terms]of SPELL_TERMS){
+    const spell=core.CombatSpells[name];assert.ok(spell,name);a.getCombat().setCastSpell(spell);const allowed=terms.includes(magic),before=lines.length;
+    assert.equal(game.area.canAttack(a,b,CombatFactory.MAGIC_COMBAT),allowed,name);
+    if(!allowed)assert.deepEqual(lines.slice(before),[STYLE_TEXT.magic[magic]]);
+  }
+  a.getCombat().setCastSpell(null);
+});
+test('Vengeance and the other books\' own spells follow the Magic term, not the fighting',async()=>{
+  for(const[magic,disabled]of[[0,false],[1,true],[4,true]]){
+    const{a,b,game}=await battle({magic});
+    assert.equal(PM.emitSpellDisabled(a,core.MagicSpellbook.LUNAR,core.EffectSpells.VENGEANCE.spellId(),core.EffectSpells.VENGEANCE)===true,disabled);
+    assert.equal(PM.emitSpellDisabled(a,core.MagicSpellbook.NORMAL,core.EffectSpells.HIGH_ALCHEMY.spellId(),core.EffectSpells.HIGH_ALCHEMY)===true,false,'standard utility is no combat');
+    game.finish(null);for(const p of[a,b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+  }
+});
+mTest('powered staves reach players only where they are allowed',async t=>{
+  for(const tots of[0,1]){
+    const f=await mGame(t,{rules:{tots}}),lines=messagesOf(f.a);await mEquip(f.a,core.ItemIdentifiers.TRIDENT_OF_THE_SEAS);
+    f.a.getEquipment().get(core.Equipment.WEAPON_SLOT).setMetaValue('trident-charges',20);
+    const method=CombatFactory.getMethod(f.a);assert.equal(method.poweredStaff,true);
+    assert.equal(f.game.area.canAttack(f.a,f.b,method),tots===1);
+    if(tots===0)assert.equal(lines.at(-1),"Powered staves can't be used against players in this battle.");
+    f.game.finish(null);for(const p of[f.a,f.b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+  }
+});
+test('a spell cast by hand is that spell, with a powered staff\'s special armed or not',async()=>{
+  require('../plugins/items/AccursedSceptre.plugin').register(PM.createApi('ClanWarsSceptreTest'));
+  const sceptre=core.ItemIdentifiers.ACCURSED_SCEPTRE;assert.equal(require('../plugins/items/PoweredStaff').isPoweredStaffItem(sceptre),true);
+  const{a,b,game}=await battle({magic:0});nmPlace(game,a,b);
+  a.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(sceptre,1));
+  a.getCombat().setCastSpell(core.CombatSpells.ICE_BARRAGE);
+  for(const armed of[false,true]){
+    a.setSpecialActivated(armed);const method=CombatFactory.getMethod(a);assert.equal(method===CombatFactory.MAGIC_COMBAT,true);
+    assert.equal(game.area.canAttack(a,b,method),true);
+  }
+});
+test("Vesta's blighted longsword needs its own tick",async()=>{
+  for(const vls of[0,1]){
+    const{a,b,game}=await battle({vls}),lines=messagesOf(a);nmPlace(game,a,b);
+    assert.equal(game.area.canAttack(a,b,CombatFactory.MELEE_COMBAT),true);
+    a.getEquipment().setItem(core.Equipment.WEAPON_SLOT,new core.Item(core.ItemIdentifiers.VESTAS_BLIGHTED_LONGSWORD,1));
+    assert.equal(game.area.canAttack(a,b,CombatFactory.MELEE_COMBAT),vls===1);
+    if(vls===0)assert.equal(lines.at(-1),"Vesta's blighted longsword isn't permitted in this battle.");
+    game.finish(null);for(const p of[a,b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+  }
+});
+test('Single Spells keeps a barrage or a chinchompa to its first target',async()=>{
+  for(const singlespells of[0,1]){
+    const{teams:[[a],[b,other]],game}=await battle({singlespells,ranged:0,magic:0},{allies:[0,1]});
+    nmPlace(game,a,b);put(other,game,[3295,4955,0]);
+    assert.equal(CombatFactory.canAttackByPolicy(a,other,CombatFactory.RANGED_COMBAT),CanAttackResponse.CAN_ATTACK,'each may still be attacked first');
+    assert.equal(CombatFactory.canAttackSecondaryTarget(a,b,other,1),singlespells===0);
+    game.finish(null);for(const p of[a,b,other])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+  }
+});
+
+for(const[why,terms,options]of[['its fighting has closed',{},{mode:0}],['their team is full',{},{mode:1,cap:1}]])test(`the Challenge portal lets a team member watch when ${why}`,async()=>{
+  const a=actor(true),late=actor(true),b=actor(true);channel(a,[late]);channel(b);for(const p of[a,b,late])ruleStats(p,99);
+  const game=await negotiate(a,b,options.cap??null,options.mode,terms);await join(a);await join(b);
+  if(options.cap){
+    const lines=messagesOf(late);usePortal(late);
+    assert.equal(lines.at(-1),'Your team has reached the agreed fighter cap.');assert.notEqual(late.getInterfaceId(),C.group('clanwars_confirm'),'there is nothing to watch before the battle begins');
+  }
+  begin(game);
+  const scripts=scriptCalls(late);await join(late,false);
+  assert.match(scripts.findLast(row=>row[0]===554)[2],/you can watch the battle/);await click(late,'clanwars_confirm:button');
+  assert.equal(C.matches.get(late)===game,true);assert.equal(game.fighters.has(late),false);assert.equal(game.observers.has(late),true);
+  assert.deepEqual(position(late),positionAt(game,game.layout.jails[game.members.get(a)]),'on their own side\'s jail island, by the orbs');
+  assert.equal(varbitOf(b,`clanwars_players_${game.members.get(a)+1}`),1,'a watcher is no fighter');
+  assert.equal(game.area.canAttack(b,late,CombatFactory.MELEE_COMBAT),false);assert.equal(game.area.canAttack(late,b,CombatFactory.MELEE_COMBAT),false);
+  await jailExit(late,game);lobby(late);assert.equal(game.returning.has(late),false);assert.equal(game.phase,'combat');
+  game.area.leave(a,false);tick();assert.equal(game.phase,'over','watchers do not keep a side in the battle');
+});
+test('a stranger to both teams can neither join nor watch',async()=>{
+  const{game}=await battle();const stranger=actor(true),lines=messagesOf(stranger);
+  assert.equal(Match.enter({player:stranger}),true);assert.equal(lines.at(-1),'You must be in a chat-channel or a clan channel to join a Clan Wars battle.');assert.equal(game.members.has(stranger),false);
+});
+test('out of the fighting there is no helping it: watchers and the jailed cast no spells on fighters',async()=>{
+  const I=core.ItemIdentifiers,a=actor(true),ally=actor(true),late=actor(true),b=actor(true);channel(a,[ally,late]);channel(b);for(const p of[a,ally,late,b])ruleStats(p,99);
+  const game=await negotiate(a,b,null,0,{magic:0});for(const p of[a,ally,b])await join(p);begin(game);await join(late);
+  assert.equal(game.observers.has(late),true);await lethalMelee(b,ally,game);tick(6);assert.equal(game.jailed.has(ally),true);
+  const meta=core.CacheDefinitions.getSpellByName('Heal Other'),jail=game.area.at(game.layout.jails[game.members.get(a)]);
+  // The open tile nearest their jail is within the spell's ten.
+  const near=[...walkable(game,game.layout.landings[game.members.get(a)]).values()].find(at=>at.isWithinDistance(jail,8));
+  const heal=async p=>{
+    a.moveTo(near);a.setNeedsPlacement(false);a.setHitpoints(20);a.setAttribute('accept-aid',true);
+    p.setSpellbook(core.MagicSpellbook.LUNAR);for(const rune of[I.ASTRAL_RUNE,I.LAW_RUNE,I.BLOOD_RUNE])p.getInventory().add(new core.Item(rune,50));
+    await p.connection.dispatch([{type:'spell_on_player',targetIndex:a.getIndex(),spellWidget:meta.widgetId,spellChild:meta.widgetId&65535,spellItemId:meta.itemId}]);p.connection.processTurnPackets();
+    return a.getHitpoints();
+  };
+  for(const p of[late,ally]){const lines=messagesOf(p);assert.equal(await heal(p),20);assert.equal(lines.at(-1),"You can't cast that while you're out of the fighting.");}
+  game.jailed.delete(ally);game.fighters.set(ally,game.members.get(ally));assert.ok(await heal(ally)>20,'a fighter may, where the terms allow the book');
+});
+test('a watcher\'s death is no fighter\'s: it starts no wait to join',async()=>{
+  const a=actor(true),late=actor(true),b=actor(true);channel(a,[late]);channel(b);for(const p of[a,b,late])ruleStats(p,99);
+  const game=await negotiate(a,b,1,1,{rejoiningdelay:1});await join(a);await join(b);begin(game);
+  await join(late);assert.equal(game.observers.has(late),true);const jail=positionAt(game,game.layout.jails[game.members.get(late)]);
+  late.setHitpoints(0);tick(12);assert.ok(late.getHitpoints()>0);assert.deepEqual(position(late),jail);assert.equal(game.returnReady(late),true);
+  await lethalMelee(b,a,game);tick(6);assert.equal(game.returnReady(a),false,'as a fighter\'s does');
+});
+test('a fighter who takes the jail\'s portal keeps their place for 200 ticks and no longer',async()=>{
+  const{a,b,game}=await battle();await lethalMelee(b,a,game);tick(6);assert.equal(game.jailed.has(a),true);
+  await jailExit(a,game);lobby(a);const{until}=game.returning.get(a);tick(until-C.now()-1);assert.equal(game.phase,'combat');
+  tick();assert.equal(game.phase,'over','their side has left by then');
+});
+
+const Clans={Core:require('../plugins/interface/clans/Core.Clans'),plugin:require('../plugins/interface/clans/Clans.plugin')};
+let clansInstalled=false;
+/** A real clan with its real channel; its first member owns it. */
+function clan(name,players){
+  if(!clansInstalled){
+    process.env.TSPS_CLANS_FILE=path.join(require('node:fs').mkdtempSync(path.join(require('node:os').tmpdir(),'clan-wars-')),'clans.json');
+    Clans.plugin.register(PM.createApi('ClanWarsClansTest'));clansInstalled=true;
+  }
+  return Clans.Core.createClan(name,players);
+}
+test('two clans fight without a chat-channel, told apart from chat-channels by the client\'s own bit',async()=>{
+  const a=actor(true),ally=actor(true),b=actor(true);for(const p of[a,ally,b])ruleStats(p,99);
+  const first=clan('Blue',[a,ally]),second=clan('Red',[b]);
+  assert.equal(C.channel(a)===null,true);assert.equal(C.captain(a).key,`clan:${first.key}`);assert.equal(C.captain(ally)===null,true,'a recruit may not start a war');
+  const lines=messagesOf(ally),game=await negotiate(a,b,null,1);assert.deepEqual(game.channelKeys.slice().sort(),[`clan:${first.key}`,`clan:${second.key}`].sort());
+  assert.ok(lines.includes('Your clan has agreed a Clan Wars battle. Enter the purple portal within two minutes.'));
+  for(const p of[a,ally,b]){await join(p);assert.equal(varbitOf(p,'clanwars_useclansystem'),1);}
+  assert.equal(game.members.get(ally),game.members.get(a));assert.notEqual(game.members.get(b),game.members.get(a));begin(game);
+  Clans.Core.removeFromChannel(ally);tick();assert.equal(C.matches.has(ally),false,'out of the clan channel, out of the battle');lobby(ally);
+  assert.equal(game.kills[game.members.get(b)],1,'which counts as a kill, as the terms say');assert.equal(game.phase,'combat');
+});
+test('a clan rank with "Initiate Clan Wars" may challenge, and a clan may fight a chat-channel',async()=>{
+  const owner=actor(true),officer=actor(true),b=actor(true);for(const p of[owner,officer,b])ruleStats(p,99);
+  const blue=clan('Officers',[owner,officer]);channel(b);assert.equal(C.captain(officer)===null,true);
+  Clans.Core.setMemberRank(blue,Clans.Core.memberOf(blue,Clans.Core.accountOf(officer)),Clans.Core.permissionRank(blue,22));
+  assert.equal(C.captain(officer).key,`clan:${blue.key}`);
+  const game=await negotiate(officer,b);await join(officer);await join(b);
+  assert.equal(varbitOf(officer,'clanwars_useclansystem'),1);assert.equal(varbitOf(b,'clanwars_useclansystem'),0);
+});
+test('somebody in one side\'s clan and the other\'s chat-channel fights for the chat-channel, whoever challenged',async()=>{
+  for(const chatFirst of[true,false]){
+    const owner=actor(true),both=actor(true),b=actor(true);for(const p of[owner,both,b])ruleStats(p,99);
+    const blue=clan(`Both${chatFirst}`,[owner,both]);channel(b,[both]);
+    const game=await(chatFirst?negotiate(b,owner,null,1):negotiate(owner,b,null,1));await join(both);
+    assert.equal(game.channelKeys[game.members.get(both)],C.channel(b).key);assert.notEqual(C.channel(b).key,`clan:${blue.key}`);
+    game.finish(null);for(const p of[owner,both,b])await wire(p,Buffer.from([VIEW_CLOSE_PACKET]));
+  }
+});
+test('a place kept on one side is none on the other: the cap holds when a fighter changes teams on the way back',async()=>{
+  const chat=actor(true),both=actor(true),clanners=Array.from({length:5},()=>actor(true));for(const p of[chat,both,...clanners])ruleStats(p,99);
+  clan('Full',[...clanners,both]);channel(chat,[both]);
+  const game=await negotiate(clanners[0],chat,2,1);assert.equal(Rules.teamCap(game.rules),5);
+  for(const p of[chat,both,...clanners])await join(p);begin(game);
+  const side=game.members.get(clanners[0]);assert.notEqual(game.members.get(both),side);assert.equal(game.seats(side),5);
+  await lethalMelee(clanners[1],both,game);tick(6);await jailExit(both,game);lobby(both);usePortal(both);
+  const lines=messagesOf(both);
+  // Both packets of one turn, before the battle's own tick has noticed the change.
+  await both.connection.dispatch([...decodeClientPackets(channelFrame('leave')),...decodeClientPackets(clickFrame('clanwars_confirm:button'))]);both.connection.processTurnPackets();
+  assert.equal(game.members.has(both),false);assert.equal(game.seats(side),5);assert.ok(lines.includes('Your team has reached the agreed fighter cap.'));
+});
+test('two clan leaders in the same chat-channel challenge as their clans',async()=>{
+  const a=actor(true),b=actor(true);for(const p of[a,b])ruleStats(p,99);
+  const blue=clan('Same blue',[a]),red=clan('Same red',[b]);channel(a,[b]);
+  assert.equal(C.captain(a).key,C.captain(b).key,'each leads the shared chat-channel');
+  const game=await negotiate(a,b);assert.deepEqual(game.channelKeys.slice().sort(),[blue,red].map(({key})=>`clan:${key}`).sort());
 });

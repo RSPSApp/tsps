@@ -1,22 +1,27 @@
 /**
- * Wiki-backed legacy-channel LTS, First-to-X kills and timed Most kills: two-minute
- * preparation, safe deaths and jail. Respawning modes permit late entry and jail return.
- * No rewards or inventory snapshots.
- * Uncaptured cleanup policy: withdrawal/disconnect eliminates; both empty cancels without a
- * winner. Landing/wall placement is chosen from the active arena maps, not a recording.
+ * A battle from both captains' last Accept to its result: two minutes to prepare behind the wall, safe deaths, the
+ * jail, and the ways out of it. Modes that let fighters come back do so through the Challenge portal, as they came.
+ * No rewards and no copies of anybody's items. What no recording settles (withdrawing, disconnecting, an empty arena,
+ * where fighters land) is listed in docs/clan-wars.md.
  */
 const C = require("./Common.ClanWars");
 const Layout = require("./Layout.ClanWars");
 const Rules = require("./Rules.ClanWars");
-const Magic = require("./Magic.ClanWars");
 const Viewing = require("./Viewing.ClanWars");
 const Restrictions = require("./Restrictions.ClanWars");
 const Oddskull = require("./Oddskull.ClanWars");
-const Ranged = require("./Ranged.ClanWars");
+const Hill = require("./Hill.ClanWars");
+const Symbols = require("./Symbols.ClanWars");
 const Ghasts = require("./Ghasts.ClanWars");
 const PREPARATION_TICKS = 200;
-// Wiki15379109 and rev242 enum2339: 60 seconds; engine cycle is 600ms.
+// Wiki and enum 2339: 60 seconds.
 const REJOIN_DELAY_TICKS = 100;
+/**
+ * How long somebody who took the jail's portal counts as still in the battle: long enough to sit out the 60 seconds
+ * and walk back in, so a side whose only fighter is on the way back has not left. TSPS choice.
+ */
+const RETURN_TICKS = 200;
+const TEAM_FULL = "Your team has reached the agreed fighter cap.";
 // Rev242 varbits4290/4291 are 16 bits; HUD script595 renders this value as "Lots!".
 const MAX_HUD_KILLS = 65535;
 const active = new Set();
@@ -41,17 +46,18 @@ function arenaClass() {
     getName() { return "Clan Wars"; }
     isMulti() { return true; }
     canAttack(attacker, target, method) {
-      if (!attacker.isPlayer() || !target.isPlayer()) return Ghasts.canAttack(this.game, attacker, target, method);
+      if (attacker.isPlayer() && !Oddskull.canAttack(this.game, attacker)) return false;
+      if (!attacker.isPlayer() || !target.isPlayer()) {
+        return (this.game.symbols ? Symbols : Ghasts).canAttack(this.game, attacker, target, method);
+      }
       if (this.game.phase !== "combat" || this.game.expired()
         || attacker.getArea() !== this || target.getArea() !== this) return false;
-      if (!Oddskull.canAttack(this.game, attacker)) return false;
-      if (this.game.rules.specialattacks === 2 && attacker.isSpecialActivated()) return false;
       const a = this.game.fighters.get(attacker), b = this.game.fighters.get(target);
       if (a == null || b == null || a === b) return false;
-      if (method?.type() === C.core.CombatType.MELEE && this.game.rules.melee !== 0) return false;
-      if (method?.type() === C.core.CombatType.MAGIC) return Magic.canAttack(attacker, method, this.game.rules);
-      return Ranged.canAttack(attacker, this.game.rules, method);
+      return Restrictions.canAttack(attacker, target, method, this.game.rules);
     }
+    /** Single Spells: "multi-target attacks (such as chinchompas) will hit only one target" (enum 932). */
+    canHitSecondary(attacker) { return attacker.isPlayer() && this.game.rules.singlespells === 1 ? false : null; }
     canFreeze(target) {
       const game = this.game;
       if (game.rules.freezing !== 1 || game.phase !== "combat" || game.expired()
@@ -64,7 +70,9 @@ function arenaClass() {
     }
     npcAggression(player, npc) { return Ghasts.aggression(this.game, player, npc); }
     npcAggressionTolerance(player, npc) { return Ghasts.aggression(this.game, player, npc); }
-    process(mobile) { if (mobile.isNpc()) { Ghasts.registered(this.game, mobile.getAsNpc()); Oddskull.registered(this.game, mobile.getAsNpc()); } }
+    process(mobile) {
+      if (mobile.isNpc()) for (const unit of [Ghasts, Oddskull, Symbols]) unit.registered(this.game, mobile.getAsNpc());
+    }
     canTeleport() { return false; }
     canTrade() { return false; }
     postLeave(mobile, logout) {
@@ -85,7 +93,7 @@ function changedBit(player, name, value) {
 }
 
 function hud(game, player) {
-  C.bit(player, "clanwars_useclansystem", 0);
+  C.bit(player, "clanwars_useclansystem", C.isClan(game.channelKeys[game.members.get(player)]) ? 1 : 0);
   C.bit(player, "clanwars_wincondition", game.rules.wincondition);
   C.bit(player, "clanwars_kills_1", Math.min(MAX_HUD_KILLS, game.kills[0]));
   C.bit(player, "clanwars_kills_2", Math.min(MAX_HUD_KILLS, game.kills[1]));
@@ -109,6 +117,10 @@ class Game {
     this.members = new Map();
     this.fighters = new Map();
     this.jailed = new Set();
+    /** In the jail to watch: here after the fighting closed to them, so no part of either side. */
+    this.observers = new Set();
+    /** Left by the jail's portal to come back in: player -> { side, until }. */
+    this.returning = new Map();
     this.returnAt = new Map();
     this.viewers = new Set();
     this.kills = [0, 0];
@@ -117,50 +129,85 @@ class Game {
     this.starts = C.now() + PREPARATION_TICKS;
     this.ends = null;
     this.area = new (arenaClass())(this);
-    this.walls = [];
-    const wallId = C.core.CacheDefinitions.getLocId(this.layout.barrier);
-    if (wallId == null) throw new Error("Missing Clan Wars barrier");
-    // Older layouts keep their original Y line and face 0; the selected layout may use an X line.
-    const vertical = this.layout.barrierAxis === "x";
-    for (const [start, end] of this.layout.barrierRanges) for (let coordinate = start; coordinate <= end; coordinate++) {
-      const at = this.area.at(vertical ? [this.layout.barrierX, coordinate, 0] : [coordinate, this.layout.barrierY, 0]);
-      // Solid template trees already close these tiles. Overlaying them would
-      // clear shared loc bits when the temporary barrier is deregistered.
-      if (this.layout.barrierSkipBlocked && C.core.RegionManager.blocked(at, this.area)) continue;
-      const wall = new C.core.GameObject(wallId, at, 10, this.layout.barrierFace ?? 0, this.area);
-      // Sylvan's blocked check already built the lazy collision grid. Native
-      // registration must now add clipping; Plateau retains its original lazy route.
-      C.core.ObjectManager.register(wall, this.layout.barrierSkipBlocked);
-      this.walls.push(wall);
-    }
+    this.walls = this.layout.barrier ? this.buildWall() : [];
     this.task = new (class extends C.core.Task {
       constructor(game) { super(1, false); this.game = game; }
       execute() { if (this.game.phase === "over") this.stop(); else this.game.tick(); }
     })(this);
     C.core.TaskManager.submit(this.task);
   }
+  buildWall() {
+    const { barrier, barrierAxis, barrierX, barrierY, barrierFace, barrierRanges, barrierSkipBlocked } = this.layout;
+    const id = C.loc(barrier), walls = [];
+    for (const [start, end] of barrierRanges) for (let coordinate = start; coordinate <= end; coordinate++) {
+      const at = this.area.at(barrierAxis === "x" ? [barrierX, coordinate, 0] : [coordinate, barrierY, 0]);
+      // Solid template trees already close these tiles. Overlaying them would
+      // clear shared loc bits when the temporary barrier is deregistered.
+      if (barrierSkipBlocked && C.core.RegionManager.blocked(at, this.area)) continue;
+      const wall = new C.core.GameObject(id, at, 10, barrierFace ?? 0, this.area);
+      // Sylvan's blocked check already built the lazy collision grid. Native
+      // registration must now add clipping; Plateau retains its original lazy route.
+      C.core.ObjectManager.register(wall, barrierSkipBlocked);
+      walls.push(wall);
+    }
+    return walls;
+  }
+  /** The side a player would be on: that of the first of their groups which agreed this battle. */
+  sideOf(player) {
+    const group = C.teams(player).find(({ key }) => this.channelKeys.includes(key));
+    return group ? this.channelKeys.indexOf(group.key) : -1;
+  }
+  /** Fighters of a side, with those in the jail or on their way back from it, who keep their place. */
+  seats(side) {
+    const holds = (seat) => seat === side;
+    return [...this.members].filter(([player, seat]) => holds(seat) && !this.observers.has(player)).length
+      + [...this.returning.values()].filter((seat) => holds(seat.side)).length;
+  }
+  hasRoom(player, side) { return this.returning.get(player)?.side === side || this.seats(side) < Rules.teamCap(this.rules); }
+  /** Whether the Challenge portal lets the player in to fight; otherwise it lets them in to watch. */
+  canFight(player) {
+    const side = this.sideOf(player);
+    return side >= 0 && this.canJoin() && this.hasRoom(player, side);
+  }
+  admissible(player) {
+    return this.phase !== "over" && !dying.has(player) && !this.members.has(player) && !C.matches.has(player)
+      && C.inLobby(player) && player.getHitpoints() > 0 && !player.busy();
+  }
   enter(player) {
-    const channel = C.channel(player);
-    const side = this.channelKeys.indexOf(channel?.key);
-    if (side < 0 || !this.canJoin() || dying.has(player) || this.members.has(player)
-      || C.matches.has(player) || !C.inLobby(player) || player.getHitpoints() <= 0 || player.busy()) return false;
-    if (!this.returnReady(player)) return false;
-    if ([...this.members.values()].filter((team) => team === side).length >= Rules.teamCap(this.rules)) {
-      player.sendMessage("Your team has reached the agreed fighter cap.");
+    const side = this.sideOf(player);
+    if (side < 0 || !this.canJoin() || !this.admissible(player) || !this.returnReady(player)) return false;
+    if (!this.hasRoom(player, side)) {
+      player.sendMessage(TEAM_FULL);
       return false;
     }
-    Magic.discardQueuedHits(player, this.rules);
-    this.members.set(player, side);
+    this.returning.delete(player);
+    Restrictions.discardQueuedHits(player, this.rules);
     this.fighters.set(player, side);
+    Restrictions.prepare(player, this.rules);
+    this.admit(player, side, this.layout.landings[side]);
+    player.getPacketSender().sendPlayerOption(1, "Attack", true);
+    return true;
+  }
+  /**
+   * Wiki, Challenge portal rev 15368084: it "is also used to observe an ongoing battle". Where to is not recorded: the
+   * watcher joins their own side's jail, which has the viewing orbs.
+   */
+  observe(player) {
+    const side = this.sideOf(player);
+    if (side < 0 || this.phase !== "combat" || !this.admissible(player)) return false;
+    this.observers.add(player);
+    this.jailed.add(player);
+    this.admit(player, side, this.layout.jails[side]);
+    return true;
+  }
+  admit(player, side, tile) {
+    this.members.set(player, side);
     C.matches.set(player, this);
     player.setAttribute(C.IN_MATCH_ATTRIBUTE, true);
     player.getCombat().reset();
-    Restrictions.prepare(player, this.rules);
     this.area.enter(player);
-    player.moveTo(this.area.at(this.layout.landings[side]));
-    player.getPacketSender().sendPlayerOption(1, "Attack", true);
+    player.moveTo(this.area.at(tile));
     hud(this, player);
-    return true;
   }
   canJoin() {
     return this.phase === "staging" && C.now() < this.starts
@@ -202,26 +249,17 @@ class Game {
     }
     return state;
   }
-  rejoin(player) {
-    const view = Viewing.active.get(player);
-    if (view?.game === this) Viewing.stop(player, false);
-    if (this.phase !== "combat" || this.expired() || !Rules.respawns(this.rules) || !this.jailed.has(player)
-      || dying.has(player) || player.getHitpoints() <= 0 || player.busy()
-      || player.getArea() !== this.area
-      || C.channel(player)?.key !== this.channelKeys[this.members.get(player)] || !this.returnReady(player)) {
-      if (view?.game === this && player.getArea() === this.area && this.phase !== "over"
-        && !player.isDyingReturn()) player.moveTo(view.location);
-      return false;
-    }
+  /** Wiki, Portal (Clan Wars) rev 15201299: "Returns you to the lobby area." */
+  leaveJail(player) {
     const side = this.members.get(player);
-    Magic.discardQueuedHits(player, this.rules);
-    this.jailed.delete(player);
-    this.fighters.set(player, side);
-    player.getCombat().reset();
-    Restrictions.prepare(player, this.rules);
-    player.moveTo(this.area.at(this.layout.landings[side]));
-    hud(this, player);
-    return true;
+    const comesBack = this.phase === "combat" && Rules.respawns(this.rules) && !this.observers.has(player);
+    this.remove(player, false);
+    if (comesBack) this.returning.set(player, { side, until: C.now() + RETURN_TICKS });
+  }
+  forgetReturning() {
+    for (const [player, { side, until }] of this.returning) {
+      if (C.now() >= until || !C.live(player) || !C.team(player, this.channelKeys[side])) this.returning.delete(player);
+    }
   }
   channelLeft(player) {
     const side = this.members.get(player);
@@ -237,8 +275,9 @@ class Game {
   tick() {
     if (this.expire()) return;
     Viewing.tick(this);
-    for (const player of this.members.keys()) {
-      if (C.channel(player)?.key !== this.channelKeys[this.members.get(player)]) this.channelLeft(player);
+    this.forgetReturning();
+    for (const [player, side] of this.members) {
+      if (!C.team(player, this.channelKeys[side])) this.channelLeft(player);
       if (this.phase === "over") return;
     }
     if (this.phase === "staging" && C.now() >= this.starts) {
@@ -251,6 +290,8 @@ class Game {
       this.ends = duration ? C.now() + duration : null;
       for (const wall of this.walls) C.core.ObjectManager.deregister(wall, true);
       this.walls = [];
+      Symbols.prepare(this);
+      Hill.prepare(this);
       if (!Oddskull.prepare(this)) return;
       for (const player of this.members.keys()) player.sendMessage("The Clan Wars battle has begun.");
     }
@@ -260,10 +301,10 @@ class Game {
         return this.finish(null);
       }
       if (Rules.respawns(this.rules)) {
-        // Jail and pending safe deaths retain their roster slot. A temporary lack
-        // of living fighters must not end a respawning 1v1 after its first kill.
-        const sides = new Set(this.members.values());
-        if (sides.size < 2) return this.finish(sides.size ? [...sides][0] : null);
+        // The jailed, the dying and those on their way back are still in it: a 1v1
+        // must not end with its first kill.
+        const manned = [0, 1].filter((side) => this.seats(side) > 0);
+        if (manned.length < 2) return this.finish(manned.length ? manned[0] : null);
       } else {
         // Wiki/enum928: Kill all loses at zero; Ignore 5 loses at five or fewer.
         // Sample both sides together only in combat (including its first tick).
@@ -275,6 +316,8 @@ class Game {
         if (lost[0] || lost[1]) return this.finish(lost[0] ? lost[1] ? null : 1 : 0);
       }
     }
+    if (this.phase === "combat") Symbols.tick(this);
+    if (this.phase === "combat") Hill.tick(this);
     if (this.phase === "combat") Oddskull.tick(this);
     if (this.phase === "over") return;
     const fighters = [0, 0];
@@ -296,7 +339,7 @@ class Game {
   }
   eliminate(player) {
     Oddskull.release(this, player);
-    Magic.discardQueuedHits(player, this.rules);
+    Restrictions.discardQueuedHits(player, this.rules);
     Viewing.stop(player); this.fighters.delete(player); Ghasts.playerLeft(this, player); player.getCombat().reset();
   }
   remove(player, logout) {
@@ -310,6 +353,7 @@ class Game {
     Viewing.stop(player, false);
     this.eliminate(player);
     this.jailed.delete(player);
+    this.observers.delete(player);
     this.members.delete(player);
     C.matches.delete(player);
     player.setAttribute(C.IN_MATCH_ATTRIBUTE, false);
@@ -332,10 +376,12 @@ class Game {
     this.phase = "over";
     Oddskull.stop(this);
     Ghasts.stop(this);
+    Symbols.stop(this);
     this.returnAt.clear();
+    this.returning.clear();
     this.task.stop();
     active.delete(this);
-    for (const [player, game] of joining) if (game === this) {
+    for (const [player, { game }] of joining) if (game === this) {
       joining.delete(player);
       if (!C.negotiations.has(player) && player.getInterfaceId() === C.group("clanwars_confirm")) {
         player.getPacketSender().sendInterfaceRemoval();
@@ -357,50 +403,53 @@ class Game {
 }
 
 function start(session) {
-  if (!Rules.validate(session.rules) || session.channelKeys.some((key) => C.channelGames.has(key))) return false;
+  if (!Rules.validate(session.rules) || Rules.conflict(session.rules) || session.channelKeys.some((key) => C.channelGames.has(key))) return false;
   const game = new Game(session);
   active.add(game);
   for (const key of game.channelKeys) {
     C.channelGames.set(key, game);
-    const query = { key };
-    C.api.emitCustomEvent("friends-chat:channel", query);
-    for (const player of query.channel?.members ?? []) {
-      player.sendMessage("Your chat-channel has agreed a Clan Wars battle. Enter the purple portal within two minutes.");
+    for (const player of C.groupByKey(key)?.members ?? []) {
+      player.sendMessage(`Your ${C.isClan(key) ? "clan" : "chat-channel"} has agreed a Clan Wars battle. Enter the purple portal within two minutes.`);
     }
   }
   return game;
 }
 function enter({ player }) {
   if (!C.inLobby(player) || C.negotiations.has(player)) return false;
-  const game = C.channelGames.get(C.channel(player)?.key);
-  if (!game) { player.sendMessage("Your chat-channel has no Clan Wars battle to join."); return true; }
-  joining.set(player, game);
-  player.getPacketSender().sendInterface(C.group("clanwars_confirm"));
-  player.getPacketSender().sendString("Join Clan Wars", C.uid("clanwars_confirm:title"));
-  player.getPacketSender().sendClientScript(554, 1, Rules.summary(game.rules));
+  const teams = C.teams(player);
+  const game = teams.map((team) => C.channelGames.get(team.key)).find(Boolean);
+  if (!game) {
+    player.sendMessage(teams.length ? "Your team has no Clan Wars battle to join."
+      : "You must be in a chat-channel or a clan channel to join a Clan Wars battle.");
+    return true;
+  }
+  const watch = !game.canFight(player);
+  if (watch && game.phase !== "combat") {
+    player.sendMessage(TEAM_FULL);
+    return true;
+  }
+  joining.set(player, { game, watch });
+  const sender = player.getPacketSender();
+  sender.sendInterface(C.group("clanwars_confirm"));
+  sender.sendString(watch ? "Observe Clan Wars" : "Join Clan Wars", C.uid("clanwars_confirm:title"));
+  sender.sendClientScript(554, 1, (watch ? "You can't join the fighting now, but you can watch the battle.<br><br>" : "") + Rules.summary(game.rules));
   return true;
 }
 function joinClicked(event) {
-  const game = joining.get(event.player);
-  if (!game || event.groupId !== C.group("clanwars_confirm")) return;
-  if (C.negotiations.has(event.player)) {
-    joining.delete(event.player);
+  const { player } = event, offer = joining.get(player);
+  if (!offer || event.groupId !== C.group("clanwars_confirm")) return;
+  if (C.negotiations.has(player)) {
+    joining.delete(player);
     return;
   }
   event.handled = true;
-  if (!game.canJoin() || !active.has(game)) {
-    joining.delete(event.player);
-    if (event.player.getInterfaceId() === C.group("clanwars_confirm")) {
-      event.player.getPacketSender().sendInterfaceRemoval();
-      event.player.sendMessage("You cannot enter this battle now.");
-    }
-    return;
-  }
-  if (event.childId !== (C.uid("clanwars_confirm:button") & 65535) || (event.opId ?? event.action) !== 1) return;
-  joining.delete(event.player);
-  if (event.player.getInterfaceId() !== C.group("clanwars_confirm")) return;
-  event.player.getPacketSender().sendInterfaceRemoval();
-  if (!game.enter(event.player)) event.player.sendMessage("You cannot enter this battle now.");
+  const { game, watch } = offer;
+  const open = active.has(game) && (watch ? game.phase === "combat" : game.canJoin());
+  if (open && (event.childId !== (C.uid("clanwars_confirm:button") & 65535) || (event.opId ?? event.action) !== 1)) return;
+  joining.delete(player);
+  if (player.getInterfaceId() !== C.group("clanwars_confirm")) return;
+  player.getPacketSender().sendInterfaceRemoval();
+  if (!open || !(watch ? game.observe(player) : game.enter(player))) player.sendMessage("You cannot enter this battle now.");
 }
 function joinClosed({ player, interfaceId }) {
   if (interfaceId === C.group("clanwars_confirm")) joining.delete(player);
@@ -429,7 +478,7 @@ function died(event) {
   dying.delete(event.player);
   // The completed death callback is this implementation's explicit clock anchor.
   // Wiki/cache specify 60 seconds, but not the exact death-animation phase.
-  if (state.game.phase !== "over" && state.game.rules.rejoiningdelay === 1) {
+  if (state.wasFighter && state.game.phase !== "over" && state.game.rules.rejoiningdelay === 1) {
     state.game.returnAt.set(event.player.getLongUsername(), C.now() + REJOIN_DELAY_TICKS);
   }
   event.handled = true;
@@ -449,13 +498,14 @@ function forfeit(event) {
 function exit(event) {
   const game = C.matches.get(event.player);
   if (!game || !Layout.owns(game, event.object, [game.layout.jailPortal])) return false;
-  if (game.jailed.has(event.player) && Rules.respawns(game.rules)) {
-    if (!game.rejoin(event.player)) event.player.sendMessage("You cannot rejoin this battle now.");
-    return true;
-  }
-  return leave(event);
+  game.leaveJail(event.player);
+  return true;
 }
-function channelLeft({ player }) { C.matches.get(player)?.channelLeft(player); }
+/** Told at once by the chat-channel; a clan channel left is noticed on the next tick. */
+function channelLeft({ player, channelKey }) {
+  const game = C.matches.get(player);
+  if (game && (channelKey == null || game.channelKeys[game.members.get(player)] === channelKey)) game.channelLeft(player);
+}
 function gone({ player }) {
   joining.delete(player);
   const game = C.matches.get(player);
@@ -487,6 +537,7 @@ function shutdown() { for (const game of [...active]) game.finish(null); }
 function attach(api) {
   Ghasts.attach(api);
   Oddskull.attach(api);
+  Symbols.attach(api);
   api.onInterfaceActionClick(joinClicked);
   api.onCustomEvent("interface:closed", joinClosed);
   api.onCustomEvent("player:dying", dyingStarts);

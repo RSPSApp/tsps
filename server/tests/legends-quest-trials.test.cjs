@@ -400,7 +400,7 @@ test("jagged wall southwards lands on the south tile, facing south (t2189)", asy
   const f = player(t, { at: [2789, 9296, 0], random: 0 });
   await click(f, LOC.CRUMBLED_WALL, [2790, 9296], "Jump-over");
   assert.deepEqual(at(f), Trials.JAGGED_SOUTH);
-  assert.equal(f.player.getForceMovement().getDirection(), 0);
+  assert.equal(f.player.getForceMovement().getDirection(), 2);
 });
 
 test("jagged wall: the Wiki's chance, a failed jump's three lines, 50 Agility", async (t) => {

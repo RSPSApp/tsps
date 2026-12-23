@@ -240,6 +240,13 @@ function action(h, player, npcId, stepId) {
   return event;
 }
 
+/** The player continues past one of the player's or the NPC's lines: what its handlers queued for then runs. */
+function continued(h, player, npcId, text) {
+  const event = { player, npcId, step: { player: text }, text, playing: { page: 'Sea Slug' } };
+  h.events['npc-dialogue:line'].forEach(handler => handler(event));
+  event.after?.();
+}
+
 function wireValue(player) {
   return player.log.filter(row => row[0] === 'sendConfig' && row[1] === VAR_SEA_SLUG).at(-1)?.[2];
 }
@@ -332,14 +339,14 @@ function rubDrySticks(h, player) {
 // Natural registered dispatch to stage 6: no fixture stage writes, no free torch.
 function reachTorchStage(h, player) {
   player.items.set(I.SWAMP_PASTE, 1);
-  h.events['npc-dialogue:hook'].forEach(handler =>
-    handler({ player, npcId: N.CAROLINE, hook: 'quest:sea-slug:start' }));
+  continued(h, player, N.CAROLINE, "Ok, I'll go and see if they're ok.");
   assert.equal(variant(h, player, N.HOLGART), 'talking-to-holgart');
   assert.equal(h.quest.getStage(player), 1);
   action(h, player, N.HOLGART, 'rSdV8b');
   assert.equal(h.quest.getStage(player), 3);
   action(h, player, N.HOLGART, '46f1OE');
   assert.equal(variant(h, player, N.KENNITH), 'at-the-fishing-platform-talking-to-kennith');
+  continued(h, player, N.KENNITH, "That's good advice, you stay here and I'll go try and find your father.");
   assert.equal(h.quest.getStage(player), 4);
   assert.equal(variant(h, player, PLATFORM_HOLGART), 'talking-to-holgart-after-talking-to-kennith');
   action(h, player, PLATFORM_HOLGART, 'zUdSJX');
@@ -362,9 +369,8 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.equal(variant(h, p, N.CAROLINE), 'starting-off');
   assert.equal(variant(h, p, N.HOLGART), null, 'Holgart has no Sea Slug line before stage 1');
 
-  h.events['npc-dialogue:hook'].forEach(handler =>
-    handler({ player: p, npcId: N.CAROLINE, hook: 'quest:sea-slug:start' }));
-  assert.equal(h.quest.getStage(p), 1, 'Caroline start hook');
+  continued(h, p, N.CAROLINE, "Ok, I'll go and see if they're ok.");
+  assert.equal(h.quest.getStage(p), 1, 'the start, once the player agrees to go');
   assert.equal(variant(h, p, N.CAROLINE), 'starting-off-talking-to-caroline-again');
 
   assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart');
@@ -384,6 +390,8 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.deepEqual(h.trips.at(-1), 'sea-slug-platform', 'Holgart rows to the fishing platform');
 
   assert.equal(variant(h, p, N.KENNITH), 'at-the-fishing-platform-talking-to-kennith');
+  assert.equal(h.quest.getStage(p), 3, 'not while they talk');
+  continued(h, p, N.KENNITH, "That's good advice, you stay here and I'll go try and find your father.");
   assert.equal(h.quest.getStage(p), 4, 'first Kennith talk advances to the Kent search');
 
   assert.equal(variant(h, p, PLATFORM_HOLGART), 'talking-to-holgart-after-talking-to-kennith');
@@ -436,6 +444,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
   assert.ok(p.log.some(row => row[0] === 'sendSound' && row[1] === 3028), 'slug_torch_lit');
 
   assert.equal(variant(h, p, N.KENNITH), 'rescuing-kennith-talking-to-kennith');
+  continued(h, p, N.KENNITH, "Okay, you wait here and I'll go figure another way to get you out.");
   assert.equal(h.quest.getStage(p), 8, 'Kennith asks for an escape route');
 
   assert.equal(condition(h, p, 'If the player kicks the loose panel near Kennith after talking to Bailey:',
@@ -449,6 +458,7 @@ test('fresh stage 0 reaches completion through the mandatory Quest Helper legs',
 
   assert.equal(variant(h, p, N.KENNITH),
     'freeing-kennith-talking-to-kennith-after-making-a-hole-in-the-wall');
+  continued(h, p, N.KENNITH, "Ok, when you have I'll come out.");
   assert.equal(h.quest.getStage(p), 10, 'Kennith is ready for the crane');
 
   p.setLocation(2800, 3300, 0);
@@ -858,8 +868,7 @@ test('Holgart swamp tar keeps the canonical unavailable marker and cannot repair
   const p = makePlayer('sea-slug-tar');
   p.items.set(I.SWAMP_TAR, 1);
 
-  h.events['npc-dialogue:hook'].forEach(handler =>
-    handler({ player: p, npcId: N.CAROLINE, hook: 'quest:sea-slug:start' }));
+  continued(h, p, N.CAROLINE, "Ok, I'll go and see if they're ok.");
   assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart');
   assert.equal(h.quest.getStage(p), 2);
   assert.equal(variant(h, p, N.HOLGART), 'talking-to-holgart-talking-to-holgart-again');

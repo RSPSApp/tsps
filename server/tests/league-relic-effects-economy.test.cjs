@@ -361,14 +361,14 @@ test("Golden God: the automatic casts pause while the player makes things and tr
   listener.castAlchemy(player, HIGH, waiting.slot, waiting.itemId, true, waiting.source, true);
   assert.ok(amount(player, I.COINS) > after, "it casts once the making stops");
   const made = amount(player, I.COINS);
-  PluginManager.emitCustomEvent("skills:action-interval", { player, skill: core.Skill.SMITHING, kind: "cannonballs", ticks: 10 });
+  PluginManager.emitCustomEvent("skills:action-scheduled", { player, skill: core.Skill.SMITHING, kind: "cannonballs", ticks: 10 });
   const held = queued();
   cycle += 9;
   player.setAttribute("magic:alchemy-queued", null);
   listener.castAlchemy(player, HIGH, held.slot, held.itemId, true, held.source, true);
   assert.equal(amount(player, I.COINS), made, "still held 9 ticks into a 10-tick cannonball batch");
   const castNow = () => { const next = queued(); player.setAttribute("magic:alchemy-queued", null); listener.castAlchemy(player, HIGH, next.slot, next.itemId, true, next.source, true); };
-  PluginManager.emitCustomEvent("skills:action-interval", { player, skill: core.Skill.CRAFTING, kind: "pottery", ticks: 20 });
+  PluginManager.emitCustomEvent("skills:action-scheduled", { player, skill: core.Skill.CRAFTING, kind: "pottery", ticks: 20 });
   PluginManager.emitCustomEvent("skills:production-ended", { player });
   castNow();
   const stopped = amount(player, I.COINS);
@@ -377,6 +377,25 @@ test("Golden God: the automatic casts pause while the player makes things and tr
   PluginManager.emitCustomEvent("skills:produced", { player, skill: core.Skill.COOKING, itemId: I.JUG_OF_WINE, amount: 1, xp: 1, kind: "ferment" });
   castNow();
   assert.ok(amount(player, I.COINS) > stopped, "a wine turning is no production");
+});
+
+test("Golden God waits through the scaled Cooking interval and resumes when production ends", () => {
+  const { actionInterval } = require("../plugins/skills/SkillActions");
+  const player = character("slowcook", "league", GOLDEN_GOD, 5);
+  const api = PluginManager.createApi("SlowCookingTest");
+  api.getPluginConfig = (key, fallback) => key === "Cooking:tickRateMultiplier" ? 0.5 : fallback;
+  const paused = () => {
+    const policy = { player, allowed: false };
+    PluginManager.emitCustomEvent("magic:alchemy-policy", policy);
+    return policy.pause;
+  };
+  assert.equal(actionInterval(api, player, core.Skill.COOKING, "cook", 4), 8);
+  cycle += 6;
+  assert.equal(paused(), true);
+  cycle += 2;
+  assert.equal(paused(), true);
+  PluginManager.emitCustomEvent("skills:production-ended", { player });
+  assert.equal(paused(), false);
 });
 
 test("Golden God: an automatic recast carries on under a dialogue opened while it waited (Wiki: Golden God)", (t) => {

@@ -35,6 +35,8 @@ import { PlayerStatus } from "../../../model/PlayerStatus";
 import { SecondsTimer } from "../../../model/SecondsTimer";
 import { Skill } from "../../../model/Skill";
 import { AreaManager } from "../../../model/areas/AreaManager";
+import { CacheMaps } from "../../../cache/CacheMaps";
+import { RegionManager } from "../../../collision/RegionManager";
 import { Bank } from "../../../model/container/impl/Bank";
 import { Equipment } from "../../../model/container/impl/Equipment";
 import { Inventory } from "../../../model/container/impl/Inventory";
@@ -1022,6 +1024,20 @@ export class Player extends Mobile {
         } finally {
             this.leftWorld = true;
         }
+    }
+
+    /**
+     * A death or a teleport that ended on the tick they leave the world has moved the player out of the area they are
+     * still recorded in. They leave it here as their own turn would have done, so its logout spot is not used for them;
+     * an area they now stand in has its say at the logout. A tile off the world map that no area holds can't be saved:
+     * the old area's logout spot stands.
+     */
+    public leaveAreaBehind(): void {
+        const area = this.getArea();
+        if (area == null) return;
+        const at = this.getLocation();
+        if (AreaManager.inside(at, area)) return;
+        if (CacheMaps.getArchiveIds(RegionManager.regionIdForTile(at.getX(), at.getY())) || AreaManager.get(at) != null) AreaManager.process(this);
     }
 
     onLogout() {

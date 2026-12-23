@@ -8,7 +8,7 @@
  *   the second line and sound 2410, no teleport (t4021-4022); the entrance's Enter: "You walk into the
  *   darkness of the cavern.", the player inside with sound 68, then the "doors close" box (t4025, t4523);
  * - the tomb exit (2242/2243): Open is always locked, the line then three overhead lines two ticks apart
- *   (t4037-4054, t4905-4911); the bone key on it lets the player out (the transcript, not captured);
+ *   (t4037-4054, t4905-4911); the bone key on it lets the player out (rsprox.com be4024c7 t2497-2504);
  * - the ancient metal gate (2255/2256, a north-edge wall at y 9516): with the beads, "The Beads of the Dead
  *   start to glow...", stage 11, the gate open (inviswall, 1573/1574 north of it) for two ticks with sound
  *   69 while the player moves through (t4062-4069, t4530-4534, t4899-4902); Search is only its look;
@@ -40,6 +40,8 @@ module.exports = function attachRashiliyia(api, sv) {
   const ENTER_SOUND = 68; // grate_close
   const TOMB_INSIDE = [2929, 9525, 0];
   const TOMB_OUTSIDE = [2916, 3093, 0];
+  /** The client's BUSY varbit, which the way out sets a tick after the unlock (as ObstacleRunner's own runs do at once). */
+  const VARBIT_BUSY = 12393;
   const LINES = Object.freeze({
     keyTried: "You try the bone key with the lock.", // lP_qes
     doorsOpen: "A shimmering light dances over the doors, before you can blink, the doors creak open.", // Gq5u9w
@@ -48,6 +50,11 @@ module.exports = function attachRashiliyia(api, sv) {
     keyring: "You use your keyring to unlock the door.",
     locked: "The door seems to be locked!", // VKFDeo
     stuck: ["Oh no, I'm going to be stuck in here forever!", "How will I ever get out!", "I'm too young to die!"],
+    keyOut: [
+      "You unlock the door with the key.", // jHmmwh
+      "The doors creak open revealing bright daylight.", // So-UNu
+      "You walk outside into the warmth of the jungle heat.", // C1xukL
+    ],
     rocksDown: ["You carefully try to pick your way down the rocks.", "You manage to carefully clamber down."], // ZTWGUS, Yq_UYp
     rocksUp: ["You carefully pick your way through the rocks.", "You manage to carefully clamber up."], // Ht3xLJ, ksPeKy
     noBeads: "You can't bring yourself to climb down there without some protection.", // Ours: no source has a refusal
@@ -96,7 +103,7 @@ module.exports = function attachRashiliyia(api, sv) {
   ];
   const CURSE = Object.freeze({
     appears: "You see something appear on the dolmen.", // dBR0dC (chat), WVfIey (box)
-    chat: ["Nazastarool: May you perish in the fires of Zamorak's furnace! Rashiliyia's", "Nazastarool: curse is upon you!"], // J26ciO, olIIJD
+    chat: ["Nazastarool: May you perish in the fires of Zamorak's furnace!", "Nazastarool: Rashiliyia's curse is upon you!"], // J26ciO, olIIJD, split as be4024c7 t2412
     voice: "You hear a disembodied voice fading away into the distance, 'May you perish in the fires of Zamorak's furnace! Rashiliyia's curse is upon you!'", // 1uC0er
   });
   const RUMBLE_SOUND = 1678;
@@ -248,9 +255,20 @@ module.exports = function attachRashiliyia(api, sv) {
     sv.scene(player, NPC.RASHILIYIA, "visiting-the-tomb-of-rashiliyia-open-tomb-exit");
   }
 
+  /**
+   * The bone key on the exit, relative to the unlock (be4024c7 t2498, 59a6ff70 t5730, 961aabd8 t1026, 491323d8 t4972):
+   * 0 the first line and the sound, the tick after the player arrives; 1 BUSY; 2 and 4 the other lines; 6 outside,
+   * BUSY cleared. The click's walk ends here only with the key still in its slot, so nothing waits before the unlock.
+   */
   function useKeyOnExit(player) {
-    sv.scene(player, NPC.TRUFITUS, "visiting-the-tomb-of-rashiliyia-use-bone-key-on-tomb-exit");
-    sv.teleport(player, TOMB_OUTSIDE);
+    if (ObstacleRunner.isBusy(player)) return;
+    ObstacleRunner.run({ player }, [
+      { msg: LINES.keyOut[0] }, { sound: UNLOCK_SOUND },
+      { wait: 1 }, { varbit: [VARBIT_BUSY, 1] },
+      { wait: 1 }, { msg: LINES.keyOut[1] },
+      { wait: 2 }, { msg: LINES.keyOut[2] },
+      { wait: 2 }, { tele: TOMB_OUTSIDE },
+    ], { onFinish: () => player.getPacketSender().sendVarbit(VARBIT_BUSY, 0) });
   }
 
   // --- The ancient gate -------------------------------------------------------------------------

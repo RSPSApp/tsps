@@ -7,6 +7,8 @@
  *   Wiki), with 6 Herblore XP. A click refines one at once and the refiner then works through
  *   the rest every second tick (rsprox captures 4186, 4187: human_alchemy01_mill01_interact01
  *   with -1 herb and +20 Mox paste on each), so clicking every tick doubles the rate (Wiki).
+ *   A player who has just walked up waits one tick more (4186, ticks 116-118; 4187, ticks 55-57);
+ *   one already standing there does not (4187, ticks 58 and 59).
  * - Hopper (Deposit, or paste used on it): every paste the player carries goes into the mixer
  *   up to 3,000 of each (varbits 11431-11433), with human_alchemy01_hopper01_interact01,
  *   synth 2739 and a message box listing what went in ("You deposit the following into the
@@ -16,6 +18,7 @@
  */
 
 const Shared = require("./Shared.Mixology");
+const ArriveDelay = require("../../objects/ArriveDelay");
 
 const REFINE_XP = 6;
 const REFINE_TICKS = 2;
@@ -69,6 +72,12 @@ function refineOne(player) {
 
 function operateRefiner({ player, objectId }) {
   if (objectId !== Shared.OBJECT.REFINER_ID) return false;
+  ArriveDelay.afterArrival(Shared.core(), player, () => refineAll(player));
+  return true;
+}
+
+/** One herb now, the rest one every second tick until the player moves, dies, leaves or clicks again. */
+function refineAll(player) {
   if (!refineOne(player)) {
     player.sendMessage(MESSAGE.NOTHING_TO_REFINE);
     return;
@@ -81,13 +90,12 @@ function operateRefiner({ player, objectId }) {
     execute() {
       const location = player.getLocation();
       const moved = location.getX() !== run.tile.getX() || location.getY() !== run.tile.getY();
-      if (!player.isRegistered() || refining.get(player) !== run || moved || !refineOne(player)) {
+      if (!player.isRegistered() || player.isDyingReturn() || refining.get(player) !== run || moved || !refineOne(player)) {
         if (refining.get(player) === run) refining.delete(player);
         this.stop();
       }
     }
   })());
-  return true;
 }
 
 function deposit(player) {
@@ -130,6 +138,7 @@ function pasteOnHopper({ player, objectId }) {
 }
 
 module.exports = function attachRefiner(api) {
+  ArriveDelay.ignoreInputWhenDue(api);
   api.onObjectInteraction(Shared.OBJECT.REFINER, { Operate: operateRefiner });
   api.onObjectInteraction(Shared.OBJECT.HOPPER, { Deposit: depositAll });
   api.onItemOnObject("Mox paste", Shared.OBJECT.HOPPER, pasteOnHopper);

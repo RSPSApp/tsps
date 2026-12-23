@@ -1922,6 +1922,20 @@ test('Fishing Contest native rounds stop after three catches and keep manual han
     await finishInput(p, { type: 'widget_action', groupId: 153, childId: 16, widgetId: (153 << 16) | 16, buttonNum: 1 });
     assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
   });
+  await t.test("the web client's IF_CLOSE after the scroll's button cannot dismiss the resumed line, a later one can (#8301)", async () => {
+    for (const split of [false, true]) {
+      const p = actor('cntweb' + split, S.WON);
+      await returnTrophy(p, finishVestri);
+      const button = { type: 'widget_action', groupId: 153, childId: 16, widgetId: (153 << 16) | 16, buttonNum: 1 };
+      if (split) {
+        await finishInput(p, button);
+        await finishInput(p, { type: 'interface_close' });
+      } else await finishInput(p, button, { type: 'interface_close' });
+      assert.match(p.getDialogueManager().getCurrent()?.getText?.() ?? '', /done us proud/);
+      await finishInput(p, { type: 'interface_close' });
+      assert.equal(p.getDialogueManager().isActive(), false, 'Esc still closes the talk');
+    }
+  });
   await t.test('teleporting off the scroll does not reopen dialogue mid-spell', async () => {
     const p = actor('cntendtele', S.WON);
     await returnTrophy(p, finishVestri);

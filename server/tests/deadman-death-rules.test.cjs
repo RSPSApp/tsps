@@ -146,6 +146,16 @@ test("a PvP death keeps nothing, drops the tradeable items for the killer and gr
   assert.deepEqual(grave, [TOKKUL]);
 });
 
+test("a monster's kill in the Revenant Caves keeps three, breaks the untradeable ones and graves them", (t) => {
+  const p = character(t, { at: [3240, 10170, 0] });
+  giveAll(p, 11802, 4151, 4153, RUNE_SCIMITAR, FIRE_CAPE);
+  PM.emitCustomEvent("player:death-began", { player: p, killer: null });
+  const { floor, grave, kept } = die(t, p, null, { skulled: false });
+  assert.deepEqual(kept.sort((a, b) => a - b), [4151, 4153, 11802]);
+  assert.deepEqual(floor.map(([owner, id]) => [owner, id]).sort((a, b) => a[1] - b[1]), [[p, 995], [p, RUNE_SCIMITAR]]);
+  assert.deepEqual(grave, [FIRE_CAPE_BROKEN]);
+});
+
 test("an untradeable that reverts on a PvP death (a fire cape) drops as its tradeable form and graves the rest", (t) => {
   const victim = character(t, { at: WILDERNESS });
   const killer = character(t, { at: WILDERNESS });

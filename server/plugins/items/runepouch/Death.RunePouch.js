@@ -5,6 +5,7 @@
  * locked one is only emptied: it stays whole with its owner, at any Wilderness level, and costs
  * nothing (Wiki: Rune pouch, Divine rune pouch, "unless it has been locked").
  */
+const { PlayerDeathTask } = require("../../../src/main/typescript/elvarg/game/task/impl/PlayerDeath");
 const Pouch = require("./Common.RunePouch");
 
 const container = {
@@ -23,8 +24,8 @@ function deathContainers(query) {
 
 function lostOnPvpDeath(event) {
   const { player, killer, item } = event;
-  if (event.kept || event.shouldDropItems === false || !killer || killer === player) return;
-  if (Pouch.isPouch(item) && !Pouch.isLocked(item)) event.handled = true;
+  if (event.kept || event.shouldDropItems === false || !Pouch.isPouch(item) || Pouch.isLocked(item)) return;
+  if (PlayerDeathTask.costsAsPvp(player, killer)) event.handled = true;
 }
 
 module.exports = function attach(api) {

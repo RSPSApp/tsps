@@ -205,6 +205,7 @@ function register(api, common) {
     common.fade(player, FADE.TO_BLACK);
     common.sound(player, SOUND.jump_no_land, 15);
     common.later(player, 2, () => {
+      if (died(player)) return;
       common.message(player, "...but you tumble into the darkness.");
       common.moveTo(player, FALL_LANDING);
     });

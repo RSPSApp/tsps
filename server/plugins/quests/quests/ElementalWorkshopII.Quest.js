@@ -17,6 +17,7 @@
  * mind doors are server-swapped locs there, and the jig cart (multinpc 6285 on jig_state) is the
  * player's own, riding its 56-tile loop a tile a tick.
  */
+const { died } = require("../../world/Landing");
 const fs = require("fs");
 const path = require("path");
 const { createQuestScenes } = require("../QuestScenes");
@@ -632,7 +633,7 @@ module.exports = function registerElementalWorkshopIIQuest(api) {
     const side = object.getFace() === 2 ? 1 : -1; // rotation 0 lands west going up, rotation 2 east
     const dx = up ? side : -side;
     animate(player, ANIM.reachForLadder);
-    later(player, 2, () => player.moveTo(new Location(at.getX() + dx, at.getY(), at.getZ() + (up ? 1 : -1))));
+    later(player, 2, () => !died(player) && player.moveTo(new Location(at.getX() + dx, at.getY(), at.getZ() + (up ? 1 : -1))));
   }
 
   function claimClimb(request) {

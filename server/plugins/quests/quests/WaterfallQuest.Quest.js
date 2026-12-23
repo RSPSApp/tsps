@@ -20,7 +20,7 @@
  */
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { shutRemoteSupplies } = require("../../interface/RemoteSupplies");
-const { onTheWay } = require("../../world/Landing");
+const { onTheWay, died } = require("../../world/Landing");
 module.exports = function registerWaterfallQuest(api) {
   const {
     ActionDialogue, Animation, DialogueChainBuilder, Equipment, Flag, GameObject, Graphic, HitDamage, HitMask, Item,
@@ -1302,7 +1302,7 @@ module.exports = function registerWaterfallQuest(api) {
     sceneStep(player, token, 1, () => {
       if (object) api.emitCustomEvent("door:open", { player, object, handled: false });
       sceneStep(player, token, 2, () => {
-        player.moveTo(RAISED_ROOM_FROM_DOOR);
+        if (!died(player)) player.moveTo(RAISED_ROOM_FROM_DOOR);
         Scenes.fade(player, false);
         endScene(player, token);
       });

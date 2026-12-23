@@ -21,6 +21,8 @@
  * agreeing to help them sets "guardians" and hands over the Armadyl pendant; taking the staff
  * after beating a guardian sets "lucien".
  */
+const { landing } = require("../../world/Landing");
+
 module.exports = function registerTempleOfIkovQuest(api) {
   const { Item, Skill, ItemIdentifiers, NpcIdentifiers } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
@@ -1422,7 +1424,7 @@ module.exports = function registerTempleOfIkovQuest(api) {
     const stumble = api.core.CacheDefinitions.getSeqId("human_stumble_back") ?? -1;
     const force = new api.core.ForceMovement(here.clone(), new api.core.Location(0, -1, 0), 30, 56, 0, stumble);
     if (stumble >= 0) player.performAnimation(new api.core.Animation(stumble, STUMBLE_BACK_DELAY));
-    api.getTaskManager().submit(new api.core.ForceMovementTask(player, 1, force));
+    api.getTaskManager().submit(landing(new api.core.ForceMovementTask(player, 1, force), player));
   }
 
   function guardBootsStairs(event) {

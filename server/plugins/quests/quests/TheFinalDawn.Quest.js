@@ -1521,7 +1521,7 @@ module.exports = function registerTheFinalDawnQuest(api) {
     // Two ticks after stepping on, if still there: over to the partner tile with the tile's spotanim and sound.
     Scenes.later(player, STRANGE_TILE_DELAY, () => {
       const at = player.getLocation();
-      if (!player.isRegistered() || `${at.getX()},${at.getY()},${at.getZ()}` !== key) return;
+      if (!player.isRegistered() || died(player) || `${at.getX()},${at.getY()},${at.getZ()}` !== key) return;
       const [x, y, z] = destination;
       strangeTileArrivals.set(player, `${x},${y},${z}`);
       player.getMovementQueue().reset();

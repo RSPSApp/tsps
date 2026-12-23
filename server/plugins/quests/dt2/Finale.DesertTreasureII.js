@@ -6,6 +6,8 @@
  * ancient lamps. The main quest file keeps the shared state and calls in through the returned
  * functions.
  */
+const { died } = require("../../world/Landing");
+
 module.exports = function registerDesertTreasureIIFinale(api, dt2) {
   const { createQuestLockpicking } = require("../QuestLockpicking");
   const { setCutsceneInterface } = require("../QuestScenes");
@@ -338,7 +340,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [2, () => {
         sender(p).sendObject?.(frame);
         sender(p).sendObject?.(leaf);
-        p.moveTo(tile(...(inside ? second : CELL_INSIDE_TILE)));
+        if (!died(p)) p.moveTo(tile(...(inside ? second : CELL_INSIDE_TILE)));
       }],
       [4, () => {
         sender(p).sendObjectRemoval?.(leaf);
@@ -493,7 +495,7 @@ module.exports = function registerDesertTreasureIIFinale(api, dt2) {
       [1, () => fade(p, FADE_OUT)],
       [3, () => {
         if (p.getAttribute(A.FINAL_FIGURE_STARTED)) placeFightLocs(p);
-        p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
+        if (!died(p)) p.moveTo(tile(...(inCell ? CELL_LANDING : FIGHT_LANDING)));
       }],
       [5, () => fade(p, FADE_IN)],
       [7, () => closeFade(p)],

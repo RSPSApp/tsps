@@ -1451,7 +1451,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       equipment[Equipment.WEAPON_SLOT] = [VILLA_TRAY, 1, null];
       swapGear(player, GEAR_ATTRIBUTE, VILLA_GEAR_ATTRIBUTE, { inventory: blank(player.getInventory()), equipment });
     }
-    fadeMove(player, () => { if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
+    fadeMove(player, () => { if (died(player)) return; if (stageOf(player) < STAGE_ENTERED) quest.setStage(player, STAGE_ENTERED); player.moveTo(INSIDE_PARTY); });
   }
 
   /** The villa and its theatre, and the cellars below both. */
@@ -1506,6 +1506,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
   function leaveVilla(player) {
     if (!ownGear(player)) return;
     fadeMove(player, () => {
+      if (died(player)) return;
       Scenes.end(player, false);
       swapGear(player, VILLA_GEAR_ATTRIBUTE, GEAR_ATTRIBUTE);
       player.moveTo(HEAD_BUTLER_TILE);
@@ -1929,7 +1930,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
     player.getMovementQueue().reset();
     player.performAnimation(new Animation(WINDOW_SEQ));
     player.getPacketSender().sendSound(WINDOW_SOUND, 1, 0);
-    Scenes.later(player, 1, () => { player.moveTo(destination); then(); });
+    Scenes.later(player, 1, () => { if (died(player)) return; player.moveTo(destination); then(); });
   }
 
   function handleWardrobe(event) {
@@ -2064,7 +2065,7 @@ module.exports = function registerDeathOnTheIsleQuest(api) {
       );
       return;
     }
-    fadeMove(player, () => player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
+    fadeMove(player, () => !died(player) && player.moveTo(BACKSTAGE_INSIDE), null, { changeTick: LOC_FADE_TICKS });
   }
 
   /** The clicked loc's tile: event.location for real clicks, the object's location in tests. */

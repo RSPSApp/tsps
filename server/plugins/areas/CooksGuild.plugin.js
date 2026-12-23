@@ -16,6 +16,8 @@
  * player already inside (logged out there on a members' world) gets the same line from the booths.
  * Ours: both refusals' wording, which has no source (every recording is on a members' world).
  */
+const { died, landing } = require("../world/Landing");
+
 const REQUIRED_LEVEL = 32;
 const NO_HAT_VARIANT = "standard-dialogue-trying-to-open-the-door-without-a-chef-s-hat-a-skillcape-of-cooking-or-varrock-armour-3";
 const LOW_LEVEL_NO_HAT_VARIANT = "standard-dialogue-trying-to-open-the-door-with-below-32-cooking-and-without-a-chef-s-hat";
@@ -86,12 +88,13 @@ function walkThrough(player, door) {
   sender.sendSound(DOOR_SOUND, 1, 0);
   player.getMovementQueue().setBlockMovement(true).reset();
   later(player, OPEN_TICKS, () => {
+    if (died(player)) return player.getMovementQueue().setBlockMovement(false);
     if (!player.getLocation().equals(from)) player.moveTo(from.clone());
     sender.sendObject(wall);
     sender.sendObject(leaf);
     const direction = goingIn ? 0 : 2;
-    core.TaskManager.submit(new ForceMovementTask(player, 1,
-      new ForceMovement(from.clone(), new Location(0, goingIn ? 1 : -1), 0, 30, direction, WALK_ANIMATION)));
+    core.TaskManager.submit(landing(new ForceMovementTask(player, 1,
+      new ForceMovement(from.clone(), new Location(0, goingIn ? 1 : -1), 0, 30, direction, WALK_ANIMATION)), player));
     later(player, CLOSE_TICKS, () => {
       player.getMovementQueue().setBlockMovement(false);
       sender.sendObjectRemoval(leaf);
@@ -128,11 +131,12 @@ function walkThroughBankDoor(player, door) {
   const from = goingIn ? outside : doorTile;
   player.getMovementQueue().setBlockMovement(true).reset();
   later(player, OPEN_TICKS, () => {
+    if (died(player)) return player.getMovementQueue().setBlockMovement(false);
     if (!player.getLocation().equals(from)) player.moveTo(from.clone());
     player.getPacketSender().sendSound(DOOR_SOUND, 1, 0);
     const direction = goingIn ? 1 : 3;
-    core.TaskManager.submit(new ForceMovementTask(player, 1,
-      new ForceMovement(from.clone(), new Location(goingIn ? 1 : -1, 0), 0, 30, direction, WALK_ANIMATION)));
+    core.TaskManager.submit(landing(new ForceMovementTask(player, 1,
+      new ForceMovement(from.clone(), new Location(goingIn ? 1 : -1, 0), 0, 30, direction, WALK_ANIMATION)), player));
     later(player, CLOSE_TICKS, () => player.getMovementQueue().setBlockMovement(false));
   });
 }

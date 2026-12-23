@@ -8,6 +8,7 @@
  * it; a player saved inside comes back by the crevice, and a grave from a death there is left
  * outside it (Wiki).
  */
+const { died } = require("../../world/Landing");
 const Common = require("./Common.PhantomMuspah");
 const Fight = require("./Fight.PhantomMuspah");
 const Corruption = require("./Corruption.PhantomMuspah");
@@ -209,6 +210,7 @@ function enter(player) {
   player.setPositionToFace(player.getLocation().clone().add(-1, 0));
   Common.travel(player, lair.enterMessage, () => {
     if (session.ended) return;
+    if (died(player)) return session.end();
     session.area.enter(player);
     player.moveTo(session.tile(lair.arrival));
     player.setPositionToFace(session.tile(lair.arrival).clone().add(-1, 0));
@@ -240,7 +242,7 @@ function enterCrevice({ player, objectId }) {
 function escape({ player }) {
   if (!sessionOf(player)) return false;
   player.getMovementQueue().reset();
-  Common.travel(player, Common.data.lair.leaveMessage, () => leave(player));
+  Common.travel(player, Common.data.lair.leaveMessage, () => !died(player) && leave(player));
   return true;
 }
 

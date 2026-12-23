@@ -3598,7 +3598,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
     player.getPacketSender().sendSoundEffect(1010, 1, 0, 255);
     player.delayFor?.(1);
     api.core.TaskManager.submit(new api.core.CountdownTask(player, 1, () => {
-      if (player.isRegistered?.() === false) return;
+      if (player.isRegistered?.() === false || died(player)) return;
       moveTo(player, EVIL_CHICKEN_LAIR_ENTRY.x, EVIL_CHICKEN_LAIR_ENTRY.y, EVIL_CHICKEN_LAIR_ENTRY.z);
     }));
   }
@@ -3789,7 +3789,7 @@ module.exports = function registerRecipeForDisasterQuest(api) {
       const later = (ticks, run) => api.core.TaskManager.submit(new api.core.CountdownTask(player, ticks, () => {
         if (player.isRegistered?.() !== false) run();
       }));
-      later(1, () => moveTo(player, 3024, 5457, 0));
+      later(1, () => !died(player) && moveTo(player, 3024, 5457, 0));
       later(2, () => player.sendMessage("You scamper through the vine choked hole..."));
       later(3, () => player.sendMessage("...and find yourself in front of a magnificent Monkey Nut bush."));
     }

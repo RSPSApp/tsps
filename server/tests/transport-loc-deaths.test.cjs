@@ -7,7 +7,10 @@ const h = require("./quest-capture-harness.cjs");
  * between stays where they fell. The trips an NPC, a menu or a map starts are in transport-last-clicks.test.cjs.
  */
 
-/** [name, loc, its tile, option, the tile it is clicked from] */
+/**
+ * [name, loc, its tile, option, the tile it is clicked from, its landing]. The option is a number on a loc whose
+ * options come with the player's own state; the landing is given where it is only a tile or two away.
+ */
 const WAYS = [
   ["Ladder, Climb-down", 10042, [2833, 3542], "Climb-down", [2832, 3542, 0]],
   ["River, Swim", 10283, [2512, 3475], "Swim", [2512, 3476, 0]],
@@ -90,11 +93,37 @@ const WAYS = [
   ["Opening, Enter", 63009, [4126, 5505], "Enter", [4125, 5505, 0]],
   ["Ice gate, Go-through", 6461, [2853, 3808], "Go-through", [2852, 3809, 1]],
   ["Ardougne Wall Door", 8738, [2557, 3300], "Open", [2556, 3300, 0]],
+  ["Cam Torum's gate, in", 51375, [1435, 3129], "Pass-through", [1435, 3128, 0]],
+  ["Cam Torum's gate, out", 51375, [1439, 9507], "Pass-through", [1439, 9508, 1]],
+  ["Neypotzli's entrance", 51375, [1439, 9600], "Pass-through", [1439, 9599, 1]],
+  ["Manhole, Climb-down", 2544, [2529, 3303], "Climb-down", [2529, 3302, 0]],
+  ["Pipe, Climb-up", 2542, [2514, 9737], "Climb-up", [2514, 9739, 0], [2529, 3304, 0]],
+  ["Cave, Enter (20852)", 20852, [1211, 3646], "Enter", [1212, 3646, 0]],
+  ["Cellar hole, Squeeze-through", 6898, [3219, 9618], 1, [3219, 9618, 0], [3221, 9618, 0]],
+  ["Cellar hole, Squeeze-through (back)", 6899, [3221, 9618], 1, [3221, 9618, 0], [3219, 9618, 0]],
+  ["Ferox barrier, in", 39652, [3123, 3629], "Pass-Through", [3122, 3629, 0], [3123, 3629, 0]],
+  ["Ferox barrier, out", 39652, [3123, 3629], "Pass-Through", [3123, 3629, 0], [3122, 3629, 0]],
+  ["Ferox barrier, in from the south", 39653, [3135, 3617], "Pass-Through", [3135, 3616, 0], [3135, 3617, 0]],
+  ["Bandos's door, Open", 26503, [2863, 5354], 1, [2862, 5354, 2], [2864, 5354, 2]],
+  ["Armadyl's door, Open", 26502, [2839, 5295], 1, [2839, 5294, 2], [2839, 5296, 2]],
+  ["Saradomin's door, Open", 26504, [2908, 5265], 1, [2909, 5265, 0], [2907, 5265, 0]],
+  ["Zamorak's door, Open", 26505, [2925, 5332], 1, [2925, 5333, 2], [2925, 5331, 2]],
+  ["Zamorak's door, Open (from inside)", 26505, [2925, 5332], 1, [2925, 5331, 2], [2925, 5333, 2]],
+  ["Ancient Prison door, Open", 42934, [2899, 5203], "Open", [2900, 5203, 0], [2898, 5203, 0]],
+  ["Cathedral door, Open", 62368, [2541, 2215], "Open", [2541, 2215, 0], [2542, 2215, 0]],
+  ["Crafting Guild door, Open", 14910, [2933, 3289], "Open", [2933, 3288, 0], [2933, 3289, 0]],
+  ["Gate of War, Open", 19206, [1858, 5235], "Open", [1858, 5235, 0], [1858, 5236, 0]],
+  ["Bamboo Door, Open", 779, [2802, 3058], "Open", [2802, 3058, 0], [2803, 3058, 0]],
+  ["Crandor's hole, Enter", 25154, [2833, 3255], "Enter", [2832, 3255, 0]],
 ];
 
+/** A loc that is there only once the one before it has been opened: its closed one. */
+const OPENED_FROM = { 2544: 2543 };
+
 const LONGEST = 12;
+const same = (a, b) => a.every((value, i) => value === b[i]);
 const tileOf = (player) => [player.getLocation().getX(), player.getLocation().getY(), player.getLocation().getZ()];
-const carried = (from, to) => from[2] !== to[2] || Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1])) > 2;
+const carried = (from, to, landing) => landing ? !same(from, landing) && same(to, landing) : from[2] !== to[2] || Math.max(Math.abs(from[0] - to[0]), Math.abs(from[1] - to[1])) > 2;
 
 before(() => h.setup([[3222, 3218]], { definitions: true }));
 after(() => h.teardown());
@@ -111,7 +140,8 @@ function traveller(t, tile) {
     if (typeof skill === "object" && skill?.getName) player.getSkillManager().setMaxLevels(skill, 99, false).setCurrentLevel(skill, 99, false);
   }
   h.PM.emitCustomEvent("gravestones:met-death", { player }); // they respawn at home
-  player.getInventory().adds(995, 100000);
+  player.getInventory().adds(995, 100000).adds(33, 1).adds(11942, 1); // a lit candle and an ecumenical key
+  player.getEquipment().setItem(core.Equipment.HEAD_SLOT, new core.Item(1506)); // a gas mask, for the sewer
   h.ticks(f, 2);
   player.getPacketSender().sendInterfaceRemoval();
   player.moveTo(new core.Location(...tile));
@@ -136,7 +166,13 @@ async function answer(f) {
 async function click(t, [, id, [x, y], option, from]) {
   h.core.RegionManager.loadMapFiles(x, y, false);
   const f = traveller(t, from);
-  const clickType = h.core.ObjectDefinition.forId(id).getInteractions().indexOf(option) + 1;
+  const clickType = typeof option === "number" ? option : h.core.ObjectDefinition.forId(id).getInteractions().indexOf(option) + 1;
+  if (OPENED_FROM[id]) {
+    await f.connection.dispatch([{ type: "object_option", id: OPENED_FROM[id], x, y, clickType: 1 }]);
+    h.ticks(f, 3);
+    f.player.moveTo(new h.core.Location(...from));
+    h.tick(f);
+  }
   await f.connection.dispatch([{ type: "object_option", id, x, y, clickType }]);
   return f;
 }
@@ -147,7 +183,7 @@ async function takenAt(t, way) {
   for (let n = 1, last = tileOf(f.player); n <= LONGEST; n++) {
     h.tick(f);
     const now = tileOf(f.player);
-    if (carried(last, now)) return n;
+    if (carried(last, now, way[5])) return n;
     last = now;
     await answer(f);
   }
@@ -156,16 +192,16 @@ async function takenAt(t, way) {
 
 for (const way of WAYS) test(`a death on the way: ${way[0]}`, async (t) => {
   const taken = await takenAt(t, way);
-  assert.ok(taken > 1, "control: it takes a living player, a tick or more after the click");
-  for (let death = 1; death < taken; death++) {
+  assert.ok(taken > 0, "control: it takes a living player");
+  for (let death = 0; death < taken; death++) {
     const f = await click(t, way);
     for (let n = 1; n < death; n++) { h.tick(f); await answer(f); }
-    h.tick(f);
+    if (death) h.tick(f);
     const fell = tileOf(f.player);
     f.player.setHitpoints(0);
     let n = 0;
     while (n < LONGEST && f.player.isDyingReturn()) {
-      assert.equal(carried(fell, tileOf(f.player)), false, `died on tick ${death} at ${fell}, then at ${tileOf(f.player)}`);
+      assert.equal(carried(fell, tileOf(f.player), way[5]), false, `died on tick ${death} at ${fell}, then at ${tileOf(f.player)}`);
       h.tick(f);
       n++;
     }

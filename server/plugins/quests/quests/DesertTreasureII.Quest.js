@@ -1,4 +1,6 @@
 /** Desert Treasure II - The Fallen Empire. */
+const { died, landing } = require("../../world/Landing");
+
 module.exports = function registerDesertTreasureII(api) {
   const MAX_STACK_AMOUNT = 0x7fffffff;
   const { Skill, Item, MagicSpellbook, ItemIdentifiers: I, NpcIdentifiers: N, ObjectIdentifiers: O } = api.core;
@@ -2471,8 +2473,8 @@ module.exports = function registerDesertTreasureII(api) {
     const start = new Location(1193, north ? 3400 : 3402, 0);
     p.getMovementQueue?.().reset?.();
     p.moveTo(start);
-    TaskManager.submit(new ForceMovementTask(p, BARRICADE_CROSS_TICKS, new ForceMovement(start.clone(), new Location(0, north ? 2 : -2, 0),
-      0, BARRICADE_CROSS_TICKS * 30, north ? 0 : 2, BARRICADE_CROSS_ANIM)));
+    TaskManager.submit(landing(new ForceMovementTask(p, BARRICADE_CROSS_TICKS, new ForceMovement(start.clone(), new Location(0, north ? 2 : -2, 0),
+      0, BARRICADE_CROSS_TICKS * 30, north ? 0 : 2, BARRICADE_CROSS_ANIM)), p));
     return true;
   }
 
@@ -5547,7 +5549,7 @@ module.exports = function registerDesertTreasureII(api) {
             // From inside the arena (on or north of the gate) after the kill, the gate leaves as 49139 does.
             const area = p.getAttribute(SUCELLUS_AREA);
             if (area instanceof SucellusArea && !area.isDestroyed() && p.getLocation().getY() >= event.object?.getLocation?.()?.getY?.()) {
-              ghorrock.fadeMove(p, 2, () => p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
+              ghorrock.fadeMove(p, 2, () => !died(p) && p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0)));
             }
           } else enterSucellusAsylum(p);
           return true;
@@ -5568,6 +5570,7 @@ module.exports = function registerDesertTreasureII(api) {
           const area = p.getAttribute(SUCELLUS_AREA);
           if (area instanceof SucellusArea && !area.isDestroyed()) {
             ghorrock.fadeMove(p, 2, () => {
+              if (died(p)) return;
               p.moveTo(area.tile(3039 - 2872, 6432 - 6336, 0));
               area.arena?.restoreView();
             });
@@ -6111,7 +6114,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (objectId === O.ROPE_52 && location.x === 3404 && location.y === 9803 && location.z === 0 && option === "climb-up") {
       // Live: reach-for-ladder, then up beside the winch on the third tick (rsprox 3229).
       p.performAnimation(new api.core.Animation(CLIMB_ROPE_ANIM));
-      nextTicks(p, 2, () => p.moveTo(new api.core.Location(3383, 3418, 0)));
+      nextTicks(p, 2, () => !died(p) && p.moveTo(new api.core.Location(3383, 3418, 0)));
       return true;
     }
     if (objectId === O.WINCH_14 && location.x === 3384 && location.y === 3418 && location.z === 0 && option === "operate") {
@@ -6277,7 +6280,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (inChapter(p, "vardorvis") && objectId === STRANGLEWOOD_BOAT_OUT_LOC
       && Math.abs(location.x - 1193) <= 2 && Math.abs(location.y - 3453) <= 2) {
       // rsprox 1703 [3886-3891]: a silent fade.
-      ghorrock.fadeMove(p, 2, () => p.moveTo(new api.core.Location(1227, 3470, 0)));
+      ghorrock.fadeMove(p, 2, () => !died(p) && p.moveTo(new api.core.Location(1227, 3470, 0)));
       return true;
     }
     // rsprox 3229 [1796-1801]: a finished quest still goes down; the Wiki has the golem searched after it.

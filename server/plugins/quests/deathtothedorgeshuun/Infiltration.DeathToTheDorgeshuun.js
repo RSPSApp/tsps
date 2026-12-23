@@ -9,6 +9,7 @@
  * player. Ours: how far the second and fourth can see, where the recording and the Wiki only say "in line of sight".
  */
 const { STAGE, BIT } = require("./Script.DeathToTheDorgeshuun");
+const { died } = require("../../world/Landing");
 
 const ROOM = {
   name: "dttd-store-room",
@@ -569,7 +570,7 @@ function createInfiltration(api, ctx) {
     stagehand.sound(player, SOUND.SQUEEZE);
     const from = player.getLocation().clone();
     Scenes.later(player, 1, () => {
-      if (!player.getLocation().equals(from) || roomOf(player) !== state) return;
+      if (died(player) || !player.getLocation().equals(from) || roomOf(player) !== state) return;
       Scenes.place(player, tile);
       player.performAnimation(new Animation(CacheDefinitions.getSeqId(SEQ.CRACK)));
     });

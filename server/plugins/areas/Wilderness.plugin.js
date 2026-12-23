@@ -1,3 +1,4 @@
+const { landing } = require("../world/Landing");
 const { Equipment } = require("../../src/main/typescript/elvarg/game/model/container/impl/Equipment");
 const { Animation } = require("../../src/main/typescript/elvarg/game/model/Animation");
 const { BonusManager } = require("../../src/main/typescript/elvarg/game/model/equipment/BonusManager");
@@ -716,8 +717,8 @@ function wadeThroughWeb(api, player, object) {
   const dy = to.getY() - from.getY();
   if (dx === 0 && dy === 0) return;
   const direction = dy > 0 ? 0 : dx > 0 ? 1 : dy < 0 ? 2 : 3;
-  api.getTaskManager().submit(new ForceMovementTask(player, 1,
-    new ForceMovement(from.clone(), new Location(dx, dy), 0, WADE_CYCLES, direction, ARANEA_WADE_ANIMATION)));
+  api.getTaskManager().submit(landing(new ForceMovementTask(player, 1,
+    new ForceMovement(from.clone(), new Location(dx, dy), 0, WADE_CYCLES, direction, ARANEA_WADE_ANIMATION)), player));
 }
 
 function webKey(object) {

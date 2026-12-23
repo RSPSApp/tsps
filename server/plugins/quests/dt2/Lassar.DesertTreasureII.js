@@ -4,6 +4,7 @@
  * hands this module its Lassar objects, items, doors, dialogue steps and ticks. The fight itself is
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
+const { died, aboard } = require("../../world/Landing");
 const { ownsAnywhere } = require("../OwnedItems.Quests");
 
 module.exports = function registerLassar(api, ctx) {
@@ -111,7 +112,9 @@ module.exports = function registerLassar(api, ctx) {
     fade(p, true);
     minimap(p, true);
     if (first) nextTicks(p, 3, () => showChapterTitle(p, "Lassar Undercity"));
+    const onRope = aboard(p);
     nextTicks(p, timing.land, () => {
+      if (!onRope()) return first && fade(p, false);
       p.moveTo(new core.Location(ARRIVAL[0], ARRIVAL[1], 0));
       update(p, { entered: true, inShadow: false, sanity: 100 });
       if (first) fade(p, false);
@@ -171,6 +174,7 @@ module.exports = function registerLassar(api, ctx) {
     minimap(p, true);
     freeze(p, true);
     nextTicks(p, 1, () => {
+      if (died(p)) return;
       p.moveTo(new core.Location(destination[0], destination[1], 0));
       const state = update(p, { ...patch, inShadow: toShadow });
       shadowLeftAt.delete(p);
@@ -793,8 +797,10 @@ module.exports = function registerLassar(api, ctx) {
     freeze(p, true);
     fade(p, true);
     nextTicks(p, 2, () => {
-      p.moveTo(new core.Location(2784, 6282, 1)); // rsprox 1703, 284079-284102
-      update(p, { drainEntered: true });
+      if (!died(p)) {
+        p.moveTo(new core.Location(2784, 6282, 1)); // rsprox 1703, 284079-284102
+        update(p, { drainEntered: true });
+      }
       fade(p, false);
       freeze(p, false);
     });

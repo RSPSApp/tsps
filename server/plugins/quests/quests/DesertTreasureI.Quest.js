@@ -56,7 +56,7 @@
  * Path's transport table (live) has them, against its coordinates.
  */
 
-const { onTheWay } = require("../../world/Landing");
+const { onTheWay, died } = require("../../world/Landing");
 
 module.exports = function registerDesertTreasureIQuest(api) {
   const {
@@ -1073,6 +1073,7 @@ module.exports = function registerDesertTreasureIQuest(api) {
   function liftToChild(player) {
     dt1.fade(player, true);
     dt1.later(player, TROLL_LIFT_MOVE, () => {
+      if (died(player)) return;
       player.moveTo(TROLL_CHILD_LANDING.clone());
       icePath.checkBoots({ player });
     });

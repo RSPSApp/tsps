@@ -167,7 +167,7 @@ module.exports = function createWorld(api, ids, state, suit, scenes, talk, cours
     Scenes.fade(player, true);
     Scenes.later(player, 3, () => {
       api.emitCustomEvent("music:unlock-track", { player, trackId: ESPIONAGE_TRACK });
-      player.moveTo(tile(HALL));
+      if (!died(player)) player.moveTo(tile(HALL));
       Scenes.fade(player, false);
       Scenes.controls(player, false);
     });

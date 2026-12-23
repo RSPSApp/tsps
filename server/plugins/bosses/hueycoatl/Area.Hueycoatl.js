@@ -24,7 +24,7 @@ const { Session } = require("./Session.Hueycoatl");
 const Fight = require("./Fight.Hueycoatl");
 const Hud = require("./Hud.Hueycoatl");
 const CombatAchievements = require("./CombatAchievements.Hueycoatl");
-const { died } = require("../../world/Landing");
+const { died, landing } = require("../../world/Landing");
 
 const TEAM_LIMIT = 20;
 const PRIVATE_FEE = 50000;
@@ -295,8 +295,8 @@ function slide(player) {
   player.forceChat(SLIDE_SAY);
   player.sendMessage(Shared.MESSAGE.SLIDE);
   player.getPacketSender().sendSoundEffect(Shared.SOUND.SLIDE, SLIDE_LOOPS, SLIDE_DELAY);
-  core.TaskManager.submit(new core.ForceMovementTask(player, SLIDE_TICKS,
-    new core.ForceMovement(start, delta, 0, SLIDE_CYCLES, SLIDE_EAST, Shared.SEQ.SLIDE)));
+  core.TaskManager.submit(landing(new core.ForceMovementTask(player, SLIDE_TICKS,
+    new core.ForceMovement(start, delta, 0, SLIDE_CYCLES, SLIDE_EAST, Shared.SEQ.SLIDE)), player));
   if (session.isPrivate()) leftArena(session, player);
   Shared.later(SLIDE_TICKS, () => {
     if (!player.isRegistered()) return;

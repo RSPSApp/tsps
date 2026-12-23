@@ -1211,6 +1211,13 @@ test("as captured: a Sailing unlock box shows the level's pictures beside its te
     for (const name of names) assert.ok(Number.isInteger(objId(name)), `Sailing ${level}: ${name}`);
   }
 
+  // The hemp trawling net is at 76 since 7 January 2026 (Wiki, Hemp trawling net 15432802), not at 79.
+  const hemp = Object.keys(unlocks.Sailing).filter((level) => /hemp trawling net/i.test(JSON.stringify(unlocks.Sailing[level])));
+  assert.deepEqual(hemp, ["76"]);
+  assert.deepEqual(Object.keys(pictures.Sailing).filter((level) => pictures.Sailing[level].includes("sailing_skillguide_hemp_trawling_net")), ["76"]);
+  assert.deepEqual([unlocks.Sailing[79], pictures.Sailing[79]], [["You have unlocked: Gale catcher and Drumstick Isle."],
+    ["sailing_skillguide_gale_catcher", "sailing_skillguide_mooring_point"]], "Transcript:Sailing 15416882");
+
   const submit = core.TaskManager.submit, tasks = [];
   core.TaskManager.submit = (task) => tasks.push(task);
   try {

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/Troll Stronghold",
+  "note": "2026-12-22, branch fix/troll-stronghold-entrances-rsprox-parity: the stronghold's entrance sets varbit 2, which login sends again (from quest stage 30 for a save without it), and the Fremennik diary's task comes there instead of in the tunnel (rsprox.com ddea51bff7a64971af5b0ad9cd810bb4 t808; eccb0e8991794333b2b680e655c7bfc1 t811; 13e499ba511e42998cd4ae7c54da083c t7730; 6246aaf50a0b49e09046af97d38ae021 t22420). The same recordings cross the tunnel as fix/troll-arena-cave-ends has it. Existing task statuses are unchanged.",
+  "implementedIn": ["server/tests/troll-stronghold-entrances.test.cjs"]
+}

@@ -1,0 +1,5 @@
+{
+  "item": "Quests/The Grand Tree",
+  "note": "2026-12-23, branch fix/grand-tree-scroll-rsprox-parity: the completion scroll shows the Daconia rock at zoom 400 and position 78,128 and plays jingle 153, as five public rsprox.com recordings of the quest do. Verified by server/tests/grand-tree-capture.test.cjs. Task statuses unchanged.",
+  "implementedIn": []
+}

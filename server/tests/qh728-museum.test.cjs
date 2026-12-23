@@ -253,6 +253,7 @@ function makeApi(quests = new Set()) {
     },
     onAnyNpcInteraction(actions) { anyNpc = actions; },
     onInterfaceActionButton() {},
+    onItemDropPolicy() {},
     onNpcDialogueVariant() {},
     onPlayerLogin(handler) { login.push(handler); },
     registerArea(area) { areas.push(area); },

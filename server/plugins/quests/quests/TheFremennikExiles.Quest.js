@@ -695,6 +695,16 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     return player.getAttribute(ROCK_ATTEMPTED_ATTRIBUTE) === true;
   }
 
+  /**
+   * What the client is told of the pet rock: 1 asked Brundt, 2 could not boil it, 3 Peer cleared the
+   * memories (rsprox 227/01768 ticks 1740, 3147 and 3209).
+   */
+  function rockInfo(player) {
+    if (peerForgot(player)) return 3;
+    if (rockAttempted(player)) return 2;
+    return Number(player.getAttribute(ROCK_INFO_ATTRIBUTE)) || 0;
+  }
+
   function peerForgot(player) {
     return player.getAttribute(PEER_FORGOT_ATTRIBUTE) === true;
   }
@@ -778,7 +788,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     sender.sendVarbit(VARBIT_LETTER_READ, letterRead(player) ? 1 : 0);
     sender.sendVarbit(VARBIT_SHIELD_INFO, Number(player.getAttribute(SHIELD_INFO_ATTRIBUTE)) || 0);
     sender.sendVarbit(VARBIT_GLASS_INFO, Number(player.getAttribute(GLASS_INFO_ATTRIBUTE)) || 0);
-    sender.sendVarbit(VARBIT_ROCK_INFO, Number(player.getAttribute(ROCK_INFO_ATTRIBUTE)) || 0);
+    sender.sendVarbit(VARBIT_ROCK_INFO, rockInfo(player));
     sender.sendVarbit(VARBIT_SIGIL_INFO, Number(player.getAttribute(SIGIL_INFO_ATTRIBUTE)) || 0);
     sender.sendVarbit(VARBIT_BASILISK_KILLS, killPercent(player));
     sender.sendVarbit(VARBIT_FREYGERD_TOLD, freygerdTold(player));
@@ -1524,10 +1534,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       case "RhgQ8J":
         collectPolishingRock(player);
         return;
-      case "hneqPY":
-        player.setAttribute(ROCK_INFO_ATTRIBUTE, 2);
-        player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, 2);
-        return;
       case "mOTzCI":
         makeShield(player);
         return;
@@ -1648,8 +1654,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       player.getPacketSender().sendVarbit(VARBIT_ROCK_GONE, 0);
     }
     if (!hasItem(player, POLISHING_ROCK_ITEM)) addItem(player, POLISHING_ROCK_ITEM);
-    player.setAttribute(ROCK_INFO_ATTRIBUTE, 3);
-    player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, 3);
   }
 
   function makeShield(player) {
@@ -1780,7 +1784,7 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       }
       if (option === "How do I make the Polishing Rock?") {
         player.setAttribute(ROCK_INFO_ATTRIBUTE, Math.max(1, Number(player.getAttribute(ROCK_INFO_ATTRIBUTE)) || 0));
-        player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, Number(player.getAttribute(ROCK_INFO_ATTRIBUTE)) || 1);
+        player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, rockInfo(player));
         finishShieldQuestions(player);
         return;
       }
@@ -1882,10 +1886,15 @@ module.exports = function registerTheFremennikExilesQuest(api) {
       return;
     }
 
-    if (PEER_NPC_IDS.has(npcId) && text.startsWith("Now be gone with you, exile!")) {
+    if (text.startsWith("You're right... I'll talk to Peer the Seer.")) {
+      player.setAttribute(ROCK_ATTEMPTED_ATTRIBUTE, true);
+      player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, rockInfo(player));
+      return;
+    }
+
+    if (PEER_NPC_IDS.has(npcId) && text.startsWith("Thank you, Seer!")) {
       player.setAttribute(PEER_FORGOT_ATTRIBUTE, true);
-      player.setAttribute(ROCK_INFO_ATTRIBUTE, 2);
-      player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, 2);
+      player.getPacketSender().sendVarbit(VARBIT_ROCK_INFO, rockInfo(player));
       return;
     }
 
@@ -2094,7 +2103,6 @@ module.exports = function registerTheFremennikExilesQuest(api) {
     }
     if (!peerForgot(player)) {
       if (!rockAttempted(player)) {
-        player.setAttribute(ROCK_ATTEMPTED_ATTRIBUTE, true);
         startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-polishing-rock-large-geyser");
       } else {
         startTranscript(api, player, BABA_YAGA, PAGE, "making-v-s-shield-polishing-rock-large-geyser-when-tried-again");

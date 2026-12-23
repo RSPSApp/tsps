@@ -487,6 +487,12 @@ test('Fremennik Exiles captured stages: exile, shield, kegs, invasion, island, p
     h.choice(N.BRUNDT_THE_CHIEFTAIN_8, option);
   }
   assert.equal(h.quest.getStage(h.player), 50, 'all four component questions reach stage 50');
+  // The pet rock's value, as rsprox 227/01768 has it: 1 at Brundt, 2 at the geyser, 3 once Peer has helped.
+  assert.equal(h.varbits.get(9464), 1);
+  h.line(N.BABA_YAGA, "You're right... I'll talk to Peer the Seer. He'll help me forget all of our times together.");
+  assert.equal(h.varbits.get(9464), 2);
+  h.line(N.PEER_THE_SEER, "Thank you, Seer! I'll head back to the mountains now.");
+  assert.equal(h.varbits.get(9464), 3);
   assert.ok(h.spawned.some((npc) => npc.getId() === N.FOSSEGRIMEN), 'Fossegrimen is spawned for the sigil hand-in');
   assert.equal(h.hooks.namedNpcs.get('Fossegrimen')['Talk-to']({ player: h.player, npcId: N.FOSSEGRIMEN }), true);
   for (const id of [I.FREMENNIK_SHIELD, I.LUNAR_GLASS, I.POLISHING_ROCK, I.V_SIGIL_E_, I.GLASSBLOWING_PIPE]) h.inventory.set(id, 1);

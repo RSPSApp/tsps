@@ -434,7 +434,9 @@ test("a flat rock: Search warns; a plank crosses it and stays; walking over it s
   assert.ok(anims(f).includes(827));
   ticks(f, 2);
   assert.ok(texts(f).includes(TEXT.PLANK[1]));
-  assert.ok(core.MapObjects.get(3231, new core.Location(2418, 9681, 0), null), "the plank lies across");
+  const across = core.MapObjects.get(3231, new core.Location(2418, 9681, 0), null);
+  assert.ok(across, "the plank lies across");
+  assert.equal(across.getFace(), 0, "along a north-south corridor (t1902)");
   ticks(f, 3);
   assert.deepEqual(at(f), [2418, 9682, 0]);
   assert.equal(count(f, ITEM.PLANK), 1);
@@ -449,6 +451,19 @@ test("a flat rock: Search warns; a plank crosses it and stays; walking over it s
   ticks(f, 2);
   assert.equal(hp(f), 56); // 11 of 67, as captured
   assert.ok(f.locAnims.some((a) => a.anim === 463));
+});
+
+test("the plank lies along an east-west corridor, crossed from either side (t2024, t2124; #8322)", async (t) => {
+  for (const [from, to] of [[2409, 2407], [2407, 2409]]) {
+    const f = player(t, { at: [from, 9674, 0], stage: STAGE.BRIDGE, items: [ITEM.PLANK], hitpoints: 67 });
+    await useOn(f, ITEM.PLANK, LOC.FLAT_ROCK, [2408, 9674]);
+    ticks(f, 3);
+    assert.equal(core.MapObjects.get(3231, new core.Location(2408, 9674, 0), null)?.getFace(), 1);
+    ticks(f, 3);
+    assert.deepEqual(at(f), [to, 9674, 0]);
+    ticks(f, 4);
+    assert.ok(core.MapObjects.get(3230, new core.Location(2408, 9674, 0), null), "the rock is back");
+  }
 });
 
 // ---- the orbs, the log trap, the furnace, the well ----------------------------------------------------------------------

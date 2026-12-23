@@ -71,7 +71,7 @@ These follow the wiki's *Tombs of Amascut* mechanics:
   - Puzzle completions are worth Scabaras 300, Apmeken 450 and Crondis 400. These are OpenRune's numbers; the Wiki gives none.
   - A death costs 20% of a player's total (at least 1,000).
   - At the end, each player's loot points go to `TOA_PERSONAL_CONTRIBUTION` (varp 3606).
-- **Unique loot:** chance = total party points / (10,500 − 20 × (raid level up to 400 + a third of the next 150)) percent, capped at 55%. At most one unique per raid; the recipient is weighted by personal points. Weights out of 24: Lightbearer 7, Osmumten's fang 7, Elidinis' ward 3, each Masori piece 2, Tumeken's shadow 1. Below raid level 150, the ward, Masori and shadow need an extra 1/50 roll; below 50, so do all uniques.
+- **Unique loot:** chance = total party points / (10,500 − 20 × (raid level up to 400 + a third of the next 150)) percent, capped at 55%. The points are the whole party's: 64,000 is each raider's own limit ("as an individual", Jagex, 28 October 2022, *Tombs of Amascut Drop Mechanics*), so three can have up to 177,000 between them. The pet's chance uses the party's points the same way. At most one unique per raid; the recipient is weighted by personal points. Weights out of 24: Lightbearer 7, Osmumten's fang 7, Elidinis' ward 3, each Masori piece 2, Tumeken's shadow 1. Below raid level 150, the ward, Masori and shadow need an extra 1/50 roll; below 50, so do all uniques.
 
 ## Status of the polish (feat/152-toa-polish)
 

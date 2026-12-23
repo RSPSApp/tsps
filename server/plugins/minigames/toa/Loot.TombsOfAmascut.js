@@ -14,7 +14,6 @@ const awardClue = require("../../treasuretrails/Award.ClueCapacity");
 const ATTR_LOOT = "toa:loot";
 const LOOT_SLOTS = 6;
 const UNIQUE_CAP_PERCENT = 55;
-const POINTS_CAP = 64000;
 const DUNG_POINTS = 1500;
 /** Whether the player has had a Thread of Elidinis: after the first, it's 1/50 (Wiki). */
 const ATTR_THREAD = "toa:thread-obtained";
@@ -162,19 +161,21 @@ function hasRewards(player) {
 
 /**
  * Wiki: 1% per 10,500 - 20 x RL total points, RL being the raid level up to 310, a third of it
- * from 310 to 430 and a sixth beyond; points capped at 64,000 and the chance at 55%.
+ * from 310 to 430 and a sixth beyond, up to 55%. `points` are the whole party's: the 64,000 limit is each raider's own
+ * ("as an individual", Jagex, 28 October 2022: Tombs of Amascut Drop Mechanics), kept as they earn them
+ * (RaidState.TOTAL_POINTS_CAP).
  */
 function uniqueChancePercent(points, raidLevel) {
   const rl = raidLevel <= 310 ? raidLevel
     : raidLevel <= 430 ? 310 + (raidLevel - 310) / 3
       : 350 + (raidLevel - 430) / 6;
-  return Math.min(UNIQUE_CAP_PERCENT, Math.min(POINTS_CAP, points) / (10500 - 20 * rl));
+  return Math.min(UNIQUE_CAP_PERCENT, points / (10500 - 20 * rl));
 }
 
-/** Wiki: 1% per 350,000 - 700 x RL total points, RL scaled at 400 and 550. */
+/** Wiki: 1% per 350,000 - 700 x RL total points, RL scaled at 400 and 550; the party's points, as for a unique. */
 function petChancePercent(points, raidLevel) {
   const rl = Math.min(400, raidLevel) + Math.max(0, Math.min(150, raidLevel - 400)) / 3;
-  return Math.min(POINTS_CAP, points) / (350000 - 700 * rl);
+  return points / (350000 - 700 * rl);
 }
 
 /** Wiki: the thread and the jewels go from their base rate to three times it with kill count. */

@@ -95,8 +95,8 @@
  *    Glough (7101). The Crash Site gorillas (7150/7151, 7144-7149) already exist
  *    as static spawns and are counted instead. Glough's owned encounter supplies
  *    its copied cave, room retreats and attempt/final-credit lifecycle.
- *  - Nieve does not follow: being "recruited" is the stage, and the fight credit
- *    is counted on the player's own kills.
+ *  - Nieve follows as 7109 (Nieve.MonkeyMadnessII): from the recruiting to the end of that stage, the player's own.
+ *    Her blows leave a gorilla one hit point, so the fight credit is counted on the player's own kills.
  *  - Zooknock's Kruk-greegree conversation has no MM2 transcript anywhere in the
  *    npc-dialogues dump (his page only has the post-quest variant), so it is a
  *    functional message.
@@ -523,7 +523,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   const npcs = new Map(); // player -> { kruk, lab: [], stronghold: [], glough, awowogei, kob, keef, mount }
 
   let quest;
-  let gloughEncounter, cave;
+  let gloughEncounter, cave, nieve;
   let dukeTraining;
 
   // ==========================================================================
@@ -826,6 +826,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   }
 
   function spawnStrongholdGorillas(player) {
+    nieve.summon(player); // she follows from the moment she is recruited, and again when asked after a death
     const state = playerState(player);
     const kills = attribute(player, STRONGHOLD_KILLS_ATTRIBUTE);
     const needed = STRONGHOLD_GORILLA_TILES.length - kills;
@@ -842,6 +843,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
   // Ours: the Stronghold and its grounds; a player who leaves them (a teleport, a death) is no longer in the assault.
   const inStronghold = (at) => at.getX() >= 2370 && at.getX() <= 2520 && at.getY() >= 3330 && at.getY() <= 3540;
   function clearStronghold(player) {
+    nieve.dismiss(player);
     const state = npcs.get(player);
     if (!state) return;
     for (const gorilla of state.stronghold) if (gorilla) api.removeNpc(gorilla);
@@ -2252,6 +2254,7 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
 
   /** The player's own spawns leave with them; the next login has a new Player and spawns its own. */
   function handleLogout({ player }) {
+    nieve.dismiss(player);
     const remains = krukRemains.get(player);
     if (remains) ObjectManager.deregister(remains, true);
     krukRemains.delete(player);
@@ -2632,6 +2635,10 @@ const CRASH_OUTSIDE = new Location(2026, 5611, 0); // where the cavern's entranc
     onReward: grantReward,
   });
 
+    nieve = require("../monkeymadnessii/Nieve.MonkeyMadnessII").attach(api, {
+      active: player => stageOf(player) === STAGE_NIEVE_RECRUITED,
+      inside: inStronghold,
+    });
   cave = require("../monkeymadnessii/Cave.MonkeyMadnessII").attach(api, {
     active: player => stageOf(player) === STAGE_CRASH_ENTERED,
     progress: player => ({ tortured: attribute(player, CRASH_TORTURED_ATTRIBUTE), demonic: attribute(player, CRASH_DEMONIC_ATTRIBUTE) }),

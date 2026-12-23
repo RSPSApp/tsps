@@ -2503,12 +2503,14 @@ module.exports = function registerDesertTreasureII(api) {
     return area;
   }
 
+  /** Out of a hideout that was held: 9, unless the chapter is already past it. */
+  function finishHideout(p, area) {
+    if (area.defended && (Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) < 9) p.setAttribute(VARDORVIS_PROGRESS, 9);
+  }
   function leaveHideout(p) {
     const area = p.getAttribute(ATTR_STRANGLEWOOD_HIDEOUT);
     if (!(area instanceof StranglewoodHideoutArea) || area.isDestroyed()) return false;
-    if (area.defended) {
-      p.setAttribute(VARDORVIS_PROGRESS, 9);
-    }
+    finishHideout(p, area);
     // rsprox 1703 [2519]: the detonator goes on the climb out; the hammer stays.
     const detonators = p.getInventory().getAmount(I.DETONATOR) || 0;
     if (detonators > 0) p.getInventory().deleteNumber(I.DETONATOR, detonators);
@@ -2521,40 +2523,18 @@ module.exports = function registerDesertTreasureII(api) {
     return true;
   }
 
-  /**
-   * The temple's Large doors (48725, 48724) are not there until Kasonde falls: live adds them at
-   * [4138] (rsprox 1703), and before that the player casts and walks through their row ([3031-3054],
-   * [3962-3968]). The copy is of the finished map, so take them out of it until then.
-   */
-  const TEMPLE_DOORS = [[48725, 7, 28], [48724, 8, 28]];
-  const KASONDE_DEFEATED_PROGRESS = 20;
-  function hideTempleDoors(p, area) {
-    if ((Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) >= KASONDE_DEFEATED_PROGRESS) return;
-    area.hiddenDoors = [];
-    for (const [id, x, y] of TEMPLE_DOORS) {
-      const door = area.resolveObject?.(id, area.tile(x, y, 0));
-      if (!door) continue;
-      api.core.ObjectManager.deregister(door, true);
-      area.hiddenDoors.push(door);
-    }
-  }
-  function showTempleDoors(area) {
-    for (const door of area?.hiddenDoors ?? []) api.core.ObjectManager.register(door, true);
-    if (area) area.hiddenDoors = [];
-  }
   function enterStranglewoodTemple(p) {
     const current = p.getAttribute(ATTR_STRANGLEWOOD_TEMPLE);
     if (current instanceof StranglewoodTempleArea && !current.isDestroyed()) {
       current.enter(p);
-      p.moveTo(current.tile(6, 16, 0));
+      p.moveTo(current.tile(...stranglewood.TEMPLE_LANDING, 0));
       if ((Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) >= 13) spawnTempleKasonde(p, current);
       return current;
     }
     const area = new StranglewoodTempleArea(p.getUsername?.());
     area.enter(p);
     p.setAttribute(ATTR_STRANGLEWOOD_TEMPLE, area);
-    hideTempleDoors(p, area);
-    p.moveTo(area.tile(6, 16, 0));
+    p.moveTo(area.tile(...stranglewood.TEMPLE_LANDING, 0));
     if ((Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0) >= 13) {
       spawnTempleKasonde(p, area);
       return area;
@@ -2567,22 +2547,19 @@ module.exports = function registerDesertTreasureII(api) {
 
   /**
    * A new copy of the temple, as live rebuilds the region for Kasonde's cutscene and fight (rsprox 1703
-   * [3974], [3999]): the player keeps their tile in it. Returns the copy and that local tile.
+   * [3974], [3999]): the player stands on the same tile in both, and the Large doors are shut with
+   * no Open.
    */
   function copyStranglewoodTemple(p) {
-    const old = p.getAttribute(ATTR_STRANGLEWOOD_TEMPLE);
-    const at = p.getLocation?.();
-    const local = old && at && typeof old.getBaseX === "function"
-      ? [at.getX() - old.getBaseX(), at.getY() - old.getBaseY()] : [7, 28];
     const owned = spawned.get(p);
     if (owned) for (const key of ["templeKasonde", "kasondeBoss", "kasondeInjured"]) owned[key] = null;
     leaveStranglewoodTemple(p);
     const area = new StranglewoodTempleArea(p.getUsername?.());
     area.enter(p);
     p.setAttribute(ATTR_STRANGLEWOOD_TEMPLE, area);
-    hideTempleDoors(p, area);
-    p.moveTo(area.tile(local[0], local[1], 0));
-    return { area, local };
+    stranglewood.setTempleDoors(area, stranglewood.TEMPLE_DOORS.shut);
+    p.moveTo(area.tile(...stranglewood.TEMPLE_MEETING, 0));
+    return area;
   }
 
   /** Out of the temple copy (its exit, an infection retreat). */
@@ -2796,6 +2773,8 @@ module.exports = function registerDesertTreasureII(api) {
     if (!p.getAttribute(SUCELLUS_DEFEATED)) {
       p.moveTo(restoredSucellusPrisonTile(p, area) ?? area.tile(...SUCELLUS_ESCAPE_TILE));
       api.emitCustomEvent("dt2:sucellus-prison-resume", { player: p, area });
+      // Until he has given the lockpick back, the Assassin is still outside the cell to talk to.
+      if (!p.getAttribute(SUCELLUS_PRISON_PROGRESS)) spawnSucellusCellAssassin(p, area);
       return;
     }
     p.moveTo(area.tile(...SUCELLUS_ARENA_ARRIVAL));
@@ -2835,8 +2814,16 @@ module.exports = function registerDesertTreasureII(api) {
   }
 
   const CELL_WALL = [3040, 6370, 0], CELL_SKELETON = [3042, 6369, 0], CELL_BUCKET = [3039, 6367, 0], CELL_BED = [3041, 6367, 0];
+  /** The same bed in the prison block's copy of the cell, which the player walks out of. */
+  const PRISON_BED = [2924, 6374, 2];
   const CELL_DOOR = [2921, 6375, 2];
   const atCellTile = (tile, [x, y, z]) => tile.x === x && tile.y === y && tile.z === z;
+  /**
+   * The cell's letter, knife, chisel and lockpick can each be destroyed ("You might be able to reobtain it nearby."), and
+   * nothing else opens the way out, so each is found again where it came from.
+   */
+  const cellItemLost = (p, item) => !ownsAnywhere(api, p, item);
+  const knifeLost = (p) => !p.getAttribute(SUCELLUS_KNIFE_PASSED) && cellItemLost(p, I.KNIFE_5);
   /** The cell, driven from the wall's op1 as live does (1703, 173119-174224). */
   function cellObjectInteraction(p, visibleId, objectId, tile, progress) {
     const voice = (variant) => talk(p, N.ASSASSIN_7, `duke-sucellus-of-the-sixth-legion-${variant}`);
@@ -2847,15 +2834,16 @@ module.exports = function registerDesertTreasureII(api) {
         voice("inspecting-the-wall-in-the-prison-cell");
       } else if (progress <= 3) voice("inspecting-the-wall-in-the-prison-cell-talking-to-the-voice-again");
       else if (progress === 4 && p.getAttribute(SUCELLUS_KNIFE_PASSED)) voice("talking-to-the-mysterious-voice-after-getting-a-knife-reclaiming-the-chisel");
+      else if (progress === 5 && cellItemLost(p, I.CHISEL_5)) voice("talking-to-the-mysterious-voice-after-getting-a-knife-reclaiming-the-chisel");
       else if (progress === 4 && has(p, I.KNIFE_5)) voice("talking-to-the-mysterious-voice-after-getting-a-knife");
       else if (progress >= 5) voice("talking-to-the-mysterious-voice-after-getting-a-lockpick");
       else return false;
       return true;
     }
     // "You search the skeleton and find an old letter.": an objectbox and sound 2582 (173570-173584).
-    if (visibleId === 49094 && atCellTile(tile, CELL_SKELETON) && progress === 1) {
+    if (visibleId === 49094 && atCellTile(tile, CELL_SKELETON) && (progress === 1 || progress > 1 && cellItemLost(p, I.PRISONERS_LETTER))) {
       if (!has(p, I.PRISONERS_LETTER)) p.getInventory().adds(I.PRISONERS_LETTER, 1);
-      p.setAttribute(SUCELLUS_CELL_PROGRESS, 2);
+      p.setAttribute(SUCELLUS_CELL_PROGRESS, Math.max(2, progress));
       ghorrock.sound(p, 2582);
       itemStatement(p, I.PRISONERS_LETTER, "You search the skeleton and find an old letter.");
       return true;
@@ -2867,6 +2855,7 @@ module.exports = function registerDesertTreasureII(api) {
     if (objectId === 49514 && atCellTile(tile, CELL_BED)) {
       if (progress === 5 && has(p, I.CHISEL_5)) voice("searching-the-bed-with-a-chisel");
       else if (progress === 4 && has(p, I.KNIFE_5)) voice("searching-the-bed-with-a-knife");
+      else if (progress === 6 && cellItemLost(p, I.LOCKPICK_4)) voice("reclaiming-the-lockpick");
       else return false;
       return true;
     }
@@ -2881,7 +2870,7 @@ module.exports = function registerDesertTreasureII(api) {
     const box = (item) => { event.box = { items: [item] }; };
     switch (event.stepId) {
       case "8lRfjA": // the bucket's knife (173695-173710): 12 stays.
-        if (progress !== 3) return;
+        if (progress !== 3 && !(progress === 4 && knifeLost(p))) return;
         box(I.KNIFE_5);
         ghorrock.sound(p, 2582);
         if (!has(p, I.KNIFE_5)) p.getInventory().adds(I.KNIFE_5, 1);
@@ -2896,7 +2885,7 @@ module.exports = function registerDesertTreasureII(api) {
         return;
       case "gmAlPH": // the chisel back: 16 (173962).
       case "395n1C":
-        if (progress !== 4 || !p.getAttribute(SUCELLUS_KNIFE_PASSED)) return;
+        if (progress !== 5 && (progress !== 4 || !p.getAttribute(SUCELLUS_KNIFE_PASSED))) return;
         box(I.CHISEL_5);
         if (!has(p, I.CHISEL_5)) p.getInventory().adds(I.CHISEL_5, 1);
         p.setAttribute(SUCELLUS_CELL_PROGRESS, 5);
@@ -2912,6 +2901,11 @@ module.exports = function registerDesertTreasureII(api) {
         if (!has(p, I.LOCKPICK_4)) p.getInventory().adds(I.LOCKPICK_4, 1);
         p.setAttribute(SUCELLUS_CELL_PROGRESS, 6);
         syncNativeProgress(p);
+        return;
+      case "t2Qh_v": // "You search beneath the slab you moved and find a lockpick."
+        if (progress < 6) return;
+        box(I.LOCKPICK_4);
+        if (!has(p, I.LOCKPICK_4)) p.getInventory().adds(I.LOCKPICK_4, 1);
         return;
       case "OcR2ZV": // "The assassin gives you a lockpick.": 22 once it is continued (175571-175689).
         if (!p.getAttribute(SUCELLUS_CELL_ESCAPED)) return;
@@ -4279,17 +4273,15 @@ module.exports = function registerDesertTreasureII(api) {
     else if (p.getAttribute(SCAR_BOAT_TRIED) && !p.getAttribute(ATTR_SCAR_AREA)) enterScar(p);
   }
 
-  function spawnTempleKasonde(p, area, bossTile = null) {
+  function spawnTempleKasonde(p, area) {
     let owned = spawned.get(p);
     if (!owned) spawned.set(p, owned = {});
     const progress = Number(p.getAttribute(VARDORVIS_PROGRESS)) || 0;
     if (progress >= 21) return null;
     const key = progress >= 20 ? "kasondeInjured" : progress >= 19 ? "kasondeBoss" : "templeKasonde";
     if (owned[key]?.isRegistered?.()) return owned[key];
-    // rsprox 1703 [3055]: Kasonde stays where he was freed, as 12258.
     const npcId = progress >= 20 ? N.KASONDE_9 : progress >= 19 ? N.KASONDE_7 : N.KASONDE_3;
-    const tile = key === "templeKasonde" ? stranglewood.templeKasondeTile() : key === "kasondeBoss" && bossTile ? bossTile : [7, 16];
-    const npc = api.core.NPC.create(npcId, area.tile(tile[0], tile[1], 0));
+    const npc = api.core.NPC.create(npcId, area.tile(...stranglewood.templeKasondeTile(p), 0));
     npc.setOwner?.(p);
     npc.setOwnerOnly?.(true);
     npc.__skipDefaultRespawn = true;
@@ -4688,7 +4680,7 @@ module.exports = function registerDesertTreasureII(api) {
     const stranglewoodExit = current && (current === p.getAttribute(ATTR_STRANGLEWOOD_HIDEOUT) ? [1193, 3405]
       : current === p.getAttribute(ATTR_STRANGLEWOOD_TEMPLE) ? [1174, 3427]
         : current === p.getAttribute(ATTR_VARDORVIS_AREA) ? [1117, 3429] : null);
-    if (current && current === p.getAttribute(ATTR_STRANGLEWOOD_HIDEOUT) && current.defended) p.setAttribute(VARDORVIS_PROGRESS, 9);
+    if (current && current === p.getAttribute(ATTR_STRANGLEWOOD_HIDEOUT)) finishHideout(p, current);
     const owned = spawned.get(p);
     if (owned?.prescott) api.removeNpc(owned.prescott);
     if (owned?.lassarKetla) api.removeNpc(owned.lassarKetla);
@@ -5293,9 +5285,12 @@ module.exports = function registerDesertTreasureII(api) {
       talk(p, npcId, "carnifex-maximus-vardorvis-talking-to-kasonde-back-on-the-surface-talking-to-kasonde-again-before-retrieving-the-ingredients");
       return;
     }
-    if (progress === 13 || progress === 14) {
+    // A Strangler serum gone before it was drunk: "You'll need to make another." (its Destroy text), from Kasonde's
+    // unfinished one again.
+    const lostSerum = progress === 15 && !ownsAnywhere(api, p, I.STRANGLER_SERUM);
+    if (progress === 13 || progress === 14 || lostSerum) {
       const carried = [I.UNFINISHED_SERUM, I.UNFINISHED_SERUM_2, I.STRANGLER_SERUM].some(id => has(p, id));
-      if (progress === 14 && carried) return p.sendMessage("Mix the Korbal herb into the unfinished serum, then add the Argian berries.");
+      if (progress !== 13 && carried) return p.sendMessage("Mix the Korbal herb into the unfinished serum, then add the Argian berries.");
       if (!carried && p.getInventory().getFreeSlots() < 1) return p.sendMessage("You need inventory space for Kasonde's unfinished serum.");
       return talk(p, npcId, progress === 13
         ? "carnifex-maximus-vardorvis-talking-to-kasonde-after-killing-the-strangled-in-the-temple"
@@ -5536,6 +5531,13 @@ module.exports = function registerDesertTreasureII(api) {
         }
         if (p.getAttribute(SUCELLUS_CELL_ENTERED) && !p.getAttribute(SUCELLUS_CELL_ESCAPED)
           && cellObjectInteraction(p, visibleId, objectId, sucellusTile, cellProgress)) return true;
+        // The Assassin's lockpick, lost before it opened the padlocked gate.
+        if (objectId === 49514 && atCellTile(sucellusTile, PRISON_BED) && Number(p.getAttribute(SUCELLUS_PRISON_PROGRESS)) === 22
+          && cellItemLost(p, I.LOCKPICK_4)) {
+          if (p.getInventory().getFreeSlots() < 1) statement(p, "You don't have enough inventory space to do that.");
+          else talk(p, N.ASSASSIN_7, "duke-sucellus-of-the-sixth-legion-reclaiming-the-lockpick");
+          return true;
+        }
         // 49139 Leave: a fade to the asylum side of the gate, 3039,6432 (1703, 229168-229194).
         if (sucellusTile.x === 3039 && sucellusTile.y === 6433 && visibleId === SUCELLUS_LEAVE_GATE) {
           const area = p.getAttribute(SUCELLUS_AREA);
@@ -6661,9 +6663,9 @@ module.exports = function registerDesertTreasureII(api) {
     }
     if (area) area.kasondeFight = null;
     if (!(area instanceof StranglewoodTempleArea) || area.isDestroyed()) return null;
-    showTempleDoors(area); // rsprox 1703 [4138]
+    stranglewood.setTempleDoors(area, stranglewood.TEMPLE_DOORS.map); // rsprox 1703 [4138]
     if (!injured) {
-      injured = api.core.NPC.create(N.KASONDE_9, at ?? area.tile(7, 16, 0));
+      injured = api.core.NPC.create(N.KASONDE_9, at ?? area.tile(...stranglewood.templeKasondeTile(killer), 0));
       injured.setOwner?.(killer);
       injured.setOwnerOnly?.(true);
       injured.__skipDefaultRespawn = true;
@@ -7347,8 +7349,8 @@ module.exports = function registerDesertTreasureII(api) {
     if (text === "If the player does not have a lockpick:") return !has(player, I.LOCKPICK_4);
     if (text === "If the player has a lockpick:") return has(player, I.LOCKPICK_4);
     if (text === "If the player has not read the letter:") return progress < 3;
-    if (text === "If the player has read the letter:") return progress === 3;
-    if (text === "If the player tries to search the bucket again:") return progress >= 4;
+    if (text === "If the player has read the letter:") return progress === 3 || progress === 4 && knifeLost(player);
+    if (text === "If the player tries to search the bucket again:") return progress >= 4 && !(progress === 4 && knifeLost(player));
     return null;
   }
   /**
@@ -7424,14 +7426,14 @@ module.exports = function registerDesertTreasureII(api) {
       p.setAttribute(VARDORVIS_PROGRESS, 19);
       p.setAttribute(stranglewood.KEY_GIVEN, null);
       // rsprox 1703 [3997-3999]: a fade, then the fight in a new copy with Kasonde (12262) 5 tiles north.
-      stranglewood.kasondeFight(p, (fightArea, tile) => spawnTempleKasonde(p, fightArea, tile));
+      stranglewood.kasondeFight(p, (fightArea) => spawnTempleKasonde(p, fightArea));
     }
     if (inChapter(p, "vardorvis") && Number(p.getAttribute(VARDORVIS_PROGRESS)) === 20 && stepId === "ZEXv_C") {
       p.setAttribute(VARDORVIS_PROGRESS, 21);
       const owned = spawned.get(p);
       if (owned?.kasondeInjured) { api.removeNpc(owned.kasondeInjured); owned.kasondeInjured = null; }
     }
-    if (inChapter(p, "vardorvis") && [13, 14].includes(Number(p.getAttribute(VARDORVIS_PROGRESS)))
+    if (inChapter(p, "vardorvis") && [13, 14, 15].includes(Number(p.getAttribute(VARDORVIS_PROGRESS)))
       && ["ixrOLP", "e7yS62"].includes(stepId)) {
       if (![I.UNFINISHED_SERUM, I.UNFINISHED_SERUM_2, I.STRANGLER_SERUM].some(id => has(p, id))) {
         if (p.getInventory().getFreeSlots() < 1) {

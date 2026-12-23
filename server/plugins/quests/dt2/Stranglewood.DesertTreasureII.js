@@ -21,20 +21,38 @@ const { setCutsceneInterface } = require("../QuestScenes");
 const RUINS_TENDRILS = "<col=e00a19>You disturb some of the Strangler tendrils...</col>";
 const RUINS_TENDRIL_SOUND = 1183;
 const RUINS_LANDING = [1192, 3404, 0];
-/** rsprox 1703 [3027]: the temple's guards and Kasonde, offsets from the player's landing (6,16). */
-const TEMPLE_GUARDS = [[12279, 5, 29], [12280, 8, 24]];
-const TEMPLE_KASONDE_TILE = [7, 29];
+/**
+ * rsprox 1703's temple, in tiles of the copy (its map starts at 1176,9808): the player lands by the
+ * stairs at both entries ([3027], [3959]); the two guards and Kasonde stand in the room south of the
+ * Large doors; back with the key, Kasonde is at the player's side of them ([3959]); and the player's
+ * tile in the copies made for the cutscene and the fight ([3974], [3999]).
+ */
+const TEMPLE_LANDING = [7, 4];
+const TEMPLE_GUARDS = [[12279, 6, 17], [12280, 9, 12]];
+const TEMPLE_KASONDE_TILE = [7, 17];
+const TEMPLE_KASONDE_KEY_TILE = [8, 19];
+const TEMPLE_MEETING = [8, 19];
+const TEMPLE_KASONDE_FIGHT_TILE = [8, 24];
+/**
+ * The temple's Large doors, [loc, x, y, face]: the map's own; the pair without Open that live puts in
+ * for the cutscene and the fight ([3974], [3999]), until Kasonde falls ([4138]); and the open leaves he
+ * walks through ([3978]).
+ */
+const TEMPLE_DOORS = {
+  map: [[48725, 7, 28, 3], [48724, 8, 28, 3]],
+  shut: [[48729, 7, 28, 3], [48728, 8, 28, 3]],
+  open: [[48727, 7, 27, 0], [48726, 8, 27, 2]],
+};
+const TEMPLE_DOORS_SOUND = 56;
 const KASONDE_TRAPPED = 12259;
 const KASONDE_FREED = 12258;
 /**
- * rsprox 1703 [3972]-[3999], offsets from the player's tile: the cutscene's Kasonde (12260) ends his
- * walk 4 north, facing south; the camera moves to (-2,-7) at height 550 and looks at (1,13) at 350;
- * the fight's Kasonde (12262) stands 5 north. Live walks the cutscene Kasonde in from 12 north,
- * through the temple's doors; our copy has no room beyond them, so he appears where his walk ends.
+ * rsprox 1703 [3972]-[3983], ticks from the copy and offsets from the player's tile: the cutscene's
+ * Kasonde (12260) comes in from 12 north of the player to 4 north, through the Large doors, which open
+ * and shut around him; the camera moves to (-2,-7) at height 550 and looks at (1,13) at 350.
  */
-const KASONDE_CUTSCENE = { npc: 12260, offset: [0, 4], move: [-2, -7, 550], look: [1, 13, 350], rates: { rate: 232, rate2: 100 },
-  fadeTicks: 2, fadeInTicks: 2, talkTicks: 9 };
-const KASONDE_FIGHT_OFFSET = [0, 5];
+const KASONDE_CUTSCENE = { npc: 12260, from: 12, to: 4, move: [-2, -7, 550], look: [1, 13, 350], rates: { rate: 232, rate2: 100 },
+  fadeTicks: 2, fadeInTicks: 2, walkTicks: 2, openTicks: 4, shutTicks: 7, talkTicks: 9 };
 /** rsprox 1703 [3505]-[3528], the ritual site's cutscene; ticks are from the rocks' fade. */
 const ARENA_SCENE = {
   npc: 12228, vardorvisTile: [1128, 3417], face: [-9, 11],
@@ -43,8 +61,6 @@ const ARENA_SCENE = {
   fadeTicks: 2, titleTicks: 4, endTicks: 19,
 };
 const KASONDE_CUTSCENE_STEP = "O69Wrh";
-/** The temple copy is 2 x 5 chunks: its top row of tiles. */
-const TEMPLE_TOP = 39;
 /** rsprox 1703 [2633], [2890]: the guards' overhead lines, in the npc say colour. */
 const AMBUSH_RANGE = 6;
 /** Kasonde's building's south-east stone chest, "Dt2 Stranglewood Stinkbomb Chest" (cache loc 49550). */
@@ -152,8 +168,31 @@ module.exports = function createStranglewood(api, ctx) {
     syncNativeProgress(p);
   }
 
-  function templeKasondeTile() {
-    return TEMPLE_KASONDE_TILE;
+  /** Where Kasonde stands as the player comes into the temple: freed, waiting for the key, or in the fight and after it. */
+  function templeKasondeTile(p) {
+    const at = progress(p);
+    return at >= 19 ? TEMPLE_KASONDE_FIGHT_TILE : at === 18 ? TEMPLE_KASONDE_KEY_TILE : TEMPLE_KASONDE_TILE;
+  }
+
+  /** Puts one of TEMPLE_DOORS' pairs in a copy of the temple, in place of the pair that is there. */
+  function setTempleDoors(area, leaves) {
+    const { GameObject, ObjectManager } = api.core;
+    const shown = area.templeDoors ?? TEMPLE_DOORS.map.map(([id, x, y]) => area.resolveObject(id, area.tile(x, y, 0)));
+    for (const leaf of shown) if (leaf) ObjectManager.deregister(leaf, true);
+    area.templeDoors = leaves.map(([id, x, y, face]) => {
+      const leaf = new GameObject(id, area.tile(x, y, 0), 0, face, area);
+      ObjectManager.register(leaf, true);
+      return leaf;
+    });
+  }
+
+  /**
+   * "Maybe it opens these doors...": the Large doors are locked until Kasonde has been through them with the
+   * Temple key and lost his fight. Nothing recorded opens them earlier, so there is no line for it.
+   */
+  function keepTempleLocked(event) {
+    const p = event?.player;
+    if (p && progress(p) < 20 && TEMPLE_DOORS.map.some(([id]) => id === event.objectId)) event.handled = true;
   }
 
   // ------------------------------------------------------------------ the ritual site
@@ -294,15 +333,16 @@ module.exports = function createStranglewood(api, ctx) {
       p.getMovementQueue?.().reset?.();
       ghorrock.fadeOut(p);
       nextTicks(p, KASONDE_CUTSCENE.fadeTicks, () => {
-        const { area, local } = ctx.copyTemple(p);
+        const area = ctx.copyTemple(p);
         setCutsceneInterface(p, true);
-        const at = (dx, dy) => area.tile(local[0] + dx, Math.min(TEMPLE_TOP, local[1] + dy), 0);
+        const at = (dx, dy) => area.tile(TEMPLE_MEETING[0] + dx, TEMPLE_MEETING[1] + dy, 0);
         p.setPositionToFace?.(at(0, 1));
-        const kasonde = api.core.NPC.create(KASONDE_CUTSCENE.npc, at(...KASONDE_CUTSCENE.offset));
+        const kasonde = api.core.NPC.create(KASONDE_CUTSCENE.npc, at(0, KASONDE_CUTSCENE.from));
         kasonde.setOwner?.(p);
         kasonde.setOwnerOnly?.(true);
         kasonde.__skipDefaultRespawn = true;
         kasonde.setPositionToFace?.(at(0, 0));
+        kasonde.setScriptedMovement?.(true);
         area.add(kasonde);
         api.core.World.getAddNPCQueue().push(kasonde);
         owned(p).cutsceneKasonde = kasonde;
@@ -313,13 +353,19 @@ module.exports = function createStranglewood(api, ctx) {
         sender.sendCameraMoveTo?.(x(move), y(move), KASONDE_CUTSCENE.move[2], KASONDE_CUTSCENE.rates);
         sender.sendCameraLookAt?.(x(look), y(look), KASONDE_CUTSCENE.look[2], KASONDE_CUTSCENE.rates);
         nextTicks(p, KASONDE_CUTSCENE.fadeInTicks, () => ghorrock.fadeIn(p));
+        nextTicks(p, KASONDE_CUTSCENE.walkTicks, () => kasonde.getMovementQueue?.()?.walkStep?.(0, KASONDE_CUTSCENE.to - KASONDE_CUTSCENE.from));
+        nextTicks(p, KASONDE_CUTSCENE.openTicks, () => {
+          setTempleDoors(area, TEMPLE_DOORS.open);
+          ghorrock.sound(p, TEMPLE_DOORS_SOUND);
+        });
+        nextTicks(p, KASONDE_CUTSCENE.shutTicks, () => setTempleDoors(area, TEMPLE_DOORS.shut));
         nextTicks(p, KASONDE_CUTSCENE.talkTicks, resume);
       });
     };
     return true;
   }
 
-  /** "Then you leave me no choice..." ends the cutscene (rsprox 1703 [3997]-[3999]). */
+  /** "Then you leave me no choice..." ends the cutscene; the fight's Kasonde (12262) stands five north (rsprox 1703 [3997]-[3999]). */
   function kasondeFight(p, spawnBoss) {
     p.getMovementQueue?.().reset?.();
     ghorrock.fadeOut(p);
@@ -328,11 +374,11 @@ module.exports = function createStranglewood(api, ctx) {
       if (previous?.isRegistered?.()) api.removeNpc?.(previous);
       owned(p).cutsceneKasonde = null;
       p.__dt2KasondeScene = false;
-      const { area, local } = ctx.copyTemple(p);
+      const area = ctx.copyTemple(p);
       setCutsceneInterface(p, false);
       p.getPacketSender().sendCameraReset?.();
-      p.setPositionToFace?.(area.tile(local[0], local[1] + 1, 0));
-      spawnBoss(area, [local[0] + KASONDE_FIGHT_OFFSET[0], Math.min(TEMPLE_TOP, local[1] + KASONDE_FIGHT_OFFSET[1])]);
+      p.setPositionToFace?.(area.tile(...TEMPLE_KASONDE_FIGHT_TILE, 0));
+      spawnBoss(area);
       ghorrock.fadeIn(p);
     });
   }
@@ -476,6 +522,7 @@ module.exports = function createStranglewood(api, ctx) {
 
   api.onCustomEvent("vardorvis:quest-killed", questKilled);
   api.onCustomEvent("npc-drops:roll", templeKeyDrop);
+  api.onCustomEvent("door:toggle", keepTempleLocked);
   api.onObjectInteraction("Stone chest", { Search: searchStinkBombChest });
   api.onItemAction("Stink bomb", { "Set-off": setOffStinkBomb });
 
@@ -486,7 +533,7 @@ module.exports = function createStranglewood(api, ctx) {
       if (kasonde?.isRegistered?.()) api.removeNpc?.(kasonde);
       owned(p).cutsceneKasonde = null;
       p.__dt2KasondeScene = false;
-    }, ruinsAction, guardTemple, templeCleared, templeKasondeTile,
+    }, ruinsAction, guardTemple, templeCleared, templeKasondeTile, setTempleDoors, TEMPLE_LANDING, TEMPLE_MEETING, TEMPLE_DOORS,
     enterArena, arenaOf, keyAction, keyLine, kasondeCutscene, kasondeFight, ambush, startPursuerMeeting, endPursuerMeeting,
   };
 };

@@ -4,6 +4,8 @@
  * hands this module its Lassar objects, items, doors, dialogue steps and ticks. The fight itself is
  * the Whisperer boss plugin's, started for a quest player through "whisperer:quest-eligible".
  */
+const { ownsAnywhere } = require("../OwnedItems.Quests");
+
 module.exports = function registerLassar(api, ctx) {
   const { LASSAR, setLassar, has, talk, nextTicks, showChapterTitle, statement } = ctx;
   const core = api.core;
@@ -374,18 +376,19 @@ module.exports = function registerLassar(api, ctx) {
   }
 
   // ---- Ground items ---------------------------------------------------------------------------
-  // Live tiles from arrival, one in each realm; taking either takes both (rsprox 1703).
+  // Live tiles from arrival, one in each realm; taking either takes both (rsprox 1703). `spent` is set once the
+  // item has done its work: its door or chest is open, or Ketla has the schematic.
   const GROUND = [
-    { item: () => I.SHADOW_BLOCKER_SCHEMATIC, tile: [2590, 6380], flag: "blockerSchematic" },
-    { item: () => I.SHADOW_KEY_5, tile: [2581, 6387], flag: "greenKey" },
-    { item: () => I.SHADOW_KEY, tile: [2593, 6352], flag: "purpleKey" },
-    { item: () => I.BASIC_SHADOW_TORCH_SCHEMATIC, tile: [2609, 6367], flag: "torchSchematicFound" },
-    { item: () => I.REVITALISING_IDOL_SCHEMATIC, tile: [2677, 6422], flag: "idolSchematicFound" },
-    { item: () => I.SHADOW_KEY_2, tile: [2672, 6443], flag: "blueKey" },
-    { item: () => I.SUPERIOR_SHADOW_TORCH_SCHEMATIC, tile: [2637, 6423], flag: "superiorSchematicFound" },
-    { item: () => I.ANIMA_PORTAL_SCHEMATIC, tile: [2580, 6402], flag: "animaSchematicFound" },
-    { item: () => I.SHADOW_KEY_3, tile: [2597, 6392], flag: "whiteKey" },
-    { item: () => I.SHADOW_KEY_4, tile: [2638, 6405], flag: "redKey" },
+    { item: () => I.SHADOW_BLOCKER_SCHEMATIC, tile: [2590, 6380], flag: "blockerSchematic", spent: "blockerDesigned" },
+    { item: () => I.SHADOW_KEY_5, tile: [2581, 6387], flag: "greenKey", spent: "greenKeyUsed" },
+    { item: () => I.SHADOW_KEY, tile: [2593, 6352], flag: "purpleKey", spent: "doorUnlocked" },
+    { item: () => I.BASIC_SHADOW_TORCH_SCHEMATIC, tile: [2609, 6367], flag: "torchSchematicFound", spent: "torchSchematic" },
+    { item: () => I.REVITALISING_IDOL_SCHEMATIC, tile: [2677, 6422], flag: "idolSchematicFound", spent: "idolSchematic" },
+    { item: () => I.SHADOW_KEY_2, tile: [2672, 6443], flag: "blueKey", spent: "pubOpened" },
+    { item: () => I.SUPERIOR_SHADOW_TORCH_SCHEMATIC, tile: [2637, 6423], flag: "superiorSchematicFound", spent: "superiorTorchSchematic" },
+    { item: () => I.ANIMA_PORTAL_SCHEMATIC, tile: [2580, 6402], flag: "animaSchematicFound", spent: "animaSchematic" },
+    { item: () => I.SHADOW_KEY_3, tile: [2597, 6392], flag: "whiteKey", spent: "fakeSchematicFound" },
+    { item: () => I.SHADOW_KEY_4, tile: [2638, 6405], flag: "redKey", spent: "redKeyUsed" },
   ];
   const groundTiles = (entry) => [entry.tile, [entry.tile[0] - SHADOW, entry.tile[1]]];
   function groundItem(p, itemId, x, y) {
@@ -398,15 +401,42 @@ module.exports = function registerLassar(api, ctx) {
     for (const entry of GROUND) {
       if (state.taken?.[entry.item()]) continue;
       for (const [x, y] of groundTiles(entry)) {
-        if (!groundItem(p, entry.item(), x, y)) manager.registerLocation(p, new core.Item(entry.item(), 1), new core.Location(x, y, 0));
+        if (groundItem(p, entry.item(), x, y)) continue;
+        // Owner-only: one that went public would be found here for the next player, who can neither see nor take it.
+        manager.registerLocation(p, new core.Item(entry.item(), 1), new core.Location(x, y, 0), undefined, { goesGlobal: false });
       }
     }
   }
+  /**
+   * A key, schematic or icon segment gone before its use is found again: "You might be able to find another within the
+   * Lassar Undercity." (their Destroy text). A ground item goes back to its tiles; what came out of a chest is behind
+   * its lock again, key and all; and the strange icon ("You'll need to make another.") is made from new segments.
+   */
+  function restoreLost(p, state) {
+    const lost = (id) => !has(p, id) && !ownsAnywhere(api, p, id);
+    const patch = {};
+    const red = { redKeyUsed: false, iconSegment1: false }, green = { greenKeyUsed: false, iconSegment2: false };
+    if (state.strangeIcon) {
+      if (!state.iconUsed && lost(I.STRANGE_ICON_2)) Object.assign(patch, { strangeIcon: false }, red, green);
+    } else {
+      if (state.redKeyUsed && lost(I.ICON_SEGMENT)) Object.assign(patch, red);
+      if (state.greenKeyUsed && lost(I.ICON_SEGMENT_2)) Object.assign(patch, green);
+    }
+    if (state.fakeSchematicFound && !state.perfectSchematicGiven && lost(I.PERFECTED_SHADOW_TORCH_SCHEMATIC_2)) patch.fakeSchematicFound = false;
+    for (const entry of GROUND) {
+      const id = entry.item();
+      if (!state.taken?.[id] || (patch[entry.spent] ?? state[entry.spent]) || !lost(id)) continue;
+      patch[entry.flag] = false;
+      patch.taken = { ...(patch.taken ?? state.taken), [id]: false };
+    }
+    return Object.keys(patch).length ? update(p, patch) : state;
+  }
+  /** "ground-items:taken": the item is in the pack, whichever way it was picked up. */
   function pickUp(event) {
-    const { player: p, groundItemId, location } = event;
-    if (!inChapter(p)) return;
+    const { player: p, itemId: groundItemId, groundItem: taken } = event;
+    if (!p || !inChapter(p)) return;
     const entry = GROUND.find((candidate) => candidate.item() === groundItemId);
-    const tile = tileOf(location);
+    const tile = tileOf(taken?.getPosition?.());
     if (!entry || !tile || !groundTiles(entry).some(([x, y]) => x === tile.x && y === tile.y)) return;
     const state = stateOf(p);
     update(p, { taken: { ...(state.taken ?? {}), [groundItemId]: true }, [entry.flag]: true });
@@ -959,10 +989,11 @@ module.exports = function registerLassar(api, ctx) {
     if (!p) return;
     if (postKillHud.has(p) && !inLassar(here(p))) closePostKillHud(p);
     if (!inChapter(p)) return;
-    const state = stateOf(p);
+    let state = stateOf(p);
     if (!state.entered) return;
     const position = here(p);
     if (!inLassar(position)) { clearShadowNpcs(p); return; }
+    state = restoreLost(p, state);
     syncGroundItems(p, state);
     syncScene(p, state);
     processCathedral(p, state, position);
@@ -1209,7 +1240,7 @@ module.exports = function registerLassar(api, ctx) {
   api.onCustomEvent("whisperer:quest-eligible", questEligible);
   api.onCustomEvent("whisperer:quest-kill", questKill);
   api.onNpcDialogueCondition?.(dialogueCondition);
-  api.onGroundItemPickup?.(pickUp);
+  api.onCustomEvent("ground-items:taken", pickUp);
   api.onCanEquip?.(blockRing);
   api.onPlayerLogout?.(onLogout);
 

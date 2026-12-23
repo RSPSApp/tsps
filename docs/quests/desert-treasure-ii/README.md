@@ -58,6 +58,24 @@ From 1703 and Quest Helper (`DesertTreasureII.java:518-521`). Ids are rev 241's.
 
 Newest first.
 
+- **fixed** (2026-12-22) Points where the quest could not go on, and saves already there go on too.
+  - The Stranglewood temple: the player, both guards and Kasonde stand on the capture's tiles
+    (1703 [3027], [3959], [3999]; its map starts at 1176,9808). One guard stood inside a wall, so
+    the 13 step could not be reached on foot. Kasonde walks in through the Large doors, which open
+    and shut around him ([3974]-[3981]); until his fight is won they are shut to the player.
+  - Kasonde's hideout: leaving it, or logging out in it, sets 9 only from below 9. A later visit
+    took the chapter back to 9.
+  - A Strangler serum lost before it was drunk: Kasonde gives another unfinished one, by his
+    reclaim talk ("You'll need to make another.", its Destroy text).
+  - Lassar: a key, schematic or icon segment gone before its use is found again where it was
+    ("You might be able to find another within the Lassar Undercity.", their Destroy text), chest and
+    key included for what came out of a chest, and the strange icon is made from new segments. With
+    a full pack they stay on the ground, and each player sees their own. Ketla's own reclaim talk
+    (Wiki update history, 27 March 2024) has no transcript or capture, so she has none.
+  - Ghorrock: until the Assassin's talk outside the cell is heard to its end he stays there to be
+    talked to, after a relog too; he used to be gone, and the lockpick and the prison's 22 with him.
+    The cell's letter, knife, chisel and lockpick, and the lockpick he gives, are found again where
+    they came from ("You might be able to reobtain it nearby.", their Destroy text).
 - **fixed** (2026-12-22) Ghorrock, the asylum: the Duke's room follows the boss's on what the
   quest's capture shows (1703 ticks 10463-11235): the supplies two ticks after the arrival and the
   room's clocks from the arrival's tick; a feeding faces the Duke for a tick and he roars the tick
@@ -123,10 +141,7 @@ Newest first.
   It is now owed: the Mysterious Bandit keeps his first talk ("Azzanadra offered me a ring...")
   until he hands it over, his lamps leave it a slot, and a full pack ends the chat.
 - **open** (2026-12-10, in-game check) Not fixed: the cell escape crosses the door at run speed
-  (live walks, two ticks); ground items on solid scenery in Lassar (blocker schematic on barrel
-  47966, red key on crate 48159, green key at 2581,6387) can't be taken ("I can't reach that!",
-  core `MovementQueue.reachedGroundItem` since a8352cfbef); the Stranglewood temple guard at local
-  5,29 can't be reached, and the temple has no way out after the serum; the ruins cutscene
+  (live walks, two ticks); the ruins cutscene
   stopped after "Ah..." twice with a Strangled and a random event nearby; vault door 49507 answers
   "I can't reach that!" (the capture clicks 49508); aftermath lines show speaker "null" after the
   scene changes; the quest Leviathan kill counts for Leviathan combat achievements.
@@ -287,6 +302,22 @@ Newest first.
 - **fixed** The Ancient Vault rendered as void in the middle (only plane 1 of its map was copied). Fixed in #1666.
 
 ## Runs
+
+### 2026-12-22 · agent · the Stranglewood, Lassar and Ghorrock chapters on foot
+
+- **Start:** fresh accounts at stage 7 (dt2 42), set up with the quest and skill requirements.
+  Vardorvis took two: one from Elissa until Kasonde asks for his ingredients, one from there to the
+  medallion. Lassar began at Prescott, Ghorrock at the prison door once Malleta has agreed. Aids:
+  `::tele` between the overland places outside the chapters, and hitpoints and prayer kept up in the
+  fights. No `::noclip`, and no stage set after the start.
+- **Result:** each chapter finished with its medallion. On the way each kind of quest item in the
+  fix above was destroyed and had again, pick-ups were tried with a full pack, and the accounts
+  relogged in the hideout, in the temple before, during and after Kasonde's fight, in Lassar, in the
+  cell, in the Assassin's talk and in the asylum. Two players in Lassar at once each had their own keys.
+- **Checks:** `dt2-dead-ends.test.cjs` (new), `quest-plugins`, `dt2-*`, `quest-items-no-room-handlers`
+  and `whisperer` pass.
+- **Seen, not fixed:** the ruins cutscene ends when the player clicks away in it, until they walk out
+  and in again; a prison gate clicked from a tile diagonal to it answers and doesn't open.
 
 ### 2026-12-10 · agent · claude-opus-5-5 · in-game check of the parity fixes
 

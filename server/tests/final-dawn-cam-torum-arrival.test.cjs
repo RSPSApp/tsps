@@ -140,6 +140,10 @@ test("the dwarves walk off, and after the last line the player stands in the rea
   const cameras = f.camera.length;
   await h.continueLine(f);
   const from = f.tick;
+  const dwarves = () => [ATTALA, KATLO].map((id) => tile(f, own(f, id))[1]);
+  const [attala, katlo] = dwarves();
+  while (dwarves()[0] === attala && f.tick < from + 5) tick(f);
+  assert.deepEqual(dwarves(), [attala + 1, katlo + 1], "they step off together");
   while (f.camera.length === cameras && f.tick < from + 20) tick(f);
   assert.equal(f.tick - from, 8, "the second view");
   assert.ok(tile(f, own(f, ATTALA))[1] >= 9538 && tile(f, own(f, KATLO))[1] >= 9536, "both are walking north");
@@ -237,6 +241,26 @@ for (const [name, reach] of ENDINGS) {
     assert.equal(h.stage(gone), 28);
   });
 }
+
+test("a second click on the Queen during the fade changes nothing", async (t) => {
+  for (const later of [1, 2, 3]) {
+    const f = arrive(t);
+    const queen = own(f, GATE_QUEEN).getIndex();
+    const click = () => f.connection.dispatch([{ type: "npc_option", index: queen, clickType: 1 }]);
+    await click();
+    for (let i = 0; i < 20 && f.screen !== "black"; i++) h.tick(f);
+    h.ticks(f, later - 1);
+    await click();
+    h.ticks(f, 20);
+    assert.ok(own(f, KATLO), `${later} ticks later: the meeting goes on`);
+    assert.match(h.shown(f)?.text ?? "", KATLO_FIRST, `${later} ticks later`);
+    await readTo(f, LAST);
+    await h.continueLine(f);
+    h.ticks(f, 5);
+    free(f, `${later} ticks later`);
+    assert.equal(h.stage(f), 28);
+  }
+});
 
 test("clicks to walk change nothing", async (t) => {
   const f = arrive(t);

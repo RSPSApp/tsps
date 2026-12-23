@@ -25,6 +25,19 @@ function visitor(t, stage, company = 0, done = []) {
   return h.actor(t, { stage, done, at: PALACE, attributes: company ? { "quest.giant_dwarf.company": company, "quest.giant_dwarf.joined": true } : {} });
 }
 const talk = (f, id, picks, [x, y, z] = PALACE) => h.converse(f, () => h.talk(f, h.spawn(f, id, [x + 1, y, z])), picks);
+/** Every first line of a talk with ten random ones: the draw is walked through instead of rolled. */
+async function everyLine(play) {
+  const seen = new Set(), roll = Math.random;
+  try {
+    for (let i = 0; i < 10; i++) {
+      Math.random = () => (i + 0.5) / 10;
+      seen.add((await play())[0]);
+    }
+  } finally {
+    Math.random = roll;
+  }
+  return seen;
+}
 /** The company id the quest gives this secretary's company. */
 function companyOf(t, secretary) {
   const f = visitor(t, CONSORTIUM);
@@ -147,6 +160,51 @@ test("Gertrude's cat answers a catspeak amulet by where the player's own cat is"
     "PLAYER: I meant to say: 'They're cute little creatures, aren't they? I've got one, gott sei danke!'",
     "Gertrude's cat: Nice try. That didn't even rhyme.",
   ]);
-  const carried = await at((p) => p.getInventory().add(new h.core.Item(KITTEN, 1), false));
-  assert.equal(carried[4], "Cat: Hi Mommy!");
+});
+
+test("the player's carried cat comes out to follow and speaks with its own head", async (t) => {
+  const KITTENS = [1555, 1556, 1557], HEADS = [5591, 5592, 5593];
+  for (const [i, kitten] of KITTENS.entries()) {
+    const f = h.actor(t, { stage: 0, done: ["gertrudes_cat"], at: LUMBER_YARD });
+    f.player.getEquipment().setItem(h.core.Equipment.AMULET_SLOT, new h.core.Item(h.core.ItemIdentifiers.CATSPEAK_AMULET, 1));
+    f.player.getInventory().add(new h.core.Item(kitten, 1), false);
+    const [x, y, z] = LUMBER_YARD, from = f.said.length;
+    const lines = await h.converse(f, () => h.talk(f, h.spawn(f, 3497, [x + 1, y, z]), 4));
+    assert.equal(lines[4], "Cat: Hi Mommy!");
+    assert.deepEqual(f.said.slice(from).filter((line) => line.who === "Cat").map((line) => line.npcId), [HEADS[i], HEADS[i]]);
+    assert.equal(f.player.getInventory().getAmount(kitten), 0);
+    const current = { player: f.player, pet: null };
+    h.PM.emitCustomEvent("pets:current", current);
+    assert.equal(current.pet?.getId() ?? null, HEADS[i]);
+  }
+});
+
+test("each secretary answers for their own company, in the quest's menu too", async (t) => {
+  const NAMES = ["Purple Pewter", "Yellow Fortune", "Blue Opal", "Green Gemstone", "White Chisel", "Silver Cog", "Brown Engine"];
+  for (const [i, id] of SECRETARIES.entries()) {
+    const others = NAMES.filter((name) => name !== NAMES[i]);
+    for (const stage of [STARTED, CONSORTIUM]) {
+      for (let round = 0; round < 6; round++) { // the greeting and the "Where am I?" line are drawn at random
+        const lines = await talk(visitor(t, stage), id, ["Who are you?", "Where am I?", "I have to go!"]);
+        assert.ok(lines.includes(`${NAMES[i]} Secretary: I am the head secretary of the ${NAMES[i]}.`), `${lines}`);
+        assert.ok(lines.some((line) => new RegExp(`(offices|official residence|headquarters) of the ${NAMES[i]}\\.$`).test(line)), `${lines}`);
+        assert.match(lines.at(-1), /Goodbye, human\.|See you later\.|Okay\./);
+        assert.equal(lines.some((line) => line.includes("Dialogue 1") || others.some((name) => line.includes(name))), false, `${lines}`);
+      }
+    }
+  }
+});
+
+test("a director names their own company, not the player's", async (t) => {
+  for (const company of [0, await companyOf(t, BLUE_OPAL_SECRETARY)]) {
+    const seen = await everyLine(() => talk(visitor(t, STARTED, company), YELLOW_FORTUNE_DIRECTOR));
+    assert.ok(seen.has("Yellow Fortune Director: My secretary will deal with any inquiries you have about the Yellow Fortune."), `${[...seen]}`);
+  }
+});
+
+test("a director welcomes a player who has promised to speak up for them", async (t) => {
+  const company = await companyOf(t, BLUE_OPAL_SECRETARY);
+  const at = (id) => talk(h.actor(t, { stage: VELDABAN, done: [], at: PALACE, attributes: { "quest.giant_dwarf.company": company } }), id);
+  assert.equal([...await everyLine(() => at(BLUE_OPAL_DIRECTOR))].some((line) => BRUSH_OFF.test(line)), false);
+  assert.match((await at(YELLOW_FORTUNE_DIRECTOR))[0], BRUSH_OFF);
 });

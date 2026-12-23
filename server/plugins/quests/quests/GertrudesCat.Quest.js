@@ -81,6 +81,9 @@ module.exports = function registerGertrudesCatQuest(api) {
       found: "finding-fluffs-talking-to-wilough-again",
     },
   };
+  /** The head the player's own cat speaks with, by player: the follower's or the carried cat's NPC. */
+  const ownCatHeads = new WeakMap();
+  const CATSPEAK_CAT_FOLLOWS_ID = "IgSdRS";
   const CATSPEAK_PAGE = "Gertrude's cat (NPC)";
   const CATSPEAK_WITH_CAT_VARIANT =
     "standard-dialogue-in-the-lumberyard-after-gertrude-s-cat-with-a-catspeak-amulet-with-a-kitten-or-cat-in-your-inventory-or-following-you";
@@ -361,6 +364,11 @@ module.exports = function registerGertrudesCatQuest(api) {
 
   function handleAction(event) {
     const { player, stepId } = event;
+    if (stepId === CATSPEAK_CAT_FOLLOWS_ID && event.npcId === FLUFFS_NPC_ID) {
+      event.handled = true;
+      letOwnCatFollow(player);
+      return;
+    }
     if (!onPage(event) || !QUEST_NPC_IDS.has(event.npcId)) return;
     const stage = quest.getStage(player);
     // The dump wraps wiki conditionals as `unavailable` steps mid-branch (Gertrude's mDyVfF before
@@ -422,6 +430,10 @@ module.exports = function registerGertrudesCatQuest(api) {
 
   /** The page names her "Fluffs", the cache "Gertrude's cat": her overhead lines go over the Fluffs clicked. */
   function bindFluffsLine(request) {
+    if (request.npcId === FLUFFS_NPC_ID && request.step?.speaker === "Cat" && ownCatHeads.has(request.player)) {
+      request.speakerId = ownCatHeads.get(request.player);
+      return;
+    }
     if (request.step?.presentation !== "overhead" || request.step?.speaker !== "Fluffs") return;
     if (request.npc?.getId?.() === FLUFFS_NPC_ID) request.actors = [request.npc];
   }
@@ -549,10 +561,26 @@ module.exports = function registerGertrudesCatQuest(api) {
   function talkWithFluffs(player, npc) {
     const request = { player, cats: [], banked: false };
     api.emitCustomEvent("pets:cats", request);
-    const variant = request.cats.length ? CATSPEAK_WITH_CAT_VARIANT : CATSPEAK_WITHOUT_CAT_VARIANT;
-    const banked = !request.cats.length && request.banked;
+    const [cat] = request.cats;
+    if (cat) ownCatHeads.set(player, cat.npc?.getId?.() ?? cat.npcId);
+    const variant = cat ? CATSPEAK_WITH_CAT_VARIANT : CATSPEAK_WITHOUT_CAT_VARIANT;
+    const banked = !cat && request.banked;
     startTranscript(api, player, FLUFFS_NPC_ID, CATSPEAK_PAGE, variant,
       (steps) => banked ? [...steps.slice(0, 4), ...CATSPEAK_BANKED_CAT_STEPS] : steps, npc);
+  }
+
+  /** Transcript: "The player's cat is removed from the inventory and begins to follow the player". */
+  function letOwnCatFollow(player) {
+    const request = { player, cats: [] }, current = { player, pet: null };
+    api.emitCustomEvent("pets:cats", request);
+    api.emitCustomEvent("pets:current", current);
+    const itemId = request.cats[0]?.itemId;
+    // Ours: with another pet already following, the cat stays where it is.
+    if (!itemId || current.pet || player.getInventory().getAmount(itemId) < 1) return;
+    player.getInventory().deleteNumber(itemId, 1);
+    const summon = { player, itemId, following: false, pet: null, summoned: false };
+    api.emitCustomEvent("pets:summon", summon);
+    if (!summon.summoned) giveReward(player, itemId, 1);
   }
 
   function handleFluffsInteraction(event) {

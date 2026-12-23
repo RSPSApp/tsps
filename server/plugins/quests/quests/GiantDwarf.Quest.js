@@ -142,6 +142,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   const THURGO_REPAIRED_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo-after-he-has-repaired-the-axe";
   const THURGO_AXE_VARIANT = "an-axe-fit-for-a-king-talking-to-thurgo";
   const SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary";
+  const SECRETARY_OWN_OPTIONS = new Set(["Who are you?", "Where am I?", "I have to go!"]);
   const SECRETARY_WORK_OPTION = "Is there anything I can help you with?";
   const SECRETARY_TURN_IN_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-turning-in-items";
   const RED_AXE_SECRETARY_VARIANT = "the-head-of-a-dwarf-talking-to-a-company-secretary-talking-to-the-red-axe-secretary";
@@ -1245,6 +1246,8 @@ module.exports = function registerGiantDwarfQuest(api) {
     const company =
       companyForNpc(npcId) ?? (VELDABAN_NPC_IDS.has(npcId) ? COMPANY_BY_ID.get(companyId(player)) : null);
     if (company) out = out.split("[company name]").join(company.name);
+    // The Silver Cog's and Brown Engine's secretary pages name the White Chisel in two lines, and their own company next.
+    if (SECRETARY_NPC_IDS.has(npcId)) out = out.replace("White Chisel", company.name);
     const chosenId = meetingCompany.get(player) ?? companyId(player);
     if (chosenId && out.includes("[chosen company name]")) {
       out = out.replace("[chosen company name]", COMPANY_BY_ID.get(chosenId)?.name ?? "");
@@ -1776,6 +1779,10 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleChoice(event) {
     const { player, npcId, option } = event;
     if (anotherTaskOffer(event)) return;
+    if (SECRETARY_NPC_IDS.has(npcId) && SECRETARY_OWN_OPTIONS.has(option)) {
+      event.steps = secretaryAnswer(npcId, option);
+      return;
+    }
     if ((VELDABAN_NPC_IDS.has(npcId) || BOATMAN_NPC_IDS.has(npcId)) && option === "No, I can't be bothered.") {
       player.setAttribute(VELDABAN_INTRODUCED_ATTRIBUTE, true);
       syncVarbits(player);
@@ -1933,14 +1940,27 @@ module.exports = function registerGiantDwarfQuest(api) {
 
   /**
    * A company director with no company business for the player. Transcript, "Talking to a company director": one of
-   * four greetings for a member, one of ten brush-offs before enough tasks are done. After the quest a director of
-   * any other company has a longer talk on their own page (return false).
+   * four greetings for a member, one of seven for a supporter who has done the tasks and promised to speak up without
+   * joining, one of ten brush-offs before enough tasks are done. After the quest a director the player is no member
+   * of has a longer talk on their own page (return false).
    */
   function directorAside(player, npcId) {
-    const member = joined(player) && companyForNpc(npcId)?.id === companyId(player);
+    const own = companyForNpc(npcId)?.id === companyId(player);
+    const member = own && joined(player);
     if (!member && quest.isComplete(player)) return false;
-    startTranscript(api, player, npcId, PAGE, DIRECTOR_VARIANT, directorSteps(member ? "ry23iY" : "nhMUz4"));
+    const supporter = own && stageOf(player) >= STAGE_VELDABAN;
+    startTranscript(api, player, npcId, PAGE, DIRECTOR_VARIANT, directorSteps(member ? "ry23iY" : supporter ? "pMsir8" : "nhMUz4"));
     return true;
+  }
+
+  /**
+   * What a secretary answers to an option of her own page, which the quest page's menus leave without lines. Four
+   * pages lack the "random" mark on the three "Where am I?" answers, so the data has them as a menu.
+   */
+  function secretaryAnswer(npcId, option) {
+    const steps = findOptionSteps(loadTranscripts(api)[companyForNpc(npcId).secretaryName]?.steps, option);
+    return steps?.map((step) => step.type === "choice" && step.options?.every((entry) => /^Dialogue \d+$/.test(entry.text))
+      ? { ...step, type: "random" } : step);
   }
 
   /**

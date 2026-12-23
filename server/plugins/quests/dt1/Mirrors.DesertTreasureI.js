@@ -20,6 +20,7 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
   const { Location, Animation, ObjectIdentifiers, Projectile, Sound } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
   const { later, fade, closeFade } = common;
+  const { lockViews } = require("../../world/ViewLock");
 
   const ANIMATION = 1922;
   const PROJECTILE = 353;
@@ -128,6 +129,8 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
     looking.delete(player);
     closeFade(player);
   }
+
+  lockViews(api, (player) => looking.has(player));
 
   return { VIEWS, lookIntoMirror, abandonView, looking };
 };

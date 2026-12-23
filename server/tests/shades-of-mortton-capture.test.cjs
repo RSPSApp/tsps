@@ -196,7 +196,7 @@ test("the remains: Razmire keeps two and opens his stores, Ulsquire one, then th
   assert.equal(h.stage(f), 50);
 });
 
-test("a full pack doesn't stop the olive oil, which Ulsquire gives once", async (t) => {
+test("Ulsquire gives the olive oil once", async (t) => {
   const f = actor(t, 55, [], curedForGood);
   const priest = ulsquire(f);
   await h.converse(f, () => h.talk(f, priest), ["What should I do when the temple is built?", "Ok, thanks."]);

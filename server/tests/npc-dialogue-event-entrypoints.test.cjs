@@ -1224,7 +1224,7 @@ test('Fairytale I pending dig cannot grant a skull after native Drop or override
   inventory.add(new core.Item(core.ItemIdentifiers.SPADE));
   await nativeDig(f); advanceDig(f, 2);
   player.getSkillManager().setCurrentLevels(core.Skill.HITPOINTS, 0);
-  player.appendDeath(); advanceDig(f, 1);
+  player.appendDeath(); advanceDig(f, 3);
   const deathAnimation = player.getAnimation()?.getId();
   assert.equal(deathAnimation, 836, 'the real PlayerDeathTask starts its death pose');
   advanceDig(f, 1);

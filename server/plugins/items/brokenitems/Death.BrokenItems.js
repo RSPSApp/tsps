@@ -79,6 +79,12 @@ function answerDeathCost(query) {
   else if ((deep && form.kind === "unlocked") || form.brokenId != null) query.cost = Common.repairCost(entry);
 }
 
+/** `items:lost-to-pvp-killer` { item, wildernessLevel, lost }: as breakOnPvpDeath, an unlocked item that could be locked is lost there. */
+function answerLostToPvpKiller(query) {
+  const found = query?.item ? breakable(query.item) : null;
+  if (found?.entry.lockable && found.form.kind === "unlocked" && Number(query.wildernessLevel) > DEEP_WILDERNESS_LEVEL) query.lost = true;
+}
+
 /**
  * `broken-items:repair-cost` { itemId, cost }: Perdu's repair cost for an intact breakable (its plain
  * or locked form), what gravestones value it at when it prices a death fee. `cost` stays null for
@@ -112,6 +118,7 @@ function attach(api) {
   api.onPlayerDeathItemDrop(breakOnPvpDeath);
   api.onCustomEvent("broken-items:death-cost", answerDeathCost);
   api.onCustomEvent("broken-items:repair-cost", answerRepairCost);
+  api.onCustomEvent("items:lost-to-pvp-killer", answerLostToPvpKiller);
 }
 
 module.exports = attach;

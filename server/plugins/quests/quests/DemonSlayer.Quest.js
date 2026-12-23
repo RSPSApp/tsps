@@ -1,4 +1,5 @@
 /** Demon Slayer. Capture evidence and remaining presentation gaps: docs/demon-slayer.md. */
+const { settleAtShutdown } = require("../QuestShutdown");
 const CameraShake = require("../../interface/CameraShake.plugin");
 const { hideSideTabs, restoreSideTabs, standsIn } = require("../QuestScenes");
 
@@ -1605,4 +1606,5 @@ module.exports = function registerDemonSlayerQuest(api) {
 
   api.onPlayerLogin(handlePlayerLogin);
   api.onPlayerLogout(handlePlayerLogout);
+  settleAtShutdown(api, (player) => { if (demonEncounters.get(player)?.banished) abandonDemonEncounter(player); });
 };

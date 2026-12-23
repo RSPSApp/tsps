@@ -348,15 +348,26 @@ const pvpDeaths = new WeakSet();
  * `player:death-began`: dying in the caves without a player's damage "will be considered a player-versus-player death and
  * follows its death mechanics accordingly" (Wiki, Revenant Caves, revision 15397220; Items Kept on Death, revision
  * 15433911: "anywhere within the Revenant Caves"). Settled here, as the respawn comes some ticks later.
- * `revenant-caves:counts-as-pvp` { player, pvp }: a mode may answer no (a league's death makes a grave). Ours: a bot's
- * death keeps its grave, so bots don't stock the floor.
  */
 function deathBegan({ player }) {
   pvpDeaths.delete(player);
-  if (!inCaves(player.getLocation()) || player.isPlayerBot?.() === true) return;
+  if (deathHereCountsAsPvp(player)) pvpDeaths.add(player);
+}
+
+/**
+ * Whether a death to no player where `player` stands counts as PvP. `revenant-caves:counts-as-pvp` { player, pvp }: a mode
+ * may answer no (a league's death makes a grave). Ours: a bot's death keeps its grave, so bots don't stock the floor.
+ */
+function deathHereCountsAsPvp(player) {
+  if (!inCaves(player.getLocation()) || player.isPlayerBot?.() === true) return false;
   const request = { player, pvp: true };
   api?.emitCustomEvent("revenant-caves:counts-as-pvp", request);
-  if (request.pvp) pvpDeaths.add(player);
+  return request.pvp === true;
+}
+
+/** `items-kept-on-death:place` { player, pvp }: the Items Kept on Death screen, opened in the caves. */
+function previewDeath(query) {
+  if (deathHereCountsAsPvp(query.player)) query.pvp = true;
 }
 
 function deathOver({ player }) {
@@ -494,6 +505,7 @@ module.exports = {
     pluginApi.onCustomEvent("player:died", deathOver);
     pluginApi.onCustomEvent("player:death-failed", deathOver);
     pluginApi.onCustomEvent("player-death:counts-as-pvp", countsAsPvp);
+    pluginApi.onCustomEvent("items-kept-on-death:place", previewDeath);
     pluginApi.onCustomEvent("player-death:drop-options", deathDropOptions);
     pluginApi.onPlayerLogin(sendStateOnLogin);
     pluginApi.registerArea(createCavesArea());

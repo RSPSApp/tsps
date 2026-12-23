@@ -96,6 +96,30 @@ Biohazard's own rule does (RSPSApp/tsps#4169).
 recording's 151 chat and item box lines breaks where live's does, and four lines are one box
 (Bravek's headache line, 630).
 
+## Public recordings
+
+Six rsprox.com recordings, all on normal worlds, start and complete the quest. They are read against the
+live run above:
+
+| Recording | Date | Revision | World | Start to reward (ticks) |
+| --- | --- | --- | --- | --- |
+| 46bc97e1a44c43adb87f487620a1d30c | 2026-10-23 | 241 | 422 | 19641-20679 |
+| ece7460bb26a43fa997f550bff4bd456 | 2026-11-07 | 242 | 405 | 8767-9838 |
+| 9fc75a7e293e46fba628daa8d19911e8 | 2026-11-16 | 242 | 516 | 5548-6561 |
+| ff5de9cad3df470bb9277e9d9d091ce1 | 2026-11-28 | 243 | 336 | 487-1520 |
+| b5689ba08ebc4fa2befc5ef3fda06876 | 2026-12-06 | 243 | 509 | 897-1834 |
+| 4d03aefa18874e2e89b6fca6b576a56e | 2026-12-07 | 243 | 310 | 540-1473 |
+
+## Chat heads
+
+Each line those six show carries the chat animation live sends with it
+(`server/plugins/quests/data/plague-city-chatheads.json`, by speaker and words); they agree on every one.
+"My daughter Milli was playing..." has none (-1), from Martha and from Ted. Two lines are keyed by our
+transcript's words, not live's: "Elena's a healer. Three weeks ago..." (ours: "a missionary and a healer"), and the
+clerk's "Mr Bravek, there's [a man/a lady/someone] here...", whose brackets are the data's own: the player is sent
+the one that fits them, "there's a man here" for a man, as live. Inferred: a recorded line in a talk none of them shows. Every other
+line keeps the default head.
+
 ## Findings
 
 - **fixed** Talking to Elena through the locked cell bars fell into unrelated dialogue and printed the door's locked message; she now gives her Plague City plea without the door message. Fixed in #3796.

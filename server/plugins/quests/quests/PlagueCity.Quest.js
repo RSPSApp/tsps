@@ -33,6 +33,10 @@ module.exports = function registerPlagueCityQuest(api) {
   const { registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
   const { createQuestScenes } = require("../QuestScenes");
 
+  // The chat animation live sends with each line, by speaker and words: six public rsprox.com recordings
+  // (docs/quests/plague-city/README.md, "Chat heads"), which agree on every line they show.
+  const CHATHEADS = require("../data/plague-city-chatheads.json");
+
   const PAGE = "Plague City";
   const EDMOND_NPC_ID = NpcIdentifiers.EDMOND_2; // 4256, shown by edmond_top 6204 / edmond_bottom 6205
   const ALRENA_NPC_IDS = new Set([
@@ -137,6 +141,9 @@ module.exports = function registerPlagueCityQuest(api) {
   const HANGING_ROPE_LIFT_ANIMATION = 3189;
   const STRAIGHT_ROPE_LIFT_ANIMATION = 3188;
   const PULL_GRILL_SOUND = 1730;
+  /** The two lines that end the grill scene, which this plugin plays itself. */
+  const EDMOND_ADVICE = "Once you're in the city look for a man called Jethick. He's an old friend of the family. Hopefully he can help you.";
+  const PLAYER_THANKS = "Alright, thanks I will.";
   const PIPE_SQUEEZE_ANIMATION = 3195; // plaguecity_human_doublepipesqueeze, delay 30, tick 316
   const SQUEEZE_SOUND = 2489;
   const MANHOLE_OPEN_SOUND = 75; // as the player comes up in West Ardougne, tick 322
@@ -700,6 +707,16 @@ module.exports = function registerPlagueCityQuest(api) {
     inventory.adds(ARDOUGNE_SCROLL_ITEM_ID, 1);
   }
 
+  const recordedHead = (speaker, words) => CHATHEADS[speaker]?.[words];
+
+  /** Only on this quest's page: "Hello there." and the like are said elsewhere with other heads. */
+  function setRecordedHead(event) {
+    const { playing, step, definition } = event;
+    if (playing?.page !== PAGE || !step) return;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker ?? definition?.getName?.();
+    event.expression = recordedHead(speaker, step.player ?? step.npc ?? step.text) ?? event.expression;
+  }
+
   function handleDoor(event) {
     const { player, object, objectId, location } = event;
     const stage = quest.getStage(player);
@@ -932,8 +949,8 @@ module.exports = function registerPlagueCityQuest(api) {
         edmond?.performAnimation(new Animation(-1));
         Scenes.face(player, GRILL_SCENE.edmond);
         player.getDialogueManager().startDialogues(new DialogueChainBuilder()
-          .add(new NpcDialogue(0, EDMOND_NPC_ID, "Once you're in the city look for a man called Jethick. He's an old friend of the family. Hopefully he can help you."))
-          .add(new PlayerDialogue(1, "Alright, thanks I will."))
+          .add(new NpcDialogue(0, EDMOND_NPC_ID, EDMOND_ADVICE, undefined, recordedHead("Edmond", EDMOND_ADVICE)))
+          .add(new PlayerDialogue(1, PLAYER_THANKS, recordedHead("player", PLAYER_THANKS)))
           .add(new ActionDialogue(2, { execute: () => leaveGrillScene(player) })));
       });
     });
@@ -1232,6 +1249,7 @@ module.exports = function registerPlagueCityQuest(api) {
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:line", handleLine);
+  api.onCustomEvent("npc-dialogue:line", setRecordedHead);
   api.onItemOnItem(handleItemOnItem);
   api.onItemAction("Ardougne teleport scroll", { Read: readScroll });
   api.onPlayerLogin(handleLogin);

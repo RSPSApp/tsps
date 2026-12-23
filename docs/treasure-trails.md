@@ -101,7 +101,7 @@ beginner runtime does. Master has 265 steps, plus Falo's 20 songs:
 - **Requirements** (every tier): a step is given whether or not the player meets its requirements, as on
   live. The Wiki's [Treasure Trails](https://oldschool.runescape.wiki/w/Treasure_Trails?oldid=15438721)
   page says that a player who fails them will likely have to abandon the trail. Mod Ash has named two
-  exceptions, and neither is here yet: easy's crates in Canifis come only after Priest in Peril
+  exceptions, both kept (`Withheld.TreasureTrails.js`): easy's crates in Canifis come only after Priest in Peril
   ([2024](https://twitter.com/JagexAsh/status/1747242619317477421), "I think"), and medium's Arceuus
   library emote never comes to Ironmen ([2019](https://twitter.com/JagexAsh/status/1121328142336110592)).
 
@@ -240,8 +240,8 @@ assumption.
     Wiki notes that hiding and digging again summons another.
   - **Drops:** the fights keep their own Wiki drop tables.
   - **Combat and shouts** (`Wizards.TreasureTrails.js`, which cites the recordings): the Saradomin wizard
-    stabs and casts Saradomin Strike, the Zamorak wizard casts Flames of Zamorak, and wizards and double
-    agents call out as they appear.
+    stabs and casts Saradomin Strike, the Zamorak wizard casts Flames of Zamorak, and wizards, double
+    agents and the two elite guards call out as they appear.
 - **Shared challenge scrolls** (elite): elite rows have no challenge scroll of their own. Every
   elite anagram hands over `trail_elite_anagram_challenge`, and Sherlock hands over
   `trail_elite_skill_challenge`. Like every challenge, the scroll is carried beside its clue and
@@ -291,9 +291,9 @@ assumption.
     (13788). All 14 are rolled.
 - **Guards** (elite coordinates, Wiki "Armadylean guard", "Bandosian guard"): the hard fight code
   as it is. The dig summons the step's guard, who must die before the dig gives the clue.
-  - Gap, outside clue code: melee hits the Armadylean guard here, where the Wiki allows only ranged, magic
-    or a halberd. In the God Wars Dungeon, Armadyl's followers, a kill step's aviansies included, can
-    already be meleed only with a halberd or salamander (`Combat.GodWars.js`).
+  - The Armadylean guard flies: only ranged, magic, a halberd or a salamander reaches it (Wiki;
+    `Wizards.TreasureTrails.js`). The same goes for Armadyl's followers in the God Wars Dungeon, a kill
+    step's aviansies included (`Combat.GodWars.js`).
 - **Master boxes** (`Puzzle.TreasureTrails.js`, `Light.TreasureTrails.js`):
   - **Which box:** each master anagram NPC hands over a puzzle box or a light box (the cache's
     `puzzle_or_light`); the Wiki doesn't say how one is chosen, so it is even.
@@ -782,6 +782,9 @@ PR #890 review verification independently decoded RSProx recordings
   - the Mogre Camp map dug;
   - Sherlock's hand-over and his "bring it to me" line before the task, on several Sherlock steps.
 - The six elite maps were matched in captures against the Wiki's images.
+- `tests/treasure-trails-withheld-steps.test.cjs` loads every plugin. It checks the two steps kept from some
+  players (`Withheld.TreasureTrails.js`), by quest stage and by Ironman mode, and which weapons reach the
+  Armadylean guard, who flies (`Wizards.TreasureTrails.js`).
 - `tests/treasure-trails-master.test.cjs` covers every master row. It checks:
   - the one-item meta trail (6-8 steps) and exactly the rows that are never rolled;
   - both box kinds, each master image's 24 pieces and its own box;

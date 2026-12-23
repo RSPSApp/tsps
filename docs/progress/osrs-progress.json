@@ -17472,7 +17472,8 @@
             "No plugin exists yet; model on server/plugins/quests/quests/RuneMysteries.Quest.js.",
             "The 'The Garden of Death' page in npc-dialogues.json carries 19 variants ('starting-the-quest-climbing-down-hole-before-reading-journal'); source ids/slugs from npc-dialogues.json + npc-dialogue-index.json / osrsreboxed.",
             "The start is object-driven (climb down the hole / read the journal), not NPC dialogue.",
-            "2026-12-22: closing the first or the last stone tablet shows its note in an item box, and \"Take the note?\" follows the box's Continue instead of opening at once; the first tablet's line says the note is stuck to the back of the tablet, as live does (rsprox.com 4dfe341f t1630-1635 and t2482-2488, cb452112 t2826-2830)."
+            "2026-12-22: closing the first or the last stone tablet shows its note in an item box, and \"Take the note?\" follows the box's Continue instead of opening at once; the first tablet's line says the note is stuck to the back of the tablet, as live does (rsprox.com 4dfe341f t1630-1635 and t2482-2488, cb452112 t2826-2830).",
+            "2026-12-22: Continue after an unusable, undiscovered or already found translation asks for the next word at once (the undiscovered one from the Wiki's 7 December 2022 change, without a public recording), a repeat names the word it repeats, the Translate button clicks (sound 2266), and every box writes its text in the chat once instead of twice (rsprox.com 55232d01 t542-548, 4dfe341f t1668-1672, 68af9cfd t7609-7616)."
           ],
           "taskDetails": [
             {

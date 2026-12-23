@@ -12,9 +12,10 @@
  * ops, the collection box, and the no-coins answers (his own lines from the transcript's coinless variant).
  *
  * Without this plugin the transcript's bank step reached BankBooths, which opens the bank for free for any NPC with a
- * Bank op, and his Bank and Collect ops did nothing. This plugin loads before BankBooths (plugins/npcs before
- * plugins/objects), so it charges first and leaves the opening to it; the collection box is the Grand Exchange's,
- * which runs before this plugin, so the fee follows it.
+ * Bank op, and his Bank and Collect ops did nothing. BankBooths and the Grand Exchange still do the opening.
+ *
+ * The fee is taken as the bank or the box opens, so one that a Bank PIN's keypad or question holds back costs nothing
+ * until then. Ours: no recording or Wiki text shows him with a PIN.
  */
 const NAME = "Odovacar";
 const FEE = 100;
@@ -33,8 +34,13 @@ const NO_FUNDS_BANK = "I'm afraid you don't have the necessary funds with you at
 const NO_FUNDS_COLLECT = "I'm afraid you don't have the necessary funds with you at this time so I can't allow you to collect " +
   "your items. Please come again, when you have 100 gold to cover the fee.";
 
+/** Further from him than this, a bank that opens is another one. */
+const NEAR = 15;
+
 let api = null;
 let core = null;
+/** Players who asked for a service -> { npc, groupId }: his fee falls due as that interface opens. */
+const due = new WeakMap();
 
 const isOdovacar = (definition) => definition?.getName?.() === NAME;
 
@@ -48,6 +54,43 @@ function charge(player) {
   player.setAttribute(PAID_ATTRIBUTE, true);
   player.sendMessage(PAID_MESSAGE);
   return true;
+}
+
+/** What the player asked him for, while still by him. */
+function dueFor(player) {
+  const asked = due.get(player);
+  if (!asked) return null;
+  if (asked.npc && !player.getLocation().isWithinDistance(asked.npc.getLocation(), NEAR)) return null;
+  return asked;
+}
+
+const bankGroup = () => core.Bank.MAIN_INTERFACE_ID;
+const collectionGroup = () => core.CacheDefinitions.getInterfaceId("ge_collect");
+
+/** "interface:opened": the bank or the box he was asked for. */
+function opened({ player, groupId }) {
+  if (dueFor(player)?.groupId !== groupId) return;
+  due.delete(player);
+  charge(player);
+}
+
+/** The bank, or the box, is about to open: not if the coins are gone by the time the PIN is entered. */
+function stillFunded(player, groupId) {
+  if (coins(player) >= FEE || dueFor(player)?.groupId !== groupId) return true;
+  const { npc } = due.get(player);
+  due.delete(player);
+  refuse(player, npc, groupId === bankGroup() ? NO_FUNDS_BANK : NO_FUNDS_COLLECT);
+  return false;
+}
+
+function canBank(event) {
+  if (event.source === "open" && event.allow === null && !stillFunded(event.player, bankGroup())) event.allow = false;
+}
+
+function canCollect(request) {
+  if (!request.allow || stillFunded(request.player, collectionGroup())) return;
+  request.allow = false;
+  request.message = null;
 }
 
 function variant({ player, definition }) {
@@ -78,10 +121,13 @@ function refuse(player, npc, line) {
   player.getDialogueManager().startDialogues(new DialogueChainBuilder().add(new NpcDialogue(0, npc?.getId?.() ?? 8133, line)));
 }
 
-/** The transcript's bank step: charged here, opened by BankBooths. */
+/** The transcript's bank step: opened by BankBooths, and charged as it opens. */
 function bankAction(event) {
   if (event.handled || event.action !== "open_interface" || event.target !== "Bank" || !isOdovacar(event.definition)) return;
-  if (charge(event.player)) return;
+  if (coins(event.player) >= FEE) {
+    due.set(event.player, { npc: event.npc, groupId: bankGroup() });
+    return;
+  }
   event.handled = true;
   refuse(event.player, event.npc, NO_FUNDS_BANK);
 }
@@ -103,7 +149,13 @@ function ultimateMessage(event) {
   if (coins(event.player) >= FEE) charge(event.player);
 }
 
-/** The transcript's collect step: the Grand Exchange has opened the box by now; the fee follows. */
+/** The box, once the Grand Exchange was asked for it: the fee follows, or waits for a Bank PIN. */
+function chargeCollection(player, npc) {
+  if (player.getInterfaceId() === collectionGroup()) charge(player);
+  else due.set(player, { npc, groupId: collectionGroup() });
+}
+
+/** The transcript's collect step: the Grand Exchange has opened the box by now. */
 function collectAction(event) {
   if (event.action !== "open_interface" || event.target !== COLLECTION_TARGET || !isOdovacar(event.definition)) return;
   if (isUltimateIronman(event.player)) {
@@ -111,7 +163,7 @@ function collectAction(event) {
     refuseUltimate(event.player, ULTIMATE_MESSAGE);
     return;
   }
-  charge(event.player);
+  chargeCollection(event.player, event.npc);
 }
 
 function bankOp({ player, npc }) {
@@ -119,10 +171,11 @@ function bankOp({ player, npc }) {
     refuseUltimate(player, ULTIMATE_MESSAGE);
     return true;
   }
-  if (!charge(player)) {
+  if (coins(player) < FEE) {
     refuse(player, npc, NO_FUNDS_BANK);
     return true;
   }
+  due.set(player, { npc, groupId: bankGroup() });
   player.getBank(player.getCurrentBankTab()).open();
   return true;
 }
@@ -138,7 +191,7 @@ function collectOp({ player, npc }) {
   }
   const request = { player, npc, action: "open_interface", target: COLLECTION_TARGET, handled: false };
   api.emitCustomEvent("npc-dialogue:action", request);
-  if (request.handled) charge(player);
+  if (request.handled) chargeCollection(player, npc);
   return true;
 }
 
@@ -155,6 +208,9 @@ module.exports = {
     registry.onCustomEvent("npc-dialogue:action", bankAction);
     registry.onCustomEvent("npc-dialogue:action", collectAction);
     registry.onCustomEvent("npc-dialogue:action", ultimateMessage);
+    registry.onCustomEvent("interface:opened", opened);
+    registry.onCanBank(canBank);
+    registry.onCustomEvent("grand-exchange:can-open", canCollect);
     registry.onNpcInteraction(NAME, { Bank: bankOp, Collect: collectOp });
   },
   _test: { variant, condition, bankAction, collectAction, ultimateMessage, bankOp, collectOp, FEE, PAID_MESSAGE },

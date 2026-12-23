@@ -57,7 +57,7 @@ function withinLimits(tab, { worn, inventory, spellbook }) {
 function original(tab) {
   const places = new Map([...listOf(tab)].map(([value, id]) => [Number(id), Number(value)]));
   const kit = tab.kit ? [...cache().getEnumValues(tab.kit)].map(([slot, id]) => [0, Number(slot), Number(id)]) : Common.row(tab.row).items;
-  const loadout = { worn: {}, inventory: Array(INVENTORY_SIZE).fill(0), spellbook: 0 };
+  const loadout = { worn: {}, inventory: Array(INVENTORY_SIZE).fill(0), spellbook: loadouts.startingSpellbook };
   for (const [inventory, slot, id] of kit) (inventory === WORN ? loadout.worn : loadout.inventory)[slot] = places.get(id) ?? 0;
   return withinLimits(tab, loadout);
 }
@@ -68,7 +68,8 @@ function send(player, tab, loadout) {
   const prefix = `pvptut_loadout_${tab.letter}`;
   loadout.inventory.forEach((value, slot) => Common.varbit(player, `${prefix}_inv_${String(slot).padStart(2, "0")}`, value));
   for (const [name, slot] of Object.entries(wornSlots)) Common.varbit(player, `${prefix}_worn_${name}`, loadout.worn[slot] ?? 0);
-  for (const name of tab.spellbookVarbits) Common.varbit(player, name, loadout.spellbook);
+  // 0 is the standard spellbook to the server, but to the client it is one not picked yet, which it calls Ancient Magicks.
+  for (const name of tab.spellbookVarbits) Common.varbit(player, name, loadout.spellbook || loadouts.standardShownBy);
 }
 
 /** Opens on a tab: 0 Expert, 1 Intermediate, 2 Combo eating. */
@@ -97,10 +98,8 @@ function partOf(uid) {
   return null;
 }
 
-/** `edit(loadout)` changes a copy, which is then saved and sent. */
 function change(player, tab, edit) {
-  const { worn, inventory, spellbook } = loadoutOf(player, tab);
-  const loadout = { worn: { ...worn }, inventory: [...inventory], spellbook };
+  const loadout = loadoutOf(player, tab);
   edit(loadout);
   player.setAttribute(SAVED, { ...player.getAttribute(SAVED), [tab.name]: loadout });
   send(player, tab, loadout);

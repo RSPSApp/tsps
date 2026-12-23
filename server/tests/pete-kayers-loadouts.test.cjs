@@ -224,7 +224,7 @@ test("drags move things as the client's own copy does", async (t) => {
   assert.equal(carried(f, EXPERT, 3), id("br_anglerfish"), "and round to the top");
 
   const before = all(f, EXPERT);
-  await dragOnto(f, bag, 0, component(INTERMEDIATE, "inventory"), 0);
+  await dragOnto(f, bag, 0, component(INTERMEDIATE, "inventory"), 1);
   await dragOnto(f, bag, 0, bag, 28);
   await dragOnto(f, bag, 40, bag, 0);
   await dragOnto(f, bag, 0, INVENTORY << 16, 0);
@@ -249,12 +249,16 @@ test("each fight's spellbook is where the client looks for it, and Combo Eating 
     // pvptut_loadout_spellbook_write reads the third tab's varbit for the first tab.
     return [varbit(f, "pvptut_loadout_c_spellbook"), varbit(f, "pvptut_loadout_b_spellbook")];
   };
-  assert.deepEqual(await pick(EXPERT, 3), [LUNAR, 0]);
+  assert.deepEqual(await pick(EXPERT, 3), [LUNAR, ANCIENT]);
   assert.equal(varbit(f, "pvptut_loadout_a_spellbook"), LUNAR);
   assert.deepEqual(await pick(INTERMEDIATE, 1), [LUNAR, ANCIENT]);
   assert.deepEqual(await pick(COMBO, 1), [LUNAR, ANCIENT]);
   assert.deepEqual(await pick(EXPERT, 9), [LUNAR, ANCIENT]);
-  assert.deepEqual(await pick(EXPERT, 2), [0, ANCIENT]);
+  // For a 0 the client writes Ancient Magicks; for a value enum 4208 has no name for, Standard Spellbook.
+  const [standard] = await pick(EXPERT, 2);
+  assert.notEqual(standard, 0);
+  assert.equal(core.CacheDefinitions.getEnumValues(4208).get(standard), undefined);
+  assert.equal(f.p.getAttribute(Loadouts._test.SAVED).expert.spellbook, 0);
 });
 
 test("Examine names the item, whichever part of the menu it is in", async (t) => {
@@ -272,12 +276,13 @@ test("Examine names the item, whichever part of the menu it is in", async (t) =>
 
 test("a changed load-out is saved, and the others stay as they were", async (t) => {
   const f = opened(t);
+  await press(f, component(COMBO, "inventory"), 0);
   await press(f, component(INTERMEDIATE, "inventory"), 6);
   const reloaded = JSON.parse(JSON.stringify(PlayerSave.fromPlayer(f.p).attributes));
   const g = actor(t);
   g.p.setAttribute(Loadouts._test.SAVED, reloaded[Loadouts._test.SAVED]);
   Loadouts.open(g.p);
-  assert.equal(varbit(g, "pvptut_loadout_b_inv_06"), 0);
+  assert.deepEqual([varbit(g, "pvptut_loadout_b_inv_06"), varbit(g, "pvptut_loadout_c_inv_00")], [0, 0]);
   assert.equal(carried(g, INTERMEDIATE, 7), id("br_shark"));
   assert.deepEqual(all(g, EXPERT), carriedKit(EXPERT));
 });

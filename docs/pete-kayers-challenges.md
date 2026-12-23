@@ -112,7 +112,9 @@ fights, 9 of each food for Combo Eating, and one of anything else. The menu take
 to be discarded; the challenge leaves it out. Load-outs are saved with the player.
 
 The Expert tab shows the spellbook in `pvptut_loadout_c_spellbook`, which by its name is Combo Eating's, so the server
-sends it there as well. Combo Eating's own tab always says Ancient Magicks, and its list does nothing.
+sends it there as well. Combo Eating's own tab always says Ancient Magicks, and its list does nothing. The client reads
+0 as a spellbook not picked yet, and calls it Ancient Magicks; it writes Standard Spellbook only for a value it has no
+name for, so the server sends 4 for that one.
 
 ## Combo Eating
 
@@ -283,7 +285,7 @@ at 1; Justine and the crate read the same varbit on the server.
   40 for the platelegs and the black d'hide body and 20 for the mystic pieces, and for none for the torso.
 - What makes a player "eligible for rewards": a total level of 750 and supplies not yet claimed.
 - That what is over an item's limit in a load-out stays behind, and that both fights' own kits start without the shark
-  or two they have too many; that Standard in the spellbook list is Ancient Magicks; the sound of a click that discards
+  or two they have too many; the value that shows Standard Spellbook; the sound of a click that discards
   (Last Man Standing's); and that the menu opens on Expert unless it is opened for a challenge.
 - That the supplies are noted, that a challenge's supplies come together or wait until all of them fit (a full
   stack counts as no room), the line that says so, and no teleporting out.

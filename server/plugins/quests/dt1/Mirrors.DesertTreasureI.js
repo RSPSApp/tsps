@@ -22,6 +22,7 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
   const { Location, Animation, ObjectIdentifiers, Projectile, Sound } = api.core;
   const common = require("./Common.DesertTreasureI")(api);
   const { later, fade, closeFade } = common;
+  const { lockViews } = require("../../world/ViewLock");
 
   const ANIMATION = 1922;
   const PROJECTILE = 353;
@@ -55,14 +56,14 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
     const view = viewFor(objectId);
     if (!view || quest.getStage(player) < stageMirrors) return false;
     if (looking.has(player)) return true;
+    // A teleport or a death holds the player already, and lets go of them during the view.
+    if (player.isTeleportingReturn?.() || player.getHitpoints?.() <= 0) return true;
     const sender = player.getPacketSender();
     const home = player.getLocation().clone();
     const mirror = object?.getLocation?.()?.clone?.() ?? home;
     const state = {
       home,
       hidden: player.isAppearanceHidden?.() === true,
-      untargetable: player.isUntargetable?.() === true,
-      blocked: player.getMovementQueue().isMovementBlocked(),
       tasks: [],
       away: false,
     };
@@ -110,8 +111,8 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
     state.away = false;
     player.moveTo(state.home.clone());
     player.setAppearanceHidden?.(state.hidden);
-    player.setUntargetable?.(state.untargetable);
-    player.getMovementQueue().setBlockMovement(state.blocked);
+    player.setUntargetable?.(false);
+    player.getMovementQueue().setBlockMovement(false);
     player.getPacketSender().sendCameraReset();
     player.getPacketSender().sendVarbit(MINIMAP_STATE_VARBIT, 0);
   }
@@ -127,10 +128,12 @@ module.exports = function createDesertTreasureIMirrors(api, { quest, stageMirror
     if (!state) return;
     state.tasks.forEach((task) => task.stop());
     if (state.away) comeBack(player);
-    else player.getMovementQueue().setBlockMovement(state.blocked);
+    else player.getMovementQueue().setBlockMovement(false);
     looking.delete(player);
     closeFade(player);
   }
+
+  lockViews(api, (player) => looking.has(player));
 
   return { VIEWS, lookIntoMirror, abandonView, looking };
 };

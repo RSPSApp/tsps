@@ -1,0 +1,7 @@
+{
+  "item": "Quests/Tribal Totem",
+  "note": "2026-12-23, branch fix/quest-trip-talks: Wizard Cromperty's teleport to the block at the depot follows the rules of the click that opened the talk; one that doesn't go leaves the quest as it was, and the talk can be had again. Verified by server/tests/transport-last-clicks.test.cjs. Task statuses unchanged.",
+  "implementedIn": [
+    "server/plugins/quests/quests/TribalTotem.Quest.js"
+  ]
+}

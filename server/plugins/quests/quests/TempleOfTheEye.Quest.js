@@ -120,6 +120,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
     TemplatedInstanceArea,
   } = api.core;
   const { registerQuest, loadTranscripts, startTranscript } = require("../QuestRuntime");
+  const { maySetOff, talkMaySetOff, placeOf } = require("../../world/LastClick");
   const { createQuestScenes, standsIn, holdSceneClicks } = require("../QuestScenes");
   const Scenes = createQuestScenes(api, {});
   const CAPTURE_TEMPLATES = require("../data/temple-of-the-eye-templates.json").scenes;
@@ -2169,7 +2170,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
           player.getDialogueManager().reset?.();
           player.getPacketSender().sendInterfaceRemoval();
         });
-        teleportToTower(player);
+        if (maySetOff(player, placeOf(event))) teleportToTower(player);
       }
       return;
     }
@@ -2311,6 +2312,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       case "YdNgEz": // the Mage of Zamorak's one-time teleport
         if (!stageBetween(player, STAGE_TEA_DRUNK, STAGE_DARK_MAGE)) return;
         if (!has(player, EYE_AMULET_ITEM_ID) || !has(player, BUCKET_OF_WATER_ITEM_ID)) return;
+        if (!talkMaySetOff(event)) return;
         offerAbyssTeleport(player);
         teleportToAbyssCentre(player);
         event.handled = true;
@@ -2319,6 +2321,7 @@ module.exports = function registerTempleOfTheEyeQuest(api) {
       case "5mu1Ni":
       case "ZOWKkY": // Persten teleports the player to the Wizards' Tower entrance
         if (stageOf(player) !== STAGE_TOWER || !has(player, ABYSSAL_INCANTATION_ITEM_ID)) return;
+        if (!talkMaySetOff(event)) return;
         teleportToTower(player);
         event.handled = true;
         event.end = true;

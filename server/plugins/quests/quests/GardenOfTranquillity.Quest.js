@@ -374,20 +374,20 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     "-GHnLE", "-McVRu", "-O8CtU", "-T8hZe", "-_9mwd", "0NoXjB", "15eFr0", "1Jm_e8",
     "2SAIrr", "2bZE3g", "5m3Bor", "6Ke5IK", "6vva1d", "747GEi", "7BOj2X", "7O53gr",
     "7rSFk_", "82BstK", "8f8ovQ", "96Yxsb", "9jX7Nq", "A1V4Dc", "C2l964", "CEvbLN",
-    "CLXY_i", "Ce3SnJ", "DCxr1x", "ED_1a4", "EF1-2N", "EjzGhc", "FE6n_t", "FGN0NU",
+    "CLXY_i", "Ce3SnJ", "8BRNc0", "ED_1a4", "EF1-2N", "EjzGhc", "FE6n_t", "FGN0NU",
     "Fp6Zr0", "GtAu9-", "H6HCCk", "HAhsGB", "HEQTi0", "Heut9r", "HszfnZ", "INprox",
     "IZc3nv", "IdCT0T", "IvLJx8", "JNe-bm", "Jif1m0", "KSSVCU", "KfmZlX", "Ks4RFG",
     "Ks_-Uj", "L-9bWw", "L4AcaY", "MjQth1", "N0eqXG", "NCs4Fo", "NiHZvK", "Nj1EU9",
     "P5LnAu", "PBebcs", "PIfUWk", "PJG3SE", "PZVJvu", "PaXKoM", "Pex-hM", "Pgl-Rj",
     "Q2yvmr", "QM3nkf", "QQDbw9", "QbWR-k", "RSBD4A", "RV6jQC", "RlKECi", "RnF8Ar",
-    "RoQujd", "S5Y6LF", "SMBSOR", "Sgr3kt", "T738F6", "TJBXD4", "UM_i91", "UWWBxf",
+    "RoQujd", "S5Y6LF", "Sgr3kt", "T738F6", "TJBXD4", "UM_i91", "UWWBxf",
     "UjG13q", "UowjWN", "UvOYOt", "VfXvC_", "VsX4SB", "VzVPy7", "XHGLQ6", "XQepny",
     "XWelxT", "XaqLma", "Y4dNZC", "YRgczq", "Yi1jJz", "ZluqZI", "ZxgaO8", "ZyMUXw",
     "_lru_g", "aNbCRo", "biSWEe", "ciLJzE", "cjBRaq", "clXIIc", "coo4GB", "cvWn-w",
     "dnJymy", "dz2FuV", "e1a52L", "ewZkGk", "fPLMDi", "fmSO5r", "fuPeOB", "gdOmTD",
     "gwlRoy", "ie_X6K", "ixshUo", "jGaiJa", "l-NaJG", "lMEGU5", "lPU8xm", "lroBLx",
-    "mALSSB", "mdKMdt", "n0vCAB", "oCcygL", "ofpllR", "p6_fVN", "pafMtZ", "pg3jbd",
-    "poFE0R", "r7-V0a", "rPj9J0", "rR0Uxm", "sXknco", "tr8vQ5", "tv25x9", "uBaVsz",
+    "mALSSB", "mdKMdt", "n0vCAB", "oCcygL", "ofpllR", "p6_fVN", "KZliZs", "pg3jbd",
+    "poFE0R", "r7-V0a", "rPj9J0", "rR0Uxm", "sXknco", "tr8vQ5", "uBaVsz",
     "uIAHcH", "ubdQWM", "vE8Hfw", "vIsD1i", "vKsv44", "vNPoP6", "wUCFpU", "wakmKJ",
     "xkbmtS", "xx4rzY", "xxLtip", "y15w5H", "yb-ee9", "ykJrJ-", "zPDfLG", "zxpkbw",
   ]);
@@ -406,8 +406,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
   const ACTIVATION_MESSAGE_IDS = new Set(["6vLrcE", "vOan_E"]);
   /** The gardeners' "... gives you some ... seeds." message steps -> the seed their item box shows. */
   const HANDOVER_BOXES = new Map([
-    ["sWFA0M", DELPHINIUM_SEED], ["Raq_4r", DELPHINIUM_SEED], ["3FmHZQ", DELPHINIUM_SEED],
-    ["hLjGgR", ORCHID_PINK_SEED], ["JSfexn", ORCHID_PINK_SEED],
+    ["Raq_4r", DELPHINIUM_SEED], ["3FmHZQ", DELPHINIUM_SEED],
+    ["hLjGgR", ORCHID_PINK_SEED], ["hhLm4y", ORCHID_PINK_SEED],
     ["1ewWmi", SNOWDROP_SEED], ["wLOu67", SNOWDROP_SEED],
     ["v8VvTZ", VINE_SEED], ["gf5dNV", VINE_SEED],
   ]);
@@ -513,6 +513,10 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
 
   const held = (player, itemId, amount = 1) =>
     player.getInventory().getAmount(itemId) >= amount;
+  /** The kinds of Lyra's orchid seeds the player neither holds nor has planted; each takes a space of its own. */
+  const orchidSeedsLacking = (player) => [[ORCHID_PINK_SEED, VARBIT_ORCHID_PINK], [ORCHID_YELLOW_SEED, VARBIT_ORCHID_YELLOW]]
+    .filter(([seed, varbit]) => !held(player, seed) && vget(player, varbit) < 4).map(([seed]) => seed);
+  const roomForOrchidSeeds = (player) => player.getInventory().getFreeSlots() >= orchidSeedsLacking(player).length;
 
   function stage(player) {
     return quest.getStage(player);
@@ -1074,8 +1078,8 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "PJG3SE": return !wearingCharosA(player);
       case "FE6n_t": return wearingCharosA(player);
       case "XHGLQ6": case "kCvVHW": return held(player, MARIGOLDS);
-      case "tv25x9": case "L1i0Z2": return !marigoldReady(player);
-      case "SMBSOR": case "LrmNsG": return marigoldReady(player);
+      case "L1i0Z2": return !marigoldReady(player);
+      case "LrmNsG": return marigoldReady(player);
       case "n0vCAB": return false;
       case "xx4rzY": return !held(player, DELPHINIUM_SEED);
       case "-GHnLE": return inventory.isFull();
@@ -1085,16 +1089,15 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
       case "8f8ovQ": return !wearingCharosA(player);
       case "XaqLma": return wearingCharosA(player);
       case "ofpllR": return timerOf(player, "lyra") > 0 && !onionsGrown(player);
-      // "Can I have some more orchid seeds?" while neither kind is held nor planted (Wiki, Lyra's later talk).
-      case "vJTw2C": return vget(player, VARBIT_LYRA) >= 3 && !held(player, ORCHID_PINK_SEED) && !held(player, ORCHID_YELLOW_SEED)
-        && vget(player, VARBIT_ORCHID_PINK) < 4 && vget(player, VARBIT_ORCHID_YELLOW) < 4;
+      // "Can I have some more orchid seeds?" while a kind is neither held nor planted (Wiki, Lyra's later talk).
+      case "vJTw2C": return vget(player, VARBIT_LYRA) >= 3 && orchidSeedsLacking(player).length > 0;
       case "gwlRoy": return onionsGrown(player);
-      case "Y4dNZC": return inventory.isFull();
-      case "NCs4Fo": return !inventory.isFull();
+      case "Y4dNZC": return !roomForOrchidSeeds(player);
+      case "NCs4Fo": return roomForOrchidSeeds(player);
       case "Yi1jJz": return false;
       case "fPLMDi": return false;
-      case "DCxr1x": return inventory.isFull();
-      case "pafMtZ": return !inventory.isFull();
+      case "8BRNc0": return !roomForOrchidSeeds(player);
+      case "KZliZs": return roomForOrchidSeeds(player);
 
       // Kragen.
       case "0NoXjB": return !wearingCharosA(player);
@@ -1482,7 +1485,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
     }
     // The gardeners' hand-overs are item boxes with their seeds (recording ticks 3632, 3770, 4748, 5744).
     const handedOver = HANDOVER_BOXES.get(stepId);
-    if (handedOver !== undefined) event.box = { items: [handedOver] };
+    if (handedOver !== undefined) event.box = { items: [handedOver === ORCHID_PINK_SEED ? orchidSeedsLacking(player)[0] ?? handedOver : handedOver] };
     // The White Tree's shoot (recording ticks 2441-2449): on continuing her line, garden_cut_shoot and
     // farming_prune; 4 ticks later the game message, varbit 976 and the shoot.
     if (stepId === SHOOT_CUT_STEP) {
@@ -1517,7 +1520,7 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         if (!held(player, TROLLEY)) give(player, TROLLEY, 1);
         setFlag(player, "trolley", true);
         return;
-      case "StZldH": case "jkEsoU": case "TrqkBK":
+      case "StZldH": case "TrqkBK":
         event.handled = true;
         if (vget(player, VARBIT_ELSTAN) >= 4) return;
         // The current transcript's receive step follows the grown-in-this-patch branch.
@@ -1530,10 +1533,9 @@ module.exports = function registerGardenOfTranquillityQuest(api) {
         event.handled = true;
         give(player, DELPHINIUM_SEED, 4);
         return;
-      case "_FjB0S": case "8xsMcL": case "4ywXs4":
+      case "_FjB0S": case "4ywXs4":
         event.handled = true;
-        give(player, ORCHID_PINK_SEED, 3);
-        give(player, ORCHID_YELLOW_SEED, 3);
+        for (const seed of orchidSeedsLacking(player)) give(player, seed, 3);
         vset(player, VARBIT_LYRA, 3);
         return;
       case "b3RCCp": case "G67zgV":

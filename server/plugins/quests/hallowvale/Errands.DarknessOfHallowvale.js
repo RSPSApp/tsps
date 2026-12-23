@@ -20,6 +20,7 @@
  * The NPCs are the world spawns live used (npc-spawns.json: 3773, 8277, 9805, 5215, 3774); this unit
  * spawns no copies of its own.
  */
+const { talkMaySetOff } = require("../../world/LastClick");
 const { createQuestScenes, holdSceneClicks } = require("../QuestScenes");
 const { onTheWay } = require("../../world/Landing");
 
@@ -614,7 +615,7 @@ module.exports = function attachErrands(context) {
   /** The first talk's offer: the chat closes, the teleother plays and the box comes after landing (t4181). */
   function teleportMessage(event) {
     const { player } = event;
-    if (!within(player, STAGE.ROALD_TELEPORT, STAGE.ROALD_TELEPORT)) return;
+    if (!within(player, STAGE.ROALD_TELEPORT, STAGE.ROALD_TELEPORT) || !talkMaySetOff(event)) return;
     event.handled = true;
     event.box = { statement: true, delayTicks: TELEPORT_TICKS.BOX };
     teleother(player);
@@ -623,7 +624,7 @@ module.exports = function attachErrands(context) {
   /** The "again" talk's cast: the talk waits for the landing, then its own message. */
   function teleotherCast(event) {
     const { player } = event;
-    if (!within(player, STAGE.ROALD_TELEPORT, STAGE.ROALD_TELEPORT)) return;
+    if (!within(player, STAGE.ROALD_TELEPORT, STAGE.ROALD_TELEPORT) || !talkMaySetOff(event)) return;
     event.handled = true;
     event.wait = (resume) => teleother(player, () => resume());
   }

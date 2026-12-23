@@ -61,6 +61,7 @@ function actor({ stage, bits = 0, items = [] }) {
   const connection = new ClientConnection(channel);
   connection.player = p;
   const npc = core.NPC.create(OLDAK, new core.Location(LAB[0] - 1, LAB[1] + 1, 0));
+  npc.isRegistered = () => true;
   const lines = [];
   const messages = [];
   const sounds = [];

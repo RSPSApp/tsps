@@ -1132,6 +1132,13 @@ test('the swamp Area reports successful player entry independently of quest stag
 });
 
 
+test('the swamp Area ends at the River Salve: the Digsite is outside it, the gate and the grotto inside', () => {
+  const inside = (x, y) => harness().area.getBoundaries().some((box) => box.inside(new core.Location(x, y, 0)));
+  for (const [x, y] of [[3384, 3417], [3399, 3420], [3410, 3457], [3512, 3479]]) assert.equal(inside(x, y), false, `${x},${y}`);
+  for (const [x, y] of [[3401, 3420], [3443, 3457], [3440, 3336], [3590, 3310]]) assert.equal(inside(x, y), true, `${x},${y}`);
+});
+
+
 test('walking through an already-open swamp gate records entry without crediting exits or teleports (#2852)', () => {
   const cases = [
     { from: [3443, 3459], to: [3443, 3457], expected: 10, name: 'running south through the gate' },

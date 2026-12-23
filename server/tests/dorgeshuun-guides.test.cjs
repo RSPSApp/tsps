@@ -100,7 +100,7 @@ test("recorded dialogue routes use the same timed crossing as quick travel", () 
   for (const [name, stepId, x, y] of routes) {
     const p = player();
     dttdDone.add(p);
-    const event = { player: p, stepId, kind: 'message', text: `${name} shows you the way through the tunnels.` };
+    const event = { player: p, startedOn: p.location, stepId, kind: 'message', text: `${name} shows you the way through the tunnels.` };
     custom['npc-dialogue:action'](event);
     assert.equal(event.handled, true, stepId);
     assert.deepEqual(p.log.splice(0), ['fade out'], stepId);
@@ -115,7 +115,7 @@ test("recorded dialogue routes use the same timed crossing as quick travel", () 
 test("water mill dialogue routes stay put before Death to the Dorgeshuun", () => {
   for (const [name, stepId] of [['Kazgar', 'ccERZh'], ['Mistag', '_mrum5']]) {
     const p = player();
-    const event = { player: p, stepId, kind: 'message', text: `${name} shows you the way through the tunnels.` };
+    const event = { player: p, startedOn: p.location, stepId, kind: 'message', text: `${name} shows you the way through the tunnels.` };
     custom['npc-dialogue:action'](event);
     assert.equal(event.handled, true, stepId);
     ticks(6, p, []);

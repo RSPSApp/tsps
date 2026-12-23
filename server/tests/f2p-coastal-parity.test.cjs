@@ -304,7 +304,7 @@ test('Corsair captured independent investigations and spoken transitions reach w
   assert.equal(ferries().length, 0, 'accepting does not add a second captain at Rimmington');
   q.emit('npc-dialogue:action', { player: p, stepId: '9srM-C' }); assert.equal(wire(), 10);
   assert.equal(ferries().length, 0, 'leaving for the ship does not add a second captain at Rimmington');
-  q.emit('npc-dialogue:action', { player: p, stepId: 'GnY-u6' }); assert.equal(wire(), 15); q.tick(3);
+  q.emit('npc-dialogue:action', { player: p, startedOn: p.getLocation(), stepId: 'GnY-u6' }); assert.equal(wire(), 15); q.tick(3);
   assert.equal(ferries().length, 0, 'arriving does not add a second captain on the cove ship');
   reachLine(q, p, 7961, "Okay, it doesn't sound like you know what's behind the curse. Thanks.");
   assert.equal(p.attributes.get('quest.the_corsair_curse.navigator'), 1);

@@ -24,6 +24,7 @@
 const { createQuestScenes } = require("../QuestScenes");
 const { died, onTheWay } = require("../../world/Landing");
 const { loadTranscripts, questStartMessage } = require("../QuestRuntime");
+const { tileOf } = require("../../world/LastClick");
 
 module.exports = function attachBoat(context) {
   const { api, state, common, requirements, STAGE, VARBIT, PAGE } = context;
@@ -593,7 +594,7 @@ module.exports = function attachBoat(context) {
   }
 
   function sail(player) {
-    const request = { player, route: "morytania-meiyerditch", handled: undefined };
+    const request = { player, route: "morytania-meiyerditch", from: tileOf(player), handled: undefined };
     api.emitCustomEvent("ferries:travel", request);
     // Ours: without the ferries plugin the trip is a plain move.
     if (request.handled === undefined) player.moveTo(at(DOCK));

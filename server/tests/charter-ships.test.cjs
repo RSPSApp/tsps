@@ -122,7 +122,7 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     setBlockMovement: (value) => { blocked = value; return movement; },
     reset: () => movement,
   };
-  return freeToAct({
+  const player = freeToAct({
     sent,
     moves,
     get balance() { return balance; },
@@ -149,6 +149,13 @@ function createPlayer({ at, coins = 10000, ring = 0, items = [], varbits = {}, v
     getAttribute: (key) => attributes.get(key),
     setAttribute: (key, value) => attributes.set(key, value),
   });
+  boarding(player);
+  return player;
+}
+
+/** The crew were asked where the player stands now, as every way to the map records it. */
+function boarding(player) {
+  CharterShips._test.traders.set(player, { npc: null, from: player.getLocation() });
 }
 
 const row = (slug) => CharterShips._test.destinations().find((entry) => entry.slug === slug);
@@ -386,13 +393,13 @@ test("Talk-to's transcript opens the map and answers its item conditions", () =>
   assert.equal(answer("If the player chooses Crandor during Dragon Slayer I:"), false);
 
   const clean = createPlayer({ at: SARIM_DOCK });
-  const action = { player: clean, definition, action: "open_interface", target: "Charter ship", handled: false };
+  const action = { player: clean, startedOn: SARIM_DOCK, definition, action: "open_interface", target: "Charter ship", handled: false };
   hooks.events.get("npc-dialogue:action")(action);
   assert.equal(action.handled, true);
   assert.equal(action.end, true);
   runTasks();
   assert.deepEqual(clean.sent.interfaces, [CacheDefinitions.getInterfaceId("sailing_menu")]);
-  const stan = { player: clean, definition: { getName: () => "Trader Stan" }, text: "The player chooses from :File:Trade charter map.png", handled: false };
+  const stan = { player: clean, startedOn: SARIM_DOCK, definition: { getName: () => "Trader Stan" }, text: "The player chooses from :File:Trade charter map.png", handled: false };
   hooks.events.get("npc-dialogue:action")(stan);
   assert.equal(stan.handled, true);
   tasks.length = 0;
@@ -435,6 +442,7 @@ test("a relocated passenger's voyage ends, and its leftover ticks never touch th
   player.moveTo(SARIM_DOCK);
   assert.equal(player.blocked, false, "a teleport frees the voyage's lock");
 
+  boarding(player);
   CharterShips._test.sail(player, row("catherby"), 1000);
   assert.equal(tasks.length, 2, "a new voyage can start at once");
   const second = tasks[1];

@@ -94,6 +94,7 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
     Skill,
   } = api.core;
   const { loadTranscripts, registerQuest, refreshQuestList, startTranscript } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
   const { createQuestScenes } = require("../QuestScenes");
 
   const PAGE = "Land of the Goblins";
@@ -1559,11 +1560,13 @@ module.exports = function registerLandOfTheGoblinsQuest(api) {
       return;
     }
     if (stepId === TELEPORT_TO_CAVE_ACTION_ID) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       oldakTrip(player, true);
       return;
     }
     if (stepId === PAID_TELEPORT_ACTION_ID) {
+      if (!talkMaySetOff(event)) return;
       event.handled = true;
       payForTrip(player);
       return;

@@ -52,6 +52,10 @@ function invigorate(api, heart, event) {
   api.emitCustomEvent("imbued-heart:invigorated", { player, itemId: event.itemId });
 }
 
+/**
+ * Wiki (Imbued heart): "The cooldown resets on death, even in safe minigames". Heard on player:died, so on every
+ * death: a first grave death is handled by Death's Office, which ends onPlayerDeath.
+ */
 function resetOnDeath(event) {
   Timers.reset(event.player);
 }
@@ -75,7 +79,7 @@ module.exports = {
     Saturate.attach(api);
     api.onItemAction("Imbued heart", { Invigorate: invigorate.bind(null, api, IMBUED) });
     api.onItemAction("Saturated heart", { Invigorate: invigorate.bind(null, api, SATURATED) });
-    api.onPlayerDeath(resetOnDeath);
+    api.onCustomEvent("player:died", resetOnDeath);
     api.onCustomEvent("pool-of-refreshment:drunk", resetAtFerox);
     api.onCustomEvent("free-for-all-portal:used", resetAtFerox);
   },

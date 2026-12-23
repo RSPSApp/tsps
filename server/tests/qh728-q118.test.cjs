@@ -14,6 +14,7 @@ require('node:test').before(async () => {
 });
 const { PluginManager } = require('../dist/plugins/PluginManager');
 const runtime = require('../plugins/quests/QuestRuntime');
+const freeToAct = require('./free-to-act.cjs');
 const dialogues = require('../data/definitions/npc-dialogues.json');
 const dialogueIndex = require('../data/definitions/npc-dialogue-index.json');
 const core = PluginManager.getCoreApi();
@@ -105,7 +106,7 @@ function makePlayer() {
     isMovementBlocked: () => held,
     didMovePreviousCycle: () => true, // walked up to whatever is clicked
   };
-  return {
+  return freeToAct({
     attrs, items, bankItems, messages, moves, log, drops, xp, varbits, chat,
     setFull(value) { full = value; },
     setThieving(value) { thieving = value; },
@@ -135,7 +136,7 @@ function makePlayer() {
     sendMessage: text => messages.push(text),
     isRegistered: () => true,
     isDyingReturn: () => false,
-  };
+  });
 }
 
 function harness() {
@@ -187,7 +188,7 @@ const agreeDelivery = (h, player) => {
   line.before?.();
 };
 const castTeleport = (h, player) =>
-  h.emit('npc-dialogue:action', { player, npcId: CROMPERTY, stepId: 'bCwZ9I', handled: false });
+  h.emit('npc-dialogue:action', { player, startedOn: player.getLocation(), npcId: CROMPERTY, stepId: 'bCwZ9I', handled: false });
 
 test('fresh stage 0 starts on the canonical Kangai page and mirrors varp 200', () => {
   const h = harness();

@@ -236,7 +236,7 @@ test("the axe's box holds the player until it is gone, however it closes", (t) =
 test("the paid ogre boat: two chompies to Karamja, two herbs back, as ship journeys with the arrival message", (t) => {
   const I = core.ItemIdentifiers;
   const cond = (p, npcId, stepId, text) => PM.emitNpcDialogueCondition({ player: p, npcId, stepId, text, pages: ["Ogre boat"] });
-  const act = (p, npcId, stepId, text) => PM.emitCustomEvent("npc-dialogue:action", { player: p, npcId, stepId, text, handled: false });
+  const act = (p, npcId, stepId, text) => PM.emitCustomEvent("npc-dialogue:action", { player: p, startedOn: p.getLocation().clone(), npcId, stepId, text, handled: false });
 
   const p = player(t, 9380, 100);
   p.setLocation(new core.Location(2652, 2966, 0));
@@ -251,6 +251,9 @@ test("the paid ogre boat: two chompies to Karamja, two herbs back, as ship journ
   assert.deepEqual([p.getLocation().getX(), p.getLocation().getY()], [2758, 3085]);
   assert.ok(messages.includes("The barely sea-worthy log arrives at Karamja beach."), JSON.stringify(messages));
 
+  ticks(8);
+  p.needsPlacement = false; // the client's update after the landing
+  assert.equal(p.busy(), false, "the crossing has let go");
   give(p, I.SNAKE_WEED, I.ROGUES_PURSE);
   assert.equal(cond(p, 6261, "jx9b44", "If the player does not have two snake weed or two Rogue's purse:"), false);
   assert.equal(cond(p, 6261, "SN91cd", "If the player has sufficient payment:"), true);

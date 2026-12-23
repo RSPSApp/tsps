@@ -32,6 +32,7 @@ module.exports = function registerGrandTreeQuest(api) {
     ItemOnGround, ItemOnGroundManager, GroundItemState,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
+  const { talkMaySetOff } = require("../../world/LastClick");
 
   const PAGE = "The Grand Tree";
   const VARP_GRAND_TREE = 150;
@@ -748,7 +749,7 @@ module.exports = function registerGrandTreeQuest(api) {
         return;
       }
       if (stepId === GLIDER_FLIGHT_MESSAGE_ID) {
-        if (player.getLocation().getZ() === 3 && CAPTAIN_ERRDO_IDS.has(npcId)) scenes.flyToKaramja(event);
+        if (player.getLocation().getZ() === 3 && CAPTAIN_ERRDO_IDS.has(npcId) && talkMaySetOff(event)) scenes.flyToKaramja(event);
         return;
       }
       return;

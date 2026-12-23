@@ -1,8 +1,10 @@
 /**
  * Troll Romance: the fight with Arrg in the troll arena.
  *
- * Tiles, animations, the thrown rock and its sound are from the recorded fight (rsprox
- * local capture 106000, ticks 26548-26662); max hits from the Wiki.
+ * Tiles, animations, the thrown rock, the sounds and the hint arrow are from five recorded fights
+ * (rsprox.com 0fa27169aa2042b38b4e7adc9fb0ff7b ticks 26548-26662, 6a2e12566b9e46298af1fce846130f3c
+ * 4272-4279, 8fa6a7185b82467daaa48024ce01b99b 2369-2375, b42dff9d4d424090bf7645134461ba64 2650-2777,
+ * 78796958eaa94c7f876c99f2734fd7cf 6386-6509); max hits from the Wiki.
  */
 
 const ARRG = 643;
@@ -15,22 +17,42 @@ const ARENA = { minX: 2890, maxX: 2935, minY: 3590, maxY: 3640 };
 const ATTACK_SPEED = 4;
 const MAX_HIT = { melee: 38, ranged: 30 };
 const ANIMATION = { melee: 284, rockThrow: 1488 };
-const ROCK = { graphic: 276, startCycle: 31, endCycle: 48, height: 36, angle: 8, progress: 128 };
-const ROCK_SOUND = { id: 870, radius: 10 };
-/** 11 of the 28 swings in the recorded fight were thrown rocks. */
+/** It lands `endCycle` plus one cycle a tile on; the height is sent times four (146). */
+const ROCK = { graphic: 276, startCycle: 31, endCycle: 46, height: 36.5, angle: 8, progress: 128 };
+/** A rock is heard where Arrg stands and, on the same tick, where the challenger does. */
+const ROCK_SOUND = { thrown: 870, landing: 860, radius: 10 };
+/** What the challenger alone hears. */
+const SOUND = { melee: 2567, death: 866 };
+/**
+ * Not settled: 47 of the 93 swings in the five recorded fights were rocks (a 95% interval of 0.400 to
+ * 0.611), and the Wiki's Troll Romance page says he "primarily uses" melee.
+ */
 const ROCK_CHANCE = 0.4;
+/** current_hint_arrow, and its value for an arrow over an NPC. */
+const HINT_VARBIT = 14192;
+const HINT_NPC = 7;
 
 module.exports = function attachArrgFight(api, { onDefeated }) {
   const { Animation, CombatFactory, CombatMethod, CombatType, Location, PendingHit, Projectile, Sounds } = api.core;
-  /** The Arrg each challenger is fighting. */
+  /** The fight each challenger is in: { npc, state }, "fighting", "killed" (the last hit) or "fallen". */
   const fights = new Map();
+  const hear = (player, sound) => player.getPacketSender().sendSoundEffect(sound, 1, 0, 0);
 
   function throwRock(npc, target) {
     npc.performAnimation(new Animation(ANIMATION.rockThrow));
-    const rock = Projectile.createProjectile(npc, target, ROCK.graphic, ROCK.startCycle, ROCK.endCycle, ROCK.height, ROCK.height);
+    const from = npc.getLocation();
+    const to = target.getLocation();
+    const tiles = Math.max(Math.abs(to.getX() - from.getX()), Math.abs(to.getY() - from.getY()));
+    const rock = Projectile.createProjectile(npc, target, ROCK.graphic, ROCK.startCycle, ROCK.endCycle + tiles, ROCK.height, ROCK.height);
     rock.withAngle(ROCK.angle).withProgress(ROCK.progress).sendProjectile();
-    const at = npc.getLocation();
-    Sounds.playAreaSound({ soundId: ROCK_SOUND.id, x: at.getX(), y: at.getY(), level: at.getZ(), radius: ROCK_SOUND.radius, source: npc });
+    for (const [soundId, at] of [[ROCK_SOUND.thrown, from], [ROCK_SOUND.landing, to]]) {
+      Sounds.playAreaSound({ soundId, x: at.getX(), y: at.getY(), level: at.getZ(), radius: ROCK_SOUND.radius, source: npc });
+    }
+  }
+
+  function swing(npc, target) {
+    npc.performAnimation(new Animation(ANIMATION.melee));
+    if (target.isPlayer?.()) hear(target, SOUND.melee);
   }
 
   class ArrgCombat extends CombatMethod {
@@ -50,7 +72,7 @@ module.exports = function attachArrgFight(api, { onDefeated }) {
     start(npc, target) {
       this.stance = Math.random() < ROCK_CHANCE ? CombatType.RANGED : CombatType.MELEE;
       if (this.stance === CombatType.RANGED) throwRock(npc, target);
-      else npc.performAnimation(new Animation(ANIMATION.melee));
+      else swing(npc, target);
     }
 
     hits(npc, target) {
@@ -61,15 +83,23 @@ module.exports = function attachArrgFight(api, { onDefeated }) {
     }
   }
 
-  function end(player) {
-    const npc = fights.get(player);
-    if (!npc) return;
-    fights.delete(player);
-    player.getPacketSender().sendEntityHintRemoval();
-    api.removeNpc(npc);
+  function setHint(player, npc) {
+    player.getPacketSender().sendVarbit(HINT_VARBIT, npc ? HINT_NPC : 0);
+    if (npc) player.getPacketSender().sendEntityHint(npc);
+    else player.getPacketSender().sendEntityHintRemoval();
   }
 
-  /** Arrg and the challenger go to the arena, with a hint arrow over him. */
+  /** The challenger is gone: Arrg goes too, unless he is dying already, and then the win still counts. */
+  function end(player) {
+    const fight = fights.get(player);
+    if (!fight) return;
+    fights.delete(player);
+    setHint(player, null);
+    if (fight.state === "killed") onDefeated(player);
+    else if (fight.state === "fighting") api.removeNpc(fight.npc);
+  }
+
+  /** Arrg and the challenger go to the arena, with a hint arrow over him from the same tick. */
   function start(player) {
     end(player);
     player.moveTo(new Location(...ARENA_ENTRY));
@@ -83,24 +113,43 @@ module.exports = function attachArrgFight(api, { onDefeated }) {
       ownerOnly: true,
     });
     if (!npc) return;
-    fights.set(player, npc);
+    fights.set(player, { npc, state: "fighting" });
+    setHint(player, npc);
     api.core.TaskManager.submit(new api.core.CountdownTask({}, 1, () => {
-      if (fights.get(player) !== npc || player.isRegistered?.() === false) return;
-      player.getPacketSender().sendEntityHint(npc);
+      if (fights.get(player)?.npc !== npc || player.isRegistered?.() === false) return;
       npc.getCombat().attack(player);
     }));
   }
 
-  /** The winner is the challenger the dying Arrg was spawned for. */
-  function handleDeath({ npc }) {
-    for (const [player, arrg] of fights) {
-      if (arrg !== npc) continue;
-      fights.delete(player);
-      npc.forceChat("Arrg!");
-      player.getPacketSender().sendEntityHintRemoval();
-      onDefeated(player);
-      return;
-    }
+  /** [challenger, fight] of the fight this Arrg was spawned for. */
+  const fightOf = (npc) => [...fights].find(([, fight]) => fight.npc === npc);
+
+  /** The last hit: he falls on a later tick, and leaving in between keeps the win. */
+  function handleKilled({ npc }) {
+    const found = fightOf(npc);
+    if (found) found[1].state = "killed";
+  }
+
+  /** He falls: his cry, his sound and the quest's stage come with the animation. */
+  function handleFall({ npc }) {
+    const found = fightOf(npc);
+    if (!found) return;
+    const [player, fight] = found;
+    npc.forceChat("Arrg!");
+    hear(player, SOUND.death);
+    fight.state = "fallen";
+    onDefeated(player);
+  }
+
+  /**
+   * He is gone. Live sends nothing here and leaves current_hint_arrow as it is; the arrow is taken down so
+   * that it cannot show over another NPC given his index.
+   */
+  function handleGone({ npc }) {
+    const found = fightOf(npc);
+    if (!found) return;
+    fights.delete(found[0]);
+    found[0].getPacketSender().sendEntityHintRemoval();
   }
 
   function leftArena(player) {
@@ -115,7 +164,9 @@ module.exports = function attachArrgFight(api, { onDefeated }) {
   }
 
   api.registerNpcCombatMethodProvider([ARRG], ArrgCombat, { singleton: false });
-  api.onNpcBeforeDeath(handleDeath);
+  api.onNpcBeforeDeath(handleKilled);
+  api.onNpcDeathAnimation(handleFall);
+  api.onNpcDeath(handleGone);
   api.onPlayerMapSquareChange(handleSquareChange);
   api.onPlayerLogout(({ player }) => player && end(player));
   api.onCustomEvent("player:died", ({ player }) => player && end(player));

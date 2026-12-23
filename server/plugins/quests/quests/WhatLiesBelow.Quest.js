@@ -365,9 +365,10 @@ module.exports = function registerWhatLiesBelowQuest(api) {
     return hasCompleted(player, RUNE_MYSTERIES_KEY);
   }
 
+  /** In a bank tab; a placeholder (amount 0) is not the item. */
   function inBank(player, itemId) {
     for (let tab = 0; tab < Bank.TOTAL_BANK_TABS; tab++) {
-      if (player.getBank(tab)?.contains?.(itemId)) return true;
+      if (tab !== Bank.BANK_SEARCH_TAB_INDEX && player.getBank(tab)?.getAmount?.(itemId) > 0) return true;
     }
     return false;
   }

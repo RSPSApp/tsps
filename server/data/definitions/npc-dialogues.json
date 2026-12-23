@@ -263387,7 +263387,7 @@
     "variants": {
       "standard-dialogue-after-spirits-of-the-elid": [
         {
-          "npc": "Thank you kind madam. The town is saved and the water is flowing freely."
+          "npc": "Thank you, friend. The town is saved and the water is flowing freely."
         },
         {
           "player": "You're welcome."
@@ -504825,6 +504825,29 @@
           "player": "I'll head there right away."
         }
       ],
+      "investigating-the-surprise-talking-to-the-high-priest-again": [
+        {
+          "type": "line",
+          "speaker": "High Priest",
+          "text": "Adventurer, have you spoken to Sir Tiffy Cashien?",
+          "speaker_ids": [
+            4062,
+            4565
+          ]
+        },
+        {
+          "player": "Not yet."
+        },
+        {
+          "type": "line",
+          "speaker": "High Priest",
+          "text": "You'll find him in Falador Park. Please hurry.",
+          "speaker_ids": [
+            4062,
+            4565
+          ]
+        }
+      ],
       "wrapping-up-reporting-to-sir-tiffy": [
         {
           "type": "line",
@@ -706674,7 +706697,7 @@
     "variants": {
       "standard-dialogue-after-spirits-of-the-elid": [
         {
-          "npc": "Good day to you young lady."
+          "npc": "Good day to you."
         },
         {
           "npc": "I'm happy that we have our water back, thanks for your help."
@@ -1413721,8 +1413744,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "previous",
-                          "id": "YdiMx9"
+                          "reference": "without",
+                          "id": "CJUsaX"
                         }
                       ]
                     },
@@ -1413844,7 +1413867,7 @@
         {
           "type": "line",
           "speaker": "Awusah the Mayor",
-          "text": "Many salutations to you sir, have you made any progress in uncovering the reasons for our curse yet?",
+          "text": "Many salutations to you. Have you made any progress in uncovering the reasons for our curse yet?",
           "speaker_ids": [
             4756
           ]
@@ -1413915,7 +1413938,7 @@
         {
           "type": "line",
           "speaker": "Ghaslor the Elder",
-          "text": "Good day to you young man.",
+          "text": "Good day to you.",
           "speaker_ids": [
             4745
           ]
@@ -1414495,8 +1414518,8 @@
       "the-waterfall-starting-the-water-flow-southern-room": [
         {
           "type": "message",
-          "text": "You use your your Thieving skills to remove the block without triggering the spikes.",
-          "id": "IiQHMe"
+          "text": "You use your Thieving skills to remove the block without triggering the spikes.",
+          "id": "cf-e_y"
         },
         {
           "type": "message",
@@ -1414638,8 +1414661,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "previous",
-                  "id": "o-zCGU"
+                  "reference": "without",
+                  "id": "HTrJcO"
                 }
               ]
             },
@@ -1414677,7 +1414700,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-b42f87f8c58273f5"
+                              "branch": "k1IpIb"
                             }
                           ]
                         }
@@ -1414699,8 +1414722,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "previous",
-                          "id": "nuTYEd"
+                          "reference": "without",
+                          "id": "nakI1r"
                         }
                       ]
                     },
@@ -1414730,7 +1414753,7 @@
                                   "steps": [
                                     {
                                       "type": "call",
-                                      "branch": "jump-813c6e5ce54ebe60"
+                                      "branch": "k1IpIb"
                                     }
                                   ]
                                 }
@@ -1414762,7 +1414785,7 @@
                                           "steps": [
                                             {
                                               "type": "call",
-                                              "branch": "jump-beba3fab6e71f0ed"
+                                              "branch": "k1IpIb"
                                             }
                                           ]
                                         }
@@ -1414794,7 +1414817,7 @@
                                                   "steps": [
                                                     {
                                                       "type": "call",
-                                                      "branch": "jump-3d9394b55ab5fbea"
+                                                      "branch": "k1IpIb"
                                                     }
                                                   ]
                                                 }
@@ -1414822,8 +1414845,13 @@
                                                       "steps": [
                                                         {
                                                           "type": "jump",
-                                                          "reference": "below",
-                                                          "id": "vPnjfy"
+                                                          "id": "vPnjfy",
+                                                          "steps": [
+                                                            {
+                                                              "type": "call",
+                                                              "branch": "k1IpIb"
+                                                            }
+                                                          ]
                                                         }
                                                       ]
                                                     },
@@ -1414832,8 +1414860,13 @@
                                                       "steps": [
                                                         {
                                                           "type": "jump",
-                                                          "reference": "below",
-                                                          "id": "eOUvLl"
+                                                          "id": "eOUvLl",
+                                                          "steps": [
+                                                            {
+                                                              "type": "call",
+                                                              "branch": "jump-00cdace3967fc4c3"
+                                                            }
+                                                          ]
                                                         }
                                                       ]
                                                     }
@@ -1414846,8 +1414879,13 @@
                                               "steps": [
                                                 {
                                                   "type": "jump",
-                                                  "reference": "below",
-                                                  "id": "b2icn0"
+                                                  "id": "b2icn0",
+                                                  "steps": [
+                                                    {
+                                                      "type": "call",
+                                                      "branch": "jump-00cdace3967fc4c3"
+                                                    }
+                                                  ]
                                                 }
                                               ]
                                             }
@@ -1414938,8 +1414976,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "previous",
-                  "id": "G3Yh4D"
+                  "reference": "without",
+                  "id": "6OQSZI"
                 }
               ]
             },
@@ -1415012,7 +1415050,7 @@
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-f853329a26a3db3d"
+                              "branch": "jump-15c7cfa99c16f2ba"
                             }
                           ]
                         }
@@ -1415050,8 +1415088,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "previous",
-                          "id": "lnJjDV"
+                          "reference": "without",
+                          "id": "lIeE4W"
                         }
                       ]
                     },
@@ -1415214,8 +1415252,13 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "above",
-                                  "id": "yLIs6o"
+                                  "id": "yLIs6o",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "jump-15c7cfa99c16f2ba"
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -1415273,8 +1415316,13 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "above",
-                          "id": "G3psDN"
+                          "id": "G3psDN",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-a243dcb07650559d"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -1415283,8 +1415331,13 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "above",
-                          "id": "I3akVX"
+                          "id": "I3akVX",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-6d7049360fea2994"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -1415293,8 +1415346,13 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "above",
-                          "id": "Wl86kS"
+                          "id": "Wl86kS",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-5783daf4ec658302"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -1415303,8 +1415361,13 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "reference": "above",
-                          "id": "zdf-sv"
+                          "id": "zdf-sv",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "k1IpIb"
+                            }
+                          ]
                         }
                       ]
                     },
@@ -1415330,8 +1415393,13 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "above",
-                                  "id": "lxncTI"
+                                  "id": "lxncTI",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "jump-a243dcb07650559d"
+                                    }
+                                  ]
                                 }
                               ]
                             },
@@ -1415340,8 +1415408,13 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "above",
-                                  "id": "D3UOQi"
+                                  "id": "D3UOQi",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "jump-6d7049360fea2994"
+                                    }
+                                  ]
                                 }
                               ]
                             },
@@ -1415350,8 +1415423,13 @@
                               "steps": [
                                 {
                                   "type": "jump",
-                                  "reference": "above",
-                                  "id": "XfjdJ6"
+                                  "id": "XfjdJ6",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "k1IpIb"
+                                    }
+                                  ]
                                 }
                               ]
                             }
@@ -1415449,7 +1415527,7 @@
         {
           "type": "line",
           "speaker": "Awusah the Mayor",
-          "text": "Many salutations to you sir, have you made any progress in uncovering the reasons for our curse yet?",
+          "text": "Many salutations to you. Have you made any progress in uncovering the reasons for our curse yet?",
           "speaker_ids": [
             4756
           ]
@@ -1415671,7 +1415749,7 @@
         {
           "type": "line",
           "speaker": "Ghaslor the Elder",
-          "text": "Good day to you young man.",
+          "text": "Good day to you.",
           "speaker_ids": [
             4745
           ]
@@ -1415748,103 +1415826,131 @@
                   "speaker_ids": [
                     4738
                   ]
-                }
-              ]
-            },
-            {
-              "text": "Maybe I can make a deal for it?",
-              "steps": [
-                {
-                  "player": "Maybe I can make a deal for the statuette?"
-                },
-                {
-                  "type": "line",
-                  "speaker": "Genie",
-                  "text": "Hmm a deal eh? I think we can come to some sort of arrangement. I'll give you the valuable statuette in return for, let me think ....",
-                  "speaker_ids": [
-                    4738
-                  ]
-                },
-                {
-                  "type": "line",
-                  "speaker": "Genie",
-                  "text": "How about I give you the statue in exchange for the sole of the mayor of Nardah?",
-                  "speaker_ids": [
-                    4738
-                  ]
                 },
                 {
                   "type": "choice",
                   "options": [
                     {
-                      "text": "Isn't that a little harsh?",
+                      "text": "Maybe I can make a deal for it?",
                       "steps": [
                         {
-                          "player": "Isn't that a little harsh?"
+                          "player": "Maybe I can make a deal for the statuette?"
                         },
                         {
                           "type": "line",
                           "speaker": "Genie",
-                          "text": "I wouldn't have said so. It seems a perfectly reasonable thing to request to me. I can think of many things a lot worse I could have asked for.",
+                          "text": "Hmm a deal eh? I think we can come to some sort of arrangement. I'll give you the valuable statuette in return for, let me think ....",
                           "speaker_ids": [
                             4738
                           ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Genie",
+                          "text": "How about I give you the statue in exchange for the sole of the mayor of Nardah?",
+                          "speaker_ids": [
+                            4738
+                          ]
+                        },
+                        {
+                          "type": "choice",
+                          "options": [
+                            {
+                              "text": "Isn't that a little harsh?",
+                              "steps": [
+                                {
+                                  "player": "Isn't that a little harsh?"
+                                },
+                                {
+                                  "type": "line",
+                                  "speaker": "Genie",
+                                  "text": "I wouldn't have said so. It seems a perfectly reasonable thing to request to me. I can think of many things a lot worse I could have asked for.",
+                                  "speaker_ids": [
+                                    4738
+                                  ]
+                                },
+                                {
+                                  "type": "jump",
+                                  "reference": "without",
+                                  "id": "XjEym4"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "How am I meant to remove someone's soul?",
+                              "steps": [
+                                {
+                                  "player": "How am I meant to remove someone's soul?"
+                                },
+                                {
+                                  "type": "line",
+                                  "speaker": "Genie",
+                                  "text": "Oh that's easy. In my experience soles are very easy to remove with just a knife.",
+                                  "speaker_ids": [
+                                    4738
+                                  ]
+                                },
+                                {
+                                  "type": "jump",
+                                  "reference": "without",
+                                  "id": "mLxPID"
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Ok I agree to the deal.",
+                              "steps": [
+                                {
+                                  "player": "Ok I agree to the deal."
+                                }
+                              ]
+                            },
+                            {
+                              "text": "No way am I agreeing to that.",
+                              "steps": [
+                                {
+                                  "player": "No way am I agreeing to that."
+                                },
+                                {
+                                  "type": "line",
+                                  "speaker": "Genie",
+                                  "text": "Ah well it's your loss. No sole, then no statuette.",
+                                  "speaker_ids": [
+                                    4738
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I'm not sure they know you're down here.",
+                      "steps": [
+                        {
+                          "player": "I'm not sure they know you're down here."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Genie",
+                          "text": "Silence cur! They fear and respect me and that's an end to it.",
+                          "speaker_ids": [
+                            4738
+                          ]
+                        },
+                        {
+                          "player": "Maybe I can make a deal for the statuette?"
                         },
                         {
                           "type": "jump",
-                          "reference": "previous",
-                          "id": "xAzmDP"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "How am I meant to remove someone's soul?",
-                      "steps": [
-                        {
-                          "player": "How am I meant to remove someone's soul?"
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Genie",
-                          "text": "Oh that's easy. In my experience soles are very easy to remove with just a knife.",
-                          "speaker_ids": [
-                            4738
+                          "id": "78dfjx",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-18632c328006e08f"
+                            }
                           ]
-                        },
-                        {
-                          "type": "jump",
-                          "reference": "previous",
-                          "id": "k0dQwx"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "Ok I agree to the deal.",
-                      "steps": [
-                        {
-                          "player": "Ok I agree to the deal."
-                        },
-                        {
-                          "type": "end"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "No way am I agreeing to that.",
-                      "steps": [
-                        {
-                          "player": "No way am I agreeing to that."
-                        },
-                        {
-                          "type": "line",
-                          "speaker": "Genie",
-                          "text": "Ah well it's your loss. No sole, then no statuette.",
-                          "speaker_ids": [
-                            4738
-                          ]
-                        },
-                        {
-                          "type": "end"
                         }
                       ]
                     }
@@ -1415852,40 +1415958,6 @@
                 }
               ]
             },
-            {
-              "text": "I'm not sure they know you're down here.",
-              "steps": [
-                {
-                  "player": "I'm not sure they know you're down here."
-                },
-                {
-                  "type": "line",
-                  "speaker": "Genie",
-                  "text": "Silence cur! They fear and respect me and that's an end to it.",
-                  "speaker_ids": [
-                    4738
-                  ]
-                },
-                {
-                  "player": "Maybe I can make a deal for the statuette?"
-                },
-                {
-                  "type": "jump",
-                  "id": "nczz6o",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "jump-bfd530d93752b530"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        },
-        {
-          "type": "choice",
-          "options": [
             {
               "text": "You're a genie, grant me a wish.",
               "steps": [
@@ -1415938,8 +1416010,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "previous",
-                          "id": "c-CM9F"
+                          "reference": "without",
+                          "id": "qRoB8e"
                         }
                       ]
                     },
@@ -1415948,11 +1416020,11 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "id": "KONgi_",
+                          "id": "U9b1gp",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-62142b5fc65ecd29"
+                              "branch": "jump-c4534a74b4cd49a6"
                             }
                           ]
                         }
@@ -1415963,11 +1416035,11 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "id": "at7vlP",
+                          "id": "O75gAM",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-0dd2c1de9b48a7c7"
+                              "branch": "jump-6a78f32057f1da63"
                             }
                           ]
                         }
@@ -1416034,8 +1416106,8 @@
                         },
                         {
                           "type": "jump",
-                          "reference": "previous",
-                          "id": "ZUuKZr"
+                          "reference": "without",
+                          "id": "Ic7u7q"
                         }
                       ]
                     },
@@ -1416044,11 +1416116,11 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "id": "zCuZvt",
+                          "id": "hDbyoU",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-62142b5fc65ecd29"
+                              "branch": "jump-c4534a74b4cd49a6"
                             }
                           ]
                         }
@@ -1416059,11 +1416131,11 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "id": "MXRHaZ",
+                          "id": "KLO4wT",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-43a7ac4ff521fc6d"
+                              "branch": "jump-b6a193a19bc1b8f5"
                             }
                           ]
                         }
@@ -1416074,11 +1416146,11 @@
                       "steps": [
                         {
                           "type": "jump",
-                          "id": "xPRk62",
+                          "id": "-SGtam",
                           "steps": [
                             {
                               "type": "call",
-                              "branch": "jump-ac2b21d1afcad3a0"
+                              "branch": "jump-de76b5e8907219b6"
                             }
                           ]
                         }
@@ -1416139,7 +1416211,7 @@
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-75873c8dbd8f4dec"
+                      "branch": "jump-bfc7a467e774298f"
                     }
                   ]
                 }
@@ -1416451,263 +1416523,289 @@
       ]
     },
     "branches": {
-      "jump-b42f87f8c58273f5": [
+      "jump-6adb543a4c31819e": [
+        {
+          "player": "I come as an emissary from the people of Nardah. Their fountain has dried up and water they bring from the river dries up. What advice can you give on this matter?"
+        },
         {
           "type": "line",
           "speaker": "Nirrie",
-          "text": "You are little in power compared to us.",
+          "text": "How unusual, that the one who would come unto us on this issue isn't even from Nardah. Yes, it was indeed we",
           "speaker_ids": [
             4739
           ]
         },
         {
-          "type": "jump",
-          "reference": "previous",
-          "id": "nuTYEd"
-        }
-      ],
-      "jump-813c6e5ce54ebe60": [
+          "type": "line",
+          "speaker": "Hallak",
+          "text": "who have withheld their water from them.",
+          "speaker_ids": [
+            4741
+          ]
+        },
+        {
+          "player": "Was this due to the death of the Saradominist priest as the towns people think?"
+        },
         {
           "type": "line",
-          "speaker": "Tirrie",
-          "text": "Well maybe we're not that desperate for thee to leave.",
+          "speaker": "Nirrie",
+          "text": "No that also was our doing!",
           "speaker_ids": [
-            4740
+            4739
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Hallak",
+          "text": "He did not respect our ways and the ways of the desert! He did not respect the ways of Elidinis!",
+          "speaker_ids": [
+            4741
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Nirrie",
+          "text": "He came preaching the ways of Saradomin. Which is all well and good, but he also did turneth them from the path of the desert gods, especially Elidinis. Elidinis is happy to share the worship of followers, indeed Elidinis",
+          "speaker_ids": [
+            4739
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Nirrie",
+          "text": "was allied with Saradomin many ages past. Saradominist mages even gave us those golems you met as a diplomatic gesture, so you can see we have been on good terms. However this is an outrage.",
+          "speaker_ids": [
+            4739
           ]
         },
         {
           "type": "choice",
           "options": [
             {
-              "text": "I come as an emissary from the people of Nardah",
+              "text": "Is there anything they can do to get their fountain working again?",
               "steps": [
                 {
                   "type": "jump",
-                  "id": "mo2wE7",
+                  "id": "yeOUZH",
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-beba3fab6e71f0ed"
+                      "branch": "jump-15c7cfa99c16f2ba"
                     }
                   ]
                 }
               ]
             },
             {
-              "text": "Look you don't want me to get annoyed.",
+              "text": "Hey you've stopped finishing each others sentences.",
               "steps": [
                 {
-                  "player": "Look you don't want me to get annoyed."
+                  "player": "Hey you've stopped finishing each others sentences!"
                 },
                 {
                   "type": "line",
                   "speaker": "Nirrie",
-                  "text": "That's a shame because thou art annoyed already.",
+                  "text": "That seems to be something which happens when we get emotional",
                   "speaker_ids": [
                     4739
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Hallak",
+                  "text": "We are",
+                  "speaker_ids": [
+                    4741
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Tirrie",
+                  "text": "calmer now though.",
+                  "speaker_ids": [
+                    4740
+                  ]
+                },
+                {
+                  "type": "jump",
+                  "reference": "without",
+                  "id": "lIeE4W"
+                }
+              ]
+            },
+            {
+              "text": "Don't many other towns not follow Elidinis though?",
+              "steps": [
+                {
+                  "player": "Don't many other towns not follow Elidinis though? Why pick on Nardah specifically?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Tirrie",
+                  "text": "This is the truth, but there is more to the story than that. The answers",
+                  "speaker_ids": [
+                    4740
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Hallak",
+                  "text": "lie in the story of Nardarine. Wouldst thou likest to hear the telling of this tale? It is not a short one.",
+                  "speaker_ids": [
+                    4741
                   ]
                 },
                 {
                   "type": "choice",
                   "options": [
                     {
-                      "text": "I come as an emissary from the people of Nardah",
+                      "text": "Yes I would like to hear this story.",
                       "steps": [
                         {
-                          "type": "jump",
-                          "id": "lWDrOs",
-                          "steps": [
-                            {
-                              "type": "call",
-                              "branch": "jump-3d9394b55ab5fbea"
-                            }
+                          "player": "Yes I would like to hear this story."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Tirrie",
+                          "text": "Nardarine came from a town towards the north side of the desert which does not exist today. This was in the third age in the time thou callest",
+                          "speaker_ids": [
+                            4740
                           ]
-                        }
-                      ]
-                    },
-                    {
-                      "text": "Oh yes I'm annoyed, now give them their water.",
-                      "steps": [
+                        },
                         {
-                          "player": "Oh yes I'm annoyed, now give them their water."
+                          "type": "line",
+                          "speaker": "Hallak",
+                          "text": "the God Wars. Her town was once controlled by Saradomin, but there was a great battle there between Saradominist and Zamorakian forces which pretty much levelled the town",
+                          "speaker_ids": [
+                            4741
+                          ]
                         },
                         {
                           "type": "line",
                           "speaker": "Nirrie",
-                          "text": "You know thou art really not skilled at diplomacy.",
+                          "text": "to the ground. Most of the human citizens perished. Nardarine had the wisdom to escape into the desert before the fighting got really serious and thus survived. However she found herself wandering lost and alone in",
                           "speaker_ids": [
                             4739
                           ]
                         },
                         {
-                          "type": "choice",
-                          "options": [
+                          "type": "line",
+                          "speaker": "Tirrie",
+                          "text": "the desert. She prayed to Saradomin for help, but Saradomin was too concerned with the loss of a strategic outpost to worry about the fate of one small human. Nardarine had wandered towards the realm of",
+                          "speaker_ids": [
+                            4740
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Hallak",
+                          "text": "the Menaphite God Pantheon. Elidinis heard the prayers of Nardarine, she took pity on the wandering human and came unto her with water. 'Oh great goddess' exclaimed Nardarine 'I wish not to be involved more in",
+                          "speaker_ids": [
+                            4741
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Nirrie",
+                          "text": "the wars of the gods for they have caused me so much hardship already, I wish only for a quiet life somewhere'. Elidinis replied 'I will grant this unto thee on the condition that thou swearest to forever pay fealty and",
+                          "speaker_ids": [
+                            4739
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Tirrie",
+                          "text": "homage to me and I grant this also unto thine descendents as long as they too will pay an oath of fealty and homage to me'. Nardarine said 'If you would grant me a safe home, with a",
+                          "speaker_ids": [
+                            4740
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Hallak",
+                          "text": "supply of food and water, then I would surely do this for it is more than any other God would seem to do for me'. Then Elidinis made",
+                          "speaker_ids": [
+                            4741
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Nirrie",
+                          "text": "a spring of water appear at Nardarines feet and brought stone from below the sand so that she",
+                          "speaker_ids": [
+                            4739
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Tirrie",
+                          "text": "might have something to build with. She called forth camels which have many uses and taste good in kebabs. She then provided Nardarine with a statuette in her image to worship. Nardarine built up her home. Over",
+                          "speaker_ids": [
+                            4740
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Hallak",
+                          "text": "time more refugees from the God Wars found Nardarine's home. Nardarine let them stay with her as long as they did make the same oath as her. Hence the town of Nardah was born and Nardarine lived the rest",
+                          "speaker_ids": [
+                            4741
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Nirrie",
+                          "text": "of her days in the peacefulness that she craved. The oath was passed down the generations for many ages, but now seemeth to be forgotten. Now maybe thou canst see why we are not best pleased.",
+                          "speaker_ids": [
+                            4739
+                          ]
+                        },
+                        {
+                          "player": "That does make some sense."
+                        },
+                        {
+                          "player": "Is there anything they can do to get their fountain working again?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Nirrie",
+                          "text": "I do not know. The Saradominist priest persuaded the people of Nardah to throw away a statuette of Elidinis which was in the temple. As long as they do not have that image of Elidinis to pray to, then we must consider",
+                          "speaker_ids": [
+                            4739
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Nirrie",
+                          "text": "them turned away from her and the curse shalt stand.",
+                          "speaker_ids": [
+                            4739
+                          ]
+                        },
+                        {
+                          "player": "Well that's all very interesting, I wonder what the people of Nardah will think of this."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Is there anything they can do to get their fountain working again?",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "id": "yLIs6o",
+                          "steps": [
                             {
-                              "text": "I come as an emissary from the people of Nardah",
-                              "steps": [
-                                {
-                                  "type": "jump",
-                                  "reference": "below",
-                                  "id": "vPnjfy"
-                                }
-                              ]
-                            },
-                            {
-                              "text": "I haven't time for this nonsense.",
-                              "steps": [
-                                {
-                                  "type": "jump",
-                                  "reference": "below",
-                                  "id": "eOUvLl"
-                                }
-                              ]
+                              "type": "call",
+                              "branch": "jump-15c7cfa99c16f2ba"
                             }
                           ]
                         }
                       ]
-                    },
-                    {
-                      "text": "I haven't time for this nonsense.",
-                      "steps": [
-                        {
-                          "type": "jump",
-                          "reference": "below",
-                          "id": "b2icn0"
-                        }
-                      ]
                     }
                   ]
-                }
-              ]
-            },
-            {
-              "text": "I haven't time for this nonsense.",
-              "steps": [
-                {
-                  "type": "jump",
-                  "id": "CWGIw7",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "jump-00cdace3967fc4c3"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      "jump-beba3fab6e71f0ed": [
-        {
-          "type": "line",
-          "speaker": "Nirrie",
-          "text": "That's a shame because thou art annoyed already.",
-          "speaker_ids": [
-            4739
-          ]
-        },
-        {
-          "type": "choice",
-          "options": [
-            {
-              "text": "I come as an emissary from the people of Nardah",
-              "steps": [
-                {
-                  "type": "jump",
-                  "id": "lWDrOs",
-                  "steps": [
-                    {
-                      "type": "call",
-                      "branch": "jump-3d9394b55ab5fbea"
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "text": "Oh yes I'm annoyed, now give them their water.",
-              "steps": [
-                {
-                  "player": "Oh yes I'm annoyed, now give them their water."
-                },
-                {
-                  "type": "line",
-                  "speaker": "Nirrie",
-                  "text": "You know thou art really not skilled at diplomacy.",
-                  "speaker_ids": [
-                    4739
-                  ]
-                },
-                {
-                  "type": "choice",
-                  "options": [
-                    {
-                      "text": "I come as an emissary from the people of Nardah",
-                      "steps": [
-                        {
-                          "type": "jump",
-                          "reference": "below",
-                          "id": "vPnjfy"
-                        }
-                      ]
-                    },
-                    {
-                      "text": "I haven't time for this nonsense.",
-                      "steps": [
-                        {
-                          "type": "jump",
-                          "reference": "below",
-                          "id": "eOUvLl"
-                        }
-                      ]
-                    }
-                  ]
-                }
-              ]
-            },
-            {
-              "text": "I haven't time for this nonsense.",
-              "steps": [
-                {
-                  "type": "jump",
-                  "reference": "below",
-                  "id": "b2icn0"
-                }
-              ]
-            }
-          ]
-        }
-      ],
-      "jump-3d9394b55ab5fbea": [
-        {
-          "type": "line",
-          "speaker": "Nirrie",
-          "text": "You know thou art really not skilled at diplomacy.",
-          "speaker_ids": [
-            4739
-          ]
-        },
-        {
-          "type": "choice",
-          "options": [
-            {
-              "text": "I come as an emissary from the people of Nardah",
-              "steps": [
-                {
-                  "type": "jump",
-                  "reference": "below",
-                  "id": "vPnjfy"
-                }
-              ]
-            },
-            {
-              "text": "I haven't time for this nonsense.",
-              "steps": [
-                {
-                  "type": "jump",
-                  "reference": "below",
-                  "id": "eOUvLl"
                 }
               ]
             }
@@ -1416746,11 +1416844,57 @@
           "type": "end"
         }
       ],
-      "jump-f853329a26a3db3d": [
+      "jump-15c7cfa99c16f2ba": [
+        {
+          "player": "Is there anything they can do to get their fountain working again?"
+        },
         {
           "type": "line",
           "speaker": "Nirrie",
-          "text": "That seems to be something which happens when we get emotional",
+          "text": "I do not know. The Saradominist priest persuaded the people of Nardah to throw away a statuette of Elidinis which was in the temple. As long as they do not have that image of Elidinis to pray to, then we must consider",
+          "speaker_ids": [
+            4739
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Nirrie",
+          "text": "them turned away from her and the curse shalt stand.",
+          "speaker_ids": [
+            4739
+          ]
+        },
+        {
+          "player": "Well that's all very interesting, I wonder what the people of Nardah will think of this."
+        },
+        {
+          "type": "end"
+        }
+      ],
+      "jump-a243dcb07650559d": [
+        {
+          "player": "Wow how do you finish each others sentences like that?"
+        },
+        {
+          "type": "line",
+          "speaker": "Nirrie",
+          "text": "We are a gestalt entity. We each have our own body, but our minds",
+          "speaker_ids": [
+            4739
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Tirrie",
+          "text": "are united and we all think as one. Well except when Hallak doth leaveth",
+          "speaker_ids": [
+            4740
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Nirrie",
+          "text": "the toilet seat up.",
           "speaker_ids": [
             4739
           ]
@@ -1416758,7 +1416902,23 @@
         {
           "type": "line",
           "speaker": "Hallak",
-          "text": "We are",
+          "text": "That's the way it's meant to be!",
+          "speaker_ids": [
+            4741
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Nirrie",
+          "text": "Ok we're a mostly gestalt entity. We each have own body, but",
+          "speaker_ids": [
+            4739
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Hallak",
+          "text": "our minds are united, except for some little parts which aren't. We mostly",
           "speaker_ids": [
             4741
           ]
@@ -1416766,18 +1416926,333 @@
         {
           "type": "line",
           "speaker": "Tirrie",
-          "text": "calmer now though.",
+          "text": "think as one.",
+          "speaker_ids": [
+            4740
+          ]
+        },
+        {
+          "player": "That doesn't really have the same ring to it."
+        },
+        {
+          "type": "jump",
+          "reference": "without",
+          "id": "HTrJcO"
+        }
+      ],
+      "jump-6d7049360fea2994": [
+        {
+          "player": "Give Nardah its water back!"
+        },
+        {
+          "type": "line",
+          "speaker": "Nirrie",
+          "text": "This little one doth come blundering into our abode making demands, with no thought for",
+          "speaker_ids": [
+            4739
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Tirrie",
+          "text": "diplomacy or decorum.",
+          "speaker_ids": [
+            4740
+          ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "I come as an emissary from the people of Nardah",
+              "steps": [
+                {
+                  "type": "jump",
+                  "id": "x9dX_V",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "jump-6adb543a4c31819e"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "Who are you calling little?",
+              "steps": [
+                {
+                  "player": "Who are you calling little?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Nirrie",
+                  "text": "You are little in power compared to us.",
+                  "speaker_ids": [
+                    4739
+                  ]
+                },
+                {
+                  "type": "jump",
+                  "reference": "without",
+                  "id": "nakI1r"
+                }
+              ]
+            },
+            {
+              "text": "Just tell me what it takes to get Nardah some water.",
+              "steps": [
+                {
+                  "player": "Just tell me what it takes to get Nardah some water."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Tirrie",
+                  "text": "Thou shouldst calm down, getting worked up like that will not help thee.",
+                  "speaker_ids": [
+                    4740
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "I come as an emissary from the people of Nardah",
+                      "steps": [
+                        {
+                          "type": "jump",
+                          "id": "7t2JMM",
+                          "steps": [
+                            {
+                              "type": "call",
+                              "branch": "jump-6adb543a4c31819e"
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Tell me what I need and I'll leave.",
+                      "steps": [
+                        {
+                          "player": "Tell me what I need and I'll leave."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Tirrie",
+                          "text": "Well maybe we're not that desperate for thee to leave.",
+                          "speaker_ids": [
+                            4740
+                          ]
+                        },
+                        {
+                          "type": "choice",
+                          "options": [
+                            {
+                              "text": "I come as an emissary from the people of Nardah",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "id": "mo2wE7",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "jump-6adb543a4c31819e"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "text": "Look you don't want me to get annoyed.",
+                              "steps": [
+                                {
+                                  "player": "Look you don't want me to get annoyed."
+                                },
+                                {
+                                  "type": "line",
+                                  "speaker": "Nirrie",
+                                  "text": "That's a shame because thou art annoyed already.",
+                                  "speaker_ids": [
+                                    4739
+                                  ]
+                                },
+                                {
+                                  "type": "choice",
+                                  "options": [
+                                    {
+                                      "text": "I come as an emissary from the people of Nardah",
+                                      "steps": [
+                                        {
+                                          "type": "jump",
+                                          "id": "lWDrOs",
+                                          "steps": [
+                                            {
+                                              "type": "call",
+                                              "branch": "jump-6adb543a4c31819e"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "text": "Oh yes I'm annoyed, now give them their water.",
+                                      "steps": [
+                                        {
+                                          "player": "Oh yes I'm annoyed, now give them their water."
+                                        },
+                                        {
+                                          "type": "line",
+                                          "speaker": "Nirrie",
+                                          "text": "You know thou art really not skilled at diplomacy.",
+                                          "speaker_ids": [
+                                            4739
+                                          ]
+                                        },
+                                        {
+                                          "type": "choice",
+                                          "options": [
+                                            {
+                                              "text": "I come as an emissary from the people of Nardah",
+                                              "steps": [
+                                                {
+                                                  "type": "jump",
+                                                  "id": "vPnjfy",
+                                                  "steps": [
+                                                    {
+                                                      "type": "call",
+                                                      "branch": "jump-6adb543a4c31819e"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            },
+                                            {
+                                              "text": "I haven't time for this nonsense.",
+                                              "steps": [
+                                                {
+                                                  "type": "jump",
+                                                  "id": "eOUvLl",
+                                                  "steps": [
+                                                    {
+                                                      "type": "call",
+                                                      "branch": "jump-00cdace3967fc4c3"
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "text": "I haven't time for this nonsense.",
+                                      "steps": [
+                                        {
+                                          "type": "jump",
+                                          "id": "b2icn0",
+                                          "steps": [
+                                            {
+                                              "type": "call",
+                                              "branch": "jump-00cdace3967fc4c3"
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "text": "I haven't time for this nonsense.",
+                              "steps": [
+                                {
+                                  "type": "jump",
+                                  "id": "CWGIw7",
+                                  "steps": [
+                                    {
+                                      "type": "call",
+                                      "branch": "jump-00cdace3967fc4c3"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "text": "I haven't time for this nonsense.",
+                      "steps": [
+                        {
+                          "player": "I haven't time for this nonsense."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Nirrie",
+                          "text": "Well we know ye mortals are always in a rush with",
+                          "speaker_ids": [
+                            4739
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Tirrie",
+                          "text": "your very busy little lives. We'd better let thee get on. We",
+                          "speaker_ids": [
+                            4740
+                          ]
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Hallak",
+                          "text": "enjoyed thy visit.",
+                          "speaker_ids": [
+                            4741
+                          ]
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "jump-5783daf4ec658302": [
+        {
+          "player": "Yes, it wasn't so easy getting in here. Why have you made it so tough? You must really not like guests."
+        },
+        {
+          "type": "line",
+          "speaker": "Nirrie",
+          "text": "We are powerful spirits with direct contact to the great goddess Elidinis, we do not need to be bothered by the trifles of",
+          "speaker_ids": [
+            4739
+          ]
+        },
+        {
+          "type": "line",
+          "speaker": "Tirrie",
+          "text": "each and every human. This way only those of much resource and intellect, may gain audience with us.",
           "speaker_ids": [
             4740
           ]
         },
         {
           "type": "jump",
-          "reference": "previous",
-          "id": "lnJjDV"
+          "reference": "without",
+          "id": "6OQSZI"
         }
       ],
-      "jump-bfd530d93752b530": [
+      "jump-18632c328006e08f": [
         {
           "type": "line",
           "speaker": "Genie",
@@ -1416813,8 +1417288,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "previous",
-                  "id": "xAzmDP"
+                  "reference": "without",
+                  "id": "XjEym4"
                 }
               ]
             },
@@ -1416834,8 +1417309,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "previous",
-                  "id": "k0dQwx"
+                  "reference": "without",
+                  "id": "mLxPID"
                 }
               ]
             },
@@ -1416872,7 +1417347,7 @@
           ]
         }
       ],
-      "jump-62142b5fc65ecd29": [
+      "jump-c4534a74b4cd49a6": [
         {
           "player": "I'm after a statue that was thrown down here."
         },
@@ -1416891,9 +1417366,147 @@
           "speaker_ids": [
             4738
           ]
+        },
+        {
+          "type": "choice",
+          "options": [
+            {
+              "text": "Maybe I can make a deal for it?",
+              "steps": [
+                {
+                  "player": "Maybe I can make a deal for the statuette?"
+                },
+                {
+                  "type": "line",
+                  "speaker": "Genie",
+                  "text": "Hmm a deal eh? I think we can come to some sort of arrangement. I'll give you the valuable statuette in return for, let me think ....",
+                  "speaker_ids": [
+                    4738
+                  ]
+                },
+                {
+                  "type": "line",
+                  "speaker": "Genie",
+                  "text": "How about I give you the statue in exchange for the sole of the mayor of Nardah?",
+                  "speaker_ids": [
+                    4738
+                  ]
+                },
+                {
+                  "type": "choice",
+                  "options": [
+                    {
+                      "text": "Isn't that a little harsh?",
+                      "steps": [
+                        {
+                          "player": "Isn't that a little harsh?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Genie",
+                          "text": "I wouldn't have said so. It seems a perfectly reasonable thing to request to me. I can think of many things a lot worse I could have asked for.",
+                          "speaker_ids": [
+                            4738
+                          ]
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "without",
+                          "id": "XjEym4"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "How am I meant to remove someone's soul?",
+                      "steps": [
+                        {
+                          "player": "How am I meant to remove someone's soul?"
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Genie",
+                          "text": "Oh that's easy. In my experience soles are very easy to remove with just a knife.",
+                          "speaker_ids": [
+                            4738
+                          ]
+                        },
+                        {
+                          "type": "jump",
+                          "reference": "without",
+                          "id": "mLxPID"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "Ok I agree to the deal.",
+                      "steps": [
+                        {
+                          "player": "Ok I agree to the deal."
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ]
+                    },
+                    {
+                      "text": "No way am I agreeing to that.",
+                      "steps": [
+                        {
+                          "player": "No way am I agreeing to that."
+                        },
+                        {
+                          "type": "line",
+                          "speaker": "Genie",
+                          "text": "Ah well it's your loss. No sole, then no statuette.",
+                          "speaker_ids": [
+                            4738
+                          ]
+                        },
+                        {
+                          "type": "end"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "text": "I'm not sure they know you're down here.",
+              "steps": [
+                {
+                  "player": "I'm not sure they know you're down here."
+                },
+                {
+                  "type": "line",
+                  "speaker": "Genie",
+                  "text": "Silence cur! They fear and respect me and that's an end to it.",
+                  "speaker_ids": [
+                    4738
+                  ]
+                },
+                {
+                  "player": "Maybe I can make a deal for the statuette?"
+                },
+                {
+                  "type": "jump",
+                  "id": "78dfjx",
+                  "steps": [
+                    {
+                      "type": "call",
+                      "branch": "jump-18632c328006e08f"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
         }
       ],
-      "jump-0dd2c1de9b48a7c7": [
+      "jump-6a78f32057f1da63": [
+        {
+          "player": "Why are you sitting here in the dark?"
+        },
         {
           "type": "line",
           "speaker": "Genie",
@@ -1416929,8 +1417542,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "previous",
-                  "id": "ZUuKZr"
+                  "reference": "without",
+                  "id": "Ic7u7q"
                 }
               ]
             },
@@ -1416939,11 +1417552,11 @@
               "steps": [
                 {
                   "type": "jump",
-                  "id": "zCuZvt",
+                  "id": "hDbyoU",
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-62142b5fc65ecd29"
+                      "branch": "jump-c4534a74b4cd49a6"
                     }
                   ]
                 }
@@ -1416954,11 +1417567,11 @@
               "steps": [
                 {
                   "type": "jump",
-                  "id": "MXRHaZ",
+                  "id": "KLO4wT",
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-43a7ac4ff521fc6d"
+                      "branch": "jump-b6a193a19bc1b8f5"
                     }
                   ]
                 }
@@ -1416969,11 +1417582,11 @@
               "steps": [
                 {
                   "type": "jump",
-                  "id": "xPRk62",
+                  "id": "-SGtam",
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-ac2b21d1afcad3a0"
+                      "branch": "jump-de76b5e8907219b6"
                     }
                   ]
                 }
@@ -1416982,7 +1417595,7 @@
           ]
         }
       ],
-      "jump-43a7ac4ff521fc6d": [
+      "jump-b6a193a19bc1b8f5": [
         {
           "player": "You're a genie, grant me a wish."
         },
@@ -1417032,8 +1417645,8 @@
                 },
                 {
                   "type": "jump",
-                  "reference": "previous",
-                  "id": "c-CM9F"
+                  "reference": "without",
+                  "id": "qRoB8e"
                 }
               ]
             },
@@ -1417042,11 +1417655,11 @@
               "steps": [
                 {
                   "type": "jump",
-                  "id": "KONgi_",
+                  "id": "U9b1gp",
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-62142b5fc65ecd29"
+                      "branch": "jump-c4534a74b4cd49a6"
                     }
                   ]
                 }
@@ -1417057,11 +1417670,11 @@
               "steps": [
                 {
                   "type": "jump",
-                  "id": "at7vlP",
+                  "id": "O75gAM",
                   "steps": [
                     {
                       "type": "call",
-                      "branch": "jump-0dd2c1de9b48a7c7"
+                      "branch": "jump-6a78f32057f1da63"
                     }
                   ]
                 }
@@ -1417089,7 +1417702,7 @@
           ]
         }
       ],
-      "jump-ac2b21d1afcad3a0": [
+      "jump-de76b5e8907219b6": [
         {
           "player": "Well I must be off now."
         },
@@ -1417105,7 +1417718,7 @@
           "type": "end"
         }
       ],
-      "jump-75873c8dbd8f4dec": [
+      "jump-bfc7a467e774298f": [
         {
           "player": "How am I meant to remove someone's soul?"
         },
@@ -1417119,8 +1417732,14 @@
         },
         {
           "type": "jump",
-          "reference": "previous",
-          "id": "k0dQwx"
+          "reference": "without",
+          "id": "mLxPID"
+        }
+      ],
+      "k1IpIb": [
+        {
+          "type": "call",
+          "branch": "jump-6adb543a4c31819e"
         }
       ]
     }

@@ -44,7 +44,7 @@
  *    The probability is an inference: the transcript and Quest Helper show both
  *    outcomes but no capture establishes the chance. The right boot supports the
  *    real Telekinetic Grab event; rejected grabs restore the ground item so it
- *    stays reclaimable. The cat branch (6GAow8) is unreachable and answers false.
+ *    stays reclaimable. Picking it up by hand plays the cat branch (6GAow8).
  *  - The consortium loop tracks one task at a time; +20 per ore delivery, +12 per bar
  *    delivery, -2 for cancelling or failing, +20 once for the Purple Pewter H.A.M. headstart.
  *    Wiki time limits: ore 10 minutes plus 1 a requested item, bars 10 plus 2 an item. Ours:
@@ -58,9 +58,6 @@
  *    authored, not captured retail choreography. Recordings3278/70 show optional
  *    Skip only; the current server's optional Skip policy is retained. Later
  *    statue/council scenes remain transcript prose.
- *  - The "[company name]" placeholder in spoken lines is filled, but option labels
- *    are not routed through the line hook, so the one option reading "Yes! Long
- *    live the [company name]!" keeps its wiki placeholder.
  */
 module.exports = function registerGiantDwarfQuest(api) {
   const { ActionDialogue, DialogueChainBuilder, Item, ItemIdentifiers, Location, MagicSpellbook,
@@ -282,7 +279,12 @@ module.exports = function registerGiantDwarfQuest(api) {
   const COINS_ITEM = ItemIdentifiers.COINS; // 995
   const SAPPHIRE_ITEM = ItemIdentifiers.SAPPHIRE; // 1607
   const COAL_ITEM = ItemIdentifiers.COAL; // 453
-  const LOGS_ITEM = ItemIdentifiers.LOGS; // 1511
+  // Vermundi's machine takes any ordinary logs (Wiki: not arctic pine, redwood or coloured logs).
+  const LOG_ITEMS = [
+    ItemIdentifiers.LOGS, ItemIdentifiers.OAK_LOGS, ItemIdentifiers.WILLOW_LOGS, ItemIdentifiers.TEAK_LOGS,
+    ItemIdentifiers.MAPLE_LOGS, ItemIdentifiers.MAHOGANY_LOGS, ItemIdentifiers.YEW_LOGS, ItemIdentifiers.MAGIC_LOGS,
+    ItemIdentifiers.ACHEY_TREE_LOGS,
+  ];
   const TINDERBOX_ITEM = ItemIdentifiers.TINDERBOX; // 590
   const IRON_BAR_ITEM = ItemIdentifiers.IRON_BAR; // 2351
   const REDBERRY_PIE_ITEM = ItemIdentifiers.REDBERRY_PIE; // 2325
@@ -562,16 +564,6 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (skills.getMaxLevel(Skill.THIEVING) < BOOT_THIEVING_LEVEL) missing.push(`${BOOT_THIEVING_LEVEL} Thieving`);
     if (player.getSpellbook?.() !== MagicSpellbook.NORMAL) missing.push("the standard spellbook");
     return missing;
-  }
-
-  function carriedWeight(player) {
-    let weight = 0;
-    for (const item of [...player.getInventory().getItems(), ...player.getEquipment().getItems()]) {
-      if (item?.getId?.() > 0 && item.getAmount?.() > 0) {
-        weight += (Number(item.getDefinition().getWeight()) || 0) * Number(item.getAmount());
-      }
-    }
-    return weight;
   }
 
   function wearingHamRobes(player) {
@@ -877,6 +869,12 @@ module.exports = function registerGiantDwarfQuest(api) {
    * Between a Rock... picks Hugi's talk from its start onwards, also once complete, so this
    * quest's question joins that menu instead of waiting for a talk that never comes.
    */
+  /** "npc-dialogue:menu": the "[company name]" blank in a director's option label. */
+  function fillCompanyOptions(notice) {
+    if (!notice.options?.some((option) => option.text?.includes("[company name]"))) return;
+    notice.options = notice.options.map((option) => ({ ...option, text: fillPlaceholders(notice.player, notice.npcId, option.text) }));
+  }
+
   function addLibrarianQuestion(notice) {
     if (notice.npcId !== LIBRARIAN_NPC_ID) return;
     const options = notice.options ?? [];
@@ -932,9 +930,9 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "ttjvy8":
         return !flag(player, LIBRARIAN_ATTRIBUTE) && !hasItem(player, BOOK_ITEM);
       case "QaXKTZ":
-        return !hasItem(player, BOOK_ITEM) && carriedWeight(player) > UNDER_WEIGHT_LIMIT;
+        return !hasItem(player, BOOK_ITEM) && player.getCarriedWeightGrams() > UNDER_WEIGHT_LIMIT;
       case "QoVouj":
-        return !hasItem(player, BOOK_ITEM) && carriedWeight(player) <= UNDER_WEIGHT_LIMIT;
+        return !hasItem(player, BOOK_ITEM) && player.getCarriedWeightGrams() <= UNDER_WEIGHT_LIMIT;
       case "4DpV4g":
         return hasItem(player, BOOK_ITEM);
       case "1rEz3k":
@@ -952,7 +950,7 @@ module.exports = function registerGiantDwarfQuest(api) {
       case "zBQbfw":
         return machineState(player) < MACHINE_LOADED;
       case "yrtfGJ":
-        return hasItem(player, COAL_ITEM) && hasItem(player, LOGS_ITEM);
+        return hasItem(player, COAL_ITEM) && LOG_ITEMS.some((id) => hasItem(player, id));
       case "29VfFc":
         return machineState(player) === MACHINE_LOADED;
       case "C3OZ1G":
@@ -1184,6 +1182,8 @@ module.exports = function registerGiantDwarfQuest(api) {
       return;
     }
     applyLineEffects(player, npcId, text);
+    const speaker = event.step?.speaker;
+    if (speaker?.includes("[company name]")) event.speakerName = fillPlaceholders(player, npcId, speaker);
     const filled = fillPlaceholders(player, npcId, text);
     if (filled !== text) event.text = filled;
   }
@@ -1964,19 +1964,20 @@ module.exports = function registerGiantDwarfQuest(api) {
     if (objectId !== SPINNING_MACHINE_OBJECT) return;
     // Vermundi: "Some coal and logs should do it! ... put them in the machine". Either item
     // used on the machine loads both; any other order used to fall through silently.
-    if (itemId === COAL_ITEM || itemId === LOGS_ITEM) {
+    if (itemId === COAL_ITEM || LOG_ITEMS.includes(itemId)) {
       if (stageOf(player) < STAGE_ITEMS || clothesState(player) < CLOTHES_BOOK) return;
       event.handled = true;
       if (machineState(player) >= MACHINE_LOADED) {
         player.sendMessage("The spinning machine already has coal and logs in it.");
         return;
       }
-      if (!hasItem(player, COAL_ITEM) || !hasItem(player, LOGS_ITEM)) {
+      const logs = LOG_ITEMS.includes(itemId) ? itemId : LOG_ITEMS.find((id) => hasItem(player, id));
+      if (!hasItem(player, COAL_ITEM) || !logs || !hasItem(player, logs)) {
         player.sendMessage("You need both some coal and some logs to fuel the spinning machine.");
         return;
       }
       player.getInventory().deleteNumber(COAL_ITEM, 1);
-      player.getInventory().deleteNumber(LOGS_ITEM, 1);
+      player.getInventory().deleteNumber(logs, 1);
       setMachineState(player, MACHINE_LOADED);
       player.sendMessage("You load the spinning machine with coal and logs.");
       return;
@@ -2065,6 +2066,9 @@ module.exports = function registerGiantDwarfQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== LEFT_BOOT_ITEM && groundItemId !== RIGHT_BOOT_ITEM) return;
+    // The cat guards only the boot on its table; one dropped elsewhere is an ordinary pickup.
+    const at = event.location;
+    if (groundItemId === RIGHT_BOOT_ITEM && (at?.x !== RIGHT_BOOT_TILE.getX() || at?.y !== RIGHT_BOOT_TILE.getY())) return;
     if (hasModelBit(player, MODEL_BOOTS) || hasItem(player, EXQUISITE_BOOTS_ITEM)) {
       event.handled = true;
       startTranscript(api, player, DROMUND_NPC_ID, PAGE, BOOTS_DONE_VARIANT);
@@ -2076,7 +2080,6 @@ module.exports = function registerGiantDwarfQuest(api) {
       return;
     }
     if (groundItemId === LEFT_BOOT_ITEM && hasItem(player, LEFT_BOOT_ITEM)) return;
-    if (groundItemId === RIGHT_BOOT_ITEM && hasItem(player, RIGHT_BOOT_ITEM)) return;
     if (groundItemId === LEFT_BOOT_ITEM) {
       if (skillLevel(player, Skill.THIEVING) < BOOT_THIEVING_LEVEL) {
         event.handled = true;
@@ -2090,9 +2093,9 @@ module.exports = function registerGiantDwarfQuest(api) {
       watchState.delete(player);
       return;
     }
-    const watching = Math.random() < 0.5;
-    bootCase.set(player, watching ? "los" : "clear");
-    if (watching) event.handled = true;
+    // The right boot never comes by hand: the cat guards it, only Telekinetic Grab through the window gets it.
+    event.handled = true;
+    bootCase.set(player, "inside");
     startTranscript(api, player, DROMUND_NPC_ID, PAGE, RIGHT_BOOT_VARIANT);
     bootCase.delete(player);
   }
@@ -2285,6 +2288,7 @@ module.exports = function registerGiantDwarfQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:action", handleAction);
   api.onCustomEvent("npc-dialogue:menu", addLibrarianQuestion);
+  api.onCustomEvent("npc-dialogue:menu", fillCompanyOptions);
   api.onCustomEvent("npc-dialogue:choice", handleChoice);
   api.onCustomEvent("npc-dialogue:line", handleLine);
   api.onCustomEvent("keldagrim-tasks:giver-held", keldagrimGiverHeld);

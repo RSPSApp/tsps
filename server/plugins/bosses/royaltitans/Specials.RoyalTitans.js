@@ -663,8 +663,7 @@ function blastPulse(session, id, ids) {
     if (!alive(player)) continue;
     const pos = tileOf(player);
     if (pos.x === safeAt.x && pos.y === safeAt.y) continue;
-    const damage = core.Misc.getRandom(Shared.BLAST_MAX);
-    if (damage <= 0) continue;
+    const damage = Shared.randomBetween(Shared.BLAST_MIN, Shared.BLAST_MAX);
     // The titan whose element the player's tile pulsed.
     Shared.hitPlayer(titanOfElement(session, grid.get(Shared.tileKey(pos.x, pos.y))), player, damage);
     CombatAchievements.avoidableDamage(player, damage, "blast");

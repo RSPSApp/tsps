@@ -898,13 +898,15 @@ test('planting without a seed dibber, or the sapling without a spade, is refused
 });
 
 /** Fishes with a fixed sequence of rolls; returns the tick the cast started. */
-async function castWith(t, rolls, { full = false } = {}) {
+async function castWith(t, rolls, { full = false, banked = false, finish = false } = {}) {
   const f = fixture(t, [3083, 3503, 0]);
   setStage(f, 40);
   const g = garden();
   g.vset(f.p, 977, 2);
   g.vset(f.p, 966, 1);
   f.p.getInventory().add(new core.Item(307, 1));
+  if (banked) f.p.getBank(0).setItem(0, new core.Item(6465, 1));
+  if (finish) quest.complete(f.p);
   if (full) for (let i = 0; i < 27; i++) f.p.getInventory().add(new core.Item(1511 + (i % 2) * 2, 1));
   const queue = [...rolls];
   const sung = [];
@@ -946,6 +948,30 @@ test('fishing the well: the catch clears varbit 966 and shows the ring in an ite
   assert.ok(dropped, 'the ring is on the player\'s tile');
   ItemOnGroundManager.deregister(dropped);
   assert.ok(cast !== undefined);
+});
+
+test('a ring in the well when the quest is done: the reward gives none, and fishing it back gives the one ring', async (t) => {
+  const { f } = await castWith(t, [0.01], { finish: true });
+  assert.equal(quest.isComplete(f.p), true);
+  assert.equal(f.amount(6465) + f.amount(4202), 0, 'no second ring while one is in the well');
+  f.step(8);
+  assert.equal(f.varbit(966), 0);
+  assert.equal(f.amount(6465), 1, 'the fished ring is theirs');
+});
+
+test('a ring in the well and another in the bank: fishing it back does not make a second', async (t) => {
+  const { f } = await castWith(t, [0.01], { banked: true });
+  f.step(8);
+  assert.equal(f.varbit(966), 0);
+  assert.equal(f.amount(6465), 0, 'none in the pack');
+  assert.equal(f.p.getBank(0).getAmount(6465), 1, 'the banked one is the player\'s ring');
+});
+
+test('the reward gives the ring when none is in the well', async (t) => {
+  const f = fixture(t, [3083, 3503, 0]);
+  setStage(f, 40);
+  quest.complete(f.p);
+  assert.equal(f.amount(6465), 1);
 });
 
 /** Stage 40 beside Bernald's vines with `items`, varbit 988 at `bernald`. */

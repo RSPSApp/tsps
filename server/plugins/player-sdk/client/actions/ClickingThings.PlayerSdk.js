@@ -120,7 +120,7 @@ class ActionsActionsClickingThings {
     return fail("timeout", "The warning screen did not close", { warning: warning.warning });
   }
 
-  /** Use an inventory item on a map object (a furnace, a range, a door), walking to it. */
+  /** Use an inventory item (a string is its whole name, a RegExp as written) on a map object (a furnace, a range, a door), walking to it. */
   async useItemOnLoc(item, target, { timeoutTicks = 30 } = {}) {
     const held = this._inv(item);
     if (!held) return fail("no_item", `No ${item} in the inventory`);
@@ -132,7 +132,7 @@ class ActionsActionsClickingThings {
     return ok(`Used ${held.name} on ${loc.name}: ${settled.result}`, { result: settled.result });
   }
 
-  /** Use an inventory item on an NPC, walking to it. */
+  /** Use an inventory item (a string is its whole name, a RegExp as written) on an NPC, walking to it. */
   async useItemOnNpc(item, target, { timeoutTicks = 30 } = {}) {
     const held = this._inv(item);
     if (!held) return fail("no_item", `No ${item} in the inventory`);
@@ -144,7 +144,7 @@ class ActionsActionsClickingThings {
     return ok(`Used ${held.name} on ${npc.name}: ${settled.result}`, { result: settled.result });
   }
 
-  /** Use one inventory item on another (a knife on logs, a needle on leather). */
+  /** Use one inventory item on another (a knife on logs, a needle on leather): a string is the whole name, a RegExp as written. */
   async useItemOnItem(item, other, { timeoutTicks = 10 } = {}) {
     const first = this._inv(item);
     const second = first && this._inv(other, (entry) => entry.slot !== first.slot);

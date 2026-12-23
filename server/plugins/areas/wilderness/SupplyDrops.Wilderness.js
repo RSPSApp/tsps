@@ -17,11 +17,15 @@ const { isRawFood } = require("../../skills/Cooking.plugin");
 
 const SUPPLY_DESPAWN_TICKS = 25; // 15 seconds
 
-/** How this item lies on the floor when a player drops it in the Wilderness, or null for an ordinary drop there. */
-function supplyFloor(core, itemId) {
+/** Food, raw food or a potion. */
+function isSupply(core, itemId) {
   const options = core.CacheDefinitions.getItem(itemId)?.inventoryActions ?? [];
-  const supply = options.includes("Eat") || options.includes("Drink") || isRawFood(itemId);
-  return supply ? { public: false, goesGlobal: false, despawnDelay: SUPPLY_DESPAWN_TICKS } : null;
+  return options.includes("Eat") || options.includes("Drink") || isRawFood(itemId);
 }
 
-module.exports = { supplyFloor };
+/** How this item lies on the floor when a player drops it in the Wilderness, or null for an ordinary drop there. */
+function supplyFloor(core, itemId) {
+  return isSupply(core, itemId) ? { public: false, goesGlobal: false, despawnDelay: SUPPLY_DESPAWN_TICKS } : null;
+}
+
+module.exports = { isSupply, supplyFloor };

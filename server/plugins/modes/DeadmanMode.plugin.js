@@ -59,6 +59,7 @@ module.exports = {
     load("Death");
     load("Gates");
     load("Drops");
+    load("GroundItems");
     load("Spells");
     load("Deposits");
   },

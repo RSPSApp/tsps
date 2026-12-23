@@ -1539,6 +1539,7 @@ module.exports = function registerSleepingGiantsQuest(api) {
     xpRewards: [{ skillId: Skill.SMITHING.getIndex(), amount: 6000, label: "Smithing" }],
     otherRewards: ["Access to the Giants'", "Foundry"],
     scrollItemId: PREFORM_ITEM_ID,
+    scrollItemZoom: 400,
     scrollItemPosition: [78, 128],
     completionJingleId: COMPLETION_JINGLE,
     journalAsSent: true,

@@ -45,7 +45,7 @@ What they settle:
 - **Preform:** Kovac's talk shows each tool's icon box; the preform uses stance sequences 7518/7520/7519.
 - **Cave and exit:** with the last step on tick S, the fade out is on S+2, the move on S+4 and the fade back in on S+5 (105403 and 105406); leaving lands at (3361, 3148).
 - **Chatboxes and heads:** Kovac's bits of speech build up in one chatbox over blank rows, as do the message boxes that end in "..."; each line has its recorded head.
-- **Journal and scroll:** the journal text, the preform model, the two reward lines and jingle 154.
+- **Journal and scroll:** the journal text, the preform model at zoom 400, the two reward lines and jingle 154.
 
 The lines the Wiki transcript lacks come from the dumper's reviewed correction for "Sleeping Giants". Until its export is imported into `npc-dialogues.json`, those talks fall back to the fuller transcript variants.
 

@@ -31,10 +31,14 @@ const I = core.ItemIdentifiers;
 const N = core.NpcIdentifiers;
 const O = core.ObjectIdentifiers;
 const VARP = 302;
+// Which monument holds the iron key differs per player; these tests put it north-east of the well (MONUMENT_5).
+const KEY_PLACE = 'priest-in-peril:key-monument';
+const NORTH_EAST = 4;
 const STAGE = 'quest.priest_in_peril.stage';
 const MONUMENT_WINDOW = 272;
 const MONUMENT_WINDOW_TEXT_UID = (MONUMENT_WINDOW << 16) | 7;
 const MONUMENT_WINDOW_ITEM_UID = (MONUMENT_WINDOW << 16) | 8;
+const MONUMENT_WINDOW_ITEM_ZOOM = 250;
 const MAIN_MODAL_TARGET_UID = (161 << 16) | 16;
 const CHATBOX_MODAL_TARGET_UID = (162 << 16) | 568;
 
@@ -50,7 +54,7 @@ runtime.startTranscript = (_api, player, npcId, page, variant, select) => {
 runtime.startDialogue = (_api, _player, _context, steps) => played.push({ steps });
 
 function makePlayer() {
-  const attrs = new Map();
+  const attrs = new Map([[KEY_PLACE, NORTH_EAST]]);
   const items = new Map();
   const configs = [];
   const xp = [];
@@ -108,6 +112,7 @@ function makePlayer() {
     getLocation: () => location,
     moveTo(next) { location = next; },
     sendMessage: noop,
+    getMovementQueue: () => ({ didMovePreviousCycle: () => false }), // standing still: no arrive delay
     getUsername: () => 'pip-test',
   };
 }
@@ -235,6 +240,7 @@ test('native Study opens 272, IF_CLOSE closes 161:16, and Study reopens it', asy
   const quest = runtime.getRegisteredQuests().find((entry) => entry.key === 'priest_in_peril');
   assert.ok(quest);
   quest.setStage(f.player, 40);
+  f.player.setAttribute(KEY_PLACE, NORTH_EAST);
   const location = new core.Location(3427, 9894, 0);
   const object = core.MapObjects.get(O.MONUMENT_5, location.clone(), null);
   assert.ok(object, 'the real cache MONUMENT_5 must exist at 3427,9894,0');
@@ -246,10 +252,10 @@ test('native Study opens 272, IF_CLOSE closes 161:16, and Study reopens it', asy
   const study = () => nativeSend(f, {
     type: 'object_option', id: object.getId(), x: 3427, y: 9894, action: 'Study',
   });
-  const text = 'Saradomin is the key that unlocks the mysteries of life.';
+  const text = 'Saradomin is the<br>key that unlocks<br>the mysteries<br>of life.';
   const open = encodeWidgetOpenSub(MAIN_MODAL_TARGET_UID, MONUMENT_WINDOW, 0);
   const setText = encodeWidgetSetText(MONUMENT_WINDOW_TEXT_UID, text);
-  const setItem = encodeWidgetSetItem(MONUMENT_WINDOW_ITEM_UID, I.IRON_KEY, 1);
+  const setItem = encodeWidgetSetItem(MONUMENT_WINDOW_ITEM_UID, I.IRON_KEY, MONUMENT_WINDOW_ITEM_ZOOM);
 
   f.frames.length = 0;
   await study();
@@ -356,10 +362,13 @@ test('the route sends live varp 302 values from start to completion', () => {
   assert.ok(h.object('Cell gate', 'Open', ...CELL_GATE));
   assert.equal(lastPlayed().variant, 'saving-drezel-and-the-world-talking-to-drezel-with-the-golden-key',
     'the locked gate\'s Open talks to Drezel through it');
-  assert.equal(h.useOn(I.GOLDEN_KEY, O.MONUMENT_4, 3423, 9884, 0), false, 'the south monument holds the needle');
+  assert.ok(h.useOn(I.GOLDEN_KEY, O.MONUMENT_4, 3423, 9884, 0));
+  assert.equal(player.inventory.getAmount(I.GOLDEN_KEY), 1, 'another monument does not take the key');
   assert.ok(h.useOn(I.GOLDEN_KEY, O.MONUMENT_5, 3427, 9894, 0));
   assert.equal(player.inventory.getAmount(I.GOLDEN_KEY), 0);
   assert.equal(player.inventory.getAmount(I.IRON_KEY), 1);
+  assert.deepEqual(player.anims.splice(0), [538]);
+  assert.deepEqual(player.sounds.splice(0), [[2582, 0]]);
 
   player.inventory.adds(I.BUCKET);
   assert.ok(h.useOn(I.BUCKET, ...WELL));
@@ -497,13 +506,13 @@ test('saves from before the cell and coffin stages keep their meaning', () => {
 
 test('in-quest monument Study opens the quest monument window for every inscription', () => {
   const inscriptions = [
-    [O.MONUMENT, 'Saradomin is the vessel that keeps us safe from harm.', I.GOLDEN_POT],
-    [O.MONUMENT_2, 'Saradomin is the hammer that crushes evil everywhere.', I.GOLDEN_HAMMER],
-    [O.MONUMENT_3, 'Saradomin is the delicate touch that brushes us with love.', I.GOLDEN_FEATHER],
-    [O.MONUMENT_4, 'Saradomin is the needle that binds our lives together.', I.GOLDEN_NEEDLE],
-    [O.MONUMENT_5, 'Saradomin is the key that unlocks the mysteries of life.', I.IRON_KEY],
-    [O.MONUMENT_6, 'Saradomin is the spark that lights the fire in our hearts.', I.GOLDEN_TINDERBOX],
-    [O.MONUMENT_7, 'Saradomin is the light that shines throughout our lives.', I.GOLDEN_CANDLE],
+    [O.MONUMENT, 'Saradomin is the<br>vessel that<br>keeps us safe<br>from harm.', I.GOLDEN_POT],
+    [O.MONUMENT_2, 'Saradomin is the<br>hammer that<br>crushes evil<br>everywhere.', I.GOLDEN_HAMMER],
+    [O.MONUMENT_3, 'Saradomin is the<br>delicate touch<br>that brushes us<br>with love.', I.GOLDEN_FEATHER],
+    [O.MONUMENT_4, 'Saradomin is the<br>needle that binds<br>our lives<br>together.', I.GOLDEN_NEEDLE],
+    [O.MONUMENT_5, 'Saradomin is the<br>key that unlocks<br>the mysteries<br>of life.', I.IRON_KEY],
+    [O.MONUMENT_6, 'Saradomin is the<br>spark that lights<br>the fire in<br>our hearts.', I.GOLDEN_TINDERBOX],
+    [O.MONUMENT_7, 'Saradomin is the<br>light that shines<br>throughout<br>our lives.', I.GOLDEN_CANDLE],
   ];
   for (const [objectId, text, emblem] of inscriptions) {
     const h = harness();
@@ -511,7 +520,7 @@ test('in-quest monument Study opens the quest monument window for every inscript
     h.object('Monument', 'Study', objectId, 3423, 9890, 0);
     assert.deepEqual(h.player.interfaces, [MONUMENT_WINDOW], `monument ${objectId} opens 272`);
     assert.deepEqual(h.player.strings, [[MONUMENT_WINDOW_TEXT_UID, text]], 'only 272:7 gets the inscription');
-    assert.deepEqual(h.player.itemsOnInterfaces, [[MONUMENT_WINDOW_ITEM_UID, emblem, 1]],
+    assert.deepEqual(h.player.itemsOnInterfaces, [[MONUMENT_WINDOW_ITEM_UID, emblem, MONUMENT_WINDOW_ITEM_ZOOM]],
       `monument ${objectId} shows its canonical emblem on 272:8`);
     assert.deepEqual(h.player.statements, [], 'in-quest Study does not use messagebox 229');
   }
@@ -523,8 +532,8 @@ test('monuments guard their items until the coffin is sealed and give one souven
   h.object('Monument', 'Study', O.MONUMENT_5, 3427, 9894, 0);
   assert.deepEqual(h.player.interfaces, [MONUMENT_WINDOW]);
   assert.deepEqual(h.player.strings.at(-1),
-    [MONUMENT_WINDOW_TEXT_UID, 'Saradomin is the key that unlocks the mysteries of life.']);
-  assert.deepEqual(h.player.itemsOnInterfaces.at(-1), [MONUMENT_WINDOW_ITEM_UID, I.IRON_KEY, 1]);
+    [MONUMENT_WINDOW_TEXT_UID, 'Saradomin is the<br>key that unlocks<br>the mysteries<br>of life.']);
+  assert.deepEqual(h.player.itemsOnInterfaces.at(-1), [MONUMENT_WINDOW_ITEM_UID, I.IRON_KEY, MONUMENT_WINDOW_ITEM_ZOOM]);
   h.player.inventory.adds(I.HAMMER, 2);
   assert.ok(h.useOn(I.HAMMER, O.MONUMENT_2, 3423, 9895, 0));
   assert.equal(h.player.inventory.getAmount(I.GOLDEN_HAMMER), 1);

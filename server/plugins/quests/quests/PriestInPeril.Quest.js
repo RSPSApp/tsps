@@ -24,6 +24,7 @@ module.exports = function registerPriestInPerilQuest(api) {
     Sounds, Sound,
   } = api.core;
   const { registerQuest, startTranscript, startDialogue, refreshQuestList } = require("../QuestRuntime");
+  const { afterArrival, ignoreInputWhenDue } = require("../../objects/ArriveDelay");
 
   const PAGE = "Priest in Peril";
   const DREZEL_PAGE = "Drezel";
@@ -113,7 +114,7 @@ module.exports = function registerPriestInPerilQuest(api) {
   const ESSENCE_HANDED_ATTRIBUTE = "priest-in-peril:essence-handed-in";
   /** How many times Drezel has blessed water: his "first time" lines follow the first blessing. */
   const BLESSINGS_ATTRIBUTE = "priest-in-peril:blessings";
-  /** Bit per monument (MONUMENTS index) whose golden souvenir has been swapped out. */
+  /** Bit per monument item (MONUMENTS) whose golden souvenir has been swapped out. */
   const SOUVENIRS_ATTRIBUTE = "priest-in-peril:souvenirs";
   /** Transcript message shown only below the recommended combat level. */
   const COMBAT_WARNING_STEP_ID = "gtY6Dq";
@@ -143,30 +144,42 @@ module.exports = function registerPriestInPerilQuest(api) {
   const DOOR_ANSWERED_ATTRIBUTE = "priest-in-peril:door-answered";
 
   /**
-   * The seven monuments around the well. Positions from the cache, items from the
-   * wiki's golden item pages (west pot, north hammer, east feather, south needle,
-   * south-east tinderbox, north-west candle; the north-east one holds the iron key).
+   * What the seven monuments around the well hold: the iron key and six golden items, always in this order around
+   * MONUMENT_OBJECT_IDS. Which monument the key is on differs from player to player (see keyPlace). The words and
+   * their line breaks are live's; `bit` is the item's own in SOUVENIRS_ATTRIBUTE.
    */
   const MONUMENTS = [
-    { id: ObjectIdentifiers.MONUMENT, name: "pot", items: [ItemIdentifiers.POT], golden: ItemIdentifiers.GOLDEN_POT,
-      study: "Saradomin is the vessel that keeps us safe from harm." },
-    { id: ObjectIdentifiers.MONUMENT_2, name: "hammer", items: [ItemIdentifiers.HAMMER], golden: ItemIdentifiers.GOLDEN_HAMMER,
-      study: "Saradomin is the hammer that crushes evil everywhere." },
-    { id: ObjectIdentifiers.MONUMENT_3, name: "feather", items: [ItemIdentifiers.FEATHER], golden: ItemIdentifiers.GOLDEN_FEATHER,
-      study: "Saradomin is the delicate touch that brushes us with love." },
-    { id: ObjectIdentifiers.MONUMENT_4, name: "needle", items: [ItemIdentifiers.NEEDLE], golden: ItemIdentifiers.GOLDEN_NEEDLE,
-      study: "Saradomin is the needle that binds our lives together." },
-    { id: ObjectIdentifiers.MONUMENT_5, name: "key", key: true,
-      study: "Saradomin is the key that unlocks the mysteries of life." },
-    { id: ObjectIdentifiers.MONUMENT_6, name: "tinderbox", items: [ItemIdentifiers.TINDERBOX], golden: ItemIdentifiers.GOLDEN_TINDERBOX,
-      study: "Saradomin is the spark that lights the fire in our hearts." },
-    { id: ObjectIdentifiers.MONUMENT_7, name: "candle", items: [ItemIdentifiers.CANDLE, ItemIdentifiers.LIT_CANDLE],
-      golden: ItemIdentifiers.GOLDEN_CANDLE, study: "Saradomin is the light that shines throughout our lives." },
+    { name: "key", key: true,
+      study: "Saradomin is the<br>key that unlocks<br>the mysteries<br>of life." },
+    { name: "tinderbox", items: [ItemIdentifiers.TINDERBOX], golden: ItemIdentifiers.GOLDEN_TINDERBOX, bit: 1 << 5,
+      study: "Saradomin is the<br>spark that lights<br>the fire in<br>our hearts." },
+    { name: "candle", items: [ItemIdentifiers.CANDLE, ItemIdentifiers.LIT_CANDLE], golden: ItemIdentifiers.GOLDEN_CANDLE,
+      bit: 1 << 6, study: "Saradomin is the<br>light that shines<br>throughout<br>our lives." },
+    { name: "pot", items: [ItemIdentifiers.POT], golden: ItemIdentifiers.GOLDEN_POT, bit: 1 << 0,
+      study: "Saradomin is the<br>vessel that<br>keeps us safe<br>from harm." },
+    { name: "hammer", items: [ItemIdentifiers.HAMMER], golden: ItemIdentifiers.GOLDEN_HAMMER, bit: 1 << 1,
+      study: "Saradomin is the<br>hammer that<br>crushes evil<br>everywhere." },
+    { name: "feather", items: [ItemIdentifiers.FEATHER], golden: ItemIdentifiers.GOLDEN_FEATHER, bit: 1 << 2,
+      study: "Saradomin is the<br>delicate touch<br>that brushes us<br>with love." },
+    { name: "needle", items: [ItemIdentifiers.NEEDLE], golden: ItemIdentifiers.GOLDEN_NEEDLE, bit: 1 << 3,
+      study: "Saradomin is the<br>needle that binds<br>our lives<br>together." },
   ];
+  /** The monuments themselves: west, north, east, south, north-east, south-east and north-west of the well. */
+  const MONUMENT_OBJECT_IDS = [
+    ObjectIdentifiers.MONUMENT, ObjectIdentifiers.MONUMENT_2, ObjectIdentifiers.MONUMENT_3, ObjectIdentifiers.MONUMENT_4,
+    ObjectIdentifiers.MONUMENT_5, ObjectIdentifiers.MONUMENT_6, ObjectIdentifiers.MONUMENT_7,
+  ];
+  /** Which of MONUMENT_OBJECT_IDS holds the player's iron key; -1 until it is drawn. */
+  const KEY_PLACE_ATTRIBUTE = "priest-in-peril:key-monument";
+  /** The key swap plays human_opencupboard and the pick-up sound. */
+  const KEY_SWAP_SEQ_ID = 538;
+  const KEY_SWAP_SOUND_ID = 2582;
 
   const MONUMENT_WINDOW_GROUP_ID = 272;
   const MONUMENT_WINDOW_TEXT_UID = (MONUMENT_WINDOW_GROUP_ID << 16) | 7;
   const MONUMENT_WINDOW_ITEM_UID = (MONUMENT_WINDOW_GROUP_ID << 16) | 8;
+  /** The emblem's zoom, passed in the count field. */
+  const MONUMENT_WINDOW_ITEM_ZOOM = 250;
 
   const NORTH_TRAPDOOR_LOCATION = { x: 3405, y: 3507, z: 0 };
   const CHURCH_TRAPDOOR_LOCATION = { x: 3422, y: 3485, z: 0 };
@@ -264,7 +277,7 @@ module.exports = function registerPriestInPerilQuest(api) {
       .sendInterface(MONUMENT_WINDOW_GROUP_ID)
       .sendString(monument.study, MONUMENT_WINDOW_TEXT_UID)
       .sendItemOnInterfaces(MONUMENT_WINDOW_ITEM_UID,
-        monument.key ? IRON_KEY_ITEM_ID : monument.golden, 1);
+        monument.key ? IRON_KEY_ITEM_ID : monument.golden, MONUMENT_WINDOW_ITEM_ZOOM);
   }
 
   function showItemStatement(player, itemId, text) {
@@ -1011,8 +1024,23 @@ module.exports = function registerPriestInPerilQuest(api) {
     return true;
   }
 
-  function monumentFor(objectId) {
-    return MONUMENTS.find((monument) => monument.id === objectId) ?? null;
+  /**
+   * The monument with this player's iron key. Recordings have it north-west (b63de824 tick 1180), east (ff298b27
+   * tick 18415, cd06b7e1 tick 1107), south-east (fe1eb0e6 tick 1130), south (fa1a85db tick 20800, 6128eda8 tick 1390)
+   * and west (e17eda3c tick 8508), and it stays put for the player.
+   * When live draws it is not known; ours does the first time a monument is used in the quest.
+   */
+  function keyPlace(player) {
+    const saved = player.getAttribute(KEY_PLACE_ATTRIBUTE);
+    if (Number.isInteger(saved) && saved >= 0 && saved < MONUMENTS.length) return saved;
+    const place = Math.floor(Math.random() * MONUMENTS.length);
+    player.setAttribute(KEY_PLACE_ATTRIBUTE, place);
+    return place;
+  }
+
+  function monumentFor(player, objectId) {
+    const place = MONUMENT_OBJECT_IDS.indexOf(objectId) - keyPlace(player);
+    return MONUMENTS[(place + MONUMENTS.length) % MONUMENTS.length];
   }
 
   /** The monuments hold their items until the blessed water seals the coffin. */
@@ -1020,28 +1048,28 @@ module.exports = function registerPriestInPerilQuest(api) {
     return quest.getStage(player) < STAGE_VAMPYRE_SEALED;
   }
 
+  /** Study acts a tick after the arrival when the player has just walked up, as every use of a monument does. */
   function studyMonument(event) {
-    const monument = monumentFor(event.objectId);
-    if (!monument) return false;
-    const { player } = event;
-    if (quest.isStarted(player) && monumentsGuarded(player)) {
-      showMonumentWindow(player, monument);
-    } else {
-      showStatement(player, "A monument dedicated to the fallen.");
-    }
+    if (!MONUMENT_OBJECT_IDS.includes(event.objectId)) return false;
+    const { player, objectId } = event;
+    afterArrival(api.core, player, () => {
+      if (quest.isStarted(player) && monumentsGuarded(player)) showMonumentWindow(player, monumentFor(player, objectId));
+      else showStatement(player, "A monument dedicated to the fallen.");
+    });
     return true;
   }
 
   function takeFromMonument(event) {
-    const monument = monumentFor(event.objectId);
-    if (!monument) return false;
-    const { player } = event;
-    if (!quest.isStarted(player) || !monumentsGuarded(player)) {
-      showStatement(player, "It would be wrong to dishonour this monument.");
-      return true;
-    }
-    player.sendMessage(`You try to take the ${monument.name} from the monument but a holy power stops you!`);
-    player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1, HitMask.RED)]);
+    if (!MONUMENT_OBJECT_IDS.includes(event.objectId)) return false;
+    const { player, objectId } = event;
+    afterArrival(api.core, player, () => {
+      if (!quest.isStarted(player) || !monumentsGuarded(player)) {
+        showStatement(player, "It would be wrong to dishonour this monument.");
+        return;
+      }
+      player.sendMessage(`You try to take the ${monumentFor(player, objectId).name} from the monument but a holy power stops you!`);
+      player.getCombat().getHitQueue().addPendingDamage([new HitDamage(1, HitMask.RED)]);
+    });
     return true;
   }
 
@@ -1050,8 +1078,17 @@ module.exports = function registerPriestInPerilQuest(api) {
   }
 
   function useItemOnMonument(player, objectId, itemId) {
-    const monument = monumentFor(objectId);
-    if (!monument || !quest.isStarted(player) || !monumentsGuarded(player)) return false;
+    if (!MONUMENT_OBJECT_IDS.includes(objectId) || !quest.isStarted(player) || !monumentsGuarded(player)) return false;
+    afterArrival(api.core, player, () => {
+      // The coffin may be sealed, or the item gone, since the click.
+      if (!monumentsGuarded(player) || !held(player, itemId)) return;
+      if (!swapAtMonument(player, monumentFor(player, objectId), itemId)) player.sendMessage("Nothing interesting happens.");
+    });
+    return true;
+  }
+
+  /** False when the monument has no use for the item. */
+  function swapAtMonument(player, monument, itemId) {
     const inventory = player.getInventory();
     if (monument.key) {
       if (itemId === GOLDEN_KEY_ITEM_ID) {
@@ -1061,7 +1098,9 @@ module.exports = function registerPriestInPerilQuest(api) {
         }
         inventory.deleteNumber(GOLDEN_KEY_ITEM_ID, 1);
         inventory.adds(IRON_KEY_ITEM_ID, 1);
-        showSwap(player, GOLDEN_KEY_ITEM_ID, IRON_KEY_ITEM_ID, "You swap your Golden key for the iron key.");
+        player.performAnimation(new Animation(KEY_SWAP_SEQ_ID));
+        Sounds.sendSound(player, new Sound(KEY_SWAP_SOUND_ID, 1, 0, 0));
+        showSwap(player, GOLDEN_KEY_ITEM_ID, IRON_KEY_ITEM_ID, "You swap the golden key for the iron key.");
         return true;
       }
       if (itemId === IRON_KEY_ITEM_ID) {
@@ -1070,7 +1109,7 @@ module.exports = function registerPriestInPerilQuest(api) {
       }
       return false;
     }
-    const bit = 1 << MONUMENTS.indexOf(monument);
+    const { bit } = monument;
     if (itemId === monument.golden) {
       sayAsPlayer(player, `You know... I think I'd rather keep the valuable solid gold ${monument.name}.`);
       return true;
@@ -1164,9 +1203,11 @@ module.exports = function registerPriestInPerilQuest(api) {
   api.persistAttribute(ESSENCE_HANDED_ATTRIBUTE, 0);
   api.persistAttribute(BLESSINGS_ATTRIBUTE, 0);
   api.persistAttribute(SOUVENIRS_ATTRIBUTE, 0);
+  api.persistAttribute(KEY_PLACE_ATTRIBUTE, -1);
   api.persistAttribute(MAUSOLEUM_GATE_UNLOCKED_ATTRIBUTE, false);
   api.persistAttribute(AWAITING_BLESSING_ATTRIBUTE, false);
 
+  ignoreInputWhenDue(api);
   api.registerArea(new GuardianRoomArea([GUARDIAN_ROOM]));
   api.onNpcDialogueVariant(selectVariant);
   api.onNpcDialogueCondition(answerCondition);

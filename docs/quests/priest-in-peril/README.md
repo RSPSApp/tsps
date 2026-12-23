@@ -136,10 +136,8 @@ Newest first.
   window, text target, item target and close path (scripts 227/228/29 and the global IF_CLOSE
   close); no raw model id, camera, animation or timing is invented. The after-quest Study
   text and the Take-from refusal stay in the 229 messagebox, matching primary capture #365.
-  There is no live in-quest packet capture, and `Transcript:Monument` uses the Wiki's `tbox` (documented
-  as the chatbox template), so this is a cache + user-report inference for the reported wrong
-  window, not full OSRS parity. The live 272 artwork, post-swap emblem and item camera angles
-  remain unverified. References #2207.
+  It was a cache and user-report inference then; recordings read on 2026-12-23 confirm the window, the words and the
+  emblems (see the key monument below). References #2207.
 - **fixed** The temple's large doors stayed open after a quester used them (Doors keeps
   them open), so a player who hadn't started the quest could walk in. Live swings them shut
   two ticks later (rsprox.net #365). The quest walked the player through instead: from stage 30, or
@@ -180,10 +178,23 @@ Newest first.
   61. Old saves keep their meaning (an old 50 maps to 8). Fixed in #1817.
 - **fixed** Any monk kill put a golden key in the inventory, and an unreachable monk
   "Talk-to" hook handed one out. Removed in #1817.
-- **open** The Wiki contradicts itself on the key monument: the Iron key and Golden key pages
-  say south, but the Monument infobox and all six golden item pages put the needle south and
-  the key north-east (3497). This plugin follows the seven. No capture uses a key on a
-  monument, and the cache has no item decoration on them to tell.
+- **fixed (live capture, 2026-12-23)** The iron key is not on the same monument for everyone. The seven items always
+  follow each other in the same order around the monuments' ids, 3493 to 3499 (key, tinderbox, candle, pot, hammer,
+  feather, needle), and the player's own arrangement says where the key is: north-west in rsprox.com recording
+  b63de824bdba4e69aa92d65753388aa8 (all seven studied, ticks 1137 to 1171; swap at tick 1180) and
+  3fcb0403010546d3b54fd899e04a13cc (ticks 11053 to 11060), east in
+  ff298b272aa3422bacb43862f3a02bec (ticks 18376 to 18415) and cd06b7e1b28f4a0b89f455018a1cbbd6 (tick 1107), south-east in
+  fe1eb0e6708f4afc83d109e92ec258de (tick 1130), south in fa1a85db5eac42f38cefcc2750ca4b91 (six studied, ticks 20674 to
+  20791; swap at tick 20800) and 6128eda81d784b418a1c97bb20e92d65 (five studied, ticks 1286 to 1381; swap at tick 1390),
+  west in e17eda3ce5a24aaea111ee7aba5d8353 (six studied, ticks 8448 to 8501;
+  swap at tick 8508). That is also why the Wiki's pages disagree: the arrangement of its golden
+  item pages, key north-east, fits the same order. **Ours:** the place is drawn, all seven alike, the first time a
+  monument is used in the quest, and saved; when live draws it is not known. Study opens its window with live's line
+  breaks and emblem zoom (250), and Study, Take-from and every item used on a monument act two ticks after the last step,
+  or at once for a player standing there. The swap plays 538 and sound 2582 and says "You swap the golden key for the iron
+  key."; on another monument the key gives "Nothing interesting happens.". Take-from and items other than the golden key
+  are in no public recording read, and follow the same timing by inference. Covered by
+  `tests/priest-in-peril-monuments.test.cjs`.
 - **resolved (2026-11-06)** The earlier note that Mysterious Voice 2's lines show under
   Mysterious Voice's name no longer holds: the transcript's speaker names are used and the
   2026-11-02 recording gave the speakers and heads (see the chat-head finding above).

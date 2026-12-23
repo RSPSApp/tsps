@@ -161,12 +161,12 @@ function braceletDeathDrop(event) {
   const id = event.item?.getId?.();
   if (id !== ITEMS.BRACELET_CHARGED || !event.shouldDropItems) return;
   event.handled = true;
+  const { core } = Revenants;
   const killer = event.killer?.isPlayer?.() ? event.killer.getAsPlayer() : null;
-  if (!killer || killer === event.player) {
+  if (!core.PlayerDeathTask.costsAsPvp(event.player, killer)) {
     event.extraDrops.push(event.item);
     return;
   }
-  const { core } = Revenants;
   const ether = emptyForDeathDrop(event.item);
   const drops = [new core.Item(ITEMS.BRACELET_UNCHARGED, 1)];
   if (ether > 0) drops.push(new core.Item(ITEMS.ETHER, ether));

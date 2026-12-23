@@ -147,10 +147,23 @@ From the user's capture 20261110T110141-5ab63b4 (revision 242, start to finish).
   t13218) and four (t18723, t18727), with the camera a tick before. This server is not told when the map is built, so ours
   is always the fewest of these six, two and four; a slower client sees the light early. The revision 242 capture was
   quicker, one and three (1584-1585, 1418-1421).
-- **Telescope (1604-1618):** "You look through the telescope." and 6849; two ticks later observatory_scopelooked
-  (3836) and interface 552 with the sign's model on 552:7 (27059 for Taurus). The other signs' models were matched
-  to the Wiki's star chart images: Aquarius 27064, Capricorn 27061, Sagittarius 27056, Scorpio 27055, Libra 27057,
-  Virgo 27060, Leo 27058, Cancer 27067, Gemini 27068, Aries 27066, Pisces 27062.
+- **Telescope (1604-1618):** View walks the player, never running, to 2439,3160 and turns them to its middle
+  (2441,3161); three ticks after the click takes effect come "You look through the telescope." and 6849, and two ticks
+  after that observatory_scopelooked (3836) and interface 552. `busy` (12393) is on from the tick the action
+  starts, three before the look, for a player who has just walked up (6fda120d t1731, 2a59f747 t1884, 077a870d t10405,
+  3feb9315 t18915), a tick later for one already there (76224f49 t13423, 36c98a27 t9509), until the interface closes, and a second click on the way is ignored ([6fda120d
+  t1731-1734](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1723&to=1746#t1731), [2a59f747
+  t1884-1887](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1876&to=1899#t1884)). Six
+  recordings agree: [6fda120d
+  t1731-1736](https://rsprox.com/recordings/6fda120df59944eb819955286a075c63/?from=1723&to=1748#t1731), [76224f49
+  t13422-13427](https://rsprox.com/recordings/76224f498a3f477ba7cd59ff7be580f8/?from=13414&to=13439#t13422), [3feb9315
+  t18915-18920](https://rsprox.com/recordings/3feb9315596347b8b5c75fbf3080178d/?from=18907&to=18932#t18915), [36c98a27
+  t9508-9513](https://rsprox.com/recordings/36c98a27a4b94de0876a59342c1129e2/?from=9500&to=9525#t9508), [077a870d
+  t10405-10410](https://rsprox.com/recordings/077a870d54774c10ab03f6426de8bc2b/?from=10397&to=10422#t10405), [2a59f747
+  t1884-1889](https://rsprox.com/recordings/2a59f747c2a14bbb8db78e853b8a30cb/?from=1876&to=1901#t1884). The sign's
+  model is on 552:7: Taurus 27059, Capricorn 27061, Cancer 27067, Scorpio 27055 and Pisces 27062 are recorded; the
+  other signs' models were matched to the Wiki's star chart images: Aquarius 27064, Sagittarius 27056, Libra 27057,
+  Virgo 27060, Leo 27058, Gemini 27068, Aries 27066.
 - **Ending (1638-1644):** the reward and varp 112 = 7 arrive with "By Saradomin's earlobes!"; the scroll after
   the last line.
 

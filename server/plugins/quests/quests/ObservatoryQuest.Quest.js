@@ -194,6 +194,15 @@ module.exports = function registerObservatoryQuest(api) {
   const SOUND = { chestOpen: 52, chestClose: 51 };
 
   const TELESCOPE_INTERFACE = 552; // qip_obs_telescope
+  /** Where the player looks through it from, and what they turn to: its middle (all five recordings, docs README). */
+  const TELESCOPE_TILE = { x: 2439, y: 3160, z: 1 };
+  const TELESCOPE_MIDDLE = { x: 2441, y: 3161, z: 1 };
+  /** Ticks from View to the turn to its middle, to the look, and from the look to the stars. */
+  const TELESCOPE_TURN_TICKS = 2;
+  const TELESCOPE_LOOK_TICKS = 3;
+  const TELESCOPE_STARS_TICKS = 2;
+  /** Ours: a walk to the tile that takes longer than this is given up. */
+  const TELESCOPE_WALK_LIMIT = 12;
   const TELESCOPE_STARS = (TELESCOPE_INTERFACE << 16) | 7;
   const MAINMODAL_OPEN_SCRIPT = 2524; // toplevel_mainmodal_open
   /** cws_warning_9 (560): "Low level players beware." */
@@ -965,27 +974,84 @@ module.exports = function registerObservatoryQuest(api) {
     request.handled = true;
   }
 
+  /** Players on their way to the telescope or looking through it, until the stars open: their clicks are ignored. */
+  const viewing = new WeakSet();
+  const atTelescope = (player) => player.getLocation().equals(new Location(TELESCOPE_TILE.x, TELESCOPE_TILE.y, TELESCOPE_TILE.z));
+
   /**
-   * View: the message and animation on arrival; two ticks later the telescope's interface with
-   * the player's constellation (ticks 1604-1606), and observatory_scopelooked the first time.
+   * View (rsprox.com 36c98a27 t9508-9513; four more in the docs README): the player walks, never runs, to the telescope's
+   * west side, turns to its middle after two ticks and looks through it after three, and two ticks later its interface
+   * opens with their constellation. `busy` is on until the interface closes: from the action's own tick for a player who has
+   * just walked up (6fda120d t1731, look t1734; 2a59f747, 077a870d, 3feb9315), a tick later for one who stood there.
    */
   function viewTelescope(player) {
-    const stage = quest.getStage(player);
-    if (stage < STAGE_TELESCOPE) return false;
-    const sign = ensureSign(player);
-    player.sendMessage(MESSAGES.lookThroughScope);
-    player.performAnimation(new Animation(ANIM.lookThroughScope));
-    later(player, 2, () => {
-      if (stage === STAGE_TELESCOPE) {
-        player.setAttribute(VIEWED_ATTRIBUTE, true);
-        player.getPacketSender().sendVarbit(VARBIT_SCOPE_LOOKED, 1);
-      }
-      const sender = player.getPacketSender();
-      sender.sendInterfaceRawModel(TELESCOPE_STARS, sign.model);
-      sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [0, 0]);
-      sender.sendInterface(TELESCOPE_INTERFACE);
-    });
+    if (quest.getStage(player) < STAGE_TELESCOPE) return false;
+    if (viewing.has(player)) return true;
+    const walkedUp = player.getMovementQueue().didMovePreviousCycle();
+    ArriveDelay.afterArrival(api.core, player, () => walkToTelescope(player, walkedUp));
     return true;
+  }
+
+  /** The task is keyed to itself: whatever cancels the player's own tasks would leave every click ignored. */
+  function walkToTelescope(player, walkedUp) {
+    if (viewing.has(player)) return;
+    viewing.add(player);
+    const queue = player.getMovementQueue();
+    queue.setClickRunOverride(false);
+    queue.walkToTile(new Location(TELESCOPE_TILE.x, TELESCOPE_TILE.y, TELESCOPE_TILE.z), () => {});
+    const sender = player.getPacketSender();
+    let ticks = 0, lookedAt = 0;
+    if (walkedUp) sender.sendVarbit(VARBIT_BUSY, 1);
+    const task = new api.core.Task(1, {});
+    const leave = () => {
+      task.stop();
+      viewing.delete(player);
+      sender.sendVarbit(VARBIT_BUSY, 0);
+    };
+    task.execute = () => {
+      if (player.isRegistered?.() === false) {
+        task.stop();
+        viewing.delete(player);
+        return;
+      }
+      ticks++;
+      const there = atTelescope(player);
+      // Ours: killed, or moved away by something other than a click, the player sees no stars.
+      if (player.isDyingReturn?.() || player.getHitpoints() <= 0 || (lookedAt && !there) || (!there && ticks > TELESCOPE_WALK_LIMIT)) return leave();
+      if (ticks === 1 && !walkedUp) sender.sendVarbit(VARBIT_BUSY, 1);
+      if (ticks === TELESCOPE_TURN_TICKS) player.setPositionToFace(new Location(TELESCOPE_MIDDLE.x, TELESCOPE_MIDDLE.y, TELESCOPE_MIDDLE.z));
+      if (!lookedAt && there && ticks >= TELESCOPE_LOOK_TICKS) {
+        lookedAt = ticks;
+        player.setPositionToFace(new Location(TELESCOPE_MIDDLE.x, TELESCOPE_MIDDLE.y, TELESCOPE_MIDDLE.z));
+        player.sendMessage(MESSAGES.lookThroughScope);
+        player.performAnimation(new Animation(ANIM.lookThroughScope));
+      } else if (lookedAt && ticks === lookedAt + TELESCOPE_STARS_TICKS) {
+        task.stop();
+        viewing.delete(player);
+        showStars(player);
+      }
+    };
+    TaskManager.submit(task);
+  }
+
+  /** The telescope's interface with the player's constellation, and observatory_scopelooked the first time. */
+  function showStars(player) {
+    const sender = player.getPacketSender();
+    if (quest.getStage(player) === STAGE_TELESCOPE) {
+      player.setAttribute(VIEWED_ATTRIBUTE, true);
+      sender.sendVarbit(VARBIT_SCOPE_LOOKED, 1);
+    }
+    sender.sendInterfaceRawModel(TELESCOPE_STARS, ensureSign(player).model);
+    sender.sendInterfaceScript(MAINMODAL_OPEN_SCRIPT, [0, 0]);
+    sender.sendInterface(TELESCOPE_INTERFACE);
+  }
+
+  function ignoreClicksWhileViewing(input) {
+    if (viewing.has(input.player)) input.handled = true;
+  }
+
+  function telescopeClosed({ player, interfaceId }) {
+    if (interfaceId === TELESCOPE_INTERFACE) player.getPacketSender().sendVarbit(VARBIT_BUSY, 0);
   }
 
   function telescopeClose(event) {
@@ -1060,6 +1126,8 @@ module.exports = function registerObservatoryQuest(api) {
   api.onCustomEvent("door:toggle", handleKitchenGate);
   api.onInterfaceActionClick(telescopeClose);
   api.onItemOnItem(handleItemOnItem);
+  api.onCustomEvent("player:world-input", ignoreClicksWhileViewing);
+  api.onCustomEvent("interface:closed", telescopeClosed);
   api.onObjectInteraction(handleObjectInteraction);
   api.onPlayerLogin(handleLogin);
   ArriveDelay.ignoreInputWhenDue(api);

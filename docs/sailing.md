@@ -354,13 +354,21 @@ Bounty tasks, Repair kits).
   animation, as captured): hit by a player on their boat, or near one when aggressive (krakens and
   every shark but the bull shark, Wiki; ours: 8 tiles), a
   creature takes the boat as its target, never the player. It comes over the water to its reach of
-  the hull (ours: birds 4 tiles as the captured osprey, krakens 6, the rest beside it) and attacks
+  the hull (ours: birds 4 tiles as the captured osprey, the veiled kraken 6, the rest beside it) and attacks
   every attack speed ticks: its attack animation and sound (osprey 13233/10925, tern 13237/10936,
   rays 10933, frigatebird 10915, mogre 10802, dolphin 10912; sharks silent), then a tick later
   (captured) a roll against the hull's defence up to its max hit, less 1 per 100 of the keel's
   armour (Wiki; a creature with a lower max hit than that can't hurt the boat), with sound 11165
   for a block and 10700 for damage. Under the hull it can't attack (Wiki); it gives up 20 tiles
   behind (ours).
+  **Krakens** fire magic instead (rsprox 948 and 944, 163 attacks, and a contributor's recording,
+  29), from up to 13 tiles between their middle and the boat's: `npc_kraken01_magic01`, a cast
+  graphic, an area sound (range 8) and a projectile per kind (pygmy 3516/10929/3513; spined and
+  armoured 3517/10929/3514; vampyre 3518 at height 96/213/3515). It launches at cycle 41 and lands
+  at 36 + 5 a tile, 60 at least; the hit comes `ceil((end - 6) / 30)` ticks after the attack (2 to 4),
+  as all 163 did. It is locked onto the boat's HP-bar NPC, so it follows a sailing boat. The
+  recordings are of a sloop; the raft and skiff use the same range. The veiled kraken attacks with
+  Crush (Wiki) and is in no recording we found, so it keeps the plain attack and a reach of ours.
 - **The boat's HP.** `boat_hp_npc_tiny/small/medium` stands on the deck (raft and skiff (3,3), sloop
   (3,8), captured for the skiff and sloop) while the player is aboard; hits on the boat show as
   hitsplats on it (the client draws a deck NPC's hitsplats and health bars where its deck is drawn) (12 for the owner's block, as captured) with the boat's health bar (headbar 19,

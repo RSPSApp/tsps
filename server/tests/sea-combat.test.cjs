@@ -545,6 +545,151 @@ test("a creature fighting the boat: it attacks every attack speed ticks; the hit
   }
 });
 
+/** A kraken whose middle is `distance` tiles from the boat's middle deck tile, abeam. */
+function krakenAt(id, boat, distance) {
+  const middle = BoatManager.rootLocation(BoatHp.hpNpcOf(boat));
+  const inset = (new NPC(id, middle).getSize() - 1) >> 1;
+  return seaNpc(id, new Location(middle.getX() + distance - inset, middle.getY() - inset, 0));
+}
+
+/** Runs `body` with every projectile sent, and every hit on the boat with its tick, recorded. */
+function recordingShots(body) {
+  const { Projectile } = PluginManager.getCoreApi();
+  const send = Projectile.prototype.sendProjectile;
+  const emit = PluginManager.emitCustomEvent;
+  const shots = [];
+  const hits = [];
+  Projectile.prototype.sendProjectile = function () { shots.push(this); };
+  PluginManager.emitCustomEvent = (name, payload) => {
+    if (name === "sailing:ship-attacked") hits.push(World.getProcessCycle());
+    return emit.call(PluginManager, name, payload);
+  };
+  try {
+    body(shots, hits);
+  } finally {
+    Projectile.prototype.sendProjectile = send;
+    PluginManager.emitCustomEvent = emit;
+  }
+}
+
+// rsprox 948 and 944: the distance between the middles, the projectile's end cycle and the ticks to the hit.
+for (const [distance, end, ticks] of [[4, 60, 2], [5, 61, 2], [6, 66, 2], [7, 71, 3], [10, 86, 3], [12, 96, 3], [13, 101, 4]]) {
+  test(`a kraken ${distance} tiles off: its shot lands at cycle ${end} and hits the boat ${ticks} ticks after the attack`, () => {
+    const player = captain();
+    const { boat } = aboardWithCannon(player);
+    const kraken = krakenAt(15206, boat, distance);
+    try {
+      recordingShots((shots, hits) => {
+        Creatures.engage(kraken, player);
+        tick();
+        const attacked = World.getProcessCycle();
+        assert.equal(shots.length, 1, "it fires from where it lies");
+        assert.deepEqual(shots[0].getTiming(), { startCycleOffset: 41, endCycleOffset: end, legacyMagic: false });
+        assert.equal(hits.length, 0, "nothing lands as it fires");
+        tick(4);
+        assert.deepEqual(hits, [attacked + ticks]);
+        assert.equal(shots.length, 1, "attack speed 5");
+        tick();
+        assert.equal(shots.length, 2);
+      });
+    } finally {
+      Creatures.release(kraken);
+      World.getNpcs().remove(kraken);
+      leave(player);
+    }
+  });
+}
+
+test("each kraken's cast, projectile and sound (rsprox); the projectile follows the boat", () => {
+  const getPlayers = World.getPlayers;
+  for (const [id, cast, height, projectile, sound, inset] of [
+    [15206, 3516, 0, 3513, 10929, 1], [15208, 3517, 0, 3514, 10929, 1],
+    [15210, 3517, 0, 3514, 10929, 1], [15212, 3518, 96, 3515, 213, 2],
+  ]) {
+    const player = captain();
+    const { boat } = aboardWithCannon(player);
+    const kraken = krakenAt(id, boat, 8);
+    const at = kraken.getLocation();
+    const graphics = [];
+    const anims = [];
+    kraken.performGraphic = (graphic) => graphics.push([graphic.getId(), graphic.getHeight()]);
+    kraken.performAnimation = (anim) => anims.push(anim.getId());
+    World.getPlayers = () => [player];
+    try {
+      recordingShots((shots) => {
+        // On the deck, as a player aboard is: far from the kraken by its own coordinates.
+        player.setLocation(BoatHp.hpNpcOf(boat).getLocation());
+        player.sent.length = 0;
+        Creatures.engage(kraken, player);
+        tick();
+        const middle = BoatManager.rootLocation(BoatHp.hpNpcOf(boat));
+        assert.deepEqual(anims, [13225], "npc_kraken01_magic01");
+        assert.deepEqual(graphics, [[cast, height]]);
+        const [shot] = shots;
+        assert.equal(shot.projectileId, projectile);
+        assert.deepEqual([shot.angle, shot.progress, shot.startHeight, shot.endHeight], [15, 11, 15, 37], "heights 59 and 146, in 4ths");
+        assert.deepEqual([shot.start.getX(), shot.start.getY()], [at.getX() + inset, at.getY() + inset], "from its middle");
+        assert.deepEqual([shot.end.getX(), shot.end.getY()], [middle.getX(), middle.getY()]);
+        assert.equal(shot.lockon, BoatHp.hpNpcOf(boat), "locked onto the deck");
+        assert.deepEqual(player.sent.filter(([key]) => key === "sendAreaSound").map((entry) => entry.slice(1, 8)),
+          [[sound, at.getX() + inset, at.getY() + inset, 0, 1, 0, 8]]);
+      });
+    } finally {
+      World.getPlayers = getPlayers;
+      Creatures.release(kraken);
+      World.getNpcs().remove(kraken);
+      leave(player);
+    }
+  }
+});
+
+test("a shot at a boat is seen from the sea and the shore beside it, not from far off", () => {
+  const { Projectile } = PluginManager.getCoreApi();
+  const player = captain();
+  const { boat } = aboardWithCannon(player);
+  const hpNpc = BoatHp.hpNpcOf(boat);
+  const middle = BoatManager.rootLocation(hpNpc);
+  const viewers = [[4, true], [60, false]].map(([away, sees]) => {
+    const viewer = captain();
+    viewer.setLocation(new Location(middle.getX() + away, middle.getY(), 0));
+    Object.assign(viewer, { getPrivateArea: () => null, getArea: () => null });
+    return { viewer, sees };
+  });
+  const forEach = World.forEachNetworkPlayer;
+  World.forEachNetworkPlayer = (visit) => viewers.forEach(({ viewer }) => visit(viewer));
+  try {
+    new Projectile(new Location(middle.getX() + 8, middle.getY(), 0), middle, hpNpc, 3513, 41, 76, 15, 37, null).sendProjectile();
+    for (const { viewer, sees } of viewers) {
+      assert.equal(viewer.sent.some(([key]) => key === "sendProjectile"), sees);
+    }
+  } finally {
+    World.forEachNetworkPlayer = forEach;
+    leave(player);
+  }
+});
+
+test("a kraken fires from 13 tiles at most (rsprox); the veiled kraken has no shot (Wiki: Crush)", () => {
+  const player = captain();
+  const { boat } = aboardWithCannon(player);
+  const far = krakenAt(15206, boat, 14);
+  const veiled = krakenAt(15576, boat, 8);
+  try {
+    recordingShots((shots, hits) => {
+      Creatures.engage(far, player);
+      tick();
+      assert.equal(shots.length, 0, "14 tiles: it comes nearer first");
+      Creatures.release(far);
+      Creatures.engage(veiled, player);
+      tick(2);
+      assert.equal(shots.length, 0);
+      assert.equal(hits.length, 1, "a tick after its attack, from within its reach of the hull");
+    });
+  } finally {
+    for (const npc of [far, veiled]) { Creatures.release(npc); World.getNpcs().remove(npc); }
+    leave(player);
+  }
+});
+
 test("a Barracuda Trial's hazards sink a boat without its cargo going", () => {
   const player = captain();
   const { owned } = aboardWithCannon(player, { type: "skiff", cannon: "adamant cannon" });

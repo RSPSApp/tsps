@@ -1,7 +1,7 @@
 {
   "_sources": {
     "cannonballs": "OSRS Wiki, each cannonball's page: Ranged accuracy and strength (the cache's sailing_combat_facility_ammunition table, 165, keeps only the ids); projectiles are the cache's sailing_cannonball_travel_* spotanims",
-    "creatures": "Cache npc ids (sailing_<name> and sailing_<name>_dead, whose op1 is Harvest). Attack sounds from rsprox recordings (the osprey and tern from the user's captures, rays, frigatebird, mogre and dolphin from rsprox.net); sharks attack silently there. Death sounds, animations and aggression are the NPC definitions' (data/definitions). impactHeight: the cannon impact's height on the creature (rsprox: osprey 210, tern 264, bull shark 20), the rest by kind. reach: how close a creature comes to the hull to attack (ours: birds swoop from about four tiles, as the osprey in the capture, krakens from six, the rest beside the hull). bountyXp: Wiki, Bounty tasks (one value per creature; the cache leaves port_task xp_reward empty)."
+    "creatures": "Cache npc ids (sailing_<name> and sailing_<name>_dead, whose op1 is Harvest). Attack sounds from rsprox recordings (the osprey and tern from the user's captures, rays, frigatebird, mogre and dolphin from rsprox.net); sharks attack silently there. Death sounds, animations and aggression are the NPC definitions' (data/definitions). impactHeight: the cannon impact's height on the creature (rsprox: osprey 210, tern 264, bull shark 20), the rest by kind. reach: how close a creature comes to the hull to attack (ours: birds swoop from about four tiles, as the osprey in the capture, the veiled kraken, in no recording, from six, the rest beside the hull). shot: a kraken's magic attack, fired from further off (Creatures.SeaCombat.js): its cast graphic, projectile and area sound, from rsprox recordings (948 and 944, and a contributor's own); the veiled kraken attacks with Crush (Wiki), so it has none. bountyXp: Wiki, Bounty tasks (one value per creature; the cache leaves port_task xp_reward empty)."
   },
   "cannonballs": [
     { "type": 1, "item": 31906, "name": "bronze cannonball", "accuracy": 12, "strength": 43, "projectile": 3487 },
@@ -21,10 +21,10 @@
     { "npc": 15200, "dead": 15201, "name": "Great white shark", "reach": 1, "impactHeight": 20, "bountyXp": 40370 },
     { "npc": 15202, "dead": 15203, "name": "Narwhal", "reach": 1, "impactHeight": 20, "bountyXp": 19910 },
     { "npc": 15204, "dead": 15205, "name": "Orca", "reach": 1, "impactHeight": 20, "bountyXp": 47080 },
-    { "npc": 15206, "dead": 15207, "name": "Pygmy kraken", "reach": 6, "impactHeight": 20, "bountyXp": 14575 },
-    { "npc": 15208, "dead": 15209, "name": "Spined kraken", "reach": 6, "impactHeight": 20, "bountyXp": 30965 },
-    { "npc": 15210, "dead": 15211, "name": "Armoured kraken", "reach": 6, "impactHeight": 20, "bountyXp": 40370 },
-    { "npc": 15212, "dead": 15213, "name": "Vampyre kraken", "reach": 6, "impactHeight": 20, "bountyXp": 47080 },
+    { "npc": 15206, "dead": 15207, "name": "Pygmy kraken", "shot": { "cast": 3516, "projectile": 3513, "sound": 10929 }, "impactHeight": 20, "bountyXp": 14575 },
+    { "npc": 15208, "dead": 15209, "name": "Spined kraken", "shot": { "cast": 3517, "projectile": 3514, "sound": 10929 }, "impactHeight": 20, "bountyXp": 30965 },
+    { "npc": 15210, "dead": 15211, "name": "Armoured kraken", "shot": { "cast": 3517, "projectile": 3514, "sound": 10929 }, "impactHeight": 20, "bountyXp": 40370 },
+    { "npc": 15212, "dead": 15213, "name": "Vampyre kraken", "shot": { "cast": 3518, "castHeight": 96, "projectile": 3515, "sound": 213 }, "impactHeight": 20, "bountyXp": 47080 },
     { "npc": 15576, "dead": 15577, "name": "Veiled kraken", "reach": 6, "impactHeight": 20, "bountyXp": 47080 },
     { "npc": 15214, "dead": 15215, "name": "Eagle ray", "reach": 1, "impactHeight": 20, "attackSound": 10933, "bountyXp": 3465 },
     { "npc": 15216, "dead": 15217, "name": "Butterfly ray", "reach": 1, "impactHeight": 20, "attackSound": 10933, "bountyXp": 8800 },

@@ -49,9 +49,9 @@
  * - The nested "no hammer" jumps in Franklin's repair dialogue lost their target in
  *   the dump, so Franklin lends the hammer as soon as the sheets branch is chosen;
  *   Malignius takes every bone the player is carrying in one hand-in.
- * - The Sea Troll Queen is spawned outside the colony gate (2345,3645) during the
- *   final cutscene rather than in front of the player; talking to Herman again at
- *   that stage offers the wiki's replay/teleport-to-her choice.
+ * - The Sea Troll Queen rises from the water at the colony's north shore during the final
+ *   cutscene; talking to Herman again at that stage offers the wiki's replay/teleport-to-her
+ *   choice.
  * - Arnold's bank/trade/collect refusals and the poll booth/deposit box lines are
  *   not wired; Malignius has no post-seed variant in the dump, so the standard
  *   page plays once the seeds are handed over.
@@ -201,7 +201,10 @@ module.exports = function registerSwanSongQuest(api) {
     { x: 2346, y: 3658, z: 0 },
     { x: 2340, y: 3660, z: 0 },
   ];
-  const SEA_TROLL_QUEEN_TILE = { x: 2345, y: 3645, z: 0 };
+  // "Emerges from the water" (Wiki), about the Quest Helper's 2347,3704: her five tiles then touch the shore (y 3701),
+  // so she can be meleed. She was put outside the gate (2345,3645), where neither the guide nor a player looks.
+  const SEA_TROLL_QUEEN_TILE = { x: 2345, y: 3702, z: 0 };
+  const QUEEN_SHORE_TILE = { x: 2347, y: 3699, z: 0 };
   const COLONY_LANDING_TILE = { x: 2345, y: 3664, z: 0 };
   const GATE_TILE_SOUTH = { x: 2345, y: 3663, z: 0 }; // inside the colony
   const GATE_TILE_NORTH = { x: 2343, y: 3661, z: 0 }; // outside, by the tunnel hole
@@ -1201,12 +1204,7 @@ module.exports = function registerSwanSongQuest(api) {
   }
 
   function moveToQueen(player) {
-    const queen = QUEENS.get(player);
-    const location = queen?.getLocation?.();
-    const x = location?.getX?.() ?? SEA_TROLL_QUEEN_TILE.x;
-    const y = location?.getY?.() ?? SEA_TROLL_QUEEN_TILE.y;
-    const fromX = player.getLocation().getX();
-    player.moveTo(new Location(x + (fromX <= x ? 3 : -3), y, 0));
+    player.moveTo(new Location(QUEEN_SHORE_TILE.x, QUEEN_SHORE_TILE.y, QUEEN_SHORE_TILE.z));
   }
 
   function handleNpcDeath(event) {

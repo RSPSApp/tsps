@@ -6,7 +6,7 @@
  * Kourend and a dragonbone necklace give back their Prayer restore as for burying. Bones dropped
  * noted and tertiary bones (long and curved) are left on the floor. See docs/prayer-bones.md.
  *
- * As captured (rsprox recordings 1857, Leagues V, and 703, a normal world):
+ * As captured (rsprox recording 1857, Leagues V):
  * - An ectotoken used on it adds all of them, 25 charges each: synth 1413 and "The bonecrusher has
  *   2,125 charges. It is active and ready to crush bones."
  * - Check: "The bonecrusher has no charges. It can be charged with ectotokens." or the line above.

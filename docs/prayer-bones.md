@@ -115,7 +115,7 @@ Morytania diary ([ectofuntus.md](ectofuntus.md)). In the inventory, with charges
 crushes the bones a kill drops on `npc-drops:generated`, one charge each, for half their burying
 experience. With the elite Morytania diary it gives all of it.
 
-From rsprox captures (recordings 703, a normal world, rev 229, and 1857, Leagues V, rev 227):
+From rsprox captures (recording 1857, Leagues V, rev 227):
 
 | Action | Captured |
 | --- | --- |
@@ -149,7 +149,7 @@ captures (normal worlds unless noted):
 | Activity | "The bonecrusher necklace has been deactivated, and will not crush bones now." with synth 974 (1000480 tick 3740, Leagues V) |
 | A kill | every hundredth charge keeps the bonecrusher's name: "Your bonecrusher has 6,200 charges left." (1002616 tick 1111) |
 
-Not captured, so ours: the line when it is switched back on (the bonecrusher's, with the
+Not captured, so ours: No on the question just closes it; the line when it is switched back on (the bonecrusher's, with the
 necklace's name); no uncharge question under 25 charges, which the Wiki says stay on it; "You don't
 have enough inventory space." when the tokens don't fit; and the worn Uncharge option, which gives
 the tokens straight away with the same box.

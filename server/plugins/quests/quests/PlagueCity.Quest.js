@@ -484,6 +484,11 @@ module.exports = function registerPlagueCityQuest(api) {
   function elenaThroughTheWall(event) {
     const { player, npc } = event;
     if (!player || !npc || !ELENA_CELL_NPC_IDS.has(npc.getId?.())) return;
+    // She is on her way out behind the dark screen: a click on her starts nothing.
+    if (farewells.has(player)) {
+      event.handled = true;
+      return;
+    }
     const where = npc.getLocation();
     if (where.getY() < 9600 || where.getX() < 2540) return;
     if (player.getLocation().getX() >= 2540) return;
@@ -742,9 +747,8 @@ module.exports = function registerPlagueCityQuest(api) {
         player.getPacketSender().sendVarbit(VARBIT_KEY_ASKED, 1);
       });
     }
-    // Tick 798: Elena leaves once the player has heard her out.
     if (ELENA_NPC_IDS.has(npcId) && String(text).startsWith("Go and see my father") && stage === STAGE_HAVE_WARRANT) {
-      event.after = () => { if (quest.getStage(player) === STAGE_HAVE_WARRANT) quest.setStage(player, STAGE_FREED_ELENA); };
+      event.after = () => elenaLeaves(player);
     }
     if (stage === STAGE_HAVE_WARRANT && event.step?.presentation === "overhead" && /^Mourner/.test(event.step?.speaker ?? "")) {
       const [byDoor, other] = plagueHouseMourners(player);
@@ -825,6 +829,21 @@ module.exports = function registerPlagueCityQuest(api) {
         sound(player, LOCKED_SOUND);
       } else startTranscript(api, player, NpcIdentifiers.ELENA_2, PAGE, ELENA_LOCKED_VARIANT);
     }
+  }
+
+  const ELENA_LEAVES_TICKS = 3; // the fade out to the fade in, with the stage
+  /** Players whose screen is dark while Elena leaves. */
+  const farewells = new WeakSet();
+  /** Six public recordings: the screen fades out as her last line is continued, and she is gone as it fades back in. */
+  function elenaLeaves(player) {
+    if (quest.getStage(player) !== STAGE_HAVE_WARRANT || farewells.has(player)) return;
+    farewells.add(player);
+    fadeOut(player);
+    Scenes.later(player, ELENA_LEAVES_TICKS, () => {
+      farewells.delete(player);
+      if (quest.getStage(player) === STAGE_HAVE_WARRANT) quest.setStage(player, STAGE_FREED_ELENA);
+      fadeIn(player);
+    });
   }
 
   /** Ticks 752, 788: "You unlock the door." and the gate lets the player through; the key is kept. */

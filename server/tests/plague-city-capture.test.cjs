@@ -307,6 +307,8 @@ test("Elena leaves once the player continues past her last line", (t) => {
   const event = line(player, core.NpcIdentifiers.ELENA_2, "Go and see my father, I'll make sure he adequately rewards you. Now I'd better leave while I still can.");
   assert.equal(quest.getStage(player), 27);
   event.after();
+  assert.equal(quest.getStage(player), 27, "the screen fades out first");
+  tick(3);
   assert.equal(quest.getStage(player), 28);
   assert.equal(varbits.get(1784), 1, "Elena at home");
   assert.equal(varbits.get(1783), 0, "the top Edmond is back");

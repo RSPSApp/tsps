@@ -89,7 +89,9 @@ him: the warrant line, "This is highly irregular. Please wait...", then he turns
 mourner (2534,3273) and asks overhead, two ticks later the answer, the box, and the player walks
 in on 2540,3272. Both mourners stand still throughout.
 
-**Elena.** Talk-to through her cell's wall answers "I can't reach that!" (775).
+**Elena.** As her last line is continued the screen fades out; three ticks later stage 28 and the two
+varbits come with the fade back in (six public recordings, 4d03aefa t1391-1394). Ours: a click on her in the dark
+does nothing. Talk-to through her cell's wall answers "I can't reach that!" (775).
 
 **The reward (882-891).** The quest scroll shows the gas mask and "1 Quest Point", "2,425 Mining
 XP", "An Ardougne Teleport Scroll"; Edmond takes the warrant, the key, the note and the picture (the

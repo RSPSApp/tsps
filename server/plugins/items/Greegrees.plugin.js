@@ -190,9 +190,24 @@ function closeSpellbook(player) {
     .sendClientScript(SIDEBUTTON_SWITCH_SCRIPT, INVENTORY_TAB);
 }
 
+/** "greegree:look" { player, form, npc }: content that shows the form differently (Kruk riding a gorilla). */
+function lookOf(player, form) {
+  const request = { player, form: form.key, npc: form.npc };
+  pluginApi.emitCustomEvent("greegree:look", request);
+  return request.npc;
+}
+
+/** "greegree:refresh" { player }: that content's look has changed. */
+function refreshLook({ player }) {
+  const current = currentForm(player);
+  if (!current) return;
+  player.setNpcTransformationId(lookOf(player, current));
+  player.getUpdateFlag().flag(core.Flag.APPEARANCE);
+}
+
 function transform(player, form, announce) {
   player.setAttribute(FORM_ATTRIBUTE, form.key);
-  player.setNpcTransformationId(form.npc);
+  player.setNpcTransformationId(lookOf(player, form));
   player.getUpdateFlag().flag(core.Flag.APPEARANCE);
   closeSpellbook(player);
   if (announce) {
@@ -346,6 +361,7 @@ module.exports = {
     api.onCustomEvent("equipment:changed", syncOnEquipmentChange);
     api.onCustomEvent("player:bootstrap-complete", syncOnLogin);
     api.onCustomEvent("greegree:form", answerForm);
+    api.onCustomEvent("greegree:refresh", refreshLook);
     // "greegree:wrench-off" { player }: content where the greegree loses its power (Kruk's Dungeon, Monkey Madness II).
     api.onCustomEvent("greegree:wrench-off", wrenchOffEvent);
   },

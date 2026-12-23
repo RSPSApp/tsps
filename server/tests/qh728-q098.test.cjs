@@ -192,6 +192,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
     }
     return null;
   };
+  const line = (npcId, player_) => fire('npc-dialogue:line', { npcId, text: player_, step: { player: player_ } }).before?.();
   const itemAction = (itemId, option = 'Plant') => {
     const event = { player, itemId, option, handled: false };
     for (const handler of itemActions) handler(event);
@@ -211,7 +212,7 @@ function makeHarness({ both = false, completed = [] } = {}) {
   const logout = () => { for (const handler of logouts) handler({ player }); };
 
   return {
-    both, player, roving, mep1, fire, variant, condition, itemAction, itemOnObject,
+    both, player, roving, mep1, fire, line, variant, condition, itemAction, itemOnObject,
     pickup, login, logout, attributes, inventory, configs, varbits, messages, xp,
     spawned, removed, transcripts, completedQuests,
     setFull: (value) => { full = value; },
@@ -235,10 +236,14 @@ test('fresh stage 0 -> completion: start, seed, enchant, plant, hand-in, wire an
   assert.equal(h.stage(), 1);
   assert.equal(h.configs.get(402), 1);
 
-  assert.equal(h.variant(N.ELUNED).variant, 'consecrating-the-tomb-talking-to-eluned');
-  assert.equal(h.stage(), 2);
+  h.line(N.ISLWYN, 'Deal, what do I need to do?');
+  assert.equal(h.stage(), 2, 'rsprox 970670: varp 402 1 -> 2 on this line');
 
-  h.pickup(I.CONSECRATION_SEED);
+  assert.equal(h.variant(N.ELUNED).variant, 'consecrating-the-tomb-talking-to-eluned');
+  assert.equal(h.stage(), 2, 'not before her task is accepted');
+  h.line(N.ELUNED, "That's okay, I've been there before. It's just south east of Baxtorian Falls.");
+  assert.equal(h.configs.get(402), 3, 'rsprox 970879: 2 -> 3 on this line');
+
   h.inventory.set(I.CONSECRATION_SEED, 1);
   assert.equal(h.stage(), 3);
   assert.equal(h.variant(N.ELUNED).variant, 'enchanting-the-seed-talking-to-eluned-with-the-crystal-seed');
@@ -300,8 +305,6 @@ test('early tomb entry: a seed picked up before speaking to Eluned is still ench
   h.roving.setStage(h.player, 1);
   h.inventory.set(I.CONSECRATION_SEED, 1);
 
-  h.pickup(I.CONSECRATION_SEED);
-  assert.equal(h.stage(), 3);
   assert.equal(h.variant(N.ELUNED).variant, 'enchanting-the-seed-talking-to-eluned-with-the-crystal-seed');
   assert.equal(h.stage(), 3);
 
@@ -391,16 +394,12 @@ test('MEP1 handoff checks requirements and keeps an already-started quest on its
   assert.equal(started.mep1Stage(), 1, 'reopening the shared dialogue does not reset MEP1');
 });
 
-test('a full-bag seed pickup does not advance the stage before the item is received', () => {
+test('a player who left Islwyn before "Deal" moves on when he repeats himself', () => {
   const h = makeHarness({ completed: ['regicide', 'waterfall_quest'] });
-  h.roving.setStage(h.player, 2);
-  h.setFull(true);
-  h.pickup(I.CONSECRATION_SEED);
-  assert.equal(h.stage(), 2, 'the engine has not delivered the non-stackable seed');
-
-  h.setFull(false);
-  h.pickup(I.CONSECRATION_SEED);
-  assert.equal(h.stage(), 3, 'the stage advances once inventory space is available');
+  h.roving.setStage(h.player, 1);
+  assert.equal(h.variant(N.ISLWYN).variant, 'roving-elves-talking-to-islwyn-again');
+  h.line(N.ISLWYN, 'So what do you need to do?');
+  assert.equal(h.stage(), 2);
 });
 
 test('completion scroll icons follow each player’s persisted bow or shield choice', () => {

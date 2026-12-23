@@ -9,8 +9,9 @@
  *
  * Stages (varp 402 "roving_elves_quest"; the cache quest table row 122 gives
  * endstate 6, and quest script 4024 reads varp 402 for quest 122):
- *   0 not started, 1 started (Islwyn), 2 spoken to Eluned, 3 seed recovered,
- *   4 seed enchanted, 5 seed planted, 6 complete.
+ *   0 not started, 1 started (Islwyn), 2 on the player's "Deal, what do I need to do?"
+ *   (rsprox 970670, 970874), 3 on accepting Eluned's task (970670, 970879), 4 seed enchanted,
+ *   5 seed planted, 6 complete. The recovered seed has no stage of its own.
  *
  * Requirements (cache quest table row 122 requirement_quests): Regicide (119)
  * and Waterfall Quest (158); the start hook gates on Regicide through the
@@ -71,8 +72,8 @@ module.exports = function registerRovingElvesQuest(api) {
 
   const VARP_ROVING_ELVES = 402; // "roving_elves_quest"
   const STAGE_STARTED = 1;
-  const STAGE_SPOKEN_ELUNED = 2;
-  const STAGE_HAS_SEED = 3;
+  const STAGE_SENT_TO_ELUNED = 2;
+  const STAGE_SPOKEN_ELUNED = 3;
   const STAGE_ENCHANTED = 4;
   const STAGE_PLANTED = 5;
   const STAGE_COMPLETE = 6;
@@ -201,7 +202,7 @@ module.exports = function registerRovingElvesQuest(api) {
            "I will need a <col=800000>spade</col>."]
         : ["I lost the enchanted seed. <col=800000>Eluned</col> can make another."];
     }
-    if (stage >= STAGE_HAS_SEED) {
+    if (stage >= STAGE_STARTED && hasOldSeed(player)) {
       return [
         "I recovered the consecration seed from Glarial's old tomb.",
         "I should take it to <col=800000>Eluned</col> so she can enchant it.",
@@ -261,11 +262,7 @@ module.exports = function registerRovingElvesQuest(api) {
     if (stage >= STAGE_COMPLETE) return "post-quest-talking-to-islwyn";
     if (stage >= STAGE_PLANTED) return "rest-in-peace-talking-to-islwyn";
     if (stage >= STAGE_ENCHANTED) return "enchanting-the-seed-talking-to-islwyn-after-enchanting-the-crystal-seed";
-    if (stage >= STAGE_HAS_SEED) {
-      return hasOldSeed(player)
-        ? "enchanting-the-seed-talking-to-islwyn-with-the-crystal-seed"
-        : "consecrating-the-tomb-talking-to-islwyn-again";
-    }
+    if (stage >= STAGE_STARTED && hasOldSeed(player)) return "enchanting-the-seed-talking-to-islwyn-with-the-crystal-seed";
     if (stage >= STAGE_SPOKEN_ELUNED) return "consecrating-the-tomb-talking-to-islwyn-again";
     if (stage >= STAGE_STARTED) return "roving-elves-talking-to-islwyn-again";
     return "roving-elves-talking-to-islwyn-or-eluned";
@@ -280,23 +277,15 @@ module.exports = function registerRovingElvesQuest(api) {
         ? "enchanting-the-seed-talking-to-eluned-with-the-enchanted-seed"
         : "enchanting-the-seed-talking-to-eluned-after-losing-the-enchanted-seed";
     }
-    if (stage >= STAGE_HAS_SEED) {
-      return hasOldSeed(player)
-        ? "enchanting-the-seed-talking-to-eluned-with-the-crystal-seed"
-        : "consecrating-the-tomb-talking-to-eluned-again";
-    }
     // Quest Helper checks the seed in the inventory/bank before its stage-3
     // conditional, so a player who entered the tomb before speaking to Eluned
     // still hands the seed straight over.
     if (stage >= STAGE_STARTED && hasOldSeed(player)) {
-      quest.setStage(player, STAGE_HAS_SEED);
+      if (stage < STAGE_SPOKEN_ELUNED) quest.setStage(player, STAGE_SPOKEN_ELUNED);
       return "enchanting-the-seed-talking-to-eluned-with-the-crystal-seed";
     }
     if (stage >= STAGE_SPOKEN_ELUNED) return "consecrating-the-tomb-talking-to-eluned-again";
-    if (stage >= STAGE_STARTED) {
-      quest.setStage(player, STAGE_SPOKEN_ELUNED);
-      return "consecrating-the-tomb-talking-to-eluned";
-    }
+    if (stage >= STAGE_STARTED) return "consecrating-the-tomb-talking-to-eluned";
     return "roving-elves-talking-to-islwyn-or-eluned";
   }
 
@@ -409,6 +398,24 @@ module.exports = function registerRovingElvesQuest(api) {
     }
   }
 
+  /** The lines the stage moves on, as they show. Islwyn's repeat moves it for a player who left before the first. */
+  const STAGE_LINES = new Map([
+    ["Deal, what do I need to do?", [ISLWYN_NPC_IDS, STAGE_SENT_TO_ELUNED]],
+    ["So what do you need to do?", [ISLWYN_NPC_IDS, STAGE_SENT_TO_ELUNED]],
+    ["That's okay, I've been there before. It's just south east of Baxtorian Falls.", [ELUNED_NPC_IDS, STAGE_SPOKEN_ELUNED]],
+  ]);
+
+  function handleStageLine(event) {
+    const [npcIds, target] = STAGE_LINES.get(event?.step?.player ?? event?.text) ?? [];
+    if (!event?.player || !npcIds?.has(event.npcId)) return;
+    const previous = event.before;
+    event.before = () => {
+      previous?.();
+      const stage = quest.getStage(event.player);
+      if (stage >= STAGE_STARTED && stage < target) quest.setStage(event.player, target);
+    };
+  }
+
   /** The transcript's only price line is the first chant. Later chants still name the price; the sentence below is ours. */
   function handleChantQuote(event) {
     if (!event?.player || !ILFEEN_NPC_IDS.has(event.npcId)) return;
@@ -448,16 +455,6 @@ module.exports = function registerRovingElvesQuest(api) {
       || at.getZ() !== TOMB_LADDER_TILE.z) return;
     request.handled = true;
     request.player.moveTo(new Location(TOMB_EXIT_TILE.x, TOMB_EXIT_TILE.y, TOMB_EXIT_TILE.z));
-  }
-
-  /** Moss Guardians drop the consecration seed via npc-drops.json; picking it up advances the stage. */
-  function handleSeedPickup(event) {
-    const { player, groundItemId } = event;
-    if (!player || groundItemId !== OLD_SEED_ITEM_ID) return;
-    const stage = quest.getStage(player);
-    if (stage >= STAGE_STARTED && stage < STAGE_HAS_SEED && player.getInventory().getFreeSlots() > 0) {
-      quest.setStage(player, STAGE_HAS_SEED);
-    }
   }
 
   /** The enchanted seed's Plant option replays the wiki plant messages. */
@@ -553,12 +550,12 @@ module.exports = function registerRovingElvesQuest(api) {
   api.onNpcDialogueCondition(answerCondition);
   api.onCustomEvent("npc-dialogue:hook", handleStartHook);
   api.onCustomEvent("npc-dialogue:action", handleAction);
+  api.onCustomEvent("npc-dialogue:line", handleStageLine);
   api.onCustomEvent("npc-dialogue:line", handleChantQuote);
   api.onCustomEvent("npc-dialogue:choice", handleRewardChoice);
   api.onCustomEvent("ladders:climb", claimTombLadder);
   api.onItemOnObject(handlePebbleOnTombstone, { noted: false });
   api.onItemAction(handleItemAction);
-  api.onGroundItemPickup(handleSeedPickup);
   api.onCustomEvent("quest:completed", handleQuestCompleted);
   api.onPlayerLogin(handleLogin);
   api.onPlayerLogout(handleLogout);

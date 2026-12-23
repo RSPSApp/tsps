@@ -70,7 +70,10 @@ the other `elemental_quest_2_*` varbits on varps 896/897, saved as they are. Sav
 - The book's first line has a semicolon in the recording (tick 71).
 - The claw line: the recording has "...from the schematic, you make an elemental claw." (473); the Wiki has no comma.
 - The helmet line: the recording has "...you make a mind helmet." (1454); the Wiki has "...an elemental mind helm.".
-- The claw and the mind shield came three ticks after the choice (470-473, 1468-1471); the Wiki gives 4 ticks for the crane claw, the mind shield and the mind helmet.
+- The claw and the mind shield came three ticks after the choice (470-473, 1468-1471); the Wiki gives 4 ticks for the crane claw, the mind shield and the mind helmet. Here the plugin follows the recordings, with two public normal-world ones from rsprox.com (revision 243), `a1475de85bcb4b23befb314fd5aed33f` and `f0b763e5aca74c989d1341cc686670be`:
+  - **No menu:** the item comes four ticks after the click is acted on. A player already at the bench hammers at once (mind helmet, f0b763e5 t1668, t1672); one who has just walked up hammers a tick later, three ticks before the item (a1475de8 last step t1396, click t1397, hammering t1398, helmet t1401; the elemental shield in the four recordings of [Elemental Workshop I](../elemental-workshop-i/README.md)).
+  - **From the menu:** the first item comes three ticks after the choice (claw, a1475de8 t724, t727 and f0b763e5 t905, t908). Later items of a batch keep the Wiki's 4.
+  - **The menu** also waits a tick for a player who has just walked up (a1475de8 last step t715, menu t717), and opens for the claw even when nothing else can be made: "How many would you like to smith?" (f0b763e5 t897).
 - The bench's product goes to the first free slot (the helmet at 1454 into slot 8, freed at 1446, while the bar came from slot 9).
 
 ## Not modelled

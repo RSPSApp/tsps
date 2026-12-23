@@ -299,11 +299,13 @@ module.exports = function attachFremennikTrialsSeer(api, ctx) {
 
   /**
    * The bank spell: inventory and worn items go to the bank (1002236 t9888, 1001646 t2926),
-   * locked slots too (Wiki: The Fremennik Trials).
+   * locked slots too (Wiki: The Fremennik Trials). An Ultimate Ironman has no bank: they keep them.
    */
   function bankSpell(event) {
     if (!isPeer(event.npcId)) return;
     const { player } = event;
+    // It only puts things in, as a deposit box does: no Bank PIN is asked.
+    if (api.emitCanBank(player, "deposit-box") === false) return;
     Bank.depositItems(player, player.getInventory(), true, undefined, { emptyAll: true });
     Bank.depositItems(player, player.getEquipment(), true, undefined, { emptyAll: true });
   }

@@ -1267,3 +1267,21 @@ for (const beforeBoarding of [true, false]) {
     if (!beforeBoarding) assert.equal(player.sent.configs.get(CacheDefinitions.getVarpId("journey_number")), 0);
   });
 }
+
+test("every talk step in ferries.json is a step of the dialogue data, and leads to a known route", () => {
+  const { pages, ...rest } = require("../data/definitions/npc-dialogues.json");
+  const ids = new Set();
+  const collect = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (typeof node.id === "string") ids.add(node.id);
+    for (const child of Object.values(node)) collect(child);
+  };
+  collect(pages ?? rest);
+  const { steps, routes, talk } = Common.data;
+  assert.deepEqual(Object.keys(steps).filter((id) => !ids.has(id)), [], "steps a dialogue update renamed or dropped");
+  const named = Object.values(steps).flatMap((step) => (typeof step === "string" ? [step] : step.byNpc ? Object.values(step.byNpc) : [step.route]));
+  assert.deepEqual(named.filter((route) => !routes[route]), []);
+  // The variants chosen by dock, too.
+  const variants = new Set(Object.values(pages ?? rest).flatMap((page) => Object.keys(page?.variants ?? {})));
+  assert.deepEqual(Object.values(talk).flat().map((entry) => entry.variant).filter((variant) => !variants.has(variant)), []);
+});

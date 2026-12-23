@@ -2,12 +2,13 @@
 
 The reusable scheduler is the foundation of the Holiday & seasonal events tracker section.
 It does not implement an annual activity. Each activity's window is configured in
-`plugins/world/data/events.json`, and the five holiday events grant their once-per-account
+`plugins/world/data/events.json`, and the six holiday events grant their once-per-account
 rewards through the shared helper below: Christmas Din-Dins (`christmas-2025`), A Change of
 Claus (`christmas-2026`, plus `christmas-2026-tradeables` for accounts that finish it with under
 24 hours of play), Easter 2026
-(`easter-2026`), the 25th Anniversary (`anniversary-2026`) and Halloween 2025
-(`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables).
+(`easter-2026`), the 25th Anniversary (`anniversary-2026`), Halloween 2025
+(`halloween-2025`, plus `halloween-2025-tradeables` for Fred's later tradeables) and All Trick,
+No Treats (`halloween-2026`, plus `halloween-2026-tradeables` in the same way).
 
 Each event keeps its own saved progress as the first gate, and its own capacity precheck so
 its refusal messages are unchanged. The helper then re-plans and commits the grant and
@@ -16,8 +17,9 @@ event sends `events:record-completion` when its own progress already shows the c
 (Christmas phase `complete`, the Easter `complete` bit, Birthday `rewarded`, Halloween stage
 `COMPLETE` and `tradeableClaimed`). A rolled-back progress save therefore still cannot claim
 twice, and nobody loses a claim. A window that repeats an event reuses its key, as the events
-themselves never reset per year. Christmas 2025 is not repeated in 2026: live runs only A Change
-of Claus then ([source](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2026-source.md)).
+themselves never reset per year. The 2025 Christmas and Halloween events are not repeated in 2026:
+live runs only that year's own ([Christmas](https://github.com/RSPSApp/tsps/blob/main/server/docs/christmas-2026-source.md),
+[Halloween](https://github.com/RSPSApp/tsps/blob/main/server/docs/halloween-2026-source.md)).
 
 ## Configuration and contract
 

@@ -1,0 +1,44 @@
+{
+  "_source": "server/docs/halloween-2026-source.md says where each value comes from, and which ones have no source.",
+  "actors": [
+    { "role": "child", "index": 0, "symbol": "hw26_trickortreater_child_1_multi", "x": 2956, "y": 3209 },
+    { "role": "child", "index": 1, "symbol": "hw26_trickortreater_child_2_multi", "x": 2959, "y": 3215 },
+    { "role": "child", "index": 2, "symbol": "hw26_trickortreater_child_3_multi", "x": 2961, "y": 3218 },
+    { "role": "child", "index": 3, "symbol": "hw26_trickortreater_child_4_multi", "x": 2961, "y": 3207 },
+    { "role": "child", "index": 4, "symbol": "hw26_trickortreater_child_5_multi", "x": 2952, "y": 3209 },
+    { "role": "adult", "index": 0, "symbol": "hw26_trickortreater_adult_1_multi", "x": 2954, "y": 3217 },
+    { "role": "adult", "index": 1, "symbol": "hw26_trickortreater_adult_2_multi", "x": 2962, "y": 3207 },
+    { "role": "adult", "index": 2, "symbol": "hw26_trickortreater_adult_3_multi", "x": 2960, "y": 3218 },
+    { "role": "adult", "index": 3, "symbol": "hw26_trickortreater_adult_4_multi", "x": 2955, "y": 3209 },
+    { "role": "adult", "index": 4, "symbol": "hw26_trickortreater_adult_5_multi", "x": 2948, "y": 3214 }
+  ],
+  "wander": 3,
+  "dog": { "symbol": "hw24_straydog", "x": 2953, "y": 3207 },
+  "costumeItems": 3,
+  "sounds": { "smash": 4393, "sugar": 12845, "dip": 3299, "eat": 2393 },
+  "riddleAnswer": 92,
+  "flee": { "tiles": 8, "ticks": 5 },
+  "sick": { "seq": "myq6_veliaf_throw_up", "spotanim": "vfx_veliaf_sick_01", "eatTicks": 2, "ticks": 10 },
+  "cutscene": {
+    "sourceChunk": [364, 396],
+    "size": 13,
+    "bounds": [2944, 2975, 3200, 3223, 0],
+    "player": [2963, 3210, 0],
+    "views": [
+      { "from": [2961, 3204, 700], "lookAt": [2952, 3209, 0], "ticks": 6 },
+      { "from": [2964, 3208, 600], "lookAt": [2960, 3214, 0], "ticks": 5 }
+    ],
+    "puddles": [[2955, 3209], [2954, 3217], [2960, 3218], [2962, 3207], [2948, 3214]]
+  },
+  "rewards": {
+    "title": "All trick, no treats",
+    "scroll": ["Vampyre costume top", "Vampyre costume legs", "Vampyre monocle", "Vampyre costume cape"],
+    "farewell": "The Old School team wishes you a Happy Halloween!",
+    "model": "hw26_candy_onion",
+    "typeModel": "pumpkin",
+    "items": ["hw26_reward_top", "hw26_reward_legs", "hw26_reward_head", "hw26_reward_cape"],
+    "tradeables": ["cert_pumpkin", "cert_halloweenmask_red", "cert_halloweenmask_green", "cert_halloweenmask_blue"],
+    "tradeableAmount": 2,
+    "tradeablePlaySeconds": 86400
+  }
+}

@@ -16,6 +16,8 @@
  * action and finishes the quest; talking at 11 replays that completion tail so
  * an interrupted final hand-in is not a dead end.
  *
+ * Each line carries the chat animation live sent with it (junglepotion/data/lines.json).
+ *
  * Boxes as live sends them (JunglePotion, revision 242.1; docs/quests/jungle-potion/README.md):
  * each hand-in is an item box with the clean herb, the Herblore lesson, the Pothole Cave
  * entrance lines and the climb out are message boxes. The dump makes every Wiki {{tbox}}
@@ -33,6 +35,7 @@ module.exports = function registerJunglePotionQuest(api) {
 
   const TRUFITUS_NPC_ID = NpcIdentifiers.TRUFITUS; // 4625
   const PAGE = "Jungle Potion";
+  const CHAT_ANIMATIONS = require("../junglepotion/data/lines.json").lines;
 
   const VARP_JUNGLE_POTION = 175;
   const STAGE_STARTED = 1;
@@ -538,6 +541,7 @@ module.exports = function registerJunglePotionQuest(api) {
    */
   function handleLine(event) {
     if (event.npcId !== TRUFITUS_NPC_ID) return;
+    setChatAnimation(event);
     const { player } = event;
     const text = String(event.text ?? "");
     if (text.startsWith(START_LINE)) {
@@ -549,6 +553,15 @@ module.exports = function registerJunglePotionQuest(api) {
         if (quest.getStage(player) === STAGE_COMPLETE) quest.setStage(player, STAGE_NEWS_TOLD);
       };
     }
+  }
+
+  /** Live's chat animation for the line; one without a recording keeps the default. */
+  function setChatAnimation(event) {
+    if (event.playing?.page !== PAGE) return;
+    const { step } = event;
+    const speaker = typeof step.player === "string" ? "player" : step.speaker;
+    const animation = CHAT_ANIMATIONS[`${speaker}|${step.player ?? step.text}`];
+    if (animation !== undefined) event.expression = animation;
   }
 
   function startQuest(player) {

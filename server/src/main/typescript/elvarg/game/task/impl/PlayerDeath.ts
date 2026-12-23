@@ -596,18 +596,29 @@ export class PlayerDeathTask extends Task {
     }
 
     /**
-     * On a PvP death (`isPvpDeath`), an unkept item with tradeable components (an upgraded
-     * Nightmare staff: the staff and its orb, `deathComponents` in item-gameplay.json) drops as
-     * those components for the killer, and the item itself is gone (Wiki).
+     * On a PvP death (`isPvpDeath`), an unkept item that comes apart is gone and its parts are lost in its place, each
+     * by its own rule: tradeable ones drop for the killer, untradeable ones take the path of any untradeable (Wiki).
      */
     private static splitIntoComponents(player: Player, killer: Player | null | undefined, kept: Item[], items: Item[]): Item[] {
         if (!PlayerDeathTask.isPvpDeath(player, killer)) return items;
         if (PlayerDeathTask.keepsEverything(player)) return items;
         return items.flatMap((item) => {
-            const components = item.getDefinition().getDeathComponents();
-            if (components.length === 0 || kept.includes(item) || item.isLostOnDeath()) return [item];
-            return components.map((id) => new Item(id, item.getAmount()));
+            if (kept.includes(item) || item.isLostOnDeath()) return [item];
+            const components = PlayerDeathTask.deathComponents(player, killer, item);
+            return components.length === 0 ? [item] : components;
         });
+    }
+
+    /**
+     * What an item comes apart into on a PvP death, or nothing: its `deathComponents` in item-gameplay.json (an
+     * upgraded Nightmare staff: the staff and its orb), or what a plugin answers to `player-death:components`
+     * { player, killer, item, components } (an ornamented item: the plain item and its kit).
+     */
+    private static deathComponents(player: Player, killer: Player | null | undefined, item: Item): Item[] {
+        const components = item.getDefinition().getDeathComponents().map((id) => new Item(id, item.getAmount()));
+        const query = { player, killer: killer ?? null, item, components };
+        PluginManager.emitCustomEvent("player-death:components", query);
+        return query.components;
     }
 
     /**

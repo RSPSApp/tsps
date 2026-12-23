@@ -474,6 +474,8 @@ module.exports = function registerMountainDaughterQuest(api) {
           ? "finding-food-talking-to-hamal-before-obtaining-the-white-pearl"
           : "making-peace-returning-to-hamal";
       }
+      // Nobody has asked for the rock before Brundt does: until then Hamal tells of the quarrel and of Svidi.
+      if (relationsOf(player) < 30) return "hamal-the-chieftain";
       return "making-peace-talking-to-hamal-before-removing-the-rock";
     }
     if (stage >= STAGE_STARTED) return "hamal-s-daughter-talking-to-hamal-again";

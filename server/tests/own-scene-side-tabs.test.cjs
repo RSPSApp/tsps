@@ -42,7 +42,7 @@ const SCENES = [
     start: line(16530, "A Ruff Situation", "You seem enthusiastic enough. Let's head out.") },
   { name: "A Porcine of Interest", key: "a_porcine_of_interest", at: [3165, 9676, 0], stage: 3, done: 4,
     start: async (f) => { action("PIG_THING", "K_pMcL")(f); await f.connection.dispatch([{ type: "interface_close" }]); } },
-  { name: "While Guthix Sleeps", key: "while_guthix_sleeps", at: [2942, 3822, 1], stage: 640, start: click(53288, "Jump", [2944, 3822, 1]), done: 650 },
+  { name: "While Guthix Sleeps", key: "while_guthix_sleeps", at: [2943, 3822, 1], stage: 640, start: click(53288, "Jump", [2943, 3822, 1]), done: 650 },
   { name: "Ethically Acquired Antiquities", key: "ethically_acquired_antiquities", at: [3257, 3449, 0], stage: 28,
     start: line("CURATOR_HAIG_HALEN", "Ethically Acquired Antiquities", "Ah...") },
 ];
@@ -176,14 +176,23 @@ test("While Guthix Sleeps: the ambush ends on the temple's roof, and the ledges 
     assert.equal(held(f), false);
     if (way === "logout") continue;
     assert.equal(walks(at(f), [2947, 3822]), true);
-    click(53289, "Jump", [2947, 3822, 1])(f);
-    assert.deepEqual(at(f), [2943, 3822, 1]);
-    click(53288, "Jump", [2943, 3822, 1])(f);
-    assert.deepEqual(at(f), [2947, 3822, 1]);
+    // Real clicks: the player walks to the roof's edge. The tiles are the recording's (rev 233 508-765).
+    const go = async (id, tile, to) => {
+      await f.connection.dispatch([{ type: "object_option", id, x: tile[0], y: tile[1], clickType: 1 }]);
+      for (let i = 0; i < 25 && String(at(f)) !== String(to); i++) h.tick(f);
+      assert.deepEqual(at(f), to, String(id));
+    };
+    const ROCK = [2943, 3822, 1], EDGE = [2947, 3822, 1], GROUND = [2941, 3822, 0];
+    await go(53289, EDGE, ROCK);
+    await go(53288, ROCK, EDGE);
     assert.equal(f.player.getPrivateArea(), null, "the ambush doesn't play again");
-    click(53289, "Jump", [2947, 3822, 1])(f);
-    click(53608, "Climb-down", [2942, 3822, 1])(f);
-    assert.deepEqual(at(f), [2941, 3822, 0]);
+    await go(53289, EDGE, ROCK);
+    await go(53289, EDGE, EDGE); // the roof's ledge, clicked from the rock (rev 233 576)
+    await go(53289, EDGE, ROCK);
+    await go(53608, [2942, 3822], GROUND);
+    for (const id of [29566, 29568, 29570]) f.player.getEquipment().setItem(h.core.ItemDefinition.forId(id).getEquipmentType().getSlot(), new h.core.Item(id, 1));
+    await go(53607, [2942, 3822], ROCK);
+    await go(53608, [2942, 3822], GROUND);
     assert.equal(walks(at(f), [2941, 3815]), true);
   }
 });

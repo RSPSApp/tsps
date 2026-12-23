@@ -56,11 +56,19 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
   canAttack(){return false;}
   postLeave(m,logout){if(m===this.player){for(const n of this.cast)api.removeNpc(n);scenes.delete(m);m.getMovementQueue().setBlockMovement(false);reopenSideTabs(m);if(logout)m.moveTo(new Location(...ROOF));}super.postLeave(m,logout);}
  }
- function wall({player:p,objectId,definition}){if((definition?.id??objectId)!==ICE_WALL||stage(p)<630||stage(p)>=700)return false;if(!dressed(p)){p.sendMessage('Wear your Dark Squall disguise before approaching Lucien.');return true;}p.moveTo(new Location(2942,3822,1));return true;}
+ function wall({player:p,objectId,definition}){if((definition?.id??objectId)!==ICE_WALL||stage(p)<630||stage(p)>=700)return false;if(!dressed(p)){p.sendMessage('Wear your Dark Squall disguise before approaching Lucien.');return true;}p.moveTo(new Location(...ROCK));return true;}
  function wallDown({player:p,objectId,definition}){if((definition?.id??objectId)!==ICE_WALL_TOP)return false;p.moveTo(new Location(2941,3822,0));return true;}
+ const onRock=p=>p.getLocation().getX()<=ROCK[0];
+ /** The wall's top is a blocked tile beside the rock, and the roof's ledge is jumped to from the rock (rev 233 758, 576): neither can be walked up to. */
+ function route(e){
+  if(e.objectId===ICE_WALL_TOP)e.approachRange=1;
+  else if(e.objectId===ROOF_LEDGE&&onRock(e.player))e.approachRange=ROOF_EDGE[0]-ROCK[0];
+ }
  function ledge({player:p,objectId,definition}){
-  const n=definition?.id??objectId;
-  // Off the roof again, and back onto it once the ambush is over (rev 233 497-723).
+  let n=definition?.id??objectId;
+  // From the rock, the roof's ledge is the same jump as the rock's own.
+  if(n===ROOF_LEDGE&&onRock(p))n=LEDGE;
+  // Off the roof again, and back onto it once the ambush is over (rev 233 508-723).
   if(n===ROOF_LEDGE){p.moveTo(new Location(...ROCK));return true;}
   if(n===LEDGE&&stage(p)>=650){p.moveTo(new Location(...ROOF_EDGE));return true;}
   if(n!==LEDGE||stage(p)<630)return false;
@@ -78,7 +86,7 @@ module.exports=function registerAlliance({api,quest,stage,advance,held,give,play
  function claimLadder(e){if(ladder(e))e.handled=true;}
  api.onCustomEvent('ladders:climb',claimLadder);
  api.onObjectInteraction('Cell gate',{Open:cell});api.onObjectInteraction('Ladder',{'Climb-up':ladder,'Climb-down':ladder});
- api.onObjectInteraction('Ice wall',{Climb:wall,'Climb-up':wall,'Climb-down':wallDown});api.onObjectInteraction('Ledge',{'Jump-across':ledge,Jump:ledge});
+ api.onObjectInteraction('Ice wall',{Climb:wall,'Climb-up':wall,'Climb-down':wallDown});api.onObjectInteraction('Ledge',{'Jump-across':ledge,Jump:ledge});api.onObjectRoute(route);
  holdSceneClicks(api,p=>scenes.has(p));
  api.onItemAction(orb);api.onNpcDialogueCondition(condition);api.onCustomEvent('npc-dialogue:line',line);api.onCustomEvent('npc-dialogue:action',action);
  return {swap,orb,condition,line,group,postQuestTalk,action};

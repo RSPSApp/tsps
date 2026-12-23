@@ -1305,6 +1305,7 @@ module.exports = function registerLostTribeQuest(api) {
   function handleGroundItemPickup(event) {
     const { player, groundItemId } = event;
     if (groundItemId !== ItemIdentifiers.BROOCH) return;
+    if (freeSlots(player) < 1) return; // no room: it stays on the floor, still to be found
     if (quest.getStage(player) === STAGE_FIND_BROOCH) quest.setStage(player, STAGE_SHOW_BROOCH);
   }
 

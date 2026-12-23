@@ -1,6 +1,6 @@
 {
   "item": "Quests/The Lost Tribe",
-  "note": "2026-12-23, branch fix/royal-trouble-heavy-box: a login while the brooch lies in the tunnel lays no second one beside it, and another player's lying there doesn't stand in for the player's own. Verified by server/tests/quest-floor-items-once.test.cjs. Task statuses unchanged.",
+  "note": "2026-12-23, branch fix/royal-trouble-heavy-box: a login while the brooch lies in the tunnel lays no second one beside it, and another player's lying there doesn't stand in for the player's own. A brooch there is no room for stays to be found. Verified by server/tests/quest-floor-items-once.test.cjs. Task statuses unchanged.",
   "implementedIn": [
     "server/tests/quest-floor-items-once.test.cjs"
   ]

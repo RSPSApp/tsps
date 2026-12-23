@@ -230,3 +230,48 @@ test("Scrambled!: another player's bones don't stand in for the player's own", a
   const own = lying(I.ALANS_BONES).filter((ground) => core.ItemOnGroundManager.ownedBy(player.getUsername()).includes(ground));
   assert.equal(own.length, 1);
 });
+
+/** Stands on the tile with an otherwise empty inventory and clicks "Take". */
+async function takeFrom(f, itemId, [x, y], filler = 0) {
+  f.player.setAttribute("tutorial-island:progress", 1000);
+  core.RegionManager.loadMapFiles(x, y, true);
+  f.player.moveTo(new core.Location(x, y, 0));
+  f.player.needsPlacement = false;
+  f.player.getInventory().resetItems();
+  if (filler) f.player.getInventory().adds(I.BONES, filler);
+  ticks(2);
+  await click(f, { type: "ground_item_action", itemId, x, y, option: "Take" });
+  ticks(4);
+}
+
+test("The Lost Tribe: a brooch there is no room for is still to be found", async () => {
+  const name = `brooch${next++}`;
+  const quest = questNamed("The Lost Tribe");
+  quest.setStage((await enter(name)).player, 4);
+  await leave();
+  const f = await enter(name);
+  await takeFrom(f, I.BROOCH, [3230, 9610], 28);
+  assert.equal(f.player.getInventory().getAmount(I.BROOCH), 0);
+  assert.equal(quest.getStage(f.player), 4);
+  until(() => lying(I.BROOCH).length === 0, "the brooch goes in time", LIFETIME);
+  await leave();
+  const again = await enter(name);
+  assert.equal(lying(I.BROOCH).length, 1, "a login lays it again");
+  await takeFrom(again, I.BROOCH, [3230, 9610]);
+  assert.equal(again.player.getInventory().getAmount(I.BROOCH), 1);
+  assert.equal(quest.getStage(again.player), 5);
+});
+
+test("Scrambled!: a login lays Alan's bones only for a player who has none", async () => {
+  const name = `bones${next++}`;
+  const f = await enter(name);
+  questNamed("Scrambled!").setStage(f.player, 28);
+  core.ItemOnGroundManager.registerLocation(f.player, new core.Item(I.ALANS_BONES, 1), new core.Location(1247, 3156, 0));
+  await takeFrom(f, I.ALANS_BONES, [1247, 3156]);
+  assert.equal(f.player.getInventory().getAmount(I.ALANS_BONES), 1);
+  await leave();
+  const again = await enter(name);
+  assert.equal(questNamed("Scrambled!").isComplete(again.player), true);
+  assert.equal(again.player.getInventory().getAmount(I.ALANS_BONES), 1);
+  assert.equal(lying(I.ALANS_BONES).length, 0);
+});

@@ -31,7 +31,7 @@ module.exports = function registerScrambledQuest(api) {
     Location, NpcDialogue, NpcIdentifiers, Skill, Sound, Sounds, StatementDialogue,
   } = api.core;
   const { registerQuest, refreshQuestList, startTranscript, questStartMessage } = require("../QuestRuntime");
-  const { ownsOnGround } = require("../OwnedItems.Quests");
+  const OwnedItems = require("../OwnedItems.Quests");
 
   const PAGE = "Scrambled!";
   const EGG_PAGE = "Humphrey Dumphrey";
@@ -883,7 +883,7 @@ module.exports = function registerScrambledQuest(api) {
   }
 
   function layBones(player) {
-    if (ownsOnGround(api, player, ALANS_BONES_ITEM_ID)) return;
+    if (OwnedItems.ownsAnywhere(api, player, ALANS_BONES_ITEM_ID)) return;
     api.getItemOnGroundManager().registerLocation(player, new Item(ALANS_BONES_ITEM_ID, 1), BONES_TILE);
   }
 
